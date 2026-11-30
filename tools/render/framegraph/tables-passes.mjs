@@ -14,9 +14,6 @@ const CANVAS = { of: 'canvas' };
 export const HAZE = { of: 'fixed', width: 160, height: 90 };
 // half the render, at least a texel: the light shafts
 export const HALF = { of: 'render', scale: 0.5, min: 1 };
-// the water's refraction source (packages/render/ocean/Refraction.ts REFRACTION_SIZE: half the render, times
-// the guard band's 1.3; that module imports three, so the scale is restated here)
-export const REFRACTION = { of: 'render', scale: 0.5 * 1.3, min: 1 };
 
 
 // ---- tidewater's physical bloom (packages/render/post/PhysicalBloom.ts): the sky's mask at half the render
@@ -96,7 +93,7 @@ export function bloomTable( inputReads, skyReads = [] ) {
 
 }
 
-/** Today's msaa4 graph with a pass for every draw (Pipeline, the refraction, VolumetricHaze.passes,
+/** Today's msaa4 graph with a pass for every draw (Pipeline, VolumetricHaze.passes,
  * LightShafts.passes, PhysicalBloom, FSR), as the expected table: the graph Pipeline declares
  * (declarePipeline below) compiles to it. For the `post=` switches of a variant:
  * `fsrPort` (false: three-fsr), `compositeOnce` (false: inline-composite), `meadowShadows` (false:
@@ -110,13 +107,9 @@ export function declareToday( options = {} ) {
 	const h = {};
 	h.sceneColor = g.color( 'sceneColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat', samples: 'scene' } );
 	h.sceneDepth = g.depth( 'sceneDepth', { size: RENDER, type: 'Float', samples: 'scene' } );
-	h.refraction = g.color( 'refraction', { size: REFRACTION, format: 'RGBA', type: 'HalfFloat' } );
-	h.refractionDepth = g.depth( 'refractionDepth', { size: REFRACTION, type: 'Float' } );
 	h.linearDepth = g.color( 'linearDepth', { size: RENDER, format: 'RG', type: 'Float' } );
 	h.opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: 'Red', type: 'Float' } );
-	h.underwater = g.color( 'underwater', { size: RENDER, format: 'RGBA', type: 'HalfFloat', mips: true } );
-	h.refractionReach = g.color( 'refractionReach', { size: { of: 'fixed', width: 64, height: 1 }, format: 'RGBA', type: 'HalfFloat', filter: 'nearest' } );
 	// the haze's volumes, made outside the graph and written by its kernels through storage
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
@@ -174,27 +167,6 @@ export function declareToday( options = {} ) {
 		return { label: 'opaque scene' };
 
 	} );
-	// the world under the sea through the refraction's wider view (its own single-sampled target)
-	g.addPass( 'underwaterPyramid', 'quad', ( b ) => ( b.read( h.sceneColor ), b.read( h.sceneDepth, 'samples' ), h.underwater = b.write( h.underwater ), { label: 'underwater pyramid' } ) );
-	// the lookups' reach past the screen, the mask at the nearest depth where the opaque image holds
-	// the floor or beyond that reach, then the refraction over it
-	g.addPass( 'refractionReach', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), b.read( h.underwater ), h.refractionReach = b.write( h.refractionReach ), { label: 'refraction', when: () => true, whenLabel: 'refraction' } ) );
-	g.addPass( 'refractionMask', 'quad', ( b ) => {
-
-		b.read( h.underwater );
-		b.readOptional( h.refractionReach );
-		h.refraction = b.write( h.refraction, { clear: true } );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true, clear: true } );
-		return { label: 'refraction', mrt: {}, when: () => true, whenLabel: 'refraction' };
-
-	} );
-	g.addPass( 'refraction', 'scene', ( b ) => {
-
-		h.refraction = b.write( h.refraction );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true } );
-		return { label: 'refraction', mrt: {}, when: () => true, whenLabel: 'refraction' };
-
-	} );
 	g.addPass( 'depthResolve', 'quad', ( b ) => {
 
 		b.read( h.sceneDepth, 'samples' );
@@ -213,9 +185,6 @@ export function declareToday( options = {} ) {
 
 		b.read( h.opaqueColor );
 		b.read( h.linearDepth );
-		b.read( h.underwater );
-		b.readOptional( h.refraction );
-		b.readOptional( h.refractionDepth );
 		h.sceneColor = b.write( h.sceneColor );
 		h.sceneDepth = b.depth( h.sceneDepth, { write: true } );
 		return { label: 'water' };
@@ -365,7 +334,7 @@ export function declareToday( options = {} ) {
 export const compileToday = ( options = {}, samples = 4, legacyDiscard ) =>
 	compileGraph( declareToday( { meadowShadows: samples === 4, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
-/** The graph Pipeline declares (Pipeline's constructor, declarePasses and declareRefraction,
+/** The graph Pipeline declares (Pipeline's constructor, declarePasses,
  * VolumetricHaze.apply and passes, LightShafts.build and passes, PhysicalBloom), in its order of
  * declaration, for the post options of a variant as in declareToday: every draw of the frame is a
  * pass of its own. Compiled, it is today's graph (declareToday). */
@@ -380,10 +349,6 @@ export function declarePipeline( options = {} ) {
 	h.linearDepth = g.color( 'linearDepth', { size: RENDER, format: 'RG', type: 'Float' } );
 	h.opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: 'Red', type: 'Float' } );
-	h.underwater = g.color( 'underwater', { size: RENDER, format: 'RGBA', type: 'HalfFloat', mips: true } );
-	h.refractionReach = g.color( 'refractionReach', { size: { of: 'fixed', width: 64, height: 1 }, format: 'RGBA', type: 'HalfFloat', filter: 'nearest' } );
-	h.refraction = g.color( 'refraction', { size: REFRACTION, format: 'RGBA', type: 'HalfFloat' } );
-	h.refractionDepth = g.depth( 'refractionDepth', { size: REFRACTION, type: 'Float' } );
 	if ( o.compositeOnce ) h.hdr = g.color( 'hdr', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.sharp = g.color( 'sharp', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.display = g.color( 'display', { size: RENDER, format: 'RGBA', type: 'Float' } );
@@ -408,8 +373,7 @@ export function declarePipeline( options = {} ) {
 	// Pipeline's constructor, after the composite: PhysicalBloom
 	h.bloom = declareBloomTargets( g );
 
-	// declarePasses: the scene half (the meadow's shade before the opaque scene, declareRefraction
-	// after it)
+	// declarePasses: the scene half (the meadow's shade before the opaque scene)
 	if ( h.meadowShadows ) {
 
 		g.addPass( 'meadowDepth', 'scene', ( b ) => {
@@ -431,35 +395,12 @@ export function declarePipeline( options = {} ) {
 		return { label: 'opaque scene' };
 
 	} );
-	g.addPass( 'underwaterPyramid', 'quad', ( b ) => ( b.read( h.sceneColor ), b.read( h.sceneDepth, 'samples' ), h.underwater = b.write( h.underwater ), { label: 'underwater pyramid' } ) );
-	// the lookups' reach past the screen, the mask at the nearest depth where the opaque image holds
-	// the floor or beyond that reach, then the refraction over it
-	g.addPass( 'refractionReach', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), b.read( h.underwater ), h.refractionReach = b.write( h.refractionReach ), { label: 'refraction', when: () => true, whenLabel: 'refraction' } ) );
-	g.addPass( 'refractionMask', 'quad', ( b ) => {
-
-		b.read( h.underwater );
-		b.readOptional( h.refractionReach );
-		h.refraction = b.write( h.refraction, { clear: true } );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true, clear: true } );
-		return { label: 'refraction', mrt: {}, when: () => true, whenLabel: 'refraction' };
-
-	} );
-	g.addPass( 'refraction', 'scene', ( b ) => {
-
-		h.refraction = b.write( h.refraction );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true } );
-		return { label: 'refraction', mrt: {}, when: () => true, whenLabel: 'refraction' };
-
-	} );
 	g.addPass( 'depthResolve', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), h.linearDepth = b.write( h.linearDepth ), { label: 'depth & copy resolves' } ) );
 	g.addPass( 'opaqueCopy', 'quad', ( b ) => ( b.read( h.sceneColor ), h.opaqueColor = b.write( h.opaqueColor ), { label: 'depth & copy resolves' } ) );
 	g.addPass( 'water', 'scene', ( b ) => {
 
 		b.read( h.opaqueColor );
 		b.read( h.linearDepth );
-		b.read( h.underwater );
-		b.readOptional( h.refraction );
-		b.readOptional( h.refractionDepth );
 		h.sceneColor = b.write( h.sceneColor );
 		h.sceneDepth = b.depth( h.sceneDepth, { write: true } );
 		return { label: 'water' };
@@ -551,7 +492,7 @@ export const compilePipeline = ( options = {}, samples = 4, legacyDiscard ) =>
 
 // ---- the expected table of today's msaa4 graph
 
-const R = 'render:1:0:0', C = 'canvas:1', H = 'render:0.5:0:1', HZ = 'fixed:160x90', RF = 'render:0.65:0:1';
+const R = 'render:1:0:0', C = 'canvas:1', H = 'render:0.5:0:1', HZ = 'fixed:160x90';
 const w = ( name, size, format, type, samples = 1 ) => ( { name, size, format, type, samples } );
 const BLOOM = bloomTable( [ 'hdr@1:sample' ], [ 'surfaceDepth@1:sample' ] );
 export const TODAY = [
@@ -561,10 +502,6 @@ export const TODAY = [
 	{ name: 'meadowDepthResolve', kind: 'quad', label: 'meadow shadows', when: null, size: R, writes: [ w( 'meadowDepth', R, 'Red', 'Float' ) ], depth: null, target: 'meadowDepth|-' },
 	{ name: 'meadowShadows', kind: 'quad', label: 'meadow shadows', when: null, size: R, writes: [ w( 'meadowShadows', R, 'Red', 'UnsignedByte' ) ], depth: null, target: 'meadowShadows|-' },
 	{ name: 'opaque', kind: 'scene', label: 'opaque scene', when: null, size: R, writes: [ w( 'sceneColor', R, 'RGBA', 'HalfFloat', 4 ) ], depth: { ...w( 'sceneDepth', R, null, 'Float', 4 ), write: true }, target: 'sceneColor|sceneDepth' },
-	{ name: 'underwaterPyramid', kind: 'quad', label: 'underwater pyramid', when: null, size: R, writes: [ w( 'underwater', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'underwater|-' },
-	{ name: 'refractionReach', kind: 'quad', label: 'refraction', when: 'refraction', size: 'fixed:64x1', writes: [ w( 'refractionReach', 'fixed:64x1', 'RGBA', 'HalfFloat' ) ], depth: null, target: 'refractionReach|-' },
-	{ name: 'refractionMask', kind: 'quad', label: 'refraction', when: 'refraction', size: RF, writes: [ w( 'refraction', RF, 'RGBA', 'HalfFloat' ) ], depth: { ...w( 'refractionDepth', RF, null, 'Float' ), write: true }, target: 'refraction|refractionDepth' },
-	{ name: 'refraction', kind: 'scene', label: 'refraction', when: 'refraction', size: RF, writes: [ w( 'refraction', RF, 'RGBA', 'HalfFloat' ) ], depth: { ...w( 'refractionDepth', RF, null, 'Float' ), write: true }, target: 'refraction|refractionDepth' },
 	{ name: 'depthResolve', kind: 'quad', label: 'depth & copy resolves', when: null, size: R, writes: [ w( 'linearDepth', R, 'RG', 'Float' ) ], depth: null, target: 'linearDepth|-' },
 	{ name: 'opaqueCopy', kind: 'quad', label: 'depth & copy resolves', when: null, size: R, writes: [ w( 'opaqueColor', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'opaqueColor|-' },
 	{ name: 'water', kind: 'scene', label: 'water', when: null, size: R, writes: [ w( 'sceneColor', R, 'RGBA', 'HalfFloat', 4 ) ], depth: { ...w( 'sceneDepth', R, null, 'Float', 4 ), write: true }, target: 'sceneColor|sceneDepth' },
@@ -590,9 +527,9 @@ export const TODAY = [
 // is the vegetation depth pass's at v1, the opaque scene's at v2, the water's at v3)
 export const TODAY_READS = {
 	meadowDepth: [], meadowDepthResolve: [ 'sceneDepth@1:samples' ], meadowShadows: [ 'meadowDepth@1:sample' ],
-	opaque: [ 'meadowShadows@1:sample' ], underwaterPyramid: [ 'sceneColor@1:sample', 'sceneDepth@2:samples' ], refractionReach: [ 'sceneDepth@2:samples', 'underwater@1:sample' ], refractionMask: [ 'underwater@1:sample', 'refractionReach@1:sample?' ], refraction: [],
+	opaque: [ 'meadowShadows@1:sample' ],
 	depthResolve: [ 'sceneDepth@2:samples' ], opaqueCopy: [ 'sceneColor@1:sample' ],
-	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample', 'underwater@1:sample', 'refraction@2:sample?', 'refractionDepth@2:sample?' ], surfaceResolve: [ 'sceneDepth@3:samples' ],
+	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@3:samples' ],
 	rain: [ 'linearDepth@1:sample', 'surfaceDepth@1:sample' ], hazeShadow: [], hazeLight: [ 'haze.visibility@1:sample?' ],
 	shaftsSource: [ 'surfaceDepth@1:sample' ], shaftsRays: [ 'shafts.source@1:sample?' ], postConstants: [ 'shafts.source@1:sample?' ],
 	composite: [ 'sceneColor@3:sample?', 'surfaceDepth@1:sample', 'haze.light@1:sample', 'shafts.source@1:sample?', 'shafts.rays@1:sample?', 'postConstants@1:sample' ],
@@ -646,17 +583,13 @@ export const checks = [
 
 		const c = compilePipeline();
 		const rows = ( t ) => t.passes.map( ( p ) => [ p.pass, p.colors.map( ( x ) => `${ x.resource }:${ x.load }/${ x.store }${ x.resolve === null ? '' : x.resolve ? '/resolve' : '/no-resolve' }` ), p.depth && `${ p.depth.resource }:${ p.depth.load }/${ p.depth.store }`, p.rewrite ] );
-		const rainOn = c.ops( 'legacy', c.maskOf( [ 'refractionReach', 'refractionMask', 'refraction', 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ] ) );
+		const rainOn = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ] ) );
 		assert.deepEqual( rows( rainOn ), [
 			[ 'meadowDepth', [ 'meadowCoverage:clear/store/resolve' ], 'sceneDepth:clear/store', false ],
 			[ 'meadowDepthResolve', [ 'meadowDepth:clear/store' ], null, false ],
 			[ 'meadowShadows', [ 'meadowShadows:clear/store' ], null, false ],
 			// (over the vegetation's depth)
 			[ 'opaque', [ 'sceneColor:clear/store/resolve' ], 'sceneDepth:load/store', false ],
-			[ 'underwaterPyramid', [ 'underwater:clear/store' ], null, false ],
-			[ 'refractionReach', [ 'refractionReach:clear/store' ], null, false ],
-			[ 'refractionMask', [ 'refraction:clear/store' ], 'refractionDepth:clear/store', false ],
-			[ 'refraction', [ 'refraction:load/store' ], 'refractionDepth:load/store', false ],
 			[ 'depthResolve', [ 'linearDepth:clear/store' ], null, false ],
 			[ 'opaqueCopy', [ 'opaqueColor:clear/store' ], null, false ],
 			[ 'water', [ 'sceneColor:load/store/resolve' ], 'sceneDepth:load/store', false ],
@@ -678,7 +611,7 @@ export const checks = [
 		const upscaled = c.ops( 'legacy', c.maskOf( [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'easu', 'upscaledOutput' ] ) );
 		assert.deepEqual( upscaled.running.slice( - 7 - TAIL.length ), [ 'rain', 'hazeShadow', 'hazeLight', 'shaftsSource', 'shaftsRays', ...TAIL, 'easu', 'upscaledOutput' ] );
 		assert.equal( upscaled.rewrites, 1, 'the upscale rewrites nothing' );
-		assert.equal( c.ops( 'legacy', c.maskOf( [ 'refraction', 'output' ] ) ).rewrites, 0, 'without the rain nothing is discarded (the water\'s stores stay)' );
+		assert.equal( c.ops( 'legacy', c.maskOf( [ 'output' ] ) ).rewrites, 0, 'without the rain nothing is discarded (the water\'s stores stay)' );
 		const single = compilePipeline( {}, 1 );
 		assert.equal( single.ops( 'legacy', single.fullMask ).rewrites, 0, 'msaa=1: no samples to discard' );
 		const stored = compilePipeline( {}, 4, [] );
@@ -691,15 +624,13 @@ export const checks = [
 		const c = compileToday();
 		compareTable( c.summary(), TODAY );
 		assert.deepEqual( c.passNames, ALL );
-		assert.deepEqual( c.conditional.map( ( i ) => c.decl.passes[ i ].name ), [ 'refractionReach', 'refractionMask', 'refraction', 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output', 'easu', 'upscaledOutput' ] );
+		assert.deepEqual( c.conditional.map( ( i ) => c.decl.passes[ i ].name ), [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output', 'easu', 'upscaledOutput' ] );
 		assert.deepEqual( c.summary().targets.map( ( t ) => [ t.key, t.size, t.samples ] ), [
-			[ 'meadowCoverage|sceneDepth', R, 4 ], [ 'meadowDepth|-', R, 1 ], [ 'meadowShadows|-', R, 1 ], [ 'sceneColor|sceneDepth', R, 4 ], [ 'underwater|-', R, 1 ], [ 'refractionReach|-', 'fixed:64x1', 1 ], [ 'refraction|refractionDepth', RF, 1 ], [ 'linearDepth|-', R, 1 ], [ 'opaqueColor|-', R, 1 ], [ 'surfaceDepth|-', R, 1 ],
+			[ 'meadowCoverage|sceneDepth', R, 4 ], [ 'meadowDepth|-', R, 1 ], [ 'meadowShadows|-', R, 1 ], [ 'sceneColor|sceneDepth', R, 4 ], [ 'linearDepth|-', R, 1 ], [ 'opaqueColor|-', R, 1 ], [ 'surfaceDepth|-', R, 1 ],
 			// (the haze's kernels draw into no target)
 			[ 'shafts.source|-', H, 1 ], [ 'shafts.rays|-', H, 1 ], [ 'postConstants|-', 'fixed:1x1', 1 ], [ 'hdr|-', R, 1 ], ...BLOOM.rows.map( ( r ) => [ r.target, r.size, 1 ] ), [ 'sharp|-', R, 1 ],
 			[ 'display|-', R, 1 ], [ 'canvas|-', C, 1 ], [ 'FSR.easu|-', C, 1 ],
 		] );
-		// the refraction's view is wider than the screen: 1.3 times both ways at half the render
-		assert.deepEqual( resolveSize( REFRACTION, { render: { width: 2560, height: 1440 }, canvas: { width: 3840, height: 2160 } } ), { width: 1664, height: 936 } );
 		assert.equal( c.jitterSpan, null );
 		// the haze's volumes are imports written through storage: they root their kernels
 		assert.deepEqual( c.culled, [] );
@@ -756,18 +687,18 @@ export const checks = [
 
 	} ],
 
-	[ 'variants: refraction, rain, the haze\'s shadow, the shafts and upscaling select the passes that run', () => {
+	[ 'variants: rain, the haze\'s shadow, the shafts and upscaling select the passes that run', () => {
 
 		const c = compileToday();
 		const run = ( ...enabled ) => c.running( c.maskOf( enabled ) ).map( ( i ) => c.decl.passes[ i ].name );
-		const scene = ( ...extra ) => [ ...MEADOW, 'opaque', 'underwaterPyramid', ...extra, 'depthResolve', 'opaqueCopy', 'water', 'surfaceResolve' ];
+		const scene = [ ...MEADOW, 'opaque', 'depthResolve', 'opaqueCopy', 'water', 'surfaceResolve' ];
 		const shafts = [ 'shaftsSource', 'shaftsRays' ];
-		assert.deepEqual( run( 'refractionReach', 'refractionMask', 'refraction', 'rain', 'hazeShadow', ...shafts, 'output' ), [ ...scene( 'refractionReach', 'refractionMask', 'refraction' ), 'rain', 'hazeShadow', 'hazeLight', ...shafts, ...TAIL, 'output' ] );
-		assert.deepEqual( run( 'refractionReach', 'refractionMask', 'refraction', 'hazeShadow', 'output' ), [ ...scene( 'refractionReach', 'refractionMask', 'refraction' ), 'hazeShadow', 'hazeLight', ...TAIL, 'output' ], 'rain off, the sun away' );
-		assert.deepEqual( run( 'refractionReach', 'refractionMask', 'refraction', 'rain', ...shafts, 'output' ), [ ...scene( 'refractionReach', 'refractionMask', 'refraction' ), 'rain', 'hazeLight', ...shafts, ...TAIL, 'output' ], 'the haze\'s shadow held by a rest: its light still runs' );
-		assert.deepEqual( run( 'rain', 'output' ), [ ...scene(), 'rain', 'hazeLight', ...TAIL, 'output' ], 'refraction off (the water refracts the opaque copy alone), the shadow held, the sun away' );
-		assert.deepEqual( run( 'refractionReach', 'refractionMask', 'refraction', 'easu', 'upscaledOutput' ), [ ...scene( 'refractionReach', 'refractionMask', 'refraction' ), 'hazeLight', ...TAIL, 'easu', 'upscaledOutput' ], 'upscaling' );
-		assert.equal( c.fullMask, 1023 );
+		assert.deepEqual( run( 'rain', 'hazeShadow', ...shafts, 'output' ), [ ...scene, 'rain', 'hazeShadow', 'hazeLight', ...shafts, ...TAIL, 'output' ] );
+		assert.deepEqual( run( 'hazeShadow', 'output' ), [ ...scene, 'hazeShadow', 'hazeLight', ...TAIL, 'output' ], 'rain off, the sun away' );
+		assert.deepEqual( run( 'rain', ...shafts, 'output' ), [ ...scene, 'rain', 'hazeLight', ...shafts, ...TAIL, 'output' ], 'the haze\'s shadow held by a rest: its light still runs' );
+		assert.deepEqual( run( 'rain', 'output' ), [ ...scene, 'rain', 'hazeLight', ...TAIL, 'output' ], 'the shadow held, the sun away' );
+		assert.deepEqual( run( 'easu', 'upscaledOutput' ), [ ...scene, 'hazeLight', ...TAIL, 'easu', 'upscaledOutput' ], 'upscaling' );
+		assert.equal( c.fullMask, 127 );
 
 	} ],
 

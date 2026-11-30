@@ -121,7 +121,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
-| `packages/render/ocean/` | The FFT sea, the shore's waves, the water's optics and its refraction. |
+| `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |

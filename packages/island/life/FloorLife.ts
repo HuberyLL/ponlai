@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { type Shared, type WaveMaps, type OceanFFT, showUnderwater } from '../../render/index.ts';
+import { type Shared, type WaveMaps, type OceanFFT } from '../../render/index.ts';
 import { hash3i, mulberry32, smoothstep, type Rng } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
 import { makeRockSDF, rockExtent } from '../world/Stones.ts';
@@ -30,10 +30,9 @@ import { makeFloorMaterial, eelgrassPaint, kelpPaint, coralPaint, softCoralPaint
 // (docs/reference/test-mode.md).
 //
 // Drawn as one instanced mesh per kind, its buffers of a fixed capacity for the page's life (a Grow
-// changes the count drawn), in the world's group, so the refraction's camera draws it under its
-// clipping (Refraction.ts showUnderwater), the refracted sun's map shades it (RefractedSun.ts
-// bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It casts no shadow and is never
-// culled (one mesh spans the island's waters).
+// changes the count drawn), in the world's group, so the refracted sun's map shades it
+// (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It casts no
+// shadow and is never culled (one mesh spans the island's waters).
 
 type Range = readonly [ number, number ];
 
@@ -146,7 +145,6 @@ export class FloorLife {
 			mesh.receiveShadow = true;
 			// (the rain's bake would draw its geometry once at the origin; the rain never reaches it)
 			mesh.userData.rainBake = false;
-			showUnderwater( mesh );
 			this.group.add( mesh );
 			return mesh;
 

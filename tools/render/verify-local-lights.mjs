@@ -1,12 +1,11 @@
 // Checks the local lights' clusters on the CPU against a replica of the kernel and the lookup.
 //
 // It covers packages/render/lighting/LocalLightClusters.ts and the kernel and lookup in
-// packages/render/lighting/LocalLights.ts: the frame's sort of the sources in view (the view widened
-// by the refraction's guard band, by depth then index, deterministic), every slice's range in it, and
-// a replica of the kernel's boxes and the fragments' lookup in doubles. Every fragment, on screen or
-// in the guard band, must find in its cluster every source whose range holds it; a full cluster
-// keeps the nearest sources and counts the rest. Run it after a change to the clusters, the kernel
-// or the lookup; it is part of `npm run check`.
+// packages/render/lighting/LocalLights.ts: the frame's sort of the sources in view (by depth then
+// index, deterministic), every slice's range in it, and a replica of the kernel's boxes and the
+// fragments' lookup in doubles. Every fragment on screen must find in its cluster every source
+// whose range holds it; a full cluster keeps the nearest sources and counts the rest. Run it after
+// a change to the clusters, the kernel or the lookup; it is part of `npm run check`.
 //
 // Usage:
 //   node tools/render/verify-local-lights.mjs [seed]
@@ -27,7 +26,7 @@
 import '../kit/help.mjs';
 
 import '../kit/qos.mjs';
-import { GRID, PER_CLUSTER, GUARD, slicesFor, sliceStart, sliceAt, sortInView } from '../../packages/render/lighting/LocalLightClusters.ts';
+import { GRID, PER_CLUSTER, slicesFor, sliceStart, sliceAt, sortInView } from '../../packages/render/lighting/LocalLightClusters.ts';
 
 const seed = Number( process.argv[ 2 ] ?? 1 );
 
@@ -65,10 +64,8 @@ const at = ( e, nx, ny, d ) => [ d * ( nx + e[ 8 ] ) / e[ 0 ], d * ( ny + e[ 9 ]
 function cluster( c, view, e, { order, ranges, slices } ) {
 
 	const cx = c % GRID.x, cy = Math.floor( c / GRID.x ) % GRID.y, cz = Math.floor( c / ( GRID.x * GRID.y ) );
-	const x0 = cx === 0 ? - 1 - GUARD.left : cx * 2 / GRID.x - 1;
-	const x1 = cx === GRID.x - 1 ? 1 + GUARD.right : ( cx + 1 ) * 2 / GRID.x - 1;
-	const y1 = cy === 0 ? 1 + GUARD.top : 1 - cy * 2 / GRID.y;
-	const y0 = cy === GRID.y - 1 ? - 1 - GUARD.bottom : 1 - ( cy + 1 ) * 2 / GRID.y;
+	const x0 = cx * 2 / GRID.x - 1, x1 = ( cx + 1 ) * 2 / GRID.x - 1;
+	const y1 = 1 - cy * 2 / GRID.y, y0 = 1 - ( cy + 1 ) * 2 / GRID.y;
 	const depth = ( s ) => slices[ 0 ] * Math.exp( ( s - 1 ) / slices[ 2 ] );
 	const near = cz === 0 ? 0 : depth( cz ), far = depth( cz + 1 );
 	const ax0 = ( x0 + e[ 8 ] ) / e[ 0 ], ax1 = ( x1 + e[ 8 ] ) / e[ 0 ];
@@ -196,7 +193,7 @@ check( 'cull: the spheres that meet the widened view, past the near plane', () =
 				const d = - p[ 2 ];
 				if ( d < NEAR ) continue;
 				const nx = p[ 0 ] * e[ 0 ] / d - e[ 8 ], ny = p[ 1 ] * e[ 5 ] / d - e[ 9 ];
-				inside = nx >= - 1 - GUARD.left && nx <= 1 + GUARD.right && ny >= - 1 - GUARD.bottom && ny <= 1 + GUARD.top;
+				inside = nx >= - 1 && nx <= 1 && ny >= - 1 && ny <= 1;
 
 			}
 			assert( ! inside || kept.has( i ), `source ${ i } reaches into the view but was culled` );
@@ -231,7 +228,7 @@ check( 'ranges: every slice\'s range holds every source that reaches into it', (
 
 } );
 
-check( 'lookup: a fragment finds every source whose range holds it, on screen and in the guard band', () => {
+check( 'lookup: a fragment finds every source whose range holds it on screen', () => {
 
 	const random = stream( seed + 3 );
 	for ( const e of [ lens(), lens( - 0.004, 0.003 ) ] ) {
@@ -241,7 +238,7 @@ check( 'lookup: a fragment finds every source whose range holds it, on screen an
 		const inView = sortInView( view, n, e, NEAR );
 		const lists = new Map();
 		let fragments = 0, lit = 0, excused = 0;
-		for ( let t = 0; t < 40000; t ++ ) {
+		for ( let t = 0; t < 60000; t ++ ) {
 
 			// a fragment near a random source (most fragments far from any are lit by none)
 			const j = Math.floor( random() * n );
@@ -249,7 +246,7 @@ check( 'lookup: a fragment finds every source whose range holds it, on screen an
 			const d = - p[ 2 ];
 			if ( d < NEAR ) continue;
 			const nx = p[ 0 ] * e[ 0 ] / d - e[ 8 ], ny = p[ 1 ] * e[ 5 ] / d - e[ 9 ];
-			if ( nx < - 1 - GUARD.left || nx > 1 + GUARD.right || ny < - 1 - GUARD.bottom || ny > 1 + GUARD.top ) continue;
+			if ( nx < - 1 || nx > 1 || ny < - 1 || ny > 1 ) continue;
 			fragments ++;
 			const c = lookup( p, e, inView.slices );
 			const own = c < 0 ? { list: [], n: 0 } : lists.get( c ) ?? cluster( c, view, e, inView );

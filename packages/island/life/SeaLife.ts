@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { type Shared, type WaveMaps, type OceanFFT, type SwimmerCapsule, SWIMMER_SHADOWS, setSwimmerShadows, swimmerSway } from '../../render/index.ts';
+import { type Shared, type WaveMaps, type SwimmerCapsule, SWIMMER_SHADOWS, setSwimmerShadows } from '../../render/index.ts';
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
 import { SeaHabitat } from './SeaHabitat.ts';
@@ -46,8 +46,8 @@ import * as SP from './SeaSpecies.ts';
 // out again from the new land, as a fresh load does: nothing has history (the test mode needs
 // nothing of them, docs/reference/test-mode.md).
 //
-// Drawn as one instanced mesh per kind (Swimmers.ts), swimmers in the opaque pass (Refraction.ts
-// markSwimmer), moved to where the eye sees them through the waves (Water.ts swimmerSway).
+// Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
+// sea is: the water shows them as it shows the floor (Water.ts, refraction).
 
 const TAU = Math.PI * 2;
 // the finite difference's step (s) for the heading and the pitch
@@ -369,15 +369,14 @@ export class SeaLife {
 
 	private readonly shared: Shared;
 
-	constructor( data: WorldData, shared: Shared, waveMaps: WaveMaps, fft: OceanFFT, time: number ) {
+	constructor( data: WorldData, shared: Shared, waveMaps: WaveMaps, time: number ) {
 
 		this.group.name = 'sea life';
 		this.shared = shared;
 		this.kinds = kinds();
-		const sway = ( p: THREE.Node<'vec3'> ) => swimmerSway( fft, p, shared.waterLevel );
 		this.meshes = this.kinds.map( ( K ) => {
 
-			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, shared, waveMaps, sway } );
+			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, shared, waveMaps } );
 			const s = new Swimmers( K.name, K.geometry(), material, K.capacity );
 			this.group.add( s.mesh );
 			return s;

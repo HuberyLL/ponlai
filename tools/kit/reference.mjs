@@ -484,7 +484,8 @@ export const CLIP = {
 
 // The sample views that vouch for a set under a new browser build, one per kind of content a
 // browser update could render differently: the island by day, vegetation (alpha-to-coverage,
-// derivatives), water (the ocean's compute and refraction). Each list in order of preference.
+// derivatives), water (the ocean's compute and the view through it). Each list in order of
+// preference.
 const SAMPLES = [
 	[ 'island-fair-noon', 'horizon-fair-noon', 'low-36', 'island-clear-golden' ],
 	[ 'meadow-close', 'flowers-close', 'meadow-24' ],

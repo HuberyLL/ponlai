@@ -9,18 +9,18 @@ type V4 = THREE.Node<'vec4'>;
 //
 // A small table built from the spectrum on the CPU: the slopes a pixel does not resolve.
 //
-// LEAN mapping (Olano & Baker, "LEAN Mapping", I3D 2010) shades the bumps a filtered read cannot show
-// as a distribution of slopes: the slopes combine linearly, so any linear filter (MIP levels,
-// trilinear and anisotropic reads) gives their mean, and their covariance, the filtered second moments
-// less the mean's square, is an off-centre Gaussian (Beckmann) lobe about it. LEAN stores the second
-// moments in a texture beside the slopes. Here the covariance is taken from the spectrum instead: a
-// filtered read of a field of slopes keeps the variance of the filtered field, the field's variance
-// less what the filter takes out, so what the read loses follows from the spectrum and the filter's
-// response alone, with no texture of moments. The resolved normal is the mean, the lost variance the
-// covariance. Every term of the sea's light that depends on the slopes reads that one distribution
-// (Water.ts): the sky's reflection, the mean Fresnel, the sun's and the moon's glints, the rays the
-// screen's reflection traces (SeaReflection.ts) and the refracted floor's blur (the glints and the
-// blur damped as the waves are, the reflection not: Water.ts `surface`).
+// LEAN mapping (Olano & Baker, "LEAN Mapping", I3D 2010) shades the bumps a filtered read cannot
+// show as a distribution of slopes: the slopes combine linearly, so any linear filter (MIP levels,
+// trilinear and anisotropic reads) gives their mean, and their covariance, the filtered second
+// moments less the mean's square, is an off-centre Gaussian (Beckmann) lobe about it. LEAN stores
+// the second moments in a texture beside the slopes. Here the covariance is taken from the spectrum
+// instead: a filtered read of a field of slopes keeps the variance of the filtered field, the
+// field's variance less what the filter takes out, so what the read loses follows from the spectrum
+// and the filter's response alone, with no texture of moments. The resolved normal is the mean, the
+// lost variance the covariance. Every term of the sea's light that depends on the slopes reads that
+// one distribution (Water.ts): the sky's reflection, the mean Fresnel, the sun's and the moon's
+// glints, and the rays the screen's reflection traces (SeaReflection.ts); the glints are damped as
+// the waves are, the reflection not (Water.ts `surface`).
 //
 // The variance a filtered field keeps is the spectrum times the filter's response, summed over the
 // waves. The response is our model of the filter the water's reads take:

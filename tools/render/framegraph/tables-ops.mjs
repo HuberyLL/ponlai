@@ -15,9 +15,8 @@ const col = ( resource, load, store, resolve = null ) => ( { resource, load, sto
 const dep = ( resource, write, load, store ) => ( { resource, write, load, store } );
 const row = ( pass, colors, depth = null ) => ( { pass, colors, depth } );
 
-// every conditional pass but the upscale: the refraction, rain, the haze's shadow, the light
-// shafts
-const FULL = [ 'refractionReach', 'refractionMask', 'refraction', 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
+// every conditional pass but the upscale: rain, the haze's shadow, the light shafts
+const FULL = [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
 
 const POST = [
 	// the haze's kernels: no attachments, so no ops (their volumes are written through storage)
@@ -32,12 +31,6 @@ const POST = [
 	row( 'display', [ col( 'display', 'clear', 'store' ) ] ),
 	row( 'output', [ col( 'canvas', 'clear', 'store' ) ] ),
 ];
-// the refraction's own single-sampled target, cleared, both stored for the water
-const REFRACTION_ROW = row( 'refraction', [ col( 'refraction', 'load', 'store' ) ], dep( 'refractionDepth', true, 'load', 'store' ) );
-// the mask before it: cleared, its nearest depth drawn where the opaque image holds the floor
-const MASK_ROW = row( 'refractionMask', [ col( 'refraction', 'clear', 'store' ) ], dep( 'refractionDepth', true, 'clear', 'store' ) );
-// and the lookups' reach it reads
-const REACH_ROW = row( 'refractionReach', [ col( 'refractionReach', 'clear', 'store' ) ] );
 // the meadow's screen-space shadows (at 4x): the depth's nearest view z and the shadows, both read
 // by the next pass
 const MEADOW_ROWS = [
@@ -47,7 +40,6 @@ const MEADOW_ROWS = [
 const RESOLVES = {
 	depthResolve: row( 'depthResolve', [ col( 'linearDepth', 'clear', 'store' ) ] ),
 	opaqueCopy: row( 'opaqueCopy', [ col( 'opaqueColor', 'clear', 'store' ) ] ),
-	underwaterPyramid: row( 'underwaterPyramid', [ col( 'underwater', 'clear', 'store' ) ] ),
 	surfaceResolve: row( 'surfaceResolve', [ col( 'surfaceDepth', 'clear', 'store' ) ] ),
 };
 
@@ -55,7 +47,7 @@ export const LEGACY_FULL = [
 	row( 'meadowDepth', [ col( 'meadowCoverage', 'clear', 'store', true ) ], dep( 'sceneDepth', true, 'clear', 'store' ) ),
 	...MEADOW_ROWS,
 	row( 'opaque', [ col( 'sceneColor', 'clear', 'store', true ) ], dep( 'sceneDepth', true, 'load', 'store' ) ),
-	RESOLVES.underwaterPyramid, REACH_ROW, MASK_ROW, REFRACTION_ROW, RESOLVES.depthResolve, RESOLVES.opaqueCopy,
+	RESOLVES.depthResolve, RESOLVES.opaqueCopy,
 	row( 'water', [ col( 'sceneColor', 'load', 'store', true ) ], dep( 'sceneDepth', true, 'load', 'store' ) ),
 	RESOLVES.surfaceResolve,
 	row( 'rain', [ col( 'sceneColor', 'load', 'discard', true ) ], dep( 'sceneDepth', false, 'load', 'discard' ) ),
@@ -70,7 +62,7 @@ export const DERIVED_FULL = [
 	// the copy samples the resolve before the water loads the samples; the depth loads the
 	// vegetation's
 	row( 'opaque', [ col( 'sceneColor', 'clear', 'store', true ) ], dep( 'sceneDepth', true, 'load', 'store' ) ),
-	RESOLVES.underwaterPyramid, REACH_ROW, MASK_ROW, REFRACTION_ROW, RESOLVES.depthResolve, RESOLVES.opaqueCopy,
+	RESOLVES.depthResolve, RESOLVES.opaqueCopy,
 	// the rain draws over the water's samples before anything samples them: no resolve
 	row( 'water', [ col( 'sceneColor', 'load', 'store', false ) ], dep( 'sceneDepth', true, 'load', 'store' ) ),
 	RESOLVES.surfaceResolve,
@@ -237,7 +229,7 @@ export const checks = [
 		const c = compileToday();
 		const dry = c.ops( 'derived', c.maskOf( FULL.filter( ( n ) => n !== 'rain' ) ) );
 		assert.deepEqual( find( dry, 'water' ), {
-			pass: 'water', index: 10, target: 'sceneColor|sceneDepth',
+			pass: 'water', index: 6, target: 'sceneColor|sceneDepth',
 			colors: [ col( 'sceneColor', 'load', 'discard', true ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: true,
 		} );
 		assert.deepEqual( find( dry, 'opaque' ).colors, [ col( 'sceneColor', 'clear', 'store', true ) ] );
@@ -246,16 +238,13 @@ export const checks = [
 
 	} ],
 
-	[ 'derived ops: the haze\'s shadow held, the sun away, refraction off, upscaling and msaa=1', () => {
+	[ 'derived ops: the haze\'s shadow held, the sun away, upscaling and msaa=1', () => {
 
 		const c = compileToday();
-		const clear = c.ops( 'derived', c.maskOf( [ 'refractionReach', 'refractionMask', 'refraction', 'rain', 'output' ] ) );
-		assert.deepEqual( clear.running, [ 'meadowDepth', 'meadowDepthResolve', 'meadowShadows', 'opaque', 'underwaterPyramid', 'refractionReach', 'refractionMask', 'refraction', 'depthResolve', 'opaqueCopy', 'water', 'surfaceResolve', 'rain', 'hazeLight', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output' ] );
-		assert.deepEqual( strip( clear ).slice( 0, 10 ), DERIVED_FULL.slice( 0, 10 ) );
-		// without the refraction the scene target's ops are the same (the water reads it optionally)
-		const dry = c.ops( 'derived', c.maskOf( [ 'rain', 'output' ] ) );
-		assert.deepEqual( strip( dry ).slice( 0, 9 ), DERIVED_FULL.filter( ( r ) => r.pass !== 'refraction' && r.pass !== 'refractionMask' && r.pass !== 'refractionReach' ).slice( 0, 9 ) );
-		const up = c.ops( 'derived', c.maskOf( [ 'refractionReach', 'refractionMask', 'refraction', 'rain', 'easu', 'upscaledOutput' ] ) );
+		const clear = c.ops( 'derived', c.maskOf( [ 'rain', 'output' ] ) );
+		assert.deepEqual( clear.running, [ 'meadowDepth', 'meadowDepthResolve', 'meadowShadows', 'opaque', 'depthResolve', 'opaqueCopy', 'water', 'surfaceResolve', 'rain', 'hazeLight', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output' ] );
+		assert.deepEqual( strip( clear ).slice( 0, 9 ), DERIVED_FULL.slice( 0, 9 ) );
+		const up = c.ops( 'derived', c.maskOf( [ 'rain', 'easu', 'upscaledOutput' ] ) );
 		assert.deepEqual( find( up, 'easu' ).colors, [ col( 'FSR.easu', 'clear', 'store' ) ] );
 		assert.deepEqual( find( up, 'upscaledOutput' ).colors, [ col( 'canvas', 'clear', 'store' ) ] );
 		assert.equal( up.rewrites, 3 );
@@ -329,7 +318,7 @@ export const checks = [
 
 	} ],
 
-	[ 'derived ops, msaa 4: the scene target per rain on/off, direct and upscaled, refraction, the haze\'s shadow and the shafts on or off', () => {
+	[ 'derived ops, msaa 4: the scene target per rain on/off, direct and upscaled, the haze\'s shadow and the shafts on or off', () => {
 
 		// the scene target's rows depend on the rain alone; every other attachment is stored but the
 		// vegetation's coverage, which nothing reads
@@ -365,8 +354,7 @@ export const checks = [
 
 					if ( p.target === 'sceneColor|sceneDepth' || p.pass === 'meadowDepth' ) continue;
 					for ( const x of p.colors ) assert.deepEqual( [ x.store, x.resolve ], [ 'store', null ], `${ what } ${ p.pass }` );
-					// (the refraction's depth, single-sampled, is stored for the water)
-					assert.deepEqual( p.depth, p.pass === 'refraction' ? REFRACTION_ROW.depth : p.pass === 'refractionMask' ? MASK_ROW.depth : null, `${ what } ${ p.pass }` );
+					assert.deepEqual( p.depth, null, `${ what } ${ p.pass }` );
 					assert.equal( p.rewrite, false, `${ what } ${ p.pass }` );
 
 				}

@@ -11,11 +11,8 @@ import * as THREE from 'three/webgpu';
 // (SwimmerMaterial.ts) poses, turns and places. The buffers keep their capacity for the page's life
 // (a Grow changes how many are drawn, never the buffers: the root AGENTS.md's instance rule).
 //
-// The mesh is a swimmer (Refraction.ts markSwimmer, which its material calls: SwimmerMaterial.ts):
-// drawn in the opaque pass only, its alpha under 1 telling the water that the pixel holds a
-// creature under it, so the water shows it at the render's own resolution instead of the
-// refraction image's. It casts no shadow and is never culled (its
-// instances move anywhere round the island).
+// The mesh is drawn in the opaque pass, as everything under the sea is. It casts no shadow and is
+// never culled (its instances move anywhere round the island).
 
 export interface Pose {
 	x: number; y: number; z: number; scale: number;

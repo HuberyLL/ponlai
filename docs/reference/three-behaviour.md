@@ -78,8 +78,7 @@ not where it was made. The texture node keeps its two gradients as a plain array
 analysis never records them as readers. The stack then skips a variable whose only reader is the
 stack (a rule meant for variables read only by `toVarying`). As a result, a derivative read only by
 a gradient sample inside a branch moves into that branch. Assign it before the branch instead
-(`vec2( 0 ).toVar().assign( dFdx( q ) )`): an assignment is emitted where it is made
-(`ocean/Water.ts`, the footprint of the refracted ray's end point).
+(`vec2( 0 ).toVar().assign( dFdx( q ) )`): an assignment is emitted where it is made.
 
 Check: none; judgement.
 
@@ -209,8 +208,8 @@ Check: the lint rule `ponlai/vegetation-tag`.
 The water's fragment stage already samples 15 of the 16 textures WebGPU guarantees. It reads one
 history: the sea reflection's result, read by `textureLoad` at the water's own pixel. Besides that,
 the water samples neither the render target it draws into nor another history or a reactive input;
-what the temporal resolve needs from it goes out through its velocity. A new mesh under the water,
-a swimmer, or a tall or offshore opaque object registers with the water system (`ocean/Water.ts`;
+what the temporal resolve needs from it goes out through its velocity. A tall or offshore opaque
+object registers with the water system (`ocean/Water.ts`;
 [Materials](../bindings/building-cinematic-stylised-realism.md#materials)).
 
 Check: none; judgement.

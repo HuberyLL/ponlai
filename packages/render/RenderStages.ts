@@ -54,7 +54,6 @@ import { seaState } from './ocean/OceanSpectrum.ts';
 import { ShoreWaves } from './ocean/ShoreWaves.ts';
 import { WaveMaps } from './ocean/WaveMaps.ts';
 import { SeaDetail } from './ocean/SeaDetail.ts';
-import { showUnderwater } from './ocean/Refraction.ts';
 import { keyChroma, Water } from './ocean/Water.ts';
 import { StormSea } from './ocean/StormSea.ts';
 import { Pipeline } from './post/Pipeline.ts';
@@ -495,8 +494,6 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	const sun = new THREE.DirectionalLight( 0xffffff, 1 );
 	render.sun = sun;
 	sun.castShadow = true;
-	// (the water's refraction source draws the world under the sea lit by it: ocean/Refraction.ts)
-	showUnderwater( sun );
 	sun.shadow.mapSize.set( 2048, 2048 );
 	// The map is fitted to the island's casters once the world exists, and redrawn in small steps of
 	// the key light with a cross-fade (SunShadow). Its bias, 1 cm along the light ray, follows each
@@ -991,10 +988,8 @@ export function createWater( render: RenderParts, { fields, landBox, seaShape, h
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
 		land: landBox, ...seaShape, sunShadow, storm: stormSea, detail: seaDetail,
-		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, reflection: pipeline.seaReflection, underwater: pipeline.textures.underwater, quality: quality.water,
-		refraction: { color: pipeline.textures.refraction, depth: pipeline.textures.refractionDepth, guard: pipeline.refraction.guard },
+		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, reflection: pipeline.seaReflection, quality: quality.water,
 	} );
-	pipeline.seaLevel.value = shared.waterLevel.value;
 	// the boxes held so far (the plants', a game's props shown before the sea was made)
 	for ( const box of heldOpaque ) render.water.hold( box );
 	// the plants' volume, which a reflected ray crosses as a medium (Water.ts `setPlants`)

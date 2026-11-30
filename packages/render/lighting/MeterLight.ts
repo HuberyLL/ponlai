@@ -27,10 +27,9 @@ type F = THREE.Node<'float'>;
 // `start`), so they add no varying; the material's MRT node turns them into M through one laid-out
 // function after the lighting. A material writes M once `writeMeter` marks it: its MRT node merged
 // over the scene pass's (post/Motion.ts `meterOutput`), whatever MRT node it is given later (its
-// velocity under the temporal modes). It is drawn only in passes with an MRT (the scene's and the
-// refraction's, which drops the names its target lacks), as Motion.ts's note asks. The water writes
-// its own (ocean/Water.ts: a share of the white card's, the key by level ground's lifted cosine) and the
-// sky dome is the fog and sky's.
+// velocity under the temporal modes). It is drawn only in passes with an MRT (the scene's), as
+// Motion.ts's note asks. The water writes its own (ocean/Water.ts: a share of the white card's, the
+// key by level ground's lifted cosine) and the sky dome is the fog and sky's.
 
 /** The key's and the local lights' irradiance on the point (rgb, scene units). */
 export const meterKey = property( 'vec3', 'MeterKey' ) as unknown as V3;

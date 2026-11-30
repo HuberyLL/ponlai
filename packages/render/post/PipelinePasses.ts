@@ -5,12 +5,9 @@
  */
 
 import * as THREE from 'three/webgpu';
-import {
-	mrt, output,
-} from 'three/tsl';
+import { mrt } from 'three/tsl';
 import { TEMPORAL } from './Antialiasing.ts';
 import { overlayMRT, sceneMRT } from './Motion.ts';
-import { preExposedRGBA } from './PreExposure.ts';
 import { afterMRT } from './AfterResolve.ts';
 import { SS_SHADOW, screenShadowView } from './MeadowShadows.ts';
 import { GTAO, gtaoView } from './GTAO.ts';
@@ -26,9 +23,8 @@ import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 //
 // The frame's passes on the frame graph, in order (`declarePasses`): the order and the rules are
 // Pipeline.ts's header (Frame graph). With them the temporal modes' scene half
-// (`declareTemporalScene`) and what the water refracts (`declareRefraction`). The pipeline's
-// constructor declares them once its materials are built; each takes the pipeline and reads its
-// targets and quads.
+// (`declareTemporalScene`). The pipeline's constructor declares them once its materials are built;
+// each takes the pipeline and reads its targets and quads.
 
 // what the water pass draws in a frame without water: nothing
 const NO_WATER = new THREE.Scene();
@@ -44,10 +40,6 @@ const waterBefore = ( p: Pipeline, f: PipelineFrame ) => {
 	p.seaReflection.bind();
 
 };
-
-// The refraction pass's only attachment, cleared to zero coverage (alpha 0: nothing drawn there),
-// its colour pre-exposed as the scene target's (PreExposure.ts).
-const REFRACTION_MRT: THREE.MRTNode = mrt( { refraction: preExposedRGBA( output ) } ).setClearColor( 'refraction', new THREE.Color( 0, 0, 0 ), 0 );
 
 // The blades read the displacement field in every pass that draws the meadow, and the frame
 // before's for their previous position under the temporal modes.
@@ -99,7 +91,7 @@ export function declarePasses( p: Pipeline ): void {
 	// the local lights' clusters, which every lit material of the scene passes reads
 	// (lighting/LocalLights.ts)
 	localLightsPass( g );
-	let { sceneColor, sceneDepth, linearDepth, opaqueColor, underwater, surfaceDepth, velocity, meterLight } = p.resources;
+	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight } = p.resources;
 	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ] = declareTemporalScene( p, hazeReads );
 	else {
 
@@ -186,7 +178,6 @@ export function declarePasses( p: Pipeline ): void {
 			} );
 		}
 		// the receivers read the occlusion and the whole scene's shadows in the opaque pass alone
-		// (the refraction's draws of the same materials read 1)
 		if ( gtao || SS_SHADOW ) {
 
 			const end = g.hooks.onPassEnd;
@@ -222,8 +213,6 @@ export function declarePasses( p: Pipeline ): void {
 			};
 
 		} );
-		let refraction: ResourceHandle, refractionDepth: ResourceHandle;
-		[ underwater, refraction, refractionDepth ] = declareRefraction( p, sceneColor, sceneDepth );
 		// linear depth, and a copy of the opaque colour for the water to refract and reflect (a pass
 		// cannot sample the target it draws into)
 		g.addPass( 'depthResolve', 'quad', ( b ) => {
@@ -249,9 +238,6 @@ export function declarePasses( p: Pipeline ): void {
 
 			b.read( opaqueColor );
 			b.read( linearDepth );
-			b.read( underwater );
-			b.readOptional( refraction );
-			b.readOptional( refractionDepth );
 			b.readOptional( seaReflected );
 			sceneColor = b.write( sceneColor );
 			meterLight = b.write( meterLight );
@@ -535,7 +521,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[] ): [ Res
 		return { label: 'opaque scene', mrt: sceneMRT, jittered: true, scene: ( f ) => f.scene, camera: ( f ) => f.camera };
 
 	} );
-	const [ underwater, refraction, refractionDepth ] = declareRefraction( p, sceneColor, sceneDepth );
 	// (one sample: the farthest of the samples is sample 0)
 	g.addPass( 'depthResolve', 'quad', ( b ) => {
 
@@ -559,9 +544,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[] ): [ Res
 
 		b.read( opaqueColor );
 		b.read( linearDepth );
-		b.read( underwater );
-		b.readOptional( refraction );
-		b.readOptional( refractionDepth );
 		b.readOptional( seaReflected );
 		sceneColor = b.write( sceneColor );
 		velocity = b.write( velocity );
@@ -601,56 +583,5 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[] ): [ Res
 	// the nearest surface's depth, kept for the next frame (the resolve's; FSR keeps its own)
 	if ( p.resources.surfaceDepthPrev ) g.copyToPersistent( surfaceDepth, p.resources.surfaceDepthPrev );
 	return [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ];
-
-}
-
-// What the water refracts, right after the opaque pass, with the scene's jitter under the temporal
-// modes: the underwater pyramid from the opaque pass's colour and samples, then the refraction
-// source (ocean/Refraction.ts), the world under the sea through the wider view, shaded only
-// outside the mask drawn first into its depth (see refractionMaskQuad). The refraction and its
-// mask are off with `flags.refraction = false` (the water then refracts the opaque image alone:
-// Water.ts). Returns the pyramid's, the refraction colour's and its depth's versions.
-function declareRefraction( p: Pipeline, sceneColor: ResourceHandle, sceneDepth: ResourceHandle ): [ ResourceHandle, ResourceHandle, ResourceHandle ] {
-
-	const g = p.graph;
-	let { underwater, refractionReach, refraction, refractionDepth } = p.resources;
-	g.addPass( 'underwaterPyramid', 'quad', ( b ) => {
-
-		b.read( sceneColor );
-		b.read( sceneDepth, 'samples' );
-		underwater = b.write( underwater );
-		return { label: 'underwater pyramid', jittered: TEMPORAL, quad: p.underwaterQuad };
-
-	} );
-	const on = () => debugFlags.refraction !== false;
-	g.addPass( 'refractionReach', 'quad', ( b ) => {
-
-		b.read( sceneDepth, 'samples' );
-		b.read( underwater );
-		refractionReach = b.write( refractionReach );
-		return { label: 'refraction', jittered: TEMPORAL, when: on, whenLabel: 'refraction', quad: p.refractionReachQuad };
-
-	} );
-	g.addPass( 'refractionMask', 'quad', ( b ) => {
-
-		b.read( underwater );
-		// (the reach runs whenever the mask does)
-		b.readOptional( refractionReach );
-		refraction = b.write( refraction, { clear: true } );
-		refractionDepth = b.depth( refractionDepth, { write: true, clear: true } );
-		return { label: 'refraction', mrt: REFRACTION_MRT, jittered: TEMPORAL, when: on, whenLabel: 'refraction', quad: p.refractionMaskQuad };
-
-	} );
-	g.addPass( 'refraction', 'scene', ( b ) => {
-
-		refraction = b.write( refraction );
-		refractionDepth = b.depth( refractionDepth, { write: true } );
-		return {
-			label: 'refraction', mrt: REFRACTION_MRT, jittered: TEMPORAL, when: on, whenLabel: 'refraction',
-			before: ( f ) => p.refraction.update( f.camera ), scene: ( f ) => f.scene, camera: () => p.refraction.camera,
-		};
-
-	} );
-	return [ underwater, refraction, refractionDepth ];
 
 }
