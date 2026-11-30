@@ -93,8 +93,6 @@ export class GameUi {
 		for ( const [ name, colour ] of Object.entries( PALETTE ) ) root.style.setProperty( `--${ name }`, colour );
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
-		el( 'div', 'pl-veil top', root );
-		el( 'div', 'pl-veil bottom', root );
 		// (the islanders' marks first: their clicks on the scene are heard before the placement's,
 		// so a click that places a building never also selects)
 		this.people = new People( root, shared, context.camera, context.canvas );

@@ -63,7 +63,10 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   translation of every word. An English version is made separately; avoid mixing it with the
   Chinese once released.
 - **No frames.** No borders, boxes or panels. A soft mist shadow (黛 at low alpha, blurred) holds
-  the text up off the scene.
+  the text up off the scene. Behind it a faint veil along the top and bottom edges and a wide soft
+  pool under each cluster dim the scene: no visible edge or shape, the scene's hue kept (a near
+  black, thin, never a grey or a tint), and a pool comes and goes with its cluster. Avoid a veil
+  dense enough to grey the sky and the sea where nothing stands on it.
 - **Every line is a brush stroke**: a sharp entry, a full middle, a tapering exit and a slight
   curve. Icons, dividers, bars, rings and leader lines all follow it. Within one figure, keep the
   weight contrast (a solid axis against a faint paper edge). Strokes are drawn in code, their width
