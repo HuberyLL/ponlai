@@ -21,7 +21,8 @@
 // and the near ripples hold plus what no read holds must be Cox and Munk's mean square slope, what no
 // read holds at least the share while the finest cascade holds any slope (within a thousandth of
 // the budget: the scale is solved from the spectrum's integral, the table sums its own grid), and the
-// finest cascade's scale must not grow with the share.
+// finest cascade's scale must not grow with the share. What is held and what is not must scale with
+// the waves' squared height, to nothing at 0.
 //
 // What it does not cover: the shader's own indexing of the uniform array and its footprint's axes
 // (UnresolvedSlopes.ts `slopeReader` and Water.ts `surface`, TSL that this check does not run;
@@ -298,6 +299,13 @@ for ( const [ level, { windSpeed } ] of Object.entries( WIND_LEVELS ) ) {
 		assert.ok( b.fineScale <= scale, `the finest cascade's scale ${ b.fineScale } grows with the share ${ at }` );
 		scale = b.fineScale;
 		if ( b.held <= b.budget ) assert.ok( Math.abs( b.held + b.residual - b.budget ) < 1e-9 * b.budget, `held ${ b.held } and lost ${ b.residual } make ${ b.held + b.residual }, not Cox and Munk's ${ b.budget }, ${ at }` );
+		// the waves' height scales what is held and what is not alike, down to nothing
+		for ( const amplitude2 of [ 0, 0.25, 4 ] ) {
+
+			const a = slopeBudget( systems, DEPTH, CASCADE_SIZES, amplitude2, windSpeed, share );
+			for ( const key of [ 'held', 'residual' ] ) assert.ok( Math.abs( a[ key ] - b[ key ] * amplitude2 ) <= 1e-9 * b.budget, `${ key } ${ a[ key ] } at the waves' squared height ${ amplitude2 }, not that times ${ b[ key ] }, ${ at }` );
+
+		}
 		if ( b.fineScale > 0 ) assert.ok( b.residual >= ( share - 1e-3 ) * b.budget, `no read holds ${ b.residual }, under the share's ${ share * b.budget }, ${ at }` );
 
 	}
