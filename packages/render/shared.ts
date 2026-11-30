@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, uniform, vec3 } from 'three/tsl';
 import { createWindUniforms, windResponse } from './weather/Wind.ts';
 import { displacementUniforms } from './vegetation/Displacement.ts';
-import { ABSORPTION, BACKSCATTER, FORWARD_ANGLE, FORWARD_SCATTER, SCATTER } from './ocean/SeaOptics.ts';
+import { ABSORPTION, BACKSCATTER, FORWARD_ANGLE } from './ocean/SeaOptics.ts';
 import type { Look } from './look/Look.ts';
 import { onSceneDispose } from './SceneDispose.ts';
 import { createSwimmerShadows } from './lighting/SwimmerShadows.ts';
@@ -50,10 +50,7 @@ export const createShared = ( look: SharedTables ) => ( {
 	// the floor's bounce (GroundBounce.ts) and the ambient probes (world/AmbientProbes.ts).
 	sigA: uniform( new THREE.Vector3( ...ABSORPTION ) ),
 	bb: uniform( new THREE.Vector3( ...BACKSCATTER ) ),
-	// the total scattering coefficient `scatter`, and the particles' forward scattering that blurs the
-	// floor seen through the water, its coefficient and rms angle along one axis (ocean/Water.ts)
-	scatter: uniform( new THREE.Vector3( ...SCATTER ) ),
-	forwardScatter: uniform( FORWARD_SCATTER ),
+	// the rms angle of the particles' forward scattering along one axis (lighting/SwimmerShadows.ts)
 	forwardAngle: uniform( FORWARD_ANGLE ),
 	sunIntoWater: uniform( 1 ), // 1 - Fresnel of the sun at the surface
 	// what swims in the water, as the capsules that shade the key under it (lighting/SwimmerShadows.ts)
