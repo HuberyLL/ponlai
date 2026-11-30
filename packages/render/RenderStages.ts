@@ -771,8 +771,10 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	// whenever the weather's wind speed or heading changes (`setWind`, below in the frame loop: the
 	// wind sea turns with the heading, the swell keeps the prevailing one).
 	const sea = seaState( wind.spectrumWind.windSpeed );
+	// (a debug page's `?waves` scales their height)
+	const waves = DEBUG ? THREE.MathUtils.clamp( numberSetting( 'waves', 1 ), 0, 3 ) : 1;
 	const fft = new OceanFFT( renderer, {
-		...wind.spectrumWind, fetch: sea.fetch, choppiness: sea.choppiness, distantSwell: { ...look.sea.swell, scale: sea.swell },
+		...wind.spectrumWind, amplitude: waves, fetch: sea.fetch, choppiness: sea.choppiness, distantSwell: { ...look.sea.swell, scale: sea.swell },
 		anisotropy: quality.water.fftAnisotropy, subPixelShare: look.sea.subPixelSlope,
 	} );
 	// (a debug page's `?tune=` value applies here, before the first update builds the spectrum)

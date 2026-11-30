@@ -86,6 +86,7 @@ export const RENDER_SETTINGS = {
 	weather: { type: 'choice', default: 'auto, from fair', values: WEATHERS, about: 'holds this weather (the parked ones on debug pages only)' },
 	wind: { type: 'choice', default: 'the sky\'s', values: WIND_LEVELS, about: 'the wind\'s level; holds the weather' },
 	windDir: { type: 'number', default: 'the sky\'s (40)', about: 'the wind\'s heading (degrees); holds the weather' },
+	waves: { type: 'number', default: '1', range: [ 0, 3 ], debug: true, about: 'the sea\'s wave height, a factor on the wind\'s (0: a level sea)' },
 	clouds: { type: 'number', default: 'the weather\'s', range: [ 0, 1 ], about: 'overrides the cloud coverage' },
 	dayFog: { type: 'switch', default: 'off', about: 'the day\'s fog layer under a clear or fair sky' },
 	seaFog: { type: 'switch', default: 'off', about: 'the deep sea fog' },

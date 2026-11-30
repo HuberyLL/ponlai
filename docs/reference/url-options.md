@@ -128,6 +128,10 @@ Contents:
   its transition seconds) or `__PONLAI__.setWind( { level, heading }, seconds )`.
   `weather.windTarget` and the diagnostics' `windTarget`, `windSpeed` and `windHeading` show it
   (`packages/render/sky/Weather.ts`).
+- `waves` (debug pages) scales the height of the sea's waves, 0 to 3, and the slope finer than a
+  pixel with it. 1 is the wind's own sea, and 0 is a level sea that keeps the water's base
+  roughness, so the sun's reflection stays a soft spot. The wind on the land stays as it is. On a
+  running page, use the GUI's Waves folder (`amplitude`).
 - Cloudy, overcast, rain, storm and fog are parked (`packages/render/sky/Weather.ts`
   `PARKED_WEATHER`). A production page without `?debug` refuses them with a console warning and
   shows fair. The development server, `?debug` and `?profile` still load them.
@@ -783,6 +787,7 @@ the two equal).
 | `weather` | `clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm`, `fog` | auto, from fair | render | holds this weather (the parked ones on debug pages only) |
 | `wind` | `light`, `gentle`, `fresh`, `strong` | the sky's | render | the wind's level; holds the weather |
 | `windDir` | a number | the sky's (40) | render | the wind's heading (degrees); holds the weather |
+| `waves` | a number, 0 to 3 | 1 | render | the sea's wave height, a factor on the wind's (0: a level sea) (debug pages only) |
 | `clouds` | a number, 0 to 1 | the weather's | render | overrides the cloud coverage |
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |

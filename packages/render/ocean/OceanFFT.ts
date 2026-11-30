@@ -70,6 +70,10 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, readSlopeEntries, slop
 // (`slopeBudget`), and the share joins the slope no read holds, so the distribution every term of the
 // sea's light reads keeps Cox and Munk's total. While the coarser cascades alone hold more than the
 // rest, the finest one holds nothing and the share is what is left.
+// The waves' height (`params.amplitude`, `?waves`) scales the whole of it: the split is solved at
+// height 1, and the cascades' slope and Cox and Munk's both take the height's square, so lower waves
+// have less slope below the pixel too and at 0 the sea is level with the water's base roughness alone
+// (Water.ts), not a level sheet as rough as the wind's.
 //
 // The spectrum follows the weather's wind as tidewater's sea states follow its wind (`setWind`: the
 // fetch, choppiness and the swell's scale of OceanSpectrum.ts `seaState` at that speed, and its
@@ -114,17 +118,18 @@ export function cascadeBands( sizes: readonly number[], amplitude2: number, fine
 /** How Cox and Munk's mean square slope at `windSpeed` is held (see the note at the top): the finest
  * cascade's amplitude scale, the table of what the reads lose, the slope the cascades and the near
  * ripples hold, and the rest, which no read holds (the share held below every pixel and what the
- * spectrum falls short of). `held + residual` is the budget unless the cascades alone hold more. */
+ * spectrum falls short of). `held + residual` is the budget unless the cascades alone hold more. The
+ * split is the waves' at height 1; `amplitude2`, the height squared, scales what it splits. */
 export function slopeBudget( systems: WaveSpectrumSettings[], depth: number, sizes: readonly number[], amplitude2: number, windSpeed: number, share: number ) {
 
 	const C = sizes.length, fundamental = ( c: number ) => 2 * Math.PI / sizes[ c ];
-	const band = ( k0: number, k1: number, square = false ) => systems.reduce( ( sum, system ) => sum + slopeVariance( system, depth, k0, k1, square ), 0 ) * amplitude2;
+	const band = ( k0: number, k1: number, square = false ) => systems.reduce( ( sum, system ) => sum + slopeVariance( system, depth, k0, k1, square ), 0 );
 	const ripples = NEAR_RIPPLES.reduce( ( sum, r ) => sum + r.weight ** 2, 0 );
 	// the coarser cascades' bands as rings, the finest one's out to its square of modes
 	const coarse = band( fundamental( 0 ), BAND_FUNDAMENTALS * fundamental( C - 1 ) );
 	const fine = band( BAND_FUNDAMENTALS * fundamental( C - 1 ), ( FFT_N / 2 - 1 ) * fundamental( C - 1 ), true ) * ( 1 + ripples );
-	const budget = COX_MUNK.base + COX_MUNK.perWind * windSpeed;
-	const fineScale = Math.sqrt( Math.min( Math.max( ( ( 1 - share ) * budget - coarse ) / fine, 0 ), 1 ) );
+	const unit = COX_MUNK.base + COX_MUNK.perWind * windSpeed, budget = unit * amplitude2;
+	const fineScale = Math.sqrt( Math.min( Math.max( ( ( 1 - share ) * unit - coarse ) / fine, 0 ), 1 ) );
 	const table = slopeTable( systems, depth, cascadeBands( sizes, amplitude2, fineScale ), FFT_N );
 	const held = table.total.reduce( ( sum, v ) => sum + v, 0 ) + ripples * table.total[ C - 1 ];
 	return { budget, fineScale, table, held, residual: Math.max( budget - held, 0 ) };
