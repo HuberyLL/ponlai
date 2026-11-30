@@ -67,10 +67,9 @@ Contents:
 - The water stays clear to the floor in everyday weather. The stones and the seagrass's edges show
   through the water down to several metres. The water wobbles them but never breaks them into
   fragments. The calm water carries no film of foam.
-- The water softens the floor as real water does. The sand's ripples stay sharp near the shore.
-  Finer detail goes soft from a few metres along the view ray, and past about ten metres only the
-  floor's large shapes remain (rock against sand, the seagrass's patches). Avoid the look of glass
-  over a sharp floor at any depth.
+- The water dims and tints the floor but doesn't blur it. Depth shows as the floor fading into the
+  water's colour; only the waves soften and wobble its image. Avoid a veil of scattered light over
+  the floor: it makes calm water look like frosted glass.
 - Under cloud the sea reflects the cloud deck's grey, and the water body dims with the deck's
   light: the water body receives the sky's light as the surface reflects it. Where a gap in the
   cloud lets the sun through, its glint on the waves lies on the sea as a silver sheen. This is the
