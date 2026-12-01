@@ -25,7 +25,9 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   haze marches its slices along each direction, too much for every pixel of the mirror, and
 //   changes slowly with the direction.
 // - the sky (`seaMirrorSky`): the sky the mirror camera sees toward each pixel (SkyDome.ts
-//   `mirrorSkyColour`: the clear sky, the clouds from their panorama, the stars, the lightning's
+//   `mirrorSkyColour`: the clear sky; the clouds from the view's image, which the frame updates
+//   before its graph, where the scene camera's frustum holds the direction, and from their panorama
+//   outside it; the stars, the lightning's
 //   light in the clouds; no sun's or moon's disc, whose reflection is the water's glint), through
 //   the table's haze, a full-screen quad: the sky dome, centred on the camera, would cross the
 //   sea's plane and be cut by the near plane below.

@@ -200,12 +200,13 @@ export function mirrorHazeReach( sky: Sky, d: V3 ): F {
  * haze `haze` gives toward `d` (`mirrorHazeReach`), with the stars and the lightning's light in the
  * clouds as Sky.ts `sample` adds them. Not drawn: the sun's disc and the moon's, whose reflection is
  * the water's glint, and the night's seen gain (Weather.ts `seenNight`), which the water lays over
- * the sky's reflection by distance (Water.ts SEEN_SKY). The clouds are the cloud panorama's
- * (Clouds `sample`): the view's image covers only the scene camera's frustum. */
+ * the sky's reflection by distance (Water.ts SEEN_SKY). The clouds are the view's image where the
+ * scene camera's frustum holds the direction, as sharp as seen directly, and the cloud panorama's
+ * outside it, crossing over inside the frustum's border (Clouds `sampleViewOrPanorama`). */
 export function mirrorSkyColour( sky: Sky, direction: V3, haze: { open: { light: V3; transmittance: V3 }; clouds: { light: V3; transmittance: V3 } } ): V3 {
 
 	const d = normalize( vec3( direction.x, max( direction.y, 0 ), direction.z ) ).toVar();
-	const cloud = sky.clouds.sample( d ).toVar();
+	const cloud = sky.clouds.sampleViewOrPanorama( d ).toVar();
 	const clear = sky.gapSky( d ).mul( sky.displayAmbientGain ).toVar();
 	const shown = cloud.rgb.mul( sky.displayAmbientGain ).toVar();
 	// the closed deck's glow over the clouds, whole, as the seen panorama draws it (`glowToward`)

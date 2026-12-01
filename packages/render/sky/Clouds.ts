@@ -44,7 +44,7 @@ import {
 	type ViewTextures,
 } from './CloudModel.ts';
 import { buildKernels } from './CloudKernels.ts';
-import { buildView, sampleView, sampleViewFog } from './CloudView.ts';
+import { buildView, sampleView, sampleViewFog, sampleViewOrPanorama } from './CloudView.ts';
 import { directShadow, shadow, shadowAlongBeam } from './CloudShadow.ts';
 
 // The haze reads the planet's radius beside the clouds' type.
@@ -1139,6 +1139,15 @@ export class Clouds {
 	sampleView( direction: V3 ): V4 {
 
 		return sampleView( this, direction );
+
+	}
+
+	/** The clouds as the view holds them inside its frame and as the panorama does outside it,
+	 * crossing over near the frame's border; without the lightning's light (CloudView.ts
+	 * `sampleViewOrPanorama`). */
+	sampleViewOrPanorama( direction: V3 ): V4 {
+
+		return sampleViewOrPanorama( this, direction );
 
 	}
 
