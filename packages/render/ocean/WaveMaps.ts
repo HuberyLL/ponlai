@@ -6,12 +6,14 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, attribute, texture, uniform, varying, vec2, vec3, vec4, float, int, normalize, refract, max, abs,
+	Fn, If, attribute, texture, uniform, varying, vec2, vec3, vec4, float, int, normalize, refract, max, min, abs,
 	clamp, mix, smoothstep, exp, length, screenCoordinate, cameraPosition, cameraProjectionMatrix,
 	screenSize,
 } from 'three/tsl';
 import { FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
 import { waveDamping, type WaveDampingInputs } from './WaveDamping.ts';
+import type { SeaDetail } from './SeaDetail.ts';
+import { SCATTERING } from './SeaOptics.ts';
 import { shared } from '../shared.ts';
 import { compileInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
@@ -52,17 +54,32 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // alone, so of the scene clock: it keeps no history, a paused frame is bit-identical, and the layer is drawn
 // again only when the scene time, the spectrum or the key's direction changed. The splats conserve
 // the light, so the layer's mean is 1 (but for the few triangles folded past a cap).
+// The splats are of the open sea's waves; where they are lower or rougher, the pattern follows. A
+// ray leaves the flat surface's by about its slope times the depth, so waves of s times the slopes
+// focus at a depth d as the open sea's do at s d: the lookup takes each layer's planes at the depth
+// times its cascade's slope there, and a layer read above its shallow plane fades toward none in
+// proportion. The fine layer's is the finest cascade's share of the water's surface (its floor's
+// depth, the lee and the rock: WaveDamping.ts) times the gusts' and slicks' roughness (SeaDetail.ts),
+// the broad one's its cascade's share alone, so a gust on the water sharpens the net over the
+// shallows and breaks it up over deeper floor, and a slick or the lee flattens it. The surface
+// itself gives the roughness to the slopes finer than its cascades and to the near ripples; here it
+// stands for the whole of the short waves' slope. They are baked over the far wave map's extent in
+// a layer of their own (the floor's materials have no texture left to read the sea's detail), read
+// where the light entered the water, and are 1 beyond it.
 // The lookup (`causticsAt`): the light that lands at a floor point entered the water up-sun along
 // the refracted sun ray, through the slope of the long waves above; it is blurred with depth (the
 // sun's disk and forward scattering) through the layer's mips, filtered over the pixel's footprint
 // on a level floor, found from the view ray (anisotropically: the floor is mostly seen at grazing
 // angles), takes the broad layer as
-// mix( 1, broad, 0.6 ), and fades in over the first half metre and out with depth, times
-// `strength`: the pattern moves the light on the floor without changing its level. While the key is
+// mix( 1, broad, 0.6 ), fades in over the first half metre and out with the share of the beam the
+// water has not scattered by then (exp( -b l ) over the refracted path l, SeaOptics.ts SCATTERING):
+// the light the particles turn aside lands spread out, and the pattern keeps only the rest. The
+// absorption of either is the caller's, the same for both, so the pattern moves the light on the
+// floor without changing its level. While the key is
 // the moon or gives no light the splats are not drawn, no mips are made and every lookup returns 1
 // (`lit`), with no fetch.
 //
-// The target's layers: the two wave maps, the caustics, then the ground bounce's map (drawn by
+// The target's layers: the two wave maps, the caustics, their slopes, then the ground bounce's map (drawn by
 // lighting/GroundBounce.ts outside the graph, at level 0 only), so the materials lit under the
 // water, at WebGPU's 16 sampled textures, take one texture for all of them. It keeps a short mip
 // chain (MIPS levels), made only after the caustics are drawn (the target's `generateMipmaps` is
@@ -82,17 +99,24 @@ const RES = 512;
 const MIPS = 4;
 
 // the target's layers: a layer per wave map ( height - sea level, slope x, slope z, mean level - sea
-// level ), the caustics ( fine shallow, fine deep, broad shallow, broad deep ), then the ground
-// bounce's map
+// level ), the caustics ( fine shallow, fine deep, broad shallow, broad deep ), the slopes the caustics
+// are drawn by there ( the fine layer's, the broad layer's ), then the ground bounce's map
 const WAVE_EXTENTS = [ 128, 1024 ];
 const CAUSTICS_LAYER = WAVE_EXTENTS.length;
-const BOUNCE_LAYER = CAUSTICS_LAYER + 1;
+const SLOPES_LAYER = CAUSTICS_LAYER + 1;
+const BOUNCE_LAYER = SLOPES_LAYER + 1;
 const LAYERS = BOUNCE_LAYER + 1;
+// the far wave map, whose extent the caustics' slopes are baked over
+const FAR = WAVE_EXTENTS.length - 1;
+const FAR_TEXEL = WAVE_EXTENTS[ FAR ] / RES;
 // Above this height over the sea level no water reaches (m): the lookups return a level sea there.
 const WAVE_REACH = 2.5;
 
+// whether a point (in a map's texels) is at least half a texel inside it
+const inside = ( st: V2 ) => st.x.greaterThan( 0.5 ).and( st.y.greaterThan( 0.5 ) ).and( st.x.lessThan( RES - 0.5 ) ).and( st.y.lessThan( RES - 0.5 ) );
+
 /** What the wave maps' bake reads (WaveMaps.attachWaves). */
-type WaveMapInputs = WaveDampingInputs;
+type WaveMapInputs = WaveDampingInputs & { detail: SeaDetail };
 
 /** The cascades the caustics refract the sun through. */
 type CausticCascades = Pick<OceanFFT, 'cascades' | 'sizes' | 'derivatives'>;
@@ -103,12 +127,14 @@ class CausticLayer {
 
 	readonly tile: number;
 	readonly channel: 0 | 2;
+	private readonly depths: [ number, number ];
 
 	constructor( fft: CausticCascades, cascade: number, private target: THREE.RenderTarget, scene: THREE.Scene,
 		{ grid, depths, channel, slopeLevel, margin }: LayerOptions ) {
 
 		this.tile = fft.sizes[ cascade ];
 		this.channel = channel;
+		this.depths = depths;
 
 		// The grid over [-margin, 1 + margin]^2 (in tile units) at the tile's vertex density, its cells
 		// split in two triangles, drawn as two meshes (each cell's lower-left and upper-right
@@ -217,6 +243,19 @@ class CausticLayer {
 
 	}
 
+	// The layer's light factor at a depth, from its two planes there ( `fetch` ), for waves of `slope`
+	// times the slopes it was drawn from: between its planes at the depth they focus at, and, read
+	// above the shallow one because of the slope, toward 1 (there the light's gathering goes with the
+	// slope times the depth).
+	blend( planes: V2, depth: F, slope: F ): F {
+
+		const [ shallow, deep ] = this.depths;
+		const at = depth.mul( slope );
+		const c = mix( planes.x, planes.y, clamp( at.sub( shallow ).div( deep - shallow ), 0, 1 ) );
+		return mix( float( 1 ), c, clamp( at.div( max( min( depth, shallow ), 1e-3 ) ), 0, 1 ) );
+
+	}
+
 	// One lookup of this layer's two planes ( shallow, deep ): over the pixel's footprint stretched to
 	// at least the blur level's texel.
 	fetch( uv: V2, level: F, footprint: { dx: V2; dy: V2 } ): V2 {
@@ -237,8 +276,6 @@ export class WaveMaps {
 	readonly target: THREE.RenderTarget;
 	/** The target's layer that holds the ground bounce's map (lighting/GroundBounce.ts draws it). */
 	readonly bounceLayer = BOUNCE_LAYER;
-	/** The caustics' contrast (0: none). Their mean stays 1 whatever it is. */
-	readonly strength = uniform( 0.75 );
 
 	// the wave maps: each one's world origin (its texel ( 0, 0 )'s corner) and its bake, once attached
 	private readonly origins = WAVE_EXTENTS.map( () => uniform( new THREE.Vector2() ) );
@@ -339,6 +376,14 @@ export class WaveMaps {
 
 		} );
 
+		// the slopes the caustics are drawn by, over the far map's extent (see the note at the top)
+		const xz = screenCoordinate.xy.mul( FAR_TEXEL ).add( this.origins[ FAR ] ).toVar();
+		const { weights } = waveDamping( inputs, xz );
+		const slopes = new THREE.NodeMaterial();
+		slopes.name = 'caustics slopes';
+		slopes.fragmentNode = vec4( weights.w.mul( inputs.detail.sample( xz ).x ), weights.z, 0, 1 );
+		this.bakes.push( { quad: new THREE.QuadMesh( slopes ), layer: SLOPES_LAYER } );
+
 	}
 
 	/** This frame's state, set in the tick (no rendering): the maps' origins round the camera,
@@ -411,7 +456,6 @@ export class WaveMaps {
 		return Fn( () => {
 
 			const out = vec4( 0 ).toVar();
-			const inside = ( st: V2 ) => st.x.greaterThan( 0.5 ).and( st.y.greaterThan( 0.5 ) ).and( st.x.lessThan( RES - 0.5 ) ).and( st.y.lessThan( RES - 0.5 ) );
 			const st = WAVE_EXTENTS.map( ( extent, level ) => P.xz.sub( this.origins[ level ] ).div( extent / RES ).toVar() );
 			const read = ( level: number ) => () => {
 
@@ -434,15 +478,15 @@ export class WaveMaps {
 	causticsAt( P: V3, depth: F, slope: V2 ): V3 {
 
 		const F = this.fine, B = this.broad;
-		// none right at the surface, strongest in the first metres, fading with depth; no lookups
-		// where it is 1 (the moon's or no key, or no water above)
-		const k = smoothstep( 0.03, 0.5, depth ).mul( exp( depth.mul( - 0.06 ) ) ).mul( this.strength ).mul( this.lit ).toVar();
+		// none right at the surface; no lookups where it is 1 (the moon's or no key, or no water above)
+		const k = smoothstep( 0.03, 0.5, depth ).mul( this.lit ).toVar();
 		const caustic = float( 1 ).toVar();
 		If( k.greaterThan( 0 ), () => {
 
 			// the light reaching this point entered the water up-sun along the refracted sun ray
 			const Ls = refract( shared.sunDir.negate(), normalize( vec3( slope.x.negate(), 1, slope.y.negate() ) ), ETA );
-			const entry = P.xz.sub( Ls.xz.mul( depth.div( max( Ls.y.negate(), 0.15 ) ) ) ).toVar();
+			const path = depth.div( max( Ls.y.negate(), 0.15 ) ).toVar();
+			const entry = P.xz.sub( Ls.xz.mul( path ) ).toVar();
 			// deeper: softer (finite sun disk and forward scattering)
 			const blur = clamp( depth.mul( 0.4 ).sub( 0.2 ), 0, MIPS - 1 );
 			// The pixel's footprint on a level floor, from the view ray (no screen derivatives: taken
@@ -461,9 +505,17 @@ export class WaveMaps {
 			};
 			const fine = F.fetch( entry.div( F.tile ), blur, footprint );
 			const broad = B.fetch( entry.div( B.tile ), float( 2.5 ), footprint );
-			const c = mix( fine.x, fine.y, clamp( depth.sub( 1.2 ).div( 2.8 ), 0, 1 ) ); // between the fine layer's planes
-			const br = mix( broad.x, broad.y, clamp( depth.sub( 3 ).div( 6 ), 0, 1 ) ); // between the broad layer's planes
-			caustic.assign( mix( float( 1 ), c.mul( mix( float( 1 ), br, 0.6 ) ), k ) );
+			// the waves' slopes where the light entered the water: the open sea's beyond their map
+			const st = entry.sub( this.origins[ FAR ] ).div( FAR_TEXEL ).toVar();
+			const slopes = vec2( 1 ).toVar();
+			If( this.wavesReady.greaterThan( 0.5 ).and( inside( st ) ), () => {
+
+				slopes.assign( texture( this.target.texture, st.div( RES ) ).depth( int( SLOPES_LAYER ) ).level( float( 0 ) ).xy );
+
+			} );
+			const c = F.blend( fine, depth, slopes.x );
+			const br = B.blend( broad, depth, slopes.y );
+			caustic.assign( mix( float( 1 ), c.mul( mix( float( 1 ), br, 0.6 ) ), k.mul( exp( path.mul( - SCATTERING ) ) ) ) );
 
 		} );
 		return vec3( caustic );

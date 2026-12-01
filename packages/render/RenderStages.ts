@@ -995,7 +995,7 @@ export function createWater( render: RenderParts, { fields, landBox, seaShape, h
 	// the plants' volume, which a reflected ray crosses as a medium (Water.ts `setPlants`)
 	if ( plants ) render.water.setPlants( plants.box, plants.freePath );
 	// the light under the water follows the long waves the sea's surface shows (WaveMaps.ts)
-	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves } );
+	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
 	waterScene.add( render.water.mesh );
 	( AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene ).add( stormSea.spray.mesh );
