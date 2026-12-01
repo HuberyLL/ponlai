@@ -149,10 +149,8 @@ the commit.
 
 ## Prove
 
-- Planted faults kept runnable: `tools/island/verify-growth-swap.mjs --fresh-grow M` loads the
-  fresh page at another growth step, only to see the check fail. `tools/kit/parity/capture-clip.mjs
-  --test-fault` draws a frame half a stop brighter, so the second capture of a rest (a one-frame
-  clip) must reject it.
+- Planted faults kept runnable: `tools/kit/parity/capture-clip.mjs --test-fault` draws a frame
+  half a stop brighter, so the second capture of a rest (a one-frame clip) must reject it.
 - A lint rule's fixture: `tools/repo/lint/fixtures/<rule>.ts`, linted as if it were a file where
   the rule applies. Its rule must report every line marked `// reported` and nothing else
   (`tools/repo/verify-lint.mjs`). Write the fixture from the file as it was before a real fix.

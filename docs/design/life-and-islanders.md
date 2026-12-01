@@ -77,7 +77,7 @@ The cast the texts give so far:
 The sea round the island holds the fauna of a warm-temperate coast on the Kuroshio, the current that
 runs past southern Japan and Taiwan: the species a diver meets there, at their real sizes, colours
 and gaits. Each kind lives where its species does, and its groups, their members and their routes
-derive from the land (the coast's distance, the floor's depth, the seagrass cover), so a grown
+derive from the land (the coast's distance, the floor's depth, the seagrass cover), so a larger
 island carries more of them. From the island view they read as the creatures section above asks: a
 school's glint, a shadow in the shallows, a back breaking the surface.
 

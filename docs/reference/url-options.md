@@ -46,53 +46,24 @@ Contents:
 
 ## The island
 
-- `seed` sets the world's seed (1 by default: Ponlai's island). `grow` sets the number of growth
-  steps after the starting island (0 by default, up to `GROWTH.maxSteps`). The app generates its
-  world from that land in 16 m chunks and frames its views on it. Debug pages expose
-  `window.__PONLAI__.land` for the tools to frame their views by: `seed`, `step`, `bounds`,
-  `centroid`, the views' `scale` relative to the first island, and the default pivot `target`. It
-  follows the island as it grows.
+- `seed` sets the world's seed (1 by default: Ponlai's island). The app generates its world from
+  that seed's land in 16 m chunks, once, at load, and frames its views on it. Debug pages expose
+  `window.__PONLAI__.land` for the tools to frame their views by: `seed`, `bounds`, `centroid`, the
+  views' `scale` relative to the default island, and the default pivot `target`.
 - `bamboo=cover,height` loads a different bamboo setup (packages/island/world/BambooGroves.ts): the
   share of the land its groves cover (0 to 1) and a grown culm's height (m). If either value is
   left out, it keeps its default. It is a load-time option for comparing looks. The culms, and the
   meadow's thinning under the groves, follow it. The canopy's shadowing baked into the world's
   chunks (their sky visibility) and the ambient light's probes
   (packages/island/world/AmbientProbes.ts) keep the default groves.
-- Growing in place (packages/island/world/Growth.ts): the Grow control (the GUI's Island folder) or
-  `await __PONLAI__.growth.grow()` generates the next piece in the background and swaps it in. The
-  promise resolves once the frames after the swap are done. From then on, the page keeps the next
-  piece generated ahead. The game's page generates it from its start. `growth.start()` generates it
-  ahead on any page without growing, for a probe that needs the piece ready.
-  - `growth.state` holds the step shown, the next piece's phase, and the last swap's chunks and
-    times (the preparation, the swap's frame by part, and the frames after it). It also holds
-    `work`, the growth's own main-thread time per frame: `max`, its `stage`, `frames` as pairs of
-    page time and ms, steps over 0.6 ms in `slow`, and the page times when the preparation began,
-    the swap happened and its frames ended.
-  - `growth.chunkHashes()` returns the shown chunks' hashes. They are equal on a grown page and on a
-    page loaded with `grow` at the same step. `growth.fieldBytes()` returns the world fields' GPU
-    bytes.
-  - The island view (key R, `setCameraView( 'island' )`) frames the land shown. A camera that holds
-    the island view glides to the new framing (at once while paused). A camera moved elsewhere, by
-    a tool or by the user, stays where it is.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.
-- `approach` (0 to 1, 0 by default) sets the progress toward the next piece, and applies the shoal
-  under it (packages/island/world/SeabedRise.ts) at once. Above 0, the page generates the next
-  piece and keeps its loading screen up until the shoal is written, so a paused load is
-  reproducible. It is a scene option: a scene jump sets it as a load does. On a running page, use
-  the Island folder's Approach slider (eased over seconds of scene time, or at once while paused),
-  `growth.approach( p )` (eased) or `await growth.approachNow( p )`. `growth.rise.state` holds the
-  approach; R, the shoal's rise as shown from 0 to 1 (`r`, its `target`, and the R last
-  `written`); the pending `tiles`; their largest `rise` (m); the `writes`; and the last write's
-  `ms`.
 - `worldCache=off` generates every chunk of the island, as on a first visit, instead of loading it
   from the browser's IndexedDB cache (`packages/island/world/WorldChunks.ts`). The cache keeps one
-  record per chunk, so after the land grows by a piece, a load reads from the cache the chunks the
-  piece did not reach. The diagnostics' `worldCache` counts the records read (`hits`, of the chunks
-  and the land). The cache keeps the records of the two land versions loaded last (each a seed and
-  a `grow` step) and deletes the rest after a load. So going back to an older step rebuilds the
-  chunks it does not share with those two versions.
+  record per chunk. The diagnostics' `worldCache` counts the records read (`hits`, of the chunks
+  and the land). The cache keeps the records of the two lands loaded last (each a seed) and deletes
+  the rest after a load.
 - `terrainHex=0` gives the cliff plain triplanar tiling and smooth layer masks. The option is read
   only when the material is built. For an A/B inside one page, swap each cliff material to its
   other variant through `material.userData.terrainVariant`, as `TerrainMaterial.ts` shows.
@@ -613,8 +584,7 @@ the island's or the game's.
   would reflect, in the scene's units. The view is built on first show, so a page without it
   compiles nothing for it.
   - The probe lattice from a script: `__PONLAI__.ambientVolume.info()` (origin, dims, spacing,
-    probes, bytes) and `await __PONLAI__.ambientVolume.hash()` (the SHA-256 of its bits, the same
-    on a grown page as on a fresh load of its land).
+    probes, bytes) and `await __PONLAI__.ambientVolume.hash()` (the SHA-256 of its bits).
   - The relit output (`packages/render/lighting/AmbientRelight.ts`):
     `await __PONLAI__.ambientRelight.readback()` (its texels as floats, with the texture's size)
     and `await __PONLAI__.ambientRelight.hash()` (the SHA-256 of them; the first call builds one
@@ -717,8 +687,7 @@ the island's or the game's.
 - `hour` sets the start hour (default 8).
 - `dayLength` sets the real seconds per game day at 1x (default 1440: 24 minutes).
 - `paused` starts the game paused; the scene runs again once the game does.
-- `load` resumes the game saved in this browser. Its world is loaded at the save's piece count
-  unless `grow` is given.
+- `load` resumes the game saved in this browser, on the island the page loaded.
 - `new` starts a new game, which replaces the save when it first saves.
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
@@ -741,8 +710,7 @@ the island's or the game's.
   a new game (`saved`: when the game was last saved, and whether autosave is on). It shows one
   islander's body (position, the action under way, whether a thought is in progress) and sends it
   walking to the next click on the island.
-  - Its Growth subfolder shows the population against the next growth step and adds an islander:
-    one piece per 2 islanders above 3, so the island grows at 5 islanders.
+  - Its Islanders subfolder shows the population and adds an islander.
   - Its Interface subfolder shows the states the game does not reach yet: "many rows (x3)" (the
     build roster three times over, more resource kinds than the row shows in full), "placeholder
     days" (nine days in the record), "hearing agent" (hears the player, thinks for a few seconds
@@ -757,14 +725,13 @@ the island's or the game's.
   - `think( id )`, `walkTo( id, x, z )`, and `placeBlueprint( kind, x, z )`: a building of a kind,
     `'chest'`, any number of them, each with an id such as `chest1`; it returns the reason it
     cannot, or null.
-  - `focus( id )`, `setPaused`, `togglePause`, `addIslander()`, `save` and `load` (a save of
-    another piece count loads only with the page), `startOver()` (a new game on the island shown),
+  - `focus( id )`, `setPaused`, `togglePause`, `addIslander()`, `save` and `load`, `startOver()`
+    (a new game on the island shown),
     `autosave()` (the page's save, skipped when nothing changed), `.keeps` and `.savedAt`.
   - `speak( words, ids | 'all' )`: the player's words, into the record and to an agent that hears;
     it returns the reason it cannot, or null. `say( id, words )`, `setNeed( id, need, value )`,
     `forecast( hours )` (the weather's changes, in game hours), `.record` (the record's entries)
     and `.ui` (`setMany( true )`).
-  - `.sim.comingLand` holds the next piece's cells once the page has them.
 
 ## Every option
 

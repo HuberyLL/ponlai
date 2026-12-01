@@ -34,10 +34,9 @@ What to run after each kind of change, beyond the skill's comparison:
 | Before a merge, or after a change to the world's generator | `npm run check -- --full`: adds the production build, `tools/island/verify-world-chunks.mjs` and `tools/island/verify-chunk-derived.mjs` (minutes). After a generator change, run the world checks before any capture. |
 | The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes first (Views), then the island's views. This does not cover the island's generator, materials or plant kinds, or the game, which the test scenes do not show. |
 | A shader, a pass or a material's node graph | `node tools/render/wgsl-build.mjs <entry> --out <dir>` in each side's checkout, and a diff of the two folders. It needs no GPU (its header lists the entries). The rules for writing them: `writing-tsl-and-passes` and its binding. |
-| Something that depends on the land's shape | `tools/island/verify-growth-swap.mjs` (a grown page against a fresh load of its land). How such code joins the growth: `packages/island/world/Growth.ts`'s header. |
 | A new scene state, a scene event, a history | `tools/island/verify-scene-jump.mjs` (History). |
-| Anything that may build a pipeline after load (a swap, a first draw) | `tools/render/verify-first-use.mjs`. |
-| Which objects a pass or system takes (a selection, a filter, a registry) | Before the captures, read the pass's own counts and the objects it took on both builds with `tools/kit/probe.mjs` (for the vegetation prepass, `scene.userData.vegetationPrepass`). Run `verify-growth-swap` as well when the selection also runs on what a growth adds. |
+| Anything that may build a pipeline after load (a first draw) | `tools/render/verify-first-use.mjs`. |
+| Which objects a pass or system takes (a selection, a filter, a registry) | Before the captures, read the pass's own counts and the objects it took on both builds with `tools/kit/probe.mjs` (for the vegetation prepass, `scene.userData.vegetationPrepass`). |
 | A change for speed | `measuring-performance-changes` and its binding; the image check is this skill's. |
 
 Some correct changes alter pixels: splitting or merging draws (`docs/reference/three-behaviour.md`,
@@ -102,8 +101,8 @@ Split draws) and changing the order in which materials are first built (Build or
   side.
 - Stills of your own: `uv run tools/kit/img.py diff|crop|sheet|stats` (counts over thresholds, a
   heat map, region statistics with `--box`).
-- Different content (growth steps, seeds, a regenerated island): `tools/island/capture-growth.mjs`
-  and region statistics, judged by eye.
+- Different content (seeds, a regenerated island): captures of each side
+  (`tools/kit/capture.mjs`) and region statistics, judged by eye.
 - A disagreement of one build with itself: `diagnosing-nondeterministic-frames` and its binding.
 
 ## References
@@ -134,13 +133,10 @@ simulation stepped per frame. Such an effect keeps the test mode's byte comparis
    through the signature of the still-scene temporal accumulation.
 3. Freeze it or turn it off under the test mode's one switch, `packages/render/debug/TestMode.ts`.
    The effects handled this way are listed in `docs/reference/test-mode.md`.
-4. A growth does not clear rendering history (`tools/island/verify-growth-swap.mjs` captures its
-   first view without a scene jump). There, the effect is frozen or off under the switch, or the
-   growth swap resets it.
-5. Add the effect's module to `reference.watch.motion` in `tools/project.mjs` when its paths are
+4. Add the effect's module to `reference.watch.motion` in `tools/project.mjs` when its paths are
    not already there. Once frozen or off, the effect no longer shows in the paused set, only in the
    clips.
-6. Compare its frames outside the test mode (live, or in clips) within the temporal tolerance
+5. Compare its frames outside the test mode (live, or in clips) within the temporal tolerance
    (`tools/kit/tolerance.py`), unless they are pixel-identical between runs.
 
 `tools/render/verify-extensions.mjs` checks the effect's declaration on the render pipeline's

@@ -29,19 +29,13 @@ Cloud deck
   ([Sea and sky](../design/sea-and-sky.md#the-clouds)).
 
 Fresh load
-: A browser page loaded from scratch with a given URL, with no earlier scene, growth or history. A
-  growth swap or a scene jump must leave the page in the same state as a fresh load
+: A browser page loaded from scratch with a given URL, with no earlier scene or history. A scene
+  jump must leave the page in the same state as a fresh load
   ([Architecture rules](architecture-rules.md#rule-4-determinism-and-path-independence)).
 
 GPU lock
 : The lock that every tool rendering the scene in a browser takes (`tools/kit/gpu-lock.mjs`).
   Timing runs hold it alone; paused captures and probes share it ([GPU lock](gpu-lock.md)).
-
-Grow, growth and growth swap
-: The island grows one piece of land at a time, in place. The growth
-  (`packages/island/world/Growth.ts`) prepares the changed chunks, and everything else that depends
-  on the land's shape, in the background. A Grow (`grow()`) then performs the growth swap: it swaps
-  in only the changed chunks within one frame, without building a pipeline.
 
 History-dependent effect
 : A rendering effect whose output depends on earlier frames: a temporal resolve, exposure
@@ -92,10 +86,6 @@ Parked
 : Kept compiling and loadable by name, but out of the default checks until revived as its own
   milestone: the weathers cloudy, overcast, rain, storm and fog (`PARKED_WEATHER` in
   `packages/render/sky/Weather.ts`). New work need not support them.
-
-Piece
-: One piece of land: the island grows one piece at a time from a starting island at the world's
-  centre ([Game design](../design/game-design.md), How the island grows).
 
 Pre-exposure
 : The scale that every writer of the scene's colour and metering light multiplies by, and every

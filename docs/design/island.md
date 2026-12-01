@@ -20,9 +20,9 @@ Contents:
 
 ## The shape
 
-- The island grows one piece of land at a time from a starting island at the world's centre
-  ([Game design](game-design.md#how-the-island-grows)). Its coast is always irregular and natural,
-  never drifting toward a square or a circle.
+- The island is generated once, at the world's centre, and does not change in play
+  ([Game design](game-design.md#the-island)). Its coast is always irregular and natural, never
+  drifting toward a square or a circle.
 - Its top is a rolling plateau, like an old meadow: low mounds, banks and hollows of about half a
   metre to a metre either way, some 18 m across, with smaller hummocks on them. The slopes stay
   mostly under 12 degrees and never get too steep for the grass to grow on. The top is flat on
@@ -193,8 +193,8 @@ returns:
 - A herb of the sunken mountain Yuanjiao grows in the meadow: the yunpeng (芸蓬, Shiyi ji: "white as
   snow, a stem two zhang long, at night it gives a white light").
 - Single clumps of straight white stalks stand far apart (at least about 13 m) on the open meadow,
-  out of the bamboo's groves and their inner floor and in from the cliff's edge: about ten on a
-  grown island, and maybe none on the starting island, whose meadow is small.
+  out of the bamboo's groves and their inner floor and in from the cliff's edge: their count
+  follows the open meadow's area, so a small island, whose meadow is small, may have none.
 - It is an accent, never a stand: tall and glowing, a drift of such clumps would hide the islanders
   by night.
 - Its glow by night stays a soft white that lights the ground round a clump, never a lamp.
@@ -245,7 +245,7 @@ returns:
 - The walker's loop, about 5 m in from the coast, stays open meadow, so nothing that grows there
   hides the walker's legs.
 - Plants that matter to play are content placed in the world, not terrain
-  ([Game design](game-design.md#how-the-island-grows)).
+  ([Game design](game-design.md#the-island)).
 
 ## The wind
 

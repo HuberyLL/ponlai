@@ -118,7 +118,6 @@ node tools/render/wgsl-build.mjs <entry> [--out <dir>] [--q "<query>"] [--featur
     `tools/render/verify-frame-graph-gpu.mjs`;
   - storage buffers that grow: `tools/render/verify-storage-realloc.mjs`;
   - a history and scene jumps: `tools/island/verify-scene-jump.mjs`;
-  - buffers or instances swapped as the island grows: `tools/island/verify-growth-swap.mjs`;
   - the island's still frames against references: `tools/island/parity/` and
     `tools/kit/parity/capture-set.mjs` with `--check`.
 - WebGPU validation errors: the page's console (`tools/kit/probe.mjs --console`).

@@ -53,11 +53,10 @@ those below.
 
 The island camera starts at the island view's pose. The land's centre is in the middle of the
 frame, and the camera is as far out as it needs to be to frame the land alone, from that heading,
-with a margin of sea (about 96 m on the starting island). It looks 50 degrees down (`polar` 40)
+with a margin of sea (about 96 m on the default island). It looks 50 degrees down (`polar` 40)
 from the `az` heading. When the land is framed nearer with its ring of shallows, that framing is
 kept (`packages/island/camera/IslandFraming.ts`). While the camera still holds that pose, it
-follows the pose when the window's shape changes, and it glides to the new pose when the land grows
-(about 1.6 s, on the scene clock); on a paused page it moves there at once.
+follows the pose when the window's shape changes.
 
 The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 

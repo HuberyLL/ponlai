@@ -89,14 +89,13 @@ count that was not a number fell back to 1, and a key named `__proto__` broke a 
 
 ## Rule 4: Determinism and path independence
 
-The simulation, the world and its growth, the weather, the wind and every state integrated over time
+The simulation, the world, the weather, the wind and every state integrated over time
 (the wind's travel, the fog's time) are functions of the land, the seeds, the scene clock, the
 weather and the calls made. They never depend on the path taken, the thread count or the frame rate.
-After a growth swap, a page holds the world that a fresh load of its land holds. After a scene jump
-(`establishScene` in [SceneJump.ts](../../packages/render/assemble/SceneJump.ts)), a page holds the
-scene that a fresh load of the same URL holds. How the world's chunks and the growth swap keep the
-rule for generation: the headers of [Chunks.ts](../../packages/island/world/Chunks.ts) and
-[Growth.ts](../../packages/island/world/Growth.ts).
+After a scene jump (`establishScene` in
+[SceneJump.ts](../../packages/render/assemble/SceneJump.ts)), a page holds the scene that a fresh
+load of the same URL holds. How the world's chunks keep the rule for generation: the header of
+[Chunks.ts](../../packages/island/world/Chunks.ts).
 
 Rendering may keep a history-dependent effect (a temporal resolve, exposure adaptation, lighting or
 fog accumulated over frames, vegetation that responds to what passes through it, a per-frame physics
@@ -119,13 +118,11 @@ paused page shows its rest image, compared within the tolerance. A new history-d
 effect follows the
 [verifying-rendering-changes binding](../bindings/verifying-rendering-changes.md), History.
 
-**Why:** a save must play on as the original would have; a page after a growth swap must hold the
-world a fresh load holds; a headless run must be reproducible byte for byte, so that a change to the
-rules shows as a difference in its output; and captures of the paused page are compared byte for
-byte.
+**Why:** a save must play on as the original would have; a headless run must be reproducible byte
+for byte, so that a change to the rules shows as a difference in its output; and captures of the
+paused page are compared byte for byte.
 
 **Enforced by:** [verify-world-chunks.mjs](../../tools/island/verify-world-chunks.mjs),
-[verify-growth-swap.mjs](../../tools/island/verify-growth-swap.mjs),
 [verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs), the parity captures, and the
 code lint's `ponlai/scene-clock`, which refuses the wall clock in code that changes the scene.
 
@@ -134,8 +131,8 @@ code lint's `ponlai/scene-clock`, which refuses the wall clock in code that chan
 
 ## Rule 5: Generic generation
 
-The island grows one piece at a time
-([game-design.md](../design/game-design.md), How the island grows). So everything placed on it
+The island is generated from its land and seeds
+([game-design.md](../design/game-design.md), The island). So everything placed on it
 derives from the land's footprint, the island's SDF and noise fields with fixed seeds: hashes of
 position, or random streams seeded per world-anchored cell, never one running stream across many
 items. Nothing comes from coordinates placed by hand, and counts follow the measured coast length or
@@ -143,7 +140,7 @@ area. Everything the app fits to the land follows the same rule: the views, the 
 shore and rain fields, the walking loop and the game's grid. Generation stays deterministic whatever
 the thread count (rule 4).
 
-**Why:** the island the player grows is never the one anyone tuned by hand.
+**Why:** the island a seed generates is never the one anyone tuned by hand.
 
 **Enforced by:** review; [verify-world-chunks.mjs](../../tools/island/verify-world-chunks.mjs)
 for the determinism.
@@ -256,8 +253,8 @@ What the chunk worker and the headless code load is free of three.js, whichever 
 tools and the checks are white-box: they may import any layer.
 
 The render pipeline's names hold no proper name of this island: what it shares with a scene is
-named for what it is (the dusk window of what glows at night, the sky light lent to the land, the
-distance to the scene's path in the growth's input). Ordinary words for an open-air scene stay the
+named for what it is (the dusk window of what glows at night, the sky light lent to the land).
+Ordinary words for an open-air scene stay the
 render pipeline's own: the meadow's screen-space shadows, canopy and depth pass, the blade family's
 ambient tint (`swardTint`), the debug view's kinds and the grade's bands. The sea's inputs from the
 land's shape are named `seaShape`. The debug flags are one open object for every layer, and the
@@ -404,7 +401,7 @@ outside the files listed for it (`PAGE_NEEDS`, each with the names it may use). 
 render pipeline, the island and the game's rules by their folders, so it does not follow the game's
 headless entry point into the save. It does not see browser globals reached through an element's
 document or window, through `globalThis`, or by a name off its list (`PAGE`). These routes are in
-use: the island asks for idle time through `globalThis.requestIdleCallback` (the growth, the
+use: the island asks for idle time through `globalThis.requestIdleCallback` (the
 islanders' ages), the render scale reads `devicePixelRatio`, and the frame's passes read a global
 that a tool sets on the page (`__PONLAI_CLIP__`, set by
 [capture-clip.mjs](../../tools/kit/parity/capture-clip.mjs)) and snap the exposure's adaptation
@@ -439,35 +436,26 @@ ignored, and the list of options in the docs was kept by hand.
 
 ## Rule 15: A scene change is announced once, and whatever depends on it follows
 
-Two changes reach across the layers: the scene is cut or jumps (a seek, a jump of the clock or the
-weather, a new scene, the page shown again), and the land grows.
+One change reaches across the layers: the scene is cut or jumps (a seek, a jump of the clock or
+the weather, a new scene, the page shown again). Each layer declares its own reasons
+([SceneEvents.ts](../../packages/render/post/SceneEvents.ts)). Whatever keeps state from the scene
+registers how that state is cleared in the table of histories
+([SceneHistory.ts](../../packages/render/post/SceneHistory.ts)). A cut and a jump walk this table in
+the order registered, and the table names none of its entries. A jump clears the render pipeline's
+entries, then the island's, then the render pipeline's lighting, because the jump calls the three
+registration functions in that order ([SceneJump.ts](../../packages/render/assemble/SceneJump.ts));
+it calls the island's through the app's jump content ([app/Scene.ts](../../app/Scene.ts)).
 
-- For a cut or a jump, each layer declares its own reasons
-  ([SceneEvents.ts](../../packages/render/post/SceneEvents.ts)). Whatever keeps state from the scene
-  registers how that state is cleared in the table of histories
-  ([SceneHistory.ts](../../packages/render/post/SceneHistory.ts)). A cut and a jump walk this table
-  in the order registered, and the table names none of its entries. A jump clears the render
-  pipeline's entries, then the island's, then the render pipeline's lighting, because the jump
-  calls the three registration functions in that order
-  ([SceneJump.ts](../../packages/render/assemble/SceneJump.ts)); it calls the island's through the
-  app's jump content ([app/Scene.ts](../../app/Scene.ts)).
-- The land's growth has no such table yet. The growth
-  ([Growth.ts](../../packages/island/world/Growth.ts)) takes its followers as the named fields of
-  one interface (`GrowthPage`), and only the plant kinds follow it through a registry (rule 18). A
-  new follower of the land is a new field there and a line in the island's growth stage.
-
-An ordinary event bus would not do: a swap lands in one frame and never builds a pipeline, and the
-order of its followers affects the rendered output (rule 4). A table walked in order keeps both.
+An ordinary event bus would not do: the order in which the entries are cleared affects the rendered
+output (rule 4), and a table walked in order keeps it.
 
 **Why:** when the announcer named each dependent, every new one meant a change to the announcer and
 to the app layer, and a forgotten one showed only later.
 
-**Enforced by:** [verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs) and
-[verify-growth-swap.mjs](../../tools/island/verify-growth-swap.mjs) check the result: after a scene
-jump or a growth swap, the page draws a fresh load's frame. No check refuses a follower named in the
-growth.
+**Enforced by:** [verify-scene-jump.mjs](../../tools/island/verify-scene-jump.mjs) checks the
+result: after a scene jump, the page draws a fresh load's frame.
 
-**Came from:** a stale shore after a growth swap, and a history that outlived a scene jump.
+**Came from:** a history that outlived a scene jump.
 
 ## Rule 16: Materials describe surfaces; lighting is computed in one place; the look is passed in
 
@@ -562,17 +550,16 @@ registry's terms:
   closed list owned by the render pipeline; a scene registers rules that pick one of them, not new
   kinds.
 
-A plant kind, a kind of local light and an extra pass each declare three things, or the registry
+A plant kind, a kind of local light and an extra pass each declare two things, or the registry
 refuses them ([Extensions.ts](../../packages/render/Extensions.ts)): the quality setting that
-governs their cost (`cost`), their test-mode behaviour (`testMode`) and how they follow the land's
-growth (`land`). The three are declarations that the registry checks for, not hooks: a follower
-named there is still wired by hand (rule 15). What each registration takes:
+governs their cost (`cost`) and their test-mode behaviour (`testMode`). The two are declarations
+that the registry checks for, not hooks. What each registration takes:
 [Extension points](extension-points.md).
 
 These are not registries: the marks the layers leave for each other in three.js's `userData` (a
 declared list, rule 10); a weather (a closed set of names with their presets,
 [Weather.ts](../../packages/render/sky/Weather.ts)); a thing placed on the island (each kind of the
-world is written into the generator and the growth); the quality table
+world is written into the generator); the quality table
 ([Quality.ts](../../packages/render/Quality.ts), one closed table, where a new setting is a new
 field). Work a scene does every frame is not registered either: the app calls it between the render
 pipeline's frame stages, where its order belongs.
@@ -585,9 +572,8 @@ searches the owners only, not the files that read a registry, and matches a name
 so not inside a compound identifier (`grassLod`). Only the types check that a registration's `cost`
 is a field of the quality table; nothing checks it at run time.
 
-**Came from:** a new effect that forgot one of the three declarations showed the fault only later:
-a capture that was not reproducible, a frame time that crept up, or a page after a growth swap that
-differed from a fresh load.
+**Came from:** a new effect that forgot one of the declarations showed the fault only later: a
+capture that was not reproducible, or a frame time that crept up.
 
 ## Rule 19: A source file stays under 1500 lines
 

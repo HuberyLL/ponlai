@@ -8,7 +8,7 @@ island, or a test scene). Why it works this way: [Architecture rules](architectu
 
 Contents:
 
-- [The three declarations](#the-three-declarations)
+- [The two declarations](#the-two-declarations)
 - [Plant kinds](#plant-kinds)
 - [Kinds of local light](#kinds-of-local-light)
 - [Extra passes](#extra-passes)
@@ -20,21 +20,18 @@ A layer above the render pipeline imports everything it uses from the render pip
 render pipeline's main entry point, `packages/render/index.ts`. When it needs a name that the entry
 point does not export, add the name to the entry point.
 
-## The three declarations
+## The two declarations
 
-Every plant kind, kind of local light and extra pass declares three things, or its registry refuses
+Every plant kind, kind of local light and extra pass declares two things, or its registry refuses
 it (`packages/render/Extensions.ts`):
 
 | Field | Value | Meaning |
 | --- | --- | --- |
 | `cost` | a field of the quality table (`packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The table is closed: a new setting is a new field there. |
 | `testMode` | `'stateless'`, or `{ held, by, settled }` | Its test-mode behaviour. `'stateless'` when what it draws is a function of the scene alone, with no history. Otherwise: whether the test mode freezes it or turns it off (`held`), the switch or site that does so (`by`), and what the page's `settled` signal waits for (`settled`). |
-| `land` | `'independent'`, or `{ follower }` | `'independent'` when it does not depend on the land's shape; otherwise the follower that prepares its next version and swaps it in during a growth swap. |
 
-The declarations are statements that the registry checks for, not hooks: a follower named in `land`
-is still wired by hand. A history-dependent effect follows
-[verifying-rendering-changes](../bindings/verifying-rendering-changes.md#history); something that
-depends on the land's shape follows `packages/island/world/Growth.ts`'s header.
+The declarations are statements that the registry checks for, not hooks. A history-dependent
+effect follows [verifying-rendering-changes](../bindings/verifying-rendering-changes.md#history).
 
 ## Plant kinds
 
@@ -50,8 +47,7 @@ The type is `VegetationKind` in `packages/render/vegetation/Registry.ts`. Its fi
 | `sunCaster` | Whether it casts into the sun's map. |
 | `rainBake` | Whether it is baked into the rain's collision map. |
 | `mirrored` | Whether the sea's mirror draws it (`packages/render/ocean/SeaMirror.ts`): false for what its reflection never shows. |
-| `growth` | For a kind that changes with the land: `prepare` and `swap`. Its follower is named in `land`. |
-| `cost`, `testMode`, `land` | [The three declarations](#the-three-declarations). |
+| `cost`, `testMode` | [The two declarations](#the-two-declarations). |
 
 The test scene `app/scenes/plants.ts` registers a kind without art of its own:
 
@@ -59,7 +55,7 @@ The test scene `app/scenes/plants.ts` registers a kind without art of its own:
 {
     name: 'patch', sites: sites(),
     prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true,
-    cost: 'none', testMode: 'stateless', land: 'independent',
+    cost: 'none', testMode: 'stateless',
 }
 ```
 
@@ -81,27 +77,25 @@ The registry:
 ## Kinds of local light
 
 The type is `LocalLightKind` in `packages/render/lighting/LocalLights.ts`. Its fields are `name`,
-the three declarations and `sources()`, which returns where its sources stand now. Each source gives
+the two declarations and `sources()`, which returns where its sources stand. Each source gives
 a `position`, and may give an `intensity` (linear RGB, the illuminance at 1 m) and a `range` (m);
 without them it is a white point light (`DEFAULT_SOURCE`).
 
 ```ts
 render.localLights.add( {
-    name: 'light test', cost: 'none', testMode: 'stateless', land: 'independent',
+    name: 'light test', cost: 'none', testMode: 'stateless',
     sources: () => testLights,
 } );
 ```
 
 - `render.localLights.add` takes a kind at any time after the render pipeline's `createLight` stage
   has made the light table. The table reads the kind's sources when it is added.
-- `render.localLights.refresh()` reads every kind's sources again, for sources that moved or changed
-  (a growth, a test flag).
 - Every kind's light is scaled by the table's single strength, which the app sets each frame through
   the render pipeline's frame stages (`lightNight`).
 
 ## Extra passes
 
-The type is `ExtraPass` in `packages/render/post/ExtraPass.ts`. Its fields are `name`, the three
+The type is `ExtraPass` in `packages/render/post/ExtraPass.ts`. Its fields are `name`, the two
 declarations and `declare( graph )`, which adds the pass to the frame graph with `addPass`,
 declaring its size class, when it runs and every texture it reads. `declare` runs when the graph is
 built, so it cannot read a frame's data; the pass reads its state when it runs. `leavesPass` in
@@ -128,7 +122,7 @@ it raises them, each with whether it resets the temporal history. It returns the
 raises them:
 
 ```ts
-const islandEvent = declareSceneEvents( { 'world swap': false, 'approach': false } );
+const gameEvent = declareSceneEvents( { 'game begin': true, 'game pause': false } );
 ```
 
 A reason declared twice throws. A reason is raised at the site that changes the scene in a way that
