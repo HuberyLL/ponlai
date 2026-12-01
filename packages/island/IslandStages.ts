@@ -336,13 +336,12 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields );
 	island.world = world;
 	scene.add( world.group );
-	// The sea's creatures (life/SeaLife.ts): swimmers (Refraction.ts markSwimmer), functions of the
-	// land and the scene clock; a Grow lays them out again (createGrowth, onSwap).
-	island.seaLife = new SeaLife( data, shared, waveMaps, fft, render.simTime );
+	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock; a
+	// Grow lays them out again (createGrowth, onSwap).
+	island.seaLife = new SeaLife( data, shared, waveMaps, render.simTime );
 	scene.add( island.seaLife.group );
-	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refraction's
-	// camera, the refracted sun's map and the opaque prepass take them with the floor; a Grow lays
-	// them out again (onSwap).
+	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
+	// map and the opaque prepass take them with the floor; a Grow lays them out again (onSwap).
 	island.floorLife = new FloorLife( data, shared, waveMaps, fft );
 	world.group.add( island.floorLife.group );
 	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );

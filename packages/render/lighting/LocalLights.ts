@@ -4,7 +4,7 @@ import {
 	inverseSqrt, positionWorld, cameraViewMatrix,
 } from 'three/tsl';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
-import { GRID, CLUSTERS, PER_CLUSTER, CLUSTER_WORDS, GUARD, slicesFor, sortInView } from './LocalLightClusters.ts';
+import { GRID, CLUSTERS, PER_CLUSTER, CLUSTER_WORDS, slicesFor, sortInView } from './LocalLightClusters.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { meterKey } from './MeterLight.ts';
 import type { Look } from '../look/Look.ts';
@@ -50,30 +50,27 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // size, so the dynamic resolution never rebuilds the kernel or changes its dispatch. A fragment
 // finds its cluster from its world position, through the main camera's view and unjittered
 // projection (uniforms set before the scene passes, outside the temporal modes' jittered span),
-// never from its screen coordinate: the scene draws at the render scale, and the refraction pass
-// (ocean/Refraction.ts) draws through a wider view whose fragments beyond the screen fall in the
-// edge tiles, which the kernel widens by the refraction's guard band so their boxes hold them. The
+// never from its screen coordinate, since the scene draws at the render scale. The
 // slices: the first from the camera to FIRST_SLICE, the others exponential from there to the
 // farthest light's view depth plus its range (a uniform, per frame: the camera's far is 60 km, and
 // slices spread to it would leave half of them past 200 m); a fragment beyond it is lit by no
 // source and skips the lookup.
 //
-// The tables. The sources live in one storage buffer (position and range, intensity), written
-// only when the source table changes (a load, a growth, a test flag): checked each frame against
-// what was written, it costs nothing otherwise; a table that outgrows it takes a new, larger
-// buffer (a storage buffer cannot grow in place), the nodes' `value` swapped, so no pipeline is
-// built. Each frame the CPU sorts the sources in view (their spheres against the main view widened
-// by the guard band) by view depth, then index (a deterministic order), and writes that order and
-// each slice's range in it into a second buffer: the kernel tests only a slice's range. The
-// kernel, one compute pass on the frame graph ahead of the scene passes (`localLightsPass`), runs
-// one thread per cluster: its box in view space, the slice's range in order, each source's sphere
-// against the box, the first PER_CLUSTER that touch it written as 16-bit source indices, two to a
-// word, after the count of all that touch it (so an overflow, truncated in depth order, shows in
-// `info()`). Storage buffers, not textures: the terrain's fragment stage already binds all of
-// WebGPU's 16 sampled textures; the light table and the clusters add two storage buffers to every
-// lit material's fragment stage. With no source in view (by day, the strength 0) the pass does not
-// run and the count uniform is 0, so the lit materials skip the lookup: a day frame costs what it
-// did before the lights.
+// The tables. The sources live in one storage buffer (position and range, intensity), written only
+// when the source table changes (a load, a growth, a test flag): checked each frame against what
+// was written, it costs nothing otherwise; a table that outgrows it takes a new, larger buffer (a
+// storage buffer cannot grow in place), the nodes' `value` swapped, so no pipeline is built. Each
+// frame the CPU sorts the sources in view (their spheres against the main view) by view depth, then
+// index (a deterministic order), and writes that order and each slice's range in it into a second
+// buffer: the kernel tests only a slice's range. The kernel, one compute pass on the frame graph
+// ahead of the scene passes (`localLightsPass`), runs one thread per cluster: its box in view
+// space, the slice's range in order, each source's sphere against the box, the first PER_CLUSTER
+// that touch it written as 16-bit source indices, two to a word, after the count of all that touch
+// it (so an overflow, truncated in depth order, shows in `info()`). Storage buffers, not textures:
+// the terrain's fragment stage already binds all of WebGPU's 16 sampled textures; the light table
+// and the clusters add two storage buffers to every lit material's fragment stage. With no source
+// in view (by day, the strength 0) the pass does not run and the count uniform is 0, so the lit
+// materials skip the lookup: a day frame costs what it did before the lights.
 //
 // Receivers: every lit material through its lighting model root (lighting/GroundBounce.ts
 // GroundBounceLightingModel: the terrain and the cliffs above and under the water, the stones, every
@@ -156,11 +153,9 @@ export const localLightsKernel = Fn( () => {
 	const i = instanceIndex;
 	const cx = i.mod( uint( GRID.x ) ), cy = i.div( uint( GRID.x ) ).mod( uint( GRID.y ) ), cz = i.div( uint( GRID.x * GRID.y ) );
 	const fx = float( cx ), fy = float( cy ), fz = float( cz );
-	// the tile in NDC, y up (tile row 0 the top), the edge tiles out to the guard band
-	const x0 = select( cx.equal( uint( 0 ) ), float( - 1 - GUARD.left ), fx.mul( 2 / GRID.x ).sub( 1 ) );
-	const x1 = select( cx.equal( uint( GRID.x - 1 ) ), float( 1 + GUARD.right ), fx.add( 1 ).mul( 2 / GRID.x ).sub( 1 ) );
-	const y1 = select( cy.equal( uint( 0 ) ), float( 1 + GUARD.top ), float( 1 ).sub( fy.mul( 2 / GRID.y ) ) );
-	const y0 = select( cy.equal( uint( GRID.y - 1 ) ), float( - 1 - GUARD.bottom ), float( 1 ).sub( fy.add( 1 ).mul( 2 / GRID.y ) ) );
+	// the tile in NDC, y up (tile row 0 the top)
+	const x0 = fx.mul( 2 / GRID.x ).sub( 1 ), x1 = fx.add( 1 ).mul( 2 / GRID.x ).sub( 1 );
+	const y1 = float( 1 ).sub( fy.mul( 2 / GRID.y ) ), y0 = float( 1 ).sub( fy.add( 1 ).mul( 2 / GRID.y ) );
 	// the slice's depths: slice 0 from the camera, slice s >= 1 from first * ( far / first )^( ( s - 1 ) / ( GRID.z - 1 ) )
 	const at = ( s: F ) => u.slices.x.mul( exp( s.sub( 1 ).div( u.slices.z ) ) );
 	const near = select( cz.equal( uint( 0 ) ), float( 0 ), at( fz ) );
@@ -237,8 +232,8 @@ export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade,
 			const depth = v.z.negate().toVar();
 			If( depth.lessThan( u.slices.y ), () => {
 
-				// the tile through the unjittered projection, clamped to the grid (a fragment beyond
-				// the screen, the refraction's guard band, falls in an edge tile, whose box holds it)
+				// the tile through the unjittered projection, clamped to the grid (a fragment on the
+				// screen's edge may round just past it)
 				const d = max( depth, 1e-6 );
 				const nx = v.x.mul( u.lens.x ).div( d ).sub( u.lens.z ), ny = v.y.mul( u.lens.y ).div( d ).sub( u.lens.w );
 				const tx = int( clamp( floor( nx.mul( 0.5 ).add( 0.5 ).mul( GRID.x ) ), 0, GRID.x - 1 ) );

@@ -64,16 +64,12 @@ Contents:
   7. In the temporal modes (temporal anti-aliasing and upsampling), write the velocity beside the
      colour (`Motion.ts`). A material with a fragmentNode writes both outputs. A material whose
      positionNode animates supplies `positionPrevious` and sets `userData.previousPosition`.
-- Register the mesh with the water system (`Water.ts`, `Refraction.ts`) when it can reach under the
-  sea or stands high:
-  - A mesh that can reach under the water joins the refraction pass (`Refraction.ts`
-    `showUnderwater`). Otherwise the water shows whatever lies straight behind it in the opaque
-    copy at that point.
-  - Something that swims in the upper water (a fish) is marked instead (`markSwimmer`), and its
-    material adds `Water.ts` `swimmerSway` to its position.
-  - The water reflects only what lies inside `Water.reflectionBounds`. Anything opaque placed off
-    the island or higher than 3 m grows that box through `Water.hold`. The game's props do this
-    through the island's `holdOpaque` in `packages/island/IslandStages.ts`.
+- A mesh under the sea needs no registration: it is drawn in the opaque pass, and the water shows
+  everything under it by one rule (`Water.ts`, refraction).
+- Register a tall or offshore opaque mesh with the water system: the water reflects only what lies
+  inside `Water.reflectionBounds`. Anything opaque placed off the island or higher than 3 m grows
+  that box through `Water.hold`. The game's props do this through the island's `holdOpaque` in
+  `packages/island/IslandStages.ts`.
 - Neutral, known lighting: the test scenes' page renders with the render pipeline's neutral look.
   The scene `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a
   row of roughness values; `empty` is level grey ground under the sky

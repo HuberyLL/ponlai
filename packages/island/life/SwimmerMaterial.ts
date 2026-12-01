@@ -9,7 +9,7 @@ import {
 	Fn, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
 	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard,
 } from 'three/tsl';
-import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, ALPHA_TO_COVERAGE, coverageDither, markSwimmer, writeMeter } from '../../render/index.ts';
+import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, ALPHA_TO_COVERAGE, coverageDither, writeMeter } from '../../render/index.ts';
 import { PART, wingRoot, type Anatomy } from './FishGeometry.ts';
 import { TISSUE_UNDER_WATER } from './FloorMaterial.ts';
 
@@ -35,9 +35,8 @@ type V4 = THREE.Node<'vec4'>;
 //   - a jelly: the bell's margin draws in and down in a quick contraction and eases back out, a
 //     pulse a stroke; the oral arms trail and sway
 // Then it scales, turns and places the creature by its instance (iPose, iTurn: no instance matrix,
-// the pose is local), and adds the sway it is given (Water.ts swimmerSway: where the eye sees it
-// through the waves). Under the temporal modes the same pose at the instance's previous position
-// and phase, with the sway as it is now, is the previous position.
+// the pose is local). Under the temporal modes the same pose at the instance's previous position
+// and phase is the previous position.
 //
 // The fragment stage paints the skin from aData (FishGeometry.ts, CreatureGeometry.ts) by the
 // kind's painter (FishSkin and the others below): counter-shading, the species' markings and fins,
@@ -88,9 +87,8 @@ const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
 
 /** The material for a mesh whose instances carry iPose ( x, y, z, length ), iTurn (quaternion),
  * iMotion ( phase, amplitude, bend, fold ) and iBefore ( the previous x, y, z, phase ). `anatomy`:
- * a lofted kind's table (its wings fold about their roots); `sway`: an offset added to each placed
- * vertex (the water's swimmerSway). */
-export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: Painter; anatomy?: Anatomy; shared: Shared; waveMaps: WaveMaps; sway?: ( at: V3 ) => V3 } ): THREE.MeshStandardNodeMaterial {
+ * a lofted kind's table (its wings fold about their roots). */
+export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: Painter; anatomy?: Anatomy; shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -192,12 +190,7 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 		return { p, n: normalize( n ) };
 
 	};
-	const place = ( p: V3, at: V3 ) => {
-
-		const placed = rotateQ( turn, p.mul( pose.w ) ).add( at ).toVar();
-		return o.sway ? placed.add( o.sway( placed ) ) : placed;
-
-	};
+	const place = ( p: V3, at: V3 ) => rotateQ( turn, p.mul( pose.w ) ).add( at );
 
 	mat.positionNode = Fn( () => {
 
@@ -210,9 +203,9 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 	if ( TEMPORAL ) mat.userData.previousPosition = true;
 
 	const surface = o.paint( aData, part, positionGeometry );
-	// a clear body covers a share of its pixels: with 4 samples by alpha to coverage under the
-	// swimmer's mark (ocean/Refraction.ts markSwimmer); with one, kept by an ordered dither's
-	// threshold, as the meadow's blades are (render/vegetation/Coverage.ts)
+	// a clear body covers a share of its pixels: with 4 samples by alpha to coverage, its alpha the
+	// share of the samples it covers; with one, kept by an ordered dither's threshold, as the
+	// meadow's blades are (render/vegetation/Coverage.ts)
 	const alpha = surface.alpha;
 	mat.colorNode = alpha && ! ALPHA_TO_COVERAGE ? Fn( () => {
 
@@ -220,7 +213,12 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 		return surface.color;
 
 	} )() : surface.color;
-	markSwimmer( mat, ALPHA_TO_COVERAGE ? alpha : undefined );
+	if ( alpha && ALPHA_TO_COVERAGE ) {
+
+		mat.alphaToCoverage = true;
+		mat.opacityNode = alpha.clamp( 0, 1 );
+
+	}
 	mat.metalnessNode = surface.metal;
 	mat.roughnessNode = surface.rough;
 

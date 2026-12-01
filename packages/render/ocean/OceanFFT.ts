@@ -12,7 +12,7 @@ import {
 import { mulberry32 } from '../util/noise.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { COX_MUNK, seaState, significantHeight, slopeVariance, waveSystemTerms, type SwellParams, type WaveSpectrumSettings } from './OceanSpectrum.ts';
-import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, readSlopeEntries, slopeTable, type CascadeBand } from './UnresolvedSlopes.ts';
+import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type CascadeBand } from './UnresolvedSlopes.ts';
 
 // The multi-cascade FFT ocean on WebGPU compute: four cascades of a local sea and a swell.
 //
@@ -143,14 +143,6 @@ export const NEAR_RIPPLES = [ { scale: 7.3, angle: 0.63, weight: 0.55 }, { scale
 // The footprints (m) over which the near ripples fade in, from none to all: smoothstep( from, to, F ).
 export const NEAR_RIPPLE_FADE = { from: 0.04, to: 0.01 } as const;
 
-// the near ripples' share shown at footprint F (m), smoothstep( from, to, F ) as the shader takes it
-function rippleShown( F: number ): number {
-
-	const t = Math.min( Math.max( ( F - NEAR_RIPPLE_FADE.from ) / ( NEAR_RIPPLE_FADE.to - NEAR_RIPPLE_FADE.from ), 0 ), 1 );
-	return t * t * ( 3 - 2 * t );
-
-}
-
 // A wave system's energy at wavenumber k (OceanSpectrum.ts createWaveSpectrum on the GPU, as
 // tidewater's init kernel): TMA-corrected JONSWAP times the directional spreading and the short
 // waves' fade, with the omega-to-k Jacobian. a: ( alpha, peak omega, heading, spread ), b:
@@ -249,11 +241,8 @@ export class OceanFFT {
 	 * in a vec4. */
 	readonly unresolved = uniformArray( Array.from( { length: SLOPE_ENTRIES }, () => new THREE.Vector4() ), 'vec4' );
 	/** ( the finest cascade's slope variance, the slope of Cox and Munk's no read holds (`slopeBudget`),
-	 * the near ripples' loss at the finest cascade's texel, 0 ), both axes. */
+	 * 0, 0 ), both axes. */
 	readonly slopeTotals = uniform( new THREE.Vector4() );
-	/** What each cascade's reads lose, both axes, at the finest cascade's texel and a ratio of 1: the
-	 * bilinear reads' own loss, which the refracted floor's blur leaves out (Water.ts). */
-	readonly slopeBaseline = uniform( new THREE.Vector4() );
 	/** The share of Cox and Munk's slope held below every pixel (see the note at the top); set through
 	 * `setSubPixelShare`. */
 	private subPixelShare: number;
@@ -614,19 +603,7 @@ export class OceanFFT {
 		const { fineScale, table, residual } = slopeBudget( systems, depth, sizes, this.params.amplitude ** 2, windSpeed, this.subPixelShare );
 		this.fineScale.value = fineScale;
 		fillSlopeEntries( table, this.unresolved.array as THREE.Vector4[] );
-		const fineTotal = table.total[ C - 1 ];
-		// the losses at the finest cascade's texel, as the water reads them (Water.ts `surface`)
-		const entries = this.unresolved.array as THREE.Vector4[], texel = Math.log2( sizes[ C - 1 ] / FFT_N );
-		const both = ( row: number ) => {
-
-			const lost = readSlopeEntries( entries, row, 0 );
-			return lost.along.map( ( a, c ) => a + lost.across[ c ] );
-
-		};
-		const base = both( texel ), shown = rippleShown( 2 ** texel ) ** 2;
-		const rippleBase = NEAR_RIPPLES.reduce( ( sum, r ) => sum + ( fineTotal - shown * ( fineTotal - both( texel + Math.log2( r.scale ) )[ C - 1 ] ) ) * r.weight ** 2, 0 );
-		this.slopeTotals.value.set( fineTotal, residual, rippleBase, 0 );
-		this.slopeBaseline.value.set( base[ 0 ], base[ 1 ], base[ 2 ], base[ 3 ] );
+		this.slopeTotals.value.set( table.total[ C - 1 ], residual, 0, 0 );
 		systems.map( waveSystemTerms ).forEach( ( t, n ) => {
 
 			this.systems[ n ].a.value.set( t.alpha, t.peakOmega, t.angle, t.spread );

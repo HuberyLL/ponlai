@@ -1,5 +1,5 @@
 // The frame graph under the temporal modes (aa=taa|taau, Pipeline.declareTemporalScene): the scene
-// half Pipeline declares (the refraction among the jittered passes), mirrored in its order of
+// half Pipeline declares, mirrored in its order of
 // declaration and followed by msaa's post passes (the temporal resolve's own passes, TemporalAA.ts,
 // are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
 // span, the frame-end copy), its attachment ops with the overlay on and off, and the runtime around
@@ -9,13 +9,13 @@
 import assert from 'node:assert/strict';
 import { GraphDecl, compileGraph } from '../../../packages/render/post/graph/GraphCompiler.ts';
 import { FrameGraph } from '../../../packages/render/post/graph/FrameGraph.ts';
-import { BLOOM_PASSES, HALF, HAZE, REFRACTION, declareBloomPasses, declareBloomTargets, declareHazePasses, declareShaftPasses } from './tables-passes.mjs';
+import { BLOOM_PASSES, HALF, HAZE, declareBloomPasses, declareBloomTargets, declareHazePasses, declareShaftPasses } from './tables-passes.mjs';
 
 const RENDER = { of: 'render' };
 const CANVAS = { of: 'canvas' };
 
 /** The graph Pipeline declares under the temporal modes (its constructor, declareTemporalScene and
- * declareRefraction, the post passes of declarePasses, VolumetricHaze, LightShafts and
+ * the post passes of declarePasses, VolumetricHaze, LightShafts and
  * PhysicalBloom; the canvas passes msaa's), for the post options of a variant as tables-passes.mjs's
  * declarePipeline takes them. `debugView`: a resource name the
  * debug view keeps (its pass is left out). */
@@ -30,10 +30,6 @@ export function declarePipelineTemporal( options = {} ) {
 	h.linearDepth = g.color( 'linearDepth', { size: RENDER, format: 'RG', type: 'Float' } );
 	h.opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: 'Red', type: 'Float' } );
-	h.underwater = g.color( 'underwater', { size: RENDER, format: 'RGBA', type: 'HalfFloat', mips: true } );
-	h.refractionReach = g.color( 'refractionReach', { size: { of: 'fixed', width: 64, height: 1 }, format: 'RGBA', type: 'HalfFloat', filter: 'nearest' } );
-	h.refraction = g.color( 'refraction', { size: REFRACTION, format: 'RGBA', type: 'HalfFloat' } );
-	h.refractionDepth = g.depth( 'refractionDepth', { size: REFRACTION, type: 'Float' } );
 	h.velocity = g.color( 'velocity', { size: RENDER, format: 'RGBA', type: 'HalfFloat', samples: 'scene' } );
 	h.surfaceDepthPrev = g.color( 'surfaceDepthPrev', { size: RENDER, format: 'Red', type: 'Float' }, true );
 	if ( o.compositeOnce ) h.hdr = g.color( 'hdr', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
@@ -49,7 +45,7 @@ export function declarePipelineTemporal( options = {} ) {
 	h.shaftsSource = g.color( 'shafts.source', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.shaftsRays = g.color( 'shafts.rays', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.bloom = declareBloomTargets( g );
-	const sceneMRT = { name: 'sceneMRT' }, overlayMRT = { name: 'overlayMRT' }, refractionMRT = { name: 'refractionMRT' };
+	const sceneMRT = { name: 'sceneMRT' }, overlayMRT = { name: 'overlayMRT' };
 
 	// declareTemporalScene
 	g.addPass( 'opaque', 'scene', ( b ) => {
@@ -60,36 +56,12 @@ export function declarePipelineTemporal( options = {} ) {
 		return { label: 'opaque scene', mrt: sceneMRT, jittered: true };
 
 	} );
-	// declareRefraction: with the scene's jitter
-	g.addPass( 'underwaterPyramid', 'quad', ( b ) => ( b.read( h.sceneColor ), b.read( h.sceneDepth, 'samples' ), h.underwater = b.write( h.underwater ), { label: 'underwater pyramid', jittered: true } ) );
-	// the lookups' reach past the screen, the mask at the nearest depth where the opaque image holds
-	// the floor or beyond that reach, then the refraction over it
-	g.addPass( 'refractionReach', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), b.read( h.underwater ), h.refractionReach = b.write( h.refractionReach ), { label: 'refraction', jittered: true, when: () => true, whenLabel: 'refraction' } ) );
-	g.addPass( 'refractionMask', 'quad', ( b ) => {
-
-		b.read( h.underwater );
-		b.readOptional( h.refractionReach );
-		h.refraction = b.write( h.refraction, { clear: true } );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true, clear: true } );
-		return { label: 'refraction', mrt: refractionMRT, jittered: true, when: () => true, whenLabel: 'refraction' };
-
-	} );
-	g.addPass( 'refraction', 'scene', ( b ) => {
-
-		h.refraction = b.write( h.refraction );
-		h.refractionDepth = b.depth( h.refractionDepth, { write: true } );
-		return { label: 'refraction', mrt: refractionMRT, jittered: true, when: () => true, whenLabel: 'refraction' };
-
-	} );
 	g.addPass( 'depthResolve', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), h.linearDepth = b.write( h.linearDepth ), { label: 'depth & copy resolves', jittered: true } ) );
 	g.addPass( 'opaqueCopy', 'callback', ( b ) => ( b.read( h.sceneColor ), h.opaqueColor = b.write( h.opaqueColor, { clear: true } ), { label: 'depth & copy resolves', jittered: true } ) );
 	g.addPass( 'water', 'scene', ( b ) => {
 
 		b.read( h.opaqueColor );
 		b.read( h.linearDepth );
-		b.read( h.underwater );
-		b.readOptional( h.refraction );
-		b.readOptional( h.refractionDepth );
 		h.sceneColor = b.write( h.sceneColor );
 		h.velocity = b.write( h.velocity );
 		h.sceneDepth = b.depth( h.sceneDepth, { write: true } );
@@ -160,16 +132,12 @@ export const compileTemporal = ( options = {} ) => compileGraph( declarePipeline
 
 // ---- the expected table
 
-const R = 'render:1:0:0', RF = 'render:0.65:0:1';
+const R = 'render:1:0:0';
 const w = ( name, size, format, type ) => ( { name, size, format, type, samples: 1 } );
 const SCENE = [ w( 'sceneColor', R, 'RGBA', 'HalfFloat' ), w( 'velocity', R, 'RGBA', 'HalfFloat' ) ];
 const DEPTH = ( write ) => ( { ...w( 'sceneDepth', R, null, 'Float' ), write } );
 export const TEMPORAL_SCENE = [
 	{ name: 'opaque', kind: 'scene', label: 'opaque scene', when: null, jittered: true, writes: SCENE, depth: DEPTH( true ), target: 'sceneColor+velocity|sceneDepth' },
-	{ name: 'underwaterPyramid', kind: 'quad', label: 'underwater pyramid', when: null, jittered: true, writes: [ w( 'underwater', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'underwater|-' },
-	{ name: 'refractionReach', kind: 'quad', label: 'refraction', when: 'refraction', jittered: true, writes: [ w( 'refractionReach', 'fixed:64x1', 'RGBA', 'HalfFloat' ) ], depth: null, target: 'refractionReach|-' },
-	{ name: 'refractionMask', kind: 'quad', label: 'refraction', when: 'refraction', jittered: true, writes: [ w( 'refraction', RF, 'RGBA', 'HalfFloat' ) ], depth: { ...w( 'refractionDepth', RF, null, 'Float' ), write: true }, target: 'refraction|refractionDepth' },
-	{ name: 'refraction', kind: 'scene', label: 'refraction', when: 'refraction', jittered: true, writes: [ w( 'refraction', RF, 'RGBA', 'HalfFloat' ) ], depth: { ...w( 'refractionDepth', RF, null, 'Float' ), write: true }, target: 'refraction|refractionDepth' },
 	{ name: 'depthResolve', kind: 'quad', label: 'depth & copy resolves', when: null, jittered: true, writes: [ w( 'linearDepth', R, 'RG', 'Float' ) ], depth: null, target: 'linearDepth|-' },
 	{ name: 'opaqueCopy', kind: 'callback', label: 'depth & copy resolves', when: null, jittered: true, writes: [ w( 'opaqueColor', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'opaqueColor|-' },
 	{ name: 'water', kind: 'scene', label: 'water', when: null, jittered: true, writes: SCENE, depth: DEPTH( true ), target: 'sceneColor+velocity|sceneDepth' },
@@ -178,9 +146,9 @@ export const TEMPORAL_SCENE = [
 ];
 const POST = [ 'hazeShadow', 'hazeLight', 'shaftsSource', 'shaftsRays', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output', 'easu', 'upscaledOutput' ];
 const READS = {
-	opaque: [], underwaterPyramid: [ 'sceneColor@1:sample', 'sceneDepth@1:samples' ], refractionReach: [ 'sceneDepth@1:samples', 'underwater@1:sample' ], refractionMask: [ 'underwater@1:sample', 'refractionReach@1:sample?' ], refraction: [],
+	opaque: [],
 	depthResolve: [ 'sceneDepth@1:samples' ], opaqueCopy: [ 'sceneColor@1:sample' ],
-	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample', 'underwater@1:sample', 'refraction@2:sample?', 'refractionDepth@2:sample?' ], surfaceResolve: [ 'sceneDepth@2:samples' ],
+	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@2:samples' ],
 	overlay: [ 'linearDepth@1:sample', 'surfaceDepth@1:sample' ],
 	hazeShadow: [], hazeLight: [ 'haze.visibility@1:sample?' ],
 	shaftsSource: [ 'surfaceDepth@1:sample' ], shaftsRays: [ 'shafts.source@1:sample?' ], postConstants: [ 'shafts.source@1:sample?' ],
@@ -195,9 +163,8 @@ const opsOf = ( t, pass ) => {
 	return p && { colors: p.colors, depth: p.depth, rewrite: p.rewrite };
 
 };
-// every conditional pass of a frame with the refraction, the haze's shadow and the light shafts,
-// drawn directly
-const BASE = [ 'refractionReach', 'refractionMask', 'refraction', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
+// every conditional pass of a frame with the haze's shadow and the light shafts, drawn directly
+const BASE = [ 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
 
 // a CPU mock of what FrameGraph calls on three's renderer (as tables-runtime.mjs's)
 function mockRenderer( log ) {
@@ -234,7 +201,7 @@ export const checks = [
 		assert.ok( s.targets.every( ( t ) => t.samples === 1 ), 'every target single-sampled' );
 		assert.deepEqual( s.targets.find( ( t ) => t.key === 'sceneColor+velocity|sceneDepth' ), { key: 'sceneColor+velocity|sceneDepth', size: R, samples: 1, pingPong: false } );
 		const { g } = declarePipelineTemporal();
-		assert.deepEqual( g.passes.filter( ( p ) => p.hasMrt ).map( ( p ) => p.name ), [ 'opaque', 'refractionMask', 'refraction', 'water', 'overlay' ] );
+		assert.deepEqual( g.passes.filter( ( p ) => p.hasMrt ).map( ( p ) => p.name ), [ 'opaque', 'water', 'overlay' ] );
 		// the history the next frame reads is persistent; nothing writes it but the copy
 		const prev = g.resources.find( ( r ) => r.name === 'surfaceDepthPrev' );
 		assert.ok( prev.persistent && prev.producers.length === 1 );
@@ -259,9 +226,6 @@ export const checks = [
 		const c = compileTemporal();
 		const wet = c.ops( 'derived', c.maskOf( [ ...BASE, 'overlay' ] ) );
 		assert.deepEqual( opsOf( wet, 'opaque' ), { colors: [ col( 'sceneColor', 'clear', 'store' ), col( 'velocity', 'clear', 'store' ) ], depth: dep( 'sceneDepth', true, 'clear', 'store' ), rewrite: false } );
-		// the refraction's own target, jittered with the scene, both stored for the water
-		assert.deepEqual( opsOf( wet, 'refractionMask' ), { colors: [ col( 'refraction', 'clear', 'store' ) ], depth: dep( 'refractionDepth', true, 'clear', 'store' ), rewrite: false } );
-		assert.deepEqual( opsOf( wet, 'refraction' ), { colors: [ col( 'refraction', 'load', 'store' ) ], depth: dep( 'refractionDepth', true, 'load', 'store' ), rewrite: false } );
 		assert.deepEqual( opsOf( wet, 'opaqueCopy' ), { colors: [ col( 'opaqueColor', 'clear', 'store' ) ], depth: null, rewrite: false } );
 		assert.deepEqual( opsOf( wet, 'water' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'store' ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: false } );
 		// the overlay is the last pass into the scene target: its velocity (read by nothing until the

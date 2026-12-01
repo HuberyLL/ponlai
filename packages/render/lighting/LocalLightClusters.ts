@@ -1,5 +1,3 @@
-import { REFRACTION_GUARD_BOUND } from '../ocean/Refraction.ts';
-
 // The local lights' cluster grid and its CPU side: the depth slices and each frame's sort.
 //
 // The local lights' cluster grid and its CPU side (lighting/LocalLights.ts has the why): the grid,
@@ -16,10 +14,6 @@ export const PER_CLUSTER = 32;
 export const CLUSTER_WORDS = 1 + PER_CLUSTER / 2;
 /** The first slice's far end, m: from the camera to here, the rest exponential beyond. */
 export const FIRST_SLICE = 5;
-
-/** The refraction's guard band in NDC units on each side at its widest (ocean/Refraction.ts), which
- * the edge tiles take in: the band below follows the camera, and the clusters cover all it can reach. */
-export const GUARD = REFRACTION_GUARD_BOUND;
 
 /** The slices' three numbers: the first's far end, the last's, and k = ( GRID.z - 1 ) / ln( last / first ),
  * for the farthest reach of a source in view `reach` (m). */
@@ -54,7 +48,7 @@ export interface InView {
 
 let depths = new Float64Array( 1024 );
 
-/** The sources whose spheres meet the main view widened by the guard band and lie past `near`,
+/** The sources whose spheres meet the main view and lie past `near`,
  * sorted by view depth, then index (a deterministic order), and each slice's range in that order.
  * `view` holds each source's view-space position and range ( x, y, z, r ); `e` the projection's
  * elements (column-major: P00 e[ 0 ], P11 e[ 5 ], P20 e[ 8 ], P21 e[ 9 ]). */
@@ -62,9 +56,9 @@ export function sortInView( view: ArrayLike<number>, n: number, e: ArrayLike<num
 
 	if ( depths.length < n ) depths = new Float64Array( n );
 	const order: number[] = [];
-	// the side planes through the eye: x = d ( ndc + P20 ) / P00 at the band's edges (y alike)
-	const ax0 = ( - 1 - GUARD.left + e[ 8 ] ) / e[ 0 ], ax1 = ( 1 + GUARD.right + e[ 8 ] ) / e[ 0 ];
-	const ay0 = ( - 1 - GUARD.bottom + e[ 9 ] ) / e[ 5 ], ay1 = ( 1 + GUARD.top + e[ 9 ] ) / e[ 5 ];
+	// the side planes through the eye: x = d ( ndc + P20 ) / P00 at the screen's edges (y alike)
+	const ax0 = ( - 1 + e[ 8 ] ) / e[ 0 ], ax1 = ( 1 + e[ 8 ] ) / e[ 0 ];
+	const ay0 = ( - 1 + e[ 9 ] ) / e[ 5 ], ay1 = ( 1 + e[ 9 ] ) / e[ 5 ];
 	let reach = 0;
 	for ( let i = 0; i < n; i ++ ) {
 

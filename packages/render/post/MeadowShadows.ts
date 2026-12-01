@@ -72,7 +72,7 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // refracted sun. The opaque copies' half resolution puts the surface beside an edge into some of its
 // pixels; the receivers take the shadow of the neighbour nearest their own depth there
 // (`screenShadowAt`), while the shadow's own outline keeps the copies' two-pixel steps. The
-// receivers read it in the opaque pass alone (`screenShadowView.on`): the refraction's draws of the
+// receivers read it in the opaque pass alone (`screenShadowView.on`): other passes' draws of the
 // same materials read 1. Built with the meadow's screen-space shadows unless
 // `flags=ssShadow:false` at load (then nothing here differs from the meadow's screen-space shadows
 // alone); at run time

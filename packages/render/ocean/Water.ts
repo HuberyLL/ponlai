@@ -11,10 +11,10 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, texture, textureLoad, textureSize, uniform, varying, positionGeometry, positionWorld, positionPrevious,
-	cameraPosition, cameraViewMatrix, cameraProjectionMatrix, modelViewMatrix, modelViewProjection, cameraProjectionMatrixInverse, screenUV,
-	float, int, bool, ivec2, vec2, vec3, vec4, mix, smoothstep, clamp, length, normalize, dot, max, min, sqrt, exp, log2,
-	abs, fwidth, reflect, refract, select, step, dFdx, dFdy, perspectiveDepthToViewZ, cameraNear, cameraFar, luminance, property,
-	screenCoordinate, Discard,
+	cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelViewMatrix, modelViewProjection,
+	cameraProjectionMatrixInverse, screenUV, float, int, ivec2, vec2, vec3, vec4, mix, smoothstep, clamp, length, normalize, dot,
+	max, min, sqrt, exp, log2, abs, fwidth, reflect, refract, select, step, dFdx, dFdy, luminance, property, screenCoordinate,
+	Discard,
 } from 'three/tsl';
 import type { Sky } from '../sky/Sky.ts';
 import { FFT_SIZE, NEAR_RIPPLES, NEAR_RIPPLE_FADE, type OceanFFT } from './OceanFFT.ts';
@@ -82,8 +82,8 @@ import { settings } from '../Settings.ts';
 //     the near ripples' filtered share and the slope of Cox and Munk's no read holds (the share the
 //     sea look holds below every pixel and what the spectrum falls short of: OceanFFT.ts
 //     `slopeTotals`, `slopeBudget`), scaled by the gusts and slicks; the reflection reads it as the
-//     mean surface's, along the view and before the waves' damping, the glints and the refraction's
-//     blur damped as the waves are (`surface`)
+//     mean surface's, along the view and before the waves' damping, the glints damped as the waves
+//     are (`surface`)
 //   - exact dielectric Fresnel, its mean over those slopes (a mirror's grazing reflectance is too
 //     much for a sheet of small facets turned every way): the facets the eye sees turn toward it,
 //     and other waves stop part of their reflected rays (Smith's shadowing), all from the slopes'
@@ -111,34 +111,30 @@ import { settings } from '../Settings.ts';
 //     some 1e5 times the sky, and the display chain takes it from there; the moon's, the same
 //     Gaussian lobe of twice a smaller share of those slopes, with GGX's visibility, under a fixed
 //     ceiling (`MOON_KNEE`), so its field stands broken on the dark sea (values set for the moon)
-//   - refraction: the refracted view ray (through the surface without the near ripples) followed to
-//     the floor's height field, its end projected
-//     into the refraction pass's image of the world under the sea (Refraction.ts, through its wider
-//     view: the floor behind the cliffs above the waterline, and below the screen's bottom edge)
-//     where it lies behind the surface, else straight behind in that image; on the screen the
-//     opaque pass's sharper image of the same floor, read over the pixel's footprint at the end
-//     from the underwater pyramid (Pipeline.ts: its mips, what stands above the water left out);
-//     where the image holds nothing there (the shallows above its clip height, the sky), the
-//     opaque image, as before; a thin sheet of water takes the opaque image of the rock under it;
-//     what swims in the water (Refraction.ts markSwimmer), in the opaque image straight behind,
-//     where its material places it as seen through the waves (swimmerSway)
-//   - the water body: Lee et al.'s semi-analytic shallow-water model along that path (`WATER_BODY`),
-//     for Case 1 water's absorption and backscattering (shared.ts `sigA`, `bb`): the floor seen
-//     through the column, and the deep water's reflectance under the sun (the same sun the floor
-//     takes: the share that enters the water and the beam's change of area, so the body dims as the
-//     sun sinks) and under the sky (through the surface at the sky's diffuse transmittance, the sky
-//     the surface sees and reflects, under a deck too: the light that enters the water agrees with
-//     the deck it mirrors), each filling in as the column deepens, the whole leaving the water at
-//     1 / n^2; the floor's image formed of its unscattered light, sharp, and the light the water
-//     scatters forward by small angles, blurred over the path (`WATER_BODY`, the floor's image), so
-//     the floor's detail softens with the water between and its large shapes stay; whitecaps where the surface is compressed
-//     (tidewater's fresh foam, not its persistent foam, which integrates in time), lit as a bright diffuse scatterer
+//   - refraction: the waves' disturbance of what lies straight behind, not the full refraction of a
+//     flat sea (WAVE_REFRACTION): the opaque image read where the view ray refracted through the
+//     waves (the surface without the near ripples) ends, less where the ray refracted through a
+//     level sea ends, both followed down to the depth of water behind the pixel; a level sea reads
+//     straight behind. Everything under the sea, the floor and what lies or swims on it, is shown
+//     by the one rule
+//   - the water body: Lee et al.'s semi-analytic shallow-water model along the refracted view to
+//     the point read (`WATER_BODY`), for Case 1 water's absorption and backscattering (shared.ts
+//     `sigA`, `bb`): the floor seen through the column, and the deep water's reflectance under the
+//     sun (the same sun the floor takes: the share that enters the water and the beam's change of
+//     area, so the body dims as the sun sinks) and under the sky (through the surface at the sky's
+//     diffuse transmittance, the sky the surface sees and reflects, under a deck too: the light
+//     that enters the water agrees with the deck it mirrors), each filling in as the column
+//     deepens, the whole leaving the water at 1 / n^2; the floor's image formed of its unscattered
+//     light, sharp, and the light the water scatters forward by small angles, blurred over the path
+//     (`WATER_BODY`, the floor's image), so the floor's detail softens with the water between and
+//     its large shapes stay; whitecaps where the surface is compressed (tidewater's fresh foam, not
+//     its persistent foam, which integrates in time), lit as a bright diffuse scatterer
 // Drawn after the opaque pass into the same multisampled target, depth-tested per sample against
 // the opaque surfaces, reading a copy of that pass's resolved colour, its linear depth and the
-// underwater pyramid, the refraction pass's colour and depth, and the sea's reflection
-// (SeaReflection.ts), which a prepass of this surface alone feeds. Those images hold radiance
-// pre-exposed, and so does the water's own output (post/PreExposure.ts): it reads them back in
-// scene units (`sceneUnits`) and shades in scene units, and its `outputStruct` stores the result.
+// sea's reflection (SeaReflection.ts), which a prepass of this surface alone feeds. Those images
+// hold radiance pre-exposed, and so does the water's own output (post/PreExposure.ts): it reads
+// them back in scene units (`sceneUnits`) and shades in scene units, and its `outputStruct` stores
+// the result.
 //
 // Kept of our own: the grid and its skirt, the waves' damping by the shore (the vertex stage), the
 // rocky shore's reflected wave and the foam the waves leave on it (ShoreWaves), the reflection's trace with its box and the cliff
@@ -192,7 +188,6 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 type M4 = THREE.Node<'mat4'>;
-type B = THREE.Node<'bool'>;
 
 // The open sea beyond the island's shelf is taken to be deep. Its floor is drawn at an even depth
 // of some ten metres out to the far floor's square edge, and the water shows a floor that shallow
@@ -204,11 +199,9 @@ type B = THREE.Node<'bool'>;
 // the added depth, crossed down and back, leaves some 7 % of the floor's blue light and 2 % of its
 // green (red none): too little beside the water body's own light for the edge to show in the frame,
 // at noon clear or cloudy, from the island view or low over the sea. The shallows fade into deep
-// water in between. The floor's mesh is not lowered: the opaque image holds the floor as the eye
-// sees it straight, without refraction, and a floor that fell away faster than the view's slant
-// left no image of itself behind the shelf's lip, so the refracted lookups found nothing there and
-// drew the lip as a hard line instead. (A mean over the geometry the drawn floor leaves out, the
-// open sea's depth past the shelf, kept for the floor's resolution.)
+// water in between. The floor's mesh is not lowered: the depth is added to the water's path alone.
+// (A mean over the geometry the drawn floor leaves out, the open sea's depth past the shelf, kept
+// for the floor's resolution.)
 const OPEN_DEEPENING = {
 	depth: 30, // m
 	left: 0.05, // the share of the light down the full depth that the fade's shape follows
@@ -369,6 +362,19 @@ const SKY_INTO_WATER = 0.934, SKY_PATH = 1.2;
 // A refracted sample serves when it lies this far behind the water's surface (view depth, m).
 const WATER_BEHIND = 0.05;
 
+// The refraction shows the waves' disturbance alone. The view ray is refracted twice at the pixel's
+// surface point: through the waves' normal (without the near ripples, `Nrefracted`) and through a
+// level sea, each followed down to the same depth of water; the opaque image is read at the pixel
+// moved by the difference of their ends' projections. A level sea moves nothing, so the floor is
+// shown where the eye sees it straight (a calm sea does not lift the floor as a real one does), and
+// the waves sway it as much as they turn the ray. The depth is that of the water straight behind
+// the pixel, at most `depth` metres, so the sway falls to nothing at the waterline. A read that
+// meets something in front of the surface or above the water, or falls off the screen, takes what
+// lies straight behind. The water body is then taken along the refracted view down to the point
+// read. (The offset scaled by the water's depth and the fallback to the pixel's own read follow
+// Jasper Flick's "Looking Through Water", Catlike Coding.)
+const WAVE_REFRACTION = { depth: 4 }; // m
+
 // view-space direction through a screen point (on the far plane; scaled by the caller)
 const viewRay = Fn( ( [ q, projInv ]: [ V2, M4 ] ) => {
 
@@ -376,30 +382,6 @@ const viewRay = Fn( ( [ q, projInv ]: [ V2, M4 ] ) => {
 	return v.xyz.div( v.w );
 
 } ).setLayout( { name: 'viewRay', type: 'vec3', inputs: [ { name: 'q', type: 'vec2' }, { name: 'projInv', type: 'mat4' } ] } );
-
-/** Where something swimming at world point `at` (Refraction.ts markSwimmer) appears to the eye
- * through the sea's longer waves, as an offset to add to it (for its material's vertex stage): the
- * ray through a flat sea less the ray refracted through those waves (the surface tilted by their
- * slopes at `at`), followed down to its depth under the mean sea, `seaLevel`. The water then shows
- * it straight behind the surface (Water.ts), where a flat sea leaves it whole and the waves sway it
- * by a pixel or two; the shift a flat sea gives the whole view, which this leaves out, no eye can
- * tell from where it lies. The finest cascade is left out: it turns the ray by as much across a
- * fish's few centimetres, and seen through ripples that short a fish blurs rather than breaks. */
-export function swimmerSway( fft: OceanFFT, at: V3, seaLevel: F ): V3 {
-
-	const d = [ 0, 1, 2 ].map( ( c ) => texture( fft.derivatives, at.xz.div( fft.sizes[ c ] ) ).depth( int( c ) ).level( float( 0 ) ) as unknown as V4 ).reduce( ( a, b ) => a.add( b ) );
-	const tilted = normalize( vec3( d.x.div( max( d.z.add( 1 ), 0.2 ) ).negate(), 1, d.y.div( max( d.w.add( 1 ), 0.2 ) ).negate() ) );
-	const view = normalize( at.sub( cameraPosition ) );
-	const perDepth = ( n: V3 ) => {
-
-		const t = refract( view, n, 1 / IOR );
-		const down = normalize( vec3( t.x, min( t.y, - 0.08 ), t.z ) );
-		return down.div( max( down.y.negate(), 0.04 ) );
-
-	};
-	return perDepth( vec3( 0, 1, 0 ) ).sub( perDepth( tilted ) ).mul( max( seaLevel.sub( at.y ), 0 ) );
-
-}
 
 const projectView = Fn( ( [ p, proj ]: [ V3, M4 ] ) => {
 
@@ -425,11 +407,9 @@ export interface WaterInputs {
 	sunShadow: SunShadow;
 	storm: StormSea;
 	detail: SeaDetail; // gusts, slicks and windrows
-	sceneColor: THREE.Texture; // the opaque pass's resolved colour, with mips
+	sceneColor: THREE.Texture; // the opaque pass's resolved colour
 	linearDepth: THREE.Texture; // its view-space z: sample 0 (x) and the farthest sample (y)
 	reflection: SeaReflection; // the reflection of what stands above the sea, traced and denoised ahead of the water (SeaReflection.ts)
-	underwater: THREE.Texture; // that colour under the sea, premultiplied by its weight, with mips (Pipeline.ts)
-	refraction: { color: THREE.Texture; depth: THREE.Texture; guard: THREE.UniformNode<'vec4', THREE.Vector4> }; // the refraction pass's image and its guard band (Refraction.ts)
 	size?: number;
 	res?: number;
 	quality?: Partial<WaterQuality>; // compile-time: read once, a change needs a new Water (a reload)
@@ -480,13 +460,6 @@ const REFLECTOR_REACH = 1.5 + 1;
 const REFLECTOR_HEIGHT = 3;
 const REFLECTION_FLOOR = 0.35;
 
-// The ways of building the sea's shading, each its own material (a debug flag picks one, for A/B
-// timing in one page). refraction: the refraction pass's image is the refraction source (else the
-// opaque copy alone).
-interface WaterVariant { refraction: boolean }
-const SHIPPED: WaterVariant = { refraction: true };
-const variantKey = ( v: WaterVariant ) => v.refraction ? 1 : 0;
-
 const DEBUG = import.meta.env.DEV || settings.has( 'debug' );
 
 export class Water {
@@ -514,7 +487,6 @@ export class Water {
 	readonly prepassMesh: THREE.Mesh;
 	private prepassMaterial: THREE.NodeMaterial | null = null;
 	private inputs: WaterInputs;
-	private materials = new Map<number, THREE.NodeMaterial>();
 	// The temporal modes' motion: the scene clock's step since the previous rendered frame (s), 0
 	// across a cut or a seek; and 0 to leave the waves' own motion out (flags.mv.sea = false).
 	private step = uniform( 0 );
@@ -591,8 +563,7 @@ export class Water {
 		this.quality = { ...DEFAULT_WATER_QUALITY, ...quality };
 		this.reflectionBounds = new THREE.Box3();
 		this.setLand( inputs.land );
-		this.material = this.buildMaterial( SHIPPED );
-		this.materials.set( variantKey( SHIPPED ), this.material );
+		this.material = this.buildMaterial();
 		this.mesh = new THREE.Mesh( geo, this.material );
 		this.mesh.frustumCulled = false;
 		this.mesh.name = 'water';
@@ -603,10 +574,10 @@ export class Water {
 
 	}
 
-	// The sea's shading for one variant (see WaterVariant).
-	private buildMaterial( variant: WaterVariant ): THREE.NodeMaterial {
+	// The sea's shading.
+	private buildMaterial(): THREE.NodeMaterial {
 
-		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, reflection, underwater, refraction, openSea } = this.inputs;
+		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, reflection, openSea } = this.inputs;
 		const quality = this.quality;
 		const u = this.uniforms;
 		// (REFLECTION_LOBE's spread and lift, and the panorama's texel in radians)
@@ -724,20 +695,13 @@ export class Water {
 		const behindViewZ = textureLoad( tDepth, pixel( screenUV ) ).y;
 		// (the scene's images hold radiance pre-exposed: read back in scene units, PreExposure.ts)
 		const sceneAt = ( q: V2 ) => sceneUnits( texture( sceneColor, q ).level( float( 0 ) ).rgb );
-		// The refraction pass's image at a screen uv, through its wider view (Refraction.ts): its
-		// colour, filtered (premultiplied by its coverage, alpha), and the view z of its nearest texel.
-		const G = refraction.guard; // ( sx, sy, cx, cy )
-		const refractionColor = texture( refraction.color ), refractionDepth = texture( refraction.depth );
-		const refractionSize = vec2( textureSize( refractionDepth ) as unknown as THREE.Node<'ivec2'> );
-		const refractionUV = ( q: V2 ) => vec2( q.x.sub( 0.5 ).sub( G.z.mul( 0.5 ) ).div( G.x ).add( 0.5 ), q.y.sub( 0.5 ).add( G.w.mul( 0.5 ) ).div( G.y ).add( 0.5 ) );
-		const refractedAt = ( q: V2 ) => {
+		// the world point of the opaque image at a screen uv and view z
+		const worldAt = ( q: V2, z: F ) => {
 
-			const r = refractionUV( q ).toVar();
-			const depth = textureLoad( refractionDepth, ivec2( clamp( r.mul( refractionSize ), vec2( 0 ), refractionSize.sub( 1 ) ) ), int( 0 ) ) as unknown as F;
-			return { color: texture( refractionColor, r ).level( float( 0 ) ).toVar(), depth: depth.toVar() };
+			const r = viewRay( q, cameraProjectionMatrixInverse );
+			return cameraWorldMatrix.mul( vec4( r.mul( z.div( r.z ) ), 1 ) ).xyz;
 
 		};
-		const viewZOf = ( depth: F ) => perspectiveDepthToViewZ( depth, cameraNear, cameraFar );
 
 		// the surface's metering illuminance, assigned inside the shading (from its sun's shadow and
 		// clouds) and read by the outputs after it: a fragment-stage property, no varying
@@ -801,7 +765,7 @@ export class Water {
 			// the sampler takes them (its level from the short axis or a quarter of the long one, its
 			// reads along the long one), along the long axis and across it; the near ripples' share that
 			// their explicit level filters out, all of it where they are not added; the slope of Cox and
-			// Munk's no read holds (OceanFFT.ts `slopeBudget`); scaled by the gusts and slicks. Three readings of that one distribution:
+			// Munk's no read holds (OceanFFT.ts `slopeBudget`); scaled by the gusts and slicks. Two readings of that one distribution:
 			// - `viewVar`, the slopes' variance along the view (one axis) of the mean surface, before the
 			//   waves' damping: the reflection's lobe and its prepass, so a lee stands level with the sea
 			//   round it. The table's two axes are weighed by the long axis's alignment with the view;
@@ -810,10 +774,6 @@ export class Water {
 			//   slopes' damped as the waves are (WaveDamping.ts: the depth, the lee and the rock): the
 			//   sun's and the moon's glints, whose lobe narrows where the fine waves are damped. An
 			//   isotropic lobe, so the two axes are summed.
-			// - `refractVar`, the same damped slopes less what is lost at the finest cascade's texel, a
-			//   ratio of 1 (OceanFFT.ts `slopeBaseline` and `slopeTotals.z`, and the slope no read holds,
-			//   lost at every footprint): the refracted floor's blur, so the floor near the eye stays as
-			//   sharp as a pixel resolves it.
 			const axisX = length( lagDx ), axisY = length( lagDy );
 			const major = max( max( axisX, axisY ), 1e-6 ), minor = max( min( axisX, axisY ), 1e-6 );
 			const levelFootprint = max( minor, major.div( fft.anisotropy ) ).toVar();
@@ -831,12 +791,11 @@ export class Water {
 			const viewVar = dot( mix( lost.across, lost.along, align ), vec4( 1 ) ).add( lostRipples.add( fft.slopeTotals.y ).mul( 0.5 ) ).mul( sea2 ).toVar();
 			const w2 = vec4( ws[ 0 ], ws[ 1 ], ws[ 2 ], ws[ 3 ] ).pow( 2 ).toVar();
 			const dampedVar = dot( lostBoth, w2 ).add( lostRipples.add( fft.slopeTotals.y ).mul( w2.w ) ).mul( sea2 ).toVar();
-			const refractVar = dot( max( lostBoth.sub( fft.slopeBaseline ), 0 ), w2 ).add( max( lostRipples.sub( fft.slopeTotals.z ), 0 ).mul( w2.w ) ).mul( sea2 ).toVar();
 			const NdV = max( dot( N, V ), 1e-4 ).toVar();
 			const Fr = fresnelDielectric( NdV, float( IOR ) ).toVar();
 			// the screen's reflection is traced where the reflectance shows it (tidewater's gate)
 			const traced = u.ssr.greaterThan( 0.5 ).and( Fr.greaterThan( quality.ssrMinFresnel ) );
-			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, refractVar, NdV, Fr, traced };
+			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr, traced };
 
 		};
 		// The reflection's prepass (SeaReflection.ts): the normal's x and z, the Beckmann alpha of
@@ -874,7 +833,7 @@ export class Water {
 			const p2 = texture( storm.pattern, rotate( fuv, 0.6435 ).mul( 2.37 ).add( vec2( 0.31, 0.77 ) ) ).toVar();
 			// the pattern of the foam at the rock, finer (SHORE_FOAM_SCALE)
 			const ps = texture( storm.pattern, rotate( vLag.mul( SHORE_FOAM_SCALE ), 1.13 ).add( vec2( 0.57, 0.19 ) ) ).toVar();
-			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, refractVar, NdV, Fr, traced } = surface();
+			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr, traced } = surface();
 			// The storm foam's texture level: the pixel's area, not its longest side. At grazing angles
 			// the longest side is many times the width and would blur the mat into a flat grey film.
 			const foamFootprint = max( abs( lagDx.x.mul( lagDy.y ).sub( lagDx.y.mul( lagDy.x ) ) ).sqrt(), 1e-4 ).toVar();
@@ -937,9 +896,6 @@ export class Water {
 			// `dampedVar`), over the base (the mean square slope over both axes is Beckmann's alpha^2
 			// itself; the moon's alpha takes twice it, of a smaller share of those slopes: MOON_UNRESOLVED)
 			const alpha2 = u.roughness.mul( u.roughness ).add( dampedVar.mul( mix( float( 2 * MOON_UNRESOLVED ), float( 1 ), keyChroma ) ) ).add( foam.mul( 0.2 ) ).toVar();
-			// the refraction's blur: the slopes beyond what a pixel at the finest texel resolves, damped
-			// as the waves are where they bend the view (`surface`'s `refractVar`)
-			const sigmaRefracted = sqrt( refractVar ).toVar();
 
 			// ---- reflection
 			const Rraw = reflect( V.negate(), N ).toVar();
@@ -1005,173 +961,45 @@ export class Water {
 			const knee = mix( float( MOON_KNEE ), float( 0 ), keyChroma );
 			const sunSpec = glintLight.mul( glint.div( glint.mul( knee ).add( 1 ) ) ).toVar();
 
-			// ---- refraction: the refracted view ray (Snell; kept heading down where a coarse crest
-			// would turn it up) followed to the floor, two refinements on the floor's height, its end
-			// projected to the screen. The refraction image there serves where it lies behind the
-			// surface (it holds nothing above the water to stand in front); where the end lies on
-			// something in front of the surface (a stone nearer the eye), what lies straight behind
-			// in that image; where the image holds nothing there (the shallows above its clip height,
-			// the sky), the opaque image at the end where it lies behind the surface, else straight
-			// behind.
-			const Tr = refract( V.negate(), Nrefracted, 1 / IOR );
-			const Tv = normalize( vec3( Tr.x, min( Tr.y, - 0.08 ), Tr.z ) ).toVar();
-			const tDown = max( Tv.y.negate(), 0.04 ).toVar();
-			const L0 = max( thickness, 0 ).div( tDown ).toVar();
-			const Lt = L0.toVar();
-			If( L0.lessThan( 100 ), () => {
+			// ---- refraction: the waves' disturbance of what lies straight behind (WAVE_REFRACTION).
+			// The view ray refracted through the waves and through a level sea (Snell; each kept heading
+			// down where a coarse crest would turn it up), followed down to one depth of water; the
+			// pixel moved by the difference of their ends on the screen.
+			const heading = ( T: V3 ) => normalize( vec3( T.x, min( T.y, - 0.08 ), T.z ) );
+			const Tv = heading( refract( V.negate(), Nrefracted, 1 / IOR ) ).toVar();
+			const Tl = heading( refract( V.negate(), vec3( 0, 1, 0 ), 1 / IOR ) ).toVar();
+			const tDown = max( Tv.y.negate(), 0.04 ).toVar(), tDownLevel = max( Tl.y.negate(), 0.04 ).toVar();
+			const onScreen = ( q: V2 ) => q.x.greaterThan( 0 ).and( q.x.lessThan( 1 ) ).and( q.y.greaterThan( 0 ) ).and( q.y.lessThan( 1 ) );
+			const behind = ( z: F ) => posV.z.sub( z ).greaterThan( WATER_BEHIND );
+			const ends = ( depth: F ) => {
 
-				const L1 = max( wp.y.sub( floorHeight( wp.xz.add( Tv.xz.mul( min( L0, 200 ) ) ) ) ), 0 ).div( tDown );
-				Lt.assign( max( wp.y.sub( floorHeight( wp.xz.add( Tv.xz.mul( min( L1.mul( 0.5 ).add( L0.mul( 0.5 ) ), 200 ) ) ) ) ), 0 ).div( tDown ) );
-
-			} );
-			const Lter = clamp( Lt, 0, 400 ).toVar();
-			const Lend = min( Lter, 80 ).toVar();
-			const endV = cameraViewMatrix.mul( vec4( wp.add( Tv.mul( Lend ) ), 1 ) ).xyz.toVar();
-			const uvR = projectView( endV, cameraProjectionMatrix ).toVar();
-			const onScreen = uvR.x.greaterThan( 0 ).and( uvR.x.lessThan( 1 ) ).and( uvR.y.greaterThan( 0 ) ).and( uvR.y.lessThan( 1 ) );
-			// The footprint of the pixel at the refracted end, for the underwater pyramid's filtered read: how the end
-			// moves to the neighbouring pixels (assigned before any branch: a derivative read only by a sample's gradients
-			// moves into the branch that reads it; three-behaviour.md, Uniform control flow), each step widened by the blur
-			// of the slopes the pixel cannot resolve. Those tilt the refracted ray by about a quarter of their slope (1 - 1 /
-			// IOR), so along the path through the water they spread the end over 0.25 sigma L metres (one standard deviation),
-			// which the end's distance turns into pixels. Sigma leaves out what the reads lose at the finest cascade's texel
-			// (their bilinear filter's own loss, and the near ripples' share there): where the footprint is no larger, it is 0
-			// and the floor stays as sharp as the pixel resolves it; the blur grows as the footprint outgrows that texel.
-			const p11 = ( cameraProjectionMatrix as unknown as { element( i: number ): { element( i: number ): F } } ).element( 1 ).element( 1 );
-			const blur = sigmaRefracted.mul( 0.25 ).mul( Lend ).mul( p11 ).mul( depthSize.y.mul( 0.5 ) ).div( max( endV.z.negate(), 0.1 ) ).toVar();
-			const widen = ( g: V2 ) => {
-
-				const px = max( length( g.mul( depthSize ) ), 1e-3 );
-				return g.mul( sqrt( px.mul( px ).add( blur.mul( blur ) ) ).div( px ) );
+				const h = min( max( depth, 0 ), WAVE_REFRACTION.depth );
+				const waves = projectView( cameraViewMatrix.mul( vec4( wp.add( Tv.mul( h.div( tDown ) ) ), 1 ) ).xyz, cameraProjectionMatrix );
+				const level = projectView( cameraViewMatrix.mul( vec4( wp.add( Tl.mul( h.div( tDownLevel ) ) ), 1 ) ).xyz, cameraProjectionMatrix );
+				return vec2( screenUV ).add( waves.sub( level ) );
 
 			};
-			const uvRdx = vec2( 0 ).toVar().assign( dFdx( uvR ) ), uvRdy = vec2( 0 ).toVar().assign( dFdy( uvR ) );
-			const endDx = widen( uvRdx ), endDy = widen( uvRdy );
-			const behind = ( z: F ) => z.lessThan( posV.z.sub( WATER_BEHIND ) );
-			const sceneCol = vec3( 0 ).toVar();
-			const uvF = vec2( screenUV ).toVar();
-			const zF = z0.toVar();
-			const found = float( 0 ).toVar();
-			if ( variant.refraction ) {
+			// a read at q: its view z, its world point, and whether it serves (on the screen, behind the
+			// surface and under the water)
+			const read = ( q: V2 ) => {
 
-				// What lies under the sea is taken from the underwater pyramid (Pipeline.ts) wherever the
-				// end lies on the screen: the opaque pass drew the world under the sea at the render's
-				// resolution and samples, where the refraction image has half its pixel density and
-				// one sample, so the floor, its stones and its light read nine times coarser than the
-				// land at 4K. The pyramid is read over the pixel's footprint at the end (endDx, endDy:
-				// anisotropic, its mips): where the surface's slopes throw the ends of neighbouring
-				// pixels apart, a read at a point skipped most of what lay between them and broke the
-				// floor's edges and cobbles into crumbs, as a texture without mips shimmers in the
-				// distance; over the footprint it averages them, as the eye does. Divided by its weight,
-				// the read is the average of what lies under the sea there: what stands above the water
-				// in the opaque image (a cliff, the rim's grass, a figure) is left out of it.
-				// The refraction image serves where the opaque image does not hold the floor: behind
-				// what stands above the water, and off the screen. It is shaded only there (the
-				// refraction mask, Pipeline.ts), so where the opaque pixel at a lookup drew what lies
-				// under the sea (its pyramid weight 1) the depth comes from the opaque pass too, and
-				// a colour read where the refraction image was masked (its coverage 0) is the
-				// pyramid's alone. Straight behind (an end in front of the surface, by the cliffs) is
-				// read at the same footprint as its refracted neighbours, so it neither stands out
-				// sharper nor softer.
-				const tUnderwater = texture( underwater );
-				const lookup = ( q: V2, onImage: B ) => {
+				const z = sceneViewZ( q ).toVar();
+				const at = worldAt( q, z ).toVar();
+				return { z, at, serves: onScreen( q ).and( behind( z ) ).and( at.y.lessThan( wp.y ) ) };
 
-					const r = refractedAt( q );
-					const texel = pixel( q );
-					const opaque = onImage.and( textureLoad( tUnderwater, texel, int( 0 ) ).a.greaterThan( 0.999 ) ).toVar();
-					const z = select( opaque, textureLoad( tDepth, texel ).x, viewZOf( r.depth ) ).toVar();
-					const covered = opaque.or( r.color.a.greaterThan( 0.5 ).and( r.depth.lessThan( 1 ) ) ).toVar();
-					const color = r.color.rgb.div( max( r.color.a, 1e-4 ) ).toVar();
-					If( onImage, () => {
-
-						const f = tUnderwater.sample( q ).grad( endDx, endDy ).toVar();
-						const w = select( r.color.a.greaterThan( 0.5 ), smoothstep( 0.02, 0.15, f.a ), float( 1 ) );
-						color.assign( mix( color, f.rgb.div( max( f.a, 1e-4 ) ), w ) );
-
-					} );
-					return { color: sceneUnits( color ), z, covered };
-
-				};
-				// What swims in the water (Refraction.ts markSwimmer) is drawn in the opaque image alone,
-				// where its material places it as the eye sees it through the waves (swimmerSway), so
-				// the water shows it straight behind its pixel; the pyramid leaves it out, and the floor
-				// behind it comes from the refraction image (the mask keeps it there). Followed down the
-				// refracted ray instead, a fish a few centimetres wide fell between the march's steps
-				// and came apart, and the work for it here slowed the whole sea by a few tenths of a
-				// millisecond where nothing swam (a branch's registers count wherever the shader runs).
-				// (only where the pyramid's level 3 holds something besides the floor around the pixel,
-				// as it does around a swimmer: the open sea reads nothing more; gated by the distance to
-				// what lies behind, the pixels at a fish's edge, which the farthest of their samples
-				// shows behind it, were lost)
-				If( tUnderwater.sample( screenUV ).level( float( 3 ) ).a.lessThan( 0.999 ), () => {
-
-					const behindTexel = pixel( screenUV );
-					const swimmer = textureLoad( texture( sceneColor ), behindTexel, int( 0 ) ).toVar();
-					const zSwimmer = textureLoad( tDepth, behindTexel ).x.toVar();
-					If( swimmer.a.lessThan( 0.999 ).and( behind( zSwimmer ) ), () => {
-
-						sceneCol.assign( sceneUnits( swimmer.rgb ) );
-						zF.assign( zSwimmer );
-						found.assign( 1 );
-
-					} );
-
-				} );
-				If( found.lessThan( 0.5 ), () => {
-
-					const end = lookup( uvR, onScreen );
-					If( end.covered.and( behind( end.z ) ), () => {
-
-						sceneCol.assign( end.color );
-						uvF.assign( uvR );
-						zF.assign( end.z );
-						found.assign( 1 );
-
-					} ).ElseIf( end.covered, () => {
-
-						const straight = lookup( screenUV, bool( true ) );
-						If( straight.covered.and( behind( straight.z ) ), () => {
-
-							sceneCol.assign( straight.color );
-							zF.assign( straight.z );
-							found.assign( 1 );
-
-						} );
-
-					} );
-
-				} );
-
-			}
-			If( found.lessThan( 0.5 ), () => {
-
-				const zR = sceneViewZ( uvR ).toVar();
-				const valid = onScreen.and( behind( zR ) ).toVar();
-				uvF.assign( select( valid, uvR, screenUV ) );
-				zF.assign( select( valid, zR, z0 ) );
-				sceneCol.assign( sceneAt( uvF ) );
-
-			} ).Else( () => {
-
-				// A thin sheet of water over rock: the refraction offset is a few pixels at most and
-				// nothing stands between the sheet and the rock, so the opaque pass's own image of
-				// the rock serves (the refraction image leaves out everything above its clip height,
-				// and switching between the two drew a line across the rock along that height).
-				const film = float( 1 ).sub( smoothstep( 0.04, 0.3, thickness ) ).toVar();
-				If( film.greaterThan( 0 ), () => {
-
-					const uvO = select( onScreen.and( behind( sceneViewZ( uvR ) ) ), uvR, screenUV );
-					const rock = sceneAt( uvO ).toVar();
-					sceneCol.assign( mix( sceneCol, rock, film ) );
-
-				} );
-
-			} );
-			// what stands in front of the floor (stones, the cliff's foot) shortens the path
-			const rayF = viewRay( uvF, cameraProjectionMatrixInverse ).toVar();
-			// and off the shelf the water deepens (OPEN_DEEPENING) the path down the refracted ray
-			const deepening = openDeepening( wp.xz.add( Tv.xz.mul( Lend ) ) ).div( tDown );
-			const pathLen = clamp( min( Lter, length( rayF.mul( zF.div( rayF.z ) ).sub( posV ) ) ).add( deepening ), 0, 400 ).toVar();
+			};
+			// straight behind: the farthest of the pixel's samples (the sky: deep water)
+			const atBehind = worldAt( screenUV, z0 ).toVar();
+			const uvMoved = ends( select( skyBehind, float( 1e4 ), wp.y.sub( atBehind.y ) ) ).toVar();
+			const found = read( uvMoved );
+			const uvF = select( found.serves, uvMoved, screenUV );
+			const zF = select( found.serves, found.z, z0 );
+			const atF = select( found.serves, found.at, atBehind );
+			const sceneCol = sceneAt( uvF ).toVar();
+			// the path through the water to the point read: its depth under the surface down the
+			// refracted view, and off the shelf the open sea's added depth (OPEN_DEEPENING)
+			const depthF = select( zF.lessThan( - 9e4 ), float( 1e4 ), wp.y.sub( atF.y ) );
+			const pathLen = clamp( max( depthF, 0 ).add( openDeepening( atF.xz ) ).div( tDown ), 0, 400 ).toVar();
 
 			// ---- the water body: Lee et al.'s shallow-water model along the refracted view (WATER_BODY)
 			// (the body's light: its share of the shadow, SHADOW_BODY)
@@ -1330,14 +1158,6 @@ export class Water {
 		}
 		this.inputs.reflection.boxMin.value.copy( this.reflectionBounds.min );
 		this.inputs.reflection.boxMax.value.copy( this.reflectionBounds.max );
-		// debugFlags.refraction = false: the opaque copy as the only refraction source (with the
-		// refraction pass skipped: Pipeline.ts), for A/B timing in one page (each variant is its own
-		// material and pipeline, built on first use).
-		const variant = { refraction: debugFlags.refraction !== false };
-		const key = variantKey( variant );
-		let material = this.materials.get( key );
-		if ( ! material ) this.materials.set( key, material = this.buildMaterial( variant ) );
-		if ( this.mesh.material !== material ) this.mesh.material = this.material = material;
 		// Debug builds check once that the box holds what the scene lit by the key light draws
 		// above the sea (the islanders walk, so their measure is only the first frame's).
 		if ( DEBUG && ! this.boundsChecked && sun.parent ) {

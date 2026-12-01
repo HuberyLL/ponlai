@@ -2,7 +2,7 @@
 //
 // The open sea: the water alone, far from any shore and equally deep everywhere, with two balls in
 // it, one floating high on the surface and one sunk to its middle, so the waterline, the light under
-// the surface and the refraction through it show on plain surfaces. It shows the far sea against the
+// the surface and the view through it show on plain surfaces. It shows the far sea against the
 // sky over the horizon, the water's own colour seen from above and from low over it, the sun's
 // glitter, and the sea's answer to the four levels of the wind.
 //
@@ -12,7 +12,7 @@
 // toward the sun's reflection, down at the key's elevation (at least a few degrees), its eye at a
 // fixed height.
 import * as THREE from 'three/webgpu';
-import { refractedGroup, shared, showUnderwater, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts } from '../../packages/render/index.ts';
+import { shared, underwaterLight, UnderwaterLightingModel, writeMeter, type RenderParts } from '../../packages/render/index.ts';
 import type { ReadingContext, SceneReading, TestScene, Triple } from './TestScene.ts';
 import { groundDisc } from './TestScene.ts';
 
@@ -82,13 +82,10 @@ export const sea: TestScene = {
 	ground: { kind: 'sea', depth: DEPTH, floor: [ FLOOR, FLOOR, FLOOR ] },
 	build( render ) {
 
-		// everything here reaches under the surface: the refraction's camera sees it below its clip
-		// height (ocean/Refraction.ts)
-		const group = refractedGroup( SEA );
+		const group = new THREE.Group();
 		group.name = 'sea things';
 		const floor = groundDisc( SEA - DEPTH, underwaterSurface( render, 'floor', FLOOR, 0.9 ) );
 		floor.name = 'floor';
-		showUnderwater( floor );
 		group.add( floor );
 		const sphere = new THREE.SphereGeometry( RADIUS, 48, 24 );
 		const balls = new THREE.Group();
@@ -100,7 +97,6 @@ export const sea: TestScene = {
 			ball.position.set( ...at );
 			ball.castShadow = true;
 			ball.receiveShadow = true;
-			showUnderwater( ball );
 			balls.add( ball );
 
 		}

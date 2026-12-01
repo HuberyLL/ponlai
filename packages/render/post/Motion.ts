@@ -64,12 +64,12 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // material drawn there writes it through `outputStruct`. The scene MRT writes 0 (no reading: the
 // meter skips it), unblended: the attachment has one channel, so three outputs it as a scalar and
 // WebGPU refuses any blend that reads the source's alpha, which every transparent blending of three
-// does. A transparent draw in the opaque or the water pass (the lightning's bolt, the spray in msaa's
-// water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter. The
-// overlay MRT and msaa's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material writes
-// its own M through `meterOutput` (its MRT node, merged over the pass's); its MRT node would replace
-// its output in a pass without an MRT, so such a material is drawn only in passes that have one (the
-// scene's and the refraction's, whose MRT drops the names its target lacks).
+// does. A transparent draw in the opaque or the water pass (the lightning's bolt, the spray in
+// msaa's water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter.
+// The overlay MRT and msaa's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material
+// writes its own M through `meterOutput` (its MRT node, merged over the pass's); its MRT node would
+// replace its output in a pass without an MRT, so such a material is drawn only in passes that have
+// one (the scene's).
 // Both are pre-exposed here (PreExposure.ts): the scene MRT's and the overlay MRT's colour, an
 // `outputStruct`'s colour and M, and a `meterOutput`'s M are given in scene units and stored times
 // 2^P, so a material never multiplies by it itself.
