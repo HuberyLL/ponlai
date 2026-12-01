@@ -178,8 +178,8 @@ export interface QualityProfile {
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
 	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection
 	render: RenderScaleRule;
-	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
-	// createWater (ocean/Water.ts: the reflection's rays, the storm foam)
+	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets;
+	// `mirrorScale`, the sea's mirror's images) and createWater (ocean/Water.ts: the storm foam)
 	water: WaterQuality;
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts)

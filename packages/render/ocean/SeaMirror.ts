@@ -60,8 +60,9 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //
 // What it draws (`install`): every mesh of the scene that draws opaque into the scene's colour and
 // depth, on the view's layer, whose box reaches above the plane, except under the roots left out
-// (the sky's dome, the lightning, the grass: Registry.ts `mirrored`; what never rises above the
-// sea, `leaveOut`, whose instanced draws the box cannot tell: the island's deeper swimmers). A
+// (the sky's dome, the lightning, the grass: Registry.ts `mirrored`; `leaveOut`: what never rises
+// above the sea and whose instanced draws the box cannot tell, the island's deeper swimmers, and
+// the falling leaves, which read as nothing there). A
 // plant's draw (vegetation/PlantInstances.ts) runs its mesh's `onBeforeRender` for the mirror
 // camera, which culls
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
@@ -335,7 +336,8 @@ export class SeaMirror {
 
 	}
 
-	/** Leaves `roots` out of the mirror, as `install`'s: what never rises above the sea. */
+	/** Leaves `roots` out of the mirror, as `install`'s: what never rises above the sea, or reads as
+	 * nothing in its reflection. */
 	leaveOut( ...roots: THREE.Object3D[] ): void {
 
 		for ( const o of roots ) this.leftOut.add( o );

@@ -353,7 +353,13 @@ export function createWorldViews( render: RenderParts, island: IslandParts ) {
 
 	const { scene } = render;
 	const { data } = island;
-	if ( island.fallingLeaves ) scene.add( island.fallingLeaves.mesh );
+	if ( island.fallingLeaves ) {
+
+		// (out of the sea's mirror: world/FallingLeaves.ts)
+		render.pipeline.seaMirror.leaveOut( island.fallingLeaves.mesh );
+		scene.add( island.fallingLeaves.mesh );
+
+	}
 	// The chunks' borders (GUI Ground folder, ?chunkBorders), built on first show.
 	const chunkView = { borders: params.has( 'chunkBorders' ), lines: null as THREE.LineSegments | null };
 	island.chunkView = chunkView;

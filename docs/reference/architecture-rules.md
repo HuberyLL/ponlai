@@ -140,8 +140,8 @@ derives from the land's footprint, the island's SDF and noise fields with fixed 
 position, or random streams seeded per world-anchored cell, never one running stream across many
 items. Nothing comes from coordinates placed by hand, and counts follow the measured coast length or
 area. Everything the app fits to the land follows the same rule: the views, the camera's limits, the
-shore and rain fields, the reflection's box, the walking loop and the game's grid. Generation stays
-deterministic whatever the thread count (rule 4).
+shore and rain fields, the walking loop and the game's grid. Generation stays deterministic whatever
+the thread count (rule 4).
 
 **Why:** the island the player grows is never the one anyone tuned by hand.
 
