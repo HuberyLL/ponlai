@@ -18,17 +18,19 @@ import type { RenderScaleRule } from '../Quality.ts';
 //   and a paused or pinned page holds, the baseline, capped by the maximum (a display of 2K or fewer
 //   pixels renders natively there). The floor is at most `floorShare` of the maximum per axis, so a
 //   small display's floor stays below its maximum. The settings menu's resolution caps the render
-//   at a height in device pixels (`rows`: 1080 renders 1920x1080 in a 16:9 view, the width following
-//   the view's aspect; -1 the display's own), which is then also the baseline and the scale goes
-//   only below it; its dynamic resolution off pins the render there (`pinned`). `dynamicRange`
+//   at a height in device pixels (`rows`: 1080 is 1920x1080 in a 16:9 view, the width following
+//   the view's aspect; 0 the display's own). Its upscaling renders a share of that (`upscale`, the
+//   resolution over the render per axis: 1 none, 1.5 quality, 1.7 balanced, 2 performance, 3 ultra
+//   performance), which is then also the baseline and the scale goes only below it; 0 (automatic) is
+//   the baseline's pixel count above. Its dynamic resolution off pins the render there (`pinned`). `dynamicRange`
 //   gives the three; this returns the baseline as the nominal;
 // - a tier with a fixed budget of rendered pixels (none today: every tier is dynamic, with its own
 //   baseline and floor, Quality.ts); `?dpr` and the GUI's full resolution lift it.
 // The canvas always matches the display (up to OUTPUT_PIXEL_RATIO_CAP): a render below it is
-// upscaled inside the frame graph with FSR 1 and the dither added after, never stretched by the
+// upscaled inside the frame graph (by the temporal resolve, or FSR 1 under MSAA) and the dither added after, never stretched by the
 // browser. Every pass is sized to the render, not the canvas (the frame graph sizes each target by
 // its size class). At the display's ratio nothing is upscaled, so `dpr=1` captures are unchanged. The
-// tiers never save through multisampling: every one draws the scene at 4x (Quality.ts).
+// tiers never save through the anti-aliasing: every one draws the same mode (Quality.ts).
 
 // The canvas follows the display up to this ratio. Past it only the upscale and grade passes
 // would grow (a phone's 3x), and the browser's stretch of a 2x canvas is no longer visible.
@@ -62,12 +64,13 @@ export function dynamicRange( width: number, height: number, ratio: number, rule
 
 	const { dynamic } = rule;
 	const area = Math.max( width * height, 1 );
-	// a height in device pixels (the settings menu's resolution) is the most it renders: the dynamic
-	// scale only goes below it
+	// the settings menu's resolution (a height in device pixels), and its upscaling's share of it, is
+	// the most it renders: the dynamic scale only goes below it
 	const full = Math.min( ratio, cap, dynamic.max );
-	const max = dynamic.rows > 0 ? Math.min( dynamic.rows / Math.max( height, 1 ), full ) : full;
+	const target = dynamic.rows > 0 ? Math.min( dynamic.rows / Math.max( height, 1 ), full ) : full;
+	const max = dynamic.upscale > 0 ? target / dynamic.upscale : target;
 	const floor = Math.min( Math.sqrt( dynamic.floor / area ), dynamic.floorShare * max );
-	const baseline = dynamic.rows !== 0 ? max : Math.min( Math.max( Math.sqrt( dynamic.baseline / area ), floor ), max );
+	const baseline = dynamic.upscale > 0 ? max : Math.min( Math.max( Math.sqrt( dynamic.baseline / area ), floor ), max );
 	return { max, baseline, floor };
 
 }

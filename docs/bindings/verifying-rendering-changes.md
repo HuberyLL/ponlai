@@ -92,7 +92,7 @@ Split draws) and changing the order in which materials are first built (Build or
 
 - The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py`. Under MSAA it
   passes `--max-px1 0`. On sets captured with `--repeat` it passes `--aa-floor` (each view against
-  its own A/A pair), and for `taa`, `taau`, `fsr3` and `gt` it passes `--temporal`. Its table,
+  its own A/A pair), and for `taa`, `fsr3` and `gt` it passes `--temporal`. Its table,
   crops and PASS or FAIL land in the test folder.
 - The temporal tolerance, its thresholds and their calibration are in
   `tools/kit/tolerance.py`. Which frames in this render pipeline are deterministic and which are

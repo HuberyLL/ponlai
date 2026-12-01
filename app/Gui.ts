@@ -110,7 +110,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	// the tier's default or the URL's (`msaa`, high's, first), and the ground truth (URL only) is listed
 	// while it runs.
 	const antialiasingF = gui.addFolder( 'Antialiasing' );
-	const aaChoices: Record<string, AAMode> = { 'MSAA 4x': 'msaa', 'TAAU': 'taau', 'FSR 3.1': 'fsr3', 'TAA': 'taa', 'Off': 'off' };
+	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'MSAA': 'msaa', 'FSR': 'fsr3', 'Off': 'off' };
 	if ( AA_MODE === 'gt' ) aaChoices[ 'Ground truth' ] = 'gt';
 	antialiasingF.add( { mode: AA_MODE }, 'mode', aaChoices ).name( 'mode (reloads)' ).onFinishChange( ( mode: AAMode ) => {
 
@@ -132,9 +132,8 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 		antialiasingF.add( T, 'gammaMove', 0.25, 3, 0.05 ).name( 'clip box, moving (sd)' );
 		antialiasingF.add( T, 'sigma', 0.2, 0.8, 0.01 ).name( 'filter sigma (px)' );
 		antialiasingF.add( T, 'sigmaRest', 0.2, 0.8, 0.01 ).name( 'filter sigma at rest (px)' );
-		antialiasingF.add( T.sharpness, 'taa', 0, 2, 0.05 ).name( 'taa sharpen softness' );
-		antialiasingF.add( T.sharpness.taau, '0', 0, 2, 0.05 ).name( 'taau softness at 1:1' );
-		antialiasingF.add( T.sharpness.taau, '1', 0, 2, 0.05 ).name( 'taau softness at 2:1' );
+		antialiasingF.add( T.sharpness, '0', 0, 2, 0.05 ).name( 'taa softness at 1:1' );
+		antialiasingF.add( T.sharpness, '1', 0, 2, 0.05 ).name( 'taa softness at 2:1' );
 		antialiasingF.add( T, 'skyPassThrough' ).name( 'sky without history' );
 		antialiasingF.add( T, 'restSettle', 0, 32, 1 ).name( 'rest: settle frames' );
 		antialiasingF.add( T, 'restSequence', 0, 64, 1 ).name( 'rest: jitter frames' );

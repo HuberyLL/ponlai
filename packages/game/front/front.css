@@ -49,13 +49,13 @@
 .pl-settings-body::-webkit-scrollbar { display: none; }
 .pl-settings-body[hidden], .pl-set-choices .pl-btn[hidden] { display: none; }
 .pl-settings-group { margin: 12px 0 0; font-size: 16px; }
-.pl-set-row { display: grid; grid-template-columns: 210px 1fr; column-gap: 28px; align-items: start; }
+.pl-set-row { display: grid; grid-template-columns: 250px 1fr; column-gap: 28px; align-items: start; }
 .pl-set-row.preset { margin-bottom: 8px; }
 .pl-set-label { padding-top: 6px; font-size: 21px; letter-spacing: 0.12em; text-shadow: var( --mist ); white-space: nowrap; }
-.pl-set-label .mark { margin-left: 0.6em; font-size: 13px; color: var( --cang ); letter-spacing: 0.2em; }
+.pl-set-label .mark { margin-left: 0.6em; font-size: 13px; color: var( --cang ); letter-spacing: 0.12em; }
 .pl-set-choices { display: flex; flex-wrap: wrap; column-gap: 26px; font-size: 20px; }
 .pl-set-choices .pl-btn.text { letter-spacing: 0.08em; }
-.pl-set-cost { grid-column: 2; margin: -6px 0 4px; font-size: 14px; color: var( --cang ); letter-spacing: 0.12em; }
+.pl-set-cost { grid-column: 2; margin: 2px 0 2px; font-size: 14px; color: var( --cang ); letter-spacing: 0.12em; }
 .pl-settings-pending { position: absolute; left: 470px; bottom: 34px; right: 140px; display: flex; align-items: center; gap: 28px; font-size: 16px; color: var( --cang ); letter-spacing: 0.12em; }
 .pl-settings-pending:empty { display: none; }
 .pl-settings-pending .pl-btn.text { color: var( --gao ); font-size: 20px; }

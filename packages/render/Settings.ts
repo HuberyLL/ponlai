@@ -69,7 +69,7 @@ const WEATHERS = [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm', 'fog'
 const WIND_LEVELS = [ 'light', 'gentle', 'fresh', 'strong' ] as const satisfies readonly WindLevel[];
 const PRESETS = [ 'dawn', 'sunrise', 'noon', 'golden-hour', 'sunset', 'dusk', 'midnight' ] as const satisfies readonly DayPreset[];
 const TIERS = [ 'low', 'medium', 'high' ] as const satisfies readonly QualityTier[];
-const AA = [ 'msaa', 'taa', 'taau', 'fsr3', 'off', 'gt' ] as const satisfies readonly AAMode[];
+const AA = [ 'taa', 'msaa', 'fsr3', 'off', 'gt' ] as const satisfies readonly AAMode[];
 
 /** The render pipeline's options. */
 export const RENDER_SETTINGS = {

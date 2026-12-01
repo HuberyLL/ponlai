@@ -230,7 +230,7 @@ export class SettingsPage {
 		// (the catalogue's keys are typed: an option or choice without words fails the type check there)
 		const say = ( key: string ) => t( key as 'front.name' );
 		// the resolution's sizes are named as the output stands (`sizes`)
-		const words = ( id: string ) => option.id === 'resolution' && id !== 'auto' ? '' : say( `front.option.${ option.id }.${ id }` );
+		const words = ( id: string ) => option.id === 'resolution' ? '' : say( `front.option.${ option.id }.${ id }` );
 		const current = option.id === 'resolution' ? () => this.shownHeight( g.record.options.resolution ) : () => g.record.options[ option.id ];
 		this.row( body, option.id, say( `front.option.${ option.id }.name` ), say( `front.option.${ option.id }.cost` ), option.applies === 'reload',
 			option.choices.map( ( c ) => [ c.id, words( c.id ) ] as const ), current, ( c ) => g.set( option.id, c ) );
@@ -246,7 +246,7 @@ export class SettingsPage {
 
 	}
 
-	// the resolution's height of a choice (0 for auto, -1 for native)
+	// the resolution's height of a choice (0 for native)
 	private rowsOf( choice: string ): number {
 
 		const option = this.graphics.options.find( ( o ) => o.id === 'resolution' );
@@ -272,7 +272,6 @@ export class SettingsPage {
 		for ( const [ choice, b ] of row.buttons ) {
 
 			const rows = this.rowsOf( choice );
-			if ( rows === 0 ) continue;
 			b.hidden = rows > 0 && rows >= height;
 			const face = b.querySelector( '.pl-face' );
 			if ( face ) face.textContent = rows > 0
@@ -300,11 +299,13 @@ export class SettingsPage {
 
 		}
 		// an option another one turns off reads as off and takes no choice (the ambient occlusion reads
-		// the meadow shadows' prepass, and neither is built under a temporal anti-aliasing)
+		// the meadow shadows' prepass, as the contact shadows do; MSAA at the display's own size has no
+		// image to sharpen)
 		const o = this.graphics.record.options;
-		const temporal = o.aa !== 'msaa';
-		this.inactive( 'meadowShadows', temporal );
-		this.inactive( 'ao', temporal || o.meadowShadows === 'off' );
+		const native = this.shownHeight( o.resolution ) === 'native' && o.upscale === 'off' && o.dynamic === 'off';
+		this.inactive( 'contactShadows', o.meadowShadows === 'off' );
+		this.inactive( 'ao', o.meadowShadows === 'off' );
+		this.inactive( 'sharpening', o.aa === 'msaa' && native );
 		// the custom preset is shown, never chosen
 		const custom = this.rows[ 0 ]?.buttons.get( 'custom' );
 		if ( custom ) custom.disabled = this.graphics.record.preset !== 'custom';

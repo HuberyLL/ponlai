@@ -30,7 +30,7 @@ type V4 = THREE.Node<'vec4'>;
 
 // The rain's GPU drops: streaks and splashes in camera volumes, collided against a height map.
 
-// Under taa and taau (post/Antialiasing.ts AFTER_RESOLVE) the streaks, splashes and rings draw after
+// Under taa (post/Antialiasing.ts AFTER_RESOLVE) the streaks, splashes and rings draw after
 // the temporal resolve, at the canvas's resolution and unjittered (`afterGroup`,
 // post/AfterResolve.ts): no depth buffer there, so they test the render texels around their pixel
 // (the same tests as below, per texel), and their widths follow the canvas's pixel. (A splash is a glint of a few frames: kept before the resolve
@@ -59,7 +59,7 @@ const STEPS = 20, BISECTIONS = 5;
 // streak's under the ground truth (aa=gt), which draws them before its resolve. A streak is
 // sub-pixel and faint (opacities of 0.1 - 0.3), so at 1 the resolve kept most of its history there:
 // the streaks lost a quarter of their energy against the ground truth in a storm and trailed. At 4
-// they kept 0.83 - 0.87 of it, still broken into dashes, so under taa and taau they now draw after
+// they kept 0.83 - 0.87 of it, still broken into dashes, so under taa they now draw after
 // the resolve (post/AfterResolve.ts) and write no velocity.
 const REACTIVE_GAIN = 4;
 

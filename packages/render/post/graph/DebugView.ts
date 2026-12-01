@@ -304,7 +304,7 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 	const decl = graph.decl;
 	const find = ( name: string ) => decl.resources.find( ( r ) => r.name === name );
 	const velocity = find( 'velocity' ), display = find( 'display' ), canvas = find( 'canvas' );
-	if ( ! velocity || ! display || ! canvas ) throw new Error( 'the graph has no motion vectors (aa=taa or taau)' );
+	if ( ! velocity || ! display || ! canvas ) throw new Error( 'the graph has no motion vectors (aa=taa)' );
 	const latest = ( r: ResourceDecl ): ResourceHandle => ( { resource: r.id, version: r.latest, name: r.name } );
 	const vHandle = latest( velocity );
 	const size = graph.extent( velocity.desc.size );
@@ -421,7 +421,7 @@ function declareResolveView( graph: FrameGraph<unknown>, value: typeof RESOLVE_V
 
 	const decl = graph.decl;
 	const resolve = options.temporal?.() ?? null;
-	if ( ! resolve ) throw new Error( 'the graph has no temporal resolve (aa=taa, taau or gt)' );
+	if ( ! resolve ) throw new Error( 'the graph has no temporal resolve (aa=taa or gt)' );
 	const find = ( name: string ) => {
 
 		const r = decl.resources.find( ( x ) => x.name === name );

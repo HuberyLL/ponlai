@@ -43,9 +43,10 @@
 //      velocity) overwrites the velocity while its colour adds;
 //    - `renderer.copyTextureToTexture` between single-sampled render-target textures, RGBA16F and
 //      R32F, copies every texel exactly.
-// 3. The app (`?debug`), in its default mode and under taa: the warm-up done (FrameGraph.warmStats), and no pipeline created in the 60 frames
+// 3. The app (`?debug`), in its default mode, under msaa, and under taa without the meadow's screen
+//    shadows: the warm-up done (FrameGraph.warmStats), and no pipeline created in the 60 frames
 //    after its first 60.
-// 4. The app's own materials (the taa page): a vegetation mesh with its depth copy (the meadow's
+// 4. The app's own materials (the page under taa without meadow shadows): a vegetation mesh with its depth copy (the meadow's
 //    near draw, a plain mesh whose blades its compute pass generates in the probe's renderer for
 //    the probe's camera and draws from indirect arguments), under a shadow-casting sun (whose pass
 //    builds their nodes without an MRT), and the storm's spray, each
@@ -61,7 +62,7 @@
 // and opens headless Chrome (CHROME_PATH, else Playwright's Chromium). It needs the dev server: on
 // any other server it stops before the lock (tools/kit/dev-server.mjs).
 //
-// Cost: a few bare pages, and two loads of the app (its default mode and taa) of 120 frames each.
+// Cost: a few bare pages, and three loads of the app of 120 frames each.
 //
 // Exit codes: 0 every check passes; 1 a check failed (the final assertion is thrown), a page threw,
 // or the url is not the dev server.
@@ -108,14 +109,16 @@ try {
 	check( pageErrors.length === 0, `no page errors${ pageErrors.length ? `: ${ pageErrors.slice( 0, 3 ).join( '; ' ) }` : '' }` );
 	await page.close();
 
-	// ---- 3. the app, in its default mode and under taa; 4. the real materials (taa page)
-	for ( const aa of [ null, 'taa' ] ) {
+	// ---- 3. the app, in its default mode (taa), under msaa, and under taa without the meadow's
+	// screen shadows; 4. the real materials, on the last (there the depth copies draw in the scene's
+	// pass, with its MRT)
+	for ( const [ mode, query ] of [ [ 'default mode', '' ], [ 'msaa', '&aa=msaa' ], [ 'taa without meadow shadows', '&aa=taa&flags=meadowShadows:false' ] ] ) {
 
 		const app = await browser.newPage( { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 } );
 		const appErrors = [];
 		app.on( 'pageerror', ( e ) => appErrors.push( `pageerror: ${ e.message }` ) );
 		app.on( 'console', ( m ) => { if ( m.type() === 'error' ) appErrors.push( m.text() ); } );
-		await app.goto( reviewUrl( `${ base }/?debug&quality=high${ aa ? `&aa=${ aa }` : '' }` ) );
+		await app.goto( reviewUrl( `${ base }/?debug&quality=high${ query }` ) );
 		await app.waitForFunction( () => window.__PONLAI__?.renderer?.info?.frame > 0 && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 180000, polling: 250 } );
 		const result = await app.evaluate( async () => {
 
@@ -144,10 +147,9 @@ try {
 			};
 
 		} );
-		const mode = aa ?? 'default mode';
 		check( result.warm !== null && result.warm.passes > 0 && ( result.warm.failed ?? [] ).length === 0, `${ mode }: the warm-up ran, nothing failed (${ JSON.stringify( result.warm ) })` );
 		check( result.created === 0, `${ mode }: no pipeline in the 60 frames after the first 60 (${ result.created })` );
-		if ( aa === 'taa' ) {
+		if ( mode === 'taa without meadow shadows' ) {
 
 			report.real = await app.evaluate( probeReal );
 			for ( const c of report.real.cases ) check( c.pass, `${ c.name }: ${ c.detail }` );

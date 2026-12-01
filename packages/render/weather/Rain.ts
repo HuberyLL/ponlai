@@ -24,7 +24,7 @@ type V4 = THREE.Node<'vec4'>;
 // splash there (crown and droplets on land, rings on the sea). `registerLatent` registers its draws and kernels with the frame graph's `rain`
 // pass, whose warm-up (post/graph/FrameGraph.ts) compiles them at startup, so a weather change
 // builds no pipeline.
-// Under taa and taau (Antialiasing.ts AFTER_RESOLVE) the drops, their splashes and the veil draw
+// Under taa (Antialiasing.ts AFTER_RESOLVE) the drops, their splashes and the veil draw
 // after the temporal resolve, at the canvas's resolution and unjittered (`afterGroup`, and the veil
 // in the canvas pass: post/AfterResolve.ts), and their widths follow the canvas's pixel
 // (`dropPixelAngle`). The ground truth (aa=gt) keeps them before its resolve: the drops in the

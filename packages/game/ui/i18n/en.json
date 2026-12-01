@@ -231,8 +231,7 @@
 			},
 			"resolution": {
 				"name": "Resolution",
-				"cost": "The pixels rendered, upscaled to the screen when fewer; the cost follows their count",
-				"auto": "Auto",
+				"cost": "The size of the output, scaled to the screen when smaller",
 				"size": "{{width}} × {{height}}",
 				"native": "Native {{width}} × {{height}}"
 			},
@@ -244,11 +243,28 @@
 			},
 			"aa": {
 				"name": "Anti-aliasing",
-				"cost": "MSAA is sharpest; temporal modes cost less and soften motion",
-				"msaa": "MSAA 4×",
+				"cost": "TAA is the steadiest; MSAA is sharpest at rest; FSR is AMD's and costs the most",
 				"taa": "TAA",
-				"taau": "TAAU",
-				"fsr3": "FSR 3"
+				"msaa": "MSAA",
+				"fsr3": "FSR"
+			},
+			"upscale": {
+				"name": "Upscaling",
+				"cost": "Renders at a lower resolution and upscales; lower levels cost less",
+				"auto": "Auto",
+				"off": "Off",
+				"quality": "Quality",
+				"balanced": "Balanced",
+				"performance": "Performance",
+				"ultra": "Ultra performance"
+			},
+			"sharpening": {
+				"name": "Sharpening",
+				"cost": "How crisp the output is; costs nothing more",
+				"off": "Off",
+				"low": "Low",
+				"medium": "Medium",
+				"high": "High"
 			},
 			"frameRate": {
 				"name": "Frame rate cap",
@@ -265,7 +281,13 @@
 			},
 			"meadowShadows": {
 				"name": "Meadow shadows",
-				"cost": "The blades' fine shadows on each other; off turns ambient occlusion off too",
+				"cost": "The blades' fine shadows on each other; contact shadows and occlusion need it",
+				"on": "On",
+				"off": "Off"
+			},
+			"contactShadows": {
+				"name": "Contact shadows",
+				"cost": "Fine shadows where bamboo and stones meet the ground; needs meadow shadows",
 				"on": "On",
 				"off": "Off"
 			},
@@ -278,6 +300,20 @@
 			"clouds": {
 				"name": "Clouds",
 				"cost": "Cloud detail and refresh",
+				"high": "High",
+				"medium": "Medium",
+				"low": "Low"
+			},
+			"haze": {
+				"name": "Volumetric haze",
+				"cost": "Detail of the haze and the light in it",
+				"high": "High",
+				"medium": "Medium",
+				"low": "Low"
+			},
+			"reflections": {
+				"name": "Water reflections",
+				"cost": "Clarity of the sea's reflections",
 				"high": "High",
 				"medium": "Medium",
 				"low": "Low"

@@ -29,7 +29,7 @@ import type { PageSettingsQuery } from './AppSettings.ts';
 // depth (98 ms for 23 ms frames).
 
 // bumped when the model or the tiers change, so remembered choices are made again
-const VERSION = 2;
+const VERSION = 3;
 const STORAGE_KEY = 'ponlai.quality.auto';
 // seconds before frames count, the frames taken, and the most seconds it may take before it gives up
 const WARMUP = 0.5, MEASURE_FRAMES = 30, TIMEOUT = 5;

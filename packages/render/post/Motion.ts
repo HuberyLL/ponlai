@@ -11,7 +11,7 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 
 // Motion vectors for the temporal modes, written with the scene's colour through an MRT.
 //
-// Motion vectors for the temporal modes (Antialiasing.ts: aa=taa|taau): where each surface point
+// Motion vectors for the temporal modes (Antialiasing.ts: aa=taa): where each surface point
 // drawn this frame was in the previous rendered frame, as NDC of the unjittered views. They are
 // written with the scene's colour into the frame graph's `sceneColor` and `velocity` (Pipeline.ts)
 // through an MRT, which finds its outputs and its blend modes by the textures' names, the graph's
@@ -26,7 +26,7 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // The scene MRT draws the colour with each material's own blending and overwrites the velocity, so
 // whatever is drawn last at a pixel, transparent or not, leaves its motion there. The overlay MRT,
 // for what the overlay pass draws over the finished scene (under the ground truth the rain and the
-// storm's spray, which taa and taau draw after the resolve: AfterResolve.ts), blends
+// storm's spray, which taa draw after the resolve: AfterResolve.ts), blends
 // the colour as the material says and keeps the velocity's rgb (Zero / One), while its alpha, the
 // reactive weight, takes the larger of the two (One / One, Max): a streak keeps the motion of the
 // surface behind it. tools/render/verify-frame-graph-gpu.mjs checks both blends on the GPU.

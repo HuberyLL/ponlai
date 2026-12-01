@@ -60,7 +60,7 @@
 // - The composite takes it (Pipeline.ts), so everything after reads the shifted light: the bloom
 //   (a moonlit glint glows in the night's colour), the local tone's grid (its base and the pixel
 //   agree) and the grade. Under fsr3 the upscaler resolves the shifted image; the rain drawn after
-//   the resolve (taa, taau) leaves it out.
+//   the resolve (taa) leaves it out.
 import { Fn, If, dot, inverseSqrt, max, vec3 } from 'three/tsl';
 import type * as THREE from 'three/webgpu';
 

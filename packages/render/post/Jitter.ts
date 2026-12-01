@@ -5,7 +5,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 
 // The temporal modes' sub-pixel jitter: a Halton (2, 3) shift of the camera's projection.
 //
-// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa|taau): each frame the scene half
+// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa): each frame the scene half
 // of the frame graph (its jittered span, from the opaque scene to the overlay) renders with the
 // camera's projection shifted by a fraction of a render pixel, so successive frames sample each
 // pixel at different points and the resolve can accumulate them. After Karis, "High Quality
@@ -13,7 +13,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 // evenly whatever the length a frame cuts it at.
 //
 // Frame k of the running sequence takes Halton index (k mod L) + 1, the offset (h2 - 0.5, h3 - 0.5)
-// in render pixels. TAA keeps L = 16; TAAU, whose output pixels are smaller than the render's,
+// in render pixels. TAA keeps L = 16; TAA, whose output pixels are smaller than the render's,
 // needs about eight samples per output pixel, so L = clamp( ceil( 8 r^2 ), 16, 64 ) for an output
 // r times the render per axis. A scene at rest runs its own sequence (`restIndex` 1..`restLength`,
 // set by the rest convergence: REST_SEQUENCE for the temporal modes, the ground truth's 64), so a
@@ -84,17 +84,17 @@ export function haltonMean( n: number ): THREE.Vector2 {
 }
 
 /** Whose sequence the jitter runs (Pipeline sets it for the app's mode). */
-export type JitterMode = 'taa' | 'taau' | 'fsr3';
+export type JitterMode = 'taa' | 'fsr3';
 
 /** The temporal modes' rest sequence length (its indices are 1..REST_SEQUENCE). */
 export const REST_SEQUENCE = 32;
 
-/** The running sequence's length: 16 for TAA, more for TAAU's smaller output pixels (`ratio`: the
- * output's size over the render's, per axis). */
+/** The running sequence's length: 16 at the output's own size, more for an upscale's smaller output
+ * pixels (`ratio`: the output's size over the render's, per axis). */
 export function sequenceLength( mode: JitterMode, ratio: number, renderWidth = 1, outputWidth = renderWidth * ratio ): number {
 
 	if ( mode === 'fsr3' ) return Math.max( ffxFsr3UpscalerGetJitterPhaseCount( renderWidth, Math.round( outputWidth ) ), 1 );
-	return mode === 'taa' ? 16 : THREE.MathUtils.clamp( Math.ceil( 8 * ratio * ratio ), 16, 64 );
+	return THREE.MathUtils.clamp( Math.ceil( 8 * ratio * ratio ), 16, 64 );
 
 }
 
@@ -125,7 +125,7 @@ export class Jitter {
 		unjitteredProjection: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 		unjitteredProjectionInverse: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 	};
-	/** TAA's sequence, TAAU's or FSR 3's (Pipeline sets it for the app's mode). */
+	/** TAA's sequence or FSR 3's (Pipeline sets it for the app's mode). */
 	mode: JitterMode = 'taa';
 	private readonly projection = new THREE.Matrix4();
 	private readonly projectionInverse = new THREE.Matrix4();
@@ -140,7 +140,7 @@ export class Jitter {
 		this.length = sequenceLength( this.mode, ratio, width, outputWidth );
 		this.k = this.restIndex !== null ? ( fsr3 ? ( this.restIndex - 1 ) % this.length : this.restIndex - 1 ) : this.frame % this.length;
 		// The dither's index runs on its own 16-frame cycle in the running sequence, so any 16
-		// consecutive frames give each pixel every threshold once whatever L is (with k mod 16, TAAU's
+		// consecutive frames give each pixel every threshold once whatever L is (with k mod 16, TAA's
 		// L = 18 at a ratio of 1.5 repeated two thresholds and skipped two in each 16 frames across its
 		// wrap); at rest it follows the rest index, so a paused frame stays path independent.
 		const dither = this.restIndex !== null ? this.restIndex - 1 : this.frame;

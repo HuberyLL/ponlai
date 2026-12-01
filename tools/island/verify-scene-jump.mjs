@@ -59,7 +59,7 @@
 // captures it again. The two jump orders (the list, and the reverse with `--suffix .repeat`) then
 // run at once as two child processes, each with its own browser profile (<profile> and
 // <profile>-reverse) and leased slot, and diff-set.py judges them (--aa-floor, or --temporal
-// for aa=taa, taau, fsr3 or gt). By hand: --fresh, --fresh --suffix .repeat (the reference's A/A),
+// for aa=taa, fsr3 or gt). By hand: --fresh, --fresh --suffix .repeat (the reference's A/A),
 // the list, the reverse with --suffix .repeat, then `uv run --with numpy --with pillow
 // tools/kit/diff-set.py <ref> <test> --aa-floor`.
 //
@@ -445,7 +445,7 @@ async function check() {
 	console.log( `jump side: ${ outDir } (${ minutes() } min)` );
 
 	// diff-set.py, its table also in <outDir>/diff.txt (not `python -I`: it imports tolerance.py beside it)
-	const temporal = [ 'taa', 'taau', 'fsr3', 'gt' ].includes( options.aa );
+	const temporal = [ 'taa', 'fsr3', 'gt' ].includes( options.aa );
 	const diffArgs = temporal ? [ '--temporal' ] : [ '--aa-floor' ];
 	const diff = await new Promise( ( resolve ) => {
 

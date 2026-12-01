@@ -9,7 +9,7 @@
 //
 // Usage:
 //   node tools/kit/parity/baseline.mjs --url <preview> --sha <sha> [options]
-//   node tools/kit/parity/baseline.mjs --url <test> --sha <base> --label taau --aa taau --ref-url <base preview>
+//   node tools/kit/parity/baseline.mjs --url <test> --sha <base> --label taa --aa taa --ref-url <base preview>
 //
 // Options:
 //   --url <url>              the preview captured from (optional with --metrics-only, --capture-only)
@@ -62,7 +62,7 @@
 // missing references are otherwise reported and their entries skipped. --capture-only without --url
 // only reuses or waits for them, as capture-set.mjs --quick does.
 //
-// `--label x --aa taau` captures the same entries for another mode and measures them against the
+// `--label x --aa taa` captures the same entries for another mode and measures them against the
 // baseline's MSAA captures and the shared ground truth. The ground truth and other labels take the
 // baseline's high anchors (capture-clip `--anchors-from`), so every side frames the same subjects.
 // aa=gt renders every tier, so each tier is measured against its own ground truth. Where a tier
@@ -406,7 +406,7 @@ async function metrics( o, list, root ) {
 		const testClip = JSON.parse( await readFile( path.join( test, 'clip.json' ), 'utf8' ) );
 		const logged = testClip.errors ?? [];
 		const consoleErrors = logged.filter( ( l ) => /^(error|pageerror):/.test( l ) || /validation|GPUValidationError/i.test( l ) );
-		// upscaled: the render is smaller than the canvas (FSR 1, EASU or TAAU bring it up), which
+		// upscaled: the render is smaller than the canvas (FSR 1, EASU or TAA bring it up), which
 		// sets the alignment bound (aggregates)
 		const vp = testClip.viewport, render = testClip.boxes?.[ 0 ]?.render;
 		const upscaled = vp && render ? render[ 0 ] < Math.round( vp.width * vp.deviceScaleFactor ) : null;

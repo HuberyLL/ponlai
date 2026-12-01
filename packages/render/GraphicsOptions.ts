@@ -4,10 +4,10 @@
 // option has a few choices, and each choice sets fields of the tier's profile (`QualityProfile`) by
 // their paths, the same paths `?tier.<path>` overrides. A choice of a levelled option (`levels`:
 // high, medium, low) takes its fields from that tier's row, so a preset is always one choice of
-// every option and the values have one home, the table in Quality.ts. A setting whose saving at the
-// high tier's 4K output is under 0.3 ms in every measured view (about 2 % of the frame, twice the
-// A/A noise of a profile-frame compare) stays per tier only, out of the menu: the haze's grid
-// (`post.hazeGrid`), the sky's cadence and the refracted sun's among them. A page option (`page`) sets
+// every option and the values have one home, the table in Quality.ts. The menu
+// shows what a game's does, the sea's reflections and the haze among them even where a level saves
+// little; what nobody could see change (the sky's cadence, the refracted sun's) stays per tier only.
+// A page option (`page`) sets
 // nothing in the profile: the app applies it itself (the frame-rate readout).
 //
 // `resolveGraphics` turns a stored choice into the tier to build and the `tier.*` overrides that
@@ -88,20 +88,29 @@ function option( id: string, group: GraphicsGroup, applies: 'live' | 'reload', f
 
 /** The menu's options, in its order. */
 export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
-	// the render's height in device pixels, its width the view's aspect (a PC game's list of
-	// resolutions; the menu offers those below the display's own, RESOLUTION_ROWS); auto: the tier's
-	// own pixel count (1440p's at 4K output); native: the display's own
-	option( 'resolution', 'display', 'live', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ [ 'auto', 0 ], ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', - 1 ] ] ) ),
+	// the output's height in device pixels, its width the view's aspect (a PC game's list of
+	// resolutions; the menu offers those below the display's own, RESOLUTION_ROWS); native: the
+	// display's own
+	option( 'resolution', 'display', 'live', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ) ),
+	// how the edges are resolved: temporal, multisampled, or AMD's FSR (the meadow needs one: no `off`)
+	option( 'aa', 'display', 'reload', [ 'aa' ], choices( 'aa', [ [ 'taa', 'taa' ], [ 'msaa', 'msaa' ], [ 'fsr3', 'fsr3' ] ] ) ),
+	// the share of the resolution that is rendered and upscaled, whatever the anti-aliasing (FSR's
+	// and DLSS's ratios); auto: the tier's own pixel count (high's is 1440p's at 4K output)
+	option( 'upscale', 'display', 'live', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ) ),
 	option( 'dynamic', 'display', 'live', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'on', false ], [ 'off', true ] ] ) ),
-	// MSAA 4x (upscaled by FSR 1), or a temporal resolve; the meadow needs one of them (no `off`)
-	option( 'aa', 'display', 'reload', [ 'aa' ], choices( 'aa', [ [ 'msaa', 'msaa' ], [ 'taa', 'taa' ], [ 'taau', 'taau' ], [ 'fsr3', 'fsr3' ] ] ) ),
+	option( 'sharpening', 'display', 'live', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ) ),
 	// the pacer's rate: 0 renders on every refresh
 	option( 'frameRate', 'display', 'live', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ 'max', 0 ] ] ) ),
 	{ id: 'fps', group: 'display', applies: 'live', fields: [], choices: [ { id: 'off', values: {} }, { id: 'on', values: {} } ], page: { default: 'off' } },
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'quality', 'reload', [ 'meadowShadows' ], choices( 'meadowShadows', [ [ 'on', true ], [ 'off', false ] ] ) ),
+	// those shadows over the whole scene: at a culm's foot, in a rock's seams
+	option( 'contactShadows', 'quality', 'reload', [ 'contactShadows' ], choices( 'contactShadows', [ [ 'on', true ], [ 'off', false ] ] ) ),
 	option( 'ao', 'quality', 'reload', [ 'ao' ], choices( 'ao', [ [ 'on', true ], [ 'off', false ] ] ) ),
 	option( 'clouds', 'quality', 'live', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ) ),
+	option( 'haze', 'quality', 'reload', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
+	// (the sea's mirror's size over the render's, per axis)
+	option( 'reflections', 'quality', 'reload', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'high', 0.5 ], [ 'medium', 0.35 ], [ 'low', 0.25 ] ] ) ),
 ];
 
 export type GraphicsPreset = QualityTier | 'custom';
@@ -117,7 +126,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 2;
+export const GRAPHICS_VERSION = 3;
 
 const same = ( a: unknown, b: unknown ): boolean => JSON.stringify( a ) === JSON.stringify( b );
 

@@ -82,7 +82,7 @@
 // views (sampleViews: one each of the island by day, vegetation and water, preferring views the
 // request needs, and leaving out MSAA views whose stored A/A differed) are captured with the new
 // build into `.verify/` and compared with the stored frames: MSAA and aa=off by decoded pixels, the
-// temporal modes (taa, taau, fsr3, gt) with tools/kit/diff-set.py --temporal. All match: the build
+// temporal modes (taa, fsr3, gt) with tools/kit/diff-set.py --temporal. All match: the build
 // joins `verifiedBrowsers` and the set is reused, and extended with the new build when a request
 // needs more. Any differ: the set is captured afresh, the samples kept as its first captures.
 // `--recapture-reference` skips this. A sibling set (S1 serving FAST3) is not verified on another
@@ -242,7 +242,7 @@ export function anchorsHash( file ) {
 }
 
 // The temporal modes, whose paused frames are reproducible only within a tolerance (diff-set.py --temporal).
-const TEMPORAL = [ 'taa', 'taau', 'fsr3', 'gt' ];
+const TEMPORAL = [ 'taa', 'fsr3', 'gt' ];
 
 /** Two keys that differ at most by the browser build. */
 export const sameButBrowser = ( a, b ) => stable( { ...keyOf( a ), browser: null } ) === stable( { ...keyOf( b ), browser: null } );

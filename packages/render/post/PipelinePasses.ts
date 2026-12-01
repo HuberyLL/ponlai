@@ -99,122 +99,17 @@ export function declarePasses( p: Pipeline ): void {
 	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ] = declareTemporalScene( p, hazeReads, readMirror );
 	else {
 
-		// the vegetation's depth first, the opaque scene's copies (post/OpaquePrepass.ts), the
-		// screen-space shadows over both (MeadowShadows.ts), then the opaque scene over the vegetation's depth
-		let { meadowCoverage, meadowDepth, meadowShadows: shade } = p.resources;
-		let { gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao } = p.resources;
-		const depthQuad = p.meadowDepthQuad, shadeQuad = p.meadowShadowQuad;
-		const gtaoOn = () => GTAO && debugFlags.gtao !== false;
-		const ssOn = () => SS_SHADOW && debugFlags.ssShadow !== false;
-		if ( meadowCoverage && meadowDepth && shade && depthQuad && shadeQuad ) {
-
-			g.addPass( 'meadowDepth', 'scene', ( b ) => {
-
-				readDisplacement( p, b );
-				meadowCoverage = b.write( meadowCoverage!, { clear: true } );
-				sceneDepth = b.depth( sceneDepth, { write: true, clear: true } );
-				return { label: 'vegetation depth', scene: ( f ) => f.prepassScene!, camera: ( f ) => f.camera };
-
-			} );
-			// the opaque scene's distance at half resolution, for the ambient occlusion and the
-			// screen-space shadows over the whole scene
-			if ( gtaoOpaque && gtaoOpaqueDepth ) g.addPass( 'opaqueDepth', 'scene', ( b ) => {
-
-				gtaoOpaque = b.write( gtaoOpaque!, { clear: true } );
-				gtaoOpaqueDepth = b.depth( gtaoOpaqueDepth!, { write: true, clear: true } );
-				return { label: 'opaque depth', when: () => gtaoOn() || ssOn(), whenLabel: 'gtao|ssShadow', scene: ( f ) => f.opaquePrepassScene!, camera: ( f ) => f.camera };
-
-			} );
-			g.addPass( 'meadowDepthResolve', 'quad', ( b ) => {
-
-				b.read( sceneDepth, 'samples' );
-				if ( SS_SHADOW && gtaoOpaque ) b.readOptional( gtaoOpaque );
-				meadowDepth = b.write( meadowDepth! );
-				return { label: 'meadow shadows', quad: depthQuad };
-
-			} );
-			g.addPass( 'meadowShadows', 'quad', ( b ) => {
-
-				b.read( meadowDepth! );
-				shade = b.write( shade! );
-				return { label: 'meadow shadows', quad: shadeQuad };
-
-			} );
-
-		}
-		// the ambient occlusion (GTAO.ts): the nearer of the opaque scene's distance and the
-		// vegetation's depth as view z, the slices and their blur, which the opaque scene's
-		// receivers load
-		const quads = p.gtaoQuads;
-		if ( meadowCoverage && gtaoOpaque && gtaoDepth && gtaoRaw && gtaoBlur && gtao && quads ) {
-
-			g.addPass( 'gtaoDepth', 'quad', ( b ) => {
-
-				b.readOptional( sceneDepth, 'samples' );
-				b.readOptional( gtaoOpaque! );
-				gtaoDepth = b.write( gtaoDepth! );
-				return { label: 'gtao', when: gtaoOn, whenLabel: 'gtao', quad: quads.depth };
-
-			} );
-			g.addPass( 'gtao', 'quad', ( b ) => {
-
-				b.readOptional( gtaoDepth! );
-				gtaoRaw = b.write( gtaoRaw! );
-				return { label: 'gtao', when: gtaoOn, whenLabel: 'gtao', quad: quads.slices };
-
-			} );
-			// the blur, separable: along x, then along y (the view z for its edges' planes)
-			g.addPass( 'gtaoBlurX', 'quad', ( b ) => {
-
-				b.readOptional( gtaoRaw! );
-				b.readOptional( gtaoDepth! );
-				gtaoBlur = b.write( gtaoBlur! );
-				return { label: 'gtao', when: gtaoOn, whenLabel: 'gtao', quad: quads.blurX };
-
-			} );
-			g.addPass( 'gtaoBlurY', 'quad', ( b ) => {
-
-				b.readOptional( gtaoBlur! );
-				b.readOptional( gtaoDepth! );
-				gtao = b.write( gtao! );
-				return { label: 'gtao', when: gtaoOn, whenLabel: 'gtao', quad: quads.blurY };
-
-			} );
-		}
-		// the receivers read the occlusion and the whole scene's shadows in the opaque pass alone
-		if ( gtao || SS_SHADOW ) {
-
-			const end = g.hooks.onPassEnd;
-			g.hooks.onPassEnd = ( pass, f ) => {
-
-				if ( pass.name === 'opaque' ) gtaoView.on.value = screenShadowView.on.value = 0;
-				end?.( pass, f );
-
-			};
-
-		}
-		const occlusion = gtao;
+		const before = declareScreenShade( p );
+		sceneDepth = before.sceneDepth;
 		g.addPass( 'opaque', 'scene', ( b ) => {
 
-			// the blades read their shadows, the ground marches over the resolved depth, the
-			// receivers load the ambient occlusion and the whole scene's shadows
-			if ( shade ) b.read( shade );
-			if ( meadowDepth && ! SS_SHADOW ) b.read( meadowDepth );
-			if ( occlusion ) b.readOptional( occlusion );
+			before.reads( b );
 			for ( const h of hazeReads ) b.read( h );
 			readDisplacement( p, b );
 			sceneColor = b.write( sceneColor, { clear: true } );
 			meterLight = b.write( meterLight, { clear: true } );
-			sceneDepth = b.depth( sceneDepth, { write: true, clear: ! shade } );
-			return {
-				label: 'opaque scene', mrt: sceneMRT, scene: ( f ) => f.scene, camera: ( f ) => f.camera,
-				before: occlusion || SS_SHADOW ? () => {
-
-					gtaoView.on.value = gtaoOn() ? 1 : 0;
-					screenShadowView.on.value = ssOn() ? 1 : 0;
-
-				} : undefined,
-			};
+			sceneDepth = b.depth( sceneDepth, { write: true, clear: ! before.drawn } );
+			return { label: 'opaque scene', mrt: sceneMRT, scene: ( f ) => f.scene, camera: ( f ) => f.camera, before: before.run };
 
 		} );
 		// linear depth, and a copy of the opaque colour for the water to refract and reflect (a pass
@@ -498,6 +393,127 @@ export function declarePasses( p: Pipeline ): void {
 
 }
 
+// What the opaque scene's receivers load, declared before it in every anti-aliasing mode (under the
+// temporal modes inside the jittered span): the vegetation's depth, the screen-space shadows and the
+// ambient occlusion. `drawn`: the opaque pass loads the depth they drew; `reads` and `run`: the
+// opaque pass's own.
+function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn: boolean; reads( b: PassBuilder ): void; run: ( () => void ) | undefined } {
+
+	const g = p.graph;
+	// the vegetation's depth first, the opaque scene's copies (post/OpaquePrepass.ts), the
+	// screen-space shadows over both (MeadowShadows.ts), then the opaque scene over the vegetation's depth
+	let { sceneDepth, meadowCoverage, meadowDepth, meadowShadows: shade } = p.resources;
+	let { gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao } = p.resources;
+	const depthQuad = p.meadowDepthQuad, shadeQuad = p.meadowShadowQuad;
+	const gtaoOn = () => GTAO && debugFlags.gtao !== false;
+	const ssOn = () => SS_SHADOW && debugFlags.ssShadow !== false;
+	if ( meadowCoverage && meadowDepth && shade && depthQuad && shadeQuad ) {
+
+		g.addPass( 'meadowDepth', 'scene', ( b ) => {
+
+			readDisplacement( p, b );
+			meadowCoverage = b.write( meadowCoverage!, { clear: true } );
+			sceneDepth = b.depth( sceneDepth, { write: true, clear: true } );
+			return { label: 'vegetation depth', jittered: TEMPORAL, scene: ( f ) => f.prepassScene!, camera: ( f ) => f.camera };
+
+		} );
+		// the opaque scene's distance at half resolution, for the ambient occlusion and the
+		// screen-space shadows over the whole scene
+		if ( gtaoOpaque && gtaoOpaqueDepth ) g.addPass( 'opaqueDepth', 'scene', ( b ) => {
+
+			gtaoOpaque = b.write( gtaoOpaque!, { clear: true } );
+			gtaoOpaqueDepth = b.depth( gtaoOpaqueDepth!, { write: true, clear: true } );
+			return { label: 'opaque depth', jittered: TEMPORAL, when: () => gtaoOn() || ssOn(), whenLabel: 'gtao|ssShadow', scene: ( f ) => f.opaquePrepassScene!, camera: ( f ) => f.camera };
+
+		} );
+		g.addPass( 'meadowDepthResolve', 'quad', ( b ) => {
+
+			b.read( sceneDepth, 'samples' );
+			if ( SS_SHADOW && gtaoOpaque ) b.readOptional( gtaoOpaque );
+			meadowDepth = b.write( meadowDepth! );
+			return { label: 'meadow shadows', jittered: TEMPORAL, quad: depthQuad };
+
+		} );
+		g.addPass( 'meadowShadows', 'quad', ( b ) => {
+
+			b.read( meadowDepth! );
+			shade = b.write( shade! );
+			return { label: 'meadow shadows', jittered: TEMPORAL, quad: shadeQuad };
+
+		} );
+
+	}
+	// the ambient occlusion (GTAO.ts): the nearer of the opaque scene's distance and the
+	// vegetation's depth as view z, the slices and their blur, which the opaque scene's
+	// receivers load
+	const quads = p.gtaoQuads;
+	if ( meadowCoverage && gtaoOpaque && gtaoDepth && gtaoRaw && gtaoBlur && gtao && quads ) {
+
+		g.addPass( 'gtaoDepth', 'quad', ( b ) => {
+
+			b.readOptional( sceneDepth, 'samples' );
+			b.readOptional( gtaoOpaque! );
+			gtaoDepth = b.write( gtaoDepth! );
+			return { label: 'gtao', jittered: TEMPORAL, when: gtaoOn, whenLabel: 'gtao', quad: quads.depth };
+
+		} );
+		g.addPass( 'gtao', 'quad', ( b ) => {
+
+			b.readOptional( gtaoDepth! );
+			gtaoRaw = b.write( gtaoRaw! );
+			return { label: 'gtao', jittered: TEMPORAL, when: gtaoOn, whenLabel: 'gtao', quad: quads.slices };
+
+		} );
+		// the blur, separable: along x, then along y (the view z for its edges' planes)
+		g.addPass( 'gtaoBlurX', 'quad', ( b ) => {
+
+			b.readOptional( gtaoRaw! );
+			b.readOptional( gtaoDepth! );
+			gtaoBlur = b.write( gtaoBlur! );
+			return { label: 'gtao', jittered: TEMPORAL, when: gtaoOn, whenLabel: 'gtao', quad: quads.blurX };
+
+		} );
+		g.addPass( 'gtaoBlurY', 'quad', ( b ) => {
+
+			b.readOptional( gtaoBlur! );
+			b.readOptional( gtaoDepth! );
+			gtao = b.write( gtao! );
+			return { label: 'gtao', jittered: TEMPORAL, when: gtaoOn, whenLabel: 'gtao', quad: quads.blurY };
+
+		} );
+	}
+	// the receivers read the occlusion and the whole scene's shadows in the opaque pass alone
+	if ( gtao || SS_SHADOW ) {
+
+		const end = g.hooks.onPassEnd;
+		g.hooks.onPassEnd = ( pass, f ) => {
+
+			if ( pass.name === 'opaque' ) gtaoView.on.value = screenShadowView.on.value = 0;
+			end?.( pass, f );
+
+		};
+
+	}
+	const occlusion = gtao;
+	const reads = ( b: PassBuilder ) => {
+
+		// the blades read their shadows, the ground marches over the resolved depth, the
+		// receivers load the ambient occlusion and the whole scene's shadows
+		if ( shade ) b.read( shade );
+		if ( meadowDepth && ! SS_SHADOW ) b.read( meadowDepth );
+		if ( occlusion ) b.readOptional( occlusion );
+
+	};
+	const run = occlusion || SS_SHADOW ? () => {
+
+		gtaoView.on.value = gtaoOn() ? 1 : 0;
+		screenShadowView.on.value = ssOn() ? 1 : 0;
+
+	} : undefined;
+	return { sceneDepth, drawn: shade !== null, reads, run };
+
+}
+
 // The scene half under the temporal modes: one sample, jittered (the passes from the opaque scene
 // to the overlay are the graph's jittered span), the motion vectors written beside the colour.
 // The opaque and water passes draw with the scene MRT (sceneMRT), the rain and the storm's spray
@@ -509,6 +525,8 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 	const g = p.graph;
 	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, meterLight } = p.resources;
 	let velocity = p.resources.velocity!;
+	const before = declareScreenShade( p );
+	sceneDepth = before.sceneDepth;
 	g.addPass( 'opaque', 'scene', ( b ) => {
 
 		// (the sky dome reads the haze's light volume)
@@ -517,8 +535,9 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		sceneColor = b.write( sceneColor, { clear: true } );
 		velocity = b.write( velocity, { clear: true } );
 		meterLight = b.write( meterLight, { clear: true } );
-		sceneDepth = b.depth( sceneDepth, { write: true, clear: true } );
-		return { label: 'opaque scene', mrt: sceneMRT, jittered: true, scene: ( f ) => f.scene, camera: ( f ) => f.camera };
+		before.reads( b );
+		sceneDepth = b.depth( sceneDepth, { write: true, clear: ! before.drawn } );
+		return { label: 'opaque scene', mrt: sceneMRT, jittered: true, scene: ( f ) => f.scene, camera: ( f ) => f.camera, before: before.run };
 
 	} );
 	// (one sample: the farthest of the samples is sample 0)

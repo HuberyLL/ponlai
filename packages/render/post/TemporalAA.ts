@@ -9,7 +9,7 @@ import { jitter } from './Jitter.ts';
 import { motionState, motionUniforms, onTaaCut, reactiveUniforms } from './Motion.ts';
 import { TemporalRest, restEpoch, restKey } from './TemporalRest.ts';
 import { sceneEvents } from './SceneEvents.ts';
-import { FSR, rcas } from './FSR.ts';
+import { rcas } from './FSR.ts';
 import { lanczosHistory } from './TemporalHistory.ts';
 import { carriedReactive, clampDrop, motionCap, movedLastFrame, temporalReactive } from './TemporalLocks.ts';
 import { temporalSharpness } from './Antialiasing.ts';
@@ -19,7 +19,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 
 // The temporal modes' resolve: jittered frames accumulated into a reprojected history.
 //
-// The temporal modes' resolve (Antialiasing.ts: aa=taa|taau, and the ground truth aa=gt). The scene
+// The temporal modes' resolve (Antialiasing.ts: aa=taa, and the ground truth aa=gt). The scene
 // renders single-sampled with its projection shifted by a sub-pixel jitter each frame (Jitter.ts),
 // writing motion vectors beside its colour (Motion.ts); the post chain grades that frame as it does
 // any other (order B: the resolve comes after the grade and the look, on the `display` image), and
@@ -38,7 +38,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   light, clamped to 0..1, in half float (Pipeline.ts); the resolve reads it as it is and the canvas
 //   pass encodes the resolved image (the sRGB transfer). The resolve once undid the encoding per tap
 //   (nine taps a pixel at the canvas's size): the same maths at about four times the cost.
-// - Reconstruction (TAAU after AMD's FSR 2 and Unreal's TSR): the current frame's samples are
+// - Reconstruction (after AMD's FSR 2 and Unreal's TSR): the current frame's samples are
 //   weighted by their distance to the output pixel, a Gaussian in output pixels at their jittered
 //   positions (sigma 0.42, 0.30 at rest), plus 5 % of a wide Gaussian (0.6 input pixels) so a pixel
 //   with no sample near it is not left to one. The history keeps the accumulated weight in its
@@ -61,7 +61,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   alpha: a bolt, and under the ground truth the rain and spray; a strike's flash; under the ground
 //   truth the rain veil's per-pixel reactive `veilReactive`; after FSR 2's reactive and
 //   transparency-and-composition masks).
-// - Movers (taa, taau; not lite, not the ground truth's frames; each a debug flag read every frame,
+// - Movers (taa; not lite, not the ground truth's frames; each a debug flag read every frame,
 //   `taaVelocityReject`, `taaClampDrop`, `taaMotionCap`, `taaWiden`, all four `taaMovers`; on by
 //   default): where things move the history must go faster than the frames' count alone lets it.
 //   The state (`taaMotion`, beside the history and ping-ponged with it, its size; reset with it by a
@@ -79,7 +79,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   toward a frame, by how far outside the box it lay; still pixels keep theirs, so a still camera's
 //   jitter clips do not flicker). Where the history goes (disoccluded, rejected, dropped) the frame's
 //   own estimate is the wide Gaussian's, softer instead of aliased (FSR 2's kernel bias). The sea and
-//   the sky are left out (the sea's motion vectors leave out its waves' phase). Measured at high taau
+//   the sky are left out (the sea's motion vectors leave out its waves' phase). Measured at high taa
 //   against the ground truth: the islander orbit's ghosting about a third lower and its sharpness at
 //   the ground truth's, the slow pan's ghosting lower, for 5-10 % more high-pass flicker on moving
 //   crops; the islander walk's ghosting is mostly the swaying meadow behind it (its shading changes,
@@ -87,9 +87,8 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   by uniforms in the same shader, so `profile-frame --toggle` on them shows no cost: time the
 //   second stage by a load with `flags=taaSmooth:false` (built without its target) and the movers
 //   with `--compare` against a build without them.
-// - The second stage (taa, taau; not lite, not the ground truth; under `linear`, where the canvas
-//   pass reads the encoded image, and TAA's encode below the canvas reads its image; `taaSmooth =
-//   false` builds without it):
+// - The second stage (taa; not lite, not the ground truth; under `linear`, where the canvas
+//   pass reads the encoded image; `taaSmooth = false` builds without it):
 //   a still camera's thin detail flickered at 2-8 times MSAA's high-pass flicker on a sunlit meadow
 //   (the sun-shadow clip), and the history's accumulation, not its clip, let it through: the
 //   jitter's sub-pixel hits and misses of blades and the vegetation's coverage dither
@@ -109,12 +108,12 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   Two averages in a row pass about 1/N^2 of a frame's change at the cost of a second N frames'
 //   lag on slow changes the box lets through (a shadow edge drifting with the sun: its difference
 //   from MSAA rose by about a fifth; a slow change of the whole view's light shows about twice as
-//   late). Measured at high taau: on the sun-shadow clip the meadow's high-pass flicker from 8.1
+//   late). Measured at high taa: on the sun-shadow clip the meadow's high-pass flicker from 8.1
 //   and 3.7 to 1.9 and 1.2 times MSAA's, the cliffs from 2.0 and 1.7 to 1.2 and 0.8; with the wind
 //   running at the same view the meadow's from 1.0 to 0.5 (its blades there sway under the exit
 //   speed); the islander walk's ghosting unchanged. The history itself (what reprojects and
 //   accumulates) stays the first stage's, and so does everything the rest shows.
-// - TAAU resolves straight to the canvas's size and keeps that history across render-scale steps
+// - TAA resolves straight to the canvas's size and keeps that history across render-scale steps
 //   (read by uv); TAA resolves at the render's size and resamples its history once when that changes.
 //   The history's weight is counted in render samples, so after a step up (more samples a pixel)
 //   the same history would count as fewer frames' worth and the new, sharper frame would take a
@@ -123,7 +122,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   step up the history's weight is scaled by the new density over the old (`historyGain`), so it
 //   keeps its frames' worth and the step spreads over the frames as a step down's does (whose
 //   history the cap already holds at its frames' worth).
-// - TAAU's canvas-size work costs the same at every render scale, so at a low scale it is most of
+// - TAA's canvas-size work costs the same at every render scale, so at a low scale it is most of
 //   what the upscale costs: what depends only on the input pixel nearest an output pixel is taken
 //   once per input pixel, by a pass at the render's size (`taaNeighbourhood`, after FSR 2's
 //   reconstruct-and-dilate pass): the 3x3's clip box (its mean and half-widths), the history's
@@ -131,7 +130,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   (its view z over NEAR_Z_SCALE, in half float). The running resolve (and its debug views) reads
 //   them at that pixel and reconstructs the frame from the 2x2 nearest samples (the third on each
 //   axis lies an input pixel or more away, where the narrow Gaussian keeps under 0.7 % of its weight
-//   at TAAU's largest ratio and none at its floor's; it held 3 - 6 % of the wide one's, which only
+//   at TAA's largest ratio and none at its floor's; it held 3 - 6 % of the wide one's, which only
 //   a pixel far from every sample leans on). From the floor at a 4K canvas the resolve and that
 //   pass together took about two thirds of the 3x3 resolve's time. The rest's resolve, TAA's (the
 //   same size in and out) and lite keep the 3x3 in one pass.
@@ -148,12 +147,11 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   (`taaEncoded`, the vignette at each pixel), so RCAS's five taps are not encoded one by one
 //   (they were half the canvas pass's time at 3840x2160; the extra half-float write costs less
 //   than that). The rest's image and the ground truth (one tap) are encoded in the canvas pass.
-//   TAA below the canvas encodes at the render's size (the second stage's image where it runs)
-//   and upscales with EASU first. The running resolve's attachments, the history, `taaEncoded`,
+//   The running resolve's attachments, the history, `taaEncoded`,
 //   the movers' state and the second stage's image, are four half-float RGBA targets: 32 bytes a
 //   sample, WebGPU's limit for one pass's colour attachments, so a fifth needs packing (the
 //   reactive into the second stage's alpha, the state into RG16F).
-// - After the resolve (taa, taau: AfterResolve.ts) the rain's streaks and the storm's spray are
+// - After the resolve (taa: AfterResolve.ts) the rain's streaks and the storm's spray are
 //   drawn unjittered into an overlay at the canvas's size, between the resolve's passes and the
 //   canvas pass (`after`), and the canvas pass adds the change the rain veil and that overlay make
 //   to the graded colour (`layer`) after RCAS, before the dither: the pixels it changes are decoded
@@ -162,7 +160,7 @@ import { compileChain, compileQuad } from './graph/Compile.ts';
 //   running frame's canvas pass draws the change itself (`layerInline`: a build of its own, used
 //   only while the layer shows, so in fair weather the pass holds none of its registers); the
 //   frame that completes the rest has a pass draw it into a target (`after`), which the canvas
-//   pass reads as it is while the rest holds (`drawsLayer`), as does TAA's upscaled canvas pass.
+//   pass reads as it is while the rest holds (`drawsLayer`).
 //   Drawn by its own pass every frame, the change cost a canvas-size target written and read.
 
 type F = THREE.Node<'float'>;
@@ -171,7 +169,7 @@ type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 type Uniform2 = THREE.UniformNode<'vec2', THREE.Vector2>;
 
-export type TemporalMode = 'taa' | 'taau' | 'gt';
+export type TemporalMode = 'taa' | 'gt';
 
 const RENDER: SizeClass = { of: 'render' };
 const CANVAS: SizeClass = { of: 'canvas' };
@@ -195,7 +193,7 @@ const WIDE_SIGMA = 0.6, WIDE_SHARE = 0.05;
 const SHARPNESS_EASE = 0.25;
 // the 3x3 around an input pixel, row by row
 const TAPS_3X3 = [ - 1, 0, 1 ].flatMap( ( dy ) => [ - 1, 0, 1 ].map( ( dx ) => [ dx, dy ] ) );
-// TAAU's neighbourhood pass keeps the nearest surface's view z over this in half float (the sky's
+// TAA's neighbourhood pass keeps the nearest surface's view z over this in half float (the sky's
 // -1e5 lies beyond half float's range; the disocclusion's tolerance, 2 %, far above its precision)
 const NEAR_Z_SCALE = 1000;
 // The movers (see the header), each a debug flag read every frame (unset: `MOVERS`), and the classes
@@ -250,7 +248,7 @@ export interface TemporalOptions {
 	layerInline?: { node: () => V4; on: () => boolean };
 }
 
-// The textures the resolve reads, and under TAAU the neighbourhood pass's targets.
+// The textures the resolve reads, and under TAA the neighbourhood pass's targets.
 interface ResolveTextures {
 	display: THREE.Texture; velocity: THREE.Texture; depth: THREE.Texture; depthPrev: THREE.Texture; veil: THREE.Texture | null;
 	near: { stats: THREE.Texture; clip: THREE.Texture; nearest: THREE.Texture } | null;
@@ -323,7 +321,7 @@ export class TemporalAA {
 	private readonly restImage: ResourceHandle;
 	private readonly restPrev: ResourceHandle;
 	private readonly restShown: ResourceHandle;
-	// the movers' state (taa, taau; not lite, not the ground truth), per output pixel and ping-pong
+	// the movers' state (taa; not lite, not the ground truth), per output pixel and ping-pong
 	// beside the history: the surface's own motion (output pixels a frame, the camera's left out) and
 	// FSR 2's temporal reactive (TemporalLocks.ts), written by the running resolve
 	private readonly state: ResourceHandle | null = null;
@@ -331,10 +329,6 @@ export class TemporalAA {
 	// the second stage's image (`taaSmooth`), per output pixel and ping-pong beside the history
 	private readonly smooth: ResourceHandle | null = null;
 	private readonly smoothPrev: ResourceHandle | null = null;
-	// taa below the canvas: the resolved image encoded at the render's size, and EASU's
-	private readonly encoded: ResourceHandle | null = null;
-	private readonly easuImage: ResourceHandle | null = null;
-	private fsr: FSR | null = null;
 	// the history of the size before a resize, read once by the next resolve (resampled)
 	private readonly carry: THREE.RenderTarget;
 	private carryValid = false;
@@ -343,21 +337,19 @@ export class TemporalAA {
 	// the resolve's builds by parity and their history nodes (the carry swaps one in for a frame)
 	private resolveQuads: THREE.QuadMesh[] = [];
 	private resolveHistory: THREE.TextureNode[] = [];
-	// TAAU's neighbourhood pass and its targets' versions (see the header)
+	// TAA's neighbourhood pass and its targets' versions (see the header)
 	private neighbourhoodQuad: THREE.QuadMesh | null = null;
 	private nearHandles: ResourceHandle[] | null = null;
 	private restQuads: THREE.QuadMesh[] = [];
 	private canvasPipelines: THREE.RenderPipeline[] = [];
 	// the canvas pass of a running frame that draws the rain's layer itself, by the history's parity
 	private inlinePipelines: THREE.RenderPipeline[] = [];
-	private encodeQuads: THREE.QuadMesh[] = [];
-	private upscaledPipeline: THREE.RenderPipeline | null = null;
 	// the debug view's builds by parity (graph/DebugView.ts asks for one)
 	private debugQuads: THREE.QuadMesh[] = [];
 	private debugTarget: ResourceHandle | null = null;
 	private sharpnessFrom = 1;
 	private sharpnessTime = SHARPNESS_EASE;
-	// render pixels per output pixel in the last frame (TAAU's history gain)
+	// render pixels per output pixel in the last frame (TAA's history gain)
 	private lastDensity = NaN;
 	private settingsKey = '';
 	private settingsVersion = 0;
@@ -365,13 +357,11 @@ export class TemporalAA {
 	private readonly lastProjectionInverse = new THREE.Matrix4();
 	private hasLast = false;
 	private readonly key: number[] = [];
-	// set by Pipeline while the frame is upscaled (taa: EASU after the resolve)
-	upscaling = false;
 	private readonly u = {
 		historySize: uniform( new THREE.Vector2( 1, 1 ) ),
 		reset: uniform( 1 ),
 		previousDepthValid: uniform( 0 ),
-		// TAAU, the frame after a step up of the render scale: the history's weight times the new
+		// TAA, the frame after a step up of the render scale: the history's weight times the new
 		// render density over the old (1 otherwise)
 		historyGain: uniform( 1 ),
 		framesStill: uniform( 12 ), framesStillWater: uniform( 12 ), framesMoving: uniform( 5 ), speedFull: uniform( 16 ),
@@ -398,9 +388,9 @@ export class TemporalAA {
 		this.mode = options.mode;
 		this.settings = structuredClone( options.settings );
 		const g = graph;
-		// TAAU's history at the canvas's size, kept across render-scale steps; TAA's and the ground
+		// TAA's history at the canvas's size, kept across render-scale steps; the ground
 		// truth's at the render's (the ground truth renders at the canvas's resolution)
-		this.historyClass = this.mode === 'taau' ? CANVAS : RENDER;
+		this.historyClass = this.mode === 'taa' ? CANVAS : RENDER;
 		const desc = { size: this.historyClass, format: THREE.RGBAFormat, type: THREE.HalfFloatType };
 		this.history = g.color( 'taaHistory', desc );
 		this.historyPrev = g.previous( this.history );
@@ -417,13 +407,6 @@ export class TemporalAA {
 				this.smoothPrev = g.previous( this.smooth );
 
 			}
-
-		}
-		if ( this.mode === 'taa' ) {
-
-			// (half float: filterable, so EASU gathers)
-			this.encoded = g.color( 'taaDisplay', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
-			this.easuImage = g.color( 'TAA.easu', { size: CANVAS, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
 
 		}
 		this.carry = new THREE.RenderTarget( 1, 1, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } );
@@ -445,7 +428,7 @@ export class TemporalAA {
 
 	}
 
-	/** The resolved image's size class: the canvas's for TAAU, else the render's. */
+	/** The resolved image's size class: the canvas's for TAA, the render's for the ground truth. */
 	get historySizeClass(): SizeClass {
 
 		return this.historyClass;
@@ -470,18 +453,17 @@ export class TemporalAA {
 
 	/** Whether the canvas pass draws the rain's layer itself this frame (`layerInline`): a running
 	 * frame's, while the layer shows. The frame that completes the rest draws it into its target,
-	 * which the frames after it read as it is (Pipeline.ts `afterHeld`), as does TAA's upscaled canvas
-	 * pass. */
+	 * which the frames after it read as it is (Pipeline.ts `afterHeld`). */
 	get drawsLayer(): boolean {
 
-		return this.options.layerInline?.on() === true && ! this.rest.converged && ! ( this.mode === 'taa' && this.upscaling );
+		return this.options.layerInline?.on() === true && ! this.rest.converged;
 
 	}
 
 	// ---- the passes
 
 	/** Declares the passes after `display`: the resolve, the rest and its hand-over, and the canvas
-	 * pass (TAA below the canvas: the encoding, EASU and the sharpening canvas pass). */
+	 * pass. */
 	declare( inputs: TemporalInputs ): void {
 
 		const g = this.graph;
@@ -489,9 +471,9 @@ export class TemporalAA {
 		const { display, velocity, surfaceDepth, surfaceDepthPrev, veilReactive } = inputs;
 		let canvas = inputs.canvas;
 		const renderSize = g.extent( RENDER ), outputSize = g.extent( this.historyClass ), canvasSize = g.extent( CANVAS );
-		// TAAU (but lite, and with the veil's reactive weight, which the resolve reads per output pixel):
+		// TAA (but lite, and with the veil's reactive weight, which the resolve reads per output pixel):
 		// the 3x3's statistics at the render's size, from the neighbourhood pass (see the header)
-		const near = this.mode === 'taau' && ! this.settings.lite && ! veilReactive ? ( [ 'taaStats', 'taaClip', 'taaNearest' ] as const ).map( ( name ) =>
+		const near = this.mode === 'taa' && ! this.settings.lite && ! veilReactive ? ( [ 'taaStats', 'taaClip', 'taaNearest' ] as const ).map( ( name ) =>
 			g.color( name, { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) ) : null;
 		const textures: ResolveTextures = {
 			display: g.texture( display ), velocity: g.texture( velocity ), depth: g.texture( surfaceDepth ),
@@ -676,74 +658,16 @@ export class TemporalAA {
 		this.canvasPipelines = sources.map( ( source, i ) => canvasPipeline( source, i, false ) );
 		// (a running frame's: the history this frame wrote)
 		this.inlinePipelines = layer && O.layerInline ? sources.slice( 0, 2 ).map( ( source, i ) => canvasPipeline( source, i, true ) ) : [];
-		const taa = this.mode === 'taa';
 		g.addPass( 'taaOutput', 'chain', ( b ) => {
 
 			canvasPass( b );
 			return {
 				label: 'output', pipeline: this.canvasPipelines[ 0 ],
-				...( taa ? { when: () => ! this.upscaling, whenLabel: '!upscaling' } : {} ),
 				run: () => ( this.drawsLayer ? this.inlinePipelines : this.canvasPipelines )[ sourceIndex() ].render(),
 			};
 
 		} );
 		this.variants.push( { pass: 'taaOutput', kind: 'chain', quads: [], pipelines: [ ...this.canvasPipelines, ...this.inlinePipelines ] } );
-		if ( ! taa ) return;
-
-		// TAA below the canvas: the resolved image encoded at the render's size (the vignette in
-		// linear, as the grade had it), EASU to the canvas, and RCAS with the dither there.
-		let encoded = this.encoded!, easuImage = this.easuImage!;
-		const encodeNode = ( source: THREE.Texture ) => Fn( () => {
-
-			const c = ( textureLoad( source, ivec2( screenCoordinate.xy ) ) as unknown as V4 ).rgb;
-			return vec4( encode( c, O.vignette( renderSize ) ), 1 );
-
-		} )();
-		// (a running frame's image is the second stage's where it runs, as the canvas pass shows it)
-		const encodeSources = smooth ? [ g.texture( smooth, 0 ), g.texture( smooth, 1 ), sources[ 2 ] ] : sources;
-		this.encodeQuads = encodeSources.map( ( source ) => {
-
-			const material = new THREE.NodeMaterial();
-			material.name = 'TAA.Encode';
-			material.fragmentNode = encodeNode( source );
-			const quad = new THREE.QuadMesh( material );
-			quad.name = 'TAA.Encode';
-			return quad;
-
-		} );
-		g.addPass( 'taaEncode', 'quad', ( b ) => {
-
-			b.read( smooth ?? history );
-			b.readOptional( restShown );
-			encoded = b.write( encoded );
-			return {
-				label: 'output & FSR', when: () => this.upscaling, whenLabel: 'upscaling', quad: this.encodeQuads[ 0 ],
-				run: () => this.encodeQuads[ sourceIndex() ].render( this.renderer ),
-			};
-
-		} );
-		this.variants.push( { pass: 'taaEncode', kind: 'quad', quads: this.encodeQuads, pipelines: [] } );
-		const fsr = this.fsr = new FSR( g.texture( encoded ), g.texture( easuImage ), true, g );
-		g.addPass( 'taaEasu', 'quad', ( b ) => {
-
-			b.readOptional( encoded );
-			easuImage = b.write( easuImage );
-			return { label: 'output & FSR', when: () => this.upscaling, whenLabel: 'upscaling', quad: fsr.quad };
-
-		} );
-		const upscaled = this.upscaledPipeline = new THREE.RenderPipeline( this.renderer, Fn( () => O.finish( over( fsr.rcas( sharpnessAt( screenCoordinate.xy ) ).toVar(), O.vignette( canvasSize ) ), canvasSize, float( 1 ) ) )() );
-		upscaled.outputColorTransform = false;
-		g.addPass( 'taaUpscaledOutput', 'chain', ( b ) => {
-
-			b.readOptional( easuImage );
-			if ( moving ) b.readOptional( velocity );
-			for ( const h of afterReads.required ) b.read( h );
-			for ( const h of afterReads.optional ) b.readOptional( h );
-			canvas = b.write( canvas );
-			return { label: 'output & FSR', when: () => this.upscaling, whenLabel: 'upscaling', pipeline: upscaled };
-
-		} );
-
 	}
 
 	/** Debug builds (graph/DebugView.ts): a pass after the resolve that draws one of its debug
@@ -752,7 +676,7 @@ export class TemporalAA {
 
 		const g = this.graph;
 		const renderSize = g.extent( RENDER ), outputSize = g.extent( this.historyClass );
-		// (under TAAU the running resolve's own: with the neighbourhood pass's statistics)
+		// (under TAA the running resolve's own: with the neighbourhood pass's statistics)
 		const near = this.nearHandles;
 		const textures: ResolveTextures = {
 			display: g.texture( inputs.display ), velocity: g.texture( inputs.velocity ), depth: g.texture( inputs.surfaceDepth ),
@@ -789,7 +713,7 @@ export class TemporalAA {
 
 	}
 
-	// The resolve's shader: the running resolve, the rest's, or one of its debug values. Under TAAU
+	// The resolve's shader: the running resolve, the rest's, or one of its debug values. Under TAA
 	// (`t.near`: the neighbourhood pass's targets) the running resolve and its debug views read the
 	// 3x3's statistics from that pass and reconstruct the frame from the 2x2 nearest samples.
 	private resolve( t: ResolveTextures, history: THREE.TextureNode, state: THREE.Texture | null, kind: 'running' | 'rest' | TemporalDebugView, inputSize: Uniform2, outputSize: Uniform2, encoded = false, smoothTex: THREE.Texture | null = null ): V4 {
@@ -822,9 +746,9 @@ export class TemporalAA {
 			const nearZ = rest || near ? null : float( - 1e30 ).toVar(), farZ = rest || near ? null : float( 1e30 ).toVar();
 			const nearCell = rest || near ? null : vec2( 0 ).toVar();
 			const skies = near ? null : float( 0 ).toVar();
-			// Under TAAU the 2x2 nearest samples: the nearest on each axis (base) and its neighbour on
+			// Under TAA the 2x2 nearest samples: the nearest on each axis (base) and its neighbour on
 			// the side the output pixel lies (the third lies at least an input pixel away, where the
-			// narrow Gaussian keeps under 0.7 % of its weight at TAAU's largest ratio, 0.75, and none at
+			// narrow Gaussian keeps under 0.7 % of its weight at TAA's largest ratio, 0.75, and none at
 			// its floor's).
 			const side = near ? pIn.sub( j ).sub( base ).toVar() : null;
 			const taps = near ? [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] : lite ? [ [ 0, 0 ], [ - 1, 0 ], [ 1, 0 ], [ 0, - 1 ], [ 0, 1 ] ] : TAPS_3X3;
@@ -883,7 +807,7 @@ export class TemporalAA {
 			if ( box ) current.assign( sumS.div( max( wS, 1e-6 ) ) );
 			else current.assign( sumS.add( sumW.div( max( wW, 1e-6 ) ).mul( wide ) ).div( wS.add( wide ) ) );
 			const currentWeight = box ? wS : wS.add( wide );
-			// (TAAU: the 3x3's statistics at the nearest input pixel, from the neighbourhood pass)
+			// (TAA: the 3x3's statistics at the nearest input pixel, from the neighbourhood pass)
 			const at = near ? ivec2( clamp( base, vec2( 0 ), last ) ) : null;
 			const hood = near && at ? {
 				stats: ( textureLoad( near.stats, at ) as unknown as V4 ).toVar(),
@@ -1140,7 +1064,7 @@ export class TemporalAA {
 
 	}
 
-	// TAAU's neighbourhood pass, one input pixel each: the 3x3 around it, as the resolve read it
+	// TAA's neighbourhood pass, one input pixel each: the 3x3 around it, as the resolve read it
 	// around the input pixel nearest an output pixel (`hoodStats`; its mean and frames in `stats`,
 	// its half-widths and whether it straddles an edge in `clip`, the nearest surface's motion and
 	// depth in `nearest`).
@@ -1278,7 +1202,7 @@ export class TemporalAA {
 		const resting = this.rest.index !== null || this.rest.converged;
 		// after a step up of the render scale, the history keeps its frames' worth (see the header)
 		const density = renderWidth * renderHeight / Math.max( outputWidth * outputHeight, 1 );
-		this.u.historyGain.value = this.mode === 'taau' && density > this.lastDensity ? density / this.lastDensity : 1;
+		this.u.historyGain.value = this.mode === 'taa' && density > this.lastDensity ? density / this.lastDensity : 1;
 		this.lastDensity = density;
 		this.sharpnessTime = resting ? SHARPNESS_EASE : Math.min( this.sharpnessTime + Math.max( frame.dt ?? 0, 0 ), SHARPNESS_EASE );
 		const k = this.sharpnessTime / SHARPNESS_EASE;
@@ -1406,9 +1330,8 @@ export class TemporalAA {
 	dispose(): void {
 
 		this.carry.dispose();
-		for ( const quad of [ ...this.resolveQuads, ...this.restQuads, ...this.encodeQuads, ...this.debugQuads, ...( this.neighbourhoodQuad ? [ this.neighbourhoodQuad ] : [] ) ] ) ( quad.material as THREE.Material ).dispose();
-		for ( const pipeline of [ ...this.canvasPipelines, ...this.inlinePipelines, ...( this.upscaledPipeline ? [ this.upscaledPipeline ] : [] ) ] ) pipeline.dispose();
-		this.fsr?.dispose();
+		for ( const quad of [ ...this.resolveQuads, ...this.restQuads, ...this.debugQuads, ...( this.neighbourhoodQuad ? [ this.neighbourhoodQuad ] : [] ) ] ) ( quad.material as THREE.Material ).dispose();
+		for ( const pipeline of [ ...this.canvasPipelines, ...this.inlinePipelines ] ) pipeline.dispose();
 
 	}
 

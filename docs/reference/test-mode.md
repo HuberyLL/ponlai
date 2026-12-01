@@ -8,7 +8,7 @@ it is `ARCHITECTURE.md`, rule 4 ([its full text](architecture-rules.md#rule-4-de
 ## What the test mode is
 
 - The query contains `paused`. It loads `aa=msaa` whatever anti-aliasing mode the quality tier uses
-  (the high tier uses `msaa` too); an explicit `aa=` takes precedence.
+  (every tier uses `taa`); an explicit `aa=` takes precedence.
 - The capture is taken once `__THREE_GAME_DIAGNOSTICS__.settled` is true (described below). This is
   what `tools/kit/capture.mjs` waits for before it captures.
 - Every capture, parity and verify tool loads its pages this way.
@@ -24,7 +24,7 @@ not settle on its own on a still scene reads the switch, and the switch freezes 
 
 | Effect | How the test mode handles it |
 | --- | --- |
-| The temporal resolve (`aa=taa`, `taau`, `fsr3`, `gt`) | Frozen by its rest image (`TemporalRest.ts`) and compared within the temporal tolerance (`tools/kit/tolerance.py`). |
+| The temporal resolve (`aa=taa`, `fsr3`, `gt`) | Frozen by its rest image (`TemporalRest.ts`) and compared within the temporal tolerance (`tools/kit/tolerance.py`). |
 | The clouds' view, the sky's bakes, the refracted sun's map | They settle on their own on a still scene; `settled` waits for them. |
 | The haze's shadow (`packages/render/weather/VolumetricHaze.ts`) | On a still scene, it averages a fixed sequence of jitters, starting from nothing, and then holds the result; `settled` waits for it. |
 | The sea's mirror (`packages/render/ocean/SeaMirror.ts`) | Stateless: drawn whole each frame from the scene camera, with no history, so it needs no switch. |
@@ -48,7 +48,7 @@ of for a fixed time or frame count (`packages/render/post/Settled.ts`).
   transition may be in progress, nothing may be pending (a periodic bake that is due, the refracted
   sun's map lagging behind its light, a queued redraw of the sun's shadow, an asynchronous pipeline
   compile), and the loading screen must have faded out.
-- Under `taa`, `taau`, `gt` and `fsr3`, the temporal rest must also have converged on quiet frames
+- Under `taa`, `gt` and `fsr3`, the temporal rest must also have converged on quiet frames
   only.
 - Any change of the key turns it false: a camera move, a resize, a seek, `establishScene`, or any
   scene event, which increments the epoch under MSAA too.

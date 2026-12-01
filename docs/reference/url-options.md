@@ -152,12 +152,12 @@ The following rendering and A/B options are read at load. The runtime switches f
 page are in `packages/render/debug/DebugFlags.ts`.
 
 - `aa` selects the anti-aliasing mode (`packages/render/post/Antialiasing.ts`), over the tier's
-  `aa` setting. Every tier's default is `msaa`. The GUI's Antialiasing control reloads the page
-  with any of MSAA 4x, TAAU, FSR 3.1, TAA and Off; the game's settings menu offers all but Off.
+  `aa` setting. Every tier's default is `taa`. The GUI's Antialiasing control reloads the page
+  with any of TAA, MSAA, FSR and Off; the game's settings menu offers all but Off.
   - `msaa`: 4 samples, upscaled by FSR 1.
   - `off`: one sample.
-  - `taa` and `taau`, the temporal modes: one sample, jittered, with motion vectors, resolved
-    against a history in `TemporalAA.ts`, at the render resolution or upsampled to the canvas.
+  - `taa`: one sample, jittered, with motion vectors, resolved against a history at the canvas
+    resolution in `TemporalAA.ts`, whatever size the scene renders at.
     Once it has converged, a paused page shows the rest image, the average over the jitter
     sequence (`TemporalRest.ts`). Anything that changes the scene raises a scene event
     (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
@@ -166,7 +166,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
     `aa=off`, since WebGPU multisamples with 1 or 4 samples only.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
-  set of captures under a temporal mode passes `--aa taau`.
+  set of captures under a temporal mode passes `--aa taa`.
 - `aa=fsr3` uses AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`, integrated
   by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample, jittered with
   FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the render
@@ -191,7 +191,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
   - `loop.step`'s `converge( i )`, where it returns true, holds the scene after frame i's tick and
     renders it until the rest image has converged.
   - `tools/kit/parity/capture-clip.mjs --aa gt [--gt-jitters n]` captures it that way. So does a
-    clip of one frame (`--clip rest`) under `aa=taa|taau`, with their own rest sequence.
+    clip of one frame (`--clip rest`) under `aa=taa`, with their own rest sequence.
   - After `loop.step`, `loop.start()` resumes the clock with a first delta of at most one frame.
 - `taaResolve=off` (debug builds) runs the temporal modes without their resolve. The jittered frame
   is shown as it renders, through the output passes with the colour grade's vignette and dither.
@@ -798,7 +798,7 @@ the two equal).
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high` | high | render | the quality tier, the settings menu's preset |
-| `aa` | `msaa`, `taa`, `taau`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
+| `aa` | `taa`, `msaa`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `msaa` | `1`, `2`, `4` | none | render | the older alias of `aa`: `4` msaa, `1` and `2` off |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=fsr3` (debug pages only) |
 | `taaResolve` | `off` | on | render | `off`: the temporal modes without their resolve (debug pages only) |

@@ -309,9 +309,15 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
 - 画面: the preset row (低 中 高 自定义), then the options in two groups, 显示 and 画质. Each option is
   a row of exclusive choices, with a short 苍 line on what it costs; one that takes a reload carries
   the mark 重载. Changing any option makes the preset 自定义, and choosing a preset sets every option.
-- 分辨率 lists sizes in pixels, as a PC game does: 自动 (the preset's own), the standard heights
-  from 720 up to below the screen's own, each with the screen's aspect (1920 × 1080), and 原生 with
-  the screen's size. A size below the screen's is upscaled to it.
+- 分辨率 lists sizes in pixels, as a PC game does: the standard heights from 720 up to below the
+  screen's own, each with the screen's aspect (1920 × 1080), and 原生 with the screen's size, the
+  default. A size below the screen's is scaled to it.
+- 抗锯齿 is TAA (the default), MSAA or FSR, by those names alone. 超分 is an option of its own,
+  whatever the anti-aliasing: 自动 (the preset's own pixel count, the default), 关, 质量 (1.5 times
+  per axis), 平衡 (1.7), 性能 (2), 超级性能 (3). 锐化 scales the output's sharpening: 关, 低, 中
+  (the default), 高.
+- An option that another one turns off reads as off and takes no choice: 接触阴影 and 环境光遮蔽
+  without 草地阴影, 锐化 under MSAA with nothing upscaled.
 - 语言: 自动, then each language by its own name (中文, English). 自动 takes the first of the
   browser's languages, which follow the system's, that the game has; with none, English. It takes a
   reload.

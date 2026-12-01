@@ -82,7 +82,7 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
 - Changes hold in the kept weathers (clear, fair) on every preset, judged on high at 4K output
   (1920x1080 CSS px, DPR 2); default checks name high. Parked weathers (`sky/Weather.ts`
   `PARKED_WEATHER`) need no support but keep compiling and loading by name.
-- Changes are judged against the high tier's performance target: 4K output at 60 fps with MSAA 4x,
+- Changes are judged against the high tier's performance target: 4K output at 60 fps with TAA,
   about 14 ms of GPU time a frame at the baseline (`Quality.ts`; `docs/reference/profile-frame.md`).
   A tier or a graphics option (`packages/render/GraphicsOptions.ts`) changes the cost, never the mood
   (weather, clock, lighting). High is the reference and every module's default. Load-time

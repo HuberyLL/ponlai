@@ -56,6 +56,7 @@ import { WaveMaps } from './ocean/WaveMaps.ts';
 import { SeaDetail } from './ocean/SeaDetail.ts';
 import { keyChroma, Water } from './ocean/Water.ts';
 import { StormSea } from './ocean/StormSea.ts';
+import { setSharpening } from './post/FSR.ts';
 import { Pipeline } from './post/Pipeline.ts';
 import { postOptionsFromURL } from './post/PostOptions.ts';
 import { hazeKeyAt, type HazeKey } from './weather/HazeKeys.ts';
@@ -356,7 +357,7 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
 	render.scene = new THREE.Scene();
 	render.waterScene = new THREE.Scene();
 	render.rainScene = new THREE.Scene();
-	// under taa and taau, what draws after the resolve: the rain's streaks and the storm's spray
+	// under taa, what draws after the resolve: the rain's streaks and the storm's spray
 	// (post/AfterResolve.ts)
 	render.afterScene = new THREE.Scene();
 
@@ -468,6 +469,7 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		sky.clouds.setShadowRefresh( q.cloudShadowRows );
 		sky.setEnvironmentCadence( q.environmentEvery );
 		render.rain?.setQuality( q.rainDrops );
+		setSharpening( q.sharpening );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
@@ -833,7 +835,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	rainScene.add( render.rain.group );
 	if ( render.rain.afterGroup ) afterScene.add( render.rain.afterGroup );
 	// Under the ground truth the rain and the storm's spray draw in the overlay pass (rainScene,
-	// Pipeline.ts), which keeps the motion vectors of the surfaces under them; under taa and taau they
+	// Pipeline.ts), which keeps the motion vectors of the surfaces under them; under taa they
 	// draw after the resolve (afterScene, the `rainAfter` pass). Their owners register their latent
 	// draws for those passes.
 	const overlayLatents: SceneLatents = TEMPORAL
@@ -1313,7 +1315,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 
 		draw( rawDt, dt ) {
 
-			// (the ground truth draws the storm's spray with the rain, in the overlay pass; taa and taau draw
+			// (the ground truth draws the storm's spray with the rain, in the overlay pass; taa draw
 			// it with the streaks after the resolve)
 			const overlay = ! AFTER_RESOLVE && ( render.rain!.mesh.visible || ( TEMPORAL && stormSea.spray.mesh.visible ) );
 			const after = AFTER_RESOLVE && ( render.rain!.mesh.visible || stormSea.spray.mesh.visible );

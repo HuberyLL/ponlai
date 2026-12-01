@@ -5,14 +5,19 @@
 // coverage or a dither / alpha test) and into the frame graph (the scene's sample count, its
 // passes), so it changes only with a reload (the GUI's control reloads with `aa=`).
 //
+// The image's content is the same in every mode: a material, the screen-space shadows and the ambient
+// occlusion are built alike under MSAA, TAA and FSR, and only how the edges are resolved differs.
+// The upscaling is an option of its own (Quality.ts `render.dynamic.upscale`): each mode brings a
+// render of any size to the canvas.
+//
 // Modes:
 // - `msaa`: the scene multisampled 4x, the vegetation's cut-outs and thin blades by alpha to
 //   coverage, upscaled by FSR 1 when the render is below the canvas (the high tier's at 4K output, 1440p;
 //   at 2K output it renders natively: Quality.ts);
 // - `off`: one sample, leaves alpha-tested and grass blades dithered (`msaa=1` before);
-// - `taa`, `taau`: temporal anti-aliasing at the render's size, and temporal upsampling to the
-//   canvas: one sample, jittered, with motion vectors (Jitter.ts, Motion.ts), resolved against a
-//   history (TemporalAA.ts). A tier's setting may ask for them (none does today: Quality.ts), and `aa=` or the GUI choose them on any tier. Their scene passes draw
+// - `taa`: temporal anti-aliasing: one sample, jittered, with motion vectors (Jitter.ts,
+//   Motion.ts), resolved at the canvas's size, whatever size the scene renders at, against a
+//   history (TemporalAA.ts). Every tier's default (Quality.ts). Its scene passes draw
 //   through MRTs, each paired with its pass's target (graph/GraphCompiler.ts `checkMrt`);
 // - `fsr3`: AMD's FSR 3.1 upscaler (post/fsr3/, Fsr3Upscaler.ts): one sample, jittered with FSR's
 //   own sequence, with motion vectors, like the temporal modes, but resolved by FSR at AMD's
@@ -39,7 +44,7 @@
 import { loadTier, qualityProfile, type QualityProfile, type TemporalSettings } from '../Quality.ts';
 import { settings, type SettingsQuery } from '../Settings.ts';
 
-export const AA_MODES = [ 'msaa', 'taa', 'taau', 'fsr3', 'off', 'gt' ] as const;
+export const AA_MODES = [ 'taa', 'msaa', 'fsr3', 'off', 'gt' ] as const;
 export type AAMode = typeof AA_MODES[ number ];
 /** Where the app's mode came from: the URL (`aa` or its `msaa` alias), the tier's setting, or neither. */
 export type AASource = 'url' | 'test' | 'tier' | 'default';
@@ -52,7 +57,7 @@ export interface AAPlan {
 	// whether the frame is resolved against a history (jitter, motion vectors, the resolve)
 	temporal: boolean;
 	// how a render below the canvas reaches it
-	upscale: 'fsr1' | 'taau' | 'fsr3' | 'none';
+	upscale: 'fsr1' | 'taa' | 'fsr3' | 'none';
 }
 
 export function isAAMode( value: unknown ): value is AAMode {
@@ -108,13 +113,13 @@ export function aaPlan( requested: AAMode ): AAPlan {
 		mode = 'msaa';
 
 	}
-	const temporal = mode === 'taa' || mode === 'taau' || mode === 'fsr3' || mode === 'gt';
+	const temporal = mode === 'taa' || mode === 'fsr3' || mode === 'gt';
 	return {
 		mode,
 		sceneSamples: mode === 'msaa' ? 4 : 1,
 		temporal,
 		// (the ground truth renders at the canvas's resolution: nothing to upscale)
-		upscale: mode === 'taau' ? 'taau' : mode === 'fsr3' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
+		upscale: mode === 'taa' ? 'taa' : mode === 'fsr3' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
 	};
 
 }
@@ -136,7 +141,7 @@ export const FSR3: boolean = AA_MODE === 'fsr3';
  * FSR 3 resolves); `taaResolve=off` (debug builds) shows the jittered frame as it is. */
 export const RESOLVE: boolean = TEMPORAL && ! FSR3 && ! ( ( import.meta.env.DEV || params.has( 'debug' ) ) && params.get( 'taaResolve' ) === 'off' );
 /** Whether the rain's streaks and the storm's spray draw after the resolve, at the canvas's
- * resolution and unjittered (post/AfterResolve.ts): under taa and taau. The ground truth keeps them
+ * resolution and unjittered (post/AfterResolve.ts): under taa. The ground truth keeps them
  * before its resolve, so its box filter over the jitters is the supersampled image they are measured
  * against. */
 export const AFTER_RESOLVE: boolean = RESOLVE && AA_MODE !== 'gt';
@@ -145,15 +150,14 @@ export const SCENE_SAMPLES: SceneSampleCount = AA_PLAN.sceneSamples;
 // (one sample has no coverage to give, so the pipeline would ignore alpha and draw them solid).
 export const ALPHA_TO_COVERAGE: boolean = SCENE_SAMPLES === 4;
 
-/** The temporal resolve's sharpening for a mode, in RCAS's stops (0 the strongest, 2 none): TAA's
- * own, TAAU's eased from its 1:1 value to its 2:1 value as the upscale `ratio` (canvas over render,
- * per axis) goes from 1 to 2. The ground truth is not sharpened (2: none). */
+/** The temporal resolve's sharpening for a mode, in RCAS's stops (0 the strongest, 2 none): eased
+ * from its 1:1 value to its 2:1 value as the upscale `ratio` (canvas over render, per axis) goes
+ * from 1 to 2. The ground truth is not sharpened (2: none). */
 export function temporalSharpness( settings: TemporalSettings, mode: AAMode, ratio: number ): number {
 
 	const s = settings.sharpness;
 	if ( mode === 'gt' ) return 2;
-	if ( mode !== 'taau' ) return s.taa;
 	const t = Math.min( Math.max( ratio - 1, 0 ), 1 );
-	return s.taau[ 0 ] + ( s.taau[ 1 ] - s.taau[ 0 ] ) * t;
+	return s[ 0 ] + ( s[ 1 ] - s[ 0 ] ) * t;
 
 }

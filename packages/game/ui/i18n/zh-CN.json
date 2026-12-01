@@ -230,8 +230,7 @@
 			},
 			"resolution": {
 				"name": "分辨率",
-				"cost": "渲染的像素数，低于屏幕时放大到屏幕；开销随像素数增减",
-				"auto": "自动",
+				"cost": "画面输出的大小；低于屏幕时放大到屏幕",
 				"size": "{{width}} × {{height}}",
 				"native": "原生 {{width}} × {{height}}"
 			},
@@ -243,11 +242,28 @@
 			},
 			"aa": {
 				"name": "抗锯齿",
-				"cost": "MSAA 最清晰；时间性方案更省，动态时略糊",
-				"msaa": "MSAA 4×",
+				"cost": "TAA 动态最稳；MSAA 静止时最清晰；FSR 为 AMD 的方案，开销最大",
 				"taa": "TAA",
-				"taau": "TAAU",
-				"fsr3": "FSR 3"
+				"msaa": "MSAA",
+				"fsr3": "FSR"
+			},
+			"upscale": {
+				"name": "超分",
+				"cost": "以较低的分辨率渲染，再放大；档位越低越省",
+				"auto": "自动",
+				"off": "关",
+				"quality": "质量",
+				"balanced": "平衡",
+				"performance": "性能",
+				"ultra": "超级性能"
+			},
+			"sharpening": {
+				"name": "锐化",
+				"cost": "输出画面的锐度；不影响开销",
+				"off": "关",
+				"low": "低",
+				"medium": "中",
+				"high": "高"
 			},
 			"frameRate": {
 				"name": "帧率上限",
@@ -264,7 +280,13 @@
 			},
 			"meadowShadows": {
 				"name": "草地阴影",
-				"cost": "草叶彼此投下的细影；关闭时环境光遮蔽也随之关闭",
+				"cost": "草叶彼此投下的细影；关闭时接触阴影与环境光遮蔽也随之关闭",
+				"on": "开",
+				"off": "关"
+			},
+			"contactShadows": {
+				"name": "接触阴影",
+				"cost": "竹根、石缝与地面相接处的细影；依赖草地阴影",
 				"on": "开",
 				"off": "关"
 			},
@@ -277,6 +299,20 @@
 			"clouds": {
 				"name": "云",
 				"cost": "云的细节与刷新",
+				"high": "高",
+				"medium": "中",
+				"low": "低"
+			},
+			"haze": {
+				"name": "体积雾",
+				"cost": "雾气与光束的细节",
+				"high": "高",
+				"medium": "中",
+				"low": "低"
+			},
+			"reflections": {
+				"name": "水面反射",
+				"cost": "海面倒影的清晰度",
 				"high": "高",
 				"medium": "中",
 				"low": "低"

@@ -2,9 +2,9 @@
 //
 // The app's side of the game's graphics menu (game/front/Front.ts `GraphicsControl`): it holds the
 // player's choice (GraphicsSettings.ts: the stored record, or this load's tier's preset), stores
-// every change, applies a live option at once through the render pipeline's own setters (the render
-// resolution and dynamic resolution through the frame's sizing, `setResolution`; the frame-rate cap
-// through the pacer, `setRate`; the clouds and the sky's refresh through `applySkyQuality`, with the
+// every change, applies a live option at once through the render pipeline's own setters (the
+// resolution, the upscaling and the dynamic resolution through the frame's sizing, `setResolution`; the frame-rate cap
+// through the pacer, `setRate`; the clouds and the sharpening through `applySkyQuality`, with the
 // profile's other runtime settings as this load built them) and tells the menu which reload
 // options differ from what this load built. A reload saves the game first, says where the next load
 // opens (session storage, read once by main.ts) and reloads the same address: the stored record
@@ -41,11 +41,12 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 	const applyLive = ( id: string, choice: string ) => {
 
 		const values = choiceValues( id, choice );
-		if ( id === 'resolution' || id === 'dynamic' ) {
+		if ( id === 'resolution' || id === 'upscale' || id === 'dynamic' ) {
 
 			const rows = Number( choiceValues( 'resolution', record.options.resolution )[ 'render.dynamic.rows' ] ?? 0 );
+			const upscale = Number( choiceValues( 'upscale', record.options.upscale )[ 'render.dynamic.upscale' ] ?? 0 );
 			const pinned = Boolean( choiceValues( 'dynamic', record.options.dynamic )[ 'render.dynamic.pinned' ] ?? false );
-			frame.sizing.setResolution( { rows, pinned } );
+			frame.sizing.setResolution( { rows, upscale, pinned } );
 
 		} else if ( id === 'frameRate' ) {
 

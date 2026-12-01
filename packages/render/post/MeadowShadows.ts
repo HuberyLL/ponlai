@@ -47,8 +47,9 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // resolve, at half resolution into a target of their own, which the ambient occlusion reads too (GTAO.ts); without `SS_SHADOW` the resolve
 // leaves them out and the shadow sees the vegetation's depth alone.
 // It is a function of the frame's depth alone: no noise, so a paused frame is bit-identical.
-// At 4x outside the temporal modes (the prepass draws the coverage there; the temporal modes keep
-// it in the opaque pass); off with `flags=meadowShadows:false` at load.
+// At 4x and under the temporal modes, whose prepass tests the copies' alpha at one sample
+// (vegetation/Coverage.ts) and whose passes read the jittered projection; off with
+// `flags=meadowShadows:false` at load. (The plain single-sampled mode, aa=off, has neither.)
 //
 // Over the whole scene (`SS_SHADOW`): the resolve takes the nearer of the vegetation's depth and
 // the opaque scene's (post/OpaquePrepass.ts, its half-resolution copies' distance along the view,
@@ -79,9 +80,9 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // alone); at run time
 // `flags.ssShadow = false` keeps the opaque depth out of the resolve and the receivers read 1, so
 // tools/render/profile-frame.mjs --toggle "s.flags.ssShadow = on" times it.
-// The tier's `meadowShadows` (Quality.ts) builds them, `flags=meadowShadows:false|true` over it.
-export const MEADOW_SHADOWS = SCENE_SAMPLES === 4 && ! TEMPORAL && ( debugFlags.meadowShadows === undefined ? qualityProfile( loadTier() ).meadowShadows : debugFlags.meadowShadows !== false );
-export const SS_SHADOW = MEADOW_SHADOWS && debugFlags.ssShadow !== false;
+// The tier's `meadowShadows` (Quality.ts) builds them, its `contactShadows` over the whole scene, `flags=meadowShadows:false|true` over it.
+export const MEADOW_SHADOWS = ( SCENE_SAMPLES === 4 || TEMPORAL ) && ( debugFlags.meadowShadows === undefined ? qualityProfile( loadTier() ).meadowShadows : debugFlags.meadowShadows !== false );
+export const SS_SHADOW = MEADOW_SHADOWS && ( debugFlags.ssShadow === undefined ? qualityProfile( loadTier() ).contactShadows : debugFlags.ssShadow !== false );
 
 // The march: STEPS lookups over REACH (m) toward the light. Step j occludes by
 // c_j = saturate( ( D_j K / z )^2 ) / STEPS, D_j how far the depth there lies in front of the ray
@@ -248,7 +249,8 @@ export function meadowDepthMaterial( depth: THREE.Texture, size: V2, projInv: M4
 
 		const coord = screenCoordinate.xy;
 		const at = ( i: number ) => textureLoad( ms, ivec2( coord ), int( i ) ) as unknown as F;
-		const d = min( min( at( 0 ), at( 1 ) ), min( at( 2 ), at( 3 ) ) ).toVar();
+		// (single-sampled, the third argument would read a mip level: sample 0 alone)
+		const d = ( SCENE_SAMPLES === 4 ? min( min( at( 0 ), at( 1 ) ), min( at( 2 ), at( 3 ) ) ) : at( 0 ) ).toVar();
 		const z = float( - 1e5 ).toVar();
 		const thick = float( THICK ).toVar();
 		If( d.lessThan( 0.999999 ), () => {
