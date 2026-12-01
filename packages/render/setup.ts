@@ -10,7 +10,7 @@
 // these are not in render/index.ts.
 export { ACTIVE_QUALITY, DEFAULT_QUALITY, QUALITY, QUALITY_TIERS, isQualityTier } from './Quality.ts';
 export type { QualityTier, QualityProfile } from './Quality.ts';
-export { GRAPHICS_OPTIONS, GRAPHICS_VERSION, choiceValues, presetRecord, readGraphicsRecord, resolveGraphics, withChoice } from './GraphicsOptions.ts';
+export { GRAPHICS_OPTIONS, GRAPHICS_VERSION, choiceValues, presetRecord, readGraphicsRecord, resolveGraphics, withChoice, withPreset } from './GraphicsOptions.ts';
 export type { GraphicsOption, GraphicsRecord } from './GraphicsOptions.ts';
 export { installSettings, mergeSettings, numberSetting, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
 export type { SettingName, SettingsQuery, SettingsTable } from './Settings.ts';

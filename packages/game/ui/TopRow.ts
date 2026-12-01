@@ -1,5 +1,6 @@
 import { uprightStroke } from './Brush.ts';
 import { dayName } from './data/record.ts';
+import { clockWords } from './clock.ts';
 import { attr, el, flag, iconButton, svgEl, text } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { PALETTE } from './Palette.ts';
@@ -11,7 +12,7 @@ import type { UiShared } from './Shared.ts';
 // The top row: the day and time, pause and play, the weather, the resources and the record.
 //
 // The top row (docs/design/ui.md, Top row): at the left the day in calligraphy and the time in the brush
-// numerals (08:00, the game's clock: telling time in 时辰 is not decided), pause and play (the
+// numerals (08:00, the game's clock, or the 12-hour one by the settings; telling time in 时辰 is not decided), pause and play (the
 // game runs at one speed; the current one 缟, the other 苍) and the weather with its forecast (Forecast.ts); at the
 // right the island's resources (ResourceRow.ts) and the record's scroll (沧海录), split by brush
 // strokes. They act through Game.setPaused, the scroll opens the record (Record.ts).
@@ -40,6 +41,7 @@ export class TopRow {
 	private readonly shared: UiShared;
 	private readonly day: HTMLElement;
 	private readonly clock: HTMLElement;
+	private readonly half: HTMLElement;
 	private readonly clockButtons: HTMLButtonElement[] = [];
 	private readonly forecast: Forecast;
 	private readonly stock: ResourceRow;
@@ -53,6 +55,7 @@ export class TopRow {
 		const when = el( 'div', 'pl-when', top );
 		this.day = el( 'div', 'pl-day pl-title pl-xb', when );
 		this.clock = el( 'div', 'pl-clock pl-num big pl-xb', when, '08:00' );
+		this.half = el( 'div', 'pl-half pl-mist', when );
 		divider( 'pl-divider pl-sh', top, 11 );
 		const buttons = el( 'div', 'pl-run', top );
 		buttons.setAttribute( 'role', 'group' );
@@ -86,7 +89,9 @@ export class TopRow {
 		const minutes = Math.floor( seconds / 60 ) % ( 24 * 60 );
 		const day = Math.floor( seconds / 86400 ) + 1;
 		if ( day !== this.dayShown ) text( this.day, dayName( this.dayShown = day ) );
-		text( this.clock, `${ String( Math.floor( minutes / 60 ) ).padStart( 2, '0' ) }:${ String( minutes % 60 ).padStart( 2, '0' ) }` );
+		const words = clockWords( Math.floor( minutes / 60 ), minutes % 60, game.settings.choice( 'clock' ) );
+		text( this.clock, words.digits );
+		text( this.half, words.half );
 		for ( let i = 0; i < CLOCK.length; i ++ ) {
 
 			const current = sim.paused === CLOCK[ i ].paused;

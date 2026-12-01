@@ -8,14 +8,19 @@
 // profile's other runtime settings as this load built them) and tells the menu which reload
 // options differ from what this load built. A reload saves the game first, says where the next load
 // opens (session storage, read once by main.ts) and reloads the same address: the stored record
-// is read again as the page loads (PageSettings.ts). The display mode is the Fullscreen API's.
+// is read again as the page loads (PageSettings.ts); discarding them puts back what this load
+// built. Detecting the settings again forgets the stored record and the remembered measurement, and
+// the next load measures the GPU as a first visit does (QualityDetect.ts). The display mode is the
+// Fullscreen API's; in full screen Esc stays the game's where the browser can hold it (the Keyboard
+// Lock API), and held down it leaves.
 //
 // Under a page that does not keep the player's settings (an automated browser, `graphicsStore=off`)
 // the choices still apply on the page but are not stored.
-import { GRAPHICS_OPTIONS, choiceValues, presetRecord, withChoice, type GraphicsRecord, type QualityProfile, type QualityTier } from '../packages/render/setup.ts';
+import { DEFAULT_QUALITY, GRAPHICS_OPTIONS, choiceValues, presetRecord, withChoice, withPreset, type GraphicsRecord, type QualityProfile, type QualityTier } from '../packages/render/setup.ts';
 import type { RenderParts, SceneFrame } from '../packages/render/index.ts';
 import type { Game, GraphicsControl } from '../packages/game/index.ts';
-import { saveGraphics } from './GraphicsSettings.ts';
+import { STORAGE_KEY, saveGraphics } from './GraphicsSettings.ts';
+import { forgetQuality } from './QualityDetect.ts';
 import { pageStore, reloadWith } from './PageSettings.ts';
 
 /** Where the load after a reload for a setting opens (main.ts reads it once). */
@@ -75,7 +80,33 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		options: GRAPHICS_OPTIONS,
 		get record() { return record; },
 		set( id, choice ) { change( withChoice( record, id, choice ) ); },
-		setPreset( tier: QualityTier ) { change( { ...presetRecord( tier ), options: { ...presetRecord( tier ).options, fps: record.options.fps } } ); },
+		setPreset( tier: QualityTier ) { change( withPreset( record, tier ) ); },
+		reset( page ) {
+
+			if ( page === 'graphics' ) return change( withPreset( record, DEFAULT_QUALITY ) );
+			const { options } = presetRecord( DEFAULT_QUALITY );
+			for ( const o of GRAPHICS_OPTIONS ) if ( o.group === 'display' ) change( withChoice( record, o.id, options[ o.id ] ) );
+
+		},
+		discard() {
+
+			// (another preset changes reload settings no option names: it goes back as a whole)
+			const whole = record.base !== loaded.base;
+			const kept = GRAPHICS_OPTIONS.filter( ( o ) => o.group === 'display' || ( ! whole && o.applies === 'live' ) ).map( ( o ) => [ o.id, record.options[ o.id ] ] );
+			change( withChoice( { ...loaded, options: { ...loaded.options, ...Object.fromEntries( kept ) } }, 'aa', loaded.options.aa ) );
+
+		},
+		detect( into ) {
+
+			if ( stores ) {
+
+				forgetQuality();
+				try { pageStore?.removeItem( STORAGE_KEY ); } catch { /* storage refused: nothing is stored */ }
+
+			}
+			this.reload( into );
+
+		},
 		pending() {
 
 			// a preset of another tier than the one built changes reload settings no option names (the
@@ -98,18 +129,29 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		fullscreen: () => document.fullscreenElement !== null,
 		setFullscreen( on ) {
 
-			if ( on && ! document.fullscreenElement ) void document.documentElement.requestFullscreen?.().catch( () => {} );
+			const keyboard = ( navigator as unknown as { keyboard?: { lock?( codes: string[] ): Promise<void> } } ).keyboard;
+			if ( on && ! document.fullscreenElement ) void document.documentElement.requestFullscreen?.().then( () => keyboard?.lock?.( [ 'Escape' ] ) ).catch( () => {} );
 			else if ( ! on && document.fullscreenElement ) void document.exitFullscreen().catch( () => {} );
 
 		},
 		// the frames the loop rendered (the pacer's skipped refreshes are not frames), from the frame's
-		// own intervals
-		fps() {
+		// own intervals over the last two seconds or so; the GPU's time where the dynamic resolution
+		// reads it
+		stats() {
 
-			const times = frame.frameTimes;
-			if ( times.length < 2 ) return 0;
-			const mean = times.reduce( ( a, b ) => a + b, 0 ) / times.length;
-			return mean > 0 ? 1000 / mean : 0;
+			const times = [ ...frame.frameTimes ].sort( ( a, b ) => a - b );
+			const mean = times.reduce( ( a, b ) => a + b, 0 ) / Math.max( times.length, 1 );
+			const slow = times[ Math.ceil( times.length * 0.99 ) - 1 ] ?? 0;
+			const gpu = [ ...frame.dynamicResolution?.observed ?? [] ].sort( ( a, b ) => a - b );
+			const { canvasSize, renderScale } = frame.sizing, native = renderScale === render.renderer.getPixelRatio();
+			return {
+				fps: mean > 0 ? 1000 / mean : 0,
+				low: slow > 0 ? 1000 / slow : 0,
+				ms: mean,
+				gpuMs: gpu.length ? gpu[ gpu.length >> 1 ] : null,
+				width: native ? canvasSize.x : Math.floor( innerWidth * renderScale ),
+				height: native ? canvasSize.y : Math.floor( innerHeight * renderScale ),
+			};
 
 		},
 	};

@@ -470,6 +470,7 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		sky.setEnvironmentCadence( q.environmentEvery );
 		render.rain?.setQuality( q.rainDrops );
 		setSharpening( q.sharpening );
+		render.pipeline?.setEffects( q.effects );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
@@ -496,7 +497,7 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	const sun = new THREE.DirectionalLight( 0xffffff, 1 );
 	render.sun = sun;
 	sun.castShadow = true;
-	sun.shadow.mapSize.set( 2048, 2048 );
+	sun.shadow.mapSize.set( quality.sunShadowMap, quality.sunShadowMap );
 	// The map is fitted to the island's casters once the world exists, and redrawn in small steps of
 	// the key light with a cross-fade (SunShadow). Its bias, 1 cm along the light ray, follows each
 	// fit's depth range; receiver-plane correction in the shared filter keeps contacts sharp without
@@ -808,6 +809,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	} );
 	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale );
 	render.pipeline = pipeline;
+	pipeline.setEffects( quality.effects );
 	// the sun's light in the sea's mirror, sharing the scene's shadow map (ocean/SeaMirror.ts)
 	pipeline.seaMirror.key = render.sun;
 	// the pipeline's scene passes by their typed names, for what registers a draw for later

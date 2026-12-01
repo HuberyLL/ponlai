@@ -24,7 +24,7 @@ import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoP
 import { TemporalAA, type TemporalFrame } from './TemporalAA.ts';
 import { Settled, type SettleFrame } from './Settled.ts';
 import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
-import { QUALITY, type TemporalSettings } from '../Quality.ts';
+import { QUALITY, type QualityProfile, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph, type ResourceHandle, type SizeClass } from './graph/FrameGraph.ts';
 import type { Sky } from '../sky/Sky.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
@@ -499,11 +499,35 @@ export class Pipeline {
 		keyView: uniform( new THREE.Vector3( 0, 1, 0 ) ),
 		// 1 where the display pass adds the dither (drawn at the canvas's size, not upscaled after)
 		ditherOn: uniform( 1 ),
+		// the player's brightness: the exponent on the canvas's display values (1 the image as graded)
+		gamma: uniform( 1 ),
 		// 1 while the after pass draws (AfterResolve.ts): else its overlay holds an earlier frame's;
 		// and while the rain's layer pass runs
 		afterOn: uniform( 0 ), layerOn: uniform( 0 ),
 	};
 
+
+	// the lens's effects the player's options leave on (Quality.ts `effects`)
+	private effects: QualityProfile[ 'effects' ] = { bloom: true, flare: true, vignette: true };
+
+	/** Turns the lens's effects on or off on a running page: the bloom's passes are skipped and its
+	 * strength is 0, the flare joins the bloom with a weight of 0, the vignette's strength is 0. */
+	setEffects( effects: QualityProfile[ 'effects' ] ): void {
+
+		this.effects = { ...effects };
+		this.bloom.on = effects.bloom;
+		this.shafts.flareOn = effects.flare;
+
+	}
+
+	/** The player's brightness: the exponent on the canvas's display values (1 the image as graded,
+	 * below 1 brighter). It is a calibration of the display, after the grade, the meter and the
+	 * temporal resolve, so nothing in the scene depends on it. */
+	setGamma( exponent: number ): void {
+
+		this.u.gamma.value = exponent;
+
+	}
 
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
 	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts. */
@@ -1013,7 +1037,7 @@ export class Pipeline {
 		// may force (`duskForce`)
 		const night = duskForce( 'displayNight', S.night ), exposureNight = duskForce( 'exposureNight', S.exposureNight );
 		u.tone.value = S.tone; u.night.value = night; u.lut.value = S.lut;
-		u.vignette.value = S.vignette;
+		u.vignette.value = this.effects.vignette ? S.vignette : 0;
 		u.ditherOn.value = this.upscaling ? 0 : 1;
 		// the clouded day's share: the cloudy and overcast skies' (DayKeys.ts `cloudy`)
 		const cloud = cloudedShare( S.skyMix );
@@ -1032,7 +1056,7 @@ export class Pipeline {
 		mu.snap.value = reset ? 1 : 0;
 		mu.dt.value = reset ? 0 : dt;
 		mu.up.value = ex.adaptUp; mu.down.value = ex.adaptDown;
-		u.bloom.value = S.bloom * ( 1 + S.tone * 0.5 ) * ( 1 + night * NIGHT.bloom );
+		u.bloom.value = this.effects.bloom === false ? 0 : S.bloom * ( 1 + S.tone * 0.5 ) * ( 1 + night * NIGHT.bloom );
 		const D = this.look;
 		const shade = keyed( D.shadowContrast, this.sky.elevation, night, this.shade, cloud );
 		u.shadePivot.value = 0.18 * 2 ** shade.pivot; u.shadeSlope.value = shade.slope;

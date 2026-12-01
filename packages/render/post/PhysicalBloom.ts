@@ -105,6 +105,8 @@ export class PhysicalBloom {
 	private readonly up: ResourceHandle[];
 	private readonly quads: { sky: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[] };
 
+	/** Whether the passes run (off, their reader's strength is 0: Pipeline.ts `setEffects`). */
+	on = true;
 	readonly uniforms: ReturnType<typeof bloomUniforms>;
 	private readonly keyedValues: BloomKey;
 
@@ -237,16 +239,18 @@ export class PhysicalBloom {
 	/** Adds the passes to `graph`: the sky's mask (its reads of `isSky` declared by `skyReads`),
 	 * the downsamples (the first one's reads of the input declared by `reads`, its reads of `extra`
 	 * by `extraReads`), then the upsamples. Returns the result's version (the last upsample's), for
-	 * the reader to declare. */
+	 * the reader to declare (optionally: they are skipped while the bloom is off, `on`, and its strength
+	 * is then 0). */
 	passes<Frame>( graph: FrameGraph<Frame>, label: string, reads: ( b: PassBuilder ) => void, skyReads: ( b: PassBuilder ) => void, extraReads?: ( b: PassBuilder ) => void ): ResourceHandle {
 
 		const down = [ ...this.down ], up = [ ...this.up ], q = this.quads;
 		let sky = this.sky;
+		const when = () => this.on, whenLabel = 'bloom on';
 		graph.addPass( 'bloomSky', 'quad', ( b ) => {
 
 			skyReads( b );
 			sky = b.write( sky );
-			return { label, quad: q.sky };
+			return { label, when, whenLabel, quad: q.sky };
 
 		} );
 		for ( let i = 0; i < LEVELS; i ++ ) {
@@ -256,12 +260,12 @@ export class PhysicalBloom {
 				if ( i === 0 ) {
 
 					reads( b );
-					b.read( sky );
+					b.readOptional( sky );
 					if ( extraReads ) extraReads( b );
 
-				} else b.read( down[ i - 1 ] );
+				} else b.readOptional( down[ i - 1 ] );
 				down[ i ] = b.write( down[ i ] );
-				return { label, quad: q.down[ i ] };
+				return { label, when, whenLabel, quad: q.down[ i ] };
 
 			} );
 
@@ -270,10 +274,10 @@ export class PhysicalBloom {
 
 			graph.addPass( `bloomUp${ i }`, 'quad', ( b ) => {
 
-				b.read( i === LEVELS - 2 ? down[ LEVELS - 1 ] : up[ i + 1 ] );
-				b.read( down[ i ] );
+				b.readOptional( i === LEVELS - 2 ? down[ LEVELS - 1 ] : up[ i + 1 ] );
+				b.readOptional( down[ i ] );
 				up[ i ] = b.write( up[ i ] );
-				return { label, quad: q.up[ i ] };
+				return { label, when, whenLabel, quad: q.up[ i ] };
 
 			} );
 

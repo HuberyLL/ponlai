@@ -667,6 +667,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
+			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );
 
 		},

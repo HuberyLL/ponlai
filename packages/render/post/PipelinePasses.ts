@@ -251,7 +251,7 @@ export function declarePasses( p: Pipeline ): void {
 
 		if ( hdr ) readHdr( b );
 		else compositeReads( b );
-		b.read( bloomResult );
+		b.readOptional( bloomResult );
 		sharp = b.write( sharp );
 		return { label: hdr ? 'sharp (composite + blooms)' : 'composite (air, fog, veil)', quad: sharpQuad };
 

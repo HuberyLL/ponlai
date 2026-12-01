@@ -102,6 +102,8 @@ export class LightShafts {
 	private readonly fogVisibility = uniform( 1 );
 	private readonly projectionInverse = uniform( new THREE.Matrix4() );
 	private readonly cameraWorld = uniform( new THREE.Matrix4() );
+	/** Whether the flare joins the bloom (the player's option; off, its share in the frame is 0). */
+	flareOn = true;
 	private readonly clip = new THREE.Vector4();
 	// the two half-resolution passes (the open sky near the sun, the rays marched over it), their
 	// targets the frame graph's (see `passes`)
@@ -339,7 +341,7 @@ export class LightShafts {
 		// the disk's share inside the frame, per axis: its radius in NDC from the projection's scale
 		const e = projection.elements;
 		const share = ( p: number, r: number ) => THREE.MathUtils.clamp( ( 1 - Math.abs( p ) + r ) / ( 2 * r ), 0, 1 );
-		this.onScreen.value = bodyForward ? share( bx, radius * e[ 0 ] ) * share( by, radius * e[ 5 ] ) * bodySetting : 0;
+		this.onScreen.value = bodyForward && this.flareOn ? share( bx, radius * e[ 0 ] ) * share( by, radius * e[ 5 ] ) * bodySetting : 0;
 		const elevation = THREE.MathUtils.radToDeg( Math.asin( THREE.MathUtils.clamp( body.y, - 1, 1 ) ) );
 		this.glow.value = THREE.MathUtils.lerp( GLOW.low, GLOW.high, THREE.MathUtils.smoothstep( elevation, GLOW.from, GLOW.to ) ) * ( moon ? MOON_FLARE.gain() : 1 );
 		const t = Math.tan( radius );

@@ -43,6 +43,12 @@ Most counters in the diagnostics are rebuilt every 30 frames. Read live counters
 - R, or 1, 2 and 3, jump to the island, horizon and sky views.
 - F toggles a corner readout of the frame cadence.
 
+The game's page takes H, F, 2 and 3 only as a debug page (the dev server, `debug` or `profile`). Its
+other keys are the player's to bind in the settings menu, with these standard keys
+(`packages/game/settings/PlayerSettings.ts`): Space pauses, R returns to the island view, B opens
+the build bar, / searches it, Enter speaks, J opens the record, and the island camera's keys are
+those below.
+
 ## The island camera
 
 The island camera starts at the island view's pose. The land's centre is in the middle of the
@@ -65,6 +71,10 @@ The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 - W, A, S, D or the arrow keys pan, Q and E turn, T and G tilt (from straight down to 8 degrees
   above the horizon), + and - zoom, and Shift makes all of them faster.
 - R returns to the island view's pose.
+
+In the game these are the standard values. The settings menu changes the speeds, the directions, the
+drag's buttons, what the wheel does and the keys, and can turn on moving at the screen's edge
+(`app/PlayerControl.ts`).
 
 The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
 pull it past that area, it moves on against a growing resistance (at most 10 m farther) and springs

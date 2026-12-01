@@ -42,13 +42,16 @@
 // output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
 // `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
 // `frameRate` (FramePacer), `ao` (post/GTAO.ts, read there as it loads), `meadowShadows`
-// (post/MeadowShadows.ts, as it loads), `aa` (the anti-aliasing
+// (post/MeadowShadows.ts, as it loads), `sunShadowMap` (RenderStages.ts `createLight`),
+// `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
+// grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
 // mode as they load), `taa` (the temporal resolve's settings, TemporalAA.ts) and `render`
 // (RenderScale.ts). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
-// `angleGate`, and the rain's drop count. Every default in the modules themselves is high's.
+// `angleGate`, the rain's drop count, the lens effects (`Pipeline.setEffects`) and whether leaves
+// fall (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
 // This module imports types only, so the CPU-only tools can read the table under plain node.
@@ -201,6 +204,18 @@ export interface QualityProfile {
 	// opaque depth prepass); built only with them; `flags=ssShadow` overrides it
 	// read by: post/MeadowShadows.ts as it loads (`SS_SHADOW`)
 	contactShadows: boolean;
+	// the side of the sun's shadow map in texels: the shadows' penumbra is measured in texels, so a
+	// larger map draws sharper ones
+	// read by: RenderStages.ts createLight (the sun's `shadow.mapSize`)
+	sunShadowMap: number;
+	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
+	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
+	// read by: materials/TextureFiltering.ts as it loads (`surfaceAnisotropy`)
+	textureFiltering: number;
+	// the meadow's blades per square metre over its own density (1 the look's; `flags=grassDensity`
+	// overrides it)
+	// read by: the island's world/Grass.ts as it loads
+	grassDensity: number;
 	// the rain veil's shells and the sea's ripple layers
 	// read by: RenderStages.ts createSeaAndPipeline (`setRainShading`: weather/Rain.ts, ocean/Water.ts)
 	rainShading: { veilShells: number; rippleLayers: number };
@@ -238,6 +253,13 @@ export interface QualityProfile {
 	refractedSun: { interval: number; angleGate: number };
 	// applied to: weather/Rain.ts `setQuality` (the drops drawn)
 	rainDrops: number;
+	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
+	// bloom) and the vignette
+	// applied to: post/Pipeline.ts `setEffects`
+	effects: { bloom: boolean; flare: boolean; vignette: boolean };
+	// whether leaves fall from the bamboo
+	// read by: the app's frame, each frame (the island's FallingLeaves.ts `enabled`)
+	fallingLeaves: boolean;
 
 }
 
@@ -245,7 +267,7 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening' ] as const;
 
 const TAA: TemporalSettings = {
 	framesStill: 24, framesStillWater: 12, framesMoving: 5, speedFull: 16, gammaStill: 1.25, gammaMove: 0.75,
@@ -268,6 +290,9 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		ao: true,
 		meadowShadows: true,
 		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
@@ -280,6 +305,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 1,
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		rainDrops: 49152,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 	// Medium and low: each a coherent set chosen from a sweep of every setting against high at 4K
 	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
@@ -298,6 +325,9 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		ao: false,
 		meadowShadows: true,
 		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -310,6 +340,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 2,
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
 		rainDrops: 32768,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 	low: {
 		aa: 'taa',
@@ -324,6 +356,9 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		// 1.2 ms over the ambient occlusion's)
 		meadowShadows: false,
 		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its
@@ -339,6 +374,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 2,
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
 		rainDrops: 16384,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 };
 

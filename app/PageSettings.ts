@@ -58,9 +58,10 @@ const measures = ! address.has( 'quality' ) && ! STORED_GRAPHICS && ( navigator.
 const adapter = measures ? await adapterName() : '';
 export const QUALITY_CHOICE: QualityChoice = chooseQuality( query, STORED_GRAPHICS?.base ?? null, adapter, navigator.webdriver === true );
 installSettings( query, QUALITY_CHOICE.tier );
-const debugPage = import.meta.env.DEV || query.has( 'debug' ) || query.has( 'profile' );
+/** Whether this is a debug page: the dev server's, or one asked for (`debug`, `profile`). */
+export const DEBUG_PAGE: boolean = import.meta.env.DEV || query.has( 'debug' ) || query.has( 'profile' );
 /** The look this load draws with, which the app (main.ts) hands to the render pipeline's stages. */
-export const PAGE_LOOK: Look = debugPage && query.get( 'renderLook' ) === 'neutral' ? NEUTRAL_LOOK : ISLAND_LOOK;
+export const PAGE_LOOK: Look = DEBUG_PAGE && query.get( 'renderLook' ) === 'neutral' ? NEUTRAL_LOOK : ISLAND_LOOK;
 
 /** Reloads the page with options set (a string; '' names one bare) or removed (null), in order. */
 export function reloadWith( changes: Partial<Record<PageSettingName, string | null>> ): void {

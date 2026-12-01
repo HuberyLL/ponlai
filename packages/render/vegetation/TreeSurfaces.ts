@@ -6,6 +6,7 @@ import {
 import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
 import { pnoise, hash22 } from '../materials/ProceduralTextures.ts';
 import { selectEach } from '../materials/Select.ts';
+import { surfaceAnisotropy } from '../materials/TextureFiltering.ts';
 import type { Shared } from '../shared.ts';
 import { branchBend, leafFlutter, mainBend, sprayBend } from './Deform.ts';
 import { rootHash } from '../weather/Wind.ts';
@@ -106,7 +107,7 @@ export function bakeBarkMaps( renderer: THREE.WebGPURenderer, bark: BarkBake, si
 		const rt = new THREE.RenderTarget( size, size, {
 			type: THREE.UnsignedByteType, generateMipmaps: true,
 			minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
-			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: 8,
+			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: surfaceAnisotropy( 8 ),
 		} );
 		rt.texture.name = name;
 		return rt;
@@ -282,7 +283,7 @@ export class LeafPainter {
 		const map = new THREE.CanvasTexture( this.colour.canvas );
 		map.colorSpace = THREE.SRGBColorSpace;
 		map.minFilter = THREE.LinearMipmapLinearFilter;
-		map.anisotropy = 4;
+		map.anisotropy = surfaceAnisotropy( 4 );
 		map.name = name;
 		const coverage = this.shape.getImageData( 0, 0, size, size ).data;
 		const alpha = new Float32Array( size * size );

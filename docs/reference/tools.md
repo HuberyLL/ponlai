@@ -143,6 +143,7 @@ give: automation, A/B statistics and our own pass names.
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | The game's simulation, save, growth, session and rules' structure | `tools/game/verify-game.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
+| The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)

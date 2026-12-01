@@ -1,6 +1,5 @@
 import type { WeatherName } from '../../render/index.ts';
 import type { RecordEntry } from '../Chronicle.ts';
-import { clockText } from '../sim/clock.ts';
 import type { EntityId } from '../sim/types.ts';
 import { cubic, lensFrame, stroke, uprightStroke } from './Brush.ts';
 import type { Point } from './Brush.ts';
@@ -10,6 +9,7 @@ import { LANDINGS, dayName, recordKind } from './data/record.ts';
 import type { RecordNames } from './data/record.ts';
 import { WEATHER_KINDS, weatherKind } from './data/weather.ts';
 import type { WeatherKind } from './data/weather.ts';
+import { clockWords } from './clock.ts';
 import { attr, css, el, flag, iconButton, svgEl, text } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { t } from './i18n/i18n.ts';
@@ -351,7 +351,8 @@ export class Record {
 
 			const kind = recordKind( e.kind );
 			const row = el( 'div', 'entry', box );
-			el( 'span', 't pl-num', row, clockText( record.timeOf( e.tick ) ) );
+			const time = record.timeOf( e.tick ), words = clockWords( time.hour, time.minute, this.shared.game.settings.choice( 'clock' ) );
+			el( 'span', 't pl-num', row, `${ words.half ? `${ words.half } ` : '' }${ words.digits }` );
 			if ( kind.words ) {
 
 				const to = e.to === 'all' ? t( 'record.toAll' ) : Array.isArray( e.to ) ? t( 'record.toSome', { names: e.to.map( this.naming.person ).join( t( 'list.and' ) ) } ) : '';

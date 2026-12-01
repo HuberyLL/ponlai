@@ -114,6 +114,8 @@ export interface PassDecl {
 	readonly storage: WriteDecl[];
 	depth: DepthDecl | null;
 	conditional: boolean;
+	/** the `when` predicate: passes declared with the same function run together */
+	condition: unknown;
 	whenLabel: string | null;
 	jittered: boolean;
 	neverCull: boolean;
@@ -301,7 +303,7 @@ export class GraphDecl {
 		if ( this.passes.some( ( p ) => p.name === name ) ) fail( `pass '${ name }' declared twice` );
 		const pass: PassDecl = {
 			index: this.passes.length, name, kind, label: name, reads: [], writes: [], storage: [], depth: null,
-			conditional: false, whenLabel: null, jittered: false, neverCull: false, hasMrt: false, size: null,
+			conditional: false, condition: null, whenLabel: null, jittered: false, neverCull: false, hasMrt: false, size: null,
 		};
 		const read = ( h: ResourceHandle, mode: ReadMode, optional: boolean ): ResourceHandle => {
 
@@ -389,6 +391,7 @@ export class GraphDecl {
 			const flags = setup( builder );
 			pass.label = flags.label ?? name;
 			pass.conditional = typeof flags.when === 'function';
+			pass.condition = flags.when ?? null;
 			pass.whenLabel = flags.whenLabel ?? ( pass.conditional ? 'when' : null );
 			pass.jittered = flags.jittered === true;
 			pass.neverCull = flags.neverCull === true;
@@ -533,8 +536,12 @@ export class CompiledGraph {
 	/** Pass indices that execute (not culled), in order. */
 	readonly live: number[];
 	readonly culled: string[];
-	/** The live passes with a `when` predicate, in order: bit i of a mask enables the i-th. */
+	/** The live passes with a `when` predicate, in order. */
 	readonly conditional: number[];
+	/** Each conditional pass's bit of a mask, by pass index: one bit per predicate, so the passes of
+	 * one effect that share a `when` function share its bit. */
+	readonly bits: ReadonlyMap<number, number>;
+	private readonly bitCount: number;
 	/** Per pass index: its render target (null: none, or the canvas through `canvasTarget`). */
 	readonly targetOf: ( TargetInfo | null )[];
 	readonly targets: TargetInfo[];
@@ -636,7 +643,10 @@ export class CompiledGraph {
 		this.live = passes.filter( ( p ) => live.has( p.index ) ).map( ( p ) => p.index );
 		this.culled = passes.filter( ( p ) => ! live.has( p.index ) ).map( ( p ) => p.name );
 		this.conditional = this.live.filter( ( i ) => passes[ i ].conditional );
-		if ( this.conditional.length > 30 ) fail( 'more than 30 conditional passes: the enabled mask is a 32-bit integer' );
+		const conditions = [ ...new Set( this.conditional.map( ( i ) => passes[ i ].condition ) ) ];
+		this.bits = new Map( this.conditional.map( ( i ) => [ i, conditions.indexOf( passes[ i ].condition ) ] ) );
+		this.bitCount = conditions.length;
+		if ( this.bitCount > 30 ) fail( 'more than 30 conditions: the enabled mask is a 32-bit integer' );
 		const liveJittered = this.live.filter( ( i ) => passes[ i ].jittered );
 		this.jitterSpan = liveJittered.length > 0 ? [ liveJittered[ 0 ], liveJittered[ liveJittered.length - 1 ] ] : null;
 
@@ -697,16 +707,12 @@ export class CompiledGraph {
 
 	}
 
-	/** The mask with exactly the named conditional passes enabled. */
+	/** The mask with the named conditional passes enabled (and those that share their predicates). */
 	maskOf( enabled: Iterable<string> ): number {
 
 		const names = new Set( enabled );
 		let mask = 0;
-		this.conditional.forEach( ( index, bit ) => {
-
-			if ( names.has( this.decl.passes[ index ].name ) ) mask |= 1 << bit;
-
-		} );
+		for ( const [ index, bit ] of this.bits ) if ( names.has( this.decl.passes[ index ].name ) ) mask |= 1 << bit;
 		return mask;
 
 	}
@@ -714,7 +720,7 @@ export class CompiledGraph {
 	/** The mask with every conditional pass enabled. */
 	get fullMask(): number {
 
-		return this.conditional.length === 0 ? 0 : ( 2 ** this.conditional.length ) - 1;
+		return 2 ** this.bitCount - 1;
 
 	}
 
@@ -737,7 +743,7 @@ export class CompiledGraph {
 	/** The pass indices that run under `mask`, in order. */
 	running( mask: number ): number[] {
 
-		const off = new Set( this.conditional.filter( ( _, bit ) => ( mask & ( 1 << bit ) ) === 0 ) );
+		const off = new Set( this.conditional.filter( ( i ) => ( mask & ( 1 << this.bits.get( i )! ) ) === 0 ) );
 		return this.live.filter( ( i ) => ! off.has( i ) );
 
 	}

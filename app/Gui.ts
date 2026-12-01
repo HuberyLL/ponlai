@@ -4,7 +4,7 @@
 // islander, quality) and, once the frame's passes and the haze exist, the look's and the haze's.
 // Its handlers call the render pipeline's and the island's operations; the game adds its own folder
 // between them (main.ts).
-import { reloadWith } from './PageSettings.ts';
+import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
 import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
 import { numberSetting, type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
@@ -88,7 +88,8 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	// The live readout (FrameStats.ts): the rendered frames' cadence by their rAF timestamps, the render
 	// scale and the GPU's frame time, refreshed a few times a second while the folder shows (F toggles a
 	// corner overlay with the same numbers).
-	const frameStats = new FrameStats( document.body );
+	// (the overlay's key is a debug page's: on the game's page F is the player's to bind)
+	const frameStats = new FrameStats( document.body, ! page.game || DEBUG_PAGE );
 	page.frameStats = frameStats;
 	const statsF = [
 		performanceF.add( frameStats.readout, 'fps' ).name( 'fps (1 s)' ),

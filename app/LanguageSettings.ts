@@ -1,6 +1,6 @@
 // The player's language: kept in the browser's storage, or the browser's own, filled into `lang` at load.
 //
-// The player's choice on the settings menu's 语言 page is one value under STORAGE_KEY in the page's
+// The player's choice in the settings menu's 语言 row is one value under STORAGE_KEY in the page's
 // storage (PageSettings.ts `pageStore`): `auto` (also what no stored value means) or a language
 // there is a catalogue for (game/ui/i18n/locales.ts). At the entry (PageSettings.ts) it is read
 // once, before the settings are installed, and when the address names no `lang` it becomes this

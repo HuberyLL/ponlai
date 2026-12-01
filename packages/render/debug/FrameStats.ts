@@ -55,15 +55,15 @@ export class FrameStats {
 	private readonly host: HTMLElement;
 
 	/** `host`: the element the overlay is drawn in (the page's body), whose document and window
-	 * the readout listens to. */
-	constructor( host: HTMLElement ) {
+	 * the readout listens to; `keys`: whether F toggles the overlay. */
+	constructor( host: HTMLElement, keys = true ) {
 
 		this.host = host;
 		// a hidden page stops its loop: the interval across the gap is no frame of the display's
 		host.ownerDocument.addEventListener( 'visibilitychange', () => { this.previous = NaN; } );
 		host.ownerDocument.defaultView?.addEventListener( 'keydown', ( e ) => {
 
-			if ( e.code !== OVERLAY_KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey ) return;
+			if ( ! keys || e.code !== OVERLAY_KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey ) return;
 			const target = e.target as HTMLElement | null;
 			if ( target && ( target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable ) ) return;
 			this.toggleOverlay();

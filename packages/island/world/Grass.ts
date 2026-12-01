@@ -6,7 +6,7 @@ import {
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, gustAt, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, runSteps, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, textureSteps, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
+import { GUST_MEAN, gustAt, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, runSteps, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, textureSteps, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
 import type { WorldData } from './types.ts';
 import { GROUND_A, HEIGHT_MAP, LIP, SINK, SWARD_DEPTH, grassSteps, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
@@ -98,7 +98,7 @@ type Lanes = { element: ( i: U ) => U };
 
 // --- generation
 
-/** The cells per m^2 over the base of 100: 1.25, times the load-time flag `grassDensity`. With the
+/** The cells per m^2 over the base of 100: 1.25, times the tier's `grassDensity` (Quality.ts) or the flag's. With the
  * blades 2 cm wide, edge-on ones widened (THICKEN) and those under 0.6 m folded
  * (LENGTH), the blades covered 0.44 of the lawn in the island camera's view at 1, 0.5 at 1.2 and
  * 0.53 at 1.35, where the lawn's cover is 0.5 to 0.7 (tools/island/meadow-light.mjs); at 1.25, 0.51 there,
@@ -106,7 +106,7 @@ type Lanes = { element: ( i: U ) => U };
  * blades (WIDTH) keep their widths' mean of 1.2 cm by fewer cells: 1.04, as many blades' area as
  * 1.25 of 1 cm. (Measured before the LOD widened its kept blades only twice per level, not four
  * times, which thins the far meadow's cover: the cover is left to the meadow's tuning.) */
-const DENSITY = 1.04 * Number( debugFlags.grassDensity ?? 1 );
+const DENSITY = 1.04 * Number( debugFlags.grassDensity ?? qualityProfile( loadTier() ).grassDensity );
 const CELL = 0.1 / Math.sqrt( DENSITY ), TILE_CELLS = 256, TILE = CELL * TILE_CELLS;
 // (tile indices are offset by this many tiles to keep cell indices unsigned)
 const TILE_OFFSET = 128;
