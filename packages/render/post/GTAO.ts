@@ -7,6 +7,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 import { tuneUniform } from '../debug/Tune.ts';
 import { shared } from '../shared.ts';
 import { MEADOW_SHADOWS } from './MeadowShadows.ts';
+import { onScreen } from './ScreenView.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 
 type F = THREE.Node<'float'>;
@@ -253,7 +254,7 @@ export function screenAOAt(): F {
 
 	}
 	const ao = select( weight.greaterThan( 1e-3 ), sum.div( max( weight, 1e-3 ) ), nearest );
-	return mix( float( 1 ), ao, gtaoView.on );
+	return mix( float( 1 ), ao, gtaoView.on.mul( onScreen ) );
 
 }
 

@@ -4,6 +4,7 @@ import { SCENE_SAMPLES, TEMPORAL } from './Antialiasing.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import { tuneUniform } from '../debug/Tune.ts';
+import { onScreen } from './ScreenView.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -175,7 +176,7 @@ export function screenShadowAt(): F {
 		}
 
 	} );
-	return mix( float( 1 ), best.x, screenShadowView.on );
+	return mix( float( 1 ), best.x, screenShadowView.on.mul( onScreen ) );
 
 }
 
@@ -221,7 +222,8 @@ export function meadowGroundShadow( p: V3 ): F {
 
 	const far = SS_SHADOW ? screenShadowAt() : float( 1 );
 	const shade = far.toVar();
-	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ), () => {
+	// (not in a mirror's draw: the march runs through the scene camera's projection, ScreenView.ts)
+	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ).and( onScreen.greaterThan( 0.5 ) ), () => {
 
 		const lit = SS_SHADOW
 			? march( meadowShadows, p, p.z, meadowGroundView.size, meadowGroundView.proj, meadowGroundView.key, 'y', 'z', GROUND )
