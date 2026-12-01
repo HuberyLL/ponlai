@@ -11,58 +11,64 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 
 // Bamboo leaves the wind takes off the island, simulated in a fixed pool on the GPU.
 //
-// Bamboo leaves the wind takes off the island: a pool of leaves simulated on the GPU, one compute
-// pass on the frame graph (`leavesPass`), drawn as one instanced mesh in the opaque scene.
+// Bamboo leaves the wind takes off the island: a pool of leaves simulated on the GPU, one
+// compute pass on the frame graph (`leavesPass`), drawn as one instanced mesh in the opaque
+// scene.
 //
 // The pool is a ring of CAPACITY slots, fixed at load, so a Grow or a change of weather swaps no
 // buffer and builds no pipeline. Births. Each frame the main thread turns the scene clock's step
 // times the attempt rate, k pi R^2 U (U the mean wind's speed, no gusts), into a whole count,
-// carrying the fraction to the next frame, and the slots after a write pointer (which wraps at the
-// capacity) take that many new leaves: no atomics, free list or compaction. A leaf lives under
-// LIFE[ 1 ] seconds, and the capacity covers the strongest kept wind's births over that, so the
-// ring never overwrites a living leaf there. A new leaf's point is drawn uniformly by area over a
-// disc of RADIUS around the camera's target (where the view looks, not the camera, which stands
-// tens of metres off in the air), and dropped within CLEAR of the camera itself (no leaf born
-// against the lens) or off the land (the shore field): so the leaves appear wherever the view is
-// and never over the sea, and the births that stand are k times the land inside the disc times U.
-// A leaf that stands starts 5 to 12 m over the ground there. Its point, life, fall speed, size,
-// spin, tilt and tint are hashes of the scene clock's whole-step count and its place in the
-// frame's births, so a stepped clip replays; the sky's leaves depend on the camera's path, which
-// rendering history may (ARCHITECTURE.md, rule 4).
+// carrying the fraction to the next frame, and the slots after a write pointer (which wraps at
+// the capacity) take that many new leaves: no atomics, free list or compaction. A leaf lives
+// under LIFE[ 1 ] seconds, and the capacity covers the births over that of the strongest wind
+// level (Weather.ts WIND_LEVELS), those off the land included, since each takes a slot: so the
+// ring never overwrites a living leaf there. A new leaf's point is drawn uniformly by area over
+// a disc of RADIUS around the camera's target (where the view looks, not the camera, which
+// stands tens of metres off in the air), and dropped within CLEAR of the camera itself (no leaf
+// born against the lens) or off the land (the shore field): so the leaves appear wherever the
+// view is and never over the sea, and the births that stand are k times the land inside the disc
+// times U. A leaf that stands starts 9 to 14 m over the ground there, at the crowns' tops, where
+// the island camera sees it. Its point, life, fall speed, size, spin, tilt and tint are hashes
+// of the scene clock's whole-step count and its place in the frame's births, so a stepped clip
+// replays; the sky's leaves depend on the camera's path, which rendering history may
+// (ARCHITECTURE.md, rule 4).
 //
-// Motion, at fixed steps of STEP seconds on a grid of the scene clock: a frame takes the steps it
-// crosses and draws between the last two by the fraction past the last; each step reads the frame's
-// wind moved back to the step's time (Wind.ts `windBefore`, so the gusts' scroll and time are still
-// read in Wind.ts alone). A leaf's velocity relaxes at RELAX toward the air's, the mean wind times
-// a gust factor (`gustAt` where the leaf is: 1 up to the weather's gustiness) times a gain by
-// height over the ground (HEIGHT_GAIN: still air at the ground, a fast thin layer just above it,
-// slower aloft), plus a divergence-free turbulence (`leafCurl`, the curl of a noise potential whose
-// vertical component is the strongest, so it swirls mostly level), and falls at its own terminal
-// speed in still air; symplectic Euler. It spins about the vertical at its own rate and keeps its
-// birth tilt. Within LAND_GAP of the ground with the force downward it lands: velocity zero, and
-// from then it reads only the ground's height at its point (the plateau from the soil map, Soil.ts,
-// or the sea level off the land), so a grown island carries it, and lies down within FLATTEN
-// seconds to REST_TILT. It fades in and out by its size over the ends of its life. A frame born
-// leaves take their first step at the next frame.
+// Motion, at fixed steps of STEP seconds on a grid of the scene clock: a frame takes the steps
+// it crosses and draws between the last two by the fraction past the last; each step reads the
+// frame's wind moved back to the step's time (Wind.ts `windBefore`, so the gusts' scroll and
+// time are still read in Wind.ts alone). A leaf's velocity relaxes at RELAX toward the air's,
+// the mean wind times a gust factor (`gustAt` where the leaf is: 1 up to the weather's
+// gustiness) times a gain by height over the ground (HEIGHT_GAIN: still air at the ground, a
+// fast thin layer just above it; ALOFT: the free wind above, which carries the leaves out over
+// the meadow and the sea), plus a divergence-free turbulence (`leafCurl`, the curl of a noise
+// potential whose vertical component is the strongest, so it swirls mostly level), and falls at
+// its own terminal speed in still air; symplectic Euler. It spins about the vertical at its own
+// rate and keeps its birth tilt. Within LAND_GAP of the ground with the force downward it lands:
+// velocity zero, and from then it reads only the ground's height at its point (the plateau from
+// the soil map, Soil.ts, or the sea level off the land), so a grown island carries it, and lies
+// down within FLATTEN seconds to REST_TILT. It fades in and out by its size over the ends of its
+// life. A frame born leaves take their first step at the next frame.
 //
 // History. A scene jump or a load (`reset`) clears the pool and prewarms it in one dispatch of a
 // second kernel (`prewarm`, only then): the births of the last LIFE[ 1 ] seconds at the present
 // rate, in the present disc, each integrated from its birth to now with the same step (the steps
 // a prewarm replays take the present wind moved back to their time, Wind.ts `windBefore`, as the
-// live steps of a frame do between its wind's updates), so the sky holds its steady count at once.
-// A Grow needs nothing: new land takes births from the next frame, and landed leaves follow the
-// ground. The test mode turns the leaves off whole (main.ts does not make them: TestMode.ts), so
-// `settled` never waits for them; outside it their frames are compared within a tolerance.
+// live steps of a frame do between its wind's updates), so the sky holds its steady count at
+// once. A Grow needs nothing: new land takes births from the next frame, and landed leaves
+// follow the ground. The test mode turns the leaves off whole (main.ts does not make them:
+// TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
+// tolerance.
 //
 // Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: alpha to
-// coverage under MSAA, the vegetation tag, translucency, the screen-space AO and shade), from one
-// leaf of the bamboo's own atlas (BambooMaterials.ts `singleLeaf`) tinted per leaf in the crowns'
-// colours along their band. It casts no shadow and stays out of the sea's mirror (IslandStages.ts
-// createWorldViews; render/ocean/SeaMirror.ts `leaveOut`): a leaf of this size reads as nothing
-// there. Under the temporal modes it writes its motion from the previous rendered frame's position,
-// angle and tilt, which the kernels keep once per frame.
-// `debugFlags.fallingLeaves = false` skips the pass and hides the leaves (read every frame; on
-// unless false); turned back on, the pool goes on from where it stopped.
+// coverage under MSAA, the vegetation tag, translucency, the screen-space AO and shade), from
+// one leaf of the bamboo's own atlas (BambooMaterials.ts `singleLeaf`) tinted per leaf in the
+// crowns' colours along their band, a YELLOW share of them in its yellow (a leaf that falls has
+// often turned, and the crowns' greens hardly show against the meadow). It casts no shadow and
+// stays out of the sea's mirror (IslandStages.ts createWorldViews; render/ocean/SeaMirror.ts
+// `leaveOut`): a leaf of this size reads as nothing there. Under the temporal modes it writes
+// its motion from the previous rendered frame's position, angle and tilt, which the kernels keep
+// once per frame. `debugFlags.fallingLeaves = false` skips the pass and hides the leaves (read
+// every frame; on unless false); turned back on, the pool goes on from where it stopped.
 
 type F = THREE.Node<'float'>;
 type I = THREE.Node<'int'>;
@@ -77,21 +83,24 @@ const STEP = 1 / 60;
 const EPOCH = 24;
 const EPOCH_STEPS = Math.round( EPOCH / STEP );
 /** The ring's slots. */
-export const CAPACITY = 8192;
+export const CAPACITY = 49152;
 /** Births per second per m² of land per m/s of mean wind. */
-const RATE = 0.5e-3;
+const RATE = 5e-3;
 /** The births' disc around the camera's target, and the clearance around the camera, m. */
 const RADIUS = 120;
 const CLEAR = 9;
 /** A leaf's life, s, and its fall speed in still air, m/s (each uniform between the two). */
 const LIFE: readonly [ number, number ] = [ 17, 19 ];
 const FALL: readonly [ number, number ] = [ 1.5, 1.8 ];
-/** The birth height over the ground, m. */
-const BIRTH_HEIGHT: readonly [ number, number ] = [ 5, 12 ];
+/** The birth height over the ground, m: the crowns' tops. */
+const BIRTH_HEIGHT: readonly [ number, number ] = [ 9, 14 ];
 /** The relaxation rate toward the air's velocity, 1/s. */
 const RELAX = 0.6;
 /** The gain on the wind by height over the ground (m, gain), linear between the keys. */
 const HEIGHT_GAIN: readonly ( readonly [ number, number ] )[] = [ [ 0, 0.05 ], [ 0.05, 0.5 ], [ 0.2, 0.3 ], [ 3, 0.1 ] ];
+/** The gain aloft, and the heights over the ground (m) over which it takes over from HEIGHT_GAIN. */
+const ALOFT = 0.6;
+const ALOFT_HEIGHT: readonly [ number, number ] = [ 0.2, 3 ];
 /** The turbulence: its cell, m, how long one shape holds, s, the share of its potential's level
  * components (the vertical one 1), its strength per m/s of mean wind, and how far it drifts with
  * the wind (a share of the wind's displacement). */
@@ -113,6 +122,8 @@ const REST_TILT = 10;
 const LEAF_SIZE = 0.6;
 const SIZE: readonly [ number, number ] = [ 0.7, 1.3 ];
 const LIFT = 0.02;
+/** The share of leaves already in the band's yellow. */
+const YELLOW = 0.5;
 /** The share of a life over which a leaf fades in, and out. */
 const FADE_IN = 0.05;
 const FADE_OUT = 0.1;
@@ -317,7 +328,7 @@ export class FallingLeaves {
 
 						};
 						const turbulence = mix( leafCurl( q.add( offset( k ) ) ), leafCurl( q.add( offset( k.add( int( 1 ) ) ) ) ), smoothstep( 0, 1, fract( t ) ) );
-						const target = vec3( w.velocity.x, 0, w.velocity.y ).mul( piecewise( height, HEIGHT_GAIN ).mul( gust ) ).add( turbulence.mul( u.turbulence ) );
+						const target = vec3( w.velocity.x, 0, w.velocity.y ).mul( mix( piecewise( height, HEIGHT_GAIN ), ALOFT, smoothstep( ALOFT_HEIGHT[ 0 ], ALOFT_HEIGHT[ 1 ], height ) ).mul( gust ) ).add( turbulence.mul( u.turbulence ) );
 						const fall = mix( float( FALL[ 0 ] ), float( FALL[ 1 ] ), leafUnit( seed, 10 ) );
 						const a = target.sub( v.xyz ).sub( vec3( 0, fall, 0 ) ).mul( RELAX ).toVar();
 						If( height.lessThan( LAND_GAP ).and( a.y.lessThan( 0 ) ), () => {
@@ -437,6 +448,7 @@ export class FallingLeaves {
 			colour = select( pick.lessThan( end ), vec3( ...LEAF_TINTS[ k ].tint ), colour );
 
 		}
+		colour = select( fract( pick.mul( 97 ) ).lessThan( YELLOW ), vec3( ...LEAF_TINTS[ LEAF_TINTS.length - 1 ].tint ), colour );
 		const leafTint = varying( colour, 'vFallingLeafTint' );
 		const material = vegetationMaterial( shared, {
 			family: 'leaf', name: 'falling leaves', roughness: 0.75,
