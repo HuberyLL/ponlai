@@ -40,6 +40,9 @@ Check a fingerprint against these first (the commits give the measurements):
 - The vegetation gone for one frame after a render-scale step: depth was cleared before the pass
   that loads it (the frame graph, `a693f742`).
 - A NaN bounding box from zero matrices in the padding of the meadow's instance pool (`96facdae`).
+- The sea's reflection gone over part of the frame while the camera orbits or pans, whole at rest
+  and in a turn in place: the mirror camera's `lookAt` read last frame's position
+  (`docs/reference/three-behaviour.md`, lookAt and manual matrices).
 - Pixels that differ between fresh loads over the water (the caustics) belong to another skill: see
   the binding of `diagnosing-nondeterministic-frames`.
 - three.js and WebGPU behaviours that show as defects: `docs/reference/three-behaviour.md` (Split

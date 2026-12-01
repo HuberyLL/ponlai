@@ -114,8 +114,7 @@ reproducible (rule 17 names the three cadences that follow the wall clock's step
 a paused page under MSAA, with every history-dependent effect frozen or off, captured once the
 page's `settled` signal is true ([Test mode](test-mode.md)). In the test mode, a paused frame is
 bit-identical between runs and equals a fresh load's frame, and refactors are checked byte for byte.
-The exception is the pixels that the sea's held reflection reaches, which are compared within the
-held tolerance (`HELD` in `tools/kit/tolerance.py`). Under the temporal anti-aliasing modes, a
+Under the temporal anti-aliasing modes, a
 paused page shows its rest image, compared within the tolerance. A new history-dependent
 effect follows the
 [verifying-rendering-changes binding](../bindings/verifying-rendering-changes.md), History.
@@ -141,8 +140,8 @@ derives from the land's footprint, the island's SDF and noise fields with fixed 
 position, or random streams seeded per world-anchored cell, never one running stream across many
 items. Nothing comes from coordinates placed by hand, and counts follow the measured coast length or
 area. Everything the app fits to the land follows the same rule: the views, the camera's limits, the
-shore and rain fields, the reflection's box, the walking loop and the game's grid. Generation stays
-deterministic whatever the thread count (rule 4).
+shore and rain fields, the walking loop and the game's grid. Generation stays deterministic whatever
+the thread count (rule 4).
 
 **Why:** the island the player grows is never the one anyone tuned by hand.
 

@@ -67,7 +67,7 @@ import { SeabedRise } from './SeabedRise.ts';
 //   the fields' changed squares (copied on the GPU) or new textures, the shore's wave fields, the
 //   ambient light's probes (their storage node pointed at the new buffer), the refracted sun's casters, the walker's loop, and the app's own (IslandStages.ts `onSwap`: the land's
 //   box and framing as measured ahead, the fog's clearing, the sun's caster box and columns, the
-//   sea's reflection box, the camera's ground).
+//   camera's ground).
 // - The frames after it, one step each: the rain's collision map (resized, then baked again eight
 //   meshes a frame from the island and the kinds registered with `rainBake`: RainCollision.bakeSteps), the game's ground (the game
 //   reads the chunks' walk tiles: game/Game.ts `setIsland`), the old resources disposed (a kind a frame), the app's own (`onSwapped`).

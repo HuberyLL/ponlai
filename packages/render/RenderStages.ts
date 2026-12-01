@@ -804,10 +804,10 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2,
 		},
 	} );
-	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.ssrIterations );
+	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale );
 	render.pipeline = pipeline;
-	// across a cut the sea's reflection reprojects nothing from the frames before
-	render.history.onCut( 'sea reflection', () => pipeline.seaReflection.clearHistory() );
+	// the sun's light in the sea's mirror, sharing the scene's shadow map (ocean/SeaMirror.ts)
+	pipeline.seaMirror.key = render.sun;
 	// the pipeline's scene passes by their typed names, for what registers a draw for later
 	render.latents = pipeline.graph;
 	// The profiler labels each pass the graph runs by the pass's label (its groups), unless a
@@ -943,6 +943,9 @@ export function placeVegetation<L>( render: RenderParts, vegetation: Vegetation<
 	// and the screen-space shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`): the ground, and the
 	// plants without a prepass of their own
 	if ( GTAO || SS_SHADOW ) installOpaquePrepass( [ ...ground, ...vegetation.roots( ( kind ) => ! kind.prepass ) ] );
+	// the sea's mirror: the scene's meshes above the sea, but the sky's (the mirror draws its own)
+	// and the kinds left out of it (ocean/SeaMirror.ts)
+	render.pipeline.seaMirror.install( scene, [ render.sky.dome, render.sky.lightning.group, ...vegetation.roots( ( kind ) => ! kind.mirrored ) ] );
 	vegetation.close( 'placeVegetation has placed the kinds in the scene and its prepasses' );
 
 }
@@ -972,8 +975,8 @@ export function bakeRainCollision<L>( render: RenderParts, vegetation: Vegetatio
 
 }
 
-/** The water's surface, over the land's box and what the game holds above it. */
-export function createWater( render: RenderParts, { fields, landBox, seaShape, heldOpaque, plants }: { fields: SceneFields; landBox: Bounds; seaShape: { readonly openSea: { readonly from: number; readonly to: number }; readonly reflectorTop: number }; heldOpaque: THREE.Box3[]; plants?: { box: THREE.Box3; freePath: number } } ) {
+/** The water's surface, over the land's box. */
+export function createWater( render: RenderParts, { fields, landBox, seaShape }: { fields: SceneFields; landBox: Bounds; seaShape: { readonly openSea: { readonly from: number; readonly to: number } } } ) {
 
 	const { quality, renderer, waterScene, rainScene, afterScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
 
@@ -988,12 +991,8 @@ export function createWater( render: RenderParts, { fields, landBox, seaShape, h
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
 		land: landBox, ...seaShape, sunShadow, storm: stormSea, detail: seaDetail,
-		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, reflection: pipeline.seaReflection, quality: quality.water,
+		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, mirror: pipeline.seaMirror.read(), quality: quality.water,
 	} );
-	// the boxes held so far (the plants', a game's props shown before the sea was made)
-	for ( const box of heldOpaque ) render.water.hold( box );
-	// the plants' volume, which a reflected ray crosses as a medium (Water.ts `setPlants`)
-	if ( plants ) render.water.setPlants( plants.box, plants.freePath );
 	// the light under the water follows the long waves the sea's surface shows (WaveMaps.ts)
 	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
@@ -1169,7 +1168,6 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 		host.pending( pending );
 		if ( sunShadow.pending ) pending.push( 'sun shadow' );
 		if ( pipeline.air.pending ) pending.push( 'haze rest' );
-		if ( pipeline.seaReflection.pending ) pending.push( 'sea reflection rest' );
 		if ( pipeline.exposurePending ) pending.push( 'exposure' );
 		if ( preExposure.pending ) pending.push( PRE_EXPOSURE_PENDING );
 		if ( ! ambientRelight.ready ) pending.push( 'ambient relight' );
@@ -1393,7 +1391,6 @@ export function registerLightHistories( render: RenderParts ) {
 
 	const { history, pipeline, groundBounce, refractedSun } = render;
 	history.onJump( 'haze', () => pipeline.air.invalidate() );
-	history.onJump( 'sea reflection', () => pipeline.seaReflection.invalidate() );
 	history.onJump( 'ground bounce', () => groundBounce.invalidate() );
 	history.onJump( 'refracted sun', () => {
 

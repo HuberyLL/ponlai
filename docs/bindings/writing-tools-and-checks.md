@@ -107,8 +107,7 @@ The app's interfaces. A tool reaches the app only through these three:
   (`--q`). A node tool that loads the modules installs them as the app does (`installSettings(
   parseSettings( query ) )`, `tools/render/wgsl-build.mjs` `--q`).
 - The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the app's parts and
-  its controls; `heldRegion()` gives the cells where a paused frame is compared within the held
-  tolerance: `packages/render/debug/HeldRegion.ts`), `__PONLAI_WORLD__` (`ready` and `ms`, set as
+  its controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as
   the world starts: `app/WorldBoot.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the frame
   profiler's readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
 - `__THREE_GAME_DIAGNOSTICS__.settled`, true once a paused frame is final

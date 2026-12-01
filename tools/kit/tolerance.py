@@ -1,6 +1,6 @@
-"""The parity tolerances: when two paused frames of a temporal AA mode (taa, taau) count as the same
-image, and when two MSAA paused frames do inside the region the sea's held reflection reaches.
-Imported by diff-set.py (--temporal, --held); every threshold lives in TEMPORAL and HELD below.
+"""The parity tolerance: when two paused frames of a temporal AA mode (taa, taau) count as the same
+image. MSAA paused frames are bit-identical between runs and are compared exactly.
+Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
 
 Why a tolerance: MSAA paused frames are bit-identical between runs, temporal ones are not. The GPU
 ends a render pass on its own (a tile's binned geometry overflows, preemption) at points that vary from draw to
@@ -29,38 +29,6 @@ islander's head) that must fail. The worst A/A pair (dense vegetation on a busy 
 the tolerance (`use`: the largest measurement / threshold); the weakest regression 3.9 times it.
 Each threshold sits at two to four times the worst A/A value of its measurement. Windows are
 W x W at a stride of W / 2, so any square of 1.5 W lies whole inside one.
-
-The held rule (HELD): MSAA paused frames are bit-identical between runs except where the sea's
-reflection reaches. The reflection averages a fixed sequence of frames of the opaque image and
-holds the result (packages/render/ocean/SeaReflection.ts, Rest); a few of those frames can differ in their
-last bits from load to load, and the held result keeps what they held. The region is the cells of
-the render the reflection last traced from, which each capture records (`held`:
-packages/render/debug/HeldRegion.ts), grown by `dilate` cells for the upscale and the sharpening
-(held_region()). Inside it the measurements and names are TEMPORAL's, over the region's pixels, at
-the level such frames show. Outside it a few pixels may differ by 1 level (`outside`,
-`outside_window`), none by more: the local tone mapping's base (packages/render/post/LocalTone.ts,
-a bilateral grid and a wide blur) spreads the region's last-bit changes over the frame, and a few
-pixels anywhere on it round to the next level.
-
-Calibration: 12 fresh loads of each of the sea's parity views (island-fair-noon,
-island-clear-golden, horizon-fair-noon, island-night-clear, water-skim-cliffs, island-from-sea,
-sunrise-long-shadows, night-moon, low-36, rim-sea, cliff-sea-golden, meadow-close; the GPU shared
-with other captures), every pair compared, and the regressions above cut at three points of each
-view's region, plus a change of every region pixel by 1 %. The A/A
-pairs differ only in the region (but for a lone pair whose grass outside it differed, which the
-recapture absorbs), by 1 level and on one pixel in one pair by 2: up to 206 pixels a frame, 28 in a
-32 px window. So `level` is 1 and `big` 4 with no big pixel allowed; the window's share of off
-pixels and the frame's mean sit at four and five times their worst A/A values; the frame's and the
-crops' shares, whose worst A/A value is one pixel or none, allow ten pixels in a region of a million
-and six in a crop; the biases stay above the largest cluster taken as all of one sign (28 px in a
-window, 0.027), not only the mixed signs seen (0.006).
-The worst A/A pair uses 0.24 of the tolerance (a window's 2-level pixel); the weakest regression
-3.4 times it (a missing 6 px object on the sea at night, low in contrast), the next 6.4 times (3
-levels of green over an 8 px square).
-Outside the region, over 63 pairs of distinct captures of those views on two builds: at most 13
-pixels differ, none by more than 1 level, at most 4 in one 32 px window. So `outside` is 32 and
-`outside_window` 8; a pixel outside changed by 2 levels fails, and so does a 1-level change of a
-48 px square (the window) or of 33 scattered pixels (the count).
 """
 import numpy as np
 
@@ -81,56 +49,6 @@ TEMPORAL = {
 	"crop_off": 0.004,
 	"crop_bias": 0.02,
 }
-
-# Every threshold of the held rule (MSAA paused frames, the held region only; see the header). The
-# names are TEMPORAL's; `outside`: pixels that may differ outside the region, each by `level` at
-# most; `outside_window`: of them, the most in one window; `dilate`: cells the region is grown by.
-HELD = {
-	"level": 1,
-	"big": 4,
-	"frame_off": 0.00001,
-	"frame_mean": 0.0001,
-	"window": 32,
-	"window_off": 0.004,
-	"window_big": 0,
-	"window_bias": 0.03,
-	"crop_off": 0.0001,
-	"crop_bias": 0.001,
-	"outside": 32,
-	"outside_window": 8,
-	"dilate": 1,
-}
-
-
-def held_region(helds, shape, dilate=None):
-	"""The pixels of a frame of `shape` (H x W [x C]) where a held effect may differ: the union of
-	the captures' `held` records (the page's cells, packages/render/debug/HeldRegion.ts), each cell
-	grown by `dilate` cells (HELD's); None when no capture has one."""
-	helds = [h for h in helds if h]
-	if not helds:
-		return None
-	H, W = shape[0], shape[1]
-	dilate = HELD["dilate"] if dilate is None else dilate
-	out = np.zeros((H, W), bool)
-	for h in helds:
-		nx, ny = h["grid"]
-		digits = np.frombuffer(h["cells"].encode(), np.uint8)
-		nib = np.where(digits >= 97, digits - 87, digits - 48).astype(np.uint8)
-		cells = ((nib[:, None] >> np.arange(4, dtype=np.uint8)) & 1).astype(bool).ravel()[:nx * ny].reshape(ny, nx)
-		for _ in range(dilate):
-			c = cells.copy()
-			c[1:] |= cells[:-1]
-			c[:-1] |= cells[1:]
-			c[:, 1:] |= cells[:, :-1]
-			c[:, :-1] |= cells[:, 1:]
-			cells = c
-		# a pixel's texel, then its cell (the render may be smaller than the image)
-		rw, rh = h["size"]
-		cx = (np.arange(W) * rw // W) // h["cell"]
-		cy = (np.arange(H) * rh // H) // h["cell"]
-		out |= cells[cy[:, None], cx[None, :]]
-	return out
-
 
 def window_sums(X, w, s):
 	"""Sums of X (H x W [x C]) over w x w windows whose corners lie on a grid of stride s: returns the
@@ -173,22 +91,12 @@ def _region(S, M, T, absS=None):
 	}
 
 
-def measure(A, B, crops=None, T=TEMPORAL, region=None):
-	"""The rule's measurements for frames A (reference) and B (test), H x W x 3 (uint8 or int16).
-	With `region` (H x W bool, held_region()): the pixels that differ outside it are counted
-	(`outside`; `outside_off`, those over the level; `outside_window`, the most in one window), the
-	difference outside it is left out, and the frame's measurements are over the region's pixels."""
+def measure(A, B, crops=None, T=TEMPORAL):
+	"""The rule's measurements for frames A (reference) and B (test), H x W x 3 (uint8 or int16)."""
 	S = np.subtract(B, A, dtype=np.int16)
 	absS = np.abs(S)
 	M = np.maximum(np.maximum(absS[..., 0], absS[..., 1]), absS[..., 2])
-	if region is None:
-		r = {"frame": _region(S, M, T, absS)}
-	else:
-		out = (M > 0) & ~region
-		r = {"outside": int(np.count_nonzero(out)), "outside_off": int(np.count_nonzero(M[~region] > T["level"])),
-			"outside_window": int(_windows(out.astype(np.uint8), T["window"])[0].max())}
-		S[~region], absS[~region], M[~region] = 0, 0, 0
-		r["frame"] = _region(S[region], M[region], T, absS[region]) if region.any() else _region(S[:1, :1], M[:1, :1], T)
+	r = {"frame": _region(S, M, T, absS)}
 	w = T["window"]
 	off, ys, xs = _windows((M > T["level"]).astype(np.uint8), w)
 	big, _, _ = _windows((M > T["big"]).astype(np.uint8), w)
@@ -211,10 +119,6 @@ def measure(A, B, crops=None, T=TEMPORAL, region=None):
 def checks(r, T=TEMPORAL):
 	"""Every measurement against its threshold: (criterion, value, limit, where) per check."""
 	f, wn = r["frame"], r["window"]
-	if "outside" in r:
-		yield "px outside the region", r["outside"], T["outside"], ""
-		yield f"px outside the region >{T['level']}", r["outside_off"], 0, ""
-		yield "px outside the region in a window", r["outside_window"], T["outside_window"], ""
 	yield f"frame px>{T['level']}", f["off"], T["frame_off"], ""
 	yield "frame mean", f["mean"], T["frame_mean"], ""
 	yield f"window px>{T['level']}", wn["off"]["value"], T["window_off"], wn["off"]["at"]

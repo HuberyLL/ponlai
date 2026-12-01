@@ -235,7 +235,7 @@ try {
 	};
 	// Read the opaque pass's resolved HDR colour (the copy the water reads, taken before the sea
 	// and the rain are drawn over it), using its actual depth to classify surfaces. This
-	// separates material preservation below the tide from legitimate changes in water SSR.
+	// separates material preservation below the tide from legitimate changes in the water's reflection.
 	const opaqueProbe = async ( mode ) => page.evaluate( async ( mode ) => {
 		const s = window.__PONLAI__, rt = s.pipeline.opaqueRT, depthRT = s.pipeline.depthRT;
 		// Three's WebGPU readback returns the mapped buffer without removing its 256-byte

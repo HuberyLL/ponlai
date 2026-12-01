@@ -614,7 +614,7 @@ export function yunpengKind( yunpeng: Yunpeng ): VegetationKind<unknown, WorldDa
 		swap: ( prepared ) => yunpeng.swap( prepared ),
 	};
 	return {
-		name: 'yunpeng', root: yunpeng.root, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true,
+		name: 'yunpeng', root: yunpeng.root, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true,
 		// no tier changes its cost; its glow is a function of the day's clock; its clumps follow the land
 		cost: 'none', testMode: 'stateless', land: { follower: 'its growth' },
 		growth: growth as KindGrowth<unknown, WorldData>,

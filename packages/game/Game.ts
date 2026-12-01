@@ -99,7 +99,7 @@ export interface GameContext {
 	/** the colours of a look index, for a stand-in figure (GameView) */
 	lookColours( look: number ): LookColours;
 	invalidateSunShadow(): void;
-	/** an opaque prop the game draws spans this box: the sun's shadow casters and the sea's reflection box grow to hold it */
+	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */

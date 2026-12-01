@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
-import { ISLAND_PEAK, ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
+import { ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
 import { GROWTH } from './IslandGrowth.ts';
 import { FAR_HALF } from './SeabedTile.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
@@ -36,11 +36,9 @@ import type { WorldFields } from './WorldFields.ts';
 /** The world's meshes, and what its chunks derived from them for their consumers. */
 /** What the sea takes from the island's shapes (ocean/Water.ts WaterInputs): the open sea deepens
  * from the land lattice's corner ( 2 ** 0.25 times its half, as a 4-norm radius) and the shelf's
- * reach past it, where no grown island's shelf comes, to 16 m inside the far floor's edge; the
- * reflection's box ends above the highest the land's ground rises. */
+ * reach past it, where no grown island's shelf comes, to 16 m inside the far floor's edge. */
 export const ISLAND_SEA = {
 	openSea: { from: GROWTH.half * Math.SQRT2 ** 0.5 + LAND_REACH, to: FAR_HALF - 16 },
-	reflectorTop: ISLAND_PEAK,
 } as const;
 
 export interface WorldMeshes {

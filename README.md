@@ -31,7 +31,7 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 
 ### Rendering
 
-- **Ocean**: FFT waves, shoreline waves, foam, refraction, screen-space reflections
+- **Ocean**: FFT waves, shoreline waves, foam, refraction, a planar reflection of the sky and the island
 - **Sky**: physically based atmosphere, volumetric clouds and cloud shadows, day-night cycle, a
   night sky with a real star catalogue and the moon
 - **Lighting**: soft sun shadows, ambient light probes, ground bounce light, clustered local

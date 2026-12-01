@@ -356,6 +356,39 @@ export function sampleView( clouds: Clouds, direction: V3 ): V4 {
 	return result;
 
 }
+
+// How far inside the view's border (a share of its width and height) a reader whose directions
+// leave the view crosses over from the panorama to the view (`sampleViewOrPanorama`).
+const VIEW_EDGE = 0.04;
+
+/** The clouds toward `direction` as the view holds them inside its frame and as the panorama does
+ * outside it, crossing over VIEW_EDGE inside the frame's border, so that the two meet without a
+ * seam; without the lightning's light, which the caller adds once (`Clouds.flashAt`). For a reader
+ * whose directions leave the view: the sea's mirror (SkyDome.ts `mirrorSkyColour`). */
+export function sampleViewOrPanorama( clouds: Clouds, direction: V3 ): V4 {
+
+	const V = clouds.viewCam;
+	const z = dot( direction, V.fwd ).toVar();
+	const ndc = vec2( dot( direction, V.right ), dot( direction, V.up ) ).div( V.tan.mul( max( z, 1e-4 ) ) );
+	const uv = vec2( ndc.x.mul( 0.5 ).add( 0.5 ), float( 0.5 ).sub( ndc.y.mul( 0.5 ) ) ).toVar();
+	const inside = min( min( uv.x, float( 1 ).sub( uv.x ) ), min( uv.y, float( 1 ).sub( uv.y ) ) );
+	const w = smoothstep( 0, VIEW_EDGE, inside ).mul( select( clouds.viewValid.greaterThan( 0.5 ).and( z.greaterThan( 0.01 ) ), float( 1 ), float( 0 ) ) ).toVar();
+	const result = vec4( 0 ).toVar();
+	If( w.lessThan( 1 ), () => {
+
+		result.assign( clouds.sample( direction ) );
+
+	} );
+	If( w.greaterThan( 0 ), () => {
+
+		const v = max( catmullRom( clouds.viewNode, uv, clouds.viewSize ), vec4( 0 ) );
+		result.assign( mix( result, vec4( v.rgb.mul( clouds.viewUnscale ), min( v.a, 1 ) ), w ) );
+
+	} );
+	return result;
+
+}
+
 /** What the dome fogs the clouds by toward `direction`, as the view holds it beside its colour
  * (the resolve's depth history): `depth`, the distance (metres) to the cumulus's light, the
  * march's opacity-weighted depth (`makeMarch`), `fallback` outside the view, before it has data,

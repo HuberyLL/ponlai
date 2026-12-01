@@ -43,30 +43,26 @@ import { restEpoch, restKey } from './TemporalRest.ts';
 import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
-import { SeaReflection } from '../ocean/SeaReflection.ts';
-import { DEFAULT_WATER_QUALITY } from '../ocean/Water.ts';
+import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
 import type { DisplayTables } from '../look/DisplayLook.ts';
 import { declarePasses } from './PipelinePasses.ts';
-import { DepthPyramid } from './DepthPyramid.ts';
 import { buildDisplay, GRADE_TABLE, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
 //
 // Frame graph:
+//   sea mirror (ocean/SeaMirror.ts; in a frame with water seen from above the sea, unjittered in
+//     every mode, after the local lights' clusters) ── the haze's table along the mirror's rays, the
+//     sky and clouds seen in the sea's mirror (seaMirrorSky), and the scene above the sea drawn by the
+//     mirror camera (seaMirror, with mips, and seaMirrorDistance): the water's reflection
 //   opaque scene ── sceneRT (MSAA, SCENE_SAMPLES, half float, multisampled depth): the colour and
 //     the metering illuminance (meterLight, an MRT: Motion.ts's sceneMRT)
 //   depth resolve ── depthRT (view-space z of the opaque pass: sample 0, and the farthest sample)
-//   depth pyramid ── the nearest and farthest depth per cell over ten levels, in a storage buffer
-//     (DepthPyramid.ts; in a frame with water): what the sea's reflection is traced over
-//   opaque copy ── opaqueRT (the resolved opaque colour: what the water shows below its surface
-//     and what the sea's reflection meets)
-//   sea reflection ── the water's surface drawn alone (its normal, roughness and view depth), one
-//     stochastic reflected ray per pixel traced over the depth pyramid, and its denoiser
-//     (reprojection, prefilter, temporal resolve) into seaResolved, what the water reads at its pixel
-//     (ocean/SeaReflection.ts; in a frame with water, held once a still view has converged)
-//   water ── back into sceneRT, depth-tested per sample against the opaque samples
+//   opaque copy ── opaqueRT (the resolved opaque colour: what the water shows below its surface)
+//   water ── back into sceneRT, depth-tested per sample against the opaque samples; it reads the
+//     sea mirror's images
 //   surface resolve ── surfaceRT (view-space z of the nearest surface, the sea's included: sample
 //     0's, or the nearest sample's where sample 0 sees the sky, so a pixel is sky only where all its
 //     samples are)
@@ -118,7 +114,6 @@ import { buildDisplay, GRADE_TABLE, NIGHT, TONE_SPACE } from './PipelineDisplay.
 // jittered, and writes the motion vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
 //   depth resolve ── depthRT (sample 0 twice: one sample)
-//   depth pyramid ── as above, jittered with the scene
 //   water ── sceneColor and velocity (sceneMRT), depth-tested against the opaque depth
 //   surface resolve ── surfaceRT, copied at the frame's end into surfaceDepthPrev (the next
 //     frame's history of the nearest surface)
@@ -390,13 +385,9 @@ export class Pipeline {
 	readonly textures: {
 		readonly opaqueColor: THREE.Texture; readonly linearDepth: THREE.Texture; readonly surfaceDepth: THREE.Texture;
 	};
-	/** The linear depth's pyramid of nearest and farthest depths, which the sea's reflection traces
-	 * over (DepthPyramid.ts). */
-	readonly depthPyramid: DepthPyramid;
-	/** The sea's reflection of what stands above it, traced and denoised ahead of the water
-	 * (ocean/SeaReflection.ts), and its trace's most steps (WaterQuality `ssrIterations`). */
-	readonly seaReflection: SeaReflection;
-	readonly seaIterations: number;
+	/** The sea's mirror: the sky and the scene above the sea seen in it, the water's reflection
+	 * (ocean/SeaMirror.ts), drawn at WaterQuality `mirrorScale` of the render's size. */
+	readonly seaMirror: SeaMirror;
 	readonly resources: {
 		sceneColor: ResourceHandle; sceneDepth: ResourceHandle; linearDepth: ResourceHandle; opaqueColor: ResourceHandle;
 		meadowCoverage: ResourceHandle | null; meadowDepth: ResourceHandle | null; meadowShadows: ResourceHandle | null;
@@ -517,7 +508,7 @@ export class Pipeline {
 
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
 	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts. */
-	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], seaIterations = DEFAULT_WATER_QUALITY.ssrIterations ) {
+	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE ) {
 
 		// (the bloom's and the vignette's strengths tunable on debug pages, debug/Tune.ts:
 		// `post.bloom.strength`, `post.vignette.strength`)
@@ -654,9 +645,9 @@ export class Pipeline {
 			gtaoMap.value = g.texture( gtao );
 
 		}
-		this.depthPyramid = new DepthPyramid( g.texture( linearDepth ) );
-		this.seaReflection = new SeaReflection( g );
-		this.seaIterations = seaIterations;
+		// (the sky's haze toward the mirror's sky as the seen panorama's, with the displayed deck's
+		// light: VolumetricHaze.ts `openSky`)
+		this.seaMirror = new SeaMirror( g as unknown as FrameGraph<unknown>, sky, ( d, distance ) => this.air.openSky( d, 0, sky, distance, true, true, HAZE_SLICES ), mirrorScale );
 		this.textures = {
 			opaqueColor: g.texture( opaqueColor ), linearDepth: g.texture( linearDepth ), surfaceDepth: g.texture( surfaceDepth ),
 		};
@@ -772,7 +763,6 @@ export class Pipeline {
 				this.u.proj.value.copy( f.camera.projectionMatrix );
 				this.air.setProjectionInverse( inverse );
 				this.shafts.setProjectionInverse( inverse );
-				this.seaReflection.setProjection( f.camera.projectionMatrix );
 
 			};
 			g.hooks.jitterEnd = ( f ) => jitter.end( f.camera );
@@ -938,15 +928,7 @@ export class Pipeline {
 			frame.settle !== undefined && this.settled.sceneQuiet, this.settled.settle );
 		const projection = TEMPORAL ? jitter.uniforms.unjitteredProjection.value : camera.projectionMatrix;
 		const haze = frame.haze ?? { time: frame.time, signature: [], stable: false };
-		// (the sea's reflection rests once the haze's has: the opaque image it reflects is then still.
-		// It reads the haze's rest as it stood before this frame's update, as the temporal rest does
-		// (RenderStages.ts `temporalFrame`), so both rests start on the same frame and the reflection's
-		// i-th rest frame is traced under the temporal rest's i-th jitter. Read after the update, it
-		// started a frame early, under the running sequence's jitter, which depends on how many frames
-		// the page had drawn: a scene jump then held another reflection than a fresh load.)
-		const hazeRested = ! this.air.pending;
 		this.air.update( camera, projection, this.width, this.height, this.outputWidth, this.outputHeight, haze );
-		this.seaReflection.update( camera, projection, this.width, this.height, { ...haze, stable: haze.stable && hazeRested } );
 		this.shafts.update( camera as THREE.PerspectiveCamera, this.air.seaLevelExtinction, this.air.transmittance( camera.position.y, this.shafts.flareDirection ), projection );
 		this.updateDisplay( frame );
 		this.u.afterOn.value = frame.afterScene !== undefined ? 1 : 0;

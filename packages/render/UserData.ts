@@ -140,6 +140,18 @@ export const USER_DATA = {
 		on: 'material', sets: 'WindMotion.ts, VegetationShadow.ts', reads: 'WindMotion.ts, VegetationShadow.ts',
 		means: 'false when the material builds without the wind\'s motion in its velocity (a debug flag; part of its cache key)',
 	},
+	cullView: {
+		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/PlantInstances.ts',
+		means: 'on a camera: which of the plants\' cull views its draws take (0, the scene camera\'s, when unset)',
+	},
+	offScreen: {
+		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'post/ScreenView.ts onScreen',
+		means: 'on a camera: true where it is not the scene camera, so its draws read no screen-space result of the scene\'s frame',
+	},
+	switchScale: {
+		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/Lod.ts viewSwitchScale',
+		means: 'on a camera: the plants\' level switch scale its draws take, in place of its own projection\'s',
+	},
 } as const satisfies Record<string, UserDataKey>;
 
 export type UserDataName = keyof typeof USER_DATA;

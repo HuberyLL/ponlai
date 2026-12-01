@@ -6,8 +6,8 @@
 // high, medium, low) takes its fields from that tier's row, so a preset is always one choice of
 // every option and the values have one home, the table in Quality.ts. A setting whose saving at the
 // high tier's 4K output is under 0.3 ms in every measured view (about 2 % of the frame, twice the
-// A/A noise of a profile-frame compare) stays per tier only, out of the menu: the screen-space
-// reflection's step count (`water.ssrIterations`) the haze's grid (`post.hazeGrid`), the sky's cadence and the refracted sun's among them. A page option (`page`) sets
+// A/A noise of a profile-frame compare) stays per tier only, out of the menu: the haze's grid
+// (`post.hazeGrid`), the sky's cadence and the refracted sun's among them. A page option (`page`) sets
 // nothing in the profile: the app applies it itself (the frame-rate readout).
 //
 // `resolveGraphics` turns a stored choice into the tier to build and the `tier.*` overrides that
@@ -51,7 +51,7 @@ export interface GraphicsOption {
 	readonly page?: { readonly default: string };
 }
 
-/** The profile's value at a path (`water.ssrIterations`), or undefined where the path names none. */
+/** The profile's value at a path (`water.mirrorScale`), or undefined where the path names none. */
 export function profileAt( profile: Readonly<QualityProfile>, path: string ): unknown {
 
 	let node: unknown = profile;

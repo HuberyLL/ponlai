@@ -34,16 +34,6 @@ within the reference's own A/A difference (`--aa-floor`). A view that is bit-ide
 reference's captures must also be bit-identical on the test side and match the reference pixel for
 pixel.
 
-The sea's reflection is the one exception under MSAA. It averages a fixed sequence of frames and
-holds the result (`packages/render/ocean/SeaReflection.ts`, Rest). A few of the opaque frames it
-reads can differ in their last bits from one load to the next, so the pixels it reaches can differ
-by one or two levels between loads. Each capture records those pixels in its JSON (`held`: cells of
-the render, `packages/render/debug/HeldRegion.ts`). `diff-set.py --held` counts two captures as
-equal in either of two cases: they are identical, or they are identical outside the union of both
-sides' held regions and within the held-region tolerance inside it (`HELD` in
-`tools/kit/tolerance.py`). `capture-set.mjs --check` and `verify-scene-jump.mjs --check` pass
-`--held` for every MSAA comparison.
-
 A scene jump keeps that contract. Only the load-time options need a new page (quality, aa, size and
 device pixel ratio, the debug switches). The views' weather, time, moon and camera are runtime
 state, and `__PONLAI__.establishScene( query )` changes them in place. After the jump and one
@@ -110,14 +100,7 @@ reference, or waits while another process captures it.
 ## Reproducibility observed
 
 - MSAA views are bit-identical between page loads, with readiness judged by stability
-  (`tools/kit/capture.mjs`), except where the sea's held reflection reaches. Temporal sets never
-  are.
-- The sea's held reflection: in 12 fresh loads of each of the sea's parity views, the views whose
-  traced sea lies near the camera (island-fair-noon, island-clear-golden, island-night-clear,
-  sunrise-long-shadows, meadow-close) are bit-identical. The others (horizon-fair-noon,
-  water-skim-cliffs, island-from-sea, night-moon, low-36, rim-sea, cliff-sea-golden) show up to 7
-  distinct frames. These differ inside the held region only, by 1 level on up to about 200 pixels
-  and by 2 levels on one pixel.
+  (`tools/kit/capture.mjs`). Temporal sets never are.
 - A clip of a slow pan over the meadow is bit-identical between fresh loads. Vegetation crops
   elsewhere can differ in single frames: with the vegetation's depth prepass on, a few samples pass
   its equal depth test differently from frame to frame (blobs of a few to 150 pixels on leaves and

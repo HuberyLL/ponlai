@@ -42,8 +42,6 @@
 //   night              the moon on the dome, the flare and its visibility, the composite's rods' colour
 //                      (packages/render/sky/NightSky.ts, packages/render/post/LightShafts.ts, packages/render/post/Purkinje.ts)
 //   terrain            the island's ground, the stones and the sea floor (packages/island/materials/TerrainMaterial.ts)
-//   sea-reflection     the sea reflection's full-screen passes, the trace through the temporal resolve,
-//                      on stand-in opaque images (packages/render/ocean/SeaReflection.ts)
 //   wave-maps          the caustics' splats at their four focal planes, each drawn as its grid's two
 //                      halves of triangles (packages/render/ocean/WaveMaps.ts)
 //   post               the exposure's meter, the bloom's levels and the local tone's grid and slicing
@@ -53,7 +51,8 @@
 //   atmosphere         the bakes, the slices cut from its table, the earth shadow's mean over the
 //                      azimuth and the sky's radiance (packages/render/sky/Atmosphere.ts)
 //   sky                the environment's panorama bake, the cloudless sky's irradiance and the dome,
-//                      fogged, in the scene pass's MRT, the moon's maps stood in empty (packages/render/sky/Sky.ts)
+//                      fogged, in the scene pass's MRT, the moon's maps stood in empty, and the sea's
+//                      mirror's haze table and sky (packages/render/sky/Sky.ts, packages/render/ocean/SeaMirror.ts)
 //
 // The entry's contract. It is loaded through Vite's SSR loader with the project's config (as the
 // dev server loads the page's modules: TypeScript, `import.meta.env`, the plugins' virtual

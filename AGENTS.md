@@ -74,9 +74,8 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
 - A scene jump clears a history-dependent effect; the effect converges on a still scene or the test
   mode freezes it or turns it off, and it is compared within a tolerance (rule 4).
 - The test mode is a paused page under MSAA and captured once `settled` is true. A paused frame is
-  bit-identical between runs and equals a fresh load's frame, except in the sea reflection's held
-  region, compared within `HELD`. A new history-dependent effect keeps `settled` false until
-  converged and obeys the test mode's switch (`docs/reference/test-mode.md`).
+  bit-identical between runs and equals a fresh load's frame. A new history-dependent effect keeps
+  `settled` false until converged and obeys the test mode's switch (`docs/reference/test-mode.md`).
 - What is generated for the island or fitted to the land derives from the land's footprint, the
   island's SDF and fixed-seed fields, never from hand-placed coordinates. Counts scale with the
   coast or the area (rule 5).
@@ -140,9 +139,8 @@ without an error. Its rules for every layer, by section (the render pipeline's o
   follows `post/SubmitBatch.ts` (Submits and encoders). Screen uv, NDC and depth conventions (Screen
   conventions). Temporal modes: velocity, MRT blends, unjittered projection, scene events (Temporal
   modes).
-- The water samples at most 15 textures and reads no history but the sea reflection's, at its pixel.
-  A mesh under the sea, or a tall or offshore one, registers with the water system (The water's
-  textures).
+- The water samples at most 15 textures and reads no history. The sea mirrors every opaque mesh
+  above it without registration; a plant kind sets `mirrored` (The water's textures).
 
 ## What the checks hold
 

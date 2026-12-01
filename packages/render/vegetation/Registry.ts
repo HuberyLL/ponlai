@@ -79,6 +79,9 @@ export interface VegetationKind<P = unknown, L = unknown> extends Declarations {
 	sunCaster: boolean;
 	/** baked into the rain's collision map */
 	rainBake: boolean;
+	/** drawn in the sea's mirror (ocean/SeaMirror.ts): false for what its reflection never shows
+	 * (the grass, under the shore's rocks and too fine at the mirror's resolution) */
+	mirrored: boolean;
 	growth?: KindGrowth<P, L>;
 }
 

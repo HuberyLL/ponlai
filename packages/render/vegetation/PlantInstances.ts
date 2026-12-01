@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { AttributeType, freeAttribute, uploadSteps } from '../util/Upload.ts';
 import { stippleThreshold } from './Coverage.ts';
-import { LEVEL_SWITCH, levelFade, switchScale } from './Lod.ts';
-import { VegetationCull, poolBuffers, poolSteps, type CullBatchInput, type CullBuffers, type CullPayload, type CullPool } from './VegetationCull.ts';
+import { LEVEL_SWITCH, levelFade, viewSwitchScale } from './Lod.ts';
+import { VegetationCull, poolSteps, type CullBatchInput, type CullBuffers, type CullPayload, type CullPool } from './VegetationCull.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
@@ -42,7 +42,10 @@ import { VegetationCull, poolBuffers, poolSteps, type CullBatchInput, type CullB
 //   kept leaf pixel keeps its edge's alpha to coverage and under the temporal modes its coverage
 //   band. The depth prepass copies the alpha test (VegetationPrepass.ts), so the leaves' shaded
 //   draw stays an equal-depth draw.
-// - Cameras: the view's perspective cameras draw through the cull. Any other (the sun's map, the
+// - Cameras: the view's perspective cameras draw through the cull, each through a view of its own
+//   (CULL_VIEWS: the scene camera's 0, the sea's mirror camera's 1, `userData.cullView`), with its
+//   own visible list, indirect arguments and switch distance (`userData.switchScale`, Lod.ts
+//   `viewSwitchScale`), so neither undoes the other's cull. Any other (the sun's map, the
 //   rain's collision bake: orthographic) draws every plant at its near level, whole, from arguments
 //   of its own the CPU writes with each pool (`whole`): the draws whose band starts at 0 take all
 //   their instances, the rest cast no shadow and leave the bake. So the shadows and the rain's map
@@ -55,8 +58,8 @@ import { VegetationCull, poolBuffers, poolSteps, type CullBatchInput, type CullB
 // - Growth: a new land plants anew and the pool is rebuilt in steps (`prepare`: the records a few
 //   dozen at a step, the buffers made and uploaded ahead), then swapped in by pointing the cull's
 //   storage nodes at the new buffers (`swap`): the prototypes, materials and pipelines stay, so no
-//   swap builds a pipeline (island/world/Growth.ts). The draws' boxes (the sun's caster box and the sea's
-//   reflection box read them through `Box3.setFromObject`) follow the plants.
+//   swap builds a pipeline (island/world/Growth.ts). The draws' boxes (the sun's caster box reads them
+//   through `Box3.setFromObject`) follow the plants.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -227,6 +230,17 @@ const plantPlace = /*@__PURE__*/ Fn( ( [ p, s, tube, place, form, bend ]: [ V3, 
 
 type PlantRecord = { plant: PlantInstance; draw: PlantDraw };
 
+// The cull's views: the scene camera's (0) and the sea's mirror camera's (ocean/SeaMirror.ts).
+const CULL_VIEWS = 2;
+
+/** The cull view a perspective camera draws the plants through: its `userData.cullView` (the sea's
+ * mirror camera's 1), else the scene camera's 0. */
+export function cullView( camera: THREE.Camera ): number {
+
+	return ( camera.userData.cullView as number | undefined ) ?? 0;
+
+}
+
 /** A pool made ahead for `swap`: its arrays, its buffers uploaded with `renderer`, its plants' box. */
 export interface PlantPool { pool: CullPool; buffers: CullBuffers; box: THREE.Box3; renderer: THREE.WebGPURenderer | null }
 
@@ -241,9 +255,6 @@ export class PlantInstances {
 	readonly meshes: THREE.Mesh[] = [];
 	readonly cull: VegetationCull<PlantRecord>;
 	private readonly draws: PlantDraw[];
-	// metres of distance per metre of stem width at the switch, for the cull's kernels (the view
-	// camera's, set before each update)
-	private readonly scale = uniform( 0 );
 	private nodes: PlantVertex | null = null;
 	// the far level's share in the switch's band and the draw's sign, a varying (`vertex`)
 	private fade: THREE.Node<'vec2'> | null = null;
@@ -256,7 +267,6 @@ export class PlantInstances {
 
 		this.draws = options.draws;
 		this.roots = options.parts.map( ( name ) => Object.assign( new THREE.Group(), { name } ) );
-		const scale = this.scale;
 		const payload: CullPayload<PlantRecord> = {
 			buffers: [ 'place', 'form', 'bend', 'look', 'level' ].map( ( name ) => ( { name, floats: 4, itemSize: 4 } ) ),
 			origin: 'place',
@@ -279,16 +289,17 @@ export class PlantInstances {
 
 			},
 			// a draw keeps its plants inside its band of the switch's start distance
-			fold: { far: scale, folded: ( slot, origin, camera, node ) => {
+			// (`far`: the view's metres of distance per metre of stem width at the switch)
+			fold: { folded: ( slot, origin, camera, far, node ) => {
 
 				const level = node( 'level' ).element( slot ).toVar();
 				const d = length( origin.sub( camera ) );
-				const start = level.w.mul( scale );
+				const start = level.w.mul( far );
 				return d.lessThan( level.x.mul( start ) ).or( d.greaterThanEqual( level.y.mul( start ) ) );
 
 			} },
 		};
-		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) } }, this.batches( options.plants ) );
+		this.cull = new VegetationCull( { name: options.name, payload, lod: { count: () => float( 1 ), on: uniform( 1 ), bands: uniform( 1, 'uint' ) }, views: CULL_VIEWS }, this.batches( options.plants ) );
 		this.whole = new THREE.IndirectStorageBufferAttribute( new Uint32Array( this.draws.length * 5 ), 1 );
 		this.draws.forEach( ( draw, k ) => {
 
@@ -318,9 +329,10 @@ export class PlantInstances {
 
 				if ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) {
 
-					this.scale.value = switchScale( camera.projectionMatrix.elements[ 5 ] );
-					this.cull.update( renderer as unknown as THREE.Renderer, camera );
-					geometry.setIndirect( this.cull.indirect, range.indirectOffsets[ 0 ] );
+					const view = cullView( camera );
+					this.cull.far( view ).value = viewSwitchScale( camera );
+					this.cull.update( renderer as unknown as THREE.Renderer, camera, view );
+					geometry.setIndirect( this.cull.indirectOf( view ), range.indirectOffsets[ 0 ] );
 
 				} else geometry.setIndirect( this.whole, k * 20 );
 
@@ -347,9 +359,11 @@ export class PlantInstances {
 		// the drawn object's draw: its first slot in the pool and whether it draws directly
 		const start = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => object ? cull.ranges[ object.userData.plantDraw as number ]?.start ?? 0 : undefined );
 		const direct = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ? 0 : 1 ) : undefined );
-		const scale = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? switchScale( camera.projectionMatrix.elements[ 5 ] ) : undefined );
+		const scale = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? viewSwitchScale( camera ) : undefined );
+		// the camera's view's first slot in the culled list (the sea's mirror culls a view of its own)
+		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { camera } ) => camera ? cull.viewBase( cullView( camera ) ) : undefined );
 		const at = start.add( instanceIndex );
-		const slot = select( direct.greaterThan( 0.5 ), at, cull.node( 'visible', 'uint', true ).element( at ) ).toVar( 'plantSlot' );
+		const slot = select( direct.greaterThan( 0.5 ), at, cull.node( 'visible', 'uint', true ).element( base.add( at ) ) ).toVar( 'plantSlot' );
 		const read = ( name: string ) => cull.node( name, 'vec4', true ).element( slot ).toVar( `plant_${ name }` ) as unknown as V4;
 		const place = read( 'place' ), form = read( 'form' ), bend = read( 'bend' ), look = read( 'look' ), level = read( 'level' );
 		const part = attribute<'vec2'>( PLANT_PART, 'vec2' );
@@ -441,7 +455,7 @@ export class PlantInstances {
 	* prepare( plants: PlantInstance[], renderer: THREE.WebGPURenderer | null, per = 64 ): Generator<void, PlantPool> {
 
 		const pool = yield* poolSteps( this.cull.payload, this.batches( plants ), per );
-		const buffers = poolBuffers( this.cull.payload, pool );
+		const buffers = this.cull.poolBuffers( pool );
 		if ( renderer ) for ( const buffer of Object.values( buffers ) ) yield* uploadSteps( renderer, buffer, AttributeType.STORAGE );
 		return { pool, buffers, box: this.box( plants ), renderer };
 

@@ -61,6 +61,15 @@ export function switchScale( projectionY: number ): number {
 
 }
 
+/** `switchScale` for `camera`: its `userData.switchScale` where it sets one (the sea's mirror
+ * camera, ocean/SeaMirror.ts: its images' pixels per radian, so its plants switch where their stems
+ * are LEVEL_SWITCH.pixels of its own pixels wide), else its projection's. */
+export function viewSwitchScale( camera: THREE.Camera ): number {
+
+	return ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] );
+
+}
+
 /** The far level's share in the switch's band, 0 at `start` (m) and 1 at ( 1 + band ) start, as
  * v = saturate( a d^2 + b ): the band's ends in the screen share's square measure (`screenShare`),
  * so it eases in as the plant's area on screen shrinks. */

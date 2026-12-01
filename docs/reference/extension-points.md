@@ -49,6 +49,7 @@ The type is `VegetationKind` in `packages/render/vegetation/Registry.ts`. Its fi
 | `shadowFilter` | Its shadow filter; it must match the vegetation tag on its materials. |
 | `sunCaster` | Whether it casts into the sun's map. |
 | `rainBake` | Whether it is baked into the rain's collision map. |
+| `mirrored` | Whether the sea's mirror draws it (`packages/render/ocean/SeaMirror.ts`): false for what its reflection never shows. |
 | `growth` | For a kind that changes with the land: `prepare` and `swap`. Its follower is named in `land`. |
 | `cost`, `testMode`, `land` | [The three declarations](#the-three-declarations). |
 
@@ -57,7 +58,7 @@ The test scene `app/scenes/plants.ts` registers a kind without art of its own:
 ```ts
 {
     name: 'patch', sites: sites(),
-    prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true,
+    prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true,
     cost: 'none', testMode: 'stateless', land: 'independent',
 }
 ```
