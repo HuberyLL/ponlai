@@ -29,7 +29,7 @@ jobs:
           node-version: 26
           cache: npm
       # verify-licences runs the REUSE tool through uv (setup-uv publishes no major-version tag)
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
       # the docs' lint checks links offline with lychee
       - uses: taiki-e/install-action@v2
         with:
