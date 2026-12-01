@@ -12,6 +12,7 @@ import {
 } from 'three/tsl';
 import { FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
 import { waveDamping, type WaveDampingInputs } from './WaveDamping.ts';
+import { SCATTERING } from './SeaOptics.ts';
 import { shared } from '../shared.ts';
 import { compileInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
@@ -57,8 +58,11 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // sun's disk and forward scattering) through the layer's mips, filtered over the pixel's footprint
 // on a level floor, found from the view ray (anisotropically: the floor is mostly seen at grazing
 // angles), takes the broad layer as
-// mix( 1, broad, 0.6 ), and fades in over the first half metre and out with depth, times
-// `strength`: the pattern moves the light on the floor without changing its level. While the key is
+// mix( 1, broad, 0.6 ), fades in over the first half metre and out with the share of the beam the
+// water has not scattered by then (exp( -b l ) over the refracted path l, SeaOptics.ts SCATTERING):
+// the light the particles turn aside lands spread out, and the pattern keeps only the rest. The
+// absorption of either is the caller's, the same for both, so the pattern moves the light on the
+// floor without changing its level. While the key is
 // the moon or gives no light the splats are not drawn, no mips are made and every lookup returns 1
 // (`lit`), with no fetch.
 //
@@ -237,8 +241,6 @@ export class WaveMaps {
 	readonly target: THREE.RenderTarget;
 	/** The target's layer that holds the ground bounce's map (lighting/GroundBounce.ts draws it). */
 	readonly bounceLayer = BOUNCE_LAYER;
-	/** The caustics' contrast (0: none). Their mean stays 1 whatever it is. */
-	readonly strength = uniform( 0.75 );
 
 	// the wave maps: each one's world origin (its texel ( 0, 0 )'s corner) and its bake, once attached
 	private readonly origins = WAVE_EXTENTS.map( () => uniform( new THREE.Vector2() ) );
@@ -434,15 +436,15 @@ export class WaveMaps {
 	causticsAt( P: V3, depth: F, slope: V2 ): V3 {
 
 		const F = this.fine, B = this.broad;
-		// none right at the surface, strongest in the first metres, fading with depth; no lookups
-		// where it is 1 (the moon's or no key, or no water above)
-		const k = smoothstep( 0.03, 0.5, depth ).mul( exp( depth.mul( - 0.06 ) ) ).mul( this.strength ).mul( this.lit ).toVar();
+		// none right at the surface; no lookups where it is 1 (the moon's or no key, or no water above)
+		const k = smoothstep( 0.03, 0.5, depth ).mul( this.lit ).toVar();
 		const caustic = float( 1 ).toVar();
 		If( k.greaterThan( 0 ), () => {
 
 			// the light reaching this point entered the water up-sun along the refracted sun ray
 			const Ls = refract( shared.sunDir.negate(), normalize( vec3( slope.x.negate(), 1, slope.y.negate() ) ), ETA );
-			const entry = P.xz.sub( Ls.xz.mul( depth.div( max( Ls.y.negate(), 0.15 ) ) ) ).toVar();
+			const path = depth.div( max( Ls.y.negate(), 0.15 ) ).toVar();
+			const entry = P.xz.sub( Ls.xz.mul( path ) ).toVar();
 			// deeper: softer (finite sun disk and forward scattering)
 			const blur = clamp( depth.mul( 0.4 ).sub( 0.2 ), 0, MIPS - 1 );
 			// The pixel's footprint on a level floor, from the view ray (no screen derivatives: taken
@@ -463,7 +465,7 @@ export class WaveMaps {
 			const broad = B.fetch( entry.div( B.tile ), float( 2.5 ), footprint );
 			const c = mix( fine.x, fine.y, clamp( depth.sub( 1.2 ).div( 2.8 ), 0, 1 ) ); // between the fine layer's planes
 			const br = mix( broad.x, broad.y, clamp( depth.sub( 3 ).div( 6 ), 0, 1 ) ); // between the broad layer's planes
-			caustic.assign( mix( float( 1 ), c.mul( mix( float( 1 ), br, 0.6 ) ), k ) );
+			caustic.assign( mix( float( 1 ), c.mul( mix( float( 1 ), br, 0.6 ) ), k.mul( exp( path.mul( - SCATTERING ) ) ) ) );
 
 		} );
 		return vec3( caustic );

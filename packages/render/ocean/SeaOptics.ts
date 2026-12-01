@@ -26,6 +26,13 @@ export const BACKSCATTER = [ 0.0022, 0.0028, 0.0046 ] as const;
 // Boss 2002, Appl. Opt. 41:1035). The floor's own image is drawn without it (Water.ts).
 export const FORWARD_ANGLE = 0.070;
 
+// The particles' scattering coefficient (1 / m): the Case 1 relation b( 550 nm ) = 0.30 C^0.62
+// (Gordon & Morel 1983, as given in Mobley's lectures and the Ocean Optics Web Book) at the
+// chlorophyll concentration above, C = 0.5 mg m^-3. Light scattered off the sun's beam no longer
+// takes part in the caustics' sharp pattern (WaveMaps.ts `causticsAt`). It is an average over many
+// waters: a single water can differ from it widely.
+export const SCATTERING = 0.195;
+
 // The deep water's irradiance reflectance just under its surface, R( 0- ) = 0.33 bb / ( a + bb ):
 // the common first-order form of the relation Gordon, Brown & Jacobs (1975, Appl. Opt. 14:417)
 // fitted to Monte Carlo runs of a homogeneous ocean (the coefficient as usually quoted, not read from
