@@ -37,8 +37,9 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   (`seaMirrorDistance`, 0 where none drew). The water needs that distance; read from the depth,
 //   it would go through the oblique projection's inverse, whose tilted far plane spends the
 //   depth's precision unevenly over the frame.
-// The two colour images keep their mip levels, which the water reads by the width of the
-// reflection's lobe. They are drawn at MIRROR_SCALE of the render's pixels per radian by default
+// The images keep their mip levels, which the water reads by the width of the reflection's lobe. The
+// distance's levels average the same texels as the colour's alpha, 0 where none drew: over the
+// alpha, they are the mean distance of what drew (Water.ts, its reflection). They are drawn at MIRROR_SCALE of the render's pixels per radian by default
 // (the water quality's `mirrorScale`, Quality.ts), over a frustum MIRROR_GUARD wider and taller than
 // the scene camera's.
 //
@@ -112,7 +113,8 @@ export interface MirrorRead {
 	colour: THREE.Texture;
 	/** the sky, pre-exposed, with mip levels */
 	sky: THREE.Texture;
-	/** the distance (m) from the mirror camera to the surface drawn (0: none drew) */
+	/** the distance (m) from the mirror camera to the surface drawn (0: none drew), with mip levels
+	 * that average it by the coverage, the colour's alpha */
 	distance: THREE.Texture;
 	/** the images' size (px) */
 	size: THREE.Node<'vec2'>;
@@ -232,7 +234,7 @@ export class SeaMirror {
 		this.size = { of: 'render', scale: scale * MIRROR_GUARD, min: 1 };
 		this.colour = g.color( 'seaMirror', { size: this.size, format: THREE.RGBAFormat, type: THREE.HalfFloatType, mips: true } );
 		this.skyImage = g.color( 'seaMirrorSky', { size: this.size, format: THREE.RGBAFormat, type: THREE.HalfFloatType, mips: true } );
-		this.distance = g.color( 'seaMirrorDistance', { size: this.size, format: THREE.RedFormat, type: THREE.HalfFloatType } );
+		this.distance = g.color( 'seaMirrorDistance', { size: this.size, format: THREE.RedFormat, type: THREE.HalfFloatType, mips: true } );
 		this.depth = g.depth( 'seaMirrorDepth', { size: this.size, type: THREE.FloatType } );
 		this.hazeTable = g.color( 'seaMirrorHaze', { size: { of: 'fixed', width: HAZE_TABLE.width * HAZE_GROUPS, height: HAZE_TABLE.height }, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
 		g.renderTarget( [ this.colour, this.distance ], this.depth );
