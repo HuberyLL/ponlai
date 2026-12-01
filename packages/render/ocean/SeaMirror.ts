@@ -22,8 +22,10 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   x height directions (the elevation's sine as the square of the row's coordinate, so the rows
 //   crowd toward the horizon, where the haze changes fastest), each holding the haze over the clear
 //   sky and over the clouds, light and transmittance (HAZE_GROUPS texels side by side). The
-//   haze marches its slices along each direction, too much for every pixel of the mirror, and
-//   changes slowly with the direction.
+//   haze marches HAZE_SLICES along each direction, too much for every pixel of the mirror, and
+//   changes slowly with the direction. The slices are a quarter of the haze's grid's: the pass costs
+//   by the slices of its march (halving its texels saved nothing measurable), and the mean of the
+//   light over them hardly changes with a quarter of them.
 // - the sky (`seaMirrorSky`): the sky the mirror camera sees toward each pixel (SkyDome.ts
 //   `mirrorSkyColour`: the clear sky; the clouds from the view's image, which the frame updates
 //   before its graph, where the scene camera's frustum holds the direction, and from their panorama
@@ -99,6 +101,8 @@ const HAZE_TABLE = { width: 128, height: 32 } as const;
 // Its groups side by side: the light and the transmittance over the clear sky in two texels, then
 // over the clouds in two (rgb and r, then gb).
 const HAZE_GROUPS = 4;
+/** The slices its march takes (VolumetricHaze.ts `openSky`). */
+export const HAZE_SLICES = 16;
 // A reach past the haze's own end (m): the march over the clear sky goes the whole way.
 const OPEN_REACH = 1e9;
 // Renders after which a copy whose mesh left is disposed.

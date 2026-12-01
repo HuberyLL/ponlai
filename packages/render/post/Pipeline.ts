@@ -43,7 +43,7 @@ import { restEpoch, restKey } from './TemporalRest.ts';
 import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
-import { MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
+import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
 import type { DisplayTables } from '../look/DisplayLook.ts';
@@ -647,7 +647,7 @@ export class Pipeline {
 		}
 		// (the sky's haze toward the mirror's sky as the seen panorama's, with the displayed deck's
 		// light: VolumetricHaze.ts `openSky`)
-		this.seaMirror = new SeaMirror( g as unknown as FrameGraph<unknown>, sky, ( d, distance ) => this.air.openSky( d, 0, sky, distance, true, true ), mirrorScale );
+		this.seaMirror = new SeaMirror( g as unknown as FrameGraph<unknown>, sky, ( d, distance ) => this.air.openSky( d, 0, sky, distance, true, true, HAZE_SLICES ), mirrorScale );
 		this.textures = {
 			opaqueColor: g.texture( opaqueColor ), linearDepth: g.texture( linearDepth ), surfaceDepth: g.texture( surfaceDepth ),
 		};

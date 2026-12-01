@@ -1265,10 +1265,10 @@ export class VolumetricHaze {
 	 * `fogLayer` the ground layer is the air's alone (its density without the fog layer's, in the
 	 * layer's shape) and the droplets add no light: the land's sky light (Sky.ts `fogEnvironment`),
 	 * whose key takes no loss through the fog layer either. With no fog layer the two are the same
-	 * light. `live` takes the displayed deck's light and key floor, not the bake's (ocean/SeaMirror.ts). */
-	openSky( d: V3, height: number, clouds: Sky, distance?: F, fogLayer = true, live = false ): { light: V3; transmittance: V3 } {
+	 * light. `live` takes the displayed deck's light and key floor, not the bake's (ocean/SeaMirror.ts).
+	 * `slices` marches that many slices over the same depths, by default the grid's own. */
+	openSky( d: V3, height: number, clouds: Sky, distance?: F, fogLayer = true, live = false, slices = this.grid.depth ): { light: V3; transmittance: V3 } {
 
-		const { depth: D } = this.grid;
 		const y = float( height );
 		const ground = fogLayer ? this.ground : this.groundClear;
 		const r = y.add( ATMOSPHERE_BOTTOM ).toVar();
@@ -1301,9 +1301,9 @@ export class VolumetricHaze {
 		const floor = ( live ? this.keyFloor : this.keyFloor.mul( clouds.bakeKeyFloor ) ).toVar();
 		const shaft = ( t: F ): F => max( this.cloudShaft( vec3( 0, y, 0 ).add( d.mul( t ) ), d, clouds ), floor );
 		const first = scatter( y, y0, shaft( t0.mul( 0.5 ) ) ).toVar();
-		Loop( D, ( { i } ) => {
+		Loop( slices, ( { i } ) => {
 
-			const t1 = min( this.sliceDepth( float( i ).add( 1 ) ), reach ).toVar();
+			const t1 = min( this.sliceDepth( float( i ).add( 1 ).mul( this.grid.depth / slices ) ), reach ).toVar();
 			const y1 = y.add( d.y.mul( t1 ) ).toVar();
 			const tau = this.sigma.mul( t1.sub( t0 ).mul( meanExtinction( y0, y1, this.layer, ground ) ) ).toVar();
 			const w = vec3( 1 ).sub( alpha ).mul( tau.mul( expShare3( tau ) ) ).toVar();
