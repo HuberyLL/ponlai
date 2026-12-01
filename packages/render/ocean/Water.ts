@@ -909,23 +909,42 @@ export class Water {
 			const refl = mix( horizon.mul( BELOW_HORIZON ), skyReflection, skyShare )
 				.mul( shared.skyLift.sub( 1 ).mul( bandRamp ).add( 1 ) ).mul( seenSky ).toVar();
 			// What stands above the sea, from the mirror (SeaMirror.ts), premultiplied by its coverage,
-			// over the sky's reflection. The flat sea's mirror at this point is the mirror camera's
-			// pixel through it; its distance gives how far along that ray the surface stands, and the
-			// lobe's direction is followed that far from the point and read where it lands (one
-			// correction: a surface met by the tilted ray at another distance is read a little off).
-			// Where the mirror drew nothing along the flat ray, the tilted one is followed far out.
-			// Its level: the lobe's width at that distance seen from the mirror camera, or the
-			// pixel's spread of the sky's direction, whichever is wider.
+			// over the sky's reflection. The flat sea's mirror at this pixel is the mirror camera's pixel
+			// through the surface point brought down to the sea's level (`flat`; the point itself on a
+			// level sea). Not the displaced point: in a trough by a cliff, the mirror camera's ray
+			// through it meets the cliff under the sea, which the mirror clips. Nor where the view ray
+			// meets the level: past a crest by a cliff, that point lies behind the cliff's face. Its
+			// distance gives how far along that ray the surface stands, and the lobe's direction is
+			// followed from the point as far across the sea (the same horizontal reach) and read where
+			// it lands (one correction, exact for an upright face, the cliffs', the culms' and the
+			// islanders' by the water; a surface of another slope is read a little off). Where the
+			// mirror drew nothing along the flat ray, the tilted one is followed far out.
+			// The colour is the lobe's: the mirror's level for the lobe's width at that distance seen
+			// from the mirror camera, divided by that level's coverage. The coverage is the landing
+			// point's own, at the level of the pixel's footprint on the mirror (the flat point's, which
+			// the waves' facets do not change from pixel to pixel). The lobe's coverage instead fell
+			// by half on a cliff by the sea: its level spreads over the mirror's empty side of the
+			// waterline, where the mirror clips what is under the sea, and rows of sky showed over the
+			// cliffs' reflections. A ray the waves tilt below the flat one that meets nothing passed
+			// through that clipped foot, and takes the flat sea's mirror.
+			const flat = wp.mul( vec3( 1, 0, 1 ) ).add( vec3( 0, shared.waterLevel, 0 ) ).toVar();
+			const flatUv = mirrorUv( mirror.viewProjection.mul( vec4( flat, 1 ) ) ).toVar();
+			const flatSpread = length( fwidth( flatUv.mul( mirror.size ) ) ).toVar();
 			If( mirror.on.greaterThan( 0.5 ), () => {
 
-				const flatUv = mirrorUv( mirror.viewProjection.mul( vec4( wp, 1 ) ) ).toVar();
 				const flatDistance = ( textureLoad( mirror.distance, ivec2( clamp( flatUv, 0, 1 ).mul( mirror.size ).min( mirror.size.sub( 1 ) ) ) ) as unknown as V4 ).x.toVar();
-				const along = select( flatDistance.greaterThan( 0 ), max( flatDistance.sub( length( wp.sub( mirror.position ) ) ), 0 ), float( MIRROR_FAR ) ).toVar();
-				const landing = wp.add( skyDir.mul( along ) );
+				const along = select( flatDistance.greaterThan( 0 ), max( flatDistance.sub( length( flat.sub( mirror.position ) ) ), 0 ), float( MIRROR_FAR ) ).toVar();
+				const across = along.mul( sqrt( max( float( 1 ).sub( V.y.mul( V.y ) ), 0 ) ) ).div( max( length( skyDir.xz ), 0.05 ) ).toVar();
+				const landing = flat.add( skyDir.mul( across ) );
 				const landingUv = mirrorUv( mirror.viewProjection.mul( vec4( landing, 1 ) ) ).toVar();
-				const landingLod = min( log2( max( max( along.mul( lobeW ).div( max( length( landing.sub( mirror.position ) ), 1e-3 ) ).mul( mirror.focal ), spread ), 1 ) ), MIRROR_LOD.far );
-				const above = ( texture( mirror.colour, landingUv ).level( landingLod ) as unknown as V4 ).mul( mirrorInside( landingUv ) ).toVar();
-				refl.assign( refl.mul( float( 1 ).sub( above.a ) ).add( sceneUnits( above.rgb ) ) );
+				const landingLod = min( log2( max( max( across.mul( lobeW ).div( max( length( landing.sub( mirror.position ) ), 1e-3 ) ).mul( mirror.focal ), flatSpread ), 1 ) ), MIRROR_LOD.far );
+				const blurred = texture( mirror.colour, landingUv ).level( landingLod ) as unknown as V4;
+				const cover = ( texture( mirror.colour, landingUv ).level( log2( max( flatSpread, 1 ) ) ) as unknown as V4 ).a.mul( mirrorInside( landingUv ) ).toVar();
+				const above = vec4( blurred.rgb.div( max( blurred.a, 1e-3 ) ).mul( cover ), cover ).toVar();
+				const lower = smoothstep( 0, 0.008, V.y.sub( skyDir.y ) ).mul( float( 1 ).sub( cover ) );
+				const under = ( texture( mirror.colour, flatUv ).level( landingLod ) as unknown as V4 ).mul( mirrorInside( flatUv ).mul( lower ) );
+				const objects = above.add( under ).toVar();
+				refl.assign( refl.mul( float( 1 ).sub( objects.a ) ).add( sceneUnits( objects.rgb ) ) );
 
 			} );
 			refl.mulAssign( u.reflection );
