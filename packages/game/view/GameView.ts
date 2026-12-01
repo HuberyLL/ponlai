@@ -20,7 +20,7 @@ import { VillagerView, disposeFigure } from './VillagerView.ts';
 // every view in place between frames, so a steady scene allocates nothing. The buildings cast into the sun's shadow map, which is redrawn only as the sun turns
 // (SunShadow.ts): whatever changes their shape (a site set down or grown by a piece, a building
 // finished) asks for a redraw. A prop may rise above everything the island grows, so each prop's
-// box grows the sun map's casters and the sea's reflection box (GameViewOptions.holdOpaque).
+// box grows the sun map's casters (GameViewOptions.holdOpaque).
 //
 // First draws: a mesh whose material or vertex layout nothing on screen has drawn yet builds its
 // pipelines in the frame that first shows it, synchronously: the chest's model stalled the frame
@@ -44,7 +44,7 @@ export interface GameViewOptions {
 	characterShadow: CharacterShadow;
 	/** redraw the sun's shadow map: what casts into it changed */
 	invalidateSunShadow(): void;
-	/** grow the sun's shadow casters and the sea's reflection box to hold a prop's box (GameContext) */
+	/** grow the sun's shadow casters to hold a prop's box (GameContext) */
 	holdOpaque( box: THREE.Box3 ): void;
 	/** a skinned islander figure for a look index (packages/island/characters/looks.ts), with a body where the look takes one */
 	loadLook( look: number, body: Body ): Promise<Figure>;
@@ -234,7 +234,7 @@ export class GameView {
 
 	}
 
-	// A prop into the scene, and its box into the sun's casters and the sea's reflection box.
+	// A prop into the scene, and its box into the sun's casters.
 	private add( mesh: THREE.Mesh ): void {
 
 		this.group.add( mesh );

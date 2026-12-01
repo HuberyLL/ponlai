@@ -205,12 +205,12 @@ Check: the lint rule `ponlai/vegetation-tag`.
 
 ### The water's textures
 
-The water's fragment stage already samples 15 of the 16 textures WebGPU guarantees. It reads one
-history: the sea reflection's result, read by `textureLoad` at the water's own pixel. Besides that,
-the water samples neither the render target it draws into nor another history or a reactive input;
-what the temporal resolve needs from it goes out through its velocity. A tall or offshore opaque
-object registers with the water system (`ocean/Water.ts`;
-[Materials](../bindings/building-cinematic-stylised-realism.md#materials)).
+The water's fragment stage samples 14 of the 16 textures WebGPU guarantees and keeps one spare. It
+samples neither the render target it draws into nor a history or a reactive input; what the temporal
+resolve needs from it goes out through its velocity. Its reflection comes from the sea's mirror
+(`ocean/SeaMirror.ts`), images drawn earlier in the same frame from the mirrored camera, which the
+water reads by projecting world points through that camera, never at its own pixel
+(`ocean/Water.ts`; [Materials](../bindings/building-cinematic-stylised-realism.md#materials)).
 
 Check: none; judgement.
 

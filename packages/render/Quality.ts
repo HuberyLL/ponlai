@@ -252,7 +252,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		// 1440p's pixels at the baseline (the standard upscales them, a 2K display is native) and 1080p's
 		// at the floor; a display of 1080p or fewer pixels drops at most a quarter per axis
 		render: { dynamic: { max: 2, baseline: 2560 * 1440, floor: 1920 * 1080, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
-		water: { ssrIterations: 48, ssrMinFresnel: 0.05, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
 		ao: true,
 		meadowShadows: true,
@@ -280,7 +280,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		taa: { ...TAA },
 		// 1080p's pixels at the baseline, 900p's at the floor
 		render: { dynamic: { max: 2, baseline: 1920 * 1080, floor: 1600 * 900, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
-		water: { ssrIterations: 32, ssrMinFresnel: 0.05, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
 		ao: false,
 		meadowShadows: true,
@@ -302,7 +302,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		// 900p's pixels at the baseline, 720p's at the floor
 		render: { dynamic: { max: 2, baseline: 1600 * 900, floor: 1280 * 720, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)
-		water: { ssrIterations: 32, ssrMinFresnel: 0.05, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 96, height: 54, depth: 64 } },
 		ao: false,
 		// the blades take the coarse shadow of their heights alone (its prepass and march cost 0.6 to
@@ -341,7 +341,7 @@ export function loadTier(): QualityTier {
 }
 
 /** The tier's profile with `?tier.<setting path>=<value>` options over it, for A/B captures of one
- * setting (`tier.post.hazeGrid.width=128`, `tier.water.ssrIterations=64`) and for the player's
+ * setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for the player's
  * graphics options (GraphicsOptions.ts, which the app installs as these options; `overrides` the
  * app's, applied in order, so a later one wins). A path must name an existing setting; numbers,
  * booleans and comma lists are parsed, and a value that opens with `{` or `[` is JSON that replaces

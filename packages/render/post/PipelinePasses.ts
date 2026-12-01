@@ -28,18 +28,8 @@ import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 
 // what the water pass draws in a frame without water: nothing
 const NO_WATER = new THREE.Scene();
-// (the depth pyramid is built for the water alone)
-const hasWater = ( f: PipelineFrame ) => f.water !== null;
-// the sea's reflection's passes meet the frame: they run where there is water, drawn by the frame's
-// camera after the water's own setup (Water.ts `prepare`, which sets the box the trace keeps to)
-const SEA_HOOKS = { active: hasWater, camera: ( f: PipelineFrame ) => f.camera, before: ( f: PipelineFrame ) => f.water?.prepare( f.sun ) };
-// before the water draws: its setup, and its read of the reflection bound to the image written last
-const waterBefore = ( p: Pipeline, f: PipelineFrame ) => {
-
-	f.water?.prepare( f.sun );
-	p.seaReflection.bind();
-
-};
+// before the water draws: its setup
+const waterBefore = ( f: PipelineFrame ) => f.water?.prepare( f.sun );
 
 // The blades read the displacement field in every pass that draws the meadow, and the frame
 // before's for their previous position under the temporal modes.
@@ -236,8 +226,6 @@ export function declarePasses( p: Pipeline ): void {
 			return { label: 'depth & copy resolves', quad: p.depthQuad };
 
 		} );
-		// its pyramid, which the water's reflection traces over (DepthPyramid.ts)
-		p.depthPyramid.pass( g, linearDepth, false, hasWater );
 		const copyQuad = p.copyQuad!;
 		g.addPass( 'opaqueCopy', 'quad', ( b ) => {
 
@@ -246,19 +234,16 @@ export function declarePasses( p: Pipeline ): void {
 			return { label: 'depth & copy resolves', quad: copyQuad };
 
 		} );
-		// the sea's reflection of the opaque image, traced and denoised (ocean/SeaReflection.ts)
-		const seaReflected = p.seaReflection.passes( g, { linearDepth, opaqueColor, pyramid: p.depthPyramid, iterations: p.seaIterations }, false, SEA_HOOKS );
 		g.addPass( 'water', 'scene', ( b ) => {
 
 			b.read( opaqueColor );
 			b.read( linearDepth );
-			b.readOptional( seaReflected );
-			readMirror( b );
+				readMirror( b );
 			sceneColor = b.write( sceneColor );
 			meterLight = b.write( meterLight );
 			sceneDepth = b.depth( sceneDepth, { write: true } );
 			return {
-				label: 'water', mrt: sceneMRT, before: ( f ) => waterBefore( p, f ),
+				label: 'water', mrt: sceneMRT, before: waterBefore,
 				scene: ( f ) => f.water ? f.waterScene : NO_WATER, camera: ( f ) => f.camera,
 			};
 
@@ -544,7 +529,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		return { label: 'depth & copy resolves', jittered: true, quad: p.depthQuad };
 
 	} );
-	p.depthPyramid.pass( g, linearDepth, true, hasWater );
 	// single-sampled, the opaque colour is copied as a texture (no draw: it replaces every texel)
 	const from = g.texture( sceneColor ), to = g.texture( opaqueColor );
 	g.addPass( 'opaqueCopy', 'callback', ( b ) => {
@@ -554,19 +538,17 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		return { label: 'depth & copy resolves', jittered: true, copy: true, run: () => p.renderer.copyTextureToTexture( from, to ) };
 
 	} );
-	const seaReflected = p.seaReflection.passes( g, { linearDepth, opaqueColor, pyramid: p.depthPyramid, iterations: p.seaIterations }, true, SEA_HOOKS );
 	g.addPass( 'water', 'scene', ( b ) => {
 
 		b.read( opaqueColor );
 		b.read( linearDepth );
-		b.readOptional( seaReflected );
 		readMirror( b );
 		sceneColor = b.write( sceneColor );
 		velocity = b.write( velocity );
 		meterLight = b.write( meterLight );
 		sceneDepth = b.depth( sceneDepth, { write: true } );
 		return {
-			label: 'water', mrt: sceneMRT, jittered: true, before: ( f ) => waterBefore( p, f ),
+			label: 'water', mrt: sceneMRT, jittered: true, before: waterBefore,
 			scene: ( f ) => f.water ? f.waterScene : NO_WATER, camera: ( f ) => f.camera,
 		};
 

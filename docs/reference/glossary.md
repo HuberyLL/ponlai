@@ -43,13 +43,6 @@ Grow, growth and growth swap
   on the land's shape, in the background. A Grow (`grow()`) then performs the growth swap: it swaps
   in only the changed chunks within one frame, without building a pipeline.
 
-Held region
-: The pixels that the sea's reflection reaches (`packages/render/debug/HeldRegion.ts`). The
-  reflection averages a fixed sequence of frames and then holds the result, and a few of those
-  frames can differ in their last bits between loads. So in the test mode these pixels are compared
-  within a tolerance (`HELD` in `tools/kit/tolerance.py`), and the rest of the frame byte for byte
-  ([Test mode](test-mode.md)).
-
 History-dependent effect
 : A rendering effect whose output depends on earlier frames: a temporal resolve, exposure
   adaptation, lighting or fog accumulated over frames, vegetation that responds to what passes
@@ -144,7 +137,7 @@ Temporal modes
 Test mode
 : A paused page rendered with MSAA, with every history-dependent effect frozen or off, and captured
   once `settled` is true. In the test mode, a paused frame is bit-identical between runs and equals
-  a fresh load's frame, except in the held region ([Test mode](test-mode.md)).
+  a fresh load's frame ([Test mode](test-mode.md)).
 
 Yunpeng
 : A herb of the old texts: single clumps of straight white stalks far apart on the open meadow,

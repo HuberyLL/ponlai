@@ -565,6 +565,12 @@ the island's or the game's.
   (`packages/render/look/DisplayLook.ts` `toneCurve`). If the solver cannot meet a set of values,
   it keeps the last good curve and warns; only a failure of the default set throws, on the
   development server.
+- The sea's mirror (`packages/render/ocean/SeaMirror.ts`), the water's one source of reflected
+  light:
+  - `tier.water.mirrorScale=<k>` sets its images' linear size against the render's (0.5 by
+    default; read at load).
+  - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
+    the sky's panorama alone. So `--toggle "s.flags.seaMirror = on"` times its passes.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is on in the high tier: the
   tier's `ao` setting builds it, and the opaque scene's depth prepass, at load
   (`packages/render/post/OpaquePrepass.ts`).

@@ -32,9 +32,8 @@ header.
      `need`, `place`, `doing.do`, `record.need`).
    - A need's icon and colour: [ui/data/needs.ts](../../ui/data/needs.ts).
    - An item's row in the top row: [ui/data/resources.ts](../../ui/data/resources.ts).
-   - A building's model: [view/GameView.ts](../../view/GameView.ts). A model placed off the island
-     or standing above 3 m registers with the water system
-     ([Materials](../../../../docs/bindings/building-cinematic-stylised-realism.md#materials)).
+   - A building's model: [view/GameView.ts](../../view/GameView.ts). Its box grows the sun's
+     shadow casters (`holdOpaque`); the sea mirrors it without registration.
    - A building the player places also needs its row in the build bar
      ([ui/data/buildings.ts](../../ui/data/buildings.ts)). Its place in the bar and
      its cost are design decisions, so a kind without a row has no default and cannot be chosen.

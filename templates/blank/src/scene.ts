@@ -48,8 +48,7 @@ export async function startProject() {
     water: () => ( {
       fields: fields.fields,
       landBox: { x0: - 2, z0: - 2, x1: 2, z1: 2 },
-      seaShape: { openSea: { from: 1e5, to: 2e5 }, reflectorTop: 3 },
-      heldOpaque: [],
+      seaShape: { openSea: { from: 1e5, to: 2e5 } },
     } ),
     afterWater( { sizing } ) {
 

@@ -137,7 +137,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 				: content.casters ?? new THREE.Box3( new THREE.Vector3( - 1, surfaceHeight, - 1 ), new THREE.Vector3( 1, surfaceHeight + 1, 1 ) );
 			render.sunShadow.setCasters( casters );
 			bakeRainCollision( render, vegetation, { ground: content.objects, area: neutral.bounds } );
-			// the sea reflects what stands inside the box of everything on the ground or on the sea
+			// the land's box for the sea: everything on the ground or on the sea
 			reach = casters;
 
 		},
@@ -145,8 +145,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 			fields: neutral.fields,
 			landBox: { x0: Math.min( reach.min.x, - 1 ), z0: Math.min( reach.min.z, - 1 ), x1: Math.max( reach.max.x, 1 ), z1: Math.max( reach.max.z, 1 ) },
 			// at sea no shelf: the floor's depth everywhere, the open sea's deepening past the farthest view
-			seaShape: { openSea: ground.kind === 'land' ? { from: 400, to: 800 } : OPEN_SEA_DEEPENING, reflectorTop: reach.max.y + 1 },
-			heldOpaque: [],
+			seaShape: { openSea: ground.kind === 'land' ? { from: 400, to: 800 } : OPEN_SEA_DEEPENING },
 		} ),
 		afterWater( { render, sizing } ) {
 

@@ -233,7 +233,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	waterF.add( optics, 'turbidity', 0.1, 4, 0.01 ).onChange( setOptics );
 	waterF.add( W.roughness, 'value', 0.005, 0.2, 0.001 ).name( 'roughness' );
 	waterF.add( W.foamIntensity, 'value', 0, 2, 0.01 ).name( 'foam' );
-	waterF.add( W.ssr, 'value', 0, 1, 1 ).name( 'SSR' );
 	const waveF = gui.addFolder( 'Waves' );
 	const rebuild = () => fft.rebuildSpectrum();
 	waveF.add( fft.params, 'windSpeed', 1, 14, 0.1 ).onFinishChange( rebuild );

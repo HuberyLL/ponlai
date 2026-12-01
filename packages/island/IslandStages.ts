@@ -41,7 +41,7 @@ import { landBounds, islandSurfaceHeight } from './world/WorldShapes.ts';
 import { GROWTH, LandLattice } from './world/IslandGrowth.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
-import { groveFreePath, loadBambooLook } from './world/BambooGroves.ts';
+import { loadBambooLook } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
@@ -114,9 +114,6 @@ export interface IslandParts {
 	floorLife: FloorLife;
 	bamboo: Bamboo;
 	heldOpaque: THREE.Box3[];
-	/** the bamboo's box and its groves' mean free path: the volume the sea's reflection crosses as
-	 * a medium (Water.ts `setPlants`) */
-	plants: { box: THREE.Box3; freePath: number };
 	islandMaxDistance: number;
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -447,7 +444,6 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	staged( island ).holdPlants = holdPlants;
 	holdPlants();
 	heldOpaque.push( bambooBox, yunpengBox );
-	island.plants = { box: bambooBox, freePath: groveFreePath() };
 	function setSunCasters(): void {
 
 		vegetationCasters( vegetation, { ground: [ world.group ], box: sunCasters } );
@@ -504,14 +500,12 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 }
 
 /** Holds a box that may rise above all the island grows (a game's prop): the sun's map grows to
- * hold it and the sea's reflection traces through it (now, or once the sea is made: `heldOpaque`), and
- * both keep it over the island's growth. */
+ * hold it, and keeps it over the island's growth (`heldOpaque`). */
 export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE.Box3 ): void {
 
 	const { sunCasters } = staged( island );
 	island.heldOpaque.push( box.clone() );
 	if ( ! sunCasters.containsBox( box ) ) render.sunShadow.setCasters( sunCasters.union( box ) );
-	render.water?.hold( box );
 
 }
 
@@ -519,7 +513,7 @@ export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE
 export function createGrowth( render: RenderParts, island: IslandParts, { landOptions, game, framing }: { landOptions: { worldSeed: number; step: number }; game: GrowthGame | null; framing: IslandFraming } ) {
 
 	const { renderer, scene, groundBounce, shoreWaves, ambient, refractedSun } = render;
-	const { controls, worldCache, data, fields, world, chunkView, showChunkBorders, heldOpaque, plants } = island;
+	const { controls, worldCache, data, fields, world, chunkView, showChunkBorders } = island;
 	const { t0, measureLand, setLand, showWindArrows, vegetation, setLocalSources, holdPlants, setSunCasters } = staged( island );
 	const { poseIslandView, holdsFraming, followFraming } = framing;
 
@@ -528,8 +522,8 @@ export function createGrowth( render: RenderParts, island: IslandParts, { landOp
 
 	// The island grows in place (Growth.ts): the next piece is generated ahead, and a Grow (the GUI's
 	// Island folder, `__PONLAI__.growth.grow()`) swaps it in, every dependent following. The app's own
-	// part of a swap: the land's framing and the fog's clearing (setLand), the sea's reflection box (and
-	// the box its gusts take the meadow's within, Water.setLand) and
+	// part of a swap: the land's framing and the fog's clearing (setLand), the box the sea's gusts take
+	// the meadow's within (Water.setLand) and
 	// the sun's casters (the game's held props kept), the camera's ground; the scene event keeps the
 	// temporal modes' history (the new land is a change of the scene, which the resolve's clip handles,
 	// as a placed prop's) and restarts a paused frame's rest.
@@ -545,8 +539,6 @@ export function createGrowth( render: RenderParts, island: IslandParts, { landOp
 			render.water!.setLand( island.landBox );
 			holdPlants();
 			setLocalSources();
-			for ( const box of heldOpaque ) render.water!.hold( box );
-			render.water!.setPlants( plants.box, plants.freePath );
 			setSunCasters();
 			groundBounce.invalidate();
 			// (asked before the pose changes: whether the camera holds the island view)

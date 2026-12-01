@@ -3,7 +3,8 @@
 // environment's panorama bake and the cloudless sky's irradiance, as the first bake draws them,
 // then the dome as the page draws it, fogged by the haze (`fogDome`, VolumetricHaze.ts `skyHaze`),
 // with the clouds' view built at 2K, into the scene pass's MRT (Motion.ts `sceneMRT`, which its
-// meter output merges into). The moon's maps stand in empty textures. The renderer is never
+// meter output merges into), and the sea's mirror's haze table and sky (ocean/SeaMirror.ts), on a
+// frame graph of their own. The moon's maps stand in empty textures. The renderer is never
 // initialised: the entry skips the clouds' bakes and their copies, as the clouds' entry does.
 
 import * as THREE from 'three/webgpu';
@@ -16,6 +17,8 @@ import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
 import { VolumetricHaze } from '../../../packages/render/weather/VolumetricHaze.ts';
 import { sceneMRT } from '../../../packages/render/post/Motion.ts';
 import { buildView } from '../../../packages/render/sky/CloudView.ts';
+import { FrameGraph } from '../../../packages/render/post/graph/FrameGraph.ts';
+import { SeaMirror } from '../../../packages/render/ocean/SeaMirror.ts';
 
 export default function ( { renderer } ) {
 
@@ -55,11 +58,15 @@ export default function ( { renderer } ) {
 	camera.position.set( 0, 40, 60 );
 	camera.lookAt( 0, 10, 0 );
 	camera.updateMatrixWorld();
-	// (the bakes' quads are private to Sky: the entry reads them as the page draws them)
+	// the sea's mirror, its sky's haze as the pipeline gives it (post/Pipeline.ts)
+	const mirror = new SeaMirror( new FrameGraph( renderer, { sceneSamples: 4 } ), sky, ( d, distance ) => haze.openSky( d, 0, sky, distance, true, true ) );
+	// (the bakes' and the mirror's quads are private: the entry reads them as the page draws them)
 	return [
 		[ 'sky-panorama-bake', sky.quad.material ],
 		[ 'sky-clear-irradiance', sky.clearIrradianceQuad.material ],
 		[ 'sky-dome', { material: sky.dome.material, object: sky.dome, camera, mrt: sceneMRT } ],
+		[ 'sea-mirror-haze', mirror.hazeQuad.material ],
+		[ 'sea-mirror-sky', mirror.skyQuad.material ],
 	];
 
 }

@@ -50,7 +50,7 @@ means. Read them there; never start the tool to see its options. Every wait goes
   warmed up. The header of `DebugFlags.ts` explains how to name the flag once the change ships.
 - A/B of a quality setting inside one build: use the load-time override `tier.<setting>=<value>`
   (`docs/reference/url-options.md`). The two sides are then two URLs of one production build, for
-  example `--compare "<url>?tier.water.ssrIterations=48" "<url>?tier.water.ssrIterations=32"`. For
+  example `--compare "<url>?tier.water.mirrorScale=0.75" "<url>?tier.water.mirrorScale=0.5"`. For
   an A/A, pass the default value on both sides.
 - To switch a part off to measure its cost (step 4) or an upper bound (step 5), use `--toggle`
   with an expression on the page's debug handle, for example

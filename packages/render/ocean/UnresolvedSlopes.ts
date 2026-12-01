@@ -19,8 +19,7 @@ type V4 = THREE.Node<'vec4'>;
 // and the filter's response alone, with no texture of moments. The resolved normal is the mean, the
 // lost variance the covariance. Every term of the sea's light that depends on the slopes reads that
 // one distribution (Water.ts): the sky's reflection, the mean Fresnel, the sun's and the moon's
-// glints, and the rays the screen's reflection traces (SeaReflection.ts); the glints are damped as
-// the waves are, the reflection not (Water.ts `surface`).
+// glints; the glints are damped as the waves are, the reflection not (Water.ts `surface`).
 //
 // The variance a filtered field keeps is the spectrum times the filter's response, summed over the
 // waves. The response is our model of the filter the water's reads take:

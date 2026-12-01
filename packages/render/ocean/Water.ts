@@ -13,8 +13,7 @@ import {
 	Fn, If, texture, textureLoad, textureSize, uniform, varying, positionGeometry, positionWorld, positionPrevious,
 	cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelViewMatrix, modelViewProjection,
 	cameraProjectionMatrixInverse, screenUV, float, int, ivec2, vec2, vec3, vec4, mix, smoothstep, clamp, length, normalize, dot,
-	max, min, sqrt, exp, log2, abs, fwidth, reflect, refract, select, step, dFdx, dFdy, luminance, property, screenCoordinate,
-	Discard,
+	max, min, sqrt, exp, log2, abs, fwidth, reflect, refract, select, step, dFdx, dFdy, luminance, property,
 } from 'three/tsl';
 import type { Sky } from '../sky/Sky.ts';
 import { FFT_SIZE, NEAR_RIPPLES, NEAR_RIPPLE_FADE, type OceanFFT } from './OceanFFT.ts';
@@ -36,9 +35,7 @@ import { tuneUniform } from '../debug/Tune.ts';
 import { motionNode, motionState, motionUniforms, outputStruct, reactiveUniforms } from '../post/Motion.ts';
 import { sceneUnits } from '../post/PreExposure.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
-import type { SeaReflection } from './SeaReflection.ts';
-import type { MirrorRead } from './SeaMirror.ts';
-import { settings } from '../Settings.ts';
+import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 
 // The sea surface: an FFT-displaced grid with its normal, reflection, refraction and foam.
 // Its shading takes tidewater's WaterMaterial (4811ba4, its above-water branch: the normal, the
@@ -100,10 +97,9 @@ import { settings } from '../Settings.ts';
 //     (SEEN_SKY: the dome's night sky stands below the light it sheds, which the bake holds); the
 //     Fresnel and the sky's lobe read the distribution before the waves' damping, so a lee stands
 //     level with the sea round it in the reflection, never a pale tongue of a mirror's reflectance;
-//     the screen-space reflection of the cliffs and the islanders behind
-//     tidewater's gate (rays near the horizon, reflectance over 0.05): the mean over the pixel's
-//     lobe of what its rays meet, traced and denoised by SeaReflection.ts and read at the pixel,
-//     premultiplied by the share of the lobe that met something, so the rest keeps the sky above
+//     the sky and what stands above the sea come from the sea's mirror (SeaMirror.ts), read along
+//     the lobe's direction at the level its width gives, the panorama taking the sky where the
+//     lobe is too wide for the mirror or leaves its image
 //   - the key's specular: the sun's Beckmann lobe of the base roughness and the same distribution,
 //     damped as the waves are (in a lee, at the waterline and by the rock the fine waves are damped
 //     and the slopes under the pixel with them, so the glints narrow there; its mean square slope
@@ -132,14 +128,14 @@ import { settings } from '../Settings.ts';
 //     its persistent foam, which integrates in time), lit as a bright diffuse scatterer
 // Drawn after the opaque pass into the same multisampled target, depth-tested per sample against
 // the opaque surfaces, reading a copy of that pass's resolved colour, its linear depth and the
-// sea's reflection (SeaReflection.ts), which a prepass of this surface alone feeds. Those images
+// sea's mirror (SeaMirror.ts), drawn ahead of the scene. Those images
 // hold radiance pre-exposed, and so does the water's own output (post/PreExposure.ts): it reads
 // them back in scene units (`sceneUnits`) and shades in scene units, and its `outputStruct` stores
 // the result.
 //
 // Kept of our own: the grid and its skirt, the waves' damping by the shore (the vertex stage), the
-// rocky shore's reflected wave and the foam the waves leave on it (ShoreWaves), the reflection's trace with its box and the cliff
-// foot's lifted hit (ScreenReflection.ts), the soft line where the surface cuts the rock, the motion vectors, the
+// rocky shore's reflected wave and the foam the waves leave on it (ShoreWaves), the read of the sea's
+// mirror, the soft line where the surface cuts the rock, the motion vectors, the
 // rain's ripples and the storm's foam (parked weathers), the open sea's deepening past the
 // shelf (OPEN_DEEPENING), which fades the floor's light out before the far floor's edge, the water
 // body, Lee et al. 1999's shallow-water reflectance of the sea's measured optics (WATER_BODY), and
@@ -155,15 +151,10 @@ import { settings } from '../Settings.ts';
 //
 // Limits to keep in mind:
 // - WebGPU guarantees 16 sampled textures per stage (a texture past them fails pipeline creation),
-//   and the fragment stage samples 15: the FFT's fields are array textures, a layer per cascade,
+//   and the fragment stage samples 14: the FFT's fields are array textures, a layer per cascade,
 //   and the storm foam is a storage buffer. The sun's two shadow steps, one array texture, bind in
-//   the vertex stage. Besides the sea reflection's result, a history read by `textureLoad` at the
-//   water's own pixel, the water samples neither the target it draws into nor another history or a
+//   the vertex stage. The water samples neither the target it draws into nor a history or a
 //   reactive input: what the resolve needs from it goes out through its velocity.
-// - The reflection only finds what lies inside `reflectionBounds` (see below): anything opaque
-//   placed off the island or above 3 m (REFLECTOR_HEIGHT; a tree, a boat, a hut, a mast) must grow
-//   that box through `hold`, or the sea will not reflect it (the game's props and the plants'
-//   crowns do: IslandStages.ts `holdOpaque`, `holdPlants`). A held box never lowers its floor.
 //
 // Motion vectors (the temporal modes, Motion.ts): the sea writes its velocity with its colour (class
 // water). Each vertex is moved back to where it was a step of the scene clock ago (`step`: the
@@ -411,19 +402,17 @@ export interface WaterInputs {
 	shared: Shared;
 	shore: THREE.Texture | THREE.TextureNode;
 	seabedHeight: THREE.Texture | THREE.TextureNode; // the rendered floor's height over the shoreline field's bounds
-	land: Bounds; // the land's box, for reflectionBounds
+	land: Bounds; // the land's box, for the box the gusts take the meadow's within (`setLand`)
 	// Where the open sea deepens (OPEN_DEEPENING), as 4-norm radii round the world's centre (m): no
 	// added depth out to `from`, past any shelf the land can grow, and the full depth from `to`, a
 	// little inside the drawn floor's edge. Plain numbers, compiled into the shader.
 	openSea: { from: number; to: number };
-	reflectorTop: number; // the highest the land's ground rises (m): reflectionBounds ends REFLECTOR_HEIGHT above it
 	shoreWaves: ShoreWaves;
 	sunShadow: SunShadow;
 	storm: StormSea;
 	detail: SeaDetail; // gusts, slicks and windrows
 	sceneColor: THREE.Texture; // the opaque pass's resolved colour
 	linearDepth: THREE.Texture; // its view-space z: sample 0 (x) and the farthest sample (y)
-	reflection: SeaReflection; // the reflection of what stands above the sea, traced and denoised ahead of the water (SeaReflection.ts)
 	mirror: MirrorRead; // the sea's mirror: the sky and the scene above the sea seen in it (SeaMirror.ts)
 	size?: number;
 	res?: number;
@@ -433,14 +422,9 @@ export interface WaterInputs {
 // The water's quality settings. They are compiled into the shader (a uniform-gated branch keeps its
 // registers), so they are fixed for the material's life. High is the reference image; the lower
 // tiers trade a little of it for time:
-//   ssrIterations: the most steps the screen-space reflection's trace takes over the depth pyramid
-//     (ScreenReflection.ts), a step a cell of one of its levels: a ray across the screen climbs to the coarse
-//     levels in a few and descends where it meets something; one that runs out is taken where it
-//     stopped;
-//   ssrMinFresnel: the reflectance under which a pixel traces no reflection and keeps the sky
-//     (tidewater's gate). 0.05 on every tier: it skips most of the sea the island camera looks
-//     down on, and with it the faint (2-5 % reflectance) image of the cliffs in the water at their
-//     feet; the low views over the sea, where the reflectance is high, keep their reflection;
+//   mirrorScale: the sea's mirror's images' linear size against the render's (SeaMirror.ts; read
+//     by the pipeline, not here): half on every tier, as the lobe of the waves' unresolved slopes
+//     blurs the reflection past a pixel of the render anywhere but on a calm sea;
 //   stormFoam: 'merged' reads the storm foam's mat and lace from one pattern fetch instead of
 //     three: the mat keeps only its first layer, and the lace takes the mat's coordinates, so it
 //     is no longer drawn out along the wind. The streaks keep their own fetch (they need
@@ -453,54 +437,30 @@ export interface WaterInputs {
 //     setting is typed to the table's limit (UnresolvedSlopes.ts MAX_ANISOTROPY): another value fails
 //     the build until the table's columns follow it.
 export interface WaterQuality {
-	ssrIterations: number;
-	ssrMinFresnel: number;
+	mirrorScale: number;
 	stormFoam: 'full' | 'merged';
 	fftAnisotropy: typeof MAX_ANISOTROPY;
 }
 
 // High's values; the tiers' values are in Quality.ts.
-export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { ssrIterations: 48, ssrMinFresnel: 0.05, stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
-
-// The screen-space reflection can only find what the opaque pass drew above the sea: the island,
-// its plants and its people. A box around them, from the land's box (so it grows with the island):
-// out past the land's edge by the rim's overhang (the grass hanging from the lip, and room for
-// more) plus a metre's margin, and up past the meadow by the islanders' 2 m plus a metre.
-// Hits below REFLECTION_FLOOR under the sea level already weigh nothing (ScreenReflection.ts), so the box
-// ends there, whatever is held (`hold` clips a held box at that floor: a plant's box reaches far
-// below the ground, and would otherwise deepen the trace's box for nothing). A placed object off
-// the island or above 3 m (a tree, a hut, a mast) or a wider rim overhang must grow these, or its
-// reflection is lost (debug builds warn, see checkReflectionBounds).
-const REFLECTOR_REACH = 1.5 + 1;
-const REFLECTOR_HEIGHT = 3;
-const REFLECTION_FLOOR = 0.35;
-
-const DEBUG = import.meta.env.DEV || settings.has( 'debug' );
+export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { mirrorScale: MIRROR_SCALE, stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
 
 export class Water {
 
 	mesh: THREE.Mesh;
 	material: THREE.NodeMaterial;
 	readonly quality: WaterQuality;
-	// Everything opaque above the sea that the reflection can show (see REFLECTOR_REACH). Anything
-	// built off the island later (a boat, a hut on stilts) must lie inside it: grow it with `hold`,
-	// and the water picks it up on the next frame.
-	readonly reflectionBounds: THREE.Box3;
 	// tidewater's water material's settings
 	uniforms = {
 		// the alpha of the slopes the cascades do not describe: Beckmann's for the sun's glint, GGX's
 		// for the moon's
 		roughness: uniform( 0.035 ),
-		ssr: uniform( 1 ),
 		reflection: uniform( 1 ),
 		foamIntensity: uniform( 1 ),
 		foamCoverage: uniform( 1 ),
 		shoreFoam: uniform( 1 ), // the foam the waves leave at the rock (ShoreWaves)
 	};
 
-	// the sea's surface alone, drawn ahead of the opaque copy's reflection (SeaReflection.ts)
-	readonly prepassMesh: THREE.Mesh;
-	private prepassMaterial: THREE.NodeMaterial | null = null;
 	private inputs: WaterInputs;
 	// The temporal modes' motion: the scene clock's step since the previous rendered frame (s), 0
 	// across a cut or a seek; and 0 to leave the waves' own motion out (flags.mv.sea = false).
@@ -508,7 +468,6 @@ export class Water {
 	private ownMotion = uniform( 1 );
 	private shoreHistory = uniform( 0 ); // 1 while the shore's previous bake is a step ago
 	private clock = { frame: - 1, time: 0 };
-	private boundsChecked = false;
 
 	constructor( inputs: WaterInputs ) {
 
@@ -576,23 +535,18 @@ export class Water {
 
 		this.inputs = inputs;
 		this.quality = { ...DEFAULT_WATER_QUALITY, ...quality };
-		this.reflectionBounds = new THREE.Box3();
 		this.setLand( inputs.land );
 		this.material = this.buildMaterial();
 		this.mesh = new THREE.Mesh( geo, this.material );
 		this.mesh.frustumCulled = false;
 		this.mesh.name = 'water';
-		this.prepassMesh = new THREE.Mesh( geo, this.prepassMaterial! );
-		this.prepassMesh.frustumCulled = false;
-		this.prepassMesh.name = 'water prepass';
-		inputs.reflection.prepassScene.add( this.prepassMesh );
 
 	}
 
 	// The sea's shading.
 	private buildMaterial(): THREE.NodeMaterial {
 
-		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, reflection, mirror, openSea } = this.inputs;
+		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, mirror, openSea } = this.inputs;
 		const quality = this.quality;
 		const u = this.uniforms;
 		// (REFLECTION_LOBE's spread and lift, and the panorama's texel in radians)
@@ -736,8 +690,7 @@ export class Water {
 		// the surface's metering illuminance, assigned inside the shading (from its sun's shadow and
 		// clouds) and read by the outputs after it: a fragment-stage property, no varying
 		const meter = property( 'float', 'WaterMeter' ) as unknown as THREE.Node<'float'>;
-		// The surface at the fragment, which the water's shading and the reflection's prepass
-		// (`prepassMaterial`) both build: its derivatives first, while control flow is still uniform.
+		// The surface at the fragment: its derivatives first, while control flow is still uniform.
 		const surface = () => {
 
 			const time = shared.time;
@@ -797,7 +750,7 @@ export class Water {
 			// their explicit level filters out, all of it where they are not added; the slope of Cox and
 			// Munk's no read holds (OceanFFT.ts `slopeBudget`); scaled by the gusts and slicks. Two readings of that one distribution:
 			// - `viewVar`, the slopes' variance along the view (one axis) of the mean surface, before the
-			//   waves' damping: the reflection's lobe and its prepass, so a lee stands level with the sea
+			//   waves' damping: the reflection's lobe, so a lee stands level with the sea
 			//   round it. The table's two axes are weighed by the long axis's alignment with the view;
 			//   at grazing the footprint's long axis runs along the view, where the reads lose most.
 			// - `dampedVar`, the mean square slope over both axes, each cascade's share and the finer
@@ -823,37 +776,9 @@ export class Water {
 			const dampedVar = dot( lostBoth, w2 ).add( lostRipples.add( fft.slopeTotals.y ).mul( w2.w ) ).mul( sea2 ).toVar();
 			const NdV = max( dot( N, V ), 1e-4 ).toVar();
 			const Fr = fresnelDielectric( NdV, float( IOR ) ).toVar();
-			// the screen's reflection is traced where the reflectance shows it (tidewater's gate)
-			const traced = u.ssr.greaterThan( 0.5 ).and( mirror.on.lessThan( 0.5 ) ).and( Fr.greaterThan( quality.ssrMinFresnel ) );
-			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr, traced };
+			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr };
 
 		};
-		// The reflection's prepass (SeaReflection.ts): the normal's x and z, the Beckmann alpha of
-		// the mean surface's unresolved slopes (REFLECTION_LOBE's spread: sqrt( 2 ) times the slopes'
-		// along the view, `viewVar`) or -1 where no reflection is traced, and the view distance; nothing where
-		// the opaque scene stands in front of the sea (sample 0 of the linear depth).
-		if ( ! this.prepassMaterial ) {
-
-			const prepass = new THREE.NodeMaterial();
-			prepass.name = 'water prepass';
-			prepass.positionNode = displaced;
-			prepass.vertexNode = material.vertexNode;
-			prepass.fragmentNode = Fn( () => {
-
-				const s = surface();
-				If( textureLoad( tDepth, pixel( screenUV ) ).x.greaterThan( s.posV.z ), () => {
-
-					Discard();
-
-				} );
-				const alpha = select( s.traced, sqrt( s.viewVar.mul( 2 ) ).mul( lobeSlopeScale ), float( - 1 ) );
-				return vec4( s.N.x, s.N.z, alpha, s.posV.z.negate() );
-
-			} )();
-			prepass.side = THREE.DoubleSide;
-			this.prepassMaterial = prepass;
-
-		}
 		material.fragmentNode = Fn( () => {
 
 			// ---- everything that needs screen-space derivatives, while control flow is still uniform
@@ -863,7 +788,7 @@ export class Water {
 			const p2 = texture( storm.pattern, rotate( fuv, 0.6435 ).mul( 2.37 ).add( vec2( 0.31, 0.77 ) ) ).toVar();
 			// the pattern of the foam at the rock, finer (SHORE_FOAM_SCALE)
 			const ps = texture( storm.pattern, rotate( vLag.mul( SHORE_FOAM_SCALE ), 1.13 ).add( vec2( 0.57, 0.19 ) ) ).toVar();
-			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr, traced } = surface();
+			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr } = surface();
 			// The storm foam's texture level: the pixel's area, not its longest side. At grazing angles
 			// the longest side is many times the width and would blur the mat into a flat grey film.
 			const foamFootprint = max( abs( lagDx.x.mul( lagDy.y ).sub( lagDx.y.mul( lagDy.x ) ) ).sqrt(), 1e-4 ).toVar();
@@ -983,16 +908,6 @@ export class Water {
 			const seenSky = shared.seenNight.sub( 1 ).mul( smoothstep( SEEN_SKY.near, SEEN_SKY.far, length( toCam ) ) ).add( 1 );
 			const refl = mix( horizon.mul( BELOW_HORIZON ), skyReflection, skyShare )
 				.mul( shared.skyLift.sub( 1 ).mul( bandRamp ).add( 1 ) ).mul( seenSky ).toVar();
-			// The cliffs, the plants and the islanders from the screen (SeaReflection.ts), where the
-			// reflectance shows them (`surface`'s gate, which the prepass traced by): its image at
-			// this pixel, premultiplied by its confidence, over the sky's reflection; the box
-			// (`reflectionBounds`) decides which rays can meet them.
-			If( traced, () => {
-
-				const rc = textureLoad( reflection.result, ivec2( screenCoordinate.xy ) ).mul( reflection.weight ).toVar();
-				refl.assign( refl.mul( float( 1 ).sub( rc.a ) ).add( sceneUnits( rc.rgb.mul( reflection.shown ) ) ) );
-
-			} );
 			// What stands above the sea, from the mirror (SeaMirror.ts), premultiplied by its coverage,
 			// over the sky's reflection. The flat sea's mirror at this point is the mirror camera's
 			// pixel through it; its distance gives how far along that ray the surface stands, and the
@@ -1001,14 +916,18 @@ export class Water {
 			// Where the mirror drew nothing along the flat ray, the tilted one is followed far out.
 			// Its level: the lobe's width at that distance seen from the mirror camera, or the
 			// pixel's spread of the sky's direction, whichever is wider.
-			const flatUv = mirrorUv( mirror.viewProjection.mul( vec4( wp, 1 ) ) ).toVar();
-			const flatDistance = ( textureLoad( mirror.distance, ivec2( clamp( flatUv, 0, 1 ).mul( mirror.size ).min( mirror.size.sub( 1 ) ) ) ) as unknown as V4 ).x.toVar();
-			const along = select( flatDistance.greaterThan( 0 ), max( flatDistance.sub( length( wp.sub( mirror.position ) ) ), 0 ), float( MIRROR_FAR ) ).toVar();
-			const landing = wp.add( skyDir.mul( along ) );
-			const landingUv = mirrorUv( mirror.viewProjection.mul( vec4( landing, 1 ) ) ).toVar();
-			const landingLod = min( log2( max( max( along.mul( lobeW ).div( max( length( landing.sub( mirror.position ) ), 1e-3 ) ).mul( mirror.focal ), spread ), 1 ) ), MIRROR_LOD.far );
-			const above = ( texture( mirror.colour, landingUv ).level( landingLod ) as unknown as V4 ).mul( mirror.on.mul( mirrorInside( landingUv ) ) ).toVar();
-			refl.assign( refl.mul( float( 1 ).sub( above.a ) ).add( sceneUnits( above.rgb ) ) );
+			If( mirror.on.greaterThan( 0.5 ), () => {
+
+				const flatUv = mirrorUv( mirror.viewProjection.mul( vec4( wp, 1 ) ) ).toVar();
+				const flatDistance = ( textureLoad( mirror.distance, ivec2( clamp( flatUv, 0, 1 ).mul( mirror.size ).min( mirror.size.sub( 1 ) ) ) ) as unknown as V4 ).x.toVar();
+				const along = select( flatDistance.greaterThan( 0 ), max( flatDistance.sub( length( wp.sub( mirror.position ) ) ), 0 ), float( MIRROR_FAR ) ).toVar();
+				const landing = wp.add( skyDir.mul( along ) );
+				const landingUv = mirrorUv( mirror.viewProjection.mul( vec4( landing, 1 ) ) ).toVar();
+				const landingLod = min( log2( max( max( along.mul( lobeW ).div( max( length( landing.sub( mirror.position ) ), 1e-3 ) ).mul( mirror.focal ), spread ), 1 ) ), MIRROR_LOD.far );
+				const above = ( texture( mirror.colour, landingUv ).level( landingLod ) as unknown as V4 ).mul( mirrorInside( landingUv ) ).toVar();
+				refl.assign( refl.mul( float( 1 ).sub( above.a ) ).add( sceneUnits( above.rgb ) ) );
+
+			} );
 			refl.mulAssign( u.reflection );
 
 			// ---- the key's specular: Beckmann's (Gaussian) distribution of the slopes' alpha^2 under
@@ -1209,7 +1128,7 @@ export class Water {
 	}
 
 	// per frame, before the water draw
-	prepare( sun: THREE.DirectionalLight ): void {
+	prepare(): void {
 
 		// the temporal modes' step of the clock, once per rendered frame (after Motion.ts began it)
 		if ( TEMPORAL && this.clock.frame !== motionState.frame ) {
@@ -1223,109 +1142,14 @@ export class Water {
 			this.clock.time = time;
 
 		}
-		this.inputs.reflection.boxMin.value.copy( this.reflectionBounds.min );
-		this.inputs.reflection.boxMax.value.copy( this.reflectionBounds.max );
-		// Debug builds check once that the box holds what the scene lit by the key light draws
-		// above the sea (the islanders walk, so their measure is only the first frame's).
-		if ( DEBUG && ! this.boundsChecked && sun.parent ) {
-
-			this.boundsChecked = true;
-			this.checkReflectionBounds( sun.parent );
-
-		}
 
 	}
 
-	/** The reflection's box for the land's box `b` (WorldShapes.landBounds): again when the land
-	 * grows (Growth.ts), which grows it; whatever was held beyond it (a placed prop: the caller
-	 * holds it again, `hold`) is dropped. Debug builds measure the scene against it once, at the load:
-	 * not after a growth step, whose frame it would take tens of milliseconds (it reads every
-	 * vertex); a page loaded on the grown land measures that land. */
+	/** The land's box `b` (WorldShapes.landBounds), which the gusts take the meadow's within
+	 * (SeaDetail): again when the land grows (Growth.ts). */
 	setLand( b: Bounds ): void {
 
 		this.inputs.detail.setLand( b );
-		this.reflectionBounds.set(
-			new THREE.Vector3( b.x0 - REFLECTOR_REACH, this.reflectionFloor, b.z0 - REFLECTOR_REACH ),
-			new THREE.Vector3( b.x1 + REFLECTOR_REACH, this.inputs.reflectorTop + REFLECTOR_HEIGHT, b.z1 + REFLECTOR_REACH ) );
-
-	}
-
-	/** Grows the reflection's box to hold `box` (a placed prop, the plants' crowns) above the box's
-	 * floor: the part below it is left out, since hits there weigh nothing (REFLECTION_FLOOR). */
-	hold( box: THREE.Box3 ): void {
-
-		const floor = this.reflectionFloor;
-		if ( box.isEmpty() || box.max.y <= floor ) return;
-		const held = box.clone();
-		held.min.y = Math.max( held.min.y, floor );
-		this.reflectionBounds.union( held );
-
-	}
-
-	/** The plants' volume (a box of plants, held too: `hold`) and their mean free path (m): a
-	 * reflected ray hidden behind a surface inside it meets the plants within a free path
-	 * (ScreenReflection.ts, The plants). Again when the plants grow. */
-	setPlants( box: THREE.Box3, freePath: number ): void {
-
-		this.inputs.reflection.setPlants( box, freePath );
-
-	}
-
-	// the reflection box's floor: REFLECTION_FLOOR under the sea level, whatever is held
-	private get reflectionFloor(): number {
-
-		return this.inputs.shared.waterLevel.value - REFLECTION_FLOOR;
-
-	}
-
-	// The measured box of every opaque surface under root above the reflection's floor (the fixed
-	// one, REFLECTION_FLOOR under the sea), against reflectionBounds; warns about any that pokes out
-	// (its reflection would be lost). Debug only: it reads every vertex once.
-	checkReflectionBounds( root: THREE.Object3D ): THREE.Box3 {
-
-		const floor = this.reflectionFloor;
-		const measured = new THREE.Box3(), part = new THREE.Box3(), v = new THREE.Vector3();
-		const outside: string[] = [];
-		const skip = new Set<THREE.Object3D>();
-		this.inputs.sky.dome.traverse( ( o ) => skip.add( o ) );
-		this.inputs.sky.lightning.group.traverse( ( o ) => skip.add( o ) );
-		root.updateWorldMatrix( true, true );
-		// Only what is drawn: a hidden group's children are skipped with it, and a mesh off the
-		// view's layer (a caster only the sun's map draws).
-		root.traverseVisible( ( object ) => {
-
-			const mesh = object as THREE.Mesh;
-			if ( ! mesh.isMesh || skip.has( mesh ) || ! mesh.layers.isEnabled( 0 ) ) return;
-			const materials = Array.isArray( mesh.material ) ? mesh.material : [ mesh.material ];
-			if ( materials.every( ( m ) => m.transparent || ! m.depthWrite ) ) return;
-			part.makeEmpty();
-			if ( ( mesh as THREE.InstancedMesh ).isInstancedMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) {
-
-				const posed = mesh as THREE.InstancedMesh | THREE.SkinnedMesh;
-				posed.computeBoundingBox();
-				part.copy( posed.boundingBox! ).applyMatrix4( mesh.matrixWorld );
-				if ( part.max.y <= floor ) return;
-				part.min.y = Math.max( part.min.y, floor );
-
-			} else {
-
-				const position = mesh.geometry.getAttribute( 'position' );
-				if ( ! position ) return;
-				for ( let i = 0; i < position.count; i ++ ) {
-
-					v.fromBufferAttribute( position, i ).applyMatrix4( mesh.matrixWorld );
-					if ( v.y > floor ) part.expandByPoint( v );
-
-				}
-
-			}
-			if ( part.isEmpty() ) return;
-			measured.union( part );
-			if ( ! this.reflectionBounds.containsBox( part ) ) outside.push( mesh.name || mesh.type );
-
-		} );
-		if ( outside.length ) console.warn( 'Water: opaque surfaces above the sea lie outside reflectionBounds, so the sea will not reflect all of them:', outside, measured, this.reflectionBounds );
-		return measured;
 
 	}
 

@@ -83,7 +83,7 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // - A batch's padding to whole workgroups repeats its first record's transform in the payload's
 //   `matrices` buffer, where it has one: never drawn (its sphere is never visible), but three's InstancedMesh box
 //   reads the matrices from slot 0 up to a batch's count, and a zero matrix there divides by a zero
-//   w (a NaN box: Water.ts's reflection check). Slots past the last batch are never read.
+//   w (a NaN box: the sun's caster box, island/IslandStages.ts `holdPlants`). Slots past the last batch are never read.
 // - A material that applies instancing itself from storage buffers must hold the placed position
 //   in a variable (`toVar`), as three's instancing assigns it to `positionLocal`: an inline
 //   expression rounds differently and flips a few hundred edge samples. `instanceColor` multiplies
