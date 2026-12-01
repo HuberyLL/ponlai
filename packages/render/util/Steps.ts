@@ -1,14 +1,15 @@
 import * as THREE from 'three/webgpu';
 
-// Work in steps of a few tenths of a millisecond: typed arrays and bounds, sliced.
+// Work in steps of a few tenths of a millisecond: a geometry's bounds, sliced; long number lists.
 //
-// Work in steps of a few tenths of a millisecond, for builders that run as generators (the growth's
-// idle-time steps, Growth.ts): typed arrays from long plain arrays a slice at a time, and a
-// geometry's bounds. Each gives the same values as the one-shot call three makes
-// (`Float32BufferAttribute`, `setIndex` with an array, `computeBoundingBox`, `computeBoundingSphere`).
-// An app's first build runs the same generators to the end in one go (`runSteps`).
+// Work in steps of a few tenths of a millisecond, for builders that run as generators in idle
+// time (a figure's body at a new age, characters/FigureAge.ts): a geometry's bounds a slice at a
+// time, the same values as three's `computeBoundingBox` and `computeBoundingSphere`. A first build
+// runs the same generators to the end in one go (`runSteps`). Beside them, a list of numbers that
+// grows a block at a time (`Growing`), for builders that push hundreds of thousands of values, and
+// its copy into a typed array (`float32Of`).
 
-// values a step (a slice of a long array)
+// values a slice (of a long array, or of a geometry's positions)
 const SLICE = 1 << 14;
 // a Growing's block: 2^16 values
 const SHIFT = 16, BLOCK = 1 << SHIFT, MASK = BLOCK - 1;
@@ -56,41 +57,13 @@ export class Growing {
 
 }
 
-/** `new Float32Array( values )` in steps. */
-export function* float32Steps( values: Growing ): Generator<void, Float32Array> {
+/** `new Float32Array( values )`. */
+export function float32Of( values: Growing ): Float32Array {
 
 	const out = new Float32Array( values.length );
-	for ( let k = 0; k < values.length; k += SLICE ) {
-
-		// (a block holds whole slices; the copy rounds each double to a float, as an assignment does)
-		out.set( values.slice( k, Math.min( k + SLICE, values.length ) ), k );
-		yield;
-
-	}
+	// (a block holds whole slices; the copy rounds each double to a float, as an assignment does)
+	for ( let k = 0; k < values.length; k += SLICE ) out.set( values.slice( k, Math.min( k + SLICE, values.length ) ), k );
 	return out;
-
-}
-
-/** The index three's `setIndex( array )` makes (16-bit unless a value needs 32), in steps. */
-export function* indexSteps( values: Growing ): Generator<void, THREE.BufferAttribute> {
-
-	// (three's arrayNeedsUint32)
-	let wide = false;
-	for ( let k = 0; k < values.length && ! wide; k += SLICE ) {
-
-		const part = values.slice( k, Math.min( k + SLICE, values.length ) );
-		for ( let i = 0; i < part.length; i ++ ) if ( part[ i ] >= 65535 ) { wide = true; break; }
-		yield;
-
-	}
-	const out = wide ? new Uint32Array( values.length ) : new Uint16Array( values.length );
-	for ( let k = 0; k < values.length; k += SLICE ) {
-
-		out.set( values.slice( k, Math.min( k + SLICE, values.length ) ), k );
-		yield;
-
-	}
-	return new THREE.BufferAttribute( out, 1 );
 
 }
 

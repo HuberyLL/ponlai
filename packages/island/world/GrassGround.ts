@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import { MEADOW_EXTENT, MEADOW_SIZE, supportsMeadow } from '../materials/Meadow.ts';
-import { runSteps } from '../../render/index.ts';
 import { VEGETATION_STRIDE as STRIDE, type RimGroundField } from './types.ts';
 import { RIM_INNER_LIMIT, RIM_MAX_DROP, rimTurfCover, sampleRimGround } from './RimGround.ts';
 import { noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
@@ -18,8 +17,7 @@ import { grassOnLitter } from './BambooGroves.ts';
 // the lip's map beside it holds that line's slope, the rim distance at each texel and how far out
 // the turf reaches (LIP), so each blade there takes its own roots' height and grows no further out
 // than the turf. The sward's samples, the crowns and the edge roots come from the same anchors.
-// Everything here is a function of the anchors and the rim field alone, so a grown island's maps
-// equal a fresh load's.
+// Everything here is a function of the anchors and the rim field alone.
 
 /** The roots sit this far below the anchors' mean height. */
 export const SINK = 0.02;
@@ -76,11 +74,11 @@ export interface GrassPlan {
 	box: THREE.Box3;
 }
 
-/** The plan for the turf anchors `veg` (VEGETATION_STRIDE floats each), in steps. The ground map's
+/** The plan for the turf anchors `veg` (VEGETATION_STRIDE floats each). The ground map's
  * texels: the mean height of the anchors that hold turf, their share (0 where they are too few),
  * their mean sky visibility (1 where none) and the grass-height map with the land's edge's share
  * (GROUND_A). */
-export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator<void, GrassPlan> {
+export function plantGrass( veg: Float32Array, rim: RimGroundField ): GrassPlan {
 
 	const size = MEADOW_SIZE, n = veg.length / STRIDE;
 	const all = new Float32Array( size * size ), land = new Float32Array( size * size ), held = new Float32Array( size * size ), height = new Float32Array( size * size ), sky = new Float32Array( size * size );
@@ -95,7 +93,6 @@ export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator
 		const x = ( ( t % size + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT, z = ( ( Math.floor( t / size ) + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT;
 		lip[ t * 4 ] = sampleRimGround( rim, x, z ).distance;
 		lip[ t * 4 + 2 ] = LIP.none;
-		if ( ( t & 4095 ) === 4095 ) yield;
 
 	}
 	const sward: number[] = [], crowns: GrassPlan[ 'crowns' ] = [], roots: number[][] = [];
@@ -151,8 +148,6 @@ export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator
 			if ( veg[ k + 6 ] > EDGE[ 0 ] && veg[ k + 6 ] < EDGE[ 1 ] ) roots.push( [ x, y, z, 1 ] );
 
 		}
-		// (a step's quarter of a millisecond: the litter's test costs about a third of a microsecond)
-		if ( ( a & 1023 ) === 1023 ) yield;
 
 	}
 	// each meadow texel's distance (m) to the nearest texel whose land holds no turf (a chamfer
@@ -180,7 +175,6 @@ export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator
 		ground[ t * 4 + 1 ] = valid ? held[ t ] / all[ t ] : 0;
 		ground[ t * 4 + 2 ] = valid ? sky[ t ] / held[ t ] : 1;
 		edge[ t ] = land[ t ] > 1e-3 && land[ t ] / all[ t ] >= 0.5 ? 1e9 : 0;
-		if ( ( t & 65535 ) === 65535 ) yield;
 
 	}
 	const texel = MEADOW_EXTENT / size, diagonal = texel * Math.SQRT2;
@@ -201,7 +195,6 @@ export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator
 			relax( t, i, j, 1, - 1, diagonal );
 
 		}
-		if ( ( j & 63 ) === 63 ) yield;
 
 	}
 	for ( let j = size - 1; j >= 0; j -- ) {
@@ -216,24 +209,15 @@ export function* grassSteps( veg: Float32Array, rim: RimGroundField ): Generator
 			relax( t, i, j, - 1, 1, diagonal );
 
 		}
-		if ( ( j & 63 ) === 63 ) yield;
 
 	}
-	for ( let t = 0, done = 0; t < size * size; t ++ ) {
+	for ( let t = 0; t < size * size; t ++ ) {
 
 		if ( edge[ t ] === 0 ) continue;
 		const x = ( ( t % size + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT, z = ( ( Math.floor( t / size ) + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT;
 		ground[ t * 4 + 3 ] = Math.min( heightMapAt( x, z ), GROUND_A.most ) + Math.round( ( 1 - smoothstepNumber( 0, HEIGHT_MAP.edge, edge[ t ] ) ) * GROUND_A.steps );
-		if ( ( ++ done & 4095 ) === 4095 ) yield;
 
 	}
 	return { ground, lip, sward, crowns, roots, box };
-
-}
-
-/** The plan for the turf anchors `veg`, at once (the app's load and the tools). */
-export function plantGrass( veg: Float32Array, rim: RimGroundField ): GrassPlan {
-
-	return runSteps( grassSteps( veg, rim ) );
 
 }

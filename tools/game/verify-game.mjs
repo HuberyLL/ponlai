@@ -1,4 +1,4 @@
-// Checks the game's simulation, its save, its growth, its session and its rules' structure, asserted.
+// Checks the game's simulation, its save, its session and its rules' structure, asserted.
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
 // what each rule promises. Run it after any change under packages/game/ that is not the view; it is
@@ -25,22 +25,17 @@
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   save of another version refused, and a record restored from a save that keeps the entries the
 //   original keeps, a game resumed at its start included.
-// - The island's growth: a land grown by IslandGrowth, the population steps, the coming piece's
-//   cells, a step crossed adding exactly one piece, the grid opening cells without reindexing,
-//   islanders walking onto the new piece, the shore moving to the new coast as on a fresh load, and
-//   a save that keeps its piece count (one no step reaches stands on none).
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
 //   player's commands checked at the entrance, the sky noted over the ticks since the last look, the
-//   leader's words heard by an agent that hears, a save read back into another session, and a growth
-//   asked once while its piece is on the way and not again when none came.
+//   leader's words heard by an agent that hears, and a save read back into another session.
 // - The islanders among themselves: words heard within earshot and noticed until the next thought,
 //   the others in sight by name, age and what they do, `do` naming its place, giving (its refusals,
 //   its events and its record entry), going to someone who walks away, following until replaced or
 //   the one followed dies, the stand-in asking for food and being given it, and a save mid-follow
 //   that plays on the same.
 // - The rules' structure: an action's condition held every tick (going to someone who died, dying
-//   mid-action, fishing on a coast a growth turned inland: each interrupted with its reason), a
+//   mid-action, fishing by one moved off the shore: each interrupted with its reason), a
 //   agent's late answer for an islander who died refused, the entrance refusing what a tool does not
 //   take (a NaN or null count, `__proto__`, stray, missing and mistyped arguments, answers that are
 //   not lists) and changing nothing, and two lines said in one frame both recorded at their tick.
@@ -75,11 +70,11 @@ import { FISH_SATIETY, FISH_SECONDS, SATIETY_PER_DAY } from '../../packages/game
 import { HYDRATION_PER_DAY } from '../../packages/game/sim/content/water.ts';
 import { CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { FOLLOW_GAP } from '../../packages/game/sim/content/person.ts';
-import { GROWTH_STEPS, POPULATION_START, SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED, piecesFor } from '../../packages/game/sim/types.ts';
+import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
 import { clockText, minuteOf, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ACTIONS } from '../../packages/game/sim/actions.ts';
-import { SAVE_VERSION, readSave, savedPieces, writeSave } from '../../packages/game/save.ts';
+import { SAVE_VERSION, readSave, writeSave } from '../../packages/game/save.ts';
 import { Chronicle } from '../../packages/game/Chronicle.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { shortfall, stockOf } from '../../packages/game/sim/stock.ts';
@@ -87,7 +82,7 @@ import { cellsWithin, shoreMask } from '../../packages/game/sim/ground.ts';
 import { exp, log, planar } from '../../packages/game/sim/maths.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { importCatalogues, input, inputAt } from './game-fixture.mjs';
+import { importCatalogues, input } from './game-fixture.mjs';
 
 const HOUR = 3600;
 
@@ -659,7 +654,7 @@ function buildChest( sim ) {
 
 	// a death: the islander leaves the roll for the list of the dead at its lifespan, the record
 	// notes it at the tick it died at and names it, and a newcomer takes a new id
-	const session = new Session( input, { grow() {} }, null ), record = session.record;
+	const session = new Session( input, null ), record = session.record;
 	session.install( sim );
 	const dying = sim.state.villagers[ 1 ];
 	dying.lifespan = sim.age( dying ) + 0.5;
@@ -707,9 +702,8 @@ function buildChest( sim ) {
 		}
 
 	};
-	const host = { grow() {} };
 	const sim = newGame( input, { seed: 2 } );
-	const session = new Session( input, host, new StandInAgent() ), record = session.record;
+	const session = new Session( input, new StandInAgent() ), record = session.record;
 	session.install( sim );
 	placeFirst( sim );
 	watch( session, 30 * HOUR );
@@ -726,8 +720,7 @@ function buildChest( sim ) {
 	assert.equal( save.version, SAVE_VERSION );
 	assert.equal( JSON.stringify( save.sim ), sim.save(), 'the save holds the simulation\'s state' );
 	assert.equal( JSON.stringify( save.record ), JSON.stringify( record.save() ), 'and the record' );
-	assert.equal( savedPieces( json ), 0 );
-	const again = new Session( input, host, new StandInAgent() );
+	const again = new Session( input, new StandInAgent() );
 	const file = again.read( json );
 	again.install( file.sim, file.record );
 	again.look( 'cloudy' );
@@ -755,12 +748,12 @@ function buildChest( sim ) {
 	{
 
 		const fresh = newGame( input, { seed: 5 } );
-		let book = new Session( input, host, null );
+		let book = new Session( input, null );
 		book.install( fresh );
 		let saved = book.save( 'fair' );
 		for ( let load = 0; load < 3; load ++ ) {
 
-			book = new Session( input, host, null );
+			book = new Session( input, null );
 			const back = book.read( saved );
 			book.install( back.sim, back.record );
 			book.look( 'fair' );
@@ -778,160 +771,7 @@ function buildChest( sim ) {
 		assert.equal( readSave( bad ), null, `refused: ${ String( bad ).slice( 0, 40 ) }` );
 
 	}
-	assert.equal( savedPieces( JSON.stringify( older ) ), null );
 	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; other versions refused` );
-
-}
-
-// ------------------------------------------------------------------ the island's growth
-
-{
-
-	// the steps: one piece per 2 islanders above the starting 3, none below
-	assert.equal( GROWTH_STEPS[ 0 ], POPULATION_START + 2 );
-	assert.deepEqual( [ 1, 4, 5, 6, 7, 8 ].map( piecesFor ), [ 0, 0, 1, 1, 2, 2 ], 'a piece per step reached' );
-	assert.equal( piecesFor( 1e6 ), GROWTH_STEPS.length, 'no piece past the growth horizon' );
-
-	// a fixture land from IslandGrowth: the next step's land holds the starting island's and more
-	const next = inputAt( 1 );
-	let gained = 0;
-	for ( let j = 0; j < 768; j ++ ) for ( let i = 0; i < 768; i ++ ) {
-
-		if ( input.land.has( i, j ) ) assert.ok( next.land.has( i, j ), 'a piece never takes land away' );
-		else if ( next.land.has( i, j ) ) gained ++;
-
-	}
-	assert.ok( gained * 0.0625 > 50, `the piece adds land (${ gained * 0.0625 } m^2)` );
-
-	const sim = newGame( input, { seed: 3 } );
-	assert.equal( sim.state.pieces, 0 );
-	assert.equal( sim.population(), POPULATION_START );
-	const grid = sim.grid, top0 = grid.top.slice(), dims = [ grid.cols, grid.rows, grid.x0, grid.z0 ];
-	// the shore as the islanders know it before the growth (they fish there)
-	const shore0 = shoreMask( grid ).slice();
-	const kai = sim.state.villagers[ 0 ], kaiCell = grid.indexAt( kai.pos.x, kai.pos.z );
-	// a chest's cell, as indexed before the growth
-	const chest = placeFirst( sim ), chestCell = grid.indexAt( chest.x, chest.z );
-	assert.ok( ! grid.open[ chestCell ], 'the chest blocks its ground' );
-
-	// the population approaches the step: 3 islanders are at the start; 4 halfway; 5 due
-	sim.addIslander();
-	assert.equal( sim.growthDue(), false, '4 islanders: no growth yet' );
-	assert.equal( sim.approach(), 0.5, '4 islanders: halfway to the first step' );
-	for ( const v of sim.state.villagers ) assert.equal( grid.region[ grid.indexAt( v.pos.x, v.pos.z ) ], grid.main, `${ v.name } arrives on the main ground` );
-	assert.equal( new Set( sim.state.villagers.map( ( v ) => v.id ) ).size, 4, 'each islander an id of its own' );
-
-	// the coming piece's cells, exposed once the page has the piece
-	assert.equal( sim.comingLand, null, 'no coming land before the page has the piece' );
-	sim.setComing( next );
-	const coming = sim.comingLand;
-	let comingCells = 0;
-	for ( let k = 0; k < coming.length; k ++ ) if ( coming[ k ] ) {
-
-		comingCells ++;
-		assert.equal( top0[ k ], 0, 'a coming cell is not on the island yet' );
-
-	}
-	assert.ok( comingCells * 0.25 > 20, `the coming land has cells (${ comingCells * 0.25 } m^2)` );
-
-	// a path planned before the growth, across the island
-	const far = farthestOpen( grid, kai.pos );
-	sim.walkTo( kai.id, far );
-	const planned = kai.path.map( ( p ) => grid.indexAt( p.x, p.z ) );
-
-	// a population crossing the step: the session's frames (Session.advance) ask the host to grow
-	// once while due, and the host hands the land back (the page's swap); then nothing more is due
-	let grows = 0;
-	const session = new Session( input, { grow: () => {
-
-		grows ++;
-		session.setIsland( next );
-
-	} }, null );
-	session.install( sim );
-	sim.addIslander();
-	assert.equal( sim.approach(), 1 );
-	for ( let frame = 0; frame < 120; frame ++ ) session.advance( 10, SECONDS_PER_GAME_DAY );
-	assert.equal( grows, 1, 'a step crossed grows exactly one piece' );
-	assert.equal( sim.state.pieces, 1 );
-	assert.equal( sim.approach(), 0, '5 islanders: the start of the next step' );
-	assert.equal( sim.comingLand, null, 'the coming land arrived' );
-
-	// the grid opens cells without reindexing: the same lattice, every cell on the top before still
-	// on it, the coming cells now on it, the chest's cell still blocked, the planned path walkable
-	assert.deepEqual( [ grid.cols, grid.rows, grid.x0, grid.z0 ], dims, 'the grid keeps its lattice' );
-	assert.equal( sim.grid, grid, 'the same grid object' );
-	let opened = 0;
-	for ( let k = 0; k < top0.length; k ++ ) {
-
-		if ( top0[ k ] ) assert.equal( grid.top[ k ], 1, 'a cell on the island stays on it' );
-		if ( coming[ k ] ) {
-
-			assert.equal( grid.top[ k ], 1, 'a coming cell is on the island' );
-			opened ++;
-
-		}
-
-	}
-	assert.equal( opened, comingCells );
-	assert.equal( grid.indexAt( chest.x, chest.z ), chestCell );
-	assert.ok( ! grid.open[ chestCell ], 'the chest still blocks its ground' );
-	assert.equal( grid.region[ kaiCell ] >= 0, true );
-	for ( const k of planned ) assert.equal( grid.top[ k ], 1, 'a path planned before stays on the island' );
-
-	// islanders walk onto the new piece: the open coming cell of the main ground farthest from the first islander
-	let target = - 1, best = - 1;
-	for ( let k = 0; k < coming.length; k ++ ) {
-
-		if ( ! coming[ k ] || grid.region[ k ] !== grid.main ) continue;
-		const d = Math.hypot( grid.centreX( k ) - kai.pos.x, grid.centreZ( k ) - kai.pos.z );
-		if ( d > best ) { best = d; target = k; }
-
-	}
-	assert.ok( target >= 0, 'the new piece joins the main ground' );
-	for ( const v of sim.state.villagers ) {
-
-		v.action = null;
-		assert.equal( sim.walkTo( v.id, grid.centreOf( target ) ), null, `${ v.name } sets off onto the new piece` );
-
-	}
-	sim.agent = null;
-	sim.step( 3600 );
-	for ( const v of sim.state.villagers ) assert.ok( coming[ grid.indexAt( v.pos.x, v.pos.z ) ] || Math.hypot( v.pos.x - grid.centreX( target ), v.pos.z - grid.centreZ( target ) ) < 1.5, `${ v.name } stands on the new piece` );
-
-	// a save keeps its piece count, and loads back on its land at it
-	const json = sim.save(), file = writeSave( sim.state, new Chronicle().save() );
-	assert.equal( savedPieces( file ), 1, 'the save stands on one piece' );
-	assert.equal( savedPieces( JSON.stringify( { ...JSON.parse( file ), version: SAVE_VERSION + 1 } ) ), null, 'a save no step reaches stands on none' );
-	assert.equal( savedPieces( null ), null );
-	const loaded = loadGame( json, next );
-	assert.equal( loaded.state.pieces, 1 );
-	assert.equal( loaded.save(), json, 'a grown game loads back the same' );
-	assert.deepEqual( loaded.grid.open, grid.open, 'and rebuilds the same ground on its land' );
-	assert.equal( loaded.growthDue(), false );
-	loaded.step( 600 );
-	sim.step( 600 );
-	assert.equal( loaded.save(), sim.save(), 'and plays on as the original' );
-	// the shore follows the new coast: a grown game's is a fresh load's, and the islanders fishing and
-	// stocking on it play on the same in both
-	assert.deepEqual( shoreMask( sim.grid ), shoreMask( loaded.grid ), 'the grown game\'s shore is a fresh load\'s' );
-	let newShore = 0, inland = 0;
-	for ( let k = 0; k < coming.length; k ++ ) {
-
-		if ( shoreMask( sim.grid )[ k ] && ! top0[ k ] ) newShore ++;
-		if ( shore0[ k ] && ! shoreMask( sim.grid )[ k ] ) inland ++;
-
-	}
-	assert.ok( newShore > 0 && inland > 0, 'the shore runs along the new piece, and the old coast it met is inland' );
-	sim.agent = new StandInAgent();
-	loaded.agent = new StandInAgent();
-	sim.step( 24 * HOUR );
-	loaded.step( 24 * HOUR );
-	assert.equal( loaded.save(), sim.save(), 'and the islanders play on as on a fresh load, a day of fishing included' );
-
-	// a new game on a grown island starts at its piece count
-	assert.equal( newGame( next, { pieces: 1 } ).state.pieces, 1 );
-	console.log( `growth: ${ ( gained * 0.0625 ).toFixed( 0 ) } m^2 of land, ${ comingCells } coming cells opened at 5 islanders, one piece, ${ sim.population() } islanders walked onto it; the shore moved (${ newShore } cells on the piece, ${ inland } inland); saved at 1 piece and loaded back` );
 
 }
 
@@ -941,8 +781,7 @@ function buildChest( sim ) {
 // new game hands on its islanders' landing and the record notes them at the start; a blueprint placed
 // is the player's, at its tick, and the player's commands are checked at the entrance; the ticks of
 // frames wait for the record's look, which notes the sky shown over them; the leader's words reach a
-// agent that hears; a growth is asked once while due, its piece coming at once, later or never; a
-// save reads back into another session as written
+// agent that hears; a save reads back into another session as written
 {
 
 	const frames = ( session, n ) => {
@@ -950,7 +789,7 @@ function buildChest( sim ) {
 		for ( let k = 0; k < n; k ++ ) session.advance( 1, SECONDS_PER_GAME_DAY );
 
 	};
-	const session = new Session( input, { grow: () => {} }, null );
+	const session = new Session( input, null );
 	const sim = newGame( input, { seed: 5 } );
 	session.install( sim );
 	const record = session.record;
@@ -1016,7 +855,7 @@ function buildChest( sim ) {
 	// a save reads back into another session: the simulation and the record as written, and both
 	// play on the same
 	const json = session.save( 'fair' );
-	const other = new Session( input, { grow: () => {} }, null );
+	const other = new Session( input, null );
 	const saved = other.read( json );
 	other.install( saved.sim, saved.record );
 	assert.equal( other.sim.save(), sim.save(), 'the simulation reads back' );
@@ -1030,55 +869,7 @@ function buildChest( sim ) {
 	assert.equal( other.read( null ), null, 'no save' );
 	assert.equal( other.read( JSON.stringify( { ...JSON.parse( json ), version: SAVE_VERSION + 1 } ) ), null, 'another version\'s save' );
 
-	// the growth: asked of the host once a step is due and none is under way; a piece that comes
-	// later (the page's swap) is waited for, a grow that brought none is not asked again
-	const grown = ( host ) => {
-
-		const game = newGame( input, { seed: 5 } ), s = new Session( input, host, null );
-		game.addIslander();
-		game.addIslander();
-		s.install( game );
-		return s;
-
-	};
-	let asks = 0, arrive = null;
-	const swap = grown( { grow: () => {
-
-		asks ++;
-		return new Promise( ( resolve ) => {
-
-			arrive = () => {
-
-				swap.setIsland( inputAt( swap.sim.state.pieces + 1 ) );
-				resolve();
-
-			};
-
-		} );
-
-	} } );
-	frames( swap, 600 );
-	assert.equal( asks, 1, 'asked once while its piece is on the way' );
-	assert.equal( swap.sim.state.pieces, 0 );
-	arrive();
-	await Promise.resolve();
-	assert.equal( swap.sim.state.pieces, 1, 'the piece arrives' );
-	assert.deepEqual( swap.read( swap.save( null ) ).sim.grid.open, swap.sim.grid.open, 'and a game read back stands on it' );
-	frames( swap, 600 );
-	assert.equal( asks, 1, 'nothing more is due' );
-	swap.sim.addIslander();
-	swap.sim.addIslander();
-	frames( swap, 1 );
-	assert.equal( asks, 2, 'the next step asks again' );
-	let idle = 0;
-	const still = grown( { grow: () => {
-
-		idle ++;
-
-	} } );
-	frames( still, 600 );
-	assert.equal( idle, 1, 'a grow that brought no piece is not asked again' );
-	console.log( `session: ${ record.entries.length } record entries (the landings, the chest, the leader's words), the skies of its frames, words heard by an agent that hears, a save read back into another session and played on the same; a growth asked once while its piece is on the way, and not again when none came` );
+	console.log( `session: ${ record.entries.length } record entries (the landings, the chest, the leader's words), the skies of its frames, words heard by an agent that hears, a save read back into another session and played on the same` );
 
 }
 
@@ -1196,7 +987,7 @@ function buildChest( sim ) {
 		const sim = newGame( input, { seed: 4, bodies: adults } );
 		const [ a, b ] = sim.state.villagers;
 		standAt( sim, b, a.pos, 1 );
-		const session = new Session( input, { grow() {} }, null ), record = session.record, heard = [];
+		const session = new Session( input, null ), record = session.record, heard = [];
 		session.install( sim );
 		session.listen( ( e ) => heard.push( e ) );
 		const give = ( args ) => session.act( a.id, [ { tool: 'do', args: { action: 'give', ...args } } ] )[ 0 ];
@@ -1221,7 +1012,7 @@ function buildChest( sim ) {
 		const gifts = record.entries.filter( ( e ) => e.kind === 'gave' );
 		assert.equal( gifts.length, 1, 'one record entry' );
 		assert.deepEqual( [ gifts[ 0 ].who, gifts[ 0 ].to, gifts[ 0 ].text, gifts[ 0 ].count, gifts[ 0 ].tick ], [ a.id, [ b.id ], 'fish', 2, tick ] );
-		const again = new Session( input, { grow() {} }, null ), back = again.read( session.save( 'fair' ) );
+		const again = new Session( input, null ), back = again.read( session.save( 'fair' ) );
 		again.install( back.sim, back.record );
 		again.look( 'fair' );
 		assert.equal( again.record.entries.filter( ( e ) => e.kind === 'gave' ).length, 1, 'a load notes nothing old' );
@@ -1347,7 +1138,7 @@ function buildChest( sim ) {
 	}
 
 	// an action's condition holds every tick, checked in one place (actions.ts `holds`): going to
-	// someone who dies, fishing on a shore a growth turned inland, an islander who dies mid-action;
+	// someone who dies, fishing by one moved off the shore, an islander who dies mid-action;
 	// each ends interrupted with the reason, told once
 	{
 
@@ -1378,24 +1169,30 @@ function buildChest( sim ) {
 		const told = events.map( ( e ) => e.kind === 'outcome' ? `${ e.who } ${ e.outcome } ${ e.call.tool }: ${ e.result.reason }` : `${ e.who } ${ e.kind }` );
 		assert.deepEqual( told, [ `${ b.id } died`, `${ a.id } interrupted go: ${ b.id } is gone`, `${ c.id } interrupted wait: died`, `${ c.id } died` ], 'the one going to someone who died interrupted after them; one who dies mid-action, its own' );
 
-		// fishing on a cell of the shore that the next piece turns inland: interrupted once it grows
-		const grown = shoreMask( newGame( inputAt( 1 ), { pieces: 1 } ).grid ), was = shoreMask( sim.grid ), grid = sim.grid;
-		let cell = - 1;
-		for ( let k = 0; k < grid.open.length && cell < 0; k ++ ) if ( was[ k ] && ! grown[ k ] && grid.open[ k ] && grid.region[ k ] === grid.main ) cell = k;
-		assert.ok( cell >= 0, 'the next piece turns some of the shore inland' );
+		// fishing on a cell of the shore, then moved inland (the debug panel's move): interrupted
+		const shore = shoreMask( sim.grid ), grid = sim.grid;
+		let cell = - 1, inland = - 1;
+		for ( let k = 0; k < grid.open.length; k ++ ) {
+
+			if ( ! grid.open[ k ] || grid.region[ k ] !== grid.main ) continue;
+			if ( shore[ k ] && cell < 0 ) cell = k;
+			if ( ! shore[ k ] && inland < 0 ) inland = k;
+
+		}
+		assert.ok( cell >= 0 && inland >= 0, 'the main ground has shore and inland cells' );
 		const fisher = sim.villager( a.id );
 		fisher.pos = grid.centreOf( cell );
 		fisher.prev = grid.centreOf( cell );
-		assert.equal( does( sim, fisher, 'do', { action: 'fish' } ).ok, true, 'fishing on the old coast' );
+		assert.equal( does( sim, fisher, 'do', { action: 'fish' } ).ok, true, 'fishing on the shore' );
 		sim.step( 10 );
-		assert.equal( fisher.action?.call.args.action, 'fish', 'and it goes on while the coast is there' );
+		assert.equal( fisher.action?.call.args.action, 'fish', 'and it goes on while the fisher stands there' );
 		sim.take();
-		sim.setComing( inputAt( 1 ) );
-		sim.addPiece( inputAt( 1 ) );
+		fisher.pos = grid.centreOf( inland );
+		fisher.prev = grid.centreOf( inland );
 		sim.step( 1 );
-		assert.deepEqual( [ fisher.action, fisher.last.outcome, fisher.last.result ], [ null, 'interrupted', { ok: false, reason: 'no longer at shore' } ], 'the coast turned inland ends it interrupted' );
-		assert.deepEqual( sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.result.reason }` : e.kind ), [ 'grew', 'interrupted no longer at shore' ] );
-		console.log( 'conditions: going to one who died, an islander dying mid-wait and fishing on a coast a growth turned inland, each interrupted with its reason' );
+		assert.deepEqual( [ fisher.action, fisher.last.outcome, fisher.last.result ], [ null, 'interrupted', { ok: false, reason: 'no longer at shore' } ], 'moved inland, it ends interrupted' );
+		assert.deepEqual( sim.take().map( ( e ) => e.kind === 'outcome' ? `${ e.outcome } ${ e.result.reason }` : e.kind ), [ 'interrupted no longer at shore' ] );
+		console.log( 'conditions: going to one who died, an islander dying mid-wait and fishing by one moved off the shore, each interrupted with its reason' );
 
 	}
 
@@ -1473,7 +1270,7 @@ function buildChest( sim ) {
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
 		const [ a ] = sim.state.villagers;
-		const session = new Session( input, { grow() {} }, null );
+		const session = new Session( input, null );
 		session.install( sim );
 		session.advance( 30, SECONDS_PER_GAME_DAY );
 		session.act( a.id, [ { tool: 'say', args: { words: 'one' } }, { tool: 'say', args: { words: 'two' } } ] );
@@ -1565,7 +1362,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 	} );
 	try {
 
-		const session = new Session( input, { grow: () => {} }, null ), record = session.record, told = [];
+		const session = new Session( input, null ), record = session.record, told = [];
 		session.listen( ( e ) => told.push( e ) );
 		const sim = newGame( input, { seed: 9 } );
 		session.install( sim );
@@ -1634,7 +1431,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 
 		// the save: the simulation and its record read back and play on the same
 		const json = session.save( null );
-		const other = new Session( input, { grow: () => {} }, null );
+		const other = new Session( input, null );
 		const saved = other.read( json );
 		other.install( saved.sim, saved.record );
 		assert.equal( other.sim.save(), sim.save(), 'the new content saves and loads' );

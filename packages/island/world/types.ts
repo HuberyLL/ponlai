@@ -58,7 +58,7 @@ export interface IslandChunk {
 
 // One land version's world, merged from its chunks (ChunkMerge.ts).
 export interface WorldData {
-	// the grown land (LandLattice.toBytes)
+	// the land (LandLattice.toBytes)
 	land: Uint8Array;
 	// ci, cj per chunk (Chunks.ts), in the merge's order: rows ( cj, then ci )
 	chunks: Int32Array;
@@ -92,9 +92,8 @@ export interface WorldData {
 }
 
 export interface WorldOptions {
-	// the land: the world's seed and the growth steps taken (IslandGrowth.ts's growLand)
+	// the land: the world's seed (LandLattice.ts startingLand)
 	worldSeed?: number;
-	step?: number;
 	// Disable only the cross-object contact bake for CPU comparison; geometry stays identical.
 	contactOcclusion?: boolean;
 	// the bamboo's canopy in the sky visibility the chunks bake (Chunks.ts ChunkOptions); by default

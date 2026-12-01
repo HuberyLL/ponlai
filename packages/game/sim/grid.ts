@@ -1,20 +1,19 @@
-import { buildFootprint, islandSurfaceHeight, GROWTH, type LandLattice } from '../../island/land.ts';
+import { buildFootprint, islandSurfaceHeight, LAND, type LandLattice } from '../../island/land.ts';
 import { planar } from './maths.ts';
 import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 
 // The ground grid: 0.5 m world-anchored cells over the land, walkable on the island top.
 //
-// The ground grid: 0.5 m cells over the land lattice's whole extent, anchored to the world, so a
-// grown island only opens cells and every index stays valid. A cell is walkable on the island top,
-// clear of the cliff rim. Everything here is derived: the island from the world's own functions on
-// the land, so a loaded game rebuilds the same grid. The app gives the island's top from the world's chunks (their walk
-// tiles, `topFromTiles`, the same cells as the land's footprint 0.9 m inside its edge), so a grown
-// island's grid (`setIsland`, Growth.ts and Sim.addPiece) is a fresh load's; without them (the node checks) it is
-// found from the land. The game's own obstacles (the buildings) are added on top by
+// The ground grid: 0.5 m cells over the land lattice's whole extent, anchored to the world. A cell
+// is walkable on the island top, clear of the cliff rim. Everything here is derived: the island
+// from the world's own functions on the land, so a loaded game rebuilds the same grid. The app
+// gives the island's top from the world's chunks (their walk tiles, `topFromTiles`, the same cells
+// as the land's footprint 0.9 m inside its edge); without them (the node checks) it is found from
+// the land. The game's own obstacles (the buildings) are added on top by
 // `obstruct`, from the simulation's state.
 
 const CELL = 0.5;
-const SIDE = Math.round( 2 * GROWTH.half / CELL );
+const SIDE = Math.round( 2 * LAND.half / CELL );
 /** keep this far inside the island's edge (m), so feet never hang over the rim */
 const RIM_MARGIN = 0.9;
 
@@ -27,29 +26,28 @@ function islandMask( land: LandLattice ): Uint8Array {
 	if ( islandTop?.land === land ) return islandTop.mask;
 	const fp = buildFootprint( land );
 	const mask = new Uint8Array( SIDE * SIDE );
-	for ( let j = 0; j < SIDE; j ++ ) for ( let i = 0; i < SIDE; i ++ ) mask[ j * SIDE + i ] = fp.dist( - GROWTH.half + ( i + 0.5 ) * CELL, - GROWTH.half + ( j + 0.5 ) * CELL ) < - RIM_MARGIN ? 1 : 0;
+	for ( let j = 0; j < SIDE; j ++ ) for ( let i = 0; i < SIDE; i ++ ) mask[ j * SIDE + i ] = fp.dist( - LAND.half + ( i + 0.5 ) * CELL, - LAND.half + ( j + 0.5 ) * CELL ) < - RIM_MARGIN ? 1 : 0;
 	islandTop = { land, mask };
 	return mask;
 
 }
 
-/** The island's top clear of the rim for an island (a byte per ground cell): its own `top`, else
- * found from its land. */
-export function topOf( input: IslandInput ): Uint8Array {
+// the island's top clear of the rim for an island (a byte per ground cell): its own `top`, else
+// found from its land
+function topOf( input: IslandInput ): Uint8Array {
 
 	return input.top ?? islandMask( input.land );
 
 }
 
 /** The island's top clear of the rim from the world's chunks' walk tiles (Chunks.ts: 32 x 32 cells
- * of 0.5 m per 16 m chunk, on this grid's lattice), as the app has them: a grown island's grid
- * comes from the same tiles as a fresh load's (Growth.ts). */
+ * of 0.5 m per 16 m chunk, on this grid's lattice), as the app has them. */
 export function topFromTiles( tiles: readonly { ci: number; cj: number; walk: Uint8Array }[] ): Uint8Array {
 
 	const top = new Uint8Array( SIDE * SIDE ), n = Math.round( Math.sqrt( tiles[ 0 ]?.walk.length ?? 0 ) );
 	for ( const { ci, cj, walk } of tiles ) {
 
-		const i0 = Math.round( ( ci * n * CELL + GROWTH.half ) / CELL ), j0 = Math.round( ( cj * n * CELL + GROWTH.half ) / CELL );
+		const i0 = Math.round( ( ci * n * CELL + LAND.half ) / CELL ), j0 = Math.round( ( cj * n * CELL + LAND.half ) / CELL );
 		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
 			const gi = i0 + i, gj = j0 + j;
@@ -70,7 +68,7 @@ export class Grid implements GridApi {
 	readonly x0: number;
 	readonly z0: number;
 	/** 1 on the island top, clear of the rim, whatever grows there (shared: never written) */
-	top: Uint8Array;
+	readonly top: Uint8Array;
 	/** 1 where walkable: on the island top, clear of the rim, no building */
 	readonly open: Uint8Array;
 	/** connected walkable regions: a label per open cell, -1 elsewhere */
@@ -91,7 +89,7 @@ export class Grid implements GridApi {
 
 	constructor( input: IslandInput ) {
 
-		this.x0 = this.z0 = - GROWTH.half;
+		this.x0 = this.z0 = - LAND.half;
 		this.cols = this.rows = SIDE;
 		const n = this.cols * this.rows;
 		this.top = topOf( input );
@@ -105,17 +103,6 @@ export class Grid implements GridApi {
 		this.heapIndex = new Int32Array( n * 8 );
 		this.heapCost = new Float64Array( n * 8 );
 		this.queue = new Int32Array( n );
-		this.main = this.label();
-
-	}
-
-	/** The ground of a grown island: its top again (the indices stay: the grid spans the
-	 * land lattice, so a piece only opens cells). The game's own obstacles are added again by the
-	 * caller (Sim.addPiece). */
-	setIsland( input: IslandInput ): void {
-
-		this.top = topOf( input );
-		this.open.set( this.top );
 		this.main = this.label();
 
 	}

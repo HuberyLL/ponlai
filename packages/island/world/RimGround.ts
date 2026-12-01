@@ -243,7 +243,7 @@ const mix = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
  * height `up`, given the rim field there (`ground`) and the cover inland of the fringe (`inland`):
  * mixed into the fringe's (RIM_TURF) by the fringe's share, as TerrainMaterial.ts draws it, without
  * its ragged lower edge (a texture's ±6 cm about this one). The meadow plants its blades where it is
- * 1/2 or more (Grass.ts `grassSteps`), so the blades grow on the lip's turf to its edge and on none
+ * 1/2 or more (GrassGround.ts `plantGrass`), so the blades grow on the lip's turf to its edge and on none
  * of the root soil or stone the field leaves open. `soil` is the soil's depth scale and strength
  * (materials/Soil.ts `soilUniforms`, 1 by default). */
 export function rimTurfCover( ground: RimGroundSample, y: number, up: number, inland: number, soil = { depth: 1, strength: 1 } ): number {

@@ -5,8 +5,8 @@ import * as THREE from 'three/webgpu';
 // The instance store of an instanced vegetation kind: one `InstancePool` per kind, which names the kind's per-instance buffers beside the matrices and
 // keeps its capacity, and every write into those buffers goes through it. The kind keeps its
 // geometry, material and placement; the pool keeps the buffers.
-// - Capacity: an instanced mesh's buffers hold a capacity, not the count, so a grown island's
-//   instances are written into the same mesh (`set`) and draw with the pipeline it drew with. three
+// - Capacity: an instanced mesh's buffers hold a capacity, not the count, so a new set of
+//   instances is written into the same mesh (`set`) and draws with the pipeline it drew with. three
 //   binds the matrices as per-instance vertex attributes when the geometry leaves room for them
 //   (at most 8 vertex buffers in all), and otherwise, up to 1024 instances, keeps them in a uniform
 //   array of exactly the capacity, which the shader names; so a pool holds `capacity` instances (at
@@ -15,8 +15,7 @@ import * as THREE from 'three/webgpu';
 // - Writes (`writes`, `set`): each buffer's used part, from its start; the update range covers the
 //   values written (at least one item), the count follows, and the mesh's box and sphere are cleared
 //   or set to the box found ahead (`box`: InstancedMesh.computeBoundingBox's, found in the
-//   preparation's steps; the sun's caster box reads it). A grown island's writes are staged ahead
-//   (Growth.ts, Upload.ts stagedWriteSteps), so the swap's write is a copy on the GPU.
+//   preparation; the sun's caster box reads it).
 // - Layout: the attributes go on the geometry in the order the pool names them (`instanceColor` is
 //   the mesh's own, set after the mesh is made, as three's setColorAt would), and the writes go in
 //   that order after the matrices.

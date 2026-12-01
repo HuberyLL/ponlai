@@ -202,7 +202,7 @@ interface Ctx {
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
-// a world field (WorldFields.ts): its base node, which a swapped field's texture follows
+// a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
 interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean }
 

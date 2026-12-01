@@ -248,8 +248,8 @@ export class Villagers implements TrampleWalker {
 
 	readonly group = new THREE.Group();
 	readonly walker: Villager;
-	private path: THREE.CatmullRomCurve3;
-	private length: number;
+	private readonly path: THREE.CatmullRomCurve3;
+	private readonly length: number;
 	private readonly ground: GroundFn;
 	private readonly shadow: CharacterShadow;
 	private readonly centre = new THREE.Vector3();
@@ -272,21 +272,11 @@ export class Villagers implements TrampleWalker {
 	}
 
 	/** The walking loop through `waypoints` and its length (its arc lengths measured). */
-	static loop( waypoints: [ number, number ][] ): { path: THREE.CatmullRomCurve3; length: number } {
+	private static loop( waypoints: [ number, number ][] ): { path: THREE.CatmullRomCurve3; length: number } {
 
 		const path = new THREE.CatmullRomCurve3( waypoints.map( ( [ x, z ] ) => new THREE.Vector3( x, 0, z ) ), true, 'centripetal' );
 		path.arcLengthDivisions = 800;
 		return { path, length: path.getLength() };
-
-	}
-
-	/** Walk another loop (a grown island's, made ahead with `Villagers.loop`: Growth.ts): the
-	 * walker stands where the schedule puts it on the new loop at the next update, as on a page
-	 * loaded on that land. */
-	setLoop( loop: { path: THREE.CatmullRomCurve3; length: number } ): void {
-
-		this.path = loop.path;
-		this.length = loop.length;
 
 	}
 

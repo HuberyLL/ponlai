@@ -26,7 +26,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, ISLAND_SEA, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, createGrowth, holdOpaque } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, ISLAND_SEA, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque } from '../packages/island/index.ts';
 import { topFromTiles } from '../packages/game/sim/index.ts';
 import { worldJob, landOptions } from './WorldBoot.ts';
 import { ISLAND_TOP, islandSurfaceHeight } from '../packages/island/land.ts';
@@ -120,11 +120,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			// loaded only here, so the art-review page does not carry the game's code
 			const { Game } = await import( '../packages/game/index.ts' );
 			page.game = await Game.start( {
-				params, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, top: topFromTiles( island.worldCache.version.chunks ),
+				params, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, top: topFromTiles( island.worldCache.tiles ),
 				dayCycle: render.dayCycle, weather: render.weather, characterShadow: island.characterShadow, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
-				// the island grows with the population (Growth.ts, made below: called from the frame loop on)
-				pieces: landOptions.step,
-				island: { approach: ( p ) => island.growth.approach( p ), grow: () => island.growth.grow() },
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)
@@ -157,7 +154,6 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	water: () => ( { fields: island.fields, landBox: island.landBox, seaShape: ISLAND_SEA } ),
 	async afterWater( { sizing } ) {
 
-		createGrowth( render, island, { landOptions, game: page.game, framing: page.framing } );
 		page.resize = sizing.resize;
 		createGui( render, island, page );
 		// the game's developer controls (GameDebug.ts)
@@ -184,7 +180,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
 
 	},
-	...islandLoop( () => render, island, page ),
+	...islandLoop( () => render, page ),
 	jump: () => islandJump( render, island, page ),
 	handles: () => islandHandles( render, island, page ),
 } );

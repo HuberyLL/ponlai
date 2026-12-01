@@ -4,7 +4,6 @@ import {
 } from 'three/tsl';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import { jitter } from '../post/Jitter.ts';
-import { runSteps } from '../util/Steps.ts';
 import { hasGpuFeature } from '../three/Backend.ts';
 
 // GPU-driven culling for an instanced vegetation kind, in a compute pass before it draws.
@@ -45,13 +44,11 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // thin extra tufts, each batch over its own geometry) holds every chunk's records in the chunks' order ( cj, ci ), as the
 // anchors come (ChunkMerge.ts), each drawn in one draw. The buffers hold a capacity, the next power
 // of two of the slots the batches fill; the dispatches cover the filled workgroups, and the slots
-// past them are never visible. A grown island's pool (World growth, Growth.ts) is a new pool: its
-// arrays are filled in steps (`poolSteps`) and its buffers made and uploaded ahead
-// (`poolBuffers`), and `setPool` points every storage node at them (one node per buffer, type and
-// access: `node`): new bind groups, no pipeline (docs/reference/three-behaviour.md, Storage buffers). The
-// kernels read the batches' bounds, the last workgroup and the scatter's passes from uniforms, and
-// every batch keeps its place even while empty (an empty batch starts where the next one does and
-// writes no arguments), so no pool changes their code.
+// past them are never visible. The pool's arrays are filled once (`poolArrays`) and its buffers made
+// from them (`poolBuffers`), one storage node per buffer, type and access (`node`). The kernels read
+// the batches' bounds, the last workgroup and the scatter's passes from uniforms, and every batch
+// keeps its place even while empty (an empty batch starts where the next one does and writes no
+// arguments).
 //
 // Views: a cull serves `views` cameras (an option; PlantInstances.ts gives two, the scene camera
 // and the sea's mirror camera), each with its own frustum, camera position, fold distance (`far`),
@@ -168,22 +165,19 @@ export interface CullRange {
 /** A pool's contents: the slots (a power of two of workgroups), the workgroups its batches fill,
  * each batch's range, the kind's per-slot arrays and the spheres. */
 export interface CullPool {
-	slots: number;
-	groups: number;
+	readonly slots: number;
+	readonly groups: number;
 	ranges: { start: number; count: number; groupStart: number; groupEnd: number }[];
 	arrays: Record<string, Float32Array>;
 	spheres: Float32Array;
 }
 
-/** A pool's storage buffers, made ahead of `setPool` so they can be uploaded before the frame that
- * takes them: the kind's by name, then `spheres`, `visible` (every slot's own index), `bands` (each
- * slot's band) and `counts` (a workgroup's band counts). */
+/** A pool's storage buffers: the kind's by name, then `spheres`, `visible` (every slot's own
+ * index), `bands` (each slot's band) and `counts` (a workgroup's band counts). */
 export type CullBuffers = Record<string, THREE.StorageBufferAttribute>;
 
-/** The pool's arrays for `batches`, filled `per` records at a step (a generator, so the growth can
- * spread the work over idle time: World growth, Growth.ts); a first build runs it to the end
- * (Steps.ts `runSteps`). The result is the same however it is stepped. */
-export function* poolSteps<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[], per = Infinity ): Generator<void, CullPool> {
+/** The pool's arrays for `batches`. */
+function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ): CullPool {
 
 	const ranges: CullPool[ 'ranges' ] = [];
 	let slot = 0;
@@ -200,7 +194,6 @@ export function* poolSteps<R>( payload: CullPayload<R>, batches: CullBatchInput<
 	const arrays: Record<string, Float32Array> = {};
 	for ( const b of payload.buffers ) arrays[ b.name ] = new Float32Array( n * b.floats );
 	const spheres = new Float32Array( n * 4 ).fill( - 1 );
-	let done = 0;
 	for ( let k = 0; k < batches.length; k ++ ) {
 
 		const b = batches[ k ], range = ranges[ k ];
@@ -209,7 +202,6 @@ export function* poolSteps<R>( payload: CullPayload<R>, batches: CullBatchInput<
 			const r = b.records[ j ], i = range.start + j;
 			payload.write( r, i, arrays );
 			payload.sphere( r, b.geometry, spheres, i );
-			if ( ++ done % per === 0 ) yield;
 
 		}
 
@@ -230,8 +222,8 @@ export function viewBuffer( name: string, view: number ): string {
 
 }
 
-/** The storage buffers of `pool` for `views` views, for upload before `setPool` takes them. */
-export function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1 ): CullBuffers {
+/** The storage buffers of `pool` for `views` views. */
+function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1 ): CullBuffers {
 
 	const n = pool.slots;
 	const buffers: CullBuffers = {};
@@ -306,18 +298,17 @@ interface CullView {
 export class VegetationCull<R> {
 
 	/** The buffers' slots: the capacity, a power of two. */
-	slots: number;
+	readonly slots: number;
 	/** The workgroups dispatched: those the batches fill. */
-	groups: number;
+	readonly groups: number;
 	readonly ranges: CullRange[] = [];
-	private buffers: CullBuffers;
+	private readonly buffers: CullBuffers;
 	private readonly views: CullView[];
 	// whether the device's draws honour a first instance has been read (the first update)
 	private featuresRead = false;
-	// every storage node over the pool's buffers, by buffer, type and access: `setPool` points them
-	// at new buffers (a new bind group, no pipeline: docs/reference/three-behaviour.md, Storage buffers)
-	private readonly nodes = new Map<string, { buffer: string; node: AnyStorage }>();
-	// the batches' bounds, as the kernels read them (uniforms, so a new pool builds no pipeline)
+	// every storage node over the pool's buffers, by buffer, type and access
+	private readonly nodes = new Map<string, AnyStorage>();
+	// the batches' bounds, as the kernels read them
 	private readonly bounds: { start: THREE.UniformNode<'uint', number>; groupStart: THREE.UniformNode<'uint', number>; groupEnd: THREE.UniformNode<'uint', number> }[];
 	private readonly lastGroup = uniform( 0, 'uint' );
 	// the scatter's passes over a batch's earlier workgroups: its longest batch's workgroups / GROUP
@@ -335,7 +326,7 @@ export class VegetationCull<R> {
 		this.name = options.name;
 		this.payload = options.payload;
 		this.lod = options.lod;
-		const pool = runSteps( poolSteps( this.payload, batches ) );
+		const pool = poolArrays( this.payload, batches );
 		this.slots = pool.slots;
 		this.groups = pool.groups;
 		const views = options.views ?? 1;
@@ -432,45 +423,20 @@ export class VegetationCull<R> {
 
 	}
 
-	/** A storage node over one of the pool's buffers (one per buffer, type and access), which
-	 * follows the pool when `setPool` replaces it. */
+	/** A storage node over one of the pool's buffers (one per buffer, type and access). */
 	node<T extends StorageType>( buffer: string, type: T, readOnly = false ): Storage<T> {
 
 		const key = `${ buffer } ${ type } ${ readOnly }`;
-		let entry = this.nodes.get( key );
-		if ( ! entry ) {
+		let node = this.nodes.get( key );
+		if ( ! node ) {
 
 			const attribute = this.buffers[ buffer ];
-			const node = storage( attribute, type, attribute.count ) as unknown as AnyStorage;
+			node = storage( attribute, type, attribute.count ) as unknown as AnyStorage;
 			if ( readOnly ) node.toReadOnly();
-			this.nodes.set( key, entry = { buffer, node } );
+			this.nodes.set( key, node );
 
 		}
-		return entry.node as unknown as Storage<T>;
-
-	}
-
-	/** The storage buffers of `pool` for this cull's views (`poolBuffers`). */
-	poolBuffers( pool: CullPool ): CullBuffers {
-
-		return poolBuffers( this.payload, pool, this.views.length );
-
-	}
-
-	/** Takes `pool` (the same batches in the same order), with its buffers made by `buffers`: the
-	 * nodes are pointed at them, the bounds and the dispatch follow, and the next update culls
-	 * again. Returns the buffers it replaced, to dispose of once nothing draws with them. */
-	setPool( pool: CullPool, buffers: CullBuffers = this.poolBuffers( pool ) ): CullBuffers {
-
-		const old = this.buffers;
-		this.buffers = buffers;
-		for ( const { buffer, node } of this.nodes.values() ) node.value = buffers[ buffer ];
-		this.slots = pool.slots;
-		this.groups = pool.groups;
-		pool.ranges.forEach( ( r, k ) => Object.assign( this.ranges[ k ], r ) );
-		this.setRanges( pool );
-		this.invalidate();
-		return old;
+		return node as unknown as Storage<T>;
 
 	}
 
@@ -745,13 +711,6 @@ export class VegetationCull<R> {
 		writePlane( view, 4, _frustum.planes[ 5 ] );
 		view.cameraPosition.value.copy( _camera.setFromMatrixPosition( camera.matrixWorld ) );
 		renderer.compute( view.kernels );
-
-	}
-
-	/** Forget every view's last cull: the next updates dispatch again. */
-	invalidate(): void {
-
-		for ( const view of this.views ) view.lastKey.fill( NaN );
 
 	}
 

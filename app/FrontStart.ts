@@ -4,9 +4,9 @@
 // starts, so the loading screen lifts onto the title screen (or, after a reload for a setting made
 // in play, straight onto play). It gives the front end the graphics control (GraphicsControl.ts),
 // the player's other settings (PlayerControl.ts), the language control (LanguageSettings.ts: the
-// choice stored, shown from the next load), the title's view (the island camera turning slowly round the island, the hand's input off, and
-// back to the island view for play: the turn itself is in the frame, Frame.ts) and the new game on
-// another island (a reload with `new`, which the next load takes off the address again).
+// choice stored, shown from the next load), the title's view (the island camera turning slowly
+// round the island, the hand's input off, and back to the island view for play: the turn itself is
+// in the frame, Frame.ts).
 //
 // Where the load opens: `?opening`, else what a reload for a setting left in session storage
 // (GraphicsControl.ts `OPENING_KEY`, read once), else the title. A paused page (the test mode)
@@ -15,7 +15,7 @@ import type { RenderParts } from '../packages/render/index.ts';
 import type { IslandParts } from '../packages/island/index.ts';
 import type { PageParts } from './Page.ts';
 import { settings as params } from './AppSettings.ts';
-import { GRAPHICS_STORE, QUALITY_CHOICE, STORED_GRAPHICS, STORED_LANGUAGE, pageStore, reloadWith } from './PageSettings.ts';
+import { GRAPHICS_STORE, QUALITY_CHOICE, STORED_GRAPHICS, STORED_LANGUAGE, pageStore } from './PageSettings.ts';
 import { LANGUAGE_CHOICES, browserLanguages, resolveLanguage, saveLanguage, type LanguageChoice } from './LanguageSettings.ts';
 import type { LanguageControl } from '../packages/game/index.ts';
 import { currentGraphics } from './GraphicsSettings.ts';
@@ -78,13 +78,6 @@ export async function startFront( render: RenderParts, island: IslandParts, page
 			page.titleTurn = on;
 			island.controls.handInput = on ? false : hand;
 			if ( ! on ) page.setCameraView( 'island' );
-
-		},
-		newGameElsewhere() {
-
-			if ( game.keeps ) game.autosave();
-			try { sessionStorage.setItem( OPENING_KEY, 'play' ); } catch { /* the title then */ }
-			reloadWith( { new: '' } );
 
 		},
 	} );

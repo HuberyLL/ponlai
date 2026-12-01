@@ -15,8 +15,8 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 // compute pass on the frame graph (`leavesPass`), drawn as one instanced mesh in the opaque
 // scene.
 //
-// The pool is a ring of CAPACITY slots, fixed at load, so a Grow or a change of weather swaps no
-// buffer and builds no pipeline. Births. Each frame the main thread turns the scene clock's step
+// The pool is a ring of CAPACITY slots, fixed at load, so a change of weather swaps no buffer and
+// builds no pipeline. Births. Each frame the main thread turns the scene clock's step
 // times the attempt rate, k pi R^2 U (U the mean wind's speed, no gusts), into a whole count,
 // carrying the fraction to the next frame, and the slots after a write pointer (which wraps at
 // the capacity) take that many new leaves: no atomics, free list or compaction. A leaf lives
@@ -45,17 +45,16 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 // its own terminal speed in still air; symplectic Euler. It spins about the vertical at its own
 // rate and keeps its birth tilt. Within LAND_GAP of the ground with the force downward it lands:
 // velocity zero, and from then it reads only the ground's height at its point (the plateau from
-// the soil map, Soil.ts, or the sea level off the land), so a grown island carries it, and lies
-// down within FLATTEN seconds to REST_TILT. It fades in and out by its size over the ends of its
-// life. A frame born leaves take their first step at the next frame.
+// the soil map, Soil.ts, or the sea level off the land), and lies down within FLATTEN seconds to
+// REST_TILT. It fades in and out by its size over the ends of its life. A frame born leaves take
+// their first step at the next frame.
 //
 // History. A scene jump or a load (`reset`) clears the pool and prewarms it in one dispatch of a
 // second kernel (`prewarm`, only then): the births of the last LIFE[ 1 ] seconds at the present
 // rate, in the present disc, each integrated from its birth to now with the same step (the steps
 // a prewarm replays take the present wind moved back to their time, Wind.ts `windBefore`, as the
 // live steps of a frame do between its wind's updates), so the sky holds its steady count at
-// once. A Grow needs nothing: new land takes births from the next frame, and landed leaves
-// follow the ground. The test mode turns the leaves off whole (main.ts does not make them:
+// once. The test mode turns the leaves off whole (main.ts does not make them:
 // TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
 // tolerance.
 //
@@ -349,7 +348,7 @@ export class FallingLeaves {
 
 					} ).Else( () => {
 
-						// landed: on the ground where it lies, which a Grow may move
+						// landed: on the ground where it lies
 						p.y.assign( groundOf( p.xz ).height );
 						st.y.addAssign( STEP );
 
@@ -577,14 +576,13 @@ export class FallingLeaves {
  * world exists (the warm-up runs before, and `main.ts` registers both kernels as latents then), or
  * null when the test mode leaves it out. Its declarations: the player's option turns it off; it keeps the
  * leaves' flight from frame to frame, which the test mode turns off whole (the pool is not made,
- * so nothing waits for it); a Grow needs nothing of it (see the header). */
+ * so nothing waits for it). */
 export function leavesPass( leaves: () => FallingLeaves | null ): ExtraPass {
 
 	return {
 		name: 'falling leaves',
 		cost: 'fallingLeaves',
 		testMode: { held: 'off', by: 'the page, which does not make the pool in the test mode (debug/TestMode.ts)', settled: 'nothing: it does not run' },
-		land: 'independent',
 		declare: ( g ) => {
 
 			g.addPass( 'fallingLeaves', 'compute', () => ( {

@@ -12,7 +12,7 @@ import type { RimGroundField } from './types.ts';
 // - The groves are a field of the point (`groveAt`): a low noise, its domain warped so their edges
 //   lobe, thresholded so they hold `cover` of the land, dense to sparse within a couple of metres
 //   (`edge`). The threshold is found once over a fixed stretch of the world, never over the land, so
-//   a grown island keeps its groves where they were.
+//   a grove's place does not depend on the rest of the land.
 // - Each cell of a world lattice (`cell`) draws once from a stream of its own whether a culm stands
 //   in it (likely in a grove, now and then on the open meadow), where, and the culm's height, girth,
 //   age, lean and the seed of its form and of its leaves' colour (BambooColours.ts leafBandAt).
@@ -175,8 +175,8 @@ export function grassOnLitter( x: number, z: number ): boolean {
 
 /** The culms over the land's top (`rim`: the rim ground, RimGround.ts, its distance from the
  * cliff's edge negative inland) whose feet lie in `box` (half-open, as the chunks tile the plane),
- * on the ground `groundAt` gives, in the lattice's row order: a row of cells a step. */
-export function* plantCulms( rim: RimGroundField, groundAt: ( x: number, z: number ) => number, box: Bounds ): Generator<void, CulmSite[]> {
+ * on the ground `groundAt` gives, in the lattice's row order. */
+export function plantCulms( rim: RimGroundField, groundAt: ( x: number, z: number ) => number, box: Bounds ): CulmSite[] {
 
 	const P = GROVES, cell = P.cell;
 	const stands = ( x: number, z: number ) => inBox( box, x, z ) && ! ( sampleRimGround( rim, x, z ).distance > - P.inset );
@@ -189,7 +189,6 @@ export function* plantCulms( rim: RimGroundField, groundAt: ( x: number, z: numb
 			if ( site !== null ) sites.push( site );
 
 		}
-		yield;
 
 	}
 	return sites;

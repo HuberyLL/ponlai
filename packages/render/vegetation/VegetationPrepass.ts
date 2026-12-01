@@ -60,7 +60,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   the shaded draw's shader build only.
 // - A new alpha-to-coverage vegetation kind registers with `prepass: true` (vegetation/Registry.ts:
 //   main.ts hands the registered roots to `installVegetationPrepass`). The pairs follow the meshes
-//   under the roots, walked before each render (a grown chunk's bamboo: Bamboo.ts), a new mesh on a
+//   under the roots, walked before each render, a new mesh on a
 //   patched material paired with the depth copy's material its neighbours drew with, the copy of a
 //   mesh that left dropped and disposed a few walks later. Anything that finds
 //   vegetation after the first frame reads `userData.vegetation` (this turns `alphaToCoverage` off).
@@ -259,10 +259,9 @@ export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Objec
 		pairs.push( { mesh, material, depth } );
 
 	};
-	// The pairs follow the meshes under the roots (a grown chunk's: its material is its neighbours',
-	// so its copy builds no pipeline), walked before each render: a new mesh is paired, and the copy
-	// of one that left is dropped, disposed as an object a few walks later (three keeps a render
-	// object, and its uniform buffers, per object until then).
+	// The pairs follow the meshes under the roots, walked before each render: a new mesh is
+	// paired, and the copy of one that left is dropped, disposed as an object a few walks later
+	// (three keeps a render object, and its uniform buffers, per object until then).
 	const paired = new Map<THREE.Mesh, Pair>();
 	const retired: { depth: THREE.Mesh; at: number }[] = [];
 	let walks = 0;

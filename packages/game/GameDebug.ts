@@ -9,7 +9,6 @@ import { tickAt } from './sim/clock.ts';
 import { needs } from './sim/registry.ts';
 import type { Agent, Perception, ToolCall } from './sim/agent.ts';
 import { StandInAgent } from './sim/standin.ts';
-import { GROWTH_STEPS } from './sim/types.ts';
 import type { EntityId } from './sim/types.ts';
 import { PLACEHOLDER_DAYS, PLACEHOLDER_NAMES, PLACEHOLDER_SKIES } from './ui/data/record.ts';
 import { LOCALES, locale } from './ui/i18n/i18n.ts';
@@ -21,9 +20,8 @@ import { LOCALES, locale } from './ui/i18n/i18n.ts';
 // save.ts; `saved` says when the game was last saved and whether the app saves it itself), shows
 // one islander's body as the simulation holds it (where it is, the action under way, whether a
 // thought is in flight for it) and sends that body walking to the next click on the island. Its
-// Growth folder bumps the population by an islander (how islanders arrive is not designed yet), so
-// a step of the island's growth can be crossed by hand, and shows the population against the next
-// step. Its Interface folder puts the player's interface (ui/GameUi.ts) into the states the game
+// Islanders folder bumps the population by an islander (how islanders arrive is not designed yet)
+// and shows the population. Its Interface folder puts the player's interface (ui/GameUi.ts) into the states the game
 // does not reach yet: the lists at three times their size, nine placeholder days in the record
 // (entries like any other, so they go into the save: a new game clears them), an agent that hears
 // the player and answers after a thought (HearingAgent), a line said by the islander inspected, and
@@ -105,9 +103,9 @@ export class GameDebug {
 		this.readouts.push( folder.add( f, 'saved' ).disable() );
 		this.readouts.push( folder.add( f, 'status' ).disable() );
 
-		const growth = folder.addFolder( 'Growth' );
-		this.readouts.push( growth.add( f, 'population' ).disable() );
-		growth.add( { add: () => {
+		const islanders = folder.addFolder( 'Islanders' );
+		this.readouts.push( islanders.add( f, 'population' ).disable() );
+		islanders.add( { add: () => {
 
 			game.addIslander();
 			this.reset();
@@ -168,8 +166,7 @@ export class GameDebug {
 		f.paused = sim.paused;
 		const at = this.game.savedAt === null ? 'not since the page loaded' : new Date( this.game.savedAt ).toLocaleTimeString();
 		f.saved = `${ at }${ this.game.keeps ? ', autosave on' : ', autosave off' }`;
-		const next = GROWTH_STEPS[ sim.state.pieces ];
-		f.population = `${ sim.population() } islanders, ${ sim.state.pieces } pieces, next at ${ next ?? '-' }`;
+		f.population = `${ sim.population() } islanders`;
 		const v = sim.state.villagers.find( ( o ) => o.id === f.islander );
 		f.position = v ? `${ v.pos.x.toFixed( 1 ) }, ${ v.pos.z.toFixed( 1 ) }` : '';
 		f.doing = v ? ( v.action ? describeCall( v.action.call ) : v.path ? 'walking' : 'standing' ) : '';

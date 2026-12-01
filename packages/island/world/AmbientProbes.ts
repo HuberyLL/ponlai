@@ -64,10 +64,9 @@
 //   Primary reach plus a hit's reach (30 m) stays inside the chunk's 32 m window, so everything is
 //   a function of the window. The floor's height depends on the coast up to LAND_REACH (24 m) from
 //   it, so the rays read it only within 9 m of a probe (the reaches under the water; a ray above
-//   the water ends at its surface): every read of the land lies within 34 m of the chunk, the
-//   dirty rule's bound (tools/island/verify-world-chunks.mjs D4, D5: with the floor read to 20 m, land
-//   placed 35 m out changed coastal chunks). The march starts from a fixed CEILING, so where its
-//   samples fall is the same whatever the groves round the chunk.
+//   the water ends at its surface): every read of the land lies within 34 m of the chunk. The
+//   march starts from a fixed CEILING, so where its samples fall is the same whatever the groves
+//   round the chunk.
 // - The groves are a participating medium over the land (Beer-Lambert), on a world-anchored 1 m grid:
 //   from the ground to the culms' mean height, culms as vertical cylinders (their density and
 //   diameter from GROVES and `groveAt` at the cell: extinction n D sin theta), and from where the
@@ -689,11 +688,11 @@ export function openSeaProbe( level: number ): Float32Array {
 // ------------------------------------------------------------------ the merge
 
 /** The chunks' probes merged into one lattice over the box of the chunks that baked them
- * (ChunkMerge.ts, in its steps: a yield per chunk of the box). Each chunk's rows are copied into
+ * (ChunkMerge.ts). Each chunk's rows are copied into
  * its square, a square without probes (no chunk there, or one without land near) takes the open
  * sea's, and the open sea's probe per level follows the lattice. A function of the chunks' set,
  * whatever order they come in. */
-export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient: Float32Array }[] ): Generator<void, AmbientLattice> {
+export function mergeProbes( chunks: readonly { ci: number; cj: number; ambient: Float32Array }[] ): AmbientLattice {
 
 	const baked = chunks.filter( ( c ) => c.ambient.length > 0 );
 	const sea = Array.from( { length: LEVELS }, ( _, j ) => openSeaProbe( j ) );
@@ -704,7 +703,6 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
 	const probes = new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE );
 	sea.forEach( ( probe, j ) => probes.set( probe, ( nx * ny * nz + j ) * PROBE_STRIDE ) );
 	const byKey = new Map( baked.map( ( c ) => [ ( c.cj - cj0 ) * wide + c.ci - ci0, c.ambient ] ) );
-	yield;
 	const row = COLUMNS * PROBE_STRIDE;
 	for ( let cz = 0; cz < deep; cz ++ ) for ( let cx = 0; cx < wide; cx ++ ) {
 
@@ -716,10 +714,9 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
 			else for ( let i = 0; i < COLUMNS; i ++ ) probes.set( sea[ j ], o + i * PROBE_STRIDE );
 
 		}
-		yield;
 
 	}
-	yield* fillInvalid( probes, nx, ny, nz );
+	fillInvalid( probes, nx, ny, nz );
 	// the probe ( 0, 0, 0 )'s column is the box's first chunk's first (none: an empty box at 0)
 	const side = COLUMNS * SPACING;
 	return {
@@ -733,13 +730,13 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
  * lookup reads the probes of its cell, which a relocation leaves at most a cell into the solid. */
 export const FILL_PASSES = 3;
 
-// The invalid probes' fill (a yield per slice of the box): FILL_PASSES passes of a dilation, in
+// The invalid probes' fill: FILL_PASSES passes of a dilation, in
 // which an invalid probe not yet filled takes the mean of its six neighbours that are valid or were
 // filled in an earlier pass (summed in a fixed order, in doubles), so a pass never reads its own
 // writes and the result is a function of the lattice alone. Valid probes are left as they are; a
 // filled one keeps `valid` 0 and no offset, so the debug view still shows where the bake found a
 // solid, and one deeper than the passes reach stays zero.
-function* fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): Generator<void> {
+function fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): void {
 
 	const VALID = 255, COEFFICIENTS = PROBE_STRIDE - 4;
 	const pass = new Uint8Array( nx * ny * nz );
@@ -771,7 +768,6 @@ function* fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number 
 				pass[ p ] = t;
 
 			}
-			yield;
 
 		}
 

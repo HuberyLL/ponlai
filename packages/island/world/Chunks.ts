@@ -1,7 +1,6 @@
 // The world generated one chunk at a time, as pure functions of the land.
 //
-// The world generated one chunk at a time: pure functions of the
-// land, callable from a worker or from plain node (no `self`, no three, no DOM).
+// The functions run in a worker or in plain node (no `self`, no three, no DOM).
 //
 // - The grid: chunk ( ci, cj ) is the square [ S ci, S ci + S ) x [ S cj, S cj + S ) on the world's
 //   axes, S = 16 m (the sea floor's tile, SEABED_TILE). A chunk exists when land lies within
@@ -9,11 +8,10 @@
 //   and nothing else is there.
 // - The land field (`landField`): the footprint's pipeline (the land lattice's signed distance
 //   interpolated into a 0.08 m mask, its exact distance transform, corners rounded by a close and
-//   an open, clamped to +-LAND_REACH), once per land version over the land's box and R + 2 m round
-//   it. Its cells lie on a world lattice (cell ( i, j ) centred on ( ( i + 0.5 ) 0.08, ( j + 0.5 )
-//   0.08 )) and every stage is exact (integer squared distances), so a cell's value depends only on
-//   the land near it, never on the box: a land version that differs only elsewhere gives the same
-//   bits there. Beyond the box the distance is +LAND_REACH, which is what it would be.
+//   an open, clamped to +-LAND_REACH), once over the land's box and R + 2 m round it. Its cells lie
+//   on a world lattice (cell ( i, j ) centred on ( ( i + 0.5 ) 0.08, ( j + 0.5 ) 0.08 )) and every
+//   stage is exact (integer squared distances), so a cell's value depends only on the land near it,
+//   never on the box. Beyond the box the distance is +LAND_REACH, which is what it would be.
 // - A chunk's job receives its window of the field (`landWindow`): the chunk and R = 32 m round it,
 //   1000 x 1000 cells. Its footprint (`windowFootprint`) samples the window by world lattice index,
 //   so two chunks reading the same point get the same bits whatever their windows' origins (a
@@ -26,20 +24,7 @@
 //   content below. Ownership: island quads by their edge's base lattice column (SurfaceNets.ts),
 //   stones by their centre, anchors by their jittered point, lip segments by their piece's start, texels (rim ground, shore, walk) by their centre;
 //   the floor tile's lattice points are shared on the borders, computed alike by both tiles.
-//   A chunk the land covers (SeabedTile.ts `underLand`) draws no tile, but carries the floor it
-//   would have (`floorUnder`, without the contact shade): a tile of the version before rises to it
-//   as the piece that covers it nears (SeabedRise.ts).
-// - `dirtyChunks( before, after )`: the chunks whose window meets the land cells that changed,
-//   grown by 2 m (the raster): `windowCells`, the one range of land cells a chunk reads, which the
-//   cache key's growth steps test too (chunkWorker.ts), so a chunk whose key stays is a chunk this
-//   rule keeps. The corner rounding (`roundCorners( 0.9, 1.4 )`) moves a field
-//   value by up to 4.6 m, so a value reads the land within min( |d|, LAND_REACH ) + 4.6 m (and the
-//   0.35 m lattice): more than those 2 m, covered by R's slack, since the kinds the chunks share
-//   read their window no farther than about 31 m from the chunk. Every other chunk keeps its data,
-//   bit for bit (tools/island/verify-world-chunks.mjs, D4 and D5): the content a chunk keeps reads the
-//   land within its window, and its distances there change only where land near them changed.
-//   The test is the changed cells, not the cells whose clamped distance differs: that would stack
-//   LAND_REACH on the window.
+//   A chunk the land covers (SeabedTile.ts `underLand`) draws no tile.
 // - Samplers that need only the island's side (the shore's sea-level section, the rim lattice)
 //   take it from the footprint away from the coast (WorldShapes `solidSide`, exact there) and
 //   sample the SDF only near it: the bits are the same, at a fraction of the cost.
@@ -65,41 +50,35 @@
 //   for the contact shade (S6). A new kind of content gets its stage function, used by both.
 //   The ambient light's probes (AmbientProbes.ts) are the exception: their rays read the window
 //   to 30 m from the chunk, where a block's larger window holds cliff scars a chunk's lacks, so a
-//   block's probes would differ from the chunk's near its edge; D4 and D5 cover them by the hash.
+//   block's probes would differ from the chunk's near its edge; D1 and D2 cover them by the hash.
 //
 // Rules for changing what a chunk builds:
 // - Everything a chunk emits is a function of its window: read the land through the window's
 //   footprint and the island through the window's SDF, never `layoutBounds()`, a global count or
 //   the whole coast. A per-box function must not keep state across calls that changes its values
 //   (CliffWall's exposure did, Cliff.ts).
-// - Whatever reads far from the chunk must not reach anything the chunk keeps. Three kinds read
-//   far in principle, beyond what the dirty rule's 34 m covers:
+// - Whatever reads far from the chunk reads the window, never past it: beyond its edge the window
+//   continues its edge, so the read stays deterministic. Three kinds read far:
 //   - the stones round the chunk (the chunk and CONTACT_STONES round it) are decided by the
 //     window's footprint, floor and island within STONES_READ (19.5 m) of that box, by
 //     construction (Stones.ts: every chain behind a stone is bounded), so within 31.5 m of the
-//     chunk, inside the window and the dirty rule's 34 m. What those values read reaches farther:
-//     the cliff at a point reads 25 m of the land field (its scars are seeded within the window, so
-//     near the window's edge the island can lack one the whole land has; the stones' tests see only
-//     its first tier, about 20 m of land) and the floor's distance up to 29 m of land, so a piece
-//     more than 34 m away could still move a stone round the chunk;
+//     chunk, inside the window. What those values read reaches farther: the cliff at a point reads
+//     25 m of the land field (its scars are seeded within the window, so near the window's edge
+//     the island can lack one the whole land has; the stones' tests see only its first tier, about
+//     20 m of land) and the floor's distance up to 29 m of land;
 //   - the contact stones (the chunk and CONTACT_STONES round it) shade the island and the floor
 //     the chunk keeps with what those stones read;
 //   - the shore takes its distance over a sea-level section SHORE_PAD (26 m) round the chunk, to
 //     LAND_REACH (24 m) from its coast, and that coast is the wall's, which reads 25 m of land.
-//   Such reads stay deterministic (the window's edge continued). D4 measures that no kept bit
-//   changes outside the dirty set as the land grows (none in seeds 1 - 2 over 12 steps; the
-//   farthest changed chunk lay 26 m from the changed land), and D5 places land just beyond the
-//   bound on purpose (none changed). In the review's probes coastal land stopped mattering beyond
-//   about 18 m.
 // - Data on a chunk border is bit-identical in both chunks: lattices are world-anchored, the cliff's
 //   scars are cut in a canonical order (Cliff.ts), the curvature comes from the apron
 //   (SurfaceNets.ts), and a chunk's own triangles never go through `computeVertexNormals` (the lint
 //   rule `ponlai/chunk-normals`): normals from one chunk's triangles alone differ on its border.
 // - ChunkData carries the same fields in every chunk (an empty mesh keeps all its attributes), and
-//   `hash` covers every buffer, so an unchanged chunk is recognised by its hash.
+//   `hash` covers every buffer, so the checks compare chunks by it.
 
 import { Field2D, roundCorners } from './Field2D.ts';
-import { GROWTH, type LandLattice, type Window } from './IslandGrowth.ts';
+import { LAND, type LandLattice } from './LandLattice.ts';
 import {
 	cliffSharpCells, islandColumnRange, islandSurfaceHeight, landBounds, makeIslandSDF, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, LAND_REACH,
 	type Footprint,
@@ -109,7 +88,7 @@ import { surfaceNets } from './SurfaceNets.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
 import { floorAt, SHELF_CEILING } from './Bathymetry.ts';
-import { buildFloorTile, nearLandCells, tileIndices, underLand, FAR_HALF, SEABED_TILE, TILE_SIDE, type FloorShape } from './SeabedTile.ts';
+import { buildFloorTile, nearLandCells, tileIndices, underLand, FAR_HALF, SEABED_TILE, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
 import { groveSky } from './BambooGroves.ts';
@@ -167,85 +146,17 @@ export function chunkKeys( land: LandLattice ): string[] {
 
 }
 
-/** The land lattice's cells (IslandGrowth.ts) whose square, grown by 2 m (the raster), meets
- * chunk ( ci, cj )'s window [ S c - R, S c + S + R ): what the chunk reads of the land. The dirty
- * rule and the cache key's growth steps (chunkWorker.ts) both test this one range. */
-export function windowCells( ci: number, cj: number ): Window {
-
-	// cell i's grown square [ X0 + i cell - 2, X0 + ( i + 1 ) cell + 2 ) meets the window when
-	// q <= i < p (every term a multiple of the cell, so exact)
-	const N = Math.round( 2 * GROWTH.half / GROWTH.cell ), X0 = - GROWTH.half, cell = GROWTH.cell, grown = 2;
-	const q = ( c: number ) => Math.max( 0, ( c * S - R - grown - X0 ) / cell );
-	const p = ( c: number ) => Math.min( N, ( c * S + S + R + grown - X0 ) / cell );
-	return { i0: q( ci ), j0: q( cj ), i1: p( ci ), j1: p( cj ) };
-
-}
-
-/** Which cells of a bit set over a window of the land lattice are set (the bits row by row over the
- * window, as LandLattice's words over the whole lattice and a piece's over its own), counted by
- * window in O( 1 ): a summed-area table. */
-export class CellCount {
-
-	private readonly w: Window;
-	private readonly nx: number;
-	private readonly sum: Int32Array;
-
-	constructor( w: Window, bits: Uint32Array ) {
-
-		// (a piece that added no cell has an empty window)
-		const nx = Math.max( 0, w.i1 - w.i0 ), nz = Math.max( 0, w.j1 - w.j0 ), sum = new Int32Array( ( nx + 1 ) * ( nz + 1 ) );
-		this.w = w; this.nx = nx; this.sum = sum;
-		for ( let j = 0; j < nz; j ++ ) {
-
-			let row = 0;
-			for ( let i = 0; i < nx; i ++ ) {
-
-				const b = j * nx + i;
-				row += ( bits[ b >>> 5 ] >>> ( b & 31 ) ) & 1;
-				sum[ ( j + 1 ) * ( nx + 1 ) + i + 1 ] = sum[ j * ( nx + 1 ) + i + 1 ] + row;
-
-			}
-
-		}
-
-	}
-
-	/** Whether any cell of `q` is set. */
-	any( q: Window ): boolean {
-
-		const { w, nx } = this;
-		const i0 = Math.max( q.i0, w.i0 ) - w.i0, i1 = Math.min( q.i1, w.i1 ) - w.i0;
-		const j0 = Math.max( q.j0, w.j0 ) - w.j0, j1 = Math.min( q.j1, w.j1 ) - w.j0;
-		if ( i0 >= i1 || j0 >= j1 ) return false;
-		const at = ( i: number, j: number ) => this.sum[ j * ( nx + 1 ) + i ];
-		return at( i1, j1 ) - at( i0, j1 ) - at( i1, j0 ) + at( i0, j0 ) > 0;
-
-	}
-
-}
-
-/** The keys of the chunks that exist on `after` and whose window meets a land cell that differs
- * between the two lands, grown by 2 m (`windowCells`), in rows. */
-export function dirtyChunks( before: LandLattice, after: LandLattice ): string[] {
-
-	const N = Math.round( 2 * GROWTH.half / GROWTH.cell ), changed = new Uint32Array( after.words.length );
-	for ( let w = 0; w < changed.length; w ++ ) changed[ w ] = after.words[ w ] ^ before.words[ w ];
-	const cells = new CellCount( { i0: 0, j0: 0, i1: N, j1: N }, changed );
-	return chunkKeys( after ).filter( ( key ) => cells.any( windowCells( ...parseChunkKey( key ) ) ) );
-
-}
-
 // ------------------------------------------------------------------ the land field
 
 /** The land's signed distance (m, negative inside, clamped to +-LAND_REACH) on the world's 0.08 m
  * lattice: cells [ i0, i0 + nx ) x [ j0, j0 + nz ), row by row. */
 export interface LandField { i0: number; j0: number; nx: number; nz: number; data: Float32Array }
 
-/** The land field over `box` (by default the land's box and R + 2 m round it), once per land
- * version: the app's footprint pipeline (WorldShapes.buildFootprint) on the world lattice. */
+/** The land field over `box` (by default the land's box and R + 2 m round it), once per land:
+ * the app's footprint pipeline (WorldShapes.buildFootprint) on the world lattice. */
 export function landField( land: LandLattice, box: Bounds = grow( landBounds( land ), R + 2 ) ): LandField {
 
-	const N = Math.round( 2 * GROWTH.half / GROWTH.cell ), H = GROWTH.half;
+	const N = Math.round( 2 * LAND.half / LAND.cell ), H = LAND.half;
 	const coarse = land.signedDistance( { i0: 0, j0: 0, i1: N, j1: N } );
 	const i0 = Math.floor( box.x0 / LAND_CELL ), j0 = Math.floor( box.z0 / LAND_CELL );
 	const nx = Math.ceil( box.x1 / LAND_CELL ) - i0, nz = Math.ceil( box.z1 / LAND_CELL ) - j0;
@@ -331,17 +242,12 @@ export interface ChunkFloor { height: Float32Array; normal: Float32Array; ao: Fl
 
 export interface ChunkData {
 	key: string; ci: number; cj: number;
-	// the land version it was built for
-	land: number;
 	// the island's owned quads, every attribute (null: no land within ISLAND_NEAR)
 	island: MeshData | null;
 	// the stones whose centres lie in the chunk, and their meshes merged in that order
 	stones: { rocks: Rock[]; mesh: MeshData };
 	// the floor's near tile (null: the land covers the chunk and 2 m round it)
 	floor: ChunkFloor | null;
-	// where the land covers it (`floor` null), the floor that tile would have (no contact shade):
-	// the shoal a tile of the version before rises to (SeabedRise.ts), never drawn
-	floorUnder: FloorShape | null;
 	// VEGETATION_STRIDE per owned turf anchor
 	anchors: Float32Array;
 	// the lip's owned pieces, each with its crossing samples (the meadow's edge records)
@@ -371,8 +277,6 @@ export interface ChunkData {
 }
 
 export interface ChunkOptions {
-	// the land version stamped on the data
-	version?: number;
 	// the cross-object contact shade (island, stones, floor); off only for CPU comparisons
 	contactOcclusion?: boolean;
 	// the bamboo's canopy in the island's and the meadow's sky visibility (`underCanopy`, the
@@ -536,7 +440,7 @@ export function chunkBlock( window: LandField, ci: number, cj: number, span: num
  * (read only round the chunk, for the floor tile's cover test). */
 export function buildChunk( window: LandField, land: LandLattice, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
 
-	const { version = 0, contactOcclusion = true, canopyShadow = false } = options;
+	const { contactOcclusion = true, canopyShadow = false } = options;
 	const timings: Record<string, number> = {};
 	// eslint-disable-next-line ponlai/scene-clock -- the build's timings, a readout
 	const t0 = performance.now();
@@ -573,15 +477,12 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	mark( 'rocks' );
 
 	// --- the sea floor's near tile, shaded by the island and the stones
-	let floor: ChunkFloor | null = null, floorUnder: FloorShape | null = null, floorPositions: Float32Array | null = null;
-	// (a covered tile without the contact shade: only its shape and beds are kept)
-	const covered = underLand( land, ci, cj );
-	const tile = buildFloorTile( ci, cj, fp, contactOcclusion && ! covered ? [ islandSolid, ...rockBounds ] : [] );
-	const height = new Float32Array( TILE_SIDE * TILE_SIDE );
-	for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
-	if ( covered ) floorUnder = { height, normal: tile.normals, bed: tile.bed };
-	else {
+	let floor: ChunkFloor | null = null, floorPositions: Float32Array | null = null;
+	if ( ! underLand( land, ci, cj ) ) {
 
+		const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds ] : [] );
+		const height = new Float32Array( TILE_SIDE * TILE_SIDE );
+		for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
 		floor = { height, normal: tile.normals, ao: tile.ao, bed: tile.bed };
 		floorPositions = tile.positions;
 
@@ -633,8 +534,8 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	};
 
 	const data: ChunkData = {
-		key: chunkKey( ci, cj ), ci, cj, land: version,
-		island: islandMesh, stones, floor, floorUnder, anchors, lip, rimGround, shore, walk, ambient,
+		key: chunkKey( ci, cj ), ci, cj,
+		island: islandMesh, stones, floor, anchors, lip, rimGround, shore, walk, ambient,
 		casters: casterBox( islandMesh, stones.mesh ),
 		casterColumns: casterColumns( islandPositions ), refracted, ground: groundGrid( islandPositions ),
 		hash: '', timings,
@@ -847,13 +748,13 @@ class Hasher {
 
 }
 
-/** The hash of a chunk's content: every field but `key`, `land`, `hash` and `timings`, by value
+/** The hash of a chunk's content: every field but `key`, `hash` and `timings`, by value
  * (typed arrays by their bytes), keys in sorted order. */
 export function hashChunk( data: ChunkData ): string {
 
 	const h = new Hasher();
-	const { key, land, hash, timings, ...content } = data;
-	void key; void land; void hash; void timings;
+	const { key, hash, timings, ...content } = data;
+	void key; void hash; void timings;
 	h.value( content );
 	return h.digest();
 

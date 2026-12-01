@@ -2,7 +2,7 @@ import { settingsFor, type SettingName, type SettingsQuery, type SettingsTable }
 
 // The island's URL options, and the reader the island's modules take them by.
 //
-// The island's own URL options (the world, its growth, the islanders), declared as the render
+// The island's own URL options (the world, the islanders), declared as the render
 // pipeline declares its own (render/Settings.ts, which holds the rules of every table): the app
 // merges the layers' tables (app/AppSettings.ts) and installs the URL's options before anything
 // reads them. `settings` here is the app's one installed reader, typed for the render pipeline's names and the
@@ -14,10 +14,8 @@ export const ISLAND_SETTINGS = {
 	cameraInput: { type: 'choice', default: 'on', values: [ 'on', 'off', '' ], about: '`off`: the hand does not move the island camera; named bare, as `on`' },
 	// the island
 	seed: { type: 'integer', default: '1', about: 'the world\'s seed' },
-	grow: { type: 'integer', default: 'the save\'s pieces in the game, 0 under `review`', range: [ 0, Infinity ], about: 'growth steps after the starting island (up to `GROWTH.maxSteps`)' },
 	worldCache: { type: 'choice', default: 'on', values: [ 'on', 'off', '0', '' ], about: '`off` or `0`: generates every chunk instead of reading the browser\'s cache' },
 	bamboo: { type: 'list', default: 'the default groves', about: 'another look of the bamboo: `cover,height`' },
-	approach: { type: 'number', default: '0', range: [ 0, 1 ], about: 'the progress toward the next piece, its shoal put on at once' },
 	// quality, anti-aliasing and the frame
 	terrainHex: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: the cliff\'s plain triplanar tiling' },
 	// debug

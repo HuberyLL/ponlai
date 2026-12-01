@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { hash3i, mulberry32, type Rng } from '../util/noise.ts';
-import { Growing, boundsSteps, float32Steps, runSteps } from '../util/Steps.ts';
+import { Growing, float32Of, runSteps, boundsSteps } from '../util/Steps.ts';
 
 // What every tree's mesh is built from: tubes for the wood and clumps of leaf cards.
 //
@@ -36,8 +36,7 @@ export const UP = new THREE.Vector3( 0, 1, 0 );
  * twice, as a tube's seam has for its uv) sharing theirs. The attributes named in `interleave`
  * share one interleaved buffer: WebGPU binds at most eight vertex buffers to a pipeline, and the
  * branch's four (BRANCH_ATTRIBUTES) would take a leaf card's mesh past it. Its values grow a block
- * at a time and its geometry is made in steps (`geometrySteps`, for the growth's idle time:
- * Steps.ts), the same bits as three's one-shot calls (`geometry` runs the steps to the end). */
+ * at a time (Steps.ts `Growing`). */
 export class MeshBuilder {
 
 	readonly positions = new Growing();
@@ -73,19 +72,13 @@ export class MeshBuilder {
 
 	}
 
+	/** The geometry: what three's Float32BufferAttribute, Uint32BufferAttribute,
+	 * computeVertexNormals, computeBoundingBox and computeBoundingSphere make. */
 	geometry( name: string ): THREE.BufferGeometry {
 
-		return runSteps( this.geometrySteps( name ) );
-
-	}
-
-	/** The geometry in steps of a few tenths of a millisecond: what three's Float32BufferAttribute,
-	 * Uint32BufferAttribute, computeVertexNormals, computeBoundingBox and computeBoundingSphere make. */
-	* geometrySteps( name: string ): Generator<void, THREE.BufferGeometry> {
-
 		const g = new THREE.BufferGeometry();
-		g.setAttribute( 'position', new THREE.BufferAttribute( yield* float32Steps( this.positions ), 3 ) );
-		for ( const [ key, { size, values } ] of this.data ) if ( ! this.interleave.includes( key ) ) g.setAttribute( key, new THREE.BufferAttribute( yield* float32Steps( values ), size ) );
+		g.setAttribute( 'position', new THREE.BufferAttribute( float32Of( this.positions ), 3 ) );
+		for ( const [ key, { size, values } ] of this.data ) if ( ! this.interleave.includes( key ) ) g.setAttribute( key, new THREE.BufferAttribute( float32Of( values ), size ) );
 		if ( this.interleave.length > 0 ) {
 
 			const parts = this.interleave.map( ( key ) => ( { key, ...this.data.get( key )! } ) );
@@ -95,12 +88,7 @@ export class MeshBuilder {
 			const buffer = new THREE.InterleavedBuffer( array, stride );
 			for ( const { key, size, values } of parts ) {
 
-				for ( let v0 = 0; v0 < this.count; v0 += STEP ) {
-
-					for ( let v = v0, end = Math.min( v0 + STEP, this.count ); v < end; v ++ ) for ( let k = 0; k < size; k ++ ) array[ v * stride + offset + k ] = values.get( v * size + k );
-					yield;
-
-				}
+				for ( let v = 0; v < this.count; v ++ ) for ( let k = 0; k < size; k ++ ) array[ v * stride + offset + k ] = values.get( v * size + k );
 				g.setAttribute( key, new THREE.InterleavedBufferAttribute( buffer, size, offset ) );
 				offset += size;
 
@@ -108,16 +96,11 @@ export class MeshBuilder {
 
 		}
 		const index = new Uint32Array( this.indices.length );
-		for ( let k = 0; k < index.length; k += STEP * 4 ) {
-
-			for ( let i = k, end = Math.min( k + STEP * 4, index.length ); i < end; i ++ ) index[ i ] = this.indices.get( i );
-			yield;
-
-		}
+		for ( let i = 0; i < index.length; i ++ ) index[ i ] = this.indices.get( i );
 		g.setIndex( new THREE.BufferAttribute( index, 1 ) );
 		if ( ! this.data.has( 'normal' ) ) {
 
-			yield* normalSteps( g );
+			vertexNormals( g );
 			const n = g.getAttribute( 'normal' ) as THREE.BufferAttribute;
 			const a = new THREE.Vector3(), b = new THREE.Vector3();
 			for ( let k = 0; k < this.seams.length; k += 2 ) {
@@ -126,12 +109,11 @@ export class MeshBuilder {
 				a.fromBufferAttribute( n, i ).add( b.fromBufferAttribute( n, j ) ).normalize();
 				n.setXYZ( i, a.x, a.y, a.z );
 				n.setXYZ( j, a.x, a.y, a.z );
-				if ( k % ( STEP * 2 ) === 0 ) yield;
 
 			}
 
 		}
-		yield* boundsSteps( g );
+		runSteps( boundsSteps( g ) );
 		g.name = name;
 		return g;
 
@@ -139,54 +121,41 @@ export class MeshBuilder {
 
 }
 
-// vertices (or triangles) a step
-const STEP = 1 << 10;
 const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pC = new THREE.Vector3();
 const _nA = new THREE.Vector3(), _nB = new THREE.Vector3(), _nC = new THREE.Vector3();
 const _cb = new THREE.Vector3(), _ab = new THREE.Vector3();
 
-// An indexed geometry's vertex normals in steps: three r187's computeVertexNormals (its face
-// normals summed per vertex in the triangles' order, then normalised), the same operations in the
-// same order.
-function* normalSteps( g: THREE.BufferGeometry ): Generator<void, void> {
+// An indexed geometry's vertex normals: three r187's computeVertexNormals (its face normals summed
+// per vertex in the triangles' order, then normalised), the same operations in the same order.
+function vertexNormals( g: THREE.BufferGeometry ): void {
 
 	const position = g.getAttribute( 'position' ) as THREE.BufferAttribute, index = g.getIndex()!;
 	const normal = new THREE.BufferAttribute( new Float32Array( position.count * 3 ), 3 );
 	g.setAttribute( 'normal', normal );
-	for ( let i0 = 0; i0 < index.count; i0 += STEP * 3 ) {
+	for ( let i = 0; i < index.count; i += 3 ) {
 
-		for ( let i = i0, end = Math.min( i0 + STEP * 3, index.count ); i < end; i += 3 ) {
-
-			const vA = index.getX( i ), vB = index.getX( i + 1 ), vC = index.getX( i + 2 );
-			_pA.fromBufferAttribute( position, vA );
-			_pB.fromBufferAttribute( position, vB );
-			_pC.fromBufferAttribute( position, vC );
-			_cb.subVectors( _pC, _pB );
-			_ab.subVectors( _pA, _pB );
-			_cb.cross( _ab );
-			_nA.fromBufferAttribute( normal, vA );
-			_nB.fromBufferAttribute( normal, vB );
-			_nC.fromBufferAttribute( normal, vC );
-			_nA.add( _cb );
-			_nB.add( _cb );
-			_nC.add( _cb );
-			normal.setXYZ( vA, _nA.x, _nA.y, _nA.z );
-			normal.setXYZ( vB, _nB.x, _nB.y, _nB.z );
-			normal.setXYZ( vC, _nC.x, _nC.y, _nC.z );
-
-		}
-		yield;
+		const vA = index.getX( i ), vB = index.getX( i + 1 ), vC = index.getX( i + 2 );
+		_pA.fromBufferAttribute( position, vA );
+		_pB.fromBufferAttribute( position, vB );
+		_pC.fromBufferAttribute( position, vC );
+		_cb.subVectors( _pC, _pB );
+		_ab.subVectors( _pA, _pB );
+		_cb.cross( _ab );
+		_nA.fromBufferAttribute( normal, vA );
+		_nB.fromBufferAttribute( normal, vB );
+		_nC.fromBufferAttribute( normal, vC );
+		_nA.add( _cb );
+		_nB.add( _cb );
+		_nC.add( _cb );
+		normal.setXYZ( vA, _nA.x, _nA.y, _nA.z );
+		normal.setXYZ( vB, _nB.x, _nB.y, _nB.z );
+		normal.setXYZ( vC, _nC.x, _nC.y, _nC.z );
 
 	}
-	for ( let v0 = 0; v0 < normal.count; v0 += STEP ) {
+	for ( let v = 0; v < normal.count; v ++ ) {
 
-		for ( let v = v0, end = Math.min( v0 + STEP, normal.count ); v < end; v ++ ) {
-
-			_nA.fromBufferAttribute( normal, v ).normalize();
-			normal.setXYZ( v, _nA.x, _nA.y, _nA.z );
-
-		}
-		yield;
+		_nA.fromBufferAttribute( normal, v ).normalize();
+		normal.setXYZ( v, _nA.x, _nA.y, _nA.z );
 
 	}
 

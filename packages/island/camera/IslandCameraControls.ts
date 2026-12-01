@@ -41,7 +41,7 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // At rest, `advance` does exactly what three's OrbitControls did at rest (spherical coordinates
 // from the camera's offset, the same clamps, the same arithmetic), so a still camera holds the very
 // position it did and paused captures frame exactly as before. The pivot is held over the land and
-// its ring of shallows, softly (`setIsland`, again whenever the land grows), the distance and tilt
+// its ring of shallows, softly (`setIsland`), the distance and tilt
 // to their limits, and the camera kept above the ground.
 //
 // Rules and their reasons:
@@ -67,8 +67,8 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   `InputTransport` does with its `RESAMPLE_LATENCY`): read at its newest sample, a 125 Hz mouse
 //   moved the view unevenly from one frame to the next.
 // - The limits constrain input only: the pivot over the land's convex hull grown by the shelf's
-//   reach, 14 m (the land and its ring of shallows, which the island view frames; recomputed when
-//   the land grows: `setIsland`), past which a pull goes on against a resistance that grows with
+//   reach, 14 m (the land and its ring of shallows, which the island view frames: `setIsland`),
+//   past which a pull goes on against a resistance that grows with
 //   the distance, at most 10 m farther (`held`), and springs back with a 0.12 s time constant once let
 //   go, so the edge reads as a give rather than a wall; the farthest zoom 70 m whatever the land's
 //   size (at 1440p the meadow's blades still cover a pixel there: the hand pans to the rest of a
@@ -319,9 +319,8 @@ export class IslandCameraControls {
 	private stretched = false;
 
 	/** Takes the ground the camera grabs from the grids of the island's chunks (ChunkDerived.ts),
-	 * and the land's convex hull the pivot's bounds grow from (IslandFraming.landOutline); again
-	 * when the land grows. The farthest zoom is `farthest`, whatever the land's size: the hand pans
-	 * to the rest. */
+	 * and the land's convex hull the pivot's bounds grow from (IslandFraming.landOutline). The
+	 * farthest zoom is `farthest`, whatever the land's size: the hand pans to the rest. */
 	setIsland( grids: readonly GroundGrid[], outline: readonly number[] ): void {
 
 		this.ground.fromGrids( grids );
@@ -606,8 +605,7 @@ export class IslandCameraControls {
 		}
 		// (OrbitControls also clamps the target's length about its cursor, which with its default
 		// limits changes nothing but the last bit: dividing by the length and multiplying back
-		// stepped the island view's pivot at the fourth growth step between two values on
-		// alternate frames, so a paused page never settled. It is left out.)
+		// stepped the island view's pivot on one land between two values on alternate frames, so a paused page never settled. It is left out.)
 		s.radius = Math.max( this.minDistance, Math.min( this.maxDistance, s.radius ) );
 		this.place();
 		// the fov at the new distance, before the points below are kept under the pointer: their

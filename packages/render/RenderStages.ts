@@ -323,8 +323,8 @@ export function setUpRenderer( render: RenderParts ) {
 	// the three.js internals of the renderer the app uses beyond its public interface: a three.js
 	// without one stops the app here, naming it (three/Internals.ts)
 	checkRenderer( renderer );
-	// a new render object's texture bindings start at their node's current texture, so a texture the
-	// growth replaced and disposed is not uploaded again (three/ThreePatches.ts)
+	// a new render object's texture bindings start at their node's current texture, so a texture
+	// replaced and disposed is not uploaded again (three/ThreePatches.ts)
 	installBindingPatches( renderer );
 	// three submits every pass on its own; the frame reaches the GPU in a few submits instead
 	// (SubmitBatch.ts: a submit per pass kept Chrome's GPU process from presenting the page on time)
@@ -904,7 +904,7 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	// diffuse (lighting/AmbientSample.ts: installed before any of them builds), and their debug view
 	// (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground folder), built on first
 	// show.
-	const ambient = new AmbientVolume( renderer, ambientData );
+	const ambient = new AmbientVolume( ambientData );
 	render.ambient = ambient;
 	installAmbientVolume( ambient );
 	const ambientRelight = new AmbientRelight( { renderer, volume: ambient, shared, sky: ambientSky, weights: () => sky.environmentWeights(), cloud: ( position ) => sky.keyDirectVisibility( position ), seaCloud: ( position ) => sky.cloudVisibility( position ), keyHeight: () => liftedKeyHeight( sky.keyLift, sky.keyDir, sky.keyIsMoon ), dayWindows: sky.dayWindows, grade: render.ambientGrade.tables, sunElevation: () => sky.elevation, rising: () => sky.rising, clouded: () => cloudedShare( weather.skyMix ), overcast: () => weather.skyMix[ 3 ] ?? 0, moon: () => ( { elevation: sky.moonElevation, skyShare: sky.moonSkyShare } ) } );
@@ -935,7 +935,7 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
  * box and the rain's collision bake read the same registry (`vegetationCasters`,
  * `bakeRainCollision`), which the scene calls where its own order has them.
  */
-export function placeVegetation<L>( render: RenderParts, vegetation: Vegetation<L>, { ground }: { ground: THREE.Object3D[] } ) {
+export function placeVegetation( render: RenderParts, vegetation: Vegetation, { ground }: { ground: THREE.Object3D[] } ) {
 
 	const { scene } = render;
 	// (a registry without kinds, a scene with no plants, has no roots to add)
@@ -956,7 +956,7 @@ export function placeVegetation<L>( render: RenderParts, vegetation: Vegetation<
 
 /** The box of everything that casts into the sun's map, into `box`: the meshes that cast a shadow
  * under `ground` and under the roots of the kinds registered as casters. */
-export function vegetationCasters<L>( vegetation: Vegetation<L>, { ground, box }: { ground: THREE.Object3D[]; box: THREE.Box3 } ): THREE.Box3 {
+export function vegetationCasters( vegetation: Vegetation, { ground, box }: { ground: THREE.Object3D[]; box: THREE.Box3 } ): THREE.Box3 {
 
 	box.makeEmpty();
 	for ( const root of [ ...ground, ...vegetation.roots( ( kind ) => kind.sunCaster ) ] ) {
@@ -971,7 +971,7 @@ export function vegetationCasters<L>( vegetation: Vegetation<L>, { ground, box }
 
 /** Bakes the rain's collision map over `area`: drops stop on the first surface they meet, `ground`
  * and the kinds registered for the bake. */
-export function bakeRainCollision<L>( render: RenderParts, vegetation: Vegetation<L>, { ground, area }: { ground: THREE.Object3D[]; area: Bounds } ) {
+export function bakeRainCollision( render: RenderParts, vegetation: Vegetation, { ground, area }: { ground: THREE.Object3D[]; area: Bounds } ) {
 
 	const { renderer } = render;
 	render.rain!.collision.setArea( area );

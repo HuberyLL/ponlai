@@ -3,7 +3,7 @@ import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
-import { GROWTH } from './IslandGrowth.ts';
+import { LAND } from './LandLattice.ts';
 import { FAR_HALF } from './SeabedTile.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { CasterColumns, SubmergedSubset } from '../../render/data.ts';
@@ -12,16 +12,13 @@ import type { WorldFields } from './WorldFields.ts';
 
 // Turns the merged world (WorldChunks.ts) into meshes (its fields' textures: WorldFields.ts).
 //
-// - The island is a mesh per land chunk, all under the group 'island',
-//   sharing the cliff material and one attribute set, so a chunk added later builds no pipeline.
-//   Each is placed in world coordinates (identity matrices: the derived products below are world
+// - The island is a mesh per land chunk, all under the group 'island', sharing the cliff material
+//   and one attribute set, so the chunks share one pipeline. Each is placed in world coordinates (identity matrices: the derived products below are world
 //   space) and frustum-culled by its box, which the chunk's ground grid carries (the exact box of
 //   the island as meshed, which holds the drawn mesh: the chunk's job simplifies it, its border
-//   locked, IslandSimplify.ts): the main thread walks none of the island's vertices. A grown island (Growth.ts) takes
-//   out the changed chunks' meshes and adds theirs (`islandMesh`), kept in the chunks' order
-//   ( cj, ci ), and `derive` collects what they carry again.
-// - The stones and the sea floor stay one mesh each (ChunkMerge.ts), as every small kind does; a
-//   grown island gives them new geometry of the same layout (`stonesGeometry`, `seabedGeometry`).
+//   locked, IslandSimplify.ts): the main thread walks none of the island's vertices. The meshes
+//   keep the chunks' order ( cj, ci ).
+// - The stones and the sea floor stay one mesh each (ChunkMerge.ts), as every small kind does.
 // - What the chunks' jobs derived from the meshes comes back with them, keyed for its consumers:
 //   the island parts' caster columns (SunShadow.setCasters), the triangle subsets of the island
 //   parts, the stones and the floor (RefractedSun.setCasters) and the ground grids
@@ -36,9 +33,9 @@ import type { WorldFields } from './WorldFields.ts';
 /** The world's meshes, and what its chunks derived from them for their consumers. */
 /** What the sea takes from the island's shapes (ocean/Water.ts WaterInputs): the open sea deepens
  * from the land lattice's corner ( 2 ** 0.25 times its half, as a 4-norm radius) and the shelf's
- * reach past it, where no grown island's shelf comes, to 16 m inside the far floor's edge. */
+ * reach past it, where no island's shelf comes, to 16 m inside the far floor's edge. */
 export const ISLAND_SEA = {
-	openSea: { from: GROWTH.half * Math.SQRT2 ** 0.5 + LAND_REACH, to: FAR_HALF - 16 },
+	openSea: { from: LAND.half * Math.SQRT2 ** 0.5 + LAND_REACH, to: FAR_HALF - 16 },
 } as const;
 
 export interface WorldMeshes {
@@ -90,7 +87,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 
 /** A land chunk's mesh (World.ts's rules above: world space, its box from its ground grid), with
  * what its job derived from it in `userData.part`. */
-export function islandMesh( part: IslandChunk, material: THREE.Material ): THREE.Mesh {
+function islandMesh( part: IslandChunk, material: THREE.Material ): THREE.Mesh {
 
 	const mesh = new THREE.Mesh( islandGeometry( part ), material );
 	mesh.name = `island ${ part.ci },${ part.cj }`;
@@ -101,20 +98,18 @@ export function islandMesh( part: IslandChunk, material: THREE.Material ): THREE
 
 }
 
-/** The stones' merged mesh; `bounds: false` leaves its bounds to the caller (the growth finds
- * them in steps: Steps.ts boundsSteps). */
-export function stonesGeometry( data: WorldData, bounds = true ): THREE.BufferGeometry {
+/** The stones' merged mesh. */
+function stonesGeometry( data: WorldData ): THREE.BufferGeometry {
 
 	const geo = meshGeometry( data.stones );
-	if ( ! bounds ) return geo;
 	geo.computeBoundingSphere();
 	geo.computeBoundingBox();
 	return geo;
 
 }
 
-/** The sea floor's mesh: the chunks' near tiles and the far floor (`bounds`: as the stones'). */
-export function seabedGeometry( data: WorldData, bounds = true ): THREE.BufferGeometry {
+/** The sea floor's mesh: the chunks' near tiles and the far floor. */
+function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 
 	const { positions, normals, ao, bed, indices } = data.seabed;
 	const geo = new THREE.BufferGeometry();
@@ -123,17 +118,14 @@ export function seabedGeometry( data: WorldData, bounds = true ): THREE.BufferGe
 	geo.setIndex( new THREE.BufferAttribute( indices, 1 ) );
 	geo.setAttribute( 'ao', new THREE.BufferAttribute( ao, 1 ) );
 	geo.setAttribute( 'bed', new THREE.BufferAttribute( bed, 2 ) );
-	if ( bounds ) geo.computeBoundingSphere();
+	geo.computeBoundingSphere();
 	return geo;
 
 }
 
-/** The world's derived products (`columns`, `subsets`, `grounds`, `triangles`) for the meshes it
- * now holds and the version `data` they show: again after a growth step swaps them. */
-export function derive( world: WorldMeshes, data: WorldData ): void {
+/** The world's derived products (`columns`, `subsets`, `grounds`, `triangles`) for its meshes. */
+function derive( world: WorldMeshes, data: WorldData ): void {
 
-	world.columns.clear();
-	world.subsets.clear();
 	let triangles = 0;
 	for ( const mesh of world.island.children as THREE.Mesh[] ) {
 

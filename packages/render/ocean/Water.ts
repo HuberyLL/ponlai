@@ -186,7 +186,7 @@ type M4 = THREE.Node<'mat4'>;
 // plainly, so where the floor stopped the edge ran across the sea as a straight line: the floor-lit
 // water inside it, the open water's colour outside. The water now adds this much depth to its path
 // to the floor, over a rounded square round the world's centre (a 4-norm, so its contours have no
-// straight runs): none out to where no grown land's shelf reaches, and the full depth from a little
+// straight runs): none out to where no land's shelf reaches, and the full depth from a little
 // inside the far floor's edge (the two 4-norm radii are the scene's, WaterInputs.openSea), where
 // the added depth, crossed down and back, leaves some 7 % of the floor's blue light and 2 % of its
 // green (red none): too little beside the water body's own light for the edge to show in the frame,
@@ -402,9 +402,9 @@ export interface WaterInputs {
 	shared: Shared;
 	shore: THREE.Texture | THREE.TextureNode;
 	seabedHeight: THREE.Texture | THREE.TextureNode; // the rendered floor's height over the shoreline field's bounds
-	land: Bounds; // the land's box, for the box the gusts take the meadow's within (`setLand`)
+	land: Bounds; // the land's box, for the box the gusts take the meadow's within (SeaDetail.ts `setLand`)
 	// Where the open sea deepens (OPEN_DEEPENING), as 4-norm radii round the world's centre (m): no
-	// added depth out to `from`, past any shelf the land can grow, and the full depth from `to`, a
+	// added depth out to `from`, past any shelf the land can have, and the full depth from `to`, a
 	// little inside the drawn floor's edge. Plain numbers, compiled into the shader.
 	openSea: { from: number; to: number };
 	shoreWaves: ShoreWaves;
@@ -535,7 +535,7 @@ export class Water {
 
 		this.inputs = inputs;
 		this.quality = { ...DEFAULT_WATER_QUALITY, ...quality };
-		this.setLand( inputs.land );
+		inputs.detail.setLand( inputs.land );
 		this.material = this.buildMaterial();
 		this.mesh = new THREE.Mesh( geo, this.material );
 		this.mesh.frustumCulled = false;
@@ -1180,14 +1180,6 @@ export class Water {
 			this.clock.time = time;
 
 		}
-
-	}
-
-	/** The land's box `b` (WorldShapes.landBounds), which the gusts take the meadow's within
-	 * (SeaDetail): again when the land grows (Growth.ts). */
-	setLand( b: Bounds ): void {
-
-		this.inputs.detail.setLand( b );
 
 	}
 

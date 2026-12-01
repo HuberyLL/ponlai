@@ -55,8 +55,6 @@ export type SimEvent =
 	| { kind: 'built'; tick: number; building: string; of: string }
 	/** a need fell to CRITICAL_NEED (needs.ts) */
 	| { kind: 'need'; tick: number; who: EntityId; need: string }
-	/** the island grew by a piece (Sim.addPiece): the pieces now, for the population then */
-	| { kind: 'grew'; tick: number; pieces: number; population: number }
 	/** an action with duration began (an instant one has only its outcome) */
 	| { kind: 'began'; tick: number; who: EntityId; call: ActionCall }
 	/** a call ended: how (the header), its result, and what it moved between bags, by islander (an

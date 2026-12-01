@@ -1,7 +1,7 @@
 // The island's solid geometry as signed distance functions (metres, y up, sea level at 0).
 // Everything here runs in the mesh worker: the island block and the land's distance (the sea floor
-// is Bathymetry.ts, the submerged stones Stones.ts). The island's shape is the grown
-// land (IslandGrowth.ts).
+// is Bathymetry.ts, the submerged stones Stones.ts). The island's shape is the land
+// (LandLattice.ts).
 //
 // Everything here is generic, so any land builds itself the same way: the footprint and the
 // cliffs derive from the land, the island's SDF and noise fields with fixed seeds (hashes of
@@ -12,7 +12,7 @@
 import { Field2D, roundCorners } from './Field2D.ts';
 import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
-import { GROWTH, type LandLattice } from './IslandGrowth.ts';
+import { LAND, type LandLattice } from './LandLattice.ts';
 import type { SDF } from './types.ts';
 
 const grow = ( b: Bounds, m: number ): Bounds => ( { x0: b.x0 - m, z0: b.z0 - m, x1: b.x1 + m, z1: b.z1 + m } );
@@ -37,7 +37,7 @@ export const ISLAND_BOTTOM = - 5.6;
 // banks and hollows, never a hill): a noise of the point, its domain warped (`warp`, m) so the
 // mounds run out in banks and lobes, its wavelength `scale` (m), with smaller hummocks (`hummock`,
 // m, `share` of it) over them; its level standardised once over a fixed stretch of the world (never
-// over the land, so a grown island keeps its ground) to a mean of 0, and eased to at most `height`
+// over the land, so every land reads the same ground) to a mean of 0, and eased to at most `height`
 // (m) above or below ISLAND_TOP. A load-time setting of the generator: the worker reads the same values.
 export const SWELL = { height: 1, scale: 18, warp: 5, hummock: 7, share: 0.35 };
 /** The highest the island's top reaches (m): its swells' and its fine noise's peaks over its level. */
@@ -50,8 +50,8 @@ export const LAND_REACH = 24;
 
 // ------------------------------------------------------------------ the land
 
-const LAND_CELLS = Math.round( 2 * GROWTH.half / GROWTH.cell );
-const landX = ( i: number ) => - GROWTH.half + ( i + 0.5 ) * GROWTH.cell;
+const LAND_CELLS = Math.round( 2 * LAND.half / LAND.cell );
+const landX = ( i: number ) => - LAND.half + ( i + 0.5 ) * LAND.cell;
 
 /** The land's box (m): the extent of its lattice cells. */
 export function landBounds( land: LandLattice ): Bounds {
@@ -81,7 +81,7 @@ export function landArea( land: LandLattice ): number {
 	const w = land.cells();
 	let n = 0;
 	for ( let j = w.j0; j < w.j1; j ++ ) for ( let i = w.i0; i < w.i1; i ++ ) if ( land.has( i, j ) ) n ++;
-	return n * GROWTH.cell * GROWTH.cell;
+	return n * LAND.cell * LAND.cell;
 
 }
 
@@ -100,7 +100,7 @@ export function buildFootprint( land: LandLattice, window?: Bounds ): Footprint 
 	const bounds = landBounds( land );
 	const coarse = land.signedDistance( { i0: 0, j0: 0, i1: LAND_CELLS, j1: LAND_CELLS } );
 	// past the lattice's edge the distance keeps growing with the distance from that edge
-	const H = GROWTH.half;
+	const H = LAND.half;
 	const lattice = ( x: number, z: number ) => coarse.sample( x, z )
 		+ Math.hypot( Math.max( - H - x, 0, x - H ), Math.max( - H - z, 0, z - H ) );
 
@@ -189,7 +189,7 @@ export function islandSurfaceHeight( x: number, z: number ): number {
 }
 
 // The island block: the flat meadow plateau inside a weathered sea cliff (Cliff.ts). Everything
-// derives from the footprint, so a grown island gets the same kind of coast. `area` is the box the
+// derives from the footprint, so any land gets the same kind of coast. `area` is the box the
 // SDF is evaluated in, grown by 25 m (by default the whole land's). Every value is a function of
 // the point alone, as chunk meshes need (their neighbours evaluate the same points in another
 // order).

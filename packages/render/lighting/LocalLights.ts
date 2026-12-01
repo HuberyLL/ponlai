@@ -57,8 +57,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // source and skips the lookup.
 //
 // The tables. The sources live in one storage buffer (position and range, intensity), written only
-// when the source table changes (a load, a growth, a test flag): checked each frame against what
-// was written, it costs nothing otherwise; a table that outgrows it takes a new, larger buffer (a
+// when the source table changes (a load, a test flag): checked each frame against what was
+// written, it costs nothing otherwise; a table that outgrows it takes a new, larger buffer (a
 // storage buffer cannot grow in place), the nodes' `value` swapped, so no pipeline is built. Each
 // frame the CPU sorts the sources in view (their spheres against the main view) by view depth, then
 // index (a deterministic order), and writes that order and each slice's range in it into a second
@@ -90,8 +90,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // The registry. The sources come from kinds of light (`LocalLightKind`: the yunpeng's clumps, the
 // test sources) registered on the render pipeline's `LocalLights` (`createLocalLights`, which the
 // render pipeline's stages call once; `add`), read in the order registered and never by name. A
-// kind gives its sources now (`sources()`), read when it is registered and again at `refresh()`,
-// which whoever moves them calls (the island's growth, after a swap). A kind declares the three
+// kind gives its sources (`sources()`), read when it is registered. A kind declares the two
 // things every registered definition does (Extensions.ts), or `add` refuses it. A source without an
 // intensity or a range of its own is the default, a white point light (DEFAULT_SOURCE). The
 // registry is an object of the render pipeline's; the buffers, the uniforms and the kernel above
@@ -285,11 +284,11 @@ export type LocalSourceSpec = Pick<LocalSource, 'position'> & Partial<LocalSourc
 /** The default source, a white point light: its intensity (each of r, g, b) and its range (m). */
 export const DEFAULT_SOURCE = { intensity: 1, range: 6.5 };
 
-/** A kind of local light: a name, the three declarations and its sources now. */
+/** A kind of local light: a name, the two declarations and its sources. */
 export interface LocalLightKind extends Declarations {
 	/** 'yunpeng', ... */
 	name: string;
-	/** the kind's sources as they stand; read when the kind is registered and at every `refresh` */
+	/** the kind's sources, read when the kind is registered */
 	sources(): readonly LocalSourceSpec[];
 }
 
@@ -306,7 +305,7 @@ export class LocalLights {
 
 	/** the kinds, in the order registered */
 	readonly kinds: LocalLightKind[] = [];
-	/** every kind's sources, in the kinds' order (`refresh`) */
+	/** every kind's sources, in the kinds' order */
 	sources: LocalSource[] = [];
 	/** the art gain (the look's at first), the GUI's */
 	gain: number;
@@ -322,16 +321,16 @@ export class LocalLights {
 		this.gain = look.localLights.gain;
 
 	}
-	/** Registers a kind of light and takes its sources; refused without its three declarations. */
+	/** Registers a kind of light and takes its sources; refused without its two declarations. */
 	add( kind: LocalLightKind ): void {
 
 		checkDeclarations( 'LocalLights', kind.name, kind );
 		this.kinds.push( kind );
-		this.refresh();
+		this.read();
 
 	}
-	/** Reads every kind's sources again, in the kinds' order: called by whoever moved them. */
-	refresh(): void {
+	// every kind's sources, in the kinds' order
+	private read(): void {
 
 		this.sources = this.kinds.flatMap( ( kind ) => kind.sources().map( ( s ) => s.intensity && s.range !== undefined ? s as LocalSource : {
 			position: s.position,
@@ -488,7 +487,7 @@ onSceneDispose( 'local lights', () => {
  * world grid with the lowest hashes among those whose point and its four neighbours 3 m off lie on
  * the land (`inside`), each at a hashed point of its cell, `lift` over the ground (`height`), with
  * the range and the mean luminance of `like` (stand-in yunpeng clumps' sources, Yunpeng.ts
- * `sampleLights`; a range of 6.5 m and an intensity of 1 without them). Loaded once: a growth does not move them. */
+ * `sampleLights`; a range of 6.5 m and an intensity of 1 without them). Loaded once. */
 export function testSources( n: number, bounds: { x0: number; z0: number; x1: number; z1: number }, inside: ( x: number, z: number ) => boolean, height: ( x: number, z: number ) => number, like: readonly LocalSource[], lift = 0.8 ): LocalSource[] {
 
 	const CELL = 4, MARGIN = 3;

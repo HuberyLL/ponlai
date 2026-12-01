@@ -168,9 +168,8 @@ import { META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './Prob
 //     bounce of it: where materials read the volume, the ground bounce keeps its sea alone
 //     (GroundBounce.ts), or the key's bounce off the land would count twice.
 // - No pipeline is built after the first frame: the kernels are built once (the projection's at the
-//   first bake, for the environment source's size, fixed by then), a growth swaps the buffer and
-//   the texture under their nodes (new bind groups) and sets the dispatch count, a uniform; the hour
-//   and the weather change uniforms only.
+//   first bake, for the environment source's size, fixed by then); the hour and the weather change
+//   uniforms only.
 // - The environment's own irradiance (`environmentSlabs`): the same two slots blended as the relight
 //   blends them, with the open sea's bounce over the lower half (its radiance as the relight's,
 //   without the cloud shadow), convolved and scaled as its direct term, read by the materials'
@@ -408,7 +407,6 @@ const SCATTER_GATE = [ 0.35, 0.75 ];
 
 interface Copy {
 	kernel: THREE.ComputeNode;
-	node: THREE.StorageBufferNode<'vec4'>;
 	attribute: THREE.StorageBufferAttribute;
 }
 
@@ -665,8 +663,7 @@ export class AmbientRelight {
 
 	}
 
-	/** Relights the probes into the volume's output (once a frame, before the frame's passes and
-	 * after a growth's swap). */
+	/** Relights the probes into the volume's output (once a frame, before the frame's passes). */
 	update(): void {
 
 		if ( ! this.sky.projected ) return;
@@ -789,21 +786,14 @@ export class AmbientRelight {
 		const { nx, ny, nz } = this.volume.lattice;
 		const width = nx + 1, height = IRRADIANCE_SLABS * ny, depth = Math.max( nz, 1 ), count = width * height * depth;
 		const copy = this.copy ??= this.buildCopy( count );
-		if ( copy.attribute.count < count ) {
-
-			copy.attribute = new THREE.StorageBufferAttribute( new Float32Array( count * 4 ), 4 );
-			copy.node.value = copy.attribute;
-
-		}
-		copy.kernel.count = count;
 		this.renderer.compute( copy.kernel );
 		const buffer = await this.renderer.getArrayBufferAsync( copy.attribute );
 		return { width, height, depth, data: new Float32Array( buffer, 0, count * 4 ) };
 
 	}
 
-	/** SHA-256 of the output (its size and every texel), for comparing a grown page with a fresh
-	 * load and a frame with the next. */
+	/** SHA-256 of the output (its size and every texel), for comparing pages and a frame with the
+	 * next. */
 	async hash(): Promise<string> {
 
 		const { width, height, depth, data } = await this.readback();
@@ -829,7 +819,7 @@ export class AmbientRelight {
 			node.element( instanceIndex ).assign( textureLoad( v.irradiance, ivec3( int( x ), int( y ), int( z ) ) ) );
 
 		} )().compute( count, [ 64 ] ).setName( 'AmbientRelight.Readback' );
-		return { kernel, node, attribute };
+		return { kernel, attribute };
 
 	}
 

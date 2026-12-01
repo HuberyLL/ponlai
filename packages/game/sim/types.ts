@@ -8,7 +8,7 @@
 // import types with `import type` and use only erasable syntax (no enums, namespaces or
 // constructor parameter properties).
 
-import { GROWTH, type LandLattice, type Sex } from '../../island/land.ts';
+import type { LandLattice, Sex } from '../../island/land.ts';
 
 export interface Vec2 { x: number; z: number }
 
@@ -17,7 +17,7 @@ export interface Cell { i: number; j: number }
 
 /** The save's shape this build writes (../save.ts): a change to what is saved bumps it. Kept with the
  * simulation, which stamps its state with it, so the headless simulation needs no part of the save. */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 export type EntityId = string;
 /** one tick is one game second */
@@ -27,25 +27,6 @@ export const SECONDS_PER_YEAR = SECONDS_PER_GAME_DAY;
 /** an adult's walking speed, metres per game second: 1.8 m/s on screen at the game's 24-minute
  * day at 1x (a child and the old walk slower: life.ts `paceOf`) */
 export const WALK_SPEED = 0.9 * 2880 / 86400;
-
-/** the population the island's growth counts from (docs/design/game-design.md: a few islanders on a
- * small island) */
-export const POPULATION_START = 3;
-/**
- * The island's growth (docs/design/game-design.md, "How the island grows"): the population at which each
- * piece arrives, the first at index 0. A game-design number, not settled: for now one piece per 2
- * islanders above the starting 3, up to the growth horizon (IslandGrowth.ts GROWTH.maxSteps).
- */
-export const GROWTH_STEPS: readonly number[] = Array.from( { length: GROWTH.maxSteps }, ( _, k ) => POPULATION_START + 2 * ( k + 1 ) );
-
-/** The pieces the island has grown by at a population (GROWTH_STEPS). */
-export function piecesFor( population: number ): number {
-
-	let pieces = 0;
-	while ( pieces < GROWTH_STEPS.length && population >= GROWTH_STEPS[ pieces ] ) pieces ++;
-	return pieces;
-
-}
 
 /** An islander's body. */
 export interface Villager {
@@ -150,14 +131,11 @@ export interface SimState {
 	buildings: BuildingState[];
 	/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
 	placed: Record<string, number>;
-	/** the pieces the island has grown by after the starting island: the land step the game stands
-	 * on (world/Growth.ts), so a save loads its world at it */
-	pieces: number;
 }
 
 /**
  * What the island looks like to the simulation, from the world generator's own exports (never
- * re-sampled here): the grown land, whose outline WorldShapes' footprint gives.
+ * re-sampled here): the land, whose outline WorldShapes' footprint gives.
  */
 export interface IslandInput {
 	land: LandLattice;

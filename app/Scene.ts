@@ -6,12 +6,9 @@
 // file: tools/kit/parity/adhoc.mjs).
 // - The camera: the orbit's island view at the query's dist / polar / az (`placeOrbit`, as the load
 //   places it) and the controls' limits restored, in the query's camera mode.
-// - The shoal at the query's `approach` (0 without one), put on it at once.
 // - What the island's scenes before left behind is cleared (`registerIslandHistories`: the
 //   islander's clips among them), between the render pipeline's histories and its light's.
-// - `grow` must equal the land step shown (the URL's, or a later one after Grow: a page grown in
-//   place draws what a fresh load of that step draws); the land's `seed`, generated once, must
-//   equal the page's.
+// - The land's `seed`, generated once, must equal the page's.
 // - The GUI's time preset follows the query's.
 // (The art-review page only: in the game the game owns the clock.)
 import type { RenderParts, SceneJumpContent } from '../packages/render/index.ts';
@@ -19,16 +16,14 @@ import { registerIslandHistories, type IslandParts } from '../packages/island/in
 import type { PageParts } from './Page.ts';
 import { cameraMode } from './CameraViews.ts';
 
-export const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'dist', 'polar', 'az', 'camera', 'clouds', 'dayLength', 'paused', 'clock', 'approach' ];
+export const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'dist', 'polar', 'az', 'camera', 'clouds', 'dayLength', 'paused', 'clock' ];
 
 /** The island page's part of the scene jump. */
 export function islandJump( render: RenderParts, island: IslandParts, page: PageParts ): SceneJumpContent {
 
-	const { controls, growth } = island;
+	const { controls } = island;
 	return {
 		sceneOptions: SCENE_OPTIONS,
-		// (the land's `grow` against the step shown: a page grown in place draws a fresh load of that step)
-		pageValue: ( key ) => key === 'grow' ? [ String( growth.state.step ) ] : null,
 		histories: () => registerIslandHistories( render, island ),
 		async jump( query ) {
 
@@ -39,8 +34,6 @@ export function islandJump( render: RenderParts, island: IslandParts, page: Page
 			page.setCameraMode( 'orbit' );
 			page.setCameraView( 'island' );
 			if ( cameraMode( query ) === 'free' ) page.setCameraMode( 'free' );
-			// the shoal at the query's approach (0 without one), put on it at once
-			await growth.approachNow( Number( query.get( 'approach' ) ?? 0 ) );
 
 		},
 	};

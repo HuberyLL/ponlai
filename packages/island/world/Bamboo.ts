@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, runSteps, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type PlantPool, type KindGrowth, type VegetationKind, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../render/index.ts';
+import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../render/index.ts';
 import { BAMBOO_PARTS, bambooMaterials } from './BambooMaterials.ts';
 import { GROVES, plantCulms, type CulmSite } from './BambooGroves.ts';
 import { leafBandAt } from './BambooColours.ts';
@@ -62,10 +62,7 @@ import type { WorldData } from './types.ts';
 // leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
 // of the prototypes' draws, from one GPU cull. The instances are a function of the sites, and the
 // sites of the rim ground (BambooGroves.ts), planted per land chunk in the chunks' order ( cj, ci ),
-// so the bamboo follows the land's version: a growth step plants every land chunk again and, where
-// the sites changed, fills a new instance pool in idle-time steps and uploads it, and the swap
-// points the cull at it (PlantInstances.ts `prepare`, `swap`): the prototypes, materials and
-// pipelines stay (Growth.ts). Not yet: the game's planting and cutting.
+// once, at load. Not yet: the game's planting and cutting.
 
 export const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
@@ -399,23 +396,20 @@ function instances( sites: Sites ): PlantInstance[] {
 
 export type Sites = { culms: CulmSite[] };
 
-/** What a growth step prepared: the sites and their pool, or null where the sites did not change. */
-export type BambooPrepared = { sites: Sites; pool: PlantPool } | null;
-
-// the chunks' order ( cj, ci ), as the island's meshes are ordered (Growth.ts)
+// the chunks' order ( cj, ci ), as the island's meshes are ordered (ChunkMerge.ts)
 const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) => a.cj - b.cj || a.ci - b.ci;
 // the chunk's square (Chunks.ts chunkBox)
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
 /** The sites over `data`'s land: every land chunk planted in the chunks' order (BambooGroves.ts,
- * the rim ground's distance from the cliff's edge), a row of cells a step. */
-function* plantSteps( data: WorldData ): Generator<void, Sites> {
+ * the rim ground's distance from the cliff's edge). */
+function plantSites( data: WorldData ): Sites {
 
 	const sites: Sites = { culms: [] };
 	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
 
 		const box = chunkBox( ci, cj );
-		sites.culms.push( ...yield* plantCulms( data.rimGround, islandSurfaceHeight, box ) );
+		sites.culms.push( ...plantCulms( data.rimGround, islandSurfaceHeight, box ) );
 
 	}
 	return sites;
@@ -430,7 +424,7 @@ export class Bamboo {
 	readonly plants: PlantInstances;
 	readonly culms: THREE.Group;
 	readonly leaves: THREE.Group;
-	private shown: Sites;
+	private readonly shown: Sites;
 
 	constructor( sites: Sites, surfaces: { shared: Shared; atlas: LeafAtlas } ) {
 
@@ -454,68 +448,29 @@ export class Bamboo {
 
 	}
 
-	/** The culms standing now (for the diagnostics). */
+	/** The culms' sites (for the diagnostics). */
 	sites(): Sites {
 
 		return this.shown;
 
 	}
 
-	/** The bamboo of `data`'s land, in steps (the growth's idle time): planted again, and where the
-	 * sites changed their instance pool filled and uploaded. */
-	* prepare( data: WorldData, renderer: THREE.WebGPURenderer | null ): Generator<void, BambooPrepared> {
-
-		const sites = yield* plantSteps( data );
-		if ( sameSites( sites.culms, this.shown.culms ) ) return null;
-		return { sites, pool: yield* this.plants.prepare( instances( sites ), renderer ) };
-
-	}
-
-	/** Swaps `prepared` in (PlantInstances.ts `swap`). Returns what frees the old pool. */
-	swap( prepared: BambooPrepared ): ( () => void ) | null {
-
-		if ( ! prepared ) return null;
-		this.shown = prepared.sites;
-		return this.plants.swap( prepared.pool );
-
-	}
-
-}
-
-// Whether two lists of sites are the same, field by field.
-function sameSites( a: readonly CulmSite[], b: readonly CulmSite[] ): boolean {
-
-	if ( a.length !== b.length ) return false;
-	for ( let k = 0; k < a.length; k ++ ) {
-
-		const p = a[ k ] as unknown as Record<string, number>, q = b[ k ] as unknown as Record<string, number>;
-		for ( const field in p ) if ( p[ field ] !== q[ field ] ) return false;
-
-	}
-	return true;
-
 }
 
 /** The bamboo over `data`'s land (`Bamboo`). */
 export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas } ): Bamboo {
 
-	return new Bamboo( runSteps( plantSteps( data ) ), surfaces );
+	return new Bamboo( plantSites( data ), surfaces );
 
 }
 
-/** The bamboo's two vegetation kinds: the culms (an ordinary shadow) and the leaves. The culms'
- * growth prepares and swaps the one instance pool both kinds draw from; the leaves follow it. */
-export function bambooKinds( bamboo: Bamboo ): VegetationKind<unknown, WorldData>[] {
+/** The bamboo's two vegetation kinds: the culms (an ordinary shadow) and the leaves. No tier
+ * changes their cost and they keep no history. */
+export function bambooKinds( bamboo: Bamboo ): VegetationKind[] {
 
-	const growth: KindGrowth<BambooPrepared, WorldData> = {
-		prepare: ( input ) => bamboo.prepare( input.data, input.renderer ),
-		swap: ( prepared ) => bamboo.swap( prepared ),
-	};
-	// no tier changes their cost and they keep no history; the culms' growth prepares and swaps the
-	// leaves with them
 	return [
-		{ name: 'bamboo', root: bamboo.culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless', land: { follower: 'its growth' }, growth: growth as KindGrowth<unknown, WorldData> },
-		{ name: 'bamboo leaves', root: bamboo.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless', land: { follower: 'the growth of the kind \'bamboo\'' } },
+		{ name: 'bamboo', root: bamboo.culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'bamboo leaves', root: bamboo.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
 	];
 
 }

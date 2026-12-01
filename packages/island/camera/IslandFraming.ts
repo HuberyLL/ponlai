@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { isCameraInputTarget } from './FreeCameraControls.ts';
-import { GROWTH, type LandLattice } from '../world/IslandGrowth.ts';
+import { LAND, type LandLattice } from '../world/LandLattice.ts';
 import { ISLAND_TOP } from '../world/WorldShapes.ts';
 import { SHELF_REACH } from '../world/Bathymetry.ts';
 
@@ -8,7 +8,7 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //
 // The island view's framing: the camera pose that just holds the whole island and the ring of
 // shallows round it, centred in the frame, at the view's heading and tilt, whatever size the land
-// has grown to. It is the island camera's pose when the hand does not move it (app/CameraViews.ts
+// has. It is the island camera's pose when the hand does not move it (app/CameraViews.ts
 // `placeOrbit`), so the view a tuning session looks at is the same on every load of the same land
 // and query.
 //
@@ -27,15 +27,12 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // - A margin of FRAME_MARGIN of the half frame stays free on every side.
 // - The view starts nearer than this framing: where it frames the land alone from its own heading
 //   (`landFitDistance`).
-// - When the land grows the camera glides to the new framing (`FramingGlide`, on the scene clock's
-//   step, eased in and out over `duration`); a paused page takes it at once (main.ts).
 // - The only input is a turn about the pivot and a zoom (`IslandTurn`): Q / E held, or a right or
 //   middle drag across the canvas, turn at a constant distance; the wheel (or a pinch) zooms in from
 //   that distance, the farthest, to the one that frames the land alone without its shallows from
 //   every side, the nearest, so the whole island always stays in view. The zoom is kept as a share
-//   of that range (on the log of the distance), so it holds through a turn, a growth step and a
-//   resize; the key R returns to the query's heading and the farthest zoom. The app sets
-//   `wheelZoom` to 0: the island view never zooms in past its framing (IslandStages.ts `islandNearest`).
+//   of that range (on the log of the distance), so it holds through a turn and a resize; the key R
+//   returns to the query's heading and the farthest zoom. The app sets `wheelZoom` to 0: the island view never zooms in past its framing (IslandStages.ts `islandNearest`).
 
 /** The share of the half frame kept free round the framed island. */
 export const FRAME_MARGIN = 0.04;
@@ -43,7 +40,7 @@ export const FRAME_MARGIN = 0.04;
  * wider, as what stands on the land (the bamboo, some 13 m tall) reaches past its outline. */
 export const START_MARGIN = 0.16;
 
-const CELL = GROWTH.cell, X0 = - GROWTH.half;
+const CELL = LAND.cell, X0 = - LAND.half;
 
 /** The convex hull of the land's cells, as x, z pairs counter-clockwise seen from above (m). */
 export function landOutline( land: LandLattice ): number[] {
@@ -190,50 +187,6 @@ export function frameIsland( outline: readonly number[], view: FramingView, posi
 export function landFitDistance( outline: readonly number[], view: FramingView ): number {
 
 	return fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN );
-
-}
-
-/** The camera's glide from one framing to the next, on the scene clock's step. */
-export class FramingGlide {
-
-	/** The glide's length (s). */
-	duration = 1.6;
-	private elapsed = Infinity;
-	private readonly fromPosition = new THREE.Vector3();
-	private readonly fromPivot = new THREE.Vector3();
-	private readonly toPosition = new THREE.Vector3();
-	private readonly toPivot = new THREE.Vector3();
-
-	get running(): boolean { return this.elapsed < this.duration; }
-
-	start( position: THREE.Vector3, pivot: THREE.Vector3, toPosition: THREE.Vector3, toPivot: THREE.Vector3 ): void {
-
-		this.fromPosition.copy( position );
-		this.fromPivot.copy( pivot );
-		this.toPosition.copy( toPosition );
-		this.toPivot.copy( toPivot );
-		this.elapsed = 0;
-
-	}
-
-	stop(): void {
-
-		this.elapsed = Infinity;
-
-	}
-
-	/** Moves the glide on by `dt` seconds and writes its pose; returns whether it ran. */
-	advance( dt: number, position: THREE.Vector3, pivot: THREE.Vector3 ): boolean {
-
-		if ( ! this.running ) return false;
-		this.elapsed += dt;
-		const u = Math.min( this.elapsed / this.duration, 1 ), k = u * u * u * ( u * ( u * 6 - 15 ) + 10 );
-		// position and pivot together, so the view's direction holds through the glide
-		position.lerpVectors( this.fromPosition, this.toPosition, k );
-		pivot.lerpVectors( this.fromPivot, this.toPivot, k );
-		return true;
-
-	}
 
 }
 

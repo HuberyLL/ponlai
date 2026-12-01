@@ -24,13 +24,13 @@ import { makeFloorMaterial, eelgrassPaint, kelpPaint, coralPaint, softCoralPaint
 //     about 9 m; massive Porites lower; soft corals (Dendronephthya) and sea fans on the steeper faces
 //     and deeper, the fans turned across the swell (a gorgonian grows broadside to the water's
 //     motion, to filter it); long-spined urchins at the stones' feet, a few together.
-// Everything is a function of the land (the habitat's fields, the stones) and fixed seeds: a Grow
-// (`setWorld`) lays it out again as a fresh load does. Nothing integrates: the sway is a function
+// Everything is a function of the land (the habitat's fields, the stones) and fixed seeds. Nothing
+// integrates: the sway is a function
 // of the scene clock (FloorMaterial.ts), so the test mode needs nothing of it
 // (docs/reference/test-mode.md).
 //
-// Drawn as one instanced mesh per kind, its buffers of a fixed capacity for the page's life (a Grow
-// changes the count drawn), in the world's group, so the refracted sun's map shades it
+// Drawn as one instanced mesh per kind, its buffers of a fixed capacity for the page's life, in the
+// world's group, so the refracted sun's map shades it
 // (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It casts no
 // shadow and is never culled (one mesh spans the island's waters).
 
@@ -149,13 +149,6 @@ export class FloorLife {
 			return mesh;
 
 		} );
-		this.layout( new SeaHabitat( data ) );
-
-	}
-
-	/** The land changed (a Grow): laid out again from it, as a fresh load would. */
-	setWorld( data: WorldData ): void {
-
 		this.layout( new SeaHabitat( data ) );
 
 	}

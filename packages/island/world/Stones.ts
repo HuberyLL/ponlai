@@ -46,7 +46,7 @@
 // scatter round the whole coast (the running stream's 255 stones per 100 m, large ones as close
 // together as at random, none of the coast without them) read as stones sprinkled on. The shares
 // below give about 145 per 100 m, the large stones within 12 m of the coast clustered (Clark-Evans
-// 0.8 - 0.9 on seeds 1 - 3 at step 12) and up to a fifth of the coast without one;
+// 0.8 - 0.9 on seeds 1 - 3 of a large land) and up to a fifth of the coast without one;
 // tools/island/verify-world-stats.mjs keeps each class's stones per metre of coast, and the large stones
 // near the coast, within a fifth of those counts.
 
@@ -70,8 +70,8 @@ interface StoneClass {
 }
 
 // Fallen blocks are tried all over their cell and walked out from it: their reach bounds the chain
-// behind a stone (STONES_READ), and trims under 1 % of the blocks (on seeds 1 - 6 at steps 0, 8, 16
-// the farthest beyond the cell were 5.0 m). A patch's stones lie within its ellipse, at most 1.025
+// behind a stone (STONES_READ), and trims under 1 % of the blocks (on seeds 1 - 6 over lands of
+// several sizes the farthest beyond the cell were 5.0 m). A patch's stones lie within its ellipse, at most 1.025
 // times its major half axis from its point, which a near patch keeps 1.05 m inside its cell.
 const CLASSES: StoneClass[] = [
 	{ cell: 6, jitter: 1, reach: 3.5 },

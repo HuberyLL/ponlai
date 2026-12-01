@@ -11,7 +11,6 @@ import type { Shared } from '../shared.ts';
 import type { ShoreField } from '../RenderTypes.ts';
 import { shoreBoundaryPixels, shoreShelterPixels, type FieldPixels } from './ShoreWaveField.ts';
 import { waveDamping } from './WaveDamping.ts';
-import type { ShoreFieldJob, ShoreFieldReply } from './shoreFieldWorker.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 
 type F = THREE.Node<'float'>;
@@ -42,8 +41,8 @@ const PERIOD = 2 * Math.PI / FOAM.omega;
 const CASCADE_OMEGA = [ 1.3, 2, 4 ];
 const QUARTER = 4;
 
-// The reflected surface's texel (m): the first island's 96 m field over 512 texels,
-// kept as the shore field grows with the land, so the contact strip along the rock stays as sharp.
+// The reflected surface's texel (m): a 96 m field over 512 texels, whatever the shore field's
+// extent, so the contact strip along the rock stays as sharp on any land.
 const TEXEL = 96 / 512;
 
 // A field's texels as a texture (filtered, no mips).
@@ -64,9 +63,6 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 	return texture;
 
 }
-
-/** A grown island's wave fields (ShoreWaves.fieldsFor), for `setFields`. */
-export interface ShoreFields { shoreField: ShoreField; boundary: THREE.DataTexture; shelter: THREE.DataTexture; direction: THREE.Vector2 }
 
 // Tidewater's FFT supplies every incident wave. This rocky boundary is a Ponlai extension:
 // a weak mirrored response and whitewater use that wave's height and orbital velocity,
@@ -105,13 +101,6 @@ export interface ShoreFields { shoreField: ShoreField; boundary: THREE.DataTextu
 // small (the water's weights, WaveDamping.ts) and its rock is not exposed, so it keeps no foam.
 // A paused frame holds the same foam however it was reached.
 //
-// A grown island (Growth.ts) brings a new shore field: its wave fields are built in a worker
-// (`fieldsFor`: shoreFieldWorker.ts, ShoreWaveField's plain-data functions, on a copy of the
-// field the caller makes and hands over: the app keeps its own; their textures the caller
-// uploads) and set in place
-// (`setFields`: the base nodes' values, the surface targets resized to the field), so no material
-// changes and no pipeline is built.
-//
 // The surface field is baked once per change of the scene clock. Under the temporal modes
 // (Antialiasing.ts) it alternates between two targets, so the one baked before stays readable as
 // the field a step of the clock ago (`previousSurfaceAt`): the water's motion vectors take its
@@ -130,8 +119,7 @@ export class ShoreWaves {
 	readonly surfaceAt: ( p: V2, time: F ) => THREE.Node<'vec4'>;
 	/** The surface field at the clock's previous bake (see the note above). */
 	readonly previousSurfaceAt: ( p: V2 ) => THREE.Node<'vec4'>;
-	fieldRevision = 0;
-	private shoreField: ShoreField;
+	private readonly shoreField: ShoreField;
 	private revision = - 1;
 	private renderer: THREE.WebGPURenderer;
 	// the surface field's targets: [ current, previous ] (one under MSAA)
@@ -253,8 +241,7 @@ export class ShoreWaves {
 		} )();
 		// Every channel is zero away from the rock: the reflection fades out by 3.5 m from it (its
 		// slopes read 0.12 m to either side) and the white water by FOAM.farthest. Only that strip
-		// evaluates the waves, so the pass costs by the coast's length rather than the field's area,
-		// which grows with the land.
+		// evaluates the waves, so the pass costs by the coast's length rather than the field's area.
 		const e = 0.12;
 		const surface = ( p: V2 ) => Fn( () => {
 
@@ -327,7 +314,6 @@ export class ShoreWaves {
 
 			}
 			this.revision = fft.spectrumRevision;
-			this.fieldRevision ++;
 			this.lastTime = undefined;
 
 		}
@@ -347,51 +333,6 @@ export class ShoreWaves {
 		this.renderer.setRenderTarget( previousTarget );
 		this.lastTime = time;
 		this.lastReflection = this.reflection.value;
-
-	}
-
-	/** The wave fields of a grown island's shore field, built in a worker from `shore` (a copy of
-	 * `shoreField.data`, transferred to it); their textures are not uploaded yet. */
-	fieldsFor( shoreField: ShoreField, shore: Float32Array ): Promise<ShoreFields> {
-
-		const worker = new Worker( new URL( './shoreFieldWorker.ts', import.meta.url ), { type: 'module' } );
-		const direction = this.direction.value.clone();
-		return new Promise<ShoreFields>( ( resolve, reject ) => {
-
-			worker.onmessage = ( e: MessageEvent<ShoreFieldReply> ) => {
-
-				worker.terminate();
-				resolve( { shoreField, boundary: fieldTexture( e.data.boundary, 'shoreWaveBoundary' ), shelter: shelterTexture( e.data.shelter ), direction } );
-
-			};
-			worker.onerror = ( e ) => { worker.terminate(); reject( e ); };
-			worker.postMessage( { shore: { ...shoreField, data: shore }, direction: { x: direction.x, y: direction.y } } satisfies ShoreFieldJob, { transfer: [ shore.buffer ] } );
-
-		} );
-
-	}
-
-	/** Takes a grown island's wave fields (`fieldsFor`): their textures on the nodes, the surface
-	 * targets sized to its shore field, the surface baked again on the next update. Returns the
-	 * textures replaced, to dispose of once no frame draws with them. (A swell that turned since
-	 * `fieldsFor` has its shelter field made here, as a turn makes it on the main thread.) */
-	setFields( fields: ShoreFields ): THREE.Texture[] {
-
-		const old = [ this.boundary.value, this.shelter.value ];
-		this.shoreField = fields.shoreField;
-		this.boundary.value = fields.boundary;
-		if ( fields.direction.equals( this.direction.value ) ) this.shelter.value = fields.shelter;
-		else {
-
-			fields.shelter.dispose();
-			this.shelter.value = shelterTexture( shoreShelterPixels( fields.shoreField, this.direction.value ) );
-
-		}
-		const [ width, height ] = surfaceSize( fields.shoreField );
-		for ( const target of this.surfaces ) if ( target.width !== width || target.height !== height ) target.setSize( width, height );
-		this.fieldRevision ++;
-		this.lastTime = undefined;
-		return old;
 
 	}
 

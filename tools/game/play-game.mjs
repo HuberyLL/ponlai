@@ -7,20 +7,15 @@
 // tools/game/verify-game.mjs.
 //
 // Usage:
-//   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--pieces 0] [--grow]
-//       [--population 0] [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>]
-//       [--latency 90] [--thoughts] [--out dir]
+//   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
+//       [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90]
+//       [--thoughts] [--out dir]
 //
 // Options:
 //   --days N        game days to play (default 5; a fraction plays part of one)
 //   --seed S        the game's seed (default 1; SimState.seed: the islanders, their lifespans,
 //                   the catches)
 //   --hour H        the whole hour the game starts at (default 8, the page's)
-//   --pieces P      the island grown by P pieces (default 0; tools/game/game-fixture.mjs `inputAt`,
-//                   land seed 1)
-//   --grow          when the population reaches a step (Sim.growthDue), the next piece arrives at
-//                   once, as the page's swap hands it back (Session.setIsland of
-//                   `inputAt( pieces + 1 )`)
 //   --population N  N islanders more than the starting three (default 0; Sim.addIslander: drawn sex
 //                   and age)
 //   --place K[@x,z] a blueprint of kind K placed at the start (repeatable), at world metres x, z;
@@ -40,14 +35,14 @@
 //
 // What it guarantees. The game runs as the page runs it: in the page's own session around the
 // simulation (packages/game/Session.ts, which Game.ts hosts beside the view), a frame of one tick at
-// a time (Session.advance, a growth due asked for before the tick, so none after the last), the
+// a time (Session.advance), the
 // leader's lines between ticks (Session.speak, checked as the speak bar's), the starting islanders
 // (--population's with them) landing at the start and the blueprints placed as the player's
 // (Session.place). What happened it reads from the one stream the page's record and interface read
 // (Session.listen, packages/game/sim/events.ts): the record's entries, the islanders' words, each
 // action's start and outcome (done, failed, interrupted, refused, replaced) and what it moved
 // between bags, each at the tick it happened; it never watches the state for changes. So what the
-// page's game does around the simulation (feeding the record, hearing, growing) is the session's,
+// page's game does around the simulation (feeding the record, hearing) is the session's,
 // never copied here. The record notes no skies: the weather is the page's own and nothing in the
 // simulation depends on it.
 //
@@ -74,7 +69,7 @@
 // hours, and a table per day), timeline.json (each game hour, every islander's position, needs, bag
 // and action), summary.json (per islander the share of time by activity, each need's lowest, mean
 // and highest, each item's flows by the call that moved it, thoughts; the dead, the buildings and
-// when they were placed and built, the island's stock, the growth, the record's entries by kind),
+// when they were placed and built, the island's stock, the record's entries by kind),
 // record.json (the record as a save holds it) and, with --thoughts, thoughts.jsonl (a line per
 // thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
 // islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
@@ -109,7 +104,7 @@ import { stockOf } from '../../packages/game/sim/stock.ts';
 import { clockText, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
-import { importCatalogues, inputAt } from './game-fixture.mjs';
+import { importCatalogues, input } from './game-fixture.mjs';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
@@ -123,7 +118,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 const HOUR = 3600;
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
-const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--pieces 0] [--grow] [--population 0] [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
+const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
 
 function fail( message ) {
 
@@ -136,7 +131,7 @@ function fail( message ) {
 
 function parseOptions( argv ) {
 
-	const o = { days: 5, seed: 1, hour: 8, pieces: 0, grow: false, population: 0, place: [], script: null, agent: 'standin', latency: 90, thoughts: false, out: null };
+	const o = { days: 5, seed: 1, hour: 8, population: 0, place: [], script: null, agent: 'standin', latency: 90, thoughts: false, out: null };
 	const number = ( name, text, ok ) => {
 
 		const x = Number( text );
@@ -153,10 +148,8 @@ function parseOptions( argv ) {
 			case '--days': o.days = number( arg, value(), ( x ) => x > 0 ); break;
 			case '--seed': o.seed = number( arg, value(), whole ); break;
 			case '--hour': o.hour = number( arg, value(), ( x ) => whole( x ) && x < 24 ); break;
-			case '--pieces': o.pieces = number( arg, value(), whole ); break;
 			case '--population': o.population = number( arg, value(), whole ); break;
 			case '--latency': o.latency = number( arg, value(), whole ); break;
-			case '--grow': o.grow = true; break;
 			case '--thoughts': o.thoughts = true; break;
 			case '--place': {
 
@@ -224,15 +217,10 @@ const realStart = performance.now();
 
 // ------------------------------------------------------------------ the game
 
-// the page's session (Game.ts) without the page: --grow's host hands the next piece back at once
-// (installed below, once what hears its events is ready)
-const growth = [];
-const session = new Session( inputAt( options.pieces ), { grow: () => {
-
-	if ( options.grow ) session.setIsland( inputAt( sim.state.pieces + 1 ) );
-
-} } );
-const sim = newGame( session.island, { seed: options.seed, startHour: options.hour, pieces: options.pieces } );
+// the page's session (Game.ts) without the page (installed below, once what hears its events is
+// ready)
+const session = new Session( input );
+const sim = newGame( session.island, { seed: options.seed, startHour: options.hour } );
 for ( let n = 0; n < options.population; n ++ ) sim.addIslander();
 const record = session.record;
 
@@ -382,10 +370,6 @@ function onEvent( e ) {
 		}
 		case 'said':
 			if ( e.who !== 'player' ) push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } says: ${ e.words }` );
-			break;
-		case 'grew':
-			growth.push( { tick: e.tick, at: when( e.tick ), pieces: e.pieces, population: e.population } );
-			push( e.tick, `${ clockOf( e.tick ) } [island] the island grew by a piece: ${ e.pieces } now, for ${ e.population } islanders` );
 			break;
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
@@ -641,7 +625,7 @@ for ( ;; ) {
 
 	}
 	if ( sim.state.tick >= end ) break;
-	// a frame of one tick (a real second at a day of as many): a growth due, the tick, the look
+	// a frame of one tick (a real second at a day of as many): the tick, the look
 	session.advance( 1, SECONDS_PER_GAME_DAY );
 	session.look( null );
 	const tick = sim.state.tick;
@@ -727,23 +711,21 @@ const summary = {
 	end: when( sim.state.tick ),
 	completed: ok,
 	population: sim.population(),
-	pieces: sim.state.pieces,
 	islanders,
 	deaths: sim.state.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ) } ) ),
 	buildings,
 	stock: stockOf( sim.state ),
-	growth,
 	thoughts: { asked, answered, failed, inFlight: pending.length },
 	record: kinds,
 };
 writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, '\t' ) + '\n' );
-writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour, pieces: options.pieces }, hours: timeline } ) + '\n' );
+writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
 if ( options.thoughts ) writeFileSync( path.join( out, 'thoughts.jsonl' ), thoughts.map( ( t ) => JSON.stringify( t ) + '\n' ).join( '' ) );
 
 // the transcript, day by day
-const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`, `--pieces ${ options.pieces }`,
-	options.grow ? '--grow' : '', options.population ? `--population ${ options.population }` : '', ...options.place.map( ( p ) => `--place ${ p.text }` ),
+const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`,
+	options.population ? `--population ${ options.population }` : '', ...options.place.map( ( p ) => `--place ${ p.text }` ),
 	options.script ? `--script ${ options.script }` : '', `--agent ${ options.agent }`, `--latency ${ options.latency }` ].filter( Boolean ).join( ' ' );
 const md = [
 	`# Play: ${ options.days } game day${ options.days === 1 ? '' : 's' }, seed ${ options.seed }, ${ options.agent === 'standin' ? 'the stand-in agent' : `agent ${ options.agent }` }`,
@@ -768,19 +750,19 @@ for ( let day = dayAt( 0 ); day <= lastShown; day ++ ) {
 	for ( const id of people.keys() ) if ( today.has( id ) ) md.push( dayRow( id, today.get( id ) ) );
 
 }
-md.push( '', '## At the end', '', `${ when( sim.state.tick ) }: ${ sim.population() } islanders, ${ sim.state.pieces } pieces. Stock: ${ JSON.stringify( summary.stock ) }.` );
+md.push( '', '## At the end', '', `${ when( sim.state.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }.` );
 for ( const b of buildings ) md.push( `- ${ b.id }: placed ${ b.placed ?? 'before the record' }, ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } % built` }, holds ${ JSON.stringify( b.items ) }` );
 writeFileSync( path.join( out, 'transcript.md' ), md.join( '\n' ) + '\n' );
 
 // ------------------------------------------------------------------ stdout
 
 const rel = path.relative( process.cwd(), out ).startsWith( '..' ) ? out : path.relative( process.cwd(), out ) || '.';
-console.log( `play-game: ${ summary.end }, ${ sim.population() } islanders, ${ sim.state.pieces } pieces, ${ ( ( performance.now() - realStart ) / 1000 ).toFixed( 1 ) } s -> ${ rel }/` );
+console.log( `play-game: ${ summary.end }, ${ sim.population() } islanders, ${ ( ( performance.now() - realStart ) / 1000 ).toFixed( 1 ) } s -> ${ rel }/` );
 for ( const p of islanders ) {
 
 	const s = totals.get( p.id ) ?? blank();
 	console.log( `  ${ label( p.id ) } ${ p.id }${ p.alive ? '' : ` (died ${ p.died })` }: ${ shareText( s ) }; ${ needsText( s, true ) }; ${ flowsText( s ) }` );
 
 }
-console.log( `  deaths: ${ summary.deaths.length ? summary.deaths.map( ( d ) => `${ d.name } ${ d.at }` ).join( ', ' ) : 'none' }; stock ${ JSON.stringify( summary.stock ) }; buildings: ${ buildings.length ? buildings.map( ( b ) => `${ b.id } ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } %` }` ).join( ', ' ) : 'none' }${ growth.length ? `; grew ${ growth.length } piece(s)` : '' }${ asked && pending.length + answered + failed ? `; thoughts answered ${ answered }, failed ${ failed }` : '' }` );
+console.log( `  deaths: ${ summary.deaths.length ? summary.deaths.map( ( d ) => `${ d.name } ${ d.at }` ).join( ', ' ) : 'none' }; stock ${ JSON.stringify( summary.stock ) }; buildings: ${ buildings.length ? buildings.map( ( b ) => `${ b.id } ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } %` }` ).join( ', ' ) : 'none' }${ asked && pending.length + answered + failed ? `; thoughts answered ${ answered }, failed ${ failed }` : '' }` );
 process.exit( ok ? 0 : 1 );

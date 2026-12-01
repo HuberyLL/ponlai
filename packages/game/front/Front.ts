@@ -80,8 +80,6 @@ export interface FrontContext {
 	opening: 'title' | 'play';
 	/** a paused page (the test mode): play leaves the simulation's pause as the page set it */
 	holdsPause: boolean;
-	/** a new game on another island than the one loaded: the app reloads into it */
-	newGameElsewhere(): void;
 }
 
 type Screen = 'title' | 'play' | 'pause' | 'settings';
@@ -251,8 +249,6 @@ export class Front {
 	private async newGame(): Promise<void> {
 
 		const { game } = this.context;
-		// a new game starts on the island the page loaded where it can, else the app reloads into one
-		if ( game.sim.state.pieces !== 0 ) return this.context.newGameElsewhere();
 		await game.startOver();
 		this.play();
 

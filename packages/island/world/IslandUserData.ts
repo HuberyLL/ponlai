@@ -13,7 +13,7 @@ import type { UserDataKey, UserDataName } from '../../render/index.ts';
 
 export const ISLAND_USER_DATA = {
 	part: {
-		on: 'object', sets: 'world/World.ts', reads: 'world/World.ts, world/Growth.ts',
+		on: 'object', sets: 'world/World.ts', reads: 'world/World.ts',
 		means: 'the land chunk a world mesh draws, with what its job derived from it',
 	},
 	topY: {
@@ -30,7 +30,7 @@ export const ISLAND_USER_DATA = {
 	},
 	blades: {
 		on: 'object', sets: 'world/Grass.ts', reads: 'world/Grass.ts',
-		means: 'the meadow group\'s blades, whose buffers a growth swaps',
+		means: 'the meadow group\'s blades',
 	},
 	plan: {
 		on: 'object', sets: 'world/Grass.ts', reads: 'world/Grass.ts edgeRoots',

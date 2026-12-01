@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { AttributeType, freeAttribute, uploadSteps } from '../util/Upload.ts';
 import { stippleThreshold } from './Coverage.ts';
 import { LEVEL_SWITCH, levelFade, viewSwitchScale } from './Lod.ts';
-import { VegetationCull, poolSteps, type CullBatchInput, type CullBuffers, type CullPayload, type CullPool } from './VegetationCull.ts';
+import { VegetationCull, type CullBatchInput, type CullPayload } from './VegetationCull.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
@@ -47,19 +46,16 @@ import { VegetationCull, poolSteps, type CullBatchInput, type CullBuffers, type 
 //   own visible list, indirect arguments and switch distance (`userData.switchScale`, Lod.ts
 //   `viewSwitchScale`), so neither undoes the other's cull. Any other (the sun's map, the
 //   rain's collision bake: orthographic) draws every plant at its near level, whole, from arguments
-//   of its own the CPU writes with each pool (`whole`): the draws whose band starts at 0 take all
-//   their instances, the rest cast no shadow and leave the bake. So the shadows and the rain's map
-//   stay functions of the plants alone, not of the view (the stepped shadow redraws and a grown
-//   island's bake repeat a fresh load's). Every draw is indirect with an instance count of 1 on the
-//   mesh, so the mesh keeps one render object and program whatever the camera.
+//   of its own the CPU writes once (`whole`): the draws whose band starts at 0 take all their
+//   instances, the rest cast no shadow and leave the bake. So the shadows and the rain's map stay
+//   functions of the plants alone, not of the view (the stepped shadow redraws repeat a fresh
+//   load's). Every draw is indirect with an instance count of 1 on the mesh, so the mesh keeps one
+//   render object and program whatever the camera.
 // - A per-object uniform reads the drawn object's draw (`userData.plantDraw`) and camera, so a depth
 //   copy or a bake proxy over the mesh's geometry draws as its mesh does once it runs the mesh's
 //   `onBeforeRender` and carries the field (`followPlantDraw`).
-// - Growth: a new land plants anew and the pool is rebuilt in steps (`prepare`: the records a few
-//   dozen at a step, the buffers made and uploaded ahead), then swapped in by pointing the cull's
-//   storage nodes at the new buffers (`swap`): the prototypes, materials and pipelines stay, so no
-//   swap builds a pipeline (island/world/Growth.ts). The draws' boxes (the sun's caster box reads them
-//   through `Box3.setFromObject`) follow the plants.
+// - The draws' boxes (the sun's caster box reads them through `Box3.setFromObject`) hold the
+//   plants.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -240,9 +236,6 @@ export function cullView( camera: THREE.Camera ): number {
 	return ( camera.userData.cullView as number | undefined ) ?? 0;
 
 }
-
-/** A pool made ahead for `swap`: its arrays, its buffers uploaded with `renderer`, its plants' box. */
-export interface PlantPool { pool: CullPool; buffers: CullBuffers; box: THREE.Box3; renderer: THREE.WebGPURenderer | null }
 
 // sway room round a plant's sphere and box (m), past what the wind bends it within the sphere
 const SWAY = 0.6;
@@ -432,7 +425,7 @@ export class PlantInstances {
 
 	}
 
-	// the draws' counts and boxes from the pool shown
+	// the draws' counts and boxes from the pool
 	private follow( box: THREE.Box3 ): void {
 
 		const args = this.whole.array as Uint32Array;
@@ -447,33 +440,6 @@ export class PlantInstances {
 
 		} );
 		this.whole.needsUpdate = true;
-
-	}
-
-	/** The pool of `plants` (the same prototypes and draws), its records `per` at a step and its
-	 * buffers uploaded with `renderer`: what `swap` takes. */
-	* prepare( plants: PlantInstance[], renderer: THREE.WebGPURenderer | null, per = 64 ): Generator<void, PlantPool> {
-
-		const pool = yield* poolSteps( this.cull.payload, this.batches( plants ), per );
-		const buffers = this.cull.poolBuffers( pool );
-		if ( renderer ) for ( const buffer of Object.values( buffers ) ) yield* uploadSteps( renderer, buffer, AttributeType.STORAGE );
-		return { pool, buffers, box: this.box( plants ), renderer };
-
-	}
-
-	/** Swaps `prepared` in (see the header). Returns what frees the buffers it replaced, once
-	 * nothing draws with them. */
-	swap( prepared: PlantPool ): () => void {
-
-		const old = this.cull.setPool( prepared.pool, prepared.buffers );
-		this.follow( prepared.box );
-		// (the app's one renderer uploaded the old pool too, ahead or at its first draw)
-		const renderer = prepared.renderer;
-		return () => {
-
-			if ( renderer ) for ( const buffer of Object.values( old ) ) freeAttribute( renderer, buffer );
-
-		};
 
 	}
 

@@ -27,7 +27,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 		},
 		handles( jump ) {
 
-			const { controls, freeControls, landInfo, fields, grass, yunpeng, bamboo, growth } = island;
+			const { controls, freeControls, landInfo, grass, yunpeng, bamboo } = island;
 			const { establishScene, setTime } = jump;
 			return {
 				land: landInfo, controls, freeControls, cameraSettings: page.cameraSettings, setCameraMode: page.setCameraMode, setCameraView: page.setCameraView,
@@ -55,9 +55,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				// the ambient light's irradiance on open level ground, from the probes (debug/AmbientProbe.ts)
 				ambientProbe: async ( options?: Record<string, number> ) => ( await import( '../packages/render/debug/AmbientProbe.ts' ) ).ambientProbe( { renderer, heightAt: ( x, z ) => controls.ground.heightAt( x, z ), land: island.landBox }, options ),
 				// the wind's numbers for the vegetation (debug/WindProbe.ts), loaded on first call
-				windProbe: async ( options?: Record<string, unknown> ) => ( await import( '../packages/island/debug/WindProbe.ts' ) ).windProbe( { renderer, scene, shared: page.shared, wind, weather, sky, fft, establishScene, setTime, data: () => island.shownData, seaDetail, land: () => island.landBox }, options ),
-				// the island's growth: grow(), state, chunkHashes(), and the world fields' GPU bytes
-				growth: Object.assign( growth, { fieldBytes: () => fields.bytes() } ),
+				windProbe: async ( options?: Record<string, unknown> ) => ( await import( '../packages/island/debug/WindProbe.ts' ) ).windProbe( { renderer, scene, shared: page.shared, wind, weather, sky, fft, establishScene, setTime, data: () => island.data, seaDetail, land: () => island.landBox }, options ),
 			};
 
 		},

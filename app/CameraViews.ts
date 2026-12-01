@@ -4,7 +4,7 @@
 // polar / az, or the land's own framing), the review views (horizon, sky), the free flight, the
 // widening of the field of view near the ground and the orbit's limits. The island's stages call
 // the island view's framing (`IslandFraming`, on the app's parts as `framing`), which the entry
-// hands them, since a land that grows reframes its view.
+// hands them, since the view is framed on the land they load.
 import { renderEvent, type RenderParts } from '../packages/render/index.ts';
 import { settings as params, type PageSettingsQuery } from './AppSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -24,7 +24,7 @@ export function cameraMode( options: PageSettingsQuery ): 'free' | 'orbit' {
 export function createCameraViews( render: RenderParts, island: IslandParts, page: PageParts ) {
 
 	const { renderer, camera, sky } = render;
-	const { target, controls, initialCameraPosition, initialCameraQuaternion, initialCameraTarget, framingGlide, initialCameraFov, orbitMaxPolar, orbitMinDistance, freeControls } = island;
+	const { target, controls, initialCameraPosition, initialCameraQuaternion, initialCameraTarget, initialCameraFov, orbitMaxPolar, orbitMinDistance, freeControls } = island;
 	// (the options the island view was last posed at: the page's own URL query at first)
 	let viewOptions: PageSettingsQuery = params;
 	const framing: IslandFraming = { frameLand, poseIslandView, holdsFraming, followFraming, get viewOptions() { return viewOptions; } };
@@ -97,8 +97,8 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	// The island view's pose (the R key, `setCameraView( 'island' )`) at the dist / polar / az of
 	// `options`, the heading turned by `turn` (rad) at `zoom`, placed as the load places it on a camera and
 	// controls of its own with the app's limits, the camera left where it is: a scene jump's
-	// (`establishScene`), and again for the same options and turn when the island grows (Growth.ts) or
-	// the window's shape changes, so the view frames the land shown, and at every step of a turn.
+	// (`establishScene`), and again for the same options and turn when the window's shape changes, so
+	// the view frames the land shown, and at every step of a turn.
 	function poseIslandView( options: PageSettingsQuery, turn = 0, zoom = 0 ): void {
 
 		viewOptions = options;
@@ -119,28 +119,18 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	}
 
-	// Whether the camera holds the island view's pose, or glides toward it: only then does it follow
-	// the pose when the land grows or the window's shape changes (a pose the hand or the tools moved
-	// it from stays).
+	// Whether the camera holds the island view's pose: only then does it follow the pose when the
+	// window's shape changes (a pose the hand or the tools moved it from stays).
 	function holdsFraming(): boolean {
 
 		if ( ! controls.enabled || reviewView.camera !== 'island' ) return false;
-		return framingGlide.running || ( camera.position.distanceTo( initialCameraPosition ) < 1e-3 && controls.target.distanceTo( initialCameraTarget ) < 1e-3 );
+		return camera.position.distanceTo( initialCameraPosition ) < 1e-3 && controls.target.distanceTo( initialCameraTarget ) < 1e-3;
 
 	}
 
-	// Takes the camera to the island view's pose: a glide on the scene clock (the tick's
-	// `framingGlide.advance`), at once on a paused page, so a paused frame is the fresh load's.
-	function followFraming( glide = ! render.paused ): void {
+	// Takes the camera to the island view's pose, at once.
+	function followFraming(): void {
 
-		if ( glide ) {
-
-			framingGlide.start( camera.position, controls.target, initialCameraPosition, initialCameraTarget );
-			controls.maxDistance = Math.max( controls.maxDistance, camera.position.distanceTo( controls.target ) );
-			return;
-
-		}
-		framingGlide.stop();
 		camera.position.copy( initialCameraPosition );
 		camera.quaternion.copy( initialCameraQuaternion );
 		controls.target.copy( initialCameraTarget );
@@ -181,7 +171,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	function setCameraMode( mode: string ): void {
 
-		framingGlide.stop();
 		if ( controls.enabled ) settleOrbit();
 		if ( mode === 'free' ) unwidenFov();
 		if ( mode === 'orbit' && freeControls.enabled ) {
@@ -202,7 +191,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 
 	function setCameraView( view: CameraView ): void {
 
-		framingGlide.stop();
 		freeControls.clearInput();
 		settleOrbit();
 		reviewView.camera = view;

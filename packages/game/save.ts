@@ -6,9 +6,8 @@ import type { GameSettingsQuery } from './GameSettings.ts';
 //
 // The game's save: one slot in this browser's storage (localStorage) holding the game as JSON with
 // a version number: the simulation's state (sim/Sim.ts, where every change of the world is kept)
-// and the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of each day). Kept apart from Game.ts so the app's entry (WorldBoot.ts) can read the
-// saved piece count as the app loads, before the world is asked for, without the game's code; and
-// plain TypeScript, so node's checks read saves (tools/game/verify-game.mjs).
+// and the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of each day). Kept
+// apart from Game.ts and plain TypeScript, so node's checks read saves (tools/game/verify-game.mjs).
 //
 // What is not saved: what the app holds rather than the game (the weather, the camera, which page
 // of the record is open), an agent's thought in flight (the islander is asked again once it has
@@ -60,7 +59,7 @@ export function readSave( json: string | null ): SaveFile | null {
 	}
 	if ( ! isObject( save ) || save.version !== SAVE_VERSION || ! isObject( save.sim ) || ! isObject( save.record ) ) return null;
 	const { sim, record } = save;
-	return sim.version === SAVE_VERSION && Number.isInteger( sim.pieces ) && Array.isArray( record.entries ) ? save as unknown as SaveFile : null;
+	return sim.version === SAVE_VERSION && Array.isArray( record.entries ) ? save as unknown as SaveFile : null;
 
 }
 
@@ -70,14 +69,6 @@ export function writeSave( sim: SimState, record: RecordSave ): string {
 	// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
 	const save: SaveFile = { version: SAVE_VERSION, savedAt: Date.now(), sim, record };
 	return JSON.stringify( save );
-
-}
-
-/** The island's pieces a save stands on (SimState.pieces), or null when there is no save this
- * build can read. */
-export function savedPieces( json: string | null ): number | null {
-
-	return readSave( json )?.sim.pieces ?? null;
 
 }
 

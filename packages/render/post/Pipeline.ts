@@ -562,7 +562,7 @@ export class Pipeline {
 		// from uniforms of its own, built before the haze, which the haze writes with its own
 		this.air.cloudMedium = sky.clouds.haze;
 		// the island's cover hides the haze from the open sky: the rain's collision map (its top,
-		// drawn at load and on every Grow, in every weather), times the ambient probes' sky
+		// drawn once at load, in every weather), times the ambient probes' sky
 		// visibility, which exists only once main.ts installs the volume with the world, so the
 		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up
 		if ( rain ) {

@@ -26,9 +26,9 @@
 //   of two interpolated attributes. On the close walls those thin lines still change shape where
 //   triangles merged; a heavier curvature weight moved them as much, at a sixth more triangles.
 // - Measured on seed 1 (tools/island/verify-chunk-derived.mjs prints the drawn and meshed counts): the
-//   island keeps about half of its triangles at growth step 0 and two fifths at step 12, where
+//   default island keeps about half of its triangles and a larger one measured two fifths, where
 //   positions alone would keep a sixth; the plateau goes furthest, so the share kept falls as the
-//   island grows. The simplifier adds a few hundredths of a second to a chunk's job.
+//   island's area grows. The simplifier adds a few hundredths of a second to a chunk's job.
 // - The chunk rules (Chunks.ts): a chunk's open border (the edges its neighbour's quads continue)
 //   and the open foot of the wall are locked, so every vertex and edge on a border is kept and
 //   two chunks still meet bit for bit, with no crack. The simplifier is deterministic,

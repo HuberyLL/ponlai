@@ -8,8 +8,7 @@ import * as THREE from 'three/webgpu';
 // The instances carry no matrix: iPose ( x, y, z, scale ), iTurn (a unit quaternion), iMotion
 // ( the stroke's phase, its amplitude, the turn's bend, the paired fins' fold ) and iBefore ( the
 // previous x, y, z and phase, for the temporal modes' motion vectors), which the material
-// (SwimmerMaterial.ts) poses, turns and places. The buffers keep their capacity for the page's life
-// (a Grow changes how many are drawn, never the buffers: the root AGENTS.md's instance rule).
+// (SwimmerMaterial.ts) poses, turns and places. The buffers keep their capacity for the page's life.
 //
 // The mesh is drawn in the opaque pass, as everything under the sea is. It casts no shadow and is
 // never culled (its instances move anywhere round the island).

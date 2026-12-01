@@ -10,7 +10,7 @@ import type { Sim } from '../Sim.ts';
 // by the id `shore`, which shows nothing. What it offers is the options registered at `shore`
 // (fishing: food.ts).
 
-// per shore mask (ground.ts shoreMask: one per island top, so a grown island has its own): the
+// per shore mask (ground.ts shoreMask: one per island top): the
 // shore's cells (the place is built anew each time it is looked up, every tick of a `go` or a
 // timed `do`)
 const shoreCells = new WeakMap<Uint8Array, number[]>();

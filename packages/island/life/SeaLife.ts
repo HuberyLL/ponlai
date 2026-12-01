@@ -42,8 +42,7 @@ import * as SP from './SeaSpecies.ts';
 // follow the motion's direction a moment before (a finite difference of the same function), the
 // bank and the body's bend the route's curvature (the bend is the arc's own: curvature times the
 // length squared, over two). The stroke's phase is its frequency times the time. So a paused frame,
-// a scene jump and a fresh load all draw the same thing, and a Grow (`setWorld`) lays the groups
-// out again from the new land, as a fresh load does: nothing has history (the test mode needs
+// a scene jump and a fresh load all draw the same thing: nothing has history (the test mode needs
 // nothing of them, docs/reference/test-mode.md).
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
@@ -362,7 +361,7 @@ export class SeaLife {
 	readonly group = new THREE.Group();
 	private readonly kinds: Kind[];
 	private readonly meshes: Swimmers[];
-	private habitat: SeaHabitat;
+	private readonly habitat: SeaHabitat;
 	private groups: Group[] = [];
 	private readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	private readonly pose: Pose = { x: 0, y: 0, z: 0, scale: 1, qx: 0, qy: 0, qz: 0, qw: 1, phase: 0, amp: 0, bend: 0, fold: 0, px: 0, py: 0, pz: 0, pphase: 0 };
@@ -385,14 +384,6 @@ export class SeaLife {
 		this.habitat = new SeaHabitat( data );
 		this.layout();
 		this.update( time, 0 );
-
-	}
-
-	/** The land changed (a Grow): the groups laid out again from it, as a fresh load would. */
-	setWorld( data: WorldData ): void {
-
-		this.habitat = new SeaHabitat( data );
-		this.layout();
 
 	}
 

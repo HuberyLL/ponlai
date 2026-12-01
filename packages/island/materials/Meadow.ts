@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { noise3, smoothstep } from '../../render/data.ts';
-import { GROWTH } from '../world/IslandGrowth.ts';
+import { LAND } from '../world/LandLattice.ts';
 import { cellStream } from '../world/Anchors.ts';
 export { MEADOW_MIN_UP, MEADOW_MAX_DROP, supportsMeadow } from '../world/MeadowSurface.ts';
 
@@ -23,11 +23,11 @@ export { MEADOW_MIN_UP, MEADOW_MAX_DROP, supportsMeadow } from '../world/MeadowS
 // be placed by the habitat fields (`meadowMoisture`, `meadowTurf`). The sward runs to the edge on
 // every coast: a windward lip shown short, yellow, thin over gravel and bared to the cliff's stone
 // in stretches read from above as one more zone, and was taken off.
-// The map covers the land lattice's whole extent, wherever the island grows, at 0.25 m: R the
+// The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m: R the
 // turf's tone, G the sward's cover, B the height of its crowns over the ground and A the sward's
 // depth over it, the last three baked from the meadow's anchors (world/SwardField.ts, which holds
 // the map; Grass.ts gives each anchor that holds turf the sward's depth).
-export const MEADOW_EXTENT = 2 * GROWTH.half;
+export const MEADOW_EXTENT = 2 * LAND.half;
 export const MEADOW_SIZE = MEADOW_EXTENT * 4;
 
 /** The lawn's tuft height scale (m) on ordinary soil, the middle of its three levels: the mean
@@ -115,12 +115,13 @@ export function meadowMoisture( x: number, z: number ): number {
 // ground downwind of the windward coast a streak or two. The soil's `depth` is the shelter squared
 // times the distance from the coast (SOIL.far) times a broad field (SOIL.deepRate, a few patches
 // across a large island). Measured on the anchors (each about equal area):
-// at the twelfth growth step the short tier is some 27 % of the meadow (the windward coast's band
-// 21 %, half of it 6 m deep and its tongues to 13 m; the lee coast's 0 - 1 m 4 %; inland streaks
-// under 1 %), its core 4 % and deep soil 18 %; at the start the short tier is 46 % (the windward
-// half of a small island), its core 11 %, deep soil 12 % at its centre, the lee half green, so the
-// starting island shows all three of the sward's levels (deep soil was 3 % of it and 14 % at the
-// twelfth step with the depth reaching full from 8 m in and the tier over 0.53 - 0.78 of it). The
+// on a large island the short tier is some 27 % of the meadow (the windward coast's band 21 %,
+// half of it 6 m deep and its tongues to 13 m; the lee coast's 0 - 1 m 4 %; inland streaks under
+// 1 %), its core 4 % and deep soil 18 %; on the default island the short tier is 46 % (the
+// windward half of a small island), its core 11 %, deep soil 12 % at its centre, the lee half
+// green, so the default island shows all three of the sward's levels (deep soil was 3 % of it and
+// 14 % of the large one with the depth reaching full from 8 m in and the tier over 0.53 - 0.78 of
+// it). The
 // blades do not read it (Grass.ts); the plants to come will.
 
 /** The prevailing wind's origin at rest: the unit vector toward where it comes from (Wind.ts's
@@ -210,15 +211,14 @@ function meadowTongueWith( P: typeof SOIL, x: number, z: number ): number {
 // not read (Grass.ts):
 // - `meadowVigour`, the soil's depth and water over some 14 m (SWARD_SOIL.broad cycles per metre)
 //   and the moisture field's 25 m (SWARD_SOIL.wet of it): its median about 0.5, its 5th and 95th
-//   percentiles about 0.25 and 0.75 on a grown island.
+//   percentiles about 0.25 and 0.75 on a large island.
 // - `meadowShallow`, the pockets of shallow soil: on a world-anchored lattice of POCKET.cell (m),
 //   a cell holds one for POCKET.share of them, times POCKET.vigour's factor (from its first where
 //   the vigour at its centre is 0 to its second at 1), its centre clear of the cell's sides by its
 //   largest radius (so a point looks at its own cell and the eight round it), its radius
 //   POCKET.radius (m), frayed by POCKET.fray of it by a noise of POCKET.frayRate cycles per metre;
 //   full over its inner POCKET.core of the radius and easing out to its edge: a pocket of 3 - 6 m
-//   every few cells, their weight 11 % of the first island's meadow, 8 % at the twelfth growth
-//   step.
+//   every few cells, their weight 11 % of the default island's meadow, 8 % of a larger one's.
 // Neither is the wind's exposure: from the coast's side a band of short turf across the windward
 // half of a small island read from above as a zone laid over the meadow. Nor the low end of a
 // noise: its 14 m drifts made a third of the first island short, and its 5 m valleys ran into

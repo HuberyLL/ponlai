@@ -18,7 +18,7 @@ import type { PageParts } from './Page.ts';
 export function createGui( render: RenderParts, island: IslandParts, page: PageParts ) {
 
 	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, groundBounce, ambient, ambientView } = render;
-	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander, growth } = island;
+	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
 	const { ground, qualityChoice, cameraSettings, reviewView, fovWidening, applyOrbitLimit, unwidenFov, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
 	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL options.
@@ -150,18 +150,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	groundF.add( soilUniforms.depth, 'value', 0.5, 1.75, 0.05 ).name( 'soil depth' ).onChange( invalidateSunShadow );
 	groundF.add( chunkView, 'borders' ).name( 'chunk borders' ).onChange( showChunkBorders );
 	groundF.add( ambientView, 'mode', [ 'off', 'sky', 'bounce', 'irradiance' ] ).name( 'ambient probes' ).onChange( ( mode: AmbientView ) => ambient.show( mode, scene ) );
-	// The island's growth (Growth.ts): Grow swaps in the next piece once it is generated and prepared.
-	const islandF = gui.addFolder( 'Island' );
-	islandF.add( growth.state, 'step' ).name( 'growth step' ).listen().disable();
-	islandF.add( growth.state, 'phase' ).name( 'next piece' ).listen().disable();
-	islandF.add( { grow: () => { void growth.grow(); } }, 'grow' ).name( 'Grow' );
-	// the progress toward the next piece: the shoal eases toward it, or (paused) is put on it at once
-	islandF.add( growth.rise.state, 'approach', 0, 1, 0.01 ).name( 'Approach' ).listen().onChange( ( value: number ) => {
-
-		if ( render.paused ) void growth.approachNow( value );
-		else growth.approach( value );
-
-	} );
 	const sunF = gui.addFolder( 'Sun' );
 	const cloudF = gui.addFolder( 'Sky & clouds' );
 	cloudF.add( sky.clouds.coverage, 'value', 0, 1, 0.01 ).name( 'cloud cover override' ).onFinishChange( ( value: number ) => { render.cloudOverride = value; void refreshEnvironment(); } );

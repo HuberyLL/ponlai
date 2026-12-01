@@ -3,22 +3,20 @@
 // The world's worker: WorldChunks.ts runs a pool of these, and each job
 // is one chunk, built from the land field's window round it (Chunks.ts `buildChunk`), or the land
 // itself. Any worker can run any job; a job's result depends only on what it names (the chunk, the
-// land version, the options) and the land the main thread gave this worker, never on the jobs before it.
+// options) and the land the main thread gave this worker, never on the jobs before it.
 //
-// - `land`: the grown land of a seed and step (IslandGrowth.ts), with what the main thread needs before
-//   any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the steps each chunk's cache key
-//   names, the far floor, the floor's fields over the fields' bounds, the walking loop). Cached
-//   under its own key.
-// - `field`: the land field of a land version (Chunks.ts `landField`, the costliest part of the
-//   land: a few tenths of a second), once per version, and only when the land or a chunk was not
-//   in the cache.
+// - `land`: the land of a seed (LandLattice.ts `startingLand`), with what the main thread needs
+//   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
+//   fields over the fields' bounds, the walking loop). Cached under its own key.
+// - `field`: the land field (Chunks.ts `landField`, the costliest part of the land: a few tenths
+//   of a second), once, and only when the land or a chunk was not in the cache.
 //   The worker keeps it, and its reply carries a copy for every other worker, which the main thread hands
 //   on (`use`); each cuts the chunks' windows from its own.
 // - `chunk`: the chunk from the cache when it holds it, else built (when the worker has the field,
 //   once the island's simplifier is ready: IslandSimplify.ts) and stored; without the field the worker answers `need` and the main thread sends the job again once
 //   it has the field. The cache (WorldCache.ts) is read and written here, off the main thread.
-// - `keep`: after a load, the keys of every record of its land version (the land's first): the
-//   cache keeps them and the version loaded before, and deletes the rest (WorldCache.ts `keep`).
+// - `keep`: after a load, the keys of every record of its land (the land's first): the cache keeps
+//   them and the land loaded before, and deletes the rest (WorldCache.ts `keep`).
 // - `close`: closes the worker once every write has reached the cache.
 //
 // `buildLand` is a plain function, so the node tools build the same land (tools/island/world-node.mjs).
@@ -27,22 +25,21 @@
 // view of a module-level or cached array (a table, a lattice kept for the next job, the field), only
 // what the job built or read from the cache for it.
 
-import { buildChunk, landField, landWindow, windowCells, CellCount, S, type ChunkData, type LandField } from './Chunks.ts';
+import { buildChunk, landField, landWindow, S, type ChunkData, type LandField } from './Chunks.ts';
 import { simplifierReady } from './IslandSimplify.ts';
-import { growLand, LandLattice, type Piece } from './IslandGrowth.ts';
+import { startingLand, LandLattice } from './LandLattice.ts';
 import { buildFarFloor, nearLandCells, underLand } from './SeabedTile.ts';
 import { openSeaBeds, openSeaHeight, SHELF_CEILING } from './Bathymetry.ts';
 import { fieldBounds, BED_CELL, FLOOR_CELL, type LandData } from './ChunkMerge.ts';
 import { openChunkStore, type ChunkStore } from './WorldCache.ts';
 import { walkLoop } from './WalkLoop.ts';
 
-/** The land of `seed` after `step` growth steps, and what the main thread needs of it before its chunks. */
-export function buildLand( seed: number, step: number ): LandData {
+/** The land of `seed`, and what the main thread needs of it before its chunks. */
+export function buildLand( seed: number ): LandData {
 
-	const { land, pieces } = growLand( seed, step );
+	const land = startingLand( seed );
 	const near = nearLandCells( land );
 	const chunks = new Int32Array( near.flat() );
-	const steps = windowSteps( pieces, near );
 	const bounds = fieldBounds( land );
 	const w = bounds.x1 - bounds.x0, h = bounds.z1 - bounds.z0;
 	const fx = w / FLOOR_CELL, fz = h / FLOOR_CELL, bx = w / BED_CELL, bz = h / BED_CELL;
@@ -73,23 +70,7 @@ export function buildLand( seed: number, step: number ): LandData {
 		}
 
 	}
-	return { seed, step, land: land.toBytes(), chunks, steps, far: buildFarFloor( near ), bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ) };
-
-}
-
-// Per chunk ( ci, cj ), the growth steps whose pieces hold a cell that Chunks.ts `dirtyChunks`
-// would count for it (`windowCells`: grown by 2 m, meeting its window): the land a chunk reads is
-// the union of those pieces' cells there, so with the seed they name it in the chunk's cache key.
-// A piece's cells, not its box: a piece that grows past a chunk's corner leaves it reused.
-function windowSteps( pieces: Piece[], near: [ number, number ][] ): number[][] {
-
-	const cells = pieces.map( ( p ) => new CellCount( p.window, p.bits ) );
-	return near.map( ( [ ci, cj ] ) => {
-
-		const w = windowCells( ci, cj );
-		return pieces.filter( ( _, k ) => cells[ k ].any( w ) ).map( ( p ) => p.step );
-
-	} );
+	return { seed, land: land.toBytes(), chunks, far: buildFarFloor( near ), bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ) };
 
 }
 
@@ -97,10 +78,10 @@ function windowSteps( pieces: Piece[], near: [ number, number ][] ): number[][] 
 
 export type ChunkJob =
 	| { kind: 'init'; generator: string | null }
-	| { kind: 'land'; seed: number; step: number; key: string | null }
+	| { kind: 'land'; seed: number; key: string | null }
 	| { kind: 'field'; land: Uint8Array; copies: number }
 	| { kind: 'use'; land: Uint8Array; field: LandField }
-	| { kind: 'chunk'; ci: number; cj: number; version: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean }
+	| { kind: 'chunk'; ci: number; cj: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean }
 	| { kind: 'keep'; keys: string[] }
 	| { kind: 'close' };
 
@@ -154,7 +135,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			const cache = job.key !== null ? await store : null;
 			const hit = cache ? await cache.read<LandData>( job.key! ) : undefined;
 			if ( hit ) { post( { kind: 'land', data: hit, cache: 'hit' } ); break; }
-			const data = buildLand( job.seed, job.step );
+			const data = buildLand( job.seed );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			post( { kind: 'land', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off' } );
 			break;
@@ -185,8 +166,6 @@ async function run( job: ChunkJob ): Promise<void> {
 			const hit = cache ? await cache.read<ChunkData>( job.key! ) : undefined;
 			if ( hit ) {
 
-				// the land version is not part of the content (Chunks.ts hashChunk)
-				hit.land = job.version;
 				// eslint-disable-next-line ponlai/scene-clock -- a chunk's build time, a readout
 				post( { kind: 'chunk', data: hit, cache: 'hit', ms: performance.now() - t } );
 				break;
@@ -194,7 +173,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			}
 			if ( ! land || ! field ) { post( { kind: 'need', ci: job.ci, cj: job.cj } ); break; }
 			await simplifierReady;
-			const data = buildChunk( landWindow( field, job.ci, job.cj ), land, job.ci, job.cj, { version: job.version, contactOcclusion: job.contactOcclusion, canopyShadow: job.canopyShadow } );
+			const data = buildChunk( landWindow( field, job.ci, job.cj ), land, job.ci, job.cj, { contactOcclusion: job.contactOcclusion, canopyShadow: job.canopyShadow } );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			// eslint-disable-next-line ponlai/scene-clock -- a chunk's build time, a readout
 			post( { kind: 'chunk', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off', ms: performance.now() - t } );

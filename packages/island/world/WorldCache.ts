@@ -1,12 +1,10 @@
 // A cache of the world's chunks in IndexedDB, read and written by the chunk workers.
 //
-// A cache of the world's chunks in IndexedDB, so a repeat visit, or a land that grew by a piece,
-// skips generating every chunk the change left as it was. The chunk workers read and write it
+// A cache of the world's chunks in IndexedDB, so a repeat visit skips generating them. The chunk workers read and write it
 // (chunkWorker.ts), never the main thread. One record per chunk in the object store `chunks`,
 // under the key WorldChunks.ts makes: a format version, the generator's hash, the options, the
-// browser (its Math functions could differ between engines), the chunk and the growth steps whose
-// pieces lie in its window (so the land it reads). The land of a seed and step has a record of its
-// own there too. A chunk is stored as the worker posts it (structured clone keeps every typed array
+// browser (its Math functions could differ between engines) and the chunk. The land of a seed has
+// a record of its own there too. A chunk is stored as the worker posts it (structured clone keeps every typed array
 // bit for bit), before the main thread merges anything.
 //
 // One generator is kept: the `meta` store holds the identity of the generator that wrote the
@@ -26,15 +24,14 @@
 // (another tab) reads as a miss and is built again; one deleted since (eviction) reads undefined, a
 // miss too. Writes keep the default durability: 'relaxed' measured no faster here.
 //
-// Eviction: every land version a page loads adds its land and chunk records (some 35 chunks, tens
-// of MB), and a game that grows step by step would pile them up to gigabytes. After a load the main thread
-// sends one `keep` job with the keys of the version it loaded (WorldChunks.ts), and the store keeps
-// the records of the two most recently loaded versions only: the `meta` store's `recent` lists their
-// keys, newest first; `keep` puts this load's keys first, keeps the most recent other version (a
-// version is named by its first key, the land's) and deletes every record in neither, in one
-// transaction. Only keys are listed (a few hundred at most), never the records. The two versions are
-// the one shown and the one before it, so stepping back a step, or a reload, still hits (the
-// growth makes them the current and the pending version). Another tab that loads at the same time
+// Eviction: every land a page loads adds its land and chunk records (some 35 chunks, tens of MB),
+// and new games on other seeds would pile them up to gigabytes. After a load the main thread
+// sends one `keep` job with the keys of the land it loaded (WorldChunks.ts), and the store keeps
+// the records of the two most recently loaded lands only: the `meta` store's `recent` lists their
+// keys, newest first; `keep` puts this load's keys first, keeps the most recent other land (a
+// land is named by its first key, the land record's) and deletes every record in neither, in one
+// transaction. Only keys are listed (a few hundred at most), never the records. The two lands are
+// the one shown and the one before it, so a reload, or a return to the game before, still hits. Another tab that loads at the same time
 // can have its records deleted: that costs it a miss on its next load, never a wrong world.
 
 const DB = 'ponlai-world-cache';

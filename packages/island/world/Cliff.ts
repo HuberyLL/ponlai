@@ -1,7 +1,7 @@
 // The island's sea cliff, derived from the footprint alone as a face shed scar by scar.
 //
 // The island's sea cliff, derived from the footprint alone, so the land gets the same kind of coast
-// whatever shape it grows to, with no hand-placed features.
+// whatever its shape, with no hand-placed features.
 //
 // A natural cliff face is not a stack of blocks: it is what is left after the rock mass has shed
 // pieces of every size along its discontinuities. In bedded sedimentary rock these are a few sets
@@ -39,7 +39,7 @@
 // the face with those cut out. Each scar reaches a bounded distance from its anchor and they are
 // cut in a canonical order, so what the wall is at a point depends only on the coast within about
 // 25 m of it: given the same land distance there, an unchanged stretch of coast keeps its scars,
-// to the bit, when the land grows elsewhere, and a part of the coast can be built from its own
+// to the bit, whatever the land is elsewhere, and a part of the coast can be built from its own
 // surroundings alone.
 //
 // Rules (the look is in docs/design/island.md, The cliffs):
@@ -51,7 +51,7 @@
 //   frame where it would reach further; the scars are cut in order of level and seed key. So the
 //   wall at a point depends only on the land's distance field within 25 m of it, bit for bit
 //   (`CliffWall`'s `area` is the box it is evaluated in, grown by 25 m), which the chunk checks
-//   rely on (tools/island/verify-world-chunks.mjs: S2's block, D1, D4); tools/island/verify-world-stats.mjs
+//   rely on (tools/island/verify-world-chunks.mjs: S2's block, D1); tools/island/verify-world-stats.mjs
 //   checks that the reach clamp trims nothing and what the octagon breaks off.
 // - Natural rock, never masonry: the two joint sets run oblique to the world's axes, no level
 //   courses or evenly spaced joints. Scar floors and roofs lie on a parting only some of the time;
@@ -166,7 +166,7 @@ function exposureAt( dist: Field, x: number, z: number ): number {
 }
 
 // How active the coast is here (0 a quiet stretch .. 1 an active one), for cliffEvents only: a
-// world-anchored noise of fixed seeds, so a stretch keeps its character as the land grows; about
+// world-anchored noise of fixed seeds, so a stretch keeps its character whatever the rest of the land; about
 // half the coast is quiet, a quarter ordinary and a quarter active.
 function activity( x: number, z: number ): number {
 
@@ -374,7 +374,7 @@ function bounds( s: Scar, angle: number ): boolean {
 interface Seed { x: number; z: number; key: number }
 
 // Coast points where the footprint edge crosses a fine grid anchored to the world, not to the
-// land's bounds, so the same stretch of coast yields the same points when the island grows.
+// land's bounds, so the same stretch of coast yields the same points whatever the land's bounds.
 function coastSeeds( dist: Field, area: { x0: number; z0: number; x1: number; z1: number } ): Seed[] {
 
 	const step = 0.2, seeds: Seed[] = [];

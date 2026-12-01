@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';
 import { sampleMeadow } from './Meadow.ts';
 import { ISLAND_TOP, SWELL, islandSurfaceHeight, islandSwell } from '../world/WorldShapes.ts';
-import { GROWTH } from '../world/IslandGrowth.ts';
+import { LAND } from '../world/LandLattice.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { groveAt } from '../world/BambooGroves.ts';
 
@@ -10,16 +10,16 @@ import { groveAt } from '../world/BambooGroves.ts';
 // The narrow height encoding (the fine noise over the plateau's swells) retains millimetre precision
 // in an inexpensive RGBA8 map.
 // Thickness and exposed patches vary independently, so the root bed never becomes a belt.
-// The map covers the land lattice's whole extent, wherever the island grows, at 0.25 m.
+// The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m.
 // Its second layer holds the bamboo groves' density there (R: BambooGroves.ts `groveAt`, drawn at
 // GROVE_CELL and filled in between), and the plateau's swell
 // (WorldShapes.ts `islandSwell`, over +-SWELL_RANGE, in 16 bits: G the high byte, B the low, which
 // linear filtering recombines) for the meadow's top (both TerrainMaterial.ts): functions of the
-// world alone, never of the land, so a grown island keeps them. One array of the two keeps
+// world alone, never of the land, so every land reads the same ones. One array of the two keeps
 // the terrain's fragment stage within WebGPU's 16 sampled textures. The meadow's blades read the
 // groves' density too, at their roots (world/Grass.ts `aoCanopy`, `grass.ao.canopy`), through a
 // base node the map is set on when it is made (`soilGroveAt`).
-export const SOIL_EXTENT = 2 * GROWTH.half;
+export const SOIL_EXTENT = 2 * LAND.half;
 export const SOIL_HEIGHT_RANGE = 0.5;
 const SOIL_SIZE = SOIL_EXTENT * 4;
 const GROVE_CELL = 0.5;

@@ -10,17 +10,15 @@
 // starts no workers (its job never settles).
 //
 // The land's options and the framing it sets live here too, since the job asks for the camera's
-// pivot as soon as the land is grown, which may be before main.ts runs. This module knows no save:
-// the entry gives the pieces a resumed game's land has grown (`pieces`), which the land starts
-// with unless the `grow` option says.
+// pivot as soon as the land is made, which may be before main.ts runs.
 //
-// Its options (`seed`, `grow`, `worldCache`) are the app's settings (packages/render/Settings.ts).
+// Its options (`seed`, `worldCache`) are the app's settings (packages/render/Settings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`) and
 // mounts the world's readiness for the capture tool (WorldBoot.ts).
 import * as THREE from 'three/webgpu';
 import { loadWorld, type LoadedWorld } from './WorldChunks.ts';
-import { GROWTH, type LandLattice } from './IslandGrowth.ts';
+import type { LandLattice } from './LandLattice.ts';
 import { landArea, landCentroid } from './WorldShapes.ts';
 import { settings, type IslandSettingName } from '../IslandSettings.ts';
 
@@ -32,10 +30,9 @@ const intParam = ( name: IslandSettingName, fallback: number ) => {
 
 };
 
-/** The island: the land a world seed grows in `grow` steps after the starting island
- * (IslandGrowth.ts; the `seed` and `grow` URL options, 1 and 0 by default; `pieces` without
- * `grow`). */
-export interface LandOptions { worldSeed: number; step: number }
+/** The island: the land a world seed makes (LandLattice.ts `startingLand`; the `seed` URL option,
+ * 1 by default). */
+export interface LandOptions { worldSeed: number }
 
 // The framing a land sets: the first island's (the tile layout's 384 m^2 round ( 1/3, -1 ), which
 // the views were placed for) moved to the land's centroid and scaled by the ratio of their
@@ -57,13 +54,11 @@ export const worldProgress = { text: '', show: null as ( ( text: string ) => voi
 /** Whether the world's chunks come from and go to the cache (`worldCache=off`: never). */
 export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v === 'off' || v === '0' );
 
-/** Starts the world's generation, once, as the app's modules load: `pieces` is the land's step
- * when the `grow` option does not give one (the pieces a resumed game's save grew; 0 the starting
- * island), `webgpu` whether the browser has it. Returns the land's options and the job main.ts
- * awaits. */
-export function startWorld( start: { pieces: number; webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+/** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
+ * has it. Returns the land's options and the job main.ts awaits. */
+export function startWorld( start: { webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
-	const landOptions: LandOptions = { worldSeed: intParam( 'seed', 1 ), step: THREE.MathUtils.clamp( params.has( 'grow' ) ? intParam( 'grow', 0 ) : start.pieces, 0, GROWTH.maxSteps ) };
+	const landOptions: LandOptions = { worldSeed: intParam( 'seed', 1 ) };
 	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( landOptions, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,

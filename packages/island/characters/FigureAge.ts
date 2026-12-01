@@ -26,7 +26,7 @@ import { boundsSteps, runSteps } from '../../render/index.ts';
 // quarter year for a child, a year for the old); between builds the height, the stride and the
 // stoop follow the age itself, so a child grows smoothly. A build took about 16 ms at once, so it
 // is prepared in idle time instead, the figures' builds one after another, in slices of at most
-// SLICE ms of steps of a few tenths of a millisecond (as the growth's preparation is: Growth.ts):
+// SLICE ms of steps of a few tenths of a millisecond (util/Steps.ts `runSteps`):
 // the keys mixed and the vertices moved a block at a time into copies of the meshes' arrays, the
 // rig and the clips on a copy of the skeleton (`shadow`), the stride measured on it. The owner
 // then puts it on in one frame (`swap`: copies of arrays, the clips' keys written into the tracks
