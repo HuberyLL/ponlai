@@ -36,7 +36,7 @@ export default async function ( { renderer } ) {
 
 	const nx = 3, ny = 2, nz = 4;
 	const lattice = { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) };
-	const volume = new AmbientVolume( renderer, lattice );
+	const volume = new AmbientVolume( lattice );
 	installAmbientVolume( volume );
 	// the specular's relight over a sky that has projected nothing (as ambient-materials builds it)
 	installEnvironmentHarmonics( new AmbientRelight( {

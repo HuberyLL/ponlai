@@ -824,10 +824,8 @@ the two equal).
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
 | `cameraInput` | `on`, `off`, named bare | on | island | `off`: the hand does not move the island camera; named bare, as `on` |
 | `seed` | a whole number | 1 | island | the world's seed |
-| `grow` | a whole number from 0 | the save's pieces in the game, 0 under `review` | island | growth steps after the starting island (up to `GROWTH.maxSteps`) |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
-| `approach` | a number, 0 to 1 | 0 | island | the progress toward the next piece, its shoal put on at once |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |

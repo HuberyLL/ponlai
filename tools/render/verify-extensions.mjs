@@ -1,7 +1,7 @@
 // Checks that a definition of one's own registers at each of the render pipeline's extension points alone.
 //
 // It registers a plant kind, a kind of local light, an extra pass, scene events and histories of its
-// own, and fails when one needs a change to another file, when a definition without its three
+// own, and fails when one needs a change to another file, when a definition without its two
 // declarations (packages/render/Extensions.ts) is accepted, or when a file that owns a registry
 // names one of the scene's definitions. Run it after a change to a registry or a new definition; it
 // is part of `npm run check`.
@@ -12,18 +12,18 @@
 // Options: none.
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - The three declarations (packages/render/Extensions.ts): a definition without the quality setting
-//   that governs its cost, its test-mode behaviour or how it follows the land's growth is refused by
-//   `checkDeclarations`, which names what is missing, and so by every registry below.
+// - The two declarations (packages/render/Extensions.ts): a definition without the quality setting
+//   that governs its cost or its test-mode behaviour is refused by `checkDeclarations`, which names
+//   what is missing, and so by every registry below.
 // - A plant kind (packages/render/vegetation/Registry.ts): a kind of this tool's, with sites and no art,
 //   registers and is drawn with the default plant (DefaultPlant.ts: two cards a site, on a
-//   material tagged as vegetation), and the registry's lists hold its root. A kind with a growth
-//   that declares it does not depend on the land is refused. Once the registry is closed (the
-//   stage that places the kinds closes it: packages/render/RenderStages.ts `placeVegetation`), a kind
-//   registered afterwards is refused with the kind's name and the reason given at the close.
+//   material tagged as vegetation), and the registry's lists hold its root. Once the registry is
+//   closed (the stage that places the kinds closes it: packages/render/RenderStages.ts
+//   `placeVegetation`), a kind registered afterwards is refused with the kind's name and the reason
+//   given at the close.
 // - A kind of local light (packages/render/lighting/LocalLights.ts): a kind of this tool's registers, a
-//   source given by its position alone takes the default's intensity and range, and `refresh`
-//   reads the kind's sources again. A second light table on one page is refused.
+//   source given by its position alone takes the default's intensity and range. A second light
+//   table on one page is refused.
 // - An extra pass (packages/render/post/ExtraPass.ts): a pass of this tool's is declared on a graph in the
 //   list's order. Every name in SCENE_PASSES is a scene pass packages/render/post/PipelinePasses.ts declares
 //   (`addPass( '<name>', 'scene'`), so the typed names are real ones.
@@ -66,7 +66,7 @@ const OWNERS = {
 	'vegetation/DefaultPlant.ts': [ 'grass', 'yunpeng', 'bamboo', 'meadow', 'culms' ],
 	'lighting/LocalLights.ts': [ ...PLANTS, 'leaves', 'lantern' ],
 	'post/ExtraPass.ts': [ ...PLANTS, 'leaves', 'fallingLeaves', 'leavesPass' ],
-	'post/SceneEvents.ts': [ 'game', 'swap', 'approach', 'world', 'island' ],
+	'post/SceneEvents.ts': [ 'game', 'world', 'island' ],
 	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'islanders', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
 	// (the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure)
 	'debug/Classes.ts': [ 'yunpeng', 'bamboo', 'culms', 'rocks', 'seabed', 'feathers', 'weave', 'hanming', 'topY', 'terrainVariant' ],
@@ -131,7 +131,7 @@ const server = await createServer( {
 	server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 	optimizeDeps: { noDiscovery: true, include: [] },
 } );
-const DECLARED = { cost: 'none', testMode: 'stateless', land: 'independent' };
+const DECLARED = { cost: 'none', testMode: 'stateless' };
 try {
 
 	const load = ( file ) => server.ssrLoadModule( `/packages/render/${ file }` );
@@ -143,11 +143,11 @@ try {
 	installShared( shared );
 	const THREE = await server.ssrLoadModule( 'three/webgpu' );
 
-	// the three declarations
+	// the two declarations
 	const { checkDeclarations } = await load( 'Extensions.ts' );
 	check( 'a declared definition is accepted', thrown( () => checkDeclarations( 'verify', 'whole', DECLARED ) ) === null );
-	check( 'a held definition is accepted', thrown( () => checkDeclarations( 'verify', 'held', { cost: 'ao', testMode: { held: 'off', by: 'the tool', settled: 'nothing' }, land: { follower: 'the tool' } } ) ) === null );
-	for ( const key of [ 'cost', 'testMode', 'land' ] ) {
+	check( 'a held definition is accepted', thrown( () => checkDeclarations( 'verify', 'held', { cost: 'ao', testMode: { held: 'off', by: 'the tool', settled: 'nothing' } } ) ) === null );
+	for ( const key of [ 'cost', 'testMode' ] ) {
 
 		const e = thrown( () => checkDeclarations( 'verify', 'partial', { ...DECLARED, [ key ]: undefined } ) );
 		check( `a definition without its ${ key } is refused by name`, e !== null && String( e.message ).includes( key ) && String( e.message ).includes( 'partial' ), e ? e.message : 'accepted' );
@@ -170,7 +170,6 @@ try {
 	check( 'the registry\'s lists hold its root', vegetation.roots( ( kind ) => kind.sunCaster )[ 0 ] === root && vegetation.roots( ( kind ) => ! kind.prepass ).length === 0 );
 	const { cost: _cost, ...undeclared } = plant;
 	check( 'a plant kind without its declarations is refused', thrown( () => vegetation.add( { ...undeclared, name: 'undeclared plant' } ) ) !== null && vegetation.kinds.length === 1 );
-	check( 'a kind with a growth that declares no dependence on the land is refused', thrown( () => vegetation.add( { ...plant, name: 'growing plant', growth: { prepare: function* () {}, swap: () => null } } ) ) !== null );
 	check( 'a registry without a default plant refuses a kind without art', thrown( () => new Vegetation().add( plant ) ) !== null );
 	vegetation.close( 'this tool has placed the kinds' );
 	const late = thrown( () => vegetation.add( { ...plant, name: 'late plant' } ) );
@@ -181,14 +180,11 @@ try {
 	// a kind of local light
 	const { createLocalLights, DEFAULT_SOURCE } = await load( 'lighting/LocalLights.ts' );
 	const lights = createLocalLights( ISLAND_LOOK );
-	let lamps = [ { position: new THREE.Vector3( 1, 6, 2 ) } ];
+	const lamps = [ { position: new THREE.Vector3( 1, 6, 2 ) } ];
 	const e2 = thrown( () => lights.add( { name: 'verify light', ...DECLARED, sources: () => lamps } ) );
 	check( 'a kind of local light registers', e2 === null && lights.sources.length === 1, e2?.stack ?? `${ lights.sources.length } sources` );
 	const lamp = lights.sources[ 0 ];
 	check( 'a source given by its position is the default light', lamp?.range === DEFAULT_SOURCE.range && lamp.intensity?.x === DEFAULT_SOURCE.intensity && lamp.position === lamps[ 0 ].position );
-	lamps = [ ...lamps, { position: new THREE.Vector3( 4, 6, 2 ), intensity: new THREE.Vector3( 2, 1, 0.5 ), range: 3 } ];
-	lights.refresh();
-	check( 'refresh reads the kind\'s sources again', lights.sources.length === 2 && lights.sources[ 1 ].range === 3 && lights.sources[ 1 ].intensity.x === 2 );
 	check( 'a kind of light without its declarations is refused', thrown( () => lights.add( { name: 'undeclared light', sources: () => [] } ) ) !== null && lights.kinds.length === 1 );
 	check( 'a second light table on the page is refused', thrown( () => createLocalLights( ISLAND_LOOK ) ) !== null );
 

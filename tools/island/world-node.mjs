@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { mergeChunks } from '../../packages/island/world/ChunkMerge.ts';
 import { buildChunk, landField, landWindow } from '../../packages/island/world/Chunks.ts';
-import { LandLattice } from '../../packages/island/world/IslandGrowth.ts';
+import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 
 // the island's simplifier (wasm) is ready before any chunk is built, in every thread
@@ -16,17 +16,17 @@ await simplifierReady;
 // and every chunk built here one after another, then merged as the page merges them. The result
 // is the page's WorldData bit for bit (each chunk is a function of its window, the merge of the
 // chunks' order), with the stages' times summed over the chunks.
-export function generateWorld( { worldSeed = 1, step = 0, contactOcclusion = true } = {} ) {
+export function generateWorld( { worldSeed = 1, contactOcclusion = true } = {} ) {
 
 	const t0 = performance.now();
-	const land = buildLand( worldSeed, step );
+	const land = buildLand( worldSeed );
 	const lattice = LandLattice.fromBytes( land.land );
 	const field = landField( lattice );
 	const chunks = [], timings = {};
 	for ( let k = 0; k < land.chunks.length; k += 2 ) {
 
 		const ci = land.chunks[ k ], cj = land.chunks[ k + 1 ];
-		const chunk = buildChunk( landWindow( field, ci, cj ), lattice, ci, cj, { version: step, contactOcclusion } );
+		const chunk = buildChunk( landWindow( field, ci, cj ), lattice, ci, cj, { contactOcclusion } );
 		for ( const [ stage, ms ] of Object.entries( chunk.timings ) ) timings[ stage ] = ( timings[ stage ] ?? 0 ) + ms;
 		chunks.push( chunk );
 

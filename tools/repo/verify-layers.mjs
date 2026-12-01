@@ -13,8 +13,8 @@
 // Options: none.
 //
 // The layers, lowest first: render (light, sky, weather, sea, the frame's passes, the generic
-// materials and vegetation machinery, the quality tiers), island (this island's generation and
-// growth, its materials, plants, camera, characters, creatures), game (the page at `/`: everything but the art-review scene)
+// materials and vegetation machinery, the quality tiers), island (this island's generation, its
+// materials, plants, camera, characters, creatures), game (the page at `/`: everything but the art-review scene)
 // and app (the app's entry, which assembles the others). A file may import its own layer and the
 // layers below it, never one above: a lower layer defines an interface and the higher one fills it.
 // A file's folder is its layer: the three lower layers are packages, each a folder of `packages/`

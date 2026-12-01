@@ -676,7 +676,7 @@ function holdingAncestor() {
 	if ( held > 0 && holders.has( held ) && alive( held ) ) return { pid: held, mode };
 	// A holder further up the process tree. The environment names only the nearest `run`, and a
 	// wrapper in between need not be a member: a tool that runs each capture through its own `run`
-	// (capture-growth.mjs) under an outer `run` names that inner `run`. Its child would then wait
+	// under an outer `run` names that inner `run`. Its child would then wait
 	// for a slot of its own, which an exclusive waiter blocks while the holder waits for the child:
 	// a deadlock.
 	for ( let pid = process.ppid, hops = 0; pid > 1 && hops < 32; pid = parentOf( pid ), hops ++ ) {

@@ -50,8 +50,7 @@
 // tools/kit/parity/capture-set.mjs reaches its views. A query whose load-time options differ
 // (quality, aa, dpr, debug switches), or a build without the jump, gets a fresh load instead, and so
 // does the query after one that failed. A jump draws a fresh load's image, not the world's
-// generation path: to compare two loaded pages (a grown page against a fresh `grow=1` page) use
-// `--load`.
+// generation path: to compare two loaded pages use `--load`.
 //
 // Common questions:
 //   diagnostics and load timings      --eval "D.timings" --eval "D.worldCache"
@@ -79,13 +78,13 @@
 //
 // Cost: a page load (seconds warm; a cold `--fresh` load generates the island and compiles every
 // shader), then the steps. Probes share the GPU as capture pages do: two probes sweeping a paused,
-// grown island at 4K took about 1.4 times one probe's time, with readings identical to a probe
+// larger island at 4K took about 1.4 times one probe's time, with readings identical to a probe
 // alone; three probes gave little more throughput, and a reading could differ in the last digit.
 //
 // Exit codes: 0 every step ran; 1 an eval failed, an `--until` timed out or the page threw (the JSON
 // is still printed); 2 a bad option.
 //
-// A long eval that waits on CPU work (worker generation, a grown page) stops the loop (`await
+// A long eval that waits on CPU work (worker generation) stops the loop (`await
 // P.loop.stop()`) and waits with `until` or `sleep`. While the loop stands, those helpers offer the
 // shared slot back (tools/kit/page-eval.mjs): the probe gives it up when a request ranked before
 // its next one waits (`leaseGpuLock` with no budget), queues again by rank and resolves the helper

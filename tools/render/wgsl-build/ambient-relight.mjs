@@ -22,7 +22,7 @@ export default function ( { renderer } ) {
 
 	const nx = 3, ny = 2, nz = 4;
 	const lattice = { x0: 0, y0: 0, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) };
-	const volume = new AmbientVolume( renderer, lattice );
+	const volume = new AmbientVolume( lattice );
 	const source = new THREE.Texture( { width: 512, height: 256 } );
 	source.name = 'reflectionSource';
 	source.isRenderTargetTexture = true;
