@@ -368,12 +368,17 @@ const WATER_BEHIND = 0.05;
 // moved by the difference of their ends' projections. A level sea moves nothing, so the floor is
 // shown where the eye sees it straight (a calm sea does not lift the floor as a real one does), and
 // the waves sway it as much as they turn the ray. The depth is that of the water straight behind
-// the pixel, at most `depth` metres, so the sway falls to nothing at the waterline. A read that
-// meets something in front of the surface or above the water, or falls off the screen, takes what
-// lies straight behind. The water body is then taken along the refracted view down to the point
-// read. (The offset scaled by the water's depth and the fallback to the pixel's own read follow
-// Jasper Flick's "Looking Through Water", Catlike Coding.)
-const WAVE_REFRACTION = { depth: 4 }; // m
+// the pixel, at most `depth` metres, so the sway falls to nothing at the waterline. Seen from
+// above, a point moves by about ( 1 - 1 / IOR ) times the slope times that depth, so where that
+// share of the depth times the surface's curvature passes 1, neighbouring pixels read the floor in
+// the opposite order and its image folds into crumbs. `depth` keeps that product about 1 at the
+// cascades' rms curvature (about 4 per metre in a gentle wind): a depth chosen for a readable
+// floor, with every wave kept, where the light through deeper water would sway and break it more. A
+// read that meets something in front of the surface or above the water, or falls off the screen,
+// takes what lies straight behind. The water body is then taken along the refracted view down to
+// the point read. (The offset scaled by the water's depth and the fallback to the pixel's own read
+// follow Jasper Flick's "Looking Through Water", Catlike Coding.)
+const WAVE_REFRACTION = { depth: 1 }; // m
 
 // view-space direction through a screen point (on the far plane; scaled by the caller)
 const viewRay = Fn( ( [ q, projInv ]: [ V2, M4 ] ) => {
