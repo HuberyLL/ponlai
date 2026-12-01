@@ -43,8 +43,10 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // the scene camera's.
 //
 // The camera (`update`): the scene camera mirrored in the sea's level (shared.ts `waterLevel`), its
-// position, a point ahead and its up vector reflected, as three's ReflectorNode builds its virtual
-// camera, so the draws keep their winding; its projection the scene camera's before the temporal
+// axes and position reflected and its right axis negated, so the draws keep their winding. The
+// matrix is written from this frame's scene camera alone, never through `lookAt`, which reads the
+// position out of the camera's world matrix, a frame old here (docs/reference/three-behaviour.md,
+// lookAt and manual matrices). Its projection is the scene camera's before the temporal
 // modes' jitter (the passes lie outside the jittered span), with the near plane replaced by the plane
 // NEAR_MARGIN under the sea (Lengyel, "Oblique View Frustum Depth Projection and Clipping", Journal
 // of Game Development 1:2, 2005). Nothing under the sea enters the mirror, without a clipping plane
@@ -127,8 +129,6 @@ export interface MirrorRead {
 const _plane = new THREE.Plane();
 const _normal = new THREE.Vector3( 0, 1, 0 );
 const _point = new THREE.Vector3();
-const _look = new THREE.Vector3();
-const _up = new THREE.Vector3();
 const _clip = new THREE.Vector4();
 const _q = new THREE.Vector4();
 
@@ -400,13 +400,15 @@ export class SeaMirror {
 		const c = this.camera, level = shared.waterLevel.value;
 		camera.updateMatrixWorld();
 		const m = camera.matrixWorld.elements;
-		// (the camera's position, a point ahead of it and its up, each reflected in the level)
-		c.position.set( m[ 12 ], 2 * level - m[ 13 ], m[ 14 ] );
-		_look.set( m[ 12 ] - m[ 8 ], 2 * level - ( m[ 13 ] - m[ 9 ] ), m[ 14 ] - m[ 10 ] );
-		_up.set( m[ 4 ], - m[ 5 ], m[ 6 ] );
-		c.up.copy( _up );
-		c.lookAt( _look );
-		c.updateMatrix();
+		// (the camera's axes and position reflected in the level; its right axis negated besides, which
+		// makes the reflection a rotation)
+		c.matrix.set(
+			- m[ 0 ], m[ 4 ], m[ 8 ], m[ 12 ],
+			m[ 1 ], - m[ 5 ], - m[ 9 ], 2 * level - m[ 13 ],
+			- m[ 2 ], m[ 6 ], m[ 10 ], m[ 14 ],
+			0, 0, 0, 1,
+		);
+		c.matrix.decompose( c.position, c.quaternion, c.scale );
 		c.matrixWorld.copy( c.matrix );
 		c.matrixWorldInverse.copy( c.matrixWorld ).invert();
 		c.near = camera.near;

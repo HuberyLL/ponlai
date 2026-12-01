@@ -163,6 +163,17 @@ Pass the scene camera's matrices as uniforms.
 
 Check: none; judgement.
 
+### lookAt and manual matrices
+
+**r187.** `Object3D.lookAt` takes the object's position from its world matrix, not from `position`.
+It refreshes the local matrix first only while `matrixAutoUpdate` is on. A camera whose matrix is
+written by hand therefore looks from where it stood a frame ago: it is right while the view rests or
+turns in place, and wrong while the view moves, and the nearer the target, the larger the angle.
+Write such a camera's matrix from its axes (`ocean/SeaMirror.ts` `update`).
+
+Check: none; judgement. Judge a second camera on a clip that moves the scene camera's position, not
+on one that only turns it.
+
 ### Multisampled depth
 
 Multisampled depth is read with `textureLoad`, one sample at a time, the sample index in its level
