@@ -344,6 +344,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// map and the opaque prepass take them with the floor; a Grow lays them out again (onSwap).
 	island.floorLife = new FloorLife( data, shared, waveMaps, fft );
 	world.group.add( island.floorLife.group );
+	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
+	// the floor's life stays in it: its kelp can reach the surface over the shallowest stones)
+	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea() );
 	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );
 
 }

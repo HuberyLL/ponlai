@@ -182,6 +182,45 @@ export function bakeColour( sky: Sky, haze?: SkyHaze ): V4 {
 
 }
 
+/** How far the haze over the sky the sea mirrors toward `d` (a unit direction at or above the
+ * horizon) reaches from the sea's level, as the seen panorama takes it (`bakeColour`): over the
+ * clouds, out to the shell's middle height, under the low deck's share to a little above its base;
+ * over the clear sky (`open`), the whole way (no distance: the haze's own end). The sea's mirror's
+ * table of the haze (ocean/SeaMirror.ts) marches each once and `mirrorSkyColour` reads both. */
+export function mirrorHazeReach( sky: Sky, d: V3 ): F {
+
+	const middle = mix( sky.clouds.shellBottom.add( sky.clouds.shellThickness.mul( 0.5 ) ), sky.clouds.shellBottom.add( DECK_LIGHT_HEIGHT ), sky.clouds.lowShare ).toVar();
+	const inside = middle.mul( middle.add( EARTH_RADIUS * 2 ) ), b = d.y.mul( EARTH_RADIUS );
+	return inside.div( sqrt( b.mul( b ).add( inside ) ).add( b ) );
+
+}
+
+/** The sky the sea mirrors toward `d` (a unit direction; below the horizon, the horizon's): the
+ * dome's clear sky and clouds as the seen panorama composes them (`bakeColour`), live, through the
+ * haze `haze` gives toward `d` (`mirrorHazeReach`), with the stars and the lightning's light in the
+ * clouds as Sky.ts `sample` adds them. Not drawn: the sun's disc and the moon's, whose reflection is
+ * the water's glint, and the night's seen gain (Weather.ts `seenNight`), which the water lays over
+ * the sky's reflection by distance (Water.ts SEEN_SKY). The clouds are the cloud panorama's
+ * (Clouds `sample`): the view's image covers only the scene camera's frustum. */
+export function mirrorSkyColour( sky: Sky, direction: V3, haze: { open: { light: V3; transmittance: V3 }; clouds: { light: V3; transmittance: V3 } } ): V3 {
+
+	const d = normalize( vec3( direction.x, max( direction.y, 0 ), direction.z ) ).toVar();
+	const cloud = sky.clouds.sample( d ).toVar();
+	const clear = sky.gapSky( d ).mul( sky.displayAmbientGain ).toVar();
+	const shown = cloud.rgb.mul( sky.displayAmbientGain ).toVar();
+	// the closed deck's glow over the clouds, whole, as the seen panorama draws it (`glowToward`)
+	const pattern = deckPattern( d, shown, sky.deckIrradianceNode, sky.clouds.deckFlat ).toVar();
+	const lit = shown.add( glowToward( sky, d, sky.deckIrradianceNode, cloud.a, pattern ) ).toVar();
+	// (each star's light spread over the pixel's footprint and kept whole, as the water's read of the
+	// panorama takes them: the mirror's levels then average it; the footprint taken here, in uniform
+	// control flow)
+	const stars = sky.night.stars( d, length( fwidth( d ) ) ).mul( sky.night.moonOcclusion( d ) );
+	const seen = haze.open.light.add( haze.open.transmittance.mul( clear.add( stars ) ) ).mul( cloud.a )
+		.add( haze.clouds.light.mul( float( 1 ).sub( cloud.a ) ) ).add( haze.clouds.transmittance.mul( lit ) );
+	return seen.add( sky.clouds.flashAt( d, float( 1 ).sub( cloud.a ) ) );
+
+}
+
 /** The dome's colour toward each pixel, seen through `haze` when given: a function of a view
  * direction and a distance along it (the sky's own by default) that returns the light the haze
  * adds and its transmittance (VolumetricHaze.ts `skyHaze`). The clouds are fogged at the

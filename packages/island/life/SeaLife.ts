@@ -396,6 +396,17 @@ export class SeaLife {
 
 	}
 
+	/** The meshes of the kinds that never reach the sea's surface: the highest a kind's centre
+	 * rises (its least depth, `ceiling`, to which a breath rises) plus half its longest body stays
+	 * under the sea's level. The sea's mirror leaves them out (render/ocean/SeaMirror.ts `leaveOut`);
+	 * the breathers and the whale shark near the surface stay in it. */
+	underSea(): THREE.Object3D[] {
+
+		const level = this.shared.waterLevel.value;
+		return this.kinds.flatMap( ( K, k ) => K.ceiling + 0.5 * K.scale[ 1 ] < level ? [ this.meshes[ k ].mesh ] : [] );
+
+	}
+
 	/** How many of each kind swim (the diagnostics). */
 	counts(): Record<string, number> {
 

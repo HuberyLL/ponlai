@@ -91,8 +91,22 @@ export function declarePasses( p: Pipeline ): void {
 	// the local lights' clusters, which every lit material of the scene passes reads
 	// (lighting/LocalLights.ts)
 	localLightsPass( g );
+	// the sea's mirror: its haze, its sky and the scene above the sea seen in it, which the water
+	// reads (ocean/SeaMirror.ts), drawn with the scene's materials, which read the haze and the
+	// displacement field
+	const mirror = p.seaMirror.passes( g, ( b ) => {
+
+		for ( const h of hazeReads ) b.read( h );
+		readDisplacement( p, b );
+
+	} );
+	const readMirror = ( b: PassBuilder ) => {
+
+		for ( const h of [ mirror.colour, mirror.sky, mirror.distance ] ) b.readOptional( h );
+
+	};
 	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight } = p.resources;
-	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ] = declareTemporalScene( p, hazeReads );
+	if ( TEMPORAL ) [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ] = declareTemporalScene( p, hazeReads, readMirror );
 	else {
 
 		// the vegetation's depth first, the opaque scene's copies (post/OpaquePrepass.ts), the
@@ -239,6 +253,7 @@ export function declarePasses( p: Pipeline ): void {
 			b.read( opaqueColor );
 			b.read( linearDepth );
 			b.readOptional( seaReflected );
+			readMirror( b );
 			sceneColor = b.write( sceneColor );
 			meterLight = b.write( meterLight );
 			sceneDepth = b.depth( sceneDepth, { write: true } );
@@ -504,7 +519,7 @@ export function declarePasses( p: Pipeline ): void {
 // in the overlay pass with the overlay MRT, which keeps the motion of the surfaces under them
 // (Motion.ts). Returns the scene colour's, the nearest surface's, the velocity's, the opaque
 // copy's, the metering illuminance's and the opaque depth's last versions.
-function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[] ): [ ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle ] {
+function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMirror: ( b: PassBuilder ) => void ): [ ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle, ResourceHandle ] {
 
 	const g = p.graph;
 	let { sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, meterLight } = p.resources;
@@ -545,6 +560,7 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[] ): [ Res
 		b.read( opaqueColor );
 		b.read( linearDepth );
 		b.readOptional( seaReflected );
+		readMirror( b );
 		sceneColor = b.write( sceneColor );
 		velocity = b.write( velocity );
 		meterLight = b.write( meterLight );

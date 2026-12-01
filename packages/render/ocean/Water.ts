@@ -37,6 +37,7 @@ import { motionNode, motionState, motionUniforms, outputStruct, reactiveUniforms
 import { sceneUnits } from '../post/PreExposure.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import type { SeaReflection } from './SeaReflection.ts';
+import type { MirrorRead } from './SeaMirror.ts';
 import { settings } from '../Settings.ts';
 
 // The sea surface: an FFT-displaced grid with its normal, reflection, refraction and foam.
@@ -323,6 +324,14 @@ const HORIZON_MIP = 5;
 // that wave's face reflects, which no pixel resolves.
 const BELOW_HORIZON = 0.6;
 
+// The sea's mirror (SeaMirror.ts): the share of its image's width over which a reflected direction
+// leaving the image fades to the panorama; the mip level of its images past which the lobe is too
+// wide for them (`far`: the panorama takes over over the level below it); and how far (m) a ray is
+// followed where the mirror drew nothing along the flat sea's ray.
+const MIRROR_EDGE = 0.04;
+const MIRROR_LOD = { far: 7 } as const;
+const MIRROR_FAR = 1e4;
+
 // The view's elevation (its sine) over which a low sun's lift of the sky's light (shared.ts `skyLift`)
 // comes into the reflection: the far sea mirrors the low band of the sky straight across, which the
 // lift does not raise, and stays under the sky over the horizon.
@@ -415,6 +424,7 @@ export interface WaterInputs {
 	sceneColor: THREE.Texture; // the opaque pass's resolved colour
 	linearDepth: THREE.Texture; // its view-space z: sample 0 (x) and the farthest sample (y)
 	reflection: SeaReflection; // the reflection of what stands above the sea, traced and denoised ahead of the water (SeaReflection.ts)
+	mirror: MirrorRead; // the sea's mirror: the sky and the scene above the sea seen in it (SeaMirror.ts)
 	size?: number;
 	res?: number;
 	quality?: Partial<WaterQuality>; // compile-time: read once, a change needs a new Water (a reload)
@@ -582,13 +592,28 @@ export class Water {
 	// The sea's shading.
 	private buildMaterial(): THREE.NodeMaterial {
 
-		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, reflection, openSea } = this.inputs;
+		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, reflection, mirror, openSea } = this.inputs;
 		const quality = this.quality;
 		const u = this.uniforms;
 		// (REFLECTION_LOBE's spread and lift, and the panorama's texel in radians)
 		const lobeSlopeScale = tuneUniform( 'sea.reflection.slopeScale', REFLECTION_LOBE.slopeScale, { min: 0.5, max: 1.5 } );
 		const lobeLift = tuneUniform( 'sea.reflection.lobeLift', REFLECTION_LOBE.lift, { min: 0, max: 3 } );
 		const panoramaTexel = PI / sky.equirect.height;
+		// a clip position in the sea's mirror to its image's uv (SeaMirror.ts), and the share of a uv
+		// inside the image, faded over MIRROR_EDGE at its borders
+		const mirrorUv = ( clip: V4 ) => {
+
+			const w = max( clip.w, 1e-5 );
+			return vec2( clip.x.div( w ).mul( 0.5 ).add( 0.5 ), float( 0.5 ).sub( clip.y.div( w ).mul( 0.5 ) ) );
+
+		};
+		const mirrorInside = ( uv: V2 ) => {
+
+			const edge = vec4( uv, float( 1 ).sub( uv.x ), float( 1 ).sub( uv.y ) );
+			const fade = smoothstep( vec4( 0 ), vec4( MIRROR_EDGE ), edge );
+			return fade.x.mul( fade.y ).mul( fade.z ).mul( fade.w );
+
+		};
 		// the sea's metering illuminance: a share of the white card's. A quarter puts the sea two stops
 		// under sunlit bare ground in the island views of a clear sky, a closed deck and a cloudy
 		// deck, within a fifth of a stop; a fifth leaves three of those four views outside it and
@@ -799,7 +824,7 @@ export class Water {
 			const NdV = max( dot( N, V ), 1e-4 ).toVar();
 			const Fr = fresnelDielectric( NdV, float( IOR ) ).toVar();
 			// the screen's reflection is traced where the reflectance shows it (tidewater's gate)
-			const traced = u.ssr.greaterThan( 0.5 ).and( Fr.greaterThan( quality.ssrMinFresnel ) );
+			const traced = u.ssr.greaterThan( 0.5 ).and( mirror.on.lessThan( 0.5 ) ).and( Fr.greaterThan( quality.ssrMinFresnel ) );
 			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr, traced };
 
 		};
@@ -915,14 +940,35 @@ export class Water {
 			const lobeUp = min( Rraw.y.add( lift ), 1 ).toVar();
 			const thickness = wp.y.sub( floorHeight( wp.xz ) ).toVar();
 			const skyShare = max( normalCdf( lobeUp.div( rise ) ), smoothstep( 0.25, 0.06, thickness ) ).toVar();
+			// The lobe's direction, lifted, and where the sea's mirror (SeaMirror.ts) shows it: a
+			// direction projects through the mirror camera as a point at infinity (w = 0). Its level
+			// in the mirror's mips: the lobe's width there (no wider than its height over the horizon,
+			// as in the panorama) or the pixel's own spread over the image, whichever is wider. The
+			// mirror's share fades out where the lobe is too wide for the mirror's levels (MIRROR_LOD)
+			// or the direction leaves its image (MIRROR_EDGE), and the panorama takes the rest.
+			const skyY = max( lobeUp, 0.004 ).toVar();
+			const skyAcross = normalize( Rraw.xz.add( vec2( 1e-5, 0 ) ) ).mul( sqrt( float( 1 ).sub( skyY.mul( skyY ) ) ) );
+			const skyDir = vec3( skyAcross.x, skyY, skyAcross.y ).toVar();
+			const skyClip = mirror.viewProjection.mul( vec4( skyDir, 0 ) ).toVar();
+			const skyUv = mirrorUv( skyClip ).toVar();
+			// (the spread taken in uniform control flow, before the branches)
+			const spread = length( fwidth( skyUv ).mul( mirror.size ) ).toVar();
+			const skyLod = log2( max( max( min( lobeW, skyY ).mul( mirror.focal ), spread ), 1 ) ).toVar();
+			const mirrorShare = smoothstep( MIRROR_LOD.far, MIRROR_LOD.far - 1, skyLod ).mul( mirrorInside( skyUv ) )
+				.mul( select( skyClip.w.greaterThan( 1e-4 ), mirror.on, float( 0 ) ) ).toVar();
 			const skyReflection = vec3( 0 ).toVar();
 			// (a share under a thousandth reads no sky)
 			If( skyShare.greaterThan( 1e-3 ), () => {
 
-				const y = max( lobeUp, 0.004 ).toVar();
-				const across = normalize( Rraw.xz.add( vec2( 1e-5, 0 ) ) ).mul( sqrt( float( 1 ).sub( y.mul( y ) ) ) );
-				const mip = log2( max( min( lobeW, y ).div( panoramaTexel ), 1 ) );
-				skyReflection.assign( sky.sample( vec3( across.x, y, across.y ), mip ) );
+				const panorama = vec3( 0 ).toVar();
+				If( mirrorShare.lessThan( 1 ), () => {
+
+					const mip = log2( max( min( lobeW, skyY ).div( panoramaTexel ), 1 ) );
+					panorama.assign( sky.sample( skyDir, mip ) );
+
+				} );
+				const seen = sceneUnits( ( texture( mirror.sky, skyUv ).level( skyLod ) as unknown as V4 ).rgb );
+				skyReflection.assign( mix( panorama, seen, mirrorShare ) );
 
 			} );
 			// (the band at the mirror's own elevation, what the flat sea here reflects)
@@ -947,6 +993,22 @@ export class Water {
 				refl.assign( refl.mul( float( 1 ).sub( rc.a ) ).add( sceneUnits( rc.rgb.mul( reflection.shown ) ) ) );
 
 			} );
+			// What stands above the sea, from the mirror (SeaMirror.ts), premultiplied by its coverage,
+			// over the sky's reflection. The flat sea's mirror at this point is the mirror camera's
+			// pixel through it; its distance gives how far along that ray the surface stands, and the
+			// lobe's direction is followed that far from the point and read where it lands (one
+			// correction: a surface met by the tilted ray at another distance is read a little off).
+			// Where the mirror drew nothing along the flat ray, the tilted one is followed far out.
+			// Its level: the lobe's width at that distance seen from the mirror camera, or the
+			// pixel's spread of the sky's direction, whichever is wider.
+			const flatUv = mirrorUv( mirror.viewProjection.mul( vec4( wp, 1 ) ) ).toVar();
+			const flatDistance = ( textureLoad( mirror.distance, ivec2( clamp( flatUv, 0, 1 ).mul( mirror.size ).min( mirror.size.sub( 1 ) ) ) ) as unknown as V4 ).x.toVar();
+			const along = select( flatDistance.greaterThan( 0 ), max( flatDistance.sub( length( wp.sub( mirror.position ) ) ), 0 ), float( MIRROR_FAR ) ).toVar();
+			const landing = wp.add( skyDir.mul( along ) );
+			const landingUv = mirrorUv( mirror.viewProjection.mul( vec4( landing, 1 ) ) ).toVar();
+			const landingLod = min( log2( max( max( along.mul( lobeW ).div( max( length( landing.sub( mirror.position ) ), 1e-3 ) ).mul( mirror.focal ), spread ), 1 ) ), MIRROR_LOD.far );
+			const above = ( texture( mirror.colour, landingUv ).level( landingLod ) as unknown as V4 ).mul( mirror.on.mul( mirrorInside( landingUv ) ) ).toVar();
+			refl.assign( refl.mul( float( 1 ).sub( above.a ) ).add( sceneUnits( above.rgb ) ) );
 			refl.mulAssign( u.reflection );
 
 			// ---- the key's specular: Beckmann's (Gaussian) distribution of the slopes' alpha^2 under

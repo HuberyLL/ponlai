@@ -92,7 +92,7 @@ export const plants: TestScene = {
 			casters: new THREE.Box3().setFromObject( post ),
 			plants: [ {
 				name: 'patch', sites: sites(),
-				prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true,
+				prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true,
 				cost: 'none', testMode: 'stateless', land: 'independent',
 			} ],
 		};

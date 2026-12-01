@@ -806,6 +806,8 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	} );
 	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.ssrIterations );
 	render.pipeline = pipeline;
+	// the sun's light in the sea's mirror, sharing the scene's shadow map (ocean/SeaMirror.ts)
+	pipeline.seaMirror.key = render.sun;
 	// across a cut the sea's reflection reprojects nothing from the frames before
 	render.history.onCut( 'sea reflection', () => pipeline.seaReflection.clearHistory() );
 	// the pipeline's scene passes by their typed names, for what registers a draw for later
@@ -943,6 +945,9 @@ export function placeVegetation<L>( render: RenderParts, vegetation: Vegetation<
 	// and the screen-space shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`): the ground, and the
 	// plants without a prepass of their own
 	if ( GTAO || SS_SHADOW ) installOpaquePrepass( [ ...ground, ...vegetation.roots( ( kind ) => ! kind.prepass ) ] );
+	// the sea's mirror: the scene's meshes above the sea, but the sky's (the mirror draws its own)
+	// and the kinds left out of it (ocean/SeaMirror.ts)
+	render.pipeline.seaMirror.install( scene, [ render.sky.dome, render.sky.lightning.group, ...vegetation.roots( ( kind ) => ! kind.mirrored ) ] );
 	vegetation.close( 'placeVegetation has placed the kinds in the scene and its prepasses' );
 
 }
@@ -988,7 +993,7 @@ export function createWater( render: RenderParts, { fields, landBox, seaShape, h
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
 		land: landBox, ...seaShape, sunShadow, storm: stormSea, detail: seaDetail,
-		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, reflection: pipeline.seaReflection, quality: quality.water,
+		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, reflection: pipeline.seaReflection, mirror: pipeline.seaMirror.read(), quality: quality.water,
 	} );
 	// the boxes held so far (the plants', a game's props shown before the sea was made)
 	for ( const box of heldOpaque ) render.water.hold( box );

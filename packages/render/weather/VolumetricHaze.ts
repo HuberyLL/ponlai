@@ -1265,8 +1265,8 @@ export class VolumetricHaze {
 	 * `fogLayer` the ground layer is the air's alone (its density without the fog layer's, in the
 	 * layer's shape) and the droplets add no light: the land's sky light (Sky.ts `fogEnvironment`),
 	 * whose key takes no loss through the fog layer either. With no fog layer the two are the same
-	 * light. */
-	openSky( d: V3, height: number, clouds: Sky, distance?: F, fogLayer = true ): { light: V3; transmittance: V3 } {
+	 * light. `live` takes the displayed deck's light and key floor, not the bake's (ocean/SeaMirror.ts). */
+	openSky( d: V3, height: number, clouds: Sky, distance?: F, fogLayer = true, live = false ): { light: V3; transmittance: V3 } {
 
 		const { depth: D } = this.grid;
 		const y = float( height );
@@ -1277,8 +1277,8 @@ export class VolumetricHaze {
 		const whole = ( distance ? min( distance, sky ) : sky ).toVar();
 		const reach = min( whole, this.far ).toVar();
 		const keep = hazeFormKeep( this.sigma.y.mul( reach.mul( meanExtinction( y, y.add( d.y.mul( reach ) ), this.layer, ground ) ) ), this.lightSettings.y );
-		const air = this.scatterToward( d, clouds.bakeDeckIrradianceNode, clouds.clouds, keep );
-		const droplet = fogLayer ? this.dropletToward( d, clouds.bakeDeckIrradianceNode, false ) : null;
+		const deck = live ? clouds.deckIrradianceNode : clouds.bakeDeckIrradianceNode, air = this.scatterToward( d, deck, clouds.clouds, keep );
+		const droplet = fogLayer ? this.dropletToward( d, deck, false ) : null;
 		// (the air's light and the fog layer's droplets', by the fog layer's share of the mean density
 		// over the heights from a to b, as the light kernel takes them without the drift; the air's
 		// alone without the fog layer)
@@ -1298,7 +1298,7 @@ export class VolumetricHaze {
 		// takes it (no caster of the island's: its maps reach no farther than the island)
 		// (along d from its own start, never the camera's: the bake holds no camera; the floor
 		// under a closed deck, `keyFloor`, in the seen panorama only, as the dome's air takes it)
-		const floor = this.keyFloor.mul( clouds.bakeKeyFloor ).toVar();
+		const floor = ( live ? this.keyFloor : this.keyFloor.mul( clouds.bakeKeyFloor ) ).toVar();
 		const shaft = ( t: F ): F => max( this.cloudShaft( vec3( 0, y, 0 ).add( d.mul( t ) ), d, clouds ), floor );
 		const first = scatter( y, y0, shaft( t0.mul( 0.5 ) ) ).toVar();
 		Loop( D, ( { i } ) => {

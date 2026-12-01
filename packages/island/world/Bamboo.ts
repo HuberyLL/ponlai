@@ -514,8 +514,8 @@ export function bambooKinds( bamboo: Bamboo ): VegetationKind<unknown, WorldData
 	// no tier changes their cost and they keep no history; the culms' growth prepares and swaps the
 	// leaves with them
 	return [
-		{ name: 'bamboo', root: bamboo.culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless', land: { follower: 'its growth' }, growth: growth as KindGrowth<unknown, WorldData> },
-		{ name: 'bamboo leaves', root: bamboo.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless', land: { follower: 'the growth of the kind \'bamboo\'' } },
+		{ name: 'bamboo', root: bamboo.culms, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless', land: { follower: 'its growth' }, growth: growth as KindGrowth<unknown, WorldData> },
+		{ name: 'bamboo leaves', root: bamboo.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless', land: { follower: 'the growth of the kind \'bamboo\'' } },
 	];
 
 }

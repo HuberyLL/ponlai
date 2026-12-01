@@ -44,6 +44,7 @@ import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import { SeaReflection } from '../ocean/SeaReflection.ts';
+import { MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { DEFAULT_WATER_QUALITY } from '../ocean/Water.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
@@ -397,6 +398,9 @@ export class Pipeline {
 	 * (ocean/SeaReflection.ts), and its trace's most steps (WaterQuality `ssrIterations`). */
 	readonly seaReflection: SeaReflection;
 	readonly seaIterations: number;
+	/** The sea's mirror: the sky and the scene above the sea seen in it, the water's reflection
+	 * (ocean/SeaMirror.ts), drawn at WaterQuality `mirrorScale` of the render's size. */
+	readonly seaMirror: SeaMirror;
 	readonly resources: {
 		sceneColor: ResourceHandle; sceneDepth: ResourceHandle; linearDepth: ResourceHandle; opaqueColor: ResourceHandle;
 		meadowCoverage: ResourceHandle | null; meadowDepth: ResourceHandle | null; meadowShadows: ResourceHandle | null;
@@ -517,7 +521,7 @@ export class Pipeline {
 
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
 	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts. */
-	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], seaIterations = DEFAULT_WATER_QUALITY.ssrIterations ) {
+	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], seaIterations = DEFAULT_WATER_QUALITY.ssrIterations, mirrorScale = MIRROR_SCALE ) {
 
 		// (the bloom's and the vignette's strengths tunable on debug pages, debug/Tune.ts:
 		// `post.bloom.strength`, `post.vignette.strength`)
@@ -657,6 +661,9 @@ export class Pipeline {
 		this.depthPyramid = new DepthPyramid( g.texture( linearDepth ) );
 		this.seaReflection = new SeaReflection( g );
 		this.seaIterations = seaIterations;
+		// (the sky's haze toward the mirror's sky as the seen panorama's, with the displayed deck's
+		// light: VolumetricHaze.ts `openSky`)
+		this.seaMirror = new SeaMirror( g as unknown as FrameGraph<unknown>, sky, ( d, distance ) => this.air.openSky( d, 0, sky, distance, true, true ), mirrorScale );
 		this.textures = {
 			opaqueColor: g.texture( opaqueColor ), linearDepth: g.texture( linearDepth ), surfaceDepth: g.texture( surfaceDepth ),
 		};
