@@ -34,7 +34,7 @@ import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
-import { worldProgress, landFraming } from './world/WorldStart.ts';
+import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
 import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
@@ -44,7 +44,7 @@ import { surfaceHeights } from './world/ChunkMerge.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
-import { loadBambooLook } from './world/BambooGroves.ts';
+import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
@@ -222,9 +222,11 @@ export function bakeIslandGround( render: RenderParts ) {
 
 	const { renderer } = render;
 
-	// the bamboo's groves (`bamboo=cover,height` loads another look of them), which the ground's
-	// floor follows (the textures' grove field) and the meadow thins under and the bamboo stands in
+	// the bamboo's groves (`bamboo=cover,height` loads another look of them; `plants=off`, none),
+	// which the ground's floor follows (the textures' grove field) and the meadow thins under and the
+	// bamboo stands in
 	loadBambooLook( params.get( 'bamboo' ) );
+	setPlants( plantsOn );
 	return bakeGroundTextures( renderer );
 
 }

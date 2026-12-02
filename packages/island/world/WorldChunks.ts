@@ -81,10 +81,10 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 	// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 	const t0 = performance.now();
-	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE } = options;
+	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true } = options;
 	const generator = cache ? WORLD_GENERATOR_HASH : null;
 	const key = ( ...parts: unknown[] ) => generator === null ? null
-		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, worldSize, contactOcclusion, canopyShadow }, cacheBrowser(), ...parts ] );
+		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, worldSize, contactOcclusion, canopyShadow, plants }, cacheBrowser(), ...parts ] );
 	const threads = wanted ?? Math.min( 6, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
 
 	return new Promise( ( resolve, reject ) => {
@@ -131,7 +131,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 				}
 				const next = field ? needs.shift() ?? queue.shift() : generator !== null ? queue.shift() : undefined;
 				if ( ! next ) continue;
-				send( slot, { kind: 'chunk', ci: next.ci, cj: next.cj, key: key( next.ci, next.cj ), contactOcclusion, canopyShadow } );
+				send( slot, { kind: 'chunk', ci: next.ci, cj: next.cj, key: key( next.ci, next.cj ), contactOcclusion, canopyShadow, plants } );
 
 			}
 

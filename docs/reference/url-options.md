@@ -61,6 +61,13 @@ Contents:
   meadow's thinning under the groves, follow it. The canopy's shadowing baked into the world's
   chunks (their sky visibility) and the ambient light's probes
   (packages/island/world/AmbientProbes.ts) keep the default groves.
+- `plants=off` (debug pages) loads the land without its plants, for the tools that measure the
+  land's own light (`tools/island/meadow-light.mjs`, key:ambient): no bamboo groves (no culm, no
+  canopy, no grove floor, so the meadow grows whole) and no yunpeng
+  (packages/island/world/BambooGroves.ts `setPlants`). Unlike `bamboo=`, it also reaches what the
+  world's chunks bake: the ambient light's probes see no groves, and neither does the canopy's
+  shadowing under `flags=canopyShadow`. The meadow's blades are no occluder in either bake, so
+  `flags=bareGround` with it leaves the land alone. Without it, nothing changes.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.
@@ -799,6 +806,7 @@ the two equal).
 | `size` | `small`, `medium`, `large` | medium | island | the island's size: 10,000, 20,000 or 40,000 m² of land |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
+| `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |

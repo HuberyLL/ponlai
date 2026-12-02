@@ -91,7 +91,7 @@ import { floorAt, FAR_HALF, SHELF_CEILING } from './Bathymetry.ts';
 import { buildFloorTile, nearLandCells, tileIndices, underLand, SEABED_TILE, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
-import { groveSky } from './BambooGroves.ts';
+import { groveSky, setPlants } from './BambooGroves.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
 import { boundedSceneField, contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
 import { bakeProbes, PROBE_NEAR } from './AmbientProbes.ts';
@@ -290,6 +290,9 @@ export interface ChunkOptions {
 	// anchors' `groveSky`); off where the ambient volume carries it (lighting/AmbientSample.ts
 	// CANOPY_SHADE), and off by default as the app builds it, so the node builds check that path
 	canopyShadow?: boolean;
+	// whether the land holds its plants (BambooGroves.ts `setPlants`: `plants=off` leaves the probes
+	// and the canopy without the groves); on by default
+	plants?: boolean;
 }
 
 // What every kind of content of the span x span chunks from ( ci, cj ) reads: the window's
@@ -448,7 +451,8 @@ export function chunkBlock( window: LandField, ci: number, cj: number, span: num
  * (read only round the chunk, for the floor tile's cover test). */
 export function buildChunk( window: LandField, land: LandLattice, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
 
-	const { contactOcclusion = true, canopyShadow = false } = options;
+	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
+	setPlants( plants );
 	const timings: Record<string, number> = {};
 	// eslint-disable-next-line ponlai/scene-clock -- the build's timings, a readout
 	const t0 = performance.now();

@@ -12,7 +12,7 @@
 // The land's options and the framing it sets live here too, since the job asks for the camera's
 // pivot as soon as the land is made, which may be before main.ts runs.
 //
-// Its options (`seed`, `size`, `worldCache`) are the app's settings (packages/render/Settings.ts).
+// Its options (`seed`, `size`, `worldCache`, `plants`) are the app's settings (packages/render/Settings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`) and
 // mounts the world's readiness for the capture tool (WorldBoot.ts).
@@ -49,13 +49,16 @@ export const worldProgress = { text: '', show: null as ( ( text: string ) => voi
 /** Whether the world's chunks come from and go to the cache (`worldCache=off`: never). */
 export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v === 'off' || v === '0' );
 
+/** Whether the land holds its plants (`plants=off`, debug pages: none; BambooGroves.ts `setPlants`). */
+export const plantsOn = ! ( ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) && params.get( 'plants' ) === 'off' );
+
 /** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
  * has it. Returns the land's options and the job main.ts awaits. */
 export function startWorld( start: { webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const size = params.get( 'size' );
 	const landOptions: LandOptions = { worldSeed: seedOf( params.get( 'seed' ) ?? '1' ), worldSize: isWorldSize( size ) ? size : 'medium' };
-	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( landOptions, {
+	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
 		progress: ( done, total ) => {

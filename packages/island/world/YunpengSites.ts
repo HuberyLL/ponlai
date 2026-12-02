@@ -1,4 +1,4 @@
-import { GROVES, culmAt, groveAt, litterAt } from './BambooGroves.ts';
+import { GROVES, culmAt, groveAt, litterAt, plantsOn } from './BambooGroves.ts';
 import { supportsMeadow } from './MeadowSurface.ts';
 import { hash3i, mulberry32, type Rng, type Bounds, type ShoreField } from '../../render/data.ts';
 import { RIM_REACH, sampleRimGround } from './RimGround.ts';
@@ -97,8 +97,10 @@ function upAt( groundAt: ( x: number, z: number ) => number, x: number, z: numbe
 }
 
 /** The clumps over `land` whose middles lie in `box` (half-open), on the ground `groundAt` gives,
- * in the lattice's row order. */
+ * in the lattice's row order. None on a land without its plants (BambooGroves.ts `setPlants`). */
 export function plantClumps( land: ClumpLand, groundAt: ( x: number, z: number ) => number, box: Bounds ): ClumpSite[] {
+
+	if ( ! plantsOn() ) return [];
 
 	const P = MEADOW_CLUMPS, cell = P.cell, reach = Math.ceil( P.apart / cell );
 	// (each cell's grounded candidate, kept: its neighbours ask for it again)
