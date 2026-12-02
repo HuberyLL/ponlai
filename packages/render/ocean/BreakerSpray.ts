@@ -72,8 +72,10 @@ type V3 = THREE.Node<'vec3'>;
 // are integers in fixed point added atomically, so their sum does not depend on the threads' order.
 // A particle is followed past its life for that window, for its landing only.
 //
-// The spray is drawn as the storm's is (Spray.ts `sprayMesh`), fading out with the camera's
-// distance, so the particles exist along every beach and only their drawing depends on the eye. Its
+// The spray is drawn as the storm's is (Spray.ts `sprayMesh`), with every shape of its own on
+// (`SprayShape`: dense spray growing out of the splash, mist streaked along its motion, small dense
+// spray thinned), fading out with the camera's distance, so the particles exist along every beach
+// and only their drawing depends on the eye. Its
 // sun is shaded by the wave that threw it (`waveShadow`, tidewater's: a beach view into the sun
 // sees the spray below the crest line in the wave's shadow), the crest named by the particle's seed.
 // SPRAY_CAPACITY scales every group's slots: the load-time cost of the spray (a quality setting's
@@ -177,7 +179,7 @@ export class BreakerSpray {
 		// surface bake reads after the breakers' pass)
 		const deposit = breakers.inputs.shoreWaves.deposit;
 		this.kernels = [ ...( deposit ? [ deposit.clear ] : [] ), this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
-		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray', this.waveShadow( light.sunDir ) );
+		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray', { shadow: this.waveShadow( light.sunDir ), grow: true, streak: true, thin: true } );
 
 	}
 
