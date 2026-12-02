@@ -2,8 +2,8 @@
 //
 // It answers "does the built page load, draw, move, pause and take its keys as it should, without
 // errors", in a real browser, on `?debug&paused&t=12&dpr=1`. The island camera: a left drag and W
-// pan it (the hand moves it by default), the wheel never zooms the island view in past its start
-// but zooms out from a nearer start (`dist=50`) to the farthest zoom, and `cameraInput=off` holds
+// pan it (the hand moves it by default), the wheel zooms the island view in from its start and
+// out from a nearer start (`dist=50`) to the farthest zoom, and `cameraInput=off` holds
 // it; each input step waits for the page's rendered frames.
 //
 // Usage:
@@ -129,13 +129,13 @@ try {
 	const ahead = [ - start.back[ 0 ], 0, - start.back[ 2 ] ];
 	assert.ok( panned( dragged, forward ) && dot( moved( dragged, forward ), ahead ) > 0.5, `W pans the island camera forward (moved ${ moved( dragged, forward ) })` );
 	checks.push( 'A real left drag and W pan the island camera, keeping its distance, heading and tilt' );
-	// The island view starts where it frames the land, and the wheel zooms it in from there to 22 m
-	// (CameraViews.ts): the farthest zoom is 70 m, or the start where it stands farther.
+	// The island view starts where it frames the land, and the wheel zooms it in from there to 35 m
+	// (CameraViews.ts): the farthest zoom frames the land and its shallows.
 	await page.mouse.move( 836, 470 );
 	await page.mouse.wheel( 0, - 380 );
 	await drawn( 30 );
 	const zoomedIn = await pose();
-	assert.ok( zoomedIn.distance < forward.distance - 1 && zoomedIn.distance >= 22 - 1e-3, `the wheel zooms the island view in from its start, to 22 m at the nearest (${ forward.distance } to ${ zoomedIn.distance })` );
+	assert.ok( zoomedIn.distance < forward.distance - 1 && zoomedIn.distance >= 35 - 1e-3, `the wheel zooms the island view in from its start, to 35 m at the nearest (${ forward.distance } to ${ zoomedIn.distance })` );
 	await page.screenshot( { path: `${ out }/close.png` } );
 	checks.push( `The wheel zooms the island view in from its start (${ start.distance.toFixed( 1 ) } m to ${ zoomedIn.distance.toFixed( 1 ) } m; farthest ${ start.farthest.toFixed( 1 ) } m)` );
 	await page.setViewportSize( { width: 1280, height: 800 } );
@@ -152,7 +152,7 @@ try {
 	await page.locator( '.lil-gui.lil-root' ).waitFor( { state: 'hidden' } );
 	assert.equal( await page.locator( '.lil-gui.lil-root' ).isVisible(), false );
 	checks.push( 'H toggles the hidden tuning controls' );
-	// From a start nearer than the farthest zoom (`dist`, m) the wheel zooms out, to 70 m at most, and
+	// From a start nearer than the farthest zoom (`dist`, m) the wheel zooms out, to the farthest zoom at most, and
 	// back in.
 	const loadAt = async ( query ) => {
 		await page.goto( reviewUrl( `${ base }/?debug&paused&t=12&dpr=1&${ query }` ) );
@@ -170,7 +170,7 @@ try {
 	for ( let i = 0; i < 3; i ++ ) await page.mouse.wheel( 0, - 380 );
 	await drawn( 30 );
 	const back = await pose();
-	assert.ok( back.distance < out1.distance - 1 && back.distance >= 22 - 1e-3, `the wheel zooms back in (${ out1.distance } to ${ back.distance })` );
+	assert.ok( back.distance < out1.distance - 1 && back.distance >= 35 - 1e-3, `the wheel zooms back in (${ out1.distance } to ${ back.distance })` );
 	checks.push( 'The wheel zooms the island view out to the farthest zoom and back in' );
 	// `cameraInput=off` holds the island view: a drag, W and the wheel leave it where it is
 	await loadAt( 'cameraInput=off' );
