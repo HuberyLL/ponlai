@@ -13,7 +13,7 @@ import { UPWIND } from './Meadow.ts';
 // It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. In the air
 // its dry colour is SAND_TONE of the floor's over the island's ratio of a grain's albedo under water
 // to its albedo dry (TerrainMaterial.ts SUBMERGED_ROCK, 0.94), balanced toward a dry quartz sand's
-// yellow (SAND_WARM, its luminance kept): about 0.13 in green, under real sands (0.15 to 0.3), as
+// yellow (SAND_WARM, its luminance kept): about 0.12 in green, under real sands (0.15 to 0.3), as
 // the stone is kept darker than real stone. The exposure is set for the meadow, whose ground is
 // about 0.09: the floor's sand itself in the air (about 0.21) met the tone curve's shoulder in the
 // noon sun and drew the beach as one flat blue-white sheet (a display value of 0.65 linear, its
@@ -41,14 +41,16 @@ type F = THREE.Node<'float'>;
 
 /** The beach's dry sand against the floor's sand (see the header), and the depth (m) by which it
  * is the floor's under the water. */
-export const SAND_TONE = 0.6, SAND_DEEP = 1.2;
+export const SAND_TONE = 0.55, SAND_DEEP = 1.2;
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
 // The dry sand's colour balance against the floor's sand (R/G 1.18, B/G 0.80, a grey sand under the
-// water's blue): a dry quartz sand's R/G 1.22 and B/G 0.55, its luminance kept.
+// water's blue): a yellow sand's R/G 1.4 and B/G 0.5, its luminance kept. At a dry quartz sand's
+// 1.22 and 0.55 the noon frame still drew it grey green (Oklab hue 135 degrees, chroma 0.02), as the
+// meadow's soil needed its own push (TerrainMaterial.ts GROUND_OCHRE).
 const SAND_WARM = ( () => {
 
-	const c = [ 1.22 / 1.18, 1, 0.55 / 0.8 ];
+	const c = [ 1.4 / 1.18, 1, 0.5 / 0.8 ];
 	const y = 0.2126 * c[ 0 ] + 0.7152 * c[ 1 ] + 0.0722 * c[ 2 ];
 	return c.map( ( v ) => v / y ) as [ number, number, number ];
 

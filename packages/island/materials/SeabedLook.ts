@@ -46,9 +46,10 @@ export function floorSand( broad: F, detail: V3, silt: F ): V3 {
 //   gravelAt: samples the gravel at a rate (tiles a metre) under a rotation and offset, at an
 //             explicit level, so it can be called inside the apron's branch
 // Returns the albedo with the seagrass and rubble shares (the material also bends its normal by
-// them) and `relief`, the height of the stones over the sand (the material takes their slope from
-// its screen derivatives, outside the branch).
-export function seabedAlbedo( bed: V2, broad: F, detail: V3, shore: F, wander: F, gravelAt: ( rate: number, c: number, sn: number, at: number ) => V4 ): { albedo: V3; grass: F; rubble: F; relief: F } {
+// them), `stones`, the share of the point that is a stone rather than the sand between them, and
+// `relief`, the height of the stones over the sand (the material takes their slope from its screen
+// derivatives, outside the branch).
+export function seabedAlbedo( bed: V2, broad: F, detail: V3, shore: F, wander: F, gravelAt: ( rate: number, c: number, sn: number, at: number ) => V4 ): { albedo: V3; grass: F; rubble: F; stones: F; relief: F } {
 
 	// Broad sand colour carries the shallows; low-relief ripples stay subordinate so the
 	// ocean does not look like a transparent lid over an engraved, striped floor. The clean sand
@@ -62,7 +63,7 @@ export function seabedAlbedo( bed: V2, broad: F, detail: V3, shore: F, wander: F
 	const grass = smoothstep( 0.4, 0.6, bed.x.add( detail.x.sub( 0.5 ).mul( 0.35 ) ) );
 	const grassC = mix( vec3( 0.198, 0.243, 0.099 ), vec3( 0.297, 0.365, 0.149 ), detail.y ).mul( FLOOR_ALBEDO.gain );
 	const albedo = mix( sand, grassC, grass ).toVar();
-	const relief = float( 0 ).toVar();
+	const relief = float( 0 ).toVar(), stones = float( 0 ).toVar();
 	// rubble shed from the cliffs: an apron of stones round the foot, gone by 2 to 4 m from the shore
 	// on the dark floor and by little over a metre on the shelf's pale flats, its edge wandering so
 	// it never follows the coast as a band. Only its fragments pay for the stones. They come from
@@ -88,10 +89,11 @@ export function seabedAlbedo( bed: V2, broad: F, detail: V3, shore: F, wander: F
 		const value = tone.mul( detail.x.sub( 0.5 ).mul( 0.4 ).add( 1 ) ).mul( crown );
 		const film = mix( vec3( 1 ), vec3( 0.84, 0.74, 0.46 ), smoothstep( 0.45, 0.75, detail.y ).mul( 0.4 ) );
 		const stone = vec3( 1, 0.95, 0.84 ).mul( value ).mul( film ).mul( RUBBLE_TONE * FLOOR_ALBEDO.gain );
-		albedo.assign( mix( albedo.mul( mix( float( 1 ), float( 0.85 ), apron ) ), stone, smoothstep( level, level.add( 0.45 ), height ) ) );
+		stones.assign( smoothstep( level, level.add( 0.45 ), height ) );
+		albedo.assign( mix( albedo.mul( mix( float( 1 ), float( 0.85 ), apron ) ), stone, stones ) );
 		relief.assign( height.sub( level ).max( 0 ) );
 
 	} );
-	return { albedo, grass, rubble: apron, relief };
+	return { albedo, grass, rubble: apron, stones, relief };
 
 }

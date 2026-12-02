@@ -41,6 +41,9 @@ export const BANK_LIP = 0.85;
 const BANK_EASE = 7;
 // the bank's rubble apron and its earth step, inland from the waterline (m)
 const BANK_STEP = [ 1.2, 1.6 ] as const;
+// a grass bank's step where its turf has slumped over it (a share of its height), and the range of
+// `bankExposed`'s noise over which its face opens
+const BANK_SLUMP = 0.35, BANK_OPEN = [ 0.06, 0.26 ] as const;
 // a beach's berm and the dune ridge over the plateau (m)
 const BERM = [ 0.9, 1.1 ] as const, DUNE = 0.3, DUNE_BACK = 3;
 /** The cliff's foot: a platform this high above the sea (m). */
@@ -82,7 +85,8 @@ function beachTop( u: number, w: number, p: number ): number {
 
 }
 
-/** The grass bank's top u m inland (the bank's step b, the plateau p). */
+/** The grass bank's top u m inland (the bank's step b, the plateau p): the apron, the earth step
+ * up to the lip, the plateau. */
 function bankTop( u: number, b: number, p: number ): number {
 
 	const [ apron, step ] = BANK_STEP;
@@ -109,7 +113,7 @@ export function landTop( u: number, c: CoastSample, x: number, z: number ): numb
 	let h = 0;
 	if ( c.cliff > 0 ) h += c.cliff * ramp( 2, CLIFF_RISE, c.cliffTop, p, u );
 	if ( c.beach > 0 ) h += c.beach * beachTop( u, c.beachWidth, p );
-	if ( c.bank > 0 ) h += c.bank * bankTop( u, c.bankHeight, p );
+	if ( c.bank > 0 ) h += c.bank * bankTop( u, c.bankHeight * ( BANK_SLUMP + ( 1 - BANK_SLUMP ) * bankExposed( x, z ) ), p );
 	return h;
 
 }
@@ -150,8 +154,39 @@ export function duneGrass( u: number, w: number ): number {
 
 }
 
-/** A grass bank's turf ends this far inland (m): the step and the rubble under it are bare. */
-export const BANK_BARE = BANK_STEP[ 1 ];
+/** How much a grass bank's earth face is open at ( x, z ), 0 to 1: a noise over a few metres
+ * along the shore, so the bare earth shows in patches (about a third of the bank's length) between
+ * stretches where the turf has slumped over the step and comes down nearly to the water. */
+export function bankExposed( x: number, z: number ): number {
+
+	const n = noise3( x / 5.5 + 1.9, 7.3, z / 5.5 - 4.6 ) + 0.4 * noise3( x / 2.1 - 7.7, 2.2, z / 2.1 + 3.1 );
+	return smoothstep( BANK_OPEN[ 0 ], BANK_OPEN[ 1 ], n );
+
+}
+
+/** How far inland (m) a grass bank's turf ends at ( x, z ): where the face is open (`bankExposed`)
+ * the apron and the step under the lip are bare, the sod's edge wandering with a noise over tens of
+ * metres from where it hangs over the step's top to a little behind the lip; less where the face
+ * opens only partly, and none where it is closed, so the turf runs down the slumped step to the swash
+ * (WorldShapes.ts `turfAt`). */
+export function bankBare( x: number, z: number ): number {
+
+	const wander = smoothstep( - 0.45, 0.45, noise3( x / 11 + 3.7, 4.4, z / 11 - 8.2 ) );
+	return BANK_STEP[ 1 ] * ( 0.9 + 0.15 * wander ) * bankExposed( x, z );
+
+}
+
+/** The share of the ground that is a grass bank's open earth at signed distance d from the coast
+ * (m, negative inland): the bank's ground (`bankShare`) where its turf has ended (`bankBare`), in
+ * the plan, over 15 cm either side of the sod's edge; all of it out from the coast. */
+export function bankOpen( d: number, c: CoastSample, x: number, z: number ): number {
+
+	const share = bankShare( d, c );
+	if ( share <= 0 || d >= 0 ) return share;
+	const bare = bankBare( x, z );
+	return share * ( 1 - smoothstep( bare - 0.15, bare + 0.15, - d ) );
+
+}
 
 /** The cliff's foot platform's width at ( x, z ) (m). */
 const footWidth = ( x: number, z: number ) => FOOT_WIDTH[ 0 ] + ( FOOT_WIDTH[ 1 ] - FOOT_WIDTH[ 0 ] ) * smoothstep( - 0.4, 0.4, noise3( x / 23 + 5.1, 8.8, z / 23 - 2.6 ) );

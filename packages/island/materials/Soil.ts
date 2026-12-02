@@ -6,16 +6,20 @@ import { LAND } from '../world/LandLattice.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { groveAt } from '../world/BambooGroves.ts';
 import { sampleCoast, coastSample, type CoastField } from '../world/CoastField.ts';
-import { sandShare, bankShare } from '../world/Heights.ts';
+import { sandShare, bankShare, bankOpen } from '../world/Heights.ts';
 import { sampleField } from '../world/ChunkMerge.ts';
 import type { ShoreField } from '../../render/data.ts';
 
 // The root bed cut open at the meadow's shoulder (TerrainMaterial's root-soil cut).
 // Thickness and exposed patches vary independently, so the root bed never becomes a belt.
 // The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m.
-// Its first layer's R and second layer's A hold the coast's ground: the share that is a grass bank's
-// earth and the share that is a beach's sand (Heights.ts `bankShare`, `sandShare`), written with the
-// land's heights (`setSoilShore`) and zero away from the coast.
+// Its first layer's R and second layer's A hold the coast's ground: a grass bank's (`soilBank`) and
+// the share that is a beach's sand (Heights.ts `sandShare`), written with the land's heights
+// (`setSoilShore`) and zero away from the coast. R carries two shares in one channel, the bank's
+// ground (Heights.ts `bankShare`) and, of it, its open earth where the turf has ended (`bankOpen`), as
+// half their sum: a third layer for one value would add half again to the map's memory. Their
+// decoding is exact where the bank is the whole coast; where it fades into another kind, over tens
+// of metres, it reads a little more bank ground and a little less open earth.
 // Its second layer holds the bamboo groves' density there (R: BambooGroves.ts `groveAt`, drawn at
 // GROVE_CELL and filled in between), and the land's height (the height map, Heights.ts, over
 // ISLAND_TOP +- SOIL_LEVEL_RANGE, in 16 bits: G the high byte, B the low, which linear filtering
@@ -40,9 +44,18 @@ export function soilGroveLevel( map: THREE.Texture, xz: THREE.Node<'vec2'> ): { 
 
 }
 
-/** Writes the coast's ground into the map (the first layer's R: the bank's earth, the second's A: the
- * beach's sand) from the shore's signed distance `shore` (ChunkMerge.ts, clamped to +-LAND_REACH)
- * and the coast field. */
+/** A grass bank's ground from the map's first layer at a point (a node): the share of the ground
+ * that is the bank's (`ground`) and the share that is its open earth, no turf over it (`open`). */
+export function soilBank( layer0: THREE.Node<'vec4'> ): { ground: THREE.Node<'float'>; open: THREE.Node<'float'> } {
+
+	const r2 = layer0.r.mul( 2 );
+	return { ground: r2.min( 1 ), open: r2.sub( 1 ).max( 0 ) };
+
+}
+
+/** Writes the coast's ground into the map (the first layer's R: the bank's, `soilBank`; the second's
+ * A: the beach's sand) from the shore's signed distance `shore` (ChunkMerge.ts, clamped to
+ * +-LAND_REACH) and the coast field. */
 export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, coast: CoastField ): void {
 
 	const data = map.image.data as Uint8Array, layer = SOIL_SIZE * SOIL_SIZE * 4, c = coastSample();
@@ -62,7 +75,7 @@ export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, co
 
 			}
 			sampleCoast( coast, x, z, c );
-			data[ k ] = pack( bankShare( d, c ) );
+			data[ k ] = pack( ( bankShare( d, c ) + bankOpen( d, c, x, z ) ) / 2 );
 			data[ layer + k + 3 ] = pack( sandShare( d, c ) );
 
 		}

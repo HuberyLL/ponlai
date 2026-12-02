@@ -87,7 +87,7 @@ import type { Bounds, CasterColumns } from '../../render/data.ts';
 import { surfaceNets } from './SurfaceNets.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
-import { floorAt, FAR_HALF, SHELF_CEILING } from './Bathymetry.ts';
+import { floorAt, FAR_HALF, FLOOR_TOP } from './Bathymetry.ts';
 import { buildFloorTile, nearLandCells, tileIndices, underLand, SEABED_TILE, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
@@ -315,7 +315,7 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	const islandSolid: SolidBounds = { field: sdf, min: [ area.x0, ISLAND_BOTTOM - 0.3, area.z0 ], max: [ area.x1, ISLAND_PEAK + 0.6, area.z1 ] };
 	const seabedSDF: SDF = ( x, y, z ) => y - renderedFloor( x, z );
 	const solids: SolidBounds[] = [ islandSolid, ...rockBounds, {
-		field: seabedSDF, min: [ - FAR_HALF, - 32, - FAR_HALF ], max: [ FAR_HALF, SHELF_CEILING, FAR_HALF ],
+		field: seabedSDF, min: [ - FAR_HALF, - 32, - FAR_HALF ], max: [ FAR_HALF, FLOOR_TOP, FAR_HALF ],
 	} ];
 	const aoSdf = contactOcclusion ? boundedSceneField( solids ) : undefined;
 	const contacts = ( receiver?: SDF ) => contactOcclusion ? contactVisibilitySampler( solids, receiver ) : undefined;

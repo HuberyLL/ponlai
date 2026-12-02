@@ -15,7 +15,7 @@ import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { coastSample, sampleCoast, type CoastField, type CoastSample } from './CoastField.ts';
-import { heightAt, landTop, duneGrass, BANK_BARE, FOOT, LAND_PEAK, PLATEAU, SHELF_CEILING } from './Heights.ts';
+import { heightAt, landTop, duneGrass, bankBare, FOOT, LAND_PEAK, PLATEAU, SHELF_CEILING } from './Heights.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
 
@@ -232,7 +232,7 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 	if ( d >= 0 ) return 0;
 	const c = sampleCoast( fp.coast, x, z, scratch );
 	if ( c.beach > 0.5 && - d < 0.85 * c.beachWidth + 0.75 ) return 0;
-	if ( c.bank > 0.5 && - d < BANK_BARE ) return 0;
+	if ( c.bank > 0.5 && - d < bankBare( x, z ) ) return 0;
 	if ( heightAt( d, c, x, z ) <= WALK_LEVEL ) return 0;
 	return 1 - ( 1 - duneGrass( - d, c.beachWidth ) ) * smoothstep( 0.25, 0.6, c.beach );
 
@@ -248,7 +248,7 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 // alone, as chunk meshes need (their neighbours evaluate the same points in another order).
 // The map's solid is y below the map, cut off where the map lies below SHELF_CEILING (the sea
 // floor's tiles draw that, Bathymetry.ts): its cut face stands on the line where the floor crosses
-// the ceiling and lies inside the floor's fold, never seen.
+// the ceiling, under the floor's lip over the island's edge (Bathymetry.ts SEAM_LIP), never seen.
 export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25 ) ): SDF {
 
 	const c = coastSample();

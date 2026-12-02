@@ -8,7 +8,7 @@ import { type Shared, DETAIL_SIZE, GTAO, floorOcclusion, receiveScreenAO, screen
 import { settings } from '../IslandSettings.ts';
 import { SCAN_LAYER, type GroundTextures } from './GroundTextures.ts';
 import { MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_MAX_DROP, groundGains } from './Meadow.ts';
-import { SOIL_EXTENT, SOIL_PALETTE, soilGroveLevel, soilUniforms } from './Soil.ts';
+import { SOIL_EXTENT, SOIL_PALETTE, soilBank, soilGroveLevel, soilUniforms } from './Soil.ts';
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
@@ -132,8 +132,14 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // foot reaches `foot` (m above the water) and on down into the water.
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ], cut: [ - 1.4, - 1.5 ],
-	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], roots: [ 0.3, 0.05 ], threads: 0.35, foot: [ 0.25, 0.5 ],
+	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
+	foot: [ 0.25, 0.5 ],
 } as const;
+// A grass bank's open earth: a moist topsoil, about 0.1 in luminance (linear). Measured albedos of
+// soils run from about 0.05 dark and wet to 0.4 light and dry (Oke 1987, Boundary Layer Climates,
+// Table 1.1); a moist loam under turf lies near the dark end. Its root mat is darker still
+// (SOIL_PALETTE.root against .cut).
+const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
 
 // canopy: direct light left under the meadow's blades (1 where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
@@ -243,7 +249,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
 		const C = COAST_GROUND;
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
-		const onBank = soil0 ? soil0.r : float( 0 );
+		const bank = soil0 ? soilBank( soil0 ) : { ground: float( 0 ), open: float( 0 ) };
+		const onBank = bank.ground.toVar();
 		const deepSand = vegetation ? smoothstep( C.floorSand[ 0 ], C.floorSand[ 1 ], p.y ).toVar() : float( 0 );
 		// (just over the cut the shallows' solid stands on, every face: its cut face showed through
 		// the floor's fold as a dark line along the seam)
@@ -254,7 +261,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const stone = float( 1 ).sub( sandGround ).sub( bankGround ).toVar();
 		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's step
 		const turfAllowed = vegetation ? float( 1 ).sub( max( soilTop!.sand, deepSand ) )
-			.mul( float( 1 ).sub( onBank.mul( float( 1 ).sub( smoothstep( BANK_LIP - C.bankTurf[ 0 ], BANK_LIP - C.bankTurf[ 1 ], p.y ) ) ) ) ).toVar() : float( 1 );
+			.mul( float( 1 ).sub( max(
+				bank.open.mul( float( 1 ).sub( smoothstep( BANK_LIP - C.bankTurf[ 0 ], BANK_LIP - C.bankTurf[ 1 ], p.y ) ) ),
+				onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ) ).toVar() : float( 1 );
 		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
 		// fell, the bed coordinate and the depth below the column's own top; how much rock
 		// overhangs the point, how exposed the coast is to the waves and whether it lies in a pocket.
@@ -568,23 +577,23 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					// the step's earth, a mat of roots under the turf at its top
 					const under = float( BANK_LIP ).sub( p.y ).toVar();
 					const mat = smoothstep( - G.roots[ 0 ], - G.roots[ 1 ], under.negate() );
-					const earth = mix( vec3( ...SOIL_PALETTE.cut ), vec3( ...SOIL_PALETTE.root ), mat.mul( 0.7 ) )
+					const earth = mix( vec3( ...BANK_EARTH ), vec3( ...SOIL_PALETTE.root ), mat.mul( 0.7 ) )
 						.mul( H.r.mul( 0.35 ).add( 0.83 ) ).mul( mix( float( 0.88 ), float( 1.14 ), soil0!.a ) ).toVar();
 					// root threads hanging from the mat down the face, drawn out down it
 					const run = vec2( along.mul( 3.1 ), p.y.mul( 0.4 ) );
 					const strands = texture( tex.heights, run ).grad( vec2( length( dpx.xz ).mul( 3.1 ), dpx.y.mul( 0.4 ) ), vec2( length( dpy.xz ).mul( 3.1 ), dpy.y.mul( 0.4 ) ) ).g;
 					const threads = smoothstep( 0.6, 0.72, strands ).mul( float( 1 ).sub( smoothstep( 0, G.threads, under ) ) ).mul( float( 1 ).sub( smoothstep( 0.8, 0.95, n0.y ) ) );
 					earth.assign( mix( earth, vec3( ...SOIL_PALETTE.root ).mul( 0.6 ), threads.mul( 0.8 ) ) );
-					// the rubble at its foot and on into the water: the floor's stones (SeabedLook.ts), dry
-					// above the swash and darkened as wet stone in it
+					// the foot and on into the water: pebbles, the floor's stones (SeabedLook.ts), in the
+					// earth, both wet near the water; under it the floor's stones and sand
 					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
 					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
-					const rubble = seabedAlbedo( vec2( 0, 1 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt ).albedo;
+					const rubble = seabedAlbedo( vec2( 0, 1 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
 					const above = p.y.sub( wl ).toVar();
-					// (in the air at the sand's tone, BeachSand.ts SAND_TONE: the bed between the stones is sand)
-					const dryRubble = wetAlbedo( rubble.mul( SAND_TONE * SAND_DRY ), float( 1 ).sub( smoothstep( 0, 0.32, above ) ) );
-					const rubbleC = mix( dryRubble, rubble.mul( mix( float( SAND_TONE ), float( 1 ), smoothstep( 0, SAND_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
-					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ) ) );
+					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
+					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
+					const rubbleC = mix( wetFoot, rubble.albedo.mul( mix( float( SAND_TONE ), float( 1 ), smoothstep( 0, SAND_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
+					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
 					bankC.assign( mix( earth, rubbleC, foot ) );
 					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
 					bankRough.assign( mix( float( 0.96 ), mix( float( 0.85 ), float( 0.5 ), smoothstep( 0.32, 0, above ) ), foot ) );
