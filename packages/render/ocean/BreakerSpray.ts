@@ -85,11 +85,16 @@ type V3 = THREE.Node<'vec3'>;
 // SPRAY_CAPACITY scales every group's slots: the load-time cost of the spray (a quality setting's
 // handle), which caps a large breaker's count lower and leaves a small one's alone.
 //
-// A wave's spray ends when the next wave of its parity begins to plunge (two periods on); spray that
-// would live longer than that is cut.
+// A wave's slot passes to the next wave of its parity when that one begins to plunge (two periods
+// on; the `waves` pass finds when). So that its spray does not vanish there at once, none of its
+// particles is born in the last SPRAY_STAGE.handover seconds before it, none lives past it (a
+// particle's life is shortened to end there, and it fades out over that shorter life as over its
+// own) and the foam its spray left fades out over that last second.
 
 /** The stages of a breaker (tidewater's), as ranges of its breaking b (Surf.ts `breaking`): each
- * group of particles is born over its stage's window. `begin` the b at which a wave takes its slot. */
+ * group of particles is born over its stage's window. `begin` the b at which a wave takes its slot,
+ * `fall` the drop in b that ends its first rise, `handover` (s) how long before the next wave of its
+ * parity takes the slot its spray stops being born and its foam fades out. */
 const STAGES = [
 	{ name: 'lipShed', b: [ 0.5, 0.93 ] },
 	{ name: 'impact', b: [ 0.87, 1.14 ] },
@@ -99,7 +104,7 @@ const STAGES = [
 	{ name: 'drift', b: [ - 0.4, 0.9 ] },
 ] as const;
 const STAGE = Object.fromEntries( STAGES.map( ( s, k ) => [ s.name, k ] ) ) as Record<typeof STAGES[ number ][ 'name' ], number>;
-export const SPRAY_STAGE = { begin: 0.5, fall: 0.02 } as const;
+export const SPRAY_STAGE = { begin: 0.5, fall: 0.02, handover: 1 } as const;
 
 /** The groups of particles (tidewater's emitters): the stage they are born over, the weight of the
  * stage that thins them (`weight`, below), tidewater's rate per second per station (m of crest
@@ -163,7 +168,8 @@ export class BreakerSpray {
 	// per station and sample: ( sigma, the depth (m), the nearest shore point ), ( the swell's share,
 	// the beach's share )
 	private readonly transect;
-	// per station and slot: ( the wave, 1 if any ), then the stages' windows ( start, end ) in pairs
+	// per station and slot: ( the wave, 1 if any, the time (s) the next wave of its parity takes the
+	// slot ), then the stages' windows ( start, end ) in pairs
 	private readonly waves;
 	private readonly pos;
 	private readonly vel;
@@ -356,8 +362,27 @@ export class BreakerSpray {
 					} );
 
 				} );
+				// when the next wave of this parity takes the slot: the first time its crest passes a sample
+				// where it plunges (the search above, for that wave)
+				const next = float( 1e9 ).toVar();
+				If( found.greaterThan( 0 ), () => {
+
+					const m = wave.add( 2 ).toVar();
+					Loop( S, ( { i: k } ) => {
+
+						const at = sample( uint( k ) );
+						const { b, tracked } = this.breakerAt( at, m );
+						If( tracked.and( b.greaterThanEqual( SPRAY_STAGE.begin ) ), () => {
+
+							next.assign( min( next, m.sub( at.a.x ).mul( clock.period ) ) );
+
+						} );
+
+					} );
+
+				} );
 				const e = t.mul( 4 );
-				this.waves.element( e ).assign( vec4( wave, found, 0, 0 ) );
+				this.waves.element( e ).assign( vec4( wave, found, next, 0 ) );
 				for ( let w = 0; w < NW; w += 2 ) this.waves.element( e.add( 1 + w / 2 ) ).assign( vec4( start[ w ], end[ w ], start[ w + 1 ], end[ w + 1 ] ) );
 
 			} );
@@ -387,7 +412,7 @@ export class BreakerSpray {
 				const slots = pick( g, SLOTS );
 				const life = pick( g, GROUPS.map( ( x ) => x.life ) ).toVar();
 				const w0 = this.waves.element( pair.mul( 4 ) ).toVar();
-				const wave = w0.x, found = w0.y;
+				const wave = w0.x, found = w0.y, next = w0.z;
 				// the group's window
 				const windows = [ 1, 2, 3 ].map( ( k ) => this.waves.element( pair.mul( 4 ).add( k ) ).toVar() );
 				const stage = pick( g, GROUPS.map( ( x ) => x.stage ) );
@@ -460,7 +485,7 @@ export class BreakerSpray {
 						// (what reads on screen saturates: bigger breakers make bigger structures, not ever more)
 						const energies: Record<string, F> = { E: pow( Hc, 1.7 ), Eb: pow( min( Hb, 2 ).div( 0.6 ), 1.7 ), Hc };
 						const rate = pick( g, GROUPS.map( ( x ) => float( x.rate ).mul( energies[ x.energy ] ).mul( weights[ x.weight ] ) ) );
-						If( r( 2 ).lessThan( rate.mul( step ).mul( this.params.spray ) ), () => {
+						If( r( 2 ).lessThan( rate.mul( step ).mul( this.params.spray ) ).and( born.lessThan( next.sub( SPRAY_STAGE.handover ) ) ), () => {
 
 							// where and how it starts, by its family
 							const C: Context = { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore, spacing };
@@ -477,7 +502,9 @@ export class BreakerSpray {
 							If( g.lessThan( DENSE ), () => set( this.dropStart( g, C, r ) ) )
 								.ElseIf( g.lessThan( MIST ), () => set( this.denseStart( g, C, r ) ) )
 								.Else( () => set( this.mistStart( g, C, r ) ) );
-							const alive = age.lessThan( lived ).toVar();
+							// (drawn no later than the next wave of its parity takes the slot)
+							const shown = min( lived, next.sub( born ) ).toVar();
+							const alive = age.lessThan( shown ).toVar();
 							If( age.lessThan( lived.add( select( kind.equal( SPRAY_KIND.MIST ), float( 0 ), float( SPRAY_DEPOSIT.window ) ) ) ), () => {
 
 								// the air: the wind near the surface, gusty, as it blows where and when the particle is born
@@ -544,7 +571,8 @@ export class BreakerSpray {
 									If( landed.greaterThan( 0 ).and( wet.greaterThan( 0 ) ).and( since.lessThan( SPRAY_DEPOSIT.window ) ), () => {
 
 										const drops = select( dense, float( KIND.deposit[ SPRAY_KIND.SPRAY ] ), select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.deposit[ SPRAY_KIND.LIGAMENT ] ), float( KIND.deposit[ SPRAY_KIND.DROPLET ] ) ) );
-										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
+										const handover = clamp( next.sub( clock.time ).div( SPRAY_STAGE.handover ), 0, 1 );
+										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( handover ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
 										shoreWaves.depositAt( landP.xz, uint( amount ) );
 
 									} );
@@ -567,7 +595,7 @@ export class BreakerSpray {
 									const tag = float( pair.add( 1 ) ).add( draw );
 									pos.assign( vec4( p, age ) );
 									vel.assign( vec4( v, grown ) );
-									info.assign( vec4( kind, lived, shoreWaves.waterAt.add( shoreWaves.surfHeightAt( p.xz, clock.time ) ), tag ) );
+									info.assign( vec4( kind, shown, shoreWaves.waterAt.add( shoreWaves.surfHeightAt( p.xz, clock.time ) ), tag ) );
 
 								} );
 
