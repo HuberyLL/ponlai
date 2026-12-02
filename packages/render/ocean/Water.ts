@@ -10,7 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, texture, textureLoad, textureSize, uniform, varying, positionGeometry, positionWorld, positionPrevious,
+	Fn, If, attribute, texture, textureLoad, textureSize, uniform, varying, varyingProperty, positionGeometry, positionWorld, positionPrevious,
 	cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelViewMatrix, modelViewProjection,
 	cameraProjectionMatrixInverse, screenUV, float, int, ivec2, vec2, vec3, vec4, mix, smoothstep, clamp, length, normalize, dot,
 	max, min, sqrt, exp, log2, abs, fwidth, reflect, refract, select, step, dFdx, dFdy, luminance, property,
@@ -24,6 +24,7 @@ import { flowLace, laceTexture, surfFoamLight, surfFoamShading } from './SurfFoa
 import type { StormSea } from './StormSea.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { waveDamping } from './WaveDamping.ts';
+import { breakerBand } from './BreakerBand.ts';
 import type { Shared } from '../shared.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
 import { liftKeyWorld } from '../lighting/KeyLift.ts';
@@ -152,6 +153,14 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 // plane and the sky-depth thresholds (-9e4; the resolved sky is -1e5) stay beyond the skirt. The
 // pixel row the horizon crosses holds samples of both: the haze composite fogs it as the sea
 // (post/Pipeline.ts, the surface resolve), else that row kept the far sea unhazed, a dark line.
+//
+// Where the beaches' waves break, the grid's cells are split into the breaker band
+// (BreakerBand.ts), some 0.25 m apart, and its vertices move as the surf's parcels do, shoreward
+// as well as up (ShoreWaves.ts `bandAt`, tidewater's water mesh's `shoreEvaluate`), so the water
+// itself holds the breaking wave's leaning face. The band's normal takes the place of the surface
+// field's slopes there, the waves' and the rain's slopes turned onto it, and the clear face of a
+// plunging wave keeps most of the carried foam off it. Its vertices' previous positions under the
+// temporal modes are the parcels' a step of the clock ago.
 //
 // Limits to keep in mind:
 // - WebGPU guarantees 16 sampled textures per stage (a texture past them fails pipeline creation),
@@ -456,17 +465,23 @@ export class Water {
 		const n = res;
 		const pos = new Float32Array( ( n + 1 ) * ( n + 1 ) * 3 );
 		const warp = ( u: number ) => Math.sign( u ) * Math.pow( Math.abs( u ), 2.1 );
+		const axis = Array.from( { length: n + 1 }, ( _, i ) => warp( i / n * 2 - 1 ) * size / 2 );
 		for ( let j = 0; j <= n; j ++ ) for ( let i = 0; i <= n; i ++ ) {
 
 			const k = ( j * ( n + 1 ) + i ) * 3;
-			pos[ k ] = warp( i / n * 2 - 1 ) * size / 2;
-			pos[ k + 2 ] = warp( j / n * 2 - 1 ) * size / 2;
+			pos[ k ] = axis[ i ];
+			pos[ k + 2 ] = axis[ j ];
 
 		}
+		// the breaker band's cells, split where the beaches' waves break (BreakerBand.ts)
+		const { shoreWaves, shared } = inputs;
+		const coast = shoreWaves.coast;
+		const band = coast ? breakerBand( axis, { shore: shoreWaves.shoreField, beach: coast.beach, floor: coast.floor, waterLevel: shared.waterLevel.value } ) : null;
 
 		const idx: number[] = [];
 		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
+			if ( band && band.cells[ j * n + i ] ) continue;
 			const a = j * ( n + 1 ) + i;
 			idx.push( a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2 );
 
@@ -490,9 +505,20 @@ export class Water {
 
 		}
 		const vertex = ( r: number, k: number ) => r === 0 ? ring[ k % ring.length ] : grid + ( r - 1 ) * ring.length + k % ring.length;
-		const all = new Float32Array( pos.length + skirt.length );
+		// (the band's new vertices after the skirt's)
+		const split = band?.build( ( pos.length + skirt.length ) / 3 );
+		const all = new Float32Array( pos.length + skirt.length + ( split ? split.vertices.length : 0 ) );
 		all.set( pos );
 		all.set( skirt, pos.length );
+		if ( split ) all.set( split.vertices, pos.length + skirt.length );
+		const inBand = new Float32Array( all.length / 3 );
+		if ( band && split ) {
+
+			for ( const v of band.corners ) inBand[ v ] = 1;
+			inBand.set( split.inBand, ( pos.length + skirt.length ) / 3 );
+			for ( const v of split.index ) idx.push( v );
+
+		}
 		for ( let r = 0; r < rows; r ++ ) for ( let k = 0; k < ring.length; k ++ ) {
 
 			const a = vertex( r, k ), b = vertex( r, k + 1 ), c = vertex( r + 1, k ), d = vertex( r + 1, k + 1 );
@@ -509,6 +535,7 @@ export class Water {
 
 		const geo = new THREE.BufferGeometry();
 		geo.setAttribute( 'position', new THREE.BufferAttribute( all, 3 ) );
+		geo.setAttribute( 'band', new THREE.BufferAttribute( inBand, 1 ) );
 		geo.setIndex( new THREE.BufferAttribute( new Uint32Array( idx ), 1 ) );
 		geo.boundingSphere = new THREE.Sphere( new THREE.Vector3(), SKIRT_RADIUS * Math.SQRT2 );
 
@@ -574,8 +601,40 @@ export class Water {
 		const d = weighted( disps, weights, fineWeight ).mul( geometric );
 		const material = new THREE.NodeMaterial();
 		const displaced = vec3( xz.x.add( d.x ), shared.waterLevel.add( d.y )
-			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), xz.y.add( d.z ) ).toVar();
-		material.positionNode = displaced;
+			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), xz.y.add( d.z ) );
+		// The breaker band (BreakerBand.ts): its vertices take the surf's parcels' displacement,
+		// shoreward as well as up (ShoreWaves.ts `bandAt`), at the point the cascades moved them to,
+		// where the surface field's height is read; the band's normal and the share of the clear
+		// face go to the fragment (the band's weight in the normal's w, 0 off the band).
+		const banded = attribute( 'band', 'float' ).greaterThan( 0.5 );
+		const vBand = varyingProperty( 'vec4', 'vBreakerNormal' );
+		const vFace = varyingProperty( 'float', 'vBreakerFace' );
+		// `before`: under the temporal modes, the band's parcels a step of the clock ago (the step is 0
+		// paused and across a cut), resting where the cascades moved them then
+		const position = ( before?: { at: V2; move: V3 } ) => {
+
+			const p = vec3( displaced ).toVar();
+			const bandNormal = vec4( 0, 1, 0, 0 ).toVar(), bandFace = float( 0 ).toVar();
+			If( banded, () => {
+
+				const { shift, rise, normal, face, weight } = shoreWaves.bandAt( xz.add( d.xz ), shared.time );
+				p.addAssign( vec3( shift.x, rise, shift.y ) );
+				bandNormal.assign( vec4( normal, weight ) );
+				bandFace.assign( face );
+				if ( before ) {
+
+					const then = shoreWaves.bandAt( before.at, shared.time.sub( this.step ) );
+					before.move.assign( vec3( then.shift.x, then.rise, then.shift.y ) );
+
+				}
+
+			} );
+			vBand.assign( bandNormal );
+			vFace.assign( bandFace );
+			return p;
+
+		};
+		material.positionNode = Fn( () => position() )();
 		// the skirt's outer ring at the eye's height (`onHorizon`)
 		material.vertexNode = Fn( () => {
 
@@ -613,8 +672,10 @@ export class Water {
 			// branches, and `displaced`, first built inside one, was then declared in it only.
 			material.positionNode = Fn( () => {
 
-				positionPrevious.assign( mix( raised( displaced, cameraPosition.y ), raised( previous, motionUniforms.previousCameraPosition.y ), this.ownMotion ) );
-				return displaced;
+				const move = vec3( 0 ).toVar();
+				const now = position( { at: shoreAt, move } );
+				positionPrevious.assign( mix( raised( now, cameraPosition.y ), raised( previous.add( move ), motionUniforms.previousCameraPosition.y ), this.ownMotion ) );
+				return now;
 
 			} )();
 			material.userData.previousPosition = true;
@@ -678,7 +739,10 @@ export class Water {
 
 			// ---- the normal: the cascades' slopes over their horizontal stretch (tidewater's
 			// WaterSurface), the rock's reflected wave and the rain's rings in world xz
-			const slopes = vec2( d.x.div( max( d.z.add( 1 ), 0.2 ) ), d.y.div( max( d.w.add( 1 ), 0.2 ) ) ).add( shoreWave.yz ).add( rainGradient ).toVar();
+			// (in the breaker band the band's normal takes the place of the surface field's slopes, below)
+			const bandWeight = vBand.w.toVar();
+			const shoreSlopes = shoreWave.yz.mul( float( 1 ).sub( bandWeight ) ).toVar();
+			const slopes = vec2( d.x.div( max( d.z.add( 1 ), 0.2 ) ), d.y.div( max( d.w.add( 1 ), 0.2 ) ) ).add( shoreSlopes ).add( rainGradient ).toVar();
 			// Near-field capillary ripples: within a few metres a pixel covers less than the finest
 			// cascade's texel (about 3 cm) and the surface looks glassy; the finest cascade read again
 			// at about 1 and 2.3 m tiles (NEAR_RIPPLES), turned so that they never line up with it;
@@ -706,10 +770,27 @@ export class Water {
 			const V = toCam.div( length( toCam ) ).toVar();
 			// A facet turned away from the eye (a fold of the choppy surface) is bent to just past
 			// grazing, not flipped: a flipped normal turns a fold into a white mirror of the sky.
-			const N0 = normalize( vec3( slopes.x.negate(), 1, slopes.y.negate() ) );
+			// The breaker band's normal, interpolated from its vertices, where the surf's face can lean
+			// past what slopes describe; the waves' and the rain's slopes ride on it, turned onto it by
+			// reoriented normal mapping (Barré-Brisebois and Hill, "Blending in Detail", 2012), as
+			// tidewater's water does, so a steep face keeps the sea's texture instead of turning smooth.
+			// (kept finite and facing up where the interpolated normal of a folding crest cancels out)
+			const bandNormal = vBand.xyz.add( vec3( 0, 1e-3, 0 ) );
+			const bandUnit = bandNormal.div( max( length( bandNormal ), 1e-4 ) );
+			const base = normalize( mix( vec3( 0, 1, 0 ), normalize( vec3( bandUnit.x, max( bandUnit.y, 0.12 ), bandUnit.z ) ), bandWeight ) ).toVar();
+			const onBand = ( n: V3 ) => {
+
+				const t = base.add( vec3( 0, 1, 0 ) ), r = vec3( n.x.negate(), n.y, n.z.negate() );
+				return normalize( t.mul( dot( t, r ).div( t.y ) ).sub( r ) );
+
+			};
+			// (off the band the base is straight up, and the turn leaves a normal as it is)
+			const N0 = onBand( normalize( vec3( slopes.x.negate(), 1, slopes.y.negate() ) ) );
 			const unfold = ( n: V3 ) => normalize( n.add( V.mul( max( dot( n, V ).negate().add( 0.03 ), 0 ) ) ) );
 			const N = unfold( N0 ).toVar();
-			const Nrefracted = unfold( normalize( vec3( resolvedSlopes.x.negate(), 1, resolvedSlopes.y.negate() ) ) ).toVar();
+			const Nrefracted = unfold( onBand( normalize( vec3( resolvedSlopes.x.negate(), 1, resolvedSlopes.y.negate() ) ) ) ).toVar();
+			// the shore's own normal (the surface field's, or the band's), for its foam
+			const shoreNormalY = onBand( normalize( vec3( shoreSlopes.x.negate(), 1, shoreSlopes.y.negate() ) ) ).y.toVar();
 			const posV = cameraViewMatrix.mul( vec4( wp, 1 ) ).xyz.toVar();
 			// The slopes no pixel resolves (UnresolvedSlopes.ts): the slope variance the cascades'
 			// filtered reads leave out at this footprint, read from the table by the footprint's axes as
@@ -744,7 +825,7 @@ export class Water {
 			const dampedVar = dot( lostBoth, w2 ).add( lostRipples.add( fft.slopeTotals.y ).mul( w2.w ) ).mul( sea2 ).toVar();
 			const NdV = max( dot( N, V ), 1e-4 ).toVar();
 			const Fr = fresnelDielectric( NdV, float( IOR ) ).toVar();
-			return { time, wp, footprint, lagDx, lagDy, shoreWave, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr };
+			return { time, wp, footprint, lagDx, lagDy, shoreWave, shoreNormalY, rainGradient, d, sea, rough, slopes, resolvedSlopes, toCam, V, N, Nrefracted, posV, viewVar, dampedVar, NdV, Fr };
 
 		};
 		material.fragmentNode = Fn( () => {
@@ -754,7 +835,7 @@ export class Water {
 			const fuv = vLag.mul( FOAM_SCALE ).toVar();
 			const p1 = texture( storm.pattern, fuv ).toVar();
 			const p2 = texture( storm.pattern, rotate( fuv, 0.6435 ).mul( 2.37 ).add( vec2( 0.31, 0.77 ) ) ).toVar();
-			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr } = surface();
+			const { wp, footprint, lagDx, lagDy, shoreWave, shoreNormalY, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr } = surface();
 			// the shore foam's pattern lives in world space (SurfFoam.ts): its screen derivatives
 			const dPdx = dFdx( wp ).toVar(), dPdy = dFdy( wp ).toVar();
 			// The storm foam's texture level: the pixel's area, not its longest side. At grazing angles
@@ -804,13 +885,15 @@ export class Water {
 			// tidewater's surf foam (SurfFoam.ts), where it lies: fresh white water above SHORE_FRESH,
 			// the rest foam the water carries; the water's flow under it the shallow-water wave's, along
 			// the swell (u = eta sqrt( g / d )); the wave's own normal from the shore field's slopes.
-			const white = sat( shoreWave.w.mul( u.shoreFoam ) ).toVar();
+			// (the clear face of a plunging wave keeps most of the foam carried by the water off it; some
+			// of the lace of the wave before is drawn up the face: tidewater's share)
+			const white = sat( shoreWave.w.mul( u.shoreFoam ) ).mul( float( 1 ).sub( vFace.mul( 0.72 ) ) ).toVar();
 			const seaDepth = max( shared.waterLevel.sub( floorHeight( wp.xz ) ), 0.3 );
 			const flow = shoreWaves.direction.mul( shoreWave.x.mul( sqrt( float( 9.81 ).div( seaDepth ) ) ) );
 			const shoreLook = surfFoamShading( {
 				lace: flowLace( laceTexture(), shared.time ), P: wp, dPdx, dPdy, coverage: max( foam, white ), foam, footprint, bubbles: p1.y,
 				fresh: smoothstep( SHORE_FRESH, 1, white ), carried: white, surf: smoothstep( 0, 0.04, white ),
-				normal: N, baseNormalY: normalize( vec3( shoreWave.y.negate(), 1, shoreWave.z.negate() ) ).y, dir: shoreWaves.direction, flow, sunDir: L,
+				normal: N, baseNormalY: shoreNormalY, dir: shoreWaves.direction, flow, sunDir: L,
 			} );
 			foam.assign( shoreLook.foam );
 

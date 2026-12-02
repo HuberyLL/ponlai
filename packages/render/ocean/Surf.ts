@@ -159,6 +159,9 @@ export function breaking( A: F, d: F ) {
 }
 type Breaking = ReturnType<typeof breaking>;
 
+// the share of a wave's phase its face spans, from the crest down (the elliptic arc of `profile`)
+const FACE = 0.09;
+
 // The cross-section at phase u for a wavelength lam (tidewater's `shoreProfile`, without its foam):
 // ( shoreward displacement, height above the mean ). Shoaling: a peaked crest with its front
 // compressed. Plunging and the bore: the front's upper part an elliptic arc from the crest down to
@@ -173,7 +176,7 @@ const profileFn = Fn( ( [ u, lam, Ash, p, meanP, crestPeak, b, wBore, ycB, ytB, 
 	const yPre = Ash.mul( 2 ).mul( pow( c, p ).sub( meanP ) ).mul( crestPeak );
 	const Q = smoothstep( - 3, 0, b ).mul( 0.25 ).add( 0.1 );
 	const xPre = sin( u.mul( TAU ) ).mul( Ash ).mul( Q ).toVar();
-	const uf = 0.09;
+	const uf = FACE;
 	const inFace = u.greaterThan( - uf );
 	const th = u.negate().div( uf ).clamp( 0, 1 ).mul( Math.PI / 2 ).toVar();
 	const fx = mix( float( 1 ).sub( cos( th ) ), sin( th ), wBore );
@@ -193,6 +196,26 @@ const profileFn = Fn( ( [ u, lam, Ash, p, meanP, crestPeak, b, wBore, ycB, ytB, 
 export function profile( u: F, lam: F, P: Breaking ): V2 {
 
 	return profileFn( u, lam, P.Ash, P.p, P.meanP, P.crestPeak, P.b, P.wBore, P.ycB, P.ytB, P.Xc, P.Wt );
+
+}
+
+/**
+ * The wave's clear face and its roller at phase u (tidewater's `shoreProfile` with its foam: its
+ * face and roller): ( the share of the surface at u that is the clear, concave face of a plunging
+ * wave, which the foam carried by the water does not cover; the relief (m) of the white water's
+ * roller, the bore's front and the top it tumbles over ).
+ */
+export function faceAndRoller( u: F, P: Breaking ): V2 {
+
+	const front = u.lessThan( 0 ), inFace = u.greaterThan( - FACE );
+	const th = u.negate().div( FACE ).clamp( 0, 1 ).mul( Math.PI / 2 );
+	const fx = mix( float( 1 ).sub( cos( th ) ), sin( th ), P.wBore );
+	const onFace = select( front.and( inFace ), float( 1 ), float( 0 ) );
+	const face = onFace.mul( smoothstep( - 0.4, 0, P.b ) ).mul( float( 1 ).sub( faceFill( P.b, fx ) ) );
+	const behind = exp( u.mul( - 25 ) ).toVar();
+	const rolling = select( front, select( inFace, float( 1 ), float( 0 ) ), behind );
+	const roller = rolling.mul( P.wBore ).mul( P.Hb ).mul( smoothstep( - 0.35, 0.25, P.b ) );
+	return vec2( face, roller );
 
 }
 

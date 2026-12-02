@@ -5,14 +5,14 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, texture, uniform, uv, float, int, vec2, vec3, vec4, dot, length, sqrt, max, min, mix, smoothstep, exp, select, atan, fract, pow, abs, mx_noise_float } from 'three/tsl';
+import { Fn, If, texture, uniform, uv, float, int, vec2, vec3, vec4, dot, cross, normalize, length, sqrt, max, min, mix, smoothstep, exp, select, atan, fract, pow, abs, mx_noise_float } from 'three/tsl';
 import type { OceanFFT } from './OceanFFT.ts';
 import type { Shared } from '../shared.ts';
 import type { ShoreField } from '../RenderTypes.ts';
 import { foreshorePixels, shoreBoundaryPixels, shoreShelterPixels, surfFieldPixels, type FieldPixels, type SurfCoast } from './ShoreWaveField.ts';
 import { seaState } from './OceanSpectrum.ts';
 import { REFERENCE_SPEED } from '../weather/Wind.ts';
-import { SURF, amplitudeAt, breaking, phaseAt, profile, swash, waveAmplitude, whiteWater as surfWhiteWater, type SurfClock } from './Surf.ts';
+import { SURF, amplitudeAt, breaking, faceAndRoller, phaseAt, profile, swash, waveAmplitude, whiteWater as surfWhiteWater, type SurfClock } from './Surf.ts';
 import { waveDamping } from './WaveDamping.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 
@@ -490,6 +490,96 @@ export class ShoreWaves {
 		const berm = float( this.coast ? this.coast.berm : 1 );
 		const { sheet, film, wet, foam, shade, mark } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, foreshore, berm, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
 		return { swash: vec4( sheet, film, wet, foam ), shade, mark };
+
+	}
+
+	/**
+	 * The surf of the breaker band's water at time `time` (s), for a parcel of water resting at p
+	 * (world xz, m): what the band's vertices (Water.ts, BreakerBand.ts) take in place of the surface
+	 * field's height. The surface field is Eulerian, a height at each point, so it cannot hold a
+	 * face that leans forward or curls; the band follows tidewater's water mesh (its
+	 * `shoreEvaluate`) and moves each parcel along the wave's cross-section (Surf.ts `profile`),
+	 * shoreward as well as up. `shift` the parcel's displacement shoreward (world xz, m); `rise` its
+	 * height less the surface field's at p (m), so the band's height is the field's plus `rise`
+	 * and the rock's reflected wave stays in it; `normal` the surface's normal there, from the
+	 * cross-section a step shoreward on, tilted by the roller's lumps; `face` the share of the
+	 * clear face of a plunging wave; `weight` the beach's share (as the surface field blends the
+	 * surf with the rock's waves). Each is multiplied by the beach's share, so off the beaches the
+	 * band is the surface field's water. Read in the vertex stage only.
+	 */
+	bandAt( p: V2, time: F ): { shift: V2; rise: F; normal: V3; face: F; weight: F } {
+
+		const out = { shift: vec2( 0 ).toVar(), rise: float( 0 ).toVar(), normal: vec3( 0, 1, 0 ).toVar(), face: float( 0 ).toVar(), weight: float( 0 ).toVar() };
+		const q = this.toUV( p ).toVar();
+		const sd = this.distanceAt( p ).toVar();
+		If( sd.greaterThan( - 0.5 ).and( sd.lessThan( SURF_REACH ) ), () => {
+
+			const field = this.surf.sample( q ).level( float( 0 ) ).toVar();
+			const beach = field.w.mul( smoothstep( SURF_REACH, SURF_REACH * 0.75, sd ) ).toVar();
+			const arriving = length( field.yz ).toVar();
+			If( beach.mul( arriving ).greaterThan( 0.003 ), () => {
+
+				// (as the surface field's surf, `surfAt` in the constructor)
+				const dir = field.yz.div( max( arriving, 1e-4 ) ).toVar();
+				const boundary = this.boundary.sample( q ).level( float( 0 ) );
+				const at = p.sub( boundary.ba.div( max( length( boundary.ba ), 1e-5 ) ).mul( sd ) ).toVar();
+				const d = this.waterAt.sub( this.floorAt( p ) ).toVar();
+				const { m, u } = phaseAt( field.x, at, { ...this.clock, time } );
+				const A = amplitudeAt( m, u, at, this.surfAmplitude ).mul( arriving ).toVar();
+				const lam = sqrt( d.clamp( 0.3, 25 ).mul( 9.81 ) ).mul( this.surfPeriod ).toVar();
+				const crestDepth = this.waterAt.sub( this.floorAt( p.add( dir.mul( u.mul( lam ) ) ) ) );
+				const P = breaking( A, mix( crestDepth, d, smoothstep( 0.3, 0.5, abs( u ) ) ) );
+				const env = smoothstep( P.db.mul( 3 ), P.db.mul( 1.5 ), d ).mul( smoothstep( 0.02, 0.15, d ) ).toVar();
+				// the parcel's place on the cross-section, and the surface field's height here (its
+				// first-order inverse of the shoreward displacement)
+				const s0 = profile( u, lam, P ).toVar();
+				const field0 = profile( u.add( s0.x.mul( env ).div( lam ) ), lam, P ).y;
+				// The normal: the parcel a step shoreward on rests a step on and a phase behind (the
+				// waves run shoreward as s falls), and the surface runs from this parcel to that one.
+				const e = 0.15;
+				const s1 = profile( u.sub( float( e ).div( lam ) ), lam, P );
+				const dX = s1.x.sub( s0.x ).mul( env ).add( e ), dY = s1.y.sub( s0.y ).mul( env );
+				const along = vec3( dir.x.mul( dX ), dY, dir.y.mul( dX ) );
+				const across = vec3( dir.y.negate(), 0, dir.x );
+				// (never a zero vector, never facing down: the water does not overhang, the lip does)
+				const n = normalize( cross( across, along ).add( vec3( 0, 1e-4, 0 ) ) ).toVar();
+				const mask = faceAndRoller( u, P ).mul( env ).toVar();
+				const lift = float( 0 ).toVar();
+				const normal = normalize( vec3( n.x, max( n.y, 0.04 ), n.z ) ).toVar();
+				// The roller is no smooth tube: lumps of foam tumble along its front and over its top, a
+				// few decimetres of relief, bigger and fewer in some stretches, a lower churn in others,
+				// different for every wave (noise, not sines: a row of like bumps reads as puffs).
+				If( mask.y.greaterThan( 0 ), () => {
+
+					const crest = dot( at, vec2( dir.y.negate(), dir.x ) ), sx = u.mul( lam );
+					const lumpy = mx_noise_float( vec2( crest.mul( 0.045 ), m.mul( 3.7 ) ) ).mul( 1.2 ).add( 0.55 ).clamp( 0, 1 );
+					const amp = mask.y.mul( mix( float( 0.25 ), float( 0.7 ), lumpy ) ).toVar();
+					const q1 = vec2( crest.mul( 0.28 ), sx.mul( 0.7 ).sub( time.mul( 0.8 ) ) ).toVar();
+					const q2 = vec2( crest.mul( 0.8 ).add( 11.3 ), sx.mul( 1.6 ).sub( time.mul( 1.5 ) ) ).toVar();
+					const noise = ( a: V2, b: V2 ) => mx_noise_float( q1.add( a ) ).mul( 0.7 ).add( mx_noise_float( q2.add( b ) ).mul( 0.3 ) );
+					const eL = 0.25;
+					const L0 = noise( vec2( 0 ), vec2( 0 ) ).toVar();
+					const La = noise( vec2( eL * 0.28, 0 ), vec2( eL * 0.8, 0 ) ).toVar();
+					const Ls = noise( vec2( 0, eL * 0.7 ), vec2( 0, eL * 1.6 ) ).toVar();
+					// (rounded caps standing up from the roller, flatter troughs between them)
+					const up = L0.mul( 1.5 ).add( 0.2 ).greaterThan( - 0.3 );
+					lift.assign( max( L0.mul( 1.5 ).add( 0.2 ), - 0.3 ).mul( amp ) );
+					const dAlong = select( up, La.sub( L0 ).div( eL ).mul( 1.5 ), float( 0 ) );
+					const dShore = select( up, Ls.sub( L0 ).div( eL ).mul( 1.5 ), float( 0 ) ).negate();
+					const g = vec2( dir.y.negate(), dir.x ).mul( dAlong ).add( dir.mul( dShore ) ).mul( amp ).mul( n.y );
+					normal.assign( normalize( vec3( n.x.sub( g.x ), max( n.y, 0.04 ), n.z.sub( g.y ) ) ) );
+
+				} );
+				out.shift.assign( dir.mul( s0.x.mul( env ) ).mul( beach ) );
+				out.rise.assign( s0.y.sub( field0 ).mul( env ).add( lift ).mul( beach ) );
+				out.normal.assign( normal );
+				out.face.assign( mask.x );
+				out.weight.assign( beach );
+
+			} );
+
+		} );
+		return out;
 
 	}
 
