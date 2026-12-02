@@ -102,7 +102,7 @@ import { launchCapture, waitForScene, pngCapturer, stopLoop, startLoop, decodePn
 import { VIEWS, viewEval } from './parity/views.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
+import { encodePng } from '../kit/png.mjs';
 import { NOON_ELEVATION, morningHour, eveningHour } from '../../packages/render/sky/DayCycle.ts';
 import { ROOT } from '../kit/root.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
@@ -873,25 +873,6 @@ function leanOf( frame, lawn ) {
 
 }
 
-// a PNG of 8-bit RGB (no filter, one IDAT)
-function encodePng( { width, height, data } ) {
-
-	const chunk = ( type, body ) => {
-
-		const head = Buffer.alloc( 8 ), tail = Buffer.alloc( 4 );
-		head.writeUInt32BE( body.length, 0 ); head.write( type, 4, 'latin1' );
-		tail.writeUInt32BE( zlib.crc32( Buffer.concat( [ Buffer.from( type, 'latin1' ), body ] ) ), 0 );
-		return Buffer.concat( [ head, body, tail ] );
-
-	};
-	const ihdr = Buffer.alloc( 13 );
-	ihdr.writeUInt32BE( width, 0 ); ihdr.writeUInt32BE( height, 4 ); ihdr[ 8 ] = 8; ihdr[ 9 ] = 2;
-	const raw = Buffer.alloc( ( width * 3 + 1 ) * height );
-	for ( let y = 0; y < height; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * width * 3, width * 3 ).copy( raw, y * ( width * 3 + 1 ) + 1 );
-	return Buffer.concat( [ Buffer.from( [ 137, 80, 78, 71, 13, 10, 26, 10 ] ), chunk( 'IHDR', ihdr ), chunk( 'IDAT', zlib.deflateSync( raw, { level: 3 } ) ), chunk( 'IEND', Buffer.alloc( 0 ) ) ] );
-
-}
-
 const results = [];
 for ( const view of views ) {
 
@@ -928,7 +909,7 @@ for ( const view of views ) {
 	}
 	const { measures, sort } = measure( shot );
 	shots.delete( view.name );
-	writeFileSync( path.join( out, `${ view.name }.sort.png` ), encodePng( sort ) );
+	writeFileSync( path.join( out, `${ view.name }.sort.png` ), encodePng( sort, 3 ) );
 	results.push( { ...entry, ...measures } );
 
 }
