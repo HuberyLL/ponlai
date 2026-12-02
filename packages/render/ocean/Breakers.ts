@@ -9,7 +9,7 @@ import {
 	Fn, If, Loop, float, int, uint, vec2, vec3, vec4, instancedArray, instanceIndex, storage, texture, uniform, varying,
 	varyingProperty, attribute, abs, cross, dFdx, dFdy, dot, exp, floor, length, max, min, mix, normalize, reflect,
 	select, sign, sin, smoothstep, sqrt, step, positionGeometry, positionWorld, cameraPosition, cameraProjectionMatrix,
-	cameraViewMatrix, faceDirection, property,
+	cameraViewMatrix, faceDirection, property, positionPrevious,
 } from 'three/tsl';
 import { breaking, phaseAt, profile, waveAmplitude, type SurfClock } from './Surf.ts';
 import { SURF_REACH, type ShoreWaves } from './ShoreWaves.ts';
@@ -62,7 +62,8 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // its root lies on the crest of the water (the breaker band, Water.ts), so it meets the water there.
 // It draws with the water's pass, after the water, blended over it with premultiplied alpha, both
 // sides, testing the water's depth and writing none; it casts no shadow and the sea's mirror leaves
-// it out (it is not in the opaque scene).
+// it out (it is not in the opaque scene). Under the temporal modes its vertices move back to where
+// the crest table a step of the clock ago placed them, so its motion vectors are its wave's.
 //
 // The lip is shaded as tidewater's is built: clear water stretched along the flow (the lace pattern
 // drawn out down the curtain, in its relief and its thickness), a ragged aerated rim at the leading
@@ -360,14 +361,16 @@ export class Breakers {
 		const vShadow = varyingProperty( 'float', 'vLipShadow' );
 		const { shared, sky, sunShadow, water } = this.inputs;
 		const spacing = this.stations.spacing;
-		material.positionNode = Fn( () => {
+		// The curtain at this vertex from a crest table: where it lies, whether it is drawn, and what
+		// the shading reads of it.
+		const id = attribute( 'sheet', 'vec4' );
+		const v = id.w;
+		const curtain = ( table: typeof crest ) => {
 
-			const id = attribute( 'sheet', 'vec4' );
-			const v = id.w;
 			const e = uint( id.x ).mul( 6 ).add( uint( id.z ).mul( 3 ) ).toVar();
 			const eo = uint( id.y ).mul( 6 ).add( uint( id.z ).mul( 3 ) ).toVar();
-			const c0 = crest.element( e ).toVar(), c1 = crest.element( e.add( 1 ) ).toVar(), c2 = crest.element( e.add( 2 ) ).toVar();
-			const mOther = crest.element( eo.add( 2 ) ).w, bOther = crest.element( eo ).w;
+			const c0 = table.element( e ).toVar(), c1 = table.element( e.add( 1 ) ).toVar(), c2 = table.element( e.add( 2 ) ).toVar();
+			const mOther = table.element( eo.add( 2 ) ).w, bOther = table.element( eo ).w;
 			// both ends hold the same wave, and it has not yet broken into a bore
 			const valid = c2.w.greaterThan( 0.5 ).and( abs( mOther.sub( c2.w ) ).lessThan( 0.5 ) )
 				.and( c0.w.lessThan( LIP.bore ) ).and( bOther.lessThan( LIP.bore ) );
@@ -382,6 +385,12 @@ export class Breakers {
 			const onLip = root.add( d3.mul( xl ) ).add( vec3( 0, Yi.mul( fl ).mul( fl ).negate(), 0 ) ).toVar();
 			const onCap = mix( root, c1.xyz, max( v.negate(), 0 ) ).add( vec3( 0, 0.012, 0 ) ).toVar();
 			const placed = mix( onCap, onLip, step( 0, v ) ).toVar();
+			return { valid, placed, wave: c2.w, b, d3, q, Xi, Yi, xl };
+
+		};
+		const lipAt = Fn( () => {
+
+			const { valid, placed, wave, b, d3, q, Xi, Yi, xl } = curtain( crest );
 			// the curtain's upper side
 			const slope = Yi.mul( 2 ).mul( xl ).div( Xi.mul( Xi ) );
 			vNormal.assign( normalize( vec3( 0, 1, 0 ).add( d3.mul( slope ) ) ) );
@@ -391,9 +400,24 @@ export class Breakers {
 			vFade.assign( smoothstep( - 1, - 0.1, v ).mul( smoothstep( 0.02, 0.12, q ) ).mul( float( 1 ).sub( smoothstep( 1, 1.2, b ) ) ) );
 			vShadow.assign( sunShadow.volumeVisibility( sunShadow.coordinate.mul( vec4( placed, 1 ) ).xyz ) );
 			const gone = vec3( 0, - 1e5, 0 ).toVar();
-			return select( valid, placed, gone );
+			const now = select( valid, placed, gone ).toVar();
+			if ( TEMPORAL ) {
 
-		} )();
+				// Under the temporal modes the lip moves with its wave: where the vertex lay a step of the
+				// clock ago, from the crest table then (`previous`); where the slot then held no curtain or
+				// another wave, the vertex has no motion of its own.
+				const then = curtain( storage( this.previous.value, 'vec4', NS * 6 ).toReadOnly() );
+				const same = then.valid.and( abs( then.wave.sub( wave ) ).lessThan( 0.5 ) );
+				const before = then.placed.toVar();
+				positionPrevious.assign( select( same, before, now ) );
+
+			}
+			return now;
+
+		} );
+		material.positionNode = lipAt();
+		if ( TEMPORAL ) material.userData.previousPosition = true;
+		material.userData.motion = 'animated';
 		const lace = laceTexture();
 		const sheetOpacity = this.params.sheet;
 		const reactive = property( 'float', 'LipReactive' ) as unknown as F;
@@ -512,7 +536,8 @@ export class Breakers {
 			return vec4( colour.mul( alpha ), coverage );
 
 		} )();
-		// the scene target's outputs (Motion.ts): it moves as the camera does, for now
+		// the scene target's outputs (Motion.ts): the velocity with the lip's own motion (above) and
+		// the white water's reactive weight
 		material.fragmentNode = outputStruct( shaded, motionNode( 'water', reactive ) );
 		const mesh = new THREE.Mesh( geometry, material );
 		mesh.frustumCulled = false;
