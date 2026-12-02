@@ -70,16 +70,29 @@ type V3 = THREE.Node<'vec3'>;
 // Where a drop, ligament or sheet falls into the water (not onto the sand) it leaves foam, as in
 // tidewater's shore simulation: its drops' worth by kind (Spray.ts `KIND.deposit`), fading with the
 // time since it landed (`SPRAY_DEPOSIT.life`). tidewater adds each landing once to a foam state that
-// it decays frame by frame; here each frame adds again, into a grid cleared first (ShoreWaves.ts
-// `depositAt`), every landing of the last `SPRAY_DEPOSIT.window` seconds at its faded worth: the same
-// decay with no history, so a paused frame holds the same foam however it was reached. The counts
+// it decays frame by frame; here the spray's kernels, whenever they run (`update`), clear a grid and
+// add into it again (ShoreWaves.ts `depositAt`) every landing of the last `SPRAY_DEPOSIT.window`
+// seconds at its faded worth: the same decay with no history, so a paused frame holds the same foam
+// however it was reached. The counts
 // are integers in fixed point added atomically, so their sum does not depend on the threads' order.
 // A particle is followed past its life for that window, for its landing only.
 //
 // The spray is drawn as the storm's is (Spray.ts `sprayMesh`), with every shape of its own on
 // (`SprayShape`: dense spray growing out of the splash, mist streaked along its motion, small dense
-// spray thinned), fading out with the camera's distance, so the particles exist along every beach
-// and only their drawing depends on the eye. Its
+// spray thinned), fading out with the camera's distance (`look.maxDistance`).
+//
+// What runs (`update`): the transects once per swell (they do not move with the clock); the waves,
+// the particles and the deposit when the scene clock, the swell, the wind, the emission's factor or
+// the beaches in reach changed, so a paused frame dispatches nothing. A beach is in reach when the
+// bounds of its stations and their transects lie within `look.maxDistance` plus CULL.margin of the
+// eye, horizontally, and the emission's factor is above 0: the waves pass finds no wave at a
+// station out of reach, so its particles are none and leave no foam, and with no beach in reach
+// the spray's kernels do not run and its mesh is hidden (so the passes that draw over the spray
+// do not run for it). Which beaches are in reach is found in the frame's tick (`reach`), before
+// the frame's draw reads whether the mesh is shown. A beach's foam fades out over that margin (its
+// weight in the stations' flags scales its deposit), so a moving eye never sees a beach's foam
+// appear or vanish at once. The particles and their foam so depend on the eye's place by beach,
+// never on the path to it: whenever they are found again the shore's bake reads them again. Its
 // sun is shaded by the wave that threw it (`waveShadow`, tidewater's: a beach view into the sun
 // sees the spray below the crest line in the wave's shadow), the crest named by the particle's seed.
 // SPRAY_CAPACITY scales every group's slots: the load-time cost of the spray (a quality setting's
@@ -142,6 +155,10 @@ const LAND = { first: 0.05, step: 0.1, count: Math.ceil( ( Math.max( ...GROUPS.s
 /** Mist's path: the steps over its age (each exact for the drag over it). */
 const MIST_STEPS = 8;
 const GRAVITY = 9.81;
+/** How far (m) past `look.maxDistance` a beach's bounds may lie from the eye and its spray still be
+ * found: the furthest a particle drifts from them, mist's longest life in a strong breeze. Its foam
+ * fades out over this margin. */
+const CULL = { margin: 30 } as const;
 
 // a per-group constant, by the group's index g
 const pick = ( g: U, values: readonly ( number | F )[] ): F => {
@@ -161,6 +178,7 @@ export class BreakerSpray {
 	 * tidewater's emission range. */
 	readonly look = { intensity: uniform( 1 ), gate: uniform( 1 ), maxDistance: uniform( 240 ) };
 	readonly mesh: THREE.Mesh;
+	/** Every kernel `update` may dispatch, for the warm-up. */
 	readonly kernels: THREE.ComputeNode[];
 	readonly count: number;
 
@@ -174,6 +192,21 @@ export class BreakerSpray {
 	private readonly pos;
 	private readonly vel;
 	private readonly info;
+	// per station: its beach's weight, above 0 when it is in reach (`reach`), set on the CPU
+	private readonly active;
+	// per beach (BreakerStations.ts `runs`): its stations' and transects' bounds ( x0, z0, x1, z1 )
+	// and its weight (`reach`)
+	private readonly beaches: { first: number; count: number; bounds: [ number, number, number, number ]; weight: number }[];
+	private readonly transectPass: THREE.ComputeNode;
+	private readonly clear: THREE.ComputeNode | null;
+	private readonly sprayPasses: THREE.ComputeNode[];
+	// what the transects and the particles were last found from (`update`)
+	private transectRevision = - 1;
+	private sprayKey = '';
+	private activeRevision = 0;
+	// whether any beach is in reach, as `reach` last found (null before it first runs)
+	private inReach: boolean | null = null;
+	private readonly eye = new THREE.Vector3();
 
 	constructor( breakers: Breakers, light: SprayLight ) {
 
@@ -185,11 +218,92 @@ export class BreakerSpray {
 		this.pos = instancedArray( N, 'vec4' ).setName( 'breakerSprayPos' );
 		this.vel = instancedArray( N, 'vec4' ).setName( 'breakerSprayVel' );
 		this.info = instancedArray( N, 'vec4' ).setName( 'breakerSprayInfo' );
+		this.active = instancedArray( new Float32Array( Math.max( NS, 1 ) ), 'float' ).setName( 'breakerStationActive' );
+		const reach = ( TRANSECT.samples - 1 ) * TRANSECT.step, data = breakers.stations.data;
+		this.beaches = breakers.stations.runs.map( ( [ first, count ] ) => {
+
+			const bounds: [ number, number, number, number ] = [ Infinity, Infinity, - Infinity, - Infinity ];
+			for ( let k = first; k < first + count; k ++ ) for ( const t of [ 0, reach ] ) {
+
+				const x = data[ k * 4 ] + data[ k * 4 + 2 ] * t, z = data[ k * 4 + 1 ] + data[ k * 4 + 3 ] * t;
+				bounds[ 0 ] = Math.min( bounds[ 0 ], x ); bounds[ 1 ] = Math.min( bounds[ 1 ], z );
+				bounds[ 2 ] = Math.max( bounds[ 2 ], x ); bounds[ 3 ] = Math.max( bounds[ 3 ], z );
+
+			}
+			return { first, count, bounds, weight: 0 };
+
+		} );
 		// (the spray's deposit is cleared first: the spray adds this frame's to it, which the shore's
 		// surface bake reads after the breakers' pass)
-		const deposit = breakers.inputs.shoreWaves.deposit;
-		this.kernels = [ ...( deposit ? [ deposit.clear ] : [] ), this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
+		this.clear = breakers.inputs.shoreWaves.deposit?.clear ?? null;
+		this.transectPass = this.transectKernel();
+		this.sprayPasses = [ ...( this.clear ? [ this.clear ] : [] ), this.wavesKernel(), this.sprayKernel() ];
+		this.kernels = [ this.transectPass, ...this.sprayPasses ];
 		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray', { shadow: this.waveShadow( light.sunDir ), grow: true, streak: true, thin: true } );
+
+	}
+
+	/** Runs the spray's kernels (see the note at the top), after the crest table's; `ready` once
+	 * their pipelines exist (until then every kernel runs every frame). Reads the beaches in reach
+	 * that `reach` found this frame (found here if it has not run yet). */
+	update( renderer: THREE.WebGPURenderer, camera: THREE.Camera, ready: boolean ): void {
+
+		const { shoreWaves, shared, fft } = this.breakers.inputs;
+		const on = this.inReach ?? this.reach( camera );
+		if ( ! ready || fft.spectrumRevision !== this.transectRevision ) {
+
+			renderer.compute( this.transectPass );
+			this.transectRevision = ready ? fft.spectrumRevision : - 1;
+			this.sprayKey = '';
+
+		}
+		const wind = shared.wind.velocity.value;
+		const key = on ? `${ shared.time.value } ${ fft.spectrumRevision } ${ wind.x } ${ wind.y } ${ this.params.spray.value } ${ this.activeRevision }` : 'none';
+		if ( ready && key === this.sprayKey ) return;
+		// (with no beach in reach the deposit is only cleared; either way the shore bakes again)
+		renderer.compute( on ? this.sprayPasses : this.clear ? [ this.clear ] : [] );
+		shoreWaves.bakeDue();
+		this.sprayKey = ready ? key : '';
+
+	}
+
+	/** Which beaches are in reach of the eye (see the note at the top), and the weight of each one's
+	 * foam, into the stations' flags; the mesh is shown when any is in reach. Whether any is. Called
+	 * in the frame's tick, before the frame's draw reads whether the mesh is visible (the passes
+	 * drawn over the spray depend on it). */
+	reach( camera: THREE.Camera ): boolean {
+
+		// (the eye where this frame draws it: the tick runs before the render updates the matrices)
+		const eye = camera.getWorldPosition( this.eye ), ex = eye.x, ez = eye.z;
+		const near = this.look.maxDistance.value, range = near + CULL.margin;
+		const emits = this.params.spray.value > 0;
+		const flags = this.active.value.array as Float32Array;
+		let any = false, changed = false;
+		for ( const beach of this.beaches ) {
+
+			const [ x0, z0, x1, z1 ] = beach.bounds;
+			const dx = Math.max( x0 - ex, 0, ex - x1 ), dz = Math.max( z0 - ez, 0, ez - z1 );
+			const t = Math.min( Math.max( ( Math.hypot( dx, dz ) - near ) / ( range - near ), 0 ), 1 );
+			const weight = emits ? 1 - t * t * ( 3 - 2 * t ) : 0;
+			if ( weight !== beach.weight ) {
+
+				flags.fill( weight, beach.first, beach.first + beach.count );
+				beach.weight = weight;
+				changed = true;
+
+			}
+			any ||= weight > 0;
+
+		}
+		if ( changed ) {
+
+			this.active.value.needsUpdate = true;
+			this.activeRevision ++;
+
+		}
+		this.mesh.visible = any;
+		this.inReach = any;
+		return any;
 
 	}
 
@@ -261,7 +375,8 @@ export class BreakerSpray {
 				const M = floor( tP.add( sample( uint( S - 1 ) ).a.x ) ).toVar();
 				const m0 = M.sub( M.sub( slot ).sub( floor( M.sub( slot ).mul( 0.5 ) ).mul( 2 ) ) ).toVar();
 				// the latest of them whose crest has passed a sample where it plunges
-				const wave = float( 0 ).toVar(), found = float( 0 ).toVar();
+				// (none at a station whose beach is out of reach)
+				const wave = float( 0 ).toVar(), found = select( this.active.element( i ).greaterThan( 0 ), float( 0 ), float( - 1 ) ).toVar();
 				Loop( CANDIDATES * S, ( { i: n } ) => {
 
 					const c = uint( n ).div( uint( S ) ), k = uint( S - 1 ).sub( uint( n ).sub( c.mul( uint( S ) ) ) );
@@ -557,6 +672,17 @@ export class BreakerSpray {
 										} );
 
 									} );
+									// At its current age it is tested against the cascades' short waves too (the frame's, as
+									// the crest's): only there, since they are this frame's and an earlier age tested against
+									// them would land or not as the waves move now. Below them it is not drawn; its foam is
+									// left where a fixed age finds it landed.
+									If( alive.and( landed.equal( 0 ) ), () => {
+
+										const at = path( age );
+										const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, clock.time ) ).add( this.breakers.waves( at.p.xz, false ).y );
+										alive.assign( at.p.y.greaterThanEqual( bound ).or( at.v.y.greaterThanEqual( 0 ) ).or( at.p.y.greaterThanEqual( water ) ) );
+
+									} );
 									If( alive, () => {
 
 										const at = path( age );
@@ -572,19 +698,8 @@ export class BreakerSpray {
 
 										const drops = select( dense, float( KIND.deposit[ SPRAY_KIND.SPRAY ] ), select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.deposit[ SPRAY_KIND.LIGAMENT ] ), float( KIND.deposit[ SPRAY_KIND.DROPLET ] ) ) );
 										const handover = clamp( next.sub( clock.time ).div( SPRAY_STAGE.handover ), 0, 1 );
-										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( handover ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
+										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( handover ).mul( this.active.element( i ) ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
 										shoreWaves.depositAt( landP.xz, uint( amount ) );
-
-									} );
-									// At its current age it is tested against the cascades' short waves too (the frame's, as
-									// the crest's): only there, since they are this frame's and an earlier age tested against
-									// them would land or not as the waves move now. Below them it is not drawn; its foam is
-									// left where a fixed age finds it landed.
-									If( alive.and( landed.equal( 0 ) ), () => {
-
-										const at = path( age );
-										const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, clock.time ) ).add( this.breakers.waves( at.p.xz, false ).y );
-										alive.assign( at.p.y.greaterThanEqual( bound ).or( at.v.y.greaterThanEqual( 0 ) ).or( at.p.y.greaterThanEqual( water ) ) );
 
 									} );
 

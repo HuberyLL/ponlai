@@ -38,8 +38,8 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // The beaches' plunging breakers: the crests along every beach, the lip each throws, its spray.
 //
 // tidewater's Breakers (its Breakers.js), rewritten in TSL on the beaches' surf (Surf.ts). Stations
-// lie every 0.6 m along every beach (BreakerStations.ts). Each frame a compute pass on the frame
-// graph (`breakersPass`) walks every station's transect out to sea and finds the crests of the
+// lie every 0.6 m along every beach (BreakerStations.ts). A compute pass on the frame graph
+// (`breakersPass`) walks every station's transect out to sea and finds the crests of the
 // breaking waves where the swell's phase s = ( t - T ) / period + wobble passes a whole number: the
 // same closed form the water's surf is drawn from (ShoreWaves.ts bakes it, the breaker band of the
 // water mesh displaces by it), so the crest found here is the rendered crest. For every crest it
@@ -50,7 +50,10 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // The crest pass is a function of the land, the swell and the scene clock alone: no history, so a
 // paused frame holds the same breakers however it was reached, a scene jump leaves nothing behind
 // and the test mode needs no switch. Under the temporal modes it runs twice, the second time a step
-// of the clock ago (`previous`), from which the lip takes its motion vectors.
+// of the clock ago (`previous`), from which the lip takes its motion vectors. Since the table
+// follows from its inputs alone, the pass runs only when the scene clock, its step or the swell's
+// spectrum changes (`update`): once their pipelines exist, a paused frame dispatches none of the
+// breakers' kernels.
 //
 // The thrown lip (`lips`) is a ribbon mesh along the crests, after tidewater's (and Thuerey et al.,
 // "Real-time Breaking Waves for Shallow Water Simulations", 2007): between each two neighbouring
@@ -130,6 +133,12 @@ export class Breakers {
 	readonly inputs: BreakersInputs;
 	private readonly step = uniform( 0 );
 	private readonly clock = { frame: - 1, time: 0 };
+	private readonly crestKernels: THREE.ComputeNode[];
+	// the inputs the crest table was last found from (`update`), and whether the kernels' pipelines
+	// exist (a kernel dispatched while its pipeline compiles may be skipped: until then every
+	// kernel runs every frame)
+	private crestKey = '';
+	private ready = false;
 
 	constructor( inputs: BreakersInputs ) {
 
@@ -140,8 +149,9 @@ export class Breakers {
 		const table = this.table = instancedArray( this.stations.count ? this.stations.data : new Float32Array( 4 ), 'vec4' ).setName( 'breakerStations' );
 		this.crest = instancedArray( NS * 6, 'vec4' ).setName( 'breakerCrest' );
 		this.previous = TEMPORAL ? instancedArray( NS * 6, 'vec4' ).setName( 'breakerCrestPrevious' ) : this.crest;
-		this.kernels = [ this.crestKernel( table, this.crest, false ) ];
-		if ( TEMPORAL ) this.kernels.push( this.crestKernel( table, this.previous, true ) );
+		this.crestKernels = [ this.crestKernel( table, this.crest, false ) ];
+		if ( TEMPORAL ) this.crestKernels.push( this.crestKernel( table, this.previous, true ) );
+		this.kernels = [ ...this.crestKernels ];
 		if ( debugFlags.breakerDebug === true && this.stations.count ) this.debug = this.debugPoints( table );
 		if ( this.stations.runs.length ) this.lips = this.lipMesh();
 		if ( this.stations.count && inputs.sprayLight ) {
@@ -161,12 +171,25 @@ export class Breakers {
 		return Promise.all( [
 			graph.latent( 'water', [ this.lips, this.debug ].filter( ( m ) => m !== null ), this.kernels ),
 			this.spray ? spray.latent( 'water', [ this.spray.mesh ] ) : undefined,
-		] );
+		] ).then( () => {
+
+			this.ready = true;
+
+		} );
 
 	}
 
-	/** Runs the crest pass (`breakersPass`). */
-	update( renderer: THREE.WebGPURenderer, _camera: THREE.Camera ): void {
+	/** Finds which beaches' spray is in reach of the eye (BreakerSpray.ts `reach`): in the frame's
+	 * tick, so that the frame's draw reads this frame's visibility of the spray's mesh. */
+	reach( camera: THREE.Camera ): void {
+
+		if ( this.stations.count ) this.spray?.reach( camera );
+
+	}
+
+	/** Runs the crest pass (`breakersPass`): the crest table when the scene clock, the temporal
+	 * modes' step or the swell changed, then the spray's (BreakerSpray.ts `update`). */
+	update( renderer: THREE.WebGPURenderer, camera: THREE.Camera ): void {
 
 		if ( ! this.stations.count ) return;
 		// the temporal modes' step of the clock, once per rendered frame (after Motion.ts began it)
@@ -179,7 +202,16 @@ export class Breakers {
 			this.clock.time = time;
 
 		}
-		renderer.compute( this.kernels );
+		// (a paused frame holds the table the last frame found)
+		const { shared, fft } = this.inputs;
+		const key = `${ shared.time.value } ${ this.step.value } ${ fft.spectrumRevision }`;
+		if ( ! this.ready || key !== this.crestKey ) {
+
+			renderer.compute( this.crestKernels );
+			this.crestKey = this.ready ? key : '';
+
+		}
+		this.spray?.update( renderer, camera, this.ready );
 
 	}
 

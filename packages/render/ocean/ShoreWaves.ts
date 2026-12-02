@@ -144,9 +144,10 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // small (the water's weights, WaveDamping.ts) and its rock is not exposed, so it keeps no foam.
 // A paused frame holds the same foam however it was reached.
 //
-// The surface field is baked once per change of the scene clock or of the reflection, by its pass
-// on the frame graph (`shoreSurfacePass`), after the breakers' pass and ahead of the wave maps and
-// the water, which read it; the tick only marks it due (`update`). Under the temporal modes
+// The surface field is baked once per change of the scene clock or of the reflection, and when the
+// breakers' spray has written a new deposit (`bakeDue`), by its pass on the frame graph
+// (`shoreSurfacePass`), after the breakers' pass and ahead of the wave maps and the water, which
+// read it; the tick only marks it due (`update`). Under the temporal modes
 // (Antialiasing.ts) it alternates between two targets, so the one baked before stays readable as
 // the field a step of the clock ago (`previousSurfaceAt`): the water's motion vectors take its
 // vertices' previous heights from it (Water.ts). `texture` and `previous` swap their targets at
@@ -154,8 +155,8 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 //
 // On the beaches the bake adds the foam that the breakers' spray left where it fell back into the
 // water (BreakerSpray.ts, `SPRAY_DEPOSIT`), held under SHORE_FRESH as foam the water carries. It reads
-// the grid of drops that the breakers' pass clears and fills each frame, which is why the bake runs
-// after that pass.
+// the grid of drops that the breakers' pass clears and fills whenever the spray's kernels run (a
+// paused frame keeps the last), which is why the bake runs after that pass.
 export class ShoreWaves {
 
 	readonly direction = uniform( new THREE.Vector2() );
@@ -387,8 +388,9 @@ export class ShoreWaves {
 			return vec4( h0.mul( env ), slope, foam );
 
 		} )();
-		// The spray's deposit (SPRAY_DEPOSIT): drops' worth per cell in fixed point, cleared each frame
-		// by the breakers' pass and added to by their spray; the bake reads it bilinearly from loads.
+		// The spray's deposit (SPRAY_DEPOSIT): drops' worth per cell in fixed point, cleared by the
+		// breakers' pass and added to by their spray whenever the spray's kernels run; the bake reads
+		// it bilinearly from loads.
 		let depositFoam: ( ( p: V2 ) => F ) | null = null;
 		if ( coast ) {
 
@@ -527,6 +529,14 @@ export class ShoreWaves {
 		this.due = true;
 		this.lastTime = time;
 		this.lastReflection = this.reflection.value;
+
+	}
+
+	/** Has the surface field baked again this frame: the spray's deposit changed with the clock
+	 * unchanged (BreakerSpray.ts `update`). */
+	bakeDue(): void {
+
+		this.due = true;
 
 	}
 

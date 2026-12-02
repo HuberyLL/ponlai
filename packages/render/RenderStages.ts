@@ -1320,6 +1320,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 			stormSea.update( render.simTime, weather.state.storm, camera );
 			// (the shore's surface field is baked by its pass on the frame graph: ShoreWaves.ts)
 			shoreWaves.update( fft, render.simTime );
+			// (the breakers' spray in reach of the eye, before the draw reads its mesh's visibility)
+			render.breakers?.reach( camera );
 			// Whitewater is disabled in this scene; leave its history idle.
 			// (the wave maps and the caustics are drawn by their pass on the frame graph: WaveMaps.ts; the
 			// caustics only while the sun is the key and gives light, and when the sea's time or the key moved)
