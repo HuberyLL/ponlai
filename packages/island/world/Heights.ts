@@ -6,8 +6,9 @@
 // The land is a plateau PLATEAU m above the sea with a very gentle swell (GROUND: under a house's
 // 8 m footprint it rises and falls by at most about 10 cm, which Playability.ts measures); it rises
 // or falls only in a band along the coast, whose shape is the coast's kind:
-// - a beach: from the waterline a steeper face up to the berm, a near-level berm, a low dune
-//   ridge, then down to the plateau (the beach's width from the coast field);
+// - a beach: from the waterline a steeper face up to the berm (the foreshore the swash runs up,
+//   `foreshoreSlope`), rounded into a near-level berm, a low dune ridge, then down to the plateau
+//   (the beach's width from the coast field);
 // - a grass bank: the plateau eases down to the bank's lip, an earth step of the bank's height,
 //   a rubble apron under it down to the water; along the shore the step's face is open in patches
 //   a few metres long (`bankExposed`), and between them the turf has slumped over a lower step;
@@ -15,12 +16,13 @@
 //   and its foot are the cliff wall's (Cliff.ts), which the island's SDF lays over this map, and
 //   the map's own value under the wall is the cliff's foot (a wave-cut platform just above the sea,
 //   `seaFloor`).
-// Off the coast the sea floor: a nearshore curve, concave like an equilibrium beach profile and
-// compressed in distance, down to a terrace (a reef flat) TERRACE m deep, which runs out to a
-// distance that varies along the coast; an outer slope down to SLOPE_DEPTH m, cut into spurs and
-// grooves (`outerSpurs`); then the deep sea, DEEP m by about DEEP_REACH m from the coast. The kinds
-// set the nearshore curve's length (a beach shoals gently, a cliff drops off), the rest varies with
-// slow noises of the point alone, so the floor far out does not depend on which coast is nearest.
+// Off the coast the sea floor: a nearshore curve (a beach's an equilibrium beach profile compressed
+// in distance, `beachNear`; a bank's and a cliff's a concave parabola), down to a terrace (a reef
+// flat) TERRACE m deep, which runs out to a distance that varies along the coast; an outer slope
+// down to SLOPE_DEPTH m, cut into spurs and grooves (`outerSpurs`); then the deep sea, DEEP m by
+// about DEEP_REACH m from the coast. The kinds set the nearshore curve's length (a beach shoals
+// gently, a cliff drops off), the rest varies with slow noises of the point alone, so the floor far
+// out does not depend on which coast is nearest.
 // Beside the heights, the map gives what the ground is along the coast, for the soil and the ground
 // cover: the share of a beach's sand and of a bank's ground (`sandShare`, `bankShare`), where a
 // beach's dune grass grows (`duneGrass`), where a bank's turf ends (`bankBare`) and the share of its
@@ -49,8 +51,13 @@ const BANK_STEP = [ 1.2, 1.6 ] as const;
 // a grass bank's step where its turf has slumped over it (a share of its height), and the range of
 // `bankExposed`'s noise over which its face opens
 const BANK_SLUMP = 0.35, BANK_OPEN = [ 0.06, 0.26 ] as const;
-// a beach's berm and the dune ridge over the plateau (m)
-const BERM = [ 0.9, 1.1 ] as const, DUNE = 0.3, DUNE_BACK = 3;
+/** A beach's berm, its top at the face and at its back (m). */
+export const BERM = [ 0.9, 1.1 ] as const;
+// the dune ridge over the plateau (m)
+const DUNE = 0.3, DUNE_BACK = 3;
+// a beach's face: its share of the beach's width, and the fillet into the berm (a share of the width
+// either side of the face's top)
+const BEACH_FACE = { share: 0.5, fillet: 0.12 } as const;
 /** The cliff's foot: a platform this high above the sea (m). */
 export const FOOT = 0.2;
 // the platform's width (m)
@@ -79,14 +86,27 @@ export function plateau( x: number, z: number ): number {
 // a smooth step from a to b as x goes from x0 to x1
 const ramp = ( x0: number, x1: number, a: number, b: number, x: number ) => a + ( b - a ) * smoothstep( x0, x1, x );
 
-/** The beach's top u m inland (width w, the plateau p). */
+/** The beach's top u m inland (width w, the plateau p). The face and the berm meet in a fillet
+ * BEACH_FACE.fillet of the width either side of the face's top: a sharp break in the slope there
+ * drew a straight line of light against shade along the whole beach. */
 function beachTop( u: number, w: number, p: number ): number {
 
-	const face = 0.35 * w, berm = 0.85 * w, crest = w + 1.5;
-	if ( u < face ) return BERM[ 0 ] * u / face;
-	if ( u < berm ) return BERM[ 0 ] + ( BERM[ 1 ] - BERM[ 0 ] ) * ( u - face ) / ( berm - face );
+	const face = BEACH_FACE.share * w, berm = 0.85 * w, crest = w + 1.5, f = BEACH_FACE.fillet * w;
+	const a = BERM[ 0 ] / face, b = ( BERM[ 1 ] - BERM[ 0 ] ) / ( berm - face );
+	if ( u < face - f ) return a * u;
+	// (the face's line less a parabola, which leaves it at the berm's slope at face + f)
+	if ( u < face + f ) return a * u - ( a - b ) * ( u - face + f ) * ( u - face + f ) / ( 4 * f );
+	if ( u < berm ) return BERM[ 0 ] + b * ( u - face );
 	if ( u < crest ) return ramp( berm, crest, BERM[ 1 ], p + DUNE, u );
 	return ramp( crest, crest + DUNE_BACK, p + DUNE, p, u );
+
+}
+
+/** A beach's foreshore slope (rise over run) at a beach of width w (m): its face's, from the
+ * waterline to the berm, the slope the swash runs up (render's ocean/Surf.ts `swash`). */
+export function foreshoreSlope( w: number ): number {
+
+	return BERM[ 0 ] / ( BEACH_FACE.share * w );
 
 }
 
@@ -203,7 +223,7 @@ export function seaFloor( s: number, c: CoastSample, x: number, z: number ): num
 	// the nearshore curve, by kind: from the waterline (a cliff's from its foot platform) down to the terrace
 	let near = 0;
 	const curve = ( v: number ) => v >= 1 ? 1 : 1 - ( 1 - v ) * ( 1 - v );
-	if ( c.beach > 0 ) near -= c.beach * terrace * curve( s / SHORE.beach );
+	if ( c.beach > 0 ) near -= c.beach * beachNear( s, terrace );
 	if ( c.bank > 0 ) near -= c.bank * terrace * curve( s / SHORE.bank );
 	if ( c.cliff > 0 ) {
 
@@ -219,6 +239,41 @@ export function seaFloor( s: number, c: CoastSample, x: number, z: number ): num
 	const depth = - h;
 	h += Math.min( 3, 0.08 * depth ) * smoothstep( 1.5, 6, depth ) * fbm2( x / 17 + 2.2, z / 17 - 6.4, 3 );
 	return h;
+
+}
+
+// A beach's nearshore: Dean's equilibrium profile, depth = A x^(2/3) at x m out (R. G. Dean,
+// "Equilibrium beach profiles: characteristics and applications", Journal of Coastal Research
+// 7(1), 1991), out to DEAN.reach, then a cubic that keeps its slope there and levels onto the
+// terrace by SHORE.beach. A fine sand's A is about 0.1 m^(1/3); ours is 0.3, the same curve 4.7
+// times shorter, so the shallows (above SHELF_CEILING) end about 12 m out, as the world's chunks
+// need (Chunks.ts ISLAND_NEAR), and a sea's significant wave breaks some 12 m out
+// (render's ocean/Surf.ts `breaking`).
+const DEAN = { A: 0.3, reach: 16 } as const;
+function beachNear( s: number, terrace: number ): number {
+
+	if ( s >= SHORE.beach ) return terrace;
+	const r = DEAN.reach;
+	if ( s <= r ) {
+
+		const c = cbrt( s );
+		return DEAN.A * c * c;
+
+	}
+	const c = cbrt( r ), h = DEAN.A * c * c, slope = 2 / 3 * DEAN.A / c;
+	const L = SHORE.beach - r, t = ( s - r ) / L, t2 = t * t, t3 = t2 * t;
+	return ( 2 * t3 - 3 * t2 + 1 ) * h + ( t3 - 2 * t2 + t ) * slope * L + ( 3 * t2 - 2 * t3 ) * terrace;
+
+}
+
+// The cube root of v >= 0 by Newton's method, from above, in a fixed count of steps: arithmetic and
+// a square root alone, so every thread gets the same bits.
+function cbrt( v: number ): number {
+
+	if ( v <= 0 ) return 0;
+	let y = v < 1 ? 1 : Math.sqrt( v );
+	for ( let i = 0; i < 16; i ++ ) y = ( 2 * y + v / ( y * y ) ) / 3;
+	return y;
 
 }
 

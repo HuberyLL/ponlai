@@ -48,13 +48,14 @@ type F = THREE.Node<'float'>;
 type V4 = THREE.Node<'vec4'>;
 
 /** The beaches' swash (render's ocean/ShoreWaves.ts `swashCoast` and `swashAt`): `coast`, what it
- * reads of the shore at a point, read per vertex (the ground's fragments sample all the textures a
- * stage may); `at`, the swash from it at a point of the sand where it rises at `slope` (rise over
- * run) and a pixel covers `footprint` (m), its foam on the surf's lace `lace` (the detail textures'
- * layer) lit from `sunDir`: ( sheet, film, wet, foam ) and the foam's shade. */
+ * reads of the shore at a point (its `coast` and its `foreshore` slope), read per vertex (the
+ * ground's fragments sample all the textures a stage may); `at`, the swash from them at a point of
+ * the sand where it rises at `slope` (rise over run) and a pixel covers `footprint` (m), its foam on
+ * the surf's lace `lace` (the detail textures' layer) lit from `sunDir`: ( sheet, film, wet, foam )
+ * and the foam's shade. */
 export interface Swash {
-	coast: ( p: V3 ) => V4;
-	at: ( coast: V4, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F };
+	coast: ( p: V3 ) => { coast: V4; foreshore: F };
+	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F };
 }
 
 /** The beach's dry sand against the floor's sand (see the header), and the depth (m) by which it

@@ -13,9 +13,11 @@ import type { ShoreField } from '../RenderTypes.ts';
 // load; ShoreWaves.ts makes their textures.
 
 /** What the beaches' surf reads of the coast (ShoreWaves.ts): the share of the coast that is a beach
- * at each point (0 to 1, carried out to sea and inland from the coast), and the floor's height (m)
- * over the shore field's bounds, for the depth the waves travel and break in. */
-export interface SurfCoast { beach: ShoreField; floor: ShoreField }
+ * at each point (0 to 1, carried out to sea and inland from the coast), the floor's height (m)
+ * over the shore field's bounds, for the depth the waves travel and break in, the beach's
+ * foreshore slope (rise over run, likewise carried out), which the swash runs up, and the top of a
+ * beach's berm (m above the sea), over which it spreads (Surf.ts `runup`). */
+export interface SurfCoast { beach: ShoreField; floor: ShoreField; foreshore: ShoreField; berm: number }
 
 /** A field's RGBA float texels, nx by nz. */
 export interface FieldPixels { pixels: Float32Array; nx: number; nz: number }
@@ -302,6 +304,21 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 	}
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
 	return { pixels, nx, nz, info: { direction: [ dx, dz ], fanDegrees: angles, residualAmplitude: 0.06, buildMs: performance.now() - started } };
+
+}
+
+/** The beaches' foreshore slope over the surf field's texels (`surfFieldPixels`, nx by nz over the
+ * shore field's bounds), in R; for the swash, which reads it at a point's nearest shore point. */
+export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coast: SurfCoast ): FieldPixels {
+
+	const cellX = shore.nx * shore.cell / nx, cellZ = shore.nz * shore.cell / nz;
+	const pixels = new Float32Array( nx * nz * 4 );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		pixels[ ( j * nx + i ) * 4 ] = sampleShore( coast.foreshore, shore.x0 + ( i + 0.5 ) * cellX, shore.z0 + ( j + 0.5 ) * cellZ );
+
+	}
+	return { pixels, nx, nz };
 
 }
 

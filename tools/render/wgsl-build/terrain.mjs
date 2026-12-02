@@ -69,18 +69,19 @@ export default async function ( { renderer } ) {
 		return texture( t );
 
 	};
-	const surf = floatField( 'surfField' ), boundary = floatField( 'shoreWaveBoundary' );
+	const surf = floatField( 'surfField' ), boundary = floatField( 'shoreWaveBoundary' ), foreshore = floatField( 'surfForeshore' );
 	const clock = { amplitude: uniform( 0.3 ), period: uniform( 9 ), time: shared.time };
 	const swashAt = {
 		coast: ( p ) => {
 
 			const f = surf.sample( p.xz ).level( float( 0 ) ).toVar(), b = boundary.sample( p.xz ).level( float( 0 ) ).toVar();
-			return vec4( f.x, f.w.mul( length( f.yz ) ), p.xz.sub( b.ba.div( max( length( b.ba ), 1e-5 ) ).mul( b.r ) ) );
+			const at = p.xz.sub( b.ba.div( max( length( b.ba ), 1e-5 ) ).mul( b.r ) ).toVar();
+			return { coast: vec4( f.x, f.w.mul( length( f.yz ) ), at ), foreshore: foreshore.sample( at ).level( float( 0 ) ).r };
 
 		},
-		at: ( coast, p, slope, footprint ) => {
+		at: ( coast, slopeOfShore, p, slope, footprint ) => {
 
-			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
+			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, foreshore: slopeOfShore, berm: float( 1.1 ), beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
 			return { swash: vec4( s.sheet, s.film, s.wet, s.foam ), shade: s.shade };
 
 		},
