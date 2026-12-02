@@ -643,7 +643,6 @@ export class Water {
 		// grid point comes from the geometry: once positionNode is set, positionLocal reads the
 		// displaced position.
 		const xz = positionGeometry.xz;
-		const fieldUV = ( p: V2 ) => p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
 		// ( the fine cascade's level of detail apart, w: its physical damping alone )
 		const weights = waveDamping( { fft, shared, shore, seabedHeight, shoreWaves }, xz ).weights.toVar();
 		const far = length( xz.sub( cameraPosition.xz ) );
@@ -746,7 +745,9 @@ export class Water {
 			toMap.mul( vec4( xz.x, shared.waterLevel.add( SHADOW_LIFT ), xz.y, 1 ) ).xyz,
 			toMap.mul( vec4( SHADOW_SOFT_RADIUS, 0, 0, 0 ) ).xyz,
 			toMap.mul( vec4( 0, 0, SHADOW_SOFT_RADIUS, 0 ) ).xyz ) );
-		const floorHeight = ( p: V2 ) => texture( seabedHeight, fieldUV( p ) ).level( float( 0 ) ).r;
+		// the bed under the water (ShoreWaves.ts `floorAt`): the surf's depths and the sheet's thickness,
+		// which run out on the sand at the waterline (the rendered floor folds under the island there)
+		const floorHeight = shoreWaves.floorAt;
 		const FINE = fft.cascades - 1;
 		const sum = <T extends F | V2 | V3 | V4>( terms: T[] ) => terms.reduce( ( a, b ) => ( a as V4 ).add( b ) as unknown as T );
 		const { lostAt, fineLostAt } = slopeReader( fft.unresolved );
