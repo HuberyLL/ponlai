@@ -62,6 +62,14 @@ Contents:
   run in as a low bore of white water that leaves foam fading behind it. The waves come in sets,
   differ from wave to wave and along each crest, and break first over the bars and later in the
   channels between them, so a set peels along the beach rather than closing out at once.
+- Where a wave breaks, its face steepens and its crest pitches forward as a lip, a thin sheet of
+  water that the light shows through, and falls onto the trough ahead. The lip throws spray as it
+  goes and where it lands: drops, ligaments, dense clots and a mist that drifts and fades. The
+  spray that falls back on the water leaves foam where it lands. Every beach long enough for a
+  surf has its breakers.
+- The water the breakers have worked is clouded by the bubbles they mix in and the fine sand they
+  lift, so the surf behind the white water is paler and its floor dims. Seen from the beach, the
+  thin upper part of a steep wave lets the sky behind it through, coloured by the water.
 - The bore runs up the sand as a thin sheet with a lobed, ragged edge, slows to its highest reach
   and drains back. At its edge the sheet is a film between the grains, darkening the sand; it
   deepens into a glossy sheet over the metre behind. The sand it covered stays glossy for a few
