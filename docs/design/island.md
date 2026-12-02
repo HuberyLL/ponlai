@@ -63,8 +63,19 @@ Contents:
 - A beach runs from the turf over a low dune ridge and a near-level berm, down a steeper face to
   the shallows. It is widest at the head of a bay and narrows toward the headlands. Islanders can
   walk onto it from the meadow.
-- A grass bank: the turf runs to the edge, over an earth step of about 0.3 to 0.8 m that shows soil
-  and roots, with rubble below it and shallow water beyond.
+- A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
+  prevailing wind on the berm and the ridge, a broken line of dried weed along the top of the berm,
+  damp sand below it drying in patches, glossy wet sand and thin swash marks where the waves run
+  up, and under the water the sea floor's own sand. Dune grass starts on the ridge in sparse clumps
+  that thicken into the meadow's turf behind it; the berm is bare.
+- A grass bank: the turf runs to the edge and hangs over a short, dark, damp earth step of about
+  0.3 to 0.8 m, with roots hanging from it. The face is broken: it shows earth only in patches a few
+  metres long, about a third of the bank's length, and between them the turf has slumped over a
+  lower step and comes down nearly to the water. At the foot, wet dark earth and pebbles meet the
+  water, their top rising and falling along the bank.
+- The kinds meet without hard edges, and the cliff's stone shows only on the cliffs: a cliff's foot
+  beside a beach is the beach's sand, and no stone band or ring runs round a beach or along a bank.
+  The island's ground runs into the sea floor without a seam or a crack.
 - A sea cliff stands about 2.5 to 4 m above the sea (a low one a little over 2 m), too steep to
   climb down. A platform or rubble lies at its foot; it does not drop straight into deep water
   everywhere.
@@ -96,7 +107,9 @@ seed and size always make the same world. The checks' values:
   down like a beach's equilibrium profile, compressed in distance, to a terrace (a reef flat) 3 to
   10 m deep whose width varies along the coast, then an outer slope to about 40 m, and the deep sea
   at about 50 m, all within some 100 to 150 m of the coast. A beach shoals gently, a cliff drops off
-  more steeply.
+  more steeply. The outer slope is cut by low ridges and grooves running down it, a few metres high
+  and a few tens of metres apart, varying along the coast. The deep sea is deep enough that the
+  floor's light fades out before the far floor's edge, so no edge shows across the sea.
 
 ## The cliffs
 

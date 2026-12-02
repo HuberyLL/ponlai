@@ -63,7 +63,7 @@ const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 // Under fsr3 the triplanar sampling gradients are scaled by FSR's mip bias (post/fsr3/MipBias.ts),
 // built into the shader under that mode only.
 //
-// kind 'cliff'  : island block and submerged rocks (triplanar)
+// kind 'cliff'  : island block and submerged rocks (triplanar), with the coast's sand and earth
 // kind 'seabed' : sand, ripples, seagrass and rubble (planar)
 
 type V3 = THREE.Node<'vec3'>;
@@ -126,10 +126,16 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // floor's clean sand over `floorSand` (m), so the island's shallows meet the sea floor's tiles at
 // their seam (SHELF_CEILING, -1.6 m) in the floor's own colour, and every face does over `cut`. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
-// is the cliff top's bevel). The bank's earth lies on faces over
-// `bankUp`; the turf stops `bankTurf` (m) under the bank's lip, so the step stays bare earth, its
-// top a mat of roots (`roots`: m under the lip) with threads hanging from it, and the rubble at its
-// foot reaches `foot` (m above the water) and on down into the water.
+// is the cliff top's bevel). The bank's ground lies on faces over `bankUp`. Its turf keeps off where
+// the bank's earth is open (Soil.ts `soilBank`, from Heights.ts `bankOpen`: in patches along the
+// shore) and stops `bankTurf` (m) under the bank's lip there, so the step under the sod's edge is bare
+// earth; elsewhere it runs down the slumped step to `turfFrom` (m above the sea, WorldShapes.ts
+// WALK_LEVEL, where the blades stop). The earth is a damp topsoil (BANK_EARTH), its top a mat of
+// roots (`roots`: m under the lip) with threads hanging from it. At the foot, from `foot` (m above the
+// water) on down into the water, wet earth with pebbles, the floor's stones; its upper edge moved by
+// the variations over a few metres and over tens of metres, so it never runs along the bank as a
+// level band. (The floor's own sand between its stones, as the foot's bed, drew the bank's foot as a
+// pale band along the shore.)
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ], cut: [ - 1.4, - 1.5 ],
 	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,

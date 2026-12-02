@@ -205,7 +205,8 @@ export function walkableAt( fp: Footprint, x: number, z: number ): boolean {
 const WALK_LEVEL = 0.3, WALK_SLOPE = 0.5, WALK_MARGIN = 0.9;
 
 /** Whether turf grows at ( x, z ): on the land above the swash, on a beach only from its berm's
- * end inland (the sand is bare), on a grass bank only above its earth step. */
+ * end inland (the sand is bare), on a grass bank only inland of where its sod ends, near the top
+ * of its earth step (Heights.ts `bankBare`). */
 export function turfAt( fp: Footprint, x: number, z: number ): boolean {
 
 	return turfShare( fp, x, z ) > 0;

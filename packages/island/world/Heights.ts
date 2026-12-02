@@ -9,17 +9,22 @@
 // - a beach: from the waterline a steeper face up to the berm, a near-level berm, a low dune
 //   ridge, then down to the plateau (the beach's width from the coast field);
 // - a grass bank: the plateau eases down to the bank's lip, an earth step of the bank's height,
-//   a rubble apron under it down to the water;
+//   a rubble apron under it down to the water; along the shore the step's face is open in patches
+//   a few metres long (`bankExposed`), and between them the turf has slumped over a lower step;
 // - a sea cliff: the land rises toward the cliff's top over the last CLIFF_RISE m; the cliff's face
 //   and its foot are the cliff wall's (Cliff.ts), which the island's SDF lays over this map, and
 //   the map's own value under the wall is the cliff's foot (a wave-cut platform just above the sea,
 //   `seaFloor`).
 // Off the coast the sea floor: a nearshore curve, concave like an equilibrium beach profile and
 // compressed in distance, down to a terrace (a reef flat) TERRACE m deep, which runs out to a
-// distance that varies along the coast; an outer slope down to SLOPE_DEPTH m; then the deep sea,
-// DEEP m by about DEEP_REACH m from the coast. The kinds set the nearshore curve's length (a beach
-// shoals gently, a cliff drops off), the rest varies with slow noises of the point alone, so the
-// floor far out does not depend on which coast is nearest.
+// distance that varies along the coast; an outer slope down to SLOPE_DEPTH m, cut into spurs and
+// grooves (`outerSpurs`); then the deep sea, DEEP m by about DEEP_REACH m from the coast. The kinds
+// set the nearshore curve's length (a beach shoals gently, a cliff drops off), the rest varies with
+// slow noises of the point alone, so the floor far out does not depend on which coast is nearest.
+// Beside the heights, the map gives what the ground is along the coast, for the soil and the ground
+// cover: the share of a beach's sand and of a bank's ground (`sandShare`, `bankShare`), where a
+// beach's dune grass grows (`duneGrass`), where a bank's turf ends (`bankBare`) and the share of its
+// open earth (`bankOpen`).
 // Every value is exact arithmetic of the point, its distance and the coast field's sample, so a
 // chunk and the main thread get the same bits from the same inputs.
 
