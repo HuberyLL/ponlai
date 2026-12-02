@@ -1007,7 +1007,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	applySkyFill();
 	waterScene.add( render.water.mesh );
 	// the beaches' breakers, along the coast the shore's fields give
-	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves } );
+	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, sky, sunShadow, water: render.water } );
 	render.breakers = breakers;
 	pipeline.breakers = breakers;
 	if ( breakers.lips ) waterScene.add( breakers.lips );

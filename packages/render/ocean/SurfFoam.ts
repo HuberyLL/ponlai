@@ -427,8 +427,8 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 }
 
-// Henyey-Greenstein's phase function (1/sr)
-const phaseHG = ( cosT: F, g: number ) => float( ( 1 - g * g ) / ( 4 * Math.PI ) ).div( pow( max( cosT.mul( - 2 * g ).add( 1 + g * g ), 1e-4 ), 1.5 ) );
+/** Henyey-Greenstein's phase function (1/sr) of the cosine of the scattering angle, asymmetry g. */
+export const phaseHG = ( cosT: F, g: number ) => float( ( 1 - g * g ) / ( 4 * Math.PI ) ).div( pow( max( cosT.mul( - 2 * g ).add( 1 + g * g ), 1e-4 ), 1.5 ) );
 
 /**
  * The foam's radiance (tidewater's surfFoamLight): a dense scatterer under a wrapped diffuse sun

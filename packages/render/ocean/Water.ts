@@ -195,12 +195,12 @@ type V4 = THREE.Node<'vec4'>;
 type M4 = THREE.Node<'mat4'>;
 
 const PI = Math.PI;
-const IOR = 1.333;
+export const IOR = 1.333;
 const sat = ( x: F ) => clamp( x, 0, 1 );
 const lum = ( c: V3 ) => dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 
 // exact unpolarised dielectric Fresnel, eta = n2 / n1
-const fresnelDielectric = Fn( ( [ cosI, eta ]: [ F, F ] ) => {
+export const fresnelDielectric = Fn( ( [ cosI, eta ]: [ F, F ] ) => {
 
 	const c = clamp( cosI, 0, 1 ).toVar();
 	const g2 = eta.mul( eta ).sub( 1 ).add( c.mul( c ) ).toVar();
@@ -219,7 +219,7 @@ const fresnelDielectric = Fn( ( [ cosI, eta ]: [ F, F ] ) => {
 
 // the Gaussian (Beckmann) distribution of slopes of mean square alpha^2 over both axes (the glint's,
 // the sun's and the moon's)
-const D_Gaussian = Fn( ( [ NdH, a2 ]: [ F, F ] ) => {
+export const D_Gaussian = Fn( ( [ NdH, a2 ]: [ F, F ] ) => {
 
 	const cos2 = max( NdH.mul( NdH ), 1e-6 ).toVar();
 	return exp( float( 1 ).sub( cos2 ).div( cos2.mul( a2 ) ).negate() ).div( a2.mul( cos2 ).mul( cos2 ).mul( PI ) );
@@ -346,10 +346,11 @@ const SEEN_SKY = { near: 200, far: 2000 } as const;
 // deep water (red to blue) and up to about 4 % over shallow sand, under the model's own error. The
 // radiance under the surface leaves it at 1 / n^2 (the change of the beam's solid angle); the
 // surface's own transmittance 1 - F is the blend with the reflection.
-const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ] } as const;
-// the diffuse Fresnel transmittance of a uniform sky from air into water at n = 1.333, and the path
-// factor of its light down the column, about 1 / mu_d (Underwater.ts)
-const SKY_INTO_WATER = 0.934, SKY_PATH = 1.2;
+export const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ] } as const;
+// the diffuse Fresnel transmittance of a uniform sky from air into water at n = 1.333
+export const SKY_INTO_WATER = 0.934;
+// the path factor of the sky's light down the column, about 1 / mu_d (Underwater.ts)
+const SKY_PATH = 1.2;
 
 // A refracted sample serves when it lies this far behind the water's surface (view depth, m).
 const WATER_BEHIND = 0.05;

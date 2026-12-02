@@ -6,14 +6,20 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, Loop, float, int, uint, vec3, vec4, instancedArray, instanceIndex, storage, texture, uniform, varying,
-	varyingProperty, attribute, abs, dot, floor, length, max, mix, normalize, select, smoothstep, sqrt, step,
-	positionGeometry, cameraProjectionMatrix, cameraViewMatrix,
+	Fn, If, Loop, float, int, uint, vec2, vec3, vec4, instancedArray, instanceIndex, storage, texture, uniform, varying,
+	varyingProperty, attribute, abs, cross, dFdx, dFdy, dot, exp, floor, length, max, min, mix, normalize, reflect,
+	select, sign, sin, smoothstep, sqrt, step, positionGeometry, positionWorld, cameraPosition, cameraProjectionMatrix,
+	cameraViewMatrix, faceDirection, property,
 } from 'three/tsl';
 import { breaking, phaseAt, profile, waveAmplitude, type SurfClock } from './Surf.ts';
 import { SURF_REACH, type ShoreWaves } from './ShoreWaves.ts';
 import { breakerStations, type BreakerStations } from './BreakerStations.ts';
 import { waveDamping } from './WaveDamping.ts';
+import { D_Gaussian, IOR, SKY_INTO_WATER, WATER_BODY, fresnelDielectric, type Water } from './Water.ts';
+import { LACE_TILE, laceTexture, phaseHG, surfFoamLight } from './SurfFoam.ts';
+import { smithG1 } from './SlopeLobe.ts';
+import type { Sky } from '../sky/Sky.ts';
+import type { SunShadow } from '../lighting/SunShadow.ts';
 import type { OceanFFT } from './OceanFFT.ts';
 import type { Shared } from '../shared.ts';
 import { motionNode, motionState, outputStruct } from '../post/Motion.ts';
@@ -57,6 +63,14 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // It draws with the water's pass, after the water, blended over it with premultiplied alpha, both
 // sides, testing the water's depth and writing none; it casts no shadow and the sea's mirror leaves
 // it out (it is not in the opaque scene).
+//
+// The lip is shaded as tidewater's is built: clear water stretched along the flow (the lace pattern
+// drawn out down the curtain, in its relief and its thickness), a ragged aerated rim at the leading
+// edge, filaments toward the tip, and once the lip lands white fingers running up from the tip and a
+// blotchy dissolve. Its light is the sea's: the sun through the clouds and the sun's shadow as the
+// water takes them, the sky's reflection from the environment, the sea's glint lobe and Fresnel
+// (Water.ts), the light from within the sheet from the sea's optics (`SHEET`), and the white water
+// lit as the surf's (SurfFoam.ts `surfFoamLight`).
 
 /** The crest pass's transect: `step` (m) between samples of the phase, `samples` their count; it
  * reaches past SURF_REACH, where the surf has faded out. `track` the least breaking b, the least
@@ -66,6 +80,13 @@ const TRACK = { b: - 0.6, env: 0.3, depth: 0.12 } as const;
 /** The lip: `vertices` across each strip (two on the back of the crest, the rest along the curtain),
  * `bore` the breaking b from which a crest no longer throws one (tidewater's). */
 export const LIP = { vertices: 20, bore: 1.25 } as const;
+// The lip's water (our values and the sources of the optics'): `thickness` (m) of the curtain at its
+// middle, thicker at the root and thinner at the tip as tidewater's is drawn; `bbRatio` the share of
+// the particles' scattering that goes backwards, b_b / b, of Petzold's average particle phase function
+// (Mobley, "Light and Water", 1994, 0.0183), from which the scattering coefficient b is taken off the
+// sea's backscattering; `g` the asymmetry of the Henyey-Greenstein phase function that fits it
+// (Mobley 1994, 0.924).
+const SHEET = { thickness: 0.1, bbRatio: 0.0183, g: 0.924 } as const;
 // the temporal modes' step of the clock is not taken over a longer pause than this (s), as the water's
 const MAX_MOTION_STEP = 0.25;
 
@@ -75,6 +96,10 @@ export interface BreakersInputs {
 	shoreWaves: ShoreWaves;
 	shore: THREE.Texture | THREE.TextureNode;
 	seabedHeight: THREE.Texture | THREE.TextureNode;
+	/** the lip's light: the sky, the sun's shadow and the water whose surface settings it shares */
+	sky: Sky;
+	sunShadow: SunShadow;
+	water: Water;
 }
 
 export class Breakers {
@@ -91,6 +116,8 @@ export class Breakers {
 	readonly debug: THREE.Mesh | null = null;
 	/** The thrown lips, drawn with the water (see the note at the top), or null without a beach. */
 	readonly lips: THREE.Mesh | null = null;
+	/** `sheet` the lips' opacity (tidewater's lip opacity multiplier, 1). */
+	readonly params = { sheet: uniform( 1 ) };
 	readonly kernels: THREE.ComputeNode[];
 
 	private readonly inputs: BreakersInputs;
@@ -276,7 +303,7 @@ export class Breakers {
 
 	}
 
-	// The thrown lips (tidewater's lip sheet; see the note at the top), shaded flat for now.
+	// The thrown lips (tidewater's lip sheet; see the note at the top).
 	private lipMesh(): THREE.Mesh {
 
 		const NS = this.stations.count, NV = LIP.vertices;
@@ -329,6 +356,9 @@ export class Breakers {
 		// v, b, the place along the crest (m), the curtain's length (m)
 		const vLip = varyingProperty( 'vec4', 'vLip' );
 		const vFade = varyingProperty( 'float', 'vLipFade' );
+		// the sun's shadow at the vertex (a point in the air: the volume's read, which takes no derivatives)
+		const vShadow = varyingProperty( 'float', 'vLipShadow' );
+		const { shared, sky, sunShadow, water } = this.inputs;
 		const spacing = this.stations.spacing;
 		material.positionNode = Fn( () => {
 
@@ -359,22 +389,131 @@ export class Breakers {
 			// the cap fades in over the crest; the whole lip fades in as it is thrown and out once it has
 			// landed (the splash and the roller take over)
 			vFade.assign( smoothstep( - 1, - 0.1, v ).mul( smoothstep( 0.02, 0.12, q ) ).mul( float( 1 ).sub( smoothstep( 1, 1.2, b ) ) ) );
+			vShadow.assign( sunShadow.volumeVisibility( sunShadow.coordinate.mul( vec4( placed, 1 ) ).xyz ) );
 			const gone = vec3( 0, - 1e5, 0 ).toVar();
 			return select( valid, placed, gone );
 
 		} )();
-		const { shared } = this.inputs;
+		const lace = laceTexture();
+		const sheetOpacity = this.params.sheet;
+		const reactive = property( 'float', 'LipReactive' ) as unknown as F;
 		const shaded = Fn( () => {
 
-			// (flat: a diffuse sheet under the sun and the sky, to see the lip's shape)
-			const N = normalize( vNormal );
-			const light = shared.sunColor.mul( max( dot( N, shared.sunDir ), 0 ) ).add( shared.skyIrradianceSource ).mul( 0.5 / Math.PI );
-			const alpha = vFade.toVar();
-			return vec4( light.mul( alpha ), alpha );
+			// ---- the curtain's water, stretched along the flow (tidewater's): streaks and ripples
+			// running down the curtain (the lace stretched along the jet and moving with it) in its
+			// surface and its thickness. Everything that takes screen derivatives comes first.
+			const P = positionWorld.toVar();
+			const v = vLip.x, b = vLip.y, a = vLip.z, len = vLip.w;
+			const V = normalize( cameraPosition.sub( P ) ).toVar();
+			const N0 = normalize( vNormal ).mul( faceDirection ).toVar();
+			const t = shared.time;
+			// metres down the curtain, moving with the jet
+			const flow = v.mul( len ).sub( t.mul( 1.1 ) ).toVar();
+			// the place along the crest, warped by low frequencies (three incommensurate scales, its
+			// slope under 1 so it never folds): the streaks' spacing drifts along the crest and the
+			// patterns' tiles never line up into a comb
+			const aw = a.add( sin( a.mul( 0.23 ).add( 1.7 ) ).mul( 1.6 ) ).add( sin( a.mul( 0.61 ).add( 4.2 ) ).mul( 0.4 ) ).add( sin( a.mul( 1.37 ).add( 0.4 ) ).mul( 0.12 ) ).toVar();
+			const sv = texture( lace, vec2( aw.div( 0.83 ), flow.div( 3 ) ) ).toVar();
+			// broad bands: sections of the lip thicker or thinner than others, seen from afar
+			const sbv = texture( lace, vec2( aw.div( 2.9 ), flow.div( 9 ) ).add( vec2( 0.37, 0.61 ) ) ).toVar();
+			const sb = sbv.z;
+			// the small relief's normal, from the screen gradient of its height (the surface gradient)
+			const hS = sv.x.mul( 0.02 ).add( sv.z.mul( 0.012 ) );
+			const dpx = dFdx( P ), dpy = dFdy( P );
+			const r1 = cross( dpy, N0 ), r2 = cross( N0, dpx );
+			const det = dot( dpx, r1 );
+			const grad = r1.mul( dFdx( hS ) ).add( r2.mul( dFdy( hS ) ) ).mul( sign( det ) );
+			const N = normalize( N0.mul( abs( det ) ).sub( grad ).add( N0.mul( 1e-9 ) ) ).toVar();
+			// the leading edge tears into aerated fingers (filaments of the lace stretched along the
+			// flow, merging into a ragged white rim); sections of the lip differ a little
+			const fl = texture( lace, vec2( aw.div( 1.9 ).add( 0.53 ), flow.div( 1.8 ) ) ).toVar();
+			const lc = texture( lace, vec2( aw.mul( 0.83 ).add( 1.9 ), v.mul( len ).sub( t.mul( 1.3 ) ) ).div( LACE_TILE * 0.8 ) ).toVar();
+
+			// ---- the light: the sun through the clouds and the sun's shadow, as the sea takes it
+			// (Water.ts: the clouds' own over the land's floor; the glint the direct beam alone)
+			const L = shared.sunDir;
+			const keyLight = shared.sunColor.mul( mix( sky.seaKeyFloor, float( 1 ), sky.cloudVisibility( P ) ) ).mul( vShadow ).toVar();
+			const glintKey = shared.sunColor.mul( sky.cloudDirectVisibility( P ) ).mul( vShadow ).toVar();
+			const NdV = max( dot( N, V ), 1e-3 ).toVar();
+			const F = fresnelDielectric( NdV, float( IOR ) ).toVar();
+			// the sky's reflection, from the environment as the sea reads it
+			const Rr = reflect( V.negate(), N );
+			const R = normalize( vec3( Rr.x, max( Rr.y, 0.004 ), Rr.z ) );
+			const refl = sky.sample( R, float( 0 ) ).mul( water.uniforms.reflection ).toVar();
+			// the sun's glint: the sea's Beckmann lobe of its unresolved slopes, with its Smith shadowing
+			const a2 = water.uniforms.roughness.mul( water.uniforms.roughness ).toVar();
+			const H = normalize( L.add( V ) );
+			const NdL = max( dot( N, L ), 0 ).toVar();
+			const sB = sqrt( a2.mul( 0.5 ) );
+			const vB = smithG1( NdL, sB ).mul( smithG1( NdV, sB ) ).div( max( NdL.mul( NdV ).mul( 4 ), 1e-5 ) );
+			const spec = min( D_Gaussian( max( dot( N, H ), 0 ), a2 ).mul( vB ).mul( fresnelDielectric( max( dot( V, H ), 0 ), float( IOR ) ) ).mul( NdL ), 400 );
+			const sunSpec = glintKey.mul( spec ).toVar();
+			// The light from within the sheet. Thick and deep at the root, thin toward the tip and
+			// uneven along the streaks (tidewater's), its colour the sea's own optics (shared.ts): the
+			// water body's reflectance under the sun and the sky (Water.ts's deep water, WATER_BODY),
+			// and the sun scattered forward through the sheet once, by the particles' phase function,
+			// when it shines from behind (SHEET).
+			const thin = mix( float( 1.5 ), float( 0.7 ), v ).mul( sv.z.mul( 0.3 ).add( 0.8 ) ).mul( sb.mul( 0.8 ).add( 0.6 ) );
+			const path = thin.mul( SHEET.thickness ).div( max( abs( dot( N0, V ) ), 0.2 ) ).toVar();
+			const kappa = shared.sigA.add( shared.bb ).toVar();
+			const ub = shared.bb.div( kappa );
+			const rrs = ub.mul( WATER_BODY.rrs[ 1 ] ).add( WATER_BODY.rrs[ 0 ] ).mul( ub );
+			const sunIn = keyLight.mul( float( 1 ).sub( fresnelDielectric( max( abs( dot( N, L ) ), 0.02 ), float( IOR ) ) ) ).toVar();
+			const body = sunIn.mul( max( L.y, 0.1 ) ).add( shared.skyIrradianceSource.mul( Math.PI * SKY_INTO_WATER ) ).mul( rrs ).mul( 1 / ( IOR * IOR ) );
+			const scatter = shared.bb.div( SHEET.bbRatio ).toVar();
+			const extinction = shared.sigA.add( scatter );
+			const forward = sunIn.mul( scatter ).mul( phaseHG( dot( V.negate(), L ), SHEET.g ) )
+				.mul( float( 1 ).sub( exp( extinction.mul( path ).negate() ) ) ).div( extinction ).mul( 1 / ( IOR * IOR ) );
+			// the share of what lies behind that the sheet's water stands in front of (tidewater's)
+			const cover = min( float( 1 ).sub( F ).mul( mix( float( 0.42 ), float( 0.16 ), v ) ).mul( sv.x.mul( 0.5 ).add( 0.75 ) ).mul( sb.mul( 0.7 ).add( 0.65 ) ), 0.85 ).toVar();
+			const aW = F.add( cover );
+			const cW = refl.mul( F ).add( sunSpec ).add( body.mul( cover ) ).add( forward.mul( float( 1 ).sub( F ) ) );
+
+			// ---- the white water (tidewater's): the rim of the leading edge, the filaments, the
+			// fingers running up from the tip once it has landed, and its blotchy dissolving
+			const sect = fl.z;
+			const vary = sect.sub( 0.5 ).add( sin( aw.mul( 0.29 ).add( b.mul( 2.1 ) ) ).mul( 0.15 ) );
+			// a slightly irregular leading edge: sections of the lip reach a little further than others
+			const tipN = sin( aw.mul( 1.3 ).add( t.mul( 0.3 ) ) ).mul( 0.6 ).add( sin( aw.mul( 4.7 ).add( 1.3 ) ).mul( 0.4 ) );
+			const edge = v.add( tipN.mul( 0.03 ) ).add( vary.mul( 0.04 ) ).toVar();
+			const thrown = smoothstep( 0.35, 0.8, b ).toVar();
+			// a thin, translucent aerated rim along the leading edge
+			const rim = smoothstep( 0.9, 0.96, edge ).mul( fl.z.mul( 0.2 ).add( 0.2 ) ).mul( thrown );
+			// once the lip has landed the curtain is a falling mass of white water that dissolves into
+			// the splash and the roller: in fingers running down ahead of the rest, each its own length,
+			// grouped by the broad pattern so that they cluster, merge and leave gaps
+			const fing = sv.w.mul( 0.55 ).add( sv.z.mul( 0.2 ) ).mul( smoothstep( 0.25, 0.75, sbv.w.mul( 0.6 ).add( sb.mul( 0.4 ) ) ).mul( 0.8 ).add( 0.2 ) ).mul( 0.34 );
+			const from = float( 1 ).sub( v ).mul( 0.18 );
+			const wh = smoothstep( from.add( 0.9 ).sub( fing ), from.add( 1 ).sub( fing ), b ).toVar();
+			const blot = lc.z.mul( 0.7 ).add( lc.y.mul( 0.3 ) ).toVar();
+			const gone = smoothstep( 1, 1.25, b );
+			const clumpW = smoothstep( gone.sub( 0.12 ), gone.add( 0.12 ), blot );
+			// thicker inside the blotches
+			const clumps = blot.sub( gone ).mul( 2.5 ).clamp( 0, 1 );
+			// thin aerated filaments stretched down the curtain (the foam of the wave before, drawn up
+			// the face and thrown out with the lip), more of them toward the tip
+			const fil = float( 1 ).sub( smoothstep( 0.02, 0.12, sv.x ) ).mul( smoothstep( 0.15, 0.8, v ) ).mul( sv.w.mul( 0.5 ).add( 0.25 ) ).mul( sb.mul( 0.9 ).add( 0.3 ) ).mul( thrown );
+			const aer = mix( max( rim, fil ), float( 0.95 ), wh ).toVar();
+			// aerated water lit as the surf's white water (SurfFoam.ts), whose relief it leaves to the
+			// lace's streaks above: a dense scatterer, glowing when backlit
+			const foamLit = surfFoamLight( {
+				foam: float( 1 ), density: mix( float( 0.4 ), float( 0.85 ), wh ), height: float( 0.5 ), surf: float( 1 ), ww: wh,
+				relief: float( 0 ), selfShadow: float( 1 ), cavity: clumps.mul( 0.3 ).add( 0.7 ),
+				reliefPat: float( 0 ), reliefK: float( 0 ), thinPat: float( 0 ), thinK: float( 0 ), bubPat: float( 0 ), bubK: float( 0 ),
+			}, N, L, V, keyLight, shared.skyIrradianceSource, P ).toVar();
+
+			const tip = float( 1 ).sub( smoothstep( 0.93, 1, edge ) );
+			const alpha = vFade.mul( tip ).mul( sheetOpacity ).mul( mix( float( 1 ), clumpW, wh ) ).toVar();
+			const aF = aer.mul( 0.92 ).toVar();
+			const colour = foamLit.mul( mix( float( 1 ), clumps.mul( 0.4 ).add( 0.75 ), wh ) ).mul( aF ).add( cW.mul( float( 1 ).sub( aF ) ) );
+			const coverage = aF.add( aW.mul( float( 1 ).sub( aF ) ) ).mul( alpha );
+			// the resolve trusts its history less where white water covers the pixel
+			reactive.assign( aF.mul( alpha ) );
+			return vec4( colour.mul( alpha ), coverage );
 
 		} )();
 		// the scene target's outputs (Motion.ts): it moves as the camera does, for now
-		material.fragmentNode = outputStruct( shaded, motionNode( 'water' ) );
+		material.fragmentNode = outputStruct( shaded, motionNode( 'water', reactive ) );
 		const mesh = new THREE.Mesh( geometry, material );
 		mesh.frustumCulled = false;
 		mesh.castShadow = mesh.receiveShadow = false;
