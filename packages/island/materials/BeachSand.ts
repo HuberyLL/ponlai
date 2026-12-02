@@ -10,10 +10,15 @@ import { UPWIND } from './Meadow.ts';
 
 // The beaches' sand above and just under the water, for the island's ground (TerrainMaterial.ts).
 //
-// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up: under the
-// water the floor's own colour, so the shallows run on into the floor without a seam; in the air
-// its dry colour, the submerged one over the island's ratio of a grain's albedo under water to its
-// albedo dry (TerrainMaterial.ts SUBMERGED_ROCK, 0.94). Over that, by the height above the sea:
+// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. In the air
+// its dry colour is SAND_TONE of the floor's over the island's ratio of a grain's albedo under water
+// to its albedo dry (TerrainMaterial.ts SUBMERGED_ROCK, 0.94): about 0.14 in green, at the low end
+// of real sands (0.15 to 0.3), as the stone is kept darker than real stone. The exposure is set for
+// the meadow, whose ground is about 0.09: the floor's sand itself in the air (about 0.21) met the
+// tone curve's shoulder in the noon sun and drew the beach as one flat blue-white sheet (a display
+// value of 0.65 linear, its warmth gone). Under the water it turns into the floor's own colour over
+// SAND_DEEP (m under the sea), so the shallows run on into the floor without a seam, the water over
+// them hiding the change. Over that, by the height above the sea:
 // - the swash zone and the damp sand below the berm, darkened as wet ground is (Wetness.ts
 //   `wetAlbedo`, Lekner and Dorf) in drying patches, glossy where the swash has just run off
 //   (`rough`: 0.42 to 0.16 under the film, as tidewater's beach);
@@ -33,6 +38,9 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type F = THREE.Node<'float'>;
 
+/** The beach's dry sand against the floor's sand (see the header), and the depth (m) by which it
+ * is the floor's under the water. */
+export const SAND_TONE = 0.68, SAND_DEEP = 1.2;
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
 const SAND = {
@@ -70,7 +78,7 @@ export interface SandInput {
 export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
-	const dry = clean.mul( SAND_DRY ).toVar();
+	const dry = clean.mul( SAND_TONE * SAND_DRY ).toVar();
 
 	// the wrack line: dried weed in patches along the top of the berm
 	const W = SAND.wrack;
@@ -108,9 +116,10 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 		.mul( smoothstep( 0.45, 0.65, fine.add( broad.sub( 0.5 ).mul( 0.4 ) ) ) ).mul( float( 1 ).sub( smoothstep( 0.08, 0.2, width ) ) );
 	albedo.mulAssign( float( 1 ).sub( mark.mul( 0.25 ) ) );
 
-	// under the water the floor's sand: the wet darkening in air is the sea surface's there
+	// under the water the sand as it is under water, turning into the floor's by SAND_DEEP: the wet
+	// darkening in air is the sea surface's there
 	const under = float( 1 ).sub( smoothstep( - 0.3, 0, h ) );
-	albedo.assign( mix( albedo, clean, under ) );
+	albedo.assign( mix( albedo, clean.mul( mix( float( SAND_TONE ), float( 1 ), smoothstep( 0, SAND_DEEP, h.negate() ) ) ), under ) );
 	const rough = mix( mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet ), float( SAND.rough.under ), under );
 	const tilt = grain.sub( windSlope ).mul( float( 1 ).sub( film.mul( 0.6 ) ) );
 	return { albedo, rough, tilt, wet: wet.mul( float( 1 ).sub( under ) ) };

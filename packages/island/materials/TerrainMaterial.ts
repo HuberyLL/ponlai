@@ -13,7 +13,7 @@ import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../wor
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { floorSand, seabedAlbedo } from './SeabedLook.ts';
-import { beachSand, SAND_DRY } from './BeachSand.ts';
+import { beachSand, SAND_DEEP, SAND_DRY, SAND_TONE } from './BeachSand.ts';
 import { BANK_LIP } from '../world/Heights.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
@@ -124,12 +124,14 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
 // beside a beach stays the cliff's); under the water every coast's faces that look up turn to the
 // floor's clean sand over `floorSand` (m), so the island's shallows meet the sea floor's tiles at
-// their seam (SHELF_CEILING, -1.6 m) in the floor's own colour. The bank's earth lies on faces over
+// their seam (SHELF_CEILING, -1.6 m) in the floor's own colour, and every face does over `cut`. On
+// the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
+// is the cliff top's bevel). The bank's earth lies on faces over
 // `bankUp`; the turf stops `bankTurf` (m) under the bank's lip, so the step stays bare earth, its
 // top a mat of roots (`roots`: m under the lip) with threads hanging from it, and the rubble at its
 // foot reaches `foot` (m above the water) and on down into the water.
 const COAST_GROUND = {
-	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ],
+	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ], cut: [ - 1.4, - 1.5 ],
 	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], roots: [ 0.3, 0.05 ], threads: 0.35, foot: [ 0.25, 0.5 ],
 } as const;
 
@@ -243,7 +245,10 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
 		const onBank = soil0 ? soil0.r : float( 0 );
 		const deepSand = vegetation ? smoothstep( C.floorSand[ 0 ], C.floorSand[ 1 ], p.y ).toVar() : float( 0 );
-		const sandGround = max( onSand, deepSand ).mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ).toVar();
+		// (just over the cut the shallows' solid stands on, every face: its cut face showed through
+		// the floor's fold as a dark line along the seam)
+		const cutSand = vegetation ? smoothstep( C.cut[ 0 ], C.cut[ 1 ], p.y ) : float( 0 );
+		const sandGround = max( max( onSand, deepSand ).mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
 		// the stone's share of the ground left
 		const stone = float( 1 ).sub( sandGround ).sub( bankGround ).toVar();
@@ -262,7 +267,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// columns, which stand lower than the meadow's planting height and grow no grass.
 		const meadowTop = vegetation ? smoothstep( 0.32, 0.2, lipDepth ).mul( smoothstep( topY.sub( RIM_TURF.top[ 0 ] ), topY.sub( RIM_TURF.top[ 1 ] ), p.y.add( lipDepth ) ) ).toVar() : float( 1 );
 		// Bare stone must always sample its mineral maps, including upward boulder faces.
-		const legacyTurf = ( vegetation ? smoothstep( 0.85, 0.97, n0.y ).mul( smoothstep( topY.sub( 0.6 ), topY.sub( 0.2 ), p.y ) ).mul( meadowTop ).mul( turfAllowed ) : float( 0 ) ).toVar();
+		const legacyTurf = ( vegetation ? max( smoothstep( 0.85, 0.97, n0.y ), max( soilTop!.sand, onBank ) ).mul( smoothstep( topY.sub( 0.6 ), topY.sub( 0.2 ), p.y ) ).mul( meadowTop ).mul( turfAllowed ) : float( 0 ) ).toVar();
 		const turf = legacyTurf.toVar();
 		const rimBlend = float( 0 ).toVar(), rimTurf = float( 0 ).toVar(), rimSoil = float( 0 ).toVar();
 		if ( vegetation && rimGround && rimGroundXform ) {
@@ -576,8 +581,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
 					const rubble = seabedAlbedo( vec2( 0, 1 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt ).albedo;
 					const above = p.y.sub( wl ).toVar();
-					const dryRubble = wetAlbedo( rubble.mul( SAND_DRY ), float( 1 ).sub( smoothstep( 0, 0.32, above ) ) );
-					const rubbleC = mix( dryRubble, rubble, float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
+					// (in the air at the sand's tone, BeachSand.ts SAND_TONE: the bed between the stones is sand)
+					const dryRubble = wetAlbedo( rubble.mul( SAND_TONE * SAND_DRY ), float( 1 ).sub( smoothstep( 0, 0.32, above ) ) );
+					const rubbleC = mix( dryRubble, rubble.mul( mix( float( SAND_TONE ), float( 1 ), smoothstep( 0, SAND_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
 					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ) ) );
 					bankC.assign( mix( earth, rubbleC, foot ) );
 					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );

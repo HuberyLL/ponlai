@@ -55,6 +55,8 @@ const TERRACE = [ 3, 10 ] as const, TERRACE_END = [ 35, 70 ] as const, SLOPE_DEP
 export const SHELF_CEILING = - 1.6;
 /** The deep sea's depth (m) and the distance from the coast by which the floor reaches it. */
 export const DEEP = 50, DEEP_REACH = 135;
+// the outer slope's spurs: their spacing along the coast and height (m), `outerSpurs`
+const SPURS = { spacing: 26, height: 4 } as const;
 // the nearshore curve's length (m) by kind
 const SHORE = { beach: 38, bank: 22, cliff: 12 } as const;
 
@@ -157,10 +159,7 @@ const footWidth = ( x: number, z: number ) => FOOT_WIDTH[ 0 ] + ( FOOT_WIDTH[ 1 
 /** The sea floor s >= 0 m out from the coast at ( x, z ) (m, negative below the sea). */
 export function seaFloor( s: number, c: CoastSample, x: number, z: number ): number {
 
-	const n = 0.5 + 0.8 * fbm2( x / 120 - 11.3, z / 120 + 7.9, 2 );
-	const t = Math.min( 1, Math.max( 0, n ) );
-	const terrace = TERRACE[ 0 ] + t * ( TERRACE[ 1 ] - TERRACE[ 0 ] );
-	const end = TERRACE_END[ 0 ] + ( 1 - t ) * ( TERRACE_END[ 1 ] - TERRACE_END[ 0 ] );
+	const { terrace, end } = terraceAt( x, z );
 	// the nearshore curve, by kind: from the waterline (a cliff's from its foot platform) down to the terrace
 	let near = 0;
 	const curve = ( v: number ) => v >= 1 ? 1 : 1 - ( 1 - v ) * ( 1 - v );
@@ -180,6 +179,32 @@ export function seaFloor( s: number, c: CoastSample, x: number, z: number ): num
 	const depth = - h;
 	h += Math.min( 3, 0.08 * depth ) * smoothstep( 1.5, 6, depth ) * fbm2( x / 17 + 2.2, z / 17 - 6.4, 3 );
 	return h;
+
+}
+
+// the terrace's depth and where it ends (m) at ( x, z )
+function terraceAt( x: number, z: number ): { terrace: number; end: number } {
+
+	const n = 0.5 + 0.8 * fbm2( x / 120 - 11.3, z / 120 + 7.9, 2 );
+	const t = Math.min( 1, Math.max( 0, n ) );
+	return { terrace: TERRACE[ 0 ] + t * ( TERRACE[ 1 ] - TERRACE[ 0 ] ), end: TERRACE_END[ 0 ] + ( 1 - t ) * ( TERRACE_END[ 1 ] - TERRACE_END[ 0 ] ) };
+
+}
+
+/** The outer slope's spurs and grooves at ( x, z ), s >= 0 m out from the coast, whose nearest coast
+ * point is ( ax, az ) (m to add to `seaFloor`): ridges running down the slope, as on a reef front,
+ * where the floor's runoff and the swell's backwash cut grooves between buttresses. Their height
+ * comes from a ridged noise of the coast point alone, so a ridge keeps its line down the whole slope;
+ * SPURS gives their spacing along the coast and their height (m), and they fade in over the slope's
+ * top and out at its foot. */
+export function outerSpurs( s: number, x: number, z: number, ax: number, az: number ): number {
+
+	const { end } = terraceAt( x, z );
+	const on = smoothstep( end - 4, end + 10, s ) * ( 1 - smoothstep( end + SLOPE_RUN - 20, end + SLOPE_RUN + 5, s ) );
+	if ( on <= 0 ) return 0;
+	const n = noise3( ax / SPURS.spacing + 4.1, 9.3, az / SPURS.spacing - 2.7 ) + 0.35 * noise3( ax / ( SPURS.spacing * 0.43 ) - 6.6, 1.2, az / ( SPURS.spacing * 0.43 ) + 3.9 );
+	const ridge = 1 - Math.min( 1, Math.abs( n ) * 1.6 );
+	return SPURS.height * on * ( ridge * ridge - 0.35 );
 
 }
 
