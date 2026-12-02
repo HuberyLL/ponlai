@@ -1010,6 +1010,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves } );
 	render.breakers = breakers;
 	pipeline.breakers = breakers;
+	if ( breakers.lips ) waterScene.add( breakers.lips );
 	if ( breakers.debug ) waterScene.add( breakers.debug );
 	( AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene ).add( stormSea.spray.mesh );
 
