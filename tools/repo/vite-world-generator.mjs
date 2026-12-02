@@ -40,6 +40,16 @@ export function worldGeneratorSources( root ) {
 
 }
 
+/** The hash of the worker's sources (`files`, from `worldGeneratorSources`): each file's path from
+ * the root and its bytes, in order; the chunk cache's key, and what island/world/WorldSeed.ts pins. */
+export function worldGeneratorDigest( root, files = worldGeneratorSources( root ) ) {
+
+	const hash = createHash( 'sha256' );
+	for ( const file of files ) hash.update( path.relative( root, file ) ).update( '\0' ).update( readFileSync( file ) ).update( '\0' );
+	return hash.digest( 'hex' ).slice( 0, 32 );
+
+}
+
 export function worldGeneratorHash() {
 
 	let root = process.cwd();
@@ -50,15 +60,10 @@ export function worldGeneratorHash() {
 		load( id ) {
 
 			if ( id !== RESOLVED ) return null;
-			const hash = createHash( 'sha256' );
-			for ( const file of worldGeneratorSources( root ) ) {
-
-				// the dev server reloads this module when any of them changes
-				this.addWatchFile( file );
-				hash.update( path.relative( root, file ) ).update( '\0' ).update( readFileSync( file ) ).update( '\0' );
-
-			}
-			return `export const WORLD_GENERATOR_HASH = ${ JSON.stringify( hash.digest( 'hex' ).slice( 0, 32 ) ) };\n`;
+			const files = worldGeneratorSources( root );
+			// the dev server reloads this module when any of them changes
+			for ( const file of files ) this.addWatchFile( file );
+			return `export const WORLD_GENERATOR_HASH = ${ JSON.stringify( worldGeneratorDigest( root, files ) ) };\n`;
 
 		},
 	};

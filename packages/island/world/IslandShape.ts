@@ -373,15 +373,3 @@ export function fill( nx: number, nz: number, seeds: number[], pass: ( q: number
 	return seen;
 
 }
-
-/** A world seed from the player's text: an integer as it is, any other text by its FNV-1a hash
- * (UTF-16 code units), trimmed of spaces at both ends. */
-export function seedOf( text: string ): number {
-
-	const t = text.trim();
-	if ( /^-?\d{1,9}$/.test( t ) ) return Number( t ) | 0;
-	let h = 0x811c9dc5;
-	for ( let i = 0; i < t.length; i ++ ) h = Math.imul( h ^ t.charCodeAt( i ), 0x01000193 );
-	return h | 0;
-
-}

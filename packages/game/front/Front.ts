@@ -1,8 +1,11 @@
 import type { GraphicsOption, GraphicsRecord, QualityTier } from '../../render/setup.ts';
+import type { WorldName } from '../../island/land.ts';
 import type { Game } from '../Game.ts';
-import { el, flag, text, under } from '../ui/dom.ts';
+import { el, flag, text } from '../ui/dom.ts';
 import { t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
+import { CreatePage } from './CreatePage.ts';
+import { textButton as button } from './Question.ts';
 import { SettingsPage } from './SettingsPage.ts';
 
 // The game's front end over the live island: the title screen, the pause menu and the settings.
@@ -10,10 +13,15 @@ import { SettingsPage } from './SettingsPage.ts';
 // The front end (docs/design/ui.md, The front end): the page opens on the title screen over the live
 // island, the camera turning slowly round it, the name 蓬莱 upright in calligraphy and its choices
 // beside it: 继续 (the saved game, which the game resumed as it loaded; shown only when there is
-// one), 新游戏 and 设置. Choosing to play sinks the title into the mist, brings the camera to the
-// island view and surfaces the game's interface (GameUi `hidden`). In play, Esc (when no part of the
+// one), 新游戏 and 设置, and under them, where the slot holds a save this build cannot read, a line
+// that says so. Choosing to play sinks the title into the mist, brings the camera to the
+// island view and surfaces the game's interface (GameUi `hidden`). 新游戏 opens the create page
+// (CreatePage.ts): the world it names is played at once where it is the world the page loaded
+// (a new game on it), else the app reloads into it (`newWorld`), the loading screen counting its
+// chunks as they are generated. In play, Esc (when no part of the
 // interface takes it) opens the pause menu over the dimmed world, the simulation paused: 继续, 设置,
-// 返回标题 (which saves first). The settings (SettingsPage.ts) open from either.
+// 返回标题 (which saves first), and beneath them the world's seed and size, with 复制, which puts the
+// seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
 //
 // It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
 // (app/GraphicsControl.ts), which stores the player's choice, applies a live option at once and
@@ -80,19 +88,19 @@ export interface FrontContext {
 	opening: 'title' | 'play';
 	/** a paused page (the test mode): play leaves the simulation's pause as the page set it */
 	holdsPause: boolean;
+	/** reloads the page into a new game on the world named (generated as the page loads) */
+	newWorld( world: WorldName ): void;
 }
 
-type Screen = 'title' | 'play' | 'pause' | 'settings';
+type Screen = 'title' | 'create' | 'play' | 'pause' | 'settings';
 
 // the interface's frame, which the window scales (GameUi's)
 const BOARD_W = 1600, BOARD_H = 900;
 
+// a menu's button, which lets go of the focus a click gave it
 function textButton( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
 
-	const b = el( 'button', 'pl-btn text', parent );
-	b.type = 'button';
-	el( 'span', 'pl-face', b, label );
-	under( b );
+	const b = button( label, parent, () => undefined );
 	b.addEventListener( 'click', ( e ) => {
 
 		onClick();
@@ -109,7 +117,12 @@ export class Front {
 	private readonly root: HTMLElement;
 	private readonly title: HTMLElement;
 	private readonly resume: HTMLButtonElement;
+	private readonly unread: HTMLElement;
+	private readonly create: CreatePage;
 	private readonly pause: HTMLElement;
+	private readonly seed: HTMLElement;
+	private readonly copy: HTMLElement;
+	private copied = 0;
 	private readonly settings: SettingsPage;
 	private readonly stats: HTMLElement;
 	private readonly statLines: HTMLElement[];
@@ -117,6 +130,7 @@ export class Front {
 	// where the settings return to
 	private from: 'title' | 'pause' = 'title';
 	private readonly openers: Record<'title' | 'pause', HTMLButtonElement>;
+	private readonly newGame: HTMLButtonElement;
 	private k = 0;
 	private orbiting = false;
 	// the simulation's pause when the pause menu opened
@@ -139,8 +153,21 @@ export class Front {
 		const menu = el( 'nav', 'pl-title-menu', this.title );
 		menu.setAttribute( 'aria-label', t( 'front.title.menu' ) );
 		this.resume = textButton( t( 'front.title.continue' ), menu, () => this.play() );
-		textButton( t( 'front.title.new' ), menu, () => void this.newGame() );
+		this.newGame = textButton( t( 'front.title.new' ), menu, () => this.openCreate() );
 		const fromTitle = textButton( t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
+		this.unread = el( 'div', 'pl-title-note', this.title );
+		this.unread.setAttribute( 'role', 'status' );
+
+		this.create = new CreatePage( root, {
+			slot: () => context.game.slot(),
+			create: ( world ) => void this.createWorld( world ),
+			close: () => {
+
+				this.show( 'title' );
+				this.newGame.focus( { preventScroll: true } );
+
+			},
+		} );
 
 		this.pause = el( 'div', 'pl-screen pl-pause', root );
 		el( 'div', 'pl-pause-name pl-title pl-xb', this.pause, t( 'front.pause.title' ) );
@@ -150,6 +177,15 @@ export class Front {
 		const fromPause = textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
 		this.openers = { title: fromTitle, pause: fromPause };
 		textButton( t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
+		// the world: its seed, which the player can copy, and its size
+		const world = el( 'div', 'pl-pause-world', this.pause );
+		el( 'span', 'pl-label', world, t( 'front.pause.seed' ) );
+		const { seed, size } = context.game.world;
+		this.seed = el( 'span', 'pl-pause-seed pl-num', world, seed );
+		el( 'span', 'pl-pause-size', world, t( `front.world.${ size }` ) );
+		const copy = textButton( t( 'front.pause.copy' ), world, () => void this.copySeed() );
+		copy.setAttribute( 'aria-label', t( 'front.pause.copySeed' ) );
+		this.copy = copy.querySelector( '.pl-face' )!;
 
 		this.settings = new SettingsPage( root, {
 			graphics: context.graphics, language: context.language, player: context.game.settings,
@@ -208,11 +244,18 @@ export class Front {
 		const was = this.screen;
 		this.screen = screen;
 		flag( this.title, 'shown', screen === 'title' );
+		this.create.shown = screen === 'create';
 		flag( this.pause, 'shown', screen === 'pause' );
 		this.settings.shown = screen === 'settings';
 		flag( this.stats, 'right', screen !== 'play' );
 		if ( game.ui ) game.ui.hidden = screen !== 'play';
-		if ( screen === 'title' ) this.resume.hidden = ! game.resumed;
+		if ( screen === 'title' ) {
+
+			this.resume.hidden = ! game.resumed;
+			const slot = game.slot();
+			text( this.unread, slot.kind !== 'unreadable' ? '' : t( slot.why === 'broken' ? 'front.title.unreadBroken' : 'front.title.unreadVersion' ) );
+
+		}
 		// the camera turns round the island behind the title (and the settings opened from it) and
 		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
 		// pause menu (the player's own, Space), and a paused test page keeps its pause
@@ -228,7 +271,7 @@ export class Front {
 			game.resumed = true;
 
 		}
-		const orbit = screen === 'title' || screen === 'settings' && this.from === 'title' ? true : screen === 'play' ? false : this.orbiting;
+		const orbit = screen === 'title' || screen === 'create' || screen === 'settings' && this.from === 'title' ? true : screen === 'play' ? false : this.orbiting;
 		if ( orbit !== this.orbiting ) {
 
 			this.orbiting = orbit;
@@ -246,11 +289,47 @@ export class Front {
 
 	}
 
-	private async newGame(): Promise<void> {
+	private openCreate(): void {
+
+		this.show( 'create' );
+		this.create.open();
+
+	}
+
+	// a new game on the world named: at once on the world this page loaded, else on a reload into it
+	private async createWorld( world: WorldName ): Promise<void> {
 
 		const { game } = this.context;
+		if ( world.seed !== game.world.seed || world.size !== game.world.size ) return this.context.newWorld( world );
 		await game.startOver();
 		this.play();
+
+	}
+
+	// the seed onto the clipboard; where the browser refuses, the seed is selected for the player's own copy
+	private async copySeed(): Promise<void> {
+
+		let done = false;
+		try {
+
+			await navigator.clipboard.writeText( this.context.game.world.seed );
+			done = true;
+
+		} catch {
+
+			const range = document.createRange();
+			range.selectNodeContents( this.seed );
+			getSelection()?.removeAllRanges();
+			getSelection()?.addRange( range );
+
+		}
+		text( this.copy, t( done ? 'front.pause.copied' : 'front.pause.selected' ) );
+		const shown = ++ this.copied;
+		setTimeout( () => {
+
+			if ( shown === this.copied ) text( this.copy, t( 'front.pause.copy' ) );
+
+		}, 2000 );
 
 	}
 
@@ -298,6 +377,7 @@ export class Front {
 		}
 		let taken = false;
 		if ( this.screen === 'settings' ) taken = this.settings.key( e );
+		else if ( this.screen === 'create' ) taken = this.create.key( e );
 		else if ( e.key === 'Escape' && this.screen === 'pause' ) {
 
 			this.play();

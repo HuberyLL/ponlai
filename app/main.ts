@@ -28,7 +28,7 @@ import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
 import { FallingLeaves, leavesPass, setSoilStrength, ISLAND_SEA, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights } from '../packages/island/index.ts';
 import { topFromTiles } from '../packages/game/sim/index.ts';
-import { worldJob, landOptions } from './WorldBoot.ts';
+import { worldJob, landOptions, world } from './WorldBoot.ts';
 import { ISLAND_PEAK } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 import { createCameraViews } from './CameraViews.ts';
@@ -120,7 +120,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			// loaded only here, so the art-review page does not carry the game's code
 			const { Game } = await import( '../packages/game/index.ts' );
 			page.game = await Game.start( {
-				params, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
+				params, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
 				dayCycle: render.dayCycle, weather: render.weather, characterShadow: island.characterShadow, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),

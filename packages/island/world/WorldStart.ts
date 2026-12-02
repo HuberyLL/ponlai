@@ -12,21 +12,26 @@
 // The land's options and the framing it sets live here too, since the job asks for the camera's
 // pivot as soon as the land is made, which may be before main.ts runs.
 //
-// Its options (`seed`, `size`, `worldCache`, `plants`) are the app's settings (packages/render/Settings.ts).
+// Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else
+// the saved game's, else the default), handed in by its name (WorldSeed.ts); `namedWorld` reads
+// the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`) are the
+// app's settings (packages/render/Settings.ts).
 //
-// It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`) and
-// mounts the world's readiness for the capture tool (WorldBoot.ts).
+// It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
+// world, and who hears the chunks' progress (the loading screen), and mounts the world's readiness
+// for the capture tool (WorldBoot.ts).
 import * as THREE from 'three/webgpu';
 import { loadWorld, type LoadedWorld } from './WorldChunks.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { landArea, landCentroid } from './WorldShapes.ts';
-import { isWorldSize, seedOf, type WorldSize } from './IslandShape.ts';
+import { isWorldSize, type WorldSize } from './IslandShape.ts';
+import { DEFAULT_WORLD, seedOf, seedText, type WorldName } from './WorldSeed.ts';
 import { settings } from '../IslandSettings.ts';
 
 const params = settings;
 
-/** The island: the island a world seed and size make (Playability.ts `generateIsland`; the `seed`
- * URL option, a whole number or any text, 1 by default, and `size`, medium by default). */
+/** The island: the island a world seed and size make (Playability.ts `generateIsland`), the
+ * generator's seed from the world's name (WorldSeed.ts `seedOf`). */
 export interface LandOptions { worldSeed: number; worldSize: WorldSize }
 
 // The framing a land sets: the first island's (the tile layout's 384 m^2 round ( 1/3, -1 ), which
@@ -52,12 +57,22 @@ export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v ===
 /** Whether the land holds its plants (`plants=off`, debug pages: none; BambooGroves.ts `setPlants`). */
 export const plantsOn = ! ( ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) && params.get( 'plants' ) === 'off' );
 
-/** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
- * has it. Returns the land's options and the job main.ts awaits. */
-export function startWorld( start: { webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+/** The world the address names (`seed`, `size`; the other one's default where it names one), or
+ * null where it names none. An empty or blank `seed` is its default. */
+export function namedWorld(): WorldName | null {
 
-	const size = params.get( 'size' );
-	const landOptions: LandOptions = { worldSeed: seedOf( params.get( 'seed' ) ?? '1' ), worldSize: isWorldSize( size ) ? size : 'medium' };
+	const seed = params.get( 'seed' ), size = params.get( 'size' );
+	if ( seed === null && size === null ) return null;
+	return { seed: seedText( seed ?? '' ) || DEFAULT_WORLD.seed, size: isWorldSize( size ) ? size : DEFAULT_WORLD.size };
+
+}
+
+/** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
+ * has it, `world` the world, `progress` hears the chunks as they arrive. Returns the land's options
+ * and the job main.ts awaits. */
+export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number ) => void } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+
+	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
 	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
@@ -65,6 +80,7 @@ export function startWorld( start: { webgpu: boolean } ): { landOptions: LandOpt
 
 			worldProgress.text = ` ${ done } / ${ total }`;
 			worldProgress.show?.( worldProgress.text );
+			start.progress?.( done, total );
 
 		},
 	} ) : new Promise( () => undefined );

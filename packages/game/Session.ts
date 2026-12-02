@@ -10,6 +10,7 @@ import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { StandInAgent } from './sim/standin.ts';
 import type { EntityId, IslandInput } from './sim/types.ts';
+import { sameWorld, type WorldName } from '../island/land.ts';
 
 // The game around its simulation, without the browser: the record, agent, commands and save.
 //
@@ -49,6 +50,10 @@ import type { EntityId, IslandInput } from './sim/types.ts';
 // (Agent.hears) each listener keeps them until a thought takes them (`takeHeard`, `hasHeard`), and
 // is asked for one at once (Sim.think: not while one is in flight; the words then wait for the next).
 //
+// A session stands on one world, named by its seed and size (`SessionIsland.world`): its saves
+// record that name, and it reads back only a save of the same world, so a game is never loaded on
+// another island than the one it was played on.
+//
 // Rules: nothing here reads the browser, and only the save reads the wall clock (the time it was
 // written, save.ts); the rest is a function of the host's calls, so a headless run with an agent
 // that answers at once is reproducible byte for byte.
@@ -56,6 +61,11 @@ import type { EntityId, IslandInput } from './sim/types.ts';
 // the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
+
+/** The island a session stands on: what the simulation reads of it, and the world's name. */
+export interface SessionIsland extends IslandInput {
+	world: WorldName;
+}
 
 export class Session {
 
@@ -70,12 +80,12 @@ export class Session {
 	// the leader's words each islander has heard and no thought has taken yet (takeHeard)
 	private readonly heard = new Map<EntityId, string[]>();
 	// the island, which every simulation installed stands on
-	private readonly input: IslandInput;
+	private readonly input: SessionIsland;
 	// the ticks run since the record's last look, which it notes the sky shown over
 	private ticks = 0;
 
 	/** A session on an island (the world generator's land), with an agent (the stand-in by default). */
-	constructor( input: IslandInput, agent: Agent | null = new StandInAgent() ) {
+	constructor( input: SessionIsland, agent: Agent | null = new StandInAgent() ) {
 
 		this.input = input;
 		this.agent = agent;
@@ -105,7 +115,7 @@ export class Session {
 	}
 
 	/** The island: a new game or a load stands on it. */
-	get island(): IslandInput {
+	get island(): SessionIsland {
 
 		return this.input;
 
@@ -239,17 +249,17 @@ export class Session {
 	save( sky: WeatherName | null ): string {
 
 		this.look( sky );
-		return writeSave( this.sim.state, this.record.save() );
+		return writeSave( this.input.world, this.sim.state, this.record.save() );
 
 	}
 
-	/** A saved game in a save's JSON, on the island shown, to install: null when there is none or
-	 * it is not a save of this build's version (save.ts readSave); throws when its simulation
-	 * cannot be loaded. */
+	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
+	 * is not one this build reads (save.ts inspectSave) or it was played on another world; throws
+	 * when its simulation cannot be loaded. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
 		const save = readSave( json );
-		return save ? { sim: loadGame( save.sim, this.input ), record: save.record } : null;
+		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save.sim, this.input ), record: save.record } : null;
 
 	}
 

@@ -8,7 +8,7 @@ import { worldLand } from '../../packages/island/world/WorldLand.ts';
 
 /** The page's default island (seed 1, medium). */
 const { land, grids } = worldLand( 1, 'medium' );
-export const input = { land, grids };
+export const input = { land, grids, world: { seed: '1', size: 'medium' } };
 
 /** Let node import the interface's catalogues (packages/game/ui/i18n/*.json) as the page's bundler does:
  * as a module whose default export is the JSON. Call it before importing the interface's data

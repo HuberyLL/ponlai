@@ -188,6 +188,7 @@
 			"haze": "Mist rises",
 			"warm-up": "Grinding the ink",
 			"loop": "Into the picture",
+			"chunks": "The island rises {{done}} / {{total}}",
 			"failed": "The load failed",
 			"shown": "Into the picture"
 		},
@@ -195,13 +196,40 @@
 			"continue": "Continue",
 			"new": "New game",
 			"settings": "Settings",
+			"unreadVersion": "The saved game is from another version and cannot be read",
+			"unreadBroken": "The saved game is damaged and cannot be read",
 			"menu": "Main menu"
 		},
 		"pause": {
 			"title": "Paused",
 			"continue": "Continue",
 			"settings": "Settings",
-			"toTitle": "Back to title"
+			"toTitle": "Back to title",
+			"seed": "Seed",
+			"copy": "Copy",
+			"copySeed": "Copy the seed",
+			"copied": "Copied",
+			"selected": "Selected"
+		},
+		"create": {
+			"title": "New world",
+			"size": "Size",
+			"sizeArea": "{{size}}  {{area}} m²",
+			"seed": "Seed",
+			"seedEmpty": "Empty for a random seed",
+			"create": "Create",
+			"back": "Back",
+			"ask": {
+				"replace": "The new world replaces your saved game\nIts island and progress will be gone",
+				"replaceUnread": "The new world replaces the saved game this version cannot read",
+				"confirm": "Replace",
+				"cancel": "Cancel"
+			}
+		},
+		"world": {
+			"small": "Small",
+			"medium": "Medium",
+			"large": "Large"
 		},
 		"settings": {
 			"title": "Settings",

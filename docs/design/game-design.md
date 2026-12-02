@@ -95,10 +95,13 @@ walk the long way every day.
 
 - **Generated once**: the island is generated whole when a world begins, from its seed and its
   size (small, medium or large: about 10,000, 20,000 or 40,000 m² of land), and its land never
-  changes in play. A new game and a loaded game stand on the island the page generated. Today the
-  page takes the seed and the size from its URL options (`seed`, `size`: seed 1 and medium by
-  default). What the island looks like, its coast and the checks every world passes:
-  [The island](island.md).
+  changes in play. The player names a world on the create page: its size, and a seed, a number or
+  any text, left empty for a random one; the pause menu shows the seed so it can be shared. The
+  save records the world's name and the generator's version, not the world: loading generates the
+  world again first, and a save of another generator's version is refused with a reason rather
+  than loaded on another island. There is one save slot, and a new world replaces it after asking.
+  The URL options `seed` and `size` name a world the same way. What the island looks like, its
+  coast and the checks every world passes: [The island](island.md).
 - **Why**: the game is planning and management. A fixed island lets the player plan the whole
   layout from the start, and the space they have is a limit they plan within.
 - **Deterministic**: the same seed always gives the same island, whatever the thread count or the

@@ -1,12 +1,13 @@
 import type { GraphicsOption, QualityTier } from '../../render/setup.ts';
 import { KEY_ROWS, PLAYER_SETTINGS, bindable, type PlayerSetting, type PlayerSettings, type SettingPage } from '../settings/PlayerSettings.ts';
 import { levelStroke } from '../ui/Brush.ts';
-import { el, flag, svgEl, under } from '../ui/dom.ts';
+import { el, flag, svgEl } from '../ui/dom.ts';
 import { InkPath } from '../ui/InkPath.ts';
 import { lookup, t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
 import { ActionRow, KeysRow, SliderRow, StepperRow, scrollStroke, type Choice, type Row } from './SettingsRows.ts';
 import type { GraphicsControl, LanguageControl } from './Front.ts';
+import { Question, textButton } from './Question.ts';
 
 // The settings menu: five pages of rows over the live island, the foot's actions and its questions.
 //
@@ -30,7 +31,8 @@ import type { GraphicsControl, LanguageControl } from './Front.ts';
 //   the output's size itself (native); a stored height the output no longer exceeds shows as
 //   native, which is what it renders.
 // - 自定义 is shown, never chosen: it stands past the presets while the options differ from each.
-// - A question is asked over a mist with the page behind it inert; Esc takes its last answer.
+// - A question is asked over a mist with the page behind it inert (Question.ts); Esc takes its last
+//   answer.
 //
 // Keys: ↑/↓ between rows and on to the foot, ←/→ the row's control, Enter takes, Q/E turn the
 // pages, Esc goes back (first out of a cell that listens or a question).
@@ -58,7 +60,6 @@ export class SettingsPage {
 
 	private readonly context: SettingsContext;
 	private readonly screen: HTMLElement;
-	private readonly main: HTMLElement;
 	private readonly list: HTMLElement;
 	private readonly tabs = new Map<Page, HTMLButtonElement>();
 	private readonly bodies = new Map<Page, HTMLElement>();
@@ -66,12 +67,11 @@ export class SettingsPage {
 	private readonly hints: HTMLElement;
 	private readonly foot: HTMLElement;
 	private readonly apply: HTMLButtonElement;
-	private readonly question: HTMLElement;
+	private readonly question: Question;
 	private readonly placeScroll: () => void;
 	private readonly loadedLanguage: string;
 	private page: Page = 'display';
 	private isShown = false;
-	private cancel: ( () => void ) | null = null;
 	// what the resolution's names and the display mode were read from
 	private output = '';
 
@@ -82,7 +82,7 @@ export class SettingsPage {
 		const screen = this.screen = el( 'div', 'pl-screen pl-settings', parent );
 		screen.setAttribute( 'role', 'dialog' );
 		screen.setAttribute( 'aria-label', t( 'front.settings.title' ) );
-		const main = this.main = el( 'div', 'pl-settings-main', screen );
+		const main = el( 'div', 'pl-settings-main', screen );
 
 		const head = el( 'div', 'pl-settings-head', main );
 		el( 'div', 'pl-settings-name pl-title pl-xb', head, t( 'front.settings.title' ) );
@@ -115,8 +115,7 @@ export class SettingsPage {
 		this.button( t( 'front.settings.reset' ), foot, () => this.askReset() );
 		this.apply = this.button( t( 'front.settings.apply' ), foot, () => this.askApply() );
 		this.button( t( 'front.settings.back' ), foot, () => this.leave() );
-		this.question = el( 'div', 'pl-confirm', screen );
-		this.question.setAttribute( 'role', 'alertdialog' );
+		this.question = new Question( screen, main );
 		// the hints follow the row in hand
 		main.addEventListener( 'focusin', () => this.showHints() );
 
@@ -154,7 +153,7 @@ export class SettingsPage {
 
 		// (a held Enter takes once)
 		if ( e.repeat && ( e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' ) ) return true;
-		if ( this.cancel ) return this.questionKey( e );
+		if ( this.question.open ) return this.question.key( e );
 		const rows = this.rows[ this.page ], focused = document.activeElement;
 		const row = rows.find( ( r ) => r.element === focused );
 		if ( row instanceof KeysRow && row.listening ) return row.key( e );
@@ -194,12 +193,7 @@ export class SettingsPage {
 
 	private button( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
 
-		const b = el( 'button', 'pl-btn text', parent );
-		b.type = 'button';
-		el( 'span', 'pl-face', b, label );
-		under( b );
-		b.addEventListener( 'click', onClick );
-		return b;
+		return textButton( label, parent, onClick );
 
 	}
 
@@ -498,40 +492,7 @@ export class SettingsPage {
 	// a question over the page (null: none); its last answer is the one that changes nothing
 	private ask( words: string | null, answers: ReadonlyArray<readonly [ string, () => void ]> = [] ): void {
 
-		const held = document.activeElement as HTMLElement | null;
-		this.question.replaceChildren();
-		flag( this.question, 'shown', words !== null );
-		this.main.inert = words !== null;
-		this.cancel = null;
-		if ( words === null ) return;
-		this.question.setAttribute( 'aria-label', words );
-		const box = el( 'div', 'pl-confirm-box', this.question );
-		el( 'div', 'pl-confirm-words', box, words );
-		const row = el( 'div', 'pl-confirm-row', box );
-		const answer = ( act: () => void ) => {
-
-			this.ask( null );
-			held?.focus( { preventScroll: true } );
-			act();
-
-		};
-		for ( const [ label, act ] of answers ) this.button( label, row, () => answer( act ) );
-		this.cancel = () => answer( answers[ answers.length - 1 ][ 1 ] );
-		row.querySelector<HTMLButtonElement>( '.pl-btn' )?.focus();
-
-	}
-
-	private questionKey( e: KeyboardEvent ): boolean {
-
-		if ( e.key === 'Escape' ) this.cancel?.();
-		else if ( e.key === 'ArrowLeft' || e.key === 'ArrowRight' ) {
-
-			const buttons = [ ...this.question.querySelectorAll<HTMLButtonElement>( '.pl-btn' ) ];
-			const at = buttons.indexOf( document.activeElement as HTMLButtonElement ) + ( e.key === 'ArrowLeft' ? - 1 : 1 );
-			buttons[ Math.min( Math.max( at, 0 ), buttons.length - 1 ) ].focus();
-
-		} else return false;
-		return true;
+		this.question.ask( words, answers );
 
 	}
 
