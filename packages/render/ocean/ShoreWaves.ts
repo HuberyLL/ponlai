@@ -48,6 +48,10 @@ const QUARTER = 4;
 const TEXEL = 96 / 512;
 // How far off a beach (m) the surf is evaluated, fading out over its last quarter.
 const SURF_REACH = 40;
+/** The cover of the shore's foam (its surface field's A) above which it is fresh white water, a
+ * burst at the rock or a bore's roller; below it, foam the water carries (Water.ts reads the two
+ * apart for SurfFoam.ts). The foam a bore sheds is held under it. */
+export const SHORE_FRESH = 0.6;
 
 // A field's texels as a texture (filtered, no mips).
 function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
@@ -326,8 +330,8 @@ export class ShoreWaves {
 					.mul( k === 2 ? float( 1 ).sub( smoothstep( 2.2, 2.5, since ) ) : float( 1 ) ) ) );
 
 			}
-			const lace = smoothstep( - 0.25, 0.3, mx_noise_float( vec3( p.mul( 0.8 ), shared.time.mul( 0.06 ) ) ) );
-			const foam = max( white, shed.mul( lace.mul( 0.5 ).add( 0.2 ) ) ).mul( env ).mul( smoothstep( 0.01, 0.06, arriving ) );
+			// (the shed foam held under SHORE_FRESH, so that the water reads it as carried foam)
+			const foam = max( white, shed.mul( SHORE_FRESH ) ).mul( env ).mul( smoothstep( 0.01, 0.06, arriving ) );
 			return vec4( h0.mul( env ), slope, foam );
 
 		} )();
@@ -461,13 +465,14 @@ export class ShoreWaves {
 	/**
 	 * The swash on the beach's sand at p (world, m), from what it reads of the shore there
 	 * (`swashCoast`), where the sand rises at `slope` (rise over run) and a pixel covers `footprint`
-	 * (m): ( sheet, film, wet, foam ) of Surf.ts `swash`, the lapping alone off the beaches. For the
+	 * (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from `sunDir`: ( sheet, film, wet,
+	 * foam ) of Surf.ts `swash` and its foam's `shade`, the lapping alone off the beaches. For the
 	 * island's sand (BeachSand.ts), which reads it in place of a fixed wet band at the water's edge.
 	 */
-	swashAt( coast: THREE.Node<'vec4'>, p: V3, slope: F, footprint: F ): THREE.Node<'vec4'> {
+	swashAt( coast: THREE.Node<'vec4'>, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F } {
 
-		const { sheet, film, wet, foam } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock } );
-		return vec4( sheet, film, wet, foam );
+		const { sheet, film, wet, foam, shade } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
+		return { swash: vec4( sheet, film, wet, foam ), shade };
 
 	}
 

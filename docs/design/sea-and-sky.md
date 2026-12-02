@@ -66,9 +66,14 @@ Contents:
   and drains back. At its edge the sheet is a film between the grains, darkening the sand; it
   deepens into a glossy sheet over the metre behind. The sand it covered stays glossy for a few
   seconds and dark for longer.
-- The swash's foam is bubbles, not a band of white: a lip riding the edge, thickest at the front, in
-  patches with ragged ends, thinning into lace and strands as it spreads and drains. Each wave
-  leaves a broken line of foam at its reach that fades within seconds.
+- The shore's foam, on the water and on the sand, at the rock and on the beaches, is a volume of
+  bubbles, not a band of white. Fresh white water is a lumpy mass, sunlit on its caps and shaded in
+  its crevices. As the foam decays it tears from a dense mat into foam with holes, then lace and
+  thin strands. Thin foam lets the water's colour through and glows green-white at its edges when
+  the sun is behind it.
+- The swash's foam is a lip riding the edge, thickest at the front, and the sheet's bubbles behind
+  it, thinning into lace and strands as it drains. Each wave leaves thin lines of foam at its reach
+  that pop patch by patch within seconds.
 - The surf's size follows the swell and the wind's sea state, and each beach's facing and shelter:
   a beach that faces the swell has the biggest surf; a leeward beach only laps, keeping a band of
   wet sand at the water.

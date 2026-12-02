@@ -11,6 +11,7 @@ import {
 } from 'three/tsl';
 import { fetchAsset } from '../FetchAsset.ts';
 import { surfaceAnisotropy } from './TextureFiltering.ts';
+import { laceTexture } from '../ocean/SurfFoam.ts';
 
 // Tileable detail textures baked on the GPU once at startup: rock, moss, sand and gravel.
 //
@@ -21,8 +22,10 @@ import { surfaceAnisotropy } from './TextureFiltering.ts';
 //   gravel    R cover of the first stones   G cover of the next stones   B the stones' height
 //             A low-frequency variation (normalsB's A, again: the cliff reads it here, which keeps
 //             its fragment stage within WebGPU's 16 sampled textures)
+//   lace      the surf's lace (ocean/SurfFoam.ts `laceTexture`, generated on the CPU), upsampled:
+//             the swash's foam on the sand reads it here, so the sand takes no binding of its own
 // All periodic over [0, 1), mipmapped, anisotropic. Each is baked into a 2D target of its own (the
-// normals read the heights), then every level of the four is copied into the layers of one array
+// normals read the heights), then every level of the five is copied into the layers of one array
 // texture (`DETAIL_LAYER`), which the materials read: one binding where there were four, the same
 // texels and the same filtering, so the terrain's fragment stage keeps slots free under WebGPU's 16
 // sampled textures.
@@ -188,6 +191,7 @@ export interface DetailTextures {
 	// `texture( tex.heights, uv )`
 	heights: THREE.TextureNode;
 	gravel: THREE.TextureNode;
+	lace: THREE.TextureNode;
 	normalsA: THREE.TextureNode;
 	normalsB: THREE.TextureNode;
 	// the scans, a layer per file given: colour (sRGB) and detail (normal x, y and roughness)
@@ -196,7 +200,7 @@ export interface DetailTextures {
 }
 
 /** The baked maps' layers in their array texture. */
-export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, gravel: 3 } as const;
+export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, gravel: 3, lace: 4 } as const;
 
 // The scans' texels on a side. One array per map (colour, detail), a layer per scan, keeps a
 // material that reads several within WebGPU's 16 sampled textures.
@@ -254,7 +258,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 
 	};
 
-	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), gravel = make( 'gravel' );
+	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), gravel = make( 'gravel' ), lace = make( 'lace' );
 	const quad = new THREE.QuadMesh( new THREE.NodeMaterial() );
 	const render = ( rt: THREE.RenderTarget, node: THREE.Node ) => {
 
@@ -284,16 +288,18 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 	const cl = crackBake( uv() );
 	render( normalsB, vec4( ns.xy.mul( 0.5 ).add( 0.5 ), cl.x, cl.y ) );
 	render( gravel, gravelBake( uv() ) );
+	const laceMap = laceTexture();
+	render( lace, texture( laceMap, uv() ).level( float( 0 ) ) );
 
 	renderer.setRenderTarget( prev );
-	const detail = detailArray( renderer, [ heights, normalsA, normalsB, gravel ], size );
+	const detail = detailArray( renderer, [ heights, normalsA, normalsB, gravel, lace ], size );
 	const layer = ( i: number ) => texture( detail ).depth( int( i ) );
 
 	// Scans supply what the generated textures do not (the island's: the stone's irregular mineral
 	// relief, the ground's soil and fallen leaves). Keep the detail maps linear.
 	const [ scanAlbedo, scanDetail ] = await Promise.all( [ scanArray( scans, '_albedo.jpg', THREE.SRGBColorSpace ), scanArray( scans, '_detail.png', THREE.NoColorSpace ) ] );
 	return {
-		heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ),
+		heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ), lace: layer( DETAIL_LAYER.lace ),
 		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ), scanAlbedo, scanDetail,
 	};
 

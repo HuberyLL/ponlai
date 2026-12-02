@@ -19,7 +19,8 @@ import type { Sky } from '../sky/Sky.ts';
 import { FFT_SIZE, NEAR_RIPPLES, NEAR_RIPPLE_FADE, type OceanFFT } from './OceanFFT.ts';
 import { MAX_ANISOTROPY, SLOPE_COLUMNS, slopeReader } from './UnresolvedSlopes.ts';
 import { REFLECTION_LOBE, normalCdf, reflectionLobe, smithG1 } from './SlopeLobe.ts';
-import type { ShoreWaves } from './ShoreWaves.ts';
+import { SHORE_FRESH, type ShoreWaves } from './ShoreWaves.ts';
+import { flowLace, laceTexture, surfFoamLight, surfFoamShading } from './SurfFoam.ts';
 import type { StormSea } from './StormSea.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { waveDamping } from './WaveDamping.ts';
@@ -126,6 +127,10 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 //     (`WATER_BODY`, the floor's image), so the floor's detail softens with the water between and
 //     its large shapes stay; whitecaps where the surface is compressed (tidewater's fresh foam, not
 //     its persistent foam, which integrates in time), lit as a bright diffuse scatterer
+//   - the shore's foam (ShoreWaves: the white water at the rock and the surf on the beaches) drawn
+//     and lit as tidewater's surf foam (SurfFoam.ts): its lace carried by the water, thresholded by
+//     the foam's amount from a mat into lace and strands, white water above SHORE_FRESH as a lumpy,
+//     self-shadowed mass, thin foam translucent; it takes the whitecaps' place where it lies
 // Drawn after the opaque pass into the same multisampled target, depth-tested per sample against
 // the opaque surfaces, reading a copy of that pass's resolved colour, its linear depth and the
 // sea's mirror (SeaMirror.ts), drawn ahead of the scene. Those images
@@ -243,9 +248,6 @@ const MAX_MOTION_STEP = 0.25;
 
 // The whitecaps' foam pattern, repeats per metre (tidewater's foamScale).
 const FOAM_SCALE = 0.09;
-// The foam the waves leave at the rock (ShoreWaves), finer: bubbles of a few centimetres, cells of a decimetre
-// or two.
-const SHORE_FOAM_SCALE = 1;
 
 // The share of the key's chroma in the glint: 1 by day, 0 under the moon (RenderStages.ts publishLighting).
 // At the handover between them the key has no energy, so the step is not seen.
@@ -752,9 +754,9 @@ export class Water {
 			const fuv = vLag.mul( FOAM_SCALE ).toVar();
 			const p1 = texture( storm.pattern, fuv ).toVar();
 			const p2 = texture( storm.pattern, rotate( fuv, 0.6435 ).mul( 2.37 ).add( vec2( 0.31, 0.77 ) ) ).toVar();
-			// the pattern of the foam at the rock, finer (SHORE_FOAM_SCALE)
-			const ps = texture( storm.pattern, rotate( vLag.mul( SHORE_FOAM_SCALE ), 1.13 ).add( vec2( 0.57, 0.19 ) ) ).toVar();
 			const { wp, footprint, lagDx, lagDy, shoreWave, d, sea, V, N, Nrefracted, posV, toCam, viewVar, dampedVar, NdV, Fr } = surface();
+			// the shore foam's pattern lives in world space (SurfFoam.ts): its screen derivatives
+			const dPdx = dFdx( wp ).toVar(), dPdy = dFdy( wp ).toVar();
 			// The storm foam's texture level: the pixel's area, not its longest side. At grazing angles
 			// the longest side is many times the width and would blur the mat into a flat grey film.
 			const foamFootprint = max( abs( lagDx.x.mul( lagDy.y ).sub( lagDx.y.mul( lagDy.x ) ) ).sqrt(), 1e-4 ).toVar();
@@ -798,20 +800,19 @@ export class Water {
 			const soft = footprint.mul( 0.1 ).add( 0.06 );
 			const mat = smoothstep( threshold.sub( soft ), threshold.add( soft ), p1.x.mul( 0.62 ).add( p2.x.mul( 0.38 ) ) ).mul( p1.y.mul( 0.25 ).add( 0.8 ) );
 			const foam = mix( mat.mul( smoothstep( 0, 0.05, coverage ) ), coverage.mul( 0.85 ), smoothstep( 0.15, 1.2, footprint ) ).toVar();
-			// the foam the waves leave at the rock (ShoreWaves): a fresh burst, the pattern's bubbly mat,
-			// the foam lingering from the waves before, the pattern's lace, finer than the whitecaps' (a rock churns the foam
-			// finer than a breaking crest does); far away, its cover
+			// The shore's foam (ShoreWaves: the white water at the rock, the surf on the beaches) as
+			// tidewater's surf foam (SurfFoam.ts), where it lies: fresh white water above SHORE_FRESH,
+			// the rest foam the water carries; the water's flow under it the shallow-water wave's, along
+			// the swell (u = eta sqrt( g / d )); the wave's own normal from the shore field's slopes.
 			const white = sat( shoreWave.w.mul( u.shoreFoam ) ).toVar();
-			// (the mat only above a cover of 0.3, from a burst; the lace from the first trace; none
-			// without a cover, where the pattern's veins reach 1)
-			// (softer edges than the whitecaps': up close a rock's foam frays into fine bubbles)
-			const matEdge = float( 1.2 ).sub( white ).toVar(), laceEdge = float( 1 ).sub( white.mul( 1.3 ) ).toVar(), shoreSoft = soft.add( 0.1 ).toVar();
-			const shoreMat = smoothstep( matEdge.sub( shoreSoft ), matEdge.add( shoreSoft ), ps.x );
-			const shoreLace = smoothstep( laceEdge.sub( shoreSoft ), laceEdge.add( shoreSoft ), ps.y );
-			// (thin foam lets the water show through; its pattern's cells fall below a pixel some three
-			// times sooner than the whitecaps')
-			const shoreFoam = max( shoreMat, shoreLace.mul( 0.75 ) ).mul( ps.z.mul( 0.3 ).add( 0.75 ) ).mul( white.mul( 0.35 ).add( 0.5 ) ).mul( smoothstep( 0, 0.05, white ) );
-			foam.assign( max( foam, mix( shoreFoam, white.mul( 0.6 ), smoothstep( 0.05, 0.4, footprint ) ) ) );
+			const seaDepth = max( shared.waterLevel.sub( floorHeight( wp.xz ) ), 0.3 );
+			const flow = shoreWaves.direction.mul( shoreWave.x.mul( sqrt( float( 9.81 ).div( seaDepth ) ) ) );
+			const shoreLook = surfFoamShading( {
+				lace: flowLace( laceTexture(), shared.time ), P: wp, dPdx, dPdy, coverage: max( foam, white ), foam, footprint, bubbles: p1.y,
+				fresh: smoothstep( SHORE_FRESH, 1, white ), carried: white, surf: smoothstep( 0, 0.04, white ),
+				normal: N, baseNormalY: normalize( vec3( shoreWave.y.negate(), 1, shoreWave.z.negate() ) ).y, dir: shoreWaves.direction, flow, sunDir: L,
+			} );
+			foam.assign( shoreLook.foam );
 
 			// ---- roughness: the slopes no pixel resolves, damped as the waves are (`surface`'s
 			// `dampedVar`), over the base (the mean square slope over both axes is Beckmann's alpha^2
@@ -1020,7 +1021,9 @@ export class Water {
 
 			// ---- foam: a bright diffuse scatterer (albedo 0.85) under the wrapped sun and the sky
 			const foamLight = keyLight.mul( min( vKeyShadow.mul( FOAM_SHADOW_GAIN ), 1 ) );
-			const foamLit = foamLight.mul( max( dot( N, L ), 0 ).mul( 0.75 ).add( 0.25 ) ).div( PI ).add( shared.skyIrradianceSource.mul( 0.95 ) ).mul( 0.85 ).toVar();
+			// (the shore's foam lit as tidewater's surf foam: SurfFoam.ts `surfFoamLight`)
+			const foamLit = mix( foamLight.mul( max( dot( N, L ), 0 ).mul( 0.75 ).add( 0.25 ) ).div( PI ).add( shared.skyIrradianceSource.mul( 0.95 ) ).mul( 0.85 ),
+				surfFoamLight( shoreLook, N, L, V, foamLight, shared.skyIrradianceSource, wp ), shoreLook.surf ).toVar();
 			// (the mean Fresnel over the visible facets, shadowed: REFLECTION_LOBE)
 			const meanFresnel = Fr.mul( facetFresnel.div( fresnelDielectric( cosMean, float( IOR ) ) ) ).mul( lobeShadow ).toVar();
 			const water = mix( transmitted, refl, meanFresnel ).add( sunSpec );

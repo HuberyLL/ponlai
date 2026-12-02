@@ -46,10 +46,10 @@ export default async function ( { renderer } ) {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
 	} ) );
 
-	const detail = array( 'detail', 4 );
+	const detail = array( 'detail', 5 );
 	const tex = {
 		soil: array( 'soil', 2 ),
-		heights: texture( detail ).depth( 0 ), normalsA: texture( detail ).depth( 1 ), normalsB: texture( detail ).depth( 2 ), gravel: texture( detail ).depth( 3 ),
+		heights: texture( detail ).depth( 0 ), normalsA: texture( detail ).depth( 1 ), normalsB: texture( detail ).depth( 2 ), gravel: texture( detail ).depth( 3 ), lace: texture( detail ).depth( 4 ),
 		scanAlbedo: array( 'scanAlbedo', 2, THREE.SRGBColorSpace ), scanDetail: array( 'scanDetail', 2 ),
 	};
 	const waveMaps = new WaveMaps( renderer, { cascades: 3, sizes: [ 250, 50, 10 ], derivatives: array( 'derivatives', 3 ) } );
@@ -80,8 +80,8 @@ export default async function ( { renderer } ) {
 		},
 		at: ( coast, p, slope, footprint ) => {
 
-			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock } );
-			return vec4( s.sheet, s.film, s.wet, s.foam );
+			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
+			return { swash: vec4( s.sheet, s.film, s.wet, s.foam ), shade: s.shade };
 
 		},
 	};

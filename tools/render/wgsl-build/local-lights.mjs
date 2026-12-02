@@ -54,10 +54,10 @@ export default function ( { renderer } ) {
 	installEnvironmentHarmonics( new AmbientRelight( {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
 	} ) );
-	const detail = array( 'detail', 4 );
+	const detail = array( 'detail', 5 );
 	const layer = ( i ) => texture( detail ).depth( int( i ) );
 	const tex = {
-		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ),
+		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ), lace: layer( DETAIL_LAYER.lace ),
 		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ),
 		scanAlbedo: array( 'scanAlbedo', 2 ), scanDetail: array( 'scanDetail', 2 ),
 	};

@@ -306,7 +306,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const { scene, wind, waveMaps, fft, shoreWaves } = render;
 	const { textures, data, fields } = island;
 	island.walk = walkPoints( data.walk );
-	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, p, slope, footprint ) => shoreWaves.swashAt( coast, p, slope, footprint ) } );
+	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, p, slope, footprint, lace, sunDir ) } );
 	island.world = world;
 	scene.add( world.group );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
