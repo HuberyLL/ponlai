@@ -39,6 +39,9 @@ Check a fingerprint against these first (the commits give the measurements):
   (`packages/render/lighting/SolarShadow.ts`, `337fe7d2`).
 - The vegetation gone for one frame after a render-scale step: depth was cleared before the pass
   that loads it (the frame graph, `a693f742`).
+- A green band streaked across the shore on the shallows off every beach, still there with the
+  water hidden: the cliff's moss laid over the beach's sand, whose depth below the wall's column top
+  fell in the moss's ledge range (`packages/island/materials/TerrainMaterial.ts`, `e286d39d`).
 - A NaN bounding box from zero matrices in the padding of the meadow's instance pool (`96facdae`).
 - The sea's reflection gone over part of the frame while the camera orbits or pans, whole at rest
   and in a turn in place: the mirror camera's `lookAt` read last frame's position
