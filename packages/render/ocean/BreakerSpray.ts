@@ -1,0 +1,528 @@
+/*!
+ * Portions adapted from tidewater by Daniel Greenheck (https://github.com/dgreenheck/tidewater).
+ * SPDX-FileCopyrightText: Copyright (c) 2026 DRG Software Solutions LLC
+ * SPDX-License-Identifier: MIT
+ */
+
+import * as THREE from 'three/webgpu';
+import {
+	Fn, If, Loop, float, uint, vec3, vec4, instancedArray, instanceIndex, uniform, clamp, cos, dot, exp,
+	floor, length, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt,
+} from 'three/tsl';
+import { breaking, waveAmplitude, wobble, type SurfClock } from './Surf.ts';
+import { SURF_REACH } from './ShoreWaves.ts';
+import { KIND, SPRAY_KIND, hashU, sprayMesh, type SprayLight } from './Spray.ts';
+import { TRACK, TRANSECT, type Breakers } from './Breakers.ts';
+
+type F = THREE.Node<'float'>;
+type U = THREE.Node<'uint'>;
+type B = THREE.Node<'bool'>;
+type V2 = THREE.Node<'vec2'>;
+type V3 = THREE.Node<'vec3'>;
+
+// The breakers' spray: what a plunging breaker throws, as particles that are a function of the scene clock.
+//
+// After tidewater's breakers' emitters (its `breakersEmit`).
+//
+// tidewater emits each frame a Poisson count of particles per crest and integrates them over the
+// frame's step in a ring buffer: what a frame shows depends on the frames before it. Here every
+// particle is a closed form of the land, the swell, its own indices and the scene clock, so a paused
+// frame holds the same spray however it was reached, a scene jump leaves nothing behind and the
+// test mode keeps the spray (no history: `settled` is not held back by it).
+//
+// A breaker is a wave m passing a station's transect (Breakers.ts): its crest reaches the point x
+// out along it at the time t = period ( m - sigma( x ) ), where sigma is the phase's part that the
+// clock does not move (the swell's phase s = t / period + sigma). The `transect` pass samples sigma
+// and what the breaking reads (depth, the nearest shore point, the swell's share) along each
+// transect; the `waves` pass picks for each station and slot (the wave's parity, as the crest
+// table's) the latest wave of that parity that has begun to plunge (b of SPRAY_STAGE.begin), walks
+// its crest in from the sea while its breaking b grows (its first rise: a wave that breaks on a bar
+// and re-forms over the trough throws spray there only) and turns each stage of the breaker
+// (`STAGES`, tidewater's emission weights: the lip shedding, the splash-up of the impact, the haze,
+// the barrel's spit, the roller and the spindrift) into the window of time over which the crest
+// lies in the stage's range of b. The `spray` pass then gives each group of particles (`GROUPS`)
+// fixed slots per station and slot, stratified over its stage's window: slot j is born at a hashed
+// time within the j-th part of the window, and exists with the probability that tidewater's rate,
+// the breaker's energy and the stage's weight give for that part (more than one is capped: the
+// groups' slot counts are the spray's capacity). Its crest at its birth is found again on the
+// transect (sigma's samples, then two secant steps on the phase at that time) and its start is
+// tidewater's, from the breaker's state there (Surf.ts `breaking`). The cascades hold no past: the
+// crest's short waves are the frame's, so an airborne particle sways a little with them.
+//
+// A particle's path is the exact solution of tidewater's motion (Spray.ts `KIND`: drag toward the
+// wind with a time constant, gravity), with the gust taken where and when it is born rather than
+// along the way. A drop or ligament dies where it first falls into the water or onto the sand,
+// tested at fixed ages (`LAND`) against the surf as it stood then (ShoreWaves.ts `surfHeightAt`)
+// and the floor: a fixed set of ages, so whether a particle has landed does not depend on the frames
+// drawn. The spray is drawn as the storm's is (Spray.ts `sprayMesh`), fading out with the camera's
+// distance, so the particles exist along every beach and only their drawing depends on the eye.
+//
+// A wave's spray ends when the next wave of its parity begins to plunge (two periods on); spray that
+// would live longer than that is cut.
+
+/** The stages of a breaker (tidewater's), as ranges of its breaking b (Surf.ts `breaking`): each
+ * group of particles is born over its stage's window. `begin` the b at which a wave takes its slot. */
+const STAGES = [
+	{ name: 'lipShed', b: [ 0.5, 0.93 ] },
+	{ name: 'impact', b: [ 0.87, 1.14 ] },
+	{ name: 'haze', b: [ 0.9, 1.5 ] },
+	{ name: 'spit', b: [ 0.98, 1.3 ] },
+	{ name: 'roller', b: [ 1.05, 1e9 ] },
+	{ name: 'drift', b: [ - 0.4, 0.9 ] },
+] as const;
+const STAGE = Object.fromEntries( STAGES.map( ( s, k ) => [ s.name, k ] ) ) as Record<typeof STAGES[ number ][ 'name' ], number>;
+export const SPRAY_STAGE = { begin: 0.5, fall: 0.02 } as const;
+
+/** The groups of particles (tidewater's emitters): the stage they are born over, the weight of the
+ * stage that thins them (`weight`, below), tidewater's rate per second per station (m of crest
+ * 0.6) at an energy of 1, the energy it scales with (E = Hc^1.7 of the crest's height, Eb of the
+ * bore's, or Hc itself), `slots` per station and slot (the capacity), and `life` (s). */
+const GROUPS = [
+	{ name: 'lip drops', stage: STAGE.lipShed, weight: 'lipShed', rate: 9, energy: 'E', slots: 6, life: 2.5 },
+	{ name: 'lip ligaments', stage: STAGE.lipShed, weight: 'lipShed', rate: 5, energy: 'E', slots: 4, life: 2.5 },
+	{ name: 'splash-up drops', stage: STAGE.impact, weight: 'impact', rate: 240, energy: 'E', slots: 32, life: 2.5 },
+	{ name: 'splash-up ligaments', stage: STAGE.impact, weight: 'impact', rate: 90, energy: 'E', slots: 12, life: 2.5 },
+	{ name: 'roller drops', stage: STAGE.roller, weight: 'roller', rate: 45, energy: 'Eb', slots: 16, life: 2.5 },
+	{ name: 'clash drops', stage: STAGE.roller, weight: 'clash', rate: 40, energy: 'Eb', slots: 8, life: 2.5 },
+	{ name: 'spindrift', stage: STAGE.drift, weight: 'drift', rate: 24, energy: 'Hc', slots: 8, life: 2.5 },
+] as const;
+const PER = GROUPS.reduce( ( sum, g ) => sum + g.slots, 0 );
+const FIRST = GROUPS.map( ( _, k ) => GROUPS.slice( 0, k ).reduce( ( sum, g ) => sum + g.slots, 0 ) );
+/** The landing test's ages (s): the first, the step between them and their count (to the longest life). */
+const LAND = { first: 0.05, step: 0.1, count: Math.ceil( ( Math.max( ...GROUPS.map( ( g ) => g.life ) ) - 0.05 ) / 0.1 ) + 1 } as const;
+const GRAVITY = 9.81;
+
+// a per-group constant, by the group's index g
+const pick = ( g: U, values: readonly ( number | F )[] ): F => {
+
+	const node = ( v: number | F ): F => typeof v === 'number' ? float( v ) : v;
+	let out: F = node( values[ values.length - 1 ] );
+	for ( let k = values.length - 2; k >= 0; k -- ) out = select( g.equal( uint( k ) ), node( values[ k ] ), out );
+	return out;
+
+};
+
+export class BreakerSpray {
+
+	/** `spray` the emission's factor (tidewater's, 1). */
+	readonly params = { spray: uniform( 1 ) };
+	/** How the spray is drawn (Spray.ts `sprayMesh`): it fades out by `maxDistance` (m) from the eye,
+	 * tidewater's emission range. */
+	readonly look = { intensity: uniform( 1 ), gate: uniform( 1 ), maxDistance: uniform( 240 ) };
+	readonly mesh: THREE.Mesh;
+	readonly kernels: THREE.ComputeNode[];
+	readonly count: number;
+
+	private readonly breakers: Breakers;
+	// per station and sample: ( sigma, the depth (m), the nearest shore point ), ( the swell's share,
+	// the beach's share )
+	private readonly transect;
+	// per station and slot: ( the wave, 1 if any ), then the stages' windows ( start, end ) in pairs
+	private readonly waves;
+	private readonly pos;
+	private readonly vel;
+	private readonly info;
+
+	constructor( breakers: Breakers, light: SprayLight ) {
+
+		this.breakers = breakers;
+		const NS = breakers.stations.count, S = TRANSECT.samples;
+		this.transect = instancedArray( NS * S * 2, 'vec4' ).setName( 'breakerTransect' );
+		this.waves = instancedArray( NS * 2 * 4, 'vec4' ).setName( 'breakerWaves' );
+		const N = this.count = NS * 2 * PER;
+		this.pos = instancedArray( N, 'vec4' ).setName( 'breakerSprayPos' );
+		this.vel = instancedArray( N, 'vec4' ).setName( 'breakerSprayVel' );
+		this.info = instancedArray( N, 'vec4' ).setName( 'breakerSprayInfo' );
+		this.kernels = [ this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
+		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray' );
+
+	}
+
+	private get clock(): SurfClock {
+
+		const { shoreWaves, shared } = this.breakers.inputs;
+		return { amplitude: shoreWaves.surfAmplitude, period: shoreWaves.surfPeriod, time: shared.time };
+
+	}
+
+	// The transects' samples: one thread per station and sample.
+	private transectKernel(): THREE.ComputeNode {
+
+		const { shoreWaves } = this.breakers.inputs;
+		const NS = this.breakers.stations.count, S = TRANSECT.samples;
+		const table = this.breakers.table, clock = this.clock;
+		return Fn( () => {
+
+			const t = instanceIndex;
+			If( t.lessThan( uint( NS * S ) ), () => {
+
+				const i = t.div( uint( S ) ), k = t.sub( i.mul( uint( S ) ) );
+				const station = table.element( i ).toVar();
+				const p = station.xy.add( station.zw.mul( float( k ).mul( TRANSECT.step ) ) ).toVar();
+				const { field, sd, q } = this.breakers.phase( p, clock );
+				const sigma = wobble( q ).sub( field.x.div( clock.period ) );
+				const d = shoreWaves.waterAt.sub( shoreWaves.floorAt( p ) );
+				const beach = field.w.mul( smoothstep( SURF_REACH, SURF_REACH * 0.75, sd ) );
+				this.transect.element( t.mul( 2 ) ).assign( vec4( sigma, d, q ) );
+				this.transect.element( t.mul( 2 ).add( 1 ) ).assign( vec4( length( field.yz ), beach, 0, 0 ) );
+
+			} );
+
+		} )().compute( Math.max( NS * S, 1 ), [ 64 ] ).setName( 'Breakers.Transect' );
+
+	}
+
+	// Wave m at a transect's sample (`at`, its two vec4): its breaking b, and whether its crest is
+	// followed there (Breakers.ts `crestAt`, from the samples).
+	private breakerAt( at: { a: THREE.Node<'vec4'>; b: THREE.Node<'vec4'> }, m: F ): { b: F; tracked: B } {
+
+		const d = at.a.y, arriving = at.b.x;
+		const A = waveAmplitude( m, at.a.zw, this.clock.amplitude ).mul( arriving );
+		const P = breaking( A, d );
+		const env = smoothstep( P.db.mul( 3 ), P.db.mul( 1.5 ), d ).mul( smoothstep( 0.02, 0.15, d ) ).mul( at.b.y ).mul( smoothstep( 0.01, 0.06, arriving ) );
+		return { b: P.b, tracked: P.b.greaterThan( TRACK.b ).and( env.greaterThan( TRACK.env ) ).and( d.greaterThan( TRACK.depth ) ) };
+
+	}
+
+	// The waves and their stages' windows: one thread per station and slot.
+	private wavesKernel(): THREE.ComputeNode {
+
+		const NS = this.breakers.stations.count, S = TRANSECT.samples, CANDIDATES = 3;
+		const clock = this.clock;
+		return Fn( () => {
+
+			const t = instanceIndex;
+			If( t.lessThan( uint( NS * 2 ) ), () => {
+
+				const i = t.div( 2 ), slot = float( t.sub( i.mul( 2 ) ) );
+				const sample = ( k: U ) => {
+
+					const e = i.mul( uint( S ) ).add( k ).mul( 2 );
+					return { a: this.transect.element( e ).toVar(), b: this.transect.element( e.add( 1 ) ).toVar() };
+
+				};
+				const tP = clock.time.div( clock.period ).toVar();
+				// the latest wave of this parity whose crest has entered the transect
+				const M = floor( tP.add( sample( uint( S - 1 ) ).a.x ) ).toVar();
+				const m0 = M.sub( M.sub( slot ).sub( floor( M.sub( slot ).mul( 0.5 ) ).mul( 2 ) ) ).toVar();
+				// the latest of them whose crest has passed a sample where it plunges
+				const wave = float( 0 ).toVar(), found = float( 0 ).toVar();
+				Loop( CANDIDATES * S, ( { i: n } ) => {
+
+					const c = uint( n ).div( uint( S ) ), k = uint( S - 1 ).sub( uint( n ).sub( c.mul( uint( S ) ) ) );
+					const m = m0.sub( float( c ).mul( 2 ) ).toVar();
+					If( found.equal( 0 ), () => {
+
+						const at = sample( k );
+						const passed = at.a.x.greaterThanEqual( m.sub( tP ) );
+						const { b, tracked } = this.breakerAt( at, m );
+						If( passed.and( tracked ).and( b.greaterThanEqual( SPRAY_STAGE.begin ) ), () => {
+
+							wave.assign( m );
+							found.assign( 1 );
+
+						} );
+
+					} );
+
+				} );
+				// its first rise, from the sea in: each stage's window, where b passes its range
+				const NW = STAGES.length;
+				const start = Array.from( { length: NW }, () => float( 0 ).toVar() );
+				const end = Array.from( { length: NW }, () => float( 0 ).toVar() );
+				const state = Array.from( { length: NW }, () => float( 0 ).toVar() ); // 0 before, 1 open, 2 done
+				const begun = float( 0 ).toVar(), ended = float( 0 ).toVar(), bPrev = float( 0 ).toVar(), tPrev = float( 0 ).toVar();
+				If( found.greaterThan( 0 ), () => {
+
+					Loop( S, ( { i: n } ) => {
+
+						const k = uint( S - 1 ).sub( uint( n ) );
+						const at = sample( k );
+						const { b: b0, tracked } = this.breakerAt( at, wave );
+						const b = b0.toVar();
+						const tk = wave.sub( at.a.x ).mul( clock.period ).toVar();
+						If( ended.equal( 0 ), () => {
+
+							If( begun.equal( 0 ), () => {
+
+								If( tracked, () => {
+
+									begun.assign( 1 );
+									STAGES.forEach( ( s, w ) => {
+
+										If( b.greaterThanEqual( s.b[ 0 ] ), () => {
+
+											start[ w ].assign( tk );
+											end[ w ].assign( tk );
+											state[ w ].assign( select( b.lessThan( s.b[ 1 ] ), float( 1 ), float( 2 ) ) );
+
+										} );
+
+									} );
+									bPrev.assign( b );
+									tPrev.assign( tk );
+
+								} );
+
+							} ).ElseIf( tracked.not().or( b.lessThan( bPrev.sub( SPRAY_STAGE.fall ) ) ), () => {
+
+								ended.assign( 1 );
+
+							} ).Else( () => {
+
+								const crossing = ( x: number ) => tPrev.add( float( x ).sub( bPrev ).div( max( b.sub( bPrev ), 1e-5 ) ).mul( tk.sub( tPrev ) ) );
+								STAGES.forEach( ( s, w ) => {
+
+									If( state[ w ].equal( 0 ).and( b.greaterThanEqual( s.b[ 0 ] ) ), () => {
+
+										start[ w ].assign( crossing( s.b[ 0 ] ) );
+										state[ w ].assign( 1 );
+
+									} );
+									If( state[ w ].equal( 1 ).and( b.greaterThanEqual( s.b[ 1 ] ) ), () => {
+
+										end[ w ].assign( crossing( s.b[ 1 ] ) );
+										state[ w ].assign( 2 );
+
+									} );
+
+								} );
+								bPrev.assign( max( b, bPrev ) );
+								tPrev.assign( tk );
+
+							} );
+
+						} );
+
+					} );
+					// a window still open closes where the rise ends
+					STAGES.forEach( ( _, w ) => {
+
+						If( state[ w ].equal( 1 ), () => {
+
+							end[ w ].assign( tPrev );
+
+						} );
+
+					} );
+
+				} );
+				const e = t.mul( 4 );
+				this.waves.element( e ).assign( vec4( wave, found, 0, 0 ) );
+				for ( let w = 0; w < NW; w += 2 ) this.waves.element( e.add( 1 + w / 2 ) ).assign( vec4( start[ w ], end[ w ], start[ w + 1 ], end[ w + 1 ] ) );
+
+			} );
+
+		} )().compute( Math.max( NS * 2, 1 ), [ 64 ] ).setName( 'Breakers.Waves' );
+
+	}
+
+	// The particles: one thread per slot.
+	private sprayKernel(): THREE.ComputeNode {
+
+		const { shoreWaves, shared } = this.breakers.inputs;
+		const S = TRANSECT.samples, N = this.count;
+		const table = this.breakers.table, clock = this.clock, spacing = this.breakers.stations.spacing;
+		const up = vec3( 0, 1, 0 );
+		return Fn( () => {
+
+			const slotIndex = instanceIndex;
+			If( slotIndex.lessThan( uint( N ) ), () => {
+
+				const pair = slotIndex.div( uint( PER ) ), local = slotIndex.sub( pair.mul( uint( PER ) ) );
+				const i = pair.div( 2 );
+				let g: U = uint( 0 );
+				for ( let k = 1; k < GROUPS.length; k ++ ) g = g.add( select( local.greaterThanEqual( uint( FIRST[ k ] ) ), uint( 1 ), uint( 0 ) ) );
+				g = g.toVar();
+				const j = float( local ).sub( pick( g, FIRST ) );
+				const slots = pick( g, GROUPS.map( ( x ) => x.slots ) );
+				const life = pick( g, GROUPS.map( ( x ) => x.life ) ).toVar();
+				const w0 = this.waves.element( pair.mul( 4 ) ).toVar();
+				const wave = w0.x, found = w0.y;
+				// the group's window
+				const windows = [ 1, 2, 3 ].map( ( k ) => this.waves.element( pair.mul( 4 ).add( k ) ).toVar() );
+				const stage = pick( g, GROUPS.map( ( x ) => x.stage ) );
+				const pairOf = ( w: number ) => w % 2 ? windows[ ( w - 1 ) / 2 ].zw : windows[ w / 2 ].xy;
+				let window: V2 = pairOf( STAGES.length - 1 );
+				for ( let w = STAGES.length - 2; w >= 0; w -- ) window = select( stage.equal( w ), pairOf( w ), window );
+				const win = window.toVar();
+				// the slot's hashed draws: its index and the wave's
+				const seed = slotIndex.mul( uint( 7919 ) ).add( uint( wave.sub( floor( wave.div( 4096 ) ).mul( 4096 ) ) ).mul( uint( 2654435761 ) ) ).toVar();
+				const r = ( salt: number ) => hashU( seed.add( uint( salt * 1664525 ) ) );
+				const step = win.y.sub( win.x ).div( slots ).toVar();
+				const born = win.x.add( j.add( r( 1 ) ).mul( step ) ).toVar();
+				const age = clock.time.sub( born ).toVar();
+				const pos = vec4( 0 ).toVar(), vel = vec4( 0 ).toVar(), info = vec4( 0 ).toVar();
+				If( found.greaterThan( 0 ).and( step.greaterThan( 0 ) ).and( age.greaterThanEqual( 0 ) ).and( age.lessThan( life ) ), () => {
+
+					// the crest at its birth: sigma's samples (rising out to sea), then the exact phase
+					const target = wave.sub( born.div( clock.period ) ).toVar();
+					const lo = uint( 0 ).toVar(), hi = uint( S - 1 ).toVar();
+					const sigmaAt = ( k: U ) => this.transect.element( i.mul( uint( S ) ).add( k ).mul( 2 ) ).x;
+					Loop( Math.ceil( Math.log2( S ) ), () => {
+
+						const mid = lo.add( hi ).div( 2 ).toVar();
+						If( sigmaAt( mid ).lessThanEqual( target ), () => {
+
+							lo.assign( mid );
+
+						} ).Else( () => {
+
+							hi.assign( mid );
+
+						} );
+
+					} );
+					const station = table.element( i ).toVar();
+					const then: SurfClock = { ...clock, time: born };
+					const bornP = born.div( clock.period );
+					const x = this.breakers.refine( station.xy, station.zw, wave, float( lo ).mul( TRANSECT.step ), float( hi ).mul( TRANSECT.step ),
+						bornP.add( sigmaAt( lo ) ), bornP.add( sigmaAt( hi ) ), then ).toVar();
+					const pc = station.xy.add( station.zw.mul( x ) ).toVar();
+					const crest = this.breakers.crestAt( pc, wave, then, false );
+					If( crest.tracked, () => {
+
+						const { root: root0, trough: trough0 } = crest.frame();
+						const root = root0.toVar(), trough = trough0.toVar();
+						const P = crest.P, d = crest.d, dir = crest.dir;
+						const b = P.b.toVar();
+						const H = P.H.mul( crest.env ).toVar();
+						const Hb = max( P.Hb, 0 ).toVar(), Wt = P.Wt.toVar(), wB = P.wBore.toVar();
+						const c = sqrt( clamp( d, 0.3, 25 ).mul( GRAVITY ) ).toVar();
+						const d3 = vec3( dir.x, 0, dir.y ).toVar(), tg = vec3( dir.y.negate(), 0, dir.x ).toVar();
+						const q = clamp( b.div( 0.9 ), 0, 1 ).toVar();
+						const Xi = H.mul( 0.8 ).toVar();
+						const Yi = max( root.y.sub( trough ), 0.05 ).toVar();
+						const xr = Xi.sub( P.Xc ).toVar();
+						const Hc = clamp( H, 0.15, 3 ).toVar();
+						const wind = shared.wind.velocity;
+						const offshore = max( dot( wind, dir ).negate(), 0 ).toVar();
+						// the stages' weights (tidewater's)
+						const lipShed = smoothstep( 0.5, 0.75, b ).mul( float( 1 ).sub( smoothstep( 0.86, 0.93, b ) ) );
+						const impact = smoothstep( 0.87, 0.92, b ).mul( float( 1 ).sub( smoothstep( 1, 1.14, b ) ) );
+						const roller = smoothstep( 1.05, 1.3, b ).mul( smoothstep( 0.06, 0.25, Hb ) ).toVar();
+						const clash = roller.mul( smoothstep( 0.1, 0.2, d ) ).mul( smoothstep( 0.7, 0.35, d ) );
+						const drift = smoothstep( 9, 15, offshore ).mul( smoothstep( - 0.4, 0.1, b ) ).mul( float( 1 ).sub( smoothstep( 0.75, 0.9, b ) ) );
+						const weights: Record<string, F> = { lipShed, impact, roller, clash, drift };
+						// (what reads on screen saturates: bigger breakers make bigger structures, not ever more)
+						const energies: Record<string, F> = { E: pow( Hc, 1.7 ), Eb: pow( min( Hb, 2 ).div( 0.6 ), 1.7 ), Hc };
+						const rate = pick( g, GROUPS.map( ( x ) => float( x.rate ).mul( energies[ x.energy ] ).mul( weights[ x.weight ] ) ) );
+						If( r( 2 ).lessThan( rate.mul( step ).mul( this.params.spray ) ), () => {
+
+							const start = this.dropStart( g, { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore, spacing }, r );
+							// the path: drag toward the wind (gusty, as it blows where and when it is born), gravity
+							const kind = start.kind;
+							const tau = select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.tau[ SPRAY_KIND.LIGAMENT ] ), float( KIND.tau[ SPRAY_KIND.DROPLET ] ) );
+							const gust = sin( born.mul( 0.7 ).add( start.p.x.mul( 0.05 ) ) ).mul( 0.25 ).add( 0.85 );
+							const air = vec3( wind.x, 0, wind.y ).mul( gust.mul( 0.7 ) );
+							const path = this.path( start.p, start.v, air, tau, float( GRAVITY ) );
+							// dead once it has fallen into the water or onto the sand, at a fixed age
+							const bound = max( root.y, shoreWaves.waterAt ).add( 0.3 );
+							const landed = float( 0 ).toVar();
+							Loop( LAND.count, ( { i: n } ) => {
+
+								const a = float( n ).mul( LAND.step ).add( LAND.first ).toVar();
+								If( landed.equal( 0 ).and( a.lessThanEqual( age ) ), () => {
+
+									const at = path( a );
+									If( at.p.y.lessThan( bound ).and( at.v.y.lessThan( 0 ) ), () => {
+
+										const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, born.add( a ) ) );
+										If( at.p.y.lessThan( max( water, shoreWaves.floorAt( at.p.xz ) ) ), () => {
+
+											landed.assign( 1 );
+
+										} );
+
+									} );
+
+								} );
+
+							} );
+							If( landed.equal( 0 ), () => {
+
+								const now = path( age );
+								// ( the crest that made it, for the wave's shadow: its station and slot, + 1 ) + a draw
+								const tag = float( pair.add( 1 ) ).add( r( 11 ).mul( 0.999 ) );
+								pos.assign( vec4( now.p, age ) );
+								vel.assign( vec4( now.v, start.radius ) );
+								info.assign( vec4( kind, life, shoreWaves.waterAt.add( shoreWaves.surfHeightAt( now.p.xz, clock.time ) ), tag ) );
+
+							} );
+
+						} );
+
+					} );
+
+				} );
+				this.pos.element( slotIndex ).assign( pos );
+				this.vel.element( slotIndex ).assign( vel );
+				this.info.element( slotIndex ).assign( info );
+
+			} );
+
+		} )().compute( Math.max( N, 1 ), [ 64 ] ).setName( 'Breakers.Spray' );
+
+	}
+
+	// A particle's path at age a (s), the exact solution of v' = ( air - v ) / tau - g up from p0, v0.
+	private path( p0: V3, v0: V3, air: V3, tau: F, gravity: F ) {
+
+		const terminal = air.sub( vec3( 0, gravity.mul( tau ), 0 ) ).toVar();
+		const dv = v0.sub( terminal ).toVar();
+		return ( a: F ) => {
+
+			const k = exp( a.negate().div( tau ) ).toVar();
+			return { p: p0.add( terminal.mul( a ) ).add( dv.mul( tau.mul( float( 1 ).sub( k ) ) ) ), v: terminal.add( dv.mul( k ) ) };
+
+		};
+
+	}
+
+	// Where and how a drop or ligament starts (tidewater's `breakersEmit`, its ballistic group): off
+	// the lip's leading edge, out of the splash-up at the plunge, off the roller's tumbling top, up
+	// from the bore's clash with the backwash, or blown back over the crest.
+	private dropStart( g: U, C: { root: V3; d3: V3; tg: V3; up: V3; Yi: F; Wt: F; wB: F; trough: F; xr: F; Xi: F; q: F; c: F; Hc: F; Hb: F; offshore: F; spacing: number }, r: ( salt: number ) => F ) {
+
+		const { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore } = C;
+		// a point on the front of the wave (0 its top, 1 its foot) and its outward normal
+		const face = ( sp: F ) => {
+
+			const th = sp.mul( Math.PI / 2 );
+			const ct = cos( th ), st = sin( th );
+			const fx = mix( float( 1 ).sub( ct ), st, wB ), fy = mix( float( 1 ).sub( st ), ct, wB );
+			const n = normalize( d3.mul( Yi.mul( mix( ct, st, wB ) ) ).add( up.mul( Wt.mul( mix( st, ct, wB ) ).add( 0.02 ) ) ) );
+			const p = root.add( d3.mul( Wt.mul( fx ) ) );
+			return { p: vec3( p.x, trough.add( Yi.mul( fy ) ), p.z ), n };
+
+		};
+		const r0 = r( 3 ), r1 = r( 4 ), r2 = r( 5 ), r3 = r( 6 ), r4 = r( 7 );
+		const isLip = g.lessThan( 2 ), isImp = g.lessThan( 4 ), isRol = g.lessThan( 5 ), isCl = g.lessThan( 6 );
+		const lig = g.equal( 1 ).or( g.equal( 3 ) );
+		// the plunge: in the trough ahead of the face while the tube is open, else on the bore's front
+		const f = face( r2.mul( 0.45 ).add( 0.55 ) );
+		const open = xr.greaterThan( Wt.add( 0.1 ) );
+		const tr = root.add( d3.mul( xr.add( r1.sub( 0.5 ).mul( 0.5 ) ) ) );
+		const plP = select( open, vec3( tr.x, trough.add( 0.03 ), tr.z ), f.p.add( f.n.mul( 0.04 ) ) ).toVar();
+		const plN = select( open, up, f.n ).toVar();
+		const tip = root.add( d3.mul( Xi.mul( q ).mul( r1.mul( 0.12 ).add( 0.88 ) ) ) ).sub( up.mul( Yi.mul( q ).mul( q ) ) );
+		const fr = face( r1.mul( r1 ).mul( 0.7 ) ), fc = face( r1.mul( 0.5 ).add( 0.3 ) );
+		const vLip = d3.mul( c.mul( r2.mul( 0.2 ).add( 1.05 ) ) ).sub( up.mul( q.mul( sqrt( Yi.mul( 2 * GRAVITY ) ) ).mul( r3.mul( 0.3 ).add( 0.7 ) ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 0.6 ) ) );
+		const vUp = sqrt( Hc.mul( r3.mul( r3 ).add( 0.3 ) ).mul( 2 * GRAVITY ) );
+		const vImp = up.mul( vUp ).add( plN.mul( r4.mul( 1.5 ) ) ).add( d3.mul( c.mul( r2.mul( 0.6 ).add( 0.15 ) ).sub( 0.3 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 2 ) ) );
+		const vRol = d3.mul( c.mul( r2.mul( 0.3 ).add( 0.95 ) ) ).add( up.mul( r3.mul( 1.6 ).add( 0.6 ).mul( sqrt( Hb.div( 0.5 ) ) ) ) ).add( fr.n.mul( 0.5 ) ).add( tg.mul( r4.sub( 0.5 ).mul( 1.2 ) ) );
+		const vCl = up.mul( r3.mul( 1.6 ).add( 0.8 ).mul( sqrt( Hb.div( 0.4 ) ) ) ).add( d3.mul( r2.mul( 2 ).sub( 0.6 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 1.5 ) ) );
+		const vDr = d3.mul( offshore.mul( r2.mul( 0.3 ).add( 0.35 ) ).negate() ).add( up.mul( r3.mul( 1.5 ).add( 0.8 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 0.5 ) ) );
+		const along = tg.mul( r0.sub( 0.5 ).mul( C.spacing * 1.15 ) );
+		const p = select( isLip, tip, select( isImp, plP, select( isRol, fr.p.add( fr.n.mul( 0.03 ) ), select( isCl, fc.p.add( fc.n.mul( 0.03 ) ), root.add( up.mul( 0.04 ) ) ) ) ) ).add( along ).toVar();
+		const v = select( isLip, vLip, select( isImp, vImp, select( isRol, vRol, select( isCl, vCl, vDr ) ) ) ).toVar();
+		// radius (m): drops of a few mm with a heavy tail (many fine, a few big; finest in the
+		// spindrift), ligaments of 1 to 2 cm
+		const tail = pow( float( 1 ).sub( r4.mul( 0.98 ) ), - 0.7 );
+		const rDrop = min( select( isCl, float( 0.001 ), float( 0.0005 ) ).mul( tail ), 0.012 );
+		const rLig = r4.mul( r4 ).mul( select( isImp, float( 0.016 ), float( 0.008 ) ) ).add( 0.005 );
+		return { p, v, radius: select( lig, rLig, rDrop ), kind: select( lig, float( SPRAY_KIND.LIGAMENT ), float( SPRAY_KIND.DROPLET ) ) };
+
+	}
+
+}

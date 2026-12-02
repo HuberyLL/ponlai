@@ -494,6 +494,46 @@ export class ShoreWaves {
 	}
 
 	/**
+	 * The beaches' surf's height (m, above the still water) at a world xz p at the scene time `time`
+	 * (s), times the beach's share: what the surface field holds there of the surf (`surfAt` in the
+	 * constructor), without the rock's reflected wave and at any time, not only the frame's. For a
+	 * reader that follows the surf back in time (the breakers' spray, BreakerSpray.ts). Compute and
+	 * vertex stages.
+	 */
+	surfHeightAt( p: V2, time: F ): F {
+
+		const out = float( 0 ).toVar();
+		const q = this.toUV( p ).toVar();
+		const sd = this.distanceAt( p ).toVar();
+		If( sd.greaterThan( - 0.5 ).and( sd.lessThan( SURF_REACH ) ), () => {
+
+			const field = this.surf.sample( q ).level( float( 0 ) ).toVar();
+			const beach = field.w.mul( smoothstep( SURF_REACH, SURF_REACH * 0.75, sd ) ).toVar();
+			const arriving = length( field.yz ).toVar();
+			If( beach.mul( arriving ).greaterThan( 0.003 ), () => {
+
+				// (as `surfAt`: the crest's depth sets the breaking, the rest height a first-order inverse)
+				const dir = field.yz.div( max( arriving, 1e-4 ) ).toVar();
+				const boundary = this.boundary.sample( q ).level( float( 0 ) );
+				const at = p.sub( boundary.ba.div( max( length( boundary.ba ), 1e-5 ) ).mul( sd ) ).toVar();
+				const d = this.waterAt.sub( this.floorAt( p ) ).toVar();
+				const { m, u } = phaseAt( field.x, at, { ...this.clock, time } );
+				const A = amplitudeAt( m, u, at, this.surfAmplitude ).mul( arriving ).toVar();
+				const lam = sqrt( d.clamp( 0.3, 25 ).mul( 9.81 ) ).mul( this.surfPeriod ).toVar();
+				const crestDepth = this.waterAt.sub( this.floorAt( p.add( dir.mul( u.mul( lam ) ) ) ) );
+				const P = breaking( A, mix( crestDepth, d, smoothstep( 0.3, 0.5, abs( u ) ) ) );
+				const env = smoothstep( P.db.mul( 3 ), P.db.mul( 1.5 ), d ).mul( smoothstep( 0.02, 0.15, d ) ).toVar();
+				const rest = profile( u, lam, P );
+				out.assign( profile( u.add( rest.x.mul( env ).div( lam ) ), lam, P ).y.mul( env ).mul( beach ) );
+
+			} );
+
+		} );
+		return out;
+
+	}
+
+	/**
 	 * The surf of the breaker band's water at time `time` (s), for a parcel of water resting at p
 	 * (world xz, m): what the band's vertices (Water.ts, BreakerBand.ts) take in place of the surface
 	 * field's height. The surface field is Eulerian, a height at each point, so it cannot hold a

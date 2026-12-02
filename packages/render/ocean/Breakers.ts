@@ -21,6 +21,8 @@ import { smithG1 } from './SlopeLobe.ts';
 import type { Sky } from '../sky/Sky.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
 import type { OceanFFT } from './OceanFFT.ts';
+import type { SprayLight } from './Spray.ts';
+import { BreakerSpray } from './BreakerSpray.ts';
 import type { Shared } from '../shared.ts';
 import { motionNode, motionState, outputStruct } from '../post/Motion.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
@@ -76,8 +78,8 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 /** The crest pass's transect: `step` (m) between samples of the phase, `samples` their count; it
  * reaches past SURF_REACH, where the surf has faded out. `track` the least breaking b, the least
  * share of the surf and the least depth (m) at which a crest is followed (tidewater's). */
-const TRANSECT = { step: 2, samples: Math.ceil( SURF_REACH / 2 ) + 2 } as const;
-const TRACK = { b: - 0.6, env: 0.3, depth: 0.12 } as const;
+export const TRANSECT = { step: 2, samples: Math.ceil( SURF_REACH / 2 ) + 2 } as const;
+export const TRACK = { b: - 0.6, env: 0.3, depth: 0.12 } as const;
 /** The lip: `vertices` across each strip (two on the back of the crest, the rest along the curtain),
  * `bore` the breaking b from which a crest no longer throws one (tidewater's). */
 export const LIP = { vertices: 20, bore: 1.25 } as const;
@@ -101,6 +103,8 @@ export interface BreakersInputs {
 	sky: Sky;
 	sunShadow: SunShadow;
 	water: Water;
+	/** the light the spray is drawn in (Spray.ts), or none for no spray */
+	sprayLight?: SprayLight;
 }
 
 export class Breakers {
@@ -117,11 +121,15 @@ export class Breakers {
 	readonly debug: THREE.Mesh | null = null;
 	/** The thrown lips, drawn with the water (see the note at the top), or null without a beach. */
 	readonly lips: THREE.Mesh | null = null;
+	/** The spray the breakers throw (BreakerSpray.ts), or null without a beach or a light for it. */
+	readonly spray: BreakerSpray | null = null;
 	/** `sheet` the lips' opacity (tidewater's lip opacity multiplier, 1). */
 	readonly params = { sheet: uniform( 1 ) };
 	readonly kernels: THREE.ComputeNode[];
+	/** The stations (BreakerStations.ts `data`), on the GPU. */
+	readonly table: Buffer;
 
-	private readonly inputs: BreakersInputs;
+	readonly inputs: BreakersInputs;
 	private readonly step = uniform( 0 );
 	private readonly clock = { frame: - 1, time: 0 };
 
@@ -131,21 +139,31 @@ export class Breakers {
 		const { shoreWaves } = inputs;
 		this.stations = shoreWaves.coast ? breakerStations( shoreWaves.shoreField, shoreWaves.coast ) : { data: new Float32Array( 0 ), count: 0, runs: [], spacing: 0.6, length: 0 };
 		const NS = Math.max( this.stations.count, 1 );
-		const table = instancedArray( this.stations.count ? this.stations.data : new Float32Array( 4 ), 'vec4' ).setName( 'breakerStations' );
+		const table = this.table = instancedArray( this.stations.count ? this.stations.data : new Float32Array( 4 ), 'vec4' ).setName( 'breakerStations' );
 		this.crest = instancedArray( NS * 6, 'vec4' ).setName( 'breakerCrest' );
 		this.previous = TEMPORAL ? instancedArray( NS * 6, 'vec4' ).setName( 'breakerCrestPrevious' ) : this.crest;
 		this.kernels = [ this.crestKernel( table, this.crest, false ) ];
 		if ( TEMPORAL ) this.kernels.push( this.crestKernel( table, this.previous, true ) );
 		if ( debugFlags.breakerDebug === true && this.stations.count ) this.debug = this.debugPoints( table );
 		if ( this.stations.runs.length ) this.lips = this.lipMesh();
+		if ( this.stations.count && inputs.sprayLight ) {
+
+			this.spray = new BreakerSpray( this, inputs.sprayLight );
+			this.kernels.push( ...this.spray.kernels );
+
+		}
 
 	}
 
-	/** Registers the crest pass's kernels (and the debug view) for the frame graph's warm-up: the
+	/** Registers the breakers' pass's kernels, the lips and the debug view (the water's pass), and
+	 * the spray (the pass that draws the spray, `spray`: Spray.ts) for the frame graph's warm-up: the
 	 * breakers are made with the water, after the warm-up has started. */
-	registerLatent( graph: SceneLatents ): Promise<void> {
+	registerLatent( graph: SceneLatents, spray: SceneLatents ): Promise<unknown> {
 
-		return graph.latent( 'water', [ this.lips, this.debug ].filter( ( m ) => m !== null ), this.kernels );
+		return Promise.all( [
+			graph.latent( 'water', [ this.lips, this.debug ].filter( ( m ) => m !== null ), this.kernels ),
+			this.spray ? spray.latent( 'water', [ this.spray.mesh ] ) : undefined,
+		] );
 
 	}
 
@@ -168,9 +186,9 @@ export class Breakers {
 
 	}
 
-	// The swell's phase and what it is read with at a world xz p (ShoreWaves.ts `surfAt`): the surf
-	// field's texel, the nearest shore point q, the shore's distance and the phase s.
-	private phase( p: V2, clock: SurfClock ) {
+	/** The swell's phase and what it is read with at a world xz p (ShoreWaves.ts `surfAt`): the
+	 * surf field's texel, the nearest shore point q, the shore's distance and the phase s. */
+	phase( p: V2, clock: SurfClock ) {
 
 		const { shoreWaves } = this.inputs;
 		const uv = shoreWaves.toUV( p );
@@ -236,24 +254,7 @@ export class Breakers {
 					If( int( k ).greaterThan( 0 ).and( floor( s ).greaterThan( floor( sPrev ) ) ), () => {
 
 						const m = floor( s ).toVar();
-						// two secant steps on the exact phase
-						const lo = dist.sub( spacing ).toVar(), hi = dist.toVar(), sLo = sPrev.toVar(), sHi = s.toVar();
-						const x = lo.add( m.sub( sLo ).div( max( sHi.sub( sLo ), 1e-5 ) ).mul( spacing ) ).toVar();
-						for ( let it = 0; it < 2; it ++ ) {
-
-							const sx = this.phase( o.add( n.mul( x ) ), clock ).s.toVar();
-							If( sx.lessThan( m ), () => {
-
-								lo.assign( x ); sLo.assign( sx );
-
-							} ).Else( () => {
-
-								hi.assign( x ); sHi.assign( sx );
-
-							} );
-							x.assign( lo.add( m.sub( sLo ).div( max( sHi.sub( sLo ), 1e-5 ) ).mul( hi.sub( lo ) ) ) );
-
-						}
+						const x = this.refine( o, n, m, dist.sub( spacing ), dist, sPrev, s, clock );
 						this.processCrest( out, i, o.add( n.mul( x ) ), m, clock, back );
 
 					} );
@@ -267,8 +268,40 @@ export class Breakers {
 
 	}
 
-	// One crest of wave m at the point pc (station i): the lip's frame, in the slot of the wave's parity.
-	private processCrest( out: Buffer, i: THREE.Node<'uint'>, pc: V2, m: F, clock: SurfClock, back: boolean ): void {
+	/** The distance (m) out along a station's transect ( o, n ) at which the phase is the whole
+	 * number m, between two samples lo and hi (m) whose phases sLo and sHi bracket it: two secant
+	 * steps on the exact phase. For the crest pass and the spray (BreakerSpray.ts). */
+	refine( o: V2, n: V2, m: F, lo0: F, hi0: F, sLo0: F, sHi0: F, clock: SurfClock ): F {
+
+		const lo = lo0.toVar(), hi = hi0.toVar(), sLo = sLo0.toVar(), sHi = sHi0.toVar();
+		const x = lo.add( m.sub( sLo ).div( max( sHi.sub( sLo ), 1e-5 ) ).mul( hi.sub( lo ) ) ).toVar();
+		for ( let it = 0; it < 2; it ++ ) {
+
+			const sx = this.phase( o.add( n.mul( x ) ), clock ).s.toVar();
+			If( sx.lessThan( m ), () => {
+
+				lo.assign( x ); sLo.assign( sx );
+
+			} ).Else( () => {
+
+				hi.assign( x ); sHi.assign( sx );
+
+			} );
+			x.assign( lo.add( m.sub( sLo ).div( max( sHi.sub( sLo ), 1e-5 ) ).mul( hi.sub( lo ) ) ) );
+
+		}
+		return x;
+
+	}
+
+	/**
+	 * The crest of wave m at the point pc (tidewater's `breakersProcessCrest`): `P` its breaking
+	 * (Surf.ts `breaking`), `env` the surf's share there, `d` the depth (m), `dir` the swell's
+	 * direction, `tracked` whether the crest is followed (TRACK), and `frame()` the lip's frame:
+	 * its root, the back of the crest and the trough's height (build it where it is used: it reads
+	 * the cascades). For the crest pass and the spray (BreakerSpray.ts).
+	 */
+	crestAt( pc: V2, m: F, clock: SurfClock, back: boolean ) {
 
 		const { shoreWaves } = this.inputs;
 		const { field, sd, q } = this.phase( pc, clock );
@@ -281,7 +314,8 @@ export class Breakers {
 		// sea's waves, its end at the shore and the beach's share of the coast)
 		const beach = field.w.mul( smoothstep( SURF_REACH, SURF_REACH * 0.75, sd ) );
 		const env = smoothstep( P.db.mul( 3 ), P.db.mul( 1.5 ), d ).mul( smoothstep( 0.02, 0.15, d ) ).mul( beach ).mul( smoothstep( 0.01, 0.06, arriving ) ).toVar();
-		If( P.b.greaterThan( TRACK.b ).and( env.greaterThan( TRACK.env ) ).and( d.greaterThan( TRACK.depth ) ), () => {
+		const tracked = P.b.greaterThan( TRACK.b ).and( env.greaterThan( TRACK.env ) ).and( d.greaterThan( TRACK.depth ) );
+		const frame = () => {
 
 			const lam = sqrt( d.clamp( 0.3, 25 ).mul( 9.81 ) ).mul( clock.period ).toVar();
 			const s0 = profile( float( 0 ), lam, P ).toVar();
@@ -292,6 +326,20 @@ export class Breakers {
 			const root = rest.add( d3.mul( s0.x.mul( env ) ) ).add( vec3( 0, s0.y.mul( env ), 0 ) );
 			const backOf = rest.add( d3.mul( s1.x.mul( env ).sub( 0.4 ) ) ).add( vec3( 0, s1.y.mul( env ), 0 ) );
 			const trough = shoreWaves.waterAt.add( P.ytB.mul( env ) ).add( fd.y );
+			return { root, backOf, trough };
+
+		};
+		return { P, env, d, dir, tracked, frame };
+
+	}
+
+	// One crest of wave m at the point pc (station i): the lip's frame, in the slot of the wave's parity.
+	private processCrest( out: Buffer, i: THREE.Node<'uint'>, pc: V2, m: F, clock: SurfClock, back: boolean ): void {
+
+		const { P, env, dir, tracked, frame } = this.crestAt( pc, m, clock, back );
+		If( tracked, () => {
+
+			const { root, backOf, trough } = frame();
 			// the slot by the wave's parity (neighbouring stations agree on it), its number mod 1024, + 1
 			const slot = uint( m.sub( floor( m.mul( 0.5 ) ).mul( 2 ) ) );
 			const id = m.sub( floor( m.div( 1024 ) ).mul( 1024 ) ).add( 1 );
