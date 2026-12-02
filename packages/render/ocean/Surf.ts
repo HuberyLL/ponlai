@@ -62,13 +62,18 @@ type V3 = THREE.Node<'vec3'>;
  * left at the swash's reach lasts, `foam` how long the foam a bore sheds lasts on the water,
  * `thin` how far (m) behind its edge the sheet takes to deepen from a film between the grains into
  * a sheet with a sheen, `rag` the size (m) of the bumps that make its edge ragged and how far (m)
- * they push it; `carry` how far (m) the lip's foam is carried per metre the edge rises. */
+ * they push it, `soak` the size (m) of the patches the water left at a reach soaks into unevenly
+ * and how far (m) they move the wet sand's edge, and `seep` how far (m) the sand darkens below
+ * that edge; `carry` how far (m) the lip's foam is carried per metre the edge rises. */
 export const SURF = {
 	amplitude: 0.34, variation: 0.55, significant: 1.17, top: 1.5, gamma: 0.78, span: 0.13, knee: 0.65, period: [ 6, 12 ], lap: 0.25,
 	up: 0.4, down: 0.55, film: 3, dry: 20, residue: 5, foam: 4.5, thin: 1, rag: [ 0.7, 0.35 ],
-	carry: 7,
+	soak: [ 2.4, 0.6 ], seep: [ - 0.2, 0.45 ], carry: 7,
 } as const;
 const TAU = 2 * Math.PI;
+// The swash marks (`swash`): over the last `waves` waves; the lines' width along the slope (m), the
+// share of the sand's light they take, and the range of a noise over which they break into pieces.
+const SWASH_MARK = { waves: 6, width: 0.035, tone: 0.3, gaps: [ - 0.6, - 0.2 ] } as const;
 
 /** The surf's inputs a material reads: the swell's surf amplitude and period (uniforms) and the
  * scene clock. */
@@ -275,16 +280,18 @@ export function runup( A: F, H: F, beta: F, berm: F, { amplitude, period }: Surf
  * riding the uprush's edge, white water thickest at the front and fading behind it and as the
  * uprush slows, the bubbles the sheet carries, thinning as it drains (SurfFoam.ts
  * `surfFoamShading`, the white water and the carried foam), and the line each wave left at its
- * reach, popping as it dries (`sandFoam`). A wave's lip and bubbles start from nothing as it
- * reaches the shore and are gone once it has drained, so a wave's end along the shore, where the
- * next one has reached the sand and the one before has drained, tapers over the metres the swell
- * takes a few tenths of a second to cross. The oldest wave's terms fade out before it leaves the
- * sum.
+ * reach, popping as it dries (`sandFoam`). `mark` is the share of the sand's light the swash marks
+ * take: the thin lines of grit each of the last SWASH_MARK.waves waves left at its reach, where no
+ * later wave has run past it, so the lobed reaches of a few waves leave a few arcs that cross. A
+ * wave's lip and bubbles start from nothing as it reaches the shore and are gone once it has
+ * drained, so a wave's end along the shore, where the next one has reached the sand and the one
+ * before has drained, tapers over the metres the swell takes a few tenths of a second to cross. The
+ * oldest wave's terms fade out before it leaves the sum.
  */
 export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, dir, footprint, clock, lace, sunDir }: {
 	h: F; p: V2; slope: F; foreshore: F; berm: F; beach: F; arriving: F; T: F; q: V2; dir: V2; footprint: F; clock: SurfClock;
 	lace: THREE.Texture | THREE.TextureNode; sunDir: V3;
-} ): { sheet: F; film: F; wet: F; foam: F; shade: F } {
+} ): { sheet: F; film: F; wet: F; foam: F; shade: F; mark: F } {
 
 	const { up, down } = SURF;
 	const P = clock.period;
@@ -294,19 +301,44 @@ export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, di
 	const { a, b } = axes( q );
 	const film = float( 0 ).toVar(), wet = float( 0 ).toVar(), sheet = float( 0 ).toVar();
 	const fresh = float( 0 ).toVar(), carried = float( 0 ).toVar(), lines = float( 0 ).toVar(), edge0 = float( 0 ).toVar();
+	const marks = float( 0 ).toVar(), newer = float( 0 ).toVar();
 	// the edge's raggedness (m, along the slope): the sheet runs further between the sand's bumps
 	// and grains, a fixed pattern on the sand that the moving edge shows a stretch of at a time
 	const rag = mx_noise_float( vec3( p.div( SURF.rag[ 0 ] ), 2.9 ) ).mul( SURF.rag[ 1 ] ).toVar();
+	// the wet sand's edge, wandering more widely: the water a wave leaves at its reach soaks into
+	// the sand unevenly, so the dark stain's edge is ragged over metres, not the reach's line
+	const soak = mx_noise_float( vec3( p.div( SURF.soak[ 0 ] ), 7.3 ) ).mul( SURF.soak[ 1 ] ).toVar();
 	// the sea's significant wave height on this beach
 	const H = clock.amplitude.mul( beach ).mul( arriving ).mul( 2 * SURF.significant ).toVar();
-	for ( let k = 0; k < 3; k ++ ) {
+	const { waves, width, tone, gaps } = SWASH_MARK;
+	for ( let k = 0; k < waves; k ++ ) {
 
 		const m = ms.sub( k );
-		const lobes = sin( a.mul( 0.61 ).add( m.mul( 2.3 ) ) ).mul( 0.5 ).add( sin( b.mul( 1.73 ).add( m.mul( 5.1 ) ) ).mul( 0.3 ) )
-			.add( sin( a.mul( 4.3 ).add( b.mul( 2.1 ) ).add( m.mul( 1.7 ) ) ).mul( 0.2 ) );
+		// the reach's lobes: scallops a few metres wide, their cusps pointing to the sea, and a
+		// wander over tens of metres, different for every wave
+		const scallop = abs( sin( a.mul( 0.43 ).add( b.mul( 0.21 ) ).add( m.mul( 2.3 ) ) ) ).mul( 2 ).sub( 4 / Math.PI );
+		const lobes = scallop.mul( 0.6 ).add( sin( b.mul( 0.17 ).add( a.mul( 0.05 ) ).add( m.mul( 5.1 ) ) ).mul( 0.4 ) );
 		const A = waveAmplitude( m, q, clock.amplitude ).toVar();
 		const R = max( runup( A, H, foreshore, berm, clock ), SURF.lap ).mul( lobes.mul( 0.12 ).add( 1 ) ).toVar();
 		const since = tau.add( k ).toVar();
+		// The swash mark this wave left at its reach, where no later wave has run past it: a thin
+		// line of grit, wavering and broken (Sallenger, "Swash mark formation", 1981; Antia, "Swash
+		// marks", 1989). The latest wave's once its uprush has stopped; the oldest fades out before
+		// it leaves the sum.
+		const at = R.sub( h ).div( slope ).add( sin( a.mul( 1.9 ).add( b.mul( 0.7 ) ).add( m.mul( 3.7 ) ) ).mul( 0.05 ) );
+		const thin = mx_noise_float( vec3( p.mul( 0.9 ), m.mul( 0.37 ) ) ).mul( 0.5 ).add( 1 ).mul( width ).toVar();
+		const drawn = smoothstep( thin.add( footprint ), thin.mul( 0.3 ), abs( at ) ).mul( thin.div( thin.add( footprint ) ) );
+		const broken = smoothstep( gaps[ 0 ], gaps[ 1 ], sin( a.mul( 0.9 ).add( b.mul( 1.3 ) ).add( m.mul( 4.1 ) ) ).add( sin( b.mul( 2.3 ).sub( a.mul( 0.4 ) ).add( m.mul( 1.3 ) ) ).mul( 0.5 ) ) );
+		const past = smoothstep( 0, 0.08, R.sub( newer ).div( slope ) );
+		const formed = k === 0 ? smoothstep( up, up + 0.05, tau ) : float( 1 );
+		const life = float( 1 ).sub( smoothstep( waves - 2, waves - 1.05, since ) );
+		marks.assign( max( marks, drawn.mul( broken ).mul( past ).mul( formed ).mul( life ).mul( tone ) ) );
+		if ( k >= 3 ) {
+
+			newer.assign( max( newer, R ) );
+			continue;
+
+		}
 		const reach = float( 1 ).sub( h.div( R ) ).toVar(); // 1 at the shore, 0 at the run-up
 		// the time (in periods since the bore reached the shore) the edge passes h going down
 		const tDown = pow( reach.max( 0 ), 1 / 1.6 ).mul( down ).add( up );
@@ -336,10 +368,11 @@ export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, di
 		}
 		// (the oldest wave fades out before it leaves the sum)
 		const keep = k === 2 ? float( 1 ).sub( smoothstep( 2, 2.95, since ) ) : float( 1 );
-		// the sand the edge has covered, wetting over its last decimetres; its sheen thickens over
-		// the metre behind the edge, where the film is only millimetres deep between the grains
+		// the sand the edge has covered, wetting over its last half metre with the stain's soaking;
+		// its sheen thickens over the metre behind the edge, where the film is only millimetres deep
+		// between the grains
 		const covered = top.sub( h ).div( slope ).add( rag ).toVar();
-		const on = smoothstep( - 0.05, 0.25, covered ).mul( keep );
+		const on = smoothstep( SURF.seep[ 0 ], SURF.seep[ 1 ], covered.add( soak ) ).mul( keep );
 		const thick = smoothstep( 0, SURF.thin, covered ).mul( keep );
 		film.assign( max( film, exp( age.div( - SURF.film ) ).mul( thick ) ) );
 		wet.assign( max( wet, exp( age.div( - SURF.dry ) ).mul( on ) ) );
@@ -349,6 +382,7 @@ export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, di
 		const below = R.sub( h ).div( slope ).add( rag );
 		const line = smoothstep( - 0.1, 0.05, below ).mul( smoothstep( 1, 0, below ) ).mul( exp( left.max( 0 ).div( - SURF.residue ) ) ).mul( select( left.greaterThan( 0 ), keep, float( 0 ) ) );
 		lines.assign( max( lines, line ) );
+		newer.assign( max( newer, top ) );
 
 	}
 	// The lip and the sheet's bubbles on the surf's lace, a copy of it for each wave carried up and
@@ -372,6 +406,6 @@ export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, di
 	// the white water's self-shadowed lumps and the crevices between them, as a share of the light
 	// (the sand's material lights it, SurfFoam.ts `surfFoamLight` the water's)
 	const shade = mix( float( 1 ), info.selfShadow.mul( info.cavity ), info.ww.mul( 0.6 ) );
-	return { sheet, film, wet, foam, shade };
+	return { sheet, film, wet, foam, shade, mark: marks };
 
 }

@@ -577,13 +577,14 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				const detail = vec3( Hs.x, Hs.y, 0.5 );
 				// The swash, where it can reach (its run-up stays under 2 m on any sand); the run of the
 				// sand's slope from the geometry's normal; its foam on the surf's lace.
-				const swash = vec4( 0 ).toVar(), foamShade = float( 1 ).toVar();
+				const swash = vec4( 0 ).toVar(), foamShade = float( 1 ).toVar(), swashMark = float( 0 ).toVar();
 				if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
 
 					const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
 					const s = swashOf.at( swashCoast.coast, swashCoast.foreshore, p, slope, footprint, tex.lace, shared.sunDir );
 					swash.assign( s.swash );
 					foamShade.assign( s.shade );
+					swashMark.assign( s.mark );
 
 				} );
 				// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
@@ -592,7 +593,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts)
 				const sand = beachSand( {
 					p, dpx, dpy, level: shared.waterLevel, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
-					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade,
+					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade, swashMark,
 					sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
 				} );
 				// (the tilt in the surface's frame, as the floor's)
@@ -1016,7 +1017,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // contours of the shoreline's distance, wandering by three octaves of the detail textures'
 // low-frequency variation (`warp`: its scale per metre and its phase shift in cycles, thrice; the
 // finest bends single crests), and their height comes and goes on another (`breakup`: its scale per
-// metre and the floor's share where crests stand full), so crests end and rejoin along their length.
+// metre and the floor's share where crests stand full), so crests end and rejoin along their length,
+// and the fields lie in patches some tens of metres across with plain sand between (`fields`: the
+// variation's scale per metre and the range over which a field fades in).
 // The profile has rounded troughs and sharp crests ( ( 1 + cos ) / 2 ) squared, of a height
 // `steepness` times their spacing (slopes up to about 0.5; real wave ripples stand 0.15 - 0.2 of
 // their spacing). They stand on the bare sand only,
@@ -1028,8 +1031,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // ran one way across the whole world, along the coast on one side of the island and across it on the
 // other, and showed as sparse grooves a metre apart in a low sun.
 const RIPPLE = {
-	spacing: 0.2, steepness: 0.13, trough: 0.14, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 1.6, 2.4 ], wall: [ 0.6, 2.2 ],
-	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ],
+	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 1.6, 2.4 ], wall: [ 0.6, 2.2 ],
+	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
 } as const;
 
 function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec4'> ) {
@@ -1085,8 +1088,10 @@ function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec
 		const depth = shared.waterLevel.sub( p.y );
 		const site = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
 			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( grass ) ).mul( float( 1 ).sub( rubble ) ).toVar();
-		const resolved = float( 1 ).sub( smoothstep( 0.18, 0.4, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
-		const shown = site.mul( resolved ).mul( stand ).toVar();
+		const resolved = float( 1 ).sub( smoothstep( 0.1, 0.25, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
+		const [ fs, f0, f1 ] = RIPPLE.fields;
+		const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a );
+		const shown = site.mul( resolved ).mul( stand ).mul( field ).toVar();
 		const rippleSlope = grad.mul( dHeight.mul( RIPPLE.steepness * RIPPLE.spacing ) ).mul( shown );
 		// (the troughs darker and the crests clean where detritus gathers, about the sand's own colour
 		// on the mean, 5/8 of a full trough, so the shallows keep their tone; under a pixel, that mean)

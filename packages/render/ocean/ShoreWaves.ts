@@ -473,15 +473,15 @@ export class ShoreWaves {
 	 * The swash on the beach's sand at p (world, m), from what it reads of the shore there
 	 * (`swashCoast`: `coast`, `foreshore`), where the sand rises at `slope` (rise over run) and a
 	 * pixel covers `footprint` (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from
-	 * `sunDir`: ( sheet, film, wet, foam ) of Surf.ts `swash` and its foam's `shade`, the lapping
-	 * alone off the beaches. For the island's sand (BeachSand.ts), which reads it in place of a
-	 * fixed wet band at the water's edge.
+	 * `sunDir`: ( sheet, film, wet, foam ) of Surf.ts `swash`, its foam's `shade` and the swash
+	 * marks' `mark`, the lapping alone off the beaches. For the island's sand (BeachSand.ts), which
+	 * reads it in place of a fixed wet band at the water's edge.
 	 */
-	swashAt( coast: THREE.Node<'vec4'>, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F } {
+	swashAt( coast: THREE.Node<'vec4'>, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F; mark: F } {
 
 		const berm = float( this.coast ? this.coast.berm : 1 );
-		const { sheet, film, wet, foam, shade } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, foreshore, berm, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
-		return { swash: vec4( sheet, film, wet, foam ), shade };
+		const { sheet, film, wet, foam, shade, mark } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, foreshore, berm, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
+		return { swash: vec4( sheet, film, wet, foam ), shade, mark };
 
 	}
 

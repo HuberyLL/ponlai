@@ -82,7 +82,7 @@ export default async function ( { renderer } ) {
 		at: ( coast, slopeOfShore, p, slope, footprint ) => {
 
 			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, foreshore: slopeOfShore, berm: float( 1.1 ), beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
-			return { swash: vec4( s.sheet, s.film, s.wet, s.foam ), shade: s.shade };
+			return { swash: vec4( s.sheet, s.film, s.wet, s.foam ), shade: s.shade, mark: s.mark };
 
 		},
 	};

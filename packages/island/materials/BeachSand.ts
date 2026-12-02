@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 import type * as THREE from 'three/webgpu';
-import { float, vec2, vec3, mix, smoothstep, max, abs, fract, sin, cos, pow, dot } from 'three/tsl';
+import { float, vec2, vec3, mix, smoothstep, max, abs, sin, cos, pow, dot } from 'three/tsl';
 import { wetAlbedo } from '../../render/index.ts';
 import { UPWIND } from './Meadow.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
@@ -31,11 +31,12 @@ import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 //   own shadows and crevices (`foamShade`). It is the only wet edge at the
 //   water: the sand has no fixed wet band of its own, so a calm beach shows the sea's lapping alone;
 // - the damp sand below the berm, darkened as wet ground is (Wetness.ts `wetAlbedo`, Lekner and
-//   Dorf) in drying patches;
-// - swash marks, thin lines of grit at the reach of earlier uprushes, on the contours of the
-//   height (SAND.swash: their spacing and the heights they lie between), faded once they are finer
-//   than a pixel;
-// - the wrack line at the top of the berm, where the high water leaves dried weed (SAND.wrack);
+//   Dorf) in drying patches, faintly: the water held in the sand under the berm, its upper edge
+//   wandering over a few metres;
+// - the swash marks (Surf.ts `swash`): thin, broken arcs of grit at the reach of the last waves'
+//   uprushes, where no later one has run past, a few that cross;
+// - the wrack line at the top of the berm, where the high water leaves dried weed (SAND.wrack), in
+//   strands a few metres long (the mottle), frayed by the fine variation: never lone specks;
 // - wind ripples on the dry sand above it, crests across the prevailing wind (Meadow.ts UPWIND)
 //   SAND.ripple m apart, bent by the slow noises; finer sand on their crests, so they show in the
 //   colour as well as the light; faded by their phase's screen derivative before they alias.
@@ -53,11 +54,11 @@ type V4 = THREE.Node<'vec4'>;
  * reads of the shore at a point (its `coast` and its `foreshore` slope), read per vertex (the
  * ground's fragments sample all the textures a stage may); `at`, the swash from them at a point of
  * the sand where it rises at `slope` (rise over run) and a pixel covers `footprint` (m), its foam on
- * the surf's lace `lace` (the detail textures' layer) lit from `sunDir`: ( sheet, film, wet, foam )
- * and the foam's shade. */
+ * the surf's lace `lace` (the detail textures' layer) lit from `sunDir`: ( sheet, film, wet, foam ),
+ * the foam's shade and the swash marks' share of the light. */
 export interface Swash {
 	coast: ( p: V3 ) => { coast: V4; foreshore: F };
-	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F };
+	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F; mark: F };
 }
 
 /** The depth (m) by which the beach's sand is the floor's under the water. */
@@ -70,9 +71,7 @@ export const SAND_ALBEDO = [ 0.266, 0.235, 0.18 ] as const;
 const SAND_GAIN = SAND_ALBEDO.map( ( v, i ) => v / ( FLOOR_ALBEDO.sand[ i ] * FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain ) ) as [ number, number, number ];
 const SAND = {
 	// the damp sand's reach above the water (m), its patches' weight from little to most
-	damp: [ 1.0, 0.35 ], dampWeight: [ 0.35, 0.75 ],
-	// the swash marks' spacing and the heights they lie between (m above the water)
-	swash: { spacing: 0.13, lines: [ 0.15, 0.3, 0.9, 0.6 ] },
+	damp: [ 0.95, 0.55 ], dampWeight: [ 0.18, 0.42 ],
 	// the swash's foam: its albedo (linear, as the water's foam is drawn on sand) and roughness
 	foam: { albedo: 0.62, rough: 0.75 },
 	// the wrack line (m above the water, its rise and fall), its colour (linear: dried weed)
@@ -102,23 +101,25 @@ export interface SandInput {
 	swash: V4;
 	/** The light the swash's foam lets reach it, 0 to 1 (`Swash` shade). */
 	foamShade: F;
+	/** The share of the light the swash marks take, 0 to 1 (`Swash` mark). */
+	swashMark: F;
 	/** The slope of the ripples on the swash's sheet, in world xz. */
 	sheetRipple: V2;
 }
 
 /** The beach's sand at a point: its albedo, roughness, the tilt of its normal in world xz (the
  * normal is ( x, 1, y ) on level ground) and how wet it is in the air (0 dry to 1 under a film). */
-export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, foamShade, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
+export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
 	const dry = clean.mul( vec3( ...SAND_GAIN ) ).toVar();
 	const air = dry.div( SAND_DRY ).toVar();
 
-	// the wrack line: dried weed in patches along the top of the berm
+	// the wrack line: dried weed in strands along the top of the berm
 	const W = SAND.wrack;
 	const hw = h.add( mottle.sub( 0.5 ).mul( 0.3 ) );
 	const wrackBand = smoothstep( W.band[ 0 ], W.band[ 1 ], hw ).mul( smoothstep( W.band[ 2 ], W.band[ 3 ], hw ) );
-	const wrack = wrackBand.mul( smoothstep( 0.55, 0.7, fine ) ).mul( smoothstep( 0.4, 0.6, broad ) );
+	const wrack = wrackBand.mul( smoothstep( 0.45, 0.6, mottle ) ).mul( smoothstep( 0.25, 0.55, fine ) ).mul( smoothstep( 0.4, 0.6, broad ) );
 	dry.assign( mix( dry, vec3( ...W.colour ), wrack.mul( 0.8 ) ) );
 
 	// wind ripples across the prevailing wind, bent by the slow noises (a spacing varying in space
@@ -136,20 +137,14 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 
 	// the swash's film and the water it leaves in the sand, and the damp sand below the berm, drying
 	// in mottled patches
-	const S = SAND.swash;
 	const film = swash.y.toVar();
 	const patches = smoothstep( 0.3, 0.7, mottle.add( fine.sub( 0.45 ).mul( 0.6 ) ).add( broad.sub( 0.5 ).mul( 0.4 ) ) );
-	const damp = smoothstep( SAND.damp[ 0 ], SAND.damp[ 1 ], h.add( mottle.sub( 0.5 ).mul( 0.3 ) ) ).mul( mix( float( SAND.dampWeight[ 0 ] ), float( SAND.dampWeight[ 1 ] ), patches ) );
+	const damp = smoothstep( SAND.damp[ 0 ], SAND.damp[ 1 ], h.add( mottle.sub( 0.5 ).mul( 0.5 ) ).add( fine.sub( 0.5 ).mul( 0.15 ) ) ).mul( mix( float( SAND.dampWeight[ 0 ] ), float( SAND.dampWeight[ 1 ] ), patches ) );
 	const wet = max( max( film, swash.z.mul( mix( float( 0.75 ), float( 1 ), patches ) ) ), damp ).toVar();
 	const albedo = wetAlbedo( dry, wet ).toVar();
 
-	// swash marks: grit on the contours of the height at the reach of earlier uprushes
-	const line = h.add( mottle.mul( 0.18 ) ).add( fine.mul( 0.05 ) ).div( S.spacing ).toVar();
-	const width = abs( dpx.y ).add( abs( dpy.y ) ).div( S.spacing ).add( 1e-4 ).toVar();
-	const mark = smoothstep( width.mul( 1.5 ).add( 0.04 ), float( 0 ), abs( fract( line ).sub( 0.5 ) ) )
-		.mul( smoothstep( S.lines[ 0 ], S.lines[ 1 ], h ) ).mul( smoothstep( S.lines[ 2 ], S.lines[ 3 ], h ) )
-		.mul( smoothstep( 0.45, 0.65, fine.add( broad.sub( 0.5 ).mul( 0.4 ) ) ) ).mul( float( 1 ).sub( smoothstep( 0.08, 0.2, width ) ) );
-	albedo.mulAssign( float( 1 ).sub( mark.mul( 0.25 ) ) );
+	// the swash marks at the reach of the last waves' uprushes
+	albedo.mulAssign( float( 1 ).sub( swashMark ) );
 	// the swash's foam, shaded in its own lumps' crevices and shadows (Surf.ts `swash`)
 	const F0 = SAND.foam;
 	const foam = swash.w.toVar();
