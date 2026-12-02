@@ -115,8 +115,6 @@ export class Breakers {
 	 * none ). `previous`: the same a step of the clock ago (the temporal modes; else `crest`). */
 	readonly crest: Buffer;
 	readonly previous: Buffer;
-	/** The camera position: compute kernels have no camera of their own. */
-	readonly eye = uniform( new THREE.Vector3() );
 	/** The debug view's points (`flags=breakerDebug`), or null. */
 	readonly debug: THREE.Mesh | null = null;
 	/** The thrown lips, drawn with the water (see the note at the top), or null without a beach. */
@@ -168,7 +166,7 @@ export class Breakers {
 	}
 
 	/** Runs the crest pass (`breakersPass`). */
-	update( renderer: THREE.WebGPURenderer, camera: THREE.Camera ): void {
+	update( renderer: THREE.WebGPURenderer, _camera: THREE.Camera ): void {
 
 		if ( ! this.stations.count ) return;
 		// the temporal modes' step of the clock, once per rendered frame (after Motion.ts began it)
@@ -181,7 +179,6 @@ export class Breakers {
 			this.clock.time = time;
 
 		}
-		this.eye.value.setFromMatrixPosition( camera.matrixWorld );
 		renderer.compute( this.kernels );
 
 	}
@@ -201,15 +198,18 @@ export class Breakers {
 
 	}
 
-	// The cascades' displacement at an undisplaced xz, weighted as the water's vertices weight it
-	// (Water.ts), and a step of the clock ago when `back`.
+	// The cascades' displacement at an undisplaced xz, damped as the water's vertices damp it
+	// (Water.ts), and a step of the clock ago when `back`. Not the water's level of detail: its
+	// vertices let the finest cascade go from 60 m off the eye and every wave from 600 m, and a
+	// crest read so moved with the camera, the spray's landings and the foam they leave with it
+	// (rule 4: a paused page turned to another view kept the old view's foam). Beyond 60 m the lip's
+	// root so stands off the water by the finest cascade's displacement, a few centimetres, about a
+	// pixel there.
 	private waves( p: V2, back: boolean ): V3 {
 
 		const { fft, shared, shore, seabedHeight, shoreWaves } = this.inputs;
 		const weights = waveDamping( { fft, shared, shore, seabedHeight, shoreWaves }, p ).weights.toVar();
-		const far = length( p.sub( this.eye.xz ) );
-		const fine = float( 1 ).sub( smoothstep( 60, 140, far ) );
-		const ws = [ weights.x, weights.y, weights.z, weights.w.mul( fine ) ];
+		const ws = [ weights.x, weights.y, weights.z, weights.w ];
 		let sum: V3 = vec3( 0 );
 		for ( let c = 0; c < 4; c ++ ) {
 
@@ -223,7 +223,7 @@ export class Breakers {
 			sum = sum.add( d.mul( ws[ c ] ) );
 
 		}
-		return sum.mul( float( 1 ).sub( smoothstep( 600, 1500, far ) ) );
+		return sum;
 
 	}
 
