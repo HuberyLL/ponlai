@@ -10,7 +10,7 @@ import {
 	floor, length, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt,
 } from 'three/tsl';
 import { breaking, waveAmplitude, wobble, type SurfClock } from './Surf.ts';
-import { SURF_REACH } from './ShoreWaves.ts';
+import { SPRAY_DEPOSIT, SURF_REACH } from './ShoreWaves.ts';
 import { KIND, SPRAY_KIND, hashU, sprayMesh, type SprayLight, type SprayShadow } from './Spray.ts';
 import { TRACK, TRANSECT, type Breakers } from './Breakers.ts';
 
@@ -62,6 +62,15 @@ type V3 = THREE.Node<'vec3'>;
 // fixed set of ages, so whether a particle has landed does not depend on the frames drawn. Mist
 // skims over the surface as it stands now. Sheets and mist grow as they dilute, e^( grow age ),
 // the limit of tidewater's step-by-step growth.
+//
+// Where a drop, ligament or sheet falls into the water (not onto the sand) it leaves foam, as in
+// tidewater's shore simulation: its drops' worth by kind (Spray.ts `KIND.deposit`), fading with the
+// time since it landed (`SPRAY_DEPOSIT.life`). tidewater adds each landing once to a foam state that
+// it decays frame by frame; here each frame adds again, into a grid cleared first (ShoreWaves.ts
+// `depositAt`), every landing of the last `SPRAY_DEPOSIT.window` seconds at its faded worth: the same
+// decay with no history, so a paused frame holds the same foam however it was reached. The counts
+// are integers in fixed point added atomically, so their sum does not depend on the threads' order.
+// A particle is followed past its life for that window, for its landing only.
 //
 // The spray is drawn as the storm's is (Spray.ts `sprayMesh`), fading out with the camera's
 // distance, so the particles exist along every beach and only their drawing depends on the eye. Its
@@ -164,7 +173,10 @@ export class BreakerSpray {
 		this.pos = instancedArray( N, 'vec4' ).setName( 'breakerSprayPos' );
 		this.vel = instancedArray( N, 'vec4' ).setName( 'breakerSprayVel' );
 		this.info = instancedArray( N, 'vec4' ).setName( 'breakerSprayInfo' );
-		this.kernels = [ this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
+		// (the spray's deposit is cleared first: the spray adds this frame's to it, which the shore's
+		// surface bake reads after the breakers' pass)
+		const deposit = breakers.inputs.shoreWaves.deposit;
+		this.kernels = [ ...( deposit ? [ deposit.clear ] : [] ), this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
 		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray', this.waveShadow( light.sunDir ) );
 
 	}
@@ -384,7 +396,9 @@ export class BreakerSpray {
 				const born = win.x.add( j.add( r( 1 ) ).mul( step ) ).toVar();
 				const age = clock.time.sub( born ).toVar();
 				const pos = vec4( 0 ).toVar(), vel = vec4( 0 ).toVar(), info = vec4( 0 ).toVar();
-				If( found.greaterThan( 0 ).and( step.greaterThan( 0 ) ).and( age.greaterThanEqual( 0 ) ).and( age.lessThan( life ) ), () => {
+				// (a drop, ligament or sheet is followed past its life for the foam it left: SPRAY_DEPOSIT)
+				const reach = select( g.lessThan( uint( MIST ) ), life.add( SPRAY_DEPOSIT.window ), life );
+				If( found.greaterThan( 0 ).and( step.greaterThan( 0 ) ).and( age.greaterThanEqual( 0 ) ).and( age.lessThan( reach ) ), () => {
 
 					// the crest at its birth: sigma's samples (rising out to sea), then the exact phase
 					const target = wave.sub( born.div( clock.period ) ).toVar();
@@ -457,7 +471,8 @@ export class BreakerSpray {
 							If( g.lessThan( DENSE ), () => set( this.dropStart( g, C, r ) ) )
 								.ElseIf( g.lessThan( MIST ), () => set( this.denseStart( g, C, r ) ) )
 								.Else( () => set( this.mistStart( g, C, r ) ) );
-							If( age.lessThan( lived ), () => {
+							const alive = age.lessThan( lived ).toVar();
+							If( age.lessThan( lived.add( select( kind.equal( SPRAY_KIND.MIST ), float( 0 ), float( SPRAY_DEPOSIT.window ) ) ) ), () => {
 
 								// the air: the wind near the surface, gusty, as it blows where and when the particle is born
 								const gust = sin( born.mul( 0.7 ).add( p0.x.mul( 0.05 ) ) ).mul( 0.25 ).add( 0.85 );
@@ -483,18 +498,24 @@ export class BreakerSpray {
 									const wander = select( dense, float( KIND.turb[ SPRAY_KIND.SPRAY ] ), float( 0 ) ).toVar();
 									const path = this.path( p0, v0, air, tau, gravity, wander, draw );
 									const bound = max( root.y, shoreWaves.waterAt ).add( 0.3 );
+									// where and when it landed, and whether into the water (not onto the sand)
+									const landP = vec3( 0 ).toVar(), landAge = float( 0 ).toVar(), wet = float( 0 ).toVar();
 									Loop( LAND.count, ( { i: n } ) => {
 
 										const a = float( n ).mul( LAND.step ).add( LAND.first ).toVar();
-										If( landed.equal( 0 ).and( a.lessThanEqual( age ) ), () => {
+										If( landed.equal( 0 ).and( a.lessThanEqual( min( age, lived ) ) ), () => {
 
 											const at = path( a );
 											If( at.p.y.lessThan( bound ).and( at.v.y.lessThan( 0 ) ), () => {
 
-												const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, born.add( a ) ) );
-												If( at.p.y.lessThan( max( water, shoreWaves.floorAt( at.p.xz ) ) ), () => {
+												const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, born.add( a ) ) ).toVar();
+												const ground = shoreWaves.floorAt( at.p.xz ).toVar();
+												If( at.p.y.lessThan( max( water, ground ) ), () => {
 
 													landed.assign( 1 );
+													landP.assign( at.p );
+													landAge.assign( a );
+													wet.assign( select( water.greaterThan( ground.add( 0.02 ) ), float( 1 ), float( 0 ) ) );
 
 												} );
 
@@ -503,13 +524,27 @@ export class BreakerSpray {
 										} );
 
 									} );
-									const at = path( age );
-									p.assign( at.p );
-									v.assign( at.v );
-									grown.assign( select( dense, radius.mul( exp( age.mul( KIND.grow[ SPRAY_KIND.SPRAY ] ) ) ), radius ) );
+									If( alive, () => {
+
+										const at = path( age );
+										p.assign( at.p );
+										v.assign( at.v );
+										grown.assign( select( dense, radius.mul( exp( age.mul( KIND.grow[ SPRAY_KIND.SPRAY ] ) ) ), radius ) );
+
+									} );
+									// the foam it left where it fell into the water, faded by the time since (tidewater's
+									// deposit: its drops' worth by kind; SPRAY_DEPOSIT)
+									const since = age.sub( landAge );
+									If( landed.greaterThan( 0 ).and( wet.greaterThan( 0 ) ).and( since.lessThan( SPRAY_DEPOSIT.window ) ), () => {
+
+										const drops = select( dense, float( KIND.deposit[ SPRAY_KIND.SPRAY ] ), select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.deposit[ SPRAY_KIND.LIGAMENT ] ), float( KIND.deposit[ SPRAY_KIND.DROPLET ] ) ) );
+										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
+										shoreWaves.depositAt( landP.xz, uint( amount ) );
+
+									} );
 
 								} );
-								If( landed.equal( 0 ), () => {
+								If( alive.and( landed.equal( 0 ) ), () => {
 
 									// ( the crest that made it, for the wave's shadow: its station and slot, + 1 ) + a draw
 									const tag = float( pair.add( 1 ) ).add( draw );

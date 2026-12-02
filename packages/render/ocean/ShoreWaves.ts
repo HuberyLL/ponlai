@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { Fn, If, texture, uniform, uv, float, int, vec2, vec3, vec4, dot, cross, normalize, length, sqrt, max, min, mix, smoothstep, exp, select, atan, fract, pow, abs, mx_noise_float } from 'three/tsl';
+import { Fn, If, texture, uniform, uv, float, int, uint, vec2, vec3, vec4, dot, cross, normalize, length, sqrt, max, min, mix, smoothstep, exp, select, atan, fract, pow, abs, clamp, mx_noise_float, storage, atomicAdd, atomicStore, instanceIndex } from 'three/tsl';
 import type { OceanFFT } from './OceanFFT.ts';
 import type { Shared } from '../shared.ts';
 import type { ShoreField } from '../RenderTypes.ts';
@@ -20,6 +20,7 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
+type U = THREE.Node<'uint'>;
 
 // The shore's waves: the white water at the rock and the surf on the beaches, as one field.
 
@@ -55,6 +56,12 @@ export const SURF_REACH = 40;
  * burst at the rock or a bore's roller; below it, foam the water carries (Water.ts reads the two
  * apart for SurfFoam.ts). The foam a bore sheds is held under it. */
 export const SHORE_FRESH = 0.6;
+/** The foam the breakers' spray leaves where it falls back into the water (tidewater's shore
+ * simulation's deposit): the grid's cell (m, tidewater's), the fixed point its counts are added in,
+ * the foam a drop's worth leaves (`gain`, tidewater's `depositGain`) and the time constant it fades
+ * with (`life`, s: tidewater's foam life in the surf zone); the spray counts the drops that fell
+ * within `window` (s) of now. */
+export const SPRAY_DEPOSIT = { cell: 0.5, scale: 1024, gain: 0.02, life: 2.6, window: 7.8 } as const;
 
 // A field's texels as a texture (filtered, no mips).
 function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
@@ -131,6 +138,11 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // the field a step of the clock ago (`previousSurfaceAt`): the water's motion vectors take its
 // vertices' previous heights from it (Water.ts). `texture` and `previous` swap their targets at
 // each bake; whoever samples them follows.
+//
+// On the beaches the bake adds the foam that the breakers' spray left where it fell back into the
+// water (BreakerSpray.ts, `SPRAY_DEPOSIT`), held under SHORE_FRESH as foam the water carries. It reads
+// the grid of drops that the breakers' pass clears and fills each frame, which is why the bake runs
+// after that pass.
 export class ShoreWaves {
 
 	readonly direction = uniform( new THREE.Vector2() );
@@ -153,6 +165,9 @@ export class ShoreWaves {
 	readonly surfaceAt: ( p: V2, time: F ) => THREE.Node<'vec4'>;
 	/** The surface field at the clock's previous bake (see the note above). */
 	readonly previousSurfaceAt: ( p: V2 ) => THREE.Node<'vec4'>;
+	/** The spray's deposit (`SPRAY_DEPOSIT`): its grid's cells over the shore field and the kernel
+	 * that clears it, which the breakers' pass dispatches before their spray (none without a coast). */
+	readonly deposit: { nx: number; nz: number; clear: THREE.ComputeNode } | null;
 	/** The island's shore distance field and the coast the surf reads (none: no surf), for the
 	 * breakers' stations (BreakerStations.ts). */
 	readonly shoreField: ShoreField;
@@ -174,6 +189,8 @@ export class ShoreWaves {
 	private lastReflection = - 1;
 	// whether the surface field waits for its bake (`update` sets it, `render` bakes it)
 	private due = false;
+	// the spray's deposit's counts, added to atomically (`depositAt`)
+	private depositCounts: THREE.StorageBufferNode<'uint'> | null = null;
 
 	// `shoreField`: the island's shore distance field (the island's world data `shore`), which `shore`
 	// holds as a texture; `floor`: the seabed's height over the shore field's bounds
@@ -354,6 +371,42 @@ export class ShoreWaves {
 			return vec4( h0.mul( env ), slope, foam );
 
 		} )();
+		// The spray's deposit (SPRAY_DEPOSIT): drops' worth per cell in fixed point, cleared each frame
+		// by the breakers' pass and added to by their spray; the bake reads it bilinearly from loads.
+		let depositFoam: ( ( p: V2 ) => F ) | null = null;
+		if ( coast ) {
+
+			const nx = Math.ceil( shoreField.nx * shoreField.cell / SPRAY_DEPOSIT.cell ), nz = Math.ceil( shoreField.nz * shoreField.cell / SPRAY_DEPOSIT.cell );
+			const count = nx * nz;
+			const buffer = new THREE.StorageBufferAttribute( new Uint32Array( count ), 1 );
+			const counts = this.depositCounts = storage( buffer, 'uint', count ).toAtomic();
+			const read = storage( buffer, 'uint', count ).toReadOnly();
+			const clear = Fn( () => {
+
+				If( instanceIndex.lessThan( uint( count ) ), () => {
+
+					atomicStore( counts.element( instanceIndex ), uint( 0 ) );
+
+				} );
+
+			} )().compute( count, [ 64 ] ).setName( 'Breakers.DepositClear' ) as THREE.ComputeNode;
+			this.deposit = { nx, nz, clear };
+			depositFoam = ( p ) => {
+
+				const c = toUV( p ).mul( vec2( nx, nz ) ).sub( 0.5 ).toVar();
+				const i0 = c.floor().toVar(), f = c.sub( i0 ).toVar();
+				const at = ( dx: number, dz: number ) => {
+
+					const ij = clamp( i0.add( vec2( dx, dz ) ), vec2( 0 ), vec2( nx - 1, nz - 1 ) );
+					return float( read.element( uint( ij.y ).mul( uint( nx ) ).add( uint( ij.x ) ) ) );
+
+				};
+				const drops = mix( mix( at( 0, 0 ), at( 1, 0 ), f.x ), mix( at( 0, 1 ), at( 1, 1 ), f.x ), f.y );
+				return drops.mul( SPRAY_DEPOSIT.gain / SPRAY_DEPOSIT.scale );
+
+			};
+
+		} else this.deposit = null;
 		const surface = ( p: V2 ) => Fn( () => {
 
 			const q = toUV( p ).toVar(), edge = min( q.div( shared.shoreXform.zw ), vec2( 1 ).sub( q ).div( shared.shoreXform.zw ) );
@@ -401,7 +454,11 @@ export class ShoreWaves {
 					surf.assign( surfAt( p, sd, field, this.boundary.sample( q ).level( float( 0 ) ) ) );
 
 				} );
-				out.assign( vec4( mix( out.xyz, surf.xyz, beach ), max( out.w.mul( float( 1 ).sub( beach ) ), surf.w.mul( beach ) ) ) );
+				const white = max( out.w.mul( float( 1 ).sub( beach ) ), surf.w.mul( beach ) ).toVar();
+				// the foam the breakers' spray left where it fell back, held under SHORE_FRESH as the
+				// bores' shed foam is: foam the water carries
+				if ( depositFoam ) white.assign( min( white.add( depositFoam( p ).mul( SHORE_FRESH ) ), max( white, SHORE_FRESH ) ) );
+				out.assign( vec4( mix( out.xyz, surf.xyz, beach ), white ) );
 
 			} );
 			return out;
@@ -475,6 +532,21 @@ export class ShoreWaves {
 		this.quad.render( this.renderer );
 		this.renderer.setRenderTarget( previousTarget );
 		this.due = false;
+
+	}
+
+	/** Adds `amount` (drops' worth in SPRAY_DEPOSIT's fixed point) to the spray's deposit at a world
+	 * xz p: a statement of a compute kernel (the breakers' spray). Outside the grid it is dropped. */
+	depositAt( p: V2, amount: U ): void {
+
+		if ( ! this.depositCounts || ! this.deposit ) return;
+		const counts = this.depositCounts, { nx, nz } = this.deposit;
+		const c = this.toUV( p ).mul( vec2( nx, nz ) ).floor().toVar();
+		If( c.x.greaterThanEqual( 0 ).and( c.y.greaterThanEqual( 0 ) ).and( c.x.lessThan( nx ) ).and( c.y.lessThan( nz ) ), () => {
+
+			atomicAdd( counts.element( uint( c.y ).mul( uint( nx ) ).add( uint( c.x ) ) ), amount ).toStack();
+
+		} );
 
 	}
 

@@ -57,6 +57,7 @@ export const KIND = {
 	turb: [ 0, 0.5, 0, 0.3 ], // turbulent wander (m/s^2, zero mean)
 	grow: [ 0, 0.22, 0, 0.3 ], // size growth (1/s)
 	dies: [ 1, 0, 1, 1 ], // killed when falling back into the water (mist skims over it)
+	deposit: [ 1, 0, 3, 4 ], // the foam left where it falls back into the water (drops' worth)
 	stretch: [ 1 / 40, 0, 1 / 40, 1 / 30 ], // motion blur (s of travel)
 	alpha: [ 0.55, 0.06, 0.8, 0.7 ],
 	fadeIn: [ 0.02, 0.2, 0.02, 0.03 ],
