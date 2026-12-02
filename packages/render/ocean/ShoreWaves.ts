@@ -450,9 +450,8 @@ export class ShoreWaves {
 	swashCoast( p: V3 ): THREE.Node<'vec4'> {
 
 		const boundary = this.boundary.sample( this.toUV( p.xz ) ).level( float( 0 ) ).toVar();
-		// (a point's place along the coast is its nearest shore point's, as the surf's on the water;
-		// the swell is read there too: the land's cells only copy the nearest water's, in steps that
-		// cut the sheet across)
+		// (a point's place along the coast is its nearest shore point's, as the surf's on the water,
+		// and the swell is read there too: the land's cells only copy the nearest water's)
 		const at = p.xz.sub( boundary.ba.div( max( length( boundary.ba ), 1e-5 ) ).mul( boundary.r ) ).toVar();
 		const field = this.surf.sample( this.toUV( at ) ).level( float( 0 ) );
 		return vec4( field.x, field.w.mul( length( field.yz ) ), at );
@@ -461,13 +460,13 @@ export class ShoreWaves {
 
 	/**
 	 * The swash on the beach's sand at p (world, m), from what it reads of the shore there
-	 * (`swashCoast`), where the sand rises at `slope` (rise over run): ( sheet, film, wet, foam ) of
-	 * Surf.ts `swash`, the lapping alone off the beaches. For the island's sand (BeachSand.ts), which
-	 * reads it in place of a fixed wet band at the water's edge.
+	 * (`swashCoast`), where the sand rises at `slope` (rise over run) and a pixel covers `footprint`
+	 * (m): ( sheet, film, wet, foam ) of Surf.ts `swash`, the lapping alone off the beaches. For the
+	 * island's sand (BeachSand.ts), which reads it in place of a fixed wet band at the water's edge.
 	 */
-	swashAt( coast: THREE.Node<'vec4'>, p: V3, slope: F ): THREE.Node<'vec4'> {
+	swashAt( coast: THREE.Node<'vec4'>, p: V3, slope: F, footprint: F ): THREE.Node<'vec4'> {
 
-		const { sheet, film, wet, foam } = swash( { h: p.y.sub( this.waterAt ), slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, clock: this.clock } );
+		const { sheet, film, wet, foam } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock } );
 		return vec4( sheet, film, wet, foam );
 
 	}

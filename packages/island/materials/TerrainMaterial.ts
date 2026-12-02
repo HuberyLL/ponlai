@@ -578,15 +578,19 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
 
 					const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
-					swash.assign( swashOf.at( swashCoast, p, slope ) );
+					swash.assign( swashOf.at( swashCoast, p, slope, footprint ) );
 
 				} );
 				const fq = mat2( 0.8, 0.6, - 0.6, 0.8 ).mul( p.xz ).mul( 3.1 ), fqx = mat2( 0.8, 0.6, - 0.6, 0.8 ).mul( dpx.xz ).mul( 3.1 ), fqy = mat2( 0.8, 0.6, - 0.6, 0.8 ).mul( dpy.xz ).mul( 3.1 );
 				const froth = texture( tex.heights, fq ).grad( fqx, fqy ).x;
+				// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
+				const wq = p.xz.mul( 0.45 ).add( vec2( shared.time.mul( 0.07 ), shared.time.mul( - 0.05 ) ) );
+				const Ws = texture( tex.normalsB, wq ).grad( dpx.xz.mul( 0.45 ), dpy.xz.mul( 0.45 ) );
 				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts)
 				const sand = beachSand( {
 					p, dpx, dpy, level: shared.waterLevel, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
 					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, froth,
+					sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
 				} );
 				// (the tilt in the surface's frame, as the floor's)
 				const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) ), b = t.cross( n0 );

@@ -62,12 +62,16 @@ Contents:
   run in as a low bore of white water that leaves foam fading behind it. The waves come in sets,
   differ from wave to wave and along each crest, and break first over the bars and later in the
   channels between them, so a set peels along the beach rather than closing out at once.
-- The bore runs up the sand as a thin sheet with a lobed edge and a line of foam riding it, slows
-  to its highest reach and drains back. The sand it covered stays glossy for a few seconds and dark
-  for longer, and a faint line of foam marks each wave's reach before it fades.
+- The bore runs up the sand as a thin sheet with a lobed, ragged edge, slows to its highest reach
+  and drains back. At its edge the sheet is a film between the grains, darkening the sand; it
+  deepens into a glossy sheet over the metre behind. The sand it covered stays glossy for a few
+  seconds and dark for longer.
+- The swash's foam is bubbles, not a band of white: a lip riding the edge, thickest at the front, in
+  patches with ragged ends, thinning into lace and strands as it spreads and drains. Each wave
+  leaves a broken line of foam at its reach that fades within seconds.
 - The surf's size follows the swell and the wind's sea state, and each beach's facing and shelter:
-  a beach that faces the swell has the biggest surf; a leeward beach only laps, a few centimetres
-  up the sand.
+  a beach that faces the swell has the biggest surf; a leeward beach only laps, keeping a band of
+  wet sand at the water.
 - The sand has no wet band of its own at the water: its wet edge is the swash's.
 
 ## The water

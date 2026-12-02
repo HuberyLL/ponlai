@@ -78,9 +78,9 @@ export default async function ( { renderer } ) {
 			return vec4( f.x, f.w.mul( length( f.yz ) ), p.xz.sub( b.ba.div( max( length( b.ba ), 1e-5 ) ).mul( b.r ) ) );
 
 		},
-		at: ( coast, p, slope ) => {
+		at: ( coast, p, slope, footprint ) => {
 
-			const s = swash( { h: p.y.sub( shared.waterLevel ), slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, clock } );
+			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock } );
 			return vec4( s.sheet, s.film, s.wet, s.foam );
 
 		},

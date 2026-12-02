@@ -23,7 +23,8 @@ import { UPWIND } from './Meadow.ts';
 // - the swash (render's ocean/Surf.ts `swash`, read through the shore's waves): the sheet of each
 //   wave's uprush and backwash, the sand it leaves wet, glossy as it has just drained (`rough`:
 //   0.42 to 0.16 under the film, as tidewater's beach) and darker as long as the water stays in it,
-//   and the foam riding the uprush's edge and left at its reach. It is the only wet edge at the
+//   the sheet's water smoothing the sand's relief under ripples of its own as it deepens, and the
+//   lace of foam riding the uprush's edge and left at its reach. It is the only wet edge at the
 //   water: the sand has no fixed wet band of its own, so a calm beach shows the sea's lapping alone;
 // - the damp sand below the berm, darkened as wet ground is (Wetness.ts `wetAlbedo`, Lekner and
 //   Dorf) in drying patches;
@@ -47,8 +48,8 @@ type V4 = THREE.Node<'vec4'>;
 /** The beaches' swash (render's ocean/ShoreWaves.ts `swashCoast` and `swashAt`): `coast`, what it
  * reads of the shore at a point, read per vertex (the ground's fragments sample all the textures a
  * stage may); `at`, the swash from it at a point of the sand where it rises at `slope` (rise over
- * run): ( sheet, film, wet, foam ). */
-export interface Swash { coast: ( p: V3 ) => V4; at: ( coast: V4, p: V3, slope: F ) => V4 }
+ * run) and a pixel covers `footprint` (m): ( sheet, film, wet, foam ). */
+export interface Swash { coast: ( p: V3 ) => V4; at: ( coast: V4, p: V3, slope: F, footprint: F ) => V4 }
 
 /** The beach's dry sand against the floor's sand (see the header), and the depth (m) by which it
  * is the floor's under the water. */
@@ -72,8 +73,8 @@ const SAND = {
 	// the swash marks' spacing and the heights they lie between (m above the water)
 	swash: { spacing: 0.13, lines: [ 0.15, 0.3, 0.9, 0.6 ] },
 	// the swash's foam: its albedo (linear, as the water's foam is drawn on sand) and roughness, and
-	// the cover of its bubble pattern from sparse to full
-	foam: { albedo: 0.62, rough: 0.75, cover: [ 0.75, 0.35 ] },
+	// how much of it the fine froth leaves where the froth is thinnest
+	foam: { albedo: 0.62, rough: 0.75, froth: 0.45 },
 	// the wrack line (m above the water, its rise and fall), its colour (linear: dried weed)
 	wrack: { band: [ 0.86, 0.92, 1.0, 0.94 ], colour: [ 0.05, 0.036, 0.02 ] },
 	// wind ripples: spacing (m), the height they start on (m), their colour and relief
@@ -101,11 +102,13 @@ export interface SandInput {
 	swash: V4;
 	/** A fine bubble pattern for its foam, 0 to 1 (a few centimetres). */
 	froth: F;
+	/** The slope of the ripples on the swash's sheet, in world xz. */
+	sheetRipple: V2;
 }
 
 /** The beach's sand at a point: its albedo, roughness, the tilt of its normal in world xz (the
  * normal is ( x, 1, y ) on level ground) and how wet it is in the air (0 dry to 1 under a film). */
-export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, froth }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
+export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, froth, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
 	const air = clean.mul( vec3( ...SAND_WARM ) ).mul( SAND_TONE ).toVar();
@@ -147,9 +150,9 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 		.mul( smoothstep( S.lines[ 0 ], S.lines[ 1 ], h ) ).mul( smoothstep( S.lines[ 2 ], S.lines[ 3 ], h ) )
 		.mul( smoothstep( 0.45, 0.65, fine.add( broad.sub( 0.5 ).mul( 0.4 ) ) ) ).mul( float( 1 ).sub( smoothstep( 0.08, 0.2, width ) ) );
 	albedo.mulAssign( float( 1 ).sub( mark.mul( 0.25 ) ) );
-	// the swash's foam: bubbles thinning as it fades
+	// the swash's foam, its strands of bubbles finer still where the froth thins them
 	const F0 = SAND.foam;
-	const foam = swash.w.mul( smoothstep( mix( float( F0.cover[ 0 ] ), float( F0.cover[ 1 ] ), swash.w ), float( 1 ), froth.add( 0.15 ) ) ).toVar();
+	const foam = swash.w.mul( mix( float( F0.froth ), float( 1 ), froth ) ).toVar();
 	albedo.assign( mix( albedo, vec3( F0.albedo ), foam ) );
 
 	// under the water the sand as it is under water, turning into the floor's by SAND_DEEP: the wet
@@ -158,7 +161,9 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 	albedo.assign( mix( albedo, mix( air, clean, smoothstep( 0, SAND_DEEP, h.negate() ) ), under ) );
 	const wetRough = mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet );
 	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( SAND.rough.under ), under );
-	const tilt = grain.sub( windSlope ).mul( float( 1 ).sub( film.mul( 0.6 ) ) );
+	// (the sheet's water smooths the sand's relief and ripples as it deepens, so only its thin edge
+	// is a flat mirror; the drained film keeps the grains' glints)
+	const tilt = grain.sub( windSlope ).mul( float( 1 ).sub( swash.x.mul( 0.6 ) ) ).add( sheetRipple.mul( swash.x ) );
 	return { albedo, rough, tilt, wet: wet.mul( float( 1 ).sub( under ) ) };
 
 }
