@@ -48,8 +48,8 @@ const QUARTER = 4;
 // The reflected surface's texel (m): a 96 m field over 512 texels, whatever the shore field's
 // extent, so the contact strip along the rock stays as sharp on any land.
 const TEXEL = 96 / 512;
-// How far off a beach (m) the surf is evaluated, fading out over its last quarter.
-const SURF_REACH = 40;
+/** How far off a beach (m) the surf is evaluated, fading out over its last quarter. */
+export const SURF_REACH = 40;
 /** The cover of the shore's foam (its surface field's A) above which it is fresh white water, a
  * burst at the rock or a bore's roller; below it, foam the water carries (Water.ts reads the two
  * apart for SurfFoam.ts). The foam a bore sheds is held under it. */
@@ -150,12 +150,18 @@ export class ShoreWaves {
 	readonly surfaceAt: ( p: V2, time: F ) => THREE.Node<'vec4'>;
 	/** The surface field at the clock's previous bake (see the note above). */
 	readonly previousSurfaceAt: ( p: V2 ) => THREE.Node<'vec4'>;
-	private readonly shoreField: ShoreField;
-	private readonly coast: SurfCoast | undefined;
+	/** The island's shore distance field and the coast the surf reads (none: no surf), for the
+	 * breakers' stations (BreakerStations.ts). */
+	readonly shoreField: ShoreField;
+	readonly coast: SurfCoast | undefined;
+	/** The surf's clock (Surf.ts), a world xz to the shore fields' uv, the still water's level, the
+	 * floor's height and the shore's distance (m, positive in the water) at a world xz. */
+	readonly clock: SurfClock;
+	readonly toUV: ( p: V2 ) => V2;
+	readonly waterAt: Shared[ 'waterLevel' ];
+	readonly floorAt: ( p: V2 ) => F;
+	readonly distanceAt: ( p: V2 ) => F;
 	private readonly waterLevel: number;
-	private readonly clock: SurfClock;
-	private readonly toUV: ( p: V2 ) => V2;
-	private readonly waterAt: Shared[ 'waterLevel' ];
 	private revision = - 1;
 	private renderer: THREE.WebGPURenderer;
 	// the surface field's targets: [ current, previous ] (one under MSAA)
@@ -189,6 +195,8 @@ export class ShoreWaves {
 		this.toUV = toUV;
 		this.waterAt = shared.waterLevel;
 		const floorAt = ( p: V2 ) => texture( floor, toUV( p ) ).level( float( 0 ) ).r;
+		this.floorAt = floorAt;
+		this.distanceAt = ( p: V2 ) => texture( shore, toUV( p ) ).level( float( 0 ) ).r;
 		// The white water at a distance sd from the wall, from the incident wave's height and rise there
 		// ( h, dh/dt ), the wall's confidence and facing against the swell (1 square on, 0 along it),
 		// the contact point and the scene's clock (see the note above).

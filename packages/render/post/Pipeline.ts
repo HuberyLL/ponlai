@@ -43,6 +43,7 @@ import { restEpoch, restKey } from './TemporalRest.ts';
 import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
+import type { Breakers } from '../ocean/Breakers.ts';
 import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
@@ -809,6 +810,8 @@ export class Pipeline {
 
 	/** The wave maps and the caustics (ocean/WaveMaps.ts), baked by their pass while they are set. */
 	waveMaps: WaveMaps | null = null;
+	/** The beaches' breakers (ocean/Breakers.ts), whose crests their pass finds while they are set. */
+	breakers: Breakers | null = null;
 
 	// the displacement field as its pass leaves it, and the previous frame's (null without one)
 	displacement: { field: ResourceHandle; previous: ResourceHandle | null } | null = null;

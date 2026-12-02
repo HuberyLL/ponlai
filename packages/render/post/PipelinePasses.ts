@@ -16,6 +16,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 import { displacementField } from '../vegetation/Displacement.ts';
 import { declareExtraPasses } from './ExtraPass.ts';
 import { waveMapsPass } from '../ocean/WaveMaps.ts';
+import { breakersPass } from '../ocean/Breakers.ts';
 import { localLightsPass } from '../lighting/LocalLights.ts';
 import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 
@@ -78,6 +79,9 @@ export function declarePasses( p: Pipeline ): void {
 	declareExtraPasses( g, p.extraPasses );
 	// the wave maps and the caustics, which the materials lit under the water read
 	waveMapsPass( g, () => p.waveMaps );
+	// the breakers' crests along the beaches, which the water and the breakers' lips and spray read
+	// (ocean/Breakers.ts)
+	breakersPass( g, () => p.breakers );
 	// the local lights' clusters, which every lit material of the scene passes reads
 	// (lighting/LocalLights.ts)
 	localLightsPass( g );

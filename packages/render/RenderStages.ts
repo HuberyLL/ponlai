@@ -56,6 +56,7 @@ import { WaveMaps } from './ocean/WaveMaps.ts';
 import { SeaDetail } from './ocean/SeaDetail.ts';
 import { keyChroma, Water } from './ocean/Water.ts';
 import { StormSea } from './ocean/StormSea.ts';
+import { Breakers } from './ocean/Breakers.ts';
 import { setSharpening } from './post/FSR.ts';
 import { Pipeline } from './post/Pipeline.ts';
 import { postOptionsFromURL } from './post/PostOptions.ts';
@@ -241,6 +242,8 @@ export interface RenderParts extends RenderHost {
 	applySkyFill: () => void;
 	/** the sea's surface, made once the island's data exists (`createWater`) */
 	water?: Water;
+	/** the beaches' breakers, made with the water */
+	breakers?: Breakers;
 	fft: OceanFFT;
 	waveMaps: WaveMaps;
 	seaDetail: SeaDetail;
@@ -1003,6 +1006,11 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
 	waterScene.add( render.water.mesh );
+	// the beaches' breakers, along the coast the shore's fields give
+	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves } );
+	render.breakers = breakers;
+	pipeline.breakers = breakers;
+	if ( breakers.debug ) waterScene.add( breakers.debug );
 	( AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene ).add( stormSea.spray.mesh );
 
 }
@@ -1028,13 +1036,13 @@ export function bakeWithHaze( render: RenderParts ) {
 /** Returns the warm-up of every pipeline the frame draws with, which the entry awaits. */
 export function awaitWarmUp( render: RenderParts ) {
 
-	const { stormSea } = render;
+	const { stormSea, breakers, pipeline } = render;
 	const { overlayLatents, warming, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	return Promise.all( [ warming, hazeShadowCompiled, stormSea.registerLatent( overlayLatents ) ] );
+	return Promise.all( [ warming, hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), breakers?.registerLatent( pipeline.graph ) ] );
 
 }
 
