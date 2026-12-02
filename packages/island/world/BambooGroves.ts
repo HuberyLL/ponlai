@@ -78,6 +78,28 @@ export function loadBambooLook( option: string | null ): void {
 
 }
 
+// Whether the land holds its plants (`setPlants`).
+let plants = true;
+
+/** Whether the land holds its plants: `plants=off` (a debug option, for the tools that measure the
+ * land's own light: tools/island/meadow-light.mjs) leaves it without its groves (no culm, no
+ * canopy, no grove floor, so the meadow is whole; the ambient light's probes, AmbientProbes.ts, see
+ * no medium) and without the yunpeng (YunpengSites.ts). Set before anything plants or bakes from
+ * the groves: on the app's main thread once at load, and by each chunk's job in the world's workers
+ * (Chunks.ts `buildChunk`), which names it. */
+export function setPlants( on: boolean ): void {
+
+	plants = on;
+
+}
+
+/** Whether the land holds its plants (`setPlants`). */
+export function plantsOn(): boolean {
+
+	return plants;
+
+}
+
 /** A culm's place and build: its foot, height (m), foot radius (m), age (0 new to 1 old), the
  * level way it leans ( outX, outZ ), its lean (rad) and bow (m), the groves' density at its foot
  * and the seed of its form and its leaves' colour. */
@@ -120,6 +142,7 @@ function levelFor( share: number ): number {
 /** The groves' density at ( x, z ): 1 inside a grove, 0 on the open meadow, the edge between. */
 export function groveAt( x: number, z: number ): number {
 
+	if ( ! plants ) return 0;
 	const t = levelFor( 1 - GROVES.cover );
 	return smoothstep( t - GROVES.edge, t + GROVES.edge, groveNoise( x, z ) );
 
@@ -153,6 +176,7 @@ function frayNoise( x: number, z: number ): number {
  * `groveAt` is. */
 export function litterAt( x: number, z: number ): number {
 
+	if ( ! plants ) return 0;
 	const L = GROVES.litter, t = levelFor( 1 - GROVES.cover );
 	const v = groveNoise( x, z ) - t;
 	if ( v < L.gate[ 0 ] - L.fray ) return 0;
@@ -165,6 +189,7 @@ export function litterAt( x: number, z: number ): number {
  * over into the sparser grass under the culms gradually). */
 export function grassOnLitter( x: number, z: number ): boolean {
 
+	if ( ! plants ) return true;
 	const L = GROVES.litter, t = levelFor( 1 - GROVES.cover );
 	const v = groveNoise( x, z ) - t;
 	if ( v < L.thin[ 0 ] - L.fray ) return true;
@@ -203,6 +228,7 @@ const inBox = ( b: Bounds, x: number, z: number ) => x >= b.x0 && x < b.x1 && z 
  * gives. */
 export function culmAt( i: number, j: number, stands: ( x: number, z: number ) => boolean, groundAt: ( x: number, z: number ) => number ): CulmSite | null {
 
+	if ( ! plants ) return null;
 	const P = GROVES, cell = P.cell;
 	const rng = mulberry32( ( hash3i( i, j, 4517 ) * 4294967296 ) >>> 0 );
 	// the foot within the cell's middle, so two culms stand at least a third of a cell apart

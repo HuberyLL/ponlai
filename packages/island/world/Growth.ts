@@ -202,14 +202,16 @@ export class Growth<M = unknown> {
 	private afterStep = 0;
 	private readonly seed: number;
 	private readonly cache: boolean;
+	private readonly plants: boolean;
 	/** the shoal under the next piece */
 	readonly rise: SeabedRise;
 	private sceneTime = - 1;
 
-	constructor( private readonly page: GrowthPage<M>, loaded: LoadedWorld, { seed, cache }: { seed: number; cache: boolean } ) {
+	constructor( private readonly page: GrowthPage<M>, loaded: LoadedWorld, { seed, cache, plants }: { seed: number; cache: boolean; plants: boolean } ) {
 
 		this.seed = seed;
 		this.cache = cache;
+		this.plants = plants;
 		this.shown = { version: loaded.version, data: loaded.data, land: LandLattice.fromBytes( loaded.data.land ) };
 		this.state.step = loaded.version.step;
 		this.rise = new SeabedRise( page.world.seabed, page.fields, page.refractedSun, page.renderer, () => page.onRise?.() );
@@ -341,7 +343,7 @@ export class Growth<M = unknown> {
 		// eslint-disable-next-line ponlai/scene-clock -- the generation's time, logged
 		const t = performance.now();
 		const clock = ( ms: number ) => this.charge( ms, 'generate' );
-		generateVersion( { worldSeed: this.seed, step }, { cache: this.cache, threads: 2, from: this.shown.version, clock } ).then( ( g ) => {
+		generateVersion( { worldSeed: this.seed, step, plants: this.plants }, { cache: this.cache, threads: 2, from: this.shown.version, clock } ).then( ( g ) => {
 
 			// eslint-disable-next-line ponlai/scene-clock -- the generation's time, logged
 			this.times.generate = Math.round( performance.now() - t );

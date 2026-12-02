@@ -32,7 +32,7 @@ import { buildWorldMeshes } from './world/World.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
 import { Growth, type GrowthGame } from './world/Growth.ts';
-import { worldProgress, landFraming, worldCacheOn } from './world/WorldStart.ts';
+import { worldProgress, landFraming, worldCacheOn, plantsOn } from './world/WorldStart.ts';
 import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { windArrowGeometry, buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
@@ -41,7 +41,7 @@ import { landBounds, islandSurfaceHeight } from './world/WorldShapes.ts';
 import { GROWTH, LandLattice } from './world/IslandGrowth.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
-import { loadBambooLook } from './world/BambooGroves.ts';
+import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
@@ -245,9 +245,11 @@ export function bakeIslandGround( render: RenderParts ) {
 
 	const { renderer } = render;
 
-	// the bamboo's groves (`bamboo=cover,height` loads another look of them), which the ground's
-	// floor follows (the textures' grove field) and the meadow thins under and the bamboo stands in
+	// the bamboo's groves (`bamboo=cover,height` loads another look of them; `plants=off`, none),
+	// which the ground's floor follows (the textures' grove field) and the meadow thins under and the
+	// bamboo stands in
 	loadBambooLook( params.get( 'bamboo' ) );
+	setPlants( plantsOn );
 	return bakeGroundTextures( renderer );
 
 }
@@ -575,7 +577,7 @@ export function createGrowth( render: RenderParts, island: IslandParts, { landOp
 
 		},
 		onRise: () => islandEvent( 'approach' ),
-	}, worldCache, { seed: landOptions.worldSeed, cache: worldCacheOn } );
+	}, worldCache, { seed: landOptions.worldSeed, cache: worldCacheOn, plants: plantsOn } );
 	island.growth = growth;
 	// `approach=<0..1>`: the shoal under the next piece put on that progress at once (Growth.ts
 	// `approachNow`); the loading screen stays up until it is written, so a paused load is reproducible.

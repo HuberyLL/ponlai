@@ -14,7 +14,7 @@
 // the entry gives the pieces a resumed game's land has grown (`pieces`), which the land starts
 // with unless the `grow` option says.
 //
-// Its options (`seed`, `grow`, `worldCache`) are the app's settings (packages/render/Settings.ts).
+// Its options (`seed`, `grow`, `worldCache`, `plants`) are the app's settings (packages/render/Settings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`) and
 // mounts the world's readiness for the capture tool (WorldBoot.ts).
@@ -57,6 +57,9 @@ export const worldProgress = { text: '', show: null as ( ( text: string ) => voi
 /** Whether the world's chunks come from and go to the cache (`worldCache=off`: never). */
 export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v === 'off' || v === '0' );
 
+/** Whether the land holds its plants (`plants=off`, debug pages: none; BambooGroves.ts `setPlants`). */
+export const plantsOn = ! ( ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) && params.get( 'plants' ) === 'off' );
+
 /** Starts the world's generation, once, as the app's modules load: `pieces` is the land's step
  * when the `grow` option does not give one (the pieces a resumed game's save grew; 0 the starting
  * island), `webgpu` whether the browser has it. Returns the land's options and the job main.ts
@@ -64,7 +67,7 @@ export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v ===
 export function startWorld( start: { pieces: number; webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const landOptions: LandOptions = { worldSeed: intParam( 'seed', 1 ), step: THREE.MathUtils.clamp( params.has( 'grow' ) ? intParam( 'grow', 0 ) : start.pieces, 0, GROWTH.maxSteps ) };
-	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( landOptions, {
+	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
 		progress: ( done, total ) => {

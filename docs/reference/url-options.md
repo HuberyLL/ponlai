@@ -58,6 +58,13 @@ Contents:
   meadow's thinning under the groves, follow it. The canopy's shadowing baked into the world's
   chunks (their sky visibility) and the ambient light's probes
   (packages/island/world/AmbientProbes.ts) keep the default groves.
+- `plants=off` (debug pages) loads the land without its plants, for the tools that measure the
+  land's own light (`tools/island/meadow-light.mjs`, key:ambient): no bamboo groves (no culm, no
+  canopy, no grove floor, so the meadow grows whole) and no yunpeng
+  (packages/island/world/BambooGroves.ts `setPlants`). Unlike `bamboo=`, it also reaches what the
+  world's chunks bake: the ambient light's probes see no groves, and neither does the canopy's
+  shadowing under `flags=canopyShadow`. The meadow's blades are no occluder in either bake, so
+  `flags=bareGround` with it leaves the land alone. Without it, nothing changes.
 - Growing in place (packages/island/world/Growth.ts): the Grow control (the GUI's Island folder) or
   `await __PONLAI__.growth.grow()` generates the next piece in the background and swaps it in. The
   promise resolves once the frames after the swap are done. From then on, the page keeps the next
@@ -827,6 +834,7 @@ the two equal).
 | `grow` | a whole number from 0 | the save's pieces in the game, 0 under `review` | island | growth steps after the starting island (up to `GROWTH.maxSteps`) |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
+| `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
 | `approach` | a number, 0 to 1 | 0 | island | the progress toward the next piece, its shoal put on at once |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |

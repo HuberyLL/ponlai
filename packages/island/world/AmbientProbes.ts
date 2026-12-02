@@ -89,7 +89,7 @@
 //   through, no attenuation).
 
 import { CULM, LEAF_MEAN, MOTTLE } from './BambooColours.ts';
-import { GROVES, culmAt, groveAt } from './BambooGroves.ts';
+import { GROVES, culmAt, groveAt, plantsOn } from './BambooGroves.ts';
 import { islandSurfaceHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_TOP, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, smoothstep, bodyReflectance, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
@@ -292,7 +292,8 @@ class Tracer {
 		const mn = this.mn = Math.ceil( ( box.x1 - box.x0 + 2 * mpad ) / MEDIUM_CELL ) + 1;
 		this.ground = new Float32Array( mn * mn ); this.mediumTop = new Float32Array( mn * mn ).fill( - Infinity );
 		this.crown = new Float32Array( mn * mn ); this.culms = new Float32Array( mn * mn ); this.leaves = new Float32Array( mn * mn );
-		const P = GROVES, outside = ( x: number, z: number ) => scene.fp.dist( x, z ) > - P.inset;
+		// (none on a land without its plants: BambooGroves.ts `setPlants`)
+		const P = GROVES, outside = ( x: number, z: number ) => ! plantsOn() || scene.fp.dist( x, z ) > - P.inset;
 		const crowns = this.plantCrowns( outside );
 		for ( let k = 0; k < mn; k ++ ) for ( let i = 0; i < mn; i ++ ) {
 
