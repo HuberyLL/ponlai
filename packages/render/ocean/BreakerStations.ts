@@ -15,9 +15,12 @@ import { sampleShore, type SurfCoast } from './ShoreWaveField.ts';
 // lie along every beach of the coast long enough to carry a breaker, found from the land's fields
 // alone: the waterline is the shore's distance field's zero contour (marching squares over its
 // texels), the beaches the stretches of it where the coast field's beach share passes
-// STATION.beach, and a stretch shorter than STATION.shortest is left out. Each stretch is
-// resampled evenly, smoothed (the transects must not follow every wiggle of the waterline) and
-// resampled at the spacing, with the normal toward the sea. So the stations' count goes with the
+// STATION.beach, and a stretch shorter than STATION.shortest is left out. A waterline that closes
+// on itself (an island's, an islet's) is split into stretches around the loop, so a beach that
+// crosses the point its walk began at stays whole; a loop that is beach all round is one closed
+// stretch, whose last station neighbours its first. Each stretch is resampled evenly, smoothed
+// (the transects must not follow every wiggle of the waterline) and resampled at the spacing, with
+// the normal toward the sea. So the stations' count goes with the
 // beaches' length, and the table is a function of the land: the same world builds the same
 // stations, and a new world reloads the page (the table's size is fixed for a load). The swell
 // does not enter it: where a beach lies in the island's lee its waves arrive small, and its
@@ -30,14 +33,17 @@ import { sampleShore, type SurfCoast } from './ShoreWaveField.ts';
 export const STATION = { spacing: 0.6, beach: 0.5, shortest: 12, step: 0.5, smoothing: 30 } as const;
 
 /** The stations: `data` per station ( x, z, the normal's x and z toward the sea ); `runs` each
- * stretch's first station and count (the lip spans neighbours within a stretch only). */
-export interface BreakerStations { data: Float32Array; count: number; runs: [ number, number ][]; spacing: number; length: number }
+ * stretch's first station, count and whether it closes on itself (the lip spans neighbours within
+ * a stretch only, and the last and the first of a closed one). */
+export interface BreakerStations { data: Float32Array; count: number; runs: [ number, number, boolean ][]; spacing: number; length: number }
 
 type Point = [ number, number ];
+interface Line { points: Point[]; closed: boolean }
 
 // The shore's zero contour, as polylines through its texels' centres (marching squares), each
-// edge's crossing interpolated linearly. Saddles are split by the cell's mean.
-function waterline( shore: ShoreField ): Point[][] {
+// edge's crossing interpolated linearly, and whether each closes on itself. Saddles are split by
+// the cell's mean.
+function waterline( shore: ShoreField ): Line[] {
 
 	const { nx, nz, data, x0, z0, cell } = shore;
 	const at = ( i: number, j: number ) => data[ j * nx + i ];
@@ -78,7 +84,7 @@ function waterline( shore: ShoreField ): Point[][] {
 
 	}
 	// walk each chain from an end (or anywhere on a loop), in the order the crossings were found
-	const seen = new Set<number>(), lines: Point[][] = [];
+	const seen = new Set<number>(), lines: Line[] = [];
 	const keys = [ ...links.keys() ].sort( ( a, b ) => a - b );
 	const walk = ( start: number ) => {
 
@@ -93,7 +99,9 @@ function waterline( shore: ShoreField ): Point[][] {
 			current = next ?? - 1;
 
 		}
-		if ( line.length > 1 ) lines.push( line );
+		// (a loop's last crossing links back to its first)
+		const closed = line.length > 2 && ( links.get( previous ) ?? [] ).includes( start );
+		if ( line.length > 1 ) lines.push( { points: line, closed } );
 
 	};
 	for ( const k of keys ) if ( ! seen.has( k ) && links.get( k )!.length === 1 ) walk( k );
@@ -128,15 +136,30 @@ function resample( line: Point[], step: number ): Point[] {
 
 const lengthOf = ( line: Point[] ) => line.reduce( ( sum, p, k ) => k ? sum + Math.hypot( p[ 0 ] - line[ k - 1 ][ 0 ], p[ 1 ] - line[ k - 1 ][ 1 ] ) : 0, 0 );
 
+// A loop resampled evenly around it, the closing segment included, at the step nearest `step` (m)
+// that divides its length.
+function resampleLoop( loop: Point[], step: number ): Point[] {
+
+	const closed = [ ...loop, loop[ 0 ] ], length = lengthOf( closed );
+	const count = Math.max( Math.round( length / step ), 1 );
+	return resample( closed, length / count * ( 1 - 1e-9 ) ).slice( 0, count );
+
+}
+
 /** The breakers' stations along every beach of the coast (see the note at the top). */
 export function breakerStations( shore: ShoreField, coast: SurfCoast ): BreakerStations {
 
-	const out: number[] = [], runs: [ number, number ][] = [];
+	const out: number[] = [], runs: [ number, number, boolean ][] = [];
 	let total = 0;
 	for ( const line of waterline( shore ) ) {
 
-		// the stretches of beach along it
-		const even = resample( line, STATION.step );
+		// the stretches of beach along it; around a loop, from a point off the beach, so that no
+		// beach is cut where the walk began (none: the loop is one closed stretch)
+		let even = line.closed ? resampleLoop( line.points, STATION.step ) : resample( line.points, STATION.step );
+		const isBeach = even.map( ( p ) => sampleShore( coast.beach, p[ 0 ], p[ 1 ] ) >= STATION.beach );
+		const off = isBeach.indexOf( false );
+		const ring = line.closed && off < 0;
+		if ( line.closed && off > 0 ) even = [ ...even.slice( off ), ...even.slice( 0, off ) ];
 		let run: Point[] = [];
 		const stretches: Point[][] = [];
 		for ( const p of even ) {
@@ -149,20 +172,24 @@ export function breakerStations( shore: ShoreField, coast: SurfCoast ): BreakerS
 		for ( const stretch of stretches ) {
 
 			if ( lengthOf( stretch ) < STATION.shortest ) continue;
-			// smoothed, its ends held (tidewater's [ 1, 2, 1 ] passes)
+			// smoothed, its ends held (tidewater's [ 1, 2, 1 ] passes; a ring's neighbours wrap)
+			const n = stretch.length;
+			const near = ( k: number ) => ring ? ( k + n ) % n : Math.min( Math.max( k, 0 ), n - 1 );
 			let smooth = stretch;
 			for ( let pass = 0; pass < STATION.smoothing; pass ++ ) {
 
-				smooth = smooth.map( ( p, k ) => k === 0 || k === smooth.length - 1 ? p
-					: [ ( smooth[ k - 1 ][ 0 ] + 2 * p[ 0 ] + smooth[ k + 1 ][ 0 ] ) / 4, ( smooth[ k - 1 ][ 1 ] + 2 * p[ 1 ] + smooth[ k + 1 ][ 1 ] ) / 4 ] );
+				smooth = smooth.map( ( p, k ) => ! ring && ( k === 0 || k === n - 1 ) ? p
+					: [ ( smooth[ near( k - 1 ) ][ 0 ] + 2 * p[ 0 ] + smooth[ near( k + 1 ) ][ 0 ] ) / 4, ( smooth[ near( k - 1 ) ][ 1 ] + 2 * p[ 1 ] + smooth[ near( k + 1 ) ][ 1 ] ) / 4 ] );
 
 			}
-			const points = resample( smooth, STATION.spacing );
-			if ( points.length < 2 ) continue;
+			const points = ring ? resampleLoop( smooth, STATION.spacing ) : resample( smooth, STATION.spacing );
+			if ( points.length < ( ring ? 3 : 2 ) ) continue;
+			const m = points.length;
+			const around = ( k: number ) => ring ? ( k + m ) % m : Math.min( Math.max( k, 0 ), m - 1 );
 			// the normals, toward the sea: the side the shore's distance grows on, taken over the stretch
 			const normals = points.map( ( _, k ) => {
 
-				const a = points[ Math.max( k - 1, 0 ) ], b = points[ Math.min( k + 1, points.length - 1 ) ];
+				const a = points[ around( k - 1 ) ], b = points[ around( k + 1 ) ];
 				const tx = b[ 0 ] - a[ 0 ], tz = b[ 1 ] - a[ 1 ], l = Math.hypot( tx, tz ) || 1;
 				return [ - tz / l, tx / l ];
 
@@ -175,9 +202,9 @@ export function breakerStations( shore: ShoreField, coast: SurfCoast ): BreakerS
 
 			}
 			const sign = seaward < 0 ? - 1 : 1;
-			runs.push( [ out.length / 4, points.length ] );
+			runs.push( [ out.length / 4, points.length, ring ] );
 			for ( let k = 0; k < points.length; k ++ ) out.push( points[ k ][ 0 ], points[ k ][ 1 ], normals[ k ][ 0 ] * sign, normals[ k ][ 1 ] * sign );
-			total += ( points.length - 1 ) * STATION.spacing;
+			total += ring ? lengthOf( [ ...points, points[ 0 ] ] ) : ( points.length - 1 ) * STATION.spacing;
 
 		}
 

@@ -357,10 +357,15 @@ export class Breakers {
 	private lipMesh(): THREE.Mesh {
 
 		const NS = this.stations.count, NV = LIP.vertices;
-		// per vertex: ( this end's station, the other end's, the slot, v: the place across the strip,
-		// - 1 and - 0.45 on the back of the crest, 0 to 1 along the curtain )
+		// per vertex: ( this end's station, the other end's, the slot + 2 x the stations its place
+		// along the crest lies past its own, v: the place across the strip, - 1 and - 0.45 on the
+		// back of the crest, 0 to 1 along the curtain )
 		const sheet: number[] = [], index: number[] = [];
-		for ( const [ first, count ] of this.stations.runs ) for ( let seg = first; seg < first + count - 1; seg ++ ) {
+		// (a closed stretch's last segment joins its last station to its first, whose place there
+		// lies a stretch's count past its own, so that the place runs on across it)
+		const segments = this.stations.runs.flatMap( ( [ first, count, closed ] ) => Array.from( { length: closed ? count : count - 1 },
+			( _, k ) => k === count - 1 ? [ first + k, first, count ] : [ first + k, first + k + 1, 0 ] ) );
+		for ( const [ seg, next, past ] of segments ) {
 
 			for ( let slot = 0; slot < 2; slot ++ ) {
 
@@ -368,7 +373,7 @@ export class Breakers {
 				for ( let side = 0; side < 2; side ++ ) for ( let k = 0; k < NV; k ++ ) {
 
 					const v = k === 0 ? - 1 : k === 1 ? - 0.45 : ( k - 2 ) / ( NV - 3 );
-					sheet.push( seg + side, seg + 1 - side, slot, v );
+					sheet.push( side ? next : seg, side ? seg : next, slot + ( side ? 2 * past : 0 ), v );
 
 				}
 				for ( let k = 0; k < NV - 1; k ++ ) {
@@ -413,11 +418,11 @@ export class Breakers {
 		// The curtain at this vertex from a crest table: where it lies, whether it is drawn, and what
 		// the shading reads of it.
 		const id = attribute( 'sheet', 'vec4' );
-		const v = id.w;
+		const v = id.w, slot = id.z.mod( 2 ), past = floor( id.z.mul( 0.5 ) );
 		const curtain = ( table: typeof crest ) => {
 
-			const e = uint( id.x ).mul( 6 ).add( uint( id.z ).mul( 3 ) ).toVar();
-			const eo = uint( id.y ).mul( 6 ).add( uint( id.z ).mul( 3 ) ).toVar();
+			const e = uint( id.x ).mul( 6 ).add( uint( slot ).mul( 3 ) ).toVar();
+			const eo = uint( id.y ).mul( 6 ).add( uint( slot ).mul( 3 ) ).toVar();
 			const c0 = table.element( e ).toVar(), c1 = table.element( e.add( 1 ) ).toVar(), c2 = table.element( e.add( 2 ) ).toVar();
 			const mOther = table.element( eo.add( 2 ) ).w, bOther = table.element( eo ).w;
 			// both ends hold the same wave, and it has not yet broken into a bore
@@ -443,7 +448,7 @@ export class Breakers {
 			// the curtain's upper side
 			const slope = Yi.mul( 2 ).mul( xl ).div( Xi.mul( Xi ) );
 			vNormal.assign( normalize( vec3( 0, 1, 0 ).add( d3.mul( slope ) ) ) );
-			vLip.assign( vec4( v, b, id.x.mul( spacing ), Xi.mul( q ).add( Yi.mul( q ).mul( q ) ) ) );
+			vLip.assign( vec4( v, b, id.x.add( past ).mul( spacing ), Xi.mul( q ).add( Yi.mul( q ).mul( q ) ) ) );
 			// the cap fades in over the crest; the whole lip fades in as it is thrown and out once it has
 			// landed (the splash and the roller take over)
 			vFade.assign( smoothstep( - 1, - 0.1, v ).mul( smoothstep( 0.02, 0.12, q ) ).mul( float( 1 ).sub( smoothstep( 1, 1.2, b ) ) ) );
