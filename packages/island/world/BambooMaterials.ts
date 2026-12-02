@@ -26,15 +26,16 @@ import { GROVES } from './BambooGroves.ts';
 // `culm` attribute's third (Bamboo.ts) darkens it on the environment's irradiance.
 // No maps: the colour is a function of the rest position, so it holds still on a swaying culm.
 //
-// Leaves: narrow, lance-shaped, about a hand long and a finger wide, drawn to a long point and
-// curving a little; two to four at a twig's end in a narrow fan pointing on with it (the
-// painters' 个, not a star), the twigs off a branchlet (a 2x2
-// atlas of sprays on the trees' painter, vegetation/TreeSurfaces.ts). The atlas is a clear green
+// Leaves: narrow, lance-shaped, about a hand long and a finger wide, on a short stalk, widest a
+// little over a third along and drawn out to a long fine point, curving a little, darker at the
+// stalk and lighter toward the tip; two to four at a twig's end in an open fan pointing on with it
+// (the painters' 个, not a star), the twigs off a branchlet that zigzags a little at its nodes (a
+// 2x2 atlas of sprays on the trees' painter, vegetation/TreeSurfaces.ts). The atlas is a clear green
 // with small changes of lightness between its leaves and a few old yellow ones; each plant lays its
 // own colour over it from a band (BambooColours.ts LEAF_BAND: a dull grey green, a clear saturated
 // green, a pale yellow green), at its place on the band carried in its instance's `look` w (Bamboo.ts,
 // from the culm's seed), so crown differs from crown in hue and lightness while their mean stays
-// the crowns'. Here and there a cluster of pale, lustrous seeds, as big as pearls.
+// the crowns'.
 // The leaves the wind takes off the crowns (world/FallingLeaves.ts) are one such leaf on a card
 // of its own (`singleLeaf`), tinted per leaf in the plants' colours along the band (`LEAF_TINTS`).
 
@@ -148,44 +149,35 @@ export function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.Me
 
 // ----------------------------------------------------------------------------------------- leaves
 
-// the leaves' colours are in BambooColours.ts; the twigs purple-brown, the seeds pale and lustrous
+// the leaves' colours are in BambooColours.ts; the twigs purple-brown
 const TWIG = 'rgb(74,60,56)';
-const PEARL = [ 230, 224, 204 ] as const;
 // how far a leaf's facet tilt turns across its width (of the id map's 255)
 const CURVE = 30;
 
-/** A bamboo leaf's outline, its stalk at the origin and its tip near ( length, 0 ): narrow at the
- * stalk, widest a third along, drawn out to a long point, curving `bend` (m of its length) to one
- * side toward the tip. */
+/** A bamboo leaf's outline, its stalk at the origin and its tip near ( length, 0 ): a short stalk,
+ * the blade rounding out from it to its widest a little over a third along, then drawn out to a
+ * long fine point, curving `bend` (of its length) to one side toward the tip. */
 function leafPath( length: number, width: number, bend: number ): Path2D {
 
-	const L = length, W = width;
-	const half = ( sign: number ) => {
-
-		const curves = [
-			[ [ 0, 0 ], [ 0.04 * L, sign * 0.45 * W ], [ 0.16 * L, sign * 0.52 * W ], [ 0.32 * L, sign * 0.5 * W ] ],
-			[ [ 0.32 * L, sign * 0.5 * W ], [ 0.58 * L, sign * 0.44 * W ], [ 0.84 * L, sign * 0.16 * W ], [ L, 0 ] ],
-		];
-		const out: [ number, number ][] = [];
-		for ( const [ a, b, c, d ] of curves ) for ( let i = 0; i < 16; i ++ ) {
-
-			const t = i / 16, u = 1 - t;
-			const x = u * u * u * a[ 0 ] + 3 * u * u * t * b[ 0 ] + 3 * u * t * t * c[ 0 ] + t * t * t * d[ 0 ];
-			const y = u * u * u * a[ 1 ] + 3 * u * u * t * b[ 1 ] + 3 * u * t * t * c[ 1 ] + t * t * t * d[ 1 ];
-			out.push( [ x, y + bend * ( x / L ) ** 2 ] );
-
-		}
-		out.push( [ L, bend ] );
-		return out;
-
-	};
+	const steps = 40;
+	const at = ( t: number, sign: number ): [ number, number ] => [ t * length, sign * leafHalf( t ) * width / 2 + bend * t * t ];
 	const path = new Path2D();
 	path.moveTo( 0, 0 );
-	for ( const [ x, y ] of half( - 1 ) ) path.lineTo( x, y );
-	const back = half( 1 );
-	for ( let i = back.length - 1; i >= 0; i -- ) path.lineTo( back[ i ][ 0 ], back[ i ][ 1 ] );
+	for ( let i = 0; i <= steps; i ++ ) path.lineTo( ...at( i / steps, - 1 ) );
+	path.lineTo( length, bend );
+	for ( let i = steps; i >= 0; i -- ) path.lineTo( ...at( i / steps, 1 ) );
 	path.closePath();
 	return path;
+
+}
+
+/** A leaf's half width at share t of its length, as a share of its widest: a short stalk, then sin
+ * of a stretched share, so its widest is near 0.37 of the length. */
+function leafHalf( t: number ): number {
+
+	const stalk = 0.05;
+	const u = t <= stalk ? 0 : ( ( t - stalk ) / ( 1 - stalk ) ) ** 0.7;
+	return Math.max( 0.06, Math.sin( Math.PI * u ) ** 1.2 );
 
 }
 
@@ -215,9 +207,16 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 		const path = leafPath( length, width, bend );
 		paint.leaf( path, x, y, angle, width, [ r, g, b ], ( gc ) => {
 
-			// the midrib, lighter; the half away from the light a little darker
+			// darker at its stalk, lighter toward its tip; the half away from the light a little
+			// darker; the midrib, lighter
 			gc.save();
 			gc.clip( path );
+			const along = gc.createLinearGradient( 0, 0, length, 0 );
+			along.addColorStop( 0, 'rgba(20,24,10,0.3)' );
+			along.addColorStop( 0.35, 'rgba(20,24,10,0)' );
+			along.addColorStop( 1, 'rgba(220,230,140,0.18)' );
+			gc.fillStyle = along;
+			gc.fillRect( 0, - width - Math.abs( bend ), length * 1.1, 2 * ( width + Math.abs( bend ) ) );
 			gc.fillStyle = 'rgba(0,0,0,0.1)';
 			gc.fillRect( 0, 0, length * 1.1, width + Math.abs( bend ) );
 			gc.restore();
@@ -232,46 +231,19 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 
 	};
 
-	// a few seeds as big as pearls, clustered at a twig's end
-	const pearls = ( x: number, y: number, angle: number ) => {
-
-		const count = 4 + Math.floor( rng() * 4 ), r = tile * 0.018;
-		for ( let k = 0; k < count; k ++ ) {
-
-			const d = r * 1.9 * ( 0.4 + 0.8 * rng() ), a = angle + ( rng() - 0.5 ) * 2.4;
-			const path = new Path2D();
-			path.arc( 0, 0, r * ( 0.85 + 0.3 * rng() ), 0, Math.PI * 2 );
-			paint.leaf( path, x + Math.cos( a ) * d, y + Math.sin( a ) * d, 0, r * 2, PEARL, ( gc ) => {
-
-				gc.fillStyle = 'rgba(255,255,255,0.6)';
-				gc.beginPath();
-				gc.arc( - r * 0.3, - r * 0.3, r * 0.35, 0, Math.PI * 2 );
-				gc.fill();
-				gc.fillStyle = 'rgba(120,110,90,0.25)';
-				gc.beginPath();
-				gc.arc( r * 0.25, r * 0.3, r * 0.5, 0, Math.PI * 2 );
-				gc.fill();
-
-			} );
-
-		}
-
-	};
-
 	// a twig: a short stroke, its leaves off its last part alternately and from its end, all
-	// pointing on with it in a narrow fan (the painters' 个), unequal in length
-	const twig = ( x0: number, y0: number, angle: number, length: number, fan: number, seeds: boolean ) => {
+	// pointing on with it in an open fan (the painters' 个), unequal in length
+	const twig = ( x0: number, y0: number, angle: number, length: number, fan: number ) => {
 
 		const x1 = x0 + Math.cos( angle ) * length, y1 = y0 + Math.sin( angle ) * length;
 		paint.twig( x0, y0, x1, y1, tile * 0.006, TWIG );
-		if ( seeds ) pearls( x1, y1, angle );
 		for ( let k = 0; k < fan; k ++ ) {
 
 			// the first ones off the twig's side, the last from its end, between its neighbours
 			const at = k === fan - 1 ? 1 : 0.55 + 0.4 * k / fan;
 			const side = k === fan - 1 ? 0 : k % 2 === 0 ? 1 : - 1;
 			const px = x0 + ( x1 - x0 ) * at, py = y0 + ( y1 - y0 ) * at;
-			leaf( px, py, angle + side * ( 0.3 + 0.25 * rng() ) + ( rng() - 0.5 ) * 0.15, tile * ( 0.24 + 0.12 * rng() ) * ( k === fan - 1 ? 1.1 : 1 ) );
+			leaf( px, py, angle + side * ( 0.45 + 0.35 * rng() ) + ( rng() - 0.5 ) * 0.2, tile * ( 0.24 + 0.12 * rng() ) * ( k === fan - 1 ? 1.1 : 1 ) );
 
 		}
 
@@ -288,22 +260,23 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 		const points: [ number, number, number ][] = [];
 		for ( let i = 0; i < steps; i ++ ) {
 
-			const nx = x + Math.cos( a ) * length / steps, ny = y + Math.sin( a ) * length / steps;
-			paint.twig( x, y, nx, ny, tile * 0.009, TWIG );
+			// a little zigzag, turning at every other step, as a branchlet does at its nodes
+			const zig = i % 2 === 0 ? ( i % 4 === 0 ? 0.06 : - 0.06 ) : 0;
+			const nx = x + Math.cos( a + zig ) * length / steps, ny = y + Math.sin( a + zig ) * length / steps;
+			paint.twig( x, y, nx, ny, tile * 0.009 * ( 1 - 0.4 * i / steps ), TWIG );
 			points.push( [ nx, ny, a ] );
 			x = nx; y = ny; a += bend / steps;
 
 		}
 		const twigs = 5 + Math.floor( rng() * 3 );
-		const seeded = rng() < 0.75 ? Math.floor( rng() * twigs ) : - 1;
 		for ( let k = 0; k < twigs; k ++ ) {
 
 			const [ px, py, pa ] = points[ Math.floor( ( 0.12 + 0.8 * k / twigs ) * ( steps - 1 ) ) ];
 			const side = k % 2 === 0 ? 1 : - 1;
-			twig( px, py, pa + side * ( 0.55 + 0.35 * rng() ), tile * ( 0.07 + 0.06 * rng() ), 2 + Math.floor( rng() * 3 ), k === seeded );
+			twig( px, py, pa + side * ( 0.55 + 0.35 * rng() ), tile * ( 0.07 + 0.06 * rng() ), 2 + Math.floor( rng() * 3 ) );
 
 		}
-		twig( x, y, a, tile * 0.06, 3 + Math.floor( rng() * 2 ), false );
+		twig( x, y, a, tile * 0.06, 3 + Math.floor( rng() * 2 ) );
 
 	} );
 
