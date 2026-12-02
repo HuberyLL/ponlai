@@ -120,7 +120,8 @@ function unclampShore( distances: Float32Array, nx: number, nz: number, cellX: n
 
 }
 
-function sampleShore( field: ShoreField, x: number, z: number ): number {
+/** A field's value at world ( x, z ), bilinear between its texels' centres, held at its edges. */
+export function sampleShore( field: ShoreField, x: number, z: number ): number {
 
 	const fx = Math.max( 0, Math.min( field.nx - 1, ( x - field.x0 ) / field.cell - 0.5 ) );
 	const fz = Math.max( 0, Math.min( field.nz - 1, ( z - field.z0 ) / field.cell - 0.5 ) );
