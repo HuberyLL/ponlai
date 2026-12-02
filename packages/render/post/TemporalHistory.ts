@@ -10,7 +10,7 @@ import { Fn, float, vec2, vec4, ivec2, texture, textureLoad, floor, min, max, cl
 
 // The running resolve's history fetch: FSR 3.1's clamped Lanczos 2 sample.
 //
-// The running resolve's history fetch (TemporalAA.ts: taa, taau): FSR 3.1's history sample, a
+// The running resolve's history fetch (TemporalAA.ts: taa): FSR 3.1's history sample, a
 // Lanczos 2 over the 4 x 4 texels around the reprojected position, clamped to the 2 x 2 nearest
 // texels (upstream's deringing). All four channels go through it, the accumulated weight in alpha
 // too.
@@ -20,7 +20,7 @@ import { Fn, float, vec2, vec4, ivec2, texture, textureLoad, floor, min, max, cl
 // history's frames into a soft trail of where things were, which the clip box (built from the
 // current frame) does not cut off. The Catmull-Rom in five bilinear taps this replaces (Jimenez,
 // "Filmic SMAA", SIGGRAPH 2016) spreads each resample a little more than a Lanczos 2 does. Measured
-// against the ground truth at high taau in motion (the islander walk and orbit, both slow pans and
+// against the ground truth at high taa in motion (the islander walk and orbit, both slow pans and
 // the sun-shadow clip): ghosting 0.171 -> 0.136 (fsr3's 0.144, MSAA's 0.150), the walking islander's
 // 0.419 -> 0.322 (MSAA's 0.320), the shimmer (TI) 1 % lower and the high-pass flicker 0.5 % lower;
 // the per-frame error (FLIP) rose 3 % over the clips, 4-13 % on the pans' crops (the island pan's

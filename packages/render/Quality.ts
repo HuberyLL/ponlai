@@ -7,21 +7,20 @@
 //
 // High is the reference image and the top preset: every trade-off of image quality against
 // time is judged on it, at its performance target: 4K output (1920x1080 at a device pixel ratio of 2) at 60 fps with
-// MSAA 4x (`aa`), with a GPU budget of about 14 ms a frame in the normal scenes (island views, the
+// temporal anti-aliasing (`aa`), with a GPU budget of about 14 ms a frame in the normal scenes (island views, the
 // meadow close up), leaving about 15 % of the 16.7 ms frame for pacing and the OS. 1440p's pixel
-// count, upscaled by FSR 1 (scale 4/3), is the guaranteed level: a load starts there and a paused
+// count, upscaled by the temporal resolve (scale 4/3), is the guaranteed level: a load starts there and a paused
 // page renders there; the dynamic render scale (`render`, post/DynamicResolution.ts) climbs toward
 // native 4K with headroom and drops to about 1080p's pixel count when busy. Native 4K takes about
 // half as much GPU time again as the baseline, about 45 fps in the normal scenes, so 60 fps there
 // is the scale's reach and not the performance target. A 2K display (2560x1440 at 1x) renders the same pixels
-// natively and drops to about 1080p's. The meadow is built for the island view's
-// distance (main.ts starts it at 45 m): its blades stay a few pixels wide there (`grass`), so MSAA
-// resolves their edges within a frame, with no history to ghost or soften. Measured at 4K output:
-// at native 4K, MSAA held the frame's flicker and sharpness within about 5 % of the many-sample
-// reference from 40 to 55 m (one sample a pixel: a fifth to a third more flicker and grain), and
-// 1440p with MSAA, upscaled to 4K, looked nearly the same at 1:1, a little softer, for about seven
-// tenths of native 4K's GPU time; `taau` at 1440p softened the meadow to about four fifths of the
-// reference's sharpness.
+// natively and drops to about 1080p's. The anti-aliasing is
+// temporal (post/TemporalAA.ts), as most large games' is: it holds still what moves by less than a
+// pixel (in the wind the bamboo and the meadow flicker about two thirds as much as under MSAA 4x) for
+// the GPU time of 4 samples, and upscales as it resolves; it costs some sharpness in motion,
+// and where surfaces without motion vectors glint (the sea) some ghosting. MSAA stays an option
+// for who wants the sharpest image: with no history it never ghosts or softens, and the test mode
+// is measured under it. The options draw the same content (post/Antialiasing.ts).
 //
 // Medium and low (their rows say how they were chosen) hold the same paused-page rules as high: the
 // test mode's frames are bit-identical between runs and equal a fresh load's; the default checks
@@ -43,13 +42,16 @@
 // output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
 // `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
 // `frameRate` (FramePacer), `ao` (post/GTAO.ts, read there as it loads), `meadowShadows`
-// (post/MeadowShadows.ts, as it loads), `aa` (the anti-aliasing
+// (post/MeadowShadows.ts, as it loads), `sunShadowMap` (RenderStages.ts `createLight`),
+// `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
+// grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
 // mode as they load), `taa` (the temporal resolve's settings, TemporalAA.ts) and `render`
 // (RenderScale.ts). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
-// `angleGate`, and the rain's drop count. Every default in the modules themselves is high's.
+// `angleGate`, the rain's drop count, the lens effects (`Pipeline.setEffects`) and whether leaves
+// fall (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
 // This module imports types only, so the CPU-only tools can read the table under plain node.
@@ -79,13 +81,14 @@ export type RenderScaleRule =
 	// the same on any display; the floor is at most `floorShare` of the maximum per axis, which keeps
 	// a small display's floor below its maximum (post/RenderScale.ts `dynamicRange`).
 	// `rows`, when not 0, caps the render at that height in device pixels (the width follows the
-	// view's aspect; -1: the display's own) and makes it the baseline instead of `baseline`'s pixels
-	// (the settings menu's resolution); `pinned` holds the render
+	// view's aspect; the settings menu's resolution); `upscale`, when not 0, renders that resolution
+	// divided by it per axis and makes it the baseline instead of `baseline`'s pixels (the menu's
+	// upscaling); `pinned` holds the render
 	// at the baseline, the dynamic scale off (the menu's dynamic resolution). Both may change on a
 	// running page (assemble/SceneFrame.ts `setResolution`).
-	| { dynamic: { max: number; baseline: number; floor: number; floorShare: number; step: number; rows: number; pinned: boolean } };
+	| { dynamic: { max: number; baseline: number; floor: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
 
-/** The temporal resolve's settings (taa and taau; read once as the resolve is built). */
+/** The temporal resolve's settings (`aa=taa`; read once as the resolve is built). */
 export interface TemporalSettings {
 	// the history's effective frame count (its blend weight 1 / n) for a still pixel and for one
 	// moving `speedFull` render pixels a frame or more (eased between). 24 still:
@@ -120,15 +123,18 @@ export interface TemporalSettings {
 	// the reconstruction filter's Gaussian width (input pixels), running and while the scene rests
 	sigma: number;
 	sigmaRest: number;
-	// the output's sharpening: taa's, and taau's at an upscale of 1 and of 2 per axis (eased between).
-	// High's taau at its baseline's 1.5 sat 9 % sharper than the ground truth at rest (overshoot beyond
+	// the output's sharpening, at an upscale of 1 and of 2 per axis (eased between).
+	// High's at its baseline's 1.5 sat 9 % sharper than the ground truth at rest (overshoot beyond
 	// its range about 4x fsr3's) and flickered more in motion; swept on the Lanczos history fetch
 	// (TemporalHistory.ts) from 0.75 to 2 stops at 1.5, 1.25 (1.5 / 1.0) was the softest that kept the
 	// clips' ghosting (0.137 against 0.136): at rest FLIP against the ground truth 0.049 -> 0.045, the
 	// sharpness 1.09 -> 1.03, the overshoot halved; in motion the shimmer (TI) and high-pass flicker
 	// 3 % and 5 % lower, at fsr3's, FLIP unchanged, the sharpness 0.95 -> 0.90 of the ground truth's.
 	// Softer still raised the pans' ghosting (0.088 -> 0.095 with none).
-	sharpness: { taa: number; taau: [ number, number ] };
+	// With the screen shadows and the leaf edge drawn as under MSAA, 1.5 / 1.0 read soft: in the wind
+	// the frame's gradient 0.83 of the ground truth's. 1.0 / 0.5 (0.75 at the baseline's 1.5) reads
+	// 0.86 on the frame and 0.97 to 0.99 on the bamboo, and flickers 0.62 times as much as MSAA.
+	sharpness: [ number, number ];
 	// more sharpening where a surface moves on screen (the history's resampling softens moving detail):
 	// RCAS stops taken off the sharpening at `speed` output pixels a frame and over, per surface class
 	// (as classFrames; all 0: none, and the canvas pass reads no motion; read at load)
@@ -185,15 +191,31 @@ export interface QualityProfile {
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts)
 	post: Pick<PostOptions, 'hazeGrid'>;
 	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; built
-	// only where the meadow's screen-space shadows run, at 4x outside the temporal modes; `flags=gtao`
+	// only where the meadow's screen-space shadows run; `flags=gtao`
 	// overrides it; the screen-space shadows over the whole scene build that prepass too, post/MeadowShadows.ts)
 	// read by: post/GTAO.ts as it loads (`GTAO`)
 	ao: boolean;
-	// the meadow's screen-space shadows and the vegetation's depth prepass they march (under MSAA;
+	// the meadow's screen-space shadows and the vegetation's depth prepass they march (in every mode but `off`;
 	// post/MeadowShadows.ts): without them the blades take the coarse shadow of their heights alone,
 	// and the ambient occlusion, which reads the same prepass, is off too; `flags=meadowShadows` overrides it
 	// read by: post/MeadowShadows.ts as it loads (`MEADOW_SHADOWS`)
 	meadowShadows: boolean;
+	// whether those shadows reach the whole scene (the ground, the stones and the bamboo, from the
+	// opaque depth prepass); built only with them; `flags=ssShadow` overrides it
+	// read by: post/MeadowShadows.ts as it loads (`SS_SHADOW`)
+	contactShadows: boolean;
+	// the side of the sun's shadow map in texels: the shadows' penumbra is measured in texels, so a
+	// larger map draws sharper ones
+	// read by: RenderStages.ts createLight (the sun's `shadow.mapSize`)
+	sunShadowMap: number;
+	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
+	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
+	// read by: materials/TextureFiltering.ts as it loads (`surfaceAnisotropy`)
+	textureFiltering: number;
+	// the meadow's blades per square metre over its own density (1 the look's; `flags=grassDensity`
+	// overrides it)
+	// read by: the island's world/Grass.ts as it loads
+	grassDensity: number;
 	// the rain veil's shells and the sea's ripple layers
 	// read by: RenderStages.ts createSeaAndPipeline (`setRainShading`: weather/Rain.ts, ocean/Water.ts)
 	rainShading: { veilShells: number; rippleLayers: number };
@@ -204,6 +226,10 @@ export interface QualityProfile {
 	// every second refresh at 120 Hz), or 0 to render on every refresh
 	// read by: the app's frame loop (post/FramePacer.ts)
 	frameRate: number;
+	// the output's sharpening over each mode's own (RCAS's weight times this; 0 none, 1 the look's):
+	// the temporal modes' and the upscale's (native MSAA has none to scale)
+	// applied to: post/FSR.ts `setSharpening`
+	sharpening: number;
 
 	// ---- runtime: all read by RenderStages.ts `applySkyQuality`, which applies them to the parts
 	// named below, and kept as the app's runtime quality (`runtimeQuality`), which the frame reads
@@ -227,6 +253,13 @@ export interface QualityProfile {
 	refractedSun: { interval: number; angleGate: number };
 	// applied to: weather/Rain.ts `setQuality` (the drops drawn)
 	rainDrops: number;
+	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
+	// bloom) and the vignette
+	// applied to: post/Pipeline.ts `setEffects`
+	effects: { bloom: boolean; flare: boolean; vignette: boolean };
+	// whether leaves fall from the bamboo
+	// read by: the app's frame, each frame (the island's FallingLeaves.ts `enabled`)
+	fallingLeaves: boolean;
 
 }
 
@@ -234,31 +267,36 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'render.dynamic.rows', 'render.dynamic.pinned', 'frameRate' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening' ] as const;
 
 const TAA: TemporalSettings = {
 	framesStill: 24, framesStillWater: 12, framesMoving: 5, speedFull: 16, gammaStill: 1.25, gammaMove: 0.75,
 	classFrames: [ 1, 1, 0.4, 0.8, 0 ], classGamma: [ 0, 0.25, 0, - 0.25, 0 ], waterFar: [ 150, 600 ], glintReactive: { from: 2, to: 8, max: 1 },
 	sigma: 0.42, sigmaRest: 0.30,
-	sharpness: { taa: 1.0, taau: [ 1.5, 1.0 ] }, sharpenMoving: { stops: [ 0, 0, 1, 0, 0 ], speed: 4 }, skyPassThrough: true, linear: true, restSettle: 8, restSequence: 32, lite: false,
+	sharpness: [ 1.0, 0.5 ], sharpenMoving: { stops: [ 0, 0, 1, 0, 0 ], speed: 4 }, skyPassThrough: true, linear: true, restSettle: 8, restSequence: 32, lite: false,
 	gtJitters: 64,
 	fsr3: { sharpness: 0, restSequence: 126, autoReactive: false },
 };
 
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = {
 	high: {
-		aa: 'msaa',
+		aa: 'taa',
 		taa: { ...TAA },
 		// 1440p's pixels at the baseline (the standard upscales them, a 2K display is native) and 1080p's
 		// at the floor; a display of 1080p or fewer pixels drops at most a quarter per axis
-		render: { dynamic: { max: 2, baseline: 2560 * 1440, floor: 1920 * 1080, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
+		render: { dynamic: { max: 2, baseline: 2560 * 1440, floor: 1920 * 1080, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
 		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
 		ao: true,
 		meadowShadows: true,
+		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
+		sharpening: 1,
 		cloudView: { display: 0.45 },
 		cloudDome: { width: 1024, height: 256, strideX: 4, strideY: 8 },
 		cloudMarch: { viewSteps: 256, panoramaSteps: 128, lightTaps: 6, rainSteps: 16 },
@@ -267,6 +305,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 1,
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		rainDrops: 49152,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 	// Medium and low: each a coherent set chosen from a sweep of every setting against high at 4K
 	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
@@ -276,17 +316,22 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 	// modes softened the meadow) and high's look settings; a setting that saved under 0.3 ms takes a
 	// cheaper value only where it costs nothing to see (the haze's grid, the sky's cadence).
 	medium: {
-		aa: 'msaa',
+		aa: 'taa',
 		taa: { ...TAA },
 		// 1080p's pixels at the baseline, 900p's at the floor
-		render: { dynamic: { max: 2, baseline: 1920 * 1080, floor: 1600 * 900, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
+		render: { dynamic: { max: 2, baseline: 1920 * 1080, floor: 1600 * 900, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
 		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
 		ao: false,
 		meadowShadows: true,
+		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
+		sharpening: 1,
 		cloudView: { display: 0.36 },
 		cloudDome: { width: 1024, height: 256, strideX: 8, strideY: 8 },
 		cloudMarch: { viewSteps: 192, panoramaSteps: 128, lightTaps: 5, rainSteps: 16 },
@@ -295,12 +340,14 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 2,
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
 		rainDrops: 32768,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 	low: {
-		aa: 'msaa',
+		aa: 'taa',
 		taa: { ...TAA, lite: true, framesStill: 12 },
 		// 900p's pixels at the baseline, 720p's at the floor
-		render: { dynamic: { max: 2, baseline: 1600 * 900, floor: 1280 * 720, floorShare: 0.75, step: 0.05, rows: 0, pinned: false } },
+		render: { dynamic: { max: 2, baseline: 1600 * 900, floor: 1280 * 720, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)
 		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 96, height: 54, depth: 64 } },
@@ -308,12 +355,17 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		// the blades take the coarse shadow of their heights alone (its prepass and march cost 0.6 to
 		// 1.2 ms over the ambient occlusion's)
 		meadowShadows: false,
+		contactShadows: true,
+		sunShadowMap: 2048,
+		textureFiltering: 8,
+		grassDensity: 1,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its
 		// frames finished right at the compositor's deadline and were shown one or three refreshes
 		// apart in turn (a quarter of them), where unpaced they keep the refresh's own steps
 		frameRate: 0,
+		sharpening: 1,
 		cloudView: { display: 0.3 },
 		cloudDome: { width: 768, height: 192, strideX: 8, strideY: 8 },
 		cloudMarch: { viewSteps: 128, panoramaSteps: 96, lightTaps: 3, rainSteps: 10 },
@@ -322,6 +374,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		environmentEvery: 2,
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
 		rainDrops: 16384,
+		effects: { bloom: true, flare: true, vignette: true },
+		fallingLeaves: true,
 	},
 };
 

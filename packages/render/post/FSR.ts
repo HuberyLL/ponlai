@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, float, vec2, vec3, vec4, ivec2, uv, abs, max, min, clamp, saturate, sqrt, select, exp2, texture, textureLoad,
-	screenCoordinate,
+	screenCoordinate, uniform,
 } from 'three/tsl';
 import type { GraphResources } from './graph/FrameGraph.ts';
 
@@ -226,6 +226,16 @@ export class FSR {
 
 }
 
+/** The player's sharpening over each mode's own (Quality.ts `sharpening`, RenderStages.ts
+ * `applySkyQuality`): times RCAS's weight, held to its strongest (1). */
+export const sharpenScale = /*@__PURE__*/ uniform( 1 );
+
+export function setSharpening( scale: number ): void {
+
+	sharpenScale.value = scale;
+
+}
+
 /** RCAS (contrast-adaptive sharpening) at the pixel being drawn, from `tap( dx, dy )`: the input
  * (display values, rgb) at that offset in pixels, clamped at the frame's edge by the caller. The
  * upscale's canvas pass runs it on EASU's image, the temporal modes' canvas pass on the resolved
@@ -237,7 +247,7 @@ export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F ): V3 
 	const d = tap( - 1, 0 );
 	const f = tap( 1, 0 );
 	const h = tap( 0, 1 );
-	const con = exp2( sharpness.negate() ).toConst();
+	const con = min( exp2( sharpness.negate() ).mul( sharpenScale ), 1 ).toConst();
 	// the ring's minimum and maximum, and the lobe weight the local contrast can take
 	const mn4 = min( min( b.rgb, d.rgb ), min( f.rgb, h.rgb ) ).toConst();
 	const mx4 = max( max( b.rgb, d.rgb ), max( f.rgb, h.rgb ) ).toConst();

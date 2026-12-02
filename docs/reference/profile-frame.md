@@ -62,7 +62,7 @@ development server works for quick checks. The default viewport is a generic 4K 
 1080 CSS pixels at a pixel ratio of 2.
 
 The high tier is timed at its performance target (`packages/render/Quality.ts`): 4K output at
-1440p's pixel count, upscaled by FSR 1, with MSAA 4x. A profile, `--compare` or `--toggle` run of a
+1440p's pixel count, upscaled by the temporal resolve. A profile, `--compare` or `--toggle` run of a
 tier with the dynamic rule (every tier: high's at the performance target) pins the render scale at
 the baseline of that rule for the viewport, by adding a `dpr` to the query. For high that is
 `dpr=1.3333333333333333` at the default viewport, and `dpr=1` at `--w 2560 --h 1440 --scale 1`, a 2K

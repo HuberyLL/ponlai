@@ -22,10 +22,11 @@
 // header first lines), verify-tool-manuals (the tools' manuals and `--help`),
 // verify-three-internals and verify-kit (tools/repo/), tools/verify-no-binaries.mjs (every file in
 // the index), verify-licences (REUSE and the notices' SPDX tags; it needs uv), verify-skill-links
-// and verify-translations (tools/repo/), the game's verify-game, verify-i18n and verify-ink
-// (tools/game/), the render pipeline's verify-framegraph, verify-day-cycle, verify-graphics-options, verify-weather-state,
-// verify-wind, verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
-// (tools/render/), then tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
+// and verify-translations (tools/repo/), the game's verify-game, verify-i18n, verify-ink and
+// verify-player-settings (tools/game/), the render pipeline's verify-framegraph, verify-day-cycle,
+// verify-graphics-options, verify-weather-state, verify-wind, verify-local-lights,
+// verify-extensions, verify-look-params and verify-slope-variance (tools/render/), then
+// tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
 // Markdown file is staged. Each check runs to its end even after another failed, so one run lists every failure.
 //
 // Output: each check's own output on the terminal as it comes, under a `[check] <name>` line;
@@ -91,6 +92,7 @@ const checks = [
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],
+	[ 'verify-player-settings', node( 'game/verify-player-settings.mjs' ) ],
 	[ 'verify-framegraph', node( 'render/verify-framegraph.mjs' ) ],
 	[ 'verify-day-cycle', node( 'render/verify-day-cycle.mjs' ) ],
 	[ 'verify-graphics-options', node( 'render/verify-graphics-options.mjs' ) ],

@@ -10,7 +10,7 @@ per-task table script. For gate verdicts, use tools/kit/gates.py.
 
 Usage:
     uv run tools/kit/table.py <metrics.json | label dir>... [options]
-    uv run tools/kit/table.py <root>/<sha>/baseline <root>/<sha>/taau --names msaa,taau
+    uv run tools/kit/table.py <root>/<sha>/baseline <root>/<sha>/taa --names msaa,taa
 
 Options:
     --names a,b,...      the columns' names, one per input; default each input's directory name

@@ -43,6 +43,12 @@ Most counters in the diagnostics are rebuilt every 30 frames. Read live counters
 - R, or 1, 2 and 3, jump to the island, horizon and sky views.
 - F toggles a corner readout of the frame cadence.
 
+The game's page takes H, F, 2 and 3 only as a debug page (the dev server, `debug` or `profile`). Its
+other keys are the player's to bind in the settings menu, with these standard keys
+(`packages/game/settings/PlayerSettings.ts`): Space pauses, R returns to the island view, B opens
+the build bar, / searches it, Enter speaks, J opens the record, and the island camera's keys are
+those below.
+
 ## The island camera
 
 The island camera starts at the island view's pose. The land's centre is in the middle of the
@@ -55,16 +61,21 @@ follows the pose when the window's shape changes, and it glides to the new pose 
 
 The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 
-- A left drag grabs the ground. A right or middle drag, or a left drag with Option or Ctrl held,
+- A left or right drag grabs the ground. A middle drag, or a left drag with Option or Ctrl held,
   turns and tilts.
 - The wheel zooms toward the pointer. It zooms in from the island view's own distance to 70 m (or
   to the island view's distance, if that is farther), and never past it (`islandNearest` in
   `IslandStages.ts`; the review views keep 22 m).
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns and
   tilts.
-- W, A, S, D or the arrow keys pan, Q and E turn, T and G tilt (from straight down to 8 degrees
-  above the horizon), + and - zoom, and Shift makes all of them faster.
+- W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of
+  the screen, E right). The keys neither tilt nor zoom, as in other city builders: the drag tilts
+  and the wheel zooms.
 - R returns to the island view's pose.
+
+In the game these are the standard values. The settings menu changes the pan, rotation and zoom
+speeds, the turn's and tilt's directions, the button that turns the view (the middle one, or the
+right one) and the keys, and can turn on moving at the screen's edge (`app/PlayerControl.ts`).
 
 The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
 pull it past that area, it moves on against a growing resistance (at most 10 m farther) and springs

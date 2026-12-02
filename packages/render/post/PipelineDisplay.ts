@@ -367,6 +367,12 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 
 		If( on.greaterThan( 0.5 ), () => {
 
+			// (the player's brightness, before the dither; at 1 the values stay as they are)
+			If( u.gamma.notEqual( 1 ), () => {
+
+				s.assign( pow( max( s, vec3( 0 ) ), vec3( u.gamma ) ) );
+
+			} );
 			const p = ivec2( floor( screenCoordinate.xy ) ).toVar();
 			const n = ( textureLoad( noise, ivec2( p.x.bitAnd( BLUE_NOISE - 1 ), p.y.bitAnd( BLUE_NOISE - 1 ) ) ) as unknown as V4 ).r;
 			s.addAssign( n.sub( 0.5 ).div( 255 ) );

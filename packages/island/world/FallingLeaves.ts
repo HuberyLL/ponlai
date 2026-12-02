@@ -67,8 +67,8 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 // stays out of the sea's mirror (IslandStages.ts createWorldViews; render/ocean/SeaMirror.ts
 // `leaveOut`): a leaf of this size reads as nothing there. Under the temporal modes it writes
 // its motion from the previous rendered frame's position, angle and tilt, which the kernels keep
-// once per frame. `debugFlags.fallingLeaves = false` skips the pass and hides the leaves (read
-// every frame; on unless false); turned back on, the pool goes on from where it stopped.
+// once per frame. `debugFlags.fallingLeaves = false`, or the player's option off (`enabled`),
+// skips the pass and hides the leaves (both read every frame); turned back on, the pool goes on from where it stopped.
 
 type F = THREE.Node<'float'>;
 type I = THREE.Node<'int'>;
@@ -478,10 +478,13 @@ export class FallingLeaves {
 
 	}
 
+	/** The player's option (Quality.ts `fallingLeaves`), set each frame before `update`. */
+	enabled = true;
+
 	/** The pass will dispatch this frame (and the mesh draws). */
 	get active(): boolean {
 
-		return debugFlags.fallingLeaves !== false;
+		return this.enabled && debugFlags.fallingLeaves !== false;
 
 	}
 
@@ -572,14 +575,14 @@ export class FallingLeaves {
  * the scene passes: fixed in size (the ring's slots), reading and writing only its own buffers; a
  * reset's frame dispatches the prewarm instead of the live step. `leaves` gives the pool once the
  * world exists (the warm-up runs before, and `main.ts` registers both kernels as latents then), or
- * null when the test mode leaves it out. Its declarations: no tier changes its cost; it keeps the
+ * null when the test mode leaves it out. Its declarations: the player's option turns it off; it keeps the
  * leaves' flight from frame to frame, which the test mode turns off whole (the pool is not made,
  * so nothing waits for it); a Grow needs nothing of it (see the header). */
 export function leavesPass( leaves: () => FallingLeaves | null ): ExtraPass {
 
 	return {
 		name: 'falling leaves',
-		cost: 'none',
+		cost: 'fallingLeaves',
 		testMode: { held: 'off', by: 'the page, which does not make the pool in the test mode (debug/TestMode.ts)', settled: 'nothing: it does not run' },
 		land: 'independent',
 		declare: ( g ) => {

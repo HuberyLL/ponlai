@@ -20,7 +20,7 @@ import type { UiShared } from './Shared.ts';
 //   small and 苍 beneath, the group's name in calligraphy at the head; about eight in view (VIEW
 //   px), the rest reached by the wheel, the brush arrows at the ends or ←/→, faded at an edge only
 //   where more lies that way.
-// Search (the magnifier or /, never any key: a Chinese input method would lose the first letter)
+// Search (the magnifier or its key, / unless the player bound another, never any key: a Chinese input method would lose the first letter)
 // matches name, use, group, small group and search words across all groups. 1-9 pick from what is
 // in view; Esc clears the search, then the choice, then closes; Enter closes and returns to talking.
 // The chosen building lifts with one 金 stroke beneath, and its name, use, cost and hours float
@@ -270,7 +270,7 @@ export class BuildBar {
 			return true;
 
 		}
-		if ( e.key === '/' ) {
+		if ( this.shared.game.settings.isKey( 'search', e.code ) ) {
 
 			this.search.focus();
 			return true;

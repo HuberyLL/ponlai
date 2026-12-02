@@ -6,3 +6,4 @@
 export { Game } from './Game.ts';
 export { Front } from './front/Front.ts';
 export type { GraphicsControl, LanguageControl } from './front/Front.ts';
+export { scale } from './settings/PlayerSettings.ts';

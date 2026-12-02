@@ -285,7 +285,7 @@ export class IslandTurn {
 	/** The turn to add to the view's azimuth this frame of `dt` seconds (rad). */
 	advance( dt: number ): number {
 
-		const target = ( Number( this.keys.has( 'KeyQ' ) ) - Number( this.keys.has( 'KeyE' ) ) ) * this.keySpeed;
+		const target = ( Number( this.keys.has( 'KeyE' ) ) - Number( this.keys.has( 'KeyQ' ) ) ) * this.keySpeed;
 		this.speed += ( target - this.speed ) * ( 1 - Math.exp( - dt / this.keyTime ) );
 		if ( Math.abs( this.speed ) < 1e-4 ) this.speed = 0;
 		const turn = this.speed * dt - this.dragged * this.turnPerWidth / Math.max( this.element.clientWidth, 1 );

@@ -702,6 +702,34 @@ export const checks = [
 
 	} ],
 
+	[ 'masks: passes that share a `when` share a bit (the bloom\'s sixteen run or rest together), and 31 conditions are refused', () => {
+
+		const chain = ( n, when ) => {
+
+			const g = new GraphDecl();
+			let canvas = g.import( 'canvas', null, CANVAS ), last = null;
+			for ( let i = 0; i < n; i ++ ) {
+
+				let t = g.color( `t${ i }`, { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
+				const before = last;
+				g.addPass( `p${ i }`, 'quad', ( b ) => ( before && b.readOptional( before ), t = b.write( t ), { label: 'chain', when: when( i ) } ) );
+				last = t;
+
+			}
+			g.addPass( 'output', 'quad', ( b ) => ( b.readOptional( last ), canvas = b.write( canvas ), { label: 'output' } ) );
+			return compileGraph( g );
+
+		};
+		const on = () => true, c = chain( 40, () => on );
+		assert.equal( c.fullMask, 1 );
+		assert.deepEqual( c.running( 0 ).map( ( i ) => c.decl.passes[ i ].name ), [ 'output' ] );
+		assert.equal( c.running( 1 ).length, 41 );
+		assert.equal( c.maskOf( [ 'p7' ] ), 1 );
+		assert.equal( chain( 30, () => () => true ).fullMask, 2 ** 30 - 1 );
+		assert.throws( () => chain( 31, () => () => true ), GraphError );
+
+	} ],
+
 	[ 'temporal mock: velocity MRT, overlay with an mrt, ping-pong history, frame-end copy', () => {
 
 		const { g, c } = declareTemporal();

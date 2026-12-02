@@ -10,10 +10,10 @@
 //
 // Usage:
 //   node tools/kit/parity/capture-clip.mjs <name> --url <preview> --clip <clip> [options]
-//   node tools/kit/parity/capture-clip.mjs pan --url http://localhost:5191/ --clip pan-slow --aa taau --full 0,30
+//   node tools/kit/parity/capture-clip.mjs pan --url http://localhost:5191/ --clip pan-slow --aa taa --full 0,30
 //
 // Options:
-//   --aa <mode>             msaa, off, taa, taau, fsr3, gt or gt-hi; default msaa
+//   --aa <mode>             msaa, off, taa, fsr3, gt or gt-hi; default msaa
 //   --view <v>              the base view; default the clip's. Also an ad-hoc view, "name:query[::js]"
 //   --views-file <f.json>   the base view from a file of one ad-hoc view (tools/kit/parity/adhoc.mjs)
 //   --frames <n>            default the clip's
@@ -69,7 +69,7 @@
 // MSAA sides only (clip.json: `scaleSchedule`). Judge vegetation look against MSAA, not a ground
 // truth: their blades are finer than MSAA's.
 //
-// A clip of one frame (`--clip rest`) is the image at rest. Under taa and taau it is held still
+// A clip of one frame (`--clip rest`) is the image at rest. Under taa it is held still
 // until the rest has converged on it. Under msaa, off and gt-hi it is stepped again with the same
 // state and captured whole until two captures agree within the readiness tolerance
 // (--stable-tolerance), at most 6 captures, else the clip fails and nothing is written: a single

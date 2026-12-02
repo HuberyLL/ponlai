@@ -145,6 +145,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/game/sim/content/` | The game's content as registered definitions. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |
+| `packages/game/front/` | The screens around play: loading, the title, the pause and the settings. |
+| `packages/game/settings/` | The player's settings besides the graphics: their table, values and keys. |
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |

@@ -48,7 +48,7 @@
 // `unsettled`) and is captured once its image stops changing: grabbed every --stable-every frames,
 // with the loop stopped for each grab, and captured once --stable-repeats comparisons in a row
 // found it unchanged, with --stable-patience and --stable-cap as above. A paused page of a temporal mode
-// (aa=taa|taau|fsr3|gt) is not compared: its rest image is started over once the page is up (what
+// (aa=taa|fsr3|gt) is not compared: its rest image is started over once the page is up (what
 // the evals changed need not be in its key), and it is captured once the rest has converged
 // (`diag.taa.converged`) and `settled` holds (packages/render/post/TemporalRest.ts; the --stable-*
 // options do not apply; with `tier.taa.restSequence=0` there is no rest and the page is compared

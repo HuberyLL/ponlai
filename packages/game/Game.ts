@@ -4,6 +4,7 @@ import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } fro
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { type CharacterShadow, FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
 import { parseBodies, type Body, type LandLattice } from '../island/land.ts';
+import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { newGame } from './sim/Sim.ts';
 import { topFromTiles } from './sim/grid.ts';
@@ -59,7 +60,7 @@ import type { EntityId, IslandInput, Items } from './sim/types.ts';
 // the debug panel's). The save is the simulation's state and the record as JSON with a version
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
-// start and saves every AUTOSAVE_SECONDS while the page shows (only when something changed), and
+// start and saves every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
 // when the page is hidden or left; a save it cannot read is copied aside before the first save
 // over it. The debug panel and the console save, load and start over by hand anywhere. The ground
 // comes from the world generator's own exports: the land (its walkable grid, sim/grid.ts, spans the
@@ -124,9 +125,6 @@ const gameEvent = declareSceneEvents( {
 } );
 
 const MAX_FRAME = 0.25;
-// real seconds between the saves the app makes as the game runs: at most this much play is lost
-// to a crash (a hidden or closed page saves at once)
-const AUTOSAVE_SECONDS = 60;
 
 // The simulation's island from the world generator's own exports: its land and top.
 // the world's chunks as the game reads them: their walk tiles (sim/grid.ts topFromTiles)
@@ -180,6 +178,9 @@ export class Game {
 	private framesDrawn = 0;
 	private compiling = false;
 
+	/** the player's settings besides the graphics (settings/PlayerSettings.ts): the standard ones until
+	 * the app loads the stored */
+	readonly settings = new PlayerSettings();
 	/** whether the app keeps the save itself: resumes it at start and saves as the game runs (save.ts) */
 	readonly keeps: boolean;
 	/** whether a saved game was resumed, or one begun since: the title's 继续 (front/Front.ts) */
@@ -290,7 +291,7 @@ export class Game {
 			ticksPerSecond: () => SECONDS_PER_GAME_DAY / c.dayCycle.dayLength } );
 		this.lastSaved = '';
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
-		this.nextSave = performance.now() + AUTOSAVE_SECONDS * 1000;
+		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
 		gameEvent( 'game begin' );
 		this.debug?.reset();
 		if ( this.ui ) this.ui.reset();
@@ -395,7 +396,7 @@ export class Game {
 	autosave(): void {
 
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
-		this.nextSave = performance.now() + AUTOSAVE_SECONDS * 1000;
+		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
 		this.session.look( this.weatherNow().shown );
 		if ( this.contents() !== this.lastSaved ) this.save();
 

@@ -18,7 +18,7 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 // zh-CN). On a player's page the app fills it in when the address names none: the language chosen
 // in the settings menu, or with 自动 (the default) the browser's own (app/LanguageSettings.ts). The
 // data tables resolve their rows' words when they load (data/*.ts) and the parts build their fixed
-// labels once, so a change of language reloads the page (the settings menu's 语言 page and the debug
+// labels once, so a change of language reloads the page (the settings menu's 语言 row and the debug
 // panel's Interface folder do). The English page is laid out with the Chinese page's measures and
 // letter spacing, untuned.
 //

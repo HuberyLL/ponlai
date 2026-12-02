@@ -14,7 +14,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // from it and upscales the render to the canvas). In return it takes, per frame, the GPU's busy
 // time, the part of it in passes whose cost follows the render's pixel count (`PassScaling`: the
 // frame graph's class of each pass, `currentPass.scales`, so an upscaler's canvas-class passes, FSR 1's
-// or the TAAU resolve's, count as fixed whatever upscaler it is; by the target's size outside it)
+// or the TAA resolve's, count as fixed whatever upscaler it is; by the target's size outside it)
 // and tags for periodic work. Nothing else about the frame graph is assumed.
 //
 // - The GPU time comes from timestamp queries (`GpuFrameTimer`, or the frame profiler's own when it
@@ -33,8 +33,8 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   follow the pixel count either: their vertex work (the meadow's blades, the terrain, the sea's
 //   grid) is the same at any scale. Timed at fixed scales they cost a share of their time at
 //   scale 1 plus the rest in proportion to the pixel count (s^2): the share, `nonScaling`, was
-//   0.4 - 0.5 over the island and the horizon between scales 0.8 and 1.5, under MSAA and TAAU alike
-//   (TAAU: 0.39 - 0.48 on fair, horizon, storm and close, its fixed part, the resolve among it,
+//   0.4 - 0.5 over the island and the horizon between scales 0.8 and 1.5, under MSAA and TAA alike
+//   (TAA: 0.39 - 0.48 on fair, horizon, storm and close, its fixed part, the resolve among it,
 //   flat across the scales). It starts there and is measured again at every change of scale (the
 //   render-sized passes' median just before and just after), the median of the last SHARE_KEEP
 //   measurements.
@@ -138,14 +138,14 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   it and the page keeps its loading screen up over the first jump only. A scale is remembered
 //   once it has held STORE_AFTER seconds at the current key (main.ts leaves the memory off in an
 //   automated browser, so a measurement does not start where the last one ended; `drsStore=off`
-//   turns it off anywhere, `on` on there). The key holds the AA mode: a TAAU frame (one sample
+//   turns it off anywhere, `on` on there). The key holds the AA mode: a TAA frame (one sample
 //   per pixel, the resolve at the canvas's size) costs less per render pixel than a 4x MSAA one,
 //   so the two settle at different scales.
-// - TAAU (aa=taau) upscales in its resolve, which accumulates jittered renders into a history at
+// - TAA (aa=taa) upscales in its resolve, which accumulates jittered renders into a history at
 //   the canvas's size: a change of scale resizes only the render-class targets (no pipeline, no
 //   graph rebuild, the history kept and read by uv; the jitter sequence's length follows the new
 //   ratio while its frame count runs on; RCAS's sharpness eases to the new ratio's over a quarter
-//   second: TemporalAA.ts, Jitter.ts). Its floor rises so the canvas is at most TAAU_MAX_UPSCALE
+//   second: TemporalAA.ts, Jitter.ts). Its floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE
 //   times the render per axis (`maxUpscale`): below that a moving image has too few samples per
 //   output pixel. The quality floor is then the floor, and nothing goes below it. MSAA (FSR 1)
 //   keeps the tier's floor, the quality floor and the steps below it.
@@ -158,7 +158,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // resolution, at that ratio instead). The range runs from the display's ratio (up to the canvas's
 // cap, 2: native 4K) down to the ratio that renders 1080p's pixel count (0.75 at 2K output, 1 at 4K
 // output), at most three quarters of the maximum (`floorShare`: a 1x display of 1080p or less still
-// keeps a floor below its maximum), in steps of 0.05, the baseline one of the levels. TAAU's upscale
+// keeps a floor below its maximum), in steps of 0.05, the baseline one of the levels. TAA's upscale
 // bound (0.4 on a 1x display, 0.8 on a 2x one) lies below that floor, and so does the quality floor
 // (40 %), so neither moves it at 2K or 4K output.
 // The loading screen waits for the first decision (at most 3 s), so the first jump from the
@@ -253,21 +253,21 @@ const WORK_KINDS = Object.values( PeriodicWork );
 
 export interface DynamicResolutionOptions extends DynamicRange {
 	step: number;
-	// the most the canvas may be upscaled from the render, per axis (Infinity: no bound; TAAU's
-	// TAAU_MAX_UPSCALE): raises the floor to the canvas's ratio over it
+	// the most the canvas may be upscaled from the render, per axis (Infinity: no bound; TAA's
+	// TEMPORAL_MAX_UPSCALE): raises the floor to the canvas's ratio over it
 	maxUpscale?: number;
 	// where the scales are remembered between visits (the page's storage: main.ts); none, nowhere
 	store?: ScaleStore | null;
 }
 
-/** TAAU's bound on the upscale (canvas over render, per axis): the floor rises to the canvas's ratio
- * over it (0.4 at 2K output and 0.8 at 4K, below the high tier's floor there, 0.75 and 1.0). TAAU
+/** The temporal modes' bound on the upscale (canvas over render, per axis): the floor rises to the canvas's ratio
+ * over it (720p at 4K output, below the high tier's floor there, 1080p). TAA
  * reconstructs the canvas from jittered renders, about eight samples per output pixel over its
  * sequence (Jitter.ts: L = 8 r^2, up to 64), so far below the canvas a moving image has too few
  * samples per pixel to hold its detail (FSR 2 and DLSS stop at 3x, their Ultra Performance mode,
- * and recommend 2x at most for quality); 2.5 is our choice. MSAA's FSR 1 path keeps the tier's floor and the quality
+ * as here). MSAA's FSR 1 path keeps the tier's floor and the quality
  * floor below. */
-export const TAAU_MAX_UPSCALE = 2.5;
+export const TEMPORAL_MAX_UPSCALE = 3;
 
 /** One frame's GPU time (ms) and how it was drawn. */
 export interface FrameSampleOptions {
@@ -1213,7 +1213,7 @@ function writeStore( storage: ScaleStore | null, key: string, scale: number ): v
 
 }
 
-/** The key a scale is remembered under: the tier, the antialiasing mode (a TAAU frame's render costs
+/** The key a scale is remembered under: the tier, the antialiasing mode (a TAA frame's render costs
  * less than a 4x MSAA one's, so the two settle at different scales), its frame rate, the canvas's
  * size, the GPU and what steers it ('gpu' times or frame intervals: the fallback's scales are not
  * the GPU rule's). */
@@ -1242,7 +1242,7 @@ const PASSES_KEPT = 1 << 16;
 /** Sorts the renderer's passes, as they begin, into those whose cost follows the render's pixel
  * count and the rest. Inside a frame graph pass, a render into a target of the pass's own size class
  * takes the graph's word (`currentPass.scales`: a render-class pass follows it; a canvas-class one,
- * such as the TAAU resolve, the upscale and the output, does not, even when the canvas and the render
+ * such as the TAA resolve, the upscale and the output, does not, even when the canvas and the render
  * are the same size); any other render (a shadow map redrawn inside the scene pass, a chain's
  * reduced mips, work outside the graph) is sorted by its target's size: at the render's size or a
  * power-of-two fraction of it (the scene, its resolves and copies, the post chain, bloom's mips) it

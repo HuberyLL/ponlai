@@ -56,11 +56,11 @@
 import * as THREE from 'three/webgpu';
 import { createFrameStages, type FrameStages, type RenderParts } from '../RenderStages.ts';
 import { settings as params } from '../Settings.ts';
-import { DynamicResolution, GpuFrameTimer, PassScaling, TAAU_MAX_UPSCALE, renderScaleKey } from '../post/DynamicResolution.ts';
+import { DynamicResolution, GpuFrameTimer, PassScaling, TEMPORAL_MAX_UPSCALE, renderScaleKey } from '../post/DynamicResolution.ts';
 import { FramePacer, PAUSED_QUEUE } from '../post/FramePacer.ts';
 import type { RenderScaleRule } from '../Quality.ts';
 import { dynamicRange, outputPixelRatio, renderPixelRatio } from '../post/RenderScale.ts';
-import { AA_MODE } from '../post/Antialiasing.ts';
+import { AA_MODE, TEMPORAL } from '../post/Antialiasing.ts';
 import { renderEvent } from '../post/SceneEvents.ts';
 import { TEST_MODE } from '../debug/TestMode.ts';
 import { gpuDevice } from '../three/Backend.ts';
@@ -145,11 +145,11 @@ export interface SceneSizing {
 	readonly canvasSize: THREE.Vector2;
 	/** whether the render holds its baseline: pinned by the settings menu's dynamic resolution off */
 	readonly pinned: boolean;
-	/** The settings menu's resolution (the render's height in device pixels, -1 the display's own,
-	 * 0 the tier's own baseline) and dynamic resolution (`pinned`: off), on a running page: the
-	 * tier's dynamic rule takes them and the canvas is sized again. A tier without the dynamic rule
+	/** The settings menu's resolution (a height in device pixels, 0 the display's own), upscaling
+	 * (the resolution over the render, per axis; 0 the tier's own baseline) and dynamic resolution
+	 * (`pinned`: off), on a running page: the tier's dynamic rule takes them and the canvas is sized again. A tier without the dynamic rule
 	 * keeps its fixed scale. */
-	setResolution( choice: { rows: number; pinned: boolean } ): void;
+	setResolution( choice: { rows: number; upscale: number; pinned: boolean } ): void;
 }
 
 export interface SceneFrame {
@@ -196,10 +196,11 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		get pinned() { return 'dynamic' in quality.render && quality.render.dynamic.pinned; },
 		setResolution,
 	};
-	function setResolution( choice: { rows: number; pinned: boolean } ): void {
+	function setResolution( choice: { rows: number; upscale: number; pinned: boolean } ): void {
 
 		if ( ! ( 'dynamic' in quality.render ) ) return;
 		quality.render.dynamic.rows = choice.rows;
+		quality.render.dynamic.upscale = choice.upscale;
 		quality.render.dynamic.pinned = choice.pinned;
 		resize();
 
@@ -233,7 +234,8 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		if ( ! f ) return;
 		storeKeyGeneration = f.pacer.generation;
 		// (the player's resolution is part of the tier's key: a scale remembered under another height is not this one's)
-		const rows = 'dynamic' in quality.render && quality.render.dynamic.rows !== 0 ? `@${ quality.render.dynamic.rows }` : '';
+		const d = 'dynamic' in quality.render ? quality.render.dynamic : null;
+		const rows = d && ( d.rows !== 0 || d.upscale !== 0 ) ? `@${ d.rows }/${ d.upscale }` : '';
 		if ( scaleMemory ) f.dynamicResolution?.setStoreKey( renderScaleKey( renderer, qualityTier + rows, AA_MODE, f.pacer.rate, sizing.canvasSize.x, sizing.canvasSize.y, f.gpuTimer !== null || profiler?.timestamps === true ? 'gpu' : 'frames' ) );
 
 	}
@@ -264,7 +266,7 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		const rh = ratio === renderer.getPixelRatio() ? canvasSize.y : Math.floor( h * ratio );
 		pipeline.setSize( rw, rh, canvasSize.x, canvasSize.y );
 		frame()?.passScaling?.setSize( rw, rh );
-		resolution.render = `${ rw }x${ rh } → ${ canvasSize.x }x${ canvasSize.y }` + ( pipeline.upscaling || ( pipeline.fsr3 && rw !== canvasSize.x ) ? ` (${ Math.round( rw / canvasSize.x * 100 ) } %, ${ pipeline.fsr3 ? 'FSR 3' : 'FSR' })` : '' );
+		resolution.render = `${ rw }x${ rh } → ${ canvasSize.x }x${ canvasSize.y }` + ( pipeline.upscaling || ( pipeline.fsr3 && rw !== canvasSize.x ) ? ` (${ Math.round( rw / canvasSize.x * 100 ) } %, ${ pipeline.fsr3 ? 'FSR' : TEMPORAL ? 'TAA' : 'FSR 1' })` : '' );
 		describeRenderScale();
 
 	}
@@ -292,10 +294,10 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 	// (the ground truth renders at the canvas's resolution: no dynamic scale)
 	const dynamicRule = options.dynamicScale && 'dynamic' in quality.render && AA_MODE !== 'gt' ? quality.render : null;
-	// Under TAAU and FSR 3 the floor rises so the canvas is at most TAAU_MAX_UPSCALE times the render per axis
+	// Under TAA and FSR 3 the floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE times the render per axis
 	// (DynamicResolution.ts).
 	const start = host.size();
-	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.width, start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taau' || AA_MODE === 'fsr3' ? TAAU_MAX_UPSCALE : Infinity, store: host.store } ) : null;
+	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.width, start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taa' || AA_MODE === 'fsr3' ? TEMPORAL_MAX_UPSCALE : Infinity, store: host.store } ) : null;
 	const frameRateParam = params.get( 'frameRate' );
 	// (the queue whose completed work bounds a paused page's frames in flight)
 	const gpuQueue = gpuDevice<{ queue: { onSubmittedWorkDone(): Promise<void> } }>( renderer ).queue;

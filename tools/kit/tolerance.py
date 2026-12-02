@@ -1,4 +1,4 @@
-"""The parity tolerance: when two paused frames of a temporal AA mode (taa, taau) count as the same
+"""The parity tolerance: when two paused frames of a temporal AA mode (taa) count as the same
 image. MSAA paused frames are bit-identical between runs and are compared exactly.
 Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
 
@@ -22,7 +22,7 @@ The model (all levels are 8-bit code values of the PNG, per channel):
   - NVIDIA FLIP (perceptual difference), reported only and only when flip-evaluator is installed:
     the levels above are the gate, since FLIP's mean over a frame is too forgiving of small regions.
 
-Calibration: every A/A pair of one build recorded (taa, taau and msaa; quiet and contended GPU;
+Calibration: every A/A pair of one build recorded (taa and msaa; quiet and contended GPU;
 forced strike, storm, rain; vegPrepass=0), and synthetic regressions cut into those frames (a 1-level change over a 48 px
 square, a recoloured flower patch, a 0.25 px shift of a 384 px crop, a missing 6 px flower or the
 islander's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43 of

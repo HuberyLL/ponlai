@@ -152,12 +152,12 @@ The following rendering and A/B options are read at load. The runtime switches f
 page are in `packages/render/debug/DebugFlags.ts`.
 
 - `aa` selects the anti-aliasing mode (`packages/render/post/Antialiasing.ts`), over the tier's
-  `aa` setting. Every tier's default is `msaa`. The GUI's Antialiasing control reloads the page
-  with any of MSAA 4x, TAAU, FSR 3.1, TAA and Off; the game's settings menu offers all but Off.
+  `aa` setting. Every tier's default is `taa`. The GUI's Antialiasing control reloads the page
+  with any of TAA, MSAA, FSR and Off; the game's settings menu offers all but Off.
   - `msaa`: 4 samples, upscaled by FSR 1.
   - `off`: one sample.
-  - `taa` and `taau`, the temporal modes: one sample, jittered, with motion vectors, resolved
-    against a history in `TemporalAA.ts`, at the render resolution or upsampled to the canvas.
+  - `taa`: one sample, jittered, with motion vectors, resolved against a history at the canvas
+    resolution in `TemporalAA.ts`, whatever size the scene renders at.
     Once it has converged, a paused page shows the rest image, the average over the jitter
     sequence (`TemporalRest.ts`). Anything that changes the scene raises a scene event
     (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
@@ -166,7 +166,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
     `aa=off`, since WebGPU multisamples with 1 or 4 samples only.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
-  set of captures under a temporal mode passes `--aa taau`.
+  set of captures under a temporal mode passes `--aa taa`.
 - `aa=fsr3` uses AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`, integrated
   by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample, jittered with
   FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the render
@@ -191,7 +191,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
   - `loop.step`'s `converge( i )`, where it returns true, holds the scene after frame i's tick and
     renders it until the rest image has converged.
   - `tools/kit/parity/capture-clip.mjs --aa gt [--gt-jitters n]` captures it that way. So does a
-    clip of one frame (`--clip rest`) under `aa=taa|taau`, with their own rest sequence.
+    clip of one frame (`--clip rest`) under `aa=taa`, with their own rest sequence.
   - After `loop.step`, `loop.start()` resumes the clock with a first delta of at most one frame.
 - `taaResolve=off` (debug builds) runs the temporal modes without their resolve. The jittered frame
   is shown as it renders, through the output passes with the colour grade's vignette and dither.
@@ -709,7 +709,8 @@ the island's or the game's.
 - `review` loads the art-review scene instead of the game: one islander walking a loop, the GUI.
   The capture, parity, probe, profile and verify tools load it (`tools/kit/page-query.mjs`).
 - `graphicsStore=on|off` sets whether the page reads and writes the player's graphics settings
-  (`app/GraphicsSettings.ts`) and language (`app/LanguageSettings.ts`). It is on by default and
+  (`app/GraphicsSettings.ts`), other settings (`app/PlayerControl.ts`) and language
+  (`app/LanguageSettings.ts`). It is on by default and
   off in an automated browser, so a capture or a check loads what its address names. Under
   `quality`, the stored settings are not read; an address's `aa` or `tier.<setting>` wins over the
   stored choice of that setting, and its `lang` over the stored language.
@@ -720,9 +721,10 @@ the island's or the game's.
   unless `grow` is given.
 - `new` starts a new game, which replaces the save when it first saves.
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
-  every minute and when the page is hidden or left. It is on by default, and off in an automated
-  browser, so that a capture or a check neither resumes a game left in its browser profile nor
-  leaves one. `load` resumes the save whatever `autosave` says (`packages/game/save.ts`).
+  every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
+  is on by default, and off in an automated browser, so that a capture or a check neither resumes a
+  game left in its browser profile nor leaves one. `load` resumes the save whatever `autosave` says
+  (`packages/game/save.ts`).
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings
@@ -798,7 +800,7 @@ the two equal).
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high` | high | render | the quality tier, the settings menu's preset |
-| `aa` | `msaa`, `taa`, `taau`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
+| `aa` | `taa`, `msaa`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `msaa` | `1`, `2`, `4` | none | render | the older alias of `aa`: `4` msaa, `1` and `2` off |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=fsr3` (debug pages only) |
 | `taaResolve` | `off` | on | render | `off`: the temporal modes without their resolve (debug pages only) |
@@ -844,7 +846,7 @@ the two equal).
 | `nearFovFrom` | a number from 0 | 50 | app | the distance the fov widens from (m) |
 | `soil` | `0`, `1` | on | app | `0`: the ground without its soil layer |
 | `autoQuality` | `detect`, `off` | a first visit times the GPU | app | `detect` times the GPU again to choose the tier, `off` keeps high |
-| `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's graphics settings and language |
+| `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants` | none | app | the test scene `scenes.html` shows |

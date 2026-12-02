@@ -10,6 +10,7 @@ import { MORE_RESOURCES, RESOURCES, withItems } from './data/resources.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
 import { setInkUnit } from './InkPath.ts';
+import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, t } from './i18n/i18n.ts';
 import { PALETTE } from './Palette.ts';
 import { People } from './People.ts';
@@ -47,8 +48,10 @@ import { TopRow } from './TopRow.ts';
 //
 // Keys: one listener ahead of the app's (capture, on the window) routes them, the record first
 // (it takes every key while open: the world behind it is still), then the build bar's (1-9, the
-// arrows, Esc, /), then Enter to the speak bar and Esc to let go of the selected islander; a key it
-// takes reaches neither the camera nor the app. Typing in a field is the field's.
+// arrows, Esc, the search's), then the keys the player binds (settings/PlayerSettings.ts: the pause,
+// the build bar, the record, talking, the view's reset, which is the app's `resetView`) and Esc to let go of the
+// selected islander; a key it takes reaches neither the camera nor the app. Typing in a field is the
+// field's, and Enter and Space on a focused button the button's.
 //
 // Rules: the interface reads the simulation and acts only through the Game's methods; it never
 // duplicates a game rule but asks the simulation (a refusal: buildings.ts; a shortfall: stock.ts).
@@ -75,6 +78,8 @@ const FONT_TEXT = [ ...Array.from( { length: 10 }, ( _, i ) => dayName( i + 1 ) 
 
 export class GameUi {
 
+	/** the view's reset (the app's: FrontStart.ts) */
+	resetView: () => void = () => {};
 	private readonly shared: UiShared;
 	private readonly root: HTMLElement;
 	private readonly people: People;
@@ -191,7 +196,7 @@ export class GameUi {
 
 	private rescale(): void {
 
-		const k = Math.min( Math.max( Math.min( innerWidth / BOARD_W, innerHeight / BOARD_H ), 0.75 ), 3 );
+		const k = Math.min( Math.max( Math.min( innerWidth / BOARD_W, innerHeight / BOARD_H ), 0.75 ), 3 ) * this.shared.game.settings.number( 'uiScale' ) / 100;
 		// the inked strokes' pixels: the scale's and the screen's (a zoom, a window moved to another screen)
 		setInkUnit( k * devicePixelRatio );
 		if ( k === this.shared.k ) return;
@@ -209,7 +214,7 @@ export class GameUi {
 			e.stopImmediatePropagation();
 
 		};
-		const target = e.target as Element | null;
+		const target = e.target as Element | null, { settings } = this.shared.game;
 		const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 		// the browser's own shortcuts are never the interface's, nor any key while it is hidden
 		if ( e.ctrlKey || e.metaKey || e.altKey || this.away ) return;
@@ -217,7 +222,12 @@ export class GameUi {
 
 			// the world behind is still: no other key reaches the app or the camera (their
 			// defaults stay: Tab, a button's Enter and Space, F5)
-			if ( this.record.key( e ) ) take();
+			if ( settings.isKey( 'record', e.code ) ) {
+
+				this.record.setOpen( false );
+				take();
+
+			} else if ( this.record.key( e ) ) take();
 			else e.stopImmediatePropagation();
 			return;
 
@@ -229,10 +239,32 @@ export class GameUi {
 			return;
 
 		}
-		if ( e.key === 'Enter' && ! ( target instanceof HTMLButtonElement ) ) {
+		if ( target instanceof HTMLButtonElement && ( e.key === 'Enter' || e.key === ' ' ) ) return;
+		const pressed = ( action: KeyAction ) => settings.isKey( action, e.code );
+		if ( pressed( 'talk' ) ) {
 
-			// Enter leaves building for talking, or opens the bar to talk
+			// leaves building for talking, or opens the bar to talk
 			this.build.talk();
+			take();
+
+		} else if ( pressed( 'pause' ) ) {
+
+			if ( ! e.repeat ) this.shared.game.togglePause();
+			take();
+
+		} else if ( pressed( 'build' ) ) {
+
+			if ( ! e.repeat ) this.build.setOpen( ! this.build.open );
+			take();
+
+		} else if ( pressed( 'record' ) ) {
+
+			if ( ! e.repeat ) this.record.setOpen( true );
+			take();
+
+		} else if ( pressed( 'resetView' ) ) {
+
+			this.resetView();
 			take();
 
 		} else if ( e.key === 'Escape' && this.shared.selected !== null ) {

@@ -14,11 +14,14 @@
 //   idle queue where there is none; the loading screen waits for it, and a lower tier reloads.
 // - A resize keeps the island view's framing on the window's aspect.
 // - Behind the game's title screen the camera turns slowly round the island (`titleTurn`).
-// - The keys: Space pauses (the game its own clock), H hides the GUI, R / 1, 2, 3 the camera views.
+// - The keys: H hides the GUI, 2 and 3 the camera views, and where there is no game Space pauses and
+//   R / 1 is the island view. The game's page takes them only as a debug page (the dev server, `debug`,
+//   `profile`): a player's keys are the player's own (game/settings/PlayerSettings.ts).
 import * as THREE from 'three/webgpu';
 import { DAY_PRESETS, renderEvent, type RenderParts, type SceneContent, type SceneFrameSpec } from '../packages/render/index.ts';
 import { isCameraInputTarget, createIslandFrame, type IslandParts } from '../packages/island/index.ts';
 import { QualityDetector, qualityLines, rememberQuality } from './QualityDetect.ts';
+import { DEBUG_PAGE } from './PageSettings.ts';
 import type { PageParts } from './Page.ts';
 
 // the title's turn round the island (radians a second: a whole turn in about four minutes)
@@ -178,17 +181,18 @@ export function addKeys( render: RenderParts, page: PageParts ): void {
 	addEventListener( 'keydown', ( e ) => {
 
 		if ( e.repeat || e.ctrlKey || e.metaKey || e.altKey || isCameraInputTarget( e.target ) ) return;
-		if ( e.code === 'Space' ) {
+		// (the game's pause and its view's reset are the interface's: GameUi.ts)
+		if ( page.game && ! DEBUG_PAGE ) return;
+		if ( ! page.game && e.code === 'Space' ) {
 
 			e.preventDefault();
-			// the game pauses its own clock; the sea keeps moving
-			if ( page.game ) page.game.togglePause();
-			else { render.paused = ! render.paused; dayCycle.paused = render.paused; }
+			render.paused = ! render.paused;
+			dayCycle.paused = render.paused;
 			renderEvent( 'key toggle' );
 
 		}
 		if ( e.code === 'KeyH' ) { page.gui.show( page.gui._hidden ); renderEvent( 'key toggle' ); }
-		if ( e.code === 'KeyR' || e.code === 'Digit1' ) page.setCameraView( 'island' );
+		if ( ! page.game && ( e.code === 'KeyR' || e.code === 'Digit1' ) ) page.setCameraView( 'island' );
 		if ( e.code === 'Digit2' ) page.setCameraView( 'horizon' );
 		if ( e.code === 'Digit3' ) page.setCameraView( 'sky' );
 

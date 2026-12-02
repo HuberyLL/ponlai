@@ -7,7 +7,7 @@ import { preExposedRGBA } from './PreExposure.ts';
 
 // Rain after the resolve: the temporal modes draw the rain unjittered after the resolve.
 //
-// Rain after the resolve (Antialiasing.ts `AFTER_RESOLVE`: aa=taa|taau). The rain's streaks, its
+// Rain after the resolve (Antialiasing.ts `AFTER_RESOLVE`: aa=taa). The rain's streaks, its
 // splashes, its veil and the storm's spray are thin, fast or brief, and translucent: drawn into the jittered frame they leave
 // no motion of their own a history can follow, so the resolve either kept its history under them
 // (they faded and trailed) or, told by a reactive mask, took them from one jittered frame (the faint

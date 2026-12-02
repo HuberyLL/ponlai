@@ -10,6 +10,7 @@ import {
 	length, smoothstep, sin, cos, abs, pow, max, clamp, step,
 } from 'three/tsl';
 import { fetchAsset } from '../FetchAsset.ts';
+import { surfaceAnisotropy } from './TextureFiltering.ts';
 
 // Tileable detail textures baked on the GPU once at startup: rock, moss, sand and gravel.
 //
@@ -227,7 +228,7 @@ async function scanArray( files: readonly string[], suffix: string, colorSpace: 
 	map.magFilter = THREE.LinearFilter;
 	map.minFilter = THREE.LinearMipmapLinearFilter;
 	map.generateMipmaps = true;
-	map.anisotropy = 8;
+	map.anisotropy = surfaceAnisotropy( 8 );
 	map.needsUpdate = true;
 	return map;
 
@@ -246,7 +247,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 			type: THREE.UnsignedByteType, generateMipmaps: true,
 			minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
 			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false,
-			anisotropy: 8,
+			anisotropy: surfaceAnisotropy( 8 ),
 		} );
 		rt.texture.name = name;
 		return rt;
@@ -308,7 +309,7 @@ function detailArray( renderer: THREE.WebGPURenderer, targets: THREE.RenderTarge
 		depth: targets.length, type: THREE.UnsignedByteType, generateMipmaps: true,
 		minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
 		wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false,
-		anisotropy: 8,
+		anisotropy: surfaceAnisotropy( 8 ),
 	} );
 	array.texture.name = 'detail';
 	renderer.initRenderTarget( array );

@@ -7,6 +7,8 @@
 		"then": "，"
 	},
 	"top": {
+		"am": "上午",
+		"pm": "下午",
 		"run": "时间",
 		"pause": "暂停",
 		"play": "继续"
@@ -202,93 +204,242 @@
 		},
 		"settings": {
 			"title": "设置",
-			"graphics": "画面",
-			"language": "语言",
 			"back": "返回",
-			"preset": "预设",
-			"display": "显示",
-			"quality": "画质",
-			"reload": "重载",
-			"pending": "重新载入后生效：{{list}}",
-			"apply": "重新载入",
-			"confirm": "有的更改要重新载入才生效。现在重新载入？进度会先保存。",
-			"yes": "重新载入",
-			"no": "稍后"
+			"reset": "恢复默认",
+			"apply": "应用",
+			"page": {
+				"display": "显示",
+				"graphics": "画质",
+				"controls": "操控",
+				"keys": "键位",
+				"game": "游戏"
+			},
+			"section": {
+				"screen": "屏幕",
+				"picture": "画面",
+				"overall": "总体",
+				"image": "图像",
+				"shadows": "阴影",
+				"world": "场景",
+				"effects": "效果",
+				"camera": "镜头",
+				"game": "游戏",
+				"play": "游玩",
+				"interface": "界面"
+			},
+			"hint": {
+				"move": "选择",
+				"adjust": "调整",
+				"confirm": "确定",
+				"bind": "更改",
+				"clear": "清除",
+				"back": "返回"
+			},
+			"ask": {
+				"apply": "应用更改需要重新载入游戏\n进度会自动保存",
+				"leave": "有更改尚未应用",
+				"reset": "将「{{page}}」的设置恢复为默认？",
+				"detect": "重新检测适合这台电脑的画质\n显示与画质设置会重置，游戏将重新载入",
+				"reload": "重新载入",
+				"discard": "放弃",
+				"cancel": "取消",
+				"restore": "恢复",
+				"run": "检测"
+			}
 		},
-		"preset": {
+		"choice": {
+			"off": "关",
+			"on": "开",
 			"low": "低",
 			"medium": "中",
 			"high": "高",
-			"custom": "自定义"
+			"ultra": "极高"
 		},
 		"option": {
 			"display": {
 				"name": "显示模式",
-				"cost": "全屏不改变渲染开销",
 				"full": "全屏",
 				"window": "窗口"
 			},
 			"resolution": {
 				"name": "分辨率",
-				"cost": "渲染的像素数，低于屏幕时放大到屏幕；开销随像素数增减",
-				"auto": "自动",
-				"size": "{{width}} × {{height}}",
-				"native": "原生 {{width}} × {{height}}"
+				"size": "{{width}} × {{height}}"
 			},
 			"dynamic": {
-				"name": "动态分辨率",
-				"cost": "忙时降低分辨率，保住帧率",
-				"on": "开",
-				"off": "关"
-			},
-			"aa": {
-				"name": "抗锯齿",
-				"cost": "MSAA 最清晰；时间性方案更省，动态时略糊",
-				"msaa": "MSAA 4×",
-				"taa": "TAA",
-				"taau": "TAAU",
-				"fsr3": "FSR 3"
+				"name": "动态分辨率"
 			},
 			"frameRate": {
 				"name": "帧率上限",
-				"cost": "上限越低越省电",
 				"30": "30",
 				"60": "60",
+				"90": "90",
+				"120": "120",
 				"max": "不限"
 			},
-			"fps": {
-				"name": "帧率显示",
-				"cost": "在角落显示每秒帧数",
-				"off": "关",
-				"on": "开"
+			"brightness": {
+				"name": "亮度"
+			},
+			"stats": {
+				"name": "性能显示",
+				"fps": "帧率",
+				"full": "详细"
+			},
+			"preset": {
+				"name": "画质预设",
+				"custom": "自定义"
+			},
+			"detect": {
+				"name": "自动检测",
+				"run": "开始检测"
+			},
+			"aa": {
+				"name": "抗锯齿",
+				"taa": "TAA",
+				"msaa": "MSAA",
+				"fsr3": "FSR"
+			},
+			"upscale": {
+				"name": "超分辨率",
+				"auto": "自动",
+				"quality": "质量",
+				"balanced": "平衡",
+				"performance": "性能",
+				"ultra": "超级性能"
+			},
+			"sharpening": {
+				"name": "锐化"
+			},
+			"filtering": {
+				"name": "各向异性过滤",
+				"2x": "2×",
+				"4x": "4×",
+				"8x": "8×",
+				"16x": "16×"
+			},
+			"shadowMap": {
+				"name": "阴影质量"
 			},
 			"meadowShadows": {
-				"name": "草地阴影",
-				"cost": "草叶彼此投下的细影；关闭时环境光遮蔽也随之关闭",
-				"on": "开",
-				"off": "关"
+				"name": "草地阴影"
+			},
+			"contactShadows": {
+				"name": "接触阴影"
 			},
 			"ao": {
-				"name": "环境光遮蔽",
-				"cost": "草木与石缝的阴影",
-				"on": "开",
-				"off": "关"
+				"name": "环境光遮蔽"
 			},
 			"clouds": {
-				"name": "云",
-				"cost": "云的细节与刷新",
-				"high": "高",
-				"medium": "中",
-				"low": "低"
+				"name": "云层质量"
+			},
+			"haze": {
+				"name": "体积雾"
+			},
+			"reflections": {
+				"name": "水面反射"
+			},
+			"vegetation": {
+				"name": "植被密度"
+			},
+			"fallingLeaves": {
+				"name": "落叶"
+			},
+			"bloom": {
+				"name": "泛光"
+			},
+			"flare": {
+				"name": "镜头光晕"
+			},
+			"vignette": {
+				"name": "暗角"
+			},
+			"moveSpeed": {
+				"name": "移动速度"
+			},
+			"turnSpeed": {
+				"name": "旋转速度"
+			},
+			"zoomSpeed": {
+				"name": "缩放速度"
+			},
+			"invertTurn": {
+				"name": "反转水平旋转"
+			},
+			"invertTilt": {
+				"name": "反转垂直旋转"
+			},
+			"turnButton": {
+				"name": "旋转视角",
+				"middle": "鼠标中键",
+				"right": "鼠标右键"
+			},
+			"edgePan": {
+				"name": "边缘移动"
+			},
+			"autosave": {
+				"name": "自动存档",
+				"1": "1 分钟",
+				"2": "2 分钟",
+				"5": "5 分钟",
+				"10": "10 分钟"
+			},
+			"pauseOnBlur": {
+				"name": "切出窗口时暂停"
 			},
 			"lang": {
-				"name": "界面语言",
-				"cost": "菜单与界面的文字；自动跟随系统或浏览器的语言",
+				"name": "语言",
 				"auto": "自动",
 				"zh-CN": "中文",
 				"en": "English"
+			},
+			"uiScale": {
+				"name": "界面缩放",
+				"value": "{{value}}%"
+			},
+			"clock": {
+				"name": "时间格式",
+				"24": "24 小时制",
+				"12": "12 小时制"
 			}
 		},
-		"fps": "{{fps}} 帧"
+		"key": {
+			"press": "按下按键",
+			"none": "—",
+			"numpad": "小键盘 {{key}}",
+			"name": {
+				"Space": "空格",
+				"Enter": "回车",
+				"NumpadEnter": "小键盘回车",
+				"ShiftLeft": "左 Shift",
+				"ShiftRight": "右 Shift",
+				"Backspace": "退格",
+				"Delete": "删除",
+				"Insert": "Insert",
+				"Home": "Home",
+				"End": "End",
+				"PageUp": "PageUp",
+				"PageDown": "PageDown"
+			},
+			"action": {
+				"forward": "向前移动",
+				"back": "向后移动",
+				"left": "向左移动",
+				"right": "向右移动",
+				"turnLeft": "向左旋转",
+				"turnRight": "向右旋转",
+				"resetView": "重置视角",
+				"pause": "暂停 / 继续",
+				"build": "建造",
+				"search": "搜索建筑",
+				"talk": "说话",
+				"record": "沧海录"
+			}
+		},
+		"stats": {
+			"fps": "{{fps}} FPS",
+			"frame": "{{fps}} FPS  {{ms}} ms",
+			"low": "1% Low  {{fps}}",
+			"gpu": "GPU  {{ms}} ms",
+			"size": "{{width}} × {{height}}"
+		}
 	}
 }

@@ -143,6 +143,8 @@
 .pl-when { display: flex; align-items: baseline; gap: 14px; }
 .pl-day { font-size: 26px; white-space: nowrap; }
 .pl-clock { width: 92px; font-size: 30px; letter-spacing: 0.04em; }
+.pl-half { font-size: 16px; white-space: nowrap; color: var( --cang ); }
+.pl-half:empty { display: none; }
 .pl-divider { display: block; flex: none; color: var( --gao ); }
 .pl-run { display: flex; align-items: center; gap: 14px; padding: 0 4px; }
 .pl-run .pl-btn { height: 44px; }

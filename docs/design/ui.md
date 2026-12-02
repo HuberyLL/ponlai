@@ -37,8 +37,8 @@ game behind it: [Game design](game-design.md).
   rows; adding a building, a resource, a weather kind or a record entry never touches the
   components. Each list ships with a few placeholder rows that show every state the component
   draws (buildable, not yet buildable, short of a material, no icon yet).
-- **Out of scope for now**: settings pages beyond 画面 and 语言 (sound, controls); a brightness
-  calibration; the placement of any building in the world but the chest (it belongs to the 3D scene:
+- **Out of scope for now**: a sound page in the settings (the game has no sound yet); a gamepad;
+  the placement of any building in the world but the chest (it belongs to the 3D scene:
   `packages/game/Placement.ts`); telling time in 时辰 (the clock reads `08:00` until that is
   decided). The English page is a full translation, kept complete with the Chinese
   (`packages/game/ui/i18n/i18n.ts`), and laid out with the Chinese page's measures, untuned.
@@ -304,24 +304,65 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
 
 ### Settings
 
-- The heading 设置, the pages beneath it (画面 and 语言; the column leaves room for sound and
-  controls, never an empty page), 返回 at the foot.
-- 画面: the preset row (低 中 高 自定义), then the options in two groups, 显示 and 画质. Each option is
-  a row of exclusive choices, with a short 苍 line on what it costs; one that takes a reload carries
-  the mark 重载. Changing any option makes the preset 自定义, and choosing a preset sets every option.
-- 分辨率 lists sizes in pixels, as a PC game does: 自动 (the preset's own), the standard heights
-  from 720 up to below the screen's own, each with the screen's aspect (1920 × 1080), and 原生 with
-  the screen's size. A size below the screen's is upscaled to it.
+The settings read as a game's: pages by subject, one line per setting, its name at the left and its
+control at the right. Avoid a line of explanation under a setting: its name and its choices say
+what it is.
+
+- A 黛 mist lies over the left and clears to the right, where the live island shows what a change
+  does. The heading 设置 with the pages beside it, one long stroke beneath; the rows in one column
+  under small 苍 section names; at the foot the keys' hints at the left and, at the right, 恢复默认,
+  应用 (only with a change waiting) and 返回. A list longer than the window scrolls, with a stroke
+  at its right and its ends fading.
+- The pages, in their order:
+  - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, the
+    brightness, the performance readout.
+  - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 场景 and 效果.
+  - 操控: the camera's pan, rotation and zoom speeds, the turn's and tilt's inversions, the button
+    that turns the view and the pan at the screen's edge.
+  - 键位: each action's two keys.
+  - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
+    scale, the clock's format.
+- The pages list what is data: the graphics options (`packages/render/GraphicsOptions.ts`) and the
+  player's settings (`packages/game/settings/PlayerSettings.ts`). A new one is a row there and its
+  words in the catalogue.
+- A row with choices is a stepper: the choice between two arrows, a short stroke beneath for each
+  choice with the current one lit. It does not wrap under ←/→; a click on the words does, so a
+  switch takes one click. A range is a slider: a stroke with a knob, its number, and a faint tick at
+  the standard value. A key is a cell over a thin stroke, which waits for a key when taken.
+- The row in hand takes a faint band, a 金 stroke at its left and 金 in its control. The pointer
+  takes a row as ↑/↓ do.
+- 分辨率 lists sizes in pixels: the standard heights below the screen's own, each with the screen's
+  aspect (1920 × 1080), and the screen's own size, the default. A size below it is scaled to it.
+- 抗锯齿 is TAA (the default), MSAA or FSR, by those names alone. 超分 is an option of its own,
+  whatever the anti-aliasing: 自动 (the preset's own pixel count, the default), 关, 质量 (1.5 times
+  per axis), 平衡 (1.7), 性能 (2), 超级性能 (3). 锐化 scales the output's sharpening.
+- A preset sets every option of 画质 and none of 显示, which is the display's and not the machine's
+  strength. 自定义 shows while the options differ from every preset and cannot be chosen.
+- 自动检测 measures the machine again as a first visit does; it asks first, as it resets the display
+  and the graphics and reloads.
+- A setting that another one leaves nothing to do reads as off, dimmed, and takes no choice: 接触阴影
+  and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, 锐化 under MSAA with nothing upscaled, the
+  edge's speed without the edge.
+- A live setting applies at once. One that takes a reload waits: a short 金 stroke stands after its
+  name and 应用 appears at the foot. 应用 asks, saves the game and reloads into where the menu was
+  opened from (play from the pause menu, else the title). Leaving with one waiting asks: 应用, 放弃
+  (back to what this load built) or 取消.
+- 恢复默认 puts one page back, and asks first. A question stands over a deeper mist with the page
+  faded behind it; Esc takes its last answer, the one that changes nothing.
+- A key belongs to one action: binding it takes it from the other, and an action left with no key
+  shows its cells in 朱. Esc, Tab, the function keys and the modifiers but Shift are the browser's
+  and cannot be bound.
+- Every speed and sensitivity runs from 1 to 100 with 50 the standard, each 25 more or less twice or
+  half of it. The standard values are the game as it is without settings.
 - 语言: 自动, then each language by its own name (中文, English). 自动 takes the first of the
   browser's languages, which follow the system's, that the game has; with none, English. It takes a
   reload.
-- A live option applies at once. A reload option is named at the foot with 重新载入; leaving with
-  one pending asks whether to reload now or later (it applies at the next load either way). The game
-  is saved before a reload, which comes back where it was: into play from the pause menu, to the
-  title from the title.
-- Keys: ↑/↓ between rows (the pages' column first), ←/→ change the row's choice, Enter takes, Esc
-  goes back.
-- The frame-rate readout, when on, is a small 苍 number in the bottom right corner.
+- 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.
+- Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
+  takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.
+- The performance readout, when on, is small 缟 lines in a bottom corner: the left in play, whose
+  right holds the mallet, and the right on the screens, whose left holds the hints. 帧率 shows the
+  rate alone; 详细 adds the frame's time, the 1% low, the GPU's time and the rendered size.
 
 ## Motion
 

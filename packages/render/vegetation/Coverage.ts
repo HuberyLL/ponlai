@@ -10,7 +10,7 @@ import { LEAF_ALPHA_TEST } from './LeafTexture.ts';
 // (post/Antialiasing.ts), and the tag that finds vegetation materials:
 // - `ALPHA_TO_COVERAGE` picks the coverage path by the scene's samples; single-sampled, leaves take
 //   a plain alpha test and blades a dither (`coverageDither`). Under the temporal modes the leaves'
-//   test is a coverage band about the cutoff instead, dithered by the same threshold
+//   test is a coverage band from the cutoff inward instead, dithered by the same threshold
 //   (`coverageAlphaTest`, `useLeafCoverage`).
 // - To find vegetation materials read `userData.vegetation` (`markVegetation`), never
 //   `alphaToCoverage`: it is off without multisampling, and the depth prepass
@@ -28,8 +28,8 @@ type F = THREE.Node<'float'>;
 // pipeline then ignores alpha, so the softened alpha-tested edges and the grass's lowered coverage
 // would all draw solid. Without it leaves take a plain alpha test at the cutoff their
 // coverage-preserving mips were built for (`leafAlphaTexture`), and grass blades an ordered 4x4
-// dither (`coverageDither`); under the temporal modes the leaves take a dithered band about the
-// cutoff (`coverageAlphaTest`).
+// dither (`coverageDither`); under the temporal modes the leaves take a dithered band from the
+// cutoff inward (`coverageAlphaTest`).
 export { ALPHA_TO_COVERAGE };
 
 // Tags a material as vegetation (leaves and grass blades) for passes that treat it apart, such
@@ -65,18 +65,19 @@ export const coverageDither = Fn( () => {
 
 /** The temporal modes' leaf cut-out: a pixel keeps a share of an alpha-tested edge, as alpha to
  * coverage gives at 4x. The leaf's alpha crosses its cutoff over about one pixel (`fwidth`); the
- * share kept is ( alpha - cutoff ) / fwidth + 0.5, a band centred on the cutoff, and a pixel keeps
- * the leaf in a frame when the share reaches the frame's dither threshold (`coverageDither`), so the
- * resolve averages the edge's coverage instead of a hard step that crawls as the leaf moves across
- * pixels (a plain test at one sample a pixel). Centred on the cutoff, the band keeps the area the
- * coverage-preserving mips were built for (`leafAlphaTexture`). Returns the threshold for three's
- * alpha test, which discards alpha at or below it: alpha <= cutoff + ( threshold - 0.5 ) fwidth is
- * the band below the threshold. fwidth is taken at the top of the alpha test, before any branch of
- * three's (derivatives need uniform control flow). */
+ * share kept is ( alpha - cutoff ) / fwidth, the band three's alpha to coverage takes from the cutoff
+ * inward (its smoothstep's, whose mean share it keeps), so a leaf has one outline in every mode, and
+ * a pixel keeps the leaf in a frame when the share reaches the frame's dither threshold
+ * (`coverageDither`), so the resolve averages the edge's coverage instead of a hard step that crawls
+ * as the leaf moves across pixels (a plain test at one sample a pixel). (Centred on the cutoff, the
+ * band made the leaves about half a pixel wider than at 4x and a bamboo grove brighter.) Returns the
+ * threshold for three's alpha test, which discards alpha at or below it: alpha <= cutoff + threshold
+ * fwidth. fwidth is taken at the top of the alpha test, before any branch of three's (derivatives
+ * need uniform control flow). */
 export function coverageAlphaTest( alpha: F, cutoff: F ): F {
 
 	const width = max( fwidth( alpha ), 1e-4 );
-	return cutoff.add( coverageDither().sub( 0.5 ).mul( width ) );
+	return cutoff.add( coverageDither().mul( width ) );
 
 }
 

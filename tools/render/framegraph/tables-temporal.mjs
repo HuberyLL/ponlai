@@ -1,4 +1,4 @@
-// The frame graph under the temporal modes (aa=taa|taau, Pipeline.declareTemporalScene): the scene
+// The frame graph under the temporal modes (aa=taa, Pipeline.declareTemporalScene): the scene
 // half Pipeline declares, mirrored in its order of
 // declaration and followed by msaa's post passes (the temporal resolve's own passes, TemporalAA.ts,
 // are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
@@ -21,7 +21,7 @@ const CANVAS = { of: 'canvas' };
  * debug view keeps (its pass is left out). */
 export function declarePipelineTemporal( options = {} ) {
 
-	const o = { fsrPort: true, compositeOnce: true, debugView: null, ...options };
+	const o = { fsrPort: true, compositeOnce: true, meadowShadows: true, debugView: null, ...options };
 	const g = new GraphDecl();
 	const h = {};
 	// Pipeline's constructor (the scene's sample count is 1: 'scene' resolves to it)
@@ -45,14 +45,36 @@ export function declarePipelineTemporal( options = {} ) {
 	h.shaftsSource = g.color( 'shafts.source', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.shaftsRays = g.color( 'shafts.rays', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.bloom = declareBloomTargets( g );
+	// (the meadow's screen-space shadows, after the canvas)
+	if ( o.meadowShadows ) {
+
+		h.meadowCoverage = g.color( 'meadowCoverage', { size: RENDER, format: 'RGBA', type: 'UnsignedByte', samples: 'scene' } );
+		h.meadowDepth = g.color( 'meadowDepth', { size: RENDER, format: 'Red', type: 'Float' } );
+		h.meadowShadows = g.color( 'meadowShadows', { size: RENDER, format: 'Red', type: 'UnsignedByte', filter: 'nearest' } );
+
+	}
 	const sceneMRT = { name: 'sceneMRT' }, overlayMRT = { name: 'overlayMRT' };
 
-	// declareTemporalScene
+	// declareTemporalScene (declareScreenShade's passes first, inside the jittered span)
+	if ( h.meadowShadows ) {
+
+		g.addPass( 'meadowDepth', 'scene', ( b ) => {
+
+			h.meadowCoverage = b.write( h.meadowCoverage, { clear: true } );
+			h.sceneDepth = b.depth( h.sceneDepth, { write: true, clear: true } );
+			return { label: 'vegetation depth', jittered: true };
+
+		} );
+		g.addPass( 'meadowDepthResolve', 'quad', ( b ) => ( b.read( h.sceneDepth, 'samples' ), h.meadowDepth = b.write( h.meadowDepth ), { label: 'meadow shadows', jittered: true } ) );
+		g.addPass( 'meadowShadows', 'quad', ( b ) => ( b.read( h.meadowDepth ), h.meadowShadows = b.write( h.meadowShadows ), { label: 'meadow shadows', jittered: true } ) );
+
+	}
 	g.addPass( 'opaque', 'scene', ( b ) => {
 
+		if ( h.meadowShadows ) b.read( h.meadowShadows );
 		h.sceneColor = b.write( h.sceneColor, { clear: true } );
 		h.velocity = b.write( h.velocity, { clear: true } );
-		h.sceneDepth = b.depth( h.sceneDepth, { write: true, clear: true } );
+		h.sceneDepth = b.depth( h.sceneDepth, { write: true, clear: ! h.meadowShadows } );
 		return { label: 'opaque scene', mrt: sceneMRT, jittered: true };
 
 	} );
@@ -137,6 +159,9 @@ const w = ( name, size, format, type ) => ( { name, size, format, type, samples:
 const SCENE = [ w( 'sceneColor', R, 'RGBA', 'HalfFloat' ), w( 'velocity', R, 'RGBA', 'HalfFloat' ) ];
 const DEPTH = ( write ) => ( { ...w( 'sceneDepth', R, null, 'Float' ), write } );
 export const TEMPORAL_SCENE = [
+	{ name: 'meadowDepth', kind: 'scene', label: 'vegetation depth', when: null, jittered: true, writes: [ w( 'meadowCoverage', R, 'RGBA', 'UnsignedByte' ) ], depth: DEPTH( true ), target: 'meadowCoverage|sceneDepth' },
+	{ name: 'meadowDepthResolve', kind: 'quad', label: 'meadow shadows', when: null, jittered: true, writes: [ w( 'meadowDepth', R, 'Red', 'Float' ) ], depth: null, target: 'meadowDepth|-' },
+	{ name: 'meadowShadows', kind: 'quad', label: 'meadow shadows', when: null, jittered: true, writes: [ w( 'meadowShadows', R, 'Red', 'UnsignedByte' ) ], depth: null, target: 'meadowShadows|-' },
 	{ name: 'opaque', kind: 'scene', label: 'opaque scene', when: null, jittered: true, writes: SCENE, depth: DEPTH( true ), target: 'sceneColor+velocity|sceneDepth' },
 	{ name: 'depthResolve', kind: 'quad', label: 'depth & copy resolves', when: null, jittered: true, writes: [ w( 'linearDepth', R, 'RG', 'Float' ) ], depth: null, target: 'linearDepth|-' },
 	{ name: 'opaqueCopy', kind: 'callback', label: 'depth & copy resolves', when: null, jittered: true, writes: [ w( 'opaqueColor', R, 'RGBA', 'HalfFloat' ) ], depth: null, target: 'opaqueColor|-' },
@@ -146,9 +171,10 @@ export const TEMPORAL_SCENE = [
 ];
 const POST = [ 'hazeShadow', 'hazeLight', 'shaftsSource', 'shaftsRays', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output', 'easu', 'upscaledOutput' ];
 const READS = {
-	opaque: [],
-	depthResolve: [ 'sceneDepth@1:samples' ], opaqueCopy: [ 'sceneColor@1:sample' ],
-	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@2:samples' ],
+	meadowDepth: [], meadowDepthResolve: [ 'sceneDepth@1:samples' ], meadowShadows: [ 'meadowDepth@1:sample' ],
+	opaque: [ 'meadowShadows@1:sample' ],
+	depthResolve: [ 'sceneDepth@2:samples' ], opaqueCopy: [ 'sceneColor@1:sample' ],
+	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@3:samples' ],
 	overlay: [ 'linearDepth@1:sample', 'surfaceDepth@1:sample' ],
 	hazeShadow: [], hazeLight: [ 'haze.visibility@1:sample?' ],
 	shaftsSource: [ 'surfaceDepth@1:sample' ], shaftsRays: [ 'shafts.source@1:sample?' ], postConstants: [ 'shafts.source@1:sample?' ],
@@ -196,7 +222,7 @@ export const checks = [
 		for ( const p of s.passes ) if ( READS[ p.name ] ) assert.deepEqual( p.reads, READS[ p.name ], p.name );
 		// the post passes are msaa's, none jittered
 		assert.ok( s.passes.slice( TEMPORAL_SCENE.length ).every( ( p ) => ! p.jittered ) );
-		assert.deepEqual( s.jitterSpan, [ 'opaque', 'overlay' ] );
+		assert.deepEqual( s.jitterSpan, [ 'meadowDepth', 'overlay' ] );
 		assert.deepEqual( s.copies, [ 'surfaceDepth->surfaceDepthPrev' ] );
 		assert.ok( s.targets.every( ( t ) => t.samples === 1 ), 'every target single-sampled' );
 		assert.deepEqual( s.targets.find( ( t ) => t.key === 'sceneColor+velocity|sceneDepth' ), { key: 'sceneColor+velocity|sceneDepth', size: R, samples: 1, pingPong: false } );
@@ -215,7 +241,7 @@ export const checks = [
 			const c = compileTemporal( variant );
 			assert.deepEqual( c.culled, [], JSON.stringify( variant ) );
 			assert.deepEqual( c.passNames.slice( 0, TEMPORAL_SCENE.length ), TEMPORAL_SCENE.map( ( p ) => p.name ), JSON.stringify( variant ) );
-			assert.deepEqual( c.summary().jitterSpan, [ 'opaque', 'overlay' ] );
+			assert.deepEqual( c.summary().jitterSpan, [ 'meadowDepth', 'overlay' ] );
 
 		}
 
@@ -225,16 +251,17 @@ export const checks = [
 
 		const c = compileTemporal();
 		const wet = c.ops( 'derived', c.maskOf( [ ...BASE, 'overlay' ] ) );
-		assert.deepEqual( opsOf( wet, 'opaque' ), { colors: [ col( 'sceneColor', 'clear', 'store' ), col( 'velocity', 'clear', 'store' ) ], depth: dep( 'sceneDepth', true, 'clear', 'store' ), rewrite: false } );
+		assert.deepEqual( opsOf( wet, 'opaque' ), { colors: [ col( 'sceneColor', 'clear', 'store' ), col( 'velocity', 'clear', 'store' ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: false } );
 		assert.deepEqual( opsOf( wet, 'opaqueCopy' ), { colors: [ col( 'opaqueColor', 'clear', 'store' ) ], depth: null, rewrite: false } );
 		assert.deepEqual( opsOf( wet, 'water' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'store' ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: false } );
 		// the overlay is the last pass into the scene target: its velocity (read by nothing until the
 		// resolve) and its depth go
 		assert.deepEqual( opsOf( wet, 'overlay' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'discard' ) ], depth: dep( 'sceneDepth', false, 'load', 'discard' ), rewrite: true } );
-		assert.equal( wet.rewrites, 1 );
+		// (and the meadow's coverage, which nothing reads at one sample, after its own pass)
+		assert.equal( wet.rewrites, 2 );
 		const dry = c.ops( 'derived', c.maskOf( BASE ) );
 		assert.deepEqual( opsOf( dry, 'water' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'discard' ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: true } );
-		assert.equal( dry.rewrites, 1 );
+		assert.equal( dry.rewrites, 2 );
 		// the surface depth is stored for its frame-end copy whatever reads it
 		for ( let m = 0; m <= c.fullMask; m ++ ) assert.equal( opsOf( c.ops( 'derived', m ), 'surfaceResolve' ).colors[ 0 ].store, 'store' );
 		// no resolve anywhere (one sample), and the legacy table (msaa's discard in the rain) rewrites nothing

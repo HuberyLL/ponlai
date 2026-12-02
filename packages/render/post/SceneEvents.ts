@@ -5,7 +5,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // The app's scene events for the temporal modes: what changes the scene says so in one call.
 //
-// The app's scene events for the temporal modes (Antialiasing.ts: aa=taa|taau). A temporal frame
+// The app's scene events for the temporal modes (Antialiasing.ts: aa=taa). A temporal frame
 // is a function of the frames before it, so whatever changes the scene in a way the frames
 // themselves do not show must say so, at the site that does it, with one call: `renderEvent( reason
 // )` for the render pipeline's own reasons, the function of the declaration that names it for the

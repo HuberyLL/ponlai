@@ -7,6 +7,8 @@
 		"then": ", "
 	},
 	"top": {
+		"am": "AM",
+		"pm": "PM",
 		"run": "Time",
 		"pause": "Pause",
 		"play": "Play"
@@ -203,93 +205,242 @@
 		},
 		"settings": {
 			"title": "Settings",
-			"graphics": "Graphics",
-			"language": "Language",
 			"back": "Back",
-			"preset": "Preset",
-			"display": "Display",
-			"quality": "Quality",
-			"reload": "reload",
-			"pending": "Applies after a reload: {{list}}",
-			"apply": "Reload",
-			"confirm": "Some changes apply after a reload. Reload now? The game is saved first.",
-			"yes": "Reload",
-			"no": "Later"
+			"reset": "Reset",
+			"apply": "Apply",
+			"page": {
+				"display": "Display",
+				"graphics": "Graphics",
+				"controls": "Controls",
+				"keys": "Keys",
+				"game": "Game"
+			},
+			"section": {
+				"screen": "Screen",
+				"picture": "Picture",
+				"overall": "Overall",
+				"image": "Image",
+				"shadows": "Shadows",
+				"world": "World",
+				"effects": "Effects",
+				"camera": "Camera",
+				"game": "Game",
+				"play": "Gameplay",
+				"interface": "Interface"
+			},
+			"hint": {
+				"move": "Select",
+				"adjust": "Adjust",
+				"confirm": "Confirm",
+				"bind": "Rebind",
+				"clear": "Clear",
+				"back": "Back"
+			},
+			"ask": {
+				"apply": "Applying the changes reloads the game.\nYour progress is saved.",
+				"leave": "Some changes have not been applied.",
+				"reset": "Reset the {{page}} settings to default?",
+				"detect": "Detect the best settings for this computer?\nDisplay and graphics settings are reset and the game reloads.",
+				"reload": "Reload",
+				"discard": "Discard",
+				"cancel": "Cancel",
+				"restore": "Reset",
+				"run": "Detect"
+			}
 		},
-		"preset": {
+		"choice": {
+			"off": "Off",
+			"on": "On",
 			"low": "Low",
 			"medium": "Medium",
 			"high": "High",
-			"custom": "Custom"
+			"ultra": "Ultra"
 		},
 		"option": {
 			"display": {
-				"name": "Display mode",
-				"cost": "Full screen costs nothing more",
-				"full": "Full screen",
-				"window": "Window"
+				"name": "Display Mode",
+				"full": "Fullscreen",
+				"window": "Windowed"
 			},
 			"resolution": {
 				"name": "Resolution",
-				"cost": "The pixels rendered, upscaled to the screen when fewer; the cost follows their count",
-				"auto": "Auto",
-				"size": "{{width}} × {{height}}",
-				"native": "Native {{width}} × {{height}}"
+				"size": "{{width}} × {{height}}"
 			},
 			"dynamic": {
-				"name": "Dynamic resolution",
-				"cost": "Lowers the resolution when busy to hold the frame rate",
-				"on": "On",
-				"off": "Off"
-			},
-			"aa": {
-				"name": "Anti-aliasing",
-				"cost": "MSAA is sharpest; temporal modes cost less and soften motion",
-				"msaa": "MSAA 4×",
-				"taa": "TAA",
-				"taau": "TAAU",
-				"fsr3": "FSR 3"
+				"name": "Dynamic Resolution"
 			},
 			"frameRate": {
-				"name": "Frame rate cap",
-				"cost": "A lower cap saves power",
+				"name": "Frame Rate Limit",
 				"30": "30",
 				"60": "60",
-				"max": "None"
+				"90": "90",
+				"120": "120",
+				"max": "Unlimited"
 			},
-			"fps": {
-				"name": "Frame rate readout",
-				"cost": "Shows frames per second in a corner",
-				"off": "Off",
-				"on": "On"
+			"brightness": {
+				"name": "Brightness"
+			},
+			"stats": {
+				"name": "Performance Stats",
+				"fps": "FPS",
+				"full": "Detailed"
+			},
+			"preset": {
+				"name": "Quality Preset",
+				"custom": "Custom"
+			},
+			"detect": {
+				"name": "Auto Detect",
+				"run": "Run"
+			},
+			"aa": {
+				"name": "Anti-Aliasing",
+				"taa": "TAA",
+				"msaa": "MSAA",
+				"fsr3": "FSR"
+			},
+			"upscale": {
+				"name": "Upscaling",
+				"auto": "Auto",
+				"quality": "Quality",
+				"balanced": "Balanced",
+				"performance": "Performance",
+				"ultra": "Ultra Performance"
+			},
+			"sharpening": {
+				"name": "Sharpening"
+			},
+			"filtering": {
+				"name": "Anisotropic Filtering",
+				"2x": "2×",
+				"4x": "4×",
+				"8x": "8×",
+				"16x": "16×"
+			},
+			"shadowMap": {
+				"name": "Shadow Quality"
 			},
 			"meadowShadows": {
-				"name": "Meadow shadows",
-				"cost": "The blades' fine shadows on each other; off turns ambient occlusion off too",
-				"on": "On",
-				"off": "Off"
+				"name": "Grass Shadows"
+			},
+			"contactShadows": {
+				"name": "Contact Shadows"
 			},
 			"ao": {
-				"name": "Ambient occlusion",
-				"cost": "Shadows in the grass and between stones",
-				"on": "On",
-				"off": "Off"
+				"name": "Ambient Occlusion"
 			},
 			"clouds": {
-				"name": "Clouds",
-				"cost": "Cloud detail and refresh",
-				"high": "High",
-				"medium": "Medium",
-				"low": "Low"
+				"name": "Cloud Quality"
+			},
+			"haze": {
+				"name": "Volumetric Fog"
+			},
+			"reflections": {
+				"name": "Water Reflections"
+			},
+			"vegetation": {
+				"name": "Vegetation Density"
+			},
+			"fallingLeaves": {
+				"name": "Falling Leaves"
+			},
+			"bloom": {
+				"name": "Bloom"
+			},
+			"flare": {
+				"name": "Lens Flare"
+			},
+			"vignette": {
+				"name": "Vignette"
+			},
+			"moveSpeed": {
+				"name": "Pan Speed"
+			},
+			"turnSpeed": {
+				"name": "Rotation Speed"
+			},
+			"zoomSpeed": {
+				"name": "Zoom Speed"
+			},
+			"invertTurn": {
+				"name": "Invert Horizontal Rotation"
+			},
+			"invertTilt": {
+				"name": "Invert Vertical Rotation"
+			},
+			"turnButton": {
+				"name": "Rotate View",
+				"middle": "Middle Mouse",
+				"right": "Right Mouse"
+			},
+			"edgePan": {
+				"name": "Edge Scrolling"
+			},
+			"autosave": {
+				"name": "Autosave Interval",
+				"1": "1 minute",
+				"2": "2 minutes",
+				"5": "5 minutes",
+				"10": "10 minutes"
+			},
+			"pauseOnBlur": {
+				"name": "Pause on Focus Loss"
 			},
 			"lang": {
 				"name": "Language",
-				"cost": "The words of the menus and the interface; Auto follows the system or browser language",
 				"auto": "Auto",
 				"zh-CN": "中文",
 				"en": "English"
+			},
+			"uiScale": {
+				"name": "UI Scale",
+				"value": "{{value}}%"
+			},
+			"clock": {
+				"name": "Time Format",
+				"24": "24-Hour",
+				"12": "12-Hour"
 			}
 		},
-		"fps": "{{fps}} fps"
+		"key": {
+			"press": "Press a key",
+			"none": "—",
+			"numpad": "Num {{key}}",
+			"name": {
+				"Space": "Space",
+				"Enter": "Enter",
+				"NumpadEnter": "Num Enter",
+				"ShiftLeft": "Left Shift",
+				"ShiftRight": "Right Shift",
+				"Backspace": "Backspace",
+				"Delete": "Delete",
+				"Insert": "Insert",
+				"Home": "Home",
+				"End": "End",
+				"PageUp": "PageUp",
+				"PageDown": "PageDown"
+			},
+			"action": {
+				"forward": "Move Forward",
+				"back": "Move Back",
+				"left": "Move Left",
+				"right": "Move Right",
+				"turnLeft": "Rotate Left",
+				"turnRight": "Rotate Right",
+				"resetView": "Reset View",
+				"pause": "Pause / Resume",
+				"build": "Build",
+				"search": "Search Buildings",
+				"talk": "Speak",
+				"record": "Chronicle"
+			}
+		},
+		"stats": {
+			"fps": "{{fps}} FPS",
+			"frame": "{{fps}} FPS  {{ms}} ms",
+			"low": "1% Low  {{fps}}",
+			"gpu": "GPU  {{ms}} ms",
+			"size": "{{width}} × {{height}}"
+		}
 	}
 }

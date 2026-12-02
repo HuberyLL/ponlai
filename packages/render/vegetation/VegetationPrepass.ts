@@ -27,7 +27,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // ones changes a little (same brightness, slightly crisper detail inside the canopy), since a
 // coverage pipeline shaded them more finely.
 //
-// Under the temporal modes (Antialiasing.ts: aa=taa|taau) the scene has one sample and no
+// Under the temporal modes (Antialiasing.ts: aa=taa) the scene has one sample and no
 // coverage: the vegetation is alpha-tested instead (leaves by a coverage band about their cutoff,
 // grass blades by their coverage, both against the per-frame dither: `coverageAlphaTest` and
 // `coverageDither` in vegetation/Coverage.ts), and the same pair is drawn. The depth copy then discards what
@@ -118,7 +118,8 @@ function depthMaterial( source: THREE.MeshStandardNodeMaterial ): THREE.MeshBasi
 
 	} else m.colorNode = vec4( 1 );
 	m.colorWrite = false;
-	if ( TEMPORAL ) m.mrtNode = velocityOutput( vec4( ...VELOCITY_CLEAR ) );
+	// (with the copies in a pass of their own, one colour target and no MRT)
+	if ( TEMPORAL && ! MEADOW_SHADOWS ) m.mrtNode = velocityOutput( vec4( ...VELOCITY_CLEAR ) );
 	m.name = ( source.name || 'vegetation' ) + '-depth';
 	invariantPosition( m );
 	return m;

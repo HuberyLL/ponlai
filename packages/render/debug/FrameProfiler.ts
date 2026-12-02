@@ -20,7 +20,7 @@ import { canvasContext, gpuDevice, pendingTimestamps, resolveTimestamps, takeTim
 // calls) whose interval covers it. Where passes run one after another this is simply each one's
 // duration. Two earlier rules failed:
 // - in the order they complete, each from the previous completion, a pass that ran inside a longer
-//   one hid the longer one's time before it started: in rain under TAAU the grade table's bake ran
+//   one hid the longer one's time before it started: in rain under TAA the grade table's bake ran
 //   inside the opaque scene and the frames' sum fell 1.5 ms short of their GPU time;
 // - in the order they start, each from the latest end so far, a render pass whose vertex stage
 //   started early took the time of the passes it waited on: under fsr3 the bloom's high pass was

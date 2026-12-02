@@ -43,7 +43,7 @@
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
 // view's query>` (the page reads the first of a repeated option), captured after the view's eval
 // once capture.mjs finds it ready. The default size renders 2K's pixel count on high (2388x1543), which
-// FSR 1 brings to 3456x2234. A temporal mode (taa, taau, fsr3, and the ground truth gt: 64 jitters
+// FSR 1 brings to 3456x2234. A temporal mode (taa, fsr3, and the ground truth gt: 64 jitters
 // at the canvas's resolution) is captured once its paused rest has converged.
 //
 // One page per set: only load-time options (tier, aa, size and ratio, the debug switches in --q)
@@ -75,7 +75,7 @@
 // tools/kit/reference.mjs. Repeats that differ are recorded in the manifest, not an error. --check
 // does the same for the reference (captured only from --ref-url), captures the test side with the
 // same options and runs `uv run tools/kit/diff-set.py <ref> <testDir> --views <the views>` with
-// --diff's options, by default `--temporal` for taa, taau, fsr3 and gt, else `--aa-floor` with
+// --diff's options, by default `--temporal` for taa, fsr3 and gt, else `--aa-floor` with
 // --repeat, else `--max-px1 0`.
 //
 // A failed view (a timeout, a page or console error, a crash) ends its page; it is retried on a
@@ -513,7 +513,7 @@ if ( mode === 'plain' ) {
 
 	} else {
 
-		const temporal = [ 'taa', 'taau', 'fsr3', 'gt' ].includes( options.aa );
+		const temporal = [ 'taa', 'fsr3', 'gt' ].includes( options.aa );
 		const diffArgs = options.diff ? options.diff.split( /\s+/ ).filter( Boolean ) : temporal ? [ '--temporal' ] : options.repeat ? [ '--aa-floor' ] : [ '--max-px1', '0' ];
 		// (not `python -I`: diff-set.py imports tolerance.py from its own directory)
 		const { code, out } = await run( 'uv', [ 'run', '--with', 'numpy', '--with', 'pillow', 'python', path.join( REPO, 'tools/kit/diff-set.py' ),

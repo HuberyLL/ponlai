@@ -43,7 +43,7 @@ byte for byte wherever the fresh load is bit-identical across loads
 rendering history). `verify-scene-jump.mjs` checks this, and it is the regression check for any
 change that adds state a jump must clear.
 
-Temporal frames (`aa=taa`, `taau`, `fsr3`, `gt`) are not bit-identical, and we chose not to make
+Temporal frames (`aa=taa`, `fsr3`, `gt`) are not bit-identical, and we chose not to make
 them so. The GPU ends a render pass on its own (tile overflow, preemption) at points that vary from
 draw to draw. A split pass shades a few samples differently (mostly through fragment derivatives),
 and the temporal rest averages many such frames and freezes what they held. Under a busy GPU, this

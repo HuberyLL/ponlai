@@ -30,11 +30,11 @@
 // load, that is another quick run with `--q`.
 //
 // Ready (the same sequence as capture.mjs, see tools/kit/capture-browser.mjs): the floor's frames and
-// the loading screen gone (waitForScene), then on a temporal page (taa, taau, fsr3, gt) the rest started
+// the loading screen gone (waitForScene), then on a temporal page (taa, fsr3, gt) the rest started
 // over and converged under the new epoch, then waitForStable: an MSAA page by stability (the image
 // stopped changing), a temporal one on its held rest; the loop is left stopped. A variant's image
 // therefore equals a fresh load with the setting in its URL within the rules sets are judged by:
-// MSAA byte-identical (`diff-set.py --aa-floor`), taau within `--temporal` (at most 3 levels on a
+// MSAA byte-identical (`diff-set.py --aa-floor`), taa within `--temporal` (at most 3 levels on a
 // few pixels, as its own A/A). Keep this sequence in step with capture.mjs.
 //
 // Screenshots: each crop through the screenshot's `clip` (only its pixels are encoded), a box of
@@ -67,7 +67,7 @@
 //
 // Cost: a variant costs its readiness and its crops, a few seconds, against several times that for
 // a fresh load: 3 views with a base and 2 variants take about 0.4 of the fresh loads' time under
-// MSAA and about 0.6 under taau, references reused and metrics included.
+// MSAA and about 0.6 under taa, references reused and metrics included.
 //
 // Exit codes (main's return, which capture-set exits with): 0 every view captured; 1 a view failed. An
 // unknown option, a missing view, a bad --size or variant labels that repeat throw, which

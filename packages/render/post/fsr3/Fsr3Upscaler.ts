@@ -6,6 +6,7 @@ import { jitter } from '../Jitter.ts';
 import { motionState, onTaaCut } from '../Motion.ts';
 import { TemporalRest, restEpoch, restKey } from '../TemporalRest.ts';
 import { sceneEvents } from '../SceneEvents.ts';
+import { sharpenScale } from '../FSR.ts';
 import type { TemporalFrame } from '../TemporalAA.ts';
 import type { FrameGraph, ResourceHandle, SizeClass } from '../graph/FrameGraph.ts';
 import type { PassBuilder } from '../graph/GraphCompiler.ts';
@@ -150,6 +151,16 @@ function storageTexture( name: string, f: R.Fsr3Format, linear: boolean, mips = 
 const groups = ( n: number, d: number ) => Math.trunc( ( n + d - 1 ) / d );
 // the vertical field of view of a projection, in radians
 const fovOf = ( p: THREE.Matrix4 ) => 2 * Math.atan( 1 / p.elements[ 5 ] );
+
+/** FSR 3's sharpness for the player's sharpening (FSR.ts `sharpenScale`): FSR 3 maps its 0 to 1 to
+ * RCAS's 2 to 0 stops, and the scale multiplies the weight, so off is a weight of next to nothing
+ * rather than a stop FSR 3 has no name for. */
+function scaledSharpness( sharpness: number ): number {
+
+	const weight = Math.min( 2 ** ( 2 * sharpness - 2 ) * sharpenScale.value, 1 );
+	return 1 + Math.log2( Math.max( weight, 1e-4 ) ) / 2;
+
+}
 
 export class Fsr3Upscaler {
 
@@ -549,7 +560,7 @@ export class Fsr3Upscaler {
 			jitterOffset: { x: - js * jitter.px.x, y: - js * jitter.px.y },
 			motionVectorScale: { x: - 0.5 * ms * render.width, y: 0.5 * ms * render.height },
 			renderSize: { ...render }, upscaleSize: { ...upscale },
-			enableSharpening: true, sharpness: this.settings.fsr3.sharpness,
+			enableSharpening: true, sharpness: scaledSharpness( this.settings.fsr3.sharpness ),
 			frameTimeDelta: step.step > 0 ? step.step * 1000 : step.interval,
 			preExposure: preExposure.scale.value, reset: false, cameraNear: 1, cameraFar: 60000, cameraFovAngleVertical: Math.PI / 4,
 			viewSpaceToMetersFactor: 1,

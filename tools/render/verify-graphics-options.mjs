@@ -4,8 +4,9 @@
 // setting of the profile (QualityProfile) and every choice sets exactly the option's fields; every
 // tier's row is one choice of every option, so a preset reads as a set of choices; a live option
 // sets only runtime settings (Quality.ts `RUNTIME_SETTINGS`), each named where it is applied; a
-// named preset resolves to its tier with no overrides, and a custom one to overrides that, applied
-// through `qualityProfile`, give the profile its choices name; a stored record of another version,
+// named preset resolves to its tier with no overrides, and a changed option to overrides that, applied
+// through `qualityProfile`, give the profile its choices name; a preset keeps the display's options,
+// and changing one of them leaves the preset's name; a stored record of another version,
 // with an unknown option or choice, or with an option missing, is refused whole; and a URL override
 // given after the stored ones wins (app/GraphicsSettings.ts `withStoredOverrides`). Run it after a
 // change to the options or the tiers' rows; it is part of `npm run check`.
@@ -26,7 +27,7 @@
 import '../kit/help.mjs';
 import { readFileSync } from 'node:fs';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { GRAPHICS_OPTIONS, GRAPHICS_VERSION, profileAt, presetRecord, readGraphicsRecord, resolveGraphics, tierChoice, withChoice, choiceValues } from '../../packages/render/GraphicsOptions.ts';
+import { GRAPHICS_OPTIONS, GRAPHICS_VERSION, profileAt, presetRecord, readGraphicsRecord, resolveGraphics, tierChoice, withChoice, withPreset, choiceValues } from '../../packages/render/GraphicsOptions.ts';
 import { QUALITY, QUALITY_TIERS, RUNTIME_SETTINGS, qualityProfile } from '../../packages/render/Quality.ts';
 import { withStoredOverrides } from '../../app/GraphicsSettings.ts';
 
@@ -38,13 +39,6 @@ for ( const o of GRAPHICS_OPTIONS ) {
 	ids.add( o.id );
 	assert.ok( o.choices.length >= 2, `${ o.id }: fewer than two choices` );
 	assert.ok( new Set( o.choices.map( ( c ) => c.id ) ).size === o.choices.length, `${ o.id }: a choice id twice` );
-	if ( o.page ) {
-
-		assert.equal( o.fields.length, 0, `${ o.id }: a page option sets no profile field` );
-		assert.ok( o.choices.some( ( c ) => c.id === o.page.default ), `${ o.id }: its default is not a choice` );
-		continue;
-
-	}
 	assert.ok( o.fields.length > 0, `${ o.id }: no fields` );
 	for ( const f of o.fields ) for ( const tier of QUALITY_TIERS ) assert.notEqual( profileAt( QUALITY[ tier ], f ), undefined, `${ o.id }: ${ f } is not a setting of ${ tier }'s row` );
 	for ( const c of o.choices ) assert.ok( same( Object.keys( c.values ).sort(), [ ...o.fields ].sort() ), `${ o.id }.${ c.id }: sets other fields than the option's` );
@@ -60,11 +54,12 @@ for ( const o of GRAPHICS_OPTIONS ) {
 }
 // each runtime setting is applied where Quality.ts says
 const stages = readFileSync( new URL( '../../packages/render/RenderStages.ts', import.meta.url ), 'utf8' );
+const island = readFileSync( new URL( '../../packages/island/IslandStages.ts', import.meta.url ), 'utf8' );
 const frame = readFileSync( new URL( '../../packages/render/assemble/SceneFrame.ts', import.meta.url ), 'utf8' );
 for ( const r of RUNTIME_SETTINGS ) {
 
 	const leaf = r.split( '.' ).pop();
-	assert.ok( stages.includes( `q.${ r }` ) || stages.includes( `runtimeQuality.${ r }` ) || frame.includes( `dynamic.${ leaf }` ) || ( r === 'frameRate' && frame.includes( 'setRate' ) ), `runtime setting ${ r } is applied nowhere` );
+	assert.ok( stages.includes( `q.${ r }` ) || [ stages, island ].some( ( text ) => text.includes( `runtimeQuality.${ r }` ) ) || frame.includes( `dynamic.${ leaf }` ) || ( r === 'frameRate' && frame.includes( 'setRate' ) ), `runtime setting ${ r } is applied nowhere` );
 
 }
 
@@ -82,7 +77,13 @@ for ( const tier of QUALITY_TIERS ) {
 		const profile = qualityProfile( built, overrides );
 		for ( const opt of GRAPHICS_OPTIONS ) for ( const f of opt.fields ) assert.ok( same( profileAt( profile, f ), choiceValues( opt.id, changed.options[ opt.id ] )[ f ] ), `${ tier } with ${ o.id }=${ c.id }: ${ f } is not the chosen value` );
 		// back to the tier's own choice names the preset again
-		if ( ! o.page ) assert.equal( withChoice( changed, o.id, tierChoice( o, tier ) ).preset, tier );
+		assert.equal( withChoice( changed, o.id, tierChoice( o, tier ) ).preset, tier );
+		if ( o.group === 'display' ) {
+
+			assert.equal( changed.preset, tier, `${ o.id } is the display's, yet it changed the preset's name` );
+			for ( const other of QUALITY_TIERS ) assert.equal( withPreset( changed, other ).options[ o.id ], c.id, `the ${ other } preset changed the display's ${ o.id }` );
+
+		} else assert.ok( same( withPreset( changed, tier ), r ), `the ${ tier } preset does not restore ${ o.id }` );
 
 	}
 

@@ -1,163 +1,194 @@
 import type { GraphicsOption, QualityTier } from '../../render/setup.ts';
-import { el, flag, under } from '../ui/dom.ts';
-import { locale, t } from '../ui/i18n/i18n.ts';
+import { KEY_ROWS, PLAYER_SETTINGS, bindable, type PlayerSetting, type PlayerSettings, type SettingPage } from '../settings/PlayerSettings.ts';
+import { levelStroke } from '../ui/Brush.ts';
+import { el, flag, svgEl, under } from '../ui/dom.ts';
+import { InkPath } from '../ui/InkPath.ts';
+import { lookup, t } from '../ui/i18n/i18n.ts';
+import { PALETTE } from '../ui/Palette.ts';
+import { ActionRow, KeysRow, SliderRow, StepperRow, scrollStroke, type Choice, type Row } from './SettingsRows.ts';
 import type { GraphicsControl, LanguageControl } from './Front.ts';
 
-// The settings: the 画面 (graphics) page, its preset row and its options, and the 语言 (language) page.
+// The settings menu: five pages of rows over the live island, the foot's actions and its questions.
 //
-// The settings over the dimmed world (docs/design/ui.md, Settings): the heading 设置 in calligraphy,
-// the pages beneath it (画面 and 语言; the column leaves room for sound and controls without
-// showing empty pages), 返回 at the foot. The 画面 page: the preset row (低 中 高 and 自定义, which
-// lights by itself once an option differs from every preset), then the options in two groups,
-// 显示 and 画质, each a row of exclusive choices (the chosen one 缟 with one 金 stroke beneath, the
-// others 苍), a short 苍 line on what it costs, and the mark 重载 on an option that takes a reload.
-// A live option applies at once; a reload option is kept and named at the foot with 重新载入, and
-// leaving the page with one pending asks first (the game is saved before the reload).
+// The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
+// 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column
+// at the left under a mist that clears to the right, where the island shows what a change does, and
+// at the foot the keys' hints, 恢复默认, 应用 (only with a change waiting for a reload) and 返回.
 //
-// The resolution's choices are named by their size in pixels as the output stands (its height, the
-// width the view's aspect: 1920 × 1080), and only those below the output's own height are offered,
-// with 原生 (native) naming the output's size; a stored height the output no longer exceeds shows
-// as native, which is what it renders. The 语言 page: 自动 (the system's or the browser's language)
-// and each language by its own name, a reload option (the words are taken as the page loads).
+// The rows are data: the graphics options of the render pipeline's table (GraphicsOptions.ts)
+// through the app's control, by group; the player's settings (PlayerSettings.ts) by page and
+// section; the keys' actions. Their words are in the catalogue by id (`front.option.<id>.name`; a
+// choice's, `front.option.<id>.<choice>`, else the shared `front.choice.<choice>`), so a new row
+// needs its data and its words. What is the menu's own: the display mode, the preset, the detection
+// and the language.
 //
-// Keys: ↑/↓ move between rows (the pages' column is the first row), ←/→ change the row's choice, Enter takes the focused one, Esc goes
-// back (closing the question first). The choices and their words are data: the options come from the
-// render pipeline's table (GraphicsOptions.ts) through the app's control, their words from the
-// catalogue by id (`front.option.<id>.<choice>`).
+// - A live setting acts at once. One that takes a reload waits: its row carries a 金 tick and the foot
+//   shows 应用, which asks, saves the game and reloads into where the menu was opened from. Leaving
+//   with one waiting asks: apply, discard (what this load built), or stay.
+// - The resolution's choices are named by their size in pixels as the output stands (its height,
+//   the width the view's aspect), and only those below the output's own height are offered besides
+//   the output's size itself (native); a stored height the output no longer exceeds shows as
+//   native, which is what it renders.
+// - 自定义 is shown, never chosen: it stands past the presets while the options differ from each.
+// - A question is asked over a mist with the page behind it inert; Esc takes its last answer.
+//
+// Keys: ↑/↓ between rows and on to the foot, ←/→ the row's control, Enter takes, Q/E turn the
+// pages, Esc goes back (first out of a cell that listens or a question).
 
-type Page = 'graphics' | 'language';
-type Row = { id: string; page: Page | null; buttons: Map<string, HTMLButtonElement>; choose( choice: string ): void; current(): string };
+const PAGES = [ 'display', 'graphics', 'controls', 'keys', 'game' ] as const;
+type Page = typeof PAGES[ number ];
+const TIERS: readonly QualityTier[] = [ 'low', 'medium', 'high' ];
+
+export interface SettingsContext {
+	graphics: GraphicsControl;
+	language: LanguageControl;
+	player: PlayerSettings;
+	/** back to the screen the menu was opened from */
+	close(): void;
+	/** where a reload opens: the screen's own place */
+	into(): 'play' | 'title';
+}
+
+// (the keys of rows that are data are built from their ids)
+const say = ( key: string, values?: Record<string, unknown> ) => ( t as unknown as ( key: string, values?: Record<string, unknown> ) => string )( key, values );
+const nameOf = ( id: string ) => say( `front.option.${ id }.name` );
+const choiceOf = ( id: string, choice: string ) => lookup( `front.option.${ id }.${ choice }`, lookup( `front.choice.${ choice }`, choice ) );
 
 export class SettingsPage {
 
+	private readonly context: SettingsContext;
 	private readonly screen: HTMLElement;
-	private readonly graphics: GraphicsControl;
-	private readonly language: LanguageControl;
-	private readonly rows: Row[] = [];
+	private readonly main: HTMLElement;
+	private readonly list: HTMLElement;
+	private readonly tabs = new Map<Page, HTMLButtonElement>();
 	private readonly bodies = new Map<Page, HTMLElement>();
-	private page: Page = 'graphics';
-	// the page the rows being built belong to
-	private building: Page | null = null;
-	private readonly pending: HTMLElement;
-	private readonly confirm: HTMLElement;
-	private readonly onClose: () => void;
-	private readonly into: () => 'play' | 'title';
+	private readonly rows: Record<Page, Row[]> = { display: [], graphics: [], controls: [], keys: [], game: [] };
+	private readonly hints: HTMLElement;
+	private readonly foot: HTMLElement;
+	private readonly apply: HTMLButtonElement;
+	private readonly question: HTMLElement;
+	private readonly placeScroll: () => void;
+	private readonly loadedLanguage: string;
+	private page: Page = 'display';
+	private isShown = false;
+	private cancel: ( () => void ) | null = null;
+	// what the resolution's names and the display mode were read from
+	private output = '';
 
-	constructor( parent: Element, graphics: GraphicsControl, language: LanguageControl, onClose: () => void, into: () => 'play' | 'title' ) {
+	constructor( parent: Element, context: SettingsContext ) {
 
-		this.graphics = graphics;
-		this.language = language;
-		this.onClose = onClose;
-		this.into = into;
+		this.context = context;
+		this.loadedLanguage = context.language.choice;
 		const screen = this.screen = el( 'div', 'pl-screen pl-settings', parent );
 		screen.setAttribute( 'role', 'dialog' );
 		screen.setAttribute( 'aria-label', t( 'front.settings.title' ) );
-		el( 'div', 'pl-settings-name pl-title pl-xb', screen, t( 'front.settings.title' ) );
-		const pages = el( 'nav', 'pl-settings-pages', screen );
-		const pageButtons = new Map<string, HTMLButtonElement>();
-		const pageRow: Row = { id: 'page', page: null, buttons: pageButtons, current: () => this.page, choose: ( c ) => {
+		const main = this.main = el( 'div', 'pl-settings-main', screen );
 
-			this.page = c as Page;
-			this.refresh();
+		const head = el( 'div', 'pl-settings-head', main );
+		el( 'div', 'pl-settings-name pl-title pl-xb', head, t( 'front.settings.title' ) );
+		const nav = el( 'nav', 'pl-settings-tabs', head );
+		nav.setAttribute( 'role', 'tablist' );
+		el( 'span', 'pl-hint-key', nav, 'Q' );
+		for ( const page of PAGES ) {
 
-		} };
-		for ( const [ id, words ] of [ [ 'graphics', t( 'front.settings.graphics' ) ], [ 'language', t( 'front.settings.language' ) ] ] as const ) {
-
-			pageButtons.set( id, this.button( words, pages, () => pageRow.choose( id ) ) );
-
-		}
-		this.rows.push( pageRow );
-		this.button( t( 'front.settings.back' ), el( 'div', 'pl-settings-back', screen ), () => this.leave() );
-
-		const body = el( 'div', 'pl-settings-body', screen );
-		this.bodies.set( 'graphics', body );
-		this.building = 'graphics';
-		this.addPresetRow( body );
-		const groups: Array<[ 'display' | 'quality', string ]> = [ [ 'display', t( 'front.settings.display' ) ], [ 'quality', t( 'front.settings.quality' ) ] ];
-		for ( const [ group, name ] of groups ) {
-
-			el( 'div', 'pl-settings-group pl-label', body, name );
-			if ( group === 'display' ) this.addDisplayRow( body );
-			for ( const option of graphics.options ) if ( option.group === group ) this.addOptionRow( body, option );
+			const b = this.button( say( `front.settings.page.${ page }` ), nav, () => this.turnTo( page ) );
+			b.setAttribute( 'role', 'tab' );
+			this.tabs.set( page, b );
 
 		}
-		const words = el( 'div', 'pl-settings-body', screen );
-		this.bodies.set( 'language', words );
-		this.building = 'language';
-		this.addLanguageRow( words );
-		this.building = null;
-		this.pending = el( 'div', 'pl-settings-pending', screen );
-		this.confirm = el( 'div', 'pl-confirm', screen );
-		const box = el( 'div', 'pl-confirm-box', this.confirm );
-		el( 'div', '', box, t( 'front.settings.confirm' ) );
-		const answers = el( 'div', 'pl-confirm-row', box );
-		this.button( t( 'front.settings.yes' ), answers, () => this.graphics.reload( this.into() ) );
-		// later: the choice is kept and applies at the next load; leaving goes on
-		this.button( t( 'front.settings.no' ), answers, () => {
+		el( 'span', 'pl-hint-key', nav, 'E' );
+		const rule = svgEl( 'svg', { class: 'pl-settings-rule pl-sh', viewBox: '0 0 1000 14', 'aria-hidden': 'true' }, head );
+		new InkPath( rule, { colour: PALETTE.gao, opacity: 0.8 }, 23 ).set( levelStroke( 2, 996, 7, 4.2, 1.6, { entry: 0.05, exit: 0.55 } ) );
 
-			const leaving = this.leaving;
-			this.ask( false );
-			if ( leaving ) this.onClose();
+		this.list = el( 'div', 'pl-settings-list', main );
+		this.placeScroll = scrollStroke( main, this.list );
+		for ( const page of PAGES ) this.bodies.set( page, el( 'div', 'pl-settings-body', this.list ) );
+		this.buildDisplay();
+		this.buildGraphics();
+		this.buildPlayer( 'controls' );
+		this.buildKeys();
+		this.buildPlayer( 'game' );
 
-		} );
+		const foot = this.foot = el( 'div', 'pl-settings-foot', main );
+		this.hints = el( 'div', 'pl-settings-hints', foot );
+		this.hints.setAttribute( 'aria-hidden', 'true' );
+		this.button( t( 'front.settings.reset' ), foot, () => this.askReset() );
+		this.apply = this.button( t( 'front.settings.apply' ), foot, () => this.askApply() );
+		this.button( t( 'front.settings.back' ), foot, () => this.leave() );
+		this.question = el( 'div', 'pl-confirm', screen );
+		this.question.setAttribute( 'role', 'alertdialog' );
+		// the hints follow the row in hand
+		main.addEventListener( 'focusin', () => this.showHints() );
 
 	}
 
 	set shown( on: boolean ) {
 
+		this.isShown = on;
 		flag( this.screen, 'shown', on );
-		if ( ! on ) this.ask( false );
+		if ( ! on ) this.ask( null );
 
 	}
 
-	/** Opened on the 画面 page: every row shows the choice as it stands. */
+	/** Opened on its first page: every row shows its value as it stands. */
 	open(): void {
 
-		this.page = 'graphics';
-		this.refresh();
-		this.rows[ 0 ]?.buttons.get( this.rows[ 0 ].current() )?.focus( { preventScroll: true } );
+		this.turnTo( 'display' );
 
 	}
 
-	/** A key while the page is up; true when it took it. */
+	/** Per frame: the window may have changed, or the display mode (the browser's own key, Esc). */
+	update(): void {
+
+		if ( ! this.isShown ) return;
+		const { width, height } = this.context.graphics.output(), full = this.context.graphics.fullscreen();
+		const output = `${ width } ${ height } ${ full }`;
+		if ( output === this.output ) return;
+		this.output = output;
+		this.refresh();
+
+	}
+
+	/** A key while the menu is up; true when it took it. */
 	key( e: KeyboardEvent ): boolean {
 
-		if ( this.confirm.classList.contains( 'shown' ) ) {
-
-			if ( e.key === 'Escape' ) this.ask( false );
-			return e.key === 'Escape';
-
-		}
+		// (a held Enter takes once)
+		if ( e.repeat && ( e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' ) ) return true;
+		if ( this.cancel ) return this.questionKey( e );
+		const rows = this.rows[ this.page ], focused = document.activeElement;
+		const row = rows.find( ( r ) => r.element === focused );
+		if ( row instanceof KeysRow && row.listening ) return row.key( e );
 		if ( e.key === 'Escape' ) {
 
 			this.leave();
 			return true;
 
 		}
-		// the pages' column and the shown page's rows
-		const rows = this.rows.filter( ( r ) => r.page === null || r.page === this.page );
-		const at = rows.findIndex( ( r ) => [ ...r.buttons.values() ].includes( document.activeElement as HTMLButtonElement ) );
+		if ( e.code === 'KeyQ' || e.code === 'KeyE' ) {
+
+			const at = PAGES.indexOf( this.page ) + ( e.code === 'KeyQ' ? PAGES.length - 1 : 1 );
+			this.turnTo( PAGES[ at % PAGES.length ] );
+			return true;
+
+		}
+		const foot = this.footButtons(), inFoot = foot.indexOf( focused as HTMLButtonElement );
 		if ( e.key === 'ArrowDown' || e.key === 'ArrowUp' ) {
 
-			const next = rows[ at < 0 ? 0 : Math.min( Math.max( at + ( e.key === 'ArrowDown' ? 1 : - 1 ), 0 ), rows.length - 1 ) ];
-			const b = next.buttons.get( next.current() ) ?? [ ...next.buttons.values() ][ 0 ];
-			b.focus();
-			b.scrollIntoView( { block: 'nearest' } );
+			const down = e.key === 'ArrowDown', at = row ? rows.indexOf( row ) : - 1;
+			if ( inFoot >= 0 ) ( down ? null : rows[ rows.length - 1 ] )?.element.focus();
+			else if ( at < 0 ) rows[ 0 ].element.focus();
+			else if ( down && at === rows.length - 1 ) foot[ foot.length - 1 ].focus();
+			else rows[ Math.max( at + ( down ? 1 : - 1 ), 0 ) ].element.focus();
 			return true;
 
 		}
-		if ( ( e.key === 'ArrowLeft' || e.key === 'ArrowRight' ) && at >= 0 ) {
+		if ( inFoot >= 0 && ( e.key === 'ArrowLeft' || e.key === 'ArrowRight' ) ) {
 
-			const row = rows[ at ];
-			const ids = [ ...row.buttons.keys() ].filter( ( id ) => ! row.buttons.get( id )!.hidden );
-			const i = ids.indexOf( row.current() );
-			const next = ids[ Math.min( Math.max( i + ( e.key === 'ArrowRight' ? 1 : - 1 ), 0 ), ids.length - 1 ) ];
-			row.choose( next );
-			row.buttons.get( row.current() )?.focus();
+			foot[ inFoot + ( e.key === 'ArrowLeft' ? - 1 : 1 ) ]?.focus();
 			return true;
 
 		}
-		return false;
+		return row?.key( e ) ?? false;
 
 	}
 
@@ -167,199 +198,340 @@ export class SettingsPage {
 		b.type = 'button';
 		el( 'span', 'pl-face', b, label );
 		under( b );
-		b.addEventListener( 'click', ( e ) => {
-
-			onClick();
-			if ( e.detail > 0 ) b.blur();
-
-		} );
+		b.addEventListener( 'click', onClick );
 		return b;
 
 	}
 
-	private row( body: Element, id: string, label: string, cost: string, reload: boolean, choices: ReadonlyArray<readonly [ string, string ]>, current: () => string, choose: ( choice: string ) => void, className = '' ): void {
+	// ------------------------------------------------------------------ the pages' rows
 
-		const line = el( 'div', `pl-set-row ${ className }`.trim(), body );
-		const name = el( 'div', 'pl-set-label', line, label );
-		if ( reload ) el( 'span', 'mark', name, t( 'front.settings.reload' ) );
-		const list = el( 'div', 'pl-set-choices', line );
-		list.setAttribute( 'role', 'radiogroup' );
-		list.setAttribute( 'aria-label', label );
-		const buttons = new Map<string, HTMLButtonElement>();
-		const row: Row = { id, page: this.building, buttons, current, choose: ( c ) => {
+	private heading( page: Page, id: string ): void {
+
+		el( 'div', 'pl-settings-group pl-label', this.bodies.get( page )!, say( `front.settings.section.${ id }` ) );
+
+	}
+
+	private addStepper( page: Page, id: string, choices: () => readonly Choice[], current: () => string, choose: ( id: string ) => void, more: { label?: string; inactive?: () => boolean; pending?: () => boolean } = {} ): void {
+
+		this.rows[ page ].push( new StepperRow( this.bodies.get( page )!, { id, label: more.label ?? nameOf( id ), choices, current, inactive: more.inactive, pending: more.pending, choose: ( c ) => {
 
 			choose( c );
 			this.refresh();
 
-		} };
-		for ( const [ choice, words ] of choices ) {
+		} } ) );
 
-			const b = this.button( words, list, () => row.choose( choice ) );
-			b.setAttribute( 'role', 'radio' );
-			buttons.set( choice, b );
+	}
+
+	private buildDisplay(): void {
+
+		const { graphics } = this.context;
+		this.heading( 'display', 'screen' );
+		this.addStepper( 'display', 'display', () => [ 'full', 'window' ].map( ( c ) => ( { id: c, words: choiceOf( 'display', c ) } ) ), () => graphics.fullscreen() ? 'full' : 'window', ( c ) => graphics.setFullscreen( c === 'full' ) );
+		for ( const option of graphics.options ) if ( option.group === 'display' ) this.addOption( 'display', option );
+		this.buildPlayer( 'display' );
+
+	}
+
+	private buildGraphics(): void {
+
+		const { graphics } = this.context;
+		const custom = () => graphics.record.preset === 'custom';
+		this.heading( 'graphics', 'overall' );
+		this.addStepper( 'graphics', 'preset', () => [ ...TIERS, ...( custom() ? [ 'custom' ] : [] ) ].map( ( c ) => ( { id: c, words: choiceOf( 'preset', c ) } ) ), () => graphics.record.preset, ( c ) => {
+
+			if ( c !== 'custom' ) graphics.setPreset( c as QualityTier );
+
+		}, { pending: () => graphics.pending().includes( 'preset' ) } );
+		this.rows.graphics.push( new ActionRow( this.bodies.get( 'graphics' )!, { id: 'detect', label: nameOf( 'detect' ), words: choiceOf( 'detect', 'run' ), act: () => this.ask( t( 'front.settings.ask.detect' ), [
+			[ t( 'front.settings.ask.run' ), () => graphics.detect( this.context.into() ) ],
+			[ t( 'front.settings.ask.cancel' ), () => {} ],
+		] ) } ) );
+		for ( const group of [ 'image', 'shadows', 'world', 'effects' ] as const ) {
+
+			this.heading( 'graphics', group );
+			for ( const option of graphics.options ) if ( option.group === group ) this.addOption( 'graphics', option );
 
 		}
-		if ( cost ) el( 'div', 'pl-set-cost', line, cost );
-		this.rows.push( row );
 
 	}
 
-	private addPresetRow( body: Element ): void {
+	private addOption( page: Page, option: GraphicsOption ): void {
 
-		const tiers: QualityTier[] = [ 'low', 'medium', 'high' ];
-		const choices = [ ...tiers, 'custom' ].map( ( p ) => [ p, t( `front.preset.${ p as QualityTier | 'custom' }` ) ] as const );
-		this.row( body, 'preset', t( 'front.settings.preset' ), '', false, choices, () => this.graphics.record.preset, ( c ) => {
-
-			if ( c !== 'custom' ) this.graphics.setPreset( c as QualityTier );
-
-		}, 'preset' );
-
-	}
-
-	private addDisplayRow( body: Element ): void {
-
-		const g = this.graphics;
-		const words = ( c: 'full' | 'window' ) => t( `front.option.display.${ c }` );
-		this.row( body, 'display', t( 'front.option.display.name' ), t( 'front.option.display.cost' ), false, [ [ 'full', words( 'full' ) ], [ 'window', words( 'window' ) ] ], () => g.fullscreen() ? 'full' : 'window', ( c ) => g.setFullscreen( c === 'full' ) );
-
-	}
-
-	private addOptionRow( body: Element, option: GraphicsOption ): void {
-
-		const g = this.graphics;
-		// (the catalogue's keys are typed: an option or choice without words fails the type check there)
-		const say = ( key: string ) => t( key as 'front.name' );
-		// the resolution's sizes are named as the output stands (`sizes`)
-		const words = ( id: string ) => option.id === 'resolution' && id !== 'auto' ? '' : say( `front.option.${ option.id }.${ id }` );
-		const current = option.id === 'resolution' ? () => this.shownHeight( g.record.options.resolution ) : () => g.record.options[ option.id ];
-		this.row( body, option.id, say( `front.option.${ option.id }.name` ), say( `front.option.${ option.id }.cost` ), option.applies === 'reload',
-			option.choices.map( ( c ) => [ c.id, words( c.id ) ] as const ), current, ( c ) => g.set( option.id, c ) );
+		const { graphics } = this.context, { id } = option;
+		const sizes = id === 'resolution';
+		const choices = sizes ? () => this.sizes() : () => option.choices.map( ( c ) => ( { id: c.id, words: choiceOf( id, c.id ) } ) );
+		const record = () => graphics.record.options;
+		// an option another one leaves nothing to do: the ambient occlusion and the contact shadows
+		// read the meadow shadows' prepass, the flare the bloom's chain, and MSAA at the display's own
+		// size has no image to sharpen
+		const inactive: Record<string, () => boolean> = {
+			contactShadows: () => record().meadowShadows === 'off',
+			ao: () => record().meadowShadows === 'off',
+			flare: () => record().bloom === 'off',
+			sharpening: () => record().aa === 'msaa' && this.shownHeight() === 'native' && record().upscale === 'off' && record().dynamic === 'off',
+		};
+		const off = inactive[ id ];
+		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && option.choices.some( ( c ) => c.id === 'off' ) ? 'off' : record()[ id ], ( c ) => graphics.set( id, c ), {
+			inactive: off,
+			pending: option.applies === 'reload' ? () => graphics.pending().includes( id ) : undefined,
+		} );
 
 	}
 
-	private addLanguageRow( body: Element ): void {
+	private buildPlayer( page: SettingPage ): void {
 
-		const l = this.language;
+		let section = '';
+		for ( const s of PLAYER_SETTINGS ) {
+
+			if ( s.page !== page ) continue;
+			if ( s.section !== section ) {
+
+				this.heading( page, section = s.section );
+				if ( section === 'interface' ) this.addLanguage();
+
+			}
+			this.addPlayerSetting( page, s );
+
+		}
+
+	}
+
+	private addPlayerSetting( page: Page, s: PlayerSetting ): void {
+
+		const { player } = this.context;
+		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => player.set( s.id, c ) );
+		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
+			id: s.id, label: nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
+			current: () => player.number( s.id ),
+			words: ( value ) => lookup( `front.option.${ s.id }.value`, String( value ), { value } ),
+			choose: ( value ) => {
+
+				player.set( s.id, value );
+				this.refresh();
+
+			},
+		} ) );
+
+	}
+
+	private addLanguage(): void {
+
+		const { language } = this.context;
 		// (a language is named in its own words, the same in every catalogue)
-		const words = ( c: string ) => t( `front.option.lang.${ c }` as 'front.name' );
-		this.row( body, 'lang', t( 'front.option.lang.name' ), t( 'front.option.lang.cost' ), true, l.choices.map( ( c ) => [ c, words( c ) ] as const ), () => l.choice, ( c ) => l.set( c ) );
+		this.addStepper( 'game', 'lang', () => language.choices.map( ( c ) => ( { id: c, words: choiceOf( 'lang', c ) } ) ), () => language.choice, ( c ) => language.set( c ), { pending: () => this.languageWaits() } );
 
 	}
 
-	// the resolution's height of a choice (0 for auto, -1 for native)
+	private buildKeys(): void {
+
+		const { player } = this.context;
+		let section = '';
+		for ( const { action, section: s } of KEY_ROWS ) {
+
+			if ( s !== section ) this.heading( 'keys', section = s );
+			this.rows.keys.push( new KeysRow( this.bodies.get( 'keys' )!, {
+				id: action, label: say( `front.key.action.${ action }` ),
+				bound: () => player.bound( action ),
+				bind: ( slot, code ) => {
+
+					if ( code !== '' && ! bindable( code ) ) return false;
+					player.bind( action, slot, code );
+					this.refresh();
+					return true;
+
+				},
+			} ) );
+
+		}
+
+	}
+
+	// ------------------------------------------------------------------ the resolution's sizes
+
+	private sizes(): Choice[] {
+
+		const option = this.context.graphics.options.find( ( o ) => o.id === 'resolution' )!;
+		const { width, height } = this.context.graphics.output(), aspect = width / Math.max( height, 1 );
+		return option.choices.filter( ( c ) => this.rowsOf( c.id ) < height ).map( ( c ) => {
+
+			const rows = this.rowsOf( c.id );
+			return { id: c.id, words: rows > 0 ? t( 'front.option.resolution.size', { width: Math.round( rows * aspect ), height: rows } ) : t( 'front.option.resolution.size', { width, height } ) };
+
+		} );
+
+	}
+
+	// the resolution's height of a choice (0 for native)
 	private rowsOf( choice: string ): number {
 
-		const option = this.graphics.options.find( ( o ) => o.id === 'resolution' );
+		const option = this.context.graphics.options.find( ( o ) => o.id === 'resolution' );
 		return Number( option?.choices.find( ( c ) => c.id === choice )?.values[ 'render.dynamic.rows' ] ?? 0 );
 
 	}
 
-	// a stored height the output no longer exceeds renders natively, and shows so
-	private shownHeight( choice: string ): string {
+	// the resolution's choice as it shows: a stored height the output no longer exceeds renders natively
+	private shownHeight(): string {
 
-		const rows = this.rowsOf( choice );
-		return rows > 0 && rows >= this.graphics.output().height ? 'native' : choice;
+		const choice = this.context.graphics.record.options.resolution, rows = this.rowsOf( choice );
+		return rows > 0 && rows >= this.context.graphics.output().height ? 'native' : choice;
 
 	}
 
-	// the resolution's choices named and offered as the output stands
-	private sizes(): void {
+	// ------------------------------------------------------------------ what is shown
 
-		const row = this.rows.find( ( r ) => r.id === 'resolution' );
-		if ( ! row ) return;
-		const { width, height } = this.graphics.output();
-		const aspect = width / Math.max( height, 1 );
-		for ( const [ choice, b ] of row.buttons ) {
+	private turnTo( page: Page ): void {
 
-			const rows = this.rowsOf( choice );
-			if ( rows === 0 ) continue;
-			b.hidden = rows > 0 && rows >= height;
-			const face = b.querySelector( '.pl-face' );
-			if ( face ) face.textContent = rows > 0
-				? t( 'front.option.resolution.size', { width: Math.round( rows * aspect ), height: rows } )
-				: t( 'front.option.resolution.native', { width, height } );
+		this.page = page;
+		for ( const [ id, body ] of this.bodies ) body.hidden = id !== page;
+		for ( const [ id, tab ] of this.tabs ) {
+
+			flag( tab, 'on', id === page );
+			flag( tab, 'dim', id !== page );
+			tab.setAttribute( 'aria-selected', String( id === page ) );
 
 		}
+		this.list.scrollTop = 0;
+		this.refresh();
+		this.rows[ page ][ 0 ].element.focus( { preventScroll: true } );
 
 	}
 
 	private refresh(): void {
 
-		for ( const [ page, body ] of this.bodies ) body.hidden = page !== this.page;
-		this.sizes();
-		for ( const row of this.rows ) {
+		for ( const row of this.rows[ this.page ] ) row.refresh();
+		this.apply.hidden = ! this.waiting();
+		this.placeScroll();
+		this.showHints();
 
-			const current = row.current();
-			for ( const [ choice, b ] of row.buttons ) {
+	}
 
-				flag( b, 'on', choice === current );
-				flag( b, 'dim', choice !== current );
-				b.setAttribute( 'aria-checked', String( choice === current ) );
+	private showHints(): void {
 
-			}
+		const row = this.rows[ this.page ].find( ( r ) => r.element === document.activeElement );
+		const hint = row?.hint ?? 'confirm';
+		const keys: Array<[ string, string ]> = [ [ '↑ ↓', t( 'front.settings.hint.move' ) ] ];
+		if ( hint === 'adjust' ) keys.push( [ '← →', t( 'front.settings.hint.adjust' ) ] );
+		else keys.push( [ 'Enter', t( hint === 'bind' ? 'front.settings.hint.bind' : 'front.settings.hint.confirm' ) ] );
+		if ( hint === 'bind' ) keys.push( [ 'Del', t( 'front.settings.hint.clear' ) ] );
+		keys.push( [ 'Esc', t( 'front.settings.hint.back' ) ] );
+		const key = JSON.stringify( keys );
+		if ( this.hints.dataset.shown === key ) return;
+		this.hints.dataset.shown = key;
+		this.hints.replaceChildren();
+		for ( const [ name, words ] of keys ) {
 
-		}
-		// an option another one turns off reads as off and takes no choice (the ambient occlusion reads
-		// the meadow shadows' prepass, and neither is built under a temporal anti-aliasing)
-		const o = this.graphics.record.options;
-		const temporal = o.aa !== 'msaa';
-		this.inactive( 'meadowShadows', temporal );
-		this.inactive( 'ao', temporal || o.meadowShadows === 'off' );
-		// the custom preset is shown, never chosen
-		const custom = this.rows[ 0 ]?.buttons.get( 'custom' );
-		if ( custom ) custom.disabled = this.graphics.record.preset !== 'custom';
-		const pending = this.pendingNames();
-		this.pending.replaceChildren();
-		if ( pending.length ) {
-
-			const names = pending.map( ( id ) => id === 'preset' ? t( 'front.settings.preset' ) : t( `front.option.${ id }.name` as 'front.name' ) ).join( t( 'list.and' ) );
-			el( 'span', '', this.pending, t( 'front.settings.pending', { list: names } ) );
-			this.button( t( 'front.settings.apply' ), this.pending, () => this.ask( true ) );
+			const item = el( 'span', 'pl-hint', this.hints );
+			el( 'span', 'pl-hint-key', item, name );
+			el( 'span', '', item, words );
 
 		}
 
 	}
 
-	// the reload options changed since this load: the graphics' and the language's
-	private pendingNames(): string[] {
+	private footButtons(): HTMLButtonElement[] {
 
-		const language = this.language.resolve( this.language.choice ) !== locale ? [ 'lang' ] : [];
-		return this.graphics.pending().concat( language );
+		return [ ...this.foot.querySelectorAll<HTMLButtonElement>( '.pl-btn' ) ].filter( ( b ) => ! b.hidden );
 
 	}
 
-	private leaving = false;
+	// a change waits for a reload: the graphics' or the language's
+	private waiting(): boolean {
 
-	private inactive( id: string, off: boolean ): void {
-
-		const row = this.rows.find( ( r ) => r.id === id );
-		if ( ! row ) return;
-		for ( const [ choice, b ] of row.buttons ) {
-
-			b.disabled = off;
-			if ( off ) {
-
-				flag( b, 'on', choice === 'off' );
-				flag( b, 'dim', choice !== 'off' );
-
-			}
-
-		}
+		return this.languageWaits() || this.context.graphics.pending().length > 0;
 
 	}
 
-	private ask( on: boolean, leaving = false ): void {
+	private languageWaits(): boolean {
 
-		this.leaving = on && leaving;
-		flag( this.confirm, 'shown', on );
-		if ( on ) this.confirm.querySelector<HTMLButtonElement>( '.pl-btn' )?.focus();
+		const { language } = this.context;
+		return language.resolve( language.choice ) !== language.resolve( this.loadedLanguage );
+
+	}
+
+	// ------------------------------------------------------------------ the questions
+
+	private askApply(): void {
+
+		this.ask( t( 'front.settings.ask.apply' ), [
+			[ t( 'front.settings.ask.reload' ), () => this.context.graphics.reload( this.context.into() ) ],
+			[ t( 'front.settings.ask.cancel' ), () => {} ],
+		] );
+
+	}
+
+	private askReset(): void {
+
+		const { graphics, language, player } = this.context, { page } = this;
+		this.ask( t( 'front.settings.ask.reset', { page: say( `front.settings.page.${ page }` ) } ), [
+			[ t( 'front.settings.ask.restore' ), () => {
+
+				if ( page === 'display' || page === 'graphics' ) graphics.reset( page );
+				if ( page === 'keys' ) player.resetKeys();
+				else if ( page !== 'graphics' ) player.reset( page );
+				if ( page === 'game' ) language.set( language.choices[ 0 ] );
+				this.refresh();
+
+			} ],
+			[ t( 'front.settings.ask.cancel' ), () => {} ],
+		] );
 
 	}
 
 	private leave(): void {
 
-		if ( this.pendingNames().length ) this.ask( true, true );
-		else this.onClose();
+		const { graphics, language, close, into } = this.context;
+		if ( ! this.waiting() ) return close();
+		this.ask( t( 'front.settings.ask.leave' ), [
+			[ t( 'front.settings.apply' ), () => graphics.reload( into() ) ],
+			[ t( 'front.settings.ask.discard' ), () => {
+
+				graphics.discard();
+				language.set( this.loadedLanguage );
+				close();
+
+			} ],
+			[ t( 'front.settings.ask.cancel' ), () => {} ],
+		] );
+
+	}
+
+	// a question over the page (null: none); its last answer is the one that changes nothing
+	private ask( words: string | null, answers: ReadonlyArray<readonly [ string, () => void ]> = [] ): void {
+
+		const held = document.activeElement as HTMLElement | null;
+		this.question.replaceChildren();
+		flag( this.question, 'shown', words !== null );
+		this.main.inert = words !== null;
+		this.cancel = null;
+		if ( words === null ) return;
+		this.question.setAttribute( 'aria-label', words );
+		const box = el( 'div', 'pl-confirm-box', this.question );
+		el( 'div', 'pl-confirm-words', box, words );
+		const row = el( 'div', 'pl-confirm-row', box );
+		const answer = ( act: () => void ) => {
+
+			this.ask( null );
+			held?.focus( { preventScroll: true } );
+			act();
+
+		};
+		for ( const [ label, act ] of answers ) this.button( label, row, () => answer( act ) );
+		this.cancel = () => answer( answers[ answers.length - 1 ][ 1 ] );
+		row.querySelector<HTMLButtonElement>( '.pl-btn' )?.focus();
+
+	}
+
+	private questionKey( e: KeyboardEvent ): boolean {
+
+		if ( e.key === 'Escape' ) this.cancel?.();
+		else if ( e.key === 'ArrowLeft' || e.key === 'ArrowRight' ) {
+
+			const buttons = [ ...this.question.querySelectorAll<HTMLButtonElement>( '.pl-btn' ) ];
+			const at = buttons.indexOf( document.activeElement as HTMLButtonElement ) + ( e.key === 'ArrowLeft' ? - 1 : 1 );
+			buttons[ Math.min( Math.max( at, 0 ), buttons.length - 1 ) ].focus();
+
+		} else return false;
+		return true;
 
 	}
 

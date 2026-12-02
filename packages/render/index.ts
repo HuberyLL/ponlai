@@ -20,6 +20,7 @@ export { assetUrl } from './FetchAsset.ts';
 export { OPEN_SEA_SHORE, neutralBounceGround, neutralFields, neutralLattice, neutralSeaLattice } from './NeutralInputs.ts';
 export { classifyBy } from './debug/Classes.ts';
 export type { ClassRule } from './debug/Classes.ts';
+export { loadTier, qualityProfile } from './Quality.ts';
 export { debugFlags, setDebugFlag } from './debug/DebugFlags.ts';
 export { FrameStats } from './debug/FrameStats.ts';
 export { TEST_MODE } from './debug/TestMode.ts';

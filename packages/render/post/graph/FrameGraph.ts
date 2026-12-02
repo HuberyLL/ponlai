@@ -784,16 +784,12 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	}
 
-	/** The enabled mask: each conditional pass's `when`, evaluated once at the frame's start. */
+	/** The enabled mask: each condition (`when`), evaluated once at the frame's start. */
 	maskFor( f: F ): number {
 
 		const compiled = this.compiled!;
 		let mask = 0;
-		compiled.conditional.forEach( ( index, bit ) => {
-
-			if ( ( this.defs[ index ].when as ( f: F ) => boolean )( f ) ) mask |= 1 << bit;
-
-		} );
+		for ( const [ index, bit ] of compiled.bits ) if ( ( mask & ( 1 << bit ) ) === 0 && ( this.defs[ index ].when as ( f: F ) => boolean )( f ) ) mask |= 1 << bit;
 		return mask;
 
 	}

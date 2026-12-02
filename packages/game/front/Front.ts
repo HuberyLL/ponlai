@@ -19,7 +19,8 @@ import { SettingsPage } from './SettingsPage.ts';
 // (app/GraphicsControl.ts), which stores the player's choice, applies a live option at once and
 // reloads for the rest, and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
-// storage.
+// storage. It shows the performance readout (性能显示) in the bottom left corner over every screen,
+// and opens the pause menu when the window loses the focus in play, where the player chose so.
 // Its keys: one listener ahead of the game's (capture, on the window) while a screen is up, which
 // takes every key but the browser's shortcuts; in play only Esc, after the game's own listener has
 // let it pass.
@@ -35,6 +36,12 @@ export interface GraphicsControl {
 	setPreset( tier: QualityTier ): void;
 	/** the reload options whose choice differs from what this load built */
 	pending(): string[];
+	/** a page's options back to the standard preset's */
+	reset( page: 'display' | 'graphics' ): void;
+	/** the reload options back to what this load built */
+	discard(): void;
+	/** forgets the stored choice and the measured tier, then reloads, which measures again */
+	detect( into: 'play' | 'title' ): void;
 	/** saves the game, then reloads into play (`into`) or to the title */
 	reload( into: 'play' | 'title' ): void;
 	/** the output's size in device pixels (the canvas's), which the resolution's choices are offered below */
@@ -42,9 +49,13 @@ export interface GraphicsControl {
 	/** the display mode (the Fullscreen API) */
 	fullscreen(): boolean;
 	setFullscreen( on: boolean ): void;
-	/** the frames shown in the last second */
-	fps(): number;
+	/** what the performance readout shows */
+	stats(): FrameReadout;
 }
+
+/** The frames shown in the last seconds: their rate and mean time, the rate of the slowest one in a
+ * hundred, the GPU's time (null where the browser does not measure it), and the size they render at. */
+export interface FrameReadout { fps: number; low: number; ms: number; gpuMs: number | null; width: number; height: number }
 
 /** What the app gives the menu for the language (app/LanguageSettings.ts). */
 export interface LanguageControl {
@@ -102,15 +113,17 @@ export class Front {
 	private readonly resume: HTMLButtonElement;
 	private readonly pause: HTMLElement;
 	private readonly settings: SettingsPage;
-	private readonly fpsLine: HTMLElement;
+	private readonly stats: HTMLElement;
+	private readonly statLines: HTMLElement[];
 	private screen: Screen = 'title';
 	// where the settings return to
 	private from: 'title' | 'pause' = 'title';
+	private readonly openers: Record<'title' | 'pause', HTMLButtonElement>;
 	private k = 0;
 	private orbiting = false;
 	// the simulation's pause when the pause menu opened
 	private heldPause = false;
-	private nextFps = 0;
+	private nextStats = 0;
 
 	constructor( context: FrontContext ) {
 
@@ -118,8 +131,9 @@ export class Front {
 		const root = this.root = el( 'div', 'pl-front', document.body );
 		root.lang = document.documentElement.lang;
 		for ( const [ name, colour ] of Object.entries( PALETTE ) ) root.style.setProperty( `--${ name }`, colour );
-		this.fpsLine = el( 'div', 'pl-fps pl-num', document.body );
-		this.fpsLine.hidden = true;
+		const stats = this.stats = el( 'div', 'pl-stats pl-num', document.body );
+		stats.hidden = true;
+		this.statLines = Array.from( { length: 4 }, () => el( 'div', '', stats ) );
 		this.rescale();
 
 		this.title = el( 'div', 'pl-screen pl-title-screen', root );
@@ -128,38 +142,56 @@ export class Front {
 		menu.setAttribute( 'aria-label', t( 'front.title.menu' ) );
 		this.resume = textButton( t( 'front.title.continue' ), menu, () => this.play() );
 		textButton( t( 'front.title.new' ), menu, () => void this.newGame() );
-		textButton( t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
+		const fromTitle = textButton( t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
 
 		this.pause = el( 'div', 'pl-screen pl-pause', root );
 		el( 'div', 'pl-pause-name pl-title pl-xb', this.pause, t( 'front.pause.title' ) );
 		const pauseMenu = el( 'nav', 'pl-pause-menu', this.pause );
 		pauseMenu.setAttribute( 'aria-label', t( 'front.pause.title' ) );
 		textButton( t( 'front.pause.continue' ), pauseMenu, () => this.play() );
-		textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
+		const fromPause = textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
+		this.openers = { title: fromTitle, pause: fromPause };
 		textButton( t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
 
-		this.settings = new SettingsPage( root, context.graphics, context.language, () => this.closeSettings(), () => this.from === 'pause' ? 'play' : 'title' );
+		this.settings = new SettingsPage( root, {
+			graphics: context.graphics, language: context.language, player: context.game.settings,
+			close: () => this.closeSettings(),
+			into: () => this.from === 'pause' ? 'play' : 'title',
+		} );
 
 		addEventListener( 'keydown', this.onKey, { capture: true } );
 		addEventListener( 'keydown', this.onPlayKey );
+		addEventListener( 'blur', () => {
+
+			if ( this.screen === 'play' && context.game.settings.on( 'pauseOnBlur' ) ) this.show( 'pause' );
+
+		} );
 		// (the first screen: `screen` starts as the title, which it shows)
 		if ( context.opening === 'play' ) this.play();
 		else this.show( 'title' );
 
 	}
 
-	/** Per frame: the scale and the frame-rate readout. */
+	/** Per frame: the scale, the settings' own reading of the window, and the performance readout. */
 	update(): void {
 
 		// eslint-disable-next-line ponlai/scene-clock -- the readout's refresh: when it is written, not what is drawn
 		const now = performance.now();
 		this.rescale();
-		const on = this.context.graphics.record.options.fps === 'on';
-		this.fpsLine.hidden = ! on;
-		if ( on && now >= this.nextFps ) {
+		this.settings.update();
+		const { settings } = this.context.game, shown = settings.choice( 'stats' );
+		if ( this.stats.hidden !== ( shown === 'off' ) ) this.stats.hidden = shown === 'off';
+		if ( shown !== 'off' && now >= this.nextStats ) {
 
-			this.nextFps = now + 500;
-			text( this.fpsLine, t( 'front.fps', { fps: Math.round( this.context.graphics.fps() ) } ) );
+			this.nextStats = now + 500;
+			const { fps, low, ms, gpuMs, width, height } = this.context.graphics.stats(), full = shown === 'full';
+			const lines = [
+				full ? t( 'front.stats.frame', { fps: Math.round( fps ), ms: ms.toFixed( 1 ) } ) : t( 'front.stats.fps', { fps: Math.round( fps ) } ),
+				full ? t( 'front.stats.low', { fps: Math.round( low ) } ) : '',
+				full && gpuMs !== null ? t( 'front.stats.gpu', { ms: gpuMs.toFixed( 1 ) } ) : '',
+				full ? t( 'front.stats.size', { width, height } ) : '',
+			];
+			lines.forEach( ( line, i ) => text( this.statLines[ i ], line ) );
 
 		}
 
@@ -180,11 +212,11 @@ export class Front {
 		flag( this.title, 'shown', screen === 'title' );
 		flag( this.pause, 'shown', screen === 'pause' );
 		this.settings.shown = screen === 'settings';
+		flag( this.stats, 'right', screen !== 'play' );
 		if ( game.ui ) game.ui.hidden = screen !== 'play';
 		if ( screen === 'title' ) this.resume.hidden = ! game.resumed;
-		// the simulation stands still behind every screen; the camera turns round the island behind
-		// the title (and the settings opened from it) and comes to the island view for play
-		// the simulation stands still behind every screen; play takes up the pause it had before the
+		// the camera turns round the island behind the title (and the settings opened from it) and
+		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
 		// pause menu (the player's own, Space), and a paused test page keeps its pause
 		if ( screen !== 'play' ) {
 
@@ -244,6 +276,7 @@ export class Front {
 	private closeSettings(): void {
 
 		this.show( this.from );
+		this.openers[ this.from ].focus( { preventScroll: true } );
 
 	}
 
@@ -253,7 +286,7 @@ export class Front {
 		if ( k === this.k ) return;
 		this.k = k;
 		this.root.style.setProperty( '--k', String( k ) );
-		this.fpsLine.style.setProperty( '--k', String( k ) );
+		this.stats.style.setProperty( '--k', String( k ) );
 
 	}
 
@@ -284,7 +317,7 @@ export class Front {
 
 		}
 		// Enter and Space on a focused button are the button's
-		if ( e.key === 'Enter' || e.key === ' ' ) return void e.stopImmediatePropagation();
+		if ( ! taken && ( e.key === 'Enter' || e.key === ' ' ) ) return void e.stopImmediatePropagation();
 		if ( taken ) e.preventDefault();
 		e.stopImmediatePropagation();
 

@@ -3,8 +3,8 @@
 // Starts the game's front end (game/front/Front.ts) once the scene is built and before the loop
 // starts, so the loading screen lifts onto the title screen (or, after a reload for a setting made
 // in play, straight onto play). It gives the front end the graphics control (GraphicsControl.ts),
-// the language control (LanguageSettings.ts: the choice stored, shown from the next load), the
-// title's view (the island camera turning slowly round the island, the hand's input off, and
+// the player's other settings (PlayerControl.ts), the language control (LanguageSettings.ts: the
+// choice stored, shown from the next load), the title's view (the island camera turning slowly round the island, the hand's input off, and
 // back to the island view for play: the turn itself is in the frame, Frame.ts) and the new game on
 // another island (a reload with `new`, which the next load takes off the address again).
 //
@@ -19,6 +19,7 @@ import { GRAPHICS_STORE, QUALITY_CHOICE, STORED_GRAPHICS, STORED_LANGUAGE, pageS
 import { LANGUAGE_CHOICES, browserLanguages, resolveLanguage, saveLanguage, type LanguageChoice } from './LanguageSettings.ts';
 import type { LanguageControl } from '../packages/game/index.ts';
 import { currentGraphics } from './GraphicsSettings.ts';
+import { applyPlayerSettings } from './PlayerControl.ts';
 import { createGraphicsControl, OPENING_KEY } from './GraphicsControl.ts';
 
 function opening(): 'title' | 'play' {
@@ -39,7 +40,9 @@ function opening(): 'title' | 'play' {
 export async function startFront( render: RenderParts, island: IslandParts, page: PageParts ): Promise<void> {
 
 	const game = page.game!;
-	const { Front } = await import( '../packages/game/index.ts' );
+	const { Front, scale } = await import( '../packages/game/index.ts' );
+	applyPlayerSettings( render, island, game, scale, GRAPHICS_STORE ? pageStore : null );
+	if ( game.ui ) game.ui.resetView = () => page.setCameraView( 'island' );
 	const graphics = createGraphicsControl( render, page.frame, game, currentGraphics( STORED_GRAPHICS, QUALITY_CHOICE.tier ), GRAPHICS_STORE );
 	// a new game asked for on the last load: the address forgets it, so a refresh resumes that game
 	if ( params.has( 'new' ) ) {

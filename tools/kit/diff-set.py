@@ -36,7 +36,7 @@ its frame lies within the reference's spread (noted as such). A view that is det
 reference must be deterministic on the test side, and must match it pixel for pixel. Comparing a set with itself (refDir =
 testDir) lists its A/A floor.
 
---temporal judges temporal AA captures (taa, taau) by the tolerance in tools/kit/tolerance.py, whose
+--temporal judges temporal AA captures (taa) by the tolerance in tools/kit/tolerance.py, whose
 header holds the thresholds, the model and their calibration: per-pixel differences up to a level
 are ignored, the share of pixels over it is bounded on the frame, in every 32 px window and on
 every named crop, and the windows' and crops' mean signed difference bounds coherent shifts under
