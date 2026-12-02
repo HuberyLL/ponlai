@@ -12,11 +12,14 @@ import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 // The beaches' sand above and just under the water, for the island's ground (TerrainMaterial.ts).
 //
 // It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. Dry, its
-// albedo is a measured dry quartz sand's, SAND_ALBEDO: the field reflectance of the yellow aeolian
-// sand of Qatar's south-east coast, mainly quartz with calcite, in Landsat TM's blue, green and red
-// bands, 18, 23.5 and 26.6 % (A. Sadiq and F. Howari, "Remote sensing and spectral characteristics
-// of desert sand from Qatar Peninsula, Arabian/Persian Gulf", Remote Sensing 1(4), 2009, Table 5).
-// It is the floor's clean sand times a gain per channel that brings the clean sand's mean
+// albedo is a measured dry quartz sand's, SAND_ALBEDO: the laboratory reflectance spectrum of an
+// active dune sand of the Kelso Dunes, Mojave Desert, California (RELAB spectrum c1ps42, specimen
+// PS-RXG-042 "P-89-42", grains under 1 mm, bidirectional at 30 degrees incidence; NASA/Keck RELAB,
+// Brown University, in the PDS Spectral Library, https://pds-speclib.rsl.wustl.edu). The spectrum,
+// 380 to 780 nm at 5 nm, is integrated against the CIE 1931 2-degree colour matching functions
+// under illuminant D65, normalised so that a white of reflectance 1 has Y = 1, and taken from XYZ
+// to linear Rec. 709: ( 0.274, 0.207, 0.132 ), red over green 1.32, blue over green 0.64. It is
+// the floor's clean sand times a gain per channel that brings the clean sand's mean
 // (FLOOR_ALBEDO) to it, so the sand keeps the floor's variation. In the air under the water's edge
 // it is the dry sand times the island's ratio of a grain's albedo under water to its albedo dry
 // (SAND_DRY; TerrainMaterial.ts SUBMERGED_ROCK, 0.94), within a tenth of the floor's own sand; it
@@ -66,7 +69,7 @@ export const SAND_DEEP = 1.2;
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
 /** The dry sand's mean albedo (linear red, green, blue; see the header). */
-export const SAND_ALBEDO = [ 0.266, 0.235, 0.18 ] as const;
+export const SAND_ALBEDO = [ 0.274, 0.207, 0.132 ] as const;
 // the gain per channel from the floor's clean sand's mean to the dry sand's
 const SAND_GAIN = SAND_ALBEDO.map( ( v, i ) => v / ( FLOOR_ALBEDO.sand[ i ] * FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain ) ) as [ number, number, number ];
 const SAND = {
