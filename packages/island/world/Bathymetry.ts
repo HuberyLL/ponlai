@@ -175,6 +175,9 @@ export function floorAt( fp: Footprint ): HeightFn {
 
 }
 
+// the depths (m) over which the floor's sand turns from clean to the shallows' own mix
+const CLEAN_DEPTH = [ 1.8, 3 ] as const;
+
 // Seabed beds, baked per vertex so they never repeat (a texture lookup tiled every 32 m and
 // drew a lattice of identical dark patches): `grass` is the seagrass and algae cover, `pale`
 // the clean pale sand washed off the island. The pale sand reaches out from the shore in
@@ -193,7 +196,10 @@ export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: numb
 		const reach = distance + fbm2( ( x + wx ) * 0.05 + 2.3, ( z + wz ) * 0.05 + 7.9, 3 ) * 32;
 		// The pale sand thins out across the shallows, its last silt gone by the near floor's edge.
 		const shelf = ( 1 - smoothstep( 1, 12, reach ) ) * ( 0.75 + 0.25 * smoothstep( - 0.2, 0.2, fbm2( x * 0.19 + 3.3, z * 0.19 + 0.4, 2 ) ) );
-		const pale = Math.max( shelf, 0.22 * ( 1 - smoothstep( 12, LAND_REACH, reach ) ) );
+		// Where the floor meets the island's shallows (SHELF_CEILING) its sand is clean, as the
+		// shallows' sand is (TerrainMaterial.ts COAST_GROUND), so the two meet in one colour.
+		const clean = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
+		const pale = Math.max( shelf, clean, 0.22 * ( 1 - smoothstep( 12, LAND_REACH, reach ) ) );
 		const grass = seagrass( x, z ) * seagrassDepth( - floor ) * smoothstep( 4, 10, reach );
 		const w = smoothstep( NEAR_BLEND[ 0 ], NEAR_BLEND[ 1 ], distance );
 		const [ openGrass, openPale ] = openSeaBeds( x, z, floor );

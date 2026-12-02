@@ -28,7 +28,7 @@ import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife } from './life/SeaLife.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
-import { setSoilLevels } from './materials/Soil.ts';
+import { setSoilLevels, setSoilShore } from './materials/Soil.ts';
 import type { LandOptions } from './world/WorldStart.ts';
 import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
@@ -282,6 +282,8 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 	island.fields = new WorldFields( data, shared.shoreXform.value );
 	// the meadow's top in the ground's textures (Soil.ts), now the land's heights are known
 	setSoilLevels( island.textures.soil, surfaceHeights( data ) );
+	// and the coast's ground: the beaches' sand, the banks' earth
+	setSoilShore( island.textures.soil, data.shore, data.grids.coast );
 
 }
 

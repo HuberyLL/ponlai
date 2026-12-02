@@ -15,7 +15,7 @@ import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { coastSample, sampleCoast, type CoastField, type CoastSample } from './CoastField.ts';
-import { heightAt, landTop, FOOT, LAND_PEAK, PLATEAU, SHELF_CEILING } from './Heights.ts';
+import { heightAt, landTop, duneGrass, BANK_BARE, FOOT, LAND_PEAK, PLATEAU, SHELF_CEILING } from './Heights.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
 
@@ -204,15 +204,37 @@ export function walkableAt( fp: Footprint, x: number, z: number ): boolean {
 // over run), and how far inside a cliff's edge they keep (m)
 const WALK_LEVEL = 0.3, WALK_SLOPE = 0.5, WALK_MARGIN = 0.9;
 
-/** Whether turf grows at ( x, z ): on the land above the swash, and on a beach only from its berm's
- * end inland (the sand is bare). */
+/** Whether turf grows at ( x, z ): on the land above the swash, on a beach only from its berm's
+ * end inland (the sand is bare), on a grass bank only above its earth step. */
 export function turfAt( fp: Footprint, x: number, z: number ): boolean {
 
+	return turfShare( fp, x, z ) > 0;
+
+}
+
+/** Whether the meadow's grass grows at ( x, z ): where the turf does (`turfAt`), thinned over a
+ * beach's dune ridge to clumps of dune grass on the sand (Heights.ts `duneGrass`; the clumps a metre
+ * or so across, from a fixed-seed noise), as many as the ridge's share. */
+export function grassAt( fp: Footprint, x: number, z: number ): boolean {
+
+	const share = turfShare( fp, x, z );
+	if ( share <= 0 ) return false;
+	if ( share >= 1 ) return true;
+	const clump = noise3( x * 0.9 + 5.3, 3.1, z * 0.9 - 7.7 ) * 0.5 + 0.5 + noise3( x * 2.7 - 1.9, 8.4, z * 2.7 + 6.2 ) * 0.06;
+	return clump > 0.8 - 0.6 * share;
+
+}
+
+// 0 where no turf grows, 1 where the meadow's turf does, between them on a beach's dune ridge
+function turfShare( fp: Footprint, x: number, z: number ): number {
+
 	const d = fp.dist( x, z );
-	if ( d >= 0 ) return false;
+	if ( d >= 0 ) return 0;
 	const c = sampleCoast( fp.coast, x, z, scratch );
-	if ( c.beach > 0.5 && - d < 0.85 * c.beachWidth + 0.75 ) return false;
-	return heightAt( d, c, x, z ) > WALK_LEVEL;
+	if ( c.beach > 0.5 && - d < 0.85 * c.beachWidth + 0.75 ) return 0;
+	if ( c.bank > 0.5 && - d < BANK_BARE ) return 0;
+	if ( heightAt( d, c, x, z ) <= WALK_LEVEL ) return 0;
+	return 1 - ( 1 - duneGrass( - d, c.beachWidth ) ) * smoothstep( 0.25, 0.6, c.beach );
 
 }
 

@@ -35,8 +35,12 @@ export const GROUND = { height: 0.1, scale: 70, fine: 0.015, fineScale: 11 };
 export const LAND_PEAK = 4.3;
 // the land's rise toward a cliff's top, over this many metres inland from the coast
 const CLIFF_RISE = 8;
-// a grass bank's lip above the sea, and how far inland the plateau eases down to it (m)
-const BANK_LIP = 0.85, BANK_EASE = 7;
+/** A grass bank's lip above the sea (m): the top of its earth step. */
+export const BANK_LIP = 0.85;
+// how far inland the plateau eases down to a bank's lip (m)
+const BANK_EASE = 7;
+// the bank's rubble apron and its earth step, inland from the waterline (m)
+const BANK_STEP = [ 1.2, 1.6 ] as const;
 // a beach's berm and the dune ridge over the plateau (m)
 const BERM = [ 0.9, 1.1 ] as const, DUNE = 0.3, DUNE_BACK = 3;
 /** The cliff's foot: a platform this high above the sea (m). */
@@ -79,9 +83,10 @@ function beachTop( u: number, w: number, p: number ): number {
 /** The grass bank's top u m inland (the bank's step b, the plateau p). */
 function bankTop( u: number, b: number, p: number ): number {
 
-	if ( u < 1.2 ) return ramp( 0, 1.2, 0, BANK_LIP - b, u );
-	if ( u < 1.6 ) return ramp( 1.2, 1.6, BANK_LIP - b, BANK_LIP, u );
-	return ramp( 1.6, BANK_EASE, BANK_LIP, p, u );
+	const [ apron, step ] = BANK_STEP;
+	if ( u < apron ) return ramp( 0, apron, 0, BANK_LIP - b, u );
+	if ( u < step ) return ramp( apron, step, BANK_LIP - b, BANK_LIP, u );
+	return ramp( step, BANK_EASE, BANK_LIP, p, u );
 
 }
 
@@ -106,6 +111,45 @@ export function landTop( u: number, c: CoastSample, x: number, z: number ): numb
 	return h;
 
 }
+
+// How far a coast kind's ground shows by its weight in the coast field: the kinds blend over tens of
+// metres, and a plain mix of sand, earth and stone by those weights drew a grey-brown band between
+// them. The sand and the bank's earth take the ground once their kind leads.
+const KIND_SHOWS = [ 0.25, 0.6 ] as const;
+
+/** The share of the ground that is a beach's sand at signed distance d from the coast (m, negative
+ * inland): the whole beach and the dune ridge, fading over the dune's back into the meadow's soil;
+ * out to sea the shallows' sand. */
+export function sandShare( d: number, c: CoastSample ): number {
+
+	if ( c.beach <= 0 ) return 0;
+	const crest = c.beachWidth + 1.5;
+	const inland = d >= 0 ? 1 : 1 - smoothstep( crest, crest + DUNE_BACK, - d );
+	return smoothstep( KIND_SHOWS[ 0 ], KIND_SHOWS[ 1 ], c.beach ) * inland;
+
+}
+
+/** The share of the ground that is a grass bank's at signed distance d from the coast (m, negative
+ * inland): its earth step and the rubble under it, out into the shallows. */
+export function bankShare( d: number, c: CoastSample ): number {
+
+	if ( c.bank <= 0 ) return 0;
+	const inland = d >= 0 ? 1 : 1 - smoothstep( BANK_STEP[ 1 ] + 0.6, BANK_STEP[ 1 ] + 2, - d );
+	return smoothstep( KIND_SHOWS[ 0 ], KIND_SHOWS[ 1 ], c.bank ) * inland;
+
+}
+
+/** Where a beach's dune grass grows, u m inland (width w): none on the berm, sparse clumps over the
+ * dune ridge thickening toward its back, the meadow's full turf beyond (a share, 0 to 1). */
+export function duneGrass( u: number, w: number ): number {
+
+	const berm = 0.85 * w, crest = w + 1.5;
+	return smoothstep( berm + 0.5, crest + DUNE_BACK * 0.6, u );
+
+}
+
+/** A grass bank's turf ends this far inland (m): the step and the rubble under it are bare. */
+export const BANK_BARE = BANK_STEP[ 1 ];
 
 /** The cliff's foot platform's width at ( x, z ) (m). */
 const footWidth = ( x: number, z: number ) => FOOT_WIDTH[ 0 ] + ( FOOT_WIDTH[ 1 ] - FOOT_WIDTH[ 0 ] ) * smoothstep( - 0.4, 0.4, noise3( x / 23 + 5.1, 8.8, z / 23 - 2.6 ) );

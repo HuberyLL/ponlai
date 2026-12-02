@@ -16,6 +16,15 @@ type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 type F = THREE.Node<'float'>;
 
+/** The floor's sand (under the water; see `seabedAlbedo`): `silt` 1 for the clean sand, 0.63 for the
+ * basin's silted sand. The beaches' sand is the same sand (BeachSand.ts). */
+export function floorSand( broad: F, detail: V3, silt: F ): V3 {
+
+	return mix( vec3( 0.376, 0.319, 0.255 ), vec3( 0.582, 0.495, 0.395 ), smoothstep( 0.1, 0.9, detail.z.mul( 0.23 ).add( broad.mul( 0.87 ) ) ) )
+		.mul( detail.y.mul( 0.1 ).add( 0.95 ) ).mul( silt ).mul( FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain );
+
+}
+
 // The sea floor's colour, for its material (TerrainMaterial's seabed). The sand, the seagrass and
 // the rubble take FLOOR_ALBEDO's gain alike (the sand its `sandGain` over it); the ground
 // bounce and the ambient probes read it too. Each is a measured reflectance worked into linear sRGB:
@@ -46,8 +55,7 @@ export function seabedAlbedo( bed: V2, broad: F, detail: V3, shore: F, wander: F
 	// washed off the island averages ( 0.24, 0.20, 0.16 ) over its spread (its high end about 1.55
 	// times its low); the basin's floor is silted sand, a sand with silt in it, 0.63 of the clean
 	// sand (not the bare silt and clay on the submerged stones: see the header).
-	const sand = mix( vec3( 0.376, 0.319, 0.255 ), vec3( 0.582, 0.495, 0.395 ), smoothstep( 0.1, 0.9, detail.z.mul( 0.23 ).add( broad.mul( 0.87 ) ) ) )
-		.mul( detail.y.mul( 0.1 ).add( 0.95 ) ).mul( mix( float( 0.63 ), float( 1 ), bed.y ) ).mul( FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain );
+	const sand = floorSand( broad, detail, mix( float( 0.63 ), float( 1 ), bed.y ) );
 	// seagrass and algae beds: dark olive meadows whose edges fray over a few decimetres (a
 	// meadow's edge is a sharp step from leaves to bare sand, not a gradient), about ( 0.048, 0.059,
 	// 0.024 ) on average, eelgrass's (see the header)

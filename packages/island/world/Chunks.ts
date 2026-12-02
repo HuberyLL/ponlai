@@ -80,7 +80,7 @@
 import { Field2D, roundCorners } from './Field2D.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import {
-	cliffSharpCells, islandColumnRange, landBounds, landHeight, landHeights, makeIslandSDF, solidSide, turfAt, walkableAt,
+	cliffSharpCells, islandColumnRange, landBounds, landHeight, landHeights, makeIslandSDF, solidSide, grassAt, walkableAt,
 	ISLAND_BOTTOM, ISLAND_PEAK, LAND_REACH, type Footprint, type WorldGrids,
 } from './WorldShapes.ts';
 import type { Bounds, CasterColumns } from '../../render/data.ts';
@@ -567,9 +567,10 @@ function scatterAnchors( ctx: Setup, area: Bounds ): Float32Array {
 
 	const raw: number[] = [];
 	scatterTop( ctx.sdf, area, landHeights( ctx.fp ), ( x, z ) => ctx.fp.dist( x, z ), raw );
-	// turf only where it grows (WorldShapes.ts `turfAt`: not on the sand or in the water)
+	// grass only where it grows (WorldShapes.ts `grassAt`: not on the bare sand, the bank's step or in
+	// the water, in clumps on the dunes)
 	const kept: number[] = [];
-	for ( let k = 0; k < raw.length; k += 8 ) if ( turfAt( ctx.fp, raw[ k ], raw[ k + 2 ] ) ) kept.push( k );
+	for ( let k = 0; k < raw.length; k += 8 ) if ( grassAt( ctx.fp, raw[ k ], raw[ k + 2 ] ) ) kept.push( k );
 	const reach = new Float32Array( kept.length * VEGETATION_STRIDE );
 	const visibility = ctx.contacts();
 	for ( let a = 0; a < kept.length; a ++ ) {

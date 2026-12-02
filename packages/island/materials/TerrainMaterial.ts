@@ -12,7 +12,9 @@ import { SOIL_EXTENT, SOIL_PALETTE, soilGroveLevel, soilUniforms } from './Soil.
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
-import { seabedAlbedo } from './SeabedLook.ts';
+import { floorSand, seabedAlbedo } from './SeabedLook.ts';
+import { beachSand, SAND_DRY } from './BeachSand.ts';
+import { BANK_LIP } from '../world/Heights.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
@@ -114,6 +116,22 @@ const OCHRE_SOIL = ( () => {
 
 } )();
 const GROUND_FLAT = [ 0.45, 0.6 ];
+// The coast's own ground: where the coast is a beach or a grass bank (Soil.ts `setSoilShore`, the
+// shares Heights.ts `sandShare` and `bankShare` give), the ground the turf leaves open is the
+// beach's sand (BeachSand.ts) or the bank's earth step with the rubble at its foot, not the cliff's
+// stone, which drew a grey ring round the beaches and a stone band along the banks wherever the
+// profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
+// (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
+// beside a beach stays the cliff's); under the water every coast's faces that look up turn to the
+// floor's clean sand over `floorSand` (m), so the island's shallows meet the sea floor's tiles at
+// their seam (SHELF_CEILING, -1.6 m) in the floor's own colour. The bank's earth lies on faces over
+// `bankUp`; the turf stops `bankTurf` (m) under the bank's lip, so the step stays bare earth, its
+// top a mat of roots (`roots`: m under the lip) with threads hanging from it, and the rubble at its
+// foot reaches `foot` (m above the water) and on down into the water.
+const COAST_GROUND = {
+	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ],
+	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], roots: [ 0.3, 0.05 ], threads: 0.35, foot: [ 0.25, 0.5 ],
+} as const;
 
 // canopy: direct light left under the meadow's blades (1 where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
@@ -213,8 +231,25 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const p = positionWorld;
 		// The meadow's own top here (`topY`): the land's height (Soil.ts's second layer: G and B the
 		// height map in 16 bits). Submerged boulders keep the level.
-		const topY = vegetation ? soilGroveLevel( tex.soil, p.xz ).level.toVar() : level;
+		const soilTop = vegetation ? soilGroveLevel( tex.soil, p.xz ) : null;
+		const topY = soilTop ? soilTop.level.toVar() : level;
 		const n0 = normalize( normalWorldGeometry ).toVar();
+		// The coast's own ground (Soil.ts `setSoilShore`, COAST_GROUND): a beach's sand and a grass
+		// bank's earth take the place of the stone on the faces that look up, and the turf keeps off
+		// them; under the water, the floor's clean sand on every coast.
+		const soilUv = p.xz.div( SOIL_EXTENT ).add( 0.5 );
+		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
+		const C = COAST_GROUND;
+		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
+		const onBank = soil0 ? soil0.r : float( 0 );
+		const deepSand = vegetation ? smoothstep( C.floorSand[ 0 ], C.floorSand[ 1 ], p.y ).toVar() : float( 0 );
+		const sandGround = max( onSand, deepSand ).mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ).toVar();
+		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
+		// the stone's share of the ground left
+		const stone = float( 1 ).sub( sandGround ).sub( bankGround ).toVar();
+		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's step
+		const turfAllowed = vegetation ? float( 1 ).sub( max( soilTop!.sand, deepSand ) )
+			.mul( float( 1 ).sub( onBank.mul( float( 1 ).sub( smoothstep( BANK_LIP - C.bankTurf[ 0 ], BANK_LIP - C.bankTurf[ 1 ], p.y ) ) ) ) ).toVar() : float( 1 );
 		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
 		// fell, the bed coordinate and the depth below the column's own top; how much rock
 		// overhangs the point, how exposed the coast is to the waves and whether it lies in a pocket.
@@ -227,7 +262,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// columns, which stand lower than the meadow's planting height and grow no grass.
 		const meadowTop = vegetation ? smoothstep( 0.32, 0.2, lipDepth ).mul( smoothstep( topY.sub( RIM_TURF.top[ 0 ] ), topY.sub( RIM_TURF.top[ 1 ] ), p.y.add( lipDepth ) ) ).toVar() : float( 1 );
 		// Bare stone must always sample its mineral maps, including upward boulder faces.
-		const legacyTurf = ( vegetation ? smoothstep( 0.85, 0.97, n0.y ).mul( smoothstep( topY.sub( 0.6 ), topY.sub( 0.2 ), p.y ) ).mul( meadowTop ) : float( 0 ) ).toVar();
+		const legacyTurf = ( vegetation ? smoothstep( 0.85, 0.97, n0.y ).mul( smoothstep( topY.sub( 0.6 ), topY.sub( 0.2 ), p.y ) ).mul( meadowTop ).mul( turfAllowed ) : float( 0 ) ).toVar();
 		const turf = legacyTurf.toVar();
 		const rimBlend = float( 0 ).toVar(), rimTurf = float( 0 ).toVar(), rimSoil = float( 0 ).toVar();
 		if ( vegetation && rimGround && rimGroundXform ) {
@@ -242,7 +277,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const atRim = smoothstep( - RIM_INNER_LIMIT, - RIM_INNER_LIMIT + T.inner, d )
 				.mul( float( 1 ).sub( smoothstep( T.outer[ 0 ], T.outer[ 1 ], d ) ) );
 			const atRoof = smoothstep( roof.sub( RIM_MAX_DROP ), roof.sub( RIM_MAX_DROP - T.roof ), p.y );
-			rimBlend.assign( atRim.mul( atRoof ) );
+			// (none on the coast's own ground: the rim's lip and soil are the cliff's)
+			rimBlend.assign( atRim.mul( atRoof ).mul( float( 1 ).sub( max( soilTop!.sand, onBank ) ) ) );
 			// A shallow root bed (along most of the coast: the rim field folds the coast's wrap into
 			// it, RimGround.ts LIP_WRAP) lets the turf grow down over the lip's bevel to its edge,
 			// onto steeper faces and further below the roof, with a ragged lower edge; deep beds stop
@@ -252,7 +288,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const ragged = texture( tex.heights, p.xz.mul( 1.3 ).add( p.y.mul( 0.9 ) ) ).g.sub( 0.5 ).mul( 0.12 );
 			const greenDrop = mix( clamp( depth.add( T.drop.bed ), T.drop.least, T.drop.most ), float( T.drop.wrapped ).add( ragged ), overgrown );
 			rimTurf.assign( cover.mul( smoothstep( mix( T.up.bare[ 0 ], T.up.wrapped[ 0 ], overgrown ), mix( T.up.bare[ 1 ], T.up.wrapped[ 1 ], overgrown ), n0.y ) )
-				.mul( smoothstep( roof.sub( greenDrop ), mix( roof.sub( T.drop.edge ), roof.sub( greenDrop ).add( T.drop.wrappedEdge ), overgrown ), p.y ) ).mul( meadowTop ) );
+				.mul( smoothstep( roof.sub( greenDrop ), mix( roof.sub( T.drop.edge ), roof.sub( greenDrop ).add( T.drop.wrappedEdge ), overgrown ), p.y ) ).mul( meadowTop ).mul( turfAllowed ) );
 			// Root soil occupies small retreat pockets and rounded shoulders. Overlapping grass
 			// and exposed stone interrupt it, rather than drawing a continuous brown collar.
 			const soilBand = smoothstep( - 0.56, - 0.18, d ).mul( float( 1 ).sub( smoothstep( 0.10, 0.35, d ) ) );
@@ -298,7 +334,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// sX..: the scan's slope, turned back into the projection's frame; rX..: its roughness.
 		// The scan is read wherever the stone shows: off the turf, and in the rim's fringe, where the
 		// fringe's own masks may leave stone between its turf and soil.
-		const scanned = hex ? turf.lessThan( 1 ).or( rimBlend.greaterThan( 0 ) ).toVar() : null;
+		const scanned = hex ? turf.lessThan( 1 ).or( rimBlend.greaterThan( 0 ) ).and( stone.greaterThan( 0 ) ).toVar() : null;
 		const sX = vec2( 0 ).toVar(), sY = vec2( 0 ).toVar(), sZ = vec2( 0 ).toVar();
 		const rX = float( 0.9 ).toVar(), rY = rX.toVar(), rZ = rX.toVar();
 		const scan: HexScan = {
@@ -376,7 +412,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 		// Geometry owns the large fractures. Low-amplitude mineral relief avoids inflated,
 		// unrelated Voronoi facets that fight those planes and read as moulded plastic.
-		const nRock = hex ? triNormal( sX, sY, sZ, n0, ws, float( 0.6 ) ) : triNormal( stoneSlope( fX ), stoneSlope( fY ), stoneSlope( fZ ), n0, w, float( 0.6 ) );
+		const nRock = ( hex ? triNormal( sX, sY, sZ, n0, ws, float( 0.6 ) ) : triNormal( stoneSlope( fX ), stoneSlope( fY ), stoneSlope( fZ ), n0, w, float( 0.6 ) ) ).toVar();
 
 		// --- limestone: broad cool-grey faces with the scan's full mineral variation. Geometry and
 		// sunlight define the edges; curvature only adds a little weathering, never a white outline.
@@ -494,11 +530,71 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			rock.mulAssign( mix( vec3( 1 ), vec3( ...LIP_SKIN ).mul( mix( float( 0.85 ), float( 1.1 ), hRock ) ), max( rimBlend, ledge ).mul( smoothstep( 0.3, 0.75, n0.y ) ) ) );
 
 		}
+		// the sea's level at the point, with the swash's wobble
+		const wl = shared.waterLevel.add( sin( shared.time.mul( 0.9 ).add( p.x.mul( 0.4 ) ).add( p.z.mul( 0.3 ) ) ).mul( 0.08 ) ).toVar();
+		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 ).toVar();
+		if ( vegetation ) {
+
+			// The coast's own ground (COAST_GROUND) over the stone: everything below that reads the
+			// stone (the turf's edge, the layers, the rain) reads it there.
+			const sandC = vec3( 0 ).toVar(), bankC = vec3( 0 ).toVar(), sandN = n0.toVar(), bankN = n0.toVar();
+			const sandRough = float( 0.9 ).toVar(), bankRough = float( 0.96 ).toVar();
+			If( stone.lessThan( 1 ), () => {
+
+				// the floor's detail at the floor's own coordinates (`seabedSurface`), so the sand
+				// matches the floor's where they meet
+				const q = p.xz.mul( 0.27 ), qx = dpx.xz.mul( 0.27 ), qy = dpy.xz.mul( 0.27 );
+				const Hs = texture( tex.heights, q ).grad( qx, qy ).toVar();
+				const Bs = texture( tex.normalsB, q ).grad( qx, qy );
+				const broad = texture( tex.normalsB, p.xz.mul( 0.013 ).add( 0.2 ) ).grad( dpx.xz.mul( 0.013 ), dpy.xz.mul( 0.013 ) ).a.toVar();
+				const detail = vec3( Hs.x, Hs.y, 0.5 );
+				const sand = beachSand( {
+					p, dpx, dpy, level: wl, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
+					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ),
+				} );
+				// (the tilt in the surface's frame, as the floor's)
+				const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) ), b = t.cross( n0 );
+				sandC.assign( sand.albedo );
+				sandN.assign( normalize( t.mul( sand.tilt.x ).add( n0 ).add( b.mul( sand.tilt.y ) ) ) );
+				sandRough.assign( sand.rough );
+				If( bankGround.greaterThan( 0 ), () => {
+
+					const G = COAST_GROUND;
+					// the step's earth, a mat of roots under the turf at its top
+					const under = float( BANK_LIP ).sub( p.y ).toVar();
+					const mat = smoothstep( - G.roots[ 0 ], - G.roots[ 1 ], under.negate() );
+					const earth = mix( vec3( ...SOIL_PALETTE.cut ), vec3( ...SOIL_PALETTE.root ), mat.mul( 0.7 ) )
+						.mul( H.r.mul( 0.35 ).add( 0.83 ) ).mul( mix( float( 0.88 ), float( 1.14 ), soil0!.a ) ).toVar();
+					// root threads hanging from the mat down the face, drawn out down it
+					const run = vec2( along.mul( 3.1 ), p.y.mul( 0.4 ) );
+					const strands = texture( tex.heights, run ).grad( vec2( length( dpx.xz ).mul( 3.1 ), dpx.y.mul( 0.4 ) ), vec2( length( dpy.xz ).mul( 3.1 ), dpy.y.mul( 0.4 ) ) ).g;
+					const threads = smoothstep( 0.6, 0.72, strands ).mul( float( 1 ).sub( smoothstep( 0, G.threads, under ) ) ).mul( float( 1 ).sub( smoothstep( 0.8, 0.95, n0.y ) ) );
+					earth.assign( mix( earth, vec3( ...SOIL_PALETTE.root ).mul( 0.6 ), threads.mul( 0.8 ) ) );
+					// the rubble at its foot and on into the water: the floor's stones (SeabedLook.ts), dry
+					// above the swash and darkened as wet stone in it
+					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
+					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
+					const rubble = seabedAlbedo( vec2( 0, 1 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt ).albedo;
+					const above = p.y.sub( wl ).toVar();
+					const dryRubble = wetAlbedo( rubble.mul( SAND_DRY ), float( 1 ).sub( smoothstep( 0, 0.32, above ) ) );
+					const rubbleC = mix( dryRubble, rubble, float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
+					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ) ) );
+					bankC.assign( mix( earth, rubbleC, foot ) );
+					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
+					bankRough.assign( mix( float( 0.96 ), mix( float( 0.85 ), float( 0.5 ), smoothstep( 0.32, 0, above ) ), foot ) );
+
+				} );
+
+			} );
+			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );
+			nRock.assign( normalize( nRock.mul( stone ).add( sandN.mul( sandGround ) ).add( bankN.mul( bankGround ) ) ) );
+			stoneRough.assign( stoneRough.mul( stone ).add( sandRough.mul( sandGround ) ).add( bankRough.mul( bankGround ) ) );
+
+		}
 		const up = n0.y;
 		const Hg = H.g.toVar();
 		const albedo = rock.toVar();
 		const nW = nRock.toVar();
-		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 );
 		const rough = stoneRough.toVar();
 
 		// The meadow ends at the upper shoulder; exposed walls keep their mineral surface.
@@ -515,7 +611,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 			const mossN = H.g.sub( 0.5 ).mul( 0.5 ).add( big.sub( 0.5 ).mul( 0.6 ) );
 			const turfRim = smoothstep( MEADOW_MIN_UP, 0.97, up )
-				.mul( smoothstep( topY.sub( MEADOW_MAX_DROP ), topY.sub( 0.12 ), p.y.add( mossN.mul( 0.15 ) ) ) ).mul( meadowTop );
+				.mul( smoothstep( topY.sub( MEADOW_MAX_DROP ), topY.sub( 0.12 ), p.y.add( mossN.mul( 0.15 ) ) ) ).mul( meadowTop ).mul( turfAllowed );
 			// The turf's own cover, which also sets the blades' shade over it, keeps the plain mask: only the visible mix of turf and stone follows the stone's relief
 			// (`layer` below). In the rim's fringe it is the rim's turf, which the meadow's blades grow
 			// on (RimGround.ts `rimTurfCover`): lit as the meadow's ground under them, not as a band
@@ -613,7 +709,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			const cutMask = float( 0 ).toVar(), earth = vec3( 0 ).toVar();
 			If( cutting, () => {
 
-				const soil = texture( tex.soil, p.xz.div( SOIL_EXTENT ).add( 0.5 ) ).depth( float( 0 ) ).level( float( 0 ) ).toVar();
+				const soil = soil0!;
 				const depth = topY.sub( p.y ).toVar();
 				const thickness = mix( float( 0.07 ), float( 0.18 ), soil.g ).mul( soilUniforms.depth ).toVar();
 				const grain = H.g.sub( 0.5 ).mul( 0.05 ).add( soil.a.sub( 0.5 ).mul( 0.04 ) );
@@ -790,7 +886,6 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 		// --- the tidal band: wet, dark, glossy; green-black algae just below the waterline;
 		// silt and sediment on the submerged ledges
-		const wl = shared.waterLevel.add( sin( shared.time.mul( 0.9 ).add( p.x.mul( 0.4 ) ).add( p.z.mul( 0.3 ) ) ).mul( 0.08 ) );
 		const wet = float( 1 ).sub( smoothstep( 0, 0.32, p.y.sub( wl ).sub( 0.06 ).sub( H.r.sub( 0.5 ).mul( 0.25 ) ) ) );
 		const algae = float( 1 ).sub( smoothstep( - 0.05, 0.35, p.y.sub( wl ).add( Hg.sub( 0.5 ).mul( 0.5 ) ) ) );
 		// 0 at the waterline, 1 from 0.3 m under it: a wet stone's darkening in air (the film of water
@@ -799,14 +894,15 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const submerged = float( 1 ).sub( smoothstep( - 0.3, 0, p.y.sub( wl ) ) );
 		const deep = vegetation ? smoothstep( 0.35, 1.65, wl.sub( p.y ) ) : smoothstep( - 0.6, - 2.5, p.y );
 		const algaeC = mix( vec3( 0.035, 0.05, 0.02 ), vec3( 0.09, 0.085, 0.045 ), deep );
-		const silt = smoothstep( 0.35, 0.8, up ).mul( smoothstep( - 0.4, - 1.2, p.y ) );
+		const silt = smoothstep( 0.35, 0.8, up ).mul( smoothstep( - 0.4, - 1.2, p.y ) ).mul( stone );
 
 		// Patchy growth leaves mineral faces between damp crevices on the island. Reuse
 		// its broad stains and local grain so the tide does not paint an opaque collar.
 		// Offshore boulders keep their established sediment and algae treatment.
 		const colony = smoothstep( 0.35, 0.65, big2.mul( 0.65 ).add( Hg.mul( 0.35 ) ).add( concave.mul( 0.06 ) ) );
+		// (on the stone only: the coast's own ground has its wet band, BeachSand.ts)
 		const algaeCoverage = algae.mul( vegetation
-			? mix( float( 0.65 ), float( 0.24 ), deep ).mul( mix( float( 0.28 ), float( 1 ), colony ) )
+			? mix( float( 0.65 ), float( 0.24 ), deep ).mul( mix( float( 0.28 ), float( 1 ), colony ) ).mul( stone )
 			: mix( float( 0.85 ), float( 0.5 ), deep ) );
 		albedo.assign( mix( albedo, algaeC.mul( H.r.mul( 0.6 ).add( 0.7 ) ), algaeCoverage ) );
 		// (the silt on the ledges about 0.05, our reading of the silt and clay measured in Werdell &
@@ -818,7 +914,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// our own linear sRGB reading of the brown algae's bottom reflectance measured in Maritorena,
 		// Morel & Gentili 1994 (Limnol. Oceanogr. 39:1689). Each stone also keeps more of its own shade.
 		const subtidal = smoothstep( - 0.3, - 0.8, p.y.sub( wl ) );
-		const film = subtidal.mul( smoothstep( 0.15, 0.7, up ) )
+		const film = subtidal.mul( smoothstep( 0.15, 0.7, up ) ).mul( stone )
 			.mul( smoothstep( 0.3, 0.62, big2.mul( 0.55 ).add( Hg.mul( 0.3 ) ).add( vTint.mul( 0.25 ) ) ) );
 		albedo.assign( mix( albedo, vec3( 0.078, 0.054, 0.025 ), film.mul( 0.5 ) ) );
 		if ( ! vegetation ) albedo.mulAssign( mix( vec3( 0.8, 0.83, 0.86 ), vec3( 1.18, 1.12, 1.0 ), vTint ) );
@@ -830,21 +926,21 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// showing through in places. The zonation is MarLIN's page on supralittoral lichens,
 			// above; the heights are ours, as the page gives none.
 			const reach = float( 0.4 ).add( detail2.y.mul( 0.7 ) ).add( fract( detail.x.mul( 3.7 ) ).mul( 0.3 ) ).add( H.r.sub( 0.5 ).mul( 0.3 ) );
-			const spray = hb( float( 1 ).sub( smoothstep( reach.sub( 0.16 ), reach.add( 0.05 ), p.y.sub( wl ) ) ), hRock, 0.25 );
+			const spray = hb( float( 1 ).sub( smoothstep( reach.sub( 0.16 ), reach.add( 0.05 ), p.y.sub( wl ) ) ), hRock, 0.25 ).mul( stone );
 			const crust = mix( float( 0.55 ), float( 1 ), smoothstep( 0.35, 0.75, H.g.mul( 0.6 ).add( big.mul( 0.4 ) ) ) );
 			albedo.mulAssign( mix( vec3( 1 ), vec3( 0.62, 0.63, 0.6 ), spray.mul( crust ).mul( float( 1 ).sub( wet ) ) ) );
 			// The notch's floor and the ledges in the spray hold water, weed and grit: darker still.
-			albedo.mulAssign( mix( float( 1 ), float( 0.68 ), max( spray, wet ).mul( smoothstep( 0.3, 0.75, up ) ).mul( float( 1 ).sub( submerged ) ) ) );
+			albedo.mulAssign( mix( float( 1 ), float( 0.68 ), max( spray, wet.mul( stone ) ).mul( smoothstep( 0.3, 0.75, up ) ).mul( float( 1 ).sub( submerged ) ) ) );
 
 		}
-		albedo.mulAssign( mix( float( 1 ), float( vegetation ? 0.66 : 0.5 ), wet.mul( float( 1 ).sub( algae.mul( 0.5 ) ) ).mul( float( 1 ).sub( submerged ) ) ) );
+		albedo.mulAssign( mix( float( 1 ), float( vegetation ? 0.66 : 0.5 ), wet.mul( float( 1 ).sub( algae.mul( 0.5 ) ) ).mul( float( 1 ).sub( submerged ) ).mul( stone ) ) );
 		// The wave-washed band glistens on the walls. On a face that looks up at the sky (a sloping
 		// foot or ledge in a gully at the waterline) the same gloss mirrored the bright low sky as
 		// a pale sheet streaked by the stone's relief, which read from afar as water running down
 		// the gully, so it fades out on such faces; they keep the band's darker, damp albedo. The
 		// wall's own gloss stays broad (0.5): sharper, at a grazing view it mirrored the environment's
 		// lower half as a thin blue line along the waterline.
-		const washed = wet.mul( float( 1 ).sub( deep ) ).mul( float( 1 ).sub( smoothstep( 0.2, 0.55, up ) ) );
+		const washed = wet.mul( float( 1 ).sub( deep ) ).mul( float( 1 ).sub( smoothstep( 0.2, 0.55, up ) ) ).mul( stone );
 		rough.assign( mix( rough, float( 0.5 ), washed ) );
 
 		// The island's jointed wall occludes much of its own sky; a share of that occlusion keeps
@@ -881,13 +977,14 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // `steepness` times their spacing (slopes up to about 0.5; real wave ripples stand 0.15 - 0.2 of
 // their spacing). They stand on the bare sand only,
 // strongest on the shelf and gone below `depth` (m under the sea), where the swell no longer stirs
-// the floor; they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
+// the floor, and above `shallow`, where the floor meets the island's shallows (their sand has none:
+// the swash keeps it flat, and the two would part at the seam); they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
 // (the crease of the distance field in a cove's middle, where two stretches of coast meet), and
 // below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which
 // ran one way across the whole world, along the coast on one side of the island and across it on the
 // other, and showed as sparse grooves a metre apart in a low sun.
 const RIPPLE = {
-	spacing: 0.2, steepness: 0.13, trough: 0.14, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], wall: [ 0.6, 2.2 ],
+	spacing: 0.2, steepness: 0.13, trough: 0.14, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 1.6, 2.4 ], wall: [ 0.6, 2.2 ],
 	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ],
 } as const;
 
@@ -942,7 +1039,7 @@ function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec
 		const height = crest.mul( crest );
 		const dHeight = sin( u ).mul( crest ).mul( - 2 * Math.PI ); // d height / d phase
 		const depth = shared.waterLevel.sub( p.y );
-		const site = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
+		const site = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
 			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( grass ) ).mul( float( 1 ).sub( rubble ) ).toVar();
 		const resolved = float( 1 ).sub( smoothstep( 0.18, 0.4, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
 		const shown = site.mul( resolved ).mul( stand ).toVar();
