@@ -63,7 +63,7 @@ import {
 import { ISLAND_BOTTOM, landHeight, makeIslandSDF } from '../../packages/island/world/WorldShapes.ts';
 import { LIP_INFO, LIP_POINTS } from '../../packages/island/world/RimGround.ts';
 import { TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
-import { farHeight, openSeaBeds, FLOOR_STEP, SHELF_CEILING } from '../../packages/island/world/Bathymetry.ts';
+import { farHeight, openSeaBeds, FLOOR_STEP, FLOOR_TOP } from '../../packages/island/world/Bathymetry.ts';
 import { VEGETATION_STRIDE } from '../../packages/island/world/types.ts';
 import { hashBuffers, meshClosure, positionKey } from './world-node.mjs';
 import { verifyCache } from './verify-cache.mjs';
@@ -670,7 +670,8 @@ function floorSeams( ctx ) {
 	}
 	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao and bed: ${ differ } differ` );
 
-	// Off the land the floor stays at or below the shelf's ceiling (Bathymetry.ts SHELF_CEILING), and
+	// Off the land the floor stays at or below its top (Bathymetry.ts FLOOR_TOP: the shelf's ceiling and
+	// the lip over the island's edge), and
 	// a tile side with no tile beyond it meets the far floor there: it must lie on the open sea's
 	// lattice, bit for bit (the far floor's heights, its normals by the same differences, its beds,
 	// unshaded), or the seam between the near tiles and the far floor cracks.
@@ -687,7 +688,7 @@ function floorSeams( ctx ) {
 			if ( fp.dist( x, z ) <= 0 ) continue;
 			points ++;
 			highest = Math.max( highest, height[ v ] );
-			if ( height[ v ] > SHELF_CEILING && ++ high <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) rises to ${ height[ v ] } m off the land at ( ${ x }, ${ z } )` );
+			if ( height[ v ] > Math.fround( FLOOR_TOP ) && ++ high <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) rises to ${ height[ v ] } m off the land at ( ${ x }, ${ z } )` );
 
 		}
 		for ( const [ di, dj ] of [ [ - 1, 0 ], [ 1, 0 ], [ 0, - 1 ], [ 0, 1 ] ] ) {
@@ -712,7 +713,7 @@ function floorSeams( ctx ) {
 		}
 
 	}
-	console.log( `${ high ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ points } floor points off the land (land distance > 0), the highest at ${ highest.toFixed( 3 ) } m: ${ high } above ${ SHELF_CEILING } m` );
+	console.log( `${ high ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ points } floor points off the land (land distance > 0), the highest at ${ highest.toFixed( 3 ) } m: ${ high } above ${ FLOOR_TOP.toFixed( 2 ) } m` );
 	console.log( `${ off ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ sides } tile sides with no chunk beyond, ${ border } points compared with the open sea's lattice in height, normal, bed and ao (1): ${ off } differ` );
 	return differ === 0 && high === 0 && off === 0;
 
