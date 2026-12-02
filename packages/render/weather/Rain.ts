@@ -308,6 +308,9 @@ export class Rain {
 		this.collision.waterLevel.value = this.uniforms.waterLevel.value;
 		const visible = this.drops.count > 0 && this.uniforms.rain.value > 0.0001;
 		this.group.visible = this.mesh.visible = visible;
+		// (the after pass also draws the breakers' spray, in every weather: without rain its splashes
+		// and rings must not draw there)
+		if ( this.afterGroup ) this.afterGroup.visible = visible;
 		if ( ! visible ) return;
 		this.drops.update( camera, time, displacement );
 		renderer.compute( this.drops.compute );
