@@ -499,6 +499,9 @@ export class Water {
 		foamIntensity: uniform( 1 ),
 		foamCoverage: uniform( 1 ),
 		shoreFoam: uniform( 1 ), // the foam the waves leave at the rock (ShoreWaves)
+		// the surf's water's coefficients (SURF_WATER)
+		surfSediment: { absorption: uniform( new THREE.Vector3( ...SURF_SEDIMENT.absorption ) ), backscatter: uniform( new THREE.Vector3( ...SURF_SEDIMENT.backscatter ) ) },
+		surfBubbles: uniform( SURF_BUBBLES ),
 	};
 
 	private inputs: WaterInputs;
@@ -743,12 +746,6 @@ export class Water {
 			toMap.mul( vec4( xz.x, shared.waterLevel.add( SHADOW_LIFT ), xz.y, 1 ) ).xyz,
 			toMap.mul( vec4( SHADOW_SOFT_RADIUS, 0, 0, 0 ) ).xyz,
 			toMap.mul( vec4( 0, 0, SHADOW_SOFT_RADIUS, 0 ) ).xyz ) );
-		// the surf's water's coefficients (SURF_WATER)
-		const surfMedium = {
-			sedimentA: uniform( new THREE.Vector3( ...SURF_SEDIMENT.absorption ) ),
-			sedimentB: uniform( new THREE.Vector3( ...SURF_SEDIMENT.backscatter ) ),
-			bubbles: uniform( SURF_BUBBLES ),
-		};
 		const floorHeight = ( p: V2 ) => texture( seabedHeight, fieldUV( p ) ).level( float( 0 ) ).r;
 		const FINE = fft.cascades - 1;
 		const sum = <T extends F | V2 | V3 | V4>( terms: T[] ) => terms.reduce( ( a, b ) => ( a as V4 ).add( b ) as unknown as T );
@@ -1170,8 +1167,8 @@ export class Water {
 			const bodyLight = keyLight.mul( mix( float( 1 ), vKeyShadow, bodyShare ) ).toVar();
 			// (the surf's water adds its sediment's absorption and backscattering and its bubbles'
 			// backscattering: SURF_WATER)
-			const sigA = shared.sigA.add( surfMedium.sedimentA.mul( turbidity ) );
-			const bb = shared.bb.add( surfMedium.sedimentB.mul( turbidity ) ).add( surfMedium.bubbles.mul( aeration ) );
+			const sigA = shared.sigA.add( u.surfSediment.absorption.mul( turbidity ) );
+			const bb = shared.bb.add( u.surfSediment.backscatter.mul( turbidity ) ).add( u.surfBubbles.mul( aeration ) );
 			const kappa = sigA.add( bb ).toVar();
 			const ub = bb.div( kappa ).toVar();
 			const rrsDeep = ub.mul( WATER_BODY.rrs[ 1 ] ).add( WATER_BODY.rrs[ 0 ] ).mul( ub ).toVar();
