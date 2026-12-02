@@ -1,4 +1,4 @@
-/* The front end's styles: the loading screen, the title, the pause menu and the settings.
+/* The front end's styles: the loading screen, the title, the create page, the pause menu and the settings.
    In the 蜃光 style (docs/design/ui.md): no frames, brush strokes, 缟 text over a 黛 mist, one 金
    stroke under the chosen choice. Laid out on the interface's 1600 x 900 frame, scaled by --k. */
 
@@ -36,10 +36,19 @@
 .pl-title-name { position: absolute; left: 300px; top: 150px; writing-mode: vertical-rl; font-size: 168px; letter-spacing: 0.18em; }
 .pl-title-menu { position: absolute; left: 520px; top: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 30px; }
 
+/* a save the title cannot read: one line under its choices */
+.pl-title-note { position: absolute; left: 524px; top: 612px; max-width: 620px; color: var( --zhu ); font-size: 18px; line-height: 1.5; letter-spacing: 0.12em; text-shadow: var( --mist ); }
+
 /* the pause menu: the world dimmed behind */
 .pl-pause { background: rgba( 15, 30, 33, 0.42 ); }
 .pl-pause-name { position: absolute; left: 160px; top: 260px; font-size: 64px; letter-spacing: 0.2em; }
 .pl-pause-menu { position: absolute; left: 164px; top: 380px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 28px; }
+/* the world under the pause menu: its seed, to copy, and its size */
+.pl-pause-world { position: absolute; left: 166px; top: 600px; max-width: calc( 100% - 230px ); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; font-size: 20px; text-shadow: var( --mist ); }
+.pl-pause-world .pl-label { font-size: 16px; }
+.pl-pause-seed { color: var( --gao ); user-select: text; overflow-wrap: anywhere; }
+.pl-pause-size { color: var( --cang ); }
+.pl-pause-world .pl-btn.text { font-size: 17px; letter-spacing: 0.16em; margin-left: 8px; }
 
 /* the settings: a mist over the left, clear toward the right, where the island shows what a change
    does; the rows in one column (docs/design/ui.md, Settings) */
@@ -116,6 +125,22 @@
 .pl-hint { display: flex; align-items: baseline; gap: 8px; }
 .pl-hint > .pl-hint-key { color: var( --gao ); opacity: 0.75; font-size: 15px; }
 .pl-settings-foot .pl-btn.text { letter-spacing: 0.12em; white-space: nowrap; }
+
+/* the create page: the settings' form, with two rows under its heading and the foot beneath them */
+.pl-create .pl-create-head { top: 150px; width: min( 760px, calc( 100% - 150px ) ); }
+.pl-create .pl-create-rule { width: 100%; }
+.pl-create-list { position: absolute; left: 88px; top: 262px; width: min( 782px, calc( 100% - 128px ) ); display: flex; flex-direction: column; gap: 8px; }
+.pl-create .pl-set-row { height: 56px; }
+.pl-create .pl-set-control { flex: 0 1 372px; min-width: 0; }
+.pl-create-foot { top: 420px; bottom: auto; width: min( 760px, calc( 100% - 150px ) ); }
+.pl-seed-control { cursor: text; }
+.pl-seed-field { width: 300px; min-width: 0; padding: 0 0 9px; border: 0; outline: none; background: none; color: var( --gao ); font: inherit; letter-spacing: 0.06em; text-align: center; text-shadow: var( --mist ); caret-color: var( --jingbai ); user-select: text; }
+.pl-seed-field::placeholder { color: var( --cang ); opacity: 1; }
+.pl-seed-line { position: absolute; left: 36px; bottom: 5px; width: 300px; height: 6px; color: var( --cang ); opacity: 0.5; overflow: visible; pointer-events: none; transition: color 0.16s ease, opacity 0.16s ease; }
+.pl-create-seed:focus-within::before { opacity: 1; }
+.pl-create-seed:focus-within .pl-set-mark { opacity: 1; transform: none; }
+.pl-create-seed:focus-within .pl-set-name { color: var( --jingbai ); }
+.pl-create-seed:focus-within .pl-seed-line { color: var( --jin ); opacity: 1; }
 
 /* a question over the settings: words on a pool of mist */
 .pl-confirm { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient( ellipse 62% 56% at 50% 50%, rgba( 5, 15, 18, 0.94 ), rgba( 5, 15, 18, 0.86 ) 46%, rgba( 5, 15, 18, 0.5 ) 100% ); pointer-events: auto; }

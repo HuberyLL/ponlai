@@ -1,20 +1,50 @@
-// The entry's first step: starts the world's generation as the app's modules load.
+// The entry's first step: chooses the world and starts its generation as the app's modules load.
 //
-// The entry's first step: starts the world's generation as the app's modules load (the island's
-// world/WorldStart.ts `startWorld`). main.ts imports this module before the app's own (app/), so
-// the world's workers run while the app sets up the renderer.
+// The entry's first step: chooses the world the page shows and starts its generation as the app's
+// modules load (the island's world/WorldStart.ts `startWorld`). main.ts imports this module before
+// the app's own (app/), so the world's workers run while the app sets up the renderer.
+//
+// The world, by its name (the seed's text and the size: island/world/WorldSeed.ts):
+// - the one the address names (`seed`, `size`): the tools' pages and the create page's reload
+//   (game/front/Front.ts asks for `seed`, `size` and `new`);
+// - else, on the game's page, the saved game's, where the page resumes it and can read it
+//   (game/save.ts), so 继续 enters the player's own island without another wait;
+// - else the default world (seed 1, medium): the title's backdrop for a first visit. It is the
+//   world the tools and the checks look at, and the chunk cache keeps it after the first visit, so
+//   the title comes up without generating a world.
+// The chunks' progress goes to the loading screen (LoadingScreen.ts), which moves with it.
 //
 // Debug pages (main.ts's DEBUG: the dev server, ?debug, ?profile) say when the world is in, as
 // `window.__PONLAI_WORLD__` (`ready`, and `ms`, the page's clock then), set as the world starts: the
 // capture tool loads a page with its GPU use held back and without a GPU slot, and takes the slot
 // only once the world is generated (tools/kit/capture.mjs, "The slot after the world").
-import { startWorld } from '../packages/island/index.ts';
+import { namedWorld, startWorld } from '../packages/island/index.ts';
+import { DEFAULT_WORLD, type WorldName } from '../packages/island/land.ts';
+import { inspectSave, readSlot, resumesSave } from '../packages/game/sim/index.ts';
 import { settings } from './AppSettings.ts';
+import { LOADING } from './LoadingScreen.ts';
 
 const params = settings;
 
+function chooseWorld(): WorldName {
+
+	const named = namedWorld();
+	if ( named ) return named;
+	if ( ! params.has( 'review' ) && resumesSave( params ) ) {
+
+		const slot = inspectSave( readSlot() );
+		if ( slot.kind === 'readable' ) return { seed: slot.save.world.seed, size: slot.save.world.size };
+
+	}
+	return DEFAULT_WORLD;
+
+}
+
+/** The world the page shows, by name. */
+export const world: WorldName = chooseWorld();
+
 /** The land's options (the world's seed) and the world's job, which main.ts awaits. */
-export const { landOptions, worldJob } = startWorld( { webgpu: 'gpu' in navigator } );
+export const { landOptions, worldJob } = startWorld( { webgpu: 'gpu' in navigator, world, progress: LOADING.world } );
 if ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) {
 
 	const state: { ready: boolean; ms?: number } = { ready: false };

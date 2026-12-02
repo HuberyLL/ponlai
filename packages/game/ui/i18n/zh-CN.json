@@ -187,6 +187,7 @@
 			"haze": "雾气升起",
 			"warm-up": "研墨调色",
 			"loop": "入画",
+			"chunks": "岛屿浮出海面　{{done}} / {{total}}",
 			"failed": "载入失败",
 			"shown": "入画"
 		},
@@ -194,13 +195,40 @@
 			"continue": "继续",
 			"new": "新游戏",
 			"settings": "设置",
+			"unreadVersion": "存档来自另一个版本的游戏，无法读取",
+			"unreadBroken": "存档已损坏，无法读取",
 			"menu": "主菜单"
 		},
 		"pause": {
 			"title": "暂停",
 			"continue": "继续",
 			"settings": "设置",
-			"toTitle": "返回标题"
+			"toTitle": "返回标题",
+			"seed": "种子",
+			"copy": "复制",
+			"copySeed": "复制种子",
+			"copied": "已复制",
+			"selected": "已选中"
+		},
+		"create": {
+			"title": "新世界",
+			"size": "大小",
+			"sizeArea": "{{size}}　{{area}} 平方米",
+			"seed": "种子",
+			"seedEmpty": "留空则随机",
+			"create": "创建",
+			"back": "返回",
+			"ask": {
+				"replace": "新世界会覆盖现有的存档\n原来的岛和进度不再保留",
+				"replaceUnread": "新世界会覆盖无法读取的旧存档",
+				"confirm": "覆盖",
+				"cancel": "取消"
+			}
+		},
+		"world": {
+			"small": "小",
+			"medium": "中",
+			"large": "大"
 		},
 		"settings": {
 			"title": "设置",

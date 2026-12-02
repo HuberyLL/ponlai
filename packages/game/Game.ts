@@ -3,11 +3,11 @@ import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { type CharacterShadow, FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, type Body, type HeightFn, type LandLattice, type WorldGrids } from '../island/land.ts';
+import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { newGame } from './sim/Sim.ts';
-import { SAVE_KEY, UNREAD_KEY, keepsSave, readSlot, resumesSave } from './save.ts';
+import { SAVE_KEY, UNREAD_KEY, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -57,9 +57,12 @@ import type { EntityId, Items } from './sim/types.ts';
 // the debug panel's). The save is the simulation's state and the record as JSON with a version
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
-// start and saves every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
+// start and saves the player's game every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
 // when the page is hidden or left; a save it cannot read is copied aside before the first save
-// over it. The debug panel and the console save, load and start over by hand anywhere. The ground
+// over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
+// the title before the player plays (a new game on the world the page loaded) is never saved. A
+// world the address names (`seed`, `size`) other than the saved game's never saves over it, unless
+// `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
 // comes from the world generator's own exports: the land (its walkable grid, sim/grid.ts, spans the
 // land lattice's extent anchored to the world). What changes the drawn scene at once (a simulation
 // installed at start or load, the pause, a placed blueprint, the placement ring the
@@ -68,10 +71,14 @@ import type { EntityId, Items } from './sim/types.ts';
 // again.
 //
 // The island is generated once, at load, and never changes in play (docs/design/game-design.md,
-// The island): a new game and a load stand on the island the page loaded.
+// The island): a new game and a load stand on the island the page loaded, and the save names that
+// world (`world`), which the app generates again before it loads the save. A new world is a new
+// page: the app's `newWorld` reloads into it (front/Front.ts).
 
 export interface GameContext {
 	params: GameSettingsQuery;
+	/** the world the page loaded, by name (its seed's text and its size) */
+	world: WorldName;
 	scene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
 	/** the canvas, for the debug panel's send-to-click */
@@ -119,11 +126,14 @@ export class Game {
 
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
-		const saved = resumesSave( context.params ) ? game.savedGame( game.keeps ) : null;
+		const saved = resumesSave( context.params ) ? game.savedGame() : null;
 		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
-		game.resumed = saved !== null;
+		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
+		const fresh = context.params.has( 'new' );
+		game.resumed = saved !== null || fresh;
 		await game.begin( sim, saved?.record );
+		if ( fresh && game.keeps ) game.autosave();
 		if ( game.keeps ) {
 
 			// a page hidden (another tab, a minimised window, a phone's app switch) may never show again
@@ -158,8 +168,12 @@ export class Game {
 	readonly settings = new PlayerSettings();
 	/** whether the app keeps the save itself: resumes it at start and saves as the game runs (save.ts) */
 	readonly keeps: boolean;
-	/** whether a saved game was resumed, or one begun since: the title's 继续 (front/Front.ts) */
+	/** whether the game is the player's: a saved game resumed, or one the player began since (the
+	 * title's 继续, front/Front.ts); only the player's game is saved */
 	resumed = false;
+	// whether the app may write the slot: not while it holds a game of another world than the one
+	// the address named (until the player starts a new game here)
+	private mayWrite: boolean;
 	/** when the game was last saved (ms since the epoch), by hand or by the app; null: not since the page loaded */
 	savedAt: number | null = null;
 	// the hour a new game starts at: the app's (the `hour` URL option)
@@ -176,8 +190,10 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height } );
+		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height, world: context.world } );
 		this.keeps = keepsSave( context.params );
+		const slot = inspectSave( readSlot() );
+		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );
 		this.startHour = context.dayCycle.hour;
 		this.bodies = parseBodies( context.params.get( 'bodies' ) );
 
@@ -206,33 +222,36 @@ export class Game {
 
 	}
 
-	/** The saved game, or null when there is none or it cannot be read. One that cannot be read is
-	 * copied aside (UNREAD_KEY) when `setAside`: the app is about to save over it. */
-	private savedGame( setAside = false ): { sim: Sim; record: RecordSave } | null {
+	/** The world the page loaded, by name. */
+	get world(): WorldName {
+
+		return this.context.world;
+
+	}
+
+	/** What the save slot holds now (save.ts inspectSave): the title and the create page say so. */
+	slot(): SlotState {
+
+		return inspectSave( readSlot() );
+
+	}
+
+	/** The saved game on the world shown, or null when there is none, it cannot be read or it is of
+	 * another world. */
+	private savedGame(): { sim: Sim; record: RecordSave } | null {
 
 		const json = readSlot();
 		if ( json === null ) return null;
 		try {
 
-			const saved = this.session.read( json );
-			if ( saved ) return saved;
+			return this.session.read( json );
 
 		} catch ( error ) {
 
 			console.error( 'Could not load the saved game', error );
+			return null;
 
 		}
-		if ( setAside ) {
-
-			try {
-
-				localStorage.setItem( UNREAD_KEY, json );
-				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }, and a new game started` );
-
-			} catch { /* storage refused: the slot is not written either */ }
-
-		}
-		return null;
 
 	}
 
@@ -332,6 +351,14 @@ export class Game {
 		const json = this.session.save( this.weatherNow().shown );
 		try {
 
+			// a save this build cannot read is kept aside, never lost unseen
+			const old = readSlot();
+			if ( old !== null && inspectSave( old ).kind === 'unreadable' ) {
+
+				localStorage.setItem( UNREAD_KEY, old );
+				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }` );
+
+			}
 			localStorage.setItem( SAVE_KEY, json );
 			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
 			this.savedAt = Date.now();
@@ -349,12 +376,13 @@ export class Game {
 
 	}
 
-	/** The app's own save, as the game runs and as the page is hidden or left: skipped when
-	 * nothing changed since the last. */
+	/** The app's own save of the player's game, as the game runs and as the page is hidden or left:
+	 * skipped when nothing changed since the last, and for a game the player has not taken up. */
 	autosave(): void {
 
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
 		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
+		if ( ! this.resumed || ! this.mayWrite ) return;
 		this.session.look( this.weatherNow().shown );
 		if ( this.contents() !== this.lastSaved ) this.save();
 
@@ -373,15 +401,18 @@ export class Game {
 		const saved = this.savedGame();
 		if ( ! saved ) return 'No saved game was loaded';
 		await this.begin( saved.sim, saved.record );
+		this.resumed = true;
 		return 'Loaded';
 
 	}
 
-	/** A new game on the island shown, at the app's start hour; where the app keeps the save it
-	 * replaces the saved game at once. */
+	/** The player's new game on the island shown, at the app's start hour; where the app keeps the
+	 * save it replaces the saved game at once. */
 	async startOver(): Promise<string> {
 
 		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
+		this.resumed = true;
+		this.mayWrite = true;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
 

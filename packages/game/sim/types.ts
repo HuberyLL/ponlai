@@ -17,7 +17,7 @@ export interface Cell { i: number; j: number }
 
 /** The save's shape this build writes (../save.ts): a change to what is saved bumps it. Kept with the
  * simulation, which stamps its state with it, so the headless simulation needs no part of the save. */
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 export type EntityId = string;
 /** one tick is one game second */

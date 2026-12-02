@@ -22,7 +22,11 @@ import { PALETTE } from '../ui/Palette.ts';
 // world's generation is the longest wait, the warm-up's pipeline precompilation the next), and the
 // bar moves when the render pipeline tells the host a stage is passed (`progress`, its
 // `LOAD_STAGES`). Between two stages it eases toward the next one's share, never past it, so a slow
-// stage reads as slow rather than finished.
+// stage reads as slow rather than finished. The world's generation, which starts with the page and
+// ends by the island's stage (`ground`), moves the bar itself: the app hands on the chunk workers'
+// count as each chunk arrives (`world`), the bar stands at that share of the island's stage's, the
+// line counts the chunks, and nothing eases past the chunks while they come. A new world takes
+// many seconds there; a world the chunk cache holds passes in a moment.
 //
 // It shows before the game's code loads: the app's entry (app/Boot.ts) loads it through the
 // game's front-end entry point (game/front.ts), with the fonts and the interface's styles, so the
@@ -40,6 +44,8 @@ export interface LoadingScreen {
 	readonly element: HTMLElement;
 	/** the load passed `stage` */
 	progress( stage: LoadStage ): void;
+	/** the world's chunks: `done` of `total` have arrived */
+	world( done: number, total: number ): void;
 	/** the load failed: the screen says so, with the error's words */
 	fail( message: string ): void;
 }
@@ -88,6 +94,19 @@ export function showLoading( element: HTMLElement ): LoadingScreen {
 	};
 	moveTo( 0, 0 );
 	let passed = 0;
+	// the share of the world's chunks arrived (null: none counted yet)
+	let chunks: number | null = null;
+	// whether the chunks are still coming, which only they move the bar through
+	const generating = () => chunks !== null && chunks < 1 && passed < SHARE.ground;
+	const say = ( share: number, words: string ) => {
+
+		const p = Math.round( share * 100 );
+		text( percent, `${ p }%` );
+		text( stage, words );
+		element.setAttribute( 'aria-valuenow', String( p ) );
+		element.setAttribute( 'aria-valuetext', t( 'front.load.label', { percent: p } ) );
+
+	};
 	const set = ( s: LoadStage ) => {
 
 		const share = SHARE[ s ];
@@ -95,18 +114,24 @@ export function showLoading( element: HTMLElement ): LoadingScreen {
 		passed = share;
 		const i = LOAD_STAGES.indexOf( s );
 		const next = i + 1 < LOAD_STAGES.length ? SHARE[ LOAD_STAGES[ i + 1 ] ] : 1;
-		moveTo( share, 0.6 );
-		// then the creep, once the step has landed
+		const at = generating() ? Math.max( share, chunks! * SHARE.ground ) : share;
+		moveTo( at, 0.6 );
+		// then the creep, once the step has landed (not over the chunks still coming)
 		setTimeout( () => {
 
-			if ( passed === share ) moveTo( share + ( next - share ) * 0.8, ( next - share ) * TOTAL );
+			if ( passed === share && ! generating() ) moveTo( share + ( next - share ) * 0.8, ( next - share ) * TOTAL );
 
 		}, 650 );
-		const p = Math.round( share * 100 );
-		text( percent, `${ p }%` );
-		text( stage, t( `front.load.${ s }` as const ) );
-		element.setAttribute( 'aria-valuenow', String( p ) );
-		element.setAttribute( 'aria-valuetext', t( 'front.load.label', { percent: p } ) );
+		if ( ! generating() ) say( share, t( `front.load.${ s }` as const ) );
+
+	};
+	const world = ( done: number, total: number ) => {
+
+		if ( passed >= SHARE.ground || total <= 0 ) return;
+		chunks = done / total;
+		const share = Math.max( passed, chunks * SHARE.ground );
+		moveTo( share, 0.3 );
+		say( share, t( 'front.load.chunks', { done, total } ) );
 
 	};
 	text( stage, t( 'front.load.renderer' ) );
@@ -133,6 +158,6 @@ export function showLoading( element: HTMLElement ): LoadingScreen {
 		if ( status && ! status.textContent ) text( status, message );
 
 	};
-	return { element, progress: set, fail };
+	return { element, progress: set, world, fail };
 
 }
