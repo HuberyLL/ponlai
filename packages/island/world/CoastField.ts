@@ -7,9 +7,9 @@
 // over the world (docs/design/island.md, The coast):
 // - convexity, from the shape: half less the share of land within a disc round the point (two
 //   radii, 12 m and 30 m), so a headland is convex, a bay concave and a straight coast neither;
-// - the waves, from the world's swell direction and the shelter the island gives: the open water
-//   (fetch, up to FETCH m) along rays toward where the swell comes from, within 60 degrees of it,
-//   weighted by the cosine of their angle;
+// - the waves, from the swell's direction (look/Swell.ts SWELL_HEADING, the one the sea draws) and
+//   the shelter the island gives: the open water (fetch, up to FETCH m) along rays toward where the
+//   swell comes from, within 60 degrees of it, weighted by the cosine of their angle;
 // - the rock's hardness: the world's overall hardness and a slow noise of the seed.
 // The rules (`kindsOf`): a convex, exposed coast of hard rock is a cliff; a bay is a beach; a
 // straight, exposed coast of soft rock is a beach; a straight, sheltered coast is a grass bank; a
@@ -32,6 +32,7 @@ import { Field2D } from './Field2D.ts';
 import { fbm2, hash3i, smoothstep } from '../../render/data.ts';
 import { LAND, LAND_N, type LandLattice, turn } from './LandLattice.ts';
 import { mid, stream } from './IslandShape.ts';
+import { SWELL_HEADING } from '../look/Swell.ts';
 
 export const COAST_CELL = 2;
 const PER = COAST_CELL / LAND.cell; // lattice cells per coast cell along a side
@@ -68,7 +69,9 @@ export interface CoastDraw { swell: [ number, number ]; hardness: number; seed: 
 export function drawCoast( seed: number ): CoastDraw {
 
 	const rng = stream( seed, 2 );
-	return { swell: turn( rng() ), hardness: mid( rng, - 0.25, 0.25 ), seed };
+	// (the stream's first draw is left unread, so each seed's hardness is the one it drew)
+	rng();
+	return { swell: turn( SWELL_HEADING / 360 ), hardness: mid( rng, - 0.25, 0.25 ), seed };
 
 }
 

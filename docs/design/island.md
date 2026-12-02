@@ -47,7 +47,8 @@ Contents:
 - The coast has three kinds: sea cliff, beach and grass bank. Which stretch is which is not placed
   and its shares are not fixed: it follows from the island's shape (convex or concave), the waves
   (the swell's direction and the shelter the island gives) and the rock's hardness (a slow field of
-  the seed). The kinds grade into each other.
+  the seed). The swell comes from one heading in every world, the one the sea shows, so the
+  exposed coast is where its waves break. The kinds grade into each other.
 
   | Coast | Kind |
   | --- | --- |
