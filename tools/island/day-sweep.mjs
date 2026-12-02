@@ -141,8 +141,7 @@ const HANDOFF_ELEVATION = - 12;
 // is under about 5 degrees (--sky-mask-deg). The turned cameras are captured at the default view's
 // distance read from the page (a short probe), because the framing's own distance changes with the
 // heading (85 m at az 180, 108 m at 200) and a turned camera would otherwise also change its
-// height. There is no near or far camera: the game camera's farthest zoom, 70 m, is under the 85 m
-// of the default framing, so it has no range to zoom in. In the full scope back takes the key
+// height. There is no near or far camera. In the full scope back takes the key
 // moments only (12 frames a weather, no scan); a camera that --views names is scanned all day.
 const CAMERAS = [ 'default', 'key', 'low', 'back' ];
 // back takes the key moments only (the scope's cost), the others the whole day

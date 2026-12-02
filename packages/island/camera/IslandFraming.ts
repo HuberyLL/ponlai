@@ -25,8 +25,11 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   samples, wins). Fitting the frustum's sides to the set alone left the island above the frame's
 //   centre: in perspective the near ring of shallows takes more of the frame than the far one.
 // - A margin of FRAME_MARGIN of the half frame stays free on every side.
-// - The view starts nearer than this framing: where it frames the land alone from its own heading
-//   (`landFitDistance`).
+// - The hand's farthest zoom frames the land and its shallows from the view's own heading
+//   (`farthestDistance`), nearer than this framing from every heading. The view starts nearer
+//   still: where it frames the land alone from its own heading, at most START_FARTHEST away
+//   (`startDistance`). A turn keeps the distance, so from another heading a long island may reach
+//   past the frame's edge.
 // - When the land grows the camera glides to the new framing (`FramingGlide`, on the scene clock's
 //   step, eased in and out over `duration`); a paused page takes it at once (main.ts).
 // - The only input is a turn about the pivot and a zoom (`IslandTurn`): Q / E held, or a right or
@@ -35,13 +38,23 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   every side, the nearest, so the whole island always stays in view. The zoom is kept as a share
 //   of that range (on the log of the distance), so it holds through a turn, a growth step and a
 //   resize; the key R returns to the query's heading and the farthest zoom. The app sets
-//   `wheelZoom` to 0: the island view never zooms in past its framing (IslandStages.ts `islandNearest`).
+//   `wheelZoom` to 0: the held island view keeps its framing's distance, and only the hand's
+//   controls zoom it (IslandStages.ts).
 
 /** The share of the half frame kept free round the framed island. */
 export const FRAME_MARGIN = 0.04;
-/** The share of the half frame kept free round the land at the view's start (`landFitDistance`):
+/** The share of the half frame kept free round the land at the view's start (`startDistance`):
  * wider, as what stands on the land (the bamboo, some 13 m tall) reaches past its outline. */
 export const START_MARGIN = 0.16;
+/** The hand's nearest zoom on the island view (m). At the island view's tilt the camera stands
+ * some 27 m up, clear of the bamboo's crowns (some 13 m tall), and an islander (about 1.65 m) is
+ * some 6 % of the frame's height at the widened near fov of 42 degrees. The review views keep
+ * their own 22 m. */
+export const ISLAND_NEAREST = 35;
+/** The farthest the island view starts (m), whatever the land's size: an islander (about 1.65 m)
+ * still stands some 3 % of the frame's height there, at the far fov of 27 degrees. A larger land
+ * starts on its centre at this distance; the wheel zooms out to the whole of it. */
+export const START_FARTHEST = 110;
 
 const CELL = GROWTH.cell, X0 = - GROWTH.half;
 
@@ -184,12 +197,22 @@ export function frameIsland( outline: readonly number[], view: FramingView, posi
 
 }
 
-/** How far back from the land's centre the camera stands to frame the land alone (without its
- * ring of shallows) from `view`'s own heading: the island view's start (app/CameraViews.ts `placeOrbit`). A
- * turn keeps that distance, so from another heading a long island may reach past the frame's edge. */
-export function landFitDistance( outline: readonly number[], view: FramingView ): number {
+/** How far back from the land's centre the island view starts (app/CameraViews.ts `placeOrbit`):
+ * where it frames the land alone (without its ring of shallows) from `view`'s own heading, and
+ * never farther than START_FARTHEST. A turn keeps that distance, so from another heading a long
+ * island may reach past the frame's edge. */
+export function startDistance( outline: readonly number[], view: FramingView ): number {
 
-	return fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN );
+	return Math.min( fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN ), START_FARTHEST );
+
+}
+
+/** How far back from the land's centre the island view's farthest zoom stands (app/CameraViews.ts
+ * `placeOrbit`): where it frames the land and its ring of shallows from `view`'s own heading, and
+ * never nearer than the start. */
+export function farthestDistance( outline: readonly number[], view: FramingView ): number {
+
+	return Math.max( fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, SHELF_REACH ), startDistance( outline, view ) );
 
 }
 
