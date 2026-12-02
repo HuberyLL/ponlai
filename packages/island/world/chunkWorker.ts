@@ -5,11 +5,12 @@
 // itself. Any worker can run any job; a job's result depends only on what it names (the chunk, the
 // options) and the land the main thread gave this worker, never on the jobs before it.
 //
-// - `land`: the land of a seed (LandLattice.ts `startingLand`), with what the main thread needs
-//   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
-//   fields over the fields' bounds, the walking loop). Cached under its own key.
-// - `field`: the land field (Chunks.ts `landField`, the costliest part of the land: a few tenths
-//   of a second), once, and only when the land or a chunk was not in the cache.
+// - `land`: the island of a seed and a size (Playability.ts `generateIsland`) and the world's grids
+//   (the coast field, the far floor's grid), with what the main thread needs before any chunk
+//   arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's fields over the
+//   fields' bounds, the walking loop). Cached under its own key.
+// - `field`: the land field (Chunks.ts `landField`, with the world's grids: a few tenths of a
+//   second), once, and only when the land or a chunk was not in the cache.
 //   The worker keeps it, and its reply carries a copy for every other worker, which the main thread hands
 //   on (`use`); each cuts the chunks' windows from its own.
 // - `chunk`: the chunk from the cache when it holds it, else built (when the worker has the field,
@@ -27,17 +28,22 @@
 
 import { buildChunk, landField, landWindow, S, type ChunkData, type LandField } from './Chunks.ts';
 import { simplifierReady } from './IslandSimplify.ts';
-import { startingLand, LandLattice } from './LandLattice.ts';
+import { LandLattice } from './LandLattice.ts';
 import { buildFarFloor, nearLandCells, underLand } from './SeabedTile.ts';
-import { openSeaBeds, openSeaHeight, SHELF_CEILING } from './Bathymetry.ts';
+import { farHeight, openSeaBeds, SHELF_CEILING } from './Bathymetry.ts';
+import { worldLand } from './WorldLand.ts';
+import type { WorldSize } from './IslandShape.ts';
+import type { WorldGrids } from './WorldShapes.ts';
 import { fieldBounds, BED_CELL, FLOOR_CELL, type LandData } from './ChunkMerge.ts';
 import { openChunkStore, type ChunkStore } from './WorldCache.ts';
 import { walkLoop } from './WalkLoop.ts';
 
-/** The land of `seed`, and what the main thread needs of it before its chunks. */
-export function buildLand( seed: number ): LandData {
+/** The island of `seed` and `size`, the world's grids (WorldLand.ts), and what the main thread
+ * needs of them before the chunks. */
+export function buildLand( seed: number, size: WorldSize ): LandData {
 
-	const land = startingLand( seed );
+	const { land, grids, candidate } = worldLand( seed, size );
+	const open = farHeight( grids.far );
 	const near = nearLandCells( land );
 	const chunks = new Int32Array( near.flat() );
 	const bounds = fieldBounds( land );
@@ -46,12 +52,13 @@ export function buildLand( seed: number ): LandData {
 	const floor = new Float32Array( fx * fz ), beds = new Float32Array( bx * bz * 2 );
 	for ( let j = 0; j < fz; j ++ ) for ( let i = 0; i < fx; i ++ ) {
 
-		floor[ j * fx + i ] = openSeaHeight( bounds.x0 + ( i + 0.5 ) * FLOOR_CELL, bounds.z0 + ( j + 0.5 ) * FLOOR_CELL );
+		floor[ j * fx + i ] = open( bounds.x0 + ( i + 0.5 ) * FLOOR_CELL, bounds.z0 + ( j + 0.5 ) * FLOOR_CELL );
 
 	}
 	for ( let j = 0; j < bz; j ++ ) for ( let i = 0; i < bx; i ++ ) {
 
-		const [ grass, pale ] = openSeaBeds( bounds.x0 + ( i + 0.5 ) * BED_CELL, bounds.z0 + ( j + 0.5 ) * BED_CELL );
+		const x = bounds.x0 + ( i + 0.5 ) * BED_CELL, z = bounds.z0 + ( j + 0.5 ) * BED_CELL;
+		const [ grass, pale ] = openSeaBeds( x, z, open( x, z ) );
 		beds[ ( j * bx + i ) * 2 ] = grass; beds[ ( j * bx + i ) * 2 + 1 ] = pale;
 
 	}
@@ -70,7 +77,10 @@ export function buildLand( seed: number ): LandData {
 		}
 
 	}
-	return { seed, land: land.toBytes(), chunks, far: buildFarFloor( near ), bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ) };
+	return {
+		seed, size, candidate, land: land.toBytes(), grids, chunks, far: buildFarFloor( near, grids.far ),
+		bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ),
+	};
 
 }
 
@@ -78,8 +88,8 @@ export function buildLand( seed: number ): LandData {
 
 export type ChunkJob =
 	| { kind: 'init'; generator: string | null }
-	| { kind: 'land'; seed: number; key: string | null }
-	| { kind: 'field'; land: Uint8Array; copies: number }
+	| { kind: 'land'; seed: number; size: WorldSize; key: string | null }
+	| { kind: 'field'; land: Uint8Array; grids: WorldGrids; copies: number }
 	| { kind: 'use'; land: Uint8Array; field: LandField }
 	| { kind: 'chunk'; ci: number; cj: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean }
 	| { kind: 'keep'; keys: string[] }
@@ -135,7 +145,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			const cache = job.key !== null ? await store : null;
 			const hit = cache ? await cache.read<LandData>( job.key! ) : undefined;
 			if ( hit ) { post( { kind: 'land', data: hit, cache: 'hit' } ); break; }
-			const data = buildLand( job.seed );
+			const data = buildLand( job.seed, job.size );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			post( { kind: 'land', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off' } );
 			break;
@@ -146,8 +156,12 @@ async function run( job: ChunkJob ): Promise<void> {
 
 			// kept here, and copied for the other workers
 			land = LandLattice.fromBytes( job.land );
-			field = landField( land );
-			const copies = Array.from( { length: job.copies }, () => ( { ...field!, data: field!.data.slice() } ) );
+			field = landField( land, job.grids );
+			// (each copy with its own grids: a reply transfers every buffer under it)
+			const g = field.grids;
+			const copies = Array.from( { length: job.copies }, () => ( {
+				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, far: { data: g.far.data.slice() } },
+			} ) );
 			post( { kind: 'field', copies } );
 			break;
 

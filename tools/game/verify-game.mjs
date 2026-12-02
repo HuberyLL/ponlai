@@ -58,12 +58,12 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { findPath, goalAt, lineClear } from '../../packages/game/sim/path.ts';
-import { act, perceive } from '../../packages/game/sim/agent.ts';
+import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { BAG_CAPACITY, bagOf, bring, count, room, transfer } from '../../packages/game/sim/items.ts';
 import { raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
-import { placesAt } from '../../packages/game/sim/places.ts';
+import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
 import { optionsAt, register } from '../../packages/game/sim/registry.ts';
 import { FISH_SATIETY, FISH_SECONDS, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
@@ -181,7 +181,7 @@ function farthestOpen( grid, p ) {
 	assert.equal( sim.walkTo( v.id, to ), null, 'the body sets off' );
 	assert.ok( v.path, 'it is walking' );
 	let ticks = 0;
-	while ( v.path && ticks < HOUR ) {
+	while ( v.path && ticks < 4 * HOUR ) {
 
 		sim.step( 1 );
 		ticks ++;
@@ -268,22 +268,69 @@ function run( sim, call, limit = 86400 ) {
 }
 
 /** a building of a kind (a chest unless named) placed at the first open ground that takes it,
- * outward from the island's middle: its point and id */
-function placeFirst( sim, kind = 'chest' ) {
+ * outward from the island's middle (or in the order of `far`): its point and id */
+function placeFirst( sim, kind = 'chest', far = ( x, z ) => Math.hypot( x, z ) ) {
 
 	const grid = sim.grid;
 	const cells = [];
 	for ( let k = 0; k < grid.open.length; k ++ ) if ( grid.region[ k ] === grid.main ) cells.push( k );
-	cells.sort( ( a, b ) => Math.hypot( grid.centreX( a ), grid.centreZ( a ) ) - Math.hypot( grid.centreX( b ), grid.centreZ( b ) ) || a - b );
-	for ( const k of cells ) if ( sim.placeBlueprint( kind, grid.centreX( k ), grid.centreZ( k ) ) === null ) return { ...grid.centreOf( k ), id: sim.state.buildings.at( - 1 ).id };
+	const key = new Float64Array( grid.open.length );
+	let least = Infinity;
+	for ( const k of cells ) least = Math.min( least, key[ k ] = far( grid.centreX( k ), grid.centreZ( k ) ) );
+	// in order of `far`, sorting only the cells below a bound that doubles until one takes it
+	let low = - Infinity;
+	for ( let high = least + 8; low < Infinity; high = high * 2 + 8 ) {
+
+		if ( ! Number.isFinite( high ) ) high = Infinity;
+		const ring = cells.filter( ( k ) => key[ k ] >= low && key[ k ] < high ).sort( ( a, b ) => key[ a ] - key[ b ] || a - b );
+		for ( const k of ring ) if ( sim.placeBlueprint( kind, grid.centreX( k ), grid.centreZ( k ) ) === null ) return { ...grid.centreOf( k ), id: sim.state.buildings.at( - 1 ).id };
+		low = high;
+
+	}
 	throw new Error( `no ground took the ${ kind }` );
 
 }
 
-/** the chest placed and built by the islander, who stands at it after */
-function buildChest( sim ) {
+/** walks the islander `v` to the open cell of the main ground nearest `far` m from `p` */
+function walkFrom( sim, v, p, far ) {
 
-	const at = placeFirst( sim );
+	const grid = sim.grid;
+	let best = - 1, off = Infinity;
+	for ( let k = 0; k < grid.open.length; k ++ ) {
+
+		if ( grid.region[ k ] !== grid.main ) continue;
+		const e = Math.abs( Math.hypot( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) - far );
+		if ( e < off ) { best = k; off = e; }
+
+	}
+	assert.equal( sim.walkTo( v.id, grid.centreOf( best ) ), null, 'it sets off' );
+	for ( let t = 0; v.path && t < HOUR; t ++ ) sim.step( 1 );
+	assert.equal( v.path, null, 'it arrives' );
+
+}
+
+/** an order for `placeFirst`: nearest the islander `v` among the ground within half of SIGHT of the
+ * shore, so a chest placed there is in sight while the islander fishes */
+function byShore( sim, v ) {
+
+	const shore = placesFor( sim, v ).find( ( place ) => place.id === 'shore' );
+	// (the nearest such ground lies within the shore's distance of v: the shore's distance is read
+	// only inside a little more, as it searches every shore cell)
+	const reach = shore.distance( v.pos ) + SIGHT;
+	return ( x, z ) => {
+
+		const d = Math.hypot( x - v.pos.x, z - v.pos.z );
+		return d > reach || shore.distance( { x, z } ) > SIGHT / 2 ? Infinity : d;
+
+	};
+
+}
+
+/** the chest placed (in the order of `far`, as `placeFirst`) and built by the islander, who stands
+ * at it after */
+function buildChest( sim, far ) {
+
+	const at = placeFirst( sim, 'chest', far );
 	assert.equal( run( sim, { tool: 'go', args: { place: at.id } } ).ok, true );
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'build' } } ), { ok: true, value: `built ${ at.id }` } );
 	return at;
@@ -361,7 +408,8 @@ function buildChest( sim ) {
 	const at = buildChest( sim );
 	assert.ok( ! sim.grid.openAt( at.x, at.z ), 'it blocks its ground' );
 	assert.equal( typeof sim.placeBlueprint( 'chest', at.x, at.z ), 'string', 'not on the chest' );
-	run( sim, { tool: 'go', args: { place: 'shore' } } );
+	// within sight of the chest, out of its reach
+	walkFrom( sim, v, at, SIGHT / 2 );
 	assert.equal( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, undefined, 'its contents do not show from afar' );
 	assert.equal( run( sim, { tool: 'go', args: { place: 'chest1' } } ).ok, true );
 	v.bag = { fish: 3 };
@@ -529,7 +577,9 @@ function buildChest( sim ) {
 	const numbers = JSON.stringify( p ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
 	assert.deepEqual( Object.keys( p ).sort(), [ 'atHand', 'body', 'last', 'noticed', 'seen', 'time' ] );
-	assert.deepEqual( p.seen.map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), [ 'chest1 chest', 'shore shore', 'v2 person', 'v3 person' ], 'the whole small island is in sight, each place and the others by id and kind' );
+	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
+	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
+	assert.deepEqual( p.seen.map( ( s ) => `${ s.place } ${ s.kind }` ).sort(), inSight, 'each place in sight is seen, and the others by id and kind' );
 	assert.equal( p.time.day, 1 );
 	p.body.bag.fish = 99;
 	assert.deepEqual( v.bag, {}, 'the perception is a copy' );
@@ -546,8 +596,9 @@ function buildChest( sim ) {
 
 		const sim = newGame( input, { seed } );
 		sim.agent = new StandInAgent();
-		for ( let n = 0; n < store; n ++ ) placeFirst( sim );
 		const v = sim.state.villagers[ 0 ];
+		// by the shore: the stand-in stocks a chest it sees while it fishes
+		for ( let n = 0; n < store; n ++ ) placeFirst( sim, 'chest', byShore( sim, v ) );
 		let low = 100, built = - 1;
 		for ( let t = 0; t < days * 24 * HOUR; t ++ ) {
 
@@ -956,7 +1007,8 @@ function buildChest( sim ) {
 
 		const sim = newGame( input, { seed: 3, bodies: adults } );
 		const [ a, b ] = sim.state.villagers;
-		const chest = buildChest( sim );
+		// by the shore, in sight from it
+		const chest = buildChest( sim, byShore( sim, a ) );
 		run( sim, { tool: 'go', args: { place: 'shore' } } );
 		standAt( sim, b, a.pos, 1 );
 		does( sim, b, 'wait', { seconds: 600 } );
@@ -1025,8 +1077,10 @@ function buildChest( sim ) {
 
 		const sim = newGame( input, { seed: 5, bodies: adults } );
 		const [ a, b ] = sim.state.villagers;
-		standAt( sim, b, a.pos, 6 );
-		assert.equal( sim.walkTo( b.id, farthestOpen( sim.grid, a.pos ) ), null );
+		// 6 m ahead of a on the way to the far point, so b walks away from a
+		const far = farthestOpen( sim.grid, a.pos ), d = dist( far, a.pos );
+		standAt( sim, b, { x: a.pos.x + ( far.x - a.pos.x ) * 6 / d, z: a.pos.z + ( far.z - a.pos.z ) * 6 / d }, 0 );
+		assert.equal( sim.walkTo( b.id, far ), null );
 		assert.equal( does( sim, a, 'go', { place: b.id } ).ok, true );
 		let ticks = 0;
 		while ( a.action && ticks < 2 * HOUR ) { sim.step( 1 ); ticks ++; }

@@ -32,8 +32,8 @@ export const LEE = { long: 0.12, medium: 0.08, fine: 0.3 };
 
 // the share of a long wave's height over LONG_KEEP_DEPTH that it keeps on the shelf, at least
 const LONG_KEEP = 0.75;
-// below the open sea's floor anywhere (Bathymetry.ts openSeaHeight: 9.35 m, give or take 1.2), so
-// the open sea's waves stay as tidewater's attenuation leaves them
+// the depth (m) over which a long wave keeps its full height: an island's floor passes it on its
+// shelf's outer slope, so the open sea's waves stay as tidewater's attenuation leaves them
 const LONG_KEEP_DEPTH = 8;
 
 export interface WaveDampingInputs {

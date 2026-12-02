@@ -5,10 +5,11 @@
 // ChunkDerived.ts or to the builders it stands in for; `npm run check -- --full` runs it.
 //
 // Usage:
-//   node tools/island/verify-chunk-derived.mjs [--seed 1] [--threads n] [--force]
+//   node tools/island/verify-chunk-derived.mjs [--seed 1] [--size medium] [--threads n] [--force]
 //
 // Options:
-//   --seed n       the seed whose land is built (1; LandLattice.ts `startingLand`)
+//   --seed n       the seed whose land is built (1; WorldLand.ts `worldLand`)
+//   --size s       its size: small, medium or large (medium)
 //   --threads n    the worker threads (min( 8, cores - 4 ), at least 1)
 //   --force        runs even when these inputs passed before
 //
@@ -56,7 +57,8 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { buildChunk, chunkIsland, chunkKeys, landField, landWindow, parseChunkKey } from '../../packages/island/world/Chunks.ts';
-import { LandLattice, startingLand } from '../../packages/island/world/LandLattice.ts';
+import { LandLattice } from '../../packages/island/world/LandLattice.ts';
+import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { tileIndices, TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
 import { FLOOR_STEP } from '../../packages/island/world/Bathymetry.ts';
 import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
@@ -119,9 +121,9 @@ async function loadConsumers() {
 
 }
 
-async function buildChunks( land, threads ) {
+async function buildChunks( land, grids, threads ) {
 
-	const field = landField( land ), bytes = land.toBytes(), keys = chunkKeys( land );
+	const field = landField( land, grids ), bytes = land.toBytes(), keys = chunkKeys( land );
 	const workers = Array.from( { length: Math.min( threads, keys.length ) }, () => new Worker( fileURLToPath( import.meta.url ) ) );
 	const out = new Map();
 	let next = 0;
@@ -192,7 +194,8 @@ async function main() {
 
 	const cache = verifyCache( import.meta.url );
 	cache.check();
-	const seed = Number( argument( '--seed', '1' ) );
+	const seed = Number( argument( '--seed', '1' ) ), size = argument( '--size', 'medium' );
+	if ( ! [ 'small', 'medium', 'large' ].includes( size ) ) throw new Error( `--size takes small, medium or large, not ${ size }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );
 	const { THREE, SunShadow, RefractedSun, IslandGround } = await loadConsumers();
 	let failures = 0, checked = 0;
@@ -213,11 +216,11 @@ async function main() {
 	};
 	const receiver = new THREE.NodeMaterial();
 	receiver.userData.refractedSolarReceiver = true;
-	console.log( `seed ${ seed }, ${ threads } threads` );
+	console.log( `seed ${ seed }, ${ size }, ${ threads } threads` );
 
 	const t0 = performance.now();
-	const land = startingLand( seed );
-	const chunks = await buildChunks( land, threads );
+	const { land, grids } = worldLand( seed, size );
+	const chunks = await buildChunks( land, grids, threads );
 	const islands = chunks.filter( ( c ) => c.island );
 	const floors = chunks.filter( ( c ) => c.floor );
 	const island = merge( islands.map( ( c ) => c.island ) );

@@ -5,7 +5,7 @@ import { GROVES, plantCulms, type CulmSite } from './BambooGroves.ts';
 import { leafBandAt } from './BambooColours.ts';
 import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
-import { islandSurfaceHeight } from './WorldShapes.ts';
+import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 
 // Penglai's bamboo: the culms built where the groves place them, over the whole island.
@@ -405,11 +405,11 @@ const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj 
  * the rim ground's distance from the cliff's edge). */
 function plantSites( data: WorldData ): Sites {
 
-	const sites: Sites = { culms: [] };
+	const sites: Sites = { culms: [] }, top = surfaceHeights( data );
 	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
 
 		const box = chunkBox( ci, cj );
-		sites.culms.push( ...plantCulms( data.rimGround, islandSurfaceHeight, box ) );
+		sites.culms.push( ...plantCulms( data.rimGround, top, box ) );
 
 	}
 	return sites;

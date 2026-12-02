@@ -8,7 +8,7 @@ import { type Shared, DETAIL_SIZE, GTAO, floorOcclusion, receiveScreenAO, screen
 import { settings } from '../IslandSettings.ts';
 import { SCAN_LAYER, type GroundTextures } from './GroundTextures.ts';
 import { MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_MAX_DROP, groundGains } from './Meadow.ts';
-import { SOIL_EXTENT, SOIL_HEIGHT_RANGE, SOIL_PALETTE, soilGroveSwell, soilUniforms } from './Soil.ts';
+import { SOIL_EXTENT, SOIL_PALETTE, soilGroveLevel, soilUniforms } from './Soil.ts';
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
@@ -211,11 +211,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 	return Fn( () => {
 
 		const p = positionWorld;
-		// The meadow's own top here (`topY`): the plateau's level and its swell (Soil.ts's second
-		// layer: G and B the swell in 16 bits).
-		// Submerged boulders keep the level.
-		const swellAt = vegetation ? soilGroveSwell( tex.soil, p.xz ) : null;
-		const topY = swellAt ? level.add( swellAt.swell ).toVar() : level;
+		// The meadow's own top here (`topY`): the land's height (Soil.ts's second layer: G and B the
+		// height map in 16 bits). Submerged boulders keep the level.
+		const topY = vegetation ? soilGroveLevel( tex.soil, p.xz ).level.toVar() : level;
 		const n0 = normalize( normalWorldGeometry ).toVar();
 		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
 		// fell, the bed coordinate and the depth below the column's own top; how much rock
@@ -616,8 +614,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			If( cutting, () => {
 
 				const soil = texture( tex.soil, p.xz.div( SOIL_EXTENT ).add( 0.5 ) ).depth( float( 0 ) ).level( float( 0 ) ).toVar();
-				const localTop = topY.add( soil.r.sub( 0.5 ).mul( SOIL_HEIGHT_RANGE ) );
-				const depth = localTop.sub( p.y ).toVar();
+				const depth = topY.sub( p.y ).toVar();
 				const thickness = mix( float( 0.07 ), float( 0.18 ), soil.g ).mul( soilUniforms.depth ).toVar();
 				const grain = H.g.sub( 0.5 ).mul( 0.05 ).add( soil.a.sub( 0.5 ).mul( 0.04 ) );
 				const upper = smoothstep( 0.014, 0.04, depth.add( grain.mul( 0.3 ) ) );

@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { texture, vec2 } from 'three/tsl';
 import { MEADOW_EXTENT, MEADOW_SIZE, meadowTexels } from '../materials/Meadow.ts';
-import { ISLAND_TOP, SWELL } from './WorldShapes.ts';
 
 // The sward's cover and depth over the ground, baked from the meadow's anchors.
 //
@@ -29,8 +28,8 @@ import { ISLAND_TOP, SWELL } from './WorldShapes.ts';
 // CROWN_REACH round its origin, its top over the root at the centre (the tuft's `top`, Grass.ts),
 // and a texel holds the highest crown over it. Its height over the ground goes into the meadow
 // map's B (over CROWN_SCALE), for the turf's shade toward the light (TerrainMaterial.ts,
-// MeadowCanopy.ts `meadowGroundLight`); its world height (or BARE where none reaches, below the
-// plateau, so a gap or the sea shades nothing) into the sward's top (`canopyTop`, `canopyTopMap`),
+// MeadowCanopy.ts `meadowGroundLight`); its world height (or BARE where none reaches, below any
+// turf, so a gap or the sea shades nothing) into the sward's top (`canopyTop`, `canopyTopMap`),
 // for the shadows the taller tussocks cast onto their neighbours (MeadowCanopy.ts `meadowCastLight`):
 // a half-float map of its own, which only the meadow's still kernel samples (Grass.ts
 // `meadowStill`), baked and set as the meadow map is.
@@ -126,7 +125,8 @@ export function setSwardField( field: THREE.DataTexture ): void {
 const CROWN_REACH = 0.35;
 /** The meadow map's B: the crowns' height over the ground, over this (m). */
 export const CROWN_SCALE = 1;
-const BARE = ISLAND_TOP - SWELL.height - 2;
+// under every ground turf grows on (above the swash: WorldShapes.ts `turfAt`)
+const BARE = - 2;
 
 function canopyMap( data: Uint16Array, size: number ): THREE.DataTexture {
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, mix, positionGeometry, varying, vec2, vec3 } from 'three/tsl';
 import { setWindDisplacement, windField, type WindUniforms, previousSway, useRestPoseShadows, followWindMotionFlag, CANOPY_TOP, GAIN } from '../../render/index.ts';
-import { islandSurfaceHeight } from '../world/WorldShapes.ts';
+import { surfaceHeights } from '../world/ChunkMerge.ts';
 import { sampleShore } from './ChunkBorders.ts';
 import type { WorldData } from '../world/types.ts';
 
@@ -29,13 +29,13 @@ export function buildWindArrows( data: WorldData, wind: WindUniforms ): THREE.Me
 /** The arrows' geometry over `data`'s land. */
 function windArrowGeometry( data: WorldData ): THREE.InstancedBufferGeometry {
 
-	const f = data.shore, cells: number[] = [];
+	const f = data.shore, top = surfaceHeights( data ), cells: number[] = [];
 	const x0 = Math.ceil( f.x0 / STEP ) * STEP, z0 = Math.ceil( f.z0 / STEP ) * STEP;
 	for ( let z = z0; z < f.z0 + f.nz * f.cell; z += STEP ) for ( let x = x0; x < f.x0 + f.nx * f.cell; x += STEP ) {
 
 		const d = sampleShore( f, x, z );
 		if ( d > - 0.3 ) continue;
-		cells.push( x, islandSurfaceHeight( x, z ) + CANOPY_TOP + LIFT, z, 0 );
+		cells.push( x, top( x, z ) + CANOPY_TOP + LIFT, z, 0 );
 
 	}
 	// a flat arrow along +x, 1 m long, centred on the origin

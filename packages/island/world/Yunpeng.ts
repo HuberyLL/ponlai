@@ -4,7 +4,8 @@ import { GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, type S
 import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import type { WorldData } from './types.ts';
-import { islandSurfaceHeight } from './WorldShapes.ts';
+import type { HeightFn } from './WorldShapes.ts';
+import { surfaceHeights } from './ChunkMerge.ts';
 import { plantClumps, type ClumpLand, type ClumpSite } from './YunpengSites.ts';
 
 // The yunpeng: single glowing white grass clumps far apart in the meadow.
@@ -425,12 +426,13 @@ const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) =
 // the chunk's square (Chunks.ts chunkBox)
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
-/** The clumps over `data`'s land: every land chunk planted in the chunks' order (YunpengSites.ts). */
-function plantSites( data: WorldData ): ClumpSite[] {
+/** The clumps over `data`'s land, whose top is `top`: every land chunk planted in the chunks' order
+ * (YunpengSites.ts). */
+function plantSites( data: WorldData, top: HeightFn ): ClumpSite[] {
 
 	const land: ClumpLand = { rim: data.rimGround, shore: data.shore };
 	const sites: ClumpSite[] = [];
-	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) sites.push( ...plantClumps( land, islandSurfaceHeight, chunkBox( ci, cj ) ) );
+	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) sites.push( ...plantClumps( land, top, chunkBox( ci, cj ) ) );
 	return sites;
 
 }
@@ -447,9 +449,12 @@ export class Yunpeng {
 	private readonly glows: { tube: Glow; limbs: Glow }[] = [];
 	private readonly lift: number;
 
-	constructor( sites: ClumpSite[], shared: Shared, nightMeterLift: number ) {
+	private readonly top: HeightFn;
+
+	constructor( sites: ClumpSite[], top: HeightFn, shared: Shared, nightMeterLift: number ) {
 
 		this.lift = nightMeterLift;
+		this.top = top;
 		const draws: PlantDraw[] = [];
 		for ( let k = 0; k < YUNPENG.prototypes.count; k ++ ) {
 
@@ -495,7 +500,7 @@ export class Yunpeng {
 		const plants: PlantInstance[] = [], lights: LocalSource[] = [];
 		for ( const site of sites ) {
 
-			const stalks = clumpStalks( site, islandSurfaceHeight );
+			const stalks = clumpStalks( site, this.top );
 			plants.push( ...stalks );
 			lights.push( clumpLight( stalks, this.glows, this.lift ) );
 
@@ -572,7 +577,8 @@ function yunpengMaterials( shared: Shared, lift: number ): ( draw: PlantDraw, pl
 /** The yunpeng over `data`'s land (`Yunpeng`), its glow scaled by the night's metered lift. */
 export function buildYunpeng( data: WorldData, shared: Shared, nightMeterLift: number ): Yunpeng {
 
-	return new Yunpeng( plantSites( data ), shared, nightMeterLift );
+	const top = surfaceHeights( data );
+	return new Yunpeng( plantSites( data, top ), top, shared, nightMeterLift );
 
 }
 

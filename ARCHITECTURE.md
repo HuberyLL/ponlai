@@ -44,8 +44,9 @@ package's entry points (rule 11).
   pipeline's stages and the caller's content, with the frame loop, the scene jump and the debug
   handles that tools use), its registries (rule 18), and the data formats a scene supplies. For a
   scene that supplies no data, it has neutral defaults in those formats.
-- **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its world is
-  generated from the land in chunks, once, at load. Beside the world, the island
+- **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
+  generated from the world's seed and size, and one height map gives the land's top and the sea
+  floor; its world is generated from the land in chunks, once, at load. Beside the world, the island
   holds its materials, its camera, the islanders, the creatures and its values for the look's
   tables. Its stages fill the render pipeline's interfaces: they register its plant kinds, its local
   lights, its scene events and its histories, and they pass the land's data to the render pipeline.
@@ -82,11 +83,13 @@ through its entry points, so what it offers is a list that can be read and revie
 - **A load.** The entry module parses the URL once, reports options that no layer declared, chooses
   the quality tier and installs the settings before any other module loads (rule 14). It also picks
   the look, which the app passes to the stages (rule 16). The world's generation starts at once, on
-  a pool of workers. The app then passes its content to the render pipeline's assembly. The assembly
-  calls the render pipeline's stages in one fixed order, and the island's and the app's stages in
-  the slots between them. This order affects the rendered output, because the order in which
-  materials are first built decides their shader code. The game starts from what those stages
-  built.
+  a pool of workers: one worker generates the land of the URL's seed and size (the island's shape,
+  its coast's kinds and the height map, checked for play), then the pool builds the chunks from it.
+  The main thread reads the land's heights from the merged chunks. The app then passes its content
+  to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
+  order, and the island's and the app's stages in the slots between them. This order affects the
+  rendered output, because the order in which materials are first built decides their shader code.
+  The game starts from what those stages built.
 - **A frame.** The assembly's tick calls the render pipeline's frame stages in a fixed order, and
   the app's content in the slots between them (the island's frame stages, the game's update and
   draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
@@ -126,7 +129,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/island/` | The island's stages and entry points. |
-| `packages/island/world/` | The land, the world generated from it in chunks, and its kinds. |
+| `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), the world generated from the land in chunks, and its kinds. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
 | `packages/island/characters/` | The islanders' figures, appearance and ages. |

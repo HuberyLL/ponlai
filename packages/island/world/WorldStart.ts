@@ -12,7 +12,7 @@
 // The land's options and the framing it sets live here too, since the job asks for the camera's
 // pivot as soon as the land is made, which may be before main.ts runs.
 //
-// Its options (`seed`, `worldCache`) are the app's settings (packages/render/Settings.ts).
+// Its options (`seed`, `size`, `worldCache`) are the app's settings (packages/render/Settings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`) and
 // mounts the world's readiness for the capture tool (WorldBoot.ts).
@@ -20,19 +20,14 @@ import * as THREE from 'three/webgpu';
 import { loadWorld, type LoadedWorld } from './WorldChunks.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { landArea, landCentroid } from './WorldShapes.ts';
-import { settings, type IslandSettingName } from '../IslandSettings.ts';
+import { isWorldSize, seedOf, type WorldSize } from './IslandShape.ts';
+import { settings } from '../IslandSettings.ts';
 
 const params = settings;
-const intParam = ( name: IslandSettingName, fallback: number ) => {
 
-	const value = Math.trunc( Number( params.get( name ) ?? fallback ) );
-	return Number.isFinite( value ) ? value : fallback;
-
-};
-
-/** The island: the land a world seed makes (LandLattice.ts `startingLand`; the `seed` URL option,
- * 1 by default). */
-export interface LandOptions { worldSeed: number }
+/** The island: the island a world seed and size make (Playability.ts `generateIsland`; the `seed`
+ * URL option, a whole number or any text, 1 by default, and `size`, medium by default). */
+export interface LandOptions { worldSeed: number; worldSize: WorldSize }
 
 // The framing a land sets: the first island's (the tile layout's 384 m^2 round ( 1/3, -1 ), which
 // the views were placed for) moved to the land's centroid and scaled by the ratio of their
@@ -58,7 +53,8 @@ export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v ===
  * has it. Returns the land's options and the job main.ts awaits. */
 export function startWorld( start: { webgpu: boolean } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
-	const landOptions: LandOptions = { worldSeed: intParam( 'seed', 1 ) };
+	const size = params.get( 'size' );
+	const landOptions: LandOptions = { worldSeed: seedOf( params.get( 'seed' ) ?? '1' ), worldSize: isWorldSize( size ) ? size : 'medium' };
 	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( landOptions, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,

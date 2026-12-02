@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { ISLAND_PEAK, ISLAND_TOP, SWELL } from '../island/land.ts';
+import { ISLAND_PEAK } from '../island/land.ts';
 import type { GridApi, Vec2 } from './sim/types.ts';
 
 // The point of the island's ground under the pointer, for the controls and the debug panel.
@@ -21,16 +21,17 @@ export function pointerRay( canvas: HTMLCanvasElement, camera: THREE.Camera, cli
 
 }
 
-/** The ray on the turf: from where it comes down through the island's highest top, stepped along
- * (STEP m) to the first point under the ground's height, then halved to it, as the swells' slopes
- * and a low camera would carry a guess off the ground. */
+/** The ray on the ground: from where it comes down through the island's highest top, stepped along
+ * (STEP m) to the first point under the ground's height, then halved to it, as the land's slopes
+ * and a low camera would carry a guess off the ground. It ends half a metre under the sea's level,
+ * where a beach runs into the water. */
 export function groundPoint( ray: THREE.Ray, grid: GridApi ): Vec2 | null {
 
 	const o = ray.origin, d = ray.direction;
 	if ( d.y > - 1e-4 ) return null;
 	const below = ( t: number ) => o.y + d.y * t <= grid.height( o.x + d.x * t, o.z + d.z * t );
 	let a = Math.max( 0, ( ISLAND_PEAK - o.y ) / d.y );
-	const end = ( ISLAND_TOP - SWELL.height - 0.5 - o.y ) / d.y;
+	const end = ( - 0.5 - o.y ) / d.y;
 	for ( let b = a + STEP; a < end; a = b, b += STEP ) {
 
 		if ( ! below( b ) ) continue;

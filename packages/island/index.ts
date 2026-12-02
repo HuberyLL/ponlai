@@ -24,5 +24,6 @@ export { FallingLeaves, leavesPass } from './world/FallingLeaves.ts';
 export { swardField } from './world/SwardField.ts';
 export { ISLAND_SEA } from './world/World.ts';
 export { startWorld } from './world/WorldStart.ts';
+export { surfaceHeights } from './world/ChunkMerge.ts';
 export { TRAMPLE } from './world/Trample.ts';
 export type { TrampleWalker } from './world/Trample.ts';

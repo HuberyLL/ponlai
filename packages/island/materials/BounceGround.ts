@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, smoothstep, texture, vec3 } from 'three/tsl';
 import type { BounceGround } from '../../render/index.ts';
-import { ISLAND_TOP } from '../world/WorldShapes.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 import { LAWN_COLOUR, groundGains } from './Meadow.ts';
-import { soilGroveSwell } from './Soil.ts';
+import { soilGroveLevel } from './Soil.ts';
 
 // The island's ground as the ground bounce's bake reads it: turf, stone, sand, seagrass, rubble.
 //
@@ -31,7 +30,7 @@ export function islandBounceGround( beds: THREE.TextureNode, soil: THREE.Texture
 			return mix( mix( SAND, SEAGRASS, smoothstep( 0.3, 0.7, bed.x ) ), RUBBLE, smoothstep( 6.5, 0.5, shore ).mul( 0.5 ) );
 
 		},
-		height: ( { xz } ) => float( ISLAND_TOP ).add( soilGroveSwell( soil, xz ).swell ),
+		height: ( { xz } ) => soilGroveLevel( soil, xz ).level,
 	};
 
 }

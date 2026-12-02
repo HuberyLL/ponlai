@@ -68,7 +68,7 @@ export function grounded( land: ClumpLand, groundAt: ( x: number, z: number ) =>
 
 	const P = MEADOW_CLUMPS, rim = land.rim;
 	if ( shoreDistance( land.shore, x, z ) > - P.inset || sampleRimGround( rim, x, z ).distance > - Math.min( P.rim, RIM_REACH ) ) return false;
-	if ( ! supportsMeadow( x, groundAt( x, z ), z, upAt( groundAt, x, z ) ) ) return false;
+	if ( ! supportsMeadow( groundAt( x, z ), groundAt( x, z ), upAt( groundAt, x, z ) ) ) return false;
 	if ( groveAt( x, z ) >= P.grove || litterAt( x, z ) > 0 ) return false;
 	// the culms as plantCulms stands them (on the top, in from the cliff's edge)
 	const stands = ( cx: number, cz: number ) => ! ( sampleRimGround( rim, cx, cz ).distance > - GROVES.inset );

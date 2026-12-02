@@ -1,7 +1,7 @@
 import type { ShoreField } from '../../render/data.ts';
 import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
-import { openSeaBeds, openSeaHeight } from '../world/Bathymetry.ts';
+import { farHeight, openSeaBeds } from '../world/Bathymetry.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
 
@@ -12,8 +12,8 @@ import { rockExtent } from '../world/Stones.ts';
 //
 // Everything here reads the land's own fields (WorldData: the shore's signed distance, the rendered
 // floor's height and its beds), so a creature's habitat is a function of the land, and nothing is
-// placed by hand. Past the fields' bounds the open sea's own functions answer (Bathymetry.ts
-// openSeaHeight, openSeaBeds: functions of world position alone), and the distance from the coast
+// placed by hand. Past the fields' bounds the far floor answers (Bathymetry.ts: the far grid's
+// height, `openSeaBeds` on it), and the distance from the coast
 // reads LAND_REACH or more there: the shore's field is clamped to it, so the habitat tells only
 // "at least that far out" beyond it. A kind that keeps well off the coast measures its own distance
 // from the island's outline instead (SwimPath.ts `ring`).
@@ -58,12 +58,14 @@ export class SeaHabitat {
 	private readonly coastAt: ( x: number, z: number ) => number;
 	private readonly floorAt: ( x: number, z: number ) => number;
 	private readonly grassAt: ( x: number, z: number ) => number;
+	private readonly farAt: ( x: number, z: number ) => number;
 
 	constructor( data: WorldData ) {
 
 		this.coastAt = lookup( data.shore );
 		this.floorAt = lookup( data.seabedField );
 		this.grassAt = lookup( data.seabedBeds, 2, 0 );
+		this.farAt = farHeight( data.grids.far );
 		this.rocks = data.rocks;
 		this.reefs = data.rocks.filter( ( r ) => r.s >= REEF_SIZE && r.floor <= REEF_FOOT );
 		const f = data.shore;
@@ -88,7 +90,7 @@ export class SeaHabitat {
 	floor( x: number, z: number ): number {
 
 		const h = this.floorAt( x, z );
-		return Number.isNaN( h ) ? openSeaHeight( x, z ) : h;
+		return Number.isNaN( h ) ? this.farAt( x, z ) : h;
 
 	}
 
@@ -96,7 +98,7 @@ export class SeaHabitat {
 	grass( x: number, z: number ): number {
 
 		const g = this.grassAt( x, z );
-		return Number.isNaN( g ) ? openSeaBeds( x, z )[ 0 ] : g;
+		return Number.isNaN( g ) ? openSeaBeds( x, z, this.farAt( x, z ) )[ 0 ] : g;
 
 	}
 

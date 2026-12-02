@@ -4,7 +4,7 @@ import type { GroundTextures } from '../materials/GroundTextures.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
 import { LAND } from './LandLattice.ts';
-import { FAR_HALF } from './SeabedTile.ts';
+import { FAR_HALF } from './Bathymetry.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { CasterColumns, SubmergedSubset } from '../../render/data.ts';
 import type { IslandChunk, MeshData, WorldData } from './types.ts';
@@ -33,7 +33,9 @@ import type { WorldFields } from './WorldFields.ts';
 /** The world's meshes, and what its chunks derived from them for their consumers. */
 /** What the sea takes from the island's shapes (ocean/Water.ts WaterInputs): the open sea deepens
  * from the land lattice's corner ( 2 ** 0.25 times its half, as a 4-norm radius) and the shelf's
- * reach past it, where no island's shelf comes, to 16 m inside the far floor's edge. */
+ * reach past it, where no island's shelf comes, to 16 m inside the far floor's edge. The far floor
+ * lies at the height map's deep sea (Heights.ts) well before the lattice's corner, so the deepening
+ * only darkens water already too deep to show its floor. */
 export const ISLAND_SEA = {
 	openSea: { from: LAND.half * Math.SQRT2 ** 0.5 + LAND_REACH, to: FAR_HALF - 16 },
 } as const;

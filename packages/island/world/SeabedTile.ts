@@ -1,13 +1,13 @@
 // The sea floor's meshes: near tiles on world-anchored 16 m cells and one far mesh round them.
 //
 // The sea floor's meshes: a near tile for every world-anchored 16 m cell of floor the land shapes
-// (but those under the land), and one far mesh on the open sea's 4 m lattice round them. A tile is
+// (but those under the land), and one far mesh on the far grid's 4 m lattice round them (Bathymetry.ts). A tile is
 // a function of its cell and the land within LAND_REACH (plus the contact shade's 1.5 m) of it
 // alone: its lattice is anchored to the world, its normals are differences of the floor function
 // rather than of its own triangles, so two tiles compute their shared border vertices alike, bit
 // for bit.
 
-import { FLOOR_STEP, OPEN_LATTICE, openSeaBeds, openSeaHeight, seabedBeds, seabedFloor } from './Bathymetry.ts';
+import { farHeight, FAR_HALF, FLOOR_STEP, OPEN_LATTICE, openSeaBeds, seabedBeds, seabedFloor, type FarGrid } from './Bathymetry.ts';
 import { LAND_REACH, type Footprint } from './WorldShapes.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
@@ -25,10 +25,8 @@ export const FLOOR_ALBEDO = { sand: [ 0.479, 0.407, 0.325 ], rubble: [ 0.52, 0.4
 export const TILE_SIDE = SEABED_TILE / FLOOR_STEP + 1;
 // A cell gets a tile (and a chunk exists, Chunks.ts) when land lies this close to it (m):
 // LAND_REACH, and 2 m for the footprint's rounded corners and raster. Farther out the floor is the
-// open sea's, which the far floor draws.
+// far grid's, which the far floor draws.
 export const TILE_REACH = LAND_REACH + 2;
-// The far floor covers the land lattice and 128 m round it: this far from the world's centre (m).
-export const FAR_HALF = LAND.half + 128;
 
 export interface FloorTile {
 	ci: number; cj: number;
@@ -78,7 +76,8 @@ export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: r
 		positions[ v * 3 ] = x; positions[ v * 3 + 1 ] = h[ k ]; positions[ v * 3 + 2 ] = z;
 		normalOf( normals, v * 3, h[ k - 1 ], h[ k + 1 ], h[ k - m ], h[ k + m ] );
 		ao[ v ] = near.length ? contact( x, positions[ v * 3 + 1 ], z, normals[ v * 3 ], normals[ v * 3 + 1 ], normals[ v * 3 + 2 ] ) : 1;
-		const [ grass, pale ] = beds( x, z, h[ k ] );
+		// (from the stored height, as the far floor's: the two meet at the same bits)
+		const [ grass, pale ] = beds( x, z, positions[ v * 3 + 1 ] );
 		bed[ v * 2 ] = grass; bed[ v * 2 + 1 ] = pale;
 
 	}
@@ -144,24 +143,24 @@ export interface FarFloor {
 
 
 /**
- * The far floor: the open sea's lattice over the land lattice and 128 m round it, its cells in
+ * The far floor: the far grid's lattice over the land lattice and 128 m round it, its cells in
  * the 16 m cells `near` (`nearLandCells`) left out: the near tiles meet it there at the same
  * heights, and the cells without a tile lie under the land.
  */
-export function buildFarFloor( near: readonly [ number, number ][] ): FarFloor {
+export function buildFarFloor( near: readonly [ number, number ][], grid: FarGrid ): FarFloor {
 
+	const h = farHeight( grid );
 	const L = OPEN_LATTICE, X0 = - FAR_HALF, n = 2 * FAR_HALF / L;
 	const positions = new Float32Array( ( n + 1 ) * ( n + 1 ) * 3 ), normals = new Float32Array( positions.length );
 	const bed = new Float32Array( ( n + 1 ) * ( n + 1 ) * 2 );
 	for ( let j = 0; j <= n; j ++ ) for ( let i = 0; i <= n; i ++ ) {
 
 		const v = j * ( n + 1 ) + i, x = X0 + i * L, z = X0 + j * L;
-		positions[ v * 3 ] = x; positions[ v * 3 + 1 ] = openSeaHeight( x, z ); positions[ v * 3 + 2 ] = z;
+		positions[ v * 3 ] = x; positions[ v * 3 + 1 ] = h( x, z ); positions[ v * 3 + 2 ] = z;
 		// by the same differences as a tile's, so a tile and the far floor shade the nodes they
 		// share alike
-		const h = openSeaHeight;
 		normalOf( normals, v * 3, h( x - FLOOR_STEP, z ), h( x + FLOOR_STEP, z ), h( x, z - FLOOR_STEP ), h( x, z + FLOOR_STEP ) );
-		const [ grass, pale ] = openSeaBeds( x, z );
+		const [ grass, pale ] = openSeaBeds( x, z, positions[ v * 3 + 1 ] );
 		bed[ v * 2 ] = grass; bed[ v * 2 + 1 ] = pale;
 
 	}

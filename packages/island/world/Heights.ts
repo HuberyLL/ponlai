@@ -1,0 +1,147 @@
+// The island's height map: the land's top and the sea floor, from the distance to the coast.
+//
+// The island's height map: the land's top and the sea floor as one function of the distance to
+// the coast and the nearest coast's kind (CoastField.ts), in metres above the sea.
+//
+// The land is a plateau PLATEAU m above the sea with a very gentle swell (GROUND: under a house's
+// 8 m footprint it rises and falls by at most about 10 cm, which Playability.ts measures); it rises
+// or falls only in a band along the coast, whose shape is the coast's kind:
+// - a beach: from the waterline a steeper face up to the berm, a near-level berm, a low dune
+//   ridge, then down to the plateau (the beach's width from the coast field);
+// - a grass bank: the plateau eases down to the bank's lip, an earth step of the bank's height,
+//   a rubble apron under it down to the water;
+// - a sea cliff: the land rises toward the cliff's top over the last CLIFF_RISE m; the cliff's face
+//   and its foot are the cliff wall's (Cliff.ts), which the island's SDF lays over this map, and
+//   the map's own value under the wall is the cliff's foot (a wave-cut platform just above the sea,
+//   `seaFloor`).
+// Off the coast the sea floor: a nearshore curve, concave like an equilibrium beach profile and
+// compressed in distance, down to a terrace (a reef flat) TERRACE m deep, which runs out to a
+// distance that varies along the coast; an outer slope down to SLOPE_DEPTH m; then the deep sea,
+// DEEP m by about DEEP_REACH m from the coast. The kinds set the nearshore curve's length (a beach
+// shoals gently, a cliff drops off), the rest varies with slow noises of the point alone, so the
+// floor far out does not depend on which coast is nearest.
+// Every value is exact arithmetic of the point, its distance and the coast field's sample, so a
+// chunk and the main thread get the same bits from the same inputs.
+
+import { fbm2, noise3, smoothstep } from '../../render/data.ts';
+import type { CoastSample } from './CoastField.ts';
+
+/** The plateau's level above the sea (m). */
+export const PLATEAU = 2;
+// The plateau's swell: a noise of wavelength `scale` (m) and amplitude `height` (m), with a finer
+// one over it.
+export const GROUND = { height: 0.1, scale: 70, fine: 0.015, fineScale: 11 };
+/** The highest the land's top reaches (m): the tallest cliff top and its swell. */
+export const LAND_PEAK = 4.3;
+// the land's rise toward a cliff's top, over this many metres inland from the coast
+const CLIFF_RISE = 8;
+// a grass bank's lip above the sea, and how far inland the plateau eases down to it (m)
+const BANK_LIP = 0.85, BANK_EASE = 7;
+// a beach's berm and the dune ridge over the plateau (m)
+const BERM = [ 0.9, 1.1 ] as const, DUNE = 0.3, DUNE_BACK = 3;
+/** The cliff's foot: a platform this high above the sea (m). */
+export const FOOT = 0.2;
+// the platform's width (m)
+const FOOT_WIDTH = [ 2, 6 ] as const;
+// the sea floor: the terrace's depth, where it ends, the outer slope's foot (m)
+const TERRACE = [ 3, 10 ] as const, TERRACE_END = [ 35, 70 ] as const, SLOPE_DEPTH = 40, SLOPE_RUN = 50;
+/** The sea floor's highest level drawn as floor (m): the island's solid draws the floor above it
+ * (the shallows), the floor's tiles what lies below (Bathymetry.ts). Stone crowns keep their own,
+ * lower budget (-1.30 m, Stones.ts), so nothing ever reaches the surface. */
+export const SHELF_CEILING = - 1.6;
+/** The deep sea's depth (m) and the distance from the coast by which the floor reaches it. */
+export const DEEP = 50, DEEP_REACH = 135;
+// the nearshore curve's length (m) by kind
+const SHORE = { beach: 38, bank: 22, cliff: 12 } as const;
+
+/** The plateau's level at ( x, z ) (m). */
+export function plateau( x: number, z: number ): number {
+
+	const G = GROUND;
+	return PLATEAU + G.height * noise3( x / G.scale + 3.7, 6.1, z / G.scale - 8.2 ) + G.fine * noise3( x / G.fineScale - 1.3, 2.9, z / G.fineScale + 4.4 );
+
+}
+
+// a smooth step from a to b as x goes from x0 to x1
+const ramp = ( x0: number, x1: number, a: number, b: number, x: number ) => a + ( b - a ) * smoothstep( x0, x1, x );
+
+/** The beach's top u m inland (width w, the plateau p). */
+function beachTop( u: number, w: number, p: number ): number {
+
+	const face = 0.35 * w, berm = 0.85 * w, crest = w + 1.5;
+	if ( u < face ) return BERM[ 0 ] * u / face;
+	if ( u < berm ) return BERM[ 0 ] + ( BERM[ 1 ] - BERM[ 0 ] ) * ( u - face ) / ( berm - face );
+	if ( u < crest ) return ramp( berm, crest, BERM[ 1 ], p + DUNE, u );
+	return ramp( crest, crest + DUNE_BACK, p + DUNE, p, u );
+
+}
+
+/** The grass bank's top u m inland (the bank's step b, the plateau p). */
+function bankTop( u: number, b: number, p: number ): number {
+
+	if ( u < 1.2 ) return ramp( 0, 1.2, 0, BANK_LIP - b, u );
+	if ( u < 1.6 ) return ramp( 1.2, 1.6, BANK_LIP - b, BANK_LIP, u );
+	return ramp( 1.6, BANK_EASE, BANK_LIP, p, u );
+
+}
+
+/** How far inland the coast's band reaches at a coast sample (m): beyond it the land is the
+ * plateau. The widest band of the kinds present, since each kind's profile reaches the plateau at
+ * its own width. */
+export function bandWidth( c: CoastSample ): number {
+
+	const e = 1e-3;
+	return Math.max( c.cliff > e ? CLIFF_RISE : 0, c.beach > e ? c.beachWidth + 1.5 + DUNE_BACK : 0, c.bank > e ? BANK_EASE : 0 );
+
+}
+
+/** The land's top u >= 0 m inland from the coast at ( x, z ). */
+export function landTop( u: number, c: CoastSample, x: number, z: number ): number {
+
+	const p = plateau( x, z );
+	let h = 0;
+	if ( c.cliff > 0 ) h += c.cliff * ramp( 2, CLIFF_RISE, c.cliffTop, p, u );
+	if ( c.beach > 0 ) h += c.beach * beachTop( u, c.beachWidth, p );
+	if ( c.bank > 0 ) h += c.bank * bankTop( u, c.bankHeight, p );
+	return h;
+
+}
+
+/** The cliff's foot platform's width at ( x, z ) (m). */
+const footWidth = ( x: number, z: number ) => FOOT_WIDTH[ 0 ] + ( FOOT_WIDTH[ 1 ] - FOOT_WIDTH[ 0 ] ) * smoothstep( - 0.4, 0.4, noise3( x / 23 + 5.1, 8.8, z / 23 - 2.6 ) );
+
+/** The sea floor s >= 0 m out from the coast at ( x, z ) (m, negative below the sea). */
+export function seaFloor( s: number, c: CoastSample, x: number, z: number ): number {
+
+	const n = 0.5 + 0.8 * fbm2( x / 120 - 11.3, z / 120 + 7.9, 2 );
+	const t = Math.min( 1, Math.max( 0, n ) );
+	const terrace = TERRACE[ 0 ] + t * ( TERRACE[ 1 ] - TERRACE[ 0 ] );
+	const end = TERRACE_END[ 0 ] + ( 1 - t ) * ( TERRACE_END[ 1 ] - TERRACE_END[ 0 ] );
+	// the nearshore curve, by kind: from the waterline (a cliff's from its foot platform) down to the terrace
+	let near = 0;
+	const curve = ( v: number ) => v >= 1 ? 1 : 1 - ( 1 - v ) * ( 1 - v );
+	if ( c.beach > 0 ) near -= c.beach * terrace * curve( s / SHORE.beach );
+	if ( c.bank > 0 ) near -= c.bank * terrace * curve( s / SHORE.bank );
+	if ( c.cliff > 0 ) {
+
+		const p = footWidth( x, z );
+		near += c.cliff * ( s < p ? FOOT : FOOT - ( FOOT + terrace ) * curve( ( s - p ) / SHORE.cliff ) );
+
+	}
+	// the terrace's gentle fall, the outer slope, the deep sea
+	let h = near - 2 * smoothstep( 15, end, s );
+	h -= ( SLOPE_DEPTH - terrace - 2 ) * smoothstep( end, end + SLOPE_RUN, s );
+	h -= ( DEEP - SLOPE_DEPTH ) * smoothstep( end + SLOPE_RUN, DEEP_REACH, s );
+	// the floor's undulation, growing with the depth (none at the shore)
+	const depth = - h;
+	h += Math.min( 3, 0.08 * depth ) * smoothstep( 1.5, 6, depth ) * fbm2( x / 17 + 2.2, z / 17 - 6.4, 3 );
+	return h;
+
+}
+
+/** The height map at ( x, z ) from the signed distance d to the coast (negative inland). */
+export function heightAt( d: number, c: CoastSample, x: number, z: number ): number {
+
+	return d <= 0 ? landTop( - d, c, x, z ) : seaFloor( d, c, x, z );
+
+}

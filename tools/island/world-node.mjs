@@ -16,12 +16,12 @@ await simplifierReady;
 // and every chunk built here one after another, then merged as the page merges them. The result
 // is the page's WorldData bit for bit (each chunk is a function of its window, the merge of the
 // chunks' order), with the stages' times summed over the chunks.
-export function generateWorld( { worldSeed = 1, contactOcclusion = true } = {} ) {
+export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcclusion = true } = {} ) {
 
 	const t0 = performance.now();
-	const land = buildLand( worldSeed );
+	const land = buildLand( worldSeed, worldSize );
 	const lattice = LandLattice.fromBytes( land.land );
-	const field = landField( lattice );
+	const field = landField( lattice, land.grids );
 	const chunks = [], timings = {};
 	for ( let k = 0; k < land.chunks.length; k += 2 ) {
 

@@ -4,6 +4,7 @@ import { VEGETATION_STRIDE as STRIDE, type RimGroundField } from './types.ts';
 import { RIM_INNER_LIMIT, RIM_MAX_DROP, rimTurfCover, sampleRimGround } from './RimGround.ts';
 import { noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
 import { grassOnLitter } from './BambooGroves.ts';
+import type { HeightFn } from './WorldShapes.ts';
 
 // The meadow's ground map and lip's map, baked on the CPU from the turf anchors.
 //
@@ -74,11 +75,12 @@ export interface GrassPlan {
 	box: THREE.Box3;
 }
 
-/** The plan for the turf anchors `veg` (VEGETATION_STRIDE floats each). The ground map's
+/** The plan for the turf anchors `veg` (VEGETATION_STRIDE floats each) on the land whose top is
+ * `top` (the height map, ChunkMerge.ts `surfaceHeights`). The ground map's
  * texels: the mean height of the anchors that hold turf, their share (0 where they are too few),
  * their mean sky visibility (1 where none) and the grass-height map with the land's edge's share
  * (GROUND_A). */
-export function plantGrass( veg: Float32Array, rim: RimGroundField ): GrassPlan {
+export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn ): GrassPlan {
 
 	const size = MEADOW_SIZE, n = veg.length / STRIDE;
 	const all = new Float32Array( size * size ), land = new Float32Array( size * size ), held = new Float32Array( size * size ), height = new Float32Array( size * size ), sky = new Float32Array( size * size );
@@ -105,7 +107,7 @@ export function plantGrass( veg: Float32Array, rim: RimGroundField ): GrassPlan 
 		// lip's bevel where it wraps it: RimGround.ts `rimTurfCover`, as TerrainMaterial.ts draws it),
 		// and grass grows there, thinner under the groves
 		const g = sampleRimGround( rim, x, z );
-		const onLand = rimTurfCover( g, y, veg[ k + 4 ], supportsMeadow( x, y, z, veg[ k + 4 ] ) ? 1 : 0 ) >= 0.5;
+		const onLand = rimTurfCover( g, y, veg[ k + 4 ], supportsMeadow( y, top( x, z ), veg[ k + 4 ] ) ? 1 : 0 ) >= 0.5;
 		const holds = onLand && grassOnLitter( x, z );
 		// an anchor on the cliff's face under the lip (deeper under the roof than any turf) is no
 		// part of the land's top the map describes: counted, it held the lip's texels under half

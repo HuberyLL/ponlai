@@ -18,11 +18,11 @@
 // representation for irradiance environment maps", SIGGRAPH 2001).
 //
 // - The lattice: SPACING (2 m) apart on all three axes, columns at ( ( I + 0.5 ) 2, ( K + 0.5 ) 2 ),
-//   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the plateau
-//   (ISLAND_TOP + the default groves' height + two cells: 13 levels, up to 22 m). The tallest culm
-//   a site can take, 1.33 GROVES.height (BambooGroves.ts `size`), tops out on the plateau's peak at
-//   about 21.6 m, 0.4 m under the top level: this holds at the default height only; with
-//   `bamboo=,height` above about 14 m the tallest culms pass the top level.
+//   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the land's
+//   highest top (ISLAND_PEAK + the default groves' height + two cells: 13 levels, up to 22 m).
+//   The tallest culm a site can take, 1.33 GROVES.height (BambooGroves.ts `size`), tops out on the
+//   highest top at about 21.6 m, 0.4 m under the top level: this holds at the default height only;
+//   with `bamboo=,height` above about 13.3 m the tallest culms pass the top level.
 //   A chunk owns the 8 x 8 columns its square holds. Only the chunks with land within PROBE_NEAR of
 //   their square bake theirs (Chunks.ts); everywhere else the probe is the open sea's
 //   (`openSeaProbe`), which depends on the level alone.
@@ -89,7 +89,7 @@
 
 import { CULM, LEAF_MEAN, MOTTLE } from './BambooColours.ts';
 import { GROVES, culmAt, groveAt } from './BambooGroves.ts';
-import { islandSurfaceHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_TOP, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { landHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, smoothstep, bodyReflectance, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
 import type { SolidBounds } from './SkyOcclusion.ts';
@@ -101,9 +101,9 @@ import type { SDF } from './types.ts';
 export const SPACING = 2;
 /** The lowest level (m): 2 m under the sea's mean level. */
 export const Y0 = - 2;
-/** The levels, up to the bamboo's crowns over the plateau and two cells more. Fixed when the
+/** The levels, up to the bamboo's crowns over the land's highest top and two cells more. Fixed when the
  * module loads, from the default groves (the workers plant those: docs/reference/url-options.md, `bamboo=`). */
-export const LEVELS = Math.ceil( ( ISLAND_TOP + GROVES.height + 2 * SPACING - Y0 ) / SPACING ) + 1;
+export const LEVELS = Math.ceil( ( ISLAND_PEAK + GROVES.height + 2 * SPACING - Y0 ) / SPACING ) + 1;
 /** The columns along a chunk's side. */
 export const COLUMNS = SEABED_TILE / SPACING;
 /** A chunk bakes probes when land lies within this of its square (m). */
@@ -297,7 +297,7 @@ class Tracer {
 
 			const x = ( this.mi0 + i + 0.5 ) * MEDIUM_CELL, z = ( this.mk0 + k + 0.5 ) * MEDIUM_CELL, c = k * mn + i;
 			if ( outside( x, z ) ) continue;
-			const d = groveAt( x, z ), g = islandSurfaceHeight( x, z ), crowned = Math.min( crowns[ c ], 1 );
+			const d = groveAt( x, z ), g = landHeight( scene.fp, x, z ), crowned = Math.min( crowns[ c ], 1 );
 			// a culm's mean height and diameter at this density (BambooGroves.ts culmAt: the heights'
 			// cut normal keeps their mean at 0.95 GROVES.height, the girth's lognormal its height
 			// over diameter near GROVES.slender), and the crowns' mean height at theirs
@@ -359,7 +359,7 @@ class Tracer {
 		const side = solidSide( fp, x, z );
 		if ( y > ISLAND_BOTTOM - 0.3 && y < ISLAND_PEAK + 0.6 ) {
 
-			if ( side < 0 ? y > ISLAND_BOTTOM && y < islandSurfaceHeight( x, z ) : side === 0 && sdf( x, y, z ) < 0 ) return ISLAND;
+			if ( side < 0 ? y > ISLAND_BOTTOM && y < landHeight( fp, x, z ) : side === 0 && sdf( x, y, z ) < 0 ) return ISLAND;
 
 		}
 		if ( y < this.stoneTop ) for ( const s of stones ) {
@@ -384,7 +384,7 @@ class Tracer {
 		if ( this.side[ column ] === 2 ) {
 
 			this.side[ column ] = solidSide( fp, x, z );
-			this.top[ column ] = islandSurfaceHeight( x, z );
+			this.top[ column ] = landHeight( fp, x, z );
 			this.floorAt[ column ] = floor( x, z );
 
 		}
@@ -562,7 +562,7 @@ class Tracer {
 		const visibility = seen / SECONDARY;
 		// its albedo
 		const albedo = this.albedo, kind = this.kind[ v ], { fp } = this.scene;
-		if ( kind === ISLAND && y > islandSurfaceHeight( x, z ) - 0.75 ) {
+		if ( kind === ISLAND && y > landHeight( fp, x, z ) - 0.75 ) {
 
 			// the plateau's ground: the meadow or a grove's floor, the cliff's stone over its last
 			// metre and a half (BounceGround.ts)

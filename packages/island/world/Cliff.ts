@@ -67,9 +67,9 @@
 //   notch cuts the shoulder. The notch comes and goes with the coast's exposure and its roof stays
 //   above the calm sea's crests; joint faces run on below the sea, so no ledge follows the
 //   waterline.
-// - The weathering relief fades out at the meadow, whose height stays `islandSurfaceHeight` from
-//   about 1.75 m inland of the coast (nearer, the shoulder and the crest's rounding of breaks lower
-//   it). Steps where a block fell from the lip stop below the meadow's planting height (0.3 m under
+// - The weathering relief fades out at the meadow, whose height stays the land's top (the height
+//   map) from about 1.75 m inland of the coast (nearer, the shoulder and the crest's rounding of
+//   breaks lower it). Steps where a block fell from the lip stop below the meadow's planting height (0.3 m under
 //   its own top) and carry no turf (TerrainMaterial keeps it off them). No waterfalls; moss and
 //   greenery on the wall stay in its upper 1.2 m (TerrainMaterial).
 
@@ -1133,7 +1133,7 @@ export class CliffWall {
 		}
 		const near = 1 - smoothstep( 0.15, 0.4, Math.abs( d ) );
 		if ( near <= 0 ) return d;
-		// (the rest fades out at the meadow, whose height must stay islandSurfaceHeight for the
+		// (the rest fades out at the meadow, whose height must stay the land's top for the
 		// villagers, the root soil and the rim ground that read it)
 		const below = smoothstep( 0.04, 0.5, this.topY - y );
 		if ( below <= 0 ) return d;

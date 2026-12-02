@@ -16,7 +16,8 @@
 // - The world fields cover the land's box and 32 m round it, out to the world's 32 m grid
 //   (`fieldBounds`), which holds every chunk; each chunk's texels are copied into its square:
 //   the shore's distance (0.125 m; +LAND_REACH where no chunk is, as the chunks clamp it), the
-//   floor's height (0.25 m) and its beds (0.5 m).
+//   height map (0.25 m, the land's top the main thread reads: `surfaceHeights`; 0 where no chunk
+//   is), the floor's height (0.25 m) and its beds (0.5 m).
 // - The rim ground (0.1 m) is read only on the land and its cliff (the meadow's tufts, the cliff
 //   material), so it keeps its own, smaller bounds: the RIM_BOX boxes that meet the land's box and
 //   RIM_PAD (`rimBounds`, the extent RimGround's assembly covered before chunks), copied from the
@@ -38,22 +39,28 @@ import type { ChunkData } from './Chunks.ts';
 import { LandLattice } from './LandLattice.ts';
 import { tileIndices, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
 import { gridBoxes, mergeRimLips, RIM_BOX, RIM_CELL, RIM_PAD, RIM_REACH } from './RimGround.ts';
-import { landBounds, ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
-import type { Bounds } from '../../render/data.ts';
+import { landBounds, ISLAND_TOP, LAND_REACH, type HeightFn, type WorldGrids } from './WorldShapes.ts';
+import type { WorldSize } from './IslandShape.ts';
+import type { Bounds, ShoreField } from '../../render/data.ts';
 import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
 import { mergeProbes } from './AmbientProbes.ts';
 import type { IslandChunk, MeshData, Rock, WorldData } from './types.ts';
 
 // The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
-export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5;
+export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
 // the floor tile's lattice step (m): SEABED_TILE over its TILE_SIDE - 1 cells
 const STEP = SEABED_TILE / ( TILE_SIDE - 1 );
 
 /** A land and what the main thread needs of it before its chunks (chunkWorker.ts `buildLand`). */
 export interface LandData {
 	seed: number;
+	size: WorldSize;
+	// which of the seed's candidates was played (Playability.ts)
+	candidate: number;
 	// LandLattice.toBytes
 	land: Uint8Array;
+	// the coast field and the far floor's grid, which the chunks read
+	grids: WorldGrids;
 	// ci, cj per chunk, in rows ( cj, then ci ) (Chunks.ts chunkKeys)
 	chunks: Int32Array;
 	// the open sea's floor round the chunks (SeabedTile.ts)
@@ -131,12 +138,14 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	const rx = Math.round( ( rim.x1 - rim.x0 ) / RIM_CELL ), rz = Math.round( ( rim.z1 - rim.z0 ) / RIM_CELL ), ri0 = Math.round( rim.x0 / RIM_CELL ), rj0 = Math.round( rim.z0 / RIM_CELL );
 	const rimGround = { data: new Float32Array( rx * rz * 4 ), nx: rx, nz: rz, x0: ri0 * RIM_CELL, z0: rj0 * RIM_CELL, cell: RIM_CELL };
 	for ( let k = 0; k < rx * rz; k ++ ) { rimGround.data[ k * 4 ] = RIM_REACH; rimGround.data[ k * 4 + 1 ] = ISLAND_TOP; }
+	const surface = { data: new Float32Array( width / SURFACE_CELL * depth / SURFACE_CELL ), nx: width / SURFACE_CELL, nz: depth / SURFACE_CELL, x0: bounds.x0, z0: bounds.z0, cell: SURFACE_CELL };
 	const seabedField = { data: land.floor.slice(), nx: width / FLOOR_CELL, nz: depth / FLOOR_CELL, x0: bounds.x0, z0: bounds.z0, cell: FLOOR_CELL };
 	const seabedBeds = { data: land.beds.slice(), nx: width / BED_CELL, nz: depth / BED_CELL, x0: bounds.x0, z0: bounds.z0, cell: BED_CELL };
 	for ( const c of chunks ) {
 
 		const x0 = c.ci * SEABED_TILE, z0 = c.cj * SEABED_TILE;
 		copyTile( shore.data, shore.nx, c.shore, SEABED_TILE / SHORE_CELL, ( x0 - bounds.x0 ) / SHORE_CELL, ( z0 - bounds.z0 ) / SHORE_CELL, 1 );
+		copyTile( surface.data, surface.nx, c.surface, SEABED_TILE / SURFACE_CELL, ( x0 - bounds.x0 ) / SURFACE_CELL, ( z0 - bounds.z0 ) / SURFACE_CELL, 1 );
 		if ( c.rimGround.length > 0 && x0 >= rim.x0 && x0 < rim.x1 && z0 >= rim.z0 && z0 < rim.z1 ) copyTile( rimGround.data, rx, c.rimGround, Math.round( SEABED_TILE / RIM_CELL ), Math.round( x0 / RIM_CELL ) - ri0, Math.round( z0 / RIM_CELL ) - rj0, 4 );
 		if ( c.floor ) {
 
@@ -158,7 +167,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 		vegetation,
 		rimGround,
 		rimLip,
-		shore, seabedField, seabedBeds,
+		shore, surface, grids: land.grids, seabedField, seabedBeds,
 		walk: land.walk,
 		ambient,
 		timings: {},
@@ -168,6 +177,19 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	return data;
 
 }
+
+/** A world field bilinear over its cell centres, the edge continued. */
+export function sampleField( f: ShoreField, x: number, z: number ): number {
+
+	const fx = Math.min( Math.max( ( x - f.x0 ) / f.cell - 0.5, 0 ), f.nx - 1 ), fz = Math.min( Math.max( ( z - f.z0 ) / f.cell - 0.5, 0 ), f.nz - 1 );
+	const i = Math.min( Math.floor( fx ), f.nx - 2 ), j = Math.min( Math.floor( fz ), f.nz - 2 ), u = fx - i, v = fz - j;
+	const d = f.data, k = j * f.nx + i;
+	return ( d[ k ] * ( 1 - u ) + d[ k + 1 ] * u ) * ( 1 - v ) + ( d[ k + f.nx ] * ( 1 - u ) + d[ k + f.nx + 1 ] * u ) * v;
+
+}
+
+/** The land's top on the main thread: the chunks' height map (Heights.ts), bilinear at 0.25 m. */
+export const surfaceHeights = ( data: { surface: ShoreField } ): HeightFn => ( x, z ) => sampleField( data.surface, x, z );
 
 // A square tile of n x n texels ( `channels` floats each) into a field nx wide at texel ( i0, j0 ).
 function copyTile( out: Float32Array, nx: number, tile: Float32Array, n: number, i0: number, j0: number, channels: number ): void {

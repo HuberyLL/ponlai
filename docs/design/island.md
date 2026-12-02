@@ -1,13 +1,16 @@
 # The island
 
-What the island's land and plants look like and why, and what to avoid: its shape, the sea floor
-round it, the cliffs, the meadow, the bamboo, the yunpeng and the wind. What every subject shares
-(lighting, exposure, post-processing) is in [Art direction](art-direction.md); the measured values
-are in [Look values](../reference/look-values.md). The island by night: [Night](night.md).
+What the island's land and plants look like and why, and what to avoid: its shape, its coast, the
+checks a world passes, the sea floor round it, the cliffs, the meadow, the bamboo, the yunpeng and
+the wind. What every subject shares (lighting, exposure, post-processing) is in [Art
+direction](art-direction.md); the measured values are in [Look values](../reference/look-values.md).
+The island by night: [Night](night.md).
 
 Contents:
 
-- [The shape](#the-shape)
+- [The island's shape](#the-islands-shape)
+- [The coast](#the-coast)
+- [Playability](#playability)
 - [The sea floor](#the-sea-floor)
 - [The cliffs](#the-cliffs)
 - [The rim](#the-rim)
@@ -18,18 +21,62 @@ Contents:
 - [What grows and what does not](#what-grows-and-what-does-not)
 - [The wind](#the-wind)
 
-## The shape
+## The island's shape
 
-- The island is generated once, at the world's centre, and does not change in play
-  ([Game design](game-design.md#the-island)). Its coast is always irregular and natural, never
-  drifting toward a square or a circle.
-- Its top is a rolling plateau, like an old meadow: low mounds, banks and hollows of about half a
-  metre to a metre either way, some 18 m across, with smaller hummocks on them. The slopes stay
-  mostly under 12 degrees and never get too steep for the grass to grow on. The top is flat on
-  average: never a hill, a bowl or a tilt.
-- The cliff's height follows the plateau along the coast. The contour, the slope and the weathering
-  of the stone are features of the outer rim and the cliffs ([The rim](#the-rim),
-  [The cliffs](#the-cliffs)).
+- The island is generated whole when a world begins, from the world's seed and size, and does not
+  change in play ([Game design](game-design.md#the-island)). It is not grown or eroded: its shape
+  is drawn directly, by rules that pick values within natural ranges.
+- The sizes are about 10,000, 20,000 and 40,000 m² of land (small, medium and large).
+- The shape follows a recipe: round, long, crescent, branched or gourd. A recipe is a skeleton of
+  lines with a width at each point, spread out and blended smoothly. Each world draws its recipe and
+  its proportions once; middle values are common and the extremes rare.
+- No archipelago yet: the generator can draw several pieces of land, but every piece must be
+  reachable on foot, so no recipe draws one.
+- The skeleton is scaled to the size; the coast's detail is not. Noise only wiggles the coast (bays
+  and headlands, then the coast's smaller turns), at the same scale on every size, so a large island
+  has more bays and headlands rather than larger ones. A beach's width, a cliff's height and the sea
+  floor's profile are the same on every size too.
+- The coast is always irregular and natural, never drifting toward a square or a circle.
+- The island is flat, because the game is about planning and building: a plateau about 2 m above
+  the sea, with a very gentle swell that stays within about 10 cm under a house's 8 m footprint. No
+  hills, valleys, rivers or marshes, and no cliffs inland. The land rises and falls only in a band
+  along the coast, where nothing is built.
+
+## The coast
+
+- The coast has three kinds: sea cliff, beach and grass bank. Which stretch is which is not placed
+  and its shares are not fixed: it follows from the island's shape (convex or concave), the waves
+  (the swell's direction and the shelter the island gives) and the rock's hardness (a slow field of
+  the seed). The kinds grade into each other.
+
+  | Coast | Kind |
+  | --- | --- |
+  | Convex, exposed, hard rock | Sea cliff |
+  | A bay (concave) | Beach |
+  | Straight, exposed, soft rock | Beach |
+  | Straight, exposed, hard rock | Sea cliff of middle height |
+  | Straight, sheltered | Grass bank |
+  | Convex, exposed, soft rock | Low sea cliff |
+  | Convex, sheltered, hard rock | Low sea cliff |
+  | Convex, sheltered, soft rock | Grass bank |
+
+- A beach runs from the turf over a low dune ridge and a near-level berm, down a steeper face to
+  the shallows. It is widest at the head of a bay and narrows toward the headlands. Islanders can
+  walk onto it from the meadow.
+- A grass bank: the turf runs to the edge, over an earth step of about 0.3 to 0.8 m that shows soil
+  and roots, with rubble below it and shallow water beyond.
+- A sea cliff stands about 2.5 to 4 m above the sea (a low one a little over 2 m), too steep to
+  climb down. A platform or rubble lies at its foot; it does not drop straight into deep water
+  everywhere.
+
+## Playability
+
+Every world is checked before it is played on: its largest stretch of flat land is large enough,
+the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
+to use, it has at least one beach long and wide enough, and no one kind of coast runs all the way
+round. A world that fails gives way to another drawn from the same seed, up to a limit, so the same
+seed and size always make the same world. The checks' values:
+`packages/island/world/Playability.ts`.
 
 ## The sea floor
 
@@ -45,6 +92,11 @@ Contents:
   - seagrass only below the swell's reach (from about 3.5 m down), in meadows tens of metres across
     with sharp edges and sand holes.
 - Nothing on the floor runs one way across the whole sea.
+- The floor's depth is real, and the water's colour comes from it. From the coast the floor curves
+  down like a beach's equilibrium profile, compressed in distance, to a terrace (a reef flat) 3 to
+  10 m deep whose width varies along the coast, then an outer slope to about 40 m, and the deep sea
+  at about 50 m, all within some 100 to 150 m of the coast. A beach shoals gently, a cliff drops off
+  more steeply.
 
 ## The cliffs
 

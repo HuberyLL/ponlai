@@ -1,6 +1,8 @@
 // Data shared between the world's workers (chunkWorker.ts) and the main thread.
 
 import type { GroundGrid } from './ChunkDerived.ts';
+import type { WorldSize } from './IslandShape.ts';
+import type { WorldGrids } from './WorldShapes.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
 
 // a signed distance function (m), optionally with per-point values baked onto the mesh: one
@@ -81,6 +83,11 @@ export interface WorldData {
 	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the land's box and
 	// 32 m round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
 	shore: ShoreField;
+	// The height map (Heights.ts) over the same bounds at 0.25 m: the land's top the main thread reads
+	// (ChunkMerge.ts `surfaceHeights`).
+	surface: ShoreField;
+	// the world's grids (WorldShapes.ts `WorldGrids`: the coast field, the far floor's grid)
+	grids: WorldGrids;
 	// The rendered floor's height (m) over the shoreline field's bounds, at half its resolution.
 	seabedField: ShoreField;
 	// The floor's beds over the same bounds at 0.5 m.
@@ -92,8 +99,9 @@ export interface WorldData {
 }
 
 export interface WorldOptions {
-	// the land: the world's seed (LandLattice.ts startingLand)
+	// the island: the world's seed and size (Playability.ts generateIsland)
 	worldSeed?: number;
+	worldSize?: WorldSize;
 	// Disable only the cross-object contact bake for CPU comparison; geometry stays identical.
 	contactOcclusion?: boolean;
 	// the bamboo's canopy in the sky visibility the chunks bake (Chunks.ts ChunkOptions); by default

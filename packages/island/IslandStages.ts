@@ -28,6 +28,9 @@ import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife } from './life/SeaLife.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
+import { setSoilLevels } from './materials/Soil.ts';
+import type { LandOptions } from './world/WorldStart.ts';
+import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
@@ -36,7 +39,8 @@ import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
-import { landBounds, islandSurfaceHeight } from './world/WorldShapes.ts';
+import { landBounds } from './world/WorldShapes.ts';
+import { surfaceHeights } from './world/ChunkMerge.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
@@ -85,7 +89,7 @@ export interface IslandParts {
 	landScale: number;
 	onLand: ReturnType<typeof landFraming>[ 'onLand' ];
 	outline: number[];
-	landInfo: { seed: number; bounds: Bounds; centroid: { x: number; z: number }; scale: number; target: number[] };
+	landInfo: { seed: number; size: WorldSize; candidate: number; bounds: Bounds; centroid: { x: number; z: number }; scale: number; target: number[] };
 	fields: WorldFields;
 	walk: [ number, number ][];
 	world: WorldMeshes;
@@ -250,7 +254,7 @@ export function awaitWorld( render: RenderParts, island: IslandParts, { worldJob
 }
 
 /** The land and what the app measures of it: its box, its framing, its fields. */
-export function createLand( render: RenderParts, island: IslandParts, { landOptions }: { landOptions: { worldSeed: number } } ) {
+export function createLand( render: RenderParts, island: IslandParts, { landOptions }: { landOptions: LandOptions } ) {
 
 	const { mark } = render;
 	const { target, worldCache } = island;
@@ -267,13 +271,15 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 	// the land's convex hull, which the island view frames (IslandFraming.ts)
 	island.outline = landOutline( island.land );
 	target.copy( onLand( 1.5, 0.5, 1 ) );
-	// the land for the tools: its seed, box, centroid, the framing's scale against the first island
-	// and the default pivot
-	island.landInfo = { seed: landOptions.worldSeed, bounds: island.landBox, centroid, scale, target: target.toArray() };
+	// the land for the tools: its seed, size and the candidate the playability check kept (Playability.ts),
+	// box, centroid, the framing's scale against the first island and the default pivot
+	island.landInfo = { seed: landOptions.worldSeed, size: landOptions.worldSize, candidate: island.worldCache.land.candidate, bounds: island.landBox, centroid, scale, target: target.toArray() };
 	// The world fields' textures (WorldFields.ts), sampled through one node each: the shore's distance
 	// (its transform is the shared shoreXform), the floor's height and beds over the same bounds, the
 	// rim ground over its own.
 	island.fields = new WorldFields( data, shared.shoreXform.value );
+	// the meadow's top in the ground's textures (Soil.ts), now the land's heights are known
+	setSoilLevels( island.textures.soil, surfaceHeights( data ) );
 
 }
 
@@ -343,7 +349,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const { controls, data, world } = island;
 	const { frameLand } = framing;
 	island.compileDraws = compileDraws;
-	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround ), shared );
+	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ) ), shared );
 	island.grass = grass;
 	// The vegetation's kinds (vegetation/Registry.ts), in the order the scene draws them; every list
 	// of vegetation below reads it.
@@ -356,7 +362,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	vegetation.add( yunpengKind( yunpeng ) );
 	// its light by night, a local light per clump (lighting/LocalLights.ts); `flags=lightTest:N`: N white test sources over the meadow, for the local lights' cost
 	// tests, loaded once, with the light of stand-in clumps (the island may hold none)
-	const testLights = typeof debugFlags.lightTest === 'number' ? testSources( debugFlags.lightTest, island.landBox, ( x, z ) => island.land.inside( x, z ), islandSurfaceHeight, yunpeng.sampleLights() ) : [];
+	const testLights = typeof debugFlags.lightTest === 'number' ? testSources( debugFlags.lightTest, island.landBox, ( x, z ) => island.land.inside( x, z ), surfaceHeights( data ), yunpeng.sampleLights() ) : [];
 	render.localLights.add( yunpengLights( yunpeng ) );
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
 	// the bamboo over the whole island, instances of a few prototypes at two levels (Bamboo.ts,

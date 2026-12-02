@@ -46,10 +46,15 @@ Contents:
 
 ## The island
 
-- `seed` sets the world's seed (1 by default: Ponlai's island). The app generates its world from
-  that seed's land in 16 m chunks, once, at load, and frames its views on it. Debug pages expose
-  `window.__PONLAI__.land` for the tools to frame their views by: `seed`, `bounds`, `centroid`, the
-  views' `scale` relative to the default island, and the default pivot `target`.
+- `seed` sets the world's seed (1 by default): a whole number, or any other text, which is hashed
+  to one (`packages/island/world/IslandShape.ts` `seedOf`). `size` sets the island's size: `small`,
+  `medium` (the default) or `large`, about 10,000, 20,000 or 40,000 m² of land. The seed and the size
+  are the generator's only inputs: the app generates the island they make
+  (`packages/island/world/Playability.ts` `generateIsland`) and its world in 16 m chunks, once, at
+  load, and frames its views on it. Debug pages expose `window.__PONLAI__.land` for the tools to
+  frame their views by: `seed`, `size`, `candidate` (the retry that passed the playability checks),
+  `bounds`, `centroid`, the views' `scale` relative to the island they were placed for, and the
+  default pivot `target`.
 - `bamboo=cover,height` loads a different bamboo setup (packages/island/world/BambooGroves.ts): the
   share of the land its groves cover (0 to 1) and a grown culm's height (m). If either value is
   left out, it keeps its default. It is a load-time option for comparing looks. The culms, and the
@@ -790,7 +795,8 @@ the two equal).
 | `ambientProbes` | `off`, `sky`, `bounce`, `irradiance` | off | render | shows the ambient light's probes (debug pages only) |
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
 | `cameraInput` | `on`, `off`, named bare | on | island | `off`: the hand does not move the island camera; named bare, as `on` |
-| `seed` | a whole number | 1 | island | the world's seed |
+| `seed` | text | 1 | island | the world's seed: a whole number, or any text (hashed) |
+| `size` | `small`, `medium`, `large` | medium | island | the island's size: 10,000, 20,000 or 40,000 m² of land |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |

@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, Loop, instancedArray, instanceIndex, uniform, varying, positionGeometry, normalLocal, materialColor, texture,
+	Fn, If, Loop, instancedArray, instanceIndex, uniform, varying, positionGeometry, normalLocal, materialColor,
 	vec2, vec3, vec4, float, int, uint, floor, fract, select, max, mix, clamp, smoothstep, sin, cos, mx_noise_vec3,
 } from 'three/tsl';
 import { type Shared, type ExtraPass, gustAt, windBefore, type Wind, vegetationMaterial, type LeafAtlas, receiveScreenAO, receiveScreenShadow, debugFlags } from '../../render/index.ts';
 import type { WorldFields } from './WorldFields.ts';
-import { ISLAND_TOP } from './WorldShapes.ts';
-import { SOIL_EXTENT, SOIL_HEIGHT_RANGE, soilGroveSwell } from '../materials/Soil.ts';
+import { soilGroveLevel } from '../materials/Soil.ts';
 import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 
 // Bamboo leaves the wind takes off the island, simulated in a fixed pool on the GPU.
@@ -253,8 +252,7 @@ export class FallingLeaves {
 		const groundOf = ( xz: V2 ) => {
 
 			const shore = fields.shore.sample( xz.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw ) ).level( float( 0 ) ).r;
-			const top = texture( soil, xz.div( SOIL_EXTENT ).add( 0.5 ) ).depth( float( 0 ) ).level( float( 0 ) ).r;
-			const plateau = float( ISLAND_TOP ).add( soilGroveSwell( soil, xz ).swell ).add( top.sub( 0.5 ).mul( SOIL_HEIGHT_RANGE ) );
+			const plateau = soilGroveLevel( soil, xz ).level;
 			const land = shore.lessThan( 0 ).toVar();
 			return { land, height: select( land, plateau, shared.waterLevel ).toVar() };
 

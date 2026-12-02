@@ -181,10 +181,10 @@ type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 type M4 = THREE.Node<'mat4'>;
 
-// The open sea beyond the island's shelf is taken to be deep. Its floor is drawn at an even depth
-// of some ten metres out to the far floor's square edge, and the water shows a floor that shallow
-// plainly, so where the floor stopped the edge ran across the sea as a straight line: the floor-lit
-// water inside it, the open water's colour outside. The water now adds this much depth to its path
+// The open sea beyond the island's shelf is taken to be deep. A scene's floor is drawn out to the
+// far floor's square edge, and where it lay shallow (a floor of some ten metres) the water showed it
+// plainly, so the edge ran across the sea as a straight line: the floor-lit water inside it, the
+// open water's colour outside. The water adds this much depth to its path
 // to the floor, over a rounded square round the world's centre (a 4-norm, so its contours have no
 // straight runs): none out to where no land's shelf reaches, and the full depth from a little
 // inside the far floor's edge (the two 4-norm radii are the scene's, WaterInputs.openSea), where

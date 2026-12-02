@@ -8,7 +8,7 @@
 // import types with `import type` and use only erasable syntax (no enums, namespaces or
 // constructor parameter properties).
 
-import type { LandLattice, Sex } from '../../island/land.ts';
+import type { HeightFn, LandLattice, Sex, WorldGrids } from '../../island/land.ts';
 
 export interface Vec2 { x: number; z: number }
 
@@ -139,9 +139,14 @@ export interface SimState {
  */
 export interface IslandInput {
 	land: LandLattice;
-	/** the island's top clear of the rim, a byte per ground cell (grid.ts `topFromTiles`: the app
-	 * takes it from the world's chunks); without it the grid finds it from the land */
+	/** the world's grids over the land (the island's land.ts `worldLand`), which its heights read */
+	grids: WorldGrids;
+	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it
+	 * from the world's chunks); without it the grid finds it from the land and its grids */
 	top?: Uint8Array;
+	/** the land's height (m; the app's: the world's height map); without it the grid finds it from
+	 * the land and its grids */
+	height?: HeightFn;
 }
 
 export interface GridApi {

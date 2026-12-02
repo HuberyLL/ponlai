@@ -93,17 +93,21 @@ walk the long way every day.
 
 ## The island
 
-- **Generated once**: the island is generated whole when a world begins, from its seed, and its
-  land never changes in play. A new game and a loaded game stand on the island the page generated.
-  Today the page generates the island of seed 1, about 1,000 m^2, room for a bamboo grove and a
-  meadow for the first islanders.
+- **Generated once**: the island is generated whole when a world begins, from its seed and its
+  size (small, medium or large: about 10,000, 20,000 or 40,000 m² of land), and its land never
+  changes in play. A new game and a loaded game stand on the island the page generated. Today the
+  page takes the seed and the size from its URL options (`seed`, `size`: seed 1 and medium by
+  default). What the island looks like, its coast and the checks every world passes:
+  [The island](island.md).
 - **Why**: the game is planning and management. A fixed island lets the player plan the whole
   layout from the start, and the space they have is a limit they plan within.
 - **Deterministic**: the same seed always gives the same island, whatever the thread count or the
   order the chunks are built in. The world is built in chunks; what a chunk holds and how far beyond
   its edges it reads the land is in the header of `packages/island/world/Chunks.ts`.
-- **Natural shape**: the coast stays irregular and natural, like a real island. Avoid a shape
-  drifting toward a square or a circle.
+- **Flat and limited**: the land is a near-level plateau with its rises and falls only along the
+  coast, so the player plans on flat ground, and its size is the limit they plan within. The coast
+  stays irregular and natural, like a real island; avoid a shape drifting toward a square or a
+  circle.
 - Plants that matter to play are content placed in the world, not part of the terrain.
 
 ## Time and thinking

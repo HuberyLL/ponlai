@@ -1,5 +1,5 @@
 import { Field2D } from './Field2D.ts';
-import { ISLAND_TOP, islandSurfaceHeight, solidSide, type Footprint } from './WorldShapes.ts';
+import { landHeights, solidSide, turfAt, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, type ShoreField, noise3, smoothstep } from '../../render/data.ts';
 import type { RimGroundField, RimLipData, SDF } from './types.ts';
 
@@ -49,8 +49,6 @@ const PAD_TEXELS = Math.round( RIM_PAD / RIM_CELL );
 // The world's grid of boxes the app builds the rim in (a chunk's box, in the worker for now).
 export const RIM_BOX = 16;
 
-const grow = ( b: Bounds, m: number ): Bounds => ( { x0: b.x0 - m, z0: b.z0 - m, x1: b.x1 + m, z1: b.z1 + m } );
-
 /** The boxes of a world grid of `size` (m) that meet `b`, in rows of z, then x. */
 export function gridBoxes( b: Bounds, size: number ): Bounds[] {
 
@@ -81,30 +79,35 @@ function texelRange( a: number, b: number ): [ number, number ] {
 }
 
 /** The top coast differs from the land's footprint: the island's actual solid just below the
- * roof, on the rim ground's lattice over the texels whose centres lie in `box`. Grass thinning,
- * exposed root soil and stone shoulders all share this one boundary. */
+ * roof (the land's height, `top`) where turf grows (WorldShapes.ts `turfAt`: a beach's sand and the
+ * swash lie outside it), on the rim ground's lattice over the texels whose centres lie in `box`.
+ * Grass thinning, exposed root soil and stone shoulders all share this one boundary. */
 export class RimLattice {
 
 	readonly i0: number;
 	readonly j0: number;
 	readonly nx: number;
 	readonly nz: number;
-	// 1 where the texel's centre lies in the solid
+	// 1 where the texel's centre lies in the solid and holds turf
 	readonly inside: Uint8Array;
+	// the land's height (the height map of `fp`)
+	readonly top: HeightFn;
 
-	// With the island's footprint `fp` (the one `sdf` was made from), texels farther from its coast
-	// than WorldShapes' `solidSide` band take their side from it, bit for bit what the SDF gives:
-	// most of a lattice lies there, and the wall is the costly part of the SDF.
-	constructor( sdf: SDF, box: Bounds, fp?: Footprint ) {
+	// `fp` is the island's footprint `sdf` was made from: texels farther from its coast than
+	// WorldShapes' `solidSide` band take their side from it, bit for bit what the SDF gives (most
+	// of a lattice lies there, and the wall is the costly part of the SDF).
+	constructor( sdf: SDF, box: Bounds, fp: Footprint ) {
 
 		const [ i0, i1 ] = texelRange( box.x0, box.x1 ), [ j0, j1 ] = texelRange( box.z0, box.z1 );
 		this.i0 = i0; this.j0 = j0; this.nx = i1 - i0; this.nz = j1 - j0;
 		this.inside = new Uint8Array( this.nx * this.nz );
+		this.top = landHeights( fp );
 		for ( let j = 0; j < this.nz; j ++ ) for ( let i = 0; i < this.nx; i ++ ) {
 
 			const x = ( i0 + i + 0.5 ) * RIM_CELL, z = ( j0 + j + 0.5 ) * RIM_CELL;
-			const side = fp ? solidSide( fp, x, z ) : 0;
-			this.inside[ j * this.nx + i ] = ( side !== 0 ? side : sdf( x, islandSurfaceHeight( x, z ) - 0.25, z ) ) < 0 ? 1 : 0;
+			if ( ! turfAt( fp, x, z ) ) continue;
+			const side = solidSide( fp, x, z );
+			this.inside[ j * this.nx + i ] = ( side !== 0 ? side : sdf( x, this.top( x, z ) - 0.25, z ) ) < 0 ? 1 : 0;
 
 		}
 
@@ -141,7 +144,7 @@ export function rimGroundTile( lattice: RimLattice, box: Bounds ): RimGroundFiel
 		const roots = noise3( x * 0.67 - 2.6, 5.8, z * 0.67 + 9.3 ) * 0.5 + 0.5;
 		const k = ( row * nx + col ) * 4;
 		data[ k ] = Math.max( - RIM_REACH, Math.min( RIM_REACH, coast.data[ k / 4 ] ) );
-		data[ k + 1 ] = islandSurfaceHeight( x, z );
+		data[ k + 1 ] = lattice.top( x, z );
 		data[ k + 2 ] = - 0.09 + pocket * 0.43;
 		// The root bed's depth below the roof, patchy along the coast: deep cuts expose a band of
 		// root soil, and where it runs shallow (or the coast's wrap holds: LIP_WRAP) the turf creeps
@@ -168,48 +171,6 @@ export function ownTexels( field: RimGroundField, box: Bounds ): RimGroundField 
 
 	}
 	return { data, nx, nz, x0: a * RIM_CELL, z0: c * RIM_CELL, cell: RIM_CELL };
-
-}
-
-/** One field from boxes' own texels: the rectangle round them all, where no box lies the open
- * sea's values (outside the coast, at the meadow's height). */
-export function assembleRimGround( parts: RimGroundField[] ): RimGroundField {
-
-	let i0 = Infinity, j0 = Infinity, i1 = - Infinity, j1 = - Infinity;
-	for ( const p of parts ) {
-
-		const pi = Math.round( p.x0 / p.cell ), pj = Math.round( p.z0 / p.cell );
-		i0 = Math.min( i0, pi ); j0 = Math.min( j0, pj ); i1 = Math.max( i1, pi + p.nx ); j1 = Math.max( j1, pj + p.nz );
-
-	}
-	const nx = i1 - i0, nz = j1 - j0, data = new Float32Array( nx * nz * 4 );
-	for ( let k = 0; k < nx * nz; k ++ ) { data[ k * 4 ] = RIM_REACH; data[ k * 4 + 1 ] = ISLAND_TOP; }
-	for ( const p of parts ) {
-
-		const pi = Math.round( p.x0 / p.cell ) - i0, pj = Math.round( p.z0 / p.cell ) - j0;
-		for ( let j = 0; j < p.nz; j ++ ) data.set( p.data.subarray( j * p.nx * 4, ( j + 1 ) * p.nx * 4 ), ( ( pj + j ) * nx + pi ) * 4 );
-
-	}
-	return { data, nx, nz, x0: i0 * RIM_CELL, z0: j0 * RIM_CELL, cell: RIM_CELL };
-
-}
-
-/** The world's RIM_BOX boxes that meet the land's box `b` and RIM_PAD round it, and one lattice
- * over them and RIM_PAD round, from which each box's tile is cut as its own window would build it. */
-export function rimBoxes( sdf: SDF, b: Bounds ): { boxes: Bounds[]; lattice: RimLattice } {
-
-	const boxes = gridBoxes( grow( b, RIM_PAD ), RIM_BOX ), last = boxes[ boxes.length - 1 ];
-	return { boxes, lattice: new RimLattice( sdf, grow( { x0: boxes[ 0 ].x0, z0: boxes[ 0 ].z0, x1: last.x1, z1: last.z1 }, RIM_PAD ) ) };
-
-}
-
-/** The rim ground over the land's box `b` and RIM_PAD round it, assembled from the tiles of the
- * world's RIM_BOX boxes that cover it: the tests' entry point (the worker assembles the same tiles
- * in each chunk (Chunks.ts), where it also traces the lip over them). */
-export function buildRimGround( sdf: SDF, b: Bounds ): RimGroundField {
-
-	const { boxes, lattice } = rimBoxes( sdf, b );
-	return assembleRimGround( boxes.map( ( box ) => ownTexels( rimGroundTile( lattice, box ), box ) ) );
 
 }
 
@@ -504,9 +465,9 @@ export function rimLipPresence( x: number, z: number, retreat: number ): number 
 }
 
 // The highest solid surface in a column, marched down from above the plateau.
-export function topAt( sdf: SDF, x: number, z: number ): number | undefined {
+export function topAt( sdf: SDF, height: HeightFn, x: number, z: number ): number | undefined {
 
-	const top = islandSurfaceHeight( x, z );
+	const top = height( x, z );
 	let y = top + 0.6;
 	for ( let i = 0; i < 70; i ++ ) {
 
@@ -542,7 +503,7 @@ const EASE = 4;
 // The lip at a place on the coast: its root span and its record (LIP_INFO without the wall).
 // Everything it reads is the tile near the place, the SDF and the chain within EASE steps of it,
 // so a place both boxes share gives both the same sample.
-function lipSample( sdf: SDF, tile: RimGroundField, chain: CoastChain, at: ChainPoint, points: number[], info: number[] ): void {
+function lipSample( sdf: SDF, top: HeightFn, tile: RimGroundField, chain: CoastChain, at: ChainPoint, points: number[], info: number[] ): void {
 
 	const { x, z } = at;
 	const presenceAt = ( p: ChainPoint ) => rimLipPresence( p.x, p.z, sampleRimGround( tile, p.x, p.z ).retreat );
@@ -562,11 +523,11 @@ function lipSample( sdf: SDF, tile: RimGroundField, chain: CoastChain, at: Chain
 	let nz = sampleRimGround( tile, x, z + e ).distance - sampleRimGround( tile, x, z - e ).distance;
 	const l = Math.hypot( nx, nz ) || 1;
 	nx /= l; nz /= l;
-	const roof = topAt( sdf, x - nx * 0.22, z - nz * 0.22 ) ?? g.roofY;
+	const roof = topAt( sdf, top, x - nx * 0.22, z - nz * 0.22 ) ?? g.roofY;
 	// the inner root on the meadow; the outer one where the ground falls away, held within 15 cm
 	// below the inner one (and there where the wall has receded under it)
-	const inner = topAt( sdf, x + nx * LIP_SPAN[ 0 ], z + nz * LIP_SPAN[ 0 ] ) ?? roof;
-	const outer = Math.min( inner, Math.max( topAt( sdf, x + nx * LIP_SPAN[ 1 ], z + nz * LIP_SPAN[ 1 ] ) ?? - Infinity, inner - 0.15 ) );
+	const inner = topAt( sdf, top, x + nx * LIP_SPAN[ 0 ], z + nz * LIP_SPAN[ 0 ] ) ?? roof;
+	const outer = Math.min( inner, Math.max( topAt( sdf, top, x + nx * LIP_SPAN[ 1 ], z + nz * LIP_SPAN[ 1 ] ) ?? - Infinity, inner - 0.15 ) );
 	points.push( x + nx * LIP_SPAN[ 0 ], inner + 0.01, z + nz * LIP_SPAN[ 0 ], x + nx * LIP_SPAN[ 1 ], outer + 0.01, z + nz * LIP_SPAN[ 1 ] );
 	info.push( x, z, nx, nz, presence, roof );
 	lipWall( sdf, x, z, nx, nz, roof, info );
@@ -599,7 +560,7 @@ function lipWall( sdf: SDF, x: number, z: number, nx: number, nz: number, roof: 
  * (and a loop inside the box from its first vertex), with each sample's root span and record.
  * Neighbouring boxes compute a crossing they share alike, so the grass along their pieces meets
  * without a seam; a segment belongs to the box of the piece it lies in. */
-export function buildRimLip( sdf: SDF, tile: RimGroundField, box: Bounds ): RimLipData {
+export function buildRimLip( sdf: SDF, top: HeightFn, tile: RimGroundField, box: Bounds ): RimLipData {
 
 	const points: number[] = [], info: number[] = [], pieces: number[] = [];
 	for ( const chain of coastChains( tile ) ) {
@@ -621,7 +582,7 @@ export function buildRimLip( sdf: SDF, tile: RimGroundField, box: Bounds ): RimL
 
 			const samples = resamplePiece( piece, LIP_STEP );
 			pieces.push( info.length / LIP_INFO, samples.length );
-			for ( const at of samples ) lipSample( sdf, tile, chain, at, points, info );
+			for ( const at of samples ) lipSample( sdf, top, tile, chain, at, points, info );
 
 		}
 
