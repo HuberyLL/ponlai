@@ -74,6 +74,19 @@ function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
 
 }
 
+// The bed's height (m) under the water the surf reads (SurfCoast `floor`), filtered as the world's
+// floor field is.
+function bedTexture( field: ShoreField ): THREE.DataTexture {
+
+	const texture = new THREE.DataTexture( field.data, field.nx, field.nz, THREE.RedFormat, THREE.FloatType );
+	texture.name = 'surfBed';
+	texture.minFilter = texture.magFilter = THREE.LinearFilter;
+	texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+	texture.generateMipmaps = false; texture.flipY = false; texture.needsUpdate = true;
+	return texture;
+
+}
+
 function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } ): THREE.DataTexture {
 
 	const texture = fieldTexture( field, 'shoreWaveShelter' );
@@ -173,7 +186,8 @@ export class ShoreWaves {
 	readonly shoreField: ShoreField;
 	readonly coast: SurfCoast | undefined;
 	/** The surf's clock (Surf.ts), a world xz to the shore fields' uv, the still water's level, the
-	 * floor's height and the shore's distance (m, positive in the water) at a world xz. */
+	 * bed's height under the water (SurfCoast `floor`) and the shore's distance (m, positive in the
+	 * water) at a world xz. */
 	readonly clock: SurfClock;
 	readonly toUV: ( p: V2 ) => V2;
 	readonly waterAt: Shared[ 'waterLevel' ];
@@ -195,8 +209,8 @@ export class ShoreWaves {
 	// `shoreField`: the island's shore distance field (the island's world data `shore`), which `shore`
 	// holds as a texture; `floor`: the seabed's height over the shore field's bounds
 	// (WorldFields.floor), for the waves' shallow-water damping (as the water's, OceanFFT.attenuation)
-	// `coast`: the beaches and the floor's heights the surf reads (none: no surf, as on the test
-	// scenes' neutral ground)
+	// and, with no coast, for `floorAt`; `coast`: the beaches and the bed's heights the surf reads
+	// (`floorAt` with them; none: no surf, as on the test scenes' neutral ground)
 	constructor( renderer: THREE.WebGPURenderer, shoreField: ShoreField, shared: Shared, shore: THREE.Texture | THREE.TextureNode, fft: OceanFFT,
 		floor: THREE.Texture | THREE.TextureNode, coast?: SurfCoast ) {
 
@@ -216,7 +230,9 @@ export class ShoreWaves {
 		const toUV = ( p: V2 ) => p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
 		this.toUV = toUV;
 		this.waterAt = shared.waterLevel;
-		const floorAt = ( p: V2 ) => texture( floor, toUV( p ) ).level( float( 0 ) ).r;
+		// the surf's floor is the bed under the water (the coast's `floor`), the damping's the rendered floor
+		const bed = coast ? bedTexture( coast.floor ) : floor;
+		const floorAt = ( p: V2 ) => texture( bed, toUV( p ) ).level( float( 0 ) ).r;
 		this.floorAt = floorAt;
 		this.distanceAt = ( p: V2 ) => texture( shore, toUV( p ) ).level( float( 0 ) ).r;
 		// The white water at a distance sd from the wall, from the incident wave's height and rise there
