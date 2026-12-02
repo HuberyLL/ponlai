@@ -110,7 +110,7 @@ const VOXEL = 0.125, CELLS = S / VOXEL;
 const Y0 = ISLAND_BOTTOM + 0.5, Y1 = ISLAND_PEAK + 0.6;
 // A chunk with no land within this of it (m) has no island surface: the shallows (the floor above
 // SHELF_CEILING, which the island's solid draws) end within 16 m of the coast (Heights.ts: the
-// gentlest nearshore curve, a beach's down to the shallowest terrace, passes 2 m deep by then), and
+// gentlest nearshore curve, a beach's, passes 1.6 m deep about 12 m out and 1.9 m by 16 m), and
 // the wall's wobble (0.52 m) and batter (1.2 m over its height) stay well inside, so its nets,
 // anchors and rim are empty.
 const ISLAND_NEAR = 18;

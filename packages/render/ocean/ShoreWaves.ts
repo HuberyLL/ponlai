@@ -9,7 +9,9 @@ import { Fn, If, texture, uniform, uv, float, int, vec2, vec3, vec4, dot, length
 import type { OceanFFT } from './OceanFFT.ts';
 import type { Shared } from '../shared.ts';
 import type { ShoreField } from '../RenderTypes.ts';
-import { shoreBoundaryPixels, shoreShelterPixels, surfFieldPixels, type FieldPixels, type SurfCoast } from './ShoreWaveField.ts';
+import { foreshorePixels, shoreBoundaryPixels, shoreShelterPixels, surfFieldPixels, type FieldPixels, type SurfCoast } from './ShoreWaveField.ts';
+import { seaState } from './OceanSpectrum.ts';
+import { REFERENCE_SPEED } from '../weather/Wind.ts';
 import { SURF, amplitudeAt, breaking, phaseAt, profile, swash, waveAmplitude, whiteWater as surfWhiteWater, type SurfClock } from './Surf.ts';
 import { waveDamping } from './WaveDamping.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
@@ -135,6 +137,9 @@ export class ShoreWaves {
 	/** The beaches' surf field (ShoreWaveField.ts `surfFieldPixels`): R the swell's travel time (s), GB
 	 * its direction times the share arriving, A the beach's share of the coast. */
 	readonly surf: THREE.TextureNode;
+	/** The beaches' foreshore slope over the surf field's texels (ShoreWaveField.ts `foreshorePixels`),
+	 * in R. */
+	readonly foreshore: THREE.TextureNode;
 	/** The surf's offshore amplitude (m) and period (s), from the swell (Surf.ts SURF). */
 	readonly surfAmplitude = uniform( 0 );
 	readonly surfPeriod = uniform( 9 );
@@ -176,6 +181,7 @@ export class ShoreWaves {
 		const shelter = shoreShelterPixels( shoreField, this.direction.value );
 		this.shelter = texture( shelterTexture( shelter ) );
 		this.surf = texture( this.surfTexture( shelter ) );
+		this.foreshore = texture( fieldTexture( coast ? foreshorePixels( shoreField, shelter.nx, shelter.nz, coast ) : { pixels: new Float32Array( 4 ), nx: 1, nz: 1 }, 'surfForeshore' ) );
 		this.setSurf( fft );
 		this.revision = fft.spectrumRevision;
 		this.clock = { amplitude: this.surfAmplitude, period: this.surfPeriod, time: shared.time };
@@ -447,32 +453,35 @@ export class ShoreWaves {
 	}
 
 	/**
-	 * What the swash reads of the shore at p (world, m): ( the swell's travel time there, the share
-	 * of its waves arriving on the beach, the nearest shore point ). It varies over metres, so the
-	 * island's ground reads it per vertex (`swashAt`).
+	 * What the swash reads of the shore at p (world, m): `coast`, ( the swell's travel time there,
+	 * the share of its waves arriving on the beach, the nearest shore point ), and `foreshore`, the
+	 * beach's foreshore slope there. They vary over metres, so the island's ground reads them per
+	 * vertex (`swashAt`).
 	 */
-	swashCoast( p: V3 ): THREE.Node<'vec4'> {
+	swashCoast( p: V3 ): { coast: THREE.Node<'vec4'>; foreshore: F } {
 
 		const boundary = this.boundary.sample( this.toUV( p.xz ) ).level( float( 0 ) ).toVar();
 		// (a point's place along the coast is its nearest shore point's, as the surf's on the water,
 		// and the swell is read there too: the land's cells only copy the nearest water's)
 		const at = p.xz.sub( boundary.ba.div( max( length( boundary.ba ), 1e-5 ) ).mul( boundary.r ) ).toVar();
 		const field = this.surf.sample( this.toUV( at ) ).level( float( 0 ) );
-		return vec4( field.x, field.w.mul( length( field.yz ) ), at );
+		return { coast: vec4( field.x, field.w.mul( length( field.yz ) ), at ), foreshore: this.foreshore.sample( this.toUV( at ) ).level( float( 0 ) ).r };
 
 	}
 
 	/**
 	 * The swash on the beach's sand at p (world, m), from what it reads of the shore there
-	 * (`swashCoast`), where the sand rises at `slope` (rise over run) and a pixel covers `footprint`
-	 * (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from `sunDir`: ( sheet, film, wet,
-	 * foam ) of Surf.ts `swash` and its foam's `shade`, the lapping alone off the beaches. For the
-	 * island's sand (BeachSand.ts), which reads it in place of a fixed wet band at the water's edge.
+	 * (`swashCoast`: `coast`, `foreshore`), where the sand rises at `slope` (rise over run) and a
+	 * pixel covers `footprint` (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from
+	 * `sunDir`: ( sheet, film, wet, foam ) of Surf.ts `swash`, its foam's `shade` and the swash
+	 * marks' `mark`, the lapping alone off the beaches. For the island's sand (BeachSand.ts), which
+	 * reads it in place of a fixed wet band at the water's edge.
 	 */
-	swashAt( coast: THREE.Node<'vec4'>, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F } {
+	swashAt( coast: THREE.Node<'vec4'>, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F; mark: F } {
 
-		const { sheet, film, wet, foam, shade } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
-		return { swash: vec4( sheet, film, wet, foam ), shade };
+		const berm = float( this.coast ? this.coast.berm : 1 );
+		const { sheet, film, wet, foam, shade, mark } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, foreshore, berm, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: this.direction, footprint, clock: this.clock, lace, sunDir } );
+		return { swash: vec4( sheet, film, wet, foam ), shade, mark };
 
 	}
 
@@ -486,11 +495,11 @@ export class ShoreWaves {
 
 	}
 
-	// The surf's amplitude and period from the swell: its scale, which the wind's sea state sets, and
-	// its peak period.
+	// The surf's amplitude and period from the swell: its scale, which the wind's sea state sets,
+	// against its scale at the reference wind (SURF.amplitude's), and its peak period.
 	private setSurf( fft: OceanFFT ): void {
 
-		this.surfAmplitude.value = SURF.amplitude * fft.swell.scale / SURF.breezy;
+		this.surfAmplitude.value = SURF.amplitude * fft.swell.scale / seaState( REFERENCE_SPEED ).swell;
 		this.surfPeriod.value = THREE.MathUtils.clamp( 2 * Math.PI / fft.swellState().omega, SURF.period[ 0 ], SURF.period[ 1 ] );
 
 	}

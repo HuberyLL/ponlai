@@ -29,10 +29,11 @@ type V3 = THREE.Node<'vec3'>;
 // as it shoals (Green's law) and breaks once its height passes GAMMA times the depth under its
 // crest (`breaking`): its face steepens and its lip plunges, and it runs on as a bore of white
 // water that sheds foam behind it, to the shore (`profile`, `whiteWater`). On the sand the bore
-// runs up as a sheet: it slows to its highest reach (the run-up, about 2.1 times the wave's
-// amplitude in height) and drains back faster as the sheet thins, a lobed, ragged edge with a lip
-// of white water riding it and the sheet's bubbles behind it, drawn by the surf's foam (SurfFoam.ts),
-// and the foam each wave leaves on the sand at its reach (`swash`).
+// runs up as a sheet: it slows to its highest reach (the run-up, `runup`: Stockdon's from the sea's
+// height, its period and the beach's foreshore slope) and drains back faster as the sheet thins, a
+// lobed, ragged edge with a lip of white water riding it and the sheet's bubbles behind it, drawn
+// by the surf's foam (SurfFoam.ts), and the foam each wave leaves on the sand at its reach
+// (`swash`).
 //
 // tidewater integrates its foam, its wet sand and the foam stranded on the sand frame by frame on a
 // grid round one fixed beach. Here each is the sum of the latest waves', a period apart, each aged
@@ -46,25 +47,33 @@ type V3 = THREE.Node<'vec3'>;
 // place along the coast is its nearest shore point, so a wave keeps its height as it runs in.
 
 /** The surf's constants. `amplitude`: the offshore amplitude (m, half the height) of the waves on a
- * beach the swell meets square on, at the swell's scale `breezy` (tidewater's default sea, whose
- * swell scale is OceanSpectrum.ts SEA_STATES' Breezy); it follows the swell's scale, so a stronger
- * wind brings bigger surf. `variation` how much the waves differ, `gamma` the breaker index (height
- * over depth at breaking), `span` the share of the break depth over which the lip plunges, `runup`
- * the run-up's height per amplitude, `period` the bounds of the swell's peak period (s), `lap` the
- * least run-up (m) on any sand, a calm sea's lapping, which keeps a band of wet sand at the water
- * as high as the waterline's wet band of a calm shore. Swash: `up` and `down` the shares of a
- * period the uprush and the backwash take, `film` how long (s) the drained sand keeps its sheen,
- * `dry` how long it stays dark, `residue` how long the foam left at the swash's reach lasts, `foam`
- * how long the foam a bore sheds lasts on the water, `thin` how far (m) behind its edge the sheet
- * takes to deepen from a film between the grains into a sheet with a sheen, `rag` the size (m) of
- * the bumps that make its edge ragged and how far (m) they push it; `carry` how far (m) the lip's
- * foam is carried per metre the edge rises. */
+ * beach the swell meets square on, at the swell's scale of the reference wind (weather/Wind.ts
+ * REFERENCE_SPEED, the gentle wind the kept weathers load with; ShoreWaves.ts `setSurf`); it
+ * follows the swell's scale, so a stronger wind brings bigger surf. `variation` how much the waves
+ * differ, `significant` and `top` the significant wave's and the highest 2 %'s amplitude per
+ * `amplitude` (the waves' spread, `waveAmplitude`, measured over 100,000 waves: 1.17 the mean of
+ * the highest third, 1.5 the 98th percentile), `gamma` the breaker index (height over depth at
+ * breaking), `span` the share of the break depth over which the lip plunges, `knee` the share of
+ * the beach's top (`runup`) above which the run-up is held under it, `period` the bounds of the
+ * swell's peak period (s), `lap` the least run-up (m) on any sand, a calm sea's lapping, which
+ * keeps a band of wet sand at the water as high as the waterline's wet band of a calm shore.
+ * Swash: `up` and `down` the shares of a period the uprush and the backwash take, `film` how long
+ * (s) the drained sand keeps its sheen, `dry` how long it stays dark, `residue` how long the foam
+ * left at the swash's reach lasts, `foam` how long the foam a bore sheds lasts on the water,
+ * `thin` how far (m) behind its edge the sheet takes to deepen from a film between the grains into
+ * a sheet with a sheen, `rag` the size (m) of the bumps that make its edge ragged and how far (m)
+ * they push it, `soak` the size (m) of the patches the water left at a reach soaks into unevenly
+ * and how far (m) they move the wet sand's edge, and `seep` how far (m) the sand darkens below
+ * that edge; `carry` how far (m) the lip's foam is carried per metre the edge rises. */
 export const SURF = {
-	amplitude: 0.34, breezy: 0.48, variation: 0.55, gamma: 0.78, span: 0.13, runup: 2.1, period: [ 6, 12 ], lap: 0.25,
+	amplitude: 0.34, variation: 0.55, significant: 1.17, top: 1.5, gamma: 0.78, span: 0.13, knee: 0.65, period: [ 6, 12 ], lap: 0.25,
 	up: 0.4, down: 0.55, film: 3, dry: 20, residue: 5, foam: 4.5, thin: 1, rag: [ 0.7, 0.35 ],
-	carry: 7,
+	soak: [ 2.4, 0.6 ], seep: [ - 0.2, 0.45 ], carry: 7,
 } as const;
 const TAU = 2 * Math.PI;
+// The swash marks (`swash`): over the last `waves` waves; the lines' width along the slope (m), the
+// share of the sand's light they take, and the range of a noise over which they break into pieces.
+const SWASH_MARK = { waves: 6, width: 0.035, tone: 0.3, gaps: [ - 0.6, - 0.2 ] } as const;
 
 /** The surf's inputs a material reads: the swell's surf amplitude and period (uniforms) and the
  * scene clock. */
@@ -229,8 +238,32 @@ export function amplitudeAt( m: F, u: F, q: V2, amplitude: F ): F {
 }
 
 /**
+ * The run-up (m above the still water) of a wave of amplitude A on a beach whose sea's significant
+ * wave height is H (m), whose foreshore rises at `beta` (rise over run) and whose top is `berm` (m):
+ * Stockdon's 2 % exceedance run-up R2 = 1.1 ( setup + S / 2 ), with the setup 0.35 beta
+ * sqrt( H L0 ) and the swash S = sqrt( H L0 ( 0.563 beta^2 + 0.004 ) ) (H. F. Stockdon, R. A.
+ * Holman, P. A. Howd and A. H. Sallenger, "Empirical parameterization of setup, swash, and runup",
+ * Coastal Engineering 53(7), 2006), L0 = g T^2 / 2 pi the deep-water wavelength at the swell's peak
+ * period T. Each wave takes the setup and a share of the swash by its amplitude against the highest
+ * 2 %'s (SURF.top), so those reach R2 and the rest fall short of it. Above SURF.knee of the berm's
+ * top the run-up is held under that top: the swash that tops the face spreads over the near-level
+ * berm and sinks into it.
+ */
+export function runup( A: F, H: F, beta: F, berm: F, { amplitude, period }: SurfClock ): F {
+
+	const HL = sqrt( H.mul( period ).mul( period ).mul( 9.81 / TAU ) ).toVar();
+	const setup = HL.mul( beta ).mul( 0.35 );
+	const swing = HL.mul( sqrt( beta.mul( beta ).mul( 0.563 ).add( 0.004 ) ) ).mul( 0.5 );
+	const R = setup.add( swing.mul( A ).div( max( amplitude.mul( SURF.top ), 1e-3 ) ) ).mul( 1.1 ).toVar();
+	const knee = berm.mul( SURF.knee ), room = berm.mul( 1 - SURF.knee );
+	return select( R.lessThan( knee ), R, knee.add( room.mul( float( 1 ).sub( exp( R.sub( knee ).div( room ).negate() ) ) ) ) );
+
+}
+
+/**
  * The swash on the sand at height h (m above the still water) at p (world xz, m), where the beach
- * rises at `slope` (rise over run), on a beach of share `beach` whose waves arrive with share
+ * rises at `slope` (rise over run), its foreshore at `foreshore` up to its berm's top `berm` (m)
+ * (`runup`), on a beach of share `beach` whose waves arrive with share
  * `arriving`, at the time T the swell reaches its shore and the point of the coast q; `dir` the
  * swell's heading (unit, xz), `footprint` a pixel's size on the sand (m), `lace` the surf's lace
  * texture (SurfFoam.ts) and `sunDir` towards the sun: `sheet` the depth of the swash's water (0 at
@@ -238,24 +271,27 @@ export function amplitudeAt( m: F, u: F, q: V2, amplitude: F ): F {
  * fading as it drains), `wet` how dark the sand is with the water left in it, `foam` the share of
  * the sand under foam, `shade` the light its lumps and crevices let reach it (1 in the open).
  *
- * The run-up R of a wave is its height on the sand: the sheet's edge rises from the shore to R over
- * the uprush (decelerating) and falls back over the backwash (slowly, then faster as the sheet
- * thins), a lobed line that differs from wave to wave. The sheet is thin at its edge and deepens
- * behind it. The sand at h was last covered by each of the last three waves for as long as each
- * reached above it, so its film and its darkness are the latest wave's that reached it, aged since
- * that wave's backwash left it, wetting over the edge's last decimetres. The foam is a lip riding
- * the uprush's edge, white water thickest at the front and fading behind it and as the uprush
- * slows, the bubbles the sheet carries, thinning as it drains (SurfFoam.ts `surfFoamShading`, the
- * white water and the carried foam), and the line each wave left at its reach, popping as it dries
- * (`sandFoam`). A wave's lip and bubbles start from nothing as it reaches
- * the shore and are gone once it has drained, so a wave's end along the shore, where the next one
- * has reached the sand and the one before has drained, tapers over the metres the swell takes a
- * few tenths of a second to cross. The oldest wave's terms fade out before it leaves the sum.
+ * The run-up R of a wave is its height on the sand (`runup`): the sheet's edge rises from the shore
+ * to R over the uprush (decelerating) and falls back over the backwash (slowly, then faster as the
+ * sheet thins), a lobed line that differs from wave to wave. The sheet is thin at its edge and
+ * deepens behind it. The sand at h was last covered by each of the last three waves for as long as
+ * each reached above it, so its film and its darkness are the latest wave's that reached it, aged
+ * since that wave's backwash left it, wetting over the edge's last decimetres. The foam is a lip
+ * riding the uprush's edge, white water thickest at the front and fading behind it and as the
+ * uprush slows, the bubbles the sheet carries, thinning as it drains (SurfFoam.ts
+ * `surfFoamShading`, the white water and the carried foam), and the line each wave left at its
+ * reach, popping as it dries (`sandFoam`). `mark` is the share of the sand's light the swash marks
+ * take: the thin lines of grit each of the last SWASH_MARK.waves waves left at its reach, where no
+ * later wave has run past it, so the lobed reaches of a few waves leave a few arcs that cross. A
+ * wave's lip and bubbles start from nothing as it reaches the shore and are gone once it has
+ * drained, so a wave's end along the shore, where the next one has reached the sand and the one
+ * before has drained, tapers over the metres the swell takes a few tenths of a second to cross. The
+ * oldest wave's terms fade out before it leaves the sum.
  */
-export function swash( { h, p, slope, beach, arriving, T, q, dir, footprint, clock, lace, sunDir }: {
-	h: F; p: V2; slope: F; beach: F; arriving: F; T: F; q: V2; dir: V2; footprint: F; clock: SurfClock;
+export function swash( { h, p, slope, foreshore, berm, beach, arriving, T, q, dir, footprint, clock, lace, sunDir }: {
+	h: F; p: V2; slope: F; foreshore: F; berm: F; beach: F; arriving: F; T: F; q: V2; dir: V2; footprint: F; clock: SurfClock;
 	lace: THREE.Texture | THREE.TextureNode; sunDir: V3;
-} ): { sheet: F; film: F; wet: F; foam: F; shade: F } {
+} ): { sheet: F; film: F; wet: F; foam: F; shade: F; mark: F } {
 
 	const { up, down } = SURF;
 	const P = clock.period;
@@ -265,20 +301,47 @@ export function swash( { h, p, slope, beach, arriving, T, q, dir, footprint, clo
 	const { a, b } = axes( q );
 	const film = float( 0 ).toVar(), wet = float( 0 ).toVar(), sheet = float( 0 ).toVar();
 	const fresh = float( 0 ).toVar(), carried = float( 0 ).toVar(), lines = float( 0 ).toVar(), edge0 = float( 0 ).toVar();
+	const marks = float( 0 ).toVar(), newer = float( 0 ).toVar();
 	// the edge's raggedness (m, along the slope): the sheet runs further between the sand's bumps
 	// and grains, a fixed pattern on the sand that the moving edge shows a stretch of at a time
 	const rag = mx_noise_float( vec3( p.div( SURF.rag[ 0 ] ), 2.9 ) ).mul( SURF.rag[ 1 ] ).toVar();
-	for ( let k = 0; k < 3; k ++ ) {
+	// the wet sand's edge, wandering more widely: the water a wave leaves at its reach soaks into
+	// the sand unevenly, so the dark stain's edge is ragged over metres, not the reach's line
+	const soak = mx_noise_float( vec3( p.div( SURF.soak[ 0 ] ), 7.3 ) ).mul( SURF.soak[ 1 ] ).toVar();
+	// the sea's significant wave height on this beach
+	const H = clock.amplitude.mul( beach ).mul( arriving ).mul( 2 * SURF.significant ).toVar();
+	const { waves, width, tone, gaps } = SWASH_MARK;
+	for ( let k = 0; k < waves; k ++ ) {
 
 		const m = ms.sub( k );
-		const lobes = sin( a.mul( 0.61 ).add( m.mul( 2.3 ) ) ).mul( 0.5 ).add( sin( b.mul( 1.73 ).add( m.mul( 5.1 ) ) ).mul( 0.3 ) )
-			.add( sin( a.mul( 4.3 ).add( b.mul( 2.1 ) ).add( m.mul( 1.7 ) ) ).mul( 0.2 ) );
+		// the reach's lobes: scallops a few metres wide, their cusps pointing to the sea, and a
+		// wander over tens of metres, different for every wave
+		const scallop = abs( sin( a.mul( 0.43 ).add( b.mul( 0.21 ) ).add( m.mul( 2.3 ) ) ) ).mul( 2 ).sub( 4 / Math.PI );
+		const lobes = scallop.mul( 0.6 ).add( sin( b.mul( 0.17 ).add( a.mul( 0.05 ) ).add( m.mul( 5.1 ) ) ).mul( 0.4 ) );
 		const A = waveAmplitude( m, q, clock.amplitude ).toVar();
-		const R = max( A.mul( arriving ).mul( beach ).mul( SURF.runup ), SURF.lap ).mul( lobes.mul( 0.12 ).add( 1 ) ).toVar();
+		const R = max( runup( A, H, foreshore, berm, clock ), SURF.lap ).mul( lobes.mul( 0.12 ).add( 1 ) ).toVar();
+		const since = tau.add( k ).toVar();
+		// The swash mark this wave left at its reach, where no later wave has run past it: a thin
+		// line of grit, wavering and broken (Sallenger, "Swash mark formation", 1981; Antia, "Swash
+		// marks", 1989). The latest wave's once its uprush has stopped; the oldest fades out before
+		// it leaves the sum.
+		const at = R.sub( h ).div( slope ).add( sin( a.mul( 1.9 ).add( b.mul( 0.7 ) ).add( m.mul( 3.7 ) ) ).mul( 0.05 ) );
+		const thin = mx_noise_float( vec3( p.mul( 0.9 ), m.mul( 0.37 ) ) ).mul( 0.5 ).add( 1 ).mul( width ).toVar();
+		const drawn = smoothstep( thin.add( footprint ), thin.mul( 0.3 ), abs( at ) ).mul( thin.div( thin.add( footprint ) ) );
+		const broken = smoothstep( gaps[ 0 ], gaps[ 1 ], sin( a.mul( 0.9 ).add( b.mul( 1.3 ) ).add( m.mul( 4.1 ) ) ).add( sin( b.mul( 2.3 ).sub( a.mul( 0.4 ) ).add( m.mul( 1.3 ) ) ).mul( 0.5 ) ) );
+		const past = smoothstep( 0, 0.08, R.sub( newer ).div( slope ) );
+		const formed = k === 0 ? smoothstep( up, up + 0.05, tau ) : float( 1 );
+		const life = float( 1 ).sub( smoothstep( waves - 2, waves - 1.05, since ) );
+		marks.assign( max( marks, drawn.mul( broken ).mul( past ).mul( formed ).mul( life ).mul( tone ) ) );
+		if ( k >= 3 ) {
+
+			newer.assign( max( newer, R ) );
+			continue;
+
+		}
 		const reach = float( 1 ).sub( h.div( R ) ).toVar(); // 1 at the shore, 0 at the run-up
 		// the time (in periods since the bore reached the shore) the edge passes h going down
 		const tDown = pow( reach.max( 0 ), 1 / 1.6 ).mul( down ).add( up );
-		const since = tau.add( k ).toVar();
 		const age = since.sub( tDown ).mul( P ).max( 0 ).toVar();
 		// the highest the edge has reached: the latest wave's edge while it rises, else the run-up
 		let top: F = R;
@@ -305,10 +368,11 @@ export function swash( { h, p, slope, beach, arriving, T, q, dir, footprint, clo
 		}
 		// (the oldest wave fades out before it leaves the sum)
 		const keep = k === 2 ? float( 1 ).sub( smoothstep( 2, 2.95, since ) ) : float( 1 );
-		// the sand the edge has covered, wetting over its last decimetres; its sheen thickens over
-		// the metre behind the edge, where the film is only millimetres deep between the grains
+		// the sand the edge has covered, wetting over its last half metre with the stain's soaking;
+		// its sheen thickens over the metre behind the edge, where the film is only millimetres deep
+		// between the grains
 		const covered = top.sub( h ).div( slope ).add( rag ).toVar();
-		const on = smoothstep( - 0.05, 0.25, covered ).mul( keep );
+		const on = smoothstep( SURF.seep[ 0 ], SURF.seep[ 1 ], covered.add( soak ) ).mul( keep );
 		const thick = smoothstep( 0, SURF.thin, covered ).mul( keep );
 		film.assign( max( film, exp( age.div( - SURF.film ) ).mul( thick ) ) );
 		wet.assign( max( wet, exp( age.div( - SURF.dry ) ).mul( on ) ) );
@@ -318,6 +382,7 @@ export function swash( { h, p, slope, beach, arriving, T, q, dir, footprint, clo
 		const below = R.sub( h ).div( slope ).add( rag );
 		const line = smoothstep( - 0.1, 0.05, below ).mul( smoothstep( 1, 0, below ) ).mul( exp( left.max( 0 ).div( - SURF.residue ) ) ).mul( select( left.greaterThan( 0 ), keep, float( 0 ) ) );
 		lines.assign( max( lines, line ) );
+		newer.assign( max( newer, top ) );
 
 	}
 	// The lip and the sheet's bubbles on the surf's lace, a copy of it for each wave carried up and
@@ -341,6 +406,6 @@ export function swash( { h, p, slope, beach, arriving, T, q, dir, footprint, clo
 	// the white water's self-shadowed lumps and the crevices between them, as a share of the light
 	// (the sand's material lights it, SurfFoam.ts `surfFoamLight` the water's)
 	const shade = mix( float( 1 ), info.selfShadow.mul( info.cavity ), info.ww.mul( 0.6 ) );
-	return { sheet, film, wet, foam, shade };
+	return { sheet, film, wet, foam, shade, mark: marks };
 
 }
