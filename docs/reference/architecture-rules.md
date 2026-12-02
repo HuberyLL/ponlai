@@ -256,9 +256,8 @@ The render pipeline's names hold no proper name of this island: what it shares w
 named for what it is (the dusk window of what glows at night, the sky light lent to the land).
 Ordinary words for an open-air scene stay the
 render pipeline's own: the meadow's screen-space shadows, canopy and depth pass, the blade family's
-ambient tint (`swardTint`), the debug view's kinds and the grade's bands. The sea's inputs from the
-land's shape are named `seaShape`. The debug flags are one open object for every layer, and the
-render pipeline's header lists the island's flags with its own.
+ambient tint (`swardTint`), the debug view's kinds and the grade's bands. The debug flags are one
+open object for every layer, and the render pipeline's header lists the island's flags with its own.
 
 **Why:** the render pipeline is meant to be usable without this island, and a test scene builds it
 alone. A render pipeline that imports the island cannot be built, read or checked without it, and

@@ -980,7 +980,7 @@ export function bakeRainCollision( render: RenderParts, vegetation: Vegetation, 
 }
 
 /** The water's surface, over the land's box. */
-export function createWater( render: RenderParts, { fields, landBox, seaShape }: { fields: SceneFields; landBox: Bounds; seaShape: { readonly openSea: { readonly from: number; readonly to: number } } } ) {
+export function createWater( render: RenderParts, { fields, landBox }: { fields: SceneFields; landBox: Bounds } ) {
 
 	const { quality, renderer, waterScene, rainScene, afterScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
 
@@ -994,7 +994,7 @@ export function createWater( render: RenderParts, { fields, landBox, seaShape }:
 	render.stormSea = stormSea;
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
-		land: landBox, ...seaShape, sunShadow, storm: stormSea, detail: seaDetail,
+		land: landBox, sunShadow, storm: stormSea, detail: seaDetail,
 		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, mirror: pipeline.seaMirror.read(), quality: quality.water,
 	} );
 	// the light under the water follows the long waves the sea's surface shows (WaveMaps.ts)

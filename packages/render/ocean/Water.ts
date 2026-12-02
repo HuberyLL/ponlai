@@ -136,10 +136,9 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 // Kept of our own: the grid and its skirt, the waves' damping by the shore (the vertex stage), the
 // rocky shore's reflected wave and the foam the waves leave on it (ShoreWaves), the read of the sea's
 // mirror, the soft line where the surface cuts the rock, the motion vectors, the
-// rain's ripples and the storm's foam (parked weathers), the open sea's deepening past the
-// shelf (OPEN_DEEPENING), which fades the floor's light out before the far floor's edge, the water
-// body, Lee et al. 1999's shallow-water reflectance of the sea's measured optics (WATER_BODY), and
-// the sun's glint, Beckmann's lobe of Cox & Munk's slopes (`D_Gaussian`, `smithG1`).
+// rain's ripples and the storm's foam (parked weathers), the water body, Lee et al. 1999's
+// shallow-water reflectance of the sea's measured optics (WATER_BODY), and the sun's glint,
+// Beckmann's lobe of Cox & Munk's slopes (`D_Gaussian`, `smithG1`).
 // The sea continues to the horizon: a skirt around the wave grid out to SKIRT_RADIUS, whose outer
 // ring stands at the eye's height (`onHorizon`), so from any height the sea's far edge meets the
 // sky at the eye's level, where the dome's horizon lies. Left flat, the ring stood a little under
@@ -180,24 +179,6 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 type M4 = THREE.Node<'mat4'>;
-
-// The open sea beyond the island's shelf is taken to be deep. A scene's floor is drawn out to the
-// far floor's square edge, and where it lay shallow (a floor of some ten metres) the water showed it
-// plainly, so the edge ran across the sea as a straight line: the floor-lit water inside it, the
-// open water's colour outside. The water adds this much depth to its path
-// to the floor, over a rounded square round the world's centre (a 4-norm, so its contours have no
-// straight runs): none out to where no land's shelf reaches, and the full depth from a little
-// inside the far floor's edge (the two 4-norm radii are the scene's, WaterInputs.openSea), where
-// the added depth, crossed down and back, leaves some 7 % of the floor's blue light and 2 % of its
-// green (red none): too little beside the water body's own light for the edge to show in the frame,
-// at noon clear or cloudy, from the island view or low over the sea. The shallows fade into deep
-// water in between. The floor's mesh is not lowered: the depth is added to the water's path alone.
-// (A mean over the geometry the drawn floor leaves out, the open sea's depth past the shelf, kept
-// for the floor's resolution.)
-const OPEN_DEEPENING = {
-	depth: 30, // m
-	left: 0.05, // the share of the light down the full depth that the fade's shape follows
-};
 
 const PI = Math.PI;
 const IOR = 1.333;
@@ -403,10 +384,6 @@ export interface WaterInputs {
 	shore: THREE.Texture | THREE.TextureNode;
 	seabedHeight: THREE.Texture | THREE.TextureNode; // the rendered floor's height over the shoreline field's bounds
 	land: Bounds; // the land's box, for the box the gusts take the meadow's within (SeaDetail.ts `setLand`)
-	// Where the open sea deepens (OPEN_DEEPENING), as 4-norm radii round the world's centre (m): no
-	// added depth out to `from`, past any shelf the land can have, and the full depth from `to`, a
-	// little inside the drawn floor's edge. Plain numbers, compiled into the shader.
-	openSea: { from: number; to: number };
 	shoreWaves: ShoreWaves;
 	sunShadow: SunShadow;
 	storm: StormSea;
@@ -546,7 +523,7 @@ export class Water {
 	// The sea's shading.
 	private buildMaterial(): THREE.NodeMaterial {
 
-		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, mirror, openSea } = this.inputs;
+		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, mirror } = this.inputs;
 		const quality = this.quality;
 		const u = this.uniforms;
 		// (REFLECTION_LOBE's spread and lift, and the panorama's texel in radians)
@@ -652,17 +629,6 @@ export class Water {
 			toMap.mul( vec4( SHADOW_SOFT_RADIUS, 0, 0, 0 ) ).xyz,
 			toMap.mul( vec4( 0, 0, SHADOW_SOFT_RADIUS, 0 ) ).xyz ) );
 		const floorHeight = ( p: V2 ) => texture( seabedHeight, fieldUV( p ) ).level( float( 0 ) ).r;
-		// How much deeper the open sea is taken to be than its floor at xz (m): OPEN_DEEPENING.
-		// The depth grows as the light it lets through falls in a smoothstep (Beer-Lambert: the depth
-		// is the log of that share), so the fade spreads over the whole way rather than happening in
-		// its first metres.
-		const openDeepening = ( p: V2 ) => {
-
-			const p2 = p.mul( p );
-			const s = smoothstep( openSea.from, openSea.to, sqrt( sqrt( dot( p2, p2 ) ) ) );
-			return log2( float( 1 ).sub( s.mul( 1 - OPEN_DEEPENING.left ) ) ).mul( OPEN_DEEPENING.depth / Math.log2( OPEN_DEEPENING.left ) );
-
-		};
 		const FINE = fft.cascades - 1;
 		const sum = <T extends F | V2 | V3 | V4>( terms: T[] ) => terms.reduce( ( a, b ) => ( a as V4 ).add( b ) as unknown as T );
 		const { lostAt, fineLostAt } = slopeReader( fft.unresolved );
@@ -1021,9 +987,8 @@ export class Water {
 			const atF = select( found.serves, found.at, atBehind );
 			const sceneCol = sceneAt( uvF ).toVar();
 			// the path through the water to the point read: its depth under the surface down the
-			// refracted view, and off the shelf the open sea's added depth (OPEN_DEEPENING)
-			const depthF = select( zF.lessThan( - 9e4 ), float( 1e4 ), wp.y.sub( atF.y ) );
-			const pathLen = clamp( max( depthF, 0 ).add( openDeepening( atF.xz ) ).div( tDown ), 0, 400 ).toVar();
+			// refracted view, the longest where it reads the sky
+			const pathLen = select( zF.lessThan( - 9e4 ), float( 400 ), clamp( wp.y.sub( atF.y ).div( tDown ), 0, 400 ) ).toVar();
 
 			// ---- the water body: Lee et al.'s shallow-water model along the refracted view (WATER_BODY)
 			// (the body's light: its share of the shadow, SHADOW_BODY)
