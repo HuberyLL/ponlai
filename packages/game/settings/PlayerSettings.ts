@@ -65,28 +65,20 @@ const toggle = ( page: SettingPage, section: string, id: string, standard: 'off'
 export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	slider( 'display', 'picture', 'brightness', [ 0, 100 ], 1, 50 ),
 	choice( 'display', 'picture', 'stats', [ 'off', 'fps', 'full' ], 'off' ),
-	speed( 'mouse', 'turnSpeed' ),
-	speed( 'mouse', 'zoomSpeed' ),
-	toggle( 'controls', 'mouse', 'invertTurn', 'off' ),
-	toggle( 'controls', 'mouse', 'invertTilt', 'off' ),
-	toggle( 'controls', 'mouse', 'invertZoom', 'off' ),
-	choice( 'controls', 'mouse', 'turnButton', [ 'middle', 'right' ], 'middle' ),
-	choice( 'controls', 'mouse', 'scroll', [ 'auto', 'zoom', 'pan' ], 'auto' ),
-	toggle( 'controls', 'mouse', 'zoomToPointer', 'on' ),
-	toggle( 'controls', 'mouse', 'glide', 'on' ),
-	toggle( 'controls', 'edge', 'edgePan', 'off' ),
-	speed( 'edge', 'edgeSpeed' ),
-	speed( 'keyboard', 'keyMoveSpeed' ),
-	speed( 'keyboard', 'keyTurnSpeed' ),
-	speed( 'keyboard', 'keyTiltSpeed' ),
-	speed( 'keyboard', 'keyZoomSpeed' ),
+	// (the move's by the keys and the screen's edge, the turn's by the drag and the keys)
+	speed( 'camera', 'moveSpeed' ),
+	speed( 'camera', 'turnSpeed' ),
+	speed( 'camera', 'zoomSpeed' ),
+	toggle( 'controls', 'camera', 'invertTurn', 'off' ),
+	toggle( 'controls', 'camera', 'invertTilt', 'off' ),
+	choice( 'controls', 'camera', 'turnButton', [ 'middle', 'right' ], 'middle' ),
+	toggle( 'controls', 'camera', 'edgePan', 'off' ),
 	// (minutes)
 	choice( 'game', 'play', 'autosave', [ '1', '2', '5', '10' ], '1' ),
 	toggle( 'game', 'play', 'pauseOnBlur', 'off' ),
 	// (a share of the interface's own scale, %)
 	slider( 'game', 'interface', 'uiScale', [ 80, 120 ], 5, 100 ),
 	choice( 'game', 'interface', 'clock', [ '24', '12' ], '24' ),
-	toggle( 'game', 'interface', 'reduceMotion', 'off' ),
 ];
 
 /** A speed's factor over the standard: 50 is 1, 75 twice, 25 half. */

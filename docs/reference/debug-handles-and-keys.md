@@ -69,13 +69,13 @@ The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns and
   tilts.
 - W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of
-  the screen, E right), T and G tilt (from straight down to 8 degrees
-  above the horizon), + and - zoom, and Shift makes all of them faster.
+  the screen, E right). The keys neither tilt nor zoom, as in other city builders: the drag tilts
+  and the wheel zooms.
 - R returns to the island view's pose.
 
-In the game these are the standard values. The settings menu changes the speeds, the directions, the
-button that turns the view (the middle one, or the right one), what the wheel does and the keys, and
-can turn on moving at the screen's edge (`app/PlayerControl.ts`).
+In the game these are the standard values. The settings menu changes the pan, rotation and zoom
+speeds, the turn's and tilt's directions, the button that turns the view (the middle one, or the
+right one) and the keys, and can turn on moving at the screen's edge (`app/PlayerControl.ts`).
 
 The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
 pull it past that area, it moves on against a growing resistance (at most 10 m farther) and springs

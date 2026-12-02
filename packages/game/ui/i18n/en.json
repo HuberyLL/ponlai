@@ -223,9 +223,6 @@
 				"shadows": "Shadows",
 				"world": "World",
 				"effects": "Effects",
-				"mouse": "Mouse and Trackpad",
-				"edge": "Screen Edge",
-				"keyboard": "Keyboard",
 				"camera": "Camera",
 				"game": "Game",
 				"play": "Gameplay",
@@ -356,11 +353,14 @@
 			"vignette": {
 				"name": "Vignette"
 			},
+			"moveSpeed": {
+				"name": "Pan Speed"
+			},
 			"turnSpeed": {
-				"name": "Rotation Sensitivity"
+				"name": "Rotation Speed"
 			},
 			"zoomSpeed": {
-				"name": "Zoom Sensitivity"
+				"name": "Zoom Speed"
 			},
 			"invertTurn": {
 				"name": "Invert Horizontal Rotation"
@@ -368,43 +368,13 @@
 			"invertTilt": {
 				"name": "Invert Vertical Rotation"
 			},
-			"invertZoom": {
-				"name": "Invert Zoom"
-			},
 			"turnButton": {
 				"name": "Rotate View",
 				"middle": "Middle Mouse",
 				"right": "Right Mouse"
 			},
-			"scroll": {
-				"name": "Scroll Action",
-				"auto": "Auto",
-				"zoom": "Zoom",
-				"pan": "Move"
-			},
-			"zoomToPointer": {
-				"name": "Zoom to Cursor"
-			},
-			"glide": {
-				"name": "Camera Inertia"
-			},
 			"edgePan": {
 				"name": "Edge Scrolling"
-			},
-			"edgeSpeed": {
-				"name": "Edge Scrolling Speed"
-			},
-			"keyMoveSpeed": {
-				"name": "Move Speed"
-			},
-			"keyTurnSpeed": {
-				"name": "Rotation Speed"
-			},
-			"keyTiltSpeed": {
-				"name": "Tilt Speed"
-			},
-			"keyZoomSpeed": {
-				"name": "Zoom Speed"
 			},
 			"autosave": {
 				"name": "Autosave Interval",
@@ -430,9 +400,6 @@
 				"name": "Time Format",
 				"24": "24-Hour",
 				"12": "12-Hour"
-			},
-			"reduceMotion": {
-				"name": "Reduce Motion"
 			}
 		},
 		"key": {
@@ -460,11 +427,6 @@
 				"right": "Move Right",
 				"turnLeft": "Rotate Left",
 				"turnRight": "Rotate Right",
-				"tiltUp": "Tilt Up",
-				"tiltDown": "Tilt Down",
-				"zoomIn": "Zoom In",
-				"zoomOut": "Zoom Out",
-				"faster": "Move Faster",
 				"resetView": "Reset View",
 				"pause": "Pause / Resume",
 				"build": "Build",

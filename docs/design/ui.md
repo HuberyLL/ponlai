@@ -317,10 +317,11 @@ what it is.
   - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, the
     brightness, the performance readout.
   - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 场景 and 效果.
-  - 操控: the mouse and trackpad, the screen's edge, the keyboard's speeds.
+  - 操控: the camera's pan, rotation and zoom speeds, the turn's and tilt's inversions, the button
+    that turns the view and the pan at the screen's edge.
   - 键位: each action's two keys.
   - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
-    scale, the clock's format, the reduced motion.
+    scale, the clock's format.
 - The pages list what is data: the graphics options (`packages/render/GraphicsOptions.ts`) and the
   player's settings (`packages/game/settings/PlayerSettings.ts`). A new one is a row there and its
   words in the catalogue.

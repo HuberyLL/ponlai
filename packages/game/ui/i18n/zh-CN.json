@@ -222,9 +222,6 @@
 				"shadows": "阴影",
 				"world": "场景",
 				"effects": "效果",
-				"mouse": "鼠标与触控板",
-				"edge": "屏幕边缘",
-				"keyboard": "键盘",
 				"camera": "镜头",
 				"game": "游戏",
 				"play": "游玩",
@@ -355,11 +352,14 @@
 			"vignette": {
 				"name": "暗角"
 			},
+			"moveSpeed": {
+				"name": "移动速度"
+			},
 			"turnSpeed": {
-				"name": "旋转灵敏度"
+				"name": "旋转速度"
 			},
 			"zoomSpeed": {
-				"name": "缩放灵敏度"
+				"name": "缩放速度"
 			},
 			"invertTurn": {
 				"name": "反转水平旋转"
@@ -367,43 +367,13 @@
 			"invertTilt": {
 				"name": "反转垂直旋转"
 			},
-			"invertZoom": {
-				"name": "反转缩放"
-			},
 			"turnButton": {
 				"name": "旋转视角",
 				"middle": "鼠标中键",
 				"right": "鼠标右键"
 			},
-			"scroll": {
-				"name": "滚动操作",
-				"auto": "自动",
-				"zoom": "缩放",
-				"pan": "移动"
-			},
-			"zoomToPointer": {
-				"name": "朝光标缩放"
-			},
-			"glide": {
-				"name": "镜头惯性"
-			},
 			"edgePan": {
 				"name": "边缘移动"
-			},
-			"edgeSpeed": {
-				"name": "边缘移动速度"
-			},
-			"keyMoveSpeed": {
-				"name": "移动速度"
-			},
-			"keyTurnSpeed": {
-				"name": "旋转速度"
-			},
-			"keyTiltSpeed": {
-				"name": "俯仰速度"
-			},
-			"keyZoomSpeed": {
-				"name": "缩放速度"
 			},
 			"autosave": {
 				"name": "自动存档",
@@ -429,9 +399,6 @@
 				"name": "时间格式",
 				"24": "24 小时制",
 				"12": "12 小时制"
-			},
-			"reduceMotion": {
-				"name": "减弱动态效果"
 			}
 		},
 		"key": {
@@ -459,11 +426,6 @@
 				"right": "向右移动",
 				"turnLeft": "向左旋转",
 				"turnRight": "向右旋转",
-				"tiltUp": "抬高视角",
-				"tiltDown": "压低视角",
-				"zoomIn": "拉近",
-				"zoomOut": "拉远",
-				"faster": "加速移动",
 				"resetView": "重置视角",
 				"pause": "暂停 / 继续",
 				"build": "建造",

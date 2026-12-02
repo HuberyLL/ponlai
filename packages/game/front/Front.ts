@@ -180,7 +180,6 @@ export class Front {
 		this.rescale();
 		this.settings.update();
 		const { settings } = this.context.game, shown = settings.choice( 'stats' );
-		flag( this.root, 'still', settings.on( 'reduceMotion' ) );
 		if ( this.stats.hidden !== ( shown === 'off' ) ) this.stats.hidden = shown === 'off';
 		if ( shown !== 'off' && now >= this.nextStats ) {
 

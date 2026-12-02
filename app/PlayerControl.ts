@@ -21,26 +21,19 @@ type Scale = typeof import( '../packages/game/index.ts' ).scale;
 export function applyPlayerSettings( render: RenderParts, island: IslandParts, game: Game, scale: Scale, store: Store ): void {
 
 	const { settings } = game, { controls } = island;
-	const { turnPerHeight, keyPanSpeed, edgePanSpeed, keyTurnSpeed, keyTiltSpeed, keyZoomSpeed } = controls;
+	const { turnPerHeight, keyPanSpeed, keyTurnSpeed } = controls;
 	let gamma = 1;
 	const apply = () => {
 
 		const by = ( id: string ) => scale( settings.number( id ) );
+		controls.keyPanSpeed = keyPanSpeed * by( 'moveSpeed' );
 		controls.turnPerHeight = turnPerHeight * by( 'turnSpeed' );
+		controls.keyTurnSpeed = keyTurnSpeed * by( 'turnSpeed' );
 		controls.zoomScale = by( 'zoomSpeed' );
 		controls.invertTurn = settings.on( 'invertTurn' );
 		controls.invertTilt = settings.on( 'invertTilt' );
-		controls.invertZoom = settings.on( 'invertZoom' );
 		controls.turnButton = settings.choice( 'turnButton' ) as typeof controls.turnButton;
-		controls.scrollMode = settings.choice( 'scroll' ) as typeof controls.scrollMode;
-		controls.zoomToPointer = settings.on( 'zoomToPointer' );
-		controls.glides = settings.on( 'glide' );
 		controls.edgePan = settings.on( 'edgePan' );
-		controls.edgePanSpeed = edgePanSpeed * by( 'edgeSpeed' );
-		controls.keyPanSpeed = keyPanSpeed * by( 'keyMoveSpeed' );
-		controls.keyTurnSpeed = keyTurnSpeed * by( 'keyTurnSpeed' );
-		controls.keyTiltSpeed = keyTiltSpeed * by( 'keyTiltSpeed' );
-		controls.keyZoomSpeed = keyZoomSpeed * by( 'keyZoomSpeed' );
 		controls.bindings = Object.fromEntries( ( Object.keys( CAMERA_KEYS ) as CameraAction[] ).map( ( action ) => [ action, settings.bound( action ) ] ) ) as unknown as typeof CAMERA_KEYS;
 		// (the range is half a stop of gamma either way: an exponent from 0.71 to 1.41)
 		const next = 2 ** ( ( 50 - settings.number( 'brightness' ) ) / 100 );

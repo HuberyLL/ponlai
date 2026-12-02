@@ -43,7 +43,6 @@
 
 /* the settings: a mist over the left, clear toward the right, where the island shows what a change
    does; the rows in one column (docs/design/ui.md, Settings) */
-.pl-front.still > .pl-screen, .pl-front.still > .pl-screen.shown { filter: none; transition: none; }
 .pl-settings { background: linear-gradient( 90deg, rgba( 5, 15, 18, 0.88 ) 0, rgba( 5, 15, 18, 0.85 ) 720px, rgba( 5, 15, 18, 0.72 ) 980px, rgba( 5, 15, 18, 0.4 ) 1220px, rgba( 5, 15, 18, 0.14 ) 1460px, rgba( 5, 15, 18, 0 ) 1700px ); }
 .pl-settings-main { position: absolute; inset: 0; }
 .pl-settings [hidden] { display: none; }
@@ -111,7 +110,6 @@
 .pl-key.waits { font-size: 17px; }
 .pl-set-row:focus .pl-key.waits { color: var( --jin ); animation: pl-key-waits 1.2s ease-in-out infinite; }
 @keyframes pl-key-waits { 50% { opacity: 0.45; } }
-.pl-front.still .pl-key.waits { animation: none; }
 
 .pl-settings-foot { position: absolute; left: 110px; bottom: 36px; width: 1000px; display: flex; align-items: center; gap: 44px; font-size: 22px; }
 .pl-settings-hints { flex: 1; display: flex; gap: 26px; font-size: 15px; color: var( --cang ); letter-spacing: 0.06em; white-space: nowrap; }

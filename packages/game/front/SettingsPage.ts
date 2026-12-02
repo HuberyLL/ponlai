@@ -280,7 +280,6 @@ export class SettingsPage {
 
 	private buildPlayer( page: SettingPage ): void {
 
-		const { player } = this.context;
 		let section = '';
 		for ( const s of PLAYER_SETTINGS ) {
 
@@ -291,18 +290,18 @@ export class SettingsPage {
 				if ( section === 'interface' ) this.addLanguage();
 
 			}
-			this.addPlayerSetting( page, s, s.id === 'edgeSpeed' ? () => ! player.on( 'edgePan' ) : undefined );
+			this.addPlayerSetting( page, s );
 
 		}
 
 	}
 
-	private addPlayerSetting( page: Page, s: PlayerSetting, inactive?: () => boolean ): void {
+	private addPlayerSetting( page: Page, s: PlayerSetting ): void {
 
 		const { player } = this.context;
-		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => player.set( s.id, c ), { inactive } );
+		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => player.set( s.id, c ) );
 		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
-			id: s.id, label: nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard, inactive,
+			id: s.id, label: nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
 			current: () => player.number( s.id ),
 			words: ( value ) => lookup( `front.option.${ s.id }.value`, String( value ), { value } ),
 			choose: ( value ) => {

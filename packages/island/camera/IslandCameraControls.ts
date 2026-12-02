@@ -20,14 +20,14 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // - The wheel zooms toward the point under the cursor, and the view tilts toward the horizon as it
 //   closes in. A trackpad's two-finger swipe moves the ground with the fingers and its pinch zooms
 //   (Chrome reports a pinch as a wheel event with ctrlKey); with Option, a swipe turns and tilts.
-// - The keys pan, turn, tilt and zoom, with one to go faster (`bindings`: CAMERA_KEYS, W A S D or
-//   the arrows, Q / E, T / G, + / -, Shift, unless the player bound others); panning at the window's
-//   edge is optional. Turning left (Q) carries the camera left round the point it turns about, as
+// - The keys pan and turn (`bindings`: CAMERA_KEYS, W A S D or the arrows and Q / E, unless the
+//   player bound others), as Frostpunk's do; it has no keys to tilt or zoom, and neither does this.
+//   Panning at the window's edge is optional. Turning left (Q) carries the camera left round the point it turns about, as
 //   such games turn it, so the view swings the other way: the turn a drag to the right makes.
 // - What a player sets (the app applies it: app/PlayerControl.ts) scales or turns these inputs
-//   round and never the view at rest: the drag's turn and the zoom (`turnPerHeight`, `zoomScale`),
-//   the inversions, the button that turns the view, the zoom's anchor, the glide, the keys' and the
-//   edge's speeds.
+//   round and never the view at rest: the speeds of the pan, the turn and the zoom (`keyPanSpeed`,
+//   `turnPerHeight` and `keyTurnSpeed`, `zoomScale`), the turn's and tilt's inversions and the
+//   button that turns the view.
 //
 // Smoothing only where such games use it: what the hand moves directly (a drag, a swipe, a pinch)
 // is applied whole on the frame that draws it, with no smoothing between hand and view (a drag is
@@ -117,7 +117,7 @@ const MAX_RESAMPLE_DELAY = 8;
 const MAC_WHEEL_NOTCH = 4.000244140625;
 // a scroll gesture ends after this long without events (ms)
 const GESTURE_GAP = 250;
-export type CameraAction = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight' | 'tiltUp' | 'tiltDown' | 'zoomIn' | 'zoomOut' | 'faster';
+export type CameraAction = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight';
 
 /** The keys the camera's actions start with, by `KeyboardEvent.code`. */
 export const CAMERA_KEYS: Readonly<Record<CameraAction, readonly string[]>> = {
@@ -127,11 +127,6 @@ export const CAMERA_KEYS: Readonly<Record<CameraAction, readonly string[]>> = {
 	right: [ 'KeyD', 'ArrowRight' ],
 	turnLeft: [ 'KeyQ' ],
 	turnRight: [ 'KeyE' ],
-	tiltUp: [ 'KeyT' ],
-	tiltDown: [ 'KeyG' ],
-	zoomIn: [ 'Equal', 'NumpadAdd' ],
-	zoomOut: [ 'Minus', 'NumpadSubtract' ],
-	faster: [ 'ShiftLeft', 'ShiftRight' ],
 };
 
 const _offset = new THREE.Vector3();
@@ -175,12 +170,9 @@ export class IslandCameraControls {
 	zoomTime = 0.08;
 	/** The glide after a released drag: its time constant (s). */
 	glideTime = 0.22;
-	/** Keyboard and edge pan, in view distances per second; turn, tilt (rad/s); zoom (e-folds/s). */
+	/** Keyboard and edge pan, in view distances per second; the keys' turn (rad/s). */
 	keyPanSpeed = 0.6;
-	edgePanSpeed = 0.6;
 	keyTurnSpeed = THREE.MathUtils.degToRad( 100 );
-	keyTiltSpeed = THREE.MathUtils.degToRad( 50 );
-	keyZoomSpeed = 1.2;
 	/** How the keys and the edge ease in and out (time constant, s). */
 	keyTime = 0.1;
 	/** What a scroll that is not a pinch does: `auto` zooms with a mouse wheel and pans with a
@@ -189,18 +181,12 @@ export class IslandCameraControls {
 	edgePan = false;
 	/** The wheel's and the pinch's zoom over the standard. */
 	zoomScale = 1;
-	/** The drag's turn and tilt and the wheel's zoom the other way round (the keys are not: the
-	 * player binds those). */
+	/** The drag's turn and tilt the other way round (the keys are not: the player binds those). */
 	invertTurn = false;
 	invertTilt = false;
-	invertZoom = false;
 	/** The button whose drag turns the view: the middle one, or the right one too (which otherwise
 	 * grabs the ground, as the left does). */
 	turnButton: 'middle' | 'right' = 'middle';
-	/** A zoom closes in on the point under the pointer; off, on the pivot. */
-	zoomToPointer = true;
-	/** A drag let go while moving glides on. */
-	glides = true;
 	/** The pivot stays over the land's convex hull grown by this (m): the land and its ring of
 	 * shallows (Bathymetry.ts SHELF_REACH), which the island view frames (IslandFraming.ts). */
 	reach = SHELF_REACH;
@@ -250,8 +236,6 @@ export class IslandCameraControls {
 	private glideTurn = 0;
 	private readonly keyPan = new THREE.Vector2();
 	private keyTurn = 0;
-	private keyTilt = 0;
-	private keyZoom = 0;
 	// the pointer over the canvas, for the edge pan
 	private hoverX = NaN;
 	private hoverY = NaN;
@@ -493,7 +477,7 @@ export class IslandCameraControls {
 		if ( this.enableRotate ) {
 
 			dTheta += ( this.keyTurn + this.glideTurn ) * dt - this.turn * turnWay * this.turnPerHeight / h;
-			dPhi += this.keyTilt * dt - this.tilt * tiltWay * this.turnPerHeight / h;
+			dPhi -= this.tilt * tiltWay * this.turnPerHeight / h;
 
 		}
 		this.turn = this.tilt = 0;
@@ -539,18 +523,17 @@ export class IslandCameraControls {
 			drag.usedY = py;
 
 		}
-		// zoom: a pinch whole, a wheel notch's glide eased, the keys; toward the point under the
+		// zoom: a pinch whole, a wheel notch's glide eased; toward the point under the
 		// pointer for as long as the glide it started runs
 		let zoomAnchoring = false;
 		if ( this.enableZoom ) {
 
 			if ( this.pinch !== 0 || this.wheel !== 0 ) this.anchorZoom();
-			const zoomWay = this.invertZoom ? - this.zoomScale : this.zoomScale;
-			this.zoomLeft += this.wheel * zoomWay;
+			this.zoomLeft += this.wheel * this.zoomScale;
 			let glide = this.zoomLeft * ease( this.zoomTime );
 			if ( Math.abs( this.zoomLeft - glide ) < 1e-4 ) glide = this.zoomLeft;
 			this.zoomLeft -= glide;
-			dZoom = this.pinch * zoomWay + glide + this.keyZoom * dt;
+			dZoom = this.pinch * this.zoomScale + glide;
 			zoomAnchoring = this.zoomAnchored && ( this.pinch !== 0 || glide !== 0 );
 			if ( this.zoomLeft === 0 ) this.zoomAnchored = false;
 
@@ -727,33 +710,25 @@ export class IslandCameraControls {
 	// The keys' and the edge's eased motion for one frame: returns the pan (m, x right, y forward).
 	private keyFrame( dt: number, k: number ): THREE.Vector2 {
 
-		const held = ( action: CameraAction ) => Number( this.pressed( action ) ), fast = held( 'faster' ) ? 2.5 : 1;
-		const x = held( 'right' ) - held( 'left' ), y = held( 'forward' ) - held( 'back' );
-		let edgeX = 0, edgeY = 0;
+		const held = ( action: CameraAction ) => Number( this.pressed( action ) );
+		let x = held( 'right' ) - held( 'left' ), y = held( 'forward' ) - held( 'back' );
 		if ( this.edgePan && ! this.drag && Number.isFinite( this.hoverX ) ) {
 
 			const edge = 12, w = this.element.clientWidth, h = this.element.clientHeight;
-			if ( this.hoverX < edge ) edgeX -= 1; else if ( this.hoverX > w - edge ) edgeX += 1;
-			if ( this.hoverY < edge ) edgeY += 1; else if ( this.hoverY > h - edge ) edgeY -= 1;
+			if ( this.hoverX < edge ) x -= 1; else if ( this.hoverX > w - edge ) x += 1;
+			if ( this.hoverY < edge ) y += 1; else if ( this.hoverY > h - edge ) y -= 1;
 
 		}
-		const length = Math.hypot( x, y ), edgeLength = Math.hypot( edgeX, edgeY );
-		const distance = this.camera.position.distanceTo( this.target ) * fast;
-		const keySpeed = length > 0 ? this.keyPanSpeed * distance / length : 0, edgeSpeed = edgeLength > 0 ? this.edgePanSpeed * distance / edgeLength : 0;
-		const vx = x * keySpeed + edgeX * edgeSpeed, vy = y * keySpeed + edgeY * edgeSpeed;
+		const length = Math.hypot( x, y );
+		const speed = this.keyPanSpeed * this.camera.position.distanceTo( this.target );
+		const vx = length > 0 ? x / length * speed : 0, vy = length > 0 ? y / length * speed : 0;
 		this.keyPan.x += ( vx - this.keyPan.x ) * k;
 		this.keyPan.y += ( vy - this.keyPan.y ) * k;
 		if ( this.keyPan.lengthSq() < 1e-6 ) this.keyPan.set( 0, 0 );
 		// (turning left carries the camera left round the pivot: a falling azimuth)
-		const turn = ( held( 'turnRight' ) - held( 'turnLeft' ) ) * this.keyTurnSpeed * fast;
-		const tilt = ( held( 'tiltDown' ) - held( 'tiltUp' ) ) * this.keyTiltSpeed * fast;
-		const zoom = ( held( 'zoomOut' ) - held( 'zoomIn' ) ) * this.keyZoomSpeed * fast;
+		const turn = ( held( 'turnRight' ) - held( 'turnLeft' ) ) * this.keyTurnSpeed;
 		this.keyTurn += ( turn - this.keyTurn ) * k;
-		this.keyTilt += ( tilt - this.keyTilt ) * k;
-		this.keyZoom += ( zoom - this.keyZoom ) * k;
 		if ( Math.abs( this.keyTurn ) < 1e-4 ) this.keyTurn = 0;
-		if ( Math.abs( this.keyTilt ) < 1e-4 ) this.keyTilt = 0;
-		if ( Math.abs( this.keyZoom ) < 1e-4 ) this.keyZoom = 0;
 		// the glides after a release slow down by the same clock
 		const decay = this.enableDamping ? Math.exp( - dt / this.glideTime ) : 0;
 		this.glide.multiplyScalar( decay );
@@ -771,7 +746,7 @@ export class IslandCameraControls {
 		this.glide.set( 0, 0 );
 		this.glideTurn = 0;
 		this.keyPan.set( 0, 0 );
-		this.keyTurn = this.keyTilt = this.keyZoom = 0;
+		this.keyTurn = 0;
 		this.zoomAnchored = false;
 
 	}
@@ -779,7 +754,7 @@ export class IslandCameraControls {
 	// The point a new zoom closes in on: the ground under the pointer, else the pivot.
 	private anchorZoom(): void {
 
-		this.zoomAnchored = this.zoomToPointer && Number.isFinite( this.zoomAtX ) && this.groundAt( this.zoomAtX, this.zoomAtY, this.zoomAnchor ) !== null;
+		this.zoomAnchored = Number.isFinite( this.zoomAtX ) && this.groundAt( this.zoomAtX, this.zoomAtY, this.zoomAnchor ) !== null;
 		this.zoomNdcX = this.ndcX( this.zoomAtX );
 		this.zoomNdcY = this.ndcY( this.zoomAtY );
 
@@ -900,7 +875,7 @@ export class IslandCameraControls {
 
 		const d = this.drag;
 		if ( ! d || event.pointerId !== d.id ) return;
-		if ( this.enableDamping && this.glides && d.started ) this.release( d, event.timeStamp );
+		if ( this.enableDamping && d.started ) this.release( d, event.timeStamp );
 		this.endDrag();
 		// the next frame still takes the drag to where it was let go
 		if ( d.started ) this.ending = d;

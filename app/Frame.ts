@@ -94,7 +94,7 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 					}
 					// behind the title the camera turns slowly round the island (FrontStart.ts), at the
 					// player's pace: the turn is the menu's, not the scene's
-					if ( page.titleTurn && ! render.paused && ! game?.settings.on( 'reduceMotion' ) ) turnRound( render.camera, island.controls.target, rawDt * TITLE_TURN );
+					if ( page.titleTurn && ! render.paused ) turnRound( render.camera, island.controls.target, rawDt * TITLE_TURN );
 					stages.moveCamera( time, dt, rawDt );
 					page.front?.update();
 

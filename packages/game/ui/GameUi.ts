@@ -172,7 +172,6 @@ export class GameUi {
 	update(): void {
 
 		this.rescale();
-		flag( this.root, 'still', this.shared.game.settings.on( 'reduceMotion' ) );
 		// eslint-disable-next-line ponlai/scene-clock -- the interface's animations (the words melting, the speak bar) run in the player's time, as the wheel's repeat limit does: they go on while the scene is paused
 		this.shared.refresh( performance.now() );
 		this.placement.update();
