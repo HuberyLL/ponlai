@@ -23,8 +23,10 @@
 // - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
 //   Gompertz's law, a death noted in the record, a slower pace at the ends of life, ids never reused.
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
-//   save of another version refused, and a record restored from a save that keeps the entries the
-//   original keeps, a game resumed at its start included.
+//   record restored from a save that keeps the entries the original keeps, a game resumed at its
+//   start included; the world the save names (seed, size, generator version), read back as written
+//   and read only by a session on that world; and what the slot holds (`inspectSave`): empty,
+//   readable, or unreadable and why (another version of the save, another generator, broken).
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
 //   player's commands checked at the entrance, the sky noted over the ticks since the last look, the
@@ -74,7 +76,8 @@ import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packag
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
 import { clockText, minuteOf, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ACTIONS } from '../../packages/game/sim/actions.ts';
-import { SAVE_VERSION, readSave, writeSave } from '../../packages/game/save.ts';
+import { SAVE_VERSION, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Chronicle } from '../../packages/game/Chronicle.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { shortfall, stockOf } from '../../packages/game/sim/stock.ts';
@@ -815,14 +818,37 @@ function buildChest( sim, far ) {
 
 	}
 
-	// a save of another version, older or newer, is not read (the page sets it aside)
-	const older = { ...save, version: SAVE_VERSION - 1, sim: { ...save.sim, version: SAVE_VERSION - 1 } };
-	for ( const bad of [ null, '', 'not json', '[]', '{}', JSON.stringify( older ), JSON.stringify( { ...save, version: SAVE_VERSION + 1 } ), JSON.stringify( { ...save, sim: null } ) ] ) {
+	// the save names its world (the seed's text, the size, the generator's version) and a session reads
+	// only a save of its own world: the page generates the save's world before it loads it (WorldBoot.ts)
+	assert.deepEqual( save.world, { ...input.world, generator: WORLD_GENERATOR.version }, 'the save names its world' );
+	const named = ( world ) => new Session( { ...input, world }, null );
+	assert.notEqual( named( { seed: '001', size: 'medium' } ).read( json ), null, 'another text of the same seed (001 is 1) reads it' );
+	assert.equal( named( { seed: '2', size: 'medium' } ).read( json ), null, 'another seed\'s session does not' );
+	assert.equal( named( { seed: '1', size: 'small' } ).read( json ), null, 'nor another size\'s' );
+	assert.equal( named( { seed: 'one', size: 'medium' } ).read( json ), null, 'nor a text seed\'s' );
+	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, save.sim, save.record );
+	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', generator: WORLD_GENERATOR.version }, 'a text seed round-trips as written' );
 
-		assert.equal( readSave( bad ), null, `refused: ${ String( bad ).slice( 0, 40 ) }` );
+	// what the slot holds, and why a save cannot be read: never an error
+	const slot = ( value ) => inspectSave( typeof value === 'string' || value === null ? value : JSON.stringify( value ) );
+	assert.deepEqual( slot( null ), { kind: 'empty' } );
+	assert.deepEqual( slot( '' ), { kind: 'empty' } );
+	assert.equal( slot( json ).kind, 'readable' );
+	const older = { ...save, version: SAVE_VERSION - 1, sim: { ...save.sim, version: SAVE_VERSION - 1 } };
+	const why = {
+		version: [ older, { ...save, version: SAVE_VERSION + 1 }, { version: 3, villagers: [] } ],
+		generator: [ { ...save, world: { ...save.world, generator: WORLD_GENERATOR.version + 1 } }, { ...save, world: { ...save.world, generator: 0 } } ],
+		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, sim: null }, { ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } },
+			{ ...save, world: { ...save.world, seed: '' } }, { ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, generator: '1' } } ],
+	};
+	for ( const [ reason, saves ] of Object.entries( why ) ) for ( const bad of saves ) {
+
+		const label = String( typeof bad === 'string' ? bad : JSON.stringify( bad ) ).slice( 0, 60 );
+		assert.deepEqual( slot( bad ), { kind: 'unreadable', why: reason }, `${ reason }: ${ label }` );
+		assert.equal( readSave( typeof bad === 'string' ? bad : JSON.stringify( bad ) ), null, `refused: ${ label }` );
 
 	}
-	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; other versions refused` );
+	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; its world named and read only by that world's session; unreadable saves told apart (other versions of the save and of the generator, broken)` );
 
 }
 

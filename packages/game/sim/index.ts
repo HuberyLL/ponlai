@@ -11,4 +11,3 @@ export { GAME_SETTINGS } from '../GameSettings.ts';
 export { topFromTiles } from './grid.ts';
 export { LOCALES, detectLocale, type Locale } from '../ui/i18n/locales.ts';
 export { inspectSave, readSlot, resumesSave } from '../save.ts';
-export type { SlotState } from '../save.ts';

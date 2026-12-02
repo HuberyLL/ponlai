@@ -11,3 +11,7 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   `verify-world-chunks` (determinism, seams and locality), which `npm run check -- --full` runs.
   After a change to the world's generator, run `node tools/island/verify-world-chunks.mjs` before
   taking captures.
+- A world is named by its seed's text and size (`packages/island/world/WorldSeed.ts`), and a save
+  records the generator's version. A change to the generator's sources records their new hash in
+  `WORLD_GENERATOR.sources`, and raises `WORLD_GENERATOR.version` when it changes the world of
+  some name (`verify-world-seed`, which `npm run check` runs and which prints the hash).

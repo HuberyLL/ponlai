@@ -274,7 +274,8 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 
 ## The front end
 
-The screens around play, in their order: loading, the title, play, the pause menu, the settings.
+The screens around play, in their order: loading, the title, a new world, play, the pause menu,
+the settings.
 They follow the principles above: no frames, the mist shadow under text, choices as words in 缟
 with one 金 stroke under the chosen one and the others 苍, calligraphy for the name and the
 screens' headings only. Each choice is a key of the catalogue; the graphics options are data
@@ -286,21 +287,40 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
   in 苍 (天空, 岛屿, 草木, 研墨调色 for the shaders) and the exact percentage.
 - The progress is real: it moves when the load passes a stage, each stage at the share of a first
   load's time it ends at. Avoid a timer or a spinner: a slow stage reads as slow.
+- While the world is generated, the stroke follows the chunks built, and the line counts them
+  (岛屿浮出海面 and the chunks done of all). A new world takes ten-odd seconds there; a world
+  generated before loads from the cache at once.
 - The same screen covers a first load and the reload a setting asks for.
 
 ### Title
 
 - The name 蓬莱 upright (vertical writing) at the left third, large, over a soft 黛 mist; the
   choices beside it: 继续 (only when a save exists), 新游戏, 设置.
+- A save this version cannot read (another version of the game or of the world's generator, or
+  damaged) shows one line in 朱 under the choices saying so; it is never deleted unseen.
+- Behind it is the saved game's world when there is one, so 继续 needs no wait; else the default
+  world (seed 1, medium), the one loaded most often and so already in the cache.
 - Behind it the island lives: the sea moves, the camera turns slowly round the island, the time of
   day stands still.
 - Choosing to play sinks the title into the mist and surfaces the game's interface.
+
+### New world
+
+- 新游戏 opens it. The heading 新世界 and a long stroke, then two rows in the settings' form: 大小
+  (小, 中, 大, each with its land's area) and 种子, a field whose placeholder says that an empty
+  seed is random. At the foot the keys' hints, 创建 and 返回.
+- 创建 asks first when a save exists (one slot): the new world replaces it. The question's focus
+  starts on 取消, so a second Enter never overwrites the save. A seed and size that name the world
+  on screen start over without a reload; any other reloads the page into the loading screen.
+- Keys: ↑/↓ between the rows and the foot, ←/→ the size, Enter in the field creates, Esc goes back.
 
 ### Pause
 
 - Esc in play, when no part of the interface takes it (a selection, the build bar, the record),
   opens it. The world dims and stands still.
 - The heading 暂停 in calligraphy, then 继续, 设置, 返回标题. 返回标题 saves first. Esc resumes.
+- Low at the left, the world's seed in figures and its size, with 复制, which copies the seed (or
+  selects it where the clipboard is not allowed) and says so for two seconds.
 
 ### Settings
 

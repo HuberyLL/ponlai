@@ -46,10 +46,15 @@ Contents:
 
 ## The island
 
-- `seed` sets the world's seed (1 by default): a whole number, or any other text, which is hashed
-  to one (`packages/island/world/IslandShape.ts` `seedOf`). `size` sets the island's size: `small`,
-  `medium` (the default) or `large`, about 10,000, 20,000 or 40,000 m² of land. The seed and the size
-  are the generator's only inputs: the app generates the island they make
+- `seed` sets the world's seed: a whole number, or any other text, which is hashed to one
+  (`packages/island/world/WorldSeed.ts` `seedOf`: white space at both ends trimmed, full-width
+  forms read as ASCII, at most 64 characters). `size` sets the island's size: `small`, `medium` or
+  `large`, about 10,000, 20,000 or 40,000 m² of land. With neither, the page shows the saved game's
+  world when it resumes one, else seed 1 and medium (`app/WorldBoot.ts`); a blank seed is 1. The
+  create page names a new world the same way: it reloads the page with `seed`, `size` and `new`,
+  and the address drops them once the game is saved. A page whose address names another world than
+  the save's starts a new game there and keeps the save until `new` replaces it. The seed and the
+  size are the generator's only inputs: the app generates the island they make
   (`packages/island/world/Playability.ts` `generateIsland`) and its world in 16 m chunks, once, at
   load, and frames its views on it. Debug pages expose `window.__PONLAI__.land` for the tools to
   frame their views by: `seed`, `size`, `candidate` (the retry that passed the playability checks),
@@ -699,13 +704,17 @@ the island's or the game's.
 - `hour` sets the start hour (default 8).
 - `dayLength` sets the real seconds per game day at 1x (default 1440: 24 minutes).
 - `paused` starts the game paused; the scene runs again once the game does.
-- `load` resumes the game saved in this browser, on the island the page loaded.
-- `new` starts a new game, which replaces the save when it first saves.
+- `load` resumes the game saved in this browser, on the world the save names (the page generates
+  that world unless `seed` or `size` names another, which a save is never loaded on).
+- `new` starts a new game on the page's world, which replaces the save at once where the page keeps
+  it (`autosave`).
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a
   game left in its browser profile nor leaves one. `load` resumes the save whatever `autosave` says
-  (`packages/game/save.ts`).
+  (`packages/game/save.ts`). A save of another version of the save's shape or of the world's
+  generator is not read: the title says so, and the page keeps it under `ponlai.game.unread` when it
+  first saves over it.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings
