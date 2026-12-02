@@ -51,7 +51,7 @@ Linear diffuse albedo of the island's main surfaces.
 | The meadow's blades | about 0.08, the albedo of a sunlit leaf |
 | The cliff's stone | about 0.1, darker than real limestone (0.2 to 0.35) on purpose |
 | The soil between the blades and under the groves | about 0.09, a yellow-brown earth, with grain from a scanned ground |
-| The beach's dry sand | about 0.235 in green, red 0.266 and blue 0.18: a measured dry quartz sand (`packages/island/materials/BeachSand.ts` SAND_ALBEDO). Wet sand down to about 0.72 times as light, glossy where the swash has just run off |
+| The beach's dry sand | about 0.21 in green, red 0.27 and blue 0.13: a measured dry quartz dune sand (`packages/island/materials/BeachSand.ts` SAND_ALBEDO). Wet sand down to about 0.71 to 0.73 times as light, glossy where the swash has just run off |
 | A grass bank's open earth | about 0.1, a moist topsoil (measured soils run from about 0.05 dark and wet to 0.4 light and dry), its root mat darker; wet near the water, with pebbles at its foot |
 | The sea floor's clean sand, under the water | about 0.2 in green, a temperate mineral sand; the beach's sand turns into it within about a metre under the water |
 | The bamboo's culms | about 0.05 averaged over a grove, where most culms are old. A new culm: about 0.07, a warm olive, with red about three quarters of green. An old culm: about two thirds as light, and browner. A dull brown mottle about as dark as an old culm covers up to about a third of an old culm's base. Albedo varies 0.85 to 1.15 times from culm to culm |
