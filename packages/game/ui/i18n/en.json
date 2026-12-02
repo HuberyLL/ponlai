@@ -371,10 +371,10 @@
 			"invertZoom": {
 				"name": "Invert Zoom"
 			},
-			"dragButtons": {
-				"name": "Drag Buttons",
-				"standard": "Left Move · Right Rotate",
-				"swapped": "Left Rotate · Right Move"
+			"turnButton": {
+				"name": "Rotate View",
+				"middle": "Middle Mouse",
+				"right": "Right Mouse"
 			},
 			"scroll": {
 				"name": "Scroll Action",

@@ -370,10 +370,10 @@
 			"invertZoom": {
 				"name": "反转缩放"
 			},
-			"dragButtons": {
-				"name": "拖动按键",
-				"standard": "左键移动 · 右键旋转",
-				"swapped": "左键旋转 · 右键移动"
+			"turnButton": {
+				"name": "旋转视角",
+				"middle": "鼠标中键",
+				"right": "鼠标右键"
 			},
 			"scroll": {
 				"name": "滚动操作",

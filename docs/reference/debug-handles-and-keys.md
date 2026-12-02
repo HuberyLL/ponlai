@@ -61,20 +61,21 @@ follows the pose when the window's shape changes, and it glides to the new pose 
 
 The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 
-- A left drag grabs the ground. A right or middle drag, or a left drag with Option or Ctrl held,
+- A left or right drag grabs the ground. A middle drag, or a left drag with Option or Ctrl held,
   turns and tilts.
 - The wheel zooms toward the pointer. It zooms in from the island view's own distance to 70 m (or
   to the island view's distance, if that is farther), and never past it (`islandNearest` in
   `IslandStages.ts`; the review views keep 22 m).
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns and
   tilts.
-- W, A, S, D or the arrow keys pan, Q and E turn, T and G tilt (from straight down to 8 degrees
+- W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of
+  the screen, E right), T and G tilt (from straight down to 8 degrees
   above the horizon), + and - zoom, and Shift makes all of them faster.
 - R returns to the island view's pose.
 
 In the game these are the standard values. The settings menu changes the speeds, the directions, the
-drag's buttons, what the wheel does and the keys, and can turn on moving at the screen's edge
-(`app/PlayerControl.ts`).
+button that turns the view (the middle one, or the right one), what the wheel does and the keys, and
+can turn on moving at the screen's edge (`app/PlayerControl.ts`).
 
 The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
 pull it past that area, it moves on against a growing resistance (at most 10 m farther) and springs

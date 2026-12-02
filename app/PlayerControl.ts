@@ -31,7 +31,7 @@ export function applyPlayerSettings( render: RenderParts, island: IslandParts, g
 		controls.invertTurn = settings.on( 'invertTurn' );
 		controls.invertTilt = settings.on( 'invertTilt' );
 		controls.invertZoom = settings.on( 'invertZoom' );
-		controls.swapDrag = settings.choice( 'dragButtons' ) === 'swapped';
+		controls.turnButton = settings.choice( 'turnButton' ) as typeof controls.turnButton;
 		controls.scrollMode = settings.choice( 'scroll' ) as typeof controls.scrollMode;
 		controls.zoomToPointer = settings.on( 'zoomToPointer' );
 		controls.glides = settings.on( 'glide' );

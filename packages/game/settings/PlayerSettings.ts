@@ -70,7 +70,7 @@ export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	toggle( 'controls', 'mouse', 'invertTurn', 'off' ),
 	toggle( 'controls', 'mouse', 'invertTilt', 'off' ),
 	toggle( 'controls', 'mouse', 'invertZoom', 'off' ),
-	choice( 'controls', 'mouse', 'dragButtons', [ 'standard', 'swapped' ], 'standard' ),
+	choice( 'controls', 'mouse', 'turnButton', [ 'middle', 'right' ], 'middle' ),
 	choice( 'controls', 'mouse', 'scroll', [ 'auto', 'zoom', 'pan' ], 'auto' ),
 	toggle( 'controls', 'mouse', 'zoomToPointer', 'on' ),
 	toggle( 'controls', 'mouse', 'glide', 'on' ),
