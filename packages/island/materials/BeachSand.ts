@@ -7,19 +7,21 @@ import type * as THREE from 'three/webgpu';
 import { float, vec2, vec3, mix, smoothstep, max, abs, fract, sin, cos, pow, dot } from 'three/tsl';
 import { wetAlbedo } from '../../render/index.ts';
 import { UPWIND } from './Meadow.ts';
+import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The beaches' sand above and just under the water, for the island's ground (TerrainMaterial.ts).
 //
-// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. In the air
-// its dry colour is SAND_TONE of the floor's over the island's ratio of a grain's albedo under water
-// to its albedo dry (TerrainMaterial.ts SUBMERGED_ROCK, 0.94), balanced toward a dry quartz sand's
-// yellow (SAND_WARM, its luminance kept): about 0.12 in green, under real sands (0.15 to 0.3), as
-// the stone is kept darker than real stone. The exposure is set for the meadow, whose ground is
-// about 0.09: the floor's sand itself in the air (about 0.21) met the tone curve's shoulder in the
-// noon sun and drew the beach as one flat blue-white sheet (a display value of 0.65 linear, its
-// warmth gone), and the floor's grey balance read blue under the clear sky. Under the water it turns into the floor's own colour over
-// SAND_DEEP (m under the sea), so the shallows run on into the floor without a seam, the water over
-// them hiding the change. Over that, by the height above the sea:
+// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. Dry, its
+// albedo is a measured dry quartz sand's, SAND_ALBEDO: the field reflectance of the yellow aeolian
+// sand of Qatar's south-east coast, mainly quartz with calcite, in Landsat TM's blue, green and red
+// bands, 18, 23.5 and 26.6 % (A. Sadiq and F. Howari, "Remote sensing and spectral characteristics
+// of desert sand from Qatar Peninsula, Arabian/Persian Gulf", Remote Sensing 1(4), 2009, Table 5).
+// It is the floor's clean sand times a gain per channel that brings the clean sand's mean
+// (FLOOR_ALBEDO) to it, so the sand keeps the floor's variation. In the air under the water's edge
+// it is the dry sand times the island's ratio of a grain's albedo under water to its albedo dry
+// (SAND_DRY; TerrainMaterial.ts SUBMERGED_ROCK, 0.94), within a tenth of the floor's own sand; it
+// turns into the floor's over SAND_DEEP (m under the sea), so the shallows run on into the floor
+// without a seam, the water over them hiding the change. Over that, by the height above the sea:
 // - the swash (render's ocean/Surf.ts `swash`, read through the shore's waves): the sheet of each
 //   wave's uprush and backwash, the sand it leaves wet, glossy as it has just drained (`rough`:
 //   0.42 to 0.16 under the film, as tidewater's beach) and darker as long as the water stays in it,
@@ -58,22 +60,14 @@ export interface Swash {
 	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F };
 }
 
-/** The beach's dry sand against the floor's sand (see the header), and the depth (m) by which it
- * is the floor's under the water. */
-export const SAND_TONE = 0.55, SAND_DEEP = 1.2;
+/** The depth (m) by which the beach's sand is the floor's under the water. */
+export const SAND_DEEP = 1.2;
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
-// The dry sand's colour balance against the floor's sand (R/G 1.18, B/G 0.80, a grey sand under the
-// water's blue): a yellow sand's R/G 1.4 and B/G 0.5, its luminance kept. At a dry quartz sand's
-// 1.22 and 0.55 the noon frame still drew it grey green (Oklab hue 135 degrees, chroma 0.02), as the
-// meadow's soil needed its own push (TerrainMaterial.ts GROUND_OCHRE).
-const SAND_WARM = ( () => {
-
-	const c = [ 1.4 / 1.18, 1, 0.5 / 0.8 ];
-	const y = 0.2126 * c[ 0 ] + 0.7152 * c[ 1 ] + 0.0722 * c[ 2 ];
-	return c.map( ( v ) => v / y ) as [ number, number, number ];
-
-} )();
+/** The dry sand's mean albedo (linear red, green, blue; see the header). */
+export const SAND_ALBEDO = [ 0.266, 0.235, 0.18 ] as const;
+// the gain per channel from the floor's clean sand's mean to the dry sand's
+const SAND_GAIN = SAND_ALBEDO.map( ( v, i ) => v / ( FLOOR_ALBEDO.sand[ i ] * FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain ) ) as [ number, number, number ];
 const SAND = {
 	// the damp sand's reach above the water (m), its patches' weight from little to most
 	damp: [ 1.0, 0.35 ], dampWeight: [ 0.35, 0.75 ],
@@ -117,8 +111,8 @@ export interface SandInput {
 export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, foamShade, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
-	const air = clean.mul( vec3( ...SAND_WARM ) ).mul( SAND_TONE ).toVar();
-	const dry = air.mul( SAND_DRY ).toVar();
+	const dry = clean.mul( vec3( ...SAND_GAIN ) ).toVar();
+	const air = dry.div( SAND_DRY ).toVar();
 
 	// the wrack line: dried weed in patches along the top of the berm
 	const W = SAND.wrack;
