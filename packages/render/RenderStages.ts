@@ -83,6 +83,7 @@ import type { ExtraPass, SceneLatents } from './post/ExtraPass.ts';
 import type { AmbientLattice } from './lighting/ProbeFormat.ts';
 import type { SubmergedSubset } from './lighting/CasterFormat.ts';
 import type { Bounds, ShoreField } from './RenderTypes.ts';
+import type { SurfCoast } from './ocean/ShoreWaveField.ts';
 import type { FrameProfiler } from './debug/FrameProfiler.ts';
 import { motionUniforms, MOTION_CLASS, motionCheck } from './post/Motion.ts';
 import { SceneHistory } from './post/SceneHistory.ts';
@@ -872,13 +873,14 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 }
 
 /** What the island's fields build first: the ground's bounce and the shore's waves. */
-export function createBounceAndShore( render: RenderParts, { fields, bounceGround, shoreData }: { fields: SceneFields; bounceGround: BounceGround; shoreData: ShoreField } ) {
+// `coast`: the beaches and the floor's heights the shore's surf reads (ocean/ShoreWaves.ts); none, no surf
+export function createBounceAndShore( render: RenderParts, { fields, bounceGround, shoreData, coast }: { fields: SceneFields; bounceGround: BounceGround; shoreData: ShoreField; coast?: SurfCoast } ) {
 
 	const { renderer, sky, sunShadow, fft, waveMaps } = render;
 	// the sunlight the ground bounces up (lighting/GroundBounce.ts), which every lit material adds: so
 	// installed before any of them builds; its map shares the wave maps' target
 	render.groundBounce = installGroundBounce( new GroundBounce( { renderer, shared, sunShadow, fields, ground: bounceGround, target: waveMaps.target, layer: waveMaps.bounceLayer, cloud: ( position ) => sky.keyDirectVisibility( position ) } ) );
-	render.shoreWaves = new ShoreWaves( renderer, shoreData, shared, fields.shore, fft, fields.floor );
+	render.shoreWaves = new ShoreWaves( renderer, shoreData, shared, fields.shore, fft, fields.floor, coast );
 
 }
 

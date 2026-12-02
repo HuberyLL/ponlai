@@ -7,16 +7,19 @@
 // FFT of three cascades for the caustics, a small ambient lattice and the environment's harmonics
 // over an empty sky (as the ambient-materials entry builds them), one directional light and no
 // environment: the counts are each material's own plus the volume's, not the page's shadow maps,
-// environment or ground bounce.
+// environment or ground bounce. The beaches' swash reads 1x1 float stand-ins for the shore's surf
+// and boundary fields per vertex, then Surf.ts `swash`, as ShoreWaves.ts `swashCoast` and
+// `swashAt` do.
 
 import * as THREE from 'three/webgpu';
-import { float, texture } from 'three/tsl';
+import { float, length, max, texture, uniform, vec4 } from 'three/tsl';
 import { AmbientVolume } from '../../../packages/render/lighting/AmbientVolume.ts';
 import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { installAmbientVolume, installEnvironmentHarmonics } from '../../../packages/render/lighting/AmbientSample.ts';
 import { AmbientRelight, AmbientSky } from '../../../packages/render/lighting/AmbientRelight.ts';
 import { WaveMaps } from '../../../packages/render/ocean/WaveMaps.ts';
 import { makeTerrainMaterial } from '../../../packages/island/materials/TerrainMaterial.ts';
+import { swash } from '../../../packages/render/ocean/Surf.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
@@ -58,6 +61,30 @@ export default async function ( { renderer } ) {
 
 	};
 	const shore = field( 'shore-distance' ), rim = field( 'rim-root-bed' );
+	const floatField = ( name ) => {
+
+		const t = new THREE.DataTexture( new Float32Array( 4 ), 1, 1, THREE.RGBAFormat, THREE.FloatType );
+		t.name = name;
+		t.minFilter = t.magFilter = THREE.LinearFilter;
+		return texture( t );
+
+	};
+	const surf = floatField( 'surfField' ), boundary = floatField( 'shoreWaveBoundary' );
+	const clock = { amplitude: uniform( 0.3 ), period: uniform( 9 ), time: shared.time };
+	const swashAt = {
+		coast: ( p ) => {
+
+			const f = surf.sample( p.xz ).level( float( 0 ) ).toVar(), b = boundary.sample( p.xz ).level( float( 0 ) ).toVar();
+			return vec4( f.x, f.w.mul( length( f.yz ) ), p.xz.sub( b.ba.div( max( length( b.ba ), 1e-5 ) ).mul( b.r ) ) );
+
+		},
+		at: ( coast, p, slope ) => {
+
+			const s = swash( { h: p.y.sub( shared.waterLevel ), slope, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, clock } );
+			return vec4( s.sheet, s.film, s.wet, s.foam );
+
+		},
+	};
 
 	const scene = new THREE.Scene();
 	const light = new THREE.DirectionalLight( 0xffffff, 1 );
@@ -75,7 +102,7 @@ export default async function ( { renderer } ) {
 	};
 	const draw = ( material ) => ( { material, object: new THREE.Mesh( box(), material ), scene, camera } );
 	return [
-		[ 'cliff', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { topY: 3.1, rimGround: rim, rimGroundXform: new THREE.Vector4( 0, 0, 1, 1 ) } ) ) ],
+		[ 'cliff', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { topY: 3.1, rimGround: rim, rimGroundXform: new THREE.Vector4( 0, 0, 1, 1 ), swash: swashAt } ) ) ],
 		[ 'stones', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { vegetation: false } ) ) ],
 		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore ) ) ],
 	];

@@ -10,6 +10,7 @@ Contents:
 - [The weathers](#the-weathers)
 - [The sea](#the-sea)
 - [The foam at the rock](#the-foam-at-the-rock)
+- [The surf on the beaches](#the-surf-on-the-beaches)
 - [The water](#the-water)
 - [The sun](#the-sun)
 - [Atmosphere and fog](#atmosphere-and-fog)
@@ -51,6 +52,23 @@ Contents:
   water thrown up the rock, foam that jumps or flashes, rocks that stay white while their neighbours
   stay bare, and wide fields of foam, which belong to a surf day.
 - The lee side lies in the island's wave shadow. It is nearly smooth and has no foam.
+
+## The surf on the beaches
+
+- The rock's foam and the beaches' surf are one system along the coast: each stretch takes the
+  rock's behaviour or the beach's by the coast's kind there, and they blend where a beach meets a
+  cliff.
+- On a beach the swell's waves grow as the water shoals, steepen and break a few metres out, and
+  run in as a low bore of white water that leaves foam fading behind it. The waves come in sets,
+  differ from wave to wave and along each crest, and break first over the bars and later in the
+  channels between them, so a set peels along the beach rather than closing out at once.
+- The bore runs up the sand as a thin sheet with a lobed edge and a line of foam riding it, slows
+  to its highest reach and drains back. The sand it covered stays glossy for a few seconds and dark
+  for longer, and a faint line of foam marks each wave's reach before it fades.
+- The surf's size follows the swell and the wind's sea state, and each beach's facing and shelter:
+  a beach that faces the swell has the biggest surf; a leeward beach only laps, a few centimetres
+  up the sand.
+- The sand has no wet band of its own at the water: its wet edge is the swash's.
 
 ## The water
 
