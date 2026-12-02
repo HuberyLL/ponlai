@@ -198,14 +198,15 @@ export class Breakers {
 
 	}
 
-	// The cascades' displacement at an undisplaced xz, damped as the water's vertices damp it
-	// (Water.ts), and a step of the clock ago when `back`. Not the water's level of detail: its
-	// vertices let the finest cascade go from 60 m off the eye and every wave from 600 m, and a
-	// crest read so moved with the camera, the spray's landings and the foam they leave with it
-	// (rule 4: a paused page turned to another view kept the old view's foam). Beyond 60 m the lip's
-	// root so stands off the water by the finest cascade's displacement, a few centimetres, about a
-	// pixel there.
-	private waves( p: V2, back: boolean ): V3 {
+	/** The cascades' displacement at an undisplaced xz, damped as the water's vertices damp it
+	 * (Water.ts), and a step of the clock ago when `back`. For the crests and the spray's landings
+	 * (BreakerSpray.ts). */
+	// Not the water's level of detail: its vertices let the finest cascade go from 60 m off the eye
+	// and every wave from 600 m, and a crest read so moved with the camera, the spray's landings and
+	// the foam they leave with it (rule 4: a paused page turned to another view kept the old view's
+	// foam). Beyond 60 m the lip's root so stands off the water by the finest cascade's
+	// displacement, a few centimetres, about a pixel there.
+	waves( p: V2, back: boolean ): V3 {
 
 		const { fft, shared, shore, seabedHeight, shoreWaves } = this.inputs;
 		const weights = waveDamping( { fft, shared, shore, seabedHeight, shoreWaves }, p ).weights.toVar();

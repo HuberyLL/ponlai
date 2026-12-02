@@ -58,8 +58,12 @@ type V3 = THREE.Node<'vec3'>;
 // gravity and wander: its path takes MIST_STEPS equal steps over its age, each exact for the time
 // constant at its middle, so it is still a smooth function of the age and nothing else. Drops,
 // ligaments and sheets die where they first fall into the water or onto the sand, tested at fixed
-// ages (`LAND`) against the surf as it stood then (ShoreWaves.ts `surfHeightAt`) and the floor: a
-// fixed set of ages, so whether a particle has landed does not depend on the frames drawn. Mist
+// ages (`LAND`) against the water and the floor: the surf as it stood then (ShoreWaves.ts
+// `surfHeightAt`). A fixed set of ages, so whether a particle has landed does not depend on the
+// frames drawn. tidewater tests its particles against the sea's full height: the cascades' short
+// waves are added only to a test at the particle's current age (the frame's waves, as the
+// crest's), which hides it below them; at the earlier ages they would be this frame's waves, not
+// those of the age tested, and a landing would come and go as they move. Mist
 // skims over the surface as it stands now. Sheets and mist grow as they dilute, e^( grow age ),
 // the limit of tidewater's step-by-step growth.
 //
@@ -542,6 +546,17 @@ export class BreakerSpray {
 										const drops = select( dense, float( KIND.deposit[ SPRAY_KIND.SPRAY ] ), select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.deposit[ SPRAY_KIND.LIGAMENT ] ), float( KIND.deposit[ SPRAY_KIND.DROPLET ] ) ) );
 										const amount = drops.mul( exp( since.div( - SPRAY_DEPOSIT.life ) ) ).mul( SPRAY_DEPOSIT.scale ).add( 0.5 );
 										shoreWaves.depositAt( landP.xz, uint( amount ) );
+
+									} );
+									// At its current age it is tested against the cascades' short waves too (the frame's, as
+									// the crest's): only there, since they are this frame's and an earlier age tested against
+									// them would land or not as the waves move now. Below them it is not drawn; its foam is
+									// left where a fixed age finds it landed.
+									If( alive.and( landed.equal( 0 ) ), () => {
+
+										const at = path( age );
+										const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, clock.time ) ).add( this.breakers.waves( at.p.xz, false ).y );
+										alive.assign( at.p.y.greaterThanEqual( bound ).or( at.v.y.greaterThanEqual( 0 ) ).or( at.p.y.greaterThanEqual( water ) ) );
 
 									} );
 
