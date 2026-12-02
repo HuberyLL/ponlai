@@ -86,7 +86,6 @@ export interface IslandParts {
 	initialCameraFov: number;
 	orbitMaxPolar: number;
 	orbitMinDistance: number;
-	islandNearest: number;
 	freeControls: FreeCameraControls;
 	trample: Trample;
 	characterShadow: CharacterShadow;
@@ -197,16 +196,14 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	// the nearest: IslandFraming.ts)
 	const islandTurn = new IslandTurn( renderer.domElement );
 	island.islandTurn = islandTurn;
-	// (the island view never zooms in past its framing, held or by hand: `islandNearest`)
+	// (the held island view keeps its framing's distance; by hand the controls zoom it, from
+	// `orbitMinDistance` to the farthest zoom: CameraViews.ts)
 	islandTurn.wheelZoom = 0;
 	island.islandTurned = 0; island.islandZoom = 0;
 	island.initialCameraFov = camera.fov;
 	island.orbitMaxPolar = controls.maxPolarAngle;
 	const orbitMinDistance = controls.minDistance;
 	island.orbitMinDistance = orbitMinDistance;
-	// the island view's nearest zoom: its pose's own distance (frameLand, poseIslandView), so the
-	// hand zooms out from the framing but never in past it; the review views keep `orbitMinDistance`
-	island.islandNearest = orbitMinDistance;
 	// The island view starts where it frames the land alone (without its ring of shallows) from its own
 	// heading, looking 50 degrees down (`polar` 40): the whole island in view with a margin of sea, the
 	// ground read as a map while the cliff's depth still shows (IslandFraming.ts `landFitDistance`).

@@ -35,7 +35,8 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   every side, the nearest, so the whole island always stays in view. The zoom is kept as a share
 //   of that range (on the log of the distance), so it holds through a turn, a growth step and a
 //   resize; the key R returns to the query's heading and the farthest zoom. The app sets
-//   `wheelZoom` to 0: the island view never zooms in past its framing (IslandStages.ts `islandNearest`).
+//   `wheelZoom` to 0: the held island view keeps its framing's distance, and only the hand's
+//   controls zoom it (IslandStages.ts).
 
 /** The share of the half frame kept free round the framed island. */
 export const FRAME_MARGIN = 0.04;

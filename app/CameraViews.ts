@@ -90,7 +90,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		initialCameraPosition.copy( camera.position );
 		initialCameraQuaternion.copy( camera.quaternion );
 		initialCameraTarget.copy( controls.target );
-		controls.minDistance = island.islandNearest = camera.position.distanceTo( controls.target );
+		controls.minDistance = orbitMinDistance;
 
 	}
 
@@ -114,7 +114,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		initialCameraQuaternion.copy( probe.quaternion );
 		initialCameraTarget.copy( orbit.target );
 		controls.maxDistance = orbit.maxDistance;
-		island.islandNearest = probe.position.distanceTo( orbit.target );
 		applyOrbitLimit();
 
 	}
@@ -162,7 +161,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		// cannot swing the camera round below its target and under the sea.
 		const sky = reviewView.camera === 'sky';
 		controls.maxPolarAngle = sky ? Math.PI : orbitMaxPolar;
-		controls.minDistance = sky ? 0.01 : reviewView.camera === 'island' ? island.islandNearest : orbitMinDistance;
+		controls.minDistance = sky ? 0.01 : orbitMinDistance;
 		controls.enableZoom = controls.enablePan = ! sky;
 		// only the island view widens: the review views and the free flight keep their own fov
 		controls.widenFov = fovWidening.on && controls.enabled && reviewView.camera === 'island';

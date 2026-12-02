@@ -63,9 +63,8 @@ The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 
 - A left or right drag grabs the ground. A middle drag, or a left drag with Option or Ctrl held,
   turns and tilts.
-- The wheel zooms toward the pointer. It zooms in from the island view's own distance to 70 m (or
-  to the island view's distance, if that is farther), and never past it (`islandNearest` in
-  `IslandStages.ts`; the review views keep 22 m).
+- The wheel zooms toward the pointer, in to 22 m and out to 70 m, or to the island view's own
+  distance where that is farther (`app/CameraViews.ts`).
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns and
   tilts.
 - W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of
