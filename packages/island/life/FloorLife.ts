@@ -29,10 +29,10 @@ import { makeFloorMaterial, eelgrassPaint, kelpPaint, coralPaint, softCoralPaint
 // of the scene clock (FloorMaterial.ts), so the test mode needs nothing of it
 // (docs/reference/test-mode.md).
 //
-// Drawn as one instanced mesh per kind, its buffers of a fixed capacity for the page's life, in the
-// world's group, so the refracted sun's map shades it
-// (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It casts no
-// shadow and is never culled (one mesh spans the island's waters).
+// Drawn as one instanced mesh per kind, its buffers sized to the kind's sites (the world is
+// generated once, at load, so they never grow), in the world's group, so the refracted sun's map
+// shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It
+// casts no shadow and is never culled (one mesh spans the island's waters).
 
 type Range = readonly [ number, number ];
 
@@ -43,7 +43,6 @@ interface FloorKind {
 	palette: FS.FloorPalette; paint: FloorPainter; geometry: () => THREE.BufferGeometry;
 	// a ribbon's full width at scale 1 (m), for the far widening; double-sided ribbons
 	thin?: number; doubleSided?: boolean;
-	capacity: number;
 	// the length (m) over which a part bends with the water (FloorMaterial.ts)
 	stiffness: number;
 	scale: Range;
@@ -66,41 +65,41 @@ function kinds(): FloorKind[] {
 	return [
 		{
 			name: 'eelgrass', palette: FS.EELGRASS, paint: eelgrassPaint( FS.EELGRASS.rough ), geometry: G.eelgrassGeometry,
-			thin: 0.0115, doubleSided: true, capacity: 26000, stiffness: 0.12, scale: [ 0.4, 1.1 ], radius: 0.15,
+			thin: 0.0115, doubleSided: true, stiffness: 0.12, scale: [ 0.4, 1.1 ], radius: 0.15,
 		},
 		{
 			name: 'kelp', palette: FS.KELP, paint: kelpPaint( FS.KELP.rough ), geometry: G.kelpGeometry,
-			doubleSided: true, capacity: 700, stiffness: 0.35, scale: [ 0.8, 1.35 ], radius: 0.22,
+			doubleSided: true, stiffness: 0.35, scale: [ 0.8, 1.35 ], radius: 0.22,
 			depth: [ 1.4, 8 ], slope: [ 0.55, 1 ], weight: 1.6, upright: 0.6,
 		},
 		{
 			name: 'table coral', palette: FS.TABLE_CORAL, paint: coralPaint( FS.TABLE_CORAL.rough, 90, 0.82 ), geometry: G.tableCoralGeometry,
-			capacity: 260, stiffness: 1e3, scale: [ 0.5, 1.5 ], radius: 0.45,
+			stiffness: 1e3, scale: [ 0.5, 1.5 ], radius: 0.45,
 			depth: [ 2, 9 ], slope: [ 0.7, 1 ], weight: 0.8, upright: 0.85,
 		},
 		{
 			name: 'branching coral', palette: FS.BRANCHING_CORAL, paint: coralPaint( FS.BRANCHING_CORAL.rough, 140, 0.7 ), geometry: G.branchingCoralGeometry,
-			capacity: 500, stiffness: 1e3, scale: [ 0.7, 1.7 ], radius: 0.16,
+			stiffness: 1e3, scale: [ 0.7, 1.7 ], radius: 0.16,
 			depth: [ 1.8, 10 ], slope: [ 0.45, 1 ], weight: 1, upright: 0.75,
 		},
 		{
 			name: 'massive coral', palette: FS.MASSIVE_CORAL, paint: coralPaint( FS.MASSIVE_CORAL.rough, 60, 0.95 ), geometry: G.massiveCoralGeometry,
-			capacity: 260, stiffness: 1e3, scale: [ 0.3, 0.9 ], radius: 0.5,
+			stiffness: 1e3, scale: [ 0.3, 0.9 ], radius: 0.5,
 			depth: [ 3, 13 ], slope: [ 0.35, 1 ], weight: 0.55, upright: 0.4,
 		},
 		{
 			name: 'soft coral', palette: FS.SOFT_CORAL, paint: softCoralPaint( FS.SOFT_CORAL.rough ), geometry: G.softCoralGeometry,
-			capacity: 400, stiffness: 0.6, scale: [ 0.7, 1.4 ], radius: 0.13,
+			stiffness: 0.6, scale: [ 0.7, 1.4 ], radius: 0.13,
 			depth: [ 4, 15 ], slope: [ 0.1, 0.85 ], weight: 0.9, upright: 0.55,
 		},
 		{
 			name: 'sea fan', palette: FS.SEA_FAN, paint: seaFanPaint( FS.SEA_FAN.rough ), geometry: G.seaFanGeometry,
-			capacity: 260, stiffness: 1.2, scale: [ 0.6, 1.4 ], radius: 0.2,
+			stiffness: 1.2, scale: [ 0.6, 1.4 ], radius: 0.2,
 			depth: [ 5, 16 ], slope: [ 0.1, 0.8 ], weight: 0.8, upright: 0.7, acrossSwell: true,
 		},
 		{
 			name: 'urchins', palette: FS.URCHIN, paint: urchinPaint( FS.URCHIN.rough ), geometry: G.urchinGeometry,
-			capacity: 600, stiffness: 1e3, scale: [ 0.8, 1.2 ], radius: 0.11,
+			stiffness: 1e3, scale: [ 0.8, 1.2 ], radius: 0.11,
 		},
 	];
 
@@ -126,14 +125,15 @@ export class FloorLife {
 		this.fft = fft;
 		this.kinds = kinds();
 		this.attrs = [];
-		this.meshes = this.kinds.map( ( K ) => {
+		const sites = this.layout( new SeaHabitat( data ) );
+		this.meshes = this.kinds.map( ( K, i ) => {
 
 			const material = makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, shared, waveMaps, swell: this.swell } );
 			const base = K.geometry();
 			const geometry = new THREE.InstancedBufferGeometry();
 			geometry.index = base.index;
 			for ( const a of [ 'position', 'normal', 'aData', 'aSide' ] ) geometry.setAttribute( a, base.getAttribute( a ) );
-			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( K.capacity * 4 ), 4 );
+			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( Math.max( sites[ i ].length, 1 ) * 4 ), 4 );
 			const attrs = { iPlace: attr(), iTurn: attr(), iVary: attr() };
 			for ( const [ a, b ] of Object.entries( attrs ) ) geometry.setAttribute( a, b );
 			geometry.instanceCount = 0;
@@ -149,7 +149,7 @@ export class FloorLife {
 			return mesh;
 
 		} );
-		this.layout( new SeaHabitat( data ) );
+		this.kinds.forEach( ( _K, i ) => this.write( i, sites[ i ] ) );
 
 	}
 
@@ -176,12 +176,12 @@ export class FloorLife {
 
 	// ------------------------------------------------------------------ the layout
 
-	private layout( H: SeaHabitat ): void {
+	private layout( H: SeaHabitat ): Site[][] {
 
 		const sites: Site[][] = this.kinds.map( () => [] );
 		this.meadow( H, sites[ 0 ] );
 		this.reef( H, sites );
-		this.kinds.forEach( ( _K, i ) => this.write( i, sites[ i ] ) );
+		return sites;
 
 	}
 
@@ -277,7 +277,7 @@ export class FloorLife {
 
 	private write( i: number, sites: Site[] ): void {
 
-		const K = this.kinds[ i ], A = this.attrs[ i ], n = Math.min( sites.length, K.capacity );
+		const K = this.kinds[ i ], A = this.attrs[ i ], n = sites.length;
 		const place = A.iPlace.array as Float32Array, turn = A.iTurn.array as Float32Array, vary = A.iVary.array as Float32Array;
 		const yAxis = new THREE.Vector3( 0, 1, 0 );
 		for ( let k = 0; k < n; k ++ ) {
