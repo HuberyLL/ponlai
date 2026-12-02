@@ -6,12 +6,12 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, Loop, float, uint, vec3, vec4, instancedArray, instanceIndex, uniform, clamp, cos, dot, exp,
+	Fn, If, Loop, float, uint, vec3, vec4, instancedArray, instanceIndex, storage, uniform, clamp, cos, dot, exp,
 	floor, length, max, min, mix, normalize, pow, select, sin, smoothstep, sqrt,
 } from 'three/tsl';
 import { breaking, waveAmplitude, wobble, type SurfClock } from './Surf.ts';
 import { SURF_REACH } from './ShoreWaves.ts';
-import { KIND, SPRAY_KIND, hashU, sprayMesh, type SprayLight } from './Spray.ts';
+import { KIND, SPRAY_KIND, hashU, sprayMesh, type SprayLight, type SprayShadow } from './Spray.ts';
 import { TRACK, TRANSECT, type Breakers } from './Breakers.ts';
 
 type F = THREE.Node<'float'>;
@@ -49,13 +49,26 @@ type V3 = THREE.Node<'vec3'>;
 // tidewater's, from the breaker's state there (Surf.ts `breaking`). The cascades hold no past: the
 // crest's short waves are the frame's, so an airborne particle sways a little with them.
 //
-// A particle's path is the exact solution of tidewater's motion (Spray.ts `KIND`: drag toward the
-// wind with a time constant, gravity), with the gust taken where and when it is born rather than
-// along the way. A drop or ligament dies where it first falls into the water or onto the sand,
-// tested at fixed ages (`LAND`) against the surf as it stood then (ShoreWaves.ts `surfHeightAt`)
-// and the floor: a fixed set of ages, so whether a particle has landed does not depend on the frames
-// drawn. The spray is drawn as the storm's is (Spray.ts `sprayMesh`), fading out with the camera's
-// distance, so the particles exist along every beach and only their drawing depends on the eye.
+// The groups are tidewater's three families: drops and ligaments (ballistic), dense spray (torn
+// sheets of drops, the white of the splash-up) and mist. A drop's, ligament's or sheet's path is
+// the exact solution of tidewater's motion (Spray.ts `KIND`: drag toward the air with a time
+// constant, gravity, and for the sheets a turbulent wander in sines of the age), with the gust taken
+// where and when it is born rather than along the way. Mist's drag slackens with its age (it first
+// keeps moving with the air the wave pushes ahead of it), which has no closed form with its
+// gravity and wander: its path takes MIST_STEPS equal steps over its age, each exact for the time
+// constant at its middle, so it is still a smooth function of the age and nothing else. Drops,
+// ligaments and sheets die where they first fall into the water or onto the sand, tested at fixed
+// ages (`LAND`) against the surf as it stood then (ShoreWaves.ts `surfHeightAt`) and the floor: a
+// fixed set of ages, so whether a particle has landed does not depend on the frames drawn. Mist
+// skims over the surface as it stands now. Sheets and mist grow as they dilute, e^( grow age ),
+// the limit of tidewater's step-by-step growth.
+//
+// The spray is drawn as the storm's is (Spray.ts `sprayMesh`), fading out with the camera's
+// distance, so the particles exist along every beach and only their drawing depends on the eye. Its
+// sun is shaded by the wave that threw it (`waveShadow`, tidewater's: a beach view into the sun
+// sees the spray below the crest line in the wave's shadow), the crest named by the particle's seed.
+// SPRAY_CAPACITY scales every group's slots: the load-time cost of the spray (a quality setting's
+// handle), which caps a large breaker's count lower and leaves a small one's alone.
 //
 // A wave's spray ends when the next wave of its parity begins to plunge (two periods on); spray that
 // would live longer than that is cut.
@@ -78,6 +91,7 @@ export const SPRAY_STAGE = { begin: 0.5, fall: 0.02 } as const;
  * 0.6) at an energy of 1, the energy it scales with (E = Hc^1.7 of the crest's height, Eb of the
  * bore's, or Hc itself), `slots` per station and slot (the capacity), and `life` (s). */
 const GROUPS = [
+	// drops and ligaments, ballistic (the groups before DENSE)
 	{ name: 'lip drops', stage: STAGE.lipShed, weight: 'lipShed', rate: 9, energy: 'E', slots: 6, life: 2.5 },
 	{ name: 'lip ligaments', stage: STAGE.lipShed, weight: 'lipShed', rate: 5, energy: 'E', slots: 4, life: 2.5 },
 	{ name: 'splash-up drops', stage: STAGE.impact, weight: 'impact', rate: 240, energy: 'E', slots: 32, life: 2.5 },
@@ -85,11 +99,28 @@ const GROUPS = [
 	{ name: 'roller drops', stage: STAGE.roller, weight: 'roller', rate: 45, energy: 'Eb', slots: 16, life: 2.5 },
 	{ name: 'clash drops', stage: STAGE.roller, weight: 'clash', rate: 40, energy: 'Eb', slots: 8, life: 2.5 },
 	{ name: 'spindrift', stage: STAGE.drift, weight: 'drift', rate: 24, energy: 'Hc', slots: 8, life: 2.5 },
+	// dense spray, torn sheets of drops: the white of the splash-up (from DENSE)
+	{ name: 'splash-up sheets', stage: STAGE.impact, weight: 'impact', rate: 110, energy: 'E', slots: 16, life: 1.5 },
+	{ name: 'barrel spit', stage: STAGE.spit, weight: 'spit', rate: 10, energy: 'E', slots: 4, life: 0.9 },
+	{ name: 'roller sheets', stage: STAGE.roller, weight: 'roller', rate: 0.6, energy: 'Eb', slots: 2, life: 0.8 },
+	{ name: 'clash sheets', stage: STAGE.roller, weight: 'clash', rate: 2, energy: 'Eb', slots: 2, life: 0.8 },
+	// mist, fine spray that drifts off with the air (from MIST)
+	{ name: 'lip mist', stage: STAGE.lipShed, weight: 'lipShed', rate: 1.6, energy: 'E', slots: 2, life: 1.5 },
+	{ name: 'splash-up mist', stage: STAGE.haze, weight: 'hazeSpit', rate: 1, energy: 'E', slots: 4, life: 4 },
+	{ name: 'roller mist', stage: STAGE.roller, weight: 'roller', rate: 4.5, energy: 'Eb', slots: 4, life: 4.2 },
 ] as const;
-const PER = GROUPS.reduce( ( sum, g ) => sum + g.slots, 0 );
-const FIRST = GROUPS.map( ( _, k ) => GROUPS.slice( 0, k ).reduce( ( sum, g ) => sum + g.slots, 0 ) );
-/** The landing test's ages (s): the first, the step between them and their count (to the longest life). */
-const LAND = { first: 0.05, step: 0.1, count: Math.ceil( ( Math.max( ...GROUPS.map( ( g ) => g.life ) ) - 0.05 ) / 0.1 ) + 1 } as const;
+const DENSE = 7, MIST = 11;
+/** The spray's capacity, as a factor of each group's slots (at least one each): fewer slots cap the
+ * count of a breaker's particles lower, never the rate of the small ones. */
+export const SPRAY_CAPACITY = 1;
+const SLOTS = GROUPS.map( ( g ) => Math.max( 1, Math.round( g.slots * SPRAY_CAPACITY ) ) );
+const PER = SLOTS.reduce( ( sum, n ) => sum + n, 0 );
+const FIRST = SLOTS.map( ( _, k ) => SLOTS.slice( 0, k ).reduce( ( sum, n ) => sum + n, 0 ) );
+/** The landing test's ages (s): the first, the step between them and their count (to the longest life
+ * of the kinds that die in the water: drops, ligaments and dense spray). */
+const LAND = { first: 0.05, step: 0.1, count: Math.ceil( ( Math.max( ...GROUPS.slice( 0, MIST ).map( ( g ) => g.life ) ) - 0.05 ) / 0.1 ) + 1 } as const;
+/** Mist's path: the steps over its age (each exact for the drag over it). */
+const MIST_STEPS = 8;
 const GRAVITY = 9.81;
 
 // a per-group constant, by the group's index g
@@ -134,7 +165,7 @@ export class BreakerSpray {
 		this.vel = instancedArray( N, 'vec4' ).setName( 'breakerSprayVel' );
 		this.info = instancedArray( N, 'vec4' ).setName( 'breakerSprayInfo' );
 		this.kernels = [ this.transectKernel(), this.wavesKernel(), this.sprayKernel() ];
-		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray' );
+		this.mesh = sprayMesh( { pos: this.pos, vel: this.vel, info: this.info, count: N }, this.look, light, 'breakerSpray', this.waveShadow( light.sunDir ) );
 
 	}
 
@@ -335,7 +366,7 @@ export class BreakerSpray {
 				for ( let k = 1; k < GROUPS.length; k ++ ) g = g.add( select( local.greaterThanEqual( uint( FIRST[ k ] ) ), uint( 1 ), uint( 0 ) ) );
 				g = g.toVar();
 				const j = float( local ).sub( pick( g, FIRST ) );
-				const slots = pick( g, GROUPS.map( ( x ) => x.slots ) );
+				const slots = pick( g, SLOTS );
 				const life = pick( g, GROUPS.map( ( x ) => x.life ) ).toVar();
 				const w0 = this.waves.element( pair.mul( 4 ) ).toVar();
 				const wave = w0.x, found = w0.y;
@@ -403,50 +434,90 @@ export class BreakerSpray {
 						const roller = smoothstep( 1.05, 1.3, b ).mul( smoothstep( 0.06, 0.25, Hb ) ).toVar();
 						const clash = roller.mul( smoothstep( 0.1, 0.2, d ) ).mul( smoothstep( 0.7, 0.35, d ) );
 						const drift = smoothstep( 9, 15, offshore ).mul( smoothstep( - 0.4, 0.1, b ) ).mul( float( 1 ).sub( smoothstep( 0.75, 0.9, b ) ) );
-						const weights: Record<string, F> = { lipShed, impact, roller, clash, drift };
+						const haze = smoothstep( 0.9, 1, b ).mul( float( 1 ).sub( smoothstep( 1.2, 1.5, b ) ) );
+						const spit = smoothstep( 0.98, 1.08, b ).mul( float( 1 ).sub( smoothstep( 1.15, 1.3, b ) ) );
+						const weights: Record<string, F> = { lipShed, impact, spit, roller, clash, drift, hazeSpit: haze.mul( 5 ).add( spit.mul( 3 ) ) };
 						// (what reads on screen saturates: bigger breakers make bigger structures, not ever more)
 						const energies: Record<string, F> = { E: pow( Hc, 1.7 ), Eb: pow( min( Hb, 2 ).div( 0.6 ), 1.7 ), Hc };
 						const rate = pick( g, GROUPS.map( ( x ) => float( x.rate ).mul( energies[ x.energy ] ).mul( weights[ x.weight ] ) ) );
 						If( r( 2 ).lessThan( rate.mul( step ).mul( this.params.spray ) ), () => {
 
-							const start = this.dropStart( g, { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore, spacing }, r );
-							// the path: drag toward the wind (gusty, as it blows where and when it is born), gravity
-							const kind = start.kind;
-							const tau = select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.tau[ SPRAY_KIND.LIGAMENT ] ), float( KIND.tau[ SPRAY_KIND.DROPLET ] ) );
-							const gust = sin( born.mul( 0.7 ).add( start.p.x.mul( 0.05 ) ) ).mul( 0.25 ).add( 0.85 );
-							const air = vec3( wind.x, 0, wind.y ).mul( gust.mul( 0.7 ) );
-							const path = this.path( start.p, start.v, air, tau, float( GRAVITY ) );
-							// dead once it has fallen into the water or onto the sand, at a fixed age
-							const bound = max( root.y, shoreWaves.waterAt ).add( 0.3 );
-							const landed = float( 0 ).toVar();
-							Loop( LAND.count, ( { i: n } ) => {
+							// where and how it starts, by its family
+							const C: Context = { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore, spacing };
+							const p0 = vec3( 0 ).toVar(), v0 = vec3( 0 ).toVar(), radius = float( 0 ).toVar(), kind = float( 0 ).toVar(), lived = float( 0 ).toVar();
+							const set = ( x: Start ) => {
 
-								const a = float( n ).mul( LAND.step ).add( LAND.first ).toVar();
-								If( landed.equal( 0 ).and( a.lessThanEqual( age ) ), () => {
+								p0.assign( x.p );
+								v0.assign( x.v );
+								radius.assign( x.radius );
+								kind.assign( x.kind );
+								lived.assign( x.life );
 
-									const at = path( a );
-									If( at.p.y.lessThan( bound ).and( at.v.y.lessThan( 0 ) ), () => {
+							};
+							If( g.lessThan( DENSE ), () => set( this.dropStart( g, C, r ) ) )
+								.ElseIf( g.lessThan( MIST ), () => set( this.denseStart( g, C, r ) ) )
+								.Else( () => set( this.mistStart( g, C, r ) ) );
+							If( age.lessThan( lived ), () => {
 
-										const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, born.add( a ) ) );
-										If( at.p.y.lessThan( max( water, shoreWaves.floorAt( at.p.xz ) ) ), () => {
+								// the air: the wind near the surface, gusty, as it blows where and when the particle is born
+								const gust = sin( born.mul( 0.7 ).add( p0.x.mul( 0.05 ) ) ).mul( 0.25 ).add( 0.85 );
+								const air = vec3( wind.x, 0, wind.y ).mul( gust.mul( 0.7 ) ).toVar();
+								const draw = r( 11 ).mul( 0.999 ).toVar();
+								const p = vec3( 0 ).toVar(), v = vec3( 0 ).toVar(), grown = radius.toVar(), landed = float( 0 ).toVar();
+								If( kind.equal( SPRAY_KIND.MIST ), () => {
 
-											landed.assign( 1 );
+									// mist skims over the water and the sand
+									const at = this.mistPath( p0, v0, air, draw, age );
+									const top = max( shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, clock.time ) ), shoreWaves.floorAt( at.p.xz ) ).add( 0.02 ).toVar();
+									p.assign( vec3( at.p.x, max( at.p.y, top ), at.p.z ) );
+									v.assign( vec3( at.v.x, select( at.p.y.lessThan( top ), max( at.v.y, 0 ), at.v.y ), at.v.z ) );
+									grown.assign( radius.mul( exp( age.mul( KIND.grow[ SPRAY_KIND.MIST ] ) ) ) );
+
+								} ).Else( () => {
+
+									// drops, ligaments and dense spray: drag toward the air, gravity and (dense spray) a
+									// turbulent wander, in closed form; dead once fallen into the water or onto the sand
+									const dense = kind.equal( SPRAY_KIND.SPRAY ).toVar();
+									const tau = select( dense, float( KIND.tau[ SPRAY_KIND.SPRAY ] ), select( kind.equal( SPRAY_KIND.LIGAMENT ), float( KIND.tau[ SPRAY_KIND.LIGAMENT ] ), float( KIND.tau[ SPRAY_KIND.DROPLET ] ) ) ).toVar();
+									const gravity = select( dense, float( KIND.grav[ SPRAY_KIND.SPRAY ] ), float( GRAVITY ) ).toVar();
+									const wander = select( dense, float( KIND.turb[ SPRAY_KIND.SPRAY ] ), float( 0 ) ).toVar();
+									const path = this.path( p0, v0, air, tau, gravity, wander, draw );
+									const bound = max( root.y, shoreWaves.waterAt ).add( 0.3 );
+									Loop( LAND.count, ( { i: n } ) => {
+
+										const a = float( n ).mul( LAND.step ).add( LAND.first ).toVar();
+										If( landed.equal( 0 ).and( a.lessThanEqual( age ) ), () => {
+
+											const at = path( a );
+											If( at.p.y.lessThan( bound ).and( at.v.y.lessThan( 0 ) ), () => {
+
+												const water = shoreWaves.waterAt.add( shoreWaves.surfHeightAt( at.p.xz, born.add( a ) ) );
+												If( at.p.y.lessThan( max( water, shoreWaves.floorAt( at.p.xz ) ) ), () => {
+
+													landed.assign( 1 );
+
+												} );
+
+											} );
 
 										} );
 
 									} );
+									const at = path( age );
+									p.assign( at.p );
+									v.assign( at.v );
+									grown.assign( select( dense, radius.mul( exp( age.mul( KIND.grow[ SPRAY_KIND.SPRAY ] ) ) ), radius ) );
 
 								} );
+								If( landed.equal( 0 ), () => {
 
-							} );
-							If( landed.equal( 0 ), () => {
+									// ( the crest that made it, for the wave's shadow: its station and slot, + 1 ) + a draw
+									const tag = float( pair.add( 1 ) ).add( draw );
+									pos.assign( vec4( p, age ) );
+									vel.assign( vec4( v, grown ) );
+									info.assign( vec4( kind, lived, shoreWaves.waterAt.add( shoreWaves.surfHeightAt( p.xz, clock.time ) ), tag ) );
 
-								const now = path( age );
-								// ( the crest that made it, for the wave's shadow: its station and slot, + 1 ) + a draw
-								const tag = float( pair.add( 1 ) ).add( r( 11 ).mul( 0.999 ) );
-								pos.assign( vec4( now.p, age ) );
-								vel.assign( vec4( now.v, start.radius ) );
-								info.assign( vec4( kind, life, shoreWaves.waterAt.add( shoreWaves.surfHeightAt( now.p.xz, clock.time ) ), tag ) );
+								} );
 
 							} );
 
@@ -465,15 +536,85 @@ export class BreakerSpray {
 
 	}
 
-	// A particle's path at age a (s), the exact solution of v' = ( air - v ) / tau - g up from p0, v0.
-	private path( p0: V3, v0: V3, air: V3, tau: F, gravity: F ) {
+	// A particle's path at age a (s) from p0, v0: the exact solution of
+	// v' = ( air - v ) / tau + turbulence - g up, the turbulence a zero-mean wander of `wander` (m/s^2)
+	// in sines of the age, phased by the particle's draw (Spray.ts `KIND.turb`).
+	private path( p0: V3, v0: V3, air: V3, tau: F, gravity: F, wander: F, draw: F ) {
 
+		const w = vec3( TURB.rate[ 0 ], TURB.rate[ 1 ], TURB.rate[ 2 ] );
+		const phi = vec3( draw.mul( TURB.phase[ 0 ] ), draw.mul( TURB.phase[ 1 ] ), draw.mul( TURB.phase[ 2 ] ).add( Math.PI / 2 ) ).toVar();
+		const wt = w.mul( tau ).toVar();
+		// the wander's own response: velocity and position of the forced, damped motion
+		const gain = vec3( 1, TURB.vertical, 1 ).mul( wander.mul( tau ) ).div( wt.mul( wt ).add( 1 ) ).toVar();
+		const vp = ( a: F ) => gain.mul( sin( w.mul( a ).add( phi ) ).sub( wt.mul( cos( w.mul( a ).add( phi ) ) ) ) );
+		const xp = ( a: F ) => gain.mul( cos( w.mul( a ).add( phi ) ).div( w ).negate().sub( sin( w.mul( a ).add( phi ) ).mul( tau ) ) );
 		const terminal = air.sub( vec3( 0, gravity.mul( tau ), 0 ) ).toVar();
-		const dv = v0.sub( terminal ).toVar();
+		const dv = v0.sub( terminal ).sub( vp( float( 0 ) ) ).toVar();
+		const x0 = xp( float( 0 ) ).toVar();
 		return ( a: F ) => {
 
 			const k = exp( a.negate().div( tau ) ).toVar();
-			return { p: p0.add( terminal.mul( a ) ).add( dv.mul( tau.mul( float( 1 ).sub( k ) ) ) ), v: terminal.add( dv.mul( k ) ) };
+			return {
+				p: p0.add( terminal.mul( a ) ).add( xp( a ).sub( x0 ) ).add( dv.mul( tau.mul( float( 1 ).sub( k ) ) ) ),
+				v: terminal.add( vp( a ) ).add( dv.mul( k ) ),
+			};
+
+		};
+
+	}
+
+	// Mist's path at age a (s) from p0, v0 (tidewater's: it first keeps moving with the air the wave
+	// pushes ahead of it, its drag's time constant tau0 ( 4 e^( -1.2 age ) + 1 ), then joins the
+	// wind; it barely settles and wanders). MIST_STEPS equal steps over its age, each the exact
+	// solution for the time constant and the forces at its middle: a smooth function of the age.
+	private mistPath( p0: V3, v0: V3, air: V3, draw: F, age: F ) {
+
+		const h = age.div( MIST_STEPS ).toVar();
+		const p = p0.toVar(), v = v0.toVar();
+		Loop( MIST_STEPS, ( { i: n } ) => {
+
+			const a = float( n ).add( 0.5 ).mul( h ).toVar();
+			const tau = exp( a.mul( - 1.2 ) ).mul( 4 ).add( 1 ).mul( KIND.tau[ SPRAY_KIND.MIST ] ).toVar();
+			const wander = vec3(
+				sin( a.mul( TURB.rate[ 0 ] ).add( draw.mul( TURB.phase[ 0 ] ) ) ),
+				sin( a.mul( TURB.rate[ 1 ] ).add( draw.mul( TURB.phase[ 1 ] ) ) ).mul( TURB.vertical ),
+				cos( a.mul( TURB.rate[ 2 ] ).add( draw.mul( TURB.phase[ 2 ] ) ) ) ).mul( KIND.turb[ SPRAY_KIND.MIST ] );
+			const terminal = air.add( wander.sub( vec3( 0, KIND.grav[ SPRAY_KIND.MIST ], 0 ) ).mul( tau ) ).toVar();
+			const k = exp( h.negate().div( tau ) ).toVar();
+			p.addAssign( terminal.mul( h ).add( v.sub( terminal ).mul( tau.mul( float( 1 ).sub( k ) ) ) ) );
+			v.assign( terminal.add( v.sub( terminal ).mul( k ) ) );
+
+		} );
+		return { p, v };
+
+	}
+
+	// The share of the sun a particle sees past the wave that threw it (tidewater's
+	// `breakersSprayShadow`): with the sun on the sea's side of the crest (a view from the beach into
+	// the sun), the particles below the line from the crest toward the sun lie in the wave's shadow
+	// (and the overhanging lip's while it plunges). Its seed's integer part names the crest (station
+	// and slot, + 1); the crest is the one the crest pass found this frame.
+	private waveShadow( L: V3 ): SprayShadow {
+
+		const NS = this.breakers.stations.count;
+		const crest = storage( this.breakers.crest.value, 'vec4', NS * 6 ).toReadOnly();
+		return ( p: V3, seed: F ): F => {
+
+			const idx = floor( seed ).sub( 1 ).toVar();
+			const k = uint( clamp( idx, 0, NS * 2 - 1 ) ).mul( 3 ).toVar();
+			const c0 = crest.element( k ).toVar(), c1 = crest.element( k.add( 1 ) ).toVar(), c2 = crest.element( k.add( 2 ) ).toVar();
+			const d2 = c2.xy, b = c0.w, H = c1.w;
+			const Ld = dot( L.xz, d2 ).toVar(); // < 0: the sun on the sea's side of the wave
+			const q = clamp( b.div( 0.9 ), 0, 1 ).mul( float( 1 ).sub( smoothstep( 1, 1.3, b ) ) );
+			// the vertical plane through the crest (moved forward under the overhanging lip)
+			const plane = c0.xz.add( d2.mul( H.mul( 0.8 ).mul( q ).mul( 0.6 ) ) );
+			const s = dot( p.xz.sub( plane ), d2 ).toVar(); // > 0: in front of it
+			// the height of the ray toward the sun where it crosses the plane
+			const yRay = p.y.add( L.y.mul( s.div( max( Ld.negate(), 0.02 ) ) ) );
+			const top = c0.y.add( 0.05 ).toVar();
+			const shade = smoothstep( top, top.sub( 0.4 ), yRay ).mul( smoothstep( - 0.1, 0.1, s ) ).mul( smoothstep( 14, 6, s ) );
+			const lit = idx.greaterThanEqual( 0 ).and( idx.lessThan( NS * 2 ) ).and( c2.w.greaterThan( 0.5 ) ).and( Ld.lessThan( - 0.02 ) );
+			return float( 1 ).sub( shade.mul( select( lit, float( 0.55 ), float( 0 ) ) ) );
 
 		};
 
@@ -482,47 +623,146 @@ export class BreakerSpray {
 	// Where and how a drop or ligament starts (tidewater's `breakersEmit`, its ballistic group): off
 	// the lip's leading edge, out of the splash-up at the plunge, off the roller's tumbling top, up
 	// from the bore's clash with the backwash, or blown back over the crest.
-	private dropStart( g: U, C: { root: V3; d3: V3; tg: V3; up: V3; Yi: F; Wt: F; wB: F; trough: F; xr: F; Xi: F; q: F; c: F; Hc: F; Hb: F; offshore: F; spacing: number }, r: ( salt: number ) => F ) {
+	private dropStart( g: U, C: Context, r: ( salt: number ) => F ): Start {
 
-		const { root, d3, tg, up, Yi, Wt, wB, trough, xr, Xi, q, c, Hc, Hb, offshore } = C;
-		// a point on the front of the wave (0 its top, 1 its foot) and its outward normal
-		const face = ( sp: F ) => {
-
-			const th = sp.mul( Math.PI / 2 );
-			const ct = cos( th ), st = sin( th );
-			const fx = mix( float( 1 ).sub( ct ), st, wB ), fy = mix( float( 1 ).sub( st ), ct, wB );
-			const n = normalize( d3.mul( Yi.mul( mix( ct, st, wB ) ) ).add( up.mul( Wt.mul( mix( st, ct, wB ) ).add( 0.02 ) ) ) );
-			const p = root.add( d3.mul( Wt.mul( fx ) ) );
-			return { p: vec3( p.x, trough.add( Yi.mul( fy ) ), p.z ), n };
-
-		};
+		const { root, d3, tg, up, Yi, Hc, Hb, c, q, offshore } = C;
 		const r0 = r( 3 ), r1 = r( 4 ), r2 = r( 5 ), r3 = r( 6 ), r4 = r( 7 );
 		const isLip = g.lessThan( 2 ), isImp = g.lessThan( 4 ), isRol = g.lessThan( 5 ), isCl = g.lessThan( 6 );
 		const lig = g.equal( 1 ).or( g.equal( 3 ) );
-		// the plunge: in the trough ahead of the face while the tube is open, else on the bore's front
-		const f = face( r2.mul( 0.45 ).add( 0.55 ) );
-		const open = xr.greaterThan( Wt.add( 0.1 ) );
-		const tr = root.add( d3.mul( xr.add( r1.sub( 0.5 ).mul( 0.5 ) ) ) );
-		const plP = select( open, vec3( tr.x, trough.add( 0.03 ), tr.z ), f.p.add( f.n.mul( 0.04 ) ) ).toVar();
-		const plN = select( open, up, f.n ).toVar();
-		const tip = root.add( d3.mul( Xi.mul( q ).mul( r1.mul( 0.12 ).add( 0.88 ) ) ) ).sub( up.mul( Yi.mul( q ).mul( q ) ) );
-		const fr = face( r1.mul( r1 ).mul( 0.7 ) ), fc = face( r1.mul( 0.5 ).add( 0.3 ) );
+		const pl = plunge( C, r1, r2 );
+		const fr = face( C, r1.mul( r1 ).mul( 0.7 ) ), fc = face( C, r1.mul( 0.5 ).add( 0.3 ) );
+		// lip: moving with the jet (thrown forward a little faster than the wave, falling)
 		const vLip = d3.mul( c.mul( r2.mul( 0.2 ).add( 1.05 ) ) ).sub( up.mul( q.mul( sqrt( Yi.mul( 2 * GRAVITY ) ) ).mul( r3.mul( 0.3 ).add( 0.7 ) ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 0.6 ) ) );
+		// splash-up: most drops stay low, some reach about 1.3 H; thrown up and forward, out of the surface
 		const vUp = sqrt( Hc.mul( r3.mul( r3 ).add( 0.3 ) ).mul( 2 * GRAVITY ) );
-		const vImp = up.mul( vUp ).add( plN.mul( r4.mul( 1.5 ) ) ).add( d3.mul( c.mul( r2.mul( 0.6 ).add( 0.15 ) ).sub( 0.3 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 2 ) ) );
+		const vImp = up.mul( vUp ).add( pl.n.mul( r4.mul( 1.5 ) ) ).add( d3.mul( c.mul( r2.mul( 0.6 ).add( 0.15 ) ).sub( 0.3 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 2 ) ) );
+		// roller: tossed forward and up by the tumbling front (from its upper part)
 		const vRol = d3.mul( c.mul( r2.mul( 0.3 ).add( 0.95 ) ) ).add( up.mul( r3.mul( 1.6 ).add( 0.6 ).mul( sqrt( Hb.div( 0.5 ) ) ) ) ).add( fr.n.mul( 0.5 ) ).add( tg.mul( r4.sub( 0.5 ).mul( 1.2 ) ) );
+		// the bore running into the backwash: thrown straight up from its front
 		const vCl = up.mul( r3.mul( 1.6 ).add( 0.8 ).mul( sqrt( Hb.div( 0.4 ) ) ) ).add( d3.mul( r2.mul( 2 ).sub( 0.6 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 1.5 ) ) );
+		// spindrift: fine drops blown back over the crest
 		const vDr = d3.mul( offshore.mul( r2.mul( 0.3 ).add( 0.35 ) ).negate() ).add( up.mul( r3.mul( 1.5 ).add( 0.8 ) ) ).add( tg.mul( r4.sub( 0.5 ).mul( 0.5 ) ) );
-		const along = tg.mul( r0.sub( 0.5 ).mul( C.spacing * 1.15 ) );
-		const p = select( isLip, tip, select( isImp, plP, select( isRol, fr.p.add( fr.n.mul( 0.03 ) ), select( isCl, fc.p.add( fc.n.mul( 0.03 ) ), root.add( up.mul( 0.04 ) ) ) ) ) ).add( along ).toVar();
+		const p = select( isLip, tipAt( C, r1 ), select( isImp, pl.p, select( isRol, fr.p.add( fr.n.mul( 0.03 ) ), select( isCl, fc.p.add( fc.n.mul( 0.03 ) ), root.add( up.mul( 0.04 ) ) ) ) ) ).add( along( C, r0 ) ).toVar();
 		const v = select( isLip, vLip, select( isImp, vImp, select( isRol, vRol, select( isCl, vCl, vDr ) ) ) ).toVar();
 		// radius (m): drops of a few mm with a heavy tail (many fine, a few big; finest in the
 		// spindrift), ligaments of 1 to 2 cm
 		const tail = pow( float( 1 ).sub( r4.mul( 0.98 ) ), - 0.7 );
 		const rDrop = min( select( isCl, float( 0.001 ), float( 0.0005 ) ).mul( tail ), 0.012 );
 		const rLig = r4.mul( r4 ).mul( select( isImp, float( 0.016 ), float( 0.008 ) ) ).add( 0.005 );
-		return { p, v, radius: select( lig, rLig, rDrop ), kind: select( lig, float( SPRAY_KIND.LIGAMENT ), float( SPRAY_KIND.DROPLET ) ) };
+		return { p, v, radius: select( lig, rLig, rDrop ), kind: select( lig, float( SPRAY_KIND.LIGAMENT ), float( SPRAY_KIND.DROPLET ) ), life: float( GROUPS[ 0 ].life ) };
 
 	}
+
+	// Where and how a sheet of dense spray starts (tidewater's): torn sheets thrown up and forward out
+	// of the plunge, rising to about 1.3 H and falling back as curtains; the puff blown out of the
+	// collapsing barrel along the crest; the roller's tumbling top; the bore's clash with the backwash.
+	// Heavy-tailed sizes: many small torn sheets, a few big ones, never a row of equal puffs.
+	private denseStart( g: U, C: Context, r: ( salt: number ) => F ): Start {
+
+		const { d3, tg, up, Hc, Hb, c } = C;
+		const r0 = r( 3 ), r1 = r( 4 ), r2 = r( 5 ), r3 = r( 6 );
+		const isImp = g.equal( DENSE ), isSpit = g.lessThanEqual( DENSE + 1 ), isRol = g.lessThanEqual( DENSE + 2 );
+		const sHc = sqrt( Hc ).toVar(), sHb = sqrt( Hb.div( 0.5 ) ).toVar();
+		const sz = select( isImp, sHc.mul( r2.mul( r2 ).mul( r2 ).mul( 0.18 ).add( 0.05 ) ),
+			select( isSpit, sHc.mul( r2.mul( r2 ).mul( 0.14 ).add( 0.05 ) ),
+				select( isRol, sHb.mul( r2.mul( r2 ).mul( 0.06 ).add( 0.03 ) ), r2.mul( r2 ).mul( 0.08 ).add( 0.05 ) ) ) ).toVar();
+		const pl = plunge( C, r1, r3 );
+		const pImp = pl.p.add( pl.n.mul( sz.mul( 0.4 ) ) ).add( up.mul( r2.mul( Hc ).mul( 0.1 ) ) );
+		const vImp = up.mul( sqrt( Hc.mul( r3.mul( r3 ).mul( 0.95 ).add( 0.35 ) ).mul( 2 * GRAVITY ) ) ).add( pl.n.mul( 0.8 ) ).add( d3.mul( c.mul( r2.mul( 0.5 ).add( 0.2 ) ) ) ).add( tg.mul( r1.sub( 0.5 ).mul( 1.2 ) ) );
+		const fs = face( C, r1.mul( 0.3 ).add( 0.35 ) );
+		const pSpit = fs.p.add( fs.n.mul( sz.mul( 0.5 ) ) );
+		const vSpit = d3.mul( c.mul( 0.7 ) ).add( fs.n.mul( 1.2 ) ).add( tg.mul( r1.sub( 0.5 ).mul( 4 ) ) );
+		const fr = face( C, r1.mul( 0.4 ) );
+		const pRol = fr.p.add( fr.n.mul( sz.mul( 0.4 ) ) );
+		const vRol = d3.mul( c.mul( 0.85 ) ).add( up.mul( r3.mul( 0.5 ).add( 0.3 ) ) );
+		const fc = face( C, r1.mul( 0.5 ).add( 0.3 ) );
+		const pCl = fc.p.add( fc.n.mul( sz.mul( 0.5 ) ) );
+		const vCl = up.mul( r3.mul( 1.2 ).add( 0.8 ).mul( sqrt( Hb.div( 0.4 ) ) ) ).add( d3.mul( r2.sub( 0.3 ) ) );
+		const p = select( isImp, pImp, select( isSpit, pSpit, select( isRol, pRol, pCl ) ) ).add( along( C, r0 ) ).toVar();
+		const v = select( isImp, vImp, select( isSpit, vSpit, select( isRol, vRol, vCl ) ) ).toVar();
+		const life = select( isImp, r3.mul( 0.5 ).add( 1 ), select( isSpit, float( 0.9 ), r3.mul( 0.3 ).add( 0.5 ) ) );
+		return { p, v, radius: sz, kind: float( SPRAY_KIND.SPRAY ), life };
+
+	}
+
+	// Where and how a wisp of mist starts (tidewater's): the lip feathering as it throws, a thin wisp
+	// torn off the crest; the haze of the splash-up and the barrel's spit; the churning top of the
+	// bore smoking, which softens its front.
+	private mistStart( g: U, C: Context, r: ( salt: number ) => F ): Start {
+
+		const { d3, up, Hc, Hb, c } = C;
+		const r0 = r( 3 ), r1 = r( 4 ), r2 = r( 5 ), r3 = r( 6 );
+		const isLip = g.equal( MIST ), isImp = g.equal( MIST + 1 );
+		const pl = plunge( C, r1, r3 );
+		const ft = face( C, r1.mul( 0.3 ) );
+		const pLip = tipAt( C, r1.mul( 0.4 ) ).add( up.mul( r2.mul( 0.1 ) ) );
+		const vLip = d3.mul( c.mul( r1.mul( 0.2 ).add( 0.85 ) ) ).add( up.mul( r2.mul( 0.8 ).add( 0.3 ) ) );
+		const pImp = pl.p.add( pl.n.mul( 0.2 ) ).add( up.mul( r2.mul( Hc ).mul( 0.4 ) ) );
+		const vImp = d3.mul( c.mul( r1.mul( 0.3 ).add( 0.4 ) ) ).add( up.mul( r3.mul( 0.9 ).add( 0.4 ) ) );
+		const pRol = ft.p.add( ft.n.mul( 0.15 ) ).add( up.mul( r2.mul( r2 ).mul( Hb ).mul( 0.35 ) ) );
+		const vRol = d3.mul( c.mul( r1.mul( 0.3 ).add( 0.65 ) ) ).add( up.mul( r2.mul( 0.4 ).add( 0.15 ) ) );
+		const p = select( isLip, pLip, select( isImp, pImp, pRol ) ).add( along( C, r0 ) ).toVar();
+		const v = select( isLip, vLip, select( isImp, vImp, vRol ) ).toVar();
+		const size = select( isLip, r2.mul( r2 ).mul( 0.2 ).add( 0.1 ).mul( sqrt( Hc ) ),
+			select( isImp, sqrt( Hc ).mul( r3.mul( 0.3 ).add( 0.45 ) ), r3.mul( r3 ).mul( 0.35 ).add( 0.18 ).mul( sqrt( max( Hb, 0.2 ).div( 0.6 ) ) ) ) );
+		const life = select( isLip, r1.mul( 0.8 ).add( 0.7 ), select( isImp, r3.mul( 1.5 ).add( 2.5 ), r3.mul( r3 ).mul( 3 ).add( 1.2 ) ) );
+		return { p, v, radius: size, kind: float( SPRAY_KIND.MIST ), life };
+
+	}
+
+}
+
+/** What a breaker's particle starts from: the crest at its birth (Breakers.ts `crestAt`): the lip's
+ * root, the wave's direction (`d3`), along the crest (`tg`), the curtain's drop (`Yi`) and reach
+ * (`Xi`), the bore's front (`Wt`, `wB`), the trough, the lip's distance from the crest top (`xr`),
+ * its throw (`q`), the wave's speed (`c`), the crest's and the bore's heights, the offshore wind and
+ * the stations' spacing. */
+interface Context { root: V3; d3: V3; tg: V3; up: V3; Yi: F; Wt: F; wB: F; trough: F; xr: F; Xi: F; q: F; c: F; Hc: F; Hb: F; offshore: F; spacing: number }
+/** A particle's start: position, velocity, radius (m), kind (SPRAY_KIND) and life (s). */
+interface Start { p: V3; v: V3; radius: F; kind: F; life: F }
+
+/** The turbulent wander's rates (1/s), its phases per unit of the particle's draw, and its vertical
+ * share (tidewater's). */
+const TURB = { rate: [ 2.1, 1.7, 1.9 ], phase: [ 40, 17, 29 ], vertical: 0.5 } as const;
+
+// A point on the front of the wave, on the water's surface (the profile's curve: the tube's concave
+// face while it plunges, the bore's convex front after), and its outward normal; sp 0 is the crest's
+// top, 1 its foot. Everything the breaker throws starts just outside it.
+function face( C: Context, sp: F ): { p: V3; n: V3 } {
+
+	const { root, d3, up, Yi, Wt, wB, trough } = C;
+	const th = sp.mul( Math.PI / 2 );
+	const ct = cos( th ), st = sin( th );
+	const fx = mix( float( 1 ).sub( ct ), st, wB ), fy = mix( float( 1 ).sub( st ), ct, wB );
+	const n = normalize( d3.mul( Yi.mul( mix( ct, st, wB ) ) ).add( up.mul( Wt.mul( mix( st, ct, wB ) ).add( 0.02 ) ) ) );
+	const p = root.add( d3.mul( Wt.mul( fx ) ) );
+	return { p: vec3( p.x, trough.add( Yi.mul( fy ) ), p.z ), n };
+
+}
+
+// The plunge: in the trough ahead of the face while the tube is open, else on the lower part of the
+// bore's front that has formed over it.
+function plunge( C: Context, ra: F, rb: F ): { p: V3; n: V3 } {
+
+	const { root, d3, up, trough, xr, Wt } = C;
+	const f = face( C, rb.mul( 0.45 ).add( 0.55 ) );
+	const open = xr.greaterThan( Wt.add( 0.1 ) );
+	const t = root.add( d3.mul( xr.add( ra.sub( 0.5 ).mul( 0.5 ) ) ) );
+	return { p: select( open, vec3( t.x, trough.add( 0.03 ), t.z ), f.p.add( f.n.mul( 0.04 ) ) ).toVar(), n: select( open, up, f.n ).toVar() };
+
+}
+
+// The leading edge of the falling lip.
+function tipAt( C: Context, r: F ): V3 {
+
+	const { root, d3, up, Xi, Yi, q } = C;
+	return root.add( d3.mul( Xi.mul( q ).mul( r.mul( 0.12 ).add( 0.88 ) ) ) ).sub( up.mul( Yi.mul( q ).mul( q ) ) );
+
+}
+
+// A place along the crest, over the station's share of it.
+function along( C: Context, r: F ): V3 {
+
+	return C.tg.mul( r.sub( 0.5 ).mul( C.spacing * 1.15 ) );
 
 }
