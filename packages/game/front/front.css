@@ -37,7 +37,7 @@
 .pl-title-menu { position: absolute; left: 520px; top: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 30px; }
 
 /* a save the title cannot read: one line under its choices */
-.pl-title-note { position: absolute; left: 524px; top: 612px; max-width: 620px; color: var( --zhu ); font-size: 18px; line-height: 1.5; letter-spacing: 0.12em; text-shadow: var( --mist ); }
+.pl-title-note { position: absolute; left: 524px; top: 612px; max-width: 620px; text-wrap: balance; color: var( --zhu ); font-size: 18px; line-height: 1.5; letter-spacing: 0.12em; text-shadow: var( --mist ); }
 
 /* the pause menu: the world dimmed behind */
 .pl-pause { background: rgba( 15, 30, 33, 0.42 ); }
@@ -46,7 +46,7 @@
 /* the world under the pause menu: its seed, to copy, and its size */
 .pl-pause-world { position: absolute; left: 166px; top: 600px; max-width: calc( 100% - 230px ); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; font-size: 20px; text-shadow: var( --mist ); }
 .pl-pause-world .pl-label { font-size: 16px; }
-.pl-pause-seed { color: var( --gao ); user-select: text; overflow-wrap: anywhere; }
+.pl-pause-seed { min-width: 0; color: var( --gao ); white-space: normal; user-select: text; overflow-wrap: anywhere; }
 .pl-pause-size { color: var( --cang ); }
 .pl-pause-world .pl-btn.text { font-size: 17px; letter-spacing: 0.16em; margin-left: 8px; }
 
