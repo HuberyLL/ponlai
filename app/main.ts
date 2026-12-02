@@ -167,7 +167,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 		if ( ! render.profiler ) return;
 		const { labelPasses } = await import( '../packages/render/debug/FrameProfiler.ts' );
-		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea, shoreWaves: render.shoreWaves, groundBounce: render.groundBounce } );
+		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea, groundBounce: render.groundBounce } );
 		// the app's own parts: the islanders' update draws their shadow
 		render.profiler.scope( island.characters, 'update', 'character shadow' );
 

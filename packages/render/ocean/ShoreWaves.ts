@@ -15,6 +15,7 @@ import { REFERENCE_SPEED } from '../weather/Wind.ts';
 import { SURF, amplitudeAt, breaking, faceAndRoller, phaseAt, profile, swash, waveAmplitude, whiteWater as surfWhiteWater, type SurfClock } from './Surf.ts';
 import { waveDamping } from './WaveDamping.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
+import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -123,7 +124,9 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // small (the water's weights, WaveDamping.ts) and its rock is not exposed, so it keeps no foam.
 // A paused frame holds the same foam however it was reached.
 //
-// The surface field is baked once per change of the scene clock. Under the temporal modes
+// The surface field is baked once per change of the scene clock or of the reflection, by its pass
+// on the frame graph (`shoreSurfacePass`), after the breakers' pass and ahead of the wave maps and
+// the water, which read it; the tick only marks it due (`update`). Under the temporal modes
 // (Antialiasing.ts) it alternates between two targets, so the one baked before stays readable as
 // the field a step of the clock ago (`previousSurfaceAt`): the water's motion vectors take its
 // vertices' previous heights from it (Water.ts). `texture` and `previous` swap their targets at
@@ -169,6 +172,8 @@ export class ShoreWaves {
 	private quad: THREE.QuadMesh;
 	private lastTime: number | undefined;
 	private lastReflection = - 1;
+	// whether the surface field waits for its bake (`update` sets it, `render` bakes it)
+	private due = false;
 
 	// `shoreField`: the island's shore distance field (the island's world data `shore`), which `shore`
 	// holds as a texture; `floor`: the seabed's height over the shore field's bounds
@@ -421,6 +426,9 @@ export class ShoreWaves {
 
 	}
 
+	/** This frame's state, set in the tick (no rendering): the shelter and the surf when the swell
+	 * turned, and whether the surface field is due for a bake (the scene clock or the reflection
+	 * changed). */
 	update( fft: OceanFFT, time?: number ): void {
 
 		if ( this.revision !== fft.spectrumRevision ) {
@@ -443,6 +451,17 @@ export class ShoreWaves {
 		}
 		// (a paused page whose wind changes rebuilds the FFT's spectrum, above, and bakes again)
 		if ( time === undefined || ( time === this.lastTime && this.lastReflection === this.reflection.value ) ) return;
+		this.due = true;
+		this.lastTime = time;
+		this.lastReflection = this.reflection.value;
+
+	}
+
+	/** The bake (the graph's pass, `shoreSurfacePass`): the surface field, when `update` found its
+	 * inputs changed. */
+	render(): void {
+
+		if ( ! this.due ) return;
 		const previousTarget = this.renderer.getRenderTarget();
 		// (temporal modes: the surface is baked into the target that held the field before last)
 		if ( this.surfaces.length > 1 ) {
@@ -455,8 +474,7 @@ export class ShoreWaves {
 		this.renderer.setRenderTarget( this.surfaces[ 0 ] );
 		this.quad.render( this.renderer );
 		this.renderer.setRenderTarget( previousTarget );
-		this.lastTime = time;
-		this.lastReflection = this.reflection.value;
+		this.due = false;
 
 	}
 
@@ -648,6 +666,17 @@ export class ShoreWaves {
 		this.direction.value.set( - Math.cos( angle ), - Math.sin( angle ) );
 
 	}
+
+}
+
+/** The shore's surface field's bake on the frame graph, after the breakers' pass and ahead of the
+ * passes that read the field (the wave maps, the water). */
+export function shoreSurfacePass<Frame>( g: FrameGraph<Frame>, shore: () => ShoreWaves | null ): void {
+
+	g.addPass( 'shoreSurface', 'callback', () => ( {
+		label: 'shore surface', size: { of: 'fixed', width: 1, height: 1 }, neverCull: true,
+		run: () => shore()?.render(),
+	} ) );
 
 }
 
