@@ -13,7 +13,7 @@ import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../wor
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { floorSand, seabedAlbedo } from './SeabedLook.ts';
-import { beachSand, SAND_DEEP, SAND_DRY, SAND_TONE } from './BeachSand.ts';
+import { beachSand, SAND_DEEP, SAND_DRY, SAND_TONE, type Swash } from './BeachSand.ts';
 import { BANK_LIP } from '../world/Heights.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
@@ -231,14 +231,18 @@ interface Ctx {
 	/** The island's ground's runs under the meadow's layer, per vertex: x as everything but the turf
 	 * takes it, y as the turf does (Grass.ts `meadowGroundRuns`). */
 	meadowRun?: THREE.Node<'vec2'> | null;
+	/** The beaches' swash (BeachSand.ts `Swash`); none, the sand stays dry at the water. */
+	swash?: Swash;
+	/** What the swash reads of the shore, per vertex (`Swash.coast`). */
+	swashCoast?: THREE.Node<'vec4'> | null;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
-interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean }
+interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; swash?: Swash }
 
-function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun }: Ctx ) {
+function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun, swash: swashOf, swashCoast }: Ctx ) {
 
 	return Fn( () => {
 
@@ -568,9 +572,25 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				const Bs = texture( tex.normalsB, q ).grad( qx, qy );
 				const broad = texture( tex.normalsB, p.xz.mul( 0.013 ).add( 0.2 ) ).grad( dpx.xz.mul( 0.013 ), dpy.xz.mul( 0.013 ) ).a.toVar();
 				const detail = vec3( Hs.x, Hs.y, 0.5 );
+				// The swash, where it can reach (its run-up stays under 2 m on any sand); the run of the
+				// sand's slope from the geometry's normal; its foam on the surf's lace.
+				const swash = vec4( 0 ).toVar(), foamShade = float( 1 ).toVar();
+				if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
+
+					const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
+					const s = swashOf.at( swashCoast, p, slope, footprint, tex.lace, shared.sunDir );
+					swash.assign( s.swash );
+					foamShade.assign( s.shade );
+
+				} );
+				// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
+				const wq = p.xz.mul( 0.45 ).add( vec2( shared.time.mul( 0.07 ), shared.time.mul( - 0.05 ) ) );
+				const Ws = texture( tex.normalsB, wq ).grad( dpx.xz.mul( 0.45 ), dpy.xz.mul( 0.45 ) );
+				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts)
 				const sand = beachSand( {
-					p, dpx, dpy, level: wl, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
-					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ),
+					p, dpx, dpy, level: shared.waterLevel, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
+					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade,
+					sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
 				} );
 				// (the tilt in the surface's frame, as the floor's)
 				const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) ), b = t.cross( n0 );
@@ -1129,10 +1149,10 @@ class TurfLightingModel extends UnderwaterLightingModel {
 
 type TerrainVariant = ( hex: boolean, from?: THREE.NodeMaterial ) => THREE.MeshStandardNodeMaterial;
 
-export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
+export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, swash }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
 
 	const topYU = uniform( topY );
-	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined };
+	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, swash };
 	if ( kind === 'seabed' ) return buildTerrainMaterial( kind, { ...ctx, hex: false }, waveMaps );
 	// For an A/B inside one page, each cliff material can hand over its other variant (built on
 	// first use, sharing the uniforms) with the nodes RefractedSun installed on it:
@@ -1173,7 +1193,9 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	// so the geometry's normal is the world's)
 	const key = liftKeyWorld( shared.sunDir );
 	const meadowRun = GRASS_SHADOW && kind !== 'seabed' && ctx.vegetation ? varying( meadowGroundRuns( positionWorld, key, normalGeometry.y ), 'vMeadowLayer' ) : null;
-	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun } );
+	// (what the swash reads of the shore, per vertex: the fragment stage samples all the textures it may)
+	const swashCoast = ctx.swash && kind !== 'seabed' && ctx.vegetation ? varying( ctx.swash.coast( positionWorld ), 'vSwashCoast' ) : null;
+	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun, swashCoast } );
 	const surf = ( call as unknown as { toVar( name: string ): SurfaceNode } ).toVar( 'surf' );
 	mat.colorNode = surf.get( 'albedo' );
 	mat.roughnessNode = surf.get( 'rough' );

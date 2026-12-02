@@ -65,9 +65,11 @@ Contents:
   walk onto it from the meadow.
 - A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
   prevailing wind on the berm and the ridge, a broken line of dried weed along the top of the berm,
-  damp sand below it drying in patches, glossy wet sand and thin swash marks where the waves run
-  up, and under the water the sea floor's own sand. Dune grass starts on the ridge in sparse clumps
-  that thicken into the meadow's turf behind it; the berm is bare.
+  damp sand below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand
+  it leaves where the waves run up
+  ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and under the water the sea
+  floor's own sand. Dune grass starts on the ridge in sparse clumps that thicken into the meadow's
+  turf behind it; the berm is bare.
 - A grass bank: the turf runs to the edge and hangs over a short, dark, damp earth step of about
   0.3 to 0.8 m, with roots hanging from it. The face is broken: it shows earth only in patches a few
   metres long, about a third of the bank's length, and between them the turf has slumped over a

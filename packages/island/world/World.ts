@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
+import type { Swash } from '../materials/BeachSand.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP } from './WorldShapes.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
@@ -44,11 +45,12 @@ export interface WorldMeshes {
 	grounds: GroundGrid[];
 }
 
-export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields ): WorldMeshes {
+// `swash`: the beaches' swash the sand draws (BeachSand.ts `Swash`)
+export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, swash?: Swash ): WorldMeshes {
 
 	const group = new THREE.Group();
 	group.name = 'world';
-	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform } );
+	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, swash } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
 	const island = new THREE.Group();
 	island.name = 'island';

@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts } from '../render/index.ts';
+import { WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -41,6 +41,7 @@ import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
 import { landBounds } from './world/WorldShapes.ts';
 import { surfaceHeights } from './world/ChunkMerge.ts';
+import { COAST, COAST_CELL, COAST_CHANNELS, COAST_N } from './world/CoastField.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
@@ -55,7 +56,7 @@ import { registerIslandClasses } from './world/IslandClasses.ts';
 import { HANMING, HANMING_LOOKS } from './characters/looks.ts';
 import type { GroundTextures } from './materials/GroundTextures.ts';
 import type { LoadedWorld } from './world/WorldChunks.ts';
-import type { Bounds } from '../render/data.ts';
+import type { Bounds, ShoreField } from '../render/data.ts';
 import type { WorldMeshes } from './world/World.ts';
 import type { Yunpeng } from './world/Yunpeng.ts';
 import type { Bamboo } from './world/Bamboo.ts';
@@ -287,13 +288,25 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 
 }
 
+/** What the shore's surf reads of the island (render's ocean/ShoreWaves.ts): the beach's share of
+ * the coast (the coast field's weight, carried out from the coast as its every channel is) and the
+ * floor. */
+export function surfCoast( island: IslandParts ): SurfCoast {
+
+	const n = COAST_N, coast = island.data.grids.coast.data, data = new Float32Array( n * n );
+	for ( let k = 0; k < n * n; k ++ ) data[ k ] = coast[ k * COAST_CHANNELS + COAST.beach ];
+	const beach: ShoreField = { data, nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: COAST_CELL };
+	return { beach, floor: island.data.seabedField };
+
+}
+
 /** The world's meshes. */
 export function createWorld( render: RenderParts, island: IslandParts ) {
 
-	const { scene, wind, waveMaps, fft } = render;
+	const { scene, wind, waveMaps, fft, shoreWaves } = render;
 	const { textures, data, fields } = island;
 	island.walk = walkPoints( data.walk );
-	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields );
+	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, p, slope, footprint, lace, sunDir ) } );
 	island.world = world;
 	scene.add( world.group );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
