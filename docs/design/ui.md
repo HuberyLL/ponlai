@@ -111,7 +111,9 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 苍 cang | labels and inactive choices |
 | 金 jin | selection only |
 | 琥珀 hupo | the satiety bar |
-| 天水碧 tianshuibi | the hydration bar |
+| 天水碧 tianshuibi | the hydration bar; the shallows on the loading screen's map |
+| 象牙 xiangya | sand on the loading screen's map |
+| 竹青 zhuqing | meadow on the loading screen's map |
 | 朱 zhu | alerts and shortages |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
@@ -283,14 +285,26 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
 
 ### Loading
 
-- The name 蓬莱 in calligraphy, a brush stroke beneath that fills as the load goes, the stage's line
-  in 苍 (天空, 岛屿, 草木, 研墨调色 for the shaders) and the exact percentage.
-- The progress is real: it moves when the load passes a stage, each stage at the share of a first
-  load's time it ends at. Avoid a timer or a spinner: a slow stage reads as slow.
-- While the world is generated, the stroke follows the chunks built, and the line counts them
-  (岛屿浮出海面 and the chunks done of all). A new world takes ten-odd seconds there; a world
-  generated before loads from the cache at once.
-- The same screen covers a first load and the reload a setting asks for.
+- Before the title alone (a plain visit, which loads no world), a plain dark screen: no name, no
+  bar, since nothing there is a world's load. The whole title (its backdrop, the name, the choices)
+  comes in together in a short fade once the backdrop's first frame is drawn.
+- Loading a world: in the middle the island's map seen from above, its edge dissolving into the
+  screen's sea, in a box of fixed size so nothing moves before the map is known or as it fills in;
+  the title's own mark, smaller (its calligraphy and gradient with the hairline 黛 shadow, no
+  glow), upright beside the box's top left; beneath the box the world's seed and size
+  (种子 tide-moon 中), one brush stroke that fills with the load, and one line in 苍: the step under
+  way in plain words, with its count where it has one, and the exact percentage. The steps:
+  生成地形 128 / 331 (the world's chunks), 启动渲染, 构建岛屿, 编译着色器 42 / 97 (the warm-up's
+  compiles), 进入世界.
+- The map fills in as the world is generated: the land's outline first, faint, then each chunk's
+  tile as it arrives, nearest the island view's pivot first, in the colours of its ground (the sea
+  天水碧 in the shallows fading into the screen's dark with depth, sand 象牙, meadow 竹青, rock
+  苍), lit by its relief. A world from the cache draws whole at once.
+- The progress is real: the stroke moves only when a piece of the load completes (a chunk, a stage,
+  a compile), each piece at its measured share of a new world's load, and never between. Avoid a
+  timer or a spinner: a slow step reads as slow.
+- The same screen covers a new world, 继续 from the title alone, and the reload a setting asks for;
+  the title's choice puts the world's face over the page at once, before the reload.
 
 ### Title
 
@@ -298,10 +312,16 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
   choices beside it: 继续 (only when a save exists), 新游戏, 设置.
 - A save this version cannot read (another version of the game or of the world's generator, or
   damaged) shows one line in 朱 under the choices saying so; it is never deleted unseen.
-- Behind it is the saved game's world when there is one, so 继续 needs no wait; else the default
-  world (seed 1, medium), the one loaded most often and so already in the cache.
-- Behind it the island lives: the sea moves, the camera turns slowly round the island, the time of
-  day stands still.
+- A visit opens on the title alone, before any world: behind it the open sea and the sky, live, in
+  the island's look on a clear afternoon. The camera floats low over the water and drifts slowly,
+  the sun to the right of the middle, so its glitter lies away from the name; the waves, the clouds
+  and the sun move. No world is generated until the player picks one: 继续 and a new world each
+  reload into it, behind the loading screen.
+- The title's backdrop before any world is one replaceable part: a pre-rendered loop of the sea is
+  meant to replace the live sea, which then stays as its fallback.
+- After play's 返回标题, the title stands over the loaded world: the island lives behind it, the sea
+  moves, the camera turns slowly round the island, the time of day stands still. 继续 returns to
+  play at once.
 - Choosing to play sinks the title into the mist and surfaces the game's interface.
 
 ### New world

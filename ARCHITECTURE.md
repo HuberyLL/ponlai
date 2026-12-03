@@ -82,16 +82,21 @@ through its entry points, so what it offers is a list that can be read and revie
 
 - **A load.** The entry module parses the URL once, reports options that no layer declared, chooses
   the quality tier and installs the settings before any other module loads (rule 14). It also picks
-  the look, which the app passes to the stages (rule 16). It names the world (the URL's seed and
-  size, else the saved game's, else the default; a new world from the create page reloads the page
-  naming it), and the world's generation starts at once, on a pool of workers: one worker
-  generates the land of that seed and size (the island's shape, its coast's kinds and the height
-  map, checked for play), then the pool builds the chunks from it.
+  the look, which the app passes to the stages (rule 16). It then chooses where the page opens: a
+  player's plain visit opens on the title alone, which assembles the render pipeline's open sea
+  with no island and no world (the title's backdrop) under the game's front end without a game;
+  the title's 继续 and a new world reload the page into the world's page. The world's page (a
+  reload from the title, or an address that names a world or is a tool's) names the world (the
+  URL's seed and size, else the saved game's, else the default; a new world from the create page
+  reloads the page naming it), and the world's generation starts at once, on a pool of workers:
+  one worker generates the land of that seed and size (the island's shape, its coast's kinds and
+  the height map, checked for play), then the pool builds the chunks from it.
   The main thread reads the land's heights from the merged chunks. The app then passes its content
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the
   rendered output, because the order in which materials are first built decides their shader code.
-  The game starts from what those stages built.
+  The game starts from what those stages built. The loading screen hears the world's chunks and
+  the assembly's stages and compiles as they complete, and draws the world's map from the chunks.
 - **A frame.** The assembly's tick calls the render pipeline's frame stages in a fixed order, and
   the app's content in the slots between them (the island's frame stages, the game's update and
   draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
@@ -115,7 +120,7 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles) and the GUI. |
+| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers, extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |

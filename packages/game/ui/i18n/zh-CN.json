@@ -178,18 +178,15 @@
 		"name": "蓬莱",
 		"load": {
 			"label": "载入中，{{percent}}%",
-			"renderer": "铺开画布",
-			"sky": "点亮天空",
-			"ground": "岛屿浮出海面",
-			"world": "山石成形",
-			"plants": "草木生长",
-			"water": "潮水涌来",
-			"haze": "雾气升起",
-			"warm-up": "研墨调色",
-			"loop": "入画",
-			"chunks": "岛屿浮出海面　{{done}} / {{total}}",
-			"failed": "载入失败",
-			"shown": "入画"
+			"prepare": "准备",
+			"terrain": "生成地形",
+			"terrainCount": "生成地形　{{done}} / {{total}}",
+			"renderer": "启动渲染",
+			"island": "构建岛屿",
+			"shaders": "编译着色器",
+			"shadersCount": "编译着色器　{{done}} / {{total}}",
+			"enter": "进入世界",
+			"failed": "载入失败"
 		},
 		"title": {
 			"continue": "继续",

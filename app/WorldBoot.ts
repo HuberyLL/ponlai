@@ -9,10 +9,11 @@
 //   (game/front/Front.ts asks for `seed`, `size` and `new`);
 // - else, on the game's page, the saved game's, where the page resumes it and can read it
 //   (game/save.ts), so 继续 enters the player's own island without another wait;
-// - else the default world (seed 1, medium): the title's backdrop for a first visit. It is the
-//   world the tools and the checks look at, and the chunk cache keeps it after the first visit, so
-//   the title comes up without generating a world.
-// The chunks' progress goes to the loading screen (LoadingScreen.ts), which moves with it.
+// - else the default world (seed 1, medium): the world the tools and the checks look at.
+// A player's first visit opens on the title alone and loads no world (Opening.ts, TitlePage.ts):
+// this page loads only once a world is named, chosen or resumed, or for a tool.
+// The loading screen (LoadingScreen.ts) hears the world's name, its map as the land and each chunk
+// arrive (a cached world's all at once), and the chunks' count, which its bar moves with.
 //
 // Debug pages (main.ts's DEBUG: the dev server, ?debug, ?profile) say when the world is in, as
 // `window.__PONLAI_WORLD__` (`ready`, and `ms`, the page's clock then), set as the world starts: the
@@ -44,7 +45,8 @@ function chooseWorld(): WorldName {
 export const world: WorldName = chooseWorld();
 
 /** The land's options (the world's seed) and the world's job, which main.ts awaits. */
-export const { landOptions, worldJob } = startWorld( { webgpu: 'gpu' in navigator, world, progress: LOADING.world } );
+LOADING.world( world );
+export const { landOptions, worldJob } = startWorld( { webgpu: 'gpu' in navigator, world, progress: LOADING.chunks, map: { frame: LOADING.frame, tile: LOADING.tile } } );
 if ( import.meta.env.DEV || params.has( 'debug' ) || params.has( 'profile' ) ) {
 
 	const state: { ready: boolean; ms?: number } = { ready: false };

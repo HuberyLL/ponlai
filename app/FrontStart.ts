@@ -8,39 +8,28 @@
 // round the island, the hand's input off, and back to the island view for play: the turn itself is
 // in the frame, Frame.ts).
 //
-// Where the load opens: `?opening`, else what a reload for a setting or into a new world left in
-// session storage (GraphicsControl.ts `OPENING_KEY`, read once), else the title. A paused page (the
-// test mode) stays paused in play: the front end leaves the simulation's pause to it.
+// Where the load opens: the title or play, as the page chose (Opening.ts). A paused page (the test
+// mode) stays paused in play: the front end leaves the simulation's pause to it. This is the world's
+// page; the title alone, before any world, starts the same front end without a game (TitlePage.ts).
 //
 // A new world (the create page's, game/front/CreatePage.ts) is a reload with the world's name and a
-// new game asked for (`seed`, `size`, `new`), opening into play; the world is generated as that
-// page loads (WorldBoot.ts) and its new game saved at once (Game.ts). The address then forgets
-// the three, once the save holds that world, so a refresh resumes the game from the save.
+// new game asked for (`seed`, `size`, `new`) for that load alone, opening into play, the loading
+// screen's world face over the page at once; the world is generated as that page loads
+// (WorldBoot.ts) and its new game saved at once (Game.ts). That page forgets the three in its
+// address as it opens (Opening.ts), so a reload of it is a fresh visit: the title alone, 继续
+// resuming the save. A new game an address asks for itself (`new`, a person's or a tool's) is
+// forgotten here, and the world it names once the save holds it.
 import type { RenderParts } from '../packages/render/index.ts';
 import type { IslandParts } from '../packages/island/index.ts';
 import type { PageParts } from './Page.ts';
 import { settings as params } from './AppSettings.ts';
-import { GRAPHICS_STORE, QUALITY_CHOICE, STORED_GRAPHICS, STORED_LANGUAGE, pageStore, reloadWith } from './PageSettings.ts';
-import { LANGUAGE_CHOICES, browserLanguages, resolveLanguage, saveLanguage, type LanguageChoice } from './LanguageSettings.ts';
-import type { LanguageControl } from '../packages/game/index.ts';
+import { GRAPHICS_STORE, QUALITY_CHOICE, STORED_GRAPHICS, STORED_LANGUAGE, pageStore } from './PageSettings.ts';
 import { currentGraphics } from './GraphicsSettings.ts';
 import { applyPlayerSettings } from './PlayerControl.ts';
-import { createGraphicsControl, OPENING_KEY } from './GraphicsControl.ts';
-
-function opening(): 'title' | 'play' {
-
-	const asked = params.get( 'opening' );
-	let stored: string | null = null;
-	try {
-
-		stored = sessionStorage.getItem( OPENING_KEY );
-		sessionStorage.removeItem( OPENING_KEY );
-
-	} catch { /* storage refused: the title */ }
-	if ( asked === 'title' || asked === 'play' ) return asked;
-	return stored === 'play' ? 'play' : 'title';
-
-}
+import { createGraphicsControl } from './GraphicsControl.ts';
+import { createLanguageControl } from './LanguageSettings.ts';
+import { OPENING, reloadIntoNewWorld } from './Opening.ts';
+import { LOADING } from './LoadingScreen.ts';
 
 export async function startFront( render: RenderParts, island: IslandParts, page: PageParts ): Promise<void> {
 
@@ -49,8 +38,8 @@ export async function startFront( render: RenderParts, island: IslandParts, page
 	applyPlayerSettings( render, island, game, scale, GRAPHICS_STORE ? pageStore : null );
 	if ( game.ui ) game.ui.resetView = () => page.setCameraView( 'island' );
 	const graphics = createGraphicsControl( render, page.frame, game, currentGraphics( STORED_GRAPHICS, QUALITY_CHOICE.tier ), GRAPHICS_STORE );
-	// a new game asked for on the last load: the address forgets it, so a refresh resumes that game,
-	// and the world it named once the save holds it
+	// a new game the address asked for: the address forgets it, so a refresh resumes that game, and
+	// the world it named once the save holds it (the front end's own was forgotten as the page opened)
 	if ( params.has( 'new' ) ) {
 
 		const url = new URL( location.href );
@@ -65,30 +54,18 @@ export async function startFront( render: RenderParts, island: IslandParts, page
 
 	}
 	const hand = island.controls.handInput;
-	let language: LanguageChoice = STORED_LANGUAGE;
-	const isChoice = ( c: string ): c is LanguageChoice => ( LANGUAGE_CHOICES as readonly string[] ).includes( c );
-	const languageControl: LanguageControl = {
-		choices: LANGUAGE_CHOICES,
-		get choice() { return language; },
-		set( choice ) {
-
-			if ( ! isChoice( choice ) ) return;
-			language = choice;
-			if ( GRAPHICS_STORE ) saveLanguage( pageStore, language );
-
-		},
-		resolve: ( choice ) => isChoice( choice ) ? resolveLanguage( choice, browserLanguages() ) : choice,
-	};
 	page.front = new Front( {
 		game,
+		player: game.settings,
 		graphics,
-		language: languageControl,
-		opening: opening(),
+		language: createLanguageControl( GRAPHICS_STORE ? pageStore : null, STORED_LANGUAGE ),
+		opening: OPENING === 'play' ? 'play' : 'title',
 		holdsPause: params.has( 'paused' ),
+		resume: null,
 		newWorld( world ) {
 
-			try { sessionStorage.setItem( OPENING_KEY, 'play' ); } catch { /* storage refused: the load opens on the title */ }
-			reloadWith( { seed: world.seed, size: world.size, new: '', load: null } );
+			LOADING.cover( world );
+			reloadIntoNewWorld( world );
 
 		},
 		titleView( on ) {

@@ -2,18 +2,37 @@
    In the 蜃光 style (docs/design/ui.md): no frames, brush strokes, 缟 text over a 黛 mist, one 金
    stroke under the chosen choice. Laid out on the interface's 1600 x 900 frame, scaled by --k. */
 
+/* the loading screen: plain dark before the title, or a world's face (.world): the island's map in
+   the middle with the title's mark upright beside it, the world's seed and size, the stroke and the
+   step's line */
 .pl-loading { display: grid; place-items: center; }
 .pl-loading .pl-load-status { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; color: var( --gao ); font: 18px/1.4 'LXGW WenKai GB', serif; }
 .pl-loading .pl-load-status { display: none; }
 /* the host's status lines are the load's own notes; the screen shows one only when the load failed */
 .pl-loading.failed .pl-load-status { display: block; }
-.pl-load-box { display: flex; flex-direction: column; align-items: center; gap: calc( 22px * var( --k, 1 ) ); transform: translateY( -4vh ); }
-.pl-load-name { font-size: calc( 112px * var( --k, 1 ) ); letter-spacing: 0.12em; padding-left: 0.12em; }
-.pl-load-bar { width: calc( 420px * var( --k, 1 ) ); height: calc( 18px * var( --k, 1 ) ); overflow: visible; }
+.pl-load-box { display: flex; flex-direction: column; align-items: center; }
+/* the map's box, the map's largest size (Loading.ts MAP_BOX) whatever the map's own, so nothing
+   moves while the map is unknown or fills in */
+.pl-load-head { position: relative; display: grid; place-items: center; width: calc( 430px * var( --k, 1 ) ); height: calc( 430px * var( --k, 1 ) ); margin: calc( 8px * var( --k, 1 ) ) 0 calc( 26px * var( --k, 1 ) ); }
+/* the title's mark (.pl-title .pl-xb, front/Front.ts), smaller: its gradient with the hairline 黛
+   shadow only, upright at the map box's top left */
+.pl-loading .pl-load-name { position: absolute; right: calc( 100% + 4px * var( --k, 1 ) ); top: calc( 8px * var( --k, 1 ) ); writing-mode: vertical-rl; white-space: nowrap; font-size: calc( 72px * var( --k, 1 ) ); letter-spacing: 0.18em; filter: drop-shadow( 0 1px 1px rgba( 15, 30, 33, 0.9 ) ); }
+/* the map: no frame, its edge dissolving into the screen's sea; its texels blended, as a wash */
+.pl-load-map { width: calc( var( --w, 0px ) * var( --k, 1 ) ); height: calc( var( --h, 0px ) * var( --k, 1 ) ); image-rendering: auto; -webkit-mask-image: radial-gradient( closest-side, #000 82%, transparent 100% ); mask-image: radial-gradient( closest-side, #000 82%, transparent 100% ); filter: drop-shadow( 0 0 calc( 14px * var( --k, 1 ) ) rgba( 90, 164, 174, 0.12 ) ); }
+.pl-load-world { display: flex; align-items: baseline; gap: calc( 14px * var( --k, 1 ) ); margin-bottom: calc( 10px * var( --k, 1 ) ); font: calc( 18px * var( --k, 1 ) )/1.3 'Ponlai Brush', 'LXGW WenKai GB', serif; text-shadow: 0 1px 3px rgba( 15, 30, 33, 0.9 ); }
+.pl-load-world .pl-label { color: var( --cang ); font-size: calc( 15px * var( --k, 1 ) ); letter-spacing: 0.2em; }
+.pl-load-seed { color: var( --gao ); letter-spacing: 0.04em; max-width: calc( 420px * var( --k, 1 ) ); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-load-size { color: var( --cang ); letter-spacing: 0.1em; }
+.pl-load-bar { width: calc( 520px * var( --k, 1 ) ); height: calc( 18px * var( --k, 1 ) ); overflow: visible; }
 .pl-load-bar .paper { color: var( --gao ); opacity: 0.12; }
 .pl-load-bar .ink { color: var( --gao ); filter: drop-shadow( 0 1px 2px rgba( 15, 30, 33, 0.8 ) ); }
-.pl-load-line { display: flex; gap: 1.2em; align-items: baseline; color: var( --cang ); font: calc( 17px * var( --k, 1 ) )/1.3 'LXGW WenKai GB', serif; letter-spacing: 0.2em; }
-.pl-load-percent { min-width: 3.2em; color: var( --gao ); font-family: 'Ponlai Brush', 'LXGW WenKai GB', serif; letter-spacing: 0.02em; }
+.pl-load-bar rect { transition: transform 0.35s ease-out; }
+.pl-load-line { display: flex; justify-content: space-between; align-items: baseline; width: calc( 508px * var( --k, 1 ) ); margin-top: calc( 8px * var( --k, 1 ) ); color: var( --cang ); font: calc( 17px * var( --k, 1 ) )/1.3 'Ponlai Brush', 'LXGW WenKai GB', serif; letter-spacing: 0.14em; white-space: nowrap; }
+.pl-load-step { font-variant-numeric: tabular-nums; }
+.pl-load-percent { min-width: 3.2em; text-align: right; color: var( --gao ); letter-spacing: 0.02em; }
+.pl-loading.failed .pl-load-step { color: var( --zhu ); }
+/* a debug page's copy of the screen over the running page (Loading.ts `replay`) */
+.pl-load-replay { position: fixed; inset: 0; z-index: 10; background: radial-gradient( ellipse at center, #17343b 0%, #0b1a1f 70% ); color: #cfe3e6; }
 
 /* the front end's root: above the game's interface, which hides under it; the interface's type and
    mist (ui.css's .pl-ui) */

@@ -9,7 +9,7 @@ import { ActionRow, KeysRow, SliderRow, StepperRow, scrollStroke, type Choice, t
 import type { GraphicsControl, LanguageControl } from './Front.ts';
 import { Question, textButton } from './Question.ts';
 
-// The settings menu: five pages of rows over the live island, the foot's actions and its questions.
+// The settings menu: five pages of rows over the live scene, the foot's actions and its questions.
 //
 // The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
 // 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column

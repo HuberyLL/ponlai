@@ -1,6 +1,8 @@
 import type { GraphicsOption, GraphicsRecord, QualityTier } from '../../render/setup.ts';
 import type { WorldName } from '../../island/land.ts';
 import type { Game } from '../Game.ts';
+import { inspectSave, readSlot, type SlotState } from '../save.ts';
+import type { PlayerSettings } from '../settings/PlayerSettings.ts';
 import { el, flag, text } from '../ui/dom.ts';
 import { t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
@@ -8,26 +10,33 @@ import { CreatePage } from './CreatePage.ts';
 import { textButton as button } from './Question.ts';
 import { SettingsPage } from './SettingsPage.ts';
 
-// The game's front end over the live island: the title screen, the pause menu and the settings.
+// The game's front end: the title screen, the create page, the pause menu and the settings.
 //
-// The front end (docs/design/ui.md, The front end): the page opens on the title screen over the live
-// island, the camera turning slowly round it, the name 蓬莱 upright in calligraphy and its choices
-// beside it: 继续 (the saved game, which the game resumed as it loaded; shown only when there is
-// one), 新游戏 and 设置, and under them, where the slot holds a save this build cannot read, a line
-// that says so. Choosing to play sinks the title into the mist, brings the camera to the
-// island view and surfaces the game's interface (GameUi `hidden`). 新游戏 opens the create page
-// (CreatePage.ts): the world it names is played at once where it is the world the page loaded
-// (a new game on it), else the app reloads into it (`newWorld`), the loading screen counting its
-// chunks as they are generated. In play, Esc (when no part of the
+// The front end (docs/design/ui.md, The front end). The title: the name 蓬莱 upright in calligraphy
+// and its choices beside it: 继续 (shown only when there is a game to go on with), 新游戏 and 设置,
+// and under them, where the slot holds a save this build cannot read, a line that says so. It
+// stands over one of two backdrops, which the app provides:
+// - before any world (`game` null: the page opened on the title alone, app/TitlePage.ts), the
+//   app's title backdrop (the live open sea now). 继续 is the saved game, where the page can resume
+//   it, and the app reloads into its world (`resume`); a new world is always a reload (`newWorld`).
+//   There is no play and no pause menu here.
+// - over a loaded world (`game`: the title in play's 返回标题, or a load that opens on it), the live
+//   island, the camera turning slowly round it (`titleView`). 继续 is the game the page holds (the
+//   saved game it resumed as it loaded, or the one played since). Choosing to play sinks the title
+//   into the mist, brings the camera to the island view and surfaces the game's interface (GameUi
+//   `hidden`). A new world that is the world the page loaded is played at once (a new game on it).
+// 新游戏 opens the create page (CreatePage.ts); a world the page has not loaded is a reload into it
+// (`newWorld`), the loading screen drawing its chunks as they are generated. In play, Esc (when no part of the
 // interface takes it) opens the pause menu over the dimmed world, the simulation paused: 继续, 设置,
 // 返回标题 (which saves first), and beneath them the world's seed and size, with 复制, which puts the
 // seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
 //
 // It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
 // (app/GraphicsControl.ts), which stores the player's choice, applies a live option at once and
-// reloads for the rest, and the language through the app's `LanguageControl`
+// reloads for the rest, the player's other settings through the app's `PlayerSettings` (the
+// game's, or before a world the app's own), and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
-// storage. It shows the performance readout (性能显示) in the bottom left corner over every screen,
+// storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
 // and opens the pause menu when the window loses the focus in play, where the player chose so.
 // Its keys: one listener ahead of the game's (capture, on the window) while a screen is up, which
 // takes every key but the browser's shortcuts; in play only Esc, after the game's own listener has
@@ -77,9 +86,12 @@ export interface LanguageControl {
 	resolve( choice: string ): string;
 }
 
-/** What the app gives the front end besides the game. */
+/** What the app gives the front end. */
 export interface FrontContext {
-	game: Game;
+	/** the game on the world this page loaded, or null before any world (the title alone) */
+	game: Game | null;
+	/** the player's settings besides the graphics: the game's, or before a world the app's own */
+	player: PlayerSettings;
 	graphics: GraphicsControl;
 	language: LanguageControl;
 	/** the title's slow turn round the island (on), or the island view for play (off) */
@@ -90,12 +102,18 @@ export interface FrontContext {
 	holdsPause: boolean;
 	/** reloads the page into a new game on the world named (generated as the page loads) */
 	newWorld( world: WorldName ): void;
+	/** before any world: reloads the page into the saved game's world, in play; null where the page
+	 * cannot resume a save (it does not keep one: game/save.ts `resumesSave`) */
+	resume: ( () => void ) | null;
 }
 
 type Screen = 'title' | 'create' | 'play' | 'pause' | 'settings';
 
 // the interface's frame, which the window scales (GameUi's)
 const BOARD_W = 1600, BOARD_H = 900;
+
+// what the save slot holds now: the title and the create page say so
+const slot = (): SlotState => inspectSave( readSlot() );
 
 // a menu's button, which lets go of the focus a click gave it
 function textButton( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
@@ -119,9 +137,10 @@ export class Front {
 	private readonly resume: HTMLButtonElement;
 	private readonly unread: HTMLElement;
 	private readonly create: CreatePage;
-	private readonly pause: HTMLElement;
-	private readonly seed: HTMLElement;
-	private readonly copy: HTMLElement;
+	// the pause menu, its world's seed and the seed's 复制 (on a loaded world only)
+	private readonly pause: HTMLElement | null = null;
+	private readonly seed: HTMLElement | null = null;
+	private readonly copy: HTMLElement | null = null;
 	private copied = 0;
 	private readonly settings: SettingsPage;
 	private readonly stats: HTMLElement;
@@ -129,7 +148,7 @@ export class Front {
 	private screen: Screen = 'title';
 	// where the settings return to
 	private from: 'title' | 'pause' = 'title';
-	private readonly openers: Record<'title' | 'pause', HTMLButtonElement>;
+	private readonly openers: Partial<Record<'title' | 'pause', HTMLButtonElement>>;
 	private readonly newGame: HTMLButtonElement;
 	private k = 0;
 	private orbiting = false;
@@ -152,14 +171,15 @@ export class Front {
 		el( 'div', 'pl-title-name pl-title pl-xb', this.title, t( 'front.name' ) );
 		const menu = el( 'nav', 'pl-title-menu', this.title );
 		menu.setAttribute( 'aria-label', t( 'front.title.menu' ) );
-		this.resume = textButton( t( 'front.title.continue' ), menu, () => this.play() );
+		this.resume = textButton( t( 'front.title.continue' ), menu, () => this.goOn() );
 		this.newGame = textButton( t( 'front.title.new' ), menu, () => this.openCreate() );
 		const fromTitle = textButton( t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
+		this.openers = { title: fromTitle };
 		this.unread = el( 'div', 'pl-title-note', this.title );
 		this.unread.setAttribute( 'role', 'status' );
 
 		this.create = new CreatePage( root, {
-			slot: () => context.game.slot(),
+			slot,
 			create: ( world ) => void this.createWorld( world ),
 			close: () => {
 
@@ -169,26 +189,30 @@ export class Front {
 			},
 		} );
 
-		this.pause = el( 'div', 'pl-screen pl-pause', root );
-		el( 'div', 'pl-pause-name pl-title pl-xb', this.pause, t( 'front.pause.title' ) );
-		const pauseMenu = el( 'nav', 'pl-pause-menu', this.pause );
-		pauseMenu.setAttribute( 'aria-label', t( 'front.pause.title' ) );
-		textButton( t( 'front.pause.continue' ), pauseMenu, () => this.play() );
-		const fromPause = textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
-		this.openers = { title: fromTitle, pause: fromPause };
-		textButton( t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
-		// the world: its seed, which the player can copy, and its size
-		const world = el( 'div', 'pl-pause-world', this.pause );
-		el( 'span', 'pl-label', world, t( 'front.pause.seed' ) );
-		const { seed, size } = context.game.world;
-		this.seed = el( 'span', 'pl-pause-seed pl-num', world, seed );
-		el( 'span', 'pl-pause-size', world, t( `front.world.${ size }` ) );
-		const copy = textButton( t( 'front.pause.copy' ), world, () => void this.copySeed() );
-		copy.setAttribute( 'aria-label', t( 'front.pause.copySeed' ) );
-		this.copy = copy.querySelector( '.pl-face' )!;
+		const { game } = context;
+		if ( game ) {
+
+			const pause = this.pause = el( 'div', 'pl-screen pl-pause', root );
+			el( 'div', 'pl-pause-name pl-title pl-xb', pause, t( 'front.pause.title' ) );
+			const pauseMenu = el( 'nav', 'pl-pause-menu', pause );
+			pauseMenu.setAttribute( 'aria-label', t( 'front.pause.title' ) );
+			textButton( t( 'front.pause.continue' ), pauseMenu, () => this.play() );
+			this.openers.pause = textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
+			textButton( t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
+			// the world: its seed, which the player can copy, and its size
+			const world = el( 'div', 'pl-pause-world', pause );
+			el( 'span', 'pl-label', world, t( 'front.pause.seed' ) );
+			const { seed, size } = game.world;
+			this.seed = el( 'span', 'pl-pause-seed pl-num', world, seed );
+			el( 'span', 'pl-pause-size', world, t( `front.world.${ size }` ) );
+			const copy = textButton( t( 'front.pause.copy' ), world, () => void this.copySeed() );
+			copy.setAttribute( 'aria-label', t( 'front.pause.copySeed' ) );
+			this.copy = copy.querySelector( '.pl-face' )!;
+
+		}
 
 		this.settings = new SettingsPage( root, {
-			graphics: context.graphics, language: context.language, player: context.game.settings,
+			graphics: context.graphics, language: context.language, player: context.player,
 			close: () => this.closeSettings(),
 			into: () => this.from === 'pause' ? 'play' : 'title',
 		} );
@@ -197,11 +221,11 @@ export class Front {
 		addEventListener( 'keydown', this.onPlayKey );
 		addEventListener( 'blur', () => {
 
-			if ( this.screen === 'play' && context.game.settings.on( 'pauseOnBlur' ) ) this.show( 'pause' );
+			if ( this.screen === 'play' && context.player.on( 'pauseOnBlur' ) ) this.show( 'pause' );
 
 		} );
-		// (the first screen: `screen` starts as the title, which it shows)
-		if ( context.opening === 'play' ) this.play();
+		// (the first screen: `screen` starts as the title, which it shows; play only on a world)
+		if ( context.opening === 'play' && game ) this.play();
 		else this.show( 'title' );
 
 	}
@@ -213,7 +237,7 @@ export class Front {
 		const now = performance.now();
 		this.rescale();
 		this.settings.update();
-		const { settings } = this.context.game, shown = settings.choice( 'stats' );
+		const shown = this.context.player.choice( 'stats' );
 		if ( this.stats.hidden !== ( shown === 'off' ) ) this.stats.hidden = shown === 'off';
 		if ( shown !== 'off' && now >= this.nextStats ) {
 
@@ -240,22 +264,24 @@ export class Front {
 
 	private show( screen: Screen ): void {
 
-		const { game } = this.context;
+		const { game, resume } = this.context;
 		const was = this.screen;
 		this.screen = screen;
 		flag( this.title, 'shown', screen === 'title' );
 		this.create.shown = screen === 'create';
-		flag( this.pause, 'shown', screen === 'pause' );
+		if ( this.pause ) flag( this.pause, 'shown', screen === 'pause' );
 		this.settings.shown = screen === 'settings';
 		flag( this.stats, 'right', screen !== 'play' );
-		if ( game.ui ) game.ui.hidden = screen !== 'play';
-		if ( screen === 'title' ) {
+		if ( ! game ) {
 
-			this.resume.hidden = ! game.resumed;
-			const slot = game.slot();
-			text( this.unread, slot.kind !== 'unreadable' ? '' : t( slot.why === 'broken' ? 'front.title.unreadBroken' : 'front.title.unreadVersion' ) );
+			// before any world: the title and its pages over the app's backdrop, nothing to play
+			if ( screen === 'title' ) this.titleNote( resume !== null );
+			this.focusFirst();
+			return;
 
 		}
+		if ( game.ui ) game.ui.hidden = screen !== 'play';
+		if ( screen === 'title' ) this.titleNote( game.resumed );
 		// the camera turns round the island behind the title (and the settings opened from it) and
 		// comes to the island view for play; the simulation stands still behind every screen, and play takes up the pause it had before the
 		// pause menu (the player's own, Space), and a paused test page keeps its pause
@@ -278,14 +304,37 @@ export class Front {
 			this.context.titleView( orbit );
 
 		}
-		const first = this.root.querySelector<HTMLButtonElement>( '.pl-screen.shown .pl-btn:not([hidden])' );
-		if ( screen !== 'play' ) first?.focus( { preventScroll: true } );
+		if ( screen !== 'play' ) this.focusFirst();
+
+	}
+
+	// 继续 where there is a game to go on with (`playable`: the page's own, or before any world a save
+	// the page can resume), and the line under the choices where the slot holds a save it cannot read
+	private titleNote( playable: boolean ): void {
+
+		const held = slot();
+		this.resume.hidden = ! playable || ( ! this.context.game && held.kind !== 'readable' );
+		text( this.unread, held.kind !== 'unreadable' ? '' : t( held.why === 'broken' ? 'front.title.unreadBroken' : 'front.title.unreadVersion' ) );
+
+	}
+
+	private focusFirst(): void {
+
+		this.root.querySelector<HTMLButtonElement>( '.pl-screen.shown .pl-btn:not([hidden])' )?.focus( { preventScroll: true } );
 
 	}
 
 	private play(): void {
 
 		this.show( 'play' );
+
+	}
+
+	// the title's 继续: play the page's game, or before any world reload into the saved one's
+	private goOn(): void {
+
+		if ( this.context.game ) this.play();
+		else this.context.resume?.();
 
 	}
 
@@ -300,7 +349,7 @@ export class Front {
 	private async createWorld( world: WorldName ): Promise<void> {
 
 		const { game } = this.context;
-		if ( world.seed !== game.world.seed || world.size !== game.world.size ) return this.context.newWorld( world );
+		if ( ! game || world.seed !== game.world.seed || world.size !== game.world.size ) return this.context.newWorld( world );
 		await game.startOver();
 		this.play();
 
@@ -309,25 +358,27 @@ export class Front {
 	// the seed onto the clipboard; where the browser refuses, the seed is selected for the player's own copy
 	private async copySeed(): Promise<void> {
 
+		const { game } = this.context, { seed, copy } = this;
+		if ( ! game || ! seed || ! copy ) return;
 		let done = false;
 		try {
 
-			await navigator.clipboard.writeText( this.context.game.world.seed );
+			await navigator.clipboard.writeText( game.world.seed );
 			done = true;
 
 		} catch {
 
 			const range = document.createRange();
-			range.selectNodeContents( this.seed );
+			range.selectNodeContents( seed );
 			getSelection()?.removeAllRanges();
 			getSelection()?.addRange( range );
 
 		}
-		text( this.copy, t( done ? 'front.pause.copied' : 'front.pause.selected' ) );
+		text( copy, t( done ? 'front.pause.copied' : 'front.pause.selected' ) );
 		const shown = ++ this.copied;
 		setTimeout( () => {
 
-			if ( shown === this.copied ) text( this.copy, t( 'front.pause.copy' ) );
+			if ( shown === this.copied ) text( copy, t( 'front.pause.copy' ) );
 
 		}, 2000 );
 
@@ -335,7 +386,8 @@ export class Front {
 
 	private toTitle(): void {
 
-		if ( this.context.game.keeps ) this.context.game.autosave();
+		const { game } = this.context;
+		if ( game?.keeps ) game.autosave();
 		this.show( 'title' );
 
 	}
@@ -351,7 +403,7 @@ export class Front {
 	private closeSettings(): void {
 
 		this.show( this.from );
-		this.openers[ this.from ].focus( { preventScroll: true } );
+		this.openers[ this.from ]?.focus( { preventScroll: true } );
 
 	}
 
@@ -402,7 +454,7 @@ export class Front {
 	// In play: Esc that the game's interface let pass opens the pause menu.
 	private readonly onPlayKey = ( e: KeyboardEvent ): void => {
 
-		if ( this.screen !== 'play' || e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey ) return;
+		if ( this.screen !== 'play' || ! this.pause || e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey ) return;
 		const target = e.target as Element | null;
 		if ( target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ) return;
 		e.preventDefault();

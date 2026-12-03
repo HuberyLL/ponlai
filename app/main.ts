@@ -1,6 +1,7 @@
 // The app: the one place that assembles it, from the render pipeline's assembly and the island's stages.
 //
-// The app: the one place that assembles it. It hands the render pipeline's assembly
+// The app: the one place that assembles it, on the world's page (the title alone, before any world,
+// is TitlePage.ts's, Opening.ts). It hands the render pipeline's assembly
 // (render/index.ts `startScene`) the island's content: the island's stages (IslandStages.ts) and
 // the app's own parts (app/: the camera views, the GUI, its part of the frame, of the scene jump
 // and of the diagnostics), each in the slot between the render pipeline's stages where its

@@ -179,18 +179,15 @@
 		"name": "Ponlai",
 		"load": {
 			"label": "Loading, {{percent}}%",
-			"renderer": "Laying out the canvas",
-			"sky": "Lighting the sky",
-			"ground": "The island rises",
-			"world": "Stone takes shape",
-			"plants": "Plants grow",
-			"water": "The tide comes in",
-			"haze": "Mist rises",
-			"warm-up": "Grinding the ink",
-			"loop": "Into the picture",
-			"chunks": "The island rises {{done}} / {{total}}",
-			"failed": "The load failed",
-			"shown": "Into the picture"
+			"prepare": "Preparing",
+			"terrain": "Generating terrain",
+			"terrainCount": "Generating terrain  {{done}} / {{total}}",
+			"renderer": "Starting the renderer",
+			"island": "Building the island",
+			"shaders": "Compiling shaders",
+			"shadersCount": "Compiling shaders  {{done}} / {{total}}",
+			"enter": "Entering the world",
+			"failed": "The load failed"
 		},
 		"title": {
 			"continue": "Continue",
