@@ -963,7 +963,7 @@ export class Pipeline {
 		if ( ! this.exposureReading ) {
 
 			this.exposureReading = true;
-			const ticket = preExposure.ticket(), settle = frame.settle !== undefined;
+			const ticket = preExposure.ticket( this.resolver?.rest ?? null ), settle = frame.settle !== undefined;
 			this.readExposure().then( ( e ) => {
 
 				preExposure.observe( ticket, e.ev );
