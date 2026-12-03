@@ -130,7 +130,7 @@ give: automation, A/B statistics and our own pass names.
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
 | The chunks' derived products against their builders | `tools/island/verify-chunk-derived.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
-| What the generated islands look like from above for many seeds and sizes, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |
+| What the generated islands and their sea floors look like from above, with cross-sections, for many seeds and sizes, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |
 | Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |

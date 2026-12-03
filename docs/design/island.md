@@ -94,8 +94,9 @@ seed and size always make the same world. The checks' values:
 
 ## The sea floor
 
-- Offshore stones stay submerged and form patchy seabed detail: no sea stacks or reefs, and nothing
-  breaks the surface off the island.
+- Offshore stones stay submerged and form patchy seabed detail: no sea stacks, and nothing breaks
+  the surface off the island. Fringing reefs stay under the water: a reef crest lies about half a
+  metre deep.
 - Large blocks heap below the stretches of coast that shed them. Elsewhere the shelf is mostly
   clear sand and platform. Avoid stones sprinkled evenly round the coast.
 - The sea floor around the coast is zoned like a real rocky shore:
@@ -106,13 +107,28 @@ seed and size always make the same world. The checks' values:
   - seagrass only below the swell's reach (from about 3.5 m down), in meadows tens of metres across
     with sharp edges and sand holes.
 - Nothing on the floor runs one way across the whole sea.
-- The floor's depth is real, and the water's colour comes from it. From the coast the floor curves
-  down like a beach's equilibrium profile, compressed in distance, to a terrace (a reef flat) 3 to
-  10 m deep whose width varies along the coast, then an outer slope to about 40 m, and the deep sea
-  at about 50 m, all within some 100 to 150 m of the coast. A beach shoals gently, a cliff drops off
-  more steeply. The outer slope is cut by low ridges and grooves running down it, a few metres high
-  and a few tens of metres apart, varying along the coast. The deep sea is deep enough that the
-  floor's light fades out before the far floor's edge, so no edge shows across the sea.
+- The floor's depth is real, and the water's colour comes from it. The island is a rocky high
+  island with fringing reefs, and its floor follows how such reefs grow; the zones' widths are
+  compressed to the island's size, while depths, slopes and the features' own sizes stay real:
+  - On the coasts open to the swell, a reef flat some 15 to 30 m wide: a moat 1 to 3 m deep with
+    sand pools and coral heads (bommies), behind a reef crest that rises to about half a metre under
+    the surface at the flat's seaward edge. Channels cut the flat at the head of a bay and here and
+    there along the coast.
+  - Outside the crest, spurs and grooves run down the reef front where the swell reaches, a few
+    tens of metres apart.
+  - In the lee and in the bays, a beach's sand shallows lie on a fine sand's equilibrium profile
+    (depth growing as the distance to the power two-thirds), under a metre deep for some 25 m out,
+    then steepen into the shoreface. A beach open to the swell has a low bar.
+  - Under a headland's cliff there is no flat: a narrow platform and boulders at the foot, then
+    deep water within a few tens of metres.
+  - The reef front varies along the coast from a gentle slope with terraces to a near-vertical wall.
+    Below it an upper slope runs to some 10 to 15 m deep, with patch reefs, then a lower slope to
+    the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of one depth
+    runs round the island.
+
+  Going out from the coast the floor only deepens, except over the reef crest, a bar, a coral head
+  or a patch reef. The deep sea is deep enough that the floor's light fades out before the far
+  floor's edge, so no edge shows across the sea.
 
 ## The cliffs
 

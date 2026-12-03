@@ -24,7 +24,7 @@ import { hash3i } from '../../render/data.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { drawIsland, drawShape, fill, LAND_RADIUS, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
 import { buildCoastField, coastSample, drawCoast, sampleCoast, type CoastDraw, type CoastField } from './CoastField.ts';
-import { bandWidth, heightAt } from './Heights.ts';
+import { bandWidth, landTop } from './Heights.ts';
 
 // The flat share is set by size: the coast's band is as wide on every size (Heights.ts), so it takes
 // a larger share of a smaller island's land (its share goes as one over the square root of the area).
@@ -116,7 +116,8 @@ export function measure( shape: Shape, coast: CoastField, size: WorldSize, maps?
 		const k = j * nx + i, x = x0 + ( i + 0.5 ) * GRID, z = z0 + ( j + 0.5 ) * GRID;
 		const dd = dist.sample( x, z );
 		sampleCoast( coast, x, z, s );
-		d[ k ] = dd; h[ k ] = heightAt( dd, s, x, z );
+		// (the level check reads the plateau alone: the sea's cells hold the sea's level)
+		d[ k ] = dd; h[ k ] = dd <= 0 ? landTop( - dd, s, x, z ) : 0;
 		if ( dd < 0 ) {
 
 			landCells ++;

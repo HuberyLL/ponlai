@@ -544,7 +544,7 @@ async function main() {
 		const seed = island.seed, kind = island.built ? 'chunk' : 'stones';
 		island.land = land;
 		// the bamboo's stands, whose crown and noon shade the swaths keep out of (Grass.ts), as the page has them
-		island.chunks = Promise.all( chunkKeys( land ).map( ( key ) => {
+		island.chunks = Promise.all( chunkKeys( land, grids ).map( ( key ) => {
 
 			const [ ci, cj ] = parseChunkKey( key );
 			jobs ++;

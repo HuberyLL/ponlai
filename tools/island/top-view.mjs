@@ -8,7 +8,7 @@
 //
 // Usage:
 //   node tools/island/top-view.mjs [--size small,medium,large] [--seeds 1..12] [--raw] [--cols 6]
-//       [--px 400] [--out dir] [--profiles n] [--floor current,a,b,c] [--frame f]
+//       [--px 400] [--out dir] [--profiles n] [--frame f]
 //   node tools/island/top-view.mjs --stats [--size ...] [--seeds 1..100]
 //
 // Options:
@@ -20,9 +20,6 @@
 //   --out dir      the output folder (artifacts/top-view/<UTC stamp>)
 //   --stats        draws nothing: runs every seed through the checks and reports per size
 //   --profiles n   also draws each island's cross-sections along n rays from the world's centre (16)
-//   --floor list   the sea floors to draw: current (Heights.ts `seaFloor` and `outerSpurs`, as the
-//                  world builds it) and the prototypes of Seabed.ts `SEABED_VARIANTS` (a, b, c);
-//                  with more than one, each island is also drawn with the floors side by side
 //   --frame f      widens every size's frame by this factor (1), to show the floor out to the deep
 //
 // What a tile shows. Every size has one frame (small 260 m, medium 340 m, large 480 m across,
@@ -33,26 +30,30 @@
 // and every 0.5 m from it), the largest stretch of plateau (the playability check's flat land) bright green, the rest
 // of the land dull green to brown. A band along the coast shows its kind: red a sea cliff, yellow a
 // beach, purple a grass bank, mixed where the kinds grade into each other. A label in the tile's top
-// left corner gives the size's letter, the seed and the floor (N the current one, A, B, C the
-// prototypes); a red label marks an island that failed a check.
+// left corner gives the size's letter and the seed; a red label marks an island that failed a check.
+// The sea floor is the world's (Seabed.ts `seaFloor`, as the far grid is built from the land
+// lattice's own distance: WorldLand.ts), so the island's solid and the near tiles' fine distance
+// are not drawn.
 //
-// Output: one PNG per island and floor (<size>-<seed>-<floor>.png), the islands of each floor tiled
-// (tiles-<floor>.png) and, with several floors, each island's floors side by side
-// (compare-<size>-<seed>.png), with
+// Output: one PNG per island (<size>-<seed>.png), the islands tiled (tiles.png), with
 // index.json (per island: the seed, the candidate played, the recipe, the checks' measures and the
 // generation's time) in the output folder; a line per island on stdout. With --stats: per size the
 // share of seeds whose island passes every check, the share whose first candidate passes, the mean
 // and most candidates drawn, the mean and longest generation time, the farthest land from the
 // world's centre and the roughest flat (the level check's measure) over the islands that pass, and
-// how often each check failed on a first candidate; written to stats.json. Per island and floor
-// a line on stdout also measures the floor: the share of the sea within 60 m of the coast in depth
+// how often each check failed on a first candidate; written to stats.json. Per island a line on
+// stdout also measures the floor: the share of the sea within 60 m of the coast in depth
 // bands (under 5 m, 5 to 20 m, over 20 m), the distance out from the coast at which the floor first
 // passes 10 m and 20 m of depth (10th, 50th and 90th percentile over the coast), and the 16 m cells
-// (the world's chunks) of the frame by what they would hold: land within 26 m (today's chunks),
-// floor above -1.6 m (the shallows the island's solid draws today) and floor above -20 m.
+// (the world's chunks) of the frame by what they hold: land within 26 m, floor above -1.6 m and
+// floor above -20 m or land within 26 m (the world's chunks, SeabedTile.ts `floorCells`, near
+// enough).
 //
-// What a profile shows (--profiles, <size>-<seed>-<floor>-profiles.png). Each ray from the world's centre is
-// cut at its last coast crossing and drawn as height against the distance from that coast point, in
+// What a profile shows (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre
+// finds its last coast crossing; the profile runs from that coast point along the coast's normal,
+// following the land's distance's gradient out to sea and back inland (so it crosses the floor's
+// bands square, as a survey line would, and does not slant across a headland's or a bay's), and is
+// drawn as height against the length along that path, in
 // the coast's kind's colour (as the band above), at true scale (no vertical exaggeration). The upper
 // panel runs from 30 m inland to 170 m out (grid every 10 m across, 5 m up and down), the lower one
 // the nearshore from 15 m inland to 90 m out (grid every 5 m and 1 m). The dashed white curve is a
@@ -74,9 +75,8 @@ import { LAND, LAND_N } from '../../packages/island/world/LandLattice.ts';
 import { LAND_RADIUS, WORLD_SIZES, isWorldSize } from '../../packages/island/world/IslandShape.ts';
 import { candidate, candidateSeed, generateIsland, measure, CHECKS } from '../../packages/island/world/Playability.ts';
 import { coastSample, sampleCoast } from '../../packages/island/world/CoastField.ts';
-import { smoothstep } from '../../packages/render/data.ts';
-import { heightAt, outerSpurs } from '../../packages/island/world/Heights.ts';
-import { blurCoast, coastAt, reefFloor, SEABED_VARIANTS } from '../../packages/island/world/Seabed.ts';
+import { landTop } from '../../packages/island/world/Heights.ts';
+import { buildSeaGrid, seaFloor } from '../../packages/island/world/Seabed.ts';
 
 const FRAME = { small: 130, medium: 170, large: 240 };
 // the width of the coast's coloured band (m), about four pixels of a 400 px tile
@@ -84,7 +84,7 @@ const RING = { small: 3, medium: 4, large: 5 };
 
 function parseArgs( argv ) {
 
-	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, floors: [ 'current' ], frame: 1 };
+	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -96,14 +96,12 @@ function parseArgs( argv ) {
 		else if ( a === '--out' ) o.out = v();
 		else if ( a === '--stats' ) o.stats = true;
 		else if ( a === '--profiles' ) o.profiles = Number( v() );
-		else if ( a === '--floor' ) o.floors = v().split( ',' );
 		else if ( a === '--frame' ) o.frame = Number( v() );
 		else usage( `unknown option ${ a }` );
 
 	}
 	for ( const s of o.sizes ) if ( ! isWorldSize( s ) ) usage( `unknown size ${ s } (small, medium, large)` );
 	if ( ! ( o.cols >= 1 ) || ! ( o.px >= 64 ) ) usage( '--cols must be at least 1 and --px at least 64' );
-	for ( const f of o.floors ) if ( f !== 'current' && ! Object.hasOwn( SEABED_VARIANTS, f ) ) usage( `unknown floor ${ f } (current, ${ Object.keys( SEABED_VARIANTS ).join( ', ' ) })` );
 	if ( ! ( o.frame >= 0.5 && o.frame <= 3 ) ) usage( '--frame must be between 0.5 and 3' );
 	o.seeds ??= seedList( o.stats ? '1..100' : '1..12' );
 	return o;
@@ -197,31 +195,24 @@ function runStats() {
 
 function runViews() {
 
-	const tiles = Object.fromEntries( opts.floors.map( ( f ) => [ f, [] ] ) ), index = [];
+	const tiles = [], index = [];
 	for ( const size of opts.sizes ) for ( const seed of opts.seeds ) {
 
 		const { made, ms } = island( seed, size );
-		const ground = groundOf( made );
-		const row = [];
-		for ( const floor of opts.floors ) {
-
-			const at = heightOf( ground, floor );
-			const tile = draw( made, ground, at, size, opts.px, floor );
-			writeFileSync( path.join( out, `${ size }-${ seed }-${ floor }.png` ), encodePng( tile ) );
-			if ( opts.profiles > 0 ) writeFileSync( path.join( out, `${ size }-${ seed }-${ floor }-profiles.png` ), encodePng( profiles( made, ground, at, opts.profiles ) ) );
-			tiles[ floor ].push( tile ); row.push( tile );
-			console.log( `${ size } ${ seed } ${ floor }: ${ tile.measures }` );
-
-		}
-		if ( row.length > 1 ) writeFileSync( path.join( out, `compare-${ size }-${ seed }.png` ), encodePng( tiled( row, row.length ) ) );
+		const ground = groundOf( made ), at = heightOf( ground );
+		const tile = draw( made, ground, at, size, opts.px );
+		writeFileSync( path.join( out, `${ size }-${ seed }.png` ), encodePng( tile ) );
+		if ( opts.profiles > 0 ) writeFileSync( path.join( out, `${ size }-${ seed }-profiles.png` ), encodePng( profiles( made, ground, at, opts.profiles ) ) );
+		tiles.push( tile );
+		console.log( `${ size } ${ seed } floor: ${ tile.measures }` );
 		const c = made.checks;
-		index.push( { size, seed, candidate: made.candidate, recipe: made.shape.draw.recipe, ms: Math.round( ms ), checks: c, floors: Object.fromEntries( opts.floors.map( ( f, k ) => [ f, row[ k ].measures ] ) ) } );
+		index.push( { size, seed, candidate: made.candidate, recipe: made.shape.draw.recipe, ms: Math.round( ms ), checks: c, floor: tile.measures } );
 		console.log( `${ size } ${ seed }: ${ made.shape.draw.recipe }, candidate ${ made.candidate }, ${ c.pass ? 'pass' : 'FAIL' }; flat ${ c.flatShare.toFixed( 2 ) }, level ${ c.level.toFixed( 3 ) } m, narrow ${ c.narrow.toFixed( 3 ) }, beach ${ c.beach.toFixed( 0 ) } m, cliff/beach/bank ${ c.shares.map( ( v ) => v.toFixed( 2 ) ).join( '/' ) }; ${ ms.toFixed( 0 ) } ms` );
 
 	}
-	for ( const floor of opts.floors ) writeFileSync( path.join( out, `tiles-${ floor }.png` ), encodePng( tiled( tiles[ floor ], opts.cols ) ) );
+	writeFileSync( path.join( out, 'tiles.png' ), encodePng( tiled( tiles, opts.cols ) ) );
 	writeFileSync( path.join( out, 'index.json' ), JSON.stringify( index, null, '\t' ) );
-	console.log( `wrote ${ path.relative( ROOT, out ) }/ (tiles-<floor>.png, ${ index.length } islands, ${ opts.floors.length } floors, index.json)` );
+	console.log( `wrote ${ path.relative( ROOT, out ) }/ (tiles.png, ${ index.length } islands, index.json)` );
 
 }
 
@@ -255,33 +246,25 @@ function groundOf( made ) {
 
 	const lattice = made.land.signedDistance( { i0: 0, j0: 0, i1: LAND_N, j1: LAND_N } ), H = LAND.half;
 	const dist = ( x, z ) => lattice.sample( x, z ) + Math.hypot( Math.max( - H - x, 0, x - H ), Math.max( - H - z, 0, z - H ) );
-	return { dist, coast: made.coast, blur: blurCoast( made.coast, dist ), s: coastSample(), at: coastSample() };
+	return { dist, coast: made.coast, sea: buildSeaGrid( made.coast, dist ), s: coastSample() };
 
 }
 
-// The height map at ( x, z ) with the floor `floor`: the land as Heights.ts draws it; at sea the
-// current floor as the world builds it (the far floor's spurs included) or a prototype of
-// Seabed.ts, both from the nearest coast point along the distance's gradient (4 m differences); a
-// prototype reads the coast's values blurred far out (Seabed.ts `coastAt`).
-function heightOf( ground, floor ) {
+// The height map at ( x, z ): the land as Heights.ts draws it, the sea floor as the world's far grid
+// is built (Seabed.ts `seaFloor` on the land lattice's own distance).
+function heightOf( ground ) {
 
-	const { dist, coast, blur, s, at } = ground, e = 2, V = SEABED_VARIANTS[ floor ];
+	const { dist, coast, sea, s } = ground;
 	return ( x, z ) => {
 
 		const d = dist( x, z );
-		sampleCoast( coast, x, z, s );
-		if ( d <= 0 ) return heightAt( d, s, x, z );
-		const gx = ( dist( x + e, z ) - dist( x - e, z ) ) / ( 2 * e ), gz = ( dist( x, z + e ) - dist( x, z - e ) ) / ( 2 * e );
-		const g = Math.hypot( gx, gz ) || 1, ax = x - d * gx / g, az = z - d * gz / g;
-		if ( ! V ) return heightAt( d, s, x, z ) + outerSpurs( d, x, z, ax, az );
-		// (the gradient's length falls below 1 within 2 m of a line where the nearest coast point jumps)
-		return reefFloor( V, d, coastAt( coast, blur, x, z, d, at ), x, z, ax, az, smoothstep( 0.8, 0.97, g ) );
+		return d <= 0 ? landTop( - d, sampleCoast( coast, x, z, s ), x, z ) : seaFloor( coast, sea, dist, x, z );
 
 	};
 
 }
 
-function draw( made, ground, at, size, px, floor ) {
+function draw( made, ground, at, size, px ) {
 
 	const half = FRAME[ size ] * opts.frame, m = half * 2 / px;
 	const maps = {};
@@ -341,8 +324,7 @@ function draw( made, ground, at, size, px, floor ) {
 		data.set( c.map( Math.round ), k * 3 );
 
 	}
-	const name = floor === 'current' ? 'N' : floor.toUpperCase();
-	label( data, px, `${ size[ 0 ].toUpperCase() }${ made.seed } ${ name }`, made.checks.pass ? [ 0, 0, 0 ] : [ 220, 0, 0 ] );
+	label( data, px, `${ size[ 0 ].toUpperCase() }${ made.seed }`, made.checks.pass ? [ 0, 0, 0 ] : [ 220, 0, 0 ] );
 	legend( data, px, m );
 	return { width: px, height: px, data, measures: measures( ground, at, half ) };
 
@@ -454,7 +436,24 @@ function measures( ground, at, half ) {
 
 // ------------------------------------------------------------------ profiles
 
-// the island's cross-sections along n rays from the world's centre, two panels at true scale
+// The path from ( x, z ) along the land distance's gradient, `length` m (back up it when negative),
+// as points every `step` m.
+function normalPath( dist, x, z, length, step ) {
+
+	const e = 0.5, out = [ [ x, z ] ], sign = Math.sign( length );
+	for ( let t = step; t <= Math.abs( length ); t += step ) {
+
+		const gx = dist( x + e, z ) - dist( x - e, z ), gz = dist( x, z + e ) - dist( x, z - e ), g = Math.hypot( gx, gz ) || 1;
+		x += sign * step * gx / g; z += sign * step * gz / g;
+		out.push( [ x, z ] );
+
+	}
+	return out;
+
+}
+
+// the island's cross-sections along the coast's normals at n coast points (each ray from the
+// world's centre's last coast crossing), two panels at true scale
 function profiles( made, ground, at, n ) {
 
 	const dist = ground.dist;
@@ -475,13 +474,8 @@ function profiles( made, ground, at, n ) {
 		if ( cross < 0 ) continue;
 		sampleCoast( made.coast, ux * cross, uz * cross, s );
 		const colour = [ 0, 1, 2 ].map( ( i ) => s.cliff * KIND.cliff[ i ] + s.beach * KIND.beach[ i ] + s.bank * KIND.bank[ i ] );
-		const points = [];
-		for ( let x = - 30; x <= 170; x += step ) {
-
-			const t = cross + x;
-			points.push( [ x, at( ux * t, uz * t ) ] );
-
-		}
+		const inland = normalPath( dist, ux * cross, uz * cross, - 30, step ).reverse(), out = normalPath( dist, ux * cross, uz * cross, 170, step );
+		const points = [ ...inland.map( ( [ x, z ], i ) => [ ( i - inland.length + 1 ) * step, at( x, z ) ] ), ...out.slice( 1 ).map( ( [ x, z ], i ) => [ ( i + 1 ) * step, at( x, z ) ] ) ];
 		rays.push( { colour, points } );
 
 	}

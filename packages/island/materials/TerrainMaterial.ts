@@ -124,7 +124,8 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
 // beside a beach stays the cliff's); under the water every coast's faces that look up turn to the
 // floor's clean sand over `floorSand` (m), so the island's shallows meet the sea floor's tiles at
-// their seam (SHELF_CEILING, -1.6 m) in the floor's own colour, and every face does over `cut`. On
+// their seam (Heights.ts `shelfCeiling`, -1.6 m near the coast) in the floor's own colour, and
+// every face does over `cut`. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
 // is the cliff top's bevel). The bank's ground lies on faces over `bankUp`. Its turf keeps off where
 // the bank's earth is open (Soil.ts `soilBank`, from Heights.ts `bankOpen`: in patches along the

@@ -123,7 +123,7 @@ async function loadConsumers() {
 
 async function buildChunks( land, grids, threads ) {
 
-	const field = landField( land, grids ), bytes = land.toBytes(), keys = chunkKeys( land );
+	const field = landField( land, grids ), bytes = land.toBytes(), keys = chunkKeys( land, grids );
 	const workers = Array.from( { length: Math.min( threads, keys.length ) }, () => new Worker( fileURLToPath( import.meta.url ) ) );
 	const out = new Map();
 	let next = 0;

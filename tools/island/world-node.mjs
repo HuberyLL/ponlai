@@ -131,19 +131,20 @@ export function meshClosure( meshes, { open = () => false } = {} ) {
 		}
 
 	}
-	let boundary = 0, openEdges = 0, nonManifold = 0, flipped = 0;
+	let boundary = 0, openEdges = 0, nonManifold = 0, flipped = 0, firstBoundary = null;
 	for ( const [ key, uses ] of edges ) {
 
 		const forward = uses & 0xffff, reverse = uses >>> 16, n = forward + reverse;
 		if ( n === 1 ) {
 
 			const p = Math.floor( key / 0x4000000 ), q = key % 0x4000000;
-			if ( open( at.slice( p * 3, p * 3 + 3 ), at.slice( q * 3, q * 3 + 3 ) ) ) openEdges ++; else boundary ++;
+			if ( open( at.slice( p * 3, p * 3 + 3 ), at.slice( q * 3, q * 3 + 3 ) ) ) openEdges ++;
+			else if ( boundary ++ === 0 ) firstBoundary = at.slice( p * 3, p * 3 + 3 );
 
 		} else if ( n > 2 ) nonManifold ++;
 		else if ( forward !== 1 ) flipped ++;
 
 	}
-	return { welded: ids.size, triangles, degenerate, boundary, open: openEdges, nonManifold, flipped };
+	return { welded: ids.size, triangles, degenerate, boundary, firstBoundary, open: openEdges, nonManifold, flipped };
 
 }

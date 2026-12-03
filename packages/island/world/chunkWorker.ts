@@ -6,7 +6,7 @@
 // options) and the land the main thread gave this worker, never on the jobs before it.
 //
 // - `land`: the island of a seed and a size (Playability.ts `generateIsland`) and the world's grids
-//   (the coast field, the far floor's grid), with what the main thread needs before any chunk
+//   (the coast field, the sea grid, the far floor's grid), with what the main thread needs before any chunk
 //   arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's fields over the
 //   fields' bounds, the walking loop). Cached under its own key.
 // - `field`: the land field (Chunks.ts `landField`, with the world's grids: a few tenths of a
@@ -29,7 +29,7 @@
 import { buildChunk, landField, landWindow, S, type ChunkData, type LandField } from './Chunks.ts';
 import { simplifierReady } from './IslandSimplify.ts';
 import { LandLattice } from './LandLattice.ts';
-import { buildFarFloor, nearLandCells, underLand } from './SeabedTile.ts';
+import { buildFarFloor, floorCells, underLand } from './SeabedTile.ts';
 import { farHeight, openSeaBeds, SHELF_CEILING } from './Bathymetry.ts';
 import { worldLand } from './WorldLand.ts';
 import type { WorldSize } from './IslandShape.ts';
@@ -44,7 +44,7 @@ export function buildLand( seed: number, size: WorldSize ): LandData {
 
 	const { land, grids, candidate } = worldLand( seed, size );
 	const open = farHeight( grids.far );
-	const near = nearLandCells( land );
+	const near = floorCells( land, grids.far );
 	const chunks = new Int32Array( near.flat() );
 	const bounds = fieldBounds( land );
 	const w = bounds.x1 - bounds.x0, h = bounds.z1 - bounds.z0;
@@ -160,7 +160,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			// (each copy with its own grids: a reply transfers every buffer under it)
 			const g = field.grids;
 			const copies = Array.from( { length: job.copies }, () => ( {
-				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, far: { data: g.far.data.slice() } },
+				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, sea: { dist: g.sea.dist.slice(), blur: g.sea.blur.slice() }, far: { data: g.far.data.slice() } },
 			} ) );
 			post( { kind: 'field', copies } );
 			break;
