@@ -28,8 +28,10 @@ import { FloorMesh, ribbon, tube, blob, smoothNormals, dirAt, ShadeMedium, bakeS
 //     2.6 cm apart
 //   - branching coral (Acropora): a thicket of tapering branches 1.3 to 3 cm thick, 0.55 m across
 //     and 0.3 m tall, its holes open between them
-//   - massive coral (Porites): a full dome of 0.5 m radius and 0.42 m high swelling into a few broad
-//     hummocks, its base tucked in and sunk 0.1 m into the floor
+//   - massive coral (Porites): a head of 0.5 m radius and 0.42 m high built of rounded lobes, its top
+//     a little flattened, its base tucked in and sunk 0.1 m into the floor
+//   - a microatoll (Porites grown up to the low water): a flat dead top 0.5 m in radius, 0.4 m over the
+//     floor, on its living rim and sides, its outline lobed
 //   - soft coral (Dendronephthya): a translucent stalk 5 cm thick at its foot, branching into twigs
 //     that end in bundles of coloured polyps 2.4 to 3.6 cm across, crowded on a lobed crown 0.3 m
 //     across; 0.37 m tall
@@ -756,40 +758,55 @@ export function branchingCoralGeometry( far = false ): THREE.BufferGeometry {
 
 }
 
-// The massive Porites (P. lutea, P. lobata): a hemisphere or a helmet, its shoulders full, swelling
-// into a few broad hummocks; its surface lumps and the furrows between them are the painter's relief
-// (FloorMaterial.ts `poritesPaint`), finer than either level's triangles. The dome's profile is a
-// superellipse ( x / radius )^( 2 / shoulder ) + ( y / height )^( 2 / shoulder ) = 1, fuller than an
-// ellipse; under its widest ring the base tucks in a little to `tuck` of the radius and runs down
-// into the floor to `foot`, so a colony leaning on a slope keeps its base under the ground. The
-// hummocks: `hummocks` swellings of the radius, each a Gaussian of the angle from its own direction
-// (`hummockWidth` rad), `hummock` of the radius at most. Each colony's height and outline are its
-// own (FloorLife.ts `tall`, `warp`).
-const PORITES = { radius: 0.5, height: 0.42, shoulder: 0.75, tuck: 0.9, foot: - 0.1, hummocks: 6, hummock: 0.12, hummockWidth: 0.45 } as const;
-// the dome's rings from its top to its widest and its columns round, near and far
-const PORITES_GRID = [ [ 8, 24 ], [ 4, 14 ] ] as const;
-const PORITES_HUMMOCKS = ( () => {
+// The massive Porites (P. lutea, P. lobata): a head a metre to a few across, its shoulders full,
+// built of lobes: a large head is never a smooth dome, but a mass of rounded lobes a fifth to a tenth
+// of its width with furrows between them, which read from above where the painter's finer lumps
+// (FloorMaterial.ts `poritesPaint`) do not. The head's profile is a superellipse ( x / radius )^( 2 /
+// shoulder ) + ( y / height )^( 2 / shoulder ) = 1, fuller than an ellipse, its top a little flattened
+// (`flat`: the share of the height over which the top levels off, as a head's top does where it
+// nears the low water and dies back); under its widest ring the base tucks in to `tuck` of the
+// radius and runs down into the floor to `foot`, so a colony leaning on a slope keeps its base under
+// the ground. Its lobes (LOBES): two sets of swellings of the radius, each a Gaussian of the angle
+// from its own direction: a few broad ones (`broad`: count, the most of the radius, the width in
+// rad) and many knobs on them (`knobs`), their directions spread evenly over the head (a golden
+// spiral, jittered) so the knobs neither cluster nor leave a smooth patch. Each colony's height and
+// outline are its own (FloorLife.ts `tall`, `warp`).
+const PORITES = { radius: 0.5, height: 0.42, shoulder: 0.7, flat: 0.12, tuck: 0.88, foot: - 0.1 } as const;
+const LOBES = { broad: [ 6, 0.14, 0.5 ], knobs: [ 34, 0.085, 0.2 ] } as const;
+// the head's rings from its top to its widest and its columns round, near and far
+const PORITES_GRID = [ [ 16, 56 ], [ 6, 18 ] ] as const;
+const PORITES_LOBES = ( () => {
 
-	const rng = mulberry32( 0x9047 );
-	return Array.from( { length: PORITES.hummocks }, ( _, k ) => ( {
-		dir: dirAt( 0.35 + rng() * 0.9, ( k + rng() * 0.7 ) / PORITES.hummocks * TAU ),
-		size: PORITES.hummock * ( 0.5 + 0.5 * rng() ),
-	} ) );
+	const rng = mulberry32( 0x9047 ), out: { dir: THREE.Vector3; size: number; width: number }[] = [];
+	for ( const [ count, size, width ] of [ LOBES.broad, LOBES.knobs ] ) {
+
+		for ( let k = 0; k < count; k ++ ) {
+
+			// (over the upper hemisphere and the shoulders: the polar angle's cosine from 1 to -0.15)
+			const cy = 1 - 1.15 * ( k + 0.5 + ( rng() - 0.5 ) * 0.6 ) / count;
+			out.push( { dir: dirAt( Math.acos( cy ), k * 2.39996 + ( rng() - 0.5 ) * 0.5 ), size: size * ( 0.55 + 0.45 * rng() ), width: width * ( 0.8 + 0.4 * rng() ) } );
+
+		}
+
+	}
+	return out;
 
 } )();
 
-/** A massive Porites: a dome of 0.5 m radius and 0.42 m high, swelling into broad hummocks. */
+/** A massive Porites: a head of 0.5 m radius and 0.42 m high, built of rounded lobes (LOBES). */
 export function massiveCoralGeometry( far = false ): THREE.BufferGeometry {
 
 	const M = new FloorMesh(), P = PORITES;
 	const [ rings, cols ] = PORITES_GRID[ far ? 1 : 0 ];
+	// (the far level keeps the broad lobes alone: its triangles cannot hold the knobs)
+	const lobes = far ? PORITES_LOBES.slice( 0, LOBES.broad[ 0 ] ) : PORITES_LOBES;
 	const swell = ( dir: THREE.Vector3 ) => {
 
 		let s = 1;
-		for ( const H of PORITES_HUMMOCKS ) {
+		for ( const H of lobes ) {
 
-			const a = Math.acos( Math.min( dir.dot( H.dir ), 1 ) ) / P.hummockWidth;
-			s += H.size * Math.exp( - a * a );
+			const a = Math.acos( Math.min( dir.dot( H.dir ), 1 ) ) / H.width;
+			if ( a < 3 ) s += H.size * Math.exp( - a * a );
 
 		}
 		return s;
@@ -800,6 +817,8 @@ export function massiveCoralGeometry( far = false ): THREE.BufferGeometry {
 	const data = ( y: number ): [ number, number, number, number ] => [ 0, FLOOR_PART.DOME, 0.5, Math.min( Math.max( y / P.height, 0 ), 1 ) ];
 	const first = M.pos.length / 3, i0 = M.idx.length;
 	// the top, then each ring of the dome down to its widest, then the base's two
+	// the profile's height (a share) levelled off over its top `flat`, rescaled to reach 1 at the top
+	const knee = 1 - P.flat, level = ( v: number ) => ( v > knee ? knee + ( v - knee ) * 0.25 : v ) / ( knee + P.flat * 0.25 );
 	const top = M.v( p.set( 0, P.height * swell( up ), 0 ), up, data( P.height ) );
 	const ring = ( r: number, y: number, along: ( a: number ) => THREE.Vector3 ) => {
 
@@ -817,7 +836,7 @@ export function massiveCoralGeometry( far = false ): THREE.BufferGeometry {
 	for ( let i = 1; i <= rings; i ++ ) {
 
 		const t = i / rings * Math.PI / 2, s = Math.sin( t ), c = Math.cos( t );
-		rows.push( ring( P.radius * full( s ), P.height * full( c ), ( a ) => dir.set( s * Math.cos( a ), c, s * Math.sin( a ) ) ) );
+		rows.push( ring( P.radius * full( s ), P.height * level( full( c ) ), ( a ) => dir.set( s * Math.cos( a ), c, s * Math.sin( a ) ) ) );
 
 	}
 	// the base, its outline the widest ring's
@@ -826,6 +845,80 @@ export function massiveCoralGeometry( far = false ): THREE.BufferGeometry {
 	rows.push( ring( P.radius * P.tuck * 0.97, P.foot, side ) );
 	for ( let k = 0; k < cols; k ++ ) M.tri( top, rows[ 1 ] + ( k + 1 ) % cols, rows[ 1 ] + k );
 	for ( let i = 1; i < rows.length - 1; i ++ ) for ( let k = 0; k < cols; k ++ ) {
+
+		const a = rows[ i ] + k, b = rows[ i ] + ( k + 1 ) % cols;
+		M.quad( a, b, b + cols, a + cols );
+
+	}
+	smoothNormals( M, first, i0 );
+	return M.build();
+
+}
+
+// A microatoll (`microatollGeometry`): a massive Porites whose top has grown up to the low water, where
+// the water over it is too shallow for the coral to live, so it grows on outward only: its top a flat,
+// dead disc grown over with turf, a little hollowed toward its centre, its living rim and sides
+// round it (the reef flat's most characteristic form, a metre to several across). At scale 1 (m):
+// `radius`, the top's `height` over the floor, the hollow's depth at the centre (`dish`), the rim's
+// rounding (`rim`: the share of the radius over which the top rolls over into the side), the side's
+// bulge (`bulge`, of the radius) and its foot sunk into the floor (`foot`). Its outline is lobed by
+// the living rim's uneven growth (`lobes`: [ count round, share of the radius ] each), the same
+// lobes running down the sides as columns. FloorLife.ts sizes each so its top reaches the low water
+// over the reef flat's floor. aData.w is the share of the way out from the centre on the top (1 at
+// the rim and down the sides); the top is PLATE, the sides DOME (FloorMaterial.ts `microatollPaint`).
+export const MICROATOLL = { radius: 0.5, height: 0.4, dish: 0.03, rim: 0.16, bulge: 0.05, foot: - 0.1, lobes: [ [ 5, 0.06 ], [ 9, 0.045 ], [ 17, 0.025 ] ] } as const;
+// the top's rings and the side's, and the columns round, near and far
+const MICROATOLL_GRID = [ [ 7, 7, 72 ], [ 3, 3, 20 ] ] as const;
+
+/** A microatoll (MICROATOLL): a flat dead top on a living rim and sides, 0.5 m in radius at scale 1. */
+export function microatollGeometry( far = false ): THREE.BufferGeometry {
+
+	const M = new FloorMesh(), A = MICROATOLL, [ topRings, sideRings, cols ] = MICROATOLL_GRID[ far ? 1 : 0 ];
+	const phases = A.lobes.map( ( _, k ) => 1.3 + 2.1 * k );
+	const outline = ( a: number ) => 1 + A.lobes.reduce( ( s, [ n, w ], k ) => s + ( far && k > 0 ? 0 : w ) * Math.sin( n * a + phases[ k ] ), 0 );
+	const p = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 );
+	const first = M.pos.length / 3, i0 = M.idx.length;
+	const inner = 1 - A.rim;
+	const ring = ( r: number, y: number, part: number, w: number ) => {
+
+		const at = M.pos.length / 3;
+		for ( let k = 0; k < cols; k ++ ) {
+
+			const a = k / cols * TAU, o = outline( a );
+			M.v( p.set( r * o * Math.cos( a ), y, r * o * Math.sin( a ) ), up, [ 0, part, 0.5, w ] );
+
+		}
+		return at;
+
+	};
+	const top = M.v( p.set( 0, A.height - A.dish, 0 ), up, [ 0, FLOOR_PART.PLATE, 0.5, 0 ] );
+	const rows: number[] = [];
+	// the top: from the hollow's centre out to the rim's start, rising as a bowl
+	for ( let i = 1; i <= topRings; i ++ ) {
+
+		const u = i / topRings * inner;
+		rows.push( ring( A.radius * u, A.height - A.dish * ( 1 - ( u / inner ) ** 2 ), FLOOR_PART.PLATE, u ) );
+
+	}
+	// the rim, rolling over into the side, then the side down to the foot
+	for ( let i = 1; i <= sideRings; i ++ ) {
+
+		const t = i / sideRings;
+		if ( t <= 0.4 ) {
+
+			const b = t / 0.4 * Math.PI / 2;
+			rows.push( ring( A.radius * ( inner + A.rim * Math.sin( b ) ), A.height - A.radius * A.rim * ( 1 - Math.cos( b ) ), FLOOR_PART.DOME, 1 ) );
+
+		} else {
+
+			const v = ( t - 0.4 ) / 0.6, y0 = A.height - A.radius * A.rim;
+			rows.push( ring( A.radius * ( 1 + A.bulge * Math.sin( Math.PI * v ) - 0.08 * v * v ), y0 + ( A.foot - y0 ) * v, FLOOR_PART.DOME, 1 ) );
+
+		}
+
+	}
+	for ( let k = 0; k < cols; k ++ ) M.tri( top, rows[ 0 ] + ( k + 1 ) % cols, rows[ 0 ] + k );
+	for ( let i = 0; i < rows.length - 1; i ++ ) for ( let k = 0; k < cols; k ++ ) {
 
 		const a = rows[ i ] + k, b = rows[ i ] + ( k + 1 ) % cols;
 		M.quad( a, b, b + cols, a + cols );

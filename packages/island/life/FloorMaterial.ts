@@ -30,6 +30,8 @@ type V4 = THREE.Node<'vec4'>;
 //   - raises a plate to its tier (`lift`: the stalk's height at scale 1, m): the parts over the
 //     stalk rise by iVary.z (at scale 1, m) and the stalk stretches to meet them (FloorLife.ts
 //     `tiers`)
+//   - draws a kind of the small life only within its `reach` of the camera (m): past it every vertex
+//     collapses to one point, as a dropped shoot's does
 //   - widens a thin blade seen from far (`thin`: the blade's full width at scale 1, m): where the
 //     blade is narrower than MIN_PIXELS times the pixel's footprint at the instance, by the ratio,
 //     and keeps only that share of the shoots (by their random number), so the meadow keeps its
@@ -117,7 +119,7 @@ const CANOPY_PIXELS = [ 2, 8 ] as const;
 // a colony's outline's phases (`warp`): its random number times these (rad)
 export const WARP_PHASE = [ 37.1, 53.7 ] as const;
 // a colony's height's own number (`tall`): the fraction of its random number times this
-const TALL_PHASE = 91.3;
+export const TALL_PHASE = 91.3;
 // The massive Porites' lumps (`poritesPaint`): the relief is a billowed noise, the sum of | n | over
 // three octaves of a 3D gradient noise n (MaterialX's Perlin noise; `octaves`: each one's cells a
 // metre over `size`, and its weight). The zero set of each octave is a web of meandering lines over
@@ -191,7 +193,7 @@ const reliefNormal = ( height: F ): V3 => {
 };
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; reach?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -282,6 +284,8 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			keep.mulAssign( select( attribute( 'aLod', 'float' ).greaterThan( 0.5 ), far, float( 1 ).sub( far ) ) );
 
 		}
+		// the small life (`reach`, m): drawn only within its reach of the camera
+		if ( o.reach ) keep.mulAssign( step( distance( cameraPosition, place.xyz ), float( o.reach ) ) );
 		const now = vec3( 0 ).toVar(), before = vec3( 0 ).toVar();
 		If( keep.greaterThan( 0.5 ), () => {
 
@@ -424,6 +428,31 @@ export const poritesPaint = ( rough: number, base: number ): FloorPainter => ( a
 	col = mix( col, tip, smoothstep( 0.8, 1, aData.w ).mul( 0.3 ) ).mul( open.mul( 0.15 ).add( 0.85 ) );
 	col = mix( col, c( base ), smoothstep( PORITES_FOOT[ 1 ], PORITES_FOOT[ 0 ], p.y.mul( scale ) ).mul( 0.85 ) );
 	return { color: col, rough: float( rough ), height: relief.mul( L.height ), ao: open.mul( 0.3 ).add( 0.7 ) };
+
+};
+
+// A microatoll's top (`microatollPaint`): dead from its centre out to `dead` of the way to the rim (all
+// of it within the first, none past the second), grown over with the dead colony's turf, in faint
+// concentric bands (`rings` across the radius, their shade between `shade`) where the rim died back
+// at the low water year by year, faded to their mean where a band is under a pixel.
+const MICROATOLL_TOP = { dead: [ 0.84, 0.97 ], rings: 9, shade: [ 0.8, 1.08 ] } as const;
+
+/** A microatoll (FloorGeometry.ts `microatollGeometry`): its living rim and sides a massive Porites's
+ * (`poritesPaint`), its flat top dead and grown over with turf (`dead`: its colour) in concentric
+ * bands (MICROATOLL_TOP). */
+export const microatollPaint = ( rough: number, dead: number ): FloorPainter => {
+
+	const living = poritesPaint( rough, dead );
+	return ( aData, part, p, main, tip, seed, scale, resolved ) => {
+
+		const S = living( aData, part, p, main, tip, seed, scale, resolved ), T = MICROATOLL_TOP;
+		const share = select( isPart( part, FLOOR_PART.PLATE ), smoothstep( T.dead[ 1 ], T.dead[ 0 ], aData.w ), float( 0 ) );
+		const g = aData.w.mul( T.rings ).add( seed.mul( 3.7 ) );
+		const band = mix( float( 0.5 ), smoothstep( 0.2, 0.8, abs( fract( g ).sub( 0.5 ) ).mul( 2 ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
+		const turf = c( dead ).mul( mix( float( T.shade[ 0 ] ), float( T.shade[ 1 ] ), band ) );
+		return { color: mix( S.color, turf, share ), rough: S.rough, height: S.height!.mul( float( 1 ).sub( share.mul( 0.6 ) ) ), ao: S.ao };
+
+	};
 
 };
 
