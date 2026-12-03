@@ -182,6 +182,7 @@ export function windResponse( look: WindLook ): WindResponse {
 
 	return {
 		gustGain: look.gustGain,
+		gustContrast: look.gustContrast,
 		gustJitter: look.gustJitter,
 		plantWind: look.plantWind,
 		plantSpeed: tune( 'wind.plants.speed', look.plantSpeed, { min: 10, max: 100, scale: 'log', load: true } )(),
@@ -345,6 +346,19 @@ export function gustAt( wind: WindState, position: Node<'vec2'> ): Node<'float'>
 
 }
 
+/** The plants' gust at a point (world x, z), 0..1: the gust q (`gustAt`) about its mean by the
+ * look's `gustContrast`, sat( GUST_MEAN + gustContrast ( q - GUST_MEAN ) ), so the gusts and lulls
+ * that run across the meadow and the grove carry most of the plants' motion (`windField`, the
+ * meadow's blades). The clamp is symmetric about the mean, which stays GUST_MEAN. The sea and the
+ * falling leaves read `gustAt` itself. */
+export function plantGust( wind: WindState, position: Node<'vec2'> ): Node<'float'> {
+
+	const contrast = wind.response.gustContrast;
+	const q = gustAt( wind, position );
+	return contrast === 1 ? q : clampNode( q.sub( GUST_MEAN ).mul( contrast ).add( GUST_MEAN ), 0, 1 );
+
+}
+
 /** The wind `back` seconds (a node, 0 or more) before the frame's, for a kernel that takes several
  * fixed steps between two of the wind's updates (FallingLeaves.ts): the frame's state with the
  * gusts' scroll moved back along the wind at the rate it travels (GUST_TRAVEL times the plants'
@@ -407,7 +421,7 @@ export function windField( wind: WindState, position: Node<'vec2'> ): Node<'vec4
  * varying. */
 export function windAt( wind: WindState, position: Node<'vec2'> ): Node<'vec4'> {
 
-	const gust = gustAt( wind, position );
+	const gust = plantGust( wind, position );
 	return vec4( wind.direction, plantLoad( wind, gust ), gust );
 
 }

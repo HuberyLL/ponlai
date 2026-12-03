@@ -88,6 +88,9 @@ export const NEUTRAL_LOOK: Look = {
 	},
 
 	exposure: {
+		// The frame's own light: a key of 0 puts the frame's typical light at 1, where the white
+		// card's would leave a scene a stop or so darker than its typical light asks.
+		meter: 'frame',
 		// One key all day and all night. Its κ is 0 stops (no offset). κ_H only guards a frame's
 		// brightest band and has no identity: 16 stops never binds. The sky takes no share of the
 		// meter of its own. The adaptation's time constant has no identity either (0 divides on a
@@ -213,6 +216,8 @@ export const NEUTRAL_LOOK: Look = {
 	wind: {
 		// no gusts on the plants: the wind's strength is the plants' speed itself
 		gustGain: 0,
+		// the gust as the field gives it
+		gustContrast: 1,
 		// every blade reads the gust at its own root
 		gustJitter: 0,
 		// the plants take the wind 10 m up as it is

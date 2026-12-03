@@ -41,7 +41,8 @@ import type { WorldData } from './types.ts';
 // Each culm bends in the one wind from its own foot (its instance's), most at its top (`leafSway` x,
 // its yield ( 1 - stiffness ) eta^2, and w, eta, the share of its height) and by its wind load, its
 // crown's drag over its stiffness (`culmLoad`: its height over its radius to the fourth), each at
-// its own rate and phase (Deform.ts mainBend), so the culms swing apart rather than as one; each
+// its own rate and phase (Deform.ts mainBend); the gusts carry most of that bend, so neighbouring
+// culms move together as a gust runs through the grove and apart only a little on their own; each
 // spray flutters from its twig on its own phase as the gusts pass (Deform.ts leafFlutter). Each
 // branch and the cards on it swing on their own about its start, bent downwind the more the wind
 // crosses it (Deform.ts branchBend, its start and end and yield on every vertex: TreeMesh.ts
@@ -57,8 +58,8 @@ import type { WorldData } from './types.ts';
 // and bowing by its site (`stemAxis`, the curve this module built each culm along). Its `look`
 // carries the culm's age, the groves' density at its foot, 1 (the leaves' shade, BambooMaterials.ts
 // leafMaterial) and its place on the leaf band (BambooColours.ts leafBandAt). The instance's wind
-// is read at its own foot, so each culm still swings on its own. Each prototype has a far level
-// (BAMBOO.far: a culm of four sides, a ring at each node, half its leaf cards, the outer ones kept
+// is read at its own foot, so each culm meets a passing gust in its own time. Each prototype has a
+// far level (BAMBOO.far: a culm of four sides, a ring at each node, half its leaf cards, the outer ones kept
 // and enlarged to keep its cover) that takes over where its culm is a few pixels wide
 // (vegetation/Lod.ts LEVEL_SWITCH).
 //

@@ -365,6 +365,8 @@ brackets.
     `@golden`'s value.
   - `post.exposure.overcastKey`: overcast's key value over the cloudy one;
     `post.exposure.overcastKeyLow`: the same toward a low sun.
+  - `post.exposure.incident`: the meter, 1 for the white card's light and 0 for the frame's
+    (the look's by default: `packages/render/post/Exposure.ts`).
   - The local tone mapping's gain: `post.localTone.hinge@high`, `high`, `low` and `width`, keyed
     the same way.
 - Tone curve: `post.tone.midGrey`, `post.tone.blackSlope`, `post.tone.white`.
