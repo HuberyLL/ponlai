@@ -88,6 +88,9 @@ export const NEUTRAL_LOOK: Look = {
 	},
 
 	exposure: {
+		// The frame's own light: a key of 0 puts the frame's typical light at 1, where the white
+		// card's would leave a scene a stop or so darker than its typical light asks.
+		meter: 'frame',
 		// One key all day and all night. Its κ is 0 stops (no offset). κ_H only guards a frame's
 		// brightest band and has no identity: 16 stops never binds. The sky takes no share of the
 		// meter of its own. The adaptation's time constant has no identity either (0 divides on a

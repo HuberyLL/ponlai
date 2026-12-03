@@ -250,7 +250,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// the metering histograms of hdr (without the composite pass they are never taken, and the
 	// meter reads none) and the meter, from the sky's geometric-mean luminance (Exposure.ts; the
 	// log the dome's metering illuminance is made of, set by main.ts before the pipeline)
-	const metering = p.metering = new Metering( g.texture( hdr ?? sceneColor ), g.texture( meterLight ), tSurfaceDepth, renderSize, { projInv: p.u.projInv, cameraWorld: p.u.cameraWorld, atmosphere: p.sky.atmosphere, gains: p.sky.gapGain } );
+	const metering = p.metering = new Metering( g.texture( hdr ?? sceneColor ), g.texture( meterLight ), tSurfaceDepth, renderSize, { projInv: p.u.projInv, cameraWorld: p.u.cameraWorld, atmosphere: p.sky.atmosphere, gains: p.sky.gapGain }, p.sky.exposure.meter );
 	metering.buildMeter( shared.skyMeterLog2, g.texture( exposureStatePrev ) );
 	// the adaptation starts over at every cut, in every mode (SceneEvents.ts; the temporal modes'
 	// camera jumps that no event covers through Motion.ts)

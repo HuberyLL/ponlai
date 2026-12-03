@@ -30,6 +30,8 @@ export interface Exposure {
 	/** The exposure's keys (DayKeys.ts): by the sun's elevation, the rising sun's, a clouded day's
 	 * and the night's. Tunable on debug pages (debug/Tune.ts): `post.exposure.<value>@<key>`. */
 	readonly keys: DayKeys<ExposureKey>;
+	/** What the exposure meters (look/Look.ts `ExposureLook.meter`). */
+	readonly meter: 'incident' | 'frame';
 	/** The exposure's keys for a frame into `out` (`keysAt` below says how). */
 	keysAt( elevation: number, night: number, skyMix: readonly number[], out: ExposureKey, rising?: boolean ): ExposureKey;
 	/** The base exposure at the sun's elevation (degrees): the look's [ elevation, exposure ] rows,
@@ -137,6 +139,7 @@ export function createExposure( look: ExposureTables ): Exposure {
 
 	return {
 		keys,
+		meter: LOOK.meter,
 		/** The exposure's keys at the sun's `elevation` (degrees), the exposure's own night weight
 		 * `night` (sky/DayCycle.ts `exposureNight`, set apart from the display's so the meter's
 		 * handover to the night key can follow the light while the tone, the grade and the bloom keep

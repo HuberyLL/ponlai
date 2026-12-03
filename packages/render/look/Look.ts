@@ -141,6 +141,9 @@ export interface ExposureKey extends Record<string, number> {
  * it reads that value from, so the two hold one number and one tunable. */
 export type SharingKey<T extends KeyValues> = DayKey<T> & { readonly shares?: Partial<Record<keyof T, string>> };
 export interface ExposureLook {
+	/** What the exposure meters (post/Exposure.ts): `incident`, a white card laid level under the
+	 * sky, the same in every view; `frame`, the light on what the frame holds. */
+	meter: 'incident' | 'frame';
 	keys: {
 		day: readonly SharingKey<ExposureKey>[];
 		rising: readonly SharingKey<ExposureKey>[];

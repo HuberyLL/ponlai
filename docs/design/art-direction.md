@@ -134,12 +134,15 @@ Tsushima", SIGGRAPH 2020; "Real-Time Samurai Cinema", SIGGRAPH 2021).
 
 - The frame's brightness comes from the exposure, which keeps the ratio between lit and shadowed
   areas. Material albedos are never pushed past real values to brighten the frame.
-- The exposure is metered from the light falling on what the frame shows (illuminance), not the
-  light leaving it (luminance), so a dark meadow or sea is not brightened toward grey.
-- By day the sky counts in the meter, most of all under a high sun, as a region of the frame does in
-  a camera's weighted metering, so the sky counts equally in every view. The frame's brightest few
-  percent hold the exposure down: the bright band around a low sun makes a view toward the sun
-  darker than a view away from it.
+- The exposure is metered from the light falling on the scene (illuminance), not the light leaving
+  it (luminance), so a dark meadow or sea is not brightened toward grey.
+- The meter reads that light on a white card laid level under the open sky, not on what the frame
+  shows, so turning the camera never brightens or darkens the frame. The island is watched from
+  above, and a frame that changes as the camera turns reads as the camera's doing, not the
+  world's. Only the clock and the weather move the exposure, and a cloud's shadow passing over the
+  island darkens it.
+- By day the sky's own brightness counts in the meter beside the card, most of all under a high
+  sun, so a view follows the sky's light through the day.
 - The frame darkens as the light falls. As the sun goes down, the display value of a sunlit grey
   card on level ground goes down with it, more as the sun gets lower, so a low sun reads as a low
   sun. In the golden hour, with the sun at 3 degrees, a sunlit cliff is orange with a deep brown
