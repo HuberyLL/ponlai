@@ -51,6 +51,10 @@ export const LACE_SIZE = 512;
  * it behind, which bounds its stretch per cycle). */
 export const SURF_FOAM = { bump: 0.7, period: 1.2, maxFlow: 2.5 } as const;
 
+/** The foam's cover below which the surf's look is skipped (`surfFoamShading`); its cover fades in
+ * from there. */
+const SURF_COVER = 0.04;
+
 let cachedLace: THREE.DataTexture | null = null;
 
 /** The lace texture (generated on first use, then shared): RGBA8, repeating, mipmapped. */
@@ -312,7 +316,7 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 	const wwOut = float( 0 ).toVar(), wwRelief = float( 0 ).toVar(), wwShadow = float( 1 ).toVar(), wwCav = float( 1 ).toVar();
 	const reliefPat = float( 0 ).toVar(), reliefK = float( 0 ).toVar(), thinPat = float( 0 ).toVar(), thinK = float( 0 ).toVar();
 	const bubPat = float( 0 ).toVar(), bubK = float( 0 ).toVar();
-	If( a.surf.greaterThan( 0 ).and( a.coverage.greaterThan( 0.04 ) ), () => {
+	If( a.surf.greaterThan( 0 ).and( a.coverage.greaterThan( SURF_COVER ) ), () => {
 
 		const dir = a.dir, flow = a.flow;
 		// Pattern: the world-space lace carried by the flow; on steep faces a vertical projection
@@ -416,7 +420,10 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 		const far = smoothstep( 0.03, 0.12, a.footprint ).toVar();
 		const average = max( sat( pow( w, 1.45 ).mul( 1.9 ) ).mul( 0.8 ), ww.mul( 0.95 ) );
 		const near = max( laceFoam, whitewater );
-		opacity.assign( mix( a.foam, mix( near, average, far ), a.surf ) );
+		// (faded in from the cover below which the surf's look is skipped: its white water starts at a
+		// quarter of the fresh white water's amount, not at nothing, and where the white water thins
+		// out over a beach's end that step drew a straight, hard edge across the open water)
+		opacity.assign( mix( a.foam, mix( near, average, far ), a.surf.mul( smoothstep( SURF_COVER, SURF_COVER * 2.5, a.coverage ) ) ) );
 
 		// the optical thickness (thin foam translucent, thick foam scattering as snow does) and a
 		// relief for the lighting: lumpy boiling white water, thick foam higher than its thin edges
