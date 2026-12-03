@@ -10,8 +10,10 @@ import * as THREE from 'three/webgpu';
 // previous x, y, z and phase, for the temporal modes' motion vectors), which the material
 // (SwimmerMaterial.ts) poses, turns and places. The buffers keep their capacity for the page's life.
 //
-// The mesh is drawn in the opaque pass, as everything under the sea is. It casts no shadow and is
-// never culled (its instances move anywhere round the island).
+// The mesh is drawn in the opaque pass, as everything under the sea is. It casts no shadow of the
+// sun's map (the floor's swimmer shadows draw theirs: render/lighting/SwimmerShadows.ts) but
+// receives it, so a fish in a cliff's or a reef's shade is shaded as the floor under it is, not lit
+// white against it. It is never culled (its instances move anywhere round the island).
 
 export interface Pose {
 	x: number; y: number; z: number; scale: number;
@@ -43,7 +45,7 @@ export class Swimmers {
 		this.mesh.name = name;
 		this.mesh.frustumCulled = false;
 		this.mesh.castShadow = false;
-		this.mesh.receiveShadow = false;
+		this.mesh.receiveShadow = true;
 
 	}
 

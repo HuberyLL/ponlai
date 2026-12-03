@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
-	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard,
+	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard, fwidth,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, ALPHA_TO_COVERAGE, coverageDither, writeMeter } from '../../render/index.ts';
 import { PART, wingRoot, type Anatomy } from './FishGeometry.ts';
@@ -246,12 +246,15 @@ export interface FishSkin {
 	pattern?:
 		| { kind: 'bars'; color: number } // broken dark bars across the back
 		| { kind: 'stripes'; color: number; count: number } // thin dark lines along the flank
-		| { kind: 'band'; color: number; h: number; width: number } // one band along the flank
+		| { kind: 'band'; color: number; h: number | readonly number[]; width: number } // a band (or several) along the flank
 		| { kind: 'spotRow'; color: number; h: number; count: number } // a row of dark spots along the flank
 		| { kind: 'chequer'; color: number }; // a whale shark's pale spots and stripes over the back
 	// marks over the pattern: bars across the body and its fins between two places along the fish
 	// (fractions of the total length), and round spots at a place and height (as the eye's)
 	marks?: readonly FishMark[];
+	// fins tipped sharply in the edge's colour from this share of each ray out (a blacktip shark's);
+	// none: the fin darkens gradually toward its edge
+	finTip?: number;
 }
 
 /** A fish's mark: a bar across the body and fins, or a round spot on the body. */
@@ -283,7 +286,7 @@ export function fishSkin( skin: FishSkin ): Painter {
 
 		} else if ( P?.kind === 'band' ) {
 
-			col = mix( col, c( P.color ), float( 1 ).sub( smoothstep( P.width * 0.6, P.width, abs( h.sub( P.h ) ) ) ).mul( smoothstep( 0.08, 0.16, u ) ) );
+			for ( const bh of typeof P.h === 'number' ? [ P.h ] : P.h ) col = mix( col, c( P.color ), float( 1 ).sub( smoothstep( P.width * 0.6, P.width, abs( h.sub( bh ) ) ) ).mul( smoothstep( 0.08, 0.16, u ) ) );
 
 		} else if ( P?.kind === 'spotRow' ) {
 
@@ -329,12 +332,16 @@ export function fishSkin( skin: FishSkin ): Painter {
 		// the painted eye on each side of the head
 		const eye = length( p.zy.sub( vec2( 0.5 - skin.eye.u, skin.eye.y ) ) ).div( skin.eye.r );
 		col = mix( col, c( skin.iris ), float( 1 ).sub( smoothstep( 0.85, 1, eye ) ) );
-		col = mix( col, c( 0x07090b ), float( 1 ).sub( smoothstep( 0.42, 0.55, eye ) ) );
+		// (a fish's round lens fills most of the eye: the pupil is some two thirds of its width and the
+		// iris a narrow ring round it)
+		col = mix( col, c( 0x07090b ), float( 1 ).sub( smoothstep( 0.58, 0.68, eye ) ) );
 		// the fins: darker toward the edge, the rays a shade darker than the membrane between them
 		const ray = abs( fract( aData.w.add( 0.5 ) ).sub( 0.5 ) );
-		const fin = mix( finMark ?? c( skin.fin ), c( skin.finEdge ), smoothstep( 0.45, 1, aData.z ).mul( finMark ? 0.5 : 1 ) ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
-		// the guanine's silver on the flank, little on the back and none on the fins
-		const silver = smoothstep( - 0.8, - 0.1, h ).mul( float( 1 ).sub( backShare.mul( 0.75 ) ) ).mul( skin.silver );
+		const edge = skin.finTip === undefined ? smoothstep( 0.45, 1, aData.z ) : smoothstep( skin.finTip - 0.03, skin.finTip + 0.03, aData.z );
+		const fin = mix( finMark ?? c( skin.fin ), c( skin.finEdge ), edge.mul( finMark ? 0.5 : 1 ) ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
+		// the guanine's silver on the flank, none on the dark back (seen from above a fish shows the
+		// back's pigment, not a mirror of the bright water over it) and none on the fins
+		const silver = smoothstep( - 0.8, - 0.1, h ).mul( float( 1 ).sub( backShare ) ).mul( skin.silver );
 		return {
 			color: select( body, col, fin ),
 			metal: select( body, silver.mul( SILVER_METAL ), float( 0 ) ),
@@ -385,14 +392,42 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 
 // ------------------------------------------------------------------ rays and the turtle
 
-/** A ray's skin: the back mottled (or plain), the belly pale. */
-export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number } ): Painter {
+/** A ray's skin: the back mottled (or plain), the belly pale; `spots`, pale spots over the back,
+ * one in most cells `cell` across (the model's units: the disc's width 1), of radius `r`, some of
+ * them rings round a dark centre `ring` of the radius across. */
+export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number; spots?: { color: number; cell: number; r: number; ring: number } } ): Painter {
 
 	return ( aData, part, p ) => {
 
 		const top = aData.w.greaterThan( 0 );
 		const mottle = vnoise( p.xz.mul( 34 ) ).mul( 0.35 ).add( vnoise( p.xz.mul( 9 ) ).mul( 0.3 ) ).add( 0.55 );
 		let dorsal: V3 = mix( c( o.back ), c( o.mottle ), smoothstep( 0.55, 0.9, mottle ) ).mul( mix( 0.85, 1.1, mottle ) );
+		const S = o.spots;
+		if ( S ) {
+
+			// a spot in most cells of a jittered grid, mirrored across the midline as a ray's are
+			// nearly; its edge at most a pixel soft (a third of its radius at the most, so a blurred
+			// spot does not spread over its cell), and where a spot is under some 4 pixels across,
+			// the spots' mean share of the cell instead (they would only shimmer)
+			const g = vec2( abs( p.x ), p.z ).div( S.cell );
+			const cell = floor( g ), f = fract( g ).sub( 0.5 );
+			const jit = vec2( hash21( cell ), hash21( cell.add( 7.3 ) ) ).sub( 0.5 ).mul( 0.5 );
+			const size = hash21( cell.add( 3.1 ) ).mul( 0.5 ).add( 0.75 );
+			const kept = step( 0.15, hash21( cell.add( 5.7 ) ) );
+			const ringed = step( 0.5, hash21( cell.add( 9.2 ) ) );
+			const d = length( f.sub( jit ) ).mul( S.cell ).div( size.mul( S.r ) );
+			const aa = fwidth( d ).clamp( 1e-4, 0.3 );
+			const disc = float( 1 ).sub( smoothstep( float( 1 ).sub( aa ), float( 1 ).add( aa ), d ) );
+			const core = float( 1 ).sub( smoothstep( float( S.ring ).sub( aa ), float( S.ring ).add( aa ), d ) ).mul( ringed );
+			const sharp = disc.sub( core ).max( 0 ).mul( kept );
+			const mean = ( 1 - 0.5 * S.ring * S.ring ) * Math.PI * S.r * S.r / ( S.cell * S.cell ) * 0.85;
+			// (a spot spans 2 r / cell of a cell: the pixels across it, that over the cells a pixel
+			// spans)
+			const across = float( 2 * S.r / S.cell ).div( max( fwidth( g.x ), fwidth( g.y ) ).max( 1e-4 ) );
+			const far = float( 1 ).sub( smoothstep( 3, 6, across ) );
+			dorsal = mix( dorsal, c( S.color ), mix( sharp, float( mean ), far ) );
+
+		}
 		dorsal = mix( dorsal, c( o.margin ), smoothstep( 0.75, 1.0, aData.z ).mul( 0.5 ) );
 		const col = select( top, dorsal, c( o.belly ) );
 		const eye = isPart( part, PART.EYE );
@@ -404,26 +439,59 @@ export function raySkin( o: { back: number; mottle: number; margin: number; bell
 
 /** The green turtle: the carapace's scutes with dark seams and radiating streaks, scaled skin, a
  * pale plastron. */
-export function turtleSkin( o: { shell: number; streak: number; skin: number; scale: number; plastron: number } ): Painter {
+export function turtleSkin( o: { shell: number; streak: number; ochre: number; seam: number; skin: number; scale: number; plastron: number } ): Painter {
 
 	return ( aData, part, p ) => {
 
-		// the carapace (tidewater's scutes: a vertebral row, the costals, the marginals)
+		// the carapace: a green turtle's scutes, juxtaposed (Pritchard and Mortimer 1999, Research and
+		// Management Techniques for the Conservation of Sea Turtles, the carapace's scutes): five
+		// vertebrals down the middle, hexagonal, widest where the costals' seams meet them; four
+		// costals a side, their seams slanting back from the vertebrals' corners; a ring of marginals
+		// round the rim, twelve a side and the nuchal. Each scute is streaked out from its own growth
+		// centre (its areola) in olive, dark brown and ochre, as a sunburst, and its tone varies a
+		// little; the seams are thin pale lines. X across (-1 .. 1), Y along (-1 back .. 1 front).
 		const X = aData.z, Y = aData.w;
 		const ax = abs( X ), rr = length( vec2( X, Y ) );
-		const vert = ax.lessThan( 0.3 );
-		const yc = Y.add( ax.mul( ax ).mul( 0.25 ) );
-		const seamsA = [ - 0.42, - 0.02, 0.36, 2.0 ], seamsB = [ - 0.58, - 0.22, 0.14, 0.5 ];
-		let dY: F = float( 10 );
-		for ( let i = 0; i < 4; i ++ ) dY = dY.min( abs( yc.sub( select( vert, float( seamsB[ i ] ), float( seamsA[ i ] ) ) ) ) );
-		const dX = abs( ax.sub( 0.3 ) );
-		const angle = atan( Y, X );
-		const dM = abs( rr.sub( 0.84 ) ).min( abs( fract( angle.mul( 12 / Math.PI ) ).sub( 0.5 ) ).mul( 0.25 ) );
-		const seam = select( rr.greaterThan( 0.84 ), dM, dY.min( dX ) ).min( abs( rr.sub( 0.84 ) ) );
-		const n2 = vnoise( vec2( X, Y ).mul( 5 ) );
-		const streak = sin( atan( yc.sub( floor( yc.mul( 2.8 ) ).add( 0.5 ).div( 2.8 ) ), X.sub( sign( X ).mul( 0.55 ) ) ).mul( 11 ).add( n2.mul( 6 ) ) ).mul( 0.5 ).add( 0.5 );
-		const blotch = smoothstep( 0.45, 0.8, vnoise( vec2( X, Y ).mul( 9 ) ) );
-		const shell = mix( c( o.shell ), c( o.streak ), streak.mul( 0.55 ).add( blotch.mul( 0.45 ) ) ).mul( mix( 0.45, 1, smoothstep( 0.003, 0.012, seam ) ) );
+		const RIM = 0.8, STEP = 0.32, BACK = - 0.8;
+		// the vertebrals: their seams across at BACK + k STEP, their half-width widest at their middles
+		const vy = Y.sub( BACK ).div( STEP ).clamp( 0, 4.999 );
+		const vk = floor( vy ), vf = fract( vy );
+		const vw = float( 0.24 ).add( float( 1 ).sub( abs( vf.sub( 0.5 ) ).mul( 2 ) ).mul( 0.09 ) );
+		const inVert = ax.lessThan( vw );
+		const vSeam = abs( vf.sub( 0.5 ) ).mul( - 1 ).add( 0.5 ).mul( STEP );
+		const vCentre = vec2( 0, vk.add( 0.42 ).mul( STEP ).add( BACK ) );
+		// the costals: three seams from the 2nd, 3rd and 4th vertebrals' corners, slanting back
+		const slant = ax.sub( 0.3 ).max( 0 ).mul( 0.4 );
+		const cs = [ - 0.32, 0, 0.32 ].map( ( y ) => Y.sub( float( y ).sub( slant ) ) );
+		const ck = step( 0, cs[ 0 ] ).add( step( 0, cs[ 1 ] ) ).add( step( 0, cs[ 2 ] ) );
+		const cSeam = abs( cs[ 0 ] ).min( abs( cs[ 1 ] ) ).min( abs( cs[ 2 ] ) ).mul( 0.93 );
+		const cCentre = vec2( sign( X ).mul( 0.42 ), ck.mul( 0.36 ).sub( 0.58 ).sub( slant ) );
+		// the marginals: 25 round the rim (the nuchal at the front)
+		const turn = atan( X, Y ).div( Math.PI * 2 ).mul( 25 );
+		const mk = floor( turn.add( 0.5 ) );
+		const mSeam = abs( fract( turn.add( 0.5 ) ).sub( 0.5 ) ).mul( Math.PI * 2 / 25 ).mul( rr );
+		const mAngle = mk.div( 25 ).mul( Math.PI * 2 );
+		const mCentre = vec2( sin( mAngle ), cos( mAngle ) ).mul( RIM + 0.06 );
+		const marginal = rr.greaterThan( RIM );
+		const id = select( marginal, mk.add( 20 ), select( inVert, vk, ck.add( sign( X ).mul( 5 ).add( 10 ) ) ) );
+		const centre = select( marginal, mCentre, select( inVert, vCentre, cCentre ) );
+		const seam = select( marginal, mSeam, select( inVert, vSeam.min( abs( ax.sub( vw ) ) ), cSeam.min( abs( ax.sub( vw ) ) ) ) ).min( abs( rr.sub( RIM ) ) );
+		// the sunburst: streaks out from the areola, warped and broken along their length
+		const d = vec2( X, Y ).sub( centre );
+		const warp = vnoise( vec2( X, Y ).mul( 7 ).add( id.mul( 3.1 ) ) );
+		// (each scute its own count of rays, bent along their length, so no two read as one stamp)
+		const rays = floor( hash21( vec2( id, 2.9 ) ).mul( 4 ) ).add( 5 );
+		const along = length( d );
+		const bend = vnoise( vec2( along.mul( 6 ), id.mul( 0.7 ) ) ).sub( 0.5 ).mul( 2.2 );
+		const ray = sin( atan( d.y, d.x ).add( bend ).mul( rays ).add( warp.mul( 4 ) ).add( hash21( vec2( id, 1.7 ) ).mul( 6.3 ) ) ).mul( 0.5 ).add( 0.5 );
+		const broken = vnoise( vec2( along.mul( 11 ), atan( d.y, d.x ).mul( 4 ) ).add( id.mul( 1.3 ) ) );
+		const dark = smoothstep( 0.5, 0.9, ray.mul( 0.55 ).add( broken.mul( 0.45 ) ) ).mul( smoothstep( 0.02, 0.12, along ) );
+		const ochre = smoothstep( 0.55, 0.9, float( 1 ).sub( ray ).mul( 0.5 ).add( broken.mul( 0.5 ) ) ).mul( 0.5 );
+		const scuteTone = hash21( vec2( id, 4.3 ) ).mul( 0.3 ).add( 0.85 );
+		const base = mix( c( o.shell ), c( o.ochre ), ochre ).mul( scuteTone );
+		// the seams thin and pale, faded out where a pixel spans them
+		const seamLine = float( 1 ).sub( smoothstep( 0.003, 0.01, seam ) ).mul( float( 1 ).sub( smoothstep( 0.02, 0.06, fwidth( X ).add( fwidth( Y ) ) ) ) );
+		const shell = mix( mix( base, c( o.streak ), dark.mul( 0.65 ) ), c( o.seam ), seamLine.mul( 0.35 ) );
 		// the skin: scales some 3 cm across on a metre-long turtle, with thin pale margins, of
 		// varied size and tone; the plastron pale
 		const q = vec2( p.x.add( p.y ), p.z ).mul( 34 ).add( vec2( vnoise( p.xz.mul( 40 ) ), vnoise( p.zx.mul( 40 ) ) ).mul( 0.35 ) );

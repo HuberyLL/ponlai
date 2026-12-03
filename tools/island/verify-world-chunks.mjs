@@ -644,7 +644,7 @@ const sameBits = ( a, b ) => a.length === b.length && Buffer.compare( Buffer.fro
 function floorSeams( ctx ) {
 
 	const N = TILE_SIDE, map = chunkMap( ctx.chunks );
-	const bits = ( f, v ) => [ ...f32bits( f.height ).subarray( v, v + 1 ), ...f32bits( f.normal ).subarray( v * 3, v * 3 + 3 ), ...f32bits( f.ao ).subarray( v, v + 1 ), ...f32bits( f.bed ).subarray( v * 2, v * 2 + 2 ) ].join( ',' );
+	const bits = ( f, v ) => [ ...f32bits( f.height ).subarray( v, v + 1 ), ...f32bits( f.normal ).subarray( v * 3, v * 3 + 3 ), ...f32bits( f.ao ).subarray( v, v + 1 ), ...f32bits( f.bed ).subarray( v * 2, v * 2 + 2 ), ...f32bits( f.ground ).subarray( v * 2, v * 2 + 2 ) ].join( ',' );
 	let shared = 0, differ = 0, tiles = 0;
 	for ( const a of ctx.chunks ) {
 
@@ -671,7 +671,7 @@ function floorSeams( ctx ) {
 		}
 
 	}
-	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao and bed: ${ differ } differ` );
+	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao, bed and ground: ${ differ } differ` );
 
 	// Off the land the floor stays at or below its top (Bathymetry.ts FLOOR_TOP: the lip over the
 	// island's edge), and past the island's solid under the sea (OPEN_TOP), and
@@ -679,12 +679,12 @@ function floorSeams( ctx ) {
 	// lattice, bit for bit (the far floor's heights, its normals by the same differences, its beds,
 	// unshaded), or the seam between the near tiles and the far floor cracks.
 	const fp = windowFootprint( ctx.field ), h = farHeight( fp.far );
-	const open = new Float32Array( 7 ), tile = new Float32Array( 7 );
+	const open = new Float32Array( 9 ), tile = new Float32Array( 9 );
 	let points = 0, high = 0, highest = - Infinity, past = 0, highestOpen = - Infinity, border = 0, off = 0, sides = 0;
 	for ( const a of ctx.chunks ) {
 
 		if ( ! a.floor ) continue;
-		const { height, normal, ao, bed } = a.floor;
+		const { height, normal, ao, bed, ground } = a.floor;
 		for ( let v = 0; v < N * N; v ++ ) {
 
 			const x = a.ci * S + ( v % N ) * FLOOR_STEP, z = a.cj * S + Math.floor( v / N ) * FLOOR_STEP;
@@ -711,8 +711,9 @@ function floorSeams( ctx ) {
 				// as SeabedTile.ts buildFarFloor makes a node, in float32
 				const nx = ( h( x - FLOOR_STEP, z ) - h( x + FLOOR_STEP, z ) ) / ( 2 * FLOOR_STEP ), nz = ( h( x, z - FLOOR_STEP ) - h( x, z + FLOOR_STEP ) ) / ( 2 * FLOOR_STEP );
 				const l = Math.hypot( nx, 1, nz );
-				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 1 ] );
-				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ao[ v ] ] );
+				// (the far floor's ground: none, at the pavement's tone, ChunkMerge.ts mergeFloor)
+				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 0, 0.5, 1 ] );
+				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ...ground.subarray( v * 2, v * 2 + 2 ), ao[ v ] ] );
 				border ++;
 				if ( ! sameBits( open, tile ) && ++ off <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) leaves the open sea's lattice at its outer border ( ${ x }, ${ z } ): ${ [ ...tile ].join( ', ' ) } against ${ [ ...open ].join( ', ' ) }` );
 

@@ -20,6 +20,7 @@ import { AmbientRelight, AmbientSky } from '../../../packages/render/lighting/Am
 import { WaveMaps } from '../../../packages/render/ocean/WaveMaps.ts';
 import { makeTerrainMaterial } from '../../../packages/island/materials/TerrainMaterial.ts';
 import { swash } from '../../../packages/render/ocean/Surf.ts';
+import { ReefMap } from '../../../packages/island/life/ReefMap.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
@@ -97,7 +98,7 @@ export default async function ( { renderer } ) {
 
 		const geometry = new THREE.BoxGeometry();
 		const count = geometry.attributes.position.count;
-		for ( const [ name, size ] of [ [ 'detail', 4 ], [ 'detail2', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'bed', 2 ] ] ) geometry.setAttribute( name, new THREE.Float32BufferAttribute( new Float32Array( count * size ), size ) );
+		for ( const [ name, size ] of [ [ 'detail', 4 ], [ 'detail2', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'bed', 2 ], [ 'ground', 2 ] ] ) geometry.setAttribute( name, new THREE.Float32BufferAttribute( new Float32Array( count * size ), size ) );
 		return geometry;
 
 	};
@@ -105,7 +106,7 @@ export default async function ( { renderer } ) {
 	return [
 		[ 'cliff', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { topY: 3.1, rimGround: rim, rimGroundXform: new THREE.Vector4( 0, 0, 1, 1 ), swash: swashAt } ) ) ],
 		[ 'stones', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { vegetation: false } ) ) ],
-		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore ) ) ],
+		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore, { reefMap: new ReefMap() } ) ) ],
 	];
 
 }

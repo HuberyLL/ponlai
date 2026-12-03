@@ -288,6 +288,9 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 	const n = TILE_SIDE, tileVertices = n * n, nt = tiles.length * tileVertices, nv = nt + far.positions.length / 3;
 	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 );
 	const ao = new Float32Array( nv ).fill( 1 ), bed = new Float32Array( nv * 2 );
+	// (the far floor has no reef's ground: its share 0, at the pavement's tone)
+	const ground = new Float32Array( nv * 2 );
+	for ( let v = nt; v < nv; v ++ ) ground[ v * 2 + 1 ] = 0.5;
 	const cell = tileIndices();
 	const indices = new Uint32Array( tiles.length * cell.length + far.indices.length );
 	for ( let t = 0; t < tiles.length; t ++ ) {
@@ -302,6 +305,7 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 		normals.set( floor.normal, v0 * 3 );
 		ao.set( floor.ao, v0 );
 		bed.set( floor.bed, v0 * 2 );
+		ground.set( floor.ground, v0 * 2 );
 		for ( let k = 0; k < cell.length; k ++ ) indices[ t * cell.length + k ] = cell[ k ] + v0;
 
 	}
@@ -309,6 +313,6 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 	normals.set( far.normals, nt * 3 );
 	bed.set( far.bed, nt * 2 );
 	for ( let k = 0; k < far.indices.length; k ++ ) indices[ tiles.length * cell.length + k ] = far.indices[ k ] + nt;
-	return { positions, normals, ao, bed, indices };
+	return { positions, normals, ao, bed, ground, indices };
 
 }

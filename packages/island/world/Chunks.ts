@@ -242,7 +242,7 @@ function landIn( field: LandField, box: Bounds ): boolean {
 // ------------------------------------------------------------------ the chunk
 
 /** The sea floor's near tile: TILE_SIDE x TILE_SIDE points of the world's 0.5 m lattice, row by row. */
-export interface ChunkFloor { height: Float32Array; normal: Float32Array; ao: Float32Array; bed: Float32Array }
+export interface ChunkFloor { height: Float32Array; normal: Float32Array; ao: Float32Array; bed: Float32Array; ground: Float32Array }
 
 export interface ChunkData {
 	key: string; ci: number; cj: number;
@@ -501,7 +501,7 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 		const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds ] : [] );
 		const height = new Float32Array( TILE_SIDE * TILE_SIDE );
 		for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
-		floor = { height, normal: tile.normals, ao: tile.ao, bed: tile.bed };
+		floor = { height, normal: tile.normals, ao: tile.ao, bed: tile.bed, ground: tile.ground };
 		floorPositions = tile.positions;
 
 	}

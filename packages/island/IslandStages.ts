@@ -27,6 +27,8 @@ import { IslandTurn, landOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife } from './life/SeaLife.ts';
 import { FloorLife } from './life/FloorLife.ts';
+import { SeaEcology } from './life/SeaEcology.ts';
+import { ReefMap } from './life/ReefMap.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
 import { setSoilLevels, setSoilShore } from './materials/Soil.ts';
 import type { LandOptions } from './world/WorldStart.ts';
@@ -336,18 +338,25 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const { scene, wind, waveMaps, fft, shoreWaves } = render;
 	const { textures, data, fields } = island;
 	island.walk = walkPoints( data.walk );
-	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, foreshore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, foreshore, p, slope, footprint, lace, sunDir ) } );
+	// the floor round the reefs (life/ReefMap.ts): the floor's material reads it, the floor's life
+	// stamps it
+	const reefMap = new ReefMap();
+	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, foreshore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, foreshore, p, slope, footprint, lace, sunDir ) } );
 	island.world = world;
 	scene.add( world.group );
+	// The sea's life is laid out from one model of its ecology (life/SeaEcology.ts), read from the
+	// land's fields and the floor's zones.
+	const ecology = new SeaEcology( data );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
-	island.seaLife = new SeaLife( data, shared, waveMaps, render.simTime );
+	island.seaLife = new SeaLife( ecology, shared, waveMaps, render.simTime );
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
-	// map and the opaque prepass take them with the floor.
-	island.floorLife = new FloorLife( data, shared, waveMaps, fft );
+	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
+	// the reef's colonies laid out.
+	island.floorLife = new FloorLife( ecology, shared, waveMaps, fft, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
 	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
-	// the floor's life stays in it: its kelp can reach the surface over the shallowest stones)
+	// the floor's life stays in it: its Sargassum can reach near the surface over the shallowest rock)
 	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea() );
 	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );
 	// (for the diagnostics)
@@ -514,6 +523,9 @@ export interface IslandFrame {
 
 /** The island's frame stages on the built island. `view` is the app's camera view, read as each
  * frame comes: the island view alone turns and zooms. */
+// the camera's view-projection, for the swimmers' culling (`advanceLife`)
+const _view = new THREE.Matrix4();
+
 export function createIslandFrame( render: RenderParts, island: IslandParts, { framing, view }: { framing: IslandFraming; view: { readonly camera: string } } ): IslandFrame {
 
 	const { renderer, scene, camera, sky, sun } = render;
@@ -554,7 +566,9 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 		advanceLife( dt ) {
 
-			island.seaLife.update( render.simTime, render.paused ? 0 : dt );
+			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
+			// fish in the reef, by the sun's elevation: SeaLife.ts)
+			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
 			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );

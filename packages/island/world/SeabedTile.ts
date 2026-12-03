@@ -38,6 +38,8 @@ export interface FloorTile {
 	ao: Float32Array;
 	// seagrass cover and pale-sand share (seabedBeds)
 	bed: Float32Array;
+	// the reef's hard ground's share and its tone (seabedBeds)
+	ground: Float32Array;
 }
 
 // The normal of a heightfield from its slopes, by central differences 2 * FLOOR_STEP wide.
@@ -64,7 +66,7 @@ export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: r
 	for ( let j = 0; j < m; j ++ ) for ( let i = 0; i < m; i ++ ) h[ j * m + i ] = floor( x0 + ( i - 1 ) * step, z0 + ( j - 1 ) * step );
 
 	const positions = new Float32Array( n * n * 3 ), normals = new Float32Array( n * n * 3 );
-	const ao = new Float32Array( n * n ), bed = new Float32Array( n * n * 2 );
+	const ao = new Float32Array( n * n ), bed = new Float32Array( n * n * 2 ), ground = new Float32Array( n * n * 2 );
 	// only the solids within the contact radius of the tile can shade it
 	const radius = 1.5;
 	const near = solids.filter( ( s ) => s.min[ 0 ] < x0 + SEABED_TILE + radius && s.max[ 0 ] > x0 - radius
@@ -78,11 +80,12 @@ export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: r
 		normalOf( normals, v * 3, h[ k - 1 ], h[ k + 1 ], h[ k - m ], h[ k + m ] );
 		ao[ v ] = near.length ? contact( x, positions[ v * 3 + 1 ], z, normals[ v * 3 ], normals[ v * 3 + 1 ], normals[ v * 3 + 2 ] ) : 1;
 		// (from the stored height, as the far floor's: the two meet at the same bits)
-		const [ grass, pale ] = beds( x, z, positions[ v * 3 + 1 ] );
+		const [ grass, pale, hard, tone ] = beds( x, z, positions[ v * 3 + 1 ] );
 		bed[ v * 2 ] = grass; bed[ v * 2 + 1 ] = pale;
+		ground[ v * 2 ] = hard; ground[ v * 2 + 1 ] = tone;
 
 	}
-	return { ci, cj, positions, normals, ao, bed };
+	return { ci, cj, positions, normals, ao, bed, ground };
 
 }
 

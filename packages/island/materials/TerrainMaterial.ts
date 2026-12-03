@@ -64,7 +64,7 @@ const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 // built into the shader under that mode only.
 //
 // kind 'cliff'  : island block and submerged rocks (triplanar), with the coast's sand and earth
-// kind 'seabed' : sand, ripples, seagrass and rubble (planar)
+// kind 'seabed' : sand, ripples, seagrass, rubble and the reefs' sand (planar)
 
 type V3 = THREE.Node<'vec3'>;
 type V2 = THREE.Node<'vec2'>;
@@ -239,12 +239,16 @@ interface Ctx {
 	swash?: Swash;
 	/** What the swash reads of the shore, per vertex (`Swash.coast`). */
 	swashCoast?: { coast: THREE.Node<'vec4'>; foreshore: THREE.Node<'float'> } | null;
+	reefMap?: ReefMapNodes;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
-interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; swash?: Swash }
+/** The floor round the reefs (life/ReefMap.ts): its base node, two shares a texel (r the reef's own
+ * sand, g the grazing halo), and its ( x0, z0, 1 / width, 1 / depth ). */
+export interface ReefMapNodes { node: THREE.TextureNode; xform: THREE.Node<'vec4'> }
+interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; swash?: Swash; reefMap?: ReefMapNodes }
 
 function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun, swash: swashOf, swashCoast }: Ctx ) {
 
@@ -619,7 +623,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					// earth, both wet near the water; under it the floor's stones and sand
 					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
 					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
-					const rubble = seabedAlbedo( vec2( 0, 1 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
+					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( 0, 0.5 ), vec2( 0 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
 					const above = p.y.sub( wl ).toVar();
 					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
 					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
@@ -968,6 +972,29 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const film = subtidal.mul( smoothstep( 0.15, 0.7, up ) ).mul( stone )
 			.mul( smoothstep( 0.3, 0.62, big2.mul( 0.55 ).add( Hg.mul( 0.3 ) ).add( vTint.mul( 0.25 ) ) ) );
 		albedo.assign( mix( albedo, vec3( 0.078, 0.054, 0.025 ), film.mul( 0.5 ) ) );
+		if ( ! vegetation ) {
+
+			// The stones below the tidal band are a reef's hard ground, grazed short by urchins and
+			// fish: crustose coralline algae (Lithophyllum, Hydrolithon, Porolithon) crust most of
+			// each stone, pink to mauve, in blotches that meet along their pale growing
+			// margins and leave the stone's grey between them here and there, a few dead ones
+			// bleached white; on its upper faces a short olive-brown turf traps silt. A crust reflects
+			// about as little as a brown coral, most in the red (Hochberg, Atkinson and Andréfouët
+			// 2003, "Spectral reflectance of coral reef bottom-types worldwide"); the outcrops' blocks
+			// on the open floor carry the same (FloorSpecies.ts ROCK).
+			const below = smoothstep( - 0.6, - 1.4, p.y.sub( wl ) );
+			const patchy = big2.mul( 0.35 ).add( Hg.mul( 0.45 ) ).add( fract( vTint.mul( 3.7 ) ).mul( 0.2 ) ).toVar();
+			const crust = below.mul( smoothstep( 0.45, 0.51, patchy ) ).mul( float( 1 ).sub( smoothstep( 0.55, 0.85, up ).mul( 0.6 ) ) );
+			const margin = below.mul( float( 1 ).sub( smoothstep( 0.01, 0.05, abs( patchy.sub( 0.48 ) ) ) ) );
+			const crustC = mix( vec3( 0.19, 0.12, 0.14 ), vec3( 0.28, 0.19, 0.21 ), H.r ).mul( mix( vec3( 1.05, 0.96, 1.08 ), vec3( 0.96, 1.03, 0.94 ), fract( vTint.mul( 5.9 ) ) ) );
+			albedo.assign( mix( albedo, crustC, crust ) );
+			// the dead crusts, bleached, and the living ones' growing margins, paler
+			const dead = below.mul( smoothstep( 0.78, 0.84, big.mul( 0.5 ).add( H.b.mul( 0.5 ) ) ) ).mul( crust );
+			albedo.assign( mix( albedo, vec3( 0.42, 0.39, 0.39 ), max( dead.mul( 0.8 ), margin.mul( 0.2 ) ) ) );
+			const turf = below.mul( smoothstep( 0.4, 0.75, up ) ).mul( smoothstep( 0.25, 0.5, Hg.mul( 0.6 ).add( big.mul( 0.4 ) ) ) );
+			albedo.assign( mix( albedo, mix( vec3( 0.035, 0.03, 0.014 ), vec3( 0.075, 0.065, 0.045 ), H.r ), turf.mul( 0.9 ) ) );
+
+		}
 		if ( ! vegetation ) albedo.mulAssign( mix( vec3( 0.8, 0.83, 0.86 ), vec3( 1.18, 1.12, 1.0 ), vTint ) );
 		if ( vegetation ) {
 
@@ -1041,7 +1068,7 @@ const RIPPLE = {
 	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
 } as const;
 
-function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec4'> ) {
+function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.Node<'vec4'> ) {
 
 	return Fn( () => {
 
@@ -1057,6 +1084,8 @@ function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec
 		const sd = shoreAt( p.xz ).toVar();
 		// seagrass cover and pale-sand share, baked per vertex without repetition (seabedBeds)
 		const bed = attribute<'vec2'>( 'bed', 'vec2' );
+		// the floor round the reefs: the reef's own sand and the grazing halo (life/ReefMap.ts)
+		const reef = reefMap ? texture( reefMap.node, p.xz.sub( reefMap.xform.xy ).mul( reefMap.xform.zw ) ).rg : vec2( 0 );
 
 		// (the detail texture's tiled ripples left out at their mean, 0.5: the ripples are RIPPLE's)
 		const pdx = dFdx( p.xz ).toVar(), pdy = dFdy( p.xz ).toVar();
@@ -1066,7 +1095,9 @@ function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec
 		// inside the apron's branch only (SeabedLook.ts), so the rest of the floor does not pay for them
 		const texelsPerPixel = log2( max( length( pdx ), length( pdy ) ).mul( DETAIL_SIZE ) ).toVar();
 		const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texelsPerPixel.add( Math.log2( rate ) ) );
-		const look = seabedAlbedo( bed, big, vec3( H.x, H.y, 0.5 ), sd, lowNoise, gravelAt );
+		// the reef's hard ground's share and its tone, baked per vertex (seabedBeds)
+		const ground = attribute<'vec2'>( 'ground', 'vec2' );
+		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), sd, lowNoise, gravelAt );
 		const albedo = look.albedo.toVar(), grass = look.grass.toVar(), rubble = look.rubble.toVar(), relief = look.relief.toVar();
 
 		// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease
@@ -1107,9 +1138,9 @@ function seabedSurface( { tex, shore, shared }: Ctx, shoreXform: THREE.Node<'vec
 		// the sand's fine grain from the detail texture, and the ripples
 		const grain = vec2( B.r.mul( 2 ).sub( 1 ), B.g.mul( 2 ).sub( 1 ) ).mul( 0.06 );
 		const nSand = normalize( vec3( grain.x.sub( rippleSlope.x ), 1, grain.y.sub( rippleSlope.y ) ) );
-		// cobbles and the meadows' clumps: the detail texture's rounded lumps (its moss cushions). The
-		// rock's own normal drew its long thin fractures across the sand wherever the apron thinned
-		// out, as meandering grooves no cobble field has.
+		// cobbles, the reefs' coarse sand and the meadows' clumps: the detail texture's rounded lumps
+		// (its moss cushions). The rock's own normal drew its long thin fractures across the sand
+		// wherever the apron thinned out, as meandering grooves no cobble field has.
 		const nRock = normalize( vec3( A.b.mul( 2 ).sub( 1 ), 0, A.a.mul( 2 ).sub( 1 ) ).mul( 1.3 ).add( vec3( 0, 1, 0 ) ) );
 		// keep the macro slope of the mesh
 		const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) );
@@ -1163,10 +1194,10 @@ class TurfLightingModel extends UnderwaterLightingModel {
 
 type TerrainVariant = ( hex: boolean, from?: THREE.NodeMaterial ) => THREE.MeshStandardNodeMaterial;
 
-export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, swash }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
+export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, swash, reefMap }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
 
 	const topYU = uniform( topY );
-	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, swash };
+	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, swash, reefMap };
 	if ( kind === 'seabed' ) return buildTerrainMaterial( kind, { ...ctx, hex: false }, waveMaps );
 	// For an A/B inside one page, each cliff material can hand over its other variant (built on
 	// first use, sharing the uniforms) with the nodes RefractedSun installed on it:

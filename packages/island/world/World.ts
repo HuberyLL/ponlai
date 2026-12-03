@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
+import { makeTerrainMaterial, type ReefMapNodes } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
 import type { Swash } from '../materials/BeachSand.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
@@ -45,8 +45,10 @@ export interface WorldMeshes {
 	grounds: GroundGrid[];
 }
 
-// `swash`: the beaches' swash the sand draws (BeachSand.ts `Swash`)
-export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, swash?: Swash ): WorldMeshes {
+/** The world's meshes; the sea floor reads `reefMap`, the floor round the reefs (TerrainMaterial.ts
+ * ReefMapNodes, which life/ReefMap.ts fills); `swash`: the beaches' swash the sand draws
+ * (BeachSand.ts `Swash`). */
+export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, reefMap: ReefMapNodes, swash?: Swash ): WorldMeshes {
 
 	const group = new THREE.Group();
 	group.name = 'world';
@@ -67,7 +69,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 
 	// the sea floor: its near tiles and the far floor, one mesh (their normals come with them:
 	// the floor function's slopes, which agree along every tile's border)
-	const seabed = new THREE.Mesh( seabedGeometry( data ), makeTerrainMaterial( 'seabed', tex, shared, waveMaps, fields.shore ) );
+	const seabed = new THREE.Mesh( seabedGeometry( data ), makeTerrainMaterial( 'seabed', tex, shared, waveMaps, fields.shore, { reefMap } ) );
 	seabed.name = 'seabed';
 	seabed.receiveShadow = true;
 	group.add( seabed );
@@ -104,13 +106,14 @@ function stonesGeometry( data: WorldData ): THREE.BufferGeometry {
 /** The sea floor's mesh: the chunks' near tiles and the far floor. */
 function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 
-	const { positions, normals, ao, bed, indices } = data.seabed;
+	const { positions, normals, ao, bed, ground, indices } = data.seabed;
 	const geo = new THREE.BufferGeometry();
 	geo.setAttribute( 'position', new THREE.BufferAttribute( positions, 3 ) );
 	geo.setAttribute( 'normal', new THREE.BufferAttribute( normals, 3 ) );
 	geo.setIndex( new THREE.BufferAttribute( indices, 1 ) );
 	geo.setAttribute( 'ao', new THREE.BufferAttribute( ao, 1 ) );
 	geo.setAttribute( 'bed', new THREE.BufferAttribute( bed, 2 ) );
+	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, 2 ) );
 	geo.computeBoundingSphere();
 	return geo;
 
