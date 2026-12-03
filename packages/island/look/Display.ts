@@ -124,7 +124,8 @@ export const DISPLAY: DisplayLook = {
 	// (red 0.73, blue 1.25, the `high` key), where the stronger cast would turn sunlit rock blue. The
 	// high key's red is the white's alone and does not stand in for a yellow meadow: the blades'
 	// albedo is green on its own (red about 0.57 of green, as a real sunlit grass's: Grass.ts
-	// BLADE_COLOUR). The sky's light keeps its own high key (look/Sky.ts `skyLight`). The golden
+	// BLADE_COLOUR). The sky's light pairs its high key's red with this one (look/Sky.ts
+	// SKY_LIGHT_HIGH), so the sky on screen holds its colour when this red moves. The golden
 	// hour warms a little further (red 1.05, blue 0.9); the clouded skies take a cool white too (red
 	// 0.78, blue 1.16), their grey light kept from reading warm. Overcast takes a cooler
 	// white of its own (red 0.49, blue 1.14, `whiteOvercast`): under the clouded key its slightly warm
