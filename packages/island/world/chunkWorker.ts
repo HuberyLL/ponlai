@@ -160,7 +160,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			// (each copy with its own grids: a reply transfers every buffer under it)
 			const g = field.grids;
 			const copies = Array.from( { length: job.copies }, () => ( {
-				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, sea: { dist: g.sea.dist.slice(), blur: g.sea.blur.slice() }, far: { data: g.far.data.slice() } },
+				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, sea: { dist: g.sea.dist.slice(), blur: g.sea.blur.slice(), ridges: g.sea.ridges.slice() }, far: { data: g.far.data.slice() } },
 			} ) );
 			post( { kind: 'field', copies } );
 			break;

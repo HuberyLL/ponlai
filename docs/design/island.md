@@ -126,13 +126,23 @@ seed and size always make the same world. The checks' values:
     the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of one depth
     runs round the island.
   - Farther out the slope follows the coast line round it, blurred, rather than the nearest
-    stretch alone. The slope's widths and depths vary from place to place, so the shallows reach out
-    in lobes, and the slope holds knolls and closed hollows: 10 m deep lies some 35 m out and 30 m
-    deep some 85 m out on most of the coast.
+    stretch alone, and only deepens: 10 m deep lies some 35 m out and 30 m deep some 85 m out on
+    most of the coast. The reef flat's width varies along the coast, from under half its mean to
+    half as wide again.
+  - Landforms of their own break up that slope, each only raising the floor:
+    - A ridge runs out from each headland, the land's spur carried on under the sea, its crest
+      falling gently along a meandering line to a rounded nose 50 to 110 m out.
+    - Knolls and pinnacles stand off the slope 45 to 170 m out, rising 8 to 18 m with steep flanks,
+      their tops at least 5 m under the surface.
+    - In places the slope levels off into a submerged terrace at 10 to 18 m, a drowned old shore,
+      and steps down again.
 
-  Going out from the coast the floor mostly deepens; it rises again over the reef crest, a bar, a
-  coral head, a patch reef and the slope's knolls. The deep sea is deep enough that the floor's
-  light fades out before the far floor's edge, so no edge shows across the sea.
+  Going out from the coast the floor deepens; it rises again only over the reef crest, a bar, a
+  coral head, a patch reef, a ridge or a knoll. Its closed hollows are the moat's sand pools and,
+  rarely, a dip where the coast changes kind, none more than a few metres deep; the channels and
+  grooves open to the sea. The deep sea is
+  deep enough that the floor's light fades out before the far floor's edge, so no edge shows
+  across the sea.
 
 ## The cliffs
 
