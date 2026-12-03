@@ -13,13 +13,12 @@
 // - the rock's hardness: the world's overall hardness and a slow noise of the seed.
 // The rules (`kindsOf`): a convex, exposed coast of hard rock is a cliff; a bay is a beach; a
 // straight, exposed coast of soft rock is a beach; a straight, sheltered coast is a grass bank; a
-// convex, sheltered coast is a low cliff on hard rock and a grass bank on soft. Two cases the rules
-// leave open follow the same reasoning: a straight, exposed coast of hard rock is a cliff of middle
-// height (the waves cut hard rock into cliffs, as on a headland), and a convex, exposed coast of
-// soft rock is a low cliff (the waves keep a soft headland cut back into a bluff). Each input
-// enters through a smooth step, so the kinds grade into each other.
-// The kinds and the values that go with them (the cliff's top, the beach's width, the bank's
-// height, the waves) are found at the coast's cells, averaged along the coast over about 12 m and
+// convex, sheltered coast is a cliff on hard rock and a grass bank on soft. Two cases the rules
+// leave open follow the same reasoning: a straight, exposed coast of hard rock is a cliff (the
+// waves cut hard rock into cliffs, as on a headland), and a convex, exposed coast of soft rock is a
+// cliff (the waves keep a soft headland cut back into a bluff). Every cliff's top is the plateau's
+// level (Heights.ts). Each input enters through a smooth step, so the kinds grade into each other.
+// The kinds and the values that go with them (the beach's width, the bank's height, the waves) are found at the coast's cells, averaged along the coast over about 12 m and
 // carried out from it to SPREAD m, so a point's values are its nearest coast's.
 //
 // The grid covers the land lattice (`COAST_CELL` cells, cell ( i, j ) centred on
@@ -46,8 +45,8 @@ const SPREAD = 64;
 const MEDIAN_SHARE = 1;
 
 // The channels per cell.
-export const COAST = { cliff: 0, beach: 1, bank: 2, cliffTop: 3, beachWidth: 4, bankHeight: 5, waves: 6, convexity: 7 } as const;
-export const COAST_CHANNELS = 8;
+export const COAST = { cliff: 0, beach: 1, bank: 2, beachWidth: 3, bankHeight: 4, waves: 5, convexity: 6 } as const;
+export const COAST_CHANNELS = 7;
 
 /** The coast field: COAST_CHANNELS floats per cell, rows of COAST_N cells. */
 export interface CoastField { data: Float32Array }
@@ -55,7 +54,6 @@ export interface CoastField { data: Float32Array }
 /** One point's coast: the kinds' weights (summing to 1) and their values. */
 export interface CoastSample {
 	cliff: number; beach: number; bank: number;
-	cliffTop: number; // the cliff's top above the sea (m)
 	beachWidth: number; // from the waterline to the foot of the dune ridge (m)
 	bankHeight: number; // the grass bank's earth step (m)
 	waves: number; // 0 sheltered .. 1 open to the swell
@@ -76,7 +74,7 @@ export function drawCoast( seed: number ): CoastDraw {
 }
 
 /** A coast sample to fill. */
-export const coastSample = (): CoastSample => ( { cliff: 0, beach: 0, bank: 1, cliffTop: 2, beachWidth: 10, bankHeight: 0.5, waves: 0, convexity: 0 } );
+export const coastSample = (): CoastSample => ( { cliff: 0, beach: 0, bank: 1, beachWidth: 10, bankHeight: 0.5, waves: 0, convexity: 0 } );
 
 /** The coast at ( x, z ), bilinear by world index (the edge continued), into `out`. */
 export function sampleCoast( field: CoastField, x: number, z: number, out: CoastSample ): CoastSample {
@@ -89,7 +87,7 @@ export function sampleCoast( field: CoastField, x: number, z: number, out: Coast
 	const w00 = ( 1 - tx ) * ( 1 - tz ), w10 = tx * ( 1 - tz ), w01 = ( 1 - tx ) * tz, w11 = tx * tz;
 	const at = ( k: number ) => d[ a + k ] * w00 + d[ b + k ] * w10 + d[ c + k ] * w01 + d[ e + k ] * w11;
 	out.cliff = at( 0 ); out.beach = at( 1 ); out.bank = at( 2 );
-	out.cliffTop = at( 3 ); out.beachWidth = at( 4 ); out.bankHeight = at( 5 ); out.waves = at( 6 ); out.convexity = at( 7 );
+	out.beachWidth = at( 3 ); out.bankHeight = at( 4 ); out.waves = at( 5 ); out.convexity = at( 6 );
 	return out;
 
 }
@@ -97,31 +95,27 @@ export function sampleCoast( field: CoastField, x: number, z: number, out: Coast
 // ------------------------------------------------------------------ the rules
 
 /** The kinds' weights at a coast point from its convexity, waves (0 .. 1) and hardness (0 .. 1),
- * with the share of the tall, the middle and the low cliff, into `out` (7 numbers: cliff, beach,
- * bank, tall, middle, low, the bay's strength). */
+ * into `out` (4 numbers: cliff, beach, bank, the bay's strength). */
 export function kindsOf( convexity: number, waves: number, hardness: number, out: number[] ): number[] {
 
 	const convex = smoothstep( 0.008, 0.04, convexity ), concave = smoothstep( 0.008, 0.04, - convexity );
 	const straight = 1 - convex - concave;
 	const high = smoothstep( 0.3, 0.55, waves ), low = 1 - high;
 	const hard = smoothstep( 0.42, 0.58, hardness ), soft = 1 - hard;
-	const tall = convex * high * hard; // convex, exposed, hard: the cliff
-	const middle = straight * high * hard; // straight, exposed, hard (the rules' gap): a cliff of middle height
-	const lowCliff = convex * low * hard + convex * high * soft; // convex and sheltered on hard rock; exposed on soft (the gap)
+	// a cliff: convex and exposed on hard rock; straight and exposed on hard rock (the rules' gap);
+	// convex and sheltered on hard rock; convex and exposed on soft rock (the gap)
+	const cliff = convex * high * hard + straight * high * hard + convex * low * hard + convex * high * soft;
 	const beach = concave + straight * high * soft;
 	const bank = straight * low + convex * low * soft;
 	// the kinds sharpened (each weight to the fourth power, normalised), so a coast is mostly one
 	// kind and the kinds grade into each other along the coast rather than mix everywhere
-	const cliff = tall + middle + lowCliff;
 	const c2 = cliff * cliff, b2 = beach * beach, k2 = bank * bank, c4 = c2 * c2, b4 = b2 * b2, k4 = k2 * k2, sum = c4 + b4 + k4;
 	out[ 0 ] = c4 / sum; out[ 1 ] = b4 / sum; out[ 2 ] = k4 / sum;
-	out[ 3 ] = tall; out[ 4 ] = middle; out[ 5 ] = lowCliff; out[ 6 ] = smoothstep( 0.01, 0.08, - convexity );
+	out[ 3 ] = smoothstep( 0.01, 0.08, - convexity );
 	return out;
 
 }
 
-// the cliff's top (m above the sea) by its kind, from a slow noise along the coast (0 .. 1)
-const CLIFF_TOP = { tall: [ 2.9, 4 ], middle: [ 2.5, 3.1 ], low: [ 2.1, 2.4 ] } as const;
 // the beach's width (m): a straight beach's, a bay head's (with the along-coast noise's 15 % either
 // way, at most 18.4 m, so the beach's band, Heights.ts `bandWidth`, stays inside LAND_REACH)
 const BEACH_WIDTH = [ 7, 16 ] as const;
@@ -238,17 +232,12 @@ export function buildCoastField( land: LandLattice, draw: CoastDraw, fine: Field
 		const hardness = 0.5 + draw.hardness + 1.6 * fbm2( x / 90 + ho, z / 90 - ho, 3 );
 		kindsOf( convexity, waves, hardness, kinds );
 		const along = 0.5 + 1.6 * fbm2( x / 35 + no, z / 35 - no, 2 ); // about 0 .. 1 along the coast
-		const a = Math.min( 1, Math.max( 0, along ) ), cliff = kinds[ 3 ] + kinds[ 4 ] + kinds[ 5 ];
-		const T = CLIFF_TOP;
-		const top = cliff > 1e-6
-			? ( kinds[ 3 ] * ( T.tall[ 0 ] + a * ( T.tall[ 1 ] - T.tall[ 0 ] ) ) + kinds[ 4 ] * ( T.middle[ 0 ] + a * ( T.middle[ 1 ] - T.middle[ 0 ] ) )
-				+ kinds[ 5 ] * ( T.low[ 0 ] + a * ( T.low[ 1 ] - T.low[ 0 ] ) ) ) / cliff
-			: T.low[ 0 ];
-		const width = ( BEACH_WIDTH[ 0 ] + kinds[ 6 ] * ( BEACH_WIDTH[ 1 ] - BEACH_WIDTH[ 0 ] ) ) * ( 0.85 + 0.3 * a );
+		const a = Math.min( 1, Math.max( 0, along ) );
+		const width = ( BEACH_WIDTH[ 0 ] + kinds[ 3 ] * ( BEACH_WIDTH[ 1 ] - BEACH_WIDTH[ 0 ] ) ) * ( 0.85 + 0.3 * a );
 		const bank = BANK_HEIGHT[ 0 ] + ( 1 - a ) * ( BANK_HEIGHT[ 1 ] - BANK_HEIGHT[ 0 ] );
 		const o = k * COAST_CHANNELS;
 		num[ o ] = kinds[ 0 ]; num[ o + 1 ] = kinds[ 1 ]; num[ o + 2 ] = kinds[ 2 ];
-		num[ o + 3 ] = top; num[ o + 4 ] = width; num[ o + 5 ] = bank; num[ o + 6 ] = waves; num[ o + 7 ] = convexity;
+		num[ o + 3 ] = width; num[ o + 4 ] = bank; num[ o + 5 ] = waves; num[ o + 6 ] = convexity;
 		den[ k ] = 1;
 
 	}
@@ -315,7 +304,7 @@ export function buildCoastField( land: LandLattice, draw: CoastDraw, fine: Field
 		else {
 
 			data[ o ] = fallback.cliff; data[ o + 1 ] = fallback.beach; data[ o + 2 ] = fallback.bank;
-			data[ o + 3 ] = fallback.cliffTop; data[ o + 4 ] = fallback.beachWidth; data[ o + 5 ] = fallback.bankHeight;
+			data[ o + 3 ] = fallback.beachWidth; data[ o + 4 ] = fallback.bankHeight;
 
 		}
 

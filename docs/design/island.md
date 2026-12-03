@@ -40,7 +40,8 @@ Contents:
 - The island is flat, because the game is about planning and building: a plateau about 2 m above
   the sea, with a very gentle swell that stays within about 10 cm under a house's 8 m footprint. No
   hills, valleys, rivers or marshes, and no cliffs inland. The land rises and falls only in a band
-  along the coast, where nothing is built.
+  along the coast, where nothing is built, and never rises toward the coast: the plateau runs to a
+  cliff's edge at its own level. Avoid a raised rim along the cliffs, which reads as a levee.
 
 ## The coast
 
@@ -55,10 +56,10 @@ Contents:
   | Convex, exposed, hard rock | Sea cliff |
   | A bay (concave) | Beach |
   | Straight, exposed, soft rock | Beach |
-  | Straight, exposed, hard rock | Sea cliff of middle height |
+  | Straight, exposed, hard rock | Sea cliff |
   | Straight, sheltered | Grass bank |
-  | Convex, exposed, soft rock | Low sea cliff |
-  | Convex, sheltered, hard rock | Low sea cliff |
+  | Convex, exposed, soft rock | Sea cliff |
+  | Convex, sheltered, hard rock | Sea cliff |
   | Convex, sheltered, soft rock | Grass bank |
 
 - A beach runs from the turf over a low dune ridge and a near-level berm, down a steeper face to
@@ -79,9 +80,8 @@ Contents:
 - The kinds meet without hard edges, and the cliff's stone shows only on the cliffs: a cliff's foot
   beside a beach is the beach's sand, and no stone band or ring runs round a beach or along a bank.
   The island's ground runs into the sea floor without a seam or a crack.
-- A sea cliff stands about 2.5 to 4 m above the sea (a low one a little over 2 m), too steep to
-  climb down. A platform or rubble lies at its foot; it does not drop straight into deep water
-  everywhere.
+- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. A
+  platform or rubble lies at its foot; it does not drop straight into deep water everywhere.
 
 ## Playability
 

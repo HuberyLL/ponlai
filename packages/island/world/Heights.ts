@@ -12,7 +12,8 @@
 // - a grass bank: the plateau eases down to the bank's lip, an earth step of the bank's height,
 //   a rubble apron under it down to the water; along the shore the step's face is open in patches
 //   a few metres long (`bankExposed`), and between them the turf has slumped over a lower step;
-// - a sea cliff: the land rises toward the cliff's top over the last CLIFF_RISE m; the cliff's face
+// - a sea cliff: the plateau runs to the edge at its own level, so the island's top stays flat up
+//   to the cliff's shoulder (CLIFF_BAND); the cliff's face
 //   and its foot are the cliff wall's (Cliff.ts), which the island's SDF lays over this map, and
 //   the map's own value under the wall is the cliff's foot (a wave-cut platform just above the sea,
 //   FOOT, Seabed.ts).
@@ -33,10 +34,12 @@ export const PLATEAU = 2;
 // The plateau's swell: a noise of wavelength `scale` (m) and amplitude `height` (m), with a finer
 // one over it.
 export const GROUND = { height: 0.1, scale: 70, fine: 0.015, fineScale: 11 };
-/** The highest the land's top reaches (m): the tallest cliff top and its swell. */
-export const LAND_PEAK = 4.3;
-// the land's rise toward a cliff's top, over this many metres inland from the coast
-const CLIFF_RISE = 8;
+// the dune ridge over the plateau (m)
+const DUNE = 0.3, DUNE_BACK = 3;
+/** The highest the land's top reaches (m): a beach's dune ridge on the plateau's swell. */
+export const LAND_PEAK = PLATEAU + GROUND.height + GROUND.fine + DUNE + 0.1;
+// a cliff's band (m): the wall's shoulder, which rolls the plateau over into the face within it
+const CLIFF_BAND = 2;
 /** A grass bank's lip above the sea (m): the top of its earth step. */
 export const BANK_LIP = 0.85;
 // how far inland the plateau eases down to a bank's lip (m)
@@ -48,8 +51,6 @@ const BANK_STEP = [ 1.2, 1.6 ] as const;
 const BANK_SLUMP = 0.35, BANK_OPEN = [ 0.06, 0.26 ] as const;
 /** A beach's berm, its top at the face and at its back (m). */
 export const BERM = [ 0.9, 1.1 ] as const;
-// the dune ridge over the plateau (m)
-const DUNE = 0.3, DUNE_BACK = 3;
 // a beach's face: its share of the beach's width, and the fillet into the berm (a share of the width
 // either side of the face's top)
 const BEACH_FACE = { share: 0.5, fillet: 0.12 } as const;
@@ -117,7 +118,7 @@ function bankTop( u: number, b: number, p: number ): number {
 export function bandWidth( c: CoastSample ): number {
 
 	const e = 1e-3;
-	return Math.max( c.cliff > e ? CLIFF_RISE : 0, c.beach > e ? c.beachWidth + 1.5 + DUNE_BACK : 0, c.bank > e ? BANK_EASE : 0 );
+	return Math.max( c.cliff > e ? CLIFF_BAND : 0, c.beach > e ? c.beachWidth + 1.5 + DUNE_BACK : 0, c.bank > e ? BANK_EASE : 0 );
 
 }
 
@@ -126,7 +127,7 @@ export function landTop( u: number, c: CoastSample, x: number, z: number ): numb
 
 	const p = plateau( x, z );
 	let h = 0;
-	if ( c.cliff > 0 ) h += c.cliff * ramp( 2, CLIFF_RISE, c.cliffTop, p, u );
+	if ( c.cliff > 0 ) h += c.cliff * p;
 	if ( c.beach > 0 ) h += c.beach * beachTop( u, c.beachWidth, p );
 	if ( c.bank > 0 ) h += c.bank * bankTop( u, c.bankHeight * ( BANK_SLUMP + ( 1 - BANK_SLUMP ) * bankExposed( x, z ) ), p );
 	return h;
