@@ -96,11 +96,13 @@ through its entry points, so what it offers is a list that can be read and revie
   the app's content in the slots between them (the island's frame stages, the game's update and
   draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
   state drives the sky, the single wind that every plant and wave reads, the sea state and the haze;
-  the day cycle sets the sun. The frame graph renders the scene's passes, then resolves, upscales,
-  tone-maps and grades the result for the display. In the game, a frame advances the session by the
-  day clock's seconds: the needs fall, and the walks and actions under way continue (rule 1). What
-  happened is emitted once, as events, which the session passes to the record, the interface and
-  the play tool (rule 2).
+  the day cycle sets the sun. The frame graph first runs the passes that bake what the scene reads
+  of the sea near the camera and the coast, in this order: the breakers' crests and spray, the
+  shore's surface field, the wave maps. It then renders the scene's passes, then resolves,
+  upscales, tone-maps and grades the result for the display. In the game, a frame advances the
+  session by the day clock's seconds: the needs fall, and the walks and actions under way continue
+  (rule 1). What happened is emitted once, as events, which the session passes to the record, the
+  interface and the play tool (rule 2).
 - **A scene jump.** A scene event resets the temporal history when the scene changes in a way that
   its earlier frames do not predict. A scene jump (`establishScene`) clears what earlier scenes left
   behind, through the table of histories, so that the page then holds what a fresh load of the same

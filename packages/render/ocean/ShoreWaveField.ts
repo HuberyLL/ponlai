@@ -13,8 +13,9 @@ import type { ShoreField } from '../RenderTypes.ts';
 // load; ShoreWaves.ts makes their textures.
 
 /** What the beaches' surf reads of the coast (ShoreWaves.ts): the share of the coast that is a beach
- * at each point (0 to 1, carried out to sea and inland from the coast), the floor's height (m)
- * over the shore field's bounds, for the depth the waves travel and break in, the beach's
+ * at each point (0 to 1, carried out to sea and inland from the coast), the bed's height under
+ * the water (m, the shallows' own up to the waterline) over the shore field's bounds, for the depth
+ * the waves travel and break in, the beach's
  * foreshore slope (rise over run, likewise carried out), which the swash runs up, and the top of a
  * beach's berm (m above the sea), over which it spreads (Surf.ts `runup`). */
 export interface SurfCoast { beach: ShoreField; floor: ShoreField; foreshore: ShoreField; berm: number }
@@ -120,7 +121,8 @@ function unclampShore( distances: Float32Array, nx: number, nz: number, cellX: n
 
 }
 
-function sampleShore( field: ShoreField, x: number, z: number ): number {
+/** A field's value at world ( x, z ), bilinear between its texels' centres, held at its edges. */
+export function sampleShore( field: ShoreField, x: number, z: number ): number {
 
 	const fx = Math.max( 0, Math.min( field.nx - 1, ( x - field.x0 ) / field.cell - 0.5 ) );
 	const fz = Math.max( 0, Math.min( field.nz - 1, ( z - field.z0 ) / field.cell - 0.5 ) );

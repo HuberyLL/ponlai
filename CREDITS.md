@@ -21,8 +21,10 @@ the notice.
 - [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
   Solutions LLC. The ocean, the water, the sky, the clouds, the post-processing and the sea's
   creatures, in `packages/render/` and `packages/island/life/`, the beaches' surf and swash
-  (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and
-  the beach's sand (`packages/island/materials/BeachSand.ts`).
+  (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), the
+  breakers' lips, spray and band of water (`packages/render/ocean/Breakers.ts`,
+  `BreakerSpray.ts`, `BreakerStations.ts`, `BreakerBand.ts`), and the beach's sand
+  (`packages/island/materials/BeachSand.ts`).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.

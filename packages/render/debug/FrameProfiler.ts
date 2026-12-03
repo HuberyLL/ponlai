@@ -922,7 +922,6 @@ export function labelPasses( profiler: FrameProfiler, handles: Record<string, un
 	profiler.scope( h.refractedSun, 'update', 'refracted sun map' );
 	profiler.scope( h.fft, 'update', 'ocean FFT' );
 	profiler.scope( h.stormSea, 'update', 'storm sea' );
-	profiler.scope( h.shoreWaves, 'update', 'shore waves' );
 	profiler.scope( h.groundBounce, 'update', 'ground bounce map' );
 
 }

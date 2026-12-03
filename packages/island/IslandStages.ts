@@ -39,8 +39,8 @@ import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
-import { landBounds } from './world/WorldShapes.ts';
-import { surfaceHeights } from './world/ChunkMerge.ts';
+import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
+import { sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { COAST, COAST_CELL, COAST_CHANNELS, COAST_N } from './world/CoastField.ts';
 import { BERM, foreshoreSlope } from './world/Heights.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
@@ -289,10 +289,36 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 
 }
 
+/**
+ * The sea bed under the water (m), over the floor's field (`seabedField`'s cells): the rendered
+ * floor where it lies open, and the height map where the island's solid draws the shallows. Above
+ * SHELF_CEILING the floor's meshes fold back under the island (Bathymetry.ts `seabedFloor`), so the
+ * floor's field there runs deeper towards the coast, under a ridge at the island's edge, while the
+ * bed that is seen rises to the waterline. The surf reads this (`surfCoast`): on the folded floor
+ * its waves broke over the ridge alone and re-formed over the false trough behind it. The height
+ * map is used only inside a chunk (where the shore's distance is under LAND_REACH: it is LAND_REACH
+ * where no chunk is, and the height map 0) and where it is the higher.
+ */
+function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ): WorldData[ 'seabedField' ] {
+
+	const floor = data.seabedField, surface = data.surface.data, bed = floor.data.slice();
+	for ( let j = 0; j < floor.nz; j ++ ) for ( let i = 0; i < floor.nx; i ++ ) {
+
+		// the two fields share the bounds and the cell (FLOOR_CELL, SURFACE_CELL)
+		const k = j * floor.nx + i;
+		if ( surface[ k ] <= bed[ k ] ) continue;
+		const x = floor.x0 + ( i + 0.5 ) * floor.cell, z = floor.z0 + ( j + 0.5 ) * floor.cell;
+		if ( sampleField( data.shore, x, z ) < LAND_REACH ) bed[ k ] = surface[ k ];
+
+	}
+	return { ...floor, data: bed };
+
+}
+
 /** What the shore's surf reads of the island (render's ocean/ShoreWaves.ts): the beach's share of
  * the coast and its foreshore slope (Heights.ts `foreshoreSlope`, from the beach's width), both from
- * the coast field (carried out from the coast as its every channel is), the floor, and the berm's
- * top. */
+ * the coast field (carried out from the coast as its every channel is), the bed under the water
+ * (`waterBed`), and the berm's top. */
 export function surfCoast( island: IslandParts ): SurfCoast {
 
 	const n = COAST_N, coast = island.data.grids.coast.data, data = new Float32Array( n * n ), slope = new Float32Array( n * n );
@@ -304,7 +330,7 @@ export function surfCoast( island: IslandParts ): SurfCoast {
 
 	}
 	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: COAST_CELL };
-	return { beach: { data, ...grid }, floor: island.data.seabedField, foreshore: { data: slope, ...grid }, berm: BERM[ 1 ] };
+	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BERM[ 1 ] };
 
 }
 

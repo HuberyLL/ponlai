@@ -221,6 +221,20 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	waterF.add( optics, 'turbidity', 0.1, 4, 0.01 ).onChange( setOptics );
 	waterF.add( W.roughness, 'value', 0.005, 0.2, 0.001 ).name( 'roughness' );
 	waterF.add( W.foamIntensity, 'value', 0, 2, 0.01 ).name( 'foam' );
+	// the breakers (Breakers.ts): the lip's sheet of water, the spray's rate of birth, and the surf's
+	// water (Water.ts SURF_WATER) as a factor of its sediment and bubbles
+	const breakers = render.breakers;
+	if ( breakers?.lips ) waterF.add( breakers.params.sheet, 'value', 0, 1, 0.01 ).name( 'breaker sheet' );
+	if ( breakers?.spray ) waterF.add( breakers.spray.params.spray, 'value', 0, 2, 0.01 ).name( 'breaker spray' );
+	const surf = { water: 1 };
+	const baseSedimentA = W.surfSediment.absorption.value.clone(), baseSedimentB = W.surfSediment.backscatter.value.clone(), baseBubbles = W.surfBubbles.value;
+	waterF.add( surf, 'water', 0, 4, 0.01 ).name( 'surf water' ).onChange( () => {
+
+		W.surfSediment.absorption.value.copy( baseSedimentA ).multiplyScalar( surf.water );
+		W.surfSediment.backscatter.value.copy( baseSedimentB ).multiplyScalar( surf.water );
+		W.surfBubbles.value = baseBubbles * surf.water;
+
+	} );
 	const waveF = gui.addFolder( 'Waves' );
 	const rebuild = () => fft.rebuildSpectrum();
 	waveF.add( fft.params, 'windSpeed', 1, 14, 0.1 ).onFinishChange( rebuild );

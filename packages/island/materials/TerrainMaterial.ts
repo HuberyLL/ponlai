@@ -740,12 +740,17 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// Moss and small greenery on the upper cliff, 0.2 - 1.2 m below each block's own top:
 			// on the ledges and in the joints and hollows that hold water and grit, and on the bare
 			// stumps of fallen columns, where the meadow's turf does not reach. The lower stone
-			// stays exposed. Its colour is laid over everything below, last.
+			// stays exposed. Its colour is laid over everything below, last. It grows on the stone
+			// alone (`stone`), as the stone's other layers do: the depth below the column's top
+			// (`lipDepth`) is the wall's, and off a cliff it runs from the coast's land top at the
+			// waterline (WorldShapes.ts `wallTop`), so on a beach's or a bank's ground under the water
+			// it reads as a ledge's and drew the moss as a green band, streaked across the shore by
+			// `patches`, over the shallows along every beach.
 			const ledge = smoothstep( 0.1, 0.25, lipDepth ).mul( float( 1 ).sub( smoothstep( 0.85, 1.3, lipDepth ) ) );
 			const stump = float( 1 ).sub( meadowTop ).mul( float( 1 ).sub( smoothstep( 0, 0.25, lipDepth ) ) ).mul( smoothstep( topY.sub( 1.3 ), topY.sub( 0.9 ), p.y ) );
 			const hold = max( smoothstep( 0.45, 0.8, up ), concave.mul( smoothstep( - 0.3, 0.2, up ) ).mul( 0.85 ) ).mul( float( 1 ).sub( fresh ) );
 			const patches = smoothstep( 0.4, 0.62, big2.mul( 0.45 ).add( H.g.mul( 0.35 ) ).add( streak.mul( 0.2 ) ) );
-			const cliffMossMask = max( ledge, stump ).mul( hold ).mul( patches ).mul( float( 1 ).sub( turfCover ) ).toVar();
+			const cliffMossMask = max( ledge, stump ).mul( hold ).mul( patches ).mul( float( 1 ).sub( turfCover ) ).mul( stone ).toVar();
 
 			// A shallow, broken root-soil cut follows the existing cap. Sampling only this shoulder
 			// keeps the meadow and lower mineral faces intact; chips naturally interrupt the layer.

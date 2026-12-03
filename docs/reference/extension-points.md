@@ -108,8 +108,8 @@ built, so it cannot read a frame's data; the pass reads its state when it runs. 
   createSeaAndPipeline( render, { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } );
   ```
 
-- The passes run in the list's order, after the displacement field's pass and before the wave maps',
-  ahead of the scene's passes.
+- The passes run in the list's order, after the displacement field's pass and before the breakers',
+  the shore's surface field's and the wave maps' passes, ahead of the scene's passes.
 - A draw that shows only at times (a mesh that appears later) has its pipeline precompiled as a
   latent draw of its scene pass: `render.latents.latent( 'opaque', [ mesh ], kernels )`. The pass's
   name is a literal that the latent's signature types, so a name that is not a scene pass does not

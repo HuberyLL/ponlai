@@ -56,6 +56,8 @@ import { WaveMaps } from './ocean/WaveMaps.ts';
 import { SeaDetail } from './ocean/SeaDetail.ts';
 import { keyChroma, Water } from './ocean/Water.ts';
 import { StormSea } from './ocean/StormSea.ts';
+import type { SprayLight } from './ocean/Spray.ts';
+import { Breakers } from './ocean/Breakers.ts';
 import { setSharpening } from './post/FSR.ts';
 import { Pipeline } from './post/Pipeline.ts';
 import { postOptionsFromURL } from './post/PostOptions.ts';
@@ -241,6 +243,8 @@ export interface RenderParts extends RenderHost {
 	applySkyFill: () => void;
 	/** the sea's surface, made once the island's data exists (`createWater`) */
 	water?: Water;
+	/** the beaches' breakers, made with the water */
+	breakers?: Breakers;
 	fft: OceanFFT;
 	waveMaps: WaveMaps;
 	seaDetail: SeaDetail;
@@ -881,6 +885,8 @@ export function createBounceAndShore( render: RenderParts, { fields, bounceGroun
 	// installed before any of them builds; its map shares the wave maps' target
 	render.groundBounce = installGroundBounce( new GroundBounce( { renderer, shared, sunShadow, fields, ground: bounceGround, target: waveMaps.target, layer: waveMaps.bounceLayer, cloud: ( position ) => sky.keyDirectVisibility( position ) } ) );
 	render.shoreWaves = new ShoreWaves( renderer, shoreData, shared, fields.shore, fft, fields.floor, coast );
+	// its surface field is baked by its pass on the frame graph (post/PipelinePasses.ts)
+	render.pipeline.shoreWaves = render.shoreWaves;
 
 }
 
@@ -987,12 +993,13 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	const { quality, renderer, waterScene, rainScene, afterScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
 
 	// Storm whitecap foam with a memory, and the spray torn off breaking crests (idle in calm weather).
-	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, {
+	const sprayLight: SprayLight = {
 		sunDir: shared.sunDir, sunColor: shared.sunColor,
 		sky: shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).sqrt() ),
 		// (after the resolve the spray tests the nearest surface, the sea's included: it has no depth buffer)
 		sunVisibility: ( p ) => sky.seaKeyVisibility( p ), opaqueDepth: AFTER_RESOLVE ? pipeline.surfaceRT.texture : pipeline.depthRT.texture,
-	} );
+	};
+	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, sprayLight );
 	render.stormSea = stormSea;
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
@@ -1003,7 +1010,16 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
 	waterScene.add( render.water.mesh );
-	( AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene ).add( stormSea.spray.mesh );
+	// the beaches' breakers, along the coast the shore's fields give
+	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, sky, sunShadow, water: render.water, sprayLight } );
+	render.breakers = breakers;
+	pipeline.breakers = breakers;
+	if ( breakers.lips ) waterScene.add( breakers.lips );
+	if ( breakers.debug ) waterScene.add( breakers.debug );
+	// (the spray draws where the rain does, by the anti-aliasing mode)
+	const sprayScene = AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene;
+	sprayScene.add( stormSea.spray.mesh );
+	if ( breakers.spray ) sprayScene.add( breakers.spray.mesh );
 
 }
 
@@ -1028,13 +1044,13 @@ export function bakeWithHaze( render: RenderParts ) {
 /** Returns the warm-up of every pipeline the frame draws with, which the entry awaits. */
 export function awaitWarmUp( render: RenderParts ) {
 
-	const { stormSea } = render;
+	const { stormSea, breakers, pipeline } = render;
 	const { overlayLatents, warming, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	return Promise.all( [ warming, hazeShadowCompiled, stormSea.registerLatent( overlayLatents ) ] );
+	return Promise.all( [ warming, hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), breakers?.registerLatent( pipeline.graph, overlayLatents ) ] );
 
 }
 
@@ -1302,7 +1318,10 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 			shared.time.value = render.simTime;
 			fft.update( render.paused ? 0 : dt, render.simTime );
 			stormSea.update( render.simTime, weather.state.storm, camera );
+			// (the shore's surface field is baked by its pass on the frame graph: ShoreWaves.ts)
 			shoreWaves.update( fft, render.simTime );
+			// (the breakers' spray in reach of the eye, before the draw reads its mesh's visibility)
+			render.breakers?.reach( camera );
 			// Whitewater is disabled in this scene; leave its history idle.
 			// (the wave maps and the caustics are drawn by their pass on the frame graph: WaveMaps.ts; the
 			// caustics only while the sun is the key and gives light, and when the sea's time or the key moved)
@@ -1321,8 +1340,9 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 
 			// (the ground truth draws the storm's spray with the rain, in the overlay pass; taa draw
 			// it with the streaks after the resolve)
-			const overlay = ! AFTER_RESOLVE && ( render.rain!.mesh.visible || ( TEMPORAL && stormSea.spray.mesh.visible ) );
-			const after = AFTER_RESOLVE && ( render.rain!.mesh.visible || stormSea.spray.mesh.visible );
+			const spray = stormSea.spray.mesh.visible || ( render.breakers?.spray?.mesh.visible ?? false );
+			const overlay = ! AFTER_RESOLVE && ( render.rain!.mesh.visible || ( TEMPORAL && spray ) );
+			const after = AFTER_RESOLVE && ( render.rain!.mesh.visible || spray );
 			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, afterScene: after ? afterScene : undefined, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( rawDt, render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame() } );
 
 		},
