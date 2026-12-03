@@ -8,15 +8,15 @@ import { GROVES } from './BambooGroves.ts';
 // The bamboo's surfaces (Bamboo.ts): its culms and its leaves.
 //
 // Culms: smooth with a soft sheen, a warm olive green (BambooColours.ts CULM): fresh the first year,
-// then darker and browner in blotches that spread until the culm is the old colour (the
-// culm's age, from its `look` x, against a noise stretched along the culm); on the old culms a
-// dull brown mottle in soft patches of a few centimetres to a few tens (MOTTLE), its cover growing
-// with the age and thinning up the culm; a thin pale yellowish ring at each node with a darker band
-// above it (NODE_RING), a paler band of wax just under it, a fine streaking along the grain; each
-// culm a little lighter or darker than the next (`CULM_TINT`, by a hash of its foot). They are the
-// plants' own colour: darker than a lit crown, stems that read dark against the light and lit where
-// the sun finds them, never the palest thing in a grove. Their specular is close to a leaf's
-// (`CULM_F0`), a smooth cuticle.
+// then, as a whole, yellower and duller at the same lightness (the culm's age, from its `look` x,
+// softened by a slow noise along the culm); on the old culms a dull light brown mottle in soft
+// patches of a few centimetres to a few tens (MOTTLE), its cover growing with the age and thinning
+// up the culm; a thin pale yellowish ring at each node with a darker band above it (NODE_RING), a
+// paler band of wax just under it, a fine streaking along the grain; each culm a little lighter or
+// darker than the next (`CULM_TINT`, by a hash of its foot). They are the plants' own colour, a
+// little darker than the leaves: olive stems against the light, lit where the sun finds them,
+// never the palest thing in a grove. Their specular is close to a leaf's (`CULM_F0`), a smooth
+// cuticle.
 // The node's ring is narrower than a pixel at a distance: where `fwidth` of the internode's phase
 // says so, it fades to its mean over the internode, so a far culm shows no bands.
 // The sky reaches a culm's lower part only through its grove's canopy, so a grove is dark inside
@@ -81,16 +81,17 @@ export function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.Me
 	const phase = attribute<'float'>( 'culm', 'float' );
 	const age = v.lookVarying.x, grove = v.lookVarying.y;
 	const eta = attribute<'vec4'>( 'leafSway', 'vec4' ).w;
-	// blotches along the culm, through which its age spreads: on the prototype's rest
-	// position (so they hold still on a swaying culm) moved by the culm's foot (so no two culms of a
-	// prototype share them)
 	// the node's ring: the phase's change across a pixel, taken first (a derivative, in uniform
 	// control flow)
 	// (floored: on the branches the phase is constant, and smoothstep's edges must differ)
 	const across = fwidth( phase ).max( 1e-4 ).toVar();
+	// the culm's age turns it as a whole, a slow noise (a wavelength of metres along it) only
+	// softening where the turn has reached: on the prototype's rest position (so it holds still on a
+	// swaying culm) moved by the culm's foot (so no two culms of a prototype share it). A noise of an
+	// internode's scale would band a culm of middle age in sections.
 	const grain = positionGeometry.add( v.footVarying );
-	const blotch = mx_noise_float( grain.mul( vec3( 22, 2.5, 22 ) ) ).mul( 0.5 ).add( 0.5 );
-	const aged = smoothstep( blotch.sub( 0.18 ), blotch.add( 0.18 ), age );
+	const drift = mx_noise_float( grain.mul( vec3( 2, 0.4, 2 ) ) ).mul( 0.12 );
+	const aged = smoothstep( 0.25, 0.75, age.add( drift ) );
 	// the brown mottle: soft patches over the noise's threshold for the cover the culm's age and
 	// height give (the normal quantile, Schmeiser's approximation, times the noise's deviation)
 	const mottleNoise = mx_noise_float( grain.mul( vec3( 4, 2, 4 ) ) ).add( mx_noise_float( grain.mul( vec3( 9.6, 4.8, 9.6 ) ).add( vec3( 31.7, 11.3, 5.1 ) ) ).mul( 0.5 ) );

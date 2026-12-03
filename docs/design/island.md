@@ -308,11 +308,12 @@ returns:
   else.
 - Its culms are tall and slender, bare to about half their height, their leaves narrow and in loose
   drooping layers, so the culms show from above between them.
-- Its stems are a warm olive green, one family with its leaves and the meadow, and darker than the
-  lit crowns. The old culms are darker and browner, mottled brown low down; each node
-  carries a thin pale ring with a darker band above it, and the culms differ a little in
-  lightness, so a grove seen from inside is not a fence of one green. The old text gives the
-  bamboo its name; no culm is purple.
+- Its stems are a warm olive green, one family with its leaves and the meadow, a little darker than
+  the leaves. The old culms keep that lightness and turn yellower and duller as a whole, with a
+  dull light brown mottle low down; each node carries a thin pale ring with a darker band above
+  it, and the culms differ a little in lightness, so a grove seen from inside is not a fence of one
+  green. Avoid culms darker than the grove floor in the same light: in shadow they read as black
+  or blue-grey bars. The old text gives the bamboo its name; no culm is purple.
 - Its leaves are nearly as matte as the meadow's blades: no pale sheen over a crown, whose lit
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
   deep in a grove are darker.
@@ -329,7 +330,7 @@ returns:
   light having passed through and off their leaves. At a low sun they take its warm colour instead.
 - A grove is dark inside, its canopy hiding most of the sky from its floor; its culms are lit where
   the sun finds them. Its floor in shadow reads darker than the open shade at its edge, and darker
-  still deeper in. Its culms in shadow stand a little darker than the crowns over them, dark green
+  still deeper in. Its culms in shadow stand a little darker than the crowns over them, olive
   stems against the light between, and the faces toward the grove's open sides read lighter than
   those toward its inside.
 - Its floor is the meadow's ground and grass, the grass thinning over a few metres about the culm

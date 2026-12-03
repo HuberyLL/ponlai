@@ -14,14 +14,16 @@ import type { WorldData } from './types.ts';
 // ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves
 // ringing like bells and chimes. The text gives the bamboo its name, not its look. Its kin here is a
 // green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
-// darker, browner olive, mottled brown low down, a pale ring at each node and a bloom of wax under
+// yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
 // it, the narrow leaves in fans at the twigs' ends. It grows over the whole island in groves and
 // single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
 // module builds the culms there, the material colours them (BambooMaterials.ts).
 //
 // A culm's form, after groves of Phyllostachys:
 // - Straight internodes, short at the foot and longer up the culm (about three times its girth), a
-//   ridge at each node; leaning and bowing over at the top in an arc as its site says.
+//   smooth tube from node to node, the node read from the material's ring (BambooMaterials.ts); leaning
+//   and bowing over at the top in an arc as its site says. No swell at the node: a tube wider at a
+//   node's foot than the internode below it ends would leave an open ring there.
 // - The branches: from a little over halfway up, at every node, alternately to one side and the other
 //   (turned toward the way the culm leans), longest in the middle of the leafy part and short (an
 //   eighth of the culm), rising and then drooping; a small tuft at the culm's top. Below them the
@@ -80,7 +82,7 @@ export const BAMBOO = {
 	// ( height / GROVES.slender / 2 ), each band an equal ratio, so for all but about one culm in
 	// fifty a culm's leaves are scaled from its prototype's by at most about a tenth
 	prototypes: { heights: 4, height: [ 0.6, 1.28 ] as const, girths: 2, girth: [ 0.74, 1.3 ] as const },
-	// the far level: the culm's sides, its rings an internode, and the share of the leaf cards kept
+	// the far level: the culm's sides and the share of the leaf cards kept
 	far: { sides: 4, cards: 0.5 },
 };
 
@@ -133,10 +135,11 @@ interface Culm {
 	eta: ( y: number ) => number;
 }
 
-/** What a level builds: the culm's sides and rings an internode, the leaf cards' share kept. */
-interface Level { sides: number | null; rings: readonly number[]; cards: number }
-const NEAR: Level = { sides: null, rings: [ 0, 0.06, 1 ], cards: 1 };
-const FAR: Level = { sides: BAMBOO.far.sides, rings: [ 0, 1 ], cards: BAMBOO.far.cards };
+/** What a level builds: the culm's sides (a ring at each node on every level), the leaf cards'
+ * share kept. */
+interface Level { sides: number | null; cards: number }
+const NEAR: Level = { sides: null, cards: 1 };
+const FAR: Level = { sides: BAMBOO.far.sides, cards: BAMBOO.far.cards };
 
 interface Build { culms: MeshBuilder; leaves: MeshBuilder; rng: Rng; level: Level }
 
@@ -152,9 +155,9 @@ const _t = new THREE.Vector3(), _n = new THREE.Vector3(), _bn = new THREE.Vector
 const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 /** A straight segment of tube from `a` to `b` (radii ra, rb), its rings `values` carry; `phase`
- * runs from p0 to p1 (the internode's), a bulge of `node` at its start; on the culm's tube (`hang`
- * null: each ring hangs from its own height) or off it, hanging from share `hang` of the culm. */
-function segment( mesh: MeshBuilder, c: Culm, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides: number, rings: readonly number[], values: { p0: number; p1: number; node: number; hang: number | null; phase: number; branch: Branch } ): void {
+ * runs from p0 to p1 (the internode's); on the culm's tube (`hang` null: each ring hangs from its
+ * own height) or off it, hanging from share `hang` of the culm. */
+function segment( mesh: MeshBuilder, c: Culm, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides: number, rings: readonly number[], values: { p0: number; p1: number; hang: number | null; phase: number; branch: Branch } ): void {
 
 	_t.subVectors( b, a );
 	const length = _t.length();
@@ -167,7 +170,7 @@ function segment( mesh: MeshBuilder, c: Culm, a: THREE.Vector3, b: THREE.Vector3
 	for ( const s of rings ) {
 
 		const centre = _p.copy( a ).addScaledVector( _t, s * length ).clone();
-		const r = ( ra + ( rb - ra ) * s ) * ( 1 + values.node * Math.exp( - ( ( s * length / 0.012 ) ** 2 ) ) );
+		const r = ra + ( rb - ra ) * s;
 		const phase = values.p0 + ( values.p1 - values.p0 ) * s;
 		const part = values.hang === null ? [ c.eta( centre.y ), 1 ] : [ values.hang, 0 ];
 		for ( let j = 0; j <= sides; j ++ ) {
@@ -213,13 +216,13 @@ function culm( b: Build, c: Culm ): void {
 	const sides = level.sides ?? ( c.radius > 0.012 ? 8 : 6 );
 	// the foot a little into the ground
 	const below = new THREE.Vector3( 0, - 0.15, 0 );
-	segment( b.culms, c, below, axisAt( c, 0, _a ).clone(), c.radius * 1.05, c.radius, sides, [ 0, 1 ], { p0: 0.5, p1: 1, node: 0, hang: null, phase, branch: NONE } );
+	segment( b.culms, c, below, axisAt( c, 0, _a ).clone(), c.radius * 1.05, c.radius, sides, [ 0, 1 ], { p0: 0.5, p1: 1, hang: null, phase, branch: NONE } );
 	let side = rng() < 0.5 ? 1 : - 1;
 	for ( let k = 0; k < nodes.length - 1; k ++ ) {
 
 		const s0 = nodes[ k ] / c.height, s1 = nodes[ k + 1 ] / c.height;
 		const a = axisAt( c, s0, _a ).clone(), e = axisAt( c, s1, _b ).clone();
-		segment( b.culms, c, a, e, radiusAt( s0 ), radiusAt( s1 ), sides, level.rings, { p0: 0, p1: 1, node: k > 0 && level.rings.length > 2 ? 0.06 : 0, hang: null, phase, branch: NONE } );
+		segment( b.culms, c, a, e, radiusAt( s0 ), radiusAt( s1 ), sides, [ 0, 1 ], { p0: 0, p1: 1, hang: null, phase, branch: NONE } );
 		// two branches at each node in the upper part, a main one and a lesser, alternately to
 		// either side
 		if ( s0 >= BAMBOO.branches && k > 0 && s0 < 0.97 ) {
@@ -272,7 +275,7 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 	for ( let i = 0; i < steps; i ++ ) {
 
 		const p = curve.getPoint( i / steps ), q = curve.getPoint( ( i + 1 ) / steps );
-		segment( b.culms, c, p, q, r * 0.32 * ( 1 - i / steps * 0.7 ), r * 0.32 * ( 1 - ( i + 1 ) / steps * 0.7 ), 4, [ 0, 1 ], { p0: 0.5, p1: 0.5, node: 0, hang: s, phase, branch: wood } );
+		segment( b.culms, c, p, q, r * 0.32 * ( 1 - i / steps * 0.7 ), r * 0.32 * ( 1 - ( i + 1 ) / steps * 0.7 ), 4, [ 0, 1 ], { p0: 0.5, p1: 0.5, hang: s, phase, branch: wood } );
 
 	}
 	// sprays along it, hanging out along the branch and steeply down (every draw taken, so both

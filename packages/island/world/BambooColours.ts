@@ -7,11 +7,14 @@ import { mulberry32 } from '../../render/data.ts';
 // because BambooMaterials.ts imports three and the probes are built in the chunk workers.
 
 /** The culms' colours (linear albedo): new green, the age's end, the brown mottle of old culms, the
- * wax under the nodes. The green is a warm olive (red about three quarters of green, a linear
- * luminance about 0.07), the old darker (about 0.65 times) and browner, the mottle a dull brown
- * about as dark, the wax a little paler. Most culms are old, so the old colour sets the groves'
- * mean: about 0.052, which keeps a culm the sun lights at a low sun darker than the lit crowns. */
-export const CULM = { green: [ 0.058, 0.078, 0.03 ], old: [ 0.042, 0.05, 0.019 ], mottle: [ 0.048, 0.042, 0.017 ], wax: [ 0.10, 0.105, 0.085 ] } as const;
+ * wax under the nodes. The green is a warm olive (red about three quarters of green, blue about a
+ * quarter as the leaves', a linear luminance about 0.08); an old culm keeps that lightness and turns
+ * yellower and duller (red about nine tenths of green), the mottle a dull light brown of the same
+ * lightness, so age and mottle change the hue, not the lightness; the wax a little paler (about 1.3
+ * times). The groves' mean is about 0.08, under the leaves' 0.12 and the grove floor's 0.1. A culm
+ * is kept no darker than the grove floor: one darker than the floor beside it reads near black and
+ * blue-grey in shade, the sky's blue specular outweighing its olive diffuse. */
+export const CULM = { green: [ 0.068, 0.092, 0.024 ], old: [ 0.08, 0.088, 0.028 ], mottle: [ 0.098, 0.082, 0.026 ], wax: [ 0.1, 0.115, 0.06 ] } as const;
 /** The culms' mottle: its cover of an old culm's foot (it grows with the culm's age from none on a
  * new one), and the share of that cover left at the culm's top. */
 export const MOTTLE = { cover: 0.3, top: 0.25 } as const;
