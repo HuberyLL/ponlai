@@ -98,6 +98,7 @@ Contents:
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
+| A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 
 To read how much light reaches a surface, its colour and how much of it comes from the sun, apart
 from the albedos and the display chain, use `flags=lightOnly` (or `ambientOnly`) and

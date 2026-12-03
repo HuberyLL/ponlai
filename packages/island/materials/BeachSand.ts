@@ -7,24 +7,15 @@ import type * as THREE from 'three/webgpu';
 import { float, vec2, vec3, mix, smoothstep, max, abs, sin, cos, pow, dot } from 'three/tsl';
 import { wetAlbedo } from '../../render/index.ts';
 import { UPWIND } from './Meadow.ts';
-import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The beaches' sand above and just under the water, for the island's ground (TerrainMaterial.ts).
 //
-// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same sand washed up. Dry, its
-// albedo is a measured dry quartz sand's, SAND_ALBEDO: the laboratory reflectance spectrum of an
-// active dune sand of the Kelso Dunes, Mojave Desert, California (RELAB spectrum c1ps42, specimen
-// PS-RXG-042 "P-89-42", grains under 1 mm, bidirectional at 30 degrees incidence; NASA/Keck RELAB,
-// Brown University, in the PDS Spectral Library, https://pds-speclib.rsl.wustl.edu). The spectrum,
-// 380 to 780 nm at 5 nm, is integrated against the CIE 1931 2-degree colour matching functions
-// under illuminant D65, normalised so that a white of reflectance 1 has Y = 1, and taken from XYZ
-// to linear Rec. 709: ( 0.274, 0.207, 0.132 ), red over green 1.32, blue over green 0.64. It is
-// the floor's clean sand times a gain per channel that brings the clean sand's mean
-// (FLOOR_ALBEDO) to it, so the sand keeps the floor's variation. In the air under the water's edge
-// it is the dry sand times the island's ratio of a grain's albedo under water to its albedo dry
-// (SAND_DRY; TerrainMaterial.ts SUBMERGED_ROCK, 0.94), within a tenth of the floor's own sand; it
-// turns into the floor's over SAND_DEEP (m under the sea), so the shallows run on into the floor
-// without a seam, the water over them hiding the change. Over that, by the height above the sea:
+// It is the sea floor's clean sand (SeabedLook.ts `floorSand`), the same coral sand washed up, with
+// the floor's variation. The floor's sand is measured under the water (SeabedTile.ts FLOOR_ALBEDO);
+// dry, a grain is brighter by the island's ratio of a grain's albedo dry to its albedo under water
+// (SAND_DRY; TerrainMaterial.ts SUBMERGED_ROCK, 0.94), so the dry sand's mean is about ( 0.60,
+// 0.48, 0.35 ): a pale cream sand. Under the water's edge it is the floor's sand as it is,
+// so the shallows run on into the floor without a seam. Over that, by the height above the sea:
 // - the swash (render's ocean/Surf.ts `swash`, read through the shore's waves): the sheet of each
 //   wave's uprush and backwash, the sand it leaves wet, glossy as it has just drained (`rough`:
 //   0.42 to 0.16 under the film, as tidewater's beach) and darker as long as the water stays in it,
@@ -64,14 +55,8 @@ export interface Swash {
 	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F; mark: F };
 }
 
-/** The depth (m) by which the beach's sand is the floor's under the water. */
-export const SAND_DEEP = 1.2;
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
-/** The dry sand's mean albedo (linear red, green, blue; see the header). */
-export const SAND_ALBEDO = [ 0.274, 0.207, 0.132 ] as const;
-// the gain per channel from the floor's clean sand's mean to the dry sand's
-const SAND_GAIN = SAND_ALBEDO.map( ( v, i ) => v / ( FLOOR_ALBEDO.sand[ i ] * FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain ) ) as [ number, number, number ];
 const SAND = {
 	// the damp sand's reach above the water (m), its patches' weight from little to most
 	damp: [ 0.95, 0.55 ], dampWeight: [ 0.18, 0.42 ],
@@ -115,8 +100,7 @@ export interface SandInput {
 export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
-	const dry = clean.mul( vec3( ...SAND_GAIN ) ).toVar();
-	const air = dry.div( SAND_DRY ).toVar();
+	const dry = clean.mul( SAND_DRY ).toVar();
 
 	// the wrack line: dried weed in strands along the top of the berm
 	const W = SAND.wrack;
@@ -153,10 +137,10 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 	const foam = swash.w.toVar();
 	albedo.assign( mix( albedo, vec3( F0.albedo ).mul( foamShade ), foam ) );
 
-	// under the water the sand as it is under water, turning into the floor's by SAND_DEEP: the wet
-	// darkening in air is the sea surface's there
+	// under the water the sand as it is under water, the floor's: the wet darkening in air is the sea
+	// surface's there
 	const under = float( 1 ).sub( smoothstep( - 0.3, 0, h ) );
-	albedo.assign( mix( albedo, mix( air, clean, smoothstep( 0, SAND_DEEP, h.negate() ) ), under ) );
+	albedo.assign( mix( albedo, clean, under ) );
 	const wetRough = mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet );
 	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( SAND.rough.under ), under );
 	// (the sheet's water smooths the sand's relief and ripples as it deepens, so only its thin edge
