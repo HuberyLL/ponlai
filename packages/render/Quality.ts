@@ -165,7 +165,9 @@ export interface TemporalSettings {
 	// truth's on the meadow) and raised the error by 15 % (1 by 35 %); 0 lands within 5 % of the
 	// ground truth's gradient and is as close as RCAS turned off, and it lowered the cliff edge's
 	// flicker against the sky by about a fifth.
-	fsr3: { sharpness: number; restSequence: number; autoReactive: boolean };
+	// `specialised` (read at load) runs FSR with this renderer's own knowledge in place of what the
+	// stock upscaler has to estimate (post/fsr3/Specialised.ts); off, FSR runs as AMD ships it.
+	fsr3: { sharpness: number; restSequence: number; autoReactive: boolean; specialised: boolean };
 }
 
 // Each setting names who reads it. The table is closed: it is the render pipeline's, a new setting
@@ -275,7 +277,7 @@ const TAA: TemporalSettings = {
 	sigma: 0.42, sigmaRest: 0.30,
 	sharpness: [ 1.0, 0.5 ], sharpenMoving: { stops: [ 0, 0, 1, 0, 0 ], speed: 4 }, skyPassThrough: true, linear: true, restSettle: 8, restSequence: 32, lite: false,
 	gtJitters: 64,
-	fsr3: { sharpness: 0, restSequence: 126, autoReactive: false },
+	fsr3: { sharpness: 0, restSequence: 126, autoReactive: false, specialised: false },
 };
 
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = {

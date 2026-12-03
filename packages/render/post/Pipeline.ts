@@ -596,7 +596,8 @@ export class Pipeline {
 		// and the previous frame's, copied at the frame's end
 		const exposureState = g.color( 'exposureState', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType } );
 		const exposureStatePrev = g.color( 'exposureStatePrev', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType }, true );
-		const surfaceDepthPrev = TEMPORAL && ! FSR3 ? g.color( 'surfaceDepthPrev', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType }, true ) : null;
+		// (under fsr3 only for the specialised build's disocclusion test, fsr3/Specialised.ts)
+		const surfaceDepthPrev = TEMPORAL && ( ! FSR3 || ( temporal ?? QUALITY.high.taa ).fsr3.specialised ) ? g.color( 'surfaceDepthPrev', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType }, true ) : null;
 		// the rain veil's reactive weight per pixel, for the resolve, written by the composite
 		// (persistent: zero until it is written, so the resolve's binding never changes)
 		const veilReactive = ( RESOLVE || FSR3 ) && ! AFTER_RESOLVE ? g.color( 'veilReactive', { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType }, true ) : null;

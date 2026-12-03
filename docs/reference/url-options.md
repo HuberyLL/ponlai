@@ -175,6 +175,12 @@ page are in `packages/render/debug/DebugFlags.ts`.
     held), through the same `__PONLAI__.taa` handles and the diagnostics' `taa` block as the
     temporal modes. That block has an `fsr3` block: the live constants, frame index, phase count,
     jobs and clears. `__PONLAI__.fsr3` is the upscaler.
+  - `tier.taa.fsr3.specialised=true` (read at load) runs FSR with this renderer's own knowledge
+    in place of some of what the stock upscaler estimates: the sky passed through, the
+    disocclusion test on the previous frame's own depth, and RCAS moved into the post chain's
+    first pass (`fsr3/Specialised.ts`). Off, FSR runs as AMD ships it.
+    `flags=fsrSpecSky:false`, `fsrSpecDepth:false` and `fsrSpecRcas:false` turn one off (read at
+    load).
   - FSR needs the composite pass; `post=inline-composite` and `post=legacy` run msaa instead.
   - Flags: `flags=fsrMipBias:false` removes the terrain's mip bias (live: `__PONLAI__.flags`).
     `flags=fsrAutoReactive:true` runs the reactive-mask generator (read at load).

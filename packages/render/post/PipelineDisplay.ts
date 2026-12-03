@@ -254,12 +254,13 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		// Under fsr3 what follows the composite reads FSR's output instead (Fsr3Upscaler.ts: its
 		// passes take hdr, declared after the composite pass).
 		if ( FSR3 ) ( p as { fsr3: Fsr3Upscaler | null } ).fsr3 = new Fsr3Upscaler( renderer, g as unknown as FrameGraph<unknown>, {
-			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor,
+			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, surfaceDepthPrev: p.resources.surfaceDepthPrev,
 		}, { settings: temporal ?? QUALITY.high.taa, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
 		tHdr = p.fsr3 ? p.fsr3.source( uv() ) : texture( g.texture( hdr ), uv() );
 
 	}
-	const hdrColor: V3 = tHdr ? tHdr.rgb : composited;
+	// (FSR's output sharpened here when its RCAS moved into this pass: fsr3/Specialised.ts, Sharpening)
+	const hdrColor: V3 = p.fsr3?.postSharpening ? p.fsr3.sharpened() as unknown as V3 : tHdr ? tHdr.rgb : composited;
 	// the metering histograms of hdr (without the composite pass they are never taken, and the
 	// meter reads none) and the meter, from the sky's geometric-mean luminance (Exposure.ts; the
 	// log the dome's metering illuminance is made of, set by main.ts before the pipeline)

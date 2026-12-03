@@ -102,6 +102,16 @@ export const motionUniforms = {
  * white diffuse surface's ) times glintMax (TemporalSettings.glintReactive, set by the resolve). */
 export const reactiveUniforms = { flash: uniform( 0 ), glintFrom: uniform( 2 ), glintTo: uniform( 8 ), glintMax: uniform( 1 ) };
 
+/** Sets the glints' reactive weight from a temporal mode's settings (`TemporalSettings.glintReactive`):
+ * the resolve or FSR 3, each frame. */
+export function setGlintReactive( glint: { from: number; to: number; max: number } ): void {
+
+	reactiveUniforms.glintFrom.value = glint.from;
+	reactiveUniforms.glintTo.value = glint.to;
+	reactiveUniforms.glintMax.value = glint.max;
+
+}
+
 // ---- the frame's state
 
 /** Rendered frames (the motion's clock), the cuts applied and the last one's reason, and whether the

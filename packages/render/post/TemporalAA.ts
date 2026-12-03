@@ -6,7 +6,7 @@ import {
 import { debugFlags } from '../debug/DebugFlags.ts';
 import type { TemporalSettings } from '../Quality.ts';
 import { jitter } from './Jitter.ts';
-import { motionState, motionUniforms, onTaaCut, reactiveUniforms } from './Motion.ts';
+import { motionState, motionUniforms, onTaaCut, reactiveUniforms, setGlintReactive } from './Motion.ts';
 import { TemporalRest, restEpoch, restKey } from './TemporalRest.ts';
 import { sceneEvents } from './SceneEvents.ts';
 import { rcas } from './FSR.ts';
@@ -1255,8 +1255,7 @@ export class TemporalAA {
 		for ( let i = 0; i < CLASSES; i ++ ) u.sharpenMoving[ i ].value = S.sharpenMoving.stops[ i ] ?? 0;
 		u.sharpenSpeed.value = S.sharpenMoving.speed;
 		u.waterFar0.value = S.waterFar[ 0 ]; u.waterFar1.value = Math.max( S.waterFar[ 1 ], S.waterFar[ 0 ] + 1e-3 );
-		const glint = S.glintReactive;
-		reactiveUniforms.glintFrom.value = glint.from; reactiveUniforms.glintTo.value = glint.to; reactiveUniforms.glintMax.value = glint.max;
+		setGlintReactive( S.glintReactive );
 
 	}
 
