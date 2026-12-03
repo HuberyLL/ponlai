@@ -125,11 +125,12 @@ seed and size always make the same world. The checks' values:
     Below it an upper slope runs to some 10 to 15 m deep, with patch reefs, then a lower slope to
     the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of one depth
     runs round the island.
-  - Farther out the slope follows the whole coast round it rather than the nearest stretch, so the
-    shallows under 10 m reach out in lobes, wide off the reefs and the bays, and a short headland
-    between them shares their gentle slope beyond its own drop. Knolls rise some 10 to 20 m off the
-    slope, and shoals stand apart from the island farther out, none within about 5 m of the
-    surface.
+  - Farther out the slope follows the whole coast round it rather than the nearest stretch, so a
+    short headland between reefs and bays shares their gentle slope beyond its own drop. The
+    slope's width varies from place to place, so the shallows reach out in lobes: 10 m deep lies
+    some 35 m out and 30 m deep some 85 m out on most of the coast. Knolls rise some 10 to 20 m off
+    the slope, and shoals stand apart from the island 100 to 200 m out, none within about 5 m of
+    the surface.
 
   Going out from the coast the floor deepens, except over the reef crest, a bar, a coral head, a
   patch reef, a knoll or a shoal. The deep sea is deep enough that the floor's light fades out
