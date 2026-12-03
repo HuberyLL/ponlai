@@ -349,6 +349,9 @@ export interface MeadowCanopyLook {
 export interface WindLook {
 	/** The gusts' share of the wind's strength on the plants: S ( 1 + gustGain q ). */
 	gustGain: number;
+	/** How far the plants' gust departs from its mean, a factor on the gust field's:
+	 * q' = sat( 1/2 + gustContrast ( q - 1/2 ) ) (weather/Wind.ts `plantGust`). */
+	gustContrast: number;
 	/** The largest offset (m, each axis) a blade's gust sample takes from its root. */
 	gustJitter: number;
 	/** The plants' speed (m/s) by the mean wind 10 m up (m/s): the points of a line, ascending, two

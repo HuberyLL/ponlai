@@ -79,7 +79,7 @@ export type { Weather, WeatherName, WindLevel } from './sky/Weather.ts';
 export { gpuDevice, gpuTexture } from './three/Backend.ts';
 export { puddleField, puddleRipples } from './weather/Puddles.ts';
 export type { Rain } from './weather/Rain.ts';
-export { AIR_DENSITY, GUST_MEAN, GUST_TRAVEL, PLANT_RATE_BANDS, REFERENCE_SPEED, WIND_STATE_VEC4S, Wind, createWindUniforms, gustAt, gustJitter, logLaw, packWindState, plantSpeedOf, plantWind, rootHash, setWindDisplacement, wave, windBefore, windDisplacement, windField, windStateOf, windStrength } from './weather/Wind.ts';
+export { AIR_DENSITY, GUST_MEAN, GUST_TRAVEL, PLANT_RATE_BANDS, REFERENCE_SPEED, WIND_STATE_VEC4S, Wind, createWindUniforms, gustAt, gustJitter, logLaw, packWindState, plantGust, plantSpeedOf, plantWind, rootHash, setWindDisplacement, wave, windBefore, windDisplacement, windField, windStateOf, windStrength } from './weather/Wind.ts';
 export type { WindResponse, WindState, WindUniforms } from './weather/Wind.ts';
 export { boundsSteps, runSteps } from './util/Steps.ts';
 export { geometrySteps, textureSteps } from './util/Upload.ts';
