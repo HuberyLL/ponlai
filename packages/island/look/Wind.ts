@@ -9,6 +9,11 @@ import type { WindLook } from '../../render/setup.ts';
 export const WIND: WindLook = {
 	// the gusts' share of the wind's strength: a full gust doubles it
 	gustGain: 1,
+	// The gusts carry the wind's spread over the plants, so neighbours move together as a gust
+	// runs through them and apart only a little on their own: at 3 a grown culm's top moves by
+	// about 0.2 of its mean lean at every level, its own swing by 0.02 to 0.065 of it
+	// (vegetation/Deform.ts PLANT_BEND).
+	gustContrast: 3,
 	// about half a clump
 	gustJitter: 0.5,
 	// The plants' speed by the wind 10 m up, ( 0, 0 ) to the strong level's 11 m/s: the levels

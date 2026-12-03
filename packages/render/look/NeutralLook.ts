@@ -216,6 +216,8 @@ export const NEUTRAL_LOOK: Look = {
 	wind: {
 		// no gusts on the plants: the wind's strength is the plants' speed itself
 		gustGain: 0,
+		// the gust as the field gives it
+		gustContrast: 1,
 		// every blade reads the gust at its own root
 		gustJitter: 0,
 		// the plants take the wind 10 m up as it is

@@ -49,24 +49,20 @@ export const CROWN_DRAG = { c: 1.57, v: - 0.816 } as const;
  * lean, so the load needs no clamp: the grown culm (Bamboo.ts `culmLoad`) leans 2.7, 7.4, 13.4 and
  * 19.8 degrees in the four levels' mean winds, the elastica 2.4, 6.9, 13.3 and 20.0. `swing`, the
  * swing's amplitude in the wind a plant feels, A sqrt( U ) with U the level's mean wind (both over
- * fair's mean wind: Wind.ts `plantWind`); `lag` (f_h), how far the swing's phase turns from the root
- * to the top (rad over the height share). The swing and the gusts together move the wind a plant
- * feels about its mean as a turbulent wind does: its spread over its mean is the wind's turbulence
- * intensity I. I comes from each wind level's gust factor G (a 3 s gust over the mean, sky/Weather.ts
- * WIND_LEVELS)
- * by EN 1991-1-4's peak pressure ( 1 + 7 I ) times the mean's, G^2 = 1 + 7 I (as given in
- * Z. Markovic, J. Dobric and N. Gluhovic, "Comparison of wind actions according to Eurocode and
- * previous regulations", Scientific Journal of Civil Engineering 9 (1), 2020): 0.18, 0.14, 0.12 and
- * 0.10 from the light level to the strong. The gusts alone move the wind by about 0.08 of its mean
- * (the wind probe with no swing: the grown culm's top by 0.066, 0.084, 0.075 and 0.076 of its mean
- * lean over 40 s, the wind's spread times the drag's exponent and the bend's slope). So the swing's
- * amplitude is sqrt( 2 ( I^2 - 0.08^2 ) ) of the mean wind: 0.09, 0.16, 0.23 and 0.25 of fair's, a
- * turbulence that grows slower than the wind, and `swing` is the least-squares fit of A sqrt( U )
- * to it over the four levels (the exponent 1/2 the best of 0.3 to 0.7), which brings the wind's
- * spread to 0.19, 0.14, 0.11 and 0.10. The probe then measures the grown culm's top moving by
- * 0.21, 0.14, 0.11 and 0.10 of its mean lean: the swing widens with the wind in metres while the
- * bend's saturation narrows it as a share. */
-export const PLANT_BEND = { most: 1.043, half: 2.84, swing: 0.155, lag: 1 } as const;
+ * fair's mean wind: Wind.ts `plantWind`), on a phase of each plant's own; `lag` (f_h), how far the
+ * swing's phase turns from the root to the top (rad over the height share). The gusts carry most of
+ * the wind's spread about its mean (Wind.ts `plantGust`, the look's `gustContrast`), so neighbours
+ * move together as a gust runs through them; the swing adds only a little motion of each plant's
+ * own. A swing as large as a turbulent wind's spread (its turbulence intensity I, 0.18 to 0.10 from
+ * the light level to the strong by each level's gust factor G and EN 1991-1-4's G^2 = 1 + 7 I, as
+ * given in Z. Markovic, J. Dobric and N. Gluhovic, "Comparison of wind actions according to Eurocode
+ * and previous regulations", Scientific Journal of Civil Engineering 9 (1), 2020) outweighed the
+ * gusts, and neighbouring culms swayed apart. The wind probe measures the grown culm's top moving by
+ * 0.20, 0.24, 0.19 and 0.20 of its mean lean over 40 s from the light level to the strong, its own
+ * swing by 0.065, 0.037, 0.025 and 0.020 of it: more than a turbulent wind's spread, so the gusts
+ * read on screen. Culms 4 m apart move with a correlation of 0.87 to 0.97 from the gentle level
+ * up. */
+export const PLANT_BEND = { most: 1.043, half: 2.84, swing: 0.05, lag: 1 } as const;
 
 /** A plant kind's wind in its main bend (`mainBend`): its sway `rate` (swings a metre of the
  * plants' travel) and `drag`, the exponent of the wind in the drag on it (2 + CROWN_DRAG.v for a

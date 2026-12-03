@@ -6,7 +6,7 @@ import {
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, gustAt, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, runSteps, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, textureSteps, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
+import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, runSteps, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, textureSteps, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
 import type { WorldData } from './types.ts';
 import { GROUND_A, HEIGHT_MAP, LIP, SINK, SWARD_DEPTH, grassSteps, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
@@ -194,8 +194,9 @@ const CLUMP = { size: 1, pull: 0.3, column: 0.2, on: debugFlags.grassClumps !== 
  * sin( 2 pi xi + 2 pi `rate` phi - `lag` t ) a wave that runs up the blade, xi the blade's phase (its
  * hash), phi the grass's clock (Wind.ts `plantClock`: `rate` swings a metre of the plants' travel,
  * 0.8 Hz at the gentle level's plants' speed of 9.5 m/s and faster as the wind rises) and t the
- * place along the blade. So u flutters about the gusted speed, `flutter` of it either way: 0.3, a
- * typical intensity of the wind's turbulence near the ground. `lag` pi / 2 sets the tip a quarter
+ * place along the blade. So u flutters about the gusted speed, `flutter` of it either way: 0.1, small
+ * beside the gusts (Wind.ts `plantGust`), which carry most of the wind's spread so that neighbouring
+ * blades move together as a gust runs through them. `lag` pi / 2 sets the tip a quarter
  * of a swing behind the root. S is the plants' speed U_p (Wind.ts `plantSpeed`) gusted as the
  * plants' main bend gusts its wind (Wind.ts `plantWind`): the wind's strength at the gust q_g at
  * the blade's root (`windStrength`, U_p ( 1 + gustGain q_g ), q_g 0 between gusts and 1 at a full
@@ -210,7 +211,7 @@ const CLUMP = { size: 1, pull: 0.3, column: 0.2, on: debugFlags.grassClumps !== 
  * value, 14.7, is set in our scenes: the mean blade's tip at the gentle level stands 0.73 of the
  * blade's length high. Tunable without a reload (`grass.swing.half`, a uniform).
  * The mean blade's s is 0.07, 0.29, 0.44 and 0.57 from the light level to the strong, and the
- * flutter swings it from 0.17 to 0.41 at the gentle level and from 0.40 to 0.69 at the strong. A
+ * flutter swings it from 0.25 to 0.33 at the gentle level and from 0.52 to 0.62 at the strong. A
  * full gust takes the mean blade's s to 0.12, 0.43, 0.58 and 0.70 from the light level to the
  * strong, past its flutter's crest at every level, and the lull between gusts down to 0.03, 0.16,
  * 0.26 and 0.37.
@@ -238,16 +239,15 @@ const CLUMP = { size: 1, pull: 0.3, column: 0.2, on: debugFlags.grassClumps !== 
  * ( p1 / 2 + p2 / 4 at t = 1/2 ) with the blade's own middle: 2 m - p / 2 for the middle's move m (from half the
  * rest tip) and the tip's p. The tip lies ( 0.50, 0.87 ) of the height along the facing and up at
  * rest, ( 0.68, 0.73 ) for the mean blade at the gentle level and ( 0.81, 0.56 ) at the strong. At
- * the strong level the flutter takes s from 0.40 to 0.69 (theta( 1 ) 0.94 to 1.25 rad), a full gust
- * there up to 0.70 (1.26 rad) and a full gust at the flutter's crest up to 0.80 (1.36 rad): the
- * tip then lies 0.89 of the height along the facing and 0.39 up. The tip's sway along the wind
- * (the wind probe's sigmaAlong) is 0.016, 0.043, 0.044 and 0.039 from the light level to the
- * strong: the load's share saturates, so the flutter swings s over about the same range at every
- * level past the light one, and the tip's reach grows more slowly as the blade lies down, so the
- * sway peaks at the gentle and fresh levels while its speed (the sway times the swing's rate,
- * which follows the plants' speed) rises with every level. The sway itself rises with every level
- * for a `half` of 20 or more (0.010, 0.035, 0.041 and 0.044 at 20). */
-const SWING_FLUTTER = 0.3;
+ * the strong level the flutter takes s from 0.52 to 0.62 (theta( 1 ) 1.06 to 1.17 rad), a full gust
+ * there up to 0.70 (1.26 rad) and a full gust at the flutter's crest up to 0.74 (1.30 rad): the
+ * tip then lies 0.87 of the height along the facing and 0.44 up. The tip's sway along the wind
+ * (the wind probe's sigmaAlong over 40 s) is 0.013, 0.044, 0.043 and 0.042 from the light level to
+ * the strong, most of it the gusts': the load's share saturates and the tip's reach grows more
+ * slowly as the blade lies down, so the sway stays about the same past the light level while its
+ * speed (the sway times the swing's rate, which follows the plants' speed) rises with every level.
+ * Blades 4 m apart move with a correlation of about 0.75 to 0.83 from the gentle level up. */
+const SWING_FLUTTER = 0.1;
 const SWING = { rate: 0.084, lag: Math.PI / 2, flutter: SWING_FLUTTER, half: /*@__PURE__*/ tuneUniform( 'grass.swing.half', 14.7, { min: 5, max: 40, scale: 'log' } ), rest: 0.52 };
 /** The displacement field's parting (vegetation/Displacement.ts `displacementAt`), read at two
  * points along the blade's facing f before the field turns it: d_hi `high` of its height h out from
@@ -880,7 +880,7 @@ function bladeFacing( wind: WindState, sum: V2 ): V2 {
 }
 
 /** A blade's sway s at `t` along it (0 root, 1 tip) on its `phase` (0..1), under the gust `gust`
- * at its root (Wind.ts `gustAt`; SWING). (A sine's bob, its phase from each blade's hash and the
+ * at its root (Wind.ts `plantGust`; SWING). (A sine's bob, its phase from each blade's hash and the
  * place along the blade: Wohllaib 12:54-13:27.) */
 function swingAt( wind: WindState, phase: F, t: F, gust: F ): F {
 
@@ -984,7 +984,7 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	// the gust at the root moved by the blade's own offset, so a gust's edge frays (Wind.ts
 	// `gustJitter`)
 	const root = A.xyz;
-	const gust = gustAt( wind, root.xz.add( gustJitter( wind, root.xz ) ) ).toVar();
+	const gust = plantGust( wind, root.xz.add( gustJitter( wind, root.xz ) ) ).toVar();
 	// the displacement field's parting, read along the facing before the field turns it (PARTING)
 	const unparted = bladeFacing( wind, C.xy ).toVar();
 	const high = displacementAt( root.xz.add( unparted.mul( L.mul( PARTING.high ) ) ), previous ).toVar();
