@@ -43,8 +43,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	// The island view on this land at the `polar` and `az` options (degrees): the camera that just
 	// frames the land and its ring of shallows from every heading (IslandFraming.ts), at the
 	// camera's aspect, brought in to the view's start (`startDistance`); the hand's farthest zoom
-	// frames the land alone from every heading (`farthestDistance`). With a
-	// `dist` option (m), the camera on its sphere about the default pivot at that distance instead
+	// frames the land alone from the view's heading (`farthestDistance`). With a `dist` option (m), the camera on its sphere about the default pivot at that distance instead
 	// (the farthest zoom then at least as far). Then a settle within the orbit's limits. The limits
 	// come from the land's own framing each time, so they never only grow. At rest the pose depends
 	// only on the pivot, the position and the limits, so a scene jump (`establishScene`) reproduces

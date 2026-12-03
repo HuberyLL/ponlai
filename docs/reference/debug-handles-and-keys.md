@@ -64,10 +64,10 @@ The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
   view about the centre of the screen. In the review views it tilts too. A plain left drag does
   not move the camera: the left button is the game's.
 - The wheel zooms in toward the pointer, to 35 m (`ISLAND_NEAREST`), and out toward the land's
-  centre, to where the whole land fits the frame from every heading, without its shallows
-  (`farthestDistance`). The farthest zoom is always the island view's own framing. The view starts
-  where it frames the land alone from its own heading, at most 110 m away (`START_FARTHEST`; all
-  three in `packages/island/camera/IslandFraming.ts`). The field of view stays the same at every
+  centre, to where the whole land just fits the frame from the view's heading, without its
+  shallows (`farthestDistance`). The farthest zoom is always the island view's own framing. The
+  view starts there, or nearer for a large land, at most 110 m away (`START_FARTHEST`; all three
+  in `packages/island/camera/IslandFraming.ts`). The field of view stays the same at every
   distance. The review views zoom in to 22 m.
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns.
 - W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of

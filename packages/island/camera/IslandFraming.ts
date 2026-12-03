@@ -25,11 +25,10 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   samples, wins). Fitting the frustum's sides to the set alone left the island above the frame's
 //   centre: in perspective the near ring of shallows takes more of the frame than the far one.
 // - A margin of FRAME_MARGIN of the half frame stays free on every side.
-// - The hand's farthest zoom frames the land alone, without its shallows, from every heading
-//   (`farthestDistance`, with START_MARGIN): the whole island and little sea, at whatever turn. The
-//   view starts nearer or there: where it frames the land alone from its own heading, at most
-//   START_FARTHEST away (`startDistance`). A turn keeps the distance, so from another heading a
-//   long island may reach past the frame's edge at the start.
+// - The hand's farthest zoom frames the land alone, without its shallows, from the view's own
+//   heading (`farthestDistance`, with START_MARGIN): the whole island and little sea. The view
+//   starts there, or nearer for a large land: at most START_FARTHEST away (`startDistance`). A turn
+//   keeps the distance, so from another heading a long island may reach past the frame's edge.
 // - The only input is a turn about the pivot and a zoom (`IslandTurn`): Q / E held, or a right or
 //   middle drag across the canvas, turn at a constant distance; the wheel (or a pinch) zooms in from
 //   that distance, the farthest, to the one that frames the land alone without its shallows from
@@ -206,12 +205,12 @@ export function startDistance( outline: readonly number[], view: FramingView ): 
 }
 
 /** How far back from the land's centre the island view's farthest zoom stands (app/CameraViews.ts
- * `placeOrbit`): where it frames the land alone, with what stands on it (START_MARGIN), from every
- * heading, so a turn never takes part of the island out of the frame; never nearer than the start. */
+ * `placeOrbit`): where it frames the land alone, with what stands on it (START_MARGIN), from `view`'s
+ * own heading, so the island just fills the frame; from another heading a long island may reach
+ * past the frame's edge. */
 export function farthestDistance( outline: readonly number[], view: FramingView ): number {
 
-	const pivot = landCentre( outline, new THREE.Vector3() );
-	return Math.max( fitAllHeadings( outline, pivot, view, 0, START_MARGIN ), startDistance( outline, view ) );
+	return fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN );
 
 }
 
