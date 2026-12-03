@@ -129,6 +129,7 @@ give: automation, A/B statistics and our own pass names.
 | The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
 | The chunks' derived products against their builders | `tools/island/verify-chunk-derived.mjs` |
+| Whether the sea floor digs closed hollows near the coast | `tools/island/verify-seabed.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands and their sea floors look like from above, with cross-sections, for many seeds and sizes, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |
 | Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
