@@ -13,7 +13,7 @@ import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../wor
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { floorSand, seabedAlbedo } from './SeabedLook.ts';
-import { beachSand, SAND_DEEP, SAND_DRY, type Swash } from './BeachSand.ts';
+import { beachSand, SAND_DRY, type Swash } from './BeachSand.ts';
 import { BANK_LIP } from '../world/Heights.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
@@ -148,8 +148,8 @@ const COAST_GROUND = {
 // (SOIL_PALETTE.root against .cut).
 const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
 // The bank's foot's rubble just above the water against under it, turning into the floor's over
-// BeachSand.ts SAND_DEEP under the water.
-const RUBBLE_AIR = 0.55;
+// RUBBLE_DEEP (m) under the water.
+const RUBBLE_AIR = 0.55, RUBBLE_DEEP = 1.2;
 
 // canopy: direct light left under the meadow's blades (1 where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
@@ -623,7 +623,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					const above = p.y.sub( wl ).toVar();
 					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
 					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
-					const rubbleC = mix( wetFoot, rubble.albedo.mul( mix( float( RUBBLE_AIR ), float( 1 ), smoothstep( 0, SAND_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
+					const rubbleC = mix( wetFoot, rubble.albedo.mul( mix( float( RUBBLE_AIR ), float( 1 ), smoothstep( 0, RUBBLE_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
 					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
 					bankC.assign( mix( earth, rubbleC, foot ) );
 					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
