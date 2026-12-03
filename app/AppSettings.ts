@@ -14,7 +14,7 @@ import { GAME_SETTINGS } from '../packages/game/sim/index.ts';
 /** The app's own URL options. */
 export const APP_SETTINGS = {
 	// view and capture
-	polar: { type: 'number', default: '40', about: 'the island view\'s tilt (degrees)' },
+	polar: { type: 'number', default: '45', about: 'the island view\'s tilt from straight down (degrees), fixed while the hand moves it' },
 	az: { type: 'number', default: '180', about: 'the island view\'s heading (degrees)' },
 	dist: { type: 'number', default: 'frames the land', range: [ 0, Infinity ], about: 'the island view\'s distance from the default pivot (m)' },
 	gui: { type: 'switch', default: 'hidden', about: 'shows the GUI' },

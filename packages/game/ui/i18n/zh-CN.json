@@ -396,9 +396,6 @@
 			"invertTurn": {
 				"name": "反转水平旋转"
 			},
-			"invertTilt": {
-				"name": "反转垂直旋转"
-			},
 			"turnButton": {
 				"name": "旋转视角",
 				"middle": "鼠标中键",

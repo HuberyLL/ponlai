@@ -157,7 +157,7 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	// framing, moved to the land's centroid and scaled by its size. An explicit `dist` is in metres.
 	island.target = new THREE.Vector3();
 	// the island's camera: it starts at the island view's pose and the hand moves it (pans within the
-	// land's soft bounds, turns, tilts and zooms from 35 m out to the framing of the land and its
+	// land's soft bounds, turns and zooms at a fixed pitch from 35 m out to the framing of the land and its
 	// shallows: IslandCameraControls.ts, app/CameraViews.ts), the
 	// drags followed on the frame that draws them; `cameraInput=off` (or the GUI's 'move by hand')
 	// holds the view at its framing
@@ -185,8 +185,9 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	const orbitMinDistance = controls.minDistance;
 	island.orbitMinDistance = orbitMinDistance;
 	// The island view starts where it frames the land alone (without its ring of shallows) from its own
-	// heading, looking 50 degrees down (`polar` 40): the whole island in view with a margin of sea, the
-	// ground read as a map while the cliff's depth still shows (IslandFraming.ts `startDistance`).
+	// heading, looking 45 degrees down (`polar` 45, kept at every zoom): the whole island in view with
+	// a margin of sea, the ground read as a plan to lay a town on while walls and the cliff's depth
+	// still show (IslandFraming.ts `startDistance`).
 	// Framing the shallows too, or the land from every heading, stood half as far again and left the
 	// island small in the frame; a fixed 45 m held the first island of 400 m^2 but not one of 1000.
 	island.freeControls = new FreeCameraControls( camera, renderer.domElement );

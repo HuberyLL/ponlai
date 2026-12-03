@@ -15,19 +15,22 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // - A left or right drag grabs the ground: the point under the cursor at the press stays under it,
 //   exactly, on every frame (one-finger click-drag on a trackpad). A middle drag (or Option / Ctrl
 //   with the left, or the right if the player chose it) turns the view about the point at the
-//   screen's centre and tilts it, as in Frostpunk 2, which pans with either outer button and
-//   turns with the middle one.
-// - The wheel zooms toward the point under the cursor, and the view tilts toward the horizon as it
-//   closes in. A trackpad's two-finger swipe moves the ground with the fingers and its pinch zooms
-//   (Chrome reports a pinch as a wheel event with ctrlKey); with Option, a swipe turns and tilts.
+//   screen's centre, as in Frostpunk 2, which pans with either outer button and turns with the
+//   middle one.
+// - The wheel zooms toward the point under the cursor. A trackpad's two-finger swipe moves the
+//   ground with the fingers and its pinch zooms (Chrome reports a pinch as a wheel event with
+//   ctrlKey); with Option, a swipe turns.
+// - The island view never tilts (`enableTilt` off: app/CameraViews.ts): its pitch is the one its
+//   pose was placed at (the `polar` option), at every zoom, so the ground reads as a plan the player
+//   lays a town on. The review views tilt with the drag's vertical motion and the zoom.
 // - The keys pan and turn (`bindings`: CAMERA_KEYS, W A S D or the arrows and Q / E, unless the
 //   player bound others), as Frostpunk's do; it has no keys to tilt or zoom, and neither does this.
 //   Panning at the window's edge is optional. Turning left (Q) carries the camera left round the point it turns about, as
 //   such games turn it, so the view swings the other way: the turn a drag to the right makes.
 // - What a player sets (the app applies it: app/PlayerControl.ts) scales or turns these inputs
 //   round and never the view at rest: the speeds of the pan, the turn and the zoom (`keyPanSpeed`,
-//   `turnPerHeight` and `keyTurnSpeed`, `zoomScale`), the turn's and tilt's inversions and the
-//   button that turns the view.
+//   `turnPerHeight` and `keyTurnSpeed`, `zoomScale`), the turn's inversion and the button that
+//   turns the view.
 //
 // Smoothing only where such games use it: what the hand moves directly (a drag, a swipe, a pinch)
 // is applied whole on the frame that draws it, with no smoothing between hand and view (a drag is
@@ -46,7 +49,7 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //
 // Rules and their reasons:
 // - A press stays a click until it moves 3 px, so a left-click action can share the button.
-// - The zoom tilts the view toward the horizon by 12 degrees per e-fold of distance.
+// - Where the view tilts, the zoom tilts it toward the horizon by 12 degrees per e-fold of distance.
 // - In the island view the fov widens as the view closes in (`widenFov`, `fovAt`): the far fov
 //   (27 degrees) from 50 m outward, eased to 42 degrees at the closest zoom, so up close the view
 //   takes in the sky above the island while the far end keeps its miniature look. It is a function
@@ -154,6 +157,8 @@ export class IslandCameraControls {
 	enablePan = true;
 	enableZoom = true;
 	enableRotate = true;
+	/** Off: neither a drag, a swipe nor the zoom changes the view's pitch (the island view). */
+	enableTilt = true;
 	/** The turn (and tilt) per window height dragged (radians). */
 	turnPerHeight = Math.PI;
 	/** The tilt that follows a zoom: radians toward the horizon per e-fold the distance shrinks. */
@@ -181,9 +186,8 @@ export class IslandCameraControls {
 	edgePan = false;
 	/** The wheel's and the pinch's zoom over the standard. */
 	zoomScale = 1;
-	/** The drag's turn and tilt the other way round (the keys are not: the player binds those). */
+	/** The drag's turn the other way round (the keys are not: the player binds those). */
 	invertTurn = false;
-	invertTilt = false;
 	/** The button whose drag turns the view: the middle one, or the right one too (which otherwise
 	 * grabs the ground, as the left does). */
 	turnButton: 'middle' | 'right' = 'middle';
@@ -468,7 +472,7 @@ export class IslandCameraControls {
 		// what the hand moved since the last frame, whole, and this frame's share of the eased motion
 		let dTheta = 0, dPhi = 0, dZoom = 0;
 		const pan = this.keyFrame( dt, ease( this.keyTime ) );
-		const turnWay = this.invertTurn ? - 1 : 1, tiltWay = this.invertTilt ? - 1 : 1;
+		const turnWay = this.invertTurn ? - 1 : 1, tiltWay = this.enableTilt ? 1 : 0;
 		if ( this.enableRotate ) {
 
 			dTheta += ( this.keyTurn + this.glideTurn ) * dt - this.turn * turnWay * this.turnPerHeight / h;
@@ -577,7 +581,7 @@ export class IslandCameraControls {
 
 			const radius = THREE.MathUtils.clamp( s.radius * Math.exp( dZoom ), this.minDistance, this.maxDistance );
 			// the view tilts toward the horizon as it closes in, by the zoom it actually took
-			s.phi -= this.pitchPerZoom * Math.log( radius / s.radius );
+			if ( this.enableTilt ) s.phi -= this.pitchPerZoom * Math.log( radius / s.radius );
 			s.radius = radius;
 			if ( radius === this.minDistance || radius === this.maxDistance ) this.zoomLeft = 0;
 
@@ -968,7 +972,8 @@ export class IslandCameraControls {
 
 		} else if ( type === 'trackpad' && event.altKey ) {
 
-			// as a drag the way the fingers move (the deltas run against them)
+			// as a drag the way the fingers move (the deltas run against them; `apply` drops the tilt
+			// where the view does not tilt)
 			this.turn -= dx;
 			this.tilt -= dy;
 

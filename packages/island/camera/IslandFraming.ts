@@ -45,7 +45,7 @@ export const FRAME_MARGIN = 0.04;
  * wider, as what stands on the land (the bamboo, some 13 m tall) reaches past its outline. */
 export const START_MARGIN = 0.16;
 /** The hand's nearest zoom on the island view (m). At the island view's tilt the camera stands
- * some 27 m up, clear of the bamboo's crowns (some 13 m tall), and an islander (about 1.65 m) is
+ * some 25 m up, clear of the bamboo's crowns (some 13 m tall), and an islander (about 1.65 m) is
  * some 6 % of the frame's height at the widened near fov of 42 degrees. The review views keep
  * their own 22 m. */
 export const ISLAND_NEAREST = 35;

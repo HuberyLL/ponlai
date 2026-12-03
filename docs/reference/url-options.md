@@ -25,7 +25,8 @@ Contents:
 ## View and capture
 
 - `paused` pauses the scene, `t` sets the scene time, and `dpr` pins the render pixel ratio.
-- `polar` and `az` set the island view's tilt and heading (40 and 180 degrees by default).
+- `polar` and `az` set the island view's tilt and heading (45 and 180 degrees by default); the
+  island view keeps that tilt while the hand moves it.
 - `dist` sets the camera's distance in metres from the default pivot. Without it, the island view
   frames the land and its shallows (`IslandFraming.ts`). When the framing of the land alone, from
   the view's heading, is nearer, the camera moves in to that distance.
@@ -841,7 +842,7 @@ the two equal).
 | `new` | named (its value unread) | off | game | starts a new game |
 | `autosave` | `on`, `off` | on, off in an automated browser | game | whether the app keeps the save itself |
 | `lang` | text | the player's choice, else zh-CN | game | the interface's language (`zh-CN`, `en`) |
-| `polar` | a number | 40 | app | the island view's tilt (degrees) |
+| `polar` | a number | 45 | app | the island view's tilt from straight down (degrees), fixed while the hand moves it |
 | `az` | a number | 180 | app | the island view's heading (degrees) |
 | `dist` | a number from 0 | frames the land | app | the island view's distance from the default pivot (m) |
 | `gui` | named (its value unread) | hidden | app | shows the GUI |

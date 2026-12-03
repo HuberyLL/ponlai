@@ -397,9 +397,6 @@
 			"invertTurn": {
 				"name": "Invert Horizontal Rotation"
 			},
-			"invertTilt": {
-				"name": "Invert Vertical Rotation"
-			},
 			"turnButton": {
 				"name": "Rotate View",
 				"middle": "Middle Mouse",
