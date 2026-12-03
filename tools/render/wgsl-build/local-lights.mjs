@@ -21,6 +21,7 @@ import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { DETAIL_LAYER } from '../../../packages/render/materials/ProceduralTextures.ts';
 import { createSoilTexture } from '../../../packages/island/materials/Soil.ts';
 import { makeTerrainMaterial } from '../../../packages/island/materials/TerrainMaterial.ts';
+import { ReefMap } from '../../../packages/island/life/ReefMap.ts';
 import { WaveMaps } from '../../../packages/render/ocean/WaveMaps.ts';
 import { makeLitFigureMaterial } from '../../../packages/island/characters/FigureSurfaces.ts';
 import { shared } from '../../../packages/render/shared.ts';
@@ -72,7 +73,7 @@ export default function ( { renderer } ) {
 	return [
 		[ 'clusters', localLightsKernel ],
 		[ 'cliff', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { topY: 3.1, rimGround: rim, rimGroundXform: new THREE.Vector4( 0, 0, 1, 1 ) } ) ) ],
-		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore ) ) ],
+		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore, { reefMap: new ReefMap() } ) ) ],
 		[ 'figure', draw( makeLitFigureMaterial() ) ],
 	];
 

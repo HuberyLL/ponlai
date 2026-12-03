@@ -354,6 +354,13 @@
 			"ao": {
 				"name": "Ambient Occlusion"
 			},
+			"seaFloor": {
+				"name": "Sea floor",
+				"cost": "The corals and seaweed on the reefs under the water; fewer cost less",
+				"high": "High",
+				"medium": "Medium",
+				"low": "Low"
+			},
 			"clouds": {
 				"name": "Cloud Quality"
 			},

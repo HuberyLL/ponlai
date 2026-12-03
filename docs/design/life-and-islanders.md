@@ -74,12 +74,12 @@ The cast the texts give so far:
 
 ## The sea's life
 
-The sea round the island holds the fauna of a warm-temperate coast on the Kuroshio, the current that
-runs past southern Japan and Taiwan: the species a diver meets there, at their real sizes, colours
-and gaits. Each kind lives where its species does, and its groups, their members and their routes
-derive from the land (the coast's distance, the floor's depth, the seagrass cover), so a larger
-island carries more of them. From the island view they read as the creatures section above asks: a
-school's glint, a shadow in the shallows, a back breaking the surface.
+The sea round the island holds the fauna of a warm coast on the Kuroshio, the current that runs
+past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, at their real
+sizes, colours and gaits. Each kind lives where its species does, and its groups, their members and
+their routes derive from the land (the coast's distance, the floor's depth, the seagrass cover), so
+a larger island carries more of them. From the island view they read as the creatures section above
+asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 
 - In mid-water over the shelf's edge, Japanese sardines (Sardinops melanostictus, 15 to 20 cm) in
   one polarised school of hundreds, their silver flanks flashing as it turns.
@@ -97,22 +97,83 @@ school's glint, a shadow in the shallows, a back breaking the surface.
   its dark back: the great fish of Yingzhou of the cast, still without its horn.
 - In mid-water over the shelf, loose swarms of moon jellies (Aurelia aurita, 15 to 30 cm), clear
   bells with four pale horseshoe gonads, pulsing slowly as they drift.
-- Round the reef stones, the reef's fish: dense clouds of pearl-spotted chromis (Chromis notata),
-  pairs of golden butterflyfish (Chaetodon auripes) close over the stone, and a few barred knifejaw
-  (Oplegnathus fasciatus).
+- Round the reefs, the reef's fish: dense clouds of pearl-spotted chromis (Chromis notata),
+  schools of Indo-Pacific sergeants (Abudefduf vaigiensis) higher in the water, pairs of golden
+  butterflyfish (Chaetodon auripes) close over the reef, a few barred knifejaw (Oplegnathus
+  fasciatus) and small groups of knobsnout parrotfish (Scarus ovifrons) grazing.
+- Over the meadows, schools of mottled spinefoot (Siganus fuscescens); along the reef's edge,
+  schools of hundreds of Japanese jack mackerel (Trachurus japonicus); near the bottom along the
+  shelf, small groups of red seabream (Pagrus major).
+- Off the reefs' edges in mid-water, schools of a hundred or more double-lined fusiliers
+  (Pterocaesio digramma, 20 to 30 cm), blue-green above and white below, two thin yellow lines
+  along each flank, picking plankton.
+- On the sand beside the reefs, a few manybar goatfish (Parupeneus multifasciatus, about 20 cm)
+  together, grey to red with two broad black bars toward the tail, each swimming on a little, then
+  stopping head down to probe the sand for crabs and shrimps.
 
-The floor under them is alive too (`packages/island/life/FloorLife.ts`). Eelgrass (Zostera marina)
-grows wherever the floor's seagrass cover is, its leaves longer in deeper water, swaying with the
-swell's orbital motion at the bed. The stones deep enough for it carry the reef of a warm-temperate
-rocky coast: Ecklonia kelp on the shallow tops; table and branching Acropora and Porites domes in
-the browns of their zooxanthellae; soft corals (Dendronephthya) and red, orange or yellow gorgonian
-fans on the steeper and deeper faces, the fans broadside to the swell; long-spined urchins
-(Diadema) at the stones' feet. The colours are the species' own in daylight close up; the water's
-absorption takes the reds out with depth, as it does in the sea.
+The sea keeps a day and a night. In the twilight the reef's day fish (the chromis, the sergeants,
+the butterflyfish, the knifejaw, the parrotfish and the fusiliers) go into the reef, from about
+sunset until some 20 minutes after it, and come out in the same window at dawn, as reef fish do;
+the spinefoot, the goatfish and the turtles settle on the floor for the night, and the sardines'
+and the jack mackerel's schools spread out.
 
-The larger swimmers cast their shadows on the floor: a stingray over the sand in the shallows lays
-a sharp oval under it, a body high over the floor only a faint wide one, as the water's forward
-scattering blurs it (`packages/render/lighting/SwimmerShadows.ts`).
+The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out on the fringing
+reef's own zones (`packages/island/world/Seabed.ts`, `seaZones`) and one model of the sea's ecology
+(`packages/island/life/SeaEcology.ts`): the floor's depth and slope, the seagrass, and the swell's
+motion at the bed, strongest on the exposed shallows and weakest in sheltered water and in deep
+water. Each zone of the reef holds its own share of life:
+
+- The reef flat's crest, where the swell breaks, is pavement with a few low colonies on it.
+- The moat behind the crest holds sand pools, seagrass meadows and coral heads (bommies) crowded
+  with colonies.
+- The reef front's spurs carry dense coral; the grooves and channels between them stay bare sand.
+- The upper slope is sand with patch reefs on it; the lower slope is sparse.
+- The headlands' ridges and the knolls on the slope carry reef; the terraces carry a little.
+- Piles of rubble blocks lie on the sand between them, from 5 to 18 m.
+
+Seagrass grows in the moat and on the sheltered sand shallows of a bay, no deeper than 9 m, in
+patches of one species or the other: Thalassia hemprichii, its strap leaves up to some 40 cm long,
+and the shorter, finer Cymodocea rotundata. Its leaves are longer in deeper water and sway with
+the swell's orbital motion at the bed. The rock and the reef's hard ground carry the reef of a warm
+fringing reef:
+
+- Beds of Sargassum on the shallow rock, closed canopies of golden-brown leafy plants a metre tall,
+  from just under the surface to about 7 m, most where the swell is strongest.
+- Table and branching Acropora and Porites domes in the browns of their zooxanthellae, most where
+  it is calmer.
+- Soft corals (Dendronephthya) and red, orange or yellow gorgonian fans on the steeper and deeper
+  faces, the fans broadside to the swell.
+- Small giant clams (Tridacna maxima, the cast's shen) set in the sunlit rock one to five metres
+  deep, their mantles open to the light in blue, turquoise or golden brown, spotted and banded
+  along the rim.
+- Long-spined urchins (Diadema) in the hard ground's crevices and at the stones' feet, and a sea
+  cucumber or two (Holothuria leucospilota) lying half under a stone's edge, out over the sand and
+  rubble.
+
+The settlers grow in stands of one kind about 9 m across, with sand and bare rock between them:
+tables of Acropora over a stretch of rock, a thicket of branching Acropora, a bed of Sargassum, with
+Porites domes, soft corals and fans scattered through them. A branching Acropora is a bush of
+finger-thin branches about half a metre across and a third of a metre tall, with open holes between
+them and paler tips; in a thicket the bushes grow into one another. A table Acropora is a flat
+plate, rippled and notched round its edge, held nearly level on a short stalk, its top a fine brush
+of short branchlets and its rim a fringe of branchlets running out free; in a stand the tables
+overlap in tiers, the young under the old, none growing through another. A massive Porites is a
+full dome or a helmet, low or tall, its shoulders round and its foot tucked in, swelling into a few
+broad hummocks; its surface is lumps of many sizes run together into ridges, the hollows between
+them a little darker, and round its foot a band where the tissue has died back and turf has grown
+over. The rubble's outcrops are piles of angular rock blocks a metre or two across and under a
+metre high, grown over with turf, coralline crusts, purple, orange or ochre encrusting sponges on
+their shaded sides and crowded colonies of the same corals. The reef's large coral heads stand on
+the moat's bommies, the patch reefs and the knolls' tops: single colonies at the large end of their
+sizes. Each reef also marks the floor round it (`packages/island/life/ReefMap.ts`): a skirt of the
+pale carbonate sand and rubble it sheds, and in a meadow a grazing halo, a ring of bare sand that the
+fish and urchins sheltering in it have grazed clear. The colours are the species' own in daylight
+close up; the water's absorption takes the reds out with depth, as it does in the sea.
+
+The larger swimmers and the schools cast their shadows on the floor: a stingray over the sand in
+the shallows lays a sharp oval under it, a body high over the floor only a faint wide one, as the
+water's forward scattering blurs it, and a school a soft partial shadow the share its fish cover
+(`packages/render/lighting/SwimmerShadows.ts`). The shadows drawn are those in view.
 
 ## The islanders
 

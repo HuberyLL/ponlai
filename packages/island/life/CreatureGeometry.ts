@@ -85,12 +85,14 @@ function tube( M: MeshData, pts: readonly Pt[], sides: number, part: number, dat
 export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	const M = new MeshData();
-	const nA = detail ? 20 : 44, nR = detail ? 4 : 9;
+	const nA = detail ? 20 : 64, nR = detail ? 4 : 9;
 	// the disc's outline (the right half, from the snout round to the tail); its radius at an angle
 	// (0 ahead, PI / 2 the right wing's tip) is where the ray from the centre leaves the polygon
 	const half = eagle ?
 		[ [ 0, 0.27 ], [ 0.05, 0.25 ], [ 0.07, 0.19 ], [ 0.2, 0.12 ], [ 0.36, 0.04 ], [ 0.5, - 0.07 ], [ 0.42, - 0.09 ], [ 0.26, - 0.11 ], [ 0.13, - 0.17 ], [ 0.04, - 0.2 ], [ 0, - 0.2 ] ] :
-		[ [ 0, 0.43 ], [ 0.08, 0.37 ], [ 0.3, 0.17 ], [ 0.47, 0.02 ], [ 0.5, - 0.03 ], [ 0.44, - 0.12 ], [ 0.26, - 0.3 ], [ 0.12, - 0.4 ], [ 0, - 0.42 ] ];
+		// (the red stingray's: a rhomboid a little wider than long, its snout bluntly pointed, its front
+		// margins nearly straight, its outer corners broadly rounded, its hind margins convex)
+		[ [ 0, 0.43 ], [ 0.05, 0.395 ], [ 0.15, 0.3 ], [ 0.26, 0.2 ], [ 0.34, 0.125 ], [ 0.4, 0.07 ], [ 0.445, 0.02 ], [ 0.47, - 0.03 ], [ 0.47, - 0.08 ], [ 0.45, - 0.125 ], [ 0.4, - 0.19 ], [ 0.32, - 0.265 ], [ 0.22, - 0.335 ], [ 0.11, - 0.39 ], [ 0, - 0.42 ] ];
 	const poly = [ ...half, ...half.slice( 1, - 1 ).reverse().map( ( p ) => [ - p[ 0 ], p[ 1 ] ] ) ];
 	const outline = ( a: number ) => {
 

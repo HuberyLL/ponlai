@@ -17,6 +17,8 @@ import type { Rng } from '../../render/data.ts';
 // load all draw it the same.
 
 const SAMPLE = 0.5;
+// the arc length (m) between the entries of a route's index into its samples
+const INDEX_STEP = 0.5;
 const TAU = Math.PI * 2;
 
 export type Fits = ( x: number, z: number ) => boolean;
@@ -26,11 +28,19 @@ export interface PathPoint { x: number; z: number; y: number; hx: number; hz: nu
 export class SwimPath {
 
 	readonly length: number;
+	/** A sphere round every sample (its centre and radius, m). */
+	readonly bound: { x: number; y: number; z: number; r: number };
 	// the samples: x, z, y, cumulative length
 	private readonly xs: Float64Array;
 	private readonly zs: Float64Array;
 	private readonly ys: Float64Array;
 	private readonly ss: Float64Array;
+	// the sample at or before each INDEX_STEP of arc length, where `at`'s search starts
+	private readonly index: Int32Array;
+	// each segment's unit direction ( to the next sample ) and length (1 where it has none)
+	private readonly ux: Float64Array;
+	private readonly uz: Float64Array;
+	private readonly lens: Float64Array;
 
 	/** The loop through `pts` (use `around` or `ring` to choose them inside a habitat). */
 	constructor( pts: readonly { x: number; z: number; y: number }[] ) {
@@ -57,6 +67,29 @@ export class SwimPath {
 		this.ss = new Float64Array( m + 1 );
 		for ( let i = 0; i < m; i ++ ) this.ss[ i + 1 ] = this.ss[ i ] + Math.hypot( xs[ ( i + 1 ) % m ] - xs[ i ], zs[ ( i + 1 ) % m ] - zs[ i ] );
 		this.length = this.ss[ m ];
+		this.ux = new Float64Array( m ); this.uz = new Float64Array( m ); this.lens = new Float64Array( m );
+		for ( let i = 0; i < m; i ++ ) {
+
+			const dx = xs[ ( i + 1 ) % m ] - xs[ i ], dz = zs[ ( i + 1 ) % m ] - zs[ i ], l = Math.hypot( dx, dz ) || 1;
+			this.ux[ i ] = dx / l; this.uz[ i ] = dz / l; this.lens[ i ] = l;
+
+		}
+		this.index = new Int32Array( Math.floor( this.length / INDEX_STEP ) + 2 );
+		for ( let k = 0, i = 0; k < this.index.length; k ++ ) {
+
+			while ( i + 1 < m && this.ss[ i + 1 ] <= k * INDEX_STEP ) i ++;
+			this.index[ k ] = i;
+
+		}
+		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity, z0 = Infinity, z1 = - Infinity;
+		for ( let i = 0; i < m; i ++ ) {
+
+			x0 = Math.min( x0, xs[ i ] ); x1 = Math.max( x1, xs[ i ] );
+			y0 = Math.min( y0, ys[ i ] ); y1 = Math.max( y1, ys[ i ] );
+			z0 = Math.min( z0, zs[ i ] ); z1 = Math.max( z1, zs[ i ] );
+
+		}
+		this.bound = { x: ( x0 + x1 ) / 2, y: ( y0 + y1 ) / 2, z: ( z0 + z1 ) / 2, r: Math.hypot( x1 - x0, y1 - y0, z1 - z0 ) / 2 };
 
 	}
 
@@ -65,35 +98,26 @@ export class SwimPath {
 
 		const L = this.length, m = this.xs.length;
 		const t = ( ( s % L ) + L ) % L;
-		// binary search of the sample before t
-		let lo = 0, hi = m;
-		while ( hi - lo > 1 ) {
-
-			const mid = ( lo + hi ) >> 1;
-			if ( this.ss[ mid ] <= t ) lo = mid; else hi = mid;
-
-		}
-		const i = lo, j = ( lo + 1 ) % m, k = ( lo + 2 ) % m;
+		// the sample before t: from the index's, forward (samples are at most SAMPLE apart, so a step
+		// or two)
+		let lo = this.index[ Math.floor( t / INDEX_STEP ) ];
+		while ( lo + 1 < m && this.ss[ lo + 1 ] <= t ) lo ++;
+		const i = lo, j = ( lo + 1 ) % m;
 		const f = ( t - this.ss[ i ] ) / Math.max( this.ss[ i + 1 ] - this.ss[ i ], 1e-9 );
 		out.x = this.xs[ i ] + ( this.xs[ j ] - this.xs[ i ] ) * f;
 		out.z = this.zs[ i ] + ( this.zs[ j ] - this.zs[ i ] ) * f;
 		out.y = this.ys[ i ] + ( this.ys[ j ] - this.ys[ i ] ) * f;
 		// the heading blends the two segments' directions about the sample, so it turns smoothly
-		const ax = this.xs[ j ] - this.xs[ i ], az = this.zs[ j ] - this.zs[ i ];
-		const bx = this.xs[ k ] - this.xs[ j ], bz = this.zs[ k ] - this.zs[ j ];
-		const al = Math.hypot( ax, az ) || 1, bl = Math.hypot( bx, bz ) || 1;
-		const w = Math.max( 0, f - 0.5 );
 		const pi = ( lo - 1 + m ) % m;
-		const cx = this.xs[ i ] - this.xs[ pi ], cz = this.zs[ i ] - this.zs[ pi ];
-		const cl = Math.hypot( cx, cz ) || 1;
-		const v = Math.max( 0, 0.5 - f );
-		let hx = ax / al * ( 1 - w - v ) + bx / bl * w + cx / cl * v, hz = az / al * ( 1 - w - v ) + bz / bl * w + cz / cl * v;
-		const hl = Math.hypot( hx, hz ) || 1;
+		const w = Math.max( 0, f - 0.5 ), v = Math.max( 0, 0.5 - f );
+		const ux = this.ux, uz = this.uz;
+		let hx = ux[ i ] * ( 1 - w - v ) + ux[ j ] * w + ux[ pi ] * v, hz = uz[ i ] * ( 1 - w - v ) + uz[ j ] * w + uz[ pi ] * v;
+		const hl = Math.sqrt( hx * hx + hz * hz ) || 1;
 		hx /= hl; hz /= hl;
 		out.hx = hx; out.hz = hz;
 		// the signed curvature (1/m, > 0 turning left seen from above, toward +x from +z), from the
 		// turn between the segments
-		out.curve = ( ax / al * bz / bl - az / al * bx / bl ) / Math.max( ( al + bl ) / 2, 1e-6 );
+		out.curve = ( ux[ i ] * uz[ j ] - uz[ i ] * ux[ j ] ) / Math.max( ( this.lens[ i ] + this.lens[ j ] ) / 2, 1e-6 );
 		return out;
 
 	}

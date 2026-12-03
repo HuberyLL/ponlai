@@ -113,10 +113,19 @@ export interface UnderwaterOptions {
 	// whether the swimmers' shadows shade the key here (lighting/SwimmerShadows.ts); true but on
 	// the swimmers themselves, each of which would shade itself
 	swimmerShadows?: boolean;
+	// The height (world y) at which the caustics are read, in place of the point's own: a plant's
+	// canopy whose leaves are a pixel or two on the screen reads them on one plane through its top
+	// (life/FloorMaterial.ts `canopy`). The caustics are a field in depth as well as across: under a
+	// high sun a leaf 30 cm above its neighbour takes the light that entered the water some 10 cm
+	// away, about a cell of the pattern, so neighbouring pixels on leaves at different heights read
+	// unrelated light, which twinkled as the pattern moved. A pixel of a far canopy holds many leaves
+	// at many heights; read on one plane the pattern lies over the canopy as over the floor, filtered
+	// over the pixel's footprint by the lookup.
+	causticsHeight?: F;
 }
 
 /** The underwater light at `positionWorld` (see the header). */
-export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, specular = 1, swimmerShadows = true }: UnderwaterOptions = {} ): UnderwaterLight {
+export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, specular = 1, swimmerShadows = true, causticsHeight }: UnderwaterOptions = {} ): UnderwaterLight {
 
 	// the water above this point: the long waves' surface for the key, the mean level for the
 	// ambient (the wave maps; a level sea above the water's reach)
@@ -125,6 +134,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 	const waves = waveMaps.wavesAt( p ).toVar();
 	const dSun = shared.waterLevel.add( waves.x ).sub( p.y ).toVar();
 	const dW = shared.waterLevel.add( waves.w ).sub( p.y ).toVar();
+	const dCaustics = causticsHeight ? shared.waterLevel.add( waves.x ).sub( causticsHeight ).toVar() : dSun;
 	const under = dSun.greaterThan( 0 );
 	// Snell's direction and the beam-area factor must change together. For a horizontal
 	// floor, muWater * (muAir / muWater) preserves transmitted horizontal irradiance;
@@ -140,7 +150,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 		If( under, () => {
 
 			const path = exp( sigT.negate().mul( dSun ).div( max( waterSun.y, 0.15 ) ) );
-			const caustics = waveMaps.causticsAt( p, dSun, waves.yz );
+			const caustics = waveMaps.causticsAt( p, dCaustics, waves.yz );
 			let beam = path.mul( shared.sunIntoWater ).mul( refractedSunBeamScaleNode( shared.sunDir ) ).mul( caustics );
 			if ( swimmerShadows ) beam = beam.mul( swimmerShade( shared.swimmerShadows, p, waterSun, shared.forwardAngle.mul( 2 ) ) );
 			att.assign( mix( att, beam, smoothstep( 0, 0.08, dSun ) ) );
@@ -165,6 +175,10 @@ export interface UnderwaterModelOptions {
 	// shadow map cannot shade). Off for a double-sided surface, whose geometric normal faces away
 	// on its inner side.
 	terminator?: boolean;
+	// The share of the key light that reaches the point past what the shadow maps hold: a model's
+	// own shade, baked (a coral colony's branches over its interior, life/FloorGeometry.ts). Its
+	// ambient counterpart is the material's `aoNode`.
+	keyShade?: F;
 	// How the material reads the ambient volume (lighting/AmbientSample.ts), above and below the
 	// water alike; null keeps the environment's irradiance everywhere. Left out, the volume at
 	// degree 1 above the water, its share falling to nothing over the first 30 cm below the mean
@@ -205,6 +219,7 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 		// lifted diffuse, lit or shaded by that map.
 		let lightColor = ( input.lightColor as V3 ).mul( this.light.sun );
 		if ( this.options.terminator !== false ) lightColor = lightColor.mul( smoothstep( 0, 0.06, dot( normalViewGeometry, this.shadeDirection( lightDirection ) ) ) );
+		if ( this.options.keyShade ) lightColor = lightColor.mul( this.options.keyShade );
 		const color = lightColor.toVar();
 		super.direct( { ...input, lightDirection, lightColor: color }, builder );
 		( input.reflectedLight.directSpecular as V3 ).mulAssign( this.light.specular );

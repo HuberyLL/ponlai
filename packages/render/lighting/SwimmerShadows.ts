@@ -21,12 +21,16 @@ type V3 = THREE.Node<'vec3'>;
 // cover is that of a band 2r wide blurred by a box of that width: a body high over the floor casts
 // only a faint, wide shadow, a body near it a sharp one. Only the key is shaded: the light the
 // water scatters in from every side keeps reaching under a swimmer.
+//
+// A school is one caster too: a capsule round its outline seen from above, which stops the share of
+// the beam its fish cover (`cover`), so a school over the sand lays a soft, partial shadow.
 
 /** The most swimmers casting a shadow at once. */
-export const SWIMMER_SHADOWS = 12;
+export const SWIMMER_SHADOWS = 24;
 
 export interface SwimmerShadowUniforms {
-	// per swimmer two vec4: ( one end, radius ), ( the other end, the half-length plus the radius )
+	// per swimmer three vec4: ( one end, radius ), ( the other end, the half-length plus the radius ),
+	// ( the share of the beam it stops, unused )
 	capsules: THREE.UniformArrayNode<'vec4'>;
 	count: THREE.UniformNode<'int', number>;
 	// the CPU's copy, written before each frame
@@ -36,13 +40,14 @@ export interface SwimmerShadowUniforms {
 /** The uniforms (shared.ts holds one set). */
 export function createSwimmerShadows(): SwimmerShadowUniforms {
 
-	const values = Array.from( { length: 2 * SWIMMER_SHADOWS }, () => new THREE.Vector4() );
+	const values = Array.from( { length: 3 * SWIMMER_SHADOWS }, () => new THREE.Vector4() );
 	return { capsules: uniformArray( values, 'vec4' ) as unknown as THREE.UniformArrayNode<'vec4'>, count: uniform( 0, 'int' ) as unknown as THREE.UniformNode<'int', number>, values };
 
 }
 
-/** One swimmer's shadow: the segment's ends (world, m) and the body's radius (m). */
-export interface SwimmerCapsule { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number }
+/** One swimmer's shadow: the segment's ends (world, m), the body's radius (m) and the share of the
+ * beam it stops (1 a body; a school, the share its fish cover). */
+export interface SwimmerCapsule { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number; cover: number }
 
 /** Hands this frame's casters over (at most SWIMMER_SHADOWS; the rest are left out). */
 export function setSwimmerShadows( u: SwimmerShadowUniforms, list: readonly SwimmerCapsule[] ): void {
@@ -51,8 +56,9 @@ export function setSwimmerShadows( u: SwimmerShadowUniforms, list: readonly Swim
 	for ( let k = 0; k < n; k ++ ) {
 
 		const c = list[ k ];
-		u.values[ 2 * k ].set( c.ax, c.ay, c.az, c.r );
-		u.values[ 2 * k + 1 ].set( c.bx, c.by, c.bz, Math.hypot( c.bx - c.ax, c.by - c.ay, c.bz - c.az ) / 2 + c.r );
+		u.values[ 3 * k ].set( c.ax, c.ay, c.az, c.r );
+		u.values[ 3 * k + 1 ].set( c.bx, c.by, c.bz, Math.hypot( c.bx - c.ax, c.by - c.ay, c.bz - c.az ) / 2 + c.r );
+		u.values[ 3 * k + 2 ].set( c.cover, 0, 0, 0 );
 
 	}
 	u.count.value = n;
@@ -68,7 +74,7 @@ export function swimmerShade( u: SwimmerShadowUniforms, p: V3, L: V3, spread: F 
 	const run = L.xz.div( max( L.y, 0.05 ) ).toVar();
 	Loop( u.count, ( { i } ) => {
 
-		const a = u.capsules.element( int( i ).mul( 2 ) ), b = u.capsules.element( int( i ).mul( 2 ).add( 1 ) );
+		const a = u.capsules.element( int( i ).mul( 3 ) ), b = u.capsules.element( int( i ).mul( 3 ).add( 1 ) );
 		// first the cheap test most points fail: where the body's centre shades at this point's
 		// height, against how far its shadow reaches round that (its half-length and radius, its
 		// ends' rise stretched along the ray's run, and the blur's half-width at that height)
@@ -91,7 +97,8 @@ export function swimmerShade( u: SwimmerShadowUniforms, p: V3, L: V3, spread: F 
 			const r = a.w, w = max( h.mul( spread ), 0.02 );
 			const cover = clamp( min( r, d.add( w.mul( 0.5 ) ) ).sub( max( r.negate(), d.sub( w.mul( 0.5 ) ) ) ).div( w ), 0, 1 );
 			// only a body above the point shades it
-			lit.mulAssign( float( 1 ).sub( select( h.greaterThan( 0 ), cover, float( 0 ) ) ) );
+			const stops = u.capsules.element( int( i ).mul( 3 ).add( 2 ) ).x;
+			lit.mulAssign( float( 1 ).sub( select( h.greaterThan( 0 ), cover.mul( stops ), float( 0 ) ) ) );
 
 		} );
 
