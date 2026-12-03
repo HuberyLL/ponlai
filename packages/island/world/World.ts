@@ -106,13 +106,14 @@ function stonesGeometry( data: WorldData ): THREE.BufferGeometry {
 /** The sea floor's mesh: the chunks' near tiles and the far floor. */
 function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 
-	const { positions, normals, ao, bed, indices } = data.seabed;
+	const { positions, normals, ao, bed, ground, indices } = data.seabed;
 	const geo = new THREE.BufferGeometry();
 	geo.setAttribute( 'position', new THREE.BufferAttribute( positions, 3 ) );
 	geo.setAttribute( 'normal', new THREE.BufferAttribute( normals, 3 ) );
 	geo.setIndex( new THREE.BufferAttribute( indices, 1 ) );
 	geo.setAttribute( 'ao', new THREE.BufferAttribute( ao, 1 ) );
 	geo.setAttribute( 'bed', new THREE.BufferAttribute( bed, 2 ) );
+	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, 2 ) );
 	geo.computeBoundingSphere();
 	return geo;
 

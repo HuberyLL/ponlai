@@ -623,7 +623,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					// earth, both wet near the water; under it the floor's stones and sand
 					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
 					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
-					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( 0 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
+					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( 0, 0.5 ), vec2( 0 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
 					const above = p.y.sub( wl ).toVar();
 					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
 					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
@@ -1095,7 +1095,9 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		// inside the apron's branch only (SeabedLook.ts), so the rest of the floor does not pay for them
 		const texelsPerPixel = log2( max( length( pdx ), length( pdy ) ).mul( DETAIL_SIZE ) ).toVar();
 		const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texelsPerPixel.add( Math.log2( rate ) ) );
-		const look = seabedAlbedo( bed, reef, big, vec3( H.x, H.y, 0.5 ), sd, lowNoise, gravelAt );
+		// the reef's hard ground's share and its tone, baked per vertex (seabedBeds)
+		const ground = attribute<'vec2'>( 'ground', 'vec2' );
+		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), sd, lowNoise, gravelAt );
 		const albedo = look.albedo.toVar(), grass = look.grass.toVar(), rubble = look.rubble.toVar(), relief = look.relief.toVar();
 
 		// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease

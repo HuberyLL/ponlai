@@ -115,6 +115,43 @@ function meadowZone( Z: SeaZones, field: number ): number {
 }
 const zones = seaZonesRecord();
 
+// The reef's ground (`reefGround`), the mosaic a fringing reef reads by from above: a pavement of
+// dead coral rock under a turf of algae, its colonies on it (life/FloorLife.ts), over the reef flat's
+// moat, the crest, the bommies, the spurs, the front, the patch reefs, the ridges, the knolls and a
+// cliff's foot; sheets of bare sand some 5 to 15 m across between the moat's pavement (SAND_SHEET:
+// the noise's scale, m, and its levels from all pavement to all sand), so about two fifths of the
+// moat is open sand; the sand in the pools (where the seagrass grows), the channels and the grooves
+// between the spurs, which runs on down the front, so the spurs read as dark fingers between pale
+// sand; and coral rubble on the upper slope's sand off its patch reefs, the terraces and the lower
+// slope. The crest is the pavement's darkest band, where the turf is densest under the surge.
+// Floors deeper than GROUND_DEPTH (m) carry none: the deep water's colour hides them.
+const SAND_SHEET = { scale: 11, level: [ - 0.08, 0.12 ] } as const;
+const GROUND_DEPTH = 24;
+
+/** The moat's sand sheets' share at ( x, z ) (0 .. 1; see SAND_SHEET), which the reef's colonies keep
+ * off too (life/SeaHabitat.ts). */
+export function sandSheet( x: number, z: number ): number {
+
+	return smoothstep( SAND_SHEET.level[ 0 ], SAND_SHEET.level[ 1 ], fbm2( x / SAND_SHEET.scale + 4.7, z / SAND_SHEET.scale - 8.3, 3 ) );
+
+}
+
+/** The reef's ground at ( x, z ) from its zones (see above): the hard ground's share (0 .. 1) and its
+ * tone (0 rubble, 0.5 the pavement, 1 the crest). */
+function reefGround( Z: SeaZones, x: number, z: number ): [ number, number ] {
+
+	const sheet = sandSheet( x, z );
+	const open = ( 1 - Z.channel ) * ( 1 - Z.groove ) * ( 1 - Z.pool ) * ( 1 - Z.sand );
+	// (the moat's share eased to full a little way in, so its pavement and its sand sheets meet as
+	// patches rather than fading into each other over the moat's edge)
+	const rock = Math.max( Z.crest, smoothstep( 0.1, 0.4, Z.moat ) * ( 1 - Z.bommie ) * ( 1 - sheet ), Z.bommie, Z.spur, Z.front, Z.patch, Z.ridge, Z.knoll, 0.8 * Z.cliff );
+	const rubble = Math.max( 0.6 * Z.upper * ( 1 - Z.patch ), 0.7 * Z.terrace, 0.4 * Z.lower ) * ( 1 - Z.knoll ) * ( 1 - Z.ridge );
+	const hard = Math.max( rock, rubble ) * open;
+	if ( hard <= 0 ) return [ 0, 0.5 ];
+	return [ hard, Math.min( 1, 0.5 * rock / Math.max( rock + rubble, 1e-6 ) + 0.5 * Z.crest ) ];
+
+}
+
 /** The far floor's beds at ( x, z ) on a floor `floor` m high: seagrass cover in meadows within its
  * depths (none past the near floor, which the far floor's depths lie beyond), and no pale sand. */
 export function openSeaBeds( x: number, z: number, floor: number ): [ number, number ] {
@@ -236,17 +273,19 @@ const PALE_REACH = 24;
 // drew a lattice of identical dark patches): `grass` is the seagrass and algae cover, `pale`
 // the clean pale sand washed off the island. The pale sand reaches out from the shore in
 // irregular tongues and bays rather than an even ring, and the meadows grow within their depths
-// (SEAGRASS_DEPTH, at the floor's own height `floor`, m).
-// Both are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
-// way to the far grid they blend onto the far floor's, as the floor does (`nearShare`).
-export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number ] {
+// (SEAGRASS_DEPTH, at the floor's own height `floor`, m). Then the reef's ground (`reefGround`):
+// `hard`, the hard ground's share, and its `tone`.
+// All are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
+// way to the far grid they blend onto the far floor's, as the floor does (`nearShare`); the far
+// floor has no reef's ground.
+export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number, number, number ] {
 
 	const far = farHeight( fp.far );
 	return ( x: number, z: number, floor: number ) => {
 
 		const distance = fp.dist( x, z ), w = nearShare( distance, far( x, z ) );
 		// the far grid's beds alone, bit for bit (the blend below would round them)
-		if ( w <= 0 ) return openSeaBeds( x, z, floor );
+		if ( w <= 0 ) return [ ...openSeaBeds( x, z, floor ), 0, 0.5 ];
 		const [ wx, wz ] = bedWarp( x, z );
 		const reach = distance + fbm2( ( x + wx ) * 0.05 + 2.3, ( z + wz ) * 0.05 + 7.9, 3 ) * 32;
 		// The pale sand thins out across the shallows, its last silt gone by the near floor's edge.
@@ -256,9 +295,12 @@ export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: numb
 		const clean = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
 		const pale = Math.max( shelf, clean, 0.22 * ( 1 - smoothstep( 12, PALE_REACH, reach ) ) );
 		const near = seagrassDepth( - floor ) * smoothstep( 2, 5, reach );
-		const grass = near > 0 ? near * meadowZone( seaZones( fp.coast, fp.sea, fp.dist, x, z, zones ), seagrass( x, z ) ) : 0;
+		const ground = - floor < GROUND_DEPTH && distance > 0;
+		const Z = near > 0 || ground ? seaZones( fp.coast, fp.sea, fp.dist, x, z, zones ) : null;
+		const grass = near > 0 && Z ? near * meadowZone( Z, seagrass( x, z ) ) : 0;
+		const [ hard, tone ] = ground && Z ? reefGround( Z, x, z ) : [ 0, 0.5 ];
 		const [ openGrass, openPale ] = openSeaBeds( x, z, floor );
-		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w ];
+		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w, hard * w, tone ];
 
 	};
 
