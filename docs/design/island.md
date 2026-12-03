@@ -26,7 +26,9 @@ Contents:
 - The island is generated whole when a world begins, from the world's seed and size, and does not
   change in play ([Game design](game-design.md#the-island)). It is not grown or eroded: its shape
   is drawn directly, by rules that pick values within natural ranges.
-- The sizes are about 10,000, 20,000 and 40,000 m² of land (small, medium and large).
+- The sizes are about 3,000, 5,000 and 8,000 m² of land (small, medium and large). The medium
+  island holds a town of about thirty islanders with little to spare, the small one is tight and the
+  large one roomy; each size is about 1.6 times the last, so a step shows in play.
 - The shape follows a recipe: round, long, crescent, branched or gourd. A recipe is a skeleton of
   lines with a width at each point, spread out and blended smoothly. Each world draws its recipe and
   its proportions once; middle values are common and the extremes rare.

@@ -29,7 +29,7 @@ import { bandWidth, landTop } from './Heights.ts';
 // The flat share is set by size: the coast's band is as wide on every size (Heights.ts), so it takes
 // a larger share of a smaller island's land (its share goes as one over the square root of the area).
 export const CHECKS = {
-	flatShare: { small: 0.25, medium: 0.35, large: 0.4 } as Record<WorldSize, number>,
+	flatShare: { small: 0.12, medium: 0.18, large: 0.22 } as Record<WorldSize, number>,
 	level: 0.1, neck: 6, narrow: 0.05, beachLength: 30, beachWidth: 8, dominant: 0.8, second: 0.1,
 };
 /** The most candidates a seed draws. */

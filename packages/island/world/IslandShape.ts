@@ -30,9 +30,9 @@ import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
 /** The world's sizes: the land's area (m^2). */
 export const WORLD_SIZES = {
-	small: { area: 10000 },
-	medium: { area: 20000 },
-	large: { area: 40000 },
+	small: { area: 3000 },
+	medium: { area: 5000 },
+	large: { area: 8000 },
 } as const;
 export type WorldSize = keyof typeof WORLD_SIZES;
 export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'string' && Object.hasOwn( WORLD_SIZES, s );
