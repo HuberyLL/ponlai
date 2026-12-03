@@ -39,7 +39,8 @@ import * as SP from './SeaSpecies.ts';
 // habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart; its numbers scale
 // with the coast's length, the meadows' or the shelf's area. A group swims a closed route through
 // its habitat round its home (SwimPath.ts `around`); the offshore kinds, a ring round the island
-// past its outline (`ring`). All of it is a function of the land and fixed seeds.
+// past its outline (`ring`). All of it is a function of the land and fixed seeds; each kind's
+// seeds are salted by a hash of its name, so adding or removing a kind leaves the others' places.
 //
 // How they move: as a function of the scene clock, with nothing integrated. A group's place on its
 // route is its speed times the time (a forager's, the same distance in stops and goes); each member
@@ -137,6 +138,14 @@ interface Kind {
 }
 
 const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
+// a kind's salt: its name's FNV-1a hash (16 bits), so its seeds are its own whatever the list
+const nameSalt = ( name: string ) => {
+
+	let h = 0x811c9dc5;
+	for ( let i = 0; i < name.length; i ++ ) h = Math.imul( h ^ name.charCodeAt( i ), 0x01000193 );
+	return ( h ^ ( h >>> 16 ) ) & 0xffff;
+
+};
 const clamp = ( x: number, a: number, b: number ) => Math.min( b, Math.max( a, x ) );
 // a reef kind's groups: one per `per` reef stones, at least one where there is a reef, at most `most`
 // a reef kind's groups: one per `per` reefs (the stones and the patch reefs' heads), at least one
@@ -708,9 +717,9 @@ export class SeaLife {
 		const groups: Group[] = [];
 		for ( let i = 0; i < this.kinds.length; i ++ ) {
 
-			const K = this.kinds[ i ], want = K.groups( H );
-			const routes = K.home ? yield* homeRoutes( H, K, 0x5e00 + i, want ) : yield* this.rings( H, K, i, want );
-			if ( K.offshore && H.outcrops.length ) routes.push( ...yield* homeRoutes( H, K, 0x5f00 + i, clamp( Math.round( H.outcrops.length / K.offshore.per ), 1, K.offshore.most ), true ) );
+			const K = this.kinds[ i ], want = K.groups( H ), salt = nameSalt( K.name );
+			const routes = K.home ? yield* homeRoutes( H, K, salt, want ) : yield* this.rings( H, K, salt, want );
+			if ( K.offshore && H.outcrops.length ) routes.push( ...yield* homeRoutes( H, K, salt + 0x10000, clamp( Math.round( H.outcrops.length / K.offshore.per ), 1, K.offshore.most ), true ) );
 			let room = K.capacity;
 			for ( const { path, rng, home } of routes ) {
 
@@ -723,7 +732,7 @@ export class SeaLife {
 					const f = K.formation( rng, k, n );
 					const wf = TAU / between( rng, K.wanderPeriod );
 					// (members given an offset share it, and their period with it: a pair breathes together)
-					const period = ! K.period ? 1 : f.offset === undefined ? between( rng, K.period ) : between( mulberry32( Math.round( f.offset * 1e3 ) + i ), K.period );
+					const period = ! K.period ? 1 : f.offset === undefined ? between( rng, K.period ) : between( mulberry32( Math.round( f.offset * 1e3 ) + salt ), K.period );
 					members.push( {
 						a: f.a, b: f.b, c: f.c,
 						wa: K.wander[ 0 ] * ( 0.5 + rng() ), wb: K.wander[ 1 ] * ( 0.5 + rng() ), wc: K.wander[ 2 ] * ( 0.5 + rng() ),
@@ -751,12 +760,12 @@ export class SeaLife {
 	}
 
 	// the offshore kinds' rings round the island, a few tries each
-	private * rings( H: SeaEcology, K: Kind, i: number, count: number ): Generator<void, Route[]> {
+	private * rings( H: SeaEcology, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
 
 		const out: Route[] = [];
 		for ( let k = 0; k < count * 4 && out.length < count; k ++ ) {
 
-			const rng = mulberry32( 0x0ff5 + i * 97 + k );
+			const rng = mulberry32( 0x0ff5 + salt * 97 + k );
 			const path = K.route( H, H.centre, rng );
 			if ( path ) out.push( { path, rng } );
 			yield;
