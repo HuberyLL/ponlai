@@ -14,7 +14,7 @@ import type { WorldData } from './types.ts';
 // ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves
 // ringing like bells and chimes. The text gives the bamboo its name, not its look. Its kin here is a
 // green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
-// darker, browner olive, mottled brown low down, a pale ring at each node and a bloom of wax under
+// yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
 // it, the narrow leaves in fans at the twigs' ends. It grows over the whole island in groves and
 // single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
 // module builds the culms there, the material colours them (BambooMaterials.ts).
