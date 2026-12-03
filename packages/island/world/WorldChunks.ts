@@ -69,6 +69,10 @@ export interface LoadOptions {
 	pivot?: ( land: LandLattice ) => { x: number; z: number };
 	// called as chunks arrive
 	progress?: ( done: number, total: number ) => void;
+	// called with the land once it is made, and with each chunk as it arrives, before `progress`
+	// (the loading screen's map: WorldMap.ts)
+	land?: ( land: LandData ) => void;
+	chunk?: ( chunk: ChunkData ) => void;
 	// workers (default: min( 6, max( 1, hardwareConcurrency - 2 ) ))
 	threads?: number;
 }
@@ -77,7 +81,7 @@ interface Slot { worker: Worker; job: ChunkJob[ 'kind' ] | null }
 interface Pending { ci: number; cj: number; distance: number }
 
 /** The world of `options`' land, from its chunks. */
-export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, progress, threads: wanted }: LoadOptions = {} ): Promise<LoadedWorld> {
+export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, progress, land: onLand, chunk: onChunk, threads: wanted }: LoadOptions = {} ): Promise<LoadedWorld> {
 
 	// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 	const t0 = performance.now();
@@ -187,6 +191,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 					}
 					queue.sort( ( a, b ) => a.distance - b.distance );
+					onLand?.( land );
 					break;
 
 				}
@@ -215,6 +220,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 					done.set( `${ reply.data.ci },${ reply.data.cj }`, reply.data );
 					if ( reply.cache === 'hit' ) hits ++;
 					else { built ++; buildMs += reply.data.timings.total ?? 0; }
+					onChunk?.( reply.data );
 					progress?.( done.size, chunks.size );
 					if ( done.size === chunks.size ) { finish(); return; }
 					break;

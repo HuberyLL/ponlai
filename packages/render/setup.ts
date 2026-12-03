@@ -19,5 +19,4 @@ export type { AmbientLook, AmbientRowLook, BloomKey, DayLook, DesaturationKey, D
 export { NEUTRAL_LOOK } from './look/NeutralLook.ts';
 export { PREVAILING_HEADING } from './sky/Weather.ts';
 export { renderPixelRatio } from './post/RenderScale.ts';
-export { LOAD_STAGES } from './assemble/SceneHost.ts';
-export type { LoadStage } from './assemble/SceneHost.ts';
+export type { LoadPart, LoadStage } from './assemble/SceneHost.ts';

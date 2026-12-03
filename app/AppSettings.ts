@@ -5,7 +5,7 @@ import { GAME_SETTINGS } from '../packages/game/sim/index.ts';
 // The app's own URL options, every layer's options merged, and the app's reader.
 //
 // The app's own URL options (the island's view, the GUI, the tier's detection, the test scene, the
-// review page and the game's opening), declared as the render pipeline declares its own (render/Settings.ts, which holds
+// review page, the game's opening and the loading screen's debug view), declared as the render pipeline declares its own (render/Settings.ts, which holds
 // the rules of every table). `PAGE_SETTINGS` merges the four layers' tables: the entries (Boot.ts
 // through PageSettings.ts, ScenesBoot.ts) report the address's problems against it, and `settings`
 // here reads every layer's names. docs/reference/url-options.md explains each option
@@ -32,7 +32,8 @@ export const APP_SETTINGS = {
 	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants' ], about: 'the test scene `scenes.html` shows' },
 	// the page: the game, or the art-review scene
 	review: { type: 'switch', default: 'off (the game)', about: 'the art-review scene (one islander walking a loop, the GUI) instead of the game' },
-	opening: { type: 'choice', default: 'title', values: [ 'title', 'play' ], about: 'where the game opens: the title screen, or straight into play' },
+	opening: { type: 'choice', default: 'the title alone, or over the world one names', values: [ 'sea', 'title', 'play' ], about: 'where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play' },
+	loadingView: { type: 'number', default: 'off', range: [ 0, 1 ], debug: true, about: 'shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture' },
 } as const satisfies SettingsTable;
 
 /** Every URL option of the page: the render pipeline's, the island's, the game's and the app's own. */

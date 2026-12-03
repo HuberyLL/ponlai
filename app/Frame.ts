@@ -22,6 +22,7 @@ import { DAY_PRESETS, renderEvent, type RenderParts, type SceneContent, type Sce
 import { isCameraInputTarget, createIslandFrame, type IslandParts } from '../packages/island/index.ts';
 import { QualityDetector, qualityLines, rememberQuality } from './QualityDetect.ts';
 import { DEBUG_PAGE } from './PageSettings.ts';
+import { showLoadingView } from './LoadingScreen.ts';
 import type { PageParts } from './Page.ts';
 
 // the title's turn round the island (radians a second: a whole turn in about four minutes)
@@ -159,6 +160,8 @@ export function islandLoop( parts: () => RenderParts, page: PageParts ): Pick<Sc
 
 			// the counts start where the scene shows
 			page.frameStats.reset();
+			// (`loadingView`, debug pages: the loading screen again, as it stood mid-load, for a capture)
+			showLoadingView();
 
 		},
 	};

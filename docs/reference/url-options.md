@@ -51,8 +51,10 @@ Contents:
   forms read as ASCII, at most 64 characters). `size` sets the island's size: `small`, `medium` or
   `large`, about 10,000, 20,000 or 40,000 m² of land. With neither, the page shows the saved game's
   world when it resumes one, else seed 1 and medium (`app/WorldBoot.ts`); a blank seed is 1. The
-  create page names a new world the same way: it reloads the page with `seed`, `size` and `new`,
-  and the address drops them once the game is saved. A page whose address names another world than
+  create page names a new world the same way: it reloads the page with `seed`, `size` and `new`
+  for that load alone, and the page drops them from its address as it opens (`app/Opening.ts`). An
+  address that asks for `new` itself drops it at once, and the world once the game is saved. A page
+  whose address names another world than
   the save's starts a new game there and keeps the save until `new` replaces it. The seed and the
   size are the generator's only inputs: the app generates the island they make
   (`packages/island/world/Playability.ts` `generateIsland`) and its world in 16 m chunks, once, at
@@ -235,8 +237,9 @@ page are in `packages/render/debug/DebugFlags.ts`.
 
 - `debug` makes a production page a debug page, as the development server and `profile` do. A
   debug page has the handles on `window` (`__PONLAI__`, `__THREE_GAME_DIAGNOSTICS__`,
-  `__PONLAI_WORLD__`), the parked weathers, and the options read on debug pages only (the table
-  below marks them).
+  `__PONLAI_WORLD__`, `__PONLAI_LOAD__`), the parked weathers, and the options read on debug pages
+  only (the table below marks them). Like a world's name, `debug` and `profile` open the game's page
+  on its world rather than on the title alone (Game, below); the development server alone does not.
 - `flags=<name>:<value>,...` (debug builds) sets `debugFlags` as the page loads, before anything
   reads them. Values are `true` / `false`, numbers or strings; `mv.<source>` sets a motion vector
   source. For example, use `flags=gtao:false` in a capture's or clip's `--q`. A name alone reads as
@@ -690,9 +693,18 @@ the island's or the game's.
 
 ## Game
 
-- The page at `/` is the game. It opens on the title screen over the live island
-  (`packages/game/front/Front.ts`). `opening=play` opens straight into play instead; a reload for a
-  setting made in play does the same.
+- The page at `/` is the game (`app/Opening.ts`). A plain visit opens on the title alone, over the
+  live open sea, and generates no world (`app/TitlePage.ts`); the world is generated after the
+  player picks one, behind the loading screen. An address that names a world or is a tool's
+  (`seed`, `size`, `load`, `new`, `paused`, `review`, `debug`, `profile`) opens on the title over
+  the live island instead (`packages/game/front/Front.ts`), as does a reload for a setting made on
+  that title. `opening` names where the page opens: `sea` (the title alone), `title` (the title
+  over the world) or `play` (straight into play, as a reload for a setting made in play and the
+  title's 继续 and new world do). A reload of a page the front end opened (继续 or a new world) is a
+  fresh visit: the title alone, 继续 for the save (`tools/game/verify-opening.mjs`).
+- `loadingView=<share>` (debug pages) shows the loading screen again over the loaded page as it
+  stood at that share of its bar (0 to 1), from the load's recorded events, for a capture of the
+  screen mid-load. Debug pages publish those events as `window.__PONLAI_LOAD__.timeline()`.
 - `review` loads the art-review scene instead of the game: one islander walking a loop, the GUI.
   The capture, parity, probe, profile and verify tools load it (`tools/kit/page-query.mjs`).
 - `graphicsStore=on|off` sets whether the page reads and writes the player's graphics settings
@@ -839,7 +851,8 @@ the two equal).
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants` | none | app | the test scene `scenes.html` shows |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
-| `opening` | `title`, `play` | title | app | where the game opens: the title screen, or straight into play |
+| `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
+| `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |
 | `tier.<setting>` | text | the tier's | render | overrides one setting of the tier (`tier.post.hazeGrid.width=128`) |
 
 <!-- every-option:end -->

@@ -13,8 +13,9 @@
 // - It reads the installed settings (Settings.ts; the page installs them before the render pipeline
 //   loads) and their tier, the look the caller picked, and the scene's defaults (the hour and day
 //   length where the address names none).
-// - It tells the host each load stage it passes (`progress`, SceneHost.ts `LOAD_STAGES`), for a
-//   loading screen's real progress; the calls build nothing and change no order.
+// - It tells the host each load stage it passes (`progress`, SceneHost.ts `LOAD_STAGES`), and the
+//   warm-up's compiles as they finish, for a loading screen's real progress; the calls build
+//   nothing and change no order.
 // - It reads no browser global (ARCHITECTURE.md, rule 13): the window, the loading screen and the
 //   page's globals come through the host (SceneHost.ts; in a browser, render/browser.ts's
 //   `browserHost`).
@@ -30,6 +31,7 @@ import { awaitWarmUp, bakeWithHaze, checkMotion, createAmbient, createBounceAndS
 import { settings as params, type SettingsQuery } from '../Settings.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import type { Look } from '../look/Look.ts';
+import type { WeatherName } from '../sky/Weather.ts';
 import { createShared, installShared, type Shared } from '../shared.ts';
 import { releaseScene, startingScene } from '../SceneDispose.ts';
 import { setAssetBase } from '../FetchAsset.ts';
@@ -43,8 +45,9 @@ import type { SceneHost } from './SceneHost.ts';
 export interface StartOptions {
 	/** the look's tables the scene is drawn with (look/Look.ts: the render pipeline's NEUTRAL_LOOK, or an app's own) */
 	look: Look;
-	/** the scene a query names where it names no hour or day length; `parkedWeather` defaults to the debug page's */
-	defaults: { hour: number; dayLength: number; parkedWeather?: boolean };
+	/** the scene a query names where it names no hour, day length or weather (none: the weather
+	 * evolves on its own); `parkedWeather` defaults to the debug page's */
+	defaults: { hour: number; dayLength: number; weather?: WeatherName; parkedWeather?: boolean };
 	/** the address the assets are served from (FetchAsset.ts; the build's base by default) */
 	assetBase?: string;
 	/** whether high's render scale follows the GPU's frame time (SceneFrame.ts; true by default) */
@@ -184,7 +187,7 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 
 	let sizing: SceneSizing | null = null;
 	let frame: SceneFrame | null = null;
-	const defaults: SceneDefaults = { hour: options.defaults.hour, dayLength: options.defaults.dayLength, parkedWeather: options.defaults.parkedWeather ?? DEBUG };
+	const defaults: SceneDefaults = { hour: options.defaults.hour, dayLength: options.defaults.dayLength, weather: options.defaults.weather, parkedWeather: options.defaults.parkedWeather ?? DEBUG };
 	const scene: SceneContext = {
 		render, shared, host, look, DEBUG, pipelineCount,
 		sceneOptions: ( query ) => sceneOptions( query, defaults ),
@@ -241,7 +244,7 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 		diagnostics,
 	}, ( made ) => { frame = made; } );
 	const running = frame as unknown as SceneFrame;
-	await awaitWarmUp( render );
+	await awaitWarmUp( render, host.progress ? ( done, total ) => host.progress?.( 'warm-up', { done, total } ) : undefined );
 	host.progress?.( 'warm-up' );
 	checkMotion( render );
 	await content.afterWarmUp?.( scene );

@@ -23,11 +23,16 @@ export const PALETTE = {
 	tianshuibi: '#5AA4AE',
 	/** 朱: alerts, shortages */
 	zhu: '#ED5736',
+	/** 象牙: the map's sand */
+	xiangya: '#EEDEB0',
+	/** 竹青: the map's meadow */
+	zhuqing: '#789262',
 } as const;
 
 export type PaletteColour = keyof typeof PALETTE;
 
-function channels( hex: string ): [ number, number, number ] {
+/** A colour's channels (0..255). */
+export function channels( hex: string ): [ number, number, number ] {
 
 	const n = parseInt( hex.slice( 1 ), 16 );
 	return [ ( n >> 16 ) & 255, ( n >> 8 ) & 255, n & 255 ];

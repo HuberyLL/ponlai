@@ -18,14 +18,16 @@
 // app's settings (packages/render/Settings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
-// world, and who hears the chunks' progress (the loading screen), and mounts the world's readiness
-// for the capture tool (WorldBoot.ts).
+// world, and who hears the chunks' progress and draws their map (the loading screen: WorldMap.ts
+// makes the land's outline and each chunk's tile from what the workers return), and mounts the
+// world's readiness for the capture tool (WorldBoot.ts).
 import * as THREE from 'three/webgpu';
 import { loadWorld, type LoadedWorld } from './WorldChunks.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { landArea, landCentroid } from './WorldShapes.ts';
 import { isWorldSize, type WorldSize } from './IslandShape.ts';
 import { DEFAULT_WORLD, seedOf, seedText, type WorldName } from './WorldSeed.ts';
+import { mapFrame, mapTile, type MapFrame, type MapTile } from './WorldMap.ts';
 import { settings } from '../IslandSettings.ts';
 
 const params = settings;
@@ -67,15 +69,26 @@ export function namedWorld(): WorldName | null {
 
 }
 
+/** Who draws the world's map as it is generated (the loading screen: WorldMap.ts). */
+export interface WorldMapView {
+	/** the land is made: the map's frame and the land's outline */
+	frame( frame: MapFrame ): void;
+	/** a chunk arrived: its tile */
+	tile( tile: MapTile ): void;
+}
+
 /** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
- * has it, `world` the world, `progress` hears the chunks as they arrive. Returns the land's options
- * and the job main.ts awaits. */
-export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number ) => void } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+ * has it, `world` the world, `progress` hears the chunks as they arrive and `map` draws them.
+ * Returns the land's options and the job main.ts awaits. */
+export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
+	const { map } = start;
 	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
+		land: map ? ( land ) => map.frame( mapFrame( land ) ) : undefined,
+		chunk: map ? ( chunk ) => map.tile( mapTile( chunk ) ) : undefined,
 		progress: ( done, total ) => {
 
 			worldProgress.text = ` ${ done } / ${ total }`;

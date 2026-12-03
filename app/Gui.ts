@@ -5,6 +5,7 @@
 // Its handlers call the render pipeline's and the island's operations; the game adds its own folder
 // between them (main.ts).
 import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
+import { OPENING, reloadInto } from './Opening.ts';
 import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
 import { numberSetting, type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
@@ -21,10 +22,12 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
 	const { ground, qualityChoice, cameraSettings, reviewView, fovWidening, applyOrbitLimit, unwidenFov, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
-	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL options.
+	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL
+	// options, into where this load opened (the detector's reload comes before the page shows: a world
+	// entered from the title alone reloads into that world, not back to the title: Opening.ts).
 	function reloadWithQuality( tier: QualityTier | null ): void {
 
-		reloadWith( { quality: tier, ...( params.get( 'autoQuality' ) === 'detect' ? { autoQuality: null } : {} ), gui: gui._hidden ? null : '' } );
+		reloadInto( OPENING, { quality: tier, ...( params.get( 'autoQuality' ) === 'detect' ? { autoQuality: null } : {} ), gui: gui._hidden ? null : '' } );
 
 	}
 
