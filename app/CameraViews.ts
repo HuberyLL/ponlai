@@ -55,7 +55,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	// the load's.
 	function placeOrbit( on: THREE.PerspectiveCamera, orbit: IslandCameraControls, options: PageSettingsQuery, turn = 0, zoom = 0 ): void {
 
-		const polar = THREE.MathUtils.degToRad( Number( options.get( 'polar' ) ?? 40 ) ), azimuth = THREE.MathUtils.degToRad( Number( options.get( 'az' ) ?? 180 ) ) + turn;
+		const polar = THREE.MathUtils.degToRad( Number( options.get( 'polar' ) ?? 45 ) ), azimuth = THREE.MathUtils.degToRad( Number( options.get( 'az' ) ?? 180 ) ) + turn;
 		// (a window of no size, such as a hidden pane's, has no aspect: square until it has one)
 		const aspect = on.aspect > 0 && Number.isFinite( on.aspect ) ? on.aspect : 1;
 		const view = { polar, azimuth, fov: initialCameraFov, aspect };
@@ -156,6 +156,8 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		controls.maxPolarAngle = sky ? Math.PI : orbitMaxPolar;
 		controls.minDistance = sky ? 0.01 : reviewView.camera === 'island' ? islandNearest() : orbitMinDistance;
 		controls.enableZoom = controls.enablePan = ! sky;
+		// the island view keeps its pose's pitch (IslandCameraControls.ts `enableTilt`)
+		controls.enableTilt = reviewView.camera !== 'island';
 		// only the island view widens: the review views and the free flight keep their own fov
 		controls.widenFov = fovWidening.on && controls.enabled && reviewView.camera === 'island';
 

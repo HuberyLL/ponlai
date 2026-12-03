@@ -357,7 +357,7 @@ what it is.
   - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, the
     brightness, the performance readout.
   - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 场景 and 效果.
-  - 操控: the camera's pan, rotation and zoom speeds, the turn's and tilt's inversions, the button
+  - 操控: the camera's pan, rotation and zoom speeds, the turn's inversion, the button
     that turns the view and the pan at the screen's edge.
   - 键位: each action's two keys.
   - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's

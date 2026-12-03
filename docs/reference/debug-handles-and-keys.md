@@ -53,29 +53,27 @@ those below.
 
 The island camera starts at the island view's pose. The land's centre is in the middle of the frame,
 and the camera is as far out as it needs to be to frame the land alone, from that heading, with a
-margin of sea (about 460 m on the default island, seed 1 of the medium size). It looks 50 degrees
-down (`polar` 40) from the `az` heading. When the land is framed nearer with its ring of shallows,
-that framing is kept (`packages/island/camera/IslandFraming.ts`). While the camera still holds that
-pose, it follows the pose when the window's shape changes.
+margin of sea. It looks 45 degrees down (`polar` 45) from the `az` heading, and keeps that pitch
+at every zoom and turn: the island view never tilts. When the land is framed nearer with its ring
+of shallows, that framing is kept (`packages/island/camera/IslandFraming.ts`). While the camera
+still holds that pose, it follows the pose when the window's shape changes.
 
 The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 
 - A left or right drag grabs the ground. A middle drag, or a left drag with Option or Ctrl held,
-  turns and tilts.
+  turns the view about the centre of the screen. In the review views it tilts too.
 - The wheel zooms toward the pointer, in to 35 m (`ISLAND_NEAREST`) and out to where the whole
   island and its ring of shallows fit the frame from the view's heading (`farthestDistance`). The
   view starts between the two, where it frames the land alone, and at most 110 m away
   (`START_FARTHEST`; all three in `packages/island/camera/IslandFraming.ts`). The review views
   zoom in to 22 m.
-- On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns and
-  tilts.
+- On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns.
 - W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of
-  the screen, E right). The keys neither tilt nor zoom, as in other city builders: the drag tilts
-  and the wheel zooms.
+  the screen, E right). The keys do not zoom, as in other city builders: the wheel zooms.
 - R returns to the island view's pose.
 
 In the game these are the standard values. The settings menu changes the pan, rotation and zoom
-speeds, the turn's and tilt's directions, the button that turns the view (the middle one, or the
+speeds, the turn's direction, the button that turns the view (the middle one, or the
 right one) and the keys, and can turn on moving at the screen's edge (`app/PlayerControl.ts`).
 
 The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
