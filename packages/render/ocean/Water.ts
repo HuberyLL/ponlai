@@ -399,11 +399,16 @@ const SURF_BUBBLES = 0.02 * 0.75 * 0.005 / 1e-3; // bb, 1 / m
 // The light through a thin crest, as tidewater's `shoreCrestPath`: the upper part of a steep wave
 // is only a few metres thick, so a view ray refracted into it from the beach side leaves through its
 // back and reads the sky behind, through a short path of water whose colour is the water body's.
-// The ray is followed seaward over the shore field's heights (the texture the surface already reads,
-// no other) in three steps that grow by 2.6 from 1.1 m, and leaves where it first stands over the
-// water there (between that step and the one before). Only where the water is under `depth` metres
-// deep and the field stands above `height` of the surf's amplitude.
-const CREST_PATH = { steps: [ 1.1, 2.86, 7.436 ], depth: 6, height: 0.2 } as const;
+// As tidewater's, the ray is followed across the wave, seaward along the waves' direction there
+// (the band's), in three steps that grow by 2.6 from 1.1 m, rising Tv.y / -tXi per metre across
+// (tXi the ray's shoreward share), and leaves where it first stands over the water there (between
+// that step and the one before); its path is the distance across over -tXi. The heights are the
+// shore field's (the texture the surface already reads, no other). Only on the band's beach water
+// under `depth` metres deep, for a ray heading out to sea, where the field stands above `height`
+// of the wave's own amplitude and the wave is no further re-formed than b of `b`. tidewater's
+// steps stop at the wave's trough; ours do not, which matters only seaward of the crest, where
+// the field stands under `height` of the amplitude.
+const CREST_PATH = { steps: [ 1.1, 2.86, 7.436 ], depth: 6, height: 0.2, b: - 1.5 } as const;
 
 // the diffuse Fresnel transmittance of a uniform sky from air into water at n = 1.333
 export const SKY_INTO_WATER = 0.934;
@@ -1157,20 +1162,21 @@ export class Water {
 			const pathLen = select( zF.lessThan( - 9e4 ), float( 400 ), clamp( wp.y.sub( atF.y ).div( tDown ), 0, 400 ) ).toVar();
 			// Light through a thin crest (CREST_PATH): where the refracted view leaves the wave through
 			// its back before it meets the floor, it reads the sky behind the wave, through that much
-			// water. Marched seaward over the shore field's heights in three growing steps.
+			// water. Marched seaward across the wave over the shore field's heights in three growing
+			// steps.
 			const crestPath = float( 1e4 ).toVar();
-			If( dot( Tv.xz, shoreWaves.direction ).lessThan( - 0.05 ).and( depth.lessThan( CREST_PATH.depth ) )
-				.and( shoreWave.x.greaterThan( shoreWaves.surfAmplitude.mul( CREST_PATH.height ) ) ), () => {
+			const outward = dot( Tv.xz, waveDir ).negate().toVar();
+			If( vBand.w.greaterThan( 0.05 ).and( outward.greaterThan( 0.05 ) ).and( depth.lessThan( CREST_PATH.depth ) )
+				.and( shoreWave.x.greaterThan( vWave.z.mul( CREST_PATH.height ) ) ).and( vWave.w.greaterThan( CREST_PATH.b ) ), () => {
 
-				const run = length( Tv.xz ).toVar();
-				const ahead = Tv.xz.div( run ), drop = Tv.y.div( run );
-				// the ray's height over the water at each step (> 0: it has left the wave)
+				// the ray's height over the water at each step across (> 0: it has left the wave)
+				const rise = Tv.y.div( outward ).toVar();
 				const [ g0, g1, g2 ] = CREST_PATH.steps.map( ( reach ) =>
-					drop.mul( reach ).add( shoreWave.x ).sub( shoreWaves.surfaceAt( wp.xz.add( ahead.mul( reach ) ), shared.time ).x ).toVar() );
+					rise.mul( reach ).add( shoreWave.x ).sub( shoreWaves.surfaceAt( wp.xz.sub( waveDir.mul( reach ) ), shared.time ).x ).toVar() );
 				const [ r0, r1, r2 ] = CREST_PATH.steps;
 				const across = ( before: F, after: F, from: number, to: number ) => mix( float( from ), float( to ), sat( before.negate().div( max( after.sub( before ), 1e-4 ) ) ) );
 				crestPath.assign( select( g0.greaterThan( 0 ), float( 0 ), select( g1.greaterThan( 0 ), across( g0, g1, r0, r1 ),
-					select( g2.greaterThan( 0 ), across( g1, g2, r1, r2 ), float( 1e4 ).mul( run ) ) ) ).div( run ) );
+					select( g2.greaterThan( 0 ), across( g1, g2, r1, r2 ), float( 1e4 ).mul( outward ) ) ) ).div( outward ) );
 
 			} );
 			If( crestPath.lessThan( pathLen ), () => {
