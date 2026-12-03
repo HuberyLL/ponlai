@@ -144,8 +144,9 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	for ( const c of chunks ) {
 
 		const x0 = c.ci * SEABED_TILE, z0 = c.cj * SEABED_TILE;
-		copyTile( shore.data, shore.nx, c.shore, SEABED_TILE / SHORE_CELL, ( x0 - bounds.x0 ) / SHORE_CELL, ( z0 - bounds.z0 ) / SHORE_CELL, 1 );
-		copyTile( surface.data, surface.nx, c.surface, SEABED_TILE / SURFACE_CELL, ( x0 - bounds.x0 ) / SURFACE_CELL, ( z0 - bounds.z0 ) / SURFACE_CELL, 1 );
+		if ( x0 < bounds.x0 || x0 >= bounds.x1 || z0 < bounds.z0 || z0 >= bounds.z1 ) continue;
+		if ( c.shore.length > 0 ) copyTile( shore.data, shore.nx, c.shore, SEABED_TILE / SHORE_CELL, ( x0 - bounds.x0 ) / SHORE_CELL, ( z0 - bounds.z0 ) / SHORE_CELL, 1 );
+		if ( c.surface.length > 0 ) copyTile( surface.data, surface.nx, c.surface, SEABED_TILE / SURFACE_CELL, ( x0 - bounds.x0 ) / SURFACE_CELL, ( z0 - bounds.z0 ) / SURFACE_CELL, 1 );
 		if ( c.rimGround.length > 0 && x0 >= rim.x0 && x0 < rim.x1 && z0 >= rim.z0 && z0 < rim.z1 ) copyTile( rimGround.data, rx, c.rimGround, Math.round( SEABED_TILE / RIM_CELL ), Math.round( x0 / RIM_CELL ) - ri0, Math.round( z0 / RIM_CELL ) - rj0, 4 );
 		if ( c.floor ) {
 

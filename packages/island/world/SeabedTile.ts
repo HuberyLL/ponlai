@@ -1,13 +1,13 @@
 // The sea floor's meshes: near tiles on world-anchored 16 m cells and one far mesh round them.
 //
-// The sea floor's meshes: a near tile for every world-anchored 16 m cell of floor the land shapes
-// (but those under the land), and one far mesh on the far grid's 4 m lattice round them (Bathymetry.ts). A tile is
-// a function of its cell and the land within LAND_REACH (plus the contact shade's 1.5 m) of it
-// alone: its lattice is anchored to the world, its normals are differences of the floor function
+// The sea floor's meshes: a near tile for every world-anchored 16 m cell of floor with detail (near
+// the land or above DETAIL_DEPTH, `floorCells`; but those under the land), and one far mesh on the
+// far grid's 4 m lattice round them (Bathymetry.ts). A tile is a function of its cell, the land
+// within LAND_REACH (plus the contact shade's 1.5 m) of it and the world's grids alone: its lattice is anchored to the world, its normals are differences of the floor function
 // rather than of its own triangles, so two tiles compute their shared border vertices alike, bit
 // for bit.
 
-import { farHeight, FAR_HALF, FLOOR_STEP, OPEN_LATTICE, openSeaBeds, seabedBeds, seabedFloor, type FarGrid } from './Bathymetry.ts';
+import { farHeight, DETAIL_DEPTH, FAR_HALF, FAR_N, FLOOR_STEP, OPEN_LATTICE, openSeaBeds, seabedBeds, seabedFloor, type FarGrid } from './Bathymetry.ts';
 import { LAND_REACH, type Footprint } from './WorldShapes.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
@@ -24,8 +24,8 @@ export const FLOOR_ALBEDO = { sand: [ 0.479, 0.407, 0.325 ], rubble: [ 0.52, 0.4
 // vertices along a tile's side
 export const TILE_SIDE = SEABED_TILE / FLOOR_STEP + 1;
 // A cell gets a tile (and a chunk exists, Chunks.ts) when land lies this close to it (m):
-// LAND_REACH, and 2 m for the footprint's rounded corners and raster. Farther out the floor is the
-// far grid's, which the far floor draws.
+// LAND_REACH, and 2 m for the footprint's rounded corners and raster; or when its floor has detail
+// (`floorCells`). Elsewhere the floor is the far grid's, which the far floor draws.
 export const TILE_REACH = LAND_REACH + 2;
 
 export interface FloorTile {
@@ -85,16 +85,41 @@ export function buildFloorTile( ci: number, cj: number, fp: Footprint, solids: r
 
 }
 
+// a cell's key in a set of cells, which sorts in rows ( cj, then ci ) by `inRows`
+const cellKey = ( ci: number, cj: number ) => ( ci + 1024 ) * 2048 + cj + 1024;
+const inRows = ( cells: Set<number> ): [ number, number ][] => [ ...cells ].sort( ( a, b ) => ( a % 2048 ) - ( b % 2048 ) || a - b ).map( ( k ) => [ Math.floor( k / 2048 ) - 1024, k % 2048 - 1024 ] );
+
 /**
- * The cells ( ci, cj ) the land shapes the floor in, in row order: every 16 m cell with land within
- * 26 m. The far floor leaves them out; all but those under the land get a near tile.
+ * The cells ( ci, cj ) with floor detail, in row order: every 16 m cell with land within TILE_REACH
+ * (`nearLandCells`), and every cell whose far floor rises above DETAIL_DEPTH at a node of the far
+ * grid within a lattice cell of it (so a cell without a tile lies a lattice cell from any floor
+ * that high, where a tile's floor is the far grid's, Bathymetry.ts `seabedFloor`). The far floor
+ * leaves them out; all but those under the land get a near tile, and each is a chunk (Chunks.ts).
  */
+export function floorCells( land: LandLattice, grid: FarGrid ): [ number, number ][] {
+
+	const cells = new Set( nearLandCells( land ).map( ( [ ci, cj ] ) => cellKey( ci, cj ) ) );
+	const per = SEABED_TILE / OPEN_LATTICE, c0 = - FAR_HALF / SEABED_TILE, c1 = FAR_HALF / SEABED_TILE;
+	const node = ( i: number ) => Math.min( FAR_N - 1, Math.max( 0, i ) );
+	for ( let cj = c0; cj < c1; cj ++ ) for ( let ci = c0; ci < c1; ci ++ ) {
+
+		const i0 = ( ci - c0 ) * per - 1, j0 = ( cj - c0 ) * per - 1;
+		let high = false;
+		for ( let j = j0; j <= j0 + per + 2 && ! high; j ++ ) for ( let i = i0; i <= i0 + per + 2 && ! high; i ++ ) high = grid.data[ node( j ) * FAR_N + node( i ) ] > - DETAIL_DEPTH;
+		if ( high ) cells.add( cellKey( ci, cj ) );
+
+	}
+	return inRows( cells );
+
+}
+
+/** The cells ( ci, cj ) with land within TILE_REACH, in row order. */
 export function nearLandCells( land: LandLattice ): [ number, number ][] {
 
 	const w = land.cells(), cell = LAND.cell, X0 = - LAND.half;
 	const S = SEABED_TILE, R = TILE_REACH;
 	const near = new Set<number>();
-	const key = ( ci: number, cj: number ) => ( ci + 1024 ) * 2048 + cj + 1024;
+	const key = cellKey;
 	for ( let j = w.j0; j < w.j1; j ++ ) for ( let i = w.i0; i < w.i1; i ++ ) {
 
 		if ( ! land.has( i, j ) ) continue;
@@ -113,7 +138,7 @@ export function nearLandCells( land: LandLattice ): [ number, number ][] {
 		}
 
 	}
-	return [ ...near ].sort( ( a, b ) => ( a % 2048 ) - ( b % 2048 ) || a - b ).map( ( k ) => [ Math.floor( k / 2048 ) - 1024, k % 2048 - 1024 ] );
+	return inRows( near );
 
 }
 
@@ -144,7 +169,7 @@ export interface FarFloor {
 
 /**
  * The far floor: the far grid's lattice over the land lattice and 128 m round it, its cells in
- * the 16 m cells `near` (`nearLandCells`) left out: the near tiles meet it there at the same
+ * the 16 m cells `near` (`floorCells`) left out: the near tiles meet it there at the same
  * heights, and the cells without a tile lie under the land.
  */
 export function buildFarFloor( near: readonly [ number, number ][], grid: FarGrid ): FarFloor {

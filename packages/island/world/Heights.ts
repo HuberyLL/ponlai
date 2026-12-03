@@ -1,7 +1,7 @@
-// The island's height map: the land's top and the sea floor, from the distance to the coast.
+// The island's height map on the land: its top, from the distance to the coast.
 //
-// The island's height map: the land's top and the sea floor as one function of the distance to
-// the coast and the nearest coast's kind (CoastField.ts), in metres above the sea.
+// The island's height map on the land: the land's top as one function of the distance to the coast
+// and the nearest coast's kind (CoastField.ts), in metres above the sea.
 //
 // The land is a plateau PLATEAU m above the sea with a very gentle swell (GROUND: under a house's
 // 8 m footprint it rises and falls by at most about 10 cm, which Playability.ts measures); it rises
@@ -12,17 +12,13 @@
 // - a grass bank: the plateau eases down to the bank's lip, an earth step of the bank's height,
 //   a rubble apron under it down to the water; along the shore the step's face is open in patches
 //   a few metres long (`bankExposed`), and between them the turf has slumped over a lower step;
-// - a sea cliff: the land rises toward the cliff's top over the last CLIFF_RISE m; the cliff's face
+// - a sea cliff: the plateau runs to the edge at its own level, so the island's top stays flat up
+//   to the cliff's shoulder (CLIFF_BAND); the cliff's face
 //   and its foot are the cliff wall's (Cliff.ts), which the island's SDF lays over this map, and
 //   the map's own value under the wall is the cliff's foot (a wave-cut platform just above the sea,
-//   `seaFloor`).
-// Off the coast the sea floor: a nearshore curve (a beach's an equilibrium beach profile compressed
-// in distance, `beachNear`; a bank's and a cliff's a concave parabola), down to a terrace (a reef
-// flat) TERRACE m deep, which runs out to a distance that varies along the coast; an outer slope
-// down to SLOPE_DEPTH m, cut into spurs and grooves (`outerSpurs`); then the deep sea, DEEP m by
-// about DEEP_REACH m from the coast. The kinds set the nearshore curve's length (a beach shoals
-// gently, a cliff drops off), the rest varies with slow noises of the point alone, so the floor far
-// out does not depend on which coast is nearest.
+//   FOOT, Seabed.ts).
+// Off the coast the sea floor (Seabed.ts `seaFloor`), which the island's solid draws above the
+// shallows' ceiling (`shelfCeiling`) and the floor's tiles below it (Bathymetry.ts).
 // Beside the heights, the map gives what the ground is along the coast, for the soil and the ground
 // cover: the share of a beach's sand and of a bank's ground (`sandShare`, `bankShare`), where a
 // beach's dune grass grows (`duneGrass`), where a bank's turf ends (`bankBare`) and the share of its
@@ -30,7 +26,7 @@
 // Every value is exact arithmetic of the point, its distance and the coast field's sample, so a
 // chunk and the main thread get the same bits from the same inputs.
 
-import { fbm2, noise3, smoothstep } from '../../render/data.ts';
+import { noise3, smoothstep } from '../../render/data.ts';
 import type { CoastSample } from './CoastField.ts';
 
 /** The plateau's level above the sea (m). */
@@ -38,10 +34,12 @@ export const PLATEAU = 2;
 // The plateau's swell: a noise of wavelength `scale` (m) and amplitude `height` (m), with a finer
 // one over it.
 export const GROUND = { height: 0.1, scale: 70, fine: 0.015, fineScale: 11 };
-/** The highest the land's top reaches (m): the tallest cliff top and its swell. */
-export const LAND_PEAK = 4.3;
-// the land's rise toward a cliff's top, over this many metres inland from the coast
-const CLIFF_RISE = 8;
+// the dune ridge over the plateau (m)
+const DUNE = 0.3, DUNE_BACK = 3;
+/** The highest the land's top reaches (m): a beach's dune ridge on the plateau's swell. */
+export const LAND_PEAK = PLATEAU + GROUND.height + GROUND.fine + DUNE + 0.1;
+// a cliff's band (m): the wall's shoulder, which rolls the plateau over into the face within it
+const CLIFF_BAND = 2;
 /** A grass bank's lip above the sea (m): the top of its earth step. */
 export const BANK_LIP = 0.85;
 // how far inland the plateau eases down to a bank's lip (m)
@@ -53,27 +51,20 @@ const BANK_STEP = [ 1.2, 1.6 ] as const;
 const BANK_SLUMP = 0.35, BANK_OPEN = [ 0.06, 0.26 ] as const;
 /** A beach's berm, its top at the face and at its back (m). */
 export const BERM = [ 0.9, 1.1 ] as const;
-// the dune ridge over the plateau (m)
-const DUNE = 0.3, DUNE_BACK = 3;
 // a beach's face: its share of the beach's width, and the fillet into the berm (a share of the width
 // either side of the face's top)
 const BEACH_FACE = { share: 0.5, fillet: 0.12 } as const;
 /** The cliff's foot: a platform this high above the sea (m). */
 export const FOOT = 0.2;
-// the platform's width (m)
-const FOOT_WIDTH = [ 2, 6 ] as const;
-// the sea floor: the terrace's depth, where it ends, the outer slope's foot (m)
-const TERRACE = [ 3, 10 ] as const, TERRACE_END = [ 35, 70 ] as const, SLOPE_DEPTH = 40, SLOPE_RUN = 50;
-/** The sea floor's highest level drawn as floor (m): the island's solid draws the floor above it
- * (the shallows), the floor's tiles what lies below (Bathymetry.ts). Stone crowns keep their own,
- * lower budget (-1.30 m, Stones.ts), so nothing ever reaches the surface. */
+/** The shallows' ceiling near the coast (m): the island's solid draws the floor above it (the
+ * shallows), the floor's tiles what lies below (Bathymetry.ts). Stone crowns keep their own, lower
+ * budget (-1.30 m, Stones.ts), so nothing ever reaches the surface. */
 export const SHELF_CEILING = - 1.6;
-/** The deep sea's depth (m) and the distance from the coast by which the floor reaches it. */
-export const DEEP = 50, DEEP_REACH = 135;
-// the outer slope's spurs: their spacing along the coast and height (m), `outerSpurs`
-const SPURS = { spacing: 26, height: 4 } as const;
-// the nearshore curve's length (m) by kind
-const SHORE = { beach: 38, bank: 22, cliff: 12 } as const;
+/** The distances from the coast (m) over which the shallows' ceiling rises from SHELF_CEILING to
+ * the sea's level (`shelfCeiling`): the island's solid ends by SHALLOWS[ 1 ] m out whatever the
+ * floor's shape, and the floor's tiles draw the rest, a reef flat or a beach's sand shallows that
+ * stay a metre or less deep for tens of metres. */
+export const SHALLOWS = [ 8, 16 ] as const;
 
 /** The plateau's level at ( x, z ) (m). */
 export function plateau( x: number, z: number ): number {
@@ -127,7 +118,7 @@ function bankTop( u: number, b: number, p: number ): number {
 export function bandWidth( c: CoastSample ): number {
 
 	const e = 1e-3;
-	return Math.max( c.cliff > e ? CLIFF_RISE : 0, c.beach > e ? c.beachWidth + 1.5 + DUNE_BACK : 0, c.bank > e ? BANK_EASE : 0 );
+	return Math.max( c.cliff > e ? CLIFF_BAND : 0, c.beach > e ? c.beachWidth + 1.5 + DUNE_BACK : 0, c.bank > e ? BANK_EASE : 0 );
 
 }
 
@@ -136,7 +127,7 @@ export function landTop( u: number, c: CoastSample, x: number, z: number ): numb
 
 	const p = plateau( x, z );
 	let h = 0;
-	if ( c.cliff > 0 ) h += c.cliff * ramp( 2, CLIFF_RISE, c.cliffTop, p, u );
+	if ( c.cliff > 0 ) h += c.cliff * p;
 	if ( c.beach > 0 ) h += c.beach * beachTop( u, c.beachWidth, p );
 	if ( c.bank > 0 ) h += c.bank * bankTop( u, c.bankHeight * ( BANK_SLUMP + ( 1 - BANK_SLUMP ) * bankExposed( x, z ) ), p );
 	return h;
@@ -213,99 +204,13 @@ export function bankOpen( d: number, c: CoastSample, x: number, z: number ): num
 
 }
 
-/** The cliff's foot platform's width at ( x, z ) (m). */
-const footWidth = ( x: number, z: number ) => FOOT_WIDTH[ 0 ] + ( FOOT_WIDTH[ 1 ] - FOOT_WIDTH[ 0 ] ) * smoothstep( - 0.4, 0.4, noise3( x / 23 + 5.1, 8.8, z / 23 - 2.6 ) );
+/** The shallows' ceiling at signed distance d from the coast (m): SHELF_CEILING out to
+ * SHALLOWS[ 0 ], rising to the sea's level by SHALLOWS[ 1 ] (beyond it the floor lies lower
+ * everywhere: Seabed.ts keeps it under the sea past the cliff's foot). The island's solid is the
+ * height map above it (WorldShapes.ts `makeIslandSDF`), the floor's tiles fold back under the
+ * island over it (Bathymetry.ts `seabedFloor`). */
+export function shelfCeiling( d: number ): number {
 
-/** The sea floor s >= 0 m out from the coast at ( x, z ) (m, negative below the sea). */
-export function seaFloor( s: number, c: CoastSample, x: number, z: number ): number {
-
-	const { terrace, end } = terraceAt( x, z );
-	// the nearshore curve, by kind: from the waterline (a cliff's from its foot platform) down to the terrace
-	let near = 0;
-	const curve = ( v: number ) => v >= 1 ? 1 : 1 - ( 1 - v ) * ( 1 - v );
-	if ( c.beach > 0 ) near -= c.beach * beachNear( s, terrace );
-	if ( c.bank > 0 ) near -= c.bank * terrace * curve( s / SHORE.bank );
-	if ( c.cliff > 0 ) {
-
-		const p = footWidth( x, z );
-		near += c.cliff * ( s < p ? FOOT : FOOT - ( FOOT + terrace ) * curve( ( s - p ) / SHORE.cliff ) );
-
-	}
-	// the terrace's gentle fall, the outer slope, the deep sea
-	let h = near - 2 * smoothstep( 15, end, s );
-	h -= ( SLOPE_DEPTH - terrace - 2 ) * smoothstep( end, end + SLOPE_RUN, s );
-	h -= ( DEEP - SLOPE_DEPTH ) * smoothstep( end + SLOPE_RUN, DEEP_REACH, s );
-	// the floor's undulation, growing with the depth (none at the shore)
-	const depth = - h;
-	h += Math.min( 3, 0.08 * depth ) * smoothstep( 1.5, 6, depth ) * fbm2( x / 17 + 2.2, z / 17 - 6.4, 3 );
-	return h;
-
-}
-
-// A beach's nearshore: Dean's equilibrium profile, depth = A x^(2/3) at x m out (R. G. Dean,
-// "Equilibrium beach profiles: characteristics and applications", Journal of Coastal Research
-// 7(1), 1991), out to DEAN.reach, then a cubic that keeps its slope there and levels onto the
-// terrace by SHORE.beach. A fine sand's A is about 0.1 m^(1/3); ours is 0.3, the same curve 4.7
-// times shorter, so the shallows (above SHELF_CEILING) end about 12 m out, as the world's chunks
-// need (Chunks.ts ISLAND_NEAR), and a sea's significant wave breaks some 12 m out
-// (render's ocean/Surf.ts `breaking`).
-const DEAN = { A: 0.3, reach: 16 } as const;
-function beachNear( s: number, terrace: number ): number {
-
-	if ( s >= SHORE.beach ) return terrace;
-	const r = DEAN.reach;
-	if ( s <= r ) {
-
-		const c = cbrt( s );
-		return DEAN.A * c * c;
-
-	}
-	const c = cbrt( r ), h = DEAN.A * c * c, slope = 2 / 3 * DEAN.A / c;
-	const L = SHORE.beach - r, t = ( s - r ) / L, t2 = t * t, t3 = t2 * t;
-	return ( 2 * t3 - 3 * t2 + 1 ) * h + ( t3 - 2 * t2 + t ) * slope * L + ( 3 * t2 - 2 * t3 ) * terrace;
-
-}
-
-// The cube root of v >= 0 by Newton's method, from above, in a fixed count of steps: arithmetic and
-// a square root alone, so every thread gets the same bits.
-function cbrt( v: number ): number {
-
-	if ( v <= 0 ) return 0;
-	let y = v < 1 ? 1 : Math.sqrt( v );
-	for ( let i = 0; i < 16; i ++ ) y = ( 2 * y + v / ( y * y ) ) / 3;
-	return y;
-
-}
-
-// the terrace's depth and where it ends (m) at ( x, z )
-function terraceAt( x: number, z: number ): { terrace: number; end: number } {
-
-	const n = 0.5 + 0.8 * fbm2( x / 120 - 11.3, z / 120 + 7.9, 2 );
-	const t = Math.min( 1, Math.max( 0, n ) );
-	return { terrace: TERRACE[ 0 ] + t * ( TERRACE[ 1 ] - TERRACE[ 0 ] ), end: TERRACE_END[ 0 ] + ( 1 - t ) * ( TERRACE_END[ 1 ] - TERRACE_END[ 0 ] ) };
-
-}
-
-/** The outer slope's spurs and grooves at ( x, z ), s >= 0 m out from the coast, whose nearest coast
- * point is ( ax, az ) (m to add to `seaFloor`): ridges running down the slope, as on a reef front,
- * where the floor's runoff and the swell's backwash cut grooves between buttresses. Their height
- * comes from a ridged noise of the coast point alone, so a ridge keeps its line down the whole slope;
- * SPURS gives their spacing along the coast and their height (m), and they fade in over the slope's
- * top and out at its foot. */
-export function outerSpurs( s: number, x: number, z: number, ax: number, az: number ): number {
-
-	const { end } = terraceAt( x, z );
-	const on = smoothstep( end - 4, end + 10, s ) * ( 1 - smoothstep( end + SLOPE_RUN - 20, end + SLOPE_RUN + 5, s ) );
-	if ( on <= 0 ) return 0;
-	const n = noise3( ax / SPURS.spacing + 4.1, 9.3, az / SPURS.spacing - 2.7 ) + 0.35 * noise3( ax / ( SPURS.spacing * 0.43 ) - 6.6, 1.2, az / ( SPURS.spacing * 0.43 ) + 3.9 );
-	const ridge = 1 - Math.min( 1, Math.abs( n ) * 1.6 );
-	return SPURS.height * on * ( ridge * ridge - 0.35 );
-
-}
-
-/** The height map at ( x, z ) from the signed distance d to the coast (negative inland). */
-export function heightAt( d: number, c: CoastSample, x: number, z: number ): number {
-
-	return d <= 0 ? landTop( - d, c, x, z ) : seaFloor( d, c, x, z );
+	return SHELF_CEILING * ( 1 - smoothstep( SHALLOWS[ 0 ], SHALLOWS[ 1 ], d ) );
 
 }
