@@ -1071,14 +1071,16 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 /** The blades' albedo (linear) in two columns, `a` and `b`, a clump taking one (CLUMP.column):
  * each a set of key colours along the blade's length at the root, the middle and the tip, nearly
  * flat (the middle a shade darker; the root's darkness is the occlusion's, AO, not the colour's,
- * so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a` a deep olive
- * green of value about 0.08, its red 0.65 of its green at the root to 0.8 at the tip and its blue
- * about an eighth, so the sunlit meadow stays green and never goes grey or blue in the distance;
+ * so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a` a deep green
+ * of value about 0.08, its red 0.52 of its green at the root to 0.64 at the tip (about 0.57 over
+ * the blade, as a real sunlit grass's) and its blue about an eighth, so the sunlit meadow stays
+ * green and never goes grey or blue in the distance. The green is the albedo's own: the display's
+ * white balance does not cool a yellower albedo back to green (look/Display.ts `whiteBalance`);
  * column `b` the same a little warmer (red 6 % up, blue 10 % down), so the clumps differ only
  * slightly. No shade across the blade: a blade about a centimetre wide is under a render pixel
  * in the game's views. (The colour along the blade's length, chosen per clump between two
  * columns, the clumps' colours kept close: Wohllaib 15:06-15:40.) */
-const COLUMN_A = { root: [ 0.0619, 0.0952, 0.0114 ], middle: [ 0.0572, 0.0842, 0.0101 ], tip: [ 0.0754, 0.0943, 0.0094 ] };
+const COLUMN_A = { root: [ 0.04952, 0.0952, 0.0114 ], middle: [ 0.04576, 0.0842, 0.0101 ], tip: [ 0.06032, 0.0943, 0.0094 ] };
 const COLUMN_B = { red: 1.06, blue: 0.9 };
 const warmer = ( c: number[] ) => [ c[ 0 ] * COLUMN_B.red, c[ 1 ], c[ 2 ] * COLUMN_B.blue ];
 const PARTS = [ 'root', 'middle', 'tip' ] as const;
