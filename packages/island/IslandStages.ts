@@ -184,12 +184,9 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	island.orbitMaxPolar = controls.maxPolarAngle;
 	const orbitMinDistance = controls.minDistance;
 	island.orbitMinDistance = orbitMinDistance;
-	// The island view starts where it frames the land alone (without its ring of shallows) from its own
-	// heading, looking 45 degrees down (`polar` 45, kept at every zoom): the whole island in view with
-	// a margin of sea, the ground read as a plan to lay a town on while walls and the cliff's depth
-	// still show (IslandFraming.ts `startDistance`).
-	// Framing the shallows too, or the land from every heading, stood half as far again and left the
-	// island small in the frame; a fixed 45 m held the first island of 400 m^2 but not one of 1000.
+	// The island view starts at the distance the game is played at, over the land's centre, looking 45
+	// degrees down (`polar` 45, kept at every zoom): the ground read as a plan to lay a town on while
+	// walls, the cliff's depth and the islanders still show (IslandFraming.ts `startDistance`).
 	island.freeControls = new FreeCameraControls( camera, renderer.domElement );
 
 }

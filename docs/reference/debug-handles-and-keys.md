@@ -52,11 +52,10 @@ those below.
 ## The island camera
 
 The island camera starts at the island view's pose. The land's centre is in the middle of the frame,
-and the camera is as far out as it needs to be to frame the land alone, from that heading, with a
-margin of sea. It looks 45 degrees down (`polar` 45) from the `az` heading, and keeps that pitch
-at every zoom and turn: the island view never tilts. When the land is framed nearer with its ring
-of shallows, that framing is kept (`packages/island/camera/IslandFraming.ts`). While the camera
-still holds that pose, it follows the pose when the window's shape changes.
+and the camera stands at the distance the game is played at. It looks 45 degrees down (`polar` 45)
+from the `az` heading, and keeps that pitch at every zoom and turn: the island view never tilts
+(`packages/island/camera/IslandFraming.ts`). While the camera still holds that pose, it follows
+the pose when the window's shape changes.
 
 The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
 
@@ -64,10 +63,10 @@ The manual controls move it (`packages/island/camera/IslandCameraControls.ts`):
   view about the centre of the screen. In the review views it tilts too. A plain left drag does
   not move the camera: the left button is the game's.
 - The wheel zooms in toward the pointer, to 35 m (`ISLAND_NEAREST`), and out toward the land's
-  centre, to where the whole land just fits the frame from the view's heading, without its
-  shallows (`farthestDistance`). The farthest zoom is always the island view's own framing. The
-  view starts there, or nearer for a large land, at most 110 m away (`START_FARTHEST`; all three
-  in `packages/island/camera/IslandFraming.ts`). The field of view stays the same at every
+  centre, to where the whole land and its bamboo fit the frame from every heading, without its
+  shallows (`farthestDistance`). The view starts at 70 m (`PLAY_DISTANCE`), the distance the game
+  is played at, or at the farthest zoom if a small land has that nearer (all three in
+  `packages/island/camera/IslandFraming.ts`). The field of view stays the same at every
   distance. The review views zoom in to 22 m.
 - On a trackpad, a two-finger swipe pans, a pinch zooms, and a swipe with Option held turns.
 - W, A, S, D or the arrow keys pan, Q and E turn (Q carries the camera left round the centre of

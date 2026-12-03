@@ -25,10 +25,13 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   samples, wins). Fitting the frustum's sides to the set alone left the island above the frame's
 //   centre: in perspective the near ring of shallows takes more of the frame than the far one.
 // - A margin of FRAME_MARGIN of the half frame stays free on every side.
-// - The hand's farthest zoom frames the land alone, without its shallows, from the view's own
-//   heading (`farthestDistance`, with START_MARGIN): the whole island and little sea. The view
-//   starts there, or nearer for a large land: at most START_FARTHEST away (`startDistance`). A turn
-//   keeps the distance, so from another heading a long island may reach past the frame's edge.
+// - The hand's farthest zoom frames the land alone, without its shallows, with what stands on it
+//   (CANOPY), from every heading (`farthestDistance`): the whole island at whatever turn, with a
+//   narrow margin of sea. The canopy is framed as a raised hull, not as a wider margin, so it
+//   costs distance only on the frame's sides it reaches.
+// - The view starts at PLAY_DISTANCE, the distance the game is played at, or at the farthest zoom
+//   where that is nearer (`startDistance`): it is set by how large an islander stands in the frame,
+//   not by the land's size.
 // - The only input is a turn about the pivot and a zoom (`IslandTurn`): Q / E held, or a right or
 //   middle drag across the canvas, turn at a constant distance; the wheel (or a pinch) zooms in from
 //   that distance, the farthest, to the one that frames the land alone without its shallows from
@@ -40,18 +43,16 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 
 /** The share of the half frame kept free round the framed island. */
 export const FRAME_MARGIN = 0.04;
-/** The share of the half frame kept free round the land at the view's start (`startDistance`):
- * wider, as what stands on the land (the bamboo, some 13 m tall) reaches past its outline. */
-export const START_MARGIN = 0.16;
+/** The height of what stands on the land above the meadow (m): the bamboo, some 13 m tall. */
+export const CANOPY = 13;
 /** The hand's nearest zoom on the island view (m). At the island view's tilt the camera stands
- * some 25 m up, clear of the bamboo's crowns (some 13 m tall), and an islander (about 1.65 m) is
- * some 6 % of the frame's height at the widened near fov of 42 degrees. The review views keep
- * their own 22 m. */
+ * some 25 m up, clear of the bamboo's crowns, and an islander (about 1.65 m) is some 10 % of the
+ * frame's height at the fov of 27 degrees. The review views keep their own 22 m. */
 export const ISLAND_NEAREST = 35;
-/** The farthest the island view starts (m), whatever the land's size: an islander (about 1.65 m)
- * still stands some 3 % of the frame's height there, at the far fov of 27 degrees. A larger land
- * starts on its centre at this distance; the wheel zooms out to the whole of it. */
-export const START_FARTHEST = 110;
+/** The distance the island view starts at and the game is played at (m), whatever the land's size:
+ * an islander (about 1.65 m) is some 5 % of the frame's height at the fov of 27 degrees, and the
+ * frame holds a camp and the ground round it, some 60 m across at 16:9. */
+export const PLAY_DISTANCE = 70;
 
 const CELL = LAND.cell, X0 = - LAND.half;
 
@@ -133,24 +134,24 @@ function landCentre( outline: readonly number[], out: THREE.Vector3 ): THREE.Vec
 // Sets the view's axes (`_f` forward, `_r` right, `_u` up, as `lookAt` makes them for an offset
 // along ( polar, azimuth )) and returns how far back from the pivot the camera must stand for
 // every framed point to fall inside the frame from this heading.
-function fitDistance( outline: readonly number[], pivot: THREE.Vector3, view: FramingView, azimuth: number, reach: number, margin = FRAME_MARGIN ): number {
+function fitDistance( outline: readonly number[], pivot: THREE.Vector3, view: FramingView, azimuth: number, reach: number, rise = 0 ): number {
 
 	const sp = Math.sin( view.polar ), cp = Math.cos( view.polar ), sa = Math.sin( azimuth ), ca = Math.cos( azimuth );
 	_f.set( - sp * sa, - cp, - sp * ca );
 	_r.set( ca, 0, - sa );
 	_u.crossVectors( _r, _f );
-	// the framed set's greatest extent along w: the hull at the meadow's height, the hull grown by
-	// `reach` at sea level
+	// the framed set's greatest extent along w: the hull at the meadow's height raised by `rise`, the
+	// hull grown by `reach` at sea level
 	const support = ( w: THREE.Vector3 ) => {
 
 		let m = - Infinity;
 		for ( let k = 0; k < outline.length; k += 2 ) m = Math.max( m, w.x * outline[ k ] + w.z * outline[ k + 1 ] );
-		return m + Math.max( w.y * ISLAND_TOP, reach * Math.hypot( w.x, w.z ) );
+		return m + Math.max( w.y * ( ISLAND_TOP + rise ), reach * Math.hypot( w.x, w.z ) );
 
 	};
 	// c = pivot - s f. A side's plane through the camera, ( ±axis - t f ) · ( q - c ) <= 0 for every
 	// framed q, holds once s >= ( support - w · pivot ) / t, as w · f = -t.
-	const tan = Math.tan( THREE.MathUtils.degToRad( view.fov ) / 2 ) * ( 1 - margin );
+	const tan = Math.tan( THREE.MathUtils.degToRad( view.fov ) / 2 ) * ( 1 - FRAME_MARGIN );
 	const tH = tan * view.aspect, tV = tan;
 	const back = ( w: THREE.Vector3, t: number ) => ( support( w ) - w.dot( pivot ) ) / t;
 	return Math.max(
@@ -160,23 +161,23 @@ function fitDistance( outline: readonly number[], pivot: THREE.Vector3, view: Fr
 
 }
 
-// The distance that frames the hull grown by `reach` from every heading (sampled), and from the
-// view's own heading.
-function fitAllHeadings( outline: readonly number[], pivot: THREE.Vector3, view: FramingView, reach: number, margin = FRAME_MARGIN ): number {
+// The distance that frames the hull grown by `reach` (or raised by `rise`) from every heading
+// (sampled), and from the view's own heading.
+function fitAllHeadings( outline: readonly number[], pivot: THREE.Vector3, view: FramingView, reach: number, rise = 0 ): number {
 
 	let byView = distances.get( outline );
 	if ( ! byView ) distances.set( outline, byView = new Map() );
-	const key = `${ view.polar },${ view.fov },${ view.aspect },${ reach },${ margin }`;
+	const key = `${ view.polar },${ view.fov },${ view.aspect },${ reach },${ rise }`;
 	let s = byView.get( key );
 	if ( s === undefined ) {
 
 		s = 0;
-		for ( let k = 0; k < HEADINGS; k ++ ) s = Math.max( s, fitDistance( outline, _pivot.copy( pivot ), view, k * 2 * Math.PI / HEADINGS, reach, margin ) );
+		for ( let k = 0; k < HEADINGS; k ++ ) s = Math.max( s, fitDistance( outline, _pivot.copy( pivot ), view, k * 2 * Math.PI / HEADINGS, reach, rise ) );
 		byView.set( key, s );
 
 	}
 	// (the heading's own fit too, so it never falls outside the frame between two sampled headings)
-	return Math.max( s, fitDistance( outline, pivot, view, view.azimuth, reach, margin ) );
+	return Math.max( s, fitDistance( outline, pivot, view, view.azimuth, reach, rise ) );
 
 }
 
@@ -195,22 +196,19 @@ export function frameIsland( outline: readonly number[], view: FramingView, posi
 }
 
 /** How far back from the land's centre the island view starts (app/CameraViews.ts `placeOrbit`):
- * where it frames the land alone (without its ring of shallows) from `view`'s own heading, and
- * never farther than START_FARTHEST. A turn keeps that distance, so from another heading a long
- * island may reach past the frame's edge. */
+ * PLAY_DISTANCE, or the farthest zoom where a small land has that nearer. */
 export function startDistance( outline: readonly number[], view: FramingView ): number {
 
-	return Math.min( fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN ), START_FARTHEST );
+	return Math.min( PLAY_DISTANCE, farthestDistance( outline, view ) );
 
 }
 
 /** How far back from the land's centre the island view's farthest zoom stands (app/CameraViews.ts
- * `placeOrbit`): where it frames the land alone, with what stands on it (START_MARGIN), from `view`'s
- * own heading, so the island just fills the frame; from another heading a long island may reach
- * past the frame's edge. */
+ * `placeOrbit`): where it frames the land alone with what stands on it (CANOPY), from every
+ * heading, so a turn never takes part of the island out of the frame. */
 export function farthestDistance( outline: readonly number[], view: FramingView ): number {
 
-	return fitDistance( outline, landCentre( outline, _pivot ), view, view.azimuth, 0, START_MARGIN );
+	return fitAllHeadings( outline, landCentre( outline, new THREE.Vector3() ), view, 0, CANOPY );
 
 }
 
