@@ -81,7 +81,8 @@ function tube( M: MeshData, pts: readonly Pt[], sides: number, part: number, dat
 }
 
 /** A ray: a stingray's rhombic disc that undulates, or an eagle ray's (`eagle`) pointed, swept
- * wings that flap, its head standing out and its tail some three times its disc. */
+ * wings that flap, its head standing out and its whip tail some two and a half times its disc's
+ * length. */
 export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	const M = new MeshData();
@@ -154,8 +155,8 @@ export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGe
 		tube( M, [ [ ex, thick * 0.7, ez + 0.012, 0.004 ], [ ex, thick * 0.85, ez, 0.013 ], [ ex, thick * 0.9, ez - 0.012, 0.004 ] ], 6, PART.EYE, () => [ 0, 0 ] );
 
 	}
-	// the whip tail
-	const tl = eagle ? 1.0 : 0.62, tz0 = cz - ( eagle ? 0.19 : 0.4 ), nT = detail ? 4 : 10;
+	// the whip tail (an eagle ray's some two and a half times its disc's length)
+	const tl = eagle ? 1.15 : 0.62, tz0 = cz - ( eagle ? 0.19 : 0.4 ), nT = detail ? 4 : 10;
 	const tp: Pt[] = [];
 	for ( let i = 0; i <= nT; i ++ ) {
 

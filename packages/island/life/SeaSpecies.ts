@@ -11,9 +11,9 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 //
 // The bodies and skins of the sea's creatures: real species of a warm coast that a warm current
 // reaches (as the Kuroshio reaches Taiwan, the Ryukyu Islands and southern Japan), round the
-// fringing reef the island's floor is (Seabed.ts: the reef flat and its moat's seagrass, the reef
-// front, the slopes' sand and patch reefs, the open sea deeper). Docs:
-// docs/design/life-and-islanders.md, The sea's life.
+// fringing reef the island's floor is (Seabed.ts: the reef flat with its moat, sand pools and
+// tropical seagrass on white coral sand, the crest, the reef front, the slopes' sand and patch
+// reefs, the open sea deeper). Docs: docs/design/life-and-islanders.md, The sea's life.
 //
 // The anatomy tables are in the fish's frame (FishGeometry.ts: the total length 1), their profiles
 // from tidewater's FishSpecies (4811ba4) where it has the family (the mullet, a jack, a clupeid's
@@ -142,6 +142,37 @@ export const WHALE_SHARK_SKIN: FishSkin = {
 	pattern: { kind: 'chequer', color: 0xc9d0cc },
 };
 
+// ------------------------------------------------------------------ the blacktip reef shark
+
+/** Carcharhinus melanopterus, the blacktip reef shark: 1 to 1.5 m (to some 1.8), a fusiform requiem
+ * shark, its depth some a seventh of its length and its head a little flattened, the snout short
+ * and broadly rounded; the first dorsal fin large and falcate, its origin over the pectorals' free
+ * rear tips, some a tenth of the length tall, the second dorsal and the anal small and far back;
+ * the pectorals long and falcate; the tail heterocercal, its upper lobe some a quarter of the
+ * length, its lower lobe under half the upper's. Pale greyish brown above, white below; every fin
+ * tipped black, the first dorsal's and the lower caudal lobe's boldest. Patrols the reef flat and
+ * the sandy shallows, its dorsal fin out of the water where it is shallowest. */
+export const BLACKTIP: Anatomy = {
+	body: 0.74, sec: 2.1,
+	top: [ [ 0, 0.006 ], [ 0.03, 0.025 ], [ 0.08, 0.045 ], [ 0.16, 0.064 ], [ 0.28, 0.078 ], [ 0.4, 0.08 ], [ 0.52, 0.072 ], [ 0.66, 0.052 ], [ 0.8, 0.034 ], [ 0.92, 0.024 ], [ 1, 0.02 ] ],
+	bot: [ [ 0, 0.006 ], [ 0.03, 0.02 ], [ 0.08, 0.038 ], [ 0.16, 0.056 ], [ 0.28, 0.068 ], [ 0.4, 0.07 ], [ 0.52, 0.062 ], [ 0.66, 0.045 ], [ 0.8, 0.028 ], [ 0.92, 0.02 ], [ 1, 0.018 ] ],
+	wid: [ [ 0, 0.006 ], [ 0.03, 0.03 ], [ 0.08, 0.05 ], [ 0.16, 0.064 ], [ 0.28, 0.07 ], [ 0.4, 0.068 ], [ 0.52, 0.058 ], [ 0.66, 0.04 ], [ 0.8, 0.026 ], [ 0.92, 0.018 ], [ 1, 0.014 ] ],
+	dorsal: [
+		{ from: 0.4, to: 0.55, rays: 7, h: [ [ 0, 0.115 ], [ 0.35, 0.07 ], [ 0.7, 0.025 ], [ 1, 0.012 ] ], rake: [ 0.55, 1.2 ], notch: 0 },
+		{ from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.032 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0 },
+	],
+	anal: [ { from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.03 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0 } ],
+	pectoral: { u: 0.3, y: - 0.04, rays: 6, lead: 1.15, last: 0.5, len: 0.15, tail: 0.35, dihedral: - 0.2 },
+	pelvic: { u: 0.6, y: - 0.06, rays: 3, lead: 0.9, last: 0.4, len: 0.05, tail: 0.6, dihedral: - 0.15 },
+	caudal: { len: 0.27, span: 0.17, fork: 0.4, lower: 0.45, rays: 11 },
+};
+export const BLACKTIP_SKIN: FishSkin = {
+	back: 0x6a6252, flank: 0x948c7c, belly: 0xe8e6de, fin: 0x645d4f, finEdge: 0x111213, iris: 0x6c6a52,
+	silver: 0, rough: 0.45,
+	eye: { u: 0.075, y: 0.02, r: 0.009 },
+	finTip: 0.58,
+};
+
 // ------------------------------------------------------------------ the reef's fish
 
 /** Chromis notata, the pearl-spot chromis: a small, deep, compressed damselfish, one long dorsal
@@ -186,30 +217,6 @@ export const BUTTERFLYFISH_SKIN: FishSkin = {
 	eye: { u: 0.11, y: 0.045, r: 0.025 },
 	pattern: { kind: 'stripes', color: 0x6a4c1e, count: 9 },
 	marks: [ { kind: 'bar', from: 0.085, to: 0.14, color: 0x16140f }, { kind: 'bar', from: 0.14, to: 0.17, color: 0xe6e0d0 } ],
-};
-
-/** Oplegnathus fasciatus, the barred knifejaw: a deep, compressed body, the teeth fused into a
- * parrot-like beak, a spiny dorsal fin running into the soft one; grey white under seven black bars,
- * the first through the eye. Alone or a few together, crushing urchins and shellfish off the
- * stones. */
-export const KNIFEJAW: Anatomy = {
-	body: 0.82, sec: 2.2,
-	top: [ [ 0, 0.012 ], [ 0.04, 0.05 ], [ 0.12, 0.12 ], [ 0.26, 0.18 ], [ 0.42, 0.19 ], [ 0.6, 0.165 ], [ 0.78, 0.1 ], [ 0.9, 0.065 ], [ 1, 0.058 ] ],
-	bot: [ [ 0, 0.012 ], [ 0.04, 0.045 ], [ 0.12, 0.1 ], [ 0.26, 0.155 ], [ 0.42, 0.17 ], [ 0.6, 0.145 ], [ 0.78, 0.09 ], [ 0.9, 0.06 ], [ 1, 0.052 ] ],
-	wid: [ [ 0, 0.012 ], [ 0.06, 0.04 ], [ 0.2, 0.062 ], [ 0.42, 0.06 ], [ 0.7, 0.04 ], [ 1, 0.018 ] ],
-	dorsal: [ { from: 0.28, to: 0.86, rays: 15, h: [ [ 0, 0.055 ], [ 0.2, 0.08 ], [ 0.55, 0.045 ], [ 0.75, 0.085 ], [ 1, 0.035 ] ], rake: [ 0.5, 1.0 ], notch: 0.03 } ],
-	anal: [ { from: 0.62, to: 0.86, rays: 9, h: [ [ 0, 0.05 ], [ 0.5, 0.085 ], [ 1, 0.035 ] ], rake: [ 0.5, 1.0 ], notch: 0.015 } ],
-	pectoral: { u: 0.3, y: - 0.03, rays: 7, lead: 1.0, last: 0.35, len: 0.14, tail: 0.6, dihedral: 0 },
-	pelvic: { u: 0.34, y: - 0.14, rays: 4, lead: 0.9, last: 0.45, len: 0.1, tail: 0.5, dihedral: - 0.2 },
-	caudal: { len: 0.18, span: 0.17, fork: 0.85, lower: 1, rays: 13 },
-};
-const KNIFEJAW_BAR = 0x1e2022;
-export const KNIFEJAW_SKIN: FishSkin = {
-	back: 0x9a9e98, flank: 0xc4c6be, belly: 0xd6d6cc, fin: 0x5a5e5c, finEdge: 0x2a2c2c, iris: 0x2a2a24,
-	silver: 0.15, rough: 0.38,
-	eye: { u: 0.085, y: 0.05, r: 0.022 },
-	marks: [ [ 0.07, 0.115 ], [ 0.19, 0.25 ], [ 0.32, 0.38 ], [ 0.44, 0.5 ], [ 0.56, 0.61 ], [ 0.67, 0.71 ], [ 0.77, 0.81 ] ]
-		.map( ( [ from, to ] ) => ( { kind: 'bar' as const, from, to, color: KNIFEJAW_BAR } ) ),
 };
 
 // ------------------------------------------------------------------ the shallows' schools and grazers
@@ -309,28 +316,6 @@ export const PARROTFISH_SKIN: FishSkin = {
 	eye: { u: 0.1, y: 0.07, r: 0.018 },
 };
 
-/** Pagrus major, the red seabream: 40 to 60 cm, a deep, compressed sparid (its depth some 2.3 in
- * the standard length), the head's upper profile steep, one dorsal fin of 12 spines and 10 soft
- * rays, long, pointed pectoral fins reaching back to the anal fin, a forked tail edged black; rose
- * pink with a scatter of small blue spots, keeping near the bottom along the reef's edge. */
-export const SEABREAM: Anatomy = {
-	body: 0.8, sec: 2.2,
-	top: [ [ 0, 0.01 ], [ 0.04, 0.06 ], [ 0.1, 0.125 ], [ 0.2, 0.18 ], [ 0.32, 0.2 ], [ 0.46, 0.196 ], [ 0.62, 0.16 ], [ 0.78, 0.1 ], [ 0.9, 0.06 ], [ 1, 0.052 ] ],
-	bot: [ [ 0, 0.01 ], [ 0.04, 0.035 ], [ 0.1, 0.07 ], [ 0.2, 0.115 ], [ 0.34, 0.145 ], [ 0.48, 0.15 ], [ 0.62, 0.13 ], [ 0.78, 0.085 ], [ 0.9, 0.055 ], [ 1, 0.048 ] ],
-	wid: [ [ 0, 0.01 ], [ 0.06, 0.038 ], [ 0.2, 0.06 ], [ 0.42, 0.058 ], [ 0.7, 0.04 ], [ 1, 0.017 ] ],
-	dorsal: [ { from: 0.3, to: 0.86, rays: 15, h: [ [ 0, 0.06 ], [ 0.15, 0.085 ], [ 0.55, 0.05 ], [ 0.8, 0.055 ], [ 1, 0.03 ] ], rake: [ 0.5, 1.0 ], notch: 0.03 } ],
-	anal: [ { from: 0.66, to: 0.86, rays: 8, h: [ [ 0, 0.05 ], [ 0.4, 0.06 ], [ 1, 0.03 ] ], rake: [ 0.55, 1.0 ], notch: 0.015 } ],
-	pectoral: { u: 0.3, y: - 0.06, rays: 8, lead: 1.05, last: 0.3, len: 0.21, tail: 0.3, dihedral: - 0.05 },
-	pelvic: { u: 0.33, y: - 0.135, rays: 4, lead: 0.9, last: 0.45, len: 0.1, tail: 0.5, dihedral: - 0.2 },
-	caudal: { len: 0.2, span: 0.18, fork: 0.4, lower: 1, rays: 15 },
-};
-export const SEABREAM_SKIN: FishSkin = {
-	back: 0xb4706c, flank: 0xcc948c, belly: 0xe4d0c8, fin: 0xb47a78, finEdge: 0x4a3236, iris: 0xc89a60,
-	silver: 0.2, rough: 0.35,
-	eye: { u: 0.09, y: 0.065, r: 0.024 },
-	marks: [ { kind: 'spot', u: 0.3, y: 0.1, r: 0.01, color: 0x6c9ac8 }, { kind: 'spot', u: 0.45, y: 0.06, r: 0.01, color: 0x6c9ac8 }, { kind: 'spot', u: 0.55, y: 0.12, r: 0.01, color: 0x6c9ac8 } ],
-};
-
 /** Pterocaesio digramma, the double-lined fusilier: 20 to 30 cm, slender and fusiform (its depth
  * some 3.7 in the standard length), a small mouth, one low dorsal fin, a deeply forked tail; blue to
  * greenish above and white below, two thin yellow lines along the flank, the lower just under the
@@ -387,12 +372,18 @@ export const GOATFISH_SKIN: FishSkin = {
 	],
 };
 
-// ------------------------------------------------------------------ the rays and the turtle
+// ------------------------------------------------------------------ the rays and the green turtle
 
 /** Hemitrygon akajei, the red stingray: a brown back, its rim more orange, a pale belly. */
 export const STINGRAY_SKIN = { back: 0x7a5a3a, mottle: 0x5f4630, margin: 0xa06a3c, belly: 0xe2d6c8, rough: 0.55 };
-/** Aetobatus narutobiei: the Naruto eagle ray's plain dark brown back, its belly white. */
-export const EAGLE_RAY_SKIN = { back: 0x3d3a30, mottle: 0x34312a, margin: 0x2e2b24, belly: 0xe0e2de, rough: 0.4 };
+/** Aetobatus ocellatus, the ocellated eagle ray: its back dark olive grey, close set with small white
+ * spots some 2 to 3 cm across, many of them rings round a darker centre (ocelli), its belly white. */
+export const EAGLE_RAY_SKIN = {
+	back: 0x2c302e, mottle: 0x262a29, margin: 0x232625, belly: 0xe4e6e2, rough: 0.4,
+	// the spots: one in most cells of `cell` across (in the disc's width), `r` its radius, a ring
+	// round a dark centre of `ring` of it in some
+	spots: { color: 0xdcdcd2, cell: 0.06, r: 0.008, ring: 0.55 },
+};
 /** Chelonia mydas, the green turtle: an olive-brown carapace, each scute streaked dark brown and
  * ochre out from its growth centre, the seams between them pale; its skin dark scales edged pale, a
  * cream plastron. */

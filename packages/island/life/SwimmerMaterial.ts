@@ -252,6 +252,9 @@ export interface FishSkin {
 	// marks over the pattern: bars across the body and its fins between two places along the fish
 	// (fractions of the total length), and round spots at a place and height (as the eye's)
 	marks?: readonly FishMark[];
+	// fins tipped sharply in the edge's colour from this share of each ray out (a blacktip shark's);
+	// none: the fin darkens gradually toward its edge
+	finTip?: number;
 }
 
 /** A fish's mark: a bar across the body and fins, or a round spot on the body. */
@@ -334,7 +337,8 @@ export function fishSkin( skin: FishSkin ): Painter {
 		col = mix( col, c( 0x07090b ), float( 1 ).sub( smoothstep( 0.58, 0.68, eye ) ) );
 		// the fins: darker toward the edge, the rays a shade darker than the membrane between them
 		const ray = abs( fract( aData.w.add( 0.5 ) ).sub( 0.5 ) );
-		const fin = mix( finMark ?? c( skin.fin ), c( skin.finEdge ), smoothstep( 0.45, 1, aData.z ).mul( finMark ? 0.5 : 1 ) ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
+		const edge = skin.finTip === undefined ? smoothstep( 0.45, 1, aData.z ) : smoothstep( skin.finTip - 0.03, skin.finTip + 0.03, aData.z );
+		const fin = mix( finMark ?? c( skin.fin ), c( skin.finEdge ), edge.mul( finMark ? 0.5 : 1 ) ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
 		// the guanine's silver on the flank, none on the dark back (seen from above a fish shows the
 		// back's pigment, not a mirror of the bright water over it) and none on the fins
 		const silver = smoothstep( - 0.8, - 0.1, h ).mul( float( 1 ).sub( backShare ) ).mul( skin.silver );
@@ -388,14 +392,42 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 
 // ------------------------------------------------------------------ rays and the turtle
 
-/** A ray's skin: the back mottled (or plain), the belly pale. */
-export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number } ): Painter {
+/** A ray's skin: the back mottled (or plain), the belly pale; `spots`, pale spots over the back,
+ * one in most cells `cell` across (the model's units: the disc's width 1), of radius `r`, some of
+ * them rings round a dark centre `ring` of the radius across. */
+export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number; spots?: { color: number; cell: number; r: number; ring: number } } ): Painter {
 
 	return ( aData, part, p ) => {
 
 		const top = aData.w.greaterThan( 0 );
 		const mottle = vnoise( p.xz.mul( 34 ) ).mul( 0.35 ).add( vnoise( p.xz.mul( 9 ) ).mul( 0.3 ) ).add( 0.55 );
 		let dorsal: V3 = mix( c( o.back ), c( o.mottle ), smoothstep( 0.55, 0.9, mottle ) ).mul( mix( 0.85, 1.1, mottle ) );
+		const S = o.spots;
+		if ( S ) {
+
+			// a spot in most cells of a jittered grid, mirrored across the midline as a ray's are
+			// nearly; its edge at most a pixel soft (a third of its radius at the most, so a blurred
+			// spot does not spread over its cell), and where a spot is under some 4 pixels across,
+			// the spots' mean share of the cell instead (they would only shimmer)
+			const g = vec2( abs( p.x ), p.z ).div( S.cell );
+			const cell = floor( g ), f = fract( g ).sub( 0.5 );
+			const jit = vec2( hash21( cell ), hash21( cell.add( 7.3 ) ) ).sub( 0.5 ).mul( 0.5 );
+			const size = hash21( cell.add( 3.1 ) ).mul( 0.5 ).add( 0.75 );
+			const kept = step( 0.15, hash21( cell.add( 5.7 ) ) );
+			const ringed = step( 0.5, hash21( cell.add( 9.2 ) ) );
+			const d = length( f.sub( jit ) ).mul( S.cell ).div( size.mul( S.r ) );
+			const aa = fwidth( d ).clamp( 1e-4, 0.3 );
+			const disc = float( 1 ).sub( smoothstep( float( 1 ).sub( aa ), float( 1 ).add( aa ), d ) );
+			const core = float( 1 ).sub( smoothstep( float( S.ring ).sub( aa ), float( S.ring ).add( aa ), d ) ).mul( ringed );
+			const sharp = disc.sub( core ).max( 0 ).mul( kept );
+			const mean = ( 1 - 0.5 * S.ring * S.ring ) * Math.PI * S.r * S.r / ( S.cell * S.cell ) * 0.85;
+			// (a spot spans 2 r / cell of a cell: the pixels across it, that over the cells a pixel
+			// spans)
+			const across = float( 2 * S.r / S.cell ).div( max( fwidth( g.x ), fwidth( g.y ) ).max( 1e-4 ) );
+			const far = float( 1 ).sub( smoothstep( 3, 6, across ) );
+			dorsal = mix( dorsal, c( S.color ), mix( sharp, float( mean ), far ) );
+
+		}
 		dorsal = mix( dorsal, c( o.margin ), smoothstep( 0.75, 1.0, aData.z ).mul( 0.5 ) );
 		const col = select( top, dorsal, c( o.belly ) );
 		const eye = isPart( part, PART.EYE );

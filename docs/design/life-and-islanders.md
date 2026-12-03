@@ -86,11 +86,18 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 - Over the sand in the shallows, grey mullet (Mugil cephalus, 35 to 50 cm) in loose shoals.
 - Along the shelf's edge, small groups of greater amberjack (Seriola dumerili, about a metre),
   silver with a yellow band along the flank.
-- Over the seagrass, green turtles (Chelonia mydas), grazing slowly and rising to breathe every two
-  to four minutes: the young ao of the cast.
+- In the seagrass of the moat's pools and the sheltered bays, one or two green turtles (Chelonia
+  mydas, the carapace 0.8 to 1.1 m), swimming on a few strokes and stopping head down to crop the
+  grass, rising to breathe every two to four minutes: the young ao of the cast.
 - On the sand in the shallows, red stingrays (Hemitrygon akajei), their disc's margins undulating.
-- In a loose line over the shelf, Naruto eagle rays (Aetobatus narutobiei), plain dark brown,
-  flapping and gliding.
+- Over the sand of the channels, the grooves and the sand flats, a few ocellated eagle rays
+  (Aetobatus ocellatus, the disc 1.1 to 1.7 m across), alone or two together, a dark back close set
+  with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
+  the sand.
+- Over the reef flat, from the moat to the crest, and the sandy shallows, three or four blacktip
+  reef sharks (Carcharhinus melanopterus, 1 to 1.5 m), each patrolling alone, pale greyish brown
+  with every fin tipped black; where the water is under a metre deep, the dorsal fin's black tip
+  shows at the surface.
 - Off the shelf, a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) circling the island,
   each pair breaking the surface to breathe every 8 to 20 seconds.
 - Beyond the shelf's edge, one whale shark (Rhincodon typus, 7 to 8 m), pale spots and stripes over
@@ -99,11 +106,10 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   bells with four pale horseshoe gonads, pulsing slowly as they drift.
 - Round the reefs, the reef's fish: dense clouds of pearl-spotted chromis (Chromis notata),
   schools of Indo-Pacific sergeants (Abudefduf vaigiensis) higher in the water, pairs of golden
-  butterflyfish (Chaetodon auripes) close over the reef, a few barred knifejaw (Oplegnathus
-  fasciatus) and small groups of knobsnout parrotfish (Scarus ovifrons) grazing.
+  butterflyfish (Chaetodon auripes) close over the reef and small groups of knobsnout parrotfish
+  (Scarus ovifrons) grazing.
 - Over the meadows, schools of mottled spinefoot (Siganus fuscescens); along the reef's edge,
-  schools of hundreds of Japanese jack mackerel (Trachurus japonicus); near the bottom along the
-  shelf, small groups of red seabream (Pagrus major).
+  schools of hundreds of Japanese jack mackerel (Trachurus japonicus).
 - Off the reefs' edges in mid-water, schools of a hundred or more double-lined fusiliers
   (Pterocaesio digramma, 20 to 30 cm), blue-green above and white below, two thin yellow lines
   along each flank, picking plankton.
@@ -112,10 +118,10 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   stopping head down to probe the sand for crabs and shrimps.
 
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis, the sergeants,
-the butterflyfish, the knifejaw, the parrotfish and the fusiliers) go into the reef, from about
-sunset until some 20 minutes after it, and come out in the same window at dawn, as reef fish do;
-the spinefoot, the goatfish and the turtles settle on the floor for the night, and the sardines'
-and the jack mackerel's schools spread out.
+the butterflyfish, the parrotfish and the fusiliers) go into the reef, from about sunset until
+some 20 minutes after it, and come out in the same window at dawn, as reef fish do; the spinefoot,
+the goatfish and the turtles settle on the floor for the night, and the sardines' and the jack
+mackerel's schools spread out. The sharks patrol by night as by day.
 
 The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out on the fringing
 reef's own zones (`packages/island/world/Seabed.ts`, `seaZones`) and one model of the sea's ecology
@@ -181,8 +187,10 @@ edge, a ring of bare sand that the fish and urchins sheltering in it have grazed
 are the species' own in daylight close up; the water's absorption takes the reds out with depth, as
 it does in the sea.
 
-The larger swimmers and the schools cast their shadows on the floor: a stingray over the sand in
-the shallows lays a sharp oval under it, a body high over the floor only a faint wide one, as the
+The larger swimmers and the schools cast their shadows on the floor, which is how most of them read
+from the island view, the bodies themselves often lost in the water's reflections: a stingray over
+the sand in the shallows lays a sharp oval under it, a shark a moving dart over the reef flat, an
+eagle ray the wide spread of its wings, a body high over the floor only a faint wide one, as the
 water's forward scattering blurs it, and a school a soft partial shadow the share its fish cover
 (`packages/render/lighting/SwimmerShadows.ts`). The shadows drawn are those in view.
 
