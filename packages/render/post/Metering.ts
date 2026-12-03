@@ -6,6 +6,8 @@ import {
 import { exposureAdapt, exposureTarget } from './Exposure.ts';
 import { preExposure } from './PreExposure.ts';
 import { shared } from '../shared.ts';
+import { tuneUniform } from '../debug/Tune.ts';
+import { liftKeyWorld } from '../lighting/KeyLift.ts';
 import type { Atmosphere } from '../sky/Atmosphere.ts';
 import type { FrameGraph, ResourceHandle } from './graph/FrameGraph.ts';
 import type { PassBuilder } from './graph/GraphCompiler.ts';
@@ -14,13 +16,16 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type U = THREE.Node<'uint'>;
 type Uniform2 = THREE.UniformNode<'vec2', THREE.Vector2>;
+type FloatUniform = ReturnType<typeof tuneUniform>;
 
-// The metering histograms: the illuminance's and the luminance's, read by the exposure.
+// The exposure's meter, and the metering histograms the frame meter reads.
 //
-// The metering histograms: two histograms a frame, H_M of log2 of the metering illuminance
+// The exposure's meter: a one-texel pass that evaluates the exposure target (Exposure.ts) from
+// the white card's light (the incident meter) or from two histograms a frame (the frame meter), as
+// the look chooses (Exposure.ts): H_M of log2 of the metering illuminance
 // (`meterLight`, M = Y( E ) / pi: Pipeline.ts) and H_Y of log2 of the luminance of `hdr`, the
 // composite's output, before the bloom (the bloom reads this frame's exposure, so a histogram
-// after it would close a loop). The exposure's meter reads them.
+// after it would close a loop). The histograms are taken in either mode (probes read them).
 // - Bins: 128 over 32 stops, a quarter stop each, of log2 of the values as the targets store them,
 //   pre-exposed by 2^P (PreExposure.ts), from 2^-16 to 2^16: half float's own range, its largest
 //   value (65504, where the pre-exposed writers hold, the sun's disc among them) in the top bin and
@@ -104,7 +109,7 @@ export class Metering {
 	/** The exposure's keys (look/ExposureLook.ts `keysAt`, set once a frame), the GUI's offset
 	 * (stops), the adaptation's step (the scene clock's, seconds) and its time constants rising and falling
 	 * (seconds), and the reset (1: the state takes the target). */
-	readonly uniforms = { key: uniform( 0 ), highlight: uniform( 0 ), skyShare: uniform( 0 ), offset: uniform( 0 ), dt: uniform( 0 ), up: uniform( 0.05 ), down: uniform( 0.05 ), snap: uniform( 1 ) };
+	readonly uniforms: { key: FloatUniform; highlight: FloatUniform; skyShare: FloatUniform; offset: FloatUniform; dt: FloatUniform; up: FloatUniform; down: FloatUniform; snap: FloatUniform; incident: FloatUniform };
 	private readonly clearKernel: THREE.ComputeNode;
 	private meterQuad: THREE.QuadMesh | null = null;
 	private readonly histogramKernel: THREE.ComputeNode;
@@ -115,7 +120,13 @@ export class Metering {
 	 * matrix, the atmosphere and the open sky's gains the dome draws the sky with (Sky.ts
 	 * `gapGain`), for the sky's direction and shares (see the header). */
 	constructor( hdr: THREE.Texture, meterLight: THREE.Texture, surfaceDepth: THREE.Texture, size: Uniform2,
-		view: { projInv: THREE.Node<'mat4'>; cameraWorld: THREE.Node<'mat4'>; atmosphere: Atmosphere; gains: { sun: F; moon: F } } ) {
+		view: { projInv: THREE.Node<'mat4'>; cameraWorld: THREE.Node<'mat4'>; atmosphere: Atmosphere; gains: { sun: F; moon: F } },
+		meter: 'incident' | 'frame' ) {
+
+		this.uniforms = { key: uniform( 0 ), highlight: uniform( 0 ), skyShare: uniform( 0 ), offset: uniform( 0 ), dt: uniform( 0 ), up: uniform( 0.05 ), down: uniform( 0.05 ), snap: uniform( 1 ),
+			// (1: the incident meter, the white card's light; 0: the frame meter, from the histograms:
+			// Exposure.ts), the look's (ExposureLook.ts `meter`), tunable on debug pages
+			incident: tuneUniform( 'post.exposure.incident', meter === 'incident' ? 1 : 0, { min: 0, max: 1 } ) };
 
 		const count = 2 * METER_BINS;
 		this.buffer = new THREE.StorageBufferAttribute( new Uint32Array( count ), 1 );
@@ -219,7 +230,12 @@ export class Metering {
 			const one = float( METER_ONE );
 			// (the means as stored, back to scene units: P is the frame's, the histograms' too)
 			const mScene = m.x.sub( preExposure.log2Scale ), yScene = y.x.sub( preExposure.log2Scale );
-			const t = exposureTarget( mScene, select( m.y.greaterThanEqual( one ), float( 1 ), float( 0 ) ), yScene, select( y.y.greaterThanEqual( one ), float( 1 ), float( 0 ) ), sky, u.key, u.highlight, u.skyShare, u.offset ) as unknown as THREE.Node<'vec3'>;
+			// the white card laid level: the sky's upper hemisphere (without the low sun's lift, which
+			// only the water takes) and the key by the cosine level ground takes it by (KeyLift.ts), as the
+			// sea's metering reads it (ocean/Water.ts), with no cloud's shadow at a point
+			const cardKey = luminance( shared.sunColor ).mul( max( liftKeyWorld( shared.sunDir ).y, 0 ) ).mul( 1 / Math.PI );
+			const card = log2( max( luminance( shared.skyIrradianceSource.div( max( shared.skyLift, 1e-6 ) ) ).add( cardKey ), 1e-30 ) );
+			const t = exposureTarget( mScene, select( m.y.greaterThanEqual( one ), float( 1 ), float( 0 ) ), yScene, select( y.y.greaterThanEqual( one ), float( 1 ), float( 0 ) ), sky, u.key, u.highlight, u.skyShare, u.offset, card, u.incident ) as unknown as THREE.Node<'vec3'>;
 			const before = textureLoad( texture( previous ), ivec2( 0 ) ) as unknown as THREE.Node<'vec4'>;
 			return exposureAdapt( t, before, u.dt, u.up, u.down, u.snap );
 

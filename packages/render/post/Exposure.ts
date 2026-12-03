@@ -5,13 +5,26 @@ type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-// The frame's exposure target, in stops, from the metering histograms and the sky.
+// The frame's exposure target, in stops, from the light on a white card and the sky.
 //
 // The frame's exposure target, in stops (EV = log2 of the factor that scales scene radiance into
-// the exposed image), from the metering histograms (Metering.ts) and the sky. The meter reads the
-// light falling on the scene, not the light leaving it, so the albedo stays out of it: a dark
-// meadow stays dark against a pale beach (after Patry, "Real-Time Samurai Cinema", SIGGRAPH 2021:
-// a primarily illuminance-based exposure).
+// the exposed image), from an incident meter and the sky. The meter reads the light falling on the
+// scene, not the light leaving it, so the albedo stays out of it: a dark meadow stays dark against
+// a pale beach. It reads that light where it falls on a white card laid level under the open sky,
+// not where it falls on what the frame holds, so under one sky every view takes one exposure: the
+// island is watched from above as the camera turns about it, and a frame that brightens or darkens
+// as it turns reads as the camera's doing, not the world's. The exposure follows the clock and the
+// weather alone.
+// - m_C: log2 of the white card's metering illuminance (Metering.ts `buildMeter`): the sky's upper
+//   hemisphere (shared.ts `skyIrradianceSource`, without the low sun's lift only the water takes)
+//   and the key by the cosine level ground takes it by (lighting/KeyLift.ts `liftKeyWorld`), as the
+//   sea's metering reads it (ocean/Water.ts), with no shadow and no cloud's shadow at a point. A
+//   cloud's shadow passing over the island darkens it on screen.
+// - The look chooses the meter (look/Look.ts `ExposureLook.meter`): the island's look meters the
+//   white card, the neutral look of the test scenes the frame (the frame meter: m_M, m_H and the
+//   highlight key κ_H below are its terms), where a key of 0 puts the frame's typical light at 1.
+//   `post.exposure.incident` switches the meter on debug pages; a look's keys are set for its own
+//   meter, so under the other its frames land a stop or two off.
 // - m_M: the mean of log2 M (the metering illuminance) over its histogram between the 10th and the
 //   90th percentile of the total weight, bins at their centres, a bin that straddles a percentile
 //   counted in part: a trimmed mean that ignores crevices and glints. The histograms bin the values
@@ -26,35 +39,28 @@ type V4 = THREE.Node<'vec4'>;
 //   (shared.ts `skyMeterLog2`: Sky.ts reduces it from each environment bake, and the dome writes
 //   the same luminance as its metering illuminance), so a sky-filled view is metered by the sky's
 //   overall brightness, not by the bright sky about the sun.
-// - The keys (look/ExposureLook.ts `keys`, DayKeys.ts): the key κ (a white diffuser under
-//   the frame's typical light lands at 2^κ), the highlight key κ_H (the bright band lands at 2^κ_H
-//   at most) and the sky's share β.
+// - The keys (look/ExposureLook.ts `keys`, DayKeys.ts): the key κ (the white card lands at 2^κ),
+//   the frame meter's highlight key κ_H (the bright band lands at 2^κ_H at most) and the sky's
+//   share β.
 // - The target, in three steps:
-//   - The scene's exposure: e_M = κ - m_M, held down by the highlight guard e_H = κ_H - m_H as
+//   - The scene's exposure: e_C = κ - m_C. Under the frame meter, e_M = κ - m_M held down by
+//     the highlight guard e_H = κ_H - m_H as
 //     their soft minimum, e_G = -k log2( 2^( -e_M / k ) + 2^( -e_H / k ) ) with k = SOFT_MIN (a
 //     quarter of a stop): the lower of the two where they lie apart, eased where they meet, so the
 //     exposure does not turn a corner as a view's highlight guard takes over from its meter (at most
 //     k under the lower, where they are equal; under a tenth of a stop once they lie half a stop
 //     apart).
 //   - The blend: the sky's own exposure e_S = κ - m_S and the scene's blend in stops by the sky's
-//     share, e = ( 1 - β ) e_G + β e_S: a weighted metering pattern, the sky weighing into the meter
-//     as a region of the frame does in a camera's weighted metering. The guard holds down the
-//     scene's share alone, never the sky's: the bright band about a low sun (the glitter on the sea,
-//     the glow) darkens what the land's light asks for, while the sky's part still follows the
-//     sky's own light, so the sky weighs the same in every view under one sky.
+//     share, e = ( 1 - β ) e_C + β e_S (e_G in place of e_C under the frame meter): the sky's
+//     own brightness weighs into the exposure beside the land's light, so a view follows the sky's
+//     light through the day.
 //   - The bound: EV_t = clamp( e, e_S - 4, e_S + 5 ) plus the GUI's offset (stops), both bounds
 //     offset too (EXPOSURE_UNDER, EXPOSURE_OVER): a window about the sky's exposure that the
-//     adaptation holds EV in (`exposureAdapt`). Across the kept weathers' views e lies from about
-//     2.6 stops under e_S to 1.6 over it (the land at the blue hour and before sunrise): the land's
-//     illuminance, the sun's included, lies over the sky's own luminance by day and by night. The
-//     lowest is a free camera low over the sea looking toward a low sun (guard-held: 2.6 stops
-//     under at 12 degrees, 1.2 to 1.7 at 1 to 3 degrees). The window keeps a frame of glare or of
-//     black from carrying the exposure past what the sky allows, and leaves every kept view free,
-//     the nearest 1.4 stops inside it.
-// - No reading: where M's histogram holds less than a sample's weight (no metered material in
-//   view, or no material writing M at all), e_M is the sky's exposure e_S, so the scene's share is
-//   the sky's too, still held down by the highlight guard; where Y's holds none, the guard drops
-//   out and the scene's share is e_M alone.
+//     adaptation holds EV in (`exposureAdapt`). It bounds the frame meter, which a frame of glare
+//     or of black could otherwise carry past what the sky allows; the incident meter's e lies inside
+//     it at every hour of the four skies measured.
+// - No reading (the frame meter): where M's histogram holds less than a sample's weight, e_M is the
+//   sky's exposure e_S; where Y's holds none, the guard drops out.
 // - The night's darkness is the night key's job: the meter reads night light as it reads the day's.
 //   The night key comes in by the exposure's own night weight (sky/DayCycle.ts `exposureNight`),
 //   not the display's: where the meter hands over to it is set by the light, apart from the grade.
@@ -102,8 +108,9 @@ export const SOFT_MIN = 0.25;
 
 /** The target: ( EV_t, its lower bound, its upper bound ), stops, from the trimmed means `meter`
  * ( m_M ) and `high` ( m_H ), whether each histogram had a reading (`hasMeter`, `hasHigh`: 0 or
- * 1), the sky's log2 luminance `sky` ( m_S ), the keys and the GUI's `offset` (stops). */
-export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, highlight, skyShare, offset ]: F[] ) => {
+ * 1), the sky's log2 luminance `sky` ( m_S ), the keys, the GUI's `offset` (stops), the white
+ * card's log2 metering illuminance `card` and `incident` (1: the scene's branch reads the card). */
+export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, highlight, skyShare, offset, card, incident ]: F[] ) => {
 
 	// the sky's exposure and the scene's (the sky's where the scene has no reading)
 	const eS = key.sub( sky ).toVar();
@@ -112,7 +119,9 @@ export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, 
 	// easing (no power of a large value to overflow)
 	const eH = highlight.sub( high ).toVar();
 	const guarded = min( eM, eH ).sub( log2( exp2( abs( eM.sub( eH ) ).div( - SOFT_MIN ) ).add( 1 ) ).mul( SOFT_MIN ) ).toVar();
-	const scene = select( hasHigh.greaterThan( 0.5 ), guarded, eM );
+	const metered = select( hasHigh.greaterThan( 0.5 ), guarded, eM );
+	// the incident meter: the white card's light, the same in every view under one sky
+	const scene = select( incident.greaterThan( 0.5 ), key.sub( card ), metered );
 	// the two blended in stops by the sky's share, held in the window about the sky's exposure
 	const e = mix( scene, eS, skyShare );
 	const lo = eS.sub( EXPOSURE_UNDER ).add( offset ), hi = eS.add( EXPOSURE_OVER ).add( offset );
@@ -121,6 +130,7 @@ export const exposureTarget = Fn( ( [ meter, hasMeter, high, hasHigh, sky, key, 
 } ).setLayout( { name: 'exposureTarget', type: 'vec3', inputs: [
 	{ name: 'meter', type: 'float' }, { name: 'hasMeter', type: 'float' }, { name: 'high', type: 'float' }, { name: 'hasHigh', type: 'float' },
 	{ name: 'sky', type: 'float' }, { name: 'key', type: 'float' }, { name: 'highlight', type: 'float' }, { name: 'skyShare', type: 'float' }, { name: 'offset', type: 'float' },
+	{ name: 'card', type: 'float' }, { name: 'incident', type: 'float' },
 ] } );
 
 /** The exposure state's step: from the target `aim` ( EV_t, its bounds: `exposureTarget` ), the
