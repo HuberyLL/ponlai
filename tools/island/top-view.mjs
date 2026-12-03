@@ -27,7 +27,7 @@
 //                  stronger), the coast's kind along it, the sea plain; the profiles show the coast's
 //                  band alone (30 m inland to 10 m out, true scale). Each tile has its own scale.
 //
-// What a tile shows. Every size has one frame (small 260 m, medium 340 m, large 480 m across,
+// What a tile shows. Every size has one frame (small 180 m, medium 210 m, large 240 m across,
 // centred on the world's centre; --frame widens them), so tiles of a size compare at one scale. The
 // sea is blue, darker with depth, with white contours at 2, 5, 10, 15, 20, 30, 40 and 50 m of depth
 // (5, 10 and 20 m drawn stronger), and a legend of the depth's colours and the contours' depths along
@@ -83,9 +83,9 @@ import { coastSample, sampleCoast } from '../../packages/island/world/CoastField
 import { landTop } from '../../packages/island/world/Heights.ts';
 import { buildSeaGrid, seaFloor } from '../../packages/island/world/Seabed.ts';
 
-const FRAME = { small: 130, medium: 170, large: 240 };
+const FRAME = { small: 90, medium: 105, large: 120 };
 // the width of the coast's coloured band (m), about four pixels of a 400 px tile
-const RING = { small: 3, medium: 4, large: 5 };
+const RING = { small: 2, medium: 2, large: 3 };
 
 function parseArgs( argv ) {
 
