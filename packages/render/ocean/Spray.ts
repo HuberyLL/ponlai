@@ -12,8 +12,6 @@ import {
 	textureLoad, texture, varyingProperty,
 } from 'three/tsl';
 import { outputStruct, overlayVelocity } from '../post/Motion.ts';
-import { AFTER_RESOLVE } from '../post/Antialiasing.ts';
-import { afterResolveCover } from '../post/AfterResolve.ts';
 
 type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;
@@ -34,9 +32,7 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // a probability that grows with the fresh breaking there (Poisson in time).
 //
 // Rendering (camera-facing sprites, premultiplied alpha, in the water target after the sea; under
-// taa after the resolve, at the canvas's resolution and unjittered, its occlusion from the
-// nearest surface's texels around the pixel: post/AfterResolve.ts; under
-// the ground truth in the overlay pass over the finished scene, Pipeline.ts, its coverage the
+// the temporal modes in the overlay pass over the finished scene, Pipeline.ts, its coverage the
 // reactive weight: Motion.ts):
 //  * drops and ligaments are clear water: a sub-pixel drop is drawn as a motion streak whose
 //    opacity conserves its cross-section, so its visual weight is the amount of water; they
@@ -115,8 +111,7 @@ export interface SprayLighting {
 	sunVisibility: ( p: V3 ) => F;
 	wind: V2; // air velocity, m/s
 	waterLevel: F;
-	// resolved linear view z of the opaque pass (after the resolve: of the nearest surface, the sea's
-	// included, which it then also hides the spray behind)
+	// resolved linear view z of the opaque pass
 	opaqueDepth: THREE.Texture;
 }
 
@@ -357,8 +352,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 	material.name = 'Spray';
 	material.transparent = true;
 	material.depthWrite = false;
-	// (after the resolve there is no depth to test: the cover below hides it)
-	material.depthTest = ! AFTER_RESOLVE;
+	material.depthTest = true;
 	material.side = THREE.DoubleSide;
 	material.forceSinglePass = true;
 	// premultiplied radiance, like the rain sharing this target
@@ -514,9 +508,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 
 		// soft intersections with the opaque scene (resolved linear depth) and the sea under the particle
 		const soft = vMisc.z.mul( 1.5 ).add( 0.03 );
-		const fadeScene = AFTER_RESOLVE
-			? afterResolveCover( light.opaqueDepth, ( _texel, z ) => clamp( positionView.z.sub( z ).div( soft ), 0, 1 ) )
-			: clamp( positionView.z.sub( textureLoad( depth, ivec2( screenCoordinate.xy ) ).x ).div( soft ), 0, 1 );
+		const fadeScene = clamp( positionView.z.sub( textureLoad( depth, ivec2( screenCoordinate.xy ) ).x ).div( soft ), 0, 1 );
 		const fadeWater = clamp( positionWorld.y.sub( vMisc.y ).div( soft.mul( 0.6 ) ).add( 0.15 ), 0, 1 );
 		const covered = vCol.w.mul( shape ).mul( fadeScene ).mul( fadeWater );
 		const alpha = ( farK ? covered.mul( float( 1 ).sub( farK.mul( 0.4 ) ) ) : covered ).min( 1 ).toVar();
@@ -528,12 +520,11 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		return vec4( vCol.rgb.mul( shade ).add( vFwd.xyz.mul( glow ) ).mul( alpha ), alpha );
 
 	} )();
-	// under the ground truth it draws in the overlay pass, whose velocity it keeps (Motion.ts), with
-	// its coverage times REACTIVE_GAIN as the reactive weight (the overlay MRT keeps the larger
-	// where particles overlap): the resolve trusts its history less where spray covers the pixel.
-	// After the resolve it writes its colour alone.
+	// under the temporal modes it draws in the overlay pass, whose velocity it keeps (Motion.ts),
+	// with its coverage times REACTIVE_GAIN as the reactive weight (the overlay MRT keeps the larger
+	// where particles overlap): the resolve trusts its history less where spray covers the pixel
 	const shaded = material.fragmentNode as THREE.Node<'vec4'>;
-	if ( ! AFTER_RESOLVE ) material.fragmentNode = outputStruct( shaded, overlayVelocity( shaded.a.mul( REACTIVE_GAIN ).min( 1 ) ) );
+	material.fragmentNode = outputStruct( shaded, overlayVelocity( shaded.a.mul( REACTIVE_GAIN ).min( 1 ) ) );
 
 	const mesh = new THREE.Mesh( geometry, material );
 	( mesh as unknown as { count: number } ).count = buffers.count;

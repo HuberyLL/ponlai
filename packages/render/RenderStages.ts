@@ -80,7 +80,7 @@ import { installAmbientVolume, installEnvironmentHarmonics } from './lighting/Am
 import { lowSunSkyLift, AmbientSky, AmbientRelight } from './lighting/AmbientRelight.ts';
 import { type TuneOptions, tune, tuneApply } from './debug/Tune.ts';
 import { markSkyRetune, skyRetune } from './sky/SkyRetune.ts';
-import { TEMPORAL, AFTER_RESOLVE } from './post/Antialiasing.ts';
+import { TEMPORAL } from './post/Antialiasing.ts';
 import type { ExtraPass, SceneLatents } from './post/ExtraPass.ts';
 import type { AmbientLattice } from './lighting/ProbeFormat.ts';
 import type { SubmergedSubset } from './lighting/CasterFormat.ts';
@@ -92,7 +92,6 @@ import { SceneHistory } from './post/SceneHistory.ts';
 import { jitter } from './post/Jitter.ts';
 import { preExposure, PRE_EXPOSURE_PENDING } from './post/PreExposure.ts';
 import { renderEvent } from './post/SceneEvents.ts';
-import { TemporalAA } from './post/TemporalAA.ts';
 import { watchPipelines } from './post/Settled.ts';
 import { MOON_GLINT_RADIUS, SCENE_RADIANCE_SCALE } from './lighting/Radiometry.ts';
 import { SUN_GLINT_DISC } from './lighting/SunDisc.ts';
@@ -102,7 +101,7 @@ import { updateLeafLight } from './vegetation/LeafLight.ts';
 import { prepassScene, installVegetationPrepass } from './vegetation/VegetationPrepass.ts';
 import { opaquePrepassScene, installOpaquePrepass } from './post/OpaquePrepass.ts';
 import { PeriodicWork } from './post/DynamicResolution.ts';
-import type { TemporalFrame } from './post/TemporalAA.ts';
+import type { TemporalFrame } from './post/TemporalRest.ts';
 import type { SettleFrame } from './post/Settled.ts';
 import type { HazeFrame } from './weather/VolumetricHaze.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
@@ -195,7 +194,6 @@ export interface RenderParts extends RenderHost {
 	scene: THREE.Scene;
 	waterScene: THREE.Scene;
 	rainScene: THREE.Scene;
-	afterScene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
 	sky: Sky;
 	dayCycle: DayCycle;
@@ -365,9 +363,6 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
 	render.scene = new THREE.Scene();
 	render.waterScene = new THREE.Scene();
 	render.rainScene = new THREE.Scene();
-	// under taa, what draws after the resolve: the rain's streaks and the storm's spray
-	// (post/AfterResolve.ts)
-	render.afterScene = new THREE.Scene();
 
 	// The far plane reaches past the horizon so the sea's skirt meets the sky (the resolved sky
 	// depth, -1e5, and the passes' sky threshold, -9e4, stay beyond it).
@@ -773,7 +768,7 @@ export function publishSkyLight( render: RenderParts ) {
  * `SeaLook`), and the display's, which the frame's passes take (look/DisplayLook.ts). */
 export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraPasses, look }: { rainCeiling: number; extraPasses: readonly ExtraPass[]; look: Pick<Look, 'sea' | 'display'> } ) {
 
-	const { profiler, DEBUG, quality, renderer, scene, waterScene, rainScene, afterScene, camera, sky, wind, sun, sunShadow } = render;
+	const { profiler, DEBUG, quality, renderer, scene, waterScene, rainScene, camera, sky, wind, sun, sunShadow } = render;
 	// tidewater's two wave systems at the prevailing heading (Wind.ts `spectrumWind`) and tidewater's
 	// sea state for the wind (OceanSpectrum.ts `seaState`: its fetch, choppiness and swell), rebuilt
 	// whenever the weather's wind speed or heading changes (`setWind`, below in the frame loop: the
@@ -808,8 +803,6 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	if ( fgview ) installDebugView( fgview, {
 		// (the targets hold scene radiance pre-exposed: PreExposure.ts)
 		exposure: () => pipeline.settings.exposure / SCENE_RADIANCE_SCALE * preExposure.inverse.value,
-		// (the resolve exists while the pipeline compiles its graph, before `pipeline` is assigned)
-		temporal: () => TemporalAA.current,
 		motion: {
 			previousViewProjection: motionUniforms.previousViewProjection, projectionInverse: jitter.uniforms.unjitteredProjectionInverse,
 			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2,
@@ -843,13 +836,11 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	}
 	render.rain.bindOpaqueDepth( pipeline.depthRT.texture, pipeline.surfaceRT.texture );
 	rainScene.add( render.rain.group );
-	if ( render.rain.afterGroup ) afterScene.add( render.rain.afterGroup );
-	// Under the ground truth the rain and the storm's spray draw in the overlay pass (rainScene,
-	// Pipeline.ts), which keeps the motion vectors of the surfaces under them; under taa they
-	// draw after the resolve (afterScene, the `rainAfter` pass). Their owners register their latent
-	// draws for those passes.
+	// Under the temporal modes the rain and the storm's spray draw in the overlay pass (rainScene,
+	// Pipeline.ts), which keeps the motion vectors of the surfaces under them. Their owners register
+	// their latent draws for that pass.
 	const overlayLatents: SceneLatents = TEMPORAL
-		? { latent: ( pass, objects, kernels ) => pipeline.graph.latent( pass === 'rainAfter' || ( pass === 'water' && AFTER_RESOLVE ) ? 'rainAfter' : 'overlay', objects, kernels ) }
+		? { latent: ( _pass, objects, kernels ) => pipeline.graph.latent( 'overlay', objects, kernels ) }
 		: pipeline.graph;
 	staged( render ).overlayLatents = overlayLatents;
 
@@ -873,7 +864,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 		render.rain.registerLatent( overlayLatents ),
 		sky.lightning.registerLatent( pipeline.graph ),
 	];
-	const graphWarm = pipeline.graph.warm( { scene, waterScene, rainScene, afterScene: AFTER_RESOLVE ? afterScene : undefined, camera, water: null, sun, time: render.simTime } ).then( () => pipeline.resolver?.warm() );
+	const graphWarm = pipeline.graph.warm( { scene, waterScene, rainScene, camera, water: null, sun, time: render.simTime } ).then( () => pipeline.resolver?.warm() );
 	const warming = Promise.all( [ ...own, graphWarm ] );
 	staged( render ).warming = warming;
 	// (counted one by one besides the graph's own compiles: `awaitWarmUp`)
@@ -996,14 +987,13 @@ export function bakeRainCollision( render: RenderParts, vegetation: Vegetation, 
 /** The water's surface, over the land's box. */
 export function createWater( render: RenderParts, { fields, landBox }: { fields: SceneFields; landBox: Bounds } ) {
 
-	const { quality, renderer, waterScene, rainScene, afterScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
+	const { quality, renderer, waterScene, rainScene, sky, sunShadow, applySkyFill, fft, waveMaps, seaDetail, pipeline, shoreWaves } = render;
 
 	// Storm whitecap foam with a memory, and the spray torn off breaking crests (idle in calm weather).
 	const sprayLight: SprayLight = {
 		sunDir: shared.sunDir, sunColor: shared.sunColor,
 		sky: shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).sqrt() ),
-		// (after the resolve the spray tests the nearest surface, the sea's included: it has no depth buffer)
-		sunVisibility: ( p ) => sky.seaKeyVisibility( p ), opaqueDepth: AFTER_RESOLVE ? pipeline.surfaceRT.texture : pipeline.depthRT.texture,
+		sunVisibility: ( p ) => sky.seaKeyVisibility( p ), opaqueDepth: pipeline.depthRT.texture,
 	};
 	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, sprayLight );
 	render.stormSea = stormSea;
@@ -1023,7 +1013,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	if ( breakers.lips ) waterScene.add( breakers.lips );
 	if ( breakers.debug ) waterScene.add( breakers.debug );
 	// (the spray draws where the rain does, by the anti-aliasing mode)
-	const sprayScene = AFTER_RESOLVE ? afterScene : TEMPORAL ? rainScene : waterScene;
+	const sprayScene = TEMPORAL ? rainScene : waterScene;
 	sprayScene.add( stormSea.spray.mesh );
 	if ( breakers.spray ) sprayScene.add( breakers.spray.mesh );
 
@@ -1171,13 +1161,13 @@ export interface FrameStages {
  */
 export function createFrameStages( render: RenderParts, host: FrameHost ): FrameStages {
 
-	const { DEBUG, renderer, submitBatch, scene, waterScene, rainScene, afterScene, camera, sky, dayCycle, weather, wind, lighting, applyEnvironmentFill, sun, sunShadow, shadowDirection, prepareHaze, prepareSkyState, publishLighting, retuneSky, fft, waveMaps, pipeline, groundBounce, shoreWaves, ambientRelight, ambientGrade, refractedSun, stormSea } = render;
+	const { DEBUG, renderer, submitBatch, scene, waterScene, rainScene, camera, sky, dayCycle, weather, wind, lighting, applyEnvironmentFill, sun, sunShadow, shadowDirection, prepareHaze, prepareSkyState, publishLighting, retuneSky, fft, waveMaps, pipeline, groundBounce, shoreWaves, ambientRelight, ambientGrade, refractedSun, stormSea } = render;
 	const S = pipeline.settings;
 	render.shadowElapsed = 0;
-	// The temporal resolve's per-frame inputs (TemporalAA.ts): what besides the camera, the clock and the
-	// sizes keys a paused scene's rest (a forced strike: a review sets one while paused, and the rest
-	// starts over for it), whether the frame may rest (not while a sky bake is in flight or a sky
-	// transition runs, unless the frame is held still: see `holding`), and its delta.
+	// The temporal resolve's per-frame inputs (post/TemporalRest.ts): what besides the camera, the clock
+	// and the sizes keys a paused scene's rest (a forced strike: a review sets one while paused, and the
+	// rest starts over for it), whether the frame may rest (not while a sky bake is in flight or a sky
+	// transition runs, unless the frame is held still: see `holding`), and its step.
 	let strikeKey = 'null', strikeVersion = 0;
 	// set while the scene is held still for the rest to converge (nothing advances, a transition included)
 	let holding = false;
@@ -1194,12 +1184,12 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 
 	}
 	const restStable = () => ! sky.busy && ( ! sky.transitioning || holding );
-	function temporalFrame( dt: number, step: number ): TemporalFrame | undefined {
+	function temporalFrame( step: number ): TemporalFrame | undefined {
 
 		if ( ! pipeline.resolver ) return undefined;
 		// (FSR 3's frame time: the scene clock's step, the pacer's nominal interval while paused)
 		// The temporal rest starts once the haze's has ended, so it averages frames of the finished haze.
-		return { signature: [ strikeSignature() ], stable: restStable() && ! pipeline.air.pending, dt, step, interval: host.interval() };
+		return { signature: [ strikeSignature() ], stable: restStable() && ! pipeline.air.pending, step, interval: host.interval() };
 
 	}
 	// The haze's rest (weather/VolumetricHaze.ts): the temporal rest's signature and the sun maps' redraw
@@ -1311,7 +1301,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 			render.rain!.uniforms.rain.value = shared.rain.value;
 			render.rain!.uniforms.wind.value.copy( shared.wind.velocity.value );
 			render.rain!.uniforms.waterLevel.value = shared.waterLevel.value;
-			render.rain!.update( renderer, camera, render.simTime, shared.wind.displacement.value, pipeline.height, AFTER_RESOLVE ? pipeline.outputHeight : pipeline.height );
+			render.rain!.update( renderer, camera, render.simTime, shared.wind.displacement.value, pipeline.height );
 			if ( ! render.manualSun && host.environmentLook.exposure ) {
 
 				S.exposure = sky.grade.exposure;
@@ -1367,14 +1357,13 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 
 		},
 
-		draw( rawDt, dt ) {
+		draw( _rawDt, dt ) {
 
-			// (the ground truth draws the storm's spray with the rain, in the overlay pass; taa draw
-			// it with the streaks after the resolve)
+			// (the temporal modes draw the storm's and the breakers' spray with the rain, in the overlay
+			// pass)
 			const spray = stormSea.spray.mesh.visible || ( render.breakers?.spray?.mesh.visible ?? false );
-			const overlay = ! AFTER_RESOLVE && ( render.rain!.mesh.visible || ( TEMPORAL && spray ) );
-			const after = AFTER_RESOLVE && ( render.rain!.mesh.visible || spray );
-			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, afterScene: after ? afterScene : undefined, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( rawDt, render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame() } );
+			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray );
+			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame() } );
 
 		},
 

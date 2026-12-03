@@ -141,11 +141,11 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   turns it off anywhere, `on` on there). The key holds the AA mode: a TAA frame (one sample
 //   per pixel, the resolve at the canvas's size) costs less per render pixel than a 4x MSAA one,
 //   so the two settle at different scales.
-// - TAA (aa=taa) upscales in its resolve, which accumulates jittered renders into a history at
-//   the canvas's size: a change of scale resizes only the render-class targets (no pipeline, no
-//   graph rebuild, the history kept and read by uv; the jitter sequence's length follows the new
-//   ratio while its frame count runs on; RCAS's sharpness eases to the new ratio's over a quarter
-//   second: TemporalAA.ts, Jitter.ts). Its floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE
+// - TAA (aa=taa, FSR 3) upscales in its resolve, which accumulates jittered renders into a history
+//   at the canvas's size: a change of scale resizes only the render-class targets (no pipeline, no
+//   graph rebuild, the history kept; FSR follows the new render size itself, and the jitter
+//   sequence's length follows the new ratio while its frame count runs on: fsr3/Fsr3Upscaler.ts,
+//   Jitter.ts). Its floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE
 //   times the render per axis (`maxUpscale`): below that a moving image has too few samples per
 //   output pixel. The quality floor is then the floor, and nothing goes below it. MSAA (FSR 1)
 //   keeps the tier's floor, the quality floor and the steps below it.

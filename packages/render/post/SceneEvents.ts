@@ -30,7 +30,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // `onSceneCut`'s listeners, which hear them in every mode (the exposure's adaptation: Pipeline.ts);
 // the temporal histories listen through Motion.ts `onTaaCut`.
 //
-// The diagnostics' `taa.lastEvent` (TemporalAA.ts) holds the last event: its reason, whether it cut,
+// The diagnostics' `taa.lastEvent` (fsr3/Fsr3Upscaler.ts, GroundTruth.ts) holds the last event: its reason, whether it cut,
 // and the rendered frame it followed (`frame`: the motion's frame count when it was raised; it
 // applies to the next frame rendered).
 
@@ -71,7 +71,7 @@ const RENDER_EVENTS = {
 	// the tier's runtime settings applied (`applyQuality`: the clouds' view and march, the cadences)
 	'apply quality': true,
 	// the canvas changed size (a window resize); a render-scale step is not an event: the histories
-	// are carried across it (TemporalAA.ts)
+	// are carried across it (fsr3/Fsr3Upscaler.ts)
 	'resize': true,
 	// a view jump (keys R/1/2/3, the GUI's view, `setCameraView`) and a switch of the camera's mode
 	'view jump': true,

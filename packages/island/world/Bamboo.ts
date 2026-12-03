@@ -26,10 +26,12 @@ import type { WorldData } from './types.ts';
 //   (turned toward the way the culm leans), longest in the middle of the leafy part and short (an
 //   eighth of the culm), rising and then drooping; a small tuft at the culm's top. Below them the
 //   culm stands bare.
-// - The leaves: a few sprays of narrow leaves on cards along each branch's outer part, hanging out
-//   along it and facing up (BambooMaterials.ts's atlas), so a culm's leaves hang in loose drooping
-//   layers with the sky and the culms showing between them, not a ball of foliage; their normals
-//   bent out from the culm and up, the inner ones darker (the cards' vertex colours).
+// - The leaves: a few sprays of narrow leaves on cards along each branch's outer part, hanging down
+//   from it steeply and turned every way about the line they hang along (BambooMaterials.ts's
+//   atlas), so a culm's leaves hang in loose drooping layers with the sky and the culms showing
+//   between them, not a ball of foliage, and some of them face the eye from the side as from above
+//   (cards laid flat show only their edges from the side); their normals bent out from the culm and
+//   up, the inner ones darker (the cards' vertex colours).
 // - A culm's lower part sees the sky only through its grove's canopy (by its grove's density and
 //   the point's share of its height, as BambooGroves.ts `groveSky`), so a grove is dark inside; the
 //   material takes it only without the ambient volume, which sees the canopy itself
@@ -273,8 +275,8 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 		segment( b.culms, c, p, q, r * 0.32 * ( 1 - i / steps * 0.7 ), r * 0.32 * ( 1 - ( i + 1 ) / steps * 0.7 ), 4, [ 0, 1 ], { p0: 0.5, p1: 0.5, node: 0, hang: s, phase, branch: wood } );
 
 	}
-	// sprays along it, hanging out along the branch (every draw taken, so both levels place the
-	// same cards)
+	// sprays along it, hanging out along the branch and steeply down (every draw taken, so both
+	// levels place the same cards)
 	const cards = 1 + Math.floor( rng() * 2 + length * 3.5 );
 	const kept = Math.max( 1, Math.round( cards * level.cards ) );
 	for ( let k = 0; k < cards; k ++ ) {
@@ -283,7 +285,7 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 		const from = curve.getPoint( t );
 		const along = curve.getTangent( t ).normalize();
 		const turn = ( k % 2 === 0 ? 1 : - 1 ) * ( 0.3 + 0.5 * rng() );
-		const out = along.clone().applyAxisAngle( UP, turn ).add( new THREE.Vector3( 0, - 0.25 - 0.3 * rng(), 0 ) ).normalize();
+		const out = along.clone().applyAxisAngle( UP, turn ).add( new THREE.Vector3( 0, - 0.7 - 0.9 * rng(), 0 ) ).normalize();
 		const size = BAMBOO.card * ( 0.8 + 0.35 * rng() ) * Math.min( 1, 0.6 + length );
 		if ( k >= cards - kept ) spray( b, c, from, out, size * Math.sqrt( cards / kept ), s, wood );
 
@@ -291,17 +293,18 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 
 }
 
-/** A leaf card from `from`, its spray hanging out along `out` (the atlas tile's up), facing up as
- * far as it can, on `branch` (its attributes, TreeMesh.ts branchValues), hanging from share `hang`
- * of the culm; its normal bent out from the culm and up, its colour the exposure. */
+/** A leaf card from `from`, its spray hanging out along `out` (the atlas tile's up), turned about
+ * it up to about 70 degrees either way, its upper face the front, on `branch` (its attributes,
+ * TreeMesh.ts branchValues), hanging from share `hang` of the culm; its normal bent out from the
+ * culm and up, its colour the exposure. */
 function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size: number, hang: number, branch: Branch ): void {
 
 	const rng = streamAt( from, 23 );
 	const Y = out.clone().normalize();
-	// the card's width across the spray, turned about it a little
+	// the card's width across the spray, turned about it every way short of edge-on from above
 	const X = new THREE.Vector3().crossVectors( UP, Y );
 	if ( X.lengthSq() < 1e-4 ) X.set( 1, 0, 0 );
-	X.normalize().applyAxisAngle( Y, ( rng() - 0.5 ) * 1.2 );
+	X.normalize().applyAxisAngle( Y, ( rng() - 0.5 ) * 2.4 );
 	const N = new THREE.Vector3().crossVectors( X, Y ).normalize();
 	if ( N.y < 0 ) {
 

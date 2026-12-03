@@ -78,7 +78,6 @@ export interface IslandParts {
 	initialCameraFov: number;
 	orbitMaxPolar: number;
 	orbitMinDistance: number;
-	islandNearest: number;
 	freeControls: FreeCameraControls;
 	trample: Trample;
 	characterShadow: CharacterShadow;
@@ -105,7 +104,6 @@ export interface IslandParts {
 	floorLife: FloorLife;
 	bamboo: Bamboo;
 	heldOpaque: THREE.Box3[];
-	islandMaxDistance: number;
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
 	islanderBuild: { proportions: ProportionName };
@@ -157,8 +155,8 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	// framing, moved to the land's centroid and scaled by its size. An explicit `dist` is in metres.
 	island.target = new THREE.Vector3();
 	// the island's camera: it starts at the island view's pose and the hand moves it (pans within the
-	// land's soft bounds, turns, tilts and zooms out from the island view's framing to 70 m or the
-	// framing's own distance, never in past the framing: IslandCameraControls.ts), the
+	// land's soft bounds, turns, tilts and zooms from 35 m out to the framing of the land and its
+	// shallows: IslandCameraControls.ts, app/CameraViews.ts), the
 	// drags followed on the frame that draws them; `cameraInput=off` (or the GUI's 'move by hand')
 	// holds the view at its framing
 	const controls = new IslandCameraControls( camera, renderer.domElement );
@@ -176,19 +174,17 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	// the nearest: IslandFraming.ts)
 	const islandTurn = new IslandTurn( renderer.domElement );
 	island.islandTurn = islandTurn;
-	// (the island view never zooms in past its framing, held or by hand: `islandNearest`)
+	// (the held island view keeps its framing's distance; by hand the controls zoom it, from
+	// ISLAND_NEAREST to the farthest zoom: IslandFraming.ts, CameraViews.ts)
 	islandTurn.wheelZoom = 0;
 	island.islandTurned = 0; island.islandZoom = 0;
 	island.initialCameraFov = camera.fov;
 	island.orbitMaxPolar = controls.maxPolarAngle;
 	const orbitMinDistance = controls.minDistance;
 	island.orbitMinDistance = orbitMinDistance;
-	// the island view's nearest zoom: its pose's own distance (frameLand, poseIslandView), so the
-	// hand zooms out from the framing but never in past it; the review views keep `orbitMinDistance`
-	island.islandNearest = orbitMinDistance;
 	// The island view starts where it frames the land alone (without its ring of shallows) from its own
 	// heading, looking 50 degrees down (`polar` 40): the whole island in view with a margin of sea, the
-	// ground read as a map while the cliff's depth still shows (IslandFraming.ts `landFitDistance`).
+	// ground read as a map while the cliff's depth still shows (IslandFraming.ts `startDistance`).
 	// Framing the shallows too, or the land from every heading, stood half as far again and left the
 	// island small in the frame; a fixed 45 m held the first island of 400 m^2 but not one of 1000.
 	island.freeControls = new FreeCameraControls( camera, renderer.domElement );
@@ -443,7 +439,6 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the camera grabs the island's ground (the chunks' grids, World.ts) and keeps its pivot over the land
 	// and its ring of shallows (the land's hull)
 	controls.setIsland( world.grounds, island.outline );
-	island.islandMaxDistance = controls.maxDistance;
 	frameLand();
 	// Drops stop on the first surface they meet: rock, turf, leaves (the meadow's blades are generated
 	// as they draw, Grass.ts, and stay out of the bake).

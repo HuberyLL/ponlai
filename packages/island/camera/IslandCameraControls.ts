@@ -70,9 +70,9 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   reach, 14 m (the land and its ring of shallows, which the island view frames: `setIsland`),
 //   past which a pull goes on against a resistance that grows with
 //   the distance, at most 10 m farther (`held`), and springs back with a 0.12 s time constant once let
-//   go, so the edge reads as a give rather than a wall; the farthest zoom 70 m whatever the land's
-//   size (at 1440p the meadow's blades still cover a pixel there: the hand pans to the rest of a
-//   larger land); the camera 2 m above the ground (a height grid of the island's meshes, merged
+//   go, so the edge reads as a give rather than a wall; `minDistance` and `maxDistance`, which the
+//   app sets (app/CameraViews.ts: from 35 m to the framing of the land and its shallows); the
+//   camera 2 m above the ground (a height grid of the island's meshes, merged
 //   from the grids the world's chunks come with: IslandGround.ts).
 // - At rest the update is three's OrbitControls' arithmetic to the bit, its constructor's update
 //   included, so paused frames do not depend on input history and match older captures; but for
@@ -194,8 +194,6 @@ export class IslandCameraControls {
 	 * with the distance, and the time constant it springs back in once let go (s). */
 	softReach = 10;
 	springTime = 0.12;
-	/** The farthest zoom (m): at 1440p the meadow's blades still cover a pixel or more there. */
-	farthest = 70;
 	groundClearance = 2;
 	readonly ground = new IslandGround();
 	/** The page time of the newest pointer or wheel input the last frame applied (for latency
@@ -319,13 +317,11 @@ export class IslandCameraControls {
 	private stretched = false;
 
 	/** Takes the ground the camera grabs from the grids of the island's chunks (ChunkDerived.ts),
-	 * and the land's convex hull the pivot's bounds grow from (IslandFraming.landOutline). The
-	 * farthest zoom is `farthest`, whatever the land's size: the hand pans to the rest. */
+	 * and the land's convex hull the pivot's bounds grow from (IslandFraming.landOutline). */
 	setIsland( grids: readonly GroundGrid[], outline: readonly number[] ): void {
 
 		this.ground.fromGrids( grids );
 		this.hull = outline;
-		this.maxDistance = this.farthest;
 
 	}
 

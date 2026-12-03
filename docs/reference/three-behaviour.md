@@ -132,8 +132,8 @@ Check: `tools/render/wgsl-build.mjs` reports a stage over WebGPU's limits.
 
 A `fragmentNode` that writes multiple render targets (MRT) must be the `outputStruct( ... )` itself.
 An `outputStruct` returned from inside an `Fn` is emitted with a single output (`struct member m0
-not found`). Build the members in one `Fn` and return them as a matrix's columns
-(`post/TemporalAA.ts` `neighbourhood`).
+not found`). Build the members in one `Fn`, return them as a matrix's columns, and give each
+column (`.element( i )`) to the `outputStruct` outside it.
 
 Check: none; the shader fails to compile.
 

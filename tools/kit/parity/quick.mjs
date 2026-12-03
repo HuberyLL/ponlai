@@ -23,8 +23,8 @@
 //      loop starts again, the temporal rest restarts (an epoch bump: the variant need not be in the
 //      rest's key), ready, captured.
 // Variants apply on top of each other to the one page: give each the absolute value of every
-// setting it tunes (three variants of one setting: `s.taa.settings.sigmaRest = 0.3`, `= 0.4`,
-// `= 0.5`; a variant of another setting sets the first one back). Only runtime settings (`s.taa.settings.*`,
+// setting it tunes (three variants of one setting: `s.taa.settings.sharpness = 0.2`, `= 0.4`,
+// `= 0.6`; a variant of another setting sets the first one back). Only runtime settings (`s.taa.settings.*`,
 // uniforms, `s.applyQuality( { ... } )`) can vary in one page: load-time ones (the tier, aa, the
 // size, the debug switches, anything read once as materials and the frame graph are built) need a
 // load, that is another quick run with `--q`.

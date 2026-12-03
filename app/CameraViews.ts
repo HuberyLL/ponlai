@@ -8,7 +8,7 @@
 import { renderEvent, type RenderParts } from '../packages/render/index.ts';
 import { settings as params, type PageSettingsQuery } from './AppSettings.ts';
 import * as THREE from 'three/webgpu';
-import { IslandCameraControls, frameIsland, landFitDistance, type IslandFraming, type IslandParts } from '../packages/island/index.ts';
+import { IslandCameraControls, ISLAND_NEAREST, farthestDistance, frameIsland, startDistance, type IslandFraming, type IslandParts } from '../packages/island/index.ts';
 import type { PageParts } from './Page.ts';
 
 export type CameraView = 'island' | 'horizon' | 'sky';
@@ -44,43 +44,46 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	const viewDirection = new THREE.Vector3();
 
 	// The island view on this land at the `polar` and `az` options (degrees): the camera that just
-	// frames the land and its ring of shallows from there (IslandFraming.ts), at the camera's aspect,
-	// brought in to where it frames the land alone from its heading (`landFitDistance`; the zoom then runs from there to the
-	// least distance); with a `dist` option (m),
-	// the camera on its sphere about the default pivot at that distance instead. Then a settle within
-	// the orbit's limits, the farthest zoom raised to the framing's distance (from the land's own each
-	// time, so it never only grows). At rest the pose depends only on the pivot, the position and the
-	// limits, so a scene jump (`establishScene`) reproduces it on a camera and controls of its own with
-	// the app's limits, and its pose is bit-identical to the load's.
-	// The default azimuth (180: the view looks along +z, about 23 degrees east of the meridian the sun
-	// culminates on and the moon stands on) is fixed, never following the clock, so the R key always
-	// returns to the same view. It was 318, looking away from the meridian: the morning sun lit the
-	// island flat from behind the camera and the moon path never entered the frame. From 180 the moon's
-	// path is in view all night (the moon is fixed on the meridian: sky/DayCycle.ts MOON), while the sun lights the cliffs from the side in the
-	// morning and the afternoon (a lit and a shaded side) and its glints at noon keep to a corner of the frame.
+	// frames the land and its ring of shallows from every heading (IslandFraming.ts), at the
+	// camera's aspect, brought in to the view's start (`startDistance`); the hand's farthest zoom
+	// frames them from the view's own heading (`farthestDistance`). With a
+	// `dist` option (m), the camera on its sphere about the default pivot at that distance instead
+	// (the farthest zoom then at least as far). Then a settle within the orbit's limits. The limits
+	// come from the land's own framing each time, so they never only grow. At rest the pose depends
+	// only on the pivot, the position and the limits, so a scene jump (`establishScene`) reproduces
+	// it on a camera and controls of its own with the app's limits, and its pose is bit-identical to
+	// the load's.
 	function placeOrbit( on: THREE.PerspectiveCamera, orbit: IslandCameraControls, options: PageSettingsQuery, turn = 0, zoom = 0 ): void {
 
 		const polar = THREE.MathUtils.degToRad( Number( options.get( 'polar' ) ?? 40 ) ), azimuth = THREE.MathUtils.degToRad( Number( options.get( 'az' ) ?? 180 ) ) + turn;
+		// (a window of no size, such as a hidden pane's, has no aspect: square until it has one)
+		const aspect = on.aspect > 0 && Number.isFinite( on.aspect ) ? on.aspect : 1;
+		const view = { polar, azimuth, fov: initialCameraFov, aspect };
+		frameIsland( island.outline, view, on.position, orbit.target );
+		const farthest = farthestDistance( island.outline, view );
 		if ( options.has( 'dist' ) ) {
 
 			orbit.target.copy( target );
 			on.position.setFromSphericalCoords( Number( options.get( 'dist' ) ), polar, azimuth ).add( target );
-			orbit.maxDistance = Math.max( island.islandMaxDistance, Number( options.get( 'dist' ) ) );
+			orbit.maxDistance = Math.max( farthest, Number( options.get( 'dist' ) ) );
 
 		} else {
 
-			// (a window of no size, such as a hidden pane's, has no aspect: square until it has one)
-			const aspect = on.aspect > 0 && Number.isFinite( on.aspect ) ? on.aspect : 1;
-			const view = { polar, azimuth, fov: initialCameraFov, aspect };
-			frameIsland( island.outline, view, on.position, orbit.target );
-			const framed = on.position.distanceTo( orbit.target );
-			const start = Math.min( framed, landFitDistance( island.outline, view ) );
-			orbit.maxDistance = Math.max( island.islandMaxDistance, start );
+			const start = Math.min( on.position.distanceTo( orbit.target ), startDistance( island.outline, view ) );
+			orbit.maxDistance = Math.max( farthest, start );
 			// (from the start distance at zoom 0 to the least at 1, eased on the log as the framing's zoom)
 			on.position.sub( orbit.target ).setLength( start * Math.pow( Math.min( orbit.minDistance / start, 1 ), zoom ) ).add( orbit.target );
 
 		}
 		orbit.settle();
+
+	}
+
+	// The island view's nearest zoom: ISLAND_NEAREST, or its pose's own distance where a `dist`
+	// option placed it nearer (the tools' close views).
+	function islandNearest(): number {
+
+		return Math.min( ISLAND_NEAREST, initialCameraPosition.distanceTo( initialCameraTarget ) );
 
 	}
 
@@ -90,7 +93,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		initialCameraPosition.copy( camera.position );
 		initialCameraQuaternion.copy( camera.quaternion );
 		initialCameraTarget.copy( controls.target );
-		controls.minDistance = island.islandNearest = camera.position.distanceTo( controls.target );
+		controls.minDistance = islandNearest();
 
 	}
 
@@ -114,7 +117,6 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		initialCameraQuaternion.copy( probe.quaternion );
 		initialCameraTarget.copy( orbit.target );
 		controls.maxDistance = orbit.maxDistance;
-		island.islandNearest = probe.position.distanceTo( orbit.target );
 		applyOrbitLimit();
 
 	}
@@ -152,7 +154,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		// cannot swing the camera round below its target and under the sea.
 		const sky = reviewView.camera === 'sky';
 		controls.maxPolarAngle = sky ? Math.PI : orbitMaxPolar;
-		controls.minDistance = sky ? 0.01 : reviewView.camera === 'island' ? island.islandNearest : orbitMinDistance;
+		controls.minDistance = sky ? 0.01 : reviewView.camera === 'island' ? islandNearest() : orbitMinDistance;
 		controls.enableZoom = controls.enablePan = ! sky;
 		// only the island view widens: the review views and the free flight keep their own fov
 		controls.widenFov = fovWidening.on && controls.enabled && reviewView.camera === 'island';

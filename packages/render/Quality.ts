@@ -15,10 +15,9 @@
 // half as much GPU time again as the baseline, about 45 fps in the normal scenes, so 60 fps there
 // is the scale's reach and not the performance target. A 2K display (2560x1440 at 1x) renders the same pixels
 // natively and drops to about 1080p's. The anti-aliasing is
-// temporal (post/TemporalAA.ts), as most large games' is: it holds still what moves by less than a
-// pixel (in the wind the bamboo and the meadow flicker about two thirds as much as under MSAA 4x) for
-// the GPU time of 4 samples, and upscales as it resolves; it costs some sharpness in motion,
-// and where surfaces without motion vectors glint (the sea) some ghosting. MSAA stays an option
+// temporal (`aa=taa`: FSR 3.1 specialised to this renderer, post/fsr3/), as most large games' is: it
+// holds still what moves by less than a pixel and upscales as it resolves; it costs some sharpness in
+// motion, and where surfaces without motion vectors glint (the sea) some ghosting. MSAA stays an option
 // for who wants the sharpest image: with no history it never ghosts or softens, and the test mode
 // is measured under it. The options draw the same content (post/Antialiasing.ts).
 //
@@ -46,7 +45,7 @@
 // `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
 // grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
-// mode as they load), `taa` (the temporal resolve's settings, TemporalAA.ts) and `render`
+// mode as they load), `taa` (the temporal modes' settings, fsr3/Fsr3Upscaler.ts) and `render`
 // (RenderScale.ts). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
@@ -88,84 +87,35 @@ export type RenderScaleRule =
 	// running page (assemble/SceneFrame.ts `setResolution`).
 	| { dynamic: { max: number; baseline: number; floor: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
 
-/** The temporal resolve's settings (`aa=taa`; read once as the resolve is built). */
+/** The temporal modes' settings (`aa=taa`, `fsr3` and `gt`; post/fsr3/Fsr3Upscaler.ts,
+ * post/GroundTruth.ts). */
 export interface TemporalSettings {
-	// the history's effective frame count (its blend weight 1 / n) for a still pixel and for one
-	// moving `speedFull` render pixels a frame or more (eased between). 24 still:
-	// with the movers' motion cap (TemporalAA.ts) a moving pixel keeps at most 10 whatever this is,
-	// so the longer still history no longer lengthens the islanders' trail (the islander walk's
-	// ghosting at 24 with the movers no higher than at 12 without), and the second stage
-	// (`taaSmooth`), which averages the history's image again over as many frames, needs the 24 to
-	// take a still camera's sunlit meadow to within twice MSAA's high-pass flicker (2.4 times at
-	// 12). The debug flags that turn the movers or the second stage off leave it at 24; lite (no
-	// movers, no second stage) keeps 12.
-	framesStill: number;
-	// the sea's still frame count (its class share and `waterFar` apply to it as to `framesStill`):
-	// held apart so a longer still history elsewhere does not lengthen it (a longer one, 24, raised the
-	// ghosting and softened the horizon in sea pans)
-	framesStillWater: number;
-	framesMoving: number;
-	speedFull: number;
-	// the neighbourhood clip box's width in standard deviations (variance clipping after Salvi),
-	// still and moving
-	gammaStill: number;
-	gammaMove: number;
-	// per surface class (Motion.ts MOTION_CLASS: opaque, vegetation, water, character, sky): the share
-	// of the history's frames it keeps, and what it adds to the clip box's width
-	classFrames: number[];
-	classGamma: number[];
-	// the view distance (m) over which the sea's share of the history grows from its class's to a whole
-	// one (its waves' phase motion, which the motion vectors leave out, shrinks under a pixel far off)
-	waterFar: number[];
 	// the sea's glints' reactive weight (Water.ts): from 0 at `from` to `max` at `to` times the
 	// luminance of a white diffuse surface under the same light
 	glintReactive: { from: number; to: number; max: number };
-	// the reconstruction filter's Gaussian width (input pixels), running and while the scene rests
-	sigma: number;
-	sigmaRest: number;
-	// the output's sharpening, at an upscale of 1 and of 2 per axis (eased between).
-	// High's at its baseline's 1.5 sat 9 % sharper than the ground truth at rest (overshoot beyond
-	// its range about 4x fsr3's) and flickered more in motion; swept on the Lanczos history fetch
-	// (TemporalHistory.ts) from 0.75 to 2 stops at 1.5, 1.25 (1.5 / 1.0) was the softest that kept the
-	// clips' ghosting (0.137 against 0.136): at rest FLIP against the ground truth 0.049 -> 0.045, the
-	// sharpness 1.09 -> 1.03, the overshoot halved; in motion the shimmer (TI) and high-pass flicker
-	// 3 % and 5 % lower, at fsr3's, FLIP unchanged, the sharpness 0.95 -> 0.90 of the ground truth's.
-	// Softer still raised the pans' ghosting (0.088 -> 0.095 with none).
-	// With the screen shadows and the leaf edge drawn as under MSAA, 1.5 / 1.0 read soft: in the wind
-	// the frame's gradient 0.83 of the ground truth's. 1.0 / 0.5 (0.75 at the baseline's 1.5) reads
-	// 0.86 on the frame and 0.97 to 0.99 on the bamboo, and flickers 0.62 times as much as MSAA.
-	sharpness: [ number, number ];
-	// more sharpening where a surface moves on screen (the history's resampling softens moving detail):
-	// RCAS stops taken off the sharpening at `speed` output pixels a frame and over, per surface class
-	// (as classFrames; all 0: none, and the canvas pass reads no motion; read at load)
-	sharpenMoving: { stops: number[]; speed: number };
-	// the sky (far depth) resolved from the current frame without a history
-	skyPassThrough: boolean;
-	// accumulate in linear light (the display curve undone) rather than display values
-	linear: boolean;
-	// a resting scene (paused clock, still camera): frames rendered before the jitter sequence
-	// starts, and the jitter sequence's length, after which the image holds
+	// a resting scene (paused clock, still camera): frames rendered before the rest's jitter sequence
+	// starts (TemporalRest.ts)
 	restSettle: number;
+	// the rest's jitter sequence: frames from FSR's reset at the rest's start, repeating FSR's phase
+	// sequence. The shortest multiple of the paused page's phase count (18: 4K output rendered at
+	// 1440p) after which a rest of twice its length differs from it by more than one level in under
+	// 0.1 % of the pixels on three close views: 126 (7 phases; 108 left 0.16 % on the meadow, 126
+	// 0.075 %). FSR blends each frame into a running history rather than averaging the sequence, so
+	// its rest needs far more frames than a box filter's (measured at 4K output; a 1600x900 page has
+	// phase 18 too).
 	restSequence: number;
-	// the cheaper resolve (fewer taps, no reactive mask) for the lowest tier
-	lite: boolean;
+	// FSR's RCAS sharpness (0 the least, RCAS at two stops of attenuation, 1 the most). 0, not AMD's
+	// sample's 0.8: against the ground truth's rest on twelve crops of three views (4K output), 0.8
+	// sharpened past it (its mean gradient 1.11-1.29 times the ground truth's on the meadow) and
+	// raised the error by 15 % (1 by 35 %); 0 lands within 5 % of the ground truth's gradient and is
+	// as close as RCAS turned off, and it lowered the cliff edge's flicker against the sky by about a
+	// fifth.
+	sharpness: number;
+	// whether FSR's reactive-mask generator runs (read at load)
+	autoReactive: boolean;
 	// the ground truth's jitter count (`aa=gt`, debug builds: the rest's sequence at the canvas's
 	// resolution, box-filtered): 64 for a still image, 32 (`tier.taa.gtJitters=32`) per frame of a clip
 	gtJitters: number;
-	// FSR 3 (`aa=fsr3`, post/fsr3/Fsr3Upscaler.ts): its RCAS sharpness (0 the least, RCAS at two
-	// stops of attenuation, 1 the most), the rest's jitter sequence (frames from FSR's reset at the rest's start,
-	// repeating FSR's phase sequence), and whether the reactive-mask generator runs. The sequence is
-	// the shortest multiple of the paused page's phase count (18: 4K output rendered at 1440p) after
-	// which a rest of twice its length differs from it by more than one level in under 0.1 % of the
-	// pixels on three close views: 126 (7 phases; 108 left 0.16 % on the meadow, 126 0.075 %).
-	// FSR blends each frame into a running history rather than averaging the sequence, so its rest
-	// needs far more frames than taa's 32 (measured at 4K output; a 1600x900 page has phase 18 too).
-	// The sharpness is 0, not AMD's sample's 0.8: against the ground truth's rest on twelve crops of
-	// three views (4K output), 0.8 sharpened past it (its mean gradient 1.11-1.29 times the ground
-	// truth's on the meadow) and raised the error by 15 % (1 by 35 %); 0 lands within 5 % of the
-	// ground truth's gradient and is as close as RCAS turned off, and it lowered the cliff edge's
-	// flicker against the sky by about a fifth.
-	fsr3: { sharpness: number; restSequence: number; autoReactive: boolean };
 }
 
 // Each setting names who reads it. The table is closed: it is the render pipeline's, a new setting
@@ -178,8 +128,8 @@ export interface QualityProfile {
 	// resolve
 	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`, `SCENE_SAMPLES`)
 	aa: AAMode;
-	// read by: RenderStages.ts createSeaAndPipeline, which hands it to the Pipeline (TemporalAA.ts,
-	// TemporalRest.ts, fsr3/Fsr3Upscaler.ts)
+	// read by: RenderStages.ts createSeaAndPipeline, which hands it to the Pipeline
+	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts)
 	taa: TemporalSettings;
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
 	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection
@@ -270,12 +220,7 @@ export interface QualityProfile {
 export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening' ] as const;
 
 const TAA: TemporalSettings = {
-	framesStill: 24, framesStillWater: 12, framesMoving: 5, speedFull: 16, gammaStill: 1.25, gammaMove: 0.75,
-	classFrames: [ 1, 1, 0.4, 0.8, 0 ], classGamma: [ 0, 0.25, 0, - 0.25, 0 ], waterFar: [ 150, 600 ], glintReactive: { from: 2, to: 8, max: 1 },
-	sigma: 0.42, sigmaRest: 0.30,
-	sharpness: [ 1.0, 0.5 ], sharpenMoving: { stops: [ 0, 0, 1, 0, 0 ], speed: 4 }, skyPassThrough: true, linear: true, restSettle: 8, restSequence: 32, lite: false,
-	gtJitters: 64,
-	fsr3: { sharpness: 0, restSequence: 126, autoReactive: false },
+	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
 };
 
 export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = {
@@ -345,7 +290,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 	},
 	low: {
 		aa: 'taa',
-		taa: { ...TAA, lite: true, framesStill: 12 },
+		taa: { ...TAA },
 		// 900p's pixels at the baseline, 720p's at the floor
 		render: { dynamic: { max: 2, baseline: 1600 * 900, floor: 1280 * 720, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { min, uniform, vec3, vec4 } from 'three/tsl';
-import { restEpoch } from './TemporalRest.ts';
+import { restEpoch, type TemporalRest } from './TemporalRest.ts';
 import { tuneApply } from '../debug/Tune.ts';
 
 type F = THREE.Node<'float'>;
@@ -57,10 +57,19 @@ type V3 = THREE.Node<'vec3'>;
 //   already reported settled: two runs of one view caught different P (the metering a sample apart,
 //   the EV in its last digits), or the frame of the change. A frame of the settled view is the
 //   frame the page draws from then on, so under MSAA (and aa=off) every later reading asks for the
-//   P that ended `pending`, and P does not change under a settled page. Under the temporal modes the
-//   meter reads the jittered image before the resolve, whose EV moves a little from frame to frame
-//   once the rest holds and the jitter runs on: an EV nearer a half stop than that can still move P
-//   (the epoch bump then restarts the rest, and the signal turns false).
+//   P that ended `pending`, and P does not change under a settled page.
+// - Under the temporal modes the meter reads the jittered image before the resolve, so the EV of a
+//   running rest's frames (its settle frames at the running sequence's jitter, then its sequence's
+//   jitters: TemporalRest.ts) moves a little from frame to frame, a few thousandths of a stop in the
+//   views measured. The frame that completes the rest and the frames that hold it are drawn at the
+//   sequence's last jitter, so their EV is a function of the view, and their readings set P as above.
+//   A reading of a running rest's frame (the ticket's `jittered`) never ends `pending`, and moves P
+//   only where the EV lies more than REST_JITTER_MARGIN past the half stop between the P asked for
+//   and a neighbour: far enough that no jitter put it there, so P still follows a cut or a new view
+//   at once. Nearer, a jitter on the other side of the half stop moved P, the epoch bump restarted
+//   the rest, a jitter on the first side moved it back, and where the view's EV lay on a half stop
+//   (the horizon view at a fair noon, 0.003 stop under it) the rest never completed. Now a view
+//   whose held EV asks for the other P takes one more rest, drawn at that P throughout.
 // - The settled P is then a function of the view as long as the EV a frame meters does not depend
 //   on the P it was drawn at. It does only at half float's edges (a value that is subnormal or
 //   flushed to 0 at one P and not the other, the HALF_MAX clamp; the metering histograms' ends lie
@@ -89,8 +98,7 @@ type V3 = THREE.Node<'vec3'>;
 //   a new P by the ratio).
 // - The writers: the scene passes' MRTs (Motion.ts `sceneMRT`, `overlayMRT`), a fragmentNode's
 //   `outputStruct` and a lit material's `meterOutput` (Motion.ts), the composite and what the post
-//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the rain overlay after
-//   the resolve (AfterResolve.ts `afterMRT`), the clouds' view kernels (Clouds.ts: its traces,
+//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the clouds' view kernels (Clouds.ts: its traces,
 //   range boxes and history, whose history follows a new P by the ratio), the haze's light kernel
 //   (VolumetricHaze.ts). Each also holds its value at or below half float's largest (`preExposed`),
 //   so the sun's disc stays finite.
@@ -160,7 +168,12 @@ export function preExposureStops( ev: number ): number {
 
 }
 
-interface PreExposureTicket { stops: number; generation: number; view: number; still: number }
+/** How far (stops) past the half stop between the P now asked for and a neighbour a reading of a
+ * running rest's frame must lie to move P: a metering bin, far over the EV's wobble between the
+ * rest's jitters (see the header). */
+export const REST_JITTER_MARGIN = 0.25;
+
+interface PreExposureTicket { stops: number; generation: number; view: number; still: number; jittered: boolean }
 
 /** What main.ts lists in the settled signal's `pending` while the pre-exposure waits (Settled.ts
  * leaves it out of the quiet a reading must be taken in). */
@@ -246,10 +259,13 @@ class PreExposure {
 	}
 
 	/** What a reading of this frame's exposure needs to be taken into account: its P, generation,
-	 * view and the quiet frames of the view so far, this one included. */
-	ticket(): PreExposureTicket {
+	 * view and the quiet frames of the view so far, this one included, and whether the frame is one
+	 * of a running temporal rest drawn before its held jitter (`rest`: the resolver's, null under
+	 * MSAA and aa=off). */
+	ticket( rest: TemporalRest | null ): PreExposureTicket {
 
-		return { stops: this.stops, generation: this.generation, view: this.view, still: this.still };
+		const jittered = rest !== null && rest.sequence > 0 && rest.frames > 0 && ! rest.converged;
+		return { stops: this.stops, generation: this.generation, view: this.view, still: this.still, jittered };
 
 	}
 
@@ -258,9 +274,19 @@ class PreExposure {
 
 		if ( ticket.generation !== this.generation ) return;
 		this.ev = ev;
-		this.next = preExposureStops( ev );
-		this.fixed = ticket.stops === this.next && ticket.view === this.view && ticket.still >= this.settle;
 		this.readings ++;
+		const asked = preExposureStops( ev );
+		if ( ticket.jittered ) {
+
+			// a frame of a running rest: it moves P only by more than its jitter can, and never ends
+			// `pending` (the held frames' readings decide)
+			if ( Math.abs( ev - ( this.next + PRE_EXPOSURE_BIAS ) ) > 0.5 + REST_JITTER_MARGIN ) this.next = asked;
+			this.fixed = false;
+			return;
+
+		}
+		this.next = asked;
+		this.fixed = ticket.stops === this.next && ticket.view === this.view && ticket.still >= this.settle;
 
 	}
 

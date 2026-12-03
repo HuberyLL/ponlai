@@ -29,6 +29,7 @@ import { AccumulatePixel } from './Accumulate.ts';
 import { RCAS } from './Rcas.ts';
 import { DebugView } from './DebugView.ts';
 import { GenerateReactive } from './AutogenReactive.ts';
+import type { Fsr3Specialisation } from './Specialised.ts';
 
 // FSR 3's pass entry points: one compute kernel per upstream pass, with its permutation.
 //
@@ -55,6 +56,8 @@ import { GenerateReactive } from './AutogenReactive.ts';
 // (`lumaPyramidTail`) right after the luminance pyramid when `plan.spdTail` (the shading-change
 // tail stores nothing, ShadingChangePyramid.ts: the integration skips it, Fsr3Upscaler.ts) -> RCAS when sharpening.
 //
+// A specialised build (Specialised.ts, this renderer's own, not upstream's) wraps or replaces passes' bodies.
+//
 // Differences from upstream: the early-outs above (upstream sizes its dispatches instead); the SPD
 // tails; the SPD_MIPS clear clears only the levels some pass reads (0..2 and 5); the clears are kernels (a WebGPU clear exists only for render attachments and buffers),
 // one per target, writing the values Host.ts lists; the Xbox variants (paired 16-bit
@@ -78,8 +81,9 @@ export interface Fsr3PassKernels {
 type Size = { width: number, height: number };
 
 /** Builds the pass and clear kernels of a context on its bindings. `useLut` picks the Lanczos LUT
- * for the history reprojection (upstream's choice on AMD hardware; Host.ts). */
-export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, useLut = false ): Fsr3PassKernels {
+ * for the history reprojection (upstream's choice on AMD hardware; Host.ts). `specialised`: this
+ * renderer's replacements around passes' bodies (Specialised.ts; not upstream's). */
+export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, useLut = false, specialised: Fsr3Specialisation = {} ): Fsr3PassKernels {
 
 	const flags = b.flags;
 	const kernels = new Map<number, THREE.ComputeNode>();
@@ -130,7 +134,7 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 			case FFX_FSR3UPSCALER_PASS_PREPARE_INPUTS: return kernel( 'PrepareInputs', [ 8, 8 ], src, () => {
 
 				skipWorkgroupsOutside( srcGroups() );
-				PrepareInputs( b, o, ivec2( globalId.xy ) );
+				( specialised.prepareInputs ?? PrepareInputs )( b, o, ivec2( globalId.xy ) );
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_LUMA_PYRAMID: return kernel( 'LumaPyramid', [ 256 ], spd, () => {
@@ -167,7 +171,10 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 			case FFX_FSR3UPSCALER_PASS_ACCUMULATE_SHARPEN: return kernel( passId === FFX_FSR3UPSCALER_PASS_ACCUMULATE ? 'Accumulate' : 'AccumulateSharpen', [ 8, 8 ], dst, () => {
 
 				skipWorkgroupsOutside( dstGroups() );
-				AccumulatePixel( b, o, ivec2( globalId.xy ) );
+				const iPxHrPos = ivec2( globalId.xy );
+				const accumulate = () => AccumulatePixel( b, o, iPxHrPos );
+				if ( specialised.accumulate ) specialised.accumulate( b, iPxHrPos, accumulate );
+				else accumulate();
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_RCAS: return kernel( 'RCAS', [ 64 ], rcas, () => {
