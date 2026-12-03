@@ -35,7 +35,10 @@ type V4 = THREE.Node<'vec4'>;
 // waves' horizontal motion would draw it into streaks). On the water it is carried by the water with
 // a dual-phase flow map (`flowLace`): two copies half a cycle apart, each carried by the flow for
 // one cycle and then put down again at random, cross-faded, so neither is stretched for long and
-// the resets never show; steep faces of white water read a vertical projection rolling down them.
+// the resets never show; steep faces of white water read a vertical projection rolling down them,
+// blended with the level one by the samples' results, never by their coordinates (a coordinate
+// mixed between two projections changes faster across a pixel than its gradients say, and the
+// pattern aliases).
 // The shore's waves are closed forms of the scene clock (Surf.ts, ShoreWaves.ts), so the flow is
 // one too, and a paused frame holds the same foam however it was reached.
 
@@ -348,27 +351,40 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 		If( ww.greaterThan( 0.02 ).and( nearby ), () => {
 
 			const L = a.sunDir;
-			const pq = mix( xz, qv, steep ).toVar(), pflow = mix( flow, down, steep ).toVar();
-			const pgx = mix( gx, qgx, steep ).toVar(), pgy = mix( gy, qgy, steep ).toVar();
-			const bigAt = ( o: V2 ) => sqrt( a.lace( pq.add( o ).div( 6 ), pflow.div( 6 ), 2, pgx.div( 6 ), pgy.div( 6 ) ).x );
-			const big = bigAt( vec2( 0 ) ).toVar();
-			const mid = sqrt( a.lace( pq.div( 2.2 ), pflow.div( 2.2 ), 3, pgx.div( 2.2 ), pgy.div( 2.2 ) ).x );
-			lumps.assign( big.mul( 0.6 ).add( mid.mul( 0.4 ) ) );
 			const A = 0.22; // the lumps' relief (m)
-			reliefPat.assign( big.mul( A ).add( mid.mul( A * 0.45 ) ).add( float( 1 ).sub( lace.x ).mul( A * 0.12 ) ) );
-			wwRelief.assign( reliefPat.mul( ww ) );
-			// the sun's direction in the pattern's coordinates, and its elevation over the surface
-			const Lp = mix( L.xz, vec2( dot( L.xz, tangent ), L.y.mul( 1.1 ) ), steep );
-			const Ld = Lp.div( max( length( Lp ), 1e-3 ) ).toVar();
 			const NdL = dot( a.normal, L );
 			const tanE = NdL.div( max( length( L.sub( a.normal.mul( NdL ) ) ), 0.05 ) ).toVar();
-			const occ = float( 0 ).toVar();
-			for ( const d of [ 0.14, 0.34, 0.7 ] ) {
+			// The pile in each projection (its big and mid lumps, and the sun's occlusion by them), the
+			// two blended by `steep` as the lace is: by their results, never by their coordinates. A
+			// coordinate mixed by `steep` moves across a pixel by the two projections' difference (the
+			// world's xz against the height, tens of metres) times steep's change, which the gradients
+			// passed with it leave out: the pattern was read many texels apart at its finest level and
+			// drew square, dithered blocks in bands across a face wherever steep ran between 0 and 1.
+			const big = float( 0 ).toVar(), mid = float( 0 ).toVar(), occ = float( 0 ).toVar();
+			const pile = ( pq: V2, pflow: V2, pgx: V2, pgy: V2, Lp: V2, weight: F ) => {
 
-				occ.assign( max( occ, smoothstep( 0, 0.05, bigAt( Ld.mul( d ) ).sub( big ).mul( A ).sub( tanE.mul( d ) ) ) ) );
+				const bigAt = ( o: V2 ) => sqrt( a.lace( pq.add( o ).div( 6 ), pflow.div( 6 ), 2, pgx.div( 6 ), pgy.div( 6 ) ).x );
+				const here = bigAt( vec2( 0 ) ).toVar();
+				// the sun's direction in the pattern's coordinates
+				const Ld = Lp.div( max( length( Lp ), 1e-3 ) ).toVar();
+				const shade = float( 0 ).toVar();
+				for ( const d of [ 0.14, 0.34, 0.7 ] ) {
 
-			}
+					shade.assign( max( shade, smoothstep( 0, 0.05, bigAt( Ld.mul( d ) ).sub( here ).mul( A ).sub( tanE.mul( d ) ) ) ) );
 
+				}
+
+				big.addAssign( here.mul( weight ) );
+				mid.addAssign( sqrt( a.lace( pq.div( 2.2 ), pflow.div( 2.2 ), 3, pgx.div( 2.2 ), pgy.div( 2.2 ) ).x ).mul( weight ) );
+				occ.addAssign( shade.mul( weight ) );
+
+			};
+			// (smoothstep is exactly 0 and 1 outside its edges: each projection runs where it weighs)
+			If( steep.lessThan( 1 ), () => pile( xz, flow, gx, gy, L.xz, float( 1 ).sub( steep ) ) );
+			If( steep.greaterThan( 0 ), () => pile( qv, down, qgx, qgy, vec2( dot( L.xz, tangent ), L.y.mul( 1.1 ) ), steep ) );
+			lumps.assign( big.mul( 0.6 ).add( mid.mul( 0.4 ) ) );
+			reliefPat.assign( big.mul( A ).add( mid.mul( A * 0.45 ) ).add( float( 1 ).sub( lace.x ).mul( A * 0.12 ) ) );
+			wwRelief.assign( reliefPat.mul( ww ) );
 			wwShadow.assign( float( 1 ).sub( occ.mul( mix( float( 0.85 ), float( 0.7 ), steep ) ) ) );
 			// the crevices between the lumps: hidden from the sky too
 			wwCav.assign( mix( float( 0.5 ), float( 1 ), smoothstep( 0.05, 0.75, lumps ) ) );
