@@ -991,6 +991,8 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	/** What the warm-up did (null until it starts; its times once it has finished). */
 	warmStats: WarmStats | null = null;
+	/** The warm-up's compiles (a pass's, or a latent group's), all started as `warm` is called: `done` of `total`, and who hears each end (a loading screen's count: RenderStages.ts `awaitWarmUp`). */
+	readonly warmCount = { done: 0, total: 0, heard: null as ( () => void ) | null };
 	private warming: Promise<void> | null = null;
 	// the frame the scene passes compiled for (their scene and camera), and whether the warm-up
 	// started: latents registered after it compile at once
@@ -1038,12 +1040,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	 * `prime: false` (`fgPrime=0`) leaves such passes to their first use. A compile that fails is
 	 * reported (`warmStats.failed`, a warning) and left to the pass's first frame. Runs once; later
 	 * calls return the same promise. */
-	warm( f?: F ): Promise<void> {
-
-		this.warming ??= this.warmAll( f );
-		return this.warming;
-
-	}
+	warm( f?: F ): Promise<void> { return this.warming ??= this.warmAll( f ); }
 
 	private async warmAll( f: F | undefined ): Promise<void> {
 
@@ -1077,6 +1074,9 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 		}
 		// the latents registered so far, each under its pass's binding
 		for ( const latent of this.latents.splice( 0 ) ) pending.push( this.compileLatents( latent ).then( latent.resolve ) );
+		const count = this.warmCount;
+		count.total += pending.length;
+		for ( const p of pending ) void p.then( () => undefined, () => undefined ).then( () => { count.done ++; count.heard?.(); } );
 		await Promise.all( pending );
 		stats.ms = performance.now() - started; // eslint-disable-line ponlai/scene-clock -- the graph's build and warm-up times, a readout
 		if ( unreached.length > 0 ) {

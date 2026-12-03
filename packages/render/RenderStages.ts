@@ -126,9 +126,10 @@ export interface SceneOptions {
 	clouds: number | null;
 }
 
-/** What a query leaves to the app: the day clock's hour and length (s) where it names none, and
- * whether a parked weather may load (Weather.ts `PARKED_WEATHER`: debug pages only). */
-export interface SceneDefaults { hour: number; dayLength: number; parkedWeather: boolean }
+/** What a query leaves to the app: the day clock's hour and length (s) where it names none, the
+ * weather held where it names none (none: the weather evolves on its own), and whether a parked
+ * weather may load (Weather.ts `PARKED_WEATHER`: debug pages only). */
+export interface SceneDefaults { hour: number; dayLength: number; weather?: WeatherName; parkedWeather: boolean }
 
 /**
  * The scene a query's options set: the weather (held when one is asked for, else evolving on its
@@ -143,7 +144,7 @@ export interface SceneDefaults { hour: number; dayLength: number; parkedWeather:
  */
 export function sceneOptions( options: SettingsQuery, defaults: SceneDefaults ): SceneOptions {
 
-	let weather = options.get( 'weather' ) ?? 'fair';
+	let weather = options.get( 'weather' ) ?? defaults.weather ?? 'fair';
 	const preset = options.get( 'preset' );
 	if ( ! defaults.parkedWeather && isParkedWeather( weather ) ) {
 
@@ -157,7 +158,7 @@ export function sceneOptions( options: SettingsQuery, defaults: SceneDefaults ):
 			level: isWindLevel( options.get( 'wind' ) ) ? options.get( 'wind' ) as WindLevel : undefined,
 			heading: options.has( 'windDir' ) && Number.isFinite( Number( options.get( 'windDir' ) ) ) ? Number( options.get( 'windDir' ) ) : undefined,
 		},
-		autoWeather: ! options.has( 'weather' ) && ! options.has( 'wind' ) && ! options.has( 'windDir' ),
+		autoWeather: ! options.has( 'weather' ) && defaults.weather === undefined && ! options.has( 'wind' ) && ! options.has( 'windDir' ),
 		day: { hour: numberSetting( 'hour', defaults.hour, options ),
 			dayLength: Math.max( 30, numberSetting( 'dayLength', defaults.dayLength, options ) ),
 			paused: options.has( 'paused' ) || options.get( 'clock' ) === 'paused', moonPhase: numberSetting( 'moon', 0.5, options ) },
@@ -284,6 +285,8 @@ interface StageParts {
 	overlayLatents: SceneLatents;
 	/** the pipeline precompilation before the first frame, which `awaitWarmUp` waits for */
 	warming: Promise<unknown>;
+	/** its parts besides the graph's own compiles, the graph's whole warm-up last */
+	warmParts: Promise<unknown>[];
 	hazeShadowCompiled: Promise<void>;
 }
 
@@ -862,16 +865,19 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	// its pipelines' keys), with the objects their owners register as drawn only at times; the sky
 	// and the caustics' splats (drawn only while the sun lights them) compile their own renders. The
 	// storm's foam and spray need the world's shore fields and register with it.
-	const warming = Promise.all( [
+	const own = [
 		sky.warm( renderer ),
 		waveMaps.warm(),
 		// the drops and splashes, and the bolts, registered with the passes they draw in before the
 		// graph's warm-up starts, which compiles them with every pass (graph/FrameGraph.ts `warm`)
 		render.rain.registerLatent( overlayLatents ),
 		sky.lightning.registerLatent( pipeline.graph ),
-		pipeline.graph.warm( { scene, waterScene, rainScene, afterScene: AFTER_RESOLVE ? afterScene : undefined, camera, water: null, sun, time: render.simTime } ).then( () => pipeline.resolver?.warm() ),
-	] );
+	];
+	const graphWarm = pipeline.graph.warm( { scene, waterScene, rainScene, afterScene: AFTER_RESOLVE ? afterScene : undefined, camera, water: null, sun, time: render.simTime } ).then( () => pipeline.resolver?.warm() );
+	const warming = Promise.all( [ ...own, graphWarm ] );
 	staged( render ).warming = warming;
+	// (counted one by one besides the graph's own compiles: `awaitWarmUp`)
+	staged( render ).warmParts = [ ...own, graphWarm ];
 	warming.catch( () => undefined ); // reported where it is awaited, before the loop
 
 }
@@ -1041,16 +1047,41 @@ export function bakeWithHaze( render: RenderParts ) {
 
 }
 
-/** Returns the warm-up of every pipeline the frame draws with, which the entry awaits. */
-export function awaitWarmUp( render: RenderParts ) {
+/** Returns the warm-up of every pipeline the frame draws with, which the entry awaits. `count` hears
+ * its compiles as they finish (done of total: the frame graph's compiles one by one, each other
+ * part of the warm-up as one), from the call on. */
+export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {
 
 	const { stormSea, breakers, pipeline } = render;
-	const { overlayLatents, warming, hazeShadowCompiled } = staged( render );
+	const { overlayLatents, warming, warmParts, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	return Promise.all( [ warming, hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), breakers?.registerLatent( pipeline.graph, overlayLatents ) ] );
+	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), breakers?.registerLatent( pipeline.graph, overlayLatents ) ];
+	if ( count ) {
+
+		const { graph } = pipeline;
+		// (the graph's whole warm-up, the last of warmParts, is counted by its compiles instead)
+		const parts = [ ...warmParts.slice( 0, - 1 ), ...late ];
+		let partsDone = 0;
+		const tell = () => count( graph.warmCount.done + partsDone, graph.warmCount.total + parts.length );
+		const counted = () => {
+
+			partsDone ++;
+			tell();
+
+		};
+		for ( const p of parts ) Promise.resolve( p ).then( counted, counted );
+		graph.warmCount.heard = tell;
+		tell();
+
+	}
+	return Promise.all( [ warming, ...late ] ).finally( () => {
+
+		pipeline.graph.warmCount.heard = null;
+
+	} );
 
 }
 
