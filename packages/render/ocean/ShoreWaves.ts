@@ -53,8 +53,9 @@ const TEXEL = 96 / 512;
 /** How far off a beach (m) the surf is evaluated, fading out over its last quarter. */
 export const SURF_REACH = 40;
 /** The cover of the shore's foam (its surface field's A) above which it is fresh white water, a
- * burst at the rock or a bore's roller; below it, foam the water carries (Water.ts reads the two
- * apart for SurfFoam.ts). The foam a bore sheds is held under it. */
+ * burst at the rock; below it, foam the water carries (Water.ts reads the two apart for
+ * SurfFoam.ts). On the beaches the field holds only foam the water carries, under it (the foam
+ * the bores shed, the spray's deposit): their fresh white water is the breaker band's (`bandAt`). */
 export const SHORE_FRESH = 0.6;
 /** The foam the breakers' spray leaves where it falls back into the water (tidewater's shore
  * simulation's deposit): the grid's cell (m, tidewater's), the fixed point its counts are added in,
@@ -109,7 +110,10 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // only laps. It grows in from the open sea's waves where the water is three times as deep as the
 // waves break in and ends at the shore, where the swash on the sand takes over (`swashAt`, which
 // the island's sand reads). Both are closed forms of the land, the swell and the scene clock, with
-// no history.
+// no history. As tidewater's, the surf's foam is two quantities: the fresh white water of the
+// plunge and the roller, which belongs to the wave and moves with its parcels (the breaker band's
+// vertices carry it, `bandAt`: off the band there is none), and the foam the bores shed, which
+// the water carries behind them (the surface field's A, broken into patches over the coast).
 //
 // The white water (A): where a wave runs into the rock it surges up the wall and turns white, then
 // drains back, and the foam it leaves spreads seaward, thins into lace (the water's foam pattern,
@@ -369,9 +373,8 @@ export class ShoreWaves {
 			};
 			const h0 = heightAt( u ).toVar();
 			const slope = dir.mul( heightAt( u.sub( float( 0.15 ).div( lam ) ) ).sub( h0 ).div( 0.15 ) ).mul( env );
-			const patches = smoothstep( - 0.5, 0.45, mx_noise_float( vec3( q.mul( 0.06 ), m.mul( 2.9 ).add( shared.time.mul( 0.05 ) ) ) ) );
-			const white = surfWhiteWater( u.mul( lam ).negate(), lam, P ).mul( mix( float( 0.3 ), float( 1 ), patches ) ).toVar();
-			// the foam the bores shed, fading behind them: this wave's and the two before
+			// the foam the bores shed, fading behind them: this wave's and the two before (the bores'
+			// own white water is the band's, `bandAt`)
 			const shed = float( 0 ).toVar();
 			for ( let k = 0; k < 3; k ++ ) {
 
@@ -383,8 +386,10 @@ export class ShoreWaves {
 					.mul( k === 2 ? float( 1 ).sub( smoothstep( 2.2, 2.5, since ) ) : float( 1 ) ) ) );
 
 			}
-			// (the shed foam held under SHORE_FRESH, so that the water reads it as carried foam)
-			const foam = max( white, shed.mul( SHORE_FRESH ) ).mul( env ).mul( smoothstep( 0.01, 0.06, arriving ) );
+			// (held under SHORE_FRESH, so that the water reads it as carried foam, and broken into
+			// patches over the coast, different for every wave)
+			const patches = smoothstep( - 0.5, 0.45, mx_noise_float( vec3( q.mul( 0.06 ), m.mul( 2.9 ).add( shared.time.mul( 0.05 ) ) ) ) );
+			const foam = shed.mul( SHORE_FRESH ).mul( mix( float( 0.3 ), float( 1 ), patches ) ).mul( env ).mul( smoothstep( 0.01, 0.06, arriving ) );
 			return vec4( h0.mul( env ), slope, foam );
 
 		} )();
@@ -659,13 +664,17 @@ export class ShoreWaves {
 	 * height less the surface field's at p (m), so the band's height is the field's plus `rise`
 	 * and the rock's reflected wave stays in it; `normal` the surface's normal there, from the
 	 * cross-section a step shoreward on, tilted by the roller's lumps; `face` the share of the
-	 * clear face of a plunging wave; `weight` the beach's share (as the surface field blends the
-	 * surf with the rock's waves). Each is multiplied by the beach's share, so off the beaches the
-	 * band is the surface field's water. Read in the vertex stage only.
+	 * clear face of a plunging wave; `white` the fresh white water the parcel carries (tidewater's
+	 * `shoreWhitewater` at the parcel's place on the cross-section); `wave` ( the waves' direction
+	 * here (xz), the wave's amplitude (m), its breaking b ); `weight` the beach's share (as the
+	 * surface field blends the surf with the rock's waves). Each but the normal, the amplitude and b
+	 * is multiplied by the beach's share, so off the beaches the band is the surface field's water.
+	 * Read in the vertex stage only.
 	 */
-	bandAt( p: V2, time: F ): { shift: V2; rise: F; normal: V3; face: F; weight: F } {
+	bandAt( p: V2, time: F ): { shift: V2; rise: F; normal: V3; face: F; white: F; wave: THREE.Node<'vec4'>; weight: F } {
 
-		const out = { shift: vec2( 0 ).toVar(), rise: float( 0 ).toVar(), normal: vec3( 0, 1, 0 ).toVar(), face: float( 0 ).toVar(), weight: float( 0 ).toVar() };
+		const out = { shift: vec2( 0 ).toVar(), rise: float( 0 ).toVar(), normal: vec3( 0, 1, 0 ).toVar(), face: float( 0 ).toVar(), white: float( 0 ).toVar(),
+			wave: vec4( 0 ).toVar(), weight: float( 0 ).toVar() };
 		const q = this.toUV( p ).toVar();
 		const sd = this.distanceAt( p ).toVar();
 		If( sd.greaterThan( - 0.5 ).and( sd.lessThan( SURF_REACH ) ), () => {
@@ -730,6 +739,13 @@ export class ShoreWaves {
 				out.rise.assign( s0.y.sub( field0 ).mul( env ).add( lift ).mul( beach ) );
 				out.normal.assign( normal );
 				out.face.assign( mask.x );
+				out.white.assign( surfWhiteWater( s0.x.sub( u.mul( lam ) ), lam, P ).mul( env ).mul( smoothstep( 0.01, 0.06, arriving ) ).mul( beach ) );
+				// (the waves' direction where the parcel is now, not where it rests: the band's triangles
+				// are interpolated where they are drawn, and a face's parcels have come metres shoreward,
+				// so their resting directions would bend the foam's flow at every edge)
+				const there = this.surf.sample( this.toUV( p.add( out.shift ) ) ).level( float( 0 ) ).yz.toVar();
+				const dirThere = select( length( there ).greaterThan( 1e-3 ), there.div( max( length( there ), 1e-3 ) ), dir );
+				out.wave.assign( vec4( dirThere.mul( beach ), A, P.b ) );
 				out.weight.assign( beach );
 
 			} );
