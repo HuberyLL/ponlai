@@ -16,7 +16,7 @@ import * as H from './Host.ts';
 import * as R from './Resources.ts';
 import { fsr3MipBiasScale } from './MipBias.ts';
 import { preExposure } from '../PreExposure.ts';
-import { skyPassThrough, prepareInputsWithoutScatter, PreviousSurface, type Fsr3Specialisation } from './Specialised.ts';
+import { skyPassThrough, prepareInputsWithoutScatter, withoutShadingChange, PreviousSurface, type Fsr3Specialisation } from './Specialised.ts';
 import type { N } from './Core.ts';
 import { FsrRcasF } from './Fsr1Rcas.ts';
 
@@ -230,6 +230,8 @@ export class Fsr3Upscaler {
 	/** Whether RCAS runs in the post chain's first pass on FSR's output (`sharpened`) rather than as
 	 * FSR's own pass (Specialised.ts, Sharpening). */
 	readonly postSharpening: boolean;
+	// whether the shading-change pyramid and pass run (not under Specialised.ts's Shading change)
+	private readonly shadingChange: boolean;
 
 	constructor( renderer: THREE.WebGPURenderer, graph: FrameGraph<unknown>, inputs: Fsr3GraphInputs, options: Fsr3Options ) {
 
@@ -297,18 +299,20 @@ export class Fsr3Upscaler {
 		const specialisation: Fsr3Specialisation = {};
 		if ( on( 'Sky' ) ) specialisation.accumulate = skyPassThrough( ( uv ) => texture( g.texture( inputs.hdr ), uv ).level( float( 0 ) ) );
 		this.postSharpening = on( 'Rcas' );
+		this.shadingChange = ! on( 'Shading' );
+		const Bindings = this.shadingChange ? Fsr3Bindings : withoutShadingChange( Fsr3Bindings );
 		const surfaceDepthPrev = on( 'Depth' ) ? inputs.surfaceDepthPrev ?? null : null;
 		if ( surfaceDepthPrev ) {
 
 			const tPrev = texture( g.texture( surfaceDepthPrev ) );
 			const surface = this.previousSurface = new PreviousSurface();
 			this.surfaceDepthPrev = surfaceDepthPrev;
-			this.bindings = surface.bindings( { ...description(), inputs: fsrInputs }, ( p ) => load( tPrev, p ).r, near );
+			this.bindings = surface.bindings( { ...description(), inputs: fsrInputs }, ( p ) => load( tPrev, p ).r, near, Bindings );
 			specialisation.prepareInputs = prepareInputsWithoutScatter;
 
 		} else {
 
-			this.bindings = new Fsr3Bindings( { ...description(), inputs: fsrInputs } );
+			this.bindings = new Bindings( { ...description(), inputs: fsrInputs } );
 
 		}
 		this.graph = g;
@@ -418,6 +422,8 @@ export class Fsr3Upscaler {
 					label: 'FSR 3', size, neverCull: true, when, whenLabel: 'fsr3 dispatching', compute: [ k.pass( passId ), ...extra ],
 					run: () => {
 
+						// `flags.fsrSkip<Pass> = true` skips a pass at run time (its cost; DebugFlags.ts)
+						if ( debugFlags[ `fsrSkip${ name.slice( 4 ) }` ] === true ) return;
 						dispatch( passId );
 						after?.();
 
@@ -441,8 +447,12 @@ export class Fsr3Upscaler {
 
 		} );
 		// (its tail stores only levels above 5, which nothing reads: not dispatched)
-		pass( 'fsr3ShadingChangePyramid', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, RENDER, () => {} );
-		pass( 'fsr3ShadingChange', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, HALF, () => {} );
+		if ( this.shadingChange ) {
+
+			pass( 'fsr3ShadingChangePyramid', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE_PYRAMID, RENDER, () => {} );
+			pass( 'fsr3ShadingChange', H.FFX_FSR3UPSCALER_PASS_SHADING_CHANGE, HALF, () => {} );
+
+		}
 		pass( 'fsr3PrepareReactivity', H.FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY, RENDER, ( b ) => {
 
 			b.readOptional( inputs.velocity );

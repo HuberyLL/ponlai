@@ -3,7 +3,7 @@
 // frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
 // after their pyramids. Beside what a frame dispatches it builds the generator (on as if
 // `autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
-// and the debug view. The Lanczos LUT permutation is left out: the page never builds it. The
+// and the debug view (and under aa=taa the shading-change pyramid and pass, and RCAS: Specialised.ts). The Lanczos LUT permutation is left out: the page never builds it. The
 // settings are the page's tier's, `tier.` options included (`--q`).
 //
 // The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with

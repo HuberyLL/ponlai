@@ -169,9 +169,10 @@ page are in `packages/render/debug/DebugFlags.ts`.
   render resolution, and the bloom and the colour grade run on its output at the canvas resolution.
   - Under `aa=taa` FSR runs with this renderer's own knowledge in place of some of what the stock
     upscaler estimates: the sky passed through, the disocclusion test on the previous frame's own
-    depth, and RCAS moved into the post chain's first pass (`fsr3/Specialised.ts`). Under
-    `aa=fsr3` it runs as AMD ships it. `flags=fsrSpecSky:false`, `fsrSpecDepth:false` and
-    `fsrSpecRcas:false` turn one specialisation off (read at load).
+    depth, RCAS moved into the post chain's first pass, and no shading-change estimate
+    (`fsr3/Specialised.ts`). Under `aa=fsr3` it runs as AMD ships it. `flags=fsrSpecSky:false`,
+    `fsrSpecDepth:false`, `fsrSpecRcas:false` and `fsrSpecShading:false` turn one specialisation off
+    (read at load).
   - Once it has converged, a paused page shows FSR's rest image (`tier.taa.restSequence` frames
     from a reset, then held: `TemporalRest.ts`). Anything that changes the scene raises a scene
     event (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the

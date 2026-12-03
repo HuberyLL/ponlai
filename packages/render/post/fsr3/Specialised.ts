@@ -37,6 +37,15 @@ import { FSR3UPSCALER_FP16_MAX, GetViewSpaceDepthInMeters } from './Common.ts';
 //   colour; Fsr3Upscaler.ts `sharpened`), so a canvas-size write and read go. The bloom and the
 //   rest's held copy see the unsharpened output. At the frame's edge the cross clamps where FSR's
 //   pass reads 0.
+// - Shading change (`fsrSpecShading`): FSR estimates where the lighting changed under a still
+//   surface by comparing this frame's luma pyramid with the previous frame's (the shading-change
+//   pyramid and pass) and shortens the history there. This renderer's light changes slowly (the
+//   scene clock, the swayed shadows), what changes at once is masked as reactive (the rain's veil)
+//   and a scene event clears the history (SceneEvents.ts), so the two passes go and the
+//   reactivity reads a shading change of 0: the dilated reactive mask alone. Measured on clips of
+//   swaying bamboo and its moving shadows on the meadow: flicker unchanged, the mean difference
+//   from the ground truth 1-2 % larger (about 0.15-0.2 of a level), and 2-3 % less GPU time a
+//   frame on high at 4K output. (The luma pyramid stays: the accumulation reads its farthest depth.)
 
 /** What a specialised build replaces, given to `createPassKernels`. */
 export interface Fsr3Specialisation {
@@ -66,6 +75,22 @@ export function skyPassThrough( sampleColor: ( uv: N ) => N ): NonNullable<Fsr3S
 			b.StoreNewLocks( iPxHrPos, float( 0 ) );
 
 		} ).Else( accumulate );
+
+	};
+
+}
+
+/** The bindings' class without FSR's shading-change estimate (see the header, Shading change):
+ * its sample reads 0. */
+export function withoutShadingChange( Base: typeof Fsr3Bindings ): typeof Fsr3Bindings {
+
+	return class extends Base {
+
+		SampleShadingChange(): N {
+
+			return float( 0 );
+
+		}
 
 	};
 
@@ -121,11 +146,12 @@ export class PreviousSurface {
 	}
 
 	/** The bindings whose `LoadReconstructedPrevDepth` reads the previous surface. `loadViewZ` loads
-	 * its view z at a render pixel (the sky: -9e4 or below); `near` is the camera's near plane. */
-	bindings( desc: Fsr3BindingsDescription, loadViewZ: ( p: N ) => N, near: N ): Fsr3Bindings {
+	 * its view z at a render pixel (the sky: -9e4 or below); `near` is the camera's near plane;
+	 * `Base` the bindings' class it extends. */
+	bindings( desc: Fsr3BindingsDescription, loadViewZ: ( p: N ) => N, near: N, Base: typeof Fsr3Bindings = Fsr3Bindings ): Fsr3Bindings {
 
 		const surface = this;
-		return new class extends Fsr3Bindings {
+		return new class extends Base {
 
 			LoadReconstructedPrevDepth( iPxPos: N ): N {
 
