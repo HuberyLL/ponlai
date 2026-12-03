@@ -28,6 +28,9 @@
 // generator (post/fsr3/Fsr3Upscaler.ts, read at load; off unless true); `fsrJitterSign` and
 // `fsrMotionScale` (numbers, 1 unless set) multiply the jitter offset and the motion vector scale
 // FSR is given, every frame (the conventions' checks: -1 tells FSR the wrong jitter sign).
+// Under aa=taa and aa=fsr3, `fsrSkip<Pass> = true` (the pass's graph name less `fsr3`, as
+// `fsrSkipLumaInstability`) skips that FSR pass, read every frame: at load its outputs keep their
+// cleared 0s (an ablation's clip), and --toggle "s.flags.fsrSkipLumaInstability = on" times it.
 //
 // `shadowWind = false` casts the plants' shadows in their rest pose (vegetation/VegetationShadow.ts) and
 // brings back the sun's map's stepped redraws (lighting/SunShadow.ts); on unless false, the swayed

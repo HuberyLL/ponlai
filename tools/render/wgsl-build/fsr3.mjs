@@ -2,8 +2,9 @@
 // from the page's own Fsr3Upscaler (its resources, inputs, flags and clear jobs), in the order a
 // frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
 // after their pyramids. Beside what a frame dispatches it builds the generator (on as if
-// `fsr3.autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
-// and the debug view. The Lanczos LUT permutation is left out: the page never builds it.
+// `autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
+// and the debug view (and under aa=taa the shading-change pyramid and pass, and RCAS: Specialised.ts). The Lanczos LUT permutation is left out: the page never builds it. The
+// settings are the page's tier's, `tier.` options included (`--q`).
 //
 // The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with
 // the graph's linear filter. The exposure is the page's builder (Pipeline.ts `exposureRead`): a new
@@ -17,7 +18,8 @@ import { Fsr3Upscaler } from '../../../packages/render/post/fsr3/Fsr3Upscaler.ts
 import * as H from '../../../packages/render/post/fsr3/Host.ts';
 import * as R from '../../../packages/render/post/fsr3/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
-import { QUALITY } from '../../../packages/render/Quality.ts';
+import { loadTier, qualityProfile } from '../../../packages/render/Quality.ts';
+import { FSR3_SPECIALISED } from '../../../packages/render/post/Antialiasing.ts';
 
 // a graph resource as Pipeline.ts declares it
 function input( name, format, type ) {
@@ -41,12 +43,15 @@ export default function ( { renderer } ) {
 		hdr: rgba16( 'hdr' ), velocity: rgba16( 'velocity' ), sceneColor: rgba16( 'sceneColor' ), opaqueColor: rgba16( 'opaqueColor' ),
 		surfaceDepth: input( 'surfaceDepth', THREE.RedFormat, THREE.FloatType ),
 		veilReactive: input( 'veilReactive', THREE.RedFormat, THREE.HalfFloatType ),
+		// (read only by the specialised build, Specialised.ts)
+		surfaceDepthPrev: input( 'surfaceDepthPrev', THREE.RedFormat, THREE.FloatType ),
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
-	const taa = QUALITY.high.taa;
-	const settings = { ...taa, fsr3: { ...taa.fsr3, autoReactive: true } };
-	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure, debugView: true } );
+	// (the page's tier with its `tier.` options; `--q aa=taa` builds the specialised kernels, the
+	// game's TAA, Specialised.ts, and `--q aa=fsr3` the stock ones)
+	const settings = { ...qualityProfile( loadTier() ).taa, autoReactive: true };
+	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, specialised: FSR3_SPECIALISED, exposure, debugView: true } );
 
 	// (the upscaler's private kernels, generator and clear jobs)
 	const k = fsr.kernels;

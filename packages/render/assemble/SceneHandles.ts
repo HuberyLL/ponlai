@@ -178,7 +178,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			pipelines: pipelineCount?.total ?? 0,
 			graph: graphDiagnostics(),
 			// the temporal resolve: its mode, the rest (converged, frames, target), the jitter, the history's
-			// resets, the input and output sizes and whether reactive inputs are read (TemporalAA.ts)
+			// resets, the input and output sizes (post/fsr3/Fsr3Upscaler.ts, post/GroundTruth.ts)
 			taa: pipeline.resolver?.diagnostics() ?? null,
 			// whether the paused page will draw the same frame from now on, and why not (post/Settled.ts)
 			settled: pipeline.settled.value,
@@ -242,16 +242,15 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// medium's amount and shape, the light's weights, the deck's shares; read, never written
 		hazeKey,
 		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ), applyQuality: ( overrides: Partial<QualityProfile> ) => applySkyQuality( { ...quality, ...overrides } ),
-		// the temporal resolve (TemporalAA.ts, TemporalRest.ts): its live settings and parameters (`params`), the rest, the
-		// epoch, and `restart()`, which starts the history and the rest over (a cut and an epoch bump)
-		// (under fsr3 the same handles from FSR 3's upscaler, which has no such parameters: the capture tools wait on
-		// its rest through them)
+		// the temporal resolve (FSR 3 or the ground truth; post/TemporalRest.ts): its live settings, the
+		// rest, the epoch, and `restart()`, which starts the history and the rest over (a cut and an
+		// epoch bump); the capture tools wait on its rest through them
 		taa: pipeline.resolver ? {
-			resolve: pipeline.resolver, settings: pipeline.resolver.settings, params: pipeline.temporal?.params ?? null, rest: pipeline.resolver.rest, epoch: restEpoch,
+			resolve: pipeline.resolver, settings: pipeline.resolver.settings, rest: pipeline.resolver.rest, epoch: restEpoch,
 			get converged() { return pipeline.resolver!.converged; },
 			restart: () => renderEvent( 'restart' ),
 		} : null,
-		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=fsr3): its rest, live settings and diagnostics()
+		// FSR 3 (post/fsr3/Fsr3Upscaler.ts, aa=taa and fsr3): its rest, live settings and diagnostics()
 		fsr3: pipeline.fsr3,
 		// the profiler's A/B (profile-frame --compare): while it keeps this page stopped for the other
 		// page's slices, the dynamic scale's clock stands still (DynamicResolution.ts `clock`), so its

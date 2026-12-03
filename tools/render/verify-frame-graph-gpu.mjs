@@ -49,11 +49,12 @@
 // 4. The app's own materials (the page under taa without meadow shadows): a vegetation mesh with its depth copy (the meadow's
 //    near draw, a plain mesh whose blades its compute pass generates in the probe's renderer for
 //    the probe's camera and draws from indirect arguments), under a shadow-casting sun (whose pass
-//    builds their nodes without an MRT), and the storm's spray, each
-//    drawn by a fresh renderer into a plain target and into its pass's layout and MRT (the
-//    scene MRT; the spray's after-resolve MRT), in both orders, drawn and warmed (`compileInto`
-//    first). Each draw needs its own pipeline (a warmed one none), a fragment shader with one output
-//    per attachment, and the vegetation's velocity its motion class over a tenth of the target.
+//    builds their nodes without an MRT), drawn by a fresh renderer into a plain target and into its
+//    pass's layout and MRT (the scene MRT), in both orders; and the storm's spray, whose
+//    fragmentNode is an output struct of the overlay pass's three attachments, into that layout
+//    under the overlay MRT; drawn and warmed (`compileInto` first). Each draw needs its own
+//    pipeline (a warmed one none), a fragment shader with one output per attachment, and the
+//    vegetation's velocity its motion class over a tenth of the target.
 //
 // Output: on stdout, `ok` or `FAIL` per check; the report as JSON in
 // artifacts/verification/frame-graph-gpu.json.
@@ -552,10 +553,10 @@ async function probeTemporal() {
 
 // In the app's page under taa (dev server): the cache keys with the app's own materials, a
 // vegetation mesh (its depth copy and its shaded draw, and a shadow pass over them, which builds
-// their nodes without an MRT) and the storm's spray, each drawn by a fresh renderer into a
-// plain target and into the target and MRT its pass draws with (the scene MRT; the spray's
-// after-resolve MRT), in both orders, and again with each draw compiled first by the warm-up's
-// compile (`compileInto`). Every draw of the material must have its own pipeline for its layout (a
+// their nodes without an MRT), drawn by a fresh renderer into a plain target and into the target
+// and MRT its pass draws with (the scene MRT), in both orders, and the storm's spray into the
+// overlay pass's target and MRT (it draws nowhere else), each again with each draw compiled first
+// by the warm-up's compile (`compileInto`). Every draw of the material must have its own pipeline for its layout (a
 // second draw into the other layout makes a new one; a warmed draw makes none), its fragment
 // shader as many outputs as its target has attachments, and the vegetation's velocity its class.
 async function probeReal() {
@@ -564,8 +565,7 @@ async function probeReal() {
 	const url = ( name ) => source.match( new RegExp( `from\\s*["'](/[^"']*${ name }[^"']*)["']` ) )?.[ 1 ];
 	const THREE = await import( url( 'three_webgpu' ) );
 	const { compileInto } = await import( '/packages/render/post/graph/Compile.ts' );
-	const { sceneMRT, MOTION_CLASS } = await import( '/packages/render/post/Motion.ts' );
-	const { afterMRT, RAIN_OVERLAY } = await import( '/packages/render/post/AfterResolve.ts' );
+	const { sceneMRT, overlayMRT, MOTION_CLASS, METER_LIGHT } = await import( '/packages/render/post/Motion.ts' );
 	const s = window.__PONLAI__;
 	const SIZE = 64;
 	const cases = [];
@@ -628,7 +628,13 @@ async function probeReal() {
 	const target = ( names ) => {
 
 		const rt = new THREE.RenderTarget( SIZE, SIZE, { count: names.length, type: THREE.HalfFloatType, depthBuffer: true } );
-		names.forEach( ( name, i ) => { rt.textures[ i ].name = name; } );
+		names.forEach( ( name, i ) => {
+
+			rt.textures[ i ].name = name;
+			// (the metering illuminance has one channel, as Pipeline.ts declares it)
+			if ( name === METER_LIGHT ) rt.textures[ i ].format = THREE.RedFormat;
+
+		} );
 		return rt;
 
 	};
@@ -809,7 +815,8 @@ async function probeReal() {
 	// The vegetation: its nodes first built by the sun's shadow pass (no MRT), then drawn in its
 	// pass; or drawn in its pass first (no shadow), then the shadow pass, then the pass again. Under
 	// the temporal modes it draws only in its pass (its velocity is its own MRT output). The spray:
-	// plain and in its pass, both ways round.
+	// in the overlay pass, the only place it draws (its fragmentNode's output struct has the pass's
+	// three attachments, so it cannot draw into another layout).
 	const subjects = [];
 	if ( vegetation ) subjects.push( { name: 'probeVegetation', what: `vegetation (${ vegetation.name }, drawn indirectly)`, mesh: vegetation, layout: [ 'sceneColor', 'velocity' ], mrt: sceneMRT, velocityClass: MOTION_CLASS.vegetation,
 		// (the camera stands in the meadow, whose blades cover about 40 % of the target: a draw with
@@ -817,8 +824,8 @@ async function probeReal() {
 		minPixels: SIZE * SIZE / 10,
 		orders: { 'shadow-first': [ 'shadow', 'pass' ], 'pass-first': [ 'pass-noShadow', 'shadow', 'pass' ] } } );
 	else cases.push( { name: 'vegetation', pass: false, detail: 'no meadow draw (a plain vegetation mesh drawn indirectly) with a depth copy in the scene' } );
-	if ( spray ) subjects.push( { name: 'probeSpray', what: 'spray (after-resolve MRT)', mesh: spray, layout: [ RAIN_OVERLAY ], mrt: afterMRT,
-		orders: { 'plain-first': [ 'plain', 'pass' ], 'pass-first': [ 'pass', 'plain' ] } } );
+	if ( spray ) subjects.push( { name: 'probeSpray', what: 'spray (overlay MRT)', mesh: spray, layout: [ 'sceneColor', 'velocity', METER_LIGHT ], mrt: overlayMRT,
+		orders: { 'in its pass': [ 'pass' ] } } );
 	else cases.push( { name: 'spray', pass: false, detail: 'no spray mesh' } );
 	for ( const subject of subjects ) {
 

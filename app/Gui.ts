@@ -119,25 +119,14 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 		reloadWith( { aa: mode, msaa: null, gui: gui._hidden ? null : '' } );
 
 	} );
-	// The temporal resolve's parameters (TemporalAA.ts), live: the tier's `taa` table is where they start. A
-	// change restarts the rest of a paused scene (the rest's key holds them).
-	// FSR 3's sharpness (RCAS: 0 the least, 1 the most), live: a change restarts its rest
-	if ( pipeline.fsr3 ) antialiasingF.add( pipeline.fsr3.settings.fsr3, 'sharpness', 0, 1, 0.01 ).name( 'FSR sharpness' );
-	if ( pipeline.temporal ) {
+	// The temporal resolve's settings (Quality.ts `taa`), live: a change restarts the rest of a paused
+	// scene (the rest's key holds them). FSR's sharpness (RCAS: 0 the least, 1 the most).
+	if ( pipeline.fsr3 ) {
 
-		const T = pipeline.temporal.settings;
-		antialiasingF.add( T, 'framesStill', 1, 32, 1 ).name( 'history frames, still' );
-		antialiasingF.add( T, 'framesMoving', 1, 32, 1 ).name( 'history frames, moving' );
-		antialiasingF.add( T, 'speedFull', 1, 64, 1 ).name( 'moving from (px/frame)' );
-		antialiasingF.add( T, 'gammaStill', 0.25, 3, 0.05 ).name( 'clip box, still (sd)' );
-		antialiasingF.add( T, 'gammaMove', 0.25, 3, 0.05 ).name( 'clip box, moving (sd)' );
-		antialiasingF.add( T, 'sigma', 0.2, 0.8, 0.01 ).name( 'filter sigma (px)' );
-		antialiasingF.add( T, 'sigmaRest', 0.2, 0.8, 0.01 ).name( 'filter sigma at rest (px)' );
-		antialiasingF.add( T.sharpness, '0', 0, 2, 0.05 ).name( 'taa softness at 1:1' );
-		antialiasingF.add( T.sharpness, '1', 0, 2, 0.05 ).name( 'taa softness at 2:1' );
-		antialiasingF.add( T, 'skyPassThrough' ).name( 'sky without history' );
+		const T = pipeline.fsr3.settings;
+		antialiasingF.add( T, 'sharpness', 0, 1, 0.01 ).name( 'sharpness' );
 		antialiasingF.add( T, 'restSettle', 0, 32, 1 ).name( 'rest: settle frames' );
-		antialiasingF.add( T, 'restSequence', 0, 64, 1 ).name( 'rest: jitter frames' );
+		antialiasingF.add( T, 'restSequence', 0, 256, 1 ).name( 'rest: jitter frames' );
 
 	}
 	const groundF = gui.addFolder( 'Ground' );

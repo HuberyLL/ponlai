@@ -25,8 +25,8 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // unless set), whatever a material's own MRT node says, which changes its shader's outputs only.
 // The scene MRT draws the colour with each material's own blending and overwrites the velocity, so
 // whatever is drawn last at a pixel, transparent or not, leaves its motion there. The overlay MRT,
-// for what the overlay pass draws over the finished scene (under the ground truth the rain and the
-// storm's spray, which taa draw after the resolve: AfterResolve.ts), blends
+// for what the overlay pass draws over the finished scene (under the temporal modes the rain and
+// the storm's spray), blends
 // the colour as the material says and keeps the velocity's rgb (Zero / One), while its alpha, the
 // reactive weight, takes the larger of the two (One / One, Max): a streak keeps the motion of the
 // surface behind it. tools/render/verify-frame-graph-gpu.mjs checks both blends on the GPU.
@@ -101,6 +101,16 @@ export const motionUniforms = {
  * glints' reactive weight (Water.ts): smoothstep( glintFrom, glintTo, the glint's luminance over a
  * white diffuse surface's ) times glintMax (TemporalSettings.glintReactive, set by the resolve). */
 export const reactiveUniforms = { flash: uniform( 0 ), glintFrom: uniform( 2 ), glintTo: uniform( 8 ), glintMax: uniform( 1 ) };
+
+/** Sets the glints' reactive weight from a temporal mode's settings (`TemporalSettings.glintReactive`):
+ * the resolve or FSR 3, each frame. */
+export function setGlintReactive( glint: { from: number; to: number; max: number } ): void {
+
+	reactiveUniforms.glintFrom.value = glint.from;
+	reactiveUniforms.glintTo.value = glint.to;
+	reactiveUniforms.glintMax.value = glint.max;
+
+}
 
 // ---- the frame's state
 

@@ -127,7 +127,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |
 | `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom and the display chain. |
 | `packages/render/post/graph/` | The frame graph, which declares every pass and its targets and precompiles their pipelines. |
-| `packages/render/post/fsr3/` | The FSR 3 upscaler. |
+| `packages/render/post/fsr3/` | The FSR 3 upscaler, and its specialisation for this renderer: the game's TAA. |
 | `packages/render/look/` | The look's table types, their readers and the neutral set. |
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |

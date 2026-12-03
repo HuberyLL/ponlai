@@ -8,7 +8,6 @@ import * as THREE from 'three/webgpu';
 import { mrt } from 'three/tsl';
 import { TEMPORAL } from './Antialiasing.ts';
 import { overlayMRT, sceneMRT } from './Motion.ts';
-import { afterMRT } from './AfterResolve.ts';
 import { SS_SHADOW, screenShadowView } from './MeadowShadows.ts';
 import { GTAO, gtaoView } from './GTAO.ts';
 import { FrameGraph, type ResourceHandle } from './graph/FrameGraph.ts';
@@ -166,7 +165,7 @@ export function declarePasses( p: Pipeline ): void {
 		} );
 
 	}
-	let { hdr, sharp, display, easu, canvas, veilReactive, rainAir } = p.resources;
+	let { hdr, sharp, display, easu, canvas, veilReactive } = p.resources;
 	// the light shafts: the open sky near the sun, and the rays marched over it (while the sun is
 	// toward the view: the composite weighs them by `facing`, 0 otherwise)
 	const shaftReads = p.shafts.passes( g, surfaceDepth );
@@ -210,8 +209,7 @@ export function declarePasses( p: Pipeline ): void {
 		// (the attachments in this order: the struct's; the MRT only declares both to the graph,
 		// unblended, as the resolve's does)
 		if ( veilReactive ) veilReactive = b.write( veilReactive );
-		if ( rainAir ) rainAir = b.write( rainAir );
-		return { label: 'composite (air, fog, veil)', quad: compositeQuad, mrt: veilReactive || rainAir ? mrt( {} ) : null };
+		return { label: 'composite (air, fog, veil)', quad: compositeQuad, mrt: veilReactive ? mrt( {} ) : null };
 
 	} );
 	// the metering histograms of hdr and meterLight, after the composite and before the bloom,
@@ -222,9 +220,11 @@ export function declarePasses( p: Pipeline ): void {
 	const exposureState = metering.meterPass( g, p.resources.exposureState, exposureStatePrev );
 	g.copyToPersistent( exposureState, exposureStatePrev );
 	const readExposure = ( b: PassBuilder ) => b.read( exposureState );
-	// FSR 3 on hdr (Fsr3Upscaler.ts), whose output (or, while the rest's sequence runs, the held copy
-	// of the last running frame's) the passes below read in place of hdr
+	// The temporal resolve on hdr, whose image the passes below read in place of hdr: FSR 3
+	// (Fsr3Upscaler.ts: its output, or while the rest's sequence runs the held copy of the last
+	// running frame's) or the ground truth (GroundTruth.ts)
 	const fsr3 = p.fsr3 ? p.fsr3.declare( g as unknown as FrameGraph<unknown>, { hdr: hdr!, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, exposure: exposureState } ) : null;
+	const groundTruth = p.groundTruth ? p.groundTruth.declare( hdr! ) : null;
 	const readHdr = ( b: PassBuilder ) => {
 
 		if ( fsr3 ) {
@@ -232,7 +232,7 @@ export function declarePasses( p: Pipeline ): void {
 			b.readOptional( fsr3.output );
 			b.readOptional( fsr3.held );
 
-		} else b.read( hdr! );
+		} else b.read( groundTruth ?? hdr! );
 
 	};
 	// the bloom (PhysicalBloom.ts, sixteen passes): the sky's mask from the surface's depth, then
@@ -251,6 +251,8 @@ export function declarePasses( p: Pipeline ): void {
 
 		if ( hdr ) readHdr( b );
 		else compositeReads( b );
+		// (FSR's RCAS in this pass works on exposed colour)
+		if ( p.fsr3?.postSharpening ) readExposure( b );
 		b.readOptional( bloomResult );
 		sharp = b.write( sharp );
 		return { label: hdr ? 'sharp (composite + blooms)' : 'composite (air, fog, veil)', quad: sharpQuad };
@@ -273,85 +275,6 @@ export function declarePasses( p: Pipeline ): void {
 		return { label: 'grade', quad: displayQuad };
 
 	} );
-	// the temporal resolve and its canvas pass (TemporalAA.ts)
-	if ( p.temporal ) {
-
-		const { surfaceDepthPrev } = p.resources;
-		let rainOverlay = p.resources.rainOverlay;
-		// After the resolve (AfterResolve.ts): the rain's streaks and the storm's spray, unjittered,
-		// into the overlay at the canvas's size, which the canvas pass lays over the resolved image
-		// (with the composite at the pixel, and the nearest surface for the grade's sky test).
-		const after = rainOverlay ? () => {
-
-			g.addPass( 'rainAfter', 'scene', ( b ) => {
-
-				b.read( surfaceDepth );
-				rainOverlay = b.write( rainOverlay!, { clear: true } );
-				return {
-					label: 'rain after resolve', mrt: afterMRT, when: ( f ) => f.afterScene !== undefined && ! p.afterHeld(), whenLabel: 'streaks || spray, not held',
-					scene: ( f ) => f.afterScene!, camera: ( f ) => f.camera,
-				};
-
-			} );
-			// what the layer reads at a render texel (`rainInput`, `rainBehind`), while it runs
-			let rainInput = p.resources.rainInput!, rainBehind = p.resources.rainBehind;
-			const inputQuad = p.rainInputQuad!;
-			g.addPass( 'rainInput', 'quad', ( b ) => {
-
-				// (the grade's input: the sharp image)
-				b.read( sharp );
-				b.read( surfaceDepth );
-				if ( rainAir ) {
-
-					b.read( rainAir );
-					// (after the overlay pass, which does not run after the resolve)
-					b.readOptional( sceneColor );
-
-				}
-				// (the attachments in the struct's order; the MRT only declares them)
-				rainInput = b.write( rainInput );
-				if ( rainBehind ) rainBehind = b.write( rainBehind );
-				return { label: 'rain layer', when: ( f ) => p.layerRuns( f ) && ! p.afterHeld(), whenLabel: 'rain || spray, not held', quad: inputQuad, mrt: rainBehind ? mrt( {} ) : null };
-
-			} );
-			// the grade's table, for the canvas pass that draws the layer
-			let rainGrade = p.resources.rainGrade!;
-			const gradeQuad = p.rainGradeQuad!;
-			const temporal = p.temporal!;
-			g.addPass( 'rainGrade', 'quad', ( b ) => {
-
-				readExposure( b );
-				rainGrade = b.write( rainGrade );
-				return { label: 'rain layer', when: () => temporal.drawsLayer, whenLabel: 'layer in the canvas pass', quad: gradeQuad };
-
-			} );
-			// The change the rain makes to the graded image (`layerAt`), while it rains or the
-			// overlay holds something: drawn here into `rainLayer` for the frame that completes the
-			// rest (held after it) and for TAA's upscaled canvas pass, and by the canvas pass itself
-			// in every other frame (TemporalAA.ts `layerInline`; one canvas-size target less to
-			// write and read).
-			let rainLayer = p.resources.rainLayer!;
-			const layerQuad = p.layerQuad!;
-			g.addPass( 'rainLayer', 'quad', ( b ) => {
-
-				b.read( surfaceDepth );
-				b.read( display );
-				if ( toneGrid ) b.read( toneGrid );
-				readExposure( b );
-				b.readOptional( rainInput );
-				if ( rainBehind ) b.readOptional( rainBehind );
-				b.readOptional( rainOverlay! );
-				rainLayer = b.write( rainLayer );
-				return { label: 'rain layer', when: ( f ) => p.layerRuns( f ) && ! p.afterHeld() && ! temporal.drawsLayer, whenLabel: 'rain || spray, not held, not inline', quad: layerQuad };
-
-			} );
-			return { optional: [ rainLayer, rainOverlay!, rainInput, ...( rainBehind ? [ rainBehind ] : [] ), rainGrade ], required: [ surfaceDepth, display, exposureState, ...( toneGrid ? [ toneGrid ] : [] ) ] };
-
-		} : undefined;
-		p.temporal.declare( { display, velocity: velocity!, surfaceDepth, surfaceDepthPrev: surfaceDepthPrev!, veilReactive, canvas, after } );
-		return;
-
-	}
 	// to the canvas: copied at the display's resolution, upscaled below it
 	g.addPass( 'output', 'chain', ( b ) => {
 
@@ -597,7 +520,8 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		};
 
 	} );
-	// the nearest surface's depth, kept for the next frame (the resolve's; FSR keeps its own)
+	// the nearest surface's depth, kept for the next frame (the game's TAA's disocclusion test:
+	// fsr3/Specialised.ts)
 	if ( p.resources.surfaceDepthPrev ) g.copyToPersistent( surfaceDepth, p.resources.surfaceDepthPrev );
 	return [ sceneColor, surfaceDepth, velocity, opaqueColor, meterLight, linearDepth ];
 

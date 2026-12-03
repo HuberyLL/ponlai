@@ -48,39 +48,25 @@ import { settings, type SettingsQuery } from '../../Settings.ts';
 //   class           the velocity's b, a colour per class (Motion.ts MOTION_CLASS): opaque grey,
 //                   vegetation green, water blue, character orange, sky pale blue
 //   reactive        the velocity's a, grey
-//   reproject       the previous frame's `display` (in linear light under the resolve) moved along
-//                   this frame's motion vectors
+//   reproject       the previous frame's `hdr` (the composite before the resolve, at the render's
+//                   size; shown at the grade's exposure, linear) moved along this frame's motion vectors
 //                   (Catmull-Rom, no clip, no blend): over a moving camera it should match the frame
-//                   (the motion vectors' unit checks, MV-UNIT); the view keeps a copy of `display`
+//                   (the motion vectors' unit checks, MV-UNIT); the view keeps a copy of `hdr`
 //                   (`displayPrev`, made at the frame's end) for it
-//   reproject.diff  for measurements: r the largest channel's difference between `display` and its
+//   reproject.diff  for measurements: r the largest channel's difference between `hdr` and its
 //                   reprojection, g 1 on static opaque geometry (class opaque, not the sky), b 1
 //                   where the point is disoccluded or was off screen (the previous frame's nearest
 //                   surface there lay more than 2 % nearer or farther than the point did, the point
 //                   moved by the camera alone: for static geometry)
-// and, with the resolve (TemporalAA.ts), views of its decisions, each the resolve's own shader with
-// one of its values written instead of the colour (into `taaDebug`, at the history's size):
-//   weight        the history's share of the resolved pixel (black: this frame alone, white: all
-//                 history), grey
-//   disocclusion  red where the previous frame's nearest surface shows the point was hidden, green
-//                 where it was off screen, blue where the history was reset (a cut, a resize)
-//   clip          how far the history lay outside the neighbourhood's clip box (0 inside, white at
-//                 twice its width), grey
+// (The resolve's own decisions show in FSR 3's debug view, `?fsrDebug`: fsr3/Fsr3Upscaler.ts.)
 
 export type DebugViewKind = 'hdr' | 'display' | 'linear' | 'depth' | 'viewZ' | 'velocity' | 'vector' | 'single' | 'history' | 'colour';
 
 export interface DebugViewRequest { resource: string; output: string | null }
 
-/** What the resolve's debug views ask of it (TemporalAA.ts `declareDebugView`). */
-export interface TemporalDebugSource {
-	declareDebugView( view: 'weight' | 'disocclusion' | 'clip', inputs: { display: ResourceHandle; velocity: ResourceHandle; surfaceDepth: ResourceHandle; surfaceDepthPrev: ResourceHandle; veilReactive: ResourceHandle | null } ): ResourceHandle;
-}
-
 export interface DebugViewOptions {
 	// the grade's exposure on scene radiance (the HDR view's)
 	exposure(): number;
-	// the temporal resolve, for its views (null without one); asked while the graph compiles
-	temporal?: () => TemporalDebugSource | null;
 	// the temporal modes' motion vectors (Motion.ts, Jitter.ts), for their views: the previous
 	// rendered frame's unjittered view-projection, the unjittered inverse projection, the jitter's
 	// NDC shift, and the velocity's b below which a surface is opaque (no class of its own)
@@ -137,9 +123,8 @@ function kindOf( r: ResourceDecl, output: string | null ): DebugViewKind {
 
 }
 
-// the temporal modes' views of the motion vectors, and of the resolve (see the note at the top)
+// the temporal modes' views of the motion vectors (see the note at the top)
 const MOTION_VIEWS = [ 'class', 'reactive', 'reproject', 'reproject.diff' ];
-const RESOLVE_VIEWS = [ 'weight', 'disocclusion', 'clip' ] as const;
 
 /** The choices the Debug folder offers for a graph: every resource but the canvas, plus the
  * channels worth a look of their own (a two-channel resource's second channel, an HDR colour's
@@ -147,7 +132,6 @@ const RESOLVE_VIEWS = [ 'weight', 'disocclusion', 'clip' ] as const;
 export function debugViewChoices( d: GraphDescription ): string[] {
 
 	const choices: string[] = d.resources.some( ( r ) => r.name === 'velocity' ) ? [ ...MOTION_VIEWS ] : [];
-	if ( d.resources.some( ( r ) => r.name === 'taaHistory' ) ) choices.push( ...RESOLVE_VIEWS );
 	for ( const r of d.resources ) {
 
 		if ( r.canvas ) continue;
@@ -188,13 +172,7 @@ function declareDebugView( graph: FrameGraph<unknown>, value: string, options: D
 	if ( MOTION_VIEWS.includes( value ) ) {
 
 		if ( ! options.motion ) throw new Error( 'no motion vectors were given to the debug view' );
-		declareMotionView( graph, value, options.motion );
-		return;
-
-	}
-	if ( ( RESOLVE_VIEWS as readonly string[] ).includes( value ) ) {
-
-		declareResolveView( graph, value as typeof RESOLVE_VIEWS[ number ], options );
+		declareMotionView( graph, value, options.motion, options.exposure );
 		return;
 
 	}
@@ -299,12 +277,14 @@ function declareDebugView( graph: FrameGraph<unknown>, value: string, options: D
 
 // The temporal modes' views of the motion vectors: `class`, `reactive`, `reproject` and
 // `reproject.diff` (see the note at the top).
-function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: NonNullable<DebugViewOptions[ 'motion' ]> ): void {
+function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: NonNullable<DebugViewOptions[ 'motion' ]>, exposureOf: () => number ): void {
 
 	const decl = graph.decl;
 	const find = ( name: string ) => decl.resources.find( ( r ) => r.name === name );
-	const velocity = find( 'velocity' ), display = find( 'display' ), canvas = find( 'canvas' );
+	// (the composite's image at the render's size, before the resolve, which the motion vectors map)
+	const velocity = find( 'velocity' ), display = find( 'hdr' ), canvas = find( 'canvas' );
 	if ( ! velocity || ! display || ! canvas ) throw new Error( 'the graph has no motion vectors (aa=taa)' );
+	const exposure = uniform( 1 );
 	const latest = ( r: ResourceDecl ): ResourceHandle => ( { resource: r.id, version: r.latest, name: r.name } );
 	const vHandle = latest( velocity );
 	const size = graph.extent( velocity.desc.size );
@@ -362,9 +342,10 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 			previous.addAssign( texel.rgb.mul( wx[ i ].mul( wy[ j ] ) ) );
 
 		}
-		if ( value === 'reproject' ) return previous as unknown as V3;
+		// (exposed, linear)
+		if ( value === 'reproject' ) return previous.mul( exposure ) as unknown as V3;
 		const now = ( textureLoad( texture( graph.texture( latest( display ) ) ), coord ) as unknown as THREE.Node<'vec4'> ).rgb;
-		const d = abs( now.sub( previous ) );
+		const d = abs( now.sub( previous ) ).mul( exposure );
 		const diff = max( d.r, max( d.g, d.b ) );
 		// static opaque geometry: class opaque, not the sky
 		const z = ( textureLoad( texture( graph.texture( latest( surface! ) ) ), coord ) as unknown as THREE.Node<'vec4'> ).r.toVar();
@@ -405,50 +386,12 @@ function declareMotionView( graph: FrameGraph<unknown>, value: string, motion: N
 
 				const camera = ( f as { camera?: THREE.Camera } | undefined )?.camera;
 				if ( camera ) cameraWorld.value.copy( camera.matrixWorld );
+				exposure.value = exposureOf();
 				reprojectScale.value = typeof debugFlags.reprojectScale === 'number' ? debugFlags.reprojectScale : 1;
 				pipeline.render();
 
 			},
 		};
-
-	} );
-
-}
-
-// The resolve's views (`weight`, `disocclusion`, `clip`; see the note at the top): the resolve declares
-// a pass of its own shader writing that value into `taaDebug`, shown here stretched over the canvas.
-function declareResolveView( graph: FrameGraph<unknown>, value: typeof RESOLVE_VIEWS[ number ], options: DebugViewOptions ): void {
-
-	const decl = graph.decl;
-	const resolve = options.temporal?.() ?? null;
-	if ( ! resolve ) throw new Error( 'the graph has no temporal resolve (aa=taa or gt)' );
-	const find = ( name: string ) => {
-
-		const r = decl.resources.find( ( x ) => x.name === name );
-		if ( ! r ) throw new Error( `the graph has no '${ name }'` );
-		return { resource: r.id, version: r.latest, name: r.name } as ResourceHandle;
-
-	};
-	const canvas = decl.resources.find( ( x ) => x.canvas );
-	if ( ! canvas ) throw new Error( 'the graph draws no canvas' );
-	const target = resolve.declareDebugView( value, {
-		display: find( 'display' ), velocity: find( 'velocity' ), surfaceDepth: find( 'surfaceDepth' ),
-		// (no veil's reactive weight when the veil is drawn after the resolve)
-		surfaceDepthPrev: find( 'surfaceDepthPrev' ), veilReactive: decl.resources.some( ( x ) => x.name === 'veilReactive' ) ? find( 'veilReactive' ) : null,
-	} );
-	const r = decl.get( target );
-	const size = graph.extent( r.desc.size );
-	const canvasSize = graph.extent( { of: 'canvas' } );
-	const coord = ivec2( clamp( floor( screenCoordinate.xy.mul( size ).div( canvasSize ) ), vec2( 0 ), size.sub( 1 ) ) );
-	const shown = ( textureLoad( texture( graph.texture( target ) ), coord ) as unknown as THREE.Node<'vec4'> ).rgb;
-	const pipeline = new THREE.RenderPipeline( graph.renderer, vec4( clamp( shown, 0, 1 ), 1 ) );
-	pipeline.outputColorTransform = false;
-	decl.setDebugView( target );
-	graph.addPass( 'debugView', 'chain', ( b ) => {
-
-		b.read( target );
-		b.write( { resource: canvas.id, version: canvas.latest, name: canvas.name } );
-		return { label: 'debug view', pipeline };
 
 	} );
 

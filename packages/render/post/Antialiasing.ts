@@ -15,19 +15,20 @@
 //   coverage, upscaled by FSR 1 when the render is below the canvas (the high tier's at 4K output, 1440p;
 //   at 2K output it renders natively: Quality.ts);
 // - `off`: one sample, leaves alpha-tested and grass blades dithered (`msaa=1` before);
-// - `taa`: temporal anti-aliasing: one sample, jittered, with motion vectors (Jitter.ts,
-//   Motion.ts), resolved at the canvas's size, whatever size the scene renders at, against a
-//   history (TemporalAA.ts). Every tier's default (Quality.ts). Its scene passes draw
-//   through MRTs, each paired with its pass's target (graph/GraphCompiler.ts `checkMrt`);
-// - `fsr3`: AMD's FSR 3.1 upscaler (post/fsr3/, Fsr3Upscaler.ts): one sample, jittered with FSR's
-//   own sequence, with motion vectors, like the temporal modes, but resolved by FSR at AMD's
-//   placement: on the composite's HDR image, before the bloom and the grade, which run on FSR's
-//   output at the canvas's size (Pipeline.ts). It has no TemporalAA (`RESOLVE` false), draws the
-//   rain before the composite as the ground truth does (`AFTER_RESOLVE` false) and needs the
-//   composite pass (`post=inline-composite` is refused with a warning: msaa);
+// - `taa`: the game's temporal anti-aliasing: AMD's FSR 3.1 upscaler specialised to this renderer
+//   (post/fsr3/, Fsr3Upscaler.ts, fsr3/Specialised.ts). One sample, jittered with FSR's sequence
+//   (Jitter.ts), with motion vectors (Motion.ts), resolved and brought to the canvas's size,
+//   whatever size the scene renders at, on the composite's HDR image, before the bloom and the
+//   grade, which run on its output at the canvas's size (Pipeline.ts). Every tier's default
+//   (Quality.ts). Its scene passes draw through MRTs, each paired with its pass's target
+//   (graph/GraphCompiler.ts `checkMrt`);
+// - `fsr3`: the same upscaler as AMD ships it, without the specialisations, for comparison;
 // - `gt` (debug builds only): the ground truth the temporal modes are measured against, the
 //   temporal graph rendered at the canvas's resolution whose image at rest averages many jittered
-//   frames with a box filter (TemporalAA.ts, TemporalRest.ts): 64 by default, `tier.taa.gtJitters`.
+//   frames with a box filter, in the resolve's place (GroundTruth.ts, TemporalRest.ts): 64 by
+//   default, `tier.taa.gtJitters`.
+// The temporal modes resolve on the composite pass's HDR image: `post=inline-composite` (and
+// `post=legacy`) are refused with a warning (msaa).
 //
 // WebGPU multisamples with 1 or 4 samples only (three turns any other count into 1), so there is
 // no 2x: `msaa=1` and `msaa=2` are read as `off`, `msaa=4` as `msaa`.
@@ -41,7 +42,7 @@
 // the mode when they load (vegetation/Coverage.ts, Grass.ts) take the app's. Code that differs by
 // mode reads this module's exports (`TEMPORAL`, `SCENE_SAMPLES`, `ALPHA_TO_COVERAGE`), never the
 // tier: `aa=` picks any mode on any tier.
-import { loadTier, qualityProfile, type QualityProfile, type TemporalSettings } from '../Quality.ts';
+import { loadTier, qualityProfile, type QualityProfile } from '../Quality.ts';
 import { settings, type SettingsQuery } from '../Settings.ts';
 
 export const AA_MODES = [ 'taa', 'msaa', 'fsr3', 'off', 'gt' ] as const;
@@ -57,7 +58,7 @@ export interface AAPlan {
 	// whether the frame is resolved against a history (jitter, motion vectors, the resolve)
 	temporal: boolean;
 	// how a render below the canvas reaches it
-	upscale: 'fsr1' | 'taa' | 'fsr3' | 'none';
+	upscale: 'fsr1' | 'fsr3' | 'none';
 }
 
 export function isAAMode( value: unknown ): value is AAMode {
@@ -107,19 +108,20 @@ export function requestedAAMode( params: SettingsQuery, profile: Pick<QualityPro
 export function aaPlan( requested: AAMode ): AAPlan {
 
 	let mode: AAMode = requested;
-	if ( mode === 'fsr3' && settings.get( 'post' )?.split( ',' ).some( ( s ) => s === 'legacy' || s === 'inline-composite' ) ) {
+	let temporal = mode === 'taa' || mode === 'fsr3' || mode === 'gt';
+	if ( temporal && settings.get( 'post' )?.split( ',' ).some( ( s ) => s === 'legacy' || s === 'inline-composite' ) ) {
 
-		console.warn( 'aa=fsr3 takes the composite pass\'s HDR image, which post=inline-composite (and post=legacy) leave out: running msaa' );
+		console.warn( `aa=${ mode } takes the composite pass's HDR image, which post=inline-composite (and post=legacy) leave out: running msaa` );
 		mode = 'msaa';
+		temporal = false;
 
 	}
-	const temporal = mode === 'taa' || mode === 'fsr3' || mode === 'gt';
 	return {
 		mode,
 		sceneSamples: mode === 'msaa' ? 4 : 1,
 		temporal,
 		// (the ground truth renders at the canvas's resolution: nothing to upscale)
-		upscale: mode === 'taa' ? 'taa' : mode === 'fsr3' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
+		upscale: mode === 'taa' || mode === 'fsr3' ? 'fsr3' : mode === 'gt' ? 'none' : 'fsr1',
 	};
 
 }
@@ -135,29 +137,13 @@ export const AA_PLAN: Readonly<AAPlan> = Object.freeze( aaPlan( AA_REQUESTED ) )
 /** The mode the app runs. */
 export const AA_MODE: AAMode = AA_PLAN.mode;
 export const TEMPORAL: boolean = AA_PLAN.temporal;
-/** Whether FSR 3 resolves the frame (post/fsr3/Fsr3Upscaler.ts): temporal, with no TemporalAA. */
-export const FSR3: boolean = AA_MODE === 'fsr3';
-/** Whether the temporal modes resolve their frames through TemporalAA.ts (not under fsr3, which
- * FSR 3 resolves); `taaResolve=off` (debug builds) shows the jittered frame as it is. */
-export const RESOLVE: boolean = TEMPORAL && ! FSR3 && ! ( ( import.meta.env.DEV || params.has( 'debug' ) ) && params.get( 'taaResolve' ) === 'off' );
-/** Whether the rain's streaks and the storm's spray draw after the resolve, at the canvas's
- * resolution and unjittered (post/AfterResolve.ts): under taa. The ground truth keeps them
- * before its resolve, so its box filter over the jitters is the supersampled image they are measured
- * against. */
-export const AFTER_RESOLVE: boolean = RESOLVE && AA_MODE !== 'gt';
+/** Whether FSR 3 resolves the frame (post/fsr3/Fsr3Upscaler.ts): taa (specialised) and fsr3. */
+export const FSR3: boolean = AA_MODE === 'taa' || AA_MODE === 'fsr3';
+/** Whether FSR 3 runs specialised to this renderer (fsr3/Specialised.ts): the game's TAA. */
+export const FSR3_SPECIALISED: boolean = AA_MODE === 'taa';
+/** Whether the ground truth resolves the frame (GroundTruth.ts). */
+export const GROUND_TRUTH: boolean = AA_MODE === 'gt';
 export const SCENE_SAMPLES: SceneSampleCount = AA_PLAN.sceneSamples;
 // Whether the vegetation's cut-outs and thin blades use alpha to coverage: with 4 samples only
 // (one sample has no coverage to give, so the pipeline would ignore alpha and draw them solid).
 export const ALPHA_TO_COVERAGE: boolean = SCENE_SAMPLES === 4;
-
-/** The temporal resolve's sharpening for a mode, in RCAS's stops (0 the strongest, 2 none): eased
- * from its 1:1 value to its 2:1 value as the upscale `ratio` (canvas over render, per axis) goes
- * from 1 to 2. The ground truth is not sharpened (2: none). */
-export function temporalSharpness( settings: TemporalSettings, mode: AAMode, ratio: number ): number {
-
-	const s = settings.sharpness;
-	if ( mode === 'gt' ) return 2;
-	const t = Math.min( Math.max( ratio - 1, 0 ), 1 );
-	return s[ 0 ] + ( s[ 1 ] - s[ 0 ] ) * t;
-
-}
