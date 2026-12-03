@@ -12,25 +12,24 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // 'move by hand'); off, every pointer, wheel, gesture and key is ignored, and the island view holds
 // the framing main.ts places it at (IslandFraming.ts). With the hand:
 //
-// - A left or right drag grabs the ground: the point under the cursor at the press stays under it,
-//   exactly, on every frame (one-finger click-drag on a trackpad). A middle drag (or Option / Ctrl
-//   with the left, or the right if the player chose it) turns the view about the point at the
-//   screen's centre, as in Frostpunk 2, which pans with either outer button and turns with the
-//   middle one.
+// - A right drag grabs the ground: the point under the cursor at the press stays under it,
+//   exactly, on every frame. A middle drag (or Option / Ctrl with the left) turns the view about the
+//   point at the screen's centre, as in Frostpunk 2, which turns with the middle button. The left
+//   button is the game's own: a plain left press never moves the camera. A middle double click
+//   takes the view home (`onHome`), as the R key does.
 // - The wheel zooms toward the point under the cursor. A trackpad's two-finger swipe moves the
 //   ground with the fingers and its pinch zooms (Chrome reports a pinch as a wheel event with
 //   ctrlKey); with Option, a swipe turns.
 // - The island view never tilts (`enableTilt` off: app/CameraViews.ts): its pitch is the one its
 //   pose was placed at (the `polar` option), at every zoom, so the ground reads as a plan the player
 //   lays a town on. The review views tilt with the drag's vertical motion and the zoom.
-// - The keys pan and turn (`bindings`: CAMERA_KEYS, W A S D or the arrows and Q / E, unless the
-//   player bound others), as Frostpunk's do; it has no keys to tilt or zoom, and neither does this.
-//   Panning at the window's edge is optional. Turning left (Q) carries the camera left round the point it turns about, as
+// - The keys pan, turn and zoom (`bindings`: CAMERA_KEYS, W A S D or the arrows, Q / E, and + / -
+//   for a laptop without a wheel, unless the player bound others). Panning at the window's edge is
+//   optional. Turning left (Q) carries the camera left round the point it turns about, as
 //   such games turn it, so the view swings the other way: the turn a drag to the right makes.
 // - What a player sets (the app applies it: app/PlayerControl.ts) scales or turns these inputs
 //   round and never the view at rest: the speeds of the pan, the turn and the zoom (`keyPanSpeed`,
-//   `turnPerHeight` and `keyTurnSpeed`, `zoomScale`), the turn's inversion and the button that
-//   turns the view.
+//   `turnPerHeight` and `keyTurnSpeed`, `zoomScale`) and the turn's inversion.
 //
 // Smoothing only where such games use it: what the hand moves directly (a drag, a swipe, a pinch)
 // is applied whole on the frame that draws it, with no smoothing between hand and view (a drag is
@@ -48,19 +47,20 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // to their limits, and the camera kept above the ground.
 //
 // Rules and their reasons:
-// - A press stays a click until it moves 3 px, so a left-click action can share the button.
+// - A right press stays a click until it moves 3 px, so a right-click action can share the button.
 // - Where the view tilts, the zoom tilts it toward the horizon by 12 degrees per e-fold of distance.
-// - In the island view the fov widens as the view closes in (`widenFov`, `fovAt`): the far fov
-//   (27 degrees) from 50 m outward, eased to 42 degrees at the closest zoom, so up close the view
-//   takes in the sky above the island while the far end keeps its miniature look. It is a function
-//   of the distance alone, set before the points under the pointer are kept there, so a zoom stays
-//   anchored under the cursor and a still camera's frames are bit-identical (`nearFov`, `nearFovFrom` and
-//   `nearFov=off` in the query: main.ts).
+// - The zoom moves the camera along its view and never changes the fov: a fov that widened as the
+//   view closed in (a dolly zoom) slid the ground up or down the frame through every zoom.
+// - A zoom in closes in on the ground under the pointer; a zoom out goes back toward `home` (the
+//   island view's pivot, the land's centre), by the share of the way to the farthest zoom it takes,
+//   so the farthest zoom is always the island view's own framing, whatever path came there. Zooming
+//   out about the pointer too drifted the pivot, against the land's soft bounds at the edge, and the
+//   farthest zoom was a different framing every time.
 // - A mouse wheel is told from a trackpad swipe by its deltas (macOS reports a notch in multiples
 //   of 4.000244140625 px, a trackpad whole pixels with `wheelDeltaY` three times `-deltaY`); the
 //   GUI's scroll setting overrides the guess. Panning at the window's edge is off by default: in a
 //   normal window the edge is where the pointer leaves.
-// - Only the wheel's zoom glides (80 ms), the keys ease in and out (100 ms) and a released drag
+// - Only the wheel's zoom glides (80 ms), the keys (their zoom too) ease in and out (100 ms) and a released drag
 //   glides on (220 ms). The orbit before damped every input (a 0.27 s time constant): in a steady
 //   drag the view trailed the hand by about a quarter of a second, which players read as dropped
 //   frames; now it trails by one input sample.
@@ -74,7 +74,7 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   past which a pull goes on against a resistance that grows with
 //   the distance, at most 10 m farther (`held`), and springs back with a 0.12 s time constant once let
 //   go, so the edge reads as a give rather than a wall; `minDistance` and `maxDistance`, which the
-//   app sets (app/CameraViews.ts: from 35 m to the framing of the land and its shallows); the
+//   app sets (app/CameraViews.ts: from 35 m to the framing of the land alone); the
 //   camera 2 m above the ground (a height grid of the island's meshes, merged
 //   from the grids the world's chunks come with: IslandGround.ts).
 // - At rest the update is three's OrbitControls' arithmetic to the bit, its constructor's update
@@ -94,10 +94,8 @@ interface Drag {
 	// the grabbed ground point (a pan); `grabAt` asks the next frame to take it under (x, y)
 	grab: THREE.Vector3 | null;
 	grabAt: 'down' | 'current' | null;
-	// a drag that grabs the ground, and a right one that turns the view by the player's choice
-	// (`click`), stays a click until it moves a few pixels
+	// a drag that grabs the ground stays a click until it moves a few pixels
 	started: boolean;
-	click: boolean;
 	// recent pointer samples (resampling, the glide on release): [ time, x, y ] triplets, and the
 	// interval they come at (ms)
 	samples: number[];
@@ -108,7 +106,7 @@ interface Drag {
 
 export type ScrollMode = 'auto' | 'zoom' | 'pan';
 
-// the drag that turns a left press into a pan (px), so a click stays a click (the game debug
+// the drag that turns a right press into a pan (px), so a click stays a click (the game debug
 // panel's send-to-click reads the same slop)
 export const CLICK_SLOP = 3;
 // pointer samples kept for the release velocity (ms), and how recent the last must be for a glide
@@ -120,7 +118,9 @@ const MAX_RESAMPLE_DELAY = 8;
 const MAC_WHEEL_NOTCH = 4.000244140625;
 // a scroll gesture ends after this long without events (ms)
 const GESTURE_GAP = 250;
-export type CameraAction = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight';
+// two middle presses this close together are a double click (ms; the common desktop default)
+const DOUBLE_CLICK = 500;
+export type CameraAction = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut';
 
 /** The keys the camera's actions start with, by `KeyboardEvent.code`. */
 export const CAMERA_KEYS: Readonly<Record<CameraAction, readonly string[]>> = {
@@ -130,6 +130,8 @@ export const CAMERA_KEYS: Readonly<Record<CameraAction, readonly string[]>> = {
 	right: [ 'KeyD', 'ArrowRight' ],
 	turnLeft: [ 'KeyQ' ],
 	turnRight: [ 'KeyE' ],
+	zoomIn: [ 'Equal', 'NumpadAdd' ],
+	zoomOut: [ 'Minus', 'NumpadSubtract' ],
 };
 
 const _offset = new THREE.Vector3();
@@ -163,21 +165,19 @@ export class IslandCameraControls {
 	turnPerHeight = Math.PI;
 	/** The tilt that follows a zoom: radians toward the horizon per e-fold the distance shrinks. */
 	pitchPerZoom = THREE.MathUtils.degToRad( 12 );
-	/** The vertical field of view follows the distance (`fovAt`): `farFov` from `widenFrom` (m)
-	 * outward, widening to `nearFov` at `minDistance` (degrees). Off, the camera's fov is left as it
-	 * is (the review views and the free flight set their own). */
-	widenFov = false;
-	farFov: number;
-	nearFov = 42;
-	widenFrom = 50;
+	/** The pivot a zoom out goes back to, reached at `maxDistance` (the island view's), or null: the
+	 * zoom out keeps the pivot (the review views). */
+	home: THREE.Vector3 | null = null;
 	/** A wheel notch's zoom (natural log of the distance), and the time constant of its glide (s). */
 	wheelZoom = 0.18;
 	zoomTime = 0.08;
 	/** The glide after a released drag: its time constant (s). */
 	glideTime = 0.22;
-	/** Keyboard and edge pan, in view distances per second; the keys' turn (rad/s). */
+	/** Keyboard and edge pan, in view distances per second; the keys' turn (rad/s) and zoom (natural
+	 * log of the distance per second: from the farthest zoom to the nearest in about a second). */
 	keyPanSpeed = 0.6;
 	keyTurnSpeed = THREE.MathUtils.degToRad( 100 );
+	keyZoomSpeed = 1.5;
 	/** How the keys and the edge ease in and out (time constant, s). */
 	keyTime = 0.1;
 	/** What a scroll that is not a pinch does: `auto` zooms with a mouse wheel and pans with a
@@ -188,9 +188,8 @@ export class IslandCameraControls {
 	zoomScale = 1;
 	/** The drag's turn the other way round (the keys are not: the player binds those). */
 	invertTurn = false;
-	/** The button whose drag turns the view: the middle one, or the right one too (which otherwise
-	 * grabs the ground, as the left does). */
-	turnButton: 'middle' | 'right' = 'middle';
+	/** Called on a middle double click: the app takes the view home (the island view's pose). */
+	onHome: ( () => void ) | null = null;
 	/** The pivot stays over the land's convex hull grown by this (m): the land and its ring of
 	 * shallows (Bathymetry.ts SHELF_REACH), which the island view frames (IslandFraming.ts). */
 	reach = SHELF_REACH;
@@ -238,6 +237,11 @@ export class IslandCameraControls {
 	private glideTurn = 0;
 	private readonly keyPan = new THREE.Vector2();
 	private keyTurn = 0;
+	private keyZoom = 0;
+	// the last middle press (page time, canvas px), for its double click
+	private middleAt = - Infinity;
+	private middleX = 0;
+	private middleY = 0;
 	// the pointer over the canvas, for the edge pan
 	private hoverX = NaN;
 	private hoverY = NaN;
@@ -255,7 +259,6 @@ export class IslandCameraControls {
 
 		this.page = element.ownerDocument;
 		this.view = this.page.defaultView as Window;
-		this.farFov = camera.fov;
 		element.style.touchAction = 'none';
 		element.addEventListener( 'pointerdown', this.onPointerDown );
 		element.addEventListener( 'pointermove', this.onPointerMove );
@@ -370,18 +373,6 @@ export class IslandCameraControls {
 		const r = this.softReach, o = d - edge;
 		const k = ( edge + ( r > 0 ? r * ( 1 - Math.exp( - o / r ) ) : 0 ) ) / d;
 		return out.set( q.x + dx * k, q.y + dz * k );
-
-	}
-
-	/** The vertical field of view at `distance` (degrees): `farFov` from `widenFrom` outward, eased
-	 * (smoothstep on the log of the distance) to `nearFov` at `minDistance`. A function of the
-	 * distance alone, so a still camera's fov does not depend on the zoom that brought it there. */
-	fovAt( distance: number ): number {
-
-		const from = Math.max( this.widenFrom, this.minDistance );
-		if ( ! ( distance < from ) ) return this.farFov;
-		const u = Math.min( Math.log( from / distance ) / Math.log( from / this.minDistance ), 1 );
-		return this.farFov + ( this.nearFov - this.farFov ) * u * u * ( 3 - 2 * u );
 
 	}
 
@@ -511,8 +502,7 @@ export class IslandCameraControls {
 		}
 		if ( drag?.mode === 'rotate' ) {
 
-			// (a right press that turns the view stays a click until it moves, as a pan's does)
-			if ( this.enableRotate && ( drag.started || ! drag.click ) ) {
+			if ( this.enableRotate ) {
 
 				dTheta -= ( px - drag.usedX ) * turnWay * this.turnPerHeight / h;
 				dPhi -= ( py - drag.usedY ) * tiltWay * this.turnPerHeight / h;
@@ -522,8 +512,8 @@ export class IslandCameraControls {
 			drag.usedY = py;
 
 		}
-		// zoom: a pinch whole, a wheel notch's glide eased; toward the point under the
-		// pointer for as long as the glide it started runs
+		// zoom: a pinch whole, a wheel notch's glide eased, the keys' eased; a zoom in toward the
+		// point under the pointer for as long as the glide it started runs, a zoom out toward `home`
 		let zoomAnchoring = false;
 		if ( this.enableZoom ) {
 
@@ -532,8 +522,8 @@ export class IslandCameraControls {
 			let glide = this.zoomLeft * ease( this.zoomTime );
 			if ( Math.abs( this.zoomLeft - glide ) < 1e-4 ) glide = this.zoomLeft;
 			this.zoomLeft -= glide;
-			dZoom = this.pinch * this.zoomScale + glide;
-			zoomAnchoring = this.zoomAnchored && ( this.pinch !== 0 || glide !== 0 );
+			dZoom = this.pinch * this.zoomScale + glide + this.keyZoom * dt;
+			zoomAnchoring = this.zoomAnchored && ( this.pinch !== 0 || glide !== 0 ) && dZoom < 0;
 			if ( this.zoomLeft === 0 ) this.zoomAnchored = false;
 
 		} else {
@@ -582,6 +572,9 @@ export class IslandCameraControls {
 			const radius = THREE.MathUtils.clamp( s.radius * Math.exp( dZoom ), this.minDistance, this.maxDistance );
 			// the view tilts toward the horizon as it closes in, by the zoom it actually took
 			if ( this.enableTilt ) s.phi -= this.pitchPerZoom * Math.log( radius / s.radius );
+			// a zoom out takes the pivot its share of the way home, on the log of the distance: all
+			// of it at the farthest zoom
+			if ( this.home && radius > s.radius && this.maxDistance > s.radius && Number.isFinite( this.maxDistance ) ) target.lerp( this.home, Math.log( radius / s.radius ) / Math.log( this.maxDistance / s.radius ) );
 			s.radius = radius;
 			if ( radius === this.minDistance || radius === this.maxDistance ) this.zoomLeft = 0;
 
@@ -608,10 +601,6 @@ export class IslandCameraControls {
 		// stepped the island view's pivot on one land between two values on alternate frames, so a paused page never settled. It is left out.)
 		s.radius = Math.max( this.minDistance, Math.min( this.maxDistance, s.radius ) );
 		this.place();
-		// the fov at the new distance, before the points below are kept under the pointer: their
-		// rays are cast through the projection this frame draws with (the sideways moves and the
-		// limits below keep the distance)
-		const widened = this.widenFov && this.setFov( this.fovAt( s.radius ) );
 
 		// the points that stay under the pointer: the zoom's, the swipe's, the drag's (the hand's
 		// last, so it wins)
@@ -619,7 +608,7 @@ export class IslandCameraControls {
 		if ( swipe ) this.keepUnder( swipe, this.ndcX( this.scrollAtX - this.scrollX ), this.ndcY( this.scrollAtY - this.scrollY ) );
 		this.scrollX = this.scrollY = 0;
 		if ( drag?.mode === 'pan' && drag.grab && drag.started ) this.keepUnder( drag.grab, this.ndcX( px ), this.ndcY( py ) );
-		if ( ! moving ) return widened;
+		if ( ! moving ) return false;
 
 		// Limits on what the input does (a placement by hand outside them stays): the pivot over the
 		// land and its ring of shallows (the hull grown by `reach`), or no farther out than a placement
@@ -660,16 +649,6 @@ export class IslandCameraControls {
 		_offset.setFromSpherical( this.spherical );
 		this.camera.position.copy( this.target ).add( _offset );
 		this.camera.lookAt( this.target );
-
-	}
-
-	// Returns whether the fov changed.
-	private setFov( fov: number ): boolean {
-
-		if ( fov === this.camera.fov ) return false;
-		this.camera.fov = fov;
-		this.camera.updateProjectionMatrix();
-		return true;
 
 	}
 
@@ -727,6 +706,9 @@ export class IslandCameraControls {
 		const turn = ( held( 'turnRight' ) - held( 'turnLeft' ) ) * this.keyTurnSpeed;
 		this.keyTurn += ( turn - this.keyTurn ) * k;
 		if ( Math.abs( this.keyTurn ) < 1e-4 ) this.keyTurn = 0;
+		const zoom = ( held( 'zoomOut' ) - held( 'zoomIn' ) ) * this.keyZoomSpeed * this.zoomScale;
+		this.keyZoom += ( zoom - this.keyZoom ) * k;
+		if ( Math.abs( this.keyZoom ) < 1e-4 ) this.keyZoom = 0;
 		// the glides after a release slow down by the same clock
 		const decay = this.enableDamping ? Math.exp( - dt / this.glideTime ) : 0;
 		this.glide.multiplyScalar( decay );
@@ -745,6 +727,7 @@ export class IslandCameraControls {
 		this.glideTurn = 0;
 		this.keyPan.set( 0, 0 );
 		this.keyTurn = 0;
+		this.keyZoom = 0;
 		this.zoomAnchored = false;
 
 	}
@@ -808,23 +791,36 @@ export class IslandCameraControls {
 
 		if ( ! this.listening || this.drag ) return;
 		const left = event.button === 0, middle = event.button === 1, right = event.button === 2;
-		if ( ! left && ! middle && ! right ) return;
+		// the left button is the game's: a plain left press is a click, never a camera drag
+		const turn = middle || ( left && ( event.altKey || event.ctrlKey ) ) || ( ! this.enablePan && ( left || right ) );
+		if ( ! turn && ! right ) return;
 		event.preventDefault();
 		// returning to the canvas releases a form field's focus, so the keys work again
 		if ( this.page.activeElement instanceof HTMLElement && isCameraInputTarget( this.page.activeElement ) ) this.page.activeElement.blur();
 		// a press holds the view: the glides stop as a hand stops a sliding map
 		this.glide.set( 0, 0 );
 		this.glideTurn = 0;
-		const turnsRight = right && this.turnButton === 'right';
-		const turn = middle || turnsRight || ( left && ( event.altKey || event.ctrlKey ) ) || ! this.enablePan;
-		// (a right press that turns the view stays a click until it moves, as a pan's does)
-		const click = turnsRight;
-		if ( turn && ! this.enableRotate ) return;
 		const [ x, y ] = this.canvasPoint( event );
+		if ( middle ) {
+
+			// a second middle press soon after the first, near it, takes the view home
+			const double = event.timeStamp - this.middleAt < DOUBLE_CLICK && Math.hypot( x - this.middleX, y - this.middleY ) < 2 * CLICK_SLOP;
+			this.middleAt = double ? - Infinity : event.timeStamp;
+			this.middleX = x;
+			this.middleY = y;
+			if ( double && this.onHome ) {
+
+				this.onHome();
+				return;
+
+			}
+
+		}
+		if ( turn && ! this.enableRotate ) return;
 		this.drag = {
 			id: event.pointerId, mode: turn ? 'rotate' : 'pan',
 			downX: x, downY: y, x, y, usedX: x, usedY: y,
-			grab: null, grabAt: turn ? null : 'down', started: turn && ! click, click, samples: [ event.timeStamp, x, y ], interval: MAX_RESAMPLE_DELAY, usedTime: event.timeStamp,
+			grab: null, grabAt: turn ? null : 'down', started: turn, samples: [ event.timeStamp, x, y ], interval: MAX_RESAMPLE_DELAY, usedTime: event.timeStamp,
 		};
 		try {
 

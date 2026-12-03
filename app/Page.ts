@@ -30,9 +30,7 @@ export interface PageParts {
 	S: PipelineSettings;
 	cameraSettings: { mode: string };
 	reviewView: { camera: CameraView };
-	fovWidening: { on: boolean };
 	applyOrbitLimit: () => void;
-	unwidenFov: () => void;
 	setCameraMode: ( mode: string ) => void;
 	setCameraView: ( view: CameraView ) => void;
 	framing: IslandFraming;

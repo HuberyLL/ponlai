@@ -35,10 +35,6 @@ Contents:
 - `gui` shows the GUI.
 - `camera` selects the camera: `orbit`, the default, is the island camera; `free` flies with the
   mouse, WASD, Q/E and Shift.
-- The island view's field of view widens as the camera zooms in. `nearFov` sets the field of view
-  in degrees at the closest zoom (42 by default; `off` keeps 27 at every distance). `nearFovFrom`
-  sets the distance in metres from which it widens (50 by default). The GUI's Camera folder has the
-  same three controls.
 - A paused page removes its loading screen at once, without the fade, so a capture of a paused
   frame never includes the loading screen.
 - `paused` also puts the page in the test mode (`packages/render/debug/TestMode.ts`;
@@ -847,8 +843,6 @@ the two equal).
 | `dist` | a number from 0 | frames the land | app | the island view's distance from the default pivot (m) |
 | `gui` | named (its value unread) | hidden | app | shows the GUI |
 | `camera` | `orbit`, `free` | orbit | app | the island camera or the free flight |
-| `nearFov` | a number, 1 to 179, or `off` | 42 | app | the island view's fov at its closest zoom (degrees; `off`: 27 at every distance) |
-| `nearFovFrom` | a number from 0 | 50 | app | the distance the fov widens from (m) |
 | `soil` | `0`, `1` | on | app | `0`: the ground without its soil layer |
 | `autoQuality` | `detect`, `off` | a first visit times the GPU | app | `detect` times the GPU again to choose the tier, `off` keeps high |
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |

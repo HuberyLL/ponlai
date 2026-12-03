@@ -30,23 +30,20 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 	const framing: IslandFraming = { frameLand, poseIslandView, holdsFraming, followFraming, get viewOptions() { return viewOptions; } };
 	page.framing = framing;
 	page.applyOrbitLimit = applyOrbitLimit;
-	page.unwidenFov = unwidenFov;
 	page.setCameraMode = setCameraMode;
 	page.setCameraView = setCameraView;
 	const cameraSettings = { mode: cameraMode( params ) as string };
 	page.cameraSettings = cameraSettings;
 	const reviewView = { camera: 'island' as CameraView };
 	page.reviewView = reviewView;
-	// The island view's fov widens as it closes in (IslandCameraControls `widenFov`): `nearFov`
-	// (degrees) at the closest zoom, from `nearFovFrom` (m) inward; `nearFov=off` keeps the far fov.
-	const fovWidening = { on: params.get( 'nearFov' ) !== 'off' };
-	page.fovWidening = fovWidening;
+	// a middle double click takes the view home, as R does
+	controls.onHome = () => setCameraView( 'island' );
 	const viewDirection = new THREE.Vector3();
 
 	// The island view on this land at the `polar` and `az` options (degrees): the camera that just
 	// frames the land and its ring of shallows from every heading (IslandFraming.ts), at the
 	// camera's aspect, brought in to the view's start (`startDistance`); the hand's farthest zoom
-	// frames them from the view's own heading (`farthestDistance`). With a
+	// frames the land alone from every heading (`farthestDistance`). With a
 	// `dist` option (m), the camera on its sphere about the default pivot at that distance instead
 	// (the farthest zoom then at least as far). Then a settle within the orbit's limits. The limits
 	// come from the land's own framing each time, so they never only grow. At rest the pose depends
@@ -158,25 +155,14 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 		controls.enableZoom = controls.enablePan = ! sky;
 		// the island view keeps its pose's pitch (IslandCameraControls.ts `enableTilt`)
 		controls.enableTilt = reviewView.camera !== 'island';
-		// only the island view widens: the review views and the free flight keep their own fov
-		controls.widenFov = fovWidening.on && controls.enabled && reviewView.camera === 'island';
-
-	}
-
-	// Leaving the widened island view (for the free flight, or with the widening switched off) takes
-	// back its far fov.
-	function unwidenFov(): void {
-
-		if ( ! controls.widenFov ) return;
-		camera.fov = controls.farFov;
-		camera.updateProjectionMatrix();
+		// the island view's zoom out goes back to its pivot (IslandCameraControls.ts `home`)
+		controls.home = reviewView.camera === 'island' ? initialCameraTarget : null;
 
 	}
 
 	function setCameraMode( mode: string ): void {
 
 		if ( controls.enabled ) settleOrbit();
-		if ( mode === 'free' ) unwidenFov();
 		if ( mode === 'orbit' && freeControls.enabled ) {
 
 			camera.getWorldDirection( viewDirection );
@@ -223,7 +209,7 @@ export function createCameraViews( render: RenderParts, island: IslandParts, pag
 			controls.target.copy( initialCameraTarget );
 			camera.position.copy( initialCameraPosition );
 			camera.quaternion.copy( initialCameraQuaternion );
-			camera.fov = controls.farFov = initialCameraFov;
+			camera.fov = initialCameraFov;
 
 		}
 		camera.updateProjectionMatrix();
