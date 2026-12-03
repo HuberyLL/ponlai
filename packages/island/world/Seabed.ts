@@ -35,20 +35,22 @@
 // ring over its 2 m grid, so a few metres out its values change in squares and along 45 degree
 // seams where the rings from two stretches of coast meet, and a profile read from it drew straight
 // seams across the floor. The floor reads the coast's values out to the deep, so the sea grid holds
-// them smooth instead: each 2 m cell takes the values at its nearest coast point (along the land
-// distance's gradient), which are constant along the coast's normal and jump only on the lines
-// where two stretches of coast are equally near, and box blurs (three passes) at two widths, BLUR
-// cells (about 13 m and 60 m standard deviation), smooth those lines and the coast's own steps.
-// Along a normal the smooth coast stays nearly constant, so a profile keeps its shape. `coastAt`
-// blends from the coast field's sharp values at the coast (which the land's top reads) to the
-// narrow blur over the first metres, then slowly to the wide one out to the deep (WIDE_OVER): the
-// deep floor off one stretch of coast follows its neighbours' too, and a straight stretch between
-// two headlands sends out no shelf with straight sides, while the blend is slow enough that the
-// front's place never moves out faster than the point does.
+// them smooth instead: the values of the cells on the coast line, box blurred (three passes) at two
+// widths, BLUR cells (about 13 m and 60 m standard deviation), and divided by the blurred coast
+// mask, so each point reads an average of the coast line round it, each stretch weighted by its
+// length. `coastAt` blends from the coast field's sharp values at the coast (which the land's top
+// reads) to the narrow blur over the first metres, then to the wide one by 36 m out, where the
+// narrow blur's reach ends (WIDE_OVER). So past the reef front the floor follows the whole coast
+// round it, not the stretch the point is nearest to: off a headland it reads its neighbours' reef
+// and sand as well as its cliff. The weight is the coast's length, not the sea's area: values carried
+// out along the normals would let the headlands, which own most of the sea round a convex island,
+// set the slope everywhere, a wall all round. Far from any coast, where a blur holds almost none of
+// it, the island's mean coast takes over (MEAN_WEIGHT). Where the coast's values change between 16
+// and 36 m out, the front's place moves, and the floor rises again in knolls off the reef slope and
+// in separate shoals farther out.
 // The profile's own variation along the coast (how wide the flat is, where the front is a wall,
-// the terrace's depth) is a noise of the nearest coast point carried the same way (`ALONG`): read
-// at the point itself, it changed along the normal, moved the front out as the point moved out and
-// raised the floor going seaward in ridges tens of metres long.
+// the terraces' depths and runs, the deep floor) is a noise of the point, so it changes out along a
+// normal too and gives the slope its terraces and knolls.
 
 import { fbm2, hash3i, noise3, smoothstep } from '../../render/data.ts';
 import { coastSample, sampleCoast, COAST_CELL, COAST_N, type CoastField, type CoastSample } from './CoastField.ts';
@@ -99,28 +101,15 @@ export const SEA_HALF = LAND.half + 128;
 const SEA_CELL = 2, SEA_N = 2 * SEA_HALF / SEA_CELL + 1;
 const BLUR_CELL = 4, BLUR_N = 2 * LAND.half / BLUR_CELL + 1;
 // the blurs' half widths (coast cells), the distances (m) over which the narrow one gives way to
-// the wide one, and the coast's values the smooth coast holds
-const BLUR = [ 6, 30 ] as const, WIDE_OVER = [ 16, 120 ] as const, COAST_KEYS = [ 'cliff', 'beach', 'bank', 'waves', 'convexity' ] as const;
-
-/** The profile's variation along the coast, as noises of the nearest coast point (about -0.6 ..
- * 0.6): `wall` where the reef front is a wall, `flat` the flat's width and the reef's reach,
- * `terrace` the upper slope's depth and run. */
-export interface AlongCoast { wall: number; flat: number; terrace: number }
-const ALONG = ( x: number, z: number, out: AlongCoast ): AlongCoast => {
-
-	out.wall = noise3( x / 55 - 2.2, 5.5, z / 55 + 9.1 );
-	out.flat = fbm2( x / 70 + 3.1, z / 70 - 7.7, 2 );
-	out.terrace = fbm2( x / 120 + 1.7, z / 120 - 4.4, 2 );
-	return out;
-
-};
-const ALONG_KEYS = [ 'wall', 'flat', 'terrace' ] as const;
-const K = COAST_KEYS.length + ALONG_KEYS.length;
+// the wide one (the narrow one reaches about 36 m from the coast), the weight of the island's mean
+// coast where a blur holds almost no coast, and the coast's values the smooth coast holds
+const BLUR = [ 6, 30 ] as const, WIDE_OVER = [ 16, 36 ] as const, MEAN_WEIGHT = 1e-4;
+const COAST_KEYS = [ 'cliff', 'beach', 'bank', 'waves', 'convexity' ] as const, K = COAST_KEYS.length;
 
 /** What the floor reads beyond a chunk's window, built once per world (`buildSeaGrid`): the land's
  * signed distance (m) on SEA_N x SEA_N nodes 2 m apart over +-SEA_HALF, and the smooth coast on
  * BLUR_N x BLUR_N nodes 4 m apart over the coast field (2 K floats per node: the narrow blur's
- * COAST_KEYS and ALONG_KEYS, then the wide blur's). Both row by row from ( -half, -half ). */
+ * COAST_KEYS, then the wide blur's). Both row by row from ( -half, -half ). */
 export interface SeaGrid { dist: Float32Array; blur: Float32Array }
 
 // A box blur of half width r cells over an n x n grid, outside it 0, in place (rows then columns).
@@ -156,27 +145,28 @@ export function buildSeaGrid( field: CoastField, dist: ( x: number, z: number ) 
 
 	const distance = new Float32Array( SEA_N * SEA_N );
 	for ( let j = 0; j < SEA_N; j ++ ) for ( let i = 0; i < SEA_N; i ++ ) distance[ j * SEA_N + i ] = dist( - SEA_HALF + i * SEA_CELL, - SEA_HALF + j * SEA_CELL );
-	// each coast cell's values at its nearest coast point, then blurred (normalised by the blurred
-	// ones, so the grid's edge keeps its values)
-	const n = COAST_N, C = COAST_CELL, H = LAND.half, e = 1;
-	const s = coastSample(), along: AlongCoast = { wall: 0, flat: 0, terrace: 0 };
+	// the values of the cells on the coast (within a cell of it), blurred and normalised by the
+	// blurred coast mask: an average over the coast line alone, each stretch by its length
+	const n = COAST_N, C = COAST_CELL, H = LAND.half;
+	const s = coastSample(), mask = new Float64Array( n * n ), mean = new Float64Array( K );
 	const values = Array.from( { length: K }, () => new Float64Array( n * n ) );
+	let cells = 0;
 	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
-		const x = - H + ( i + 0.5 ) * C, z = - H + ( j + 0.5 ) * C, d = dist( x, z );
-		const gx = dist( x + e, z ) - dist( x - e, z ), gz = dist( x, z + e ) - dist( x, z - e ), g = Math.hypot( gx, gz ) || 1;
-		const ax = x - d * gx / g, az = z - d * gz / g, k = j * n + i;
-		sampleCoast( field, ax, az, s );
-		ALONG( ax, az, along );
-		COAST_KEYS.forEach( ( key, q ) => { values[ q ][ k ] = s[ key ]; } );
-		ALONG_KEYS.forEach( ( key, q ) => { values[ COAST_KEYS.length + q ][ k ] = along[ key ]; } );
+		const x = - H + ( i + 0.5 ) * C, z = - H + ( j + 0.5 ) * C, k = j * n + i;
+		if ( Math.abs( dist( x, z ) ) > C ) continue;
+		sampleCoast( field, x, z, s );
+		mask[ k ] = 1; cells ++;
+		COAST_KEYS.forEach( ( key, q ) => { values[ q ][ k ] = s[ key ]; mean[ q ] += s[ key ]; } );
 
 	}
-	// resampled onto the 4 m nodes (bilinear between the cells' centres, the edge continued)
+	for ( let q = 0; q < K; q ++ ) mean[ q ] /= Math.max( 1, cells );
+	// resampled onto the 4 m nodes (bilinear between the cells' centres, the edge continued); far
+	// from the coast, where a blur holds almost none of it, the island's mean coast
 	const blur = new Float32Array( BLUR_N * BLUR_N * 2 * K );
 	BLUR.forEach( ( r, level ) => {
 
-		const ones = new Float64Array( n * n ).fill( 1 ), blurred = values.map( ( v ) => v.slice() );
+		const ones = mask.slice(), blurred = values.map( ( v ) => v.slice() );
 		for ( let pass = 0; pass < 3; pass ++ ) { boxBlur( ones, n, r ); for ( const v of blurred ) boxBlur( v, n, r ); }
 		for ( let j = 0; j < BLUR_N; j ++ ) for ( let i = 0; i < BLUR_N; i ++ ) {
 
@@ -184,7 +174,7 @@ export function buildSeaGrid( field: CoastField, dist: ( x: number, z: number ) 
 			const a = Math.min( Math.floor( fx ), n - 2 ), b = Math.min( Math.floor( fz ), n - 2 ), u = fx - a, v = fz - b;
 			for ( let q = 0; q < K; q ++ ) {
 
-				const at = ( p: number, t: number ) => blurred[ q ][ t * n + p ] / ones[ t * n + p ];
+				const at = ( p: number, t: number ) => ( blurred[ q ][ t * n + p ] + MEAN_WEIGHT * mean[ q ] ) / ( ones[ t * n + p ] + MEAN_WEIGHT );
 				blur[ ( ( j * BLUR_N + i ) * 2 + level ) * K + q ] = ( at( a, b ) * ( 1 - u ) + at( a + 1, b ) * u ) * ( 1 - v ) + ( at( a, b + 1 ) * ( 1 - u ) + at( a + 1, b + 1 ) * u ) * v;
 
 			}
@@ -222,14 +212,13 @@ export function seaDistance( sea: SeaGrid, near: ( x: number, z: number ) => num
 
 }
 
-/** The coast's values at ( x, z ), s m out from the coast, into `out` and `along`: the coast
- * field's at the coast (and the noises of the point), the smooth coast's narrow blur from 8 m out,
- * giving way to the wide blur over WIDE_OVER. */
-export function coastAt( field: CoastField, sea: SeaGrid, x: number, z: number, s: number, out: CoastSample, along: AlongCoast ): void {
+/** The coast's values at ( x, z ), s m out from the coast, into `out`: the coast field's at the
+ * coast, the smooth coast's narrow blur from 8 m out, giving way to the wide blur over WIDE_OVER. */
+export function coastAt( field: CoastField, sea: SeaGrid, x: number, z: number, s: number, out: CoastSample ): void {
 
 	// (from 8 m out the smooth coast alone: the sharp sample is not read)
 	const w0 = smoothstep( 1, 8, s ), w1 = smoothstep( WIDE_OVER[ 0 ], WIDE_OVER[ 1 ], s );
-	if ( w0 < 1 ) { sampleCoast( field, x, z, out ); ALONG( x, z, along ); }
+	if ( w0 < 1 ) sampleCoast( field, x, z, out );
 	if ( w0 <= 0 ) return;
 	const n = BLUR_N, last = n - 1;
 	const fx = Math.min( Math.max( ( x + LAND.half ) / BLUR_CELL, 0 ), last ), fz = Math.min( Math.max( ( z + LAND.half ) / BLUR_CELL, 0 ), last );
@@ -244,7 +233,6 @@ export function coastAt( field: CoastField, sea: SeaGrid, x: number, z: number, 
 
 	};
 	COAST_KEYS.forEach( ( key, q ) => { out[ key ] = out[ key ] * ( 1 - w0 ) + at( q ) * w0; } );
-	ALONG_KEYS.forEach( ( key, q ) => { along[ key ] = along[ key ] * ( 1 - w0 ) + at( COAST_KEYS.length + q ) * w0; } );
 
 }
 
@@ -252,7 +240,7 @@ export function coastAt( field: CoastField, sea: SeaGrid, x: number, z: number, 
 
 // the step of the distance's gradient (m), which finds the nearest coast point
 const GRADIENT_STEP = 2;
-const sample = coastSample(), alongSample: AlongCoast = { wall: 0, flat: 0, terrace: 0 };
+const sample = coastSample();
 
 /**
  * The sea floor at ( x, z ) (m, negative below the sea), for a point off the coast: from the coast
@@ -266,20 +254,20 @@ export function seaFloor( coast: CoastField, sea: SeaGrid, near: ( x: number, z:
 	const gx = ( seaDistance( sea, near, x + e, z ) - seaDistance( sea, near, x - e, z ) ) / ( 2 * e );
 	const gz = ( seaDistance( sea, near, x, z + e ) - seaDistance( sea, near, x, z - e ) ) / ( 2 * e );
 	const g = Math.hypot( gx, gz ) || 1;
-	coastAt( coast, sea, x, z, s, sample, alongSample );
-	return reefFloor( s, sample, alongSample, x, z, x - s * gx / g, z - s * gz / g, smoothstep( 0.8, 0.97, g ) );
+	coastAt( coast, sea, x, z, s, sample );
+	return reefFloor( s, sample, x, z, x - s * gx / g, z - s * gz / g, smoothstep( 0.8, 0.97, g ) );
 
 }
 
 // The sea floor s >= 0 m out from the coast at ( x, z ) (m, negative below the sea), from the
-// coast's values at the point and the profile's variation along the coast (`coastAt`), its nearest
+// coast's values at the point (`coastAt`), its nearest
 // coast point ( ax, az ) and how clear it lies of the lines where that point jumps (`clear`, 0 .. 1).
-function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: number, ax: number, az: number, clear: number ): number {
+function reefFloor( s: number, c: CoastSample, x: number, z: number, ax: number, az: number, clear: number ): number {
 
 	const V = REEF;
 	// ---- the coast's values round the point
 	const exposure = c.waves, rocky = c.cliff, sand = c.beach, bank = c.bank;
-	const along = k.flat;
+	const along = fbm2( x / 70 + 3.1, z / 70 - 7.7, 2 ); // about -0.6 .. 0.6
 	const along01 = clamp01( 0.5 + along );
 	const bay = smoothstep( 0.005, 0.04, - c.convexity ), head = smoothstep( 0.005, 0.04, c.convexity );
 	// the reef flat: on exposed coasts, never under a cliff, little in a bay
@@ -293,8 +281,8 @@ function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: numb
 	// a reef keeps a sand slope, no steeper than sand's angle of repose under water (`loose`: how
 	// much of the front is sand)
 	const loose = smoothstep( 0.25, 0.6, sand ) * ( 1 - reef );
-	const wall = smoothstep( V.wall[ 0 ], V.wall[ 1 ], k.wall + 0.8 * rocky * head + 0.3 * rocky ) * ( 1 - loose );
-	const tSlow = clamp01( 0.5 + 0.9 * k.terrace );
+	const wall = smoothstep( V.wall[ 0 ], V.wall[ 1 ], noise3( x / 55 - 2.2, 5.5, z / 55 + 9.1 ) + 0.8 * rocky * head + 0.3 * rocky ) * ( 1 - loose );
+	const tSlow = clamp01( 0.5 + 0.9 * fbm2( x / 120 + 1.7, z / 120 - 4.4, 2 ) );
 	const T = range( V.terrace, tSlow ), Lt = range( V.terraceRun, 1 - tSlow ) * ( 1 - 0.85 * wall );
 	const D3 = range( V.lower, clamp01( 0.5 + fbm2( x / 90 - 5.2, z / 90 + 2.6, 2 ) ) );
 	const L4 = range( V.lowerRun, clamp01( 0.5 + fbm2( x / 80 + 8.8, z / 80 + 0.7, 2 ) ) ) * ( 1 - 0.5 * wall );
