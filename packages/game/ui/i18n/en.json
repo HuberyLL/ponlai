@@ -397,11 +397,6 @@
 			"invertTurn": {
 				"name": "Invert Horizontal Rotation"
 			},
-			"turnButton": {
-				"name": "Rotate View",
-				"middle": "Middle Mouse",
-				"right": "Right Mouse"
-			},
 			"edgePan": {
 				"name": "Edge Scrolling"
 			},
@@ -456,6 +451,8 @@
 				"right": "Move Right",
 				"turnLeft": "Rotate Left",
 				"turnRight": "Rotate Right",
+				"zoomIn": "Zoom In",
+				"zoomOut": "Zoom Out",
 				"resetView": "Reset View",
 				"pause": "Pause / Resume",
 				"build": "Build",

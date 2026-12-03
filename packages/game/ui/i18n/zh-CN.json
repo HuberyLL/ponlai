@@ -396,11 +396,6 @@
 			"invertTurn": {
 				"name": "反转水平旋转"
 			},
-			"turnButton": {
-				"name": "旋转视角",
-				"middle": "鼠标中键",
-				"right": "鼠标右键"
-			},
 			"edgePan": {
 				"name": "边缘移动"
 			},
@@ -455,6 +450,8 @@
 				"right": "向右移动",
 				"turnLeft": "向左旋转",
 				"turnRight": "向右旋转",
+				"zoomIn": "拉近",
+				"zoomOut": "拉远",
 				"resetView": "重置视角",
 				"pause": "暂停 / 继续",
 				"build": "建造",

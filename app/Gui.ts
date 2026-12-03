@@ -7,7 +7,7 @@
 import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
 import { OPENING, reloadInto } from './Opening.ts';
 import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
-import { numberSetting, type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
+import { type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
 import GUI from 'lil-gui';
 import { qualityLines } from './QualityDetect.ts';
@@ -20,7 +20,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 
 	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, groundBounce, ambient, ambientView } = render;
 	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
-	const { ground, qualityChoice, cameraSettings, reviewView, fovWidening, applyOrbitLimit, unwidenFov, setCameraMode, setCameraView, resize } = page;
+	const { ground, qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
 	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL
 	// options, into where this load opened (the detector's reload comes before the page shows: a world
@@ -39,8 +39,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	gui.onChange( () => renderEvent( 'gui' ) );
 	if ( ! params.has( 'gui' ) ) gui.hide();
 	page.S = pipeline.settings;
-	controls.nearFov = numberSetting( 'nearFov', controls.nearFov );
-	controls.widenFrom = numberSetting( 'nearFovFrom', controls.widenFrom );
 
 	setCameraMode( cameraSettings.mode );
 	const cameraF = gui.addFolder( 'Camera' );
@@ -56,21 +54,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	cameraF.add( controls, 'enableDamping' ).name( 'glide and ease' );
 	cameraF.add( controls, 'edgePan' ).name( 'pan at the edge' );
 	cameraF.add( freeControls, 'speed', 1, 160, 1 ).name( 'flight speed' ).listen();
-	// (in the widened island view the slider sets the far fov, which the view takes from `nearFovFrom` out)
-	cameraF.add( camera, 'fov', 15, 100, 1 ).name( 'field of view' ).listen().onChange( () => {
-
-		if ( controls.widenFov ) controls.farFov = camera.fov;
-		camera.updateProjectionMatrix();
-
-	} );
-	cameraF.add( fovWidening, 'on' ).name( 'widen fov up close' ).onChange( () => {
-
-		if ( ! fovWidening.on ) unwidenFov();
-		applyOrbitLimit();
-
-	} );
-	cameraF.add( controls, 'nearFov', 27, 60, 1 ).name( 'near fov' );
-	cameraF.add( controls, 'widenFrom', 22, 150, 1 ).name( 'widen from (m)' );
+	cameraF.add( camera, 'fov', 15, 100, 1 ).name( 'field of view' ).listen().onChange( () => camera.updateProjectionMatrix() );
 	cameraF.add( { reset: () => setCameraView( 'island' ) }, 'reset' ).name( 'return to island (R)' );
 	const environmentLook = { exposure: true };
 	page.environmentLook = environmentLook;

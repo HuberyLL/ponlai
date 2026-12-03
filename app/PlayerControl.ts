@@ -61,7 +61,6 @@ export function applyPlayerSettings( render: RenderParts, island: IslandParts, g
 		controls.keyTurnSpeed = keyTurnSpeed * by( 'turnSpeed' );
 		controls.zoomScale = by( 'zoomSpeed' );
 		controls.invertTurn = settings.on( 'invertTurn' );
-		controls.turnButton = settings.choice( 'turnButton' ) as typeof controls.turnButton;
 		controls.edgePan = settings.on( 'edgePan' );
 		// (the camera's own actions, from its bindings: the island is imported for its types only, so
 		// the title alone, which keeps the record too, loads none of it)
