@@ -19,6 +19,7 @@
 //   --px n         each tile's side in pixels (400)
 //   --out dir      the output folder (artifacts/top-view/<UTC stamp>)
 //   --stats        draws nothing: runs every seed through the checks and reports per size
+//   --profiles n   also draws each island's cross-sections along n rays from the world's centre (16)
 //
 // What a tile shows. Every size has one frame (small 260 m, medium 340 m, large 480 m across,
 // centred on the world's centre), so tiles of a size compare at one scale. The sea is blue, darker
@@ -35,6 +36,14 @@
 // and most candidates drawn, the mean and longest generation time, the farthest land from the
 // world's centre and the roughest flat (the level check's measure) over the islands that pass, and
 // how often each check failed on a first candidate; written to stats.json.
+//
+// What a profile shows (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre is
+// cut at its last coast crossing and drawn as height against the distance from that coast point, in
+// the coast's kind's colour (as the band above), at true scale (no vertical exaggeration). The upper
+// panel runs from 30 m inland to 170 m out (grid every 10 m across, 5 m up and down), the lower one
+// the nearshore from 15 m inland to 60 m out (grid every 5 m and 1 m). The dashed white curve is a
+// fine sand's equilibrium beach profile (Dean's, depth 0.1 x^(2/3)) for comparison; the blue line
+// is the sea's level. The axes' numbers are metres.
 //
 // Cost: CPU only, no lock, no browser; about 1-3 s per island (the large size the slowest). --stats
 // over 100 seeds of the three sizes takes some minutes.
@@ -59,7 +68,7 @@ const RING = { small: 3, medium: 4, large: 5 };
 
 function parseArgs( argv ) {
 
-	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false };
+	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false, profiles: 0 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -70,6 +79,7 @@ function parseArgs( argv ) {
 		else if ( a === '--px' ) o.px = Number( v() );
 		else if ( a === '--out' ) o.out = v();
 		else if ( a === '--stats' ) o.stats = true;
+		else if ( a === '--profiles' ) o.profiles = Number( v() );
 		else usage( `unknown option ${ a }` );
 
 	}
@@ -173,6 +183,7 @@ function runViews() {
 		const { made, ms } = island( seed, size );
 		const tile = draw( made, size, opts.px );
 		writeFileSync( path.join( out, `${ size }-${ seed }.png` ), encodePng( tile ) );
+		if ( opts.profiles > 0 ) writeFileSync( path.join( out, `${ size }-${ seed }-profiles.png` ), encodePng( profiles( made, opts.profiles ) ) );
 		tiles.push( tile );
 		const c = made.checks;
 		index.push( { size, seed, candidate: made.candidate, recipe: made.shape.draw.recipe, ms: Math.round( ms ), checks: c } );
@@ -255,6 +266,119 @@ function draw( made, size, px ) {
 	}
 	label( data, px, `${ size[ 0 ].toUpperCase() }${ made.seed }`, made.checks.pass ? [ 0, 0, 0 ] : [ 220, 0, 0 ] );
 	return { width: px, height: px, data };
+
+}
+
+// ------------------------------------------------------------------ profiles
+
+// the island's cross-sections along n rays from the world's centre, two panels at true scale
+function profiles( made, n ) {
+
+	const dist = made.land.signedDistance( { i0: 0, j0: 0, i1: LAND_N, j1: LAND_N } );
+	const s = coastSample(), step = 0.25, reach = 260;
+	const rays = [];
+	for ( let r = 0; r < n; r ++ ) {
+
+		const a = r / n * Math.PI * 2, ux = Math.cos( a ), uz = Math.sin( a );
+		// the last coast crossing along the ray
+		let cross = - 1, prev = dist.sample( 0, 0 );
+		for ( let t = step; t < reach; t += step ) {
+
+			const d = dist.sample( ux * t, uz * t );
+			if ( prev <= 0 && d > 0 ) cross = t;
+			prev = d;
+
+		}
+		if ( cross < 0 ) continue;
+		sampleCoast( made.coast, ux * cross, uz * cross, s );
+		const colour = [ 0, 1, 2 ].map( ( i ) => s.cliff * KIND.cliff[ i ] + s.beach * KIND.beach[ i ] + s.bank * KIND.bank[ i ] );
+		const points = [];
+		for ( let x = - 30; x <= 170; x += step ) {
+
+			const t = cross + x, wx = ux * t, wz = uz * t;
+			const d = dist.sample( wx, wz );
+			sampleCoast( made.coast, wx, wz, s );
+			points.push( [ x, heightAt( d, s, wx, wz ) ] );
+
+		}
+		rays.push( { colour, points } );
+
+	}
+	const dean = [];
+	for ( let x = 0; x <= 170; x += step ) dean.push( [ x, - 0.1 * Math.cbrt( x * x ) ] );
+	const panels = [
+		{ x0: - 30, x1: 170, y0: - 54, y1: 6, gx: 10, gy: 5, ppm: 7 },
+		{ x0: - 15, x1: 60, y0: - 11, y1: 4, gx: 5, gy: 1, ppm: 1400 / 75 },
+	];
+	const width = 1400 + 60, gap = 30;
+	const heights = panels.map( ( p ) => Math.round( ( p.y1 - p.y0 ) * p.ppm ) + 30 );
+	const height = heights.reduce( ( a, b ) => a + b ) + gap;
+	const data = new Uint8Array( width * height * 3 ).fill( 28 );
+	const put = ( x, y, c ) => { if ( x >= 0 && y >= 0 && x < width && y < height ) data.set( c, ( y * width + x ) * 3 ); };
+	let top = 0;
+	panels.forEach( ( p, k ) => {
+
+		const ox = 50, oy = top + 10;
+		const px = ( x ) => Math.round( ox + ( x - p.x0 ) * p.ppm ), py = ( y ) => Math.round( oy + ( p.y1 - y ) * p.ppm );
+		const line = ( pts, c, dashed = false ) => {
+
+			for ( let i = 1; i < pts.length; i ++ ) {
+
+				if ( dashed && Math.floor( i / 6 ) % 2 ) continue;
+				const [ ax, ay ] = pts[ i - 1 ], [ bx, by ] = pts[ i ];
+				if ( bx < p.x0 || ax > p.x1 ) continue;
+				const xa = px( ax ), ya = py( Math.max( p.y0, Math.min( p.y1, ay ) ) ), xb = px( bx ), yb = py( Math.max( p.y0, Math.min( p.y1, by ) ) );
+				const m = Math.max( Math.abs( xb - xa ), Math.abs( yb - ya ), 1 );
+				for ( let j = 0; j <= m; j ++ ) {
+
+					const x = Math.round( xa + ( xb - xa ) * j / m ), y = Math.round( ya + ( yb - ya ) * j / m );
+					put( x, y, c ); put( x + 1, y, c ); put( x, y + 1, c );
+
+				}
+
+			}
+
+		};
+		for ( let x = Math.ceil( p.x0 / p.gx ) * p.gx; x <= p.x1; x += p.gx ) {
+
+			for ( let y = py( p.y1 ); y <= py( p.y0 ); y ++ ) put( px( x ), y, x === 0 ? [ 120, 120, 120 ] : [ 60, 60, 60 ] );
+			if ( x % ( p.gx * 2 ) === 0 ) text( data, width, px( x ) - 6, py( p.y0 ) + 6, String( x ), [ 200, 200, 200 ], 2 );
+
+		}
+		for ( let y = Math.ceil( p.y0 / p.gy ) * p.gy; y <= p.y1; y += p.gy ) {
+
+			for ( let x = px( p.x0 ); x <= px( p.x1 ); x ++ ) put( x, py( y ), [ 60, 60, 60 ] );
+			text( data, width, 4, py( y ) - 5, String( y ), [ 200, 200, 200 ], 2 );
+
+		}
+		line( [ [ p.x0, 0 ], [ p.x1, 0 ] ], [ 70, 140, 230 ] );
+		for ( const r of rays ) line( r.points, r.colour.map( Math.round ) );
+		line( dean, [ 255, 255, 255 ], true );
+		top += heights[ k ] + gap;
+
+	} );
+	return { width, height, data };
+
+}
+
+function text( data, width, x0, y0, s, colour, scale ) {
+
+	[ ...s ].forEach( ( ch, n ) => {
+
+		const g = GLYPHS[ ch ];
+		if ( ! g ) return;
+		for ( let r = 0; r < 5; r ++ ) for ( let q = 0; q < 3; q ++ ) if ( g[ r * 3 + q ] === '1' ) {
+
+			for ( let a = 0; a < scale; a ++ ) for ( let b = 0; b < scale; b ++ ) {
+
+				const x = x0 + ( n * 4 + q ) * scale + b, y = y0 + r * scale + a;
+				if ( x >= 0 && x < width && y >= 0 ) data.set( colour, ( y * width + x ) * 3 );
+
+			}
+
+		}
+
+	} );
 
 }
 
