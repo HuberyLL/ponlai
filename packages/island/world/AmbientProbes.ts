@@ -113,7 +113,7 @@ export const PROBE_NEAR = 8;
 
 // the meadow seen from above: the blades' mean albedo (Meadow.ts LAWN x LAWN_GAIN), their own,
 // whose blue is about a ninth of their green (Grass.ts BLADE_COLOUR)
-const LAWN_TOP = [ 0.0700 * 0.926, 0.0978 * 0.926, 0.0109 * 0.926 ];
+const LAWN_TOP = [ 0.0560 * 0.926, 0.0978 * 0.926, 0.0109 * 0.926 ];
 // a grove's floor: the island's soil as TerrainMaterial.ts shows it (the meadow scan's mean,
 // GROUND_OCHRE's balance and GROUND_SCANS.meadow's gain)
 const GROVE_FLOOR = [ 0.118, 0.094, 0.013 ];

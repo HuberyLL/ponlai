@@ -51,7 +51,7 @@ Linear diffuse albedo of the island's main surfaces.
 
 | Surface | Value |
 | --- | --- |
-| The meadow's blades | about 0.08, the albedo of a sunlit leaf |
+| The meadow's blades | about 0.08, the albedo of a sunlit leaf: a green with red about 0.57 of green (0.52 at the root to 0.64 at the tip) and blue about an eighth |
 | The cliff's stone | about 0.1, darker than real limestone (0.2 to 0.35) on purpose |
 | The soil between the blades and under the groves | about 0.09, a yellow-brown earth, with grain from a scanned ground |
 | The beach's dry sand | about 0.21 in green, red 0.27 and blue 0.13: a measured dry quartz dune sand (`packages/island/materials/BeachSand.ts` SAND_ALBEDO). Wet sand down to about 0.71 to 0.73 times as light, glossy where the swash has just run off |
