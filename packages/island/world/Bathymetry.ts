@@ -1,6 +1,6 @@
 import { fbm2, smoothstep } from '../../render/data.ts';
 import { SHELF_CEILING, shelfCeiling } from './Heights.ts';
-import { REEF, SEA_HALF } from './Seabed.ts';
+import { REEF, SEA_HALF, seaZones, seaZonesRecord, type SeaZones } from './Seabed.ts';
 import { landHeight, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 
 // The sea floor's heights and beds: Seabed.ts's floor on 0.5 m tiles near the land, a 4 m grid beyond.
@@ -96,14 +96,27 @@ function seagrass( x: number, z: number ): number {
 
 }
 
-// Seagrass grows no shallower than about 3.5 m here and is full from 5.5 m: above that the swell's
-// stir keeps the sand bare (a meadow's upper limit is set by the waves, deeper on exposed coasts).
-// It thins again below 25 m and is gone by 35 m, where too little light reaches the floor.
-const SEAGRASS_DEPTH = [ 3.5, 5.5, 25, 35 ];
+// The seagrasses of a warm reef (Thalassia, Cymodocea: life/FloorLife.ts) grow in the shallows, on
+// the reef flat's sand and in sheltered sand bays, from about 0.4 m and full from a metre; they thin
+// from 8 m and are gone by 12 m. Where on that sand is the floor's zones' (`meadowZone`).
+const SEAGRASS_DEPTH = [ 0.4, 1, 8, 12 ];
 const seagrassDepth = ( depth: number ) => smoothstep( SEAGRASS_DEPTH[ 0 ], SEAGRASS_DEPTH[ 1 ], depth ) * ( 1 - smoothstep( SEAGRASS_DEPTH[ 2 ], SEAGRASS_DEPTH[ 3 ], depth ) );
 
+// The seagrass's share of the floor by its zones (Seabed.ts SeaZones), given the meadows' field
+// there (`seagrass`): the moat's sand, its pools full and its pavement by the field (a moat's
+// bommies and its crest bare), and a beach's sand shallows where the coast is sheltered from the
+// swell; none in a channel.
+function meadowZone( Z: SeaZones, field: number ): number {
+
+	const moat = Z.moat * ( 1 - Z.bommie ) * Math.max( field, 0.9 * Z.pool );
+	const bay = Z.sand * ( 1 - smoothstep( 0.35, 0.7, Z.exposure ) ) * field;
+	return Math.max( moat, bay ) * ( 1 - Z.channel ) * ( 1 - Z.crest );
+
+}
+const zones = seaZonesRecord();
+
 /** The far floor's beds at ( x, z ) on a floor `floor` m high: seagrass cover in meadows within its
- * depths, and no pale sand. */
+ * depths (none past the near floor, which the far floor's depths lie beyond), and no pale sand. */
 export function openSeaBeds( x: number, z: number, floor: number ): [ number, number ] {
 
 	return [ seagrass( x, z ) * seagrassDepth( - floor ), 0 ];
@@ -242,7 +255,8 @@ export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: numb
 		// the shallows' sand is (TerrainMaterial.ts COAST_GROUND), so the two meet in one colour.
 		const clean = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
 		const pale = Math.max( shelf, clean, 0.22 * ( 1 - smoothstep( 12, PALE_REACH, reach ) ) );
-		const grass = seagrass( x, z ) * seagrassDepth( - floor ) * smoothstep( 4, 10, reach );
+		const near = seagrassDepth( - floor ) * smoothstep( 2, 5, reach );
+		const grass = near > 0 ? near * meadowZone( seaZones( fp.coast, fp.sea, fp.dist, x, z, zones ), seagrass( x, z ) ) : 0;
 		const [ openGrass, openPale ] = openSeaBeds( x, z, floor );
 		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w ];
 

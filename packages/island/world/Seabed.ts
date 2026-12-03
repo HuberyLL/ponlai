@@ -36,6 +36,8 @@
 // point ( ax, az ) for the features that run straight out from the coast (channels, spurs and
 // grooves), and how clear of a line where that point jumps the point lies (`clear`, the distance's
 // gradient's length, which falls below 1 within a couple of metres of such a line).
+// The same profile names the zones a point lies in (`seaZones`: the flat, the moat, the crest, the
+// front and so on), for the life on the floor; reading them changes no height.
 //
 // Where it is read from (`seaFloor`). Near the coast the distance is the land's own (the
 // footprint's, which a chunk holds over its window, clamped to LAND_REACH); farther out it is the
@@ -414,10 +416,57 @@ export function seaFloor( coast: CoastField, sea: SeaGrid, near: ( x: number, z:
 
 }
 
+/**
+ * The floor's zones at a point: each the share (0 .. 1) of the point that lies in it, as the
+ * profile that builds the floor there has them (`reefFloor`), for what lives on the floor. The
+ * reef's zones inside out: the reef `flat` (the moat and the crest together), its `moat` and in it
+ * the sand `pool`s and the `bommie`s, the reef `crest`, the `channel`s through the reef, the
+ * `spur`s and `groove`s on the front and the upper slope; the reef `front` (`wall`: how near it is
+ * to a wall), the `upper` slope and the `patch` reefs on it, the `lower` slope and the `deep` floor.
+ * The coast's own: the `sand` shallows of a beach without a reef, the `cliff`'s foot and its
+ * boulders under a headland. The landforms over the profile: the headlands' `ridge`s, the `knoll`s
+ * and pinnacles, the submerged `terrace`s. And the coast's `exposure` to the swell (the coast
+ * field's `waves`).
+ */
+export interface SeaZones {
+	depth: number; distance: number; exposure: number;
+	flat: number; moat: number; pool: number; bommie: number; crest: number; channel: number;
+	spur: number; groove: number; front: number; wall: number; upper: number; patch: number;
+	lower: number; deep: number; sand: number; cliff: number; ridge: number; knoll: number; terrace: number;
+}
+
+/** A zones record to fill (`seaZones`). */
+export function seaZonesRecord(): SeaZones {
+
+	return {
+		depth: 0, distance: 0, exposure: 0, flat: 0, moat: 0, pool: 0, bommie: 0, crest: 0, channel: 0,
+		spur: 0, groove: 0, front: 0, wall: 0, upper: 0, patch: 0, lower: 0, deep: 0, sand: 0, cliff: 0,
+		ridge: 0, knoll: 0, terrace: 0,
+	};
+
+}
+
+/** The floor's zones at ( x, z ) into `out` (see SeaZones), read as `seaFloor` reads the floor:
+ * `out.depth` is the floor's depth there (m, positive below the sea). */
+export function seaZones( coast: CoastField, sea: SeaGrid, near: ( x: number, z: number ) => number, x: number, z: number, out: SeaZones ): SeaZones {
+
+	const s = Math.max( 0, seaDistance( sea, near, x, z ) ), e = GRADIENT_STEP;
+	const gx = ( seaDistance( sea, near, x + e, z ) - seaDistance( sea, near, x - e, z ) ) / ( 2 * e );
+	const gz = ( seaDistance( sea, near, x, z + e ) - seaDistance( sea, near, x, z - e ) ) / ( 2 * e );
+	const g = Math.hypot( gx, gz ) || 1;
+	coastAt( coast, sea, x, z, s, sample, alongSample );
+	out.depth = - reefFloor( s, sample, alongSample, x, z, x - s * gx / g, z - s * gz / g, smoothstep( 0.8, 0.97, g ), sea, out );
+	out.distance = s;
+	return out;
+
+}
+
 // The sea floor s >= 0 m out from the coast at ( x, z ) (m, negative below the sea), from the
 // coast's values at the point (`coastAt`), its nearest
 // coast point ( ax, az ) and how clear it lies of the lines where that point jumps (`clear`, 0 .. 1).
-function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: number, ax: number, az: number, clear: number, sea: SeaGrid ): number {
+// With `zones`, the zones the point lies in, written as the profile passes them (`seaZones`): the
+// floor's arithmetic is the same with them or without.
+function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: number, ax: number, az: number, clear: number, sea: SeaGrid, zones?: SeaZones ): number {
 
 	const V = REEF;
 	// ---- the coast's values round the point
@@ -504,11 +553,12 @@ function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: numb
 	// (grooves run some 30 to 90 m down the slope, the longest where most exposed)
 	const grooveEnd = W + lerp( 25, 45, exposure );
 	const sag = clear * reef * smoothstep( 0.35, 0.8, exposure ) * ( 1 - channel ) * smoothstep( W - crestW, W + 1, s ) * ( 1 - smoothstep( grooveEnd - 12, grooveEnd, s ) );
+	let groove = 0;
 	if ( sag > 0 ) {
 
 		const sp = lerp( 30, 18, exposure ); // spacing (m) at the crest: closer where more exposed
 		const n = noise3( ax / sp + 4.1, 9.3, az / sp - 2.7 ) + 0.3 * noise3( ax / ( 0.45 * sp ) - 6.6, 1.2, az / ( 0.45 * sp ) + 3.9 );
-		const groove = 1 - smoothstep( 0.04, 0.2, Math.abs( n ) );
+		groove = 1 - smoothstep( 0.04, 0.2, Math.abs( n ) );
 		d += sag * ( 1 + 1.5 * exposure ) * groove;
 
 	}
@@ -518,32 +568,69 @@ function reefFloor( s: number, c: CoastSample, k: AlongCoast, x: number, z: numb
 
 	// ---- bommies in the moat, patch reefs on the upper slope
 	const moatZone = reef * ( 1 - channel ) * smoothstep( 0.25 * W, 0.45 * W, s ) * ( 1 - smoothstep( W - crestW, W - 0.5 * crestW, s ) );
-	if ( moatZone > 0 ) d -= moatZone * knolls( x, z, 9, V.bommies, 1.5, 4.5, 31 ) * Math.max( 0, d - 0.5 );
+	const bommie = moatZone > 0 ? knolls( x, z, 9, V.bommies, 1.5, 4.5, 31 ) : 0;
+	if ( moatZone > 0 ) d -= moatZone * bommie * Math.max( 0, d - 0.5 );
 	const slopeZone = smoothstep( e1, e1 + 4, s ) * ( 1 - smoothstep( e2 - 4, e2, s ) );
-	if ( slopeZone > 0 ) d -= slopeZone * knolls( x, z, 24, 0.5 * V.bommies, 4, 10, 37 ) * Math.min( 4, 0.3 * d );
+	const patch = slopeZone > 0 ? knolls( x, z, 24, 0.5 * V.bommies, 4, 10, 37 ) : 0;
+	if ( slopeZone > 0 ) d -= slopeZone * patch * Math.min( 4, 0.3 * d );
 
 	// ---- the submerged terraces: a shelf where the slope reaches the terrace's depth, ending in a
 	// step. The floor never rises along the slope: over the shelf it holds the terrace's depth, and
 	// the step takes it back down to the slope
 	const tw = smoothstep( 0.05, 0.3, fbm2( x / TERRACE.scale + 6.3, z / TERRACE.scale - 2.8, 2 ) );
+	let shelf = 0;
 	if ( tw > 0 ) {
 
 		const tz = range( TERRACE.depth, clamp01( 0.5 + fbm2( x / ( 1.3 * TERRACE.scale ) - 1.9, z / ( 1.3 * TERRACE.scale ) + 4.2, 2 ) ) );
 		const drop = range( TERRACE.drop, clamp01( 0.5 + fbm2( x / 90 + 9.4, z / 90 - 3.3, 2 ) ) );
 		const held = Math.min( Math.max( d - tz, 0 ), drop ) * ( 1 - smoothstep( tz + drop, tz + drop + TERRACE.edge, d ) );
 		d -= tw * held;
+		// (on the shelf: where it holds the floor up a metre or more)
+		shelf = tw * smoothstep( 0, 1, held );
 
 	}
 
 	// ---- the headlands' ridges: the floor rises onto a ridge, never falls (a smooth minimum, the
 	// ridge's flanks roughened)
+	const base = d;
 	const ridge = ridgeDepth( sea, x, z );
 	if ( ridge < d + RIDGE.blend ) d = smin( d, ridge + 0.6 * fbm2( x / 7 - 4.6, z / 7 + 1.3, 2 ), RIDGE.blend );
+	const onRidge = base - d;
 
 	// ---- knolls and pinnacles off the slope, their tops no shallower than KNOLL.top m nor than
 	// KNOLL.keep of the floor's depth round them
 	const rise = knollRise( sea, x, z );
+	const beforeKnoll = d;
 	if ( rise > 0 ) d = Math.min( d, smax( d - rise, Math.max( KNOLL.top, KNOLL.keep * d ), 3 ) );
+	if ( zones ) {
+
+		// The zones, each a share of the point (SeaZones). The flat holds the moat and the crest out to
+		// the front's top (W); the crest is its last crestW metres; the front runs from W to its foot
+		// (e1), the upper slope on to e2, the lower slope to e3. A landform counts from a metre of
+		// rise (a ridge, a knoll) or of held floor (a terrace).
+		const Z = zones, inFlat = 1 - smoothstep( W - 0.5, W + 0.5, s );
+		Z.exposure = exposure;
+		Z.flat = reef * inFlat;
+		Z.crest = reef * ( 1 - channel ) * smoothstep( W - crestW, W - 0.6 * crestW, s ) * inFlat;
+		Z.moat = moatZone;
+		Z.bommie = moatZone * smoothstep( 0.05, 0.3, bommie );
+		Z.pool = moatZone * ( 1 - Z.bommie ) * smoothstep( 0.55, 0.85, clamp01( 0.5 + 1.4 * pools ) );
+		Z.channel = channel * ( 1 - smoothstep( e1, e1 + 12, s ) );
+		Z.spur = sag * ( 1 - groove );
+		Z.groove = sag * groove;
+		Z.front = smoothstep( W - 0.5, W + 0.5, s ) * ( 1 - smoothstep( e1 - 1, e1 + 1, s ) );
+		Z.wall = wall;
+		Z.upper = smoothstep( e1 - 1, e1 + 1, s ) * ( 1 - smoothstep( e2 - 1, e2 + 1, s ) );
+		Z.patch = slopeZone * smoothstep( 0.05, 0.3, patch );
+		Z.lower = smoothstep( e2 - 1, e2 + 1, s ) * ( 1 - smoothstep( e3 - 2, e3 + 2, s ) );
+		Z.deep = smoothstep( e3 - 2, e3 + 2, s );
+		Z.sand = loose;
+		Z.cliff = rocky * ( 1 - smoothstep( e1, e2, s ) );
+		Z.ridge = smoothstep( 0.2, 1, onRidge );
+		Z.knoll = smoothstep( 0.2, 1, beforeKnoll - d );
+		Z.terrace = shelf * ( 1 - Z.ridge ) * ( 1 - Z.knoll );
+
+	}
 	return - d;
 
 }
