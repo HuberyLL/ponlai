@@ -30,7 +30,7 @@ import { ECOLOGY_HALF } from './SeaEcology.ts';
 export const REEF_MAP_CELL = 0.5;
 export const REEF_MAP_SIDE = Math.round( 2 * ECOLOGY_HALF / REEF_MAP_CELL );
 // the skirt's and the halo's widths past a reef's edge (m), for a reef of radius r: [ a, b ] is a + b r
-const SKIRT = [ 0.5, 0.5 ] as const, HALO = [ 2, 1.8 ] as const;
+const SKIRT = [ 0.5, 0.5 ] as const, HALO = [ 3, 2.4 ] as const;
 
 /** A reef's footprint on the floor: its centre and radius (m). */
 export interface ReefFootprint { x: number; z: number; radius: number }

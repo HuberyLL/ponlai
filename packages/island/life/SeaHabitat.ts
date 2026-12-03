@@ -1,7 +1,7 @@
 import type { ShoreField } from '../../render/data.ts';
 import { hash3i, mulberry32, smoothstep } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
-import { farHeight, openSeaBeds } from '../world/Bathymetry.ts';
+import { farHeight, openSeaBeds, sandSheet } from '../world/Bathymetry.ts';
 import { SEA_HALF, seaDistance, seaZones, seaZonesRecord, type SeaZones } from '../world/Seabed.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
@@ -28,8 +28,9 @@ import { rockExtent } from '../world/Stones.ts';
 //
 // Where the colonies grow, zone by zone (`ground`, the shares of the floor):
 //   - the reef crest: a pavement of coralline algae, grazed short, a few colonies (COVER.crest)
-//   - the moat's pavement: rubble and rock with scattered colonies, Sargassum, urchins, clams; its
-//     sand pools hold the seagrass (Bathymetry.ts seabedBeds) and no colonies
+//   - the moat's pavement: dead coral rock under turf with patches of colonies; its sand pools hold
+//     the seagrass (Bathymetry.ts seabedBeds) and no colonies, nor do its sheets of bare sand
+//     (Bathymetry.ts `sandSheet`)
 //   - the moat's bommies and the upper slope's patch reefs: mounds crowded with colonies
 //   - the spurs: crowded; the grooves between them and the channels: sand and rubble, bare
 //   - the front: most of it grown over, a wall's face with the soft corals and the fans (by slope,
@@ -42,7 +43,7 @@ import { rockExtent } from '../world/Stones.ts';
 // the zones' lattice (m) and the deepest floor (m) it reads them on
 const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
 // the shares the lattice holds per node (`ground`)
-const G_HARD = 0, G_COVER = 1, G_HEAD = 2, G_RUBBLE = 3, G_EXPOSURE = 4, G_DISTANCE = 5, G_N = 6;
+const G_HARD = 0, G_COVER = 1, G_HEAD = 2, G_RUBBLE = 3, G_EXPOSURE = 4, G_DISTANCE = 5, G_CREST = 6, G_MOAT = 7, G_N = 8;
 // the share of each zone's ground the reef's colonies cover (where nothing else takes it)
 const COVER = {
 	crest: 0.25, pavement: 0.25, bommie: 0.85, spur: 0.7, front: 0.5, cliff: 0.35, patch: 0.8,
@@ -77,9 +78,10 @@ function lookup( f: ShoreField, stride = 1, c = 0 ): ( x: number, z: number ) =>
 // The reef's ground at a point from its zones (see the header): the hard ground's share, the share
 // the colonies cover, the large heads' share, the rubble mounds' ground (sand between the reef's
 // features, where the floor's outcrops lie: SeaEcology.ts), into `out` at `o`.
-function ground( Z: SeaZones, out: Float32Array, o: number ): void {
+function ground( Z: SeaZones, x: number, z: number, out: Float32Array, o: number ): void {
 
-	const pavement = Z.moat * ( 1 - Z.pool ) * ( 1 - Z.bommie );
+	// (the moat's sand sheets are bare: Bathymetry.ts `sandSheet`, which the floor's material draws)
+	const pavement = Z.moat * ( 1 - Z.pool ) * ( 1 - Z.bommie ) * ( 1 - sandSheet( x, z ) );
 	const open = ( 1 - Z.channel ) * ( 1 - 0.9 * Z.groove ) * ( 1 - Z.pool ) * ( 1 - Z.sand );
 	out[ o + G_HARD ] = Math.max( Z.crest, 0.8 * pavement, Z.bommie, Z.spur, Z.front, Z.cliff, Z.patch, Z.ridge, Z.knoll, 0.35 * Z.upper, 0.5 * Z.terrace ) * open;
 	out[ o + G_COVER ] = Math.max(
@@ -90,6 +92,8 @@ function ground( Z: SeaZones, out: Float32Array, o: number ): void {
 	out[ o + G_HEAD ] = Math.max( Z.bommie, Z.patch, 0.5 * Z.knoll );
 	out[ o + G_RUBBLE ] = Math.max( 0.6 * Z.upper * ( 1 - Z.patch ), Z.terrace, 0.4 * Z.lower, 0.5 * Z.groove ) * ( 1 - Z.knoll ) * ( 1 - Z.ridge );
 	out[ o + G_EXPOSURE ] = Z.exposure;
+	out[ o + G_CREST ] = Z.crest;
+	out[ o + G_MOAT ] = pavement;
 
 }
 
@@ -146,7 +150,7 @@ export class SeaHabitat {
 			const s = seaDistance( sea, near, x, z ), depth = - this.floor( x, z );
 			this.grounds[ o + G_DISTANCE ] = s;
 			if ( s <= 0 || depth > ZONE_DEPTH ) continue;
-			ground( seaZones( coast, sea, near, x, z, Z ), this.grounds, o );
+			ground( seaZones( coast, sea, near, x, z, Z ), x, z, this.grounds, o );
 
 		}
 		const heads: { x: number; z: number; floor: number }[] = [];
@@ -232,6 +236,14 @@ export class SeaHabitat {
 	rubbleGround( x: number, z: number ): number {
 
 		return this.ground( x, z, G_RUBBLE );
+
+	}
+
+	/** The reef flat's shares at ( x, z ): its `crest`, and its moat's pavement (`moat`: off its sand
+	 * pools and bommies), 0 .. 1. */
+	flatAt( x: number, z: number ): { crest: number; moat: number } {
+
+		return { crest: this.ground( x, z, G_CREST ), moat: this.ground( x, z, G_MOAT ) };
 
 	}
 

@@ -5,11 +5,11 @@ import { fbm2, hash3i, mulberry32, smoothstep, type Rng } from '../../render/dat
 import type { Rock } from '../world/types.ts';
 import { makeRockSDF, rockExtent } from '../world/Stones.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
-import { ECOLOGY_HALF, type SeaEcology } from './SeaEcology.ts';
+import type { SeaEcology } from './SeaEcology.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
 import { haloAt, reefMapSteps, type ReefFootprint, type ReefMap } from './ReefMap.ts';
-import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint, sargassumPaint, coralPaint, poritesPaint, softCoralPaint, seaFanPaint, urchinPaint, rockPaint, seaCucumberPaint, giantClamPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
+import { LOD_PIXELS, MAX_EXCURSION, TALL_PHASE, WARP_PHASE, makeFloorMaterial, seagrassPaint, sargassumPaint, coralPaint, poritesPaint, microatollPaint, softCoralPaint, seaFanPaint, urchinPaint, rockPaint, seaCucumberPaint, giantClamPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
 
 // The sea floor's fixed life.
 //
@@ -26,9 +26,10 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 //   - on the stones (at the cliffs' feet and the banks', Stones.ts), sessile life needs a hard
 //     surface: points on each stone's surface (its own SDF) facing up or out, their number with the
 //     stone's area, each given the kind its depth, slope and swell suit (`pick`), kept apart by the
-//     kinds' sizes. Sargassum in clumps on the shallow rock from just under the surface to about
-//     7 m, a golden-brown bed (an acoustic survey of Sargassum beds off Yamaguchi found them from 0 to
-//     11 m, most often round 5 m: Journal of the Marine Acoustics Society of Japan 42(1)), held a
+//     kinds' sizes. Sargassum in a few clumps on the shallow rock's edges, a golden brown (an
+//     acoustic survey of Sargassum beds off Yamaguchi found them from 0 to 11 m, most often round
+//     5 m: Journal of the Marine Acoustics Society of Japan 42(1); here it keeps to the shallowest
+//     few metres, a few patches and no bed, so it never covers the reef flat as noise), held a
 //     quarter of the water's depth under the surface (`fit`); table and branching Acropora on tops
 //     and upper faces to about 9 m, most where it is calmer; massive Porites lower; soft corals
 //     (Dendronephthya) and sea fans on the steeper faces and deeper, the fans turned across the
@@ -37,32 +38,31 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 //     rear tucked under the stone's edge and its front out over the sand, as the species keeps to
 //     rock and rubble (Hamamoto et al. 2022, PeerJ 10:e14181, found its density correlated with the
 //     rubble's cover)
-//   - the reef's ground (`patchReefs`, SeaHabitat.ts `reefCover`): the same kinds by depth, slope
-//     and swell, with the cover each zone holds: a few on the crest's pavement, scattered over the
-//     moat's, crowding the moat's bommies, the spurs, the front, the upper slope's patch reefs, the
-//     headlands' ridges and the knolls, sparse on the upper slope's sand, the terraces and the lower
-//     slope; none in the sand pools, the grooves, the channels or a meadow; urchins in the hard
-//     ground's crevices, a sea cucumber now and then
-//   - last, in the gaps the rest leave on the stones' sunlit tops and gentle upper faces and on the
-//     reef's hard ground, small giant clams (Tridacna maxima) set in the rock from one to five
-//     metres, where the light their mantles' symbiotic algae live on is strongest (CLAM_DEPTH). Their
-//     draws are their own, so the reef round them is laid out as it is without them.
+//   - last on a stone, in the gaps the rest leave on its sunlit top, a small giant clam (Tridacna
+//     maxima) now and then, set in the rock from one to five metres, where the light its mantle's
+//     symbiotic algae live on is strongest (CLAM_DEPTH)
 //   - on the sand between the reef's features, the rubble's outcrops (SeaEcology.ts `outcrops`):
 //     piles of angular rock blocks a metre or two across (`outcrops`), their upper sides crowded
 //     with the same settlers at the outcrop's depth, encrusting sponges on their shaded sides
 //     (FloorMaterial.ts `rockPaint`), urchins and sea cucumbers at its foot
-//   - the reef's large coral heads on the moat's bommies, the patch reefs and the knolls' tops
-//     (`bommies`): single colonies at the large end of their sizes
-//   - the kinds that grow in stands (Sargassum, the table and the branching Acropora) cover the reef
-//     in stands of one kind some ten metres across, sand channels and bare rock between them, and a
-//     Porites head, a soft coral or a sea fan here and there within (`pick`, STAND_CELL); a share
-//     of the stony corals' colonies is dead, standing and grown over with algal turf (FloorKind
-//     `dead`); the tables of a stand overlap in tiers, each plate raised on its stalk to clear the
-//     plates round it, and each with its own outline (FloorKind `tiers`, `warp`); each Porites dome
-//     has its own outline and height, from a low helmet to a tall one (`warp`, `tall`)
-//   - round every reef (the stones', the outcrops, the coral heads) the floor it changes: its own
-//     pale sand at its foot and its grazing halo in a meadow (ReefMap.ts), stamped into the map the
-//     floor's material reads; the seagrass keeps out of the halos.
+//   - the reef's ground (`communities`, SeaHabitat.ts `reefCover`), laid out from large to small, as
+//     a reef is read from above: few large forms, their colonies clustered round them, the space
+//     between them deliberate. The zone sets how much the colonies cover (on the reef flat some
+//     tenths, the bommies, the spurs and the patch reefs most of it; none in the sand pools and
+//     sheets, the grooves, the channels or a meadow); community patches 5 to 30 m across, one kind
+//     dominant in each (massive Porites where the swell is strong and on the bommies, tables or
+//     branching Acropora in the calm, a few Sargassum patches on the crest), bare rock and sand
+//     between; in each patch the large forms first (Porites heads one to five metres across,
+//     microatolls in the moat, tables of one and a half to three), then the colonies round their
+//     edges and through the stands, kept apart by their sizes; last the small life, only within
+//     SMALL.reach of the coast and drawn only near the camera (FloorKind `reach`). See PATCH. A
+//     share of the stony corals' colonies is dead, standing and grown over with algal turf
+//     (FloorKind `dead`); the tables overlap in tiers, each plate raised on its stalk to clear the
+//     plates round it, and each with its own outline (FloorKind `tiers`, `warp`); each Porites head
+//     has its own outline and height (`warp`, `tall`)
+//   - round every reef (the stones', the outcrops, the large coral forms) the floor it changes: its
+//     own pale sand at its foot and its grazing halo in a meadow (ReefMap.ts), stamped
+//     into the map the floor's material reads; the seagrass keeps out of the halos.
 // The seagrass is drawn no deeper than MEADOW_DEPTH: deeper, the floor's tint shows the meadow.
 // Everything is a function of the land (the ecology's fields, the floor's zones, the stones) and
 // fixed seeds, laid out once at load. Nothing integrates: the sway is a function of the scene clock
@@ -141,6 +141,10 @@ export interface FloorKind {
 	// each colony's own outline and height (FloorMaterial.ts `warp`, `tall`), and the plates' tiers
 	// (`tiers`)
 	warp?: number; tall?: number; tiers?: TierForm;
+	// the model's height at scale 1 (m) the reef's communities hold under the surface (`heightOf`)
+	rise?: number;
+	// the small life's: drawn only within this distance of the camera (m)
+	reach?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -150,11 +154,41 @@ const _eye = new THREE.Vector3();
 const TIER_GAP = 0.01, TIER_SHRINK = [ 1, 0.7, 0.5 ] as const;
 // a number in [0, 1) from a site's random number
 const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 ) ^ 0x71e5 )();
-// the patch reefs' cell (m): `patchReefs`
-const PATCH_CELL = 0.5;
-// the reef's large coral heads' cell (m), the share of a cell's chance where the heads' share is
-// full, and the depths (m) they stand at: `bommies`
-const BOMMIE_CELL = 1.6, BOMMIE_COVER = 0.35, BOMMIE_DEPTH = [ 1.2, 18 ] as const;
+// The reef's communities (`communities`), laid out from large to small.
+//   - PATCH: the floor is cut into patches about `cell` metres apart (a jittered Voronoi diagram, its
+//     domain warped by `warp` metres so the outlines wander), and each patch is a community of one
+//     kind, or bare. A patch holds a community with the chance the zone's cover asks for: the cover
+//     (SeaHabitat.ts `reefCover`) over `core`, the share of an occupied patch its colonies cover, so
+//     the zone's cover holds over the patches and the rest is bare rock or sand (on the reef flat
+//     some two patches in five; the bommies, spurs and patch reefs nearly all). The communities
+//     (COMMUNITY) are weighed at a point by its depth, the swell at the bed and the zone, and the
+//     patch's random number picks one, so a patch changes community only where the habitat does.
+//     Toward the patch's edge (`edge`: m inside it, none at the first, full at the second) its
+//     colonies thin out, leaving the sand channels and bare rock between patches.
+//   - LARGE: in each patch the large forms first, a candidate a `cell` square, nearest the patch's
+//     middle (`middle`: m inside it over which their chance rises): massive Porites heads (`head`:
+//     their scale, about their width in metres) where the swell is strong and on the bommies; in the
+//     moat a microatoll instead where one grown up to the low water (MICROATOLL) takes a size in
+//     `micro`; table Acropora (`table`) in the calm. Kept apart by `apart` of their summed radii.
+//   - MEDIUM: then the colonies round them, a candidate a `cell` square, likelier the nearer a large
+//     form's edge (`near`: m over which that falls by e), so corals crowd round the heads, and filling
+//     the stands of tables and branching Acropora; their chance far from a large form and next to
+//     one by the community (MEDIUM_CHANCE), their kinds by the community too, their scales by kind.
+//   - SMALL: last the small life, urchins, sea cucumbers, giant clams, soft corals and fans, only
+//     within `reach` metres of the coast and `depth` metres deep (a candidate a `cell` square), where
+//     the island's views come close enough to see them; drawn only near the camera (FloorKind
+//     `reach`).
+// Each colony's scale is held so a quarter of the water stays over it (`heightOf`).
+const PATCH = { cell: 13, warp: 5, core: 0.55, edge: [ 0.4, 2.4 ], salt: 0x9a7c } as const;
+const LARGE = { cell: 2.6, chance: 0.45, middle: [ 1, 4 ], head: [ 1.6, 5 ], micro: [ 1.6, 5 ], table: [ 1.5, 3 ], apart: 1.15 } as const;
+const MEDIUM = { cell: 0.8, near: 1.4 } as const;
+const SMALL = { cell: 0.7, reach: 45, depth: 14 } as const;
+// a microatoll's top under the sea's mean level (m): about the reef crest's (Seabed.ts REEF.crest)
+const MICRO_TOP = [ 0.45, 0.7 ] as const;
+// the communities, and the chance of a medium colony in a patch of each, at a large form's edge and
+// away from one ( [ far, near ] )
+const COMMUNITY = { massive: 0, tables: 1, branching: 2, sargassum: 3 } as const;
+const MEDIUM_CHANCE = [ [ 0.06, 0.76 ], [ 0.3, 0.7 ], [ 0.62, 0.82 ], [ 0.5, 0.5 ] ] as const;
 // the square (m) the colonies are kept in for drawing only those in view
 const CELL = 16;
 // the salt of the hash that keeps a colony at a density under 1
@@ -166,56 +200,59 @@ const THIN_GROW = 1.3;
 const MEADOW_SHALLOW = 0.4, MEADOW_DEPTH = 9;
 // the deepest the sea cucumbers lie (m)
 const CUCUMBER_DEPTH = 11;
-// The small giant clams (`clamShare`, laid out after every other settler): the depths (m) they live
-// at, faded over a metre or two at each end as `pick` fades a kind; the least slope (the surface
-// normal's y) they sit on; how many a square metre of such rock takes where nothing else grows; and
-// the salt of a patch reef cell's clam.
+// The small giant clams on the stones (`clamShare`, laid out after every other settler): the depths
+// (m) they live at, faded over a metre or two at each end as `pick` fades a kind; the least slope (the
+// surface normal's y) they sit on; and how many a square metre of such rock takes where nothing else
+// grows: few, a turquoise speck here and there, as the reef's own (`communities`).
 const CLAM_DEPTH = [ 1, 5 ] as const;
 const CLAM_SLOPE = 0.6;
-const CLAM_COVER = 0.35;
-const CLAM_SALT = 0xc1a3;
+const CLAM_COVER = 0.04;
 // the share of the clams' cover at `depth` (m)
 const clamShare = ( depth: number ) => smoothstep( CLAM_DEPTH[ 0 ] - 0.5, CLAM_DEPTH[ 0 ] + 0.5, depth ) * ( 1 - smoothstep( CLAM_DEPTH[ 1 ] - 1, CLAM_DEPTH[ 1 ] + 1, depth ) );
-// The stands (`standAt`, `pick`). The kinds with a `stand` grow in stands of their own, as the
-// coral communities of a fringing reef do: tables of Acropora crowding over most of a
-// stretch of rock, thickets of branching Acropora, beds of Sargassum, with sand or bare
-// rock between them. The floor is cut into cells of about STAND_CELL metres (a jittered Voronoi
-// diagram, its domain warped by STAND_WARP metres so the stands' outlines wander), and each cell has
-// a random number: at a point, the stand kinds that could grow there are laid end to end by their
-// weights and the cell's number picks one, so a kind holds about its weight's share of the cells and
-// a cell changes kind only where the habitat does (across the depths, the slopes, the swell). A
-// settler is picked by the weights as before, and a stand kind picked is the stand's own with
-// STAND_SHARE: the kinds that grow singly (the massive Porites, the soft corals and the fans) keep
-// their share, scattered through the stands. Within STAND_GAP metres of a cell's edge the stand
-// kinds thin out to none: the sand channels and bare rock between stands, a Porites head or a soft
-// coral here and there.
+// The stands on the stones and the outcrops (`standAt`, `pick`). The kinds with a `stand` grow in
+// stands of their own, as the coral communities of a fringing reef do, with bare rock between them.
+// The rock is cut into cells of about STAND_CELL metres (a jittered Voronoi diagram, its domain warped
+// by STAND_WARP metres so the stands' outlines wander), and each cell has a random number: at a
+// point, the stand kinds that could grow there are laid end to end by their weights and the cell's
+// number picks one, so a kind holds about its weight's share of the cells and a cell changes kind only
+// where the habitat does (across the depths, the slopes, the swell). A settler is picked by the
+// weights as before, and a stand kind picked is the stand's own with STAND_SHARE: the kinds that grow
+// singly (the massive Porites, the soft corals and the fans) keep their share, scattered through the
+// stands. Within STAND_GAP metres of a cell's edge the stand kinds thin out to none.
 const STAND_CELL = 9;
 const STAND_WARP = 6;
 const STAND_SHARE = 0.85;
 const STAND_GAP = [ 0.2, 1.1 ] as const;
 const STAND_SALT = 0x57a0;
-/** The stand at ( x, z ) (see STAND_CELL): its cell's random number, and how far inside the cell
- * the point lies (m: half the difference of its distances to the nearest two cells' centres). */
-function standAt( x: number, z: number ): { u: number; inside: number } {
+/** The cell of a jittered Voronoi diagram of `cell` metres at ( x, z ), its domain warped by `warp`
+ * metres: its two random numbers, and how far inside the cell the point lies (m: half the difference
+ * of its distances to the nearest two cells' centres). */
+function voronoi( x: number, z: number, cell: number, warp: number, salt: number ): { u: number; v: number; inside: number } {
 
-	const wx = x + STAND_WARP * fbm2( x * 0.08 + 5.3, z * 0.08 - 1.7, 2 );
-	const wz = z + STAND_WARP * fbm2( x * 0.08 - 7.9, z * 0.08 + 3.1, 2 );
-	const i0 = Math.floor( wx / STAND_CELL ), j0 = Math.floor( wz / STAND_CELL );
-	let d1 = Infinity, d2 = Infinity, u = 0;
+	const wx = x + warp * fbm2( x * 0.08 + 5.3, z * 0.08 - 1.7, 2 );
+	const wz = z + warp * fbm2( x * 0.08 - 7.9, z * 0.08 + 3.1, 2 );
+	const i0 = Math.floor( wx / cell ), j0 = Math.floor( wz / cell );
+	let d1 = Infinity, d2 = Infinity, bi = 0, bj = 0;
 	for ( let j = j0 - 1; j <= j0 + 1; j ++ ) for ( let i = i0 - 1; i <= i0 + 1; i ++ ) {
 
-		const cx = ( i + 0.15 + 0.7 * hash3i( i, j, STAND_SALT ) ) * STAND_CELL, cz = ( j + 0.15 + 0.7 * hash3i( i, j, STAND_SALT + 1 ) ) * STAND_CELL;
+		const cx = ( i + 0.15 + 0.7 * hash3i( i, j, salt ) ) * cell, cz = ( j + 0.15 + 0.7 * hash3i( i, j, salt + 1 ) ) * cell;
 		const d = Math.hypot( cx - wx, cz - wz );
 		if ( d < d1 ) {
 
-			d2 = d1; d1 = d; u = hash3i( i, j, STAND_SALT + 2 );
+			d2 = d1; d1 = d; bi = i; bj = j;
 
 		} else if ( d < d2 ) d2 = d;
 
 	}
-	return { u, inside: ( d2 - d1 ) / 2 };
+	return { u: hash3i( bi, bj, salt + 2 ), v: hash3i( bi, bj, salt + 3 ), inside: ( d2 - d1 ) / 2 };
 
 }
+const standAt = ( x: number, z: number ) => voronoi( x, z, STAND_CELL, STAND_WARP, STAND_SALT );
+// the share of a band of depths (m) from a to b, faded over a metre or two at each end as `pick` fades
+// a kind
+const band = ( depth: number, a: number, b: number ) => smoothstep( a - 0.5, a + 0.5, depth ) * ( 1 - smoothstep( b - 1, b + 1, depth ) );
+// a colony's height factor (FloorMaterial.ts `tall`) from its random number, as the shader takes it
+const tallOf = ( K: FloorKind, seed: number ) => 1 + ( K.tall ?? 0 ) * ( 2 * ( ( Math.fround( seed ) * TALL_PHASE ) % 1 ) - 1 );
 const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
 // a kind's scale held under the surface at `depth` (a kind with a `height`); 0 where even its least
 // would not fit
@@ -233,7 +270,7 @@ const seedOf = ( i: number, j: number, salt: number ) => Math.floor( hash3i( i, 
  * floor makes it (also tools/render/wgsl-build's floor-life entry). */
 export function floorMaterial( K: FloorKind, near: THREE.BufferGeometry, extent: number, shared: Shared, waveMaps: WaveMaps, swell: FloorSwell ): THREE.MeshStandardNodeMaterial {
 
-	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, shared, waveMaps, swell } );
+	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, reach: K.reach, shared, waveMaps, swell } );
 
 }
 
@@ -252,33 +289,38 @@ export function floorKinds(): FloorKind[] {
 		},
 		{
 			name: 'sargassum', palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 180,
-			doubleSided: true, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.7, leaf: 0.011 }, capacity: 5000, stiffness: 0.3, scale: [ 0.7, 1.5 ], radius: 0.3,
-			depth: [ 0.8, 6.5 ], slope: [ 0.5, 1 ], weight: 1.6, upright: 0.85, wave: [ 0.6, 1.4 ], height: G.FLOOR_HEIGHT.sargassum, stand: true,
+			doubleSided: true, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.7, leaf: 0.011 }, capacity: 3000, stiffness: 0.3, scale: [ 0.7, 1.4 ], radius: 0.3,
+			depth: [ 0.8, 4.5 ], slope: [ 0.5, 1 ], weight: 0.5, upright: 0.85, wave: [ 0.6, 1.4 ], height: G.FLOOR_HEIGHT.sargassum, stand: true,
 		},
 		{
 			name: 'table coral', palette: FS.TABLE_CORAL, paint: coralPaint( FS.TABLE_CORAL.rough, 90, 0.82, 90 ), geometry: G.tableCoralGeometry, lod: true,
-			capacity: 4000, stiffness: 1e3, scale: [ 0.6, 2.4 ], radius: 0.45,
+			capacity: 4000, stiffness: 1e3, scale: [ 0.8, 3 ], radius: 0.45, rise: 0.4,
 			depth: [ 2, 9 ], slope: [ 0.7, 1 ], weight: 0.8, upright: 0.85, wave: [ 1.25, 0.65 ], stand: true, dead: 0.12,
 			warp: 0.12, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: 0.2 },
 		},
 		{
 			name: 'branching coral', palette: FS.BRANCHING_CORAL, paint: coralPaint( FS.BRANCHING_CORAL.rough, 140, 0.4 ), geometry: G.branchingCoralGeometry, lod: true,
-			capacity: 11000, stiffness: 1e3, scale: [ 0.85, 1.6 ], radius: 0.27,
+			capacity: 12000, stiffness: 1e3, scale: [ 0.85, 2.1 ], radius: 0.27, rise: 0.32,
 			depth: [ 1.8, 10 ], slope: [ 0.45, 1 ], weight: 1.6, upright: 0.75, wave: [ 1.25, 0.65 ], stand: true, crowd: 0.5, dead: 0.12,
 		},
 		{
 			name: 'massive coral', palette: FS.MASSIVE_CORAL, paint: poritesPaint( FS.MASSIVE_CORAL.rough, FS.MASSIVE_CORAL.main[ FS.MASSIVE_CORAL.main.length - 1 ] ), geometry: G.massiveCoralGeometry, lod: true,
-			capacity: 8000, stiffness: 1e3, scale: [ 0.4, 2.6 ], radius: 0.5,
+			capacity: 6000, stiffness: 1e3, scale: [ 0.5, 5 ], radius: 0.5, rise: 0.42,
 			depth: [ 3, 13 ], slope: [ 0.35, 1 ], weight: 0.3, upright: 0.4, wave: [ 1.1, 0.8 ], dead: 0.08, warp: 0.15, tall: 0.25,
 		},
 		{
+			// (laid out by the reef's communities alone: no depth or slope, so `pick` never takes it)
+			name: 'microatoll', palette: FS.MASSIVE_CORAL, paint: microatollPaint( FS.MASSIVE_CORAL.rough, FS.MASSIVE_CORAL.main[ FS.MASSIVE_CORAL.main.length - 1 ] ), geometry: G.microatollGeometry, lod: true,
+			capacity: 1500, stiffness: 1e3, scale: [ LARGE.micro[ 0 ], LARGE.micro[ 1 ] ], radius: G.MICROATOLL.radius, warp: 0.06,
+		},
+		{
 			name: 'soft coral', palette: FS.SOFT_CORAL, paint: softCoralPaint( FS.SOFT_CORAL.rough ), geometry: G.softCoralGeometry, lod: true,
-			capacity: 8000, stiffness: 0.6, scale: [ 0.7, 1.4 ], radius: 0.13,
+			capacity: 4000, stiffness: 0.6, scale: [ 0.7, 1.4 ], radius: 0.13, reach: 90,
 			depth: [ 4, 15 ], slope: [ 0.1, 0.85 ], weight: 0.9, upright: 0.55,
 		},
 		{
 			name: 'sea fan', palette: FS.SEA_FAN, paint: seaFanPaint( FS.SEA_FAN.rough ), geometry: G.seaFanGeometry, lod: true,
-			capacity: 4000, stiffness: 1.2, scale: [ 0.6, 1.4 ], radius: 0.2,
+			capacity: 3000, stiffness: 1.2, scale: [ 0.6, 1.4 ], radius: 0.2, reach: 90,
 			depth: [ 5, 16 ], slope: [ 0.1, 0.8 ], weight: 0.8, upright: 0.7, acrossSwell: true,
 		},
 		{
@@ -287,15 +329,15 @@ export function floorKinds(): FloorKind[] {
 		},
 		{
 			name: 'urchins', palette: FS.URCHIN, paint: urchinPaint( FS.URCHIN.rough ), geometry: G.urchinGeometry, lod: true,
-			capacity: 6000, stiffness: 1e3, scale: [ 0.8, 1.2 ], radius: 0.11,
+			capacity: 4000, stiffness: 1e3, scale: [ 0.8, 1.2 ], radius: 0.11, reach: 70,
 		},
 		{
 			name: 'sea cucumbers', palette: FS.SEA_CUCUMBER, paint: seaCucumberPaint( FS.SEA_CUCUMBER.rough ), geometry: G.seaCucumberGeometry, lod: true,
-			capacity: 3000, stiffness: 1e3, scale: [ 0.7, 1.2 ], radius: 0.12,
+			capacity: 2000, stiffness: 1e3, scale: [ 0.7, 1.2 ], radius: 0.12, reach: 70,
 		},
 		{
 			name: 'giant clams', palette: FS.GIANT_CLAM, paint: giantClamPaint( FS.GIANT_CLAM.rough, FS.CLAM_SHELL ), geometry: G.giantClamGeometry, lod: true,
-			capacity: 3000, stiffness: 1e3, scale: [ 0.6, 1.25 ], radius: 0.16, upright: 0.7,
+			capacity: 1000, stiffness: 1e3, scale: [ 0.6, 1.25 ], radius: 0.16, upright: 0.7, reach: 70,
 		},
 	];
 
@@ -438,13 +480,16 @@ export class FloorLife {
 		// most of the reef, and every colony drawn costs its vertices three passes over).
 		const eye = _eye.setFromMatrixPosition( camera.matrixWorld );
 		this.frustum.setFromProjectionMatrix( view ?? this._m.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) );
-		this.kinds.forEach( ( _K, i ) => {
+		this.kinds.forEach( ( K, i ) => {
 
 			const from = this.store[ i ], cells = this.cells[ i ], seen = this.seen[ i ];
 			let count = 0, same = true;
 			for ( let c = 0; c < cells.length; c ++ ) {
 
-				if ( ! this.frustum.intersectsSphere( cells[ c ].sphere ) ) continue;
+				const sphere = cells[ c ].sphere;
+				if ( ! this.frustum.intersectsSphere( sphere ) ) continue;
+				// (the small life: only the squares within its reach of the camera)
+				if ( K.reach && sphere.center.distanceTo( eye ) - sphere.radius > K.reach ) continue;
 				if ( count >= seen.count || seen.list[ count ] !== c ) same = false;
 				seen.list[ count ++ ] = c;
 
@@ -524,9 +569,8 @@ export class FloorLife {
 		// meadow's shoots keep out of
 		const reefs: ReefFootprint[] = [];
 		yield* this.reef( E, sites, reefs );
-		yield* this.patchReefs( E, sites );
 		yield* this.outcrops( E, sites, reefs );
-		yield* this.bommies( E, sites, reefs );
+		yield* this.communities( E, sites, reefs );
 		const map = yield* reefMapSteps( reefs );
 		yield* this.meadow( E, map, sites );
 		const laid: FloorLaid = { store: [], cells: [], counts: [], map };
@@ -759,113 +803,276 @@ export class FloorLife {
 
 	}
 
-	// The reef's ground (SeaHabitat.ts `reefCover`: the crest, the moat's pavement and bommies, the
-	// spurs, the front, the slopes' patch reefs, the ridges, the knolls, the terraces): a cell of
-	// PATCH_CELL metres takes a colony with the cover's chance, its kind by the depth, the floor's
-	// slope and the swell at the bed as on the stones, kept apart by the kinds' sizes (colonies of a
-	// reef crowd, their edges overlapping), and the hard ground's crevices take urchins.
-	private * patchReefs( E: SeaEcology, sites: Site[][] ): Generator<void, void> {
+	// The reef's communities on the reef's ground (SeaHabitat.ts `reefCover`: the crest, the moat's
+	// pavement and bommies, the spurs, the front, the slopes' patch reefs, the ridges, the knolls, the
+	// terraces), laid out from large to small (PATCH, LARGE, MEDIUM, SMALL): the patches and their
+	// communities, then the large forms in each, the colonies round them and through the stands, and
+	// last the small life near the coast. Each pass takes a candidate per square of its own world grid
+	// over the ground's squares, its numbers from the square's hash, so the layout is a function of the
+	// land alone; every reef form stamps its footprint into the reef map (its sand and its halo).
+	private * communities( E: SeaEcology, sites: Site[][], reefs: ReefFootprint[] ): Generator<void, void> {
 
-		const H = E, B = H.reach, urchin = this.index( 'urchins' ), cucumber = this.index( 'sea cucumbers' ), clam = this.index( 'giant clams' );
-		// the cells of hard ground a clam may take, laid out after the rest: i, j pairs
-		const clamCells: number[] = [];
-		const swellYaw = Math.atan2( E.swell.x, E.swell.z );
-		// the colonies taken, by a 2 m grid cell, to keep them apart
-		const grid = new Map<number, { x: number; z: number; r: number; k: number }[]>();
+		const H = E, B = H.reach, e = 0.25, swellYaw = Math.atan2( E.swell.x, E.swell.z );
+		const massive = this.index( 'massive coral' ), table = this.index( 'table coral' ), branching = this.index( 'branching coral' );
+		const micro = this.index( 'microatoll' ), sargassum = this.index( 'sargassum' ), soft = this.index( 'soft coral' ), fan = this.index( 'sea fan' );
+		const urchin = this.index( 'urchins' ), cucumber = this.index( 'sea cucumbers' ), clam = this.index( 'giant clams' );
+		// the scales of the colonies round the large forms and through the stands (MEDIUM), by kind
+		const mediumScale = new Map<number, Range>( [ [ massive, [ 0.7, 1.5 ] ], [ table, [ 0.9, 2 ] ], [ branching, [ 1.1, 2.1 ] ], [ sargassum, [ 0.7, 1.3 ] ] ] );
+		// the large forms, by LARGE_GRID square, and every other colony by a 2 m square, to keep them
+		// apart
+		const LARGE_GRID = 6;
+		type Taken = { x: number; z: number; r: number; k: number };
+		const large = new Map<number, Taken[]>(), all = new Map<number, Taken[]>();
 		const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + ( j + 4096 );
-		const fits = ( x: number, z: number, r: number, k = - 1 ) => {
+		const put = ( map: Map<number, Taken[]>, cell: number, t: Taken ) => {
 
-			const i0 = Math.floor( x / 2 ), j0 = Math.floor( z / 2 );
+			const c = key( Math.floor( t.x / cell ), Math.floor( t.z / cell ) );
+			let list = map.get( c );
+			if ( ! list ) map.set( c, list = [] );
+			list.push( t );
+
+		};
+		// how far ( x, z ) lies outside the nearest large form's footprint (m; Infinity past a grid
+		// square), and whether a colony of radius r there clears the large forms by `share` of their
+		// summed radii
+		const edgeOfLarge = ( x: number, z: number ) => {
+
+			const i0 = Math.floor( x / LARGE_GRID ), j0 = Math.floor( z / LARGE_GRID );
+			let best = Infinity;
 			for ( let j = j0 - 1; j <= j0 + 1; j ++ ) for ( let i = i0 - 1; i <= i0 + 1; i ++ ) {
 
-				for ( const t of grid.get( key( i, j ) ) ?? [] ) if ( Math.hypot( t.x - x, t.z - z ) < ( t.r + r ) * this.apart( t.k, k, 0.6 ) ) return false;
+				for ( const t of large.get( key( i, j ) ) ?? [] ) best = Math.min( best, Math.hypot( t.x - x, t.z - z ) - t.r );
+
+			}
+			return best;
+
+		};
+		const clearOfLarge = ( x: number, z: number, r: number, share: number ) => {
+
+			const i0 = Math.floor( x / LARGE_GRID ), j0 = Math.floor( z / LARGE_GRID );
+			for ( let j = j0 - 1; j <= j0 + 1; j ++ ) for ( let i = i0 - 1; i <= i0 + 1; i ++ ) {
+
+				for ( const t of large.get( key( i, j ) ) ?? [] ) if ( Math.hypot( t.x - x, t.z - z ) < ( t.r + r ) * share ) return false;
 
 			}
 			return true;
 
 		};
-		const take = ( x: number, z: number, r: number, k = - 1 ) => {
+		const fits = ( x: number, z: number, r: number, k: number ) => {
 
-			const c = key( Math.floor( x / 2 ), Math.floor( z / 2 ) );
-			let list = grid.get( c );
-			if ( ! list ) grid.set( c, list = [] );
-			list.push( { x, z, r, k } );
+			const i0 = Math.floor( x / 2 ), j0 = Math.floor( z / 2 );
+			for ( let j = j0 - 1; j <= j0 + 1; j ++ ) for ( let i = i0 - 1; i <= i0 + 1; i ++ ) {
 
-		};
-		const e = 0.25, per = Math.round( H.zoneCell / PATCH_CELL ), zones = Math.round( ( B.x1 - B.x0 ) / H.zoneCell );
-		// (by the squares of the reef's ground's lattice that hold any, PATCH_CELL cells each side)
-		for ( let zj = 0; zj < zones; zj ++ ) {
-
-			for ( let zi = 0; zi < zones; zi ++ ) for ( let cj = 0; cj < per; cj ++ ) for ( let ci = 0; ci < per; ci ++ ) {
-
-				if ( ! H.groundIn( zi, zj ) ) continue;
-				const i = Math.round( B.x0 / PATCH_CELL ) + zi * per + ci, j = Math.round( B.z0 / PATCH_CELL ) + zj * per + cj;
-				const rng = mulberry32( seedOf( i, j, 0x7ee5 ) );
-				const x = ( i + rng() ) * PATCH_CELL, z = ( j + rng() ) * PATCH_CELL;
-				const { cover, hard } = H.reefCover( x, z );
-				if ( cover <= 0 ) continue;
-				if ( hard > 0.5 ) clamCells.push( i, j );
-				if ( rng() > cover || ! H.offStones( x, z, 0.1 ) ) continue;
-				const y = H.floor( x, z ), depth = - y;
-				const n = new THREE.Vector3( H.floor( x - e, z ) - H.floor( x + e, z ), 2 * e, H.floor( x, z - e ) - H.floor( x, z + e ) ).normalize();
-				// urchins in the crevices of the hard ground, a few together
-				if ( hard > 0.5 && rng() < 0.04 ) {
-
-					const count = 1 + Math.floor( rng() * 4 );
-					for ( let u = 0; u < count; u ++ ) {
-
-						const ux = x + ( rng() - 0.5 ) * 0.6, uz = z + ( rng() - 0.5 ) * 0.6;
-						if ( ! fits( ux, uz, 0.1 ) ) continue;
-						take( ux, uz, 0.1 );
-						sites[ urchin ].push( { x: ux, y: H.floor( ux, uz ) - 0.015, z: uz, scale: between( rng, this.kinds[ urchin ].scale ), up: new THREE.Vector3( 0, 1, 0 ), yaw: rng() * TAU, seed: rng(), morph: 0 } );
-
-					}
-					continue;
-
-				}
-				// a sea cucumber now and then on the hard ground and the rubble
-				if ( hard > 0.3 && depth < CUCUMBER_DEPTH && rng() < 0.02 ) {
-
-					if ( fits( x, z, 0.14 ) ) {
-
-						take( x, z, 0.14 );
-						this.lie( E, sites[ cucumber ], rng, x, z, rng() * TAU );
-
-					}
-					continue;
-
-				}
-				const k = this.pick( depth, n.y, rng, E.wave( x, z, depth ), x, z );
-				if ( k < 0 ) continue;
-				const K = this.kinds[ k ];
-				const scale = fit( K, between( rng, K.scale ), depth ), rad = K.radius * scale;
-				if ( scale <= 0 || ! fits( x, z, rad, k ) ) continue;
-				take( x, z, rad, k );
-				const up = n.clone().lerp( new THREE.Vector3( 0, 1, 0 ), K.upright ?? 0.5 ).normalize();
-				const yaw = K.acrossSwell ? swellYaw + ( rng() - 0.5 ) * 0.5 : rng() * TAU;
-				sites[ k ].push( { x, y: y - 0.02, z, scale, up, yaw, seed: rng(), morph: this.morph( K, rng ) } );
+				for ( const t of all.get( key( i, j ) ) ?? [] ) if ( Math.hypot( t.x - x, t.z - z ) < ( t.r + r ) * this.apart( t.k, k, 0.6 ) ) return false;
 
 			}
-			yield;
+			return true;
 
-		}
-		// giant clams last, in the gaps the colonies left on the hard ground, each cell's from draws of its
-		// own, so the patch reefs are laid out as they are without them
-		const KC = this.kinds[ clam ], chance = CLAM_COVER * PATCH_CELL * PATCH_CELL;
-		for ( let c = 0; c < clamCells.length; c += 2 ) {
+		};
+		const normalAt = ( x: number, z: number ) => new THREE.Vector3( H.floor( x - e, z ) - H.floor( x + e, z ), 2 * e, H.floor( x, z - e ) - H.floor( x, z + e ) ).normalize();
+		const settle = ( k: number, x: number, y: number, z: number, scale: number, n: THREE.Vector3, rng: Rng, seed = rng() ) => {
 
-			if ( c > 0 && c % 8192 === 0 ) yield;
-			const i = clamCells[ c ], j = clamCells[ c + 1 ];
-			const rng = mulberry32( seedOf( i, j, CLAM_SALT ) );
-			const x = ( i + rng() ) * PATCH_CELL, z = ( j + rng() ) * PATCH_CELL, y = H.floor( x, z );
-			if ( rng() >= chance * clamShare( - y ) || H.reefCover( x, z ).hard <= 0.5 || ! H.offStones( x, z, 0.1 ) ) continue;
-			const n = new THREE.Vector3( H.floor( x - e, z ) - H.floor( x + e, z ), 2 * e, H.floor( x, z - e ) - H.floor( x, z + e ) ).normalize();
-			const scale = between( rng, KC.scale ), rad = KC.radius * scale;
-			if ( n.y < CLAM_SLOPE || ! fits( x, z, rad, clam ) ) continue;
-			take( x, z, rad, clam );
-			sites[ clam ].push( this.clamSite( rng, x, y - 0.02, z, n, scale ) );
+			const K = this.kinds[ k ];
+			const yaw = K.acrossSwell ? swellYaw + ( rng() - 0.5 ) * 0.5 : rng() * TAU;
+			sites[ k ].push( { x, y, z, scale, up: n.clone().lerp( _up, K.upright ?? 0.5 ).normalize(), yaw, seed, morph: this.morph( K, rng ) } );
 
-		}
+		};
+		// the community at a point (COMMUNITY; -1 for none): the weights of each by the depth, the swell
+		// at the bed, the coral heads' ground and the crest, laid end to end and picked by the patch's
+		// number `u`
+		const communityAt = ( u: number, depth: number, wave: number, head: number, crest: number ) => {
+
+			const calm = 1 - 0.8 * wave;
+			const w0 = ( 0.5 + 1.5 * wave ) * ( 1 + 2 * head ) * band( depth, 0.8, 22 ), w1 = 1.1 * calm * band( depth, 1.6, 14 );
+			const w2 = 1.3 * calm * band( depth, 1, 12 ), w3 = 0.5 * crest * wave * ( 1 - smoothstep( 2.5, 4, depth ) );
+			const total = w0 + w1 + w2 + w3;
+			if ( total <= 0 ) return - 1;
+			let at = u * total;
+			if ( ( at -= w0 ) < 0 ) return COMMUNITY.massive;
+			if ( ( at -= w1 ) < 0 ) return COMMUNITY.tables;
+			return at < w2 ? COMMUNITY.branching : COMMUNITY.sargassum;
+
+		};
+		// a pass over the ground's squares: a candidate per `cell` square whose lattice square holds
+		// reef's ground, `salt` its hash's
+		const pass = function* ( cell: number, salt: number, visit: ( rng: Rng, x: number, z: number ) => void ): Generator<void, void> {
+
+			for ( let j = Math.floor( B.z0 / cell ); j * cell < B.z1; j ++ ) {
+
+				const zj = Math.floor( ( ( j + 0.5 ) * cell - B.z0 ) / H.zoneCell );
+				for ( let i = Math.floor( B.x0 / cell ); i * cell < B.x1; i ++ ) {
+
+					if ( ! H.groundIn( Math.floor( ( ( i + 0.5 ) * cell - B.x0 ) / H.zoneCell ), zj ) ) continue;
+					const rng = mulberry32( seedOf( i, j, salt ) );
+					visit( rng, ( i + 0.15 + 0.7 * rng() ) * cell, ( j + 0.15 + 0.7 * rng() ) * cell );
+
+				}
+				if ( ( j & 7 ) === 7 ) yield;
+
+			}
+
+		};
+		// the patch and its community at ( x, z ) on the reef's ground, or null where it is bare
+		const patchAt = ( x: number, z: number, depth: number, cover: number ) => {
+
+			const P = voronoi( x, z, PATCH.cell, PATCH.warp, PATCH.salt );
+			const head = H.headCover( x, z );
+			if ( P.v >= Math.max( Math.min( 1, cover / PATCH.core ), 0.9 * head ) ) return null;
+			const wave = E.wave( x, z, depth ), flat = H.flatAt( x, z );
+			const c = communityAt( P.u, depth, wave, head, flat.crest );
+			return c < 0 ? null : { c, inside: P.inside, wave, moat: flat.moat };
+
+		};
+
+		// ---- the large forms, nearest the patches' middles
+		yield* pass( LARGE.cell, 0x1a49, ( rng, x, z ) => {
+
+			const { cover } = H.reefCover( x, z ), y = H.floor( x, z ), depth = - y;
+			if ( cover <= 0 || depth < 0.8 ) return;
+			const P = patchAt( x, z, depth, cover );
+			if ( ! P || P.c === COMMUNITY.sargassum || ( P.c === COMMUNITY.branching && rng() > 0.15 ) ) return;
+			if ( rng() > LARGE.chance * smoothstep( LARGE.middle[ 0 ], LARGE.middle[ 1 ], P.inside ) ) return;
+			if ( ! H.offStones( x, z, 0.5 ) || ! E.offOutcrops( x, z, 0.5 ) ) return;
+			const seed = rng();
+			let k = - 1, scale = 0;
+			if ( P.c === COMMUNITY.tables ) {
+
+				k = table;
+				scale = Math.min( between( rng, LARGE.table ), this.heightOf( table, depth, seed ) );
+				if ( scale < LARGE.table[ 0 ] * 0.8 ) return;
+
+			} else {
+
+				// a microatoll where the moat's floor lets one grown up to the low water take a size in
+				// LARGE.micro (its top's height is its scale times MICROATOLL.height)
+				if ( P.moat > 0.3 && rng() < 0.8 ) {
+
+					const s = ( depth - between( rng, MICRO_TOP ) ) / G.MICROATOLL.height;
+					if ( s >= LARGE.micro[ 0 ] && s <= LARGE.micro[ 1 ] ) { k = micro; scale = s; }
+
+				}
+				if ( k < 0 ) {
+
+					k = massive;
+					const want = ( LARGE.head[ 0 ] + ( LARGE.head[ 1 ] - LARGE.head[ 0 ] ) * rng() ** 1.4 ) * Math.min( 1, 0.45 + P.inside / 7 );
+					scale = Math.min( want, this.heightOf( massive, depth, seed ) );
+					if ( scale < 1.2 ) return;
+
+				}
+
+			}
+			const r = this.kinds[ k ].radius * scale;
+			if ( ! clearOfLarge( x, z, r, LARGE.apart ) ) return;
+			put( large, LARGE_GRID, { x, z, r, k } );
+			settle( k, x, y - 0.04, z, scale, normalAt( x, z ), rng, seed );
+			reefs.push( { x, z, radius: r } );
+
+		} );
+
+		// ---- the colonies round the large forms and through the stands
+		yield* pass( MEDIUM.cell, 0x3ed1, ( rng, x, z ) => {
+
+			const { cover } = H.reefCover( x, z ), y = H.floor( x, z ), depth = - y;
+			if ( cover <= 0 || depth < 0.6 ) return;
+			const P = patchAt( x, z, depth, cover );
+			if ( ! P ) return;
+			const edge = edgeOfLarge( x, z );
+			if ( edge < 0 ) return;
+			const near = Math.exp( - edge / MEDIUM.near ), [ far, close ] = MEDIUM_CHANCE[ P.c ];
+			const inPatch = smoothstep( PATCH.edge[ 0 ], PATCH.edge[ 1 ], P.inside );
+			if ( rng() > ( far + ( close - far ) * near ) * Math.max( inPatch, near ) ) return;
+			// the kind by the community
+			const calm = 1 - P.wave, u = rng();
+			let k: number;
+			if ( P.c === COMMUNITY.sargassum ) k = sargassum;
+			else if ( P.c === COMMUNITY.tables ) k = u < 0.75 ? table : u < 0.9 ? branching : massive;
+			else if ( P.c === COMMUNITY.branching ) k = u < 0.85 ? branching : u < 0.93 ? table : massive;
+			else {
+
+				const wm = 0.45, wt = 0.3 * calm * band( depth, 1.6, 14 ), wb = 0.45 * calm * band( depth, 1, 12 );
+				const at = u * ( wm + wt + wb );
+				k = at < wm ? massive : at < wm + wt ? table : branching;
+
+			}
+			const seed = rng(), range = mediumScale.get( k )!;
+			const scale = Math.min( between( rng, range ), this.heightOf( k, depth, seed ) );
+			if ( scale < range[ 0 ] * 0.6 ) return;
+			const r = this.kinds[ k ].radius * scale;
+			if ( ! clearOfLarge( x, z, r, 0.8 ) || ! fits( x, z, r, k ) || ! H.offStones( x, z, 0.1 ) || ! E.offOutcrops( x, z, 0.1 ) ) return;
+			put( all, 2, { x, z, r, k } );
+			// (no footprint of its own: the sand and the halo gather round the large forms, the stones
+			// and the outcrops, and a ring round every colony would pale the whole patch)
+			settle( k, x, y - 0.02, z, scale, normalAt( x, z ), rng, seed );
+
+		} );
+
+		// ---- the small life, near the coast and shallow
+		yield* pass( SMALL.cell, 0x5a11, ( rng, x, z ) => {
+
+			const y = H.floor( x, z ), depth = - y;
+			if ( depth < 0.5 || depth > SMALL.depth || H.coast( x, z ) > SMALL.reach ) return;
+			const { cover, hard } = H.reefCover( x, z );
+			const edge = edgeOfLarge( x, z );
+			if ( edge < 0 || ! H.offStones( x, z, 0.1 ) || ! E.offOutcrops( x, z, 0.1 ) ) return;
+			const near = Math.exp( - edge ), n = normalAt( x, z );
+			// long-spined urchins sheltering at the heads' feet and in the pavement's crevices, a few
+			// together
+			if ( depth < 6 && hard > 0.4 && rng() < 0.04 * Math.max( near, 0.2 ) ) {
+
+				const count = 1 + Math.floor( rng() * 4 );
+				for ( let u = 0; u < count; u ++ ) {
+
+					const ux = x + ( rng() - 0.5 ) * 0.6, uz = z + ( rng() - 0.5 ) * 0.6;
+					if ( ! fits( ux, uz, 0.1, urchin ) ) continue;
+					put( all, 2, { x: ux, z: uz, r: 0.1, k: urchin } );
+					sites[ urchin ].push( { x: ux, y: H.floor( ux, uz ) - 0.015, z: uz, scale: between( rng, this.kinds[ urchin ].scale ), up: _up.clone(), yaw: rng() * TAU, seed: rng(), morph: 0 } );
+
+				}
+				return;
+
+			}
+			// soft corals and fans on the front's faces and the patches' flanks, by the depth, the slope
+			// and the swell
+			if ( cover > 0 && rng() < 0.035 * cover * ( 0.4 + near ) ) {
+
+				const k = this.pick( depth, n.y, rng, E.wave( x, z, depth ), x, z );
+				if ( k !== soft && k !== fan ) return;
+				const K = this.kinds[ k ], scale = between( rng, K.scale ), r = K.radius * scale;
+				if ( ! fits( x, z, r, k ) ) return;
+				put( all, 2, { x, z, r, k } );
+				settle( k, x, y - 0.02, z, scale, n, rng );
+				return;
+
+			}
+			// a sea cucumber now and then on the sand and the rubble round the patches
+			if ( depth < CUCUMBER_DEPTH && rng() < 0.004 * ( hard > 0.3 ? 1 : 0.5 ) ) {
+
+				if ( ! fits( x, z, 0.14, cucumber ) ) return;
+				put( all, 2, { x, z, r: 0.14, k: cucumber } );
+				this.lie( E, sites[ cucumber ], rng, x, z, rng() * TAU );
+				return;
+
+			}
+			// a small giant clam set in the rock beside a head, in the shallows' light: few
+			if ( near > 0.4 && n.y > CLAM_SLOPE && rng() < 0.012 * near * clamShare( depth ) ) {
+
+				const K = this.kinds[ clam ], scale = between( rng, K.scale ), r = K.radius * scale;
+				if ( ! fits( x, z, r, clam ) ) return;
+				put( all, 2, { x, z, r, k: clam } );
+				sites[ clam ].push( this.clamSite( rng, x, y - 0.02, z, n, scale ) );
+
+			}
+
+		} );
+
+	}
+
+	// the largest scale of kind `k` (its `rise`, and its `tall` by the colony's random number `seed`)
+	// that leaves a quarter of the water over it on a floor `depth` deep (Infinity for a kind without)
+	private heightOf( k: number, depth: number, seed: number ): number {
+
+		const K = this.kinds[ k ], h = K.rise ?? K.height;
+		return h ? 0.75 * depth / ( h * tallOf( K, seed ) ) : Infinity;
 
 	}
 
@@ -952,43 +1159,6 @@ export class FloorLife {
 
 			}
 			if ( ( ++ k & 7 ) === 0 ) yield;
-
-		}
-
-	}
-
-	// The reef's large coral heads (SeaHabitat.ts `headCover`: the moat's bommies, the upper slope's
-	// patch reefs, the knolls' tops): a cell of BOMMIE_CELL metres over the square the life is laid
-	// out in (SeaEcology.ts ECOLOGY_HALF) takes a head with the heads' share times BOMMIE_COVER, a
-	// massive Porites or a table Acropora at the large end of their sizes, which read through the
-	// water from the island's views where smaller colonies do not; none on an outcrop, none deeper
-	// than BOMMIE_DEPTH.
-	private * bommies( E: SeaEcology, sites: Site[][], reefs: ReefFootprint[] ): Generator<void, void> {
-
-		const table = this.kinds.findIndex( ( K ) => K.name === 'table coral' ), massive = this.kinds.findIndex( ( K ) => K.name === 'massive coral' );
-		const e = 0.4, n = Math.ceil( ECOLOGY_HALF / BOMMIE_CELL );
-		for ( let j = - n; j < n; j ++ ) {
-
-			for ( let i = - n; i < n; i ++ ) {
-
-				const rng = mulberry32( seedOf( i, j, 0xb033 ) );
-				const x = ( i + 0.15 + rng() * 0.7 ) * BOMMIE_CELL, z = ( j + 0.15 + rng() * 0.7 ) * BOMMIE_CELL;
-				const cover = E.headCover( x, z ) * BOMMIE_COVER;
-				if ( cover <= 0 || rng() > cover || ! E.offStones( x, z, 0.3 ) || ! E.offOutcrops( x, z, 0.3 ) ) continue;
-				const y = E.floor( x, z );
-				if ( - y < BOMMIE_DEPTH[ 0 ] || - y > BOMMIE_DEPTH[ 1 ] ) continue;
-				const nrm = new THREE.Vector3( E.floor( x - e, z ) - E.floor( x + e, z ), 2 * e, E.floor( x, z - e ) - E.floor( x, z + e ) ).normalize();
-				const k = rng() < 0.6 ? massive : table, K = this.kinds[ k ];
-				// the large end of the kind's sizes, held to leave a quarter of the water over it in the
-				// moat (a colony some 0.45 m tall at scale 1)
-				const scale = Math.min( K.scale[ 1 ] * ( 0.75 + 0.35 * rng() ), 0.75 * - y / 0.45 );
-				if ( scale < K.scale[ 0 ] ) continue;
-				const up = nrm.lerp( _up, K.upright ?? 0.5 ).normalize();
-				sites[ k ].push( { x, y: y - 0.04, z, scale, up, yaw: rng() * TAU, seed: rng(), morph: this.morph( K, rng ) } );
-				reefs.push( { x, z, radius: K.radius * scale } );
-
-			}
-			yield;
 
 		}
 

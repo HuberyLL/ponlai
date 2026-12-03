@@ -123,9 +123,10 @@ reef's own zones (`packages/island/world/Seabed.ts`, `seaZones`) and one model o
 motion at the bed, strongest on the exposed shallows and weakest in sheltered water and in deep
 water. Each zone of the reef holds its own share of life:
 
-- The reef flat's crest, where the swell breaks, is pavement with a few low colonies on it.
-- The moat behind the crest holds sand pools, seagrass meadows and coral heads (bommies) crowded
-  with colonies.
+- The reef flat's crest, where the swell breaks, is a darker band of pavement with a few low
+  colonies on it.
+- The moat behind the crest is a mosaic: sheets of white sand, grey-brown to olive pavement, rubble,
+  sand pools, seagrass meadows, microatolls and coral heads (bommies) crowded with colonies.
 - The reef front's spurs carry dense coral; the grooves and channels between them stay bare sand.
 - The upper slope is sand with patch reefs on it; the lower slope is sparse.
 - The headlands' ridges and the knolls on the slope carry reef; the terraces carry a little.
@@ -137,38 +138,48 @@ and the shorter, finer Cymodocea rotundata. Its leaves are longer in deeper wate
 the swell's orbital motion at the bed. The rock and the reef's hard ground carry the reef of a warm
 fringing reef:
 
-- Beds of Sargassum on the shallow rock, closed canopies of golden-brown leafy plants a metre tall,
-  from just under the surface to about 7 m, most where the swell is strongest.
-- Table and branching Acropora and Porites domes in the browns of their zooxanthellae, most where
-  it is calmer.
+- A few clumps of Sargassum, golden-brown leafy plants a metre tall, in patches on the crest and on
+  the stones' edges in the shallowest few metres, where the swell is strongest.
+- Table and branching Acropora, massive Porites heads and microatolls in the browns of their
+  zooxanthellae, the Porites most where the swell is strong and the Acropora where it is calmer.
 - Soft corals (Dendronephthya) and red, orange or yellow gorgonian fans on the steeper and deeper
   faces, the fans broadside to the swell.
-- Small giant clams (Tridacna maxima, the cast's shen) set in the sunlit rock one to five metres
-  deep, their mantles open to the light in blue, turquoise or golden brown, spotted and banded
-  along the rim.
+- Now and then a small giant clam (Tridacna maxima, the cast's shen) set in the sunlit rock one to
+  five metres deep, its mantle open to the light in blue, turquoise or golden brown, spotted and
+  banded along the rim.
 - Long-spined urchins (Diadema) in the hard ground's crevices and at the stones' feet, and a sea
   cucumber or two (Holothuria leucospilota) lying half under a stone's edge, out over the sand and
   rubble.
 
-The settlers grow in stands of one kind about 9 m across, with sand and bare rock between them:
-tables of Acropora over a stretch of rock, a thicket of branching Acropora, a bed of Sargassum, with
-Porites domes, soft corals and fans scattered through them. A branching Acropora is a bush of
+The small life (the urchins, the sea cucumbers, the clams, the soft corals and the fans) lives only
+in the shallows near the coast and is drawn only near the camera.
+
+The reef is laid out from large to small, as it reads from above. Each zone sets how much of it the
+colonies cover: on the reef flat some tenths, with sand over about half of it; on the bommies, the
+spurs and the patch reefs most of it. Within a zone, the colonies grow in community patches 5 to
+30 m across, one kind dominant in each: massive Porites where the swell is strong, tables or
+branching Acropora where it is calmer, and a few patches of Sargassum on the crest. In each patch
+the few large forms come first: Porites heads one to five metres across, microatolls in the moat,
+tables one and a half to three metres across in tiers. The smaller colonies cluster round their
+edges and through the stands, kept apart by their sizes, with sand and bare rock between them. A
+branching Acropora is a bush of
 finger-thin branches about half a metre across and a third of a metre tall, with open holes between
 them and paler tips; in a thicket the bushes grow into one another. A table Acropora is a flat
 plate, rippled and notched round its edge, held nearly level on a short stalk, its top a fine brush
 of short branchlets and its rim a fringe of branchlets running out free; in a stand the tables
 overlap in tiers, the young under the old, none growing through another. A massive Porites is a
-full dome or a helmet, low or tall, its shoulders round and its foot tucked in, swelling into a few
-broad hummocks; its surface is lumps of many sizes run together into ridges, the hollows between
-them a little darker, and round its foot a band where the tissue has died back and turf has grown
-over. The rubble's outcrops are piles of angular rock blocks a metre or two across and under a
+lumpy head, never a smooth dome: a few broad lobes and many knobs run together, its top levelled
+off, its foot tucked in, the hollows between the lumps a little darker, and round its foot a band
+where the tissue has died back and turf has grown over. A microatoll is a Porites head grown up to
+the low water: its top flat and dead, a dish of turf in concentric bands, its rim a ring of living
+lobes. The rubble's outcrops are piles of angular rock blocks a metre or two across and under a
 metre high, grown over with turf, coralline crusts, purple, orange or ochre encrusting sponges on
-their shaded sides and crowded colonies of the same corals. The reef's large coral heads stand on
-the moat's bommies, the patch reefs and the knolls' tops: single colonies at the large end of their
-sizes. Each reef also marks the floor round it (`packages/island/life/ReefMap.ts`): a skirt of the
-pale carbonate sand and rubble it sheds, and in a meadow a grazing halo, a ring of bare sand that the
-fish and urchins sheltering in it have grazed clear. The colours are the species' own in daylight
-close up; the water's absorption takes the reds out with depth, as it does in the sea.
+their shaded sides and crowded colonies of the same corals. Each stone, outcrop and large coral form
+also marks the floor round it (`packages/island/life/ReefMap.ts`): a skirt of the pale carbonate
+sand and rubble it sheds, and in a meadow a grazing halo reaching 5 to 9 m past a large head's
+edge, a ring of bare sand that the fish and urchins sheltering in it have grazed clear. The colours
+are the species' own in daylight close up; the water's absorption takes the reds out with depth, as
+it does in the sea.
 
 The larger swimmers and the schools cast their shadows on the floor: a stingray over the sand in
 the shallows lays a sharp oval under it, a body high over the floor only a faint wide one, as the
