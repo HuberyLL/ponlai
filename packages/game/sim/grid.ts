@@ -62,8 +62,12 @@ function heightOf( input: IslandInput ): HeightFn {
  * 16 m chunk, on this grid's lattice), as the app has them. */
 export function topFromTiles( tiles: readonly { ci: number; cj: number; walk: Uint8Array }[] ): Uint8Array {
 
-	const top = new Uint8Array( SIDE * SIDE ), n = Math.round( Math.sqrt( tiles[ 0 ]?.walk.length ?? 0 ) );
+	// (a sea chunk's walk tile is empty: the side comes from a coastal chunk's, and sea chunks add nothing)
+	const coastal = tiles.find( ( t ) => t.walk.length > 0 );
+	const top = new Uint8Array( SIDE * SIDE ), n = Math.round( Math.sqrt( coastal?.walk.length ?? 0 ) );
 	for ( const { ci, cj, walk } of tiles ) {
+
+		if ( walk.length === 0 ) continue;
 
 		const i0 = Math.round( ( ci * n * CELL + LAND.half ) / CELL ), j0 = Math.round( ( cj * n * CELL + LAND.half ) / CELL );
 		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
