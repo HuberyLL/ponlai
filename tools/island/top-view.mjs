@@ -8,7 +8,7 @@
 //
 // Usage:
 //   node tools/island/top-view.mjs [--size small,medium,large] [--seeds 1..12] [--raw] [--cols 6]
-//       [--px 400] [--out dir] [--profiles n] [--frame f]
+//       [--px 400] [--out dir] [--profiles n] [--frame f] [--land]
 //   node tools/island/top-view.mjs --stats [--size ...] [--seeds 1..100]
 //
 // Options:
@@ -21,6 +21,11 @@
 //   --stats        draws nothing: runs every seed through the checks and reports per size
 //   --profiles n   also draws each island's cross-sections along n rays from the world's centre (16)
 //   --frame f      widens every size's frame by this factor (1), to show the floor out to the deep
+//   --land         draws the land alone: each tile framed on its island's land, the land coloured
+//                  by height (0 to 4.5 m, a legend and a 20 m bar at the foot), shaded by a light from
+//                  the upper left with the slope tripled, contours every 0.25 m (each metre
+//                  stronger), the coast's kind along it, the sea plain; the profiles show the coast's
+//                  band alone (30 m inland to 10 m out, true scale). Each tile has its own scale.
 //
 // What a tile shows. Every size has one frame (small 260 m, medium 340 m, large 480 m across,
 // centred on the world's centre; --frame widens them), so tiles of a size compare at one scale. The
@@ -84,7 +89,7 @@ const RING = { small: 3, medium: 4, large: 5 };
 
 function parseArgs( argv ) {
 
-	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1 };
+	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1, land: false };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -97,6 +102,7 @@ function parseArgs( argv ) {
 		else if ( a === '--stats' ) o.stats = true;
 		else if ( a === '--profiles' ) o.profiles = Number( v() );
 		else if ( a === '--frame' ) o.frame = Number( v() );
+		else if ( a === '--land' ) o.land = true;
 		else usage( `unknown option ${ a }` );
 
 	}
@@ -200,7 +206,7 @@ function runViews() {
 
 		const { made, ms } = island( seed, size );
 		const ground = groundOf( made ), at = heightOf( ground );
-		const tile = draw( made, ground, at, size, opts.px );
+		const tile = opts.land ? drawLand( made, ground, at, size, opts.px ) : draw( made, ground, at, size, opts.px );
 		writeFileSync( path.join( out, `${ size }-${ seed }.png` ), encodePng( tile ) );
 		if ( opts.profiles > 0 ) writeFileSync( path.join( out, `${ size }-${ seed }-profiles.png` ), encodePng( profiles( made, ground, at, opts.profiles ) ) );
 		tiles.push( tile );
@@ -327,6 +333,109 @@ function draw( made, ground, at, size, px ) {
 	label( data, px, `${ size[ 0 ].toUpperCase() }${ made.seed }`, made.checks.pass ? [ 0, 0, 0 ] : [ 220, 0, 0 ] );
 	legend( data, px, m );
 	return { width: px, height: px, data, measures: measures( ground, at, half ) };
+
+}
+
+// the land's colour at a height (m): from the waterline's sand through the plateau's greens to the
+// cliffs' tops
+const LAND_RAMP = [ [ 0, [ 225, 210, 160 ] ], [ 1, [ 190, 200, 120 ] ], [ 2, [ 110, 170, 80 ] ], [ 3, [ 140, 130, 80 ] ], [ 4.5, [ 120, 90, 70 ] ] ];
+const landColour = ( h ) => {
+
+	if ( h <= LAND_RAMP[ 0 ][ 0 ] ) return LAND_RAMP[ 0 ][ 1 ];
+	for ( let i = 1; i < LAND_RAMP.length; i ++ ) if ( h <= LAND_RAMP[ i ][ 0 ] ) return mix( LAND_RAMP[ i - 1 ][ 1 ], LAND_RAMP[ i ][ 1 ], ( h - LAND_RAMP[ i - 1 ][ 0 ] ) / ( LAND_RAMP[ i ][ 0 ] - LAND_RAMP[ i - 1 ][ 0 ] ) );
+	return LAND_RAMP[ LAND_RAMP.length - 1 ][ 1 ];
+
+};
+
+// The land alone (--land): the frame fitted to the island's land with LAND_MARGIN m round it, the
+// land coloured by height (LAND_RAMP), shaded by a light from the upper left (the height's slope
+// tripled, so the coast band's steps show), contours every 0.25 m (each metre stronger), the
+// coast's kind along its first metres inland, the sea a plain pale blue a little darker with depth.
+const LAND_MARGIN = 8;
+function drawLand( made, ground, at, size, px ) {
+
+	// the land's box, from a 1 m scan of the size's frame
+	let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
+	const f = FRAME[ size ];
+	for ( let z = - f; z <= f; z += 1 ) for ( let x = - f; x <= f; x += 1 ) if ( ground.dist( x, z ) <= 0 ) {
+
+		x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); z0 = Math.min( z0, z ); z1 = Math.max( z1, z );
+
+	}
+	const half = Math.max( x1 - x0, z1 - z0 ) / 2 + LAND_MARGIN, cx = ( x0 + x1 ) / 2, cz = ( z0 + z1 ) / 2, m = half * 2 / px;
+	const s = ground.s;
+	const h = new Float32Array( px * px ), d = new Float32Array( px * px ), kinds = new Float32Array( px * px * 3 );
+	for ( let y = 0; y < px; y ++ ) for ( let x = 0; x < px; x ++ ) {
+
+		const wx = cx - half + ( x + 0.5 ) * m, wz = cz - half + ( y + 0.5 ) * m, k = y * px + x;
+		d[ k ] = ground.dist( wx, wz ); h[ k ] = at( wx, wz );
+		sampleCoast( made.coast, wx, wz, s );
+		kinds[ k * 3 ] = s.cliff; kinds[ k * 3 + 1 ] = s.beach; kinds[ k * 3 + 2 ] = s.bank;
+
+	}
+	const data = new Uint8Array( px * px * 3 ), ring = Math.max( 1.5, 3 * m );
+	const band = ( v, step ) => Math.floor( v / step );
+	for ( let y = 0; y < px; y ++ ) for ( let x = 0; x < px; x ++ ) {
+
+		const k = y * px + x, right = x + 1 < px ? k + 1 : k, down = y + 1 < px ? k + px : k;
+		let c;
+		if ( d[ k ] > 0 ) c = mix( [ 205, 225, 232 ], [ 120, 160, 190 ], Math.min( 1, Math.max( 0, - h[ k ] ) / 10 ) );
+		else {
+
+			c = landColour( h[ k ] );
+			// the light from the upper left: the slope's run toward it, tripled
+			const left = x > 0 ? k - 1 : k, up = y > 0 ? k - px : k;
+			const gx = ( h[ right ] - h[ left ] ) / ( ( right - left ) * m || 1 ), gz = ( h[ down ] - h[ up ] ) / ( ( ( down - up ) / px ) * m || 1 );
+			const shade = Math.max( 0.45, Math.min( 1.35, 1 + 3 * ( gx + gz ) * 0.5 ) );
+			c = c.map( ( v ) => Math.min( 255, v * shade ) );
+			const level = band( h[ k ], 0.25 );
+			if ( level !== band( h[ right ], 0.25 ) || level !== band( h[ down ], 0.25 ) ) c = mix( c, [ 30, 40, 30 ], level % 4 === 0 ? 0.6 : 0.3 );
+			if ( d[ k ] > - ring ) {
+
+				const o = k * 3;
+				c = [ 0, 1, 2 ].map( ( i ) => kinds[ o ] * KIND.cliff[ i ] + kinds[ o + 1 ] * KIND.beach[ i ] + kinds[ o + 2 ] * KIND.bank[ i ] );
+
+			}
+
+		}
+		data.set( c.map( Math.round ), k * 3 );
+
+	}
+	label( data, px, `${ size[ 0 ].toUpperCase() }${ made.seed }`, made.checks.pass ? [ 0, 0, 0 ] : [ 220, 0, 0 ] );
+	landLegend( data, px, m );
+	return { width: px, height: px, data, measures: `land box ${ ( x1 - x0 ).toFixed( 0 ) } x ${ ( z1 - z0 ).toFixed( 0 ) } m` };
+
+}
+
+// The land legend along the tile's foot: the heights' colours from 0 to 4.5 m, each metre marked,
+// and a scale bar of 20 m.
+function landLegend( data, px, m ) {
+
+	const scale = px >= 800 ? 2 : 1, w = Math.min( px - 16, 360 * scale ), x0 = 8, h = 10 * scale, y0 = px - h - 14 * scale - 8;
+	const put = ( x, y, c ) => { if ( x >= 0 && y >= 0 && x < px && y < px ) data.set( c, ( y * px + x ) * 3 ); };
+	for ( let y = y0 - 4; y < px - 4; y ++ ) for ( let x = x0 - 4; x < x0 + w + 4; x ++ ) put( x, y, [ 255, 255, 255 ] );
+	const bar = w - 90 * scale, top = 4.5;
+	for ( let x = 0; x < bar; x ++ ) {
+
+		const c = landColour( top * x / ( bar - 1 ) ).map( Math.round );
+		for ( let y = 0; y < h; y ++ ) put( x0 + x, y0 + y, c );
+
+	}
+	for ( let v = 0; v <= 4; v ++ ) {
+
+		const x = x0 + Math.round( ( bar - 1 ) * v / top );
+		for ( let y = - 2; y < h + 2; y ++ ) put( x, y0 + y, [ 0, 0, 0 ] );
+		text( data, px, Math.max( x0, x - 2 * scale ), y0 + h + 3 * scale, String( v ), [ 0, 0, 0 ], scale );
+
+	}
+	text( data, px, x0 + bar + 4 * scale, y0 + h + 3 * scale, 'M', [ 0, 0, 0 ], scale );
+	const sx = x0 + bar + 14 * scale, sw = Math.round( 20 / m );
+	if ( sx + sw < x0 + w + 4 ) {
+
+		for ( let x = sx; x < sx + sw; x ++ ) for ( let y = 0; y < 3 * scale; y ++ ) put( x, y0 + 2 * scale + y, [ 0, 0, 0 ] );
+		text( data, px, sx, y0 + h + 3 * scale, '20M', [ 0, 0, 0 ], scale );
+
+	}
 
 }
 
@@ -481,7 +590,8 @@ function profiles( made, ground, at, n ) {
 	}
 	const dean = [];
 	for ( let x = 0; x <= 170; x += step ) dean.push( [ x, - 0.1 * Math.cbrt( x * x ) ] );
-	const panels = [
+	// (--land: one panel of the coast's band alone, 30 m inland to 10 m out, at true scale)
+	const panels = opts.land ? [ { x0: - 30, x1: 10, y0: - 3, y1: 5, gx: 5, gy: 1, ppm: 1400 / 40 } ] : [
 		{ x0: - 30, x1: 170, y0: - 60, y1: 6, gx: 10, gy: 5, ppm: 7 },
 		{ x0: - 15, x1: 90, y0: - 12, y1: 4, gx: 5, gy: 1, ppm: 1400 / 105 },
 	];
