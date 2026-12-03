@@ -146,7 +146,7 @@ const STATE = {
 	'packages/render/ocean/Water.ts:keyChroma': [ 'packages/render/RenderStages.ts' ],
 	'packages/render/post/GTAO.ts:gtaoMap': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/GTAO.ts:gtaoView': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/PipelinePasses.ts' ],
-	'packages/render/post/Jitter.ts:jitter': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/TemporalAA.ts', 'packages/render/post/fsr3/Fsr3Upscaler.ts' ],
+	'packages/render/post/Jitter.ts:jitter': [ 'packages/render/post/Pipeline.ts', 'packages/render/post/GroundTruth.ts', 'packages/render/post/fsr3/Fsr3Upscaler.ts' ],
 	'packages/render/post/MeadowShadows.ts:meadowDepthMap': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/MeadowShadows.ts:meadowGroundView': [ 'packages/render/post/Pipeline.ts' ],
 	'packages/render/post/MeadowShadows.ts:meadowShadows': [ 'packages/render/post/Pipeline.ts' ],

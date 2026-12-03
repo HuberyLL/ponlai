@@ -7,21 +7,20 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, texture, textureLoad, uv, screenCoordinate, ivec2, vec2, vec3, vec4, float, mix,
-	smoothstep, clamp, max, min, length, sin, log2, exp2, floor, luminance, sRGBTransferEOTF, sqrt,
-	pow, outputStruct, mat4, atan, cos, abs, select, mod, step, uniform,
+	smoothstep, clamp, max, min, length, sin, log2, exp2, floor, luminance, sqrt,
+	pow, outputStruct, atan, cos, abs, select, mod, step, uniform,
 } from 'three/tsl';
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { FSR } from './FSR.ts';
 import { PhysicalBloom } from './PhysicalBloom.ts';
 import { Metering } from './Metering.ts';
 import { purkinjeScale, purkinjeShift } from './Purkinje.ts';
-import { AA_MODE, AFTER_RESOLVE, FSR3, RESOLVE, TEMPORAL } from './Antialiasing.ts';
+import { FSR3, FSR3_SPECIALISED, GROUND_TRUTH, TEMPORAL } from './Antialiasing.ts';
 import { onTaaCut } from './Motion.ts';
 import { preExposed, preExposure, sceneUnits } from './PreExposure.ts';
 import { onSceneCut } from './SceneEvents.ts';
-import { jitter } from './Jitter.ts';
-import { TemporalAA, type TemporalMode } from './TemporalAA.ts';
 import { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
+import { GroundTruth } from './GroundTruth.ts';
 import { QUALITY, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph } from './graph/FrameGraph.ts';
 import { shared } from '../shared.ts';
@@ -41,12 +40,12 @@ type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-// The display chain's materials: composite, bloom, tone mapping, grade, output and resolve.
+// The display chain's materials: composite, resolve, bloom, tone mapping, grade and output.
 //
 // The display chain's materials (`buildDisplay`), which the pipeline's constructor builds in its
 // place among its steps: the composite of the haze, the shafts and the rods' colour over the scene,
-// the metering, the bloom, the sharp image, the local tone mapping, the grade and the display pass,
-// the output and the upscale, the rain's layer after the resolve and the temporal resolve. Its
+// the temporal resolve (FSR 3 or the ground truth), the metering, the bloom, the sharp image, the
+// local tone mapping, the grade and the display pass, the output and the upscale. Its
 // numbers chosen for the look are the display's tables the pipeline was made with
 // (look/DisplayLook.ts `createDisplayTables`, Pipeline.ts `look`); the pipeline sets its uniforms
 // each frame (Pipeline.ts `updateDisplay`). The cool share's edges and overcast's highlights are
@@ -67,16 +66,6 @@ type V4 = THREE.Node<'vec4'>;
 // The rain veil's reactive weight: its opacity at the pixel times `gain`, at most `max` (a dense veil
 // lowers the history's weight there to 40 % of its frames; a single faint streak barely moves it).
 const VEIL_REACTIVE = { gain: 1.5, max: 0.6 };
-// After the resolve (AfterResolve.ts), the share of a pixel the rain covers in one sample, where its
-// change to the graded colour is taken before it is spread over the pixel: a supersampled image
-// grades each sample, which a streak covers fully or not at all, and averages the graded samples,
-// so over the dark meadow and sea, in the curve's toe, its thin rain shows brighter than the same
-// coverage spread before the grade. Thin streaks drawn at their least width cover about two thirds
-// of the pixels their prefiltered quads touch (RainDrops.ts).
-const AFTER_COVERAGE = 0.65;
-// The rain layer's grade table (`gradeTable`): colours per channel, and the range they span (stops of
-// the scene colour times the exposure, the display's white level at 0).
-export const GRADE_TABLE = { size: 64, low: - 14, high: 7 };
 
 // The tone curve, each channel through one curve in the curve's space: `input` takes the exposed
 // linear Rec.709 there (with the white balance), `output` brings it back (ToneSpace.ts
@@ -171,12 +160,12 @@ export function vignetteFactor( shape: DisplayTables[ 'vignette' ], at: V2, stre
 
 /** What the display chain takes from the pipeline's constructor besides the pipeline: the tier's
  * resolve settings, the graph's render and canvas extents, the exposure's read (a new node at each
- * call) and one read of it, whether the display holds linear light, and the graph's dev checks. */
+ * call) and one read of it, and the graph's dev checks. */
 export interface DisplayBuild {
 	temporal: TemporalSettings | undefined;
-	renderSize: Extent; canvasSize: Extent;
+	renderSize: Extent;
 	exposureRead: () => F; exposure: F;
-	linearDisplay: boolean; dev: boolean;
+	dev: boolean;
 }
 
 /** Builds the display chain's materials into the pipeline `p`, in the constructor's place for
@@ -189,14 +178,13 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	tuneUniformOf( COOL_FROM, 'post.desaturate.coolFrom', look.coolShare.from, { min: - 1, max: 1 } );
 	tuneUniformOf( COOL_TO, 'post.desaturate.coolTo', look.coolShare.to, { min: - 1, max: 1 } );
 	for ( const k of [ 'amount', 'from', 'to' ] as const ) tuneUniformOf( HIGHLIGHT_GREY[ k ], `post.highlight.${ k }`, look.highlightGrey[ k ], { min: 0, max: 1 } );
-	const { sceneColor, surfaceDepth, velocity, veilReactive, opaqueColor, meterLight, exposureStatePrev, rainAir, rainOverlay, rainLayer, rainInput, rainBehind, rainGrade, hdr, sharp, display, easu } = p.resources;
-	const { temporal, renderSize, canvasSize, exposureRead, exposure, linearDisplay: LINEAR_DISPLAY, dev: DEV } = c;
+	const { sceneColor, surfaceDepth, velocity, veilReactive, opaqueColor, meterLight, exposureStatePrev, hdr, sharp, display, easu } = p.resources;
+	const { temporal, renderSize, exposureRead, exposure, dev: DEV } = c;
 	// ---- composite: the scene target holds the opaque image with the sea and the rain drawn over it
 	const sceneTex = texture( g.texture( sceneColor ) );
 	const tSurfaceDepth = p.textures.surfaceDepth;
-	// (the air's alpha: the rain veil's opacity, for the resolve's veilReactive; after the resolve,
-	// where the veil is drawn, the air's transmittance)
-	const veil = rain && ! AFTER_RESOLVE ? ( d: V3, distance: F, background: V3 ) => rain.veil( d, distance, background ) : undefined;
+	// (the air's alpha: the rain veil's opacity, for the resolve's veilReactive)
+	const veil = rain ? ( d: V3, distance: F, background: V3 ) => rain.veil( d, distance, background ) : undefined;
 	// What the post passes take that is the same for every pixel of a frame, evaluated once into
 	// a texel by a pass of its own and loaded there: the flare's visibility (a: LightShafts.ts
 	// `occlusion`, the depth taps over its body's disk times the sky constants' cloud
@@ -206,7 +194,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	const constant = textureLoad( texture( g.texture( constants ) ), ivec2( 0 ) ) as unknown as THREE.Node<'vec4'>;
 	// (in scene units: the haze, the shafts and the rods' colour are; hdr is pre-exposed again)
 	// (the opaque scene's depth tells the land from the sea for the air's light over the land)
-	const aired = p.air.apply( sceneUnits( sceneTex.rgb ), tSurfaceDepth, p.textures.linearDepth, sky, g, rainAir ? ( _d, _distance, background, transmittance ) => vec4( background, transmittance ) : veil );
+	const aired = p.air.apply( sceneUnits( sceneTex.rgb ), tSurfaceDepth, p.textures.linearDepth, sky, g, veil );
 	const shafts = p.shafts.build( tSurfaceDepth, sky, g );
 	// The sky's own per-frame constants, which the flare's visibility reads (the post constants
 	// below): the mean cloud transmittance over the sun's disc and over the moon's (Sky.ts
@@ -243,20 +231,18 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		compositeMat.fragmentNode = veilReactive
 			? outputStruct( vec4( composited, 1 ), vec4( min( aired.a.mul( VEIL_REACTIVE.gain ), VEIL_REACTIVE.max ) ) )
 			: vec4( composited, 1 );
-		// After the resolve the air's transmittance instead, the second target: the composite is
-		// affine in the scene colour at a pixel, hdr = A scene + B (A the transmittance, B the light
-		// the haze and the shafts add), so a streak drawn after the resolve takes the air of what
-		// lies behind it as it would have here (AfterResolve.ts).
-		if ( rainAir ) compositeMat.fragmentNode = outputStruct( vec4( composited, 1 ), vec4( aired.a ) );
 		p.compositeQuad = new THREE.QuadMesh( compositeMat );
 		p.compositeQuad.name = 'Post.Composite';
-		// (with the uv rtt() gave its texture: a texture() without one transforms it)
-		// Under fsr3 what follows the composite reads FSR's output instead (Fsr3Upscaler.ts: its
-		// passes take hdr, declared after the composite pass).
+		// Under the temporal modes what follows the composite reads the resolve's image instead: FSR's
+		// output (Fsr3Upscaler.ts: the game's TAA, or as AMD ships it) or the ground truth's
+		// (GroundTruth.ts), their passes declared after the composite pass on hdr.
+		const settingsOf = temporal ?? QUALITY.high.taa;
 		if ( FSR3 ) ( p as { fsr3: Fsr3Upscaler | null } ).fsr3 = new Fsr3Upscaler( renderer, g as unknown as FrameGraph<unknown>, {
 			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, surfaceDepthPrev: p.resources.surfaceDepthPrev,
-		}, { settings: temporal ?? QUALITY.high.taa, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
-		tHdr = p.fsr3 ? p.fsr3.source( uv() ) : texture( g.texture( hdr ), uv() );
+		}, { settings: settingsOf, specialised: FSR3_SPECIALISED, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );
+		if ( GROUND_TRUTH ) ( p as { groundTruth: GroundTruth | null } ).groundTruth = new GroundTruth( g as unknown as FrameGraph<unknown>, hdr, settingsOf );
+		// (with the uv rtt() gave its texture: a texture() without one transforms it)
+		tHdr = p.fsr3 ? p.fsr3.source( uv() ) : p.groundTruth ? p.groundTruth.source( uv() ) : texture( g.texture( hdr ), uv() );
 
 	}
 	// (FSR's output sharpened here when its RCAS moved into this pass: fsr3/Specialised.ts, Sharpening)
@@ -278,7 +264,8 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	} );
 	if ( TEMPORAL ) onTaaCut( () => { p.exposureReset = true; } );
 
-	// ---- tidewater's physical bloom (PhysicalBloom.ts): from hdr (under fsr3 FSR's output), or the
+	// ---- tidewater's physical bloom (PhysicalBloom.ts): from hdr (under the temporal modes the
+	// resolve's image), or the
 	// scene's colour where the composite is evaluated inline (`post=inline-composite`), added to
 	// the image at its strength
 	// (the sky: its surface past the far plane, view z below -9e4, at the render texel)
@@ -301,34 +288,19 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	p.sharpQuad.name = 'Post.Sharp';
 	// (the sharp image as its rtt() node was: with its uv, no uv transform)
 	const tSharp = texture( g.texture( sharp ), uv() );
-
-	// (at the pixel drawn, or at render uv `q`: the rain's layer, AfterResolve.ts)
-	const sharpAt = ( q?: V2 ): V3 => ( q ? tSharp.sample( q ) : tSharp ).rgb;
 	// the local tone mapping's grid of the sharp image (LocalTone.ts)
 	const localTone = ( p as { localTone: LocalTone | null } ).localTone = LOCAL_TONE_ON ? new LocalTone( g, tSharp, exposure, renderSize ) : null;
-	// scene radiance at screen uv `q` with the local tone mapping's change there (for the grade's
-	// table, which holds the rest of the grade)
-	const localAt = ( lin: V3, q: V2 ): V3 => localTone ? localTone.apply( lin.mul( exposure ), q ).div( exposure ) : lin;
 
-	// ---- tidewater's grade, to display values: the scene at the exposure, the vignette (the
-	// resolve leaves it to the canvas pass, after the accumulation), the tone curve with the
-	// white balance, the grade's tables, overcast's highlights toward grey (`highlightGrey`) and the
-	// BT.709 OETF (its saturation and contrast are the
-	// table's, GradeLut.ts) (`encode` false: the output code's sRGB decode). `at`: the
-	// screen uv whose local tone mapping it takes (none for the grade's table).
-	// the vignette's factor at the pixel being drawn (`vignette`): round in the frame's own uv, the
-	// same into an image of any size
-	const vignetteAt = ( _size: THREE.UniformNode<'vec2', THREE.Vector2> ) => {
-
-		return vignetteFactor( look.vignette, uv(), u.vignette );
-
-	};
-	const grade = ( lin: V3, vignette: boolean, encode: boolean, at?: V2 ): V3 => {
+	// ---- tidewater's grade, to display values: the scene at the exposure, the vignette, the tone
+	// curve with the white balance, the grade's tables, overcast's highlights toward grey
+	// (`highlightGrey`) and the BT.709 OETF (its saturation and contrast are the table's,
+	// GradeLut.ts). `at`: the screen uv whose local tone mapping it takes.
+	const grade = ( lin: V3, at: V2 ): V3 => {
 
 		const c = lin.mul( exposure ).toVar();
 		// the desaturation (`desaturation`), before the local gain
 		c.addAssign( vec3( luminance( c ) ).sub( c ).mul( u.desaturate.mul( mix( float( 1 ), coolShare( u.balance.mul( c ), COOL_FROM, COOL_TO ), u.desaturateCool ) ) ) );
-		if ( localTone && at ) c.assign( localTone.apply( c, at ) );
+		if ( localTone ) c.assign( localTone.apply( c, at ) );
 		// the shadows' contrast (`shadowContrast`)
 		c.mulAssign( exp2( min( log2( max( luminance( c ), 1e-6 ) ).sub( log2( u.shadePivot ) ), 0 ).mul( u.shadeSlope ) ) );
 		// the night's grade (NIGHT): the greens turned toward blue-green, a silver-blue tint
@@ -343,20 +315,19 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		const lights = smoothstep( 0.04, 0.9, luminance( c ) );
 		c.mulAssign( mix( vec3( 0.95, 1.0, 1.04 ), vec3( 1.06, 1.0, 0.9 ), lights ).sub( 1 ).mul( u.tone ).add( 1 ) );
 		c.assign( pow( max( c, vec3( 0 ) ).div( 0.18 ), vec3( float( 1 ).sub( u.tone.mul( 0.2 ) ) ) ).mul( 0.18 ) );
-		if ( vignette ) c.mulAssign( vignetteAt( FSR3 ? canvasSize : renderSize ) );
+		// (the vignette round in the frame's own uv, the same into an image of any size)
+		c.mulAssign( vignetteFactor( look.vignette, uv(), u.vignette ) );
 		const t = ( toneCurve( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen ) as V3 ).toVar();
 		// the grade's tables, indexed by the square root of the curve's linear output (GradeLut.ts)
 		const q = sqrt( max( t, vec3( 0 ) ) ).toVar();
 		const looked = mix( sampleLut( p.luts[ 0 ], q ), sampleLut( p.luts[ 1 ], q ), u.lut ).toVar();
 		// the output transfer: the tables' linear output (the square of what they hold) encoded by
-		// the BT.709 OETF, a code the canvas shows as sRGB (`encode` false: that code's sRGB decode,
-		// so the temporal canvas pass's sRGB encode gives the code back)
+		// the BT.709 OETF, a code the canvas shows as sRGB
 		const graded = looked.mul( looked ).toVar();
 		// overcast's highlights toward grey (`highlightGrey`): a weight of 0 adds nothing
 		const y = luminance( graded );
 		graded.addAssign( vec3( y ).sub( graded ).mul( HIGHLIGHT_GREY.amount.mul( smoothstep( HIGHLIGHT_GREY.from, HIGHLIGHT_GREY.to, y ) ).mul( u.highlightShare ) ) );
-		const v = ( bt709( clamp( graded, 0, 1 ) as V3 ) as V3 ).toVar();
-		return encode ? v : sRGBTransferEOTF( v ) as V3;
+		return bt709( clamp( graded, 0, 1 ) as V3 ) as V3;
 
 	};
 	// the blue-noise dither (BlueNoise.ts), after the output transfer: ( n - 0.5 ) / 255 on each
@@ -364,7 +335,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// canvas pixel, in whichever pass draws the canvas (`on` 0 leaves it out: a display pass
 	// whose image is upscaled after)
 	const noise = blueNoiseTexture();
-	const finish = ( s: V3, _size: THREE.UniformNode<'vec2', THREE.Vector2>, on: F ) => {
+	const finish = ( s: V3, on: F ) => {
 
 		If( on.greaterThan( 0.5 ), () => {
 
@@ -383,25 +354,20 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 
 	};
 
-	// The graded image, at the render's size, always into one float target (the display pass),
-	// which the canvas pass copies or upscales: one build of the grade, whatever the output.
-	// Float, so the copy below hands the canvas exactly the values a direct draw would. The
-	// temporal resolve accumulates it before the vignette and dither, which its canvas
-	// pass adds.
+	// The graded image, always into one float target (the display pass), which the canvas pass
+	// copies or upscales: one build of the grade, whatever the output. Float, so the copy below
+	// hands the canvas exactly the values a direct draw would. Under the temporal modes it is at the
+	// canvas's size (the resolve's image is).
 	const displayMat = new THREE.NodeMaterial();
 	displayMat.name = 'Post.Display';
-	displayMat.fragmentNode = Fn( () => finish( grade( sharpAt(), ! RESOLVE, ! LINEAR_DISPLAY, uv() ), FSR3 ? canvasSize : renderSize, RESOLVE ? float( 0 ) : u.ditherOn ) )();
+	displayMat.fragmentNode = Fn( () => finish( grade( tSharp.rgb, uv() ), u.ditherOn ) )();
 	p.displayQuad = new THREE.QuadMesh( displayMat );
 	p.displayQuad.name = 'Post.Display';
 
 	// At the display's resolution it is copied to the canvas, dither and all.
 	const tDisplay = g.texture( display );
-	if ( ! RESOLVE ) {
-
-		p.output = new THREE.RenderPipeline( renderer, textureLoad( tDisplay, ivec2( screenCoordinate.xy ) ) );
-		p.output.outputColorTransform = false;
-
-	}
+	p.output = new THREE.RenderPipeline( renderer, textureLoad( tDisplay, ivec2( screenCoordinate.xy ) ) );
+	p.output.outputColorTransform = false;
 
 	// Below it, FSR 1 (AMD FidelityFX Super Resolution 1, FSR.ts) upscales the image (it expects
 	// display values) before the dither, so the dither stays one display pixel fine and is not
@@ -411,184 +377,15 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	if ( easu ) {
 
 		const fsr = p.fsr = new FSR( tDisplay, g.texture( easu ), hasGpuFeature( renderer, 'float32-filterable' ), g );
-		p.upscaledOutput = new THREE.RenderPipeline( renderer, Fn( () => finish( fsr.rcas( p.sharpness ).toVar(), canvasSize, float( 1 ) ) )() );
+		p.upscaledOutput = new THREE.RenderPipeline( renderer, Fn( () => finish( fsr.rcas( p.sharpness ).toVar(), float( 1 ) ) )() );
 		p.upscaledOutput.outputColorTransform = false;
 
-	} else if ( ! RESOLVE && ! FSR3 ) {
+	} else if ( ! TEMPORAL ) {
 
 		const upscaled = fsr1( texture( tDisplay ), p.sharpness );
-		p.upscaledOutputThree = new THREE.RenderPipeline( renderer, Fn( () => finish( upscaled.rgb.toVar(), canvasSize, float( 1 ) ) )() );
+		p.upscaledOutputThree = new THREE.RenderPipeline( renderer, Fn( () => finish( upscaled.rgb.toVar(), float( 1 ) ) )() );
 		p.upscaledOutputThree.outputColorTransform = false;
 
 	}
-	// What the rain's layer pass draws at the canvas's size, for the canvas pass to add to the
-	// resolved image after the resolve (AfterResolve.ts): the change the rain makes to the graded
-	// colour at the pixel (without the vignette, the canvas pass's; in linear light under
-	// `linear`), and in alpha 1 where it makes one. The rain is laid over the grade's input at the
-	// render texel nearest the point the pixel shows (the display pass's own: the sharp image), in
-	// scene radiance as it was before the grade, and that is graded: the change is the difference from what the display
-	// pass graded at the texel. (Without `linear` the display holds encoded values: both are
-	// graded here.) Blended after the grade instead, faint rain over the dark sea and meadow, in
-	// the curve's toe, came out brighter than over the same pixels before it.
-	// - The veil at the canvas pixel's unjittered ray, in front of what lies at that texel, as the
-	//   composite laid it over the air (Rain.veil; the shafts the composite added over it now lie
-	//   under it).
-	// - Then the overlay of streaks, splashes and spray through the composite at that texel, which
-	//   is A scene + B: A the air's transmittance (rainAir), B the grade's input less A scene.
-	// Nothing while it is dry and the after pass did not draw (the overlay then holds an earlier
-	// frame's: `afterOn`).
-	const tAfterDepth = texture( tSurfaceDepth );
-	const tAfterDisplay = texture( tDisplay );
-	// What the layer reads at a render texel, drawn by a pass of its own at the render's size while
-	// it runs (`rainInput`): the grade's input there (as the display pass has it: `diffused`) and
-	// the air's transmittance (A), in `rainInput`; and the light the haze and the shafts add (B,
-	// the grade's input less A times the scene), in `rainBehind`. Evaluated per canvas pixel instead
-	// (six or more of them read each texel), they took a fifth of the layer's time.
-	const tRainInput = rainInput ? texture( g.texture( rainInput ) ) : null;
-	const tRainBehind = rainBehind ? texture( g.texture( rainBehind ) ) : null;
-	// (one body for both attachments: an output struct is the material's own node, so the two are
-	// a matrix's columns)
-	const inputs = rainInput ? Fn( () => {
-
-		const texel = ivec2( screenCoordinate.xy ).toVar();
-		const before = sharpAt( vec2( texel ).add( 0.5 ).div( renderSize ) ).toVar();
-		if ( ! rainAir ) return mat4( vec4( before, 1 ), vec4( 0 ), vec4( 0 ), vec4( 0 ) );
-		const keep = ( textureLoad( texture( g.texture( rainAir ) ), texel ) as unknown as F ).toVar();
-		const scene = ( textureLoad( sceneTex, texel ) as unknown as THREE.Node<'vec4'> ).rgb;
-		return mat4( vec4( before, keep ), vec4( before.sub( scene.mul( keep ) ), 1 ), vec4( 0 ), vec4( 0 ) );
-
-	} )() as unknown as { element( i: number ): THREE.Node<'vec4'> } : null;
-	const inputNode = inputs ? ( rainAir ? outputStruct( inputs.element( 0 ), inputs.element( 1 ) ) : inputs.element( 0 ) ) as unknown as THREE.Node<'vec4'> : null;
-	if ( inputNode ) {
-
-		const inputMat = new THREE.NodeMaterial();
-		inputMat.name = 'Post.RainInput';
-		inputMat.fragmentNode = inputNode;
-		p.rainInputQuad = new THREE.QuadMesh( inputMat );
-		p.rainInputQuad.name = 'Post.RainInput';
-
-	}
-	// The grade as a table, for the canvas pass of a running frame (`layerAt( true )`): the grade of
-	// GRADE_TABLE.size^3 colours, logarithmically spaced per channel (the scene colour times the
-	// exposure from 2^low to 2^high: below, within two levels of black in the curve's toe; above,
-	// burnt to white), baked by a pass of its own while the layer runs (`rainGrade`) and read trilinearly
-	// (two bilinear taps). The change is the difference of two
-	// readings (with the rain and without), so the table's error cancels to first order; graded in
-	// full at every canvas pixel, the grade took a third of the layer's time. The frame that
-	// completes the rest grades in full (its layer stands for every paused frame).
-	const T = GRADE_TABLE;
-	const gradeTableNode = rainGrade ? Fn( () => {
-
-		const p = floor( screenCoordinate.xy ).toVar();
-		const b = floor( p.x.div( T.size ) );
-		const index = vec3( p.x.sub( b.mul( T.size ) ), p.y, b );
-		const lin = exp2( index.div( T.size - 1 ).mul( T.high - T.low ).add( T.low ) ).div( exposure );
-		return vec4( grade( lin, false, ! LINEAR_DISPLAY ), 1 );
-
-	} )() as unknown as THREE.Node<'vec4'> : null;
-	if ( gradeTableNode ) {
-
-		const gradeMat = new THREE.NodeMaterial();
-		gradeMat.name = 'Post.RainGrade';
-		gradeMat.fragmentNode = gradeTableNode;
-		p.rainGradeQuad = new THREE.QuadMesh( gradeMat );
-		p.rainGradeQuad.name = 'Post.RainGrade';
-
-	}
-	const gradeTable = ( lin: V3 ): V3 => {
-
-		const table = g.texture( rainGrade! );
-		const c = clamp( log2( max( lin.mul( exposure ), vec3( 2 ** T.low ) ) ).sub( T.low ).div( T.high - T.low ), 0, 1 ).mul( T.size - 1 ).toVar();
-		const b0 = floor( c.z ).toVar();
-		const v = c.y.add( 0.5 ).div( T.size ).toVar();
-		const slice = ( b: F ) => ( texture( table, vec2( c.x.add( 0.5 ).add( b.mul( T.size ) ).div( T.size * T.size ), v ) ).level( float( 0 ) ) as unknown as THREE.Node<'vec4'> ).rgb;
-		return mix( slice( b0 ), slice( min( b0.add( 1 ), T.size - 1 ) ), c.z.sub( b0 ) );
-
-	};
-	// (`table`: graded by the table)
-	const layerAt = ( table = false ) => Fn( () => {
-
-		const out = vec4( 0 ).toVar();
-		// the render texel nearest the point the pixel shows (its centre scaled to the render, less
-		// this frame's jitter)
-		const texel = ivec2( clamp( screenCoordinate.xy.mul( renderSize.div( canvasSize ) ).sub( jitter.uniforms.px ).sub( 0.5 ).round(), vec2( 0 ), renderSize.sub( 1 ) ) ).toVar();
-		// what covers the pixel: the veil (at the pixel's unjittered ray, in front of what lies at the
-		// texel) and the overlay, while either shows
-		const veil = vec4( 0 ).toVar();
-		if ( rain ) If( rain.uniforms.rain.greaterThan( 0.001 ), () => {
-
-			// (the sky's -1e5 and anything past the farthest shell alike: they all lie beyond it)
-			const { ray, direction } = p.air.viewRay( uv(), jitter.uniforms.unjitteredProjectionInverse );
-			const distance = min( ( textureLoad( tAfterDepth, texel ) as unknown as F ).negate().mul( length( ray ) ), 1000 );
-			veil.a.assign( rain.veilCoverage( direction, distance ) );
-
-		} );
-		const o = vec4( 0 ).toVar();
-		If( u.afterOn.greaterThan( 0 ), () => {
-
-			o.assign( textureLoad( texture( g.texture( rainOverlay! ) ), ivec2( screenCoordinate.xy ) ) );
-
-		} );
-		// (below a 256th the change shows in no level)
-		If( max( veil.a, o.a ).greaterThan( 1 / 256 ), () => {
-
-			if ( rain ) veil.rgb.assign( rain.veilLight( p.air.viewRay( uv(), jitter.uniforms.unjitteredProjectionInverse ).direction ).mul( veil.a ).mul( preExposure.scale ) );
-			const input = ( textureLoad( tRainInput!, texel ) as unknown as THREE.Node<'vec4'> ).toVar();
-			const before = input.rgb;
-			// the veil over the grade's input
-			const after = before.mul( float( 1 ).sub( veil.a ) ).add( veil.rgb ).toVar();
-			If( o.a.greaterThan( 1 / 1024 ), () => {
-
-				// then the overlay's radiance (premultiplied) through the composite, A scene + B (the
-				// legacy inline composite writes no transmittance: the streaks then take no air)
-				const a = min( o.a, 1 ).toVar();
-				if ( tRainBehind ) after.assign( after.mul( float( 1 ).sub( a ) ).add( o.rgb.mul( input.a ) ).add( ( textureLoad( tRainBehind, texel ) as unknown as THREE.Node<'vec4'> ).rgb.mul( a ) ) );
-				else after.assign( after.mul( float( 1 ).sub( a ) ).add( o.rgb ) );
-
-			} );
-			// (the change at the rain's own coverage of a sample, AFTER_COVERAGE, spread over the pixel)
-			const full = max( before.add( after.sub( before ).div( AFTER_COVERAGE ) ), vec3( 0 ) );
-			const at = vec2( texel ).add( 0.5 ).div( renderSize ).toVar();
-			if ( table ) out.assign( vec4( gradeTable( localAt( full, at ) ).sub( gradeTable( localAt( before, at ) ) ).mul( AFTER_COVERAGE ), 1 ) );
-			else {
-
-				const graded = LINEAR_DISPLAY ? ( textureLoad( tAfterDisplay, texel ) as unknown as THREE.Node<'vec4'> ).rgb : grade( before, false, ! LINEAR_DISPLAY, at );
-				out.assign( vec4( grade( full, false, ! LINEAR_DISPLAY, at ).sub( graded ).mul( AFTER_COVERAGE ), 1 ) );
-
-			}
-
-		} );
-		return out;
-
-	} )() as unknown as THREE.Node<'vec4'>;
-	if ( rainOverlay ) {
-
-		const layerMat = new THREE.NodeMaterial();
-		layerMat.name = 'Post.RainLayer';
-		layerMat.fragmentNode = layerAt();
-		p.layerQuad = new THREE.QuadMesh( layerMat );
-		p.layerQuad.name = 'Post.RainLayer';
-
-	}
-	// the temporal resolve, its passes declared after the display pass
-	if ( RESOLVE ) ( p as { temporal: TemporalAA | null } ).temporal = new TemporalAA( g as unknown as FrameGraph<unknown>, renderer, {
-		mode: AA_MODE as TemporalMode, settings: temporal ?? QUALITY.high.taa,
-		vignette: vignetteAt, finish,
-		// (the rain's layer, drawn by a pass of its own: in the canvas pass it held too many registers)
-		// (read only while the pass runs: in fair weather the canvas pass reads nothing more)
-		layer: rainLayer ? () => Fn( () => {
-
-			const l = vec4( 0 ).toVar();
-			If( u.layerOn.greaterThan( 0 ), () => {
-
-				l.assign( textureLoad( texture( g.texture( rainLayer ) ), ivec2( screenCoordinate.xy ) ) );
-
-			} );
-			return l;
-
-		} )() as unknown as THREE.Node<'vec4'> : undefined,
-		// (and the layer itself, for the canvas pass of a running frame while it shows)
-		layerInline: rainLayer ? { node: () => layerAt( true ), on: () => p.u.layerOn.value > 0 } : undefined,
-	} );
 
 }

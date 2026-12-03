@@ -5,29 +5,21 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 
 // The temporal modes' sub-pixel jitter: a Halton (2, 3) shift of the camera's projection.
 //
-// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa): each frame the scene half
-// of the frame graph (its jittered span, from the opaque scene to the overlay) renders with the
+// The temporal modes' sub-pixel jitter (Antialiasing.ts: aa=taa, fsr3, gt): each frame the scene
+// half of the frame graph (its jittered span, from the opaque scene to the overlay) renders with the
 // camera's projection shifted by a fraction of a render pixel, so successive frames sample each
 // pixel at different points and the resolve can accumulate them. After Karis, "High Quality
 // Temporal Supersampling" (SIGGRAPH 2014): a Halton (2, 3) sequence, whose points fill the pixel
 // evenly whatever the length a frame cuts it at.
 //
-// Frame k of the running sequence takes Halton index (k mod L) + 1, the offset (h2 - 0.5, h3 - 0.5)
-// in render pixels. TAA keeps L = 16; TAA, whose output pixels are smaller than the render's,
-// needs about eight samples per output pixel, so L = clamp( ceil( 8 r^2 ), 16, 64 ) for an output
-// r times the render per axis. A scene at rest runs its own sequence (`restIndex` 1..`restLength`,
-// set by the rest convergence: REST_SEQUENCE for the temporal modes, the ground truth's 64), so a
-// paused frame is the same however it was reached.
-//
-// The rest's offsets are centred on their sequence's mean, (h2 - m2, h3 - m3) with m the mean of
-// the sequence's Halton values: a prefix of Halton is not centred on the pixel (indices 1..32 average
-// ( -0.015, -0.019 ) px from 0.5, 1..64 ( -0.008, -0.015 )), and the ground truth's box filter
-// averages its samples with equal weights, so its image moved by that mean against the scene (a
-// shift every temporal mode was then measured with against it). The temporal modes' rest weights
-// its samples by their distance from their output pixel, which already cancels most of the mean
-// (centring moves its image by under 0.01 px), but takes the same centring so both average about
-// the pixel's centre. The running sequence keeps the plain offsets: its resolve weights samples the
-// same way, and its history is no average of whole sequences.
+// The ground truth (aa=gt, GroundTruth.ts) renders at the output's size: frame k of its running
+// sequence takes Halton index (k mod 16) + 1, the offset (h2 - 0.5, h3 - 0.5) in render pixels. At
+// rest it runs its own sequence (`restIndex` 1..`restLength`, set by the rest convergence: the
+// ground truth's 64), so a paused frame is the same however it was reached, its offsets centred on
+// their sequence's mean, (h2 - m2, h3 - m3) with m the mean of the sequence's Halton values: a prefix
+// of Halton is not centred on the pixel (indices 1..64 average ( -0.008, -0.015 ) px from 0.5), and
+// the box filter averages its samples with equal weights, so its image would move by that mean
+// against the scene.
 //
 // The offset moves the sampled point, x right and y down in render pixels: each render pixel shows
 // the scene at its centre plus `px`. The projection is shifted the other way in NDC (by `ndc`),
@@ -37,7 +29,7 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 // of the unjittered views: the jitter is no motion). `debugFlags.jitter = false` renders without
 // it (the motion vectors' unit checks).
 //
-// Under fsr3 (Antialiasing.ts) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
+// Under FSR 3 (aa=taa and fsr3) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
 // `ffxFsr3UpscalerGetJitterPhaseCount( render width, canvas width )`, int( 8 r^2 ) without a clamp
 // (18 at 4K output rendered at 1440p, the high tier's baseline there), and frame k takes Halton index
 // ( k mod L ) + 1 as above, but negated: `px = -( h - 0.5 )`. FSR's offset J places pixel i's
@@ -83,18 +75,15 @@ export function haltonMean( n: number ): THREE.Vector2 {
 
 }
 
-/** Whose sequence the jitter runs (Pipeline sets it for the app's mode). */
-export type JitterMode = 'taa' | 'fsr3';
+/** Whose sequence the jitter runs (Pipeline sets it for the app's mode): the ground truth's or FSR 3's. */
+export type JitterMode = 'gt' | 'fsr3';
 
-/** The temporal modes' rest sequence length (its indices are 1..REST_SEQUENCE). */
-export const REST_SEQUENCE = 32;
-
-/** The running sequence's length: 16 at the output's own size, more for an upscale's smaller output
- * pixels (`ratio`: the output's size over the render's, per axis). */
+/** The running sequence's length: the ground truth's 16, FSR 3's phase count (`ratio`: the
+ * output's size over the render's, per axis). */
 export function sequenceLength( mode: JitterMode, ratio: number, renderWidth = 1, outputWidth = renderWidth * ratio ): number {
 
 	if ( mode === 'fsr3' ) return Math.max( ffxFsr3UpscalerGetJitterPhaseCount( renderWidth, Math.round( outputWidth ) ), 1 );
-	return THREE.MathUtils.clamp( Math.ceil( 8 * ratio * ratio ), 16, 64 );
+	return 16;
 
 }
 
@@ -111,7 +100,7 @@ export class Jitter {
 	/** 1..restLength while a scene at rest runs the rest sequence (TemporalRest), else null, and the
 	 * rest sequence's length (its offsets are centred on its mean). */
 	restIndex: number | null = null;
-	restLength = REST_SEQUENCE;
+	restLength = 64;
 	readonly uniforms = {
 		// the vegetation's per-frame dither index (a threshold of the pixel's 4x4 Bayer value plus 5
 		// times it, mod 16; `coverageDither` in vegetation/Coverage.ts): the rendered frame mod 16 in the
@@ -125,8 +114,8 @@ export class Jitter {
 		unjitteredProjection: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 		unjitteredProjectionInverse: uniform( new THREE.Matrix4() ).setGroup( renderGroup ),
 	};
-	/** TAA's sequence or FSR 3's (Pipeline sets it for the app's mode). */
-	mode: JitterMode = 'taa';
+	/** The ground truth's sequence or FSR 3's (Pipeline sets it for the app's mode). */
+	mode: JitterMode = 'fsr3';
 	private readonly projection = new THREE.Matrix4();
 	private readonly projectionInverse = new THREE.Matrix4();
 	private readonly shift = new THREE.Matrix4();
@@ -140,9 +129,9 @@ export class Jitter {
 		this.length = sequenceLength( this.mode, ratio, width, outputWidth );
 		this.k = this.restIndex !== null ? ( fsr3 ? ( this.restIndex - 1 ) % this.length : this.restIndex - 1 ) : this.frame % this.length;
 		// The dither's index runs on its own 16-frame cycle in the running sequence, so any 16
-		// consecutive frames give each pixel every threshold once whatever L is (with k mod 16, TAA's
-		// L = 18 at a ratio of 1.5 repeated two thresholds and skipped two in each 16 frames across its
-		// wrap); at rest it follows the rest index, so a paused frame stays path independent.
+		// consecutive frames give each pixel every threshold once whatever L is (with k mod 16, an
+		// L of 18 repeated two thresholds and skipped two in each 16 frames across its wrap); at rest
+		// it follows the rest index, so a paused frame stays path independent.
 		const dither = this.restIndex !== null ? this.restIndex - 1 : this.frame;
 		this.frame ++;
 		if ( debugFlags.jitter === false ) this.px.set( 0, 0 );

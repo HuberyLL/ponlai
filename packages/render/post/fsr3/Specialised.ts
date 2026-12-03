@@ -6,9 +6,10 @@ import type { Fsr3ShaderOptions } from './Host.ts';
 import { FindDepthExtents, DilateMotionVector, GetCurrentFrameLuma } from './PrepareInputs.ts';
 import { FSR3UPSCALER_FP16_MAX, GetViewSpaceDepthInMeters } from './Common.ts';
 
-// FSR 3 specialised for this renderer: what the stock upscaler estimates, taken from what the
-// renderer already knows (Quality.ts `fsr3.specialised`, read at load; off, the passes run as AMD
-// ships them).
+// The game's TAA: FSR 3 specialised for this renderer.
+//
+// What the stock upscaler estimates, taken from what the renderer already knows. This is the game's
+// TAA (Antialiasing.ts: aa=taa); under aa=fsr3 the passes run as AMD ships them.
 //
 // The port's own files stay as upstream's (their headers list every difference); each
 // specialisation here wraps or replaces one pass's body in Passes.ts, or one accessor of the

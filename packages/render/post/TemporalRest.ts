@@ -1,18 +1,17 @@
 // The temporal modes' rest convergence: a scene at rest converges once, from scratch.
 //
-// The temporal modes' rest convergence (Antialiasing.ts: aa=taa|gt, and aa=fsr3, whose upscaler
-// drives a rest of its own the same way: post/fsr3/Fsr3Upscaler.ts). A running temporal
-// resolve is a function of the frames before it, so a paused frame would depend on how the page got
-// there: the history's weights, the jitter's place in its sequence, the camera's last moves. A scene
-// at rest (a paused clock, a still camera, nothing else changing) therefore converges once, from
-// scratch, the way the clouds settle (Clouds.ts): after `settle` frames at rest, for everything that
-// settles on its own (the clouds' view, the refracted sun's map, a bake landing) to be done, a fixed
-// sequence of `sequence` jitters (Halton indices 1..N centred on their mean, Jitter.ts `restIndex`;
-// the vegetation's dither takes N mod 16) is averaged with exact weights into an image of its own (TemporalAA.ts: the
-// rest resolve, no clip, no cap, nothing reprojected), shown from the sequence's last frame on and
-// held while the rest lasts, the jitter staying at the sequence's last index. The running history
-// keeps updating underneath, so the frame after the rest ends continues from it. What the image shows then depends only on the scene: a paused frame
-// is bit-identical, however it was reached.
+// The temporal modes' rest convergence (Antialiasing.ts: aa=taa and fsr3, whose upscaler drives it,
+// post/fsr3/Fsr3Upscaler.ts, and the ground truth, GroundTruth.ts). A running temporal resolve is
+// a function of the frames before it, so a paused frame would depend on how the page got there: the
+// history's weights, the jitter's place in its sequence, the camera's last moves. A scene at rest (a
+// paused clock, a still camera, nothing else changing) therefore converges once, from scratch, the
+// way the clouds settle (Clouds.ts): after `settle` frames at rest, for everything that settles on
+// its own (the clouds' view, the refracted sun's map, a bake landing) to be done, a fixed sequence of
+// `sequence` jitters (Jitter.ts `restIndex`; the vegetation's dither takes N mod 16) is resolved from
+// a fresh start (FSR from a reset; the ground truth averages it with exact weights), shown from the
+// sequence's last frame on and held while the rest lasts, the jitter staying at the sequence's last
+// index. What the image shows then depends only on the scene: a paused frame is bit-identical,
+// however it was reached.
 //
 // The rest is the canvas's image: what the page lays over the canvas is not in it. A rest captured while
 // the loading screen still faded out (index.html) carried up to 2 % of that screen's colour over the
@@ -34,6 +33,19 @@
 //
 // The key is built by `restKey`, which the page's settled signal (Settled.ts) shares under every
 // anti-aliasing mode, MSAA included.
+
+/** Per-frame inputs from the app to the resolve: what else keys the rest, and whether the app is
+ * stable. */
+export interface TemporalFrame {
+	// the app's own signature of the rest (a forced strike), as numbers
+	signature?: readonly number[];
+	// false while something changes the image on its own (a sky bake in flight, a transition)
+	stable?: boolean;
+	// the scene clock's step this frame (seconds, 0 while paused) and the pacer's nominal interval
+	// (ms): FSR 3's frame time (fsr3/Fsr3Upscaler.ts)
+	step?: number;
+	interval?: number;
+}
 
 /** Fills `key` with what a frame draws from: the camera's unjittered view and projection, the
  * scene clock, the render's and the output's sizes, the epoch (`restEpoch.value` unless given:
@@ -69,8 +81,7 @@ export const restEpoch = {
 export class TemporalRest {
 
 	/** Frames at rest before the sequence starts, and the sequence's length (0: no rest; the
-	 * settings' `restSettle` and `restSequence`, or `gtJitters` for the ground truth). */
-	settle = 8;
+	 * settings' `restSettle` and `restSequence`, or `gtJitters` for the ground truth). */	settle = 8;
 	sequence = 32;
 	/** Consecutive frames rendered with the same key, this one included, up to `target` (0 while the
 	 * page is unstable). */

@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, uv, uniform, texture, dot, vec2, vec3, vec4, ivec2, float, sqrt, max, min, clamp, cos, sin,
-	mix, select, textureLoad, Loop, exp2, log2, positionView,
+	mix, select, textureLoad, Loop, exp2, log2,
 } from 'three/tsl';
 import { EnvironmentPrefilter } from './Prefilter.ts';
 import { Atmosphere, SUN_ILLUMINANCE } from './Atmosphere.ts';
@@ -19,9 +19,8 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 import { shared } from '../shared.ts';
 import { compileInto } from '../post/graph/Compile.ts';
 import { STORE_CEILING } from '../post/PreExposure.ts';
-import { FSR3, TEMPORAL } from '../post/Antialiasing.ts';
-import { jitter } from '../post/Jitter.ts';
-import { MOTION_CLASS, meterOutput, motionNode } from '../post/Motion.ts';
+import { TEMPORAL } from '../post/Antialiasing.ts';
+import { meterOutput, motionNode } from '../post/Motion.ts';
 import type { Exposure } from '../look/ExposureLook.ts';
 import type { DayWindows } from '../look/DayLook.ts';
 import type { KeyLiftShading } from '../look/AmbientLook.ts';
@@ -653,27 +652,14 @@ export class Sky {
 		// sky-filled view by the sky's overall brightness and not by the sun's surroundings.
 		const meter = exp2( this.meterLog2Node ).mul( METER_SKY );
 		domeMat.mrtNode = meterOutput( meter );
-		if ( FSR3 ) {
+		if ( TEMPORAL ) {
 
-			// Under fsr3 the dome draws jittered like the rest of the scene, with its motion: FSR takes
-			// every input pixel as a sample at its jittered position and reads the sky's motion from the
-			// velocity alone. The dome follows the camera's position (onBeforeRender), so its previous
-			// world matrix cancels the camera's translation and the motion is the view's rotation, the
-			// sky's own.
+			// Under the temporal modes the dome draws jittered like the rest of the scene, with its
+			// motion: FSR takes every input pixel as a sample at its jittered position and reads the
+			// sky's motion from the velocity alone, and the ground truth averages the jittered samples.
+			// The dome follows the camera's position (onBeforeRender), so its previous world matrix
+			// cancels the camera's translation and the motion is the view's rotation, the sky's own.
 			domeMat.mrtNode = meterOutput( meter, motionNode( 'sky' ) );
-
-		} else if ( TEMPORAL ) {
-
-			// Under the temporal modes the scene half renders jittered (Jitter.ts), but the dome does
-			// not: each pixel keeps the direction it shows without the jitter, so a pure-sky pixel is
-			// what an unjittered frame shows, and the clouds, which accumulate in their own history
-			// (Clouds' view), are not accumulated a second time by the resolve. The projection is
-			// three's own clip position (`cameraProjectionMatrix` times `positionView`) with the
-			// unjittered matrix. Its velocity is written explicitly, no motion and class sky: the
-			// resolve derives the sky's motion from the view's rotation, and the scene MRT would
-			// otherwise overwrite the cleared value with an opaque surface's.
-			domeMat.vertexNode = jitter.uniforms.unjitteredProjection.mul( positionView );
-			domeMat.mrtNode = meterOutput( meter, vec4( 0, 0, MOTION_CLASS.sky, 0 ) );
 
 		}
 		this.dome = new THREE.Mesh( new THREE.SphereGeometry( 1000, 32, 16 ), domeMat );

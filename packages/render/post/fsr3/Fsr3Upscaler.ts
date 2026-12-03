@@ -5,10 +5,9 @@ import { debugFlags } from '../../debug/DebugFlags.ts';
 import type { TemporalSettings } from '../../Quality.ts';
 import { jitter } from '../Jitter.ts';
 import { motionState, onTaaCut, setGlintReactive } from '../Motion.ts';
-import { TemporalRest, restEpoch, restKey } from '../TemporalRest.ts';
+import { TemporalRest, restEpoch, restKey, type TemporalFrame } from '../TemporalRest.ts';
 import { sceneEvents } from '../SceneEvents.ts';
 import { sharpenScale } from '../FSR.ts';
-import type { TemporalFrame } from '../TemporalAA.ts';
 import type { FrameGraph, ResourceHandle, SizeClass } from '../graph/FrameGraph.ts';
 import type { PassBuilder } from '../graph/GraphCompiler.ts';
 import { Fsr3Bindings, type Fsr3Inputs } from './Bindings.ts';
@@ -23,8 +22,8 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 
 // The app's FSR 3.1 upscaler, on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder.
 //
-// The app's FSR 3.1 upscaler (Antialiasing.ts: aa=fsr3), on the TSL port of AMD's FidelityFX FSR
-// 3.1.5 in this folder (Host.ts: the host's maths and frame plan; Bindings.ts: the resources and
+// The app's FSR 3.1 upscaler (Antialiasing.ts: aa=taa, the game's TAA, specialised to this
+// renderer; aa=fsr3, as AMD ships it), on the TSL port of AMD's FidelityFX FSR 3.1.5 in this folder (Host.ts: the host's maths and frame plan; Bindings.ts: the resources and
 // constants; Passes.ts: the kernels). It stands where AMD's integration guide puts it: after the
 // scene and its composite of haze and shafts (`hdr`, scene radiance at the render's size, FSR's
 // HDR input), before the blooms, the depth of field, the look's glow and the grade, which run on its
@@ -48,10 +47,10 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 //   motion; screen uv's y runs down) and there is no jitter cancellation;
 // - reactive: the larger of the velocity's alpha (glints, the overlay's rain) and the rain veil's
 //   weight (`veilReactive`), and, with the generator, its mask; no transparency mask;
-// - jitter: Jitter.ts runs FSR's sequence under fsr3, FSR's `jitterOffset` = -px;
+// - jitter: Jitter.ts runs FSR's sequence, FSR's `jitterOffset` = -px;
 // - frameTimeDelta (ms): the scene clock's step while it runs, the pacer's nominal interval while
 //   paused (it only drives the luma adaptation of the frame info), never the wall clock;
-// - viewSpaceToMetersFactor 1; sharpening on (RCAS, `fsr3.sharpness` of the tier's settings).
+// - viewSpaceToMetersFactor 1; sharpening on (RCAS, `sharpness` of the tier's `taa` settings).
 //
 // FSR's internal resources (accumulation, luma history, locks, the SPD mips, the dilated buffers,
 // the reconstructed depth buffer, the frame info) are owned here as upstream's context owns them,
@@ -75,10 +74,10 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // canvas resize, and the rest's start; never a render-scale step, which FSR follows itself from
 // its previous frame's render size.
 //
-// The rest (TemporalRest.ts), as the temporal modes have it, keyed the same way (`restKey` with the
-// settings' version and the page's signature): after `restSettle` frames at rest, FSR starts from a
+// The rest (TemporalRest.ts), keyed by `restKey` with the settings' version and the page's
+// signature: after `restSettle` frames at rest, FSR starts from a
 // new context (its first execution's clears and a reset, so the rest begins from the same state
-// whatever ran before) and runs `fsr3.restSequence` frames from jitter index 0 (FSR's phase
+// whatever ran before) and runs `restSequence` frames from jitter index 0 (FSR's phase
 // sequence repeated: Jitter.ts), while the post chain shows the last running frame's output, copied
 // into a held texture by the clears pass at the rest's first frame. From the sequence's last frame
 // on, FSR's output is the rest image: FSR does not dispatch while the rest holds, and the jitter
@@ -86,15 +85,13 @@ import { FsrRcasF } from './Fsr1Rcas.ts';
 // frame's jitter, draws the same frame (`jitter.restIndex` = the sequence's length). Leaving the
 // rest continues from FSR's state.
 //
-// The reactive-mask generator (`fsr3.autoReactive`, `debugFlags.fsrAutoReactive`; a load-time setting: its
+// The reactive-mask generator (`autoReactive`, `debugFlags.fsrAutoReactive`; a load-time setting: its
 // kernel is built only then) runs before the upscaler on the scene colour (before the composite)
 // against the opaque copy, its mask taken with the reactive input by the larger value. The mip bias
 // (MipBias.ts) follows the live render and canvas widths every frame. The sea's glints' reactive
-// weight follows the settings' `glintReactive` (Motion.ts `setGlintReactive`), as under the
-// temporal resolve.
+// weight follows the settings' `glintReactive` (Motion.ts `setGlintReactive`).
 //
-// The specialised build (`fsr3.specialised`, read at load; Specialised.ts lists each part and its
-// debug flag) swaps in the kernels' specialisations, the bindings whose previous depth is the
+// The specialised build (aa=taa; Specialised.ts lists each part and its debug flag) swaps in the kernels' specialisations, the bindings whose previous depth is the
 // renderer's own (`surfaceDepthPrev`, read by the reactivity pass; the reconstructed depth's
 // clear then dropped from every plan), and with the sharpening moved (`postSharpening`) the
 // ACCUMULATE permutation, which writes FSR's output itself, in place of ACCUMULATE_SHARPEN and the
@@ -118,6 +115,9 @@ export interface Fsr3GraphInputs {
 
 export interface Fsr3Options {
 	settings: TemporalSettings;
+	// whether FSR runs specialised to this renderer (Specialised.ts: aa=taa, the game's TAA), or as
+	// AMD ships it (aa=fsr3)
+	specialised: boolean;
 	// the display chain's exposure of `hdr` (2^EV from Pipeline's exposure state): builds a new
 	// texture read at each call, as every accessor must (Bindings.ts)
 	exposure: () => THREE.Node<'float'>;
@@ -236,7 +236,7 @@ export class Fsr3Upscaler {
 		this.renderer = renderer;
 		this.options = options;
 		this.settings = options.settings;
-		const autoReactive = options.settings.fsr3.autoReactive || debugFlags.fsrAutoReactive === true;
+		const autoReactive = options.settings.autoReactive || debugFlags.fsrAutoReactive === true;
 		this.context = this.newContext();
 		// the internal resources, at a placeholder size until the canvas's is known (`resize`), in
 		// upstream's narrow formats where the device stores them (Resources.ts `formatFor`)
@@ -292,7 +292,7 @@ export class Fsr3Upscaler {
 			buffers: { reconstructedPrevNearestDepth: this.reconstructedDepth, frameInfo: this.frameInfo },
 		} );
 		// this renderer's specialisations (Specialised.ts), each off by its debug flag
-		const spec = options.settings.fsr3.specialised;
+		const spec = options.specialised;
 		const on = ( name: string ) => spec && debugFlags[ `fsrSpec${ name }` ] !== false;
 		const specialisation: Fsr3Specialisation = {};
 		if ( on( 'Sky' ) ) specialisation.accumulate = skyPassThrough( ( uv ) => texture( g.texture( inputs.hdr ), uv ).level( float( 0 ) ) );
@@ -556,7 +556,7 @@ export class Fsr3Upscaler {
 	beginFrame( camera: THREE.Camera, renderWidth: number, renderHeight: number, outputWidth: number, outputHeight: number, time: number, frame: TemporalFrame = {} ): void {
 
 		const S = this.settings;
-		const k = JSON.stringify( S.fsr3 ) + S.restSettle;
+		const k = JSON.stringify( S );
 		if ( k !== this.settingsKey ) {
 
 			this.settingsKey = k;
@@ -566,7 +566,7 @@ export class Fsr3Upscaler {
 		const key = restKey( this.key, camera, renderWidth, renderHeight, outputWidth, outputHeight, time, [ this.settingsVersion, ...( frame.signature ?? [] ) ] );
 		const rest = this.rest;
 		rest.settle = Math.max( 0, Math.round( S.restSettle ) );
-		rest.sequence = Math.max( 0, Math.round( S.fsr3.restSequence ) );
+		rest.sequence = Math.max( 0, Math.round( S.restSequence ) );
 		rest.observe( key, frame.stable !== false );
 		// (while converged the jitter stays at the sequence's last index: see the header)
 		jitter.restIndex = rest.index !== null ? rest.index + 1 : rest.converged ? rest.sequence : null;
@@ -644,7 +644,7 @@ export class Fsr3Upscaler {
 			jitterOffset: { x: - js * jitter.px.x, y: - js * jitter.px.y },
 			motionVectorScale: { x: - 0.5 * ms * render.width, y: 0.5 * ms * render.height },
 			renderSize: { ...render }, upscaleSize: { ...upscale },
-			enableSharpening: ! this.postSharpening, sharpness: scaledSharpness( this.settings.fsr3.sharpness ),
+			enableSharpening: ! this.postSharpening, sharpness: scaledSharpness( this.settings.sharpness ),
 			frameTimeDelta: step.step > 0 ? step.step * 1000 : step.interval,
 			preExposure: preExposure.scale.value, reset: false, cameraNear: 1, cameraFar: 60000, cameraFovAngleVertical: Math.PI / 4,
 			viewSpaceToMetersFactor: 1,
@@ -674,12 +674,12 @@ export class Fsr3Upscaler {
 
 	}
 
-	/** The diagnostics' `taa` block (TemporalAA's shape, plus `fsr3`). */
+	/** The diagnostics' `taa` block (GroundTruth.ts's shape, plus `fsr3`). */
 	diagnostics(): Record<string, unknown> {
 
 		const c = this.plan?.constants;
 		return {
-			mode: 'fsr3',
+			mode: this.options.specialised ? 'taa' : 'fsr3',
 			converged: this.rest.converged,
 			restFrames: this.rest.frames,
 			restTarget: this.rest.target,
@@ -693,7 +693,7 @@ export class Fsr3Upscaler {
 			cuts: motionState.historyResets,
 			inputSize: c ? [ ...c.renderSize ] : null,
 			outputSize: c ? [ ...c.upscaleSize ] : null,
-			sharpness: this.settings.fsr3.sharpness,
+			sharpness: this.settings.sharpness,
 			fsr3: {
 				dispatching: this.dispatching, held: this.showHeld, lastReset: this.lastReset,
 				frameIndex: c?.frameIndex ?? null, jitterPhaseCount: c?.jitterPhaseCount ?? null, jitter: c ? [ ...c.jitterOffset ] : null,

@@ -156,51 +156,47 @@ page are in `packages/render/debug/DebugFlags.ts`.
   with any of TAA, MSAA, FSR and Off; the game's settings menu offers all but Off.
   - `msaa`: 4 samples, upscaled by FSR 1.
   - `off`: one sample.
-  - `taa`: one sample, jittered, with motion vectors, resolved against a history at the canvas
-    resolution in `TemporalAA.ts`, whatever size the scene renders at.
-    Once it has converged, a paused page shows the rest image, the average over the jitter
-    sequence (`TemporalRest.ts`). Anything that changes the scene raises a scene event
-    (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
-    diagnostics' `taa.lastEvent`; `__PONLAI__.taa.restart()` restarts it by hand.
+  - `taa`: the game's TAA, AMD's FSR 3.1 upscaler specialised for this renderer (below).
+  - `fsr3`: FSR 3.1 as AMD ships it, kept for comparison with `taa`.
   - `msaa` is also an older option, an alias of `aa`: `4` reads as `aa=msaa`, and `1` and `2` as
     `aa=off`, since WebGPU multisamples with 1 or 4 samples only.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
   set of captures under a temporal mode passes `--aa taa`.
-- `aa=fsr3` uses AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`, integrated
-  by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample, jittered with
-  FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the render
-  resolution, and the bloom and the colour grade run on its output at the canvas resolution.
-  - A paused page shows FSR's rest image (`tier.taa.fsr3.restSequence` frames from a reset, then
-    held), through the same `__PONLAI__.taa` handles and the diagnostics' `taa` block as the
-    temporal modes. That block has an `fsr3` block: the live constants, frame index, phase count,
-    jobs and clears. `__PONLAI__.fsr3` is the upscaler.
-  - `tier.taa.fsr3.specialised=true` (read at load) runs FSR with this renderer's own knowledge
-    in place of some of what the stock upscaler estimates: the sky passed through, the
-    disocclusion test on the previous frame's own depth, and RCAS moved into the post chain's
-    first pass (`fsr3/Specialised.ts`). Off, FSR runs as AMD ships it.
-    `flags=fsrSpecSky:false`, `fsrSpecDepth:false` and `fsrSpecRcas:false` turn one off (read at
-    load).
+- `aa=taa` and `aa=fsr3` run AMD's FSR 3.1 upscaler (the TSL port in `packages/render/post/fsr3/`,
+  integrated by `Fsr3Upscaler.ts`) at the position in the frame that AMD specifies: one sample,
+  jittered with FSR's own sequence, with motion vectors. FSR takes the composite's HDR image at the
+  render resolution, and the bloom and the colour grade run on its output at the canvas resolution.
+  - Under `aa=taa` FSR runs with this renderer's own knowledge in place of some of what the stock
+    upscaler estimates: the sky passed through, the disocclusion test on the previous frame's own
+    depth, and RCAS moved into the post chain's first pass (`fsr3/Specialised.ts`). Under
+    `aa=fsr3` it runs as AMD ships it. `flags=fsrSpecSky:false`, `fsrSpecDepth:false` and
+    `fsrSpecRcas:false` turn one specialisation off (read at load).
+  - Once it has converged, a paused page shows FSR's rest image (`tier.taa.restSequence` frames
+    from a reset, then held: `TemporalRest.ts`). Anything that changes the scene raises a scene
+    event (`SceneEvents.ts`), which restarts the rest image and may cut the history. See the
+    diagnostics' `taa.lastEvent`; `__PONLAI__.taa.restart()` restarts it by hand. The diagnostics'
+    `taa` block has an `fsr3` block: the live constants, frame index, phase count, jobs and clears.
+    `__PONLAI__.fsr3` is the upscaler.
   - FSR needs the composite pass; `post=inline-composite` and `post=legacy` run msaa instead.
   - Flags: `flags=fsrMipBias:false` removes the terrain's mip bias (live: `__PONLAI__.flags`).
     `flags=fsrAutoReactive:true` runs the reactive-mask generator (read at load).
     `flags=fsrJitterSign:-1` and `fsrMotionScale:<k>` scale the jitter and the motion vectors that
     FSR is given (live). In the checks of these conventions, FSR's image against the ground truth
     is best at 1.
-- `fsrDebug` (debug builds, under `aa=fsr3`) draws FSR's debug view over its output, a 3x3 grid:
-  dilated motion, protected areas, dilated depth; disocclusion, shading change, detail protection
-  takedown. It is drawn through the post-processing chain, so it is colour graded.
+- `fsrDebug` (debug builds, under `aa=taa` and `aa=fsr3`) draws FSR's debug view over its output, a
+  3x3 grid: dilated motion, protected areas, dilated depth; disocclusion, shading change, detail
+  protection takedown. It is drawn through the post-processing chain, so it is colour graded.
 - `aa=gt` (debug builds only; refused with a warning otherwise) renders the ground truth that the
-  temporal modes are measured against. It runs the temporal graph at the canvas resolution, with no
-  dynamic resolution. Its rest image averages `tier.taa.gtJitters` jittered frames (64 by default,
-  32 per frame of a motion clip) with a box filter, without the sharpening (the dither is kept).
+  temporal modes are measured against (`GroundTruth.ts`). It runs the temporal graph at the canvas
+  resolution, with no dynamic resolution, and stands where FSR stands: on the composite's HDR image,
+  before the bloom and the colour grade. Its rest image averages `tier.taa.gtJitters` jittered
+  frames (64 by default, 32 per frame of a motion clip) with a box filter.
   - `loop.step`'s `converge( i )`, where it returns true, holds the scene after frame i's tick and
     renders it until the rest image has converged.
   - `tools/kit/parity/capture-clip.mjs --aa gt [--gt-jitters n]` captures it that way. So does a
     clip of one frame (`--clip rest`) under `aa=taa`, with their own rest sequence.
   - After `loop.step`, `loop.start()` resumes the clock with a first delta of at most one frame.
-- `taaResolve=off` (debug builds) runs the temporal modes without their resolve. The jittered frame
-  is shown as it renders, through the output passes with the colour grade's vignette and dither.
 - `post=legacy` (or a comma list of `inline-composite`, `three-fsr`, `store-scene`) runs the frame
   graph without the changes of the first performance round.
 - `gpuTimer=off` runs the high tier's dynamic resolution without its timestamp queries. It then
@@ -808,8 +804,7 @@ the two equal).
 | `quality` | `low`, `medium`, `high` | high | render | the quality tier, the settings menu's preset |
 | `aa` | `taa`, `msaa`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `msaa` | `1`, `2`, `4` | none | render | the older alias of `aa`: `4` msaa, `1` and `2` off |
-| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=fsr3` (debug pages only) |
-| `taaResolve` | `off` | on | render | `off`: the temporal modes without their resolve (debug pages only) |
+| `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |
 | `drsStore` | `on`, `off` | on, off in an automated browser | render | whether the dynamic resolution starts from the scale it last held |

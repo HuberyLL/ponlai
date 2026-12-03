@@ -1400,8 +1400,7 @@ export class VolumetricHaze {
 	 * colour `background` seen through the rain along a view direction, in front of content at a
 	 * given distance, and the veil's opacity there in its alpha, which the result keeps (0 without
 	 * a veil); it is also given the haze's transmittance to that content (`background` is `color`
-	 * times it plus the haze's light), and may return that in the alpha instead (the composite
-	 * after the resolve, Pipeline.ts, where the veil is laid later along `viewRay`). The volumes are
+	 * times it plus the haze's light). The volumes are
 	 * imported into `graph`; `passes` then adds the kernels' passes. Called once, as the frame graph
 	 * is built. */
 	apply( color: V3, depth: THREE.Texture, opaqueDepth: THREE.Texture, sky: Sky, graph: GraphResources, veil?: ( direction: V3, distance: F, background: V3, transmittance: F ) => V4 ): V4 {

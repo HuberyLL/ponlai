@@ -14,16 +14,15 @@ import { FSR } from './FSR.ts';
 import type { PhysicalBloom } from './PhysicalBloom.ts';
 import type { Metering } from './Metering.ts';
 import { cloudedShare } from '../sky/Weather.ts';
-import { AFTER_RESOLVE, FSR3, RESOLVE, SCENE_SAMPLES, TEMPORAL } from './Antialiasing.ts';
+import { FSR3, FSR3_SPECIALISED, SCENE_SAMPLES, TEMPORAL } from './Antialiasing.ts';
 import { beginMotionFrame, METER_LIGHT, onTaaCut } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
-import { RAIN_OVERLAY } from './AfterResolve.ts';
 import { jitter } from './Jitter.ts';
 import { MEADOW_SHADOWS, SS_SHADOW, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
 import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoProjection, gtaoView } from './GTAO.ts';
-import { TemporalAA, type TemporalFrame } from './TemporalAA.ts';
 import { Settled, type SettleFrame } from './Settled.ts';
 import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
+import type { GroundTruth } from './GroundTruth.ts';
 import { QUALITY, type QualityProfile, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph, type ResourceHandle, type SizeClass } from './graph/FrameGraph.ts';
 import type { Sky } from '../sky/Sky.ts';
@@ -39,7 +38,7 @@ import { fillGradeLut, gradeOf, lutNodes, mergeGrade, type GradeChanges, type Gr
 import { LocalTone } from './LocalTone.ts';
 import { keyed } from './DayKeys.ts';
 import type { ExposureKey } from '../look/ExposureLook.ts';
-import { restEpoch, restKey } from './TemporalRest.ts';
+import { restEpoch, restKey, type TemporalFrame } from './TemporalRest.ts';
 import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
@@ -48,7 +47,7 @@ import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
 import type { DisplayTables } from '../look/DisplayLook.ts';
 import { declarePasses } from './PipelinePasses.ts';
-import { buildDisplay, GRADE_TABLE, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
+import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
 //
@@ -88,7 +87,7 @@ import { buildDisplay, GRADE_TABLE, NIGHT, TONE_SPACE } from './PipelineDisplay.
 //   cloud transmittance over it; the rods' colour's retinal scale, Purkinje.ts `purkinjeScale`),
 //   evaluated once into a texel
 //   composite (haze, rain veil, shafts, the rods' colour by night: Purkinje.ts)
-//   ── hdr, once (the veil after the resolve under taa)
+//   ── hdr, once
 //   metering: the histograms of hdr's luminance and of meterLight (Metering.ts: one compute pass at
 //   a fixed 32 x 16 tiles, its buffer cleared by a small pass before the composite), before the
 //   bloom, which reads this frame's exposure
@@ -110,66 +109,35 @@ import { buildDisplay, GRADE_TABLE, NIGHT, TONE_SPACE } from './PipelineDisplay.
 //   curve space (ToneSpace.ts), the grade's two tables (GradeLut.ts, indexed by the square root of linear light),
 //   overcast's highlights toward grey (`highlightGrey`), the BT.709 OETF, dither ── displayRT
 //   ── copied to the screen
-// Under the temporal modes (Antialiasing.ts: aa=taa) the scene half is single-sampled and
-// jittered, and writes the motion vectors beside the colour:
+// Under the temporal modes (Antialiasing.ts: aa=taa, the game's TAA, which is FSR 3 specialised for
+// this renderer; aa=fsr3, FSR 3 as AMD ships it; aa=gt, the ground truth) the scene half is
+// single-sampled and jittered (the sky dome too, with its motion: Sky.ts), and writes the motion
+// vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
 //   depth resolve ── depthRT (sample 0 twice: one sample)
 //   water ── sceneColor and velocity (sceneMRT), depth-tested against the opaque depth
-//   surface resolve ── surfaceRT, copied at the frame's end into surfaceDepthPrev (the next
-//     frame's history of the nearest surface)
-//   overlay (the ground truth: taa draw these after the resolve) ── the rain and the
-//     storm's spray (moved from the water's scene) over the scene, with Motion.ts's overlayMRT: the
-//     velocity under them kept
-// and the post passes follow as above, but for the vignette and the dither, which the display pass
-// leaves to the canvas pass, and (accumulating in linear light, Quality.ts `taa.linear`) for the
-// output transfer: displayRT holds the BT.709 code's sRGB decode (half float),
-// which the resolve averages as it is and encodes once for its canvas pass; then (TemporalAA.ts):
-//   TAA neighbourhood (TAA) ── taaStats, taaClip, taaNearest: each input pixel's 3x3 clip box,
-//     history weight and nearest motion and depth, at the render's size
-//   TAA resolve ── taaHistory (ping-pong: the frames accumulated, at the canvas's size for TAA)
-//     and taaEncoded (the same image encoded with the vignette, under `taa.linear`; not for aa=gt)
-//   TAA rest ── taaRest (ping-pong), while a resting scene runs its jitter sequence, then copied
-//     into taaRestShown once complete (TemporalRest.ts)
-//   rain after resolve (taa: AfterResolve.ts) ── rainOverlay: the rain's streaks and splashes
-//     and the storm's spray, unjittered, at the canvas's size (premultiplied radiance, coverage), while
-//     either shows
-//   rain input ── rainInput, rainBehind: the grade's input at each render texel and the air there
-//     (its transmittance, and the light it adds), at the render's size, while it rains
-//   rain grade ── rainGrade: the grade as a table, for the canvas pass of a running frame, while it
-//     rains
-//   rain layer ── rainLayer: the change the rain veil and the overlay make to the graded image, at
-//     the canvas's size (the overlay through the composite at the pixel), drawn here only by the
-//     frame that completes the rest; a running frame's canvas
-//     pass draws it itself (neither rain pass runs while the rest holds its image: the frame that
-//     completed it drew them, `afterHeld`)
-//   canvas pass: taaEncoded (or the history or the rest's image, encoded there with the vignette),
-//     RCAS, the rain layer added, dither; the resolve has brought it to the canvas's size
-// (`taaResolve=off`, debug builds: the jittered frame shown as it is, through the output passes
-// above, with the grade's vignette and dither, as before the resolve landed).
-// Under fsr3 (Antialiasing.ts) the scene half is the temporal modes' (the sky dome jittered too,
-// with its motion: Sky.ts), the composite writes veilReactive beside hdr, and FSR 3 resolves the
-// frame where AMD places it (fsr3/Fsr3Upscaler.ts), after the composite and before the rest of the
-// post chain:
-//   FSR 3 ── its compute passes (the clears, prepare inputs, the luma and shading-change pyramids,
-//     shading change, prepare reactivity, luma instability, accumulate, RCAS) on hdr, the nearest
-//     surface's depth, the velocity and veilReactive, into its output: scene radiance at the
-//     canvas's size (an import written through storage); the rest's held copy of the last running
-//     output (fsr3Held) is read instead while the rest's sequence runs
-//   bloom ── from FSR's output, its levels at their render-relative sizes
-//   sharp (FSR's output + the bloom) ── at the canvas's size
+//   surface resolve ── surfaceRT (under taa copied at the frame's end into surfaceDepthPrev, the
+//     next frame's view of the previous surface for FSR's disocclusion test: fsr3/Specialised.ts)
+//   overlay ── the rain and the storm's spray (moved from the water's scene) over the scene, with
+//     Motion.ts's overlayMRT: the velocity under them kept
+// The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
+// composite, before the rest of the post chain:
+//   FSR 3 (taa and fsr3: fsr3/Fsr3Upscaler.ts) ── its compute passes (the clears, prepare inputs,
+//     the luma and shading-change pyramids, shading change, prepare reactivity, luma instability,
+//     accumulate, RCAS) on hdr, the nearest surface's depth, the velocity and veilReactive, into its
+//     output: scene radiance at the canvas's size (an import written through storage); the rest's
+//     held copy of the last running output (fsr3Held) is read instead while the rest's sequence runs
+//   or the ground truth (gt: GroundTruth.ts) ── gtImage: the running mean of hdr over the rest's
+//     jitter sequence, kept for the next frame in gtPrevious
+//   bloom ── from the resolve's image, its levels at their render-relative sizes
+//   sharp (the resolve's image + the bloom) ── at the canvas's size
 //   display ── at the canvas's size, the full grade with vignette, tone curve, BT.709 OETF and dither
 //     (half float), copied to the canvas by the output pass
 // The rain veil's per-pixel reactive weight (veilReactive, R16F at the render's size) is a resource
-// of its own the resolve reads: under the resolve the composite pass writes it as a second target
-// beside hdr, the veil's opacity at the pixel (Rain.veil) x 1.5, at most 0.6, so the resolve trusts
-// its history less only where the veil is dense, and the meadow beside it keeps its history. (The
-// legacy inline composite, `post=` without compositeOnce, leaves it at zero.) Under taa the
-// veil is drawn after the resolve instead (AfterResolve.ts) and the composite writes, in place of
-// veilReactive, the air's transmittance (rainAir, R16F at the render's size), which it hands over:
-// the composite is affine in the scene colour at a pixel, hdr = A scene + B, so the streaks drawn
-// after the resolve take the haze and the shafts of what lies behind them as they did drawn before
-// the composite.
-// Every pass runs at the scene's render size or a share of it. When the canvas is larger (a quality
+// of its own FSR reads: the composite pass writes it as a second target beside hdr, the veil's
+// opacity at the pixel (Rain.veil) x 1.5, at most 0.6, so FSR trusts its history less only where
+// the veil is dense, and the meadow beside it keeps its history.
+// Outside the temporal modes every pass runs at the scene's render size or a share of it. When the canvas is larger (a quality
 // preset below the display's resolution), displayRT goes through FSR 1 (edge-adaptive upsampling,
 // then contrast-adaptive sharpening) to the screen instead, and the dither is added there, at
 // display pixels.
@@ -290,12 +258,10 @@ const EXPOSURE_TEXEL: SizeClass = { of: 'fixed', width: 1, height: 1 };
 const CANVAS: SizeClass = { of: 'canvas' };
 
 /** What a frame draws (`Pipeline.render`'s argument). `rainScene`: the rain, while it shows (under the
- * temporal modes with the storm's spray in it, but for what draws after the resolve: see `overlay`).
- * `overlay`: whether the temporal modes' overlay pass draws `rainScene` this frame (rain or spray
- * showing; not under taa). `afterScene`: under taa, the rain (streaks, splashes,
- * rings) and the storm's spray, drawn after the resolve (AfterResolve.ts), while either shows. */
+ * temporal modes with the storm's spray in it). `overlay`: whether the temporal modes' overlay pass
+ * draws `rainScene` this frame (rain or spray showing). */
 export interface PipelineFrame {
-	scene: THREE.Scene; waterScene: THREE.Scene; rainScene?: THREE.Scene; overlay?: boolean; afterScene?: THREE.Scene; camera: THREE.Camera;
+	scene: THREE.Scene; waterScene: THREE.Scene; rainScene?: THREE.Scene; overlay?: boolean; camera: THREE.Camera;
 	// the vegetation's depth copies with the meadow's screen-space shadows (VegetationPrepass.ts
 	// `prepassScene`)
 	prepassScene?: THREE.Scene;
@@ -307,7 +273,7 @@ export interface PipelineFrame {
 	// meadow's screen-space shadows march along; left out, the light's own
 	keyDirection?: THREE.Vector3;
 	// the temporal resolve's per-frame inputs from the app (the rest's signature and stability, the
-	// frame's delta)
+	// scene clock's step)
 	temporal?: TemporalFrame;
 	// the settled signal's per-frame inputs (Settled.ts; debug builds): left out, it is not observed
 	settle?: SettleFrame;
@@ -392,17 +358,16 @@ export class Pipeline {
 		meadowCoverage: ResourceHandle | null; meadowDepth: ResourceHandle | null; meadowShadows: ResourceHandle | null;
 		gtaoOpaque: ResourceHandle | null; gtaoOpaqueDepth: ResourceHandle | null; gtaoDepth: ResourceHandle | null; gtaoRaw: ResourceHandle | null; gtaoBlur: ResourceHandle | null; gtao: ResourceHandle | null;
 		surfaceDepth: ResourceHandle; velocity: ResourceHandle | null; meterLight: ResourceHandle; exposureState: ResourceHandle; exposureStatePrev: ResourceHandle; surfaceDepthPrev: ResourceHandle | null; veilReactive: ResourceHandle | null;
-		rainAir: ResourceHandle | null; rainOverlay: ResourceHandle | null; rainLayer: ResourceHandle | null; rainInput: ResourceHandle | null; rainBehind: ResourceHandle | null; rainGrade: ResourceHandle | null;
 		hdr: ResourceHandle | null; sharp: ResourceHandle; display: ResourceHandle;
 		easu: ResourceHandle | null; canvas: ResourceHandle;
 	};
 	readonly air: VolumetricHaze;
 	readonly shafts = new LightShafts();
 	readonly options: Readonly<PostOptions>;
-	/** The temporal modes' resolve (null under msaa and off, and with `taaResolve=off`). */
-	readonly temporal: TemporalAA | null = null;
-	/** FSR 3 under fsr3 (Fsr3Upscaler.ts), else null. */
+	/** FSR 3 under taa and fsr3 (Fsr3Upscaler.ts), else null. */
 	readonly fsr3: Fsr3Upscaler | null = null;
+	/** The ground truth under gt (GroundTruth.ts), else null. */
+	readonly groundTruth: GroundTruth | null = null;
 	/** Whether the paused page will draw the same frame from now on (Settled.ts). */
 	readonly settled = new Settled();
 
@@ -415,7 +380,7 @@ export class Pipeline {
 	meadowShadowQuad: THREE.QuadMesh | null = null;
 	// the ambient occlusion: the half-resolution view z, the slices and the blur (GTAO.ts)
 	gtaoQuads: { depth: THREE.QuadMesh; slices: THREE.QuadMesh; blurX: THREE.QuadMesh; blurY: THREE.QuadMesh } | null = null;
-	// (msaa, off and the temporal modes with `taaResolve=off`: the resolve has a canvas pass of its own)
+	// the copy of the display pass to the canvas (but while upscaling)
 	output: THREE.RenderPipeline | null = null;
 	// FSR.ts's sharpening canvas pass after EASU (the fsrPort option), or three's FSR1Node (post=three-fsr)
 	upscaledOutput: THREE.RenderPipeline | null = null;
@@ -429,10 +394,6 @@ export class Pipeline {
 	// the sky's per-frame constants (the discs' cloud transmittance), into a texel before the scene
 	// (`skyConstants`)
 	skyConstants = {} as { quad: THREE.QuadMesh; output: ResourceHandle };
-	// after the resolve, the rain's layer over the graded image (AfterResolve.ts), and the rain
-	layerQuad: THREE.QuadMesh | null = null;
-	rainInputQuad: THREE.QuadMesh | null = null;
-	rainGradeQuad: THREE.QuadMesh | null = null;
 	readonly rain: Rain | undefined;
 	// the composite and the bloom (the sharp image)
 	sharpQuad!: THREE.QuadMesh;
@@ -501,9 +462,6 @@ export class Pipeline {
 		ditherOn: uniform( 1 ),
 		// the player's brightness: the exponent on the canvas's display values (1 the image as graded)
 		gamma: uniform( 1 ),
-		// 1 while the after pass draws (AfterResolve.ts): else its overlay holds an earlier frame's;
-		// and while the rain's layer pass runs
-		afterOn: uniform( 0 ), layerOn: uniform( 0 ),
 	};
 
 
@@ -596,36 +554,21 @@ export class Pipeline {
 		// and the previous frame's, copied at the frame's end
 		const exposureState = g.color( 'exposureState', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType } );
 		const exposureStatePrev = g.color( 'exposureStatePrev', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType }, true );
-		// (under fsr3 only for the specialised build's disocclusion test, fsr3/Specialised.ts)
-		const surfaceDepthPrev = TEMPORAL && ( ! FSR3 || ( temporal ?? QUALITY.high.taa ).fsr3.specialised ) ? g.color( 'surfaceDepthPrev', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType }, true ) : null;
-		// the rain veil's reactive weight per pixel, for the resolve, written by the composite
-		// (persistent: zero until it is written, so the resolve's binding never changes)
-		const veilReactive = ( RESOLVE || FSR3 ) && ! AFTER_RESOLVE ? g.color( 'veilReactive', { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType }, true ) : null;
-		// After the resolve (AfterResolve.ts): the air's transmittance at each pixel, which the
-		// composite writes in place of veilReactive (the same cost: rainy or fair, nothing more), for the
-		// streaks drawn later; and the streaks and spray themselves, drawn at the canvas's size
-		// (premultiplied scene radiance, coverage).
-		const rainAir = AFTER_RESOLVE && O.compositeOnce ? g.color( 'rainAir', { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType } ) : null;
-		const rainOverlay = AFTER_RESOLVE ? g.color( RAIN_OVERLAY, { size: CANVAS, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
-		// (and the change all the rain makes to the graded image, which the canvas pass adds, and what
-		// it reads at a render texel: the grade's input and the air's transmittance, and the light the
-		// air adds)
-		const rainLayer = AFTER_RESOLVE ? g.color( 'rainLayer', { size: CANVAS, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
-		const rainInput = AFTER_RESOLVE ? g.color( 'rainInput', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
-		const rainBehind = rainInput && rainAir ? g.color( 'rainBehind', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
-		// (the grade as a table, for the canvas pass that draws the layer)
-		const rainGrade = AFTER_RESOLVE ? g.color( 'rainGrade', { size: { of: 'fixed', width: GRADE_TABLE.size ** 2, height: GRADE_TABLE.size }, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
+		// (only for the game's TAA, FSR specialised: its disocclusion test, fsr3/Specialised.ts)
+		const surfaceDepthPrev = FSR3_SPECIALISED ? g.color( 'surfaceDepthPrev', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType }, true ) : null;
+		// the rain veil's reactive weight per pixel, for FSR, written by the composite (persistent:
+		// zero until it is written, so FSR's binding never changes)
+		const veilReactive = FSR3 ? g.color( 'veilReactive', { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType }, true ) : null;
 		// the composite and the sharp image (half float, as three's rtt() made them)
 		const hdr = O.compositeOnce ? g.color( 'hdr', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
-		// (under fsr3 the sharp image and the display pass run on FSR's output, at the canvas's size)
-		const sharp = g.color( 'sharp', { size: FSR3 ? CANVAS : RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
-		// (linear light under the temporal resolve: no per-tap decode in the resolve, half the bytes)
-		const LINEAR_DISPLAY = RESOLVE && ( temporal ?? QUALITY.high.taa ).linear;
-		// (under fsr3 at the canvas's size in half float: display values, which the copy to the canvas
-		// rounds to 8 bits; a float target there would take twice the memory)
-		const display = g.color( 'display', { size: FSR3 ? CANVAS : RENDER, format: THREE.RGBAFormat, type: LINEAR_DISPLAY || FSR3 ? THREE.HalfFloatType : THREE.FloatType } );
-		// the upscale's EASU image (the canvas's size) and the canvas (the resolve has its own)
-		const easu = O.fsrPort && ! RESOLVE && ! FSR3 ? g.color( 'FSR.easu', { size: { of: 'canvas' }, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
+		// (under the temporal modes the sharp image and the display pass run on the resolve's image,
+		// at the canvas's size)
+		const sharp = g.color( 'sharp', { size: TEMPORAL ? CANVAS : RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
+		// (under the temporal modes at the canvas's size in half float: display values, which the copy
+		// to the canvas rounds to 8 bits; a float target there would take twice the memory)
+		const display = g.color( 'display', { size: TEMPORAL ? CANVAS : RENDER, format: THREE.RGBAFormat, type: TEMPORAL ? THREE.HalfFloatType : THREE.FloatType } );
+		// the upscale's EASU image (the canvas's size) and the canvas
+		const easu = O.fsrPort && ! TEMPORAL ? g.color( 'FSR.easu', { size: { of: 'canvas' }, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
 		const canvas = g.import( 'canvas', null, { of: 'canvas' } );
 		// The meadow's screen-space shadows (MeadowShadows.ts): the colour the vegetation's depth pass
 		// draws beside the scene's depth (three's targets carry one; never read: with an alpha channel,
@@ -647,7 +590,7 @@ export class Pipeline {
 		const gtaoRaw = GTAO ? g.color( 'gtaoRaw', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
 		const gtaoBlur = GTAO ? g.color( 'gtaoBlur', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
 		const gtao = GTAO ? g.color( 'gtao', { size: half, format: THREE.RGFormat, type: THREE.HalfFloatType, filter: 'nearest' } ) : null;
-		this.resources = { meadowCoverage, meadowDepth, meadowShadows: meadowShadowMap, gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao, sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight, exposureState, exposureStatePrev, surfaceDepthPrev, veilReactive, rainAir, rainOverlay, rainLayer, rainInput, rainBehind, rainGrade, hdr, sharp, display, easu, canvas };
+		this.resources = { meadowCoverage, meadowDepth, meadowShadows: meadowShadowMap, gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao, sceneColor, sceneDepth, linearDepth, opaqueColor, surfaceDepth, velocity, meterLight, exposureState, exposureStatePrev, surfaceDepthPrev, veilReactive, hdr, sharp, display, easu, canvas };
 		// the targets the frame draws into, made now (the probes, the warm-ups and the water's
 		// textures need them before the first frame)
 		g.renderTarget( velocity ? [ sceneColor, velocity, meterLight ] : [ sceneColor, meterLight ], sceneDepth );
@@ -677,7 +620,7 @@ export class Pipeline {
 		};
 		// the sizes the passes read, the graph's shared extent uniforms (set with the targets' own
 		// sizes): the render's and the canvas's
-		const renderSize = g.extent( RENDER ), canvasSize = g.extent( CANVAS );
+		const renderSize = g.extent( RENDER );
 		const u = this.u;
 		// the frame's exposure of what hdr holds: 2^EV from the exposure state the meter writes
 		// (Metering.ts) over the pre-exposure 2^P hdr already carries (PreExposure.ts), read by every
@@ -769,7 +712,7 @@ export class Pipeline {
 		} )();
 		this.surfaceQuad = new THREE.QuadMesh( surfaceMat );
 
-		buildDisplay( this, { temporal, renderSize, canvasSize, exposureRead, exposure, linearDisplay: LINEAR_DISPLAY, dev: DEV } );
+		buildDisplay( this, { temporal, renderSize, exposureRead, exposure, dev: DEV } );
 		declarePasses( this );
 		if ( TEMPORAL ) {
 
@@ -778,7 +721,7 @@ export class Pipeline {
 			// the frame was drawn with, set once the jitter is on (Jitter.ts): the composite's own, the
 			// haze's rays (its composite: the froxel grid itself stays unjittered) and the shafts' (only
 			// the sun's position on screen stays unjittered, from `update`).
-			jitter.mode = FSR3 ? 'fsr3' : 'taa';
+			jitter.mode = FSR3 ? 'fsr3' : 'gt';
 			g.hooks.jitterBegin = ( f ) => {
 
 				jitter.begin( f.camera );
@@ -821,8 +764,6 @@ export class Pipeline {
 	/** The scene's render size, and the canvas's when it is larger (the frame is then upscaled). */
 	setSize( w: number, h: number, outputWidth = w, outputHeight = h ): void {
 
-		// (a history whose size changes is carried over to the next resolve, before the graph resizes it)
-		this.temporal?.beforeResize( { render: { width: w, height: h }, canvas: { width: outputWidth, height: outputHeight } } );
 		this.width = w; this.height = h;
 		this.outputWidth = Math.max( outputWidth, w ); this.outputHeight = Math.max( outputHeight, h );
 		// every target by its size class (the bloom's levels, the fixed constants', the upscale's at
@@ -868,41 +809,20 @@ export class Pipeline {
 
 	}
 
-	// whether the rain's layer shows this frame (AfterResolve.ts): while it rains (the veil) or the
-	// after pass draws (its pass then runs, unless the rest holds it)
-	layerRuns( f: PipelineFrame ): boolean {
+	/** What resolves the frame against its history and owns its rest: FSR 3 or the ground truth
+	 * (null under msaa and off). */
+	get resolver(): Fsr3Upscaler | GroundTruth | null {
 
-		return f.afterScene !== undefined || ( this.rain?.uniforms.rain.value ?? 0 ) > 0.001;
-
-	}
-
-	// Whether the rain's after pass and layer pass keep what the frame that completed the rest drew
-	// (TemporalAA.ts `holding`): both draw over this frame's jittered surface depth and grade input,
-	// at its jitter, and once the rest has converged the jitter runs on through the running sequence
-	// (Jitter.ts), whose place depends on the frames rendered since the page loaded. Drawn again,
-	// a paused frame's rain then depended on how it was reached (and only the rain did: the resolved
-	// image is the rest's). The frame that completes the rest draws at the rest sequence's last
-	// jitter, and nothing it draws from changes while the rest holds (the rest's key), so its
-	// overlay and layer stand for every frame after it; the canvas pass reads them as they are.
-	afterHeld(): boolean {
-
-		return this.temporal?.holding === true;
-
-	}
-
-	/** What resolves the frame against its history and owns its rest: the temporal resolve, or FSR 3
-	 * (null under msaa, off, and `taaResolve=off`). */
-	get resolver(): TemporalAA | Fsr3Upscaler | null {
-
-		return this.temporal ?? this.fsr3;
+		return this.fsr3 ?? this.groundTruth;
 
 	}
 
 	/** Whether the frame is rendered below the canvas's resolution and upscaled by the output passes
-	 * (never under fsr3, whose output already has the canvas's size). */
+	 * (never under the temporal modes: FSR's output already has the canvas's size, and the ground
+	 * truth renders at it). */
 	get upscaling(): boolean {
 
-		return ! FSR3 && ( this.outputWidth !== this.width || this.outputHeight !== this.height );
+		return ! TEMPORAL && ( this.outputWidth !== this.width || this.outputHeight !== this.height );
 
 	}
 
@@ -930,18 +850,11 @@ export class Pipeline {
 
 			// this frame's rest (which picks the rest's jitter), jitter and motion, from the camera as
 			// it is (unjittered)
-			this.temporal?.beginFrame( camera, this.width, this.height, this.outputWidth, this.outputHeight, frame.time, frame.temporal );
-			this.fsr3?.beginFrame( camera, this.width, this.height, this.outputWidth, this.outputHeight, frame.time, frame.temporal );
+			this.resolver?.beginFrame( camera, this.width, this.height, this.outputWidth, this.outputHeight, frame.time, frame.temporal );
 			jitter.prepare( camera, this.width, this.height, this.outputWidth / this.width, this.outputWidth );
 			beginMotionFrame( camera );
 			// (FSR's plan after the cuts, from this frame's jitter)
 			this.fsr3?.prepareFrame( camera as THREE.PerspectiveCamera, this.width, this.height, this.outputWidth, this.outputHeight );
-			if ( this.temporal ) {
-
-				// (after a cut or a resize the previous frame's nearest surface is gone)
-				this.temporal.setPreviousDepthValid( this.graph.historyValid( this.resources.surfaceDepthPrev! ) );
-
-			}
 
 		}
 		if ( frame.settle ) this.settled.observe( camera, this.width, this.height, this.outputWidth, this.outputHeight, frame.time, frame.settle, this.resolver?.rest ?? null );
@@ -955,8 +868,6 @@ export class Pipeline {
 		this.air.update( camera, projection, this.width, this.height, this.outputWidth, this.outputHeight, haze );
 		this.shafts.update( camera as THREE.PerspectiveCamera, this.air.seaLevelExtinction, this.air.transmittance( camera.position.y, this.shafts.flareDirection ), projection );
 		this.updateDisplay( frame );
-		this.u.afterOn.value = frame.afterScene !== undefined ? 1 : 0;
-		this.u.layerOn.value = this.layerRuns( frame ) ? 1 : 0;
 		this.graph.execute( frame );
 		// The exposure this frame ended with, read back for the next pre-exposure (PreExposure.ts),
 		// and in debug builds whether it has reached its target, for the settled signal. (The copy is

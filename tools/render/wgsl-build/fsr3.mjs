@@ -2,7 +2,7 @@
 // from the page's own Fsr3Upscaler (its resources, inputs, flags and clear jobs), in the order a
 // frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
 // after their pyramids. Beside what a frame dispatches it builds the generator (on as if
-// `fsr3.autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
+// `autoReactive` were), ACCUMULATE without sharpening, the shading-change pyramid's tail
 // and the debug view. The Lanczos LUT permutation is left out: the page never builds it. The
 // settings are the page's tier's, `tier.` options included (`--q`).
 //
@@ -19,6 +19,7 @@ import * as H from '../../../packages/render/post/fsr3/Host.ts';
 import * as R from '../../../packages/render/post/fsr3/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { loadTier, qualityProfile } from '../../../packages/render/Quality.ts';
+import { FSR3_SPECIALISED } from '../../../packages/render/post/Antialiasing.ts';
 
 // a graph resource as Pipeline.ts declares it
 function input( name, format, type ) {
@@ -47,11 +48,10 @@ export default function ( { renderer } ) {
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
-	// (the page's tier with its `tier.` options: `--q "tier.taa.fsr3.specialised=true"` builds the
-	// specialised kernels, Specialised.ts)
-	const taa = qualityProfile( loadTier() ).taa;
-	const settings = { ...taa, fsr3: { ...taa.fsr3, autoReactive: true } };
-	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure, debugView: true } );
+	// (the page's tier with its `tier.` options; `--q aa=taa` builds the specialised kernels, the
+	// game's TAA, Specialised.ts, and `--q aa=fsr3` the stock ones)
+	const settings = { ...qualityProfile( loadTier() ).taa, autoReactive: true };
+	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, specialised: FSR3_SPECIALISED, exposure, debugView: true } );
 
 	// (the upscaler's private kernels, generator and clear jobs)
 	const k = fsr.kernels;

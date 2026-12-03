@@ -98,8 +98,7 @@ type V3 = THREE.Node<'vec3'>;
 //   a new P by the ratio).
 // - The writers: the scene passes' MRTs (Motion.ts `sceneMRT`, `overlayMRT`), a fragmentNode's
 //   `outputStruct` and a lit material's `meterOutput` (Motion.ts), the composite and what the post
-//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the rain overlay after
-//   the resolve (AfterResolve.ts `afterMRT`), the clouds' view kernels (Clouds.ts: its traces,
+//   chain adds in hdr's units (the sun's flare, the rain veil: Pipeline.ts), the clouds' view kernels (Clouds.ts: its traces,
 //   range boxes and history, whose history follows a new P by the ratio), the haze's light kernel
 //   (VolumetricHaze.ts). Each also holds its value at or below half float's largest (`preExposed`),
 //   so the sun's disc stays finite.
