@@ -37,9 +37,9 @@ import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 /** The world's sizes: the flat land's area (m^2), the land the coast's band leaves level
  * (Playability.ts draws the land until its flat land is this). */
 export const WORLD_SIZES = {
-	small: { flat: 2300 },
-	medium: { flat: 4100 },
-	large: { flat: 6700 },
+	small: { flat: 3000 },
+	medium: { flat: 5000 },
+	large: { flat: 8000 },
 } as const;
 export type WorldSize = keyof typeof WORLD_SIZES;
 export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'string' && Object.hasOwn( WORLD_SIZES, s );
