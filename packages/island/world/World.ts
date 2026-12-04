@@ -55,6 +55,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	group.name = 'world';
 	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, swash } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
+	const reefMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false, reef: true } );
 	const island = new THREE.Group();
 	island.name = 'island';
 	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat ) );
@@ -72,7 +73,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	const reefGeo = meshGeometry( data.reef );
 	reefGeo.computeBoundingSphere();
 	reefGeo.computeBoundingBox();
-	const reef = new THREE.Mesh( reefGeo, rockMat );
+	const reef = new THREE.Mesh( reefGeo, reefMat );
 	reef.name = 'reef';
 	reef.receiveShadow = true;
 	group.add( reef );

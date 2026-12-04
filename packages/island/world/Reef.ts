@@ -67,7 +67,14 @@ const NONE = { coast: [ 3.5, 7 ], deep: [ 8.5, 10 ], edge: [ - 3, 3 ] } as const
 const LIMIT = 8;
 // The solid: how much a body's outline widens for each metre down its side (its sides lean out
 // to the foot, steeply), how far under the bed its foot lies (m), and the sides' own relief (m).
-const SOLID = { lean: 0.3, foot: 0.5, relief: 0.12 } as const;
+const SOLID = { lean: 0.3, foot: 0.5, relief: 0.28 } as const;
+// How far in from a body's outline its rim reaches (m): where most grows on it (the material's
+// thick turf, the corals).
+const RIM = 1.6;
+// The pools of sand in a body's top: their noise's size (m) and the window of it they fill, how deep
+// they sink (m, and at most this share of the body's height), and how far inside the outline they
+// begin and are whole (m), so a pool keeps a rim of rock.
+const POOL = { size: 6.5, window: [ 0.62, 0.7 ], depth: 0.35, share: 0.5, rim: [ 1, 2.2 ] } as const;
 /** The heights (m) every body lies between: under the deepest bed that carries one, and over the
  * highest top. */
 export const REEF_BOTTOM = - ( NONE.deep[ 1 ] + SOLID.foot + 0.5 ), REEF_TOP = - 0.5;
@@ -84,8 +91,10 @@ export interface ReefSample {
 	share: number; // 0 .. 1 how much reef the place has
 	deep: number; // 0 the reef's shallow end (the reef flat) .. 1 its deep end (the knolls)
 	facing: number; // 0 .. 1 how much the coast near by faces the swell
+	pool: number; // 0 .. 1 a pool of sand in the body's top
+	rim: number; // 1 at a body's outline .. 0 from `RIM` m inside it
 }
-export const reefSample = (): ReefSample => ( { inside: - LIMIT, top: 0, rise: 0, share: 0, deep: 0, facing: 0 } );
+export const reefSample = (): ReefSample => ( { inside: - LIMIT, top: 0, rise: 0, share: 0, deep: 0, facing: 0, pool: 0, rim: 0 } );
 /** The least `inside` reads (m): far from every body. */
 export const REEF_LIMIT = LIMIT;
 
@@ -94,7 +103,7 @@ export const REEF_LIMIT = LIMIT;
 export function reefAt( g: TerrainGrids, t: TerrainSample, d: number, x: number, z: number, out: ReefSample ): ReefSample {
 
 	const depth = - t.height, { ox, oz } = g.draw, R = g.R;
-	out.inside = - LIMIT; out.top = t.height; out.rise = 0; out.share = 0; out.deep = 0; out.facing = 0;
+	out.inside = - LIMIT; out.top = t.height; out.rise = 0; out.share = 0; out.deep = 0; out.facing = 0; out.pool = 0; out.rim = 0;
 	if ( d < NONE.coast[ 0 ] || depth < TOP.crest[ 0 ] + TOP.least[ 0 ] || depth > NONE.deep[ 1 ] || t.edge > NONE.edge[ 1 ] ) return out;
 
 	// ---- the top: the reef flat's level, or the most a body stands over the bed
@@ -137,9 +146,12 @@ export function reefAt( g: TerrainGrids, t: TerrainSample, d: number, x: number,
 	inside -= LIMIT * none;
 	out.inside = Math.min( LIMIT, Math.max( - LIMIT, inside ) );
 
-	// ---- the top: level but for its relief, rounded off over the shoulder at the outline
+	// ---- the top: level but for its relief and its pools, rounded off over the shoulder at the outline
 	const shoulder = 1 - smoothstep( 0, TOP.shoulderRun, inside );
-	out.rise = rise - TOP.shoulder * shoulder * shoulder + TOP.relief * fbm2( x / 2.1 + ox + 0.8, z / 2.1 + oz + 5.6, 2 );
+	const pool = inside > POOL.rim[ 0 ] ? smoothstep( POOL.rim[ 0 ], POOL.rim[ 1 ], inside ) * smoothstep( POOL.window[ 0 ], POOL.window[ 1 ], slow( x / POOL.size + ox - 2.2, z / POOL.size + oz + 11.3 ) ) : 0;
+	out.pool = pool;
+	out.rim = 1 - smoothstep( 0, RIM, inside );
+	out.rise = rise - TOP.shoulder * shoulder * shoulder + TOP.relief * fbm2( x / 2.1 + ox + 0.8, z / 2.1 + oz + 5.6, 2 ) - Math.min( POOL.depth, POOL.share * rise ) * pool;
 	out.top = t.height + out.rise;
 	return out;
 
@@ -150,7 +162,8 @@ export function reefAt( g: TerrainGrids, t: TerrainSample, d: number, x: number,
  * inside its outline (which widens going down: the sides lean out to the foot) and above its foot,
  * a little under the bed, so every body is closed and stands in the sand. Every value is a function
  * of the point (the terrain's rasters and the footprint's distance), so the chunks mesh it alike
- * (Chunks.ts). `tint` is a slow variation of the rock's tone.
+ * (Chunks.ts). `tint` tells the material the top's parts: 0.5 the plain top, up to 1 at the rim, down
+ * to 0 in a pool of sand.
  */
 export function makeReefSDF( fp: Footprint ): SDF {
 
@@ -170,11 +183,16 @@ export function makeReefSDF( fp: Footprint ): SDF {
 		if ( y > REEF_TOP ) return y - REEF_TOP + 0.25;
 		column( x, z );
 		const under = r.top - y;
-		const side = r.inside + SOLID.lean * Math.max( 0, under ) + SOLID.relief * noise3( x * 0.9, y * 1.7, z * 0.9 );
+		const side = r.inside + SOLID.lean * Math.max( 0, under ) + SOLID.relief * noise3( x * 0.45, y * 0.9, z * 0.45 );
 		return Math.max( - under, - side, t.height - SOLID.foot - y );
 
 	};
-	sdf.tint = ( x, y, z ) => Math.min( 1, Math.max( 0, 0.5 + 0.9 * noise3( x * 0.11 + 3.3, y * 0.3, z * 0.11 - 7.1 ) ) );
+	sdf.tint = ( x, _y, z ) => {
+
+		column( x, z );
+		return r.pool > 0 ? 0.5 - 0.5 * r.pool : 0.5 + 0.5 * r.rim;
+
+	};
 	return sdf;
 
 }

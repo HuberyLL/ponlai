@@ -27,6 +27,9 @@ const SAND_SPREAD = [ 0.785, 1.215 ] as const;
 // patches paler, the thick turf darker).
 const FOOT_ROCK = [ 0.17, 0.15, 0.1 ] as const;
 const MOTTLE = [ 0.72, 1.28 ] as const;
+/** The rock under its turf of algae (FOOT_ROCK), its tone mottled by `grain` (0 .. 1): the island's
+ * rock at a rocky coast's foot, and a reef body's top (TerrainMaterial.ts). */
+export const turfedRock = ( grain: F ): V3 => vec3( ...FOOT_ROCK ).mul( mix( float( MOTTLE[ 0 ] ), float( MOTTLE[ 1 ] ), smoothstep( 0.2, 0.8, grain ) ) );
 /** The floor's sand (under the water; see `seabedAlbedo`): `silt` 1 for the clean sand, 0.63 for the
  * basin's silted sand. The beaches' sand is the same sand (BeachSand.ts). */
 export function floorSand( broad: F, detail: V3, silt: F ): V3 {
@@ -79,7 +82,7 @@ export function seabedAlbedo( bed: V2, ground: V2, reef: V2, broad: F, detail: V
 	// of it the island's rock, its tone mottled (FOOT_ROCK); the ground among a group of stones is
 	// the sand
 	const rocky = hard.mul( smoothstep( 0.25, 0.75, ground.y ) );
-	const rock = vec3( ...FOOT_ROCK ).mul( mix( float( MOTTLE[ 0 ] ), float( MOTTLE[ 1 ] ), smoothstep( 0.2, 0.8, detail.y.mul( 0.6 ).add( broad.mul( 0.4 ) ) ) ) );
+	const rock = turfedRock( detail.y.mul( 0.6 ).add( broad.mul( 0.4 ) ) );
 	// (a reef's sand gathers on the sand round it, not on the rock it stands on)
 	const albedo = mix( mix( sand, rock, rocky ), reefSand, skirt.mul( float( 1 ).sub( rocky ) ) );
 	return { albedo, coarse: skirt.max( rocky.mul( 0.7 ) ) };
