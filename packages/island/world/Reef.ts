@@ -71,10 +71,11 @@ const SOLID = { lean: 0.3, foot: 0.5, relief: 0.28 } as const;
 // How far in from a body's outline its rim reaches (m): where most grows on it (the material's
 // thick turf, the corals).
 const RIM = 1.6;
-// The pools of sand in a body's top: their noise's size (m) and the window of it they fill, how deep
-// they sink (m, and at most this share of the body's height), and how far inside the outline they
-// begin and are whole (m), so a pool keeps a rim of rock.
-const POOL = { size: 6.5, window: [ 0.62, 0.7 ], depth: 0.35, share: 0.5, rim: [ 1, 2.2 ] } as const;
+// The pools of sand in a body's top: their noise's size (m, on the warped plane, so a pool's outline
+// bends as the bodies' do) and the window of it they fill, how deep they sink (m, and at most this
+// share of the body's height), and how far inside the outline they begin and are whole (m), so a
+// pool keeps a rim of rock.
+const POOL = { size: 6.5, window: [ 0.57, 0.73 ], depth: 0.35, share: 0.5, rim: [ 1, 2.2 ] } as const;
 /** The heights (m) every body lies between: under the deepest bed that carries one, and over the
  * highest top. */
 export const REEF_BOTTOM = - ( NONE.deep[ 1 ] + SOLID.foot + 0.5 ), REEF_TOP = - 0.5;
@@ -148,7 +149,7 @@ export function reefAt( g: TerrainGrids, t: TerrainSample, d: number, x: number,
 
 	// ---- the top: level but for its relief and its pools, rounded off over the shoulder at the outline
 	const shoulder = 1 - smoothstep( 0, TOP.shoulderRun, inside );
-	const pool = inside > POOL.rim[ 0 ] ? smoothstep( POOL.rim[ 0 ], POOL.rim[ 1 ], inside ) * smoothstep( POOL.window[ 0 ], POOL.window[ 1 ], slow( x / POOL.size + ox - 2.2, z / POOL.size + oz + 11.3 ) ) : 0;
+	const pool = inside > POOL.rim[ 0 ] ? smoothstep( POOL.rim[ 0 ], POOL.rim[ 1 ], inside ) * smoothstep( POOL.window[ 0 ], POOL.window[ 1 ], slow( wx / POOL.size + ox - 2.2, wz / POOL.size + oz + 11.3 ) ) : 0;
 	out.pool = pool;
 	out.rim = 1 - smoothstep( 0, RIM, inside );
 	out.rise = rise - TOP.shoulder * shoulder * shoulder + TOP.relief * fbm2( x / 2.1 + ox + 0.8, z / 2.1 + oz + 5.6, 2 ) - Math.min( POOL.depth, POOL.share * rise ) * pool;
