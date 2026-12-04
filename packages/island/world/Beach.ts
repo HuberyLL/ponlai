@@ -16,8 +16,9 @@
 // - An island with a sand tail (IslandShape.ts, the teardrop) has its beach round the tail's end,
 //   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand.
 // - The beach's share rises from nothing at the stretch's ends to a whole beach over `taper` of its
-//   length, so the sand narrows to a point at each end (Terrain.ts). Beside it the coast is sea
-//   cliff (its flanks, the headlands, the coast that faces the swell), and a bank round the back.
+//   length, so the sand narrows to a point at each end (Terrain.ts). The rest of the coast is sea
+//   cliff: the land meets the sea as sand or as the cliff's stone, never as turf sloping into the
+//   water.
 //
 // The shares are known on the waterline alone; Terrain.ts spreads them over the land and the sea.
 // Exact arithmetic only (+ - * /, square roots, floor), so every engine places the same beach.
@@ -25,7 +26,7 @@
 import { smoothstep } from '../../render/data.ts';
 
 /** The coast along the waterline: a point every metre of its length (`x`, `z`), the beach's share
- * and the sea cliff's there (0 .. 1 each; the rest is bank), and what placed the beach: its
+ * and the sea cliff's there (0 .. 1 each), and what placed the beach: its
  * direction (a unit vector), how much of a bay the island has (0 .. 1), where along the line the
  * beach starts and how long it is (points; none on an island without a beach). */
 export interface BeachCoast {
@@ -40,10 +41,9 @@ export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 // read from. The curvatures (times the radius) over which a coast is a bay and a headland. The mean
 // concavity (a vector's length) over which an island has a bay. The score's terms: a bay's coast
 // counts toward the beach, a headland against it. The taper's share of the beach's length and its
-// least (m). The flanks' share of the waterline. The facing of the swell over which a coast is
-// cliff. The share of the drawn length a beach in the lee takes, and how much of a bay an island
-// has from which it always has a beach.
-const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, flank: 0.18, exposed: [ 0.35, 0.8 ], sand: 0.15, lee: 0.6, bayed: 0.5 } as const;
+// least (m). The share of the drawn length a beach in the lee takes, and how much of a bay an
+// island has from which it always has a beach.
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6, bayed: 0.5 } as const;
 /** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
  * the sea below it). */
 export const SAND_SHARE = SHAPE.sand;
@@ -190,11 +190,10 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 		if ( ml > 1e-6 ) { coast.dx = mx / ml; coast.dz = mz / ml; } else { coast.dx = bx / bl; coast.dz = bz / bl; }
 
 	}
-	const exposed = ( k: number ) => smoothstep( S.exposed[ 0 ], S.exposed[ 1 ], nx[ k ] * swell[ 0 ] + nz[ k ] * swell[ 1 ] );
-	// no beach: cliffs on the headlands and where the coast faces the swell, a bank round the rest
+	// no beach: the whole coast is sea cliff
 	if ( bare && coast.bay < S.bayed ) {
 
-		for ( let k = 0; k < n; k ++ ) coast.cliff[ k ] = Math.max( convex[ k ], exposed( k ) );
+		coast.cliff.fill( 1 );
 		coast.length = 0;
 		return coast;
 
@@ -227,9 +226,8 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 
 	}
 	coast.start = start; coast.length = length;
-	// the shares: the beach tapers in from its ends; cliffs flank it, stand on the headlands and
-	// face the swell
-	const taper = Math.max( S.taperLeast, S.taper * length ), flank = Math.min( S.flank * n, ( n - length ) / 2 );
+	// the shares: the beach tapers in from its ends, and the rest of the coast is sea cliff
+	const taper = Math.max( S.taperLeast, S.taper * length );
 	for ( let k = 0; k < n; k ++ ) {
 
 		const along = ( k - start + n ) % n;
@@ -240,12 +238,7 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 			// waterline, where the sand would lie behind it)
 			coast.cliff[ k ] = 1 - smoothstep( 0, S.sand, coast.beach[ k ] );
 
-		} else {
-
-			const off = Math.min( along - length + 1, n - along );
-			coast.cliff[ k ] = Math.max( 1 - smoothstep( 0.3 * flank, flank, off ), convex[ k ], exposed( k ) );
-
-		}
+		} else coast.cliff[ k ] = 1;
 
 	}
 	return coast;

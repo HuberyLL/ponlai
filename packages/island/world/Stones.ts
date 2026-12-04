@@ -14,7 +14,7 @@
 //      debris patches on the shelf, a large main fragment, a few medium ones and gravel, up to three
 //      times as likely off a fall;
 //      (A and B lie off the sea cliffs alone, by the cliff's share of the coast, WorldShapes.ts
-//      `cliffAt`: a grass bank has no wall to shed them, and a beach's shallows hold none)
+//      `cliffAt`: a beach has no wall to shed them)
 //   C  the shallows' groups (12 m cells, from 7 m out): a main stone, a few medium ones and gravel,
 //      where the terrain has a group of stones (Terrain.ts `rocks`): more off the rock coast, none
 //      in a beach's surf, none below the shallows;
@@ -464,8 +464,8 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 	// How much the wall sheds above a point at its foot: under its recent scars, and along the
-	// stretches where the coast sheds blocks (cliffEvents), where the coast is a cliff (a grass
-	// bank has no wall to shed them).
+	// stretches where the coast sheds blocks (cliffEvents), where the coast is a cliff (a
+	// beach has no wall to shed them).
 	const shed = ( x: number, z: number ) => cliffAt( fp, x, z ) * Math.max( island.shed?.( x, z ) ?? 0,
 		smoothstep( 0.45, 0.85, cliffEvents( x, z ) ) * 0.9 );
 	// Whether a point lies within its group's reach of the group's cell. Every stone a group tries,
@@ -814,7 +814,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 			if ( cls === B ) {
 
 				// (debris patches lie off a cliff, mostly off the wall's falls: cliffEvents at the
-				// coast point inside the patch's point; a grass bank sheds none)
+				// coast point inside the patch's point; a beach sheds none)
 				const [ nx, nz ] = normal( x, z );
 				ok = d >= 1.6 && d < 6.5 && u < P_NEAR * cliffAt( fp, x, z ) * ( 1 + 2 * cliffEvents( x - nx * d, z - nz * d ) );
 

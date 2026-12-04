@@ -83,23 +83,23 @@ const COAST_STEP = 0.25;
 
 // Stones per 100 m of coast by class (the cobbles with their blocks) on the medium lands of seeds
 // 1 - 12 (3946 m of coast), the placement's own counts. Only the sea cliffs shed the fallen blocks
-// and the near patches: a beach and a grass bank hold none. The fallen blocks heap below the wall's fresh
+// and the near patches: a beach holds none. The fallen blocks heap below the wall's fresh
 // scars and the stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts,
 // Cliff.ts cliffEvents); an even scatter round the coast, which these replaced, read as stones
 // sprinkled round the whole coast.
 const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
 // the seeds whose lands the density is counted on
 const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
-const TODAY = [ 29.0, 30.7, 39.5, 3.2 ];
+const TODAY = [ 41.6, 48.7, 39.5, 3.2 ];
 
 // Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
 // coast, and stones over 1.7 m within 8 m (the largest blocks and the patches' main fragments).
 const SIZES = [
-	{ label: 'fallen blocks', today: 10.5, test: ( r, c ) => c === 0 && r.s >= 0.6 },
-	{ label: 'stones of 0.6 m or more within 2.5 m', today: 6.6, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
-	{ label: 'stones of 0.6 m or more within 8 m', today: 15.9, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
-	{ label: 'stones over 1.7 m within 8 m', today: 1.2, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
+	{ label: 'fallen blocks', today: 14.9, test: ( r, c ) => c === 0 && r.s >= 0.6 },
+	{ label: 'stones of 0.6 m or more within 2.5 m', today: 9.4, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
+	{ label: 'stones of 0.6 m or more within 8 m', today: 23.7, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
+	{ label: 'stones over 1.7 m within 8 m', today: 2.1, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
 ];
 
 // The chunk's stones as `buildChunk` places them (its window's footprint, the island solid over the

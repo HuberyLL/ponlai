@@ -61,9 +61,9 @@ Contents:
   its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
   where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
   coast that faces the swell.
-- The rock coast is sea cliff beside the beach, on the headlands and where the coast faces the
-  swell, and grass bank round the back. Cliff and bank are one profile whose steepness changes along
-  the coast, so they grade into each other without a border.
+- The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
+  coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
+  into deep water read as a kerb round the island.
 - A beach is a face of sand that rises through the waterline to a near-level berm, with the land's
   rock rising out of the sand behind it in a slope the islanders walk. It narrows to nothing toward
   each end, where the rock comes back to the waterline.
@@ -73,11 +73,10 @@ Contents:
   where the waves run up ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and
   under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
   the berm is bare.
-- A grass bank: the plateau rolls down to the water over a few metres under its turf, and the grass
-  grows on the slope down nearly to the water, with no bare stretch along it. At the foot, wet dark
-  earth meets the water, its top rising and falling along the bank.
-- The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along a
-  bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
+- Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
+  with no bare stretch along it.
+- The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along
+  its bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
   rock into rock.
 - A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. The
   rock coast stands in deeper water than the beach does, and the blocks a cliff has shed lie at its
@@ -104,8 +103,8 @@ checks' values: `packages/island/world/Playability.ts`.
   - The bed deepens without a break from the shore to the deep floor: no platform, no step and no
     drop-off, so the water's colour runs from pale to deep blue without a line.
   - Off a beach the bed is gentle, about a metre deep 10 m out, so the surf breaks on it, and the
-    shallows reach about the island's radius out or more. Off the rock coast a cliff and a bank
-    stand in about 3 m of water and the shallows are a half to four fifths of the radius wide. The
+    shallows reach about the island's radius out or more. Off the rock coast a cliff
+    stands in about 3 m of water and the shallows are a half to four fifths of the radius wide. The
     width varies along the coast, so the shallows' edge is no copy of the coastline.
   - Past the shallows the bed steepens and runs down to the deep floor at 40 to 55 m, whose depth
     varies from place to place, so no ring of one depth runs round the island.

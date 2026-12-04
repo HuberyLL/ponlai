@@ -19,14 +19,14 @@
 // How each layer is drawn:
 // - The coast is one profile whose parameters change along it, never kinds with borders. The rock
 //   rises from the sea's level to the plateau as a parabola that starts `start` m inland and takes
-//   `run` m: a sea cliff has a short run from the waterline, a bank a longer one, and behind the
-//   beach the start recedes, which leaves room for the sand. The parameters are the beach's share
+//   `run` m: a sea cliff has a short run from the waterline, a longer one where it gives way
+//   to the beach (a bank), and behind the beach the start recedes, which leaves room for the sand. The parameters are the beach's share
 //   and the cliff's (Beach.ts), so a beach narrows to nothing toward its ends as the rock's start
 //   comes back to the waterline.
 // - The sand has one profile everywhere: a face at FACE's slope through the waterline, up to the
 //   berm on land and down to the shore's depth under the sea. Off a rock coast it lies lower
 //   (COAST.sink), so the waterline there is rock, and the shallows start deeper still
-//   (COAST.plunge): a cliff and a bank stand in deep water, a beach in shallows.
+//   (COAST.plunge): a cliff stands in deep water, a beach in shallows.
 // - Under the sea the floor is one profile of a smooth seaward coordinate, with no terrace and no
 //   step: from the shore's depth it deepens to SHALLOWS.visible across the shallows' width, gently
 //   by the shore and faster outward, and past that it falls on to the deep floor. The width is
@@ -55,7 +55,7 @@ const CELL = 2, N = 2 * TERRAIN_HALF / CELL + 1;
 // beach, and how far inland it starts behind a whole beach (less when the beach runs all the way
 // round). The sand: its face's slope, the berm's height and its rise inland, and how far the sand
 // lies under the sea's level off a rock coast, and how much deeper the whole floor lies off one.
-// A cliff's and a bank's foot stand in deep water, where the blocks a cliff sheds come to rest
+// A cliff's foot stands in deep water, where the blocks a cliff sheds come to rest
 // (Stones.ts). The floor there lies well under the shallows' ceiling (Heights.ts): a floor that
 // stays near the ceiling's level cuts the island's solid into slivers along it.
 // The slope behind the beach is one people walk (WorldShapes.ts `walkableAt`): where it comes out
