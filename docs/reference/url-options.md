@@ -46,7 +46,7 @@ Contents:
 - `seed` sets the world's seed: a whole number, or any other text, which is hashed to one
   (`packages/island/world/WorldSeed.ts` `seedOf`: white space at both ends trimmed, full-width
   forms read as ASCII, at most 64 characters). `size` sets the island's size: `small`, `medium` or
-  `large`, 2,300, 4,100 or 6,700 m² of flat land. With neither, the page shows the saved game's
+  `large`, 3,000, 5,000 or 8,000 m² of flat land. With neither, the page shows the saved game's
   world when it resumes one, else seed 1 and medium (`app/WorldBoot.ts`); a blank seed is 1. The
   create page names a new world the same way: it reloads the page with `seed`, `size` and `new`
   for that load alone, and the page drops them from its address as it opens (`app/Opening.ts`). An
@@ -825,7 +825,7 @@ the two equal).
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
 | `cameraInput` | `on`, `off`, named bare | on | island | `off`: the hand does not move the island camera; named bare, as `on` |
 | `seed` | text | 1 | island | the world's seed: a whole number, or any text (hashed) |
-| `size` | `small`, `medium`, `large` | medium | island | the island's size: 2,300, 4,100 or 6,700 m² of flat land |
+| `size` | `small`, `medium`, `large` | medium | island | the island's size: 3,000, 5,000 or 8,000 m² of flat land |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
 | `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |

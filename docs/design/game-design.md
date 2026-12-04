@@ -94,7 +94,7 @@ walk the long way every day.
 ## The island
 
 - **Generated once**: the island is generated whole when a world begins, from its seed and its
-  size (small, medium or large: 2,300, 4,100 or 6,700 m² of flat land), and its land never
+  size (small, medium or large: 3,000, 5,000 or 8,000 m² of flat land), and its land never
   changes in play. The player names a world on the create page: its size, and a seed, a number or
   any text, left empty for a random one; the pause menu shows the seed so it can be shared. The
   save records the world's name and the generator's version, not the world: loading generates the
