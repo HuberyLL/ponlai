@@ -16,6 +16,7 @@ import { floorSand, seabedAlbedo, turfedRock } from './SeabedLook.ts';
 import { beachSand, type Swash } from './BeachSand.ts';
 import { BANK_LIP } from '../world/WorldShapes.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
+import { MEADOW_COVER } from '../world/Seabed.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
 
@@ -150,7 +151,8 @@ const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
 // shallows' rock and the floor's tiles' are one tone.
 const FOOT_AIR = 0.55, FOOT_DEEP = 0.6;
 
-// canopy: direct light left under the meadow's blades (1 where nothing grows)
+// canopy: direct light left under the meadow's blades, or on the sea floor under its seagrass (1
+//   where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
 // puddle: share under standing water
 // flow: share under water running down a runnel now
@@ -986,8 +988,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// margins and leave the stone's grey between them here and there, a few dead ones
 			// bleached white; on its upper faces a short olive-brown turf traps silt. A crust reflects
 			// about as little as a brown coral, most in the red (Hochberg, Atkinson and Andréfouët
-			// 2003, "Spectral reflectance of coral reef bottom-types worldwide"); the outcrops' blocks
-			// on the open floor carry the same (FloorSpecies.ts ROCK).
+			// 2003, "Spectral reflectance of coral reef bottom-types worldwide").
 			const below = smoothstep( - 0.6, - 1.4, p.y.sub( wl ) );
 			const patchy = big2.mul( 0.35 ).add( Hg.mul( 0.45 ) ).add( fract( vTint.mul( 3.7 ) ).mul( 0.2 ) ).toVar();
 			const crust = below.mul( smoothstep( 0.45, 0.51, patchy ) ).mul( float( 1 ).sub( smoothstep( 0.55, 0.85, up ).mul( 0.6 ) ) );
@@ -1090,6 +1091,12 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which
 // ran one way across the whole world, along the coast on one side of the island and across it on the
 // other, and showed as sparse grooves a metre apart in a low sun.
+// The sand under a full seagrass meadow: the shares of the key and of the sky's light that reach
+// it past the leaves. A meadow of tape seagrass carries some three square metres of leaf over each
+// of sand (life/FloorGeometry.ts ENHALUS: sixty shoots a square metre), and its leaves stand and
+// arch, so most of the sun's beam meets a leaf before the sand; the leaves themselves are drawn
+// (life/FloorLife.ts), and they cast no shadow of their own. The shares are ours.
+const MEADOW_SHADE = { key: 0.4, sky: 0.65 } as const;
 const RIPPLE = {
 	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 0.15, 0.6 ], wall: [ 0.6, 2.2 ],
 	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
@@ -1170,9 +1177,12 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		const nW = normalize( t.mul( dn.x ).add( n0.mul( dn.y ) ).add( b.mul( dn.z ) ) );
 
 		const detailAO = mix( float( 1 ), float( 0.85 ), coarse ).mul( mix( float( 0.8 ), float( 1 ), H.b ) );
+		// The sand under a seagrass meadow lies in its leaves' shade (MEADOW_SHADE): the cover the
+		// floor's life lays its clumps out by (the bed's cover, less the reefs' grazing halo).
+		const meadow = smoothstep( MEADOW_COVER[ 0 ], MEADOW_COVER[ 1 ], bed.x.mul( reef.y.oneMinus() ) );
 		// Baked solid contacts and the coarse ground's can overlap: retain the stronger estimate.
-		const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO );
-		return Surface( albedo, nW, float( 0.92 ), ao, float( 1 ), float( 0 ), float( 0 ), float( 0 ), float( 0 ) );
+		const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO ).mul( mix( float( 1 ), float( MEADOW_SHADE.sky ), meadow ) );
+		return Surface( albedo, nW, float( 0.92 ), ao, mix( float( 1 ), float( MEADOW_SHADE.key ), meadow ), float( 0 ), float( 0 ), float( 0 ), float( 0 ) );
 
 	} )();
 
@@ -1303,7 +1313,8 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 
 	};
 
-	const light = underwaterLight( shared, waveMaps, { aboveSun: vec3( surf.get( 'canopy' ) ), specular: STONE_UNDER_WATER } );
+	// (the sea floor's canopy is its seagrass, over it under the water)
+	const light = underwaterLight( shared, waveMaps, { aboveSun: vec3( surf.get( 'canopy' ) ), underSun: kind === 'seabed' ? surf.get( 'canopy' ) : undefined, specular: STONE_UNDER_WATER } );
 	// the ambient volume (lighting/AmbientSample.ts): degree 2 on the plateau, the cliffs and the
 	// stones, under the water too (lighting/Underwater.ts). At degree 1
 	// the volume's directionality boost turns the light the lit meadow bounces up against level

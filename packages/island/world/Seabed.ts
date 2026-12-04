@@ -22,17 +22,21 @@ const HARD = [ - 0.3, 0.05 ] as const, FOOT = [ 3, 8 ] as const;
 // The depths (m) over which the upper shallows, bright and stirred by the waves, give way to the
 // lower.
 const UPPER = [ 3, 5 ] as const;
+/** The seagrass's cover (`meadow`) from which shoots grow, and from which the meadow is full: the
+ * floor's life lays its clumps out by it (life/FloorLife.ts) and the floor's material shades the
+ * sand under them by it (materials/TerrainMaterial.ts). */
+export const MEADOW_COVER = [ 0.2, 0.4 ] as const;
 // How far outside a reef body's outline (m) a meadow ends and from where it is whole.
 const OFF_REEF = [ 1, 2.5 ] as const;
 
 /**
  * The floor's zones at a point, each the share (0 .. 1) of the point that lies in it: `hard`, the
  * ground of the bed that life attaches to (the island's `rock` on top), and a rocky coast's `foot`,
- * which the waves scour; a seagrass `meadow` on the sand, off the reef's bodies; the `upper` shallows, the `lower`
- * shallows down to where the floor fades from view and its life thins out, and the `deep` floor
- * beyond; the floor's `depth` (m, positive below the sea), the `distance` from the coast (m) and
- * the coast's `exposure` (the sea cliff's share of the coast near by: the headlands and the coast
- * that faces the swell).
+ * which the waves scour; a seagrass `meadow` on the sand, off the reef's bodies; the `upper`
+ * shallows, the `lower` shallows down to where the floor fades from view and its life thins out,
+ * and the `deep` floor beyond; the floor's `depth` (m, positive below the sea), the `distance` from
+ * the coast (m) and the coast's `exposure` (the sea cliff's share of the coast near by: the
+ * headlands and the coast that faces the swell).
  */
 export interface SeaZones {
 	depth: number; distance: number; exposure: number;

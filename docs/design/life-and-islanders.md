@@ -86,18 +86,17 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 - Over the sand in the shallows, grey mullet (Mugil cephalus, 35 to 50 cm) in loose shoals.
 - Along the shelf's edge, small groups of greater amberjack (Seriola dumerili, about a metre),
   silver with a yellow band along the flank.
-- In the seagrass of the moat's pools and the sheltered bays, one or two green turtles (Chelonia
-  mydas, the carapace 0.8 to 1.1 m), swimming on a few strokes and stopping head down to crop the
-  grass, rising to breathe every two to four minutes: the young ao of the cast.
+- In the seagrass of the sheltered shallows, one or two green turtles (Chelonia mydas, the
+  carapace 0.8 to 1.1 m), swimming on a few strokes and stopping head down to crop the grass,
+  rising to breathe every two to four minutes: the young ao of the cast.
 - On the sand in the shallows, red stingrays (Hemitrygon akajei), their disc's margins undulating.
 - Over the sand of the channels, the grooves and the sand flats, a few ocellated eagle rays
   (Aetobatus ocellatus, the disc 1.1 to 1.7 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
   the sand.
-- Over the reef flat, from the moat to the crest, and the sandy shallows, three or four blacktip
-  reef sharks (Carcharhinus melanopterus, 1 to 1.5 m), each patrolling alone, pale greyish brown
-  with every fin tipped black; where the water is under a metre deep, the dorsal fin's black tip
-  shows at the surface.
+- Over the reef flat and the sandy shallows, three or four blacktip reef sharks (Carcharhinus
+  melanopterus, 1 to 1.5 m), each patrolling alone, pale greyish brown with every fin tipped black;
+  where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
 - Off the shelf, a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) circling the island,
   each pair breaking the surface to breathe every 8 to 20 seconds.
 - Beyond the shelf's edge, one whale shark (Rhincodon typus, 7 to 8 m), pale spots and stripes over
@@ -123,68 +122,39 @@ some 20 minutes after it, and come out in the same window at dawn, as reef fish 
 the goatfish and the turtles settle on the floor for the night, and the sardines' and the jack
 mackerel's schools spread out. The sharks patrol by night as by day.
 
-The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out on the fringing
-reef's own zones (`packages/island/world/Seabed.ts`, `seaZones`) and one model of the sea's ecology
-(`packages/island/life/SeaEcology.ts`): the floor's depth and slope, the seagrass, and the swell's
-motion at the bed, strongest on the exposed shallows and weakest in sheltered water and in deep
-water. Each zone of the reef holds its own share of life:
+The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out from the reef's
+bodies and the floor's seagrass cover as the land places them
+(`packages/island/life/SeaHabitat.ts`). It is made to read from the island's views, which look down
+through the water from tens of metres: few kinds, many of each, each at its real size, laid out
+from the stand to the colony, the large before the small.
 
-- The rock at a rocky coast's foot is scoured by the waves and carries a few low colonies.
-- The groups of stones in the shallows, with the sand between the stones, are crowded with
-  colonies. The coral heads (bommies) stand there, and the microatolls in the groups of the upper
-  shallows.
-- The upper shallows' sand off the groups is bare, or a seagrass meadow.
-- The lower shallows' sand off the groups carries piles of rubble blocks, from 5 to 18 m.
-- Below the shallows the slope is sparse.
+- On the tops of the reef's bodies, off their pools of sand:
+  - Sargassum, an attached, upright, golden-brown leafy plant half a metre to a little over a metre
+    tall, held up by its air bladders. It grows in beds 3 to 10 m across on the shallow tops, about
+    a fifth of them, more where the coast faces the swell. A bed thins out to a ragged edge, and
+    every plant stays under the sea's surface.
+  - Table Acropora on the tops that face the swell, toward a body's edge. A table is a flat plate
+    0.6 to 2.5 m across, rippled and notched round its edge, held nearly level on a short stalk,
+    its top a fine brush of short branchlets and its rim a fringe of branchlets running out free.
+    In a stand the large tables come first and the small gather round them; they overlap in tiers,
+    the young under the old, none growing through another, and a table at a body's edge leans out
+    over it a little.
+  - Branching Acropora on the sheltered and the inner tops: thickets of finger-thin branches a
+    third of a metre tall with paler tips, each stand grown together from ragged pieces one to
+    three metres across that overlap their neighbours.
+- The corals grow in stands 5 to 20 m across, in the browns of their zooxanthellae, most along a
+  body's rim and fewer in the middle of a wide top. The reef rock is bare between the stands.
+- On the sand, tape seagrass (Enhalus acoroides) in meadows on the sheltered shallows, off the
+  surf, the stones and the reef: clumps of shoots, each of three to five strap leaves 0.5 to 1.3 m
+  long, arching over as they rise and swaying with the swell, a little longer in deeper water. The
+  clumps overlap into a closed meadow, and its leaves shade the sand under them.
+- Nothing grows on the stones at the cliffs' feet.
 
-Seagrass grows in meadows on the shallows' sand, off the surf and the groups of stones, in
-patches of one species or the other: Thalassia hemprichii, its strap leaves up to some 40 cm long,
-and the shorter, finer Cymodocea rotundata. Its leaves are longer in deeper water and sway with
-the swell's orbital motion at the bed. The rock and the reef's hard ground carry the reef of a warm
-fringing reef:
-
-- A few clumps of Sargassum, golden-brown leafy plants a metre tall, in patches on the stones'
-  edges in the shallowest few metres, where the swell is strongest.
-- Table and branching Acropora, massive Porites heads and microatolls in the browns of their
-  zooxanthellae, the Porites most where the swell is strong and the Acropora where it is calmer.
-- Soft corals (Dendronephthya) and red, orange or yellow gorgonian fans on the steeper and deeper
-  faces, the fans broadside to the swell.
-- Now and then a small giant clam (Tridacna maxima, the cast's shen) set in the sunlit rock one to
-  five metres deep, its mantle open to the light in blue, turquoise or golden brown, spotted and
-  banded along the rim.
-- Long-spined urchins (Diadema) in the hard ground's crevices and at the stones' feet, and a sea
-  cucumber or two (Holothuria leucospilota) lying half under a stone's edge, out over the sand and
-  rubble.
-
-The small life (the urchins, the sea cucumbers, the clams, the soft corals and the fans) lives only
-in the shallows near the coast and is drawn only near the camera.
-
-The reef is laid out from large to small, as it reads from above. Each zone sets how much of it the
-colonies cover: on the rock at a rocky coast's foot about a third; on the groups of stones most of
-it. Within a zone, the colonies grow in community patches 5 to 30 m across, one kind dominant in
-each: massive Porites where the swell is strong, tables or branching Acropora where it is calmer,
-and a few patches of Sargassum in the shallowest water. In each patch the few large forms come
-first: Porites heads one to five metres across, microatolls in the upper shallows, tables one and
-a half to three metres across in tiers. The smaller colonies cluster round their edges and through
-the stands, kept apart by their sizes, with sand and bare rock between them. A branching Acropora
-is a bush of
-finger-thin branches about half a metre across and a third of a metre tall, with open holes between
-them and paler tips; in a thicket the bushes grow into one another. A table Acropora is a flat
-plate, rippled and notched round its edge, held nearly level on a short stalk, its top a fine brush
-of short branchlets and its rim a fringe of branchlets running out free; in a stand the tables
-overlap in tiers, the young under the old, none growing through another. A massive Porites is a
-lumpy head, never a smooth dome: a few broad lobes and many knobs run together, its top levelled
-off, its foot tucked in, the hollows between the lumps a little darker, and round its foot a band
-where the tissue has died back and turf has grown over. A microatoll is a Porites head grown up to
-the low water: its top flat and dead, a dish of turf in concentric bands, its rim a ring of living
-lobes. The rubble's outcrops are piles of angular rock blocks a metre or two across and under a
-metre high, grown over with turf, coralline crusts, purple, orange or ochre encrusting sponges on
-their shaded sides and crowded colonies of the same corals. Each stone, outcrop and large coral form
-also marks the floor round it (`packages/island/life/ReefMap.ts`): a skirt of the pale carbonate
-sand and rubble it sheds, and in a meadow a grazing halo reaching 5 to 9 m past a large head's
-edge, a ring of bare sand that the fish and urchins sheltering in it have grazed clear. The colours
-are the species' own in daylight close up; the water's absorption takes the reds out with depth, as
-it does in the sea.
+A reef body also marks the sand round it (`packages/island/life/ReefMap.ts`): a band of the pale
+carbonate sand and rubble it sheds at its foot, and in a meadow a grazing halo, a ring of bare sand
+one and a half to three metres wide that the fish and urchins sheltering in the reef have grazed
+clear. The colours are the species' own in daylight close up; the water's absorption takes the reds
+out with depth, as it does in the sea.
 
 The larger swimmers and the schools cast their shadows on the floor, which is how most of them read
 from the island view, the bodies themselves often lost in the water's reflections: a stingray over

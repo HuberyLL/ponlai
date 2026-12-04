@@ -166,10 +166,9 @@ export interface QualityProfile {
 	// overrides it)
 	// read by: the island's world/Grass.ts as it loads
 	grassDensity: number;
-	// the share of the sea floor's living colonies laid out (the reef's corals, seaweed, giant clams,
-	// urchins and sea cucumbers; the seagrasses and the rock blocks stay whole), each kept or left by
-	// a hash of its place, so a lower share thins the reef evenly and keeps the same colonies on every
-	// load
+	// the share of the sea floor's living colonies laid out (the reef's corals and seaweed; the
+	// seagrass stays whole), each kept or left by a hash of its place, so a lower share thins the reef
+	// evenly and keeps the same colonies on every load
 	// read by: the content as it lays the sea floor's life out (the island's life/FloorLife.ts, from
 	// the render context's `quality`)
 	seaFloor: number;

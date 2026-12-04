@@ -147,7 +147,8 @@ checks' values: `packages/island/world/Playability.ts`.
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
   - seagrass in meadows on the shallows' sand, off the surf, the stones and the reef, thinning out
-    before the shallows end. Its blades alone draw a meadow: the sand under them is the bed's.
+    before the shallows end. Its blades alone draw a meadow: the sand under them is the bed's, in
+    their shade.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.
