@@ -12,7 +12,7 @@
 //   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
 //   rare (`mid`).
 // - Rock trails from an island into its lee: that is the teardrop's tail, the lee's sand
-//   (Beach.ts) along its sheltered side.
+//   (Beach.ts) along it.
 // - What is drawn here is the rock; Beach.ts adds the sand the coast keeps to the land.
 // - The skeleton's distance less its width, the segments joined by a polynomial smooth minimum, is
 //   the island's signed distance before noise. Several disconnected polylines (an archipelago) are
