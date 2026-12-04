@@ -31,7 +31,6 @@
 
 import { Field2D, roundCorners } from './Field2D.ts';
 import { fbm2, hash3i, mulberry32, type Rng } from '../../render/data.ts';
-import { SWELL_HEADING } from '../look/Swell.ts';
 import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
 /** The world's sizes: the land's area (m^2). */
@@ -114,6 +113,16 @@ export function mid( rng: Rng, lo: number, hi: number ): number {
 export function stream( seed: number, salt: number ): Rng {
 
 	return mulberry32( ( hash3i( seed, salt, 7177 ) * 4294967296 ) >>> 0 );
+
+}
+
+/** Where a candidate seed's swell comes from (turns anticlockwise from +x toward +z, the sea's
+ * headings): drawn per world, any heading alike. It cuts the coast (Terrain.ts, Beach.ts), lays the
+ * teardrop's tail and is the heading the sea's swell shows (the app hands it to the sea), so the
+ * exposed coast is where the swell on screen breaks. */
+export function swellTurn( seed: number ): number {
+
+	return hash3i( seed, 5, 23 );
 
 }
 
@@ -212,7 +221,7 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 
 	}
 	// a random heading; the teardrop's tail lies in the lee, the way the swell travels
-	const [ c, s ] = turn( recipe === 'teardrop' ? SWELL_HEADING / 360 + 0.5 + ( rng() - 0.5 ) * TAIL.stray : rng() );
+	const [ c, s ] = turn( recipe === 'teardrop' ? swellTurn( seed ) + 0.5 + ( rng() - 0.5 ) * TAIL.stray : rng() );
 	for ( const line of skeleton ) for ( const b of line ) {
 
 		const x = b.x * c - b.z * s, z = b.x * s + b.z * c;

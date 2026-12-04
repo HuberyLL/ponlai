@@ -547,12 +547,27 @@ export class OceanFFT {
 
 	}
 
-	/** The swell's heading (degrees, the spectrum's convention): the prevailing one plus its offset. */
+	/** The swell's heading (degrees, the spectrum's convention): the scene's own where it has set
+	 * one (`setSwellDirection`), else the prevailing one plus its offset. */
 	get swellDirection(): number {
 
-		return this.swellHeading + this.swell.directionOffset;
+		return this.sceneSwell ?? this.swellHeading + this.swell.directionOffset;
 
 	}
+
+	/** Takes the scene's own swell heading (degrees, wrapped to 0..360), for a scene whose coast a
+	 * swell of that heading shaped; the spectrum is rebuilt in the next update when it changes. Set
+	 * before the shore's waves are made, which read it as they are built (ShoreWaves.ts). */
+	setSwellDirection( heading: number ): void {
+
+		const direction = ( ( heading % 360 ) + 360 ) % 360;
+		if ( direction === this.sceneSwell ) return;
+		this.sceneSwell = direction;
+		this.rebuildSpectrum();
+
+	}
+
+	private sceneSwell: number | null = null;
 
 	/** The swell as the water under it moves: its travel direction ( x, z ) (the IFFT's waves travel
 	 * against the spectrum's heading), its peak angular frequency (rad/s) and its significant height

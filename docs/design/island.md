@@ -57,9 +57,10 @@ Contents:
   over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
   side that faces away from the swell, and about one such island in five has no beach at all. A
   teardrop always has its beach, round the end of its tail. A round island of a medium or a large
-  world sometimes has a beach all the way round, as a sand island has. The swell comes from one
-  heading in every world, the one the sea shows, so the exposed coast is where its waves break.
-  Avoid a beach on the coast that faces the swell.
+  world sometimes has a beach all the way round, as a sand island has. Each world draws the heading
+  its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
+  where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
+  coast that faces the swell.
 - The rock coast is sea cliff beside the beach, on the headlands and where the coast faces the
   swell, and grass bank round the back. Cliff and bank are one profile whose steepness changes along
   the coast, so they grade into each other without a border.

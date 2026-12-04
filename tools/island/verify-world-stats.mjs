@@ -81,7 +81,7 @@ const SCAR = 0.4;
 const COAST_STEP = 0.25;
 
 // Stones per 100 m of coast by class (the cobbles with their blocks) on the medium lands of seeds
-// 1 - 12 (3947 m of coast), the placement's own counts. Only the sea cliffs shed the fallen blocks
+// 1 - 12 (3946 m of coast), the placement's own counts. Only the sea cliffs shed the fallen blocks
 // and the near patches: a beach and a grass bank hold none. The fallen blocks heap below the wall's fresh
 // scars and the stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts,
 // Cliff.ts cliffEvents); an even scatter round the coast, which these replaced, read as stones
@@ -89,15 +89,15 @@ const COAST_STEP = 0.25;
 const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
 // the seeds whose lands the density is counted on
 const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
-const TODAY = [ 29.3, 26.3, 14.7, 2.6 ];
+const TODAY = [ 29.4, 31.2, 14.3, 2.5 ];
 
 // Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
 // coast, and stones over 1.7 m within 8 m (the largest blocks and the patches' main fragments).
 const SIZES = [
-	{ label: 'fallen blocks', today: 10.8, test: ( r, c ) => c === 0 && r.s >= 0.6 },
-	{ label: 'stones of 0.6 m or more within 2.5 m', today: 7.3, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
-	{ label: 'stones of 0.6 m or more within 8 m', today: 15.7, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
+	{ label: 'fallen blocks', today: 10.5, test: ( r, c ) => c === 0 && r.s >= 0.6 },
+	{ label: 'stones of 0.6 m or more within 2.5 m', today: 6.6, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
+	{ label: 'stones of 0.6 m or more within 8 m', today: 15.9, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
 	{ label: 'stones over 1.7 m within 8 m', today: 1.2, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
 ];
 
@@ -371,10 +371,10 @@ const percent = ( n, m ) => `${ ( ( n / m - 1 ) * 100 ).toFixed( 1 ) } %`;
 
 // ------------------------------------------------------------------ the meadow
 
-// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (17.06 and 16.75; this, their
+// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (17.12 and 16.70; this, their
 // mean). The beaches and the cliffs' band hold no turf, so the count holds for lands with about
 // their share of coast.
-const M2_PER_M2 = 16.90;
+const M2_PER_M2 = 16.91;
 // Grass.ts and WalkLoop.ts build three.js objects (and import modules plain node cannot
 // strip), so they load through Vite's SSR loader, on the main thread only.
 async function loadPlanting() {
@@ -508,7 +508,7 @@ function checkDensity( islands ) {
 	judge( large.every( ( p, n ) => Math.abs( p / SIZES[ n ].today - 1 ) <= 0.2 ), `large stones per 100 m of coast, within 20 % of today's: ` +
 		`${ large.map( ( p, n ) => `${ SIZES[ n ].label } ${ p.toFixed( 1 ) } (today ${ SIZES[ n ].today })` ).join( ', ' ) }` );
 	const ratio = ( nearScar / scarred ) / ( nearOther / ( coast - scarred ) );
-	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 3.99 when the counts were taken)` );
+	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 4.97 when the counts were taken)` );
 
 }
 

@@ -1,7 +1,6 @@
 import { fbm2, hash3i, mulberry32, smoothstep } from '../../render/data.ts';
 import type { WorldData } from '../world/types.ts';
 import { SEA_HALF } from '../world/Seabed.ts';
-import { SWELL_HEADING } from '../look/Swell.ts';
 import { SeaHabitat } from './SeaHabitat.ts';
 
 // The sea's ecology: the conditions its life lives by, and where each kind of it can be.
@@ -26,9 +25,9 @@ import { SeaHabitat } from './SeaHabitat.ts';
 // WAVE_REF_DEPTH, times the coast's exposure: linear wave theory's bed velocity, a / sinh( k h ), for
 // a wave of period SWELL_PERIOD (the wavenumber from Eckart's approximation to the dispersion
 // relation, within 5 % of it), and the exposure the coast's own (the sea cliff's share of the coast
-// near by, which the floor's reef reads too: SeaHabitat.ts `exposure`). The swell's heading is the prevailing one
-// (look/Swell.ts SWELL_HEADING), which no weather turns; its height is left out (the measure is
-// relative), so the layout is the same in every weather.
+// near by, which the floor's reef reads too: SeaHabitat.ts `exposure`). The swell's heading is the
+// world's own (Terrain.ts `TerrainDraw.swell`), which no weather turns; its height is left out (the
+// measure is relative), so the layout is the same in every weather.
 
 // the reference swell's period (s) and the depth (m) its bed velocity is measured against
 const SWELL_PERIOD = 8, WAVE_REF_DEPTH = 1.6;
@@ -74,9 +73,9 @@ export const ECOLOGY_HALF = SEA_HALF;
  * swell at the bed and the rubble's outcrops. */
 export class SeaEcology extends SeaHabitat {
 
-	/** the swell's travel direction ( x, z ), a unit vector: away from where it comes from
-	 * (look/Swell.ts SWELL_HEADING) */
-	readonly swell = { x: - Math.cos( SWELL_HEADING * Math.PI / 180 ), z: - Math.sin( SWELL_HEADING * Math.PI / 180 ) };
+	/** the swell's travel direction ( x, z ), a unit vector: away from where the world's swell
+	 * comes from (Terrain.ts `TerrainDraw.swell`) */
+	readonly swell: { x: number; z: number };
 	/** the outcrops, in a hash's order */
 	readonly outcrops: Outcrop[] = [];
 	// the outcrops by OUTCROP_GRID square
@@ -85,6 +84,8 @@ export class SeaEcology extends SeaHabitat {
 	constructor( data: WorldData ) {
 
 		super( data );
+		const from = data.grids.terrain.draw.swell;
+		this.swell = { x: - from[ 0 ], z: - from[ 1 ] };
 		layOutcrops( this, this.outcrops );
 		for ( const o of this.outcrops ) {
 

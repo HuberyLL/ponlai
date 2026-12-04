@@ -34,10 +34,9 @@
 // Exact arithmetic only (+ - * /, square roots, floor; noise from render/data.ts).
 
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
-import { SWELL_HEADING } from '../look/Swell.ts';
 import { beachCoast, SAND_SHARE, type BeachCoast } from './Beach.ts';
 import { plateau } from './Heights.ts';
-import { drawIsland, drawShape, mid, stream, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
+import { drawIsland, drawShape, mid, stream, swellTurn, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
 import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
 
 /** The terrain's reach from the world's centre (m) and its rasters' cell (m). */
@@ -87,7 +86,8 @@ export interface TerrainDraw {
 	around: boolean; // the beach runs all the way round
 	bare: boolean; // no beach, where the island has no bay
 	fraction: number; // the coast's share that is beach in a bay
-	swell: [ number, number ]; // toward where the swell comes from
+	swell: [ number, number ]; // toward where the swell comes from (IslandShape.ts `swellTurn`)
+	swellHeading: number; // the same as a heading (degrees, the sea's convention)
 	wide: number; narrow: number; // the platform's width off the beach and off the rock (m)
 	ox: number; oz: number; // the noises' offsets
 }
@@ -134,7 +134,7 @@ export function drawTerrain( seed: number, shape: Shape, around?: boolean ): Ter
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = PLATFORM;
 	const drawn = rng() < BEACH.around && shape.draw.recipe === 'round' && shape.area >= WORLD_SIZES.medium.area;
 	const draw = {
-		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( SWELL_HEADING / 360 ),
+		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
