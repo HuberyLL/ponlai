@@ -222,7 +222,7 @@ const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 // pattern of its own: `grass` is the seagrass's cover, the terrain's meadows, which the floor's
 // life reads and the ground does not draw; `pale` the clean sand of the upper shallows, which turns
 // to the deeper floor's mix by depth alone (the floor's own height `floor`, m); `hard` the hard
-// ground's share (Seabed.ts), and its `kind`: 0 the rubble among a group of stones, 1 the island's
+// ground's share (Seabed.ts), and its `kind`: 0 the sand among a group of stones, 1 the island's
 // rock where its face goes down into the sand (0.5 where there is none).
 // All are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
 // way to the far grid they blend onto the far floor's, as the floor does (`nearShare`); the far

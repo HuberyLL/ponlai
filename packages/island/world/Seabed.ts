@@ -24,7 +24,7 @@ const UPPER = [ 3, 5 ] as const;
 
 /**
  * The floor's zones at a point, each the share (0 .. 1) of the point that lies in it: `hard`, the
- * ground life attaches to (the island's `rock` on top, and the stones' groups with the rubble
+ * ground life attaches to (the island's `rock` on top, and the stones' groups with the sand
  * between them), and a rocky coast's `foot`, which the waves scour; a seagrass `meadow` on the sand; the `upper` shallows, the `lower`
  * shallows down to where the floor fades from view and its life thins out, and the `deep` floor
  * beyond; the floor's `depth` (m, positive below the sea), the `distance` from the coast (m) and

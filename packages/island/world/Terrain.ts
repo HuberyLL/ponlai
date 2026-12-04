@@ -413,16 +413,16 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 // ------------------------------------------------------------------ the surfaces
 
 /** The surfaces, in `surfaceOf`'s order. */
-export const SURFACES = [ 'turf', 'bank', 'rockFace', 'drySand', 'wetSand', 'seaSand', 'seaRock', 'rubble' ] as const;
+export const SURFACES = [ 'turf', 'bank', 'rockFace', 'drySand', 'wetSand', 'seaSand', 'seaRock', 'stoneGround' ] as const;
 export type Surface = typeof SURFACES[ number ];
 
 /** What lies on top at a sample whose ground slopes at `slope` (rise over run): on sand, dry above
- * the swash, wet round the waterline, and under the sea bare sand or the rubble among a group of
+ * the swash, wet round the waterline, and under the sea bare sand or the sand among a group of
  * stones; on rock, turf where the land is level, a bank's earth and grass where it slopes, a rock face where it is steep, bare rock
  * at the waterline and under the sea. */
 export function surfaceOf( s: TerrainSample, slope: number ): Surface {
 
-	if ( s.sandTop > 0.5 ) return s.height > 0.3 ? 'drySand' : s.height > - 0.3 ? 'wetSand' : s.rocks > 0.5 ? 'rubble' : 'seaSand';
+	if ( s.sandTop > 0.5 ) return s.height > 0.3 ? 'drySand' : s.height > - 0.3 ? 'wetSand' : s.rocks > 0.5 ? 'stoneGround' : 'seaSand';
 	if ( s.height < 0.15 ) return 'seaRock';
 	return slope > 1 ? 'rockFace' : slope > 0.35 || s.height < s.plateau - 0.4 ? 'bank' : 'turf';
 

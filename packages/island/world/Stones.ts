@@ -16,9 +16,8 @@
 //      (A and B lie off the sea cliffs alone, by the cliff's share of the coast, WorldShapes.ts
 //      `cliffAt`: a grass bank has no wall to shed them, and a beach's shallows hold none)
 //   C  the shallows' groups (12 m cells, from 7 m out): a main stone, a few medium ones and gravel,
-//      where the terrain has a group of stones (Terrain.ts `rocks`, which also strews the bed's
-//      ground with rubble there): more off the rock coast, none in a beach's surf, none below the
-//      shallows;
+//      where the terrain has a group of stones (Terrain.ts `rocks`): more off the rock coast, none
+//      in a beach's surf, none below the shallows;
 //   D  single stones (9 m cells, from 7 m out, none within 1.4 major axes of a group of C): single
 //      fragments in the same places, fewer.
 // Other stones keep a wider berth of the island than the fallen blocks. A stone is as tall as its

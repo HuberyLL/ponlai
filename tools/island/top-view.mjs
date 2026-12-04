@@ -37,7 +37,7 @@
 // the island failed a playability check:
 // - tiles.png (and <size>-<seed>.png per island), the surfaces: each pixel coloured by `surfaceOf`
 //   (turf green, bank olive, rock face grey-brown, dry sand pale, wet sand darker; under the sea
-//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, the rubble
+//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, the sand
 //   among a group of stones that blue browned), shaded by a light from the upper left (the slope doubled on land), contours on
 //   land at 0.25 m and every 0.5 m from it (thin, dark) and under the sea at 1, 2, 5, 10, 20, 30
 //   and 40 m of depth (white; 5, 10 and 20 m stronger), the waterline as a dark line. A legend
@@ -429,14 +429,14 @@ function label( data, px, text, colour ) {
 // ------------------------------------------------------------------ the sheets
 
 // the land's surfaces' colours; under the sea a pale, sandy shallow tone darkening with depth, so
-// the shallows read, greyed over rock and browned over the rubble among a group of stones
+// the shallows read, greyed over rock and browned over the sand among a group of stones
 const SURFACE_COLOUR = { turf: [ 112, 168, 84 ], bank: [ 150, 150, 88 ], rockFace: [ 128, 118, 108 ], drySand: [ 232, 214, 160 ], wetSand: [ 196, 176, 128 ] };
 const shoalColour = ( depth ) => mix( [ 170, 224, 214 ], [ 12, 35, 85 ], Math.sqrt( Math.min( 1, Math.max( 0, depth ) / 50 ) ) );
 function surfaceColour( surface, depth ) {
 
 	if ( SURFACE_COLOUR[ surface ] ) return SURFACE_COLOUR[ surface ];
 	const sea = shoalColour( depth );
-	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : surface === 'rubble' ? mix( sea, [ 110, 96, 72 ], 0.45 ) : sea;
+	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : surface === 'stoneGround' ? mix( sea, [ 110, 96, 72 ], 0.45 ) : sea;
 
 }
 const SEA_CONTOURS = [ 1, 2, 5, 10, 20, 30, 40 ];

@@ -17,11 +17,10 @@ export const SEABED_TILE = 16;
 // (BounceGround.ts) see of it is the floor the eye sees:
 // - `sand`, the clean sand's mean as it lies under the water: a clean coral sand, a reef's
 //   carbonate sand (SeabedLook.ts `floorSand`; the beaches' sand is the same sand, BeachSand.ts);
-// - `rubble`, the mean of the cliff foot's rubble at gain 1, and `gain`, the gain the rubble, the
-//   seagrass (SeabedLook.ts) and the silt on the submerged stones (TerrainMaterial.ts) take; the
-//   rubble comes to about 0.1 as drawn.
+// - `gain`, the gain the seagrass (BounceGround.ts) and the silt on the submerged stones
+//   (TerrainMaterial.ts) take.
 // It lives here because SeabedLook.ts imports three and the probes are built in the chunk workers.
-export const FLOOR_ALBEDO = { sand: [ 0.566, 0.447, 0.327 ], rubble: [ 0.52, 0.49, 0.43 ], gain: 0.194 } as const;
+export const FLOOR_ALBEDO = { sand: [ 0.566, 0.447, 0.327 ], gain: 0.194 } as const;
 // vertices along a tile's side
 export const TILE_SIDE = SEABED_TILE / FLOOR_STEP + 1;
 // A cell gets a tile (and a chunk exists, Chunks.ts) when land lies this close to it (m):

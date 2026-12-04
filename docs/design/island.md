@@ -115,8 +115,7 @@ checks' values: `packages/island/world/Playability.ts`.
     floor.
   - Going out from the coast the bed only deepens, but for a gentle undulation of the deep floor.
 - The bed's ground is sand. The only rock in it is the island's own, running down under the sand at
-  a rocky coast's foot. Where a group of stones lies, the sand between the stones is strewn with
-  rubble.
+  a rocky coast's foot. No stone is drawn on the ground: a stone of any size is a solid of its own.
 - The stones lie in groups in the shallows, more of them off the rock coast, none in a beach's
   surf and none below the shallows. Each is a solid of its own on the bed, from a cobble half
   buried in the sand to a stack that stands out of the water. A few stacks stand out of the sea

@@ -130,7 +130,7 @@ motion at the bed, strongest on the exposed shallows and weakest in sheltered wa
 water. Each zone of the reef holds its own share of life:
 
 - The rock at a rocky coast's foot is scoured by the waves and carries a few low colonies.
-- The groups of stones in the shallows, with the rubble between the stones, are crowded with
+- The groups of stones in the shallows, with the sand between the stones, are crowded with
   colonies. The coral heads (bommies) stand there, and the microatolls in the groups of the upper
   shallows.
 - The upper shallows' sand off the groups is bare, or a seagrass meadow.

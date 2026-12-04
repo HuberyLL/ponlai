@@ -120,9 +120,8 @@ const GROVE_FLOOR = [ 0.118, 0.094, 0.013 ];
 // the cliff's stone: TerrainMaterial.ts's rock at its mean tint, above the water times the
 // rock's gain (materials/Meadow.ts `groundGains`)
 const ROCK = [ ( 0.124 + 0.188 ) / 2, ( 0.13 + 0.19 ) / 2, ( 0.126 + 0.176 ) / 2 ], ROCK_GAIN = 1.6;
-// the floor: pale sand, the cliff foot's rubble, at the floor's gain (SeabedTile.ts FLOOR_ALBEDO),
-// the sand its own mean
-const SAND = FLOOR_ALBEDO.sand, RUBBLE = FLOOR_ALBEDO.rubble.map( c => c * FLOOR_ALBEDO.gain );
+// the floor: pale sand, its own mean (SeabedTile.ts FLOOR_ALBEDO)
+const SAND = FLOOR_ALBEDO.sand;
 // the water's body seen from under its surface: the deep water's irradiance reflectance just under
 // it, R( 0- ) = 0.33 bb / ( a + bb ), of the sea's own water (ocean/SeaOptics.ts; GroundBounce.ts takes
 // the same through the surface)
@@ -578,8 +577,7 @@ class Tracer {
 
 		} else if ( kind === FLOOR ) {
 
-			const rubble = smoothstep( 6.5, 0.5, fp.dist( x, z ) ) * 0.5;
-			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = SAND[ c ] + ( RUBBLE[ c ] - SAND[ c ] ) * rubble;
+			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = SAND[ c ];
 
 		} else rock( y, albedo );
 		const n = this.hitCount ++;

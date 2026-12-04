@@ -4,7 +4,7 @@ import {
 	cameraPosition, specularColor, specularColorBlended, specularF90,
 	normalize, abs, pow, sqrt, max, min, dot, sign, mix, smoothstep, clamp, fract, floor, sin, cos, exp, log2, select, dFdx, dFdy, length, varying,
 } from 'three/tsl';
-import { type Shared, DETAIL_SIZE, GTAO, floorOcclusion, receiveScreenAO, screenAOAt, type WaveMaps, underwaterLight, UnderwaterLightingModel, type UnderwaterLight, type UnderwaterModelOptions, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight, puddleField, puddleRipples, DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness, hexReadScan, heightBlend, type HexScan, debugFlags, FSR3, fsr3MipBiasScale, MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, screenShadowAt, writeMeter, liftKeyWorld } from '../../render/index.ts';
+import { type Shared, GTAO, floorOcclusion, receiveScreenAO, screenAOAt, type WaveMaps, underwaterLight, UnderwaterLightingModel, type UnderwaterLight, type UnderwaterModelOptions, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight, puddleField, puddleRipples, DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness, hexReadScan, heightBlend, type HexScan, debugFlags, FSR3, fsr3MipBiasScale, MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, screenShadowAt, writeMeter, liftKeyWorld } from '../../render/index.ts';
 import { settings } from '../IslandSettings.ts';
 import { SCAN_LAYER, type GroundTextures } from './GroundTextures.ts';
 import { MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_MAX_DROP, groundGains } from './Meadow.ts';
@@ -13,7 +13,7 @@ import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../wor
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { floorSand, seabedAlbedo } from './SeabedLook.ts';
-import { beachSand, SAND_DRY, type Swash } from './BeachSand.ts';
+import { beachSand, type Swash } from './BeachSand.ts';
 import { BANK_LIP } from '../world/WorldShapes.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
@@ -64,7 +64,7 @@ const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 // built into the shader under that mode only.
 //
 // kind 'cliff'  : island block and submerged rocks (triplanar), with the coast's sand and earth
-// kind 'seabed' : sand, ripples, rubble, the island's rock at its foot and the reefs' sand (planar)
+// kind 'seabed' : sand, ripples, the island's rock at its foot and the reefs' sand (planar)
 
 type V3 = THREE.Node<'vec3'>;
 type V2 = THREE.Node<'vec2'>;
@@ -118,13 +118,12 @@ const OCHRE_SOIL = ( () => {
 const GROUND_FLAT = [ 0.45, 0.6 ];
 // The coast's own ground: where the ground is sand or a bank's (Soil.ts `setSoilShore`, the shares
 // WorldShapes.ts `coastGround` gives from the terrain's layers), the ground the turf leaves open is
-// the sand (BeachSand.ts) or the bank's earth with the rubble at its foot, not the cliff's
+// the sand (BeachSand.ts) or the bank's earth, wet at its foot, not the cliff's
 // stone, which drew a grey ring round the beaches and a stone band along the banks wherever the
 // profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
 // beside a beach stays the cliff's), and on every face of the sand's over `cut`. Under the water
-// the bank's ground is the floor's own rock from `rock` (m under the water), its pebbles thinning
-// with the depth (`pebbles`: the apron's metres from the shore per metre of depth), so the island's
+// the bank's ground is the floor's own rock from `rock` (m under the water), so the island's
 // shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`, `seamSink`) in the
 // floor's own ground, sand against sand and rock against rock. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
@@ -134,24 +133,23 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // earth; elsewhere it runs down the slumped step to `turfFrom` (m above the sea, WorldShapes.ts
 // WALK_LEVEL, where the blades stop). The earth is a damp topsoil (BANK_EARTH), its top a mat of
 // roots (`roots`: m under the lip) with threads hanging from it. At the foot, from `foot` (m above the
-// water) on down into the water, wet earth with pebbles, the floor's stones; its upper edge moved by
+// water) on down to the water, wet earth; its upper edge moved by
 // the variations over a few metres and over tens of metres, so it never runs along the bank as a
-// level band. (The floor's own sand between its stones, as the foot's bed, drew the bank's foot as a
-// pale band along the shore.)
+// level band.
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], cut: [ - 1.4, - 1.5 ],
 	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
-	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ], pebbles: 3,
+	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ],
 } as const;
 // A grass bank's open earth: a moist topsoil, about 0.1 in luminance (linear). Measured albedos of
 // soils run from about 0.05 dark and wet to 0.4 light and dry (Oke 1987, Boundary Layer Climates,
 // Table 1.1); a moist loam under turf lies near the dark end. Its root mat is darker still
 // (SOIL_PALETTE.root against .cut).
 const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
-// The bank's foot's rubble just above the water against under it, turning into the floor's over
-// RUBBLE_DEEP (m) under the water: by the depth the floor's rock begins at (COAST_GROUND.rock), so
-// the shallows' rock and the floor's tiles' are one tone.
-const RUBBLE_AIR = 0.55, RUBBLE_DEEP = 0.6;
+// The bank's foot's ground at the water against the floor's, which it turns into over FOOT_DEEP
+// (m) under the water: by the depth the floor's rock begins at (COAST_GROUND.rock), so the
+// shallows' rock and the floor's tiles' are one tone.
+const FOOT_AIR = 0.55, FOOT_DEEP = 0.6;
 
 // canopy: direct light left under the meadow's blades (1 where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
@@ -440,8 +438,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const H = hX.mul( w.x ).add( hY.mul( w.y ) ).add( hZ.mul( w.z ) ).toVar();
 		const Fc = hex ? null : fX.mul( w.x ).add( fY.mul( w.y ) ).add( fZ.mul( w.z ) ).toVar();
 		const stoneColor = cX.rgb.mul( ws.x ).add( cY.rgb.mul( ws.y ) ).add( cZ.rgb.mul( ws.z ) ).toVar();
-		const big = texture( tex.gravel, p.xz.mul( 0.019 ).add( p.y.mul( 0.011 ) ) ).a.toVar(); // large-scale variation
-		const big2 = texture( tex.gravel, p.zx.mul( 0.047 ).add( vec2( 0.31, p.y.mul( 0.03 ) ) ) ).a.toVar();
+		const big = texture( tex.normalsB, p.xz.mul( 0.019 ).add( p.y.mul( 0.011 ) ) ).a.toVar(); // large-scale variation
+		const big2 = texture( tex.normalsB, p.zx.mul( 0.047 ).add( vec2( 0.31, p.y.mul( 0.03 ) ) ) ).a.toVar();
 
 		// Geometry owns the large fractures. Low-amplitude mineral relief avoids inflated,
 		// unrelated Voronoi facets that fight those planes and read as moulded plastic.
@@ -489,8 +487,8 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		rock.assign( mix( rock, rock.mul( vec3( 1.12, 1.02, 0.86 ) ), smoothstep( 0.55, 0.85, big2 ).mul( 0.5 ) ) ); // faint ochre
 		// runoff: faint darker streaks down the faces
 		const along = mix( p.z, p.x, w.z.div( max( w.x.add( w.z ), 1e-3 ) ) );
-		const streaks = texture( tex.gravel, vec2( along.mul( 0.55 ), p.y.mul( 0.018 ).add( along.mul( 0.002 ) ) ) ).a;
-		const streaks2 = texture( tex.gravel, vec2( along.mul( 2.3 ).add( 0.37 ), p.y.mul( 0.04 ) ) ).a;
+		const streaks = texture( tex.normalsB, vec2( along.mul( 0.55 ), p.y.mul( 0.018 ).add( along.mul( 0.002 ) ) ) ).a;
+		const streaks2 = texture( tex.normalsB, vec2( along.mul( 2.3 ).add( 0.37 ), p.y.mul( 0.04 ) ) ).a;
 		const vert = float( 1 ).sub( smoothstep( 0.35, 0.75, abs( n0.y ) ) );
 		const streak = smoothstep( 0.3, 0.7, streaks.mul( 0.65 ).add( streaks2.mul( 0.45 ) ) ).toVar();
 		rock.mulAssign( mix( float( 1 ), mix( float( 0.83 ), float( 1.055 ), streak ), vert ) );
@@ -620,20 +618,14 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					const strands = texture( tex.heights, run ).grad( vec2( length( dpx.xz ).mul( 3.1 ), dpx.y.mul( 0.4 ) ), vec2( length( dpy.xz ).mul( 3.1 ), dpy.y.mul( 0.4 ) ) ).g;
 					const threads = smoothstep( 0.6, 0.72, strands ).mul( float( 1 ).sub( smoothstep( 0, G.threads, under ) ) ).mul( float( 1 ).sub( smoothstep( 0.8, 0.95, n0.y ) ) );
 					earth.assign( mix( earth, vec3( ...SOIL_PALETTE.root ).mul( 0.6 ), threads.mul( 0.8 ) ) );
-					// the foot and on into the water: pebbles, the floor's stones (SeabedLook.ts), in the
-					// earth, both wet near the water; under it the floor's stones and sand
-					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
-					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
-					// (under the water the ground is the floor's own rock, as the floor's tiles draw it
-					// where the rock is on top, so the two meet in one ground; the pebbles thin out
-					// with the depth, by G.pebbles)
+					// the foot: the earth wet near the water; under the water the floor's own ground, as the
+					// floor's tiles draw it where the rock is on top, so the two meet in one ground
 					const above = p.y.sub( wl ).toVar();
-					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 1 ), vec2( 0 ), broad, detail, above.negate().mul( G.pebbles ).sub( 1 ), big2.sub( 0.5 ), gravelAt );
-					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
-					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
-					const rubbleC = mix( wetFoot, rubble.albedo.mul( mix( float( RUBBLE_AIR ), float( 1 ), smoothstep( 0, RUBBLE_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
+					const floor = seabedAlbedo( vec2( 0, 1 ), vec2( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 1 ), vec2( 0 ), broad, detail, big2.sub( 0.5 ) ).albedo;
+					const wetFoot = wetAlbedo( earth, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
+					const footC = mix( wetFoot, floor.mul( mix( float( FOOT_AIR ), float( 1 ), smoothstep( 0, FOOT_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
 					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
-					bankC.assign( mix( earth, rubbleC, foot ) );
+					bankC.assign( mix( earth, footC, foot ) );
 					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
 					bankRough.assign( mix( float( 0.96 ), mix( float( 0.85 ), float( 0.5 ), smoothstep( 0.32, 0, above ) ), foot ) );
 
@@ -883,7 +875,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// Turf and moss darken within small limits; the blades above hide most of the bed.
 			const plant = mix( float( 1 ), float( 0.45 ), turf ).toVar();
 			// Water running down the steep faces in runnels, which stay damp after the rain.
-			const run = vegetation ? runnels( { tex: tex.gravel, p, n: n0, dpx, dpy, warp: big2, time: shared.time, rain: shared.rain } ).mul( float( 1 ).sub( turf ) ).toVar() : vec2( 0 );
+			const run = vegetation ? runnels( { tex: tex.normalsB, p, n: n0, dpx, dpy, warp: big2, time: shared.time, rain: shared.rain } ).mul( float( 1 ).sub( turf ) ).toVar() : vec2( 0 );
 			// The runnels' water and stain keep to the stone's grooves.
 			if ( vegetation && hex ) run.assign( vec2( hb( run.x, hRock, 0.35 ), run.y ) );
 			// Standing water in level hollows, and the soaked ground it has just left.
@@ -1095,14 +1087,10 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		const pdx = dFdx( p.xz ).toVar(), pdy = dFdy( p.xz ).toVar();
 		const [ w1, s1, w2, s2, w3, s3 ] = RIPPLE.warp;
 		const lowNoise = texture( tex.normalsB, p.xz.mul( w1 ).add( 0.41 ) ).a.sub( 0.5 ).toVar();
-		// the gravel's level is worked out here, where derivatives may be taken: the stones are sampled
-		// inside the apron's branch only (SeabedLook.ts), so the rest of the floor does not pay for them
-		const texelsPerPixel = log2( max( length( pdx ), length( pdy ) ).mul( DETAIL_SIZE ) ).toVar();
-		const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texelsPerPixel.add( Math.log2( rate ) ) );
 		// the hard ground's share and its kind, baked per vertex (seabedBeds)
 		const ground = attribute<'vec2'>( 'ground', 'vec2' );
-		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), sd, lowNoise, gravelAt );
-		const albedo = look.albedo.toVar(), rubble = look.rubble.toVar(), relief = look.relief.toVar();
+		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise );
+		const albedo = look.albedo.toVar(), coarse = look.coarse.toVar();
 
 		// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease
 		// the differences cancel), the crests' phase and its gradient in world xz from the screen's
@@ -1128,7 +1116,7 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		const dHeight = sin( u ).mul( crest ).mul( - 2 * Math.PI ); // d height / d phase
 		const depth = shared.waterLevel.sub( p.y );
 		const site = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
-			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( rubble ) ).toVar();
+			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( coarse ) ).toVar();
 		const resolved = float( 1 ).sub( smoothstep( 0.1, 0.25, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
 		const [ fs, f0, f1 ] = RIPPLE.fields;
 		const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a );
@@ -1142,21 +1130,16 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		// the sand's fine grain from the detail texture, and the ripples
 		const grain = vec2( B.r.mul( 2 ).sub( 1 ), B.g.mul( 2 ).sub( 1 ) ).mul( 0.06 );
 		const nSand = normalize( vec3( grain.x.sub( rippleSlope.x ), 1, grain.y.sub( rippleSlope.y ) ) );
-		// cobbles and the reefs' coarse sand: the detail texture's rounded lumps (its moss cushions). The rock's own normal drew its long thin fractures across the sand
-		// wherever the apron thinned out, as meandering grooves no cobble field has.
+		// the rock and the reefs' coarse sand: the detail texture's rounded lumps (its moss cushions)
 		const nRock = normalize( vec3( A.b.mul( 2 ).sub( 1 ), 0, A.a.mul( 2 ).sub( 1 ) ).mul( 1.3 ).add( vec3( 0, 1, 0 ) ) );
 		// keep the macro slope of the mesh
 		const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) );
 		const b = t.cross( n0 );
-		// the stones' rounded sides, from the screen derivatives of their height after the branch, in
-		// world xz as the ripples' are: no sample of its own, and it lights one side of each stone
-		const rdx = dFdx( relief ).toVar(), rdy = dFdy( relief ).toVar();
-		const stoneSlope = vec2( rdx.mul( pdy.y ).sub( rdy.mul( pdx.y ) ), rdy.mul( pdx.x ).sub( rdx.mul( pdy.x ) ) ).div( safeDet ).mul( 0.04 );
-		const dn = mix( nSand, nRock, rubble ).sub( vec3( stoneSlope.x, 0, stoneSlope.y ) );
+		const dn = mix( nSand, nRock, coarse );
 		const nW = normalize( t.mul( dn.x ).add( n0.mul( dn.y ) ).add( b.mul( dn.z ) ) );
 
-		const detailAO = mix( float( 1 ), float( 0.85 ), rubble ).mul( mix( float( 0.8 ), float( 1 ), H.b ) );
-		// Baked solid contacts and procedural rubble can overlap: retain the stronger estimate.
+		const detailAO = mix( float( 1 ), float( 0.85 ), coarse ).mul( mix( float( 0.8 ), float( 1 ), H.b ) );
+		// Baked solid contacts and the coarse ground's can overlap: retain the stronger estimate.
 		const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO );
 		return Surface( albedo, nW, float( 0.92 ), ao, float( 1 ), float( 0 ), float( 0 ), float( 0 ), float( 0 ) );
 
