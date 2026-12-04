@@ -287,11 +287,11 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 /**
  * The sea bed under the water (m), over the floor's field (`seabedField`'s cells): the rendered
  * floor where it lies open, and the height map where the island's solid draws the shallows. Above
- * the shallows' ceiling (Heights.ts `shelfCeiling`) the floor's meshes fold back under the island
- * (Bathymetry.ts `seabedFloor`), so the floor's field there runs deeper towards the coast, under a
- * ridge at the island's edge, while the bed that is seen rises to the waterline. The surf reads this (`surfCoast`): on the folded floor
- * its waves broke over the ridge alone and re-formed over the false trough behind it. The height
- * map is used only inside a chunk (where the shore's distance is under LAND_REACH: it is LAND_REACH
+ * the shallows' ceiling (Heights.ts `shelfCeiling`) the floor's meshes sink under the island's
+ * solid (Bathymetry.ts `seabedFloor`), so the floor's field there runs deeper towards the coast
+ * while the bed that is seen rises to the waterline. The surf reads this (`surfCoast`): on the
+ * floor's own field its waves broke where the floor passes under the solid and re-formed over the
+ * false trough behind it. The height map is used only inside a chunk (where the shore's distance is under LAND_REACH: it is LAND_REACH
  * where no chunk is, and the height map 0) and where it is the higher.
  */
 function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ): WorldData[ 'seabedField' ] {

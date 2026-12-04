@@ -15,7 +15,7 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
-import { shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
+import { seamSink, shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
 import { terrainAt, terrainDistance, terrainSample, type TerrainGrids, type TerrainSample } from './Terrain.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
@@ -312,24 +312,24 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 // and the terrain, so any land gets the same coast. `area` is the box the SDF is
 // evaluated in, grown by 25 m (by default the whole land's). Every value is a function of the point
 // alone, as chunk meshes need (their neighbours evaluate the same points in another order).
-// The map's solid is y below the map, cut off where the map lies below the shallows' ceiling (the
-// sea floor's tiles draw that, Bathymetry.ts): its cut face stands on the line where the floor
-// crosses the ceiling, under the floor's lip over the island's edge (Bathymetry.ts SEAM_LIP), never
-// seen. From SHALLOWS[ 1 ] out the ceiling lies over the floor everywhere: the column is empty.
+// The map's solid is y below the map where the map lies above the shallows' ceiling. Where it lies
+// below (the sea floor's tiles draw that, Bathymetry.ts), the solid's top sinks under the map
+// (`solidTop`), so it meets the floor's tiles on the line where the map crosses the ceiling with
+// the map's own height and slope, and has no cut face there. From SHALLOWS[ 1 ] out the column is
+// empty.
 export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25 ) ): SDF {
 
 	const t = terrainSample();
 	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), area );
 	// the column's map (lowered under the wall) and the wall's share, for the last ( x, z )
-	let cx = NaN, cz = NaN, map = 0, ceiling = 0, share = 0;
+	let cx = NaN, cz = NaN, map = 0, share = 0;
 	const column = ( x: number, z: number ) => {
 
 		if ( x === cx && z === cz ) return;
 		cx = x; cz = z;
 		const d = fp.dist( x, z );
 		terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, t );
-		ceiling = shelfCeiling( d );
-		map = d <= 0 ? landTop( t ) : t.height;
+		map = d <= 0 ? landTop( t ) : solidTop( t.height, d );
 		share = cliffShare( t );
 		if ( share > 0 && d < 0 ) {
 
@@ -343,7 +343,7 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 	const islandSDF: SDF = ( x, y, z ) => {
 
 		column( x, z );
-		const solid = Math.max( y - map, ISLAND_BOTTOM - y, ceiling - map );
+		const solid = Math.max( y - map, ISLAND_BOTTOM - y );
 		return share > 0 ? Math.min( solid, Math.max( wall.at( x, y, z ), ISLAND_BOTTOM - y ) ) : solid;
 
 	};
@@ -408,7 +408,22 @@ export function solidSide( fp: Footprint, x: number, z: number ): number {
 	const d = fp.dist( x, z );
 	if ( d < - SOLID_BAND ) return - 1;
 	if ( d <= SOLID_BAND ) return 0;
-	return d >= SHALLOWS[ 1 ] || landHeight( fp, x, z ) <= shelfCeiling( d ) ? 1 : 0;
+	return d >= SHALLOWS[ 1 ] || solidTop( landHeight( fp, x, z ), d ) <= ISLAND_BOTTOM ? 1 : 0;
+
+}
+
+// How far the solid's top drops (m) on its way out to SHALLOWS[ 1 ], from SOLID_OUT[ 0 ] m off the
+// coast to SOLID_OUT[ 1 ], where the map lies under the shallows' ceiling: under ISLAND_BOTTOM by
+// then, whatever the floor's depth.
+const SOLID_DROP = 8, SOLID_OUT = [ SHALLOWS[ 1 ] - 4, SHALLOWS[ 1 ] - 1 ] as const;
+
+// The top of the height map's solid where the map is `map` m high, d m from the coast: the map
+// above the shallows' ceiling, and under it the map sunk under the floor's tiles (Heights.ts
+// `seamSink`), out of the solid's depth by SHALLOWS[ 1 ].
+function solidTop( map: number, d: number ): number {
+
+	const u = shelfCeiling( d ) - map;
+	return u <= 0 ? map : map - seamSink( u ) - SOLID_DROP * smoothstep( 0, 0.3, u ) * smoothstep( SOLID_OUT[ 0 ], SOLID_OUT[ 1 ], d );
 
 }
 

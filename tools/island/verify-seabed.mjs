@@ -1,10 +1,10 @@
 // Checks that the sea floor digs no closed hollow deeper than a few metres near the coast.
 //
-// It answers "does the floor still only deepen out from the coast, apart from what is meant to rise"
-// (the rule is in packages/island/AGENTS.md). The floor is the terrain's under the sea
-// (packages/island/world/Terrain.ts): a sand platform round the island, its edge and the slope down
-// to the deep floor, with rock outcrops that stand through the sand; a change that lets the floor
-// rise seaward again, or a landform that digs, leaves closed hollows a diver sees as pits. Run it
+// It answers "does the floor still only deepen out from the coast" (the rule is in
+// packages/island/AGENTS.md). The floor is the terrain's under the sea
+// (packages/island/world/Terrain.ts): a bed of sand that deepens from the shore through the shallows
+// and down a slope to the deep floor; a change that lets the floor rise seaward again, or a
+// landform that digs, leaves closed hollows a diver sees as pits. Run it
 // after a change to Terrain.ts or to what it reads (Beach.ts, the land's distance); `npm run check
 // -- --full` runs it.
 //

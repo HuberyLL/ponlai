@@ -95,27 +95,31 @@ checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
-- The island stands on a shallow platform of pale sand that ends in a drop-off, with rock standing
-  through the sand in places. The floor is simple on purpose: one platform, one edge, one slope.
-- The floor's depth is real, and the water's colour comes from it:
-  - The platform is 1 to 3 m deep, shallowest at the shore. It is wide off the beach, most of the
-    island's radius, and narrow off the rock coast, about a third of it. Its width varies along the
-    coast, so its edge is no copy of the coastline.
-  - Off the rock coast the whole platform lies about 2 m deeper, so a cliff and a bank stand in
-    deep water and a beach in shallows.
-  - At its edge the platform falls over 8 to 22 m to a foot 8 to 12 m deep. Below it a long slope
-    runs down to the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of
-    one depth runs round the island.
+- The sea floor is built as the land is, in layers that each draw one thing: a bed of sand, the
+  ground on it, the stones that stand on it, the life attached to the stones and the sand, and the
+  life that swims. What stands up from the floor (a stone, a reef, a meadow) is a model on the bed,
+  never a rise of the bed or a colour on it.
+- The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
+  where the game's camera no longer tells the sand from the deep water.
+- The bed's depth is real, and the water's colour comes from it:
+  - The bed deepens without a break from the shore to the deep floor: no platform, no step and no
+    drop-off, so the water's colour runs from pale to deep blue without a line.
+  - Off a beach the bed is gentle, about a metre deep 10 m out, so the surf breaks on it, and the
+    shallows reach about the island's radius out or more. Off the rock coast a cliff and a bank
+    stand in about 3 m of water and the shallows are a half to four fifths of the radius wide. The
+    width varies along the coast, so the shallows' edge is no copy of the coastline.
+  - Past the shallows the bed steepens and runs down to the deep floor at 40 to 55 m, whose depth
+    varies from place to place, so no ring of one depth runs round the island.
   - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
     rather than the nearest stretch alone. No crease or line runs out from the coast across the
     floor.
-  - Going out from the coast the sand only deepens, but for a gentle undulation of the deep floor.
-    The rock only raises the floor.
-- The rock stands through the sand at a rocky coast's foot, in clusters on the platform and down
-  the edge's upper slope, and along the platform's rim where its edge is too steep to hold sand. The
-  floor is sand off the beach, with no rock in its surf, and mostly rock off the rock coast, grading
-  between the two. Every rock's top stays under the water, deep enough that the swell does not
-  break over it.
+  - Going out from the coast the bed only deepens, but for a gentle undulation of the deep floor.
+- The bed's ground is sand. The only rock in it is the island's own, running down under the sand at
+  a rocky coast's foot. Where a group of stones lies, the sand between the stones is strewn with
+  rubble.
+- The stones lie in groups in the shallows, more of them off the rock coast, none in a beach's
+  surf and none below the shallows. Every stone's top stays under the water, deep enough that the
+  swell does not break over it.
 - Offshore stones stay submerged and form patchy seabed detail: no sea stacks, and nothing breaks
   the surface off the island.
 - Large blocks heap below the stretches of cliff that shed them. Elsewhere the floor is mostly
@@ -125,8 +129,8 @@ checks' values: `packages/island/world/Playability.ts`.
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass in meadows on the platform's sand, off the surf and the rock, thinning out before the
-    platform's edge.
+  - seagrass in meadows on the shallows' sand, off the surf and the stones, thinning out before
+    the shallows end. Its blades alone draw a meadow: the sand under them is the bed's.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.

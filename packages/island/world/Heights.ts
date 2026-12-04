@@ -5,7 +5,7 @@
 // plateau rolls over into the coast, the beach and the sea floor are the terrain's (Terrain.ts),
 // which reads the plateau's level here.
 // The island's solid draws the terrain above the shallows' ceiling (`shelfCeiling`) and the floor's
-// tiles what lies below it (Bathymetry.ts).
+// tiles what lies below it (Bathymetry.ts); `seamSink` is how the two part at their seam.
 // Every value is exact arithmetic of the point, so a chunk and the main thread get the same bits
 // from the same inputs.
 
@@ -31,6 +31,26 @@ export const SHELF_CEILING = - 1.6;
  * so deep for tens of metres. */
 export const SHALLOWS = [ 8, 16 ] as const;
 
+// How the island's solid and the floor's tiles part at their seam, the line where the height map
+// crosses the shallows' ceiling. Each is the height map on its own side of the line and sinks under
+// the other past it, by `dip` times the square of how far the map has passed the ceiling (m of
+// height), and by `plunge` times the cube of what exceeds `from`, which takes it out of the way.
+// So the two cross where both are the height map and both have its slope: the seam has no step,
+// no lip and no face, and where the two meshes' triangles place the crossing a few decimetres
+// apart, the ground on top is the same ground. (A floor that ran on over the solid's cut edge and
+// folded back under it left a ridge along the seam, seen through the shallows as a dark line.)
+const SEAM = { dip: 1.2, from: 0.3, plunge: 12 } as const;
+
+/** How far a mesh lies under the height map where the map has passed the shallows' ceiling by `u`
+ * m into the other mesh's side (see SEAM); 0 on its own side. */
+export function seamSink( u: number ): number {
+
+	if ( u <= 0 ) return 0;
+	const over = Math.max( 0, u - SEAM.from );
+	return SEAM.dip * u * u + SEAM.plunge * over * over * over;
+
+}
+
 /** The plateau's level at ( x, z ) (m). */
 export function plateau( x: number, z: number ): number {
 
@@ -42,8 +62,8 @@ export function plateau( x: number, z: number ): number {
 /** The shallows' ceiling at signed distance d from the coast (m): SHELF_CEILING out to
  * SHALLOWS[ 0 ], rising to the sea's level by SHALLOWS[ 1 ] (beyond it the floor lies lower
  * everywhere: Terrain.ts keeps the sand and the rock under the sea there). The island's solid is
- * the height map above it (WorldShapes.ts `makeIslandSDF`), the floor's tiles fold back under the
- * island over it (Bathymetry.ts `seabedFloor`). */
+ * the height map above it (WorldShapes.ts `makeIslandSDF`), the floor's tiles the height map below
+ * it (Bathymetry.ts `seabedFloor`); past it each sinks under the other (`seamSink`). */
 export function shelfCeiling( d: number ): number {
 
 	return SHELF_CEILING * ( 1 - smoothstep( SHALLOWS[ 0 ], SHALLOWS[ 1 ], d ) );

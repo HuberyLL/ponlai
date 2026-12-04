@@ -4,7 +4,7 @@
 // floor, and how often do seeds fail the playability checks", without the game or a GPU: it runs
 // the world's generator in node (packages/island/world/Playability.ts `generateIsland`, which keeps
 // the first candidate that passes the checks, as the world does) and draws the kept island's
-// terrain (packages/island/world/Terrain.ts: the ground, its sand and the platform round it) from
+// terrain (packages/island/world/Terrain.ts: the ground, its sand and the sea's bed round it) from
 // above. Use it to tune the island's shape, its coast and its floor over many seeds at once.
 //
 // Usage:
@@ -37,8 +37,8 @@
 // the island failed a playability check:
 // - tiles.png (and <size>-<seed>.png per island), the surfaces: each pixel coloured by `surfaceOf`
 //   (turf green, bank olive, rock face grey-brown, dry sand pale, wet sand darker; under the sea
-//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, seagrass that
-//   blue greened), shaded by a light from the upper left (the slope doubled on land), contours on
+//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, the rubble
+//   among a group of stones that blue browned), shaded by a light from the upper left (the slope doubled on land), contours on
 //   land at 0.25 m and every 0.5 m from it (thin, dark) and under the sea at 1, 2, 5, 10, 20, 30
 //   and 40 m of depth (white; 5, 10 and 20 m stronger), the waterline as a dark line. A legend
 //   along the foot: the eight surfaces' swatches, numbered 1 to 8 in `SURFACES`' order, and a
@@ -49,8 +49,8 @@
 // - coast.png, the coast's parameters: land pale grey, sea white; along the land side of the
 //   waterline (3 px) the coast's shares mixed (beach yellow, cliff red, the rest, the bank,
 //   purple); a black arrow from the land's centre along the beach's direction and a blue one along
-//   the swell; under the sea the platform's edge as a dark blue line, outcrops grey and seagrass
-//   meadows green.
+//   the swell; under the sea the shallows' edge (the depth the floor is seen to) as a dark blue
+//   line, the stones' groups grey and seagrass meadows green.
 //
 // The profiles (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre finds its
 // last coast crossing; the profile runs from that coast point along the coast's normal, following
@@ -429,14 +429,14 @@ function label( data, px, text, colour ) {
 // ------------------------------------------------------------------ the sheets
 
 // the land's surfaces' colours; under the sea a pale, sandy shallow tone darkening with depth, so
-// the sand platform reads, greyed over rock and greened over seagrass
+// the shallows read, greyed over rock and browned over the rubble among a group of stones
 const SURFACE_COLOUR = { turf: [ 112, 168, 84 ], bank: [ 150, 150, 88 ], rockFace: [ 128, 118, 108 ], drySand: [ 232, 214, 160 ], wetSand: [ 196, 176, 128 ] };
 const shoalColour = ( depth ) => mix( [ 170, 224, 214 ], [ 12, 35, 85 ], Math.sqrt( Math.min( 1, Math.max( 0, depth ) / 50 ) ) );
 function surfaceColour( surface, depth ) {
 
 	if ( SURFACE_COLOUR[ surface ] ) return SURFACE_COLOUR[ surface ];
 	const sea = shoalColour( depth );
-	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : surface === 'seagrass' ? mix( sea, [ 40, 110, 70 ], 0.6 ) : sea;
+	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : surface === 'rubble' ? mix( sea, [ 110, 96, 72 ], 0.45 ) : sea;
 
 }
 const SEA_CONTOURS = [ 1, 2, 5, 10, 20, 30, 40 ];
@@ -461,13 +461,13 @@ function terrainFields( t, { cx, cz, half }, px ) {
 
 	const m = half * 2 / px, n = px * px, x0 = cx - half, z0 = cz - half;
 	const f = { px, m, x0, z0, surface: new Uint8Array( n ) };
-	for ( const key of [ 'd', 'h', 'sandTop', 'meadow', 'plateau', 'beach', 'cliff', 'edge', 'outcrop', 'gx', 'gz', 'slope' ] ) f[ key ] = new Float32Array( n );
+	for ( const key of [ 'd', 'h', 'sandTop', 'meadow', 'plateau', 'beach', 'cliff', 'edge', 'rocks', 'gx', 'gz', 'slope' ] ) f[ key ] = new Float32Array( n );
 	for ( let y = 0; y < px; y ++ ) for ( let x = 0; x < px; x ++ ) {
 
 		const k = y * px + x, wx = x0 + ( x + 0.5 ) * m, wz = z0 + ( y + 0.5 ) * m;
 		const d = t.dist( wx, wz ), s = terrainAt( t.grids, d, wx, wz, terrainFields.s );
 		f.d[ k ] = d; f.h[ k ] = s.height; f.sandTop[ k ] = s.sandTop; f.meadow[ k ] = s.meadow; f.plateau[ k ] = s.plateau;
-		f.beach[ k ] = s.beach; f.cliff[ k ] = s.cliff; f.edge[ k ] = s.edge; f.outcrop[ k ] = s.outcrop;
+		f.beach[ k ] = s.beach; f.cliff[ k ] = s.cliff; f.edge[ k ] = s.edge; f.rocks[ k ] = s.rocks;
 
 	}
 	const h = f.h, q = terrainSample();
@@ -488,7 +488,7 @@ function terrainFields( t, { cx, cz, half }, px ) {
 			}
 
 		}
-		q.height = h[ k ]; q.sandTop = f.sandTop[ k ]; q.meadow = f.meadow[ k ]; q.plateau = f.plateau[ k ];
+		q.height = h[ k ]; q.sandTop = f.sandTop[ k ]; q.rocks = f.rocks[ k ]; q.plateau = f.plateau[ k ];
 		f.surface[ k ] = SURFACES.indexOf( surfaceOf( q, f.slope[ k ] ) );
 
 	}
@@ -561,10 +561,10 @@ function drawRelief( t, f ) {
 }
 
 // Sheet 3: the coast's shares along the waterline, the beach's and the swell's directions, and under
-// the sea the platform's edge, the outcrops and the meadows.
+// the sea the shallows' edge, the stones' groups and the meadows.
 function drawCoast( t, f, centre ) {
 
-	const { px, m, d, beach, cliff, edge, outcrop, meadow } = f;
+	const { px, m, d, beach, cliff, edge, rocks, meadow } = f;
 	const data = new Uint8Array( px * px * 3 );
 	for ( let k = 0; k < px * px; k ++ ) {
 
@@ -573,7 +573,7 @@ function drawCoast( t, f, centre ) {
 		if ( d[ k ] > 0 ) {
 
 			c = [ 255, 255, 255 ];
-			if ( outcrop[ k ] > 0.5 ) c = mix( c, [ 120, 120, 120 ], 0.6 );
+			if ( rocks[ k ] > 0.5 ) c = mix( c, [ 120, 120, 120 ], 0.6 );
 			if ( meadow[ k ] > 0.5 ) c = mix( c, [ 60, 160, 80 ], 0.6 );
 			if ( ( d[ r ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ r ] < 0 ) ) || ( d[ dn ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ dn ] < 0 ) ) ) c = [ 20, 40, 150 ];
 

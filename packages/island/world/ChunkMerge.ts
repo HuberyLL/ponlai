@@ -288,7 +288,7 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 	const n = TILE_SIDE, tileVertices = n * n, nt = tiles.length * tileVertices, nv = nt + far.positions.length / 3;
 	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 );
 	const ao = new Float32Array( nv ).fill( 1 ), bed = new Float32Array( nv * 2 );
-	// (the far floor has no reef's ground: its share 0, at the pavement's tone)
+	// (the far floor has no hard ground: its share 0, its kind the middle one, which is never seen)
 	const ground = new Float32Array( nv * 2 );
 	for ( let v = nt; v < nv; v ++ ) ground[ v * 2 + 1 ] = 0.5;
 	const cell = tileIndices();

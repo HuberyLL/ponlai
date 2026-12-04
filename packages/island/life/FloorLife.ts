@@ -20,7 +20,7 @@ import { LOD_PIXELS, MAX_EXCURSION, TALL_PHASE, WARP_PHASE, makeFloorMaterial, s
 // (Seabed.ts SeaZones, read through SeaHabitat.ts):
 //   - the seagrasses (Thalassia hemprichii and Cymodocea rotundata, in patches of one or the other)
 //     wherever the floor's seagrass cover is (Bathymetry.ts seabedBeds: the meadows on the
-//     platform's sand; the floor's material tints it), a clump of
+//     shallows' sand; the blades alone draw them, the sand under them is the bed's), a clump of
 //     shoots per cell of a 0.3 m grid with the cover's chance, the clumps overlapping into a closed
 //     meadow
 //   - on the stones (at the cliffs' feet and farther out, Stones.ts), sessile life needs a hard
@@ -595,7 +595,7 @@ export class FloorLife {
 	}
 
 	// The seagrass meadows: a clump of shoots per grid cell with the cover's chance (Bathymetry.ts
-	// seabedBeds: the meadows on the platform's sand), but in the reefs' grazing halos;
+	// seabedBeds: the meadows on the shallows' sand), but in the reefs' grazing halos;
 	// the clumps' heights vary little (their shoots' own vary more), so no clump stands apart. Each
 	// clump is Thalassia or Cymodocea by a patchy field of the place, the Cymodocea more in the
 	// shallowest water (the two grow mixed on a reef flat, in patches of one or the other).

@@ -11,9 +11,8 @@ import { rockExtent } from '../world/Stones.ts';
 //
 // What the sea offers its life at a point: the distance from the coast, the floor's depth, the
 // seagrass, the stones, and the reef's ground the floor's own zones make (Seabed.ts SeaZones: the
-// rock that stands through the platform's sand at a rocky coast's foot, in clusters and along the
-// platform's rim, the edge's slope and the deep floor); and the measures the numbers of each kind
-// follow.
+// rock at a rocky coast's foot, the stones' groups, the upper and the lower shallows and the deep
+// floor); and the measures the numbers of each kind follow.
 //
 // Everything here reads the land's own fields (WorldData: the shore's signed distance, the rendered
 // floor's height and its beds, the world's grids), so a creature's habitat is a function of the
@@ -31,22 +30,20 @@ import { rockExtent } from '../world/Stones.ts';
 //
 // Where the colonies grow, zone by zone (`ground`, the shares of the floor):
 //   - the rock at a rocky coast's foot: scoured by the waves, a few colonies (COVER.foot)
-//   - the platform's rim, where its edge is too steep to hold sand: about half grown over
-//     (COVER.rim)
-//   - the clusters of rock on the platform and down the edge's upper slope: mounds crowded with
-//     colonies, where the large heads stand (COVER.cluster)
-//   - the edge's slope off its rock: sand with the rubble's mounds (COVER.rubble)
-//   - the platform's sand: bare, and the seagrass's meadows (Bathymetry.ts `seabedBeds`), which
-//     hold no colonies
+//   - the stones' groups and the rubble between them: crowded with colonies, where the large
+//     heads stand (COVER.cluster)
+//   - the lower shallows' sand off the groups: sand with the rubble's mounds (COVER.rubble)
+//   - the upper shallows' sand: bare, and the seagrass's meadows (Bathymetry.ts `seabedBeds`),
+//     which hold no colonies
 //   - the stones: what each carries (FloorLife.ts `reef`)
 
 // the zones' lattice (m) and the deepest floor (m) it reads them on
 const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
 // the shares the lattice holds per node (`ground`)
 const G_HARD = 0, G_COVER = 1, G_HEAD = 2, G_RUBBLE = 3, G_EXPOSURE = 4, G_DISTANCE = 5, G_CREST = 6, G_MOAT = 7, G_N = 8;
-// the share of each zone's hard ground the reef's colonies cover, and the share of the edge's
-// slope's sand that is the rubble mounds' ground
-const COVER = { foot: 0.35, rim: 0.5, cluster: 0.7, rubble: 0.5 } as const;
+// the share of each zone's hard ground the reef's colonies cover, and the share of the lower
+// shallows' sand that is the rubble mounds' ground
+const COVER = { foot: 0.35, cluster: 0.7, rubble: 0.5 } as const;
 // the reef fish's homes on the reef's heads (`heads`): one per HEAD_CELL metres at most, where the
 // heads' share reaches HEAD_COVER
 const HEAD_CELL = 5, HEAD_COVER = 0.5;
@@ -78,15 +75,15 @@ function lookup( f: ShoreField, stride = 1, c = 0 ): ( x: number, z: number ) =>
 // features, where the floor's outcrops lie: SeaEcology.ts), into `out` at `o`.
 function ground( Z: SeaZones, out: Float32Array, o: number ): void {
 
-	// the outcrops off the coast's foot and the platform's rim: the clusters, where the heads stand
-	const cluster = Z.hard * ( 1 - Math.max( Z.foot, Z.rim ) );
+	// the hard ground off the coast's foot: the stones' groups, where the heads stand
+	const cluster = Z.hard * ( 1 - Z.foot );
 	out[ o + G_HARD ] = Z.hard;
-	out[ o + G_COVER ] = Z.hard * Math.max( COVER.foot * Z.foot, COVER.rim * Z.rim, COVER.cluster * ( 1 - Math.max( Z.foot, Z.rim ) ) );
+	out[ o + G_COVER ] = Z.hard * Math.max( COVER.foot * Z.foot, COVER.cluster * ( 1 - Z.foot ) );
 	out[ o + G_HEAD ] = cluster;
-	out[ o + G_RUBBLE ] = COVER.rubble * Z.slope * ( 1 - Z.hard );
+	out[ o + G_RUBBLE ] = COVER.rubble * Z.lower * ( 1 - Z.hard );
 	out[ o + G_EXPOSURE ] = Z.exposure;
 	out[ o + G_CREST ] = 0;
-	out[ o + G_MOAT ] = cluster * Z.platform;
+	out[ o + G_MOAT ] = cluster * Z.upper;
 
 }
 
@@ -103,8 +100,8 @@ export class SeaHabitat {
 	readonly rocks: readonly Rock[];
 	/** The stones a reef grows on. */
 	readonly reefs: readonly Rock[];
-	/** The reef's heads: points where large coral heads stand (the clusters of rock on the platform
-	 * and down the edge's upper slope), the floor's height there, at most one per HEAD_CELL square. */
+	/** The reef's heads: points where large coral heads stand (the stones' groups), the floor's
+	 * height there, at most one per HEAD_CELL square. */
 	readonly heads: readonly { x: number; z: number; floor: number }[];
 	/** The shore's field's bounds (m), over which the floor's own fields (its height, its beds) lie. */
 	readonly bounds: { x0: number; z0: number; x1: number; z1: number };
@@ -210,23 +207,22 @@ export class SeaHabitat {
 
 	}
 
-	/** The large coral heads' share at ( x, z ): the clusters of rock on the platform and down the
-	 * edge's upper slope. */
+	/** The large coral heads' share at ( x, z ): the stones' groups. */
 	headCover( x: number, z: number ): number {
 
 		return this.ground( x, z, G_HEAD );
 
 	}
 
-	/** The rubble mounds' ground at ( x, z ): the sand of the platform's edge's slope, off its rock. */
+	/** The rubble mounds' ground at ( x, z ): the lower shallows' sand, off the stones' groups. */
 	rubbleGround( x: number, z: number ): number {
 
 		return this.ground( x, z, G_RUBBLE );
 
 	}
 
-	/** The platform's shares at ( x, z ), 0 .. 1: a reef `crest` (none: the terrain has no reef
-	 * flat) and the clusters of rock on the platform (`moat`). */
+	/** The upper shallows' shares at ( x, z ), 0 .. 1: a reef `crest` (none: the terrain has no reef
+	 * flat) and the stones' groups there (`moat`). */
 	flatAt( x: number, z: number ): { crest: number; moat: number } {
 
 		return { crest: this.ground( x, z, G_CREST ), moat: this.ground( x, z, G_MOAT ) };

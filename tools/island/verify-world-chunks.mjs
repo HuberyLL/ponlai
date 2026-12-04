@@ -218,8 +218,8 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 //       (`chunkIsland`), has exactly the vertices (all attributes) and triangles of its four chunks.
 //   S3  floor seams: the lattice points two (or four) neighbouring floor tiles both compute (their
 //       common border rows, corners) are bit-identical in height, normal, ao and bed. Every floor
-//       point off the land (land distance > 0) lies at or below Bathymetry.ts FLOOR_TOP (its lip
-//       over the island's edge), and past the island's solid (more than Heights.ts SHALLOWS[ 1 ]
+//       point off the land (land distance > 0) lies at or below Bathymetry.ts FLOOR_TOP (where it
+//       passes under the island's solid), and past the island's solid (more than Heights.ts SHALLOWS[ 1 ]
 //       off the land) at or below OPEN_TOP, under the sea; every tile side with no
 //       chunk beyond it, where the far floor meets the tile, is the open sea's lattice bit for bit
 //       (the far grid's height, the far floor's normals, openSeaBeds, ao 1).
@@ -673,8 +673,8 @@ function floorSeams( ctx ) {
 	}
 	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao, bed and ground: ${ differ } differ` );
 
-	// Off the land the floor stays at or below its top (Bathymetry.ts FLOOR_TOP: the lip over the
-	// island's edge), and past the island's solid under the sea (OPEN_TOP), and
+	// Off the land the floor stays at or below its top (Bathymetry.ts FLOOR_TOP: where it passes
+	// under the island's solid), and past the island's solid under the sea (OPEN_TOP), and
 	// a tile side with no tile beyond it meets the far floor there: it must lie on the open sea's
 	// lattice, bit for bit (the far floor's heights, its normals by the same differences, its beds,
 	// unshaded), or the seam between the near tiles and the far floor cracks.
@@ -711,7 +711,7 @@ function floorSeams( ctx ) {
 				// as SeabedTile.ts buildFarFloor makes a node, in float32
 				const nx = ( h( x - FLOOR_STEP, z ) - h( x + FLOOR_STEP, z ) ) / ( 2 * FLOOR_STEP ), nz = ( h( x, z - FLOOR_STEP ) - h( x, z + FLOOR_STEP ) ) / ( 2 * FLOOR_STEP );
 				const l = Math.hypot( nx, 1, nz );
-				// (the far floor's ground: none, at the pavement's tone, ChunkMerge.ts mergeFloor)
+				// (the far floor's hard ground: none, its kind the middle one, ChunkMerge.ts mergeFloor)
 				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 0, 0.5, 1 ] );
 				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ...ground.subarray( v * 2, v * 2 + 2 ), ao[ v ] ] );
 				border ++;

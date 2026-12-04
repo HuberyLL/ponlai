@@ -129,23 +129,22 @@ reef's own zones (`packages/island/world/Seabed.ts`, `seaZones`) and one model o
 motion at the bed, strongest on the exposed shallows and weakest in sheltered water and in deep
 water. Each zone of the reef holds its own share of life:
 
-- The reef flat's crest, where the swell breaks, is a darker band of pavement with a few low
-  colonies on it.
-- The moat behind the crest is a mosaic: sheets of white sand, grey-brown to olive pavement, rubble,
-  sand pools, seagrass meadows, microatolls and coral heads (bommies) crowded with colonies.
-- The reef front's spurs carry dense coral; the grooves and channels between them stay bare sand.
-- The upper slope is sand with patch reefs on it; the lower slope is sparse.
-- The headlands' ridges and the knolls on the slope carry reef; the terraces carry a little.
-- Piles of rubble blocks lie on the sand between them, from 5 to 18 m.
+- The rock at a rocky coast's foot is scoured by the waves and carries a few low colonies.
+- The groups of stones in the shallows, with the rubble between the stones, are crowded with
+  colonies. The coral heads (bommies) stand there, and the microatolls in the groups of the upper
+  shallows.
+- The upper shallows' sand off the groups is bare, or a seagrass meadow.
+- The lower shallows' sand off the groups carries piles of rubble blocks, from 5 to 18 m.
+- Below the shallows the slope is sparse.
 
-Seagrass grows in the moat and on the sheltered sand shallows of a bay, no deeper than 9 m, in
+Seagrass grows in meadows on the shallows' sand, off the surf and the groups of stones, in
 patches of one species or the other: Thalassia hemprichii, its strap leaves up to some 40 cm long,
 and the shorter, finer Cymodocea rotundata. Its leaves are longer in deeper water and sway with
 the swell's orbital motion at the bed. The rock and the reef's hard ground carry the reef of a warm
 fringing reef:
 
-- A few clumps of Sargassum, golden-brown leafy plants a metre tall, in patches on the crest and on
-  the stones' edges in the shallowest few metres, where the swell is strongest.
+- A few clumps of Sargassum, golden-brown leafy plants a metre tall, in patches on the stones'
+  edges in the shallowest few metres, where the swell is strongest.
 - Table and branching Acropora, massive Porites heads and microatolls in the browns of their
   zooxanthellae, the Porites most where the swell is strong and the Acropora where it is calmer.
 - Soft corals (Dendronephthya) and red, orange or yellow gorgonian fans on the steeper and deeper
@@ -161,14 +160,14 @@ The small life (the urchins, the sea cucumbers, the clams, the soft corals and t
 in the shallows near the coast and is drawn only near the camera.
 
 The reef is laid out from large to small, as it reads from above. Each zone sets how much of it the
-colonies cover: on the reef flat some tenths, with sand over about half of it; on the bommies, the
-spurs and the patch reefs most of it. Within a zone, the colonies grow in community patches 5 to
-30 m across, one kind dominant in each: massive Porites where the swell is strong, tables or
-branching Acropora where it is calmer, and a few patches of Sargassum on the crest. In each patch
-the few large forms come first: Porites heads one to five metres across, microatolls in the moat,
-tables one and a half to three metres across in tiers. The smaller colonies cluster round their
-edges and through the stands, kept apart by their sizes, with sand and bare rock between them. A
-branching Acropora is a bush of
+colonies cover: on the rock at a rocky coast's foot about a third; on the groups of stones most of
+it. Within a zone, the colonies grow in community patches 5 to 30 m across, one kind dominant in
+each: massive Porites where the swell is strong, tables or branching Acropora where it is calmer,
+and a few patches of Sargassum in the shallowest water. In each patch the few large forms come
+first: Porites heads one to five metres across, microatolls in the upper shallows, tables one and
+a half to three metres across in tiers. The smaller colonies cluster round their edges and through
+the stands, kept apart by their sizes, with sand and bare rock between them. A branching Acropora
+is a bush of
 finger-thin branches about half a metre across and a third of a metre tall, with open holes between
 them and paler tips; in a thicket the bushes grow into one another. A table Acropora is a flat
 plate, rippled and notched round its edge, held nearly level on a short stalk, its top a fine brush
