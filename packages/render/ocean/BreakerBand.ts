@@ -18,7 +18,7 @@ import { SURF } from './Surf.ts';
 // grid's cells where the surf can stand are split into sub-cells BAND.spacing apart, and the water
 // moves their vertices so (Water.ts, ShoreWaves.ts `bandAt`); the rest of the grid keeps its cells.
 //
-// A cell is in the band where any of its corners or its centre lies on a beach (the coast field's
+// A cell is in the band where any of its corners or its centre lies on a beach (the coast's
 // beach share above BAND.beach) in water between nothing and BAND.depth deep, the depth from which
 // the highest waves of the reference wind's surf grow in (three times the depth they break in,
 // ShoreWaves.ts `surfAt`). The band is a function of the land: the same world builds the same band,
@@ -42,7 +42,7 @@ export const BAND = {
 	depth: 3 * Math.pow( SURF.amplitude * SURF.top * 3.556 / SURF.gamma, 0.8 ),
 } as const;
 
-/** The fields that place the band: the shore's distance, the coast field's beach share and the
+/** The fields that place the band: the shore's distance, the coast's beach share and the
  * floor's height (the island's world data), and the still water's height (m). */
 export interface BandFields { shore: ShoreField; beach: ShoreField; floor: ShoreField; waterLevel: number }
 

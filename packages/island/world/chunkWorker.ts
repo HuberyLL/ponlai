@@ -6,7 +6,7 @@
 // options) and the land the main thread gave this worker, never on the jobs before it.
 //
 // - `land`: the island of a seed and a size (Playability.ts `generateIsland`) and the world's grids
-//   (the coast field, the sea grid, the far floor's grid), with what the main thread needs before any chunk
+//   (the terrain's rasters, the far floor's grid), with what the main thread needs before any chunk
 //   arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's fields over the
 //   fields' bounds, the walking loop). Cached under its own key.
 // - `field`: the land field (Chunks.ts `landField`, with the world's grids: a few tenths of a
@@ -32,6 +32,7 @@ import { LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells, underLand } from './SeabedTile.ts';
 import { farHeight, openSeaBeds, SHELF_CEILING } from './Bathymetry.ts';
 import { worldLand } from './WorldLand.ts';
+import { copyTerrain } from './Terrain.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { WorldGrids } from './WorldShapes.ts';
 import { fieldBounds, BED_CELL, FLOOR_CELL, type LandData } from './ChunkMerge.ts';
@@ -160,7 +161,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			// (each copy with its own grids: a reply transfers every buffer under it)
 			const g = field.grids;
 			const copies = Array.from( { length: job.copies }, () => ( {
-				...field!, data: field!.data.slice(), grids: { coast: { data: g.coast.data.slice() }, sea: { dist: g.sea.dist.slice(), blur: g.sea.blur.slice(), ridges: g.sea.ridges.slice() }, far: { data: g.far.data.slice() } },
+				...field!, data: field!.data.slice(), grids: { terrain: copyTerrain( g.terrain ), far: { data: g.far.data.slice() } },
 			} ) );
 			post( { kind: 'field', copies } );
 			break;

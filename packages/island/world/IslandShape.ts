@@ -50,8 +50,8 @@ const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.18, long: 0.24, crescen
  * wavelength, the fine octave's wavelength and amplitude (the amplitudes scaled by the world's
  * tortuosity, drawn in TORTUOSITY), and the least half width a skeleton point spreads to. */
 export interface CoastStyle { broad: number; broadAmp: number; warp: number; warpScale: number; fine: number; fineAmp: number; minHalf: number }
-// The coast in metres, whatever the island's size. Its least half width: the coast's band
-// (Heights.ts) is the same width on every size, so a small island's narrow parts would be all band.
+// The coast in metres, whatever the island's size. Its least half width: a coast's band is
+// the same width on every size, so a small island's narrow parts would be all band.
 const COAST: CoastStyle = { broad: 62, broadAmp: 13, warp: 9, warpScale: 40, fine: 13, fineAmp: 1.8, minHalf: 26 };
 // The coast in the island's equivalent radius (`scaledCoast`), for the terrain whose coast band is a
 // few metres (Terrain.ts): bays and headlands the island's own size, so every size has the same few

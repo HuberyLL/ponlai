@@ -14,7 +14,7 @@ import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, mea
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { floorSand, seabedAlbedo } from './SeabedLook.ts';
 import { beachSand, SAND_DRY, type Swash } from './BeachSand.ts';
-import { BANK_LIP } from '../world/Heights.ts';
+import { BANK_LIP } from '../world/WorldShapes.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
@@ -116,19 +116,20 @@ const OCHRE_SOIL = ( () => {
 
 } )();
 const GROUND_FLAT = [ 0.45, 0.6 ];
-// The coast's own ground: where the coast is a beach or a grass bank (Soil.ts `setSoilShore`, the
-// shares Heights.ts `sandShare` and `bankShare` give), the ground the turf leaves open is the
-// beach's sand (BeachSand.ts) or the bank's earth step with the rubble at its foot, not the cliff's
+// The coast's own ground: where the ground is sand or a bank's (Soil.ts `setSoilShore`, the shares
+// WorldShapes.ts `coastGround` gives from the terrain's layers), the ground the turf leaves open is
+// the sand (BeachSand.ts) or the bank's earth with the rubble at its foot, not the cliff's
 // stone, which drew a grey ring round the beaches and a stone band along the banks wherever the
 // profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
-// beside a beach stays the cliff's); under the water every coast's faces that look up turn to the
-// floor's clean sand over `floorSand` (m), so the island's shallows meet the sea floor's tiles at
-// their seam (Heights.ts `shelfCeiling`, -1.6 m near the coast) in the floor's own colour, and
-// every face does over `cut`. On
+// beside a beach stays the cliff's), and on every face of the sand's over `cut`. Under the water
+// the bank's ground is the floor's own rock from `rock` (m under the water), its pebbles thinning
+// with the depth (`pebbles`: the apron's metres from the shore per metre of depth), so the island's
+// shallows meet the sea floor's tiles at their seam (Heights.ts `shelfCeiling`, -1.6 m near the
+// coast) in the floor's own ground, sand against sand and rock against rock. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
 // is the cliff top's bevel). The bank's ground lies on faces over `bankUp`. Its turf keeps off where
-// the bank's earth is open (Soil.ts `soilBank`, from Heights.ts `bankOpen`: in patches along the
+// the bank's earth is open (Soil.ts `soilBank`, from WorldShapes.ts `coastGround`: in patches along the
 // shore) and stops `bankTurf` (m) under the bank's lip there, so the step under the sod's edge is bare
 // earth; elsewhere it runs down the slumped step to `turfFrom` (m above the sea, WorldShapes.ts
 // WALK_LEVEL, where the blades stop). The earth is a damp topsoil (BANK_EARTH), its top a mat of
@@ -138,9 +139,9 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // level band. (The floor's own sand between its stones, as the foot's bed, drew the bank's foot as a
 // pale band along the shore.)
 const COAST_GROUND = {
-	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], floorSand: [ - 0.8, - 1.45 ], cut: [ - 1.4, - 1.5 ],
+	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], cut: [ - 1.4, - 1.5 ],
 	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
-	foot: [ 0.25, 0.5 ],
+	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ], pebbles: 3,
 } as const;
 // A grass bank's open earth: a moist topsoil, about 0.1 in luminance (linear). Measured albedos of
 // soils run from about 0.05 dark and wet to 0.4 light and dry (Oke 1987, Boundary Layer Climates,
@@ -148,8 +149,9 @@ const COAST_GROUND = {
 // (SOIL_PALETTE.root against .cut).
 const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
 // The bank's foot's rubble just above the water against under it, turning into the floor's over
-// RUBBLE_DEEP (m) under the water.
-const RUBBLE_AIR = 0.55, RUBBLE_DEEP = 1.2;
+// RUBBLE_DEEP (m) under the water: by the depth the floor's rock begins at (COAST_GROUND.rock), so
+// the shallows' rock and the floor's tiles' are one tone.
+const RUBBLE_AIR = 0.55, RUBBLE_DEEP = 0.6;
 
 // canopy: direct light left under the meadow's blades (1 where nothing grows)
 // water: share under a water film or standing water (water's specular reflectance)
@@ -269,16 +271,15 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
 		const bank = soil0 ? soilBank( soil0 ) : { ground: float( 0 ), open: float( 0 ) };
 		const onBank = bank.ground.toVar();
-		const deepSand = vegetation ? smoothstep( C.floorSand[ 0 ], C.floorSand[ 1 ], p.y ).toVar() : float( 0 );
-		// (just over the cut the shallows' solid stands on, every face: its cut face showed through
-		// the floor's fold as a dark line along the seam)
-		const cutSand = vegetation ? smoothstep( C.cut[ 0 ], C.cut[ 1 ], p.y ) : float( 0 );
-		const sandGround = max( max( onSand, deepSand ).mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
+		// (just over the cut the shallows' solid stands on, every face of the sand's: its cut face
+		// showed through the floor's fold as a dark line along the seam)
+		const cutSand = soilTop ? smoothstep( C.cut[ 0 ], C.cut[ 1 ], p.y ).mul( soilTop.sand ) : float( 0 );
+		const sandGround = max( onSand.mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
 		// the stone's share of the ground left
 		const stone = float( 1 ).sub( sandGround ).sub( bankGround ).toVar();
 		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's step
-		const turfAllowed = vegetation ? float( 1 ).sub( max( soilTop!.sand, deepSand ) )
+		const turfAllowed = vegetation ? float( 1 ).sub( soilTop!.sand )
 			.mul( float( 1 ).sub( max(
 				bank.open.mul( float( 1 ).sub( smoothstep( BANK_LIP - C.bankTurf[ 0 ], BANK_LIP - C.bankTurf[ 1 ], p.y ) ) ),
 				onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ) ).toVar() : float( 1 );
@@ -623,8 +624,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					// earth, both wet near the water; under it the floor's stones and sand
 					const texels = log2( footprint.mul( DETAIL_SIZE ) ).toVar();
 					const gravelAt = ( rate: number, c: number, sn: number, at: number ) => texture( tex.gravel, mat2( c, sn, - sn, c ).mul( p.xz ).mul( rate ).add( at ) ).level( texels.add( Math.log2( rate ) ) );
-					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( 0, 0.5 ), vec2( 0 ), broad, detail, float( - 1 ), big2.sub( 0.5 ), gravelAt );
+					// (under the water the ground is the floor's own rock, as the floor's tiles draw it
+					// where the rock is on top, so the two meet in one ground; the pebbles thin out
+					// with the depth, by G.pebbles)
 					const above = p.y.sub( wl ).toVar();
+					const rubble = seabedAlbedo( vec2( 0, 1 ), vec2( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 0.5 ), vec2( 0 ), broad, detail, above.negate().mul( G.pebbles ).sub( 1 ), big2.sub( 0.5 ), gravelAt );
 					const pebbles = mix( earth, rubble.albedo.mul( SAND_DRY ), rubble.stones );
 					const wetFoot = wetAlbedo( pebbles, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
 					const rubbleC = mix( wetFoot, rubble.albedo.mul( mix( float( RUBBLE_AIR ), float( 1 ), smoothstep( 0, RUBBLE_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );

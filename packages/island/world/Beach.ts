@@ -36,7 +36,10 @@ export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 // counts toward the beach, a headland against it. The taper's share of the beach's length and its
 // least (m). The flanks' share of the waterline. The facing of the swell over which a coast is
 // cliff.
-const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, flank: 0.18, exposed: [ 0.35, 0.8 ] } as const;
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, flank: 0.18, exposed: [ 0.35, 0.8 ], sand: 0.15 } as const;
+/** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
+ * the sea below it). */
+export const SAND_SHARE = SHAPE.sand;
 
 // The longest closed line of the distance's zero contour over the box, as points ( x, z, x, z, .. ):
 // marching squares on a 1 m grid, each edge's crossing interpolated, a saddle split by its mean.
@@ -200,7 +203,9 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 		if ( along < length ) {
 
 			coast.beach[ k ] = smoothstep( 0, taper, Math.min( along, length - 1 - along ) );
-			coast.cliff[ k ] = 1 - coast.beach[ k ];
+			// (the cliff ends where the sand reaches the waterline: its wall stands on the
+			// waterline, where the sand would lie behind it)
+			coast.cliff[ k ] = 1 - smoothstep( 0, S.sand, coast.beach[ k ] );
 
 		} else {
 

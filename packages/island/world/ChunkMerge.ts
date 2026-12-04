@@ -59,7 +59,7 @@ export interface LandData {
 	candidate: number;
 	// LandLattice.toBytes
 	land: Uint8Array;
-	// the coast field and the far floor's grid, which the chunks read
+	// the terrain's rasters and the far floor's grid, which the chunks read
 	grids: WorldGrids;
 	// ci, cj per chunk, in rows ( cj, then ci ) (Chunks.ts chunkKeys)
 	chunks: Int32Array;
@@ -189,7 +189,7 @@ export function sampleField( f: ShoreField, x: number, z: number ): number {
 
 }
 
-/** The land's top on the main thread: the chunks' height map (Heights.ts), bilinear at 0.25 m. */
+/** The land's top on the main thread: the chunks' height map (WorldShapes.ts `landHeight`), bilinear at 0.25 m. */
 export const surfaceHeights = ( data: { surface: ShoreField } ): HeightFn => ( x, z ) => sampleField( data.surface, x, z );
 
 // A square tile of n x n texels ( `channels` floats each) into a field nx wide at texel ( i0, j0 ).

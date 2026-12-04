@@ -21,7 +21,8 @@ type F = THREE.Node<'float'>;
 
 // the clean sand's spread about its mean (FLOOR_ALBEDO.sand), its low and high ends
 const SAND_SPREAD = [ 0.785, 1.215 ] as const;
-// The reef's hard ground (world/Bathymetry.ts `reefGround`): a pavement of dead coral rock under a
+// The floor's hard ground (world/Bathymetry.ts `seabedBeds`: the rock that stands through the
+// sand): a pavement of dead coral rock under a
 // turf of filamentous algae grazed short, with bare carbonate and the pink crusts of coralline algae
 // in it. A turf of algae reflects about as little as a brown coral does, far less than the sand
 // (Hochberg, Atkinson and Andréfouët 2003, Remote Sens. Environ. 85:159; life/FloorSpecies.ts). The

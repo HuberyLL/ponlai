@@ -19,8 +19,8 @@ import { LOD_PIXELS, MAX_EXCURSION, TALL_PHASE, WARP_PHASE, makeFloorMaterial, s
 // FloorGeometry.ts), laid out from the sea's ecology (SeaEcology.ts) on the floor's own zones
 // (Seabed.ts SeaZones, read through SeaHabitat.ts):
 //   - the seagrasses (Thalassia hemprichii and Cymodocea rotundata, in patches of one or the other)
-//     wherever the floor's seagrass cover is (Bathymetry.ts seabedBeds: the moat's sand pools and
-//     pavement, the sheltered sand shallows of a bay; the floor's material tints it), a clump of
+//     wherever the floor's seagrass cover is (Bathymetry.ts seabedBeds: the meadows on the
+//     platform's sand; the floor's material tints it), a clump of
 //     shoots per cell of a 0.3 m grid with the cover's chance, the clumps overlapping into a closed
 //     meadow
 //   - on the stones (at the cliffs' feet and the banks', Stones.ts), sessile life needs a hard
@@ -183,7 +183,7 @@ const PATCH = { cell: 13, warp: 5, core: 0.55, edge: [ 0.4, 2.4 ], salt: 0x9a7c 
 const LARGE = { cell: 2.6, chance: 0.45, middle: [ 1, 4 ], head: [ 1.6, 5 ], micro: [ 1.6, 5 ], table: [ 1.5, 3 ], apart: 1.15 } as const;
 const MEDIUM = { cell: 0.8, near: 1.4 } as const;
 const SMALL = { cell: 0.7, reach: 45, depth: 14 } as const;
-// a microatoll's top under the sea's mean level (m): about the reef crest's (Seabed.ts REEF.crest)
+// a microatoll's top under the sea's mean level (m): about where the lowest tides leave it
 const MICRO_TOP = [ 0.45, 0.7 ] as const;
 // the communities, and the chance of a medium colony in a patch of each, at a large form's edge and
 // away from one ( [ far, near ] )
@@ -595,7 +595,7 @@ export class FloorLife {
 	}
 
 	// The seagrass meadows: a clump of shoots per grid cell with the cover's chance (Bathymetry.ts
-	// seabedBeds: the moat's sand and the sheltered sand shallows), but in the reefs' grazing halos;
+	// seabedBeds: the meadows on the platform's sand), but in the reefs' grazing halos;
 	// the clumps' heights vary little (their shoots' own vary more), so no clump stands apart. Each
 	// clump is Thalassia or Cymodocea by a patchy field of the place, the Cymodocea more in the
 	// shallowest water (the two grow mixed on a reef flat, in patches of one or the other).

@@ -1,8 +1,9 @@
 import type { ShoreField } from '../../render/data.ts';
 import { hash3i, mulberry32, smoothstep } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
-import { farHeight, openSeaBeds, sandSheet } from '../world/Bathymetry.ts';
-import { SEA_HALF, seaDistance, seaZones, seaZonesRecord, type SeaZones } from '../world/Seabed.ts';
+import { farHeight, openSeaBeds } from '../world/Bathymetry.ts';
+import { SEA_HALF, seaZones, seaZonesRecord, type SeaZones } from '../world/Seabed.ts';
+import { terrainDistance } from '../world/Terrain.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
 
@@ -10,45 +11,42 @@ import { rockExtent } from '../world/Stones.ts';
 //
 // What the sea offers its life at a point: the distance from the coast, the floor's depth, the
 // seagrass, the stones, and the reef's ground the floor's own zones make (Seabed.ts SeaZones: the
-// reef flat and its moat, crest and bommies, the spurs and grooves, the front, the slopes and the
-// patch reefs on them, the headlands' ridges, the knolls, the terraces); and the measures the
-// numbers of each kind follow.
+// rock that stands through the platform's sand at a rocky coast's foot, in clusters and along the
+// platform's rim, the edge's slope and the deep floor); and the measures the numbers of each kind
+// follow.
 //
 // Everything here reads the land's own fields (WorldData: the shore's signed distance, the rendered
 // floor's height and its beds, the world's grids), so a creature's habitat is a function of the
 // land, and nothing is placed by hand. Past the fields' bounds the far floor answers (Bathymetry.ts:
-// the far grid's height, `openSeaBeds` on it), and the distance from the coast is the sea grid's.
+// the far grid's height, `openSeaBeds` on it), and the distance from the coast is the terrain's
+// raster's.
 //
-// The reef's ground. The floor's zones are read once at load on a ZONE_CELL lattice over the sea
-// grid's square (SEA_HALF), wherever the floor lies no deeper than ZONE_DEPTH (the deepest any of the
-// floor's life grows, with a margin), and reduced to the few shares the layout needs (`ground`): how
-// much of the floor is hard ground, how much of it the reef's colonies cover, where large coral
-// heads stand, where the rubble's mounds lie on the sand, and the coast's exposure to the swell.
-// The shares are smooth over metres, so the lattice carries them; the layout reads them bilinear.
+// The reef's ground. The floor's zones are read once at load on a ZONE_CELL lattice over the
+// terrain's square (SEA_HALF), wherever the floor lies no deeper than ZONE_DEPTH (the deepest any of
+// the floor's life grows, with a margin), and reduced to the few shares the layout needs (`ground`):
+// how much of the floor is hard ground, how much of it the reef's colonies cover, where large coral
+// heads stand, where the rubble's mounds lie on the sand, and the sea cliff's share of the coast
+// near by (the layout's exposure to the swell). The shares are smooth over metres, so the lattice
+// carries them; the layout reads them bilinear.
 //
 // Where the colonies grow, zone by zone (`ground`, the shares of the floor):
-//   - the reef crest: a pavement of coralline algae, grazed short, a few colonies (COVER.crest)
-//   - the moat's pavement: dead coral rock under turf with patches of colonies; its sand pools hold
-//     the seagrass (Bathymetry.ts seabedBeds) and no colonies, nor do its sheets of bare sand
-//     (Bathymetry.ts `sandSheet`)
-//   - the moat's bommies and the upper slope's patch reefs: mounds crowded with colonies
-//   - the spurs: crowded; the grooves between them and the channels: sand and rubble, bare
-//   - the front: most of it grown over, a wall's face with the soft corals and the fans (by slope,
-//     FloorLife.ts `pick`)
-//   - the upper slope: sand with low hard patches; the lower slope: sparse
-//   - the headlands' ridges and the knolls: rock, grown over; the terraces: a rubble shelf
-//   - a beach's sand shallows: bare sand (and seagrass where sheltered); the cliff's foot: boulders
-//     with what the stones carry (FloorLife.ts `reef`)
+//   - the rock at a rocky coast's foot: scoured by the waves, a few colonies (COVER.foot)
+//   - the platform's rim, where its edge is too steep to hold sand: about half grown over
+//     (COVER.rim)
+//   - the clusters of rock on the platform and down the edge's upper slope: mounds crowded with
+//     colonies, where the large heads stand (COVER.cluster)
+//   - the edge's slope off its rock: sand with the rubble's mounds (COVER.rubble)
+//   - the platform's sand: bare, and the seagrass's meadows (Bathymetry.ts `seabedBeds`), which
+//     hold no colonies
+//   - the stones: what each carries (FloorLife.ts `reef`)
 
 // the zones' lattice (m) and the deepest floor (m) it reads them on
 const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
 // the shares the lattice holds per node (`ground`)
 const G_HARD = 0, G_COVER = 1, G_HEAD = 2, G_RUBBLE = 3, G_EXPOSURE = 4, G_DISTANCE = 5, G_CREST = 6, G_MOAT = 7, G_N = 8;
-// the share of each zone's ground the reef's colonies cover (where nothing else takes it)
-const COVER = {
-	crest: 0.25, pavement: 0.25, bommie: 0.85, spur: 0.7, front: 0.5, cliff: 0.35, patch: 0.8,
-	ridge: 0.45, knoll: 0.6, upper: 0.15, terrace: 0.25, lower: 0.08,
-} as const;
+// the share of each zone's hard ground the reef's colonies cover, and the share of the edge's
+// slope's sand that is the rubble mounds' ground
+const COVER = { foot: 0.35, rim: 0.5, cluster: 0.7, rubble: 0.5 } as const;
 // the reef fish's homes on the reef's heads (`heads`): one per HEAD_CELL metres at most, where the
 // heads' share reaches HEAD_COVER
 const HEAD_CELL = 5, HEAD_COVER = 0.5;
@@ -78,22 +76,17 @@ function lookup( f: ShoreField, stride = 1, c = 0 ): ( x: number, z: number ) =>
 // The reef's ground at a point from its zones (see the header): the hard ground's share, the share
 // the colonies cover, the large heads' share, the rubble mounds' ground (sand between the reef's
 // features, where the floor's outcrops lie: SeaEcology.ts), into `out` at `o`.
-function ground( Z: SeaZones, x: number, z: number, out: Float32Array, o: number ): void {
+function ground( Z: SeaZones, out: Float32Array, o: number ): void {
 
-	// (the moat's sand sheets are bare: Bathymetry.ts `sandSheet`, which the floor's material draws)
-	const pavement = Z.moat * ( 1 - Z.pool ) * ( 1 - Z.bommie ) * ( 1 - sandSheet( x, z ) );
-	const open = ( 1 - Z.channel ) * ( 1 - 0.9 * Z.groove ) * ( 1 - Z.pool ) * ( 1 - Z.sand );
-	out[ o + G_HARD ] = Math.max( Z.crest, 0.8 * pavement, Z.bommie, Z.spur, Z.front, Z.cliff, Z.patch, Z.ridge, Z.knoll, 0.35 * Z.upper, 0.5 * Z.terrace ) * open;
-	out[ o + G_COVER ] = Math.max(
-		COVER.crest * Z.crest, COVER.pavement * pavement, COVER.bommie * Z.bommie, COVER.spur * Z.spur,
-		COVER.front * Z.front * ( 1 - Z.crest ), COVER.cliff * Z.cliff, COVER.patch * Z.patch, COVER.ridge * Z.ridge,
-		COVER.knoll * Z.knoll, COVER.upper * Z.upper, COVER.terrace * Z.terrace, COVER.lower * Z.lower,
-	) * open;
-	out[ o + G_HEAD ] = Math.max( Z.bommie, Z.patch, 0.5 * Z.knoll );
-	out[ o + G_RUBBLE ] = Math.max( 0.6 * Z.upper * ( 1 - Z.patch ), Z.terrace, 0.4 * Z.lower, 0.5 * Z.groove ) * ( 1 - Z.knoll ) * ( 1 - Z.ridge );
+	// the outcrops off the coast's foot and the platform's rim: the clusters, where the heads stand
+	const cluster = Z.hard * ( 1 - Math.max( Z.foot, Z.rim ) );
+	out[ o + G_HARD ] = Z.hard;
+	out[ o + G_COVER ] = Z.hard * Math.max( COVER.foot * Z.foot, COVER.rim * Z.rim, COVER.cluster * ( 1 - Math.max( Z.foot, Z.rim ) ) );
+	out[ o + G_HEAD ] = cluster;
+	out[ o + G_RUBBLE ] = COVER.rubble * Z.slope * ( 1 - Z.hard );
 	out[ o + G_EXPOSURE ] = Z.exposure;
-	out[ o + G_CREST ] = Z.crest;
-	out[ o + G_MOAT ] = pavement;
+	out[ o + G_CREST ] = 0;
+	out[ o + G_MOAT ] = cluster * Z.platform;
 
 }
 
@@ -110,13 +103,12 @@ export class SeaHabitat {
 	readonly rocks: readonly Rock[];
 	/** The stones a reef grows on. */
 	readonly reefs: readonly Rock[];
-	/** The reef's heads: points where large coral heads stand (the moat's bommies, the upper
-	 * slope's patch reefs, the knolls' tops), the floor's height there, at most one per HEAD_CELL
-	 * square. */
+	/** The reef's heads: points where large coral heads stand (the clusters of rock on the platform
+	 * and down the edge's upper slope), the floor's height there, at most one per HEAD_CELL square. */
 	readonly heads: readonly { x: number; z: number; floor: number }[];
 	/** The shore's field's bounds (m), over which the floor's own fields (its height, its beds) lie. */
 	readonly bounds: { x0: number; z0: number; x1: number; z1: number };
-	/** The reef's ground's bounds (m): the sea grid's square. */
+	/** The reef's ground's bounds (m): the terrain's square. */
 	readonly reach = { x0: - SEA_HALF, z0: - SEA_HALF, x1: SEA_HALF, z1: SEA_HALF };
 	private readonly coastAt: ( x: number, z: number ) => number;
 	private readonly floorAt: ( x: number, z: number ) => number;
@@ -136,21 +128,16 @@ export class SeaHabitat {
 		const f = data.shore;
 		this.bounds = { x0: f.x0, z0: f.z0, x1: f.x0 + f.nx * f.cell, z1: f.z0 + f.nz * f.cell };
 		// the zones' lattice: the land's distance near the coast as the floor reads it (the shore's
-		// field, LAND_REACH past it), the sea grid's beyond
-		const { coast, sea } = data.grids, Z = seaZonesRecord();
-		const near = ( x: number, z: number ) => {
-
-			const d = this.coastAt( x, z );
-			return Number.isNaN( d ) ? LAND_REACH : d;
-
-		};
+		// field, LAND_REACH past it), the terrain's raster's beyond
+		const { terrain } = data.grids, Z = seaZonesRecord();
 		for ( let j = 0; j < ZONE_N; j ++ ) for ( let i = 0; i < ZONE_N; i ++ ) {
 
 			const x = - SEA_HALF + i * ZONE_CELL, z = - SEA_HALF + j * ZONE_CELL, o = ( j * ZONE_N + i ) * G_N;
-			const s = seaDistance( sea, near, x, z ), depth = - this.floor( x, z );
+			const near = this.coastAt( x, z );
+			const s = terrainDistance( terrain, Number.isNaN( near ) ? LAND_REACH : near, x, z ), depth = - this.floor( x, z );
 			this.grounds[ o + G_DISTANCE ] = s;
 			if ( s <= 0 || depth > ZONE_DEPTH ) continue;
-			ground( seaZones( coast, sea, near, x, z, Z ), x, z, this.grounds, o );
+			ground( seaZones( terrain, s, x, z, Z ), this.grounds, o );
 
 		}
 		const heads: { x: number; z: number; floor: number }[] = [];
@@ -188,8 +175,8 @@ export class SeaHabitat {
 	/** The reef's ground's lattice cell (m); its first node lies at `reach`'s ( x0, z0 ). */
 	readonly zoneCell = ZONE_CELL;
 
-	/** The signed distance from the coast (m, > 0 at sea): the shore's field's, the sea grid's past
-	 * it. */
+	/** The signed distance from the coast (m, > 0 at sea): the shore's field's, the terrain's
+	 * raster's past it. */
 	coast( x: number, z: number ): number {
 
 		const d = this.coastAt( x, z );
@@ -223,31 +210,31 @@ export class SeaHabitat {
 
 	}
 
-	/** The large coral heads' share at ( x, z ): the moat's bommies, the upper slope's patch reefs and
-	 * the knolls' tops. */
+	/** The large coral heads' share at ( x, z ): the clusters of rock on the platform and down the
+	 * edge's upper slope. */
 	headCover( x: number, z: number ): number {
 
 		return this.ground( x, z, G_HEAD );
 
 	}
 
-	/** The rubble mounds' ground at ( x, z ): the sand between the reef's features where they lie
-	 * (the upper slope off its patch reefs, the terraces, the lower slope, the grooves' sand). */
+	/** The rubble mounds' ground at ( x, z ): the sand of the platform's edge's slope, off its rock. */
 	rubbleGround( x: number, z: number ): number {
 
 		return this.ground( x, z, G_RUBBLE );
 
 	}
 
-	/** The reef flat's shares at ( x, z ): its `crest`, and its moat's pavement (`moat`: off its sand
-	 * pools and bommies), 0 .. 1. */
+	/** The platform's shares at ( x, z ), 0 .. 1: a reef `crest` (none: the terrain has no reef
+	 * flat) and the clusters of rock on the platform (`moat`). */
 	flatAt( x: number, z: number ): { crest: number; moat: number } {
 
 		return { crest: this.ground( x, z, G_CREST ), moat: this.ground( x, z, G_MOAT ) };
 
 	}
 
-	/** The coast's exposure to the swell round ( x, z ) (the coast field's `waves`, 0 .. 1). */
+	/** The coast's exposure to the swell round ( x, z ) (the sea cliff's share of the coast near
+	 * by, 0 .. 1). */
 	exposure( x: number, z: number ): number {
 
 		return this.ground( x, z, G_EXPOSURE );

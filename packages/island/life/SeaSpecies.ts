@@ -11,9 +11,9 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 //
 // The bodies and skins of the sea's creatures: real species of a warm coast that a warm current
 // reaches (as the Kuroshio reaches Taiwan, the Ryukyu Islands and southern Japan), round the
-// fringing reef the island's floor is (Seabed.ts: the reef flat with its moat, sand pools and
-// tropical seagrass on white coral sand, the crest, the reef front, the slopes' sand and patch
-// reefs, the open sea deeper). Docs: docs/design/life-and-islanders.md, The sea's life.
+// reef the island's floor carries (Seabed.ts: a shallow platform of white coral sand with tropical
+// seagrass, the rock that stands through it, grown over, the platform's edge and its slope, the
+// open sea deeper). Docs: docs/design/life-and-islanders.md, The sea's life.
 //
 // The anatomy tables are in the fish's frame (FishGeometry.ts: the total length 1), their profiles
 // from tidewater's FishSpecies (4811ba4) where it has the family (the mullet, a jack, a clupeid's

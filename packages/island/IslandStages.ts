@@ -43,8 +43,7 @@ import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
 import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
 import { sampleField, surfaceHeights } from './world/ChunkMerge.ts';
-import { COAST, COAST_CELL, COAST_CHANNELS, COAST_N } from './world/CoastField.ts';
-import { BERM, foreshoreSlope } from './world/Heights.ts';
+import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
@@ -281,7 +280,7 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 	// the meadow's top in the ground's textures (Soil.ts), now the land's heights are known
 	setSoilLevels( island.textures.soil, surfaceHeights( data ) );
 	// and the coast's ground: the beaches' sand, the banks' earth
-	setSoilShore( island.textures.soil, data.shore, data.grids.coast );
+	setSoilShore( island.textures.soil, data.shore, data.grids.terrain );
 
 }
 
@@ -311,22 +310,20 @@ function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ):
 
 }
 
+// the cell (m) of the fields the surf reads over the land lattice
+const SURF_CELL = 2;
+
 /** What the shore's surf reads of the island (render's ocean/ShoreWaves.ts): the beach's share of
- * the coast and its foreshore slope (Heights.ts `foreshoreSlope`, from the beach's width), both from
- * the coast field (carried out from the coast as its every channel is), the bed under the water
- * (`waterBed`), and the berm's top. */
+ * the coast (the terrain's, spread from the waterline: Terrain.ts) and its foreshore slope (the
+ * beach's face, one slope on every beach), the bed under the water (`waterBed`), and the berm's
+ * top. */
 export function surfCoast( island: IslandParts ): SurfCoast {
 
-	const n = COAST_N, coast = island.data.grids.coast.data, data = new Float32Array( n * n ), slope = new Float32Array( n * n );
-	for ( let k = 0; k < n * n; k ++ ) {
-
-		data[ k ] = coast[ k * COAST_CHANNELS + COAST.beach ];
-		// (the widths' floor keeps the slope finite where no beach is)
-		slope[ k ] = foreshoreSlope( Math.max( coast[ k * COAST_CHANNELS + COAST.beachWidth ], 4 ) );
-
-	}
-	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: COAST_CELL };
-	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BERM[ 1 ] };
+	const n = 2 * LAND.half / SURF_CELL, terrain = island.data.grids.terrain;
+	const data = new Float32Array( n * n ), slope = new Float32Array( n * n ).fill( BEACH_FACE.slope );
+	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) data[ j * n + i ] = beachShare( terrain, - LAND.half + ( i + 0.5 ) * SURF_CELL, - LAND.half + ( j + 0.5 ) * SURF_CELL );
+	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: SURF_CELL };
+	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BEACH_FACE.berm };
 
 }
 

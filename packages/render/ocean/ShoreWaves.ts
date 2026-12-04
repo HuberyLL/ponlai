@@ -99,9 +99,9 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // Tidewater's FFT supplies every incident wave at the rock. This rocky boundary is a Ponlai
 // extension: a weak mirrored response and whitewater use that wave's height and orbital velocity.
 //
-// One system along the coast: the coast's kinds (the island's coast field) give each point the
+// One system along the coast: the island's world gives each point the
 // beach's share of its coast, which takes the beaches' surf (Surf.ts, from tidewater's beach waves),
-// and the rest, the cliffs and the grass banks' low earth steps, takes the rock's reflection and
+// and the rest, the cliffs and the grass banks, takes the rock's reflection and
 // white water; where a beach meets a cliff they blend by that share. The surf is the swell's own
 // waves grown in the shallows: it reads the swell's travel time and heading to each point and the
 // share of it that arrives there (ShoreWaveField.ts `surfFieldPixels`, from the floor's depth, the

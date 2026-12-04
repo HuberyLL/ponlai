@@ -25,8 +25,8 @@ import { SeaHabitat } from './SeaHabitat.ts';
 // sand. The measure here is the swell's orbital velocity at the bed relative to its velocity at
 // WAVE_REF_DEPTH, times the coast's exposure: linear wave theory's bed velocity, a / sinh( k h ), for
 // a wave of period SWELL_PERIOD (the wavenumber from Eckart's approximation to the dispersion
-// relation, within 5 % of it), and the exposure the coast's own (the coast field's `waves`, which
-// the floor's reef reads too: SeaHabitat.ts `exposure`). The swell's heading is the prevailing one
+// relation, within 5 % of it), and the exposure the coast's own (the sea cliff's share of the coast
+// near by, which the floor's reef reads too: SeaHabitat.ts `exposure`). The swell's heading is the prevailing one
 // (look/Swell.ts SWELL_HEADING), which no weather turns; its height is left out (the measure is
 // relative), so the layout is the same in every weather.
 

@@ -84,10 +84,10 @@ export interface WorldData {
 	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the land's box and
 	// 32 m round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
 	shore: ShoreField;
-	// The height map (Heights.ts) over the same bounds at 0.25 m: the land's top the main thread reads
+	// The height map (WorldShapes.ts `landHeight`) over the same bounds at 0.25 m: the land's top the main thread reads
 	// (ChunkMerge.ts `surfaceHeights`).
 	surface: ShoreField;
-	// the world's grids (WorldShapes.ts `WorldGrids`: the coast field, the far floor's grid)
+	// the world's grids (WorldShapes.ts `WorldGrids`: the terrain's rasters, the far floor's grid)
 	grids: WorldGrids;
 	// The rendered floor's height (m) over the shoreline field's bounds, at half its resolution.
 	seabedField: ShoreField;
