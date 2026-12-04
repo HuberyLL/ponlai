@@ -1,0 +1,335 @@
+// The island's terrain: the ground's height and what lies on top, on land and under the sea, as one
+// function of the point.
+//
+// The terrain is two layers and the ground is the higher of them:
+// - the rock (with its soil): the island's body, a level plateau that rolls over into the coast,
+//   and under the sea the bed the sand lies on, which stands through the sand in outcrops;
+// - the sand: the beach, and under the sea a shallow platform round the island that ends in a
+//   drop-off to the deep floor.
+// What lies on top follows from the layers: sand where the sand is the higher, else rock or turf by
+// the height and the slope (`surfaceOf`). So no surface has an outline of its own: a beach ends
+// where its sand runs out against the rock, an outcrop where the sand covers it.
+//
+// How each layer is drawn:
+// - The coast is one profile whose parameters change along it, never kinds with borders. The rock
+//   rises from the sea's level to the plateau as a parabola that starts `start` m inland and takes
+//   `run` m: a sea cliff has a short run from the waterline, a bank a longer one, and behind the
+//   beach the start recedes, which leaves room for the sand. The parameters are the beach's share
+//   and the cliff's (Beach.ts), so a beach narrows to nothing toward its ends as the rock's start
+//   comes back to the waterline.
+// - The sand has one profile everywhere: a face at FACE's slope through the waterline, up to the
+//   berm on land and down to the platform's depth under the sea. Off a rocky coast it lies SINK m
+//   lower, so the waterline there is rock.
+// - The platform's edge is where a smooth seaward coordinate passes a width that is itself a smooth
+//   field of the point (wide off the beach, narrow off the rock, varied by a slow noise). The
+//   coordinate is the land's distance near the shore and a blur of it farther out, so the floor's
+//   contours round off away from the coast and carry no crease where two stretches of coast are
+//   equally near. No height reads the nearest coast point.
+// - The plateau is level but for a swell of centimetres (Heights.ts `plateau`): the land is flat by
+//   construction, up to the coast's band.
+//
+// The world's rasters (`buildTerrain`, once per world) are on 2 m nodes by world index and are read
+// with a quadratic B-spline, so the fields are smooth and every chunk gets the same bits.
+// Exact arithmetic only (+ - * /, square roots, floor; noise from render/data.ts).
+
+import { fbm2, smax, smoothstep } from '../../render/data.ts';
+import { SWELL_HEADING } from '../look/Swell.ts';
+import { beachCoast, type BeachCoast } from './Beach.ts';
+import { plateau } from './Heights.ts';
+import { drawIsland, drawShape, mid, stream, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
+import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
+
+/** The terrain's reach from the world's centre (m) and its rasters' cell (m). */
+export const TERRAIN_HALF = LAND.half + 128;
+const CELL = 2, N = 2 * TERRAIN_HALF / CELL + 1;
+
+// The coast's profile (m). The rock's parabola: its run on a sea cliff, on a bank and behind the
+// beach, and how far inland it starts behind a whole beach (less when the beach runs all the way
+// round). The sand: its face's slope, the berm's height and its rise inland, and how far the sand
+// lies under the sea's level off a rocky coast.
+const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: 4.2, beachStart: 4.2, aroundStart: 3.2, face: 0.2, berm: 0.85, bermRise: 0.02, sink: 0.8 } as const;
+// The platform: its width off the beach and off the rock (shares of the island's radius, drawn per
+// world); its depth at the shore and how much deeper at its edge (m); the edge's run and the depth
+// at its foot (m, each varied by a slow noise); the outer slope's run and the deep floor's depth.
+const PLATFORM = {
+	wide: [ 0.7, 1 ], narrow: [ 0.28, 0.42 ], vary: 0.6, depth: 0.7, deepen: 1.5,
+	edgeRun: [ 8, 22 ], foot: [ 8, 12 ], outerRun: [ 60, 110 ], deep: [ 40, 55 ],
+} as const;
+// The rock under the sea: how deep it lies under the sand; the apron's width at a rocky coast's
+// foot (m); the clusters' size (m), the noise's window that sets how much of the platform they
+// take, and how far a rocky coast shifts it; the edge's runs (m) under which the rim is rock; the
+// outcrops' relief (m) and its grain (m); the least depth of water over any rock, at the shore and
+// 3 m off it.
+const OUTCROP = { bury: 0.5, apron: [ 3, 8 ], cluster: 26, share: [ 0.22, 0.34 ], rocky: 0.4, steep: [ 12, 18 ], boulder: 7, relief: [ 0.2, 1.1 ], top: [ 0.65, 0.5 ] } as const;
+// The waterline's share that the beach's stretch takes (drawn per world), and how often a round
+// island of a medium or a large world has a beach all the way round.
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3 } as const;
+
+const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
+const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
+const smin = ( a: number, b: number, k: number ) => - smax( - a, - b, k );
+// a slow noise as a share (0 .. 1)
+const slow = ( x: number, z: number, scale: number, ox: number, oz: number ) => clamp01( 0.5 + 0.9 * fbm2( x / scale + ox, z / scale + oz, 2 ) );
+
+/** What a world's draw chose for its terrain. */
+export interface TerrainDraw {
+	around: boolean; // the beach runs all the way round
+	fraction: number; // the coast's share that is beach
+	swell: [ number, number ]; // toward where the swell comes from
+	wide: number; narrow: number; // the platform's width off the beach and off the rock (m)
+	ox: number; oz: number; // the noises' offsets
+}
+
+/** The world's terrain rasters (2 m nodes over +-TERRAIN_HALF): the land's signed distance and two
+ * blurs of it, the coast's shares (Beach.ts) spread from the waterline and a wide blur of the
+ * beach's; `rule` is the coast along the waterline they come from. */
+export interface TerrainGrids {
+	draw: TerrainDraw;
+	rule: BeachCoast;
+	R: number;
+	dist: Float32Array; near: Float32Array; far: Float32Array;
+	beach: Float32Array; cliff: Float32Array; beachWide: Float32Array;
+}
+
+/** The terrain at a point. */
+export interface TerrainSample {
+	height: number; // the ground (m above the sea's level)
+	rock: number; sand: number; // the layers
+	sandTop: number; // 0 rock on top .. 1 sand on top
+	beach: number; cliff: number; // the coast's shares
+	edge: number; // the seaward coordinate less the platform's width (m): negative on the platform
+	outcrop: number; // 0 .. 1 in an outcrops' cluster
+	meadow: number; // 0 .. 1 a seagrass meadow's share
+	plateau: number; // the plateau's level here (m)
+}
+export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, edge: 0, outcrop: 0, meadow: 0, plateau: 0 } );
+
+// ------------------------------------------------------------------ the draw
+
+/** The island of a seed and a size for this terrain: the shape with its coast scaled to the island. */
+export function terrainShape( seed: number, size: WorldSize ): Shape {
+
+	const area = WORLD_SIZES[ size ].area;
+	return drawIsland( drawShape( seed, area, true ), area );
+
+}
+
+/** What a seed draws for its island's terrain; `around` overrides the draw of a beach all round. */
+export function drawTerrain( seed: number, shape: Shape, around?: boolean ): TerrainDraw {
+
+	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = PLATFORM;
+	const drawn = rng() < BEACH.around && shape.draw.recipe === 'round' && shape.area >= WORLD_SIZES.medium.area;
+	return {
+		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( SWELL_HEADING / 360 ),
+		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
+		ox: rng() * 256, oz: rng() * 256,
+	};
+
+}
+
+/** The land's signed distance (m, negative inland) from its lattice, continued past the lattice's
+ * edge. */
+export function landDistance( land: LandLattice ): ( x: number, z: number ) => number {
+
+	const lattice = land.signedDistance( { i0: 0, j0: 0, i1: LAND_N, j1: LAND_N } ), H = LAND.half;
+	return ( x, z ) => {
+
+		const ex = Math.max( - H - x, 0, x - H ), ez = Math.max( - H - z, 0, z - H );
+		return lattice.sample( x, z ) + Math.sqrt( ex * ex + ez * ez );
+
+	};
+
+}
+
+// ------------------------------------------------------------------ the rasters
+
+// three passes of a box of half width r nodes, the edge continued
+function blur( src: Float32Array, r: number ): Float32Array {
+
+	const a = Float64Array.from( src ), b = new Float64Array( N * N );
+	const w = 2 * r + 1, at = ( k: number ) => Math.min( N - 1, Math.max( 0, k ) );
+	for ( let pass = 0; pass < 3; pass ++ ) {
+
+		for ( let j = 0; j < N; j ++ ) {
+
+			let sum = 0;
+			for ( let i = - r; i <= r; i ++ ) sum += a[ j * N + at( i ) ];
+			for ( let i = 0; i < N; i ++ ) { b[ j * N + i ] = sum / w; sum += a[ j * N + at( i + r + 1 ) ] - a[ j * N + at( i - r ) ]; }
+
+		}
+		for ( let i = 0; i < N; i ++ ) {
+
+			let sum = 0;
+			for ( let j = - r; j <= r; j ++ ) sum += b[ at( j ) * N + i ];
+			for ( let j = 0; j < N; j ++ ) { a[ j * N + i ] = sum / w; sum += b[ at( j + r + 1 ) * N + i ] - b[ at( j - r ) * N + i ]; }
+
+		}
+
+	}
+	return Float32Array.from( a );
+
+}
+
+// a raster at ( x, z ): the quadratic B-spline over its nine nearest nodes (smooth; it keeps a
+// field that is linear)
+function read( a: Float32Array, x: number, z: number ): number {
+
+	const fx = Math.min( N - 2, Math.max( 1, ( x + TERRAIN_HALF ) / CELL ) ), fz = Math.min( N - 2, Math.max( 1, ( z + TERRAIN_HALF ) / CELL ) );
+	const i = Math.floor( fx + 0.5 ), j = Math.floor( fz + 0.5 ), tx = fx - i, tz = fz - j;
+	const x0 = 0.5 * ( 0.5 - tx ) * ( 0.5 - tx ), x1 = 0.75 - tx * tx, x2 = 0.5 * ( 0.5 + tx ) * ( 0.5 + tx );
+	const z0 = 0.5 * ( 0.5 - tz ) * ( 0.5 - tz ), z1 = 0.75 - tz * tz, z2 = 0.5 * ( 0.5 + tz ) * ( 0.5 + tz );
+	const k = j * N + i;
+	return z0 * ( x0 * a[ k - N - 1 ] + x1 * a[ k - N ] + x2 * a[ k - N + 1 ] )
+		+ z1 * ( x0 * a[ k - 1 ] + x1 * a[ k ] + x2 * a[ k + 1 ] )
+		+ z2 * ( x0 * a[ k + N - 1 ] + x1 * a[ k + N ] + x2 * a[ k + N + 1 ] );
+
+}
+
+// The coast's shares spread from the waterline over the land and the sea: each is its mean over the
+// waterline's points near by (a normalised blur of the points' values, Knutsson and Westin's
+// normalised convolution), at SPREAD's three widths (nodes), the narrowest that still reaches the
+// point. So a share changes over the land and the sea as smoothly as along the coast, in every
+// direction alike, and carries no line out from the coast.
+const SPREAD = [ 2, 6, 18 ] as const;
+function spread( coast: BeachCoast, values: Float32Array[] ): Float32Array[] {
+
+	const weight = new Float32Array( N * N ), sums = values.map( () => new Float32Array( N * N ) );
+	for ( let k = 0; k < coast.x.length; k ++ ) {
+
+		const q = Math.floor( ( coast.z[ k ] + TERRAIN_HALF ) / CELL + 0.5 ) * N + Math.floor( ( coast.x[ k ] + TERRAIN_HALF ) / CELL + 0.5 );
+		weight[ q ] += 1;
+		sums.forEach( ( s, c ) => { s[ q ] += values[ c ][ k ]; } );
+
+	}
+	const out = values.map( () => new Float32Array( N * N ) );
+	// from the widest to the narrowest, each taking over where its weight is enough (a share of
+	// what a straight coast through the point gives it)
+	for ( let level = SPREAD.length - 1; level >= 0; level -- ) {
+
+		const r = SPREAD[ level ], w = blur( weight, r ), full = 0.5 / ( 2 * r + 1 );
+		sums.forEach( ( s, c ) => {
+
+			const b = blur( s, r ), o = out[ c ];
+			for ( let q = 0; q < N * N; q ++ ) if ( w[ q ] > 1e-6 ) o[ q ] += ( b[ q ] / w[ q ] - o[ q ] ) * ( level === SPREAD.length - 1 ? 1 : smoothstep( 0.05 * full, 0.5 * full, w[ q ] ) );
+
+		} );
+
+	}
+	return out;
+
+}
+
+/** The world's terrain rasters, from the island's shape, the draw and the land's distance. */
+export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number, z: number ) => number ): TerrainGrids {
+
+	const R = Math.sqrt( shape.area / Math.PI );
+	const b = shape.land.bounds();
+	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around );
+	const d = new Float32Array( N * N );
+	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) d[ j * N + i ] = dist( - TERRAIN_HALF + i * CELL, - TERRAIN_HALF + j * CELL );
+	const [ beach, cliff ] = spread( rule, [ rule.beach, rule.cliff ] );
+	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ) };
+
+}
+
+// ------------------------------------------------------------------ the terrain
+
+/** The terrain at ( x, z ), into `out`. `d` is the land's signed distance there (m, negative
+ * inland), exact near the coast. */
+export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out: TerrainSample ): TerrainSample {
+
+	const C = COAST, F = PLATFORM, O = OUTCROP, { ox, oz } = g.draw, R = g.R;
+	const beach = clamp01( read( g.beach, x, z ) ), cliff = clamp01( read( g.cliff, x, z ) );
+	const wide = smoothstep( 0.15, 0.6, read( g.beachWide, x, z ) );
+	const P = plateau( x, z ), u = - d, s = Math.max( d, 0 );
+
+	// ---- the seaward coordinate: the land's distance at the shore, its blurs farther out
+	let q = s;
+	if ( s > 2 ) {
+
+		q = lerp( s, read( g.near, x, z ), smoothstep( 2, 10, s ) );
+		if ( s > 15 ) q = lerp( q, read( g.far, x, z ), smoothstep( 15, 50, s ) );
+		q = Math.max( q, 0.3 * s );
+
+	}
+
+	// ---- the sand: the face through the waterline, the berm, the platform, the edge, the deep
+	// (off a rocky coast the sand lies lower at the shore alone: the platform's depth takes over)
+	const sink0 = C.sink * ( 1 - smoothstep( 0, 0.15, beach ) ), sink = sink0 * ( 1 - smoothstep( 2, 9, s ) );
+	const W = lerp( g.draw.narrow, g.draw.wide, wide ) * ( 1 + F.vary * fbm2( x / ( 1.3 * R ) + ox, z / ( 1.3 * R ) + oz, 2 ) );
+	const edgeRun = lerp( F.edgeRun[ 0 ], F.edgeRun[ 1 ], slow( x, z, 90, ox + 5.2, oz - 2.6 ) );
+	// (past the edge the coordinate wanders, so the slopes' contours do not copy the edge's)
+	let edge = q - W;
+	if ( edge > 0 ) edge += 0.5 * edgeRun * fbm2( x / 37 + ox - 4.1, z / 37 + oz + 6.3, 3 ) * smoothstep( 0, edgeRun, edge );
+	const shelf = smax( sink + 0.45, F.depth + 0.5 * ( 1 - wide ) + F.deepen * clamp01( q / W ) + 0.25 * fbm2( x / 33 + ox + 8.8, z / 33 + oz + 0.7, 2 ), 0.2 );
+	let depth = smin( sink + C.face * q, shelf, 0.4 );
+	if ( edge > 0 ) {
+
+		const base = lerp( F.foot[ 0 ], F.foot[ 1 ], slow( x, z, 110, ox - 0.9, oz - 6.1 ) );
+		const outer = lerp( F.outerRun[ 0 ], F.outerRun[ 1 ], slow( x, z, 100, ox + 2.4, oz + 9.7 ) );
+		const deep = lerp( F.deep[ 0 ], F.deep[ 1 ], clamp01( 0.5 + 1.2 * fbm2( x / 170 + 4.4, z / 170 - 3.3, 3 ) ) );
+		depth += Math.max( 0, base - shelf ) * smoothstep( 0, edgeRun, edge ) + ( deep - base ) * smoothstep( 0.5 * edgeRun, edgeRun + outer, edge );
+		// the floor's undulation, growing with depth
+		depth -= Math.min( 3, 0.07 * depth ) * smoothstep( 6, 14, depth ) * fbm2( x / 19 + 2.2, z / 19 - 6.4, 3 );
+
+	}
+	const sand = d <= 0 ? - sink0 + smin( C.face * u, C.berm + C.bermRise * u, 0.2 ) : - depth;
+
+	// ---- the rock on land: a parabola from the sea's level to the plateau, continued below its
+	// start by its tangent
+	// (a beach all the way round varies in width, or it would be a ring of one width)
+	const start = ( g.draw.around ? C.aroundStart * lerp( 0.6, 1.3, slow( x, z, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : C.beachStart ) * beach;
+	const run = lerp( lerp( C.bankRun, C.cliffRun, cliff ), C.scarpRun, beach );
+	const t = ( u - start ) / run;
+	const land = t >= 1 ? P : t >= 0 ? P * ( 1 - ( 1 - t ) * ( 1 - t ) ) : 2 * P * t;
+
+	// ---- the rock under the sea: under the sand, but for its outcrops: an apron at the rocky
+	// coast's foot; clusters, few off the beach (none in its surf) and most of the floor off the
+	// rocky coast, down the edge's upper slope; and the platform's rim where the edge is too steep
+	// to hold sand. So the floor is sand off the beach and rock off the rock, grading between
+	const apronWidth = lerp( O.apron[ 0 ], O.apron[ 1 ], slow( x, z, 21, ox + 1.7, oz + 3.3 ) );
+	const apron = ( 1 - smoothstep( 0.1, 0.5, beach ) ) * ( 1 - smoothstep( 0.5 * apronWidth, apronWidth, s ) );
+	const surf = smoothstep( 0.2, 0.6, beach ) * ( 1 - smoothstep( 10, 18, s ) );
+	const stone = fbm2( x / O.cluster + ox + 3.1, z / O.cluster + oz - 7.7, 3 ), slope = 1 - smoothstep( 0.6 * edgeRun, edgeRun, edge );
+	const cluster = smoothstep( O.share[ 0 ], O.share[ 1 ], stone + O.rocky * ( 1 - wide ) ) * slope * ( 1 - surf );
+	const rim = smoothstep( - 4, 0, edge ) * slope * ( 1 - smoothstep( O.steep[ 0 ], O.steep[ 1 ], edgeRun ) ) * smoothstep( - 0.05, 0.1, stone );
+	const outcrop = Math.max( apron, cluster, rim );
+	const boulder = clamp01( 0.5 + 0.9 * fbm2( x / O.boulder + 9.1, z / O.boulder + 4.3, 2 ) );
+	let bed = - depth - O.bury + outcrop * ( O.bury + lerp( O.relief[ 0 ], O.relief[ 1 ], boulder ) * ( 1 + Math.min( 2, 0.12 * depth ) ) );
+	bed = - smax( - bed, lerp( O.top[ 0 ], O.top[ 1 ], smoothstep( 0, 3, s ) ), 0.2 );
+	const rock = smax( land, bed, 0.3 );
+
+	// ---- the ground: the higher layer. Where a beach ends, neither layer is at the sea's level
+	// at the waterline; what they leave there is taken off, so the land's edge is the waterline
+	const land0 = start > 0 ? - 2 * P * start / run : 0;
+	const height = smax( rock, sand, 0.25 ) - smax( land0, - sink0, 0.25 ) * ( 1 - smoothstep( 0, 2.5, Math.abs( d ) ) );
+
+	out.height = height; out.rock = rock; out.sand = sand;
+	out.sandTop = smoothstep( - 0.06, 0.06, sand - rock );
+	out.beach = beach; out.cliff = cliff; out.edge = edge; out.outcrop = outcrop; out.plateau = P;
+	// a seagrass meadow: on the platform's sand, 1.5 to 5 m deep, off the surf and the outcrops
+	// (its outline wanders with the outcrops' noises, so it has no straight side)
+	const mx = x + 9 * stone, mz = z + 9 * ( boulder - 0.5 );
+	out.meadow = edge < 0 && depth > 1.2 ? smoothstep( 0.08, 0.2, fbm2( mx / ( 0.7 * R ) + ox - 6.6, mz / ( 0.7 * R ) + oz + 1.9, 3 ) )
+		* smoothstep( 1.2, 1.8, depth ) * ( 1 - smoothstep( 4, 6, depth ) ) * out.sandTop * ( 1 - outcrop ) * ( 1 - surf ) : 0;
+	return out;
+
+}
+
+// ------------------------------------------------------------------ the surfaces
+
+/** The surfaces, in `surfaceOf`'s order. */
+export const SURFACES = [ 'turf', 'bank', 'rockFace', 'drySand', 'wetSand', 'seaSand', 'seaRock', 'seagrass' ] as const;
+export type Surface = typeof SURFACES[ number ];
+
+/** What lies on top at a sample whose ground slopes at `slope` (rise over run): on sand, dry above
+ * the swash, wet round the waterline, a meadow or bare sand under the sea; on rock, turf where the
+ * land is level, a bank's earth and grass where it slopes, a rock face where it is steep, bare rock
+ * at the waterline and under the sea. */
+export function surfaceOf( s: TerrainSample, slope: number ): Surface {
+
+	if ( s.sandTop > 0.5 ) return s.height > 0.3 ? 'drySand' : s.height > - 0.3 ? 'wetSand' : s.meadow > 0.5 ? 'seagrass' : 'seaSand';
+	if ( s.height < 0.15 ) return 'seaRock';
+	return slope > 1 ? 'rockFace' : slope > 0.35 || s.height < s.plateau - 0.4 ? 'bank' : 'turf';
+
+}
