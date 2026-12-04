@@ -66,7 +66,7 @@
 //
 // Measures, three lines per island on stdout and in index.json:
 // - the island: the recipe, the candidate kept and how many were drawn, whether it passed, and the
-//   checks' measures (Playability.ts: the largest plateau stretch's share of the land, the most the
+//   checks' measures (Playability.ts: the flat land's area, the largest plateau stretch's, the most the
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
 //   narrows, the farthest land from the centre), and the generation's time;
 // - the terrain: the land's area (m^2), the equivalent radius R, whether the beach runs all round,
@@ -87,7 +87,8 @@
 //   (under 5 m, 5 to 20 m, over 20 m), the distance out from the coast at which the floor first
 //   passes 10 m and 20 m of depth (10th, 50th and 90th percentile over the coast), and the world's
 //   chunks (SeabedTile.ts `floorCells` on the far grid, built as WorldLand.ts builds it).
-// After the islands, per size on stdout and in stats.json: the flat share's mean, least and most,
+// After the islands, per size on stdout and in stats.json: the mean, least and most of the flat
+// land's area (the checks'), of the land's area and of the flat share (the terrain line's),
 // the mean beach share, the islands with more than one beach stretch, the worst waterline and the
 // worst crease per zone; the share of seeds whose island passes every check, the share whose first
 // candidate passes, the mean and most candidates drawn, the mean and longest generation time, the
@@ -188,17 +189,16 @@ function island( seed, size ) {
 	const dist = made.dist, s = terrainSample();
 	const sample = ( x, z ) => terrainAt( grids, dist( x, z ), x, z, s );
 	return {
-		seed, size, candidate: made.candidate, tries: made.tries, checks: made.checks, land: made.land, shape: made.shape,
+		seed, size, candidate: made.candidate, tries: made.tries, draws: made.draws, checks: made.checks, land: made.land, shape: made.shape,
 		draw: grids.draw, grids, dist, sample, at: ( x, z ) => sample( x, z ).height, ms,
 	};
 
 }
 
 // The checks a candidate's measures fail (Playability.ts `measure`).
-function failedChecks( c, size ) {
+function failedChecks( c ) {
 
 	const failed = [];
-	if ( c.flatShare < CHECKS.flatShare[ size ] ) failed.push( 'flat' );
 	if ( c.level > CHECKS.level ) failed.push( 'level' );
 	if ( c.pieces !== 1 ) failed.push( 'pieces' );
 	if ( c.narrow > CHECKS.narrow ) failed.push( 'narrow' );
@@ -827,7 +827,7 @@ function run() {
 
 		const t = island( seed, size ), r = terrainMeasures( t );
 		// the first candidate's failures (one more run of it when it was not kept)
-		const firstFailed = failedChecks( t.candidate === 0 ? t.checks : candidate( candidateSeed( seed, 0 ), size ).checks, size );
+		const firstFailed = failedChecks( t.candidate === 0 ? t.checks : candidate( candidateSeed( seed, 0 ), size ).checks );
 		if ( ! opts.stats ) {
 
 			const f = terrainFields( t, frameOf( t ), opts.px );
@@ -845,14 +845,14 @@ function run() {
 		const rule = t.grids.rule, c = t.checks;
 		const sea = floorMeasures( t, FRAME[ size ] * opts.frame );
 		const entry = {
-			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
+			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, draws: t.draws, checks: c, firstFailed, ms: Math.round( t.ms ),
 			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
 		};
 		entry.kind = kindOf( entry );
 		index.push( entry );
 		const k = r.crease;
-		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries }, ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
-			+ `checks: flat stretch ${ c.flatShare.toFixed( 3 ) }, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
+		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries } (drawn ${ t.draws } times), ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
+			+ `checks: flat land ${ c.flat.toFixed( 0 ) } m2, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
 		console.log( `${ size } ${ seed } terrain: ${ entry.kind } island, area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
@@ -868,7 +868,8 @@ function run() {
 
 		const list = index.filter( ( e ) => e.size === size ), n = list.length, passed = list.filter( ( e ) => e.checks.pass );
 		const flats = list.map( ( e ) => e.flatShare ), worst = ( zone, key ) => Math.max( ...list.map( ( e ) => e.crease[ zone ][ key ] ) );
-		const firstFailures = { flat: 0, level: 0, pieces: 0, narrow: 0, fits: 0 };
+		const firstFailures = { level: 0, pieces: 0, narrow: 0, fits: 0 };
+		const flatLand = list.map( ( e ) => e.checks.flat );
 		for ( const e of list ) for ( const name of e.firstFailed ) firstFailures[ name ] ++;
 		// how many islands each recipe drew and how many of them passed (with --raw, each seed's own
 		// first candidate: how often a recipe is drawn and how often it is playable)
@@ -877,20 +878,25 @@ function run() {
 		const r = report[ size ] = {
 			recipes,
 			seeds: n, flat: { mean: flats.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flats ), most: Math.max( ...flats ) },
+			flatLand: { mean: flatLand.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flatLand ), most: Math.max( ...flatLand ) },
+			land: { mean: list.reduce( ( a, e ) => a + e.area, 0 ) / n, least: Math.min( ...list.map( ( e ) => e.area ) ), most: Math.max( ...list.map( ( e ) => e.area ) ) },
 			kinds: kindCounts( list ), beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, moreThanOneBeach: list.filter( ( e ) => e.beachRuns > 1 ).map( ( e ) => e.seed ),
 			worstWaterline: Math.max( ...list.map( ( e ) => e.waterline ) ),
 			worstCrease: Object.fromEntries( [ 'land', 'shore', 'sea' ].map( ( zone ) => [ zone, { p999: worst( zone, 'p999' ), max: worst( zone, 'max' ) } ] ) ),
 			pass: passed.length / n, firstPass: list.filter( ( e ) => e.firstFailed.length === 0 ).length / n,
 			meanTries: list.reduce( ( a, e ) => a + e.tries, 0 ) / n, mostTries: Math.max( ...list.map( ( e ) => e.tries ) ),
+			meanDraws: list.reduce( ( a, e ) => a + e.draws, 0 ) / n, mostDraws: Math.max( ...list.map( ( e ) => e.draws ) ),
 			meanMs: Math.round( list.reduce( ( a, e ) => a + e.ms, 0 ) / n ), longestMs: Math.max( ...list.map( ( e ) => e.ms ) ),
 			mostRadius: Math.max( 0, ...passed.map( ( e ) => e.checks.radius ) ), mostLevel: Math.max( 0, ...passed.map( ( e ) => e.checks.level ) ), firstFailures,
 		};
 		const w = r.worstCrease;
-		console.log( `${ size }: flat mean ${ r.flat.mean.toFixed( 3 ) } least ${ r.flat.least.toFixed( 3 ) } most ${ r.flat.most.toFixed( 3 ) }; beach share mean ${ r.beachShare.toFixed( 2 ) }; `
+		console.log( `${ size }: flat land m2 mean ${ r.flatLand.mean.toFixed( 0 ) } least ${ r.flatLand.least.toFixed( 0 ) } most ${ r.flatLand.most.toFixed( 0 ) }; `
+			+ `land m2 mean ${ r.land.mean.toFixed( 0 ) } least ${ r.land.least.toFixed( 0 ) } most ${ r.land.most.toFixed( 0 ) }; `
+			+ `flat mean ${ r.flat.mean.toFixed( 3 ) } least ${ r.flat.least.toFixed( 3 ) } most ${ r.flat.most.toFixed( 3 ) }; beach share mean ${ r.beachShare.toFixed( 2 ) }; `
 			+ `by kind ${ Object.entries( r.kinds ).map( ( [ name, v ] ) => `${ name } ${ v }` ).join( ', ' ) }; `
 			+ `more than one beach stretch ${ r.moreThanOneBeach.join( ',' ) || 'none' }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
 			+ `worst crease 99.9th/max land ${ fx( w.land.p999 ) }/${ fx( w.land.max ) } shore ${ fx( w.shore.p999 ) }/${ fx( w.shore.max ) } sea ${ fx( w.sea.p999 ) }/${ fx( w.sea.max ) }` );
-		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, `
+		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, draws to fit the flat land mean ${ r.meanDraws.toFixed( 2 ) } most ${ r.mostDraws }, `
 			+ `time mean ${ r.meanMs } ms longest ${ r.longestMs } ms, farthest land ${ r.mostRadius.toFixed( 0 ) } m, roughest flat ${ r.mostLevel.toFixed( 3 ) } m; first-candidate failures ${ JSON.stringify( firstFailures ) }` );
 		console.log( `${ size }: recipes (passed/drawn) ${ Object.entries( recipes ).map( ( [ name, c ] ) => `${ name } ${ c.passed }/${ c.drawn }` ).join( ', ' ) }` );
 

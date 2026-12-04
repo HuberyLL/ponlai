@@ -46,7 +46,7 @@
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
 import { beachCoast, SAND_SHARE, type BeachCoast } from './Beach.ts';
 import { plateau } from './Heights.ts';
-import { drawIsland, drawShape, mid, stream, swellTurn, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
+import { drawIsland, drawShape, mid, stream, swellTurn, type Shape } from './IslandShape.ts';
 import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
 
 /** The terrain's reach from the world's centre (m) and its rasters' cell (m). */
@@ -99,11 +99,9 @@ const ROCKS = { group: 26, share: [ 0.3, 0.4 ], rocky: 0.3, fade: [ SHALLOWS.vis
 // The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
 // of an island without a bay, Beach.ts), how often an island has a beach all the way round, and how
 // often an island that has not has no beach at all. Both are drawn for every island, whatever its
-// shape and size. A beach all round takes a band of the plateau as wide as the bank behind it, so
-// about half the islands drawn with one fail the flat check (Playability.ts), the slender shapes
-// most, and give way to the next candidate: of the islands played, about one in eight is sand all
-// round, most of them compact, and one in ten rock all round (measured with `top-view --stats`).
-const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.13 } as const;
+// shape and size, and the land grows to keep the flat land's area (Playability.ts), so no check
+// turns either away: of the islands played, 15% are sand all round and about 10% rock all round.
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.15, bare: 0.12 } as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
@@ -149,10 +147,10 @@ export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 
 
 // ------------------------------------------------------------------ the draw
 
-/** The island of a seed and a size for this terrain: the shape with its coast scaled to the island. */
-export function terrainShape( seed: number, size: WorldSize ): Shape {
+/** The island of a seed at a land's area (m^2) for this terrain: the shape with its coast scaled to
+ * the island. */
+export function terrainShape( seed: number, area: number ): Shape {
 
-	const area = WORLD_SIZES[ size ].area;
 	return drawIsland( drawShape( seed, area, true ), area );
 
 }

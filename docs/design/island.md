@@ -26,9 +26,11 @@ Contents:
 - The island is generated whole when a world begins, from the world's seed and size, and does not
   change in play ([Game design](game-design.md#the-island)). It is not grown or eroded: its shape
   is drawn directly, by rules that pick values within natural ranges.
-- The sizes are about 3,000, 5,000 and 8,000 m² of land (small, medium and large). The medium
-  island holds a town of about thirty islanders with little to spare, the small one is tight and the
-  large one roomy; each size is about 1.6 times the last, so a step shows in play.
+- The sizes are 2,300, 4,100 and 6,700 m² of flat land (small, medium and large), whatever the
+  island's shape and coast: the land is drawn large enough that the coast's band leaves that much
+  flat, so a beach is added to the island, never taken from its flat land. The medium island holds
+  a town of about thirty islanders with little to spare, the small one is tight and the large one
+  roomy; each size is about 1.6 to 1.8 times the last, so a step shows in play.
 - The shape follows a recipe: round, long, crescent, branched, gourd or teardrop. A recipe is a
   skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
   its recipe and its proportions once; middle values are common and the extremes rare.
@@ -56,10 +58,8 @@ Contents:
   coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
   over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
   side that faces away from the swell. A teardrop has its beach round the end of its tail. Whatever
-  its shape and size, about one island in eight has a beach all the way round, as a sand island
-  has, and about one in ten has no beach at all. A beach all round takes a band of the flat land,
-  so a slender island with one seldom passes the playability checks, and most sand islands are
-  compact. Each world draws the heading
+  its shape and size, about one island in seven has a beach all the way round, as a sand island
+  has, and about one in ten has no beach at all. Each world draws the heading
   its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
   where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
   coast that faces the swell.
@@ -86,12 +86,13 @@ Contents:
 
 ## Playability
 
-Every world is checked before it is played on: its largest stretch of flat land is large enough,
-the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
-to use, and it fits the world. The coast needs no check: the game asks for no beach, and where an
-island has one it is a single stretch by construction. A world that fails gives way to another
-drawn from the same seed, up to a limit, so the same seed and size always make the same world. The
-checks' values: `packages/island/world/Playability.ts`.
+Every world's flat land is its size's by construction: its largest stretch of flat land is
+measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
+checked before it is played on: the ground under a house's footprint is level, the land is one
+piece, no part of it is too narrow to use, and it fits the world. The coast needs no check: the
+game asks for no beach, and where an island has one it is a single stretch by construction. A
+world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
+size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 

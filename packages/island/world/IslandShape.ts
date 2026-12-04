@@ -21,8 +21,9 @@
 //   coast's turns. A coast's style (`CoastStyle`) sets their sizes: in metres, so a larger island
 //   gets more bays and headlands rather than larger ones, or in the island's radius
 //   (`scaledCoast`), so every size has the same few.
-// - The skeleton (never the noise) is scaled until the land's area is the world size's
-//   (`WORLD_SIZES`), by bisection on a 1 m raster; then the land is drawn at the lattice's 0.25 m,
+// - The skeleton (never the noise) is scaled until the land's area is the one asked for (Playability.ts
+//   asks for the one whose flat land is the world size's, `WORLD_SIZES`), by bisection on a 1 m
+//   raster; then the land is drawn at the lattice's 0.25 m,
 //   rounded (no inlet narrower than about 8 m, no neck narrower than about 6 m), kept to the parts
 //   the skeleton lies in, and its lakes filled.
 //
@@ -33,11 +34,12 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { fbm2, hash3i, mulberry32, type Rng } from '../../render/data.ts';
 import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
-/** The world's sizes: the land's area (m^2). */
+/** The world's sizes: the flat land's area (m^2), the land the coast's band leaves level
+ * (Playability.ts draws the land until its flat land is this). */
 export const WORLD_SIZES = {
-	small: { area: 3000 },
-	medium: { area: 5000 },
-	large: { area: 8000 },
+	small: { flat: 2300 },
+	medium: { flat: 4100 },
+	large: { flat: 6700 },
 } as const;
 export type WorldSize = keyof typeof WORLD_SIZES;
 export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'string' && Object.hasOwn( WORLD_SIZES, s );

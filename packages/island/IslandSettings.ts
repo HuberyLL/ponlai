@@ -14,7 +14,7 @@ export const ISLAND_SETTINGS = {
 	cameraInput: { type: 'choice', default: 'on', values: [ 'on', 'off', '' ], about: '`off`: the hand does not move the island camera; named bare, as `on`' },
 	// the island
 	seed: { type: 'text', default: '1', about: 'the world\'s seed: a whole number, or any text (hashed)' },
-	size: { type: 'choice', default: 'medium', values: [ 'small', 'medium', 'large' ], about: 'the island\'s size: 3,000, 5,000 or 8,000 m² of land' },
+	size: { type: 'choice', default: 'medium', values: [ 'small', 'medium', 'large' ], about: 'the island\'s size: 2,300, 4,100 or 6,700 m² of flat land' },
 	worldCache: { type: 'choice', default: 'on', values: [ 'on', 'off', '0', '' ], about: '`off` or `0`: generates every chunk instead of reading the browser\'s cache' },
 	bamboo: { type: 'list', default: 'the default groves', about: 'another look of the bamboo: `cover,height`' },
 	plants: { type: 'choice', default: 'on', values: [ 'off' ], debug: true, about: '`off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light' },
