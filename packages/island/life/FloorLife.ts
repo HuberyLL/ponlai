@@ -200,6 +200,8 @@ const THIN_GROW = 1.3;
 const MEADOW_SHALLOW = 0.4, MEADOW_DEPTH = 9;
 // the deepest the sea cucumbers lie (m)
 const CUCUMBER_DEPTH = 11;
+// the height (m) above which a stone's faces are out of the water too often for anything to settle
+const DRY = - 0.4;
 // The small giant clams on the stones (`clamShare`, laid out after every other settler): the depths
 // (m) they live at, faded over a metre or two at each end as `pick` fades a kind; the least slope (the
 // surface normal's y) they sit on; and how many a square metre of such rock takes where nothing else
@@ -648,7 +650,8 @@ export class FloorLife {
 			for ( let tries = 0, n = 0; tries < want * 4 && n < want; tries ++ ) {
 
 				const p = surfacePoint( r, sdf, rng );
-				if ( ! p ) continue;
+				// (nothing settles on a stone's faces at or above the low water)
+				if ( ! p || p.y > DRY ) continue;
 				const k = this.pick( - p.y, p.n.y, rng, E.wave( p.x, p.z, - p.y ), p.x, p.z );
 				if ( k < 0 ) continue;
 				const K = this.kinds[ k ];

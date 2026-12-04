@@ -21,8 +21,9 @@
 //           medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
 //           `groveAt` below OPEN) and the groves' floor's print beside them. (The blades are generated
 //           on the GPU as they draw, Grass.ts: nothing to count here.)
-//   stones  on each seed run: no two stones overlap, every crown lies at or below -1.30 m,
-//           every stone lies within its class's reach of its cell (`checkStones`). Once per run, over
+//   stones  on each seed run: no two stones overlap, and
+//           every stone lies within its class's reach of its cell (`checkStones`, which also prints
+//           how many stones stand out of the sea and how high, unjudged). Once per run, over
 //           the medium lands of seeds 1 - 12 (DENSITY_SEEDS), per 100 m of coast against the placement's own
 //           counts on the same lands: each class within 20 % (TODAY), so are the large stones
 //           (SIZES), and stones of 0.6 m or more within 2.5 m of the coast lie denser below the
@@ -89,7 +90,7 @@ const COAST_STEP = 0.25;
 const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
 // the seeds whose lands the density is counted on
 const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
-const TODAY = [ 29.4, 31.2, 14.3, 2.5 ];
+const TODAY = [ 29.0, 30.7, 39.5, 3.2 ];
 
 // Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
@@ -425,13 +426,15 @@ function concat( parts ) {
 
 // ------------------------------------------------------------------ the stones
 
-// The land's stones (every chunk's, with their cells): clear of each other, crowns at or below
-// -1.30 m, each within its class's reach of its cell.
+// The land's stones (every chunk's, with their cells): clear of each other, each within its class's
+// reach of its cell. How many stand out of the sea, and how high, is printed and not judged.
 function checkStones( island, shares ) {
 
 	const label = `stones seed ${ island.seed }`;
 	const stones = shares.flatMap( ( s ) => s.rocks ), cells = shares.flatMap( ( s ) => s.cells );
 	let pairs = 0, crowns = 0, reach = 0, overlaps = 0, highest = - Infinity;
+	// a stone's top, before its beds' tilt: Stones.ts TOP of its height over its centre
+	const TOP = 0.88;
 	// neighbours through a 4 m grid: two stones farther apart than twice their sizes are not tested
 	const grid = new Map(), G = 4, key = ( i, j ) => `${ i },${ j }`;
 	stones.forEach( ( r, i ) => {
@@ -444,8 +447,8 @@ function checkStones( island, shares ) {
 	const largest = Math.max( 0, ...stones.map( ( r ) => r.s ) ), span = Math.ceil( 4 * largest / G );
 	stones.forEach( ( r, i ) => {
 
-		highest = Math.max( highest, r.y + 1.6 * r.sy );
-		if ( r.y + 1.6 * r.sy > - 1.30 + 1e-9 ) crowns ++;
+		highest = Math.max( highest, r.y + TOP * r.sy );
+		if ( r.y + TOP * r.sy > 0 ) crowns ++;
 		const [ cls, ci, cj ] = cells.slice( i * 3, i * 3 + 3 ), c = CELL[ cls ];
 		const out = Math.hypot( Math.max( ci * c - r.x, 0, r.x - ci * c - c ), Math.max( cj * c - r.z, 0, r.z - cj * c - c ) );
 		if ( out > REACH[ cls ] ) reach ++;
@@ -465,8 +468,8 @@ function checkStones( island, shares ) {
 	const n = [ 0, 0, 0, 0 ];
 	for ( let i = 0; i < cells.length; i += 3 ) n[ cells[ i ] ] ++;
 	const coast = shares.reduce( ( a, s ) => a + s.coast, 0 );
-	judge( ! crowns && ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
-		`${ pairs } near pairs, ${ overlaps } overlapping; crowns at most ${ highest.toFixed( 3 ) } m (${ crowns } above -1.30); ${ reach } beyond their class's reach` );
+	judge( ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
+		`${ pairs } near pairs, ${ overlaps } overlapping; ${ crowns } stand out of the sea, the highest top at ${ highest.toFixed( 2 ) } m; ${ reach } beyond their class's reach` );
 
 }
 

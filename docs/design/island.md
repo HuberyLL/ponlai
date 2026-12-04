@@ -118,12 +118,16 @@ checks' values: `packages/island/world/Playability.ts`.
   a rocky coast's foot. Where a group of stones lies, the sand between the stones is strewn with
   rubble.
 - The stones lie in groups in the shallows, more of them off the rock coast, none in a beach's
-  surf and none below the shallows. Every stone's top stays under the water, deep enough that the
-  swell does not break over it.
-- Offshore stones stay submerged and form patchy seabed detail: no sea stacks, and nothing breaks
-  the surface off the island.
+  surf and none below the shallows. Each is a solid of its own on the bed, from a cobble half
+  buried in the sand to a stack that stands out of the water. A few stacks stand out of the sea
+  round an island, where the water is shallow enough for their size; none stands as high as the
+  island.
+- A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
+  beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
+  rock's joints and its beds' dip; a fallen block lies tilted. The breaks are sharp above the
+  waves and rounded under them.
 - Large blocks heap below the stretches of cliff that shed them. Elsewhere the floor is mostly
-  clear sand and rock. Avoid stones sprinkled evenly round the coast.
+  clear sand. Avoid stones sprinkled evenly round the coast.
 - What lies on the floor:
   - cobbles with an olive film close against the cliff's foot;
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little

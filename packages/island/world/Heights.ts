@@ -22,8 +22,7 @@ export const LAND_PEAK = PLATEAU + GROUND.height + GROUND.fine + 0.4;
  * (WorldShapes.ts `makeIslandSDF`). */
 export const FOOT = 0.2;
 /** The shallows' ceiling near the coast (m): the island's solid draws the floor above it (the
- * shallows), the floor's tiles what lies below (Bathymetry.ts). Stone crowns keep their own, lower
- * budget (-1.30 m, Stones.ts), so nothing ever reaches the surface. */
+ * shallows), the floor's tiles what lies below (Bathymetry.ts). */
 export const SHELF_CEILING = - 1.6;
 /** The distances from the coast (m) over which the shallows' ceiling rises from SHELF_CEILING to
  * the sea's level (`shelfCeiling`): the island's solid ends by SHALLOWS[ 1 ] m out whatever the
