@@ -12,7 +12,7 @@ import { StepperRow } from './SettingsRows.ts';
 //
 // The create page (docs/design/ui.md, New world), opened by the title's 新游戏: the heading 新世界,
 // one long stroke beneath it, two rows in the settings' form (a name at the left, its control at
-// the right): 大小 (小, 中, 大, each with its land's area: island/world/IslandShape.ts
+// the right): 大小 (小, 中, 大, each with its flat land's area: island/world/IslandShape.ts
 // WORLD_SIZES) as a stepper, and 种子 as a field of SEED_LENGTH characters at most, whose
 // placeholder says that an empty one is random; at the foot the keys' hints, 创建 and 返回.
 //
@@ -60,7 +60,7 @@ export class CreatePage {
 		new InkPath( rule, { colour: PALETTE.gao, opacity: 0.8 }, 29 ).set( levelStroke( 2, 756, 7, 4.2, 1.4, { entry: 0.05, exit: 0.55 } ) );
 
 		const list = el( 'div', 'pl-create-list', main );
-		const area = ( size: WorldSize ) => WORLD_SIZES[ size ].area.toLocaleString( document.documentElement.lang || undefined );
+		const area = ( size: WorldSize ) => WORLD_SIZES[ size ].flat.toLocaleString( document.documentElement.lang || undefined );
 		this.sizeRow = new StepperRow( list, {
 			id: 'size', label: t( 'front.create.size' ),
 			choices: () => SIZES.map( ( size ) => ( { id: size, words: t( 'front.create.sizeArea', { size: t( `front.world.${ size }` ), area: area( size ) } ) } ) ),
