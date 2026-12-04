@@ -2,7 +2,7 @@ import { fbm2, smoothstep } from '../../render/data.ts';
 import { seamSink, SHELF_CEILING, shelfCeiling } from './Heights.ts';
 import { seaZones, seaZonesRecord } from './Seabed.ts';
 import { TERRAIN_DEEP, TERRAIN_HALF } from './Terrain.ts';
-import { groundDistance, landHeight, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { floorGround, groundDistance, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 
 // The sea floor's heights and beds: the terrain's floor on 0.5 m tiles near the land, a 4 m grid beyond.
 //
@@ -10,7 +10,7 @@ import { groundDistance, landHeight, LAND_REACH, type Footprint, type HeightFn }
 // the rest.
 // The floor is the island's height map off the coast (Terrain.ts: the shallows, the fall past them
 // and the deep floor). A near tile reads it at
-// each point (WorldShapes.ts `landHeight`, from the footprint and the world's grids, as the
+// each point (WorldShapes.ts `floorGround`, from the footprint and the world's grids, as the
 // island's solid does); the far floor reads the far grid (`FarGrid`): the same height map on a
 // world 4 m lattice out to FAR_HALF, built once per world from the land lattice's own distance
 // (`buildFarGrid`). The floor has its detail where it lies above DETAIL_DEPTH or near the land:
@@ -18,7 +18,7 @@ import { groundDistance, landHeight, LAND_REACH, type Footprint, type HeightFn }
 // way to the far grid (`seabedFloor`'s blend, DETAIL_BLEND), so a near tile meets the far floor's
 // mesh at the same heights and slopes.
 // The island's solid draws the shallows (the floor above the shallows' ceiling, Heights.ts
-// `shelfCeiling`: the beach's foreshore, the rock at a bank's and a cliff's foot, within
+// `shelfCeiling`: the beach's foreshore, within
 // SHALLOWS[ 1 ] of the coast); the floor's meshes draw what lies below it, and sink under the
 // island past the line where the two meet (Heights.ts `seamSink`), where they are never seen.
 // Everything here is a function of world position, the land within LAND_REACH of it and the
@@ -169,7 +169,7 @@ export function seabedFloor( fp: Footprint ): HeightFn {
 	return ( x: number, z: number ) => {
 
 		const d = fp.dist( x, z ), f = far( x, z ), w = nearShare( d, f );
-		const h = w <= 0 ? f : w >= 1 ? landHeight( fp, x, z ) : landHeight( fp, x, z ) * w + f * ( 1 - w );
+		const h = w <= 0 ? f : w >= 1 ? floorGround( fp, x, z ) : floorGround( fp, x, z ) * w + f * ( 1 - w );
 		const ceiling = shelfCeiling( d ), t = h - ceiling;
 		return t <= 0 ? h : Math.max( h - seamSink( t ), ceiling - UNDER );
 

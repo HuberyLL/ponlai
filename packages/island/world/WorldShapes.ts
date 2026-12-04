@@ -16,7 +16,7 @@ import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import { seamSink, shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
-import { terrainAt, terrainDistance, terrainSample, type TerrainGrids, type TerrainSample } from './Terrain.ts';
+import { terrainAt, terrainDistance, terrainSample, wallShare, type TerrainGrids, type TerrainSample } from './Terrain.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
 
@@ -173,11 +173,9 @@ export function groundAt( fp: Footprint, x: number, z: number, out: TerrainSampl
 
 }
 
-// How much a coast is a sea cliff, for the wall (Cliff.ts): none below a cliff's share of 0.4, all
-// from 0.6. Below it the height map alone is the coast. The band is narrow: across it the wall's
-// top follows the bank's slope down, and a long stretch of it stood as a low stone kerb along the
-// foot of a grass bank.
-const cliffShare = ( t: TerrainSample ) => smoothstep( 0.4, 0.6, t.cliff );
+// How much a coast is a sea cliff, for the wall (Cliff.ts; Terrain.ts `wallShare`). Where it is
+// none the height map alone is the coast.
+const cliffShare = ( t: TerrainSample ) => wallShare( t.cliff );
 
 // The land's top at a terrain sample on the land: the terrain's ground, held at the plateau's level
 // by the wall's share where the coast is a cliff, so the island's top stays level up to the wall's
@@ -213,10 +211,34 @@ export function cliffAt( fp: Footprint, x: number, z: number ): number {
 
 }
 
-// Where the coast is a cliff, the height map under the wall is lowered to the cliff's foot over
-// the band the wall's scars and ledges reach (3.4 m from the coast, Cliff.ts), easing back to the
-// land's top over the next metre: the wall's face, not the map's step, is the cliff there.
+// Where the coast is a cliff, the height map under the wall is lowered over the band the wall's
+// scars and ledges reach (3.4 m from the coast, Cliff.ts), easing back to the land's top over the
+// next metre: the wall's face, not the map's step, is the cliff there. Under a whole wall it is
+// lowered to the sea floor's sand, which runs in under the wall from the sea, so the wall stands
+// in the sand down its whole face and the sand lies against its foot wherever the face stands;
+// where the wall gives way to a beach, to FOOT over the sea.
 const WALL_BAND = [ 3.4, 4.4 ] as const;
+
+// The ground the island's solid and the floor's tiles draw at a terrain sample, d m from the coast:
+// the height map, lowered under a cliff's wall (WALL_BAND).
+function groundUnderWall( t: TerrainSample, d: number ): number {
+
+	if ( d > 0 ) return t.height;
+	const top = landTop( t ), share = cliffShare( t );
+	if ( share <= 0 ) return top;
+	const lower = share * ( 1 - smoothstep( WALL_BAND[ 0 ], WALL_BAND[ 1 ], - d ) );
+	return top - lower * ( top - ( FOOT + share * ( t.sand - FOOT ) ) );
+
+}
+
+/** The ground the sea floor's tiles draw at ( x, z ) (Bathymetry.ts): the height map, and under a
+ * cliff's wall the sand the wall stands in (`groundUnderWall`), as the island's solid has it. */
+export function floorGround( fp: Footprint, x: number, z: number ): number {
+
+	const d = fp.dist( x, z );
+	return groundUnderWall( terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, scratch ), d );
+
+}
 
 /** Whether people can walk at ( x, z ): on the land above WALK_LEVEL, its slope under WALK_SLOPE,
  * and WALK_MARGIN inside the coast where it is a cliff (so feet never hang over the rim). */
@@ -321,14 +343,9 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 		cx = x; cz = z;
 		const d = fp.dist( x, z );
 		terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, t );
-		map = d <= 0 ? landTop( t ) : solidTop( t.height, d );
 		share = cliffShare( t );
-		if ( share > 0 && d < 0 ) {
-
-			const lower = share * ( 1 - smoothstep( WALL_BAND[ 0 ], WALL_BAND[ 1 ], - d ) );
-			map -= lower * ( map - FOOT );
-
-		}
+		map = groundUnderWall( t, d );
+		if ( d > 0 || share > 0 ) map = solidTop( map, d );
 
 	};
 

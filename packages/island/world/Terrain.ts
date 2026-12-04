@@ -26,7 +26,9 @@
 // - The sand has one profile everywhere: a face at FACE's slope through the waterline, up to the
 //   berm on land and down to the shore's depth under the sea. Off a rock coast it lies lower
 //   (COAST.sink), so the waterline there is rock, and the shallows start deeper still
-//   (COAST.plunge): a cliff stands in deep water, a beach in shallows.
+//   (COAST.plunge): a cliff stands in deep water, a beach in shallows. Off a sea cliff the
+//   floor is at its depth from the waterline out: the wall (Cliff.ts) is the rock's face down to
+//   the sand, and the sand lies against the wall's foot.
 // - Under the sea the floor is one profile of a smooth seaward coordinate, with no terrace and no
 //   step: from the shore's depth it deepens to SHALLOWS.visible across the shallows' width, gently
 //   by the shore and faster outward, and past that it falls on to the deep floor. The width is
@@ -84,6 +86,11 @@ const SHALLOWS = {
 export const VISIBLE_DEPTH = SHALLOWS.visible;
 // How deep the rock lies under the sand under the sea (m).
 const BURY = 0.5;
+
+/** How much a coast is a sea cliff, for the wall (Cliff.ts), from the cliff's share of the coast:
+ * none below a share of 0.4, all from 0.6. The band is narrow: across it the wall's top follows
+ * the ground's slope down, and a long stretch of it stands as a low stone kerb. */
+export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, cliff );
 // Where the stones' groups stand: the groups' size (m), the noise's window that sets how much of
 // the floor they take (about a tenth off the beach), how far a rocky coast shifts it (about two
 // fifths of the floor there), and the depths (m) over which they thin out to none, round the depth
@@ -384,7 +391,11 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	const land = t >= 1 ? P : t >= 0 ? P * ( 1 - ( 1 - t ) * ( 1 - t ) ) : 2 * P * t;
 
 	// ---- the rock under the sea: under the sand
-	const rock = smax( land, - depth - BURY, 0.3 );
+	// (off a sea cliff the wall is the rock's face down to the floor, Cliff.ts: the land's rock does
+	// not run on under the sea as a slope, which stood in front of the wall as a smooth ramp from
+	// the waterline to the floor and hid the wall's own face under the water)
+	const buried = - depth - BURY;
+	const rock = lerp( smax( land, buried, 0.3 ), buried, d > 0 ? wallShare( cliff ) : 0 );
 
 	// ---- the ground: the higher layer. Where a beach ends, neither layer is at the sea's level
 	// at the waterline; what they leave there is taken off, so the land's edge is the waterline
