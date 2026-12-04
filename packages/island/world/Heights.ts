@@ -21,9 +21,13 @@ export const LAND_PEAK = PLATEAU + GROUND.height + GROUND.fine + 0.4;
 /** The height map under a cliff's wall (m above the sea): the wall's own foot stands on it
  * (WorldShapes.ts `makeIslandSDF`). */
 export const FOOT = 0.2;
-/** The shallows' ceiling near the coast (m): the island's solid draws the floor above it (the
- * shallows), the floor's tiles what lies below (Bathymetry.ts). */
-export const SHELF_CEILING = - 1.6;
+/** The shallows' ceiling near the coast (m): the island's solid draws the floor above it, the
+ * floor's tiles what lies below (Bathymetry.ts). It lies just under the sea, so the floor's tiles
+ * draw the whole ground under the water in their own material, up to the waterline and the foot of
+ * the cliffs, and the island's solid what stands above it: a ceiling 1.6 m down gave the shallows
+ * above it to the island's solid, whose sand, lit and textured as the beach's, met the floor's in a
+ * line along the coast through the clear water. */
+export const SHELF_CEILING = - 0.1;
 /** The distances from the coast (m) over which the shallows' ceiling rises from SHELF_CEILING to
  * the sea's level (`shelfCeiling`): the island's solid ends by SHALLOWS[ 1 ] m out whatever the
  * floor's shape, and the floor's tiles draw the rest, a beach's sand shallows that stay a metre or

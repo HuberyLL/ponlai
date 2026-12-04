@@ -1050,14 +1050,15 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // `steepness` times their spacing (slopes up to about 0.5; real wave ripples stand 0.15 - 0.2 of
 // their spacing). They stand on the bare sand only,
 // strongest on the shelf and gone below `depth` (m under the sea), where the swell no longer stirs
-// the floor, and above `shallow`, where the floor meets the island's shallows (their sand has none:
-// the swash keeps it flat, and the two would part at the seam); they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
+// the floor, and above `shallow`, where the floor nears the waterline and the island's sand (which
+// has none: the swash keeps it flat, and the two would part at the seam, Heights.ts SHELF_CEILING);
+// they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
 // (the crease of the distance field in a cove's middle, where two stretches of coast meet), and
 // below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which
 // ran one way across the whole world, along the coast on one side of the island and across it on the
 // other, and showed as sparse grooves a metre apart in a low sun.
 const RIPPLE = {
-	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 1.6, 2.4 ], wall: [ 0.6, 2.2 ],
+	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 0.15, 0.6 ], wall: [ 0.6, 2.2 ],
 	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
 } as const;
 

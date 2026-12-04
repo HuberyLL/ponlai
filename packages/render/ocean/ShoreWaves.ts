@@ -235,7 +235,7 @@ export class ShoreWaves {
 		const toUV = ( p: V2 ) => p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
 		this.toUV = toUV;
 		this.waterAt = shared.waterLevel;
-		// the surf's floor is the bed under the water (the coast's `floor`), the damping's the rendered floor
+		// the surf's floor is the bed under the water (the coast's `floor`), the damping's the world fields'
 		const bed = coast ? bedTexture( coast.floor ) : floor;
 		const floorAt = ( p: V2 ) => texture( bed, toUV( p ) ).level( float( 0 ) ).r;
 		this.floorAt = floorAt;
