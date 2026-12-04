@@ -11,8 +11,9 @@
 //   with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
 //   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
 //   rare (`mid`).
-// - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
-//   its beach.
+// - Rock trails from an island into its lee: that is the teardrop's tail, the lee's sand
+//   (Beach.ts) along its sheltered side.
+// - What is drawn here is the rock; Beach.ts adds the sand the coast keeps to the land.
 // - The skeleton's distance less its width, the segments joined by a polynomial smooth minimum, is
 //   the island's signed distance before noise. Several disconnected polylines (an archipelago) are
 //   drawn the same way; no recipe draws one yet, since every part of the land must be reachable on
@@ -76,6 +77,8 @@ export function scaledCoast( R: number ): CoastStyle {
 }
 // the rounding (m): close (inlets), then open (necks)
 const CLOSE = 4, OPEN = 3;
+/** The land's rounding (m): a closing's radius (inlets), then an opening's (necks). */
+export const ROUNDING = { close: CLOSE, open: OPEN } as const;
 
 /** A skeleton point: its position and the half width the land spreads to round it (m). */
 export interface Bone { x: number; z: number; w: number }
@@ -96,7 +99,12 @@ export interface ShapeDraw {
 export interface Shape {
 	draw: ShapeDraw;
 	scale: number;
+	// the land; the rock alone (the land before Beach.ts adds the sand), and the rock's signed
+	// distance over the window the sand can reach once it is added
 	land: LandLattice;
+	rock: LandLattice;
+	rockDist?: Field2D;
+	// the rock's area (m^2)
 	area: number;
 	// the farthest land cell from the world's centre (m)
 	radius: number;
@@ -405,7 +413,7 @@ export function drawIsland( draw: ShapeDraw, area: number ): Shape {
 		r2 = Math.max( r2, x * x + z * z );
 
 	}
-	return { draw, scale, land, area: cells * C * C, radius: Math.sqrt( r2 ) };
+	return { draw, scale, land, rock: land, area: cells * C * C, radius: Math.sqrt( r2 ) };
 
 }
 
