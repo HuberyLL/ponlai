@@ -33,8 +33,8 @@
 // the world's centre; --frame widens them), so tiles of a size compare at one scale.
 //
 // The sheets, tiled in rows of --cols, each tile labelled with the size's letter, the seed and the
-// recipe's first letter (R round, L long, C crescent, B branched, G gourd), in red when the island
-// failed a playability check:
+// recipe's first letter (R round, L long, C crescent, B branched, G gourd, T teardrop), in red when
+// the island failed a playability check:
 // - tiles.png (and <size>-<seed>.png per island), the surfaces: each pixel coloured by `surfaceOf`
 //   (turf green, bank olive, rock face grey-brown, dry sand pale, wet sand darker; under the sea
 //   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, seagrass that
@@ -92,7 +92,8 @@
 // worst crease per zone; the share of seeds whose island passes every check, the share whose first
 // candidate passes, the mean and most candidates drawn, the mean and longest generation time, the
 // farthest land and the roughest flat (the level check's measure) over the islands that pass, and
-// how often each check failed on a first candidate.
+// how often each check failed on a first candidate; and per recipe, how many of the islands it drew
+// and how many of them passed (with --raw, how often a recipe is drawn and how often playable).
 //
 // Output: in the output folder, the sheets (tiles.png, relief.png, coast.png), one PNG per island
 // (<size>-<seed>.png, and its profiles with --profiles), index.json and stats.json; with --stats,
@@ -405,7 +406,7 @@ const GLYPHS = {
 	5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111',
 	S: '111100111001111', M: '101111111101101', L: '100100100100111', '-': '000000111000000',
 	A: '010101111101101', B: '110101110101110', C: '011100100100011', N: '110101101101101', ' ': '000000000000000',
-	R: '110101110101101', G: '011100101101011',
+	R: '110101110101101', G: '011100101101011', T: '111010010010010',
 };
 function label( data, px, text, colour ) {
 
@@ -865,7 +866,12 @@ function run() {
 		const flats = list.map( ( e ) => e.flatShare ), worst = ( zone, key ) => Math.max( ...list.map( ( e ) => e.crease[ zone ][ key ] ) );
 		const firstFailures = { flat: 0, level: 0, pieces: 0, narrow: 0, fits: 0 };
 		for ( const e of list ) for ( const name of e.firstFailed ) firstFailures[ name ] ++;
+		// how many islands each recipe drew and how many of them passed (with --raw, each seed's own
+		// first candidate: how often a recipe is drawn and how often it is playable)
+		const recipes = {};
+		for ( const e of list ) { const c = recipes[ e.recipe ] ??= { drawn: 0, passed: 0 }; c.drawn ++; if ( e.checks.pass ) c.passed ++; }
 		const r = report[ size ] = {
+			recipes,
 			seeds: n, flat: { mean: flats.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flats ), most: Math.max( ...flats ) },
 			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, moreThanOneBeach: list.filter( ( e ) => e.beachRuns > 1 ).map( ( e ) => e.seed ),
 			worstWaterline: Math.max( ...list.map( ( e ) => e.waterline ) ),
@@ -881,6 +887,7 @@ function run() {
 			+ `worst crease 99.9th/max land ${ fx( w.land.p999 ) }/${ fx( w.land.max ) } shore ${ fx( w.shore.p999 ) }/${ fx( w.shore.max ) } sea ${ fx( w.sea.p999 ) }/${ fx( w.sea.max ) }` );
 		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, `
 			+ `time mean ${ r.meanMs } ms longest ${ r.longestMs } ms, farthest land ${ r.mostRadius.toFixed( 0 ) } m, roughest flat ${ r.mostLevel.toFixed( 3 ) } m; first-candidate failures ${ JSON.stringify( firstFailures ) }` );
+		console.log( `${ size }: recipes (passed/drawn) ${ Object.entries( recipes ).map( ( [ name, c ] ) => `${ name } ${ c.passed }/${ c.drawn }` ).join( ', ' ) }` );
 
 	}
 	writeFileSync( path.join( out, 'stats.json' ), JSON.stringify( report, null, '\t' ) );

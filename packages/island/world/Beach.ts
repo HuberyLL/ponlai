@@ -13,6 +13,8 @@
 //   island has a bay and the lee where it has none.
 // - An island without a bay may have no beach at all (`bare`, drawn per world): its whole coast is
 //   rock.
+// - An island with a sand tail (IslandShape.ts, the teardrop) has its beach round the tail's end,
+//   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand.
 // - The beach's share rises from nothing at the stretch's ends to a whole beach over `taper` of its
 //   length, so the sand narrows to a point at each end (Terrain.ts). Beside it the coast is sea
 //   cliff (its flanks, the headlands, the coast that faces the swell), and a bank round the back.
@@ -135,8 +137,9 @@ function resample( line: number[] ): { x: Float32Array; z: Float32Array } {
 /** The coast along the waterline of the land's distance `dist` within `box`: `R` the island's
  * equivalent radius (m), `swell` the unit vector toward where the swell comes from, `fraction` the
  * waterline's share that the beach's stretch takes in a bay, `around` a beach all the way round,
- * `bare` no beach where the island has no bay. */
-export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean ): BeachCoast {
+ * `bare` no beach where the island has no bay, `tail` the end of the island's sand tail where it
+ * has one. */
+export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean, tail?: readonly [ number, number ] ): BeachCoast {
 
 	const S = SHAPE, { x, z } = resample( waterline( dist, box ) ), n = x.length;
 	const coast: BeachCoast = { x, z, beach: new Float32Array( n ), cliff: new Float32Array( n ), dx: - swell[ 0 ], dz: - swell[ 1 ], bay: 0, start: 0, length: n, around };
@@ -208,6 +211,19 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 
 		sum += score[ ( k + length - 1 ) % n ] - score[ k - 1 ];
 		if ( sum > most ) { most = sum; start = k; }
+
+	}
+	// a tail's sand lies round its end: the stretch's middle is the waterline's point nearest it
+	if ( tail ) {
+
+		let near = 0, least = Infinity;
+		for ( let k = 0; k < n; k ++ ) {
+
+			const ex = x[ k ] - tail[ 0 ], ez = z[ k ] - tail[ 1 ], e = ex * ex + ez * ez;
+			if ( e < least ) { least = e; near = k; }
+
+		}
+		start = ( near - Math.floor( length / 2 ) + n ) % n;
 
 	}
 	coast.start = start; coast.length = length;

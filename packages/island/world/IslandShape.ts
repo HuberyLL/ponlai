@@ -5,10 +5,14 @@
 //
 // The island is not grown or eroded: its outline is drawn directly, as rules within ranges
 // (docs/design/island.md, The island's shape).
-// - A skeleton: one or more polylines, a half width at each point. A point makes a round island, a
-//   long line a narrow one, a bent line a crescent, branches a many-lobed island, two points joined
-//   by a thin line a gourd. The five recipes are ranges of one program's parameters (`RECIPES`),
-//   drawn once per world: middle values are common and the ends rare (`mid`).
+// - A skeleton: one or more polylines, a half width at each point. A short line with a lobe to one
+//   side makes a round island (an uneven oval, never a disc), a long line a narrow one, a bent line
+//   a crescent, branches a many-lobed island, two points joined by a thin line a gourd, a point
+//   with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
+//   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
+//   rare (`mid`).
+// - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
+//   its beach.
 // - The skeleton's distance less its width, the segments joined by a polynomial smooth minimum, is
 //   the island's signed distance before noise. Several disconnected polylines (an archipelago) are
 //   drawn the same way; no recipe draws one yet, since every part of the land must be reachable on
@@ -27,6 +31,7 @@
 
 import { Field2D, roundCorners } from './Field2D.ts';
 import { fbm2, hash3i, mulberry32, type Rng } from '../../render/data.ts';
+import { SWELL_HEADING } from '../look/Swell.ts';
 import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
 /** The world's sizes: the land's area (m^2). */
@@ -42,9 +47,13 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 export const LAND_RADIUS = LAND.half - 40;
 
 // The recipes and how often each is drawn.
-export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd' ] as const;
+export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.18, long: 0.24, crescent: 0.2, branched: 0.2, gourd: 0.18 };
+const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.15, long: 0.2, crescent: 0.18, branched: 0.2, gourd: 0.15, teardrop: 0.12 };
+// The teardrop's tail: the half width at its end (a share of the island's radius, under the
+// style's least: the tail is the one part meant to narrow to nothing), its width part-way along
+// as a share of a straight taper's, and how far its heading strays from the lee (turns).
+const TAIL = { end: 0.1, waist: 0.75, stray: 0.1 } as const;
 
 /** A coast's style (m): the broad octave's wavelength and amplitude, the warp's amplitude and
  * wavelength, the fine octave's wavelength and amplitude (the amplitudes scaled by the world's
@@ -77,6 +86,7 @@ export interface Bone { x: number; z: number; w: number }
 export interface ShapeDraw {
 	recipe: Recipe;
 	skeleton: Bone[][];
+	tail?: Bone; // the end of the island's sand tail (a teardrop's), one of the skeleton's points
 	blend: number; // the smooth minimum's radius (m, at unit scale)
 	tortuosity: number;
 	noise: { ox: number; oz: number };
@@ -123,8 +133,14 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 
 		case 'round': {
 
-			const a = R * mid( rng, 0, 0.35 ), w = R * mid( rng, 0.85, 1 );
-			skeleton = [ [ { x: - a, z: 0, w }, { x: a, z: 0, w: w * mid( rng, 0.85, 1.05 ) } ] ];
+			// an oval, its ends of different widths, with a lobe to one side that swells the outline
+			// there: a disc is the one outline a small island never has
+			const aspect = mid( rng, 1.2, 1.6 ), w = R * Math.sqrt( 1 / aspect ) * 0.95, L = 2 * w * ( aspect - 1 );
+			const side = rng() < 0.5 ? - 1 : 1, at = ( rng() - 0.5 ) * 0.9 * L;
+			skeleton = [
+				[ { x: - L / 2, z: 0, w: w * mid( rng, 0.8, 1 ) }, { x: L / 2, z: 0, w: w * mid( rng, 0.8, 1 ) } ],
+				[ { x: at, z: side * w * mid( rng, 0.2, 0.45 ), w: w * mid( rng, 0.65, 0.85 ) } ],
+			];
 			break;
 
 		}
@@ -183,10 +199,20 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 			break;
 
 		}
+		case 'teardrop': {
+
+			// a body and a tail along +x that narrows to its end, faster near the body than a straight
+			// taper (the body stays a round mass and the tail a spit), bent a little on the way
+			const w = R * mid( rng, 0.78, 0.9 ), L = R * mid( rng, 1.5, 1.9 ), at = mid( rng, 0.45, 0.6 );
+			const end = R * TAIL.end, bend = ( rng() - 0.5 ) * 0.3 * L;
+			skeleton = [ [ { x: 0, z: 0, w }, { x: L * at, z: bend, w: ( w + ( end - w ) * at ) * TAIL.waist }, { x: L, z: 0, w: end } ] ];
+			break;
+
+		}
 
 	}
-	// a random heading
-	const [ c, s ] = turn( rng() );
+	// a random heading; the teardrop's tail lies in the lee, the way the swell travels
+	const [ c, s ] = turn( recipe === 'teardrop' ? SWELL_HEADING / 360 + 0.5 + ( rng() - 0.5 ) * TAIL.stray : rng() );
 	for ( const line of skeleton ) for ( const b of line ) {
 
 		const x = b.x * c - b.z * s, z = b.x * s + b.z * c;
@@ -196,10 +222,11 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 	// centred on the world's centre by its box
 	const box = skeletonBox( skeleton ), mx = ( box.x0 + box.x1 ) / 2, mz = ( box.z0 + box.z1 ) / 2;
 	for ( const line of skeleton ) for ( const b of line ) { b.x -= mx; b.z -= mz; }
+	const style = scaled ? scaledCoast( R ) : COAST;
 	return {
-		recipe, skeleton, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
+		recipe, skeleton, tail: recipe === 'teardrop' ? skeleton[ 0 ][ 2 ] : undefined, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
 		noise: { ox: hash3i( seed, 3, 17 ) * 512, oz: hash3i( seed, 4, 19 ) * 512 },
-		style: scaled ? scaledCoast( R ) : COAST,
+		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) } : style,
 	};
 
 }

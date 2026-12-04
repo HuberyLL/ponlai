@@ -29,9 +29,12 @@ Contents:
 - The sizes are about 3,000, 5,000 and 8,000 m² of land (small, medium and large). The medium
   island holds a town of about thirty islanders with little to spare, the small one is tight and the
   large one roomy; each size is about 1.6 times the last, so a step shows in play.
-- The shape follows a recipe: round, long, crescent, branched or gourd. A recipe is a skeleton of
-  lines with a width at each point, spread out and blended smoothly. Each world draws its recipe and
-  its proportions once; middle values are common and the extremes rare.
+- The shape follows a recipe: round, long, crescent, branched, gourd or teardrop. A recipe is a
+  skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
+  its recipe and its proportions once; middle values are common and the extremes rare.
+- A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
+  disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
+  sand trails behind an island.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
 - The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
@@ -53,9 +56,10 @@ Contents:
   coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
   over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
   side that faces away from the swell, and about one such island in five has no beach at all. A
-  round island of a medium or a large world sometimes has a beach all the way round, as a sand
-  island has. The swell comes from one heading in every world, the one the sea shows, so the
-  exposed coast is where its waves break. Avoid a beach on the coast that faces the swell.
+  teardrop always has its beach, round the end of its tail. A round island of a medium or a large
+  world sometimes has a beach all the way round, as a sand island has. The swell comes from one
+  heading in every world, the one the sea shows, so the exposed coast is where its waves break.
+  Avoid a beach on the coast that faces the swell.
 - The rock coast is sea cliff beside the beach, on the headlands and where the coast faces the
   swell, and grass bank round the back. Cliff and bank are one profile whose steepness changes along
   the coast, so they grade into each other without a border.

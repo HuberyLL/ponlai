@@ -72,7 +72,8 @@ const PLATFORM = {
 const OUTCROP = { bury: 0.5, apron: [ 3, 8 ], cluster: 26, share: [ 0.22, 0.34 ], rocky: 0.4, steep: [ 12, 18 ], boulder: 7, relief: [ 0.2, 1.1 ], top: [ 0.65, 1.1 ], topRun: [ 2, 10 ] } as const;
 // The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
 // of an island without a bay, Beach.ts), how often a round island of a medium or a large world has
-// a beach all the way round, and how often an island without a bay has no beach.
+// a beach all the way round, and how often an island without a bay has no beach (never a teardrop:
+// its tail is its sand).
 const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.2 } as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
@@ -137,7 +138,7 @@ export function drawTerrain( seed: number, shape: Shape, around?: boolean ): Ter
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	return { ...draw, bare: rng() < BEACH.bare };
+	return { ...draw, bare: rng() < BEACH.bare && shape.draw.recipe !== 'teardrop' };
 
 }
 
@@ -238,7 +239,8 @@ export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number
 
 	const R = Math.sqrt( shape.area / Math.PI );
 	const b = shape.land.bounds();
-	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around, draw.bare );
+	const tail = shape.draw.tail;
+	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around, draw.bare, tail && [ tail.x * shape.scale, tail.z * shape.scale ] );
 	const d = new Float32Array( N * N );
 	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) d[ j * N + i ] = dist( - TERRAIN_HALF + i * CELL, - TERRAIN_HALF + j * CELL );
 	const [ beach, cliff ] = spread( rule, [ rule.beach, rule.cliff ] );
