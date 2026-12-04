@@ -42,9 +42,8 @@ import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
 import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
-import { sampleField, surfaceHeights } from './world/ChunkMerge.ts';
-import { COAST, COAST_CELL, COAST_CHANNELS, COAST_N } from './world/CoastField.ts';
-import { BERM, foreshoreSlope } from './world/Heights.ts';
+import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
+import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
@@ -276,23 +275,25 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 	island.landInfo = { seed: landOptions.worldSeed, size: landOptions.worldSize, candidate: island.worldCache.land.candidate, bounds: island.landBox, centroid, scale, target: target.toArray() };
 	// The world fields' textures (WorldFields.ts), sampled through one node each: the shore's distance
 	// (its transform is the shared shoreXform), the floor's height and beds over the same bounds, the
-	// rim ground over its own.
-	island.fields = new WorldFields( data, shared.shoreXform.value );
+	// rim ground over its own. The floor's height is the bed under the water (`waterBed`), which the
+	// sea reads for its depth: on the floor's own field the beaches' shallows sank under the island's
+	// solid, and the sea took the sand behind the waterline for water.
+	island.fields = new WorldFields( { ...data, seabedField: waterBed( data ) }, shared.shoreXform.value );
 	// the meadow's top in the ground's textures (Soil.ts), now the land's heights are known
 	setSoilLevels( island.textures.soil, surfaceHeights( data ) );
 	// and the coast's ground: the beaches' sand, the banks' earth
-	setSoilShore( island.textures.soil, data.shore, data.grids.coast );
+	setSoilShore( island.textures.soil, data.shore, data.grids.terrain );
 
 }
 
 /**
  * The sea bed under the water (m), over the floor's field (`seabedField`'s cells): the rendered
  * floor where it lies open, and the height map where the island's solid draws the shallows. Above
- * the shallows' ceiling (Heights.ts `shelfCeiling`) the floor's meshes fold back under the island
- * (Bathymetry.ts `seabedFloor`), so the floor's field there runs deeper towards the coast, under a
- * ridge at the island's edge, while the bed that is seen rises to the waterline. The surf reads this (`surfCoast`): on the folded floor
- * its waves broke over the ridge alone and re-formed over the false trough behind it. The height
- * map is used only inside a chunk (where the shore's distance is under LAND_REACH: it is LAND_REACH
+ * the shallows' ceiling (Heights.ts `shelfCeiling`) the floor's meshes sink under the island's
+ * solid (Bathymetry.ts `seabedFloor`), so the floor's field there runs deeper towards the coast
+ * while the bed that is seen rises to the waterline. The sea reads this (the world fields' floor)
+ * and so does the surf (`surfCoast`): on the floor's own field its waves broke where the floor
+ * passes under the solid and re-formed over the false trough behind it. The height map is used only inside a chunk (where the shore's distance is under LAND_REACH: it is LAND_REACH
  * where no chunk is, and the height map 0) and where it is the higher.
  */
 function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ): WorldData[ 'seabedField' ] {
@@ -311,22 +312,20 @@ function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ):
 
 }
 
+// the cell (m) of the fields the surf reads over the land lattice
+const SURF_CELL = 2;
+
 /** What the shore's surf reads of the island (render's ocean/ShoreWaves.ts): the beach's share of
- * the coast and its foreshore slope (Heights.ts `foreshoreSlope`, from the beach's width), both from
- * the coast field (carried out from the coast as its every channel is), the bed under the water
- * (`waterBed`), and the berm's top. */
+ * the coast (the terrain's, spread from the waterline: Terrain.ts) and its foreshore slope (the
+ * beach's face, one slope on every beach), the bed under the water (`waterBed`), and the berm's
+ * top. */
 export function surfCoast( island: IslandParts ): SurfCoast {
 
-	const n = COAST_N, coast = island.data.grids.coast.data, data = new Float32Array( n * n ), slope = new Float32Array( n * n );
-	for ( let k = 0; k < n * n; k ++ ) {
-
-		data[ k ] = coast[ k * COAST_CHANNELS + COAST.beach ];
-		// (the widths' floor keeps the slope finite where no beach is)
-		slope[ k ] = foreshoreSlope( Math.max( coast[ k * COAST_CHANNELS + COAST.beachWidth ], 4 ) );
-
-	}
-	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: COAST_CELL };
-	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BERM[ 1 ] };
+	const n = 2 * LAND.half / SURF_CELL, terrain = island.data.grids.terrain;
+	const data = new Float32Array( n * n ), slope = new Float32Array( n * n ).fill( BEACH_FACE.slope );
+	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) data[ j * n + i ] = beachShare( terrain, - LAND.half + ( i + 0.5 ) * SURF_CELL, - LAND.half + ( j + 0.5 ) * SURF_CELL );
+	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: SURF_CELL };
+	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BEACH_FACE.berm };
 
 }
 
@@ -403,7 +402,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const { controls, data, world } = island;
 	const { frameLand } = framing;
 	island.compileDraws = compileDraws;
-	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ) ), shared );
+	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ), bankShares( data ) ), shared );
 	island.grass = grass;
 	// The vegetation's kinds (vegetation/Registry.ts), in the order the scene draws them; every list
 	// of vegetation below reads it.

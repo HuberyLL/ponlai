@@ -29,15 +29,17 @@ Contents:
 - The sizes are about 3,000, 5,000 and 8,000 m² of land (small, medium and large). The medium
   island holds a town of about thirty islanders with little to spare, the small one is tight and the
   large one roomy; each size is about 1.6 times the last, so a step shows in play.
-- The shape follows a recipe: round, long, crescent, branched or gourd. A recipe is a skeleton of
-  lines with a width at each point, spread out and blended smoothly. Each world draws its recipe and
-  its proportions once; middle values are common and the extremes rare.
+- The shape follows a recipe: round, long, crescent, branched, gourd or teardrop. A recipe is a
+  skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
+  its recipe and its proportions once; middle values are common and the extremes rare.
+- A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
+  disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
+  sand trails behind an island.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
-- The skeleton is scaled to the size; the coast's detail is not. Noise only wiggles the coast (bays
-  and headlands, then the coast's smaller turns), at the same scale on every size, so a large island
-  has more bays and headlands rather than larger ones. A beach's width, a cliff's height and the sea
-  floor's profile are the same on every size too.
+- The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
+  has the same few of them and reads as one simple shape. Noise only wiggles the coast. A beach's
+  width, a cliff's height and the coast's profile are the same on every size.
 - The coast is always irregular and natural, never drifting toward a square or a circle.
 - The island is flat, because the game is about planning and building: a plateau about 2 m above
   the sea, with a very gentle swell that stays within about 10 cm under a house's 8 m footprint. No
@@ -47,104 +49,92 @@ Contents:
 
 ## The coast
 
-- The coast has three kinds: sea cliff, beach and grass bank. Which stretch is which is not placed
-  and its shares are not fixed: it follows from the island's shape (convex or concave), the waves
-  (the swell's direction and the shelter the island gives) and the rock's hardness (a slow field of
-  the seed). The swell comes from one heading in every world, the one the sea shows, so the
-  exposed coast is where its waves break. The kinds grade into each other.
-
-  | Coast | Kind |
-  | --- | --- |
-  | Convex, exposed, hard rock | Sea cliff |
-  | A bay (concave) | Beach |
-  | Straight, exposed, soft rock | Beach |
-  | Straight, exposed, hard rock | Sea cliff |
-  | Straight, sheltered | Grass bank |
-  | Convex, exposed, soft rock | Sea cliff |
-  | Convex, sheltered, hard rock | Sea cliff |
-  | Convex, sheltered, soft rock | Grass bank |
-
-- A beach runs from the turf over a low dune ridge and a near-level berm, down a steeper face to
-  the shallows. It is widest at the head of a bay and narrows toward the headlands. Islanders can
-  walk onto it from the meadow.
+- The ground is two layers, rock and sand, and the ground is the higher of the two. What lies on top
+  follows from the layers, so no surface has an outline of its own: a beach ends where its sand runs
+  out against the rock.
+- An island has at most one beach, a single continuous stretch of its coast, and the rest of its
+  coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
+  over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
+  side that faces away from the swell, and about one such island in five has no beach at all. A
+  teardrop always has its beach, round the end of its tail. A round island of a medium or a large
+  world sometimes has a beach all the way round, as a sand island has. Each world draws the heading
+  its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
+  where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
+  coast that faces the swell.
+- The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
+  coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
+  into deep water read as a kerb round the island.
+- A beach is a face of sand that rises through the waterline to a near-level berm, with the land's
+  rock rising out of the sand behind it in a slope the islanders walk. It narrows to nothing toward
+  each end, where the rock comes back to the waterline.
 - A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
-  prevailing wind on the berm and the ridge, a broken line of dried weed along the top of the berm,
-  damp sand below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand
-  it leaves where the waves run up
-  ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and under the water the sea
-  floor's own sand. Dune grass starts on the ridge in sparse clumps that thicken into the meadow's
-  turf behind it; the berm is bare.
-- A grass bank: the turf runs to the edge and hangs over a short, dark, damp earth step of about
-  0.3 to 0.8 m, with roots hanging from it. The face is broken: it shows earth only in patches a few
-  metres long, about a third of the bank's length, and between them the turf has slumped over a
-  lower step and comes down nearly to the water. At the foot, wet dark earth and pebbles meet the
-  water, their top rising and falling along the bank.
-- The kinds meet without hard edges, and the cliff's stone shows only on the cliffs: a cliff's foot
-  beside a beach is the beach's sand, and no stone band or ring runs round a beach or along a bank.
-  The island's ground runs into the sea floor without a seam or a crack.
-- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. A
-  platform or rubble lies at its foot; it does not drop straight into deep water everywhere.
+  prevailing wind on the berm, a broken line of dried weed along the top of the berm, damp sand
+  below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand it leaves
+  where the waves run up ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and
+  under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
+  the berm is bare.
+- Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
+  with no bare stretch along it.
+- The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along
+  its bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
+  rock into rock.
+- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. The
+  rock coast stands in deeper water than the beach does, and the blocks a cliff has shed lie at its
+  foot.
 
 ## Playability
 
 Every world is checked before it is played on: its largest stretch of flat land is large enough,
 the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
-to use, it has at least one beach long and wide enough, and no one kind of coast runs all the way
-round. A world that fails gives way to another drawn from the same seed, up to a limit, so the same
-seed and size always make the same world. The checks' values:
-`packages/island/world/Playability.ts`.
+to use, and it fits the world. The coast needs no check: the game asks for no beach, and where an
+island has one it is a single stretch by construction. A world that fails gives way to another
+drawn from the same seed, up to a limit, so the same seed and size always make the same world. The
+checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
-- Offshore stones stay submerged and form patchy seabed detail: no sea stacks, and nothing breaks
-  the surface off the island. Fringing reefs stay under the water: a reef crest lies about half a
-  metre deep.
-- Large blocks heap below the stretches of coast that shed them. Elsewhere the shelf is mostly
-  clear sand and platform. Avoid stones sprinkled evenly round the coast.
-- The sea floor around the coast is zoned like a real rocky shore:
+- The sea floor is built as the land is, in layers that each draw one thing: a bed of sand, the
+  ground on it, the stones that stand on it, the life attached to the stones and the sand, and the
+  life that swims. What stands up from the floor (a stone, a reef, a meadow) is a model on the bed,
+  never a rise of the bed or a colour on it.
+- The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
+  where the game's camera no longer tells the sand from the deep water.
+- The bed's depth is real, and the water's colour comes from it:
+  - The bed deepens without a break from the shore to the deep floor: no platform, no step and no
+    drop-off, so the water's colour runs from pale to deep blue without a line.
+  - Off a beach the bed is gentle, about a metre deep 10 m out, so the surf breaks on it, and the
+    shallows reach about the island's radius out or more. Off the rock coast a cliff
+    stands in about 3 m of water and the shallows are a half to four fifths of the radius wide. The
+    width varies along the coast, so the shallows' edge is no copy of the coastline.
+  - Past the shallows the bed steepens and runs down to the deep floor at 40 to 55 m, whose depth
+    varies from place to place, so no ring of one depth runs round the island.
+  - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
+    rather than the nearest stretch alone. No crease or line runs out from the coast across the
+    floor.
+  - Going out from the coast the bed only deepens, but for a gentle undulation of the deep floor.
+- The bed's ground is sand. The only rock in it is the island's own, running down under the sand at
+  a rocky coast's foot. No stone is drawn on the ground: a stone of any size is a solid of its own.
+- The stones lie in groups in the shallows, more of them off the rock coast, none in a beach's
+  surf and none below the shallows. Each is a solid of its own on the bed, from a cobble half
+  buried in the sand to a stack that stands out of the water. A few stacks stand out of the sea
+  round an island, where the water is shallow enough for their size; none stands as high as the
+  island.
+- A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
+  beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
+  rock's joints and its beds' dip; a fallen block lies tilted. The breaks are sharp above the
+  waves and rounded under them.
+- Large blocks heap below the stretches of cliff that shed them. Elsewhere the floor is mostly
+  clear sand. Avoid stones sprinkled evenly round the coast.
+- What lies on the floor:
   - cobbles with an olive film close against the cliff's foot;
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
-  - a belt of clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass only below the swell's reach (from about 3.5 m down), in meadows tens of metres across
-    with sharp edges and sand holes.
+  - clean sand whose ripples, a hand's width apart, run along the coast;
+  - seagrass in meadows on the shallows' sand, off the surf and the stones, thinning out before
+    the shallows end. Its blades alone draw a meadow: the sand under them is the bed's.
 - Nothing on the floor runs one way across the whole sea.
-- The floor's depth is real, and the water's colour comes from it. The island is a rocky high
-  island with fringing reefs, and its floor follows how such reefs grow; the zones' widths are
-  compressed to the island's size, while depths, slopes and the features' own sizes stay real:
-  - On the coasts open to the swell, a reef flat some 15 to 30 m wide: a moat 1 to 3 m deep with
-    sand pools and coral heads (bommies), behind a reef crest that rises to about half a metre under
-    the surface at the flat's seaward edge. Channels cut the flat at the head of a bay and here and
-    there along the coast.
-  - Outside the crest, spurs and grooves run down the reef front where the swell reaches, a few
-    tens of metres apart.
-  - In the lee and in the bays, a beach's sand shallows lie on a fine sand's equilibrium profile
-    (depth growing as the distance to the power two-thirds), under a metre deep for some 25 m out,
-    then steepen into the shoreface. A beach open to the swell has a low bar.
-  - Under a headland's cliff there is no flat: a narrow platform and boulders at the foot, then
-    deep water within a few tens of metres.
-  - The reef front varies along the coast from a gentle slope with terraces to a near-vertical wall.
-    Below it an upper slope runs to some 10 to 15 m deep, with patch reefs, then a lower slope to
-    the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of one depth
-    runs round the island.
-  - Farther out the slope follows the coast line round it, blurred, rather than the nearest
-    stretch alone, and only deepens: 10 m deep lies some 35 m out and 30 m deep some 85 m out on
-    most of the coast. The reef flat's width varies along the coast, from under half its mean to
-    half as wide again.
-  - Landforms of their own break up that slope, each only raising the floor:
-    - A ridge runs out from each headland, the land's spur carried on under the sea, its crest
-      falling gently along a meandering line to a rounded nose 50 to 110 m out.
-    - Knolls and pinnacles stand off the slope 45 to 170 m out, rising 8 to 18 m with steep flanks,
-      their tops at least 5 m under the surface.
-    - In places the slope levels off into a submerged terrace at 10 to 18 m, a drowned old shore,
-      and steps down again.
-
-  Going out from the coast the floor deepens; it rises again only over the reef crest, a bar, a
-  coral head, a patch reef, a ridge or a knoll. Its closed hollows are the moat's sand pools and,
-  rarely, a dip where the coast changes kind, none more than a few metres deep; the channels and
-  grooves open to the sea. The deep sea is
-  deep enough that the floor's light fades out before the far floor's edge, so no edge shows
-  across the sea.
+- The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
+  edge shows across the sea.
 
 ## The cliffs
 

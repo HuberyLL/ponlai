@@ -14,7 +14,7 @@ import { sampleShore, type SurfCoast } from './ShoreWaveField.ts';
 // smoothing). tidewater lays them along one stretch of its one beach, picked by hand; here they
 // lie along every beach of the coast long enough to carry a breaker, found from the land's fields
 // alone: the waterline is the shore's distance field's zero contour (marching squares over its
-// texels), the beaches the stretches of it where the coast field's beach share passes
+// texels), the beaches the stretches of it where the coast's beach share passes
 // STATION.beach, and a stretch shorter than STATION.shortest is left out. A waterline that closes
 // on itself (an island's, an islet's) is split into stretches around the loop, so a beach that
 // crosses the point its walk began at stays whole; a loop that is beach all round is one closed

@@ -875,9 +875,13 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 
 /** What the island's fields build first: the ground's bounce and the shore's waves. */
 // `coast`: the beaches and the floor's heights the shore's surf reads (ocean/ShoreWaves.ts); none, no surf
-export function createBounceAndShore( render: RenderParts, { fields, bounceGround, shoreData, coast }: { fields: SceneFields; bounceGround: BounceGround; shoreData: ShoreField; coast?: SurfCoast } ) {
+// `swellHeading`: the heading (degrees) of the swell that shaped the scene's coast, which the sea's
+// swell takes (ocean/OceanFFT.ts `setSwellDirection`); none, the look's
+export function createBounceAndShore( render: RenderParts, { fields, bounceGround, shoreData, coast, swellHeading }: { fields: SceneFields; bounceGround: BounceGround; shoreData: ShoreField; coast?: SurfCoast; swellHeading?: number } ) {
 
 	const { renderer, sky, sunShadow, fft, waveMaps } = render;
+	// (ahead of the shore's waves, which read the swell's heading as they are built)
+	if ( swellHeading !== undefined ) fft.setSwellDirection( swellHeading );
 	// the sunlight the ground bounces up (lighting/GroundBounce.ts), which every lit material adds: so
 	// installed before any of them builds; its map shares the wave maps' target
 	render.groundBounce = installGroundBounce( new GroundBounce( { renderer, shared, sunShadow, fields, ground: bounceGround, target: waveMaps.target, layer: waveMaps.bounceLayer, cloud: ( position ) => sky.keyDirectVisibility( position ) } ) );

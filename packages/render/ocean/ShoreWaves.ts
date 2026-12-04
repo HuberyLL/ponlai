@@ -99,9 +99,9 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 // Tidewater's FFT supplies every incident wave at the rock. This rocky boundary is a Ponlai
 // extension: a weak mirrored response and whitewater use that wave's height and orbital velocity.
 //
-// One system along the coast: the coast's kinds (the island's coast field) give each point the
+// One system along the coast: the island's world gives each point the
 // beach's share of its coast, which takes the beaches' surf (Surf.ts, from tidewater's beach waves),
-// and the rest, the cliffs and the grass banks' low earth steps, takes the rock's reflection and
+// and the rest, the cliffs, takes the rock's reflection and
 // white water; where a beach meets a cliff they blend by that share. The surf is the swell's own
 // waves grown in the shallows: it reads the swell's travel time and heading to each point and the
 // share of it that arrives there (ShoreWaveField.ts `surfFieldPixels`, from the floor's depth, the
@@ -235,7 +235,7 @@ export class ShoreWaves {
 		const toUV = ( p: V2 ) => p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw );
 		this.toUV = toUV;
 		this.waterAt = shared.waterLevel;
-		// the surf's floor is the bed under the water (the coast's `floor`), the damping's the rendered floor
+		// the surf's floor is the bed under the water (the coast's `floor`), the damping's the world fields'
 		const bed = coast ? bedTexture( coast.floor ) : floor;
 		const floorAt = ( p: V2 ) => texture( bed, toUV( p ) ).level( float( 0 ) ).r;
 		this.floorAt = floorAt;
@@ -466,7 +466,7 @@ export class ShoreWaves {
 
 			} );
 			// One system along the coast: the beach's share of it takes the surf, the rest the rock's
-			// reflection and white water (a grass bank's low earth step as a rock's).
+			// reflection and white water.
 			If( sd.greaterThan( - 0.5 ).and( sd.lessThan( SURF_REACH ) ), () => {
 
 				const field = this.surf.sample( q ).level( float( 0 ) ).toVar();

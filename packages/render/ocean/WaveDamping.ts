@@ -40,7 +40,7 @@ export interface WaveDampingInputs {
 	fft: OceanFFT;
 	shared: Shared;
 	shore: THREE.Texture | THREE.TextureNode; // the shore's sea-level distance (world fields)
-	seabedHeight: THREE.Texture | THREE.TextureNode; // the rendered floor's height (world fields)
+	seabedHeight: THREE.Texture | THREE.TextureNode; // the height of the bed under the water (world fields)
 	shoreWaves: ShoreWaves;
 }
 

@@ -103,7 +103,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 		island.worldCache = await awaitWorld( render, island, { worldJob } );
 		createLand( render, island, { landOptions } );
-		return { fields: island.fields, bounceGround: islandBounceGround( island.fields.beds, island.textures.soil ), shoreData: island.data.shore, coast: surfCoast( island ) };
+		return { fields: island.fields, bounceGround: islandBounceGround( island.fields.beds, island.textures.soil ), shoreData: island.data.shore, coast: surfCoast( island ), swellHeading: island.data.grids.terrain.draw.swellHeading };
 
 	},
 	afterBounce: () => createWorld( render, island ),

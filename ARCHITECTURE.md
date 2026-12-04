@@ -89,8 +89,8 @@ through its entry points, so what it offers is a list that can be read and revie
   reload from the title, or an address that names a world or is a tool's) names the world (the
   URL's seed and size, else the saved game's, else the default; a new world from the create page
   reloads the page naming it), and the world's generation starts at once, on a pool of workers:
-  one worker generates the land of that seed and size (the island's shape, its coast's kinds and
-  the height map, checked for play), then the pool builds the chunks from it.
+  one worker generates the land of that seed and size (the island's shape, its beach and
+  its terrain, checked for play), then the pool builds the chunks from it.
   The main thread reads the land's heights from the merged chunks. The app then passes its content
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the

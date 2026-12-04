@@ -58,7 +58,7 @@ export default function ( { renderer } ) {
 	const detail = array( 'detail', 5 );
 	const layer = ( i ) => texture( detail ).depth( int( i ) );
 	const tex = {
-		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ), lace: layer( DETAIL_LAYER.lace ),
+		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), lace: layer( DETAIL_LAYER.lace ),
 		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ),
 		scanAlbedo: array( 'scanAlbedo', 2 ), scanDetail: array( 'scanDetail', 2 ),
 	};

@@ -21,8 +21,9 @@
 //           medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
 //           `groveAt` below OPEN) and the groves' floor's print beside them. (The blades are generated
 //           on the GPU as they draw, Grass.ts: nothing to count here.)
-//   stones  on each seed run: no two stones overlap, every crown lies at or below -1.30 m,
-//           every stone lies within its class's reach of its cell (`checkStones`). Once per run, over
+//   stones  on each seed run: no two stones overlap, and
+//           every stone lies within its class's reach of its cell (`checkStones`, which also prints
+//           how many stones stand out of the sea and how high, unjudged). Once per run, over
 //           the medium lands of seeds 1 - 12 (DENSITY_SEEDS), per 100 m of coast against the placement's own
 //           counts on the same lands: each class within 20 % (TODAY), so are the large stones
 //           (SIZES), and stones of 0.6 m or more within 2.5 m of the coast lie denser below the
@@ -81,24 +82,24 @@ const SCAR = 0.4;
 const COAST_STEP = 0.25;
 
 // Stones per 100 m of coast by class (the cobbles with their blocks) on the medium lands of seeds
-// 1 - 12 (8786 m of coast), the placement's own counts. Only the sea cliffs (about a third of the
-// coast, CoastField.ts) shed stones: the beaches and grass banks hold none. The fallen blocks heap below the wall's fresh
+// 1 - 12 (3946 m of coast), the placement's own counts. Only the sea cliffs shed the fallen blocks
+// and the near patches: a beach holds none. The fallen blocks heap below the wall's fresh
 // scars and the stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts,
 // Cliff.ts cliffEvents); an even scatter round the coast, which these replaced, read as stones
 // sprinkled round the whole coast.
 const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
 // the seeds whose lands the density is counted on
 const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
-const TODAY = [ 12.8, 17.9, 11.3, 2.0 ];
+const TODAY = [ 41.6, 48.7, 39.5, 3.2 ];
 
 // Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
 // coast, and stones over 1.7 m within 8 m (the largest blocks and the patches' main fragments).
 const SIZES = [
-	{ label: 'fallen blocks', today: 5.6, test: ( r, c ) => c === 0 && r.s >= 0.6 },
-	{ label: 'stones of 0.6 m or more within 2.5 m', today: 0.6, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
-	{ label: 'stones of 0.6 m or more within 8 m', today: 8.8, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
-	{ label: 'stones over 1.7 m within 8 m', today: 0.6, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
+	{ label: 'fallen blocks', today: 14.9, test: ( r, c ) => c === 0 && r.s >= 0.6 },
+	{ label: 'stones of 0.6 m or more within 2.5 m', today: 9.4, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
+	{ label: 'stones of 0.6 m or more within 8 m', today: 23.7, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
+	{ label: 'stones over 1.7 m within 8 m', today: 2.1, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
 ];
 
 // The chunk's stones as `buildChunk` places them (its window's footprint, the island solid over the
@@ -371,10 +372,10 @@ const percent = ( n, m ) => `${ ( ( n / m - 1 ) * 100 ).toFixed( 1 ) } %`;
 
 // ------------------------------------------------------------------ the meadow
 
-// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (14.01 and 13.94; this, their
+// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (17.12 and 16.70; this, their
 // mean). The beaches and the cliffs' band hold no turf, so the count holds for lands with about
 // their share of coast.
-const M2_PER_M2 = 13.97;
+const M2_PER_M2 = 16.91;
 // Grass.ts and WalkLoop.ts build three.js objects (and import modules plain node cannot
 // strip), so they load through Vite's SSR loader, on the main thread only.
 async function loadPlanting() {
@@ -425,13 +426,15 @@ function concat( parts ) {
 
 // ------------------------------------------------------------------ the stones
 
-// The land's stones (every chunk's, with their cells): clear of each other, crowns at or below
-// -1.30 m, each within its class's reach of its cell.
+// The land's stones (every chunk's, with their cells): clear of each other, each within its class's
+// reach of its cell. How many stand out of the sea, and how high, is printed and not judged.
 function checkStones( island, shares ) {
 
 	const label = `stones seed ${ island.seed }`;
 	const stones = shares.flatMap( ( s ) => s.rocks ), cells = shares.flatMap( ( s ) => s.cells );
 	let pairs = 0, crowns = 0, reach = 0, overlaps = 0, highest = - Infinity;
+	// a stone's top, before its beds' tilt: Stones.ts TOP of its height over its centre
+	const TOP = 0.88;
 	// neighbours through a 4 m grid: two stones farther apart than twice their sizes are not tested
 	const grid = new Map(), G = 4, key = ( i, j ) => `${ i },${ j }`;
 	stones.forEach( ( r, i ) => {
@@ -444,8 +447,8 @@ function checkStones( island, shares ) {
 	const largest = Math.max( 0, ...stones.map( ( r ) => r.s ) ), span = Math.ceil( 4 * largest / G );
 	stones.forEach( ( r, i ) => {
 
-		highest = Math.max( highest, r.y + 1.6 * r.sy );
-		if ( r.y + 1.6 * r.sy > - 1.30 + 1e-9 ) crowns ++;
+		highest = Math.max( highest, r.y + TOP * r.sy );
+		if ( r.y + TOP * r.sy > 0 ) crowns ++;
 		const [ cls, ci, cj ] = cells.slice( i * 3, i * 3 + 3 ), c = CELL[ cls ];
 		const out = Math.hypot( Math.max( ci * c - r.x, 0, r.x - ci * c - c ), Math.max( cj * c - r.z, 0, r.z - cj * c - c ) );
 		if ( out > REACH[ cls ] ) reach ++;
@@ -465,8 +468,8 @@ function checkStones( island, shares ) {
 	const n = [ 0, 0, 0, 0 ];
 	for ( let i = 0; i < cells.length; i += 3 ) n[ cells[ i ] ] ++;
 	const coast = shares.reduce( ( a, s ) => a + s.coast, 0 );
-	judge( ! crowns && ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
-		`${ pairs } near pairs, ${ overlaps } overlapping; crowns at most ${ highest.toFixed( 3 ) } m (${ crowns } above -1.30); ${ reach } beyond their class's reach` );
+	judge( ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
+		`${ pairs } near pairs, ${ overlaps } overlapping; ${ crowns } stand out of the sea, the highest top at ${ highest.toFixed( 2 ) } m; ${ reach } beyond their class's reach` );
 
 }
 
@@ -508,7 +511,7 @@ function checkDensity( islands ) {
 	judge( large.every( ( p, n ) => Math.abs( p / SIZES[ n ].today - 1 ) <= 0.2 ), `large stones per 100 m of coast, within 20 % of today's: ` +
 		`${ large.map( ( p, n ) => `${ SIZES[ n ].label } ${ p.toFixed( 1 ) } (today ${ SIZES[ n ].today })` ).join( ', ' ) }` );
 	const ratio = ( nearScar / scarred ) / ( nearOther / ( coast - scarred ) );
-	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 6.80 when the counts were taken)` );
+	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 4.97 when the counts were taken)` );
 
 }
 

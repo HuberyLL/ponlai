@@ -1,31 +1,30 @@
 // The island's solid geometry as signed distance functions (metres, y up, sea level at 0).
 // Everything here runs in the mesh worker: the island block and the land's distance (the sea floor
 // is Bathymetry.ts, the submerged stones Stones.ts). The island's shape is the land
-// (LandLattice.ts), its coast's kinds the coast field (CoastField.ts).
+// (LandLattice.ts), its ground the terrain (Terrain.ts).
 //
 // Everything here is generic, so any land builds itself the same way: the footprint and the
-// cliffs derive from the land, the coast field, the island's SDF and noise fields with fixed seeds
+// cliffs derive from the land, the terrain, the island's SDF and noise fields with fixed seeds
 // (hashes of position in world-anchored cells), never from coordinates placed by hand. The
-// island's top is the height map (Heights.ts): a plateau that rises or falls only in a band along
-// the coast, by the coast's kind. A sea cliff's face is the cliff wall (Cliff.ts), laid over the
-// height map where the coast is a cliff.
+// island's top is the height map: the terrain's ground (Terrain.ts: a plateau that rolls over into
+// the coast, the beach's sand, the sea floor), read with the footprint's distance near the coast
+// (`groundAt`). A sea cliff's face is the cliff wall (Cliff.ts), laid over the height map where the
+// coast is a cliff; there the land's top stays at the plateau's level up to the wall (`landTop`).
 
 import { Field2D, roundCorners } from './Field2D.ts';
 import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
-import { coastSample, sampleCoast, type CoastField, type CoastSample } from './CoastField.ts';
-import { landTop, duneGrass, bankBare, shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
-import { seaFloor, type SeaGrid } from './Seabed.ts';
+import { seamSink, shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
+import { terrainAt, terrainDistance, terrainSample, wallShare, type TerrainGrids, type TerrainSample } from './Terrain.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
 
 const grow = ( b: Bounds, m: number ): Bounds => ( { x0: b.x0 - m, z0: b.z0 - m, x1: b.x1 + m, z1: b.z1 + m } );
 
-/** What a world is generated from besides its land: the coast field, the sea grid the floor reads
- * beyond a chunk's window (Seabed.ts) and the far floor's grid, each built once per world
- * (WorldLand.ts `worldLand`). */
-export interface WorldGrids { coast: CoastField; sea: SeaGrid; far: FarGrid }
+/** What a world is generated from besides its land: the terrain's rasters (Terrain.ts) and the far
+ * floor's grid, each built once per world (WorldLand.ts `worldLand`). */
+export interface WorldGrids { terrain: TerrainGrids; far: FarGrid }
 
 export interface Footprint extends WorldGrids {
 	// the footprint's corners rounded, at 0.08 m over its window (the app's footprint; a chunk's,
@@ -48,8 +47,8 @@ export const ISLAND_PEAK = LAND_PEAK;
 
 // The farthest the generator reads the land (m): the footprint's distance is clamped to +-this, so
 // whatever is made at a point depends only on the land within about this distance of it and the
-// world's grids, the coast's band (Heights.ts `bandWidth`) lies inside it, and the sea floor reads
-// the sea grid's distance by then (Seabed.ts `seaDistance`).
+// world's grids, the coast's band lies inside it, and the terrain reads its own raster's distance
+// by then (Terrain.ts `terrainDistance`).
 export const LAND_REACH = 24;
 /** How far from the land the island's solid reaches (m): the shallows end SHALLOWS[ 1 ] m out
  * (Heights.ts `shelfCeiling`), and the cliff wall's wobble (0.52 m) and batter (1.2 m over its
@@ -159,15 +158,37 @@ export function coastWobble( x: number, z: number ): number {
 
 // ------------------------------------------------------------------ the height map
 
-// a coast sample for the functions below (each fills it before it reads it)
-const scratch = coastSample();
+// a terrain sample for the functions below (each fills it before it reads it)
+const scratch = terrainSample();
 
-/** The height map at ( x, z ): the land's top (Heights.ts) or the sea floor (Seabed.ts), from the
- * footprint's distance and the world's grids. */
+/** The land's signed distance (m) the terrain reads at ( x, z ): the footprint's near the coast,
+ * the world's raster beyond (Terrain.ts `terrainDistance`). */
+export const groundDistance = ( fp: Footprint, x: number, z: number ): number => terrainDistance( fp.terrain, fp.dist( x, z ), x, z );
+
+/** The terrain at ( x, z ) into `out` (Terrain.ts `terrainAt`), from the footprint's distance and
+ * the world's rasters. */
+export function groundAt( fp: Footprint, x: number, z: number, out: TerrainSample ): TerrainSample {
+
+	return terrainAt( fp.terrain, groundDistance( fp, x, z ), x, z, out );
+
+}
+
+// How much a coast is a sea cliff, for the wall (Cliff.ts; Terrain.ts `wallShare`). Where it is
+// none the height map alone is the coast.
+const cliffShare = ( t: TerrainSample ) => wallShare( t.cliff );
+
+// The land's top at a terrain sample on the land: the terrain's ground, held at the plateau's level
+// by the wall's share where the coast is a cliff, so the island's top stays level up to the wall's
+// shoulder and the wall, not the ground's own roll-over, is the cliff.
+const landTop = ( t: TerrainSample ) => t.height + cliffShare( t ) * ( t.plateau - t.height );
+
+/** The height map at ( x, z ): the land's top or the sea floor, from the footprint's distance and
+ * the world's grids. */
 export function landHeight( fp: Footprint, x: number, z: number ): number {
 
 	const d = fp.dist( x, z );
-	return d <= 0 ? landTop( - d, sampleCoast( fp.coast, x, z, scratch ), x, z ) : seaFloor( fp.coast, fp.sea, fp.dist, x, z );
+	terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, scratch );
+	return d <= 0 ? landTop( scratch ) : scratch.height;
 
 }
 
@@ -178,19 +199,46 @@ export const landHeights = ( fp: Footprint ): HeightFn => ( x, z ) => landHeight
  * at its height there. */
 export function wallTop( fp: Footprint ): HeightFn {
 
-	const c = coastSample();
-	return ( x, z ) => landTop( Math.max( 0, - fp.dist( x, z ) ), sampleCoast( fp.coast, x, z, c ), x, z );
+	const t = terrainSample();
+	return ( x, z ) => landTop( terrainAt( fp.terrain, Math.min( 0, fp.dist( x, z ) ), x, z, t ) );
 
 }
 
-// How much a coast is a sea cliff, for the wall (Cliff.ts): none below a cliff weight of 0.25, all
-// from 0.75. Below it the height map alone is the coast.
-const cliffShare = ( c: CoastSample ) => smoothstep( 0.25, 0.75, c.cliff );
+/** How much of the coast near ( x, z ) is a sea cliff (0 .. 1): where the cliff's wall stands. */
+export function cliffAt( fp: Footprint, x: number, z: number ): number {
 
-// Where the coast is a cliff, the height map under the wall is lowered to the cliff's foot over
-// the band the wall's scars and ledges reach (3.4 m from the coast, Cliff.ts), easing back to the
-// land's top over the next metre: the wall's face, not the map's step, is the cliff there.
+	return cliffShare( groundAt( fp, x, z, scratch ) );
+
+}
+
+// Where the coast is a cliff, the height map under the wall is lowered over the band the wall's
+// scars and ledges reach (3.4 m from the coast, Cliff.ts), easing back to the land's top over the
+// next metre: the wall's face, not the map's step, is the cliff there. Under a whole wall it is
+// lowered to the sea floor's sand, which runs in under the wall from the sea, so the wall stands
+// in the sand down its whole face and the sand lies against its foot wherever the face stands;
+// where the wall gives way to a beach, to FOOT over the sea.
 const WALL_BAND = [ 3.4, 4.4 ] as const;
+
+// The ground the island's solid and the floor's tiles draw at a terrain sample, d m from the coast:
+// the height map, lowered under a cliff's wall (WALL_BAND).
+function groundUnderWall( t: TerrainSample, d: number ): number {
+
+	if ( d > 0 ) return t.height;
+	const top = landTop( t ), share = cliffShare( t );
+	if ( share <= 0 ) return top;
+	const lower = share * ( 1 - smoothstep( WALL_BAND[ 0 ], WALL_BAND[ 1 ], - d ) );
+	return top - lower * ( top - ( FOOT + share * ( t.sand - FOOT ) ) );
+
+}
+
+/** The ground the sea floor's tiles draw at ( x, z ) (Bathymetry.ts): the height map, and under a
+ * cliff's wall the sand the wall stands in (`groundUnderWall`), as the island's solid has it. */
+export function floorGround( fp: Footprint, x: number, z: number ): number {
+
+	const d = fp.dist( x, z );
+	return groundUnderWall( terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, scratch ), d );
+
+}
 
 /** Whether people can walk at ( x, z ): on the land above WALK_LEVEL, its slope under WALK_SLOPE,
  * and WALK_MARGIN inside the coast where it is a cliff (so feet never hang over the rim). */
@@ -198,9 +246,9 @@ export function walkableAt( fp: Footprint, x: number, z: number ): boolean {
 
 	const d = fp.dist( x, z );
 	if ( d >= 0 ) return false;
-	const c = sampleCoast( fp.coast, x, z, scratch );
-	if ( cliffShare( c ) > 0 && d > - WALK_MARGIN ) return false;
-	if ( landTop( - d, c, x, z ) < WALK_LEVEL ) return false;
+	terrainAt( fp.terrain, d, x, z, scratch );
+	if ( cliffShare( scratch ) > 0 && d > - WALK_MARGIN ) return false;
+	if ( landTop( scratch ) < WALK_LEVEL ) return false;
 	const e = 0.25;
 	const gx = landHeight( fp, x + e, z ) - landHeight( fp, x - e, z ), gz = landHeight( fp, x, z + e ) - landHeight( fp, x, z - e );
 	return gx * gx + gz * gz < 4 * e * e * WALK_SLOPE * WALK_SLOPE;
@@ -210,18 +258,17 @@ export function walkableAt( fp: Footprint, x: number, z: number ): boolean {
 // over run), and how far inside a cliff's edge they keep (m)
 const WALK_LEVEL = 0.3, WALK_SLOPE = 0.5, WALK_MARGIN = 0.9;
 
-/** Whether turf grows at ( x, z ): on the land above the swash, on a beach only from its berm's
- * end inland (the sand is bare), on a grass bank only inland of where its sod ends, near the top
- * of its earth step (Heights.ts `bankBare`). */
+/** Whether turf grows at ( x, z ): on the land above the swash where the rock and its soil are on
+ * top, never on the beach's sand. */
 export function turfAt( fp: Footprint, x: number, z: number ): boolean {
 
 	return turfShare( fp, x, z ) > 0;
 
 }
 
-/** Whether the meadow's grass grows at ( x, z ): where the turf does (`turfAt`), thinned over a
- * beach's dune ridge to clumps of dune grass on the sand (Heights.ts `duneGrass`; the clumps a metre
- * or so across, from a fixed-seed noise), as many as the ridge's share. */
+/** Whether the meadow's grass grows at ( x, z ): where the turf does (`turfAt`), thinned at the
+ * beach's back, where the soil stands only a little over the sand, to clumps of dune grass (a metre
+ * or so across, from a fixed-seed noise), as many as the turf's share there. */
 export function grassAt( fp: Footprint, x: number, z: number ): boolean {
 
 	const share = turfShare( fp, x, z );
@@ -232,16 +279,42 @@ export function grassAt( fp: Footprint, x: number, z: number ): boolean {
 
 }
 
-// 0 where no turf grows, 1 where the meadow's turf does, between them on a beach's dune ridge
+// The heights (m) the soil stands over the sand between which the turf comes in at a beach's back:
+// none where the sand is on top, the meadow's full turf from the upper.
+const DUNE_GRASS = [ - 0.05, 0.35 ] as const;
+/** A bank's lip above the sea (m): the sod's mat of roots shows in the earth just under it
+ * (TerrainMaterial.ts). The turf runs on down the bank to the swash. */
+export const BANK_LIP = 0.85;
+// The coast's ground for the soil's map (`coastGround`): the heights of the sand over the rock (m)
+// across which the ground turns to sand (as the floor's hard ground ends, Seabed.ts HARD, so the
+// island's shallows and the floor's tiles agree on which is which), and the heights under the
+// plateau (m) from which the rock's slope is a bank's ground: from the top of the roll-over, where
+// the level meadow's turf gives out with the slope (a later start left a line of bare stone along
+// the top of every bank).
+const SAND_GROUND = [ - 0.05, 0.3 ] as const, BANK_GROUND = [ 0.02, 0.2 ] as const;
+
+/** The coast's ground at ( x, z ), `d` m from the coast (signed, negative inland; a footprint's or
+ * the shore's field's), into `out`: the share that is sand (the sand's layer on top), the share
+ * that is a bank's ground (the rock's earth where it slopes to the sea, off a cliff). A bank is
+ * turf from the plateau to the swash: stretches of bare earth along it read from above as places
+ * where the grass had suddenly been taken off. */
+export function coastGround( terrain: TerrainGrids, d: number, x: number, z: number, out: { sand: number; bank: number } ): void {
+
+	const t = terrainAt( terrain, terrainDistance( terrain, d, x, z ), x, z, scratch );
+	out.sand = smoothstep( SAND_GROUND[ 0 ], SAND_GROUND[ 1 ], t.sand - t.rock );
+	const sloping = d >= 0 ? 1 : smoothstep( BANK_GROUND[ 0 ], BANK_GROUND[ 1 ], t.plateau - t.height );
+	out.bank = ( 1 - out.sand ) * ( 1 - cliffShare( t ) ) * sloping;
+
+}
+
+// 0 where no turf grows, 1 where the meadow's turf does, between them at a beach's back
 function turfShare( fp: Footprint, x: number, z: number ): number {
 
 	const d = fp.dist( x, z );
 	if ( d >= 0 ) return 0;
-	const c = sampleCoast( fp.coast, x, z, scratch );
-	if ( c.beach > 0.5 && - d < 0.85 * c.beachWidth + 0.75 ) return 0;
-	if ( c.bank > 0.5 && - d < bankBare( x, z ) ) return 0;
-	if ( landTop( - d, c, x, z ) <= WALK_LEVEL ) return 0;
-	return 1 - ( 1 - duneGrass( - d, c.beachWidth ) ) * smoothstep( 0.25, 0.6, c.beach );
+	const t = terrainAt( fp.terrain, d, x, z, scratch ), top = landTop( t );
+	if ( top <= WALK_LEVEL ) return 0;
+	return smoothstep( DUNE_GRASS[ 0 ], DUNE_GRASS[ 1 ], t.rock - t.sand );
 
 }
 
@@ -250,41 +323,36 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 // The island block: the height map's solid (the land's top and the shallows, the floor above the
 // shallows' ceiling, Heights.ts `shelfCeiling`, down to ISLAND_BOTTOM) and, where the coast is a cliff, the weathered sea cliff
 // (Cliff.ts) laid over it, its top the height map's land top. Everything derives from the footprint
-// and the coast field, so any land gets the same kinds of coast. `area` is the box the SDF is
+// and the terrain, so any land gets the same coast. `area` is the box the SDF is
 // evaluated in, grown by 25 m (by default the whole land's). Every value is a function of the point
 // alone, as chunk meshes need (their neighbours evaluate the same points in another order).
-// The map's solid is y below the map, cut off where the map lies below the shallows' ceiling (the
-// sea floor's tiles draw that, Bathymetry.ts): its cut face stands on the line where the floor
-// crosses the ceiling, under the floor's lip over the island's edge (Bathymetry.ts SEAM_LIP), never
-// seen. From SHALLOWS[ 1 ] out the ceiling lies over the floor everywhere: the column is empty.
+// The map's solid is y below the map where the map lies above the shallows' ceiling. Where it lies
+// below (the sea floor's tiles draw that, Bathymetry.ts), the solid's top sinks under the map
+// (`solidTop`), so it meets the floor's tiles on the line where the map crosses the ceiling with
+// the map's own height and slope, and has no cut face there. From SHALLOWS[ 1 ] out the column is
+// empty.
 export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25 ) ): SDF {
 
-	const c = coastSample();
+	const t = terrainSample();
 	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), area );
 	// the column's map (lowered under the wall) and the wall's share, for the last ( x, z )
-	let cx = NaN, cz = NaN, map = 0, ceiling = 0, share = 0;
+	let cx = NaN, cz = NaN, map = 0, share = 0;
 	const column = ( x: number, z: number ) => {
 
 		if ( x === cx && z === cz ) return;
 		cx = x; cz = z;
 		const d = fp.dist( x, z );
-		sampleCoast( fp.coast, x, z, c );
-		ceiling = shelfCeiling( d );
-		map = d <= 0 ? landTop( - d, c, x, z ) : seaFloor( fp.coast, fp.sea, fp.dist, x, z );
-		share = cliffShare( c );
-		if ( share > 0 && d < 0 ) {
-
-			const lower = share * ( 1 - smoothstep( WALL_BAND[ 0 ], WALL_BAND[ 1 ], - d ) );
-			map -= lower * ( map - FOOT );
-
-		}
+		terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, t );
+		share = cliffShare( t );
+		map = groundUnderWall( t, d );
+		if ( d > 0 || share > 0 ) map = solidTop( map, d );
 
 	};
 
 	const islandSDF: SDF = ( x, y, z ) => {
 
 		column( x, z );
-		const solid = Math.max( y - map, ISLAND_BOTTOM - y, ceiling - map );
+		const solid = Math.max( y - map, ISLAND_BOTTOM - y );
 		return share > 0 ? Math.min( solid, Math.max( wall.at( x, y, z ), ISLAND_BOTTOM - y ) ) : solid;
 
 	};
@@ -349,7 +417,22 @@ export function solidSide( fp: Footprint, x: number, z: number ): number {
 	const d = fp.dist( x, z );
 	if ( d < - SOLID_BAND ) return - 1;
 	if ( d <= SOLID_BAND ) return 0;
-	return d >= SHALLOWS[ 1 ] || landHeight( fp, x, z ) <= shelfCeiling( d ) ? 1 : 0;
+	return d >= SHALLOWS[ 1 ] || solidTop( landHeight( fp, x, z ), d ) <= ISLAND_BOTTOM ? 1 : 0;
+
+}
+
+// How far the solid's top drops (m) on its way out to SHALLOWS[ 1 ], from SOLID_OUT[ 0 ] m off the
+// coast to SOLID_OUT[ 1 ], where the map lies under the shallows' ceiling: under ISLAND_BOTTOM by
+// then, whatever the floor's depth.
+const SOLID_DROP = 8, SOLID_OUT = [ SHALLOWS[ 1 ] - 4, SHALLOWS[ 1 ] - 1 ] as const;
+
+// The top of the height map's solid where the map is `map` m high, d m from the coast: the map
+// above the shallows' ceiling, and under it the map sunk under the floor's tiles (Heights.ts
+// `seamSink`), out of the solid's depth by SHALLOWS[ 1 ].
+function solidTop( map: number, d: number ): number {
+
+	const u = shelfCeiling( d ) - map;
+	return u <= 0 ? map : map - seamSink( u ) - SOLID_DROP * smoothstep( 0, 0.3, u ) * smoothstep( SOLID_OUT[ 0 ], SOLID_OUT[ 1 ], d );
 
 }
 
@@ -363,14 +446,14 @@ export function solidSide( fp: Footprint, x: number, z: number ): number {
 const SHOULDER_DEPTH = 1.1;
 export function cliffSharpCells( fp: Footprint ): ( x: number, y: number, z: number ) => boolean {
 
-	const c = coastSample();
+	const t = terrainSample();
 	return ( x, y, z ) => {
 
 		if ( y < - 1.8 ) return false;
 		const d = fp.dist( x, z );
 		if ( d <= - 3.4 || d >= 3.2 ) return false;
-		sampleCoast( fp.coast, x, z, c );
-		return cliffShare( c ) > 0 && y < landTop( Math.max( 0, - d ), c, x, z ) - SHOULDER_DEPTH;
+		terrainAt( fp.terrain, Math.min( 0, d ), x, z, t );
+		return cliffShare( t ) > 0 && y < landTop( t ) - SHOULDER_DEPTH;
 
 	};
 

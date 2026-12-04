@@ -82,6 +82,9 @@ type Field = ( x: number, z: number ) => number;
 // The two joint sets' normals (azimuth, rad, from +x toward +z), 85 degrees apart. Both run
 // oblique to the world's axes, so no straight run of coast along an axis lies along a set.
 const SET_A = 0.47, SET_B = SET_A + 1.48;
+/** The first joint set's azimuth and the angle from it to the second (rad): a stone that stands
+ * where it broke keeps the rock's joints (Stones.ts). */
+export const JOINTS = { azimuth: SET_A, between: SET_B - SET_A } as const;
 
 // Bedding partings at irregular heights: thicknesses 0.18 - 1.6 m, mostly thin, drawn once
 // (beds are regional), well below and above any wall.

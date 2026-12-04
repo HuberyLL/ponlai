@@ -5,17 +5,22 @@
 //
 // The island is not grown or eroded: its outline is drawn directly, as rules within ranges
 // (docs/design/island.md, The island's shape).
-// - A skeleton: one or more polylines, a half width at each point. A point makes a round island, a
-//   long line a narrow one, a bent line a crescent, branches a many-lobed island, two points joined
-//   by a thin line a gourd. The five recipes are ranges of one program's parameters (`RECIPES`),
-//   drawn once per world: middle values are common and the ends rare (`mid`).
+// - A skeleton: one or more polylines, a half width at each point. A short line with a lobe to one
+//   side makes a round island (an uneven oval, never a disc), a long line a narrow one, a bent line
+//   a crescent, branches a many-lobed island, two points joined by a thin line a gourd, a point
+//   with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
+//   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
+//   rare (`mid`).
+// - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
+//   its beach.
 // - The skeleton's distance less its width, the segments joined by a polynomial smooth minimum, is
 //   the island's signed distance before noise. Several disconnected polylines (an archipelago) are
 //   drawn the same way; no recipe draws one yet, since every part of the land must be reachable on
 //   foot.
 // - Noise only wiggles the coast: a broad warped octave makes bays and headlands, a fine one the
-//   coast's turns. Both are in metres and never scale with the island, so a larger island gets
-//   more bays and headlands rather than larger ones.
+//   coast's turns. A coast's style (`CoastStyle`) sets their sizes: in metres, so a larger island
+//   gets more bays and headlands rather than larger ones, or in the island's radius
+//   (`scaledCoast`), so every size has the same few.
 // - The skeleton (never the noise) is scaled until the land's area is the world size's
 //   (`WORLD_SIZES`), by bisection on a 1 m raster; then the land is drawn at the lattice's 0.25 m,
 //   rounded (no inlet narrower than about 8 m, no neck narrower than about 6 m), kept to the parts
@@ -41,17 +46,34 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 export const LAND_RADIUS = LAND.half - 40;
 
 // The recipes and how often each is drawn.
-export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd' ] as const;
+export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.18, long: 0.24, crescent: 0.2, branched: 0.2, gourd: 0.18 };
+const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.15, long: 0.2, crescent: 0.18, branched: 0.2, gourd: 0.15, teardrop: 0.12 };
+// The teardrop's tail: the half width at its end (a share of the island's radius, under the
+// style's least: the tail is the one part meant to narrow to nothing), its width part-way along
+// as a share of a straight taper's, and how far its heading strays from the lee (turns).
+const TAIL = { end: 0.1, waist: 0.75, stray: 0.1 } as const;
 
-// The coast's noise (m): the broad octave's wavelength and amplitude, the fine one's, scaled by the
-// world's tortuosity (drawn in TORTUOSITY).
-const COAST = { broad: 62, broadAmp: 13, warp: 9, fine: 13, fineAmp: 1.8 };
+/** A coast's style (m): the broad octave's wavelength and amplitude, the warp's amplitude and
+ * wavelength, the fine octave's wavelength and amplitude (the amplitudes scaled by the world's
+ * tortuosity, drawn in TORTUOSITY), and the least half width a skeleton point spreads to. */
+export interface CoastStyle { broad: number; broadAmp: number; warp: number; warpScale: number; fine: number; fineAmp: number; minHalf: number }
+// The coast in metres, whatever the island's size. Its least half width: a coast's band is
+// the same width on every size, so a small island's narrow parts would be all band.
+const COAST: CoastStyle = { broad: 62, broadAmp: 13, warp: 9, warpScale: 40, fine: 13, fineAmp: 1.8, minHalf: 26 };
+// The coast in the island's equivalent radius (`scaledCoast`), for the terrain whose coast band is a
+// few metres (Terrain.ts): bays and headlands the island's own size, so every size has the same few
+// of them, and narrow parts that stay narrow.
+const SCALED = { broad: 1.6, broadAmp: 0.14, warp: 0.25, warpScale: 1.3, fine: 0.4, fineAmp: 0.03, minHalf: 0.32 } as const;
 const TORTUOSITY = [ 0.6, 1.5 ] as const;
-// The least half width a skeleton point spreads to (m): the coast's band (Heights.ts) is the same
-// width on every size, so a small island's narrow parts would be all band.
-const MIN_HALF_WIDTH = 26;
+
+/** The coast's style in the island's equivalent radius R (m). */
+export function scaledCoast( R: number ): CoastStyle {
+
+	const S = SCALED;
+	return { broad: S.broad * R, broadAmp: S.broadAmp * R, warp: S.warp * R, warpScale: S.warpScale * R, fine: S.fine * R, fineAmp: S.fineAmp * R, minHalf: S.minHalf * R };
+
+}
 // the rounding (m): close (inlets), then open (necks)
 const CLOSE = 4, OPEN = 3;
 
@@ -63,9 +85,11 @@ export interface Bone { x: number; z: number; w: number }
 export interface ShapeDraw {
 	recipe: Recipe;
 	skeleton: Bone[][];
+	tail?: Bone; // the end of the island's sand tail (a teardrop's), one of the skeleton's points
 	blend: number; // the smooth minimum's radius (m, at unit scale)
 	tortuosity: number;
 	noise: { ox: number; oz: number };
+	style: CoastStyle;
 }
 
 /** The island a draw makes: its land, the skeleton at its final scale and the scale. */
@@ -92,10 +116,21 @@ export function stream( seed: number, salt: number ): Rng {
 
 }
 
+/** Where a candidate seed's swell comes from (turns anticlockwise from +x toward +z, the sea's
+ * headings): drawn per world, any heading alike. It cuts the coast (Terrain.ts, Beach.ts), lays the
+ * teardrop's tail and is the heading the sea's swell shows (the app hands it to the sea), so the
+ * exposed coast is where the swell on screen breaks. */
+export function swellTurn( seed: number ): number {
+
+	return hash3i( seed, 5, 23 );
+
+}
+
 // ------------------------------------------------------------------ the draw
 
-/** The shape a candidate seed draws for an area: the recipe, its skeleton and the coast's noise. */
-export function drawShape( seed: number, area: number ): ShapeDraw {
+/** The shape a candidate seed draws for an area: the recipe, its skeleton and the coast's noise
+ * (`scaled`: in the island's radius, `scaledCoast`). */
+export function drawShape( seed: number, area: number, scaled = false ): ShapeDraw {
 
 	const rng = stream( seed, 1 );
 	let u = rng(), recipe: Recipe = RECIPES[ RECIPES.length - 1 ];
@@ -107,8 +142,14 @@ export function drawShape( seed: number, area: number ): ShapeDraw {
 
 		case 'round': {
 
-			const a = R * mid( rng, 0, 0.35 ), w = R * mid( rng, 0.85, 1 );
-			skeleton = [ [ { x: - a, z: 0, w }, { x: a, z: 0, w: w * mid( rng, 0.85, 1.05 ) } ] ];
+			// an oval, its ends of different widths, with a lobe to one side that swells the outline
+			// there: a disc is the one outline a small island never has
+			const aspect = mid( rng, 1.2, 1.6 ), w = R * Math.sqrt( 1 / aspect ) * 0.95, L = 2 * w * ( aspect - 1 );
+			const side = rng() < 0.5 ? - 1 : 1, at = ( rng() - 0.5 ) * 0.9 * L;
+			skeleton = [
+				[ { x: - L / 2, z: 0, w: w * mid( rng, 0.8, 1 ) }, { x: L / 2, z: 0, w: w * mid( rng, 0.8, 1 ) } ],
+				[ { x: at, z: side * w * mid( rng, 0.2, 0.45 ), w: w * mid( rng, 0.65, 0.85 ) } ],
+			];
 			break;
 
 		}
@@ -167,10 +208,20 @@ export function drawShape( seed: number, area: number ): ShapeDraw {
 			break;
 
 		}
+		case 'teardrop': {
+
+			// a body and a tail along +x that narrows to its end, faster near the body than a straight
+			// taper (the body stays a round mass and the tail a spit), bent a little on the way
+			const w = R * mid( rng, 0.78, 0.9 ), L = R * mid( rng, 1.5, 1.9 ), at = mid( rng, 0.45, 0.6 );
+			const end = R * TAIL.end, bend = ( rng() - 0.5 ) * 0.3 * L;
+			skeleton = [ [ { x: 0, z: 0, w }, { x: L * at, z: bend, w: ( w + ( end - w ) * at ) * TAIL.waist }, { x: L, z: 0, w: end } ] ];
+			break;
+
+		}
 
 	}
-	// a random heading
-	const [ c, s ] = turn( rng() );
+	// a random heading; the teardrop's tail lies in the lee, the way the swell travels
+	const [ c, s ] = turn( recipe === 'teardrop' ? swellTurn( seed ) + 0.5 + ( rng() - 0.5 ) * TAIL.stray : rng() );
 	for ( const line of skeleton ) for ( const b of line ) {
 
 		const x = b.x * c - b.z * s, z = b.x * s + b.z * c;
@@ -180,9 +231,11 @@ export function drawShape( seed: number, area: number ): ShapeDraw {
 	// centred on the world's centre by its box
 	const box = skeletonBox( skeleton ), mx = ( box.x0 + box.x1 ) / 2, mz = ( box.z0 + box.z1 ) / 2;
 	for ( const line of skeleton ) for ( const b of line ) { b.x -= mx; b.z -= mz; }
+	const style = scaled ? scaledCoast( R ) : COAST;
 	return {
-		recipe, skeleton, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
+		recipe, skeleton, tail: recipe === 'teardrop' ? skeleton[ 0 ][ 2 ] : undefined, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
 		noise: { ox: hash3i( seed, 3, 17 ) * 512, oz: hash3i( seed, 4, 19 ) * 512 },
+		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) } : style,
 	};
 
 }
@@ -200,14 +253,14 @@ function smin( a: number, b: number, k: number ): number {
 /** The skeleton's signed distance less its width at ( x, z ), at `scale` (m, negative inside). */
 export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: number ): number {
 
-	const px = x / scale, pz = z / scale, k = draw.blend * scale;
+	const px = x / scale, pz = z / scale, k = draw.blend * scale, least = draw.style.minHalf;
 	let d = Infinity;
 	for ( const line of draw.skeleton ) {
 
 		if ( line.length === 1 ) {
 
 			const b = line[ 0 ], dx = px - b.x, dz = pz - b.z;
-			d = smin( d, Math.sqrt( dx * dx + dz * dz ) * scale - Math.max( b.w * scale, MIN_HALF_WIDTH ), k );
+			d = smin( d, Math.sqrt( dx * dx + dz * dz ) * scale - Math.max( b.w * scale, least ), k );
 			continue;
 
 		}
@@ -216,7 +269,7 @@ export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: 
 			const a = line[ n ], b = line[ n + 1 ], ex = b.x - a.x, ez = b.z - a.z;
 			const t = Math.min( 1, Math.max( 0, ( ( px - a.x ) * ex + ( pz - a.z ) * ez ) / ( ex * ex + ez * ez ) ) );
 			const dx = px - a.x - t * ex, dz = pz - a.z - t * ez;
-			d = smin( d, Math.sqrt( dx * dx + dz * dz ) * scale - Math.max( ( a.w + t * ( b.w - a.w ) ) * scale, MIN_HALF_WIDTH ), k );
+			d = smin( d, Math.sqrt( dx * dx + dz * dz ) * scale - Math.max( ( a.w + t * ( b.w - a.w ) ) * scale, least ), k );
 
 		}
 
@@ -228,9 +281,9 @@ export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: 
 /** The coast's noise at ( x, z ) (m): bays and headlands, and the coast's turns. */
 export function coastNoise( draw: ShapeDraw, x: number, z: number ): number {
 
-	const C = COAST, { ox, oz } = draw.noise, t = draw.tortuosity;
-	const wx = x + C.warp * fbm2( x / 40 + ox + 2.1, z / 40 + oz - 5.3, 2 ) * 2;
-	const wz = z + C.warp * fbm2( x / 40 + ox - 7.4, z / 40 + oz + 1.6, 2 ) * 2;
+	const C = draw.style, { ox, oz } = draw.noise, t = draw.tortuosity;
+	const wx = x + C.warp * fbm2( x / C.warpScale + ox + 2.1, z / C.warpScale + oz - 5.3, 2 ) * 2;
+	const wz = z + C.warp * fbm2( x / C.warpScale + ox - 7.4, z / C.warpScale + oz + 1.6, 2 ) * 2;
 	return t * ( fbm2( wx / C.broad + ox + 0.37, wz / C.broad + oz + 4.1, 3 ) * 2 * C.broadAmp
 		+ fbm2( x / C.fine + ox - 3.3, z / C.fine + oz + 8.8, 2 ) * 2 * C.fineAmp );
 

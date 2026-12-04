@@ -115,6 +115,7 @@ const Y0 = ISLAND_BOTTOM + 0.5, Y1 = ISLAND_PEAK + 0.6;
 // the stones whose centres lie this far round the chunk shade what it owns: an own stone's bounds
 // reach 4.8 m from its centre, the contact probes 1.8 m beyond, and another stone's bounds 4.8 m
 const CONTACT_STONES = 12;
+const sharpEverywhere = () => true;
 // the shore tile's cell (m) and the sea-level section round the chunk its distance is taken over
 const SHORE_CELL = 0.125, SHORE_PAD = 26;
 // the walk tile: 0.5 m cells where people can walk (WorldShapes.ts `walkableAt`, as the game's
@@ -305,7 +306,7 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	const sdf = makeIslandSDF( fp, area );
 	const renderedFloor = floorAt( fp );
 	const near = placeStones( fp, renderedFloor, sdf, grow( box, CONTACT_STONES ) );
-	const nearSDFs = near.map( makeRockSDF );
+	const nearSDFs = near.map( ( r ) => makeRockSDF( r ) );
 	const rockBounds = near.map( ( r, i ): SolidBounds => {
 
 		const Rx = r.s * 1.25 * 1.6 + 0.08, Ry = r.sy * 1.6 + 0.08;
@@ -484,9 +485,12 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 
 		if ( r.x < box.x0 || r.x >= box.x1 || r.z < box.z0 || r.z >= box.z1 ) return;
 		rocks.push( r );
+		// (every cell by dual contouring: a stone is planes that meet at edges, Stones.ts, and the
+		// edges are what it reads by)
+		const voxel = Math.max( 0.045, Math.min( 0.13, r.s * 0.16 ) );
 		rockMeshes.push( surfaceNets( nearSDFs[ i ], {
 			min: [ ...rockBounds[ i ].min ], max: [ ...rockBounds[ i ].max ],
-			voxel: Math.max( 0.045, Math.min( 0.15, r.s * 0.2 ) ),
+			voxel, normalStep: voxel * 0.15, sharpen: sharpEverywhere,
 			aoSdf, contactVisibility: contacts( nearSDFs[ i ] ),
 		} ) );
 

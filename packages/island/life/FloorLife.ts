@@ -19,11 +19,11 @@ import { LOD_PIXELS, MAX_EXCURSION, TALL_PHASE, WARP_PHASE, makeFloorMaterial, s
 // FloorGeometry.ts), laid out from the sea's ecology (SeaEcology.ts) on the floor's own zones
 // (Seabed.ts SeaZones, read through SeaHabitat.ts):
 //   - the seagrasses (Thalassia hemprichii and Cymodocea rotundata, in patches of one or the other)
-//     wherever the floor's seagrass cover is (Bathymetry.ts seabedBeds: the moat's sand pools and
-//     pavement, the sheltered sand shallows of a bay; the floor's material tints it), a clump of
+//     wherever the floor's seagrass cover is (Bathymetry.ts seabedBeds: the meadows on the
+//     shallows' sand; the blades alone draw them, the sand under them is the bed's), a clump of
 //     shoots per cell of a 0.3 m grid with the cover's chance, the clumps overlapping into a closed
 //     meadow
-//   - on the stones (at the cliffs' feet and the banks', Stones.ts), sessile life needs a hard
+//   - on the stones (at the cliffs' feet and farther out, Stones.ts), sessile life needs a hard
 //     surface: points on each stone's surface (its own SDF) facing up or out, their number with the
 //     stone's area, each given the kind its depth, slope and swell suit (`pick`), kept apart by the
 //     kinds' sizes. Sargassum in a few clumps on the shallow rock's edges, a golden brown (an
@@ -183,7 +183,7 @@ const PATCH = { cell: 13, warp: 5, core: 0.55, edge: [ 0.4, 2.4 ], salt: 0x9a7c 
 const LARGE = { cell: 2.6, chance: 0.45, middle: [ 1, 4 ], head: [ 1.6, 5 ], micro: [ 1.6, 5 ], table: [ 1.5, 3 ], apart: 1.15 } as const;
 const MEDIUM = { cell: 0.8, near: 1.4 } as const;
 const SMALL = { cell: 0.7, reach: 45, depth: 14 } as const;
-// a microatoll's top under the sea's mean level (m): about the reef crest's (Seabed.ts REEF.crest)
+// a microatoll's top under the sea's mean level (m): about where the lowest tides leave it
 const MICRO_TOP = [ 0.45, 0.7 ] as const;
 // the communities, and the chance of a medium colony in a patch of each, at a large form's edge and
 // away from one ( [ far, near ] )
@@ -200,6 +200,8 @@ const THIN_GROW = 1.3;
 const MEADOW_SHALLOW = 0.4, MEADOW_DEPTH = 9;
 // the deepest the sea cucumbers lie (m)
 const CUCUMBER_DEPTH = 11;
+// the height (m) above which a stone's faces are out of the water too often for anything to settle
+const DRY = - 0.4;
 // The small giant clams on the stones (`clamShare`, laid out after every other settler): the depths
 // (m) they live at, faded over a metre or two at each end as `pick` fades a kind; the least slope (the
 // surface normal's y) they sit on; and how many a square metre of such rock takes where nothing else
@@ -595,7 +597,7 @@ export class FloorLife {
 	}
 
 	// The seagrass meadows: a clump of shoots per grid cell with the cover's chance (Bathymetry.ts
-	// seabedBeds: the moat's sand and the sheltered sand shallows), but in the reefs' grazing halos;
+	// seabedBeds: the meadows on the shallows' sand), but in the reefs' grazing halos;
 	// the clumps' heights vary little (their shoots' own vary more), so no clump stands apart. Each
 	// clump is Thalassia or Cymodocea by a patchy field of the place, the Cymodocea more in the
 	// shallowest water (the two grow mixed on a reef flat, in patches of one or the other).
@@ -648,7 +650,8 @@ export class FloorLife {
 			for ( let tries = 0, n = 0; tries < want * 4 && n < want; tries ++ ) {
 
 				const p = surfacePoint( r, sdf, rng );
-				if ( ! p ) continue;
+				// (nothing settles on a stone's faces at or above the low water)
+				if ( ! p || p.y > DRY ) continue;
 				const k = this.pick( - p.y, p.n.y, rng, E.wave( p.x, p.z, - p.y ), p.x, p.z );
 				if ( k < 0 ) continue;
 				const K = this.kinds[ k ];

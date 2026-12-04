@@ -39,7 +39,7 @@ import type { ChunkData } from './Chunks.ts';
 import { LandLattice } from './LandLattice.ts';
 import { tileIndices, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
 import { gridBoxes, mergeRimLips, RIM_BOX, RIM_CELL, RIM_PAD, RIM_REACH } from './RimGround.ts';
-import { landBounds, ISLAND_TOP, LAND_REACH, type HeightFn, type WorldGrids } from './WorldShapes.ts';
+import { coastGround, landBounds, ISLAND_TOP, LAND_REACH, type HeightFn, type WorldGrids } from './WorldShapes.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { Bounds, ShoreField } from '../../render/data.ts';
 import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
@@ -59,7 +59,7 @@ export interface LandData {
 	candidate: number;
 	// LandLattice.toBytes
 	land: Uint8Array;
-	// the coast field and the far floor's grid, which the chunks read
+	// the terrain's rasters and the far floor's grid, which the chunks read
 	grids: WorldGrids;
 	// ci, cj per chunk, in rows ( cj, then ci ) (Chunks.ts chunkKeys)
 	chunks: Int32Array;
@@ -189,8 +189,24 @@ export function sampleField( f: ShoreField, x: number, z: number ): number {
 
 }
 
-/** The land's top on the main thread: the chunks' height map (Heights.ts), bilinear at 0.25 m. */
+/** The land's top on the main thread: the chunks' height map (WorldShapes.ts `landHeight`), bilinear at 0.25 m. */
 export const surfaceHeights = ( data: { surface: ShoreField } ): HeightFn => ( x, z ) => sampleField( data.surface, x, z );
+
+/** The share of the ground that is a bank's (WorldShapes.ts `coastGround`) at ( x, z ), from the
+ * merged world's shore field and terrain. */
+export function bankShares( data: { shore: ShoreField; grids: WorldGrids } ): HeightFn {
+
+	const c = { sand: 0, bank: 0 };
+	return ( x, z ) => {
+
+		const d = sampleField( data.shore, x, z );
+		if ( Math.abs( d ) >= LAND_REACH ) return 0;
+		coastGround( data.grids.terrain, d, x, z, c );
+		return c.bank;
+
+	};
+
+}
 
 // A square tile of n x n texels ( `channels` floats each) into a field nx wide at texel ( i0, j0 ).
 function copyTile( out: Float32Array, nx: number, tile: Float32Array, n: number, i0: number, j0: number, channels: number ): void {
@@ -288,7 +304,7 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 	const n = TILE_SIDE, tileVertices = n * n, nt = tiles.length * tileVertices, nv = nt + far.positions.length / 3;
 	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 );
 	const ao = new Float32Array( nv ).fill( 1 ), bed = new Float32Array( nv * 2 );
-	// (the far floor has no reef's ground: its share 0, at the pavement's tone)
+	// (the far floor has no hard ground: its share 0, its kind the middle one, which is never seen)
 	const ground = new Float32Array( nv * 2 );
 	for ( let v = nt; v < nv; v ++ ) ground[ v * 2 + 1 ] = 0.5;
 	const cell = tileIndices();
