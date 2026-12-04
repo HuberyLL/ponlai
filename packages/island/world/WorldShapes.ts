@@ -173,9 +173,11 @@ export function groundAt( fp: Footprint, x: number, z: number, out: TerrainSampl
 
 }
 
-// How much a coast is a sea cliff, for the wall (Cliff.ts): none below a cliff's share of 0.25, all
-// from 0.75. Below it the height map alone is the coast.
-const cliffShare = ( t: TerrainSample ) => smoothstep( 0.25, 0.75, t.cliff );
+// How much a coast is a sea cliff, for the wall (Cliff.ts): none below a cliff's share of 0.4, all
+// from 0.6. Below it the height map alone is the coast. The band is narrow: across it the wall's
+// top follows the bank's slope down, and a long stretch of it stood as a low stone kerb along the
+// foot of a grass bank.
+const cliffShare = ( t: TerrainSample ) => smoothstep( 0.4, 0.6, t.cliff );
 
 // The land's top at a terrain sample on the land: the terrain's ground, held at the plateau's level
 // by the wall's share where the coast is a cliff, so the island's top stays level up to the wall's
@@ -258,36 +260,28 @@ export function grassAt( fp: Footprint, x: number, z: number ): boolean {
 // The heights (m) the soil stands over the sand between which the turf comes in at a beach's back:
 // none where the sand is on top, the meadow's full turf from the upper.
 const DUNE_GRASS = [ - 0.05, 0.35 ] as const;
-/** A bank's lip above the sea (m): under it the bank's earth is bare where its face is open
- * (`bankExposed`), and the turf runs down to the swash elsewhere. */
+/** A bank's lip above the sea (m): the sod's mat of roots shows in the earth just under it
+ * (TerrainMaterial.ts). The turf runs on down the bank to the swash. */
 export const BANK_LIP = 0.85;
 // The coast's ground for the soil's map (`coastGround`): the heights of the sand over the rock (m)
 // across which the ground turns to sand (as the floor's hard ground ends, Seabed.ts HARD, so the
 // island's shallows and the floor's tiles agree on which is which), and the heights under the
-// plateau (m) from which the rock's slope is a bank's ground.
-const SAND_GROUND = [ - 0.05, 0.3 ] as const, BANK_GROUND = [ 0.1, 0.6 ] as const;
-
-/** How much a bank's earth face is open at ( x, z ), 0 to 1: a noise over a few metres along the
- * shore, so the bare earth shows in patches (about a third of the bank's length) between stretches
- * where the turf comes down nearly to the water. */
-export function bankExposed( x: number, z: number ): number {
-
-	const n = noise3( x / 5.5 + 1.9, 7.3, z / 5.5 - 4.6 ) + 0.4 * noise3( x / 2.1 - 7.7, 2.2, z / 2.1 + 3.1 );
-	return smoothstep( 0.06, 0.26, n );
-
-}
+// plateau (m) from which the rock's slope is a bank's ground: from the top of the roll-over, where
+// the level meadow's turf gives out with the slope (a later start left a line of bare stone along
+// the top of every bank).
+const SAND_GROUND = [ - 0.05, 0.3 ] as const, BANK_GROUND = [ 0.02, 0.2 ] as const;
 
 /** The coast's ground at ( x, z ), `d` m from the coast (signed, negative inland; a footprint's or
  * the shore's field's), into `out`: the share that is sand (the sand's layer on top), the share
- * that is a bank's ground (the rock's earth where it slopes to the sea, off a cliff) and, of that,
- * the share whose earth is open under the bank's lip. */
-export function coastGround( terrain: TerrainGrids, d: number, x: number, z: number, out: { sand: number; bank: number; open: number } ): void {
+ * that is a bank's ground (the rock's earth where it slopes to the sea, off a cliff). A bank is
+ * turf from the plateau to the swash: stretches of bare earth along it read from above as places
+ * where the grass had suddenly been taken off. */
+export function coastGround( terrain: TerrainGrids, d: number, x: number, z: number, out: { sand: number; bank: number } ): void {
 
 	const t = terrainAt( terrain, terrainDistance( terrain, d, x, z ), x, z, scratch );
 	out.sand = smoothstep( SAND_GROUND[ 0 ], SAND_GROUND[ 1 ], t.sand - t.rock );
 	const sloping = d >= 0 ? 1 : smoothstep( BANK_GROUND[ 0 ], BANK_GROUND[ 1 ], t.plateau - t.height );
 	out.bank = ( 1 - out.sand ) * ( 1 - cliffShare( t ) ) * sloping;
-	out.open = out.bank * bankExposed( x, z );
 
 }
 
@@ -298,8 +292,6 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 	if ( d >= 0 ) return 0;
 	const t = terrainAt( fp.terrain, d, x, z, scratch ), top = landTop( t );
 	if ( top <= WALK_LEVEL ) return 0;
-	// (a bank's open earth under its lip is bare)
-	if ( top < BANK_LIP && cliffShare( t ) <= 0 && bankExposed( x, z ) > 0.5 ) return 0;
 	return smoothstep( DUNE_GRASS[ 0 ], DUNE_GRASS[ 1 ], t.rock - t.sand );
 
 }

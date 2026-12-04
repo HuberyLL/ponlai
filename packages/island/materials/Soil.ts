@@ -14,10 +14,7 @@ import type { ShoreField } from '../../render/data.ts';
 // The map covers the land lattice's whole extent, wherever the land lies, at 0.25 m.
 // Its first layer's R and second layer's A hold the coast's ground (WorldShapes.ts `coastGround`):
 // a bank's (`soilBank`) and the share that is sand, written with the land's heights
-// (`setSoilShore`) and zero away from the coast. R carries two shares in one channel, the bank's
-// ground and, of it, its open earth, as half their sum: a third layer for one value would add half
-// again to the map's memory. Their decoding is exact where the bank is the whole ground; where it
-// fades into sand or a cliff it reads a little more bank ground and a little less open earth.
+// (`setSoilShore`) and zero away from the coast.
 // Its second layer holds the bamboo groves' density there (R: BambooGroves.ts `groveAt`, drawn at
 // GROVE_CELL and filled in between), and the land's height (the height map, over
 // ISLAND_TOP +- SOIL_LEVEL_RANGE, in 16 bits: G the high byte, B the low, which linear filtering
@@ -43,11 +40,10 @@ export function soilGroveLevel( map: THREE.Texture, xz: THREE.Node<'vec2'> ): { 
 }
 
 /** A grass bank's ground from the map's first layer at a point (a node): the share of the ground
- * that is the bank's (`ground`) and the share that is its open earth, no turf over it (`open`). */
-export function soilBank( layer0: THREE.Node<'vec4'> ): { ground: THREE.Node<'float'>; open: THREE.Node<'float'> } {
+ * that is the bank's. */
+export function soilBank( layer0: THREE.Node<'vec4'> ): THREE.Node<'float'> {
 
-	const r2 = layer0.r.mul( 2 );
-	return { ground: r2.min( 1 ), open: r2.sub( 1 ).max( 0 ) };
+	return layer0.r;
 
 }
 
@@ -56,7 +52,7 @@ export function soilBank( layer0: THREE.Node<'vec4'> ): { ground: THREE.Node<'fl
  * and the terrain's rasters. */
 export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, terrain: TerrainGrids ): void {
 
-	const data = map.image.data as Uint8Array, layer = SOIL_SIZE * SOIL_SIZE * 4, c = { sand: 0, bank: 0, open: 0 };
+	const data = map.image.data as Uint8Array, layer = SOIL_SIZE * SOIL_SIZE * 4, c = { sand: 0, bank: 0 };
 	for ( let row = 0; row < SOIL_SIZE; row ++ ) {
 
 		const z = ( ( row + 0.5 ) / SOIL_SIZE - 0.5 ) * SOIL_EXTENT;
@@ -73,7 +69,7 @@ export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, te
 
 			}
 			coastGround( terrain, d, x, z, c );
-			data[ k ] = pack( ( c.bank + c.open ) / 2 );
+			data[ k ] = pack( c.bank );
 			data[ layer + k + 3 ] = pack( c.sand );
 
 		}

@@ -42,7 +42,7 @@ import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
 import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
-import { sampleField, surfaceHeights } from './world/ChunkMerge.ts';
+import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
@@ -400,7 +400,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const { controls, data, world } = island;
 	const { frameLand } = framing;
 	island.compileDraws = compileDraws;
-	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ) ), shared );
+	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ), bankShares( data ) ), shared );
 	island.grass = grass;
 	// The vegetation's kinds (vegetation/Registry.ts), in the order the scene draws them; every list
 	// of vegetation below reads it.

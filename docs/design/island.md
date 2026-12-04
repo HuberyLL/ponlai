@@ -73,10 +73,9 @@ Contents:
   where the waves run up ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and
   under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
   the berm is bare.
-- A grass bank: the plateau rolls down to the water over a few metres under its turf. The turf is
-  broken: in patches a few metres long the bank's lower part is bare, dark, damp earth, and between
-  them the turf comes down nearly to the water. At the foot, wet dark earth and pebbles meet the
-  water, their top rising and falling along the bank.
+- A grass bank: the plateau rolls down to the water over a few metres under its turf, and the grass
+  grows on the slope down nearly to the water, with no bare stretch along it. At the foot, wet dark
+  earth meets the water, its top rising and falling along the bank.
 - The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along a
   bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
   rock into rock.

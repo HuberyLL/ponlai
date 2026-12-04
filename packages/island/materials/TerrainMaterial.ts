@@ -127,10 +127,8 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`, `seamSink`) in the
 // floor's own ground, sand against sand and rock against rock. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
-// is the cliff top's bevel). The bank's ground lies on faces over `bankUp`. Its turf keeps off where
-// the bank's earth is open (Soil.ts `soilBank`, from WorldShapes.ts `coastGround`: in patches along the
-// shore) and stops `bankTurf` (m) under the bank's lip there, so the step under the sod's edge is bare
-// earth; elsewhere it runs down the slumped step to `turfFrom` (m above the sea, WorldShapes.ts
+// is the cliff top's bevel). The bank's ground lies on faces over `bankUp` (Soil.ts `soilBank`, from
+// WorldShapes.ts `coastGround`). Its turf runs down the bank to `turfFrom` (m above the sea, WorldShapes.ts
 // WALK_LEVEL, where the blades stop). The earth is a damp topsoil (BANK_EARTH), its top a mat of
 // roots (`roots`: m under the lip) with threads hanging from it. At the foot, from `foot` (m above the
 // water) on down to the water, wet earth; its upper edge moved by
@@ -138,7 +136,7 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // level band.
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], cut: [ - 1.4, - 1.5 ],
-	bankUp: [ 0.2, 0.45 ], bankTurf: [ 0.12, 0.02 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
+	bankUp: [ 0.2, 0.45 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
 	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ],
 } as const;
 // A grass bank's open earth: a moist topsoil, about 0.1 in luminance (linear). Measured albedos of
@@ -267,8 +265,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
 		const C = COAST_GROUND;
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
-		const bank = soil0 ? soilBank( soil0 ) : { ground: float( 0 ), open: float( 0 ) };
-		const onBank = bank.ground.toVar();
+		const onBank = ( soil0 ? soilBank( soil0 ) : float( 0 ) ).toVar();
 		// (just over the cut the shallows' solid stands on, every face of the sand's: its cut face
 		// showed through the floor's fold as a dark line along the seam)
 		const cutSand = soilTop ? smoothstep( C.cut[ 0 ], C.cut[ 1 ], p.y ).mul( soilTop.sand ) : float( 0 );
@@ -276,11 +273,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
 		// the stone's share of the ground left
 		const stone = float( 1 ).sub( sandGround ).sub( bankGround ).toVar();
-		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's step
+		// the turf grows on neither the sand (its dune grass stands on it: Grass.ts) nor the bank's foot
 		const turfAllowed = vegetation ? float( 1 ).sub( soilTop!.sand )
-			.mul( float( 1 ).sub( max(
-				bank.open.mul( float( 1 ).sub( smoothstep( BANK_LIP - C.bankTurf[ 0 ], BANK_LIP - C.bankTurf[ 1 ], p.y ) ) ),
-				onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ) ).toVar() : float( 1 );
+			.mul( float( 1 ).sub( onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ).toVar() : float( 1 );
 		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
 		// fell, the bed coordinate and the depth below the column's own top; how much rock
 		// overhangs the point, how exposed the coast is to the waves and whether it lies in a pocket.
@@ -627,7 +622,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
 					bankC.assign( mix( earth, footC, foot ) );
 					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
-					bankRough.assign( mix( float( 0.96 ), mix( float( 0.85 ), float( 0.5 ), smoothstep( 0.32, 0, above ) ), foot ) );
+					// (damp earth, never glossy: at 0.5 the foot, which looks up at the sky, mirrored it as a pale
+					// band along the waterline that read as a kerb)
+					bankRough.assign( mix( float( 0.96 ), float( 0.88 ), foot ) );
 
 				} );
 

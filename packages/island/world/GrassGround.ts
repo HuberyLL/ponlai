@@ -62,6 +62,9 @@ const EDGE = [ - 1.5, - 0.3 ];
  * distance; it grows no further out than the farthest holding anchor of its texels (`reach`): past
  * that the land is the cliff's face, which the line does not follow. `none` stands for no limit
  * (inland) and no anchor. */
+/** The lowest height of the ground's normal a bank's grass grows on (a slope of about 1.5). */
+const BANK_MIN_UP = 0.55;
+
 export const LIP = { shrink: 0.01, steepest: 3, none: 1e3 };
 
 /** What the meadow is planted from: the ground map's texels, the sward's samples ( x, z, depth or
@@ -79,8 +82,8 @@ export interface GrassPlan {
  * `top` (the height map, ChunkMerge.ts `surfaceHeights`). The ground map's
  * texels: the mean height of the anchors that hold turf, their share (0 where they are too few),
  * their mean sky visibility (1 where none) and the grass-height map with the land's edge's share
- * (GROUND_A). */
-export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn ): GrassPlan {
+ * (GROUND_A). `bank` is the share of the ground that is a bank's (ChunkMerge.ts `bankShares`). */
+export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn, bank: HeightFn ): GrassPlan {
 
 	const size = MEADOW_SIZE, n = veg.length / STRIDE;
 	const all = new Float32Array( size * size ), land = new Float32Array( size * size ), held = new Float32Array( size * size ), height = new Float32Array( size * size ), sky = new Float32Array( size * size );
@@ -107,7 +110,10 @@ export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightF
 		// lip's bevel where it wraps it: RimGround.ts `rimTurfCover`, as TerrainMaterial.ts draws it),
 		// and grass grows there, thinner under the groves
 		const g = sampleRimGround( rim, x, z );
-		const onLand = rimTurfCover( g, y, veg[ k + 4 ], supportsMeadow( y, top( x, z ), veg[ k + 4 ] ) ? 1 : 0 ) >= 0.5;
+		// (a bank's turf runs down its slope to the water, TerrainMaterial.ts COAST_GROUND, steeper
+		// than the level meadow's gate lets grass grow: its grass grows on it down to BANK_MIN_UP)
+		const onLand = bank( x, z ) > 0.5 ? veg[ k + 4 ] >= BANK_MIN_UP
+			: rimTurfCover( g, y, veg[ k + 4 ], supportsMeadow( y, top( x, z ), veg[ k + 4 ] ) ? 1 : 0 ) >= 0.5;
 		const holds = onLand && grassOnLitter( x, z );
 		// an anchor on the cliff's face under the lip (deeper under the roof than any turf) is no
 		// part of the land's top the map describes: counted, it held the lip's texels under half

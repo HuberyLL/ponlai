@@ -127,7 +127,7 @@ const BLOCK_TRIES = 24, K_A = 2, P_NEAR = 0.35, P_OUTER = 0.7, P_ISOLATED = 0.5;
 const OFF_COAST = 7;
 // The share of the groups whose main stone is a stack (near patches, the shallows' groups), and
 // the tallest a stack is for its size.
-const P_STACK = [ 0.3, 0.4 ] as const, STACK = 1.7;
+const P_STACK = [ 0.3, 0.4 ] as const, STACK = 2.3;
 
 // ------------------------------------------------------------------ stone shapes
 
@@ -139,8 +139,11 @@ const P_STACK = [ 0.3, 0.4 ] as const, STACK = 1.7;
 // open joint: it reads by its steps, ledges and clefts, never as a rounded lump (a soft maximum of
 // some twenty planes all round, which this replaced, came out as a faceted ball). A fallen block
 // lies tilted, its beds with it; a large, thick stone stands as it broke, its beds near level and
-// its joints the cliff's own (`standing`). Above the waves the breaks stay sharp; in the wave
-// zone and under the water they are rounded (`WAVES`), as the cliff's are.
+// its joints the cliff's own (`standing`). A standing stone narrows going up, as a stack the sea
+// has cut does: every bed stands a little inside the bed below, and on the side the weather takes
+// (`weather`) the beds step back far more, a stair of ledges against the steep face opposite, so
+// it never stands as a box. Above the water the breaks stay sharp; at the waterline and under it
+// they are rounded (`WAVES`), as the cliff's are.
 //
 // The stone keeps to a frame scaled by its size and height: its body lies between -BOTTOM and
 // about TOP + 0.45 of its height about its centre (the tilt lifts a corner by at most 0.45), and
@@ -149,7 +152,7 @@ const TOP = 0.88, BOTTOM = 0.72;
 // a stone this large (m) and this thick for its size stands as it broke
 const STAND = { size: 1.0, ratio: 0.62 } as const;
 // the heights (m above the sea) over which a break goes from rounded to sharp
-const WAVES = [ - 0.3, 0.5 ] as const;
+const WAVES = [ - 0.4, 0.15 ] as const;
 // the azimuth the rock's beds dip toward (rad, from +x toward +z), the same all over the world
 const DIP = JOINTS.azimuth + 0.9;
 
@@ -249,8 +252,9 @@ function rockShape( r: Rock ): RockShape {
 
 		const next = i < 3 ? joints[ i + 1 ] : joints[ 0 ] + Math.PI * 2;
 		azimuth.push( joints[ i ], joints[ i ] + ( next - joints[ i ] ) * ( 0.3 + rng() * 0.4 ) );
-		offset.push( 0.5 + rng() * 0.38, 0.72 + rng() * 0.27 );
-		batter.push( - 0.08 + rng() * 0.36, rng() * 0.4 );
+		// (a standing stone's corners are broken off deeper and its faces lean in, off a prism)
+		offset.push( ( standing ? 0.42 : 0.5 ) + rng() * ( standing ? 0.46 : 0.38 ), ( standing ? 0.5 : 0.72 ) + rng() * ( standing ? 0.24 : 0.27 ) );
+		batter.push( standing ? 0.18 + rng() * 0.3 : - 0.08 + rng() * 0.36, ( standing ? 0.2 : 0 ) + rng() * ( standing ? 0.32 : 0.4 ) );
 
 	}
 	// One or two broken shoulders: a face that slopes down from the top across several beds.
@@ -280,6 +284,10 @@ function rockShape( r: Rock ): RockShape {
 	const cleft = r.s > 1.1 && rng() < 0.4;
 	const cleftFrom = Math.floor( beds / 2 ), cleftAt = ( rng() - 0.5 ) * 0.5, cleftGap = 0.05 + rng() * 0.06;
 
+	// the side of a standing stone the weather takes: the beds step back most on it and its two
+	// neighbours
+	const weather = standing ? Math.floor( rng() * 8 ) : - 1;
+
 	const pieces: Float64Array[] = [];
 	const inset = new Float64Array( 8 );
 	// where the upper beds have broken off along a joint: every bed above keeps the break
@@ -294,6 +302,12 @@ function rockShape( r: Rock ): RockShape {
 			const u = rng(), step = 0.03 + rng() * 0.12;
 			if ( u < 0.35 ) inset[ i ] = Math.min( 0.4, inset[ i ] + step );
 			else if ( u < 0.45 ) inset[ i ] = Math.max( - 0.05, inset[ i ] - 0.05 );
+			if ( standing ) {
+
+				const away = Math.min( ( i - weather + 8 ) % 8, ( weather - i + 8 ) % 8 );
+				inset[ i ] = Math.min( 0.62, inset[ i ] + ( away <= 1 ? 0.05 + rng() * 0.11 : 0.012 + rng() * 0.035 ) );
+
+			}
 
 		}
 		const soft = j > 0 && j < beds - 1 && rng() < 0.25 ? 0.03 + rng() * 0.04 : 0;
@@ -719,7 +733,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 					if ( stack ) {
 
 						size = 1.6 + mix * 0.75;
-						top = 0.2 + variation * 1.1;
+						top = 0.5 + variation * 1.1;
 
 					}
 
