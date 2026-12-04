@@ -3,15 +3,19 @@
 // A candidate is an island drawn by IslandShape.ts with its terrain (Terrain.ts). It is played on
 // if it passes every check in `CHECKS` (docs/design/island.md, Playability):
 // - flat: the largest connected stretch of plateau (the land the coast's band has not lowered)
-//   holds at least `flatShare` of the rock's area, the world size's (by size);
+//   holds at least `flatShare` of the rock's area, the world size's (by size), less the rock the
+//   bank behind a beach takes past a sea cliff's band (Terrain.ts `CLIFF_BAND`, weighted by the
+//   beach's share of the coast there). The bank is wider than a cliff's band, so a beach would
+//   otherwise count against the shape: an island with sand all round keeps about half the plateau
+//   of the same shape with rock all round;
 // - level: under any house's footprint (an 8 m square) on the plateau the ground rises and falls by
 //   at most `level` m;
 // - one land: the land is one piece;
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre.
-// The coast needs no check: its beaches are the sand its shelter keeps, and rock round the rest
-// (Beach.ts). The checks read the land with its sand.
+// The coast needs no check: its beaches are the sand its low-energy coast keeps, and rock round the
+// rest (Beach.ts). The checks read the land with its sand.
 // A candidate that fails gives way to the next, drawn from a hash of the seed and its number, up
 // to `TRIES`; if none passes, the one that passed the most checks (the earliest among equals) is
 // played, so a seed and a size always make one world.
@@ -22,7 +26,7 @@ import { Field2D } from './Field2D.ts';
 import { hash3i } from '../../render/data.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { fill, LAND_RADIUS, type Shape, type WorldSize } from './IslandShape.ts';
-import { buildTerrain, drawTerrain, landDistance, terrainAt, terrainSample, terrainShape, withSand, type TerrainGrids } from './Terrain.ts';
+import { buildTerrain, CLIFF_BAND, drawTerrain, landDistance, terrainAt, terrainSample, terrainShape, withSand, type TerrainGrids } from './Terrain.ts';
 
 // The flat share is set by size: the coast's band is as wide on every size (Terrain.ts), so it takes
 // a larger share of a smaller island's land (its share goes as one over the square root of the area).
@@ -73,11 +77,11 @@ export function candidate( seed: number, size: WorldSize ): Omit<Island, 'seed' 
 
 }
 
-/** A candidate's island from its rock: the terrain's draw (`around` overriding its draw of a beach
- * all round), the sand it keeps, the land's distance and the terrain's rasters. */
-export function islandTerrain( seed: number, rock: Shape, around?: boolean ): { shape: Shape; dist: ( x: number, z: number ) => number; terrain: TerrainGrids } {
+/** A candidate's island from its rock: the terrain's draw (`supply` overriding its draw of the sand
+ * supply), the sand it keeps, the land's distance and the terrain's rasters. */
+export function islandTerrain( seed: number, rock: Shape, supply?: number ): { shape: Shape; dist: ( x: number, z: number ) => number; terrain: TerrainGrids } {
 
-	const draw = drawTerrain( seed, rock, around ), shape = withSand( rock, draw ), dist = landDistance( shape.land );
+	const draw = drawTerrain( seed, rock, supply ), shape = withSand( rock, draw ), dist = landDistance( shape.land );
 	return { shape, dist, terrain: buildTerrain( shape, draw, dist ) };
 
 }
@@ -111,8 +115,8 @@ export function measure( shape: Shape, terrain: TerrainGrids, size: WorldSize ):
 	const w = land.cells();
 	const dist = land.signedDistance( { i0: Math.max( 0, w.i0 - 40 ), j0: Math.max( 0, w.j0 - 40 ), i1: w.i1 + 40, j1: w.j1 + 40 } );
 	const n = nx * nz, d = new Float32Array( n ), h = new Float32Array( n ), plateau = new Uint8Array( n );
-	const s = terrainSample();
-	let landCells = 0;
+	const s = terrainSample(), rock = shape.rockDist;
+	let landCells = 0, bank = 0;
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i, x = x0 + ( i + 0.5 ) * GRID, z = z0 + ( j + 0.5 ) * GRID;
@@ -123,6 +127,8 @@ export function measure( shape: Shape, terrain: TerrainGrids, size: WorldSize ):
 		landCells ++;
 		h[ k ] = terrainAt( terrain, dd, x, z, s ).height;
 		if ( h[ k ] >= s.plateau - C.rolled ) plateau[ k ] = 1;
+		// (the rock a beach's bank takes past a sea cliff's band, by the beach's share of the coast)
+		else if ( rock && rock.contains( x, z ) && rock.sample( x, z ) < - CLIFF_BAND ) bank += s.beach;
 
 	}
 
@@ -137,8 +143,9 @@ export function measure( shape: Shape, terrain: TerrainGrids, size: WorldSize ):
 		if ( count > largest ) largest = count;
 
 	}
-	// (of the rock's area, the world size's: the sand adds land, but no plateau)
-	const flatShare = largest * GRID * GRID / shape.area;
+	// (of the rock's area, the world size's, less the bank behind its beaches: the sand adds land,
+	// but no plateau, and the bank it leans on is the coast's band, not the shape's)
+	const flatShare = largest / ( shape.area / ( GRID * GRID ) - bank );
 
 	// level: the range of the height under every house-sized window wholly on the plateau
 	const r = Math.round( HOUSE / GRID );

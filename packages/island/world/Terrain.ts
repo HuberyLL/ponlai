@@ -67,6 +67,9 @@ const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: 5.2, beachStart: 1.5, fac
 /** The beach's face: its slope (rise over run) through the waterline, the slope the swash runs up,
  * and the berm's height at its top (m). */
 export const BEACH_FACE = { slope: COAST.face, berm: COAST.berm } as const;
+/** How far inland of the rock's own coast a sea cliff's rise to the plateau reaches (m): the coast's
+ * band where the coast is rock. */
+export const CLIFF_BAND = COAST.cliffRun;
 // The shallows are the floor a player sees: the sea floor out to the depth at which it fades from
 // the island view (`visible`, m: at the view's 45 degrees from straight down, on a clear day, sand
 // 8 to 10 m down is still a fifth to two fifths brighter than deep water, and sand 10 to 12 m down
@@ -97,10 +100,15 @@ export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, clif
 // fifths of the floor there), and the depths (m) over which they thin out to none, round the depth
 // the floor is seen to.
 const ROCKS = { group: 26, share: [ 0.3, 0.4 ], rocky: 0.3, fade: [ SHALLOWS.visible - 2, SHALLOWS.visible + 2 ] } as const;
-// The sand's build out from a sheltered rock coast (m, drawn per world, Beach.ts), how often a round
-// island of a medium or a large world is a sand island with a beach all the way round, and how
-// often an island keeps no sand (never a teardrop: its tail trails into the lee, where the sand is).
-const BEACH = { build: [ 6, 10 ], around: 0.3, bare: 0.2 } as const;
+// The sand's build out from a rock coast that keeps sand (m, drawn per world, Beach.ts).
+const BEACH = { build: [ 6, 10 ] } as const;
+// The sand supply's draw (Beach.ts): a uniform draw u is taken to the supply piecewise linearly
+// through these ( u, supply ) points. The coast answers the supply steeply at its ends (measured
+// with `top-view`: under 0.1 most islands are rock all round, from 0.2 none; from 0.6 the first
+// are sand all round, from 0.7 most), so the points spend 20% of the draws on the low end, 40% on
+// a beach on a sixth to three fifths of the coast, 23% on more and 17% on the high end: about one
+// island in ten is rock all round and one in seven sand all round.
+const SUPPLY = [ [ 0, 0 ], [ 0.2, 0.14 ], [ 0.6, 0.36 ], [ 0.83, 0.65 ], [ 1, 1 ] ] as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
@@ -110,9 +118,8 @@ const slow = ( x: number, z: number, scale: number, ox: number, oz: number ) => 
 
 /** What a world's draw chose for its terrain. */
 export interface TerrainDraw {
-	around: boolean; // a sand island: the beach runs all the way round
-	bare: boolean; // no sand at all
-	build: number; // how far the sand builds out from the most sheltered coast (m)
+	supply: number; // the sand the sea round the island supplies (0 .. 1, Beach.ts)
+	build: number; // how far the sand builds out from a coast that keeps it (m)
 	swell: [ number, number ]; // toward where the swell comes from (IslandShape.ts `swellTurn`)
 	swellHeading: number; // the same as a heading (degrees, the sea's convention)
 	wide: number; narrow: number; // the shallows' width off the beach and off the rock (m)
@@ -155,25 +162,36 @@ export function terrainShape( seed: number, size: WorldSize ): Shape {
 
 }
 
-/** What a seed draws for its island's terrain; `around` overrides the draw of a beach all round. */
-export function drawTerrain( seed: number, shape: Shape, around?: boolean ): TerrainDraw {
+// a uniform draw taken through the SUPPLY points
+function supplyOf( u: number ): number {
+
+	for ( let k = 1; k < SUPPLY.length; k ++ ) {
+
+		const [ u0, s0 ] = SUPPLY[ k - 1 ], [ u1, s1 ] = SUPPLY[ k ];
+		if ( u <= u1 ) return s0 + ( s1 - s0 ) * ( u - u0 ) / ( u1 - u0 );
+
+	}
+	return SUPPLY[ SUPPLY.length - 1 ][ 1 ];
+
+}
+
+/** What a seed draws for its island's terrain; `supply` overrides the draw of the sand supply. */
+export function drawTerrain( seed: number, shape: Shape, supply?: number ): TerrainDraw {
 
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = SHALLOWS;
-	const drawn = rng() < BEACH.around && shape.draw.recipe === 'round' && shape.area >= WORLD_SIZES.medium.area;
-	const draw = {
-		around: around ?? drawn, build: mid( rng, BEACH.build[ 0 ], BEACH.build[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
+	const drawn = supplyOf( rng() );
+	return {
+		supply: supply ?? drawn, build: mid( rng, BEACH.build[ 0 ], BEACH.build[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	const bare = rng() < BEACH.bare && shape.draw.recipe !== 'teardrop' && ! draw.around;
-	return { ...draw, bare };
 
 }
 
 /** The island with the sand its draw keeps (Beach.ts `addSand`), from its rock. */
 export function withSand( shape: Shape, draw: TerrainDraw ): Shape {
 
-	return addSand( shape, draw.swell, draw.build, draw.around, draw.bare );
+	return addSand( shape, draw.swell, draw.build, draw.supply );
 
 }
 
