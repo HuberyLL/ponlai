@@ -34,7 +34,7 @@ Contents:
   its recipe and its proportions once; middle values are common and the extremes rare.
 - A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
   disc. A teardrop is a round body with a rock tail that narrows to a point in the island's lee, the
-  way land trails behind an island; unless the island is rock all round, sand lies along the tail.
+  way land trails behind an island; it always keeps sand along the tail's sheltered side.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
 - The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
@@ -52,27 +52,20 @@ Contents:
 - The ground is two layers, rock and sand, and the ground is the higher of the two. What lies on top
   follows from the layers, so no surface has an outline of its own: a beach ends where its sand runs
   out against the rock.
-- The island is rock, and sand stays where the waves that reach the coast are weak enough for the
-  sand the sea supplies: a beach is the sand a low-energy stretch of the rock coast keeps. Two
-  things set a coast's energy. The island's own body shades its lee, the side away from the swell,
-  and a cove's headlands shade the cove from waves that come in at a slant. And the waves turn as
-  they come into the shallows, so a cove spreads them over a long coast and a headland gathers
-  them: a cove is calm even when it faces the swell, and a headland that faces it takes the
-  heaviest waves. So beaches lie in coves, a crescent's in its bay, and in the lee, and the
-  headlands and the points are rock.
-- The sand fills a cove with a smooth line across it, and in a convex lee it builds the coast out
-  into a salient. Each beach ends where the energy rises, against a headland or on a flank that
-  turns to the swell, and the rock comes back to the waterline there. A cove that faces the swell
-  keeps a beach whose surf is the island's largest. Avoid a beach of one width painted along the
-  coast, a beach that fades out in the middle of a smooth stretch of rock, a beach on a headland
-  or a point that faces the swell, and rock in a calm cove whose neighbours keep sand.
-- How much sand the sea supplies differs from world to world, as the reefs round the island make
-  more or less of it, and one rule gives every island its coast: with little sand an island is
-  rock all round; with more, its coves and its lee keep beaches, one to a few; with plenty, its
-  whole coast is sand, narrowest where it faces the swell. About one island in ten is rock all
-  round and about one in seven is sand all round. Each world draws the heading its swell comes
-  from, and the sea shows the swell from that heading, so the exposed coast is where its waves
-  break and worlds differ in which way their beaches face.
+- The island is rock, and sand stays only where the waves are weak: a beach is the sand that a
+  sheltered stretch of the rock coast keeps. The island's own body shelters its lee, the side away
+  from the swell, and a cove's headlands shelter the cove. So the sand fills a sheltered cove with
+  a smooth line across it, and in the lee it builds the coast out into a salient, widest in the
+  middle of the lee. Each beach ends where the coast comes out of the shelter, against a headland
+  or on the island's flank, and the rock comes back to the waterline there. Avoid a beach of one
+  width painted along the coast, a beach that fades out in the middle of a smooth stretch of rock,
+  and a beach on the coast that faces the swell.
+- An island has as many beaches as it has sheltered stretches of coast, most often one or two,
+  together about a quarter of the coast. About one island in five keeps no sand at all, and its
+  whole coast is rock. A round island of a medium or a large world sometimes is a sand island,
+  with sand all the way round: narrow on the side that faces the swell, widest in the lee. Each
+  world draws the heading its swell comes from, and the sea shows the swell from that heading, so
+  the exposed coast is where its waves break and worlds differ in which way their beaches face.
 - A world size's area is the rock's; the sand adds a little land, where nothing is built.
 - The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
   coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
@@ -100,11 +93,10 @@ Contents:
 Every world is checked before it is played on: its largest stretch of flat land is large enough,
 the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
 to use, and it fits the world. The flat land is measured against the rock's area, the world size's,
-less the rock the bank behind a beach takes, so the sand neither helps nor hinders it: the check
-judges the island's shape, and an island with sand all round, which has less flat land than the
-same shape with rock all round, is played as often. The coast needs no check: the game asks for no
-beach. A world that fails gives way to another drawn from the same seed, up to a limit, so the same
-seed and size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
+so the sand neither helps nor hinders it. The coast needs no check: the game asks for no beach. A
+world that fails gives way to another
+drawn from the same seed, up to a limit, so the same seed and size always make the same world. The
+checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 

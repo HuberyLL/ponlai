@@ -1,36 +1,28 @@
-// The island's beaches: where its coast keeps sand, from the waves' energy and the sea's sand supply.
+// The island's beaches: where its coast keeps sand, from the shelter the island gives from the swell.
 //
-// Sand stays where the waves that reach the coast are weak enough for the sand there is, so a beach
-// is the sand a low-energy stretch of rock coast keeps, and a high-energy coast is rock
-// (docs/design/island.md, The coast).
+// Sand stays where the waves are weak, so a beach is the sand a sheltered stretch of rock coast
+// keeps, and an exposed coast is rock (docs/design/island.md, The coast).
 // - The swell comes from one heading (IslandShape.ts `swellTurn`) and wraps round the island: its
 //   energy is spread over the whole circle as cos^2( theta / 2 ) of the angle from that heading
 //   (Longuet-Higgins, Cartwright and Smith's cos^2s( theta / 2 ) spreading at s = 1; the broad
-//   spread stands for the waves the island bends round itself). A point of the rock coast is
-//   `open` by the share of that energy whose way to it from the open sea crosses no rock (rays
-//   over the rock from the sea just off it): the island's own body shades its lee, a cove's
-//   headlands shade it from the waves that come in at a slant.
-// - The waves turn toward the shallows as they come in (refraction), and the floor's contours
-//   follow the coast as a whole (Terrain.ts), so the crests come in along them: a cove spreads
-//   the crests that reach it over a longer coast than they had offshore, and a headland gathers
-//   them onto a shorter one (headlands take the waves' energy, bays shed it). The coast's
-//   `focus` is the ratio of the two lengths, 1 + kappa * ENERGY.reach for the coast's curvature
-//   kappa (positive where it bulges into the sea) at the scale of its bays, from the Laplacian of
-//   the rock's distance blurred over that scale. The coast's energy is open * focus: low in the
-//   lee and in a cove, even one that faces the swell, high on a headland that faces it.
-// - The world draws its sand `supply` (0 .. 1: how much sand the reefs round the island make), and
-//   the supply sets the energy under which a coast keeps sand (`threshold`). So one rule makes
-//   every island: with little sand no coast keeps any and the island is rock all round; with some,
-//   its coves and its lee do; with plenty, all of its coast does, a sand island.
-// - The sand builds out from the rock coast by the world's `build` (m) where the coast keeps sand,
-//   less on the coast the waves strike hardest (NARROW): a sand island's beach is narrowest where
-//   it faces the swell. The build is the coast's, carried straight out to sea, as the sand the
-//   waves move along the coast settles where they weaken. The sand's line is the rock coast's
-//   offset by that build, so the sand fills a cove to a smooth line across it and swells a convex
-//   lee into a salient; each beach ends where the energy rises past the threshold, on a headland or
-//   a flank turned to the swell. An island has as many beaches as it has such stretches of coast.
+//   spread stands for the waves the island bends round itself, so the shelter deepens all the way
+//   to the middle of the lee). The rock coast is as exposed as the share of that energy whose way
+//   to it from the open sea crosses no rock (`shelterBuild`, rays over the rock from the sea just
+//   off it). The island's own body shades its lee; a cove's headlands shade the cove from the
+//   waves that come in at a slant.
+// - The sand builds out from the rock coast by the world's `build` (m) times the coast's shelter:
+//   all of it where the exposure is under SHELTER[0], none over SHELTER[1]. The shelter is the
+//   coast's, carried straight out to sea, as the sand the waves move along the coast settles where
+//   they weaken: read where the sand ends instead, it would fall off a convex coast within a few
+//   metres, as the waves bend back in. The sand's line is the rock coast's offset by that build,
+//   so the sand fills a sheltered cove to a smooth line across it and swells the island's lee into
+//   a salient, widest in the middle of the lee; each beach ends where the coast comes out of the
+//   shelter, on a headland or the island's flank. An island has as many beaches as it has
+//   sheltered stretches of coast: one, a few, or none.
 // - The land is the rock with the sand added and rounded as the rock is (`addSand`). The sand lies
 //   seaward of the rock coast, and the rock runs on under it (Terrain.ts).
+// - An island drawn `bare` keeps no sand. One drawn `around`, a sand island, has sand all round:
+//   AROUND of the build on the exposed coast, all of it in the lee.
 // - Along the waterline, the beach's share comes from how far the sand stands out from the rock
 //   there, and the sea cliff's from the beach's (`beachCoast`); Terrain.ts spreads them over the
 //   land and the sea.
@@ -53,19 +45,14 @@ type Distance = ( x: number, z: number ) => number;
 export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 
 // The swell's spread: its directions over the circle and how far a ray looks for rock (m; past the
-// window's edge there is none).
+// window's edge there is none). The exposures between
+// which the sand goes from all of the build to none. The share of the build a sand island keeps on
+// its exposed coast. The builds (m) over which the waterline goes from rock to beach. The step of
+// the shelter's grid and its rays (m). The blur that takes the steps of the rays' directions out
+// of the build (passes of [ 1, 2, 1 ] / 4).
+const SHELTER = [ 0.22, 0.36 ] as const;
 const SPREAD = { directions: 72, reach: 160 } as const;
-// The waves' turning: the distance (m) over which the crests come in along the floor's contours,
-// the blur (box half width in nodes, three passes) that takes the coast's curvature at the scale
-// of its bays rather than its turns, the Laplacian's step (nodes), and the focus's bounds.
-const ENERGY = { reach: 12, blur: 4, step: 3, focus: [ 0.25, 2.5 ] } as const;
-// The half width of the energies over which a coast goes from keeping all of the build to none, and
-// the energy under which a coast keeps sand, from the least supply to the most: with no supply not
-// even a coast the swell never reaches keeps any.
-const GATE = 0.08, THRESHOLD = [ - GATE, 1.9 ] as const;
-// The sand's build is cut by up to `keep` of it across the energies `energy`: the coast the waves
-// strike hardest keeps the narrowest beach.
-const NARROW = { energy: [ 0.3, 1.5 ], keep: 0.5 } as const;
+const AROUND = 0.4;
 const BEACH_BUILD = [ 0.6, 2.5 ] as const;
 const GRID = 1, STEP = 0.5, BLUR = 3;
 // The ring of the sea's nodes along the rock's waterline whose shelter is measured (m off the rock).
@@ -79,23 +66,21 @@ export const SAND_SHARE = SAND;
 
 // ------------------------------------------------------------------ the sand
 
-/** The energy under which a coast keeps sand, for a sand supply of `supply` (0 .. 1). */
-export const sandThreshold = ( supply: number ): number => THRESHOLD[ 0 ] + ( THRESHOLD[ 1 ] - THRESHOLD[ 0 ] ) * supply;
-
-/** The island with its sand: the rock (`shape.rock`) with the sand its coast keeps added, for a
- * swell from `swell` (a unit vector toward where it comes from), a build of `build` m and a sand
- * supply of `supply` (0 .. 1). The new shape's `rockDist` is the rock's signed distance over the
+/** The island with its sand: the rock (`shape.rock`) with the sand the shelter keeps added, for a
+ * swell from `swell` (a unit vector toward where it comes from), a build of `build` m, and the
+ * draw's `around` and `bare`. The new shape's `rockDist` is the rock's signed distance over the
  * window the sand can reach. */
-export function addSand( shape: Shape, swell: readonly [ number, number ], build: number, supply: number ): Shape {
+export function addSand( shape: Shape, swell: readonly [ number, number ], build: number, around: boolean, bare: boolean ): Shape {
 
 	const rock = shape.rock, C = LAND.cell, H = LAND.half;
 	const r = ROUNDING, reach = build + r.close + r.open + 4;
 	const w = rock.cells(), pad = Math.ceil( reach / C );
 	const win = { i0: Math.max( 1, w.i0 - pad ), j0: Math.max( 1, w.j0 - pad ), i1: Math.min( LAND_N - 1, w.i1 + pad ), j1: Math.min( LAND_N - 1, w.j1 + pad ) };
 	const rockDist = rock.signedDistance( win );
+	if ( bare ) return { ...shape, land: rock, rockDist };
 
-	// the sand: where the rock's distance is under the build the coast's energy allows
-	const b = energyBuild( rockDist, swell, build, sandThreshold( supply ) );
+	// the sand: where the rock's distance is under the build the shelter allows
+	const b = shelterBuild( rockDist, swell, build, around );
 	const nx = win.i1 - win.i0, nz = win.j1 - win.j0;
 	const sand = new Field2D( rockDist.x0, rockDist.z0, nx, nz, C );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
@@ -128,10 +113,10 @@ export function addSand( shape: Shape, swell: readonly [ number, number ], build
 }
 
 // How far the sand may build out at each node of a GRID m grid over the rock's distance's window
-// (m): what the energy of the coast the node lies off keeps of the build, for the sea within reach
-// of the coast; under the rock near the coast, the most of its neighbours nearer the sea, so a
-// read near the coast does not mix in a node with none.
-function energyBuild( rockDist: Field2D, swell: readonly [ number, number ], build: number, threshold: number ): Field2D {
+// (m): the build times the shelter of the coast the node lies off, for the sea within reach of the
+// coast; under the rock near the coast, the most of its neighbours nearer the sea, so a read near
+// the coast does not mix in a node with none.
+function shelterBuild( rockDist: Field2D, swell: readonly [ number, number ], build: number, around: boolean ): Field2D {
 
 	const nx = Math.ceil( rockDist.nx * rockDist.cell / GRID ), nz = Math.ceil( rockDist.nz * rockDist.cell / GRID );
 	const x0 = rockDist.x0, z0 = rockDist.z0;
@@ -143,10 +128,6 @@ function energyBuild( rockDist: Field2D, swell: readonly [ number, number ], bui
 		rockAt[ k ] = d[ k ] < 0 ? 1 : 0;
 
 	}
-	// the coast's curvature at the scale of its bays: the Laplacian of the distance blurred over it
-	// (positive where the coast bulges into the sea, as a disc's distance's is one over the radius)
-	const smooth = boxBlur( d, nx, nz, ENERGY.blur ), h = ENERGY.step;
-	const at = ( i: number, j: number ) => smooth[ Math.min( nz - 1, Math.max( 0, j ) ) * nx + Math.min( nx - 1, Math.max( 0, i ) ) ];
 	// the spread's directions (toward where each part of the swell comes from) and their weights
 	const S = SPREAD.directions, dirs: number[] = [], weights: number[] = [];
 	let total = 0;
@@ -159,7 +140,7 @@ function energyBuild( rockDist: Field2D, swell: readonly [ number, number ], bui
 
 	}
 	const out = new Field2D( x0, z0, nx, nz, GRID ), set = new Uint8Array( nx * nz );
-	// the coast's energy: on the sea's nodes along the rock's waterline
+	// the shelter of the coast: on the sea's nodes along the rock's waterline
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i;
@@ -181,11 +162,8 @@ function energyBuild( rockDist: Field2D, swell: readonly [ number, number ], bui
 			if ( clear ) open += weights[ s ];
 
 		}
-		const kappa = ( at( i + h, j ) + at( i - h, j ) + at( i, j + h ) + at( i, j - h ) - 4 * at( i, j ) ) / ( h * GRID * h * GRID );
-		const focus = Math.min( ENERGY.focus[ 1 ], Math.max( ENERGY.focus[ 0 ], 1 + kappa * ENERGY.reach ) );
-		const energy = open / total * focus;
-		const keeps = 1 - smoothstep( threshold - GATE, threshold + GATE, energy );
-		out.data[ k ] = build * keeps * ( 1 - NARROW.keep * smoothstep( NARROW.energy[ 0 ], NARROW.energy[ 1 ], energy ) );
+		const shelter = 1 - smoothstep( SHELTER[ 0 ], SHELTER[ 1 ], open / total );
+		out.data[ k ] = build * ( around ? AROUND + ( 1 - AROUND ) * shelter : shelter );
 
 	}
 	// carried out to sea from the coast, past the sand's reach by the blur's: each node the mean of
@@ -241,33 +219,6 @@ function energyBuild( rockDist: Field2D, swell: readonly [ number, number ], bui
 	}
 	out.data = a;
 	return out;
-
-}
-
-// three passes of a box of half width r nodes over an nx by nz grid, the edge continued
-function boxBlur( src: Float32Array, nx: number, nz: number, r: number ): Float32Array {
-
-	const a = Float64Array.from( src ), b = new Float64Array( nx * nz ), w = 2 * r + 1;
-	const ci = ( i: number ) => Math.min( nx - 1, Math.max( 0, i ) ), cj = ( j: number ) => Math.min( nz - 1, Math.max( 0, j ) );
-	for ( let pass = 0; pass < 3; pass ++ ) {
-
-		for ( let j = 0; j < nz; j ++ ) {
-
-			let sum = 0;
-			for ( let i = - r; i <= r; i ++ ) sum += a[ j * nx + ci( i ) ];
-			for ( let i = 0; i < nx; i ++ ) { b[ j * nx + i ] = sum / w; sum += a[ j * nx + ci( i + r + 1 ) ] - a[ j * nx + ci( i - r ) ]; }
-
-		}
-		for ( let i = 0; i < nx; i ++ ) {
-
-			let sum = 0;
-			for ( let j = - r; j <= r; j ++ ) sum += b[ cj( j ) * nx + i ];
-			for ( let j = 0; j < nz; j ++ ) { a[ j * nx + i ] = sum / w; sum += b[ cj( j + r + 1 ) * nx + i ] - b[ cj( j - r ) * nx + i ]; }
-
-		}
-
-	}
-	return Float32Array.from( a );
 
 }
 

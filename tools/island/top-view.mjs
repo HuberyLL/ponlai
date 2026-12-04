@@ -8,17 +8,17 @@
 // above. Use it to tune the island's shape, its coast and its floor over many seeds at once.
 //
 // Usage:
-//   node tools/island/top-view.mjs [--size small,medium,large] [--seeds 1..12] [--raw] [--supply s]
+//   node tools/island/top-view.mjs [--size small,medium,large] [--seeds 1..12] [--raw] [--around]
 //       [--cols 6] [--px 400] [--out dir] [--profiles n] [--frame f] [--land]
-//   node tools/island/top-view.mjs --stats [--size ...] [--seeds 1..100] [--raw] [--supply s]
+//   node tools/island/top-view.mjs --stats [--size ...] [--seeds 1..100] [--raw] [--around]
 //
 // Options:
 //   --size a,b     the world sizes (small,medium,large)
 //   --seeds list   the seeds: a range a..b, a list a,b,c or both (1..12; with --stats 1..100)
 //   --raw          takes each seed's own first candidate, whichever checks it fails
-//   --supply s     gives every island the sand supply s (0 .. 1, Beach.ts) in place of its draw:
-//                  the kept candidate's rock given its terrain again (Playability.ts
-//                  `islandTerrain( seed, rock, s )`); the checks stay the generator's own
+//   --around       draws every island as a sand island, a beach all the way round: the kept
+//                  candidate's rock given its terrain again (Playability.ts `islandTerrain( seed,
+//                  rock, true )`); the checks stay the generator's own
 //   --cols n       tiles per row in the tiled sheets (6)
 //   --px n         each tile's side in pixels (400)
 //   --out dir      the output folder (artifacts/top-view/<UTC stamp>)
@@ -68,16 +68,15 @@
 //   checks' measures (Playability.ts: the largest plateau stretch's share of the rock's area, the most the
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
 //   narrows, the farthest land from the centre), and the generation's time;
-// - the terrain: the rock's area (m^2), the equivalent radius R, the sand supply and the sand's
-//   build drawn (Beach.ts, m), and the island's kind by its beaches: `rock` (no beach stretch),
-//   `sand` (beach along at least 97% of the waterline) or `beaches` (the rest);
+// - the terrain: the rock's area (m^2), the equivalent radius R, whether the island is a sand
+//   island (`around`), whether it keeps no sand (`bare`), the sand's build drawn (Beach.ts, m);
 //   then on a 0.5 m grid: the flat share (land points within 0.15 m of the plateau's level),
 //   the mean beach and cliff shares within 0.25 m of the waterline, each land surface's area, and
 //   the crease (the 99.9th percentile and the largest |h(p+e) - 2 h(p) + h(p-e)| / e, e = 0.5 m,
 //   both axes) on the land (more than 1 m inland), the shore (within 1 m of the waterline) and the
 //   sea (1 to 80 m out). Along the waterline (traced by marching squares on a 1 m grid of the
 //   land's distance and sampled every 1 m along each closed line): the separate stretches whose
-//   beach share passes 0.5, their count and lengths (one per low-energy stretch of coast), the
+//   beach share passes 0.5, their count and lengths (one per sheltered stretch of coast), the
 //   50th and 90th percentile of how far inland the ground first comes within 0.15 m of the
 //   plateau's level (marching inland along the distance's gradient in 0.25 m steps, up to 20 m;
 //   ">20" where it never does), and the largest |height| and the median height at the samples
@@ -88,8 +87,7 @@
 //   passes 10 m and 20 m of depth (10th, 50th and 90th percentile over the coast), and the world's
 //   chunks (SeabedTile.ts `floorCells` on the far grid, built as WorldLand.ts builds it).
 // After the islands, per size on stdout and in stats.json: the flat share's mean, least and most,
-// the mean beach share, how many islands have each count of beach stretches and each kind (also
-// over all the sizes together), the worst waterline and the
+// the mean beach share, how many islands have each count of beach stretches, the worst waterline and the
 // worst crease per zone; the share of seeds whose island passes every check, the share whose first
 // candidate passes, the mean and most candidates drawn, the mean and longest generation time, the
 // farthest land and the roughest flat (the level check's measure) over the islands that pass, and
@@ -122,14 +120,14 @@ const FRAME = { small: 90, medium: 105, large: 120 };
 
 function parseArgs( argv ) {
 
-	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, supply: null, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1, land: false };
+	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, around: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1, land: false };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
 		if ( a === '--size' ) o.sizes = v().split( ',' );
 		else if ( a === '--seeds' ) o.seeds = seedList( v() );
 		else if ( a === '--raw' ) o.raw = true;
-		else if ( a === '--supply' ) o.supply = Number( v() );
+		else if ( a === '--around' ) o.around = true;
 		else if ( a === '--cols' ) o.cols = Number( v() );
 		else if ( a === '--px' ) o.px = Number( v() );
 		else if ( a === '--out' ) o.out = v();
@@ -143,7 +141,6 @@ function parseArgs( argv ) {
 	for ( const s of o.sizes ) if ( ! isWorldSize( s ) ) usage( `unknown size ${ s } (small, medium, large)` );
 	if ( ! ( o.cols >= 1 ) || ! ( o.px >= 64 ) ) usage( '--cols must be at least 1 and --px at least 64' );
 	if ( ! ( o.frame >= 0.5 && o.frame <= 3 ) ) usage( '--frame must be between 0.5 and 3' );
-	if ( o.supply !== null && ! ( o.supply >= 0 && o.supply <= 1 ) ) usage( '--supply must be between 0 and 1' );
 	o.seeds ??= seedList( o.stats ? '1..100' : '1..12' );
 	return o;
 
@@ -176,14 +173,14 @@ const stamp = new Date().toISOString().replace( /[:.]/g, '-' );
 const out = path.resolve( ROOT, opts.out ?? path.join( 'artifacts', 'top-view', stamp ) );
 mkdirSync( out, { recursive: true } );
 
-// The world's island of a seed and a size (--raw: the seed's own first candidate; --supply: its
-// terrain drawn again with that sand supply), and its sampler (one shared sample).
+// The world's island of a seed and a size (--raw: the seed's own first candidate; --around: its
+// terrain drawn again with a beach all round), and its sampler (one shared sample).
 function island( seed, size ) {
 
 	const t0 = performance.now();
 	const made = opts.raw ? { seed, size, candidate: 0, tries: 1, ...candidate( candidateSeed( seed, 0 ), size ) } : generateIsland( seed, size );
 	const ms = performance.now() - t0;
-	const again = opts.supply !== null ? islandTerrain( candidateSeed( seed, made.candidate ), { ...made.shape, land: made.shape.rock }, opts.supply ) : null;
+	const again = opts.around ? islandTerrain( candidateSeed( seed, made.candidate ), { ...made.shape, land: made.shape.rock }, true ) : null;
 	const grids = again?.terrain ?? made.terrain, shape = again?.shape ?? made.shape;
 	const dist = again?.dist ?? made.dist, s = terrainSample();
 	const sample = ( x, z ) => terrainAt( grids, dist( x, z ), x, z, s );
@@ -806,12 +803,10 @@ function terrainMeasures( t ) {
 	}
 	stretches = stretches.sort( ( a, b ) => b - a );
 	const sortedBands = Float64Array.from( bands ).sort();
-	const beachLength = stretches.reduce( ( a, v ) => a + v, 0 );
 	return {
 		flatShare: flat / land, centre: [ cx / land, cz / land ],
 		coast: { beach: beachSum / shore, cliff: cliffSum / shore },
 		lines: lines.length, coastLength: bands.length, beachRuns: stretches.length, beachStretches: stretches,
-		kind: stretches.length === 0 ? 'rock' : beachLength >= 0.97 * bands.length ? 'sand' : 'beaches',
 		band: { p50: pctOf( sortedBands, 0.5 ), p90: pctOf( sortedBands, 0.9 ), never },
 		waterline, waterlineMedian: pctOf( Float64Array.from( onLine ).sort(), 0.5 ), waterlinePoints: onLine.length, crease: creases, surfaces,
 	};
@@ -825,15 +820,6 @@ function beachCounts( list ) {
 
 	const counts = {};
 	for ( const e of list ) counts[ e.beachRuns ] = ( counts[ e.beachRuns ] ?? 0 ) + 1;
-	return counts;
-
-}
-
-// How many islands are of each kind (rock, beaches, sand).
-function kindCounts( list ) {
-
-	const counts = { rock: 0, beaches: 0, sand: 0 };
-	for ( const e of list ) counts[ e.kind ] ++;
 	return counts;
 
 }
@@ -865,13 +851,13 @@ function run() {
 		const sea = floorMeasures( t, FRAME[ size ] * opts.frame );
 		const entry = {
 			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
-			area: t.shape.area, R: t.grids.R, supply: t.draw.supply, build: t.draw.build, ...r, sea,
+			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: t.draw.bare, build: t.draw.build, ...r, sea,
 		};
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries }, ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
 			+ `checks: flat stretch ${ c.flatShare.toFixed( 3 ) }, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
-		console.log( `${ size } ${ seed } terrain: rock area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, ${ entry.kind } island, sand supply ${ entry.supply.toFixed( 2 ) }, sand's build ${ entry.build.toFixed( 1 ) } m; `
+		console.log( `${ size } ${ seed } terrain: rock area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, sand's build ${ entry.build.toFixed( 1 ) } m; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
 			+ `crease 99.9th/max land ${ fx( k.land.p999 ) }/${ fx( k.land.max ) } shore ${ fx( k.shore.p999 ) }/${ fx( k.shore.max ) } sea ${ fx( k.sea.p999 ) }/${ fx( k.sea.max ) }; `
@@ -895,7 +881,7 @@ function run() {
 		const r = report[ size ] = {
 			recipes,
 			seeds: n, flat: { mean: flats.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flats ), most: Math.max( ...flats ) },
-			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, beaches: beachCounts( list ), kinds: kindCounts( list ),
+			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, beaches: beachCounts( list ),
 			worstWaterline: Math.max( ...list.map( ( e ) => e.waterline ) ),
 			worstCrease: Object.fromEntries( [ 'land', 'shore', 'sea' ].map( ( zone ) => [ zone, { p999: worst( zone, 'p999' ), max: worst( zone, 'max' ) } ] ) ),
 			pass: passed.length / n, firstPass: list.filter( ( e ) => e.firstFailed.length === 0 ).length / n,
@@ -905,17 +891,13 @@ function run() {
 		};
 		const w = r.worstCrease;
 		console.log( `${ size }: flat mean ${ r.flat.mean.toFixed( 3 ) } least ${ r.flat.least.toFixed( 3 ) } most ${ r.flat.most.toFixed( 3 ) }; beach share mean ${ r.beachShare.toFixed( 2 ) }; `
-			+ `islands by beach stretches ${ Object.entries( r.beaches ).map( ( [ k, v ] ) => `${ k }: ${ v }` ).join( ', ' ) }; `
-			+ `by kind ${ Object.entries( r.kinds ).map( ( [ k, v ] ) => `${ k } ${ v }` ).join( ', ' ) }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
+			+ `islands by beach stretches ${ Object.entries( r.beaches ).map( ( [ k, v ] ) => `${ k }: ${ v }` ).join( ', ' ) }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
 			+ `worst crease 99.9th/max land ${ fx( w.land.p999 ) }/${ fx( w.land.max ) } shore ${ fx( w.shore.p999 ) }/${ fx( w.shore.max ) } sea ${ fx( w.sea.p999 ) }/${ fx( w.sea.max ) }` );
 		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, `
 			+ `time mean ${ r.meanMs } ms longest ${ r.longestMs } ms, farthest land ${ r.mostRadius.toFixed( 0 ) } m, roughest flat ${ r.mostLevel.toFixed( 3 ) } m; first-candidate failures ${ JSON.stringify( firstFailures ) }` );
 		console.log( `${ size }: recipes (passed/drawn) ${ Object.entries( recipes ).map( ( [ name, c ] ) => `${ name } ${ c.passed }/${ c.drawn }` ).join( ', ' ) }` );
 
 	}
-	const kinds = kindCounts( index );
-	report.all = { islands: index.length, kinds };
-	console.log( `all sizes: ${ index.length } islands, by kind ${ Object.entries( kinds ).map( ( [ k, v ] ) => `${ k } ${ v } (${ ( 100 * v / index.length ).toFixed( 0 ) }%)` ).join( ', ' ) }` );
 	writeFileSync( path.join( out, 'stats.json' ), JSON.stringify( report, null, '\t' ) );
 	console.log( `wrote ${ path.relative( ROOT, out ) }/ (${ opts.stats ? '' : 'tiles.png, relief.png, coast.png, ' }${ index.length } islands, index.json, stats.json)` );
 
