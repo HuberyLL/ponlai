@@ -70,7 +70,7 @@
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
 //   narrows, the farthest land from the centre), and the generation's time;
 // - the terrain: the land's area (m^2), the equivalent radius R, whether the beach runs all round,
-//   how much of a bay the island has, the beach's direction ( dx, dz ), the coast's share drawn as
+//   whether the island has no beach (`bare`), how much of a bay the island has, the beach's direction ( dx, dz ), the coast's share drawn as
 //   beach; then on a 0.5 m grid: the flat share (land points within 0.15 m of the plateau's level),
 //   the mean beach and cliff shares within 0.25 m of the waterline, each land surface's area, and
 //   the crease (the 99.9th percentile and the largest |h(p+e) - 2 h(p) + h(p-e)| / e, e = 0.5 m,
@@ -842,13 +842,13 @@ function run() {
 		const sea = floorMeasures( t, FRAME[ size ] * opts.frame );
 		const entry = {
 			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
-			area: t.shape.area, R: t.grids.R, around: t.draw.around, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
+			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
 		};
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries }, ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
 			+ `checks: flat stretch ${ c.flatShare.toFixed( 3 ) }, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
-		console.log( `${ size } ${ seed } terrain: area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
+		console.log( `${ size } ${ seed } terrain: area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
 			+ `crease 99.9th/max land ${ fx( k.land.p999 ) }/${ fx( k.land.max ) } shore ${ fx( k.shore.p999 ) }/${ fx( k.shore.max ) } sea ${ fx( k.sea.p999 ) }/${ fx( k.sea.max ) }; `

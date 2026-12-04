@@ -11,6 +11,8 @@
 //   B  near patches (7 m cells, 1.6 - 6.5 m out, none within 5.2 m of a higher-priority one):
 //      debris patches on the shelf, a large main fragment, a few medium ones and gravel, up to three
 //      times as likely off a fall;
+//      (A and B lie off the sea cliffs alone, by the cliff's share of the coast, WorldShapes.ts
+//      `cliffAt`: a grass bank has no wall to shed them, and a beach's shallows hold none)
 //   C  outer patches (20 m cells, 9 - 24 m out): fewer, smaller patches;
 //   D  isolated stones (9 m cells, 9 - 24 m out, none within 1.4 major axes of an outer patch):
 //      single fragments, leaving broad sand corridors on the outer shelf.
@@ -51,7 +53,7 @@
 // near the coast, within a fifth of those counts.
 
 import { noise3, hash3i, mulberry32, smoothstep, type Rng, type Bounds } from '../../render/data.ts';
-import { LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { cliffAt, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 import type { SDF, Rock } from './types.ts';
 import { cliffEvents } from './Cliff.ts';
 
@@ -311,8 +313,9 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 	// How much the wall sheds above a point at its foot: under its recent scars, and along the
-	// stretches where the coast sheds blocks (cliffEvents).
-	const shed = ( x: number, z: number ) => Math.max( island.shed?.( x, z ) ?? 0,
+	// stretches where the coast sheds blocks (cliffEvents), where the coast is a cliff (a grass
+	// bank has no wall to shed them).
+	const shed = ( x: number, z: number ) => cliffAt( fp, x, z ) * Math.max( island.shed?.( x, z ) ?? 0,
 		smoothstep( 0.45, 0.85, cliffEvents( x, z ) ) * 0.9 );
 	// Whether a point lies within its group's reach of the group's cell. Every stone a group tries,
 	// kept or not, is tested first, so a group reads nothing beyond its reach and its probes.
@@ -655,10 +658,10 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 			const u = rng(), d = dist( x, z );
 			if ( cls === B ) {
 
-				// (debris patches lie mostly off the wall's falls: cliffEvents at the coast point
-				// inside the patch's point)
+				// (debris patches lie off a cliff, mostly off the wall's falls: cliffEvents at the
+				// coast point inside the patch's point; a grass bank sheds none)
 				const [ nx, nz ] = normal( x, z );
-				ok = d >= 1.6 && d < 6.5 && u < P_NEAR * ( 1 + 2 * cliffEvents( x - nx * d, z - nz * d ) );
+				ok = d >= 1.6 && d < 6.5 && u < P_NEAR * cliffAt( fp, x, z ) * ( 1 + 2 * cliffEvents( x - nx * d, z - nz * d ) );
 
 			}
 			else ok = d >= 9 && d < LAND_REACH && u < ( cls === C ? P_OUTER : P_ISOLATED );

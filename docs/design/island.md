@@ -49,11 +49,13 @@ Contents:
 - The ground is two layers, rock and sand, and the ground is the higher of the two. What lies on top
   follows from the layers, so no surface has an outline of its own: a beach ends where its sand runs
   out against the rock.
-- An island has one beach, a single continuous stretch of its coast, and the rest of its coast is
-  rock. An island with a bay has its beach in the bay; an island without one has it on the side that
-  faces the swell. The beach takes a third to a half of the coast. A round island of a medium or a
-  large world sometimes has a beach all the way round. The swell comes from one heading in every
-  world, the one the sea shows, so the exposed coast is where its waves break.
+- An island has at most one beach, a single continuous stretch of its coast, and the rest of its
+  coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
+  over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
+  side that faces away from the swell, and about one such island in five has no beach at all. A
+  round island of a medium or a large world sometimes has a beach all the way round, as a sand
+  island has. The swell comes from one heading in every world, the one the sea shows, so the
+  exposed coast is where its waves break. Avoid a beach on the coast that faces the swell.
 - The rock coast is sea cliff beside the beach, on the headlands and where the coast faces the
   swell, and grass bank round the back. Cliff and bank are one profile whose steepness changes along
   the coast, so they grade into each other without a border.
@@ -73,17 +75,18 @@ Contents:
 - The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along a
   bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
   rock into rock.
-- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. It
-  stands in deeper water than the beach and the bank do, and the blocks it has shed lie at its foot.
+- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. The
+  rock coast stands in deeper water than the beach does, and the blocks a cliff has shed lie at its
+  foot.
 
 ## Playability
 
 Every world is checked before it is played on: its largest stretch of flat land is large enough,
 the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
-to use, and it fits the world. The coast needs no check, since every island has one beach and rock
-round the rest. A world that fails gives way to another drawn from the same seed, up to a limit, so
-the same seed and size always make the same world. The checks' values:
-`packages/island/world/Playability.ts`.
+to use, and it fits the world. The coast needs no check: the game asks for no beach, and where an
+island has one it is a single stretch by construction. A world that fails gives way to another
+drawn from the same seed, up to a limit, so the same seed and size always make the same world. The
+checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
@@ -93,8 +96,8 @@ the same seed and size always make the same world. The checks' values:
   - The platform is 1 to 3 m deep, shallowest at the shore. It is wide off the beach, most of the
     island's radius, and narrow off the rock coast, about a third of it. Its width varies along the
     coast, so its edge is no copy of the coastline.
-  - Off a sea cliff the whole platform lies about 2 m deeper, so a cliff stands in deep water and a
-    beach and a bank in shallows.
+  - Off the rock coast the whole platform lies about 2 m deeper, so a cliff and a bank stand in
+    deep water and a beach in shallows.
   - At its edge the platform falls over 8 to 22 m to a foot 8 to 12 m deep. Below it a long slope
     runs down to the deep floor at 40 to 55 m, whose depth varies from place to place, so no ring of
     one depth runs round the island.

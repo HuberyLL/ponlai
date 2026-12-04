@@ -23,7 +23,7 @@ import { LOD_PIXELS, MAX_EXCURSION, TALL_PHASE, WARP_PHASE, makeFloorMaterial, s
 //     platform's sand; the floor's material tints it), a clump of
 //     shoots per cell of a 0.3 m grid with the cover's chance, the clumps overlapping into a closed
 //     meadow
-//   - on the stones (at the cliffs' feet and the banks', Stones.ts), sessile life needs a hard
+//   - on the stones (at the cliffs' feet and farther out, Stones.ts), sessile life needs a hard
 //     surface: points on each stone's surface (its own SDF) facing up or out, their number with the
 //     stone's area, each given the kind its depth, slope and swell suit (`pick`), kept apart by the
 //     kinds' sizes. Sargassum in a few clumps on the shallow rock's edges, a golden brown (an

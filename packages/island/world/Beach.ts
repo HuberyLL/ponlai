@@ -1,14 +1,18 @@
 // The island's one beach: which stretch of the coast is sand, from the island's shape as a whole.
 //
-// An island has one beach, a single stretch of its waterline, and the rest of its coast is rock:
+// An island has at most one beach, a single stretch of its waterline, and the rest of its coast is
+// rock. Sand stays where the waves let it: in a bay, or in the island's lee.
 // - The waterline is traced as one closed line (marching squares over the land's distance) and
 //   walked by its length, so a stretch of it is continuous by construction.
 // - The island's shape is read from that line smoothed to the island's own scale (a fifth of its
 //   radius), never from the coast's small turns: its outward normal and its curvature there.
 // - An island with a bay (the mean of its concave coast's normals is long) has its beach in the
-//   bay; an island without one has its beach on the side that faces the swell. Both are one rule:
-//   the beach is the stretch of the drawn length whose coast best faces the beach's direction,
-//   which is the bay's mouth where the island has a bay and the swell's heading where it has none.
+//   bay; an island without one has its beach in its lee, the side that faces away from the swell,
+//   and a shorter one (`lee` of the drawn length). Both are one rule: the beach is the stretch of
+//   its length whose coast best faces the beach's direction, which is the bay's mouth where the
+//   island has a bay and the lee where it has none.
+// - An island without a bay may have no beach at all (`bare`, drawn per world): its whole coast is
+//   rock.
 // - The beach's share rises from nothing at the stretch's ends to a whole beach over `taper` of its
 //   length, so the sand narrows to a point at each end (Terrain.ts). Beside it the coast is sea
 //   cliff (its flanks, the headlands, the coast that faces the swell), and a bank round the back.
@@ -21,7 +25,7 @@ import { smoothstep } from '../../render/data.ts';
 /** The coast along the waterline: a point every metre of its length (`x`, `z`), the beach's share
  * and the sea cliff's there (0 .. 1 each; the rest is bank), and what placed the beach: its
  * direction (a unit vector), how much of a bay the island has (0 .. 1), where along the line the
- * beach starts and how long it is (points). */
+ * beach starts and how long it is (points; none on an island without a beach). */
 export interface BeachCoast {
 	x: Float32Array; z: Float32Array; beach: Float32Array; cliff: Float32Array;
 	dx: number; dz: number; bay: number; start: number; length: number; around: boolean;
@@ -35,8 +39,9 @@ export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 // concavity (a vector's length) over which an island has a bay. The score's terms: a bay's coast
 // counts toward the beach, a headland against it. The taper's share of the beach's length and its
 // least (m). The flanks' share of the waterline. The facing of the swell over which a coast is
-// cliff.
-const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, flank: 0.18, exposed: [ 0.35, 0.8 ], sand: 0.15 } as const;
+// cliff. The share of the drawn length a beach in the lee takes, and how much of a bay an island
+// has from which it always has a beach.
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, flank: 0.18, exposed: [ 0.35, 0.8 ], sand: 0.15, lee: 0.6, bayed: 0.5 } as const;
 /** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
  * the sea below it). */
 export const SAND_SHARE = SHAPE.sand;
@@ -129,11 +134,12 @@ function resample( line: number[] ): { x: Float32Array; z: Float32Array } {
 
 /** The coast along the waterline of the land's distance `dist` within `box`: `R` the island's
  * equivalent radius (m), `swell` the unit vector toward where the swell comes from, `fraction` the
- * waterline's share that the beach's stretch takes, `around` a beach all the way round. */
-export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean ): BeachCoast {
+ * waterline's share that the beach's stretch takes in a bay, `around` a beach all the way round,
+ * `bare` no beach where the island has no bay. */
+export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean ): BeachCoast {
 
 	const S = SHAPE, { x, z } = resample( waterline( dist, box ) ), n = x.length;
-	const coast: BeachCoast = { x, z, beach: new Float32Array( n ), cliff: new Float32Array( n ), dx: swell[ 0 ], dz: swell[ 1 ], bay: 0, start: 0, length: n, around };
+	const coast: BeachCoast = { x, z, beach: new Float32Array( n ), cliff: new Float32Array( n ), dx: - swell[ 0 ], dz: - swell[ 1 ], bay: 0, start: 0, length: n, around };
 	if ( around ) { coast.beach.fill( 1 ); return coast; }
 
 	// the line at the island's scale: passes of [ 1, 2, 1 ] / 4 (each adds half a square metre of
@@ -170,20 +176,31 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 		bx += concave[ k ] * nx[ k ]; bz += concave[ k ] * nz[ k ];
 
 	}
-	// the beach's direction: the bay's mouth (the mean of the concave coast's normals) or the swell
+	// the beach's direction: the bay's mouth (the mean of the concave coast's normals) or the lee
+	// (where the two cancel, the bay's mouth)
 	const bl = Math.sqrt( bx * bx + bz * bz );
 	coast.bay = smoothstep( S.bay[ 0 ], S.bay[ 1 ], bl / n );
 	if ( bl > 1e-9 ) {
 
-		const mx = swell[ 0 ] * ( 1 - coast.bay ) + bx / bl * coast.bay * 1.5, mz = swell[ 1 ] * ( 1 - coast.bay ) + bz / bl * coast.bay * 1.5;
+		const mx = - swell[ 0 ] * ( 1 - coast.bay ) + bx / bl * coast.bay * 1.5, mz = - swell[ 1 ] * ( 1 - coast.bay ) + bz / bl * coast.bay * 1.5;
 		const ml = Math.sqrt( mx * mx + mz * mz );
-		if ( ml > 1e-6 ) { coast.dx = mx / ml; coast.dz = mz / ml; }
+		if ( ml > 1e-6 ) { coast.dx = mx / ml; coast.dz = mz / ml; } else { coast.dx = bx / bl; coast.dz = bz / bl; }
+
+	}
+	const exposed = ( k: number ) => smoothstep( S.exposed[ 0 ], S.exposed[ 1 ], nx[ k ] * swell[ 0 ] + nz[ k ] * swell[ 1 ] );
+	// no beach: cliffs on the headlands and where the coast faces the swell, a bank round the rest
+	if ( bare && coast.bay < S.bayed ) {
+
+		for ( let k = 0; k < n; k ++ ) coast.cliff[ k ] = Math.max( convex[ k ], exposed( k ) );
+		coast.length = 0;
+		return coast;
 
 	}
 	// the stretch of the beach's length that best faces it
 	const score = new Float64Array( n );
 	for ( let k = 0; k < n; k ++ ) score[ k ] = nx[ k ] * coast.dx + nz[ k ] * coast.dz + S.bayScore * coast.bay * concave[ k ] - S.headScore * convex[ k ];
-	const length = Math.min( n - 2, Math.max( 4, Math.round( fraction * n ) ) );
+	const share = fraction * ( S.lee + ( 1 - S.lee ) * coast.bay );
+	const length = Math.min( n - 2, Math.max( 4, Math.round( share * n ) ) );
 	let sum = 0;
 	for ( let k = 0; k < length; k ++ ) sum += score[ k ];
 	let most = sum, start = 0;
@@ -210,7 +227,7 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 		} else {
 
 			const off = Math.min( along - length + 1, n - along );
-			coast.cliff[ k ] = Math.max( 1 - smoothstep( 0.3 * flank, flank, off ), convex[ k ], smoothstep( S.exposed[ 0 ], S.exposed[ 1 ], nx[ k ] * swell[ 0 ] + nz[ k ] * swell[ 1 ] ) );
+			coast.cliff[ k ] = Math.max( 1 - smoothstep( 0.3 * flank, flank, off ), convex[ k ], exposed( k ) );
 
 		}
 

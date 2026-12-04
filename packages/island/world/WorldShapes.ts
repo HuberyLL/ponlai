@@ -204,6 +204,13 @@ export function wallTop( fp: Footprint ): HeightFn {
 
 }
 
+/** How much of the coast near ( x, z ) is a sea cliff (0 .. 1): where the cliff's wall stands. */
+export function cliffAt( fp: Footprint, x: number, z: number ): number {
+
+	return cliffShare( groundAt( fp, x, z, scratch ) );
+
+}
+
 // Where the coast is a cliff, the height map under the wall is lowered to the cliff's foot over
 // the band the wall's scars and ledges reach (3.4 m from the coast, Cliff.ts), easing back to the
 // land's top over the next metre: the wall's face, not the map's step, is the cliff there.

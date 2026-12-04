@@ -10,8 +10,8 @@
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre.
-// The coast needs no check: every island has one beach of its drawn length and rock round the rest
-// (Beach.ts).
+// The coast needs no check: an island has at most one beach, a single stretch by construction, and
+// rock round the rest (Beach.ts).
 // A candidate that fails gives way to the next, drawn from a hash of the seed and its number, up
 // to `TRIES`; if none passes, the one that passed the most checks (the earliest among equals) is
 // played, so a seed and a size always make one world.
