@@ -20,10 +20,9 @@
 // - The coast is one profile whose parameters change along it, never kinds with borders. The rock
 //   rises from the sea's level to the plateau as a parabola that starts `start` m inland and takes
 //   `run` m: a sea cliff has a short run from the waterline, a longer one where it gives way
-//   to the beach (a bank). Behind a beach the start is the rock's own coast, which the sand has
-//   built out from (Beach.ts; the `fill` raster), and a little more where the beach is whole. The
-//   parameters are the beach's share and the cliff's (Beach.ts), so a beach narrows to nothing
-//   toward its ends as the sand's build, and with it the rock's start, comes back to the waterline.
+//   to the beach (a bank), and behind the beach the start recedes, which leaves room for the sand. The parameters are the beach's share
+//   and the cliff's (Beach.ts), so a beach narrows to nothing toward its ends as the rock's start
+//   comes back to the waterline.
 // - The sand has one profile everywhere: a face at FACE's slope through the waterline, up to the
 //   berm on land and down to the shore's depth under the sea. Off a rock coast it lies lower
 //   (COAST.sink), so the waterline there is rock, and the shallows start deeper still
@@ -45,7 +44,7 @@
 // Exact arithmetic only (+ - * /, square roots, floor; noise from render/data.ts).
 
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
-import { addSand, beachCoast, SAND_SHARE, type BeachCoast } from './Beach.ts';
+import { beachCoast, SAND_SHARE, type BeachCoast } from './Beach.ts';
 import { plateau } from './Heights.ts';
 import { drawIsland, drawShape, mid, stream, swellTurn, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
 import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
@@ -55,15 +54,15 @@ export const TERRAIN_HALF = LAND.half + 128;
 const CELL = 2, N = 2 * TERRAIN_HALF / CELL + 1;
 
 // The coast's profile (m). The rock's parabola: its run on a sea cliff, on a bank and behind the
-// beach, and how much farther inland than the rock's own coast it starts behind a whole beach. The
-// sand: its face's slope, the berm's height and its rise inland, and how far the sand
+// beach, and how far inland it starts behind a whole beach (less when the beach runs all the way
+// round). The sand: its face's slope, the berm's height and its rise inland, and how far the sand
 // lies under the sea's level off a rock coast, and how much deeper the whole floor lies off one.
 // A cliff's foot stands in deep water, where the blocks a cliff sheds come to rest
 // (Stones.ts). The floor there lies well under the shallows' ceiling (Heights.ts): a floor that
 // stays near the ceiling's level cuts the island's solid into slivers along it.
 // The slope behind the beach is one people walk (WorldShapes.ts `walkableAt`): where it comes out
 // of the sand it rises at under 0.6.
-const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: 5.2, beachStart: 1.5, face: 0.2, berm: 0.85, bermRise: 0.02, sink: 0.8, plunge: 1.7 } as const;
+const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: 5.2, beachStart: 3.8, aroundStart: 3.2, face: 0.2, berm: 0.85, bermRise: 0.02, sink: 0.8, plunge: 1.7 } as const;
 /** The beach's face: its slope (rise over run) through the waterline, the slope the swash runs up,
  * and the berm's height at its top (m). */
 export const BEACH_FACE = { slope: COAST.face, berm: COAST.berm } as const;
@@ -97,10 +96,11 @@ export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, clif
 // fifths of the floor there), and the depths (m) over which they thin out to none, round the depth
 // the floor is seen to.
 const ROCKS = { group: 26, share: [ 0.3, 0.4 ], rocky: 0.3, fade: [ SHALLOWS.visible - 2, SHALLOWS.visible + 2 ] } as const;
-// The sand's build out from a sheltered rock coast (m, drawn per world, Beach.ts), how often a round
-// island of a medium or a large world is a sand island with a beach all the way round, and how
-// often an island keeps no sand (never a teardrop: its tail trails into the lee, where the sand is).
-const BEACH = { build: [ 6, 10 ], around: 0.3, bare: 0.2 } as const;
+// The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
+// of an island without a bay, Beach.ts), how often a round island of a medium or a large world has
+// a beach all the way round, and how often an island without a bay has no beach (never a teardrop:
+// its tail is its sand).
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.2 } as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
@@ -110,9 +110,9 @@ const slow = ( x: number, z: number, scale: number, ox: number, oz: number ) => 
 
 /** What a world's draw chose for its terrain. */
 export interface TerrainDraw {
-	around: boolean; // a sand island: the beach runs all the way round
-	bare: boolean; // no sand at all
-	build: number; // how far the sand builds out from the most sheltered coast (m)
+	around: boolean; // the beach runs all the way round
+	bare: boolean; // no beach, where the island has no bay
+	fraction: number; // the coast's share that is beach in a bay
 	swell: [ number, number ]; // toward where the swell comes from (IslandShape.ts `swellTurn`)
 	swellHeading: number; // the same as a heading (degrees, the sea's convention)
 	wide: number; narrow: number; // the shallows' width off the beach and off the rock (m)
@@ -121,14 +121,13 @@ export interface TerrainDraw {
 
 /** The world's terrain rasters (2 m nodes over +-TERRAIN_HALF): the land's signed distance and two
  * blurs of it, the coast's shares (Beach.ts) spread from the waterline and a wide blur of the
- * beach's, and how far the rock's own coast lies inland of the land's (`fill`, m: the sand's
- * build); `rule` is the coast along the waterline the shares come from. */
+ * beach's; `rule` is the coast along the waterline they come from. */
 export interface TerrainGrids {
 	draw: TerrainDraw;
 	rule: BeachCoast;
 	R: number;
 	dist: Float32Array; near: Float32Array; far: Float32Array;
-	beach: Float32Array; cliff: Float32Array; beachWide: Float32Array; fill: Float32Array;
+	beach: Float32Array; cliff: Float32Array; beachWide: Float32Array;
 }
 
 /** The terrain at a point. */
@@ -161,19 +160,11 @@ export function drawTerrain( seed: number, shape: Shape, around?: boolean ): Ter
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = SHALLOWS;
 	const drawn = rng() < BEACH.around && shape.draw.recipe === 'round' && shape.area >= WORLD_SIZES.medium.area;
 	const draw = {
-		around: around ?? drawn, build: mid( rng, BEACH.build[ 0 ], BEACH.build[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
+		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	const bare = rng() < BEACH.bare && shape.draw.recipe !== 'teardrop' && ! draw.around;
-	return { ...draw, bare };
-
-}
-
-/** The island with the sand its draw keeps (Beach.ts `addSand`), from its rock. */
-export function withSand( shape: Shape, draw: TerrainDraw ): Shape {
-
-	return addSand( shape, draw.swell, draw.build, draw.around, draw.bare );
+	return { ...draw, bare: rng() < BEACH.bare && shape.draw.recipe !== 'teardrop' };
 
 }
 
@@ -269,26 +260,17 @@ function spread( coast: BeachCoast, values: Float32Array[] ): Float32Array[] {
 
 }
 
-/** The world's terrain rasters, from the island's shape (with its sand, `withSand`), the draw and
- * the land's distance. */
+/** The world's terrain rasters, from the island's shape, the draw and the land's distance. */
 export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number, z: number ) => number ): TerrainGrids {
 
-	const rockDist = shape.rockDist;
-	if ( ! rockDist ) throw new Error( 'buildTerrain: the shape has no sand yet (Terrain.ts withSand)' );
 	const R = Math.sqrt( shape.area / Math.PI );
 	const b = shape.land.bounds();
-	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, rockDist );
-	const d = new Float32Array( N * N ), fill = new Float32Array( N * N );
-	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) {
-
-		const x = - TERRAIN_HALF + i * CELL, z = - TERRAIN_HALF + j * CELL, k = j * N + i;
-		d[ k ] = dist( x, z );
-		// (past the window the sand can reach, the rock's coast is the land's)
-		if ( rockDist.contains( x, z ) ) fill[ k ] = Math.max( 0, rockDist.sample( x, z ) - d[ k ] );
-
-	}
+	const tail = shape.draw.tail;
+	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around, draw.bare, tail && [ tail.x * shape.scale, tail.z * shape.scale ] );
+	const d = new Float32Array( N * N );
+	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) d[ j * N + i ] = dist( - TERRAIN_HALF + i * CELL, - TERRAIN_HALF + j * CELL );
 	const [ beach, cliff ] = spread( rule, [ rule.beach, rule.cliff ] );
-	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ), fill };
+	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ) };
 
 }
 
@@ -298,8 +280,8 @@ export function copyTerrain( g: TerrainGrids ): TerrainGrids {
 
 	const r = g.rule;
 	return {
-		draw: g.draw, R: g.R, rule: { x: r.x.slice(), z: r.z.slice(), build: r.build.slice(), beach: r.beach.slice(), cliff: r.cliff.slice() },
-		dist: g.dist.slice(), near: g.near.slice(), far: g.far.slice(), beach: g.beach.slice(), cliff: g.cliff.slice(), beachWide: g.beachWide.slice(), fill: g.fill.slice(),
+		draw: g.draw, R: g.R, rule: { ...r, x: r.x.slice(), z: r.z.slice(), beach: r.beach.slice(), cliff: r.cliff.slice() },
+		dist: g.dist.slice(), near: g.near.slice(), far: g.far.slice(), beach: g.beach.slice(), cliff: g.cliff.slice(), beachWide: g.beachWide.slice(),
 	};
 
 }
@@ -316,10 +298,9 @@ export const TERRAIN_DEEP = SHALLOWS.deep[ 1 ] + 3;
 
 // ------------------------------------------------------------------ the terrain
 
-// How far inland the coast's band reaches at most (m): the rock's start behind the widest beach
-// (the most sand a world builds and the start's own share) and its run, with a metre to spare.
-// Beyond it the ground is the plateau.
-const INLAND = BEACH.build[ 1 ] + COAST.beachStart + COAST.scarpRun + 1;
+// How far inland the coast's band reaches at most (m): the rock's start behind a beach all the way
+// round at its widest, and its run, with a metre to spare. Beyond it the ground is the plateau.
+const INLAND = 11;
 // The distances from the coast (m, by the rasters' own) over which a caller's distance gives way to
 // the rasters': a chunk knows the land's own distance only near it (WorldShapes.ts LAND_REACH).
 const NEAR_DISTANCE = [ 14, 20 ] as const;
@@ -403,9 +384,8 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 
 	// ---- the rock on land: a parabola from the sea's level to the plateau, continued below its
 	// start by its tangent
-	// (from the rock's own coast, which the sand has built out from; on a sea cliff from the
-	// waterline, which the least of the sand does not move off the cliff's foot)
-	const start = ( Math.max( 0, read( g.fill, x, z ) ) + C.beachStart * beach ) * ( 1 - cliff );
+	// (a beach all the way round varies in width, or it would be a ring of one width)
+	const start = ( g.draw.around ? C.aroundStart * lerp( 0.6, 1.3, slow( x, z, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : C.beachStart ) * beach;
 	const run = lerp( lerp( C.bankRun, C.cliffRun, cliff ), C.scarpRun, beach );
 	const t = ( u - start ) / run;
 	const land = t >= 1 ? P : t >= 0 ? P * ( 1 - ( 1 - t ) * ( 1 - t ) ) : 2 * P * t;

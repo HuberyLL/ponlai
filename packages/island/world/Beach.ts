@@ -1,228 +1,52 @@
-// The island's beaches: where its coast keeps sand, from the shelter the island gives from the swell.
+// The island's one beach: which stretch of the coast is sand, from the island's shape as a whole.
 //
-// Sand stays where the waves are weak, so a beach is the sand a sheltered stretch of rock coast
-// keeps, and an exposed coast is rock (docs/design/island.md, The coast).
-// - The swell comes from one heading (IslandShape.ts `swellTurn`) and wraps round the island: its
-//   energy is spread over the whole circle as cos^2( theta / 2 ) of the angle from that heading
-//   (Longuet-Higgins, Cartwright and Smith's cos^2s( theta / 2 ) spreading at s = 1; the broad
-//   spread stands for the waves the island bends round itself, so the shelter deepens all the way
-//   to the middle of the lee). The rock coast is as exposed as the share of that energy whose way
-//   to it from the open sea crosses no rock (`shelterBuild`, rays over the rock from the sea just
-//   off it). The island's own body shades its lee; a cove's headlands shade the cove from the
-//   waves that come in at a slant.
-// - The sand builds out from the rock coast by the world's `build` (m) times the coast's shelter:
-//   all of it where the exposure is under SHELTER[0], none over SHELTER[1]. The shelter is the
-//   coast's, carried straight out to sea, as the sand the waves move along the coast settles where
-//   they weaken: read where the sand ends instead, it would fall off a convex coast within a few
-//   metres, as the waves bend back in. The sand's line is the rock coast's offset by that build,
-//   so the sand fills a sheltered cove to a smooth line across it and swells the island's lee into
-//   a salient, widest in the middle of the lee; each beach ends where the coast comes out of the
-//   shelter, on a headland or the island's flank. An island has as many beaches as it has
-//   sheltered stretches of coast: one, a few, or none.
-// - The land is the rock with the sand added and rounded as the rock is (`addSand`). The sand lies
-//   seaward of the rock coast, and the rock runs on under it (Terrain.ts).
-// - An island drawn `bare` keeps no sand. One drawn `around`, a sand island, has sand all round:
-//   AROUND of the build on the exposed coast, all of it in the lee.
-// - Along the waterline, the beach's share comes from how far the sand stands out from the rock
-//   there, and the sea cliff's from the beach's (`beachCoast`); Terrain.ts spreads them over the
-//   land and the sea.
+// An island has at most one beach, a single stretch of its waterline, and the rest of its coast is
+// rock. Sand stays where the waves let it: in a bay, or in the island's lee.
+// - The waterline is traced as one closed line (marching squares over the land's distance) and
+//   walked by its length, so a stretch of it is continuous by construction.
+// - The island's shape is read from that line smoothed to the island's own scale (a fifth of its
+//   radius), never from the coast's small turns: its outward normal and its curvature there.
+// - An island with a bay (the mean of its concave coast's normals is long) has its beach in the
+//   bay; an island without one has its beach in its lee, the side that faces away from the swell,
+//   and a shorter one (`lee` of the drawn length). Both are one rule: the beach is the stretch of
+//   its length whose coast best faces the beach's direction, which is the bay's mouth where the
+//   island has a bay and the lee where it has none.
+// - An island without a bay may have no beach at all (`bare`, drawn per world): its whole coast is
+//   rock.
+// - An island with a sand tail (IslandShape.ts, the teardrop) has its beach round the tail's end,
+//   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand.
+// - The beach's share rises from nothing at the stretch's ends to a whole beach over `taper` of its
+//   length, so the sand narrows to a point at each end (Terrain.ts). The rest of the coast is sea
+//   cliff: the land meets the sea as sand or as the cliff's stone, never as turf sloping into the
+//   water.
 //
-// Exact arithmetic only (+ - * /, square roots, floor; directions from LandLattice.ts `turn`), so
-// every engine places the same beaches.
+// The shares are known on the waterline alone; Terrain.ts spreads them over the land and the sea.
+// Exact arithmetic only (+ - * /, square roots, floor), so every engine places the same beach.
 
 import { smoothstep } from '../../render/data.ts';
-import { Field2D, roundCorners } from './Field2D.ts';
-import { fill, ROUNDING, type Shape } from './IslandShape.ts';
-import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
-/** The coast along the waterline: a point every metre of its length (`x`, `z`), how far the sand
- * stands out from the rock there (m), and the beach's share and the sea cliff's (0 .. 1 each). */
+/** The coast along the waterline: a point every metre of its length (`x`, `z`), the beach's share
+ * and the sea cliff's there (0 .. 1 each), and what placed the beach: its
+ * direction (a unit vector), how much of a bay the island has (0 .. 1), where along the line the
+ * beach starts and how long it is (points; none on an island without a beach). */
 export interface BeachCoast {
-	x: Float32Array; z: Float32Array; build: Float32Array; beach: Float32Array; cliff: Float32Array;
+	x: Float32Array; z: Float32Array; beach: Float32Array; cliff: Float32Array;
+	dx: number; dz: number; bay: number; start: number; length: number; around: boolean;
 }
 
 type Distance = ( x: number, z: number ) => number;
 export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 
-// The swell's spread: its directions over the circle and how far a ray looks for rock (m; past the
-// window's edge there is none). The exposures between
-// which the sand goes from all of the build to none. The share of the build a sand island keeps on
-// its exposed coast. The builds (m) over which the waterline goes from rock to beach. The step of
-// the shelter's grid and its rays (m). The blur that takes the steps of the rays' directions out
-// of the build (passes of [ 1, 2, 1 ] / 4).
-const SHELTER = [ 0.22, 0.36 ] as const;
-const SPREAD = { directions: 72, reach: 160 } as const;
-const AROUND = 0.4;
-const BEACH_BUILD = [ 0.6, 2.5 ] as const;
-const GRID = 1, STEP = 0.5, BLUR = 3;
-// The ring of the sea's nodes along the rock's waterline whose shelter is measured (m off the rock).
-const RING = 1.5;
-// The share of the beach from which its sand reaches the waterline (Terrain.ts lowers the sand
-// under the sea below it).
-const SAND = 0.15;
+// The island's own scale, as a share of its radius: the smoothing of the waterline its shape is
+// read from. The curvatures (times the radius) over which a coast is a bay and a headland. The mean
+// concavity (a vector's length) over which an island has a bay. The score's terms: a bay's coast
+// counts toward the beach, a headland against it. The taper's share of the beach's length and its
+// least (m). The share of the drawn length a beach in the lee takes, and how much of a bay an
+// island has from which it always has a beach.
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6, bayed: 0.5 } as const;
 /** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
  * the sea below it). */
-export const SAND_SHARE = SAND;
-
-// ------------------------------------------------------------------ the sand
-
-/** The island with its sand: the rock (`shape.rock`) with the sand the shelter keeps added, for a
- * swell from `swell` (a unit vector toward where it comes from), a build of `build` m, and the
- * draw's `around` and `bare`. The new shape's `rockDist` is the rock's signed distance over the
- * window the sand can reach. */
-export function addSand( shape: Shape, swell: readonly [ number, number ], build: number, around: boolean, bare: boolean ): Shape {
-
-	const rock = shape.rock, C = LAND.cell, H = LAND.half;
-	const r = ROUNDING, reach = build + r.close + r.open + 4;
-	const w = rock.cells(), pad = Math.ceil( reach / C );
-	const win = { i0: Math.max( 1, w.i0 - pad ), j0: Math.max( 1, w.j0 - pad ), i1: Math.min( LAND_N - 1, w.i1 + pad ), j1: Math.min( LAND_N - 1, w.j1 + pad ) };
-	const rockDist = rock.signedDistance( win );
-	if ( bare ) return { ...shape, land: rock, rockDist };
-
-	// the sand: where the rock's distance is under the build the shelter allows
-	const b = shelterBuild( rockDist, swell, build, around );
-	const nx = win.i1 - win.i0, nz = win.j1 - win.j0;
-	const sand = new Field2D( rockDist.x0, rockDist.z0, nx, nz, C );
-	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-		const k = j * nx + i, x = rockDist.x0 + ( i + 0.5 ) * C, z = rockDist.z0 + ( j + 0.5 ) * C;
-		sand.data[ k ] = rockDist.data[ k ] - b.sample( x, z );
-
-	}
-	// rounded as the rock is (the rock itself kept whole), and the lakes the sand closes filled
-	const rounded = roundCorners( sand.signedDistance(), r.close, r.open ).data;
-	const solid = new Uint8Array( nx * nz );
-	for ( let k = 0; k < solid.length; k ++ ) solid[ k ] = rounded[ k ] < 0 || rockDist.data[ k ] < 0 ? 1 : 0;
-	const border: number[] = [];
-	for ( let i = 0; i < nx; i ++ ) border.push( i, ( nz - 1 ) * nx + i );
-	for ( let j = 0; j < nz; j ++ ) border.push( j * nx, j * nx + nx - 1 );
-	const sea = fill( nx, nz, border.filter( ( q ) => ! solid[ q ] ), ( q ) => ! solid[ q ] );
-	const land = new LandLattice( rock.words.slice() );
-	let r2 = shape.radius * shape.radius;
-	for ( let q = 0; q < nx * nz; q ++ ) {
-
-		if ( sea[ q ] ) continue;
-		const i = q % nx + win.i0, j = Math.floor( q / nx ) + win.j0;
-		land.set( i, j );
-		const x = - H + ( i + 0.5 ) * C, z = - H + ( j + 0.5 ) * C;
-		r2 = Math.max( r2, x * x + z * z );
-
-	}
-	return { ...shape, land, rockDist, radius: Math.sqrt( r2 ) };
-
-}
-
-// How far the sand may build out at each node of a GRID m grid over the rock's distance's window
-// (m): the build times the shelter of the coast the node lies off, for the sea within reach of the
-// coast; under the rock near the coast, the most of its neighbours nearer the sea, so a read near
-// the coast does not mix in a node with none.
-function shelterBuild( rockDist: Field2D, swell: readonly [ number, number ], build: number, around: boolean ): Field2D {
-
-	const nx = Math.ceil( rockDist.nx * rockDist.cell / GRID ), nz = Math.ceil( rockDist.nz * rockDist.cell / GRID );
-	const x0 = rockDist.x0, z0 = rockDist.z0;
-	const d = new Float32Array( nx * nz ), rockAt = new Uint8Array( nx * nz );
-	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-		const k = j * nx + i;
-		d[ k ] = rockDist.sample( x0 + ( i + 0.5 ) * GRID, z0 + ( j + 0.5 ) * GRID );
-		rockAt[ k ] = d[ k ] < 0 ? 1 : 0;
-
-	}
-	// the spread's directions (toward where each part of the swell comes from) and their weights
-	const S = SPREAD.directions, dirs: number[] = [], weights: number[] = [];
-	let total = 0;
-	for ( let s = 0; s < S; s ++ ) {
-
-		const [ c, n ] = turn( s / S );
-		const ex = swell[ 0 ] * c - swell[ 1 ] * n, ez = swell[ 0 ] * n + swell[ 1 ] * c;
-		// cos^2( theta / 2 )
-		dirs.push( ex, ez ); weights.push( ( 1 + c ) / 2 ); total += ( 1 + c ) / 2;
-
-	}
-	const out = new Field2D( x0, z0, nx, nz, GRID ), set = new Uint8Array( nx * nz );
-	// the shelter of the coast: on the sea's nodes along the rock's waterline
-	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-		const k = j * nx + i;
-		if ( d[ k ] <= 0 || d[ k ] > RING ) continue;
-		set[ k ] = 1;
-		const px = x0 + ( i + 0.5 ) * GRID, pz = z0 + ( j + 0.5 ) * GRID;
-		let open = 0;
-		for ( let s = 0; s < S; s ++ ) {
-
-			const ex = dirs[ 2 * s ], ez = dirs[ 2 * s + 1 ];
-			let clear = true;
-			for ( let t = STEP; t <= SPREAD.reach; t += STEP ) {
-
-				const ci = Math.floor( ( px + ex * t - x0 ) / GRID ), cj = Math.floor( ( pz + ez * t - z0 ) / GRID );
-				if ( ci < 0 || cj < 0 || ci >= nx || cj >= nz ) break;
-				if ( rockAt[ cj * nx + ci ] ) { clear = false; break; }
-
-			}
-			if ( clear ) open += weights[ s ];
-
-		}
-		const shelter = 1 - smoothstep( SHELTER[ 0 ], SHELTER[ 1 ], open / total );
-		out.data[ k ] = build * ( around ? AROUND + ( 1 - AROUND ) * shelter : shelter );
-
-	}
-	// carried out to sea from the coast, past the sand's reach by the blur's: each node the mean of
-	// its neighbours nearer the coast, the nodes taken in the order of their distance
-	const band = build + 2 + BLUR + 1, order: number[] = [];
-	for ( let k = 0; k < nx * nz; k ++ ) if ( d[ k ] > RING && d[ k ] <= band ) order.push( k );
-	order.sort( ( p, q ) => d[ p ] - d[ q ] || p - q );
-	for ( const k of order ) {
-
-		const i = k % nx, j = ( k - i ) / nx;
-		let sum = 0, count = 0;
-		for ( let dj = - 1; dj <= 1; dj ++ ) for ( let di = - 1; di <= 1; di ++ ) {
-
-			const ii = i + di, jj = j + dj, q = jj * nx + ii;
-			if ( ii < 0 || jj < 0 || ii >= nx || jj >= nz || ! set[ q ] || d[ q ] >= d[ k ] ) continue;
-			sum += out.data[ q ]; count ++;
-
-		}
-		if ( count > 0 ) { out.data[ k ] = sum / count; set[ k ] = 1; }
-
-	}
-	// under the rock, as far in as the blur reaches: the most of its neighbours nearer the sea
-	let grown = out.data;
-	for ( let pass = 0; pass <= BLUR; pass ++ ) {
-
-		const v = grown;
-		grown = v.slice();
-		for ( let j = 1; j < nz - 1; j ++ ) for ( let i = 1; i < nx - 1; i ++ ) {
-
-			const k = j * nx + i;
-			if ( rockAt[ k ] && v[ k ] === 0 ) grown[ k ] = Math.max( v[ k - 1 ], v[ k + 1 ], v[ k - nx ], v[ k + nx ] );
-
-		}
-
-	}
-	// blurred, so the sand's line carries no step where a ray's direction passes a headland
-	let a = grown, t = new Float32Array( nx * nz );
-	for ( let pass = 0; pass < BLUR; pass ++ ) {
-
-		for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-			const k = j * nx + i;
-			t[ k ] = ( a[ i > 0 ? k - 1 : k ] + 2 * a[ k ] + a[ i < nx - 1 ? k + 1 : k ] ) / 4;
-
-		}
-		for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
-
-			const k = j * nx + i;
-			a[ k ] = ( t[ j > 0 ? k - nx : k ] + 2 * t[ k ] + t[ j < nz - 1 ? k + nx : k ] ) / 4;
-
-		}
-
-	}
-	out.data = a;
-	return out;
-
-}
-
-// ------------------------------------------------------------------ the waterline
+export const SAND_SHARE = SHAPE.sand;
 
 // The longest closed line of the distance's zero contour over the box, as points ( x, z, x, z, .. ):
 // marching squares on a 1 m grid, each edge's crossing interpolated, a saddle split by its mean.
@@ -310,20 +134,111 @@ function resample( line: number[] ): { x: Float32Array; z: Float32Array } {
 
 }
 
-/** The coast along the waterline of the land's distance `dist` within `box`, from the rock's signed
- * distance `rockDist` (the sand's build at a waterline point is the rock's distance there). */
-export function beachCoast( dist: Distance, box: CoastBox, rockDist: Field2D ): BeachCoast {
+/** The coast along the waterline of the land's distance `dist` within `box`: `R` the island's
+ * equivalent radius (m), `swell` the unit vector toward where the swell comes from, `fraction` the
+ * waterline's share that the beach's stretch takes in a bay, `around` a beach all the way round,
+ * `bare` no beach where the island has no bay, `tail` the end of the island's sand tail where it
+ * has one. */
+export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean, tail?: readonly [ number, number ] ): BeachCoast {
 
-	const { x, z } = resample( waterline( dist, box ) ), n = x.length;
-	const coast: BeachCoast = { x, z, build: new Float32Array( n ), beach: new Float32Array( n ), cliff: new Float32Array( n ) };
+	const S = SHAPE, { x, z } = resample( waterline( dist, box ) ), n = x.length;
+	const coast: BeachCoast = { x, z, beach: new Float32Array( n ), cliff: new Float32Array( n ), dx: - swell[ 0 ], dz: - swell[ 1 ], bay: 0, start: 0, length: n, around };
+	if ( around ) { coast.beach.fill( 1 ); return coast; }
+
+	// the line at the island's scale: passes of [ 1, 2, 1 ] / 4 (each adds half a square metre of
+	// variance at the line's 1 m step)
+	let sx = Float64Array.from( x ), sz = Float64Array.from( z ), tx = new Float64Array( n ), tz = new Float64Array( n );
+	const sigma = S.smooth * R;
+	for ( let pass = Math.round( 2 * sigma * sigma ); pass > 0; pass -- ) {
+
+		for ( let k = 0; k < n; k ++ ) {
+
+			const a = ( k + n - 1 ) % n, b = ( k + 1 ) % n;
+			tx[ k ] = ( sx[ a ] + 2 * sx[ k ] + sx[ b ] ) / 4; tz[ k ] = ( sz[ a ] + 2 * sz[ k ] + sz[ b ] ) / 4;
+
+		}
+		[ sx, tx ] = [ tx, sx ]; [ sz, tz ] = [ tz, sz ];
+
+	}
+	// its outward normals and its curvature times R (a headland's positive, a bay's negative)
+	let area = 0;
+	for ( let k = 0; k < n; k ++ ) { const b = ( k + 1 ) % n; area += sx[ k ] * sz[ b ] - sx[ b ] * sz[ k ]; }
+	const side = area > 0 ? 1 : - 1;
+	const nx = new Float64Array( n ), nz = new Float64Array( n ), concave = new Float64Array( n ), convex = new Float64Array( n );
+	let bx = 0, bz = 0;
 	for ( let k = 0; k < n; k ++ ) {
 
-		const b = rockDist.contains( x[ k ], z[ k ] ) ? Math.max( 0, rockDist.sample( x[ k ], z[ k ] ) ) : 0;
-		coast.build[ k ] = b;
-		coast.beach[ k ] = smoothstep( BEACH_BUILD[ 0 ], BEACH_BUILD[ 1 ], b );
-		// (the cliff ends where the sand reaches the waterline: its wall stands on the waterline,
-		// where the sand would lie behind it)
-		coast.cliff[ k ] = 1 - smoothstep( 0, SAND, coast.beach[ k ] );
+		const a = ( k + n - 1 ) % n, b = ( k + 1 ) % n;
+		const ax = sx[ k ] - sx[ a ], az = sz[ k ] - sz[ a ], cx = sx[ b ] - sx[ k ], cz = sz[ b ] - sz[ k ];
+		const ex = sx[ b ] - sx[ a ], ez = sz[ b ] - sz[ a ], el = Math.sqrt( ex * ex + ez * ez ) || 1;
+		nx[ k ] = side * ez / el; nz[ k ] = - side * ex / el;
+		const la = Math.sqrt( ax * ax + az * az ), lc = Math.sqrt( cx * cx + cz * cz );
+		const kR = la * lc * el > 1e-12 ? side * 2 * ( ax * cz - az * cx ) / ( la * lc * el ) * R : 0;
+		concave[ k ] = smoothstep( S.concave[ 0 ], S.concave[ 1 ], - kR );
+		convex[ k ] = smoothstep( S.convex[ 0 ], S.convex[ 1 ], kR );
+		bx += concave[ k ] * nx[ k ]; bz += concave[ k ] * nz[ k ];
+
+	}
+	// the beach's direction: the bay's mouth (the mean of the concave coast's normals) or the lee
+	// (where the two cancel, the bay's mouth)
+	const bl = Math.sqrt( bx * bx + bz * bz );
+	coast.bay = smoothstep( S.bay[ 0 ], S.bay[ 1 ], bl / n );
+	if ( bl > 1e-9 ) {
+
+		const mx = - swell[ 0 ] * ( 1 - coast.bay ) + bx / bl * coast.bay * 1.5, mz = - swell[ 1 ] * ( 1 - coast.bay ) + bz / bl * coast.bay * 1.5;
+		const ml = Math.sqrt( mx * mx + mz * mz );
+		if ( ml > 1e-6 ) { coast.dx = mx / ml; coast.dz = mz / ml; } else { coast.dx = bx / bl; coast.dz = bz / bl; }
+
+	}
+	// no beach: the whole coast is sea cliff
+	if ( bare && coast.bay < S.bayed ) {
+
+		coast.cliff.fill( 1 );
+		coast.length = 0;
+		return coast;
+
+	}
+	// the stretch of the beach's length that best faces it
+	const score = new Float64Array( n );
+	for ( let k = 0; k < n; k ++ ) score[ k ] = nx[ k ] * coast.dx + nz[ k ] * coast.dz + S.bayScore * coast.bay * concave[ k ] - S.headScore * convex[ k ];
+	const share = fraction * ( S.lee + ( 1 - S.lee ) * coast.bay );
+	const length = Math.min( n - 2, Math.max( 4, Math.round( share * n ) ) );
+	let sum = 0;
+	for ( let k = 0; k < length; k ++ ) sum += score[ k ];
+	let most = sum, start = 0;
+	for ( let k = 1; k < n; k ++ ) {
+
+		sum += score[ ( k + length - 1 ) % n ] - score[ k - 1 ];
+		if ( sum > most ) { most = sum; start = k; }
+
+	}
+	// a tail's sand lies round its end: the stretch's middle is the waterline's point nearest it
+	if ( tail ) {
+
+		let near = 0, least = Infinity;
+		for ( let k = 0; k < n; k ++ ) {
+
+			const ex = x[ k ] - tail[ 0 ], ez = z[ k ] - tail[ 1 ], e = ex * ex + ez * ez;
+			if ( e < least ) { least = e; near = k; }
+
+		}
+		start = ( near - Math.floor( length / 2 ) + n ) % n;
+
+	}
+	coast.start = start; coast.length = length;
+	// the shares: the beach tapers in from its ends, and the rest of the coast is sea cliff
+	const taper = Math.max( S.taperLeast, S.taper * length );
+	for ( let k = 0; k < n; k ++ ) {
+
+		const along = ( k - start + n ) % n;
+		if ( along < length ) {
+
+			coast.beach[ k ] = smoothstep( 0, taper, Math.min( along, length - 1 - along ) );
+			// (the cliff ends where the sand reaches the waterline: its wall stands on the
+			// waterline, where the sand would lie behind it)
+			coast.cliff[ k ] = 1 - smoothstep( 0, S.sand, coast.beach[ k ] );
+
+		} else coast.cliff[ k ] = 1;
 
 	}
 	return coast;
