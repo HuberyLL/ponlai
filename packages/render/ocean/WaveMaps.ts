@@ -111,6 +111,12 @@ const FAR = WAVE_EXTENTS.length - 1;
 const FAR_TEXEL = WAVE_EXTENTS[ FAR ] / RES;
 // Above this height over the sea level no water reaches (m): the lookups return a level sea there.
 const WAVE_REACH = 2.5;
+// The wave maps' trough over dry land (m): `depth` under the sea once the ground has risen `rise`
+// over it, so that nothing above it counts as under the water. Only a texel whose neighbours are dry
+// too takes it: a texel lowered beside the water pulled the filtered level down over the water up
+// to a texel out (2 m on the far map), and a strip of shallows along every beach was lit as dry
+// ground, a pale band under the water with a hard edge.
+const DRY_TROUGH = { depth: 10, rise: 0.4 };
 
 // whether a point (in a map's texels) is at least half a texel inside it
 const inside = ( st: V2 ) => st.x.greaterThan( 0.5 ).and( st.y.greaterThan( 0.5 ) ).and( st.x.lessThan( RES - 0.5 ) ).and( st.y.lessThan( RES - 0.5 ) );
@@ -346,6 +352,17 @@ export class WaveMaps {
 			// the world xz at this texel's centre (screen row 0 is texture row 0)
 			const xz = screenCoordinate.xy.mul( texel ).add( origin ).toVar();
 			const { weights, seaDepth } = waveDamping( inputs, xz );
+			// the deepest water within a texel of this one: the lookups interpolate between texels, so a
+			// texel lowered as dry land while a neighbour is water would pull the level under the water
+			// between them, and the shallows there were lit as dry ground (DRY_TROUGH)
+			const fieldUV = ( p: V2 ) => p.sub( inputs.shared.shoreXform.xy ).mul( inputs.shared.shoreXform.zw );
+			let wettest: F = seaDepth;
+			for ( const [ i, j ] of [ [ - 1, - 1 ], [ 0, - 1 ], [ 1, - 1 ], [ - 1, 0 ], [ 1, 0 ], [ - 1, 1 ], [ 0, 1 ], [ 1, 1 ] ] ) {
+
+				const floor = texture( inputs.seabedHeight, fieldUV( xz.add( vec2( i * texel, j * texel ) ) ) ).level( float( 0 ) ).r;
+				wettest = max( wettest, inputs.shared.waterLevel.sub( floor ) );
+
+			}
 			const w = [ weights.x, weights.y, weights.z ];
 			const at = ( field: THREE.Texture, c: number, lvl: number ) => texture( field, xz.div( fft.sizes[ c ] ) ).depth( int( c ) ).level( float( lvl ) );
 			// the cascades read no finer than the bake's texel (and at least two levels down)
@@ -366,9 +383,9 @@ export class WaveMaps {
 
 				}
 				const shore = inputs.shoreWaves.surfaceAt( xz, shared.time ).toVar();
-				// waves only over water: none over dry land (a deep trough there, so nothing above it
-				// counts as under the water)
-				const height = h.add( shore.x ).mul( smoothstep( 0, 1, seaDepth ) ).sub( smoothstep( 0, - 0.4, seaDepth ).mul( 10 ) );
+				// waves only over water: none over dry land, and a deep trough where the land round the
+				// texel is dry too, so nothing above it counts as under the water
+				const height = h.add( shore.x ).mul( smoothstep( 0, 1, seaDepth ) ).sub( smoothstep( 0, - DRY_TROUGH.rise, wettest ).mul( DRY_TROUGH.depth ) );
 				return vec4( height, slope.add( shore.yz ), mean.mul( smoothstep( 0, 3, seaDepth ) ) );
 
 			} )();
