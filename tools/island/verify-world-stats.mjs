@@ -87,10 +87,10 @@ const COAST_STEP = 0.25;
 // scars and the stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts,
 // Cliff.ts cliffEvents); an even scatter round the coast, which these replaced, read as stones
 // sprinkled round the whole coast.
-const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
+const CLASS = [ 'fallen blocks', 'near patches' ];
 // the seeds whose lands the density is counted on
 const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
-const TODAY = [ 41.6, 48.7, 39.5, 3.2 ];
+const TODAY = [ 41.6, 48.7 ];
 
 // Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
@@ -465,7 +465,7 @@ function checkStones( island, shares ) {
 		}
 
 	} );
-	const n = [ 0, 0, 0, 0 ];
+	const n = CLASS.map( () => 0 );
 	for ( let i = 0; i < cells.length; i += 3 ) n[ cells[ i ] ] ++;
 	const coast = shares.reduce( ( a, s ) => a + s.coast, 0 );
 	judge( ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
@@ -495,7 +495,7 @@ function checkScars( island, shares ) {
 // coast, against today's.
 function checkDensity( islands ) {
 
-	const total = [ 0, 0, 0, 0 ], sizes = SIZES.map( () => 0 );
+	const total = CLASS.map( () => 0 ), sizes = SIZES.map( () => 0 );
 	let coast = 0, scarred = 0, nearScar = 0, nearOther = 0;
 	for ( const shares of islands ) for ( const s of shares ) {
 

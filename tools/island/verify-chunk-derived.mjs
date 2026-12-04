@@ -14,7 +14,7 @@
 //   --force        runs even when these inputs passed before
 //
 // Every chunk of the land is built on a pool of worker threads (Chunks.ts `buildChunk`), and
-// its meshes are merged as one island, one stones mesh and one floor (the tiles, lattice order of
+// its meshes are merged as one island, one stones mesh, one reef mesh and one floor (the tiles, lattice order of
 // the keys) for the builders the page runs today; the builders (three's WebGPU build, SunShadow,
 // RefractedSun, IslandGround) load through Vite's SSR loader on the main thread. The chunks take
 // their caster columns and ground grid from the island as meshed, before it is simplified (Chunks.ts,
@@ -27,7 +27,7 @@
 //             inside the folded one, and every folded column inside the walk's columns of its 3 x 3
 //             cells (within one cell); prints how many differ and by how much.
 //   subsets   RefractedSun's triangle subsets at the sea level: today's cut of the merged island,
-//             stones and floor against the chunks' `refracted` subsets, offset and joined in the
+//             stones, reef and floor against the chunks' `refracted` subsets, offset and joined in the
 //             merge's order: the same triangles, exactly. And `setCasters( root, subsets )` on the
 //             chunks' own meshes draws each chunk's subset as given.
 //   ground    IslandGround: `build` over the merged island mesh against `fromGrids` of the chunks'
@@ -80,7 +80,8 @@ if ( ! isMainThread ) {
 		const c = buildChunk( job.window, land, job.ci, job.cj );
 		const reply = {
 			key: c.key, island: c.island && { positions: c.island.positions, indices: c.island.indices },
-			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices }, floor: c.floor && c.floor.height,
+			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices },
+			reef: { positions: c.reef.positions, indices: c.reef.indices }, floor: c.floor && c.floor.height,
 			casters: c.casters, casterColumns: c.casterColumns, refracted: c.refracted, ground: c.ground, ms: c.timings.total,
 			// the island as meshed (positions do not depend on the contact shade)
 			full: c.island && chunkIsland( job.window, job.ci, job.cj, 1, { contactOcclusion: false, simplify: false } ).positions,
@@ -226,6 +227,7 @@ async function main() {
 	const island = merge( islands.map( ( c ) => c.island ) );
 	const full = merge( islands.map( ( c ) => ( { positions: c.full, indices: new Uint32Array( 0 ) } ) ) );
 	const stones = merge( chunks.map( ( c ) => c.stones ) );
+	const reef = merge( chunks.map( ( c ) => c.reef ) );
 	const floor = merge( floors.map( ( c ) => {
 
 		const [ ci, cj ] = parseChunkKey( c.key );
@@ -302,7 +304,7 @@ async function main() {
 
 		const renderer = { coordinateSystem: THREE.WebGPUCoordinateSystem };
 		const shared = { waterLevel: { value: SEA_LEVEL }, sunDir: { value: new THREE.Vector3( 0, 1, 0 ) } };
-		const parts = { island: [ island, islands, 'island' ], stones: [ stones, chunks, 'stones' ], floor: [ floor, floors, 'floor' ] };
+		const parts = { island: [ island, islands, 'island' ], stones: [ stones, chunks, 'stones' ], reef: [ reef, chunks, 'reef' ], floor: [ floor, floors, 'floor' ] };
 		// today's cut of the merged meshes
 		const root = new THREE.Group(), sources = {};
 		for ( const [ name, [ mesh ] ] of Object.entries( parts ) ) {

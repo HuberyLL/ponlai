@@ -37,11 +37,11 @@
 // the island failed a playability check:
 // - tiles.png (and <size>-<seed>.png per island), the surfaces: each pixel coloured by `surfaceOf`
 //   (turf green, bank olive, rock face grey-brown, dry sand pale, wet sand darker; under the sea
-//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, the sand
-//   among a group of stones that blue browned), shaded by a light from the upper left (the slope doubled on land), contours on
+//   bare sand a pale sandy blue darkening with depth to 50 m, rock that blue greyed, a reef
+//   body (Reef.ts) a dark olive brown under the water over its top, its edge darker), shaded by a light from the upper left (the slope doubled on land), contours on
 //   land at 0.25 m and every 0.5 m from it (thin, dark) and under the sea at 1, 2, 5, 10, 20, 30
 //   and 40 m of depth (white; 5, 10 and 20 m stronger), the waterline as a dark line. A legend
-//   along the foot: the eight surfaces' swatches, numbered 1 to 8 in `SURFACES`' order, and a
+//   along the foot: the surfaces' swatches, numbered in `SURFACES`' order, then the reef's, and a
 //   scale bar of 50 m (--land 20 m).
 // - relief.png, the ground's shape alone: a grey hillshade of the height (light from the upper
 //   left, vertical exaggeration 3 on land and under the sea), the sea tinted blue, the waterline
@@ -50,7 +50,7 @@
 //   waterline (3 px) the coast's shares mixed (beach yellow, cliff red, the rest, the bank,
 //   purple); a black arrow from the land's centre along the beach's direction and a blue one along
 //   the swell; under the sea the shallows' edge (the depth the floor is seen to) as a dark blue
-//   line, the stones' groups grey and seagrass meadows green.
+//   line, seagrass meadows green and the reef's bodies brown.
 //
 // The profiles (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre finds its
 // last coast crossing; the profile runs from that coast point along the coast's normal, following
@@ -64,7 +64,7 @@
 // (Dean's, depth 0.1 x^(2/3)) for comparison; the blue line is the sea's level. The axes' numbers
 // are metres.
 //
-// Measures, three lines per island on stdout and in index.json:
+// Measures, four lines per island on stdout and in index.json:
 // - the island: the recipe, the candidate kept and how many were drawn, whether it passed, and the
 //   checks' measures (Playability.ts: the largest plateau stretch's share of the land, the most the
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
@@ -86,7 +86,13 @@
 // - the floor, over the size's frame: the share of the sea within 60 m of the coast in depth bands
 //   (under 5 m, 5 to 20 m, over 20 m), the distance out from the coast at which the floor first
 //   passes 10 m and 20 m of depth (10th, 50th and 90th percentile over the coast), and the world's
-//   chunks (SeabedTile.ts `floorCells` on the far grid, built as WorldLand.ts builds it).
+//   chunks (SeabedTile.ts `floorCells` on the far grid, built as WorldLand.ts builds it);
+// - the reef, over the size's frame on a 0.5 m grid: the share of the shallows (the floor above 10 m
+//   of depth, inside the shallows' edge) its bodies take, over all of it, off the rock and off the
+//   beach (the beach's share blurred wide under and over a half) and where the coast faces the
+//   swell; the bodies' count (connected over the grid's four neighbours), the 50th and 90th
+//   percentile and the largest of their widths (the diameter of a disc of a body's area) and the
+//   mean depth of their tops.
 // After the islands, per size on stdout and in stats.json: the flat share's mean, least and most,
 // the mean beach share, the islands with more than one beach stretch, the worst waterline and the
 // worst crease per zone; the share of seeds whose island passes every check, the share whose first
@@ -117,6 +123,7 @@ import { ROOT } from '../kit/root.mjs';
 import { LAND_RADIUS, WORLD_SIZES, isWorldSize } from '../../packages/island/world/IslandShape.ts';
 import { candidate, candidateSeed, generateIsland, CHECKS } from '../../packages/island/world/Playability.ts';
 import { buildTerrain, drawTerrain, surfaceOf, SURFACES, TERRAIN_HALF, terrainAt, terrainSample } from '../../packages/island/world/Terrain.ts';
+import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
 
@@ -185,11 +192,13 @@ function island( seed, size ) {
 	const made = opts.raw ? { seed, size, candidate: 0, tries: 1, ...candidate( candidateSeed( seed, 0 ), size ) } : generateIsland( seed, size );
 	const ms = performance.now() - t0;
 	const grids = opts.around ? buildTerrain( made.shape, drawTerrain( candidateSeed( seed, made.candidate ), made.shape, true ), made.dist ) : made.terrain;
-	const dist = made.dist, s = terrainSample();
+	const dist = made.dist, s = terrainSample(), r = reefSample();
 	const sample = ( x, z ) => terrainAt( grids, dist( x, z ), x, z, s );
+	// (the reef there, from the terrain's sample there: it overwrites the shared sample)
+	const reef = ( x, z ) => { const d = dist( x, z ); return reefAt( grids, terrainAt( grids, d, x, z, s ), d, x, z, r ); };
 	return {
 		seed, size, candidate: made.candidate, tries: made.tries, checks: made.checks, land: made.land, shape: made.shape,
-		draw: grids.draw, grids, dist, sample, at: ( x, z ) => sample( x, z ).height, ms,
+		draw: grids.draw, grids, dist, sample, reef, at: ( x, z ) => sample( x, z ).height, ms,
 	};
 
 }
@@ -273,6 +282,54 @@ function floorMeasures( t, half ) {
 	const s = terrainSample(), far = buildFarGrid( ( x, z ) => terrainAt( t.grids, dist( x, z ), x, z, s ).height );
 	return `sea within 60 m: under 5 m ${ ( 100 * shallow / near ).toFixed( 0 ) }%, 5-20 m ${ ( 100 * mid / near ).toFixed( 0 ) }%, over 20 m ${ ( 100 * ( near - shallow - mid ) / near ).toFixed( 0 ) }%; `
 		+ `out to 10 m deep ${ tri( reach10 ) } m, to 20 m ${ tri( reach20 ) } m (10th/50th/90th); chunks ${ floorCells( t.land, far ).length }`;
+
+}
+
+// The reef's measures over the frame, on a 0.5 m grid: the share of the shallows (the sea floor
+// above 10 m of depth, inside the shallows' edge) that reef bodies take, over all of it, off the
+// rock and off the beach (the beach's share blurred wide under and over a half) and where the coast
+// faces the swell; and the bodies (connected over the grid's four neighbours): their count, the
+// 50th and 90th percentile and the largest of their widths (the diameter of a disc of the body's
+// area, m), and the mean depth of their tops.
+function reefMeasures( t, half ) {
+
+	const G = 0.5, n = Math.round( 2 * half / G ), on = new Uint8Array( n * n );
+	const count = { all: [ 0, 0 ], rock: [ 0, 0 ], beach: [ 0, 0 ], swell: [ 0, 0 ] };
+	let topSum = 0;
+	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+
+		const x = - half + ( i + 0.5 ) * G, z = - half + ( j + 0.5 ) * G;
+		if ( t.dist( x, z ) <= 0 ) continue;
+		const s = t.sample( x, z ), wide = s.wide, shallows = - s.height < 10 && s.edge < 0;
+		const r = t.reef( x, z ), body = r.inside > 0;
+		if ( body ) { on[ j * n + i ] = 1; topSum += - r.top; }
+		if ( ! shallows ) continue;
+		for ( const key of [ 'all', wide < 0.5 ? 'rock' : 'beach', ...( r.facing > 0.5 ? [ 'swell' ] : [] ) ] ) { count[ key ][ 0 ] ++; if ( body ) count[ key ][ 1 ] ++; }
+
+	}
+	// the bodies: flood fills over the grid
+	const widths = [], stack = [];
+	let cells = 0;
+	for ( let k0 = 0; k0 < n * n; k0 ++ ) {
+
+		if ( on[ k0 ] !== 1 ) continue;
+		let area = 0;
+		on[ k0 ] = 2; stack.push( k0 );
+		while ( stack.length ) {
+
+			const k = stack.pop(), i = k % n;
+			area ++;
+			for ( const q of [ i > 0 ? k - 1 : - 1, i < n - 1 ? k + 1 : - 1, k - n, k + n ] ) if ( q >= 0 && q < n * n && on[ q ] === 1 ) { on[ q ] = 2; stack.push( q ); }
+
+		}
+		cells += area;
+		widths.push( 2 * Math.sqrt( area * G * G / Math.PI ) );
+
+	}
+	widths.sort( ( a, b ) => a - b );
+	const pct = ( k ) => count[ k ][ 0 ] ? `${ ( 100 * count[ k ][ 1 ] / count[ k ][ 0 ] ).toFixed( 0 ) }%` : 'none';
+	return `reef in the shallows ${ pct( 'all' ) } (off the rock ${ pct( 'rock' ) }, off the beach ${ pct( 'beach' ) }, facing the swell ${ pct( 'swell' ) }); `
+		+ `${ widths.length } bodies, width 50th/90th/largest ${ [ pctOf( widths, 0.5 ), pctOf( widths, 0.9 ), widths[ widths.length - 1 ] ?? NaN ].map( ( v ) => v.toFixed( 0 ) ).join( '/' ) } m, tops ${ cells ? ( topSum / cells ).toFixed( 1 ) : '-' } m deep on average`;
 
 }
 
@@ -432,16 +489,18 @@ function label( data, px, text, colour ) {
 // ------------------------------------------------------------------ the sheets
 
 // the land's surfaces' colours; under the sea a pale, sandy shallow tone darkening with depth, so
-// the shallows read, greyed over rock and browned over the sand among a group of stones
+// the shallows read, greyed over rock
 const SURFACE_COLOUR = { turf: [ 112, 168, 84 ], bank: [ 150, 150, 88 ], rockFace: [ 128, 118, 108 ], drySand: [ 232, 214, 160 ], wetSand: [ 196, 176, 128 ] };
 const shoalColour = ( depth ) => mix( [ 170, 224, 214 ], [ 12, 35, 85 ], Math.sqrt( Math.min( 1, Math.max( 0, depth ) / 50 ) ) );
 function surfaceColour( surface, depth ) {
 
 	if ( SURFACE_COLOUR[ surface ] ) return SURFACE_COLOUR[ surface ];
 	const sea = shoalColour( depth );
-	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : surface === 'stoneGround' ? mix( sea, [ 110, 96, 72 ], 0.45 ) : sea;
+	return surface === 'seaRock' ? mix( sea, [ 50, 58, 60 ], 0.65 ) : sea;
 
 }
+// a reef body's top: a dark olive brown under the water over it
+const reefColour = ( depth ) => mix( [ 62, 54, 32 ], shoalColour( depth ), Math.min( 0.7, 0.12 + 0.07 * Math.max( 0, depth ) ) );
 const SEA_CONTOURS = [ 1, 2, 5, 10, 20, 30, 40 ];
 const seaContourOf = ( depth ) => { let k = 0; while ( k < SEA_CONTOURS.length && depth >= SEA_CONTOURS[ k ] ) k ++; return k; };
 // the --land frame's margin round the land (m): the shore and the shallows
@@ -464,13 +523,15 @@ function terrainFields( t, { cx, cz, half }, px ) {
 
 	const m = half * 2 / px, n = px * px, x0 = cx - half, z0 = cz - half;
 	const f = { px, m, x0, z0, surface: new Uint8Array( n ) };
-	for ( const key of [ 'd', 'h', 'sandTop', 'meadow', 'plateau', 'beach', 'cliff', 'edge', 'rocks', 'gx', 'gz', 'slope' ] ) f[ key ] = new Float32Array( n );
+	for ( const key of [ 'd', 'h', 'sandTop', 'meadow', 'plateau', 'beach', 'cliff', 'edge', 'reef', 'reefTop', 'gx', 'gz', 'slope' ] ) f[ key ] = new Float32Array( n );
 	for ( let y = 0; y < px; y ++ ) for ( let x = 0; x < px; x ++ ) {
 
 		const k = y * px + x, wx = x0 + ( x + 0.5 ) * m, wz = z0 + ( y + 0.5 ) * m;
 		const d = t.dist( wx, wz ), s = terrainAt( t.grids, d, wx, wz, terrainFields.s );
 		f.d[ k ] = d; f.h[ k ] = s.height; f.sandTop[ k ] = s.sandTop; f.meadow[ k ] = s.meadow; f.plateau[ k ] = s.plateau;
-		f.beach[ k ] = s.beach; f.cliff[ k ] = s.cliff; f.edge[ k ] = s.edge; f.rocks[ k ] = s.rocks;
+		f.beach[ k ] = s.beach; f.cliff[ k ] = s.cliff; f.edge[ k ] = s.edge;
+		const r = reefAt( t.grids, s, d, wx, wz, terrainFields.r );
+		f.reef[ k ] = r.inside; f.reefTop[ k ] = r.top;
 
 	}
 	const h = f.h, q = terrainSample();
@@ -491,7 +552,7 @@ function terrainFields( t, { cx, cz, half }, px ) {
 			}
 
 		}
-		q.height = h[ k ]; q.sandTop = f.sandTop[ k ]; q.rocks = f.rocks[ k ]; q.plateau = f.plateau[ k ];
+		q.height = h[ k ]; q.sandTop = f.sandTop[ k ]; q.plateau = f.plateau[ k ];
 		f.surface[ k ] = SURFACES.indexOf( surfaceOf( q, f.slope[ k ] ) );
 
 	}
@@ -499,6 +560,7 @@ function terrainFields( t, { cx, cz, half }, px ) {
 
 }
 terrainFields.s = terrainSample();
+terrainFields.r = reefSample();
 
 // the pixel's right and down neighbours (itself at the tile's edge)
 const neighbours = ( px, k ) => [ k % px + 1 < px ? k + 1 : k, k + px < px * px ? k + px : k ];
@@ -507,7 +569,7 @@ const crosses = ( a, k, r, dn, v = 0 ) => ( a[ k ] <= v ) !== ( a[ r ] <= v ) ||
 // Sheet 1: the surfaces, hillshaded, with contours and the waterline.
 function drawSurfaces( t, f ) {
 
-	const { px, m, d, h, gx, gz, surface } = f;
+	const { px, m, d, h, gx, gz, surface, reef, reefTop } = f;
 	const data = new Uint8Array( px * px * 3 );
 	// (off the plateau's level, whose swell would draw its own 2 m contour all over the flat)
 	const band = ( v ) => Math.floor( ( v + 0.25 ) / 0.5 );
@@ -517,7 +579,12 @@ function drawSurfaces( t, f ) {
 		let c = surfaceColour( SURFACES[ surface[ k ] ], - h[ k ] );
 		const shade = Math.max( 0.45, Math.min( 1.35, 1 + ( land ? 2 : 1 ) * ( gx[ k ] + gz[ k ] ) * 0.5 ) );
 		c = c.map( ( v ) => Math.min( 255, v * shade ) );
-		if ( land ) {
+		if ( ! land && reef[ k ] > 0 ) {
+
+			// a reef body: its top by its depth, its edge dark (the side's shade)
+			c = mix( reefColour( - reefTop[ k ] ), [ 16, 40, 66 ], 0.55 * ( 1 - Math.min( 1, reef[ k ] / 0.6 ) ) );
+
+		} else if ( land ) {
 
 			if ( ( d[ r ] <= 0 && band( h[ k ] ) !== band( h[ r ] ) ) || ( d[ dn ] <= 0 && band( h[ k ] ) !== band( h[ dn ] ) ) ) c = mix( c, [ 20, 30, 20 ], 0.45 );
 
@@ -537,7 +604,7 @@ function drawSurfaces( t, f ) {
 
 	}
 	islandLabel( data, t );
-	footLegend( data, px, m, SURFACES.map( ( name ) => surfaceColour( name, 2 ) ) );
+	footLegend( data, px, m, [ ...SURFACES.map( ( name ) => surfaceColour( name, 2 ) ), reefColour( 2 ) ] );
 	return { width: px, height: px, data };
 
 }
@@ -564,10 +631,10 @@ function drawRelief( t, f ) {
 }
 
 // Sheet 3: the coast's shares along the waterline, the beach's and the swell's directions, and under
-// the sea the shallows' edge, the stones' groups and the meadows.
+// the sea the shallows' edge, the meadows and the reef's bodies.
 function drawCoast( t, f, centre ) {
 
-	const { px, m, d, beach, cliff, edge, rocks, meadow } = f;
+	const { px, m, d, beach, cliff, edge, meadow, reef } = f;
 	const data = new Uint8Array( px * px * 3 );
 	for ( let k = 0; k < px * px; k ++ ) {
 
@@ -576,8 +643,8 @@ function drawCoast( t, f, centre ) {
 		if ( d[ k ] > 0 ) {
 
 			c = [ 255, 255, 255 ];
-			if ( rocks[ k ] > 0.5 ) c = mix( c, [ 120, 120, 120 ], 0.6 );
 			if ( meadow[ k ] > 0.5 ) c = mix( c, [ 60, 160, 80 ], 0.6 );
+			if ( reef[ k ] > 0 ) c = [ 122, 70, 40 ];
 			if ( ( d[ r ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ r ] < 0 ) ) || ( d[ dn ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ dn ] < 0 ) ) ) c = [ 20, 40, 150 ];
 
 		} else if ( d[ k ] > - 3 * m ) c = kindColour( cliff[ k ], beach[ k ], Math.max( 0, 1 - beach[ k ] - cliff[ k ] ) );
@@ -843,10 +910,10 @@ function run() {
 
 		}
 		const rule = t.grids.rule, c = t.checks;
-		const sea = floorMeasures( t, FRAME[ size ] * opts.frame );
+		const sea = floorMeasures( t, FRAME[ size ] * opts.frame ), reef = reefMeasures( t, FRAME[ size ] * opts.frame );
 		const entry = {
 			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
-			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
+			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea, reef,
 		};
 		entry.kind = kindOf( entry );
 		index.push( entry );
@@ -859,6 +926,7 @@ function run() {
 			+ `crease 99.9th/max land ${ fx( k.land.p999 ) }/${ fx( k.land.max ) } shore ${ fx( k.shore.p999 ) }/${ fx( k.shore.max ) } sea ${ fx( k.sea.p999 ) }/${ fx( k.sea.max ) }; `
 			+ `surfaces m2 ${ Object.entries( r.surfaces ).map( ( [ name, v ] ) => `${ name } ${ v.toFixed( 0 ) }` ).join( ', ' ) }` );
 		console.log( `${ size } ${ seed } floor: ${ sea }` );
+		console.log( `${ size } ${ seed } reef: ${ reef }` );
 
 	}
 	if ( ! opts.stats ) for ( const [ name, list ] of Object.entries( sheets ) ) writeFileSync( path.join( out, `${ name }.png` ), encodePng( tiled( list, opts.cols ) ) );

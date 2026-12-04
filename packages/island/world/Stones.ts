@@ -13,16 +13,12 @@
 //   B  near patches (7 m cells, 1.6 - 6.5 m out, none within 5.2 m of a higher-priority one):
 //      debris patches on the shelf, a large main fragment, a few medium ones and gravel, up to three
 //      times as likely off a fall;
-//      (A and B lie off the sea cliffs alone, by the cliff's share of the coast, WorldShapes.ts
-//      `cliffAt`: a beach has no wall to shed them)
-//   C  the shallows' groups (12 m cells, from 7 m out): a main stone, a few medium ones and gravel,
-//      where the terrain has a group of stones (Terrain.ts `rocks`): more off the rock coast, none
-//      in a beach's surf, none below the shallows;
-//   D  single stones (9 m cells, from 7 m out, none within 1.4 major axes of a group of C): single
-//      fragments in the same places, fewer.
-// Other stones keep a wider berth of the island than the fallen blocks. A stone is as tall as its
+// Both lie off the sea cliffs alone, by the cliff's share of the coast (WorldShapes.ts `cliffAt`): a
+// beach has no wall to shed them. Farther out the floor carries no stones: what stands on the sand
+// there is the reef (Reef.ts).
+// A patch's stones keep a wider berth of the island than the fallen blocks. A stone is as tall as its
 // size and thickness make it, so one in shallow water stands out of the sea; and the main stone of
-// some of the groups of B and C is a stack (P_STACK), a large block that stands where it broke,
+// some of the patches is a stack (P_STACK), a large block that stands where it broke,
 // tall enough to stand out of the sea where the water is shallow enough for its size (STACK).
 //
 // A cell holds at most one group. Its candidate point and its acceptance draw from the cell's own
@@ -59,17 +55,16 @@
 // near the coast, within a fifth of those counts.
 
 import { noise3, hash3i, mulberry32, smoothstep, type Rng, type Bounds } from '../../render/data.ts';
-import { cliffAt, groundAt, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
-import { terrainSample } from './Terrain.ts';
+import { cliffAt, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 import type { SDF, Rock } from './types.ts';
 import { cliffEvents, JOINTS } from './Cliff.ts';
 
 // ------------------------------------------------------------------ classes
 
-const A = 0, B = 1, C = 2, D = 3;
+const A = 0, B = 1;
 
-// A patch's major half axis (m) from a uniform draw u: near patches 2.5 - 5.3, outer 3.0 - 5.8.
-const majorAxis = ( outer: boolean, u: number ) => ( outer ? 3.0 : 2.5 ) + u * 2.8;
+// A patch's major half axis (m) from a uniform draw u: 2.5 - 5.3.
+const majorAxis = ( u: number ) => 2.5 + u * 2.8;
 
 interface StoneClass {
 	// the cell's side (m) and the share of it the candidate point may take, about its centre
@@ -85,11 +80,9 @@ interface StoneClass {
 const CLASSES: StoneClass[] = [
 	{ cell: 6, jitter: 1, reach: 3.5 },
 	{ cell: 7, jitter: 0.7, reach: 4.5 },
-	{ cell: 12, jitter: 1, reach: 6 },
-	{ cell: 9, jitter: 1, reach: 0 },
 ];
 
-/** Each class's cell side and reach (m), fallen blocks to isolated stones, for the checks. */
+/** Each class's cell side and reach (m), fallen blocks and near patches, for the checks. */
 export const CELL = CLASSES.map( ( c ) => c.cell ), REACH = CLASSES.map( ( c ) => c.reach );
 
 // A stone's extent is at most EXTENT times its size (`rockExtent`: 0.94 times its longest axis),
@@ -111,8 +104,8 @@ const BLOCK_MAX = 1.7;
  * twice its reach, to the outline of a block tried at the far side: 19.5 m.
  * Shorter: a patch's list behind a patch stone overlapping the stone, at most 5.6 + 13.7 m (its
  * point 1.025 major axes from it, the patch's spots as far again and their probes); a stone's own
- * list, 15.5 (fallen blocks), 12.6 (near patches), 13.7 (outer), 8.1 (isolated: the outer patches'
- * points round it). The chunks place the stones round them with it (Chunks.ts), inside their window.
+ * list, 15.5 (fallen blocks), 12.6 (near patches). The chunks place the stones round them with it
+ * (Chunks.ts), inside their window.
  */
 export const STONES_READ = 2 * 0.98 * EXTENT * BLOCK_MAX + CLASSES[ A ].cell + 2 * CLASSES[ A ].reach + 1.45 * BLOCK_MAX;
 
@@ -122,12 +115,9 @@ export const STONES_READ = 2 * 0.98 * EXTENT * BLOCK_MAX + CLASSES[ A ].cell + 2
 // group (a near patch's scaled by the fall at its coast point). A near patch draws 19 - 24 stones,
 // the running stream's 14 - 19 and what the blocks overlapping it drop: patches beside the toe keep
 // about half, those farther out nearly all.
-const BLOCK_TRIES = 24, K_A = 2, P_NEAR = 0.35, P_OUTER = 0.7, P_ISOLATED = 0.5;
-// the shallows' groups and the single stones keep this far off the coast (m)
-const OFF_COAST = 7;
-// The share of the groups whose main stone is a stack (near patches, the shallows' groups), and
-// the tallest a stack is for its size.
-const P_STACK = [ 0.3, 0.4 ] as const, STACK = 2.3;
+const BLOCK_TRIES = 24, K_A = 2, P_NEAR = 0.35;
+// The share of the patches whose main stone is a stack, and the tallest a stack is for its size.
+const P_STACK = 0.3, STACK = 2.3;
 
 // ------------------------------------------------------------------ stone shapes
 
@@ -431,7 +421,7 @@ function mix32( h: number ): number {
 
 }
 
-// The random stream of a group's try (fallen blocks) or stone (patches, isolated stones), from the
+// The random stream of a group's try (fallen blocks) or stone (patches), from the
 // group and its index there: what one try draws, or how many draws its land tests took, never moves
 // another's.
 const stream = ( g: Group, k: number ): Rng => mulberry32( mix32( hash3i( g.key, k, 7307 ) * 4294967296 | 0 ) );
@@ -447,13 +437,12 @@ const grow = ( b: Bounds, m: number ): Bounds => ( { x0: b.x0 - m, z0: b.z0 - m,
  * seated on the rendered floor `floor` (Bathymetry's `floorAt`) clear of the island's solid. The
  * result depends on the land, floor and island within STONES_READ of the box alone; stones come in
  * class order, then their cells' ( j, i ) order, then their order in their group. `cells`, if
- * given, receives each stone's class (0 fallen block .. 3 isolated stone) and its group's cell
+ * given, receives each stone's class (0 fallen block, 1 near patch) and its group's cell
  * ( ci, cj ), for the checks.
  */
 export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: Bounds = grow( fp.bounds, LAND_REACH + 8 ), cells?: number[] ): Rock[] {
 
 	const dist = ( x: number, z: number ) => fp.dist( x, z );
-	const ground = terrainSample();
 	// the seaward normal of the footprint's distance field
 	const normal = ( x: number, z: number ): [ number, number ] => {
 
@@ -688,8 +677,8 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 	// one-sided child patches. Each stone tries spots from its own stream until one leaves it room.
 	const patch = ( g: Group, list: Rock[] ) => {
 
-		const outer = g.cls === C, mediums = outer ? 3 : 5;
-		const stack = hash3i( g.key, 53, 211 ) < P_STACK[ outer ? 1 : 0 ];
+		const mediums = 5;
+		const stack = hash3i( g.key, 53, 211 ) < P_STACK;
 		const c = Math.cos( g.rot ), s = Math.sin( g.rot );
 		const side = hash3i( g.key, 331, 7 ) < 0.5 ? - 1 : 1;
 		const child = [
@@ -722,7 +711,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 				let size: number, thickness: number, top: number | undefined, standing = false;
 				if ( k === 0 ) {
 
-					size = ( outer ? 1.10 : 1.35 ) + rng() * 1.0;
+					size = 1.35 + rng() * 1.0;
 					const mix = rng(), variation = rng();
 					// a group's main stone is a block or a slab in equal shares, or a stack: a large
 					// block that stands where it broke, tall enough to stand out of the sea where
@@ -761,16 +750,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 
-	// Isolated fragments are sparse in the shallows, leaving broad sand corridors between the
-	// denser cliff debris and the few offshore patches.
-	const isolated = ( g: Group, list: Rock[] ) => {
-
-		const rng = stream( g, 0 );
-		place( g, list, stoneSeed( g, 0 ), g.x, g.z, 0.25 + rng() * 0.75, 0.30 + rng() * 0.45, rng() * Math.PI, rng );
-
-	};
-
-	const fill = [ fallenBlocks, patch, patch, isolated ];
+	const fill = [ fallenBlocks, patch ];
 	const ownList = ( g: Group ): Rock[] => {
 
 		if ( ! g.stones ) {
@@ -786,8 +766,8 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 	// ---- candidates
 
 	// A cell's candidate: its point and whether its own draws and the land there accept it, before
-	// any test against other candidates. Patches draw their form at once (the isolated stones read
-	// the outer patches' axes). A fallen-block cell is tried all over, so it takes a group wherever
+	// any test against other candidates. Patches draw their form at once. A fallen-block cell is
+	// tried all over, so it takes a group wherever
 	// any of it may lie within 3 m of the coast (the land's distance changes by at most a metre a
 	// metre).
 	const candidates = new Map<string, Group | null>();
@@ -811,32 +791,24 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 			x = ( ci + 0.5 + ( rng() - 0.5 ) * jitter ) * cell;
 			z = ( cj + 0.5 + ( rng() - 0.5 ) * jitter ) * cell;
 			const u = rng(), d = dist( x, z );
-			if ( cls === B ) {
-
-				// (debris patches lie off a cliff, mostly off the wall's falls: cliffEvents at the
-				// coast point inside the patch's point; a beach sheds none)
-				const [ nx, nz ] = normal( x, z );
-				ok = d >= 1.6 && d < 6.5 && u < P_NEAR * cliffAt( fp, x, z ) * ( 1 + 2 * cliffEvents( x - nx * d, z - nz * d ) );
-
-			}
-			// (the shallows' groups and the single stones lie where the terrain has a group of stones,
-			// which is where the bed's ground is strewn with rubble: Terrain.ts `rocks`)
-			else ok = d >= OFF_COAST && u < ( cls === C ? P_OUTER : P_ISOLATED ) * groundAt( fp, x, z, ground ).rocks;
+			// (debris patches lie off a cliff, mostly off the wall's falls: cliffEvents at the
+			// coast point inside the patch's point; a beach sheds none)
+			const [ nx, nz ] = normal( x, z );
+			ok = d >= 1.6 && d < 6.5 && u < P_NEAR * cliffAt( fp, x, z ) * ( 1 + 2 * cliffEvents( x - nx * d, z - nz * d ) );
 
 		}
 		g = null;
 		if ( ok ) {
 
 			g = { cls, ci, cj, priority, key, x, z, rot: 0, major: 0, minor: 0, count: 0 };
-			if ( cls === B || cls === C ) {
+			if ( cls === B ) {
 
-				const outer = cls === C;
 				const [ nx, nz ] = normal( x, z );
 				g.rot = Math.atan2( - nx, nz ) + ( rng() - 0.5 ) * 0.9;
-				g.major = majorAxis( outer, rng() );
-				g.minor = ( outer ? 1.4 : 1.1 ) + rng() * 1.7;
-				// (a near patch keeps about today's 14 - 19 once its outranked stones drop)
-				g.count = outer ? 9 + Math.floor( rng() * 4 ) : 19 + Math.floor( rng() * 6 );
+				g.major = majorAxis( rng() );
+				g.minor = 1.1 + rng() * 1.7;
+				// (a patch keeps about 14 - 19 once its outranked stones drop)
+				g.count = 19 + Math.floor( rng() * 6 );
 
 			}
 
@@ -863,15 +835,13 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 
 	};
 	const around = ( x: number, z: number, r: number ): Bounds => ( { x0: x - r, z0: z - r, x1: x + r, z1: z + r } );
-	// A candidate makes a group unless a near patch has a higher-priority one within 5.2 m, or an
-	// isolated stone lies within 1.4 times the major axis of an outer patch's.
+	// A candidate makes a group unless a near patch has a higher-priority one within 5.2 m.
 	const groups = new Map<Group, boolean>();
 	const isGroup = ( g: Group ): boolean => {
 
 		let ok = groups.get( g );
 		if ( ok !== undefined ) return ok;
 		if ( g.cls === B ) ok = ! each( B, around( g.x, g.z, 5.2 ), ( o ) => o !== g && o.priority > g.priority && Math.hypot( o.x - g.x, o.z - g.z ) < 5.2 );
-		else if ( g.cls === D ) ok = ! each( C, around( g.x, g.z, majorAxis( true, 1 ) * 1.4 ), ( o ) => Math.hypot( o.x - g.x, o.z - g.z ) < o.major * 1.4 );
 		else ok = true;
 		groups.set( g, ok );
 		return ok;
@@ -881,7 +851,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 	// the same size, the one of an earlier class, then of a higher group hash).
 	const outranked = ( g: Group, r: Rock ): boolean => {
 
-		for ( let cls = A; cls <= D; cls ++ ) {
+		for ( let cls = A; cls <= B; cls ++ ) {
 
 			const hit = each( cls, around( r.x, r.z, CLASSES[ cls ].reach + OVERLAP ), ( h ) => {
 
@@ -898,7 +868,7 @@ export function placeStones( fp: Footprint, floor: HeightFn, island: SDF, own: B
 	};
 
 	const stones: Rock[] = [];
-	for ( let cls = A; cls <= D; cls ++ ) each( cls, grow( own, CLASSES[ cls ].reach ), ( g ) => {
+	for ( let cls = A; cls <= B; cls ++ ) each( cls, grow( own, CLASSES[ cls ].reach ), ( g ) => {
 
 		if ( ! isGroup( g ) ) return;
 		for ( const r of ownList( g ) ) {

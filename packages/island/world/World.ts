@@ -36,6 +36,7 @@ export interface WorldMeshes {
 	// 'island': a mesh per land chunk, in the chunks' order
 	island: THREE.Group;
 	rocks: THREE.Mesh;
+	reef: THREE.Mesh;
 	seabed: THREE.Mesh;
 	// the island's material, which every land chunk's mesh shares
 	cliff: THREE.Material;
@@ -67,6 +68,15 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	rocks.receiveShadow = true;
 	group.add( rocks );
 
+	// the reef's bodies: under the sea like the stones, and shaded like them
+	const reefGeo = meshGeometry( data.reef );
+	reefGeo.computeBoundingSphere();
+	reefGeo.computeBoundingBox();
+	const reef = new THREE.Mesh( reefGeo, rockMat );
+	reef.name = 'reef';
+	reef.receiveShadow = true;
+	group.add( reef );
+
 	// the sea floor: its near tiles and the far floor, one mesh (their normals come with them:
 	// the floor function's slopes, which agree along every tile's border)
 	const seabed = new THREE.Mesh( seabedGeometry( data ), makeTerrainMaterial( 'seabed', tex, shared, waveMaps, fields.shore, { reefMap } ) );
@@ -74,7 +84,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	seabed.receiveShadow = true;
 	group.add( seabed );
 
-	const world: WorldMeshes = { group, island, rocks, seabed, cliff: cliffMat, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
+	const world: WorldMeshes = { group, island, rocks, reef, seabed, cliff: cliffMat, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
 	derive( world, data );
 	return world;
 
@@ -132,8 +142,9 @@ function derive( world: WorldMeshes, data: WorldData ): void {
 
 	}
 	world.subsets.set( world.rocks, { level: data.refracted.level, index: data.refracted.stones } );
+	world.subsets.set( world.reef, { level: data.refracted.level, index: data.refracted.reef } );
 	world.subsets.set( world.seabed, { level: data.refracted.level, index: data.refracted.seabed } );
-	triangles += data.stones.indices.length / 3 + data.seabed.indices.length / 3;
+	triangles += data.stones.indices.length / 3 + data.reef.indices.length / 3 + data.seabed.indices.length / 3;
 	world.triangles = triangles;
 	world.grounds = ( world.island.children as THREE.Mesh[] ).map( ( mesh ) => ( mesh.userData.part as IslandChunk ).ground );
 

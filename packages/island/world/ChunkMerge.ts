@@ -112,15 +112,17 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	} ] : [] );
 	const rocks: Rock[] = chunks.flatMap( ( c ) => c.stones.rocks );
 	const stones = mergeMeshes( chunks.map( ( c ) => c.stones.mesh ) );
+	const reef = mergeMeshes( chunks.map( ( c ) => c.reef ) );
 	const seabed = mergeFloor( chunks, land.far );
 	const tiles = chunks.filter( ( c ) => c.floor ), tileIndex = tileIndices();
 	const stoneSubset = joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.stones, c.stones.mesh.indices, c.stones.mesh.positions.length / 3 ] ) );
+	const reefSubset = joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.reef, c.reef.indices, c.reef.positions.length / 3 ] ) );
 	const far = submergedIndex( land.far.positions, land.far.indices );
 	const seabedSubset = joinSubsets( [
 		...tiles.map( ( c ): Subset => [ c.refracted.floor, tileIndex, TILE_SIDE * TILE_SIDE ] ),
 		[ far, land.far.indices, land.far.positions.length / 3 ],
 	] );
-	const refracted = { level: chunks[ 0 ]?.refracted.level ?? SEA_LEVEL, stones: stoneSubset, seabed: seabedSubset };
+	const refracted = { level: chunks[ 0 ]?.refracted.level ?? SEA_LEVEL, stones: stoneSubset, reef: reefSubset, seabed: seabedSubset };
 
 	// --- owned items
 	const concat = ( parts: Float32Array[] ) => {
@@ -164,7 +166,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	const ambient = mergeProbes( chunks );
 	const data: WorldData = {
 		land: land.land, chunks: chunkList,
-		islands, stones, rocks, seabed, refracted,
+		islands, stones, rocks, reef, seabed, refracted,
 		vegetation,
 		rimGround,
 		rimLip,

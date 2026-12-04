@@ -96,9 +96,9 @@ checks' values: `packages/island/world/Playability.ts`.
 ## The sea floor
 
 - The sea floor is built as the land is, in layers that each draw one thing: a bed of sand, the
-  ground on it, the stones that stand on it, the life attached to the stones and the sand, and the
-  life that swims. What stands up from the floor (a stone, a reef, a meadow) is a model on the bed,
-  never a rise of the bed or a colour on it.
+  ground on it, the stones and the reef that stand on it, the life attached to them and to the
+  sand, and the life that swims. What stands up from the floor (a stone, a reef, a meadow) is a
+  model on the bed, never a rise of the bed or a colour on it.
 - The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
   where the game's camera no longer tells the sand from the deep water.
 - The bed's depth is real, and the water's colour comes from it:
@@ -116,11 +116,25 @@ checks' values: `packages/island/world/Playability.ts`.
   - Going out from the coast the bed only deepens, but for a gentle undulation of the deep floor.
 - The bed's ground is sand. The only rock in it is the island's own, running down under the sand at
   a rocky coast's foot. No stone is drawn on the ground: a stone of any size is a solid of its own.
-- The stones lie in groups in the shallows, more of them off the rock coast, none in a beach's
-  surf and none below the shallows. Each is a solid of its own on the bed, from a cobble half
-  buried in the sand to a stack that stands out of the water. A few stacks stand out of the sea
-  round an island, where the water is shallow enough for their size; none stands as high as the
-  island.
+- The stones lie against the rock coast: the blocks fallen at the cliff's foot and patches of
+  stones a little farther out. A beach holds none, and none lies out in the shallows. Each is a
+  solid of its own on the bed, from a cobble half buried in the sand to a stack that stands out of
+  the water. A few stacks stand out of the sea round an island, where the water is shallow enough
+  for their size; none stands as high as the island.
+- The reef stands on the shallows' sand as bodies of reef rock, each a solid of its own with a
+  flat top and steep sides. The bed keeps its profile under and between them.
+  - Where there is much reef the bodies join into a reef flat, cut by sand channels that wind,
+    widen and close, with pools of sand inside it. Farther out the flat breaks up into patch
+    reefs, and the outermost bodies are lone knolls.
+  - There is most reef off the rock coast and on the side that faces the swell, and little off a
+    beach in the lee. Some stretches of coast have none. The reef never closes a ring round the
+    island.
+  - A body's outline has lobes and bays, and the bodies differ in size: from a few metres across
+    to a flat some tens of metres wide.
+  - Where the bed is shallow a body's top lies about a metre under the sea. In deeper water a
+    body stands 1.5 to 2.6 m over the bed, and taller the deeper the bed, so its top still shows
+    from above. No body stands out of the sea.
+  - No reef stands against the shore or in a beach's surf: the sand there is clear.
 - A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
   beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
   rock's joints and its beds' dip; a fallen block lies tilted. The breaks are sharp above the
@@ -132,8 +146,8 @@ checks' values: `packages/island/world/Playability.ts`.
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass in meadows on the shallows' sand, off the surf and the stones, thinning out before
-    the shallows end. Its blades alone draw a meadow: the sand under them is the bed's.
+  - seagrass in meadows on the shallows' sand, off the surf, the stones and the reef, thinning out
+    before the shallows end. Its blades alone draw a meadow: the sand under them is the bed's.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.
