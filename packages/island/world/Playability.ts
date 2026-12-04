@@ -3,15 +3,15 @@
 // A candidate is an island drawn by IslandShape.ts with its terrain (Terrain.ts). It is played on
 // if it passes every check in `CHECKS` (docs/design/island.md, Playability):
 // - flat: the largest connected stretch of plateau (the land the coast's band has not lowered)
-//   holds at least `flatShare` of the land (by size);
+//   holds at least `flatShare` of the rock's area, the world size's (by size);
 // - level: under any house's footprint (an 8 m square) on the plateau the ground rises and falls by
 //   at most `level` m;
 // - one land: the land is one piece;
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
 // - it fits: every land cell within LAND_RADIUS of the world's centre.
-// The coast needs no check: an island has at most one beach, a single stretch by construction, and
-// rock round the rest (Beach.ts).
+// The coast needs no check: its beaches are the sand its shelter keeps, and rock round the rest
+// (Beach.ts). The checks read the land with its sand.
 // A candidate that fails gives way to the next, drawn from a hash of the seed and its number, up
 // to `TRIES`; if none passes, the one that passed the most checks (the earliest among equals) is
 // played, so a seed and a size always make one world.
@@ -22,7 +22,7 @@ import { Field2D } from './Field2D.ts';
 import { hash3i } from '../../render/data.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { fill, LAND_RADIUS, type Shape, type WorldSize } from './IslandShape.ts';
-import { buildTerrain, drawTerrain, landDistance, terrainAt, terrainSample, terrainShape, type TerrainGrids } from './Terrain.ts';
+import { buildTerrain, drawTerrain, landDistance, terrainAt, terrainSample, terrainShape, withSand, type TerrainGrids } from './Terrain.ts';
 
 // The flat share is set by size: the coast's band is as wide on every size (Terrain.ts), so it takes
 // a larger share of a smaller island's land (its share goes as one over the square root of the area).
@@ -38,7 +38,7 @@ const HOUSE = 8, GRID = 0.5;
 
 /** What the checks measured on a candidate. */
 export interface Playability {
-	flatShare: number; // the largest plateau stretch's share of the land
+	flatShare: number; // the largest plateau stretch's share of the rock's area
 	level: number; // the most the ground rises and falls under a house on the plateau (m)
 	pieces: number; // the land's pieces
 	narrow: number; // the land's share outside the opening
@@ -68,9 +68,17 @@ export const candidateSeed = ( seed: number, k: number ) => k === 0 ? seed : ( h
 /** One candidate: its island, its terrain and what the checks measured. */
 export function candidate( seed: number, size: WorldSize ): Omit<Island, 'seed' | 'candidate' | 'tries' | 'size'> {
 
-	const shape = terrainShape( seed, size ), dist = landDistance( shape.land );
-	const terrain = buildTerrain( shape, drawTerrain( seed, shape ), dist );
+	const { shape, dist, terrain } = islandTerrain( seed, terrainShape( seed, size ) );
 	return { land: shape.land, shape, dist, terrain, checks: measure( shape, terrain, size ) };
+
+}
+
+/** A candidate's island from its rock: the terrain's draw (`around` overriding its draw of a beach
+ * all round), the sand it keeps, the land's distance and the terrain's rasters. */
+export function islandTerrain( seed: number, rock: Shape, around?: boolean ): { shape: Shape; dist: ( x: number, z: number ) => number; terrain: TerrainGrids } {
+
+	const draw = drawTerrain( seed, rock, around ), shape = withSand( rock, draw ), dist = landDistance( shape.land );
+	return { shape, dist, terrain: buildTerrain( shape, draw, dist ) };
 
 }
 
@@ -129,7 +137,8 @@ export function measure( shape: Shape, terrain: TerrainGrids, size: WorldSize ):
 		if ( count > largest ) largest = count;
 
 	}
-	const flatShare = largest / Math.max( 1, landCells );
+	// (of the rock's area, the world size's: the sand adds land, but no plateau)
+	const flatShare = largest * GRID * GRID / shape.area;
 
 	// level: the range of the height under every house-sized window wholly on the plateau
 	const r = Math.round( HOUSE / GRID );

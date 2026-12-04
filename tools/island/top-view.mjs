@@ -16,9 +16,9 @@
 //   --size a,b     the world sizes (small,medium,large)
 //   --seeds list   the seeds: a range a..b, a list a,b,c or both (1..12; with --stats 1..100)
 //   --raw          takes each seed's own first candidate, whichever checks it fails
-//   --around       draws a beach all the way round every island: the kept candidate's terrain drawn
-//                  again (Terrain.ts `drawTerrain( seed, shape, true )`); the checks stay the
-//                  generator's own
+//   --around       draws every island as a sand island, a beach all the way round: the kept
+//                  candidate's rock given its terrain again (Playability.ts `islandTerrain( seed,
+//                  rock, true )`); the checks stay the generator's own
 //   --cols n       tiles per row in the tiled sheets (6)
 //   --px n         each tile's side in pixels (400)
 //   --out dir      the output folder (artifacts/top-view/<UTC stamp>)
@@ -48,8 +48,7 @@
 //   dark, no contours; it shows creases.
 // - coast.png, the coast's parameters: land pale grey, sea white; along the land side of the
 //   waterline (3 px) the coast's shares mixed (beach yellow, cliff red, the rest, the bank,
-//   purple); a black arrow from the land's centre along the beach's direction and a blue one along
-//   the swell; under the sea the shallows' edge (the depth the floor is seen to) as a dark blue
+//   purple); a blue arrow from the land's centre toward where the swell comes from; under the sea the shallows' edge (the depth the floor is seen to) as a dark blue
 //   line, the stones' groups grey and seagrass meadows green.
 //
 // The profiles (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre finds its
@@ -66,18 +65,18 @@
 //
 // Measures, three lines per island on stdout and in index.json:
 // - the island: the recipe, the candidate kept and how many were drawn, whether it passed, and the
-//   checks' measures (Playability.ts: the largest plateau stretch's share of the land, the most the
+//   checks' measures (Playability.ts: the largest plateau stretch's share of the rock's area, the most the
 //   ground rises and falls under a house on the plateau, the land's pieces, the land's share in
 //   narrows, the farthest land from the centre), and the generation's time;
-// - the terrain: the land's area (m^2), the equivalent radius R, whether the beach runs all round,
-//   whether the island has no beach (`bare`), how much of a bay the island has, the beach's direction ( dx, dz ), the coast's share drawn as
-//   beach; then on a 0.5 m grid: the flat share (land points within 0.15 m of the plateau's level),
+// - the terrain: the rock's area (m^2), the equivalent radius R, whether the island is a sand
+//   island (`around`), whether it keeps no sand (`bare`), the sand's build drawn (Beach.ts, m);
+//   then on a 0.5 m grid: the flat share (land points within 0.15 m of the plateau's level),
 //   the mean beach and cliff shares within 0.25 m of the waterline, each land surface's area, and
 //   the crease (the 99.9th percentile and the largest |h(p+e) - 2 h(p) + h(p-e)| / e, e = 0.5 m,
 //   both axes) on the land (more than 1 m inland), the shore (within 1 m of the waterline) and the
 //   sea (1 to 80 m out). Along the waterline (traced by marching squares on a 1 m grid of the
 //   land's distance and sampled every 1 m along each closed line): the separate stretches whose
-//   beach share passes 0.5, their count and lengths (the design gives one stretch per island), the
+//   beach share passes 0.5, their count and lengths (one per sheltered stretch of coast), the
 //   50th and 90th percentile of how far inland the ground first comes within 0.15 m of the
 //   plateau's level (marching inland along the distance's gradient in 0.25 m steps, up to 20 m;
 //   ">20" where it never does), and the largest |height| and the median height at the samples
@@ -88,7 +87,7 @@
 //   passes 10 m and 20 m of depth (10th, 50th and 90th percentile over the coast), and the world's
 //   chunks (SeabedTile.ts `floorCells` on the far grid, built as WorldLand.ts builds it).
 // After the islands, per size on stdout and in stats.json: the flat share's mean, least and most,
-// the mean beach share, the islands with more than one beach stretch, the worst waterline and the
+// the mean beach share, how many islands have each count of beach stretches, the worst waterline and the
 // worst crease per zone; the share of seeds whose island passes every check, the share whose first
 // candidate passes, the mean and most candidates drawn, the mean and longest generation time, the
 // farthest land and the roughest flat (the level check's measure) over the islands that pass, and
@@ -112,8 +111,8 @@ import { performance } from 'node:perf_hooks';
 import { encodePng } from '../kit/png.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { LAND_RADIUS, WORLD_SIZES, isWorldSize } from '../../packages/island/world/IslandShape.ts';
-import { candidate, candidateSeed, generateIsland, CHECKS } from '../../packages/island/world/Playability.ts';
-import { buildTerrain, drawTerrain, surfaceOf, SURFACES, TERRAIN_HALF, terrainAt, terrainSample } from '../../packages/island/world/Terrain.ts';
+import { candidate, candidateSeed, generateIsland, islandTerrain, CHECKS } from '../../packages/island/world/Playability.ts';
+import { surfaceOf, SURFACES, TERRAIN_HALF, terrainAt, terrainSample } from '../../packages/island/world/Terrain.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
 
@@ -181,11 +180,12 @@ function island( seed, size ) {
 	const t0 = performance.now();
 	const made = opts.raw ? { seed, size, candidate: 0, tries: 1, ...candidate( candidateSeed( seed, 0 ), size ) } : generateIsland( seed, size );
 	const ms = performance.now() - t0;
-	const grids = opts.around ? buildTerrain( made.shape, drawTerrain( candidateSeed( seed, made.candidate ), made.shape, true ), made.dist ) : made.terrain;
-	const dist = made.dist, s = terrainSample();
+	const again = opts.around ? islandTerrain( candidateSeed( seed, made.candidate ), { ...made.shape, land: made.shape.rock }, true ) : null;
+	const grids = again?.terrain ?? made.terrain, shape = again?.shape ?? made.shape;
+	const dist = again?.dist ?? made.dist, s = terrainSample();
 	const sample = ( x, z ) => terrainAt( grids, dist( x, z ), x, z, s );
 	return {
-		seed, size, candidate: made.candidate, tries: made.tries, checks: made.checks, land: made.land, shape: made.shape,
+		seed, size, candidate: made.candidate, tries: made.tries, checks: made.checks, land: shape.land, shape,
 		draw: grids.draw, grids, dist, sample, at: ( x, z ) => sample( x, z ).height, ms,
 	};
 
@@ -583,7 +583,6 @@ function drawCoast( t, f, centre ) {
 
 	}
 	const ox = ( centre[ 0 ] - f.x0 ) / m, oy = ( centre[ 1 ] - f.z0 ) / m, length = 0.9 * t.grids.R / m;
-	arrow( data, px, ox, oy, t.grids.rule.dx, t.grids.rule.dz, length, [ 0, 0, 0 ] );
 	arrow( data, px, ox, oy, t.draw.swell[ 0 ], t.draw.swell[ 1 ], 0.75 * length, [ 30, 80, 230 ] );
 	islandLabel( data, t );
 	footLegend( data, px, m, [] );
@@ -816,6 +815,15 @@ function terrainMeasures( t ) {
 
 // ------------------------------------------------------------------ the run
 
+// How many islands have each count of beach stretches (a sand island's ring counts as one).
+function beachCounts( list ) {
+
+	const counts = {};
+	for ( const e of list ) counts[ e.beachRuns ] = ( counts[ e.beachRuns ] ?? 0 ) + 1;
+	return counts;
+
+}
+
 function run() {
 
 	const sheets = { tiles: [], relief: [], coast: [] }, index = [];
@@ -839,18 +847,18 @@ function run() {
 			}
 
 		}
-		const rule = t.grids.rule, c = t.checks;
+		const c = t.checks;
 		const sea = floorMeasures( t, FRAME[ size ] * opts.frame );
 		const entry = {
 			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
-			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
+			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: t.draw.bare, build: t.draw.build, ...r, sea,
 		};
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries }, ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
 			+ `checks: flat stretch ${ c.flatShare.toFixed( 3 ) }, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
-		console.log( `${ size } ${ seed } terrain: area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
-			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
+		console.log( `${ size } ${ seed } terrain: rock area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, sand's build ${ entry.build.toFixed( 1 ) } m; `
+			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
 			+ `crease 99.9th/max land ${ fx( k.land.p999 ) }/${ fx( k.land.max ) } shore ${ fx( k.shore.p999 ) }/${ fx( k.shore.max ) } sea ${ fx( k.sea.p999 ) }/${ fx( k.sea.max ) }; `
 			+ `surfaces m2 ${ Object.entries( r.surfaces ).map( ( [ name, v ] ) => `${ name } ${ v.toFixed( 0 ) }` ).join( ', ' ) }` );
@@ -873,7 +881,7 @@ function run() {
 		const r = report[ size ] = {
 			recipes,
 			seeds: n, flat: { mean: flats.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flats ), most: Math.max( ...flats ) },
-			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, moreThanOneBeach: list.filter( ( e ) => e.beachRuns > 1 ).map( ( e ) => e.seed ),
+			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, beaches: beachCounts( list ),
 			worstWaterline: Math.max( ...list.map( ( e ) => e.waterline ) ),
 			worstCrease: Object.fromEntries( [ 'land', 'shore', 'sea' ].map( ( zone ) => [ zone, { p999: worst( zone, 'p999' ), max: worst( zone, 'max' ) } ] ) ),
 			pass: passed.length / n, firstPass: list.filter( ( e ) => e.firstFailed.length === 0 ).length / n,
@@ -883,7 +891,7 @@ function run() {
 		};
 		const w = r.worstCrease;
 		console.log( `${ size }: flat mean ${ r.flat.mean.toFixed( 3 ) } least ${ r.flat.least.toFixed( 3 ) } most ${ r.flat.most.toFixed( 3 ) }; beach share mean ${ r.beachShare.toFixed( 2 ) }; `
-			+ `more than one beach stretch ${ r.moreThanOneBeach.join( ',' ) || 'none' }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
+			+ `islands by beach stretches ${ Object.entries( r.beaches ).map( ( [ k, v ] ) => `${ k }: ${ v }` ).join( ', ' ) }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
 			+ `worst crease 99.9th/max land ${ fx( w.land.p999 ) }/${ fx( w.land.max ) } shore ${ fx( w.shore.p999 ) }/${ fx( w.shore.max ) } sea ${ fx( w.sea.p999 ) }/${ fx( w.sea.max ) }` );
 		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, `
 			+ `time mean ${ r.meanMs } ms longest ${ r.longestMs } ms, farthest land ${ r.mostRadius.toFixed( 0 ) } m, roughest flat ${ r.mostLevel.toFixed( 3 ) } m; first-candidate failures ${ JSON.stringify( firstFailures ) }` );
