@@ -11,10 +11,12 @@
 //   and a shorter one (`lee` of the drawn length). Both are one rule: the beach is the stretch of
 //   its length whose coast best faces the beach's direction, which is the bay's mouth where the
 //   island has a bay and the lee where it has none.
-// - An island without a bay may have no beach at all (`bare`, drawn per world): its whole coast is
+// - Any island may have a beach all the way round (`around`) or no beach at all (`bare`), both drawn
+//   per world whatever the island's shape and size (Terrain.ts BEACH): its whole coast is sand, or
 //   rock.
 // - An island with a sand tail (IslandShape.ts, the teardrop) has its beach round the tail's end,
-//   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand.
+//   whatever the scores say: a tail's end is a headland by its curvature, and it is the sand
+//   (unless the island has no beach: then the tail is rock too).
 // - The beach's share rises from nothing at the stretch's ends to a whole beach over `taper` of its
 //   length, so the sand narrows to a point at each end (Terrain.ts). The rest of the coast is sea
 //   cliff: the land meets the sea as sand or as the cliff's stone, never as turf sloping into the
@@ -41,9 +43,8 @@ export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 // read from. The curvatures (times the radius) over which a coast is a bay and a headland. The mean
 // concavity (a vector's length) over which an island has a bay. The score's terms: a bay's coast
 // counts toward the beach, a headland against it. The taper's share of the beach's length and its
-// least (m). The share of the drawn length a beach in the lee takes, and how much of a bay an
-// island has from which it always has a beach.
-const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6, bayed: 0.5 } as const;
+// least (m). The share of the drawn length a beach in the lee takes.
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6 } as const;
 /** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
  * the sea below it). */
 export const SAND_SHARE = SHAPE.sand;
@@ -137,7 +138,7 @@ function resample( line: number[] ): { x: Float32Array; z: Float32Array } {
 /** The coast along the waterline of the land's distance `dist` within `box`: `R` the island's
  * equivalent radius (m), `swell` the unit vector toward where the swell comes from, `fraction` the
  * waterline's share that the beach's stretch takes in a bay, `around` a beach all the way round,
- * `bare` no beach where the island has no bay, `tail` the end of the island's sand tail where it
+ * `bare` no beach at all, `tail` the end of the island's sand tail where it
  * has one. */
 export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean, tail?: readonly [ number, number ] ): BeachCoast {
 
@@ -191,7 +192,7 @@ export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: rea
 
 	}
 	// no beach: the whole coast is sea cliff
-	if ( bare && coast.bay < S.bayed ) {
+	if ( bare ) {
 
 		coast.cliff.fill( 1 );
 		coast.length = 0;

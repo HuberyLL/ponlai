@@ -94,6 +94,9 @@
 // farthest land and the roughest flat (the level check's measure) over the islands that pass, and
 // how often each check failed on a first candidate; and per recipe, how many of the islands it drew
 // and how many of them passed (with --raw, how often a recipe is drawn and how often playable).
+// Each island's kind (`kind` in index.json, on its terrain line) is `rock` with no beach stretch,
+// `sand` with beach along at least 97% of its waterline, else `beaches`; each size and all sizes
+// together count the islands of each kind.
 //
 // Output: in the output folder, the sheets (tiles.png, relief.png, coast.png), one PNG per island
 // (<size>-<seed>.png, and its profiles with --profiles), index.json and stats.json; with --stats,
@@ -845,11 +848,12 @@ function run() {
 			size, seed, recipe: t.shape.draw.recipe, candidate: t.candidate, tries: t.tries, checks: c, firstFailed, ms: Math.round( t.ms ),
 			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea,
 		};
+		entry.kind = kindOf( entry );
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries }, ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
 			+ `checks: flat stretch ${ c.flatShare.toFixed( 3 ) }, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
-		console.log( `${ size } ${ seed } terrain: area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
+		console.log( `${ size } ${ seed } terrain: ${ entry.kind } island, area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
 			+ `crease 99.9th/max land ${ fx( k.land.p999 ) }/${ fx( k.land.max ) } shore ${ fx( k.shore.p999 ) }/${ fx( k.shore.max ) } sea ${ fx( k.sea.p999 ) }/${ fx( k.sea.max ) }; `
@@ -873,7 +877,7 @@ function run() {
 		const r = report[ size ] = {
 			recipes,
 			seeds: n, flat: { mean: flats.reduce( ( a, v ) => a + v, 0 ) / n, least: Math.min( ...flats ), most: Math.max( ...flats ) },
-			beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, moreThanOneBeach: list.filter( ( e ) => e.beachRuns > 1 ).map( ( e ) => e.seed ),
+			kinds: kindCounts( list ), beachShare: list.reduce( ( a, e ) => a + e.coast.beach, 0 ) / n, moreThanOneBeach: list.filter( ( e ) => e.beachRuns > 1 ).map( ( e ) => e.seed ),
 			worstWaterline: Math.max( ...list.map( ( e ) => e.waterline ) ),
 			worstCrease: Object.fromEntries( [ 'land', 'shore', 'sea' ].map( ( zone ) => [ zone, { p999: worst( zone, 'p999' ), max: worst( zone, 'max' ) } ] ) ),
 			pass: passed.length / n, firstPass: list.filter( ( e ) => e.firstFailed.length === 0 ).length / n,
@@ -883,6 +887,7 @@ function run() {
 		};
 		const w = r.worstCrease;
 		console.log( `${ size }: flat mean ${ r.flat.mean.toFixed( 3 ) } least ${ r.flat.least.toFixed( 3 ) } most ${ r.flat.most.toFixed( 3 ) }; beach share mean ${ r.beachShare.toFixed( 2 ) }; `
+			+ `by kind ${ Object.entries( r.kinds ).map( ( [ name, v ] ) => `${ name } ${ v }` ).join( ', ' ) }; `
 			+ `more than one beach stretch ${ r.moreThanOneBeach.join( ',' ) || 'none' }; worst waterline ${ r.worstWaterline.toFixed( 3 ) } m; `
 			+ `worst crease 99.9th/max land ${ fx( w.land.p999 ) }/${ fx( w.land.max ) } shore ${ fx( w.shore.p999 ) }/${ fx( w.shore.max ) } sea ${ fx( w.sea.p999 ) }/${ fx( w.sea.max ) }` );
 		console.log( `${ size }: ${ ( 100 * r.pass ).toFixed( 0 ) }% pass (first candidate ${ ( 100 * r.firstPass ).toFixed( 0 ) }%), candidates mean ${ r.meanTries.toFixed( 2 ) } most ${ r.mostTries }, `
@@ -890,8 +895,29 @@ function run() {
 		console.log( `${ size }: recipes (passed/drawn) ${ Object.entries( recipes ).map( ( [ name, c ] ) => `${ name } ${ c.passed }/${ c.drawn }` ).join( ', ' ) }` );
 
 	}
+	const all = kindCounts( index );
+	report.all = { islands: index.length, kinds: all };
+	console.log( `all sizes: ${ index.length } islands, by kind ${ Object.entries( all ).map( ( [ name, v ] ) => `${ name } ${ v } (${ ( 100 * v / Math.max( 1, index.length ) ).toFixed( 0 ) }%)` ).join( ', ' ) }` );
 	writeFileSync( path.join( out, 'stats.json' ), JSON.stringify( report, null, '\t' ) );
 	console.log( `wrote ${ path.relative( ROOT, out ) }/ (${ opts.stats ? '' : 'tiles.png, relief.png, coast.png, ' }${ index.length } islands, index.json, stats.json)` );
+
+}
+
+// The island's kind by its measured coast: rock all round (no beach stretch), sand all round (beach
+// along at least 97% of the waterline: a round's end taper leaves a few metres) or beaches.
+function kindOf( e ) {
+
+	if ( e.beachRuns === 0 ) return 'rock';
+	return e.beachStretches.reduce( ( a, v ) => a + v, 0 ) >= 0.97 * e.coastLength ? 'sand' : 'beaches';
+
+}
+
+// how many islands of each kind a list holds
+function kindCounts( list ) {
+
+	const c = { rock: 0, beaches: 0, sand: 0 };
+	for ( const e of list ) c[ e.kind ] ++;
+	return c;
 
 }
 

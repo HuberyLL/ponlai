@@ -97,10 +97,13 @@ export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, clif
 // the floor is seen to.
 const ROCKS = { group: 26, share: [ 0.3, 0.4 ], rocky: 0.3, fade: [ SHALLOWS.visible - 2, SHALLOWS.visible + 2 ] } as const;
 // The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
-// of an island without a bay, Beach.ts), how often a round island of a medium or a large world has
-// a beach all the way round, and how often an island without a bay has no beach (never a teardrop:
-// its tail is its sand).
-const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.2 } as const;
+// of an island without a bay, Beach.ts), how often an island has a beach all the way round, and how
+// often an island that has not has no beach at all. Both are drawn for every island, whatever its
+// shape and size. A beach all round takes a band of the plateau as wide as the bank behind it, so
+// about half the islands drawn with one fail the flat check (Playability.ts), the slender shapes
+// most, and give way to the next candidate: of the islands played, about one in eight is sand all
+// round, most of them compact, and one in ten rock all round (measured with `top-view --stats`).
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.13 } as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
@@ -111,7 +114,7 @@ const slow = ( x: number, z: number, scale: number, ox: number, oz: number ) => 
 /** What a world's draw chose for its terrain. */
 export interface TerrainDraw {
 	around: boolean; // the beach runs all the way round
-	bare: boolean; // no beach, where the island has no bay
+	bare: boolean; // no beach at all
 	fraction: number; // the coast's share that is beach in a bay
 	swell: [ number, number ]; // toward where the swell comes from (IslandShape.ts `swellTurn`)
 	swellHeading: number; // the same as a heading (degrees, the sea's convention)
@@ -158,13 +161,13 @@ export function terrainShape( seed: number, size: WorldSize ): Shape {
 export function drawTerrain( seed: number, shape: Shape, around?: boolean ): TerrainDraw {
 
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = SHALLOWS;
-	const drawn = rng() < BEACH.around && shape.draw.recipe === 'round' && shape.area >= WORLD_SIZES.medium.area;
+	const drawn = rng() < BEACH.around;
 	const draw = {
 		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	return { ...draw, bare: rng() < BEACH.bare && shape.draw.recipe !== 'teardrop' };
+	return { ...draw, bare: rng() < BEACH.bare };
 
 }
 

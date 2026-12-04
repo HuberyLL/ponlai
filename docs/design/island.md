@@ -55,9 +55,11 @@ Contents:
 - An island has at most one beach, a single continuous stretch of its coast, and the rest of its
   coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
   over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
-  side that faces away from the swell, and about one such island in five has no beach at all. A
-  teardrop always has its beach, round the end of its tail. A round island of a medium or a large
-  world sometimes has a beach all the way round, as a sand island has. Each world draws the heading
+  side that faces away from the swell. A teardrop has its beach round the end of its tail. Whatever
+  its shape and size, about one island in eight has a beach all the way round, as a sand island
+  has, and about one in ten has no beach at all. A beach all round takes a band of the flat land,
+  so a slender island with one seldom passes the playability checks, and most sand islands are
+  compact. Each world draws the heading
   its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
   where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
   coast that faces the swell.
