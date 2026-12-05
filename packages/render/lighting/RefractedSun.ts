@@ -20,11 +20,15 @@ type M4 = THREE.Node<'mat4'>;
 // the key light has turned by its angle gate (0.03 degrees on high; the quality tier sets it), and
 // exactly whenever the light is at rest (the same direction on two consecutive updates), so a
 // paused frame is the same however it was reached: after a paused seek it redraws on the second
-// update. The map grows once from its constructed size to 2048 when a light's fit needs it; a scene
+// update. The map grows from its constructed size as a light's fit needs it (up to 4096); a scene
 // jump (`reset`, then `update` at once) returns it to the constructed size and draws it, as a new
 // page fits and draws that light before its first frame. Its proxies draw only the casters'
 // triangles that reach below the water: cut here from the vertices, or for the chunks' meshes in
-// the world's workers (`setCasters`, ChunkDerived.ts).
+// the world's workers (`setCasters`, ChunkDerived.ts). A mesh whose material places its instances
+// (the sea floor's tables) is drawn by a material of its own that places them at rest (`addPlaced`).
+// Its shadows soften with the distance to their blocker as the water's forward scattering softens
+// them: 2 forwardAngle (shared.ts) per metre (SolarShadow.ts `soft`), as the swimmers' do
+// (SwimmerShadows.ts).
 // A submerged receiver reads the air's map (the island's shadow) where its light entered the water:
 // up the sun ray refracted through the long waves' slope to their surface (`waveEntryNode`, from the
 // wave maps: WaveMaps.ts), as tidewater's hookShadowPosition finds it (`bindTerrain`).
@@ -32,6 +36,16 @@ type M4 = THREE.Node<'mat4'>;
 const WATER_IOR = 1.333;
 // Turn of the key light below which a running clock keeps the drawn map (see RefractedSun.update).
 const ANGLE_GATE = THREE.MathUtils.degToRad( 0.03 );
+// How far round a receiver (m) the soft filter looks for blockers: the penumbra's half-width 6 m
+// under a blocker, 2 forwardAngle times the gap over two (SolarShadow `soft`). The penumbra stops
+// widening there, where the search would stop finding its blockers.
+const SOFT_SEARCH = 0.42;
+// The map's largest texel (m), kept by growing the map in steps of GROWTH_STEP texels up to
+// MOST_SIZE: the sea floor's tables spread past the other casters, up to about 250 m across on the
+// largest islands, which needs about 3200 texels (see RefractedSun.update).
+const MOST_TEXEL = 0.08;
+const GROWTH_STEP = 512;
+const MOST_SIZE = 4096;
 // Caster triangles reaching no lower than LEVEL_MARGIN above the water level cannot write the map
 // (its material discards everything above the level), so the proxies leave them out
 // (ChunkDerived.ts, which cuts the chunks' meshes alike in the world's workers).
@@ -244,8 +258,10 @@ export class RefractedSun {
 	readonly directionNode: V3;
 	readonly beamScaleNode: F;
 	private readonly scene = new THREE.Scene();
-	private readonly material = new THREE.NodeMaterial();
+	private readonly material: THREE.NodeMaterial;
 	private readonly casters: Caster[] = [];
+	// the placed casters (`addPlaced`): their materials and their instances' world bounds
+	private readonly placed: { material: THREE.NodeMaterial; bounds: THREE.Box3 }[] = [];
 	private readonly receivers: Receiver[] = [];
 	private readonly lastSun = new THREE.Vector3( NaN, NaN, NaN );
 	// the key direction at the previous update call, drawn or not
@@ -258,13 +274,13 @@ export class RefractedSun {
 	/** Maps drawn since the page loaded (the settled signal's signature, post/Settled.ts; the dynamic
 	 * resolution leaves frames with periodic work out of its quantiles). */
 	draws = 0;
-	// the map's size as constructed (it may grow once to 2048: see update)
+	// the map's size as constructed (it may grow: see update)
 	private readonly initialSize: number;
 	// Turn of the key light (radians) below which a moving light keeps the drawn map: a quality
 	// tier's setting. A light at rest is always drawn exactly.
 	angleGate = ANGLE_GATE;
 
-	constructor( private readonly renderer: THREE.WebGPURenderer, private readonly shared: Pick<Shared, 'waterLevel' | 'sunDir'>, { mapSize = 1024, contactBias = 0.02 }: RefractedSunOptions = {} ) {
+	constructor( private readonly renderer: THREE.WebGPURenderer, private readonly shared: Pick<Shared, 'waterLevel' | 'sunDir' | 'forwardAngle'>, { mapSize = 1024, contactBias = 0.02 }: RefractedSunOptions = {} ) {
 
 		const size = Math.min( 2048, Math.max( 256, mapSize ) );
 		this.initialSize = size;
@@ -275,22 +291,48 @@ export class RefractedSun {
 		this.directionNode = refractedSunDirectionNode( shared.sunDir );
 		this.beamScaleNode = refractedSunBeamScaleNode( shared.sunDir );
 		this.camera.coordinateSystem = renderer.coordinateSystem;
-		this.material.fragmentNode = Fn( () => {
+		this.material = this.casterMaterial();
+
+	}
+
+	// The casters' material: depth only, under the water.
+	private casterMaterial(): THREE.NodeMaterial {
+
+		const material = new THREE.NodeMaterial();
+		material.fragmentNode = Fn( () => {
 
 			// An above-water blocker belongs to the air map. Keeping it in both maps would
 			// project a false, unrefracted submerged shadow from its above-water portion.
 			// The interface itself belongs to air as well: retaining a box's bottom face at
 			// exactly sea level would duplicate its air shadow along the underwater ray.
-			Discard( positionWorld.y.greaterThanEqual( shared.waterLevel ) );
+			Discard( positionWorld.y.greaterThanEqual( this.shared.waterLevel ) );
 			return vec4( 0, 0, 0, 1 );
 
 		} )();
-		this.material.side = THREE.DoubleSide;
-		this.material.depthTest = true;
-		this.material.depthWrite = true;
-		this.material.blending = THREE.NoBlending;
-		this.material.toneMapped = false;
-		this.material.fog = false;
+		material.side = THREE.DoubleSide;
+		material.depthTest = true;
+		material.depthWrite = true;
+		material.blending = THREE.NoBlending;
+		material.toneMapped = false;
+		material.fog = false;
+		return material;
+
+	}
+
+	/** Draws a mesh whose material places its instances (the island's sea-floor tables: life/FloorLife.ts),
+	 * by `positionNode`, its world position at rest; `bounds`, its instances' in the world, joins the
+	 * map's fit. */
+	addPlaced( geometry: THREE.BufferGeometry, positionNode: V3, name: string, bounds: THREE.Box3 ): void {
+
+		const material = this.casterMaterial();
+		material.positionNode = positionNode;
+		const mesh = new THREE.Mesh( geometry, material );
+		mesh.name = `submerged-${ name }`;
+		mesh.frustumCulled = false;
+		mesh.matrixAutoUpdate = false;
+		this.scene.add( mesh );
+		this.placed.push( { material, bounds } );
+		this.dirty = true;
 
 	}
 
@@ -311,9 +353,10 @@ export class RefractedSun {
 		const texel = max( this.worldSpan.x.div( this.mapSize.x ), this.worldSpan.y.div( this.mapSize.y ) );
 		const receiver = normal ? point.add( normal.mul( texel.mul( NORMAL_OFFSET.near ) ) ) : point;
 		const coordinate = shadowCoordinate( receiver, this.matrix, this.contactBias.div( this.depthRange ) );
-		// the air's disk filter (SolarShadow's POISSON_RADIUS, in this map's texels: on its coarser
-		// texels the same disk draws a wider penumbra)
-		return solarShadowVisibility( this.target.depthTexture!, coordinate, { mapSize: this.mapSize, active } );
+		// the penumbra the water's forward scattering draws: 2 forwardAngle wide per metre from the
+		// blocker along the ray (SolarShadow `soft`), at least the air's disk in this map's texels
+		const soft = { spread: this.shared.forwardAngle.mul( 2 ), texel, depthRange: this.depthRange, search: SOFT_SEARCH };
+		return solarShadowVisibility( this.target.depthTexture!, coordinate, { mapSize: this.mapSize, active, soft } );
 
 	}
 
@@ -442,7 +485,7 @@ export class RefractedSun {
 
 	/** The map as constructed, redrawn at the next update (a scene jump, assemble/SceneJump.ts `establishScene`,
 	 * which calls `update` right after, as `prepare` draws a new page's map before its first frame):
-	 * a map grown to 2048 for one light keeps that size, so a light that a new page fits at the
+	 * a map grown for one light keeps that size, so a light that a new page fits at the
 	 * constructed size would be drawn at another resolution. */
 	reset(): void {
 
@@ -534,6 +577,7 @@ export class RefractedSun {
 			else localBounds.union( bounds );
 
 		}
+		for ( const { bounds } of this.placed ) localBounds.union( bounds );
 		if ( localBounds.isEmpty() ) localBounds.set( new THREE.Vector3( - 1, level - 1, - 1 ), new THREE.Vector3( 1, level, 1 ) );
 		// Above-water geometry is clipped out of this map and must not broaden its fit.
 		localBounds.max.y = Math.max( localBounds.min.y, Math.min( localBounds.max.y, level ) );
@@ -542,12 +586,15 @@ export class RefractedSun {
 		this.matrix.value.multiplyMatrices( this.camera.projectionMatrix, this.camera.matrixWorldInverse );
 		this.worldSpan.value.set( this.camera.right - this.camera.left, this.camera.top - this.camera.bottom );
 		this.depthRange.value = this.camera.far - this.camera.near;
-		// Keep local contact detail without unbounded GPU allocations. The static map can
-		// grow once to 2048; sun movement never shrinks/reallocates it afterward (a scene jump does: reset).
-		if ( Math.max( this.worldSpan.value.x, this.worldSpan.value.y ) / this.target.width > 0.08 && this.target.width < 2048 ) {
+		// Keep local contact detail without unbounded GPU allocations: the map grows to the size whose
+		// texel is MOST_TEXEL, in steps of GROWTH_STEP up to MOST_SIZE; it never shrinks while the light
+		// moves (a scene jump does: reset).
+		const needed = Math.ceil( Math.max( this.worldSpan.value.x, this.worldSpan.value.y ) / MOST_TEXEL / GROWTH_STEP ) * GROWTH_STEP;
+		const size = Math.min( needed, MOST_SIZE );
+		if ( size > this.target.width ) {
 
-			this.target.setSize( 2048, 2048 );
-			this.mapResolution.value.set( 2048, 2048 );
+			this.target.setSize( size, size );
+			this.mapResolution.value.set( size, size );
 
 		}
 		const state = THREE.RendererUtils.resetRendererState( this.renderer, {} as THREE.RendererUtils.RendererState );
@@ -580,6 +627,7 @@ export class RefractedSun {
 		this.casters.length = 0;
 		this.scene.clear();
 		this.material.dispose();
+		for ( const { material } of this.placed ) material.dispose();
 		this.target.dispose();
 
 	}
@@ -608,7 +656,9 @@ export async function probeRefractedSun( renderer: THREE.WebGPURenderer ): Promi
 	const elevation = 32 * Math.PI / 180;
 	const sun = new THREE.Vector3( Math.cos( elevation ), Math.sin( elevation ), 0 );
 	const waterSun = refractedSunDirection( sun );
-	const uniforms = { waterLevel: uniform( 0 ), sunDir: uniform( sun ) };
+	// no forward scattering: the penumbra stays the filter's least, so the edges stay where the
+	// geometry puts them
+	const uniforms = { waterLevel: uniform( 0 ), sunDir: uniform( sun ), forwardAngle: uniform( 0 ) };
 	const refracted = new RefractedSun( renderer, uniforms );
 	const group = new THREE.Group();
 	const placeholder = new THREE.NodeMaterial();

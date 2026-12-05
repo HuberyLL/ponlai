@@ -110,7 +110,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	ambient() {
 
 		createWorldViews( render, island );
-		return { ambientData: island.data.ambient, world: island.world };
+		return { ambientData: island.data.ambient, world: { group: island.world.group, subsets: island.world.subsets, placed: island.floorLife.casters } };
 
 	},
 	async afterAmbient() {

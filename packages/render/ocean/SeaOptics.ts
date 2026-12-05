@@ -20,7 +20,7 @@ export const ABSORPTION = [ 0.30, 0.060, 0.040 ] as const;
 export const BACKSCATTER = [ 0.0022, 0.0028, 0.0046 ] as const;
 
 // The rms angle along one axis (radians, about 4 degrees) that the particles' forward scattering
-// turns the sun's light by, which softens the swimmers' shadows on the floor (SwimmerShadows.ts):
+// turns the sun's light by, which softens the shadows under the water (SwimmerShadows.ts, RefractedSun.ts):
 // the light within some 20 degrees of the beam, .9 of the scattered at that backscattering ratio
 // (Fournier & Forand 1994's phase function set by its backscattering ratio as in Mobley, Sundman &
 // Boss 2002, Appl. Opt. 41:1035). The floor's own image is drawn without it (Water.ts).

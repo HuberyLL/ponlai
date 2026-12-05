@@ -265,9 +265,15 @@ export interface RenderParts extends RenderHost {
  * the shore's sea-level distance (m, negative over the land) and the sea floor's height (m). */
 export interface SceneFields { shore: THREE.TextureNode; floor: THREE.TextureNode }
 
-/** What lies under the sea for the refracted sun: the group it draws, and the triangles of each
- * mesh that lie under the water (the rest are left out). */
-export interface SubmergedWorld { group: THREE.Group; subsets?: ReadonlyMap<THREE.Object3D, SubmergedSubset> }
+/** What lies under the sea for the refracted sun: the group it draws, the triangles of each mesh
+ * that lie under the water (the rest are left out), and the meshes whose materials place their
+ * instances, each with its position at rest and its instances' world bounds (RefractedSun.ts
+ * `addPlaced`). */
+export interface SubmergedWorld {
+	group: THREE.Group;
+	subsets?: ReadonlyMap<THREE.Object3D, SubmergedSubset>;
+	placed?: readonly { geometry: THREE.BufferGeometry; position: THREE.Node<'vec3'>; name: string; bounds: THREE.Box3 }[];
+}
 
 /** What the render pipeline's stages hand one another and nothing else reads: on the same object, off the
  * RenderParts the island and the app see. */
@@ -931,6 +937,7 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	refractedSun.angleGate = THREE.MathUtils.degToRad( render.runtimeQuality.refractedSun.angleGate );
 	// the stones', floor's and island parts' triangles under the water come with the chunks (World.ts)
 	refractedSun.setCasters( world.group, world.subsets );
+	for ( const { geometry, position, name, bounds } of world.placed ?? [] ) refractedSun.addPlaced( geometry, position, name, bounds );
 	refractedSun.bindTerrain( world.group, waveMaps );
 	return refractedSun.prepare();
 

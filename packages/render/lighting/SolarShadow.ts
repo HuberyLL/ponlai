@@ -45,6 +45,17 @@ type B = THREE.Node<'bool'>;
 // 0.31 and 0.20 (lit / shadow 3.2 and 4.9), edges 0.13 and 0.07 m. In stepped wind clips of the
 // island's view the frames' temporal high-pass rose 2-10 % with the regions' contrast, its ratio
 // to their temporal deviation unchanged. A wider disk shows its screen-fixed pattern.
+//
+// Under the water the penumbra does grow with the distance to the blocker: the water's particles
+// scatter the beam forward by a few degrees, far more than the sun's half degree, so a shadow
+// softens over metres. The refracted sun's map (RefractedSun.ts) passes `soft`: a percentage-closer
+// soft shadow (Fernando 2005, "Percentage-Closer Soft Shadows", SIGGRAPH sketches). SEARCH_POINTS
+// raw depths round the receiver, out to `search` metres, give the blockers' mean depth
+// (`softRadius`); the disk's radius is then half the penumbra, `spread` times the gap from that
+// depth to the receiver, in the map's texels, at least POISSON_RADIUS and at most the search's own
+// reach (a disk wider than the search would end where the search stops finding its blockers, in a
+// step); and SOFT_POINTS comparison samples cover it (a wider disk takes more points to keep its
+// pattern fine). The search reads with textureLoad, so it adds no comparison sampler.
 const POISSON_POINTS = 8, POISSON_RADIUS = 0.75;
 
 function poissonDisk( count: number, seed: number ): [ number, number ][] {
@@ -107,6 +118,20 @@ function poissonDisk( count: number, seed: number ): [ number, number ][] {
 
 const POISSON_DISK = poissonDisk( POISSON_POINTS, 0x50ad15c );
 
+// The soft filter's disks (`soft`, the maps under the water): the penumbra's disk of SOFT_POINTS
+// points, and the blocker search's of SEARCH_POINTS, both turned per pixel as the sun's is. The
+// search reaches at most SOFT_MOST texels, and so does the penumbra's radius, several times the
+// sun's disk, so it takes twice its points.
+const SOFT_POINTS = 16, SEARCH_POINTS = 8, SOFT_MOST = 8;
+const SOFT_DISK = poissonDisk( SOFT_POINTS, 0x50f7d15 );
+const SEARCH_DISK = poissonDisk( SEARCH_POINTS, 0x5ea2c4 );
+
+/** A penumbra that widens with the blocker's distance (PCSS: Fernando, "Percentage-Closer Soft
+ * Shadows", SIGGRAPH 2005 sketch): `spread` the penumbra's width per metre between the blocker and
+ * the receiver along the light, `texel` the map's texel (m), `depthRange` its depth's span (m), and
+ * `search` the farthest (m) round the receiver that the blocker search looks. */
+export interface SoftShadow { spread: F; texel: F; depthRange: F; search: number }
+
 /** The receiver plane's depth slope over the map's coordinate, from the coordinate's screen
  * derivatives (take them in uniform control flow). */
 export const receiverGradient = Fn( ( [ dx, dy ]: [ V3, V3 ] ) => {
@@ -133,6 +158,9 @@ export interface SolarShadowParameters {
 	active?: B;
 	// the layer of an array depth texture
 	layer?: number;
+	// a penumbra that widens with the blocker's distance (the maps under the water), in place of the
+	// sun's fixed disk
+	soft?: SoftShadow;
 }
 
 // One map of a filtered lookup: its coordinate and layer.
@@ -145,6 +173,7 @@ export interface SolarShadowLayer {
 interface SolarShadowSharedParameters {
 	mapSize: V2;
 	depthKind?: 'depth' | 'color';
+	soft?: SoftShadow;
 }
 
 // Address one layer of an array depth texture; a plain texture passes through.
@@ -261,7 +290,7 @@ export function solarDiscVisibility( depth: THREE.Texture | THREE.TextureNode, c
 // The disk filter for one map (or one layer of an array) of a depth texture.
 // Call inside a Fn: it returns the visibility variable.
 function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinate, active, layer }: SolarShadowLayer,
-	{ mapSize, depthKind = 'depth' }: SolarShadowSharedParameters ): F {
+	{ mapSize, depthKind = 'depth', soft }: SolarShadowSharedParameters ): F {
 
 	const sc = coordinate.toVar();
 	// Derivatives all execute in uniform control flow. The depth slope carries the comparison
@@ -276,13 +305,17 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	const size = max( mapSize, vec2( 1 ) ).toVar();
 	// the disk's turn: a hash of the screen pixel, fixed per pixel
 	const angle = interleavedGradientNoise( screenCoordinate.xy ).mul( 2 * Math.PI ).toVar();
-	const turn = vec2( cos( angle ), sin( angle ) ).mul( POISSON_RADIUS ).div( size ).toVar();
 	const loadDepth = ( pixel: THREE.Node<'ivec2'> ): F => {
 
 		const loaded = inLayer( textureLoad( depth, pixel ), layer );
 		return depthKind === 'color' ? loaded.x : loaded as unknown as F;
 
 	};
+	// the disk's radius in texels: the sun's fixed one, or under the water the penumbra the blocker's
+	// distance gives (`soft`)
+	const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth ) : null;
+	const disk = soft ? SOFT_DISK : POISSON_DISK;
+	const turn = vec2( cos( angle ), sin( angle ) ).mul( radius ?? POISSON_RADIUS ).div( size ).toVar();
 	const compareSample = ( q: V2, compareDepth: F ): F => {
 
 		// one hardware comparison: the four texels of the footprint at one comparison depth
@@ -306,7 +339,7 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	if ( active ) inside = inside.and( active );
 	// sampled in uniform control flow whatever the receiver (textureSampleCompare), then selected
 	let sum: F = float( 0 );
-	for ( const [ px, py ] of POISSON_DISK ) {
+	for ( const [ px, py ] of disk ) {
 
 		// the point turned and scaled to the map: ( px, py ) rotated by the pixel's angle
 		const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
@@ -317,16 +350,44 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		sum = sum.add( select( within, sample, float( 1 ) ) );
 
 	}
-	return select( inside, sum.div( POISSON_POINTS ), float( 1 ) ).toVar();
+	return select( inside, sum.div( disk.length ), float( 1 ) ).toVar();
+
+}
+
+// The soft filter's disk radius (texels): the blocker search reads the raw depths over a disk
+// `search` metres wide round the receiver (at most SOFT_MOST texels), the receiver's plane carried to
+// each point as the comparisons carry it, and takes the mean depth of those nearer the light than
+// the plane. The penumbra is `spread` times the gap from that mean to the receiver; its radius in
+// texels, at least the sun's disk's and at most the search's reach. Read with textureLoad, which binds no
+// sampler beside the comparisons' (the header). A receiver with no blocker in reach takes the least
+// radius: its disk then finds nothing either.
+function softRadius( sc: V3, plane: V2, size: V2, angle: F, soft: SoftShadow, loadDepth: ( pixel: THREE.Node<'ivec2'> ) => F ): F {
+
+	const reach = clamp( float( soft.search ).div( soft.texel ), 1, SOFT_MOST ).toVar();
+	const turn = vec2( cos( angle ), sin( angle ) ).mul( reach ).div( size ).toVar();
+	let total: F = float( 0 ), count: F = float( 0 );
+	for ( const [ px, py ] of SEARCH_DISK ) {
+
+		const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
+		const pixel = ivec2( clamp( sc.xy.add( offset ).mul( size ), vec2( 0 ), size.sub( 1 ) ) );
+		const d = loadDepth( pixel ).toVar();
+		const blocked = step( d, sc.z.add( dot( plane, offset ) ).sub( 1e-6 ) );
+		total = total.add( d.mul( blocked ) );
+		count = count.add( blocked );
+
+	}
+	const blocker = total.div( max( count, 1 ) );
+	const gap = select( count.greaterThan( 0 ), max( sc.z.sub( blocker ), 0 ).mul( soft.depthRange ), float( 0 ) );
+	return clamp( gap.mul( soft.spread ).mul( 0.5 ).div( soft.texel ), POISSON_RADIUS, reach ).toVar();
 
 }
 
 // Texture access stays in a material-local node factory. A shared layout function must never
 // close over a texture or uniform binding generated for a different material.
 export function solarShadowVisibility( depth: THREE.Texture | THREE.TextureNode, coordinate: V3,
-	{ mapSize, depthKind = 'depth', active, layer }: SolarShadowParameters ): F {
+	{ mapSize, depthKind = 'depth', active, layer, soft }: SolarShadowParameters ): F {
 
-	return Fn( () => solarShadowLayer( depth, { coordinate, active, layer }, { mapSize, depthKind } ) )();
+	return Fn( () => solarShadowLayer( depth, { coordinate, active, layer }, { mapSize, depthKind, soft } ) )();
 
 }
 
