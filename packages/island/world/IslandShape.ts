@@ -7,8 +7,7 @@
 // (docs/design/island.md, The island's shape).
 // - A skeleton: one or more polylines, a half width at each point. A short line with a lobe to one
 //   side makes a round island (an uneven oval, never a disc), a long line a narrow one, a bent line
-//   a crescent, branches a many-lobed island, two points joined by a thin line a gourd, a point
-//   with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
+//   a crescent, branches a many-lobed island, a point with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
 //   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
 //   rare (`mid`).
 // - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
@@ -48,9 +47,9 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 export const LAND_RADIUS = LAND.half - 40;
 
 // The recipes and how often each is drawn.
-export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd', 'teardrop' ] as const;
+export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.15, long: 0.2, crescent: 0.18, branched: 0.2, gourd: 0.15, teardrop: 0.12 };
+const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.18, long: 0.23, crescent: 0.21, branched: 0.24, teardrop: 0.14 };
 // The teardrop's tail: the half width at its end (a share of the island's radius, under the
 // style's least: the tail is the one part meant to narrow to nothing), its width part-way along
 // as a share of a straight taper's, and how far its heading strays from the lee (turns).
@@ -200,13 +199,6 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 				] );
 
 			}
-			break;
-
-		}
-		case 'gourd': {
-
-			const L = R * mid( rng, 1.5, 1.9 ), w1 = R * mid( rng, 0.6, 0.72 ), w2 = R * mid( rng, 0.45, 0.6 ), neck = R * mid( rng, 0.22, 0.3 );
-			skeleton = [ [ { x: - L / 2, z: 0, w: w1 } ], [ { x: L / 2, z: 0, w: w2 } ], [ { x: - L / 2, z: 0, w: neck }, { x: L / 2, z: 0, w: neck } ] ];
 			break;
 
 		}

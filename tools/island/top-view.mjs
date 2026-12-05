@@ -33,7 +33,7 @@
 // the world's centre; --frame widens them), so tiles of a size compare at one scale.
 //
 // The sheets, tiled in rows of --cols, each tile labelled with the size's letter, the seed and the
-// recipe's first letter (R round, L long, C crescent, B branched, G gourd, T teardrop), in red when
+// recipe's first letter (R round, L long, C crescent, B branched, T teardrop), in red when
 // the island failed a playability check:
 // - tiles.png (and <size>-<seed>.png per island), the surfaces: each pixel coloured by `surfaceOf`
 //   (turf green, bank olive, rock face grey-brown, dry sand pale, wet sand darker; under the sea
