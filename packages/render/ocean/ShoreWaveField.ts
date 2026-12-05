@@ -343,15 +343,29 @@ export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coas
 // Over the land each channel holds the nearest water's (the swash reads the time the wave reached
 // the shore), and the beach's share is the coast's own there.
 // R: T (s), GB: the travel direction times the share arriving, A: the beach's share.
+//
+// The same march gives the coast's swell (`train`, ShoreWaves.ts `swellAt`): the open sea's swell
+// as it crosses the shelf and wraps round the island, on every coast, not only the beaches. How much
+// of it arrives is the shelter's transmission where the swell sees the point, and where the island
+// hides it the share that bends round into its shadow: the longer the way round the land than the
+// straight line (a second march at the open sea's speed), the less (DIFFRACTION: a share at the
+// shadow's edge, falling over `reach` m of the way round). Its height is held under the depth-limited height of the shallowest water it
+// crossed (`limit`): each point takes its upwind neighbours' limit and its own depth's, so a swell
+// that crossed a reef's crest runs on into the lagoon behind it at the height the crest let
+// through, as a reef flat's waves do (DEPTH_LIMITED: amplitude over depth, a wave height of about
+// 0.45 times the depth).
+// train R: the share arriving, G: the amplitude's limit (m), BA: the travel direction.
 const SURF_DEPTH = [ 0.3, 20 ] as const, GRAVITY = 9.81;
-export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast: SurfCoast, direction: { x: number; y: number }, waterLevel: number ): FieldPixels & { info: Record<string, unknown> } {
+const DIFFRACTION = { edge: 0.45, reach: 40 } as const;
+const DEPTH_LIMITED = 0.22;
+export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast: SurfCoast, direction: { x: number; y: number }, waterLevel: number ): FieldPixels & { train: Float32Array; info: Record<string, unknown> } {
 
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
 	const started = performance.now();
 	const { nx, nz } = shelter, count = nx * nz;
 	const width = shore.nx * shore.cell, height = shore.nz * shore.cell, cellX = width / nx, cellZ = height / nz;
 	const speed = new Float32Array( count ), water = new Uint8Array( count ), facing = new Float32Array( count );
-	const beach = new Float32Array( count );
+	const beach = new Float32Array( count ), cap = new Float32Array( count );
 	const kx = direction.x, kz = direction.y;
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
@@ -359,15 +373,21 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		beach[ k ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
 		if ( sampleShore( shore, x, z ) <= 0 ) continue;
 		water[ k ] = 1;
-		const depth = Math.min( SURF_DEPTH[ 1 ], Math.max( SURF_DEPTH[ 0 ], waterLevel - sampleShore( coast.floor, x, z ) ) );
+		const below = waterLevel - sampleShore( coast.floor, x, z );
+		const depth = Math.min( SURF_DEPTH[ 1 ], Math.max( SURF_DEPTH[ 0 ], below ) );
 		speed[ k ] = Math.sqrt( GRAVITY * depth );
+		cap[ k ] = DEPTH_LIMITED * Math.max( below, 0 );
 		// the shore's facing: its distance's gradient points out to sea
 		const gx = sampleShore( shore, x + 2, z ) - sampleShore( shore, x - 2, z ), gz = sampleShore( shore, x, z + 2 ) - sampleShore( shore, x, z - 2 );
 		const g = Math.hypot( gx, gz );
 		facing[ k ] = g > 1e-4 ? - ( gx * kx + gz * kz ) / g : 1;
 
 	}
-	// fast marching from the sides the swell comes in by
+	const limit = new Float32Array( count );
+	// Fast marching from the sides the swell comes in by, at a speed per texel; `known` is told of
+	// each texel as its time becomes final, in the order of their times.
+	const march = ( speed: Float32Array, known?: ( k: number, i: number, j: number, time: Float64Array, state: Uint8Array ) => void ): Float64Array => {
+
 	const time = new Float64Array( count ).fill( Infinity ), state = new Uint8Array( count ); // 0 far, 1 trial, 2 known
 	const heap: number[] = [];
 	const push = ( k: number ) => {
@@ -408,7 +428,6 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		return top;
 
 	};
-	const deep = Math.sqrt( GRAVITY * SURF_DEPTH[ 1 ] );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i;
@@ -444,6 +463,7 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		if ( state[ k ] === 2 ) continue;
 		state[ k ] = 2;
 		const i = k % nx, j = ( k - i ) / nx;
+		known?.( k, i, j, time, state );
 		for ( const [ a, b ] of [ [ i - 1, j ], [ i + 1, j ], [ i, j - 1 ], [ i, j + 1 ] ] ) {
 
 			if ( a < 0 || b < 0 || a >= nx || b >= nz ) continue;
@@ -455,6 +475,26 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		}
 
 	}
+	return time;
+
+	};
+	const deep = Math.sqrt( GRAVITY * SURF_DEPTH[ 1 ] );
+	// The swell's travel time over the floor; each texel's limit is its upwind neighbours' (known,
+	// earlier) under its own depth's.
+	const time = march( speed, ( k, i, j, t, state ) => {
+
+		let sum = 0, n = 0;
+		for ( const u of [ i > 0 ? k - 1 : - 1, i < nx - 1 ? k + 1 : - 1, j > 0 ? k - nx : - 1, j < nz - 1 ? k + nx : - 1 ] ) {
+
+			if ( u >= 0 && state[ u ] === 2 && t[ u ] < t[ k ] ) { sum += limit[ u ]; n ++; }
+
+		}
+		limit[ k ] = n > 0 ? Math.min( cap[ k ], sum / n ) : cap[ k ];
+
+	} );
+	// The time at the open sea's speed everywhere: how much longer than the straight line the way
+	// round the land is (m), 0 wherever the swell sees the point.
+	const detour = march( new Float32Array( count ).fill( deep ) );
 	// Smoothed over water neighbours: the first-order march leaves facets along the crests.
 	const reached = new Uint8Array( count );
 	for ( let k = 0; k < count; k ++ ) reached[ k ] = water[ k ] && time[ k ] < Infinity ? 1 : 0;
@@ -482,7 +522,8 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 	};
 	smooth( time, 4 );
 	smooth( facing, 6 );
-	const pixels = new Float32Array( count * 4 );
+	smooth( limit, 2 );
+	const pixels = new Float32Array( count * 4 ), train = new Float32Array( count * 4 );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i, out = k * 4;
@@ -498,6 +539,11 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		const arriving = shelter.pixels[ out ] * Math.sqrt( Math.max( facing[ k ], 0 ) );
 		pixels[ out ] = time[ k ];
 		pixels[ out + 1 ] = gx * arriving; pixels[ out + 2 ] = gz * arriving;
+		const x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
+		const around = Math.max( 0, detour[ k ] * deep - ( x * kx + z * kz ) );
+		train[ out ] = Math.max( shelter.pixels[ out ], DIFFRACTION.edge * Math.exp( - around / DIFFRACTION.reach ) );
+		train[ out + 1 ] = limit[ k ];
+		train[ out + 2 ] = gx; train[ out + 3 ] = gz;
 
 	}
 	// the land takes the nearest water's time and direction (the beach's share stays its own)
@@ -512,12 +558,13 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 			if ( n < 0 || filled[ n ] ) continue;
 			filled[ n ] = 1;
 			pixels[ n * 4 ] = pixels[ k * 4 ]; pixels[ n * 4 + 1 ] = pixels[ k * 4 + 1 ]; pixels[ n * 4 + 2 ] = pixels[ k * 4 + 2 ];
+			train.copyWithin( n * 4, k * 4, k * 4 + 4 );
 			queue[ tail ++ ] = n;
 
 		}
 
 	}
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
-	return { pixels, nx, nz, info: { direction: [ kx, kz ], buildMs: performance.now() - started } };
+	return { pixels, train, nx, nz, info: { direction: [ kx, kz ], buildMs: performance.now() - started } };
 
 }
