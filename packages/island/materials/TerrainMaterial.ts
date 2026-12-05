@@ -1066,6 +1066,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 // arch, so most of the sun's beam meets a leaf before the sand; the leaves themselves are drawn
 // (life/FloorLife.ts), and they cast no shadow of their own. The shares are ours.
 const MEADOW_SHADE = { key: 0.4, sky: 0.65 } as const;
+// the scale per metre of the noise the film of microalgae on the still sand lies in patches by
+// (SeabedLook.ts FILM): the detail textures' low-frequency variation, a tile some 25 m
+const FILM_PATCH = 0.04;
 const RIPPLE = {
 	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 0.15, 0.6 ], wall: [ 0.6, 2.2 ],
 	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
@@ -1096,7 +1099,16 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		const lowNoise = texture( tex.normalsB, p.xz.mul( w1 ).add( 0.41 ) ).a.sub( 0.5 ).toVar();
 		// the hard ground's share and its kind, and the reef there, baked per vertex (seabedBeds)
 		const ground = attribute<'vec4'>( 'ground', 'vec4' );
-		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise );
+		// where the swell stirs the sand, by the depth alone, and the ripples' fields (RIPPLE); the sand
+		// they leave still carries a film of microalgae in patches (SeabedLook.ts FILM)
+		const depth = shared.waterLevel.sub( p.y );
+		const stirred = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).toVar();
+		const [ fs, f0, f1 ] = RIPPLE.fields;
+		const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a ).toVar();
+		const patches = texture( tex.normalsB, mat2( 0.6, 0.8, - 0.8, 0.6 ).mul( p.xz ).mul( FILM_PATCH ).add( 0.37 ) ).a;
+		// (the detail's lumps a third of their size: the rubble's pieces, SeabedLook.ts RUBBLE)
+		const lumps = texture( tex.heights, q.mul( 3.1 ).add( 0.31 ) ).x;
+		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise, { patches, lumps, raked: field.mul( stirred ), depth } );
 		const albedo = look.albedo.toVar(), coarse = look.coarse.toVar();
 
 		// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease
@@ -1121,12 +1133,9 @@ function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.
 		const crest = cos( u ).mul( 0.5 ).add( 0.5 ).toVar();
 		const height = crest.mul( crest );
 		const dHeight = sin( u ).mul( crest ).mul( - 2 * Math.PI ); // d height / d phase
-		const depth = shared.waterLevel.sub( p.y );
-		const site = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
+		const site = stirred.mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
 			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( coarse ) ).toVar();
 		const resolved = float( 1 ).sub( smoothstep( 0.1, 0.25, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
-		const [ fs, f0, f1 ] = RIPPLE.fields;
-		const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a );
 		const shown = site.mul( resolved ).mul( stand ).mul( field ).toVar();
 		const rippleSlope = grad.mul( dHeight.mul( RIPPLE.steepness * RIPPLE.spacing ) ).mul( shown );
 		// (the troughs darker and the crests clean where detritus gathers, about the sand's own colour

@@ -12,7 +12,8 @@
 // bottom-types worldwide"). Only the growing edge is paler, where the young skeleton has few
 // zooxanthellae yet: a table's thin rim is a cream, a branch's tip a tan. Sargassum is a golden to
 // olive brown, paler, more golden, on its young upper laterals. Each kind has a few morphs; a
-// stand of corals is mostly of one (FloorLife.ts).
+// stand of corals is mostly of one (FloorLife.ts). The animals that lie on the floor (the giant
+// clam, the sea cucumber, the sea stars) have their values beside their palettes.
 
 export interface FloorPalette {
 	// the morphs' main colours, and their tips' or rims' (the same index)
@@ -26,7 +27,21 @@ export interface FloorPalette {
  * LEAF_TRANSLUCENCY); a coral lets none. */
 export const LEAF_TRANSLUCENCY = 0.5;
 
-export const ENHALUS:FloorPalette = { main: [ 0x46682a, 0x4e6e2c, 0x56702a ], tip: [ 0x5a5636, 0x5e5a38, 0x565234 ], rough: 0.5 };
+export const ENHALUS: FloorPalette = { main: [ 0x46682a, 0x4e6e2c, 0x56702a ], tip: [ 0x5a5636, 0x5e5a38, 0x565234 ], rough: 0.5 };
 export const SARGASSUM: FloorPalette = { main: [ 0x74521f, 0x7c5a22, 0x6a5226 ], tip: [ 0x96722a, 0xa07a2e, 0x866c30 ], rough: 0.5 };
 export const TABLE_CORAL: FloorPalette = { main: [ 0x5a4226, 0x54472a, 0x664a28, 0x4c3e28, 0x6e5230 ], tip: [ 0xa08a62, 0x9a8e68, 0xa8926a, 0x8a7c5e, 0xb09868 ], rough: 0.85 };
-export const BRANCHING_CORAL: FloorPalette = { main: [ 0x653e20, 0x5e4224, 0x70441f, 0x543a22 ], tip: [ 0xae7e4c, 0xa87a52, 0xb4844a, 0x9e7450 ], rough: 0.85 };
+// A giant clam's mantle is a blue, a turquoise green, a golden brown or an olive (`main`), spotted and
+// rimmed with a second colour (`tip`): the colours are its pigment cells' over the brown of its
+// symbiotic algae. Its shell is a grey cream, patched with the pink of coralline crusts.
+export const GIANT_CLAM: FloorPalette = { main: [ 0x2a5c9a, 0x2c7868, 0x7a6232, 0x5a5030 ], tip: [ 0x62b4d4, 0xb49a3c, 0x3e9c9a, 0x4ea6c8 ], rough: 0.35 };
+/** The giant clam's shell: its colours (one picked per clam), its coralline crusts' and its
+ * roughness. */
+export const CLAM_SHELL = { colours: [ 0xa29a8a, 0x928e84, 0xaaa08c ], crust: 0x8a6c72, rough: 0.7 } as const;
+// The black sea cucumber is black, browner on its sole.
+export const SEA_CUCUMBER: FloorPalette = { main: [ 0x161411, 0x1b1814 ], tip: [ 0x30281e, 0x342a20 ], rough: 0.45 };
+// The slender sea stars (Linckia): a royal blue (Linckia laevigata's commonest colour), an orange, a
+// red, a khaki or a violet, each mottled a little paler (`tip`). The horned sea star (Protoreaster
+// nodosus) is a cream, a tan or a red orange with dark brown horns (`tip`).
+export const SEA_STAR: FloorPalette = { main: [ 0x1c4aa8, 0x2056b4, 0xc0602a, 0xb23a2a, 0x8a7650, 0x6a4a96 ], tip: [ 0x3a6cc8, 0x4078d0, 0xd88a4a, 0xd0604a, 0xa89468, 0x8c6cb4 ], rough: 0.6 };
+export const HORNED_STAR: FloorPalette = { main: [ 0xc4ac84, 0xb48c5c, 0xb04a2c, 0xa8683c ], tip: [ 0x2a1c16, 0x2e2018, 0x1e1410, 0x3a2418 ], rough: 0.7 };
+export const BRANCHING_CORAL: FloorPalette ={ main: [ 0x653e20, 0x5e4224, 0x70441f, 0x543a22 ], tip: [ 0xae7e4c, 0xa87a52, 0xb4844a, 0x9e7450 ], rough: 0.85 };

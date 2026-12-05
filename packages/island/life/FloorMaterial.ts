@@ -5,7 +5,7 @@ import {
 	normalize, sign, dFdx, dFdy, positionView, normalView, positionWorld, varying,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
-import { FLOOR_PART, TABLE_RIM } from './FloorGeometry.ts';
+import { CLAM, FLOOR_PART, TABLE_RIM } from './FloorGeometry.ts';
 import type { FloorPalette } from './FloorSpecies.ts';
 
 type F = THREE.Node<'float'>;
@@ -137,6 +137,22 @@ const TABLE_PAINT = { tone: [ 0.68, 1.2 ], patches: 2.5, mottle: [ 0.72, 1.18 ],
 // along it its tip is paler and how far toward the tip's colour.
 const THICKET_PAINT = { tips: [ 13, 19 ], dot: [ 0.2, 0.32 ], mean: 0.24, shade: [ 0.3, 0.7 ], pale: 0.42, open: [ 0.5, 0.9 ], foot: 0.55, tipFrom: 0.35, tipPale: 0.8 } as const;
 
+// The giant clam's mantle (`giantClamPaint`): its spots' cells a metre (at scale 1), the noise's level
+// over which a cell is a spot (none at the first, all at the second), and the spots' share at the
+// noise's mean, toward which they fade where a cell is under a few pixels (`fade`: cells per pixel,
+// at full and at none); the band of the second colour along its rim (from none at the first share of
+// the way out to all at the second); the incurrent slit along the midline of one half (its half-width,
+// m, and the shares of the half-length it runs between), dark, faded out where a pixel is wider than
+// it. The shell's growth bands (`growth`: over its height) and its coralline crusts' patches
+// (`crust`: cells a metre, and the level as for the spots, and their share at the mean) fade to their
+// means the same way. Both means measured over a million points of the noise.
+const CLAM_PAINT = {
+	spots: 70, level: [ 0.62, 0.72 ], mean: 0.239, fade: [ 0.25, 0.6 ], band: [ 0.8, 0.95 ], slit: 0.0035, slitAlong: [ 0.12, 0.7 ],
+	growth: 40, crust: 30, crustLevel: [ 0.45, 0.7 ], crustMean: 0.381,
+} as const;
+// A sea star's mottle (`seaStarPaint`): its spots' cells a metre (at scale 1), the noise's level over
+// which a cell is a spot, and the spots' share at the noise's mean.
+const STAR_PAINT = { spots: 160, level: [ 0.55, 0.7 ], mean: 0.33 } as const;
 const c = ( hex: number ): V3 => color( hex ) as unknown as V3;
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
@@ -150,6 +166,9 @@ const vnoise = ( p: V2 ): F => {
 
 };
 const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
+// 1 on the part `id`, else 0: a weight to blend by, where the values blended take screen derivatives
+// and so may not be built in a branch (docs/reference/three-behaviour.md, select() of large operands)
+const onPart = ( part: F, id: number ): F => step( abs( part.sub( id ) ), 0.5 );
 // the morph's colour of a list, by the morph index
 const pick = ( list: readonly number[], m: F ): V3 => {
 
@@ -371,6 +390,55 @@ export const thicketPaint = ( rough: number ): FloorPainter => ( aData, part, p,
 	const branch = mix( main.mul( mix( float( T.foot ), float( 1 ), smoothstep( 0, 0.4, w ) ) ), tip, smoothstep( T.tipFrom, 1, w ).mul( T.tipPale ) ).mul( aData.z.mul( 0.3 ).add( 0.85 ) );
 	const isBranch = isPart( part, FLOOR_PART.BRANCH );
 	return { color: select( isBranch, branch, canopy ), rough: float( rough ), ao: select( isBranch, float( 1 ), mix( float( T.open[ 0 ] ), float( T.open[ 1 ] ), w ) ) };
+
+};
+
+/** A sea cucumber: black, speckled with its papillae, browner on its sole. */
+export const seaCucumberPaint = ( rough: number ): FloorPainter => ( _aData, _part, p, main, tip ) => {
+
+	const papillae = smoothstep( 0.62, 0.8, vnoise( vec2( p.x.mul( 120 ), p.z.add( p.y ).mul( 120 ) ) ) );
+	let col: V3 = main.mul( papillae.mul( 0.6 ).add( 1 ) );
+	col = mix( col, tip, smoothstep( 0.03, 0.012, p.y ) );
+	return { color: col, rough: float( rough ) };
+
+};
+
+/** A sea star: the morph's colour, each arm a little lighter or darker than the next, mottled with
+ * its second colour (faded to the mottle's mean where a spot is under a pixel); a horned star's
+ * horns are its second colour whole (`horned`), and its body is not mottled. */
+export const seaStarPaint = ( rough: number, horned: boolean ): FloorPainter => ( aData, part, p, main, tip, seed ) => {
+
+	const q = vec2( p.x, p.z ).mul( STAR_PAINT.spots ).add( seed.mul( 29.3 ) ).toVar();
+	const spots = mix( float( STAR_PAINT.mean ), smoothstep( STAR_PAINT.level[ 0 ], STAR_PAINT.level[ 1 ], vnoise( q ) ), smoothstep( 1.2, 0.4, length( fwidth( q ) ) ) );
+	const body = main.mul( aData.z.mul( 0.2 ).add( 0.9 ) );
+	const col = horned ? mix( mix( body, body.mul( 0.8 ), spots ), tip, onPart( part, FLOOR_PART.HORN ) ) : mix( body, tip, spots.mul( 0.7 ) );
+	return { color: col, rough: float( rough ) };
+
+};
+
+/** A giant clam: the mantle the morph's colour, spotted with its second colour and banded with
+ * it along the rim, the incurrent slit a dark line along the midline of one half, the siphon paler
+ * round its dark opening; the shell an encrusted grey-cream, banded by its growth (`shell`: its
+ * colours, one picked per clam, its coralline crusts' and its roughness). */
+export const giantClamPaint = ( rough: number, shell: { colours: readonly number[]; crust: number; rough: number } ): FloorPainter => ( aData, part, p, main, tip, seed ) => {
+
+	const C = CLAM_PAINT;
+	const q = vec2( p.x, p.z ).mul( C.spots ).add( seed.mul( 53.1 ) ).toVar();
+	const spots = mix( float( C.mean ), smoothstep( C.level[ 0 ], C.level[ 1 ], vnoise( q ) ), smoothstep( C.fade[ 1 ], C.fade[ 0 ], length( fwidth( q ) ) ) );
+	let mantle: V3 = mix( main, tip, max( spots.mul( 0.85 ), smoothstep( C.band[ 0 ], C.band[ 1 ], aData.w ) ) );
+	const along = p.x.negate().div( CLAM.length / 2 );
+	const slit = smoothstep( C.slit, C.slit * 0.4, abs( p.z ) ).mul( step( C.slitAlong[ 0 ], along ) ).mul( step( along, C.slitAlong[ 1 ] ) );
+	mantle = mix( mantle, main.mul( 0.25 ), slit.mul( smoothstep( 1, 0.4, fwidth( p.z ).div( C.slit ) ) ) );
+	const siphon = mix( mix( main, c( 0xb4ac94 ), 0.45 ), c( 0x161410 ), smoothstep( 0.85, 0.95, aData.w ) );
+	// the shell
+	const g = aData.w.mul( C.growth );
+	const growth = mix( float( 0.5 ), smoothstep( 0.3, 0.7, fract( g ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
+	const r = vec2( p.x.add( p.y ), p.z.sub( p.y ) ).mul( C.crust ).add( seed.mul( 17.3 ) ).toVar();
+	const crust = mix( float( C.crustMean ), smoothstep( C.crustLevel[ 0 ], C.crustLevel[ 1 ], vnoise( r ) ), smoothstep( C.fade[ 1 ], C.fade[ 0 ], length( fwidth( r ) ) ) );
+	const which = floor( seed.mul( shell.colours.length ) );
+	const shellColour = mix( pick( shell.colours, which ), c( shell.crust ), crust.mul( 0.7 ) ).mul( growth.mul( 0.15 ).add( 0.85 ) );
+	const isShell = onPart( part, FLOOR_PART.SHELL );
+	return { color: mix( mix( mantle, siphon, onPart( part, FLOOR_PART.SIPHON ) ), shellColour, isShell ), rough: mix( float( rough ), float( shell.rough ), isShell ) };
 
 };
 

@@ -7,7 +7,7 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
 import { haloAt, reefMapSteps, type ReefMap } from './ReefMap.ts';
-import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
+import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
 
 // The sea floor's fixed life.
 //
@@ -32,12 +32,19 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 //         (THICKETS) overlap each other by about half, each with its own outline, heading and
 //         height, into one continuous thicket per stand. A stand's colonies are mostly of one morph
 //         (MORPH). Every coral stays CLEAR metres under the sea's mean level.
-//   - on the sand, the tape seagrass (Enhalus acoroides) wherever the floor's seagrass cover is
-//     (Seabed.ts `meadow`: the sheltered shallows' sand, never on a reef body or close to one), a
-//     clump of shoots per MEADOW.cell square with the cover's chance, the clumps overlapping into a
-//     closed meadow; the blades alone draw it, the sand under them is the bed's, which the floor's
-//     material shades by the same cover (TerrainMaterial.ts MEADOW_SHADE). It keeps out of the pale
-//     sand round a body (ReefMap.ts) and is drawn no deeper than MEADOW.depth.
+//   - on the sand, the tape seagrass (Enhalus acoroides) by the floor's seagrass cover (Terrain.ts
+//     `meadow`: the sheltered shallows' sand, never on a reef body or close to one). Where the cover
+//     is whole, a clump of shoots per MEADOW.cell square, the clumps overlapping into a closed
+//     meadow; where it is thin, lone tufts of a few clumps (TUFTS), fewer the thinner it is. The
+//     leaves lengthen with the depth, from under a metre in the shallows to about two in the
+//     deepest meadows. The blades alone draw it; the sand under them is the bed's, which the
+//     floor's material shades by the same cover (TerrainMaterial.ts MEADOW_SHADE). It keeps out of
+//     the pale sand round a body (ReefMap.ts) and is drawn no deeper than MEADOW.depth.
+//   - the animals that lie on the floor, few of each, where each lives: giant clams (Tridacna) set
+//     in the reef's bare rock in the light of the shallow tops (CLAMS); slender sea stars (Linckia)
+//     on that bare rock and on the sand at a body's foot; horned sea stars (Protoreaster nodosus)
+//     on the sand of the meadows' thin ground; black sea cucumbers (Holothuria atra) on the sand,
+//     most at a body's foot and in its pools of sand (LYING).
 // Nothing grows on the stones at the cliffs' feet (Stones.ts). Everything is a function of the land
 // (the habitat's fields, the reef's bodies) and fixed seeds, laid out once at load: every pass takes
 // one candidate per square of its own world-anchored grid, its numbers from the square's hash.
@@ -173,8 +180,38 @@ const coverNoise = ( x: number, z: number ) => fbm2( x / COVER.size + 17.3, z / 
 const zoneNoise = ( x: number, z: number ) => fbm2( x / ZONE.wander + 3.3, z / ZONE.wander + 11.7, 2 );
 // The tape seagrass's meadow (`meadow`): a clump a `cell` square; the cover's chance, none at the
 // first of `cover` and whole at the second; the deepest it is drawn (m: the beds' cover already ends
-// by then, Bathymetry.ts SEAGRASS_DEPTH); and how far it keeps from a stone (m).
-const MEADOW = { cell: 0.3, cover: MEADOW_COVER, depth: 9, offStones: 0.3 } as const;
+// by then, Bathymetry.ts SEAGRASS_DEPTH); and how far it keeps from a stone (m). A clump's leaves
+// lengthen with the depth, `length[ 0 ]` plus `length[ 1 ]` for each metre of it (its scale: 1.15 m
+// of leaf at 1), and a larger clump covers more of the floor, so fewer are laid: the chance falls
+// by the scale to the power `fewer`.
+// Under the meadow's cover the sand carries lone tufts (TUFTS): one to a `cell` square at most, with
+// the chance `most` where the cover is `cover` and in proportion under it, none under `least`; a
+// tuft is a few clumps within its `radius` (m), most at its middle, and stands whole inside its
+// square.
+const MEADOW = { cell: 0.3, cover: MEADOW_COVER, depth: 9, offStones: 0.3, length: [ 0.75, 0.22 ], fewer: 1 } as const;
+const TUFTS = { cell: 2.4, cover: 0.16, least: 0.02, most: 0.55, radius: [ 0.25, 0.7 ], fill: 0.85 } as const;
+// The giant clams (`reef`): a candidate a `cell` square of a body's top, at least `inside` metres
+// inside its outline, with `chance` between the `depth`s (m) their mantle's symbiotic algae have
+// the light at, where the top is level (its normal's y at least `level`). It and what lies on the rock (LYING `rock`) keep BARE of the summed radii from a
+// table's plate and from a thicket's piece, whose outlines wander past their radii.
+const CLAMS = { cell: 2.5, chance: 0.9, depth: [ 1, 5 ], inside: 0.6, level: 0.9 } as const;
+const BARE = { tables: 1.15, thickets: 1 } as const;
+// What lies on the floor (`reef`, `sand`), by kind: a candidate a `cell` square between the `depth`s
+// (m), taken with the chance `rock` on a body's bare top; on the sand, `open` anywhere, more by
+// `foot` at a body's foot and in its pools of sand (whole within the first of FOOT metres of its
+// outline, none past the second) and by `grass` where the seagrass grows (whole from the first to
+// the second of GRASS, its cover), on the sand its clumps leave open: the meadows' thin ground, their
+// edges and their gaps. It lies `sink` metres into the floor at scale 1.
+const LYING = {
+	'sea cucumbers': { cell: 2, depth: [ 0.8, 8 ], rock: 0, open: 0.04, foot: 0.3, grass: 0.2, sink: 0.012, salt: 0x2c0b },
+	'sea stars': { cell: 2.5, depth: [ 0.7, 6 ], rock: 0.7, open: 0.01, foot: 0.15, grass: 0, sink: 0.002, salt: 0x57a3 },
+	'horned sea stars': { cell: 2, depth: [ 0.7, 5 ], rock: 0, open: 0.03, foot: 0, grass: 0.7, sink: 0.002, salt: 0x57a4 },
+} as const;
+const FOOT = [ 0.5, 6 ] as const;
+const GRASS = [ 0.02, 0.2 ] as const;
+// the share of a kind that lives between the depths `d` at `depth` (m), fading over a metre at
+// each end
+const depthShare = ( d: Range, depth: number ) => smoothstep( d[ 0 ] - 0.5, d[ 0 ] + 0.5, depth ) * ( 1 - smoothstep( d[ 1 ] - 1, d[ 1 ] + 1, depth ) );
 // the square (m) the colonies are kept in for drawing only those in view
 const CELL = 16;
 // the salt of the hash that keeps a colony at a density under 1
@@ -260,7 +297,7 @@ export function floorKinds(): FloorKind[] {
 		{
 			// (`thin`: about the width of the far level's leaf, which the island's views draw)
 			name: 'enhalus', whole: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
-			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, capacity: 24000, stiffness: 0.3, scale: [ 0.6, 1.15 ], radius: 0.26,
+			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, capacity: 24000, stiffness: 0.3, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
@@ -276,6 +313,23 @@ export function floorKinds(): FloorKind[] {
 			name: 'branching coral', regrow: true, palette: FS.BRANCHING_CORAL, paint: thicketPaint( FS.BRANCHING_CORAL.rough ), geometry: G.branchingCoralGeometry, lod: true, lodPixels: 320,
 			capacity: 4000, stiffness: 1e3, scale: [ 0.45, 1.5 ], radius: 1,
 			warp: 0.2, tall: 0.2,
+		},
+		{
+			// (its scale times CLAM.length is its shell's length: 0.35 to 0.85 m)
+			name: 'giant clams', palette: FS.GIANT_CLAM, paint: giantClamPaint( FS.GIANT_CLAM.rough, FS.CLAM_SHELL ), geometry: G.giantClamGeometry, lod: true,
+			capacity: 500, stiffness: 1e3, scale: [ 1.25, 3 ], radius: 0.16,
+		},
+		{
+			name: 'sea cucumbers', palette: FS.SEA_CUCUMBER, paint: seaCucumberPaint( FS.SEA_CUCUMBER.rough ), geometry: G.seaCucumberGeometry, lod: true,
+			capacity: 2000, stiffness: 1e3, scale: [ 0.7, 1.5 ], radius: 0.18,
+		},
+		{
+			name: 'sea stars', palette: FS.SEA_STAR, paint: seaStarPaint( FS.SEA_STAR.rough, false ), geometry: ( far ) => G.seaStarGeometry( 'slender', far ), lod: true,
+			capacity: 1500, stiffness: 1e3, scale: [ 0.8, 1.3 ], radius: G.STARS.slender.arm,
+		},
+		{
+			name: 'horned sea stars', palette: FS.HORNED_STAR, paint: seaStarPaint( FS.HORNED_STAR.rough, true ), geometry: ( far ) => G.seaStarGeometry( 'horned', far ), lod: true,
+			capacity: 2000, stiffness: 1e3, scale: [ 0.9, 1.4 ], radius: G.STARS.horned.arm,
 		},
 	];
 
@@ -500,7 +554,9 @@ export class FloorLife {
 		yield* this.reef( H, sites );
 		// the reef map (ReefMap.ts), whose pale sand round the bodies the meadow's shoots keep out of
 		const map = yield* reefMapSteps( H );
-		yield* this.meadow( H, map, sites );
+		const clumps = discs( 2 );
+		yield* this.meadow( H, map, sites, clumps );
+		yield* this.sand( H, sites, clumps );
 		const laid: FloorLaid = { store: [], cells: [], counts: [], map };
 		for ( let i = 0; i < this.kinds.length; i ++ ) yield* this.write( i, sites[ i ], laid );
 		return laid;
@@ -524,8 +580,9 @@ export class FloorLife {
 
 	// The tape seagrass's meadow (MEADOW): a clump of shoots per grid cell with the cover's chance
 	// (Seabed.ts `meadow`), except in the pale sand round a reef body and next to a stone; the clumps'
-	// heights vary little (their shoots' own vary more), so no clump stands apart.
-	private * meadow( H: SeaHabitat, map: Uint8Array, sites: Site[][] ): Generator<void, void> {
+	// heights vary little (their shoots' own vary more), so no clump stands apart. `clumps` takes
+	// each clump's footprint, for what lies on the sand between them (`sand`).
+	private * meadow( H: SeaHabitat, map: Uint8Array, sites: Site[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
 
 		const cell = MEADOW.cell, B = H.bounds, k = this.index( 'enhalus' ), K = this.kinds[ k ];
 		for ( let j = Math.floor( B.z0 / cell ); j * cell < B.z1; j ++ ) {
@@ -535,20 +592,36 @@ export class FloorLife {
 				const rng = mulberry32( seedOf( i, j, 0xe31 ) );
 				const x = ( i + rng() ) * cell, z = ( j + rng() ) * cell;
 				const g0 = H.grass( x, z );
-				if ( g0 <= MEADOW.cover[ 0 ] ) continue;
-				const g = g0 * ( 1 - haloAt( map, x, z ) ), full = smoothstep( MEADOW.cover[ 0 ], MEADOW.cover[ 1 ], g );
-				if ( rng() >= full ) continue;
+				if ( g0 <= TUFTS.least ) continue;
+				const g = g0 * ( 1 - haloAt( map, x, z ) );
+				// how full the ground is here: the meadow's cover, or a lone tuft's own
+				let full = smoothstep( MEADOW.cover[ 0 ], MEADOW.cover[ 1 ], g );
+				if ( full < 1 ) {
+
+					const T = TUFTS, ti = Math.floor( x / T.cell ), tj = Math.floor( z / T.cell ), tuft = mulberry32( seedOf( ti, tj, 0x7f7 ) );
+					if ( tuft() < T.most * Math.min( 1, g / T.cover ) ) {
+
+						const cx = ( ti + 0.3 + 0.4 * tuft() ) * T.cell, cz = ( tj + 0.3 + 0.4 * tuft() ) * T.cell;
+						const r = T.radius[ 0 ] + ( T.radius[ 1 ] - T.radius[ 0 ] ) * tuft(), dd = ( ( x - cx ) ** 2 + ( z - cz ) ** 2 ) / ( r * r );
+						if ( dd < 1 ) full = Math.max( full, T.fill * ( 1 - dd ) );
+
+					}
+
+				}
+				if ( full <= 0 ) continue;
 				const y = H.bed( x, z ), depth = - y;
 				// (no deeper than MEADOW.depth: past it the eye sees the meadow's tint on the floor and
 				// not its blades, SeabedLook.ts)
 				if ( depth > MEADOW.depth || H.coast( x, z ) < 1 || ! H.offStones( x, z, MEADOW.offStones ) ) continue;
-				// the leaves lengthen a little with the depth (less light, calmer water); a thin edge's
-				// shoots are short; and a quarter of the water stays over the tallest leaf
-				const length = ( 0.8 + 0.05 * depth ) * ( 0.9 + 0.2 * rng() ) * ( 0.75 + 0.25 * full );
+				// the leaves lengthen with the depth (less light, calmer water); a thin edge's shoots
+				// are short; and a quarter of the water stays over the tallest leaf
+				const length = ( MEADOW.length[ 0 ] + MEADOW.length[ 1 ] * depth ) * ( 0.9 + 0.2 * rng() ) * ( 0.75 + 0.25 * full );
 				const scale = Math.min( Math.max( length, K.scale[ 0 ] ), K.scale[ 1 ], 0.75 * depth / G.FLOOR_HEIGHT.enhalus );
 				if ( scale < K.scale[ 0 ] * 0.7 ) continue;
+				if ( rng() >= full / Math.max( 1, scale ) ** MEADOW.fewer ) continue;
 				const tilt = new THREE.Vector3( ( rng() - 0.5 ) * 0.2, 1, ( rng() - 0.5 ) * 0.2 ).normalize();
 				sites[ k ].push( { x, y: y - 0.02, z, scale, up: tilt, yaw: rng() * TAU, seed: rng(), morph: Math.floor( rng() * K.palette.main.length ) } );
+				clumps.add( x, z, K.radius * scale );
 
 			}
 			yield;
@@ -675,10 +748,10 @@ export class FloorLife {
 		}
 
 		// the branching corals' pieces
+		const pieces = discs( 2 * this.kinds[ branching ].radius * this.kinds[ branching ].scale[ 1 ] * 1.05 );
 		{
 
 			const K = this.kinds[ branching ], tallest = G.FLOOR_HEIGHT.thicket * ( 1 + ( K.tall ?? 0 ) );
-			const pieces = discs( 2 * K.radius * K.scale[ 1 ] * 1.05 );
 			yield* each( THICKETS.cell, 0x51c3, ( rng, x, z, inside ) => {
 
 				const top = H.reefTop( x, z );
@@ -696,6 +769,82 @@ export class FloorLife {
 				sites[ branching ].push( { x, y, z, scale, up, yaw: rng() * TAU, seed: rng(), morph: morphOf( K, rng, x, z, THICKETS.own ) } );
 
 			} );
+
+		}
+
+		// on the rock the corals and the Sargassum leave bare: the giant clams, set in it with their
+		// gape turned up toward the light, then what lies on it (LYING `rock`)
+		const lying = discs( 2 );
+		const bare = ( x: number, z: number, top: number, r: number ) => bed( x, z, top ) <= - BEDS.gap && plates.fits( x, z, r, BARE.tables ) && pieces.fits( x, z, r, BARE.thickets ) && lying.fits( x, z, r, 1 );
+		{
+
+			const k = this.index( 'giant clams' ), K = this.kinds[ k ], high = G.CLAM.height - G.CLAM.sunk + G.CLAM.swell;
+			yield* each( CLAMS.cell, 0x6c1a, ( rng, x, z, inside ) => {
+
+				const top = H.reefTop( x, z );
+				if ( inside < CLAMS.inside || rng() >= CLAMS.chance * depthShare( CLAMS.depth, - top ) ) return;
+				const scale = between( rng, K.scale ), r = K.radius * scale, n = normalAt( x, z );
+				if ( n.y < CLAMS.level || top + high * scale > - CLEAR || ! bare( x, z, top, r ) ) return;
+				lying.add( x, z, r );
+				sites[ k ].push( { x, y: top - 0.01, z, scale, up: n.lerp( _up, 0.5 ).normalize(), yaw: rng() * TAU, seed: rng(), morph: Math.floor( rng() * K.palette.main.length ) } );
+
+			} );
+
+		}
+		for ( const [ name, L ] of Object.entries( LYING ) ) {
+
+			if ( L.rock <= 0 ) continue;
+			const k = this.index( name ), K = this.kinds[ k ];
+			yield* each( L.cell, L.salt, ( rng, x, z ) => {
+
+				const top = H.reefTop( x, z );
+				if ( rng() >= L.rock * depthShare( L.depth, - top ) ) return;
+				const scale = between( rng, K.scale ), r = K.radius * scale;
+				if ( ! bare( x, z, top, r ) ) return;
+				lying.add( x, z, r );
+				sites[ k ].push( { x, y: top - L.sink * scale, z, scale, up: normalAt( x, z ), yaw: rng() * TAU, seed: rng(), morph: Math.floor( rng() * K.palette.main.length ) } );
+
+			} );
+
+		}
+
+	}
+
+	// What lies on the sand (LYING): the sea cucumbers and the sea stars, each kind a candidate per
+	// square of its own grid, on the sand off the reef's rock and in the pools of sand in a body's
+	// top, clear of the stones, of the seagrass's clumps (`clumps`) and of each other, turned onto the
+	// floor's slope.
+	private * sand( H: SeaHabitat, sites: Site[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
+
+		const B = H.bounds, lying = discs( 2 ), e = 0.2;
+		for ( const [ name, L ] of Object.entries( LYING ) ) {
+
+			const k = this.index( name ), K = this.kinds[ k ], cell = L.cell;
+			for ( let j = Math.floor( B.z0 / cell ); j * cell < B.z1; j ++ ) {
+
+				for ( let i = Math.floor( B.x0 / cell ); i * cell < B.x1; i ++ ) {
+
+					// (the salt apart from the same grid's over the reef's tops)
+					const rng = mulberry32( seedOf( i, j, L.salt + 0x100 ) );
+					const x = ( i + rng() ) * cell, z = ( j + rng() ) * cell;
+					if ( H.coast( x, z ) < 2 ) continue;
+					const inside = H.reefInside( x, z ), pool = inside > - 0.3;
+					// (on a body, only in a pool's sand)
+					if ( pool && H.reefPool( x, z ) < 0.8 ) continue;
+					const y = H.floor( x, z ), g = H.grass( x, z );
+					const foot = pool ? 1 : 1 - smoothstep( FOOT[ 0 ], FOOT[ 1 ], - inside );
+					const grass = smoothstep( GRASS[ 0 ], GRASS[ 1 ], g );
+					if ( rng() >= depthShare( L.depth, - y ) * ( L.open + L.foot * foot + L.grass * grass ) ) continue;
+					const scale = between( rng, K.scale ), r = K.radius * scale;
+					if ( ! H.offStones( x, z, 0.3 + r ) || ! lying.fits( x, z, r, 1 ) || ! clumps.fits( x, z, r, 1 ) ) continue;
+					lying.add( x, z, r );
+					const up = new THREE.Vector3( H.floor( x - e, z ) - H.floor( x + e, z ), 2 * e, H.floor( x, z - e ) - H.floor( x, z + e ) ).normalize();
+					sites[ k ].push( { x, y: y - L.sink * scale, z, scale, up, yaw: rng() * TAU, seed: rng(), morph: Math.floor( rng() * K.palette.main.length ) } );
+
+				}
+				if ( ( j & 15 ) === 15 ) yield;
+
+			}
 
 		}
 

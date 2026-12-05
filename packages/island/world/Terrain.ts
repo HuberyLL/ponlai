@@ -106,9 +106,19 @@ const SHALLOWS = {
 // over which the shallows widen; and the least share of the shallows' width that lies behind the
 // crest.
 const REEF = { facing: [ 0, 0.8 ], built: [ 0.1, 0.6 ], centre: 0.3, least: 0.45 } as const;
-// The seagrass: the depths (m) over which a meadow thins out, what is added to its noise
-// everywhere, and how much the lee adds to it (and the swell's side takes off).
-const MEADOW = { depth: [ 5, 6.5 ], more: 0.1, lee: 0.2 } as const;
+// The seagrass (`meadow`, its cover): the depths (m) over which it comes in, where its shortest
+// shoots keep under the surface (`shallow`), and thins out (`depth`), and the distances from the
+// shore (m) over which it comes in, past the swash (`shore`); what is added to the
+// meadows' noise everywhere, and how much the lee adds to it (and the swell's side takes off); the
+// window of that noise over which a meadow closes (`edge`). A meadow has blowouts, holes of bare
+// sand (`hole`: the window of their own noise, of `holeSize` m). Round it lie patches a few metres
+// across, as far as `fringe` of the meadows' noise below its edge: a noise of `patchSize` m over a
+// threshold that falls from `patch[ 0 ]` at the fringe's end to `patch[ 1 ]` at the meadow, so they
+// grow fewer and smaller away from it. The rest of the sheltered sand carries lone tufts: a cover
+// of `lone`, under the cover a meadow's sand is shaded from (Seabed.ts MEADOW_COVER), from
+// `loneFrom` of the meadows' noise and in drifts (`drift`: the window of a noise of `driftSize` m),
+// which the floor's life reads as how many tufts stand there (life/FloorLife.ts).
+const MEADOW = { shallow: [ 0.7, 1.1 ], depth: [ 5, 6.5 ], shore: [ 3.5, 7 ], more: 0.1, lee: 0.2, edge: [ 0.08, 0.2 ], hole: [ 0.14, 0.2 ], holeSize: 9, fringe: 0.3, patch: [ 0.34, 0.03 ], patchEdge: 0.06, patchSize: 6, lone: 0.16, loneFrom: [ - 0.45, - 0.2 ], drift: [ - 0.12, 0.12 ], driftSize: 16 } as const;
 /** The depth (m) at which the sea floor fades from the island view: the shallows' outer edge. */
 export const VISIBLE_DEPTH = SHALLOWS.visible;
 // How deep the rock lies under the sand under the sea (m).
@@ -425,7 +435,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	// (the way out to sea: the gradient of the land's distance blurred wide)
 	const ge = 4, gx = read( g.far, x + ge, z ) - read( g.far, x - ge, z ), gz = read( g.far, x, z + ge ) - read( g.far, x, z - ge ), gl = Math.sqrt( gx * gx + gz * gz );
 	if ( d > 0 ) planReef( x, z, ox, oz, d, q, crestAt, facing, lagoon, gl < 1e-6 ? 0 : gx / gl, gl < 1e-6 ? 0 : gz / gl, R, plan );
-	else { plan.inside = - REEF_LIMIT; plan.rock = - 30; plan.sand = 3; plan.pool = 0; plan.cover = 0; }
+	else { plan.inside = - REEF_LIMIT; plan.rock = - 30; plan.sand = 3; plan.pool = 0; plan.cover = 0; plan.pass = 0; }
 
 	// ---- the fall: from the terrace's edge the bed falls away at the fall's slope, steepens and
 	// levels off into the deep floor; the sand and the rock under it fall alike
@@ -483,13 +493,28 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	out.height = height; out.rock = rock; out.sand = sand;
 	out.sandTop = smoothstep( - 0.06, 0.06, sand - rock );
 	out.beach = beach; out.cliff = cliff; out.wide = wide; out.edge = edge; out.across = clamp01( q / W ); out.edgeRun = edgeRun; out.plateau = P;
-	// a seagrass meadow: on the platform's sand from 1.2 m deep down to MEADOW's depths, behind
-	// the crest, off the shore's first metres, more of it in the lee (its outline
-	// wanders with two noises, so it has no straight side). The reef takes its ground out of it
-	// (`sandTop`, and Seabed.ts for a margin round it).
-	const mx = x + 9 * fbm2( x / 26 + ox + 3.1, z / 26 + oz - 7.7, 3 ), mz = z + 8 * fbm2( x / 7 + 9.1, z / 7 + 4.3, 2 );
-	out.meadow = q < crestAt - 2 && depth > 1.2 && depth < MEADOW.depth[ 1 ] ? smoothstep( 0.08, 0.2, fbm2( mx / ( 0.7 * R ) + ox - 6.6, mz / ( 0.7 * R ) + oz + 1.9, 3 ) + MEADOW.more + MEADOW.lee * ( 0.5 - facing ) )
-		* smoothstep( 1.2, 1.8, depth ) * ( 1 - smoothstep( MEADOW.depth[ 0 ], MEADOW.depth[ 1 ], depth ) ) * smoothstep( 2, 8, crestAt - q ) * smoothstep( 4, 9, s ) * out.sandTop : 0;
+	// the seagrass: on the platform's sand within MEADOW's depths, behind the crest, off the
+	// shore's first metres and out of the passes, more of it in the lee. The reef
+	// takes its ground out of it (`sandTop`, and Seabed.ts for a margin round it).
+	out.meadow = 0;
+	if ( q < crestAt - 2 && depth > MEADOW.shallow[ 0 ] && depth < MEADOW.depth[ 1 ] ) {
+
+		const M = MEADOW;
+		// (the meadows' outlines wander with two noises, so they have no straight side)
+		const mx = x + 9 * fbm2( x / 26 + ox + 3.1, z / 26 + oz - 7.7, 3 ), mz = z + 8 * fbm2( x / 7 + 9.1, z / 7 + 4.3, 2 );
+		const n = fbm2( mx / ( 0.7 * R ) + ox - 6.6, mz / ( 0.7 * R ) + oz + 1.9, 3 ) + M.more + M.lee * ( 0.5 - facing );
+		// a meadow, with its blowouts
+		const whole = smoothstep( M.edge[ 0 ], M.edge[ 1 ], n ) * ( 1 - smoothstep( M.hole[ 0 ], M.hole[ 1 ], fbm2( mx / M.holeSize + ox + 14.2, mz / M.holeSize + oz - 30.6, 2 ) ) );
+		// the patches round it, fewer and smaller the farther from it
+		const near = smoothstep( M.edge[ 0 ] - M.fringe, M.edge[ 0 ], n );
+		const from = lerp( M.patch[ 0 ], M.patch[ 1 ], near );
+		const patches = near > 0 ? smoothstep( from, from + M.patchEdge, fbm2( mx / M.patchSize + ox - 22.9, mz / M.patchSize + oz + 17.3, 3 ) ) : 0;
+		// the lone tufts' ground, in drifts over the rest of the sheltered sand
+		const lone = M.lone * smoothstep( M.loneFrom[ 0 ], M.loneFrom[ 1 ], n ) * smoothstep( M.drift[ 0 ], M.drift[ 1 ], fbm2( x / M.driftSize + ox + 37.5, z / M.driftSize + oz - 12.8, 2 ) );
+		out.meadow = Math.max( whole, patches, lone )
+			* smoothstep( M.shallow[ 0 ], M.shallow[ 1 ], depth ) * ( 1 - smoothstep( M.depth[ 0 ], M.depth[ 1 ], depth ) ) * smoothstep( 2, 8, crestAt - q ) * smoothstep( M.shore[ 0 ], M.shore[ 1 ], s ) * out.sandTop * ( 1 - plan.pass );
+
+	}
 	return out;
 
 }

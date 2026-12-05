@@ -40,7 +40,14 @@ import { FloorMesh, ribbon, tube, smoothNormals, ShadeMedium, bakeShade, type Sh
 //     set closest toward the top, each bearing six oblong leaves 7 to 11 cm long (smaller up the
 //     plant); the plants' crowns meet in a bed (FloorLife.ts BEDS sets some five a square metre)
 
-export const FLOOR_PART = { LEAF: 0, STIPE: 1, BLADE: 2, PLATE: 3, STALK: 4, BRANCH: 5, CANOPY: 6, BLADDER: 7 } as const;
+//   - giant clam (Tridacna): a fluted shell 0.28 m long set hinge down in the reef's rock, its
+//     mantle open over the gape (CLAM); the instances' scales make it 0.4 to 0.9 m
+//   - black sea cucumber (Holothuria atra): a soft body 0.35 m long lying on the sand
+//   - sea stars, five-armed, lying flat: a slender one of 13 cm arms, round in section (the blue
+//     Linckia laevigata's form), and a stout one of 11 cm arms from a high disc, a row of blunt horns
+//     along each arm's ridge (Protoreaster nodosus's) (STARS)
+
+export const FLOOR_PART = { LEAF: 0, STIPE: 1, BLADE: 2, PLATE: 3, STALK: 4, BRANCH: 5, CANOPY: 6, BLADDER: 7, BODY: 8, SHELL: 9, MANTLE: 10, SIPHON: 11, ARM: 12, HORN: 13 } as const;
 
 /** The models' heights at scale 1 (m) of the kinds that reach up into the water, for keeping them
  * under the surface (FloorLife.ts): the Sargassum's tallest axis, the tape seagrass's tallest leaf
@@ -594,5 +601,257 @@ function spike( M: FloorMesh, foot: THREE.Vector3, tip: THREE.Vector3, radius: n
 	}
 	const end = M.v( tip, dir, data( 1 ) );
 	for ( let k = 0; k < 3; k ++ ) M.tri( first + k, first + ( k + 1 ) % 3, end );
+
+}
+
+/** The black sea cucumber (Holothuria atra): a soft body 0.35 m long lying along +x in a slight S, thickest in the
+ * middle and tapering to both ends, flattened beneath. */
+export function seaCucumberGeometry( far = false ): THREE.BufferGeometry {
+
+	const M = new FloorMesh();
+	const segs = far ? 5 : 12, L = 0.35, R = 0.035;
+	const pts: THREE.Vector3[] = [];
+	for ( let k = 0; k <= segs; k ++ ) {
+
+		const t = k / segs;
+		pts.push( new THREE.Vector3( ( t - 0.5 ) * L, R * 0.75, 0.025 * Math.sin( t * TAU ) ) );
+
+	}
+	const first = M.pos.length / 3, i0 = M.idx.length;
+	tube( M, pts, ( t ) => R * Math.max( Math.pow( Math.sin( Math.PI * t ), 0.45 ), 0.12 ), far ? 5 : 9, ( t ) => [ 0, FLOOR_PART.BODY, 0.5, t ], true );
+	// flattened beneath: what lies below its axis is squashed onto the floor
+	for ( let v = first; v < M.pos.length / 3; v ++ ) {
+
+		const y = M.pos[ v * 3 + 1 ];
+		M.pos[ v * 3 + 1 ] = y < R * 0.75 ? R * 0.75 - ( R * 0.75 - y ) * 0.6 : R * 0.75 + ( y - R * 0.75 ) * 0.8;
+
+	}
+	smoothNormals( M, first, i0 );
+	return M.build();
+
+}
+
+// The sea stars (`seaStarGeometry`), lying flat on the floor, five arms round a disc. An arm is
+// `arm` long from the centre and `half` wide on each side at its root, narrowing by `taper` of that
+// to its tip, `high` at its ridge and round in section; the disc at the centre is a dome of radius
+// `disc` and height `dome`. Each arm bends a little to one side (`bend`: the most its tip is moved, a
+// share of its length), so no star is a regular figure. A horned star carries blunt cones on its
+// ridges (`horns`: their places along the arm, their radius and their height, m), the near level
+// only.
+export const STARS = {
+	slender: { arm: 0.13, half: 0.017, taper: 0.35, high: 0.015, disc: 0.03, dome: 0.017, bend: 0.12, horns: null },
+	horned: { arm: 0.11, half: 0.034, taper: 0.62, high: 0.022, disc: 0.05, dome: 0.036, bend: 0.05, horns: { at: [ 0.2, 0.45, 0.68 ], radius: 0.008, height: 0.016 } },
+} as const;
+// the columns round a star (a multiple of 10: one on each arm's ridge and one in each gap) and the
+// rings from its centre to its outline, near and far
+const STAR_GRID = [ { cols: 60, rings: 6 }, { cols: 20, rings: 2 } ] as const;
+
+/** A sea star of the form `form` (STARS): aData.w runs from 0 at its centre to 1 at an arm's tip,
+ * aData.z is the arm's own number. */
+export function seaStarGeometry( form: keyof typeof STARS, far = false ): THREE.BufferGeometry {
+
+	const M = new FloorMesh(), S = STARS[ form ], grid = STAR_GRID[ far ? 1 : 0 ], sector = TAU / 5;
+	const rng = mulberry32( form === 'slender' ? 0x57a1 : 0x57a2 );
+	const bends = Array.from( { length: 5 }, () => ( rng() * 2 - 1 ) * S.bend * S.arm ), shades = Array.from( { length: 5 }, () => rng() );
+	const first = M.pos.length / 3, i0 = M.idx.length, up = new THREE.Vector3( 0, 1, 0 ), p = new THREE.Vector3();
+	// the half-width of an arm `along` it (m from the centre)
+	const halfAt = ( along: number ) => S.half * ( 1 - S.taper * Math.min( along / S.arm, 1 ) );
+	// the point at the share `rho` of the way out along the column at the angle `a`: in its arm's
+	// frame, `along` the arm and `across` it
+	const at = ( a: number, rho: number ) => {
+
+		const k = Math.round( a / sector ) % 5, phi = a - Math.round( a / sector ) * sector;
+		// the outline along this column: the arm's side, or its tip
+		const c = Math.cos( phi ), s = Math.abs( Math.sin( phi ) );
+		const side = S.half / ( s + S.half * S.taper * c / S.arm ), out = Math.min( side, S.arm / c );
+		const r = rho * out, along = r * c, across = r * Math.sin( phi );
+		const w = Math.min( Math.abs( across ) / halfAt( along ), 1 ), end = Math.min( along / S.arm, 1 );
+		const ridge = S.high * ( 1 - 0.45 * end ) * Math.sqrt( Math.max( 0, 1 - w * w ) ) * Math.sqrt( Math.max( 0, 1 - end ** 6 ) );
+		const dome = r < S.disc ? S.dome * Math.sqrt( 1 - ( r / S.disc ) ** 2 ) : 0;
+		// (the arm's own bend, across it, growing with the square of the way along)
+		const moved = across + bends[ k ] * end * end, axis = k * sector;
+		p.set( along * Math.cos( axis ) - moved * Math.sin( axis ), rho >= 1 ? 0 : 0.003 + Math.max( ridge, dome ), along * Math.sin( axis ) + moved * Math.cos( axis ) );
+		return [ 0, FLOOR_PART.ARM, shades[ k ], end ] as [ number, number, number, number ];
+
+	};
+	const centre = M.v( p.set( 0, 0.003 + Math.max( S.high, S.dome ), 0 ), up, [ 0, FLOOR_PART.ARM, 0.5, 0 ] );
+	const rows: number[] = [];
+	for ( let i = 1; i <= grid.rings; i ++ ) {
+
+		rows.push( M.pos.length / 3 );
+		// (the rings crowd toward the outline, where the section turns down)
+		const rho = 1 - ( 1 - i / grid.rings ) ** 1.6;
+		for ( let k = 0; k < grid.cols; k ++ ) {
+
+			const d = at( k / grid.cols * TAU, rho );
+			M.v( p, up, d );
+
+		}
+
+	}
+	for ( let k = 0; k < grid.cols; k ++ ) M.tri( centre, rows[ 0 ] + ( k + 1 ) % grid.cols, rows[ 0 ] + k );
+	for ( let i = 0; i + 1 < rows.length; i ++ ) for ( let k = 0; k < grid.cols; k ++ ) {
+
+		const k1 = ( k + 1 ) % grid.cols;
+		M.quad( rows[ i ] + k, rows[ i ] + k1, rows[ i + 1 ] + k1, rows[ i + 1 ] + k );
+
+	}
+	smoothNormals( M, first, i0 );
+	if ( S.horns && ! far ) {
+
+		const H = S.horns;
+		const horn = ( x: number, z: number, y: number, size: number, shade: number ) => tube( M, [ new THREE.Vector3( x, y - 0.002, z ), new THREE.Vector3( x, y + H.height * size * 0.6, z ) ], ( t ) => H.radius * size * ( 1 - 0.45 * t ), 6, () => [ 0, FLOOR_PART.HORN, shade, 1 ], true, 1.2 );
+		horn( 0, 0, 0.003 + S.dome, 1.1, 0.5 );
+		for ( let k = 0; k < 5; k ++ ) H.at.forEach( ( f, j ) => {
+
+			at( k * sector, f * 0.999 );
+			// (on the arm's ridge at that place, bent as the arm is)
+			const along = f * S.arm, axis = k * sector, moved = bends[ k ] * f * f;
+			horn( along * Math.cos( axis ) - moved * Math.sin( axis ), along * Math.sin( axis ) + moved * Math.cos( axis ), p.y, 1 - 0.22 * j, shades[ k ] );
+
+		} );
+
+	}
+	return M.build();
+
+}
+
+// The giant clam (`giantClamGeometry`), Tridacna: a shell `length` long along x at scale 1, set in
+// the rock with its hinge down and its gape up, `sunk` of its `height` under the floor, as the species
+// sits bored into the reef's rock. Each valve is folded into `folds` broad radial folds that rise from
+// the hinge, `fold` deep at the rim; the two valves' folds interlock where they meet, so the gape runs
+// in a zigzag. Below the gape the shell swells `belly` wider on each side at its middle and narrows to
+// the hinge, `hinge` wide on each side. The mantle fills the gape, `gape` wide, swelling `swell` over
+// the rim in two lobes either side of a groove along the midline (`groove`: the share of the swell it
+// takes, over `grooveWidth` of the half-width either side), and spills `spill` out over the shell's
+// rim, its edge ruffled (`ruffle`: a share of the spill, `ruffles` round it) and turned `lip` down
+// over the rim. On the midline toward one end the exhalant siphon stands as a short tube (`siphon`:
+// its place along the half-length, its radius and its height; the near level only). The far level
+// keeps the gape and the shell above the floor in fewer columns, without the folds, the ruffles or
+// the siphon.
+export const CLAM = {
+	length: 0.28, gape: 0.11, height: 0.13, sunk: 0.07, belly: 0.09, hinge: 0.006, folds: 5, fold: 0.01,
+	swell: 0.022, groove: 0.3, grooveWidth: 0.3, spill: 0.014, ruffle: 0.35, ruffles: 13, lip: 0.012,
+	siphon: { at: 0.55, radius: 0.011, height: 0.012 },
+} as const;
+// the columns round the clam, the shell's rows and the mantle's rings inside the rim, near and far
+const CLAM_GRID = [ { cols: 60, shell: 6, mantle: 5 }, { cols: 16, shell: 1, mantle: 2 } ] as const;
+// the siphon's columns
+const SIPHON_SIDES = 10;
+
+/** The giant clam (Tridacna), set hinge down in the rock, its mantle open over the
+ * gape: see CLAM. */
+export function giantClamGeometry( far = false ): THREE.BufferGeometry {
+
+	const M = new FloorMesh(), C = CLAM, grid = CLAM_GRID[ far ? 1 : 0 ], cols = grid.cols;
+	const lx = C.length / 2, gz = C.gape / 2, rim = C.height - C.sunk;
+	// the folds' zigzag at the rim at the angle a round the clam (m along z)
+	const fold = ( a: number ) => far ? 0 : C.fold * Math.cos( 2 * C.folds * a );
+	const p = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 );
+	const first = M.pos.length / 3, i0 = M.idx.length;
+	// a ring of `cols` vertices round the clam, each placed by `at( a )` into p
+	const ringOf = ( at: ( a: number ) => void, d: [ number, number, number, number ] ) => {
+
+		const start = M.pos.length / 3;
+		for ( let k = 0; k < cols; k ++ ) {
+
+			at( k / cols * TAU );
+			M.v( p, up, d );
+
+		}
+		return start;
+
+	};
+	// the quads between each ring and the next, outward or downward
+	const quads = ( rows: number[] ) => {
+
+		for ( let i = 0; i + 1 < rows.length; i ++ ) for ( let k = 0; k < cols; k ++ ) {
+
+			const k1 = ( k + 1 ) % cols;
+			M.quad( rows[ i ] + k, rows[ i ] + k1, rows[ i + 1 ] + k1, rows[ i + 1 ] + k );
+
+		}
+
+	};
+
+	// the shell, from its rim down to the hinge (the far level: to just under the floor), aData.w
+	// 1 at the rim and 0 at the hinge
+	const bottom = far ? ( rim + 0.01 ) / C.height : 1;
+	const shell: number[] = [];
+	for ( let i = 0; i <= grid.shell; i ++ ) {
+
+		const t = bottom * i / grid.shell;
+		const sx = lx * ( 1 - 0.5 * t * t ), sz = ( gz + C.belly * t ) * ( 1 - t * t ) + C.hinge * t * t;
+		shell.push( ringOf( ( a ) => p.set( sx * Math.cos( a ), rim - C.height * t, sz * Math.sin( a ) + fold( a ) * ( 1 - t ) ), [ 0, FLOOR_PART.SHELL, 0.5, 1 - t ] ) );
+
+	}
+	quads( shell );
+	if ( ! far ) {
+
+		const hinge = M.v( p.set( 0, rim - C.height, 0 ), up, [ 0, FLOOR_PART.SHELL, 0.5, 0 ] ), last = shell[ shell.length - 1 ];
+		for ( let k = 0; k < cols; k ++ ) M.tri( last + k, last + ( k + 1 ) % cols, hinge );
+
+	}
+
+	// the mantle, from the centre out to the rim (aData.w the share of the way, 1 on the spill), its
+	// lobes rising over the rim and rolling down over it; the zigzag fades in toward the rim, so the
+	// midline runs straight
+	const lift = C.lip * 0.4;
+	const mantleAt = ( a: number, rho: number ) => {
+
+		const across = rho * Math.sin( a ) / C.grooveWidth, r3 = rho * rho * rho;
+		return p.set( rho * lx * Math.cos( a ), rim + ( C.swell * ( 1 - r3 ) ) * ( 1 - C.groove * Math.exp( - across * across ) ) + lift * r3, rho * gz * Math.sin( a ) + rho * r3 * fold( a ) );
+
+	};
+	// the spill: out along the rim's outward normal (the ellipse's), ruffled
+	const spillAt = ( a: number, out: number, y: number ) => {
+
+		const nx = Math.cos( a ) / lx, nz = Math.sin( a ) / gz, l = Math.hypot( nx, nz );
+		const s = out * ( 1 + ( far ? 0 : C.ruffle * Math.sin( C.ruffles * a + 0.7 ) ) );
+		return p.set( lx * Math.cos( a ) + s * nx / l, y, gz * Math.sin( a ) + fold( a ) + s * nz / l );
+
+	};
+	const centre = M.v( mantleAt( 0, 0 ), up, [ 0, FLOOR_PART.MANTLE, 0.5, 0 ] );
+	const mantle: number[] = [];
+	for ( let i = 1; i <= grid.mantle; i ++ ) {
+
+		const rho = i / grid.mantle;
+		mantle.push( ringOf( ( a ) => mantleAt( a, rho ), [ 0, FLOOR_PART.MANTLE, 0.5, rho ] ) );
+
+	}
+	if ( ! far ) mantle.push( ringOf( ( a ) => spillAt( a, C.spill, rim + lift * 0.75 ), [ 0, FLOOR_PART.MANTLE, 0.5, 1 ] ) );
+	mantle.push( ringOf( ( a ) => spillAt( a, C.spill * ( far ? 0.8 : 0.6 ), rim - C.lip * ( far ? 0.5 : 1 ) ), [ 0, FLOOR_PART.MANTLE, 0.5, 1 ] ) );
+	for ( let k = 0; k < cols; k ++ ) M.tri( centre, mantle[ 0 ] + ( k + 1 ) % cols, mantle[ 0 ] + k );
+	quads( mantle );
+
+	if ( ! far ) {
+
+		// the exhalant siphon on the midline: from the dark hollow of its opening over its rim and down
+		// to its foot in the mantle (aData.w 1 in the opening, 0 at the foot)
+		const S = C.siphon, x = S.at * lx, foot = mantleAt( 0, S.at ).y - 0.003, top = foot + S.height;
+		const hollow = M.v( p.set( x, top - 0.008, 0 ), up, [ 0, FLOOR_PART.SIPHON, 0.5, 1 ] );
+		const rows: number[] = [];
+		for ( const [ r, y, w ] of [ [ S.radius * 0.55, top - 0.003, 1 ], [ S.radius * 0.75, top, 0.8 ], [ S.radius, foot, 0 ] ] ) {
+
+			rows.push( M.pos.length / 3 );
+			for ( let k = 0; k < SIPHON_SIDES; k ++ ) {
+
+				const a = k / SIPHON_SIDES * TAU;
+				M.v( p.set( x + r * Math.cos( a ), y, r * Math.sin( a ) ), up, [ 0, FLOOR_PART.SIPHON, 0.5, w ] );
+
+			}
+
+		}
+		for ( let k = 0; k < SIPHON_SIDES; k ++ ) M.tri( hollow, rows[ 0 ] + ( k + 1 ) % SIPHON_SIDES, rows[ 0 ] + k );
+		for ( let i = 0; i + 1 < rows.length; i ++ ) for ( let k = 0; k < SIPHON_SIDES; k ++ ) {
+
+			const k1 = ( k + 1 ) % SIPHON_SIDES;
+			M.quad( rows[ i ] + k, rows[ i ] + k1, rows[ i + 1 ] + k1, rows[ i + 1 ] + k );
+
+		}
+
+	}
+	smoothNormals( M, first, i0 );
+	return M.build();
 
 }
