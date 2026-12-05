@@ -15,7 +15,9 @@
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs and
 //             tools/island/verify-sea-life.mjs, and runs the docs' lint whatever is staged
-//   --force   runs every check even when this tree passed before
+//   --force   runs every check even when this tree passed before, the world's verifiers too
+//             (each gets `--force`): the run before a merge into the main branch, since a skip
+//             cannot see what lies outside the tree (installed packages, assets, the machine's tools)
 //
 // A check runs when what it reads has changed. The whole list is skipped for a tree that passed
 // it before: when the working tree holds nothing but what is staged (no unstaged change, no
@@ -154,7 +156,7 @@ const checks = [
 	[ 'verify-lint', node( 'repo/verify-lint.mjs' ) ],
 ];
 if ( full || markdownStaged() ) checks.push( [ 'lint:docs', npm( 'lint:docs' ) ] );
-if ( full ) checks.push( [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ], [ 'verify-world-chunks', node( 'island/verify-world-chunks.mjs' ) ], [ 'verify-chunk-derived', node( 'island/verify-chunk-derived.mjs' ) ], [ 'verify-sea-life', node( 'island/verify-sea-life.mjs' ) ] );
+if ( full ) checks.push( [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ], ...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( force ? [ '--force' ] : [] ) ) ] ) );
 
 const results = [];
 const start = performance.now();
