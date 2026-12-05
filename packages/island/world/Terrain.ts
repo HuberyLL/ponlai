@@ -184,9 +184,10 @@ export interface TerrainSample {
 	reef: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT or less far from it)
 	reefPool: number; // 0 .. 1 a pool of sand in the reef's top
 	reefAmount: number; // 0 .. 1 how much reef the coast has here
+	reefPass: number; // 0 .. 1 in a pass through the reef
 	facing: number; // 0 .. 1 how far round to the island's swell side the point lies (0 where no reef is drawn)
 }
-export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, wide: 0, edge: 0, across: 0, edgeRun: 0, meadow: 0, plateau: 0, reef: - REEF_LIMIT, reefPool: 0, reefAmount: 0, facing: 0 } );
+export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, wide: 0, edge: 0, across: 0, edgeRun: 0, meadow: 0, plateau: 0, reef: - REEF_LIMIT, reefPool: 0, reefAmount: 0, reefPass: 0, facing: 0 } );
 const plan = reefPlan();
 
 // ------------------------------------------------------------------ the draw
@@ -391,7 +392,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	if ( u > INLAND ) {
 
 		out.height = out.rock = out.plateau = P; out.sand = 0;
-		out.sandTop = out.beach = out.cliff = out.wide = out.across = out.edgeRun = out.meadow = out.reefPool = out.reefAmount = out.facing = 0; out.edge = - 1; out.reef = - REEF_LIMIT;
+		out.sandTop = out.beach = out.cliff = out.wide = out.across = out.edgeRun = out.meadow = out.reefPool = out.reefAmount = out.reefPass = out.facing = 0; out.edge = - 1; out.reef = - REEF_LIMIT;
 		return out;
 
 	}
@@ -465,7 +466,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	// through the swash and a steeper toe below it, and it buries what rock it covers)
 	const foot = ( sink0 + plunge + 0.45 ) * ( 1 - smoothstep( C.foot[ 0 ], C.foot[ 1 ], s ) );
 	const depth = smin( sink0 + plunge + C.face * q + C.toe * smax( q - C.toeAt, 0, C.toeRound ), smax( bed, foot, 0.2 ), 0.4 );
-	out.reef = d > 0 ? plan.inside : - REEF_LIMIT; out.reefPool = d > 0 ? plan.pool : 0; out.reefAmount = d > 0 ? plan.cover : 0; out.facing = facing;
+	out.reef = d > 0 ? plan.inside : - REEF_LIMIT; out.reefPool = d > 0 ? plan.pool : 0; out.reefAmount = d > 0 ? plan.cover : 0; out.reefPass = d > 0 ? plan.pass : 0; out.facing = facing;
 	const sand = d <= 0 ? - sink0 - plunge + smin( C.face * u, C.berm + C.bermRise * u, 0.2 ) : - depth;
 
 	// ---- the rock on land: a parabola from the sea's level to the plateau, continued below its

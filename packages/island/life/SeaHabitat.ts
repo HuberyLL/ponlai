@@ -24,8 +24,8 @@ import { rockExtent } from '../world/Stones.ts';
 // The lattices, read once at load:
 //   - the zones' (ZONE_CELL, over the terrain's square, SEA_HALF), wherever the bed lies no deeper
 //     than ZONE_DEPTH: the shares that are smooth over metres, read bilinear: the bed's hard ground
-//     (the island's rock at a rocky coast's foot, Seabed.ts) and the reef's own slow fields (Reef.ts
-//     `facing`, `deep`)
+//     (the island's rock at a rocky coast's foot, Seabed.ts), the reef's own slow fields (Reef.ts
+//     `facing`, `deep`, `pass`) and the terrain's distance from the coast
 //   - the reef's (REEF_CELL, over the box round the reef's bodies): `inside`, `top`, `pool` and
 //     `rim` (Reef.ts `reefAt`), which follow the bodies' outlines and so want a finer lattice. Its
 //     nodes are read only round the zones' nodes that lie near a body; the rest are far from every
@@ -37,7 +37,11 @@ import { rockExtent } from '../world/Stones.ts';
 // the zones' lattice (m) and the deepest bed (m) it reads them on
 const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
 // the shares the zones' lattice holds per node
-const G_HARD = 0, G_DISTANCE = 1, G_FACING = 2, G_DEEP = 3, G_N = 4;
+const G_HARD = 0, G_DISTANCE = 1, G_FACING = 2, G_DEEP = 3, G_PASS = 4, G_N = 5;
+// the distance from the coast (m) up to which the shore's field is read: it is the land's own there
+// and stops at LAND_REACH, and the terrain's distance, which the zones' lattice holds, is the same
+// up to the first of NEAR_DISTANCE (Terrain.ts)
+const SHORE_NEAR = 12;
 // the reef's lattice (m), and how many of its cells a zones' cell holds
 const REEF_CELL = 0.5, REEF_PER_ZONE = ZONE_CELL / REEF_CELL;
 // the reef fish's homes on the bodies' tops (`heads`): one per HEAD_CELL metres at most, at least
@@ -142,6 +146,7 @@ export class SeaHabitat {
 			reefAt( terrain, terrainAt( terrain, s, x, z, T ), s, x, z, R );
 			this.zones[ o + G_FACING ] = R.facing;
 			this.zones[ o + G_DEEP ] = R.deep;
+			this.zones[ o + G_PASS ] = R.pass;
 			if ( R.inside <= - REEF_LIMIT ) continue;
 			live[ j * ZONE_N + i ] = 1;
 			i0 = Math.min( i0, i ); i1 = Math.max( i1, i ); j0 = Math.min( j0, j ); j1 = Math.max( j1, j );
@@ -231,12 +236,12 @@ export class SeaHabitat {
 
 	}
 
-	/** The signed distance from the coast (m, > 0 at sea): the shore's field's, the terrain's
-	 * raster's past it. */
+	/** The signed distance from the coast (m, > 0 at sea): the shore's field's near the coast, the
+	 * terrain's farther out, so it goes on growing past the shore's field's reach. */
 	coast( x: number, z: number ): number {
 
 		const d = this.coastAt( x, z );
-		return Number.isNaN( d ) ? Math.max( LAND_REACH, this.zone( x, z, G_DISTANCE ) ) : d;
+		return d < SHORE_NEAR ? d : this.zone( x, z, G_DISTANCE );
 
 	}
 
@@ -312,6 +317,14 @@ export class SeaHabitat {
 
 	}
 
+	/** The share of a pass through the reef at ( x, z ) (0 .. 1): a channel of sand from the moat
+	 * behind the reef out to the open sea (Reef.ts `pass`). */
+	reefPass( x: number, z: number ): number {
+
+		return this.zone( x, z, G_PASS );
+
+	}
+
 	/** The share of hard ground at ( x, z ) (0 .. 1): a reef body, or the island's rock at a rocky
 	 * coast's foot. */
 	hard( x: number, z: number ): number {
@@ -320,10 +333,12 @@ export class SeaHabitat {
 
 	}
 
-	/** Whether ( x, z ) lies at least `gap` metres outside every stone's footprint. */
-	offStones( x: number, z: number, gap: number ): boolean {
+	/** Whether ( x, z ) lies at least `gap` metres outside every stone's footprint; with `above`,
+	 * only the stones whose top stands over that height (m) count: what swims higher passes over
+	 * the rest. */
+	offStones( x: number, z: number, gap: number, above = - Infinity ): boolean {
 
-		return off( this.rocks, x, z, gap );
+		return off( this.rocks, x, z, gap, above );
 
 	}
 
@@ -372,11 +387,13 @@ export class SeaHabitat {
 
 }
 
-// whether ( x, z ) lies at least `gap` metres outside the footprint of each of `rocks`
-function off( rocks: readonly Rock[], x: number, z: number, gap: number ): boolean {
+// whether ( x, z ) lies at least `gap` metres outside the footprint of each of `rocks` whose top
+// stands over `above`
+function off( rocks: readonly Rock[], x: number, z: number, gap: number, above = - Infinity ): boolean {
 
 	for ( const r of rocks ) {
 
+		if ( r.y + r.sy <= above ) continue;
 		const dx = x - r.x, dz = z - r.z, d = Math.hypot( dx, dz );
 		if ( d > r.s * 2 + gap ) continue;
 		if ( d < 1e-6 || d < rockExtent( r, dx / d, dz / d ) + gap ) return false;

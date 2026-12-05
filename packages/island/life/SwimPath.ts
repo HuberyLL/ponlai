@@ -2,7 +2,9 @@ import type { Rng } from '../../render/data.ts';
 
 // A closed route through the water that a group of creatures follows, as a function of arc length.
 //
-// A route is a loop through control points chosen round a home (`around`) or round the island
+// A route is a loop through control points chosen round a home (`around`), along the shore from
+// it (`along`: out along one line of equal distance from the coast and back along another, for a
+// habitat that is a band) or round the island
 // (`ring`), each kept where the kind's habitat test passes, joined by a centripetal Catmull-Rom
 // spline (no cusps or loops between unevenly spaced points) and sampled every SAMPLE metres. Every
 // sample of the route and its sides out to `margin` metres must pass the habitat test; a control
@@ -158,6 +160,91 @@ export class SwimPath {
 
 		}
 		return settle( pts, centre, rng, o, fits, true );
+
+	}
+
+	/** A route along a field's lines of equal value (the coast's distance: along the shore): from
+	 * the home up to `reach` metres each way along the line of `levels[ 0 ]`, and back along that of
+	 * `levels[ 1 ]`, a control point every `step` metres. Each way stops where a point leaves `fits`,
+	 * and an end is cut back while a sample of its stretch or its sides out to `margin` does; a route
+	 * left shorter than `least` metres is none (null). */
+	static along( home: { x: number; z: number }, rng: Rng, o: { reach: readonly [ number, number ]; least: number; step: number; levels: readonly [ number, number ]; margin: number; height: ( x: number, z: number, rng: Rng ) => number }, field: ( x: number, z: number ) => number, fits: Fits ): SwimPath | null {
+
+		// the field's gradient (per metre) by central differences
+		const E = 0.5, g = { x: 0, z: 0, l: 0 };
+		const slope = ( x: number, z: number ) => {
+
+			g.x = ( field( x + E, z ) - field( x - E, z ) ) / ( 2 * E ); g.z = ( field( x, z + E ) - field( x, z - E ) ) / ( 2 * E );
+			g.l = Math.hypot( g.x, g.z );
+			return g.l > 1e-3;
+
+		};
+		// ( x, z ) moved along the gradient onto the line of `v` (two Newton steps)
+		const onto = ( p: { x: number; z: number }, v: number ) => {
+
+			for ( let i = 0; i < 2; i ++ ) {
+
+				if ( ! slope( p.x, p.z ) ) return false;
+				const d = ( v - field( p.x, p.z ) ) / ( g.l * g.l );
+				p.x += d * g.x; p.z += d * g.z;
+
+			}
+			return true;
+
+		};
+		// the points of the line of `v` from the home, `n` steps the way `dir`, while they fit
+		const walk = ( v: number, dir: number, n: number ) => {
+
+			const out: { x: number; z: number }[] = [], p = { x: home.x, z: home.z };
+			if ( ! onto( p, v ) || ! fits( p.x, p.z ) ) return out;
+			out.push( { x: p.x, z: p.z } );
+			for ( let k = 0; k < n; k ++ ) {
+
+				if ( ! slope( p.x, p.z ) ) break;
+				p.x -= dir * g.z / g.l * o.step; p.z += dir * g.x / g.l * o.step;
+				if ( ! onto( p, v ) || ! fits( p.x, p.z ) ) break;
+				out.push( { x: p.x, z: p.z } );
+
+			}
+			return out;
+
+		};
+		const turn = rng() < 0.5 ? 1 : - 1;
+		const steps = () => Math.round( ( o.reach[ 0 ] + ( o.reach[ 1 ] - o.reach[ 0 ] ) * rng() ) / o.step );
+		const nf = steps(), nb = steps();
+		const af = walk( o.levels[ 0 ], turn, nf ), ab = walk( o.levels[ 0 ], - turn, nb );
+		const bf = walk( o.levels[ 1 ], turn, nf ), bb = walk( o.levels[ 1 ], - turn, nb );
+		// (each line's first point is the home's own on it; the two lines end abreast)
+		let f = Math.min( af.length, bf.length ) - 1, b = Math.min( ab.length, bb.length ) - 1;
+		const q: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 0, curve: 0 };
+		const sides = ( x: number, z: number, hx: number, hz: number ) => fits( x, z ) && ( o.margin <= 0 || ( fits( x - hz * o.margin, z + hx * o.margin ) && fits( x + hz * o.margin, z - hx * o.margin ) ) );
+		for ( let round = 0; round < 12; round ++ ) {
+
+			if ( f < 0 || b < 0 || ( f + b ) * o.step < o.least ) return null;
+			// out along the first line from its back end to its fore end, home along the second
+			const pts: { x: number; z: number; y: number }[] = [];
+			for ( let k = b; k >= 1; k -- ) pts.push( { ...ab[ k ], y: 0 } );
+			for ( let k = 0; k <= f; k ++ ) pts.push( { ...af[ k ], y: 0 } );
+			for ( let k = f; k >= 1; k -- ) pts.push( { ...bf[ k ], y: 0 } );
+			for ( let k = 0; k <= b; k ++ ) pts.push( { ...bb[ k ], y: 0 } );
+			for ( const p of pts ) p.y = o.height( p.x, p.z, rng );
+			const path = new SwimPath( pts );
+			// the end whose half of the route a failing sample lies in is cut back a step
+			const fore = af[ f ], back = ab[ b ];
+			let cutFore = false, cutBack = false;
+			for ( let s = 0; s < path.length; s += 1 ) {
+
+				path.at( s, q );
+				if ( sides( q.x, q.z, q.hx, q.hz ) ) continue;
+				if ( Math.hypot( q.x - fore.x, q.z - fore.z ) < Math.hypot( q.x - back.x, q.z - back.z ) ) cutFore = true; else cutBack = true;
+
+			}
+			if ( ! cutFore && ! cutBack ) return path;
+			if ( cutFore ) f --;
+			if ( cutBack ) b --;
+
+		}
+		return null;
 
 	}
 
