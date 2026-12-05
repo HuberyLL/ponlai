@@ -31,7 +31,7 @@ Contents:
   flat, so a beach is added to the island, never taken from its flat land. The medium island holds
   a town of about thirty islanders with little to spare, the small one is tight and the large one
   roomy; each size is about 1.6 times the last, so a step shows in play.
-- The shape follows a recipe: round, long, crescent, branched, gourd or teardrop. A recipe is a
+- The shape follows a recipe: round, long, crescent, branched or teardrop. A recipe is a
   skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
   its recipe and its proportions once; middle values are common and the extremes rare.
 - A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
