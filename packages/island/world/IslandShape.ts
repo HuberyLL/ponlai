@@ -47,9 +47,12 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 export const LAND_RADIUS = LAND.half - 40;
 
 // The recipes and how often each is drawn.
-export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'teardrop' ] as const;
+export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'ring', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.18, long: 0.23, crescent: 0.21, branched: 0.24, teardrop: 0.14 };
+const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.16, long: 0.2, crescent: 0.18, branched: 0.2, ring: 0.14, teardrop: 0.12 };
+// The ring's centre line: its points round the loop, how much its width varies (the wide side,
+// where the town goes, and a slower wobble) and how far its line is from a circle.
+const RING = { points: 32, w: [ 0.2, 0.26 ], wide: [ 0.15, 0.32 ], wobble: [ 0.04, 0.1 ], oval: [ 0.04, 0.14 ] } as const;
 // The teardrop's tail: the half width at its end (a share of the island's radius, under the
 // style's least: the tail is the one part meant to narrow to nothing), its width part-way along
 // as a share of a straight taper's, and how far its heading strays from the lee (turns).
@@ -202,6 +205,25 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 			break;
 
 		}
+		case 'ring': {
+
+			// a closed loop round a lagoon: an oval centre line whose width is greater on one side.
+			// A ring of radius Rc and half width w has an area of 4 pi Rc w, so Rc = R R / ( 4 w )
+			const P = RING, w = R * mid( rng, P.w[ 0 ], P.w[ 1 ] ), Rc = R * R / ( 4 * w );
+			const oval = mid( rng, P.oval[ 0 ], P.oval[ 1 ] ), wide = mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), wobble = mid( rng, P.wobble[ 0 ], P.wobble[ 1 ] );
+			const toWide = rng(), toWobble = rng();
+			const line: Bone[] = [];
+			// (the last point is the first: turn( 1 ) is turn( 0 ))
+			for ( let k = 0; k <= P.points; k ++ ) {
+
+				const t = k / P.points, [ c, s ] = turn( t ), r = Rc * ( 1 + oval * turn( 2 * t )[ 0 ] );
+				line.push( { x: r * c, z: r * s, w: w * ( 1 + wide * turn( t - toWide )[ 0 ] + wobble * turn( 3 * t - toWobble )[ 0 ] ) } );
+
+			}
+			skeleton = [ line ];
+			break;
+
+		}
 		case 'teardrop': {
 
 			// a body and a tail along +x that narrows to its end, faster near the body than a straight
@@ -229,7 +251,9 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 	return {
 		recipe, skeleton, tail: recipe === 'teardrop' ? skeleton[ 0 ][ 2 ] : undefined, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
 		noise: { ox: hash3i( seed, 3, 17 ) * 512, oz: hash3i( seed, 4, 19 ) * 512 },
-		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) } : style,
+		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) }
+			// (the ring's own widths, which lie under the style's least, set its narrow side)
+			: recipe === 'ring' ? { ...style, minHalf: Math.min( style.minHalf, R * RING.w[ 0 ] * ( 1 - RING.wide[ 1 ] - RING.wobble[ 1 ] ) ) } : style,
 	};
 
 }
@@ -237,7 +261,7 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 // ------------------------------------------------------------------ the distance
 
 // polynomial smooth minimum
-function smin( a: number, b: number, k: number ): number {
+function sminPoly( a: number, b: number, k: number ): number {
 
 	const h = Math.max( k - Math.abs( a - b ), 0 ) / k;
 	return Math.min( a, b ) - h * h * k * 0.25;
@@ -247,7 +271,11 @@ function smin( a: number, b: number, k: number ): number {
 /** The skeleton's signed distance less its width at ( x, z ), at `scale` (m, negative inside). */
 export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: number ): number {
 
-	const px = x / scale, pz = z / scale, k = draw.blend * scale, least = draw.style.minHalf;
+	// (a ring's segments join by the plain minimum: the smooth one, summed over every segment at the
+	// same distance from the lagoon's middle, would fill the lagoon)
+	const px = x / scale, pz = z / scale, least = draw.style.minHalf;
+	const k = draw.recipe === 'ring' ? 0 : draw.blend * scale;
+	const smin = ( a: number, b: number, k: number ) => k > 0 ? sminPoly( a, b, k ) : Math.min( a, b );
 	let d = Infinity;
 	for ( const line of draw.skeleton ) {
 
@@ -387,11 +415,14 @@ export function drawIsland( draw: ShapeDraw, area: number ): Shape {
 	for ( let i = 0; i < wx; i ++ ) border.push( i, ( wz - 1 ) * wx + i );
 	for ( let j = 0; j < wz; j ++ ) border.push( j * wx, j * wx + wx - 1 );
 	const sea = fill( wx, wz, border.filter( ( q ) => ! kept[ q ] ), ( q ) => ! kept[ q ] );
+	// a ring keeps its lagoon, the water round the world's centre (its skeleton is centred there)
+	const middle = ( cellOf( 0 ) - j0 ) * wx + cellOf( 0 ) - i0;
+	const lagoon = draw.recipe === 'ring' && ! kept[ middle ] ? fill( wx, wz, [ middle ], ( q ) => ! kept[ q ] ) : new Uint8Array( 0 );
 	const land = new LandLattice();
 	let cells = 0, r2 = 0;
 	for ( let q = 0; q < wx * wz; q ++ ) {
 
-		if ( ! kept[ q ] && sea[ q ] ) continue;
+		if ( ! kept[ q ] && ( sea[ q ] || lagoon[ q ] ) ) continue;
 		const i = q % wx + i0, j = Math.floor( q / wx ) + j0;
 		land.set( i, j );
 		cells ++;

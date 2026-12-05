@@ -19,7 +19,9 @@
 // `worldLand` keeps, with the land lattice's own distance, Terrain.ts `landDistance`, as the world's
 // far grid is built) on a 2 m grid over the terrain's reach (Seabed.ts SEA_HALF), the land standing
 // as walls, and fills it by priority flood from the grid's edge: a closed hollow is where the filled
-// level stands above the floor, a basin the water cannot leave without first rising. Each hollow's
+// level stands above the floor, a basin the water cannot leave without first rising. A lagoon (water
+// the land walls off from the open sea, Terrain.ts) is a basin by design and drains at its lowest
+// point, so only a hollow in its floor beyond its own bowl counts. Each hollow's
 // depth is its filled level less its lowest floor. Every hollow whose lowest point lies within REACH
 // m of the coast must be at most LIMIT m deep. Past REACH lies the deep floor, whose depth is a slow
 // noise: broad, gentle basins there are meant.
@@ -151,7 +153,41 @@ function hollows( seed, size ) {
 		return ! dry[ k ] && ( i === 0 || j === 0 || i === n - 1 || j === n - 1 );
 
 	};
-	const level = fill( floor, n, border );
+	// a lagoon (water the land walls off from the open sea) is a basin by design: its floor deepens
+	// from its own shore inward, so it drains at its lowest point, and only a hollow in its floor
+	// beyond that counts
+	const outlets = new Uint8Array( n * n ), water = new Uint8Array( n * n );
+	const wet = ( starts ) => {
+
+		const part = [], stack = starts.filter( ( k ) => ! water[ k ] );
+		for ( const k of stack ) water[ k ] = 1;
+		while ( stack.length ) {
+
+			const c = stack.pop(), i = c % n, j = ( c / n ) | 0;
+			part.push( c );
+			for ( const [ a, b ] of [ [ i + 1, j ], [ i - 1, j ], [ i, j + 1 ], [ i, j - 1 ] ] ) {
+
+				const q = b * n + a;
+				if ( a < 0 || b < 0 || a >= n || b >= n || water[ q ] || dry[ q ] ) continue;
+				water[ q ] = 1;
+				stack.push( q );
+
+			}
+
+		}
+		return part;
+
+	};
+	const sea = [];
+	for ( let k = 0; k < n * n; k ++ ) if ( border( k ) ) sea.push( k );
+	wet( sea );
+	for ( let k = 0; k < n * n; k ++ ) if ( ! dry[ k ] && ! water[ k ] ) {
+
+		const lagoon = wet( [ k ] );
+		outlets[ lagoon.reduce( ( a, b ) => floor[ b ] < floor[ a ] ? b : a ) ] = 1;
+
+	}
+	const level = fill( floor, n, ( k ) => border( k ) || outlets[ k ] === 1 );
 	const seen = new Uint8Array( n * n ), out = [];
 	for ( let k = 0; k < n * n; k ++ ) {
 
