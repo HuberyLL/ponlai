@@ -17,6 +17,9 @@ import { swimmerShade } from './SwimmerShadows.ts';
 import { meterAmbient } from './MeterLight.ts';
 import { ambient as grade } from './AmbientGrade.ts';
 import type { AmbientReceiver } from './AmbientSample.ts';
+import { bladeDiffuse } from '../vegetation/VegetationLighting.ts';
+import { transmission } from '../vegetation/Material.ts';
+import { OPAQUE_VEGETATION } from '../debug/LightLayer.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -188,6 +191,11 @@ export interface UnderwaterModelOptions {
 	// degree 1 above the water, its share falling to nothing over the first 30 cm below the mean
 	// level (`AMBIENT_DEPTH`), where the environment's light carried down the column takes over.
 	ambient?: Omit<AmbientReceiver, 'weight'> | null;
+	// How much of the light a thin leaf lets through (0..1; none without it): the leaf is then lit
+	// as the land's blades are (vegetation/VegetationLighting.ts `bladeDiffuse`), its diffuse wrapped
+	// round to its far side and the key's light through it added, so a leaf turned from the sun
+	// glows instead of standing black against the lit ones.
+	translucency?: number;
 }
 
 // the depth (m) below the mean level over which the volume's share of the ambient falls to none
@@ -236,6 +244,14 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 
 		const lifted = super.shadeDirection( L ).toVar();
 		return select( this.light.under, L, lifted );
+
+	}
+
+	/** A thin leaf's diffuse (`translucency`); the model's own otherwise. */
+	diffuseResponse( L: V3, light: V3 ): { reflected: V3; meter: V3 } {
+
+		const t = OPAQUE_VEGETATION ? 0 : this.options.translucency ?? 0;
+		return t > 0 ? bladeDiffuse( L, light, float( t ), transmission( t ) ) : super.diffuseResponse( L, light );
 
 	}
 

@@ -78,6 +78,8 @@ export interface FloorKind {
 	geometry: ( far?: boolean ) => THREE.BufferGeometry; lod?: boolean; lodPixels?: number;
 	// a ribbon's full width at scale 1 (m), for the far widening; double-sided ribbons
 	thin?: number; doubleSided?: boolean;
+	// how much of the light a thin leaf lets through (FloorMaterial.ts; a coral lets none)
+	translucency?: number;
 	// a canopy of small leaves (FloorMaterial.ts `canopy`): the height at scale 1 (m) of the plane
 	// through its top on which its leaves read the caustics once they are a pixel or two on the
 	// screen, and a leaf's width at scale 1 (m), against which their size on the screen is measured
@@ -243,7 +245,7 @@ const seedOf = ( i: number, j: number, salt: number ) => Math.floor( hash3i( i, 
  * floor makes it (also tools/render/wgsl-build's floor-life entry). */
 export function floorMaterial( K: FloorKind, near: THREE.BufferGeometry, extent: number, shared: Shared, waveMaps: WaveMaps, swell: FloorSwell ): THREE.MeshStandardNodeMaterial {
 
-	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, shared, waveMaps, swell } );
+	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, shared, waveMaps, swell } );
 
 }
 
@@ -258,12 +260,12 @@ export function floorKinds(): FloorKind[] {
 		{
 			// (`thin`: about the width of the far level's leaf, which the island's views draw)
 			name: 'enhalus', whole: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
-			thin: 0.036, doubleSided: true, capacity: 24000, stiffness: 0.3, scale: [ 0.6, 1.15 ], radius: 0.26,
+			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, capacity: 24000, stiffness: 0.3, scale: [ 0.6, 1.15 ], radius: 0.26,
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
 			name: 'sargassum', palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
-			doubleSided: true, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, capacity: 6000, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
+			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, capacity: 6000, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
 			name: 'table coral', regrow: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough, TIER_MOST ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
