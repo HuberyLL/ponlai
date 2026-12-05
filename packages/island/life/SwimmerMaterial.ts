@@ -27,10 +27,7 @@ type V4 = THREE.Node<'vec4'>;
 // does (4811ba4):
 //   - a fish: a travelling wave down the body that grows toward the tail, sideways, and the
 //     turning bend; its paired fins (wings) turn back about their roots by `fold` (the instance's)
-//   - a cetacean: the same wave up and down, the flukes beating, as a dolphin's or whale's spine
-//     bends in the vertical plane
-//   - a stingray: its disc's margins undulate in a wave running back; an eagle ray: its wings flap
-//     as a whole; the whip tail trails
+//   - an eagle ray: its wings flap as a whole; the whip tail trails
 //   - the turtle: the front flippers stroke in long beats, the hind ones paddle
 //   - a jelly: the bell's margin draws in and down in a quick contraction and eases back out, a
 //     pulse a stroke; the oral arms trail and sway
@@ -45,11 +42,11 @@ type V4 = THREE.Node<'vec4'>;
 // so a school that turns flashes; the rest of the skin reflects under the water at living tissue's
 // share (FloorMaterial.ts TISSUE_UNDER_WATER). It is lit as everything under the water is
 // (Underwater.ts: the key down the water column, the ambient dimmer with depth); above the water
-// (a dolphin's back, a turtle's head taking a breath), as in the air. Its ambient diffuse is the ambient volume's
-// (lighting/AmbientSample.ts) through the model's default, weighted by depth.
+// (a shark's dorsal fin, a turtle's head taking a breath), as in the air. Its ambient diffuse is
+// the ambient volume's (lighting/AmbientSample.ts) through the model's default, weighted by depth.
 
 /** How a kind swims (the vertex stage's pose). */
-export type Motion = 'fish' | 'cetacean' | 'stingray' | 'eagleRay' | 'turtle' | 'jelly';
+export type Motion = 'fish' | 'eagleRay' | 'turtle' | 'jelly';
 
 /** What a painter returns: the albedo (linear), the metalness and the roughness; for a clear body
  * (a jelly), `alpha`, the share of the pixel the tissue covers. */
@@ -103,7 +100,7 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 	const posed = ( phase: F ): { p: V3; n: V3 } => {
 
 		const p = positionGeometry.toVar(), n = normalGeometry.toVar();
-		if ( o.motion === 'fish' || o.motion === 'cetacean' ) {
+		if ( o.motion === 'fish' ) {
 
 			// the paired fins fold back about their roots
 			if ( S ) for ( const [ id, W ] of [ [ PART.PECTORAL, S.pectoral ], [ PART.PELVIC, S.pelvic ] ] as const ) {
@@ -118,35 +115,20 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 				n.assign( turnY( n, angle ) );
 
 			}
-			// the travelling wave, larger toward the tail, and the turn's bend (sideways for a
-			// fish, up and down for a cetacean, whose wave is longer: the body rides it whole and the
-			// flukes beat)
-			const k = o.motion === 'fish' ? 5.6 : 2.4;
-			const env = o.motion === 'fish'
-				? u.mul( u ).mul( 0.85 ).add( 0.08 ).mul( smoothstep( 0, 0.25, u ).mul( 0.7 ).add( 0.3 ) )
-				: u.mul( u ).mul( u ).mul( 0.9 ).add( 0.04 );
+			// the travelling wave sideways, larger toward the tail, and the turn's bend
+			const k = 5.6;
+			const env = u.mul( u ).mul( 0.85 ).add( 0.08 ).mul( smoothstep( 0, 0.25, u ).mul( 0.7 ).add( 0.3 ) );
 			const wave = phase.sub( u.mul( k ) );
 			const swing = sin( wave ).mul( env ).mul( motion.y );
 			const slope = cos( wave ).mul( - k ).mul( env ).mul( motion.y );
 			const bend = motion.z.mul( u.mul( u ) ), bendSlope = motion.z.mul( u ).mul( 2 );
-			if ( o.motion === 'fish' ) {
+			p.assign( p.add( vec3( swing.add( bend ), 0, 0 ) ) );
+			n.assign( turnY( n, slope.add( bendSlope ).negate().atan() ) );
 
-				p.assign( p.add( vec3( swing.add( bend ), 0, 0 ) ) );
-				n.assign( turnY( n, slope.add( bendSlope ).negate().atan() ) );
+		} else if ( o.motion === 'eagleRay' ) {
 
-			} else {
-
-				p.assign( p.add( vec3( bend, swing, 0 ) ) );
-				n.assign( turnX( turnY( n, bendSlope.negate().atan() ), slope.atan() ) );
-
-			}
-
-		} else if ( o.motion === 'stingray' || o.motion === 'eagleRay' ) {
-
-			// the disc's margins: a wave running back (a stingray's, several along the disc) or a
-			// flap of the whole wing (an eagle ray's), growing toward the tips
-			const eagle = o.motion === 'eagleRay';
-			const k = eagle ? 1.2 : 8.0;
+			// the wings flap as a whole, a long wave growing toward the tips
+			const k = 1.2;
 			const side = aData.z;
 			const wave = phase.sub( u.mul( k ) );
 			const reach = pow( max( side, 0 ), 1.6 );
@@ -249,20 +231,17 @@ export interface FishSkin {
 		| { kind: 'band'; color: number; h: number | readonly number[]; width: number } // a band (or several) along the flank
 		| { kind: 'spotRow'; color: number; h: number; count: number } // a row of dark spots along the flank
 		| { kind: 'chequer'; color: number }; // a whale shark's pale spots and stripes over the back
-	// marks over the pattern: bars across the body and its fins between two places along the fish
-	// (fractions of the total length), and round spots at a place and height (as the eye's)
+	// marks over the pattern: round spots at a place and height (as the eye's)
 	marks?: readonly FishMark[];
 	// fins tipped sharply in the edge's colour from this share of each ray out (a blacktip shark's);
 	// none: the fin darkens gradually toward its edge
 	finTip?: number;
 }
 
-/** A fish's mark: a bar across the body and fins, or a round spot on the body. */
-export type FishMark =
-	| { kind: 'bar'; from: number; to: number; color: number }
-	| { kind: 'spot'; u: number; y: number; r: number; color: number };
+/** A fish's mark: a round spot on the body. */
+export type FishMark = { kind: 'spot'; u: number; y: number; r: number; color: number };
 
-/** The painter of a lofted fish (or a whale shark, or a cetacean with `silver` 0). */
+/** The painter of a lofted fish (or a shark, with `silver` 0). */
 export function fishSkin( skin: FishSkin ): Painter {
 
 	return ( aData, part, p ) => {
@@ -310,23 +289,11 @@ export function fishSkin( skin: FishSkin ): Painter {
 
 		}
 		if ( skin.head ) col = mix( col, c( skin.head.color ), float( 1 ).sub( smoothstep( skin.head.end - 0.025, skin.head.end + 0.01, u ) ) );
-		// the marks: a bar's edges soft over 0.4 % of the length, a spot's over a tenth of its radius
-		let finMark: V3 | null = null;
+		// the marks: a spot's edge soft over a tenth of its radius
 		for ( const M of skin.marks ?? [] ) {
 
-			if ( M.kind === 'bar' ) {
-
-				const w = M.to - M.from, mid = ( M.from + M.to ) / 2;
-				const on = float( 1 ).sub( smoothstep( w / 2 - 0.004, w / 2 + 0.002, abs( u.sub( mid ) ) ) );
-				col = mix( col, c( M.color ), on );
-				finMark = mix( finMark ?? c( skin.fin ), c( M.color ), on );
-
-			} else {
-
-				const d = length( p.zy.sub( vec2( 0.5 - M.u, M.y ) ) ).div( M.r );
-				col = mix( col, c( M.color ), float( 1 ).sub( smoothstep( 0.9, 1, d ) ) );
-
-			}
+			const d = length( p.zy.sub( vec2( 0.5 - M.u, M.y ) ) ).div( M.r );
+			col = mix( col, c( M.color ), float( 1 ).sub( smoothstep( 0.9, 1, d ) ) );
 
 		}
 		// the painted eye on each side of the head
@@ -338,7 +305,7 @@ export function fishSkin( skin: FishSkin ): Painter {
 		// the fins: darker toward the edge, the rays a shade darker than the membrane between them
 		const ray = abs( fract( aData.w.add( 0.5 ) ).sub( 0.5 ) );
 		const edge = skin.finTip === undefined ? smoothstep( 0.45, 1, aData.z ) : smoothstep( skin.finTip - 0.03, skin.finTip + 0.03, aData.z );
-		const fin = mix( finMark ?? c( skin.fin ), c( skin.finEdge ), edge.mul( finMark ? 0.5 : 1 ) ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
+		const fin = mix( c( skin.fin ), c( skin.finEdge ), edge ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
 		// the guanine's silver on the flank, none on the dark back (seen from above a fish shows the
 		// back's pigment, not a mirror of the bright water over it) and none on the fins
 		const silver = smoothstep( - 0.8, - 0.1, h ).mul( float( 1 ).sub( backShare ) ).mul( skin.silver );
@@ -392,10 +359,10 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 
 // ------------------------------------------------------------------ rays and the turtle
 
-/** A ray's skin: the back mottled (or plain), the belly pale; `spots`, pale spots over the back,
- * one in most cells `cell` across (the model's units: the disc's width 1), of radius `r`, some of
- * them rings round a dark centre `ring` of the radius across. */
-export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number; spots?: { color: number; cell: number; r: number; ring: number } } ): Painter {
+/** A ray's skin: the back mottled, the belly pale; `spots`, pale spots over the back, one in most
+ * cells `cell` across (the model's units: the disc's width 1), of radius `r`, some of them rings
+ * round a dark centre `ring` of the radius across. */
+export function raySkin( o: { back: number; mottle: number; margin: number; belly: number; rough: number; spots: { color: number; cell: number; r: number; ring: number } } ): Painter {
 
 	return ( aData, part, p ) => {
 
@@ -403,31 +370,26 @@ export function raySkin( o: { back: number; mottle: number; margin: number; bell
 		const mottle = vnoise( p.xz.mul( 34 ) ).mul( 0.35 ).add( vnoise( p.xz.mul( 9 ) ).mul( 0.3 ) ).add( 0.55 );
 		let dorsal: V3 = mix( c( o.back ), c( o.mottle ), smoothstep( 0.55, 0.9, mottle ) ).mul( mix( 0.85, 1.1, mottle ) );
 		const S = o.spots;
-		if ( S ) {
-
-			// a spot in most cells of a jittered grid, mirrored across the midline as a ray's are
-			// nearly; its edge at most a pixel soft (a third of its radius at the most, so a blurred
-			// spot does not spread over its cell), and where a spot is under some 4 pixels across,
-			// the spots' mean share of the cell instead (they would only shimmer)
-			const g = vec2( abs( p.x ), p.z ).div( S.cell );
-			const cell = floor( g ), f = fract( g ).sub( 0.5 );
-			const jit = vec2( hash21( cell ), hash21( cell.add( 7.3 ) ) ).sub( 0.5 ).mul( 0.5 );
-			const size = hash21( cell.add( 3.1 ) ).mul( 0.5 ).add( 0.75 );
-			const kept = step( 0.15, hash21( cell.add( 5.7 ) ) );
-			const ringed = step( 0.5, hash21( cell.add( 9.2 ) ) );
-			const d = length( f.sub( jit ) ).mul( S.cell ).div( size.mul( S.r ) );
-			const aa = fwidth( d ).clamp( 1e-4, 0.3 );
-			const disc = float( 1 ).sub( smoothstep( float( 1 ).sub( aa ), float( 1 ).add( aa ), d ) );
-			const core = float( 1 ).sub( smoothstep( float( S.ring ).sub( aa ), float( S.ring ).add( aa ), d ) ).mul( ringed );
-			const sharp = disc.sub( core ).max( 0 ).mul( kept );
-			const mean = ( 1 - 0.5 * S.ring * S.ring ) * Math.PI * S.r * S.r / ( S.cell * S.cell ) * 0.85;
-			// (a spot spans 2 r / cell of a cell: the pixels across it, that over the cells a pixel
-			// spans)
-			const across = float( 2 * S.r / S.cell ).div( max( fwidth( g.x ), fwidth( g.y ) ).max( 1e-4 ) );
-			const far = float( 1 ).sub( smoothstep( 3, 6, across ) );
-			dorsal = mix( dorsal, c( S.color ), mix( sharp, float( mean ), far ) );
-
-		}
+		// a spot in most cells of a jittered grid, mirrored across the midline as a ray's are nearly;
+		// its edge at most a pixel soft (a third of its radius at the most, so a blurred spot does not
+		// spread over its cell), and where a spot is under some 4 pixels across, the spots' mean share
+		// of the cell instead (they would only shimmer)
+		const g = vec2( abs( p.x ), p.z ).div( S.cell );
+		const cell = floor( g ), f = fract( g ).sub( 0.5 );
+		const jit = vec2( hash21( cell ), hash21( cell.add( 7.3 ) ) ).sub( 0.5 ).mul( 0.5 );
+		const size = hash21( cell.add( 3.1 ) ).mul( 0.5 ).add( 0.75 );
+		const kept = step( 0.15, hash21( cell.add( 5.7 ) ) );
+		const ringed = step( 0.5, hash21( cell.add( 9.2 ) ) );
+		const d = length( f.sub( jit ) ).mul( S.cell ).div( size.mul( S.r ) );
+		const aa = fwidth( d ).clamp( 1e-4, 0.3 );
+		const disc = float( 1 ).sub( smoothstep( float( 1 ).sub( aa ), float( 1 ).add( aa ), d ) );
+		const core = float( 1 ).sub( smoothstep( float( S.ring ).sub( aa ), float( S.ring ).add( aa ), d ) ).mul( ringed );
+		const sharp = disc.sub( core ).max( 0 ).mul( kept );
+		const mean = ( 1 - 0.5 * S.ring * S.ring ) * Math.PI * S.r * S.r / ( S.cell * S.cell ) * 0.85;
+		// (a spot spans 2 r / cell of a cell: the pixels across it, that over the cells a pixel spans)
+		const across = float( 2 * S.r / S.cell ).div( max( fwidth( g.x ), fwidth( g.y ) ).max( 1e-4 ) );
+		const far = float( 1 ).sub( smoothstep( 3, 6, across ) );
+		dorsal = mix( dorsal, c( S.color ), mix( sharp, float( mean ), far ) );
 		dorsal = mix( dorsal, c( o.margin ), smoothstep( 0.75, 1.0, aData.z ).mul( 0.5 ) );
 		const col = select( top, dorsal, c( o.belly ) );
 		const eye = isPart( part, PART.EYE );

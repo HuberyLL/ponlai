@@ -7,17 +7,16 @@
 import * as THREE from 'three/webgpu';
 import { MeshData, PART } from './FishGeometry.ts';
 
-// The shapes of the rays, the green turtle and the moon jelly.
+// The shapes of the eagle ray, the green turtle and the moon jelly.
 //
-// The rays, the green turtle and the moon jelly, in the fish's frame, so one material poses and
-// paints them.
+// The eagle ray, the green turtle and the moon jelly, in the fish's frame, so one material poses
+// and paints them.
 //
 // Tidewater's CreatureGeometry (4811ba4), in the fish's frame (the snout at z = +0.5, the back at
 // +y, the total length 1), so they share the swimmers' material and its data:
-//  - a ray: a flat disc (PART.DISC) whose margins undulate (a stingray) or flap (an eagle ray) in
-//    the vertex stage, eyes on top (PART.EYE), a whip tail (PART.WHIP). aData: x the position along
-//    the body, z the distance from the midline (0 .. 1 at the wing's tip), w 1 on the back, -1 on
-//    the belly.
+//  - the eagle ray: a flat disc (PART.DISC) whose wings flap in the vertex stage, eyes on top
+//    (PART.EYE), a whip tail (PART.WHIP). aData: x the position along the body, z the distance
+//    from the midline (0 .. 1 at the wing's tip), w 1 on the back, -1 on the belly.
 //  - the turtle: a domed carapace (PART.CARAPACE, its pattern's coordinates in z and w), the
 //    plastron (PART.SKIN, w 2), the head and neck (PART.SKIN, w 1), the flippers (PART.FLIPPER: z
 //    the distance from the shoulder, w the flipper, 0 and 1 the front left and right, 2 and 3 the
@@ -80,20 +79,15 @@ function tube( M: MeshData, pts: readonly Pt[], sides: number, part: number, dat
 
 }
 
-/** A ray: a stingray's rhombic disc that undulates, or an eagle ray's (`eagle`) pointed, swept
- * wings that flap, its head standing out and its whip tail some two and a half times its disc's
- * length. */
-export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGeometry {
+/** An eagle ray: its pointed, swept wings that flap, its head standing out and its whip tail some
+ * two and a half times its disc's length. */
+export function rayGeometry( detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	const M = new MeshData();
 	const nA = detail ? 20 : 64, nR = detail ? 4 : 9;
 	// the disc's outline (the right half, from the snout round to the tail); its radius at an angle
 	// (0 ahead, PI / 2 the right wing's tip) is where the ray from the centre leaves the polygon
-	const half = eagle ?
-		[ [ 0, 0.27 ], [ 0.05, 0.25 ], [ 0.07, 0.19 ], [ 0.2, 0.12 ], [ 0.36, 0.04 ], [ 0.5, - 0.07 ], [ 0.42, - 0.09 ], [ 0.26, - 0.11 ], [ 0.13, - 0.17 ], [ 0.04, - 0.2 ], [ 0, - 0.2 ] ] :
-		// (the red stingray's: a rhomboid a little wider than long, its snout bluntly pointed, its front
-		// margins nearly straight, its outer corners broadly rounded, its hind margins convex)
-		[ [ 0, 0.43 ], [ 0.05, 0.395 ], [ 0.15, 0.3 ], [ 0.26, 0.2 ], [ 0.34, 0.125 ], [ 0.4, 0.07 ], [ 0.445, 0.02 ], [ 0.47, - 0.03 ], [ 0.47, - 0.08 ], [ 0.45, - 0.125 ], [ 0.4, - 0.19 ], [ 0.32, - 0.265 ], [ 0.22, - 0.335 ], [ 0.11, - 0.39 ], [ 0, - 0.42 ] ];
+	const half = [ [ 0, 0.27 ], [ 0.05, 0.25 ], [ 0.07, 0.19 ], [ 0.2, 0.12 ], [ 0.36, 0.04 ], [ 0.5, - 0.07 ], [ 0.42, - 0.09 ], [ 0.26, - 0.11 ], [ 0.13, - 0.17 ], [ 0.04, - 0.2 ], [ 0, - 0.2 ] ];
 	const poly = [ ...half, ...half.slice( 1, - 1 ).reverse().map( ( p ) => [ - p[ 0 ], p[ 1 ] ] ) ];
 	const outline = ( a: number ) => {
 
@@ -113,7 +107,7 @@ export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGe
 
 	};
 	// the disc's centre (the disc sits at the front of the total length) and its thickness
-	const cz = eagle ? 0.23 : 0.07, thick = eagle ? 0.07 : 0.06;
+	const cz = 0.23, thick = 0.07;
 	for ( const side of [ 1, - 1 ] ) {
 
 		const rows: number[][] = [];
@@ -126,7 +120,7 @@ export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGe
 				const a = j / nA * TAU, r = outline( a ) * s;
 				const x = Math.sin( a ) * r, z = cz + Math.cos( a ) * r;
 				// the body's dome over the middle, thin margins
-				const body = Math.exp( - ( x * x ) / ( eagle ? 0.012 : 0.02 ) - Math.pow( ( z - cz ) / 0.28, 2 ) );
+				const body = Math.exp( - ( x * x ) / 0.012 - Math.pow( ( z - cz ) / 0.28, 2 ) );
 				const y = side * ( thick * body * ( side > 0 ? 1 : 0.45 ) + 0.004 * ( 1 - s ) );
 				row.push( M.v( x, y, z, 0.5 - z, PART.DISC, Math.abs( x ) / 0.5, side ) );
 
@@ -151,17 +145,17 @@ export function rayGeometry( eagle: boolean, detail: 0 | 1 = 0 ): THREE.BufferGe
 	}
 	if ( detail === 0 ) for ( const s of [ 1, - 1 ] ) {
 
-		const ex = s * ( eagle ? 0.09 : 0.06 ), ez = cz + ( eagle ? 0.13 : 0.16 );
+		const ex = s * 0.09, ez = cz + 0.13;
 		tube( M, [ [ ex, thick * 0.7, ez + 0.012, 0.004 ], [ ex, thick * 0.85, ez, 0.013 ], [ ex, thick * 0.9, ez - 0.012, 0.004 ] ], 6, PART.EYE, () => [ 0, 0 ] );
 
 	}
-	// the whip tail (an eagle ray's some two and a half times its disc's length)
-	const tl = eagle ? 1.15 : 0.62, tz0 = cz - ( eagle ? 0.19 : 0.4 ), nT = detail ? 4 : 10;
+	// the whip tail, some two and a half times the disc's length
+	const tl = 1.15, tz0 = cz - 0.19, nT = detail ? 4 : 10;
 	const tp: Pt[] = [];
 	for ( let i = 0; i <= nT; i ++ ) {
 
 		const t = i / nT;
-		tp.push( [ 0, 0.01 - t * 0.01, tz0 - t * tl, ( eagle ? 0.014 : 0.026 ) * ( 1 - t ) + 0.002, 0.8 ] );
+		tp.push( [ 0, 0.01 - t * 0.01, tz0 - t * tl, 0.014 * ( 1 - t ) + 0.002, 0.8 ] );
 
 	}
 	tube( M, tp, detail ? 3 : 5, PART.WHIP, () => [ 0, 1 ] );

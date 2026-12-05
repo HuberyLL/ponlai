@@ -14,34 +14,27 @@ import * as SP from './SeaSpecies.ts';
 // The sea's life round the island: a warm coast's fringing reef's animals (SeaSpecies.ts), each at
 // its real size, where it lives and in the numbers its habitat holds
 // (docs/design/life-and-islanders.md, The sea):
-//   - sardines in polarised schools of hundreds in mid-water over the shelf's edge, their flanks
-//     flashing in waves as the fish roll
 //   - grey mullet in loose shoals over the shallow sand
-//   - a hunting group of amberjack, faster, wider-ranging, past the shelf's edge
+//   - hardyhead silversides in dense schools of hundreds just under the surface over the bare
+//     sand of the shallows, their flanks flashing as the school turns
 //   - one or two green turtles in the seagrass (the sheltered shallows' meadows),
 //     swimming on a little and stopping to crop the grass, rising to breathe every few minutes
-//   - red stingrays gliding over the bare sand a hand's breadth up
 //   - ocellated eagle rays, alone or two together, flapping and gliding low over the sand of the
 //     channels, the grooves and the sand flats
 //   - blacktip reef sharks, each patrolling alone over the reef flat and the sandy shallows, its
 //     dorsal fin out of the water where it is shallowest
-//   - a pod of bottlenose dolphins round the island offshore, surfacing to breathe in pairs
+//   - giant trevally, two to four together, patrolling the shallows' sand fast and wide
 //   - one whale shark on a wide loop past the shelf, near the surface
 //   - moon jellies drifting in loose swarms in the upper water, their bells pulsing
-//   - round the reefs (the stones that hold life and the reef bodies' tops): clouds of pearl-spot
-//     chromis hovering over them, schools of sergeants higher in the water, pairs of oriental
-//     butterflyfish close along their feet, knobsnout parrotfish grazing in small groups
-//   - mottled spinefoot grazing the meadows in schools of tens
-//   - schools of hundreds of jack mackerel cruising the reef's edge in mid-water
+//   - round the reefs (the stones that hold life and the reef bodies' tops): pale shoals of
+//     blue-green chromis hovering close over them, knobsnout parrotfish grazing in small groups
 //   - schools of double-lined fusiliers picking plankton in mid-water off the reefs' edges
-//   - a few manybar goatfish together over the sand beside a reef, swimming on a little, then
-//     stopping head down to probe the sand
 //
 // Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its
 // habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart; its
-// numbers scale with the coast's length, the meadows' or the shelf's area. A group swims a closed
-// route through its habitat round its home (SwimPath.ts `around`); the offshore kinds, a ring
-// round the island past its outline (`ring`). All of it is a function of the land and fixed seeds;
+// numbers scale with the coast's length, the meadows' area or the reefs' count. A group swims a
+// closed route through its habitat round its home (SwimPath.ts `around`); the offshore kinds, a
+// ring round the island past its outline (`ring`). All of it is a function of the land and fixed seeds;
 // each kind's seeds are salted by a hash of its name, so adding or removing a kind leaves the
 // others' places.
 //
@@ -49,20 +42,18 @@ import * as SP from './SeaSpecies.ts';
 // route is its speed times the time (a forager's, the same distance in stops and goes); each member
 // keeps its place in the group's formation (along, across and above the route), wandering about it
 // in slow sines, and follows the route's bends, so a long school curves with it. Breathing (the
-// dolphins', the turtles') is a periodic rise to the surface; an eagle ray's glides, a periodic
-// easing of its flaps. The heading and the pitch follow the motion's direction a moment before (a
-// finite difference of the same function), the bank and the body's bend the route's curvature (the
+// turtles') is a periodic rise to the surface; an eagle ray's glides, a periodic easing of its
+// flaps. The heading and the pitch follow the motion's direction a moment before (a finite
+// difference of the same function), the bank and the body's bend the route's curvature (the
 // bend is the arc's own: curvature times the length squared, over two). The stroke's phase is its
 // frequency times the time. So a paused frame, a scene jump and a fresh load all draw the same
 // thing: nothing has history (the test mode needs nothing of them, docs/reference/test-mode.md).
 //
-// By night: the day's reef fish (the chromis, the sergeants, the butterflyfish, the parrotfish, the
-// fusiliers) take to the reef in the twilight and are not drawn until dawn; the
-// grazers and foragers (the rabbitfish, the goatfish) and the turtles settle on the floor, each at
-// its place on its route; the open water's schools (the sardines, the jack mackerel) spread out.
-// Each eases from its route to its night's place by the night's share, a function of the sun's
-// elevation (DUSK), so a clock set to any hour draws what a clock run to it draws. A member that
-// holds still (resting, or a forager stopped) keeps its place's heading (HOLD).
+// By night: the day's reef fish (the chromis, the parrotfish, the fusiliers) take to the reef in
+// the twilight and are not drawn until dawn; the turtles settle on the floor, each at its place on
+// its route; the silversides' schools spread out. Each eases from its route to its night's place by the night's share, a function of
+// the sun's elevation (DUSK), so a clock set to any hour draws what a clock run to it draws. A
+// member that holds still (resting, or a forager stopped) keeps its place's heading (HOLD).
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
 // sea is: the water shows them as it shows the floor (Water.ts, refraction). The larger kinds'
@@ -242,21 +233,6 @@ function kinds(): Kind[] {
 		shallows( H, near, shallow, deep )( x, z ) && H.grass( x, z ) < 0.1 && H.hard( x, z ) < hard;
 	return [
 		{
-			name: 'sardines', motion: 'fish', school: 0.5, night: 'disperse', anatomy: SP.SARDINE, paint: fishSkin( SP.SARDINE_SKIN ), geometry: () => fishGeometry( SP.SARDINE, 2 ),
-			capacity: 3 * 400, groups: ( H ) => clamp( Math.round( H.coastLength / 140 ), 1, 3 ), members: [ 220, 400 ],
-			scale: [ 0.15, 0.2 ], speed: [ 0.4, 0.55 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
-			clear: 0.6, ceiling: - 0.6, pitch: 0.35, bank: 0.6, flash: 0.45,
-			formation: ( rng, _k, n ) => {
-
-				const s = Math.cbrt( n / 300 );
-				return inEllipsoid( rng, 2.2 * s, 1.1 * s, 0.55 * s );
-
-			},
-			wander: [ 0.15, 0.1, 0.06 ], wanderPeriod: [ 4, 8 ],
-			home: { cell: 8, apart: 30, fits: ( H ) => band( H, 10, 20, - 5.5 ) },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 6, radius: [ 8, 16 ], margin: 3.5, height: ( x, z ) => clamp( H.floor( x, z ) * 0.4, - 3.2, - 1.4 ) }, band( H, 6, 23, - 4 ) ),
-		},
-		{
 			name: 'mullet', motion: 'fish', school: 0.35, anatomy: SP.MULLET, paint: fishSkin( SP.MULLET_SKIN ), geometry: () => fishGeometry( SP.MULLET, 1 ),
 			capacity: 8 * 80, groups: ( H ) => clamp( Math.round( H.coastLength / 40 ), 3, 8 ), members: [ 30, 80 ],
 			scale: [ 0.35, 0.5 ], speed: [ 0.5, 0.7 ], freq: [ 2.6, 3.4 ], amp: 0.085, fold: 0.7,
@@ -267,15 +243,21 @@ function kinds(): Kind[] {
 			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 4, 9 ], margin: 1.5, height: ( x, z ) => H.floor( x, z ) + 0.7 }, ( x, z ) => band( H, 1.2, 14, - 1.6 )( x, z ) && H.floor( x, z ) >= - 6 ),
 		},
 		{
-			name: 'amberjack', motion: 'fish', anatomy: SP.AMBERJACK, paint: fishSkin( SP.AMBERJACK_SKIN ), geometry: () => fishGeometry( SP.AMBERJACK, 0 ),
-			shadow: { across: false, half: 0.36, radius: 0.07 },
-			capacity: 14, groups: () => 1, members: [ 8, 14 ],
-			scale: [ 0.8, 1.1 ], speed: [ 1.0, 1.3 ], freq: [ 2.2, 2.8 ], amp: 0.08, fold: 0.8,
-			clear: 0.8, ceiling: - 0.9, pitch: 0.3, bank: 0.5,
-			formation: ( rng ) => inEllipsoid( rng, 3, 2.2, 0.8 ),
-			wander: [ 0.8, 0.6, 0.2 ], wanderPeriod: [ 4, 7 ],
-			home: { cell: 8, apart: 60, fits: ( H ) => band( H, 14, 22, - 7 ) },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 6, radius: [ 12, 22 ], margin: 3, height: ( x, z ) => clamp( H.floor( x, z ) * 0.5, - 4.5, - 2.2 ) }, band( H, 8, 23.5, - 4.5 ) ),
+			// hardyhead silversides: dense schools of hundreds just under the surface over the bare
+			// sand of the shallows, their flanks flashing as the school turns; spread out by night
+			name: 'silversides', motion: 'fish', school: 0.6, night: 'disperse', anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
+			capacity: 6 * 600, groups: ( H ) => clamp( Math.round( H.coastLength / 60 ), 2, 6 ), members: [ 350, 600 ],
+			scale: [ 0.09, 0.13 ], speed: [ 0.25, 0.4 ], freq: [ 5, 7 ], amp: 0.09, fold: 0.75,
+			clear: 0.3, ceiling: - 0.15, pitch: 0.3, bank: 0.6, flash: 0.5,
+			formation: ( rng, _k, n ) => {
+
+				const s = Math.sqrt( n / 450 );
+				return inEllipsoid( rng, 2.4 * s, 1.2 * s, 0.25 );
+
+			},
+			wander: [ 0.12, 0.08, 0.05 ], wanderPeriod: [ 3, 6 ],
+			home: { cell: 6, apart: 18, fits: ( H ) => sand( H, 2.5, - 0.7, - 3, 0.3 ) },
+			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 6, radius: [ 5, 11 ], margin: 1.5, height: ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) }, sand( H, 1.5, - 0.5, - 4.5, 0.4 ) ),
 		},
 		{
 			name: 'green turtles', motion: 'turtle', night: 'rest', paint: turtleSkin( SP.TURTLE_SKIN ), geometry: () => turtleGeometry( 0 ),
@@ -299,21 +281,10 @@ function kinds(): Kind[] {
 			height: ( y, t, m ) => y + ( - 0.12 * m.scale - y ) * breath( t, m.period, m.offset, 40, 0.38 ),
 		},
 		{
-			name: 'red stingrays', motion: 'stingray', paint: raySkin( SP.STINGRAY_SKIN ), geometry: () => rayGeometry( false, 0 ),
-			shadow: { across: false, half: 0.08, radius: 0.45 },
-			capacity: 12, groups: ( H ) => clamp( Math.round( H.shelfArea / 200 ), 4, 12 ), members: [ 1, 1 ],
-			scale: [ 0.6, 0.9 ], speed: [ 0.2, 0.32 ], freq: [ 0.8, 1.1 ], amp: 0.05, fold: 0,
-			clear: 0.12, ceiling: - 0.8, pitch: 0.15, bank: 0.3,
-			formation: () => ( { a: 0, b: 0, c: 0 } ),
-			wander: [ 0.3, 0.3, 0.03 ], wanderPeriod: [ 8, 14 ],
-			home: { cell: 5, apart: 7, fits: ( H ) => ( x, z ) => band( H, 2.5, 14, - 1.8 )( x, z ) && H.floor( x, z ) >= - 7 && H.grass( x, z ) < 0.15 },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 4, 9 ], margin: 1, height: ( x, z ) => H.floor( x, z ) + 0.18 }, ( x, z ) => band( H, 1.5, 16, - 1.5 )( x, z ) && H.floor( x, z ) >= - 7 ),
-		},
-		{
 			// the ocellated eagle ray: alone or two together over the sand (the channels, the grooves,
 			// the sand flats and the slope's sand: no seagrass, no hard ground), gliding a metre or
 			// so over it; some two or three round an island of the default size
-			name: 'eagle rays', motion: 'eagleRay', paint: raySkin( SP.EAGLE_RAY_SKIN ), geometry: () => rayGeometry( true, 0 ),
+			name: 'eagle rays', motion: 'eagleRay', paint: raySkin( SP.EAGLE_RAY_SKIN ), geometry: () => rayGeometry( 0 ),
 			shadow: { across: true, half: 0.3, radius: 0.16 },
 			capacity: 4 * 2, groups: ( H ) => clamp( Math.round( H.coastLength / 300 ), 1, 4 ), members: [ 1, 2 ],
 			// the disc 1.1 to 1.7 m across
@@ -346,24 +317,17 @@ function kinds(): Kind[] {
 			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 7, radius: [ 10, 22 ], margin: 1, height: ( x, z ) => Math.min( Math.max( H.floor( x, z ) * 0.35, H.floor( x, z ) + 0.4 ), - 0.16 ) }, shallows( H, 2, - 0.5, - 4 ) ),
 		},
 		{
-			name: 'dolphins', motion: 'cetacean', anatomy: SP.DOLPHIN, paint: fishSkin( SP.DOLPHIN_SKIN ), geometry: () => fishGeometry( SP.DOLPHIN, 0 ),
-			shadow: { across: false, half: 0.36, radius: 0.09 },
-			capacity: 9, groups: () => 1, members: [ 6, 9 ],
-			scale: [ 2.2, 2.6 ], speed: [ 2.2, 2.6 ], freq: [ 1.1, 1.4 ], amp: 0.075, fold: 0,
-			clear: 1, ceiling: - 0.05, pitch: 0.45, bank: 0.5,
-			// in pairs, each pair breathing together
-			formation: ( rng, k ) => {
-
-				const pair = k >> 1, r = mulberry32( 0xd0 + pair );
-				const a = ( r() - 0.6 ) * 12, b = ( r() - 0.5 ) * 8;
-				return { a: a + ( k & 1 ) * 0.5 + ( rng() - 0.5 ) * 0.2, b: b + ( k & 1 ) * 1.1, c: ( rng() - 0.5 ) * 0.3, offset: r() * 20 };
-
-			},
-			wander: [ 0.8, 0.6, 0.15 ], wanderPeriod: [ 6, 11 ],
-			// a breath every 8 to 20 s (the pair's), 2.6 s from the dive to the dive
-			period: [ 8, 20 ],
-			route: ( H, _home, rng ) => SwimPath.ring( H.centre, ( x, z ) => H.coast( x, z ) < 0, rng, { points: 8, off: [ 16, 26 ], margin: 4, height: () => - 1.5 }, band( H, 14, Infinity, - 8 ) ),
-			height: ( y, t, m ) => y + ( - 0.05 - y ) * breath( t, m.period, m.offset, 2.6, 0.5 ),
+			// giant trevally: two to four together, patrolling the shallows' sand fast and wide, one
+			// behind the other and a little to the side
+			name: 'giant trevally', motion: 'fish', anatomy: SP.GIANT_TREVALLY, paint: fishSkin( SP.GIANT_TREVALLY_SKIN ), geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
+			shadow: { across: false, half: 0.36, radius: 0.08 },
+			capacity: 3 * 4, groups: ( H ) => clamp( Math.round( H.coastLength / 200 ), 1, 3 ), members: [ 2, 4 ],
+			scale: [ 0.9, 1.25 ], speed: [ 0.9, 1.2 ], freq: [ 1.6, 2.1 ], amp: 0.07, fold: 0.8,
+			clear: 0.5, ceiling: - 0.5, pitch: 0.25, bank: 0.5,
+			formation: ( rng, k ) => ( { a: - k * 1.6 + ( rng() - 0.5 ) * 0.8, b: ( k % 2 ? 1 : - 1 ) * ( 0.5 + rng() * 0.9 ), c: ( rng() - 0.5 ) * 0.3 } ),
+			wander: [ 0.5, 0.4, 0.15 ], wanderPeriod: [ 5, 9 ],
+			home: { cell: 8, apart: 40, fits: ( H ) => sand( H, 5, - 1.8, - 5, 0.3 ) },
+			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 7, radius: [ 10, 22 ], margin: 1.2, height: ( x, z ) => Math.min( H.floor( x, z ) * 0.45, - 0.6 ) }, shallows( H, 3, - 1.2, - 7 ) ),
 		},
 		{
 			name: 'whale shark', motion: 'fish', anatomy: SP.WHALE_SHARK, paint: fishSkin( SP.WHALE_SHARK_SKIN ), geometry: () => fishGeometry( SP.WHALE_SHARK, 0 ),
@@ -390,14 +354,14 @@ function kinds(): Kind[] {
 		// the reef's fish, round the reef stones (SeaHabitat.ts `reefs`): their numbers follow the
 		// stones'; a stone's footprint reaches about 1.2 times its size from its centre
 		{
-			name: 'chromis', motion: 'fish', night: 'shelter', anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
-			capacity: 64 * 50, groups: ( H ) => reefGroups( H, 3, 40 ), members: [ 20, 50 ],
-			scale: [ 0.1, 0.15 ], speed: [ 0.1, 0.16 ], freq: [ 4.5, 6.5 ], amp: 0.08, fold: 0.4,
+			name: 'green chromis', motion: 'fish', night: 'shelter', anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
+			capacity: 16 * 160, groups: ( H ) => reefGroups( H, 8, 16 ), members: [ 80, 160 ],
+			scale: [ 0.06, 0.09 ], speed: [ 0.1, 0.16 ], freq: [ 4.5, 6.5 ], amp: 0.08, fold: 0.4,
 			clear: 0.5, ceiling: - 0.6, pitch: 0.3, bank: 0.4,
 			// a loose cloud over the stone, each fish hovering and darting about its place
 			formation: ( rng, _k, n ) => {
 
-				const s = Math.sqrt( n / 30 );
+				const s = Math.sqrt( n / 120 );
 				return inEllipsoid( rng, 1.1 * s, 0.9 * s, 0.45 * s );
 
 			},
@@ -409,69 +373,6 @@ function kinds(): Kind[] {
 				return SwimPath.around( home, rng, { points: 5, radius: [ r.size * 0.4, r.size * 0.4 + 1.2 ], margin: 0.5, height: ( _x, _z, q ) => Math.min( top + 0.5 + q() * 0.6, - 0.7 ) }, ( x, z ) => H.floor( x, z ) < - 1.2 );
 
 			},
-		},
-		{
-			name: 'butterflyfish', motion: 'fish', night: 'shelter', anatomy: SP.BUTTERFLYFISH, paint: fishSkin( SP.BUTTERFLYFISH_SKIN ), geometry: () => fishGeometry( SP.BUTTERFLYFISH, 1 ),
-			capacity: 30 * 2, groups: ( H ) => reefGroups( H, 5, 20 ), members: [ 2, 2 ],
-			scale: [ 0.14, 0.2 ], speed: [ 0.15, 0.25 ], freq: [ 3, 4.5 ], amp: 0.06, fold: 0.3,
-			clear: 0.35, ceiling: - 0.6, pitch: 0.4, bank: 0.4,
-			// a pair, side by side, one a little behind
-			formation: ( rng, k ) => ( { a: - k * 0.3 + ( rng() - 0.5 ) * 0.1, b: k * 0.25, c: ( rng() - 0.5 ) * 0.1 } ),
-			wander: [ 0.3, 0.3, 0.15 ], wanderPeriod: [ 4, 8 ],
-			home: { reef: true, apart: 6, foot: true },
-			route: ( H, home, rng ) => {
-
-				const r = home.reef!, foot = r.size * 1.25;
-				return SwimPath.around( home, rng, { points: 6, radius: [ foot + 0.4, foot + 2.5 ], margin: 0.4, height: ( x, z, q ) => H.floor( x, z ) + 0.5 + q() * 0.4 }, ( x, z ) => H.offReef( x, z, 0.35 ) && H.floor( x, z ) < - 1 );
-
-			},
-		},
-		// the shallows' schools and grazers
-		{
-			name: 'sergeants', motion: 'fish', night: 'shelter', anatomy: SP.SERGEANT, paint: fishSkin( SP.SERGEANT_SKIN ), geometry: () => fishGeometry( SP.SERGEANT, 2 ),
-			capacity: 36 * 40, groups: ( H ) => reefGroups( H, 4, 24 ), members: [ 15, 40 ],
-			scale: [ 0.14, 0.2 ], speed: [ 0.15, 0.25 ], freq: [ 3.5, 5 ], amp: 0.07, fold: 0.4,
-			clear: 0.8, ceiling: - 0.5, pitch: 0.3, bank: 0.4,
-			// a loose school hovering over the reef, higher in the water than the chromis
-			formation: ( rng, _k, n ) => {
-
-				const s = Math.sqrt( n / 25 );
-				return inEllipsoid( rng, 1.6 * s, 1.2 * s, 0.5 * s );
-
-			},
-			wander: [ 0.4, 0.4, 0.25 ], wanderPeriod: [ 4, 8 ],
-			home: { reef: true, apart: 5 },
-			route: ( H, home, rng ) => {
-
-				const r = home.reef!;
-				return SwimPath.around( home, rng, { points: 5, radius: [ r.size * 0.5 + 0.5, r.size * 0.5 + 2.5 ], margin: 0.5, height: ( _x, _z, q ) => Math.min( r.top + 1.2 + q() * 1.2, - 0.6 ) }, ( x, z ) => H.floor( x, z ) < - 1.4 );
-
-			},
-		},
-		{
-			name: 'rabbitfish', motion: 'fish', school: 0.35, night: 'rest', anatomy: SP.RABBITFISH, paint: fishSkin( SP.RABBITFISH_SKIN ), geometry: () => fishGeometry( SP.RABBITFISH, 1 ),
-			capacity: 10 * 60, groups: ( H ) => clamp( Math.round( H.meadowArea / 500 ), 1, 10 ), members: [ 20, 60 ],
-			scale: [ 0.2, 0.3 ], speed: [ 0.2, 0.35 ], freq: [ 2.8, 3.8 ], amp: 0.07, fold: 0.5,
-			clear: 0.45, ceiling: - 0.8, pitch: 0.3, bank: 0.45,
-			formation: ( rng, _k, n ) => inEllipsoid( rng, 2.4 * Math.sqrt( n / 30 ), 1.8 * Math.sqrt( n / 30 ), 0.35 ),
-			wander: [ 0.5, 0.4, 0.12 ], wanderPeriod: [ 5, 10 ],
-			home: { cell: 7, apart: 14, fits: ( H ) => ( x, z ) => H.grass( x, z ) > 0.5 && band( H, 3, 22, - 3.5 )( x, z ) && H.floor( x, z ) > - 9 },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 3, 7 ], margin: 1.2, height: ( x, z ) => H.floor( x, z ) + 0.6 }, ( x, z ) => band( H, 2, 23, - 3 )( x, z ) && H.floor( x, z ) > - 10 ),
-		},
-		{
-			name: 'jack mackerel', motion: 'fish', school: 0.5, night: 'disperse', anatomy: SP.JACK_MACKEREL, paint: fishSkin( SP.JACK_MACKEREL_SKIN ), geometry: () => fishGeometry( SP.JACK_MACKEREL, 2 ),
-			capacity: 5 * 450, groups: ( H ) => clamp( Math.round( H.coastLength / 50 ), 2, 5 ), members: [ 250, 450 ],
-			scale: [ 0.2, 0.28 ], speed: [ 0.5, 0.75 ], freq: [ 3.5, 4.5 ], amp: 0.085, fold: 0.75,
-			clear: 0.8, ceiling: - 0.8, pitch: 0.35, bank: 0.6, flash: 0.4,
-			formation: ( rng, _k, n ) => {
-
-				const s = Math.cbrt( n / 250 );
-				return inEllipsoid( rng, 2.6 * s, 1.4 * s, 0.7 * s );
-
-			},
-			wander: [ 0.2, 0.12, 0.08 ], wanderPeriod: [ 4, 8 ],
-			home: { cell: 8, apart: 20, fits: ( H ) => ( x, z ) => band( H, 5, 16, - 3 )( x, z ) && H.floor( x, z ) > - 8 },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 6, radius: [ 5, 10 ], margin: 2.5, height: ( x, z ) => clamp( H.floor( x, z ) * 0.5, - 3, - 1.2 ) }, ( x, z ) => band( H, 3, 20, - 2.5 )( x, z ) && H.floor( x, z ) > - 10 ),
 		},
 		{
 			name: 'parrotfish', motion: 'fish', night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
@@ -507,25 +408,6 @@ function kinds(): Kind[] {
 
 				const r = home.reef!;
 				return SwimPath.around( home, rng, { points: 6, radius: [ r.size + 2, r.size + 7 ], margin: 1.5, height: ( x, z, q ) => Math.min( Math.max( r.top + 1.5 + q() * 1.5, H.floor( x, z ) + 1.5 ), - 1.2 ) }, ( x, z ) => H.floor( x, z ) < - 2.4 );
-
-			},
-		},
-		{
-			// a few together over the sand beside the reef, each swimming on a little, then stopping
-			// head down to probe the sand with its barbels; resting on the floor by night
-			name: 'goatfish', motion: 'fish', night: 'rest', anatomy: SP.GOATFISH, paint: fishSkin( SP.GOATFISH_SKIN ), geometry: () => fishGeometry( SP.GOATFISH, 1 ),
-			capacity: 24 * 8, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 3, 8 ],
-			scale: [ 0.2, 0.3 ], speed: [ 0.18, 0.28 ], freq: [ 2.6, 3.6 ], amp: 0.07, fold: 0.5,
-			clear: 0.13, ceiling: - 0.8, pitch: 0.3, bank: 0.4,
-			formation: ( rng, _k, n ) => inEllipsoid( rng, 1.1 * Math.sqrt( n / 5 ), 0.8 * Math.sqrt( n / 5 ), 0.06 ),
-			wander: [ 0.12, 0.12, 0.02 ], wanderPeriod: [ 6, 10 ],
-			// on for 45 % of every 5 to 9 s, then some 30 degrees head down
-			period: [ 5, 9 ], probe: { move: 0.45, pitch: 0.55 },
-			home: { reef: true, apart: 7, foot: true },
-			route: ( H, home, rng ) => {
-
-				const r = home.reef!, foot = r.size * 1.25;
-				return SwimPath.around( home, rng, { points: 6, radius: [ foot + 1, foot + 5 ], margin: 0.5, height: ( x, z ) => H.floor( x, z ) + 0.15 }, ( x, z ) => H.offReef( x, z, 0.5 ) && H.floor( x, z ) < - 1.5 && H.grass( x, z ) < 0.3 );
 
 			},
 		},
