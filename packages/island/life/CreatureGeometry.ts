@@ -30,6 +30,13 @@ import { MeshData, PART } from './FishGeometry.ts';
 
 const TAU = Math.PI * 2;
 
+/** Half the width of the eagle ray's body between its wings' roots (the disc's width 1): a wing
+ * flaps about the line this far from the midline (SwimmerMaterial.ts). */
+export const RAY_ROOT = 0.07;
+/** The turtle's shoulders, which its flippers turn about (SwimmerMaterial.ts): the front and the
+ * hind ones' distance from the midline and place along the body, and their height. */
+export const TURTLE_SHOULDER = { front: [ 0.2, 0.18 ], hind: [ 0.16, - 0.3 ], y: - 0.03 } as const;
+
 type Pt = [ number, number, number, number, number? ];
 
 // a tapered tube along points ( x, y, z, radius, the vertical squash ); aData's z and w per point
@@ -238,10 +245,11 @@ export function turtleGeometry( detail: 0 | 1 = 0 ): THREE.BufferGeometry {
 
 	};
 	const s2 = Math.SQRT1_2;
-	flipper( 0, 0.2, zc + 0.2, [ s2 * 1.2, s2 * 0.2 ], 0.48, 0.07 );
-	flipper( 1, - 0.2, zc + 0.2, [ - s2 * 1.2, s2 * 0.2 ], 0.48, 0.07 );
-	flipper( 2, 0.16, zc - 0.28, [ 0.8, - 0.6 ], 0.2, 0.06 );
-	flipper( 3, - 0.16, zc - 0.28, [ - 0.8, - 0.6 ], 0.2, 0.06 );
+	const { front, hind } = TURTLE_SHOULDER;
+	flipper( 0, front[ 0 ], front[ 1 ], [ s2 * 1.2, s2 * 0.2 ], 0.48, 0.07 );
+	flipper( 1, - front[ 0 ], front[ 1 ], [ - s2 * 1.2, s2 * 0.2 ], 0.48, 0.07 );
+	flipper( 2, hind[ 0 ], hind[ 1 ], [ 0.8, - 0.6 ], 0.2, 0.06 );
+	flipper( 3, - hind[ 0 ], hind[ 1 ], [ - 0.8, - 0.6 ], 0.2, 0.06 );
 	// the short tail
 	tube( M, [ [ 0, - 0.02, zc - L / 2 + 0.02, 0.035, 0.6 ], [ 0, - 0.03, zc - L / 2 - 0.08, 0.004, 0.6 ] ], detail ? 3 : 5, PART.SKIN, () => [ 0, 1 ] );
 	return M.build();

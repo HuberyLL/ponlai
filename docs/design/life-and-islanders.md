@@ -75,8 +75,10 @@ The cast the texts give so far:
 ## The sea's life
 
 The sea round the island holds the fauna of a warm coast on the Kuroshio, the current that runs
-past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, at their real
-sizes, colours and gaits. Each kind lives where its species does, and its groups, their members and
+past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, in their real
+colours and gaits, each as large as its species grows (the island view looks down from tens of
+metres, and a fish of the common size is lost in it). Each kind lives where its species does, and
+its groups, their members and
 their routes derive from the land (the coast's distance, the floor's depth, the seagrass cover, the
 reef's bodies and the passes through it), so a larger island carries more of them. They live in the
 shallows the island view shows, on the reef platform's own zones: the sand of the moat behind the
@@ -85,31 +87,35 @@ creatures section above asks: a school's glint, a shadow in the shallows, a back
 surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
-  (Atherinomorus lacunosus, 9 to 13 cm) in dense schools of hundreds, their silver flanks flashing
+  (Atherinomorus lacunosus, 11 to 15 cm) in dense schools of hundreds, their silver flanks flashing
   as a school turns.
-- Along the same sand, grey mullet (Mugil cephalus, 35 to 50 cm) in loose shoals strung out along
+- Along the same sand, grey mullet (Mugil cephalus, 45 to 65 cm) in loose shoals strung out along
   the shore.
-- Past them both, two to four giant trevally (Caranx ignobilis, about a metre) together, steel
+- Past them both, two to four giant trevally (Caranx ignobilis, 1.2 to 1.6 m) together, steel
   grey with dark fins, patrolling the shore fast and far.
 - Along the seagrass meadows' edges and over the sand beside them, one or two green turtles
-  (Chelonia mydas, the carapace 0.8 to 1.1 m), swimming on a few strokes and stopping head down to
+  (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a few strokes and stopping head down to
   crop the grass, rising to breathe every two to four minutes: the young ao of the cast.
 - Over the sand of the moat and the passes, a few ocellated eagle rays
-  (Aetobatus ocellatus, the disc 1.1 to 1.7 m across), alone or two together, a dark back close set
+  (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
   the sand.
 - Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
-  melanopterus, 1 to 1.5 m), each patrolling alone, pale greyish brown with every fin tipped black;
+  melanopterus, 1.5 to 2 m), each patrolling alone, greyish brown with every fin's tip black, a dark
+  shape with its pectorals spread like wings;
   where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
-- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 7 to 8 m), pale
+- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
   spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
   horn. It is the one swimmer of the deep water.
-- In the upper water of the moat, loose swarms of moon jellies (Aurelia aurita, 15 to 30 cm), clear
-  bells with four pale horseshoe gonads, pulsing slowly as they drift.
-- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 6 to 9 cm)
-  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons) grazing.
+- In the upper water of the moat, loose swarms of moon jellies (Aurelia aurita, 30 to 45 cm), clear
+  bells with four pale horseshoe gonads, pulsing slowly as they drift. By night they give a pale
+  blue-green light of their own, brighter with each pulse: the sea's lamps, as the yunpeng are the
+  meadow's (the real animal gives none).
+- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 8 to 10 cm)
+  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 50 to
+  75 cm), dark greenish blue, grazing.
 - In the passes through the reef, in mid-water where the current runs, schools of a hundred or
-  more double-lined fusiliers (Pterocaesio digramma, 20 to 30 cm), blue-green above and white
+  more double-lined fusiliers (Pterocaesio digramma, 22 to 30 cm), blue-green above and white
   below, two thin yellow lines along each flank, picking plankton.
 
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the

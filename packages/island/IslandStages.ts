@@ -345,7 +345,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// fields, the floor's zones and the reef's bodies.
 	const habitat = new SeaHabitat( data );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
-	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime );
+	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
@@ -528,6 +528,9 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 	const { renderer, scene, camera, sky, sun } = render;
 	const { controls, islandTurn, freeControls, trample } = island;
 	const { poseIslandView, followFraming } = framing;
+	// the night's share of what glows on the island, the yunpeng and the moon jellies (sky/DayCycle.ts
+	// `nightGlowShare`); a debug page may force it (DayCycle.ts `duskForce`)
+	const nightGlow = () => duskForce( 'nightGlow', nightGlowShare( sky.dayWindows, sky.elevation, sky.rising, shared.clouded.value ) );
 	return {
 
 		moveCamera( time, dt, rawDt ) {
@@ -551,9 +554,8 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 		},
 
-		// the yunpeng's glow and its local lights by their own share of the night (sky/DayCycle.ts
-		// `nightGlowShare`); a debug page may force it (DayCycle.ts `duskForce`)
-		night: () => setYunpengNight( duskForce( 'nightGlow', nightGlowShare( sky.dayWindows, sky.elevation, sky.rising, shared.clouded.value ) ) ),
+		// the yunpeng's glow and its local lights by their own share of the night
+		night: () => setYunpengNight( nightGlow() ),
 
 		tintSward( nightAmbient ) {
 
@@ -565,7 +567,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaLife.ts)
-			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation );
+			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
 			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );

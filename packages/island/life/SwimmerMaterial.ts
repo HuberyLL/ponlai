@@ -7,10 +7,11 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
-	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard, fwidth,
+	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard, fwidth, uniform,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, ALPHA_TO_COVERAGE, coverageDither, writeMeter } from '../../render/index.ts';
 import { PART, wingRoot, type Anatomy } from './FishGeometry.ts';
+import { RAY_ROOT, TURTLE_SHOULDER } from './CreatureGeometry.ts';
 import { TISSUE_UNDER_WATER } from './FloorMaterial.ts';
 
 type F = THREE.Node<'float'>;
@@ -27,8 +28,10 @@ type V4 = THREE.Node<'vec4'>;
 // does (4811ba4):
 //   - a fish: a travelling wave down the body that grows toward the tail, sideways, and the
 //     turning bend; its paired fins (wings) turn back about their roots by `fold` (the instance's)
-//   - an eagle ray: its wings flap as a whole; the whip tail trails
-//   - the turtle: the front flippers stroke in long beats, the hind ones paddle
+//   - an eagle ray: each wing turns up and down about its root along the body's side, bending
+//     toward its tip, which follows a beat behind; the whip tail trails
+//   - the turtle: the front flippers beat like wings, each turning about its shoulder, down and
+//     back in the power stroke and up and forward in the recovery; the hind ones paddle a little
 //   - a jelly: the bell's margin draws in and down in a quick contraction and eases back out, a
 //     pulse a stroke; the oral arms trail and sway
 // Then it scales, turns and places the creature by its instance (iPose, iTurn: no instance matrix,
@@ -38,7 +41,8 @@ type V4 = THREE.Node<'vec4'>;
 // The fragment stage paints the skin from aData (FishGeometry.ts, CreatureGeometry.ts) by the
 // kind's painter (FishSkin and the others below): counter-shading, the species' markings and fins,
 // a painted eye; a jelly's clear bell covers only a share of its pixels (alpha to coverage, or an
-// ordered dither with one sample). A fish's silvery flank is a metal-like specular layer (guanine),
+// ordered dither with one sample). A painter's `glow` is the skin's own light (emission), scaled
+// by the night's share (`setSwimmerGlow`, each frame: SeaLife.ts): none by day. A fish's silvery flank is a metal-like specular layer (guanine),
 // so a school that turns flashes; the rest of the skin reflects under the water at living tissue's
 // share (FloorMaterial.ts TISSUE_UNDER_WATER). It is lit as everything under the water is
 // (Underwater.ts: the key down the water column, the ambient dimmer with depth); above the water
@@ -49,8 +53,20 @@ type V4 = THREE.Node<'vec4'>;
 export type Motion = 'fish' | 'eagleRay' | 'turtle' | 'jelly';
 
 /** What a painter returns: the albedo (linear), the metalness and the roughness; for a clear body
- * (a jelly), `alpha`, the share of the pixel the tissue covers. */
-export interface Surface { color: V3; metal: F; rough: F; alpha?: F }
+ * (a jelly), `alpha`, the share of the pixel the tissue covers; `glow`, the light the skin gives by
+ * a full night (emission, scene units). */
+export interface Surface { color: V3; metal: F; rough: F; alpha?: F; glow?: V3 }
+
+// the night's share of the swimmers' own light, times the lamps' scale (2 to minus the exposure's
+// night lift, as the island's other lights: world/Yunpeng.ts)
+const swimmerGlow = uniform( 0 );
+/** Sets the swimmers' own light for the frame: the night's share of it times the lamps' scale
+ * (SeaLife.ts does, each update). */
+export function setSwimmerGlow( level: number ): void {
+
+	swimmerGlow.value = level;
+
+}
 
 /** A painter: the surface from aData, the part and the rest position (the model's units). */
 export type Painter = ( aData: V4, part: F, p: V3 ) => Surface;
@@ -64,9 +80,9 @@ const FOLD = 0.1;
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
 
-// turns v about the vertical by angle a; about the body's cross axis (x) by angle a
+// turns v by angle a about the body's long axis (z); about the vertical
+const turnZ = ( v: V3, a: F ) => vec3( v.x.mul( cos( a ) ).sub( v.y.mul( sin( a ) ) ), v.x.mul( sin( a ) ).add( v.y.mul( cos( a ) ) ), v.z );
 const turnY = ( v: V3, a: F ) => vec3( v.x.mul( cos( a ) ).add( v.z.mul( sin( a ) ) ), v.y, v.z.mul( cos( a ) ).sub( v.x.mul( sin( a ) ) ) );
-const turnX = ( v: V3, a: F ) => vec3( v.x, v.y.mul( cos( a ) ).sub( v.z.mul( sin( a ) ) ), v.y.mul( sin( a ) ).add( v.z.mul( cos( a ) ) ) );
 
 // a cheap hash and value noise for blotches and markings
 const hash21 = ( p: V2 ): F => fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ).mul( 43758.5453 ) );
@@ -82,10 +98,16 @@ const vnoise = ( p: V2 ): F => {
 const c = ( hex: number ): V3 => color( hex ) as unknown as V3;
 const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
 
+/** A fish's stroke, where it is not the default's (a bony fish's, whose wave grows from a stiff
+ * head to the tail): the wave's number (rad per body length) and its envelope along the body, a
+ * quadratic's coefficients ( c0 + c1 u + c2 u^2: the share of the amplitude at u, 1 at the tail). */
+export interface Stroke { wave: number; envelope: readonly [ number, number, number ] }
+
 /** The material for a mesh whose instances carry iPose ( x, y, z, length ), iTurn (quaternion),
  * iMotion ( phase, amplitude, bend, fold ) and iBefore ( the previous x, y, z, phase ). `anatomy`:
- * a lofted kind's table (its wings fold about their roots). */
-export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: Painter; anatomy?: Anatomy; shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
+ * a lofted kind's table (its wings fold about their roots); `stroke`: a fish's stroke, where it
+ * is not a bony fish's. */
+export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: Painter; anatomy?: Anatomy; stroke?: Stroke; shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -115,9 +137,14 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 				n.assign( turnY( n, angle ) );
 
 			}
-			// the travelling wave sideways, larger toward the tail, and the turn's bend
-			const k = 5.6;
-			const env = u.mul( u ).mul( 0.85 ).add( 0.08 ).mul( smoothstep( 0, 0.25, u ).mul( 0.7 ).add( 0.3 ) );
+			// the travelling wave sideways, larger toward the tail, and the turn's bend; a shark's runs
+			// down the whole body, its head swinging against its tail about a still point near the
+			// pectorals (`stroke`)
+			const k = o.stroke?.wave ?? 5.6;
+			const E = o.stroke?.envelope;
+			const env = E
+				? u.mul( E[ 2 ] ).add( E[ 1 ] ).mul( u ).add( E[ 0 ] )
+				: u.mul( u ).mul( 0.85 ).add( 0.08 ).mul( smoothstep( 0, 0.25, u ).mul( 0.7 ).add( 0.3 ) );
 			const wave = phase.sub( u.mul( k ) );
 			const swing = sin( wave ).mul( env ).mul( motion.y );
 			const slope = cos( wave ).mul( - k ).mul( env ).mul( motion.y );
@@ -127,21 +154,23 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 
 		} else if ( o.motion === 'eagleRay' ) {
 
-			// the wings flap as a whole, a long wave growing toward the tips
+			// each wing turns about its root (the line along the body's side), up and down, by an
+			// angle that grows toward the tip (the wing bends) and follows a beat behind there; it
+			// rests a little raised, so the upstroke reaches higher than the downstroke falls
+			// (`amplitude`: the tip's swing, rad). The wave runs back along the wing too.
 			const k = 1.2;
-			const side = aData.z;
-			const wave = phase.sub( u.mul( k ) );
-			const reach = pow( max( side, 0 ), 1.6 );
-			const disc = isPart( part, PART.DISC ).or( isPart( part, PART.EYE ) );
-			const lift = sin( wave ).mul( reach ).mul( motion.y ).mul( select( disc, 1, 0 ) );
-			// its slope across the wing tilts the normal about the body's axis
-			const slopeX = sin( wave ).mul( 1.6 ).mul( pow( max( side, 1e-3 ), 0.6 ) ).mul( motion.y ).mul( 2 ).mul( sign( p.x ) ).mul( select( disc, 1, 0 ) );
+			const disc = select( isPart( part, PART.DISC ).or( isPart( part, PART.EYE ) ), 1, 0 );
+			const reach = abs( p.x ).sub( RAY_ROOT ).max( 0 );
+			const s = reach.div( 0.5 - RAY_ROOT );
+			const wave = phase.sub( u.mul( k ) ).sub( s.mul( 0.9 ) );
+			const angle = sin( wave ).add( 0.2 ).mul( motion.y ).mul( pow( s.max( 1e-4 ), 0.7 ) ).mul( disc );
+			const side = sign( p.x );
 			// the whip trails, swinging a little
 			const whip = isPart( part, PART.WHIP );
 			const trail = sin( phase.mul( 0.5 ).sub( u.mul( 3 ) ) ).mul( u.sub( 0.4 ).max( 0 ) ).mul( 0.08 ).mul( select( whip, 1, 0 ) );
-			p.assign( p.add( vec3( trail.add( motion.z.mul( u.mul( u ) ) ), lift, 0 ) ) );
-			// (the back's normal leans against the slope, the belly's with it)
-			n.assign( normalize( n.add( vec3( slopeX.negate().mul( n.y ), 0, 0 ) ) ) );
+			const x = side.mul( abs( p.x ).min( RAY_ROOT ).add( reach.mul( cos( angle ) ) ) );
+			p.assign( vec3( x.add( trail ).add( motion.z.mul( u.mul( u ) ) ), p.y.add( reach.mul( sin( angle ) ) ), p.z ) );
+			n.assign( turnZ( n, angle.mul( side ) ) );
 
 		} else if ( o.motion === 'jelly' ) {
 
@@ -159,14 +188,19 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 
 		} else {
 
-			// the turtle: the front flippers stroke down and back (an underwater flight), the hind
-			// ones paddle; each about its shoulder, growing toward its tip
-			const flip = isPart( part, PART.FLIPPER );
+			// the turtle: the front flippers beat like wings, each turning as a whole about its
+			// shoulder: up and down about the body's long axis, and back as it comes down, forward as
+			// it rises (the power stroke goes down and back); the hind ones paddle a little, half
+			// as often
+			const flip = select( isPart( part, PART.FLIPPER ), 1, 0 );
 			const front = aData.w.lessThan( 1.5 );
-			const along = aData.z;
-			const beat = vec3( 0, sin( phase ).mul( select( front, 0.3, 0.07 ) ), cos( phase ).mul( select( front, 0.14, 0.0 ) ) ).mul( along ).mul( motion.y );
-			p.assign( p.add( beat.mul( select( flip, 1, 0 ) ) ) );
-			n.assign( turnX( n, sin( phase.add( 1.57 ) ).mul( 0.6 ).mul( along ).mul( motion.y ).mul( select( flip.and( front ), 1, 0 ) ) ) );
+			const side = sign( p.x );
+			const F = TURTLE_SHOULDER;
+			const pivot = vec3( side.mul( select( front, F.front[ 0 ], F.hind[ 0 ] ) ), F.y, select( front, F.front[ 1 ], F.hind[ 1 ] ) );
+			const lift = select( front, sin( phase ).mul( 0.6 ), sin( phase.mul( 0.5 ) ).mul( 0.15 ) ).mul( motion.y ).mul( side ).mul( flip );
+			const sweep = select( front, sin( phase.add( 0.6 ) ).mul( - 0.3 ), float( 0 ) ).mul( motion.y ).mul( side ).mul( flip );
+			p.assign( turnY( turnZ( p.sub( pivot ), lift ), sweep ).add( pivot ) );
+			n.assign( turnY( turnZ( n, lift ), sweep ) );
 
 		}
 		return { p, n: normalize( n ) };
@@ -201,6 +235,7 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 		mat.opacityNode = alpha.clamp( 0, 1 );
 
 	}
+	if ( surface.glow ) mat.emissiveNode = surface.glow.mul( swimmerGlow );
 	mat.metalnessNode = surface.metal;
 	mat.roughnessNode = surface.rough;
 
@@ -221,25 +256,17 @@ export interface FishSkin {
 	back: number; flank: number; belly: number; fin: number; finEdge: number; iris: number;
 	// the guanine's silver on the flank (0 none .. 1 a mirror-sided fish) and the roughness
 	silver: number; rough: number;
-	// the head's colour and where it ends (fraction of the total length); none: the body's
-	head?: { color: number; end: number };
 	// the eye: its place along the fish and height (fractions of the total length) and radius
 	eye: { u: number; y: number; r: number };
 	pattern?:
-		| { kind: 'bars'; color: number } // broken dark bars across the back
 		| { kind: 'stripes'; color: number; count: number } // thin dark lines along the flank
 		| { kind: 'band'; color: number; h: number | readonly number[]; width: number } // a band (or several) along the flank
-		| { kind: 'spotRow'; color: number; h: number; count: number } // a row of dark spots along the flank
 		| { kind: 'chequer'; color: number }; // a whale shark's pale spots and stripes over the back
-	// marks over the pattern: round spots at a place and height (as the eye's)
-	marks?: readonly FishMark[];
-	// fins tipped sharply in the edge's colour from this share of each ray out (a blacktip shark's);
-	// none: the fin darkens gradually toward its edge
-	finTip?: number;
+	// fins tipped sharply in the edge's colour from this share of each ray out (a blacktip shark's:
+	// the dorsal and the anal fins, the tail and the paired fins each their own); none: the fin
+	// darkens gradually toward its edge
+	finTip?: { midline: number; caudal: number; paired: number };
 }
-
-/** A fish's mark: a round spot on the body. */
-export type FishMark = { kind: 'spot'; u: number; y: number; r: number; color: number };
 
 /** The painter of a lofted fish (or a shark, with `silver` 0). */
 export function fishSkin( skin: FishSkin ): Painter {
@@ -253,12 +280,7 @@ export function fishSkin( skin: FishSkin ): Painter {
 		const backShare = smoothstep( - 0.1, 0.35, h );
 		let col: V3 = mix( flank, c( skin.back ), backShare );
 		const P = skin.pattern;
-		if ( P?.kind === 'bars' ) {
-
-			const bars = sin( u.mul( 46 ).add( sin( arc.mul( 31 ).add( u.mul( 9 ) ) ).mul( 1.4 ) ) ).mul( 0.5 ).add( 0.5 );
-			col = mix( col, c( P.color ), smoothstep( 0.62, 0.8, bars ).mul( smoothstep( 0.1, 0.4, h ) ).mul( smoothstep( 0.18, 0.24, u ) ) );
-
-		} else if ( P?.kind === 'stripes' ) {
+		if ( P?.kind === 'stripes' ) {
 
 			const lines = abs( fract( h.mul( P.count ).add( 0.5 ) ).sub( 0.5 ) );
 			col = mix( col, c( P.color ), float( 1 ).sub( smoothstep( 0.08, 0.2, lines ) ).mul( smoothstep( - 0.6, - 0.2, h ) ).mul( smoothstep( 0.2, 0.3, u ) ).mul( 0.55 ) );
@@ -266,12 +288,6 @@ export function fishSkin( skin: FishSkin ): Painter {
 		} else if ( P?.kind === 'band' ) {
 
 			for ( const bh of typeof P.h === 'number' ? [ P.h ] : P.h ) col = mix( col, c( P.color ), float( 1 ).sub( smoothstep( P.width * 0.6, P.width, abs( h.sub( bh ) ) ) ).mul( smoothstep( 0.08, 0.16, u ) ) );
-
-		} else if ( P?.kind === 'spotRow' ) {
-
-			const q = fract( u.mul( P.count ) ).sub( 0.5 );
-			const spot = float( 1 ).sub( smoothstep( 0.18, 0.32, length( vec2( q, h.sub( P.h ).mul( 2.5 ) ) ) ) );
-			col = mix( col, c( P.color ), spot.mul( smoothstep( 0.22, 0.28, u ) ).mul( float( 1 ).sub( smoothstep( 0.5, 0.6, u ) ) ) );
 
 		} else if ( P?.kind === 'chequer' ) {
 
@@ -288,14 +304,6 @@ export function fishSkin( skin: FishSkin ): Painter {
 			col = mix( col, c( P.color ), max( spot.mul( 0.85 ), stripe.mul( 0.45 ) ).mul( smoothstep( - 0.35, 0.1, h ) ) );
 
 		}
-		if ( skin.head ) col = mix( col, c( skin.head.color ), float( 1 ).sub( smoothstep( skin.head.end - 0.025, skin.head.end + 0.01, u ) ) );
-		// the marks: a spot's edge soft over a tenth of its radius
-		for ( const M of skin.marks ?? [] ) {
-
-			const d = length( p.zy.sub( vec2( 0.5 - M.u, M.y ) ) ).div( M.r );
-			col = mix( col, c( M.color ), float( 1 ).sub( smoothstep( 0.9, 1, d ) ) );
-
-		}
 		// the painted eye on each side of the head
 		const eye = length( p.zy.sub( vec2( 0.5 - skin.eye.u, skin.eye.y ) ) ).div( skin.eye.r );
 		col = mix( col, c( skin.iris ), float( 1 ).sub( smoothstep( 0.85, 1, eye ) ) );
@@ -304,7 +312,9 @@ export function fishSkin( skin: FishSkin ): Painter {
 		col = mix( col, c( 0x07090b ), float( 1 ).sub( smoothstep( 0.58, 0.68, eye ) ) );
 		// the fins: darker toward the edge, the rays a shade darker than the membrane between them
 		const ray = abs( fract( aData.w.add( 0.5 ) ).sub( 0.5 ) );
-		const edge = skin.finTip === undefined ? smoothstep( 0.45, 1, aData.z ) : smoothstep( skin.finTip - 0.03, skin.finTip + 0.03, aData.z );
+		const T = skin.finTip;
+		const tip = T && select( isPart( part, PART.CAUDAL ), float( T.caudal ), select( part.greaterThan( PART.CAUDAL + 0.5 ), float( T.paired ), float( T.midline ) ) );
+		const edge = tip ? smoothstep( tip.sub( 0.03 ), tip.add( 0.03 ), aData.z ) : smoothstep( 0.45, 1, aData.z );
 		const fin = mix( c( skin.fin ), c( skin.finEdge ), edge ).mul( mix( 0.78, 1, smoothstep( 0.05, 0.22, ray ) ) );
 		// the guanine's silver on the flank, none on the dark back (seen from above a fish shows the
 		// back's pigment, not a mirror of the bright water over it) and none on the fins
@@ -322,9 +332,13 @@ export function fishSkin( skin: FishSkin ): Painter {
 // ------------------------------------------------------------------ the jelly
 
 /** A moon jelly's skin: the thin bell picks up little light, milky at the margin, the four gonads
- * rings of colour seen through it, the oral arms translucent and faintly tinted. Drawn opaque: the
- * values are those of the bell seen against the water, its own scattering over what passes through. */
-export function jellySkin( o: { bell: number; margin: number; gonad: number; arm: number; rough: number } ): Painter {
+ * rings of colour seen through it, the radial canals fine lines out to the margin, the oral arms
+ * translucent and faintly tinted. Drawn opaque: the values are those of the bell seen against the
+ * water, its own scattering over what passes through. By night it gives a light of its own
+ * (`glow`: the colour, linear, and the strength of the brightest tissue): the gonads and the
+ * margin the brightest, the canals and the arms fainter, the bell a haze, all of it brighter as
+ * the bell contracts. */
+export function jellySkin( o: { bell: number; margin: number; gonad: number; arm: number; rough: number; glow: { color: readonly [ number, number, number ]; level: number } } ): Painter {
 
 	return ( aData, part, p ) => {
 
@@ -346,12 +360,20 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 		}
 		col = mix( col, c( o.gonad ), ring.mul( select( aData.w.greaterThan( 0 ), 1, 0.6 ) ) );
 		const arm = isPart( part, PART.ORAL_ARM );
+		// the radial canals: sixteen fine lines from the gonads out to the margin
+		const canal = float( 1 ).sub( smoothstep( 0.04, 0.1, abs( fract( aData.z.mul( 16 ) ).sub( 0.5 ) ) ) ).mul( smoothstep( 0.4, 0.55, s ) );
+		col = mix( col, c( o.margin ), canal.mul( 0.5 ) );
 		// the clear mesoglea covers little of what lies behind it, more where the eye looks through it
 		// at a slant (the path through the tissue is longer, 1 / cos); the margin, the gonads and the
 		// frilled arms are denser
 		const slant = float( 1 ).div( max( abs( dot( normalView, normalize( positionView.negate() ) ) ), 0.25 ) );
-		const bell = min( float( 0.07 ).mul( slant ), 0.5 ).max( margin.mul( 0.4 ) ).max( ring.mul( 0.6 ) );
-		return { color: select( arm, c( o.arm ), col ), metal: float( 0 ), rough: float( o.rough ), alpha: select( arm, float( 0.4 ), bell ) };
+		const bell = min( float( 0.07 ).mul( slant ), 0.5 ).max( margin.mul( 0.4 ) ).max( ring.mul( 0.6 ) ).max( canal.mul( 0.25 ) );
+		// its light: each tissue's share of the strength, over the share of the pixel it covers (the
+		// coverage thins what is drawn, the light with it), brighter through the contraction
+		const pulse = pow( sin( attribute( 'iMotion', 'vec4' ).x ).mul( 0.5 ).add( 0.5 ), 2 );
+		const lit = select( arm, float( 0.35 ), ring.max( margin.mul( 0.8 ) ).max( canal.mul( 0.45 ) ).max( 0.12 ) );
+		const glow = vec3( ...o.glow.color ).mul( lit ).mul( pulse.mul( 0.5 ).add( 0.6 ) ).mul( o.glow.level );
+		return { color: select( arm, c( o.arm ), col ), metal: float( 0 ), rough: float( o.rough ), alpha: select( arm, float( 0.4 ), bell ), glow };
 
 	};
 
@@ -462,7 +484,7 @@ export function turtleSkin( o: { shell: number; streak: number; ochre: number; s
 		const ff = fract( q2 ).sub( 0.5 );
 		const scale = smoothstep( 0.4, 0.49, abs( ff.x ).max( abs( ff.y ) ) );
 		const tone = hash21( floor( q2 ) ).mul( 0.35 ).add( 0.8 );
-		const skin = mix( c( o.skin ).mul( tone ), c( o.scale ), scale.mul( 0.18 ) );
+		const skin = mix( c( o.skin ).mul( tone ), c( o.scale ), scale.mul( 0.3 ) );
 		const plastron = isPart( part, PART.SKIN ).and( aData.w.greaterThan( 1.5 ) );
 		const carapace = isPart( part, PART.CARAPACE );
 		const eye = isPart( part, PART.EYE );
