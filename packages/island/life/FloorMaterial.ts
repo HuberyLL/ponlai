@@ -53,7 +53,10 @@ type V4 = THREE.Node<'vec4'>;
 // It is lit as everything under the water is (Underwater.ts), its specular at living tissue's share
 // under the water (TISSUE_UNDER_WATER), and receives the refracted sun's shadow
 // (`refractedSolarReceiver`: RefractedSun.ts bindTerrain), so a reef in the cliff's shadow is in
-// shade; it casts into neither map (its sway would not follow there). A kind with its own shade
+// shade; it casts into neither map (its sway would not follow there). A kind of thin leaves
+// (`translucency`: the seagrass, the Sargassum) lets the key's light through and wraps its diffuse
+// round, as the land's blades do (Underwater.ts `translucency`): lit as an opaque sheet, every leaf
+// turned from the sun stood near black beside the lit ones. A kind with its own shade
 // baked (`baked`: a model's aLight, FloorGeometry.ts `bakeShade`) shades itself with it: the share
 // of the sky a point sees occludes its ambient (`aoNode`), the share of the sun's cone its key light
 // (the lighting model's `keyShade`), so a Sargassum's lower leaves lie in its crown's shade, which
@@ -172,7 +175,7 @@ const reliefNormal = ( height: F ): V3 => {
 };
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -296,7 +299,7 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	const baked = o.baked ? attribute( 'aLight', 'vec2' ) : null;
 	const ao = baked && surface.ao ? baked.x.mul( surface.ao ) : baked?.x ?? surface.ao;
 	if ( ao ) mat.aoNode = ao;
-	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false, keyShade: baked ? baked.y : undefined } );
+	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false, keyShade: baked ? baked.y : undefined, translucency: o.translucency } );
 	mat.userData.refractedSolarReceiver = true;
 	receiveScreenAO( mat );
 	writeMeter( mat );

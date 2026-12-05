@@ -363,6 +363,21 @@ export class VegetationLighting extends GroundBounceLightingModel {
 
 }
 
+/** One light's diffuse on a blade of translucency `t` outside the vegetation's model (a plant under
+ * the water, lighting/Underwater.ts): the wrapped Lambert under its Fresnel weight plus the light
+ * through (`extra`), as `VegetationLighting.diffuseResponse` gives a blade. */
+export function bladeDiffuse( L: V3, light: V3, t: F, extra: ( L: V3, V: V3, N: V3 ) => F | V3 ): { reflected: V3; meter: V3 } {
+
+	const V = positionViewDirection, N = normalView;
+	const r = wrappedDiffuseFresnel( N, V, L, t, specularColor as unknown as V3, specularF90 as unknown as F ).toVar();
+	const through = extra( L, V, N ).toVar();
+	return {
+		reflected: light.mul( diffuseContribution.mul( r.x.mul( r.y ) ).add( diffuseColor.rgb.mul( through ) ) ),
+		meter: light.mul( through.add( r.x ) ),
+	};
+
+}
+
 export function useLighting( mat: THREE.MeshStandardNodeMaterial, model: () => THREE.LightingModel ): void {
 
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = model;
