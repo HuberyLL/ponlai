@@ -1,13 +1,16 @@
 # The island
 
-What the island's land and plants look like and why, and what to avoid: its shape, the sea floor
-round it, the cliffs, the meadow, the bamboo, the yunpeng and the wind. What every subject shares
-(lighting, exposure, post-processing) is in [Art direction](art-direction.md); the measured values
-are in [Look values](../reference/look-values.md). The island by night: [Night](night.md).
+What the island's land and plants look like and why, and what to avoid: its shape, its coast, the
+checks a world passes, the sea floor round it, the cliffs, the meadow, the bamboo, the yunpeng and
+the wind. What every subject shares (lighting, exposure, post-processing) is in [Art
+direction](art-direction.md); the measured values are in [Look values](../reference/look-values.md).
+The island by night: [Night](night.md).
 
 Contents:
 
-- [The shape](#the-shape)
+- [The island's shape](#the-islands-shape)
+- [The coast](#the-coast)
+- [Playability](#playability)
 - [The sea floor](#the-sea-floor)
 - [The cliffs](#the-cliffs)
 - [The rim](#the-rim)
@@ -18,33 +21,160 @@ Contents:
 - [What grows and what does not](#what-grows-and-what-does-not)
 - [The wind](#the-wind)
 
-## The shape
+## The island's shape
 
-- The island grows one piece of land at a time from a starting island at the world's centre
-  ([Game design](game-design.md#how-the-island-grows)). Its coast is always irregular and natural,
-  never drifting toward a square or a circle.
-- Its top is a rolling plateau, like an old meadow: low mounds, banks and hollows of about half a
-  metre to a metre either way, some 18 m across, with smaller hummocks on them. The slopes stay
-  mostly under 12 degrees and never get too steep for the grass to grow on. The top is flat on
-  average: never a hill, a bowl or a tilt.
-- The cliff's height follows the plateau along the coast. The contour, the slope and the weathering
-  of the stone are features of the outer rim and the cliffs ([The rim](#the-rim),
-  [The cliffs](#the-cliffs)).
+- The island is generated whole when a world begins, from the world's seed and size, and does not
+  change in play ([Game design](game-design.md#the-island)). It is not grown or eroded: its shape
+  is drawn directly, by rules that pick values within natural ranges.
+- The sizes are 3,000, 5,000 and 8,000 m² of flat land (small, medium and large), whatever the
+  island's shape and coast: the land is drawn large enough that the coast's band leaves that much
+  flat, so a beach is added to the island, never taken from its flat land. The medium island holds
+  a town of about thirty islanders with little to spare, the small one is tight and the large one
+  roomy; each size is about 1.6 times the last, so a step shows in play.
+- The shape follows a recipe: round, long, crescent, branched, ring or teardrop. A recipe is a
+  skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
+  its recipe once, every recipe as likely as the others, and its proportions once; middle values
+  are common and the extremes rare.
+- A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
+  disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
+  sand trails behind an island. A ring is a closed loop of land, wider on one side, round a shallow
+  lagoon: the lagoon's shore is sand all round, and the outer coast is sand all round or rock all
+  round.
+- No archipelago yet: the generator can draw several pieces of land, but every piece must be
+  reachable on foot, so no recipe draws one.
+- The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
+  has the same few of them and reads as one simple shape. Noise only wiggles the coast. A beach's
+  width, a cliff's height and the coast's profile are the same on every size.
+- The coast is always irregular and natural, never drifting toward a square or a circle.
+- The island is flat, because the game is about planning and building: a plateau about 2 m above
+  the sea, with a very gentle swell that stays within about 10 cm under a house's 8 m footprint. No
+  hills, valleys, rivers or marshes, and no cliffs inland. The land rises and falls only in a band
+  along the coast, where nothing is built, and never rises toward the coast: the plateau runs to a
+  cliff's edge at its own level. Avoid a raised rim along the cliffs, which reads as a levee.
+
+## The coast
+
+- The ground is two layers, rock and sand, and the ground is the higher of the two. What lies on top
+  follows from the layers, so no surface has an outline of its own: a beach ends where its sand runs
+  out against the rock.
+- An island has at most one beach, a single continuous stretch of its coast, and the rest of its
+  coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
+  over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
+  side that faces away from the swell. A teardrop has its beach round the end of its tail. Whatever
+  its shape and size, about one island in seven has a beach all the way round, as a sand island
+  has, and about one in ten has no beach at all. Each world draws the heading
+  its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
+  where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
+  coast that faces the swell.
+- The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
+  coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
+  into deep water read as a kerb round the island.
+- A beach is a face of sand that rises through the waterline to a near-level berm, with the land's
+  rock rising out of the sand behind it in a slope the islanders walk. It narrows to nothing toward
+  each end, where the rock comes back to the waterline.
+- A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
+  prevailing wind on the berm, a broken line of dried weed along the top of the berm, damp sand
+  below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand it leaves
+  where the waves run up ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and
+  under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
+  the berm is bare.
+- Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
+  with no bare stretch along it.
+- The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along
+  its bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
+  rock into rock.
+- A sea cliff stands at the plateau's height, about 2 m above the sea, too steep to climb down. The
+  rock coast stands in deeper water than the beach does, and the blocks a cliff has shed lie at its
+  foot.
+
+## Playability
+
+Every world's flat land is its size's by construction: its largest stretch of flat land is
+measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
+checked before it is played on: the ground under a house's footprint is level, the land is one
+piece, no part of it is too narrow to use, and it fits the world. The coast needs no check: the
+game asks for no beach, and where an island has one it is a single stretch by construction. A
+world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
+size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
-- Offshore stones stay submerged and form patchy seabed detail: no sea stacks or reefs, and nothing
-  breaks the surface off the island.
-- Large blocks heap below the stretches of coast that shed them. Elsewhere the shelf is mostly
-  clear sand and platform. Avoid stones sprinkled evenly round the coast.
-- The sea floor around the coast is zoned like a real rocky shore:
+- The sea floor is built as the land is, in layers that each draw one thing: the terrain's sand and
+  rock, the stones that stand on it, the life attached to the floor, and the life that swims. The
+  floor's large shapes (the reef platform, its moat, its crest, the fall) are the terrain's own
+  heights.
+  What is small (a stone, a coral, a meadow's shoots) is a model on the floor.
+- The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
+  where the game's camera no longer tells the sand from the deep water.
+- The floor's depth is real, and the water's colour comes from it. The depth comes in levels with
+  lines between them, so the sea round the island has bands of colour, not one fade from pale to
+  deep blue:
+  - The island stands on a platform of reef rock that runs all the way round it. The platform is
+    the island's own: its width, its depths, its reef and its seagrass do not follow where the
+    beach is. The island stands on it. A beach is a wedge of sand at the shore whose toe meets
+    the moat within about 7 m of the waterline, and a cliff stands in about 3 m of water.
+  - Behind the shore's first metres lies the moat, a floor of sand 2.5 to 4 m down, the deepest
+    part of the platform. A ring island's lagoon has a level floor of its own.
+  - Seaward of the moat the rock comes up through the sand: first patch reefs and a net of
+    ridges, then the reef flat, 1 to 2 m down, whose lows hold pools of sand.
+  - The crest, the platform's seaward rim, is its shallowest part, under a metre down.
+  - Past the crest the fore reef falls to a terrace 6 to 8 m down. From the terrace's edge the
+    bed falls away at a slope of about one in two and runs down to the deep floor at 40 to 55 m.
+    The deep floor's depth varies from place to place.
+  - The shallows reach from about the island's radius out in the lee to half as much again or
+    more on the side the swell comes from. That width swells and narrows round the island, and
+    its edge is scalloped. The shallows are neither a ring of one width nor a copy of the
+    coastline.
+  - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
+    rather than the nearest stretch alone. No crease or line runs out from the coast across the
+    floor.
+- The floor's ground is the reef's rock and the sand in its lows, with the island's own rock
+  running down under the sand at a rocky coast's foot. No stone is drawn on the ground: a stone of
+  any size is a solid of its own.
+- The stones lie against the rock coast: the blocks fallen at the cliff's foot and patches of
+  stones a little farther out. A beach holds none, and none lies out in the shallows. Each is a
+  solid of its own on the bed, from a cobble half buried in the sand to a stack that stands out of
+  the water. A few stacks stand out of the sea round an island, where the water is shallow enough
+  for their size; none stands as high as the island.
+- The reef is the platform's rock, and the sand lies in its lows. It is part of the floor's
+  height, not a solid placed on the sand. No reef stands out of the sea.
+  - The rock is rough and the sand fills its lows, so a pool of sand has the outline the rock's
+    own relief gives it. The rock's tops are not level: they lie shallowest at the crest, deeper
+    toward the moat, and rise and fall by decimetres from place to place.
+  - The reef takes two fifths to a half of the shallows. It differs round the island: on the side
+    the swell comes from the crest is whole and most of the flat is rock; in the lee the crest is
+    broken and the sand takes more than half.
+  - The reef's front, toward the sea, is cut into spurs and grooves that run down the fore reef.
+  - Passes of sand cut through the platform from the moat out to the sea and part the reef into a
+    few large masses. A few holes, metres deeper than the floor round them, lie in the flat.
+  - From above, the reef is darker than any sand. A thick brown growth of algae covers its rim, its
+    front and most of its top, and leaves paler patches grazed short. The corals and the seaweed
+    stand on that rock (`docs/design/life-and-islanders.md`).
+  - No reef stands against the shore, beach or cliff: the first metres of sand there are clear.
+- A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
+  beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
+  rock's joints and its beds' dip; a fallen block lies tilted. The breaks are sharp above the
+  waves and rounded under them.
+- Large blocks heap below the stretches of cliff that shed them. Elsewhere the floor is mostly
+  clear sand. Avoid stones sprinkled evenly round the coast.
+- What lies on the floor:
   - cobbles with an olive film close against the cliff's foot;
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
-  - a belt of clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass only below the swell's reach (from about 3.5 m down), in meadows tens of metres across
-    with sharp edges and sand holes.
+  - clean sand whose ripples, a hand's width apart, run along the coast;
+  - on the sand the swell does not rake, a thin olive film of microalgae in soft patches a few
+    metres across, a little darker than the clean sand, most of it on the sheltered sand where the
+    seagrass grows;
+  - at the foot of the reef's rock and where the sand lies thin over it, dark rubble strewn on the
+    sand, thinning out within a few metres, so the rock's edge frays into the sand;
+  - seagrass on the platform's sand, in the moat and the larger pools, off the shore's first
+    metres, the stones and the reef's rock, more of it in the lee: meadows with bare gaps in them,
+    smaller patches round them and lone tufts farther out
+    (`docs/design/life-and-islanders.md`). Its blades alone draw a meadow: the sand under them is
+    the bed's, in their shade.
 - Nothing on the floor runs one way across the whole sea.
+- The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
+  edge shows across the sea.
 
 ## The cliffs
 
@@ -193,8 +323,8 @@ returns:
 - A herb of the sunken mountain Yuanjiao grows in the meadow: the yunpeng (芸蓬, Shiyi ji: "white as
   snow, a stem two zhang long, at night it gives a white light").
 - Single clumps of straight white stalks stand far apart (at least about 13 m) on the open meadow,
-  out of the bamboo's groves and their inner floor and in from the cliff's edge: about ten on a
-  grown island, and maybe none on the starting island, whose meadow is small.
+  out of the bamboo's groves and their inner floor and in from the cliff's edge: their count
+  follows the open meadow's area, so a small island, whose meadow is small, may have none.
 - It is an accent, never a stand: tall and glowing, a drift of such clumps would hide the islanders
   by night.
 - Its glow by night stays a soft white that lights the ground round a clump, never a lamp.
@@ -246,7 +376,7 @@ returns:
 - The walker's loop, about 5 m in from the coast, stays open meadow, so nothing that grows there
   hides the walker's legs.
 - Plants that matter to play are content placed in the world, not terrain
-  ([Game design](game-design.md#how-the-island-grows)).
+  ([Game design](game-design.md#the-island)).
 
 ## The wind
 

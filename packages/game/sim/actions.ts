@@ -37,7 +37,7 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 // that condition (`holds`: the place it goes to or acts at still there, still offering the option,
 // still stood at), and `holdAction` checks it every tick before the body walks or the action
 // advances, in this one place. When it fails the action ends interrupted, with the reason, whatever caused it (the one
-// followed died, a growth turned the shore inland, the islander was moved). The rules for an
+// followed died, the islander was moved). The rules for an
 // option under way need not check again what its condition says. A timed `do` runs its option's
 // `during` every tick it lasts (building adds its work there and ends when the work is done), then
 // its `finish` when its time is up; one without an end (`follow`) runs until a new action replaces

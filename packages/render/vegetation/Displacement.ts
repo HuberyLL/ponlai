@@ -24,8 +24,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   as the camera panned. A texel is 0.375 m, about a trail's half width at half height: the
 //   cubic B-spline read draws it smoothly at the closest view (22 m). Half float, two channels:
 //   1 MB. A point (x, z) reads it at uv = ( x, z ) / coverage + 0.5, v down the texture (row 0 at
-//   -z's edge: the sprites' clip y is 1 - 2 v). The land grows within the lattice, so the field
-//   never moves or resizes with it. Its content is a function of the frame's sprites, with no
+//   -z's edge: the sprites' clip y is 1 - 2 v). The land lies within the lattice, so the field
+//   never moves or resizes. Its content is a function of the frame's sprites, with no
 //   history of its own, so a paused frame is bit-identical and a scene jump leaves nothing of the
 //   scene before (the temporal modes' copy of the previous frame is a history, which the jump's cut
 //   drops; `fgview=displacement` shows the field).

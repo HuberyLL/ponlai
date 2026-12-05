@@ -23,8 +23,7 @@
 //   redraws from scratch and the temporal modes cut their history ('establish scene').
 // - Load-time options the query names (quality, aa, dpr, the debug switches: read once when
 //   materials and the frame graph are built) must equal the page's own, or it throws: reload
-//   instead. A page may read one of them otherwise (`pageValue`: the island's `grow`, the land step
-//   shown). Those it leaves out are the page's. GUI edits and console changes are not undone.
+//   instead. Those it leaves out are the page's. GUI edits and console changes are not undone.
 // The frame after the jump must render at the jump's camera before a view's eval moves it, as a
 // fresh load's first frames do before a capture's eval runs: the storm's strikes take their
 // bearings ahead of the camera of the frame that first sees them (Lightning.ts), the storm sea
@@ -51,8 +50,6 @@ export type SceneRequest = string | { toString(): string; getAll( name: string )
 export interface SceneJumpContent {
 	/** every option a jump may change on this page (SCENE_OPTIONS by default) */
 	sceneOptions?: readonly string[];
-	/** the app's value of a load-time option, where it is not the URL's */
-	pageValue?( key: string ): string[] | null;
 	/** the app's part of a jump to a query (read by the app's own names), after the scene's options are set: its camera, say */
 	jump?( query: SettingsQuery<string> ): Promise<void> | void;
 	/** registers the app's histories, between the render pipeline's and its light's */
@@ -83,9 +80,8 @@ export function createSceneJump( render: RenderParts, defaults: SceneDefaults, p
 		const query = typeof scene === 'string' ? parseSettings( scene ) : 'getAll' in scene && typeof scene.getAll === 'function' ? parseSettings( scene.toString() ) : null;
 		if ( query ) {
 
-			const pageValues = ( key: string ) => content.pageValue?.( key ) ?? params.getAll( key as SettingName );
 			const keys = [ ...new Set( query.entries.map( ( [ key ] ) => key ) ) ];
-			const fixed = keys.filter( ( key ) => ! options.includes( key ) && query.getAll( key as SettingName ).join( '&' ) !== pageValues( key ).join( '&' ) );
+			const fixed = keys.filter( ( key ) => ! options.includes( key ) && query.getAll( key as SettingName ).join( '&' ) !== params.getAll( key as SettingName ).join( '&' ) );
 			if ( fixed.length ) throw new Error( `establishScene: ${ fixed.join( ', ' ) } differ from the page's and are read once at load: reload the page with them` );
 			const next = sceneOptions( query, defaults );
 			render.cloudOverride = next.clouds;

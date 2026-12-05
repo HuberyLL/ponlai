@@ -2,30 +2,53 @@
 //
 // The sea floor's fixed life: each kind's colours (sRGB hex albedo) and roughness, as it looks
 // under clear water in daylight close up, before the water's own absorption (the light under the
-// water takes that: Underwater.ts), so a red sea fan reads dark at depth as a real one does.
+// water takes that: Underwater.ts).
 //
-// The values: eelgrass leaves are a bright to olive green, the old ones brown at their tips where
-// epiphytes settle; Ecklonia is an olive brown kelp; the Acropora tables and bushes and the Porites
-// domes of a warm-temperate coast's reefs are the tan and olive browns of their zooxanthellae, the
-// growing rims and tips paler, and dark beside the sand: a brown coral reflects about a tenth of
-// the light at its green-yellow peak and less in the blue, a third of what the sand does (Hochberg,
-// Atkinson and Andréfouët 2003, "Spectral reflectance of coral reef bottom-types worldwide");
-// Dendronephthya's polyps are pink, red, orange or purple on a pale translucent stalk; the gorgonian
-// fans red, orange or yellow; Diadema black, with an orange ring round its anus. Each kind has a
-// few morphs, one picked per individual.
+// The values: the tape seagrass's leaves are a dark green, the old ones brown at their tips where
+// epiphytes settle. The Acropora tables and thickets of a reef flat are the browns of their
+// zooxanthellae, from a golden brown through olive to tan, and dark beside the sand: a brown coral
+// reflects about a tenth of the light at its green-yellow peak and less in the blue, a third of
+// what the sand does (Hochberg, Atkinson and Andréfouët 2003, "Spectral reflectance of coral reef
+// bottom-types worldwide"). Only the growing edge is paler, where the young skeleton has few
+// zooxanthellae yet: a table's thin rim is a cream, a branch's tip a tan. A table's colonies differ
+// more than a thicket's, within the browns: a golden, an olive, a grey, a reddish and a pale tan
+// one beside the plain brown, none of them a clear hue (and each a little warmer than it reads in
+// the hand: the water takes the red out of what lies under it). Sargassum is an olive brown, golden
+// only on its young upper laterals, which the light reaches. Each kind has a few morphs; a
+// stand of corals is mostly of one (FloorLife.ts). The animals that lie on the floor (the giant
+// clam, the sea cucumber, the sea stars) have their values beside their palettes.
 
 export interface FloorPalette {
-	// the morphs' main colours, and their tips', rims' or polyps' (the same index)
+	// the morphs' main colours, and their tips' or rims' (the same index)
 	main: readonly number[];
 	tip: readonly number[];
 	rough: number;
 }
 
-export const EELGRASS: FloorPalette = { main: [ 0x4f6a33, 0x5b6c35, 0x657038 ], tip: [ 0x6c6240, 0x71663f, 0x6a5f3d ], rough: 0.55 };
-export const KELP: FloorPalette = { main: [ 0x5a4823, 0x625024, 0x55461f ], tip: [ 0x6e5a2b, 0x76602c, 0x6a5626 ], rough: 0.5 };
-export const TABLE_CORAL: FloorPalette = { main: [ 0x5a5038, 0x51533a, 0x5a4a3e ], tip: [ 0x9a9480, 0x8a9490, 0x9c9088 ], rough: 0.82 };
-export const BRANCHING_CORAL: FloorPalette = { main: [ 0x5c4c36, 0x544834, 0x62523e ], tip: [ 0x9a8e88, 0x7a8a98, 0xa49e8a ], rough: 0.8 };
-export const MASSIVE_CORAL: FloorPalette = { main: [ 0x6a5c3e, 0x5c5e3c, 0x665248 ], tip: [ 0x80744f, 0x72744e, 0x7c685c ], rough: 0.86 };
-export const SOFT_CORAL: FloorPalette = { main: [ 0xe1d3cc, 0xe3d6c8, 0xdcd0d4 ], tip: [ 0xd8486e, 0xe0783a, 0xa84c9c, 0xc8344c ], rough: 0.6 };
-export const SEA_FAN: FloorPalette = { main: [ 0xa8282c, 0xc6642e, 0xd2ac40 ], tip: [ 0xb83a36, 0xd27a3c, 0xdcbc58 ], rough: 0.72 };
-export const URCHIN: FloorPalette = { main: [ 0x17151a ], tip: [ 0xd0602a ], rough: 0.38 };
+/** How much of the light the seagrass's and the Sargassum's leaves let through (Underwater.ts
+ * `translucency`): thin leaves, as the bamboo's on the land (world/BambooMaterials.ts
+ * LEAF_TRANSLUCENCY); a coral lets none. */
+export const LEAF_TRANSLUCENCY = 0.5;
+
+export const ENHALUS: FloorPalette = { main: [ 0x46682a, 0x4e6e2c, 0x56702a ], tip: [ 0x5a5636, 0x5e5a38, 0x565234 ], rough: 0.5 };
+export const SARGASSUM: FloorPalette = { main: [ 0x4a3c1c, 0x50401e, 0x463e20 ], tip: [ 0x786230, 0x806832, 0x6e6032 ], rough: 0.5 };
+export const TABLE_CORAL: FloorPalette = {
+	main: [ 0x5a4226, 0x54472a, 0x664a28, 0x4c3e28, 0x6e5230, 0x594834, 0x564a2a, 0x786240, 0x5e402c ],
+	tip: [ 0xa08a62, 0x9a8e68, 0xa8926a, 0x8a7c5e, 0xb09868, 0x9e8e74, 0x9c9266, 0xbca880, 0xa8886a ],
+	rough: 0.85,
+};
+// A giant clam's mantle is a blue, a turquoise green, a golden brown or an olive (`main`), spotted and
+// rimmed with a second colour (`tip`): the colours are its pigment cells' over the brown of its
+// symbiotic algae. Its shell is a grey cream, patched with the pink of coralline crusts.
+export const GIANT_CLAM: FloorPalette = { main: [ 0x2a5c9a, 0x2c7868, 0x7a6232, 0x5a5030 ], tip: [ 0x62b4d4, 0xb49a3c, 0x3e9c9a, 0x4ea6c8 ], rough: 0.35 };
+/** The giant clam's shell: its colours (one picked per clam), its coralline crusts' and its
+ * roughness. */
+export const CLAM_SHELL = { colours: [ 0xa29a8a, 0x928e84, 0xaaa08c ], crust: 0x8a6c72, rough: 0.7 } as const;
+// The black sea cucumber is black, browner on its sole.
+export const SEA_CUCUMBER: FloorPalette = { main: [ 0x161411, 0x1b1814 ], tip: [ 0x30281e, 0x342a20 ], rough: 0.45 };
+// The slender sea stars (Linckia): a royal blue (Linckia laevigata's commonest colour), an orange, a
+// red, a khaki or a violet, each mottled a little paler (`tip`). The horned sea star (Protoreaster
+// nodosus) is a cream, a tan or a red orange with dark brown horns (`tip`).
+export const SEA_STAR: FloorPalette = { main: [ 0x1c4aa8, 0x2056b4, 0xc0602a, 0xb23a2a, 0x8a7650, 0x6a4a96 ], tip: [ 0x3a6cc8, 0x4078d0, 0xd88a4a, 0xd0604a, 0xa89468, 0x8c6cb4 ], rough: 0.6 };
+export const HORNED_STAR: FloorPalette = { main: [ 0xc4ac84, 0xb48c5c, 0xb04a2c, 0xa8683c ], tip: [ 0x2a1c16, 0x2e2018, 0x1e1410, 0x3a2418 ], rough: 0.7 };
+export const BRANCHING_CORAL: FloorPalette ={ main: [ 0x653e20, 0x5e4224, 0x70441f, 0x543a22 ], tip: [ 0xae7e4c, 0xa87a52, 0xb4844a, 0x9e7450 ], rough: 0.85 };

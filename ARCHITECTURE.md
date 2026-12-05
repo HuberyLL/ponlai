@@ -22,10 +22,9 @@ islanders' world as headless rules. The page at `/` is the game: the app hosts i
 the island, behind its front end (the loading screen, the title, the menus); a tool hosts the same
 game in Node.js.
 
-The two halves meet in four places only:
+The two halves meet in three places only:
 
 - the land: the game's ground is the world generator's land;
-- the island's growth: the game asks for a piece of land, and the world grows it;
 - the clock: the sky follows the game's time of day;
 - the game's view: the islanders and their buildings are drawn into the scene.
 
@@ -45,8 +44,9 @@ package's entry points (rule 11).
   pipeline's stages and the caller's content, with the frame loop, the scene jump and the debug
   handles that tools use), its registries (rule 18), and the data formats a scene supplies. For a
   scene that supplies no data, it has neutral defaults in those formats.
-- **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its world is
-  generated from the land in chunks and grows one piece at a time. Beside the world, the island
+- **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
+  generated from the world's seed and size, and one height map gives the land's top and the sea
+  floor; its world is generated from the land in chunks, once, at load. Beside the world, the island
   holds its materials, its camera, the islanders, the creatures and its values for the look's
   tables. Its stages fill the render pipeline's interfaces: they register its plant kinds, its local
   lights, its scene events and its histories, and they pass the land's data to the render pipeline.
@@ -57,7 +57,7 @@ package's entry points (rule 11).
     content is registered definitions (rule 7).
   - The session (`Session.ts`): the rules run as a game, without a browser page. The session owns
     the order in which listeners hear what happened, and what is saved. Everything it does is a
-    function of its host's calls.
+    function of the calls made to it.
   - The hosts, which own only the presentation: the app's game (`Game.ts`, with its view and the
     player's interface), the play tool that plays the same session headless, and the checks.
 - **The app layer** (`app/`) is the one place that assembles the render pipeline, the island and the
@@ -82,27 +82,32 @@ through its entry points, so what it offers is a list that can be read and revie
 
 - **A load.** The entry module parses the URL once, reports options that no layer declared, chooses
   the quality tier and installs the settings before any other module loads (rule 14). It also picks
-  the look, which the app passes to the stages (rule 16). The world's generation starts at once, on
-  a pool of workers. The app then passes its content to the render pipeline's assembly. The assembly
-  calls the render pipeline's stages in one fixed order, and the island's and the app's stages in
-  the slots between them. This order affects the rendered output, because the order in which
-  materials are first built decides their shader code. The game starts from what those stages
-  built.
+  the look, which the app passes to the stages (rule 16). It then chooses where the page opens: a
+  player's plain visit opens on the title alone, which assembles the render pipeline's open sea
+  with no island and no world (the title's backdrop) under the game's front end without a game;
+  the title's 继续 and a new world reload the page into the world's page. The world's page (a
+  reload from the title, or an address that names a world or is a tool's) names the world (the
+  URL's seed and size, else the saved game's, else the default; a new world from the create page
+  reloads the page naming it), and the world's generation starts at once, on a pool of workers:
+  one worker generates the land of that seed and size (the island's shape, its beach and
+  its terrain, checked for play), then the pool builds the chunks from it.
+  The main thread reads the land's heights from the merged chunks. The app then passes its content
+  to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
+  order, and the island's and the app's stages in the slots between them. This order affects the
+  rendered output, because the order in which materials are first built decides their shader code.
+  The game starts from what those stages built. The loading screen hears the world's chunks and
+  the assembly's stages and compiles as they complete, and draws the world's map from the chunks.
 - **A frame.** The assembly's tick calls the render pipeline's frame stages in a fixed order, and
   the app's content in the slots between them (the island's frame stages, the game's update and
   draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
   state drives the sky, the single wind that every plant and wave reads, the sea state and the haze;
-  the day cycle sets the sun. The frame graph renders the scene's passes, then resolves, upscales,
-  tone-maps and grades the result for the display. In the game, a frame advances the session by the
-  day clock's seconds: the needs fall, and the walks and actions under way continue (rule 1). What
-  happened is emitted once, as events, which the session passes to the record, the interface and
-  the play tool (rule 2).
-- **A growth swap.** Everything placed on the island derives from the land, per world-anchored
-  chunk (rule 5), so a new piece of land rebuilds only the chunks it reaches. The growth prepares
-  the changed chunks, and everything else that depends on the land's shape, in advance during idle
-  time. It then swaps them in within one frame, without building a pipeline (rule 15). In the game,
-  the population sets the island's size: the session asks its host to grow the island, and the new
-  land extends the game's ground.
+  the day cycle sets the sun. The frame graph first runs the passes that bake what the scene reads
+  of the sea near the camera and the coast, in this order: the breakers' crests and spray, the
+  shore's surface field, the wave maps. It then renders the scene's passes, then resolves,
+  upscales, tone-maps and grades the result for the display. In the game, a frame advances the
+  session by the day clock's seconds: the needs fall, and the walks and actions under way continue
+  (rule 1). What happened is emitted once, as events, which the session passes to the record, the
+  interface and the play tool (rule 2).
 - **A scene jump.** A scene event resets the temporal history when the scene changes in a way that
   its earlier frames do not predict. A scene jump (`establishScene`) clears what earlier scenes left
   behind, through the table of histories, so that the page then holds what a fresh load of the same
@@ -115,7 +120,7 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles) and the GUI. |
+| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers, extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
@@ -131,9 +136,9 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/look/` | The look's table types, their readers and the neutral set. |
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
-| `packages/render/util/` | Deterministic noise, and work and uploads split into small steps. |
+| `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/island/` | The island's stages and entry points. |
-| `packages/island/world/` | The land, the world generated from it in chunks, its kinds, and the growth in place. |
+| `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), the world generated from the land in chunks, and its kinds. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
 | `packages/island/characters/` | The islanders' figures, appearance and ages. |
@@ -168,10 +173,11 @@ to 22 are not in use.
   and whatever shows or keeps it listens.
 - **3. Outside input is checked once, at the entrance:** every agent's tool call and every player
   command is checked against its schema before any rule runs.
-- **4. Determinism and path independence:** the world, its growth, the simulation, the weather, the
-  wind and every integrated state are functions of the land, the seeds, the scene clock, the weather
+- **4. Determinism and path independence:** the world, the simulation, the weather, the wind and
+  every integrated state are functions of the land, the seeds, the scene clock, the weather
   and the calls made; a scene jump clears a history-dependent effect, and the effect converges or
-  the test mode freezes it.
+  the test mode freezes it; what moves on its own may be a stepped simulation, on a fixed step
+  from a seeded start that a load and a jump both make.
 - **5. Generic generation:** everything placed on or fitted to the island derives from the land and
   fixed-seed fields, never from coordinates placed by hand.
 - **6. The game stays headless:** the game's rules and session use neither three.js nor the DOM.
@@ -194,16 +200,16 @@ to 22 are not in use.
 - **14. Outside settings are checked once, at one entrance:** every URL option is declared in the
   table of the lowest layer that reads it, and the app layer installs the merged tables' settings
   once, before any module reads them.
-- **15. A scene change is announced once, and whatever depends on it follows:** a cut, a jump or a
-  growth reaches the code that depends on it through a table or interface walked in order.
+- **15. A scene change is announced once, and whatever depends on it follows:** a cut or a jump
+  reaches the code that depends on it through a table or interface walked in order.
 - **16. Materials describe surfaces; lighting is computed in one place; the look is passed in:** no
   material reads the sun, the sky or the exposure, and the look's values are tables the render
   pipeline is given.
 - **17. One convention for distance, light, exposure and time:** metres with y up, one scene-linear
   unit of light, exposure in stops and the scene clock's seconds.
 - **18. One registered definition adds one thing:** the render pipeline is extended at named
-  registries, each read in order and never by name, and each definition declares its cost setting,
-  its test-mode behaviour and how it follows the growth.
+  registries, each read in order and never by name, and each definition declares its cost setting
+  and its test-mode behaviour.
 - **19. A source file stays under 1500 lines:** a file over the limit is split by what its parts
   are.
 - **23. three.js internals are used in one place:** every use of three.js beyond its public

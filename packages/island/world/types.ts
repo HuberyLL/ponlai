@@ -1,6 +1,8 @@
 // Data shared between the world's workers (chunkWorker.ts) and the main thread.
 
 import type { GroundGrid } from './ChunkDerived.ts';
+import type { WorldSize } from './IslandShape.ts';
+import type { WorldGrids } from './WorldShapes.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
 
 // a signed distance function (m), optionally with per-point values baked onto the mesh: one
@@ -58,7 +60,7 @@ export interface IslandChunk {
 
 // One land version's world, merged from its chunks (ChunkMerge.ts).
 export interface WorldData {
-	// the grown land (LandLattice.toBytes)
+	// the land (LandLattice.toBytes)
 	land: Uint8Array;
 	// ci, cj per chunk (Chunks.ts), in the merge's order: rows ( cj, then ci )
 	chunks: Int32Array;
@@ -68,8 +70,9 @@ export interface WorldData {
 	stones: MeshData;
 	rocks: Rock[];
 	// The sea floor as one mesh: its near tiles, then the far floor (SeabedTile.ts). ao: contact
-	// visibility of the island and stones; bed: seagrass cover and pale-sand share (seabedBeds).
-	seabed: { positions: Float32Array; normals: Float32Array; ao: Float32Array; bed: Float32Array; indices: Uint32Array };
+	// visibility of the island and stones; bed: seagrass cover and pale-sand share; ground: the hard
+	// ground's share and its kind, and the reef there (all seabedBeds).
+	seabed: { positions: Float32Array; normals: Float32Array; ao: Float32Array; bed: Float32Array; ground: Float32Array; indices: Uint32Array };
 	// The triangles of the stones and the sea floor the refracted sun's map draws at `level`
 	// (ChunkDerived.ts `submergedIndex`; null: all), the chunks' subsets joined.
 	refracted: { level: number; stones: Uint32Array | null; seabed: Uint32Array | null };
@@ -81,6 +84,11 @@ export interface WorldData {
 	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the land's box and
 	// 32 m round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
 	shore: ShoreField;
+	// The height map (WorldShapes.ts `landHeight`) over the same bounds at 0.25 m: the land's top the main thread reads
+	// (ChunkMerge.ts `surfaceHeights`).
+	surface: ShoreField;
+	// the world's grids (WorldShapes.ts `WorldGrids`: the terrain's rasters, the far floor's grid)
+	grids: WorldGrids;
 	// The rendered floor's height (m) over the shoreline field's bounds, at half its resolution.
 	seabedField: ShoreField;
 	// The floor's beds over the same bounds at 0.5 m.
@@ -92,12 +100,14 @@ export interface WorldData {
 }
 
 export interface WorldOptions {
-	// the land: the world's seed and the growth steps taken (IslandGrowth.ts's growLand)
+	// the island: the world's seed and size (Playability.ts generateIsland)
 	worldSeed?: number;
-	step?: number;
+	worldSize?: WorldSize;
 	// Disable only the cross-object contact bake for CPU comparison; geometry stays identical.
 	contactOcclusion?: boolean;
 	// the bamboo's canopy in the sky visibility the chunks bake (Chunks.ts ChunkOptions); by default
 	// the app's (lighting/AmbientSample.ts CANOPY_SHADE)
 	canopyShadow?: boolean;
+	// whether the land holds its plants (BambooGroves.ts `setPlants`); on by default
+	plants?: boolean;
 }

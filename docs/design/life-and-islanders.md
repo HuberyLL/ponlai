@@ -74,45 +74,118 @@ The cast the texts give so far:
 
 ## The sea's life
 
-The sea round the island holds the fauna of a warm-temperate coast on the Kuroshio, the current that
-runs past southern Japan and Taiwan: the species a diver meets there, at their real sizes, colours
-and gaits. Each kind lives where its species does, and its groups, their members and their routes
-derive from the land (the coast's distance, the floor's depth, the seagrass cover), so a grown
-island carries more of them. From the island view they read as the creatures section above asks: a
-school's glint, a shadow in the shallows, a back breaking the surface.
+The sea round the island holds the fauna of a warm coast on the Kuroshio, the current that runs
+past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, in their real
+colours and gaits. Their sizes are the island view's, which looks down from tens of metres and
+loses a fish of its common size: the broad animals (the ray, the turtle, the whale shark) are as
+large as their species grow, the slender large ones (the shark, the trevally) about a third longer
+than that, and the schooling fish one and a half times to twice their species' largest, in schools
+of fewer fish over the same water. The sizes below are the drawn ones. Each kind lives where its
+species does, and its groups, their members and their routes derive from the land (the coast's
+distance, the floor's depth, the seagrass cover, the reef's bodies and the passes through it), so
+a larger island carries more of them. They live in the
+shallows the island view shows, on the reef platform's own zones: the sand of the moat behind the
+reef, the seagrass on it, the reef's tops and the passes. From the island view they read as the
+creatures section above asks: a school's glint, a shadow in the shallows, a back breaking the
+surface.
 
-- In mid-water over the shelf's edge, Japanese sardines (Sardinops melanostictus, 15 to 20 cm) in
-  one polarised school of hundreds, their silver flanks flashing as it turns.
-- Over the sand in the shallows, grey mullet (Mugil cephalus, 35 to 50 cm) in loose shoals.
-- Along the shelf's edge, small groups of greater amberjack (Seriola dumerili, about a metre),
-  silver with a yellow band along the flank.
-- Over the seagrass, green turtles (Chelonia mydas), grazing slowly and rising to breathe every two
-  to four minutes: the young ao of the cast.
-- On the sand in the shallows, red stingrays (Hemitrygon akajei), their disc's margins undulating.
-- In a loose line over the shelf, Naruto eagle rays (Aetobatus narutobiei), plain dark brown,
-  flapping and gliding.
-- Off the shelf, a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) circling the island,
-  each pair breaking the surface to breathe every 8 to 20 seconds.
-- Beyond the shelf's edge, one whale shark (Rhincodon typus, 7 to 8 m), pale spots and stripes over
-  its dark back: the great fish of Yingzhou of the cast, still without its horn.
-- In mid-water over the shelf, loose swarms of moon jellies (Aurelia aurita, 15 to 30 cm), clear
-  bells with four pale horseshoe gonads, pulsing slowly as they drift.
-- Round the reef stones, the reef's fish: dense clouds of pearl-spotted chromis (Chromis notata),
-  pairs of golden butterflyfish (Chaetodon auripes) close over the stone, and a few barred knifejaw
-  (Oplegnathus fasciatus).
+- Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
+  (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
+  flashing as a school turns.
+- Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
+  the shore.
+- Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
+  grey with dark fins, patrolling the shore fast and far.
+- Along the seagrass meadows' edges and over the sand beside them, one or two green turtles
+  (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a few strokes and stopping head down to
+  crop the grass, rising to breathe every two to four minutes: the young ao of the cast.
+- Over the sand of the moat and the passes, a few ocellated eagle rays
+  (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
+  with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
+  the sand.
+- Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
+  melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
+  shape with its pectorals spread like wings;
+  where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
+- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
+  spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
+  horn. It is the one swimmer of the deep water.
+- In the upper water of the moat, loose swarms of moon jellies (Aurelia aurita, 30 to 45 cm), clear
+  bells with four pale horseshoe gonads, pulsing slowly as they drift. By night they give a pale
+  blue-green light of their own, brighter with each pulse: the sea's lamps, as the yunpeng are the
+  meadow's (the real animal gives none).
+- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
+  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
+  1.1 m), dark greenish blue, grazing.
+- In the passes through the reef, in mid-water where the current runs, schools of some sixty
+  double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
+  below, two thin yellow lines along each flank, picking plankton.
 
-The floor under them is alive too (`packages/island/life/FloorLife.ts`). Eelgrass (Zostera marina)
-grows wherever the floor's seagrass cover is, its leaves longer in deeper water, swaying with the
-swell's orbital motion at the bed. The stones deep enough for it carry the reef of a warm-temperate
-rocky coast: Ecklonia kelp on the shallow tops; table and branching Acropora and Porites domes in
-the browns of their zooxanthellae; soft corals (Dendronephthya) and red, orange or yellow gorgonian
-fans on the steeper and deeper faces, the fans broadside to the swell; long-spined urchins
-(Diadema) at the stones' feet. The colours are the species' own in daylight close up; the water's
-absorption takes the reds out with depth, as it does in the sea.
+The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
+parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
+same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
+in the same window; the turtles settle on the floor for the night, and the silversides' schools
+spread out. The sharks patrol by night as by day.
 
-The larger swimmers cast their shadows on the floor: a stingray over the sand in the shallows lays
-a sharp oval under it, a body high over the floor only a faint wide one, as the water's forward
-scattering blurs it (`packages/render/lighting/SwimmerShadows.ts`).
+The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out from the reef's
+bodies and the floor's seagrass cover as the land places them
+(`packages/island/life/SeaHabitat.ts`). It is made to read from the island's views, which look down
+through the water from tens of metres: few kinds, many of each, each at its real size, laid out
+from the stand to the colony, the large before the small.
+
+- On the tops of the reef's bodies, off their pools of sand:
+  - Sargassum, an attached, upright leafy plant half a metre to a little over a metre tall, held
+    up by its air bladders, olive brown and golden only on its upper leaves. It grows in beds on
+    the shallow tops, about a fifth of them, in a belt along the coast through the middle of the
+    platform. A bed is longer along the coast than across it and thins out to a ragged edge, and
+    every plant stays under the sea's surface.
+  - Table Acropora along every body's edge, in a band that is widest where the coast faces the
+    swell. The tables are browns, from a golden and an olive one to a grey, a reddish and a pale
+    tan one, a stand mostly of one. A table is a flat plate
+    0.6 to 2.5 m across, rippled and notched round its edge, held nearly level on a short stalk,
+    its top a fine brush of short branchlets and its rim a fringe of branchlets running out free.
+    In a stand the large tables come first and the small gather round them; they overlap in tiers,
+    the young under the old, none growing through another, and a table at a body's edge leans out
+    over it a little.
+  - Branching Acropora on the sheltered and the inner tops: thickets of finger-thin branches a
+    third of a metre tall with paler tips, each stand grown together from ragged pieces one to
+    three metres across that overlap their neighbours.
+- The corals grow in stands 5 to 20 m across, in the browns of their zooxanthellae, most along a
+  body's rim and fewer in the middle of a wide top. Between the stands the reef rock carries only
+  its growth of algae (`docs/design/island.md`, The sea floor).
+- On the sand, tape seagrass (Enhalus acoroides), off the shore, the stones and the reef: clumps of
+  shoots, each of three to five strap leaves, arching over as they rise and swaying with the swell.
+  The leaves are under a metre long in the shallows and lengthen with the depth, to about two
+  metres in the deepest meadows. It grows at several scales at once, as a seagrass does:
+  - meadows tens of metres across, where the clumps overlap and the leaves shade the sand under
+    them, with bare blowouts some metres wide inside them;
+  - patches a few metres across round a meadow, fewer and smaller the farther from it;
+  - lone tufts of a few clumps, in drifts over the rest of the sheltered sand.
+
+  The passes through the reef, the sand next to the shore and the ring round a reef body stay bare.
+- A few animals lie on the floor, each where it lives:
+  - giant clams (Tridacna), 0.35 to 0.85 m long, set in the reef's bare rock one to five metres
+    deep, their mantles blue, turquoise, gold or olive;
+  - slender sea stars (Linckia), blue, orange, red, khaki or violet, on the reef's bare rock and on
+    the sand at a body's foot;
+  - horned sea stars (Protoreaster nodosus), cream, tan or red orange with dark horns, on the sand
+    between the seagrass's clumps;
+  - black sea cucumbers (Holothuria atra) on the sand, most at a reef body's foot and in its pools
+    of sand.
+- Nothing grows on the stones at the cliffs' feet.
+
+A reef body also marks the sand round it (`packages/island/life/ReefMap.ts`): a band of the pale
+carbonate sand and rubble it sheds at its foot, and in a meadow a grazing halo, a ring of bare sand
+one and a half to three metres wide that the fish and urchins sheltering in the reef have grazed
+clear. The colours are the species' own in daylight close up; the water's absorption takes the reds
+out with depth, as it does in the sea.
+
+The larger swimmers and the schools cast their shadows on the floor, which is how most of them read
+from the island view, the bodies themselves often lost in the water's reflections: a shark lays a
+moving dart over the reef flat, a trevally a sharp spindle on the sand, an eagle ray the wide
+spread of its wings, a body high over the floor only a faint wide one, as the
+water's forward scattering blurs it, and a school a soft partial shadow the share its fish cover
+(`packages/render/lighting/SwimmerShadows.ts`). The shadows drawn are those in view.
 
 ## The islanders
 

@@ -107,9 +107,10 @@ The app's interfaces. A tool reaches the app only through these three:
   (`--q`). A node tool that loads the modules installs them as the app does (`installSettings(
   parseSettings( query ) )`, `tools/render/wgsl-build.mjs` `--q`).
 - The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the app's parts and
-  its controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as
-  the world starts: `app/WorldBoot.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the frame
-  profiler's readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
+  its controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as the world starts:
+  `app/WorldBoot.ts`), `__PONLAI_LOAD__` (the loading screen, whose `timeline()` is the load's
+  events with their times: `app/LoadingScreen.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the
+  frame profiler's readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
 - `__THREE_GAME_DIAGNOSTICS__.settled`, true once a paused frame is final
   (`packages/render/post/Settled.ts`; `docs/reference/debug-handles-and-keys.md`).
 
@@ -149,10 +150,8 @@ the commit.
 
 ## Prove
 
-- Planted faults kept runnable: `tools/island/verify-growth-swap.mjs --fresh-grow M` loads the
-  fresh page at another growth step, only to see the check fail. `tools/kit/parity/capture-clip.mjs
-  --test-fault` draws a frame half a stop brighter, so the second capture of a rest (a one-frame
-  clip) must reject it.
+- Planted faults kept runnable: `tools/kit/parity/capture-clip.mjs --test-fault` draws a frame
+  half a stop brighter, so the second capture of a rest (a one-frame clip) must reject it.
 - A lint rule's fixture: `tools/repo/lint/fixtures/<rule>.ts`, linted as if it were a file where
   the rule applies. Its rule must report every line marked `// reported` and nothing else
   (`tools/repo/verify-lint.mjs`). Write the fixture from the file as it was before a real fix.

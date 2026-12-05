@@ -85,5 +85,5 @@ node tools/kit/job.mjs start --wait -- node tools/kit/gpu-lock.mjs run --shared 
 - Run the loop of Reproduce, with N chosen as the skill says.
 - Then run the checks that the change touches
   ([verifying-rendering-changes](verifying-rendering-changes.md), Kinds): the test scenes with
-  `--verify --check`, the parity set with `--check`, `tools/island/verify-scene-jump.mjs`,
-  `tools/island/verify-growth-swap.mjs`, and `npm run check`.
+  `--verify --check`, the parity set with `--check`, `tools/island/verify-scene-jump.mjs`, and
+  `npm run check`.

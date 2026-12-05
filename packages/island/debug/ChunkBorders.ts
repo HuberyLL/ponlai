@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { islandSurfaceHeight, ISLAND_TOP } from '../world/WorldShapes.ts';
+import { ISLAND_TOP } from '../world/WorldShapes.ts';
 import { S } from '../world/Chunks.ts';
+import { sampleField } from '../world/ChunkMerge.ts';
 import type { WorldData } from '../world/types.ts';
-import type { ShoreField } from '../../render/data.ts';
 
 // A debug view of the world's chunks: each chunk's square drawn on the ground, posts at corners.
 //
@@ -15,15 +15,8 @@ import type { ShoreField } from '../../render/data.ts';
 // samples along a border (m), and the lines' lift above the ground (m)
 const STEP = 0.25, LIFT = 0.04;
 
-/** A shore field bilinear over its cell centres, the edge continued. */
-export function sampleShore( f: ShoreField, x: number, z: number ): number {
-
-	const fx = Math.min( Math.max( ( x - f.x0 ) / f.cell - 0.5, 0 ), f.nx - 1 ), fz = Math.min( Math.max( ( z - f.z0 ) / f.cell - 0.5, 0 ), f.nz - 1 );
-	const i = Math.min( Math.floor( fx ), f.nx - 2 ), j = Math.min( Math.floor( fz ), f.nz - 2 ), u = fx - i, v = fz - j;
-	const d = f.data, k = j * f.nx + i;
-	return ( d[ k ] * ( 1 - u ) + d[ k + 1 ] * u ) * ( 1 - v ) + ( d[ k + f.nx ] * ( 1 - u ) + d[ k + f.nx + 1 ] * u ) * v;
-
-}
+/** A shore field bilinear over its cell centres, the edge continued (ChunkMerge.ts `sampleField`). */
+export const sampleShore = sampleField;
 
 /** Lines along the borders of the world's chunks ( `data.chunks` ), `side` metres each. */
 export function buildChunkBorders( data: WorldData, side = S ): THREE.LineSegments {
@@ -32,7 +25,7 @@ export function buildChunkBorders( data: WorldData, side = S ): THREE.LineSegmen
 	const ground = ( x: number, z: number ) => {
 
 		const d = sampleShore( data.shore, x, z );
-		return d < - 0.6 ? islandSurfaceHeight( x, z ) + LIFT : d > 0.6 ? sampleShore( data.seabedField, x, z ) + LIFT : null;
+		return d < - 0.6 ? sampleField( data.surface, x, z ) + LIFT : d > 0.6 ? sampleShore( data.seabedField, x, z ) + LIFT : null;
 
 	};
 	const edges = new Set<string>(), corners = new Set<string>(), points: number[] = [];

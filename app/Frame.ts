@@ -4,11 +4,11 @@
 // SceneFrame.ts, which owns the canvas's size, the render scale, the tick, the loop and `loop.step`):
 // what the island page adds to it.
 // - Its part of each frame, in the frame's slots: the frame statistics, the game's update, its hour
-//   and its draw, the island's frame stages (IslandStages.ts `createIslandFrame`: the growth, the
-//   camera, the night's lights, the sward's tint, the life, the islanders, the trample), the GUI's
-//   mirrors of the weather and the wind, and the camera's glide among the reasons a frame is not
-//   settled. The order affects the rendered image: a stage reads what the ones before it wrote in the same
-//   frame, so a new call goes in the slot its statements belong to.
+//   and its draw, the island's frame stages (IslandStages.ts `createIslandFrame`: the camera, the
+//   night's lights, the sward's tint, the life, the islanders, the trample) and the GUI's mirrors
+//   of the weather and the wind. The order affects the rendered image: a stage reads what the
+//   ones before it wrote in the same frame, so a new call goes in the slot its statements belong
+//   to.
 // - A load that measures the GPU for its tier (QualityDetect.ts) holds the dynamic scale at its
 //   nominal until it is done and reads the GPU's time from the frame's timer, or times frames on an
 //   idle queue where there is none; the loading screen waits for it, and a lower tier reloads.
@@ -22,6 +22,7 @@ import { DAY_PRESETS, renderEvent, type RenderParts, type SceneContent, type Sce
 import { isCameraInputTarget, createIslandFrame, type IslandParts } from '../packages/island/index.ts';
 import { QualityDetector, qualityLines, rememberQuality } from './QualityDetect.ts';
 import { DEBUG_PAGE } from './PageSettings.ts';
+import { showLoadingView } from './LoadingScreen.ts';
 import type { PageParts } from './Page.ts';
 
 // the title's turn round the island (radians a second: a whole turn in about four minutes)
@@ -62,7 +63,7 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 			const follow = holdsFraming();
 			apply();
 			poseIslandView( page.framing.viewOptions, island.islandTurned, island.islandZoom );
-			if ( follow ) followFraming( false );
+			if ( follow ) followFraming();
 
 		},
 		content( frame ) {
@@ -79,7 +80,6 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 				},
 				// in the game the simulation's clock sets the pace of the day (and so of the app's weather)
 				dayStep: game ? ( rawDt ) => game.update( rawDt ) : undefined,
-				beforeDay: () => stages.grow(),
 				// the sky shows the simulation's hour, whatever else moved the day clock
 				hour: game ? () => game.hour() : undefined,
 				afterDay( time, dt, rawDt ) {
@@ -109,11 +109,6 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 					stages.trample( game ? game.walkers() : null );
 
 				},
-				pending( reasons ) {
-
-					if ( island.framingGlide.running ) reasons.push( 'camera glide' );
-
-				},
 			};
 
 		},
@@ -122,7 +117,7 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 }
 
 /** The loop behind the quality detector's timing when it runs, and the loading screen's wait. */
-export function islandLoop( parts: () => RenderParts, island: IslandParts, page: PageParts ): Pick<SceneContent, 'wrapLoop' | 'revealWait' | 'onRevealed'> {
+export function islandLoop( parts: () => RenderParts, page: PageParts ): Pick<SceneContent, 'wrapLoop' | 'revealWait' | 'onRevealed'> {
 
 	return {
 		wrapLoop( body ) {
@@ -150,13 +145,13 @@ export function islandLoop( parts: () => RenderParts, island: IslandParts, page:
 		// their pipelines are compiled (GameView "First draws"), which on a cold shader cache took seconds.
 		// So do the sun's shadows: its map draws for the first time once its casters' pipelines exist, a
 		// few frames in (SunShadow). And the ambient light: its volume holds zeros until its first relight,
-		// once the sky has been projected (AmbientRelight `ready`). And the shoal's approach.
+		// once the sky has been projected (AmbientRelight `ready`).
 		revealWait( { render }, until ) {
 
 			const { profiler, qualityTier, resolution, sunShadow, ambientRelight } = render;
 			const { detector, game, frame } = page;
 			const { dynamicResolution, gpuTimer } = frame;
-			return ! island.approachWritten || sunShadow.draws === 0 || ! ambientRelight.ready || ( detector !== null && ( detector.pending || ( detector.result !== null && detector.result.tier !== qualityTier ) ) ) || ( game !== null && ! game.ready() ) || dynamicResolution !== null && dynamicResolution.settling && ( gpuTimer !== null || profiler?.timestamps === true ) &&
+			return sunShadow.draws === 0 || ! ambientRelight.ready || ( detector !== null && ( detector.pending || ( detector.result !== null && detector.result.tier !== qualityTier ) ) ) || ( game !== null && ! game.ready() ) || dynamicResolution !== null && dynamicResolution.settling && ( gpuTimer !== null || profiler?.timestamps === true ) &&
 				// eslint-disable-next-line ponlai/scene-clock -- the loading screen's longest wait: when it lifts, not what is drawn
 				! render.paused && ! resolution.full && ! frame.sizing.pinned && performance.now() < until;
 
@@ -165,9 +160,8 @@ export function islandLoop( parts: () => RenderParts, island: IslandParts, page:
 
 			// the counts start where the scene shows
 			page.frameStats.reset();
-			// the game's island grows as its people need: its next piece is generated from here on; any
-			// other page generates one only once it is asked to grow (Growth.ts)
-			if ( page.GAME ) island.growth.start();
+			// (`loadingView`, debug pages: the loading screen again, as it stood mid-load, for a capture)
+			showLoadingView();
 
 		},
 	};

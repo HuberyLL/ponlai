@@ -1,9 +1,8 @@
-// One land version's chunks merged into the WorldData the app draws.
+// The land's chunks merged into the WorldData the app draws.
 //
-// One land version's chunks (Chunks.ts `ChunkData`) merged into the WorldData the app draws: the
+// The land's chunks (Chunks.ts `ChunkData`) merged into the WorldData the app draws: the
 // app's worker pool (WorldChunks.ts) and the node tools' serial path (tools/island/world-node.mjs) both end
-// here, so they draw and check the same world. Pure (no three, no DOM). A grown island's version
-// is merged in steps (`mergeSteps`, in idle time: Growth.ts), to the same result.
+// here, so they draw and check the same world. Pure (no three, no DOM).
 //
 // - Everything is concatenated in rows of chunks ( cj, then ci ), each chunk's owned items in its
 //   own order (Chunks.ts), so the merged arrays, the meadow's pools and a paused frame are the
@@ -17,7 +16,8 @@
 // - The world fields cover the land's box and 32 m round it, out to the world's 32 m grid
 //   (`fieldBounds`), which holds every chunk; each chunk's texels are copied into its square:
 //   the shore's distance (0.125 m; +LAND_REACH where no chunk is, as the chunks clamp it), the
-//   floor's height (0.25 m) and its beds (0.5 m).
+//   height map (0.25 m, the land's top the main thread reads: `surfaceHeights`; 0 where no chunk
+//   is), the floor's height (0.25 m) and its beds (0.5 m).
 // - The rim ground (0.1 m) is read only on the land and its cliff (the meadow's tufts, the cliff
 //   material), so it keeps its own, smaller bounds: the RIM_BOX boxes that meet the land's box and
 //   RIM_PAD (`rimBounds`, the extent RimGround's assembly covered before chunks), copied from the
@@ -36,31 +36,33 @@
 //   their neighbours (AmbientProbes.ts `mergeProbes`).
 
 import type { ChunkData } from './Chunks.ts';
-import { LandLattice } from './IslandGrowth.ts';
-import { tileIndices, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
+import { LandLattice } from './LandLattice.ts';
+import { tileIndices, GROUND_SIZE, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
 import { gridBoxes, mergeRimLips, RIM_BOX, RIM_CELL, RIM_PAD, RIM_REACH } from './RimGround.ts';
-import { landBounds, ISLAND_TOP, LAND_REACH } from './WorldShapes.ts';
-import type { Bounds } from '../../render/data.ts';
+import { coastGround, landBounds, ISLAND_TOP, LAND_REACH, type HeightFn, type WorldGrids } from './WorldShapes.ts';
+import type { WorldSize } from './IslandShape.ts';
+import type { Bounds, ShoreField } from '../../render/data.ts';
 import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
 import { mergeProbes } from './AmbientProbes.ts';
 import type { IslandChunk, MeshData, Rock, WorldData } from './types.ts';
 
 // The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
-export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5;
+export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
 // the floor tile's lattice step (m): SEABED_TILE over its TILE_SIDE - 1 cells
 const STEP = SEABED_TILE / ( TILE_SIDE - 1 );
-// the shore field's texels filled a step (in steps)
-const FILL = 1 << 15;
 
-/** A land version and what the main thread needs of it before its chunks (chunkWorker.ts `buildLand`). */
+/** A land and what the main thread needs of it before its chunks (chunkWorker.ts `buildLand`). */
 export interface LandData {
-	seed: number; step: number;
+	seed: number;
+	size: WorldSize;
+	// which of the seed's candidates was played (Playability.ts)
+	candidate: number;
 	// LandLattice.toBytes
 	land: Uint8Array;
+	// the terrain's rasters and the far floor's grid, which the chunks read
+	grids: WorldGrids;
 	// ci, cj per chunk, in rows ( cj, then ci ) (Chunks.ts chunkKeys)
 	chunks: Int32Array;
-	// per chunk, the growth steps whose pieces may lie in its window (its cache key names them)
-	steps: number[][];
 	// the open sea's floor round the chunks (SeabedTile.ts)
 	far: FarFloor;
 	// the world fields' bounds (`fieldBounds`), and the floor's height (FLOOR_CELL) and beds
@@ -94,49 +96,11 @@ export function rimBounds( land: LandLattice ): Bounds {
 
 }
 
-/** The WorldData of a land version from all its chunks (in any order). */
+/** The WorldData of the land from all its chunks (in any order). */
 export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): WorldData {
 
-	const steps = mergeSteps( land, unordered );
-	for ( ;; ) {
-
-		const next = steps.next();
-		if ( next.done ) return next.value;
-
-	}
-
-}
-
-/** `mergeChunks` in steps (a generator): it yields after each chunk's share of the meshes and the
- * fields and between slices of the larger fills, so the growth (Growth.ts) can merge a pending
- * version in idle time, a few tenths of a millisecond a step. The result is the same however it is
- * stepped. */
-export function* mergeSteps( land: LandData, unordered: readonly ChunkData[] ): Generator<void, WorldData> {
-
-	// eslint-disable-next-line ponlai/scene-clock -- the merge's busy time, a readout; the result is the same however it is stepped
+	// eslint-disable-next-line ponlai/scene-clock -- the merge's time, a readout
 	const t0 = performance.now();
-	let busy = 0, mark = t0;
-	const pause = function* () {
-
-		// eslint-disable-next-line ponlai/scene-clock -- the merge's busy time, a readout; the result is the same however it is stepped
-		busy += performance.now() - mark;
-		yield;
-		// eslint-disable-next-line ponlai/scene-clock -- the merge's busy time, a readout; the result is the same however it is stepped
-		mark = performance.now();
-
-	};
-	// a helper's steps, each a pause
-	const pausing = function* <T>( steps: Generator<void, T> ): Generator<void, T> {
-
-		for ( ;; ) {
-
-			const next = steps.next();
-			if ( next.done ) return next.value;
-			yield* pause();
-
-		}
-
-	};
 	const chunks = [ ...unordered ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
 	const { bounds } = land;
 	const width = bounds.x1 - bounds.x0, depth = bounds.z1 - bounds.z0;
@@ -147,20 +111,16 @@ export function* mergeSteps( land: LandData, unordered: readonly ChunkData[] ): 
 		refracted: { level: c.refracted.level, index: c.refracted.island },
 	} ] : [] );
 	const rocks: Rock[] = chunks.flatMap( ( c ) => c.stones.rocks );
-	const stones: MeshData = yield* pausing( mergeMeshes( chunks.map( ( c ) => c.stones.mesh ) ) );
-	yield* pause();
-	const seabed: WorldData[ 'seabed' ] = yield* pausing( mergeFloor( chunks, land.far ) );
-	yield* pause();
+	const stones = mergeMeshes( chunks.map( ( c ) => c.stones.mesh ) );
+	const seabed = mergeFloor( chunks, land.far );
 	const tiles = chunks.filter( ( c ) => c.floor ), tileIndex = tileIndices();
-	const stoneSubset: Uint32Array | null = yield* pausing( joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.stones, c.stones.mesh.indices, c.stones.mesh.positions.length / 3 ] ) ) );
+	const stoneSubset = joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.stones, c.stones.mesh.indices, c.stones.mesh.positions.length / 3 ] ) );
 	const far = submergedIndex( land.far.positions, land.far.indices );
-	yield* pause();
-	const seabedSubset: Uint32Array | null = yield* pausing( joinSubsets( [
+	const seabedSubset = joinSubsets( [
 		...tiles.map( ( c ): Subset => [ c.refracted.floor, tileIndex, TILE_SIDE * TILE_SIDE ] ),
 		[ far, land.far.indices, land.far.positions.length / 3 ],
-	] ) );
+	] );
 	const refracted = { level: chunks[ 0 ]?.refracted.level ?? SEA_LEVEL, stones: stoneSubset, seabed: seabedSubset };
-	yield* pause();
 
 	// --- owned items
 	const concat = ( parts: Float32Array[] ) => {
@@ -173,30 +133,20 @@ export function* mergeSteps( land: LandData, unordered: readonly ChunkData[] ): 
 
 	// --- the world fields
 	const shore = { data: new Float32Array( width / SHORE_CELL * depth / SHORE_CELL ), nx: width / SHORE_CELL, nz: depth / SHORE_CELL, x0: bounds.x0, z0: bounds.z0, cell: SHORE_CELL };
-	for ( let k = 0; k < shore.data.length; k += FILL ) {
-
-		shore.data.fill( LAND_REACH, k, k + FILL );
-		yield* pause();
-
-	}
+	shore.data.fill( LAND_REACH );
 	const rim = rimBounds( LandLattice.fromBytes( land.land ) );
 	const rx = Math.round( ( rim.x1 - rim.x0 ) / RIM_CELL ), rz = Math.round( ( rim.z1 - rim.z0 ) / RIM_CELL ), ri0 = Math.round( rim.x0 / RIM_CELL ), rj0 = Math.round( rim.z0 / RIM_CELL );
 	const rimGround = { data: new Float32Array( rx * rz * 4 ), nx: rx, nz: rz, x0: ri0 * RIM_CELL, z0: rj0 * RIM_CELL, cell: RIM_CELL };
-	yield* pause();
-	for ( let j = 0; j < rz; j ++ ) {
-
-		for ( let k = j * rx; k < ( j + 1 ) * rx; k ++ ) { rimGround.data[ k * 4 ] = RIM_REACH; rimGround.data[ k * 4 + 1 ] = ISLAND_TOP; }
-		if ( j % 8 === 7 ) yield* pause();
-
-	}
+	for ( let k = 0; k < rx * rz; k ++ ) { rimGround.data[ k * 4 ] = RIM_REACH; rimGround.data[ k * 4 + 1 ] = ISLAND_TOP; }
+	const surface = { data: new Float32Array( width / SURFACE_CELL * depth / SURFACE_CELL ), nx: width / SURFACE_CELL, nz: depth / SURFACE_CELL, x0: bounds.x0, z0: bounds.z0, cell: SURFACE_CELL };
 	const seabedField = { data: land.floor.slice(), nx: width / FLOOR_CELL, nz: depth / FLOOR_CELL, x0: bounds.x0, z0: bounds.z0, cell: FLOOR_CELL };
-	yield* pause();
 	const seabedBeds = { data: land.beds.slice(), nx: width / BED_CELL, nz: depth / BED_CELL, x0: bounds.x0, z0: bounds.z0, cell: BED_CELL };
-	yield* pause();
 	for ( const c of chunks ) {
 
 		const x0 = c.ci * SEABED_TILE, z0 = c.cj * SEABED_TILE;
-		copyTile( shore.data, shore.nx, c.shore, SEABED_TILE / SHORE_CELL, ( x0 - bounds.x0 ) / SHORE_CELL, ( z0 - bounds.z0 ) / SHORE_CELL, 1 );
+		if ( x0 < bounds.x0 || x0 >= bounds.x1 || z0 < bounds.z0 || z0 >= bounds.z1 ) continue;
+		if ( c.shore.length > 0 ) copyTile( shore.data, shore.nx, c.shore, SEABED_TILE / SHORE_CELL, ( x0 - bounds.x0 ) / SHORE_CELL, ( z0 - bounds.z0 ) / SHORE_CELL, 1 );
+		if ( c.surface.length > 0 ) copyTile( surface.data, surface.nx, c.surface, SEABED_TILE / SURFACE_CELL, ( x0 - bounds.x0 ) / SURFACE_CELL, ( z0 - bounds.z0 ) / SURFACE_CELL, 1 );
 		if ( c.rimGround.length > 0 && x0 >= rim.x0 && x0 < rim.x1 && z0 >= rim.z0 && z0 < rim.z1 ) copyTile( rimGround.data, rx, c.rimGround, Math.round( SEABED_TILE / RIM_CELL ), Math.round( x0 / RIM_CELL ) - ri0, Math.round( z0 / RIM_CELL ) - rj0, 4 );
 		if ( c.floor ) {
 
@@ -204,33 +154,57 @@ export function* mergeSteps( land: LandData, unordered: readonly ChunkData[] ): 
 			fromTile( seabedBeds.data, seabedBeds.nx, c.floor.bed, 2, BED_CELL, ( x0 - bounds.x0 ) / BED_CELL, ( z0 - bounds.z0 ) / BED_CELL );
 
 		}
-		yield* pause();
 
 	}
 
 	const chunkList = new Int32Array( chunks.length * 2 );
 	chunks.forEach( ( c, k ) => { chunkList[ k * 2 ] = c.ci; chunkList[ k * 2 + 1 ] = c.cj; } );
 	const vegetation = concat( chunks.map( ( c ) => c.anchors ) );
-	yield* pause();
 	const rimLip = mergeRimLips( chunks.map( ( c ) => c.lip ) );
-	yield* pause();
-	const ambient = yield* pausing( mergeProbes( chunks ) );
+	const ambient = mergeProbes( chunks );
 	const data: WorldData = {
 		land: land.land, chunks: chunkList,
 		islands, stones, rocks, seabed, refracted,
 		vegetation,
 		rimGround,
 		rimLip,
-		shore, seabedField, seabedBeds,
+		shore, surface, grids: land.grids, seabedField, seabedBeds,
 		walk: land.walk,
 		ambient,
 		timings: {},
 	};
-	// eslint-disable-next-line ponlai/scene-clock -- the merge's busy time, a readout; the result is the same however it is stepped
-	busy += performance.now() - mark;
-	// (the time spent merging, not the time the steps were spread over)
-	data.timings = { merge: Math.round( busy ) };
+	// eslint-disable-next-line ponlai/scene-clock -- the merge's time, a readout
+	data.timings = { merge: Math.round( performance.now() - t0 ) };
 	return data;
+
+}
+
+/** A world field bilinear over its cell centres, the edge continued. */
+export function sampleField( f: ShoreField, x: number, z: number ): number {
+
+	const fx = Math.min( Math.max( ( x - f.x0 ) / f.cell - 0.5, 0 ), f.nx - 1 ), fz = Math.min( Math.max( ( z - f.z0 ) / f.cell - 0.5, 0 ), f.nz - 1 );
+	const i = Math.min( Math.floor( fx ), f.nx - 2 ), j = Math.min( Math.floor( fz ), f.nz - 2 ), u = fx - i, v = fz - j;
+	const d = f.data, k = j * f.nx + i;
+	return ( d[ k ] * ( 1 - u ) + d[ k + 1 ] * u ) * ( 1 - v ) + ( d[ k + f.nx ] * ( 1 - u ) + d[ k + f.nx + 1 ] * u ) * v;
+
+}
+
+/** The land's top on the main thread: the chunks' height map (WorldShapes.ts `landHeight`), bilinear at 0.25 m. */
+export const surfaceHeights = ( data: { surface: ShoreField } ): HeightFn => ( x, z ) => sampleField( data.surface, x, z );
+
+/** The share of the ground that is a bank's (WorldShapes.ts `coastGround`) at ( x, z ), from the
+ * merged world's shore field and terrain. */
+export function bankShares( data: { shore: ShoreField; grids: WorldGrids } ): HeightFn {
+
+	const c = { sand: 0, bank: 0 };
+	return ( x, z ) => {
+
+		const d = sampleField( data.shore, x, z );
+		if ( Math.abs( d ) >= LAND_REACH ) return 0;
+		coastGround( data.grids.terrain, d, x, z, c );
+		return c.bank;
+
+	};
 
 }
 
@@ -244,8 +218,8 @@ function copyTile( out: Float32Array, nx: number, tile: Float32Array, n: number,
 // The floor tile's lattice values ( `channels` per point) at the centres of a field's cells of
 // `cell` m over the tile's square, interpolated on the triangles the floor's meshes draw (split by
 // the diagonal from ( i + 1, j ) to ( i, j + 1 ), as Bathymetry's `floorAt`), into a field nx
-// wide at cell ( i0, j0 ). (SeabedRise.ts fills the shoal's squares with it.)
-export function fromTile( out: Float32Array, nx: number, tile: Float32Array, channels: number, cell: number, i0: number, j0: number ): void {
+// wide at cell ( i0, j0 ).
+function fromTile( out: Float32Array, nx: number, tile: Float32Array, channels: number, cell: number, i0: number, j0: number ): void {
 
 	const n = SEABED_TILE / cell, side = TILE_SIDE;
 	for ( let q = 0; q < n; q ++ ) for ( let p = 0; p < n; p ++ ) {
@@ -279,8 +253,7 @@ type Subset = [ Uint32Array | null, Uint32Array, number ];
 
 // The subsets of meshes concatenated in order (as `mergeMeshes`, `mergeFloor`), in their one index
 // space: the triangles a cut of the whole would keep, in its order; null when that is every one.
-// A step a part.
-function* joinSubsets( parts: Subset[] ): Generator<void, Uint32Array | null> {
+function joinSubsets( parts: Subset[] ): Uint32Array | null {
 
 	let total = 0, kept = 0;
 	for ( const [ subset, index ] of parts ) { total += index.length; kept += ( subset ?? index ).length; }
@@ -291,15 +264,14 @@ function* joinSubsets( parts: Subset[] ): Generator<void, Uint32Array | null> {
 
 		for ( const v of subset ?? index ) out[ k ++ ] = v + offset;
 		offset += vertices;
-		yield;
 
 	}
 	return out;
 
 }
 
-// Meshes concatenated in order, one index space (the stones: they carry no cliff detail). A step a part.
-function* mergeMeshes( parts: MeshData[] ): Generator<void, MeshData> {
+// Meshes concatenated in order, one index space (the stones: they carry no cliff detail).
+function mergeMeshes( parts: MeshData[] ): MeshData {
 
 	let nv = 0, ni = 0;
 	for ( const p of parts ) { nv += p.positions.length / 3; ni += p.indices.length; }
@@ -318,7 +290,6 @@ function* mergeMeshes( parts: MeshData[] ): Generator<void, MeshData> {
 		for ( let k = 0; k < p.indices.length; k ++ ) out.indices[ oi + k ] = p.indices[ k ] + ov;
 		ov += p.positions.length / 3;
 		oi += p.indices.length;
-		yield;
 
 	}
 	return out;
@@ -326,13 +297,17 @@ function* mergeMeshes( parts: MeshData[] ): Generator<void, MeshData> {
 }
 
 // The sea floor as one mesh: the chunks' near tiles in order (their lattice points placed as
-// SeabedTile's `buildFloorTile` places them), then the far floor (its contact shade 1). A step a tile.
-function* mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): Generator<void, WorldData[ 'seabed' ]> {
+// SeabedTile's `buildFloorTile` places them), then the far floor (its contact shade 1).
+function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ 'seabed' ] {
 
 	const tiles = chunks.filter( ( c ) => c.floor );
 	const n = TILE_SIDE, tileVertices = n * n, nt = tiles.length * tileVertices, nv = nt + far.positions.length / 3;
 	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 );
 	const ao = new Float32Array( nv ).fill( 1 ), bed = new Float32Array( nv * 2 );
+	// (the far floor has no hard ground and no reef: its share 0, its kind the middle one, which is
+	// never seen)
+	const ground = new Float32Array( nv * GROUND_SIZE );
+	for ( let v = nt; v < nv; v ++ ) ground[ v * GROUND_SIZE + 1 ] = 0.5;
 	const cell = tileIndices();
 	const indices = new Uint32Array( tiles.length * cell.length + far.indices.length );
 	for ( let t = 0; t < tiles.length; t ++ ) {
@@ -347,14 +322,14 @@ function* mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): Generator<v
 		normals.set( floor.normal, v0 * 3 );
 		ao.set( floor.ao, v0 );
 		bed.set( floor.bed, v0 * 2 );
+		ground.set( floor.ground, v0 * GROUND_SIZE );
 		for ( let k = 0; k < cell.length; k ++ ) indices[ t * cell.length + k ] = cell[ k ] + v0;
-		yield;
 
 	}
 	positions.set( far.positions, nt * 3 );
 	normals.set( far.normals, nt * 3 );
 	bed.set( far.bed, nt * 2 );
 	for ( let k = 0; k < far.indices.length; k ++ ) indices[ tiles.length * cell.length + k ] = far.indices[ k ] + nt;
-	return { positions, normals, ao, bed, indices };
+	return { positions, normals, ao, bed, ground, indices };
 
 }

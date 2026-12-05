@@ -7,7 +7,7 @@
 // its computed opacity is 0), and the page's globals on `window`. It is the render pipeline's one
 // module that reads the browser's globals for a scene (tools/repo/verify-layers.mjs, PAGE_NEEDS),
 // behind its own entry point (render/browser.ts) that only the app layer imports.
-import type { LoadStage, SceneHost, SceneStore } from './SceneHost.ts';
+import type { LoadPart, LoadStage, SceneHost, SceneStore } from './SceneHost.ts';
 
 export interface BrowserHostOptions {
 	/** the element the canvas goes in */
@@ -16,8 +16,8 @@ export interface BrowserHostOptions {
 	loading?: HTMLElement | null;
 	/** where the dynamic render scale remembers its scales: the page's local storage by default, null for nowhere */
 	store?: SceneStore | null;
-	/** each load stage passed (the loading screen's progress) */
-	onProgress?: ( stage: LoadStage ) => void;
+	/** each load stage passed, or under way with its count (the loading screen's progress) */
+	onProgress?: ( stage: LoadStage, part?: LoadPart ) => void;
 }
 
 /** The host of a scene that runs in this browser page. */
@@ -68,9 +68,9 @@ export function browserHost( options: BrowserHostOptions ): SceneHost {
 			if ( line ) line.textContent = text;
 
 		},
-		progress( stage ) {
+		progress( stage, part ) {
 
-			options.onProgress?.( stage );
+			options.onProgress?.( stage, part );
 
 		},
 		liftLoading( instant ) {

@@ -10,14 +10,14 @@ import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { StandInAgent } from './sim/standin.ts';
 import type { EntityId, IslandInput } from './sim/types.ts';
+import { sameWorld, type WorldName } from '../island/land.ts';
 
 // The game around its simulation, without the browser: the record, agent, commands and save.
 //
 // The game around its simulation, without the browser: the simulation installed (sim/Sim.ts) and
 // its record (Chronicle.ts), the agent in the islanders' slot, the stream of what happened handed to
 // its listeners, the player's commands checked at the entrance, the leader's words as each
-// listener hears them, the island's growth asked of a host, and the save of the simulation with its
-// record (save.ts). The app's game (Game.ts) hosts it beside the view, the
+// listener hears them, and the save of the simulation with its record (save.ts). The app's game (Game.ts) hosts it beside the view, the
 // interface, the scene events and the autosave; tools/game/play-game.mjs hosts it headless, so a run in
 // node plays the game the app plays, with nothing copied. No three.js or DOM: node runs it by
 // stripping types, as it runs sim/.
@@ -26,25 +26,22 @@ import type { EntityId, IslandInput } from './sim/types.ts';
 // the session takes them from the simulation and hands each, in order, to its listeners (`listen`):
 // the record first (Chronicle.note), then the app's interface and the play tool. It hands them on
 // after every call that can make them (`install`, `advance`, `look`, `speak`, `act`, `place`,
-// `setIsland`, `save`), so a listener hears what a call did before the call returns; a late
+// `save`), so a listener hears what a call did before the call returns; a late
 // agent's answer (Sim.think) comes between calls, and its events go with the next one, as do those
 // of a host's own calls on the simulation (the debug panel's: an islander added, a walk, a need
 // set). Events carry their own tick, so when they are handed on changes nothing they say.
 //
-// A frame: `advance` asks for a growth that is due, runs the simulation's ticks (Sim.advance) and
-// tells the host how near the next step is; the host shows the frame (in the app the day clock and
+// A frame: `advance` runs the simulation's ticks (Sim.advance); the host shows the frame (in the app the day clock and
 // the weather step by the seconds `advance` returns), and then `look` notes the sky shown over its
 // ticks in the record. The look is a call of its own because the sky it notes is the one shown
 // after the weather's step. What the host does between frames comes in through the session's
-// calls: the leader's words (`speak`), a blueprint placed (`place`), an islander added (a growth it
-// makes due is asked for at the next `advance`).
+// calls: the leader's words (`speak`), a blueprint placed (`place`).
 //
 // The player's commands are outside input, checked once at the entrance as an agent's calls are
 // (sim/schema.ts; sim/agent.ts `act`): `speak` and `place` refuse what does not match, with the
 // reason, before any rule runs.
 //
-// Installing a simulation (`install`: a new game, a load) hands it the agent, and the coming piece
-// once the host has it; the record starts over (or takes a saved one back), the words no thought
+// Installing a simulation (`install`: a new game, a load) hands it the agent; the record starts over (or takes a saved one back), the words no thought
 // has taken are forgotten, and what the simulation emitted before it was installed is handed on: a
 // new game's islanders landing at its start (a loaded one has emitted nothing). So a host adds the
 // islanders a game starts with before installing it.
@@ -53,32 +50,22 @@ import type { EntityId, IslandInput } from './sim/types.ts';
 // (Agent.hears) each listener keeps them until a thought takes them (`takeHeard`, `hasHeard`), and
 // is asked for one at once (Sim.think: not while one is in flight; the words then wait for the next).
 //
-// The island grows with the population (docs/design/game-design.md, "How the island grows"; Sim.ts): once
-// a step is due and none is under way, `advance` asks the host's `grow`, before the frame's ticks,
-// so on the state the last frame showed. The host hands the piece back through `setIsland`, which
-// is the simulation's `addPiece` (the piece is counted there, whoever asked for it): at once
-// (headless) or once its promise resolves (the app's swap, world/Growth.ts). A grow that brought
-// no piece (the growth horizon, a failed generation, a headless run that does not grow) is not
-// asked again. The pending piece comes to `setComing` once the host has it, and goes to a
-// simulation installed later too.
+// A session stands on one world, named by its seed and size (`SessionIsland.world`): its saves
+// record that name, and it reads back only a save of the same world, so a game is never loaded on
+// another island than the one it was played on.
 //
 // Rules: nothing here reads the browser, and only the save reads the wall clock (the time it was
 // written, save.ts); the rest is a function of the host's calls, so a headless run with an agent
 // that answers at once is reproducible byte for byte.
 
-/** What a session asks of its host (the app's game, a headless run). */
-export interface SessionHost {
-	/** Grow the island by the next piece, a step being due: the host hands it back through
-	 * `setIsland`, before returning or by the time the promise resolves (the app's swap). */
-	grow(): Promise<void> | void;
-	/** How near the next step is (0..1, Sim.approach), after each frame's ticks: the app's sea
-	 * floor rises over the coming piece. */
-	approach?( p: number ): void;
-}
-
 // the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
+
+/** The island a session stands on: what the simulation reads of it, and the world's name. */
+export interface SessionIsland extends IslandInput {
+	world: WorldName;
+}
 
 export class Session {
 
@@ -92,20 +79,15 @@ export class Session {
 	private agent: Agent | null;
 	// the leader's words each islander has heard and no thought has taken yet (takeHeard)
 	private readonly heard = new Map<EntityId, string[]>();
-	private readonly host: SessionHost;
-	// the island shown, and the pending piece's, kept for a simulation installed later
-	private input: IslandInput;
-	private coming: IslandInput | null = null;
-	// a grow asked of the host and not yet in
-	private growing = false;
+	// the island, which every simulation installed stands on
+	private readonly input: SessionIsland;
 	// the ticks run since the record's last look, which it notes the sky shown over
 	private ticks = 0;
 
 	/** A session on an island (the world generator's land), with an agent (the stand-in by default). */
-	constructor( input: IslandInput, host: SessionHost, agent: Agent | null = new StandInAgent() ) {
+	constructor( input: SessionIsland, agent: Agent | null = new StandInAgent() ) {
 
 		this.input = input;
-		this.host = host;
 		this.agent = agent;
 		this.listen( ( event ) => this.record.note( event ) );
 
@@ -132,20 +114,19 @@ export class Session {
 
 	}
 
-	/** The island shown: a new game or a load stands on it. */
-	get island(): IslandInput {
+	/** The island: a new game or a load stands on it. */
+	get island(): SessionIsland {
 
 		return this.input;
 
 	}
 
 	/** Install a simulation (a new game, a load), and its record for a saved game: its agent, the
-	 * coming piece, the record started over or taken back, the words no thought has taken
-	 * forgotten, and what it emitted before (a new game's landings) handed on. */
+	 * record started over or taken back, the words no thought has taken forgotten, and what it
+	 * emitted before (a new game's landings) handed on. */
 	install( sim: Sim, record?: RecordSave ): void {
 
 		sim.agent = this.agent;
-		if ( this.coming ) sim.setComing( this.coming );
 		this.sim = sim;
 		this.record.reset( sim.state.startHour );
 		if ( record ) this.record.restore( record );
@@ -155,16 +136,13 @@ export class Session {
 
 	}
 
-	/** A frame: a growth due is asked for, the simulation runs forward by real seconds at the day
-	 * clock's rate (Sim.advance: nothing while paused), and the host hears how near the next step
-	 * is. Returns the ticks run, whose events the listeners have heard; the record notes the sky
-	 * over them once the host has shown them (`look`). */
+	/** A frame: the simulation runs forward by real seconds at the day clock's rate (Sim.advance:
+	 * nothing while paused). Returns the ticks run, whose events the listeners have heard; the
+	 * record notes the sky over them once the host has shown them (`look`). */
 	advance( realSeconds: number, secondsPerDay: number ): number {
 
-		this.grow();
 		const ticks = this.sim.advance( realSeconds, secondsPerDay );
 		this.ticks += ticks;
-		this.host.approach?.( this.sim.approach() );
 		this.dispatch();
 		return ticks;
 
@@ -178,46 +156,6 @@ export class Session {
 		this.dispatch();
 		if ( sky !== null && this.ticks > 0 ) this.record.addSky( this.sim.day() + 1, sky, this.ticks / 3600 );
 		this.ticks = 0;
-
-	}
-
-	// The island follows the population: a grow asked of the host once a step is due and none is
-	// under way.
-	private grow(): void {
-
-		const sim = this.sim;
-		if ( this.growing || ! sim.growthDue() ) return;
-		this.growing = true;
-		const before = sim.state.pieces;
-		const done = () => {
-
-			if ( this.sim.state.pieces > before ) this.growing = false;
-
-		};
-		const grown = this.host.grow();
-		if ( grown ) grown.then( done );
-		else done();
-
-	}
-
-	/** The island grew by a piece (the host's grow, or a grow of the app's own): the simulation's
-	 * ground follows the new land and counts the piece (Sim.addPiece); a game installed later
-	 * stands on it. */
-	setIsland( input: IslandInput ): void {
-
-		this.input = input;
-		this.coming = null;
-		this.sim.addPiece( input );
-		this.dispatch();
-
-	}
-
-	/** The next piece is known (the app's pending land, Growth.ts): the simulation sees its cells
-	 * (Sim.comingLand). */
-	setComing( input: IslandInput ): void {
-
-		this.coming = input;
-		this.sim.setComing( input );
 
 	}
 
@@ -311,17 +249,17 @@ export class Session {
 	save( sky: WeatherName | null ): string {
 
 		this.look( sky );
-		return writeSave( this.sim.state, this.record.save() );
+		return writeSave( this.input.world, this.sim.state, this.record.save() );
 
 	}
 
-	/** A saved game in a save's JSON, on the island shown, to install: null when there is none or
-	 * it is not a save of this build's version (save.ts readSave); throws when its simulation
-	 * cannot be loaded. */
+	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
+	 * is not one this build reads (save.ts inspectSave) or it was played on another world; throws
+	 * when its simulation cannot be loaded. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
 		const save = readSave( json );
-		return save ? { sim: loadGame( save.sim, this.input ), record: save.record } : null;
+		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save.sim, this.input ), record: save.record } : null;
 
 	}
 

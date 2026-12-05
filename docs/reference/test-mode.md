@@ -1,7 +1,7 @@
 # Test mode
 
 The test mode is a way of loading a page so that its frames are reproducible. The same query gives
-the same bytes on every load, after every scene jump and after every growth swap. The
+the same bytes on every load and after every scene jump. The
 byte-for-byte checks of the capture, parity and verify tools rely on the test mode. The rule behind
 it is `ARCHITECTURE.md`, rule 4 ([its full text](architecture-rules.md#rule-4-determinism-and-path-independence)).
 
@@ -30,7 +30,7 @@ not settle on its own on a still scene reads the switch, and the switch freezes 
 | The sea's mirror (`packages/render/ocean/SeaMirror.ts`) | Stateless: drawn whole each frame from the scene camera, with no history, so it needs no switch. |
 | The exposure's adaptation (`packages/render/post/Exposure.ts`) | While the scene clock does not step, it reaches its target exposure at once, so the pause freezes it. It keeps `settled` false until it has reached its target. |
 | The pre-exposure (`packages/render/post/PreExposure.ts`) | A whole-stop scale of the stored radiance, taken from the exposure read back from the GPU. A scene jump resets it, and on a still scene it reaches the same value whatever came before. It keeps `settled` false until the scale a frame used is the one that frame's own exposure asks for. That exposure is read from a frame drawn at least the tier's settle frames (`restSettle`) into a run of quiet frames of the same view. Under MSAA the scale does not change once the page is settled. Under the temporal modes, an exposure close to a half stop can still change it, and `settled` then turns false. |
-| The sea life (`packages/island/life/SeaLife.ts`, `FloorLife.ts`) | Each creature's pose, each plant's sway and the swimmers' shadows on the floor are functions of the scene clock and of a layout that the land determines, with no history: a paused page never moves them, a scene jump or a growth swap draws what a fresh load draws. They need no switch. |
+| The sea life (`packages/island/life/SeaLife.ts`, `FloorLife.ts`) | Each creature's pose, each plant's sway and the swimmers' shadows on the floor are functions of the scene clock and of a layout that the land determines, with no history: a paused page never moves them, a scene jump draws what a fresh load draws. They need no switch. |
 | The falling leaves (`packages/island/world/FallingLeaves.ts`) | Off under the switch: they are not created, so `settled` never waits for them. |
 
 A new history-dependent effect follows `docs/bindings/verifying-rendering-changes.md`, History.

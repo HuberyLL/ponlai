@@ -9,7 +9,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // (`userData.windMotion = false`): no wind motion in the velocity and no second sway in the vertex
 // stage, for MV-UNIT and for timing that sway with --toggle "s.flags.mv.wind = off". Each
 // vegetation material registers itself with `followWindMotionFlag` as it is built (the grass), so
-// meshes made later (a grown island's) share the state of the material they draw with.
+// meshes made later share the state of the material they draw with.
 
 // the materials that follow `debugFlags.mv.wind`
 const followers = new Set<THREE.Material>();

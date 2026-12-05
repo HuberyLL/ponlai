@@ -147,8 +147,8 @@ function fitCamera( camera: THREE.OrthographicCamera, bounds: THREE.Box3, direct
 interface RefractedSunOptions { mapSize?: number; contactBias?: number }
 // `empty`: its subset holds no triangle (a part of the island wholly above the water), so its proxy
 // is not drawn: WebGPU warns about a draw of no indices.
-// `geometry`: the source's geometry when the proxy was made; `cut`: its subset, cut at `cutAt`.
-interface Caster { source: THREE.Mesh; proxy: THREE.Mesh; floor: boolean; subset?: SubmergedSubset; empty?: boolean; geometry: THREE.BufferGeometry; cut: THREE.BufferGeometry | null; cutAt: number }
+// `cut`: its subset, cut at `cutAt`.
+interface Caster { source: THREE.Mesh; proxy: THREE.Mesh; floor: boolean; subset?: SubmergedSubset; empty?: boolean; cut: THREE.BufferGeometry | null; cutAt: number }
 
 // The source's triangles that reach below `level` in world space, sharing its position (all of
 // them when every triangle does: allTriangles).
@@ -190,9 +190,9 @@ function givenTriangles( source: THREE.Mesh, index: Uint32Array | null ): THREE.
 }
 
 // Every triangle of the source, as a subset (its position and index shared): the proxies then all
-// draw a position-only geometry, so a caster whose triangles all reach below the water (a grown
-// island's chunk under it) finds the pipeline the others built, where its own geometry's vertex
-// layout would build another. Null for a mesh without an index (drawn as it is).
+// draw a position-only geometry, so a caster whose triangles all reach below the water finds the
+// pipeline the others built, where its own geometry's vertex layout would build another. Null for a
+// mesh without an index (drawn as it is).
 function allTriangles( source: THREE.Mesh ): THREE.BufferGeometry | null {
 
 	const index = source.geometry.getIndex();
@@ -207,8 +207,7 @@ function allTriangles( source: THREE.Mesh ): THREE.BufferGeometry | null {
 
 // A subset culled by its source's bounds, which hold its triangles: found by the frustum test at
 // its first draw, they would read every vertex of the source (the whole sea floor's: tens of
-// milliseconds in the frame a grown island swaps its floor in, Growth.ts). Culling by either is
-// conservative, so the map is the same.
+// milliseconds). Culling by either is conservative, so the map is the same.
 function sourceBounds( subset: THREE.BufferGeometry, source: THREE.Mesh ): THREE.BufferGeometry {
 
 	const geometry = source.geometry;
@@ -403,15 +402,9 @@ export class RefractedSun {
 	/** Draw the static meshes under `root` whose materials receive this map. `subsets` gives
 	 * meshes' triangle subsets cut off the main thread (the chunks', ChunkDerived.ts: world space,
 	 * for meshes drawn with an identity world matrix), used while the water level stays within
-	 * half the margin of the level they were cut at; every other mesh is cut here. Again when the
-	 * casters change (a grown island, Growth.ts): a mesh with the same geometry and subset as
-	 * before keeps its proxy and its cut, so only the new ones are made. Returns the disposal of the
-	 * proxies dropped, for once the new ones have drawn. */
-	setCasters( root: THREE.Object3D, subsets?: ReadonlyMap<THREE.Object3D, SubmergedSubset> ): () => void {
+	 * half the margin of the level they were cut at; every other mesh is cut here. Once. */
+	setCasters( root: THREE.Object3D, subsets?: ReadonlyMap<THREE.Object3D, SubmergedSubset> ): void {
 
-		const before = new Map( this.casters.map( ( c ) => [ c.source, c ] ) );
-		this.scene.clear();
-		this.casters.length = 0;
 		root.updateWorldMatrix( true, true );
 		root.traverse( ( object ) => {
 
@@ -422,15 +415,7 @@ export class RefractedSun {
 			// an instanced geometry placed by its material (the sea floor's plants) drawn once.
 			const materials = Array.isArray( source.material ) ? source.material : [ source.material ];
 			if ( ! materials.some( ( material ) => material.userData.refractedSolarReceiver ) ) return;
-			const subset = subsets?.get( source ), kept = before.get( source );
-			if ( kept && kept.geometry === source.geometry && kept.subset === subset ) {
-
-				before.delete( source );
-				this.casters.push( kept );
-				this.scene.add( kept.proxy );
-				return;
-
-			}
+			const subset = subsets?.get( source );
 			const proxy = new THREE.Mesh( source.geometry, this.material );
 			proxy.matrixAutoUpdate = false;
 			proxy.matrix.copy( source.matrixWorld );
@@ -438,14 +423,10 @@ export class RefractedSun {
 			proxy.name = `submerged-${ source.name }`;
 			this.scene.add( proxy );
 			const floor = source.userData.refractedSolarFloor === true || materials.every( ( material ) => material.userData.refractedSolarFloor === true );
-			this.casters.push( { source, proxy, floor, subset, geometry: source.geometry, cut: null, cutAt: NaN } );
+			this.casters.push( { source, proxy, floor, subset, cut: null, cutAt: NaN } );
 
 		} );
-		for ( const dropped of before.values() ) if ( dropped.cut ) disposeSubset( dropped.cut );
 		this.dirty = true;
-		// (three keeps a dropped proxy's draws, and their uniform buffers, until it is disposed)
-		const dropped = [ ...before.values() ].map( ( caster ) => caster.proxy );
-		return () => { for ( const proxy of dropped ) proxy.dispose(); };
 
 	}
 

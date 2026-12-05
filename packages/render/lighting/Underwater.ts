@@ -17,6 +17,9 @@ import { swimmerShade } from './SwimmerShadows.ts';
 import { meterAmbient } from './MeterLight.ts';
 import { ambient as grade } from './AmbientGrade.ts';
 import type { AmbientReceiver } from './AmbientSample.ts';
+import { bladeDiffuse } from '../vegetation/VegetationLighting.ts';
+import { transmission } from '../vegetation/Material.ts';
+import { OPAQUE_VEGETATION } from '../debug/LightLayer.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -107,16 +110,28 @@ export interface UnderwaterLight {
 export interface UnderwaterOptions {
 	// the key's multiplier above the water (the terrain's canopy shadowing); 1 without one
 	aboveSun?: V3;
+	// the key's multiplier below the water: the share a canopy over the point lets through (the
+	// seagrass over the sea floor's sand); 1 without one
+	underSun?: F;
 	// the specular's share below the surface, the material's reflectance against water over its
 	// reflectance against air (a node where it changes over the surface); 1 without one
 	specular?: number | F;
 	// whether the swimmers' shadows shade the key here (lighting/SwimmerShadows.ts); true but on
 	// the swimmers themselves, each of which would shade itself
 	swimmerShadows?: boolean;
+	// The height (world y) at which the caustics are read, in place of the point's own: a plant's
+	// canopy whose leaves are a pixel or two on the screen reads them on one plane through its top
+	// (life/FloorMaterial.ts `canopy`). The caustics are a field in depth as well as across: under a
+	// high sun a leaf 30 cm above its neighbour takes the light that entered the water some 10 cm
+	// away, about a cell of the pattern, so neighbouring pixels on leaves at different heights read
+	// unrelated light, which twinkled as the pattern moved. A pixel of a far canopy holds many leaves
+	// at many heights; read on one plane the pattern lies over the canopy as over the floor, filtered
+	// over the pixel's footprint by the lookup.
+	causticsHeight?: F;
 }
 
 /** The underwater light at `positionWorld` (see the header). */
-export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, specular = 1, swimmerShadows = true }: UnderwaterOptions = {} ): UnderwaterLight {
+export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, underSun, specular = 1, swimmerShadows = true, causticsHeight }: UnderwaterOptions = {} ): UnderwaterLight {
 
 	// the water above this point: the long waves' surface for the key, the mean level for the
 	// ambient (the wave maps; a level sea above the water's reach)
@@ -125,6 +140,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 	const waves = waveMaps.wavesAt( p ).toVar();
 	const dSun = shared.waterLevel.add( waves.x ).sub( p.y ).toVar();
 	const dW = shared.waterLevel.add( waves.w ).sub( p.y ).toVar();
+	const dCaustics = causticsHeight ? shared.waterLevel.add( waves.x ).sub( causticsHeight ).toVar() : dSun;
 	const under = dSun.greaterThan( 0 );
 	// Snell's direction and the beam-area factor must change together. For a horizontal
 	// floor, muWater * (muAir / muWater) preserves transmitted horizontal irradiance;
@@ -140,9 +156,10 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 		If( under, () => {
 
 			const path = exp( sigT.negate().mul( dSun ).div( max( waterSun.y, 0.15 ) ) );
-			const caustics = waveMaps.causticsAt( p, dSun, waves.yz );
+			const caustics = waveMaps.causticsAt( p, dCaustics, waves.yz );
 			let beam = path.mul( shared.sunIntoWater ).mul( refractedSunBeamScaleNode( shared.sunDir ) ).mul( caustics );
 			if ( swimmerShadows ) beam = beam.mul( swimmerShade( shared.swimmerShadows, p, waterSun, shared.forwardAngle.mul( 2 ) ) );
+			if ( underSun ) beam = beam.mul( underSun );
 			att.assign( mix( att, beam, smoothstep( 0, 0.08, dSun ) ) );
 
 		} );
@@ -165,11 +182,20 @@ export interface UnderwaterModelOptions {
 	// shadow map cannot shade). Off for a double-sided surface, whose geometric normal faces away
 	// on its inner side.
 	terminator?: boolean;
+	// The share of the key light that reaches the point past what the shadow maps hold: a model's
+	// own shade, baked (a coral colony's branches over its interior, life/FloorGeometry.ts). Its
+	// ambient counterpart is the material's `aoNode`.
+	keyShade?: F;
 	// How the material reads the ambient volume (lighting/AmbientSample.ts), above and below the
 	// water alike; null keeps the environment's irradiance everywhere. Left out, the volume at
 	// degree 1 above the water, its share falling to nothing over the first 30 cm below the mean
 	// level (`AMBIENT_DEPTH`), where the environment's light carried down the column takes over.
 	ambient?: Omit<AmbientReceiver, 'weight'> | null;
+	// How much of the light a thin leaf lets through (0..1; none without it): the leaf is then lit
+	// as the land's blades are (vegetation/VegetationLighting.ts `bladeDiffuse`), its diffuse wrapped
+	// round to its far side and the key's light through it added, so a leaf turned from the sun
+	// glows instead of standing black against the lit ones.
+	translucency?: number;
 }
 
 // the depth (m) below the mean level over which the volume's share of the ambient falls to none
@@ -205,6 +231,7 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 		// lifted diffuse, lit or shaded by that map.
 		let lightColor = ( input.lightColor as V3 ).mul( this.light.sun );
 		if ( this.options.terminator !== false ) lightColor = lightColor.mul( smoothstep( 0, 0.06, dot( normalViewGeometry, this.shadeDirection( lightDirection ) ) ) );
+		if ( this.options.keyShade ) lightColor = lightColor.mul( this.options.keyShade );
 		const color = lightColor.toVar();
 		super.direct( { ...input, lightDirection, lightColor: color }, builder );
 		( input.reflectedLight.directSpecular as V3 ).mulAssign( this.light.specular );
@@ -217,6 +244,14 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 
 		const lifted = super.shadeDirection( L ).toVar();
 		return select( this.light.under, L, lifted );
+
+	}
+
+	/** A thin leaf's diffuse (`translucency`); the model's own otherwise. */
+	diffuseResponse( L: V3, light: V3 ): { reflected: V3; meter: V3 } {
+
+		const t = OPAQUE_VEGETATION ? 0 : this.options.translucency ?? 0;
+		return t > 0 ? bladeDiffuse( L, light, float( t ), transmission( t ) ) : super.diffuseResponse( L, light );
 
 	}
 

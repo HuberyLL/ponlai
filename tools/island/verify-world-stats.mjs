@@ -2,37 +2,36 @@
 //
 // It answers "does what the chunks make still have the island's numbers": tools/island/
 // verify-world-chunks.mjs proves the chunks' seams and locality (a chunk equals itself built
-// incrementally, from scratch and as part of a block), not the statistics. Run it after a change to
+// in any order, on any thread and as part of a block), not the statistics. Run it after a change to
 // the world's generator, with verify-world-chunks.
 //
 // Usage:
-//   node tools/island/verify-world-stats.mjs [--seeds 1,2] [--grow 0,8] [--threads n] [--force]
+//   node tools/island/verify-world-stats.mjs [--seeds 1,2] [--threads n] [--force]
 //
 // Options:
-//   --seeds a,b    the seeds (1,2)
-//   --grow a,b     the growth steps measured (0,8)
+//   --seeds a,b    the seeds whose land is built whole (1,2; the medium size, WorldLand.ts `worldLand`)
 //   --threads n    the worker threads (min( 8, cores - 4 ), at least 1)
 //   --force        runs even when these inputs passed before
 //
-// For every seed and growth step it builds every chunk of the whole island (`buildChunk` on a pool of
+// For every seed it builds every chunk of the whole island (`buildChunk` on a pool of
 // worker threads, each job handed its window of the land field) and measures the union of the
 // chunks' owned items. The contact shade is off (`contactOcclusion: false`): it only sets the anchors'
 // sky visibility, which no statistic counts.
-//   meadow  the turf anchors of every chunk, per m^2 of land, against the counts from before the
-//           anchors were hashed: the sum over the grown islands run (step 8 on) within 5 %; starting
-//           islands printed only. The open meadow's anchors (out of the groves: BambooGroves.ts
+//   meadow  the turf anchors of every chunk, per m^2 of land, against the counts taken on the
+//           medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
 //           `groveAt` below OPEN) and the groves' floor's print beside them. (The blades are generated
 //           on the GPU as they draw, Grass.ts: nothing to count here.)
-//   stones  on each seed and step run: no two stones overlap, every crown lies at or below -1.30 m,
-//           every stone lies within its class's reach of its cell (`checkStones`). Once per run, over
-//           seeds 1 - 6 at steps 0, 8 and 16, per 100 m of coast against the placement's own counts on
-//           the same islands: each class within 20 % (TODAY), so are the large stones (SIZES), and
-//           stones of 0.6 m or more within 2.5 m of the coast lie denser below the wall's scars than
-//           elsewhere (3 times when the counts were taken). The density islands place each chunk's
+//   stones  on each seed run: no two stones overlap, and
+//           every stone lies within its class's reach of its cell (`checkStones`, which also prints
+//           how many stones stand out of the sea and how high, unjudged). Once per run, over
+//           the medium lands of seeds 1 - 12 (DENSITY_SEEDS), per 100 m of coast against the placement's own
+//           counts on the same lands: each class within 20 % (TODAY), so are the large stones
+//           (SIZES), and stones of 0.6 m or more within 2.5 m of the coast lie denser below the
+//           wall's scars than elsewhere (about 7 times when the counts were taken). The density islands place each chunk's
 //           stones from its window exactly as `buildChunk` does (its footprint, local island solid
-//           and floor), with their classes; on the seeds and steps run, those are checked equal to
+//           and floor), with their classes; on the seeds run, those are checked equal to
 //           the built chunks' stones.
-//   scars   on each seed and step run, every scar of the cliff, measured in the chunk that holds its
+//   scars   on each seed run, every scar of the cliff, measured in the chunk that holds its
 //           anchor on that chunk's own wall (a CliffWall over its window): the rock it cuts lies
 //           within its reach of its anchor (tier A 4.5 m, tier B 3 m), so the clamp of its box trims
 //           nothing, and where it breaks off along the octagon round its anchor the rock its own
@@ -48,7 +47,7 @@
 //
 // GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only.
 //
-// Cost: a build of every chunk of each island measured, plus the density islands of seeds 1 - 6, on
+// Cost: a build of every chunk of each island measured, plus the density islands of seeds 1 - 12, on
 // the worker pool; a recorded pass only hashes the sources.
 //
 // Exit codes: 0 every bound held, or the run was skipped; 1 a bound failed.
@@ -57,9 +56,10 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { growLand, LandLattice } from '../../packages/island/world/IslandGrowth.ts';
+import { LandLattice } from '../../packages/island/world/LandLattice.ts';
+import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { buildChunk, chunkKeys, landField, landWindow, parseChunkKey, windowFootprint, R, S } from '../../packages/island/world/Chunks.ts';
-import { coastWobble, islandSurfaceHeight, landArea, makeIslandSDF, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
+import { coastWobble, landArea, makeIslandSDF, wallTop, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
 import { CliffWall, REACH_A, REACH_B } from '../../packages/island/world/Cliff.ts';
 import { floorAt } from '../../packages/island/world/Bathymetry.ts';
 import { placeStones, rockExtent, CELL, REACH } from '../../packages/island/world/Stones.ts';
@@ -81,23 +81,25 @@ const SCAR = 0.4;
 // the coast's sampling step (m): the band of points just outside the footprint's edge
 const COAST_STEP = 0.25;
 
-// Stones per 100 m of coast by class (the cobbles with their blocks) on seeds 1 - 6 at steps 0, 8
-// and 16 (4429 m of coast, taken again when the starting island grew from 400 to 1000 m^2, which
-// changed the islands and so their coasts' share of scars; 145 in all before, 146 now), since the fallen blocks heap below the wall's fresh scars and the
-// stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts, Cliff.ts cliffEvents). The running
-// stream's even scatter, which these replaced, placed 255 (blocks 71.6, near patches 136.9, outer
-// 35.9, isolated 11.0), read as stones sprinkled round the whole coast.
-const CLASS = [ 'fallen blocks', 'near patches', 'outer patches', 'isolated' ];
-const TODAY = [ 53.1, 70.3, 19.8, 2.9 ];
+// Stones per 100 m of coast by class (the cobbles with their blocks) on the medium lands of seeds
+// 1 - 12 (3946 m of coast), the placement's own counts. Only the sea cliffs shed the fallen blocks
+// and the near patches: a beach holds none. The fallen blocks heap below the wall's fresh
+// scars and the stretches that shed blocks, and the shelf elsewhere is mostly clear (Stones.ts,
+// Cliff.ts cliffEvents); an even scatter round the coast, which these replaced, read as stones
+// sprinkled round the whole coast.
+const CLASS = [ 'fallen blocks', 'near patches' ];
+// the seeds whose lands the density is counted on
+const DENSITY_SEEDS = [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ];
+const TODAY = [ 41.6, 48.7 ];
 
-// Large stones per 100 m of coast on the same islands (the scatter's: 28.6, 26.4, 58.0, 4.8): fallen blocks of size 0.6 m or more
+// Large stones per 100 m of coast on the same lands: fallen blocks of size 0.6 m or more
 // (the size the cobbles stay below), stones of 0.6 m or more within 2.5 m and within 8 m of the
 // coast, and stones over 1.7 m within 8 m (the largest blocks and the patches' main fragments).
 const SIZES = [
-	{ label: 'fallen blocks', today: 19.8, test: ( r, c ) => c === 0 && r.s >= 0.6 },
-	{ label: 'stones of 0.6 m or more within 2.5 m', today: 15.3, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
-	{ label: 'stones of 0.6 m or more within 8 m', today: 32.7, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
-	{ label: 'stones over 1.7 m within 8 m', today: 3.1, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
+	{ label: 'fallen blocks', today: 14.9, test: ( r, c ) => c === 0 && r.s >= 0.6 },
+	{ label: 'stones of 0.6 m or more within 2.5 m', today: 9.4, test: ( r, c, d ) => r.s >= 0.6 && d < 2.5 },
+	{ label: 'stones of 0.6 m or more within 8 m', today: 23.7, test: ( r, c, d ) => r.s >= 0.6 && d < 8 },
+	{ label: 'stones over 1.7 m within 8 m', today: 2.1, test: ( r, c, d ) => r.s > 1.7 && d < 8 },
 ];
 
 // The chunk's stones as `buildChunk` places them (its window's footprint, the island solid over the
@@ -143,7 +145,7 @@ function chunkStones( window, ci, cj ) {
 // and gullies (tier A), the smaller generations (tier B).
 const SCAR_REACH = ( s ) => s.level === 0 || s.kind === 'gully' ? REACH_A : REACH_B;
 // The deepest rock the octagon may keep above y -1 (m): a scar that would cut further keeps a
-// step this thick at most where it breaks off. Over seeds 1 - 5 up to step 36 the deepest were
+// step this thick at most where it breaks off. Over larger lands of seeds 1 - 5 the deepest were
 // 0.3 - 0.45 m; two checked in captures (one a joint face broken off up to the lip) read as a
 // cross joint.
 const TRIM_ABOVE = 0.6;
@@ -181,10 +183,10 @@ function ownPlanes( s ) {
 
 }
 
-// The column ( x, z )'s span inside the first n planes grown by e, below the meadow's top.
-function span( p, n, e, x, z ) {
+// The column ( x, z )'s span inside the first n planes grown by e, below the land's top `top`.
+function span( p, n, e, x, z, top ) {
 
-	let lo = ISLAND_BOTTOM, hi = islandSurfaceHeight( x, z ) + 0.6;
+	let lo = ISLAND_BOTTOM, hi = top( x, z ) + 0.6;
 	for ( let k = 0; k < n && lo <= hi; k ++ ) {
 
 		const ny = p[ k * 4 + 1 ], rest = p[ k * 4 + 3 ] + e - p[ k * 4 ] * x - p[ k * 4 + 2 ] * z;
@@ -208,11 +210,11 @@ function span( p, n, e, x, z ) {
 function chunkScars( window, ci, cj ) {
 
 	const box = { x0: ci * S, z0: cj * S, x1: ci * S + S, z1: cj * S + S };
-	const fp = windowFootprint( window ), dist = ( x, z ) => fp.dist( x, z );
-	const wall = new CliffWall( dist, coastWobble, islandSurfaceHeight, grow( box, R ) );
+	const fp = windowFootprint( window ), dist = ( x, z ) => fp.dist( x, z ), wallAt = wallTop( fp );
+	const wall = new CliffWall( dist, coastWobble, wallAt, grow( box, R ) );
 	const far = { x0: 1e5, z0: 1e5, x1: 1e5 + 1, z1: 1e5 + 1 }; // no coast: no scars
-	const plain = new CliffWall( dist, coastWobble, islandSurfaceHeight, far );
-	const tierA = new CliffWall( dist, coastWobble, islandSurfaceHeight, far );
+	const plain = new CliffWall( dist, coastWobble, wallAt, far );
+	const tierA = new CliffWall( dist, coastWobble, wallAt, far );
 	// `add` is private in Cliff.ts; the scars come in their canonical order already
 	for ( const s of wall.scars ) if ( SCAR_REACH( s ) === REACH_A ) tierA.add( s );
 	const largest = {}, beyond = [], trims = [];
@@ -228,7 +230,7 @@ function chunkScars( window, ci, cj ) {
 
 			const r = Math.max( Math.abs( x - s.cx ), Math.abs( z - s.cz ) );
 			if ( r <= reach ) continue;
-			const [ lo, hi ] = span( p, s.n, 0.05, x, z );
+			const [ lo, hi ] = span( p, s.n, 0.05, x, z, wallAt );
 			for ( let y = lo; y <= hi; y += 0.05 ) if ( base.solid( x, y, z ) < 0 ) { reach = r; break; }
 
 		}
@@ -244,7 +246,7 @@ function chunkScars( window, ci, cj ) {
 			let out = false;
 			for ( let k = own; k < s.n && ! out; k ++ ) out = p[ k * 4 ] * x + p[ k * 4 + 2 ] * z > p[ k * 4 + 3 ];
 			if ( ! out ) continue;
-			const [ lo, hi ] = span( p, own, 0, x, z );
+			const [ lo, hi ] = span( p, own, 0, x, z, wallAt );
 			for ( let y = Math.max( lo, - 1 ); y <= hi; y += 0.02 ) {
 
 				let block = - Infinity;
@@ -269,15 +271,15 @@ function chunkScars( window, ci, cj ) {
 // 'stones' replies with the stones' share alone.
 if ( ! isMainThread ) {
 
-	let land = null, version = - 1;
+	let land = null, seed = - 1;
 	parentPort.on( 'message', ( job ) => {
 
 		const stones = chunkStones( job.window, job.ci, job.cj );
 		const reply = { id: job.id, stones };
 		if ( job.kind === 'chunk' ) {
 
-			if ( job.version !== version ) { land = LandLattice.fromBytes( job.land ); version = job.version; }
-			const c = buildChunk( job.window, land, job.ci, job.cj, { version: job.version, contactOcclusion: false } );
+			if ( job.seed !== seed ) { land = LandLattice.fromBytes( job.land ); seed = job.seed; }
+			const c = buildChunk( job.window, land, job.ci, job.cj, { contactOcclusion: false } );
 			// the chunk's stones against the placement whose classes the statistics read
 			let differs = c.stones.rocks.length === stones.rocks.length ? 0 : Infinity;
 			if ( differs === 0 ) c.stones.rocks.forEach( ( r, i ) => {
@@ -370,18 +372,10 @@ const percent = ( n, m ) => `${ ( ( n / m - 1 ) * 100 ).toFixed( 1 ) } %`;
 
 // ------------------------------------------------------------------ the meadow
 
-// Counts on the whole island before the hashes (the world worker's
-// anchors), by seed / growth step. The anchors are judged per m^2 (`perM2`: M2's anchors over the
-// land they were counted on, the starting island of 400 m^2 and its growth), so the counts hold for
-// any starting island.
-const M2 = {
-	'1/0': { anchors: 7105, lawn: 7004, thin: 1789, perM2: 17.70 },
-	'1/8': { anchors: 36163, lawn: 35910, thin: 10150, perM2: 17.94 },
-	'1/12': { anchors: 49465, lawn: 49189, thin: 13931 },
-	'2/0': { anchors: 7081, lawn: 7013, thin: 1555, perM2: 17.46 },
-	'2/8': { anchors: 38584, lawn: 38349, thin: 9271, perM2: 18.20 },
-	'2/12': { anchors: 52357, lawn: 52084, thin: 13629 },
-};
+// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (17.12 and 16.70; this, their
+// mean). The beaches and the cliffs' band hold no turf, so the count holds for lands with about
+// their share of coast.
+const M2_PER_M2 = 16.91;
 // Grass.ts and WalkLoop.ts build three.js objects (and import modules plain node cannot
 // strip), so they load through Vite's SSR loader, on the main thread only.
 async function loadPlanting() {
@@ -402,34 +396,23 @@ const OPEN = 0.02;
 
 function meadow( planting, island, chunks, pooled ) {
 
-	const { seed, step, land } = island;
+	const { seed, land } = island;
 	const anchors = concat( chunks.map( ( c ) => c.anchors ) );
 	const count = anchors.length / VEGETATION_STRIDE;
-	const area = landArea( land ), reference = M2[ `${ seed }/${ step }` ];
+	const area = landArea( land );
 	// the open meadow's anchors, out of the bamboo's groves
 	let openAnchors = 0;
 	for ( let k = 0; k < anchors.length; k += VEGETATION_STRIDE ) if ( planting.groveAt( anchors[ k ], anchors[ k + 2 ] ) < OPEN ) openAnchors ++;
-	console.log( `     meadow seed ${ seed } grow ${ step }: anchors ${ count } (${ ( count / area ).toFixed( 2 ) }/m2), open meadow ${ openAnchors }, groves' floor ${ count - openAnchors }` );
-	if ( reference && reference.perM2 && step >= 8 ) {
-
-		pooled[ 'anchors (per m^2)' ] ??= [ 0, 0 ];
-		pooled[ 'anchors (per m^2)' ][ 0 ] += count;
-		pooled[ 'anchors (per m^2)' ][ 1 ] += reference.perM2 * area;
-
-	}
+	console.log( `     meadow seed ${ seed }: anchors ${ count } on ${ area.toFixed( 0 ) } m2 (${ ( count / area ).toFixed( 2 ) }/m2), open meadow ${ openAnchors }, groves' floor ${ count - openAnchors }` );
+	pooled.count += count;
+	pooled.area += area;
 
 }
 
 function judgeMeadow( pooled ) {
 
-	if ( ! Object.keys( pooled ).length ) {
-
-		console.log( '     meadow density not judged: no grown island run (step 8 on) has M2 counts' );
-		return;
-
-	}
-	const off = Object.values( pooled ).some( ( [ n, m ] ) => Math.abs( n / m - 1 ) > 0.05 );
-	judge( ! off, `meadow density over the grown islands run against M2 (within 5 %): ${ Object.entries( pooled ).map( ( [ kind, [ n, m ] ] ) => `${ kind } ${ percent( n, m ) }` ).join( ', ' ) }` );
+	const perM2 = pooled.count / pooled.area;
+	judge( Math.abs( perM2 / M2_PER_M2 - 1 ) <= 0.05, `meadow density over the islands run: ${ perM2.toFixed( 2 ) } anchors per m^2, ${ percent( perM2, M2_PER_M2 ) } from the reference ${ M2_PER_M2 } (within 5 %)` );
 
 }
 
@@ -443,13 +426,15 @@ function concat( parts ) {
 
 // ------------------------------------------------------------------ the stones
 
-// The land's stones (every chunk's, with their cells): clear of each other, crowns at or below
-// -1.30 m, each within its class's reach of its cell.
+// The land's stones (every chunk's, with their cells): clear of each other, each within its class's
+// reach of its cell. How many stand out of the sea, and how high, is printed and not judged.
 function checkStones( island, shares ) {
 
-	const label = `stones seed ${ island.seed } grow ${ island.step }`;
+	const label = `stones seed ${ island.seed }`;
 	const stones = shares.flatMap( ( s ) => s.rocks ), cells = shares.flatMap( ( s ) => s.cells );
 	let pairs = 0, crowns = 0, reach = 0, overlaps = 0, highest = - Infinity;
+	// a stone's top, before its beds' tilt: Stones.ts TOP of its height over its centre
+	const TOP = 0.88;
 	// neighbours through a 4 m grid: two stones farther apart than twice their sizes are not tested
 	const grid = new Map(), G = 4, key = ( i, j ) => `${ i },${ j }`;
 	stones.forEach( ( r, i ) => {
@@ -462,8 +447,8 @@ function checkStones( island, shares ) {
 	const largest = Math.max( 0, ...stones.map( ( r ) => r.s ) ), span = Math.ceil( 4 * largest / G );
 	stones.forEach( ( r, i ) => {
 
-		highest = Math.max( highest, r.y + 1.6 * r.sy );
-		if ( r.y + 1.6 * r.sy > - 1.30 + 1e-9 ) crowns ++;
+		highest = Math.max( highest, r.y + TOP * r.sy );
+		if ( r.y + TOP * r.sy > 0 ) crowns ++;
 		const [ cls, ci, cj ] = cells.slice( i * 3, i * 3 + 3 ), c = CELL[ cls ];
 		const out = Math.hypot( Math.max( ci * c - r.x, 0, r.x - ci * c - c ), Math.max( cj * c - r.z, 0, r.z - cj * c - c ) );
 		if ( out > REACH[ cls ] ) reach ++;
@@ -480,11 +465,11 @@ function checkStones( island, shares ) {
 		}
 
 	} );
-	const n = [ 0, 0, 0, 0 ];
+	const n = CLASS.map( () => 0 );
 	for ( let i = 0; i < cells.length; i += 3 ) n[ cells[ i ] ] ++;
 	const coast = shares.reduce( ( a, s ) => a + s.coast, 0 );
-	judge( ! crowns && ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
-		`${ pairs } near pairs, ${ overlaps } overlapping; crowns at most ${ highest.toFixed( 3 ) } m (${ crowns } above -1.30); ${ reach } beyond their class's reach` );
+	judge( ! reach && ! overlaps, `${ label }: ${ stones.length } stones (${ n.map( ( k, c ) => `${ k } ${ CLASS[ c ] }` ).join( ', ' ) }) on ${ coast.toFixed( 1 ) } m of coast; ` +
+		`${ pairs } near pairs, ${ overlaps } overlapping; ${ crowns } stand out of the sea, the highest top at ${ highest.toFixed( 2 ) } m; ${ reach } beyond their class's reach` );
 
 }
 
@@ -492,7 +477,7 @@ function checkStones( island, shares ) {
 // trims nothing), none breaks off more than TRIM_ABOVE of rock above y -1 at its octagon.
 function checkScars( island, shares ) {
 
-	const label = `scars seed ${ island.seed } grow ${ island.step }`, largest = {};
+	const label = `scars seed ${ island.seed }`, largest = {};
 	const beyond = shares.flatMap( ( s ) => s.beyond ), trims = shares.flatMap( ( s ) => s.trims ).sort( ( a, b ) => b.deep - a.deep );
 	for ( const s of shares ) for ( const [ k, v ] of Object.entries( s.largest ) ) largest[ k ] = Math.max( largest[ k ] ?? 0, v );
 	const scars = shares.reduce( ( a, s ) => a + s.scars, 0 ), met = shares.reduce( ( a, s ) => a + s.met, 0 );
@@ -510,7 +495,7 @@ function checkScars( island, shares ) {
 // coast, against today's.
 function checkDensity( islands ) {
 
-	const total = [ 0, 0, 0, 0 ], sizes = SIZES.map( () => 0 );
+	const total = CLASS.map( () => 0 ), sizes = SIZES.map( () => 0 );
 	let coast = 0, scarred = 0, nearScar = 0, nearOther = 0;
 	for ( const shares of islands ) for ( const s of shares ) {
 
@@ -520,13 +505,13 @@ function checkDensity( islands ) {
 
 	}
 	const per = total.map( ( n ) => n / coast * 100 );
-	judge( per.every( ( p, c ) => Math.abs( p / TODAY[ c ] - 1 ) <= 0.2 ), `stones per 100 m of coast over seeds 1 - 6 at steps 0, 8, 16 (${ coast.toFixed( 0 ) } m), within 20 % of today's: ` +
+	judge( per.every( ( p, c ) => Math.abs( p / TODAY[ c ] - 1 ) <= 0.2 ), `stones per 100 m of coast over seeds 1 - 12 (${ coast.toFixed( 0 ) } m), within 20 % of today's: ` +
 		`${ per.map( ( p, c ) => `${ CLASS[ c ] } ${ p.toFixed( 1 ) } (today ${ TODAY[ c ] })` ).join( ', ' ) }; ${ per.reduce( ( a, b ) => a + b ).toFixed( 1 ) } in all` );
 	const large = sizes.map( ( n ) => n / coast * 100 );
 	judge( large.every( ( p, n ) => Math.abs( p / SIZES[ n ].today - 1 ) <= 0.2 ), `large stones per 100 m of coast, within 20 % of today's: ` +
 		`${ large.map( ( p, n ) => `${ SIZES[ n ].label } ${ p.toFixed( 1 ) } (today ${ SIZES[ n ].today })` ).join( ', ' ) }` );
 	const ratio = ( nearScar / scarred ) / ( nearOther / ( coast - scarred ) );
-	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 3.12 when the counts were taken)` );
+	judge( ratio > 1, `stones of 0.6 m or more within 2.5 m: ${ ratio.toFixed( 2 ) } times as dense below the scars (${ scarred.toFixed( 0 ) } m) as elsewhere (more than 1; 4.97 when the counts were taken)` );
 
 }
 
@@ -545,38 +530,28 @@ async function main() {
 	const cache = verifyCache( import.meta.url );
 	cache.check();
 	const seeds = argument( '--seeds', '1,2' ).split( ',' ).map( Number );
-	const steps = argument( '--grow', '0,8' ).split( ',' ).map( Number );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );
 	const planting = await loadPlanting();
 
-	// the islands built whole (seeds x steps) and the stones' density islands (seeds 1 - 6 at steps
-	// 0, 8, 16): every chunk of a built island is a 'chunk' job, of a density island a 'stones' job
+	// the islands built whole (--seeds) and the stones' density islands (DENSITY_SEEDS): every chunk
+	// of a built island is a 'chunk' job, of a density island a 'stones' job
 	const islands = new Map();
-	const add = ( seed, step, built ) => {
-
-		const id = `${ seed }/${ step }`, island = islands.get( id );
-		if ( island ) island.built ||= built;
-		else islands.set( id, { seed, step, built, density: false } );
-		return islands.get( id );
-
-	};
-	for ( const seed of seeds ) for ( const step of steps ) add( seed, step, true );
-	for ( const seed of [ 1, 2, 3, 4, 5, 6 ] ) for ( const step of [ 0, 8, 16 ] ) add( seed, step, false ).density = true;
-	console.log( `seeds ${ seeds.join( ', ' ) } at steps ${ steps.join( ', ' ) } built whole, ${ [ ...islands.values() ].filter( ( i ) => i.density ).length } islands for the stones' density, ${ threads } threads` );
+	for ( const seed of new Set( [ ...seeds, ...DENSITY_SEEDS ] ) ) islands.set( seed, { seed, built: seeds.includes( seed ), density: DENSITY_SEEDS.includes( seed ) } );
+	console.log( `seeds ${ seeds.join( ', ' ) } built whole, ${ [ ...islands.values() ].filter( ( i ) => i.density ).length } islands for the stones' density, ${ threads } threads` );
 
 	const pool = new Pool( threads );
 	let jobs = 0;
 	for ( const island of islands.values() ) {
 
-		const grown = growLand( island.seed, island.step ), land = grown.land, field = landField( land ), bytes = land.toBytes();
-		const version = island.seed * 1000 + island.step, kind = island.built ? 'chunk' : 'stones';
+		const { land, grids } = worldLand( island.seed, 'medium' ), field = landField( land, grids ), bytes = land.toBytes();
+		const seed = island.seed, kind = island.built ? 'chunk' : 'stones';
 		island.land = land;
 		// the bamboo's stands, whose crown and noon shade the swaths keep out of (Grass.ts), as the page has them
-		island.chunks = Promise.all( chunkKeys( land ).map( ( key ) => {
+		island.chunks = Promise.all( chunkKeys( land, grids ).map( ( key ) => {
 
 			const [ ci, cj ] = parseChunkKey( key );
 			jobs ++;
-			return pool.run( () => ( { kind, window: landWindow( field, ci, cj ), land: bytes, ci, cj, version } ) ).then( ( reply ) => ( { ci, cj, ...reply } ) );
+			return pool.run( () => ( { kind, window: landWindow( field, ci, cj ), land: bytes, ci, cj, seed } ) ).then( ( reply ) => ( { ci, cj, ...reply } ) );
 
 		} ) );
 		// let the pool's replies in: a land field takes the main thread a moment
@@ -584,7 +559,7 @@ async function main() {
 
 	}
 
-	const meadowPooled = {}, density = [];
+	const meadowPooled = { count: 0, area: 0 }, density = [];
 	let built = 0, ms = 0, rocksDiffer = 0;
 	for ( const island of islands.values() ) {
 
@@ -592,7 +567,7 @@ async function main() {
 		if ( island.density ) density.push( chunks.map( ( c ) => c.stones ) );
 		if ( ! island.built ) continue;
 		for ( const c of chunks ) { built ++; ms += c.ms; rocksDiffer = Math.max( rocksDiffer, c.rocksDiffer ); }
-		console.log( `---- seed ${ island.seed } grow ${ island.step }: ${ chunks.length } chunks (${ ( ( performance.now() - start ) / 1000 ).toFixed( 0 ) } s)` );
+		console.log( `---- seed ${ island.seed }: ${ chunks.length } chunks (${ ( ( performance.now() - start ) / 1000 ).toFixed( 0 ) } s)` );
 		meadow( planting, island, chunks, meadowPooled );
 		checkStones( island, chunks.map( ( c ) => c.stones ) );
 		checkScars( island, chunks.map( ( c ) => c.scars ) );

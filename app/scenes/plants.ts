@@ -93,7 +93,7 @@ export const plants: TestScene = {
 			plants: [ {
 				name: 'patch', sites: sites(),
 				prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true,
-				cost: 'none', testMode: 'stateless', land: 'independent',
+				cost: 'none', testMode: 'stateless',
 			} ],
 		};
 

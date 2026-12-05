@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import { Fn, float, instanceIndex, int, ivec3, normalGeometry, positionGeometry, select, storage, storageTexture, texture3D, textureLoad, uint, uniform, varyingProperty, vec3 } from 'three/tsl';
 import { META_VEC4, PROBE_STRIDE, type AmbientLattice } from './ProbeFormat.ts';
 import { shEvaluate, toMat3 } from './Harmonics.ts';
-import { AttributeType, freeAttribute, uploadSteps } from '../util/Upload.ts';
 
 // The ambient light's probes on the GPU: the lattice's buffer and the irradiance 3D texture.
 //
@@ -27,13 +26,8 @@ import { AttributeType, freeAttribute, uploadSteps } from '../util/Upload.ts';
 //   `origin` + ( i, j, k ) `spacing` (the index ( k ny + j ) nx + i); then ny more, the open sea's
 //   probe per level (the index nx ny nz + j), for every point outside the box. Inside the box a
 //   square without land near holds copies of it too.
-// - Growth: a new version's lattice gets a new buffer, uploaded in the preparation's idle steps
-//   (`prepare`, Upload.ts), and a new output texture of its size, made there too; both are swapped
-//   in by pointing their nodes at them (`apply`): new bind groups and no pipeline (the shaders
-//   declare runtime-sized arrays, and a texture's size is not in its type), the uniforms set in the
-//   same frame, before that frame's relight writes the new texture. The old ones are freed once the
-//   frames after the swap are drawn. The data is the merge's, a function of the land's chunks, so
-//   a grown page holds a fresh load's buffer bit for bit (`hash`).
+// - The data is the merge's, a function of the land's chunks, so every load of a land holds the
+//   same buffer bit for bit (`hash`).
 // - The debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground
 //   folder): a small sphere at every probe of the box, at the point it was baked at, coloured at
 //   its normal by: `sky` the sky visibility convolved with the cosine lobe, over pi (white where a
@@ -46,9 +40,6 @@ import { AttributeType, freeAttribute, uploadSteps } from '../util/Upload.ts';
 /** The debug view's modes. */
 export type AmbientView = 'off' | 'sky' | 'bounce' | 'irradiance';
 const MODES: Record<AmbientView, number> = { off: 0, sky: 0, bounce: 1, irradiance: 2 };
-
-/** A lattice prepared for the swap: its buffer, uploaded, and its output texture, made. */
-export interface AmbientPrepared { lattice: AmbientLattice; attribute: THREE.StorageBufferAttribute; output: THREE.Storage3DTexture }
 
 /** The output's texels per probe along y: seven slabs of ny levels (AmbientRelight.ts). */
 export const IRRADIANCE_SLABS = 7;
@@ -76,58 +67,20 @@ export class AmbientVolume {
 	/** the output's storage scale at a shader (AmbientRelight.ts `storageGain`, which sets it): its
 	 * readers multiply what they read by it */
 	storageGain: () => THREE.Node<'float'> = () => float( 1 );
-	lattice: AmbientLattice;
-	private attribute: THREE.StorageBufferAttribute;
-	private output: THREE.Storage3DTexture;
-	private readonly renderer: THREE.WebGPURenderer;
+	readonly lattice: AmbientLattice;
 	private readonly mode = uniform( 0 );
 	private readonly gain = uniform( SKY_GAIN );
 	private view: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicNodeMaterial> | null = null;
 
-	constructor( renderer: THREE.WebGPURenderer, lattice: AmbientLattice ) {
+	constructor( lattice: AmbientLattice ) {
 
-		this.renderer = renderer;
 		this.lattice = lattice;
-		this.attribute = probeBuffer( lattice );
-		this.probes = storage( this.attribute, 'vec4', this.attribute.count ).toReadOnly();
-		this.output = outputTexture( lattice );
-		this.irradianceStore = storageTexture( this.output );
-		this.irradiance = texture3D( this.output );
-		this.setUniforms( lattice );
-
-	}
-
-	/** A version's lattice for the swap, its buffer uploaded in idle-time steps (Growth.ts). */
-	*prepare( lattice: AmbientLattice ): Generator<void, AmbientPrepared> {
-
 		const attribute = probeBuffer( lattice );
-		yield* uploadSteps( this.renderer, attribute, AttributeType.STORAGE );
+		this.probes = storage( attribute, 'vec4', attribute.count ).toReadOnly();
 		const output = outputTexture( lattice );
-		this.renderer.initTexture( output );
-		yield;
-		return { lattice, attribute, output };
-
-	}
-
-	/** Swaps a prepared lattice in (the swap's frame); returns what frees the old buffer once
-	 * nothing draws with it. */
-	apply( prepared: AmbientPrepared ): () => void {
-
-		const old = this.attribute, oldOutput = this.output;
-		this.attribute = prepared.attribute;
-		this.lattice = prepared.lattice;
-		this.output = prepared.output;
-		( this.probes as unknown as { value: THREE.StorageBufferAttribute } ).value = prepared.attribute;
-		this.irradianceStore.value = prepared.output;
-		this.irradiance.value = prepared.output;
-		this.setUniforms( prepared.lattice );
-		if ( this.view ) this.view.geometry.instanceCount = boxProbes( prepared.lattice );
-		return () => {
-
-			freeAttribute( this.renderer, old );
-			oldOutput.dispose();
-
-		};
+		this.irradianceStore = storageTexture( output );
+		this.irradiance = texture3D( output );
+		this.setUniforms( lattice );
 
 	}
 
@@ -150,8 +103,7 @@ export class AmbientVolume {
 
 	}
 
-	/** SHA-256 of the lattice (its description and every probe's bits), for comparing a grown page
-	 * with a fresh load. */
+	/** SHA-256 of the lattice (its description and every probe's bits), for comparing pages. */
 	async hash(): Promise<string> {
 
 		const { x0, y0, z0, nx, ny, nz, spacing, probes } = this.lattice;

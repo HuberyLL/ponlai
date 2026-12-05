@@ -5,8 +5,9 @@
 // Its handlers call the render pipeline's and the island's operations; the game adds its own folder
 // between them (main.ts).
 import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
+import { OPENING, reloadInto } from './Opening.ts';
 import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
-import { numberSetting, type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
+import { type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
 import GUI from 'lil-gui';
 import { qualityLines } from './QualityDetect.ts';
@@ -18,13 +19,15 @@ import type { PageParts } from './Page.ts';
 export function createGui( render: RenderParts, island: IslandParts, page: PageParts ) {
 
 	const { DEBUG, qualityTier, resolution, scene, camera, sky, dayCycle, weather, seaFogView, dayFogView, skyQuality, lighting, invalidateSunShadow, refreshEnvironment, applySun, setPreset, setWeather, setWind, applySkyFill, fft, pipeline, groundBounce, ambient, ambientView } = render;
-	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander, growth } = island;
-	const { ground, qualityChoice, cameraSettings, reviewView, fovWidening, applyOrbitLimit, unwidenFov, setCameraMode, setCameraView, resize } = page;
+	const { controls, freeControls, chunkView, showChunkBorders, SCENE_LOOK, islanderBuild, sceneBody, buildIslander } = island;
+	const { ground, qualityChoice, cameraSettings, reviewView, setCameraMode, setCameraView, resize } = page;
 	page.reloadWithQuality = reloadWithQuality;
-	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL options.
+	// A tier change rebuilds materials and the frame graph: reload with the tier and the page's URL
+	// options, into where this load opened (the detector's reload comes before the page shows: a world
+	// entered from the title alone reloads into that world, not back to the title: Opening.ts).
 	function reloadWithQuality( tier: QualityTier | null ): void {
 
-		reloadWith( { quality: tier, ...( params.get( 'autoQuality' ) === 'detect' ? { autoQuality: null } : {} ), gui: gui._hidden ? null : '' } );
+		reloadInto( OPENING, { quality: tier, ...( params.get( 'autoQuality' ) === 'detect' ? { autoQuality: null } : {} ), gui: gui._hidden ? null : '' } );
 
 	}
 
@@ -36,8 +39,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	gui.onChange( () => renderEvent( 'gui' ) );
 	if ( ! params.has( 'gui' ) ) gui.hide();
 	page.S = pipeline.settings;
-	controls.nearFov = numberSetting( 'nearFov', controls.nearFov );
-	controls.widenFrom = numberSetting( 'nearFovFrom', controls.widenFrom );
 
 	setCameraMode( cameraSettings.mode );
 	const cameraF = gui.addFolder( 'Camera' );
@@ -53,21 +54,7 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	cameraF.add( controls, 'enableDamping' ).name( 'glide and ease' );
 	cameraF.add( controls, 'edgePan' ).name( 'pan at the edge' );
 	cameraF.add( freeControls, 'speed', 1, 160, 1 ).name( 'flight speed' ).listen();
-	// (in the widened island view the slider sets the far fov, which the view takes from `nearFovFrom` out)
-	cameraF.add( camera, 'fov', 15, 100, 1 ).name( 'field of view' ).listen().onChange( () => {
-
-		if ( controls.widenFov ) controls.farFov = camera.fov;
-		camera.updateProjectionMatrix();
-
-	} );
-	cameraF.add( fovWidening, 'on' ).name( 'widen fov up close' ).onChange( () => {
-
-		if ( ! fovWidening.on ) unwidenFov();
-		applyOrbitLimit();
-
-	} );
-	cameraF.add( controls, 'nearFov', 27, 60, 1 ).name( 'near fov' );
-	cameraF.add( controls, 'widenFrom', 22, 150, 1 ).name( 'widen from (m)' );
+	cameraF.add( camera, 'fov', 15, 100, 1 ).name( 'field of view' ).listen().onChange( () => camera.updateProjectionMatrix() );
 	cameraF.add( { reset: () => setCameraView( 'island' ) }, 'reset' ).name( 'return to island (R)' );
 	const environmentLook = { exposure: true };
 	page.environmentLook = environmentLook;
@@ -139,18 +126,6 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	groundF.add( soilUniforms.depth, 'value', 0.5, 1.75, 0.05 ).name( 'soil depth' ).onChange( invalidateSunShadow );
 	groundF.add( chunkView, 'borders' ).name( 'chunk borders' ).onChange( showChunkBorders );
 	groundF.add( ambientView, 'mode', [ 'off', 'sky', 'bounce', 'irradiance' ] ).name( 'ambient probes' ).onChange( ( mode: AmbientView ) => ambient.show( mode, scene ) );
-	// The island's growth (Growth.ts): Grow swaps in the next piece once it is generated and prepared.
-	const islandF = gui.addFolder( 'Island' );
-	islandF.add( growth.state, 'step' ).name( 'growth step' ).listen().disable();
-	islandF.add( growth.state, 'phase' ).name( 'next piece' ).listen().disable();
-	islandF.add( { grow: () => { void growth.grow(); } }, 'grow' ).name( 'Grow' );
-	// the progress toward the next piece: the shoal eases toward it, or (paused) is put on it at once
-	islandF.add( growth.rise.state, 'approach', 0, 1, 0.01 ).name( 'Approach' ).listen().onChange( ( value: number ) => {
-
-		if ( render.paused ) void growth.approachNow( value );
-		else growth.approach( value );
-
-	} );
 	const sunF = gui.addFolder( 'Sun' );
 	const cloudF = gui.addFolder( 'Sky & clouds' );
 	cloudF.add( sky.clouds.coverage, 'value', 0, 1, 0.01 ).name( 'cloud cover override' ).onFinishChange( ( value: number ) => { render.cloudOverride = value; void refreshEnvironment(); } );
@@ -222,6 +197,20 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	waterF.add( optics, 'turbidity', 0.1, 4, 0.01 ).onChange( setOptics );
 	waterF.add( W.roughness, 'value', 0.005, 0.2, 0.001 ).name( 'roughness' );
 	waterF.add( W.foamIntensity, 'value', 0, 2, 0.01 ).name( 'foam' );
+	// the breakers (Breakers.ts): the lip's sheet of water, the spray's rate of birth, and the surf's
+	// water (Water.ts SURF_WATER) as a factor of its sediment and bubbles
+	const breakers = render.breakers;
+	if ( breakers?.lips ) waterF.add( breakers.params.sheet, 'value', 0, 1, 0.01 ).name( 'breaker sheet' );
+	if ( breakers?.spray ) waterF.add( breakers.spray.params.spray, 'value', 0, 2, 0.01 ).name( 'breaker spray' );
+	const surf = { water: 1 };
+	const baseSedimentA = W.surfSediment.absorption.value.clone(), baseSedimentB = W.surfSediment.backscatter.value.clone(), baseBubbles = W.surfBubbles.value;
+	waterF.add( surf, 'water', 0, 4, 0.01 ).name( 'surf water' ).onChange( () => {
+
+		W.surfSediment.absorption.value.copy( baseSedimentA ).multiplyScalar( surf.water );
+		W.surfSediment.backscatter.value.copy( baseSedimentB ).multiplyScalar( surf.water );
+		W.surfBubbles.value = baseBubbles * surf.water;
+
+	} );
 	const waveF = gui.addFolder( 'Waves' );
 	const rebuild = () => fft.rebuildSpectrum();
 	waveF.add( fft.params, 'windSpeed', 1, 14, 0.1 ).onFinishChange( rebuild );

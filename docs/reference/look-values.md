@@ -41,6 +41,9 @@ page, beside the decision they belong to. What each value means for the look, an
 | --- | --- |
 | Chlorophyll in the sea water | about 0.5 mg a cubic metre |
 | Depth to which the stones and the seagrass's edges show through, everyday weather | some 5 to 7 m |
+| Bubbles in the surf behind the white water, at full aeration | 0.5 % of the water's volume, in bubbles of about 1 mm radius |
+| Fine sediment over the shallows where the surf is thickest, its backscattering in green | about 0.02 a metre, some seven times the clear sea's |
+| The breakers' lip sheet, spray rate and surf water (debug GUI, Water) | 1 each, the defaults |
 
 ## Albedo
 
@@ -48,8 +51,12 @@ Linear diffuse albedo of the island's main surfaces.
 
 | Surface | Value |
 | --- | --- |
-| The meadow's blades | about 0.08, the albedo of a sunlit leaf |
+| The meadow's blades | about 0.08, the albedo of a sunlit leaf: a green with red about 0.57 of green (0.52 at the root to 0.64 at the tip) and blue about an eighth |
 | The cliff's stone | about 0.1, darker than real limestone (0.2 to 0.35) on purpose |
 | The soil between the blades and under the groves | about 0.09, a yellow-brown earth, with grain from a scanned ground |
+| The beach's dry sand | about 0.48 in green, red 0.60 and blue 0.35: a pale cream coral sand, the sea floor's sand dry (`packages/island/materials/BeachSand.ts`). Wet sand down to about 0.71 to 0.73 times as light, glossy where the swash has just run off |
+| A grass bank's open earth | about 0.1, a moist topsoil (measured soils run from about 0.05 dark and wet to 0.4 light and dry), its root mat darker |
+| The sea floor's clean sand, under the water | about 0.45 in green, red 0.57 and blue 0.33: a coral reef's carbonate sand, measured under the water (`packages/island/world/SeabedTile.ts` FLOOR_ALBEDO); the beach's sand is the same sand |
+| The reef's rock | about 0.05 in green under its thick brown growth, red 0.08 and blue 0.025: brown algae, measured under the water; about 0.15 where it is grazed short, a third of the sand's (`packages/island/materials/SeabedLook.ts`) |
 | The bamboo's culms | about 0.08 averaged over a grove. A new culm: about 0.08, a warm olive, with red about three quarters of green and blue about a quarter. An old culm: as light, yellower and duller, with red about nine tenths of green. A dull light brown mottle as light as an old culm covers up to about a third of an old culm's base. Albedo varies 0.85 to 1.15 times from culm to culm |
 | The bamboo's leaves | about 0.12 averaged over the crowns, with red about 0.6 of green and blue about a quarter of green. Each plant lies on a band from a dull grey green at about 0.03, through a clear saturated green at about 0.12, to a pale yellow green at about 0.13; 12 % of the plants lie in the band's darker half |

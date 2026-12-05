@@ -87,8 +87,6 @@ export interface SceneFrameContent {
 	beforeClock?(): void;
 	/** the day clock's step for the raw delta (the raw delta by default) */
 	dayStep?( rawDt: number ): number;
-	/** before the day clock advances */
-	beforeDay?(): void;
 	/** the hour the sky shows, when something other than the day clock sets it */
 	hour?: () => number;
 	/** after the day clock: the camera, the GUI's mirrors */
@@ -484,7 +482,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		content.beforeClock?.();
 		frames.advanceClock( dt );
 		const clockDt = content.dayStep ? content.dayStep( rawDt ) : rawDt;
-		content.beforeDay?.();
 		frames.advanceDay( clockDt, content.hour ?? null );
 		content.afterDay?.( time, dt, rawDt );
 

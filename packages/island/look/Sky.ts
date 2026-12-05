@@ -183,9 +183,14 @@ const KEY_DECK_WHITE = 0.3;
 // against green, by 0.75 and 0.88 times at a sun of 3 degrees, 0.89 and 0.95 at 12 and 0.97 and
 // 0.99 at noon, and these keys take the first two back at their luminance (the golden hour's sky,
 // far bay and meadow had turned yellow by 10 - 16 degrees of hue, the morning's sea toward cyan).
-// The high key, whose sky hardly moved, keeps its own, its red at 0.264, set when the least-squares
-// tuning of the clear day's sky gains (CLEAR_SKY) ran: against the 0.235 it had, it takes the sky over a
-// sun at 50 degrees, seen away from it, about 7 degrees of hue toward violet (Oklab hue 241 to 248).
+// The high key, whose sky hardly moved, keeps its own. Its red is paired with the display's noon
+// white balance (look/Display.ts `whiteBalance`, its `high` key, red 0.73), which multiplies the
+// sky's red on screen: the key's red is 0.2145, its earlier 0.264 times 0.593 / 0.73, the ratio of
+// the white's red it was set under to the white's red now, so the displayed noon sky and the open
+// sea under it keep their hue and chroma (within 2 degrees and 0.005 of Oklab C, horizon and high
+// sky alike). The 0.264 was set when the least-squares tuning of the clear day's sky gains
+// (CLEAR_SKY) ran: against the 0.235 it had, it took the sky over a sun at 50 degrees, seen away
+// from it, about 7 degrees of hue toward violet (Oklab hue 241 to 248).
 // Under cloud the high key has a twin (`cloudyHigh`, taken by the weather's clouded share, Weather.ts
 // `cloudedShare`): a deck of cloud gives the sky and the haze no such blue, and the haze over the
 // land takes this light whole (VolumetricHaze.ts), so at the day's blue the crowns under a clouded sky
@@ -226,7 +231,7 @@ const SKY_LIGHT_LOW_SUN: readonly DayKey<Rgb>[] = [
 	{ at: 3, name: 'golden', values: { r: 0.36, g: 0.162, b: 0.1227 } },
 	{ at: 12, name: 'low', values: { r: 0.2409, g: 0.1857, b: 0.1979 } },
 ];
-const SKY_LIGHT_HIGH: DayKey<Rgb> = { at: 40, name: 'high', values: { r: 0.264, g: 0.232, b: 0.346 } };
+const SKY_LIGHT_HIGH: DayKey<Rgb> = { at: 40, name: 'high', values: { r: 0.2145, g: 0.232, b: 0.346 } };
 const SKY_LIGHT = {
 	day: [ { at: - 1, name: 'dusk', values: { r: 0.2263, g: 0.125, b: 0.0751 } }, ...SKY_LIGHT_LOW_SUN, SKY_LIGHT_HIGH ],
 	rising: [

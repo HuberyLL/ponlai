@@ -7,6 +7,7 @@ import { culmLoad } from '../world/Bamboo.ts';
 import { GROVES } from '../world/BambooGroves.ts';
 import { YUNPENG, YUNPENG_WIND, stalkLoad } from '../world/Yunpeng.ts';
 import type { WorldData } from '../world/types.ts';
+import { bankShares, surfaceHeights } from '../world/ChunkMerge.ts';
 import type { Bounds } from '../../render/data.ts';
 
 // `__PONLAI__.windProbe`: the numbers behind the wind view, from the shaders' own wind functions.
@@ -176,7 +177,7 @@ function kinds( ctx: WindProbeContext, o: Options ): Kind[] {
 		out.push( { name, inputs, root, body } );
 
 	};
-	const { crowns: all } = plantGrass( data.vegetation, data.rimGround );
+	const { crowns: all } = plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ), bankShares( data ) );
 	const keep = Math.min( 1, o.tufts / all.length );
 	const points = all.filter( () => random() < keep ).map( ( t ) => [ t.origin.x, t.origin.z, t.top, random() ] );
 	if ( o.kinds.includes( 'grass' ) ) {

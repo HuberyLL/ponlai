@@ -7,9 +7,8 @@ import type { Vec2 } from './types.ts';
 // What the game reads off the island's ground for its places (places.ts): how far each cell lies
 // inside the island top's edge, the shore band along that edge, and whether a patch of ground is
 // clear for something to stand on it. Everything derives from the grid (the world's own island and
-// obstacles), never from coordinates placed by hand, so a grown island gets the same rules on its
-// new ground. The edge and the shore are kept per island top (Grid.top, which a grown island
-// replaces while its grid stays: Grid.setIsland), so a grown game's shore is a fresh load's.
+// obstacles), never from coordinates placed by hand, so any island gets the same rules. The edge
+// and the shore are kept per island top (Grid.top).
 
 /** the shore: walkable ground within this distance (m) of the island top's edge (two cells) */
 export const SHORE_BAND = 1.0;

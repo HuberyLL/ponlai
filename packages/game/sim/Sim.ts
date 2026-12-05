@@ -3,7 +3,7 @@ import { act, perceive } from './agent.ts';
 import type { Agent, ToolResult } from './agent.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
-import { Grid, topOf } from './grid.ts';
+import { Grid } from './grid.ts';
 import { fallNeeds, setNeed, startNeeds } from './needs.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
@@ -12,7 +12,7 @@ import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
 import { random } from './rng.ts';
 import { ageOf, drawLifespan, paceOf } from './life.ts';
-import { GROWTH_STEPS, POPULATION_START, SAVE_VERSION, SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED, piecesFor } from './types.ts';
+import { SAVE_VERSION, SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
 import type { EntityId, IslandInput, SimState, Vec2, Villager } from './types.ts';
 import type { Body, Sex } from '../../island/land.ts';
 // the game's content: it registers its definitions, which the simulation reads (registry.ts)
@@ -31,7 +31,7 @@ import './content/index.ts';
 // app's own: nothing in the simulation depends on it.
 //
 // What happens is emitted as events (events.ts), at the tick it happens, by the rule that makes
-// it: here a landing, a death, a need falling critical, a blueprint placed and the island grown;
+// it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
 // Each tick: the needs fall, each body walks a step (at its age's pace) and its action advances
@@ -41,15 +41,6 @@ import './content/index.ts';
 // answers at once (the stand-in) acts within the tick, so a game with it is deterministic for a
 // seed; a slow one acts when it answers, through the same entrance (agent.ts `act`), which refuses
 // the answer of an islander who died meanwhile.
-//
-// The island grows with the population (docs/design/game-design.md, "How the island grows"): the
-// population is the islanders' count, and each step of GROWTH_STEPS (types.ts) is one piece. The
-// simulation only says when growth is due (`growthDue`) and how near the next step is
-// (`approach`); the session's host grows the island (../Session.ts; in the app world/Growth.ts)
-// and hands the new land back as `addPiece`, which opens its cells (every index stays valid:
-// grid.ts), finds each walk under way again on the new ground and counts the piece
-// (SimState.pieces: the land step the game stands on, so a save loads its world at it). The piece
-// to come is known ahead: its cells are `comingLand` from the moment the app has it, for planning.
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
@@ -85,9 +76,6 @@ export class Sim {
 	private readonly thoughts = new Map<EntityId, Promise<ToolResult[]>>();
 	/** what happened since the session last took it, in order */
 	private events: SimEvent[] = [];
-	/** the cells the next piece opens (1 per ground cell, on the grid's indices), once the app has
-	 * the piece; null until then and after it arrived. Derived from the world, not saved. */
-	comingLand: Uint8Array | null = null;
 
 	constructor( state: SimState, input: IslandInput ) {
 
@@ -97,54 +85,12 @@ export class Sim {
 
 	}
 
-	// ------------------------------------------------------------------ the island's growth
+	// ------------------------------------------------------------------ the islanders
 
-	/** the islanders' count, which the island's growth follows */
+	/** the islanders' count */
 	population(): number {
 
 		return this.state.villagers.length;
-
-	}
-
-	/** Whether the population has reached a step the island has not grown for yet. */
-	growthDue(): boolean {
-
-		return piecesFor( this.population() ) > this.state.pieces;
-
-	}
-
-	/** How near the population is to the next step, 0..1 (1: due); 0 past the last step. */
-	approach(): number {
-
-		const k = this.state.pieces;
-		if ( k >= GROWTH_STEPS.length ) return 0;
-		const from = k > 0 ? GROWTH_STEPS[ k - 1 ] : POPULATION_START;
-		return Math.min( Math.max( ( this.population() - from ) / ( GROWTH_STEPS[ k ] - from ), 0 ), 1 );
-
-	}
-
-	/** The next piece is known (the app's pending land, Growth.ts): its cells become `comingLand`,
-	 * those on its top not on the island's now. */
-	setComing( input: IslandInput ): void {
-
-		const next = topOf( input ), now = this.grid.top;
-		const coming = new Uint8Array( next.length );
-		for ( let k = 0; k < next.length; k ++ ) coming[ k ] = next[ k ] & ~ now[ k ] & 1;
-		this.comingLand = coming;
-
-	}
-
-	/** The island grew by a piece (Growth.ts's swap): the ground of the new land (the grid only
-	 * opens cells: every index, path and place stays valid), the game's obstacles on it again, every
-	 * walk under way finds its way again, and the piece is counted. */
-	addPiece( input: IslandInput ): void {
-
-		this.grid.setIsland( input );
-		obstructPlaces( this );
-		findWaysAgain( this );
-		this.state.pieces ++;
-		this.comingLand = null;
-		this.emit( { kind: 'grew', tick: this.state.tick, pieces: this.state.pieces, population: this.population() } );
 
 	}
 
@@ -418,13 +364,12 @@ export class Sim {
 
 }
 
-/** A new game on an island grown by `pieces` (0: the starting island): its islanders standing
- * near the island's centre, facing it, a man, a woman and one of either, grown (`bodies` gives
- * others: the `bodies` URL option, Game.ts). */
-export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; pieces?: number; bodies?: readonly Body[] } = {} ): Sim {
+/** A new game on an island: its islanders standing near the island's centre, facing it, a man, a
+ * woman and one of either, grown (`bodies` gives others: the `bodies` URL option, Game.ts). */
+export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[] } = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
-	const sim = new Sim( { version: SAVE_VERSION, seed, tick: 0, startHour: options.startHour ?? 8, rng: seed, villagers: [], dead: [], buildings: [], placed: {}, pieces: options.pieces ?? 0 }, input );
+	const sim = new Sim( { version: SAVE_VERSION, seed, tick: 0, startHour: options.startHour ?? 8, rng: seed, villagers: [], dead: [], buildings: [], placed: {} }, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
 	for ( const body of bodies ) sim.addIslander( body );
 	return sim;

@@ -18,11 +18,11 @@
 // representation for irradiance environment maps", SIGGRAPH 2001).
 //
 // - The lattice: SPACING (2 m) apart on all three axes, columns at ( ( I + 0.5 ) 2, ( K + 0.5 ) 2 ),
-//   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the plateau
-//   (ISLAND_TOP + the default groves' height + two cells: 13 levels, up to 22 m). The tallest culm
-//   a site can take, 1.33 GROVES.height (BambooGroves.ts `size`), tops out on the plateau's peak at
-//   about 21.6 m, 0.4 m under the top level: this holds at the default height only; with
-//   `bamboo=,height` above about 14 m the tallest culms pass the top level.
+//   LEVELS levels from Y0 (2 m under the sea's mean level) to the bamboo's crowns over the land's
+//   highest top (ISLAND_PEAK + the default groves' height + two cells: 13 levels, up to 22 m).
+//   The tallest culm a site can take, 1.33 GROVES.height (BambooGroves.ts `size`), tops out on the
+//   highest top at about 21.6 m, 0.4 m under the top level: this holds at the default height only;
+//   with `bamboo=,height` above about 13.3 m the tallest culms pass the top level.
 //   A chunk owns the 8 x 8 columns its square holds. Only the chunks with land within PROBE_NEAR of
 //   their square bake theirs (Chunks.ts); everywhere else the probe is the open sea's
 //   (`openSeaProbe`), which depends on the level alone.
@@ -64,10 +64,9 @@
 //   Primary reach plus a hit's reach (30 m) stays inside the chunk's 32 m window, so everything is
 //   a function of the window. The floor's height depends on the coast up to LAND_REACH (24 m) from
 //   it, so the rays read it only within 9 m of a probe (the reaches under the water; a ray above
-//   the water ends at its surface): every read of the land lies within 34 m of the chunk, the
-//   dirty rule's bound (tools/island/verify-world-chunks.mjs D4, D5: with the floor read to 20 m, land
-//   placed 35 m out changed coastal chunks). The march starts from a fixed CEILING, so where its
-//   samples fall is the same whatever the groves round the chunk.
+//   the water ends at its surface): every read of the land lies within 34 m of the chunk. The
+//   march starts from a fixed CEILING, so where its samples fall is the same whatever the groves
+//   round the chunk.
 // - The groves are a participating medium over the land (Beer-Lambert), on a world-anchored 1 m grid:
 //   from the ground to the culms' mean height, culms as vertical cylinders (their density and
 //   diameter from GROVES and `groveAt` at the cell: extinction n D sin theta), and from where the
@@ -89,8 +88,8 @@
 //   through, no attenuation).
 
 import { CULM, LEAF_MEAN, MOTTLE } from './BambooColours.ts';
-import { GROVES, culmAt, groveAt } from './BambooGroves.ts';
-import { islandSurfaceHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_TOP, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { GROVES, culmAt, groveAt, plantsOn } from './BambooGroves.ts';
+import { landHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, smoothstep, bodyReflectance, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
 import type { SolidBounds } from './SkyOcclusion.ts';
@@ -102,9 +101,9 @@ import type { SDF } from './types.ts';
 export const SPACING = 2;
 /** The lowest level (m): 2 m under the sea's mean level. */
 export const Y0 = - 2;
-/** The levels, up to the bamboo's crowns over the plateau and two cells more. Fixed when the
+/** The levels, up to the bamboo's crowns over the land's highest top and two cells more. Fixed when the
  * module loads, from the default groves (the workers plant those: docs/reference/url-options.md, `bamboo=`). */
-export const LEVELS = Math.ceil( ( ISLAND_TOP + GROVES.height + 2 * SPACING - Y0 ) / SPACING ) + 1;
+export const LEVELS = Math.ceil( ( ISLAND_PEAK + GROVES.height + 2 * SPACING - Y0 ) / SPACING ) + 1;
 /** The columns along a chunk's side. */
 export const COLUMNS = SEABED_TILE / SPACING;
 /** A chunk bakes probes when land lies within this of its square (m). */
@@ -114,16 +113,15 @@ export const PROBE_NEAR = 8;
 
 // the meadow seen from above: the blades' mean albedo (Meadow.ts LAWN x LAWN_GAIN), their own,
 // whose blue is about a ninth of their green (Grass.ts BLADE_COLOUR)
-const LAWN_TOP = [ 0.0700 * 0.926, 0.0978 * 0.926, 0.0109 * 0.926 ];
+const LAWN_TOP = [ 0.0560 * 0.926, 0.0978 * 0.926, 0.0109 * 0.926 ];
 // a grove's floor: the island's soil as TerrainMaterial.ts shows it (the meadow scan's mean,
 // GROUND_OCHRE's balance and GROUND_SCANS.meadow's gain)
 const GROVE_FLOOR = [ 0.118, 0.094, 0.013 ];
 // the cliff's stone: TerrainMaterial.ts's rock at its mean tint, above the water times the
 // rock's gain (materials/Meadow.ts `groundGains`)
 const ROCK = [ ( 0.124 + 0.188 ) / 2, ( 0.13 + 0.19 ) / 2, ( 0.126 + 0.176 ) / 2 ], ROCK_GAIN = 1.6;
-// the floor: pale sand, the cliff foot's rubble, at the floor's gain (SeabedTile.ts FLOOR_ALBEDO),
-// the sand its `sandGain` on top
-const SAND = FLOOR_ALBEDO.sand.map( c => c * FLOOR_ALBEDO.gain * FLOOR_ALBEDO.sandGain ), RUBBLE = FLOOR_ALBEDO.rubble.map( c => c * FLOOR_ALBEDO.gain );
+// the floor: pale sand, its own mean (SeabedTile.ts FLOOR_ALBEDO)
+const SAND = FLOOR_ALBEDO.sand;
 // the water's body seen from under its surface: the deep water's irradiance reflectance just under
 // it, R( 0- ) = 0.33 bb / ( a + bb ), of the sea's own water (ocean/SeaOptics.ts; GroundBounce.ts takes
 // the same through the surface)
@@ -292,13 +290,14 @@ class Tracer {
 		const mn = this.mn = Math.ceil( ( box.x1 - box.x0 + 2 * mpad ) / MEDIUM_CELL ) + 1;
 		this.ground = new Float32Array( mn * mn ); this.mediumTop = new Float32Array( mn * mn ).fill( - Infinity );
 		this.crown = new Float32Array( mn * mn ); this.culms = new Float32Array( mn * mn ); this.leaves = new Float32Array( mn * mn );
-		const P = GROVES, outside = ( x: number, z: number ) => scene.fp.dist( x, z ) > - P.inset;
+		// (none on a land without its plants: BambooGroves.ts `setPlants`)
+		const P = GROVES, outside = ( x: number, z: number ) => ! plantsOn() || scene.fp.dist( x, z ) > - P.inset;
 		const crowns = this.plantCrowns( outside );
 		for ( let k = 0; k < mn; k ++ ) for ( let i = 0; i < mn; i ++ ) {
 
 			const x = ( this.mi0 + i + 0.5 ) * MEDIUM_CELL, z = ( this.mk0 + k + 0.5 ) * MEDIUM_CELL, c = k * mn + i;
 			if ( outside( x, z ) ) continue;
-			const d = groveAt( x, z ), g = islandSurfaceHeight( x, z ), crowned = Math.min( crowns[ c ], 1 );
+			const d = groveAt( x, z ), g = landHeight( scene.fp, x, z ), crowned = Math.min( crowns[ c ], 1 );
 			// a culm's mean height and diameter at this density (BambooGroves.ts culmAt: the heights'
 			// cut normal keeps their mean at 0.95 GROVES.height, the girth's lognormal its height
 			// over diameter near GROVES.slender), and the crowns' mean height at theirs
@@ -360,7 +359,7 @@ class Tracer {
 		const side = solidSide( fp, x, z );
 		if ( y > ISLAND_BOTTOM - 0.3 && y < ISLAND_PEAK + 0.6 ) {
 
-			if ( side < 0 ? y > ISLAND_BOTTOM && y < islandSurfaceHeight( x, z ) : side === 0 && sdf( x, y, z ) < 0 ) return ISLAND;
+			if ( side < 0 ? y > ISLAND_BOTTOM && y < landHeight( fp, x, z ) : side === 0 && sdf( x, y, z ) < 0 ) return ISLAND;
 
 		}
 		if ( y < this.stoneTop ) for ( const s of stones ) {
@@ -385,7 +384,7 @@ class Tracer {
 		if ( this.side[ column ] === 2 ) {
 
 			this.side[ column ] = solidSide( fp, x, z );
-			this.top[ column ] = islandSurfaceHeight( x, z );
+			this.top[ column ] = landHeight( fp, x, z );
 			this.floorAt[ column ] = floor( x, z );
 
 		}
@@ -563,7 +562,7 @@ class Tracer {
 		const visibility = seen / SECONDARY;
 		// its albedo
 		const albedo = this.albedo, kind = this.kind[ v ], { fp } = this.scene;
-		if ( kind === ISLAND && y > islandSurfaceHeight( x, z ) - 0.75 ) {
+		if ( kind === ISLAND && y > landHeight( fp, x, z ) - 0.75 ) {
 
 			// the plateau's ground: the meadow or a grove's floor, the cliff's stone over its last
 			// metre and a half (BounceGround.ts)
@@ -578,8 +577,7 @@ class Tracer {
 
 		} else if ( kind === FLOOR ) {
 
-			const rubble = smoothstep( 6.5, 0.5, fp.dist( x, z ) ) * 0.5;
-			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = SAND[ c ] + ( RUBBLE[ c ] - SAND[ c ] ) * rubble;
+			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = SAND[ c ];
 
 		} else rock( y, albedo );
 		const n = this.hitCount ++;
@@ -689,11 +687,11 @@ export function openSeaProbe( level: number ): Float32Array {
 // ------------------------------------------------------------------ the merge
 
 /** The chunks' probes merged into one lattice over the box of the chunks that baked them
- * (ChunkMerge.ts, in its steps: a yield per chunk of the box). Each chunk's rows are copied into
+ * (ChunkMerge.ts). Each chunk's rows are copied into
  * its square, a square without probes (no chunk there, or one without land near) takes the open
  * sea's, and the open sea's probe per level follows the lattice. A function of the chunks' set,
  * whatever order they come in. */
-export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient: Float32Array }[] ): Generator<void, AmbientLattice> {
+export function mergeProbes( chunks: readonly { ci: number; cj: number; ambient: Float32Array }[] ): AmbientLattice {
 
 	const baked = chunks.filter( ( c ) => c.ambient.length > 0 );
 	const sea = Array.from( { length: LEVELS }, ( _, j ) => openSeaProbe( j ) );
@@ -704,7 +702,6 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
 	const probes = new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE );
 	sea.forEach( ( probe, j ) => probes.set( probe, ( nx * ny * nz + j ) * PROBE_STRIDE ) );
 	const byKey = new Map( baked.map( ( c ) => [ ( c.cj - cj0 ) * wide + c.ci - ci0, c.ambient ] ) );
-	yield;
 	const row = COLUMNS * PROBE_STRIDE;
 	for ( let cz = 0; cz < deep; cz ++ ) for ( let cx = 0; cx < wide; cx ++ ) {
 
@@ -716,10 +713,9 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
 			else for ( let i = 0; i < COLUMNS; i ++ ) probes.set( sea[ j ], o + i * PROBE_STRIDE );
 
 		}
-		yield;
 
 	}
-	yield* fillInvalid( probes, nx, ny, nz );
+	fillInvalid( probes, nx, ny, nz );
 	// the probe ( 0, 0, 0 )'s column is the box's first chunk's first (none: an empty box at 0)
 	const side = COLUMNS * SPACING;
 	return {
@@ -733,13 +729,13 @@ export function* mergeProbes( chunks: readonly { ci: number; cj: number; ambient
  * lookup reads the probes of its cell, which a relocation leaves at most a cell into the solid. */
 export const FILL_PASSES = 3;
 
-// The invalid probes' fill (a yield per slice of the box): FILL_PASSES passes of a dilation, in
+// The invalid probes' fill: FILL_PASSES passes of a dilation, in
 // which an invalid probe not yet filled takes the mean of its six neighbours that are valid or were
 // filled in an earlier pass (summed in a fixed order, in doubles), so a pass never reads its own
 // writes and the result is a function of the lattice alone. Valid probes are left as they are; a
 // filled one keeps `valid` 0 and no offset, so the debug view still shows where the bake found a
 // solid, and one deeper than the passes reach stays zero.
-function* fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): Generator<void> {
+function fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): void {
 
 	const VALID = 255, COEFFICIENTS = PROBE_STRIDE - 4;
 	const pass = new Uint8Array( nx * ny * nz );
@@ -771,7 +767,6 @@ function* fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number 
 				pass[ p ] = t;
 
 			}
-			yield;
 
 		}
 

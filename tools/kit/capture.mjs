@@ -156,7 +156,7 @@ const PAGE = PROJECT.page;
 const sampleCount = Number( opt( 'samples', 1 ) );
 const waitFor = opt( 'wait-for', '' );
 const timeout = Number( opt( 'timeout', 60000 ) );
-// a load's wait for its world, without the slot (generous: a cold grown island under load)
+// a load's wait for its world, without the slot (generous: a cold large island under load)
 const worldTimeout = timeout * 5;
 const frameCount = Math.max( 1, Number( opt( 'frames', 1 ) ) );
 const frameEvery = Math.max( 1, Number( opt( 'every', 1 ) ) );
@@ -218,7 +218,7 @@ async function openPage( viewport ) {
  * start with no device, no render, no compile; the caller then takes the slot and opens the gate,
  * and the page sets up the sky, textures and pipelines, renders and is captured under it. The world's
  * marker is `window.__PONLAI_WORLD__.ready` (packages/island/world/WorldStart.ts, debug pages). The
- * tool used to take the slot before the load, so on a grown island a load held a shared slot through
+ * tool used to take the slot before the load, so on a large island a load held a shared slot through
  * its CPU world generation (7-35 s cold) with the GPU nearly idle. The production bundle starts the
  * world after the quality choice (a top-level await, which once requested the adapter), and the
  * gate stays on the device. The cost: the GPU set-up no longer overlaps the world's generation, so

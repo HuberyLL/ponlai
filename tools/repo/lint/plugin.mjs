@@ -29,7 +29,7 @@
 //
 // An exception is a comment on the line above the one it excepts, naming the rule and a reason a
 // reader can check:
-//   // eslint-disable-next-line ponlai/scene-clock -- the time budget of one slice of the growth's work
+//   // eslint-disable-next-line ponlai/scene-clock -- the build's timings, a readout
 //   const start = performance.now();
 // A file at its line limit (tools/repo/verify-file-size.mjs) takes the same comment at the end of
 // the line, as `// eslint-disable-line ponlai/<rule> -- <reason>`, so the exception adds no line. A
@@ -211,7 +211,7 @@ const sceneClock = selectorRule(
 		'NewExpression[callee.name="Date"][arguments.length=0]',
 		'CallExpression[callee.type="Identifier"][callee.name="Date"]',
 	],
-	'The wall clock (performance.now, Date.now, new Date()) in code that changes the scene: the simulation, the world\'s generation and growth, the weather and every per-frame update are functions of the scene clock, so a paused page, a stepped clip and a fresh load are deterministic. Read the scene clock\'s time or its step (the `time` and `dt` the frame stages hand on) instead. A reading that only measures how long something took, budgets a slice of work or times out a wait, and so changes when work lands but never what it produces, takes `// eslint-disable-next-line ponlai/scene-clock -- <what it measures>`. Read ARCHITECTURE.md, rule 17 (time) and rule 4.',
+	'The wall clock (performance.now, Date.now, new Date()) in code that changes the scene: the simulation, the world\'s generation, the weather and every per-frame update are functions of the scene clock, so a paused page, a stepped clip and a fresh load are deterministic. Read the scene clock\'s time or its step (the `time` and `dt` the frame stages hand on) instead. A reading that only measures how long something took, budgets a slice of work or times out a wait, and so changes when work lands but never what it produces, takes `// eslint-disable-next-line ponlai/scene-clock -- <what it measures>`. Read ARCHITECTURE.md, rule 17 (time) and rule 4.',
 );
 
 // ---- vegetation-tag

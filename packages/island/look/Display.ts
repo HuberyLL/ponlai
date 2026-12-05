@@ -12,7 +12,7 @@ import type { BloomKey, DesaturationKey, DisplayLook, Rgb } from '../../render/s
 // post/PipelineDisplay.ts).
 
 const DESATURATION_DAY: DayKey<DesaturationKey>[] = [ { at: 4, name: 'golden', values: { amount: - 0.163, cool: 0 } }, { at: 9, name: 'day', values: { amount: 0.0122, cool: 0 } } ];
-const WHITE_FROM_DAY: DayKey<Rgb>[] = [ { at: 9, name: 'day', values: { r: 0.5, g: 1, b: 1.36 } }, { at: 40, name: 'high', values: { r: 0.593, g: 1, b: 1.248 } } ];
+const WHITE_FROM_DAY: DayKey<Rgb>[] = [ { at: 9, name: 'day', values: { r: 0.5, g: 1, b: 1.36 } }, { at: 40, name: 'high', values: { r: 0.73, g: 1, b: 1.248 } } ];
 
 // the levels' weights from the finest to the widest, scaled so their sum is `strength`
 const weights = ( strength: number, w: number[] ) => {
@@ -121,10 +121,13 @@ export const DISPLAY: DisplayLook = {
 	// clouded sky and at night (DayKeys.ts), set with the light. A clear day pushes the display past
 	// neutral toward cool, the sun's warmth on the lit ground held back: furthest at a sun of 9 degrees
 	// (red half of green, blue 1.36), which keeps the low sun's rock and meadow, and less by 40 degrees
-	// (red 0.59, blue 1.25, the `high` key), where the stronger cast would turn sunlit rock blue. The
-	// high key moves with the sky's (look/SkyLook.ts `skyLight`), which takes the inverse, so the sky holds its
-	// colour. The golden hour warms a little further (red 1.05, blue 0.9); the clouded skies take a cool
-	// white too (red 0.78, blue 1.16), their grey light kept from reading warm. Overcast takes a cooler
+	// (red 0.73, blue 1.25, the `high` key), where the stronger cast would turn sunlit rock blue. The
+	// high key's red is the white's alone and does not stand in for a yellow meadow: the blades'
+	// albedo is green on its own (red about 0.57 of green, as a real sunlit grass's: Grass.ts
+	// BLADE_COLOUR). The sky's light pairs its high key's red with this one (look/Sky.ts
+	// SKY_LIGHT_HIGH), so the sky on screen holds its colour when this red moves. The golden
+	// hour warms a little further (red 1.05, blue 0.9); the clouded skies take a cool white too (red
+	// 0.78, blue 1.16), their grey light kept from reading warm. Overcast takes a cooler
 	// white of its own (red 0.49, blue 1.14, `whiteOvercast`): under the clouded key its slightly warm
 	// grey deck read as a neutral grey and the meadow under it as yellow-green (hue 120); its own key
 	// brings the deck to a blue-green grey (OKLab a -0.022, b -0.008) and the meadow to green (hue
@@ -165,11 +168,10 @@ export const DISPLAY: DisplayLook = {
 	//   none now) times 1.15 over that, which the cooler white balance and the softer curve had cut by
 	//   about a fifth; it also turns red-orange 4 degrees toward red.
 	// - The sky's blue times 1.2: the noon sky read pale and grey over the brighter curve.
-	// - The green times 0.95 and turned 3.5 degrees toward yellow: the cool noon white balance
-	//   (`whiteBalance`) already takes the sunlit meadow from yellow-green to
-	//   green, and a turn toward blue-green over it took the lit blades past it (on screen, in linear
-	//   light, their mean red to green about 0.53 to 0.60 at 4 degrees toward blue-green, 0.61 to 0.66
-	//   at this turn, from 0.74 to 0.81 under a neutral white), and a touch less loud than the sky over
+	// - The green times 0.95 and turned 3.5 degrees toward yellow: the sunlit meadow is already green
+	//   under the noon white balance (`whiteBalance`), and a turn toward blue-green over it took the lit blades past it (on screen, in linear
+	//   light, their mean red to green about 0.52 to 0.59 at 4 degrees toward blue-green, 0.60 to 0.65
+	//   at this turn, from 0.59 to 0.65 under a neutral white), and a touch less loud than the sky over
 	//   it.
 	// - The sea's blue-green times 1.05 and turned 7 degrees toward blue; purple turned 6 degrees
 	//   toward red.

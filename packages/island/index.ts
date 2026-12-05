@@ -6,7 +6,7 @@
 // It holds re-exports only; no module it loads awaits or reads a browser global at load
 // (tools/repo/verify-entry-points.mjs). The wind probe (debug/WindProbe.ts), which the app loads on
 // demand, is a lazy entry point (tools/repo/layers.json).
-export { awaitWorld, bakeIslandGround, createCharacterShadow, createGrowth, createIslandCamera, createIslandFrame, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories } from './IslandStages.ts';
+export { awaitWorld, bakeIslandGround, createCharacterShadow, createIslandCamera, createIslandFrame, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';
 export type { IslandFraming, IslandParts } from './IslandStages.ts';
 export { isCameraInputTarget } from './camera/FreeCameraControls.ts';
 export { CAMERA_KEYS, CLICK_SLOP, IslandCameraControls, type CameraAction } from './camera/IslandCameraControls.ts';
@@ -22,7 +22,7 @@ export { MEADOW_EXTENT, groundGains, setGroundGain } from './materials/Meadow.ts
 export { setSoilStrength, soilUniforms } from './materials/Soil.ts';
 export { FallingLeaves, leavesPass } from './world/FallingLeaves.ts';
 export { swardField } from './world/SwardField.ts';
-export { ISLAND_SEA } from './world/World.ts';
-export { startWorld } from './world/WorldStart.ts';
+export { namedWorld, startWorld } from './world/WorldStart.ts';
+export { surfaceHeights } from './world/ChunkMerge.ts';
 export { TRAMPLE } from './world/Trample.ts';
 export type { TrampleWalker } from './world/Trample.ts';

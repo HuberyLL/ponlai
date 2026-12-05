@@ -6,18 +6,13 @@
 // the island a mesh per land chunk, every other kind merged).
 //
 // - The pool: min( 6, max( 1, hardwareConcurrency - 2 ) ) workers, leaving the main thread and the
-//   compositor a core each (the single world worker's split also used up to six); a grown island's
-//   next version (Growth.ts) runs on two, in the background.
-// - Versions (`generateVersion`): a land step's chunks, unmerged. A version grown from another
-//   (`from`) takes over every chunk whose window holds the same growth steps (its cache key's
-//   changing part: Chunks.ts dirtyChunks), so only the rebuild set is read from the cache or built.
-//   `loadWorld` is a version merged at once (the page load).
-// - Order of work: the land first (one job: the grown land, the chunks it has, each chunk's cache
-//   key, the far floor), then every chunk, nearest the camera's pivot first. A chunk job looks the
+//   compositor a core each (the single world worker's split also used up to six).
+// - Order of work: the land first (one job: the land, the chunks it has, the far floor), then
+//   every chunk, nearest the camera's pivot first. A chunk job looks the
 //   chunk up in the cache; the first one that misses asks for the land field (a few tenths of a
-//   second, once per land version), which the main thread hands to every worker, and the chunks that
-//   missed run again and are built. A land that missed the cache (a new land version: some chunk
-//   will miss too) asks for the field at once, before any chunk's lookup has come back. A reload
+//   second, once per land), which the main thread hands to every worker, and the chunks that
+//   missed run again and are built. A land that missed the cache (a new land: some chunk will miss
+//   too) asks for the field at once, before any chunk's lookup has come back. A reload
 //   that finds the land and every chunk never builds the field. A lookup of a key the cache did not
 //   hold when the worker opened it misses without asking IndexedDB (WorldCache.ts), so a chunk run
 //   again after the field never waits for the other workers' writes, and a cold load costs what
@@ -25,23 +20,22 @@
 //   (The worker that builds the field keeps it and sends a copy for every other worker, which the
 //   main thread passes on without copying: rather than each job sent its window, as a window is 4 MB and
 //   a load would copy several times the field's bytes, and rather than the main thread cloning it, about
-//   10 MB on the main thread, in a frame of a page that grows.)
+//   10 MB on the main thread.)
 // - The merge runs once every chunk has arrived, in rows ( cj, then ci ), so the world is the same
 //   whatever order the workers finish in, and the same as the node tools' serial path
 //   (tools/island/world-node.mjs).
 // - Cache keys: a format version, the generator's hash (tools/repo/vite-world-generator.mjs: every
-//   source the worker imports), the options, the browser, the chunk and the growth steps whose
-//   pieces hold cells the chunk reads (chunkWorker.ts, by Chunks.ts `windowCells`), so a land
-//   grown by a piece finds every chunk the dirty rule keeps. `worldCache=off` (main.ts) builds
-//   every chunk and stores none.
+//   source the worker imports), the options (the seed and the size among them), the browser and the
+//   chunk.
+//   `worldCache=off` (WorldStart.ts) builds every chunk and stores none.
 // - Eviction: once every chunk has arrived, one worker gets a `keep` job with this load's keys (the
-//   land's first), and the cache keeps only the records of this land version and the one loaded
-//   before it (WorldCache.ts). A game's growth thus holds two versions on disk, not every one.
+//   land's first), and the cache keeps only the records of this land and the one loaded before it
+//   (WorldCache.ts), so new games on other seeds do not pile lands up on disk.
 
 import { WORLD_GENERATOR_HASH } from 'virtual:world-generator';
 import { mergeChunks, type LandData } from './ChunkMerge.ts';
 import { landCentroid } from './WorldShapes.ts';
-import { LandLattice } from './IslandGrowth.ts';
+import { LandLattice } from './LandLattice.ts';
 import type { ChunkData } from './Chunks.ts';
 import { cacheBrowser } from './WorldCache.ts';
 import type { ChunkJob, ChunkReply, CacheResult } from './chunkWorker.ts';
@@ -49,14 +43,15 @@ import type { WorldData, WorldOptions } from './types.ts';
 import { CANOPY_SHADE } from '../../render/index.ts';
 
 // bumped whenever what a record holds changes without the generator's sources changing
-const CACHE_FORMAT = 6;
+const CACHE_FORMAT = 7;
 // the chunk's side (m): Chunks.ts S
 const CHUNK = 16;
 
 export interface LoadedWorld {
 	data: WorldData;
-	// the version it was merged from (Growth.ts keeps it, to grow from)
-	version: VersionChunks;
+	// the land and its chunks before the merge, in rows ( cj, then ci ), as the land lists them
+	land: LandData;
+	tiles: ChunkData[];
 	// 'hit': the land and every chunk from the cache; 'partial': some of them; 'miss': none (all
 	// generated and stored); 'error': generated, the cache is unavailable; 'off': without the cache
 	cache: 'hit' | 'partial' | 'miss' | 'error' | 'off';
@@ -67,19 +62,6 @@ export interface LoadedWorld {
 	ms: number;
 }
 
-/** A land version's chunks, before the merge. */
-export interface VersionChunks {
-	step: number;
-	land: LandData;
-	// in rows ( cj, then ci ), as the land lists them
-	chunks: ChunkData[];
-	// per chunk ( `ci,cj` ), the growth steps whose pieces its window reads (its cache key's part
-	// that changes as the land grows): a chunk of another version with the same steps is the same
-	steps: Map<string, string>;
-	// chunks taken from the version grown from, unbuilt
-	reused: number;
-}
-
 export interface LoadOptions {
 	cache?: boolean;
 	// the point the camera turns round on this land (by default its centroid): the chunks nearest
@@ -87,41 +69,26 @@ export interface LoadOptions {
 	pivot?: ( land: LandLattice ) => { x: number; z: number };
 	// called as chunks arrive
 	progress?: ( done: number, total: number ) => void;
+	// called with the land once it is made, and with each chunk as it arrives, before `progress`
+	// (the loading screen's map: WorldMap.ts)
+	land?: ( land: LandData ) => void;
+	chunk?: ( chunk: ChunkData ) => void;
 	// workers (default: min( 6, max( 1, hardwareConcurrency - 2 ) ))
 	threads?: number;
-	// the version this one grows from: its chunks whose steps are the same are taken as they are
-	from?: VersionChunks;
-	// given the main thread's time (ms) handling each of the workers' replies
-	clock?: ( ms: number ) => void;
 }
 
 interface Slot { worker: Worker; job: ChunkJob[ 'kind' ] | null }
-interface Pending { ci: number; cj: number; steps: number[]; distance: number }
-
-interface Generated { version: VersionChunks; cache: LoadedWorld[ 'cache' ]; hits: number; ms: number; marks: Record<string, number>; built: number; buildMs: number }
+interface Pending { ci: number; cj: number; distance: number }
 
 /** The world of `options`' land, from its chunks. */
-export function loadWorld( options: WorldOptions = {}, load: LoadOptions = {} ): Promise<LoadedWorld> {
-
-	return generateVersion( options, load ).then( ( g ) => {
-
-		const data = mergeChunks( g.version.land, g.version.chunks );
-		data.timings = { ...g.marks, build: Math.round( g.buildMs ), built: g.built, hits: g.hits, merge: data.timings.merge, total: Math.round( g.ms + data.timings.merge ) };
-		return { data, version: g.version, cache: g.cache, hits: g.hits, chunks: g.version.chunks.length, ms: g.ms + data.timings.merge };
-
-	} );
-
-}
-
-/** The chunks of `options`' land, generated (or read from the cache, or taken from `from`). */
-export function generateVersion( options: WorldOptions = {}, { cache = true, pivot, progress, threads: wanted, from, clock }: LoadOptions = {} ): Promise<Generated> {
+export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, progress, land: onLand, chunk: onChunk, threads: wanted }: LoadOptions = {} ): Promise<LoadedWorld> {
 
 	// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 	const t0 = performance.now();
-	const { worldSeed = 1, step = 0, contactOcclusion = true, canopyShadow = CANOPY_SHADE } = options;
+	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true } = options;
 	const generator = cache ? WORLD_GENERATOR_HASH : null;
 	const key = ( ...parts: unknown[] ) => generator === null ? null
-		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, contactOcclusion, canopyShadow }, cacheBrowser(), ...parts ] );
+		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, worldSize, contactOcclusion, canopyShadow, plants }, cacheBrowser(), ...parts ] );
 	const threads = wanted ?? Math.min( 6, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
 
 	return new Promise( ( resolve, reject ) => {
@@ -133,8 +100,7 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 		// before the field came
 		const chunks = new Map<string, Pending>(), queue: Pending[] = [], needs: Pending[] = [];
 		const done = new Map<string, ChunkData>();
-		const steps = new Map<string, string>();
-		let hits = 0, built = 0, buildMs = 0, reused = 0;
+		let hits = 0, built = 0, buildMs = 0;
 		const marks: Record<string, number> = {};
 		// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 		const mark = ( name: string ) => { marks[ name ] = Math.round( performance.now() - t0 ); };
@@ -159,18 +125,17 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 			for ( const slot of pool ) {
 
 				if ( slot.job || ! land ) continue;
-				// without the cache every chunk needs the field, and a land that missed it is new (a
-				// land whose chunks are all taken from the version grown from needs none)
+				// without the cache every chunk needs the field, and a land that missed it is new
 				if ( ! fieldAsked && ( needs.length > 0 || ( landCache !== 'hit' && queue.length > 0 ) ) ) {
 
 					fieldAsked = true;
-					send( slot, { kind: 'field', land: land.land.slice(), copies: pool.length - 1 } );
+					send( slot, { kind: 'field', land: land.land.slice(), grids: land.grids, copies: pool.length - 1 } );
 					continue;
 
 				}
 				const next = field ? needs.shift() ?? queue.shift() : generator !== null ? queue.shift() : undefined;
 				if ( ! next ) continue;
-				send( slot, { kind: 'chunk', ci: next.ci, cj: next.cj, version: step, key: key( next.ci, next.cj, next.steps ), contactOcclusion, canopyShadow } );
+				send( slot, { kind: 'chunk', ci: next.ci, cj: next.cj, key: key( next.ci, next.cj ), contactOcclusion, canopyShadow, plants } );
 
 			}
 
@@ -178,11 +143,11 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 		const finish = () => {
 
 			mark( 'chunks' );
-			// the cache keeps this version's records and the last version's, and deletes the rest;
+			// the cache keeps this land's records and the last land's, and deletes the rest;
 			// sent before `close`, which waits for it
 			if ( generator !== null ) {
 
-				const keys = [ key( 'land', step )!, ...[ ...chunks.values() ].map( ( c ) => key( c.ci, c.cj, c.steps )! ) ];
+				const keys = [ key( 'land' )!, ...[ ...chunks.values() ].map( ( c ) => key( c.ci, c.cj )! ) ];
 				pool[ 0 ].worker.postMessage( { kind: 'keep', keys } satisfies ChunkJob );
 
 			}
@@ -192,12 +157,15 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 			// in the land's order: rows ( cj, then ci )
 			const ordered: ChunkData[] = [];
 			for ( let k = 0; k < land!.chunks.length; k += 2 ) ordered.push( done.get( `${ land!.chunks[ k ] },${ land!.chunks[ k + 1 ] }` )! );
-			const records = done.size - reused + 1, read = hits + ( landCache === 'hit' ? 1 : 0 );
+			const records = done.size + 1, read = hits + ( landCache === 'hit' ? 1 : 0 );
+			const data = mergeChunks( land!, ordered );
+			// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
+			const ms = performance.now() - t0;
+			data.timings = { ...marks, build: Math.round( buildMs ), built, hits: read, merge: data.timings.merge, total: Math.round( ms ) };
 			resolve( {
-				version: { step, land: land!, chunks: ordered, steps, reused },
+				data, land: land!, tiles: ordered,
 				cache: generator === null ? 'off' : landCache === 'error' ? 'error' : read === records ? 'hit' : read === 0 ? 'miss' : 'partial',
-				// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
-				hits: read, ms: performance.now() - t0, marks, built, buildMs,
+				hits: read, chunks: ordered.length, ms,
 			} );
 
 		};
@@ -217,22 +185,13 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 					for ( let k = 0; k < land.chunks.length / 2; k ++ ) {
 
 						const ci = land.chunks[ k * 2 ], cj = land.chunks[ k * 2 + 1 ], name = `${ ci },${ cj }`;
-						const chunk = { ci, cj, steps: land.steps[ k ], distance: Math.hypot( ( ci + 0.5 ) * CHUNK - p.x, ( cj + 0.5 ) * CHUNK - p.z ) };
+						const chunk = { ci, cj, distance: Math.hypot( ( ci + 0.5 ) * CHUNK - p.x, ( cj + 0.5 ) * CHUNK - p.z ) };
 						chunks.set( name, chunk );
-						steps.set( name, chunk.steps.join( ',' ) );
-						// a chunk whose window holds the same pieces as in the version grown from is that
-						// chunk (Chunks.ts dirtyChunks)
-						const before = from?.steps.get( name ) === steps.get( name ) ? from!.chunks.find( ( c ) => c.ci === ci && c.cj === cj ) : undefined;
-						if ( before ) {
-
-							done.set( name, before );
-							reused ++;
-
-						} else queue.push( chunk );
+						queue.push( chunk );
 
 					}
 					queue.sort( ( a, b ) => a.distance - b.distance );
-					if ( done.size === chunks.size ) { finish(); return; }
+					onLand?.( land );
 					break;
 
 				}
@@ -261,6 +220,7 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 					done.set( `${ reply.data.ci },${ reply.data.cj }`, reply.data );
 					if ( reply.cache === 'hit' ) hits ++;
 					else { built ++; buildMs += reply.data.timings.total ?? 0; }
+					onChunk?.( reply.data );
 					progress?.( done.size, chunks.size );
 					if ( done.size === chunks.size ) { finish(); return; }
 					break;
@@ -277,8 +237,6 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 			// loop and leave the load pending for ever: it rejects the load instead
 			slot.worker.onmessage = ( e: MessageEvent<ChunkReply> ) => {
 
-				// eslint-disable-next-line ponlai/scene-clock -- the time the main thread spent on a chunk's reply, charged to the growth's log
-				const t = performance.now();
 				try {
 
 					receive( slot, e.data );
@@ -288,8 +246,6 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 					fail( error );
 
 				}
-				// eslint-disable-next-line ponlai/scene-clock -- the time the main thread spent on a chunk's reply, charged to the growth's log
-				clock?.( performance.now() - t );
 
 			};
 			// (an ErrorEvent names the throw; a plain Event, a worker that could not load: a page left
@@ -300,7 +256,7 @@ export function generateVersion( options: WorldOptions = {}, { cache = true, piv
 			pool.push( slot );
 
 		}
-		send( pool[ 0 ], { kind: 'land', seed: worldSeed, step, key: key( 'land', step ) } );
+		send( pool[ 0 ], { kind: 'land', seed: worldSeed, size: worldSize, key: key( 'land' ) } );
 
 	} );
 

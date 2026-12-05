@@ -13,7 +13,7 @@
 //       [--fine e1:e2:step]... [--views island[,<parity view>...]] [--split [name,...] [--fit]] [--night-split] [--twilight]
 //       [--compare dir [--compare-tolerance 1e-4]] [--judge 0.02] [--judge-range 2:-8] [--judge-weathers ...] [--overall-weathers ...]
 //       [--haze [--haze-sky 3,5,10,20] [--haze-distances 300,1000]]
-//       [--frames] [--walk] [--q "grow=36"] [--src dir] [--out dir] [--timeout ms] [--lock-timeout s]
+//       [--frames] [--walk] [--q query] [--src dir] [--out dir] [--timeout ms] [--lock-timeout s]
 //
 // Options:
 //   base                 a dev server (default http://127.0.0.1:5190/): the reads import the page's modules by path
@@ -39,7 +39,7 @@
 //   --haze-distances d   the haze's level rays' distances in metres (300,1000); at most 64 rays in all
 //   --frames             saves a PNG of each point into <out>/frames/
 //   --walk               reaches each point of a side by `setHour` in one page instead of the jump
-//   --q query            extra query options for every point (grow=36: the grown island, its yunpeng clumps)
+//   --q query            extra query options for every point (none)
 //   --src dir            the checkout whose DayCycle.ts and look the hours come from (this one)
 //   --out dir            the output folder (artifacts/dusk-grid/<time>)
 //   --timeout ms         each wait in the page (120000)
@@ -132,7 +132,7 @@ const fail = ( message ) => { throw new ArgError( message ); };
 // ---- options
 const argv = process.argv.slice( 2 );
 const o = { weathers: 'clear,fair', sides: 'evening,morning', from: '2', to: '-8', step: '0.5', views: 'island',
-	judge: '0.02', 'judge-range': '2:-8', 'compare-tolerance': '1e-4', q: 'grow=36', timeout: '120000', 'lock-timeout': '0', fine: [],
+	judge: '0.02', 'judge-range': '2:-8', 'compare-tolerance': '1e-4', q: '', timeout: '120000', 'lock-timeout': '0', fine: [],
 	'haze-sky': '3,5,10,20', 'haze-distances': '300,1000' };
 let base = 'http://127.0.0.1:5190/';
 const FLAGS = [ 'midnight', 'night-split', 'twilight', 'frames', 'walk', 'haze', 'fit' ];
@@ -1036,7 +1036,7 @@ const lines = [];
 const say = ( s = '' ) => lines.push( s );
 say( `dusk-grid ${ options.weathers.join( ',' ) } x ${ options.sides.join( ',' ) }; judge ${ options.judge } on ${ options.judgeRange.join( ' to ' ) }; steps judged for ${ options.judgeWeathers.join( ',' ) }, overall for ${ options.overallWeathers.join( ',' ) }` );
 say( `sun of ${ options.src } (${ sha ?? 'no git' }); hours bisected, largest difference from eveningHour / morningHour ${ hourCheck.toExponential( 2 ) } h` );
-say( `query weather=<w>&hour=<h>&paused&t=12&${ options.q }; views ${ options.views.join( ',' ) }; ${ options.walk ? 'walked by setHour' : 'each point a scene jump' }` );
+say( `query weather=<w>&hour=<h>&paused&t=12${ options.q ? `&${ options.q }` : '' }; views ${ options.views.join( ',' ) }; ${ options.walk ? 'walked by setHour' : 'each point a scene jump' }` );
 const LOG2 = Math.log2( 1 + options.judge );
 const residuals = [], voids = [];
 for ( const { weather, side } of plan ) {

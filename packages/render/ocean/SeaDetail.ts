@@ -36,7 +36,7 @@ import type { SeaLook } from '../look/Look.ts';
 // mean, 0.55, and spread, 0.26, as tidewater's, measured over both noise maps) and kept as it was.
 // The gust field's repeat (Wind.ts GUST_TILE) would show toward the horizon, so it holds out to
 // LAND_NEAR metres from the land's box and gives way to tidewater's two octaves by LAND_FAR
-// (`setLand`, which Water.setLand calls, so it follows a grown island). The water reads the
+// (`setLand`, which the water calls). The water reads the
 // island's gust in its vertex stage (`landGust`: arithmetic, no texture) and hands it over in a
 // varying; its grid's spacing grows to a few metres at LAND_FAR, finer than the gusts' 43 m
 // cells. tidewater's octaves drift with the wind's integrated displacement (at the wind's speed;

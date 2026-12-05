@@ -1,4 +1,4 @@
-import { GROVES, culmAt, groveAt, litterAt } from './BambooGroves.ts';
+import { GROVES, culmAt, groveAt, litterAt, plantsOn } from './BambooGroves.ts';
 import { supportsMeadow } from './MeadowSurface.ts';
 import { hash3i, mulberry32, type Rng, type Bounds, type ShoreField } from '../../render/data.ts';
 import { RIM_REACH, sampleRimGround } from './RimGround.ts';
@@ -24,8 +24,8 @@ import type { RimGroundField } from './types.ts';
 //   a higher priority (equal ones by the lattice's row order), whether or not that one stays
 //   itself, so the clumps are at least `apart` apart, decided in one pass, in any order, from the
 //   cells round a clump alone.
-// So the count follows the open meadow's area: about ten on a grown island, the clumps at least
-// about 13 m apart, and on the starting island, whose meadow is small, maybe none. A clump belongs
+// So the count follows the open meadow's area, the clumps at least about 13 m apart: on a small
+// meadow maybe none. A clump belongs
 // to the box its centre lies in (half-open, as the chunks tile the plane: `plantClumps`), and every
 // cell draws the same wherever a box starts, so the chunks' clumps together are the whole land's.
 // Plain numbers and no three.js, so node can plant it.
@@ -68,7 +68,7 @@ export function grounded( land: ClumpLand, groundAt: ( x: number, z: number ) =>
 
 	const P = MEADOW_CLUMPS, rim = land.rim;
 	if ( shoreDistance( land.shore, x, z ) > - P.inset || sampleRimGround( rim, x, z ).distance > - Math.min( P.rim, RIM_REACH ) ) return false;
-	if ( ! supportsMeadow( x, groundAt( x, z ), z, upAt( groundAt, x, z ) ) ) return false;
+	if ( ! supportsMeadow( groundAt( x, z ), groundAt( x, z ), upAt( groundAt, x, z ) ) ) return false;
 	if ( groveAt( x, z ) >= P.grove || litterAt( x, z ) > 0 ) return false;
 	// the culms as plantCulms stands them (on the top, in from the cliff's edge)
 	const stands = ( cx: number, cz: number ) => ! ( sampleRimGround( rim, cx, cz ).distance > - GROVES.inset );
@@ -97,8 +97,10 @@ function upAt( groundAt: ( x: number, z: number ) => number, x: number, z: numbe
 }
 
 /** The clumps over `land` whose middles lie in `box` (half-open), on the ground `groundAt` gives,
- * in the lattice's row order: a row of cells a step. */
-export function* plantClumps( land: ClumpLand, groundAt: ( x: number, z: number ) => number, box: Bounds ): Generator<void, ClumpSite[]> {
+ * in the lattice's row order. None on a land without its plants (BambooGroves.ts `setPlants`). */
+export function plantClumps( land: ClumpLand, groundAt: ( x: number, z: number ) => number, box: Bounds ): ClumpSite[] {
+
+	if ( ! plantsOn() ) return [];
 
 	const P = MEADOW_CLUMPS, cell = P.cell, reach = Math.ceil( P.apart / cell );
 	// (each cell's grounded candidate, kept: its neighbours ask for it again)
@@ -139,7 +141,6 @@ export function* plantClumps( land: ClumpLand, groundAt: ( x: number, z: number 
 			if ( stays ) sites.push( { x: own.x, z: own.z, size: own.size, seed: own.seed } );
 
 		}
-		yield;
 
 	}
 	return sites;

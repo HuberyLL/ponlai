@@ -1,7 +1,7 @@
 // The three.js WebGPU backend and its device: each use of its internals is a named function.
 //
 // three's WebGPU backend and the device it holds (three r187): `renderer.backend` is public, but
-// what it carries (the device, the GPU objects behind three's textures and attributes, the
+// what it carries (the device, the GPU objects behind three's textures, the
 // timestamp queries' pools, the features, the methods we wrap) is not typed and changes between
 // versions. Each use of these three.js internals is a function here, named for what it does; the
 // rest of the app calls these and never names the backend. The entries they depend on are in `three-internals.json`;
@@ -18,7 +18,7 @@ type Backend = Record<string, unknown> & {
 	trackTimestamp: boolean;
 	timestampQueryPool: Record<string, Pool | null>;
 	hasFeature( name: string ): boolean;
-	get( object: unknown ): { texture?: object; buffer?: object; _paddedItemSize?: number };
+	get( object: unknown ): { texture?: object };
 };
 type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string };
 type Pool = {
@@ -82,22 +82,6 @@ export function gpuTexture<Texture = object>( renderer: unknown, texture: object
 
 }
 
-/** The GPUBuffer three made for `attribute` (a BufferAttribute or an interleaved buffer; undefined
- * while three has made none). */
-export function gpuBuffer<Buffer = object>( renderer: unknown, attribute: object ): Buffer | undefined {
-
-	return backendOf( renderer ).get( attribute ).buffer as Buffer | undefined;
-
-}
-
-/** Sets the GPUBuffer three keeps for `attribute`, as three's createAttribute sets the one it
- * makes: three then finds it made, and owns it from then on. */
-export function setGpuBuffer( renderer: unknown, attribute: object, buffer: object ): void {
-
-	backendOf( renderer ).get( attribute ).buffer = buffer;
-
-}
-
 /** Wraps the backend's `beginRender` (an instance property): `wrapper` runs at the start of each
  * render pass three begins, with the render context and the call to the method it wraps (an
  * instance's own wrapper installed before, else the prototype's at call time). Returns what puts
@@ -139,33 +123,6 @@ export function wrapPipelineCreation( renderer: unknown, owner: symbol, around: 
 
 	}
 	return true;
-
-}
-
-// The staged attribute writes a backend's `updateAttribute` takes, once wrapped.
-const attributeWrites = new WeakMap<object, AttributeWrite>();
-
-/** What decides an attribute write three's backend is about to make: called with the attribute's
- * data (the attribute, or an interleaved one's buffer), its GPUBuffer (undefined while none is made,
- * and for data three pads) and three's own write; returns nothing (the write is its business). */
-export type AttributeWrite = ( source: object, buffer: object | undefined, write: () => void ) => void;
-
-/** Routes every attribute write of the backend (`updateAttribute`) through `write`, installed once
- * per backend: a second call keeps the first's. */
-export function wrapAttributeWrites( renderer: unknown, write: AttributeWrite ): void {
-
-	const backend = backendOf( renderer );
-	if ( attributeWrites.has( backend ) ) return;
-	attributeWrites.set( backend, write );
-	const update = backend.updateAttribute as Callable;
-	backend.updateAttribute = function ( this: Backend, attribute: unknown ) {
-
-		const source = ( attribute as { isInterleavedBufferAttribute?: boolean; data: object } ).isInterleavedBufferAttribute ? ( attribute as { data: object } ).data : attribute as object;
-		const gpu = this.get( source );
-		// (a buffer three pads, its items rounded up to 4 bytes, is written by three only)
-		return write( source, gpu._paddedItemSize !== undefined ? undefined : gpu.buffer, () => update.call( this, attribute ) );
-
-	};
 
 }
 

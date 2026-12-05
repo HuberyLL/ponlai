@@ -1,42 +1,65 @@
-import { fbm2, noise3, smoothstep, smax } from '../../render/data.ts';
-import { LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { fbm2, smoothstep } from '../../render/data.ts';
+import { seamSink, SHELF_CEILING, shelfCeiling } from './Heights.ts';
+import { seaZones, seaZonesRecord } from './Seabed.ts';
+import { REEF_LIMIT } from './Reef.ts';
+import { TERRAIN_DEEP, TERRAIN_HALF } from './Terrain.ts';
+import { floorGround, groundDistance, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 
-// The sea floor: a shelf round the island that gives way to the open sea along an irregular edge.
+// The sea floor's heights and beds: the terrain's floor on 0.5 m tiles near the land, a 4 m grid beyond.
 //
-// The sea floor: a shelf round the island that follows the land's distance (clamped to LAND_REACH,
-// WorldShapes.ts) and world-space noise, and gives way to the open sea along an irregular edge.
-// Everything here is a function of world position and the land within LAND_REACH of it, so a
-// stretch of floor stays as it was wherever the land grows farther away. The footprint's fine field
-// covers the land and LAND_REACH + 4 m round it, so the app and a footprint built over another
-// window read the same distance but for its last bits, which follow the fine field's origin: the
-// floor's float32 vertices round them away, while a cliff scar's
-// choice can still turn on them. The chunks (Chunks.ts) read one land field by world lattice index
-// instead, so every chunk reads the same bits at a point.
+// The near tiles' 0.5 m lattice covers the floor where it has detail, the far grid's 4 m lattice
+// the rest.
+// The floor is the island's height map off the coast (Terrain.ts: the shallows, the fall past them
+// and the deep floor). A near tile reads it at
+// each point (WorldShapes.ts `floorGround`, from the footprint and the world's grids, as the
+// island's solid does); the far floor reads the far grid (`FarGrid`): the same height map on a
+// world 4 m lattice out to FAR_HALF, built once per world from the land lattice's own distance
+// (`buildFarGrid`). The floor has its detail where it lies above DETAIL_DEPTH or near the land:
+// there a 16 m cell gets a near tile (SeabedTile.ts `floorCells`); elsewhere the near floor gives
+// way to the far grid (`seabedFloor`'s blend, DETAIL_BLEND), so a near tile meets the far floor's
+// mesh at the same heights and slopes.
+// The island's solid draws the shallows (the floor above the shallows' ceiling, Heights.ts
+// `shelfCeiling`: the beach's foreshore, within
+// SHALLOWS[ 1 ] of the coast); the floor's meshes draw what lies below it, and sink under the
+// island past the line where the two meet (Heights.ts `seamSink`), where they are never seen.
+// Everything here is a function of world position, the land within LAND_REACH of it and the
+// world's grids, so a stretch of floor does not depend on which chunk builds it.
 
-// ------------------------------------------------------------------ the open sea
+// ------------------------------------------------------------------ the far grid
 
-// The open sea's floor and beds depend on world position alone. They are sampled on a world 4 m
-// lattice and interpolated on the two triangles per cell the floor's meshes draw (split by the
-// diagonal from ( i + 1, j ) to ( i, j + 1 )): the far floor's mesh is that lattice, and a 0.5 m
-// tile reproduces it exactly (its triangles lie inside the lattice's), so the two meet without
-// a crack.
+// The far floor's lattice (m): the far grid's nodes, and the far floor's mesh. Values between the
+// nodes are interpolated on the two triangles per cell the floor's meshes draw (split by the
+// diagonal from ( i + 1, j ) to ( i, j + 1 )), so a 0.5 m tile reproduces the far mesh exactly
+// (its triangles lie inside the lattice's) and the two meet without a crack.
 export const OPEN_LATTICE = 4;
+/** The far floor covers the land lattice and 128 m round it: this far from the world's centre (m),
+ * as the terrain's rasters (Terrain.ts). */
+export const FAR_HALF = TERRAIN_HALF;
+/** The far grid's nodes along a side. */
+export const FAR_N = 2 * FAR_HALF / OPEN_LATTICE + 1;
 
-// A lattice's values are cached by node: every floor sample reads three of them.
-function onLattice( at: HeightFn ): HeightFn {
+/** The height map's floor on the world 4 m lattice over +-FAR_HALF: FAR_N x FAR_N nodes, row by row
+ * (node ( i, j ) at ( -FAR_HALF + 4 i, -FAR_HALF + 4 j )). */
+export interface FarGrid { data: Float32Array }
 
-	const nodes = new Map<number, number>();
-	const node = ( i: number, j: number ) => {
+/** The far grid of a world from the height map at a point (`height`: the sea floor, Terrain.ts, off
+ * the coast; under the land its value is never drawn). */
+export function buildFarGrid( height: HeightFn ): FarGrid {
 
-		const key = ( i + 32768 ) * 65536 + j + 32768;
-		let v = nodes.get( key );
-		if ( v === undefined ) nodes.set( key, v = at( i * OPEN_LATTICE, j * OPEN_LATTICE ) );
-		return v;
+	const data = new Float32Array( FAR_N * FAR_N );
+	for ( let j = 0; j < FAR_N; j ++ ) for ( let i = 0; i < FAR_N; i ++ ) data[ j * FAR_N + i ] = height( - FAR_HALF + i * OPEN_LATTICE, - FAR_HALF + j * OPEN_LATTICE );
+	return { data };
 
-	};
+}
+
+/** The far grid's floor at ( x, z ), on the lattice's triangles; beyond the grid its edge continued. */
+export function farHeight( grid: FarGrid ): HeightFn {
+
+	const d = grid.data, last = FAR_N - 1;
+	const node = ( i: number, j: number ) => d[ Math.min( last, Math.max( 0, j ) ) * FAR_N + Math.min( last, Math.max( 0, i ) ) ];
 	return ( x, z ) => {
 
-		const fx = x / OPEN_LATTICE, fz = z / OPEN_LATTICE;
+		const fx = ( x + FAR_HALF ) / OPEN_LATTICE, fz = ( z + FAR_HALF ) / OPEN_LATTICE;
 		const i = Math.floor( fx ), j = Math.floor( fz ), u = fx - i, v = fz - j;
 		if ( u + v <= 1 ) {
 
@@ -44,15 +67,14 @@ function onLattice( at: HeightFn ): HeightFn {
 			return a + ( node( i + 1, j ) - a ) * u + ( node( i, j + 1 ) - a ) * v;
 
 		}
-		const d = node( i + 1, j + 1 );
-		return d + ( node( i, j + 1 ) - d ) * ( 1 - u ) + ( node( i + 1, j ) - d ) * ( 1 - v );
+		const e = node( i + 1, j + 1 );
+		return e + ( node( i, j + 1 ) - e ) * ( 1 - u ) + ( node( i + 1, j ) - e ) * ( 1 - v );
 
 	};
 
 }
 
-/** The open sea's floor (m): an even depth with broad undulations, no deeper toward any centre. */
-export const openSeaHeight = onLattice( ( x, z ) => - 9.35 + fbm2( x * 0.035 + 3.0, z * 0.035, 4 ) * 1.2 );
+// ------------------------------------------------------------------ the beds
 
 // the beds' gentle warp, so neither field lines up with the grid or the shore
 function bedWarp( x: number, z: number ): [ number, number ] {
@@ -75,173 +97,82 @@ function seagrass( x: number, z: number ): number {
 
 }
 
-// Seagrass grows no shallower than about 3.5 m here and is full from 5.5 m: above that the swell's
-// stir keeps the sand bare (a meadow's upper limit is set by the waves, deeper on exposed coasts);
-// the shelf's first metres round the cliffs are its clean sand belt. Below it the clear water lets
-// meadows reach all the depths the sea floor has here.
-const SEAGRASS_DEPTH = [ 3.5, 5.5 ];
+// The far floor's seagrass grows within these depths (m): from about 0.4 m and full from a metre,
+// thinning from 8 m and gone by 12 m. The near floor's meadows are the terrain's (Terrain.ts
+// `meadow`).
+const SEAGRASS_DEPTH = [ 0.4, 1, 8, 12 ];
+const seagrassDepth = ( depth: number ) => smoothstep( SEAGRASS_DEPTH[ 0 ], SEAGRASS_DEPTH[ 1 ], depth ) * ( 1 - smoothstep( SEAGRASS_DEPTH[ 2 ], SEAGRASS_DEPTH[ 3 ], depth ) );
 
-const openSeagrass = onLattice( seagrass );
+// The floor's hard ground (Seabed.ts `seaZones`, `hard`) is the island's rock where its face goes
+// down into the sand at a rocky coast, whose share rises as the rock comes up through the last of
+// the sand over it, and the ground among the stones' groups. Floors deeper than GROUND_DEPTH (m)
+// carry none: the deep water's colour hides them.
+const GROUND_DEPTH = 24;
+const zones = seaZonesRecord();
 
-/** The open sea's beds: seagrass cover in meadows, and no pale sand. */
-export function openSeaBeds( x: number, z: number ): [ number, number ] {
+/** The far floor's beds at ( x, z ) on a floor `floor` m high: seagrass cover in meadows within its
+ * depths (none past the near floor, which the far floor's depths lie beyond), and no pale sand. */
+export function openSeaBeds( x: number, z: number, floor: number ): [ number, number ] {
 
-	return [ openSeagrass( x, z ), 0 ];
+	return [ seagrass( x, z ) * seagrassDepth( - floor ), 0 ];
 
 }
 
-// The open sea's mean seagrass cover (openSeaBeds over a large area), for the water's estimate of
-// the floor beyond the beds it is given.
+// The open sea's mean seagrass cover (openSeaBeds over a large area of floor within its depths),
+// for the water's estimate of the floor beyond the beds it is given.
 export const OPEN_SEAGRASS_MEAN = 0.186;
-
-// ------------------------------------------------------------------ the shelf
-
-// How wide the shelf runs along the coast, changing over a few tens of metres of coast (about
-// -0.25 .. 0.25): its width is 0.6 to 1.8 times an even ring's.
-const shelfWidthNoise = ( x: number, z: number ) => fbm2( x * 0.028 + 1.7, z * 0.028 - 4.2, 3 );
-
-// Where the shelf starts to give way to the open sea (m from the coast): 6 to 12 m, wandering
-// over a few tens of metres of coast, so its outer slope comes and goes instead of drawing an even
-// ring round the island.
-function shelfEdge( x: number, z: number ): number {
-
-	return 6 + 6 * smoothstep( - 0.35, 0.35, fbm2( x * 0.025 - 4.1, z * 0.025 + 8.3, 3 ) );
-
-}
-
-// The shelf's share of the floor at a point `d` from the coast: 1 on the shelf, 0 in the open sea,
-// which it reaches at LAND_REACH. The blend takes 12 to 18 m: the shelf can stand 3 to 5 m above
-// the open sea where it runs wide, and an 8 m blend (an edge 8 to 16 m out, or 20 m and a ramp of
-// 4 m) cut that drop as a wall of 40 to 60 degrees, steeper than sand rests; over 12 m it keeps
-// to the slopes the shelf had before it was clamped.
-function shelfShare( x: number, z: number, d: number ): number {
-
-	return 1 - smoothstep( shelfEdge( x, z ), LAND_REACH, d );
-
-}
-
-// height of the shelf (m, negative): a shallow lagoon around the island whose floor shows through
-// the water, dropping off within ~20 m into deep, even-coloured water; gentle sand waves. The
-// shelf's width and depth vary along the coast through fields sampled in world space, so a larger
-// footprint gets its own wide and narrow stretches without any per-tile tuning. The cliff foot
-// (talus, benches) is shaped afterwards by `shapeShelf`.
-function makeSeabed( fp: Footprint ): HeightFn {
-
-	return ( x: number, z: number ) => {
-
-		const dd = Math.max( fp.dist( x, z ), 0 );
-		// Shelf width: 0.6 to 1.8 times the old even ring; a smaller warp keeps the drop-off from
-		// tracing the coastline.
-		const width = Math.min( 1.8, Math.max( 0.6, 1.15 + shelfWidthNoise( x, z ) * 2.4 ) );
-		const warp = fbm2( x * 0.075 - 6.3, z * 0.075 + 2.9, 2 ) * 6 * smoothstep( 2, 8, dd );
-		const ds = Math.max( 0, dd / width + warp );
-		// a shallow lagoon: sand visible everywhere near the island, the reef edge drops off far out
-		let h = - 1.6
-			- 1.2 * smoothstep( 0, 5, dd )
-			- 3.6 * smoothstep( 6, 26, ds );
-		// the shelf's own level rises and sinks by about half a metre along the coast
-		h += fbm2( x * 0.045 - 2.2, z * 0.045 + 7.4, 3 ) * 2.2 * smoothstep( 2, 6, dd ) * ( 1 - smoothstep( 16, LAND_REACH, dd ) );
-		// broad undulation (the open sea's own) and a sandbar or two
-		h += fbm2( x * 0.035 + 3.0, z * 0.035, 4 ) * 1.2 * smoothstep( 2, 14, dd );
-		h += Math.max( 0, noise3( x * 0.06, 9.1, z * 0.06 ) ) * 1.4 * smoothstep( 6, 18, dd ) * ( 1 - smoothstep( 18, LAND_REACH, dd ) );
-		return h;
-
-	};
-
-}
-
-// The sea floor around the island: the shelf's width and depth, the talus at the cliff foot, its
-// shallow benches and the seagrass and sand baked per vertex all follow the land's distance, the
-// island's SDF and world-space noise, so a grown coast shapes itself the same way and nothing
-// tiles. The floor off the island stays below SHELF_CEILING (-1.6 m) and every stone crown below
-// -1.30 m (Stones.ts), so nothing breaks the surface.
-
-// Deepen the shelf into a basin before stones are placed. The floor belongs to the water
-// column, so individual pebbles do not raise broad mounds beneath themselves.
-function deepenSeabed( fp: Footprint, placementFloor: HeightFn ): HeightFn {
-
-	return ( x: number, z: number ) => {
-
-		const floor = placementFloor( x, z );
-		const distance = fp.dist( x, z );
-		// The floor deep inside the island stays put; outside it, extend the clear shelf
-		// gradually into a deeper basin while keeping a continuous slope at the cliffs.
-		const extraDepth = smoothstep( - 1, 3, distance ) * 1.5
-			+ smoothstep( 5, 22, distance ) * 1.45;
-		return floor - extraDepth;
-
-	};
-
-}
-
-// The floor's highest level anywhere off the island. Benches top out here; stone crowns keep
-// their own, lower budget (-1.30 m, Stones.ts), so nothing ever reaches the surface.
-export const SHELF_CEILING = - 1.6;
-
-// The cliff foot: a talus apron and, in places, shallow rock benches. Both are derived from the
-// footprint's distance and world-space noise only, so every stretch of a grown coast gets its own
-// mix of steep aprons, broad benches and plain sand without placing anything by hand.
-//  - Talus: debris piled against the wall slopes away steeply and eases out onto the shelf
-//    (concave, like a scree apron), its foot level and reach varying along the coast. It
-//    replaces an even scour trough that ringed the island at one depth.
-//  - Benches: wave-cut platforms left in front of retreating cliffs (shore platforms) stand
-//    1.6 - 2.2 m deep for a few metres, then step down to the shelf over a short, steep edge.
-// Shore-platform and talus morphology after Trenhaile, "The Geomorphology of Rock Coasts" (1987);
-// the shapes here are art-directed, not modelled.
-// How far from the coast the shelf's own shapes reach (m): beyond it the floor is the basin's. The
-// island camera frames the land with this ring of shallows round it (camera/IslandFraming.ts).
-export const SHELF_REACH = 14;
-function shapeShelf( fp: Footprint, basin: HeightFn ): HeightFn {
-
-	return ( x: number, z: number ) => {
-
-		let h = basin( x, z );
-		const d = Math.max( fp.dist( x, z ), 0 );
-		if ( d > SHELF_REACH ) return h;
-
-		// benches: a few per hundred metres of coast, each a few metres wide
-		const benchField = noise3( x * 0.042 + 3.1, 17.3, z * 0.042 - 8.6 );
-		const bench = smoothstep( 0.06, 0.20, benchField );
-		if ( bench > 0 ) {
-
-			const level = - 1.7 - 0.5 * smoothstep( - 0.3, 0.3, noise3( x * 0.09 - 1.4, 2.6, z * 0.09 + 5.1 ) );
-			const reach = 3.5 + 5.5 * smoothstep( 0.12, 0.4, benchField ) + fbm2( x * 0.16 + 4.4, z * 0.16 - 0.7, 2 ) * 5;
-			// a slight outward fall and a 40 degree edge; below the basin it has no effect
-			const top = level - 0.05 * d - Math.max( 0, d - reach ) * 0.85
-				+ fbm2( x * 0.42 + 9.1, z * 0.42 - 3.3, 2 ) * 0.16;
-			h = smax( h, top - ( 1 - bench ) * 3, 0.5 );
-
-		}
-
-		// talus: the foot level and the apron's reach vary along the coast; a bench keeps its own
-		const foot = h + ( - 2.35 + noise3( x * 0.11 + 6.2, 1.9, z * 0.11 - 2.8 ) * 0.9 - h ) * ( 1 - bench );
-		const reach = 2.4 + 3.2 * smoothstep( - 0.3, 0.3, noise3( x * 0.07 - 3.7, 6.4, z * 0.07 + 1.2 ) );
-		const t = Math.min( 1, d / reach );
-		const apron = Math.pow( 1 - t, 1.6 );
-		// blocky lumps of fallen debris on the apron, too small to be stones of their own
-		const lumps = ( noise3( x * 0.75 + 0.3, 3.3, z * 0.75 - 7.7 ) * 0.22 + noise3( x * 1.7, 8.8, z * 1.7 ) * 0.07 ) * apron;
-		return h + ( foot - h ) * apron + lumps;
-
-	};
-
-}
 
 // ------------------------------------------------------------------ the floor
 
+export { SHELF_CEILING };
+// How far from the coast the island camera's frame reaches (m): it frames the land with this ring of
+// shallows round it (camera/IslandFraming.ts).
+export const SHELF_REACH = 14;
+/** The floor's depth (m) from which it shows no more detail than the far grid's 4 m lattice: the
+ * water's colour has turned to the deep's blue by then. A 16 m cell whose floor rises above it gets
+ * a near tile (SeabedTile.ts `floorCells`). */
+export const DETAIL_DEPTH = 20;
+// The depths (m, of the far grid's floor) and the distances from the coast (m) over which the near
+// floor gives way to the far grid: from DETAIL_DEPTH down and from LAND_REACH - 4 m out it is the
+// far grid's alone, so a tile's border with a cell without one (whose far floor lies below
+// DETAIL_DEPTH a lattice cell round it, and which lies farther than TILE_REACH from the land) is
+// the far floor's, its last row's slopes too.
+const DETAIL_BLEND = { depth: [ DETAIL_DEPTH - 4, DETAIL_DEPTH ], distance: [ 14, LAND_REACH - 4 ] } as const;
+
+// Where the floor meets the island's shallows (the line where the height map crosses the shallows'
+// ceiling) it is the height map up to the line and sinks under the island's solid past it
+// (Heights.ts `seamSink`), as the solid sinks under the floor on the other side: the two cross
+// with one height and one slope. Under the island the floor stays within UNDER (m) of the ceiling.
+const UNDER = 2;
+/** The highest the floor's mesh rises (m): what the height map gains over the shallows' ceiling
+ * before its sinking under the island's solid takes it down again (0.21 m), with a margin. */
+export const FLOOR_TOP = 0.25;
+/** The highest the floor rises past the island's solid (m, beyond SHALLOWS[ 1 ] from the coast): the
+ * shallows' sand (Terrain.ts keeps it lower), under the sea
+ * (tools/island/verify-world-chunks.mjs S3 holds it). */
+export const OPEN_TOP = - 0.4;
+/** Under the deepest floor (m): the terrain's deep floor (Terrain.ts TERRAIN_DEEP), with a margin. */
+export const FLOOR_BOTTOM = - ( TERRAIN_DEEP + 5 );
+
+// The share of the near floor (against the far grid's) at a point d m from the coast whose far
+// floor lies `far` m high.
+const nearShare = ( d: number, far: number ) => 1 - smoothstep( DETAIL_BLEND.depth[ 0 ], DETAIL_BLEND.depth[ 1 ], - far ) * smoothstep( DETAIL_BLEND.distance[ 0 ], DETAIL_BLEND.distance[ 1 ], d );
+
 /**
- * The sea floor's height (m, negative): the shelf where it lies above the open sea, blended onto
- * the open sea from its edge outward (the shelf only lifts the floor, so the floor is never below
- * the far floor and equals it from LAND_REACH out). Nothing off the island rises past the ceiling
- * (a soft minimum keeps the slope smooth), however a grown footprint's shelf happens to run.
+ * The sea floor's height (m, negative): the height map's floor, giving way to the far grid where
+ * the floor lies deep and far from the land (`nearShare`: equal to it there), and sunk under the
+ * island's solid where the map lies over the shallows' ceiling (the solid draws the shallows
+ * there).
  */
 export function seabedFloor( fp: Footprint ): HeightFn {
 
-	const shelf = shapeShelf( fp, deepenSeabed( fp, makeSeabed( fp ) ) );
+	const far = farHeight( fp.far );
 	return ( x: number, z: number ) => {
 
-		const open = openSeaHeight( x, z );
-		const h = open + Math.max( 0, shelf( x, z ) - open ) * shelfShare( x, z, fp.dist( x, z ) );
-		return - smax( - h, - SHELF_CEILING, 0.3 );
+		const d = fp.dist( x, z ), f = far( x, z ), w = nearShare( d, f );
+		const h = w <= 0 ? f : w >= 1 ? floorGround( fp, x, z ) : floorGround( fp, x, z ) * w + f * ( 1 - w );
+		const ceiling = shelfCeiling( d ), t = h - ceiling;
+		return t <= 0 ? h : Math.max( h - seamSink( t ), ceiling - UNDER );
 
 	};
 
@@ -284,27 +215,50 @@ export function floorAt( fp: Footprint ): HeightFn {
 
 }
 
-// Seabed beds, baked per vertex so they never repeat (a texture lookup tiled every 32 m and
-// drew a lattice of identical dark patches): `grass` is the seagrass and algae cover, `pale`
-// the clean pale sand washed off the island. The pale sand reaches out from the cliffs in
-// irregular tongues and bays rather than an even ring, and the meadows start below the depth the
-// swell keeps bare (SEAGRASS_DEPTH, at the floor's own height `floor`, m) where it thins.
-// Both are smooth over a few metres; the material adds the fine edge detail. Past the shelf's
-// edge they blend onto the open sea's, as the floor does.
-export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number ] {
+// the depths (m) over which the floor's sand turns from clean to the deeper floor's own mix
+const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 
+// Seabed beds, baked per vertex so they never repeat (a texture lookup tiled every 32 m and
+// drew a lattice of identical dark patches). They follow from the terrain, so the floor has no
+// pattern of its own: `grass` is the seagrass's cover, the terrain's meadows, which the floor's
+// life reads and the ground does not draw; `pale` the clean sand of the upper shallows, which turns
+// to the deeper floor's mix by depth alone (the floor's own height `floor`, m); `hard` the hard
+// ground's share (Seabed.ts), and its `kind`: 0 the sand among a group of stones, 1 the island's
+// rock where its face goes down into the sand (0.5 where there is none); `reef` where the point
+// lies across the reef's outline (Reef.ts `inside`): 0 off the reef, from REEF_LIMIT m outside the
+// outline, 0.5 on it, 1 from REEF_LIMIT m inside; and `growth`, a noise (0 .. 1) the reef's rock
+// takes its patches of thick growth from (SeabedLook.ts), over GROWTH's sizes (m), 0 off the reef.
+// All are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
+// way to the far grid they blend onto the far floor's, as the floor does (`nearShare`); the far
+// floor has no hard ground.
+const GROWTH = { size: 7, warp: 16, warpReach: 5 } as const;
+export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number, number, number, number, number ] {
+
+	const far = farHeight( fp.far );
 	return ( x: number, z: number, floor: number ) => {
 
-		const distance = fp.dist( x, z );
-		const [ wx, wz ] = bedWarp( x, z );
-		const reach = distance + fbm2( ( x + wx ) * 0.05 + 2.3, ( z + wz ) * 0.05 + 7.9, 3 ) * 32;
-		// The pale sand thins out across the shelf, its last silt gone by the shelf's edge.
-		const shelf = ( 1 - smoothstep( 1, 12, reach ) ) * ( 0.75 + 0.25 * smoothstep( - 0.2, 0.2, fbm2( x * 0.19 + 3.3, z * 0.19 + 0.4, 2 ) ) );
-		const pale = Math.max( shelf, 0.22 * ( 1 - smoothstep( 12, LAND_REACH, reach ) ) );
-		const grass = seagrass( x, z ) * smoothstep( SEAGRASS_DEPTH[ 0 ], SEAGRASS_DEPTH[ 1 ], - floor ) * smoothstep( 4, 10, reach );
-		const w = shelfShare( x, z, distance );
-		const [ openGrass, openPale ] = openSeaBeds( x, z );
-		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w ];
+		const distance = fp.dist( x, z ), w = nearShare( distance, far( x, z ) );
+		// the far grid's beds alone, bit for bit (the blend below would round them)
+		if ( w <= 0 ) return [ ...openSeaBeds( x, z, floor ), 0, 0.5, 0, 0 ];
+		// Where the floor meets the island's shallows (at the shallows' ceiling) its sand is clean, as
+		// the shallows' sand is (TerrainMaterial.ts COAST_GROUND), so the two meet in one colour.
+		const pale = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
+		let grass = 0, hard = 0, kind = 0.5, reef = 0, growth = 0;
+		if ( distance > 0 && - floor < GROUND_DEPTH ) {
+
+			const Z = seaZones( fp.terrain, groundDistance( fp, x, z ), x, z, zones );
+			grass = Z.meadow; hard = Z.hard; kind = hard > 0 ? Z.rock / hard : 0.5;
+			reef = Math.min( 1, Math.max( 0, 0.5 + 0.5 * Z.reef / REEF_LIMIT ) );
+			if ( reef > 0 ) {
+
+				const wx = x + GROWTH.warpReach * fbm2( x / GROWTH.warp + 7.3, z / GROWTH.warp - 2.9, 2 ), wz = z + GROWTH.warpReach * fbm2( x / GROWTH.warp - 5.6, z / GROWTH.warp + 9.4, 2 );
+				growth = Math.min( 1, Math.max( 0, 0.5 + 0.9 * fbm2( wx / GROWTH.size + 13.7, wz / GROWTH.size - 6.2, 3 ) ) );
+
+			}
+
+		}
+		const [ openGrass, openPale ] = openSeaBeds( x, z, floor );
+		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w, hard * w, kind, reef, growth ];
 
 	};
 

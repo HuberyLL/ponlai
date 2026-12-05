@@ -216,7 +216,7 @@ Check: the lint rule `ponlai/vegetation-tag`.
 
 ### The water's textures
 
-The water's fragment stage samples 14 of the 16 textures WebGPU guarantees and keeps one spare. It
+The water's fragment stage samples 15 of the 16 textures WebGPU guarantees and keeps one spare. It
 samples neither the render target it draws into nor a history or a reactive input; what the temporal
 resolve needs from it goes out through its velocity. Its reflection comes from the sea's mirror
 (`ocean/SeaMirror.ts`), images drawn earlier in the same frame from the mirrored camera, which the
@@ -356,16 +356,15 @@ in a uniform array whose length is exactly the capacity, the shader states that 
 mesh builds its own shader (`nodes/accessors/Instance.js`). A fixed capacity keeps one shader on
 either path (`vegetation/Instances.ts`).
 
-Check: `tools/island/verify-growth-swap.mjs` (a swap builds no pipeline).
+Check: none; judgement.
 
 ### Index buffers
 
 **r187.** An 8-bit index, and a 16-bit index that is also a storage buffer, is copied into a new
 wider array when its GPU buffer is created, and from then on the copy is uploaded. An index
-rewritten in place must therefore be a `Uint32Array` (`util/Upload.ts`, the merged kinds'
-indices).
+rewritten in place must therefore be a `Uint32Array`.
 
-Check: `tools/island/verify-growth-swap.mjs`.
+Check: none; judgement.
 
 ### Attribute usage
 

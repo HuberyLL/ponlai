@@ -7,7 +7,8 @@
 // through the pacer, `setRate`; the clouds and the sharpening through `applySkyQuality`, with the
 // profile's other runtime settings as this load built them) and tells the menu which reload
 // options differ from what this load built. A reload saves the game first, says where the next load
-// opens (session storage, read once by main.ts) and reloads the same address: the stored record
+// opens (Opening.ts `reloadInto`: where the menu was opened, or the title alone on a page without a
+// world) and reloads the same address: the stored record
 // is read again as the page loads (PageSettings.ts); discarding them puts back what this load
 // built. Detecting the settings again forgets the stored record and the remembered measurement, and
 // the next load measures the GPU as a first visit does (QualityDetect.ts). The display mode is the
@@ -21,10 +22,8 @@ import type { RenderParts, SceneFrame } from '../packages/render/index.ts';
 import type { Game, GraphicsControl } from '../packages/game/index.ts';
 import { STORAGE_KEY, saveGraphics } from './GraphicsSettings.ts';
 import { forgetQuality } from './QualityDetect.ts';
-import { pageStore, reloadWith } from './PageSettings.ts';
-
-/** Where the load after a reload for a setting opens (main.ts reads it once). */
-export const OPENING_KEY = 'ponlai.front.opening';
+import { pageStore } from './PageSettings.ts';
+import { reloadInto } from './Opening.ts';
 
 function setPath( target: Record<string, unknown>, path: string, value: unknown ): void {
 
@@ -118,11 +117,11 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		reload( into ) {
 
 			if ( game?.keeps ) game.autosave();
-			try { sessionStorage.setItem( OPENING_KEY, into ); } catch { /* storage refused: the load opens on the title */ }
 			// the menu's choice is what the next load builds: an address that names the tier (the GUI's
 			// control writes `quality`) would keep the stored choice unread (PageSettings.ts)
-			// (and one that names the language would keep the menu's language unread: LanguageSettings.ts)
-			reloadWith( { quality: null, lang: null } );
+			// (and one that names the language would keep the menu's language unread: LanguageSettings.ts);
+			// without a game the page is the title alone, and comes back to it
+			reloadInto( game ? into : 'sea', { quality: null, lang: null } );
 
 		},
 		output: () => ( { width: frame.sizing.canvasSize.x, height: frame.sizing.canvasSize.y } ),

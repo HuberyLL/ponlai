@@ -70,8 +70,6 @@ export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	speed( 'camera', 'turnSpeed' ),
 	speed( 'camera', 'zoomSpeed' ),
 	toggle( 'controls', 'camera', 'invertTurn', 'off' ),
-	toggle( 'controls', 'camera', 'invertTilt', 'off' ),
-	choice( 'controls', 'camera', 'turnButton', [ 'middle', 'right' ], 'middle' ),
 	toggle( 'controls', 'camera', 'edgePan', 'off' ),
 	// (minutes)
 	choice( 'game', 'play', 'autosave', [ '1', '2', '5', '10' ], '1' ),

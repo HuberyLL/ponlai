@@ -116,6 +116,8 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	// (the sea's mirror's size over the render's, per axis)
 	option( 'reflections', 'world', 'reload', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
 	option( 'vegetation', 'world', 'reload', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ) ),
+	// the reef's colonies laid out (a share of them, thinned evenly)
+	option( 'seaFloor', 'world', 'reload', [ 'seaFloor' ], levels( [ 'seaFloor' ] ) ),
 	option( 'fallingLeaves', 'world', 'live', [ 'fallingLeaves' ], on( 'fallingLeaves' ) ),
 	option( 'bloom', 'effects', 'live', [ 'effects.bloom' ], on( 'effects.bloom' ) ),
 	option( 'flare', 'effects', 'live', [ 'effects.flare' ], on( 'effects.flare' ) ),
@@ -135,7 +137,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 4;
+export const GRAPHICS_VERSION = 5;
 
 const same = ( a: unknown, b: unknown ): boolean => JSON.stringify( a ) === JSON.stringify( b );
 

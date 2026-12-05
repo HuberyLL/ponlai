@@ -345,7 +345,7 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     lighting/AmbientSample.ts `ambientSkyVisibility` (1 on the open sea; the volume is installed
 //     with the world, so the shadow kernels compile then, not in the warm-up: HazeCover `late`):
 //     under the bamboo, the overhangs and in the island's hollows the haze darkens, the open haze
-//     is unchanged. The cover's redraws (a Grow's) restart the rest.
+//     is unchanged. The cover's bake restarts the rest.
 //   - the shadow is the sun's stepped shadow maps (SunShadow.volumeVisibility) and the clouds'
 //     shadow along the key light (`cloudShaft`: the clouds' map, its air's channel, read at the point's ground point
 //     along the clouds' own light, the flat beam the map was built along, sharpened against its blur
@@ -534,7 +534,7 @@ export interface HazeCover {
 	topAt( xz: V2 ): F;
 	/** the sea's height (m), the top off the island */
 	readonly seaLevel: F;
-	/** counts the top's redraws (a Grow's), so the shadow's rest starts over on each */
+	/** counts the top's bakes, so the shadow's rest starts over once it is drawn */
 	readonly version: number;
 	/** the probes' sky visibility at a world point, 1 off the island; left out, 1. Called when the
 	 * shadow kernels build. */

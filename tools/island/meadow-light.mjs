@@ -8,10 +8,10 @@
 //
 // Usage:
 //   node tools/island/meadow-light.mjs [url] [--elev 50,20] [--azimuth 135] [--view name=tilt,dist,fov]...
-//       [--target x,z] [--views-file f.json [--views a,b]] [--side afternoon] [--weather clear] [--flags a,b]
+//       [--target x,z|lawn] [--views-file f.json [--views a,b]] [--side afternoon] [--weather clear] [--flags a,b]
 //       [--q extra] [--expect lo,hi] [--w 1920 --h 1080 --scale 2] [--timeout 60000] [--out dir]
 //       [--pages a,b|none] [--save dir] [--reuse dir]
-//   node tools/island/meadow-light.mjs --elev 22 --weather clear --expect 13.8,16.8
+//   node tools/island/meadow-light.mjs --elev 22 --weather clear --pages land,landAmbient --expect 11.9,14.5
 //
 // Options:
 //   url                   the server (http://127.0.0.1:5190/, the dev server; a preview works too, every page carries `debug`)
@@ -19,7 +19,8 @@
 //   --side s              afternoon or morning: whose hour gives each elevation (afternoon)
 //   --azimuth a1,a2       each placed view's heading from the direction toward the sun, degrees (135)
 //   --view name=t,d,fov   a placed view, repeatable; `island` alone is the island camera's own (game=50,24,50)
-//   --target x,z          the lawn point placed views look at (-13.76,0.8)
+//   --target x,z|lawn     the lawn point placed views look at, or `lawn`, the land's lawn point
+//                         farthest from the meadow's edge (below, key:ambient) (lawn)
 //   --views-file f.json   adds the views of a file in capture-set's form, all or those --views names
 //   --views a,b           with --views-file: only these views (all but names starting with `_`)
 //   --weather w           the weather (clear)
@@ -29,7 +30,8 @@
 //   --w, --h, --scale     the viewport's CSS size and device pixel ratio (1920, 1080, 2)
 //   --timeout ms          each wait in the page (60000)
 //   --out dir             the output folder (artifacts/meadow-light/<UTC stamp>)
-//   --pages a,b|none      the pages captured; the rest are read from --reuse (the seven below; `lean` only when named)
+//   --pages a,b|none      the pages captured; the rest are read from --reuse (the nine below; `lean` only when named);
+//                         `land,landAmbient` alone measure key:ambient only, without --reuse
 //   --save dir            writes each page read (frame, depth, camera, the normal page's canvas) to dir
 //   --reuse dir           reads the pages --pages leaves out from a --save run of the same views and size
 //
@@ -41,10 +43,15 @@
 // compare like for like. A views file's views take their `q` into the query and run their eval as
 // capture-set does (tools/island/parity/views.mjs's helpers); without --view they are the only ones.
 //
-// Pages. Every view is captured on seven pages, each a fresh load of its flags (flags are read at load),
+// Pages. Every view is captured on nine pages, each a fresh load of its flags (flags are read at load),
 // the views reached in it by the exact scene jump and a camera move, each read once `settled` holds,
 // from the resolved opaque colour at the render's size (the frame graph's `opaque` source: linear,
-// before the sea, the haze and the post chain):
+// before the sea, the haze and the post chain). The first two hold the land alone, for key:ambient
+// (below); the rest hold the meadow, its plants and all:
+//   land        `lightOnly:2,bareGround` and `plants=off` (docs/reference/url-options.md): the land
+//               without its plants, the blades hidden, the islanders hidden, every lit albedo 0.5
+//               grey without the specular
+//   landAmbient the same without the sun (`ambientOnly`)
 //   mask     `grassMask:exact`: each pixel's exact blade cover over the scene's four samples
 //            (packages/island/world/Grass.ts), with everything but the land and the blades hidden
 //   albedo   `grassMask:albedo,albedoOnly`: every lit surface in its own diffuse colour
@@ -54,7 +61,7 @@
 //   normal   no flag: the frame as drawn, and the canvas
 //   matte    `lightOnly:2`: the light page without the specular (optional when reused)
 //   lean     `grassMask:lean`, hidden as mask: each leaf's lean from upright (only when --pages names it)
-// All the pages draw the same blades, so their pixels line up. The blades' shading moves only light,
+// All the meadow's pages draw the same blades, so their pixels line up. The blades' shading moves only light,
 // normal and matte: `--pages light,normal,matte --reuse dir` captures those three; their geometry,
 // albedo or the turf move the others. `--pages none` reads every page from --reuse, with no browser.
 //
@@ -70,14 +77,28 @@
 // turf under the sward takes (`groundToLeaf`), the cover over the lawn, the frame's centre and bands
 // of view depth, the blades' and the turf's albedo, the specular's share, the leaf's and the turf's
 // colour, the Oklab of the sunlit lawn on the canvas with the close look's leaf, turf, fleck, soil and
-// spread, the gaps' share of the frame, the lean (with `lean`), and `keyToAmbient`. A class a low sun
-// or a shaded view leaves empty gives null measures. A placed view at several azimuths also gets, per
+// spread, the gaps' share of the frame, the lean (with `lean`); from the land's pages, `keyToAmbient`.
+// A class a low sun or a shaded view leaves empty gives null measures. A placed view at several azimuths also gets, per
 // elevation, the mean of its ratios, cover and screen colour (`<view>-e<elevation>-mean`).
 //
-// key:ambient. The key's illuminance at normal incidence over the ambient irradiance on the sunlit
-// open lawn's bare ground, in scene units. It guards the land's sky light against the key. Its window
-// on the default view at `--elev 22 --weather clear` is 13.8 to 16.8 (the value 15.3, within 10 %):
-// run it so before merging a change to the sky's light, the haze or the ambient light; a change that
+// key:ambient. The key's illuminance at normal incidence over the ambient irradiance, in scene
+// units, on the sunlit level lawn of the land without its plants: the balance of the sun's light and
+// the sky's, which the sky, the haze, the ambient light's probes, the occlusion and the exposure move.
+// The plants would move it too (the groves hide sky from the probes, and on a generated land they
+// cover the lawn), so it reads the land's pages: `plants=off` leaves them out of the scene and out of
+// what the world bakes (docs/reference/url-options.md); the blades and the islanders are hidden.
+// Its pixels: the sunlit ones (a share of direct light at least 0.7 of the 95th percentile) in the
+// box a fifth of each side at the frame's centre (LAND_BOX); its value: the key over 2 pi times the
+// landAmbient page's median luminance there, each page's pre-exposure divided out.
+// The point (`--target lawn`) comes from the land: on a 1 m lattice over its box, the meadow
+// (packages/island/world/GrassGround.ts: at least half the anchors turf) on ground within 5 degrees
+// of level, and of it the point farthest from the meadow's edge (a chamfer distance; the first in
+// the lattice's order). The first page a view loads finds it (a land page, where the meadow is whole),
+// or --reuse's run gives it, and every page of the view looks at it.
+// Its window on the default view at `--elev 22 --weather clear` is 11.9 to 14.5 (the base 13.2 on
+// the island before it was generated, within 10 %; the generated islands read 13.1 to 13.2 on
+// medium seed 1, small seed 2 and large seed 3): run it so (`--pages land,landAmbient` reads it
+// alone) before merging a change to the sky's light, the haze or the ambient light; a change that
 // moves it on purpose restates the window here. A view with no reading counts as outside.
 //
 // Output: in --out, meadow-light.json (every view's measures, the sun's actual elevation and its
@@ -102,14 +123,14 @@ import { launchCapture, waitForScene, pngCapturer, stopLoop, startLoop, decodePn
 import { VIEWS, viewEval } from './parity/views.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
+import { encodePng } from '../kit/png.mjs';
 import { NOON_ELEVATION, morningHour, eveningHour } from '../../packages/render/sky/DayCycle.ts';
 import { ROOT } from '../kit/root.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
 
-const usage = 'usage: node tools/island/meadow-light.mjs [url] [--elev 50,20] [--azimuth 135] [--view name=tilt,dist,fov]... [--target x,z] [--views-file f [--views a,b]] [--side afternoon|morning] [--weather clear] [--expect lo,hi] [--flags a,b] [--q extra] [--w --h --scale] [--timeout ms] [--out dir] [--pages a,b|none] [--save dir] [--reuse dir] (see the file header)';
+const usage = 'usage: node tools/island/meadow-light.mjs [url] [--elev 50,20] [--azimuth 135] [--view name=tilt,dist,fov]... [--target x,z|lawn] [--views-file f [--views a,b]] [--side afternoon|morning] [--weather clear] [--expect lo,hi] [--flags a,b] [--q extra] [--w --h --scale] [--timeout ms] [--out dir] [--pages a,b|none] [--save dir] [--reuse dir] (see the file header)';
 const argv = process.argv.slice( 2 );
-const options = { expect: '', elev: '50,20', azimuth: '135', target: '-13.76,0.8', side: 'afternoon', weather: 'clear', flags: '', q: '', w: '1920', h: '1080', scale: '2', timeout: '60000', out: '',
+const options = { expect: '', elev: '50,20', azimuth: '135', target: 'lawn', side: 'afternoon', weather: 'clear', flags: '', q: '', w: '1920', h: '1080', scale: '2', timeout: '60000', out: '',
 	'views-file': '', views: '', pages: '', save: '', reuse: '' };
 const viewSpecs = [];
 let url = 'http://127.0.0.1:5190/';
@@ -142,7 +163,10 @@ if ( options[ 'views-file' ] ) {
 }
 if ( viewSpecs.length === 0 && fileViews.length === 0 ) viewSpecs.push( 'game=50,24,50' );
 const numbers = ( text ) => text.split( ',' ).filter( ( s ) => s !== '' ).map( Number );
-const elevations = numbers( options.elev ), azimuths = numbers( options.azimuth ), target = numbers( options.target );
+// the lawn point the placed views look at; null: the land's, found in the page (`openLawn`): the
+// meadow where at least this share of the anchors hold turf, within this many degrees of level
+const LAWN = { turf: 0.5, slope: 5 };
+const elevations = numbers( options.elev ), azimuths = numbers( options.azimuth ), target = options.target === 'lawn' ? null : numbers( options.target );
 const timeout = Number( options.timeout );
 const frames = viewSpecs.map( ( spec ) => {
 
@@ -154,7 +178,7 @@ const frames = viewSpecs.map( ( spec ) => {
 
 } );
 if ( ! elevations.length || ! elevations.every( ( e ) => e > 0 && e < NOON_ELEVATION ) ) { console.error( `--elev: degrees above 0 and below ${ NOON_ELEVATION } (the noon sun)` ); process.exit( 2 ); }
-if ( target.length !== 2 || ! target.every( Number.isFinite ) ) { console.error( '--target x,z' ); process.exit( 2 ); }
+if ( target && ! ( target.length === 2 && target.every( Number.isFinite ) ) ) { console.error( '--target x,z or lawn' ); process.exit( 2 ); }
 if ( options.side !== 'afternoon' && options.side !== 'morning' ) { console.error( '--side afternoon or morning' ); process.exit( 2 ); }
 const expect = options.expect ? numbers( options.expect ) : null;
 if ( expect && ! ( expect.length === 2 && expect.every( Number.isFinite ) && expect[ 0 ] < expect[ 1 ] ) ) { console.error( '--expect lo,hi' ); process.exit( 2 ); }
@@ -181,9 +205,14 @@ mkdirSync( out, { recursive: true } );
 //   lean    each leaf's lean from upright, as drawn and by its pose alone, for the `lean` measure (the
 //           leaves' lean over the lawn they cover whole, LEAN: weighted by the pixels each leaf
 //           covers, as the view shows them)
+//   land, landAmbient  load `plants=off` (`q`) and hide the islanders (`figures`); they line up with
+//           each other, not with the meadow's pages, and key:ambient reads them alone (`land`)
 // The test mode's paused frame is a function of the query and the camera, so every page draws the
 // same blades. `bare` and `ambient` draw no blades and no cast of theirs, `mask` and `albedo` no light.
+// The land's pages come first, so the land's lawn point is found on the land without its plants.
 const PAGES = [
+	{ name: 'land', flags: [ 'lightOnly:2', 'bareGround' ], q: 'plants=off', figures: true, land: true },
+	{ name: 'landAmbient', flags: [ 'lightOnly:2', 'bareGround', 'ambientOnly' ], q: 'plants=off', figures: true, land: true },
 	{ name: 'mask', flags: [ 'grassMask:exact' ], hide: true, depth: true },
 	{ name: 'albedo', flags: [ 'grassMask:albedo', 'albedoOnly' ] },
 	{ name: 'light', flags: [ 'lightOnly' ], depth: true },
@@ -197,7 +226,15 @@ const PAGES = [
 // (`none`: every page read from it, so a changed measure runs on a saved run without the browser)
 const capturePages = options.pages === 'none' ? [] : options.pages ? options.pages.split( ',' ).filter( ( s ) => s !== '' ) : PAGES.filter( ( p ) => ! p.extra ).map( ( p ) => p.name );
 if ( ! capturePages.every( ( n ) => PAGES.some( ( p ) => p.name === n ) ) ) { console.error( `--pages: of ${ PAGES.map( ( p ) => p.name ).join( ', ' ) }` ); process.exit( 2 ); }
-if ( PAGES.some( ( p ) => ! p.optional && ! capturePages.includes( p.name ) ) && ! options.reuse ) { console.error( '--pages without every page needs --reuse dir' ); process.exit( 2 ); }
+// each group of pages (the meadow's, the land's) is captured whole, or read from --reuse; the land's
+// alone, without --reuse, measure key:ambient only
+const partial = ( land ) => {
+
+	const group = PAGES.filter( ( p ) => ! p.optional && !! p.land === land );
+	return group.some( ( p ) => capturePages.includes( p.name ) ) && group.some( ( p ) => ! capturePages.includes( p.name ) );
+
+};
+if ( ! options.reuse && ( capturePages.length === 0 || partial( false ) || partial( true ) ) ) { console.error( '--pages without every page of the meadow\'s or the land\'s needs --reuse dir' ); process.exit( 2 ); }
 const reuse = options.reuse ? path.resolve( options.reuse ) : null, save = options.save ? path.resolve( options.save ) : null;
 if ( save ) mkdirSync( save, { recursive: true } );
 const extraFlags = options.flags.split( ',' ).filter( ( s ) => s !== '' );
@@ -205,7 +242,7 @@ const queryFor = ( page, view ) => {
 
 	const flags = [ ...page.flags, ...extraFlags ];
 	return [ 'debug', 'paused', 't=12', `weather=${ options.weather }`, `hour=${ view.hour.toFixed( 4 ) }`, ...( flags.length ? [ `flags=${ flags.join( ',' ) }` ] : [] ),
-		...( options.q ? [ options.q ] : [] ), ...( view.file?.q ? [ view.file.q ] : [] ) ].join( '&' );
+		...( page.q ? [ page.q ] : [] ), ...( options.q ? [ options.q ] : [] ), ...( view.file?.q ? [ view.file.q ] : [] ) ].join( '&' );
 
 };
 const views = [];
@@ -222,8 +259,56 @@ for ( const elevation of elevations ) {
 
 // ---------------------------------------------------------------- in the page
 
+// The land's lawn point (the header, key:ambient): on a 1 m lattice over the land's box, the meadow's
+// level ground (the meadow's ground map, G: the share of the anchors that hold turf), and of it the
+// point farthest from the meadow's edge (any other ground, and beyond the box), by a two-pass chamfer
+// distance (steps 1 and sqrt 2). Returns [ x, z ] and that distance (m).
+async function openLawn( { turf, slope: degrees } ) {
+
+	const s = window.__PONLAI__;
+	const map = s.grass.userData.plan.ground, size = Math.round( Math.sqrt( map.length / 4 ) ), { extent } = await s.meadowMap();
+	const cover = ( x, z ) => {
+
+		const i = Math.round( ( x / extent + 0.5 ) * size - 0.5 ), j = Math.round( ( z / extent + 0.5 ) * size - 0.5 );
+		return i >= 0 && j >= 0 && i < size && j < size ? map[ ( j * size + i ) * 4 + 1 ] : 0;
+
+	};
+	const { x0, z0, x1, z1 } = s.land.bounds;
+	const ground = s.controls.ground;
+	const X0 = Math.floor( x0 ), Z0 = Math.floor( z0 ), nx = Math.ceil( x1 ) - X0 + 1, nz = Math.ceil( z1 ) - Z0 + 1;
+	const slope = Math.tan( degrees * Math.PI / 180 ), far = 1e9;
+	const d = new Float64Array( nx * nz );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const x = X0 + i, z = Z0 + j;
+		const dy = Math.max( Math.abs( ground.heightAt( x + 0.5, z ) - ground.heightAt( x - 0.5, z ) ), Math.abs( ground.heightAt( x, z + 0.5 ) - ground.heightAt( x, z - 0.5 ) ) );
+		d[ j * nx + i ] = cover( x, z ) >= turf && dy <= slope ? far : 0;
+
+	}
+	const at = ( i, j ) => i >= 0 && j >= 0 && i < nx && j < nz ? d[ j * nx + i ] : 0;
+	const R = Math.SQRT2;
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const k = j * nx + i;
+		if ( d[ k ] ) d[ k ] = Math.min( d[ k ], at( i - 1, j ) + 1, at( i, j - 1 ) + 1, at( i - 1, j - 1 ) + R, at( i + 1, j - 1 ) + R );
+
+	}
+	for ( let j = nz - 1; j >= 0; j -- ) for ( let i = nx - 1; i >= 0; i -- ) {
+
+		const k = j * nx + i;
+		if ( d[ k ] ) d[ k ] = Math.min( d[ k ], at( i + 1, j ) + 1, at( i, j + 1 ) + 1, at( i + 1, j + 1 ) + R, at( i - 1, j + 1 ) + R );
+
+	}
+	let best = - 1, distance = 0;
+	for ( let k = 0; k < d.length; k ++ ) if ( d[ k ] > distance ) { distance = d[ k ]; best = k; }
+	if ( best < 0 ) throw new Error( 'meadow-light: no level meadow on this land' );
+	return { target: [ X0 + best % nx, Z0 + Math.floor( best / nx ) ], clearance: distance };
+
+}
+
 // Places the camera (`view`'s frame and azimuth, the sun's direction now; the island view and a views
-// file's view stand where the query and the view's eval put them) and reports the sun.
+// file's view stand where the query and the view's eval put them; `target` the point looked at) and
+// reports the sun and that point.
 function placeCamera( { frame, azimuth, target } ) {
 
 	const s = window.__PONLAI__;
@@ -241,7 +326,7 @@ function placeCamera( { frame, azimuth, target } ) {
 	s.camera.lookAt( target[ 0 ], ty, target[ 1 ] );
 	s.camera.fov = frame.fov;
 	s.camera.updateProjectionMatrix();
-	return { sunElevation: Math.asin( sun.y ) * 180 / Math.PI, targetHeight: ty };
+	return { sunElevation: Math.asin( sun.y ) * 180 / Math.PI, target: [ target[ 0 ], ty, target[ 1 ] ] };
 
 }
 
@@ -256,6 +341,20 @@ function hideOccluders() {
 	s.scene.traverse( ( o ) => {
 
 		if ( ( o.isMesh || o.isPoints || o.isLine || o.isSprite ) && o.visible && ! keep( o ) ) { o.visible = false; hidden ++; }
+
+	} );
+	return hidden;
+
+}
+
+// Hides the islanders, which stand anywhere on the land at the scene's time (the land's pages).
+function hideFigures() {
+
+	const s = window.__PONLAI__;
+	let hidden = 0;
+	s.scene.traverse( ( o ) => {
+
+		if ( o.name === 'villager' && o.visible ) { o.visible = false; hidden ++; }
 
 	} );
 	return hidden;
@@ -362,6 +461,24 @@ const loadPage = ( view, page ) => {
 
 };
 
+// a view's lawn point in --reuse's run (any page's placement that holds one), so the pages captured
+// now look where the reused ones do
+const reusedTarget = ( view ) => {
+
+	for ( const p of PAGES ) {
+
+		try {
+
+			const t = JSON.parse( readFileSync( path.join( reuse, `${ view }.${ p.name }.json` ), 'utf8' ) ).placed?.target;
+			if ( t ) return [ t[ 0 ], t[ 2 ] ];
+
+		} catch { /* not in that run */ }
+
+	}
+	return null;
+
+};
+
 const shots = new Map( views.map( ( v ) => [ v.name, {} ] ) );
 const label = 'meadow-light';
 let failed = false;
@@ -407,8 +524,25 @@ if ( capturePages.length ) {
 					current = q;
 					// a views file's view runs its eval as capture-set does (tools/island/parity/views.mjs's helpers)
 					if ( view.file ) await page.evaluate( view.file.js );
-					const placed = await page.evaluate( placeCamera, { frame: view.frame, azimuth: view.azimuth, target } );
+					// the point a placed view looks at: --target's, --reuse's, or the land's lawn point found
+					// on the first page the view loads
+					const placing = view.frame && ! view.frame.island;
+					if ( placing && ! view.target ) {
+
+						view.target = target ?? ( reuse ? reusedTarget( view.name ) : null );
+						if ( ! view.target ) {
+
+							const lawn = await page.evaluate( openLawn, LAWN );
+							view.target = lawn.target;
+							view.clearance = lawn.clearance;
+
+						}
+
+					}
+					const placed = await page.evaluate( placeCamera, { frame: view.frame, azimuth: view.azimuth, target: view.target } );
+					if ( view.clearance !== undefined ) placed.clearance = view.clearance;
 					if ( p.hide ) await page.evaluate( hideOccluders );
+					if ( p.figures ) await page.evaluate( hideFigures );
 					// a frame at the new camera, then the page's own readiness
 					const from = await page.evaluate( () => window.__PONLAI__.renderer.info.frame );
 					await page.waitForFunction( ( f ) => window.__PONLAI__.renderer.info.frame > f + 1, from, { timeout, polling: 'raf' } );
@@ -417,6 +551,7 @@ if ( capturePages.length ) {
 					const shot = shots.get( view.name );
 					shot[ p.name ] = read;
 					if ( p.name === 'normal' || ! shot.placed ) shot.placed = placed;
+					if ( p.land ) shot.landPlaced = placed;
 					if ( p.name === 'normal' ) {
 
 						await stopLoop( page );
@@ -552,17 +687,12 @@ const BANDS = [ [ 0, 10 ], [ 10, 20 ], [ 20, 40 ], [ 40, 80 ], [ 80, 190 ] ];
 //                  90th percentiles and the outer two over the median (`low`, `high`: how deep the
 //                  gaps between the blades go and how far the lit blades rise)
 //   gaps           the share of the frame the open lawn takes where the blades leave it bare
-//   keyToAmbient   the key's illuminance at normal incidence (the sun light's colour times its
-//                  intensity, read on the page) over the ambient irradiance on the sunlit open lawn's
-//                  bare ground, 2 pi times the ambient page's median luminance there (its grey 0.5),
-//                  in scene units (each page's pre-exposure divided out). It guards the land's sky
-//                  light against the key: `--expect lo,hi` exits 3 when a view's value falls outside.
-//                  A view with no reading (no sunlit open ground, or pages saved before this
-//                  reading) counts as outside. The ambient page holds the ambient's specular too, and
-//                  the lawn's bare ground is not open level ground: at a clear 22 degree sun the
-//                  default view reads about 0.65 of the key-to-ambient a white card on lit open
-//                  ground reads at the same sun (another framing: the lit grass and ground in front
-//                  of an eye-height camera). Its window: the header, key:ambient
+//   keyToAmbient   from the land's pages (`landKeyToAmbient`): the key's illuminance at normal
+//                  incidence (the sun light's colour times its intensity, read on the page) over
+//                  the ambient irradiance on the sunlit land at the frame's centre, in scene units.
+//                  `--expect lo,hi` exits 3 when a view's value falls outside; a view with no
+//                  reading (no sunlit land there, or pages saved before the land's) counts as
+//                  outside. Its window: the header, key:ambient
 // Under a sun so low or a view so shaded that a class is empty its measures are null. A placed view
 // captured at several azimuths also gets, per elevation, the mean of its ratios, cover and screen colour
 // over them (`means`, `<view>-e<elevation>-mean`), as one framing alone carries the sun's side of
@@ -635,13 +765,6 @@ function measure( shot ) {
 	const top = quantile( lawnDirect, 0.95 ) ?? 0;
 	const sun = new Uint8Array( n ); // 1 sunlit, 2 shaded
 	for ( let p = 0; p < n; p ++ ) if ( open[ p ] && Number.isFinite( direct[ p ] ) && top > 0 ) sun[ p ] = direct[ p ] >= 0.7 * top ? 1 : direct[ p ] <= 0.2 * top ? 2 : 0;
-	// the key against the ambient light on the sunlit open ground: the key's illuminance at normal
-	// incidence over the ambient irradiance there, 2 pi times the ambient page's median luminance
-	// (its grey 0.5 returns E / 2 pi), in scene units (the page's pre-exposure divided out)
-	const litAmbient = [];
-	for ( let p = 0; p < n; p ++ ) if ( sun[ p ] === 1 ) litAmbient.push( lum( ambient.rgb, p * 3 ) );
-	const ambientLit = median( litAmbient );
-	const keyToAmbient = ambientLit > 0 && ambient.key > 0 && Number.isFinite( ambient.stops ) ? ambient.key / ( 2 * Math.PI * ambientLit * 2 ** - ambient.stops ) : null;
 	// the leaf pixels' light
 	const litLeaf = [], litLeafBare = [], shadeLeaf = [], shadeLeafBare = [], litTurf = [];
 	const leafRad = [ 0, 0, 0 ], leafLight = [ 0, 0, 0 ], turfRad = [ 0, 0, 0 ], turfLight = [ 0, 0, 0 ];
@@ -833,7 +956,6 @@ function measure( shot ) {
 			shadedRatio: shadedGrass !== null && shadedBare ? round( shadedGrass / shadedBare ) : null,
 			groundToLeaf: litTurf.length && leafMean ? round( mean( litTurf ) / leafMean ) : null,
 			gaps: round( open.reduce( ( a, v, p ) => a + ( v && cover[ p ] === 0 ? 1 : 0 ), 0 ) / n ),
-			keyToAmbient: round( keyToAmbient ),
 			cover: {
 				lawn: lawnPx ? round( lawnCover / lawnPx ) : null, centre: boxPx ? round( boxCover / boxPx ) : null,
 				bands: Object.fromEntries( BANDS.map( ( [ lo, hi ], b ) => [ `${ lo }-${ hi }`, bandCover[ b ][ 1 ] ? round( bandCover[ b ][ 0 ] / bandCover[ b ][ 1 ] ) : null ] ).filter( ( [ , v ] ) => v !== null ) ),
@@ -873,22 +995,35 @@ function leanOf( frame, lawn ) {
 
 }
 
-// a PNG of 8-bit RGB (no filter, one IDAT)
-function encodePng( { width, height, data } ) {
+// key:ambient on the land's pages (the header): over the box LAND_BOX of each side at the frame's
+// centre, the pixels whose share of direct light (1 - landAmbient / land) is at least 0.7 of the box's
+// 95th percentile; the key over 2 pi times landAmbient's median luminance there (its grey 0.5 returns
+// E / 2 pi), each in scene units (the page's pre-exposure divided out). Null without a sunlit pixel.
+const LAND_BOX = 0.2;
+function landKeyToAmbient( shot ) {
 
-	const chunk = ( type, body ) => {
+	const [ land, ambient ] = [ shot.land, shot.landAmbient ].map( decodeFrame );
+	const w = land.w, h = land.h;
+	if ( ambient.w !== w || ambient.h !== h ) throw new Error( 'the land\'s pages read different sizes' );
+	const x0 = Math.round( w * ( 1 - LAND_BOX ) / 2 ), x1 = Math.round( w * ( 1 + LAND_BOX ) / 2 );
+	const y0 = Math.round( h * ( 1 - LAND_BOX ) / 2 ), y1 = Math.round( h * ( 1 + LAND_BOX ) / 2 );
+	const scale = 2 ** ( ambient.stops - land.stops );
+	const px = [], direct = [];
+	for ( let y = y0; y < y1; y ++ ) for ( let x = x0; x < x1; x ++ ) {
 
-		const head = Buffer.alloc( 8 ), tail = Buffer.alloc( 4 );
-		head.writeUInt32BE( body.length, 0 ); head.write( type, 4, 'latin1' );
-		tail.writeUInt32BE( zlib.crc32( Buffer.concat( [ Buffer.from( type, 'latin1' ), body ] ) ), 0 );
-		return Buffer.concat( [ head, body, tail ] );
+		const i = ( y * w + x ) * 3, yl = lum( land.rgb, i ), ya = lum( ambient.rgb, i );
+		if ( ! ( yl > 0 ) ) continue;
+		px.push( ya );
+		direct.push( 1 - ya / ( yl * scale ) );
 
+	}
+	const top = quantile( direct, 0.95 ) ?? 0;
+	const lit = px.filter( ( _, k ) => top > 0 && direct[ k ] >= 0.7 * top );
+	const ambientLit = median( lit );
+	return {
+		keyToAmbient: ambientLit > 0 && ambient.key > 0 && Number.isFinite( ambient.stops ) ? round( ambient.key / ( 2 * Math.PI * ambientLit * 2 ** - ambient.stops ) ) : null,
+		land: { px: px.length, lit: lit.length, directP95: round( top ) },
 	};
-	const ihdr = Buffer.alloc( 13 );
-	ihdr.writeUInt32BE( width, 0 ); ihdr.writeUInt32BE( height, 4 ); ihdr[ 8 ] = 8; ihdr[ 9 ] = 2;
-	const raw = Buffer.alloc( ( width * 3 + 1 ) * height );
-	for ( let y = 0; y < height; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * width * 3, width * 3 ).copy( raw, y * ( width * 3 + 1 ) + 1 );
-	return Buffer.concat( [ Buffer.from( [ 137, 80, 78, 71, 13, 10, 26, 10 ] ), chunk( 'IHDR', ihdr ), chunk( 'IDAT', zlib.deflateSync( raw, { level: 3 } ) ), chunk( 'IEND', Buffer.alloc( 0 ) ) ] );
 
 }
 
@@ -899,7 +1034,7 @@ for ( const view of views ) {
 	// the pages left out of this run, from `--reuse`'s
 	for ( const p of PAGES ) {
 
-		if ( capturePages.includes( p.name ) ) continue;
+		if ( capturePages.includes( p.name ) || ! reuse ) continue;
 		try {
 
 			const { read, placed, png } = loadPage( view.name, p.name );
@@ -911,25 +1046,38 @@ for ( const view of views ) {
 
 		} catch ( error ) {
 
-			if ( p.optional ) continue;
+			// (a run saved before the land's pages: key:ambient reads none)
+			if ( p.optional || p.land ) continue;
 			console.error( `[meadow-light] ${ p.name } ${ view.name } not reused: ${ error.message.split( '\n' )[ 0 ] }` );
 			failed = true;
 
 		}
 
 	}
-	const entry = { view: view.name, elevation: view.elevation, hour: round( view.hour, 6 ), frame: view.frame ?? view.file.name, azimuth: view.azimuth, sunElevation: round( shot.placed?.sunElevation ?? NaN ) };
-	if ( PAGES.some( ( p ) => ! p.optional && ! shot[ p.name ] ) ) {
+	const placed = shot.landPlaced ?? shot.placed;
+	const entry = { view: view.name, elevation: view.elevation, hour: round( view.hour, 6 ), frame: view.frame ?? view.file.name, azimuth: view.azimuth, sunElevation: round( placed?.sunElevation ?? NaN ),
+		...( placed?.target ? { target: placed.target.map( ( v ) => round( v ) ), clearance: round( placed.clearance ?? NaN ) } : {} ) };
+	// each group whose pages this run captured or reused is measured (the header, Pages)
+	const has = ( land ) => PAGES.every( ( p ) => p.optional || !! p.land !== land || shot[ p.name ] );
+	const wanted = ( land ) => PAGES.some( ( p ) => !! p.land === land && capturePages.includes( p.name ) ) || ( ! land && reuse );
+	if ( ( wanted( false ) && ! has( false ) ) || ( wanted( true ) && ! has( true ) ) ) {
 
 		entry.error = 'a page failed';
 		results.push( entry );
 		continue;
 
 	}
-	const { measures, sort } = measure( shot );
+	const row = { ...entry, keyToAmbient: null };
+	if ( has( true ) ) Object.assign( row, landKeyToAmbient( shot ) );
+	if ( has( false ) ) {
+
+		const { measures, sort } = measure( shot );
+		writeFileSync( path.join( out, `${ view.name }.sort.png` ), encodePng( sort, 3 ) );
+		Object.assign( row, measures );
+
+	}
 	shots.delete( view.name );
-	writeFileSync( path.join( out, `${ view.name }.sort.png` ), encodePng( sort ) );
-	results.push( { ...entry, ...measures } );
+	results.push( row );
 
 }
 // the mean over the azimuths of each placed view at each elevation (`<view>-e<elevation>-mean`): a
@@ -938,7 +1086,7 @@ const MEAN_KEYS = [ 'brightToBare', 'meanToBare', 'litShare', 'litDark', 'shaded
 const means = [];
 for ( const elevation of elevations ) for ( const frame of frames ) {
 
-	const rows = results.filter( ( r ) => ! r.error && r.elevation === elevation && r.frame === frame && r.azimuth !== null );
+	const rows = results.filter( ( r ) => r.screen && r.elevation === elevation && r.frame === frame && r.azimuth !== null );
 	if ( rows.length < 2 ) continue;
 	const avg = ( get ) => {
 
@@ -957,19 +1105,26 @@ writeFileSync( path.join( out, 'meadow-light.json' ), JSON.stringify( { url, opt
 
 // the table
 const f = ( x, d = 3 ) => x === null || x === undefined ? '-' : Number( x ).toFixed( d );
-console.log( `\n${ 'view'.padEnd( 20 ) } ${ 'sun'.padStart( 5 ) } ${ 'br:bare'.padStart( 8 ) } ${ 'mean:bare'.padStart( 9 ) } ${ 'litShr'.padStart( 7 ) } ${ 'lit:dark'.padStart( 8 ) } ${ 'shade g:b'.padStart( 9 ) } ${ 'gnd:leaf'.padStart( 8 ) } ${ 'cover'.padStart( 6 ) } ${ 'centre'.padStart( 6 ) }  ${ 'albedo Y R/G B/G warm'.padEnd( 26 ) }  ${ 'R/G p10 p90'.padEnd( 11 ) }  ${ 'turf Y R/G B/G'.padEnd( 17 ) }  screen L C h` );
+// the meadow's tables only where its pages were measured
+const head = ( text ) => {
+
+	if ( results.some( ( r ) => r.screen ) ) console.log( text );
+
+};
+head( `\n${ 'view'.padEnd( 20 ) } ${ 'sun'.padStart( 5 ) } ${ 'br:bare'.padStart( 8 ) } ${ 'mean:bare'.padStart( 9 ) } ${ 'litShr'.padStart( 7 ) } ${ 'lit:dark'.padStart( 8 ) } ${ 'shade g:b'.padStart( 9 ) } ${ 'gnd:leaf'.padStart( 8 ) } ${ 'cover'.padStart( 6 ) } ${ 'centre'.padStart( 6 ) }  ${ 'albedo Y R/G B/G warm'.padEnd( 26 ) }  ${ 'R/G p10 p90'.padEnd( 11 ) }  ${ 'turf Y R/G B/G'.padEnd( 17 ) }  screen L C h` );
 for ( const r of [ ...results, ...means ] ) {
 
 	if ( r.error ) { console.log( `${ r.view.padEnd( 20 ) } ${ r.error }` ); continue; }
+	if ( ! r.screen ) continue; // the land's pages alone
 	const s = r.screen.all, a = r.leafAlbedo, g = r.groundAlbedo;
 	console.log( `${ r.view.padEnd( 20 ) } ${ f( r.sunElevation, 1 ).padStart( 5 ) } ${ f( r.brightToBare ).padStart( 8 ) } ${ f( r.meanToBare ).padStart( 9 ) } ${ f( r.litShare ).padStart( 7 ) } ${ f( r.litDark, 2 ).padStart( 8 ) } ${ f( r.shadedRatio, 2 ).padStart( 9 ) } ${ f( r.groundToLeaf ).padStart( 8 ) } ${ f( r.cover.lawn ).padStart( 6 ) } ${ f( r.cover.centre ).padStart( 6 ) }  ${ ( a ? `${ f( a.Y ) } ${ f( a.rg ) } ${ f( a.bg ) } ${ f( a.warmShare ) }` : '-' ).padEnd( 26 ) }  ${ ( a?.rgSpread ? `${ f( a.rgSpread[ 0 ], 2 ) } ${ f( a.rgSpread[ 1 ], 2 ) }` : '-' ).padEnd( 11 ) }  ${ ( g ? `${ f( g.Y ) } ${ f( g.rg ) } ${ f( g.bg ) }` : '-' ).padEnd( 17 ) }  ${ s ? `${ f( s.L ) } ${ f( s.C ) } ${ f( s.h, 1 ) }` : '-' }` );
 
 }
 // the close look on screen: the sunlit leaf and bare turf on the canvas
-console.log( `\n${ 'view'.padEnd( 20 ) } ${ 'leaf Y'.padStart( 7 ) } ${ 'turf Y'.padStart( 7 ) } ${ 'turf:leaf'.padStart( 9 ) } ${ 'fleck:leaf'.padStart( 10 ) }  ${ 'leaf R/G B/G sd'.padEnd( 18 ) }  ${ 'turf R/G B/G sd'.padEnd( 18 ) }  ${ 'fleck R/G B/G sd'.padEnd( 18 ) }  ${ 'gaps'.padStart( 5 ) }  ${ 'p10:p50 p90:p50'.padEnd( 15 ) }  ${ 'bright leaf L C h'.padEnd( 19 ) }  lin R/G B/G  spec G B glint` );
+head( `\n${ 'view'.padEnd( 20 ) } ${ 'leaf Y'.padStart( 7 ) } ${ 'turf Y'.padStart( 7 ) } ${ 'turf:leaf'.padStart( 9 ) } ${ 'fleck:leaf'.padStart( 10 ) }  ${ 'leaf R/G B/G sd'.padEnd( 18 ) }  ${ 'turf R/G B/G sd'.padEnd( 18 ) }  ${ 'fleck R/G B/G sd'.padEnd( 18 ) }  ${ 'gaps'.padStart( 5 ) }  ${ 'p10:p50 p90:p50'.padEnd( 15 ) }  ${ 'bright leaf L C h'.padEnd( 19 ) }  lin R/G B/G  spec G B glint` );
 for ( const r of results ) {
 
-	if ( r.error ) continue;
+	if ( ! r.screen ) continue;
 	const l = r.screen.leaf, t = r.screen.turf, k = r.screen.fleck;
 	const cls = ( k ) => ( k ? `${ f( k.rg ) } ${ f( k.bg ) } ${ f( k.sd, 1 ) }` : '-' ).padEnd( 18 );
 	const sp = r.screen.spread, b = l?.bright;
@@ -985,16 +1140,16 @@ if ( results.some( ( r ) => r.lean ) ) {
 
 }
 // the soil against the lit leaves, in the canvas's linear colour
-console.log( `\n${ 'view'.padEnd( 20 ) } ${ 'soil R/G B/G L C h'.padEnd( 32 ) } ${ 'leaf R/G B/G L C h'.padEnd( 32 ) } ${ 'R/G÷ B/G÷ C÷ dh'.padEnd( 24 ) } relief` );
+head( `\n${ 'view'.padEnd( 20 ) } ${ 'soil R/G B/G L C h'.padEnd( 32 ) } ${ 'leaf R/G B/G L C h'.padEnd( 32 ) } ${ 'R/G÷ B/G÷ C÷ dh'.padEnd( 24 ) } relief` );
 for ( const r of results ) {
 
-	if ( r.error ) continue;
+	if ( ! r.screen ) continue;
 	const o = r.screen.soil, l = r.screen.leaf?.bright;
 	const c = ( k ) => ( k ? `${ f( k.rg ) } ${ f( k.bg ) } ${ f( k.L ) } ${ f( k.C ) } ${ f( k.h, 1 ) }` : '-' ).padEnd( 32 );
 	console.log( `${ r.view.padEnd( 20 ) } ${ c( o ) } ${ c( l ) } ${ ( o && l ? `${ f( o.rg / l.rg ) } ${ f( o.bg / l.bg ) } ${ f( o.C / l.C ) } ${ f( l.h - o.h, 1 ) }` : '-' ).padEnd( 24 ) } ${ f( o?.relief, 2 ) }` );
 
 }
-// the key against the ambient light on the sunlit open ground, and its window (`--expect`)
+// the key against the ambient light on the sunlit land, its window (`--expect`) and the lawn point
 console.log( `\n${ 'view'.padEnd( 20 ) } ${ 'key:ambient'.padStart( 11 ) }${ expect ? `  window ${ expect[ 0 ] }-${ expect[ 1 ] }` : '' }` );
 let outside = false;
 for ( const r of results ) {
@@ -1002,7 +1157,8 @@ for ( const r of results ) {
 	if ( r.error ) continue;
 	const k = r.keyToAmbient, fails = expect !== null && ! ( k !== null && k >= expect[ 0 ] && k <= expect[ 1 ] );
 	if ( fails ) outside = true;
-	console.log( `${ r.view.padEnd( 20 ) } ${ f( k, 2 ).padStart( 11 ) }${ fails ? '  OUTSIDE' : '' }` );
+	const at = r.target ? `  at ${ f( r.target[ 0 ], 1 ) }, ${ f( r.target[ 2 ], 1 ) }${ r.clearance ? ` (${ f( r.clearance, 1 ) } m from the meadow's edge)` : '' }` : '';
+	console.log( `${ r.view.padEnd( 20 ) } ${ f( k, 2 ).padStart( 11 ) }${ at }${ fails ? '  OUTSIDE' : '' }` );
 
 }
 console.log( `\n${ path.relative( repo, out ) }/meadow-light.json` );

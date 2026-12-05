@@ -166,6 +166,12 @@ export interface QualityProfile {
 	// overrides it)
 	// read by: the island's world/Grass.ts as it loads
 	grassDensity: number;
+	// the share of the sea floor's living colonies laid out (the reef's corals and seaweed; the
+	// seagrass stays whole), each kept or left by a hash of its place, so a lower share thins the reef
+	// evenly and keeps the same colonies on every load
+	// read by: the content as it lays the sea floor's life out (the island's life/FloorLife.ts, from
+	// the render context's `quality`)
+	seaFloor: number;
 	// the rain veil's shells and the sea's ripple layers
 	// read by: RenderStages.ts createSeaAndPipeline (`setRainShading`: weather/Rain.ts, ocean/Water.ts)
 	rainShading: { veilShells: number; rippleLayers: number };
@@ -238,6 +244,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		sunShadowMap: 2048,
 		textureFiltering: 8,
 		grassDensity: 1,
+		seaFloor: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
@@ -273,6 +280,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		sunShadowMap: 2048,
 		textureFiltering: 8,
 		grassDensity: 1,
+		seaFloor: 0.6,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -304,6 +312,7 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		sunShadowMap: 2048,
 		textureFiltering: 8,
 		grassDensity: 1,
+		seaFloor: 0.35,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its

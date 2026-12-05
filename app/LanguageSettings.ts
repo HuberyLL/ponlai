@@ -13,6 +13,7 @@
 // address's `lang`, else the source language, Chinese (game/ui/i18n/i18n.ts), whatever the
 // browser's language, so captures and checks see the same page on every machine.
 import { LOCALES, detectLocale, type Locale } from '../packages/game/sim/index.ts';
+import type { LanguageControl } from '../packages/game/index.ts';
 
 export const STORAGE_KEY = 'ponlai.lang';
 
@@ -72,6 +73,27 @@ export function resolveLanguage( choice: LanguageChoice, tags: readonly string[]
 export function browserLanguages(): readonly string[] {
 
 	return navigator.languages?.length ? navigator.languages : navigator.language ? [ navigator.language ] : [];
+
+}
+
+/** The settings menu's control (game/front/Front.ts `LanguageControl`) from this load's choice,
+ * storing every change in `store` (null: kept for this page only). */
+export function createLanguageControl( store: Store, start: LanguageChoice ): LanguageControl {
+
+	let language = start;
+	const isChoice = ( c: string ): c is LanguageChoice => ( LANGUAGE_CHOICES as readonly string[] ).includes( c );
+	return {
+		choices: LANGUAGE_CHOICES,
+		get choice() { return language; },
+		set( choice ) {
+
+			if ( ! isChoice( choice ) ) return;
+			language = choice;
+			saveLanguage( store, language );
+
+		},
+		resolve: ( choice ) => isChoice( choice ) ? resolveLanguage( choice, browserLanguages() ) : choice,
+	};
 
 }
 

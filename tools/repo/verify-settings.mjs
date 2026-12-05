@@ -27,9 +27,10 @@
 //   starts with a declared prefix: the prose names no option the app does not read.
 // - The app installs the settings before any module that reads them loads: index.html loads
 //   /app/Boot.ts, and Boot.ts imports PageSettings.ts (which installs them) before it imports
-//   main.ts dynamically. (A static import of main.ts there, or the install moved into main.ts,
-//   would let a bundle evaluate the shared chunks main.ts imports first, and every module in them
-//   that reads a setting as it loads would take the default.)
+//   the page's app (main.ts, or TitlePage.ts for the title alone) dynamically. (A static import of
+//   either there, or the install moved into one, would let a bundle evaluate the shared chunks it
+//   imports first, and every module in them that reads a setting as it loads would take the
+//   default.)
 // - No address the tools put on a page draws a `[settings]` warning (settingProblems): the query of
 //   every view in the views' table (tools/project.mjs `tables.views`,
 //   tools/island/parity/views.mjs), and every query written as a literal in tools/**/*.mjs (a
@@ -203,9 +204,14 @@ for ( const [ name, spec ] of [ ...Object.entries( SETTINGS ), ...Object.entries
 const html = readFileSync( path.join( ROOT, 'index.html' ), 'utf8' );
 if ( ! /<script[^>]*\bsrc="\/app\/Boot\.ts"/.test( html ) ) failures.push( 'index.html: does not load /app/Boot.ts as its script' );
 const boot = readFileSync( path.join( ROOT, 'app', 'Boot.ts' ), 'utf8' ).replace( /^\s*\/\/.*$/gm, '' );
-const install = boot.search( /^import '\.\/PageSettings\.ts';$/m ), page = boot.search( /^\s*await import\( '\.\/main\.ts' \);$/m );
-if ( install < 0 || page < 0 || install > page ) failures.push( 'app/Boot.ts: must import \'./PageSettings.ts\' first, then `await import( \'./main.ts\' )`' );
-if ( /^import[^;]*'\.\/main\.ts'/m.test( boot ) ) failures.push( 'app/Boot.ts: imports main.ts statically (its shared chunks would load before the settings are installed)' );
+const install = boot.search( /^import '\.\/PageSettings\.ts';$/m );
+for ( const app of [ 'main', 'TitlePage' ] ) {
+
+	const page = boot.search( new RegExp( `^\\s*(?:if \\(.*\\) |else )?await import\\( '\\./${ app }\\.ts' \\);$`, 'm' ) );
+	if ( install < 0 || page < 0 || install > page ) failures.push( `app/Boot.ts: must import './PageSettings.ts' first, then \`await import( './${ app }.ts' )\`` );
+	if ( new RegExp( `^import[^;]*'\\./${ app }\\.ts'`, 'm' ).test( boot ) ) failures.push( `app/Boot.ts: imports ${ app }.ts statically (its shared chunks would load before the settings are installed)` );
+
+}
 // its one static import is the install: any other module it imports statically may sit in a shared
 // chunk the bundle evaluates before the install (the loading screen's words read `lang` so)
 for ( const m of boot.matchAll( /^import\s+(?:[^;]*?from\s+)?'([^']+)';$/gm ) ) if ( m[ 1 ] !== './PageSettings.ts' ) failures.push( `app/Boot.ts: imports ${ m[ 1 ] } statically: only PageSettings.ts, the install, is a static import; load the rest by \`await import( ... )\`` );

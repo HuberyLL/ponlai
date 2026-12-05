@@ -21,7 +21,7 @@ import { debugFlags, type DisplacementField } from '../../render/index.ts';
 //   instead, every sample slid along the way each frame, and on a bend the chords swept the blades
 //   near the middle from one side to the other several times a second. The art-review islander's
 //   track is its walking schedule at the scene clock's earlier times (characters/Villagers.ts), so a
-//   paused frame, a scene jump and a grown island's page draw the trail a fresh load of the same
+//   paused frame and a scene jump draw the trail a fresh load of the same
 //   query draws, with nothing to clear or freeze in the test mode. The game's islanders keep the
 //   positions their views have shown since they appeared, by the game's clock
 //   (game/view/VillagerView.ts): a paused game holds its trails, and a new view (a game started or

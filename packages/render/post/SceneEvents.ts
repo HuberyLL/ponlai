@@ -18,10 +18,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //
 // The sites call it with their reason. A reason is declared before it is raised, with whether it
 // cuts (`declareSceneEvents`): the render pipeline declares its own below (`renderEvent`), and what
-// is built on it declares its own where it raises them (the island's growth, the game), so this
-// module names none of theirs. A declaration returns the function that raises its reasons and no
-// others, so a misspelt reason, or one of another declaration, does not compile; a reason declared
-// twice is refused. A declaration says only whether a reason cuts, so the reasons only the app
+// is built on it declares its own where it raises them (the game), so this module names none of
+// theirs. A declaration returns the function that raises its reasons and no others, so a misspelt
+// reason, or one of another declaration, does not compile; a reason declared twice is refused. A declaration says only whether a reason cuts, so the reasons only the app
 // raises (the loop's start, a resize, a view jump) are declared among the render pipeline's, where
 // the rest of what they mean is known. Generic sites only (the app's setters and handlers), never
 // the camera controls' internals: a teleport of the camera that no event covers (a direct

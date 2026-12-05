@@ -1,22 +1,61 @@
 import type { ShoreField } from '../../render/data.ts';
 import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { Rock, WorldData } from '../world/types.ts';
-import { openSeaBeds, openSeaHeight } from '../world/Bathymetry.ts';
+import { farHeight, openSeaBeds } from '../world/Bathymetry.ts';
+import { SEA_HALF, seaZones, seaZonesRecord } from '../world/Seabed.ts';
+import { terrainAt, terrainDistance, terrainSample } from '../world/Terrain.ts';
+import { REEF_LIMIT, reefAt, reefSample } from '../world/Reef.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
 
 // What the sea offers its life at a point.
 //
-// What the sea offers its life at a point: the distance from the coast, the floor's depth, the
-// seagrass, the stones and the reefs on them; and the measures the numbers of each kind follow.
+// What the sea offers its life at a point: the distance from the coast, the bed's depth, the
+// seagrass, the stones at the cliffs' feet, and the reef's bodies that stand on the sand (Reef.ts):
+// how far inside a body's outline the point lies, the body's top there, and how the coast near by
+// lies to the swell; and the measures the numbers of each kind follow.
 //
 // Everything here reads the land's own fields (WorldData: the shore's signed distance, the rendered
-// floor's height and its beds), so a creature's habitat is a function of the land, and nothing is
-// placed by hand. Past the fields' bounds the open sea's own functions answer (Bathymetry.ts
-// openSeaHeight, openSeaBeds: functions of world position alone), and the distance from the coast
-// reads LAND_REACH or more there: the shore's field is clamped to it, so the habitat tells only
-// "at least that far out" beyond it. A kind that keeps well off the coast measures its own distance
-// from the island's outline instead (SwimPath.ts `ring`).
+// floor's height and its beds, the world's grids), so a creature's habitat is a function of the
+// land, and nothing is placed by hand. Past the fields' bounds the far floor answers (Bathymetry.ts:
+// the far grid's height, `openSeaBeds` on it), and the distance from the coast is the terrain's
+// raster's.
+//
+// The lattices, read once at load:
+//   - the zones' (ZONE_CELL, over the terrain's square, SEA_HALF), wherever the bed lies no deeper
+//     than ZONE_DEPTH: the shares that are smooth over metres, read bilinear: the bed's hard ground
+//     (the island's rock at a rocky coast's foot, Seabed.ts), the reef's own slow fields (Reef.ts
+//     `facing`, `deep`, `pass`) and the terrain's distance from the coast
+//   - the reef's (REEF_CELL, over the box round the reef's bodies): `inside`, `top`, `pool` and
+//     `rim` (Reef.ts `reefAt`), which follow the bodies' outlines and so want a finer lattice. Its
+//     nodes are read only round the zones' nodes that lie near a body; the rest are far from every
+//     body (-REEF_LIMIT). The layout, the reef map and the swimmers all read the reef from it, so
+//     they agree on where a body's outline lies.
+//
+// `floor` is what a swimmer has under it, the bed or a reef body's top; `bed` is the sand alone.
+
+// the zones' lattice (m) and the deepest bed (m) it reads them on
+const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
+// the shares the zones' lattice holds per node
+const G_HARD = 0, G_DISTANCE = 1, G_FACING = 2, G_DEEP = 3, G_PASS = 4, G_N = 5;
+// the distance from the coast (m) up to which the shore's field is read: it is the land's own there
+// and stops at LAND_REACH, and the terrain's distance, which the zones' lattice holds, is the same
+// up to the first of NEAR_DISTANCE (Terrain.ts)
+const SHORE_NEAR = 12;
+// the reef's lattice (m), and how many of its cells a zones' cell holds
+const REEF_CELL = 0.5, REEF_PER_ZONE = ZONE_CELL / REEF_CELL;
+// the reef fish's homes on the bodies' tops (`heads`): one per HEAD_CELL metres at most, at least
+// HEAD_INSIDE metres inside a body's outline and out of its pools of sand
+const HEAD_CELL = 5, HEAD_INSIDE = 1.2;
+// and on the sand at the bodies' feet (`feet`), for the fish that keep beside the reef: one per
+// FOOT_CELL metres at most, between the first and the second of FOOT_OUT metres outside a body's
+// outline and FOOT_STONES metres clear of every stone
+const FOOT_CELL = 5, FOOT_OUT = [ 1.2, 2.5 ] as const, FOOT_STONES = 0.5;
+
+// A stone at least REEF_SIZE metres across its half axis, whose foot lies deeper than REEF_FOOT
+// metres, holds life: a smaller stone rolls in a swell, and a shallower one is scoured by the waves
+// and dries at the lowest tides (the reef's fish keep round them).
+const REEF_SIZE = 0.3, REEF_FOOT = - 1.4;
 
 // bilinear lookup in a world field's channel `c` of `stride` (texel centres at x0 + ( i + 0.5 ) *
 // cell); NaN outside
@@ -35,11 +74,6 @@ function lookup( f: ShoreField, stride = 1, c = 0 ): ( x: number, z: number ) =>
 
 }
 
-// A reef grows on a stone at least REEF_SIZE metres across its half axis, whose foot lies deeper than
-// REEF_FOOT metres: a smaller stone rolls in a swell, and a shallower one is scoured by the waves
-// and dries at the lowest tides (FloorLife.ts settles them, the reef's fish keep round them).
-const REEF_SIZE = 0.3, REEF_FOOT = - 1.4;
-
 /** The sea's habitat over a land (WorldData). */
 export class SeaHabitat {
 
@@ -51,23 +85,126 @@ export class SeaHabitat {
 	/** The area of seagrass meadow (cover-weighted, m²) within the fields' bounds. */
 	readonly meadowArea: number;
 	readonly rocks: readonly Rock[];
-	/** The stones a reef grows on. */
+	/** The stones that hold life. */
 	readonly reefs: readonly Rock[];
-	/** The fields' bounds (m). */
+	/** Points on the reef bodies' tops, at most one per HEAD_CELL square, and the top's height there
+	 * (m): the reef fish's homes. */
+	readonly heads: readonly { x: number; z: number; top: number }[];
+	/** Points on the sand at the reef bodies' feet, at most one per FOOT_CELL square: the homes of
+	 * the fish that keep beside the reef. */
+	readonly feet: readonly { x: number; z: number }[];
+	/** The shore's field's bounds (m), over which the floor's own fields (its height, its beds) lie. */
 	readonly bounds: { x0: number; z0: number; x1: number; z1: number };
+	/** The bounds of the square the life is laid out in (m): the terrain's square. */
+	readonly reach = { x0: - SEA_HALF, z0: - SEA_HALF, x1: SEA_HALF, z1: SEA_HALF };
+	/** The box round the reef's bodies (m); empty (x1 < x0) on a floor without a reef. */
+	readonly reefBox: { x0: number; z0: number; x1: number; z1: number };
 	private readonly coastAt: ( x: number, z: number ) => number;
 	private readonly floorAt: ( x: number, z: number ) => number;
 	private readonly grassAt: ( x: number, z: number ) => number;
+	private readonly farAt: ( x: number, z: number ) => number;
+	// the zones' lattice, G_N shares a node
+	private readonly zones = new Float32Array( ZONE_N * ZONE_N * G_N );
+	// the reef's lattice over `reefBox`: `inside`, `top`, `pool` and `rim` per node (`top` NaN where
+	// not read)
+	private readonly reefN: { nx: number; nz: number };
+	private readonly reefInsides: Float32Array;
+	private readonly reefTops: Float32Array;
+	private readonly reefPools: Float32Array;
+	private readonly reefRims: Float32Array;
 
 	constructor( data: WorldData ) {
 
 		this.coastAt = lookup( data.shore );
 		this.floorAt = lookup( data.seabedField );
 		this.grassAt = lookup( data.seabedBeds, 2, 0 );
+		this.farAt = farHeight( data.grids.far );
 		this.rocks = data.rocks;
 		this.reefs = data.rocks.filter( ( r ) => r.s >= REEF_SIZE && r.floor <= REEF_FOOT );
 		const f = data.shore;
 		this.bounds = { x0: f.x0, z0: f.z0, x1: f.x0 + f.nx * f.cell, z1: f.z0 + f.nz * f.cell };
+		// the land's distance near the coast as the floor reads it (the shore's field, LAND_REACH past
+		// it), the terrain's raster's beyond
+		const { terrain } = data.grids, Z = seaZonesRecord(), T = terrainSample(), R = reefSample();
+		const distance = ( x: number, z: number ) => {
+
+			const near = this.coastAt( x, z );
+			return terrainDistance( terrain, Number.isNaN( near ) ? LAND_REACH : near, x, z );
+
+		};
+		// ---- the zones' lattice, and its nodes that lie near a reef body (`live`)
+		const live = new Uint8Array( ZONE_N * ZONE_N );
+		let i0 = ZONE_N, j0 = ZONE_N, i1 = - 1, j1 = - 1;
+		for ( let j = 0; j < ZONE_N; j ++ ) for ( let i = 0; i < ZONE_N; i ++ ) {
+
+			const x = - SEA_HALF + i * ZONE_CELL, z = - SEA_HALF + j * ZONE_CELL, o = ( j * ZONE_N + i ) * G_N;
+			const s = distance( x, z );
+			this.zones[ o + G_DISTANCE ] = s;
+			if ( s <= 0 || - this.bed( x, z ) > ZONE_DEPTH ) continue;
+			seaZones( terrain, s, x, z, Z );
+			this.zones[ o + G_HARD ] = Z.hard;
+			reefAt( terrain, terrainAt( terrain, s, x, z, T ), s, x, z, R );
+			this.zones[ o + G_FACING ] = R.facing;
+			this.zones[ o + G_DEEP ] = R.deep;
+			this.zones[ o + G_PASS ] = R.pass;
+			if ( R.inside <= - REEF_LIMIT ) continue;
+			live[ j * ZONE_N + i ] = 1;
+			i0 = Math.min( i0, i ); i1 = Math.max( i1, i ); j0 = Math.min( j0, j ); j1 = Math.max( j1, j );
+
+		}
+		// ---- the reef's lattice, over the live nodes' box and two zones' cells round it
+		i0 = Math.max( 0, i0 - 2 ); j0 = Math.max( 0, j0 - 2 ); i1 = Math.min( ZONE_N - 1, i1 + 2 ); j1 = Math.min( ZONE_N - 1, j1 + 2 );
+		const some = i1 >= i0 && j1 >= j0;
+		const nx = some ? ( i1 - i0 ) * REEF_PER_ZONE + 1 : 0, nz = some ? ( j1 - j0 ) * REEF_PER_ZONE + 1 : 0;
+		const x0 = - SEA_HALF + i0 * ZONE_CELL, z0 = - SEA_HALF + j0 * ZONE_CELL;
+		this.reefBox = { x0, z0, x1: x0 + ( nx - 1 ) * REEF_CELL, z1: z0 + ( nz - 1 ) * REEF_CELL };
+		this.reefN = { nx, nz };
+		this.reefInsides = new Float32Array( nx * nz ).fill( - REEF_LIMIT );
+		this.reefTops = new Float32Array( nx * nz ).fill( NaN );
+		this.reefPools = new Float32Array( nx * nz );
+		this.reefRims = new Float32Array( nx * nz );
+		// a zones' cell is read where a node of it or of the cells round it is live: a body narrower
+		// than a zones' cell still reads within its limit at the nodes beside it
+		const near = ( ci: number, cj: number ) => {
+
+			for ( let j = Math.max( 0, cj - 1 ); j <= Math.min( ZONE_N - 1, cj + 2 ); j ++ ) for ( let i = Math.max( 0, ci - 1 ); i <= Math.min( ZONE_N - 1, ci + 2 ); i ++ ) if ( live[ j * ZONE_N + i ] ) return true;
+			return false;
+
+		};
+		for ( let cj = j0; cj < j1; cj ++ ) for ( let ci = i0; ci < i1; ci ++ ) {
+
+			if ( ! near( ci, cj ) ) continue;
+			// (a cell's last row and column are its neighbours' first, read here too where they are not)
+			for ( let b = 0; b <= REEF_PER_ZONE; b ++ ) for ( let a = 0; a <= REEF_PER_ZONE; a ++ ) {
+
+				const k = ( ( cj - j0 ) * REEF_PER_ZONE + b ) * nx + ( ci - i0 ) * REEF_PER_ZONE + a;
+				if ( ! Number.isNaN( this.reefTops[ k ] ) ) continue;
+				const x = - SEA_HALF + ci * ZONE_CELL + a * REEF_CELL, z = - SEA_HALF + cj * ZONE_CELL + b * REEF_CELL;
+				const s = distance( x, z );
+				if ( s <= 0 ) {
+
+					this.reefTops[ k ] = this.bed( x, z );
+					continue;
+
+				}
+				reefAt( terrain, terrainAt( terrain, s, x, z, T ), s, x, z, R );
+				this.reefInsides[ k ] = R.inside;
+				this.reefTops[ k ] = R.top;
+				this.reefPools[ k ] = R.pool;
+				this.reefRims[ k ] = R.rim;
+
+			}
+
+		}
+		const heads: { x: number; z: number; top: number }[] = [];
+		for ( const c of this.candidates( HEAD_CELL, 0x4ead, ( x, z ) => this.reefInside( x, z ) >= HEAD_INSIDE && this.reefPool( x, z ) < 0.5 ) ) heads.push( { x: c.x, z: c.z, top: this.reefTop( c.x, c.z ) } );
+		this.heads = heads;
+		this.feet = this.candidates( FOOT_CELL, 0xf007, ( x, z ) => {
+
+			const out = - this.reefInside( x, z );
+			return out >= FOOT_OUT[ 0 ] && out <= FOOT_OUT[ 1 ] && off( this.rocks, x, z, FOOT_STONES );
+
+		} ).map( ( c ) => ( { x: c.x, z: c.z } ) );
 		const m = measure( this, f );
 		this.centre = m.centre;
 		this.coastLength = m.coastLength;
@@ -76,19 +213,52 @@ export class SeaHabitat {
 
 	}
 
-	/** The signed distance from the coast (m, > 0 at sea); LAND_REACH past the shore's field. */
-	coast( x: number, z: number ): number {
+	// a share of the zones' lattice at ( x, z ) (G_*), bilinear; 0 past it
+	private zone( x: number, z: number, c: number ): number {
 
-		const d = this.coastAt( x, z );
-		return Number.isNaN( d ) ? LAND_REACH : d;
+		const fx = ( x + SEA_HALF ) / ZONE_CELL, fz = ( z + SEA_HALF ) / ZONE_CELL;
+		const i = Math.floor( fx ), j = Math.floor( fz );
+		if ( i < 0 || j < 0 || i + 1 >= ZONE_N || j + 1 >= ZONE_N ) return c === G_DISTANCE ? LAND_REACH : 0;
+		const u = fx - i, v = fz - j, g = this.zones, k = ( j * ZONE_N + i ) * G_N + c, n = ZONE_N * G_N;
+		return ( g[ k ] * ( 1 - u ) + g[ k + G_N ] * u ) * ( 1 - v ) + ( g[ k + n ] * ( 1 - u ) + g[ k + n + G_N ] * u ) * v;
 
 	}
 
-	/** The floor's height (m, < 0 under the sea). */
-	floor( x: number, z: number ): number {
+	// the reef's lattice's `a` at ( x, z ), bilinear; `past` outside the box
+	private reefRead( a: Float32Array, x: number, z: number, past: number ): number {
+
+		const { nx, nz } = this.reefN;
+		const fx = ( x - this.reefBox.x0 ) / REEF_CELL, fz = ( z - this.reefBox.z0 ) / REEF_CELL;
+		const i = Math.floor( fx ), j = Math.floor( fz );
+		if ( i < 0 || j < 0 || i + 1 >= nx || j + 1 >= nz ) return past;
+		const u = fx - i, v = fz - j, k = j * nx + i;
+		return ( a[ k ] * ( 1 - u ) + a[ k + 1 ] * u ) * ( 1 - v ) + ( a[ k + nx ] * ( 1 - u ) + a[ k + nx + 1 ] * u ) * v;
+
+	}
+
+	/** The signed distance from the coast (m, > 0 at sea): the shore's field's near the coast, the
+	 * terrain's farther out, so it goes on growing past the shore's field's reach. */
+	coast( x: number, z: number ): number {
+
+		const d = this.coastAt( x, z );
+		return d < SHORE_NEAR ? d : this.zone( x, z, G_DISTANCE );
+
+	}
+
+	/** The bed's height (m, < 0 under the sea): the sand, without what stands on it. */
+	bed( x: number, z: number ): number {
 
 		const h = this.floorAt( x, z );
-		return Number.isNaN( h ) ? openSeaHeight( x, z ) : h;
+		return Number.isNaN( h ) ? this.farAt( x, z ) : h;
+
+	}
+
+	/** The height of what a swimmer has under it (m): a reef body's top inside its outline, else the
+	 * bed. */
+	floor( x: number, z: number ): number {
+
+		const bed = this.bed( x, z );
+		return this.reefInside( x, z ) > 0 ? Math.max( bed, this.reefTop( x, z ) ) : bed;
 
 	}
 
@@ -96,30 +266,96 @@ export class SeaHabitat {
 	grass( x: number, z: number ): number {
 
 		const g = this.grassAt( x, z );
-		return Number.isNaN( g ) ? openSeaBeds( x, z )[ 0 ] : g;
+		return Number.isNaN( g ) ? openSeaBeds( x, z, this.farAt( x, z ) )[ 0 ] : g;
 
 	}
 
-	/** Whether ( x, z ) lies `gap` metres or more outside every reef stone's footprint. */
+	/** How far inside a reef body's outline ( x, z ) lies (m; negative outside, -REEF_LIMIT far from
+	 * every body: Reef.ts `inside`). */
+	reefInside( x: number, z: number ): number {
+
+		return this.reefRead( this.reefInsides, x, z, - REEF_LIMIT );
+
+	}
+
+	/** The top of the reef body at ( x, z ) (m, < 0 under the sea; Reef.ts `top`); the bed's height
+	 * where the reef was not read. */
+	reefTop( x: number, z: number ): number {
+
+		const top = this.reefRead( this.reefTops, x, z, NaN );
+		return Number.isNaN( top ) ? this.bed( x, z ) : top;
+
+	}
+
+	/** The share of a pool of sand in a body's top at ( x, z ) (0 .. 1): Reef.ts `pool`. */
+	reefPool( x: number, z: number ): number {
+
+		return this.reefRead( this.reefPools, x, z, 0 );
+
+	}
+
+	/** How near a body's outline ( x, z ) lies inside it (1 at the outline, 0 past its rim), where most
+	 * grows on a body: Reef.ts `rim`. */
+	reefRim( x: number, z: number ): number {
+
+		return this.reefRead( this.reefRims, x, z, 0 );
+
+	}
+
+	/** How far round to the island's swell side ( x, z ) lies (0 .. 1): Reef.ts `facing`. */
+	reefFacing( x: number, z: number ): number {
+
+		return this.zone( x, z, G_FACING );
+
+	}
+
+	/** How far across the reef ( x, z ) lies, from its shallow end (0) to its deep end (1): Reef.ts
+	 * `deep`. */
+	reefDeep( x: number, z: number ): number {
+
+		return this.zone( x, z, G_DEEP );
+
+	}
+
+	/** The share of a pass through the reef at ( x, z ) (0 .. 1): a channel of sand from the moat
+	 * behind the reef out to the open sea (Reef.ts `pass`). */
+	reefPass( x: number, z: number ): number {
+
+		return this.zone( x, z, G_PASS );
+
+	}
+
+	/** The share of hard ground at ( x, z ) (0 .. 1): a reef body, or the island's rock at a rocky
+	 * coast's foot. */
+	hard( x: number, z: number ): number {
+
+		return this.reefInside( x, z ) > 0 ? 1 : this.zone( x, z, G_HARD );
+
+	}
+
+	/** Whether ( x, z ) lies at least `gap` metres outside every stone's footprint; with `above`,
+	 * only the stones whose top stands over that height (m) count: what swims higher passes over
+	 * the rest. */
+	offStones( x: number, z: number, gap: number, above = - Infinity ): boolean {
+
+		return off( this.rocks, x, z, gap, above );
+
+	}
+
+	/** Whether ( x, z ) lies `gap` metres or more outside every reef body's outline and every stone
+	 * that holds life. */
 	offReef( x: number, z: number, gap: number ): boolean {
 
-		for ( const r of this.reefs ) {
-
-			const dx = x - r.x, dz = z - r.z, d = Math.hypot( dx, dz );
-			if ( d > r.s * 2 + gap ) continue;
-			if ( d < 1e-6 || d < rockExtent( r, dx / d, dz / d ) + gap ) return false;
-
-		}
-		return true;
+		return this.reefInside( x, z ) <= - gap && off( this.reefs, x, z, gap );
 
 	}
 
-	/** Cells of a world-anchored grid of `cell` metres whose jittered point `fits`, in the order of a
-	 * hash of their own (salted by `salt`): the candidates a kind takes its homes from, so the
-	 * layout is a function of the land alone. */
+	/** Cells of a world-anchored grid of `cell` metres over the laid-out square whose jittered point
+	 * `fits`, in the order of a hash of their own (salted by `salt`): the candidates a kind takes its
+	 * homes from, so the layout is a function of the land alone. */
 	candidates( cell: number, salt: number, fits: ( x: number, z: number ) => boolean, margin = 0 ): { x: number; z: number; seed: number }[] {
 
-		const B = this.bounds, out: { x: number; z: number; seed: number; key: number }[] = [];
+		const B = this.reach, out: { x: number; z: number; seed: number; key: number }[] = [];
 		for ( let cj = Math.floor( ( B.z0 - margin ) / cell ); cj * cell < B.z1 + margin; cj ++ ) for ( let ci = Math.floor( ( B.x0 - margin ) / cell ); ci * cell < B.x1 + margin; ci ++ ) {
 
 			// (an integer: the generator takes its seed's 32 bits)
@@ -151,6 +387,22 @@ export class SeaHabitat {
 
 }
 
+// whether ( x, z ) lies at least `gap` metres outside the footprint of each of `rocks` whose top
+// stands over `above`
+function off( rocks: readonly Rock[], x: number, z: number, gap: number, above = - Infinity ): boolean {
+
+	for ( const r of rocks ) {
+
+		if ( r.y + r.sy <= above ) continue;
+		const dx = x - r.x, dz = z - r.z, d = Math.hypot( dx, dz );
+		if ( d > r.s * 2 + gap ) continue;
+		if ( d < 1e-6 || d < rockExtent( r, dx / d, dz / d ) + gap ) return false;
+
+	}
+	return true;
+
+}
+
 // The coast's length on the shore's field (the crossings of its zero between neighbours of a 0.5 m
 // lattice, times the spacing, times pi / 4: a curve's crossings of a square lattice count its
 // length in the city-block metric, 4 / pi times its own on average), the shelf's and the meadows'
@@ -172,8 +424,7 @@ function measure( H: SeaHabitat, f: ShoreField ) {
 			continue;
 
 		}
-		const floor = H.floor( x, z );
-		if ( floor > - 6 ) shelf += a;
+		if ( H.bed( x, z ) > - 6 ) shelf += a;
 		meadow += H.grass( x, z ) * a;
 
 	}

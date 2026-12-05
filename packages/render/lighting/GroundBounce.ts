@@ -48,8 +48,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // sea's radiance and the world fields. It is drawn with the sun's map's steps (`steps`: a step
 // of the key's turn, SunShadow.ts, counted also while the swaying plants redraw that map every
 // frame), from that map alone and the key as it stands then, and
-// whenever the sea's radiance or the fields change (a growth swap and a scene jump through
-// `invalidate`, since the fields change in place). Drawn every frame the clock ran, its two passes
+// whenever the sea's radiance changes or the scene jumps (`invalidate`). Drawn every frame the clock ran, its two passes
 // took a tenth of a millisecond or more; between steps the key turns by at most 0.2 degrees, which
 // moves the blurred bounce by far less than a level, and a paused frame draws it as a fresh load
 // does (a jump redraws the sun's map from scratch, and this map with it).
@@ -302,8 +301,7 @@ export class GroundBounce {
 
 	}
 
-	/** Draws the map again on the next update: the world fields changed in place (a growth swap) or
-	 * the scene jumped. */
+	/** Draws the map again on the next update: the scene jumped or a gain was retuned. */
 	invalidate(): void {
 
 		this.signature = '';

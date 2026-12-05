@@ -15,7 +15,7 @@ Contents:
 - [Pressure](#pressure)
 - [Layout matters](#layout-matters)
 - [The long arc](#the-long-arc)
-- [How the island grows](#how-the-island-grows)
+- [The island](#the-island)
 - [Time and thinking](#time-and-thinking)
 - [Actions and perception](#actions-and-perception): actions, people, building, items, rules and
   beliefs, needs, perception
@@ -26,8 +26,7 @@ Contents:
 
 You lead the people of a small island: you plan its layout and build it, and you direct its
 islanders in plain language. Under the pressure of scarce food, scarce fresh water and rough
-weather, a few people on a small island grow into a larger island with more people, which is ever
-harder to lead.
+weather, a few people on a small island grow into many, who are ever harder to lead.
 
 ## Why it should be fun
 
@@ -74,7 +73,7 @@ harder to lead.
    already simulates is the source of this pressure.
 
 Without pressure, orders and layout would not matter. So every core system feeds one of these
-pressures or the island's growth; a system that feeds none is left out ([Not now](#not-now)).
+pressures or the growth of the island's people; a system that feeds none is left out ([Not now](#not-now)).
 
 ## Layout matters
 
@@ -86,34 +85,32 @@ walk the long way every day.
 ## The long arc
 
 - Start: a few islanders on a small island.
-- Growth: the island grows piece by piece ([How the island grows](#how-the-island-grows)) and more
-  people arrive.
+- Growth: more people arrive on the island, which stays the same size
+  ([The island](#the-island)).
 - The challenge grows with it. With three people the leader can talk to each one; with thirty they
   cannot, and must delegate: put someone in charge of fishing, have someone lead the roof repairs.
   Leadership structure grows out of play, never from a rule system.
 
-## How the island grows
+## The island
 
-- **Trigger**: the population, the islanders' count. Each time it reaches the next step, the island
-  grows by one piece of land. No story has to justify it. For now a piece comes for every two
-  islanders above the starting three; the steps are not settled ([Open questions](#open-questions)).
-- **How much**: the island starts at about 1,000 m^2, room for a bamboo grove and a meadow for the
-  first islanders. A piece adds about 180 m^2 on average (from about 100 to 270 m^2), for at most 36
-  steps, by which the island has grown to about 8,000 m^2.
-- **Where**: chosen at random, but from the centre outward. Each new piece joins the island's
-  current edge near its middle, so the island grows all round rather than stretching one way, and
-  the player can plan around it. The shape stays irregular and natural, like a real island. Avoid
-  a shape drifting toward a square or a circle.
-- **Known in advance**: the next piece is decided and generated ahead of time, and the simulation
-  knows its ground for planning. The sea floor there rises as the population approaches the step,
-  so the water turns shallower and brighter and the player sees where land will come.
-- **How it appears**: the new piece rises out of the sea, water running off its rock, with spray
-  and mist around it; under that cover the old coast it meets turns into inland ground. This is not
-  built yet: today the piece swaps in at once.
-- **Incremental, never regenerated**: a new piece rebuilds only the land near it, and everything
-  else on the island stays exactly as it was. The world is built in chunks for this; what a chunk
-  holds and how far beyond its edges it reads the land is in the header of
-  `packages/island/world/Chunks.ts`.
+- **Generated once**: the island is generated whole when a world begins, from its seed and its
+  size (small, medium or large: 3,000, 5,000 or 8,000 m² of flat land), and its land never
+  changes in play. The player names a world on the create page: its size, and a seed, a number or
+  any text, left empty for a random one; the pause menu shows the seed so it can be shared. The
+  save records the world's name and the generator's version, not the world: loading generates the
+  world again first, and a save of another generator's version is refused with a reason rather
+  than loaded on another island. There is one save slot, and a new world replaces it after asking.
+  The URL options `seed` and `size` name a world the same way. What the island looks like, its
+  coast and the checks every world passes: [The island](island.md).
+- **Why**: the game is planning and management. A fixed island lets the player plan the whole
+  layout from the start, and the space they have is a limit they plan within.
+- **Deterministic**: the same seed always gives the same island, whatever the thread count or the
+  order the chunks are built in. The world is built in chunks; what a chunk holds and how far beyond
+  its edges it reads the land is in the header of `packages/island/world/Chunks.ts`.
+- **Flat and limited**: the land is a near-level plateau with its rises and falls only along the
+  coast, so the player plans on flat ground, and its size is the limit they plan within. The coast
+  stays irregular and natural, like a real island; avoid a shape drifting toward a square or a
+  circle.
 - Plants that matter to play are content placed in the world, not part of the terrain.
 
 ## Time and thinking
@@ -220,13 +217,11 @@ An islander perceives what a person would, not the world's state:
 
 - Laws, decrees and other modifiers (Frostpunk's Book of Laws): later, as buffs, if at all.
 - Morale or hope meters.
-- Any system that does not serve the pressures, the layout or the island's growth.
+- Any system that does not serve the pressures, the layout or the growth of the island's people.
 
 ## Open questions
 
 - How a storm is announced, and how much warning the player gets.
-- The population steps at which the island grows, and whether a piece's size grows with the
-  population.
 - How a new islander arrives, and births.
 - How fast and slow thinking split between the islander's own reactions and the language model.
 - An islander's memory (what they saw last, what happened when they acted), how they hear the

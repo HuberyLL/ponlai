@@ -11,7 +11,7 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 - [AGENTS.md](../AGENTS.md): the index and the rules every change follows.
 - [The render pipeline's rules](../packages/render/AGENTS.md): the shader and pass rules of
   `packages/render/` alone, and its checks run by hand.
-- [The island's rules](../packages/island/AGENTS.md): the world in chunks and the growth in place.
+- [The island's rules](../packages/island/AGENTS.md): the world in chunks.
 - [The tools' rules](../tools/AGENTS.md): what a new tool in `tools/` does first.
 - [Contributing](../.github/CONTRIBUTING.md): questions, bug reports and how to send a change.
 - [Code of Conduct](../.github/CODE_OF_CONDUCT.md): the Contributor Covenant 2.1.
@@ -86,8 +86,7 @@ Facts to look up.
   with why it holds, what enforces it and the mistake it came from.
 - [three.js and WebGPU behaviour](reference/three-behaviour.md): what three.js r187, WebGPU and TSL
   do that the code is written around; read it before writing TSL or a pass of the frame graph.
-- [Glossary](reference/glossary.md): the project's own terms, such as test mode, scene jump and
-  growth swap.
+- [Glossary](reference/glossary.md): the project's own terms, such as test mode and scene jump.
 - [Parity captures](../tools/kit/parity/README.md): the facts across the parity tools: which
   comparison is byte-exact, how a tolerance is set and how the stored references are used.
 - [Ponlai's tools](../tools/kit/README.md): adding the screenshot and measuring tools to a project.

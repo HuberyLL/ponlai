@@ -13,7 +13,6 @@
 import * as THREE from 'three/webgpu';
 import { Fn, ivec2, max, positionWorld, select, texture, textureLoad, uniform, vec4 } from 'three/tsl';
 import type { Bounds } from '../RenderTypes.ts';
-import { compileLatentInto } from '../post/graph/Compile.ts';
 import { followPlantDraw } from '../vegetation/PlantInstances.ts';
 import { shared } from '../shared.ts';
 
@@ -31,13 +30,13 @@ const PAD = 6;
 /** The highest surface under every point of the island, seen from straight above: an
  * orthographic camera draws world height into a small half-float target over the land's box
  * (`setArea`). Beyond it, and wherever nothing was drawn, the sea is the ground. The island
- * never moves, so the map is drawn once (with the plants at rest), not every frame, and again on
- * a Grow, whatever the weather: besides the rain's drops, the haze reads it for the cover that
- * hides it from the open sky (VolumetricHaze.ts HazeCover, `topAt` and `version`).
- * A bake draws into a second map (`setArea` sizes it, `bakeSteps` may spread over frames) while
- * the readers keep the map of the bake before; the finished map is swapped in whole, with its
- * placement, through the one texture node every reader samples by (its base's value: no new
- * material or pipeline), so no frame reads a map half drawn. The map swapped out is released. */
+ * never moves, so the map is drawn once (with the plants at rest), not every frame, whatever the
+ * weather: besides the rain's drops, the haze reads it for the cover that hides it from the open
+ * sky (VolumetricHaze.ts HazeCover, `topAt` and `version`).
+ * The bake draws into a second map (`setArea` sizes it) while the readers keep the empty one they
+ * were built with; the finished map is swapped in whole, with its placement, through the one
+ * texture node every reader samples by (its base's value: no new material or pipeline). The empty
+ * map is released. */
 export class RainCollision {
 
 	// the map the readers sample (`front`) and the one a bake draws into (`back`)
@@ -47,7 +46,7 @@ export class RainCollision {
 	private readonly map: THREE.TextureNode;
 	readonly camera: THREE.OrthographicCamera;
 	// x0, z0 of the map and 1 / its width and depth (m), and its texels: the front map's; the back
-	// map's wait in `area` until its bake finishes
+	// map's wait in `area` until the bake finishes
 	private readonly xform = uniform( new THREE.Vector4() );
 	private readonly size = uniform( new THREE.Vector2() );
 	private readonly area = { xform: new THREE.Vector4(), size: new THREE.Vector2( 1, 1 ) };
@@ -60,7 +59,7 @@ export class RainCollision {
 	/** `groundAt` built inline, for a kernel of its own (a layout helper reading uniforms can be
 	 * emitted with another compute kernel's uniform names: docs/reference/three-behaviour.md, Shader functions) */
 	readonly topAt: ( xz: V2 ) => F;
-	/** counts the bakes finished, each one's map whole (the haze's rest starts over on a new one) */
+	/** 1 once the bake has finished, 0 before (the haze's rest starts over on it) */
 	version = 0;
 
 	// `ceiling`: the highest height in the map (m), over everything a bake draws
@@ -99,11 +98,11 @@ export class RainCollision {
 
 	}
 
-	/** The map the readers sample (the last finished bake's). */
+	/** The map the readers sample (the bake's, once finished). */
 	get target(): THREE.RenderTarget { return this.front; }
 
-	/** Covers the land's box `bounds` (WorldShapes.landBounds) and PAD round it, for the next bake
-	 * (the readers keep the last bake's map and placement until it finishes); bake after. */
+	/** Covers the land's box `bounds` (WorldShapes.landBounds) and PAD round it, for the bake (the
+	 * readers keep the empty map until it finishes); bake after. */
 	setArea( bounds: Bounds ): void {
 
 		const x0 = bounds.x0 - PAD, z0 = bounds.z0 - PAD;
@@ -125,35 +124,20 @@ export class RainCollision {
 	 * material's rest-pose position and alpha test are kept, so blades and leaf cards print
 	 * their own shapes rather than their bounding quads. A closed solid's cast position is the sun
 	 * shadow's push away from the light (SunShadow.castFrontFaces), not a pose: it follows the sun,
-	 * so a map drawn with it would depend on the hour it was drawn at (a grown page's against a
-	 * fresh load's, where the push is still 0); such a material prints its own surface. The ground
-	 * is dry: standing water sinks the blades (Grass.ts, `shared.wetness`), which the weather sets
-	 * every frame, so the draws hold it at 0, as at the load's bake before the first frame. Again
-	 * whenever the island grows: the height materials and the meshes' proxies are kept from bake to
-	 * bake (a proxy per mesh, a material per source material), so a bake after the first builds no
-	 * pipeline, and every mesh is drawn whole (all its instances, its whole draw range) as at the
-	 * first. */
+	 * so a map drawn with it would depend on the hour it was drawn at; such a material prints its
+	 * own surface. The ground is dry: standing water sinks the blades (Grass.ts, `shared.wetness`),
+	 * which the weather sets every frame, so the draw holds it at 0, as before the first frame.
+	 * Every mesh is drawn whole (all its instances, its whole draw range), through a proxy (a
+	 * proxy per mesh, a height material per source material). Once. */
 	bake( renderer: THREE.WebGPURenderer, roots: THREE.Object3D[] ): void {
 
-		const steps = this.bakeSteps( renderer, roots );
-		while ( ! steps.next().done );
-
-	}
-
-	/** `bake` in steps of `per` meshes a frame (a generator: Growth.ts takes a step a frame), drawn
-	 * into the map in turn without clearing it between them: the map is the same as one draw of them
-	 * all (each texel the highest surface's height). */
-	* bakeSteps( renderer: THREE.WebGPURenderer, roots: THREE.Object3D[], per = Infinity ): Generator<void, void> {
-
 		const scene = this.scene;
-		const seen = new Set<THREE.Mesh>();
 		for ( const root of roots ) root.traverse( ( object ) => {
 
 			const mesh = object as THREE.Mesh;
 			// (a vegetation mesh's depth prepass copy, VegetationPrepass.ts, prints the same shape; a
 			// mesh marked `rainBake: false` leaves its shape to another: a plant's far level)
 			if ( ! mesh.isMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh || ! object.visible || mesh.userData.prepassCopy || mesh.userData.rainBake === false ) return;
-			seen.add( mesh );
 			const instanced = mesh as THREE.InstancedMesh;
 			const proxy = this.proxyOf( mesh );
 			proxy.geometry = mesh.geometry;
@@ -163,72 +147,33 @@ export class RainCollision {
 			proxy.matrix.copy( mesh.matrixWorld );
 
 		} );
-		const dropped: THREE.Mesh[] = [];
-		for ( const [ mesh, proxy ] of this.proxies ) {
-
-			if ( seen.has( mesh ) ) continue;
-			scene.remove( proxy );
-			this.proxies.delete( mesh );
-			dropped.push( proxy );
-
-		}
 		scene.updateMatrixWorld( true );
 		const list = [ ...this.proxies.values() ];
-		for ( let first = 0; first < list.length; first += per ) {
-
-			const part = list.slice( first, first + per );
-			for ( const p of list ) p.visible = false;
-			for ( const p of part ) p.visible = true;
-			// every geometry drawn whole (the grass sets its blades' range per view draw)
-			const ranges = part.map( ( p ) => [ p.geometry.drawRange.start, p.geometry.drawRange.count ] as const );
-			for ( const p of part ) p.geometry.setDrawRange( 0, Infinity );
-			const target = renderer.getRenderTarget(), autoClear = renderer.autoClear;
-			const clear = renderer.getClearColor( new THREE.Color() ), alpha = renderer.getClearAlpha();
-			renderer.setRenderTarget( this.back );
-			renderer.setClearColor( 0x000000, 0 );
-			if ( first === 0 ) renderer.clear();
-			renderer.autoClear = false;
-			// the ground dry (see `bake`), the weather's wetness back for the frame's own draws
-			const wetness = shared.wetness.value;
-			shared.wetness.value = 0;
-			renderer.render( scene, this.camera );
-			shared.wetness.value = wetness;
-			renderer.autoClear = autoClear;
-			renderer.setRenderTarget( target );
-			renderer.setClearColor( clear, alpha );
-			part.forEach( ( p, k ) => p.geometry.setDrawRange( ranges[ k ][ 0 ], ranges[ k ][ 1 ] ) );
-			for ( const p of list ) p.visible = true;
-			if ( first + per < list.length ) yield;
-
-		}
-		// the meshes gone since the last bake: their proxies' draws released (three keeps a render
-		// object, and its uniform buffers, per object until it is disposed), once the new proxies
-		// have drawn, so a pipeline they shared is never left without a user
-		for ( const proxy of dropped ) proxy.dispose();
-		// the finished map swapped in whole, with its placement; the one swapped out released
+		// every geometry drawn whole (the grass sets its blades' range per view draw)
+		const ranges = list.map( ( p ) => [ p.geometry.drawRange.start, p.geometry.drawRange.count ] as const );
+		for ( const p of list ) p.geometry.setDrawRange( 0, Infinity );
+		const target = renderer.getRenderTarget(), autoClear = renderer.autoClear;
+		const clear = renderer.getClearColor( new THREE.Color() ), alpha = renderer.getClearAlpha();
+		renderer.setRenderTarget( this.back );
+		renderer.setClearColor( 0x000000, 0 );
+		renderer.clear();
+		renderer.autoClear = false;
+		// the ground dry (see above), the weather's wetness back for the frame's own draws
+		const wetness = shared.wetness.value;
+		shared.wetness.value = 0;
+		renderer.render( scene, this.camera );
+		shared.wetness.value = wetness;
+		renderer.autoClear = autoClear;
+		renderer.setRenderTarget( target );
+		renderer.setClearColor( clear, alpha );
+		list.forEach( ( p, k ) => p.geometry.setDrawRange( ranges[ k ][ 0 ], ranges[ k ][ 1 ] ) );
+		// the finished map swapped in whole, with its placement; the empty one released
 		[ this.front, this.back ] = [ this.back, this.front ];
 		this.map.value = this.front.texture;
 		this.xform.value.copy( this.area.xform );
 		this.size.value.copy( this.area.size );
 		this.back.dispose();
 		this.version ++;
-
-	}
-
-	/** Makes the proxies of meshes a later bake will draw (a grown island's new chunks: Growth.ts)
-	 * and compiles them into the map, so that bake builds nothing. */
-	prepare( renderer: THREE.WebGPURenderer, meshes: THREE.Mesh[] ): Promise<void> {
-
-		const proxies = meshes.map( ( mesh ) => {
-
-			const proxy = this.proxyOf( mesh );
-			mesh.updateWorldMatrix( true, false );
-			proxy.matrix.copy( mesh.matrixWorld );
-			proxy.updateMatrixWorld();
-			return proxy;
-
-		} );
-		return compileLatentInto( renderer, proxies, this.scene, this.camera, this.back );
 
 	}
 

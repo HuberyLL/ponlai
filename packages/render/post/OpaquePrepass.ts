@@ -25,10 +25,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   equal against it) it cost about as much as the occlusion's own passes; at half resolution, single-sampled, a fraction of that. The shaded
 //   meshes keep their programs and draws as they are without the occlusion.
 // - The copies live in a scene of their own (`opaquePrepassScene`), as the vegetation's do. Before
-//   each of its renders the scene walks its roots, makes a copy for a mesh it has not met (a grown
-//   chunk: its material and layout are its neighbours', so it builds no pipeline), drops the copy
-//   of one that left, and gives every copy its mesh's geometry (a growth swaps the stones' and the
-//   floor's), transform and visibility, ancestors included. A dropped copy is disposed as an object
+//   each of its renders the scene walks its roots, makes a copy for a mesh it has not met (one
+//   added after the first frame), drops the copy of one that left, and gives every copy its mesh's
+//   geometry, transform and visibility, ancestors included. A dropped copy is disposed as an object
 //   three renders later, which frees the render objects three keeps for it.
 // - Left out: what has its own prepass (the vegetation's coverage meshes, `userData.vegetation`),
 //   skinned meshes (the islanders: their skinning would have to repeat bit for bit), instanced
@@ -115,7 +114,7 @@ export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 	const seen = new Set<THREE.Mesh>();
 	// copies of meshes that left, disposed a few renders later: three keeps a render object, and
 	// its uniform buffers, per object until the object's dispose, and a command buffer still held
-	// may draw the copy (Growth.ts disposes the meshes it replaces the same way)
+	// may draw the copy
 	let renders = 0;
 	const retired: { copy: THREE.Mesh; at: number }[] = [];
 	const walk = () => {

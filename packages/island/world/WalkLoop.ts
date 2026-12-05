@@ -1,16 +1,14 @@
 import { coastLoops } from './RimGround.ts';
-import type { LandLattice } from './IslandGrowth.ts';
+import type { LandLattice } from './LandLattice.ts';
 
 // The islander's walking loop: waypoints round the land 5 m in from its coast.
 //
-// The islander's walking loop (x, z), shared by the figure that walks it and by the growth's
-// preparation, which is given the distance to it (WalkPath.ts) so that a planting can leave it
-// clear (the meadow's flowers did, which hid the walker's legs; it draws none now). It runs round
+// The islander's walking loop (x, z), which the art-review scene's figure walks. It runs round
 // the land 5 m in from its coast: the largest loop of the land's signed distance at -5 m, smoothed
 // over a couple of metres and kept every 2.5 m as the waypoints of a centripetal Catmull-Rom loop,
-// so it follows any shape the land grows into. A function of the land alone, without three (the
-// land job computes it in the world's workers, chunkWorker.ts); the curve and the distance to it
-// are WalkPath.ts's.
+// so it follows any shape of the land. A function of the land alone, without three (the
+// land job computes it in the world's workers, chunkWorker.ts); the curve is the walking figure's
+// (characters/Villagers.ts).
 const INSET = 5;
 const SAMPLE = 0.5, SMOOTH = 4, PASSES = 3, WAYPOINT = 5;
 

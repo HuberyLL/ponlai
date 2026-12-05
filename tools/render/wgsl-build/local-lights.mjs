@@ -21,6 +21,7 @@ import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { DETAIL_LAYER } from '../../../packages/render/materials/ProceduralTextures.ts';
 import { createSoilTexture } from '../../../packages/island/materials/Soil.ts';
 import { makeTerrainMaterial } from '../../../packages/island/materials/TerrainMaterial.ts';
+import { ReefMap } from '../../../packages/island/life/ReefMap.ts';
 import { WaveMaps } from '../../../packages/render/ocean/WaveMaps.ts';
 import { makeLitFigureMaterial } from '../../../packages/island/characters/FigureSurfaces.ts';
 import { shared } from '../../../packages/render/shared.ts';
@@ -48,16 +49,16 @@ const plain = ( name ) => {
 export default function ( { renderer } ) {
 
 	const nx = 3, ny = 2, nz = 4;
-	const volume = new AmbientVolume( renderer, { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) } );
+	const volume = new AmbientVolume( { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) } );
 	installAmbientVolume( volume );
 	// the specular's relight over a sky that has projected nothing (as ambient-materials builds it)
 	installEnvironmentHarmonics( new AmbientRelight( {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
 	} ) );
-	const detail = array( 'detail', 4 );
+	const detail = array( 'detail', 5 );
 	const layer = ( i ) => texture( detail ).depth( int( i ) );
 	const tex = {
-		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), gravel: layer( DETAIL_LAYER.gravel ),
+		soil: createSoilTexture(), heights: layer( DETAIL_LAYER.heights ), lace: layer( DETAIL_LAYER.lace ),
 		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ),
 		scanAlbedo: array( 'scanAlbedo', 2 ), scanDetail: array( 'scanDetail', 2 ),
 	};
@@ -72,7 +73,7 @@ export default function ( { renderer } ) {
 	return [
 		[ 'clusters', localLightsKernel ],
 		[ 'cliff', draw( makeTerrainMaterial( 'cliff', tex, shared, waveMaps, shore, { topY: 3.1, rimGround: rim, rimGroundXform: new THREE.Vector4( 0, 0, 1, 1 ) } ) ) ],
-		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore ) ) ],
+		[ 'seabed', draw( makeTerrainMaterial( 'seabed', tex, shared, waveMaps, shore, { reefMap: new ReefMap() } ) ) ],
 		[ 'figure', draw( makeLitFigureMaterial() ) ],
 	];
 

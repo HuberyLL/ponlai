@@ -8,10 +8,9 @@ import { missing } from './Internals.ts';
 // from its build's (NodeBuilderState.createBindings), and a cloned texture binding starts with the
 // texture its node held when the material was built; `_createBindings` makes that texture ready on
 // the GPU before the first update moves the binding to the node's current one. Once the app has
-// put another texture in the node and disposed the first (the island's growth replaces its fields
-// and wave fields: world/Growth.ts), every new render object of the material (a grown chunk's
-// shadow draw) uploads the disposed texture again, and it stays on the GPU for good, since its
-// dispose event has already fired (13.6 MB from a twelve-step growth). The patch starts each
+// put another texture in the node and disposed the first, every new render object of the material
+// (a new mesh's shadow draw) uploads the disposed texture again, and it stays on the GPU for good,
+// since its dispose event has already fired. The patch starts each
 // texture binding at its node's current texture, which is where the first update would move it.
 // There is no public path: the build's bindings are three's internal state.
 //
@@ -25,12 +24,12 @@ import { missing } from './Internals.ts';
 // uniforms by node id (NodeBuilder._getBindGroup), so the render group's order differs between a
 // build that made its own screen-size uniform before that matrix existed and one after. Which
 // receiver built first followed the land (the meadow and the vegetation then drawn beside it at render
-// order -1, by their distance from the camera): a page loaded at grow=6 built the meadow's first batch
-// apart from its other two, one pipeline more than a page grown to it. A throwaway receiver of the
+// order -1, by their distance from the camera), so the code, and the pipelines, a page made
+// depended on the path it took to its view. A throwaway receiver of the
 // scene's lights and environment builds first, before the loop's first frame, so every receiver
 // the frame builds has the later code whatever its order. It makes no pipeline; three keeps the
 // shadow map it creates for the real receivers (so the map's first redraw moves to the loop's first
-// frame, SunShadow.ts). Paused views at grow 0, 6 and 12 drew the same pixels with it as without.
+// frame, SunShadow.ts). Paused views drew the same pixels with it as without.
 //
 // And the graph's depth clears (`ownDepthClears`). r187 clears a render target's depth before the
 // first render into it whenever the renderer's flags clear colour but not depth

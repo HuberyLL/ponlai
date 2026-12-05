@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, smoothstep, uniform, vec3 } from 'three/tsl';
-import { GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, type Shared, debugFlags, runSteps, leafFlutter, mainBend, useVegetationMotion, PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint, type PlantDraw, type PlantInstance, type PlantPool, IDENTITY_COLOUR, plantTint, type PlantTint, rootHash, type KindGrowth, type VegetationKind, type LocalLightKind, type LocalSource, writeMeter } from '../../render/index.ts';
+import { GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, type Shared, debugFlags, leafFlutter, mainBend, useVegetationMotion, PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint, type PlantDraw, type PlantInstance, IDENTITY_COLOUR, plantTint, type PlantTint, rootHash, type VegetationKind, type LocalLightKind, type LocalSource, writeMeter } from '../../render/index.ts';
 import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import type { WorldData } from './types.ts';
-import { islandSurfaceHeight } from './WorldShapes.ts';
+import type { HeightFn } from './WorldShapes.ts';
+import { surfaceHeights } from './ChunkMerge.ts';
 import { plantClumps, type ClumpLand, type ClumpSite } from './YunpengSites.ts';
 
 // The yunpeng: single glowing white grass clumps far apart in the meadow.
@@ -12,9 +13,9 @@ import { plantClumps, type ClumpLand, type ClumpSite } from './YunpengSites.ts';
 // The yunpeng (芸蓬) of Yuanjiao: "a grass named yunpeng, white as snow, a stem two zhang long; seen
 // at night it gives a white light; it makes a staff" (Wang Jia, Shiyi ji, book 10). Yuanjiao and
 // Daiyu drifted to the north pole and sank (Liezi, Tangwen); here its grass lives on. It grows in
-// the meadow, single clumps far apart, an accent among the grass and never a stand: about ten on a
-// grown island, at least about 13 m apart, maybe none on the starting island (YunpengSites.ts:
-// where they stand, their size and their stalks' seed).
+// the meadow, single clumps far apart, an accent among the grass and never a stand: at least about
+// 13 m apart, their count following the open meadow's area (YunpengSites.ts: where they stand,
+// their size and their stalks' seed).
 //
 // Its form, after the tall herbaceous stalks of giant reed and giant fennel (a grass two zhang high
 // is a tall herb's stem, not a tree's trunk):
@@ -58,11 +59,8 @@ import { plantClumps, type ClumpLand, type ClumpSite } from './YunpengSites.ts';
 // (`prototypeGlow`), so it needs no mesh of its own.
 //
 // One vegetation kind (an ordinary shadow, no depth prepass), present with no clump too (a pool of
-// no plant), so a growth that brings the first clump builds no pipeline. The clumps are a function
-// of the land's fields (YunpengSites.ts), planted per land chunk in the chunks' order ( cj, ci ), so
-// the yunpeng follows the land's version: a growth step plants every land chunk again and, where
-// the clumps changed, fills a new instance pool in idle-time steps, and the swap points the cull at
-// it (PlantInstances.ts `prepare`, `swap`) and moves the lights (IslandStages.ts `onSwap`).
+// no plant). The clumps are a function of the land's fields (YunpengSites.ts), planted per land
+// chunk in the chunks' order ( cj, ci ), once, at load.
 
 export const YUNPENG = {
 	stalks: [ 14, 9 ] as const, // stalks in a tall clump and in a lower one
@@ -423,22 +421,18 @@ function clumpStalks( site: ClumpSite, groundAt: ( x: number, z: number ) => num
 
 // ------------------------------------------------------------------ the app's yunpeng
 
-/** What a growth step prepared: the clumps, their lights and their pool, or null where the clumps
- * did not change. */
-export type YunpengPrepared = { sites: ClumpSite[]; lights: LocalSource[]; pool: PlantPool } | null;
-
-// the chunks' order ( cj, ci ), as the island's meshes are ordered (Growth.ts)
+// the chunks' order ( cj, ci ), as the island's meshes are ordered (ChunkMerge.ts)
 const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) => a.cj - b.cj || a.ci - b.ci;
 // the chunk's square (Chunks.ts chunkBox)
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
-/** The clumps over `data`'s land: every land chunk planted in the chunks' order (YunpengSites.ts),
- * a row of cells a step. */
-export function* plantSteps( data: WorldData ): Generator<void, ClumpSite[]> {
+/** The clumps over `data`'s land, whose top is `top`: every land chunk planted in the chunks' order
+ * (YunpengSites.ts). */
+function plantSites( data: WorldData, top: HeightFn ): ClumpSite[] {
 
 	const land: ClumpLand = { rim: data.rimGround, shore: data.shore };
 	const sites: ClumpSite[] = [];
-	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) sites.push( ...yield* plantClumps( land, islandSurfaceHeight, chunkBox( ci, cj ) ) );
+	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) sites.push( ...plantClumps( land, top, chunkBox( ci, cj ) ) );
 	return sites;
 
 }
@@ -450,14 +444,17 @@ export class Yunpeng {
 
 	readonly plants: PlantInstances;
 	readonly root: THREE.Group;
-	private shown: ClumpSite[];
-	private shownLights: LocalSource[];
+	private readonly shown: ClumpSite[];
+	private readonly shownLights: LocalSource[];
 	private readonly glows: { tube: Glow; limbs: Glow }[] = [];
 	private readonly lift: number;
 
-	constructor( sites: ClumpSite[], shared: Shared, nightMeterLift: number ) {
+	private readonly top: HeightFn;
+
+	constructor( sites: ClumpSite[], top: HeightFn, shared: Shared, nightMeterLift: number ) {
 
 		this.lift = nightMeterLift;
+		this.top = top;
 		const draws: PlantDraw[] = [];
 		for ( let k = 0; k < YUNPENG.prototypes.count; k ++ ) {
 
@@ -474,14 +471,14 @@ export class Yunpeng {
 
 	}
 
-	/** The clumps standing now (for the diagnostics). */
+	/** The clumps (for the diagnostics). */
 	sites(): ClumpSite[] {
 
 		return this.shown;
 
 	}
 
-	/** The clumps' lights now, one per clump (lighting/LocalLights.ts). */
+	/** The clumps' lights, one per clump (lighting/LocalLights.ts). */
 	lights(): LocalSource[] {
 
 		return this.shownLights;
@@ -497,35 +494,13 @@ export class Yunpeng {
 
 	}
 
-	/** The yunpeng of `data`'s land, in steps (the growth's idle time): planted again, and where the
-	 * clumps changed their instance pool filled and uploaded. */
-	* prepare( data: WorldData, renderer: THREE.WebGPURenderer | null ): Generator<void, YunpengPrepared> {
-
-		const sites = yield* plantSteps( data );
-		if ( sites.length === this.shown.length && sites.every( ( s, k ) => s.x === this.shown[ k ].x && s.z === this.shown[ k ].z && s.size === this.shown[ k ].size && s.seed === this.shown[ k ].seed ) ) return null;
-		const { plants, lights } = this.instances( sites );
-		return { sites, lights, pool: yield* this.plants.prepare( plants, renderer ) };
-
-	}
-
-	/** Swaps `prepared` in (PlantInstances.ts `swap`): the app moves the lights after it. Returns
-	 * what frees the old pool. */
-	swap( prepared: YunpengPrepared ): ( () => void ) | null {
-
-		if ( ! prepared ) return null;
-		this.shown = prepared.sites;
-		this.shownLights = prepared.lights;
-		return this.plants.swap( prepared.pool );
-
-	}
-
 	// every clump's stalks, in the clumps' order, and a light per clump
 	private instances( sites: ClumpSite[] ): { plants: PlantInstance[]; lights: LocalSource[] } {
 
 		const plants: PlantInstance[] = [], lights: LocalSource[] = [];
 		for ( const site of sites ) {
 
-			const stalks = clumpStalks( site, islandSurfaceHeight );
+			const stalks = clumpStalks( site, this.top );
 			plants.push( ...stalks );
 			lights.push( clumpLight( stalks, this.glows, this.lift ) );
 
@@ -602,31 +577,26 @@ function yunpengMaterials( shared: Shared, lift: number ): ( draw: PlantDraw, pl
 /** The yunpeng over `data`'s land (`Yunpeng`), its glow scaled by the night's metered lift. */
 export function buildYunpeng( data: WorldData, shared: Shared, nightMeterLift: number ): Yunpeng {
 
-	return new Yunpeng( runSteps( plantSteps( data ) ), shared, nightMeterLift );
+	const top = surfaceHeights( data );
+	return new Yunpeng( plantSites( data, top ), top, shared, nightMeterLift );
 
 }
 
-/** The yunpeng as a vegetation kind (vegetation/Registry.ts), following the growth. */
-export function yunpengKind( yunpeng: Yunpeng ): VegetationKind<unknown, WorldData> {
+/** The yunpeng as a vegetation kind (vegetation/Registry.ts). */
+export function yunpengKind( yunpeng: Yunpeng ): VegetationKind {
 
-	const growth: KindGrowth<YunpengPrepared, WorldData> = {
-		prepare: ( input ) => yunpeng.prepare( input.data, input.renderer ),
-		swap: ( prepared ) => yunpeng.swap( prepared ),
-	};
 	return {
 		name: 'yunpeng', root: yunpeng.root, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true,
-		// no tier changes its cost; its glow is a function of the day's clock; its clumps follow the land
-		cost: 'none', testMode: 'stateless', land: { follower: 'its growth' },
-		growth: growth as KindGrowth<unknown, WorldData>,
+		// no tier changes its cost; its glow is a function of the day's clock
+		cost: 'none', testMode: 'stateless',
 	};
 
 }
 
 /** The yunpeng's light by night as a kind of local light (lighting/LocalLights.ts): a source per
- * clump. No tier changes its cost and it keeps no history; the clumps move with the land, so
- * whoever swaps a growth in reads the sources again (`LocalLights.refresh`). */
+ * clump. No tier changes its cost and it keeps no history. */
 export function yunpengLights( yunpeng: Yunpeng ): LocalLightKind {
 
-	return { name: 'yunpeng', cost: 'none', testMode: 'stateless', land: { follower: 'the yunpeng\'s growth, then the lights\' refresh after the swap' }, sources: () => yunpeng.lights() };
+	return { name: 'yunpeng', cost: 'none', testMode: 'stateless', sources: () => yunpeng.lights() };
 
 }

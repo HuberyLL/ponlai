@@ -98,6 +98,7 @@ Contents:
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
+| A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 
 To read how much light reaches a surface, its colour and how much of it comes from the sun, apart
 from the albedos and the display chain, use `flags=lightOnly` (or `ambientOnly`) and
@@ -123,15 +124,17 @@ give: automation, A/B statistics and our own pass names.
 | Whether anything brightens as the sun goes down or comes up, and which of the dusk's shares (the weights of the night lighting layers, `DayCycle.ts`) causes it | `tools/island/dusk-grid.mjs` |
 | Where the slope of each night share may start and end, from a dusk grid | `tools/island/dusk-fit.mjs` |
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |
-| A base and a candidate page of the growing island side by side | `tools/island/capture-growth.mjs` |
+| Where the sea's life lies from above, how far out it reaches, and the swell at the bed it follows | `tools/island/sea-map.mjs` |
+| What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
+| Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
-| Whether a grown page draws what a fresh load of its land draws | `tools/island/verify-growth-swap.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |
-| The world generator's chunks: determinism, the dirty set, seams, locality | `tools/island/verify-world-chunks.mjs` |
+| The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
+| A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
 | The chunks' derived products against their builders | `tools/island/verify-chunk-derived.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
-| The island's growth over many seeds: the coast's shape, single steps, the lattice's margin | `tools/island/verify-growth-shape.mjs` |
+| What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |
 | Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |
@@ -141,9 +144,10 @@ give: automation, A/B statistics and our own pass names.
 | Question | Tool |
 | --- | --- |
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
-| The game's simulation, save, growth, session and rules' structure | `tools/game/verify-game.mjs` |
+| The game's simulation, save, session and rules' structure | `tools/game/verify-game.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
+| Where the page opens on a visit and a reload; a reload after a new world is a fresh visit | `tools/game/verify-opening.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)

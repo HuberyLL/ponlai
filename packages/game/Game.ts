@@ -3,12 +3,11 @@ import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { type CharacterShadow, FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, type Body, type LandLattice } from '../island/land.ts';
+import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { newGame } from './sim/Sim.ts';
-import { topFromTiles } from './sim/grid.ts';
-import { SAVE_KEY, UNREAD_KEY, keepsSave, readSlot, resumesSave, savedPieces } from './save.ts';
+import { SAVE_KEY, UNREAD_KEY, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -17,15 +16,14 @@ import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
 import { stockOf } from './sim/stock.ts';
-import type { EntityId, IslandInput, Items } from './sim/types.ts';
+import type { EntityId, Items } from './sim/types.ts';
 
 // The island as a game (the page at `/`): the headless session hosted in the app, with its view and UI.
 //
 // The island as a game (the page at `/`; `?review` is the art-review scene instead): the game around its simulation runs headless in a session
 // (Session.ts: the simulation of packages/game/sim, which runs the islanders' bodies, their needs and the
 // places they act at; its record, Chronicle.ts; the agent in its slot, the stand-in of plain rules by
-// default, sim/standin.ts; the leader's words; the save's contents; the island's growth), and the
-// app hosts it here: GameView draws the islanders and the chest into the scene.
+// default, sim/standin.ts; the leader's words; the save's contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
 // the weather and its forecast, the island's stock, the record), the islanders' tags and marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
@@ -40,8 +38,7 @@ import type { EntityId, IslandInput, Items } from './sim/types.ts';
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
-// A frame: `update` advances the session (a growth due asked for, the ticks, how near the next step
-// is: Session.advance) and returns the day clock's seconds the app steps the sky and the weather
+// A frame: `update` advances the session (its ticks: Session.advance) and returns the day clock's seconds the app steps the sky and the weather
 // by; `render` draws the islanders, and the record notes the sky the weather then shows
 // (Session.look).
 //
@@ -60,36 +57,38 @@ import type { EntityId, IslandInput, Items } from './sim/types.ts';
 // the debug panel's). The save is the simulation's state and the record as JSON with a version
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
-// start and saves every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
+// start and saves the player's game every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
 // when the page is hidden or left; a save it cannot read is copied aside before the first save
-// over it. The debug panel and the console save, load and start over by hand anywhere. The ground
+// over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
+// the title before the player plays (a new game on the world the page loaded) is never saved. A
+// world the address names (`seed`, `size`) other than the saved game's never saves over it, unless
+// `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
 // comes from the world generator's own exports: the land (its walkable grid, sim/grid.ts, spans the
-// land lattice's extent anchored to the world, so growth only opens cells). What changes the drawn scene at once (a simulation
+// land lattice's extent anchored to the world). What changes the drawn scene at once (a simulation
 // installed at start or load, the pause, a placed blueprint, the placement ring the
 // pointer moves) raises one of the game's scene events (`gameEvent`, declared below with
 // post/SceneEvents.ts), so the temporal anti-aliasing cuts its history or converges a paused frame
 // again.
 //
-// The island grows with the population (docs/design/game-design.md, "How the island grows"; Session.ts):
-// the session asks the app's island to grow once a step is due (`island.grow`, world/Growth.ts's
-// instant swap) and tells it each frame how near the next step is (`island.approach`, the sea
-// floor's rise over the coming piece). The swap hands the new land to `setIsland`, which is the
-// session's (the simulation's `addPiece`: the piece is counted there, whoever asked for the growth,
-// so the simulation's piece count is always the land step shown). The pending piece's land comes to
-// `setComing` once the app has it, and the simulation exposes its cells (Sim.comingLand). A save
-// keeps the piece count, and the app loads its world at it (WorldBoot.ts; the `grow` URL
-// option wins), so a game resumes on its own island; one loaded from the panel must stand on the
-// island shown.
+// The island is generated once, at load, and never changes in play (docs/design/game-design.md,
+// The island): a new game and a load stand on the island the page loaded, and the save names that
+// world (`world`), which the app generates again before it loads the save. A new world is a new
+// page: the app's `newWorld` reloads into it (front/Front.ts).
 
 export interface GameContext {
 	params: GameSettingsQuery;
+	/** the world the page loaded, by name (its seed's text and its size) */
+	world: WorldName;
 	scene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
 	/** the canvas, for the debug panel's send-to-click */
 	canvas: HTMLCanvasElement;
-	/** the grown land, and the island's top from the world's chunks (sim/grid.ts topFromTiles) */
+	/** the land and its grids, the walkable ground from the world's chunks (sim/grid.ts
+	 * topFromTiles) and the land's height (the world's height map) */
 	land: LandLattice;
+	grids: WorldGrids;
 	top?: Uint8Array;
+	height?: HeightFn;
 	dayCycle: DayCycle;
 	/** the app's weather: the sky the game shows, and its auto chain read ahead (the forecast) */
 	weather: Weather;
@@ -105,11 +104,6 @@ export interface GameContext {
 	refreshEnvironment(): Promise<void>;
 	/** compile the pipelines these objects will draw with (the scene's pass, the sun's shadow map) off the frame */
 	compileDraws( objects: THREE.Object3D[] ): Promise<void>;
-	/** the island's pieces the world was loaded with (its land step: the save's, or the `grow` URL option) */
-	pieces: number;
-	/** the app's growing island (world/Growth.ts): how near the next step is (0..1), and a grow that
-	 * resolves once the next piece is in and every dependent has followed (`setIsland` included) */
-	island: { approach( p: number ): void; grow(): Promise<void> };
 }
 
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
@@ -126,29 +120,20 @@ const gameEvent = declareSceneEvents( {
 
 const MAX_FRAME = 0.25;
 
-// The simulation's island from the world generator's own exports: its land and top.
-// the world's chunks as the game reads them: their walk tiles (sim/grid.ts topFromTiles)
-type WalkTiles = Parameters<typeof topFromTiles>[ 0 ];
-
-function islandInput( land: LandLattice, top?: Uint8Array ): IslandInput {
-
-	return { land, top };
-
-}
-
 export class Game {
 
 	static async start( context: GameContext ): Promise<Game> {
 
 		const game = new Game( context );
 		// a new game starts at the app's hour (the `hour` URL option), on the island loaded
-		const saved = resumesSave( context.params ) ? game.savedGame( game.keeps ) : null;
-		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, pieces: context.pieces, bodies: game.bodies } );
-		// (a save stands on the world loaded for it, unless the `grow` URL option chose another)
-		sim.state.pieces = context.pieces;
+		const saved = resumesSave( context.params ) ? game.savedGame() : null;
+		const sim = saved?.sim ?? newGame( game.session.island, { startHour: game.startHour, bodies: game.bodies } );
 		if ( context.params.has( 'paused' ) ) sim.paused = true;
-		game.resumed = saved !== null;
+		// `new` is the player's new game (the create page's, or the address's), saved over the slot at once
+		const fresh = context.params.has( 'new' );
+		game.resumed = saved !== null || fresh;
 		await game.begin( sim, saved?.record );
+		if ( fresh && game.keeps ) game.autosave();
 		if ( game.keeps ) {
 
 			// a page hidden (another tab, a minimised window, a phone's app switch) may never show again
@@ -165,7 +150,7 @@ export class Game {
 	}
 
 	/** the game around the simulation, headless (Session.ts): the simulation, its record, the agent,
-	 * the leader's words, the island's growth */
+	 * the leader's words */
 	readonly session: Session;
 	private view: GameView | null = null;
 	private readonly context: GameContext;
@@ -183,8 +168,12 @@ export class Game {
 	readonly settings = new PlayerSettings();
 	/** whether the app keeps the save itself: resumes it at start and saves as the game runs (save.ts) */
 	readonly keeps: boolean;
-	/** whether a saved game was resumed, or one begun since: the title's 继续 (front/Front.ts) */
+	/** whether the game is the player's: a saved game resumed, or one the player began since (the
+	 * title's 继续, front/Front.ts); only the player's game is saved */
 	resumed = false;
+	// whether the app may write the slot: not while it holds a game of another world than the one
+	// the address named (until the player starts a new game here)
+	private mayWrite: boolean;
 	/** when the game was last saved (ms since the epoch), by hand or by the app; null: not since the page loaded */
 	savedAt: number | null = null;
 	// the hour a new game starts at: the app's (the `hour` URL option)
@@ -201,8 +190,10 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( islandInput( context.land, context.top ), { grow: () => context.island.grow(), approach: ( p ) => context.island.approach( p ) } );
+		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height, world: context.world } );
 		this.keeps = keepsSave( context.params );
+		const slot = inspectSave( readSlot() );
+		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );
 		this.startHour = context.dayCycle.hour;
 		this.bodies = parseBodies( context.params.get( 'bodies' ) );
 
@@ -222,23 +213,6 @@ export class Game {
 
 	}
 
-	/** The island grew by a piece (Growth.ts's swap): the simulation's ground follows the new land,
-	 * its top from the world's chunks on it (their walk tiles, sim/grid.ts topFromTiles), and counts
-	 * the piece (Session.setIsland); a saved game loads onto it. */
-	setIsland( land: LandLattice, chunks: WalkTiles ): void {
-
-		this.session.setIsland( islandInput( land, topFromTiles( chunks ) ) );
-
-	}
-
-	/** The next piece is ready in the app (Growth.ts), with the world's chunks on it: the simulation
-	 * sees its cells (Session.setComing). */
-	setComing( land: LandLattice, chunks: WalkTiles ): void {
-
-		this.session.setComing( islandInput( land, topFromTiles( chunks ) ) );
-
-	}
-
 	/** A new islander near the island's middle (the debug panel's population bump); returns its id. */
 	addIslander(): EntityId {
 
@@ -248,33 +222,36 @@ export class Game {
 
 	}
 
-	/** The saved game, or null when there is none or it cannot be read. One that cannot be read is
-	 * copied aside (UNREAD_KEY) when `setAside`: the app is about to save over it. */
-	private savedGame( setAside = false ): { sim: Sim; record: RecordSave } | null {
+	/** The world the page loaded, by name. */
+	get world(): WorldName {
+
+		return this.context.world;
+
+	}
+
+	/** What the save slot holds now (save.ts inspectSave): the title and the create page say so. */
+	slot(): SlotState {
+
+		return inspectSave( readSlot() );
+
+	}
+
+	/** The saved game on the world shown, or null when there is none, it cannot be read or it is of
+	 * another world. */
+	private savedGame(): { sim: Sim; record: RecordSave } | null {
 
 		const json = readSlot();
 		if ( json === null ) return null;
 		try {
 
-			const saved = this.session.read( json );
-			if ( saved ) return saved;
+			return this.session.read( json );
 
 		} catch ( error ) {
 
 			console.error( 'Could not load the saved game', error );
+			return null;
 
 		}
-		if ( setAside ) {
-
-			try {
-
-				localStorage.setItem( UNREAD_KEY, json );
-				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }, and a new game started` );
-
-			} catch { /* storage refused: the slot is not written either */ }
-
-		}
-		return null;
 
 	}
 
@@ -306,7 +283,7 @@ export class Game {
 
 	}
 
-	/** Advance the session by a frame (Session.advance: the island's growth, the simulation); returns
+	/** Advance the session by a frame (Session.advance: the simulation); returns
 	 * the day clock's seconds to advance the sky and the app's weather by. */
 	update( rawDt: number ): number {
 
@@ -374,6 +351,14 @@ export class Game {
 		const json = this.session.save( this.weatherNow().shown );
 		try {
 
+			// a save this build cannot read is kept aside, never lost unseen
+			const old = readSlot();
+			if ( old !== null && inspectSave( old ).kind === 'unreadable' ) {
+
+				localStorage.setItem( UNREAD_KEY, old );
+				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }` );
+
+			}
 			localStorage.setItem( SAVE_KEY, json );
 			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
 			this.savedAt = Date.now();
@@ -391,12 +376,13 @@ export class Game {
 
 	}
 
-	/** The app's own save, as the game runs and as the page is hidden or left: skipped when
-	 * nothing changed since the last. */
+	/** The app's own save of the player's game, as the game runs and as the page is hidden or left:
+	 * skipped when nothing changed since the last, and for a game the player has not taken up. */
 	autosave(): void {
 
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
 		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
+		if ( ! this.resumed || ! this.mayWrite ) return;
 		this.session.look( this.weatherNow().shown );
 		if ( this.contents() !== this.lastSaved ) this.save();
 
@@ -409,24 +395,24 @@ export class Game {
 
 	}
 
-	/** Resume the saved game; says whether it was loaded. A save stands on its own island: one of
-	 * another piece count loads with the app (`?load`), not here. */
+	/** Resume the saved game; says whether it was loaded. */
 	async load(): Promise<string> {
 
-		const pieces = savedPieces( readSlot() );
-		if ( pieces !== null && pieces !== this.sim.state.pieces ) return `The save stands on ${ pieces } pieces, this island on ${ this.sim.state.pieces }: reload with ?load`;
 		const saved = this.savedGame();
 		if ( ! saved ) return 'No saved game was loaded';
 		await this.begin( saved.sim, saved.record );
+		this.resumed = true;
 		return 'Loaded';
 
 	}
 
-	/** A new game on the island shown, at the app's start hour; where the app keeps the save it
-	 * replaces the saved game at once. */
+	/** The player's new game on the island shown, at the app's start hour; where the app keeps the
+	 * save it replaces the saved game at once. */
 	async startOver(): Promise<string> {
 
-		await this.begin( newGame( this.session.island, { startHour: this.startHour, pieces: this.sim.state.pieces, bodies: this.bodies } ) );
+		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
+		this.resumed = true;
+		this.mayWrite = true;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
 

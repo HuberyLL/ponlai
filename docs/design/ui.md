@@ -111,7 +111,9 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 苍 cang | labels and inactive choices |
 | 金 jin | selection only |
 | 琥珀 hupo | the satiety bar |
-| 天水碧 tianshuibi | the hydration bar |
+| 天水碧 tianshuibi | the hydration bar; the shallows on the loading screen's map |
+| 象牙 xiangya | sand on the loading screen's map |
+| 竹青 zhuqing | meadow on the loading screen's map |
 | 朱 zhu | alerts and shortages |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
@@ -274,7 +276,8 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 
 ## The front end
 
-The screens around play, in their order: loading, the title, play, the pause menu, the settings.
+The screens around play, in their order: loading, the title, a new world, play, the pause menu,
+the settings.
 They follow the principles above: no frames, the mist shadow under text, choices as words in 缟
 with one 金 stroke under the chosen one and the others 苍, calligraphy for the name and the
 screens' headings only. Each choice is a key of the catalogue; the graphics options are data
@@ -282,25 +285,62 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
 
 ### Loading
 
-- The name 蓬莱 in calligraphy, a brush stroke beneath that fills as the load goes, the stage's line
-  in 苍 (天空, 岛屿, 草木, 研墨调色 for the shaders) and the exact percentage.
-- The progress is real: it moves when the load passes a stage, each stage at the share of a first
-  load's time it ends at. Avoid a timer or a spinner: a slow stage reads as slow.
-- The same screen covers a first load and the reload a setting asks for.
+- Before the title alone (a plain visit, which loads no world), a plain dark screen: no name, no
+  bar, since nothing there is a world's load. The whole title (its backdrop, the name, the choices)
+  comes in together in a short fade once the backdrop's first frame is drawn.
+- Loading a world: in the middle the island's map seen from above, its edge dissolving into the
+  screen's sea, in a box of fixed size so nothing moves before the map is known or as it fills in;
+  the title's own mark, smaller (its calligraphy and gradient with the hairline 黛 shadow, no
+  glow), upright beside the box's top left; beneath the box the world's seed and size
+  (种子 tide-moon 中), one brush stroke that fills with the load, and one line in 苍: the step under
+  way in plain words, with its count where it has one, and the exact percentage. The steps:
+  生成地形 128 / 331 (the world's chunks), 启动渲染, 构建岛屿, 编译着色器 42 / 97 (the warm-up's
+  compiles), 进入世界.
+- The map fills in as the world is generated: the land's outline first, faint, then each chunk's
+  tile as it arrives, nearest the island view's pivot first, in the colours of its ground (the sea
+  天水碧 in the shallows fading into the screen's dark with depth, sand 象牙, meadow 竹青, rock
+  苍), lit by its relief. A world from the cache draws whole at once.
+- The progress is real: the stroke moves only when a piece of the load completes (a chunk, a stage,
+  a compile), each piece at its measured share of a new world's load, and never between. Avoid a
+  timer or a spinner: a slow step reads as slow.
+- The same screen covers a new world, 继续 from the title alone, and the reload a setting asks for;
+  the title's choice puts the world's face over the page at once, before the reload.
 
 ### Title
 
 - The name 蓬莱 upright (vertical writing) at the left third, large, over a soft 黛 mist; the
   choices beside it: 继续 (only when a save exists), 新游戏, 设置.
-- Behind it the island lives: the sea moves, the camera turns slowly round the island, the time of
-  day stands still.
+- A save this version cannot read (another version of the game or of the world's generator, or
+  damaged) shows one line in 朱 under the choices saying so; it is never deleted unseen.
+- A visit opens on the title alone, before any world: behind it the open sea and the sky, live, in
+  the island's look on a clear afternoon. The camera floats low over the water and drifts slowly,
+  the sun to the right of the middle, so its glitter lies away from the name; the waves, the clouds
+  and the sun move. No world is generated until the player picks one: 继续 and a new world each
+  reload into it, behind the loading screen.
+- The title's backdrop before any world is one replaceable part: a pre-rendered loop of the sea is
+  meant to replace the live sea, which then stays as its fallback.
+- After play's 返回标题, the title stands over the loaded world: the island lives behind it, the sea
+  moves, the camera turns slowly round the island, the time of day stands still. 继续 returns to
+  play at once.
 - Choosing to play sinks the title into the mist and surfaces the game's interface.
+
+### New world
+
+- 新游戏 opens it. The heading 新世界 and a long stroke, then two rows in the settings' form: 大小
+  (小, 中, 大, each with its flat land's area) and 种子, a field whose placeholder says that an empty
+  seed is random. At the foot the keys' hints, 创建 and 返回.
+- 创建 asks first when a save exists (one slot): the new world replaces it. The question's focus
+  starts on 取消, so a second Enter never overwrites the save. A seed and size that name the world
+  on screen start over without a reload; any other reloads the page into the loading screen.
+- Keys: ↑/↓ between the rows and the foot, ←/→ the size, Enter in the field creates, Esc goes back.
 
 ### Pause
 
 - Esc in play, when no part of the interface takes it (a selection, the build bar, the record),
   opens it. The world dims and stands still.
 - The heading 暂停 in calligraphy, then 继续, 设置, 返回标题. 返回标题 saves first. Esc resumes.
+- Low at the left, the world's seed in figures and its size, with 复制, which copies the seed (or
+  selects it where the clipboard is not allowed) and says so for two seconds.
 
 ### Settings
 
@@ -317,8 +357,8 @@ what it is.
   - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, the
     brightness, the performance readout.
   - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 场景 and 效果.
-  - 操控: the camera's pan, rotation and zoom speeds, the turn's and tilt's inversions, the button
-    that turns the view and the pan at the screen's edge.
+  - 操控: the camera's pan, rotation and zoom speeds, the turn's inversion and the pan at the
+    screen's edge.
   - 键位: each action's two keys.
   - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
     scale, the clock's format.

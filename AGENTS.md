@@ -65,10 +65,11 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
 
 - Lookdev and lighting are kept strictly apart (`docs/design/art-direction.md`, How the look is
   made). A new material follows the building skill and its binding's Materials section.
-- Simulation and generation are deterministic and path-independent: the world, its growth, the
-  weather, the wind and every integrated state are functions of the land, seeds, scene clock and
-  weather, never of the path or the thread count. After a growth swap or a scene jump, the page
-  holds what a fresh load holds (`ARCHITECTURE.md`, rule 4).
+- Simulation and generation are deterministic and path-independent: the world, the weather, the
+  wind and every integrated state are functions of the land, seeds, scene clock and weather, never
+  of the path or the thread count. After a scene jump, the page holds what a fresh load holds
+  (`ARCHITECTURE.md`, rule 4). What moves on its own (animals, bodies) may instead be a stepped
+  simulation: a fixed step from a seeded start that a load and a jump both make (rule 4).
 - Code that changes the scene reads the scene clock or its step, never the wall clock; the
   exceptions are in rule 17 (partly: `ponlai/scene-clock`).
 - A scene jump clears a history-dependent effect; the effect converges on a still scene or the test
@@ -149,7 +150,7 @@ WGSL or GLSL strings; TSL's `mix`, `step`, `smoothstep` in the function form; no
 one owner of timestamp queries; vegetation found by `userData.vegetation`, not `alphaToCoverage`;
 imports only from the layers below; a package imported only through its entry points (add a newly
 needed name there); each `userData` key on its layer's list; a plant kind, a kind of local light or
-an extra pass declares its cost setting, test-mode behaviour and land dependence; three.js internals
+an extra pass declares its cost setting and test-mode behaviour; three.js internals
 used only in `packages/render/three/`; nothing binary or over 1 MiB in git; REUSE, and SPDX tags in
 every `/*!` notice. Run `npm run lint:docs` before a commit that changes Markdown.
 
@@ -157,7 +158,6 @@ every `/*!` notice. Run `npm run lint:docs` before a commit that changes Markdow
 
 | After changing | Run | It holds |
 | --- | --- | --- |
-| The growth, what depends on the land's shape, instancing, an index rewritten in place | `island/verify-growth-swap` | A grown page draws a fresh load's frame; a swap never builds a pipeline; instanced kinds keep a fixed capacity (Instance matrices); an index rewritten in place is a `Uint32Array` (Index buffers) |
 | A scene event, a history, the scene jump, the build order | `island/verify-scene-jump`, parity captures | A jump draws a fresh load's frame; the order materials first build in affects the output (Build order) |
 | A draw, a material, a pass, a one-time render | `render/verify-first-use`; a pass, `render/verify-frame-graph-gpu` too | The graph's warm-up precompiles each draw's pipeline (Pipeline precompilation); a one-time render waits for it (Draws skipped while compiling) |
 | A storage buffer that grows | `render/verify-storage-realloc` | It grows by a new attribute (Storage buffers) |
@@ -176,9 +176,8 @@ that is broken a second time gets one in the change that meets it.
 ## Before a task, read
 
 - A pass, a plant kind or a local light: `docs/reference/extension-points.md`. The world's
-  generator: `packages/island/world/Chunks.ts`'s header; what depends on the land's shape:
-  `Growth.ts`'s header. A history-dependent effect: `docs/bindings/verifying-rendering-changes.md`,
-  History.
+  generator: `packages/island/world/Chunks.ts`'s header. A history-dependent effect:
+  `docs/bindings/verifying-rendering-changes.md`, History.
 - Gameplay: `docs/design/game-design.md`; game content: `packages/game/sim/content/README.md`; game
   UI: `docs/design/ui.md`. The look and what to avoid: `docs/design/art-direction.md` and the pages
   it links, `docs/reference/look-values.md`.
@@ -190,7 +189,7 @@ that is broken a second time gets one in the change that meets it.
 The folders in full: `ARCHITECTURE.md`, Code map; file by file: `node tools/repo/code-map.mjs`.
 `app/`: the app layer (entry, assembly, frame loop, GUI, scene jump); `app/scenes/`, `scenes.html`:
 the render pipeline's test scenes. `packages/render/`: the render pipeline, built without the
-island. `packages/island/`: the island, its world in chunks, grown in place. `packages/game/`: the
+island. `packages/island/`: the island, its world generated once in chunks. `packages/game/`: the
 game at `/`, its headless rules in `sim/`. `tools/`: checks, captures, probes, profiling, the GPU
 lock, the code lint. `packages/render/`, `packages/island/` and `tools/` have their own rules in an
 `AGENTS.md`. `skills/`: linked from `.claude/skills/`. `docs/`: the documentation by kind

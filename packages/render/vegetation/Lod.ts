@@ -17,8 +17,7 @@ type F = THREE.Node<'float'>;
 //   the area planted. The meadow's cost at the island view was its vertex stage (hiding the meadow
 //   saved the same time at 1080p as at 1440p), so fewer parts is what saves there.
 // - It is a function of the view camera's distance to the record alone: no hysteresis and no
-//   state, so a paused frame does not depend on the camera's path, and a grown island draws as a
-//   fresh load of it does. Other cameras (the sun's map, the rain's bake) take every part.
+//   state, so a paused frame does not depend on the camera's path. Other cameras (the sun's map, the rain's bake) take every part.
 // - Within the reference distance the share is exactly 1, so near records are untouched to the
 //   bit: a kind multiplies its own near curve by it.
 // - Two ways to land it (the meadow takes the first): drop parts and widen the kept ones (a draw

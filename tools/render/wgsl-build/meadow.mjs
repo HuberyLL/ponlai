@@ -6,7 +6,7 @@
 
 import { createDisplacementField } from '../../../packages/render/vegetation/Displacement.ts';
 import { trailCurve } from '../../../packages/island/world/Trample.ts';
-import { GROWTH } from '../../../packages/island/world/IslandGrowth.ts';
+import { LAND } from '../../../packages/island/world/LandLattice.ts';
 
 export default async function () {
 
@@ -15,12 +15,12 @@ export default async function () {
 	// The blades' modules load after the sprites' material is made: three names a storage buffer by
 	// its node's id, a count of the nodes made so far, so the shaders' text follows the order the
 	// modules make their nodes in.
-	const displacementField = createDisplacementField( 2 * GROWTH.half );
+	const displacementField = createDisplacementField( 2 * LAND.half );
 	displacementField?.source( trailCurve );
 	const { buildGrass, plantGrass } = await import( '../../../packages/island/world/Grass.ts' );
 	const { shared } = await import( '../../../packages/render/shared.ts' );
 	if ( displacementField ) shaders.push( [ 'displacement-sprite', { material: displacementField.mesh.material, object: displacementField.mesh } ] );
-	const grass = buildGrass( plantGrass( new Float32Array( 0 ), { data: new Float32Array( 4 ), nx: 1, nz: 1, x0: 0, z0: 0, cell: 0.1 } ), shared );
+	const grass = buildGrass( plantGrass( new Float32Array( 0 ), { data: new Float32Array( 4 ), nx: 1, nz: 1, x0: 0, z0: 0, cell: 0.1 }, () => 0 ), shared );
 	for ( const mesh of grass.children ) shaders.push( [ mesh.name, { material: mesh.material, object: mesh } ] );
 	return shaders;
 

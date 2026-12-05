@@ -25,7 +25,8 @@ Contents:
 ## View and capture
 
 - `paused` pauses the scene, `t` sets the scene time, and `dpr` pins the render pixel ratio.
-- `polar` and `az` set the island view's tilt and heading (40 and 180 degrees by default).
+- `polar` and `az` set the island view's tilt and heading (45 and 180 degrees by default); the
+  island view keeps that tilt while the hand moves it.
 - `dist` sets the camera's distance in metres from the default pivot. Without it, the island view
   frames the land and its shallows (`IslandFraming.ts`). When the framing of the land alone, from
   the view's heading, is nearer, the camera moves in to that distance.
@@ -34,10 +35,6 @@ Contents:
 - `gui` shows the GUI.
 - `camera` selects the camera: `orbit`, the default, is the island camera; `free` flies with the
   mouse, WASD, Q/E and Shift.
-- The island view's field of view widens as the camera zooms in. `nearFov` sets the field of view
-  in degrees at the closest zoom (42 by default; `off` keeps 27 at every distance). `nearFovFrom`
-  sets the distance in metres from which it widens (50 by default). The GUI's Camera folder has the
-  same three controls.
 - A paused page removes its loading screen at once, without the fade, so a capture of a paused
   frame never includes the loading screen.
 - `paused` also puts the page in the test mode (`packages/render/debug/TestMode.ts`;
@@ -46,53 +43,43 @@ Contents:
 
 ## The island
 
-- `seed` sets the world's seed (1 by default: Ponlai's island). `grow` sets the number of growth
-  steps after the starting island (0 by default, up to `GROWTH.maxSteps`). The app generates its
-  world from that land in 16 m chunks and frames its views on it. Debug pages expose
-  `window.__PONLAI__.land` for the tools to frame their views by: `seed`, `step`, `bounds`,
-  `centroid`, the views' `scale` relative to the first island, and the default pivot `target`. It
-  follows the island as it grows.
+- `seed` sets the world's seed: a whole number, or any other text, which is hashed to one
+  (`packages/island/world/WorldSeed.ts` `seedOf`: white space at both ends trimmed, full-width
+  forms read as ASCII, at most 64 characters). `size` sets the island's size: `small`, `medium` or
+  `large`, 3,000, 5,000 or 8,000 m² of flat land. With neither, the page shows the saved game's
+  world when it resumes one, else seed 1 and medium (`app/WorldBoot.ts`); a blank seed is 1. The
+  create page names a new world the same way: it reloads the page with `seed`, `size` and `new`
+  for that load alone, and the page drops them from its address as it opens (`app/Opening.ts`). An
+  address that asks for `new` itself drops it at once, and the world once the game is saved. A page
+  whose address names another world than
+  the save's starts a new game there and keeps the save until `new` replaces it. The seed and the
+  size are the generator's only inputs: the app generates the island they make
+  (`packages/island/world/Playability.ts` `generateIsland`) and its world in 16 m chunks, once, at
+  load, and frames its views on it. Debug pages expose `window.__PONLAI__.land` for the tools to
+  frame their views by: `seed`, `size`, `candidate` (the retry that passed the playability checks),
+  `bounds`, `centroid`, the views' `scale` relative to the island they were placed for, and the
+  default pivot `target`.
 - `bamboo=cover,height` loads a different bamboo setup (packages/island/world/BambooGroves.ts): the
   share of the land its groves cover (0 to 1) and a grown culm's height (m). If either value is
   left out, it keeps its default. It is a load-time option for comparing looks. The culms, and the
   meadow's thinning under the groves, follow it. The canopy's shadowing baked into the world's
   chunks (their sky visibility) and the ambient light's probes
   (packages/island/world/AmbientProbes.ts) keep the default groves.
-- Growing in place (packages/island/world/Growth.ts): the Grow control (the GUI's Island folder) or
-  `await __PONLAI__.growth.grow()` generates the next piece in the background and swaps it in. The
-  promise resolves once the frames after the swap are done. From then on, the page keeps the next
-  piece generated ahead. The game's page generates it from its start. `growth.start()` generates it
-  ahead on any page without growing, for a probe that needs the piece ready.
-  - `growth.state` holds the step shown, the next piece's phase, and the last swap's chunks and
-    times (the preparation, the swap's frame by part, and the frames after it). It also holds
-    `work`, the growth's own main-thread time per frame: `max`, its `stage`, `frames` as pairs of
-    page time and ms, steps over 0.6 ms in `slow`, and the page times when the preparation began,
-    the swap happened and its frames ended.
-  - `growth.chunkHashes()` returns the shown chunks' hashes. They are equal on a grown page and on a
-    page loaded with `grow` at the same step. `growth.fieldBytes()` returns the world fields' GPU
-    bytes.
-  - The island view (key R, `setCameraView( 'island' )`) frames the land shown. A camera that holds
-    the island view glides to the new framing (at once while paused). A camera moved elsewhere, by
-    a tool or by the user, stays where it is.
+- `plants=off` (debug pages) loads the land without its plants, for the tools that measure the
+  land's own light (`tools/island/meadow-light.mjs`, key:ambient): no bamboo groves (no culm, no
+  canopy, no grove floor, so the meadow grows whole) and no yunpeng
+  (packages/island/world/BambooGroves.ts `setPlants`). Unlike `bamboo=`, it also reaches what the
+  world's chunks bake: the ambient light's probes see no groves, and neither does the canopy's
+  shadowing under `flags=canopyShadow`. The meadow's blades are no occluder in either bake, so
+  `flags=bareGround` with it leaves the land alone. Without it, nothing changes.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.
-- `approach` (0 to 1, 0 by default) sets the progress toward the next piece, and applies the shoal
-  under it (packages/island/world/SeabedRise.ts) at once. Above 0, the page generates the next
-  piece and keeps its loading screen up until the shoal is written, so a paused load is
-  reproducible. It is a scene option: a scene jump sets it as a load does. On a running page, use
-  the Island folder's Approach slider (eased over seconds of scene time, or at once while paused),
-  `growth.approach( p )` (eased) or `await growth.approachNow( p )`. `growth.rise.state` holds the
-  approach; R, the shoal's rise as shown from 0 to 1 (`r`, its `target`, and the R last
-  `written`); the pending `tiles`; their largest `rise` (m); the `writes`; and the last write's
-  `ms`.
 - `worldCache=off` generates every chunk of the island, as on a first visit, instead of loading it
   from the browser's IndexedDB cache (`packages/island/world/WorldChunks.ts`). The cache keeps one
-  record per chunk, so after the land grows by a piece, a load reads from the cache the chunks the
-  piece did not reach. The diagnostics' `worldCache` counts the records read (`hits`, of the chunks
-  and the land). The cache keeps the records of the two land versions loaded last (each a seed and
-  a `grow` step) and deletes the rest after a load. So going back to an older step rebuilds the
-  chunks it does not share with those two versions.
+  record per chunk. The diagnostics' `worldCache` counts the records read (`hits`, of the chunks
+  and the land). The cache keeps the records of the two lands loaded last (each a seed) and deletes
+  the rest after a load.
 - `terrainHex=0` gives the cliff plain triplanar tiling and smooth layer masks. The option is read
   only when the material is built. For an A/B inside one page, swap each cliff material to its
   other variant through `material.userData.terrainVariant`, as `TerrainMaterial.ts` shows.
@@ -250,8 +237,9 @@ page are in `packages/render/debug/DebugFlags.ts`.
 
 - `debug` makes a production page a debug page, as the development server and `profile` do. A
   debug page has the handles on `window` (`__PONLAI__`, `__THREE_GAME_DIAGNOSTICS__`,
-  `__PONLAI_WORLD__`), the parked weathers, and the options read on debug pages only (the table
-  below marks them).
+  `__PONLAI_WORLD__`, `__PONLAI_LOAD__`), the parked weathers, and the options read on debug pages
+  only (the table below marks them). Like a world's name, `debug` and `profile` open the game's page
+  on its world rather than on the title alone (Game, below); the development server alone does not.
 - `flags=<name>:<value>,...` (debug builds) sets `debugFlags` as the page loads, before anything
   reads them. Values are `true` / `false`, numbers or strings; `mv.<source>` sets a motion vector
   source. For example, use `flags=gtao:false` in a capture's or clip's `--q`. A name alone reads as
@@ -618,8 +606,7 @@ the island's or the game's.
   would reflect, in the scene's units. The view is built on first show, so a page without it
   compiles nothing for it.
   - The probe lattice from a script: `__PONLAI__.ambientVolume.info()` (origin, dims, spacing,
-    probes, bytes) and `await __PONLAI__.ambientVolume.hash()` (the SHA-256 of its bits, the same
-    on a grown page as on a fresh load of its land).
+    probes, bytes) and `await __PONLAI__.ambientVolume.hash()` (the SHA-256 of its bits).
   - The relit output (`packages/render/lighting/AmbientRelight.ts`):
     `await __PONLAI__.ambientRelight.readback()` (its texels as floats, with the texture's size)
     and `await __PONLAI__.ambientRelight.hash()` (the SHA-256 of them; the first call builds one
@@ -708,9 +695,18 @@ the island's or the game's.
 
 ## Game
 
-- The page at `/` is the game. It opens on the title screen over the live island
-  (`packages/game/front/Front.ts`). `opening=play` opens straight into play instead; a reload for a
-  setting made in play does the same.
+- The page at `/` is the game (`app/Opening.ts`). A plain visit opens on the title alone, over the
+  live open sea, and generates no world (`app/TitlePage.ts`); the world is generated after the
+  player picks one, behind the loading screen. An address that names a world or is a tool's
+  (`seed`, `size`, `load`, `new`, `paused`, `review`, `debug`, `profile`) opens on the title over
+  the live island instead (`packages/game/front/Front.ts`), as does a reload for a setting made on
+  that title. `opening` names where the page opens: `sea` (the title alone), `title` (the title
+  over the world) or `play` (straight into play, as a reload for a setting made in play and the
+  title's 继续 and new world do). A reload of a page the front end opened (继续 or a new world) is a
+  fresh visit: the title alone, 继续 for the save (`tools/game/verify-opening.mjs`).
+- `loadingView=<share>` (debug pages) shows the loading screen again over the loaded page as it
+  stood at that share of its bar (0 to 1), from the load's recorded events, for a capture of the
+  screen mid-load. Debug pages publish those events as `window.__PONLAI_LOAD__.timeline()`.
 - `review` loads the art-review scene instead of the game: one islander walking a loop, the GUI.
   The capture, parity, probe, profile and verify tools load it (`tools/kit/page-query.mjs`).
 - `graphicsStore=on|off` sets whether the page reads and writes the player's graphics settings
@@ -722,14 +718,17 @@ the island's or the game's.
 - `hour` sets the start hour (default 8).
 - `dayLength` sets the real seconds per game day at 1x (default 1440: 24 minutes).
 - `paused` starts the game paused; the scene runs again once the game does.
-- `load` resumes the game saved in this browser. Its world is loaded at the save's piece count
-  unless `grow` is given.
-- `new` starts a new game, which replaces the save when it first saves.
+- `load` resumes the game saved in this browser, on the world the save names (the page generates
+  that world unless `seed` or `size` names another, which a save is never loaded on).
+- `new` starts a new game on the page's world, which replaces the save at once where the page keeps
+  it (`autosave`).
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a
   game left in its browser profile nor leaves one. `load` resumes the save whatever `autosave` says
-  (`packages/game/save.ts`).
+  (`packages/game/save.ts`). A save of another version of the save's shape or of the world's
+  generator is not read: the title says so, and the page keeps it under `ponlai.game.unread` when it
+  first saves over it.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings
@@ -746,8 +745,7 @@ the island's or the game's.
   a new game (`saved`: when the game was last saved, and whether autosave is on). It shows one
   islander's body (position, the action under way, whether a thought is in progress) and sends it
   walking to the next click on the island.
-  - Its Growth subfolder shows the population against the next growth step and adds an islander:
-    one piece per 2 islanders above 3, so the island grows at 5 islanders.
+  - Its Islanders subfolder shows the population and adds an islander.
   - Its Interface subfolder shows the states the game does not reach yet: "many rows (x3)" (the
     build roster three times over, more resource kinds than the row shows in full), "placeholder
     days" (nine days in the record), "hearing agent" (hears the player, thinks for a few seconds
@@ -762,14 +760,13 @@ the island's or the game's.
   - `think( id )`, `walkTo( id, x, z )`, and `placeBlueprint( kind, x, z )`: a building of a kind,
     `'chest'`, any number of them, each with an id such as `chest1`; it returns the reason it
     cannot, or null.
-  - `focus( id )`, `setPaused`, `togglePause`, `addIslander()`, `save` and `load` (a save of
-    another piece count loads only with the page), `startOver()` (a new game on the island shown),
+  - `focus( id )`, `setPaused`, `togglePause`, `addIslander()`, `save` and `load`, `startOver()`
+    (a new game on the island shown),
     `autosave()` (the page's save, skipped when nothing changed), `.keeps` and `.savedAt`.
   - `speak( words, ids | 'all' )`: the player's words, into the record and to an agent that hears;
     it returns the reason it cannot, or null. `say( id, words )`, `setNeed( id, need, value )`,
     `forecast( hours )` (the weather's changes, in game hours), `.record` (the record's entries)
     and `.ui` (`setMany( true )`).
-  - `.sim.comingLand` holds the next piece's cells once the page has them.
 
 ## Every option
 
@@ -827,11 +824,11 @@ the two equal).
 | `ambientProbes` | `off`, `sky`, `bounce`, `irradiance` | off | render | shows the ambient light's probes (debug pages only) |
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |
 | `cameraInput` | `on`, `off`, named bare | on | island | `off`: the hand does not move the island camera; named bare, as `on` |
-| `seed` | a whole number | 1 | island | the world's seed |
-| `grow` | a whole number from 0 | the save's pieces in the game, 0 under `review` | island | growth steps after the starting island (up to `GROWTH.maxSteps`) |
+| `seed` | text | 1 | island | the world's seed: a whole number, or any text (hashed) |
+| `size` | `small`, `medium`, `large` | medium | island | the island's size: 3,000, 5,000 or 8,000 m² of flat land |
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
-| `approach` | a number, 0 to 1 | 0 | island | the progress toward the next piece, its shoal put on at once |
+| `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
@@ -841,13 +838,11 @@ the two equal).
 | `new` | named (its value unread) | off | game | starts a new game |
 | `autosave` | `on`, `off` | on, off in an automated browser | game | whether the app keeps the save itself |
 | `lang` | text | the player's choice, else zh-CN | game | the interface's language (`zh-CN`, `en`) |
-| `polar` | a number | 40 | app | the island view's tilt (degrees) |
+| `polar` | a number | 45 | app | the island view's tilt from straight down (degrees), fixed while the hand moves it |
 | `az` | a number | 180 | app | the island view's heading (degrees) |
 | `dist` | a number from 0 | frames the land | app | the island view's distance from the default pivot (m) |
 | `gui` | named (its value unread) | hidden | app | shows the GUI |
 | `camera` | `orbit`, `free` | orbit | app | the island camera or the free flight |
-| `nearFov` | a number, 1 to 179, or `off` | 42 | app | the island view's fov at its closest zoom (degrees; `off`: 27 at every distance) |
-| `nearFovFrom` | a number from 0 | 50 | app | the distance the fov widens from (m) |
 | `soil` | `0`, `1` | on | app | `0`: the ground without its soil layer |
 | `autoQuality` | `detect`, `off` | a first visit times the GPU | app | `detect` times the GPU again to choose the tier, `off` keeps high |
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
@@ -855,7 +850,8 @@ the two equal).
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants` | none | app | the test scene `scenes.html` shows |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
-| `opening` | `title`, `play` | title | app | where the game opens: the title screen, or straight into play |
+| `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
+| `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |
 | `tier.<setting>` | text | the tier's | render | overrides one setting of the tier (`tier.post.hazeGrid.width=128`) |
 
 <!-- every-option:end -->

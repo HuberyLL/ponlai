@@ -6,13 +6,12 @@ import {
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, runSteps, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, textureSteps, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
-import type { WorldData } from './types.ts';
-import { GROUND_A, HEIGHT_MAP, LIP, SINK, SWARD_DEPTH, grassSteps, type GrassPlan } from './GrassGround.ts';
+import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
+import { GROUND_A, HEIGHT_MAP, LIP, SINK, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
 import { soilGroveAt } from '../materials/Soil.ts';
 export { plantGrass, type GrassPlan } from './GrassGround.ts';
-import { canopySteps, crownSteps, setCanopyTop, setSwardField, swardSteps } from './SwardField.ts';
+import { canopyTopMap, setCanopyTop, setSwardField, swardMap, tuftCrowns } from './SwardField.ts';
 
 // The meadow: one grass blade per cell of a world grid, generated on the GPU as the view changes.
 // Each blade is drawn on its own, not as a card of many, so the wind moves every blade and the
@@ -68,7 +67,7 @@ import { canopySteps, crownSteps, setCanopyTop, setSwardField, swardSteps } from
 // - The ground under the blades (TerrainMaterial.ts, `GRASS_ROOTS`): brown soil at every distance,
 //   seen through the gaps between the blades; darker on screen by the shadows alone.
 //
-// The ground map (`grassSteps`): over the meadow's square (MEADOW_EXTENT, MEADOW_SIZE texels), the
+// The ground map (GrassGround.ts `plantGrass`): over the meadow's square (MEADOW_EXTENT, MEADOW_SIZE texels), the
 // turf anchors splatted bilinearly (those on the cliff's face under the lip left out): the share of
 // the anchors that hold turf (inland `supportsMeadow`, on the rim the rim's turf that
 // TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, and thinning into the bamboo groves:
@@ -83,10 +82,8 @@ import { canopySteps, crownSteps, setCanopyTop, setSwardField, swardSteps } from
 // the key the layer's edge would let in. Generation
 // reads it with texel loads, and beside it the lip's map of the same size (`lipMap`: per texel the
 // rim distance, the roots' slope in it and the turf's reach, LIP), by which each blade on the lip
-// takes its own roots' height and grows no further out than the turf; a growth step bakes new ones
-// and swaps them in through the two texture nodes, with the sward and crown fields the ground
-// under the meadow reads
-// (SwardField.ts). The blades follow the land as it grows, the same function of it as at load.
+// takes its own roots' height and grows no further out than the turf. Both are baked once, at load,
+// with the sward and crown fields the ground under the meadow reads (SwardField.ts).
 
 type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;
@@ -320,11 +317,10 @@ function groundTexture( ground: Float32Array, size = MEADOW_SIZE, name = 'grassG
 
 }
 
-/** The ground map's node, which the blades' generation and the meadow's shade read, its value
- * swapped as the land grows (`MeadowBlades.setGround`): a texel of no turf until the meadow is
- * planted. */
+/** The ground map's node, which the blades' generation and the meadow's shade read: a texel of no
+ * turf until the meadow is planted (`MeadowBlades`). */
 const groundMap = texture( groundTexture( new Float32Array( 4 ), 1 ) );
-/** The lip's map beside it, of its size and swapped with it (`MeadowBlades.setGround`): per texel
+/** The lip's map beside it, of its size and set with it (`MeadowBlades`): per texel
  * the rim distance at its centre, the slope of its roots' line in that distance and the farthest
  * distance out a blade over it grows to (LIP); only the blades' generation reads it. */
 const lipMap = texture( groundTexture( new Float32Array( [ 0, 0, LIP.none, 0 ] ), 1, 'grassLip' ) );
@@ -390,10 +386,10 @@ class MeadowBlades {
 	private readonly dispatch = [ 1, 1, 1 ];
 	private kernels: THREE.ComputeNode[] | null = null;
 	private readonly key = new Float64Array( 24 ).fill( NaN );
-	private box = new THREE.Box3();
-	/** The ground map's node (`groundMap`, its value swapped as the land grows). */
+	private readonly box = new THREE.Box3();
+	/** The ground map's node (`groundMap`). */
 	readonly ground = groundMap;
-	/** The lip's map's node (`lipMap`, swapped with the ground map). */
+	/** The lip's map's node (`lipMap`). */
 	readonly lip = lipMap;
 	readonly stats = { dispatches: 0, skipped: 0, tiles: 0 };
 
@@ -403,18 +399,6 @@ class MeadowBlades {
 		this.lip.value = lip;
 		this.box.copy( box );
 		this.indirect.array.set( [ BLADES * INDICES, 0, 0, 0, 0, BLADES * LOW_INDICES, 0, 0, 0, 0 ] );
-
-	}
-
-	/** Takes a new ground map, lip's map and box (a growth step); returns the old maps. */
-	setGround( map: THREE.DataTexture, lip: THREE.DataTexture, box: THREE.Box3 ): THREE.Texture[] {
-
-		const old = [ this.ground.value, this.lip.value ];
-		this.ground.value = map;
-		this.lip.value = lip;
-		this.box.copy( box );
-		this.key.fill( NaN );
-		return old;
 
 	}
 
@@ -1087,14 +1071,16 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 /** The blades' albedo (linear) in two columns, `a` and `b`, a clump taking one (CLUMP.column):
  * each a set of key colours along the blade's length at the root, the middle and the tip, nearly
  * flat (the middle a shade darker; the root's darkness is the occlusion's, AO, not the colour's,
- * so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a` a deep olive
- * green of value about 0.08, its red 0.65 of its green at the root to 0.8 at the tip and its blue
- * about an eighth, so the sunlit meadow stays green and never goes grey or blue in the distance;
+ * so its hue holds in every light), at the lawn's gain over LAWN_GAIN. Column `a` a deep green
+ * of value about 0.08, its red 0.52 of its green at the root to 0.64 at the tip (about 0.57 over
+ * the blade, as a real sunlit grass's) and its blue about an eighth, so the sunlit meadow stays
+ * green and never goes grey or blue in the distance. The green is the albedo's own: the display's
+ * white balance does not cool a yellower albedo back to green (look/Display.ts `whiteBalance`);
  * column `b` the same a little warmer (red 6 % up, blue 10 % down), so the clumps differ only
  * slightly. No shade across the blade: a blade about a centimetre wide is under a render pixel
  * in the game's views. (The colour along the blade's length, chosen per clump between two
  * columns, the clumps' colours kept close: Wohllaib 15:06-15:40.) */
-const COLUMN_A = { root: [ 0.0619, 0.0952, 0.0114 ], middle: [ 0.0572, 0.0842, 0.0101 ], tip: [ 0.0754, 0.0943, 0.0094 ] };
+const COLUMN_A = { root: [ 0.04952, 0.0952, 0.0114 ], middle: [ 0.04576, 0.0842, 0.0101 ], tip: [ 0.06032, 0.0943, 0.0094 ] };
 const COLUMN_B = { red: 1.06, blue: 0.9 };
 const warmer = ( c: number[] ) => [ c[ 0 ] * COLUMN_B.red, c[ 1 ], c[ 2 ] * COLUMN_B.blue ];
 const PARTS = [ 'root', 'middle', 'tip' ] as const;
@@ -1516,9 +1502,9 @@ export function meadowLayerLight( run: F ): F {
 /** The meadow's group: its one mesh of blades, generated for each view as it draws. */
 export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 
-	const crowns = runSteps( crownSteps( [ plan.crowns ] ) );
-	setSwardField( runSteps( swardSteps( plan.sward, SWARD_FALLBACK, crowns ) ) );
-	setCanopyTop( runSteps( canopySteps( crowns ) ) );
+	const crowns = tuftCrowns( [ plan.crowns ] );
+	setSwardField( swardMap( plan.sward, SWARD_FALLBACK, crowns ) );
+	setCanopyTop( canopyTopMap( crowns ) );
 	const blades = new MeadowBlades( groundTexture( plan.ground ), groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' ), plan.box );
 	// the near draw and the far one (LOW), each from its own arguments in the one indirect buffer;
 	// the first to draw for a camera generates the blades (`update` does nothing again for it)
@@ -1561,45 +1547,9 @@ export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 
 }
 
-interface GrassPrepared { plan: GrassPlan; ground: THREE.DataTexture; lip: THREE.DataTexture; sward: THREE.DataTexture; crowns: THREE.DataTexture }
+/** The meadow as a vegetation kind (vegetation/Registry.ts). */
+export function grassKind( group: THREE.Group ): VegetationKind {
 
-/** The meadow as a vegetation kind (vegetation/Registry.ts): a growth step bakes the next ground
- * map and the fields under the meadow, and swaps them in. */
-export function grassKind( group: THREE.Group ): VegetationKind<GrassPrepared, WorldData> {
-
-	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, mirrored: false, cost: 'none', testMode: 'stateless', land: { follower: 'its growth' },
-		growth: {
-			*prepare( input ) {
-
-				const plan = yield* grassSteps( input.data.vegetation, input.data.rimGround );
-				const crownData = yield* crownSteps( [ plan.crowns ] );
-				const sward = yield* swardSteps( plan.sward, SWARD_FALLBACK, crownData );
-				yield* textureSteps( input.renderer, sward );
-				const crowns = yield* canopySteps( crownData );
-				yield* textureSteps( input.renderer, crowns );
-				const ground = groundTexture( plan.ground );
-				yield* textureSteps( input.renderer, ground );
-				const lip = groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' );
-				yield* textureSteps( input.renderer, lip );
-				return { plan, ground, lip, sward, crowns };
-
-			},
-			swap( prepared ) {
-
-				const blades = group.userData.blades as MeadowBlades;
-				const oldGround = blades.setGround( prepared.ground, prepared.lip, prepared.plan.box );
-				group.userData.plan = prepared.plan;
-				const oldSward = setSwardField( prepared.sward ), oldCrowns = setCanopyTop( prepared.crowns );
-				return () => {
-
-					for ( const map of oldGround ) map.dispose();
-					oldSward.dispose();
-					oldCrowns.dispose();
-
-				};
-
-			},
-		},
-	};
+	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, mirrored: false, cost: 'none', testMode: 'stateless' };
 
 }

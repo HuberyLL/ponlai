@@ -6,11 +6,19 @@
 
 import type { ShoreField } from '../RenderTypes.ts';
 
-// The rocky shore's wave fields as plain data, a function of the shore's distance field.
+// The shore's wave fields as plain data, functions of the shore's distance field and the coast.
 //
-// The rocky shore's wave fields as plain data (no three, no DOM): a function of the shore's
-// distance field alone, so the page builds them at load and a grown island's in a worker
-// (shoreFieldWorker.ts, World growth in Growth.ts); ShoreWaves.ts makes their textures.
+// The shore's wave fields as plain data (no three, no DOM): the rock's, functions of the shore's
+// distance field alone, and the beaches' surf's, of the coast's beaches and floor as well, built at
+// load; ShoreWaves.ts makes their textures.
+
+/** What the beaches' surf reads of the coast (ShoreWaves.ts): the share of the coast that is a beach
+ * at each point (0 to 1, carried out to sea and inland from the coast), the bed's height under
+ * the water (m, the shallows' own up to the waterline) over the shore field's bounds, for the depth
+ * the waves travel and break in, the beach's
+ * foreshore slope (rise over run, likewise carried out), which the swash runs up, and the top of a
+ * beach's berm (m above the sea), over which it spreads (Surf.ts `runup`). */
+export interface SurfCoast { beach: ShoreField; floor: ShoreField; foreshore: ShoreField; berm: number }
 
 /** A field's RGBA float texels, nx by nz. */
 export interface FieldPixels { pixels: Float32Array; nx: number; nz: number }
@@ -113,7 +121,8 @@ function unclampShore( distances: Float32Array, nx: number, nz: number, cellX: n
 
 }
 
-function sampleShore( field: ShoreField, x: number, z: number ): number {
+/** A field's value at world ( x, z ), bilinear between its texels' centres, held at its edges. */
+export function sampleShore( field: ShoreField, x: number, z: number ): number {
 
 	const fx = Math.max( 0, Math.min( field.nx - 1, ( x - field.x0 ) / field.cell - 0.5 ) );
 	const fz = Math.max( 0, Math.min( field.nz - 1, ( z - field.z0 ) / field.cell - 0.5 ) );
@@ -297,5 +306,218 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 	}
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
 	return { pixels, nx, nz, info: { direction: [ dx, dz ], fanDegrees: angles, residualAmplitude: 0.06, buildMs: performance.now() - started } };
+
+}
+
+/** The beaches' foreshore slope over the surf field's texels (`surfFieldPixels`, nx by nz over the
+ * shore field's bounds), in R; for the swash, which reads it at a point's nearest shore point. */
+export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coast: SurfCoast ): FieldPixels {
+
+	const cellX = shore.nx * shore.cell / nx, cellZ = shore.nz * shore.cell / nz;
+	const pixels = new Float32Array( nx * nz * 4 );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		pixels[ ( j * nx + i ) * 4 ] = sampleShore( coast.foreshore, shore.x0 + ( i + 0.5 ) * cellX, shore.z0 + ( j + 0.5 ) * cellZ );
+
+	}
+	return { pixels, nx, nz };
+
+}
+
+// The beaches' surf field: how long the swell takes to reach each point, the way it travels there
+// and how much of it arrives, and how much of the coast there is a beach (ShoreWaves.ts reads it).
+//
+// The swell enters the field's bounds as one plane wave along `direction` from the sides it comes
+// in by, and travels at the shallow-water speed sqrt( g d ) of the floor's depth d there (d held
+// between SURF_DEPTH's ends: deeper water carries the swell at about its deep-water speed, and a
+// film of water at the shore at its least), so the travel time T is the eikonal's solution
+// |grad T| = 1 / c, solved by fast marching (Sethian, "A fast marching level set method for
+// monotonically advancing fronts", 1996) over the water alone: the land blocks it, and the swell
+// reaches a lee only round the island. Its crests are the lines of equal T: they turn to meet the
+// shore as the shallows slow them (refraction) and wrap round a headland into the bays beside it.
+// The way the swell travels is T's gradient. How much of it arrives is the shelter's transmission
+// (`shoreShelterPixels`) times the share of a wave that a shore facing away from the swell turns
+// toward itself: refraction spreads the crest over a longer stretch of shore as it turns, and its
+// height falls as the square root of the cosine of the angle it came in at (the refraction
+// coefficient of linear wave theory), to nothing on a shore the swell runs along or away from.
+// Over the land each channel holds the nearest water's (the swash reads the time the wave reached
+// the shore), and the beach's share is the coast's own there.
+// R: T (s), GB: the travel direction times the share arriving, A: the beach's share.
+const SURF_DEPTH = [ 0.3, 20 ] as const, GRAVITY = 9.81;
+export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast: SurfCoast, direction: { x: number; y: number }, waterLevel: number ): FieldPixels & { info: Record<string, unknown> } {
+
+	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
+	const started = performance.now();
+	const { nx, nz } = shelter, count = nx * nz;
+	const width = shore.nx * shore.cell, height = shore.nz * shore.cell, cellX = width / nx, cellZ = height / nz;
+	const speed = new Float32Array( count ), water = new Uint8Array( count ), facing = new Float32Array( count );
+	const beach = new Float32Array( count );
+	const kx = direction.x, kz = direction.y;
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const k = j * nx + i, x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
+		beach[ k ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
+		if ( sampleShore( shore, x, z ) <= 0 ) continue;
+		water[ k ] = 1;
+		const depth = Math.min( SURF_DEPTH[ 1 ], Math.max( SURF_DEPTH[ 0 ], waterLevel - sampleShore( coast.floor, x, z ) ) );
+		speed[ k ] = Math.sqrt( GRAVITY * depth );
+		// the shore's facing: its distance's gradient points out to sea
+		const gx = sampleShore( shore, x + 2, z ) - sampleShore( shore, x - 2, z ), gz = sampleShore( shore, x, z + 2 ) - sampleShore( shore, x, z - 2 );
+		const g = Math.hypot( gx, gz );
+		facing[ k ] = g > 1e-4 ? - ( gx * kx + gz * kz ) / g : 1;
+
+	}
+	// fast marching from the sides the swell comes in by
+	const time = new Float64Array( count ).fill( Infinity ), state = new Uint8Array( count ); // 0 far, 1 trial, 2 known
+	const heap: number[] = [];
+	const push = ( k: number ) => {
+
+		heap.push( k );
+		let c = heap.length - 1;
+		while ( c > 0 ) {
+
+			const p = ( c - 1 ) >> 1;
+			if ( time[ heap[ p ] ] < time[ heap[ c ] ] || ( time[ heap[ p ] ] === time[ heap[ c ] ] && heap[ p ] < heap[ c ] ) ) break;
+			[ heap[ p ], heap[ c ] ] = [ heap[ c ], heap[ p ] ];
+			c = p;
+
+		}
+
+	};
+	const before = ( a: number, b: number ) => time[ a ] < time[ b ] || ( time[ a ] === time[ b ] && a < b );
+	const pop = (): number => {
+
+		const top = heap[ 0 ], last = heap.pop()!;
+		if ( heap.length > 0 ) {
+
+			heap[ 0 ] = last;
+			let c = 0;
+			for ( ;; ) {
+
+				const l = 2 * c + 1, r = l + 1;
+				let m = c;
+				if ( l < heap.length && before( heap[ l ], heap[ m ] ) ) m = l;
+				if ( r < heap.length && before( heap[ r ], heap[ m ] ) ) m = r;
+				if ( m === c ) break;
+				[ heap[ m ], heap[ c ] ] = [ heap[ c ], heap[ m ] ];
+				c = m;
+
+			}
+
+		}
+		return top;
+
+	};
+	const deep = Math.sqrt( GRAVITY * SURF_DEPTH[ 1 ] );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const k = j * nx + i;
+		if ( ! water[ k ] ) continue;
+		// (a side the swell comes in by: its outward normal against the travel direction)
+		const entry = ( i === 0 && kx > 0 ) || ( i === nx - 1 && kx < 0 ) || ( j === 0 && kz > 0 ) || ( j === nz - 1 && kz < 0 );
+		if ( ! entry ) continue;
+		const x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
+		time[ k ] = ( x * kx + z * kz ) / deep;
+		state[ k ] = 1;
+		push( k );
+
+	}
+	const solve = ( i: number, j: number ): number => {
+
+		const k = j * nx + i;
+		const tx = Math.min( i > 0 && state[ k - 1 ] === 2 ? time[ k - 1 ] : Infinity, i < nx - 1 && state[ k + 1 ] === 2 ? time[ k + 1 ] : Infinity );
+		const tz = Math.min( j > 0 && state[ k - nx ] === 2 ? time[ k - nx ] : Infinity, j < nz - 1 && state[ k + nx ] === 2 ? time[ k + nx ] : Infinity );
+		const f = 1 / speed[ k ];
+		// (the upwind quadratic ( ( T - tx ) / hx )^2 + ( ( T - tz ) / hz )^2 = f^2, or one side alone)
+		if ( tx === Infinity ) return tz + f * cellZ;
+		if ( tz === Infinity ) return tx + f * cellX;
+		const a = 1 / ( cellX * cellX ) + 1 / ( cellZ * cellZ ), b = - 2 * ( tx / ( cellX * cellX ) + tz / ( cellZ * cellZ ) );
+		const c = tx * tx / ( cellX * cellX ) + tz * tz / ( cellZ * cellZ ) - f * f;
+		const disc = b * b - 4 * a * c;
+		const two = disc >= 0 ? ( - b + Math.sqrt( disc ) ) / ( 2 * a ) : - Infinity;
+		return two >= Math.max( tx, tz ) ? two : Math.min( tx + f * cellX, tz + f * cellZ );
+
+	};
+	while ( heap.length > 0 ) {
+
+		const k = pop();
+		if ( state[ k ] === 2 ) continue;
+		state[ k ] = 2;
+		const i = k % nx, j = ( k - i ) / nx;
+		for ( const [ a, b ] of [ [ i - 1, j ], [ i + 1, j ], [ i, j - 1 ], [ i, j + 1 ] ] ) {
+
+			if ( a < 0 || b < 0 || a >= nx || b >= nz ) continue;
+			const n = b * nx + a;
+			if ( ! water[ n ] || state[ n ] === 2 ) continue;
+			const t = solve( a, b );
+			if ( t < time[ n ] ) { time[ n ] = t; state[ n ] = 1; push( n ); }
+
+		}
+
+	}
+	// Smoothed over water neighbours: the first-order march leaves facets along the crests.
+	const reached = new Uint8Array( count );
+	for ( let k = 0; k < count; k ++ ) reached[ k ] = water[ k ] && time[ k ] < Infinity ? 1 : 0;
+	const smooth = ( values: Float64Array | Float32Array, passes: number ) => {
+
+		for ( let pass = 0; pass < passes; pass ++ ) {
+
+			const previous = values.slice();
+			for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+				const k = j * nx + i;
+				if ( ! reached[ k ] ) continue;
+				let sum = previous[ k ] * 4, weight = 4;
+				for ( const n of [ i > 0 ? k - 1 : - 1, i < nx - 1 ? k + 1 : - 1, j > 0 ? k - nx : - 1, j < nz - 1 ? k + nx : - 1 ] ) {
+
+					if ( n >= 0 && reached[ n ] ) { sum += previous[ n ]; weight ++; }
+
+				}
+				values[ k ] = sum / weight;
+
+			}
+
+		}
+
+	};
+	smooth( time, 4 );
+	smooth( facing, 6 );
+	const pixels = new Float32Array( count * 4 );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const k = j * nx + i, out = k * 4;
+		pixels[ out + 3 ] = beach[ k ];
+		if ( ! reached[ k ] ) continue;
+		// (one-sided differences at the land, as the shelter's)
+		const left = i > 0 && reached[ k - 1 ] ? k - 1 : k, right = i < nx - 1 && reached[ k + 1 ] ? k + 1 : k;
+		const down = j > 0 && reached[ k - nx ] ? k - nx : k, up = j < nz - 1 && reached[ k + nx ] ? k + nx : k;
+		let gx = ( time[ right ] - time[ left ] ) / Math.max( ( right - left ) * cellX, cellX );
+		let gz = ( time[ up ] - time[ down ] ) / Math.max( ( up - down ) / nx * cellZ, cellZ );
+		const g = Math.hypot( gx, gz );
+		if ( g > 1e-9 ) { gx /= g; gz /= g; } else { gx = kx; gz = kz; }
+		const arriving = shelter.pixels[ out ] * Math.sqrt( Math.max( facing[ k ], 0 ) );
+		pixels[ out ] = time[ k ];
+		pixels[ out + 1 ] = gx * arriving; pixels[ out + 2 ] = gz * arriving;
+
+	}
+	// the land takes the nearest water's time and direction (the beach's share stays its own)
+	const queue = new Int32Array( count ), filled = reached.slice();
+	let head = 0, tail = 0;
+	for ( let k = 0; k < count; k ++ ) if ( filled[ k ] ) queue[ tail ++ ] = k;
+	while ( head < tail ) {
+
+		const k = queue[ head ++ ], i = k % nx, j = ( k - i ) / nx;
+		for ( const n of [ i > 0 ? k - 1 : - 1, i < nx - 1 ? k + 1 : - 1, j > 0 ? k - nx : - 1, j < nz - 1 ? k + nx : - 1 ] ) {
+
+			if ( n < 0 || filled[ n ] ) continue;
+			filled[ n ] = 1;
+			pixels[ n * 4 ] = pixels[ k * 4 ]; pixels[ n * 4 + 1 ] = pixels[ k * 4 + 1 ]; pixels[ n * 4 + 2 ] = pixels[ k * 4 + 2 ];
+			queue[ tail ++ ] = n;
+
+		}
+
+	}
+	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
+	return { pixels, nx, nz, info: { direction: [ kx, kz ], buildMs: performance.now() - started } };
 
 }
