@@ -15,8 +15,8 @@ import * as SP from './SeaSpecies.ts';
 // each lives and in the numbers its habitat holds. Their sizes are the island view's (it looks
 // down from tens of metres, and a fish of its common size is lost in it): the broad ones (the
 // ray, the turtle, the whale shark) as large as their species grow, the slender large ones (the
-// shark, the trevally) about a third longer than that, the schooling fish one and a half times to
-// twice their species' largest, in schools of fewer fish over the same water
+// shark, the trevally) about a third longer than that, the schooling fish and the jellies one and
+// a half times to twice their species' largest, in schools and swarms of fewer over the same water
 // (docs/design/life-and-islanders.md, The sea):
 //   - grey mullet in loose shoals over the bare sand of the moat behind the reef
 //   - hardyhead silversides in dense schools of some two hundred just under the surface over the same
@@ -391,12 +391,14 @@ function kinds(): Kind[] {
 		},
 		{
 			// drifting in loose swarms in the upper water over the shelf's edge, each bell pulsing
-			// about once a second; the bell's diameter 30 to 45 cm, the largest of its kind
+			// about once a second; drawn as the schooling fish are (the header), the bell's diameter
+			// 50 to 70 cm, some 1.6 times its species' largest, in swarms of fewer over the same
+			// water (the swarm's spread set for 14, the members' mean)
 			name: 'moon jellies', motion: 'jelly', paint: jellySkin( SP.JELLY_SKIN ), geometry: jellyGeometry,
-			capacity: 4 * 30, groups: ( H ) => clamp( Math.round( H.coastLength / 120 ), 1, 4 ), members: [ 12, 30 ],
-			scale: [ 0.3, 0.45 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,
+			capacity: 4 * 20, groups: ( H ) => clamp( Math.round( H.coastLength / 120 ), 1, 4 ), members: [ 8, 20 ],
+			scale: [ 0.5, 0.7 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,
 			clear: 0.8, ceiling: - 0.5, pitch: 0, bank: 0,
-			formation: ( rng, _k, n ) => inEllipsoid( rng, 3 * Math.sqrt( n / 20 ), 3 * Math.sqrt( n / 20 ), 0.9 ),
+			formation: ( rng, _k, n ) => inEllipsoid( rng, 3 * Math.sqrt( n / 14 ), 3 * Math.sqrt( n / 14 ), 0.9 ),
 			wander: [ 0.4, 0.4, 0.35 ], wanderPeriod: [ 10, 20 ],
 			home: { cell: 10, apart: 25, fits: ( H ) => shallows( H, LIT, - 2.2, - 6, SEEN - 4 ) },
 			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 3, 6 ], margin: 3, height: ( x, z ) => clamp( H.floor( x, z ) * 0.4, - 3, - 1.2 ) }, shallows( H, 5, - 1.8, - 8 ) ),
