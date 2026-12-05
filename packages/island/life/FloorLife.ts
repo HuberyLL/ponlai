@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { type Shared, type WaveMaps, type OceanFFT, runSteps } from '../../render/index.ts';
-import { fbm2, hash3i, mulberry32, smoothstep, type Rng } from '../../render/data.ts';
+import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Rng } from '../../render/data.ts';
 import { MEADOW_COVER } from '../world/Seabed.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
@@ -19,13 +19,13 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 // habitat (SeaHabitat.ts), from the zone to the stand to the colony, the large before the small:
 //   - on the tops of the reef's bodies (Reef.ts, read through SeaHabitat.ts's lattice), each of
 //     these on its own ground, none in a pool of sand:
-//       - the Sargassum's beds (BEDS) on the shallow tops, some 3 to 10 m across, more of them
-//         where the coast faces the swell, their edges ragged: an attached, upright plant per
+//       - the Sargassum's beds (BEDS) on the shallow tops, in a belt along the coast through
+//         the middle of the platform, longer along the coast than across it, their edges ragged: an attached, upright plant per
 //         square of a grid, every one held under the sea's surface
 //       - the corals' stands (COVER) over most of the rest, most along a body's rim and fewer in
 //         the middle of a wide top, some 5 to 20 m across, the reef rock bare between them. A stand
-//         is of one kind by where it lies (ZONE): table Acropora on the tops that face the swell,
-//         toward the body's outline; branching Acropora on the sheltered and the inner tops. The
+//         is of one kind by where it lies (ZONE): table Acropora along every body's outline, in a
+//         band that is widest where the coast faces the swell; branching Acropora on the rest. The
 //         tables are laid out in passes from the largest to the smallest (TABLES), each pass taking
 //         the room the last left and overlapping the plates before it, which `tiers` then raises
 //         clear of each other, as tables shingle a reef's edge. The branching corals' pieces
@@ -119,9 +119,12 @@ const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 )
 // sand's share (Reef.ts `pool`) is over POOL: under it the rock only dips toward the pool, and the
 // sand lies from a share of about three quarters.
 //   - BEDS: the Sargassum's beds, on the tops between the first and the second of `depth` metres
-//     under the sea (whole between the inner two, fading to none at the outer). A noise of `size`
-//     metres over those tops, raised by `facing` where the coast faces the swell (Reef.ts `facing`)
-//     and lowered by `rim` along a body's rim, which the corals keep; cut at the level that leaves
+//     under the sea (whole between the inner two, fading to none at the outer). A noise over those
+//     tops, `along` metres long along the coast and `across` metres across it (it is read round
+//     the island's centre, on a circle `out` metres past the island's mean radius), raised by
+//     `band` in the belt across the platform (Reef.ts `deep`: whole between the inner two of `belt`,
+//     none past the outer) and by `facing` where the coast faces the swell (Reef.ts `facing`), and
+//     lowered by `rim` along a body's rim, which the corals keep; cut at the level that leaves
 //     `share` of those tops over it (the level is taken from the tops themselves, so the share
 //     holds on any reef). A bed takes a plant a `cell` square with a chance that rises from none at
 //     the level to whole `edge` of the noise over it, so a bed thins out to a ragged edge; a plant's
@@ -133,11 +136,12 @@ const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 )
 //     leaves `share` of the tops off the beds over it. A colony's chance rises from none at the
 //     level to whole `edge` of the noise over it, so a stand thins out at its border, and the rest
 //     is bare reef rock.
-//   - ZONE: a stand's kind. The tables' weight is the share of the swell the coast near by faces
-//     (whole from the first to the second of `facing`) times how near the body's outline the point
-//     lies (whole within the first of `outer` metres inside it, none past the second), and a noise
-//     of `wander` metres moves it by up to `sway`, so the border between the two corals wanders;
-//     over a half, tables, else branching corals.
+//   - ZONE: a stand's kind. The tables' weight is how near the body's outline the point lies
+//     (whole within the first of `outer` metres inside it, none past the second) times the share
+//     of the swell the coast near by faces (`lee` where it faces none, whole from the first to the
+//     second of `facing`), so the tables edge every body and their band is widest on the swell's
+//     side; a noise of `wander` metres moves it by up to `sway`, so the border between the two
+//     corals wanders; over a half, tables, else branching corals.
 //   - TABLES: the tables' passes, the largest first: a candidate a `cell` square with `chance`
 //     (times the cover's), its scale (the plate's diameter, m) in `scale`. A plate's centre lies at
 //     least `inside` of its radius and `edge` metres inside the body's outline, so a plate at the
@@ -158,9 +162,9 @@ const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 )
 //     warped by `warp` metres.
 //   - CLEAR: the least water (m) left over a coral at the sea's mean level.
 const POOL = 0.4;
-const BEDS = { depth: [ 0.75, 0.95, 1.7, 1.95 ], size: 5, facing: 0.25, rim: 0.12, share: 0.22, edge: 0.07, gap: 0.03, cell: 0.45, scale: [ 0.45, 1.2 ], clear: 0.12 } as const;
+const BEDS = { depth: [ 0.75, 0.95, 1.7, 1.95 ], along: 11, across: 6.5, out: 25, belt: [ 0.25, 0.45, 0.65, 0.85 ], band: 0.35, facing: 0.2, rim: 0.12, share: 0.2, edge: 0.05, gap: 0.03, cell: 0.45, scale: [ 0.45, 1.2 ], clear: 0.12 } as const;
 const COVER = { size: 12, share: 0.9, edge: 0.06, rim: 0.1, middle: 0.06, wide: [ 4, 10 ] } as const;
-const ZONE = { facing: [ 0.35, 0.65 ], outer: [ 2.5, 6 ], wander: 9, sway: 1 } as const;
+const ZONE = { facing: [ 0.35, 0.65 ], lee: 0.45, outer: [ 3, 7 ], wander: 9, sway: 0.9 } as const;
 const TABLES = {
 	passes: [
 		{ cell: 2.2, chance: 0.8, scale: [ 1.7, 2.5 ], joins: false },
@@ -175,7 +179,6 @@ const MORPH = { cell: 9, warp: 4, salt: 0x9a7c } as const;
 const CLEAR = 0.45;
 // the square (m) the reef's tops are sampled on for the beds' and the cover's levels
 const LEVEL_CELL = 1;
-const bedNoise = ( x: number, z: number ) => fbm2( x / BEDS.size - 8.1, z / BEDS.size + 2.6, 3 );
 const coverNoise = ( x: number, z: number ) => fbm2( x / COVER.size + 17.3, z / COVER.size - 4.9, 3 );
 const zoneNoise = ( x: number, z: number ) => fbm2( x / ZONE.wander + 3.3, z / ZONE.wander + 11.7, 2 );
 // The tape seagrass's meadow (`meadow`): a clump a `cell` square; the cover's chance, none at the
@@ -648,7 +651,17 @@ export class FloorLife {
 		const weed = this.index( 'sargassum' ), table = this.index( 'table coral' ), branching = this.index( 'branching coral' );
 		// how far a top at the height `top` lies in the beds' depths (0 .. 1)
 		const shallow = ( top: number ) => smoothstep( BEDS.depth[ 0 ], BEDS.depth[ 1 ], - top ) * ( 1 - smoothstep( BEDS.depth[ 2 ], BEDS.depth[ 3 ], - top ) );
-		const bedAt = ( x: number, z: number ) => bedNoise( x, z ) + BEDS.facing * ( H.reefFacing( x, z ) - 0.5 ) - BEDS.rim * H.reefRim( x, z );
+		// the beds' noise, read round the island's centre: along the coast and across it
+		const C = H.centre, ring = ( C.radius + BEDS.out ) / BEDS.along;
+		const bedNoise = ( x: number, z: number ) => {
+
+			const dx = x - C.x, dz = z - C.z, d = Math.max( Math.hypot( dx, dz ), 1e-6 );
+			const u = dx / d * ring, v = dz / d * ring, w = d / BEDS.across;
+			return ( noise3( u - 8.1, v + 2.6, w ) + 0.5 * noise3( 2.03 * u + 17.1, 2.03 * v + 3.7, 2.03 * w + 9.2 ) ) / 1.5;
+
+		};
+		const belt = ( deep: number ) => smoothstep( BEDS.belt[ 0 ], BEDS.belt[ 1 ], deep ) * ( 1 - smoothstep( BEDS.belt[ 2 ], BEDS.belt[ 3 ], deep ) );
+		const bedAt = ( x: number, z: number ) => bedNoise( x, z ) + BEDS.band * ( belt( H.reefDeep( x, z ) ) - 0.5 ) + BEDS.facing * ( H.reefFacing( x, z ) - 0.5 ) - BEDS.rim * H.reefRim( x, z );
 		const coverAt = ( x: number, z: number, inside: number ) => coverNoise( x, z ) + COVER.rim * H.reefRim( x, z ) - COVER.middle * smoothstep( COVER.wide[ 0 ], COVER.wide[ 1 ], inside );
 		// the beds' and the cover's levels, from the noises over the tops themselves: the beds' over
 		// the shallow tops, the cover's over the tops off the beds
@@ -671,7 +684,7 @@ export class FloorLife {
 		// a colony's chance at ( x, z ) by the cover, and its stand's share of whole by `wide` times
 		// the border's width
 		const cover = ( x: number, z: number, inside: number, wide = 1 ) => smoothstep( 0, wide * COVER.edge, coverAt( x, z, inside ) - coverLevel );
-		const tabular = ( x: number, z: number, inside: number ) => smoothstep( ZONE.facing[ 0 ], ZONE.facing[ 1 ], H.reefFacing( x, z ) ) * ( 1 - smoothstep( ZONE.outer[ 0 ], ZONE.outer[ 1 ], inside ) ) + ZONE.sway * zoneNoise( x, z ) > 0.5;
+		const tabular = ( x: number, z: number, inside: number ) => ( ZONE.lee + ( 1 - ZONE.lee ) * smoothstep( ZONE.facing[ 0 ], ZONE.facing[ 1 ], H.reefFacing( x, z ) ) ) * ( 1 - smoothstep( ZONE.outer[ 0 ], ZONE.outer[ 1 ], inside ) ) + ZONE.sway * zoneNoise( x, z ) > 0.5;
 		// the top's normal at ( x, z ) and the way out of the body there (unit, horizontal), from
 		// the lattice's differences over `e` metres
 		const e = 0.5;

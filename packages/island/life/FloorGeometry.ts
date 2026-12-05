@@ -185,7 +185,7 @@ const SARGASSUM = {
 	// the radii of the main axes and the laterals
 	axis: 0.004, lateral: 0.002,
 	// how many laterals up an axis one card of the far level stands for
-	merge: 3,
+	merge: 2,
 } as const;
 // a leaf's half-width along it, over its greatest: oblong, widest past the middle and blunt at the
 // tip; and the mean of the leaf drawn through three points of it, which the far level's cards keep
@@ -290,8 +290,8 @@ function sargassumPlant(): { axes: SargassumAxis[]; medium: ShadeMedium } {
  * from the holdfast, .w the height along the main axis. The far level, which the island's views
  * draw, has one card for every SARGASSUM.merge laterals up each axis, standing for their leaves, as
  * a tree's distant level keeps fewer leaves, each grown by those it drops: from the first lateral's
- * foot out along the laterals' mean way past their tips by half a leaf, widening toward its tip as
- * the leaves fan out, its area theirs, facing up as they do; and no axes or bladders, under a pixel
+ * foot out along the laterals' mean way past their tips by half a leaf, in a leaf's own outline,
+ * its area theirs, facing up as they do and rolled a little about its length; and no axes or bladders, under a pixel
  * where it draws. */
 export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 
@@ -315,10 +315,13 @@ export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 				}
 				dir.normalize();
 				const length = reach + leaf * 0.5, tip = L.at.clone().addScaledVector( dir, length );
-				// the card's half-width: 0.3 of its mean width at the foot, 0.7 at the tip
-				const width = area / length;
-				const across = new THREE.Vector3().crossVectors( dir, up ).normalize();
-				ribbon( M, [ L.at, tip ], [ across, across ], ( v ) => width * ( 0.3 + 0.4 * v ), ( v ) => [ L.s + length * v, FLOOR_PART.BLADE, L.seed, L.t ] );
+				// the card's half-width: a leaf's outline over its mean (`oblong`), so that a card
+				// close by is a broad leaf, narrow at its foot and blunt at its tip, not a plate; and
+				// rolled about its length as its middle lateral's first leaf is
+				const half = area / length / 2 / OBLONG_MEAN;
+				const across = new THREE.Vector3().crossVectors( dir, up ).normalize().applyAxisAngle( dir, ( L.seed - 0.5 ) * 1.2 );
+				const pts = [ 0, 0.5, 1 ].map( ( v ) => L.at.clone().lerp( tip, v ) );
+				ribbon( M, pts, pts.map( () => across ), ( v ) => half * oblong( v ), ( v ) => [ L.s + length * v, FLOOR_PART.BLADE, L.seed, L.t ] );
 
 			}
 			continue;
