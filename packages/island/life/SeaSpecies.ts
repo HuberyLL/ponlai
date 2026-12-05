@@ -23,7 +23,7 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 
 // ------------------------------------------------------------------ the hardyhead silverside
 
-/** Atherinomorus lacunosus, the hardyhead silverside: 9 to 13 cm (here 11 to 15), slender, the head broad and flat
+/** Atherinomorus lacunosus, the hardyhead silverside: 9 to 13 cm (here 22 to 30), slender, the head broad and flat
  * on top, a large eye, two small dorsal fins far apart, a forked tail; a greenish grey back over a
  * broad silver band along the flank (tidewater's slender silverside, its head broadened and the one
  * dorsal fin made two). Schools of hundreds keep just under the surface over the sand close
@@ -76,7 +76,7 @@ export const MULLET_SKIN: FishSkin = {
 
 // ------------------------------------------------------------------ the giant trevally
 
-/** Caranx ignobilis, the giant trevally: about a metre (to some 1.7; here 1.2 to 1.6), a deep, thick-set jack
+/** Caranx ignobilis, the giant trevally: about a metre (to some 1.7; here 1.6 to 2.1), a deep, thick-set jack
  * (its depth some 3 in the standard length), the head's profile steep and convex over a nearly
  * straight belly, the second dorsal and the anal fin each rising to a lobe at the front, the
  * pectorals long and falcate, a deeply forked tail on a narrow stalk; silvery grey, the back and
@@ -130,7 +130,7 @@ export const WHALE_SHARK_SKIN: FishSkin = {
 
 // ------------------------------------------------------------------ the blacktip reef shark
 
-/** Carcharhinus melanopterus, the blacktip reef shark: 1 to 1.6 m (to some 2; here 1.5 to 2), a fusiform
+/** Carcharhinus melanopterus, the blacktip reef shark: 1 to 1.6 m (to some 2; here 2.2 to 2.7), a fusiform
  * requiem shark, its depth some a seventh of its length, the head flattened to a wedge, the snout
  * short and broadly rounded; the first dorsal fin large and falcate, its origin over the pectorals'
  * free rear tips, some a tenth of the length tall, the second dorsal and the anal small and far
@@ -165,7 +165,7 @@ export const BLACKTIP_SKIN: FishSkin = {
 
 // ------------------------------------------------------------------ the reef's fish
 
-/** Chromis viridis, the blue-green chromis: 6 to 9 cm (here 8 to 10), a small, deep, compressed damselfish, one
+/** Chromis viridis, the blue-green chromis: 6 to 9 cm (here 16 to 20), a small, deep, compressed damselfish, one
  * long dorsal fin, a deeply forked tail; pale green to light blue all over. Hovers in shoals of a
  * hundred or so close over the branching corals, picking plankton, and drops into them at a
  * threat. */
@@ -190,7 +190,7 @@ export const CHROMIS_SKIN: FishSkin = {
 // depth from FishBase's ratio of the standard length; the tables are in the total length, the
 // standard length `body` of it.
 
-/** Scarus ovifrons, the knobsnout parrotfish: 35 to 55 cm (to some 80; here 50 to 75), a robust, oblong body (its
+/** Scarus ovifrons, the knobsnout parrotfish: 35 to 55 cm (to some 80; here 75 to 110), a robust, oblong body (its
  * depth some 2.6 in the standard length, thick through), the forehead swelling into the knob its
  * name is for over the fused beak, one low dorsal fin, a truncate tail whose lobes grow out with
  * age; a dark greenish blue, paler below, grazing the reef in small groups. */
@@ -211,7 +211,7 @@ export const PARROTFISH_SKIN: FishSkin = {
 	eye: { u: 0.1, y: 0.07, r: 0.018 },
 };
 
-/** Pterocaesio digramma, the double-lined fusilier: 20 to 30 cm, slender and fusiform (its depth
+/** Pterocaesio digramma, the double-lined fusilier: 20 to 30 cm (here 35 to 48), slender and fusiform (its depth
  * some 3.7 in the standard length), a small mouth, one low dorsal fin, a deeply forked tail; blue to
  * greenish above and white below, two thin yellow lines along the flank, the lower just under the
  * lateral line, the tail's lobes tipped black (FishBase). Schools pick plankton in mid-water round
