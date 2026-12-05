@@ -129,11 +129,14 @@ through the water from tens of metres: few kinds, many of each, each at its real
 from the stand to the colony, the large before the small.
 
 - On the tops of the reef's bodies, off their pools of sand:
-  - Sargassum, an attached, upright, golden-brown leafy plant half a metre to a little over a metre
-    tall, held up by its air bladders. It grows in beds 3 to 10 m across on the shallow tops, about
-    a fifth of them, more where the coast faces the swell. A bed thins out to a ragged edge, and
+  - Sargassum, an attached, upright leafy plant half a metre to a little over a metre tall, held
+    up by its air bladders, olive brown and golden only on its upper leaves. It grows in beds on
+    the shallow tops, about a fifth of them, in a belt along the coast through the middle of the
+    platform. A bed is longer along the coast than across it and thins out to a ragged edge, and
     every plant stays under the sea's surface.
-  - Table Acropora on the tops that face the swell, toward a body's edge. A table is a flat plate
+  - Table Acropora along every body's edge, in a band that is widest where the coast faces the
+    swell. The tables are browns, from a golden and an olive one to a grey, a reddish and a pale
+    tan one, a stand mostly of one. A table is a flat plate
     0.6 to 2.5 m across, rippled and notched round its edge, held nearly level on a short stalk,
     its top a fine brush of short branchlets and its rim a fringe of branchlets running out free.
     In a stand the large tables come first and the small gather round them; they overlap in tiers,

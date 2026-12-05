@@ -10,8 +10,11 @@
 // reflects about a tenth of the light at its green-yellow peak and less in the blue, a third of
 // what the sand does (Hochberg, Atkinson and Andréfouët 2003, "Spectral reflectance of coral reef
 // bottom-types worldwide"). Only the growing edge is paler, where the young skeleton has few
-// zooxanthellae yet: a table's thin rim is a cream, a branch's tip a tan. Sargassum is a golden to
-// olive brown, paler, more golden, on its young upper laterals. Each kind has a few morphs; a
+// zooxanthellae yet: a table's thin rim is a cream, a branch's tip a tan. A table's colonies differ
+// more than a thicket's, within the browns: a golden, an olive, a grey, a reddish and a pale tan
+// one beside the plain brown, none of them a clear hue (and each a little warmer than it reads in
+// the hand: the water takes the red out of what lies under it). Sargassum is an olive brown, golden
+// only on its young upper laterals, which the light reaches. Each kind has a few morphs; a
 // stand of corals is mostly of one (FloorLife.ts). The animals that lie on the floor (the giant
 // clam, the sea cucumber, the sea stars) have their values beside their palettes.
 
@@ -28,8 +31,12 @@ export interface FloorPalette {
 export const LEAF_TRANSLUCENCY = 0.5;
 
 export const ENHALUS: FloorPalette = { main: [ 0x46682a, 0x4e6e2c, 0x56702a ], tip: [ 0x5a5636, 0x5e5a38, 0x565234 ], rough: 0.5 };
-export const SARGASSUM: FloorPalette = { main: [ 0x74521f, 0x7c5a22, 0x6a5226 ], tip: [ 0x96722a, 0xa07a2e, 0x866c30 ], rough: 0.5 };
-export const TABLE_CORAL: FloorPalette = { main: [ 0x5a4226, 0x54472a, 0x664a28, 0x4c3e28, 0x6e5230 ], tip: [ 0xa08a62, 0x9a8e68, 0xa8926a, 0x8a7c5e, 0xb09868 ], rough: 0.85 };
+export const SARGASSUM: FloorPalette = { main: [ 0x4a3c1c, 0x50401e, 0x463e20 ], tip: [ 0x786230, 0x806832, 0x6e6032 ], rough: 0.5 };
+export const TABLE_CORAL: FloorPalette = {
+	main: [ 0x5a4226, 0x54472a, 0x664a28, 0x4c3e28, 0x6e5230, 0x594834, 0x564a2a, 0x786240, 0x5e402c ],
+	tip: [ 0xa08a62, 0x9a8e68, 0xa8926a, 0x8a7c5e, 0xb09868, 0x9e8e74, 0x9c9266, 0xbca880, 0xa8886a ],
+	rough: 0.85,
+};
 // A giant clam's mantle is a blue, a turquoise green, a golden brown or an olive (`main`), spotted and
 // rimmed with a second colour (`tip`): the colours are its pigment cells' over the brown of its
 // symbiotic algae. Its shell is a grey cream, patched with the pink of coralline crusts.

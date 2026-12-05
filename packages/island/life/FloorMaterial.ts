@@ -442,14 +442,23 @@ export const giantClamPaint = ( rough: number, shell: { colours: readonly number
 
 };
 
-/** Sargassum: the morph's golden brown, its young upper laterals paler, the axes darker, the air
- * bladders paler, each leaf its own shade, faded to about its mean (the leaf's random number at its
- * mean of 1/2) where the leaves are not resolved (`canopy`). */
-export const sargassumPaint = ( rough: number ): FloorPainter => ( aData, part, _p, main, tip, _seed, _scale, resolved ) => {
+// Sargassum (`sargassumPaint`): the share of the way up the plant from which a leaf turns golden and
+// at which it is whole; the leaves' mottle, its cells a metre and the range of its shade, which
+// breaks a card of the far level into the leaves it stands for.
+const WEED_PAINT = { gold: [ 0.45, 0.95 ], mottle: 45, shade: [ 0.62, 1.08 ] } as const;
 
+/** Sargassum: the morph's olive brown, golden on its young upper laterals (WEED_PAINT), the axes
+ * darker, the air bladders paler, each leaf its own shade and mottled, the mottle faded to its mean
+ * where a cell is under a pixel and the shade to about its mean (the leaf's random number at its
+ * mean of 1/2) where the leaves are not resolved (`canopy`). */
+export const sargassumPaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip, _seed, scale, resolved ) => {
+
+	const W = WEED_PAINT;
 	const own = resolved ? mix( float( 0.5 ), aData.z, resolved ) : aData.z;
-	let col: V3 = mix( main, tip, aData.w.mul( 0.7 ).add( own.mul( 0.3 ) ) );
-	col = col.mul( own.mul( 0.25 ).add( 0.88 ) );
+	const q = vec2( p.x.add( p.y.mul( 0.7 ) ), p.z.sub( p.y.mul( 0.7 ) ) ).mul( scale.mul( W.mottle ) ).toVar();
+	const mottle = mix( float( 0.5 ), vnoise( q ), smoothstep( 1.2, 0.4, length( fwidth( q ) ) ) );
+	let col: V3 = mix( main, tip, smoothstep( W.gold[ 0 ], W.gold[ 1 ], aData.w ).mul( 0.75 ).add( own.mul( 0.25 ) ) );
+	col = col.mul( own.mul( 0.25 ).add( 0.88 ) ).mul( mix( float( W.shade[ 0 ] ), float( W.shade[ 1 ] ), mottle ) );
 	col = select( isPart( part, FLOOR_PART.STIPE ), main.mul( 0.7 ), col );
 	col = select( isPart( part, FLOOR_PART.BLADDER ), tip.mul( 1.1 ), col );
 	return { color: col, rough: float( rough ) };
