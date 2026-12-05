@@ -46,10 +46,9 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 /** Every land cell lies within this of the world's centre (m). */
 export const LAND_RADIUS = LAND.half - 40;
 
-// The recipes and how often each is drawn.
+// The recipes, each drawn as often as the others.
 export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'ring', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.16, long: 0.2, crescent: 0.18, branched: 0.2, ring: 0.14, teardrop: 0.12 };
 // The ring's centre line: its points round the loop, how much its width varies (the wide side,
 // where the town goes, and a slower wobble) and how far its line is from a circle.
 const RING = { points: 32, w: [ 0.2, 0.26 ], wide: [ 0.15, 0.32 ], wobble: [ 0.04, 0.1 ], oval: [ 0.04, 0.14 ] } as const;
@@ -137,8 +136,7 @@ export function swellTurn( seed: number ): number {
 export function drawShape( seed: number, area: number, scaled = false ): ShapeDraw {
 
 	const rng = stream( seed, 1 );
-	let u = rng(), recipe: Recipe = RECIPES[ RECIPES.length - 1 ];
-	for ( const r of RECIPES ) { if ( u < RECIPE_WEIGHT[ r ] ) { recipe = r; break; } u -= RECIPE_WEIGHT[ r ]; }
+	const recipe: Recipe = RECIPES[ Math.floor( rng() * RECIPES.length ) ];
 	// the equivalent radius: a disc's of the same area
 	const R = Math.sqrt( area / Math.PI );
 	let skeleton: Bone[][];
