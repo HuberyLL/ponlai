@@ -101,55 +101,54 @@ size always make the same world. The checks' values: `packages/island/world/Play
 
 - The sea floor is built as the land is, in layers that each draw one thing: the terrain's sand and
   rock, the stones that stand on it, the life attached to the floor, and the life that swims. The
-  floor's large shapes (the sand flat, its edge, the fall, the reef) are the terrain's own heights.
+  floor's large shapes (the reef platform, its moat, its crest, the fall) are the terrain's own
+  heights.
   What is small (a stone, a coral, a meadow's shoots) is a model on the floor.
 - The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
   where the game's camera no longer tells the sand from the deep water.
 - The floor's depth is real, and the water's colour comes from it. The depth comes in levels with
   lines between them, so the sea round the island has bands of colour, not one fade from pale to
   deep blue:
-  - Round the island lies a flat of sand, level and a couple of metres deep off a beach, 4 to 5 m
-    deep off the rock coast, where a cliff stands in about 3 m of water. From the shore the bed
-    goes down to it fast and levels off. A ring island's lagoon has a level floor of its own.
-  - At the flat's edge the bed falls away over a rounded brink, at a slope of about one in two,
-    and runs down to the deep floor at 40 to 55 m. The deep floor's depth varies from place to
-    place, so no ring of one depth runs round the island.
-  - The shallows reach about the island's radius out or more off a beach and a half to four fifths
-    of it off the rock, and more than that on the side the swell comes from, where the reef has
-    built them out. That width swells to half as much again on one side of the island and narrows
-    to half on another, and its edge is scalloped. The shallows are neither a ring of one width nor
-    a copy of the coastline.
+  - The island stands on a platform of reef rock that runs all the way round it. The platform is
+    the island's own: its width and its depths do not follow where the beach is. A beach is a
+    wedge of sand at the shore, and a cliff stands in about 3 m of water.
+  - Behind the shore's first metres lies the moat, a floor of sand 2.5 to 4 m down, the deepest
+    part of the platform. A ring island's lagoon has a level floor of its own.
+  - Seaward of the moat the rock comes up through the sand: first patch reefs and a net of
+    ridges, then the reef flat, 1 to 2 m down, whose lows hold pools of sand.
+  - The crest, the platform's seaward rim, is its shallowest part, under a metre down.
+  - Past the crest the fore reef falls to a terrace 6 to 8 m down. From the terrace's edge the
+    bed falls away at a slope of about one in two and runs down to the deep floor at 40 to 55 m.
+    The deep floor's depth varies from place to place.
+  - The shallows reach from about the island's radius out in the lee to half as much again or
+    more on the side the swell comes from. That width swells and narrows round the island, and
+    its edge is scalloped. The shallows are neither a ring of one width nor a copy of the
+    coastline.
   - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
     rather than the nearest stretch alone. No crease or line runs out from the coast across the
     floor.
-  - The flat behind a reef is a closed hollow, at most a few metres deep.
-- The floor's ground is sand, but for the island's own rock running down under the sand at a rocky
-  coast's foot, and the reef. No stone is drawn on the ground: a stone of any size is a solid of
-  its own.
+- The floor's ground is the reef's rock and the sand in its lows, with the island's own rock
+  running down under the sand at a rocky coast's foot. No stone is drawn on the ground: a stone of
+  any size is a solid of its own.
 - The stones lie against the rock coast: the blocks fallen at the cliff's foot and patches of
   stones a little farther out. A beach holds none, and none lies out in the shallows. Each is a
   solid of its own on the bed, from a cobble half buried in the sand to a stack that stands out of
   the water. A few stacks stand out of the sea round an island, where the water is shallow enough
   for their size; none stands as high as the island.
-- The reef is the terrain's rock standing through the sand: a platform along the flat's edge and
-  out over the fall, its top about a metre under the sea. It is part of the floor's height, not a
-  solid placed on the sand. No reef stands out of the sea.
-  - Every island has a reef, on the side the swell comes from: an arc about a third of the way
-    round the island, in two or three large masses, never many small ones. The masses are sized
-    by the island: together they take a fifth to a quarter of the shallows, and the largest is
-    about as long as the island is wide. A flat of sand lies between the shore and the reef. The
-    lee has clear sand and at most a few patch reefs off the rock, and the reef never closes a
-    ring round the island.
-  - An arc's two sides differ. Its back, toward the shore, has lobes and bays and slopes gently,
-    and the sand is banked up against it, so the rock comes out of the sand over a few decimetres.
-    Its front, toward the sea, is steep and cut into spurs and grooves that run down the fall.
-  - Passes of sand cut through the arc from the flat out to the sea and part its masses. The top
-    holds pools of sand, more of them toward its back.
+- The reef is the platform's rock, and the sand lies in its lows. It is part of the floor's
+  height, not a solid placed on the sand. No reef stands out of the sea.
+  - The rock is rough and the sand fills its lows, so a pool of sand has the outline the rock's
+    own relief gives it. The rock's tops are not level: they lie shallowest at the crest, deeper
+    toward the moat, and rise and fall by decimetres from place to place.
+  - The reef takes two fifths to a half of the shallows. It differs round the island: on the side
+    the swell comes from the crest is whole and most of the flat is rock; in the lee the crest is
+    broken and the sand takes more than half.
+  - The reef's front, toward the sea, is cut into spurs and grooves that run down the fore reef.
+  - Passes of sand cut through the platform from the moat out to the sea and part the reef into a
+    few large masses. A few holes, metres deeper than the floor round them, lie in the flat.
   - From above, the reef is darker than any sand. A thick brown growth of algae covers its rim, its
     front and most of its top, and leaves paler patches grazed short. The corals and the seaweed
     stand on that rock (`docs/design/life-and-islanders.md`).
-  - Behind an arc a few patch reefs stand on the flat, their tops a little lower than the
-    arc's, with the sand banked up round them.
   - No reef stands against the shore or in a beach's surf: the sand there is clear.
 - A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
   beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
@@ -162,9 +161,9 @@ size always make the same world. The checks' values: `packages/island/world/Play
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass in meadows on the shallows' sand, off the surf, the stones and the reef, thinning out
-    before the shallows end. Its blades alone draw a meadow: the sand under them is the bed's, in
-    their shade.
+  - seagrass in meadows on the platform's sand, in the moat and the larger pools, off the surf,
+    the stones and the reef's rock, more of it in the lee. Its blades alone draw a meadow: the
+    sand under them is the bed's, in their shade.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.

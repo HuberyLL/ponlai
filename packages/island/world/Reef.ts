@@ -1,37 +1,30 @@
-// The reef: the terrain's rock standing through the sea's sand, as one function of the point.
+// The reef: the island's platform of rock under the sea and the sand in its lows.
 //
-// The bed under the sea is sand: a level flat a couple of metres down that falls away at its
-// seaward edge, the brink (Terrain.ts). The reef is the terrain's rock standing through that sand,
-// a part of the height map and never a mesh of its own: a platform whose top lies about a metre
-// under the sea, built along the brink and out over the fall. So from above the sea has three
-// levels with hard lines between them: the flat's pale sand, the reef's dark top and the deep past
-// the reef's front.
+// It is one function of the point, read by the terrain (Terrain.ts).
 //
-// One rule draws all of it, its parameters changing smoothly over the floor:
-// - The reef is a band along the flat's brink where the coast has reef enough (`amount`: much on
-//   the island's swell side, little in the lee, and a noise leaves stretches bare away from the
-//   swell side's middle). So every island has its reef on the side the swell comes from, about a
-//   third of the way round, and the reef never closes into a ring. The band's sizes follow the
-//   island's radius: it is most of the shallows' width there, behind a flat of sand.
-// - The band's two sides differ, as a reef's do. Its back, toward the flat, wanders by tens of
-//   metres with two noises (lobes and bays), slopes gently, and the sand lies up against it
-//   (`sand`: the bed's apron, a little under the top), so the rock comes out of the sand over a few
-//   decimetres. Its front, toward the sea, is steep and cut into spurs and grooves that run down
-//   the fall: a noise averaged along the way out to sea (a line integral convolution, Cabral and
-//   Leedom, SIGGRAPH 1993), so its streaks point seaward wherever the coast turns.
-// - Passes of sand cut the band from the flat out to the sea, where a noise of the direction from
-//   the world's centre crosses zero, as wide as another noise makes them; the bed in a pass is the
-//   flat's. So a reef is a few large masses.
-// - Behind the band, patch reefs stand on the flat where a noise passes a threshold: few, metres
-//   to tens of metres across, their tops a little lower than the band's, the sand banked up round
-//   them.
-// - The top is level but for its relief, a little deeper toward the back of the band than at its
-//   front, and holds pools of sand. Behind the front a wide band's top breaks up into rock and
-//   pockets of sand: a hard front and a mottled back.
+// The island stands on a platform of reef rock that runs all the way round it. The platform is
+// drawn as a reef grows: in zones from the shore to the open sea, each at its own depth.
+// - Behind the shore's first metres lies the moat: a floor of sand a few metres down, the deepest
+//   of the platform, with a few patch reefs standing in it.
+// - Seaward of it the rock comes up through the sand, first as a net of ridges and separate masses
+//   (the back reef), then as the reef flat: rock a metre or two down whose lows hold sand.
+// - The crest is the platform's seaward rim and its shallowest part, under a metre down.
+// - Past the crest the fore reef falls away, cut into spurs and grooves that run down the slope, to
+//   a terrace some metres down; from the terrace's edge the bed falls to the deep floor
+//   (Terrain.ts).
+// Two layers make all of it, as on the land: the rock, and the sand that lies in the rock's lows.
+// The rock's tops reach an envelope, the depth a reef grows up to in that zone, and between its
+// masses the rock is low; the sand's level is a smooth field that lies under the tops and over the
+// lows. So a pool of sand has the outline the rock's own relief gives it, and the share of the
+// floor that is rock is the share of a noise over a threshold (`cover`), which changes by zone and
+// round the island: much rock and a whole crest on the swell's side, more sand and a broken crest
+// in the lee.
+// Passes cut the platform from the moat out to the sea, where a noise of the direction from the
+// world's centre crosses zero: channels of sand that deepen seaward. A few holes, metres deeper
+// than the floor round them, lie in the flat.
 //
-// A point's distance inside the reef's outline (`inside`) is exact across the band (it is measured
-// along the terrain's seaward coordinate) and, for a patch, the noise's value over its slope: right
-// at the outline and an estimate away from it.
+// A point's distance inside the reef's outline (`inside`) is an estimate from how far the rock
+// stands over the sand there: right in sign, and about right in metres near the outline.
 //
 // The reef reads the terrain's fields at the point alone, so every chunk gets the same bits
 // (Chunks.ts). Exact arithmetic only (+ - * /, square roots, floor; the noise from render/data.ts).
@@ -39,176 +32,211 @@
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
 import type { TerrainGrids, TerrainSample } from './Terrain.ts';
 
-// The band, sized by the island (R, its radius) so a small island's reef is a large one's, smaller:
-// the amounts of reef between which it gains its width; its width as a share of the shallows'
-// (between two values by a noise of `shareSize` R) and at most (R, and m); the share of it that
-// lies behind the flat's brink (the rest stands out over the fall) and the share of the flat, from
-// the shore, that its back leaves as sand; the widths (R) under which a band is too thin to stand:
-// across them `LIMIT` m come off its outline.
-const BAND = { amount: [ 0.4, 0.5 ], share: [ 0.5, 0.8 ], shareSize: 1.2, most: 0.75, mostM: 48, back: 0.55, moat: 0.45, thin: [ 0.14, 0.2 ] } as const;
-// The band's back: a broad noise's size (R), its reach as a share of the band's width and at most
-// (R), and a fine noise's size and reach (m).
-const BACK = { broad: 0.7, broadReach: 0.6, broadMost: 0.3, fine: 9, fineReach: 3 } as const;
-// The spurs and grooves of the front: the noise's size (m), the step (m) between the five samples
-// averaged along the way out to sea, and how far (m) they move the front.
-const SPUR = { size: 6, step: 2.4, reach: 7 } as const;
-// The passes: sand channels that cut the band from the flat out to the sea, so a reef is a few
-// masses and never one slab. They lie where a noise of the direction from the world's centre
-// crosses zero (`turns`: the radius of the circle the directions draw in the noise, so as many
-// passes to a small island as to a large one), bent by a noise of the place (its share and its
-// size, R); their width (R) at the width noise's two ends and that noise's size (R); the step (m)
-// the noise's slope is taken over, and the distance from a pass's side (m) over which the bed comes
-// back to the reef's apron.
-const CHANNEL = { turns: 1.1, wind: 0.35, windSize: 0.6, width: [ 0.14, 0.42 ], widthSize: 0.8, step: 0.6, bank: 2.5 } as const;
-// The patch reefs: their noise's size (m) and its thresholds at no reef and at much; the way across
-// the flat between which they begin, the distances behind the band's back (m, negative: inside
-// it) over which they end; the most a patch's inside reads (m), how much deeper its top lies than
-// the band's (m), the plane's warp (a noise's size and reach, m), the amounts of reef between
-// which a coast comes to have them, and how far (m) their outlines are drawn in, so that none is
-// a crumb.
-const PATCH = { size: 20, threshold: [ 0.4, 0.24 ], across: [ 0.3, 0.6 ], behind: [ - 2, 4 ], most: 6, deeper: 0.35, warp: 22, warpReach: 6, amount: [ 0.25, 0.45 ], trim: 1.2 } as const;
-// The top (m): its depth under the sea at the front between two values by a noise of `crestSize`
-// m, how much deeper it lies at the back of the band and the distances in from the front over
-// which it gets there, its relief, the width of the rounded shoulder at the outline, and the
-// slopes (rise over run) of the back and of the front, and the foot: from `footFrom` m outside
-// the outline the rock falls away by `foot` times the square of the distance past it.
-const TOP = { crest: [ 0.75, 1.15 ], crestSize: 60, back: 0.3, backRun: [ 3, 10 ], relief: 0.15, shoulder: 1.2, slope: [ 0.75, 1.15 ], foot: 0.1, footFrom: 8 } as const;
-// The pools of sand in the top: their noise's size (m) and the window of it they fill, how far the
-// rock sinks in one and how far under the top its sand lies (m), and how far inside the outline
-// they begin and are whole (m), so a pool keeps a rim of rock.
-const POOL = { size: 6.5, window: [ 0.57, 0.73 ], depth: 0.35, sand: 0.2, rim: [ 1.5, 3 ] } as const;
-// The pockets: the sand that breaks up the top behind the reef's front, so a wide reef is a hard
-// front with a mottled back. Their noise's size (R) and the window of it they fill, the distances
-// in from the front (R) over which they begin and are whole, and how far inside the outline (m).
-const POCKET = { size: 0.3, window: [ 0.52, 0.6 ], crest: [ 0.1, 0.22 ], rim: [ 2, 4.5 ] } as const;
-// The sand against the reef: how far under the top the apron lies (m), and how far out from the
-// band's back and from a patch (m) the bed rises to it.
-const APRON = { under: 0.45, run: 7, patchRun: 4 } as const;
+// The crest (m): its depth between two values by a noise of `size` m, how much deeper it lies in
+// the lee, and the least depth any rock of the reef has (the floor's tiles draw what lies under
+// the sea, Bathymetry.ts OPEN_TOP).
+const CREST = { depth: [ 0.6, 0.95 ], size: 60, lee: 0.5, least: 0.5 } as const;
+// The fore reef: its run from the crest to the terrace's edge (a share of the island's radius,
+// between two lengths, m); the slope (rise over run) it falls at from the crest and the width (m)
+// the crest's edge is rounded over; the terrace's depth (m, between two values by a noise of
+// `terraceSize` m), its own slope and the width (m) of the join between the two; the depths about
+// the terrace's (m) across which the sand comes to lie over the rock, a noise's reach and size
+// (m) that make that line ragged, and how far over the rock the sand lies (m).
+const FORE = { run: [ 0.32, 11, 24 ], slope: 0.7, round: 2.5, terrace: [ 6, 8 ], terraceSize: 50, shelf: 0.06, join: 1.2, bury: [ - 1, 2.5 ], ragged: 1.2, raggedSize: 9, over: 0.4 } as const;
+// The spurs and grooves: a noise averaged along the way out to sea (a line integral convolution,
+// Cabral and Leedom, SIGGRAPH 1993), so its streaks point seaward wherever the coast turns. Its
+// size (m), the step (m) between the five samples, how far (m) it moves the crest's line, how deep
+// (m) a groove is cut, the window of the noise a groove fills, how far behind the crest (m) the
+// grooves begin, and the share of a groove's depth at which its sand lies.
+const SPUR = { size: 6, step: 2.4, reach: 10, groove: 1.6, window: [ 0.02, 0.3 ], back: 8, sand: 0.75 } as const;
+// The rock's tops (m), by the way in from the crest (0 at the crest .. 1 at the shore): how much
+// deeper they lie behind the crest and again in the moat, and the bands of the way in over which
+// they get there; a broad swell of the tops, lumps and a fine relief, each a noise's reach and size.
+const TOP = { back: 0.8, backBand: [ 0.03, 0.5 ], moat: 0.9, moatBand: [ 0.45, 0.8 ], swell: 0.8, swellSize: 17, lumps: 0.3, lumpSize: 6, relief: 0.2, reliefSize: 2.1 } as const;
+// The sand (m): how far under the rock's tops it lies in the flat's pools, near the crest and far
+// behind it, and the band of the way in between the two; the moat's depth between two values by a
+// noise of `moatSize` m and the band over which the sand goes down to it; and how far under the
+// sand the rock lies between its masses.
+const SAND = { pond: [ 0.6, 1.5 ], pondBand: [ 0.05, 0.4 ], moat: [ 2.5, 3.8 ], moatSize: 60, moatBand: [ 0.45, 0.75 ], under: 1.2 } as const;
+// The rock's share of the floor in the crest, the flat and the moat, each in the lee and on the
+// swell's side; the bands of the way in between them; and the half width of the noise's window
+// across which a mass rises from the low rock to its top.
+const COVER = { crest: [ 0.45, 0.98 ], flat: [ 0.35, 0.8 ], moat: [ 0.2, 0.3 ], crestBand: [ 0.05, 0.18 ], flatBand: [ 0.4, 0.7 ], edge: 0.05 } as const;
+// The masses: their noise's size (m, four octaves), the warp of the plane they are drawn in (a
+// noise's size and reach, m), a finer noise over it (its reach in the masses' noise and its
+// size, m), so an outline has detail down to a couple of metres, and the size (m) of the noise
+// that draws the moat's patch reefs.
+const MASS = { size: 24, warp: 22, warpReach: 6, fine: 0.14, fineSize: 5, patch: 10 } as const;
+// The net of ridges in the back reef: its noise's size (m), a ridge's height in the masses' noise
+// at its line and its fall per unit of that noise away from it, and the band of the way in that
+// carries it (none, whole, whole, none).
+const NET = { size: 30, peak: 0.35, fall: 2.5, band: [ 0.2, 0.35, 0.65, 0.85 ] } as const;
+// The passes: channels of sand from the moat out to the sea. They lie where a noise of the
+// direction from the world's centre crosses zero (`turns`: the radius of the circle the directions
+// draw in the noise, so as many passes to a small island as to a large one), bent by a noise of
+// the place (how far it moves the place and its size, R); their width (R) at the width noise's two ends and that
+// noise's size (R); the step (m) the noise's slope is taken over, the distance from a pass's side
+// (m) over which the reef comes back and a noise's reach and size (m) that make that side ragged, how much deeper than the moat a pass is at the crest's line
+// (m), and how far under the bed the rock lies in one (m).
+const CHANNEL = { turns: 0.55, wind: 0.25, windSize: 0.6, width: [ 0.1, 0.3 ], widthSize: 0.8, step: 0.6, bank: 6, ragged: 4, raggedSize: 8, deeper: 1.2, bury: 3 } as const;
+// The holes: their noise's size (R) and the window of it they fill, their depth under the sand
+// round them (m), and the band of the way in that has them (none, whole, whole, none).
+const HOLE = { size: 0.5, window: [ 0.82, 0.94 ], depth: 4, band: [ 0.04, 0.14, 0.4, 0.5 ] } as const;
+// The zones across the platform are read two ways: from the crest (`u`: 0 at the crest .. 1 at the
+// shore) for the crest and the flat behind it, and from the shore (`v`: 1 at the shore .. 0 at the
+// crest, or `most` R out on a platform wider than that) for the moat and the back reef.
+const ZONES = { most: 1.2 } as const;
 // Where no reef stands: within `coast` m of the land (the cliff's foot and its fallen blocks), in a
-// beach's surf (Terrain.ts), and where the bed leaves it less than `least` m to stand. Each takes
-// `LIMIT` m off the outline across its band, so an outline that meets one is worn back, not cut.
-const NONE = { coast: [ 6, 11 ], least: [ 0.4, 0.8 ] } as const;
-const LIMIT = 8;
+// beach's surf and in a lagoon (Terrain.ts).
+const NONE = { coast: [ 4, 8 ] } as const;
+// How `inside` is read (m of it per m the rock stands over the sand), and its limit.
+const INSIDE = 3, LIMIT = 8;
 // How far in from the outline the reef's rim reaches (m): where most grows on it.
 const RIM = 1.6;
+// The masses' noise at which a share of the floor lies over it: the share, then the noise's value.
+const LEVELS = [ [ 0, 0.5 ], [ 0.1, 0.2 ], [ 0.25, 0.11 ], [ 0.5, 0 ], [ 0.75, - 0.11 ], [ 0.9, - 0.2 ], [ 1, - 0.5 ] ] as const;
 
 /** The least `inside` reads far from the reef (m). */
 export const REEF_LIMIT = LIMIT;
-/** How near the land the reef comes at the nearest (m). */
-export const REEF_COAST = NONE.coast[ 0 ];
-/** How far past the flat's brink the reef's rock can stand over the bed (m): the band's front and
- * its foot down the fall. */
-export const REEF_REACH = ( 1 - BAND.back ) * BAND.mostM + SPUR.reach + 12;
+/** The terrace's middle depth (m): the bed's depth where the fall to the deep floor begins. */
+export const REEF_TERRACE = 0.5 * ( FORE.terrace[ 0 ] + FORE.terrace[ 1 ] );
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
+const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
 const smin = ( a: number, b: number, k: number ) => - smax( - a, - b, k );
-const slow = ( x: number, z: number ) => Math.min( 1, Math.max( 0, 0.5 + 0.9 * fbm2( x, z, 2 ) ) );
+const slow = ( x: number, z: number ) => clamp01( 0.5 + 0.9 * fbm2( x, z, 2 ) );
+// a band of the way in: none before b[ 0 ], whole from b[ 1 ] to b[ 2 ], none past b[ 3 ]
+const band = ( b: readonly number[], u: number ) => smoothstep( b[ 0 ], b[ 1 ], u ) * ( 1 - smoothstep( b[ 2 ], b[ 3 ], u ) );
+
+/** The fore reef's run from the crest to the terrace's edge (m), for an island of radius R (m). */
+export const foreRun = ( R: number ): number => Math.min( FORE.run[ 2 ], Math.max( FORE.run[ 1 ], FORE.run[ 0 ] * R ) );
+
+// the masses' noise over which `cover` of the floor lies
+function threshold( cover: number ): number {
+
+	for ( let i = 1; i < LEVELS.length; i ++ ) if ( cover <= LEVELS[ i ][ 0 ] ) {
+
+		const a = LEVELS[ i - 1 ], b = LEVELS[ i ];
+		return lerp( a[ 1 ], b[ 1 ], ( cover - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ) );
+
+	}
+	return LEVELS[ LEVELS.length - 1 ][ 1 ];
+
+}
 
 // The passes' noise at a point: of the direction from the world's centre, bent by the place.
 function pass( x: number, z: number, ox: number, oz: number, R: number ): number {
 
-	const r = Math.sqrt( x * x + z * z ) + 1e-6, S = CHANNEL.windSize * R;
-	return fbm2( CHANNEL.turns * x / r + ox - 12.7, CHANNEL.turns * z / r + oz + 44.2, 1 ) + CHANNEL.wind * fbm2( x / S + ox + 3.1, z / S + oz - 27.4, 1 );
+	// (the place is moved before its direction is taken, so a pass bends on its way out and the
+	// noise's zero line never closes into a loop)
+	const S = CHANNEL.windSize * R, B = CHANNEL.wind * R;
+	const wx = x + B * fbm2( x / S + ox + 3.1, z / S + oz - 27.4, 1 ), wz = z + B * fbm2( x / S + ox - 18.6, z / S + oz + 9.3, 1 ), r = Math.sqrt( wx * wx + wz * wz ) + 1e-6;
+	return fbm2( CHANNEL.turns * wx / r + ox - 12.7, CHANNEL.turns * wz / r + oz + 44.2, 1 );
 
 }
 
 /** The reef's plan at a point, for the terrain. */
 export interface ReefPlan {
-	inside: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT or less far from it)
-	rock: number; // the reef's rock there (m above the sea's level; far under the bed away from the reef)
-	sand: number; // the bed's depth there with the reef's apron and pools (m, positive)
-	pool: number; // 0 .. 1 a pool of sand in the top
+	inside: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT far from it)
+	rock: number; // the reef's rock there (m above the sea's level)
+	sand: number; // the sand's depth there (m, positive)
+	pool: number; // 0 .. 1 sand in a low of the platform's rock
+	cover: number; // 0 .. 1 the rock's share of the floor round the point
 }
-export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, pool: 0 } );
+export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, pool: 0, cover: 0 } );
 
 /**
  * The reef's plan at ( x, z ) into `out`. `ox`, `oz` are the world's noise offsets; `d` the land's
- * distance (m); `q` the terrain's seaward coordinate, `edge` its value at the flat's brink and
- * `shallows` at the shallows' (m); `bed` the sand's depth there (m, positive); `amount` how much reef the coast has there (0 .. 1);
- * `surf` a beach's surf (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the island's
- * radius (m).
+ * distance (m); `q` the terrain's seaward coordinate and `crestAt` its value at the crest (m);
+ * `facing` how far round to the island's swell side the point lies (0 .. 1); `surf` a beach's surf
+ * and `lagoon` a lagoon's share (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the
+ * island's radius (m).
  */
-export function planReef( x: number, z: number, ox: number, oz: number, d: number, q: number, edge: number, shallows: number, bed: number, amount: number, surf: number, nx: number, nz: number, R: number, out: ReefPlan ): ReefPlan {
+export function planReef( x: number, z: number, ox: number, oz: number, d: number, q: number, crestAt: number, facing: number, surf: number, lagoon: number, nx: number, nz: number, R: number, out: ReefPlan ): ReefPlan {
 
-	out.inside = - LIMIT; out.rock = - bed - LIMIT; out.sand = bed; out.pool = 0;
-	const crest = lerp( TOP.crest[ 0 ], TOP.crest[ 1 ], slow( x / TOP.crestSize + ox + 1.7, z / TOP.crestSize + oz - 4.2 ) );
-	const none = Math.max( 1 - smoothstep( NONE.coast[ 0 ], NONE.coast[ 1 ], d ), 1 - smoothstep( NONE.least[ 0 ], NONE.least[ 1 ], bed - crest ), surf );
-	if ( none >= 1 ) return out;
+	// ---- the passes
+	const wide = R * lerp( CHANNEL.width[ 0 ], CHANNEL.width[ 1 ], slow( x / ( CHANNEL.widthSize * R ) + ox + 6.3, z / ( CHANNEL.widthSize * R ) + oz - 9.9 ) );
+	const e = CHANNEL.step, c = pass( x, z, ox, oz, R ), cdx = ( pass( x + e, z, ox, oz, R ) - c ) / e, cdz = ( pass( x, z + e, ox, oz, R ) - c ) / e;
+	const open = ( 1 - smoothstep( 0, CHANNEL.bank, Math.abs( c ) / Math.sqrt( cdx * cdx + cdz * cdz + 1e-6 ) - 0.5 * wide + CHANNEL.ragged * fbm2( x / CHANNEL.raggedSize + ox + 51.7, z / CHANNEL.raggedSize + oz - 36.4, 2 ) ) ) * ( 1 - lagoon );
 
-	// ---- the band: behind the flat's brink by its back's share, out over the fall by the rest
-	const full = Math.min( BAND.mostM, BAND.most * R, shallows * smoothstep( BAND.amount[ 0 ], BAND.amount[ 1 ], amount ) * lerp( BAND.share[ 0 ], BAND.share[ 1 ], slow( x / ( BAND.shareSize * R ) + ox - 3.8, z / ( BAND.shareSize * R ) + oz + 8.5 ) ) );
-	const front = ( 1 - BAND.back ) * full, back = Math.min( BAND.back * full, ( 1 - BAND.moat ) * edge ), stands = smoothstep( BAND.thin[ 0 ] * R, BAND.thin[ 1 ] * R, back + front );
-	// (how far the point lies seaward of the band's back, and landward of its front)
-	const b = q - edge + back + Math.min( BACK.broadMost * R, BACK.broadReach * ( back + front ) ) * fbm2( x / ( BACK.broad * R ) + ox + 2.6, z / ( BACK.broad * R ) + oz - 5.1, 2 ) + BACK.fineReach * fbm2( x / BACK.fine + 4.4, z / BACK.fine + 1.3, 2 );
-	let f = edge + front - q;
-	if ( stands > 0 && f < 0.5 * SPUR.reach + LIMIT && f > - REEF_REACH ) {
+	// ---- the levels: the moat's sand, and the crest (a pass's bed where one runs)
+	const moat = lerp( SAND.moat[ 0 ], SAND.moat[ 1 ], slow( x / SAND.moatSize + ox - 0.9, z / SAND.moatSize + oz - 6.1 ) );
+	const crest = lerp( lerp( CREST.depth[ 0 ], CREST.depth[ 1 ], slow( x / CREST.size + ox + 1.7, z / CREST.size + oz - 4.2 ) ) + CREST.lee * ( 1 - facing ), moat + CHANNEL.deeper, open );
 
-		let spur = 0;
-		for ( let k = - 2; k <= 2; k ++ ) spur += fbm2( ( x + k * SPUR.step * nx ) / SPUR.size + ox + 21.3, ( z + k * SPUR.step * nz ) / SPUR.size + oz - 17.8, 1 );
-		f += SPUR.reach * stands * spur / 5;
+	// ---- the crest's line, moved by the spurs, and the grooves between them
+	const raw = q - crestAt, run = foreRun( R );
+	let streak = 0;
+	if ( raw > - SPUR.back - SPUR.reach && raw < run + SPUR.reach ) {
 
-	}
-	let band = smin( b, f, 1 ) - LIMIT * ( 1 - stands );
-
-	// ---- the channels through the band
-	let open = 0;
-	if ( band > - CHANNEL.bank - 1 ) {
-
-		const wide = R * lerp( CHANNEL.width[ 0 ], CHANNEL.width[ 1 ], slow( x / ( CHANNEL.widthSize * R ) + ox + 6.3, z / ( CHANNEL.widthSize * R ) + oz - 9.9 ) );
-		const e = CHANNEL.step, c = pass( x, z, ox, oz, R ), cdx = ( pass( x + e, z, ox, oz, R ) - c ) / e, cdz = ( pass( x, z + e, ox, oz, R ) - c ) / e;
-		const side = Math.abs( c ) / Math.sqrt( cdx * cdx + cdz * cdz + 1e-6 ) - 0.5 * wide;
-		band = smin( band, side, 0.8 );
-		open = 1 - smoothstep( 0, CHANNEL.bank, side );
+		for ( let k = - 2; k <= 2; k ++ ) streak += fbm2( ( x + k * SPUR.step * nx ) / SPUR.size + ox + 21.3, ( z + k * SPUR.step * nz ) / SPUR.size + oz - 17.8, 1 );
+		streak *= ( 1 - open ) / 5;
 
 	}
+	// (how far past the crest's line the point lies, and the way in from it: 0 at the crest, 1 at
+	// the shore)
+	const p = raw - SPUR.reach * streak, span = Math.max( q - p, 4 ), u = clamp01( - p / span );
+	// (the same from the shore's side, on a platform no wider than ZONES.most: a wide platform's
+	// moat and back reef keep their widths, and its flat takes the rest)
+	const v = clamp01( 1 - q / Math.min( span, ZONES.most * R ) );
+	const fore = smoothstep( - 1.5, 1.5, p );
 
-	// ---- the patch reefs behind the band
-	const behind = smoothstep( PATCH.across[ 0 ], PATCH.across[ 1 ], q / edge ) * ( 1 - smoothstep( PATCH.behind[ 0 ], PATCH.behind[ 1 ], b ) ) * ( 1 - smoothstep( - 4, 0, q - edge ) ) * smoothstep( PATCH.amount[ 0 ], PATCH.amount[ 1 ], amount );
-	let patch = - Infinity;
-	// (the warped plane the patches and the pools are drawn in, so their outlines bend)
-	const wx = x + PATCH.warpReach * fbm2( x / PATCH.warp + ox + 9.2, z / PATCH.warp + oz - 1.4, 2 ), wz = z + PATCH.warpReach * fbm2( x / PATCH.warp + ox - 8.2, z / PATCH.warp + oz + 3.7, 2 );
-	if ( behind > 0 ) {
+	// ---- the fore reef: from the crest down to the terrace, and the terrace
+	const terrace = lerp( FORE.terrace[ 0 ], FORE.terrace[ 1 ], slow( x / FORE.terraceSize + ox + 7.7, z / FORE.terraceSize + oz + 2.4 ) );
+	const level = smin( crest + FORE.slope * smax( p, 0, FORE.round ), Math.max( terrace, crest ) + FORE.shelf * Math.max( 0, p ), FORE.join );
+	// (below the terrace the sand lies over the rock, as in a pass)
+	const buried = Math.max( smoothstep( terrace + FORE.bury[ 0 ], terrace + FORE.bury[ 1 ], level + FORE.ragged * fbm2( x / FORE.raggedSize + ox - 19.2, z / FORE.raggedSize + oz + 33.1, 2 ) ), open );
+	const groove = SPUR.groove * smoothstep( SPUR.window[ 0 ], SPUR.window[ 1 ], - streak ) * smoothstep( - SPUR.back, 0, p ) * ( 1 - buried );
+	const rockFore = level + groove + CHANNEL.bury * buried;
+	const sandFore = level + lerp( SPUR.sand * SPUR.groove, - FORE.over, buried );
+	if ( fore >= 1 ) {
 
-		const S = PATCH.size, e = CHANNEL.step, px = wx / S + ox + 31.4, pz = wz / S + oz + 15.9;
-		const p = fbm2( px, pz, 2 ), pdx = ( fbm2( px + e / S, pz, 2 ) - p ) / e, pdz = ( fbm2( px, pz + e / S, 2 ) - p ) / e;
-		patch = Math.min( PATCH.most, ( p - lerp( PATCH.threshold[ 0 ], PATCH.threshold[ 1 ], amount ) ) / Math.sqrt( pdx * pdx + pdz * pdz + 1e-4 ) - PATCH.trim ) - LIMIT * ( 1 - behind );
+		out.rock = - Math.max( CREST.least, rockFore ); out.sand = sandFore; out.pool = 0; out.cover = 1 - buried;
+		out.inside = Math.max( - LIMIT, Math.min( LIMIT, INSIDE * ( sandFore - rockFore ) ) );
+		return out;
 
 	}
-	const isPatch = patch > band;
-	const inside = Math.max( band, patch ) - LIMIT * none;
-	out.inside = inside;
 
-	// ---- the top, its pools, and the sides down from the outline
-	const top = crest + ( isPatch ? PATCH.deeper : TOP.back * smoothstep( TOP.backRun[ 0 ], TOP.backRun[ 1 ], f ) ) + TOP.relief * fbm2( x / 2.1 + ox + 0.8, z / 2.1 + oz + 5.6, 2 );
-	let pool = inside > POOL.rim[ 0 ] ? smoothstep( POOL.rim[ 0 ], POOL.rim[ 1 ], inside ) * smoothstep( POOL.window[ 0 ], POOL.window[ 1 ], slow( wx / POOL.size + ox - 2.2, wz / POOL.size + oz + 11.3 ) ) : 0;
-	if ( ! isPatch && inside > POCKET.rim[ 0 ] && f > POCKET.crest[ 0 ] * R ) pool = Math.max( pool, smoothstep( POCKET.rim[ 0 ], POCKET.rim[ 1 ], inside ) * smoothstep( POCKET.crest[ 0 ] * R, POCKET.crest[ 1 ] * R, f )
-		* smoothstep( POCKET.window[ 0 ], POCKET.window[ 1 ], slow( wx / ( POCKET.size * R ) + ox + 14.6, wz / ( POCKET.size * R ) + oz - 7.7 ) ) );
-	const slope = isPatch ? TOP.slope[ 0 ] : lerp( TOP.slope[ 0 ], TOP.slope[ 1 ], smoothstep( - 1.5, 1.5, b - f ) );
-	// (a smooth maximum with zero: level inside the shoulder, the slope's own line outside it)
-	// (and past `footFrom` m outside it the rock falls away faster and faster, so the reef's foot
-	// never comes up through the bed again farther down the fall)
-	const outside = smax( - inside, 0, TOP.shoulder ), foot = Math.max( 0, outside - TOP.footFrom );
-	out.rock = - top - slope * outside - TOP.foot * foot * foot - POOL.depth * pool;
-	out.pool = pool;
+	// ---- the platform: the rock's tops, the sand's level and the rock's share
+	const none = Math.max( 1 - smoothstep( NONE.coast[ 0 ], NONE.coast[ 1 ], d ), surf, lagoon );
+	const base = crest + TOP.back * smoothstep( TOP.backBand[ 0 ], TOP.backBand[ 1 ], u ) + TOP.moat * smoothstep( TOP.moatBand[ 0 ], TOP.moatBand[ 1 ], v );
+	const top = base + TOP.swell * smoothstep( 0.02, 0.15, u ) * fbm2( x / TOP.swellSize + ox + 4.1, z / TOP.swellSize + oz - 8.3, 2 ) + TOP.lumps * fbm2( x / TOP.lumpSize + ox - 6.4, z / TOP.lumpSize + oz + 12.2, 2 ) + TOP.relief * fbm2( x / TOP.reliefSize + ox + 0.8, z / TOP.reliefSize + oz + 5.6, 2 );
+	const hole = band( HOLE.band, v ) * smoothstep( HOLE.window[ 0 ], HOLE.window[ 1 ], slow( x / ( HOLE.size * R ) + ox + 17.9, z / ( HOLE.size * R ) + oz - 23.4 ) ) * ( 1 - none );
+	const sandFlat = lerp( base + lerp( SAND.pond[ 0 ], SAND.pond[ 1 ], smoothstep( SAND.pondBand[ 0 ], SAND.pondBand[ 1 ], u ) ), moat, smoothstep( SAND.moatBand[ 0 ], SAND.moatBand[ 1 ], v ) ) + HOLE.depth * hole;
+	const crestBand = 1 - smoothstep( COVER.crestBand[ 0 ], COVER.crestBand[ 1 ], u ), flatBand = 1 - smoothstep( COVER.flatBand[ 0 ], COVER.flatBand[ 1 ], v );
+	const cover = lerp( lerp( lerp( COVER.moat[ 0 ], COVER.moat[ 1 ], facing ), lerp( COVER.flat[ 0 ], COVER.flat[ 1 ], facing ), flatBand ), lerp( COVER.crest[ 0 ], COVER.crest[ 1 ], facing ), crestBand )
+		* ( 1 - open ) * ( 1 - none ) * ( 1 - hole );
+	let mass = 0;
+	if ( cover > 0.002 ) {
 
-	// ---- the sand: banked up against the band's back and round a patch, level in a pool
-	const apron = Math.max( smoothstep( - APRON.run, 1, b ) * smoothstep( - 1, 3, f ) * stands * ( 1 - open ), smoothstep( - APRON.patchRun, 0.5, patch ) ) * ( 1 - none );
-	let sand = lerp( bed, Math.min( bed, top + APRON.under ), apron );
-	if ( pool > 0 ) sand = lerp( sand, Math.min( sand, top + POOL.sand ), pool );
-	out.sand = sand;
+		// (the warped plane the masses are drawn in, so their outlines bend)
+		const wx = x + MASS.warpReach * fbm2( x / MASS.warp + ox + 9.2, z / MASS.warp + oz - 1.4, 2 ), wz = z + MASS.warpReach * fbm2( x / MASS.warp + ox - 8.2, z / MASS.warp + oz + 3.7, 2 );
+		// (in the moat the masses are patch reefs: a smaller noise takes over)
+		let n = lerp( fbm2( wx / MASS.patch + ox - 40.3, wz / MASS.patch + oz + 8.8, 3 ), fbm2( wx / MASS.size + ox + 31.4, wz / MASS.size + oz + 15.9, 4 ), flatBand ) + MASS.fine * fbm2( x / MASS.fineSize + ox + 2.7, z / MASS.fineSize + oz - 11.8, 2 );
+		const net = band( NET.band, v );
+		if ( net > 0 ) n = lerp( n, Math.max( n, NET.peak - NET.fall * Math.abs( fbm2( wx / NET.size + ox - 14.1, wz / NET.size + oz + 26.6, 2 ) ) ), net );
+		const t = threshold( cover );
+		mass = smoothstep( t - COVER.edge, t + COVER.edge, n ) * smoothstep( 0, 0.03, cover );
+
+	}
+	const rockFlat = top + ( sandFlat - base + SAND.under ) * ( 1 - mass );
+
+	const rock = Math.max( CREST.least, lerp( rockFlat, rockFore, fore ) ), sand = lerp( sandFlat, sandFore, fore );
+	out.rock = - rock; out.sand = sand; out.cover = lerp( cover, 1 - buried, fore );
+	out.pool = smoothstep( 0, 0.3, rock - sand ) * ( 1 - fore ) * smoothstep( 0, 0.03, cover );
+	out.inside = Math.max( - LIMIT, Math.min( LIMIT, INSIDE * ( sand - rock ) ) - LIMIT * ( 1 - fore ) * ( 1 - smoothstep( 0, 0.03, cover ) ) );
 	return out;
 
 }
 
 /** The reef at a point, for what lives on it. */
 export interface ReefSample {
-	inside: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT or less far from it)
+	inside: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT far from it)
 	top: number; // the ground there (m above the sea's level): the reef's top inside its outline
 	rise: number; // how far the reef's rock stands over the sand there (m)
-	share: number; // 0 .. 1 how much reef the coast has there
-	deep: number; // 0 the flat's shore side .. 1 the shallows' edge
+	share: number; // 0 .. 1 the rock's share of the floor round the point
+	deep: number; // 0 the shore's side of the platform .. 1 the shallows' edge
 	facing: number; // 0 .. 1 how far round to the island's swell side the point lies
-	pool: number; // 0 .. 1 a pool of sand in the top
+	pool: number; // 0 .. 1 sand in a low of the platform's rock
 	rim: number; // 1 at the outline .. 0 from `RIM` m inside it
 }
 export const reefSample = (): ReefSample => ( { inside: - LIMIT, top: 0, rise: 0, share: 0, deep: 0, facing: 0, pool: 0, rim: 0 } );
