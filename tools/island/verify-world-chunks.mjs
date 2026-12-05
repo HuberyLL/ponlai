@@ -30,7 +30,6 @@
 //   S5  a 2 x 2 block's share-out (rim ground, shore, walk texels, anchors) equals its four chunks
 //   S6  every stone owned once, and the contact shade's copies are their owners' stones
 //   S7  no island vertex or anchor near a chunk that carries no rim ground tile
-//   S8  reef seams: shared vertices bit for bit, and a 2 x 2 block meshed whole equals its chunks
 //   I1  no buried wall inland
 //   columns  (--long) the inland column range meshes byte-identical to whole columns
 //
@@ -58,12 +57,12 @@ import { performance } from 'node:perf_hooks';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import {
-	buildChunk, chunkBlock, chunkBox, chunkIsland, chunkKeys, chunkReef, contactStones, landField, landWindow,
+	buildChunk, chunkBlock, chunkBox, chunkIsland, chunkKeys, contactStones, landField, landWindow,
 	parseChunkKey, windowFootprint, R, S,
 } from '../../packages/island/world/Chunks.ts';
 import { ISLAND_BOTTOM, landHeight, makeIslandSDF } from '../../packages/island/world/WorldShapes.ts';
 import { LIP_INFO, LIP_POINTS } from '../../packages/island/world/RimGround.ts';
-import { TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
+import { GROUND_SIZE, TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
 import { farHeight, openSeaBeds, FLOOR_STEP, FLOOR_TOP, OPEN_TOP } from '../../packages/island/world/Bathymetry.ts';
 import { SHALLOWS } from '../../packages/island/world/Heights.ts';
 import { VEGETATION_STRIDE } from '../../packages/island/world/types.ts';
@@ -95,9 +94,9 @@ if ( ! isMainThread ) {
 			return;
 
 		}
-		if ( job.islandBlock || job.reefBlock ) {
+		if ( job.islandBlock ) {
 
-			const t = performance.now(), island = job.reefBlock ? chunkReef( job.window, job.ci, job.cj, 2 ) : chunkIsland( job.window, job.ci, job.cj, 2 );
+			const t = performance.now(), island = chunkIsland( job.window, job.ci, job.cj, 2 );
 			parentPort.postMessage( { id: job.id, island, ms: performance.now() - t } );
 			return;
 
@@ -110,8 +109,7 @@ if ( ! isMainThread ) {
 
 			reply.island = c.island;
 			reply.stones = c.stones.mesh;
-			reply.reef = c.reef;
-			for ( const m of [ c.island, c.stones.mesh, c.reef ] ) if ( m ) for ( const a of Object.values( m ) ) if ( ! transfer.includes( a.buffer ) ) transfer.push( a.buffer );
+			for ( const m of [ c.island, c.stones.mesh ] ) if ( m ) for ( const a of Object.values( m ) ) if ( ! transfer.includes( a.buffer ) ) transfer.push( a.buffer );
 			Object.assign( reply, {
 				floor: c.floor, lip: c.lip, rimGround: c.rimGround, shore: c.shore, walk: c.walk,
 				anchors: c.anchors, rocks: c.stones.rocks,
@@ -299,7 +297,7 @@ async function main() {
 		run.job = null;
 		console.log( `---- land ${ run.seed }: ${ run.keys.length } chunks (${ ( ( performance.now() - start ) / 1000 ).toFixed( 0 ) } s)` );
 		const ctx = { label: `land ${ run.seed }`, field: run.field, chunks: run.chunks };
-		for ( const check of [ closed, seams, floorSeams, lipSeams, blockShare, stoneOwners, rimTiles, reefSeams, inland, ...( long ? [ columns ] : [] ) ] ) if ( ! await check( ctx, pool ) ) failed ++;
+		for ( const check of [ closed, seams, floorSeams, lipSeams, blockShare, stoneOwners, rimTiles, inland, ...( long ? [ columns ] : [] ) ] ) if ( ! await check( ctx, pool ) ) failed ++;
 		run.field = null;
 		// the meshes and rasters are not needed past the checks
 		for ( const c of run.chunks ) for ( const k of [ 'island', 'stones', 'floor', 'lip', 'rimGround', 'shore', 'walk', 'anchors', 'contact' ] ) delete c[ k ];
@@ -502,16 +500,12 @@ function sameVertex( ma, va, mb, vb ) {
 
 }
 
-// S8: the reef's seams, as the island's (S2).
-const reefSeams = ( ctx, pool ) => seams( ctx, pool, 'reef', 'S8' );
-
-// S2: chunks agree on their shared vertices, and a 2 x 2 block meshed whole equals its chunks
-// (`part`: the island's mesh or the reef's, with its check's name).
-async function seams( ctx, pool, part = 'island', name = 'S2' ) {
+// S2: chunks agree on their shared vertices, and a 2 x 2 block meshed whole equals its chunks.
+async function seams( ctx, pool ) {
 
 	let ok = true;
-	const chunks = ctx.chunks.filter( ( c ) => c[ part ] && c[ part ].indices.length > 0 ).map( ( c ) => ( { key: c.key, ci: c.ci, cj: c.cj, island: c[ part ] } ) );
-	if ( chunks.length === 0 ) { console.log( `ok   ${ name } ${ ctx.label }: no chunk holds a ${ part } mesh` ); return true; }
+	const chunks = ctx.chunks.filter( ( c ) => c.island && c.island.indices.length > 0 ).map( ( c ) => ( { key: c.key, ci: c.ci, cj: c.cj, island: c.island } ) );
+	if ( chunks.length === 0 ) { console.log( `ok   S2 ${ ctx.label }: no chunk holds a island mesh` ); return true; }
 	const maps = chunks.map( ( c ) => byPosition( c.island ) );
 	const index = new Map( chunks.map( ( c, n ) => [ c.key, n ] ) );
 
@@ -536,7 +530,7 @@ async function seams( ctx, pool, part = 'island', name = 'S2' ) {
 				if ( bad ) {
 
 					differs[ bad ] = ( differs[ bad ] ?? 0 ) + 1;
-					if ( ++ failures <= 3 ) console.log( `FAIL ${ name } ${ ctx.label }: chunks ( ${ a.key } ) and ( ${ chunks[ m ].key } ) differ in ${ bad } at a shared vertex` );
+					if ( ++ failures <= 3 ) console.log( `FAIL S2 ${ ctx.label }: chunks ( ${ a.key } ) and ( ${ chunks[ m ].key } ) differ in ${ bad } at a shared vertex` );
 
 				}
 
@@ -546,7 +540,7 @@ async function seams( ctx, pool, part = 'island', name = 'S2' ) {
 
 	}
 	if ( failures ) ok = false;
-	console.log( `${ failures ? 'FAIL' : 'ok  ' } ${ name } ${ ctx.label }: ${ shared } ${ part } vertices shared by neighbouring chunks compared in position and ${ ATTRIBUTES.length } attributes, ` +
+	console.log( `${ failures ? 'FAIL' : 'ok  ' } S2 ${ ctx.label }: ${ shared } island vertices shared by neighbouring chunks compared in position and ${ ATTRIBUTES.length } attributes, ` +
 		`${ failures } differ${ failures ? ` (${ JSON.stringify( differs ) })` : '' }; ${ duplicated } of them sit twice at one position in a chunk` );
 
 	// the 2 x 2 block whose chunks hold the most triangles, meshed in one call
@@ -558,7 +552,7 @@ async function seams( ctx, pool, part = 'island', name = 'S2' ) {
 		if ( tris > most ) { most = tris; best = { ci: c.ci, cj: c.cj, members: quad.filter( ( m ) => m !== undefined ) }; }
 
 	}
-	const { island: block, ms: netsMs } = await pool.run( () => ( { [ part === 'reef' ? 'reefBlock' : 'islandBlock' ]: true, window: landWindow( ctx.field, best.ci, best.cj, 2 ), ci: best.ci, cj: best.cj } ), true );
+	const { island: block, ms: netsMs } = await pool.run( () => ( { islandBlock: true, window: landWindow( ctx.field, best.ci, best.cj, 2 ), ci: best.ci, cj: best.cj } ), true );
 	const blockMap = byPosition( block );
 	let compared = 0, missing = 0, wrong = 0;
 	const wrongBy = {};
@@ -596,7 +590,7 @@ async function seams( ctx, pool, part = 'island', name = 'S2' ) {
 	const extra = [ ...blockMap.keys() ].filter( ( key ) => ! chunkVertices.has( key ) ).length;
 	const blockOk = missing === 0 && wrong === 0 && unmatched === 0 && extra === 0;
 	if ( ! blockOk ) ok = false;
-	console.log( `${ blockOk ? 'ok  ' : 'FAIL' } ${ name } ${ ctx.label }: ${ part } block ( ${ best.ci }, ${ best.cj } ) - ( ${ best.ci + 1 }, ${ best.cj + 1 } ) in one call ` +
+	console.log( `${ blockOk ? 'ok  ' : 'FAIL' } S2 ${ ctx.label }: island block ( ${ best.ci }, ${ best.cj } ) - ( ${ best.ci + 1 }, ${ best.cj + 1 } ) in one call ` +
 		`(${ block.indices.length / 3 } triangles, ${ ms( netsMs ) }) against its ${ best.members.length } chunks: ` +
 		`${ compared } chunk vertices compared, ${ missing } missing, ${ wrong } differ${ wrong ? ` (${ JSON.stringify( wrongBy ) })` : '' }, ${ extra } block vertices in no chunk, ${ unmatched } triangles unmatched` );
 	return ok;
@@ -651,7 +645,7 @@ const sameBits = ( a, b ) => a.length === b.length && Buffer.compare( Buffer.fro
 function floorSeams( ctx ) {
 
 	const N = TILE_SIDE, map = chunkMap( ctx.chunks );
-	const bits = ( f, v ) => [ ...f32bits( f.height ).subarray( v, v + 1 ), ...f32bits( f.normal ).subarray( v * 3, v * 3 + 3 ), ...f32bits( f.ao ).subarray( v, v + 1 ), ...f32bits( f.bed ).subarray( v * 2, v * 2 + 2 ), ...f32bits( f.ground ).subarray( v * 2, v * 2 + 2 ) ].join( ',' );
+	const bits = ( f, v ) => [ ...f32bits( f.height ).subarray( v, v + 1 ), ...f32bits( f.normal ).subarray( v * 3, v * 3 + 3 ), ...f32bits( f.ao ).subarray( v, v + 1 ), ...f32bits( f.bed ).subarray( v * 2, v * 2 + 2 ), ...f32bits( f.ground ).subarray( v * GROUND_SIZE, ( v + 1 ) * GROUND_SIZE ) ].join( ',' );
 	let shared = 0, differ = 0, tiles = 0;
 	for ( const a of ctx.chunks ) {
 
@@ -686,7 +680,7 @@ function floorSeams( ctx ) {
 	// lattice, bit for bit (the far floor's heights, its normals by the same differences, its beds,
 	// unshaded), or the seam between the near tiles and the far floor cracks.
 	const fp = windowFootprint( ctx.field ), h = farHeight( fp.far );
-	const open = new Float32Array( 9 ), tile = new Float32Array( 9 );
+	const open = new Float32Array( 7 + GROUND_SIZE ), tile = new Float32Array( 7 + GROUND_SIZE );
 	let points = 0, high = 0, highest = - Infinity, past = 0, highestOpen = - Infinity, border = 0, off = 0, sides = 0;
 	for ( const a of ctx.chunks ) {
 
@@ -718,9 +712,10 @@ function floorSeams( ctx ) {
 				// as SeabedTile.ts buildFarFloor makes a node, in float32
 				const nx = ( h( x - FLOOR_STEP, z ) - h( x + FLOOR_STEP, z ) ) / ( 2 * FLOOR_STEP ), nz = ( h( x, z - FLOOR_STEP ) - h( x, z + FLOOR_STEP ) ) / ( 2 * FLOOR_STEP );
 				const l = Math.hypot( nx, 1, nz );
-				// (the far floor's hard ground: none, its kind the middle one, ChunkMerge.ts mergeFloor)
-				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 0, 0.5, 1 ] );
-				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ...ground.subarray( v * 2, v * 2 + 2 ), ao[ v ] ] );
+				// (the far floor's hard ground: none, its kind the middle one, no reef and no growth,
+				// ChunkMerge.ts mergeFloor)
+				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 0, 0.5, 0, 0, 1 ] );
+				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ...ground.subarray( v * GROUND_SIZE, ( v + 1 ) * GROUND_SIZE ), ao[ v ] ] );
 				border ++;
 				if ( ! sameBits( open, tile ) && ++ off <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) leaves the open sea's lattice at its outer border ( ${ x }, ${ z } ): ${ [ ...tile ].join( ', ' ) } against ${ [ ...open ].join( ', ' ) }` );
 
@@ -730,7 +725,7 @@ function floorSeams( ctx ) {
 
 	}
 	console.log( `${ high ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ points } floor points off the land (land distance > 0), the highest at ${ highest.toFixed( 3 ) } m; ${ past } past the island's solid, the highest at ${ highestOpen.toFixed( 3 ) } m: ${ high } above ${ FLOOR_TOP.toFixed( 2 ) } m or ${ OPEN_TOP.toFixed( 2 ) } m` );
-	console.log( `${ off ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ sides } tile sides with no chunk beyond, ${ border } points compared with the open sea's lattice in height, normal, bed and ao (1): ${ off } differ` );
+	console.log( `${ off ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ sides } tile sides with no chunk beyond, ${ border } points compared with the open sea's lattice in height, normal, bed, ground and ao (1): ${ off } differ` );
 	return differ === 0 && high === 0 && off === 0;
 
 }

@@ -4,6 +4,7 @@ import type { GroundTextures } from '../materials/GroundTextures.ts';
 import type { Swash } from '../materials/BeachSand.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP } from './WorldShapes.ts';
+import { GROUND_SIZE } from './SeabedTile.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { CasterColumns, SubmergedSubset } from '../../render/data.ts';
 import type { IslandChunk, MeshData, WorldData } from './types.ts';
@@ -36,7 +37,6 @@ export interface WorldMeshes {
 	// 'island': a mesh per land chunk, in the chunks' order
 	island: THREE.Group;
 	rocks: THREE.Mesh;
-	reef: THREE.Mesh;
 	seabed: THREE.Mesh;
 	// the island's material, which every land chunk's mesh shares
 	cliff: THREE.Material;
@@ -55,7 +55,6 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	group.name = 'world';
 	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, swash } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
-	const reefMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false, reef: true } );
 	const island = new THREE.Group();
 	island.name = 'island';
 	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat ) );
@@ -69,15 +68,6 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	rocks.receiveShadow = true;
 	group.add( rocks );
 
-	// the reef's bodies: under the sea like the stones, and shaded like them
-	const reefGeo = meshGeometry( data.reef );
-	reefGeo.computeBoundingSphere();
-	reefGeo.computeBoundingBox();
-	const reef = new THREE.Mesh( reefGeo, reefMat );
-	reef.name = 'reef';
-	reef.receiveShadow = true;
-	group.add( reef );
-
 	// the sea floor: its near tiles and the far floor, one mesh (their normals come with them:
 	// the floor function's slopes, which agree along every tile's border)
 	const seabed = new THREE.Mesh( seabedGeometry( data ), makeTerrainMaterial( 'seabed', tex, shared, waveMaps, fields.shore, { reefMap } ) );
@@ -85,7 +75,7 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	seabed.receiveShadow = true;
 	group.add( seabed );
 
-	const world: WorldMeshes = { group, island, rocks, reef, seabed, cliff: cliffMat, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
+	const world: WorldMeshes = { group, island, rocks, seabed, cliff: cliffMat, triangles: 0, columns: new Map(), subsets: new Map(), grounds: [] };
 	derive( world, data );
 	return world;
 
@@ -124,7 +114,7 @@ function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 	geo.setIndex( new THREE.BufferAttribute( indices, 1 ) );
 	geo.setAttribute( 'ao', new THREE.BufferAttribute( ao, 1 ) );
 	geo.setAttribute( 'bed', new THREE.BufferAttribute( bed, 2 ) );
-	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, 2 ) );
+	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, GROUND_SIZE ) );
 	geo.computeBoundingSphere();
 	return geo;
 
@@ -143,9 +133,8 @@ function derive( world: WorldMeshes, data: WorldData ): void {
 
 	}
 	world.subsets.set( world.rocks, { level: data.refracted.level, index: data.refracted.stones } );
-	world.subsets.set( world.reef, { level: data.refracted.level, index: data.refracted.reef } );
 	world.subsets.set( world.seabed, { level: data.refracted.level, index: data.refracted.seabed } );
-	triangles += data.stones.indices.length / 3 + data.reef.indices.length / 3 + data.seabed.indices.length / 3;
+	triangles += data.stones.indices.length / 3 + data.seabed.indices.length / 3;
 	world.triangles = triangles;
 	world.grounds = ( world.island.children as THREE.Mesh[] ).map( ( mesh ) => ( mesh.userData.part as IslandChunk ).ground );
 

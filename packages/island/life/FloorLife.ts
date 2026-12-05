@@ -107,7 +107,8 @@ const TIER_GAP = 0.01, TIER_SHRINK = [ 1, 0.7, 0.5 ] as const;
 const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 ) ^ 0x71e5 )();
 
 // The reef's tops (`reef`), from the zone to the stand to the colony. Nothing grows where a pool of
-// sand's share (Reef.ts `pool`) is over POOL.
+// sand's share (Reef.ts `pool`) is over POOL: under it the rock only dips toward the pool, and the
+// sand lies from a share of about three quarters.
 //   - BEDS: the Sargassum's beds, on the tops between the first and the second of `depth` metres
 //     under the sea (whole between the inner two, fading to none at the outer). A noise of `size`
 //     metres over those tops, raised by `facing` where the coast faces the swell (Reef.ts `facing`)
@@ -147,7 +148,7 @@ const hashUnit = ( seed: number ) => mulberry32( Math.floor( seed * 4294967296 )
 //   - MORPH: the stands of one morph, a jittered Voronoi diagram of `cell` metres, its domain
 //     warped by `warp` metres.
 //   - CLEAR: the least water (m) left over a coral at the sea's mean level.
-const POOL = 0.05;
+const POOL = 0.4;
 const BEDS = { depth: [ 0.75, 0.95, 1.7, 1.95 ], size: 5, facing: 0.25, rim: 0.12, share: 0.22, edge: 0.07, gap: 0.03, cell: 0.45, scale: [ 0.45, 1.2 ], clear: 0.12 } as const;
 const COVER = { size: 12, share: 0.9, edge: 0.06, rim: 0.1, middle: 0.06, wide: [ 4, 10 ] } as const;
 const ZONE = { facing: [ 0.35, 0.65 ], outer: [ 2.5, 6 ], wander: 9, sway: 1 } as const;

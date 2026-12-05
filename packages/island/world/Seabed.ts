@@ -33,7 +33,8 @@ const OFF_REEF = [ 1, 2.5 ] as const;
 /**
  * The floor's zones at a point, each the share (0 .. 1) of the point that lies in it: `hard`, the
  * ground of the bed that life attaches to (the island's `rock` on top), and a rocky coast's `foot`,
- * which the waves scour; a seagrass `meadow` on the sand, off the reef's bodies; the `upper`
+ * which the waves scour; the `reef`, how far inside its outline the point lies (m; negative outside
+ * it, -REEF_LIMIT far from any); a seagrass `meadow` on the sand, off the reef's bodies; the `upper`
  * shallows, the `lower` shallows down to where the floor fades from view and its life thins out,
  * and the `deep` floor beyond; the floor's `depth` (m, positive below the sea), the `distance` from
  * the coast (m) and the coast's `exposure` (the sea cliff's share of the coast near by: the
@@ -41,14 +42,14 @@ const OFF_REEF = [ 1, 2.5 ] as const;
  */
 export interface SeaZones {
 	depth: number; distance: number; exposure: number;
-	hard: number; rock: number; foot: number; meadow: number;
+	hard: number; rock: number; foot: number; reef: number; meadow: number;
 	upper: number; lower: number; deep: number;
 }
 
 /** A zones record to fill (`seaZones`). */
 export function seaZonesRecord(): SeaZones {
 
-	return { depth: 0, distance: 0, exposure: 0, hard: 0, rock: 0, foot: 0, meadow: 0, upper: 0, lower: 0, deep: 0 };
+	return { depth: 0, distance: 0, exposure: 0, hard: 0, rock: 0, foot: 0, reef: 0, meadow: 0, upper: 0, lower: 0, deep: 0 };
 
 }
 
@@ -63,7 +64,8 @@ export function seaZones( terrain: TerrainGrids, d: number, x: number, z: number
 	out.rock = smoothstep( HARD[ 0 ], HARD[ 1 ], t.rock - t.sand );
 	out.hard = out.rock;
 	out.foot = ( 1 - smoothstep( 0.1, 0.5, t.beach ) ) * ( 1 - smoothstep( FOOT[ 0 ], FOOT[ 1 ], out.distance ) );
-	out.meadow = t.meadow > 0 ? t.meadow * smoothstep( OFF_REEF[ 0 ], OFF_REEF[ 1 ], - reefAt( terrain, t, d, x, z, reef ).inside ) : 0;
+	out.reef = reefAt( terrain, t, d, x, z, reef ).inside;
+	out.meadow = t.meadow > 0 ? t.meadow * smoothstep( OFF_REEF[ 0 ], OFF_REEF[ 1 ], - out.reef ) : 0;
 	// (the floor's life reaches a run past the shallows' edge and half as much again)
 	out.upper = 1 - smoothstep( UPPER[ 0 ], UPPER[ 1 ], out.depth );
 	out.deep = smoothstep( t.edgeRun, 1.5 * t.edgeRun, t.edge );

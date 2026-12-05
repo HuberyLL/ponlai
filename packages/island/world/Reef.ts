@@ -38,8 +38,6 @@
 
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
 import type { TerrainGrids, TerrainSample } from './Terrain.ts';
-import type { Footprint } from './WorldShapes.ts';
-import type { SDF } from './types.ts';
 
 // The band, sized by the island (R, its radius) so a small island's reef is a large one's, smaller:
 // the amounts of reef between which it gains its width; its width as a share of the shallows'
@@ -82,7 +80,7 @@ const POOL = { size: 6.5, window: [ 0.57, 0.73 ], depth: 0.35, sand: 0.2, rim: [
 // The pockets: the sand that breaks up the top behind the reef's front, so a wide reef is a hard
 // front with a mottled back. Their noise's size (R) and the window of it they fill, the distances
 // in from the front (R) over which they begin and are whole, and how far inside the outline (m).
-const POCKET = { size: 0.3, window: [ 0.44, 0.54 ], crest: [ 0.1, 0.22 ], rim: [ 2, 4.5 ] } as const;
+const POCKET = { size: 0.3, window: [ 0.52, 0.6 ], crest: [ 0.1, 0.22 ], rim: [ 2, 4.5 ] } as const;
 // The sand against the reef: how far under the top the apron lies (m), and how far out from the
 // band's back and from a patch (m) the bed rises to it.
 const APRON = { under: 0.45, run: 7, patchRun: 4 } as const;
@@ -222,20 +220,5 @@ export function reefAt( _g: TerrainGrids, t: TerrainSample, _d: number, _x: numb
 	out.share = t.reefAmount; out.deep = smoothstep( 0.3, 0.95, t.across ); out.facing = t.facing;
 	out.pool = t.reefPool; out.rim = t.reef > - LIMIT ? 1 - smoothstep( 0, RIM, t.reef ) : 0;
 	return out;
-
-}
-
-/** The heights (m) the reef's own mesh lay between. */
-export const REEF_BOTTOM = - 12, REEF_TOP = - 0.5;
-
-/**
- * The reef's own solid: none. The reef is the terrain's rock (Terrain.ts), drawn by the floor's
- * tiles; the field is positive everywhere, so its mesh is empty.
- */
-export function makeReefSDF( _fp: Footprint ): SDF {
-
-	const sdf: SDF = () => 1;
-	sdf.tint = () => 0.5;
-	return sdf;
 
 }

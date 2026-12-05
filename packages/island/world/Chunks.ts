@@ -91,7 +91,6 @@ import type { Bounds, CasterColumns } from '../../render/data.ts';
 import { surfaceNets } from './SurfaceNets.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
-import { makeReefSDF, REEF_BOTTOM, REEF_TOP } from './Reef.ts';
 import { floorAt, FLOOR_BOTTOM, FLOOR_TOP } from './Bathymetry.ts';
 import { buildFloorTile, floorCells, tileIndices, underLand, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
@@ -117,12 +116,6 @@ const Y0 = ISLAND_BOTTOM + 0.5, Y1 = ISLAND_PEAK + 0.6;
 // reach 4.8 m from its centre, the contact probes 1.8 m beyond, and another stone's bounds 4.8 m
 const CONTACT_STONES = 12;
 const sharpEverywhere = () => true;
-// the reef's lattice (SurfaceNets.ts chunk mode): world-anchored, exact in binary. A body's top and
-// sides are smooth over metres, and what it reads by from above is its outline, which the mesher
-// places within the voxel.
-const REEF_VOXEL = 0.5, REEF_CELLS = S / REEF_VOXEL;
-// a body's triangles this far under the bed (m) and lower are never seen: its foot in the sand
-const REEF_BURIED = 0.15;
 // the shore tile's cell (m) and the sea-level section round the chunk its distance is taken over
 const SHORE_CELL = 0.125, SHORE_PAD = 26;
 // the walk tile: 0.5 m cells where people can walk (WorldShapes.ts `walkableAt`, as the game's
@@ -258,8 +251,6 @@ export interface ChunkData {
 	island: MeshData | null;
 	// the stones whose centres lie in the chunk, and their meshes merged in that order
 	stones: { rocks: Rock[]; mesh: MeshData };
-	// the reef's owned quads (Reef.ts), but those buried in the sand
-	reef: MeshData;
 	// the floor's near tile (null: the land covers the chunk and 2 m round it)
 	floor: ChunkFloor | null;
 	// VEGETATION_STRIDE per owned turf anchor
@@ -285,7 +276,7 @@ export interface ChunkData {
 	// (tileIndices) the refracted sun's map draws at `level` (null: all, or no mesh), and the
 	// island's ground grid for the camera. Empty grids where there is no island.
 	casterColumns: CasterColumns;
-	refracted: { level: number; island: Uint32Array | null; stones: Uint32Array | null; reef: Uint32Array | null; floor: Uint32Array | null };
+	refracted: { level: number; island: Uint32Array | null; stones: Uint32Array | null; floor: Uint32Array | null };
 	ground: GroundGrid;
 	// of every buffer above, for the unchanged-chunk test
 	hash: string;
@@ -324,15 +315,13 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	} );
 	const islandSolid: SolidBounds = { field: sdf, min: [ area.x0, ISLAND_BOTTOM - 0.3, area.z0 ], max: [ area.x1, ISLAND_PEAK + 0.6, area.z1 ] };
 	const seabedSDF: SDF = ( x, y, z ) => y - renderedFloor( x, z );
-	const reef = makeReefSDF( fp );
-	const reefSolid: SolidBounds = { field: reef, min: [ area.x0, REEF_BOTTOM, area.z0 ], max: [ area.x1, REEF_TOP, area.z1 ] };
-	const solids: SolidBounds[] = [ islandSolid, ...rockBounds, reefSolid, {
+	const solids: SolidBounds[] = [ islandSolid, ...rockBounds, {
 		// (over the window: no point the chunk's shading samples lies beyond it)
 		field: seabedSDF, min: [ area.x0, FLOOR_BOTTOM, area.z0 ], max: [ area.x1, FLOOR_TOP, area.z1 ],
 	} ];
 	const aoSdf = contactOcclusion ? boundedSceneField( solids ) : undefined;
 	const contacts = ( receiver?: SDF ) => contactOcclusion ? contactVisibilitySampler( solids, receiver ) : undefined;
-	return { box, fp, sdf, renderedFloor, near, nearSDFs, rockBounds, islandSolid, reef, reefSolid, aoSdf, contacts, canopyShadow };
+	return { box, fp, sdf, renderedFloor, near, nearSDFs, rockBounds, islandSolid, aoSdf, contacts, canopyShadow };
 
 }
 
@@ -416,34 +405,6 @@ function joinIsland( parts: MeshData[] ): MeshData {
 export function chunkIsland( window: LandField, ci: number, cj: number, span = 1, { contactOcclusion = true, columns = true, simplify = true } = {} ): MeshData {
 
 	return islandNets( setup( window, ci, cj, span, contactOcclusion ), ci, cj, span, columns, simplify ).mesh;
-
-}
-
-// The reef's owned quads over the span x span chunks from ( ci, cj ) (SurfaceNets.ts chunk mode),
-// without the triangles that lie wholly under the bed: a body's foot and the part of its sides that
-// stands in the sand. Whether a triangle is kept is a function of its vertices' points, so two
-// chunks keep the same ones.
-function reefNets( ctx: Setup, ci: number, cj: number, span: number ): MeshData {
-
-	const { fp, reef, aoSdf, contacts } = ctx;
-	const full = surfaceNets( reef, {
-		min: [ 0, REEF_BOTTOM, 0 ], max: [ 0, REEF_TOP, 0 ], voxel: REEF_VOXEL,
-		own: [ ci * REEF_CELLS, cj * REEF_CELLS, ( ci + span ) * REEF_CELLS, ( cj + span ) * REEF_CELLS ],
-		normalStep: REEF_VOXEL * 0.15, aoSdf, contactVisibility: contacts( reef ),
-	} );
-	const { positions, indices } = full, nv = positions.length / 3, seen = new Uint8Array( nv );
-	for ( let v = 0; v < nv; v ++ ) seen[ v ] = positions[ v * 3 + 1 ] > landHeight( fp, positions[ v * 3 ], positions[ v * 3 + 2 ] ) - REEF_BURIED ? 1 : 0;
-	const kept: number[] = [];
-	for ( let t = 0; t < indices.length; t += 3 ) if ( seen[ indices[ t ] ] || seen[ indices[ t + 1 ] ] || seen[ indices[ t + 2 ] ] ) kept.push( indices[ t ], indices[ t + 1 ], indices[ t + 2 ] );
-	return compactMesh( full, new Uint32Array( kept ) );
-
-}
-
-/** The reef's mesh of the span x span chunks from ( ci, cj ), meshed in one call from their window,
- * as each of them meshes its own: the checks compare it with the chunks' meshes. */
-export function chunkReef( window: LandField, ci: number, cj: number, span = 1, { contactOcclusion = true } = {} ): MeshData {
-
-	return reefNets( setup( window, ci, cj, span, contactOcclusion ), ci, cj, span );
 
 }
 
@@ -537,15 +498,11 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	const stones = { rocks, mesh: mergeMeshes( rockMeshes ) };
 	mark( 'rocks' );
 
-	// --- the reef's owned quads
-	const reef = reefNets( ctx, ci, cj, 1 );
-	mark( 'reef' );
-
 	// --- the sea floor's near tile, shaded by the island and the stones
 	let floor: ChunkFloor | null = null, floorPositions: Float32Array | null = null;
 	if ( ! underLand( land, ci, cj ) ) {
 
-		const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds, ctx.reefSolid ] : [] );
+		const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds ] : [] );
 		const height = new Float32Array( TILE_SIDE * TILE_SIDE );
 		for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
 		floor = { height, normal: tile.normals, ao: tile.ao, bed: tile.bed, ground: tile.ground };
@@ -597,13 +554,12 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 		level: SEA_LEVEL,
 		island: islandMesh && submergedIndex( islandMesh.positions, islandMesh.indices ),
 		stones: submergedIndex( stones.mesh.positions, stones.mesh.indices ),
-		reef: submergedIndex( reef.positions, reef.indices ),
 		floor: floorPositions && submergedIndex( floorPositions, tileIndices() ),
 	};
 
 	const data: ChunkData = {
 		key: chunkKey( ci, cj ), ci, cj,
-		island: islandMesh, stones, reef, floor, anchors, lip, rimGround, shore, walk, surface, ambient,
+		island: islandMesh, stones, floor, anchors, lip, rimGround, shore, walk, surface, ambient,
 		casters: casterBox( islandMesh, stones.mesh ),
 		casterColumns: casterColumns( islandPositions ), refracted, ground: groundGrid( islandPositions ),
 		hash: '', timings,

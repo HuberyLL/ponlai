@@ -145,6 +145,9 @@ size always make the same world. The checks' values: `packages/island/world/Play
     Its front, toward the sea, is steep and cut into spurs and grooves that run down the fall.
   - Passes of sand cut through the arc from the flat out to the sea and part its masses. The top
     holds pools of sand, more of them toward its back.
+  - From above, the reef is darker than any sand. A thick brown growth of algae covers its rim, its
+    front and most of its top, and leaves paler patches grazed short. The corals and the seaweed
+    stand on that rock (`docs/design/life-and-islanders.md`).
   - Behind an arc a few patch reefs stand on the flat, their tops a little lower than the
     arc's, with the sand banked up round them.
   - No reef stands against the shore or in a beach's surf: the sand there is clear.

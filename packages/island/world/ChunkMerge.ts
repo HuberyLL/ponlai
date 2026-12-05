@@ -37,7 +37,7 @@
 
 import type { ChunkData } from './Chunks.ts';
 import { LandLattice } from './LandLattice.ts';
-import { tileIndices, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
+import { tileIndices, GROUND_SIZE, SEABED_TILE, TILE_SIDE, type FarFloor } from './SeabedTile.ts';
 import { gridBoxes, mergeRimLips, RIM_BOX, RIM_CELL, RIM_PAD, RIM_REACH } from './RimGround.ts';
 import { coastGround, landBounds, ISLAND_TOP, LAND_REACH, type HeightFn, type WorldGrids } from './WorldShapes.ts';
 import type { WorldSize } from './IslandShape.ts';
@@ -112,17 +112,15 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	} ] : [] );
 	const rocks: Rock[] = chunks.flatMap( ( c ) => c.stones.rocks );
 	const stones = mergeMeshes( chunks.map( ( c ) => c.stones.mesh ) );
-	const reef = mergeMeshes( chunks.map( ( c ) => c.reef ) );
 	const seabed = mergeFloor( chunks, land.far );
 	const tiles = chunks.filter( ( c ) => c.floor ), tileIndex = tileIndices();
 	const stoneSubset = joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.stones, c.stones.mesh.indices, c.stones.mesh.positions.length / 3 ] ) );
-	const reefSubset = joinSubsets( chunks.map( ( c ): Subset => [ c.refracted.reef, c.reef.indices, c.reef.positions.length / 3 ] ) );
 	const far = submergedIndex( land.far.positions, land.far.indices );
 	const seabedSubset = joinSubsets( [
 		...tiles.map( ( c ): Subset => [ c.refracted.floor, tileIndex, TILE_SIDE * TILE_SIDE ] ),
 		[ far, land.far.indices, land.far.positions.length / 3 ],
 	] );
-	const refracted = { level: chunks[ 0 ]?.refracted.level ?? SEA_LEVEL, stones: stoneSubset, reef: reefSubset, seabed: seabedSubset };
+	const refracted = { level: chunks[ 0 ]?.refracted.level ?? SEA_LEVEL, stones: stoneSubset, seabed: seabedSubset };
 
 	// --- owned items
 	const concat = ( parts: Float32Array[] ) => {
@@ -166,7 +164,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	const ambient = mergeProbes( chunks );
 	const data: WorldData = {
 		land: land.land, chunks: chunkList,
-		islands, stones, rocks, reef, seabed, refracted,
+		islands, stones, rocks, seabed, refracted,
 		vegetation,
 		rimGround,
 		rimLip,
@@ -306,9 +304,10 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 	const n = TILE_SIDE, tileVertices = n * n, nt = tiles.length * tileVertices, nv = nt + far.positions.length / 3;
 	const positions = new Float32Array( nv * 3 ), normals = new Float32Array( nv * 3 );
 	const ao = new Float32Array( nv ).fill( 1 ), bed = new Float32Array( nv * 2 );
-	// (the far floor has no hard ground: its share 0, its kind the middle one, which is never seen)
-	const ground = new Float32Array( nv * 2 );
-	for ( let v = nt; v < nv; v ++ ) ground[ v * 2 + 1 ] = 0.5;
+	// (the far floor has no hard ground and no reef: its share 0, its kind the middle one, which is
+	// never seen)
+	const ground = new Float32Array( nv * GROUND_SIZE );
+	for ( let v = nt; v < nv; v ++ ) ground[ v * GROUND_SIZE + 1 ] = 0.5;
 	const cell = tileIndices();
 	const indices = new Uint32Array( tiles.length * cell.length + far.indices.length );
 	for ( let t = 0; t < tiles.length; t ++ ) {
@@ -323,7 +322,7 @@ function mergeFloor( chunks: readonly ChunkData[], far: FarFloor ): WorldData[ '
 		normals.set( floor.normal, v0 * 3 );
 		ao.set( floor.ao, v0 );
 		bed.set( floor.bed, v0 * 2 );
-		ground.set( floor.ground, v0 * 2 );
+		ground.set( floor.ground, v0 * GROUND_SIZE );
 		for ( let k = 0; k < cell.length; k ++ ) indices[ t * cell.length + k ] = cell[ k ] + v0;
 
 	}

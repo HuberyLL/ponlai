@@ -1,6 +1,7 @@
 import { fbm2, smoothstep } from '../../render/data.ts';
 import { seamSink, SHELF_CEILING, shelfCeiling } from './Heights.ts';
 import { seaZones, seaZonesRecord } from './Seabed.ts';
+import { REEF_LIMIT } from './Reef.ts';
 import { TERRAIN_DEEP, TERRAIN_HALF } from './Terrain.ts';
 import { floorGround, groundDistance, LAND_REACH, type Footprint, type HeightFn } from './WorldShapes.ts';
 
@@ -223,30 +224,41 @@ const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 // life reads and the ground does not draw; `pale` the clean sand of the upper shallows, which turns
 // to the deeper floor's mix by depth alone (the floor's own height `floor`, m); `hard` the hard
 // ground's share (Seabed.ts), and its `kind`: 0 the sand among a group of stones, 1 the island's
-// rock where its face goes down into the sand (0.5 where there is none).
+// rock where its face goes down into the sand (0.5 where there is none); `reef` where the point
+// lies across the reef's outline (Reef.ts `inside`): 0 off the reef, from REEF_LIMIT m outside the
+// outline, 0.5 on it, 1 from REEF_LIMIT m inside; and `growth`, a noise (0 .. 1) the reef's rock
+// takes its patches of thick growth from (SeabedLook.ts), over GROWTH's sizes (m), 0 off the reef.
 // All are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
 // way to the far grid they blend onto the far floor's, as the floor does (`nearShare`); the far
 // floor has no hard ground.
-export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number, number, number ] {
+const GROWTH = { size: 7, warp: 16, warpReach: 5 } as const;
+export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: number ) => [ number, number, number, number, number, number ] {
 
 	const far = farHeight( fp.far );
 	return ( x: number, z: number, floor: number ) => {
 
 		const distance = fp.dist( x, z ), w = nearShare( distance, far( x, z ) );
 		// the far grid's beds alone, bit for bit (the blend below would round them)
-		if ( w <= 0 ) return [ ...openSeaBeds( x, z, floor ), 0, 0.5 ];
+		if ( w <= 0 ) return [ ...openSeaBeds( x, z, floor ), 0, 0.5, 0, 0 ];
 		// Where the floor meets the island's shallows (at the shallows' ceiling) its sand is clean, as
 		// the shallows' sand is (TerrainMaterial.ts COAST_GROUND), so the two meet in one colour.
 		const pale = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
-		let grass = 0, hard = 0, kind = 0.5;
+		let grass = 0, hard = 0, kind = 0.5, reef = 0, growth = 0;
 		if ( distance > 0 && - floor < GROUND_DEPTH ) {
 
 			const Z = seaZones( fp.terrain, groundDistance( fp, x, z ), x, z, zones );
 			grass = Z.meadow; hard = Z.hard; kind = hard > 0 ? Z.rock / hard : 0.5;
+			reef = Math.min( 1, Math.max( 0, 0.5 + 0.5 * Z.reef / REEF_LIMIT ) );
+			if ( reef > 0 ) {
+
+				const wx = x + GROWTH.warpReach * fbm2( x / GROWTH.warp + 7.3, z / GROWTH.warp - 2.9, 2 ), wz = z + GROWTH.warpReach * fbm2( x / GROWTH.warp - 5.6, z / GROWTH.warp + 9.4, 2 );
+				growth = Math.min( 1, Math.max( 0, 0.5 + 0.9 * fbm2( wx / GROWTH.size + 13.7, wz / GROWTH.size - 6.2, 3 ) ) );
+
+			}
 
 		}
 		const [ openGrass, openPale ] = openSeaBeds( x, z, floor );
-		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w, hard * w, kind ];
+		return [ openGrass + ( grass - openGrass ) * w, openPale + ( pale - openPale ) * w, hard * w, kind, reef, growth ];
 
 	};
 

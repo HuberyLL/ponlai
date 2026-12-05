@@ -15,7 +15,7 @@ const islandClasses: ClassRule = ( object, material ) => {
 
 	const mud = ( material?.userData ?? {} ) as Record<string, unknown>;
 	const name = object?.name ?? '', parent = object?.parent?.name ?? '';
-	if ( mud.topY !== undefined || mud.terrainVariant !== undefined ) return name === 'rocks' || name === 'reef' ? 'rock' : name === 'seabed' ? 'ground' : 'slope';
+	if ( mud.topY !== undefined || mud.terrainVariant !== undefined ) return name === 'rocks' ? 'rock' : name === 'seabed' ? 'ground' : 'slope';
 	if ( mud.vegetation ) return name.startsWith( 'grass' ) ? 'grass' : 'leaves';
 	if ( object?.userData.culms ) return 'wood';
 	const mname = material?.name ?? '';

@@ -143,7 +143,8 @@ from the stand to the colony, the large before the small.
     third of a metre tall with paler tips, each stand grown together from ragged pieces one to
     three metres across that overlap their neighbours.
 - The corals grow in stands 5 to 20 m across, in the browns of their zooxanthellae, most along a
-  body's rim and fewer in the middle of a wide top. The reef rock is bare between the stands.
+  body's rim and fewer in the middle of a wide top. Between the stands the reef rock carries only
+  its growth of algae (`docs/design/island.md`, The sea floor).
 - On the sand, tape seagrass (Enhalus acoroides) in meadows on the sheltered shallows, off the
   surf, the stones and the reef: clumps of shoots, each of three to five strap leaves 0.5 to 1.3 m
   long, arching over as they rise and swaying with the swell, a little longer in deeper water. The
