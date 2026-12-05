@@ -95,45 +95,50 @@ checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
-- The sea floor is built as the land is, in layers that each draw one thing: a bed of sand, the
-  ground on it, the stones and the reef that stand on it, the life attached to them and to the
-  sand, and the life that swims. What stands up from the floor (a stone, a reef, a meadow) is a
-  model on the bed, never a rise of the bed or a colour on it.
+- The sea floor is built as the land is, in layers that each draw one thing: the terrain's sand and
+  rock, the stones that stand on it, the life attached to the floor, and the life that swims. The
+  floor's large shapes (the lagoon, its edge, the fall, the reef) are the terrain's own heights.
+  What is small (a stone, a coral, a meadow's shoots) is a model on the floor.
 - The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
   where the game's camera no longer tells the sand from the deep water.
-- The bed's depth is real, and the water's colour comes from it:
-  - The bed deepens without a break from the shore to the deep floor: no platform, no step and no
-    drop-off, so the water's colour runs from pale to deep blue without a line.
-  - Off a beach the bed is gentle, about a metre deep 10 m out, so the surf breaks on it, and the
-    shallows reach about the island's radius out or more. Off the rock coast a cliff
-    stands in about 3 m of water and the shallows are a half to four fifths of the radius wide. The
-    width varies along the coast, so the shallows' edge is no copy of the coastline.
-  - Past the shallows the bed steepens and runs down to the deep floor at 40 to 55 m, whose depth
-    varies from place to place, so no ring of one depth runs round the island.
+- The floor's depth is real, and the water's colour comes from it. The depth comes in levels with
+  lines between them, so the sea round the island has bands of colour, not one fade from pale to
+  deep blue:
+  - The lagoon's floor is sand, level and a couple of metres deep off a beach, 4 to 5 m deep off
+    the rock coast, where a cliff stands in about 3 m of water. From the shore the bed goes down
+    to it fast and levels off.
+  - At the lagoon's edge the bed falls away over a rounded brink, at a slope of about one in two,
+    and runs down to the deep floor at 40 to 55 m. The deep floor's depth varies from place to
+    place, so no ring of one depth runs round the island.
+  - The shallows reach about the island's radius out or more off a beach and a half to four fifths
+    of it off the rock. That width swells to half as much again on one side of the island and
+    narrows to half on another, and its edge is scalloped. The shallows are neither a ring of one
+    width nor a copy of the coastline.
   - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
     rather than the nearest stretch alone. No crease or line runs out from the coast across the
     floor.
-  - Going out from the coast the bed only deepens, but for a gentle undulation of the deep floor.
-- The bed's ground is sand. The only rock in it is the island's own, running down under the sand at
-  a rocky coast's foot. No stone is drawn on the ground: a stone of any size is a solid of its own.
+  - The lagoon behind a reef is a closed hollow, at most a few metres deep.
+- The floor's ground is sand, but for the island's own rock running down under the sand at a rocky
+  coast's foot, and the reef. No stone is drawn on the ground: a stone of any size is a solid of
+  its own.
 - The stones lie against the rock coast: the blocks fallen at the cliff's foot and patches of
   stones a little farther out. A beach holds none, and none lies out in the shallows. Each is a
   solid of its own on the bed, from a cobble half buried in the sand to a stack that stands out of
   the water. A few stacks stand out of the sea round an island, where the water is shallow enough
   for their size; none stands as high as the island.
-- The reef stands on the shallows' sand as bodies of reef rock, each a solid of its own with a
-  flat top and steep sides. The bed keeps its profile under and between them.
-  - Where there is much reef the bodies join into a reef flat, cut by sand channels that wind,
-    widen and close, with pools of sand inside it. Farther out the flat breaks up into patch
-    reefs, and the outermost bodies are lone knolls.
-  - There is most reef off the rock coast and on the side that faces the swell, and little off a
-    beach in the lee. Some stretches of coast have none. The reef never closes a ring round the
-    island.
-  - A body's outline has lobes and bays, and the bodies differ in size: from a few metres across
-    to a flat some tens of metres wide.
-  - Where the bed is shallow a body's top lies about a metre under the sea. In deeper water a
-    body stands 1.5 to 2.6 m over the bed, and taller the deeper the bed, so its top still shows
-    from above. No body stands out of the sea.
+- The reef is the terrain's rock standing through the sand: a platform along the lagoon's edge and
+  out over the fall, its top about a metre under the sea. It is part of the floor's height, not a
+  solid placed on the sand. No reef stands out of the sea.
+  - The reef comes in arcs, each some tens of metres long and up to about 30 m wide: a few large
+    masses to an island, never many small ones. There is most reef on the side that faces the
+    swell, some off the rock coast in the lee and none off a beach in the lee. Some stretches of
+    coast have none, and the reef never closes a ring round the island.
+  - An arc's two sides differ. Its back, toward the lagoon, has lobes and bays and slopes gently,
+    and the sand is banked up against it, so the rock comes out of the sand over a few decimetres.
+    Its front, toward the sea, is steep and cut into spurs and grooves that run down the fall.
+  - Sand channels cut through an arc. They wind, widen and close, and the top holds pools of sand.
+  - Behind an arc a few patch reefs stand in the lagoon, their tops a little lower than the
+    arc's, with the sand banked up round them.
   - No reef stands against the shore or in a beach's surf: the sand there is clear.
 - A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
   beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the

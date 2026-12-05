@@ -11,9 +11,10 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   `verify-world-chunks` (determinism, seams and locality), which `npm run check -- --full` runs.
   After a change to the world's generator, run `node tools/island/verify-world-chunks.mjs` before
   taking captures.
-- The sea floor's bed is sand that only deepens out from the coast
-  (`packages/island/world/Terrain.ts`). What stands up from it (a stone, a reef, a meadow) is a mesh
-  on the bed, placed by the terrain's fields, never a rise of the bed or a colour on its ground.
+- The sea floor's large shapes are heights of the terrain (`packages/island/world/Terrain.ts`): the
+  lagoon's level floor, the fall from its edge and the reef, which is the terrain's rock standing
+  through the sand (`packages/island/world/Reef.ts`), never a mesh of its own. What is small (a
+  stone, a coral, a meadow's shoots) is a mesh on the floor, placed by the terrain's fields.
   `verify-seabed`, which `npm run check -- --full` runs, bounds the closed hollows near the coast.
 - A world is named by its seed's text and size (`packages/island/world/WorldSeed.ts`), and a save
   records the generator's version. A change to the generator's sources records their new hash in
