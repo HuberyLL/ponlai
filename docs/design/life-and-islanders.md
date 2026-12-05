@@ -79,15 +79,14 @@ past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets th
 colours and gaits. Their sizes are the island view's, which looks down from tens of metres and
 loses a fish of its common size: the broad animals (the ray, the turtle, the whale shark) are as
 large as their species grow, the slender large ones (the shark, the trevally) about a third longer
-than that, and the schooling fish one and a half times to twice their species' largest, in schools
-of fewer fish over the same water. The sizes below are the drawn ones. Each kind lives where its
-species does, and its groups, their members and their routes derive from the land (the coast's
-distance, the floor's depth, the seagrass cover, the reef's bodies and the passes through it), so
-a larger island carries more of them. They live in the
-shallows the island view shows, on the reef platform's own zones: the sand of the moat behind the
-reef, the seagrass on it, the reef's tops and the passes. From the island view they read as the
-creatures section above asks: a school's glint, a shadow in the shallows, a back breaking the
-surface.
+than that, and the schooling fish and the jellies one and a half times to twice their species'
+largest, in schools and swarms of fewer over the same water. The sizes below are the drawn ones.
+Each kind lives where its species does, and its groups, their members and their routes derive from
+the land (the coast's distance, the floor's depth, the seagrass cover, the reef's bodies and the
+passes through it), so a larger island carries more of them. They live in the shallows the island
+view shows, on the reef platform's own zones: the sand of the moat behind the reef, the seagrass on
+it, the reef's tops and the passes. From the island view they read as the creatures section above
+asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
   (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
@@ -110,10 +109,11 @@ surface.
 - In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
   spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
   horn. It is the one swimmer of the deep water.
-- In the upper water of the moat, loose swarms of moon jellies (Aurelia aurita, 30 to 45 cm), clear
-  bells with four pale horseshoe gonads, pulsing slowly as they drift. By night they give a pale
-  blue-green light of their own, brighter with each pulse: the sea's lamps, as the yunpeng are the
-  meadow's (the real animal gives none).
+- In the upper water of the moat, loose swarms of eight to twenty moon jellies (Aurelia aurita,
+  the bell 50 to 70 cm across), clear bells with four pale horseshoe gonads, pulsing slowly as they
+  drift. By night they give a pale blue-green light of their own, brighter with each pulse, which
+  lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
+  yunpeng are the meadow's (the real animal gives none).
 - Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
   hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
   1.1 m), dark greenish blue, grazing.

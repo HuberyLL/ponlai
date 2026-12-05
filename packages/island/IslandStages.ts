@@ -25,7 +25,7 @@ import { FreeCameraControls } from './camera/FreeCameraControls.ts';
 import { IslandCameraControls } from './camera/IslandCameraControls.ts';
 import { IslandTurn, landOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
-import { SeaLife } from './life/SeaLife.ts';
+import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
@@ -417,6 +417,9 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// tests, loaded once, with the light of stand-in clumps (the island may hold none)
 	const testLights = typeof debugFlags.lightTest === 'number' ? testSources( debugFlags.lightTest, island.landBox, ( x, z ) => island.land.inside( x, z ), surfaceHeights( data ), yunpeng.sampleLights() ) : [];
 	render.localLights.add( yunpengLights( yunpeng ) );
+	// the moon jellies' light by night, a local light per jelly under the water, moving with it at the
+	// scene time (life/SeaLife.ts)
+	render.localLights.add( seaLifeLights( island.seaLife, () => render.simTime ) );
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
 	// the bamboo over the whole island, instances of a few prototypes at two levels (Bamboo.ts,
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
