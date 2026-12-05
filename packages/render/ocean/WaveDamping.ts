@@ -8,7 +8,8 @@ import type { Shared } from '../shared.ts';
 //
 // How much of each FFT cascade a point of the sea keeps: tidewater's shallow-water attenuation by
 // the floor's depth under it (OceanFFT.attenuation), the island's lee (the shelter field: every
-// band, see LEE) and, for the two short cascades, the last 7 m before the rock.
+// band, see LEE), the shallows' calmer ripples (SHALLOW_RIPPLES) and, for the two short cascades,
+// the last 7 m before the rock.
 // The two long cascades (waves over 5.5 m) keep LONG_KEEP of their height over a deeper floor on
 // the shelf, where tidewater's attenuation would leave them a tenth: tidewater hands its shallows
 // to beach waves of their own, while ours keep the sea's own waves, which reach the rock and break
@@ -29,6 +30,14 @@ type V2 = THREE.Node<'vec2'>;
 // resolves are damped with them in the glints, which narrow there (Water.ts `surface`); the sky's
 // reflection keeps the open sea's spread, so the lee stands level with the sea round it.
 export const LEE = { long: 0.12, medium: 0.08, fine: 0.3 };
+
+// What the shallows leave of the ripples (the finest cascade): `keep` of their height over a floor
+// up to `full` m down, all of it again from `none` m. Water a few metres deep over a reef is fetch-
+// limited and often slicked, so its ripples are far lower than the open sea's, which Cox and Munk's
+// clean-sea slope describes: half the height is a quarter of the slope, between their clean and
+// slicked seas at the gentle wind. The floor seen through it is then lit by the longer, slower
+// waves, not a net that changes several times a second.
+export const SHALLOW_RIPPLES = { keep: 0.5, full: 4, none: 8 };
 
 // the share of a long wave's height over LONG_KEEP_DEPTH that it keeps on the shelf, at least
 const LONG_KEEP = 0.75;
@@ -58,7 +67,8 @@ export function waveDamping( { fft, shared, shore, seabedHeight, shoreWaves }: W
 	const fineDamp = mix( float( LEE.fine ), float( 1 ), shelter.r );
 	const seaDepth = shared.waterLevel.sub( texture( seabedHeight, fieldUV( xz ) ).level( float( 0 ) ).r );
 	const depthDamp = ( c: number ) => c <= 1 ? max( fft.attenuation( c, seaDepth ), fft.attenuation( c, float( LONG_KEEP_DEPTH ) ).mul( LONG_KEEP ) ) : fft.attenuation( c, seaDepth );
-	const damping = [ longDamp, longDamp, mediumDamp, fineDamp ].map( ( lee, c ) => depthDamp( c ).mul( lee ).mul( c <= 1 ? float( 1 ) : coastDamp ) );
+	const shallowDamp = mix( float( SHALLOW_RIPPLES.keep ), float( 1 ), smoothstep( SHALLOW_RIPPLES.full, SHALLOW_RIPPLES.none, seaDepth ) );
+	const damping = [ longDamp, longDamp, mediumDamp, fineDamp.mul( shallowDamp ) ].map( ( lee, c ) => depthDamp( c ).mul( lee ).mul( c <= 1 ? float( 1 ) : coastDamp ) );
 	return { weights: vec4( damping[ 0 ], damping[ 1 ], damping[ 2 ], damping[ 3 ] ), seaDepth };
 
 }
