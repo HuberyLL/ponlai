@@ -118,6 +118,25 @@ paused page shows its rest image, compared within the tolerance. A new history-d
 effect follows the
 [verifying-rendering-changes binding](../bindings/verifying-rendering-changes.md), History.
 
+What moves on its own in the scene (an animal that steers, avoids and reacts, a body under physics)
+may be a stepped simulation instead of a function of the scene clock. Its state is integrated, and
+it keeps the rule this way:
+
+- It advances by a fixed step, a whole number of steps for the scene time that has passed, never by
+  the frame's length, so the frame rate does not change where it is.
+- Its start is a function of the land, the seeds and the scene it starts in. A load and a scene
+  jump both make that start and run the same fixed number of steps before the first frame, so a
+  jump's frame equals a fresh load's.
+- The same start and the same number of steps give the same state on every run: no wall clock, no
+  thread count, no order taken from an unordered collection.
+- A paused page takes no step, so the test mode's frame is still bit-identical between runs.
+
+A stepped simulation gives up one thing: a clock set to an hour no longer draws what a clock run to
+that hour draws, because its state depends on how long it has run since its start. So it is for
+what no viewer can check against the hour (where an animal is, how a body came to rest), and what
+the clock or the weather defines (the sun, the tide, the wind's field, growth, a day's rhythm such
+as which animals are out) stays a function of them, read by the simulation as its input.
+
 **Why:** a save must play on as the original would have; a headless run must be reproducible byte
 for byte, so that a change to the rules shows as a difference in its output; and captures of the
 paused page are compared byte for byte.
