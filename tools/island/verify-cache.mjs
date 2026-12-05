@@ -17,6 +17,8 @@
 // nothing. Records live in the main checkout's artifacts/verify-cache/ (git-ignored), found through
 // git's common directory, so every worktree of the repository shares them: the key holds the
 // contents, never a branch or a path, and a pass proven on a branch counts on its merge.
+// tools/check.mjs keeps its own record here too (`passRecord`): the whole list's pass, keyed by the
+// tree it checked.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -100,6 +102,39 @@ function storeDir() {
 	const common = git( 'rev-parse', '--path-format=absolute', '--git-common-dir' );
 	const top = common && common.endsWith( '/.git' ) ? dirname( common ) : ROOT;
 	return join( top, 'artifacts', 'verify-cache' );
+
+}
+
+/** A record of a pass named by `parts` (everything its verdict depends on), for a check that is
+ * no verifier with an import graph (tools/check.mjs, keyed by the tree it checked). */
+export function passRecord( parts ) {
+
+	const path = join( storeDir(), `${ sha256( parts.join( '\n' ) ) }.json` );
+	return {
+
+		read() {
+
+			try {
+
+				return JSON.parse( readFileSync( path, 'utf8' ) );
+
+			} catch {
+
+				return null;
+
+			}
+
+		},
+
+		write( pass ) {
+
+			mkdirSync( dirname( path ), { recursive: true } );
+			writeFileSync( `${ path }.${ process.pid }.tmp`, JSON.stringify( pass, null, '\t' ) + '\n' );
+			renameSync( `${ path }.${ process.pid }.tmp`, path );
+
+		},
+
+	};
 
 }
 
