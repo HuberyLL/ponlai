@@ -40,9 +40,10 @@
 //   coordinate is the land's distance near the shore and a blur of it farther out, so the floor's
 //   contours round off away from the coast and carry no crease where two stretches of coast are
 //   equally near. No height reads the nearest coast point.
-// - The reef is the rock standing through the sand along the flat's brink, in arcs where the
-//   coast has reef (Reef.ts `planReef`, which also banks the sand against it). The flat behind
-//   an arc is a closed hollow at most a few metres deep.
+// - The reef is the rock standing through the sand along the flat's brink, on the island's swell
+//   side (Reef.ts `planReef`, which also banks the sand against it). The shallows are wider on
+//   that side, so a flat of sand lies between the shore and the reef; the flat behind the reef is
+//   a closed hollow at most a few metres deep.
 // - The plateau is level but for a swell of centimetres (Heights.ts `plateau`): the land is flat by
 //   construction, up to the coast's band.
 //
@@ -93,11 +94,15 @@ const SHALLOWS = {
 	visible: 10, wide: [ 1, 1.4 ], narrow: [ 0.55, 0.8 ], spread: [ 0.55, 1.6 ], spreadSize: 1.8, scallop: 8, scallopSize: 28, depth: 0.7, faceRun: [ 5, 12 ], flat: [ 1.2, 2 ], shoreRun: [ 0.5, 16 ],
 	fall: 0.5, round: 3, fallRun: 0.9, least: 0.4, edgeRun: [ 8, 22 ], steepen: 60, deep: [ 40, 55 ], deepBy: 110,
 } as const;
-// How much reef a coast has (Reef.ts): off a beach in the lee and where the coast faces the swell;
-// the rock's share of the latter in the lee; the least the island-wide noise leaves of it, that
-// noise's size (a share of the island's radius) and the window of it that leaves a stretch bare;
-// and the facing (`swellFacing`) over which a coast comes to count as facing the swell.
-const REEF = { coast: [ 0.15, 1 ], lee: 0.4, bare: 0.15, bareSize: 0.9, bareWindow: [ 0.35, 0.6 ], facing: [ 0.2, 0.8 ] } as const;
+// How much reef a coast has (Reef.ts): off a beach in the lee and on the island's swell side; the
+// rock's share of the latter in the lee; the least a noise of the direction from the world's centre
+// leaves of it away from the swell side's middle, the radius of the circle the directions draw in
+// that noise and the window of it that leaves a stretch bare; the cosines of the angle between the
+// direction from the world's centre and the swell's over which a place comes to lie on the swell
+// side, the distance (a share of the island's radius) that rounds that direction off at the centre;
+// and the platform: the swell side's shares over which the shallows widen, and how far toward a
+// beach's width.
+const REEF = { coast: [ 0.15, 1 ], lee: 0.25, bare: 0.15, bareTurns: 0.8, bareWindow: [ 0.35, 0.6 ], facing: [ 0, 0.8 ], built: [ 0.1, 0.6 ], platform: 0.6, centre: 0.3 } as const;
 /** The depth (m) at which the sea floor fades from the island view: the shallows' outer edge. */
 export const VISIBLE_DEPTH = SHALLOWS.visible;
 // How deep the rock lies under the sand under the sea (m).
@@ -163,7 +168,7 @@ export interface TerrainSample {
 	reef: number; // how far inside the reef's outline the point lies (m; negative outside, -REEF_LIMIT or less far from it)
 	reefPool: number; // 0 .. 1 a pool of sand in the reef's top
 	reefAmount: number; // 0 .. 1 how much reef the coast has here
-	facing: number; // 0 .. 1 how much the coast near by faces the swell (0 where no reef is drawn)
+	facing: number; // 0 .. 1 how far round to the island's swell side the point lies (0 where no reef is drawn)
 }
 export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, wide: 0, edge: 0, across: 0, edgeRun: 0, meadow: 0, plateau: 0, reef: - REEF_LIMIT, reefPool: 0, reefAmount: 0, facing: 0 } );
 const plan = reefPlan();
@@ -396,7 +401,13 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	// (the width swells and narrows round the island by a noise wider than the island, so the
 	// shallows are no ring of one width, and its edge wanders by metres, so it is no offset of
 	// the coast's line)
-	const W = lerp( g.draw.narrow, g.draw.wide, wide ) * lerp( F.spread[ 0 ], F.spread[ 1 ], slow( x, z, F.spreadSize * R, ox, oz ) )
+	// (and a reef builds its own platform: on the island's swell side the shallows are wider, part
+	// of the way to a beach's, so a flat of sand lies between the shore and the reef. The swell's
+	// side is the island's as a whole, by the direction from the world's centre, so the width
+	// changes over the island's size and never steps)
+	const facing = smoothstep( REEF.facing[ 0 ], REEF.facing[ 1 ], ( x * g.draw.swell[ 0 ] + z * g.draw.swell[ 1 ] ) / Math.sqrt( x * x + z * z + REEF.centre * REEF.centre * R * R ) );
+	const built = wide + REEF.platform * ( 1 - wide ) * smoothstep( REEF.built[ 0 ], REEF.built[ 1 ], facing );
+	const W = lerp( g.draw.narrow, g.draw.wide, built ) * lerp( F.spread[ 0 ], F.spread[ 1 ], slow( x, z, F.spreadSize * R, ox, oz ) )
 		+ F.scallop * fbm2( x / F.scallopSize + ox + 4.9, z / F.scallopSize + oz - 3.3, 2 );
 	const edgeRun = lerp( F.edgeRun[ 0 ], F.edgeRun[ 1 ], slow( x, z, 90, ox + 5.2, oz - 2.6 ) );
 	const edge = q - W;
@@ -424,9 +435,9 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	if ( lagoon > 0 ) depth = lerp( depth, smin( depth, g.draw.lagoon, 0.6 ), lagoon );
 
 	// ---- the reef: the rock that stands through the sand along the flat's brink (Reef.ts), with
-	// the sand banked against it. Much where the coast faces the swell, some off the rock in the
-	// lee, none off a beach in the lee and none in a lagoon; a noise as wide as the island leaves
-	// stretches bare.
+	// the sand banked against it. Much on the island's swell side, too little for a band in the
+	// lee (a few patch reefs off the rock there) and none in a lagoon; away from the swell side's
+	// middle a noise leaves stretches bare.
 	const surf = smoothstep( 0.2, 0.6, beach ) * ( 1 - smoothstep( 10, 18, s ) );
 	let reefRock = - Infinity;
 	out.reef = - REEF_LIMIT; out.reefPool = 0; out.reefAmount = 0; out.facing = 0;
@@ -434,11 +445,14 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 
 		const e = 4, gx = read( g.far, x + e, z ) - read( g.far, x - e, z ), gz = read( g.far, x, z + e ) - read( g.far, x, z - e ), l = Math.sqrt( gx * gx + gz * gz );
 		const nx = l < 1e-6 ? 0 : gx / l, nz = l < 1e-6 ? 0 : gz / l;
-		const facing = smoothstep( REEF.facing[ 0 ], REEF.facing[ 1 ], nx * g.draw.swell[ 0 ] + nz * g.draw.swell[ 1 ] );
-		const bare = lerp( REEF.bare, 1, smoothstep( REEF.bareWindow[ 0 ], REEF.bareWindow[ 1 ], slow( x, z, REEF.bareSize * R, ox + 9.4, oz + 6.1 ) ) );
-		const amount = lerp( REEF.coast[ 0 ], REEF.coast[ 1 ], Math.max( REEF.lee * ( 1 - wide ), facing ) ) * bare * ( 1 - lagoon );
-		planReef( x, z, ox, oz, d, q, brink, W, depth, amount, surf, nx, nz, plan );
-		out.reef = plan.inside; out.reefPool = plan.pool; out.reefAmount = amount; out.facing = facing;
+		// (the bare stretches are a noise of the direction from the world's centre, so the amount
+		// holds along the way out to sea and the band keeps its width from its back to its foot)
+		const r = Math.sqrt( x * x + z * z ) + 1e-6;
+		const bare = lerp( REEF.bare, 1, smoothstep( REEF.bareWindow[ 0 ], REEF.bareWindow[ 1 ], slow( REEF.bareTurns * x / r, REEF.bareTurns * z / r, 1, ox + 9.4, oz + 6.1 ) ) );
+		const amount = lerp( REEF.coast[ 0 ], REEF.coast[ 1 ], Math.max( REEF.lee * ( 1 - wide ), facing ) ) * lerp( bare, 1, facing );
+		const open = amount * ( 1 - lagoon );
+		planReef( x, z, ox, oz, d, q, brink, W, depth, open, surf, nx, nz, R, plan );
+		out.reef = plan.inside; out.reefPool = plan.pool; out.reefAmount = open; out.facing = facing;
 		depth = plan.sand; reefRock = plan.rock;
 
 	}

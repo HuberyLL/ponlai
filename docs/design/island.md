@@ -115,9 +115,10 @@ size always make the same world. The checks' values: `packages/island/world/Play
     and runs down to the deep floor at 40 to 55 m. The deep floor's depth varies from place to
     place, so no ring of one depth runs round the island.
   - The shallows reach about the island's radius out or more off a beach and a half to four fifths
-    of it off the rock. That width swells to half as much again on one side of the island and
-    narrows to half on another, and its edge is scalloped. The shallows are neither a ring of one
-    width nor a copy of the coastline.
+    of it off the rock, and more than that on the side the swell comes from, where the reef has
+    built them out. That width swells to half as much again on one side of the island and narrows
+    to half on another, and its edge is scalloped. The shallows are neither a ring of one width nor
+    a copy of the coastline.
   - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
     rather than the nearest stretch alone. No crease or line runs out from the coast across the
     floor.
@@ -133,14 +134,17 @@ size always make the same world. The checks' values: `packages/island/world/Play
 - The reef is the terrain's rock standing through the sand: a platform along the flat's edge and
   out over the fall, its top about a metre under the sea. It is part of the floor's height, not a
   solid placed on the sand. No reef stands out of the sea.
-  - The reef comes in arcs, each some tens of metres long and up to about 30 m wide: a few large
-    masses to an island, never many small ones. There is most reef on the side that faces the
-    swell, some off the rock coast in the lee and none off a beach in the lee. Some stretches of
-    coast have none, and the reef never closes a ring round the island.
+  - Every island has a reef, on the side the swell comes from: an arc about a third of the way
+    round the island, in two or three large masses, never many small ones. The masses are sized
+    by the island: together they take a fifth to a quarter of the shallows, and the largest is
+    about as long as the island is wide. A flat of sand lies between the shore and the reef. The
+    lee has clear sand and at most a few patch reefs off the rock, and the reef never closes a
+    ring round the island.
   - An arc's two sides differ. Its back, toward the shore, has lobes and bays and slopes gently,
     and the sand is banked up against it, so the rock comes out of the sand over a few decimetres.
     Its front, toward the sea, is steep and cut into spurs and grooves that run down the fall.
-  - Sand channels cut through an arc. They wind, widen and close, and the top holds pools of sand.
+  - Passes of sand cut through the arc from the flat out to the sea and part its masses. The top
+    holds pools of sand, more of them toward its back.
   - Behind an arc a few patch reefs stand on the flat, their tops a little lower than the
     arc's, with the sand banked up round them.
   - No reef stands against the shore or in a beach's surf: the sand there is clear.

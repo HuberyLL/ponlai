@@ -91,8 +91,11 @@
 //   of depth, inside the shallows' edge) its bodies take, over all of it, off the rock and off the
 //   beach (the beach's share blurred wide under and over a half) and where the coast faces the
 //   swell; the bodies' count (connected over the grid's four neighbours), the 50th and 90th
-//   percentile and the largest of their widths (the diameter of a disc of a body's area) and the
-//   mean depth of their tops.
+//   percentile and the largest of their widths (the diameter of a disc of a body's area), the
+//   span of the body with the most area (the longer side of its box along the axes) and the mean
+//   depth of their tops; and, over 360 rays from the world's centre, the share of the directions
+//   in which a reef body lies between the ray's last coast crossing and the shallows' edge, with
+//   the widest run of directions that has none (360: no reef; 0: a closed ring).
 // After the islands, per size on stdout and in stats.json: the mean, least and most of the flat
 // land's area (the checks'), of the land's area and of the flat share (the terrain line's),
 // the mean beach share, the islands with more than one beach stretch, the worst waterline and the
@@ -290,7 +293,10 @@ function floorMeasures( t, half ) {
 // rock and off the beach (the beach's share blurred wide under and over a half) and where the coast
 // faces the swell; and the bodies (connected over the grid's four neighbours): their count, the
 // 50th and 90th percentile and the largest of their widths (the diameter of a disc of the body's
-// area, m), and the mean depth of their tops.
+// area, m), the span of the body with the most area (the longer side of its box along the axes, m)
+// and the mean depth of their tops; and the share of the directions from the world's centre (360
+// rays, sampled every metre) in which a body lies between the ray's last coast crossing and the
+// shallows' edge, with the widest run of directions that has none (degrees).
 function reefMeasures( t, half ) {
 
 	const G = 0.5, n = Math.round( 2 * half / G ), on = new Uint8Array( n * n );
@@ -309,27 +315,51 @@ function reefMeasures( t, half ) {
 	}
 	// the bodies: flood fills over the grid
 	const widths = [], stack = [];
-	let cells = 0;
+	let cells = 0, most = 0, span = 0;
 	for ( let k0 = 0; k0 < n * n; k0 ++ ) {
 
 		if ( on[ k0 ] !== 1 ) continue;
-		let area = 0;
+		let area = 0, i0 = n, i1 = 0, j0 = n, j1 = 0;
 		on[ k0 ] = 2; stack.push( k0 );
 		while ( stack.length ) {
 
-			const k = stack.pop(), i = k % n;
+			const k = stack.pop(), i = k % n, j = ( k / n ) | 0;
 			area ++;
+			i0 = Math.min( i0, i ); i1 = Math.max( i1, i ); j0 = Math.min( j0, j ); j1 = Math.max( j1, j );
 			for ( const q of [ i > 0 ? k - 1 : - 1, i < n - 1 ? k + 1 : - 1, k - n, k + n ] ) if ( q >= 0 && q < n * n && on[ q ] === 1 ) { on[ q ] = 2; stack.push( q ); }
 
 		}
 		cells += area;
 		widths.push( 2 * Math.sqrt( area * G * G / Math.PI ) );
+		if ( area > most ) { most = area; span = ( Math.max( i1 - i0, j1 - j0 ) + 1 ) * G; }
 
 	}
 	widths.sort( ( a, b ) => a - b );
+	// the directions: along each ray, what lies past its last coast crossing, out to the shallows' edge
+	const RAYS = 360, has = new Uint8Array( RAYS );
+	let rays = 0;
+	for ( let a = 0; a < RAYS; a ++ ) {
+
+		const ux = Math.cos( a / RAYS * 2 * Math.PI ), uz = Math.sin( a / RAYS * 2 * Math.PI );
+		let coast = - 1;
+		for ( let r = 0; r < half; r ++ ) if ( t.dist( r * ux, r * uz ) <= 0 ) coast = r;
+		if ( coast < 0 ) continue;
+		rays ++;
+		for ( let r = coast + 1; r < half && t.sample( r * ux, r * uz ).edge < 0; r ++ ) if ( t.reef( r * ux, r * uz ).inside > 0 ) { has[ a ] = 1; break; }
+
+	}
+	let fronted = 0, gap = 0, run = 0;
+	for ( let a = 0; a < 2 * RAYS; a ++ ) {
+
+		if ( a < RAYS ) fronted += has[ a ];
+		run = has[ a % RAYS ] ? 0 : run + 1;
+		gap = Math.max( gap, Math.min( run, RAYS ) );
+
+	}
 	const pct = ( k ) => count[ k ][ 0 ] ? `${ ( 100 * count[ k ][ 1 ] / count[ k ][ 0 ] ).toFixed( 0 ) }%` : 'none';
 	return `reef in the shallows ${ pct( 'all' ) } (off the rock ${ pct( 'rock' ) }, off the beach ${ pct( 'beach' ) }, facing the swell ${ pct( 'swell' ) }); `
-		+ `${ widths.length } bodies, width 50th/90th/largest ${ [ pctOf( widths, 0.5 ), pctOf( widths, 0.9 ), widths[ widths.length - 1 ] ?? NaN ].map( ( v ) => v.toFixed( 0 ) ).join( '/' ) } m, tops ${ cells ? ( topSum / cells ).toFixed( 1 ) : '-' } m deep on average`;
+		+ `${ widths.length } bodies, width 50th/90th/largest ${ [ pctOf( widths, 0.5 ), pctOf( widths, 0.9 ), widths[ widths.length - 1 ] ?? NaN ].map( ( v ) => v.toFixed( 0 ) ).join( '/' ) } m, the largest spans ${ span.toFixed( 0 ) } m, tops ${ cells ? ( topSum / cells ).toFixed( 1 ) : '-' } m deep on average; `
+		+ `reef in ${ rays ? ( 100 * fronted / rays ).toFixed( 0 ) : '-' }% of the directions from the centre, widest gap ${ gap * 360 / RAYS } degrees`;
 
 }
 

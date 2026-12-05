@@ -297,7 +297,7 @@ export class SeaHabitat {
 
 	}
 
-	/** How much the coast near ( x, z ) faces the swell (0 .. 1): Reef.ts `facing`. */
+	/** How far round to the island's swell side ( x, z ) lies (0 .. 1): Reef.ts `facing`. */
 	reefFacing( x: number, z: number ): number {
 
 		return this.zone( x, z, G_FACING );
