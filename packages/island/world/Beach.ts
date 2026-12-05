@@ -44,14 +44,15 @@ export interface CoastBox { x0: number; z0: number; x1: number; z1: number }
 // concavity (a vector's length) over which an island has a bay. The score's terms: a bay's coast
 // counts toward the beach, a headland against it. The taper's share of the beach's length and its
 // least (m). The share of the drawn length a beach in the lee takes.
-const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6 } as const;
+const SHAPE = { smooth: 0.2, concave: [ 0.2, 1.2 ], convex: [ 1.6, 2.6 ], bay: [ 0.04, 0.12 ], bayScore: 0.5, headScore: 0.6, taper: 0.22, taperLeast: 6, sand: 0.15, lee: 0.6, shoreLeast: 20 } as const;
 /** The beach's share from which its sand reaches the waterline (Terrain.ts lowers the sand under
  * the sea below it). */
 export const SAND_SHARE = SHAPE.sand;
 
-// The longest closed line of the distance's zero contour over the box, as points ( x, z, x, z, .. ):
-// marching squares on a 1 m grid, each edge's crossing interpolated, a saddle split by its mean.
-function waterline( dist: Distance, box: CoastBox ): number[] {
+// The closed lines of the distance's zero contour over the box, the longest first, each as points
+// ( x, z, x, z, .. ): marching squares on a 1 m grid, each edge's crossing interpolated, a saddle
+// split by its mean.
+function waterlines( dist: Distance, box: CoastBox ): number[][] {
 
 	const x0 = Math.floor( box.x0 ), z0 = Math.floor( box.z0 ), nx = Math.ceil( box.x1 ) - x0 + 1, nz = Math.ceil( box.z1 ) - z0 + 1;
 	const v = new Float32Array( nx * nz );
@@ -86,7 +87,7 @@ function waterline( dist: Distance, box: CoastBox ): number[] {
 
 	};
 	const seen = new Set<number>();
-	let best: number[] = [];
+	const lines: number[][] = [];
 	for ( const first of [ ...links.keys() ].sort( ( a, b ) => a - b ) ) {
 
 		if ( seen.has( first ) ) continue;
@@ -101,10 +102,11 @@ function waterline( dist: Distance, box: CoastBox ): number[] {
 			current = next ?? - 1;
 
 		}
-		if ( line.length > best.length ) best = line;
+		lines.push( line );
 
 	}
-	return best;
+	// (a stable sort: lines of one length keep the order they were found in)
+	return lines.sort( ( a, b ) => b.length - a.length );
 
 }
 
@@ -142,7 +144,26 @@ function resample( line: number[] ): { x: Float32Array; z: Float32Array } {
  * has one. */
 export function beachCoast( dist: Distance, box: CoastBox, R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean, tail?: readonly [ number, number ] ): BeachCoast {
 
-	const S = SHAPE, { x, z } = resample( waterline( dist, box ) ), n = x.length;
+	const [ outer, ...inner ] = waterlines( dist, box );
+	const coast = outerCoast( outer, R, swell, fraction, around, bare, tail );
+	// a lagoon's shore (a closed waterline inside the outer one) is sand all round: no swell reaches
+	// it. Its points follow the outer line's, which keeps its own `start` and `length`
+	const shores = inner.filter( ( line ) => line.length >= 2 * SHAPE.shoreLeast ).map( resample );
+	if ( shores.length === 0 ) return coast;
+	const cat = ( a: Float32Array, parts: Float32Array[] ) => { const out = new Float32Array( a.length + parts.reduce( ( s, p ) => s + p.length, 0 ) ); let at = a.length; out.set( a ); for ( const p of parts ) { out.set( p, at ); at += p.length; } return out; };
+	return {
+		...coast,
+		x: cat( coast.x, shores.map( ( s ) => s.x ) ), z: cat( coast.z, shores.map( ( s ) => s.z ) ),
+		beach: cat( coast.beach, shores.map( ( s ) => new Float32Array( s.x.length ).fill( 1 ) ) ),
+		cliff: cat( coast.cliff, shores.map( ( s ) => new Float32Array( s.x.length ) ) ),
+	};
+
+}
+
+// The outer waterline's coast (see `beachCoast`).
+function outerCoast( line: number[], R: number, swell: readonly [ number, number ], fraction: number, around: boolean, bare: boolean, tail?: readonly [ number, number ] ): BeachCoast {
+
+	const S = SHAPE, { x, z } = resample( line ), n = x.length;
 	const coast: BeachCoast = { x, z, beach: new Float32Array( n ), cliff: new Float32Array( n ), dx: - swell[ 0 ], dz: - swell[ 1 ], bay: 0, start: 0, length: n, around };
 	if ( around ) { coast.beach.fill( 1 ); return coast; }
 
