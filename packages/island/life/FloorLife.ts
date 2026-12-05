@@ -56,8 +56,9 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 // with it, and the corals kept grow to keep the reef's cover (up to THIN_GROW); the seagrass, which
 // costs little, is laid out whole.
 //
-// Drawn as one instanced mesh per kind, its buffers of a fixed capacity (a layout past a kind's
-// capacity is thinned evenly, with a warning), in the world's group, so the refracted sun's map
+// Drawn as one instanced mesh per kind, its buffers made for what the layout laid out (the layout
+// runs once, at load, before them, so a kind has no limit of its own: how much grows is the layout's
+// constants', judged on what a frame costs), in the world's group, so the refracted sun's map
 // shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It
 // casts no shadow. Each kind's colonies are kept sorted by CELL metres square of the floor, and only
 // the squares that can lie in the camera's view are drawn (`update`). Every kind has two levels
@@ -91,7 +92,6 @@ export interface FloorKind {
 	// through its top on which its leaves read the caustics once they are a pixel or two on the
 	// screen, and a leaf's width at scale 1 (m), against which their size on the screen is measured
 	canopy?: { height: number; leaf: number };
-	capacity: number;
 	// laid out whole at any density (the tier's `seaFloor`): the seagrass, which costs little
 	whole?: boolean;
 	// its colonies kept at a density under 1 grow to keep the reef's cover (`write`): the corals
@@ -297,39 +297,39 @@ export function floorKinds(): FloorKind[] {
 		{
 			// (`thin`: about the width of the far level's leaf, which the island's views draw)
 			name: 'enhalus', whole: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
-			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, capacity: 24000, stiffness: 0.3, scale: [ 0.6, 1.7 ], radius: 0.26,
+			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, stiffness: 0.3, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
 			name: 'sargassum', palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
-			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, capacity: 6000, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
+			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
 			name: 'table coral', regrow: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough, TIER_MOST ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
-			capacity: 6000, stiffness: 1e3, scale: [ 0.6, 2.5 ], radius: 0.5,
+			stiffness: 1e3, scale: [ 0.6, 2.5 ], radius: 0.5,
 			warp: 0.18, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: TIER_MOST, rise: TIER_RISE },
 		},
 		{
 			name: 'branching coral', regrow: true, palette: FS.BRANCHING_CORAL, paint: thicketPaint( FS.BRANCHING_CORAL.rough ), geometry: G.branchingCoralGeometry, lod: true, lodPixels: 320,
-			capacity: 4000, stiffness: 1e3, scale: [ 0.45, 1.5 ], radius: 1,
+			stiffness: 1e3, scale: [ 0.45, 1.5 ], radius: 1,
 			warp: 0.2, tall: 0.2,
 		},
 		{
 			// (its scale times CLAM.length is its shell's length: 0.35 to 0.85 m)
 			name: 'giant clams', palette: FS.GIANT_CLAM, paint: giantClamPaint( FS.GIANT_CLAM.rough, FS.CLAM_SHELL ), geometry: G.giantClamGeometry, lod: true,
-			capacity: 500, stiffness: 1e3, scale: [ 1.25, 3 ], radius: 0.16,
+			stiffness: 1e3, scale: [ 1.25, 3 ], radius: 0.16,
 		},
 		{
 			name: 'sea cucumbers', palette: FS.SEA_CUCUMBER, paint: seaCucumberPaint( FS.SEA_CUCUMBER.rough ), geometry: G.seaCucumberGeometry, lod: true,
-			capacity: 2000, stiffness: 1e3, scale: [ 0.7, 1.5 ], radius: 0.18,
+			stiffness: 1e3, scale: [ 0.7, 1.5 ], radius: 0.18,
 		},
 		{
 			name: 'sea stars', palette: FS.SEA_STAR, paint: seaStarPaint( FS.SEA_STAR.rough, false ), geometry: ( far ) => G.seaStarGeometry( 'slender', far ), lod: true,
-			capacity: 1500, stiffness: 1e3, scale: [ 0.8, 1.3 ], radius: G.STARS.slender.arm,
+			stiffness: 1e3, scale: [ 0.8, 1.3 ], radius: G.STARS.slender.arm,
 		},
 		{
 			name: 'horned sea stars', palette: FS.HORNED_STAR, paint: seaStarPaint( FS.HORNED_STAR.rough, true ), geometry: ( far ) => G.seaStarGeometry( 'horned', far ), lod: true,
-			capacity: 2000, stiffness: 1e3, scale: [ 0.9, 1.4 ], radius: G.STARS.horned.arm,
+			stiffness: 1e3, scale: [ 0.9, 1.4 ], radius: G.STARS.horned.arm,
 		},
 	];
 
@@ -378,24 +378,31 @@ export class FloorLife {
 		this.density = density;
 		this.kinds = floorKinds();
 		this.attrs = [];
-		this.meshes = this.kinds.map( ( K ) => {
+		const nears = this.kinds.map( ( K ) => {
 
 			const near = K.geometry();
 			near.computeBoundingSphere();
 			const extent = near.boundingSphere!.center.length() + near.boundingSphere!.radius;
 			this.lodExtents.push( extent );
 			this.extents.push( extent * ( 1 + ( K.warp ?? 0 ) ) * ( 1 + ( K.tall ?? 0 ) ) + ( K.tiers?.rise ?? 0 ) );
+			return near;
+
+		} );
+		// the layout first: each kind's buffers hold what it laid out, whatever the island's size
+		const laid = runSteps( this.layout( habitat ) );
+		this.meshes = this.kinds.map( ( K, i ) => {
+
+			const near = nears[ i ], extent = this.lodExtents[ i ], room = Math.max( laid.counts[ i ], 1 );
 			const material = floorMaterial( K, near, extent, shared, waveMaps, this.swell );
-			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( K.capacity * 4 ), 4 );
+			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( room * 4 ), 4 );
 			const attrs = { iPlace: attr(), iTurn: attr(), iVary: attr() };
 			this.attrs.push( attrs );
-			const store = () => new Float32Array( K.capacity * 4 );
-			this.store.push( { iPlace: store(), iTurn: store(), iVary: store() } );
+			this.store.push( laid.store[ i ] );
 			this.cells.push( [] );
 			this.seen.push( { list: new Int32Array( 0 ), count: - 1 } );
 			const nearAttrs = K.lod ? { iPlace: attr(), iTurn: attr(), iVary: attr() } : null;
 			this.nearAttrs.push( nearAttrs );
-			this.nearList.push( { index: new Int32Array( K.lod ? K.capacity : 0 ), count: 0 } );
+			this.nearList.push( { index: new Int32Array( K.lod ? room : 0 ), count: 0 } );
 			// a mesh over `base`, its level (0 near, 1 far) in `aLod` for a kind with two levels, over
 			// its instances
 			const meshOf = ( base: THREE.BufferGeometry, level: number, instances = attrs ) => {
@@ -421,7 +428,6 @@ export class FloorLife {
 			return meshOf( K.lod ? K.geometry( true ) : near, 1 );
 
 		} );
-		const laid = runSteps( this.layout( habitat ) );
 		this.apply( laid );
 		reefMap.set( laid.map );
 
@@ -979,8 +985,7 @@ export class FloorLife {
 	// each square's sphere: round its colonies' places, and their reach (the model's radius at its
 	// scale) and the most the water moves them. At a density under 1 a kind not laid out whole keeps
 	// a site where a hash of its place falls under the density, so the share left out is even over
-	// the floor and a function of the place alone. Past the kind's capacity every so many sites are
-	// left out, evenly over the floor.
+	// the floor and a function of the place alone.
 	private * write( i: number, all: Site[], laid: FloorLaid ): Generator<void, void> {
 
 		const K = this.kinds[ i ], density = this.density;
@@ -989,17 +994,15 @@ export class FloorLife {
 		const grow = density < 1 && K.regrow ? Math.min( 1 / Math.sqrt( density ), THIN_GROW ) : 1;
 		const thinned = density < 1 && ! K.whole ? all.filter( ( s ) => hash3i( Math.round( s.x * 256 ), Math.round( s.z * 256 ), THIN_SALT ) < density ) : all;
 		const unsorted = K.tiers ? this.tiers( K, K.tiers, thinned, grow ) : thinned;
-		const n = Math.min( unsorted.length, K.capacity );
-		if ( unsorted.length > K.capacity ) console.warn( `floor life: ${ unsorted.length } ${ K.name }, over its capacity of ${ K.capacity }; thinned evenly` );
-		const kept = unsorted.length > n ? Array.from( { length: n }, ( _, k ) => unsorted[ Math.floor( k * unsorted.length / n ) ] ) : unsorted;
+		const n = unsorted.length, kept = unsorted;
 		const cellOf = ( s: Site ) => ( Math.floor( s.x / CELL ) + 1024 ) * 2048 + Math.floor( s.z / CELL ) + 1024;
 		const keys = new Float64Array( n );
 		for ( let k = 0; k < n; k ++ ) keys[ k ] = cellOf( kept[ k ] ) * 1048576 + k;
 		keys.sort();
 		yield;
 		const sites = Array.from( keys, ( v ) => kept[ v % 1048576 ] );
-		const store = () => new Float32Array( K.capacity * 4 );
-		const A = { iPlace: store(), iTurn: store(), iVary: store() };
+		const store = () => new Float32Array( n * 4 );
+		const A ={ iPlace: store(), iTurn: store(), iVary: store() };
 		for ( let k = 0; k < n; k ++ ) {
 
 			const s = sites[ k ];
