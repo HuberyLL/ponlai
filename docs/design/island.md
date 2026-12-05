@@ -31,12 +31,15 @@ Contents:
   flat, so a beach is added to the island, never taken from its flat land. The medium island holds
   a town of about thirty islanders with little to spare, the small one is tight and the large one
   roomy; each size is about 1.6 times the last, so a step shows in play.
-- The shape follows a recipe: round, long, crescent, branched or teardrop. A recipe is a
+- The shape follows a recipe: round, long, crescent, branched, ring or teardrop. A recipe is a
   skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
-  its recipe and its proportions once; middle values are common and the extremes rare.
+  its recipe once, every recipe as likely as the others, and its proportions once; middle values
+  are common and the extremes rare.
 - A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
   disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
-  sand trails behind an island.
+  sand trails behind an island. A ring is a closed loop of land, wider on one side, round a shallow
+  lagoon: the lagoon's shore is sand all round, and the outer coast is sand all round or rock all
+  round.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
 - The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
