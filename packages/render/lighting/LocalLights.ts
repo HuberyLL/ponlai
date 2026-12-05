@@ -13,8 +13,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 
 // Local lights: small light sources on the island, every one in view, by clustered shading.
 //
-// Local lights: small light sources on the island (by night the yunpeng's clumps, Yunpeng.ts) that
-// light the ground and the plants round them, every source in view at once, by clustered forward
+// Local lights: small light sources on the island (by night the yunpeng's clumps, Yunpeng.ts, and
+// the moon jellies under the water, life/SeaLife.ts) that light the ground and the plants round them, every source in view at once, by clustered forward
 // shading (Olsson, Billeter and Assarsson, "Clustered Deferred and Forward Shading", HPG 2012; the
 // mechanism as three r187's ClusteredLightsNode has it: a CPU sort by view depth with per-slice
 // ranges, one thread per cluster testing spheres against the cluster's box, no atomics; written
@@ -40,9 +40,13 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // layer (vegetation/VegetationLighting.ts), an islander its plain Lambert. The sum takes the occlusion
 // the model's ambient diffuse takes (lighting/AmbientGrade.ts `diffuseOcclusion`: the material's,
 // times the screen's where it receives it; an islander's own), so a pool shows the contact shadow in
-// cracks, at blade roots and culm feet, and whatever dims the model's key (the water column's
-// attenuation: lighting/Underwater.ts); the vegetation's occlusion from root to tip
-// (VegetationLighting `scale`) dims only the ambient terms, not these lights.
+// cracks, at blade roots and culm feet; the vegetation's occlusion from root to tip
+// (VegetationLighting `scale`) dims only the ambient terms, not these lights. Each source's light
+// is first taken by what reaches the point along its path, the model's `LocalPath` (GroundBounce.ts
+// `localPath`), from its distance and whether the source lies under the water (`LocalSource.water`):
+// in the air a source in the air's whole light and none of one under the water; under the water a
+// source in the air's carried down the column, as the ambient is, and one under the water's taken
+// along its distance through the water (lighting/Underwater.ts).
 //
 // The clusters (their constants and the CPU sort in LocalLightClusters.ts, which node checks:
 // tools/render/verify-local-lights.mjs). The main camera's view is cut into GRID.x x GRID.y screen tiles
@@ -56,9 +60,10 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // slices spread to it would leave half of them past 200 m); a fragment beyond it is lit by no
 // source and skips the lookup.
 //
-// The tables. The sources live in one storage buffer (position and range, intensity), written only
-// when the source table changes (a load, a test flag): checked each frame against what was
-// written, it costs nothing otherwise; a table that outgrows it takes a new, larger buffer (a
+// The tables. The sources live in one storage buffer (position and range, intensity and whether
+// under the water), written only when the source table changes (a load, a test flag, a moving
+// kind's sources each frame while lit): checked each frame against what was written, it costs
+// nothing otherwise; a table that outgrows it takes a new, larger buffer (a
 // storage buffer cannot grow in place), the nodes' `value` swapped, so no pipeline is built. Each
 // frame the CPU sorts the sources in view (their spheres against the main view) by view depth, then
 // index (a deterministic order), and writes that order and each slice's range in it into a second
@@ -75,7 +80,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // Receivers: every lit material through its lighting model root (lighting/GroundBounce.ts
 // GroundBounceLightingModel: the terrain and the cliffs above and under the water, the stones, every
 // vegetation kind with the meadow, the bamboo and the yunpeng, the game's props and the islanders'
-// figures). A yunpeng clump takes its own light too: the stalks of a glowing clump do light
+// figures; under the water lighting/Underwater.ts UnderwaterLightingModel: the sea floor, its
+// meadows and reef, and the swimmers). A yunpeng clump (and a jelly) takes its own light too: the stalks of a glowing clump do light
 // each other, and the near field's SOFT keeps that below the glow's own radiance. The water, the sky,
 // the clouds and the haze take none (the haze could later, in its froxels' light).
 //
@@ -88,9 +94,12 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // last pass that ran).
 //
 // The registry. The sources come from kinds of light (`LocalLightKind`: the yunpeng's clumps, the
-// test sources) registered on the render pipeline's `LocalLights` (`createLocalLights`, which the
-// render pipeline's stages call once; `add`), read in the order registered and never by name. A
-// kind gives its sources (`sources()`), read when it is registered. A kind declares the two
+// moon jellies, the test sources) registered on the render pipeline's `LocalLights`
+// (`createLocalLights`, which the render pipeline's stages call once; `add`), read in the order
+// registered and never by name. A kind gives its sources (`sources()`), read when it is registered;
+// a kind whose sources move (`moves`) is read again every frame the lights are on, before the table
+// is compared, so by day nothing is read; its sources are a function of the scene clock, so a paused
+// frame and a jump read what a fresh load reads. A kind declares the two
 // things every registered definition does (Extensions.ts), or `add` refuses it. A source without an
 // intensity or a range of its own is the default, a white point light (DEFAULT_SOURCE). The
 // registry is an object of the render pipeline's; the buffers, the uniforms and the kernel above
@@ -210,14 +219,20 @@ export const localLightsKernel = Fn( () => {
  * and the light's metering illuminance (lighting/MeterLight.ts). */
 export type LocalShade = ( L: V3, light: V3 ) => { reflected: V3; meter: V3 };
 
-/** The lights of the fragment's cluster shaded by the model's `shade`, added to its direct diffuse
- * and the metering illuminance's key, both times `weight` (the occlusion and what dims the key):
- * called from the model's `indirect` (three has run the direct lights by then), once per material.
- * Inline, not a `setLayout` function: three r187 emits a laid-out function once and reuses its code
- * in later materials with the uniform names of the first one's build (the count read as another
- * material's `object.nodeUniform0`, which failed to compile); it runs in the fragment stage only.
- * `weight` is built before the loop (a `toVar`), so nothing it samples is taken inside the branch. */
-export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade, weight?: F | V3 ): void {
+/** What reaches the point of one source's light along its path, from the distance (m) and whether
+ * the source lies under the water (`water`, 1 or 0): a lighting model's, built before the loop
+ * (its nodes `toVar`s), so nothing it samples is taken inside the branch. */
+export type LocalPath = ( distance: F, water: F ) => F | V3;
+
+/** The lights of the fragment's cluster, each times what reaches the point along its path (`path`),
+ * shaded by the model's `shade`, added to its direct diffuse and the metering illuminance's key,
+ * both times `weight` (the occlusion): called from the model's `indirect` (three has run the direct
+ * lights by then), once per material. Inline, not a `setLayout` function: three r187 emits a
+ * laid-out function once and reuses its code in later materials with the uniform names of the first
+ * one's build (the count read as another material's `object.nodeUniform0`, which failed to
+ * compile); it runs in the fragment stage only. `weight` is built before the loop (a `toVar`), so
+ * nothing it samples is taken inside the branch. */
+export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade, weight: F | V3 | undefined, path: LocalPath ): void {
 
 	const reflected = ( builder.context as unknown as { reflectedLight: { directDiffuse: V3 } } ).reflectedLight;
 	const sum = Fn( () => {
@@ -251,8 +266,10 @@ export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade,
 					const d2 = dot( d, d ).toVar();
 					const x = d2.div( light.w.mul( light.w ) );
 					const window = max( x.mul( x ).oneMinus(), 0 );
-					const L = cameraViewMatrix.mul( vec4( d.mul( inverseSqrt( max( d2, 1e-6 ) ) ), 0 ) ).xyz.toVar();
-					const s = shade( L, colour.xyz.mul( u.scale ).mul( window.mul( window ).div( d2.add( SOFT ) ) ) );
+					const inv = inverseSqrt( max( d2, 1e-6 ) ).toVar();
+					const L = cameraViewMatrix.mul( vec4( d.mul( inv ), 0 ) ).xyz.toVar();
+					const reach = path( d2.mul( inv ), colour.w );
+					const s = shade( L, colour.xyz.mul( u.scale ).mul( window.mul( window ).div( d2.add( SOFT ) ) ).mul( reach ) );
 					total.addAssign( s.reflected );
 					// their illuminance joins the key's in the metering illuminance (lighting/MeterLight.ts)
 					meterKey.addAssign( weight ? s.meter.mul( weight ) : s.meter );
@@ -276,6 +293,9 @@ export interface LocalSource {
 	intensity: THREE.Vector3;
 	/** where its light ends (m) */
 	range: number;
+	/** under the water: its light reaches only what lies under the water too, and is taken along
+	 * its path through it (the lighting model's `LocalPath`) */
+	water?: boolean;
 }
 
 /** A source as a kind gives it: without an intensity or a range it takes the default's. */
@@ -288,15 +308,21 @@ export const DEFAULT_SOURCE = { intensity: 1, range: 6.5 };
 export interface LocalLightKind extends Declarations {
 	/** 'yunpeng', ... */
 	name: string;
-	/** the kind's sources, read when the kind is registered */
+	/** the kind's sources, read when the kind is registered, and again every frame the lights are on
+	 * if they move (`moves`) */
 	sources(): readonly LocalSourceSpec[];
+	/** its sources move: read every frame the lights are on, before the table is written (a
+	 * function of the scene clock, so a paused frame and a jump read what a fresh load reads) */
+	moves?: boolean;
 }
 
 const off = () => debugFlags.localLights === false || debugFlags.localLights === 0;
 const _p = new THREE.Vector3();
 // the sources' view-space positions and ranges, each frame
 let view = new Float64Array( CAPACITY * 4 );
-// what the table holds (the sources it was written from: count, then 7 numbers each)
+// what the table holds (the sources it was written from: count, then WRITTEN numbers each: the
+// position, the range, the intensity and whether it lies under the water)
+const WRITTEN = 8;
 let written: number[] = [ 0 ];
 
 /** The CPU side: the kinds of light and their sources, the tables written from them and the
@@ -326,9 +352,12 @@ export class LocalLights {
 
 		checkDeclarations( 'LocalLights', kind.name, kind );
 		this.kinds.push( kind );
+		this.moving ||= kind.moves === true;
 		this.read();
 
 	}
+	// a kind's sources move (`LocalLightKind.moves`): every kind's are read again each lit frame
+	private moving = false;
 	// every kind's sources, in the kinds' order
 	private read(): void {
 
@@ -336,6 +365,7 @@ export class LocalLights {
 			position: s.position,
 			intensity: s.intensity ?? new THREE.Vector3( DEFAULT_SOURCE.intensity, DEFAULT_SOURCE.intensity, DEFAULT_SOURCE.intensity ),
 			range: s.range ?? DEFAULT_SOURCE.range,
+			water: s.water,
 		} ) );
 
 	}
@@ -345,14 +375,17 @@ export class LocalLights {
 		return this.strength > 0 && this.enabled && ! off() && this.sources.length > 0;
 
 	}
-	/** Once a frame, before it renders: the sources' share of their light (0 by day). The table is
-	 * rewritten when the sources changed; the sort waits for the pass (`cluster`). */
+	/** Once a frame, before it renders: the sources' share of their light (0 by day). While it is on,
+	 * the moving kinds' sources are read again, and the table is rewritten when the sources changed;
+	 * the sort waits for the pass (`cluster`). */
 	update( strength: number ): void {
 
 		this.strength = strength;
 		u.scale.value = strength * this.gain;
 		u.count.value = 0;
-		if ( this.active ) this.writeTable();
+		if ( ! this.active ) return;
+		if ( this.moving ) this.read();
+		this.writeTable();
 
 	}
 	/** The source table into its buffer, if it differs from what the buffer holds. */
@@ -362,9 +395,9 @@ export class LocalLights {
 		let same = written[ 0 ] === sources.length;
 		for ( let i = 0; same && i < sources.length; i ++ ) {
 
-			const s = sources[ i ], k = 1 + i * 7;
+			const s = sources[ i ], k = 1 + i * WRITTEN;
 			same = written[ k ] === s.position.x && written[ k + 1 ] === s.position.y && written[ k + 2 ] === s.position.z && written[ k + 3 ] === s.range
-				&& written[ k + 4 ] === s.intensity.x && written[ k + 5 ] === s.intensity.y && written[ k + 6 ] === s.intensity.z;
+				&& written[ k + 4 ] === s.intensity.x && written[ k + 5 ] === s.intensity.y && written[ k + 6 ] === s.intensity.z && written[ k + 7 ] === ( s.water ? 1 : 0 );
 
 		}
 		if ( same ) return;
@@ -382,8 +415,9 @@ export class LocalLights {
 		written = [ sources.length ];
 		sources.forEach( ( s, i ) => {
 
-			data.set( [ s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, 0 ], i * 8 );
-			written.push( s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z );
+			const water = s.water ? 1 : 0;
+			data.set( [ s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, water ], i * 8 );
+			written.push( s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, water );
 
 		} );
 		table.clearUpdateRanges();
@@ -404,7 +438,7 @@ export class LocalLights {
 		if ( view.length < n * 4 ) view = new Float64Array( capacity * 4 );
 		for ( let i = 0; i < n; i ++ ) {
 
-			const k = 1 + i * 7;
+			const k = 1 + i * WRITTEN;
 			_p.set( written[ k ], written[ k + 1 ], written[ k + 2 ] ).applyMatrix4( V );
 			view[ i * 4 ] = _p.x; view[ i * 4 + 1 ] = _p.y; view[ i * 4 + 2 ] = _p.z; view[ i * 4 + 3 ] = written[ k + 3 ];
 

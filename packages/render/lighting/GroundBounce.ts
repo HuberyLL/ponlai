@@ -15,7 +15,7 @@ import type { SunShadow } from './SunShadow.ts';
 import type { Shared } from '../shared.ts';
 import { useLightLayer } from '../debug/LightLayer.ts';
 import { ambient, diffuseOcclusion, useAmbientGrade } from './AmbientGrade.ts';
-import { shadeLocalLights } from './LocalLights.ts';
+import { shadeLocalLights, type LocalPath } from './LocalLights.ts';
 import { GROUND_BOUNCE_LAND, type AmbientReceiver } from './AmbientSample.ts';
 import { liftKey } from './KeyLift.ts';
 import { glossAlpha, specularGGX, fresnel90, keyGlint, glintDirection, glintNormalisation } from './SurfaceBRDF.ts';
@@ -476,11 +476,13 @@ export class GroundBounceLightingModel extends THREE.PhysicalLightingModel {
 
 	}
 
-	/** What dims the local lights as the model dims its key (none here; the water column's
-	 * attenuation in UnderwaterLightingModel). */
-	localScale(): THREE.Node<'float'> | THREE.Node<'vec3'> | undefined {
+	/** What reaches the point of each local light along its path (lighting/LocalLights.ts
+	 * `LocalPath`): here, in the air, a source in the air's whole light and none of a source under
+	 * the water (what leaves through the surface is left out); under the water,
+	 * UnderwaterLightingModel's. Built before the lights' loop. */
+	localPath(): LocalPath {
 
-		return undefined;
+		return ( _distance, water ) => water.oneMinus();
 
 	}
 
@@ -498,10 +500,9 @@ export class GroundBounceLightingModel extends THREE.PhysicalLightingModel {
 		const scale = this.ambientScale();
 		if ( scale ) ( builder.context as unknown as { irradiance: V3 } ).irradiance.mulAssign( scale );
 		// the local lights' diffuse (lighting/LocalLights.ts), once per material: shaded as the key's
-		// diffuse, under the ambient diffuse's occlusion and what dims the key
-		const local = this.localScale();
-		const occlusion = diffuseOcclusion( builder );
-		shadeLocalLights( builder, ( L, light ) => this.diffuseResponse( L, light ), local ? occlusion.mul( local ).toVar() : occlusion );
+		// diffuse, under the ambient diffuse's occlusion, each light times what reaches the point
+		// along its path
+		shadeLocalLights( builder, ( L, light ) => this.diffuseResponse( L, light ), diffuseOcclusion( builder ), this.localPath() );
 		super.indirect( builder );
 
 	}

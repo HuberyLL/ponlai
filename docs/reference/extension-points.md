@@ -77,9 +77,11 @@ The registry:
 ## Kinds of local light
 
 The type is `LocalLightKind` in `packages/render/lighting/LocalLights.ts`. Its fields are `name`,
-the two declarations and `sources()`, which returns where its sources stand. Each source gives
-a `position`, and may give an `intensity` (linear RGB, the illuminance at 1 m) and a `range` (m);
-without them it is a white point light (`DEFAULT_SOURCE`).
+the two declarations, `sources()`, which returns where its sources stand, and `moves`, true when
+its sources move. Each source gives a `position`, and may give an `intensity` (linear RGB, the
+illuminance at 1 m) and a `range` (m); without them it is a white point light (`DEFAULT_SOURCE`). A
+source under the water sets `water`: it lights only what lies under the water, its light taken
+along its distance through the water.
 
 ```ts
 render.localLights.add( {
@@ -90,6 +92,10 @@ render.localLights.add( {
 
 - `render.localLights.add` takes a kind at any time after the render pipeline's `createLight` stage
   has made the light table. The table reads the kind's sources when it is added.
+- A kind with `moves` is read again every frame the lights are on, and the table is rewritten when
+  a source changed; by day nothing is read. Its sources must be a function of the scene clock, so
+  that a paused frame and a scene jump read what a fresh load reads. The moon jellies
+  (`seaLifeLights` in `packages/island/life/SeaLife.ts`) are such a kind.
 - Every kind's light is scaled by the table's single strength, which the app sets each frame through
   the render pipeline's frame stages (`lightNight`).
 

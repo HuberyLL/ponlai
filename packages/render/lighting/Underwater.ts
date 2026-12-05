@@ -13,6 +13,7 @@ import type { Shared } from '../shared.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import { refractedSunDirectionNode, refractedSunBeamScaleNode } from './RefractedSun.ts';
 import { GroundBounceLightingModel } from './GroundBounce.ts';
+import type { LocalPath } from './LocalLights.ts';
 import { swimmerShade } from './SwimmerShadows.ts';
 import { meterAmbient } from './MeterLight.ts';
 import { ambient as grade } from './AmbientGrade.ts';
@@ -42,7 +43,9 @@ type B = THREE.Node<'bool'>;
 // 0.83, theta_c the critical angle, 48.6 degrees at n = 1.333. It enters the water at 0.934, the
 // diffuse Fresnel transmittance of a uniform sky from air into water at n = 1.333 (the
 // cosine-weighted mean of 1 - F over the hemisphere), which the environment's specular, the local
-// lights and the ambient diffuse under the water all take. The long waves and the mean level come
+// lights in the air and the ambient diffuse under the water all take. A local light under the water
+// (a moon jelly's) takes neither: its light goes by Beer-Lambert over its own distance to the point,
+// at the same kappa, and reaches nothing above the water (`localPath`). The long waves and the mean level come
 // from the wave maps baked once a frame (WaveMaps.ts `wavesAt`), so the waterline on the rock rises
 // and falls with the swell. The water shader adds the view path from the point back to the eye, so
 // a material lit here must not. (tidewater leaves the key at its direction in the air with no share
@@ -97,9 +100,12 @@ export interface UnderwaterLight {
 	sun: V3;
 	// the refracted key's direction in view space, which replaces the light's under water
 	sunView: V3;
-	// the ambient specular's and the local lights' multiplier: the attenuation down the column, 1 above
-	// the water
+	// the ambient specular's and the air's local lights' multiplier: the attenuation down the column,
+	// 1 above the water
 	ambient: V3;
+	// the water's attenuation coefficient, kappa = a + bb (1/m): what a local light under the water
+	// loses along its path (`UnderwaterLightingModel.localPath`)
+	kappa: V3;
 	// the specular's multiplier: the material's share below the mean level, 1 above the water
 	specular: F;
 	// the ambient diffuse's multiplier: `ambient` with the sea's sky gain over the land's on the
@@ -172,7 +178,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 	const below = smoothstep( 0, 0.1, depth ).toVar();
 	const ambient = mix( vec3( 1 ), ambAtt, below );
 	const diffuse = mix( vec3( 1 ), ambAtt.mul( grade.seaSky ), below );
-	return { under, depth: dW, sun, sunView: waterSunView, ambient, diffuse, specular: mix( float( 1 ), typeof specular === 'number' ? float( specular ) : specular, below ) };
+	return { under, depth: dW, sun, sunView: waterSunView, ambient, kappa: sigT, diffuse, specular: mix( float( 1 ), typeof specular === 'number' ? float( specular ) : specular, below ) };
 
 }
 
@@ -255,10 +261,14 @@ export class UnderwaterLightingModel extends GroundBounceLightingModel {
 
 	}
 
-	/** The local lights reach a submerged point down the water column, as the ambient does. */
-	localScale(): V3 {
+	/** A local light in the air reaches a submerged point down the water column, as the ambient does;
+	 * one under the water reaches it straight through the water, over its distance (Beer-Lambert at
+	 * kappa = a + bb, as the key's path down the column: the header), and reaches nothing above the
+	 * water (`LocalLights.ts` `LocalSource.water`). */
+	localPath(): LocalPath {
 
-		return this.light.ambient;
+		const column = this.light.ambient.toVar(), under = select( this.light.under, float( 1 ), float( 0 ) ).toVar(), kappa = this.light.kappa;
+		return ( distance, water ) => select( water.greaterThan( 0.5 ), exp( kappa.negate().mul( distance ) ).mul( under ), column );
 
 	}
 
