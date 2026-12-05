@@ -11,8 +11,7 @@ import * as THREE from 'three/webgpu';
 // A fish's mesh from its anatomy table (tidewater's FishGeometry, 4811ba4: the body lofted from
 // superellipse rings, the fins as membranes between rays), cut to what a swimming fish seen from
 // the island needs: no mouth cavity, eye domes, cut faces or poses. The same loft makes the sea's
-// other long bodies: a whale shark (a fish with a lunate tail, its lower lobe the shorter) and a
-// dolphin (its tail turned into horizontal flukes, `caudal.flukes`; its flippers wings angled down).
+// other long bodies: the sharks (a fish with a heterocercal tail, its lower lobe the shorter).
 //
 // Local frame, the total length 1: the snout at z = +0.5, the tip of the tail fin at z = -0.5,
 // the back at +y, the body's axis on y = 0.
@@ -21,7 +20,7 @@ import * as THREE from 'three/webgpu';
 // fold back along the flank about the fin's root (SwimmerMaterial.ts). Tidewater's paired fins fan
 // in the vertical plane and stay spread. A fin of no rays is left out.
 //
-// The rays, the eagle ray and the turtle (CreatureGeometry.ts) share the frame, the parts and
+// The eagle ray, the turtle and the moon jelly (CreatureGeometry.ts) share the frame, the parts and
 // aData's x (the position along the body), so one material poses and paints them all.
 //
 // aData per vertex:
@@ -55,8 +54,8 @@ export interface Anatomy {
 	dorsal: readonly MidlineFin[]; anal: readonly MidlineFin[];
 	pectoral: Wing; pelvic: Wing;
 	// forked tail: the lobes' length and span, the middle rays' length relative to the lobes, and
-	// the lower lobe's length relative to the upper; flukes: the tail lies flat (a cetacean's)
-	caudal: { len: number; span: number; fork: number; lower: number; rays: number; flukes?: boolean };
+	// the lower lobe's length relative to the upper
+	caudal: { len: number; span: number; fork: number; lower: number; rays: number };
 }
 
 const TAU = Math.PI * 2;
@@ -312,8 +311,6 @@ function caudalFin( M: MeshData, S: Anatomy, maxRays: number ): void {
 		const a = Math.abs( s );
 		const len = C.len * ( C.fork + ( 1 - C.fork ) * Math.pow( a, 1.3 ) ) * ( s < 0 ? lerp( 1, C.lower, a ) : 1 );
 		const across = C.span * s * ( s < 0 ? lerp( 1, C.lower, a * 0.6 ) : 1 );
-		// flukes: the same outline laid flat, spanning x from the tail stock's sides
-		if ( C.flukes ) return { b: [ end.W * 0.9 * s, 0, zb ], t: [ across, 0, zb - 0.014 - len ], ub: L - 0.014, ut: L + len };
 		return { b: [ 0, hp * s, zb ], t: [ 0, across, zb - 0.014 - len ], ub: L - 0.014, ut: L + len };
 
 	} );

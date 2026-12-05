@@ -75,52 +75,57 @@ The cast the texts give so far:
 ## The sea's life
 
 The sea round the island holds the fauna of a warm coast on the Kuroshio, the current that runs
-past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, at their real
-sizes, colours and gaits. Each kind lives where its species does, and its groups, their members and
-their routes derive from the land (the coast's distance, the floor's depth, the seagrass cover), so
-a larger island carries more of them. From the island view they read as the creatures section above
-asks: a school's glint, a shadow in the shallows, a back breaking the surface.
+past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets there, in their real
+colours and gaits. Their sizes are the island view's, which looks down from tens of metres and
+loses a fish of its common size: the broad animals (the ray, the turtle, the whale shark) are as
+large as their species grow, the slender large ones (the shark, the trevally) about a third longer
+than that, and the schooling fish one and a half times to twice their species' largest, in schools
+of fewer fish over the same water. The sizes below are the drawn ones. Each kind lives where its
+species does, and its groups, their members and their routes derive from the land (the coast's
+distance, the floor's depth, the seagrass cover, the reef's bodies and the passes through it), so
+a larger island carries more of them. They live in the
+shallows the island view shows, on the reef platform's own zones: the sand of the moat behind the
+reef, the seagrass on it, the reef's tops and the passes. From the island view they read as the
+creatures section above asks: a school's glint, a shadow in the shallows, a back breaking the
+surface.
 
-- In mid-water over the shelf's edge, Japanese sardines (Sardinops melanostictus, 15 to 20 cm) in
-  one polarised school of hundreds, their silver flanks flashing as it turns.
-- Over the sand in the shallows, grey mullet (Mugil cephalus, 35 to 50 cm) in loose shoals.
-- Along the shelf's edge, small groups of greater amberjack (Seriola dumerili, about a metre),
-  silver with a yellow band along the flank.
-- In the seagrass of the sheltered shallows, one or two green turtles (Chelonia mydas, the
-  carapace 0.8 to 1.1 m), swimming on a few strokes and stopping head down to crop the grass,
-  rising to breathe every two to four minutes: the young ao of the cast.
-- On the sand in the shallows, red stingrays (Hemitrygon akajei), their disc's margins undulating.
-- Over the sand of the channels, the grooves and the sand flats, a few ocellated eagle rays
-  (Aetobatus ocellatus, the disc 1.1 to 1.7 m across), alone or two together, a dark back close set
+- Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
+  (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
+  flashing as a school turns.
+- Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
+  the shore.
+- Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
+  grey with dark fins, patrolling the shore fast and far.
+- Along the seagrass meadows' edges and over the sand beside them, one or two green turtles
+  (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a few strokes and stopping head down to
+  crop the grass, rising to breathe every two to four minutes: the young ao of the cast.
+- Over the sand of the moat and the passes, a few ocellated eagle rays
+  (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
   the sand.
-- Over the reef flat and the sandy shallows, three or four blacktip reef sharks (Carcharhinus
-  melanopterus, 1 to 1.5 m), each patrolling alone, pale greyish brown with every fin tipped black;
+- Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
+  melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
+  shape with its pectorals spread like wings;
   where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
-- Off the shelf, a pod of Indo-Pacific bottlenose dolphins (Tursiops aduncus) circling the island,
-  each pair breaking the surface to breathe every 8 to 20 seconds.
-- Beyond the shelf's edge, one whale shark (Rhincodon typus, 7 to 8 m), pale spots and stripes over
-  its dark back: the great fish of Yingzhou of the cast, still without its horn.
-- In mid-water over the shelf, loose swarms of moon jellies (Aurelia aurita, 15 to 30 cm), clear
-  bells with four pale horseshoe gonads, pulsing slowly as they drift.
-- Round the reefs, the reef's fish: dense clouds of pearl-spotted chromis (Chromis notata),
-  schools of Indo-Pacific sergeants (Abudefduf vaigiensis) higher in the water, pairs of golden
-  butterflyfish (Chaetodon auripes) close over the reef and small groups of knobsnout parrotfish
-  (Scarus ovifrons) grazing.
-- Over the meadows, schools of mottled spinefoot (Siganus fuscescens); along the reef's edge,
-  schools of hundreds of Japanese jack mackerel (Trachurus japonicus).
-- Off the reefs' edges in mid-water, schools of a hundred or more double-lined fusiliers
-  (Pterocaesio digramma, 20 to 30 cm), blue-green above and white below, two thin yellow lines
-  along each flank, picking plankton.
-- On the sand beside the reefs, a few manybar goatfish (Parupeneus multifasciatus, about 20 cm)
-  together, grey to red with two broad black bars toward the tail, each swimming on a little, then
-  stopping head down to probe the sand for crabs and shrimps.
+- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
+  spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
+  horn. It is the one swimmer of the deep water.
+- In the upper water of the moat, loose swarms of moon jellies (Aurelia aurita, 30 to 45 cm), clear
+  bells with four pale horseshoe gonads, pulsing slowly as they drift. By night they give a pale
+  blue-green light of their own, brighter with each pulse: the sea's lamps, as the yunpeng are the
+  meadow's (the real animal gives none).
+- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
+  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
+  1.1 m), dark greenish blue, grazing.
+- In the passes through the reef, in mid-water where the current runs, schools of some sixty
+  double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
+  below, two thin yellow lines along each flank, picking plankton.
 
-The sea keeps a day and a night. In the twilight the reef's day fish (the chromis, the sergeants,
-the butterflyfish, the parrotfish and the fusiliers) go into the reef, from about sunset until
-some 20 minutes after it, and come out in the same window at dawn, as reef fish do; the spinefoot,
-the goatfish and the turtles settle on the floor for the night, and the sardines' and the jack
-mackerel's schools spread out. The sharks patrol by night as by day.
+The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
+parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
+same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
+in the same window; the turtles settle on the floor for the night, and the silversides' schools
+spread out. The sharks patrol by night as by day.
 
 The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out from the reef's
 bodies and the floor's seagrass cover as the land places them
@@ -176,9 +181,9 @@ clear. The colours are the species' own in daylight close up; the water's absorp
 out with depth, as it does in the sea.
 
 The larger swimmers and the schools cast their shadows on the floor, which is how most of them read
-from the island view, the bodies themselves often lost in the water's reflections: a stingray over
-the sand in the shallows lays a sharp oval under it, a shark a moving dart over the reef flat, an
-eagle ray the wide spread of its wings, a body high over the floor only a faint wide one, as the
+from the island view, the bodies themselves often lost in the water's reflections: a shark lays a
+moving dart over the reef flat, a trevally a sharp spindle on the sand, an eagle ray the wide
+spread of its wings, a body high over the floor only a faint wide one, as the
 water's forward scattering blurs it, and a school a soft partial shadow the share its fish cover
 (`packages/render/lighting/SwimmerShadows.ts`). The shadows drawn are those in view.
 

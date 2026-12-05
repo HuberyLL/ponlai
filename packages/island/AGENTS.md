@@ -16,6 +16,9 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   (`packages/island/world/Reef.ts`), the fall from its edge and a ring island's lagoon. The reef is
   never a mesh of its own, and the platform never reads where the beach is. What is small (a
   stone, a coral, a meadow's shoots) is a mesh on the floor, placed by the terrain's fields.
+  `verify-sea-life` (which `npm run check -- --full` runs) checks that every kind of the sea's
+  swimmers still gets its groups on worlds of every size; run it after a change to the sea floor
+  or to the sea's life (`packages/island/life/`).
 - A world is named by its seed's text and size (`packages/island/world/WorldSeed.ts`), and a save
   records the generator's version. A change to the generator's sources records their new hash in
   `WORLD_GENERATOR.sources`, and raises `WORLD_GENERATOR.version` when it changes the world of

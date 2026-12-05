@@ -126,6 +126,7 @@ give: automation, A/B statistics and our own pass names.
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |
 | Where the sea's life lies from above, how far out it reaches, and the swell at the bed it follows | `tools/island/sea-map.mjs` |
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
+| Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |

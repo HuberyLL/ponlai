@@ -31,7 +31,7 @@ What to run after each kind of change, beyond the skill's comparison:
 | Change | Run |
 | --- | --- |
 | Every commit | `npm run check`: types, the code lint and every check that needs no GPU (the list is in `tools/check.mjs`'s header). It renders nothing, so it can run while another session holds the GPU. |
-| Before a merge, or after a change to the world's generator | `npm run check -- --full`: adds the production build, `tools/island/verify-world-chunks.mjs` and `tools/island/verify-chunk-derived.mjs` (minutes). After a generator change, run the world checks before any capture. |
+| Before a merge, or after a change to the world's generator | `npm run check -- --full`: adds the production build, `tools/island/verify-world-chunks.mjs`, `tools/island/verify-chunk-derived.mjs` and `tools/island/verify-sea-life.mjs` (minutes). After a generator change, run the world checks before any capture. |
 | The render pipeline's own code: the lighting, the sky, the day cycle, the exposure and display chain, the frame's passes, the shadows, the ambient light, the vegetation's registry, material and shadows | The test scenes first (Views), then the island's views. This does not cover the island's generator, materials or plant kinds, or the game, which the test scenes do not show. |
 | A shader, a pass or a material's node graph | `node tools/render/wgsl-build.mjs <entry> --out <dir>` in each side's checkout, and a diff of the two folders. It needs no GPU (its header lists the entries). The rules for writing them: `writing-tsl-and-passes` and its binding. |
 | A new scene state, a scene event, a history | `tools/island/verify-scene-jump.mjs` (History). |

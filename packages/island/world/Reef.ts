@@ -247,15 +247,16 @@ export interface ReefSample {
 	facing: number; // 0 .. 1 how far round to the island's swell side the point lies
 	pool: number; // 0 .. 1 sand in a low of the platform's rock
 	rim: number; // 1 at the outline .. 0 from `RIM` m inside it
+	pass: number; // 0 .. 1 in a pass, the channel of sand from the moat out to the sea
 }
-export const reefSample = (): ReefSample => ( { inside: - LIMIT, top: 0, rise: 0, share: 0, deep: 0, facing: 0, pool: 0, rim: 0 } );
+export const reefSample = (): ReefSample => ( { inside: - LIMIT, top: 0, rise: 0, share: 0, deep: 0, facing: 0, pool: 0, rim: 0, pass: 0 } );
 
 /** The reef at a point into `out`, from the terrain's sample `t` there (Terrain.ts `terrainAt`). */
 export function reefAt( _g: TerrainGrids, t: TerrainSample, _d: number, _x: number, _z: number, out: ReefSample ): ReefSample {
 
 	out.inside = Math.max( - LIMIT, t.reef ); out.top = t.height; out.rise = Math.max( 0, t.rock - t.sand );
 	out.share = t.reefAmount; out.deep = smoothstep( 0.3, 0.95, t.across ); out.facing = t.facing;
-	out.pool = t.reefPool; out.rim = t.reef > - LIMIT ? 1 - smoothstep( 0, RIM, t.reef ) : 0;
+	out.pool = t.reefPool; out.rim = t.reef > - LIMIT ? 1 - smoothstep( 0, RIM, t.reef ) : 0; out.pass = t.reefPass;
 	return out;
 
 }
