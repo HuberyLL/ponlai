@@ -146,8 +146,9 @@ export interface ReefPlan {
 	sand: number; // the sand's depth there (m, positive)
 	pool: number; // 0 .. 1 sand in a low of the platform's rock
 	cover: number; // 0 .. 1 the rock's share of the floor round the point
+	pass: number; // 0 .. 1 in a pass, the sand the water runs out to sea over
 }
-export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, pool: 0, cover: 0 } );
+export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, pool: 0, cover: 0, pass: 0 } );
 
 /**
  * The reef's plan at ( x, z ) into `out`. `ox`, `oz` are the world's noise offsets; `d` the land's
@@ -162,6 +163,7 @@ export function planReef( x: number, z: number, ox: number, oz: number, d: numbe
 	const wide = R * lerp( CHANNEL.width[ 0 ], CHANNEL.width[ 1 ], slow( x / ( CHANNEL.widthSize * R ) + ox + 6.3, z / ( CHANNEL.widthSize * R ) + oz - 9.9 ) );
 	const e = CHANNEL.step, c = pass( x, z, ox, oz, R ), cdx = ( pass( x + e, z, ox, oz, R ) - c ) / e, cdz = ( pass( x, z + e, ox, oz, R ) - c ) / e;
 	const open = ( 1 - smoothstep( 0, CHANNEL.bank, Math.abs( c ) / Math.sqrt( cdx * cdx + cdz * cdz + 1e-6 ) - 0.5 * wide + CHANNEL.ragged * fbm2( x / CHANNEL.raggedSize + ox + 51.7, z / CHANNEL.raggedSize + oz - 36.4, 2 ) ) ) * ( 1 - lagoon );
+	out.pass = open;
 
 	// ---- the levels: the moat's sand, and the crest (a pass's bed where one runs)
 	const moat = lerp( SAND.moat[ 0 ], SAND.moat[ 1 ], slow( x / SAND.moatSize + ox - 0.9, z / SAND.moatSize + oz - 6.1 ) );

@@ -50,7 +50,8 @@
 //   waterline (3 px) the coast's shares mixed (beach yellow, cliff red, the rest, the bank,
 //   purple); a black arrow from the land's centre along the beach's direction and a blue one along
 //   the swell; under the sea the shallows' edge (the depth the floor is seen to) as a dark blue
-//   line, seagrass meadows green and the reef's bodies brown.
+//   line, the reef's bodies brown and the seagrass's cover green, from pale (a cover of 0.2) to
+//   dark where the meadow is full (0.4), and straw yellow under that, where lone tufts stand.
 //
 // The profiles (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre finds its
 // last coast crossing; the profile runs from that coast point along the coast's normal, following
@@ -673,7 +674,8 @@ function drawCoast( t, f, centre ) {
 		if ( d[ k ] > 0 ) {
 
 			c = [ 255, 255, 255 ];
-			if ( meadow[ k ] > 0.5 ) c = mix( c, [ 60, 160, 80 ], 0.6 );
+			if ( meadow[ k ] > 0.2 ) c = mix( [ 150, 205, 150 ], [ 40, 130, 60 ], Math.min( 1, ( meadow[ k ] - 0.2 ) / 0.2 ) );
+			else if ( meadow[ k ] > 0.02 ) c = mix( c, [ 225, 215, 120 ], Math.min( 1, meadow[ k ] / 0.16 ) );
 			if ( reef[ k ] > 0 ) c = [ 122, 70, 40 ];
 			if ( ( d[ r ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ r ] < 0 ) ) || ( d[ dn ] > 0 && ( edge[ k ] < 0 ) !== ( edge[ dn ] < 0 ) ) ) c = [ 20, 40, 150 ];
 

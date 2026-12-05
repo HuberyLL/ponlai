@@ -145,10 +145,25 @@ from the stand to the colony, the large before the small.
 - The corals grow in stands 5 to 20 m across, in the browns of their zooxanthellae, most along a
   body's rim and fewer in the middle of a wide top. Between the stands the reef rock carries only
   its growth of algae (`docs/design/island.md`, The sea floor).
-- On the sand, tape seagrass (Enhalus acoroides) in meadows on the platform's sand, off the
-  shore, the stones and the reef: clumps of shoots, each of three to five strap leaves 0.5 to 1.3 m
-  long, arching over as they rise and swaying with the swell, a little longer in deeper water. The
-  clumps overlap into a closed meadow, and its leaves shade the sand under them.
+- On the sand, tape seagrass (Enhalus acoroides), off the shore, the stones and the reef: clumps of
+  shoots, each of three to five strap leaves, arching over as they rise and swaying with the swell.
+  The leaves are under a metre long in the shallows and lengthen with the depth, to about two
+  metres in the deepest meadows. It grows at several scales at once, as a seagrass does:
+  - meadows tens of metres across, where the clumps overlap and the leaves shade the sand under
+    them, with bare blowouts some metres wide inside them;
+  - patches a few metres across round a meadow, fewer and smaller the farther from it;
+  - lone tufts of a few clumps, in drifts over the rest of the sheltered sand.
+
+  The passes through the reef, the sand next to the shore and the ring round a reef body stay bare.
+- A few animals lie on the floor, each where it lives:
+  - giant clams (Tridacna), 0.35 to 0.85 m long, set in the reef's bare rock one to five metres
+    deep, their mantles blue, turquoise, gold or olive;
+  - slender sea stars (Linckia), blue, orange, red, khaki or violet, on the reef's bare rock and on
+    the sand at a body's foot;
+  - horned sea stars (Protoreaster nodosus), cream, tan or red orange with dark horns, on the sand
+    between the seagrass's clumps;
+  - black sea cucumbers (Holothuria atra) on the sand, most at a reef body's foot and in its pools
+    of sand.
 - Nothing grows on the stones at the cliffs' feet.
 
 A reef body also marks the sand round it (`packages/island/life/ReefMap.ts`): a band of the pale
