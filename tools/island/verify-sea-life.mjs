@@ -8,13 +8,14 @@
 // runs it.
 //
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--threads n] [--json]
+//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--threads n] [--json] [--force]
 //
 // Options:
 //   --sizes a,b     the world sizes built (small,medium,large)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --threads n     the worker threads (min( worlds, cores - 4 ), at least 1)
-//   --json          prints the census as JSON (one entry per world) instead of the table
+//   --json          prints the census as JSON (one entry per world) instead of the table; always runs
+//   --force         runs even when these inputs passed before
 //
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
@@ -34,7 +35,12 @@
 // GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only (three's WebGPU
 // build is imported, never run on a GPU).
 //
-// Cost: a build of each world, the large size the slowest, on the worker pool.
+// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
+// same arguments, node version and source files (the generator's and the sea's life's, a comment
+// included) prints one line and exits 0 without building a world.
+//
+// Cost: a build of each world, the large size the slowest, on the worker pool, some three minutes;
+// a recorded pass only hashes the sources.
 //
 // Exit codes: 0 every kind got its groups on every world; 1 a kind is short; 2 bad usage.
 import '../kit/help.mjs';
@@ -45,6 +51,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ROOT } from '../kit/root.mjs';
 import { generateWorld } from './world-node.mjs';
+import { verifyCache } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
 
@@ -87,7 +94,7 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false };
+	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -95,6 +102,7 @@ function parseArgs( argv ) {
 		else if ( a === '--seeds' ) o.seeds = v().split( ',' ).map( Number );
 		else if ( a === '--threads' ) o.threads = Number( v() );
 		else if ( a === '--json' ) o.json = true;
+		else if ( a === '--force' ) o.force = true;
 		else usage( `unknown option ${ a }` );
 
 	}
@@ -169,6 +177,8 @@ async function main() {
 
 	const start = performance.now();
 	const o = parseArgs( process.argv.slice( 2 ) );
+	const cache = verifyCache( import.meta.url );
+	if ( ! o.json ) cache.check();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed } ) ) );
 	const threads = o.threads ?? Math.max( 1, Math.min( worlds.length, availableParallelism() - 4 ) );
 	const results = await census( worlds, threads );
@@ -192,6 +202,7 @@ async function main() {
 		console.log( `     done in ${ seconds } s; per world, the build ${ results.map( ( r ) => s( r.build ) ).join( ', ' ) }; the layout ${ results.map( ( r ) => s( r.layout ) ).join( ', ' ) }` );
 
 	}
+	if ( ! short.length && ! o.json ) cache.record();
 	process.exit( short.length ? 1 : 0 );
 
 }

@@ -176,7 +176,8 @@ to 22 are not in use.
 - **4. Determinism and path independence:** the world, the simulation, the weather, the wind and
   every integrated state are functions of the land, the seeds, the scene clock, the weather
   and the calls made; a scene jump clears a history-dependent effect, and the effect converges or
-  the test mode freezes it.
+  the test mode freezes it; what moves on its own may be a stepped simulation, on a fixed step
+  from a seeded start that a load and a jump both make.
 - **5. Generic generation:** everything placed on or fitted to the island derives from the land and
   fixed-seed fields, never from coordinates placed by hand.
 - **6. The game stays headless:** the game's rules and session use neither three.js nor the DOM.

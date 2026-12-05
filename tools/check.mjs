@@ -6,7 +6,7 @@
 // kind: docs/bindings/verifying-rendering-changes.md, Kinds.
 //
 // Usage:
-//   node tools/check.mjs [--full]
+//   node tools/check.mjs [--full] [--force]
 //   npm run check                 the commit-time checks
 //   npm run check -- --full       also the production builds and the world's chunk checks
 //
@@ -15,6 +15,17 @@
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs and
 //             tools/island/verify-sea-life.mjs, and runs the docs' lint whatever is staged
+//   --force   runs every check even when this tree passed before
+//
+// A check runs when what it reads has changed. The whole list is skipped for a tree that passed
+// it before: when the working tree holds nothing but what is staged (no unstaged change, no
+// untracked file), the run's key is that tree's hash (`git write-tree`) with the node version, and
+// a recorded pass prints one line and exits 0; a `--full` pass also counts for the commit-time
+// list. So a merge of a branch that was checked whole on the same tree, or a second merge of the
+// same work, costs nothing. Within a run, the world's verifiers (verify-world-chunks,
+// verify-chunk-derived, verify-sea-life) each skip themselves when the sources they load have not
+// changed since they passed (tools/island/verify-cache.mjs, which holds both records): a change
+// that does not touch the generator or the sea's life never builds a world.
 //
 // The commit-time list, in order (cheap and wide first, so a broken type fails before the rest):
 // the type check (`npm run typecheck`), the code lint (`npm run lint`, tools/repo/lint/plugin.mjs),
@@ -37,7 +48,8 @@
 // GPU lock and browser: neither. Nothing here renders, so it runs while another session holds the
 // GPU. Each check starts under the application scheduling policy (tools/kit/qos.mjs `appPolicy`).
 //
-// Cost: about a quarter of a minute; `--full` takes minutes (the builds and the world's chunks).
+// Cost: about a quarter of a minute; `--full` about a minute, and some six more after a change to
+// the world's generator or the sea's life (the worlds are built); nothing for a tree that passed.
 //
 // Exit codes: 0 every check passed; 1 a check failed or an unknown option.
 //
@@ -49,16 +61,18 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appPolicy } from './kit/qos.mjs';
+import { passRecord } from './island/verify-cache.mjs';
 
 const ROOT = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
 
-let full = false;
+let full = false, force = false;
 for ( const a of process.argv.slice( 2 ) ) {
 
 	if ( a === '--full' ) full = true;
+	else if ( a === '--force' ) force = true;
 	else {
 
-		console.error( `check: unknown option '${ a }' (only --full)` );
+		console.error( `check: unknown option '${ a }' (only --full and --force)` );
 		process.exit( 1 );
 
 	}
@@ -72,6 +86,38 @@ function markdownStaged() {
 
 	const out = execFileSync( 'git', [ 'diff', '--cached', '--name-only', '--diff-filter=ACMR' ], { cwd: ROOT, encoding: 'utf8' } );
 	return out.split( '\n' ).some( ( f ) => f.endsWith( '.md' ) );
+
+}
+
+// The tree this run checks, when the working tree holds exactly what is staged (null otherwise:
+// the checks read the working tree, so only then does the staged tree name what they read).
+function checkedTree() {
+
+	const git = ( ...args ) => execFileSync( 'git', args, { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } ).trim();
+	try {
+
+		if ( git( 'diff', '--name-only' ) || git( 'ls-files', '--others', '--exclude-standard' ) ) return null;
+		return git( 'write-tree' );
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
+const tree = checkedTree();
+const record = ( list ) => passRecord( [ 'check', list, `node ${ process.version }`, `tree ${ tree }` ] );
+if ( tree && ! force ) {
+
+	const pass = record( 'full' ).read() ?? ( full ? null : record( 'commit-time' ).read() );
+	if ( pass ) {
+
+		console.log( `[check] skipped: this tree (${ tree.slice( 0, 12 ) }) passed the ${ pass.list } checks on ${ pass.time }; --force runs them` );
+		process.exit( 0 );
+
+	}
 
 }
 
@@ -127,4 +173,11 @@ for ( const [ name, [ cmd, args ] ] of checks ) {
 const failed = results.filter( ( r ) => ! r.ok );
 console.log( `\n[check] ${ full ? 'full' : 'commit-time' } checks: ${ results.length - failed.length } passed, ${ failed.length } failed, ${ ( ( performance.now() - start ) / 1000 ).toFixed( 1 ) } s` );
 for ( const r of results ) console.log( `  ${ r.ok ? 'pass' : 'FAIL' }  ${ r.name.padEnd( 24 ) } ${ r.seconds.toFixed( 1 ).padStart( 6 ) } s${ r.why ? `  (${ r.why })` : '' }` );
+if ( tree && ! failed.length && tree === checkedTree() ) {
+
+	const list = full ? 'full' : 'commit-time';
+	record( list ).write( { check: list, list, tree, node: process.version, time: new Date().toISOString().replace( /\.\d+Z$/, 'Z' ) } );
+	console.log( `  pass recorded for this tree (${ tree.slice( 0, 12 ) })` );
+
+}
 process.exit( failed.length ? 1 : 0 );
