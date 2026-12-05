@@ -40,8 +40,6 @@ export { meterKey, writeMeter } from './lighting/MeterLight.ts';
 export { solarVolumeVisibility } from './lighting/SolarShadow.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
 export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwater.ts';
-export { SWIMMER_SHADOWS, setSwimmerShadows } from './lighting/SwimmerShadows.ts';
-export type { SwimmerCapsule } from './lighting/SwimmerShadows.ts';
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
 export { heightBlend, hexReadScan } from './materials/HexTiling.ts';
 export type { HexScan } from './materials/HexTiling.ts';

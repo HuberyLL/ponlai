@@ -343,9 +343,9 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	mat.metalnessNode = float( 0 );
 	if ( surface.height ) mat.normalNode = reliefNormal( surface.height );
 
-	// (the swimmers' shadows fall on the floor under the plants; on the plants themselves they cost
-	// a test per pixel of the reef for a shade little seen among their own shading)
-	const light = underwaterLight( o.shared, o.waveMaps, { specular: TISSUE_UNDER_WATER, swimmerShadows: false, causticsHeight: canopyHeight && resolved ? mix( canopyHeight, positionWorld.y, resolved ) : undefined } );
+	// (the swimmers' shadows fall on the plants as on the floor under them: a turtle over the
+	// seagrass or a school over a coral shades the leaves and the branches it covers)
+	const light = underwaterLight( o.shared, o.waveMaps, { specular: TISSUE_UNDER_WATER, causticsHeight: canopyHeight && resolved ? mix( canopyHeight, positionWorld.y, resolved ) : undefined } );
 	// the model's own shade, baked: the sky's share for the ambient, the sun's for the key
 	const baked = o.baked ? attribute( 'aLight', 'vec2' ) : null;
 	const ao = baked && surface.ao ? baked.x.mul( surface.ao ) : baked?.x ?? surface.ao;

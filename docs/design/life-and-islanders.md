@@ -180,12 +180,14 @@ one and a half to three metres wide that the fish and urchins sheltering in the 
 clear. The colours are the species' own in daylight close up; the water's absorption takes the reds
 out with depth, as it does in the sea.
 
-The larger swimmers and the schools cast their shadows on the floor, which is how most of them read
-from the island view, the bodies themselves often lost in the water's reflections: a shark lays a
-moving dart over the reef flat, a trevally a sharp spindle on the sand, an eagle ray the wide
-spread of its wings, a body high over the floor only a faint wide one, as the
-water's forward scattering blurs it, and a school a soft partial shadow the share its fish cover
-(`packages/render/lighting/SwimmerShadows.ts`). The shadows drawn are those in view.
+The larger swimmers, the parrotfish and the schools cast their shadows on the floor and on what
+grows on it, which is how most of them read from the island view, the bodies themselves often lost
+in the water's reflections. Each shadow has its animal's own shape, drawn from its mesh: a shark
+lays a moving dart over the reef flat, a trevally a sharp spindle on the sand, an eagle ray its
+flapping wings and its tail, a school the shapes of its fish. A body close over the floor casts a
+sharp shadow and one high over it only a faint, wide one, as the water's forward scattering blurs
+it (`packages/render/lighting/SwimmerShadows.ts`). The table corals' plates shade the sand and the
+reef under them the same way (`packages/render/lighting/RefractedSun.ts`).
 
 ## The islanders
 

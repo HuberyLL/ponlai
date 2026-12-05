@@ -18,6 +18,8 @@ import { waveMapsPass } from '../ocean/WaveMaps.ts';
 import { breakersPass } from '../ocean/Breakers.ts';
 import { shoreSurfacePass } from '../ocean/ShoreWaves.ts';
 import { localLightsPass } from '../lighting/LocalLights.ts';
+import { swimmerShadowsPass } from '../lighting/SwimmerShadows.ts';
+import { shared } from '../shared.ts';
 import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 
 // The frame's passes on the frame graph, declared in order.
@@ -84,6 +86,9 @@ export function declarePasses( p: Pipeline ): void {
 	shoreSurfacePass( g, () => p.shoreWaves );
 	// the wave maps and the caustics, which the materials lit under the water read
 	waveMapsPass( g, () => p.waveMaps );
+	// the swimmers' shadows along the refracted sun, which the same materials read
+	// (lighting/SwimmerShadows.ts)
+	swimmerShadowsPass( g, p.renderer, () => shared.swimmerShadows, () => p.waveMaps );
 	// the local lights' clusters, which every lit material of the scene passes reads
 	// (lighting/LocalLights.ts)
 	localLightsPass( g );

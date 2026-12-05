@@ -79,13 +79,14 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // the moon or gives no light the splats are not drawn, no mips are made and every lookup returns 1
 // (`lit`), with no fetch.
 //
-// The target's layers: the two wave maps, the caustics, their slopes, then the ground bounce's map (drawn by
-// lighting/GroundBounce.ts outside the graph, at level 0 only), so the materials lit under the
-// water, at WebGPU's 16 sampled textures, take one texture for all of them. It keeps a short mip
-// chain (MIPS levels), made only after the caustics are drawn (the target's `generateMipmaps` is
-// off but for that last draw): three makes it for every layer, but only the caustics read it (the
-// full chain of nine levels below the base a layer cost up to about a quarter of a millisecond of
-// GPU time a frame at 4K).
+// The target's layers: the two wave maps, the caustics, their slopes, the ground bounce's map (drawn by
+// lighting/GroundBounce.ts outside the graph, at level 0 only), then the swimmers' shadows (drawn by
+// their pass, lighting/SwimmerShadows.ts), so the materials lit under the water, at WebGPU's 16
+// sampled textures, take one texture for all of them. It keeps a short mip chain (MIPS levels),
+// made only after the caustics are drawn and after the swimmers' shadows are (the target's
+// `generateMipmaps` is off but for those draws): three makes it for every layer, but only those two
+// read it (the full chain of nine levels below the base a layer cost up to about a quarter of a
+// millisecond of GPU time a frame at 4K).
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -105,7 +106,8 @@ const WAVE_EXTENTS = [ 128, 1024 ];
 const CAUSTICS_LAYER = WAVE_EXTENTS.length;
 const SLOPES_LAYER = CAUSTICS_LAYER + 1;
 const BOUNCE_LAYER = SLOPES_LAYER + 1;
-const LAYERS = BOUNCE_LAYER + 1;
+const SWIMMER_LAYER = BOUNCE_LAYER + 1;
+const LAYERS = SWIMMER_LAYER + 1;
 // the far wave map, whose extent the caustics' slopes are baked over
 const FAR = WAVE_EXTENTS.length - 1;
 const FAR_TEXEL = WAVE_EXTENTS[ FAR ] / RES;
@@ -282,6 +284,7 @@ export class WaveMaps {
 	readonly target: THREE.RenderTarget;
 	/** The target's layer that holds the ground bounce's map (lighting/GroundBounce.ts draws it). */
 	readonly bounceLayer = BOUNCE_LAYER;
+	readonly swimmerLayer = SWIMMER_LAYER;
 
 	// the wave maps: each one's world origin (its texel ( 0, 0 )'s corner) and its bake, once attached
 	private readonly origins = WAVE_EXTENTS.map( () => uniform( new THREE.Vector2() ) );

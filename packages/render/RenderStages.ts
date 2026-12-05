@@ -939,7 +939,9 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	refractedSun.setCasters( world.group, world.subsets );
 	for ( const { geometry, position, name, bounds } of world.placed ?? [] ) refractedSun.addPlaced( geometry, position, name, bounds );
 	refractedSun.bindTerrain( world.group, waveMaps );
-	return refractedSun.prepare();
+	// the swimmers' shadow casters are in by now (the island's world: life/SeaLife.ts); one compile
+	// after the other, as three's renderer holds one precompilation at a time
+	return refractedSun.prepare().then( () => shared.swimmerShadows.prepare( renderer, waveMaps ) );
 
 }
 
@@ -1358,6 +1360,9 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 			// (the wave maps and the caustics are drawn by their pass on the frame graph: WaveMaps.ts; the
 			// caustics only while the sun is the key and gives light, and when the sea's time or the key moved)
 			waveMaps.prepare( camera, sky.keyDir, ! sky.keyIsMoon && Math.max( shared.sunColor.value.x, shared.sunColor.value.y, shared.sunColor.value.z ) > 0, render.simTime, fft.spectrumRevision );
+			// (the swimmers' shadows are drawn by their pass on the frame graph, over the water this
+			// view sees: lighting/SwimmerShadows.ts)
+			shared.swimmerShadows.fit( camera, shared.waterLevel.value, shared.sunDir.value );
 
 		},
 

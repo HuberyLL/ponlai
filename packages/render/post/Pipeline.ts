@@ -86,6 +86,9 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   wave maps (ocean/WaveMaps.ts): the long waves' maps round the camera and the caustics (while the
 //   sun lights them) into one array target outside the graph's resources, which the materials lit
 //   under the water read, its mip chain after the last layer drawn
+//   swimmer shadows (lighting/SwimmerShadows.ts): the swimmers that cast, drawn along the refracted
+//   sun over the water the camera sees into a multisampled target outside the graph's resources,
+//   resolved with its mip chain, which the same materials read (none drawn while nothing casts)
 //   light shafts: the open sky near the sun, the rays marched toward it (half resolution, while the
 //   sun faces the view): the crepuscular rays through the clouds' gaps until the haze reaches them
 //   constants: what the post passes take that is the same for every pixel (the flare's visibility,
