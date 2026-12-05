@@ -107,6 +107,9 @@ export interface UnderwaterLight {
 export interface UnderwaterOptions {
 	// the key's multiplier above the water (the terrain's canopy shadowing); 1 without one
 	aboveSun?: V3;
+	// the key's multiplier below the water: the share a canopy over the point lets through (the
+	// seagrass over the sea floor's sand); 1 without one
+	underSun?: F;
 	// the specular's share below the surface, the material's reflectance against water over its
 	// reflectance against air (a node where it changes over the surface); 1 without one
 	specular?: number | F;
@@ -125,7 +128,7 @@ export interface UnderwaterOptions {
 }
 
 /** The underwater light at `positionWorld` (see the header). */
-export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, specular = 1, swimmerShadows = true, causticsHeight }: UnderwaterOptions = {} ): UnderwaterLight {
+export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, underSun, specular = 1, swimmerShadows = true, causticsHeight }: UnderwaterOptions = {} ): UnderwaterLight {
 
 	// the water above this point: the long waves' surface for the key, the mean level for the
 	// ambient (the wave maps; a level sea above the water's reach)
@@ -153,6 +156,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 			const caustics = waveMaps.causticsAt( p, dCaustics, waves.yz );
 			let beam = path.mul( shared.sunIntoWater ).mul( refractedSunBeamScaleNode( shared.sunDir ) ).mul( caustics );
 			if ( swimmerShadows ) beam = beam.mul( swimmerShade( shared.swimmerShadows, p, waterSun, shared.forwardAngle.mul( 2 ) ) );
+			if ( underSun ) beam = beam.mul( underSun );
 			att.assign( mix( att, beam, smoothstep( 0, 0.08, dSun ) ) );
 
 		} );

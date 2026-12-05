@@ -70,8 +70,8 @@ export interface WorldData {
 	stones: MeshData;
 	rocks: Rock[];
 	// The sea floor as one mesh: its near tiles, then the far floor (SeabedTile.ts). ao: contact
-	// visibility of the island and stones; bed: seagrass cover and pale-sand share; ground: the reef's
-	// hard ground's share and its tone (both seabedBeds).
+	// visibility of the island and stones; bed: seagrass cover and pale-sand share; ground: the hard
+	// ground's share and its kind, and the reef there (all seabedBeds).
 	seabed: { positions: Float32Array; normals: Float32Array; ao: Float32Array; bed: Float32Array; ground: Float32Array; indices: Uint32Array };
 	// The triangles of the stones and the sea floor the refracted sun's map draws at `level`
 	// (ChunkDerived.ts `submergedIndex`; null: all), the chunks' subsets joined.

@@ -27,7 +27,7 @@ import { IslandTurn, landOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife } from './life/SeaLife.ts';
 import { FloorLife } from './life/FloorLife.ts';
-import { SeaEcology } from './life/SeaEcology.ts';
+import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
 import { setSoilLevels, setSoilShore } from './materials/Soil.ts';
@@ -341,16 +341,16 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, foreshore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, foreshore, p, slope, footprint, lace, sunDir ) } );
 	island.world = world;
 	scene.add( world.group );
-	// The sea's life is laid out from one model of its ecology (life/SeaEcology.ts), read from the
-	// land's fields and the floor's zones.
-	const ecology = new SeaEcology( data );
+	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
+	// fields, the floor's zones and the reef's bodies.
+	const habitat = new SeaHabitat( data );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
-	island.seaLife = new SeaLife( ecology, shared, waveMaps, render.simTime );
+	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime );
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out.
-	island.floorLife = new FloorLife( ecology, shared, waveMaps, fft, reefMap, render.quality.seaFloor );
+	island.floorLife = new FloorLife( habitat, shared, waveMaps, fft, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
 	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
 	// the floor's life stays in it: its Sargassum can reach near the surface over the shallowest rock)

@@ -3,8 +3,8 @@ import * as THREE from 'three/webgpu';
 // The builder of the sea floor's models.
 //
 // The builder of the sea floor's models (FloorGeometry.ts): a mesh of the attributes the floor's
-// material reads (FloorGeometry.ts's header lists them), its primitives (ribbons, blades, tubes,
-// lumpy spheres) and the bake of a model's own shade into aLight.
+// material reads (FloorGeometry.ts's header lists them), its primitives (ribbons and tubes) and the
+// bake of a model's own shade into aLight.
 
 const TAU = Math.PI * 2;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -121,32 +121,7 @@ export function tube( M: FloorMesh, pts: THREE.Vector3[], radius: ( t: number ) 
 
 }
 
-// A sphere of `rows` by `cols`, its radius at a unit direction `radius( dir )`.
-export function blob( M: FloorMesh, centre: THREE.Vector3, radius: ( dir: THREE.Vector3 ) => number, rows: number, cols: number, data: ( dir: THREE.Vector3 ) => [ number, number, number, number ], from = 0 ): void {
-
-	const first = M.pos.length / 3, dir = new THREE.Vector3(), p = new THREE.Vector3();
-	for ( let i = 0; i <= rows; i ++ ) {
-
-		const th = from + ( Math.PI - from ) * i / rows;
-		for ( let k = 0; k <= cols; k ++ ) {
-
-			const ph = k / cols * TAU;
-			dir.set( Math.sin( th ) * Math.cos( ph ), Math.cos( th ), Math.sin( th ) * Math.sin( ph ) );
-			M.v( p.copy( centre ).addScaledVector( dir, radius( dir ) ), dir, data( dir ) );
-
-		}
-
-	}
-	for ( let i = 0; i < rows; i ++ ) for ( let k = 0; k < cols; k ++ ) {
-
-		const a = first + i * ( cols + 1 ) + k, b = a + cols + 1;
-		M.quad( a, a + 1, b + 1, b );
-
-	}
-
-}
-
-// the normals of the vertices from `first` on, from their triangles (the blobs' lobes)
+// the normals of the vertices from `first` on, from their triangles
 export function smoothNormals( M: FloorMesh, first: number, firstIndex: number ): void {
 
 	const n = new Float64Array( M.nrm.length );
@@ -175,7 +150,7 @@ export function smoothNormals( M: FloorMesh, first: number, firstIndex: number )
 }
 
 // a direction at polar angle `th` from +y, azimuth `ph`
-export const dirAt = ( th: number, ph: number ) => new THREE.Vector3( Math.sin( th ) * Math.cos( ph ), Math.cos( th ), Math.sin( th ) * Math.sin( ph ) );
+const dirAt = ( th: number, ph: number ) => new THREE.Vector3( Math.sin( th ) * Math.cos( ph ), Math.cos( th ), Math.sin( th ) * Math.sin( ph ) );
 
 // A model's own shade, baked per vertex into aLight: x the share of the downwelling light's
 // directions open above the point (weighted by the point's facing and by the light's rise: under

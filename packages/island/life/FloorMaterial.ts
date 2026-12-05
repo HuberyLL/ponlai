@@ -2,10 +2,10 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, select, dot, max, min,
 	cross, fwidth, positionGeometry, normalGeometry, normalLocal, positionPrevious, cameraPosition, distance, exp, step, length, pow,
-	normalize, sqrt, sign, dFdx, dFdy, positionView, normalView, positionWorld, mx_noise_float, varying,
+	normalize, sign, dFdx, dFdy, positionView, normalView, positionWorld, varying,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
-import { CLAM, FLOOR_PART } from './FloorGeometry.ts';
+import { FLOOR_PART, TABLE_RIM } from './FloorGeometry.ts';
 import type { FloorPalette } from './FloorSpecies.ts';
 
 type F = THREE.Node<'float'>;
@@ -26,12 +26,10 @@ type V4 = THREE.Node<'vec4'>;
 //     it, the phases from the colony's random number (FloorLife.ts `tiers` reads the same outline)
 //   - gives a colony its own height (`tall`, a share): the model's height is scaled by
 //     1 + tall ( 2 r - 1 ), r the fraction of its random number times TALL_PHASE, and its normals by
-//     the inverse transpose, so one dome is a low helmet and the next a tall one
+//     the inverse transpose, so one piece of a thicket is low and the next taller
 //   - raises a plate to its tier (`lift`: the stalk's height at scale 1, m): the parts over the
 //     stalk rise by iVary.z (at scale 1, m) and the stalk stretches to meet them (FloorLife.ts
 //     `tiers`)
-//   - draws a kind of the small life only within its `reach` of the camera (m): past it every vertex
-//     collapses to one point, as a dropped shoot's does
 //   - widens a thin blade seen from far (`thin`: the blade's full width at scale 1, m): where the
 //     blade is narrower than MIN_PIXELS times the pixel's footprint at the instance, by the ratio,
 //     and keeps only that share of the shoots (by their random number), so the meadow keeps its
@@ -53,13 +51,13 @@ type V4 = THREE.Node<'vec4'>;
 // Under the temporal modes the previous position is the same at the previous scene time.
 //
 // It is lit as everything under the water is (Underwater.ts), its specular at living tissue's share
-// under the water (TISSUE_UNDER_WATER), and receives the refracted sun's
-// shadow (`refractedSolarReceiver`: RefractedSun.ts bindTerrain), so a reef in the cliff's shadow
-// is in shade; it casts into neither map (its sway would not follow there). A kind with its own
-// shade baked (`baked`: a model's aLight, FloorGeometry.ts `bakeShade`) shades itself with it: the
-// share of the sky a point sees occludes its ambient (`aoNode`), the share of the sun's cone its key
-// light (the lighting model's `keyShade`), so a coral thicket's interior lies in its branches' shade,
-// which the shadow map, far coarser than a branch, cannot draw. A painter may add a relief finer than
+// under the water (TISSUE_UNDER_WATER), and receives the refracted sun's shadow
+// (`refractedSolarReceiver`: RefractedSun.ts bindTerrain), so a reef in the cliff's shadow is in
+// shade; it casts into neither map (its sway would not follow there). A kind with its own shade
+// baked (`baked`: a model's aLight, FloorGeometry.ts `bakeShade`) shades itself with it: the share
+// of the sky a point sees occludes its ambient (`aoNode`), the share of the sun's cone its key light
+// (the lighting model's `keyShade`), so a Sargassum's lower leaves lie in its crown's shade, which
+// the shadow map, far coarser than a leaf, cannot draw. A painter may add a relief finer than
 // the model's triangles (FloorSurface `height`), whose slopes tilt the shading normal (`reliefNormal`),
 // and the share of the ambient its hollows let in (`ao`), times the baked shade where there is one.
 // A canopy of small leaves (`canopy`: the height of a plane through its top and a leaf's width, at
@@ -120,41 +118,22 @@ const CANOPY_PIXELS = [ 2, 8 ] as const;
 export const WARP_PHASE = [ 37.1, 53.7 ] as const;
 // a colony's height's own number (`tall`): the fraction of its random number times this
 export const TALL_PHASE = 91.3;
-// The massive Porites' lumps (`poritesPaint`): the relief is a billowed noise, the sum of | n | over
-// three octaves of a 3D gradient noise n (MaterialX's Perlin noise; `octaves`: each one's cells a
-// metre over `size`, and its weight). The zero set of each octave is a web of meandering lines over
-// the surface, so each makes rounded lumps run together into ridges between narrow furrows, and the
-// three together lumps of many sizes, broad hummocks under them and small knobs on them, as on a
-// massive Porites; their valleys fill one another's, so no web of grooves shows whole. The lumps keep
-// their size in metres on any colony, as a large colony's are about a small one's. `soft`: each
-// furrow's floor is rounded over | n | < soft; `height`: the relief's height (m) per unit of the sum.
-// `cavity`: the sum over which a point is open (from none at the first to all at the second; the
-// third, the open share's mean): the valleys are darker and let in less of the ambient. Each octave
-// fades out where its cells are under a few pixels (`fade`: a cell's footprint on the screen, in
-// cells per pixel, at full and at none), toward its mean over the surface (`mean`, of the rounded
-// | n |; it and the open share's mean measured over a million points of an improved Perlin noise), so
-// the relief does not shimmer when a colony is small on screen. The colour's patches and grain are
-// the same noise at `patches` and `grain` times the lumps' frequency.
-const LUMPS = { size: 7, octaves: [ [ 0.5, 0.8 ], [ 1, 1 ], [ 2.6, 0.35 ] ], soft: 0.06, height: 0.04, cavity: [ 0.25, 0.55, 0.64 ], fade: [ 0.1, 0.3 ], mean: 0.228, patches: 0.12, grain: 5 } as const;
-// the band round a massive coral's foot where its tissue has died back (m over the floor: all of it
-// below the first, none above the second), as a colony's lower margin does where the sand scours it
-const PORITES_FOOT = [ 0.02, 0.1 ] as const;
-// The giant clam's mantle (`giantClamPaint`): its spots' cells a metre (at scale 1), the noise's level
-// over which a cell is a spot (none at the first, all at the second), and the spots' share at the
-// noise's mean, toward which they fade where a cell is under a few pixels (`fade`: cells per pixel,
-// at full and at none); the band of the second colour along its rim (from none at the first share of
-// the way out to all at the second); the incurrent slit along the midline of one half (its half-width,
-// m, and the shares of the half-length it runs between), dark, faded out where a pixel is wider than
-// it. The shell's growth bands (`growth`: over its height) and its coralline crusts' patches
-// (`crust`: cells a metre, and the level as for the spots, and their share at the mean) fade to their
-// means the same way. Both means measured over a million points of the noise.
-const CLAM_PAINT = {
-	spots: 70, level: [ 0.62, 0.72 ], mean: 0.239, fade: [ 0.25, 0.6 ], band: [ 0.8, 0.95 ], slit: 0.0035, slitAlong: [ 0.12, 0.7 ],
-	growth: 40, crust: 30, crustLevel: [ 0.45, 0.7 ], crustMean: 0.381,
-} as const;
+// A table's top (`tablePaint`): the range of a colony's own shade; the top's patches (`patches` a
+// metre) and the range of their shade; the growth bands round the plate (`bands` a metre of its
+// diameter) and the range of theirs; the growing rim, paler from the first share of the way out to
+// the second and how far toward the rim's colour, on the arcs where a noise round the plate (`arcs`
+// cells across it) passes `arc`; the shade of a plate on the lowest tier against one on the highest;
+// the underside's and the stalk's shade. The patches and the bands fade to their means where one is
+// under a pixel.
+const TABLE_PAINT = { tone: [ 0.68, 1.2 ], patches: 2.5, mottle: [ 0.72, 1.18 ], bands: 9, band: [ 0.9, 1.06 ], rim: [ TABLE_RIM, 0.985 ], pale: 0.6, arcs: 1.8, arc: [ 0.35, 0.65 ], low: 0.6, under: 0.5, stalk: 0.6 } as const;
+// A thicket (`thicketPaint`). The tips too small to draw: two lattices of `tips` cells a metre over
+// the canopy, a tip in each cell, its radius a share of the cell within `dot`, and the tips' mean
+// share of the canopy, to which they fade where a cell is under a pixel; the canopy's shade in its
+// hollows and at its edge and on its top, how far a tip on it goes toward the tip's colour, and the
+// share of the ambient the canopy lets in likewise. A branch: its shade at its foot, from where
+// along it its tip is paler and how far toward the tip's colour.
+const THICKET_PAINT = { tips: [ 13, 19 ], dot: [ 0.2, 0.32 ], mean: 0.24, shade: [ 0.3, 0.7 ], pale: 0.42, open: [ 0.5, 0.9 ], foot: 0.55, tipFrom: 0.35, tipPale: 0.8 } as const;
 
-// the brush's means over a cell (`coralPaint`): the share of a tip's pale, and the shade
-const BRUSH_MEAN = [ 0.063, 0.882 ] as const;
 const c = ( hex: number ): V3 => color( hex ) as unknown as V3;
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
@@ -193,7 +172,7 @@ const reliefNormal = ( height: F ): V3 => {
 };
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; reach?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -284,8 +263,6 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			keep.mulAssign( select( attribute( 'aLod', 'float' ).greaterThan( 0.5 ), far, float( 1 ).sub( far ) ) );
 
 		}
-		// the small life (`reach`, m): drawn only within its reach of the camera
-		if ( o.reach ) keep.mulAssign( step( distance( cameraPosition, place.xyz ), float( o.reach ) ) );
 		const now = vec3( 0 ).toVar(), before = vec3( 0 ).toVar();
 		If( keep.greaterThan( 0.5 ), () => {
 
@@ -329,226 +306,81 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 
 // ------------------------------------------------------------------ painters
 
-/** A seagrass: the morph's green, paler at the sheath, browner toward the old leaves' tips, where
- * epiphytes settle. */
+/** The tape seagrass: the morph's green, paler at the sheath, browner toward the old leaves' tips,
+ * where epiphytes settle. */
 export const seagrassPaint = ( rough: number ): FloorPainter => ( aData, _part, _p, main, tip, seed ) => {
 
 	const t = aData.w, leaf = aData.z;
 	const old = smoothstep( 0.35, 0.9, fract( leaf.add( seed ) ) );
 	let col: V3 = mix( main, main.mul( 1.15 ), leaf );
 	col = mix( col, tip, smoothstep( 0.55, 1, t ).mul( old ) );
-	col = mix( c( 0xa4a277 ), col, smoothstep( 0.0, 0.08, t ) );
+	col = mix( c( 0x8a8c5e ), col, smoothstep( 0.0, 0.08, t ) );
 	return { color: col, rough: float( rough ) };
 
 };
 
-/** A stony coral: the morph's colour over fine corallites, paler toward the rims or tips, each
- * branch a little lighter or darker than the next; a plate's top a brush of branchlets (`brush`: their
- * count per metre). */
-export const coralPaint = ( rough: number, cells: number, tipFrom: number, brush = 0 ): FloorPainter => ( aData, part, p, main, tip ) => {
+/** A table Acropora: a dark solid plate, each colony its own shade of the morph's colour, in faint
+ * patches and growth bands (TABLE_PAINT), paler only along its thin growing rim, and there only on
+ * the arcs that grow; a plate on a lower tier darker, under the plates over it (`most`: the highest
+ * tier's lift, m: FloorLife.ts `tiers`); its underside and its stalk in its own shade. */
+export const tablePaint = ( rough: number, most: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
 
-	const q = vec2( p.x.add( p.y.mul( 0.7 ) ), p.z.sub( p.y.mul( 0.5 ) ) ).mul( cells );
-	// the corallites fade to their mean where a cell is smaller than about a pixel, so that a colony
-	// seen from far does not shimmer with noise the screen cannot hold
-	const fine = smoothstep( 1.2, 0.4, length( fwidth( q ) ) );
-	const cell = mix( float( 0.5 ), vnoise( q ), fine ), pit = mix( float( 0.15 ), smoothstep( 0.55, 0.8, vnoise( q.mul( 2.3 ).add( 7.1 ) ) ), fine );
-	let col: V3 = main.mul( cell.mul( 0.45 ).add( 0.75 ) ).mul( float( 1 ).sub( pit.mul( 0.3 ) ) );
-	// a branch's shade by its own random number (aData.z), as neighbouring branches of one colony
-	// differ a little in their growth and their cover
-	col = select( isPart( part, FLOOR_PART.BRANCH ), col.mul( aData.z.mul( 0.24 ).add( 0.88 ) ), col );
-	col = mix( col, tip, smoothstep( tipFrom, 1, aData.w ) );
-	if ( brush ) {
-
-		// a table's top is a brush of short upright branchlets: in each cell of a grid one, at a
-		// jittered place, its tip paler, the gaps between them in their shade; faded to their mean
-		// where a cell is under a pixel, as the corallites are
-		const b = p.xz.mul( brush ), i = floor( b );
-		const at = vec2( hash21( i ), hash21( i.add( 17.3 ) ) ).mul( 0.4 ).add( 0.3 );
-		const d = length( fract( b ).sub( at ) );
-		const near = smoothstep( 1.2, 0.4, length( fwidth( b ) ) );
-		const pale = mix( float( BRUSH_MEAN[ 0 ] ), smoothstep( 0.18, 0.1, d ), near );
-		const shade = mix( float( BRUSH_MEAN[ 1 ] ), mix( float( 1 ), float( 0.82 ), smoothstep( 0.15, 0.5, d ) ), near );
-		const top = isPart( part, FLOOR_PART.PLATE ).and( aData.z.greaterThan( 0.5 ) );
-		col = select( top, mix( col, tip, pale.mul( 0.3 ) ).mul( shade ), col );
-
-	}
-	// a plate's underside lies in its own shade and grows less
-	col = select( isPart( part, FLOOR_PART.PLATE ).and( aData.z.lessThan( 0.5 ) ), col.mul( 0.72 ), col );
-	col = select( isPart( part, FLOOR_PART.STALK ), main.mul( 0.8 ), col );
+	const T = TABLE_PAINT, w = aData.w, flat = vec2( p.x, p.z );
+	const q = flat.mul( scale.mul( T.patches ) ).add( vec2( seed.mul( 31.7 ), seed.mul( 17.3 ) ) );
+	const patches = mix( float( 0.5 ), vnoise( q ), smoothstep( 1.2, 0.4, length( fwidth( q ) ) ) );
+	const g = w.mul( scale.mul( T.bands ) ).add( seed.mul( 3.7 ) );
+	const bands = mix( float( 0.5 ), smoothstep( 0.2, 0.8, abs( fract( g ).sub( 0.5 ) ).mul( 2 ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
+	const tone = mix( float( T.tone[ 0 ] ), float( T.tone[ 1 ] ), fract( seed.mul( 57.3 ) ) );
+	let col: V3 = main.mul( tone ).mul( mix( float( T.mottle[ 0 ] ), float( T.mottle[ 1 ] ), patches ) ).mul( mix( float( T.band[ 0 ] ), float( T.band[ 1 ] ), bands ) );
+	// the rim's growing arcs: a noise round the plate, read along its direction from the stalk
+	const round = flat.div( max( length( flat ), 1e-4 ) ).mul( T.arcs ).add( vec2( seed.mul( 9.1 ), seed.mul( 5.3 ) ) );
+	const growing = smoothstep( T.arc[ 0 ], T.arc[ 1 ], vnoise( round ) );
+	col = mix( col, tip, smoothstep( T.rim[ 0 ], T.rim[ 1 ], w ).mul( growing ).mul( T.pale ) );
+	const tier = min( attribute( 'iVary', 'vec4' ).z.mul( scale ).div( most ), 1 );
+	col = col.mul( mix( float( T.low ), float( 1 ), tier ) );
+	col = select( isPart( part, FLOOR_PART.PLATE ).and( aData.z.lessThan( 0.5 ) ), main.mul( T.under ), col );
+	col = select( isPart( part, FLOOR_PART.STALK ), main.mul( T.stalk ), col );
 	return { color: col, rough: float( rough ) };
 
 };
 
-/** A massive Porites: its morph's colour in broad patches over a fine grain, under a relief of lumps
- * run together into ridges between narrow furrows (LUMPS), the valleys darker and shut from the
- * ambient, the dome's top a little paler; round its foot a band where the tissue has died back, grown
- * over with a dead colony's turf (`base`: its colour, the palette's dead morph; PORITES_FOOT). */
-export const poritesPaint = ( rough: number, base: number ): FloorPainter => ( aData, _part, p, main, tip, seed, scale ) => {
+/** A branching Acropora's thicket: its canopy the shade between the branches, darker in its hollows
+ * and toward its edge, stippled with the tips of the branches too small to draw (THICKET_PAINT); a
+ * branch the morph's colour, darker at its foot in the canopy, paler at its tip, each a little
+ * lighter or darker than the next. */
+export const thicketPaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
 
-	const L = LUMPS;
-	// the lumps' cells, at their size in metres, shifted by the colony's random number so that no
-	// two colonies share their pattern
-	const cellsAt = ( at: V3 ) => at.mul( scale.mul( L.size ) ).add( vec3( seed.mul( 61.7 ), seed.mul( 37.3 ), seed.mul( 83.9 ) ) );
-	const q = cellsAt( p ).toVar();
-	const cells = length( fwidth( q ) ).toVar();
-	const shown = ( k: number ) => smoothstep( L.fade[ 1 ], L.fade[ 0 ], cells.mul( k ) );
-	// the relief and the colour's grain (zero on the mean), each octave evaluated only where it shows:
-	// a far colony's few pixels take its mean without the noise
-	const detail = Fn( () => {
+	const T = THICKET_PAINT, w = aData.w, m = vec2( p.x, p.z ).mul( scale );
+	// a tip in each cell of a lattice, of its own size, at a jittered place
+	const dots = ( b: V2 ): F => {
 
-		const relief = float( 0 ).toVar(), grain = float( 0 ).toVar();
-		L.octaves.forEach( ( [ f, w ], i ) => {
-
-			const s = shown( f ).toVar();
-			relief.addAssign( L.mean * w );
-			If( s.greaterThan( 0 ), () => {
-
-				const n = mx_noise_float( q.mul( f ).add( i * 7.3 ) );
-				relief.addAssign( sqrt( n.mul( n ).add( L.soft * L.soft ) ).sub( L.mean ).mul( s.mul( w ) ) );
-
-			} );
-
-		} );
-		const s = shown( L.grain ).toVar();
-		If( s.greaterThan( 0 ), () => {
-
-			grain.assign( mx_noise_float( q.mul( L.grain ).add( 11.9 ) ).mul( s ) );
-
-		} );
-		return vec2( relief, grain );
-
-	} )().toVar();
-	const relief = detail.x;
-	const open = mix( float( L.cavity[ 2 ] ), smoothstep( L.cavity[ 0 ], L.cavity[ 1 ], relief ), shown( 1 ) );
-	// the colour's broad patches (a colony's tissue is not one shade), from the vertices: they are
-	// far broader than the triangles
-	const patches = varying( mx_noise_float( cellsAt( positionGeometry ).mul( L.patches ).add( 3.1 ) ) );
-	const grain = detail.y;
-	let col: V3 = main.mul( patches.mul( 0.25 ).add( 1 ) ).mul( grain.mul( 0.2 ).add( 1 ) );
-	col = mix( col, tip, smoothstep( 0.8, 1, aData.w ).mul( 0.3 ) ).mul( open.mul( 0.15 ).add( 0.85 ) );
-	col = mix( col, c( base ), smoothstep( PORITES_FOOT[ 1 ], PORITES_FOOT[ 0 ], p.y.mul( scale ) ).mul( 0.85 ) );
-	return { color: col, rough: float( rough ), height: relief.mul( L.height ), ao: open.mul( 0.3 ).add( 0.7 ) };
-
-};
-
-// A microatoll's top (`microatollPaint`): dead from its centre out to `dead` of the way to the rim (all
-// of it within the first, none past the second), grown over with the dead colony's turf, in faint
-// concentric bands (`rings` across the radius, their shade between `shade`) where the rim died back
-// at the low water year by year, faded to their mean where a band is under a pixel.
-const MICROATOLL_TOP = { dead: [ 0.84, 0.97 ], rings: 9, shade: [ 0.8, 1.08 ] } as const;
-
-/** A microatoll (FloorGeometry.ts `microatollGeometry`): its living rim and sides a massive Porites's
- * (`poritesPaint`), its flat top dead and grown over with turf (`dead`: its colour) in concentric
- * bands (MICROATOLL_TOP). */
-export const microatollPaint = ( rough: number, dead: number ): FloorPainter => {
-
-	const living = poritesPaint( rough, dead );
-	return ( aData, part, p, main, tip, seed, scale, resolved ) => {
-
-		const S = living( aData, part, p, main, tip, seed, scale, resolved ), T = MICROATOLL_TOP;
-		const share = select( isPart( part, FLOOR_PART.PLATE ), smoothstep( T.dead[ 1 ], T.dead[ 0 ], aData.w ), float( 0 ) );
-		const g = aData.w.mul( T.rings ).add( seed.mul( 3.7 ) );
-		const band = mix( float( 0.5 ), smoothstep( 0.2, 0.8, abs( fract( g ).sub( 0.5 ) ).mul( 2 ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
-		const turf = c( dead ).mul( mix( float( T.shade[ 0 ] ), float( T.shade[ 1 ] ), band ) );
-		return { color: mix( S.color, turf, share ), rough: S.rough, height: S.height!.mul( float( 1 ).sub( share.mul( 0.6 ) ) ), ao: S.ao };
+		const i = floor( b ), at = vec2( hash21( i ), hash21( i.add( 17.3 ) ) ).mul( 0.5 ).add( 0.25 );
+		const r = hash21( i.add( 31.1 ) ).mul( T.dot[ 1 ] - T.dot[ 0 ] ).add( T.dot[ 0 ] );
+		return float( 1 ).sub( smoothstep( r.mul( 0.6 ), r, length( fract( b ).sub( at ) ) ) );
 
 	};
+	// two lattices, one turned against the other, so that neither's rows show
+	const a = m.mul( T.tips[ 0 ] ).add( vec2( seed.mul( 41.3 ), seed.mul( 23.9 ) ) );
+	const b = vec2( m.x.mul( 0.8 ).sub( m.y.mul( 0.6 ) ), m.x.mul( 0.6 ).add( m.y.mul( 0.8 ) ) ).mul( T.tips[ 1 ] ).add( vec2( seed.mul( 13.7 ), seed.mul( 67.1 ) ) );
+	// (faded to the tips' mean share where a cell is under a pixel)
+	const tips = mix( float( T.mean ), max( dots( a ), dots( b ) ), smoothstep( 1.2, 0.4, length( fwidth( b ) ) ) );
+	const canopy = mix( main.mul( mix( float( T.shade[ 0 ] ), float( T.shade[ 1 ] ), w ) ), mix( main, tip, T.pale ), tips );
+	const branch = mix( main.mul( mix( float( T.foot ), float( 1 ), smoothstep( 0, 0.4, w ) ) ), tip, smoothstep( T.tipFrom, 1, w ).mul( T.tipPale ) ).mul( aData.z.mul( 0.3 ).add( 0.85 ) );
+	const isBranch = isPart( part, FLOOR_PART.BRANCH );
+	return { color: select( isBranch, branch, canopy ), rough: float( rough ), ao: select( isBranch, float( 1 ), mix( float( T.open[ 0 ] ), float( T.open[ 1 ] ), w ) ) };
 
 };
 
-/** Dendronephthya: the pale stalk with its red spicules showing through, tinged with the polyps'
- * colour toward the crown; the polyps' bundles in the morph's colour, each a little lighter or darker
- * (aData.z). */
-export const softCoralPaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip ) => {
-
-	const spicules = smoothstep( 0.6, 0.85, vnoise( vec2( p.x.add( p.z ).mul( 140 ), p.y.mul( 90 ) ) ) );
-	const stalk = mix( main, tip, spicules.mul( 0.45 ).add( aData.w.mul( 0.2 ) ) );
-	const col = select( isPart( part, FLOOR_PART.POLYP ), tip.mul( aData.z.mul( 0.35 ).add( 0.8 ) ), stalk );
-	return { color: col, rough: float( rough ) };
-
-};
-
-/** A gorgonian: the morph's colour, each branch a little lighter or darker (aData.z), its tips
- * paler. */
-export const seaFanPaint = ( rough: number ): FloorPainter => ( aData, _part, _p, main, tip ) => ( { color: mix( main, tip, aData.w ).mul( aData.z.mul( 0.25 ).add( 0.875 ) ), rough: float( rough ) } );
-
-/** Diadema: black, the spines faintly banded, an orange ring round the top of the test. */
-export const urchinPaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip ) => {
-
-	const band = smoothstep( 0.4, 0.6, sin( aData.w.mul( 26 ) ) ).mul( 0.25 );
-	const spine = main.mul( float( 1 ).add( band ) );
-	const ring = smoothstep( 0.006, 0.003, abs( length( p.xz ).sub( 0.009 ) ) ).mul( step( 0.045, p.y ) );
-	const test = mix( main, tip, ring );
-	return { color: select( isPart( part, FLOOR_PART.SPINE ), spine, test ), rough: float( rough ) };
-
-};
-
-/** A rock block of an outcrop: turf and silt over its top, the crusts of coralline algae over its
- * sides, patches of encrusting sponge low on the sides, a fine grain over all. `sponges`: their
- * colours, one picked per patch. */
-export const rockPaint = ( rough: number, sponges: readonly number[] ): FloorPainter => ( aData, _part, p, main, tip, seed ) => {
-
-	const q = vec2( p.x.add( p.y.mul( 0.6 ) ), p.z.sub( p.y.mul( 0.4 ) ) );
-	const crust = smoothstep( 0.42, 0.7, vnoise( q.mul( 6 ) ) ).mul( float( 1 ).sub( aData.w.mul( 0.7 ) ) );
-	const grain = vnoise( q.mul( 38 ).add( 3.3 ) );
-	let col: V3 = mix( main, tip, crust ).mul( grain.mul( 0.3 ).add( 0.85 ) );
-	col = mix( col, c( 0x8a8270 ), smoothstep( 0.7, 1, aData.w ).mul( 0.3 ) );
-	// sponges keep to the sides and the shade under the top, where the turf does not smother them
-	// (a sponge spreads as an irregular lobed sheet a hand or two across: a second octave frays it)
-	const patch = q.mul( 4.5 ).add( seed.mul( 17 ) );
-	const lobes = vnoise( patch ).mul( 0.65 ).add( vnoise( patch.mul( 3.1 ).add( 7.7 ) ).mul( 0.35 ) );
-	const sponge = smoothstep( 0.64, 0.68, lobes ).mul( float( 1 ).sub( smoothstep( 0.2, 0.45, aData.w ) ) );
-	const which = floor( hash21( floor( patch.mul( 0.5 ) ) ).mul( sponges.length ) );
-	col = mix( col, pick( sponges, which ).mul( grain.mul( 0.2 ).add( 0.9 ) ), sponge );
-	return { color: col, rough: float( rough ) };
-
-};
-
-/** Sargassum: the morph's golden brown, its young upper laterals paler, the axes darker, each leaf
- * its own shade, faded to about its mean (the leaf's random number at its mean of 1/2) where the
- * leaves are not resolved (`canopy`). */
+/** Sargassum: the morph's golden brown, its young upper laterals paler, the axes darker, the air
+ * bladders paler, each leaf its own shade, faded to about its mean (the leaf's random number at its
+ * mean of 1/2) where the leaves are not resolved (`canopy`). */
 export const sargassumPaint = ( rough: number ): FloorPainter => ( aData, part, _p, main, tip, _seed, _scale, resolved ) => {
 
 	const own = resolved ? mix( float( 0.5 ), aData.z, resolved ) : aData.z;
 	let col: V3 = mix( main, tip, aData.w.mul( 0.7 ).add( own.mul( 0.3 ) ) );
 	col = col.mul( own.mul( 0.25 ).add( 0.88 ) );
 	col = select( isPart( part, FLOOR_PART.STIPE ), main.mul( 0.7 ), col );
+	col = select( isPart( part, FLOOR_PART.BLADDER ), tip.mul( 1.1 ), col );
 	return { color: col, rough: float( rough ) };
-
-};
-
-/** A sea cucumber: black, speckled with its papillae, browner on its sole. */
-export const seaCucumberPaint = ( rough: number ): FloorPainter => ( _aData, _part, p, main, tip ) => {
-
-	const papillae = smoothstep( 0.62, 0.8, vnoise( vec2( p.x.mul( 120 ), p.z.add( p.y ).mul( 120 ) ) ) );
-	let col: V3 = main.mul( papillae.mul( 0.6 ).add( 1 ) );
-	col = mix( col, tip, smoothstep( 0.03, 0.012, p.y ) );
-	return { color: col, rough: float( rough ) };
-
-};
-
-/** A small giant clam: the mantle the morph's colour, spotted with its second colour and banded with
- * it along the rim, the incurrent slit a dark line along the midline of one half, the siphon paler
- * round its dark opening; the shell an encrusted grey-cream, banded by its growth (`shell`: its
- * colours, one picked per clam, its coralline crusts' and its roughness). */
-export const giantClamPaint = ( rough: number, shell: { colours: readonly number[]; crust: number; rough: number } ): FloorPainter => ( aData, part, p, main, tip, seed ) => {
-
-	const C = CLAM_PAINT;
-	const q = vec2( p.x, p.z ).mul( C.spots ).add( seed.mul( 53.1 ) ).toVar();
-	const spots = mix( float( C.mean ), smoothstep( C.level[ 0 ], C.level[ 1 ], vnoise( q ) ), smoothstep( C.fade[ 1 ], C.fade[ 0 ], length( fwidth( q ) ) ) );
-	let mantle: V3 = mix( main, tip, max( spots.mul( 0.85 ), smoothstep( C.band[ 0 ], C.band[ 1 ], aData.w ) ) );
-	const along = p.x.negate().div( CLAM.length / 2 );
-	const slit = smoothstep( C.slit, C.slit * 0.4, abs( p.z ) ).mul( step( C.slitAlong[ 0 ], along ) ).mul( step( along, C.slitAlong[ 1 ] ) );
-	mantle = mix( mantle, main.mul( 0.25 ), slit.mul( smoothstep( 1, 0.4, fwidth( p.z ).div( C.slit ) ) ) );
-	const siphon = mix( mix( main, c( 0xb4ac94 ), 0.45 ), c( 0x161410 ), smoothstep( 0.85, 0.95, aData.w ) );
-	// the shell
-	const g = aData.w.mul( C.growth );
-	const growth = mix( float( 0.5 ), smoothstep( 0.3, 0.7, fract( g ) ), smoothstep( 0.6, 0.3, fwidth( g ) ) );
-	const r = vec2( p.x.add( p.y ), p.z.sub( p.y ) ).mul( C.crust ).add( seed.mul( 17.3 ) ).toVar();
-	const crust = mix( float( C.crustMean ), smoothstep( C.crustLevel[ 0 ], C.crustLevel[ 1 ], vnoise( r ) ), smoothstep( C.fade[ 1 ], C.fade[ 0 ], length( fwidth( r ) ) ) );
-	const which = floor( seed.mul( shell.colours.length ) );
-	const shellColour = mix( pick( shell.colours, which ), c( shell.crust ), crust.mul( 0.7 ) ).mul( growth.mul( 0.15 ).add( 0.85 ) );
-	const isShell = isPart( part, FLOOR_PART.SHELL );
-	return { color: select( isShell, shellColour, select( isPart( part, FLOOR_PART.SIPHON ), siphon, mantle ) ), rough: select( isShell, float( shell.rough ), float( rough ) ) };
 
 };

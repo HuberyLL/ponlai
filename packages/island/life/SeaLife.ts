@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type Shared, type WaveMaps, type SwimmerCapsule, SWIMMER_SHADOWS, TEMPORAL, runSteps, setSwimmerShadows } from '../../render/index.ts';
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
-import type { SeaEcology } from './SeaEcology.ts';
+import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
@@ -18,19 +18,19 @@ import * as SP from './SeaSpecies.ts';
 //     flashing in waves as the fish roll
 //   - grey mullet in loose shoals over the shallow sand
 //   - a hunting group of amberjack, faster, wider-ranging, past the shelf's edge
-//   - one or two green turtles in the seagrass (the moat's pools, a bay's sheltered shallows),
+//   - one or two green turtles in the seagrass (the sheltered shallows' meadows),
 //     swimming on a little and stopping to crop the grass, rising to breathe every few minutes
 //   - red stingrays gliding over the bare sand a hand's breadth up
 //   - ocellated eagle rays, alone or two together, flapping and gliding low over the sand of the
 //     channels, the grooves and the sand flats
-//   - blacktip reef sharks, each patrolling alone over the reef flat (the moat to the crest) and the
-//     sandy shallows, its dorsal fin out of the water where it is shallowest
+//   - blacktip reef sharks, each patrolling alone over the reef flat and the sandy shallows, its
+//     dorsal fin out of the water where it is shallowest
 //   - a pod of bottlenose dolphins round the island offshore, surfacing to breathe in pairs
 //   - one whale shark on a wide loop past the shelf, near the surface
 //   - moon jellies drifting in loose swarms in the upper water, their bells pulsing
-//   - round the reefs (the reef stones and the patch reefs' heads): clouds of pearl-spot chromis
-//     hovering over them, schools of sergeants higher in the water, pairs of oriental butterflyfish
-//     close along their feet, knobsnout parrotfish grazing in small groups
+//   - round the reefs (the stones that hold life and the reef bodies' tops): clouds of pearl-spot
+//     chromis hovering over them, schools of sergeants higher in the water, pairs of oriental
+//     butterflyfish close along their feet, knobsnout parrotfish grazing in small groups
 //   - mottled spinefoot grazing the meadows in schools of tens
 //   - schools of hundreds of jack mackerel cruising the reef's edge in mid-water
 //   - schools of double-lined fusiliers picking plankton in mid-water off the reefs' edges
@@ -38,11 +38,12 @@ import * as SP from './SeaSpecies.ts';
 //     stopping head down to probe the sand
 //
 // Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its
-// habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart; its numbers scale
-// with the coast's length, the meadows' or the shelf's area. A group swims a closed route through
-// its habitat round its home (SwimPath.ts `around`); the offshore kinds, a ring round the island
-// past its outline (`ring`). All of it is a function of the land and fixed seeds; each kind's
-// seeds are salted by a hash of its name, so adding or removing a kind leaves the others' places.
+// habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart; its
+// numbers scale with the coast's length, the meadows' or the shelf's area. A group swims a closed
+// route through its habitat round its home (SwimPath.ts `around`); the offshore kinds, a ring
+// round the island past its outline (`ring`). All of it is a function of the land and fixed seeds;
+// each kind's seeds are salted by a hash of its name, so adding or removing a kind leaves the
+// others' places.
 //
 // How they move: as a function of the scene clock, with nothing integrated. A group's place on its
 // route is its speed times the time (a forager's, the same distance in stops and goes); each member
@@ -85,10 +86,9 @@ interface Member {
 	period: number; offset: number;
 }
 
-// a group's home: a point, and the stone when it is a reef
-// a reef kind's home: a reef stone, a patch reef's head (SeaHabitat.ts `reefs`, `heads`) or an
-// open floor's outcrop (SeaEcology.ts `outcrops`), its top
-// and its half size (m)
+// a group's home: a point; a reef kind's is a stone that holds life or a point on a reef body's top
+// (SeaHabitat.ts `reefs`, `heads`), with its top and its half size (m); a kind that keeps beside
+// the reef takes a point on the sand at a body's foot instead (`feet`, of no size)
 interface Home { x: number; z: number; reef?: { top: number; size: number } }
 
 // a school's half-extent along its route and across it (m), its members' places and wander; a
@@ -100,7 +100,7 @@ interface Kind {
 	motion: Motion; anatomy?: Anatomy; paint: Painter; geometry: () => THREE.BufferGeometry;
 	// the most instances, and how many groups of how many members the habitat holds
 	capacity: number;
-	groups: ( H: SeaEcology ) => number;
+	groups: ( H: SeaHabitat ) => number;
 	members: Range;
 	// the instance's scale (the total length; a ray's disc width; a turtle's length over its
 	// carapace's share), the cruising speed (m/s), the stroke's frequency (Hz) and amplitude, the
@@ -123,14 +123,12 @@ interface Kind {
 	// (`disperse`); none: the same by night as by day
 	night?: 'shelter' | 'rest' | 'disperse';
 	// the route: the homes' cell (m) and spacing, and the habitats of the homes and the route
-	// (a reef kind's homes are the reef stones, `reef`, in a hash's order, kept `apart`)
-	home?: { cell: number; apart: number; fits: ( H: SeaEcology ) => Fits } | { reef: true; apart: number };
-	// a reef kind's groups on the open floor's outcrops (SeaEcology.ts `outcrops`), besides those
-	// on the shelf's reefs: one per `per` outcrops, at most `most`
-	offshore?: { per: number; most: number };
-	route: ( H: SeaEcology, home: Home, rng: Rng ) => SwimPath | null;
+	// (a reef kind's homes are the stones that hold life and the points on the reef bodies' tops,
+	// or with `foot` at their feet, `reef`, in a hash's order, kept `apart`)
+	home?: { cell: number; apart: number; fits: ( H: SeaHabitat ) => Fits } | { reef: true; apart: number; foot?: boolean };
+	route: ( H: SeaHabitat, home: Home, rng: Rng ) => SwimPath | null;
 	// the final height (m) at a point of the member's course, from the route's
-	height?: ( y: number, t: number, m: Member, x: number, z: number, H: SeaEcology ) => number;
+	height?: ( y: number, t: number, m: Member, x: number, z: number, H: SeaHabitat ) => number;
 	// the stroke's amplitude at a time (an eagle ray's glides)
 	ampAt?: ( t: number, m: Member ) => number;
 	// the shadow it casts on the floor (render/lighting/SwimmerShadows.ts): a capsule along the
@@ -150,11 +148,10 @@ const nameSalt = ( name: string ) => {
 
 };
 const clamp = ( x: number, a: number, b: number ) => Math.min( b, Math.max( a, x ) );
-// a reef kind's groups: one per `per` reef stones, at least one where there is a reef, at most `most`
-// a reef kind's groups: one per `per` reefs (the stones and the patch reefs' heads), at least one
-// where there is a reef, at most `most`
-const reefCount = ( H: SeaEcology ) => H.reefs.length + H.heads.length;
-const reefGroups = ( H: SeaEcology, per: number, most: number ) => reefCount( H ) ? clamp( Math.round( reefCount( H ) / per ), 1, most ) : 0;
+// a reef kind's groups: one per `per` reefs (the stones that hold life and the homes on the reef
+// bodies' tops), at least one where there is a reef, at most `most`
+const reefCount = ( H: SeaHabitat ) => H.reefs.length + H.heads.length;
+const reefGroups = ( H: SeaHabitat, per: number, most: number ) => reefCount( H ) ? clamp( Math.round( reefCount( H ) / per ), 1, most ) : 0;
 const smooth = ( a: number, b: number, x: number ) => {
 
 	const t = clamp( ( x - a ) / ( b - a ), 0, 1 );
@@ -189,19 +186,18 @@ interface Route { path: SwimPath; rng: Rng; home?: Home }
 
 // the homes of a kind: cells whose point lies in its habitat, kept `apart`, each with its own
 // stream; the route from each until `count` are made (a step a route, for the growth)
-function* homeRoutes( H: SeaEcology, K: Kind, salt: number, count: number, offshore = false ): Generator<void, Route[]> {
+function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
 
 	const out: Route[] = [];
 	if ( count <= 0 || ! K.home ) return out;
 	const cands: ( Home & { seed: number } )[] = 'reef' in K.home
-		? ( offshore
-			// an outcrop's blocks and colonies stand some 0.6 to 1 m over its floor
-			? H.outcrops.map( ( o ) => ( { x: o.x, z: o.z, reef: { top: o.floor + 0.3 + 0.2 * o.size, size: o.size / 2 } } ) )
-			: [
-				...H.reefs.map( ( r ) => ( { x: r.x, z: r.z, reef: { top: r.y + r.sy, size: r.s } } ) ),
-				// a patch reef's colonies stand some half a metre over its floor
-				...H.heads.map( ( h ) => ( { x: h.x, z: h.z, reef: { top: h.floor + 0.5, size: 1.2 } } ) ),
-			] ).map( ( c ) => ( { ...c, seed: Math.floor( hash3i( Math.round( c.x * 16 ), Math.round( c.z * 16 ), salt ) * 4294967296 ) } ) ).sort( ( a, b ) => a.seed - b.seed )
+		? [
+			...H.reefs.map( ( r ) => ( { x: r.x, z: r.z, reef: { top: r.y + r.sy, size: r.s } } ) ),
+			// a top's corals stand some 0.4 m over it; a foot's home lies on the sand
+			...( K.home.foot
+				? H.feet.map( ( f ) => ( { x: f.x, z: f.z, reef: { top: H.bed( f.x, f.z ) + 0.4, size: 0 } } ) )
+				: H.heads.map( ( h ) => ( { x: h.x, z: h.z, reef: { top: h.top + 0.4, size: 1.2 } } ) ) ),
+		].map( ( c ) => ( { ...c, seed: Math.floor( hash3i( Math.round( c.x * 16 ), Math.round( c.z * 16 ), salt ) * 4294967296 ) } ) ).sort( ( a, b ) => a.seed - b.seed )
 		: H.candidates( K.home.cell, salt, K.home.fits( H ) );
 	const taken: { x: number; z: number }[] = [];
 	for ( const c of cands ) {
@@ -227,23 +223,23 @@ function kinds(): Kind[] {
 	// the distance from the coast between `near` and `far` (m), the floor deeper than `deeper`; the
 	// shore's field reads LAND_REACH (24 m) or more past its bounds, so `far` under it keeps a kind
 	// over the shelf round the island
-	const band = ( H: SeaEcology, near: number, far: number, deeper = 0 ): Fits => ( x, z ) => {
+	const band = ( H: SeaHabitat, near: number, far: number, deeper = 0 ): Fits => ( x, z ) => {
 
 		const d = H.coast( x, z );
 		return d >= near && d <= far && H.floor( x, z ) <= deeper;
 
 	};
 	// at least `near` from the coast, the floor between `shallow` and `deep` (m, negative)
-	const shallows = ( H: SeaEcology, near: number, shallow: number, deep: number ): Fits => ( x, z ) => {
+	const shallows = ( H: SeaHabitat, near: number, shallow: number, deep: number ): Fits => ( x, z ) => {
 
 		const f = H.floor( x, z );
 		return f <= shallow && f >= deep && H.coast( x, z ) >= near;
 
 	};
-	// the same over bare sand: no seagrass, the hard ground's share under `hard` (the channels, the
-	// grooves, the moat's sand pools, a beach's sand shallows; SeaHabitat.ts `reefCover`)
-	const sand = ( H: SeaEcology, near: number, shallow: number, deep: number, hard = 0.15 ): Fits => ( x, z ) =>
-		shallows( H, near, shallow, deep )( x, z ) && H.grass( x, z ) < 0.1 && H.reefCover( x, z ).hard < hard;
+	// the same over bare sand: no seagrass, off the reef's bodies, the hard ground's share under
+	// `hard` (SeaHabitat.ts `hard`)
+	const sand = ( H: SeaHabitat, near: number, shallow: number, deep: number, hard = 0.15 ): Fits => ( x, z ) =>
+		shallows( H, near, shallow, deep )( x, z ) && H.grass( x, z ) < 0.1 && H.hard( x, z ) < hard;
 	return [
 		{
 			name: 'sardines', motion: 'fish', school: 0.5, night: 'disperse', anatomy: SP.SARDINE, paint: fishSkin( SP.SARDINE_SKIN ), geometry: () => fishGeometry( SP.SARDINE, 2 ),
@@ -285,7 +281,7 @@ function kinds(): Kind[] {
 			name: 'green turtles', motion: 'turtle', night: 'rest', paint: turtleSkin( SP.TURTLE_SKIN ), geometry: () => turtleGeometry( 0 ),
 			shadow: { across: false, half: 0.22, radius: 0.3 },
 			// one to a few hundred square metres of seagrass: some one or two on an island of the
-			// default size, the meadows lying in the moat's pools and the sheltered bays' shallows
+			// default size, the meadows lying on the sheltered shallows' sand
 			// (Bathymetry.ts seabedBeds)
 			capacity: 4, groups: ( H ) => H.meadowArea < 150 ? 0 : clamp( Math.round( H.meadowArea / 400 ), 1, 4 ), members: [ 1, 1 ],
 			// the carapace 0.8 to 1.1 m (the model's carapace is 0.72 of its length)
@@ -333,7 +329,7 @@ function kinds(): Kind[] {
 			ampAt: ( t, m ) => 0.3 + 0.7 * ( 1 - breath( t, m.period, m.offset, m.period * 0.45, 0.3 ) ),
 		},
 		{
-			// the blacktip reef shark: each alone, patrolling the reef flat (the moat to the crest)
+			// the blacktip reef shark: each alone, patrolling the reef flat
 			// and the sandy shallows in long loops, its dorsal fin out of the water where it is under
 			// a metre deep; some three or four round an island of the default size
 			name: 'blacktip sharks', motion: 'fish', anatomy: SP.BLACKTIP, paint: fishSkin( SP.BLACKTIP_SKIN ), geometry: () => fishGeometry( SP.BLACKTIP, 0 ),
@@ -395,7 +391,7 @@ function kinds(): Kind[] {
 		// stones'; a stone's footprint reaches about 1.2 times its size from its centre
 		{
 			name: 'chromis', motion: 'fish', night: 'shelter', anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
-			capacity: 64 * 50, groups: ( H ) => reefGroups( H, 3, 40 ), members: [ 20, 50 ], offshore: { per: 12, most: 24 },
+			capacity: 64 * 50, groups: ( H ) => reefGroups( H, 3, 40 ), members: [ 20, 50 ],
 			scale: [ 0.1, 0.15 ], speed: [ 0.1, 0.16 ], freq: [ 4.5, 6.5 ], amp: 0.08, fold: 0.4,
 			clear: 0.5, ceiling: - 0.6, pitch: 0.3, bank: 0.4,
 			// a loose cloud over the stone, each fish hovering and darting about its place
@@ -416,13 +412,13 @@ function kinds(): Kind[] {
 		},
 		{
 			name: 'butterflyfish', motion: 'fish', night: 'shelter', anatomy: SP.BUTTERFLYFISH, paint: fishSkin( SP.BUTTERFLYFISH_SKIN ), geometry: () => fishGeometry( SP.BUTTERFLYFISH, 1 ),
-			capacity: 30 * 2, groups: ( H ) => reefGroups( H, 5, 20 ), members: [ 2, 2 ], offshore: { per: 30, most: 10 },
+			capacity: 30 * 2, groups: ( H ) => reefGroups( H, 5, 20 ), members: [ 2, 2 ],
 			scale: [ 0.14, 0.2 ], speed: [ 0.15, 0.25 ], freq: [ 3, 4.5 ], amp: 0.06, fold: 0.3,
 			clear: 0.35, ceiling: - 0.6, pitch: 0.4, bank: 0.4,
 			// a pair, side by side, one a little behind
 			formation: ( rng, k ) => ( { a: - k * 0.3 + ( rng() - 0.5 ) * 0.1, b: k * 0.25, c: ( rng() - 0.5 ) * 0.1 } ),
 			wander: [ 0.3, 0.3, 0.15 ], wanderPeriod: [ 4, 8 ],
-			home: { reef: true, apart: 6 },
+			home: { reef: true, apart: 6, foot: true },
 			route: ( H, home, rng ) => {
 
 				const r = home.reef!, foot = r.size * 1.25;
@@ -433,7 +429,7 @@ function kinds(): Kind[] {
 		// the shallows' schools and grazers
 		{
 			name: 'sergeants', motion: 'fish', night: 'shelter', anatomy: SP.SERGEANT, paint: fishSkin( SP.SERGEANT_SKIN ), geometry: () => fishGeometry( SP.SERGEANT, 2 ),
-			capacity: 36 * 40, groups: ( H ) => reefGroups( H, 4, 24 ), members: [ 15, 40 ], offshore: { per: 25, most: 12 },
+			capacity: 36 * 40, groups: ( H ) => reefGroups( H, 4, 24 ), members: [ 15, 40 ],
 			scale: [ 0.14, 0.2 ], speed: [ 0.15, 0.25 ], freq: [ 3.5, 5 ], amp: 0.07, fold: 0.4,
 			clear: 0.8, ceiling: - 0.5, pitch: 0.3, bank: 0.4,
 			// a loose school hovering over the reef, higher in the water than the chromis
@@ -479,7 +475,7 @@ function kinds(): Kind[] {
 		},
 		{
 			name: 'parrotfish', motion: 'fish', night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
-			capacity: 26 * 6, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 2, 6 ], offshore: { per: 30, most: 10 },
+			capacity: 26 * 6, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 2, 6 ],
 			scale: [ 0.35, 0.55 ], speed: [ 0.25, 0.4 ], freq: [ 1.8, 2.6 ], amp: 0.06, fold: 0.3,
 			clear: 0.35, ceiling: - 0.8, pitch: 0.35, bank: 0.45,
 			formation: ( rng ) => inEllipsoid( rng, 1.5, 1, 0.3 ),
@@ -496,7 +492,7 @@ function kinds(): Kind[] {
 			// schools of a hundred or more picking plankton in mid-water off the reef's edge, into the
 			// reef by night
 			name: 'fusiliers', motion: 'fish', school: 0.4, night: 'shelter', anatomy: SP.FUSILIER, paint: fishSkin( SP.FUSILIER_SKIN ), geometry: () => fishGeometry( SP.FUSILIER, 2 ),
-			capacity: 9 * 160, groups: ( H ) => reefGroups( H, 12, 6 ), members: [ 60, 160 ], offshore: { per: 40, most: 3 },
+			capacity: 9 * 160, groups: ( H ) => reefGroups( H, 12, 6 ), members: [ 60, 160 ],
 			scale: [ 0.18, 0.26 ], speed: [ 0.3, 0.45 ], freq: [ 3.5, 4.5 ], amp: 0.08, fold: 0.7,
 			clear: 1, ceiling: - 0.8, pitch: 0.3, bank: 0.6, flash: 0.25,
 			formation: ( rng, _k, n ) => {
@@ -518,14 +514,14 @@ function kinds(): Kind[] {
 			// a few together over the sand beside the reef, each swimming on a little, then stopping
 			// head down to probe the sand with its barbels; resting on the floor by night
 			name: 'goatfish', motion: 'fish', night: 'rest', anatomy: SP.GOATFISH, paint: fishSkin( SP.GOATFISH_SKIN ), geometry: () => fishGeometry( SP.GOATFISH, 1 ),
-			capacity: 24 * 8, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 3, 8 ], offshore: { per: 25, most: 8 },
+			capacity: 24 * 8, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 3, 8 ],
 			scale: [ 0.2, 0.3 ], speed: [ 0.18, 0.28 ], freq: [ 2.6, 3.6 ], amp: 0.07, fold: 0.5,
 			clear: 0.13, ceiling: - 0.8, pitch: 0.3, bank: 0.4,
 			formation: ( rng, _k, n ) => inEllipsoid( rng, 1.1 * Math.sqrt( n / 5 ), 0.8 * Math.sqrt( n / 5 ), 0.06 ),
 			wander: [ 0.12, 0.12, 0.02 ], wanderPeriod: [ 6, 10 ],
 			// on for 45 % of every 5 to 9 s, then some 30 degrees head down
 			period: [ 5, 9 ], probe: { move: 0.45, pitch: 0.55 },
-			home: { reef: true, apart: 7 },
+			home: { reef: true, apart: 7, foot: true },
 			route: ( H, home, rng ) => {
 
 				const r = home.reef!, foot = r.size * 1.25;
@@ -558,7 +554,8 @@ export class SeaLife {
 	readonly group = new THREE.Group();
 	private readonly kinds: Kind[];
 	private readonly meshes: Swimmers[];
-	private readonly habitat: SeaEcology;
+	/** The habitat the groups are laid out on (the diagnostics' map, tools/island/sea-map.mjs). */
+	readonly habitat: SeaHabitat;
 	private readonly groups: Group[];
 	private readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	// a member's place by night on its route (`rest`)
@@ -574,7 +571,7 @@ export class SeaLife {
 
 	private readonly shared: Shared;
 
-	constructor( ecology: SeaEcology, shared: Shared, waveMaps: WaveMaps, time: number ) {
+	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, time: number ) {
 
 		this.group.name = 'sea life';
 		this.shared = shared;
@@ -587,8 +584,8 @@ export class SeaLife {
 			return s;
 
 		} );
-		this.habitat = ecology;
-		this.groups = runSteps( this.layout( ecology ) );
+		this.habitat = habitat;
+		this.groups = runSteps( this.layout( habitat ) );
 		this.update( time, 0 );
 
 	}
@@ -601,13 +598,6 @@ export class SeaLife {
 
 		const level = this.shared.waterLevel.value;
 		return this.kinds.flatMap( ( K, k ) => K.ceiling + 0.5 * K.scale[ 1 ] < level ? [ this.meshes[ k ].mesh ] : [] );
-
-	}
-
-	/** The ecology the groups are laid out on (the diagnostics' map, tools/island/sea-map.mjs). */
-	get ecology(): SeaEcology {
-
-		return this.habitat;
 
 	}
 
@@ -728,14 +718,13 @@ export class SeaLife {
 
 	// ------------------------------------------------------------------ the layout
 
-	private * layout( H: SeaEcology ): Generator<void, Group[]> {
+	private * layout( H: SeaHabitat ): Generator<void, Group[]> {
 
 		const groups: Group[] = [];
 		for ( let i = 0; i < this.kinds.length; i ++ ) {
 
 			const K = this.kinds[ i ], want = K.groups( H ), salt = nameSalt( K.name );
 			const routes = K.home ? yield* homeRoutes( H, K, salt, want ) : yield* this.rings( H, K, salt, want );
-			if ( K.offshore && H.outcrops.length ) routes.push( ...yield* homeRoutes( H, K, salt + 0x10000, clamp( Math.round( H.outcrops.length / K.offshore.per ), 1, K.offshore.most ), true ) );
 			let room = K.capacity;
 			for ( const { path, rng, home } of routes ) {
 
@@ -776,7 +765,7 @@ export class SeaLife {
 	}
 
 	// the offshore kinds' rings round the island, a few tries each
-	private * rings( H: SeaEcology, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
+	private * rings( H: SeaHabitat, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
 
 		const out: Route[] = [];
 		for ( let k = 0; k < count * 4 && out.length < count; k ++ ) {

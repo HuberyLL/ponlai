@@ -4,6 +4,7 @@ import type { GroundTextures } from '../materials/GroundTextures.ts';
 import type { Swash } from '../materials/BeachSand.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP } from './WorldShapes.ts';
+import { GROUND_SIZE } from './SeabedTile.ts';
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { CasterColumns, SubmergedSubset } from '../../render/data.ts';
 import type { IslandChunk, MeshData, WorldData } from './types.ts';
@@ -113,7 +114,7 @@ function seabedGeometry( data: WorldData ): THREE.BufferGeometry {
 	geo.setIndex( new THREE.BufferAttribute( indices, 1 ) );
 	geo.setAttribute( 'ao', new THREE.BufferAttribute( ao, 1 ) );
 	geo.setAttribute( 'bed', new THREE.BufferAttribute( bed, 2 ) );
-	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, 2 ) );
+	geo.setAttribute( 'ground', new THREE.BufferAttribute( ground, GROUND_SIZE ) );
 	geo.computeBoundingSphere();
 	return geo;
 

@@ -80,7 +80,8 @@ if ( ! isMainThread ) {
 		const c = buildChunk( job.window, land, job.ci, job.cj );
 		const reply = {
 			key: c.key, island: c.island && { positions: c.island.positions, indices: c.island.indices },
-			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices }, floor: c.floor && c.floor.height,
+			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices },
+			floor: c.floor && c.floor.height,
 			casters: c.casters, casterColumns: c.casterColumns, refracted: c.refracted, ground: c.ground, ms: c.timings.total,
 			// the island as meshed (positions do not depend on the contact shade)
 			full: c.island && chunkIsland( job.window, job.ci, job.cj, 1, { contactOcclusion: false, simplify: false } ).positions,
