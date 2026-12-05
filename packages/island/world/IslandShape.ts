@@ -7,8 +7,7 @@
 // (docs/design/island.md, The island's shape).
 // - A skeleton: one or more polylines, a half width at each point. A short line with a lobe to one
 //   side makes a round island (an uneven oval, never a disc), a long line a narrow one, a bent line
-//   a crescent, branches a many-lobed island, two points joined by a thin line a gourd, a point
-//   with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
+//   a crescent, branches a many-lobed island, a point with a tail that narrows into the island's lee a teardrop. The recipes are ranges of one
 //   program's parameters (`RECIPES`), drawn once per world: middle values are common and the ends
 //   rare (`mid`).
 // - Sand trails from an island into its lee: that is the teardrop's tail, and where Beach.ts puts
@@ -21,8 +20,9 @@
 //   coast's turns. A coast's style (`CoastStyle`) sets their sizes: in metres, so a larger island
 //   gets more bays and headlands rather than larger ones, or in the island's radius
 //   (`scaledCoast`), so every size has the same few.
-// - The skeleton (never the noise) is scaled until the land's area is the world size's
-//   (`WORLD_SIZES`), by bisection on a 1 m raster; then the land is drawn at the lattice's 0.25 m,
+// - The skeleton (never the noise) is scaled until the land's area is the one asked for (Playability.ts
+//   asks for the one whose flat land is the world size's, `WORLD_SIZES`), by bisection on a 1 m
+//   raster; then the land is drawn at the lattice's 0.25 m,
 //   rounded (no inlet narrower than about 8 m, no neck narrower than about 6 m), kept to the parts
 //   the skeleton lies in, and its lakes filled.
 //
@@ -33,11 +33,12 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { fbm2, hash3i, mulberry32, type Rng } from '../../render/data.ts';
 import { LAND, LAND_N, LandLattice, turn } from './LandLattice.ts';
 
-/** The world's sizes: the land's area (m^2). */
+/** The world's sizes: the flat land's area (m^2), the land the coast's band leaves level
+ * (Playability.ts draws the land until its flat land is this). */
 export const WORLD_SIZES = {
-	small: { area: 3000 },
-	medium: { area: 5000 },
-	large: { area: 8000 },
+	small: { flat: 3000 },
+	medium: { flat: 5000 },
+	large: { flat: 8000 },
 } as const;
 export type WorldSize = keyof typeof WORLD_SIZES;
 export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'string' && Object.hasOwn( WORLD_SIZES, s );
@@ -45,10 +46,12 @@ export const isWorldSize = ( s: unknown ): s is WorldSize => typeof s === 'strin
 /** Every land cell lies within this of the world's centre (m). */
 export const LAND_RADIUS = LAND.half - 40;
 
-// The recipes and how often each is drawn.
-export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'gourd', 'teardrop' ] as const;
+// The recipes, each drawn as often as the others.
+export const RECIPES = [ 'round', 'long', 'crescent', 'branched', 'ring', 'teardrop' ] as const;
 export type Recipe = typeof RECIPES[ number ];
-const RECIPE_WEIGHT: Record<Recipe, number> = { round: 0.15, long: 0.2, crescent: 0.18, branched: 0.2, gourd: 0.15, teardrop: 0.12 };
+// The ring's centre line: its points round the loop, how much its width varies (the wide side,
+// where the town goes, and a slower wobble) and how far its line is from a circle.
+const RING = { points: 32, w: [ 0.2, 0.26 ], wide: [ 0.15, 0.32 ], wobble: [ 0.04, 0.1 ], oval: [ 0.04, 0.14 ] } as const;
 // The teardrop's tail: the half width at its end (a share of the island's radius, under the
 // style's least: the tail is the one part meant to narrow to nothing), its width part-way along
 // as a share of a straight taper's, and how far its heading strays from the lee (turns).
@@ -133,8 +136,7 @@ export function swellTurn( seed: number ): number {
 export function drawShape( seed: number, area: number, scaled = false ): ShapeDraw {
 
 	const rng = stream( seed, 1 );
-	let u = rng(), recipe: Recipe = RECIPES[ RECIPES.length - 1 ];
-	for ( const r of RECIPES ) { if ( u < RECIPE_WEIGHT[ r ] ) { recipe = r; break; } u -= RECIPE_WEIGHT[ r ]; }
+	const recipe: Recipe = RECIPES[ Math.floor( rng() * RECIPES.length ) ];
 	// the equivalent radius: a disc's of the same area
 	const R = Math.sqrt( area / Math.PI );
 	let skeleton: Bone[][];
@@ -201,10 +203,22 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 			break;
 
 		}
-		case 'gourd': {
+		case 'ring': {
 
-			const L = R * mid( rng, 1.5, 1.9 ), w1 = R * mid( rng, 0.6, 0.72 ), w2 = R * mid( rng, 0.45, 0.6 ), neck = R * mid( rng, 0.22, 0.3 );
-			skeleton = [ [ { x: - L / 2, z: 0, w: w1 } ], [ { x: L / 2, z: 0, w: w2 } ], [ { x: - L / 2, z: 0, w: neck }, { x: L / 2, z: 0, w: neck } ] ];
+			// a closed loop round a lagoon: an oval centre line whose width is greater on one side.
+			// A ring of radius Rc and half width w has an area of 4 pi Rc w, so Rc = R R / ( 4 w )
+			const P = RING, w = R * mid( rng, P.w[ 0 ], P.w[ 1 ] ), Rc = R * R / ( 4 * w );
+			const oval = mid( rng, P.oval[ 0 ], P.oval[ 1 ] ), wide = mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), wobble = mid( rng, P.wobble[ 0 ], P.wobble[ 1 ] );
+			const toWide = rng(), toWobble = rng();
+			const line: Bone[] = [];
+			// (the last point is the first: turn( 1 ) is turn( 0 ))
+			for ( let k = 0; k <= P.points; k ++ ) {
+
+				const t = k / P.points, [ c, s ] = turn( t ), r = Rc * ( 1 + oval * turn( 2 * t )[ 0 ] );
+				line.push( { x: r * c, z: r * s, w: w * ( 1 + wide * turn( t - toWide )[ 0 ] + wobble * turn( 3 * t - toWobble )[ 0 ] ) } );
+
+			}
+			skeleton = [ line ];
 			break;
 
 		}
@@ -235,7 +249,9 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 	return {
 		recipe, skeleton, tail: recipe === 'teardrop' ? skeleton[ 0 ][ 2 ] : undefined, blend: R * 0.3, tortuosity: mid( rng, TORTUOSITY[ 0 ], TORTUOSITY[ 1 ] ),
 		noise: { ox: hash3i( seed, 3, 17 ) * 512, oz: hash3i( seed, 4, 19 ) * 512 },
-		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) } : style,
+		style: recipe === 'teardrop' ? { ...style, minHalf: Math.min( style.minHalf, R * TAIL.end ) }
+			// (the ring's own widths, which lie under the style's least, set its narrow side)
+			: recipe === 'ring' ? { ...style, minHalf: Math.min( style.minHalf, R * RING.w[ 0 ] * ( 1 - RING.wide[ 1 ] - RING.wobble[ 1 ] ) ) } : style,
 	};
 
 }
@@ -243,7 +259,7 @@ export function drawShape( seed: number, area: number, scaled = false ): ShapeDr
 // ------------------------------------------------------------------ the distance
 
 // polynomial smooth minimum
-function smin( a: number, b: number, k: number ): number {
+function sminPoly( a: number, b: number, k: number ): number {
 
 	const h = Math.max( k - Math.abs( a - b ), 0 ) / k;
 	return Math.min( a, b ) - h * h * k * 0.25;
@@ -253,7 +269,11 @@ function smin( a: number, b: number, k: number ): number {
 /** The skeleton's signed distance less its width at ( x, z ), at `scale` (m, negative inside). */
 export function skeletonDistance( draw: ShapeDraw, scale: number, x: number, z: number ): number {
 
-	const px = x / scale, pz = z / scale, k = draw.blend * scale, least = draw.style.minHalf;
+	// (a ring's segments join by the plain minimum: the smooth one, summed over every segment at the
+	// same distance from the lagoon's middle, would fill the lagoon)
+	const px = x / scale, pz = z / scale, least = draw.style.minHalf;
+	const k = draw.recipe === 'ring' ? 0 : draw.blend * scale;
+	const smin = ( a: number, b: number, k: number ) => k > 0 ? sminPoly( a, b, k ) : Math.min( a, b );
 	let d = Infinity;
 	for ( const line of draw.skeleton ) {
 
@@ -393,11 +413,14 @@ export function drawIsland( draw: ShapeDraw, area: number ): Shape {
 	for ( let i = 0; i < wx; i ++ ) border.push( i, ( wz - 1 ) * wx + i );
 	for ( let j = 0; j < wz; j ++ ) border.push( j * wx, j * wx + wx - 1 );
 	const sea = fill( wx, wz, border.filter( ( q ) => ! kept[ q ] ), ( q ) => ! kept[ q ] );
+	// a ring keeps its lagoon, the water round the world's centre (its skeleton is centred there)
+	const middle = ( cellOf( 0 ) - j0 ) * wx + cellOf( 0 ) - i0;
+	const lagoon = draw.recipe === 'ring' && ! kept[ middle ] ? fill( wx, wz, [ middle ], ( q ) => ! kept[ q ] ) : new Uint8Array( 0 );
 	const land = new LandLattice();
 	let cells = 0, r2 = 0;
 	for ( let q = 0; q < wx * wz; q ++ ) {
 
-		if ( ! kept[ q ] && sea[ q ] ) continue;
+		if ( ! kept[ q ] && ( sea[ q ] || lagoon[ q ] ) ) continue;
 		const i = q % wx + i0, j = Math.floor( q / wx ) + j0;
 		land.set( i, j );
 		cells ++;

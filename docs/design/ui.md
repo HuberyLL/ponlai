@@ -327,7 +327,7 @@ screens' headings only. Each choice is a key of the catalogue; the graphics opti
 ### New world
 
 - 新游戏 opens it. The heading 新世界 and a long stroke, then two rows in the settings' form: 大小
-  (小, 中, 大, each with its land's area) and 种子, a field whose placeholder says that an empty
+  (小, 中, 大, each with its flat land's area) and 种子, a field whose placeholder says that an empty
   seed is random. At the foot the keys' hints, 创建 and 返回.
 - 创建 asks first when a save exists (one slot): the new world replaces it. The question's focus
   starts on 取消, so a second Enter never overwrites the save. A seed and size that name the world

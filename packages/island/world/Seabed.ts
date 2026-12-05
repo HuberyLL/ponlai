@@ -1,10 +1,10 @@
 // The sea floor's zones, for what lives on it.
 //
 // They name the terrain under the sea (Terrain.ts) by what a point of the floor is.
-// The floor is sand: the lagoon's level floor and the fall from its edge to the deep floor, the
-// shallows being what lies above the depth at which the floor fades from the island view. The
-// island's own rock goes down into the sand at a rocky coast's foot, and the reef is the rock
-// standing through the sand along the lagoon's edge (Reef.ts). The zones say which of these a
+// The floor is sand: the level sand flat round the island and the fall from its edge to the deep
+// floor, the shallows being what lies above the depth at which the floor fades from the island
+// view. The island's own rock goes down into the sand at a rocky coast's foot, and the reef is the
+// rock standing through the sand along the flat's edge (Reef.ts). The zones say which of these a
 // point lies in, as shares that are smooth over metres, so a lattice of a couple of metres carries
 // them (life/SeaHabitat.ts).
 // Nothing here has a shape of its own: every zone is read from the terrain's sample and the reef's.

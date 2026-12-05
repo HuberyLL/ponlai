@@ -1,26 +1,26 @@
 // The reef: the terrain's rock standing through the sea's sand, as one function of the point.
 //
-// The bed under the sea is sand: a level floor a couple of metres down (the lagoon) that falls away
-// at its seaward edge (Terrain.ts). The reef is the terrain's rock standing through that sand, a
-// part of the height map and never a mesh of its own: a platform whose top lies about a metre under
-// the sea, built along the edge of the lagoon's floor and out over the fall. So from above the sea
-// has three levels with hard lines between them: the lagoon's pale floor, the reef's dark top and
-// the deep past the reef's front.
+// The bed under the sea is sand: a level flat a couple of metres down that falls away at its
+// seaward edge, the brink (Terrain.ts). The reef is the terrain's rock standing through that sand,
+// a part of the height map and never a mesh of its own: a platform whose top lies about a metre
+// under the sea, built along the brink and out over the fall. So from above the sea has three
+// levels with hard lines between them: the flat's pale sand, the reef's dark top and the deep past
+// the reef's front.
 //
 // One rule draws all of it, its parameters changing smoothly over the floor:
-// - The reef is a band along the lagoon's edge, as wide as the coast there has reef (`amount`: much
+// - The reef is a band along the flat's brink, as wide as the coast there has reef (`amount`: much
 //   where the coast faces the swell, some off the rock in the lee, none off a beach in the lee, and
 //   an island-wide noise leaves whole stretches bare). Where the amount is low the band has no
 //   width: the reef comes in arcs with open sea between them and never closes into a ring.
-// - The band's two sides differ, as a reef's do. Its back, toward the lagoon, wanders by tens of
+// - The band's two sides differ, as a reef's do. Its back, toward the flat, wanders by tens of
 //   metres with two noises (lobes and bays), slopes gently, and the sand lies up against it
 //   (`sand`: the bed's apron, a little under the top), so the rock comes out of the sand over a few
 //   decimetres. Its front, toward the sea, is steep and cut into spurs and grooves that run down
 //   the fall: a noise averaged along the way out to sea (a line integral convolution, Cabral and
 //   Leedom, SIGGRAPH 1993), so its streaks point seaward wherever the coast turns.
 // - Channels of sand cut through the band along the lines where a noise crosses zero, as wide as
-//   another noise makes them and closed in places; the bed in a channel is the lagoon's.
-// - Behind the band, patch reefs stand in the lagoon where a noise passes a threshold: few, metres
+//   another noise makes them and closed in places; the bed in a channel is the flat's.
+// - Behind the band, patch reefs stand on the flat where a noise passes a threshold: few, metres
 //   to tens of metres across, their tops a little lower than the band's, the sand banked up round
 //   them.
 // - The top is level but for its relief, a little deeper toward the back of the band than at its
@@ -40,7 +40,7 @@ import type { SDF } from './types.ts';
 
 // The band: the amounts of reef between which it gains its width; its width as a share of the
 // shallows' (between two values by a noise of `shareSize` m) and at most (m); the share of it that
-// lies behind the lagoon's edge (the rest stands out over the fall); the widths (m) under which a
+// lies behind the flat's brink (the rest stands out over the fall); the widths (m) under which a
 // band is too thin to stand: across them `LIMIT` m come off its outline.
 const BAND = { amount: [ 0.3, 0.75 ], share: [ 0.3, 0.55 ], shareSize: 50, most: 32, back: 0.55, thin: [ 5, 10 ] } as const;
 // The band's back: a broad noise's size (m), its reach as a share of the band's back and at most
@@ -54,7 +54,7 @@ const SPUR = { size: 6, step: 2.4, reach: 7 } as const;
 // distance from a channel's side (m) over which the bed comes back to the reef's apron.
 const CHANNEL = { size: 40, width: [ - 3, 6 ], widthSize: 17, step: 0.6, bank: 2.5 } as const;
 // The patch reefs: their noise's size (m) and its thresholds at no reef and at much; the way across
-// the lagoon between which they begin, the distances behind the band's back (m, negative: inside
+// the flat between which they begin, the distances behind the band's back (m, negative: inside
 // it) over which they end; the most a patch's inside reads (m), how much deeper its top lies than
 // the band's (m), and the plane's warp (a noise's size and reach, m).
 const PATCH = { size: 20, threshold: [ 0.4, 0.24 ], across: [ 0.3, 0.6 ], behind: [ - 2, 4 ], most: 6, deeper: 0.35, warp: 22, warpReach: 6 } as const;
@@ -82,7 +82,7 @@ const RIM = 1.6;
 export const REEF_LIMIT = LIMIT;
 /** How near the land the reef comes at the nearest (m). */
 export const REEF_COAST = NONE.coast[ 0 ];
-/** How far past the lagoon's edge the reef's rock can stand over the bed (m): the band's front and
+/** How far past the flat's brink the reef's rock can stand over the bed (m): the band's front and
  * its foot down the fall. */
 export const REEF_REACH = ( 1 - BAND.back ) * BAND.most + SPUR.reach + 12;
 
@@ -101,7 +101,7 @@ export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, p
 
 /**
  * The reef's plan at ( x, z ) into `out`. `ox`, `oz` are the world's noise offsets; `d` the land's
- * distance (m); `q` the terrain's seaward coordinate, `edge` its value at the lagoon's edge and
+ * distance (m); `q` the terrain's seaward coordinate, `edge` its value at the flat's brink and
  * `shallows` at the shallows' (m); `bed` the sand's depth there (m, positive); `amount` how much reef the coast has there (0 .. 1);
  * `surf` a beach's surf (0 .. 1); ( nx, nz ) the way out to sea (a unit vector).
  */
@@ -112,7 +112,7 @@ export function planReef( x: number, z: number, ox: number, oz: number, d: numbe
 	const none = Math.max( 1 - smoothstep( NONE.coast[ 0 ], NONE.coast[ 1 ], d ), 1 - smoothstep( NONE.least[ 0 ], NONE.least[ 1 ], bed - crest ), surf );
 	if ( none >= 1 ) return out;
 
-	// ---- the band: behind the lagoon's edge by its back's share, out over the fall by the rest
+	// ---- the band: behind the flat's brink by its back's share, out over the fall by the rest
 	const width = Math.min( BAND.most, shallows * smoothstep( BAND.amount[ 0 ], BAND.amount[ 1 ], amount ) * lerp( BAND.share[ 0 ], BAND.share[ 1 ], slow( x / BAND.shareSize + ox - 3.8, z / BAND.shareSize + oz + 8.5 ) ) );
 	const back = BAND.back * width, stands = smoothstep( BAND.thin[ 0 ], BAND.thin[ 1 ], width );
 	// (how far the point lies seaward of the band's back, and landward of its front)
@@ -183,7 +183,7 @@ export interface ReefSample {
 	top: number; // the ground there (m above the sea's level): the reef's top inside its outline
 	rise: number; // how far the reef's rock stands over the sand there (m)
 	share: number; // 0 .. 1 how much reef the coast has there
-	deep: number; // 0 the lagoon's shore side .. 1 the shallows' edge
+	deep: number; // 0 the flat's shore side .. 1 the shallows' edge
 	facing: number; // 0 .. 1 how much the coast near by faces the swell
 	pool: number; // 0 .. 1 a pool of sand in the top
 	rim: number; // 1 at the outline .. 0 from `RIM` m inside it

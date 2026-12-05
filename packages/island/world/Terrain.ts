@@ -4,14 +4,14 @@
 // The terrain is two layers and the ground is the higher of them:
 // - the rock (with its soil): the island's body, a level plateau that rolls over into the coast,
 //   and under the sea the bed the sand lies on. It stands through the sand in two places: the
-//   island's own face going down into it, and the reef along the lagoon's edge (Reef.ts);
-// - the sand: the beach, and under the sea two levels and a fall: the lagoon's floor, level a
+//   island's own face going down into it, and the reef along the sand flat's brink (Reef.ts);
+// - the sand: the beach, and under the sea two levels and a fall: the sand flat, level a
 //   couple of metres down, and from its edge the fall to the deep floor. The shallows are what
 //   lies above the depth at which the floor fades from the island view.
 // What lies on top follows from the layers: sand where the sand is the higher, else rock or turf by
 // the height and the slope (`surfaceOf`). So no surface has an outline of its own: a beach ends
 // where its sand runs out against the rock.
-// The floor's large shapes are the terrain's, as the land's are: the lagoon, its edge, the fall and
+// The floor's large shapes are the terrain's, as the land's are: the sand flat, its brink, the fall and
 // the reef are heights here, so the depth, and with it the water's colour, comes in levels with
 // lines between them. The terrain also says where seagrass grows (`meadow`), as a share of the
 // point. What is small stands on the floor as meshes: the stones (Stones.ts) and the floor's life.
@@ -30,8 +30,8 @@
 //   floor is at its depth from the waterline out: the wall (Cliff.ts) is the rock's face down to
 //   the sand, and the sand lies against the wall's foot.
 // - Under the sea the sand is one profile of a smooth seaward coordinate: from the shore's depth it
-//   goes down to the lagoon's floor, fast by the shore and levelling off; the floor runs level to
-//   the lagoon's edge; there the bed falls away over a rounded brink, passes SHALLOWS.visible at
+//   goes down to the sand flat, fast by the shore and levelling off; the flat runs level to
+//   its brink; there the bed falls away over a rounded edge, passes SHALLOWS.visible at
 //   the shallows' width and goes on to the deep floor. A smooth power curve from the shore to the
 //   edge gave a floor that bulged like a dome and a sea whose colour only faded outward. The
 //   width is itself a smooth field of the point: wide off the beach, narrow off the rock, swelling
@@ -40,8 +40,8 @@
 //   coordinate is the land's distance near the shore and a blur of it farther out, so the floor's
 //   contours round off away from the coast and carry no crease where two stretches of coast are
 //   equally near. No height reads the nearest coast point.
-// - The reef is the rock standing through the sand along the lagoon's edge, in arcs where the
-//   coast has reef (Reef.ts `planReef`, which also banks the sand against it). The lagoon behind
+// - The reef is the rock standing through the sand along the flat's brink, in arcs where the
+//   coast has reef (Reef.ts `planReef`, which also banks the sand against it). The flat behind
 //   an arc is a closed hollow at most a few metres deep.
 // - The plateau is level but for a swell of centimetres (Heights.ts `plateau`): the land is flat by
 //   construction, up to the coast's band.
@@ -53,7 +53,7 @@
 import { fbm2, smax, smoothstep } from '../../render/data.ts';
 import { beachCoast, SAND_SHARE, type BeachCoast } from './Beach.ts';
 import { plateau } from './Heights.ts';
-import { drawIsland, drawShape, mid, stream, swellTurn, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
+import { drawIsland, drawShape, fill, mid, stream, swellTurn, type Shape } from './IslandShape.ts';
 import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
 import { planReef, REEF_COAST, REEF_LIMIT, REEF_REACH, reefPlan } from './Reef.ts';
 
@@ -81,17 +81,17 @@ export const BEACH_FACE = { slope: COAST.face, berm: COAST.berm } as const;
 // radius, drawn per world; multiplied round the island between `spread`'s two values by a noise
 // `spreadSize` radii wide, and moved by `scallop` m by a noise of `scallopSize` m); the depth at the shore (m) and the
 // distances from it (m) over which the beach's face stops bounding the floor; how much deeper than
-// the shore the lagoon's floor lies (m, drawn per place between the two) and the run from the
-// shore over which the bed gets down to it (a share of the lagoon's width, and at most, m); the
-// slope (rise over run) the bed falls away at from the lagoon's edge, the width (m) of the rounded
-// brink there, the fall's run from the lagoon's edge to `visible` as a share of a straight
-// slope's, and the least share of the shallows' width the lagoon keeps; the run past the shallows
+// the shore the sand flat lies (m, drawn per place between the two) and the run from the
+// shore over which the bed gets down to it (a share of the flat's width, and at most, m); the
+// slope (rise over run) the bed falls away at from the flat's brink, the width (m) the brink is rounded
+// over, the fall's run from the brink to `visible` as a share of a straight
+// slope's, and the least share of the shallows' width the flat keeps; the run past the shallows
 // over which the floor's life thins out (m, varied by a slow noise); the distance (m) down the
 // fall in which its slope has doubled; the deep floor's depth (m) and how far past the shallows
 // the floor has reached it at the latest (m).
 const SHALLOWS = {
-	visible: 10, wide: [ 1, 1.4 ], narrow: [ 0.55, 0.8 ], spread: [ 0.55, 1.6 ], spreadSize: 1.8, scallop: 8, scallopSize: 28, depth: 0.7, faceRun: [ 5, 12 ], lagoon: [ 1.2, 2 ], shoreRun: [ 0.5, 16 ],
-	fall: 0.5, brink: 3, fallRun: 0.9, least: 0.4, edgeRun: [ 8, 22 ], steepen: 60, deep: [ 40, 55 ], deepBy: 110,
+	visible: 10, wide: [ 1, 1.4 ], narrow: [ 0.55, 0.8 ], spread: [ 0.55, 1.6 ], spreadSize: 1.8, scallop: 8, scallopSize: 28, depth: 0.7, faceRun: [ 5, 12 ], flat: [ 1.2, 2 ], shoreRun: [ 0.5, 16 ],
+	fall: 0.5, round: 3, fallRun: 0.9, least: 0.4, edgeRun: [ 8, 22 ], steepen: 60, deep: [ 40, 55 ], deepBy: 110,
 } as const;
 // How much reef a coast has (Reef.ts): off a beach in the lee and where the coast faces the swell;
 // the rock's share of the latter in the lee; the least the island-wide noise leaves of it, that
@@ -110,11 +110,13 @@ export const wallShare = ( cliff: number ): number => smoothstep( 0.4, 0.6, clif
 // The waterline's share that the beach's stretch takes in a bay (drawn per world; less in the lee
 // of an island without a bay, Beach.ts), how often an island has a beach all the way round, and how
 // often an island that has not has no beach at all. Both are drawn for every island, whatever its
-// shape and size. A beach all round takes a band of the plateau as wide as the bank behind it, so
-// about half the islands drawn with one fail the flat check (Playability.ts), the slender shapes
-// most, and give way to the next candidate: of the islands played, about one in eight is sand all
-// round, most of them compact, and one in ten rock all round (measured with `top-view --stats`).
-const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.3, bare: 0.13 } as const;
+// shape and size, and the land grows to keep the flat land's area (Playability.ts), so no check
+// turns either away: of the islands played, 15% are sand all round and about 10% rock all round.
+// A ring's outer coast is sand all round at `ringAround`, else rock all round.
+const BEACH = { fraction: [ 0.33, 0.52 ], around: 0.15, bare: 0.12, ringAround: 0.5 } as const;
+// A lagoon's floor (m): the depth its sand levels off at in the middle, drawn per world, and the
+// rasters' blur (nodes) that takes the lagoon's share from its edge into the shallows.
+const LAGOON = { depth: [ 1.6, 3 ], blur: 2 } as const;
 
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
 const clamp01 = ( v: number ) => Math.min( 1, Math.max( 0, v ) );
@@ -131,6 +133,7 @@ export interface TerrainDraw {
 	swellHeading: number; // the same as a heading (degrees, the sea's convention)
 	wide: number; narrow: number; // the shallows' width off the beach and off the rock (m)
 	ox: number; oz: number; // the noises' offsets
+	lagoon: number; // the depth a lagoon's floor levels off at (m)
 }
 
 /** The world's terrain rasters (2 m nodes over +-TERRAIN_HALF): the land's signed distance and two
@@ -142,6 +145,7 @@ export interface TerrainGrids {
 	R: number;
 	dist: Float32Array; near: Float32Array; far: Float32Array;
 	beach: Float32Array; cliff: Float32Array; beachWide: Float32Array;
+	lagoon: Float32Array; // 0 .. 1 the share of the point that is a lagoon's water (sea the open sea cannot reach)
 }
 
 /** The terrain at a point. */
@@ -166,10 +170,10 @@ const plan = reefPlan();
 
 // ------------------------------------------------------------------ the draw
 
-/** The island of a seed and a size for this terrain: the shape with its coast scaled to the island. */
-export function terrainShape( seed: number, size: WorldSize ): Shape {
+/** The island of a seed at a land's area (m^2) for this terrain: the shape with its coast scaled to
+ * the island. */
+export function terrainShape( seed: number, area: number ): Shape {
 
-	const area = WORLD_SIZES[ size ].area;
 	return drawIsland( drawShape( seed, area, true ), area );
 
 }
@@ -178,13 +182,16 @@ export function terrainShape( seed: number, size: WorldSize ): Shape {
 export function drawTerrain( seed: number, shape: Shape, around?: boolean ): TerrainDraw {
 
 	const rng = stream( seed, 11 ), R = Math.sqrt( shape.area / Math.PI ), P = SHALLOWS;
-	const drawn = rng() < BEACH.around;
+	// a ring's outer coast is sand all round or rock all round (its lagoon's shore is sand,
+	// Beach.ts): a beach in a stretch would cut the loop's one look in two
+	const ring = shape.draw.recipe === 'ring', u = rng(), drawn = ring ? u < BEACH.ringAround : u < BEACH.around;
 	const draw = {
 		around: around ?? drawn, fraction: mid( rng, BEACH.fraction[ 0 ], BEACH.fraction[ 1 ] ), swell: turn( swellTurn( seed ) ), swellHeading: swellTurn( seed ) * 360,
 		wide: R * mid( rng, P.wide[ 0 ], P.wide[ 1 ] ), narrow: R * mid( rng, P.narrow[ 0 ], P.narrow[ 1 ] ),
 		ox: rng() * 256, oz: rng() * 256,
 	};
-	return { ...draw, bare: rng() < BEACH.bare };
+	const bare = rng() < BEACH.bare;
+	return { ...draw, bare: ring ? ! draw.around : bare, lagoon: mid( rng, LAGOON.depth[ 0 ], LAGOON.depth[ 1 ] ) };
 
 }
 
@@ -290,7 +297,12 @@ export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number
 	const d = new Float32Array( N * N );
 	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) d[ j * N + i ] = dist( - TERRAIN_HALF + i * CELL, - TERRAIN_HALF + j * CELL );
 	const [ beach, cliff ] = spread( rule, [ rule.beach, rule.cliff ] );
-	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ) };
+	// the lagoon: the sea nodes the rasters' border does not reach through the sea
+	const border: number[] = [];
+	for ( let k = 0; k < N; k ++ ) border.push( k, ( N - 1 ) * N + k, k * N, k * N + N - 1 );
+	const open = fill( N, N, border, ( q ) => d[ q ] > 0 ), lagoon = new Float32Array( N * N );
+	for ( let q = 0; q < N * N; q ++ ) lagoon[ q ] = d[ q ] > 0 && ! open[ q ] ? 1 : 0;
+	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ), lagoon: blur( lagoon, LAGOON.blur ) };
 
 }
 
@@ -302,6 +314,7 @@ export function copyTerrain( g: TerrainGrids ): TerrainGrids {
 	return {
 		draw: g.draw, R: g.R, rule: { ...r, x: r.x.slice(), z: r.z.slice(), beach: r.beach.slice(), cliff: r.cliff.slice() },
 		dist: g.dist.slice(), near: g.near.slice(), far: g.far.slice(), beach: g.beach.slice(), cliff: g.cliff.slice(), beachWide: g.beachWide.slice(),
+		lagoon: g.lagoon.slice(),
 	};
 
 }
@@ -387,17 +400,17 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 		+ F.scallop * fbm2( x / F.scallopSize + ox + 4.9, z / F.scallopSize + oz - 3.3, 2 );
 	const edgeRun = lerp( F.edgeRun[ 0 ], F.edgeRun[ 1 ], slow( x, z, 90, ox + 5.2, oz - 2.6 ) );
 	const edge = q - W;
-	// two levels and a fall: from the shore's depth the bed goes down to the lagoon's floor, fast
-	// by the shore and levelling off; the floor runs level to the lagoon's edge, and there the bed
-	// falls away at the fall's slope, steepens and levels off into the deep floor. The lagoon's
-	// edge lies the fall's run inside the shallows' edge, so the bed passes `visible` there.
-	const shore = F.depth + 0.5 * ( 1 - wide ) + plunge, lagoon = shore + lerp( F.lagoon[ 0 ], F.lagoon[ 1 ], slow( x, z, 70, ox - 0.9, oz - 6.1 ) );
-	const lagoonEdge = Math.max( W - F.fallRun * ( F.visible - lagoon ) / F.fall, F.least * W );
-	const into = clamp01( q / Math.min( F.shoreRun[ 1 ], F.shoreRun[ 0 ] * lagoonEdge ) ), level = shore + ( lagoon - shore ) * ( 1 - ( 1 - into ) * ( 1 - into ) );
+	// two levels and a fall: from the shore's depth the bed goes down to the sand flat, fast by
+	// the shore and levelling off; the flat runs level to its brink, and there the bed falls away
+	// at the fall's slope, steepens and levels off into the deep floor. The brink lies the fall's
+	// run inside the shallows' edge, so the bed passes `visible` there.
+	const shore = F.depth + 0.5 * ( 1 - wide ) + plunge, flat = shore + lerp( F.flat[ 0 ], F.flat[ 1 ], slow( x, z, 70, ox - 0.9, oz - 6.1 ) );
+	const brink = Math.max( W - F.fallRun * ( F.visible - flat ) / F.fall, F.least * W );
+	const into = clamp01( q / Math.min( F.shoreRun[ 1 ], F.shoreRun[ 0 ] * brink ) ), level = shore + ( flat - shore ) * ( 1 - ( 1 - into ) * ( 1 - into ) );
 	const deep = lerp( F.deep[ 0 ], F.deep[ 1 ], clamp01( 0.5 + 1.2 * fbm2( x / 170 + 4.4, z / 170 - 3.3, 3 ) ) );
 	// (the fall begins over a rounded brink, the smooth maximum's; k / sqrt( 1 + k k ) starts with
 	// k's slope and levels off at 1, in exact arithmetic)
-	const past = q - lagoonEdge, fall = smax( past, 0, F.brink ), k = F.fall * fall * ( 1 + fall / F.steepen ) / ( deep - level );
+	const past = q - brink, fall = smax( past, 0, F.round ), k = F.fall * fall * ( 1 + fall / F.steepen ) / ( deep - level );
 	let floor = level + ( deep - level ) * k / Math.sqrt( 1 + k * k );
 	// (the deep floor is reached within the rasters' reach, whatever the slope)
 	floor += ( deep - floor ) * smoothstep( 0.3 * F.deepBy, F.deepBy, edge );
@@ -406,10 +419,14 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	let depth = lerp( smin( sink + C.face * q, shelf, 0.4 ), shelf, smoothstep( F.faceRun[ 0 ], F.faceRun[ 1 ], q ) );
 	// the floor's undulation, growing with depth
 	depth -= Math.min( 1.5, 0.07 * depth ) * smoothstep( 6, 14, depth ) * fbm2( x / 19 + 2.2, z / 19 - 6.4, 3 );
+	// a lagoon's floor levels off at its own depth: no swell scours it
+	const lagoon = d > 0 ? clamp01( read( g.lagoon, x, z ) ) : 0;
+	if ( lagoon > 0 ) depth = lerp( depth, smin( depth, g.draw.lagoon, 0.6 ), lagoon );
 
-	// ---- the reef: the rock that stands through the sand along the lagoon's edge (Reef.ts), with
+	// ---- the reef: the rock that stands through the sand along the flat's brink (Reef.ts), with
 	// the sand banked against it. Much where the coast faces the swell, some off the rock in the
-	// lee, none off a beach in the lee; a noise as wide as the island leaves stretches bare.
+	// lee, none off a beach in the lee and none in a lagoon; a noise as wide as the island leaves
+	// stretches bare.
 	const surf = smoothstep( 0.2, 0.6, beach ) * ( 1 - smoothstep( 10, 18, s ) );
 	let reefRock = - Infinity;
 	out.reef = - REEF_LIMIT; out.reefPool = 0; out.reefAmount = 0; out.facing = 0;
@@ -419,8 +436,8 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 		const nx = l < 1e-6 ? 0 : gx / l, nz = l < 1e-6 ? 0 : gz / l;
 		const facing = smoothstep( REEF.facing[ 0 ], REEF.facing[ 1 ], nx * g.draw.swell[ 0 ] + nz * g.draw.swell[ 1 ] );
 		const bare = lerp( REEF.bare, 1, smoothstep( REEF.bareWindow[ 0 ], REEF.bareWindow[ 1 ], slow( x, z, REEF.bareSize * R, ox + 9.4, oz + 6.1 ) ) );
-		const amount = lerp( REEF.coast[ 0 ], REEF.coast[ 1 ], Math.max( REEF.lee * ( 1 - wide ), facing ) ) * bare;
-		planReef( x, z, ox, oz, d, q, lagoonEdge, W, depth, amount, surf, nx, nz, plan );
+		const amount = lerp( REEF.coast[ 0 ], REEF.coast[ 1 ], Math.max( REEF.lee * ( 1 - wide ), facing ) ) * bare * ( 1 - lagoon );
+		planReef( x, z, ox, oz, d, q, brink, W, depth, amount, surf, nx, nz, plan );
 		out.reef = plan.inside; out.reefPool = plan.pool; out.reefAmount = amount; out.facing = facing;
 		depth = plan.sand; reefRock = plan.rock;
 

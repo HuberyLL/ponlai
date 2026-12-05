@@ -26,15 +26,20 @@ Contents:
 - The island is generated whole when a world begins, from the world's seed and size, and does not
   change in play ([Game design](game-design.md#the-island)). It is not grown or eroded: its shape
   is drawn directly, by rules that pick values within natural ranges.
-- The sizes are about 3,000, 5,000 and 8,000 m² of land (small, medium and large). The medium
-  island holds a town of about thirty islanders with little to spare, the small one is tight and the
-  large one roomy; each size is about 1.6 times the last, so a step shows in play.
-- The shape follows a recipe: round, long, crescent, branched, gourd or teardrop. A recipe is a
+- The sizes are 3,000, 5,000 and 8,000 m² of flat land (small, medium and large), whatever the
+  island's shape and coast: the land is drawn large enough that the coast's band leaves that much
+  flat, so a beach is added to the island, never taken from its flat land. The medium island holds
+  a town of about thirty islanders with little to spare, the small one is tight and the large one
+  roomy; each size is about 1.6 times the last, so a step shows in play.
+- The shape follows a recipe: round, long, crescent, branched, ring or teardrop. A recipe is a
   skeleton of lines with a width at each point, spread out and blended smoothly. Each world draws
-  its recipe and its proportions once; middle values are common and the extremes rare.
+  its recipe once, every recipe as likely as the others, and its proportions once; middle values
+  are common and the extremes rare.
 - A round island is an uneven oval, longer one way than the other and swollen on one side. Avoid a
   disc. A teardrop is a round body with a tail that narrows to a point in the island's lee, the way
-  sand trails behind an island.
+  sand trails behind an island. A ring is a closed loop of land, wider on one side, round a shallow
+  lagoon: the lagoon's shore is sand all round, and the outer coast is sand all round or rock all
+  round.
 - No archipelago yet: the generator can draw several pieces of land, but every piece must be
   reachable on foot, so no recipe draws one.
 - The skeleton and the coast's bays and headlands are scaled to the size, so an island of any size
@@ -56,10 +61,8 @@ Contents:
   coast is rock. Sand stays where the waves let it. An island with a bay has its beach in the bay,
   over a third to a half of the coast. An island without a bay has a shorter beach in its lee, the
   side that faces away from the swell. A teardrop has its beach round the end of its tail. Whatever
-  its shape and size, about one island in eight has a beach all the way round, as a sand island
-  has, and about one in ten has no beach at all. A beach all round takes a band of the flat land,
-  so a slender island with one seldom passes the playability checks, and most sand islands are
-  compact. Each world draws the heading
+  its shape and size, about one island in seven has a beach all the way round, as a sand island
+  has, and about one in ten has no beach at all. Each world draws the heading
   its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
   where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
   coast that faces the swell.
@@ -86,28 +89,29 @@ Contents:
 
 ## Playability
 
-Every world is checked before it is played on: its largest stretch of flat land is large enough,
-the ground under a house's footprint is level, the land is one piece, no part of it is too narrow
-to use, and it fits the world. The coast needs no check: the game asks for no beach, and where an
-island has one it is a single stretch by construction. A world that fails gives way to another
-drawn from the same seed, up to a limit, so the same seed and size always make the same world. The
-checks' values: `packages/island/world/Playability.ts`.
+Every world's flat land is its size's by construction: its largest stretch of flat land is
+measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
+checked before it is played on: the ground under a house's footprint is level, the land is one
+piece, no part of it is too narrow to use, and it fits the world. The coast needs no check: the
+game asks for no beach, and where an island has one it is a single stretch by construction. A
+world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
+size always make the same world. The checks' values: `packages/island/world/Playability.ts`.
 
 ## The sea floor
 
 - The sea floor is built as the land is, in layers that each draw one thing: the terrain's sand and
   rock, the stones that stand on it, the life attached to the floor, and the life that swims. The
-  floor's large shapes (the lagoon, its edge, the fall, the reef) are the terrain's own heights.
+  floor's large shapes (the sand flat, its edge, the fall, the reef) are the terrain's own heights.
   What is small (a stone, a coral, a meadow's shoots) is a model on the floor.
 - The shallows are the floor that is seen through the water: from the shore out to 10 m of depth,
   where the game's camera no longer tells the sand from the deep water.
 - The floor's depth is real, and the water's colour comes from it. The depth comes in levels with
   lines between them, so the sea round the island has bands of colour, not one fade from pale to
   deep blue:
-  - The lagoon's floor is sand, level and a couple of metres deep off a beach, 4 to 5 m deep off
-    the rock coast, where a cliff stands in about 3 m of water. From the shore the bed goes down
-    to it fast and levels off.
-  - At the lagoon's edge the bed falls away over a rounded brink, at a slope of about one in two,
+  - Round the island lies a flat of sand, level and a couple of metres deep off a beach, 4 to 5 m
+    deep off the rock coast, where a cliff stands in about 3 m of water. From the shore the bed
+    goes down to it fast and levels off. A ring island's lagoon has a level floor of its own.
+  - At the flat's edge the bed falls away over a rounded brink, at a slope of about one in two,
     and runs down to the deep floor at 40 to 55 m. The deep floor's depth varies from place to
     place, so no ring of one depth runs round the island.
   - The shallows reach about the island's radius out or more off a beach and a half to four fifths
@@ -117,7 +121,7 @@ checks' values: `packages/island/world/Playability.ts`.
   - Away from the coast the floor's contours round off: they follow the coast as a whole, blurred,
     rather than the nearest stretch alone. No crease or line runs out from the coast across the
     floor.
-  - The lagoon behind a reef is a closed hollow, at most a few metres deep.
+  - The flat behind a reef is a closed hollow, at most a few metres deep.
 - The floor's ground is sand, but for the island's own rock running down under the sand at a rocky
   coast's foot, and the reef. No stone is drawn on the ground: a stone of any size is a solid of
   its own.
@@ -126,18 +130,18 @@ checks' values: `packages/island/world/Playability.ts`.
   solid of its own on the bed, from a cobble half buried in the sand to a stack that stands out of
   the water. A few stacks stand out of the sea round an island, where the water is shallow enough
   for their size; none stands as high as the island.
-- The reef is the terrain's rock standing through the sand: a platform along the lagoon's edge and
+- The reef is the terrain's rock standing through the sand: a platform along the flat's edge and
   out over the fall, its top about a metre under the sea. It is part of the floor's height, not a
   solid placed on the sand. No reef stands out of the sea.
   - The reef comes in arcs, each some tens of metres long and up to about 30 m wide: a few large
     masses to an island, never many small ones. There is most reef on the side that faces the
     swell, some off the rock coast in the lee and none off a beach in the lee. Some stretches of
     coast have none, and the reef never closes a ring round the island.
-  - An arc's two sides differ. Its back, toward the lagoon, has lobes and bays and slopes gently,
+  - An arc's two sides differ. Its back, toward the shore, has lobes and bays and slopes gently,
     and the sand is banked up against it, so the rock comes out of the sand over a few decimetres.
     Its front, toward the sea, is steep and cut into spurs and grooves that run down the fall.
   - Sand channels cut through an arc. They wind, widen and close, and the top holds pools of sand.
-  - Behind an arc a few patch reefs stand in the lagoon, their tops a little lower than the
+  - Behind an arc a few patch reefs stand on the flat, their tops a little lower than the
     arc's, with the sand banked up round them.
   - No reef stands against the shore or in a beach's surf: the sand there is clear.
 - A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
