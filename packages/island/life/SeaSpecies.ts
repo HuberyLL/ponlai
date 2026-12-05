@@ -255,5 +255,6 @@ export const TURTLE_SKIN = { shell: 0x5a4a2c, streak: 0x2a2014, ochre: 0x8a6a34,
  * rings, the oral arms pale; the bell's clearness is the painter's coverage (jellySkin). The
  * island's moon jellies give a pale blue-green light by night, as its yunpeng gives a white one
  * on land (the real animal gives none): `glow`, the colour (linear) and the strength of the
- * brightest tissue on a clear night (emission, scene units). */
+ * brightest tissue on a clear night (emission, scene units), from which each jelly's local light
+ * takes its intensity (SeaLife.ts `seaLifeLights`). */
 export const JELLY_SKIN = { bell: 0x8c9ca6, margin: 0xb0bec6, gonad: 0xb48cb4, arm: 0xa4a2b4, rough: 0.22, glow: { color: [ 0.3, 0.8, 1 ], level: 0.012 } } as const;

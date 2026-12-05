@@ -111,8 +111,9 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   horn. It is the one swimmer of the deep water.
 - In the upper water of the moat, loose swarms of eight to twenty moon jellies (Aurelia aurita,
   the bell 50 to 70 cm across), clear bells with four pale horseshoe gonads, pulsing slowly as they
-  drift. By night they give a pale blue-green light of their own, brighter with each pulse: the
-  sea's lamps, as the yunpeng are the meadow's (the real animal gives none).
+  drift. By night they give a pale blue-green light of their own, brighter with each pulse, which
+  lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
+  yunpeng are the meadow's (the real animal gives none).
 - Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
   hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
   1.1 m), dark greenish blue, grazing.

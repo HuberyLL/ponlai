@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { type Shared, type WaveMaps, type SwimmerCapsule, SWIMMER_SHADOWS, TEMPORAL, runSteps, setSwimmerShadows } from '../../render/index.ts';
+import { type Shared, type WaveMaps, type SwimmerCapsule, type LocalLightKind, type LocalSource, SWIMMER_SHADOWS, TEMPORAL, runSteps, setSwimmerShadows } from '../../render/index.ts';
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
 import { rayGeometry, turtleGeometry, jellyGeometry } from './CreatureGeometry.ts';
-import { makeSwimmerMaterial, fishSkin, raySkin, turtleSkin, jellySkin, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
+import { makeSwimmerMaterial, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
 import * as SP from './SeaSpecies.ts';
 
 // The sea's life round the island.
@@ -30,7 +30,11 @@ import * as SP from './SeaSpecies.ts';
 //   - giant trevally, two to four together, patrolling the moat's sand fast and wide
 //   - one whale shark on a wide loop in the open sea, well off the reef's fall, near the surface
 //   - moon jellies drifting in loose swarms in the upper water of the moat, their bells pulsing,
-//     and by night giving a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`)
+//     and by night giving a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`), which
+//     lights what lies round each: a local light per jelly under the water, at its bell, of the
+//     intensity its glow gives and pulsing with it (`seaLifeLights`, render/lighting/LocalLights.ts),
+//     its place read at the scene time each lit frame. A light per jelly, not per swarm: they cost
+//     the same within the measurement's noise, and each jelly's own pool moves and pulses with it
 //   - round the reefs (the stones that hold life and the reef bodies' tops): pale shoals of
 //     blue-green chromis hovering close over them, knobsnout parrotfish grazing in small groups
 //   - schools of double-lined fusiliers picking plankton in mid-water in the passes through the
@@ -73,6 +77,9 @@ import * as SP from './SeaSpecies.ts';
 const TAU = Math.PI * 2;
 // the finite difference's step (s) for the heading and the pitch
 const STEP = 0.2;
+// where a moon jelly's light ends (m from its bell): by then its light has fallen, by the distance
+// alone, to some a tenth of what it gives the floor under it
+const JELLY_REACH = 4;
 
 type Range = readonly [ number, number ];
 
@@ -138,6 +145,9 @@ interface Kind {
 	shadow?: { across: boolean; half: number; radius: number };
 	// a school's shadow: the share of the beam its fish stop over its outline from above
 	school?: number;
+	// its own light by night (a moon jelly's): its glow (the colour, linear, and the strength) and
+	// where each member's local light ends (m)
+	light?: { glow: { color: readonly [ number, number, number ]; level: number }; reach: number };
 }
 
 const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
@@ -395,6 +405,7 @@ function kinds(): Kind[] {
 			// 50 to 70 cm, some 1.6 times its species' largest, in swarms of fewer over the same
 			// water (the swarm's spread set for 14, the members' mean)
 			name: 'moon jellies', motion: 'jelly', paint: jellySkin( SP.JELLY_SKIN ), geometry: jellyGeometry,
+			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
 			capacity: 4 * 20, groups: ( H ) => clamp( Math.round( H.coastLength / 120 ), 1, 4 ), members: [ 8, 20 ],
 			scale: [ 0.5, 0.7 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,
 			clear: 0.8, ceiling: - 0.5, pitch: 0, bank: 0,
@@ -603,7 +614,48 @@ export class SeaLife {
 		} );
 		this.habitat = habitat;
 		this.groups = runSteps( layout( habitat, this.kinds ) );
+		// a local light per member of a kind with a light of its own, in the groups' order: under the
+		// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts
+		// `jellyLightPerGlow`) over its diameter squared, scaled as the glow is (`lamp`)
+		const perGlow = jellyLightPerGlow();
+		for ( const g of this.groups ) {
+
+			const light = g.kind.light;
+			if ( ! light ) continue;
+			for ( const m of g.members ) {
+
+				const k = light.glow.level * this.lamp * perGlow * m.scale * m.scale;
+				const base = new THREE.Vector3( ...light.glow.color ).multiplyScalar( k );
+				this.glowing.push( { g, m, base, source: { position: new THREE.Vector3(), intensity: base.clone(), range: light.reach, water: true } } );
+
+			}
+
+		}
 		this.update( time, 0 );
+
+	}
+
+	// the members that give a light of their own, each with its source and its intensity at the
+	// pulse's share 1
+	private readonly glowing: { g: Group; m: Member; base: THREE.Vector3; source: LocalSource }[] = [];
+	private readonly sources: LocalSource[] = [];
+
+	/** The lights of the members that give one (the moon jellies), every one wherever the camera
+	 * looks, at scene time `time`: each at its bell, as bright as its glow's pulse (`jellyPulse` at
+	 * its stroke's phase). A function of the time alone, as their poses are; the same sources each
+	 * call, moved. */
+	glowSources( time: number ): LocalSource[] {
+
+		this.sources.length = 0;
+		for ( const { g, m, base, source } of this.glowing ) {
+
+			this.where( g, m, time, this.p0 );
+			source.position.set( this.p0.x, this.p0.y, this.p0.z );
+			source.intensity.copy( base ).multiplyScalar( jellyPulse( m.phase + TAU * m.freq * time ) );
+			this.sources.push( source );
+
+		}
+		return this.sources;
 
 	}
 
@@ -863,5 +915,14 @@ export class SeaLife {
 		return P;
 
 	}
+
+}
+
+/** The moon jellies' light by night as a kind of local light (lighting/LocalLights.ts): a source per
+ * jelly under the water, moving with it, read at the scene time `time` gives. No tier changes its
+ * cost, and it keeps no history: a function of the scene clock. */
+export function seaLifeLights( seaLife: SeaLife, time: () => number ): LocalLightKind {
+
+	return { name: 'moon jellies', cost: 'none', testMode: 'stateless', moves: true, sources: () => seaLife.glowSources( time() ) };
 
 }

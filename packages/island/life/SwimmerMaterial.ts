@@ -379,6 +379,55 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 
 }
 
+/** The pulse's share of a moon jelly's glow at the stroke's phase (rad): `jellySkin`'s, 0.6 with
+ * the bell at rest to 1.1 at the height of its contraction. */
+export const jellyPulse = ( phase: number ): number => ( ( Math.sin( phase ) * 0.5 + 0.5 ) ** 2 ) * 0.5 + 0.6;
+
+/** The light a moon jelly's bell gives per unit of its glow's strength and of its diameter squared,
+ * at the pulse's share 1: the intensity (the illuminance at 1 m) of a local light standing for it
+ * (lighting/LocalLights.ts), so its light and its glow are one quantity. `jellySkin`'s glow on the
+ * pixels each tissue covers (its light times its coverage), averaged over the bell's disc as seen
+ * from above (the slant's at normal incidence) by a polar grid, times the disc's area: two layers
+ * (the bell's outer and inner surface, each drawn with its own coverage) over a mean projection of
+ * half the disc's area from all directions. The oral arms, under the bell and far smaller, are left
+ * out. */
+export function jellyLightPerGlow(): number {
+
+	const smooth = ( a: number, b: number, x: number ) => {
+
+		const t = Math.min( Math.max( ( x - a ) / ( b - a ), 0 ), 1 );
+		return t * t * ( 3 - 2 * t );
+
+	};
+	const RINGS = 64, SPOKES = 256;
+	let sum = 0, area = 0;
+	for ( let i = 0; i < RINGS; i ++ ) for ( let j = 0; j < SPOKES; j ++ ) {
+
+		const s = ( i + 0.5 ) / RINGS, turn = ( j + 0.5 ) / SPOKES, a = turn * Math.PI * 2;
+		const x = Math.sin( a ) * 0.5 * s, z = Math.cos( a ) * 0.5 * s;
+		const margin = smooth( 0.8, 0.97, s );
+		let ring = 0;
+		for ( let k = 0; k < 4; k ++ ) {
+
+			const b = ( k + 0.5 ) / 4 * Math.PI * 2, ox = Math.sin( b ), oz = Math.cos( b );
+			const dx = x - ox * 0.15, dz = z - oz * 0.15, d = Math.hypot( dx, dz );
+			const open = smooth( - 0.55, - 0.15, ( dx * ox + dz * oz ) / Math.max( d, 1e-4 ) );
+			ring = Math.max( ring, ( 1 - smooth( 0.008, 0.018, Math.abs( d - 0.06 ) ) ) * open );
+
+		}
+		const f = turn * 16 - Math.floor( turn * 16 );
+		const canal = ( 1 - smooth( 0.04, 0.1, Math.abs( f - 0.5 ) ) ) * smooth( 0.4, 0.55, s );
+		const cover = Math.max( Math.min( 0.07, 0.5 ), margin * 0.4, ring * 0.6, canal * 0.25 );
+		const lit = Math.max( ring, margin * 0.8, canal * 0.45, 0.12 );
+		// (each cell's area grows with its radius)
+		sum += lit * cover * s;
+		area += s;
+
+	}
+	return 2 * ( sum / area ) * ( Math.PI * 0.25 ) / 2;
+
+}
+
 // ------------------------------------------------------------------ rays and the turtle
 
 /** A ray's skin: the back mottled, the belly pale; `spots`, pale spots over the back, one in most
