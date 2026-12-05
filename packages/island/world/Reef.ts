@@ -59,9 +59,13 @@ const TOP = { back: 0.8, backBand: [ 0.03, 0.5 ], moat: 0.9, moatBand: [ 0.45, 0
 // sand the rock lies between its masses.
 const SAND = { pond: [ 0.6, 1.5 ], pondBand: [ 0.05, 0.4 ], moat: [ 2.5, 3.8 ], moatSize: 60, moatBand: [ 0.45, 0.75 ], under: 1.2 } as const;
 // The rock's share of the floor in the crest, the flat and the moat, each in the lee and on the
-// swell's side; the bands of the way in between them; and the half width of the noise's window
-// across which a mass rises from the low rock to its top.
-const COVER = { crest: [ 0.45, 0.98 ], flat: [ 0.35, 0.8 ], moat: [ 0.2, 0.3 ], crestBand: [ 0.05, 0.18 ], flatBand: [ 0.4, 0.7 ], edge: 0.05 } as const;
+// swell's side; the bands of the way in between them; and the widths of the noise's window across
+// which a mass rises: from the sand's level up to its top (`rise`) and, outside its outline, from
+// the low rock up to the sand's level (`edge`). The outline is where the rock comes through the
+// sand, and the rock leaves the sand there at no slope and steepens above it, as a foot that sand
+// has drifted against: a mass's side takes metres, so the floor's lattice draws it and its outline
+// without steps.
+const COVER = { crest: [ 0.45, 0.98 ], flat: [ 0.35, 0.8 ], moat: [ 0.2, 0.3 ], crestBand: [ 0.05, 0.18 ], flatBand: [ 0.4, 0.7 ], edge: 0.05, rise: 0.09 } as const;
 // The masses: their noise's size (m, four octaves), the warp of the plane they are drawn in (a
 // noise's size and reach, m), a finer noise over it (its reach in the masses' noise and its
 // size, m), so an outline has detail down to a couple of metres, and the size (m) of the noise
@@ -78,7 +82,7 @@ const NET = { size: 30, peak: 0.35, fall: 2.5, band: [ 0.2, 0.35, 0.65, 0.85 ] }
 // noise's size (R); the step (m) the noise's slope is taken over, the distance from a pass's side
 // (m) over which the reef comes back and a noise's reach and size (m) that make that side ragged, how much deeper than the moat a pass is at the crest's line
 // (m), and how far under the bed the rock lies in one (m).
-const CHANNEL = { turns: 0.55, wind: 0.25, windSize: 0.6, width: [ 0.1, 0.3 ], widthSize: 0.8, step: 0.6, bank: 6, ragged: 4, raggedSize: 8, deeper: 1.2, bury: 3 } as const;
+const CHANNEL = { turns: 0.55, wind: 0.25, windSize: 0.6, width: [ 0.1, 0.3 ], widthSize: 0.8, step: 0.6, bank: 6, ragged: 4, raggedSize: 8, deeper: 1.2, bury: 2 } as const;
 // The holes: their noise's size (R) and the window of it they fill, their depth under the sand
 // round them (m), and the band of the way in that has them (none, whole, whole, none).
 const HOLE = { size: 0.5, window: [ 0.82, 0.94 ], depth: 4, band: [ 0.04, 0.14, 0.4, 0.5 ] } as const;
@@ -205,7 +209,8 @@ export function planReef( x: number, z: number, ox: number, oz: number, d: numbe
 	const crestBand = 1 - smoothstep( COVER.crestBand[ 0 ], COVER.crestBand[ 1 ], u ), flatBand = 1 - smoothstep( COVER.flatBand[ 0 ], COVER.flatBand[ 1 ], v );
 	const cover = lerp( lerp( lerp( COVER.moat[ 0 ], COVER.moat[ 1 ], facing ), lerp( COVER.flat[ 0 ], COVER.flat[ 1 ], facing ), flatBand ), lerp( COVER.crest[ 0 ], COVER.crest[ 1 ], facing ), crestBand )
 		* ( 1 - open ) * ( 1 - none ) * ( 1 - hole );
-	let mass = 0;
+	// (how far the masses' noise lies over their threshold: under 0 outside a mass's outline)
+	let over = - 1;
 	if ( cover > 0.002 ) {
 
 		// (the warped plane the masses are drawn in, so their outlines bend)
@@ -214,11 +219,13 @@ export function planReef( x: number, z: number, ox: number, oz: number, d: numbe
 		let n = lerp( fbm2( wx / MASS.patch + ox - 40.3, wz / MASS.patch + oz + 8.8, 3 ), fbm2( wx / MASS.size + ox + 31.4, wz / MASS.size + oz + 15.9, 4 ), flatBand ) + MASS.fine * fbm2( x / MASS.fineSize + ox + 2.7, z / MASS.fineSize + oz - 11.8, 2 );
 		const net = band( NET.band, v );
 		if ( net > 0 ) n = lerp( n, Math.max( n, NET.peak - NET.fall * Math.abs( fbm2( wx / NET.size + ox - 14.1, wz / NET.size + oz + 26.6, 2 ) ) ), net );
-		const t = threshold( cover );
-		mass = smoothstep( t - COVER.edge, t + COVER.edge, n ) * smoothstep( 0, 0.03, cover );
+		over = n - threshold( cover ) - ( 1 - smoothstep( 0, 0.03, cover ) );
 
 	}
-	const rockFlat = top + ( sandFlat - base + SAND.under ) * ( 1 - mass );
+	// (at the outline the rock is at the sand's level; inside it rises to its top, whose relief
+	// comes in with the rise; outside it goes down under the sand)
+	const up = smoothstep( 0, COVER.rise, over );
+	const rockFlat = sandFlat + ( top - sandFlat ) * up + SAND.under * smoothstep( 0, COVER.edge, - over );
 
 	const rock = Math.max( CREST.least, lerp( rockFlat, rockFore, fore ) ), sand = lerp( sandFlat, sandFore, fore );
 	out.rock = - rock; out.sand = sand; out.cover = lerp( cover, 1 - buried, fore );

@@ -145,8 +145,8 @@ from the stand to the colony, the large before the small.
 - The corals grow in stands 5 to 20 m across, in the browns of their zooxanthellae, most along a
   body's rim and fewer in the middle of a wide top. Between the stands the reef rock carries only
   its growth of algae (`docs/design/island.md`, The sea floor).
-- On the sand, tape seagrass (Enhalus acoroides) in meadows on the sheltered shallows, off the
-  surf, the stones and the reef: clumps of shoots, each of three to five strap leaves 0.5 to 1.3 m
+- On the sand, tape seagrass (Enhalus acoroides) in meadows on the platform's sand, off the
+  shore, the stones and the reef: clumps of shoots, each of three to five strap leaves 0.5 to 1.3 m
   long, arching over as they rise and swaying with the swell, a little longer in deeper water. The
   clumps overlap into a closed meadow, and its leaves shade the sand under them.
 - Nothing grows on the stones at the cliffs' feet.
