@@ -110,8 +110,9 @@ size always make the same world. The checks' values: `packages/island/world/Play
   lines between them, so the sea round the island has bands of colour, not one fade from pale to
   deep blue:
   - The island stands on a platform of reef rock that runs all the way round it. The platform is
-    the island's own: its width and its depths do not follow where the beach is. A beach is a
-    wedge of sand at the shore, and a cliff stands in about 3 m of water.
+    the island's own: its width, its depths, its reef and its seagrass do not follow where the
+    beach is. The island stands on it. A beach is a wedge of sand at the shore whose toe meets
+    the moat within about 7 m of the waterline, and a cliff stands in about 3 m of water.
   - Behind the shore's first metres lies the moat, a floor of sand 2.5 to 4 m down, the deepest
     part of the platform. A ring island's lagoon has a level floor of its own.
   - Seaward of the moat the rock comes up through the sand: first patch reefs and a net of
@@ -149,7 +150,7 @@ size always make the same world. The checks' values: `packages/island/world/Play
   - From above, the reef is darker than any sand. A thick brown growth of algae covers its rim, its
     front and most of its top, and leaves paler patches grazed short. The corals and the seaweed
     stand on that rock (`docs/design/life-and-islanders.md`).
-  - No reef stands against the shore or in a beach's surf: the sand there is clear.
+  - No reef stands against the shore, beach or cliff: the first metres of sand there are clear.
 - A stone is a piece of the island's rock and breaks as the cliff does: along its joints and its
   beds. It reads by its steps, ledges and clefts, never as a rounded lump. A stack keeps the
   rock's joints and its beds' dip; a fallen block lies tilted. The breaks are sharp above the
@@ -161,9 +162,9 @@ size always make the same world. The checks' values: `packages/island/world/Play
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass in meadows on the platform's sand, in the moat and the larger pools, off the surf,
-    the stones and the reef's rock, more of it in the lee. Its blades alone draw a meadow: the
-    sand under them is the bed's, in their shade.
+  - seagrass in meadows on the platform's sand, in the moat and the larger pools, off the
+    shore's first metres, the stones and the reef's rock, more of it in the lee. Its blades alone
+    draw a meadow: the sand under them is the bed's, in their shade.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.

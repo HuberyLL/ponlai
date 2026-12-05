@@ -86,8 +86,8 @@ const HOLE = { size: 0.5, window: [ 0.82, 0.94 ], depth: 4, band: [ 0.04, 0.14, 
 // shore) for the crest and the flat behind it, and from the shore (`v`: 1 at the shore .. 0 at the
 // crest, or `most` R out on a platform wider than that) for the moat and the back reef.
 const ZONES = { most: 1.2 } as const;
-// Where no reef stands: within `coast` m of the land (the cliff's foot and its fallen blocks), in a
-// beach's surf and in a lagoon (Terrain.ts).
+// Where no reef stands: within `coast` m of the land, whatever the coast is made of (the cliff's
+// foot and its fallen blocks, the beach's swash), and in a lagoon (Terrain.ts).
 const NONE = { coast: [ 4, 8 ] } as const;
 // How `inside` is read (m of it per m the rock stands over the sand), and its limit.
 const INSIDE = 3, LIMIT = 8;
@@ -148,11 +148,11 @@ export const reefPlan = (): ReefPlan => ( { inside: - LIMIT, rock: 0, sand: 0, p
 /**
  * The reef's plan at ( x, z ) into `out`. `ox`, `oz` are the world's noise offsets; `d` the land's
  * distance (m); `q` the terrain's seaward coordinate and `crestAt` its value at the crest (m);
- * `facing` how far round to the island's swell side the point lies (0 .. 1); `surf` a beach's surf
- * and `lagoon` a lagoon's share (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the
+ * `facing` how far round to the island's swell side the point lies (0 .. 1); `lagoon` a
+ * lagoon's share (0 .. 1); ( nx, nz ) the way out to sea (a unit vector); `R` the
  * island's radius (m).
  */
-export function planReef( x: number, z: number, ox: number, oz: number, d: number, q: number, crestAt: number, facing: number, surf: number, lagoon: number, nx: number, nz: number, R: number, out: ReefPlan ): ReefPlan {
+export function planReef( x: number, z: number, ox: number, oz: number, d: number, q: number, crestAt: number, facing: number, lagoon: number, nx: number, nz: number, R: number, out: ReefPlan ): ReefPlan {
 
 	// ---- the passes
 	const wide = R * lerp( CHANNEL.width[ 0 ], CHANNEL.width[ 1 ], slow( x / ( CHANNEL.widthSize * R ) + ox + 6.3, z / ( CHANNEL.widthSize * R ) + oz - 9.9 ) );
@@ -197,7 +197,7 @@ export function planReef( x: number, z: number, ox: number, oz: number, d: numbe
 	}
 
 	// ---- the platform: the rock's tops, the sand's level and the rock's share
-	const none = Math.max( 1 - smoothstep( NONE.coast[ 0 ], NONE.coast[ 1 ], d ), surf, lagoon );
+	const none = Math.max( 1 - smoothstep( NONE.coast[ 0 ], NONE.coast[ 1 ], d ), lagoon );
 	const base = crest + TOP.back * smoothstep( TOP.backBand[ 0 ], TOP.backBand[ 1 ], u ) + TOP.moat * smoothstep( TOP.moatBand[ 0 ], TOP.moatBand[ 1 ], v );
 	const top = base + TOP.swell * smoothstep( 0.02, 0.15, u ) * fbm2( x / TOP.swellSize + ox + 4.1, z / TOP.swellSize + oz - 8.3, 2 ) + TOP.lumps * fbm2( x / TOP.lumpSize + ox - 6.4, z / TOP.lumpSize + oz + 12.2, 2 ) + TOP.relief * fbm2( x / TOP.reliefSize + ox + 0.8, z / TOP.reliefSize + oz + 5.6, 2 );
 	const hole = band( HOLE.band, v ) * smoothstep( HOLE.window[ 0 ], HOLE.window[ 1 ], slow( x / ( HOLE.size * R ) + ox + 17.9, z / ( HOLE.size * R ) + oz - 23.4 ) ) * ( 1 - none );
