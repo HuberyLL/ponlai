@@ -162,9 +162,16 @@ size always make the same world. The checks' values: `packages/island/world/Play
   - rounded stones in a low mottle, close in colour to the sand at the same depth and a little
     greyer at every time of day, with silted sand between them that thins out within a few metres;
   - clean sand whose ripples, a hand's width apart, run along the coast;
-  - seagrass in meadows on the platform's sand, in the moat and the larger pools, off the
-    shore's first metres, the stones and the reef's rock, more of it in the lee. Its blades alone
-    draw a meadow: the sand under them is the bed's, in their shade.
+  - on the sand the swell does not rake, a thin olive film of microalgae in soft patches a few
+    metres across, a little darker than the clean sand, most of it on the sheltered sand where the
+    seagrass grows;
+  - at the foot of the reef's rock and where the sand lies thin over it, dark rubble strewn on the
+    sand, thinning out within a few metres, so the rock's edge frays into the sand;
+  - seagrass on the platform's sand, in the moat and the larger pools, off the shore's first
+    metres, the stones and the reef's rock, more of it in the lee: meadows with bare gaps in them,
+    smaller patches round them and lone tufts farther out
+    (`docs/design/life-and-islanders.md`). Its blades alone draw a meadow: the sand under them is
+    the bed's, in their shade.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.
