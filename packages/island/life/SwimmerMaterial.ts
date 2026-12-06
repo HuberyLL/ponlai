@@ -10,8 +10,8 @@ import {
 	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, fwidth, uniform,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
-import { PART, wingRoot, type Anatomy } from './FishGeometry.ts';
-import { RAY_ROOT, TURTLE_SHOULDER } from './CreatureGeometry.ts';
+import { PART, type Anatomy } from './FishGeometry.ts';
+import { RAY_ROOT } from './CreatureGeometry.ts';
 import { TISSUE_UNDER_WATER } from './FloorMaterial.ts';
 
 type F = THREE.Node<'float'>;
@@ -27,13 +27,18 @@ type V4 = THREE.Node<'vec4'>;
 // The vertex stage poses the model by how the kind swims (`Motion`), as tidewater's swimVertex
 // does (4811ba4):
 //   - a fish: a travelling wave down the body that grows toward the tail, sideways, and the
-//     turning bend; its paired fins (wings) turn back about their roots by `fold` (the instance's)
+//     turning bend; its paired fins (wings) fold back by `fold` (the instance's)
 //   - an eagle ray: each wing turns up and down about its root along the body's side, bending
 //     toward its tip, which follows a beat behind; the whip tail trails
-//   - the turtle: the front flippers beat like wings, each turning about its shoulder, down and
-//     back in the power stroke and up and forward in the recovery; the hind ones paddle a little
+//   - the turtle: the front flippers beat like wings, down and back in the power stroke and up and
+//     forward in the recovery, twisting their leading edge down as they come down; the hind ones
+//     paddle a little
 //   - a jelly: the bell's margin draws in and down in a quick contraction and eases back out, a
 //     pulse a stroke; the oral arms trail and sway
+// A part grown on the body (Appendage.ts: a fish's paired fins, the turtle's flippers, a jelly's
+// arms) moves only by bending: each vertex turns (or, an arm, moves) about its station's root by
+// the motion times its weight (aRoot: xyz the root, w the weight, 0 on the root and inside the
+// body), so its root never leaves the body.
 // Then it scales, turns and places the creature by its instance (iPose, iTurn: no instance matrix,
 // the pose is local). Under the temporal modes the same pose at the instance's previous position
 // and phase is the previous position.
@@ -87,7 +92,9 @@ const FOLD = 0.1;
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
 
-// turns v by angle a about the body's long axis (z); about the vertical
+// turns v by angle a about the body's long axis (z); about the vertical; about the axis across
+// (x)
+const turnX = ( v: V3, a: F ) => vec3( v.x, v.y.mul( cos( a ) ).sub( v.z.mul( sin( a ) ) ), v.y.mul( sin( a ) ).add( v.z.mul( cos( a ) ) ) );
 const turnZ = ( v: V3, a: F ) => vec3( v.x.mul( cos( a ) ).sub( v.y.mul( sin( a ) ) ), v.x.mul( sin( a ) ).add( v.y.mul( cos( a ) ) ), v.z );
 const turnY = ( v: V3, a: F ) => vec3( v.x.mul( cos( a ) ).add( v.z.mul( sin( a ) ) ), v.y, v.z.mul( cos( a ) ).sub( v.x.mul( sin( a ) ) ) );
 
@@ -175,6 +182,9 @@ export function swimmerCasterPosition( o: SwimmerBody ): V3 {
 function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 }; place: ( p: V3, at: V3 ) => V3 } {
 
 	const aData = attribute( 'aData', 'vec4' );
+	// a grown part's vertex: its station's root and its bending weight (Appendage.ts)
+	const aRoot = attribute( 'aRoot', 'vec4' );
+	const root = aRoot.xyz, weight = aRoot.w;
 	const pose = attribute( 'iPose', 'vec4' ), turn = attribute( 'iTurn', 'vec4' );
 	const motion = attribute( 'iMotion', 'vec4' );
 	const part = floor( aData.y.add( 0.01 ) );
@@ -187,16 +197,15 @@ function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 
 		const p = positionGeometry.toVar(), n = normalGeometry.toVar();
 		if ( o.motion === 'fish' ) {
 
-			// the paired fins fold back about their roots
+			// the paired fins fold back, each ray bending about its root on the body
 			if ( S ) for ( const [ id, W ] of [ [ PART.PECTORAL, S.pectoral ], [ PART.PELVIC, S.pelvic ] ] as const ) {
 
 				if ( W.rays === 0 ) continue;
 				const t = aData.w.div( Math.max( W.rays - 1, 1 ) );
 				const spread = mix( float( W.lead ), float( W.last ), t );
-				const side = sign( p.x );
-				const angle = spread.mul( 1 - FOLD ).mul( motion.w ).mul( side ).mul( select( isPart( part, id ), 1, 0 ) );
-				const pivot = vec3( side.mul( wingRoot( S, W ) ), W.y, 0.5 - W.u * S.body );
-				p.assign( turnY( p.sub( pivot ), angle ).add( pivot ) );
+				const side = sign( root.x );
+				const angle = spread.mul( 1 - FOLD ).mul( motion.w ).mul( side ).mul( weight ).mul( select( isPart( part, id ), 1, 0 ) );
+				p.assign( turnY( p.sub( root ), angle ).add( root ) );
 				n.assign( turnY( n, angle ) );
 
 			}
@@ -243,27 +252,30 @@ function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 
 			const bell = select( isPart( part, PART.BELL ), 1, 0 );
 			const s2 = u.mul( u );
 			const squeeze = float( 1 ).sub( pulse.mul( s2 ).mul( 0.35 ).mul( bell ) );
-			const arm = float( 1 ).sub( bell );
-			const sway = sin( phase.mul( 0.5 ).sub( u.mul( 2.5 ) ).add( aData.z ) ).mul( u ).mul( 0.05 ).mul( arm );
+			// the arms sway and lift by their bending weight: none at the root in the bell
+			const arm = float( 1 ).sub( bell ).mul( weight );
+			const sway = sin( phase.mul( 0.5 ).sub( u.mul( 2.5 ) ).add( aData.z ) ).mul( 0.05 ).mul( arm );
 			p.assign( vec3( p.x.mul( squeeze ).add( sway ), p.y.sub( pulse.mul( s2 ).mul( 0.07 ).mul( bell ) ).add( pulse.mul( 0.02 ).mul( arm ) ), p.z.mul( squeeze ).add( sway.mul( 0.6 ) ) ) );
 			// the margin's surface turns down as it draws in
 			n.assign( normalize( n.sub( vec3( p.x, 0, p.z ).mul( pulse.mul( u ).mul( 0.6 ).mul( bell ) ) ) ) );
 
 		} else {
 
-			// the turtle: the front flippers beat like wings, each turning as a whole about its
-			// shoulder: up and down about the body's long axis, and back as it comes down, forward as
-			// it rises (the power stroke goes down and back); the hind ones paddle a little, half
-			// as often
-			const flip = select( isPart( part, PART.FLIPPER ), 1, 0 );
-			const front = aData.w.lessThan( 1.5 );
-			const side = sign( p.x );
-			const F = TURTLE_SHOULDER;
-			const pivot = vec3( side.mul( select( front, F.front[ 0 ], F.hind[ 0 ] ) ), F.y, select( front, F.front[ 1 ], F.hind[ 1 ] ) );
-			const lift = select( front, sin( phase ).mul( 0.6 ), sin( phase.mul( 0.5 ) ).mul( 0.15 ) ).mul( motion.y ).mul( side ).mul( flip );
-			const sweep = select( front, sin( phase.add( 0.6 ) ).mul( - 0.3 ), float( 0 ) ).mul( motion.y ).mul( side ).mul( flip );
-			p.assign( turnY( turnZ( p.sub( pivot ), lift ), sweep ).add( pivot ) );
-			n.assign( turnY( turnZ( n, lift ), sweep ) );
+			// the turtle: the front flippers beat like wings, bending up and down about the body's
+			// long axis, back as they come down and forward as they rise (the power stroke goes down
+			// and back), the leading edge twisting down on the downstroke; the hind ones paddle a
+			// little, half as often. Each vertex turns about its station's root by its weight, so the
+			// flipper bends out of the shell and its root stays in it.
+			const front = isPart( part, PART.FLIPPER );
+			const flip = select( front.or( isPart( part, PART.HIND_FLIPPER ) ), 1, 0 ).mul( weight ).mul( motion.y );
+			const side = sign( root.x );
+			const lift = select( front, sin( phase ).mul( 0.8 ), sin( phase.mul( 0.5 ) ).mul( 0.2 ) ).mul( side ).mul( flip );
+			const sweep = select( front, sin( phase.add( 0.6 ) ).mul( - 0.3 ), float( 0 ) ).mul( side ).mul( flip );
+			// (the downstroke runs while cos( phase ) < 0: turning about x by a positive angle takes the
+			// leading edge, ahead in +z, down)
+			const twist = select( front, cos( phase ).mul( - 0.4 ), float( 0 ) ).mul( flip );
+			p.assign( turnY( turnZ( turnX( p.sub( root ), twist ), lift ), sweep ).add( root ) );
+			n.assign( turnY( turnZ( turnX( n, twist ), lift ), sweep ) );
 
 		}
 		return { p, n: normalize( n ) };

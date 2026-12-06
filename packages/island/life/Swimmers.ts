@@ -36,7 +36,9 @@ export class Swimmers {
 		this.capacity = capacity;
 		const geometry = new THREE.InstancedBufferGeometry();
 		geometry.index = base.index;
-		for ( const a of [ 'position', 'normal', 'aData' ] ) geometry.setAttribute( a, base.getAttribute( a ) );
+		// every vertex attribute of the model (position, normal, aData, aRoot: FishGeometry.ts), so the
+		// material never reads one the instanced copy left out (it would read zeros, with no error)
+		for ( const [ a, b ] of Object.entries( base.attributes ) ) geometry.setAttribute( a, b );
 		const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( capacity * 4 ), 4 );
 		this.attrs = { iPose: attr(), iTurn: attr(), iMotion: attr(), iBefore: attr() };
 		for ( const [ a, b ] of Object.entries( this.attrs ) ) geometry.setAttribute( a, b );
