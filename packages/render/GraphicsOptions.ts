@@ -104,7 +104,7 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'upscale', 'image', 'live', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ) ),
 	option( 'sharpening', 'image', 'live', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ) ),
 	option( 'filtering', 'image', 'reload', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
-	option( 'shadowMap', 'shadows', 'reload', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ) ),
+	option( 'shadowMap', 'shadows', 'live', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ) ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'shadows', 'reload', [ 'meadowShadows' ], on( 'meadowShadows' ) ),
 	// those shadows over the whole scene: at a culm's foot, in a rock's seams
@@ -113,7 +113,7 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'clouds', 'world', 'live', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ) ),
 	option( 'haze', 'world', 'reload', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
 	// (the sea's mirror's size over the render's, per axis)
-	option( 'reflections', 'world', 'reload', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
+	option( 'reflections', 'world', 'live', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
 	option( 'vegetation', 'world', 'reload', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ) ),
 	// the reef's colonies laid out (a share of them, thinned evenly)
 	option( 'seaFloor', 'world', 'reload', [ 'seaFloor' ], levels( [ 'seaFloor' ] ) ),

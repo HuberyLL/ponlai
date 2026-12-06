@@ -481,6 +481,15 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		setSharpening( q.sharpening );
 		render.pipeline?.setEffects( q.effects );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
+		// the sun's map: three's shadow pass draws at the new size, and the map is drawn again from
+		// scratch, as a fresh load draws it (SunShadow `invalidate`; the settled signal waits for it)
+		if ( render.sun && render.sun.shadow.mapSize.x !== q.sunShadowMap ) {
+
+			render.sun.shadow.mapSize.set( q.sunShadowMap, q.sunShadowMap );
+			render.sunShadow?.invalidate();
+
+		}
+		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
 

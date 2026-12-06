@@ -24,7 +24,7 @@ import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 // render target (a DepthTexture outside one takes the renderer's sample count). `renderTarget`
 // makes the target of a tuple ahead of the passes (code that still binds its targets by hand,
 // probes and warm-ups); the passes that later draw into the same tuple use that target. Every
-// target the graph makes follows its size class through `setExtents`, and targets the graph does
+// target the graph makes follows its size class through `setExtents` (and `rescale`), and targets the graph does
 // not own (three's display nodes in a chain, which make their own) follow it through `onResize`.
 //
 // A texture may sit in several of those render targets (a resource written alone by one pass and
@@ -581,6 +581,18 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 		};
 		this.extentsSet = true;
 		this.applyExtents();
+
+	}
+
+	/** Changes the scale of a size class its resources share (the object they were declared with) and
+	 * resizes them as `setExtents` does: a setting applied on a running page (ocean/SeaMirror.ts). The
+	 * graph shares no memory between resources, so no other resource follows. */
+	rescale( size: Extract<SizeClass, { of: 'render' | 'canvas' }>, scale: number ): void {
+
+		if ( size.scale === scale ) return;
+		size.scale = scale;
+		this.sizes.rekey();
+		if ( this.extentsSet ) this.applyExtents();
 
 	}
 

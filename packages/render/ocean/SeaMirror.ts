@@ -201,9 +201,9 @@ export class SeaMirror {
 	/** The sun's light in the mirror's scene, sharing the scene's shadow map. */
 	readonly sun = new THREE.DirectionalLight();
 	/** The images' size class. */
-	readonly size: SizeClass;
-	/** The images' linear size against the render's, the guard band left out. */
-	readonly scale: number;
+	readonly size: Extract<SizeClass, { of: 'render' }>;
+	/** The images' linear size against the render's, the guard band left out (`setScale`). */
+	scale: number;
 	private readonly colour: ResourceHandle;
 	private readonly skyImage: ResourceHandle;
 	private readonly distance: ResourceHandle;
@@ -307,6 +307,16 @@ export class SeaMirror {
 		} )();
 		this.skyQuad = new THREE.QuadMesh( skyMaterial );
 		this.skyQuad.name = 'SeaMirror.sky';
+
+	}
+
+	/** Sets the images' linear size against the render's (the quality's `water.mirrorScale`, applied
+	 * on a running page): the graph resizes them as at a resize of the render, so the next frame
+	 * draws what a load at that scale draws. */
+	setScale( scale: number ): void {
+
+		this.scale = scale;
+		this.graph.rescale( this.size, scale * MIRROR_GUARD );
 
 	}
 

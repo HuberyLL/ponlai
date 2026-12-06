@@ -562,7 +562,18 @@ export class SunShadow {
 		// Draw now rather than inside the next scene render, so the copy below lands before any
 		// receiver reads the array. This is what ShadowNode.updateBefore would do with the flag.
 		this.render( renderer, scene, camera, node, keyDir );
-		if ( this.maps.width !== map.width || this.maps.height !== map.height ) this.maps.setSize( map.width, map.height, 2 );
+		if ( this.maps.width !== map.width || this.maps.height !== map.height ) {
+
+			// a new map size (the menu's shadow map, applied live): setSize disposes the array but sizes
+			// only colour layers, and three sizes a target without them from its depth texture; three
+			// would make it again only at a draw into it, after the copy below
+			this.maps.setSize( map.width, map.height, 2 );
+			const image = this.maps.depthTexture!.image as { width: number; height: number };
+			image.width = map.width;
+			image.height = map.height;
+			renderer.initRenderTarget( this.maps );
+
+		}
 		// eslint-disable-next-line ponlai/history-on-graph -- the sun's map array is three's shadow, drawn outside the frame graph (three/ShadowPass.ts): the map just drawn goes into the current step's layer
 		renderer.copyTextureToTexture( map.depthTexture!, this.maps.depthTexture!, null, this.toCurrentLayer );
 		this.currentLayer.max.set( map.width, map.height, CURRENT + 1 );

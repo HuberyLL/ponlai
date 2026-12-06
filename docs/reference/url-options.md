@@ -559,7 +559,7 @@ the island's or the game's.
 - The sea's mirror (`packages/render/ocean/SeaMirror.ts`), the water's one source of reflected
   light:
   - `tier.water.mirrorScale=<k>` sets its images' linear size against the render's (0.5 by
-    default; read at load).
+    default; it also changes on a running page, through the graphics menu's reflections).
   - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
     the sky's panorama alone. So `--toggle "s.flags.seaMirror = on"` times its passes.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is on in the high tier: the

@@ -41,15 +41,14 @@
 // output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
 // `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
 // `frameRate` (FramePacer), `ao` (post/GTAO.ts, read there as it loads), `meadowShadows`
-// (post/MeadowShadows.ts, as it loads), `sunShadowMap` (RenderStages.ts `createLight`),
-// `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
+// (post/MeadowShadows.ts, as it loads), `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
 // grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
 // mode as they load), `taa` (the temporal modes' settings, fsr3/Fsr3Upscaler.ts) and `render`
 // (RenderScale.ts). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
-// `angleGate`, the rain's drop count, the lens effects (`Pipeline.setEffects`) and whether leaves
+// `angleGate`, the rain's drop count, the sun's shadow map's size, the lens effects (`Pipeline.setEffects`) and whether leaves
 // fall (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
@@ -134,8 +133,9 @@ export interface QualityProfile {
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
 	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection
 	render: RenderScaleRule;
-	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets;
-	// `mirrorScale`, the sea's mirror's images) and createWater (ocean/Water.ts: the storm foam)
+	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
+	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, is a
+	// runtime setting (`applySkyQuality`: ocean/SeaMirror.ts `setScale`)
 	water: WaterQuality;
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts)
@@ -156,7 +156,8 @@ export interface QualityProfile {
 	contactShadows: boolean;
 	// the side of the sun's shadow map in texels: the shadows' penumbra is measured in texels, so a
 	// larger map draws sharper ones
-	// read by: RenderStages.ts createLight (the sun's `shadow.mapSize`)
+	// runtime: applied by RenderStages.ts `applySkyQuality` (the sun's `shadow.mapSize`, the map
+	// drawn again from scratch)
 	sunShadowMap: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
@@ -223,7 +224,7 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
