@@ -81,8 +81,8 @@ export interface WorldData {
 	vegetation: Float32Array;
 	rimGround: RimGroundField;
 	rimLip: RimLipData;
-	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the land's box and
-	// 32 m round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
+	// The sea-level section's signed distance (m, clamped to +-LAND_REACH) over the chunks' box and
+	// a margin round it, out to the world's 32 m grid (ChunkMerge.ts fieldBounds).
 	shore: ShoreField;
 	// The height map (WorldShapes.ts `landHeight`) over the same bounds at 0.25 m: the land's top the main thread reads
 	// (ChunkMerge.ts `surfaceHeights`).

@@ -23,7 +23,13 @@ export interface SurfCoast { beach: ShoreField; floor: ShoreField; foreshore: Sh
 /** A field's RGBA float texels, nx by nz. */
 export interface FieldPixels { pixels: Float32Array; nx: number; nz: number }
 
-const MAX_RES = 256;
+// The fields' cell (m) over the shore field's bounds, whatever their extent: the world's fields
+// cover a reef's platform tens of metres beyond the land, and the march's and the smoothing's cost
+// goes as the cells' count.
+const FIELD_CELL = 1;
+const fieldGrid = ( shore: ShoreField ) => ( {
+	nx: Math.max( 2, Math.round( shore.nx * shore.cell / FIELD_CELL ) ), nz: Math.max( 2, Math.round( shore.nz * shore.cell / FIELD_CELL ) ),
+} );
 
 // The shore's distance is clamped to LAND_REACH (the chunks' shore tiles), but the shelter's
 // recovery runs from 18 to 36 m. Beyond the clamp the distance to the coast is the clamp plus the
@@ -139,8 +145,7 @@ export function sampleShore( field: ShoreField, x: number, z: number ): number {
 // so crossing wave systems never inherit the old single-period arrival-time field.
 export function shoreBoundaryPixels( shore: ShoreField ): FieldPixels {
 
-	const scale = Math.min( 1, MAX_RES / Math.max( shore.nx, shore.nz ) );
-	const nx = Math.max( 2, Math.round( shore.nx * scale ) ), nz = Math.max( 2, Math.round( shore.nz * scale ) );
+	const { nx, nz } = fieldGrid( shore );
 	const width = shore.nx * shore.cell, height = shore.nz * shore.cell;
 	const pixels = new Float32Array( nx * nz * 4 );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
@@ -169,8 +174,7 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
 	const started = performance.now();
-	const scale = Math.min( 1, MAX_RES / Math.max( shoreGrid.nx, shoreGrid.nz ) );
-	const nx = Math.max( 2, Math.round( shoreGrid.nx * scale ) ), nz = Math.max( 2, Math.round( shoreGrid.nz * scale ) );
+	const { nx, nz } = fieldGrid( shoreGrid );
 	const info = { x0: shoreGrid.x0, z0: shoreGrid.z0, width: shoreGrid.nx * shoreGrid.cell, height: shoreGrid.nz * shoreGrid.cell,
 		cellX: shoreGrid.nx * shoreGrid.cell / nx, cellZ: shoreGrid.nz * shoreGrid.cell / nz };
 	const dx = direction.x, dz = direction.y;
