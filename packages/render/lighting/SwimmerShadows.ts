@@ -26,7 +26,9 @@ type V3 = THREE.Node<'vec3'>;
 // The map covers the water the camera sees, from the surface down to REACH (`fit`, each frame): the
 // camera's view rays followed at most FAR past where they enter the water, bounded across the
 // light, the span rounded up to a quarter of an octave and centred on whole texels, so a still
-// camera keeps the same map and a moving one does not make the shadows crawl. Whether any caster
+// camera keeps the same map and a moving one does not make the shadows crawl. Its depth range faces
+// the light, which is slanted, so it is widened by the slant across the span to hold the water's
+// whole layer at the map's edges as at its centre. Whether any caster
 // is drawn is known only once the swimmers have moved (`render`, after the frame's life step).
 //
 // The penumbra: the water's particles scatter the beam forward by a small angle (shared.ts
@@ -197,8 +199,12 @@ export class SwimmerShadows {
 		c.quaternion.setFromRotationMatrix( _basis.makeBasis( _x, _y, L ) );
 		c.left = c.bottom = - span / 2;
 		c.right = c.top = span / 2;
-		c.near = 0;
-		c.far = ( TOP + REACH ) / L.y;
+		// the depth range holds the water from TOP over its level to REACH under it across the whole
+		// map: the near and far planes face the light, so the level climbs along them by the light's
+		// slant, up to half a span times ( |x.y| + |y.y| ) from the centre at the corners
+		const slant = span / 2 * ( Math.abs( _x.y ) + Math.abs( _y.y ) ) / L.y;
+		c.near = - slant;
+		c.far = ( TOP + REACH ) / L.y + slant;
 		c.updateProjectionMatrix();
 		c.updateMatrixWorld();
 		this.matrix.value.multiplyMatrices( c.projectionMatrix, c.matrixWorldInverse );
