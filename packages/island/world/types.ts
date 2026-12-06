@@ -14,6 +14,10 @@ export interface SDF {
 	detail2?: ( x: number, y: number, z: number, out: Float32Array, o: number ) => void;
 	// how much rock a cliff has recently shed above a point of the sea floor (0 .. 1)
 	shed?: ( x: number, z: number ) => number;
+	// the height map's solid top at ( x, z ), without the cliff's wall, and whether the wall stands
+	// at ( x, z ) at all (its share of the coast there is above 0)
+	top?: ( x: number, z: number ) => number;
+	walled?: ( x: number, z: number ) => boolean;
 }
 
 export interface MeshData {

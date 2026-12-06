@@ -360,6 +360,8 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 
 	islandSDF.tint = ( x, y, z ) => 0.5 + noise3( x * 0.2 + 9.3, y * 0.16, z * 0.2 ) * 0.3;
 	islandSDF.shed = ( x, z ) => wall.shed( x, z );
+	islandSDF.top = ( x, z ) => { column( x, z ); return map; };
+	islandSDF.walled = ( x, z ) => { column( x, z ); return share > 0; };
 	// Per vertex for the cliff material: the facet's identity (which scar's face it lies on), how
 	// recently that scar fell, the bed coordinate (strata) and the depth below the column's own
 	// top (the meadow, or a ledge cut into the lip; 0 on a scar's floor).

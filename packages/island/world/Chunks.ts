@@ -89,6 +89,7 @@ import {
 } from './WorldShapes.ts';
 import type { Bounds, CasterColumns } from '../../render/data.ts';
 import { surfaceNets } from './SurfaceNets.ts';
+import { groundMesh, wallOverGround, GROUND_STEP } from './GroundMesh.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
 import { floorAt, FLOOR_BOTTOM, FLOOR_TOP } from './Bathymetry.ts';
@@ -473,10 +474,20 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	const island = landIn( window, grow( box, ISLAND_REACH ) ), coastal = landIn( window, grow( box, TILE_REACH ) );
 	mark( 'setup' );
 
-	// --- the island: owned surface-nets quads, simplified (IslandSimplify.ts)
-	const full = island ? islandNets( ctx, ci, cj, 1, true, false ).full : null;
-	mark( 'island' );
-	const islandMesh = full && simplifyIslandMesh( full );
+	// --- the island: the ground's heightfield and the cliff's rock over it (GroundMesh.ts), each
+	// simplified (IslandSimplify.ts)
+	let full: MeshData | null = null, islandMesh: MeshData | null = null;
+	if ( island ) {
+
+		const rock = wallOverGround( sdf, islandNets( ctx, ci, cj, 1, true, false ).full );
+		const g = S / GROUND_STEP;
+		const ground = groundMesh( sdf, { own: [ ci * g, cj * g, ( ci + 1 ) * g, ( cj + 1 ) * g ], aoSdf: aoSdf ?? sdf, contactVisibility: contacts( sdf ), bottom: Y0 } );
+		if ( ctx.canopyShadow ) underCanopy( ground, fp );
+		full = joinIsland( [ rock, ground ] );
+		mark( 'island' );
+		islandMesh = joinIsland( [ simplifyIslandMesh( rock ), simplifyIslandMesh( ground ) ] );
+
+	}
 	mark( 'simplify' );
 
 	// --- the owned stones, each meshed on its own (as chunkWorker.ts meshes them)

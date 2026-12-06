@@ -395,7 +395,7 @@ export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf
 
 // discrete mean curvature per vertex: how fast the normal turns away along the mesh edges
 // (1 / m; positive on convex arrises, negative in hollows and joints), smoothed once
-function meanCurvature( positions: Float32Array, normals: Float32Array, indices: Uint32Array ): Float32Array {
+export function meanCurvature( positions: Float32Array, normals: Float32Array, indices: Uint32Array ): Float32Array {
 
 	const n = positions.length / 3;
 	const sum = new Float32Array( n ), cnt = new Float32Array( n );
