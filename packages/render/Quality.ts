@@ -40,15 +40,15 @@
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
 // output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
 // `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
-// `frameRate` (FramePacer), `ao` (post/GTAO.ts, read there as it loads), `meadowShadows`
-// (post/MeadowShadows.ts, as it loads), `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
+// `frameRate` (FramePacer), `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
 // grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
 // mode as they load), `taa` (the temporal modes' settings, fsr3/Fsr3Upscaler.ts) and `render`
 // (RenderScale.ts). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
-// `angleGate`, the rain's drop count, the sun's shadow map's size, the lens effects (`Pipeline.setEffects`) and whether leaves
+// `angleGate`, the rain's drop count, the sun's shadow map's size, which screen-space shades run
+// (the ambient occlusion, the meadow's shadows and the contact shadows), the lens effects (`Pipeline.setEffects`) and whether leaves
 // fall (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
@@ -140,19 +140,19 @@ export interface QualityProfile {
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts)
 	post: Pick<PostOptions, 'hazeGrid'>;
-	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; built
-	// only where the meadow's screen-space shadows run; `flags=gtao`
-	// overrides it; the screen-space shadows over the whole scene build that prepass too, post/MeadowShadows.ts)
-	// read by: post/GTAO.ts as it loads (`GTAO`)
+	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; runs
+	// only with the meadow's screen-space shadows; `flags.gtao` overrides it; the screen-space shadows
+	// over the whole scene run that prepass too, post/MeadowShadows.ts)
+	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
 	ao: boolean;
-	// the meadow's screen-space shadows and the vegetation's depth prepass they march (in every mode but `off`;
-	// post/MeadowShadows.ts): without them the blades take the coarse shadow of their heights alone,
-	// and the ambient occlusion, which reads the same prepass, is off too; `flags=meadowShadows` overrides it
-	// read by: post/MeadowShadows.ts as it loads (`MEADOW_SHADOWS`)
+	// the meadow's screen-space shadows over the vegetation's depth (post/MeadowShadows.ts): without
+	// them the blades take the coarse shadow of their heights alone, and the ambient occlusion, which
+	// reads the same depth, is off too; `flags.meadowShadows` overrides it
+	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
 	meadowShadows: boolean;
 	// whether those shadows reach the whole scene (the ground, the stones and the bamboo, from the
-	// opaque depth prepass); built only with them; `flags=ssShadow` overrides it
-	// read by: post/MeadowShadows.ts as it loads (`SS_SHADOW`)
+	// opaque depth prepass); only with them; `flags.ssShadow` overrides it
+	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
 	contactShadows: boolean;
 	// the side of the sun's shadow map in texels: the shadows' penumbra is measured in texels, so a
 	// larger map draws sharper ones
@@ -224,7 +224,7 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,

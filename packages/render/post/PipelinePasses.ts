@@ -8,10 +8,9 @@ import * as THREE from 'three/webgpu';
 import { mrt } from 'three/tsl';
 import { TEMPORAL } from './Antialiasing.ts';
 import { overlayMRT, sceneMRT } from './Motion.ts';
-import { SS_SHADOW, screenShadowView } from './MeadowShadows.ts';
-import { GTAO, gtaoView } from './GTAO.ts';
+import { SS_SHADOW, contactShadowsOn, meadowShadowsOn, screenShadowView } from './MeadowShadows.ts';
+import { gtaoOn, gtaoView } from './GTAO.ts';
 import { FrameGraph, type ResourceHandle } from './graph/FrameGraph.ts';
-import { debugFlags } from '../debug/DebugFlags.ts';
 import { displacementField } from '../vegetation/Displacement.ts';
 import { declareExtraPasses } from './ExtraPass.ts';
 import { waveMapsPass } from '../ocean/WaveMaps.ts';
@@ -338,8 +337,9 @@ function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn:
 	let { sceneDepth, meadowCoverage, meadowDepth, meadowShadows: shade } = p.resources;
 	let { gtaoOpaque, gtaoOpaqueDepth, gtaoDepth, gtaoRaw, gtaoBlur, gtao } = p.resources;
 	const depthQuad = p.meadowDepthQuad, shadeQuad = p.meadowShadowQuad;
-	const gtaoOn = () => GTAO && debugFlags.gtao !== false;
-	const ssOn = () => SS_SHADOW && debugFlags.ssShadow !== false;
+	// (which run is chosen on the running page: MeadowShadows.ts `setScreenShade`; the vegetation's
+	// depth runs whatever the choice, as the opaque pass loads it)
+	const ssOn = contactShadowsOn;
 	if ( meadowCoverage && meadowDepth && shade && depthQuad && shadeQuad ) {
 
 		g.addPass( 'meadowDepth', 'scene', ( b ) => {
@@ -364,14 +364,14 @@ function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn:
 			b.read( sceneDepth, 'samples' );
 			if ( SS_SHADOW && gtaoOpaque ) b.readOptional( gtaoOpaque );
 			meadowDepth = b.write( meadowDepth! );
-			return { label: 'meadow shadows', jittered: TEMPORAL, quad: depthQuad };
+			return { label: 'meadow shadows', jittered: TEMPORAL, when: meadowShadowsOn, whenLabel: 'meadowShadows', quad: depthQuad };
 
 		} );
 		g.addPass( 'meadowShadows', 'quad', ( b ) => {
 
-			b.read( meadowDepth! );
+			b.readOptional( meadowDepth! );
 			shade = b.write( shade! );
-			return { label: 'meadow shadows', jittered: TEMPORAL, quad: shadeQuad };
+			return { label: 'meadow shadows', jittered: TEMPORAL, when: meadowShadowsOn, whenLabel: 'meadowShadows', quad: shadeQuad };
 
 		} );
 
@@ -432,8 +432,8 @@ function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn:
 
 		// the blades read their shadows, the ground marches over the resolved depth, the
 		// receivers load the ambient occlusion and the whole scene's shadows
-		if ( shade ) b.read( shade );
-		if ( meadowDepth && ! SS_SHADOW ) b.read( meadowDepth );
+		if ( shade ) b.readOptional( shade );
+		if ( meadowDepth && ! SS_SHADOW ) b.readOptional( meadowDepth );
 		if ( occlusion ) b.readOptional( occlusion );
 
 	};

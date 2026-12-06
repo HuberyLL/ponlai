@@ -105,8 +105,8 @@ import type { TemporalFrame } from './post/TemporalRest.ts';
 import type { SettleFrame } from './post/Settled.ts';
 import type { HazeFrame } from './weather/VolumetricHaze.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
-import { GTAO } from './post/GTAO.ts';
-import { SS_SHADOW } from './post/MeadowShadows.ts';
+import { GTAO, applyScreenAO } from './post/GTAO.ts';
+import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
 
 /** A scene as the query names it: what a load and a scene jump both establish (`sceneOptions`). */
@@ -490,6 +490,10 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 
 		}
 		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
+		// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
+		// receivers taking what a page built without them takes, from the next draw on
+		setScreenShade( q.meadowShadows, q.contactShadows, q.ao );
+		applyScreenAO();
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
 
@@ -970,7 +974,7 @@ export function placeVegetation( render: RenderParts, vegetation: Vegetation, { 
 	if ( roots.length ) scene.add( ...roots );
 	installWindMotionFlag( scene );
 	installVegetationPrepass( scene, vegetation.roots( ( kind ) => kind.prepass ) );
-	// the opaque scene's depth for the ambient occlusion (post/GTAO.ts, the high tier's `ao` setting)
+	// the opaque scene's depth for the ambient occlusion (post/GTAO.ts, built on every tier)
 	// and the screen-space shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`): the ground, and the
 	// plants without a prepass of their own
 	if ( GTAO || SS_SHADOW ) installOpaquePrepass( [ ...ground, ...vegetation.roots( ( kind ) => ! kind.prepass ) ] );

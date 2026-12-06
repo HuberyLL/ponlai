@@ -10,9 +10,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // the submerged stones, the sea floor, the bamboo's culms and the yunpeng drawn before the opaque
 // scene, at the occlusion's half resolution into a target of their own, so that both read the whole
 // scene's depth (theirs beside the vegetation's, VegetationPrepass.ts) before the materials that
-// take them are shaded. It is built with either (GTAO.ts `GTAO`: the high tier's `ao` setting, `flags=gtao`;
-// `SS_SHADOW`: unless `flags=ssShadow:false`), and drawn while either runs: otherwise nothing here
-// is made.
+// take them are shaded. It is built with either (GTAO.ts `GTAO`: on every tier unless
+// `flags=gtao:false`; `SS_SHADOW`: unless `flags=ssShadow:false`), and drawn while either runs (the
+// tier's `ao` and `contactShadows`, on a running page too): otherwise nothing here is made.
 //
 // - A copy draws with a material that shares its mesh's position node and side and writes the
 //   distance along the view (-z in view space; 0, the clear, where none drew) into a single-sampled

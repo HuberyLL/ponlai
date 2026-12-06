@@ -562,14 +562,14 @@ the island's or the game's.
     default; it also changes on a running page, through the graphics menu's reflections).
   - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
     the sky's panorama alone. So `--toggle "s.flags.seaMirror = on"` times its passes.
-- The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is on in the high tier: the
-  tier's `ao` setting builds it, and the opaque scene's depth prepass, at load
-  (`packages/render/post/OpaquePrepass.ts`).
-  - `flags=gtao:false` builds without it, and `flags=gtao` builds with it on another tier.
+- The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is built on every tier, with
+  the opaque scene's depth prepass (`packages/render/post/OpaquePrepass.ts`); the tier's `ao`
+  setting chooses whether it runs, on a running page too (on in the high tier).
+  - `flags=gtao:false` at load builds without it.
   - `__PONLAI__.gtao` holds its parameters (cutoff, recede, base, maxTexels, fullDistance).
-  - At run time, `flags.gtao = false` skips its passes, and the receivers read 1. So
-    `--toggle "s.flags.gtao = on"` times its passes; `--compare` against `?flags=gtao:false` also
-    times the depth prepass.
+  - At run time, `flags.gtao` (true or false) overrides the tier's setting: off, its passes are
+    skipped and the receivers take their own occlusion alone. So `--toggle "s.flags.gtao = on"`
+    times its passes; `--compare` against `?flags=gtao:false` also times the depth prepass.
   - `fgview=gtao.r` shows the occlusion the materials read, and `fgview=gtaoRaw.r` the slices'
     occlusion before the blur.
 - The local lights (`packages/render/lighting/LocalLights.ts`; at night, the yunpeng's light around

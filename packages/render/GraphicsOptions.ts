@@ -106,10 +106,10 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'filtering', 'image', 'reload', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
 	option( 'shadowMap', 'shadows', 'live', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ) ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
-	option( 'meadowShadows', 'shadows', 'reload', [ 'meadowShadows' ], on( 'meadowShadows' ) ),
+	option( 'meadowShadows', 'shadows', 'live', [ 'meadowShadows' ], on( 'meadowShadows' ) ),
 	// those shadows over the whole scene: at a culm's foot, in a rock's seams
-	option( 'contactShadows', 'shadows', 'reload', [ 'contactShadows' ], on( 'contactShadows' ) ),
-	option( 'ao', 'shadows', 'reload', [ 'ao' ], on( 'ao' ) ),
+	option( 'contactShadows', 'shadows', 'live', [ 'contactShadows' ], on( 'contactShadows' ) ),
+	option( 'ao', 'shadows', 'live', [ 'ao' ], on( 'ao' ) ),
 	option( 'clouds', 'world', 'live', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ) ),
 	option( 'haze', 'world', 'reload', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
 	// (the sea's mirror's size over the render's, per axis)

@@ -103,15 +103,15 @@
 // sends the receivers named back to the environment's irradiance (the A/B of each one's cost; for
 // timing only: the bakes and the ground bounce's land stay the volume's, and `ambientVolume = false`
 // gives the old path).
-// `gtao = false` (at load) builds without the screen-space ambient occlusion and the opaque
-// scene's depth prepass it reads (post/GTAO.ts, post/OpaquePrepass.ts), which the high tier's `ao`
-// setting builds; `gtao = true` builds them on a tier whose setting is off. At run time `gtao = false` skips
-// their passes and the receivers read 1, so --toggle "s.flags.gtao = on" times it.
+// `gtao = false` (at load) builds without the screen-space ambient occlusion (post/GTAO.ts); at run
+// time `gtao` (true or false) overrides the tier's `ao` setting, which chooses whether it runs, so
+// --toggle "s.flags.gtao = on" times it.
 // `ssShadow = false` (at load) builds the meadow's screen-space shadows over the vegetation's depth
-// alone, as before they reached the whole scene (post/MeadowShadows.ts `SS_SHADOW`; on unless
-// false); at run time it keeps the opaque scene's depth out of the shadows, its prepass skipped unless the
-// occlusion runs, and the receivers other than the meadow read 1, so
-// --toggle "s.flags.ssShadow = on" times it.
+// alone, as before they reached the whole scene (post/MeadowShadows.ts `SS_SHADOW`); at run time
+// `ssShadow` (true or false) overrides the tier's `contactShadows`: off, the opaque scene's depth
+// stays out of the shadows, its prepass skipped unless the occlusion runs, and the receivers other
+// than the meadow read 1, so --toggle "s.flags.ssShadow = on" times it. `meadowShadows` at run time
+// overrides the tier's setting the same way (post/MeadowShadows.ts `meadowShadowsOn`).
 // `localLights = false` (or 0; at load or at run time) turns the local lights off, their clusters'
 // pass skipped and the lit materials' lookup with it (lighting/LocalLights.ts), so
 // --toggle "s.flags.localLights = on" times them by night.

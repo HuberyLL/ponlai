@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { negateOnBackSide, normalView, normalViewGeometry, positionViewDirection, roughness, uniform, vec3 } from 'three/tsl';
-import { floorOcclusion, screenAOAt } from '../post/GTAO.ts';
+import { negateOnBackSide, normalView, normalViewGeometry, positionViewDirection, roughness, select, uniform, vec3 } from 'three/tsl';
+import { floorOcclusion, screenAOAt, screenAOEnabled } from '../post/GTAO.ts';
 import { ambientEnvironment, ambientVolumeOn, specularOcclusion, type AmbientReceiver } from './AmbientSample.ts';
 import { meterAmbient } from './MeterLight.ts';
 import { AMBIENT_SETTINGS, DEFAULT_AMBIENT_SETTINGS as D, type AmbientSettings, type AmbientTables } from '../look/AmbientLook.ts';
@@ -238,7 +238,8 @@ export function diffuseOcclusion( builder: THREE.NodeBuilder ): F {
 
 		const ao = ( builder.context as unknown as Context ).ambientOcclusion;
 		const screen = ( builder as unknown as { material: THREE.Material | null } ).material?.userData.screenAO === true;
-		occlusion = gradeOcclusion( screen ? floorOcclusion( ao.mul( screenAOAt() ) ) : ao ).toVar();
+		// (while the occlusion is off, its own alone: post/GTAO.ts `screenAOEnabled`)
+		occlusion = gradeOcclusion( screen ? select( screenAOEnabled(), floorOcclusion( ao.mul( screenAOAt() ) ), ao ) : ao ).toVar();
 		occlusions.set( builder, occlusion );
 
 	}

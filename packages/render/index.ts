@@ -57,7 +57,7 @@ export type { AAMode } from './post/Antialiasing.ts';
 export type { DayKey } from './post/DayKeys.ts';
 export type { ExtraPass } from './post/ExtraPass.ts';
 export { nextFrame } from './post/FramePacer.ts';
-export { GTAO, floorOcclusion, receiveScreenAO, screenAOAt } from './post/GTAO.ts';
+export { GTAO, floorOcclusion, receiveScreenAO, screenAOAt, screenAOEnabled } from './post/GTAO.ts';
 export { LOCAL_TONE } from './post/LocalTone.ts';
 export { MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, meadowShadowAt, meadowShadowFloor, receiveScreenShadow, screenShadowAt, screenThickness } from './post/MeadowShadows.ts';
 export { motionNode, motionState, velocityOutput } from './post/Motion.ts';
