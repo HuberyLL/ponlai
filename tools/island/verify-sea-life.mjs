@@ -30,13 +30,15 @@
 //     scene clock's grid, whatever the frames)
 //   - a scene jump to the end's time from a page that ran elsewhere, against a fresh load at that
 //     time: the same (ARCHITECTURE.md rule 4)
-// and the first run sampled every second: a fish under its kind's floor gap's half or over its
-// ceiling, over land (the coast's distance), or farther from its school's target than LEASH times
-// the target's radius plus LEASH_ADD metres fails; a school fails when its largest group of fish
-// linked by gaps under LINK times their attraction zone holds less than CLUSTER of them in more than
-// APART of the samples, or less than END at the end. The table gives each world's state hash, the
-// three comparisons and the simulation's cost a scene second (the sampling left in), and each
-// school's least and last share together and the nearest a threat's centre came to its target.
+// and two runs sampled every second, the first one by day and one through the dusk (the night's
+// share rising over the span's first half, then night): a fish under its kind's floor gap's half or
+// over its ceiling, over land (the coast's distance), or farther from its school's target than
+// LEASH times the target's reach (its radius, drawn out by the kind's stretch) plus LEASH_ADD
+// metres fails; a school fails when its largest group of fish linked by gaps under LINK times their
+// attraction zone holds less than CLUSTER of them in more than APART of the samples, or less than
+// END at the end. The table gives each world's state hash, the three comparisons and the
+// simulation's cost a scene second (the sampling left in), and for each kind by day and by dusk its
+// schools' least and last share together and the nearest a threat's centre came to a target.
 //
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
@@ -124,15 +126,17 @@ const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.
 // Every school's last step as bytes, for a bitwise comparison.
 const stateBytes = ( m ) => Buffer.concat( m.schoolStates().map( ( s ) => Buffer.from( s.state.buffer, s.state.byteOffset, s.state.byteLength ) ) );
 
-// The share of a school's fish in its largest group of fish linked by gaps under `link` metres.
-function cohesion( state, n, link ) {
+// The share of a school's fish in its largest group of fish linked by gaps under `link` metres
+// (`stride` numbers a fish in `state`, its place first).
+function cohesion( state, stride, n, link ) {
 
 	const parent = Int32Array.from( { length: n }, ( _, i ) => i );
 	const find = ( i ) => { while ( parent[ i ] !== i ) i = parent[ i ] = parent[ parent[ i ] ]; return i; };
 	const l2 = link * link;
 	for ( let i = 0; i < n; i ++ ) for ( let j = i + 1; j < n; j ++ ) {
 
-		const dx = state[ i * 8 ] - state[ j * 8 ], dy = state[ i * 8 + 1 ] - state[ j * 8 + 1 ], dz = state[ i * 8 + 2 ] - state[ j * 8 + 2 ];
+		const a = i * stride, b = j * stride;
+		const dx = state[ a ] - state[ b ], dy = state[ a + 1 ] - state[ b + 1 ], dz = state[ a + 2 ] - state[ b + 2 ];
 		if ( dx * dx + dy * dy + dz * dz < l2 ) parent[ find( i ) ] = find( j );
 
 	}
@@ -148,36 +152,43 @@ function cohesion( state, n, link ) {
 function schoolRuns( H, Motion, span ) {
 
 	const to = FROM + span;
-	const run = ( frames, sample ) => {
+	const run = ( frames, sample, night = () => 0 ) => {
 
 		const m = new Motion( H );
 		let t = FROM, k = 0, next = FROM;
-		m.advance( t );
+		m.advance( t, night( t ) );
 		while ( t < to ) {
 
 			t = Math.min( to, t + frames( k ++ ) );
-			m.advance( t );
+			m.advance( t, night( t ) );
 			if ( sample && t >= next ) { sample( m ); next += 1; }
 
 		}
 		return m;
 
 	};
-	const schools = new Motion( H ).schoolStates().map( ( s ) => ( { name: s.name, fish: s.scales.length, inFloor: 0, above: 0, onLand: 0, strayed: 0, apart: 0, samples: 0, least: 1, end: 1, closest: Infinity } ) );
-	const sample = ( m ) => m.schoolStates().forEach( ( s, k ) => {
+	const records = ( when ) => new Motion( H ).schoolStates().map( ( s ) => ( { name: s.name, when, fish: s.scales.length, inFloor: 0, above: 0, onLand: 0, strayed: 0, apart: 0, samples: 0, least: 1, end: 1, closest: Infinity } ) );
+	const sampler = ( into ) => ( m ) => m.schoolStates().forEach( ( s, k ) => {
 
-		const r = schools[ k ], st = s.state, n = s.scales.length, T = s.target;
+		const r = into[ k ], st = s.state, w = s.stride, n = s.scales.length, T = s.target;
 		const mean = s.scales.reduce( ( a, b ) => a + b, 0 ) / n;
 		for ( let i = 0; i < n; i ++ ) {
 
-			const x = st[ i * 8 ], y = st[ i * 8 + 1 ], z = st[ i * 8 + 2 ];
+			const x = st[ i * w ], y = st[ i * w + 1 ], z = st[ i * w + 2 ];
 			if ( y < H.floor( x, z ) + 0.5 * s.clear - 1e-6 ) r.inFloor ++;
 			if ( y > s.ceiling + 1e-6 ) r.above ++;
-			if ( H.coast( x, z ) <= 0 ) r.onLand ++;
-			if ( Math.hypot( x - T.x, z - T.z ) > LEASH * T.radius * T.spread + LEASH_ADD ) r.strayed ++;
+			const c = H.coast( x, z );
+			if ( c <= 0 ) {
+
+				r.onLand ++;
+				r.landWorst = Math.min( r.landWorst ?? 0, c );
+				r.landFloor = Math.max( r.landFloor ?? - Infinity, H.floor( x, z ) );
+
+			}
+			if ( Math.hypot( x - T.x, z - T.z ) > LEASH * T.radius * T.spread * s.stretch + LEASH_ADD ) r.strayed ++;
 
 		}
-		const share = cohesion( st, n, LINK * s.zones[ 2 ] * mean * T.spread );
+		const share = cohesion( st, w, n, LINK * s.zones[ 2 ] * mean * T.spread );
 		r.samples ++;
 		if ( share < CLUSTER ) r.apart ++;
 		r.least = Math.min( r.least, share );
@@ -185,9 +196,12 @@ function schoolRuns( H, Motion, span ) {
 		r.closest = Math.min( r.closest, s.closest );
 
 	} );
+	const day = records( 'day' ), dusk = records( 'dusk' );
 	const t0 = performance.now();
-	const a = run( () => 1 / 60, sample );
+	const a = run( () => 1 / 60, sampler( day ) );
 	const ms = performance.now() - t0;
+	// the dusk: the night's share rising over the first half of the span, the second half night
+	run( () => 1 / 60, sampler( dusk ), ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
 	const again = run( () => 1 / 60 );
 	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
 	// a scene jump to `to` from a page that ran until a second before it (within the steps a frame
@@ -201,7 +215,7 @@ function schoolRuns( H, Motion, span ) {
 	fresh.advance( to );
 	const bytes = stateBytes( a );
 	return {
-		schools,
+		schools: [ ...day, ...dusk ],
 		repeat: bytes.equals( stateBytes( again ) ),
 		frameRate: bytes.equals( stateBytes( odd ) ),
 		jump: stateBytes( jumped ).equals( stateBytes( fresh ) ),
@@ -218,7 +232,7 @@ function schoolFailures( s ) {
 	const out = [];
 	if ( s.inFloor ) out.push( `${ s.inFloor } fish-samples under the floor's gap` );
 	if ( s.above ) out.push( `${ s.above } fish-samples above the kind's ceiling` );
-	if ( s.onLand ) out.push( `${ s.onLand } fish-samples over land` );
+	if ( s.onLand ) out.push( `${ s.onLand } fish-samples over land (up to ${ ( - s.landWorst ).toFixed( 2 ) } m in, the floor there up to ${ s.landFloor.toFixed( 2 ) } m)` );
 	if ( s.strayed ) out.push( `${ s.strayed } fish-samples strayed from the target` );
 	if ( s.apart > APART * s.samples ) out.push( `apart in ${ s.apart } of ${ s.samples } samples` );
 	if ( s.end < END ) out.push( `apart at the end (${ ( s.end * 100 ).toFixed( 0 ) } % together)` );
@@ -341,7 +355,7 @@ async function main() {
 		if ( ! m.repeat ) faults.push( `${ at }: two runs from the same start differ` );
 		if ( ! m.frameRate ) faults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
 		if ( ! m.jump ) faults.push( `${ at }: a scene jump differs from a fresh load at its time` );
-		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k }: ${ f }` ); } );
+		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 2 ) } by ${ s.when }: ${ f }` ); } );
 
 	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
@@ -359,12 +373,21 @@ async function main() {
 		else console.log( 'ok   every kind got at least half the groups it wanted on every world' );
 		if ( o.schools ) {
 
-			console.log( `\nschools over ${ o.span } s from ${ FROM } s; together: the least and the last share of a school in its largest linked group` );
+			console.log( `\nschools over ${ o.span } s from ${ FROM } s, by day and through the dusk into night; each kind's schools: together, the least share of a school in its largest linked group and the least at the end; apart, the samples under ${ CLUSTER * 100 } %` );
 			for ( const r of results ) {
 
 				const m = r.motion;
-				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second` );
-				m.schools.forEach( ( s, k ) => console.log( `  ${ s.name } #${ k } (${ s.fish }): together ${ ( s.least * 100 ).toFixed( 0 ) }..${ ( s.end * 100 ).toFixed( 0 ) } %, apart ${ s.apart }/${ s.samples }, nearest threat ${ s.closest.toFixed( 1 ) } m` ) );
+				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second by day` );
+				const kinds = new Map();
+				for ( const s of m.schools ) {
+
+					const key = `${ s.name } by ${ s.when }`, k = kinds.get( key ) ?? { schools: 0, fish: 0, least: 1, end: 1, apart: 0, samples: 0, closest: Infinity };
+					k.schools ++; k.fish += s.fish; k.least = Math.min( k.least, s.least ); k.end = Math.min( k.end, s.end );
+					k.apart += s.apart; k.samples += s.samples; k.closest = Math.min( k.closest, s.closest );
+					kinds.set( key, k );
+
+				}
+				for ( const [ key, k ] of kinds ) console.log( `  ${ key }: ${ k.schools } schools of ${ k.fish }; together ${ ( k.least * 100 ).toFixed( 0 ) } %, at the end ${ ( k.end * 100 ).toFixed( 0 ) } %; apart ${ k.apart }/${ k.samples }; nearest threat ${ k.closest.toFixed( 1 ) } m` );
 
 			}
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
