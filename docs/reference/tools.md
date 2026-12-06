@@ -125,7 +125,7 @@ give: automation, A/B statistics and our own pass names.
 | Whether anything brightens as the sun goes down or comes up, and which of the dusk's shares (the weights of the night lighting layers, `DayCycle.ts`) causes it | `tools/island/dusk-grid.mjs` |
 | Where the slope of each night share may start and end, from a dusk grid | `tools/island/dusk-fit.mjs` |
 | How bright the meadow's sunlit blades are against bare ground, how many are lit and what colour the lawn shows; the land's ratio of key light to ambient light | `tools/island/meadow-light.mjs` |
-| Where the sea's life lies from above, how far out it reaches, and the swell at the bed it follows | `tools/island/sea-map.mjs` |
+| Where the sea's life lies from above, how far out it reaches, the swell at the bed it follows, and each swimmer's water, routes and homes (`--swimmers`) | `tools/island/sea-map.mjs` |
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
 | Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
