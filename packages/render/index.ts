@@ -79,7 +79,7 @@ export type { WindResponse, WindState, WindUniforms } from './weather/Wind.ts';
 export { boundsSteps, runSteps } from './util/Steps.ts';
 export { previousSway, useRestPoseShadows } from './vegetation/VegetationShadow.ts';
 export { followWindMotionFlag } from './vegetation/WindMotion.ts';
-export { coverageDither, useLeafCoverage } from './vegetation/Coverage.ts';
+export { useLeafCoverage } from './vegetation/Coverage.ts';
 export { defaultPlant } from './vegetation/DefaultPlant.ts';
 export { CROWN_DRAG, branchBend, leafFlutter, mainBend, plantLean } from './vegetation/Deform.ts';
 export type { PlantWind } from './vegetation/Deform.ts';
