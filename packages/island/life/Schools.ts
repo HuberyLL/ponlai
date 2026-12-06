@@ -14,15 +14,21 @@ import { hash3i } from '../../render/data.ts';
 // fish is crowded, the less it heeds the others' heading and pull.
 //
 // Besides its neighbours, each fish is drawn toward its group's target (`SchoolTarget`: a point that
-// moves along the group's route, SeaLife.ts), only past the target's radius and the harder the
-// farther; leans to the target's heading (`follow`), the school's common direction; keeps its
-// target's depth; keeps clear of the floor under it and ahead of it (the floor's rise turns it
-// downhill) and under the surface; and flees a threat (`Threat`: a passing predator) within its
-// reach: away from it and to the side of its track, faster and turning harder, so a school splits
-// round the predator and closes behind it. A slow wander (a relaxed random heading) keeps a still
+// moves along the group's route, or by night to the group's place for the night, SeaLife.ts; for a
+// kind that strings out, `stretch`, a run of the route about that point, each fish its own place
+// along it, so a stream bends with the route), only past the target's radius and the harder the
+// farther; leans to the target's heading there (`follow`), the school's common direction; keeps its target's depth; keeps clear of the floor under it and ahead
+// of it (the floor's rise turns it downhill), off the coast (the island's signed distance: the
+// stone at the shore is no part of the floor) and under the surface; and flees a threat (`Threat`: a
+// passing predator) within its reach: away from it and to the side of its track, faster and turning
+// harder, so a school splits round the predator and closes behind it; or, for a kind that hides
+// (`hide`), down into its target's refuge (a reef). A fright (`alarm`) lasts a while after the
+// threat has passed (`calm`) and passes to a fish's neighbours, weakened (RELAY), so it runs
+// through the school ahead of the predator. A slow wander (a relaxed random heading) keeps a still
 // school alive. The steering is a weighted sum (`SchoolTuning`, per kind: the kinds differ by their
 // values alone); the fish turns toward it at most its turn rate and eases its speed toward a
-// cruise that hurries a fish left behind its target and slows one ahead.
+// cruise that hurries a fish left behind its target and slows one ahead, times the target's pace
+// (slower by night).
 //
 // The step. Every fish reads the state the step starts from and writes the next one apart, so the
 // result does not depend on the order the fish are taken in; the neighbours come from a grid of the
@@ -40,6 +46,9 @@ import { hash3i } from '../../render/data.ts';
 export const RATE = 20;
 /** The step (s). */
 export const STEP = 1 / RATE;
+/** The numbers a fish's state holds (`School.state`): x, y, z, vx, vy, vz, the stroke's phase, the
+ * turn's curvature and the fright. */
+export const STRIDE = 9;
 
 const TAU = Math.PI * 2;
 // the most cells a school's grid takes; a school spread wider than that coarsens it
@@ -49,6 +58,14 @@ const LOOK = 1.5;
 // the floor's and the surface's soft margins (m): inside them a fish is pushed off, the harder the
 // closer
 const MARGIN = 0.6;
+// the share of a neighbour's fright a fish takes on (a step's hop through the school)
+const RELAY = 0.8;
+// how far off the coast a fish keeps (m): inside it, and where it will be in LOOK, it turns out to
+// sea, the harder the nearer
+const SHORE = 1;
+// how far toward its refuge's centre a hiding fish goes, as a share of the way (the rest straight
+// down)
+const HOME = 1 / 3;
 
 /** How a kind schools: its values alone distinguish it (SeaLife.ts). */
 export interface SchoolTuning {
@@ -72,29 +89,57 @@ export interface SchoolTuning {
 	wander: number; renew: number;
 	/** Against a threat: the weight away from it, the speed's rise at the closest (times the cruise). */
 	flee: number; burst: number;
+	/** How far the target's reach is drawn out along the route (1 a point; more, a run of the route
+	 * that long, `SchoolTarget.half`: a stream), and how much the fish's cruises differ (the spread
+	 * about the group's speed, as a share of it). */
+	stretch: number; vary: number;
+	/** How fast the target goes along the route, as a share of the group's speed (SeaLife.ts; under
+	 * 1, the school mills about a slow target). */
+	roam: number;
+	/** The share of a fright spent going into the target's refuge rather than away (0 .. 1). */
+	hide: number;
+	/** The threat's reach this kind feels (times the threat's own), and how long a fright takes to
+	 * fade (s, to 1/e). */
+	wary: number; calm: number;
 }
 
-/** What the fish of a school have under and over them. */
+/** What the fish of a school have under, over and beside them. */
 export interface SchoolWater {
 	/** The floor's height (m) at ( x, z ). */
 	floor( x: number, z: number ): number;
+	/** The signed distance from the coast (m, > 0 at sea) at ( x, z ): the island's outline, whose
+	 * stone the floor does not hold. */
+	coast( x: number, z: number ): number;
 	/** The gap kept over the floor (m) and the highest the fish swim (m). */
 	clear: number; ceiling: number;
 }
 
-/** The group's target at a step: the point, its heading (unit, level), the cruising speed (m/s),
- * the radius within which it does not pull (m) and how far the school spreads (1 by day). */
-export interface SchoolTarget { x: number; y: number; z: number; hx: number; hz: number; speed: number; radius: number; spread: number }
+/** The group's target at a step: the point, its heading (unit, level), the radius within which it
+ * does not pull (m), how far the school spreads (1 by day), the share of its cruise it swims at (1
+ * by day) and the refuge a fright sends a hiding kind to (`refuge` false: none). For a kind that
+ * strings out, the target is a run of its route instead of a point: `half` metres of it either way
+ * of the point, as LINE points ( `lx`, `lz` ) from the run's tail to its head, the point their
+ * middle. */
+export interface SchoolTarget {
+	x: number; y: number; z: number; hx: number; hz: number;
+	radius: number; spread: number; pace: number;
+	refuge: boolean; rx: number; ry: number; rz: number;
+	half: number; lx: Float64Array; lz: Float64Array;
+}
+
+/** The points a target's run of the route holds. */
+export const LINE = 7;
 
 /** A predator passing: its place, its heading (unit, level) and its reach (m) inside which prey
  * flee. */
 export interface Threat { x: number; y: number; z: number; hx: number; hz: number; reach: number }
 
-/** One fish's fixed values: its length (m), its cruise (m/s) and its stroke's frequency at it (Hz). */
-export interface SchoolFish { scale: number; cruise: number; freq: number }
+/** One fish's fixed values: its length (m), its cruise (m/s), its stroke's frequency at it (Hz) and
+ * its place along a run of the route (-1 the tail .. 1 the head; its place in the formation). */
+export interface SchoolFish { scale: number; cruise: number; freq: number; slot: number }
 
-/** A fish's state between two steps, interpolated (`sample`). */
-export interface FishState { x: number; y: number; z: number; vx: number; vy: number; vz: number; phase: number; curve: number }
+/** A fish's state between two steps, interpolated (`sample`); `alarm` its fright (0 .. 1). */
+export interface FishState { x: number; y: number; z: number; vx: number; vy: number; vz: number; phase: number; curve: number; alarm: number }
 
 const smooth = ( a: number, b: number, x: number ) => {
 
@@ -109,8 +154,9 @@ export class School {
 	private readonly fish: readonly SchoolFish[];
 	private readonly tuning: SchoolTuning;
 	private readonly seed: number;
-	// the state at the last step (`cur`) and the one before it (`prev`): x, y, z, vx, vy, vz, the
-	// stroke's phase (unwrapped) and the turn's curvature (1/m, > 0 turning left seen from above)
+	// the state at the last step (`cur`) and the one before it (`prev`), STRIDE numbers a fish: x, y,
+	// z, vx, vy, vz, the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen
+	// from above) and the fright (0 .. 1)
 	private cur: Float64Array;
 	private prev: Float64Array;
 	private next: Float64Array;
@@ -132,9 +178,9 @@ export class School {
 		this.fish = fish;
 		this.tuning = tuning;
 		this.seed = seed;
-		this.cur = new Float64Array( this.n * 8 );
-		this.prev = new Float64Array( this.n * 8 );
-		this.next = new Float64Array( this.n * 8 );
+		this.cur = new Float64Array( this.n * STRIDE );
+		this.prev = new Float64Array( this.n * STRIDE );
+		this.next = new Float64Array( this.n * STRIDE );
 		this.wander = new Float64Array( this.n * 3 );
 		this.items = new Int32Array( this.n );
 		this.cellOf = new Int32Array( this.n );
@@ -147,14 +193,14 @@ export class School {
 	 * `phase( i )`; the previous state the same. */
 	start( k: number, place: ( i: number, out: FishState ) => void, phase: ( i: number ) => number ): void {
 
-		const s: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0 };
+		const s: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 		for ( let i = 0; i < this.n; i ++ ) {
 
 			place( i, s );
-			const o = i * 8, c = this.cur;
+			const o = i * STRIDE, c = this.cur;
 			c[ o ] = s.x; c[ o + 1 ] = s.y; c[ o + 2 ] = s.z;
 			c[ o + 3 ] = s.vx; c[ o + 4 ] = s.vy; c[ o + 5 ] = s.vz;
-			c[ o + 6 ] = phase( i ); c[ o + 7 ] = 0;
+			c[ o + 6 ] = phase( i ); c[ o + 7 ] = 0; c[ o + 8 ] = 0;
 
 		}
 		this.prev.set( this.cur );
@@ -167,15 +213,17 @@ export class School {
 	 * `out`. */
 	sample( i: number, f: number, out: FishState ): FishState {
 
-		const o = i * 8, a = this.prev, b = this.cur, g = 1 - f;
+		const o = i * STRIDE, a = this.prev, b = this.cur, g = 1 - f;
 		out.x = a[ o ] * g + b[ o ] * f; out.y = a[ o + 1 ] * g + b[ o + 1 ] * f; out.z = a[ o + 2 ] * g + b[ o + 2 ] * f;
 		out.vx = a[ o + 3 ] * g + b[ o + 3 ] * f; out.vy = a[ o + 4 ] * g + b[ o + 4 ] * f; out.vz = a[ o + 5 ] * g + b[ o + 5 ] * f;
 		out.phase = a[ o + 6 ] * g + b[ o + 6 ] * f; out.curve = a[ o + 7 ] * g + b[ o + 7 ] * f;
+		out.alarm = a[ o + 8 ] * g + b[ o + 8 ] * f;
 		return out;
 
 	}
 
-	/** The last step's state of every fish (8 numbers a fish: x, y, z, vx, vy, vz, phase, curve). */
+	/** The last step's state of every fish (STRIDE numbers a fish: x, y, z, vx, vy, vz, phase, curve,
+	 * fright). */
 	get state(): Float64Array {
 
 		return this.cur;
@@ -194,10 +242,11 @@ export class School {
 		mean /= n;
 		const cell = this.grid( 0.5 * T.zones[ 2 ] * mean * spread );
 		const cosBlind = Math.cos( 0.5 * T.blind );
-		const R = target.radius * spread;
+		const R = target.radius * spread, pace = target.pace, calm = Math.exp( - dt / T.calm );
+		const hides = T.hide > 0 && target.refuge;
 		for ( let i = 0; i < n; i ++ ) {
 
-			const o = i * 8, F = this.fish[ i ];
+			const o = i * STRIDE, F = this.fish[ i ];
 			const x = cur[ o ], y = cur[ o + 1 ], z = cur[ o + 2 ];
 			let vx = cur[ o + 3 ], vy = cur[ o + 4 ], vz = cur[ o + 5 ];
 			let s = Math.sqrt( vx * vx + vy * vy + vz * vz );
@@ -214,10 +263,11 @@ export class School {
 			// the nearest, inside the attraction's radius and out of the blind cone
 			const L = F.scale * spread, rr = T.zones[ 0 ] * L, ro = T.zones[ 1 ] * L, ra = T.zones[ 2 ] * L;
 			const found = this.nearest( i, x, y, z, dx, dy, dz, ra, cosBlind, cell );
-			let rpx = 0, rpy = 0, rpz = 0, alx = 0, aly = 0, alz = 0, atx = 0, aty = 0, atz = 0;
+			let rpx = 0, rpy = 0, rpz = 0, alx = 0, aly = 0, alz = 0, atx = 0, aty = 0, atz = 0, heard = 0;
 			for ( let q = 0; q < found; q ++ ) {
 
-				const j = this.nearI[ q ] * 8, r = Math.sqrt( this.nearD[ q ] ) || 1e-6;
+				const j = this.nearI[ q ] * STRIDE, r = Math.sqrt( this.nearD[ q ] ) || 1e-6;
+				heard = Math.max( heard, cur[ j + 8 ] );
 				const ux = ( cur[ j ] - x ) / r, uy = ( cur[ j + 1 ] - y ) / r, uz = ( cur[ j + 2 ] - z ) / r;
 				if ( r < rr ) {
 
@@ -242,16 +292,63 @@ export class School {
 			let ex = T.repel * rpx + heed * ( T.align * alx / al + T.attract * atx / at );
 			let ey = ( T.repel * rpy + heed * ( T.align * aly / al + T.attract * aty / at ) ) * T.flat;
 			let ez = T.repel * rpz + heed * ( T.align * alz / al + T.attract * atz / at );
-			// the target: no pull inside its radius, then the harder the farther
-			const tx = target.x - x, ty = target.y - y, tz = target.z - z;
+			// the threats: away and to the side of the predator's track (a hiding kind's share of it
+			// goes to the refuge instead, below)
+			let near = 0;
+			for ( const h of threats ) {
+
+				const reach = h.reach * T.wary;
+				const px = x - h.x, py = ( y - h.y ) * 0.5, pz = z - h.z, r = Math.sqrt( px * px + py * py + pz * pz );
+				if ( r >= reach ) continue;
+				const c = 1 - r / reach, w = T.flee * c * c * ( hides ? 1 - T.hide : 1 ), rl = r || 1e-6;
+				// the side of its track the fish is on: away across it
+				const side = px * h.hz - pz * h.hx >= 0 ? 1 : - 1;
+				ex += ( px / rl * 0.5 + h.hz * side ) * w;
+				ez += ( pz / rl * 0.5 - h.hx * side ) * w;
+				ey += py / rl * 0.3 * w;
+				near = Math.max( near, c );
+
+			}
+			// the fright: the threat's own, what is left of the last, or a neighbour's passed on
+			const fear = Math.max( near, cur[ o + 8 ] * calm, RELAY * heard );
+			// into the refuge, the faster the farther from it; the target and the floor let go
+			let rush = 1, held = 1;
+			if ( hides && fear > 0 ) {
+
+				// (down into the reef under it, drawn a third of the way to the refuge's centre: each
+				// fish takes to the colonies nearest it, and the school does not ball up)
+				const qx = ( target.rx - x ) * HOME, qy = target.ry - y, qz = ( target.rz - z ) * HOME, dr = Math.sqrt( qx * qx + qy * qy + qz * qz ) || 1e-6;
+				const w = T.flee * T.hide * fear * smooth( 0.1, 0.6, dr );
+				ex += qx / dr * w; ey += qy / dr * w; ez += qz / dr * w;
+				rush = smooth( 0.2, 1, dr );
+				held = 1 - T.hide * fear;
+
+			}
+			// the target: its point, or the fish's own place on its run of the route (its `slot`, the
+			// run's heading there); no pull inside its radius, then the harder the farther
+			let cx = target.x, cz = target.z, hx = target.hx, hz = target.hz;
+			if ( target.half > 0 ) {
+
+				const u = ( F.slot + 1 ) * 0.5 * ( LINE - 1 ), j = Math.min( LINE - 2, Math.floor( u ) ), f = u - j;
+				const lx = target.lx, lz = target.lz, bx = lx[ j + 1 ] - lx[ j ], bz = lz[ j + 1 ] - lz[ j ], bl = Math.sqrt( bx * bx + bz * bz );
+				cx = lx[ j ] + bx * f; cz = lz[ j ] + bz * f;
+				if ( bl > 1e-6 ) {
+
+					hx = bx / bl; hz = bz / bl;
+
+				}
+
+			}
+			const tx = cx - x, ty = target.y - y, tz = cz - z;
 			const D = Math.sqrt( tx * tx + tz * tz ) || 1e-6;
-			const pull = T.target * smooth( 0.3 * R, 1.6 * R, D ) * ( 1 + Math.max( 0, D / R - 1.6 ) );
-			ex += tx / D * pull + target.hx * T.follow;
-			ez += tz / D * pull + target.hz * T.follow;
-			ey += Math.max( - 1, Math.min( 1, ty ) ) * T.depth;
+			const pull = T.target * smooth( 0.3 * R, 1.6 * R, D ) * ( 1 + Math.max( 0, D / R - 1.6 ) ) * held;
+			const follow = T.follow * pace * held;
+			ex += tx / D * pull + hx * follow;
+			ez += tz / D * pull + hz * follow;
+			ey += Math.max( - 1, Math.min( 1, ty ) ) * T.depth * held;
 			// the floor under and ahead, the surface over
 			const here = water.floor( x, z ) + water.clear;
-			if ( y - here < MARGIN ) ey += 2 * ( 1 - Math.max( 0, y - here ) / MARGIN );
+			if ( y - here < MARGIN ) ey += 2 * ( 1 - Math.max( 0, y - here ) / MARGIN ) * held;
 			const look = Math.max( 1, s * LOOK );
 			const ahead = water.floor( x + dx * look, z + dz * look ) + water.clear + 0.2;
 			if ( ahead > y ) {
@@ -259,24 +356,20 @@ export class School {
 				const e = 0.5;
 				const gx = water.floor( x + e, z ) - water.floor( x - e, z ), gz = water.floor( x, z + e ) - water.floor( x, z - e );
 				const gl = Math.sqrt( gx * gx + gz * gz ) || 1;
-				const w = 3 * Math.min( 1, ( ahead - y ) / 0.5 );
+				const w = 3 * Math.min( 1, ( ahead - y ) / 0.5 ) * held;
 				ex -= gx / gl * w; ez -= gz / gl * w; ey += 0.5 * w;
 
 			}
 			if ( y > water.ceiling - MARGIN ) ey -= 2 * ( 1 - Math.max( 0, water.ceiling - y ) / MARGIN );
-			// the threats: away and to the side of the predator's track
-			let fear = 0;
-			for ( const h of threats ) {
+			// the coast, here and ahead: out to sea, down its distance's slope
+			const shore = Math.min( water.coast( x, z ), water.coast( x + dx * look, z + dz * look ) );
+			if ( shore < SHORE ) {
 
-				const px = x - h.x, py = ( y - h.y ) * 0.5, pz = z - h.z, r = Math.sqrt( px * px + py * py + pz * pz );
-				if ( r >= h.reach ) continue;
-				const c = 1 - r / h.reach, w = T.flee * c * c, rl = r || 1e-6;
-				// the side of its track the fish is on: away across it
-				const side = px * h.hz - pz * h.hx >= 0 ? 1 : - 1;
-				ex += ( px / rl * 0.5 + h.hz * side ) * w;
-				ez += ( pz / rl * 0.5 - h.hx * side ) * w;
-				ey += py / rl * 0.3 * w;
-				fear = Math.max( fear, c );
+				const e = 0.5;
+				const gx = water.coast( x + e, z ) - water.coast( x - e, z ), gz = water.coast( x, z + e ) - water.coast( x, z - e );
+				const gl = Math.sqrt( gx * gx + gz * gz ) || 1;
+				const w = 4 * Math.min( 1, ( SHORE - shore ) / SHORE );
+				ex += gx / gl * w; ez += gz / gl * w;
 
 			}
 			// the wander: relaxed toward a fresh random heading
@@ -324,9 +417,10 @@ export class School {
 				ny = Math.sign( ny ) * sp; nx = nx / hl * ch; nz = nz / hl * ch;
 
 			}
-			// the speed: the cruise, hurried behind the target and slowed ahead of it, faster afraid
-			const along = ( tx * nx + tz * nz ) / Math.max( R, 1e-3 );
-			const want = F.cruise * Math.max( 0.3, 1 + 0.4 * Math.max( - 0.7, Math.min( 1, along ) ) ) * ( 1 + T.burst * fear );
+			// the speed: the cruise at the target's pace, hurried behind the target and slowed ahead of
+			// it, faster afraid (until in the refuge)
+			const behind = ( tx * nx + tz * nz ) / Math.max( R, 1e-3 );
+			const want = F.cruise * pace * Math.max( 0.3, 1 + 0.4 * Math.max( - 0.7, Math.min( 1, behind ) ) ) * ( 1 + T.burst * fear * rush );
 			const ds = want - s, up = T.accel * ( 1 + 4 * fear ) * dt;
 			s += Math.max( - T.accel * dt, Math.min( up, ds ) );
 			vx = nx * s; vy = ny * s; vz = nz * s;
@@ -339,11 +433,14 @@ export class School {
 			nxt[ o + 3 ] = vx; nxt[ o + 4 ] = vy; nxt[ o + 5 ] = vz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * F.freq * rate * dt;
 			nxt[ o + 7 ] = curve;
+			nxt[ o + 8 ] = fear;
 			// the new place, kept in the water: over the floor's gap's half, under the ceiling, and
-			// held where the water is too shallow to swim
+			// held where the water is too shallow to swim or the step would take it farther into the
+			// coast
 			let x1 = x + vx * dt, z1 = z + vz * dt;
 			let floor = water.floor( x1, z1 ) + 0.5 * water.clear;
-			if ( floor > water.ceiling ) {
+			const inland = water.coast( x1, z1 );
+			if ( floor > water.ceiling || ( inland < 0 && inland < water.coast( x, z ) ) ) {
 
 				x1 = x; z1 = z; floor = water.floor( x, z ) + 0.5 * water.clear;
 
@@ -373,7 +470,7 @@ export class School {
 		let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
 		for ( let i = 0; i < n; i ++ ) {
 
-			const x = c[ i * 8 ], z = c[ i * 8 + 2 ];
+			const x = c[ i * STRIDE ], z = c[ i * STRIDE + 2 ];
 			if ( x < x0 ) x0 = x; if ( x > x1 ) x1 = x;
 			if ( z < z0 ) z0 = z; if ( z > z1 ) z1 = z;
 
@@ -385,7 +482,7 @@ export class School {
 		start.fill( 0, 0, nx * nz + 1 );
 		for ( let i = 0; i < n; i ++ ) {
 
-			const cx = Math.floor( ( c[ i * 8 ] - x0 ) / cell ), cz = Math.floor( ( c[ i * 8 + 2 ] - z0 ) / cell );
+			const cx = Math.floor( ( c[ i * STRIDE ] - x0 ) / cell ), cz = Math.floor( ( c[ i * STRIDE + 2 ] - z0 ) / cell );
 			const id = cz * nx + cx;
 			this.cellOf[ i ] = id;
 			start[ id + 1 ] ++;
@@ -429,7 +526,7 @@ export class School {
 
 						const j = items[ t ];
 						if ( j === i ) continue;
-						const ox = c[ j * 8 ] - x, oy = c[ j * 8 + 1 ] - y, oz = c[ j * 8 + 2 ] - z;
+						const ox = c[ j * STRIDE ] - x, oy = c[ j * STRIDE + 1 ] - y, oz = c[ j * STRIDE + 2 ] - z;
 						const d2 = ox * ox + oy * oy + oz * oz;
 						if ( d2 >= reach2 ) continue;
 						if ( found === K && ( d2 > Dq[ K - 1 ] || ( d2 === Dq[ K - 1 ] && j > I[ K - 1 ] ) ) ) continue;

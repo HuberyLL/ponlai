@@ -111,7 +111,9 @@ through its entry points, so what it offers is a list that can be read and revie
 - **A scene jump.** A scene event resets the temporal history when the scene changes in a way that
   its earlier frames do not predict. A scene jump (`establishScene`) clears what earlier scenes left
   behind, through the table of histories, so that the page then holds what a fresh load of the same
-  URL holds (rules 4 and 15).
+  URL holds (rules 4 and 15). A stepped simulation (the fish schools,
+  `packages/island/life/Schools.ts`) starts again there from its seeded start and runs the same
+  warm-up a load runs.
 
 ## Code map
 

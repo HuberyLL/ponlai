@@ -14,9 +14,9 @@ import type { Rng } from '../../render/data.ts';
 // the route like the points.
 //
 // `at( s )` returns the point, the unit heading and the height at arc length `s`, taken modulo the
-// route's length, so a creature placed at `s = v t` swims on for any scene time: the motion is a
-// function of the scene clock, with nothing integrated, and a paused frame, a scene jump or a fresh
-// load all draw it the same.
+// route's length, so a creature or a school's target placed at `s = v t` swims on for any scene
+// time: its place is a function of the scene clock, with nothing integrated (a school's fish then
+// steer after their target in steps, SeaLife.ts, Schools.ts).
 
 const SAMPLE = 0.5;
 // the arc length (m) between the entries of a route's index into its samples
