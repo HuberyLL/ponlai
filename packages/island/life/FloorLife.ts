@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { type Shared, type WaveMaps, type OceanFFT, runSteps } from '../../render/index.ts';
+import { type Shared, type WaveMaps, runSteps } from '../../render/index.ts';
 import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Rng } from '../../render/data.ts';
 import { MEADOW_COVER } from '../world/Seabed.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
 import { haloAt, reefMapSteps, type ReefMap } from './ReefMap.ts';
-import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPosition, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
+import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPosition, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSway, type FloorSwell } from './FloorMaterial.ts';
 
 // The sea floor's fixed life.
 //
@@ -100,8 +100,9 @@ export interface FloorKind {
 	whole?: boolean;
 	// its colonies kept at a density under 1 grow to keep the reef's cover (`write`): the corals
 	regrow?: boolean;
-	// the length (m) over which a part bends with the water (FloorMaterial.ts)
-	stiffness: number;
+	// how it moves with the water (FloorMaterial.ts FloorSway): the seagrass and the Sargassum; the
+	// corals and the animals stand still
+	sway?: FloorSway;
 	scale: Range;
 	// the footprint's radius at scale 1 (m)
 	radius: number;
@@ -292,12 +293,25 @@ const seedOf = ( i: number, j: number, salt: number ) => Math.floor( hash3i( i, 
  * floor makes it (also tools/render/wgsl-build's floor-life entry). */
 export function floorMaterial( K: FloorKind, near: THREE.BufferGeometry, extent: number, shared: Shared, waveMaps: WaveMaps, swell: FloorSwell ): THREE.MeshStandardNodeMaterial {
 
-	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, shared, waveMaps, swell } );
+	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, sway: K.sway, shared, waveMaps, swell } );
 
 }
 
 // the most a tier raises a table's plate (m), and the most for each metre of its scale
 const TIER_MOST = 0.45, TIER_RISE = 0.35;
+
+// How the seagrass and the Sargassum sway (FloorMaterial.ts FloorSway). A tape seagrass's leaf is a
+// thin strap: it bends within its first 30 cm, leans up to about 35 degrees, falls a little behind
+// the water (a sixth of a second a metre up: more and its tips sway out of step with the waves
+// seen over them), keeps one and a half times the surface's motion however deep its meadow lies
+// (a few metres down the water's own is a centimetre or two, and the meadow read as still from
+// the island camera), and flaps across its face about once every one to two seconds, a
+// centimetre and some more where the water runs fast. A Sargassum's axes are stiffer and its
+// bladders hold it up: it bends over a longer base, leans up to about 20 degrees (a bed laid flat
+// by the swell reads as a dark patch from above), falls behind less, and its crown quivers as one,
+// a little faster.
+const SEAGRASS_SWAY: FloorSway = { stiffness: 0.3, lean: 0.6, least: 1.5, lag: 0.15, flutter: { mode: 'blade', amplitude: 0.012, gain: 0.08, rate: [ 0.5, 0.9 ], wave: 0.5 } };
+const SARGASSUM_SWAY: FloorSway = { stiffness: 0.45, lean: 0.35, least: 0, lag: 0.1, flutter: { mode: 'crown', amplitude: 0.008, gain: 0.05, rate: [ 0.6, 1.1 ], wave: 0.35 } };
 
 /** The kinds of the floor's fixed life, as the page builds them (also tools/render/wgsl-build's
  * floor-life entry). */
@@ -307,39 +321,39 @@ export function floorKinds(): FloorKind[] {
 		{
 			// (`thin`: about the width of the far level's leaf, which the island's views draw)
 			name: 'enhalus', whole: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
-			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, stiffness: 0.3, scale: [ 0.6, 1.7 ], radius: 0.26,
+			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, sway: SEAGRASS_SWAY, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
 			name: 'sargassum', palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
-			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
+			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, sway: SARGASSUM_SWAY, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
 			name: 'table coral', regrow: true, casts: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
-			stiffness: 1e3, scale: [ 0.6, 2.5 ], radius: 0.5,
+			scale: [ 0.6, 2.5 ], radius: 0.5,
 			warp: 0.18, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: TIER_MOST, rise: TIER_RISE },
 		},
 		{
 			name: 'branching coral', regrow: true, palette: FS.BRANCHING_CORAL, paint: thicketPaint( FS.BRANCHING_CORAL.rough ), geometry: G.branchingCoralGeometry, lod: true, lodPixels: 320,
-			stiffness: 1e3, scale: [ 0.45, 1.5 ], radius: 1,
+			scale: [ 0.45, 1.5 ], radius: 1,
 			warp: 0.2, tall: 0.2,
 		},
 		{
 			// (its scale times CLAM.length is its shell's length: 0.35 to 0.85 m)
 			name: 'giant clams', palette: FS.GIANT_CLAM, paint: giantClamPaint( FS.GIANT_CLAM.rough, FS.CLAM_SHELL ), geometry: G.giantClamGeometry, lod: true,
-			stiffness: 1e3, scale: [ 1.25, 3 ], radius: 0.16,
+			scale: [ 1.25, 3 ], radius: 0.16,
 		},
 		{
 			name: 'sea cucumbers', palette: FS.SEA_CUCUMBER, paint: seaCucumberPaint( FS.SEA_CUCUMBER.rough ), geometry: G.seaCucumberGeometry, lod: true,
-			stiffness: 1e3, scale: [ 0.7, 1.5 ], radius: 0.18,
+			scale: [ 0.7, 1.5 ], radius: 0.18,
 		},
 		{
 			name: 'sea stars', palette: FS.SEA_STAR, paint: seaStarPaint( FS.SEA_STAR.rough, false ), geometry: ( far ) => G.seaStarGeometry( 'slender', far ), lod: true,
-			stiffness: 1e3, scale: [ 0.8, 1.3 ], radius: G.STARS.slender.arm,
+			scale: [ 0.8, 1.3 ], radius: G.STARS.slender.arm,
 		},
 		{
 			name: 'horned sea stars', palette: FS.HORNED_STAR, paint: seaStarPaint( FS.HORNED_STAR.rough, true ), geometry: ( far ) => G.seaStarGeometry( 'horned', far ), lod: true,
-			stiffness: 1e3, scale: [ 0.9, 1.4 ], radius: G.STARS.horned.arm,
+			scale: [ 0.9, 1.4 ], radius: G.STARS.horned.arm,
 		},
 	];
 
@@ -381,20 +395,15 @@ export class FloorLife {
 	private readonly lodExtents: number[] = [];
 	private readonly frustum = new THREE.Frustum();
 	private readonly _m = new THREE.Matrix4();
-	private readonly fft: OceanFFT;
-	private readonly swell: FloorSwell = {
-		wave: uniform( new THREE.Vector3( 1, 0, 1 ) ), amplitude: uniform( 0 ),
-		time: uniform( 0 ), previousTime: uniform( 0 ), pixelAngle: uniform( 0.001 ),
-	};
+	private readonly swell: FloorSwell = { time: uniform( 0 ), previousTime: uniform( 0 ), pixelAngle: uniform( 0.001 ) };
 	private shown: Record<string, number> = {};
 
 	private density: number;
 
 	/** `density`: the share of the living colonies laid out (the tier's `seaFloor`, Quality.ts). */
-	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, fft: OceanFFT, reefMap: ReefMap, density: number ) {
+	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, reefMap: ReefMap, density: number ) {
 
 		this.group.name = 'floor life';
-		this.fft = fft;
 		this.density = density;
 		this.kinds = floorKinds();
 		this.attrs = [];
@@ -545,16 +554,12 @@ export class FloorLife {
 
 	}
 
-	/** The swell's terms and the clock at scene time `time`, `dt` the clock's step since the last
-	 * frame (0 paused); `camera` and `height` (the render's height in pixels) give the pixel's angle;
-	 * `view`, the view-projection of all the frame draws under the sea (the camera's without one),
-	 * the colonies drawn. */
+	/** The clock at scene time `time`, `dt` the clock's step since the last frame (0 paused);
+	 * `camera` and `height` (the render's height in pixels) give the pixel's angle; `view`, the
+	 * view-projection of all the frame draws under the sea (the camera's without one), the colonies
+	 * drawn. */
 	update( time: number, dt: number, camera: THREE.PerspectiveCamera, height: number, view?: THREE.Matrix4 ): void {
 
-		const s = this.fft.swellState();
-		this.swell.wave.value.set( s.x, s.z, s.omega );
-		// a regular wave of the same energy: the significant height over 2 sqrt( 2 )
-		this.swell.amplitude.value = s.height / ( 2 * Math.SQRT2 );
 		this.swell.time.value = time;
 		this.swell.previousTime.value = time - dt;
 		const pixelAngle = 2 * Math.tan( THREE.MathUtils.degToRad( camera.fov ) / 2 ) / Math.max( height, 1 );
@@ -1109,7 +1114,7 @@ export class FloorLife {
 			this._q.setFromUnitVectors( _up, s.up ).multiply( this._y.setFromAxisAngle( _up, s.yaw ) );
 			A.iPlace.set( [ s.x, s.y, s.z, s.scale * grow ], k * 4 );
 			A.iTurn.set( [ this._q.x, this._q.y, this._q.z, this._q.w ], k * 4 );
-			A.iVary.set( [ s.seed, s.morph, s.lift ?? 0, K.stiffness ], k * 4 );
+			A.iVary.set( [ s.seed, s.morph, s.lift ?? 0, 0 ], k * 4 );
 			if ( ( k & 2047 ) === 2047 ) yield;
 
 		}

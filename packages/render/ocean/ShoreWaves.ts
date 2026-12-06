@@ -6,7 +6,7 @@
 
 import * as THREE from 'three/webgpu';
 import { Fn, If, texture, uniform, uv, float, int, vec2, vec3, vec4, dot, length, sqrt, max, min, mix, smoothstep, exp, select, atan, fract, pow, cos, sin, mx_noise_float } from 'three/tsl';
-import type { OceanFFT } from './OceanFFT.ts';
+import { CASCADE_OMEGA, type OceanFFT } from './OceanFFT.ts';
 import type { Shared } from '../shared.ts';
 import type { ShoreField } from '../RenderTypes.ts';
 import { coastPixels, shoreBoundaryPixels, shoreShelterPixels, surfFieldPixels, waveBed, type FieldPixels, type SurfCoast } from './ShoreWaveField.ts';
@@ -41,10 +41,9 @@ type V3 = THREE.Node<'vec3'>;
 const FOAM = { omega: 2, crest: 0.15, energy: [ 0.006, 0.08 ], waves: 6, life: [ 2.5, 6 ], reach: [ 0.15, 0.5 ], drift: 0.12, farthest: 3,
 	tongues: [ 0.4, 0.03 ], patches: [ 0.8, 0.06 ], lace: { cover: 0.2, reach: [ 0.3, 1.1 ], breathe: [ 0.15, 0.04 ] } };
 const PERIOD = 2 * Math.PI / FOAM.omega;
-// Each cascade's waves at the rock, for their amplitude: the frequency (rad/s) of the waves that
-// carry most of its energy (deep water, omega^2 = g k), about 36, 15 and 4 m long; and how far
-// upwave (m) the amplitude is read a second time, a quarter of the waves that reach the rock.
-const CASCADE_OMEGA = [ 1.3, 2, 4 ];
+// How far upwave (m) the amplitude at the rock is read a second time, a quarter of the waves that
+// reach the rock (each cascade's amplitude is read at its waves' frequency, OceanFFT.ts
+// CASCADE_OMEGA).
 const QUARTER = 4;
 
 // The reflected surface's texel (m): a 96 m field over 512 texels, whatever the shore field's

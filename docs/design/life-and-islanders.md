@@ -163,7 +163,8 @@ from the stand to the colony, the large before the small.
     up by its air bladders, olive brown and golden only on its upper leaves. It grows in beds on
     the shallow tops, about a fifth of them, in a belt along the coast through the middle of the
     platform. A bed is longer along the coast than across it and thins out to a ragged edge, and
-    every plant stays under the sea's surface.
+    every plant stays under the sea's surface. The plants sway in step with the waves passing over
+    the reef top, their crowns a little behind the water and quivering on their own.
   - Table Acropora along every body's edge, in a band that is widest where the coast faces the
     swell. The tables are browns, from a golden and an olive one to a grey, a reddish and a pale
     tan one, a stand mostly of one. A table is a flat plate
@@ -179,7 +180,10 @@ from the stand to the colony, the large before the small.
   body's rim and fewer in the middle of a wide top. Between the stands the reef rock carries only
   its growth of algae (`docs/design/island.md`, The sea floor).
 - On the sand, tape seagrass (Enhalus acoroides), off the shore, the stones and the reef: clumps of
-  shoots, each of three to five strap leaves, arching over as they rise and swaying with the swell.
+  shoots, each of three to five strap leaves, arching over as they rise. They sway in step with
+  the waves seen passing over them, the tips more than the bases, each leaf curling a little
+  behind the water and fluttering on its own, a deep meadow as visibly as a shallow one; the
+  coast's slow swell, which the eye does not follow, does not move them.
   The leaves are under a metre long in the shallows and lengthen with the depth, to about two
   metres in the deepest meadows. It grows at several scales at once, as a seagrass does:
   - meadows tens of metres across, where the clumps overlap and the leaves shade the sand under

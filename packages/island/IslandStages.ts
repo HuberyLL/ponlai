@@ -332,7 +332,7 @@ export function surfCoast( island: IslandParts ): SurfCoast {
 /** The world's meshes. */
 export function createWorld( render: RenderParts, island: IslandParts ) {
 
-	const { scene, wind, waveMaps, fft, shoreWaves } = render;
+	const { scene, wind, waveMaps, shoreWaves } = render;
 	const { textures, data, fields } = island;
 	island.walk = walkPoints( data.walk );
 	// the floor round the reefs (life/ReefMap.ts): the floor's material reads it, the floor's life
@@ -350,7 +350,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
-	island.floorLife = new FloorLife( habitat, shared, waveMaps, fft, reefMap, render.quality.seaFloor );
+	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
 	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
 	// the floor's life stays in it: its Sargassum can reach near the surface over the shallowest rock)
