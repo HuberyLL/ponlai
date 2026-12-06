@@ -116,7 +116,7 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'reflections', 'world', 'live', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
 	option( 'vegetation', 'world', 'reload', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ) ),
 	// the reef's colonies laid out (a share of them, thinned evenly)
-	option( 'seaFloor', 'world', 'reload', [ 'seaFloor' ], levels( [ 'seaFloor' ] ) ),
+	option( 'seaFloor', 'world', 'live', [ 'seaFloor' ], levels( [ 'seaFloor' ] ) ),
 	option( 'fallingLeaves', 'world', 'live', [ 'fallingLeaves' ], on( 'fallingLeaves' ) ),
 	option( 'bloom', 'effects', 'live', [ 'effects.bloom' ], on( 'effects.bloom' ) ),
 	option( 'flare', 'effects', 'live', [ 'effects.flare' ], on( 'effects.flare' ) ),

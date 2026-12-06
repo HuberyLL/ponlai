@@ -349,7 +349,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
-	// the reef's colonies laid out.
+	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
 	island.floorLife = new FloorLife( habitat, shared, waveMaps, fft, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
 	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
@@ -571,6 +571,9 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaLife.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
+			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
+			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
+			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
 			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );
