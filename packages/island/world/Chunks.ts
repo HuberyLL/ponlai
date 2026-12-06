@@ -314,7 +314,7 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	const fp = windowFootprint( window );
 	const sdf = makeIslandSDF( fp, area );
 	const renderedFloor = floorAt( fp );
-	const near = placeStones( fp, renderedFloor, sdf.clearance!, grow( box, CONTACT_STONES ) );
+	const near = placeStones( fp, renderedFloor, sdf, grow( box, CONTACT_STONES ) );
 	const nearSDFs = near.map( ( r ) => makeRockSDF( r ) );
 	const rockBounds = near.map( ( r, i ): SolidBounds => {
 
@@ -364,20 +364,26 @@ function islandSurface( ctx: Setup, ci: number, cj: number, span: number, column
 		// as the app's island mesh (chunkWorker.ts)
 		normalStep: VOXEL * 0.15, sharpen: cliffSharpCells( fp ), columnRange: columns ? islandColumnRange( fp ) : undefined,
 		aoSdf, contactVisibility: contacts( sdf ), owners: span > 1 ? owners : undefined,
+		keep: wallOverGround( sdf, ctx.renderedFloor, VOXEL ),
 	} );
 	if ( ctx.canopyShadow ) underCanopy( nets, fp );
-	const over = wallOverGround( sdf, nets, ctx.renderedFloor, VOXEL ), g = S / FLOOR_STEP;
+	const g = S / FLOOR_STEP;
 	const full: MeshData[] = [], parts: MeshData[] = [];
 	for ( let j = cj; j < cj + span; j ++ ) for ( let i = ci; i < ci + span; i ++ ) {
 
-		const own: number[] = [];
-		for ( let t = 0; t < over.length; t ++ ) {
+		let rock = nets;
+		if ( span > 1 ) {
 
-			if ( ! over[ t ] || span > 1 && ( Math.floor( owners[ 2 * t ] / CELLS ) !== i || Math.floor( owners[ 2 * t + 1 ] / CELLS ) !== j ) ) continue;
-			own.push( nets.indices[ 3 * t ], nets.indices[ 3 * t + 1 ], nets.indices[ 3 * t + 2 ] );
+			const own: number[] = [];
+			for ( let t = 0; t < nets.indices.length / 3; t ++ ) {
+
+				if ( Math.floor( owners[ 2 * t ] / CELLS ) !== i || Math.floor( owners[ 2 * t + 1 ] / CELLS ) !== j ) continue;
+				own.push( nets.indices[ 3 * t ], nets.indices[ 3 * t + 1 ], nets.indices[ 3 * t + 2 ] );
+
+			}
+			rock = compactMesh( nets, new Uint32Array( own ) );
 
 		}
-		const rock = compactMesh( nets, new Uint32Array( own ) );
 		const ground = groundMesh( sdf, {
 			own: [ i * g, j * g, ( i + 1 ) * g, ( j + 1 ) * g ], height: seabedFloor( fp ), land: landGround( fp ),
 			aoSdf: aoSdf ?? sdf, contactVisibility: contacts( sdf ),

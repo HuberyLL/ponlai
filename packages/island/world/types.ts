@@ -16,9 +16,6 @@ export interface SDF {
 	shed?: ( x: number, z: number ) => number;
 	// the cliff wall's rock alone as a field (+Infinity where the coast has no wall)
 	rock?: ( x: number, y: number, z: number ) => number;
-	// the solid that what stands on the sea floor keeps clear of: the wall, and the ground only where
-	// it takes the land's material (the stones, Stones.ts `placeStones`)
-	clearance?: SDF;
 }
 
 export interface MeshData {

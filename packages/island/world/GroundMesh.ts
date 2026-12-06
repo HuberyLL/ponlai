@@ -114,24 +114,20 @@ export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibil
 
 }
 
-/** Which triangles of the solid's surface-nets mesh are the wall's rock the ground does not draw,
- * per triangle: 1 where a corner rises STAND over the ground as drawn (`ground`, Bathymetry.ts
- * `floorAt`: on the steep ramp where the ground enters the rock the lattice's triangles lie well
- * under the height function) and lies on the wall (its rock's field is the solid's there, or within
- * `voxel` of it: the mesh rounds the corner where the wall meets the ground over a cell). */
-export function wallOverGround( sdf: SDF, mesh: MeshData, ground: HeightFn, voxel: number ): Uint8Array {
+/** Which vertices of the solid's surface-nets mesh are the wall's rock the ground does not draw (a
+ * triangle with one is the rock's: SurfaceNets.ts `keep`): those that rise STAND over the ground as
+ * drawn (`ground`, Bathymetry.ts `floorAt`: on the steep ramp where the ground enters the rock the
+ * lattice's triangles lie well under the height function) and lie on the wall (its rock's field is
+ * the solid's there, or within `voxel` of it: the mesh rounds the corner where the wall meets the
+ * ground over a cell). */
+export function wallOverGround( sdf: SDF, ground: HeightFn, voxel: number ): ( x: number, y: number, z: number ) => boolean {
 
 	const rock = sdf.rock!;
-	const p = mesh.positions, idx = mesh.indices;
-	const over = new Uint8Array( p.length / 3 );
-	for ( let v = 0; v < over.length; v ++ ) {
+	return ( x, y, z ) => {
 
-		const x = p[ v * 3 ], y = p[ v * 3 + 1 ], z = p[ v * 3 + 2 ], up = y - ground( x, z );
-		over[ v ] = up > STAND && rock( x, y, z ) <= Math.max( up, voxel ) ? 1 : 0;
+		const up = y - ground( x, z );
+		return up > STAND && rock( x, y, z ) <= Math.max( up, voxel );
 
-	}
-	const kept = new Uint8Array( idx.length / 3 );
-	for ( let t = 0; t < kept.length; t ++ ) kept[ t ] = over[ idx[ t * 3 ] ] || over[ idx[ t * 3 + 1 ] ] || over[ idx[ t * 3 + 2 ] ];
-	return kept;
+	};
 
 }

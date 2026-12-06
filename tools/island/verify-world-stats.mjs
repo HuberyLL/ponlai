@@ -111,7 +111,7 @@ function chunkStones( window, ci, cj ) {
 
 	const box = { x0: ci * S, z0: cj * S, x1: ci * S + S, z1: cj * S + S };
 	const fp = windowFootprint( window ), island = makeIslandSDF( fp, grow( box, R ) );
-	const cells = [], rocks = placeStones( fp, floorAt( fp ), island.clearance, box, cells );
+	const cells = [], rocks = placeStones( fp, floorAt( fp ), island, box, cells );
 	const sizes = SIZES.map( () => 0 );
 	let nearScar = 0, nearOther = 0;
 	rocks.forEach( ( r, i ) => {

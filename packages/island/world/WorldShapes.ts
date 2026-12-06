@@ -320,8 +320,9 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 
 // ------------------------------------------------------------------ island block
 
-// The island block: the ground's solid (the height map lowered under a cliff's wall, down to
-// ISLAND_BOTTOM) and, where the coast is a cliff, the weathered sea cliff (Cliff.ts) laid over it,
+// The island block: the land's ground as a solid (the height map lowered under a cliff's wall, down
+// to ISLAND_BOTTOM, where it lies over the shallows' ceiling: the sea floor's ground is the rendered
+// floor's own field) and, where the coast is a cliff, the weathered sea cliff (Cliff.ts) laid over it,
 // its top the height map's land top. Everything derives from the footprint and the terrain, so any
 // land gets the same coast. `area` is the box the SDF is evaluated in, grown by 25 m (by default
 // the whole land's). Every value is a function of the point alone, as chunk meshes need (their
@@ -353,26 +354,19 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 		return share > 0 ? Math.max( wall.at( x, y, z ), ISLAND_BOTTOM - y ) : Infinity;
 
 	};
+	// The wall's rock and the land's ground: under the shallows' ceiling the ground is the sea
+	// floor's (SeabedTile.ts `landGround`), which its own field holds (the rendered floor's), so
+	// stones stand on it and a sampler of the island skips the open shallows (`solidSide`).
 	const islandSDF: SDF = ( x, y, z ) => {
 
 		const r = rock( x, y, z );
-		return Math.min( Math.max( y - ground, ISLAND_BOTTOM - y ), r );
+		return Math.min( ground > ceiling ? Math.max( y - ground, ISLAND_BOTTOM - y ) : Infinity, r );
 
 	};
 
 	islandSDF.tint = ( x, y, z ) => 0.5 + noise3( x * 0.2 + 9.3, y * 0.16, z * 0.2 ) * 0.3;
 	islandSDF.shed = ( x, z ) => wall.shed( x, z );
 	islandSDF.rock = rock;
-	// Under the shallows' ceiling the ground is the sea floor, which the stones stand on, so only the
-	// wall and the land's ground (SeabedTile.ts `landGround`) count.
-	const clearance: SDF = ( x, y, z ) => {
-
-		const r = rock( x, y, z );
-		return Math.min( ground > ceiling ? Math.max( y - ground, ISLAND_BOTTOM - y ) : Infinity, r );
-
-	};
-	clearance.shed = islandSDF.shed;
-	islandSDF.clearance = clearance;
 	// Per vertex for the cliff material: the facet's identity (which scar's face it lies on), how
 	// recently that scar fell, the bed coordinate (strata) and the depth below the column's own
 	// top (the meadow, or a ledge cut into the lip; 0 on a scar's floor).
@@ -423,20 +417,21 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 // coastWobble lies beyond +-3 m (no scar, notch or relief, Cliff.ts `column` and `at`), the wall
 // there is max( s, y - top ) with the map's land top, and the wobble stays under 0.52 m. Inland the
 // map lowered under the wall lies under the wall's top, so the solid's top is the map's; at sea the
-// wall is empty and the solid is the ground's.
+// wall is empty and the solid is the land's ground, none where the map lies under the shallows'
+// ceiling.
 const SOLID_BAND = 3.6;
 
 /** The island solid's side at ( x, z ) for any height between ISLAND_BOTTOM and the land's top
  * (the height map), from the footprint alone: -1 inside, 1 outside, 0 within SOLID_BAND of the
- * coast or out at sea where the ground lies above ISLAND_BOTTOM (the island's SDF must be sampled
- * there). Exactly the sign of `makeIslandSDF( fp, ... )` where not 0, so a sampler that needs only
- * the sign skips the wall wherever this answers. */
+ * coast or out at sea where the ground lies over the shallows' ceiling (the island's SDF must be
+ * sampled there). Exactly the sign of `makeIslandSDF( fp, ... )` where not 0, so a sampler that
+ * needs only the sign skips the wall wherever this answers. */
 export function solidSide( fp: Footprint, x: number, z: number ): number {
 
 	const d = fp.dist( x, z );
 	if ( d < - SOLID_BAND ) return - 1;
 	if ( d <= SOLID_BAND ) return 0;
-	return landHeight( fp, x, z ) <= ISLAND_BOTTOM ? 1 : 0;
+	return d >= SHALLOWS[ 1 ] || landHeight( fp, x, z ) <= shelfCeiling( d ) ? 1 : 0;
 
 }
 

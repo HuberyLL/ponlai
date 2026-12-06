@@ -34,6 +34,10 @@
 //   no AO, tint or detail: the AO probes are most of a vertex's cost.
 // - `owners` receives each owned triangle's column, so a call over several chunks can be split by
 //   chunk (Chunks.ts `chunkIsland`).
+// - `keep` drops the owned triangles none of whose corners it keeps before the vertices are baked,
+//   so a mesh of which a caller keeps a small part (the island's rock out of the solid of the rock
+//   and the ground, GroundMesh.ts `wallOverGround`) bakes only that part. The result is the full
+//   result less those triangles and the vertices only they used, in the same order.
 // - Every chunk mesh carries the same attributes, even an empty one: `detail` and `detail2` are
 //   always present (zero when the SDF has none), so no chunk asks for another pipeline variant.
 //
@@ -80,6 +84,9 @@ export interface NetsOptions {
 	// A column ( x, z ) for which this returns [ lo, hi ] samples only that y range (see the
 	// header). The returned array is read at once, so it may be reused between calls.
 	columnRange?: ( x: number, z: number ) => readonly [ number, number ] | null;
+	// Chunk mode: keeps only the owned triangles with a corner for which this returns true (asked
+	// with the vertex's position), before any vertex is baked (see the header).
+	keep?: ( x: number, y: number, z: number ) => boolean;
 }
 
 // The value written for a column's lattice points outside its sampled range: only its sign is
@@ -125,7 +132,7 @@ function placeSharp( n: number, px: Float64Array, py: Float64Array, pz: Float64A
 
 }
 
-export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf, contactVisibility, normalStep = voxel * 0.5, sharpen, own, apron = 3, columnRange, owners }: NetsOptions ): MeshData {
+export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf, contactVisibility, normalStep = voxel * 0.5, sharpen, own, apron = 3, columnRange, owners, keep }: NetsOptions ): MeshData {
 
 	// This call's lattice point ( i, j, k ) lies at ( ox + ( io + i ) voxel, min.y + j voxel,
 	// oz + ( ko + k ) voxel ): at min without `own` (io = ko = 0 adds exactly nothing, so that
@@ -311,6 +318,23 @@ export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf
 	const positions = new Float32Array( pos );
 	const vCount = positions.length / 3;
 	const indices = new Uint32Array( idx );
+	if ( own && keep ) {
+
+		// the owned triangles with a kept corner, in order (each vertex asked once)
+		const kept = new Int8Array( vCount ).fill( - 1 );
+		const keeps = ( v: number ) => kept[ v ] >= 0 ? kept[ v ] === 1 : ( kept[ v ] = keep( positions[ v * 3 ], positions[ v * 3 + 1 ], positions[ v * 3 + 2 ] ) ? 1 : 0 ) === 1;
+		let n = 0;
+		for ( let t = 0; t < ownIdx.length; t += 3 ) {
+
+			if ( ! ( keeps( ownIdx[ t ] ) || keeps( ownIdx[ t + 1 ] ) || keeps( ownIdx[ t + 2 ] ) ) ) continue;
+			if ( owners ) { owners[ n / 3 * 2 ] = owners[ t / 3 * 2 ]; owners[ n / 3 * 2 + 1 ] = owners[ t / 3 * 2 + 1 ]; }
+			ownIdx[ n ++ ] = ownIdx[ t ]; ownIdx[ n ++ ] = ownIdx[ t + 1 ]; ownIdx[ n ++ ] = ownIdx[ t + 2 ];
+
+		}
+		ownIdx.length = n;
+		if ( owners ) owners.length = n / 3 * 2;
+
+	}
 	// chunk mode: each vertex's index in the result (in cell order), - 1 if no owned quad uses it
 	let remap: Int32Array | undefined, outCount = vCount;
 	if ( own ) {
