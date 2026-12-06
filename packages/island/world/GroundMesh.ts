@@ -1,90 +1,96 @@
-// The ground as a heightfield mesh, and the cliff's mesh cut to where its rock stands over it.
+// The land's part of the ground's heightfield, and the cliff's rock set into the ground.
 //
-// Experiment: the island's surface as two meshes split by what they are, not by height. The ground
-// (the height map's solid top, `SDF.top`) is a heightfield on the world's GROUND_STEP lattice over
-// every column; the cliff's wall is the surface-nets mesh of the whole solid, kept only where the
-// wall stands at all (`SDF.walled`) and its rock rises over the ground. The ground runs on under the
-// wall's rock, lowered there (WorldShapes.ts `groundUnderWall`), so the two meet where the rock enters
-// the ground, as a rock mesh set into terrain does.
-//
-// Both carry the island mesh's attributes, from the same SDF and with the same probes
-// (SurfaceNets.ts), so the material draws them alike.
+// The island's surface splits by what it is, not by height. The ground is one heightfield from the
+// land to the sea floor (the floor's near tiles, SeabedTile.ts, on the world's FLOOR_STEP lattice);
+// `groundMesh` gives its triangles that take the land's material (SeabedTile.ts `landGround`), with
+// the island mesh's attributes from the island's SDF and the same probes (SurfaceNets.ts), so the
+// island's material draws them as it draws the rock. The tile's `sea` index draws the rest in the
+// sea floor's material; both cut the lattice along the land's edge alike (SeabedTile.ts
+// `cutGround`), on the same points, so the two meet without a seam.
+// The cliff's wall is the surface-nets mesh of the island's solid, kept only where its surface is
+// the wall's rock (`SDF.rock`) rising over the ground (`wallOverGround`). The ground runs on under the
+// wall's rock, lowered there (WorldShapes.ts `groundUnderWall`), so the two meet where the rock
+// enters the ground, as rock meshes set into terrain do; the ground's triangles wholly inside the
+// rock are left out.
 
 import { meanCurvature } from './SurfaceNets.ts';
 import { compactMesh } from './IslandSimplify.ts';
+import { FLOOR_STEP } from './Bathymetry.ts';
+import { cutGround, cutNormal, cutPoint, normalOf } from './SeabedTile.ts';
+import type { HeightFn } from './WorldShapes.ts';
 import type { MeshData, SDF } from './types.ts';
 
-/** The ground's lattice (m), exact in binary. */
-export const GROUND_STEP = 0.25;
-// how far (m) the wall's surface must rise over the ground to be drawn
+// how far (m) the wall's surface must rise over the ground to be drawn, and how far inside the
+// rock a ground point must lie to count as buried
 const STAND = 0.01;
 // lattice cells round the owned ones whose triangles feed the curvature (SurfaceNets.ts `apron`)
 const APRON = 3;
 
 export interface GroundOptions {
-	// the owned 16 m box's lattice cells [ i0, k0, i1, k1 ) on the GROUND_STEP lattice
+	// the owned box's lattice cells [ i0, k0, i1, k1 ) on the FLOOR_STEP lattice
 	own: readonly [ number, number, number, number ];
+	// the ground's height (Bathymetry.ts `seabedFloor`, as the tiles sample it)
+	height: HeightFn;
+	// how far a point of the ground lies over the land's edge (SeabedTile.ts `landGround`)
+	land: ( x: number, y: number, z: number ) => number;
 	aoSdf: SDF;
 	contactVisibility?: ( x: number, y: number, z: number, nx: number, ny: number, nz: number ) => number;
-	// columns whose ground lies under this (m) draw nothing
-	bottom: number;
 }
 
-/** The ground's heightfield over the owned cells, with the island mesh's attributes. */
-export function groundMesh( sdf: SDF, { own, aoSdf, contactVisibility, bottom }: GroundOptions ): MeshData {
+/** The owned triangles of the ground that take the land's material, with the island mesh's
+ * attributes: the lattice cut along the land's edge as the tiles cut it (SeabedTile.ts
+ * `cutGround`), less the triangles wholly inside the cliff's rock. */
+export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibility }: GroundOptions ): MeshData {
 
-	const top = sdf.top!;
-	const step = GROUND_STEP;
+	const step = FLOOR_STEP;
 	const i0 = own[ 0 ] - APRON, k0 = own[ 1 ] - APRON;
 	const nx = own[ 2 ] - own[ 0 ] + 2 * APRON + 1, nz = own[ 3 ] - own[ 1 ] + 2 * APRON + 1;
 	const n = nx * nz;
-	const positions = new Float32Array( n * 3 ), normals = new Float32Array( n * 3 );
+	// the heights with a point of apron, for central differences everywhere, as the tiles take them
+	const mx = nx + 2, h = new Float64Array( mx * ( nz + 2 ) );
+	for ( let k = 0; k < nz + 2; k ++ ) for ( let i = 0; i < mx; i ++ ) h[ k * mx + i ] = height( ( i0 + i - 1 ) * step, ( k0 + k - 1 ) * step );
+	const lattice = new Float32Array( n * 3 ), over = new Float64Array( n );
 	for ( let k = 0; k < nz; k ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const v = k * nx + i, x = ( i0 + i ) * step, z = ( k0 + k ) * step;
-		positions[ v * 3 ] = x; positions[ v * 3 + 1 ] = top( x, z ); positions[ v * 3 + 2 ] = z;
+		lattice[ v * 3 ] = x; lattice[ v * 3 + 1 ] = h[ ( k + 1 ) * mx + i + 1 ]; lattice[ v * 3 + 2 ] = z;
+		over[ v ] = land( x, lattice[ v * 3 + 1 ], z );
 
 	}
-	// the normals from the heights' central differences (the apron's edge, one-sided)
+	const { land: all, landCells, cuts } = cutGround( over, nx, nz, () => true );
+	const total = n + cuts.length;
+	const positions = new Float32Array( total * 3 ), normals = new Float32Array( total * 3 );
+	positions.set( lattice );
 	for ( let k = 0; k < nz; k ++ ) for ( let i = 0; i < nx; i ++ ) {
 
-		const h = ( a: number, b: number ) => positions[ ( Math.min( nz - 1, Math.max( 0, b ) ) * nx + Math.min( nx - 1, Math.max( 0, a ) ) ) * 3 + 1 ];
-		const gx = ( h( i - 1, k ) - h( i + 1, k ) ) / ( 2 * step ), gz = ( h( i, k - 1 ) - h( i, k + 1 ) ) / ( 2 * step );
-		const l = Math.hypot( gx, 1, gz ), v = k * nx + i;
-		normals[ v * 3 ] = gx / l; normals[ v * 3 + 1 ] = 1 / l; normals[ v * 3 + 2 ] = gz / l;
+		const c = ( k + 1 ) * mx + i + 1;
+		normalOf( normals, ( k * nx + i ) * 3, h[ c - 1 ], h[ c + 1 ], h[ c - mx ], h[ c + mx ] );
 
 	}
-	// which points are hidden: under `bottom`, or inside the cliff's rock (the ground lowered under
-	// its wall); a triangle with all three hidden draws nothing
-	const buried = new Uint8Array( n );
-	for ( let v = 0; v < n; v ++ ) {
+	cuts.forEach( ( c, j ) => { cutPoint( lattice, c, positions, ( n + j ) * 3 ); cutNormal( normals, c, n + j ); } );
+	// the owned cells' triangles but those wholly inside the cliff's rock (the ground lowered under
+	// its wall)
+	const buried = new Uint8Array( total );
+	for ( let v = 0; v < total; v ++ ) {
 
 		const x = positions[ v * 3 ], y = positions[ v * 3 + 1 ], z = positions[ v * 3 + 2 ];
-		buried[ v ] = y < bottom || sdf.walled!( x, z ) && sdf( x, y, z ) < - STAND ? 1 : 0;
+		buried[ v ] = sdf.rock!( x, y, z ) < - STAND ? 1 : 0;
 
 	}
-	// two triangles a cell, split by the diagonal from ( i + 1, k ) to ( i, k + 1 ), as the floor's
-	// tiles
-	const all: number[] = [], owned: number[] = [];
-	for ( let k = 0; k < nz - 1; k ++ ) for ( let i = 0; i < nx - 1; i ++ ) {
+	const owned: number[] = [];
+	for ( let t = 0; t < landCells.length; t ++ ) {
 
-		const a = k * nx + i, b = a + 1, c = a + nx, d = c + 1;
-		const ci = i0 + i, ck = k0 + k;
-		const mine = ci >= own[ 0 ] && ci < own[ 2 ] && ck >= own[ 1 ] && ck < own[ 3 ];
-		for ( const tri of [ [ a, c, b ], [ b, c, d ] ] ) {
-
-			all.push( ...tri );
-			if ( mine && ! ( buried[ tri[ 0 ] ] && buried[ tri[ 1 ] ] && buried[ tri[ 2 ] ] ) ) owned.push( ...tri );
-
-		}
+		const i = i0 + landCells[ t ] % ( nx - 1 ), k = k0 + Math.floor( landCells[ t ] / ( nx - 1 ) );
+		const p = all[ t * 3 ], q = all[ t * 3 + 1 ], r = all[ t * 3 + 2 ];
+		if ( i >= own[ 0 ] && i < own[ 2 ] && k >= own[ 1 ] && k < own[ 3 ] && ! ( buried[ p ] && buried[ q ] && buried[ r ] ) ) owned.push( p, q, r );
 
 	}
 	const curv = meanCurvature( positions, normals, new Uint32Array( all ) );
-	const ao = new Float32Array( n ).fill( 1 ), tint = new Float32Array( n ).fill( 0.5 );
-	const detail = new Float32Array( n * 4 ), detail2 = new Float32Array( n * 4 );
-	const used = new Uint8Array( n );
+	const ao = new Float32Array( total ).fill( 1 ), tint = new Float32Array( total ).fill( 0.5 );
+	const detail = new Float32Array( total * 4 ), detail2 = new Float32Array( total * 4 );
+	const used = new Uint8Array( total );
 	for ( const v of owned ) used[ v ] = 1;
-	for ( let v = 0; v < n; v ++ ) {
+	for ( let v = 0; v < total; v ++ ) {
 
 		if ( ! used[ v ] ) continue;
 		const x = positions[ v * 3 ], y = positions[ v * 3 + 1 ], z = positions[ v * 3 + 2 ];
@@ -108,26 +114,24 @@ export function groundMesh( sdf: SDF, { own, aoSdf, contactVisibility, bottom }:
 
 }
 
-/** The triangles of the solid's surface-nets mesh where the cliff's wall stands and a corner rises
- * STAND over the ground: the rock the ground does not draw. */
-export function wallOverGround( sdf: SDF, mesh: MeshData ): MeshData {
+/** Which triangles of the solid's surface-nets mesh are the wall's rock the ground does not draw,
+ * per triangle: 1 where a corner rises STAND over the ground as drawn (`ground`, Bathymetry.ts
+ * `floorAt`: on the steep ramp where the ground enters the rock the lattice's triangles lie well
+ * under the height function) and lies on the wall (its rock's field is the solid's there, or within
+ * `voxel` of it: the mesh rounds the corner where the wall meets the ground over a cell). */
+export function wallOverGround( sdf: SDF, mesh: MeshData, ground: HeightFn, voxel: number ): Uint8Array {
 
-	const top = sdf.top!, walled = sdf.walled!;
+	const rock = sdf.rock!;
 	const p = mesh.positions, idx = mesh.indices;
 	const over = new Uint8Array( p.length / 3 );
 	for ( let v = 0; v < over.length; v ++ ) {
 
-		const x = p[ v * 3 ], z = p[ v * 3 + 2 ];
-		over[ v ] = walled( x, z ) && p[ v * 3 + 1 ] > top( x, z ) + STAND ? 1 : 0;
+		const x = p[ v * 3 ], y = p[ v * 3 + 1 ], z = p[ v * 3 + 2 ], up = y - ground( x, z );
+		over[ v ] = up > STAND && rock( x, y, z ) <= Math.max( up, voxel ) ? 1 : 0;
 
 	}
-	const kept: number[] = [];
-	for ( let t = 0; t < idx.length; t += 3 ) {
-
-		const a = idx[ t ], b = idx[ t + 1 ], c = idx[ t + 2 ];
-		if ( over[ a ] || over[ b ] || over[ c ] ) kept.push( a, b, c );
-
-	}
-	return compactMesh( mesh, new Uint32Array( kept ) );
+	const kept = new Uint8Array( idx.length / 3 );
+	for ( let t = 0; t < kept.length; t ++ ) kept[ t ] = over[ idx[ t * 3 ] ] || over[ idx[ t * 3 + 1 ] ] || over[ idx[ t * 3 + 2 ] ];
+	return kept;
 
 }

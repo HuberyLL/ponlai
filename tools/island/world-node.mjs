@@ -26,7 +26,7 @@ export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcc
 	for ( let k = 0; k < land.chunks.length; k += 2 ) {
 
 		const ci = land.chunks[ k ], cj = land.chunks[ k + 1 ];
-		const chunk = buildChunk( landWindow( field, ci, cj ), lattice, ci, cj, { contactOcclusion } );
+		const chunk = buildChunk( landWindow( field, ci, cj ), ci, cj, { contactOcclusion } );
 		for ( const [ stage, ms ] of Object.entries( chunk.timings ) ) timings[ stage ] = ( timings[ stage ] ?? 0 ) + ms;
 		chunks.push( chunk );
 

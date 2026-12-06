@@ -1,5 +1,5 @@
 import { fbm2, smoothstep } from '../../render/data.ts';
-import { seamSink, SHELF_CEILING, shelfCeiling } from './Heights.ts';
+import { SHELF_CEILING } from './Heights.ts';
 import { seaZones, seaZonesRecord } from './Seabed.ts';
 import { REEF_LIMIT } from './Reef.ts';
 import { TERRAIN_DEEP, TERRAIN_HALF } from './Terrain.ts';
@@ -18,10 +18,10 @@ import { floorGround, groundDistance, LAND_REACH, type Footprint, type HeightFn 
 // there a 16 m cell gets a near tile (SeabedTile.ts `floorCells`); elsewhere the near floor gives
 // way to the far grid (`seabedFloor`'s blend, DETAIL_BLEND), so a near tile meets the far floor's
 // mesh at the same heights and slopes.
-// The island's solid draws the shallows (the floor above the shallows' ceiling, Heights.ts
-// `shelfCeiling`: the beach's foreshore, within
-// SHALLOWS[ 1 ] of the coast); the floor's meshes draw what lies below it, and sink under the
-// island past the line where the two meet (Heights.ts `seamSink`), where they are never seen.
+// The near tiles are the ground's heightfield over the land too, cut along the line where it
+// crosses the shallows' ceiling (Heights.ts `shelfCeiling`): above it the ground takes the land's
+// material, below it the sea floor's (SeabedTile.ts `cutGround`), on the same vertices, so the two
+// meet without a seam.
 // Everything here is a function of world position, the land within LAND_REACH of it and the
 // world's grids, so a stretch of floor does not depend on which chunk builds it.
 
@@ -139,16 +139,8 @@ export const DETAIL_DEPTH = 20;
 // the far floor's, its last row's slopes too.
 const DETAIL_BLEND = { depth: [ DETAIL_DEPTH - 4, DETAIL_DEPTH ], distance: [ 14, LAND_REACH - 4 ] } as const;
 
-// Where the floor meets the island's shallows (the line where the height map crosses the shallows'
-// ceiling) it is the height map up to the line and sinks under the island's solid past it
-// (Heights.ts `seamSink`), as the solid sinks under the floor on the other side: the two cross
-// with one height and one slope. Under the island the floor stays within UNDER (m) of the ceiling.
-const UNDER = 2;
-/** The highest the floor's mesh rises (m): what the height map gains over the shallows' ceiling
- * before its sinking under the island's solid takes it down again (0.21 m), with a margin. */
-export const FLOOR_TOP = 0.25;
-/** The highest the floor rises past the island's solid (m, beyond SHALLOWS[ 1 ] from the coast): the
- * shallows' sand (Terrain.ts keeps it lower), under the sea
+/** The highest the floor rises beyond SHALLOWS[ 1 ] from the coast (m), where the ground takes the
+ * sea floor's material everywhere: the shallows' sand (Terrain.ts keeps it lower), under the sea
  * (tools/island/verify-world-chunks.mjs S3 holds it). */
 export const OPEN_TOP = - 0.4;
 /** Under the deepest floor (m): the terrain's deep floor (Terrain.ts TERRAIN_DEEP), with a margin. */
@@ -159,10 +151,9 @@ export const FLOOR_BOTTOM = - ( TERRAIN_DEEP + 5 );
 const nearShare = ( d: number, far: number ) => 1 - smoothstep( DETAIL_BLEND.depth[ 0 ], DETAIL_BLEND.depth[ 1 ], - far ) * smoothstep( DETAIL_BLEND.distance[ 0 ], DETAIL_BLEND.distance[ 1 ], d );
 
 /**
- * The sea floor's height (m, negative): the height map's floor, giving way to the far grid where
- * the floor lies deep and far from the land (`nearShare`: equal to it there), and sunk under the
- * island's solid where the map lies over the shallows' ceiling (the solid draws the shallows
- * there).
+ * The ground's height (m), from the land to the sea floor: the height map (lowered under a cliff's
+ * wall, WorldShapes.ts `floorGround`), giving way to the far grid where the floor lies deep and far
+ * from the land (`nearShare`: equal to it there).
  */
 export function seabedFloor( fp: Footprint ): HeightFn {
 
@@ -170,9 +161,7 @@ export function seabedFloor( fp: Footprint ): HeightFn {
 	return ( x: number, z: number ) => {
 
 		const d = fp.dist( x, z ), f = far( x, z ), w = nearShare( d, f );
-		const h = w <= 0 ? f : w >= 1 ? floorGround( fp, x, z ) : floorGround( fp, x, z ) * w + f * ( 1 - w );
-		const ceiling = shelfCeiling( d ), t = h - ceiling;
-		return t <= 0 ? h : Math.max( h - seamSink( t ), ceiling - UNDER );
+		return w <= 0 ? f : w >= 1 ? floorGround( fp, x, z ) : floorGround( fp, x, z ) * w + f * ( 1 - w );
 
 	};
 

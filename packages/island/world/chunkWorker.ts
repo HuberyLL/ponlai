@@ -26,11 +26,11 @@
 // view of a module-level or cached array (a table, a lattice kept for the next job, the field), only
 // what the job built or read from the cache for it.
 
-import { buildChunk, landField, landWindow, S, type ChunkData, type LandField } from './Chunks.ts';
+import { buildChunk, landField, landWindow, type ChunkData, type LandField } from './Chunks.ts';
 import { simplifierReady } from './IslandSimplify.ts';
 import { LandLattice } from './LandLattice.ts';
-import { buildFarFloor, floorCells, underLand } from './SeabedTile.ts';
-import { farHeight, openSeaBeds, SHELF_CEILING } from './Bathymetry.ts';
+import { buildFarFloor, floorCells } from './SeabedTile.ts';
+import { farHeight, openSeaBeds } from './Bathymetry.ts';
 import { worldLand } from './WorldLand.ts';
 import { copyTerrain } from './Terrain.ts';
 import type { WorldSize } from './IslandShape.ts';
@@ -61,21 +61,6 @@ export function buildLand( seed: number, size: WorldSize ): LandData {
 		const x = bounds.x0 + ( i + 0.5 ) * BED_CELL, z = bounds.z0 + ( j + 0.5 ) * BED_CELL;
 		const [ grass, pale ] = openSeaBeds( x, z, open( x, z ) );
 		beds[ ( j * bx + i ) * 2 ] = grass; beds[ ( j * bx + i ) * 2 + 1 ] = pale;
-
-	}
-	// under the land: its floor lies inside the island's solid, never seen
-	for ( const [ ci, cj ] of near ) {
-
-		if ( ! underLand( land, ci, cj ) ) continue;
-		const fi = ( ci * S - bounds.x0 ) / FLOOR_CELL, fj = ( cj * S - bounds.z0 ) / FLOOR_CELL, fn = S / FLOOR_CELL;
-		for ( let j = 0; j < fn; j ++ ) floor.fill( SHELF_CEILING, ( fj + j ) * fx + fi, ( fj + j ) * fx + fi + fn );
-		const bi = ( ci * S - bounds.x0 ) / BED_CELL, bj = ( cj * S - bounds.z0 ) / BED_CELL, bn = S / BED_CELL;
-		for ( let j = 0; j < bn; j ++ ) for ( let i = 0; i < bn; i ++ ) {
-
-			const k = ( ( bj + j ) * bx + bi + i ) * 2;
-			beds[ k ] = 0; beds[ k + 1 ] = 1;
-
-		}
 
 	}
 	return {
@@ -188,7 +173,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			}
 			if ( ! land || ! field ) { post( { kind: 'need', ci: job.ci, cj: job.cj } ); break; }
 			await simplifierReady;
-			const data = buildChunk( landWindow( field, job.ci, job.cj ), land, job.ci, job.cj, { contactOcclusion: job.contactOcclusion, canopyShadow: job.canopyShadow, plants: job.plants } );
+			const data = buildChunk( landWindow( field, job.ci, job.cj ), job.ci, job.cj, { contactOcclusion: job.contactOcclusion, canopyShadow: job.canopyShadow, plants: job.plants } );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			// eslint-disable-next-line ponlai/scene-clock -- a chunk's build time, a readout
 			post( { kind: 'chunk', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off', ms: performance.now() - t } );

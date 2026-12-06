@@ -19,13 +19,16 @@
 //   Field2D lookup computes from its own origin and differs in the last bits). Beyond the window it
 //   continues the window's edge: only the stones' search for the groups that might outrank a stone
 //   reads that far, and nothing it finds there reaches a stone (rules below).
-// - `buildChunk( window, land, ci, cj )` makes everything the chunk owns from the
+// - `buildChunk( window, ci, cj )` makes everything the chunk owns from the
 //   window alone: the island SDF over the window (`makeIslandSDF( ... )`, every
 //   value a function of the point), its stones, the contact solids, and from those each kind of
-//   content below. Ownership: island quads by their edge's base lattice column (SurfaceNets.ts),
-//   stones by their centre, anchors by their jittered point, lip segments by their piece's start, texels (rim ground, shore, walk) by their centre;
-//   the floor tile's lattice points are shared on the borders, computed alike by both tiles.
-//   A chunk the land covers (SeabedTile.ts `underLand`) draws no tile.
+//   content below. Ownership: the rock's quads by their edge's base lattice column (SurfaceNets.ts),
+//   the ground's triangles by their lattice cell, stones by their centre, anchors by their jittered point, lip segments by their piece's start, texels (rim ground, shore, walk) by their centre;
+//   the floor tile's lattice points are shared on the borders, computed alike by both tiles. The
+//   tile is the ground's heightfield, the land's included, cut along the land's edge: its
+//   triangles that take the land's material are the island mesh's (GroundMesh.ts), the rest the
+//   sea floor's. The island mesh adds the cliff's rock, meshed from the wall and the ground as
+//   drawn and kept where it stands over that ground.
 // - Samplers that need only the island's side (the shore's sea-level section, the rim lattice)
 //   take it from the footprint away from the coast (WorldShapes `solidSide`, exact there) and
 //   sample the SDF only near it: the bits are the same, at a fraction of the cost.
@@ -89,11 +92,11 @@ import {
 } from './WorldShapes.ts';
 import type { Bounds, CasterColumns } from '../../render/data.ts';
 import { surfaceNets } from './SurfaceNets.ts';
-import { groundMesh, wallOverGround, GROUND_STEP } from './GroundMesh.ts';
+import { groundMesh, wallOverGround } from './GroundMesh.ts';
 import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
-import { floorAt, FLOOR_BOTTOM, FLOOR_TOP } from './Bathymetry.ts';
-import { buildFloorTile, floorCells, tileIndices, underLand, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
+import { floorAt, seabedFloor, FLOOR_BOTTOM, FLOOR_STEP } from './Bathymetry.ts';
+import { buildFloorTile, floorCells, landGround, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
 import { groveSky, setPlants } from './BambooGroves.ts';
@@ -243,17 +246,22 @@ function landIn( field: LandField, box: Bounds ): boolean {
 
 // ------------------------------------------------------------------ the chunk
 
-/** The sea floor's near tile: TILE_SIDE x TILE_SIDE points of the world's 0.5 m lattice, row by row. */
-export interface ChunkFloor { height: Float32Array; normal: Float32Array; ao: Float32Array; bed: Float32Array; ground: Float32Array }
+/** The ground's near tile: the heights of TILE_SIDE x TILE_SIDE points of the world's 0.5 m
+ * lattice, row by row, then the points where the land's edge cuts its edges (`cut`: x, y, z each);
+ * the other arrays hold a value for every point, the lattice's first; and the triangles that take
+ * the sea floor's material (`sea`, SeabedTile.ts `cutGround`; the rest are the island's, in its
+ * mesh). */
+export interface ChunkFloor { height: Float32Array; cut: Float32Array; normal: Float32Array; ao: Float32Array; bed: Float32Array; ground: Float32Array; sea: Uint32Array }
 
 export interface ChunkData {
 	key: string; ci: number; cj: number;
-	// the island's owned quads, every attribute (null: no land within ISLAND_REACH)
+	// the island's owned triangles (the ground's that take the land's material and the cliff's rock,
+	// GroundMesh.ts), every attribute (null: no land within ISLAND_REACH)
 	island: MeshData | null;
 	// the stones whose centres lie in the chunk, and their meshes merged in that order
 	stones: { rocks: Rock[]; mesh: MeshData };
-	// the floor's near tile (null: the land covers the chunk and 2 m round it)
-	floor: ChunkFloor | null;
+	// the ground's near tile
+	floor: ChunkFloor;
 	// VEGETATION_STRIDE per owned turf anchor
 	anchors: Float32Array;
 	// the lip's owned pieces, each with its crossing samples (the meadow's edge records)
@@ -274,7 +282,7 @@ export interface ChunkData {
 	casters: [ number, number, number, number, number, number ];
 	// What the app derives from the meshes above, so it never walks their vertices (ChunkDerived.ts):
 	// the island's caster columns for the sun's map, the triangles of the island, the stones and the floor tile
-	// (tileIndices) the refracted sun's map draws at `level` (null: all, or no mesh), and the
+	// (of `floor.sea`) the refracted sun's map draws at `level` (null: all, or no mesh), and the
 	// island's ground grid for the camera. Empty grids where there is no island.
 	casterColumns: CasterColumns;
 	refracted: { level: number; island: Uint32Array | null; stones: Uint32Array | null; floor: Uint32Array | null };
@@ -306,7 +314,7 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	const fp = windowFootprint( window );
 	const sdf = makeIslandSDF( fp, area );
 	const renderedFloor = floorAt( fp );
-	const near = placeStones( fp, renderedFloor, sdf, grow( box, CONTACT_STONES ) );
+	const near = placeStones( fp, renderedFloor, sdf.clearance!, grow( box, CONTACT_STONES ) );
 	const nearSDFs = near.map( ( r ) => makeRockSDF( r ) );
 	const rockBounds = near.map( ( r, i ): SolidBounds => {
 
@@ -318,7 +326,7 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 	const seabedSDF: SDF = ( x, y, z ) => y - renderedFloor( x, z );
 	const solids: SolidBounds[] = [ islandSolid, ...rockBounds, {
 		// (over the window: no point the chunk's shading samples lies beyond it)
-		field: seabedSDF, min: [ area.x0, FLOOR_BOTTOM, area.z0 ], max: [ area.x1, FLOOR_TOP, area.z1 ],
+		field: seabedSDF, min: [ area.x0, FLOOR_BOTTOM, area.z0 ], max: [ area.x1, ISLAND_PEAK + 0.6, area.z1 ],
 	} ];
 	const aoSdf = contactOcclusion ? boundedSceneField( solids ) : undefined;
 	const contacts = ( receiver?: SDF ) => contactOcclusion ? contactVisibilitySampler( solids, receiver ) : undefined;
@@ -328,38 +336,58 @@ function setup( window: LandField, ci: number, cj: number, span: number, contact
 
 type Setup = ReturnType<typeof setup>;
 
-// The island's owned quads over the span x span chunks from ( ci, cj ) (SurfaceNets.ts chunk mode):
-// `full` as meshed, `mesh` each chunk's part simplified on its own (IslandSimplify.ts) and joined
-// in rows ( cj, then ci ). A block's call is split by chunk first, so each part is the chunk's own
-// full mesh bit for bit and simplifies as it does.
-function islandNets( ctx: Setup, ci: number, cj: number, span: number, columns = true, simplify = true ): { full: MeshData; mesh: MeshData } {
+// The island's owned surface over the span x span chunks from ( ci, cj ): per chunk, the cliff's
+// rock that stands over the ground (the island solid's surface-nets mesh, SurfaceNets.ts chunk
+// mode, kept by GroundMesh.ts `wallOverGround`) and the ground's triangles that take the land's
+// material (GroundMesh.ts `groundMesh`). `full` as meshed, `mesh` each chunk's rock and ground
+// simplified on their own (IslandSimplify.ts), all joined in rows ( cj, then ci ). A block's rock
+// is split by chunk first, so each part is the chunk's own full mesh bit for bit and simplifies
+// as it does.
+function islandSurface( ctx: Setup, ci: number, cj: number, span: number, columns = true ): { full: MeshData; mesh: MeshData } {
 
 	const { fp, sdf, aoSdf, contacts } = ctx;
+	// The solid the rock is meshed from: the wall's rock and the ground as drawn (the lattice's
+	// triangles, `floorAt`), so the rock meets the drawn ground where it enters it, with no gap where
+	// the height function steps more steeply than the lattice draws (a set-back wall's foot).
+	const drawn = ctx.renderedFloor;
+	let cx = NaN, cz = NaN, h = 0;
+	const solid: SDF = Object.assign( ( x: number, y: number, z: number ) => {
+
+		if ( x !== cx || z !== cz ) { cx = x; cz = z; h = drawn( x, z ); }
+		return Math.min( Math.max( y - h, ISLAND_BOTTOM - y ), sdf.rock!( x, y, z ) );
+
+	}, sdf );
 	const owners: number[] = [];
-	const full = surfaceNets( sdf, {
+	const nets = surfaceNets( solid, {
 		min: [ 0, Y0, 0 ], max: [ 0, Y1, 0 ], voxel: VOXEL,
 		own: [ ci * CELLS, cj * CELLS, ( ci + span ) * CELLS, ( cj + span ) * CELLS ],
 		// as the app's island mesh (chunkWorker.ts)
 		normalStep: VOXEL * 0.15, sharpen: cliffSharpCells( fp ), columnRange: columns ? islandColumnRange( fp ) : undefined,
 		aoSdf, contactVisibility: contacts( sdf ), owners: span > 1 ? owners : undefined,
 	} );
-	if ( ctx.canopyShadow ) underCanopy( full, fp );
-	if ( ! simplify ) return { full, mesh: full };
-	if ( span === 1 ) return { full, mesh: simplifyIslandMesh( full ) };
-	const parts: MeshData[] = [];
+	if ( ctx.canopyShadow ) underCanopy( nets, fp );
+	const over = wallOverGround( sdf, nets, ctx.renderedFloor, VOXEL ), g = S / FLOOR_STEP;
+	const full: MeshData[] = [], parts: MeshData[] = [];
 	for ( let j = cj; j < cj + span; j ++ ) for ( let i = ci; i < ci + span; i ++ ) {
 
 		const own: number[] = [];
-		for ( let t = 0; t < full.indices.length / 3; t ++ ) {
+		for ( let t = 0; t < over.length; t ++ ) {
 
-			if ( Math.floor( owners[ 2 * t ] / CELLS ) !== i || Math.floor( owners[ 2 * t + 1 ] / CELLS ) !== j ) continue;
-			own.push( full.indices[ 3 * t ], full.indices[ 3 * t + 1 ], full.indices[ 3 * t + 2 ] );
+			if ( ! over[ t ] || span > 1 && ( Math.floor( owners[ 2 * t ] / CELLS ) !== i || Math.floor( owners[ 2 * t + 1 ] / CELLS ) !== j ) ) continue;
+			own.push( nets.indices[ 3 * t ], nets.indices[ 3 * t + 1 ], nets.indices[ 3 * t + 2 ] );
 
 		}
-		parts.push( simplifyIslandMesh( compactMesh( full, new Uint32Array( own ) ) ) );
+		const rock = compactMesh( nets, new Uint32Array( own ) );
+		const ground = groundMesh( sdf, {
+			own: [ i * g, j * g, ( i + 1 ) * g, ( j + 1 ) * g ], height: seabedFloor( fp ), land: landGround( fp ),
+			aoSdf: aoSdf ?? sdf, contactVisibility: contacts( sdf ),
+		} );
+		if ( ctx.canopyShadow ) underCanopy( ground, fp );
+		full.push( rock, ground );
+		parts.push( simplifyIslandMesh( rock ), simplifyIslandMesh( ground ) );
 
 	}
-	return { full, mesh: joinIsland( parts ) };
+	return { full: joinIsland( full ), mesh: joinIsland( parts ) };
 
 }
 
@@ -400,12 +428,20 @@ function joinIsland( parts: MeshData[] ): MeshData {
 
 /** The island mesh of the span x span chunks from ( ci, cj ), meshed in one call from their window
  * (`landWindow( field, ci, cj, span )`), as each of them meshes its own: the checks compare it with
- * the chunks' meshes. `columns: false` samples whole columns (SurfaceNets.ts `columnRange`);
- * `simplify: false` returns the mesh before IslandSimplify.ts, which the chunk's derived products
- * are taken from. */
-export function chunkIsland( window: LandField, ci: number, cj: number, span = 1, { contactOcclusion = true, columns = true, simplify = true } = {} ): MeshData {
+ * the chunks' meshes. `columns: false` samples whole columns (SurfaceNets.ts `columnRange`). */
+export function chunkIsland( window: LandField, ci: number, cj: number, span = 1, { contactOcclusion = true, columns = true } = {} ): MeshData {
 
-	return islandNets( setup( window, ci, cj, span, contactOcclusion ), ci, cj, span, columns, simplify ).mesh;
+	return islandSurface( setup( window, ci, cj, span, contactOcclusion ), ci, cj, span, columns ).mesh;
+
+}
+
+/** The points chunk ( ci, cj )'s derived products (its caster columns and ground grid) are taken
+ * from, as `buildChunk` takes them: the island before IslandSimplify.ts. Empty without island. */
+export function islandPoints( window: LandField, ci: number, cj: number ): Float32Array {
+
+	const ctx = setup( window, ci, cj, 1, false );
+	if ( ! landIn( window, grow( ctx.box, ISLAND_REACH ) ) ) return new Float32Array( 0 );
+	return islandSurface( ctx, ci, cj, 1 ).full.positions;
 
 }
 
@@ -457,7 +493,7 @@ export function chunkBlock( window: LandField, ci: number, cj: number, span: num
 
 /** Everything chunk ( ci, cj ) owns, from its window of the land field (`landWindow`) and the land
  * (read only round the chunk, for the floor tile's cover test). */
-export function buildChunk( window: LandField, land: LandLattice, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
+export function buildChunk( window: LandField, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
 
 	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
 	setPlants( plants );
@@ -474,21 +510,10 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	const island = landIn( window, grow( box, ISLAND_REACH ) ), coastal = landIn( window, grow( box, TILE_REACH ) );
 	mark( 'setup' );
 
-	// --- the island: the ground's heightfield and the cliff's rock over it (GroundMesh.ts), each
-	// simplified (IslandSimplify.ts)
-	let full: MeshData | null = null, islandMesh: MeshData | null = null;
-	if ( island ) {
-
-		const rock = wallOverGround( sdf, islandNets( ctx, ci, cj, 1, true, false ).full );
-		const g = S / GROUND_STEP;
-		const ground = groundMesh( sdf, { own: [ ci * g, cj * g, ( ci + 1 ) * g, ( cj + 1 ) * g ], aoSdf: aoSdf ?? sdf, contactVisibility: contacts( sdf ), bottom: Y0 } );
-		if ( ctx.canopyShadow ) underCanopy( ground, fp );
-		full = joinIsland( [ rock, ground ] );
-		mark( 'island' );
-		islandMesh = joinIsland( [ simplifyIslandMesh( rock ), simplifyIslandMesh( ground ) ] );
-
-	}
-	mark( 'simplify' );
+	// --- the island: the cliff's rock over the ground and the ground's triangles that take the
+	// land's material (GroundMesh.ts), each simplified (IslandSimplify.ts)
+	const { full = null, mesh: islandMesh = null } = island ? islandSurface( ctx, ci, cj, 1 ) : {};
+	mark( 'island' );
 
 	// --- the owned stones, each meshed on its own (as chunkWorker.ts meshes them)
 	const rocks: Rock[] = [], rockMeshes: MeshData[] = [];
@@ -509,17 +534,12 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 	const stones = { rocks, mesh: mergeMeshes( rockMeshes ) };
 	mark( 'rocks' );
 
-	// --- the sea floor's near tile, shaded by the island and the stones
-	let floor: ChunkFloor | null = null, floorPositions: Float32Array | null = null;
-	if ( ! underLand( land, ci, cj ) ) {
-
-		const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds ] : [] );
-		const height = new Float32Array( TILE_SIDE * TILE_SIDE );
-		for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
-		floor = { height, normal: tile.normals, ao: tile.ao, bed: tile.bed, ground: tile.ground };
-		floorPositions = tile.positions;
-
-	}
+	// --- the ground's near tile, shaded by the island and the stones
+	const tile = buildFloorTile( ci, cj, fp, contactOcclusion ? [ islandSolid, ...rockBounds ] : [] );
+	const height = new Float32Array( TILE_SIDE * TILE_SIDE );
+	for ( let v = 0; v < height.length; v ++ ) height[ v ] = tile.positions[ v * 3 + 1 ];
+	const cut = tile.positions.slice( height.length * 3 );
+	const floor: ChunkFloor = { height, cut, normal: tile.normals, ao: tile.ao, bed: tile.bed, ground: tile.ground, sea: tile.sea };
 	mark( 'floor' );
 
 	// --- the chunk's turf anchors, with their sky visibility
@@ -559,13 +579,13 @@ export function buildChunk( window: LandField, land: LandLattice, ci: number, cj
 
 	// --- what the app derives from the meshes (ChunkDerived.ts): the caster columns and the ground
 	// from the island as meshed, which the simplified one lies within ISLAND_SIMPLIFY_ERROR of (its
-	// metre-wide plateau triangles leave cells without a vertex), the subsets from the drawn one
+	// metre-wide plateau triangles leave cells without a vertex), the subsets from the drawn one.
 	const islandPositions = full?.positions ?? new Float32Array( 0 );
 	const refracted = {
 		level: SEA_LEVEL,
 		island: islandMesh && submergedIndex( islandMesh.positions, islandMesh.indices ),
 		stones: submergedIndex( stones.mesh.positions, stones.mesh.indices ),
-		floor: floorPositions && submergedIndex( floorPositions, tileIndices() ),
+		floor: submergedIndex( tile.positions, tile.sea ),
 	};
 
 	const data: ChunkData = {

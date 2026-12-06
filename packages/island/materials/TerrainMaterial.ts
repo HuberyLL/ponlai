@@ -132,7 +132,7 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall white
 // under the water from where the cut began. Under the water
 // the bank's ground is the floor's own rock from `rock` (m under the water), so the island's
-// shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`, `seamSink`) in the
+// shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`) in the
 // floor's own ground, sand against sand and rock against rock. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
 // is the cliff top's bevel). The bank's ground lies on faces over `bankUp` (Soil.ts `soilBank`, from

@@ -46,7 +46,8 @@ package's entry points (rule 11).
   scene that supplies no data, it has neutral defaults in those formats.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
-  floor; its world is generated from the land in chunks, once, at load. Beside the world, the island
+  floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
+  in chunks, once, at load. Beside the world, the island
   holds its materials, its camera, the islanders, the creatures and its values for the look's
   tables. Its stages fill the render pipeline's interfaces: they register its plant kinds, its local
   lights, its scene events and its histories, and they pass the land's data to the render pipeline.

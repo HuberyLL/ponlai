@@ -14,10 +14,11 @@ export interface SDF {
 	detail2?: ( x: number, y: number, z: number, out: Float32Array, o: number ) => void;
 	// how much rock a cliff has recently shed above a point of the sea floor (0 .. 1)
 	shed?: ( x: number, z: number ) => number;
-	// the height map's solid top at ( x, z ), without the cliff's wall, and whether the wall stands
-	// at ( x, z ) at all (its share of the coast there is above 0)
-	top?: ( x: number, z: number ) => number;
-	walled?: ( x: number, z: number ) => boolean;
+	// the cliff wall's rock alone as a field (+Infinity where the coast has no wall)
+	rock?: ( x: number, y: number, z: number ) => number;
+	// the solid that what stands on the sea floor keeps clear of: the wall, and the ground only where
+	// it takes the land's material (the stones, Stones.ts `placeStones`)
+	clearance?: SDF;
 }
 
 export interface MeshData {

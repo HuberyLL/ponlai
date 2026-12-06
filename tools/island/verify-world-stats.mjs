@@ -111,7 +111,7 @@ function chunkStones( window, ci, cj ) {
 
 	const box = { x0: ci * S, z0: cj * S, x1: ci * S + S, z1: cj * S + S };
 	const fp = windowFootprint( window ), island = makeIslandSDF( fp, grow( box, R ) );
-	const cells = [], rocks = placeStones( fp, floorAt( fp ), island, box, cells );
+	const cells = [], rocks = placeStones( fp, floorAt( fp ), island.clearance, box, cells );
 	const sizes = SIZES.map( () => 0 );
 	let nearScar = 0, nearOther = 0;
 	rocks.forEach( ( r, i ) => {
@@ -279,7 +279,7 @@ if ( ! isMainThread ) {
 		if ( job.kind === 'chunk' ) {
 
 			if ( job.seed !== seed ) { land = LandLattice.fromBytes( job.land ); seed = job.seed; }
-			const c = buildChunk( job.window, land, job.ci, job.cj, { contactOcclusion: false } );
+			const c = buildChunk( job.window, job.ci, job.cj, { contactOcclusion: false } );
 			// the chunk's stones against the placement whose classes the statistics read
 			let differs = c.stones.rocks.length === stones.rocks.length ? 0 : Infinity;
 			if ( differs === 0 ) c.stones.rocks.forEach( ( r, i ) => {
