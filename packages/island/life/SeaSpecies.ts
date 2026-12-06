@@ -19,7 +19,10 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 // from tidewater's FishSpecies (4811ba4) where it has the family (the mullet, a jack, a clupeid's
 // slender silverside), the rest drawn from the species' published proportions. The colours are
 // sRGB, from photographs of the living animal in the water (counter-shaded: a dark back, a pale
-// belly), the silver a fish's guanine layer: a metal-like specular share of its flank.
+// belly), the silver a fish's guanine layer: a metal-like specular share of its flank. Each fin
+// is fleshy or rayed as the species' own is (`flesh`): every fin of the sharks, and a jack's stiff
+// tail; the paired fins' bases (`root`) are a share of their leading ray's length, longer on a
+// shark's broad-based fins than on a bony fish's.
 
 // ------------------------------------------------------------------ the hardyhead silverside
 
@@ -38,8 +41,8 @@ export const SILVERSIDE: Anatomy = {
 		{ from: 0.64, to: 0.74, rays: 7, h: [ [ 0, 0.05 ], [ 1, 0.02 ] ], rake: [ 0.55, 0.9 ], notch: 0.015 },
 	],
 	anal: [ { from: 0.62, to: 0.76, rays: 9, h: [ [ 0, 0.045 ], [ 1, 0.018 ] ], rake: [ 0.55, 0.9 ], notch: 0.015 } ],
-	pectoral: { u: 0.22, y: 0.02, rays: 6, lead: 1.0, last: 0.4, len: 0.13, tail: 0.6, dihedral: 0.1 },
-	pelvic: { u: 0.42, y: - 0.06, rays: 4, lead: 0.9, last: 0.4, len: 0.06, tail: 0.6, dihedral: - 0.1 },
+	pectoral: { u: 0.22, y: 0.02, rays: 6, root: 0.3, lead: 1.0, last: 0.4, len: 0.13, tail: 0.6, dihedral: 0.1 },
+	pelvic: { u: 0.42, y: - 0.06, rays: 4, root: 0.35, lead: 0.9, last: 0.4, len: 0.06, tail: 0.6, dihedral: - 0.1 },
 	caudal: { len: 0.18, span: 0.13, fork: 0.4, lower: 1, rays: 13 },
 };
 export const SILVERSIDE_SKIN: FishSkin = {
@@ -63,8 +66,8 @@ export const MULLET: Anatomy = {
 		{ from: 0.66, to: 0.74, rays: 7, h: [ [ 0, 0.06 ], [ 1, 0.025 ] ], rake: [ 0.55, 0.9 ], notch: 0.015 },
 	],
 	anal: [ { from: 0.62, to: 0.72, rays: 8, h: [ [ 0, 0.055 ], [ 1, 0.025 ] ], rake: [ 0.55, 0.9 ], notch: 0.015 } ],
-	pectoral: { u: 0.27, y: 0.03, rays: 7, lead: 1.0, last: 0.35, len: 0.13, tail: 0.6, dihedral: 0.1 },
-	pelvic: { u: 0.4, y: - 0.08, rays: 4, lead: 0.9, last: 0.4, len: 0.08, tail: 0.6, dihedral: - 0.1 },
+	pectoral: { u: 0.27, y: 0.03, rays: 7, root: 0.3, lead: 1.0, last: 0.35, len: 0.13, tail: 0.6, dihedral: 0.1 },
+	pelvic: { u: 0.4, y: - 0.08, rays: 4, root: 0.35, lead: 0.9, last: 0.4, len: 0.08, tail: 0.6, dihedral: - 0.1 },
 	caudal: { len: 0.18, span: 0.13, fork: 0.6, lower: 1, rays: 15 },
 };
 export const MULLET_SKIN: FishSkin = {
@@ -92,9 +95,10 @@ export const GIANT_TREVALLY: Anatomy = {
 		{ from: 0.45, to: 0.86, rays: 13, h: [ [ 0, 0.11 ], [ 0.18, 0.05 ], [ 1, 0.018 ] ], rake: [ 0.6, 1.05 ], notch: 0.015 },
 	],
 	anal: [ { from: 0.56, to: 0.86, rays: 10, h: [ [ 0, 0.095 ], [ 0.18, 0.042 ], [ 1, 0.016 ] ], rake: [ 0.6, 1.05 ], notch: 0.015 } ],
-	pectoral: { u: 0.27, y: - 0.02, rays: 7, lead: 1.1, last: 0.3, len: 0.24, tail: 0.3, dihedral: - 0.1 },
-	pelvic: { u: 0.3, y: - 0.1, rays: 4, lead: 0.9, last: 0.4, len: 0.07, tail: 0.6, dihedral: - 0.1 },
-	caudal: { len: 0.24, span: 0.26, fork: 0.2, lower: 1, rays: 15 },
+	pectoral: { u: 0.27, y: - 0.02, rays: 7, root: 0.22, lead: 1.1, last: 0.3, len: 0.24, tail: 0.3, dihedral: - 0.1 },
+	pelvic: { u: 0.3, y: - 0.1, rays: 4, root: 0.35, lead: 0.9, last: 0.4, len: 0.07, tail: 0.6, dihedral: - 0.1 },
+	// (a jack's tail is stiff and thick at its base, its rays sheathed in skin)
+	caudal: { len: 0.24, span: 0.26, fork: 0.2, lower: 1, rays: 15, flesh: true },
 };
 export const GIANT_TREVALLY_SKIN: FishSkin = {
 	back: 0x3a4044, flank: 0x8c9498, belly: 0xd8dcdc, fin: 0x34393d, finEdge: 0x1c1f22, iris: 0xb8b090,
@@ -113,13 +117,13 @@ export const WHALE_SHARK: Anatomy = {
 	bot: [ [ 0, 0.02 ], [ 0.03, 0.045 ], [ 0.1, 0.068 ], [ 0.2, 0.088 ], [ 0.35, 0.098 ], [ 0.5, 0.085 ], [ 0.65, 0.06 ], [ 0.8, 0.034 ], [ 1, 0.024 ] ],
 	wid: [ [ 0, 0.04 ], [ 0.03, 0.072 ], [ 0.1, 0.09 ], [ 0.25, 0.1 ], [ 0.4, 0.094 ], [ 0.55, 0.074 ], [ 0.7, 0.05 ], [ 0.85, 0.03 ], [ 1, 0.02 ] ],
 	dorsal: [
-		{ from: 0.5, to: 0.63, rays: 6, h: [ [ 0, 0.1 ], [ 0.6, 0.07 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.1 ], notch: 0 },
-		{ from: 0.82, to: 0.87, rays: 3, h: [ [ 0, 0.035 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.0 ], notch: 0 },
+		{ from: 0.5, to: 0.63, rays: 6, h: [ [ 0, 0.1 ], [ 0.6, 0.07 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.1 ], notch: 0, flesh: true },
+		{ from: 0.82, to: 0.87, rays: 3, h: [ [ 0, 0.035 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.0 ], notch: 0, flesh: true },
 	],
-	anal: [ { from: 0.82, to: 0.87, rays: 3, h: [ [ 0, 0.03 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.0 ], notch: 0 } ],
-	pectoral: { u: 0.27, y: - 0.06, rays: 6, lead: 1.1, last: 0.45, len: 0.17, tail: 0.4, dihedral: - 0.25 },
-	pelvic: { u: 0.62, y: - 0.075, rays: 3, lead: 0.9, last: 0.45, len: 0.05, tail: 0.6, dihedral: - 0.15 },
-	caudal: { len: 0.27, span: 0.2, fork: 0.45, lower: 0.62, rays: 13 },
+	anal: [ { from: 0.82, to: 0.87, rays: 3, h: [ [ 0, 0.03 ], [ 1, 0.01 ] ], rake: [ 0.6, 1.0 ], notch: 0, flesh: true } ],
+	pectoral: { u: 0.27, y: - 0.06, rays: 6, root: 0.4, lead: 1.1, last: 0.45, len: 0.17, tail: 0.4, dihedral: - 0.25, flesh: true },
+	pelvic: { u: 0.62, y: - 0.075, rays: 3, root: 0.6, lead: 0.9, last: 0.45, len: 0.05, tail: 0.6, dihedral: - 0.15, flesh: true },
+	caudal: { len: 0.27, span: 0.2, fork: 0.45, lower: 0.62, rays: 13, flesh: true },
 };
 export const WHALE_SHARK_SKIN: FishSkin = {
 	back: 0x3d4d58, flank: 0x55636c, belly: 0xdcdfd9, fin: 0x36444e, finEdge: 0x2c3840, iris: 0x1a1c1c,
@@ -146,13 +150,13 @@ export const BLACKTIP: Anatomy = {
 	bot: [ [ 0, 0.004 ], [ 0.03, 0.016 ], [ 0.08, 0.034 ], [ 0.16, 0.052 ], [ 0.28, 0.066 ], [ 0.4, 0.068 ], [ 0.52, 0.06 ], [ 0.66, 0.043 ], [ 0.8, 0.027 ], [ 0.92, 0.019 ], [ 1, 0.017 ] ],
 	wid: [ [ 0, 0.008 ], [ 0.03, 0.03 ], [ 0.08, 0.048 ], [ 0.16, 0.06 ], [ 0.28, 0.066 ], [ 0.4, 0.062 ], [ 0.52, 0.052 ], [ 0.66, 0.036 ], [ 0.8, 0.022 ], [ 0.92, 0.014 ], [ 1, 0.011 ] ],
 	dorsal: [
-		{ from: 0.4, to: 0.55, rays: 7, h: [ [ 0, 0.115 ], [ 0.35, 0.07 ], [ 0.7, 0.025 ], [ 1, 0.012 ] ], rake: [ 0.55, 1.2 ], notch: 0 },
-		{ from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.032 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0 },
+		{ from: 0.4, to: 0.55, rays: 7, h: [ [ 0, 0.115 ], [ 0.35, 0.07 ], [ 0.7, 0.025 ], [ 1, 0.012 ] ], rake: [ 0.55, 1.2 ], notch: 0, flesh: true },
+		{ from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.032 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0, flesh: true },
 	],
-	anal: [ { from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.03 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0 } ],
-	pectoral: { u: 0.3, y: - 0.04, rays: 6, lead: 1.05, last: 0.4, len: 0.19, tail: 0.28, dihedral: - 0.2 },
-	pelvic: { u: 0.6, y: - 0.06, rays: 3, lead: 0.9, last: 0.4, len: 0.05, tail: 0.6, dihedral: - 0.15 },
-	caudal: { len: 0.27, span: 0.17, fork: 0.4, lower: 0.45, rays: 11 },
+	anal: [ { from: 0.8, to: 0.85, rays: 3, h: [ [ 0, 0.03 ], [ 1, 0.008 ] ], rake: [ 0.6, 1.1 ], notch: 0, flesh: true } ],
+	pectoral: { u: 0.3, y: - 0.04, rays: 6, root: 0.4, lead: 1.05, last: 0.4, len: 0.19, tail: 0.28, dihedral: - 0.2, flesh: true },
+	pelvic: { u: 0.6, y: - 0.06, rays: 3, root: 0.6, lead: 0.9, last: 0.4, len: 0.05, tail: 0.6, dihedral: - 0.15, flesh: true },
+	caudal: { len: 0.27, span: 0.17, fork: 0.4, lower: 0.45, rays: 11, flesh: true },
 };
 export const BLACKTIP_SKIN: FishSkin = {
 	back: 0x52493a, flank: 0x7d735e, belly: 0xe4e2d8, fin: 0x4e463a, finEdge: 0x0e0f10, iris: 0x6c6a52,
@@ -176,8 +180,8 @@ export const CHROMIS: Anatomy = {
 	wid: [ [ 0, 0.01 ], [ 0.06, 0.035 ], [ 0.2, 0.052 ], [ 0.4, 0.05 ], [ 0.7, 0.032 ], [ 1, 0.014 ] ],
 	dorsal: [ { from: 0.3, to: 0.86, rays: 14, h: [ [ 0, 0.06 ], [ 0.5, 0.075 ], [ 0.8, 0.1 ], [ 1, 0.04 ] ], rake: [ 0.45, 0.95 ], notch: 0.02 } ],
 	anal: [ { from: 0.62, to: 0.86, rays: 9, h: [ [ 0, 0.05 ], [ 0.7, 0.09 ], [ 1, 0.035 ] ], rake: [ 0.5, 0.95 ], notch: 0.015 } ],
-	pectoral: { u: 0.3, y: - 0.01, rays: 7, lead: 1.0, last: 0.35, len: 0.16, tail: 0.6, dihedral: 0 },
-	pelvic: { u: 0.33, y: - 0.12, rays: 4, lead: 0.9, last: 0.45, len: 0.12, tail: 0.5, dihedral: - 0.2 },
+	pectoral: { u: 0.3, y: - 0.01, rays: 7, root: 0.3, lead: 1.0, last: 0.35, len: 0.16, tail: 0.6, dihedral: 0 },
+	pelvic: { u: 0.33, y: - 0.12, rays: 4, root: 0.35, lead: 0.9, last: 0.45, len: 0.12, tail: 0.5, dihedral: - 0.2 },
 	caudal: { len: 0.23, span: 0.2, fork: 0.35, lower: 1, rays: 13 },
 };
 export const CHROMIS_SKIN: FishSkin = {
@@ -201,8 +205,8 @@ export const PARROTFISH: Anatomy = {
 	wid: [ [ 0, 0.02 ], [ 0.05, 0.055 ], [ 0.15, 0.075 ], [ 0.35, 0.08 ], [ 0.6, 0.064 ], [ 0.8, 0.042 ], [ 1, 0.022 ] ],
 	dorsal: [ { from: 0.3, to: 0.86, rays: 14, h: [ [ 0, 0.045 ], [ 0.3, 0.05 ], [ 0.8, 0.055 ], [ 1, 0.03 ] ], rake: [ 0.55, 1.0 ], notch: 0.02 } ],
 	anal: [ { from: 0.66, to: 0.86, rays: 8, h: [ [ 0, 0.045 ], [ 0.6, 0.055 ], [ 1, 0.03 ] ], rake: [ 0.55, 1.0 ], notch: 0.015 } ],
-	pectoral: { u: 0.26, y: 0.0, rays: 7, lead: 1.0, last: 0.35, len: 0.13, tail: 0.6, dihedral: 0.05 },
-	pelvic: { u: 0.31, y: - 0.12, rays: 4, lead: 0.9, last: 0.45, len: 0.08, tail: 0.5, dihedral: - 0.2 },
+	pectoral: { u: 0.26, y: 0.0, rays: 7, root: 0.3, lead: 1.0, last: 0.35, len: 0.13, tail: 0.6, dihedral: 0.05 },
+	pelvic: { u: 0.31, y: - 0.12, rays: 4, root: 0.35, lead: 0.9, last: 0.45, len: 0.08, tail: 0.5, dihedral: - 0.2 },
 	caudal: { len: 0.18, span: 0.18, fork: 0.85, lower: 1, rays: 13 },
 };
 export const PARROTFISH_SKIN: FishSkin = {
@@ -223,8 +227,8 @@ export const FUSILIER: Anatomy = {
 	wid: [ [ 0, 0.005 ], [ 0.05, 0.022 ], [ 0.15, 0.038 ], [ 0.3, 0.044 ], [ 0.5, 0.04 ], [ 0.7, 0.029 ], [ 0.88, 0.018 ], [ 1, 0.014 ] ],
 	dorsal: [ { from: 0.32, to: 0.86, rays: 14, h: [ [ 0, 0.045 ], [ 0.2, 0.04 ], [ 0.7, 0.032 ], [ 1, 0.02 ] ], rake: [ 0.55, 1.0 ], notch: 0.015 } ],
 	anal: [ { from: 0.62, to: 0.86, rays: 9, h: [ [ 0, 0.038 ], [ 0.3, 0.032 ], [ 1, 0.018 ] ], rake: [ 0.55, 1.0 ], notch: 0.015 } ],
-	pectoral: { u: 0.27, y: - 0.01, rays: 7, lead: 1.0, last: 0.3, len: 0.14, tail: 0.45, dihedral: - 0.1 },
-	pelvic: { u: 0.31, y: - 0.075, rays: 4, lead: 0.9, last: 0.4, len: 0.06, tail: 0.6, dihedral: - 0.1 },
+	pectoral: { u: 0.27, y: - 0.01, rays: 7, root: 0.3, lead: 1.0, last: 0.3, len: 0.14, tail: 0.45, dihedral: - 0.1 },
+	pelvic: { u: 0.31, y: - 0.075, rays: 4, root: 0.35, lead: 0.9, last: 0.4, len: 0.06, tail: 0.6, dihedral: - 0.1 },
 	caudal: { len: 0.25, span: 0.22, fork: 0.18, lower: 1, rays: 15 },
 };
 export const FUSILIER_SKIN: FishSkin = {
