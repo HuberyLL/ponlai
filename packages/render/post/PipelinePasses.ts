@@ -44,13 +44,11 @@ function readDisplacement( p: Pipeline, b: PassBuilder ): void {
 
 }
 
-// The frame's passes, in order. The scene half draws into the scene's multisampled target and
-// resolves what the water, the rain and the post passes read. Each sample keeps the opaque
-// surface or the sea, whichever is nearer, so silhouettes against the sea are antialiased like
-// the rest of the image. (Drawn into a target of their own, single-sampled, the water had to
-// decide per pixel between the sea and the opaque colour: edges stepped, and the opaque colour
-// at an edge pixel held the sky the sea was not there to cover, a pale outline round everything
-// over the sea.) Rain does not write depth, so surface focus and overlapping translucent streaks
+// The frame's passes, in order. The scene half draws into the scene's target and resolves what
+// the water, the rain and the post passes read. The water draws into the same target as the
+// opaque scene, depth-tested against it, so each pixel keeps the opaque surface or the sea,
+// whichever is nearer, and the anti-aliasing treats silhouettes against the sea like the rest of
+// the image. Rain does not write depth, so surface focus and overlapping translucent streaks
 // are preserved; its splashes compare the resolved depths themselves. The post passes follow,
 // each into a target of the graph's or the canvas. Ahead of the scene, after the haze and the
 // sky's constants, the displacement field (vegetation/Displacement.ts): its sprites at a
@@ -161,7 +159,7 @@ export function declarePasses( p: Pipeline ): void {
 			return { label: 'depth & copy resolves', quad: p.surfaceQuad };
 
 		} );
-		// (the last pass into the scene target: its samples are resolved, then never read)
+		// (the last pass into the scene target: never read after it)
 		g.addPass( 'rain', 'scene', ( b ) => {
 
 			b.read( linearDepth );
@@ -475,7 +473,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 		return { label: 'opaque scene', mrt: sceneMRT, jittered: true, scene: ( f ) => f.scene, camera: ( f ) => f.camera, before: before.run };
 
 	} );
-	// (one sample: the farthest of the samples is sample 0)
 	g.addPass( 'depthResolve', 'quad', ( b ) => {
 
 		b.read( sceneDepth, 'samples' );
@@ -516,7 +513,7 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 	} );
 	// The rain and the spray over the finished scene: their colour blends as each material says,
 	// the velocity under them is kept and its reactive weight takes the larger value. One scene
-	// draws both, sorted by renderOrder: the spray (20) over the rain, where msaa draws the spray
+	// draws both, sorted by renderOrder: the spray (20) over the rain, where aa=off draws the spray
 	// in the water's pass and the rain over it, so where both show the image differs a little.
 	g.addPass( 'overlay', 'scene', ( b ) => {
 

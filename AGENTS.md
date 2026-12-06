@@ -74,8 +74,9 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
   exceptions are in rule 17 (partly: `ponlai/scene-clock`).
 - A scene jump clears a history-dependent effect; the effect converges on a still scene or the test
   mode freezes it or turns it off, and it is compared within a tolerance (rule 4).
-- The test mode is a paused page under MSAA and captured once `settled` is true. A paused frame is
-  bit-identical between runs and equals a fresh load's frame. A new history-dependent effect keeps
+- The test mode is a paused page without anti-aliasing (`aa=off`), captured once `settled` is true.
+  A paused frame is bit-identical between runs and equals a fresh load's frame. A new
+  history-dependent effect keeps
   `settled` false until converged and obeys the test mode's switch (`docs/reference/test-mode.md`).
 - What is generated for the island or fitted to the land derives from the land's footprint, the
   island's SDF and fixed-seed fields, never from hand-placed coordinates. Counts scale with the

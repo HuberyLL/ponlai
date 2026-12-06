@@ -17,9 +17,8 @@ import { STORE_CEILING, preExposure, sceneUnits } from '../post/PreExposure.ts';
 // view z beyond the far sentinel, the sea's surface in front of the opaque pass). A kind's colour
 // is the linear ( 1, t, t^2 ) with t = ( k + 1 ) / 10, decoded from the ratios G / R and B / R, so
 // the decoding holds whatever scale the target stores at (the pre-exposure) and a pixel whose
-// samples mix two kinds decodes to none. Under MSAA that is every pixel the cut-out leaves cover in
-// part (half the island's pixels seen from above), and two kinds' blends of four samples can equal
-// two others', so a page read for its kinds loads with `aa=off` (the classes page of a script that reads cells).
+// colour mixes two kinds decodes to none. A page read for its kinds loads with `aa=off` (the test
+// mode's: a temporal resolve blends neighbouring kinds; the classes page of a script that reads cells).
 // The code is stored at the pre-exposure's scale up to STORE_CEILING (2^15), not past it: a code at
 // 2^P overflowed half float from P = 16 on (a deep overcast night's), its red clamped where its
 // green and blue were not, and every lit cell decoded to none. Capped, the ratios stay exact (a power

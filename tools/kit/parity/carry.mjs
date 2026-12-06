@@ -1,11 +1,10 @@
-// Decides whether a commit can take over an earlier commit's MSAA baseline and ground truth uncaptured.
+// Decides whether a commit can take over an earlier commit's anti-aliasing ground truth uncaptured.
 //
-// A commit B takes the MSAA baseline and the aa=gt ground truth of an earlier commit A instead of
-// capturing them again, when nothing between them can have changed those captures. A baseline costs
-// the gates' clips (64 stepped frames each) and the ground truth 64 jittered renders per rest view
-// and 32 per clip frame: most of a reference round, spent again on every commit whose diff only
-// touched tools, docs or code that draws nothing. tools/kit/parity/baseline.mjs `--carry-from A`
-// applies it; `check` prints the verdict alone.
+// A commit B takes the aa=gt ground truth of an earlier commit A instead of capturing it again,
+// when nothing between them can have changed those captures. The ground truth costs 64 jittered
+// renders per rest view and 32 per clip frame: most of a reference round, spent again on every
+// commit whose diff only touched tools, docs or code that draws nothing.
+// tools/kit/parity/baseline.mjs `--carry-from A` applies it; `check` prints the verdict alone.
 //
 // Usage:
 //   node tools/kit/parity/carry.mjs check --from <A> --to <B> [options]
@@ -34,30 +33,29 @@
 //   3. motion (wind, the islanders' walk, the sea, lightning, anything under a running clock, the
 //      stepper) is invisible to a paused frame, so `motionWatch`, a watch list (the configuration's
 //      `reference.watch.motion`) on the diff, plus `spot` for the clips: the first SPOT.frames
-//      frames of SPOT.clips (the clips table's CARRY_SPOT) under MSAA captured on B with A's
-//      anchors and compared pixel for pixel with A's stored baseline entries (a differing clip is
-//      captured once more, since a whole-frame outlier under a shared GPU does not recur);
+//      frames of SPOT.clips (the clips table's CARRY_SPOT), whole, under aa=off (one sample and no
+//      history, so bit-identical between runs), compared pixel for pixel between A and B. Each
+//      commit keeps its spot frames as references in its store (`spot/high/clip/<clip>`), captured
+//      from its own preview (A's from --carry-url when its store lacks them). A differing clip is
+//      captured on B once more, since a whole-frame outlier under a shared GPU does not recur;
 //   4. the paused scene, `paused-<tier>`: B's paused set (S1 on high: the views table's default group
 //      plus every view an entry to carry is on; S2/<tier> on lower tiers: those views) matches A's
 //      with tools/kit/diff-set.py (`--aa-floor` where both sides hold repeats, else pixel identity),
-//      captured or extended through the store (A's from --carry-url when its store lacks it). Since
-//      that vouches for A's set, not A's entries, a rest baseline entry with a whole frame carries
-//      only when that frame matches A's own paused frame of its view within STORED_TOLERANCE
-//      (`stored`, files only: a capture that went wrong at A would otherwise carry on);
-//   5. the ground truth's own path (aa=gt only): `gtWatch`, a watch list (`reference.watch.gt`) on
-//      the diff, plus `gtSpot`, one rest ground truth (the first of SPOT.gtViews A holds) captured on
-//      B and compared with A's within the ground truth's noise (GT_TOLERANCE): a temporal-only
-//      change outside the watch list leaves MSAA alone and shows only there.
-// The baseline carries on 1-4 (rest entries need no spot check: one paused frame), the ground
-// truth on 1-5. GT-HI, the lower tiers' clips and the test labels never carry. The metrics are
-// not captures: baseline.mjs recomputes them on every run, so a change to tools/kit/clip-metrics.py
-// or the thresholds invalidates nothing here. A browser build verified for a paused set
+//      captured or extended through the store (A's from --carry-url when its store lacks it);
+//   5. the ground truth's own path: `gtWatch`, a watch list (`reference.watch.gt`) on the diff, plus
+//      `gtSpot`, one rest ground truth (the first of SPOT.gtViews A holds) captured on B with A's
+//      anchors and compared with A's within the ground truth's noise (GT_TOLERANCE): a
+//      temporal-only change outside the watch list leaves the paused frames alone and shows only
+//      there.
+// A rest entry carries on 1, 2, 4 and 5 (one paused frame: no motion spot check), a clip on 1-5.
+// The lower tiers' clips and the test labels never carry. The metrics are not captures:
+// baseline.mjs recomputes them on every run, so a change to tools/kit/clip-metrics.py or the
+// thresholds invalidates nothing here. A browser build verified for a paused set
 // (tools/kit/reference.mjs, `verifiedBrowsers`) counts as the set's own.
 //
 // What the rule cannot see: a change that alters motion only, outside the watch list, in a view or
 // clip the spot check does not cover; a temporal-only change visible in the ground truth of views
-// other than the one spot-checked; the lower tiers' ground truth (checked on high only); and a rest
-// baseline entry without a whole frame that was captured wrong at A.
+// other than the one spot-checked; and the lower tiers' ground truth (checked on high only).
 //
 // A carried entry is a real directory at B's path holding clones of A's files (copy-on-write on
 // APFS, a plain copy elsewhere; never hard links, which a later write would change on both sides)
@@ -82,7 +80,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { constants, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BUILD_INPUTS, describeKeyChange, keyMatches, setKey, stable, toolVersion, browserBuild, checkServed } from '../reference.mjs';
+import { BUILD_INPUTS, describeKeyChange, keyMatches, setKey, clipKey, ensureReference, stable, toolVersion, browserBuild, checkServed } from '../reference.mjs';
 import { decodePng, compareFrames } from '../capture-browser.mjs';
 import { viewTable, clipTable } from './tables.mjs';
 import PROJECT from '../../project.mjs';
@@ -91,6 +89,7 @@ import { ROOT, outputDir } from '../root.mjs';
 const HERE = path.dirname( fileURLToPath( import.meta.url ) );
 const REPO = ROOT, TOOLS = path.join( ROOT, 'tools' );
 const { viewNames } = viewTable;
+const { CLIPS } = clipTable;
 
 // the build inputs whose change can alter motion (`motion`) or the ground truth (`gt`) without
 // touching a paused frame (an entry ending in '/' is a folder)
@@ -100,9 +99,6 @@ export const SPOT = { ...clipTable.CARRY_SPOT, frames: 16 };
 // the ground truth's noise between two captures (measured: crops 1-2 levels, max 4; whole frames
 // max 7 on a few pixels): per image, the largest channel difference and the share of pixels over 2 levels
 export const GT_TOLERANCE = { max: 8, over2Share: 0.0005 };
-// a rest entry's whole frame against the paused set's frame of its view (capture-clip's readback
-// against capture-set's screenshot: 1 level on most pixels when both are good)
-export const STORED_TOLERANCE = { max: 2 };
 // the paused sets are taken at the gates' size and query only (another size would be another set)
 const SIZE = '1728x1117@2';
 const pausedSet = ( tier ) => tier === 'high' ? 'S1' : path.join( 'S2', tier );
@@ -176,10 +172,9 @@ const short = ( sha ) => sha.slice( 0, 12 );
  * options: {
  *   from, to,        the two commits (any form git resolves)
  *   storeRoot,       the reference store's root (<root>/<sha>/...)
- *   targets,         [ { side: 'baseline'|'gt'|..., e } ] the run's reference entries (baseline.mjs entries())
+ *   targets,         [ { side: 'gt', e } ] the run's reference entries (baseline.mjs entries())
  *   url,             a preview of B (its paused sets and spot checks are captured there)
  *   fromUrl,         a preview of A, optional: captures what A's store lacks for the checks
- *   gtAa,            the run's ground truth mode ('gt' carries, 'gt-hi' never)
  *   size, q,         the run's size and extra query (carry-over checks the gates' own only)
  *   jobs, all, recheck, log
  * }
@@ -202,11 +197,10 @@ export async function planCarry( options ) {
 	const say = ( text ) => log( `carry ${ short( from ) } -> ${ short( to ) }: ${ text }` );
 	const save = () => writeFileSync( verdictFile, JSON.stringify( v, null, 1 ) );
 
-	// the entries that could carry at all: the baseline's and aa=gt's, A holding a manifest
-	const sides = new Set( [ 'baseline', ...( options.gtAa === 'gt' ? [ 'gt' ] : [] ) ] );
+	// the entries that could carry at all: the ground truth's, A holding a manifest
+	const sides = new Set( [ 'gt' ] );
 	const entryDir = ( root, side, e ) => path.join( root, side, e.tier, e.kind, e.name );
 	const candidates = options.targets.filter( ( t ) => sides.has( t.side ) && existsSync( path.join( entryDir( dirA, t.side, t.e ), 'complete.json' ) ) );
-	const needGt = candidates.some( ( t ) => t.side === 'gt' );
 	const needClips = candidates.some( ( t ) => t.e.kind === 'clip' );
 
 	const fail = ( name, why, extra = {} ) => { cond[ name ] = { ok: false, why, ...extra }; say( `${ name }: NO (${ why })` ); save(); return false; };
@@ -218,7 +212,7 @@ export async function planCarry( options ) {
 	v.diff = { files: names.length, buildInputs: buildNames };
 	let blocked = false;
 	if ( from === to ) blocked = ! fail( 'commits', 'the same commit' );
-	else if ( ! candidates.length ) blocked = ! fail( 'entries', `${ short( from ) } stores none of this run's baseline or ground-truth entries` );
+	else if ( ! candidates.length ) blocked = ! fail( 'entries', `${ short( from ) } stores none of this run's ground-truth entries` );
 	else if ( options.size && options.size !== SIZE || options.q ) blocked = ! fail( 'options', `carry-over checks the gates' size ${ SIZE } with no extra query only` );
 	if ( ! blocked && ! buildNames.length ) pass( 'sameBuild', `the diff touches nothing the build reads (${ names.length } files changed)` );
 	const sameBuild = !! cond.sameBuild?.ok;
@@ -227,12 +221,8 @@ export async function planCarry( options ) {
 		const motion = watchHits( buildNames, WATCH.motion ), gt = watchHits( buildNames, WATCH.gt );
 		if ( motion.length ) fail( 'motionWatch', `the diff touches what moves: ${ motion.join( ', ' ) }`, { files: motion } );
 		else pass( 'motionWatch', `nothing on the motion watch list among ${ buildNames.length } changed build inputs` );
-		if ( needGt ) {
-
-			if ( gt.length ) fail( 'gtWatch', `the diff touches the ground truth's path: ${ gt.join( ', ' ) }`, { files: gt } );
-			else pass( 'gtWatch', 'nothing on the ground truth\'s watch list' );
-
-		}
+		if ( gt.length ) fail( 'gtWatch', `the diff touches the ground truth's path: ${ gt.join( ', ' ) }`, { files: gt } );
+		else pass( 'gtWatch', 'nothing on the ground truth\'s watch list' );
 
 	}
 	// a preview must serve its commit's build (capture-set checks its own; the clip captures here)
@@ -303,29 +293,11 @@ export async function planCarry( options ) {
 
 	}
 
-	// --- A's stored rest captures against A's own paused set (no capture: files only). The paused
-	// check vouches for A's set, not for A's entries: a rest capture that went wrong at A (one
-	// was once stored 132 levels off A's own paused frame of that view) would carry on into every
-	// later sha. A rest entry with a whole frame carries only when that frame is A's paused frame of
-	// its view within STORED_TOLERANCE (two capture paths, so not byte-equal: 1 level on most pixels).
-	// Entries without a whole frame (the TAA rest views, the lower tiers) cannot be checked so.
-	const stored = v.stored = {};
-	if ( ! blocked && ! sameBuild ) for ( const t of candidates ) {
-
-		if ( t.side !== 'baseline' || t.e.kind !== 'rest' ) continue;
-		const full = path.join( entryDir( dirA, t.side, t.e ), 'full', '0.png' ), frame = path.join( dirA, pausedSet( t.e.tier ), `${ t.e.view }.png` );
-		if ( ! existsSync( full ) || ! existsSync( frame ) ) { stored[ t.e.key ] = { ok: true, checked: false, why: ! existsSync( full ) ? 'no whole frame' : `${ short( from ) }'s ${ pausedSet( t.e.tier ) } lacks ${ t.e.view }` }; continue; }
-		const c = comparePng( full, frame );
-		stored[ t.e.key ] = { ok: c.max <= STORED_TOLERANCE.max, checked: true, max: c.max, over2: c.over2 };
-		if ( ! stored[ t.e.key ].ok ) say( `stored: ${ short( from ) }'s baseline ${ t.e.key } is off its own ${ pausedSet( t.e.tier ) } frame (max ${ c.max }, ${ c.over2 } px over 2 levels): recaptured, not carried` );
-
-	}
-	if ( Object.keys( stored ).length ) save();
-
 	// --- the motion spot check (only for clips to carry; high only)
-	// (A's entries by their last capture: a recaptured one is checked again)
+	// (A's spot frames by their last capture: recaptured ones are checked again)
+	const spotDir = ( sha, clip ) => path.join( storeRoot, sha, 'spot', 'high', 'clip', clip );
 	const lastRound = ( dir ) => readJson( path.join( dir, 'complete.json' ) )?.rounds?.at( - 1 )?.finished ?? null;
-	const spotInputs = { clipTool: clipTool.tool, browser, frames: SPOT.frames, clips: SPOT.clips, refs: SPOT.clips.map( ( c ) => lastRound( path.join( dirA, 'baseline/high/clip', c ) ) ) };
+	const spotInputs = { clipTool: clipTool.tool, browser, frames: SPOT.frames, clips: SPOT.clips, refs: SPOT.clips.map( ( c ) => lastRound( spotDir( from, c ) ) ) };
 	if ( ! blocked && ! sameBuild && needClips && go( 'motionWatch', 'paused-high' ) ) {
 
 		const prev = previous?.conditions?.spot;
@@ -339,35 +311,16 @@ export async function planCarry( options ) {
 		const results = {};
 		for ( const clip of SPOT.clips ) {
 
-			// A's: its stored baseline entry (all frames, every frame), else a spot capture from A's preview
-			const stored = path.join( dirA, 'baseline/high/clip', clip );
-			const sm = readJson( path.join( stored, 'complete.json' ) );
-			let ref = null, refWhy = '';
-			if ( ! sm ) refWhy = `${ short( from ) } stores no baseline ${ clip }`;
-			else if ( sm.key.tool !== clipTool.tool || stable( sm.key.browser ) !== stable( browser ) ) refWhy = `${ short( from ) }'s baseline ${ clip } has another key (${ describeKeyChange( sm.key, sm.toolFiles, { ...sm.key, tool: clipTool.tool, browser }, clipTool.files ) })`;
-			else if ( sm.key.every !== 1 || sm.key.size !== SIZE || sm.key.q ) refWhy = `${ short( from ) }'s baseline ${ clip } is not every frame at the gates' size`;
-			else ref = stored;
-			if ( ! ref && options.fromUrl ) {
-
-				const bad = serves( options.fromUrl, from );
-				if ( bad ) { results[ clip ] = { ok: false, why: `${ refWhy }; ${ bad }` }; break; }
-				ref = path.join( work, 'spot-from', clip );
-				rmSync( ref, { recursive: true, force: true } );
-				const r = await spotCapture( options.fromUrl, clip, ref, null, 'from' );
-				if ( ! r ) { results[ clip ] = { ok: false, why: `${ refWhy }; its capture from ${ options.fromUrl } failed` }; break; }
-
-			}
-			if ( ! ref ) { results[ clip ] = { ok: false, why: `${ refWhy }: pass --carry-url <a preview of ${ short( from ) }>` }; break; }
-			if ( ! options.url ) { results[ clip ] = { ok: false, why: `no preview of ${ short( to ) } to capture the spot check from` }; break; }
-			const bad = serves( options.url, to );
-			if ( bad ) { results[ clip ] = { ok: false, why: bad }; break; }
+			// A's spot frames from its store, else captured from A's preview into it
+			const a = await spotFrames( from, options.fromUrl, clip, false, 'from' );
+			if ( ! a.dir ) { results[ clip ] = { ok: false, why: `${ short( from ) }'s spot frames: ${ a.why }${ options.fromUrl ? '' : `: pass --carry-url <a preview of ${ short( from ) }>` }` }; break; }
 			let tries = 0, diff = null;
 			while ( tries < 2 ) {
 
-				const out = path.join( work, 'spot', tries ? `${ clip }.retry` : clip );
-				rmSync( out, { recursive: true, force: true } );
-				if ( ! await spotCapture( options.url, clip, out, path.join( ref, 'clip.json' ), tries ? 'to-retry' : 'to' ) ) { diff = { error: `the capture failed (${ path.join( work, 'spot', clip + '.log' ) })` }; break; }
-				diff = compareClips( ref, out );
+				// B's, from its store or its preview; on the retry captured afresh
+				const b = await spotFrames( to, options.url, clip, tries > 0, tries ? 'to-retry' : 'to' );
+				if ( ! b.dir ) { diff = { error: `${ short( to ) }'s spot frames: ${ b.why }` }; break; }
+				diff = compareClips( a.dir, b.dir );
 				tries ++;
 				if ( diff.same ) break;
 
@@ -384,16 +337,28 @@ export async function planCarry( options ) {
 
 	}
 
-	async function spotCapture( url, clip, out, anchors, which ) {
+	// A commit's spot frames of a clip, a reference of its store: the clip's first SPOT.frames
+	// frames, whole, under aa=off at the gates' size. Resolves to { dir } or { why }.
+	async function spotFrames( sha, url, clip, force, which ) {
 
-		const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-${ clip }`, '--url', url, '--clip', clip, '--aa', 'msaa', '--quality', 'high',
-			'--frames', String( SPOT.frames ), '--out', out, ...( anchors ? [ '--anchors-from', anchors ] : [] ) ];
-		const r = await run( process.execPath, args, path.join( path.dirname( out ), `${ path.basename( out ) }-${ which }.log` ) );
-		return r.code === 0 && existsSync( path.join( out, 'clip.json' ) );
+		const { key, files } = await clipKey( { tier: 'high', aa: 'off', size: SIZE, q: null, clip, view: CLIPS[ clip ].view, full: 'all', frames: SPOT.frames, crops: [] } );
+		const r = await ensureReference( {
+			dir: spotDir( sha, clip ), kind: 'clip', key, files, url: url ?? null, force, label: `carry spot ${ clip }`, log: say,
+			capture: async ( todo, dir ) => {
+
+				const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-${ clip }`, '--url', url, '--clip', clip, '--aa', 'off', '--quality', 'high',
+					'--frames', String( SPOT.frames ), '--full', 'all', '--crops', '', '--out', dir ];
+				const c = await run( process.execPath, args, path.join( work, 'spot', `${ clip }-${ which }.log` ) );
+				const ok = c.code === 0 && existsSync( path.join( dir, 'clip.json' ) );
+				return { coverage: ok ? { captured: true } : null, failed: ok ? 0 : 1 };
+
+			},
+		} );
+		return [ 'reused', 'waited', 'captured' ].includes( r.status ) ? { dir: r.dir } : { why: r.reason ?? r.status };
 
 	}
 
-	// every image of A's first frames against B's, pixel for pixel
+	// every image of A's spot frames against B's, pixel for pixel
 	function compareClips( a, b ) {
 
 		const ia = clipImages( a, SPOT.frames ), ib = clipImages( b, SPOT.frames );
@@ -412,12 +377,12 @@ export async function planCarry( options ) {
 
 	// --- the ground truth's spot check (one rest view on high)
 	const gtGo = () => go( 'motionWatch', 'gtWatch', ...tiers.map( ( t ) => `paused-${ t }` ) );
-	if ( ! blocked && ! sameBuild && needGt && gtGo() ) {
+	if ( ! blocked && ! sameBuild && gtGo() ) {
 
-		const view = SPOT.gtViews.find( ( w ) => existsSync( path.join( dirA, 'gt/high/rest', w, 'complete.json' ) ) && existsSync( path.join( dirA, 'baseline/high/rest', w, 'clip.json' ) ) );
+		const view = SPOT.gtViews.find( ( w ) => existsSync( path.join( dirA, 'gt/high/rest', w, 'complete.json' ) ) );
 		const gtInputs = { clipTool: clipTool.tool, browser, view, tolerance: GT_TOLERANCE, ref: view ? lastRound( path.join( dirA, 'gt/high/rest', view ) ) : null };
 		const prev = previous?.conditions?.gtSpot;
-		if ( ! view ) fail( 'gtSpot', `${ short( from ) } stores no rest ground truth of ${ SPOT.gtViews.join( ', ' ) } with its baseline` );
+		if ( ! view ) fail( 'gtSpot', `${ short( from ) } stores no rest ground truth of ${ SPOT.gtViews.join( ', ' ) }` );
 		else if ( prev && stable( prev.inputs ) === stable( gtInputs ) ) { cond.gtSpot = prev; say( `gtSpot: ${ prev.ok ? 'ok' : 'NO' } (from an earlier run: ${ prev.what ?? prev.why })` ); save(); }
 		else await gtSpotCheck( view, gtInputs );
 
@@ -434,7 +399,7 @@ export async function planCarry( options ) {
 		const out = path.join( work, 'gt-spot', view );
 		rmSync( out, { recursive: true, force: true } );
 		const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-gt-${ view }`, '--url', options.url, '--clip', 'rest', '--view', view, '--aa', 'gt', '--quality', 'high',
-			'--anchors-from', path.join( dirA, 'baseline/high/rest', view, 'clip.json' ), '--out', out, ...( m.key.full ? [ '--full', '0' ] : [] ) ];
+			'--anchors-from', path.join( ref, 'clip.json' ), '--out', out, ...( m.key.full ? [ '--full', '0' ] : [] ) ];
 		const r = await run( process.execPath, args, `${ out }.log` );
 		if ( r.code !== 0 || ! existsSync( path.join( out, 'clip.json' ) ) ) return fail( 'gtSpot', `the capture failed (${ out }.log)`, { inputs } );
 		const ia = clipImages( ref ), ib = clipImages( out );
@@ -462,12 +427,11 @@ export async function planCarry( options ) {
 	function allows( side, e ) {
 
 		const no = ( why ) => ( { ok: false, why } );
-		if ( ! sides.has( side ) ) return no( side === 'gt-hi' ? 'GT-HI is not carried' : `${ side } is not a reference` );
+		if ( ! sides.has( side ) ) return no( `${ side } is not a reference` );
 		for ( const n of [ 'commits', 'entries', 'options' ] ) if ( cond[ n ] ) return no( cond[ n ].why );
 		if ( sameBuild ) return { ok: true };
-		const need = [ 'motionWatch', `paused-${ e.tier }` ];
+		const need = [ 'motionWatch', `paused-${ e.tier }`, 'gtWatch', 'gtSpot' ];
 		if ( e.kind === 'clip' ) need.push( 'spot' );
-		if ( side === 'gt' ) need.push( 'gtWatch', 'gtSpot' );
 		for ( const n of need ) {
 
 			if ( ! cond[ n ] ) return no( `${ n } not checked (an earlier condition failed)` );
@@ -476,8 +440,6 @@ export async function planCarry( options ) {
 		}
 		if ( e.kind === 'clip' && e.tier !== 'high' ) return no( 'the spot check covers high\'s clips only' );
 		if ( ! cond[ `paused-${ e.tier }` ].views.includes( e.view ) ) return no( `${ e.view } is not in the paused set checked` );
-		const s = side === 'baseline' ? stored[ e.key ] : null;
-		if ( s && ! s.ok ) return no( `stored: ${ short( from ) }'s entry is off its own ${ pausedSet( e.tier ) } frame of ${ e.view } (max ${ s.max }, bound ${ STORED_TOLERANCE.max })` );
 		return { ok: true };
 
 	}
@@ -525,9 +487,9 @@ async function cli( argv ) {
 	if ( ! o.from || ! o.to ) { console.error( 'usage: carry.mjs check --from A --to B [--url U] [--carry-url UA] [--root DIR] [--tiers high] [--views a,b] [--clips a,b] [--only rest|clips] [--all] [--recheck]' ); process.exit( 2 ); }
 	const { entries } = await import( './baseline.mjs' );
 	const list = entries( { tiers: o.tiers ?? 'high', views: o.views, clips: o.clips, only: o.only } );
-	const targets = list.flatMap( ( e ) => [ { side: 'baseline', e }, { side: 'gt', e } ] );
+	const targets = list.map( ( e ) => ( { side: 'gt', e } ) );
 	const carry = await planCarry( { from: o.from, to: o.to, storeRoot: o.root ?? outputDir( REPO, 'parity' ), targets, url: o.url, fromUrl: o[ 'carry-url' ],
-		gtAa: 'gt', jobs: o.jobs, all: o.all, recheck: o.recheck } );
+		jobs: o.jobs, all: o.all, recheck: o.recheck } );
 	for ( const t of targets ) {
 
 		const a = carry.allows( t.side, t.e );

@@ -31,7 +31,7 @@
 //   revalidates (Vite's dev and preview servers send `no-cache`). localStorage and sessionStorage
 //   (the remembered quality tier, a saved game) are cleared before every page's scripts run.
 //
-// Readiness by stability. A paused page (MSAA or off; the temporal modes wait for their rest, below)
+// Readiness by stability. A paused page (aa=off; the temporal modes wait for their rest, below)
 // is ready when its image stops changing, however many frames that takes: after the evals, `min`
 // frames (1) and the loading screen gone (waitForScene), the capture stops the loop, grabs the
 // image, and then repeatedly runs `every` frames (2), stops and grabs again (waitForStable). It

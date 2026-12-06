@@ -13,13 +13,13 @@
 //   node tools/kit/parity/capture-clip.mjs pan --url http://localhost:5191/ --clip pan-slow --aa taa --full 0,30
 //
 // Options:
-//   --aa <mode>             msaa, off, taa, fsr3, gt or gt-hi; default msaa
+//   --aa <mode>             off, taa, fsr3 or gt; default taa
 //   --view <v>              the base view; default the clip's. Also an ad-hoc view, "name:query[::js]"
 //   --views-file <f.json>   the base view from a file of one ad-hoc view (tools/kit/parity/adhoc.mjs)
 //   --frames <n>            default the clip's
 //   --every <k>             capture every k-th frame (frame 0 always); default 1
 //   --dense <a-b,c-d>       runs of frames captured every frame under --every
-//   --crops <a,b>           the anchors cropped; default the clip's, else the view's
+//   --crops <a,b>           the anchors cropped; default the clip's, else the view's; '' for none
 //   --full <0,30|all>       frames also captured whole; `all`, every captured frame
 //   --anchors-from <f>      take the anchors' world points from an earlier clip.json
 //   --q "<extra&query>"     added to the page's query
@@ -37,8 +37,8 @@
 //   --test-fault            test the rest's second capture (below)
 //
 // The page loads `<url>?debug&paused&testMode=0&t=12&quality=<tier>&aa=<mode>[&<extra>]&<view's
-// query>[&<clip's query>]`. `aa=off` adds `msaa=1`; a build that does not read `aa` ignores it.
-// `testMode=0` leaves the test mode's switch out, so what it turns off moves in the clips
+// query>[&<clip's query>]`; a build that does not read `aa` ignores it. `testMode=0` leaves the
+// test mode's switch out, so what it turns off moves in the clips
 // (docs/reference/test-mode.md). In a persistent profile slot the page runs the view's eval (the
 // crop anchors' setup included), waits for the scene as capture.mjs does
 // (tools/kit/capture-browser.mjs: the image stopped changing, or under a temporal mode the rest
@@ -47,7 +47,8 @@
 // once before frame 0 and never captured. After
 // each captured frame each anchor's world point is projected with that frame's camera into a box
 // of 192 CSS px (384 device px at a ratio of 2, clamped into the frame); an anchor behind the camera
-// is skipped. Pass a test run's clip.json to a ground-truth run with --anchors-from: the anchors
+// is skipped. Give the other sides of a comparison one run's clip.json with --anchors-from
+// (baseline.mjs gives the ground truth's), so every side frames the same subjects: the anchors
 // pick their points by device pixels, so a run at another ratio could pick others.
 //
 // --setup takes a change the clip should watch unfold, such as `s.setWind( { heading: 220 }, 20 )`.
@@ -56,22 +57,19 @@
 //
 // The exposure's adaptation is frozen on every side while a clip runs (the `page.clip` global set:
 // the pipeline snaps the exposure to its target every frame, packages/render/post/Exposure.ts), so
-// a temporal clip compared with its rest or with MSAA does not differ by the adaptation's lag. The
-// per-pixel dither of a level stays: it is fixed per pixel.
+// a temporal clip compared with its rest or with another mode does not differ by the adaptation's
+// lag. The per-pixel dither of a level stays: it is fixed per pixel.
 //
 // --aa gt is the temporal modes' ground truth (packages/render/post/Antialiasing.ts, debug builds):
 // the temporal graph at the canvas's resolution, each captured frame held still after its tick
 // until the rest has averaged --gt-jitters jittered renders of it with a box filter, unsharpened,
-// cropped at the test's own size. It renders every tier, so each tier has its own ground truth.
-// --aa gt-hi is the older ground truth, kept for cross-checks: MSAA on high at twice a nominal ratio,
-// box-downsampled 2x2 (288 px crops at the default size); its rules are beside GT_RATIO below. Both
-// render every frame at their own fixed ratio: a clip's scale schedule applies to the test and
-// MSAA sides only (clip.json: `scaleSchedule`). Judge vegetation look against MSAA, not a ground
-// truth: their blades are finer than MSAA's.
+// cropped at the test's own size. It renders every tier, so each tier has its own ground truth. It
+// renders every frame at its fixed ratio: a clip's scale schedule applies to the side under test
+// only (clip.json: `scaleSchedule`).
 //
-// A clip of one frame (`--clip rest`) is the image at rest. Under taa it is held still
-// until the rest has converged on it. Under msaa, off and gt-hi it is stepped again with the same
-// state and captured whole until two captures agree within the readiness tolerance
+// A clip of one frame (`--clip rest`) is the image at rest. Under a temporal mode it is held still
+// until the rest has converged on it. Under off it is stepped again with the same state and
+// captured whole until two captures agree within the readiness tolerance
 // (--stable-tolerance), at most 6 captures, else the clip fails and nothing is written: a single
 // stepped frame can be a discrete alternative image that the readiness check before it cannot see
 // (the measurements are beside RECHECK_SHOTS below). clip.json records the captures (`recheck`).
@@ -93,13 +91,11 @@
 // rest's second capture adds one stepped frame and a whole-frame grab, under a second.
 //
 // Exit codes: 0 captured; 1 a page error, a console error, the rest's captures disagreeing or another
-// failure; 2 usage, an unknown option, clip or view, gt-hi on a tier other than high, or a bad
-// --size, --gt-jitters or --dense.
+// failure; 2 usage, an unknown option, clip or view, or a bad --size, --gt-jitters or --dense.
 import '../help.mjs';
 import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { acquireGpuLock, releaseGpuLock, gpuUtilisation } from '../gpu-lock.mjs';
 import { viewTable, clipTable } from './tables.mjs';
 import { selectViews, viewQuery } from './adhoc.mjs';
@@ -136,12 +132,10 @@ if ( positional.length !== 1 || unknown.length || ! options.url || ! clip ) {
 
 }
 const name = positional[ 0 ];
-const aa = options.aa ?? 'msaa';
-const gt = aa === 'gt-hi';
+const aa = options.aa ?? 'taa';
 // the temporal modes' ground truth: its jitters per frame (a clip of one frame is a rest GT)
 const gtRest = aa === 'gt';
 const quality = options.quality ?? 'high';
-if ( gt && quality !== 'high' ) { console.error( 'gt-hi exists for high only' ); process.exit( 2 ); }
 // an ad-hoc base view (a query and an eval of the caller's, such as a footage shot's camera) is
 // registered into VIEWS; its own query options win over the clip's common ones (adhoc.mjs)
 let viewName = options.view ?? clip.view;
@@ -158,21 +152,6 @@ if ( ! view ) { console.error( `unknown view ${ viewName }` ); process.exit( 2 )
 const size = ( options.size ?? '1728x1117@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const W = Number( size[ 1 ] ), H = Number( size[ 2 ] ), DSF = Number( size[ 3 ] ?? 1 );
-// gt-hi: MSAA on high at twice a nominal ratio for the --size given (nominal = min( ratio, 1.5 ), so
-// 3 at the default @2 and 2 at @1: high's paused scale until it became the 4/3 baseline, kept so the
-// stored ground truths stay comparable), box-downsampled 2x2. The page runs at that device pixel
-// ratio with the same `dpr` (the canvas then holds the render; checked against the canvas's size).
-// If the canvas does not reach it, the tool falls back to twice the CSS size at the nominal ratio
-// (the same render, the CSS boxes doubled) and records `gtFallback`. Every crop and frame is
-// box-downsampled 2x2, so a gt-hi crop is 192 x nominal px (288 at the default size, where the
-// test's crop is 384): clip-metrics.py resamples the test to the GT's size. Known bias: pixel-width
-// vegetation rules (blades kept 2 px wide, the rim's 0.75 px, the coverage gain that fades in under
-// 16 px) are in render pixels, so at 3x the blades are drawn a third narrower in scene terms than at
-// 1.5 and fewer blades are widened: GT-HI's meadow is finer and slightly darker than any real 1.5x
-// render. aa=gt's blades are finer than MSAA's too (one sample: at least 1 canvas px, MSAA's 2
-// render px). The gates read aa=gt; gt-hi entries are kept under `<sha>/gt-hi/high/`.
-// gt-hi's nominal render ratio at this size (the display's, up to 1.5), and its ratio
-const NOMINAL_HIGH = Math.min( DSF, 1.5 ), GT_RATIO = 2 * NOMINAL_HIGH;
 const frames = Number( options.frames ?? clip.frames );
 const gtJitters = gtRest ? Number( options[ 'gt-jitters' ] ?? ( frames <= 1 ? 64 : 32 ) ) : null;
 if ( gtRest && ! ( Number.isInteger( gtJitters ) && gtJitters > 0 ) ) { console.error( `bad --gt-jitters ${ options[ 'gt-jitters' ] }` ); process.exit( 2 ); }
@@ -184,7 +163,7 @@ const wholeFrame = ( i ) => fullAll || full.has( i );
 const dense = ( options.dense ?? '' ).split( ',' ).filter( Boolean ).map( ( r ) => r.split( '-' ).map( Number ) );
 if ( dense.some( ( r ) => r.length !== 2 || r.some( ( x ) => ! Number.isInteger( x ) ) ) ) { console.error( `bad --dense ${ options.dense }` ); process.exit( 2 ); }
 // the clip's own crops (clips.mjs `crops`) over the view's
-const crops = options.crops ? options.crops.split( ',' ).filter( Boolean ) : clip.crops ?? view.crops ?? [];
+const crops = options.crops !== undefined ? options.crops.split( ',' ).filter( Boolean ) : clip.crops ?? view.crops ?? [];
 const timeout = Number( options.timeout ?? 240000 );
 const outDir = path.resolve( options.out ?? path.join( outputDir( REPO, 'clips' ), name ) );
 // the crop box in CSS px (384 device px at a ratio of 2, as the parity crops)
@@ -208,45 +187,9 @@ const BOX = 192;
 // comparisons' tolerance.
 const RECHECK_SHOTS = 6;
 
-// ------------------------------------------------------------------ PNG (8-bit, non-interlaced)
-
-const CRC = new Int32Array( 256 ).map( ( _, n ) => { let c = n; for ( let k = 0; k < 8; k ++ ) c = c & 1 ? 0xedb88320 ^ ( c >>> 1 ) : c >>> 1; return c; } );
-const crc32 = ( buf ) => { let c = - 1; for ( const b of buf ) c = CRC[ ( c ^ b ) & 255 ] ^ ( c >>> 8 ); return ( c ^ - 1 ) >>> 0; };
-function chunk( type, data ) {
-
-	const head = Buffer.alloc( 8 ); head.writeUInt32BE( data.length, 0 ); head.write( type, 4, 'latin1' );
-	const crc = Buffer.alloc( 4 ); crc.writeUInt32BE( crc32( Buffer.concat( [ head.subarray( 4 ), data ] ) ), 0 );
-	return Buffer.concat( [ head, data, crc ] );
-
-}
-function encodePng( { width, height, data } ) {
-
-	const ihdr = Buffer.alloc( 13 ); ihdr.writeUInt32BE( width, 0 ); ihdr.writeUInt32BE( height, 4 ); ihdr[ 8 ] = 8; ihdr[ 9 ] = 2;
-	const raw = Buffer.alloc( ( width * 3 + 1 ) * height );
-	for ( let y = 0; y < height; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * width * 3, width * 3 ).copy( raw, y * ( width * 3 + 1 ) + 1 );
-	return Buffer.concat( [ Buffer.from( [ 137, 80, 78, 71, 13, 10, 26, 10 ] ), chunk( 'IHDR', ihdr ), chunk( 'IDAT', zlib.deflateSync( raw, { level: 6 } ) ), chunk( 'IEND', Buffer.alloc( 0 ) ) ] );
-
-}
-
-// 2x2 box filter (rounded to nearest), for gt-hi
-function downsample2( { width, height, data } ) {
-
-	const w = width >> 1, h = height >> 1, out = new Uint8Array( w * h * 3 );
-	for ( let y = 0; y < h; y ++ ) for ( let x = 0; x < w; x ++ ) for ( let k = 0; k < 3; k ++ ) {
-
-		const i = ( ( 2 * y ) * width + 2 * x ) * 3 + k;
-		out[ ( y * w + x ) * 3 + k ] = ( data[ i ] + data[ i + 3 ] + data[ i + width * 3 ] + data[ i + width * 3 + 3 ] + 2 ) >> 2;
-
-	}
-	return { width: w, height: h, data: out };
-
-}
-
 // ------------------------------------------------------------------ the page
 
-let query = `debug&paused&testMode=0&t=12&quality=${ quality }&aa=${ gt ? 'msaa' : aa }`;
-if ( aa === 'off' ) query += '&msaa=1';
-if ( gt ) query += `&dpr=${ GT_RATIO }`;
+let query = `debug&paused&testMode=0&t=12&quality=${ quality }&aa=${ aa }`;
 if ( gtRest ) query += `&tier.taa.gtJitters=${ gtJitters }`;
 if ( options.q ) query += `&${ options.q }`;
 query = viewQuery( viewName, query );
@@ -260,35 +203,17 @@ await mkdir( outDir, { recursive: true } );
 const busy = await gpuUtilisation();
 const started = Date.now();
 await acquireGpuLock( `capture-clip ${ name }`, { shared: true } );
-// the browser in its profile slot (one page; gt-hi's fallback relaunches it at another ratio)
+// the browser in its profile slot (one page)
 let session = null, ready = null;
 const errors = [];
 let exitCode = 0;
 try {
 
-	// gt-hi: its ratio at the CSS size, or (if the canvas cannot hold it) twice the CSS size at the
-	// nominal ratio
-	let gtFallback = false;
-	let page = await open( gt ? GT_RATIO : DSF, 1 );
-	if ( gt ) {
+	const page = await open();
 
-		const canvas = await page.evaluate( ( n ) => [ window[ n ].renderer.domElement.width, window[ n ].renderer.domElement.height ], PAGE.handle );
-		if ( canvas[ 0 ] !== Math.round( W * GT_RATIO ) ) {
+	async function open() {
 
-			console.log( `gt-hi: the canvas is ${ canvas.join( 'x' ) }, not ${ W * GT_RATIO } wide; falling back to twice the CSS size at a ratio of ${ NOMINAL_HIGH }` );
-			await session.close();
-			session = null;
-			gtFallback = true;
-			page = await open( NOMINAL_HIGH, 2 );
-
-		}
-
-	}
-	const cssScale = gtFallback ? 2 : 1, ratio = gt ? ( gtFallback ? NOMINAL_HIGH : GT_RATIO ) : DSF;
-
-	async function open( deviceScaleFactor, cssScale ) {
-
-		session = await launchCapture( { viewport: { width: W * cssScale, height: H * cssScale }, deviceScaleFactor, url } );
+		session = await launchCapture( { viewport: { width: W, height: H }, deviceScaleFactor: DSF, url } );
 		const p = session.page;
 		p.on( 'console', ( m ) => { if ( options.verbose || m.type() === 'error' || m.type() === 'warning' ) errors.push( m.type() + ': ' + m.text() ); } );
 		p.on( 'pageerror', ( e ) => errors.push( 'pageerror: ' + e.message ) );
@@ -315,9 +240,9 @@ try {
 		// (a temporal page's rest starts over: what the evals changed need not be in its key)
 		s.taa?.epoch.bump( 'clip' );
 
-	}, { gt: gt || gtRest, g: PAGE } );
+	}, { gt: gtRest, g: PAGE } );
 	if ( gtRest && ! ( await page.evaluate( ( g ) => window[ g.diagnostics ]?.aa === 'gt' && !! window[ g.handle ].taa, PAGE ) ) ) throw new Error( 'this build has no aa=gt (or it fell back to another mode)' );
-	const scaleSchedule = clip.scale ? ( gt || gtRest ? 'ignored: the ground truth renders at its fixed ratio' : 'applied' ) : 'none';
+	const scaleSchedule = clip.scale ? ( gtRest ? 'ignored: the ground truth renders at its fixed ratio' : 'applied' ) : 'none';
 	const diagBefore = await page.evaluate( ( n ) => ( { ...window[ n ] } ), PAGE.diagnostics );
 	// the anchors' world points at the base pose, then their boxes per frame in CSS px
 	const anchors = options[ 'anchors-from' ] ? Object.fromEntries( Object.entries( JSON.parse( await readFile( options[ 'anchors-from' ], 'utf8' ) ).anchors ).filter( ( [ n ] ) => crops.includes( n ) ) ) : await page.evaluate( ( { names, global } ) => {
@@ -336,12 +261,7 @@ try {
 	// The screenshots drop the page's device metrics until the clip has been stepped: the page reads its
 	// ratio only on a resize, and none fires, so the frames are the same.
 	const capturer = await pngCapturer( page, { timeout } );
-	const captureRect = async ( clipRect ) => {
-
-		const png = await capturer.capture( clipRect );
-		return gt ? encodePng( downsample2( decodePng( png ) ) ) : png;
-
-	};
+	const captureRect = ( clipRect ) => capturer.capture( clipRect );
 	const captureCrops = async ( frameBoxes ) => {
 
 		const out = {};
@@ -353,7 +273,7 @@ try {
 	// header): its captures stay in memory until then, each { raw (the whole frame as grabbed), crops, frame }
 	const recheck = frames === 1 && clip.clock === 'paused' && ! gtRest && ! ( await page.evaluate( ( n ) => !! window[ n ].taa, PAGE.handle ) );
 	const fault = options[ 'test-fault' ] === true;
-	if ( fault && ! recheck ) throw new Error( '--test-fault tests the rest\'s second capture: a paused one-frame clip under msaa, off or gt-hi' );
+	if ( fault && ! recheck ) throw new Error( '--test-fault tests the rest\'s second capture: a paused one-frame clip under off' );
 	const restShots = [];
 	await page.exposeFunction( '__clipFrame', async ( i, frameBoxes, time, state ) => {
 
@@ -369,7 +289,7 @@ try {
 		if ( wholeFrame( i ) ) await writeFile( path.join( outDir, 'full', `${ i }.png` ), await captureRect( null ) );
 
 	} );
-	const stepped = await page.evaluate( async ( { tracked, every, dense, box, cssScale, fullFrames, gtRest, fault, g } ) => {
+	const stepped = await page.evaluate( async ( { tracked, every, dense, box, fullFrames, gtRest, fault, g } ) => {
 
 		const s = window[ g.handle ], clip = window[ g.clip ];
 		const V = s.camera.position.constructor;
@@ -381,7 +301,7 @@ try {
 			return [ r.left + ( q.x + 1 ) / 2 * r.width, r.top + ( 1 - q.y ) / 2 * r.height ];
 
 		};
-		const b = box * cssScale;
+		const b = box;
 		const t0 = performance.now();
 		const before = s.pipelines?.total ?? null;
 		const captured = ( i ) => i % every === 0 || fullFrames.includes( i ) || dense.some( ( [ a, b ] ) => i >= a && i <= b );
@@ -424,7 +344,7 @@ try {
 		} );
 		return { ...result, pipelines: before === null ? null : s.pipelines.total - before, wallMs: performance.now() - t0, notes: window[ g.clipNotes ] ?? [] };
 
-	}, { tracked, every, dense, box: BOX, cssScale, fullFrames: [ ...full ], gtRest, fault, g: PAGE } );
+	}, { tracked, every, dense, box: BOX, fullFrames: [ ...full ], gtRest, fault, g: PAGE } );
 	// the rest's second capture: the frame stepped again with the same state and captured whole
 	// until a capture agrees with an earlier one; then that pair's crops (and whole frame) are written
 	let recheckRecord = null;
@@ -474,7 +394,7 @@ try {
 		if ( ! accepted ) throw new Error( `rest: no two of ${ restShots.length } captures agree within the tolerance (${ JSON.stringify( history ) }); nothing written` );
 		boxes[ 0 ].frame = accepted.frame;
 		for ( const [ n, png ] of Object.entries( accepted.crops ) ) await writeFile( path.join( outDir, n, '0.png' ), png );
-		if ( wholeFrame( 0 ) ) await writeFile( path.join( outDir, 'full', '0.png' ), gt ? encodePng( downsample2( decodePng( accepted.raw ) ) ) : accepted.raw );
+		if ( wholeFrame( 0 ) ) await writeFile( path.join( outDir, 'full', '0.png' ), accepted.raw );
 		if ( accepted !== restShots[ 0 ] || restShots.length > 2 ) console.log( `rest: captured ${ restShots.length } times, kept capture ${ recheckRecord.accepted } (${ history.map( ( h ) => `${ h[ 0 ] } vs ${ h[ 1 ] }: ${ h[ 3 ] } px, max ${ h[ 2 ] }` ).join( '; ' ) })` );
 
 	}
@@ -482,8 +402,7 @@ try {
 	const diagAfter = await page.evaluate( ( n ) => ( { ...window[ n ] } ), PAGE.diagnostics );
 	await writeFile( path.join( outDir, 'clip.json' ), JSON.stringify( {
 		name, url, clip: options.clip, clipDef: { ...clip, at: undefined, setup: undefined }, ...( options.setup ? { setup: options.setup } : {} ), view: viewName, aa, quality, ...( gtRest ? { gtJitters } : {} ),
-		viewport: { width: W * cssScale, height: H * cssScale, deviceScaleFactor: ratio }, gtFallback, downsample: gt ? 2 : 1,
-		cropPx: gt ? BOX * cssScale * ratio / 2 : BOX * ratio, scaleSchedule, frames, every, dense, full: fullAll ? 'all' : [ ...full ],
+		viewport: { width: W, height: H, deviceScaleFactor: DSF }, cropPx: BOX * DSF, scaleSchedule, frames, every, dense, full: fullAll ? 'all' : [ ...full ],
 		browser: session.version, slot: session.slot, ready, ...( recheckRecord ? { recheck: recheckRecord } : {} ), anchors, boxes, stepped, diagBefore, diagAfter, errors,
 		wallMinutes: ( Date.now() - started ) / 60000, gpuBusyBefore: busy,
 	}, null, 2 ) );

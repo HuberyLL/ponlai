@@ -17,18 +17,19 @@ The tools:
   sets.
 - `tools/kit/reference.mjs`: the store of reference captures, one per commit.
 - `tools/kit/parity/capture-clip.mjs` and `tools/kit/clip-metrics.py`: clips and their metrics
-  against MSAA and a ground truth.
+  against a ground truth.
 - `tools/kit/parity/baseline.mjs`, `tools/kit/parity/carry.mjs`, `tools/kit/gates.py` and
-  `tools/kit/table.py`: the anti-aliasing gates' baseline, its carry-over, the verdicts and the
-  tables.
+  `tools/kit/table.py`: the anti-aliasing gates' runs against the ground truth, its carry-over, the
+  verdicts and the tables.
 - `tools/island/verify-scene-jump.mjs`: the views reached by scene jumps in one page, against fresh
   loads.
 
 ## Which comparison is byte-exact
 
-MSAA sets are captured in the test mode ([Test mode](../../../docs/reference/test-mode.md)): a
-paused page under MSAA, captured once `settled` is true. There, the exact rules apply. A paused MSAA
-frame is bit-identical between page loads, so a reference set and a test set must match exactly
+Sets without an `aa` option are captured in the test mode
+([Test mode](../../../docs/reference/test-mode.md)): a paused page under `aa=off` (one sample, no
+history), captured once `settled` is true. There, the exact rules apply. A paused frame without
+history is bit-identical between page loads, so a reference set and a test set must match exactly
 (`diff-set.py` with `--max-px1 0`). When both sets were captured with `--repeat`, they must match
 within the reference's own A/A difference (`--aa-floor`). A view that is bit-identical across the
 reference's captures must also be bit-identical on the test side and match the reference pixel for
@@ -89,8 +90,8 @@ reference, or waits while another process captures it.
   request.
 - A browser update is verified, not recaptured: a few stored views of each kind are captured with
   the new build, and the set is reused when they match.
-- A commit can take over an earlier commit's MSAA baseline and ground truth without a recapture
-  when nothing it changed can affect them (`tools/kit/parity/carry.mjs`). The rule cannot see a
+- A commit can take over an earlier commit's anti-aliasing ground truth without a recapture when
+  nothing it changed can affect it (`tools/kit/parity/carry.mjs`). The rule cannot see a
   change that alters motion only, a change outside its watch list, a change in a view or clip that
   its spot check does not cover, or a change to the lower tiers' ground truth; its header lists
   these limits.
@@ -99,8 +100,8 @@ reference, or waits while another process captures it.
 
 ## Reproducibility observed
 
-- MSAA views are bit-identical between page loads, with readiness judged by stability
-  (`tools/kit/capture.mjs`). Temporal sets never are.
+- Views without history (`aa=off`, the test mode) are bit-identical between page loads, with
+  readiness judged by stability (`tools/kit/capture.mjs`). Temporal sets never are.
 - A clip of a slow pan over the meadow is bit-identical between fresh loads. Vegetation crops
   elsewhere can differ in single frames: with the vegetation's depth prepass on, a few samples pass
   its equal depth test differently from frame to frame (blobs of a few to 150 pixels on leaves and

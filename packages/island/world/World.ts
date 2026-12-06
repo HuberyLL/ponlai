@@ -25,7 +25,7 @@ import type { WorldFields } from './WorldFields.ts';
 //   (IslandGround.fromGrids, the camera's).
 // - The parts' triangles and vertices are the merged mesh's, bit for bit, and their depth is the
 //   same, but about 1 % of the island's pixels shade a level or two apart from one merged draw:
-//   the GPU forms its multisampled fragments and its derivatives' pixel quads within a draw, so
+//   the GPU forms its fragments and its derivatives' pixel quads within a draw, so
 //   splitting the same triangles over several draws (even as draw ranges of one buffer, in the
 //   same order) moves results at some partly covered pixels. Byte comparisons hold between pages
 //   that split the island alike; a paused frame is bit-identical, since the split follows the chunks.

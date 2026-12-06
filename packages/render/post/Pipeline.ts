@@ -6,7 +6,7 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, texture, textureLoad, uniform, screenCoordinate, ivec2, int, vec4, float, max, min, exp2, select,
+	Fn, If, texture, textureLoad, uniform, screenCoordinate, ivec2, int, vec4, float, exp2,
 } from 'three/tsl';
 import { VolumetricHaze, type HazeFrame } from '../weather/VolumetricHaze.ts';
 import { LightShafts } from './LightShafts.ts';
@@ -14,7 +14,7 @@ import { FSR } from './FSR.ts';
 import type { PhysicalBloom } from './PhysicalBloom.ts';
 import type { Metering } from './Metering.ts';
 import { cloudedShare } from '../sky/Weather.ts';
-import { FSR3, FSR3_SPECIALISED, SCENE_SAMPLES, TEMPORAL } from './Antialiasing.ts';
+import { FSR3, FSR3_SPECIALISED, TEMPORAL } from './Antialiasing.ts';
 import { beginMotionFrame, METER_LIGHT, onTaaCut } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
 import { jitter } from './Jitter.ts';
@@ -58,16 +58,14 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //     every mode, after the local lights' clusters) ── the haze's table along the mirror's rays, the
 //     sky and clouds seen in the sea's mirror (seaMirrorSky), and the scene above the sea drawn by the
 //     mirror camera (seaMirror, with mips, and seaMirrorDistance): the water's reflection
-//   opaque scene ── sceneRT (MSAA, SCENE_SAMPLES, half float, multisampled depth): the colour and
+//   opaque scene ── sceneRT (one sample, half float, depth): the colour and
 //     the metering illuminance (meterLight, an MRT: Motion.ts's sceneMRT)
-//   depth resolve ── depthRT (view-space z of the opaque pass: sample 0, and the farthest sample)
-//   opaque copy ── opaqueRT (the resolved opaque colour: what the water shows below its surface)
-//   water ── back into sceneRT, depth-tested per sample against the opaque samples; it reads the
+//   depth resolve ── depthRT (view-space z of the opaque pass, twice)
+//   opaque copy ── opaqueRT (the opaque colour: what the water shows below its surface)
+//   water ── back into sceneRT, depth-tested against the opaque depth; it reads the
 //     sea mirror's images
-//   surface resolve ── surfaceRT (view-space z of the nearest surface, the sea's included: sample
-//     0's, or the nearest sample's where sample 0 sees the sky, so a pixel is sky only where all its
-//     samples are)
-//   rain ── into sceneRT (its multisampled colour and depth are then discarded: nothing reads them;
+//   surface resolve ── surfaceRT (view-space z of the nearest surface, the sea's included)
+//   rain ── into sceneRT (its colour and depth are then discarded: nothing reads them;
 //     without rain the water discards the colour and the surface resolve's read keeps the depth)
 //   haze (weather/VolumetricHaze.ts): its froxel grid's shadow kernel (skipped while a rest holds it)
 //   and its light kernel, which integrates each column into the light volume
@@ -87,7 +85,7 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   sun lights them) into one array target outside the graph's resources, which the materials lit
 //   under the water read, its mip chain after the last layer drawn
 //   swimmer shadows (lighting/SwimmerShadows.ts): the swimmers that cast, drawn along the refracted
-//   sun over the water the camera sees into a multisampled target outside the graph's resources,
+//   sun over the water the camera sees into a target of its own outside the graph's resources,
 //   resolved with its mip chain, which the same materials read (none drawn while nothing casts)
 //   light shafts: the open sky near the sun, the rays marched toward it (half resolution, while the
 //   sun faces the view): the crepuscular rays through the clouds' gaps until the haze reaches them
@@ -120,10 +118,10 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   ── copied to the screen
 // Under the temporal modes (Antialiasing.ts: aa=taa, the game's TAA, which is FSR 3 specialised for
 // this renderer; aa=fsr3, FSR 3 as AMD ships it; aa=gt, the ground truth) the scene half is
-// single-sampled and jittered (the sky dome too, with its motion: Sky.ts), and writes the motion
+// jittered (the sky dome too, with its motion: Sky.ts), and writes the motion
 // vectors beside the colour:
 //   opaque scene ── sceneColor, velocity and meterLight (an MRT: Motion.ts's sceneMRT), sceneDepth
-//   depth resolve ── depthRT (sample 0 twice: one sample)
+//   depth resolve ── depthRT
 //   water ── sceneColor and velocity (sceneMRT), depth-tested against the opaque depth
 //   surface resolve ── surfaceRT (under taa copied at the frame's end into surfaceDepthPrev, the
 //     next frame's view of the previous surface for FSR's disocclusion test: fsr3/Specialised.ts)
@@ -150,13 +148,13 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 // preset below the display's resolution), displayRT goes through FSR 1 (edge-adaptive upsampling,
 // then contrast-adaptive sharpening) to the screen instead, and the dither is added there, at
 // display pixels.
-// The targets are the frame graph's (graph/FrameGraph.ts): each is declared with its format,
-// sample count and size class (the render, a share of it, the canvas or fixed), and the graph sizes
+// The targets are the frame graph's (graph/FrameGraph.ts): each is declared with its format and
+// size class (the render, a share of it, the canvas or fixed), and the graph sizes
 // them all from `setSize`'s render and canvas sizes. The passes read their sizes from the graph's
 // extent uniforms.
 // The graph runs the whole frame as passes that declare what they read and write: the scene half
-// (at 4x and under the temporal modes first the vegetation's depth, its resolve and the meadow's
-// screen-space shadows, MeadowShadows.ts; then opaque over that depth, the depth and copy resolves, water, the
+// (with the meadow's screen-space shadows first the vegetation's depth, its resolve and the
+// shadows, MeadowShadows.ts; then opaque over that depth, the depth and copy resolves, water, the
 // surface resolve, rain), the haze's two kernels, the light shafts' two passes, the composite's
 // constants, the
 // composite, the metering histograms (and their clear before the composite), the meter, the bloom (PhysicalBloom.ts: a pass per level), the sharp image, the display pass,
@@ -188,10 +186,10 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   graph's sight). A target three makes itself (a bloom chain's) is imported into the graph and
 //   follows the render through `graph.onResize`.
 // - The graph's attachment ops are derived each frame from the passes that run and the reads they
-//   declare (graph/AttachmentOps.ts): with rain the water stores `sceneRT`'s samples and leaves the
-//   resolve to the rain, which then discards colour and depth; without it the water discards the
-//   multisampled colour and keeps the depth the surface resolve reads. So every texture a pass
-//   binds from the scene target (colour, multisampled depth) must be declared (`read`,
+//   declare (graph/AttachmentOps.ts): with rain the water stores `sceneRT` for the rain, which
+//   then discards colour and depth; without it the water discards the
+//   colour and keeps the depth the surface resolve reads. So every texture a pass
+//   binds from the scene target (colour, depth) must be declared (`read`,
 //   `readOptional`): an undeclared read of a discarded attachment shows garbage, and one between
 //   the water and the rain sees the scene without the sea.
 // - `render` is `graph.execute`: the haze's kernels and the
@@ -200,12 +198,9 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   declares no depth clears whatever depth its target holds outside the graph (the canvas's, and
 //   the targets three's nodes draw into inside a pass), as three's defaults do; declare the depth
 //   to keep it.
-// - The water cannot sample the target it draws into: it reads `opaqueRT` and `depthRT` (sample 0,
-//   and the farthest sample for what lies behind the sea at an edge pixel). Post passes read
-//   `surfaceRT`, the nearest surface's depth with the sea's included (sky only where every sample
-//   of the pixel is: the surface resolve). Multisampled depth is read
-//   with `textureLoad`, one sample at a time (the sample index in its level argument);
-//   single-sampled, that argument is a mip level, so load sample 0 only. View z below -9e4 is sky.
+// - The water cannot sample the target it draws into: it reads `opaqueRT` and `depthRT`. Post
+//   passes read `surfaceRT`, the nearest surface's depth with the sea's included (the surface
+//   resolve). The scene's depth is read with `textureLoad` at mip level 0. View z below -9e4 is sky.
 // - In a full-screen pass the camera nodes are the pass's own camera: the scene camera's matrices
 //   come in as uniforms.
 // - The metering illuminance (`meterLight`, METER_LIGHT: R16F at the render's size, the scene
@@ -221,11 +216,9 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   log the exposure's sky term reads: shared.ts `skyMeterLog2`); every pixel nothing draws keeps
 //   the clear value 0. Only an exact 0 is no reading, which the readers skip. The rain and the overlay pass leave it as it
 //   is; a transparent draw in the opaque or the water pass (the lightning's bolt, the spray in
-//   msaa's water pass) writes 0 there, accepted: a one-channel attachment cannot blend (Motion.ts),
+//   aa=off's water pass) writes 0 there, accepted: a one-channel attachment cannot blend (Motion.ts),
 //   and those few pixels drop out of the meter. Its reader is the metering histograms
-//   (Metering.ts), whose read keeps the resolve. At 4x the target's multisample resolve averages
-//   the samples into the texture the readers sample, with the coverage alpha to coverage gave the
-//   colour. Like the colour it is stored pre-exposed (PreExposure.ts: every writer multiplies by
+//   (Metering.ts), whose read keeps it stored. Like the colour it is stored pre-exposed (PreExposure.ts: every writer multiplies by
 //   2^P, one uniform per frame, P a whole number of stops from the last exposure read back), and
 //   the meter divides 2^P back out, so it works in absolute log2 of these units. Half float is
 //   normal from 2^-14 and at most 65504 (`__PONLAI__.radiance` with `range`, debug/Radiance.ts,
@@ -381,7 +374,7 @@ export class Pipeline {
 	readonly settled = new Settled();
 
 	depthQuad: THREE.QuadMesh;
-	// (msaa and off: under the temporal modes the opaque copy is a texture copy)
+	// (off: under the temporal modes the opaque copy is a texture copy)
 	copyQuad: THREE.QuadMesh | null = null;
 	surfaceQuad: THREE.QuadMesh;
 	// the meadow's screen-space shadows: the depth's nearest view z and the march (MeadowShadows.ts)
@@ -543,22 +536,20 @@ export class Pipeline {
 		// and its panoramas from the sea's level: the seen one and the probe's as the dome takes the
 		// haze, the land's light without the fog layer (Sky.ts `fogEnvironment`)
 		sky.fogEnvironment( ( d, distance ) => this.air.openSky( d, 0, sky, distance ), ( d, distance ) => this.air.openSky( d, 0, sky, distance, false ) );
-		// The scene's target: half-float colour and float depth at the scene's sample count, then
-		// the resolves the water and the post passes read (single-sampled).
-		const g = this.graph = new FrameGraph<PipelineFrame>( renderer, { sceneSamples: SCENE_SAMPLES, legacyDiscard: O.discardScene ? [ 'rain' ] : [], dev: DEV, prime: PRIME } );
-		const sceneColor = g.color( 'sceneColor', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType, samples: 'scene' } );
-		const sceneDepth = g.depth( 'sceneDepth', { size: RENDER, samples: 'scene', type: THREE.FloatType } );
+		// The scene's target: half-float colour and float depth, one sample, then the resolves the
+		// water and the post passes read.
+		const g = this.graph = new FrameGraph<PipelineFrame>( renderer, { sceneSamples: 1, legacyDiscard: [], dev: DEV, prime: PRIME } );
+		const sceneColor = g.color( 'sceneColor', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
+		const sceneDepth = g.depth( 'sceneDepth', { size: RENDER, type: THREE.FloatType } );
 		const linearDepth = g.color( 'linearDepth', { size: RENDER, format: THREE.RGFormat, type: THREE.FloatType } );
 		const opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } );
 		const surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: THREE.RedFormat, type: THREE.FloatType } );
 		// The temporal modes' motion vectors (rg: the NDC motion since the previous frame, b: the
 		// surface's class, a: its reactive weight; Motion.ts), and the nearest surface's depth of the
 		// previous frame, for the resolve's disocclusion test (a copy at the frame's end).
-		// (in the scene's target: its sample count, one under the temporal modes)
-		const velocity = TEMPORAL ? g.color( 'velocity', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType, samples: 'scene' } ) : null;
-		// The metering illuminance M (the header's rules), the scene target's last attachment; at 4x
-		// its texture is the target's multisample resolve, the average of the samples.
-		const meterLight = g.color( METER_LIGHT, { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType, samples: 'scene' } );
+		const velocity = TEMPORAL ? g.color( 'velocity', { size: RENDER, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
+		// The metering illuminance M (the header's rules), the scene target's last attachment.
+		const meterLight = g.color( METER_LIGHT, { size: RENDER, format: THREE.RedFormat, type: THREE.HalfFloatType } );
 		// The exposure state ( EV, its velocity, EV_t, moved: Exposure.ts ), one texel the meter writes,
 		// and the previous frame's, copied at the frame's end
 		const exposureState = g.color( 'exposureState', { size: EXPOSURE_TEXEL, format: THREE.RGBAFormat, type: THREE.FloatType } );
@@ -580,9 +571,9 @@ export class Pipeline {
 		const easu = O.fsrPort && ! TEMPORAL ? g.color( 'FSR.easu', { size: { of: 'canvas' }, format: THREE.RGBAFormat, type: THREE.HalfFloatType } ) : null;
 		const canvas = g.import( 'canvas', null, { of: 'canvas' } );
 		// The meadow's screen-space shadows (MeadowShadows.ts): the colour the vegetation's depth pass
-		// draws beside the scene's depth (three's targets carry one; never read: with an alpha channel,
-		// which alpha to coverage needs), the depth's nearest view z and the shadow.
-		const meadowCoverage = MEADOW_SHADOWS ? g.color( 'meadowCoverage', { size: RENDER, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, samples: 'scene' } ) : null;
+		// draws beside the scene's depth (three's targets carry one; never read), the depth's view z
+		// and the shadow.
+		const meadowCoverage = MEADOW_SHADOWS ? g.color( 'meadowCoverage', { size: RENDER, format: THREE.RGBAFormat, type: THREE.UnsignedByteType } ) : null;
 		const meadowDepth = MEADOW_SHADOWS ? g.color( 'meadowDepth', { size: RENDER, format: SS_SHADOW ? THREE.RGFormat : THREE.RedFormat, type: THREE.FloatType } ) : null;
 		// (over the whole scene the depth's nearest view z and its surface's thickness, and the shadow
 		// with both beside it, which the ground marches over: MeadowShadows.ts)
@@ -637,7 +628,7 @@ export class Pipeline {
 		// (the state's x: its EV, Exposure.ts)
 		const exposureRead = () => exp2( ( textureLoad( texture( g.texture( exposureState ) ), ivec2( 0 ) ) as unknown as V4 ).x ).mul( preExposure.inverse );
 		const exposure = exposureRead();
-		// Multisampled depth can only be loaded, a sample at a time. The sky stays far away (-1e5).
+		// The depth's view z. The sky stays far away (-1e5).
 		const viewZ = ( coord: V2, d: F ) => {
 
 			const z = float( - 1e5 ).toVar();
@@ -651,22 +642,17 @@ export class Pipeline {
 			return z;
 
 		};
-		const msDepth = texture( g.texture( sceneDepth ) );
-		const depthSample = ( coord: V2, i: number ) => textureLoad( msDepth, ivec2( coord ), int( i ) ) as unknown as F;
-		// Sample 0 for what reads the depth at a point (the water's traces, rain, spray and the haze),
-		// and the farthest of the samples for the water's view of what lies behind it.
-		// The water is shaded once per pixel, but drawn only into the samples it is in front of: at an
-		// edge pixel where a cliff, a figure or a leaf covers sample 0, the samples the water does
-		// cover hold what is behind it, the farthest one.
+		const depthMap = texture( g.texture( sceneDepth ) );
+		// (the third argument is the mip level)
+		const depthAt = ( coord: V2 ) => textureLoad( depthMap, ivec2( coord ), int( 0 ) ) as unknown as F;
+		// The opaque pass's view z, in both channels: what reads the depth at a point (the water's
+		// traces, rain, spray and the haze) reads r, the water's view of what lies behind it g.
 		const resolveMat = new THREE.NodeMaterial();
 		resolveMat.fragmentNode = Fn( () => {
 
 			const coord = screenCoordinate.xy;
-			const d0 = depthSample( coord, 0 ).toVar();
-			// Single-sampled, the depth texture has no samples to load past 0 (the third argument
-			// would read a mip level instead).
-			const far = SCENE_SAMPLES === 4 ? max( max( d0, depthSample( coord, 1 ) ), max( depthSample( coord, 2 ), depthSample( coord, 3 ) ) ) : d0;
-			return vec4( viewZ( coord, d0 ), viewZ( coord, far ), 0, 0 );
+			const z = viewZ( coord, depthAt( coord ).toVar() );
+			return vec4( z, z, 0, 0 );
 
 		} )();
 		this.depthQuad = new THREE.QuadMesh( resolveMat );
@@ -702,21 +688,12 @@ export class Pipeline {
 			this.copyQuad = new THREE.QuadMesh( copyMat );
 
 		}
-		// The nearest surface's view z: sample 0's, but the nearest sample's where sample 0 sees the sky
-		// and another sample a surface, so a pixel is sky only where all its samples are. Such an edge
-		// pixel's colour holds the surface's samples unhazed (the haze composite fogs everything but
-		// the sky, which fogs itself): the composite fogs it at the surface's distance, and the sky's
-		// share then takes the air it already has once more, which leaves the hazy sky at the horizon
-		// nearly as it was. Read by sample 0 alone, the sea's far edge (MSAA's sample 0 lies near the
-		// pixel's top, in the sky) stayed unhazed along the horizon's row, a dark line.
+		// The nearest surface's view z, the sea's included.
 		const surfaceMat = new THREE.NodeMaterial();
 		surfaceMat.fragmentNode = Fn( () => {
 
 			const coord = screenCoordinate.xy;
-			const d0 = depthSample( coord, 0 ).toVar();
-			if ( SCENE_SAMPLES !== 4 ) return vec4( viewZ( coord, d0 ) );
-			const near = min( min( d0, depthSample( coord, 1 ) ), min( depthSample( coord, 2 ), depthSample( coord, 3 ) ) ).toVar();
-			return vec4( viewZ( coord, select( d0.lessThan( 0.999999 ), d0, near ) ) );
+			return vec4( viewZ( coord, depthAt( coord ).toVar() ) );
 
 		} )();
 		this.surfaceQuad = new THREE.QuadMesh( surfaceMat );
@@ -749,12 +726,10 @@ export class Pipeline {
 
 		}
 		g.compile();
-		// The scene target's multisampled colour and depth are resolved, then never read: the
-		// graph's attachment ops discard them in the last pass that draws into them and drop a
-		// resolve nothing samples before the next draw, derived per frame from the passes that run
-		// (the legacy table, `fgOps=legacy`, discards in the rain only: the discardScene option,
-		// `legacyDiscard` above). WebGPU lets a pass load its attachments and still discard them
-		// once resolved, which three r187 offers only together with a clear, so AttachmentOps
+		// What nothing reads later is discarded: the graph's attachment ops discard an attachment in
+		// the last pass that draws into it, derived per frame from the passes that run (the legacy
+		// table, `fgOps=legacy`, stores everything). WebGPU lets a pass load its attachments and
+		// still discard them, which three r187 offers only together with a clear, so AttachmentOps
 		// rewrites the stores as three hands each pass's descriptor to WebGPU.
 		g.attachmentOps.install();
 
@@ -786,15 +761,14 @@ export class Pipeline {
 
 	}
 
-	/** The scene's multisampled colour and depth (the opaque scene, the water and the rain draw
-	 * into it). */
+	/** The scene's colour and depth (the opaque scene, the water and the rain draw into it). */
 	get sceneRT(): THREE.RenderTarget {
 
 		return this.graph.target( this.resources.sceneColor );
 
 	}
 
-	/** The opaque pass's linear view z: sample 0 (r) and the farthest sample (g). */
+	/** The opaque pass's linear view z (r, and the same in g). */
 	get depthRT(): THREE.RenderTarget {
 
 		return this.graph.target( this.resources.linearDepth );
@@ -823,7 +797,7 @@ export class Pipeline {
 	}
 
 	/** What resolves the frame against its history and owns its rest: FSR 3 or the ground truth
-	 * (null under msaa and off). */
+	 * (null under off). */
 	get resolver(): Fsr3Upscaler | GroundTruth | null {
 
 		return this.fsr3 ?? this.groundTruth;
@@ -921,10 +895,10 @@ export class Pipeline {
 
 	/** Where the frame's linear scene radiance lies, for its readout (debug/Radiance.ts): `opaque`,
 	 * the resolved opaque colour (the lit surfaces and the sky before the sea, the haze and the post
-	 * chain; at 4x the samples' box resolve), or `hdr`, the composite's output (the sea and the air
+	 * chain), or `hdr`, the composite's output (the sea and the air
 	 * over them, before the bloom and the display chain; null where the composite does not run once,
 	 * `post=legacy`). Both are stored to the frame's end, which their later readers need. Also
-	 * `meterLight`, the metering illuminance (at 4x resolved and stored while a pass reads it:
+	 * `meterLight`, the metering illuminance (stored while a pass reads it:
 	 * the metering histograms, or the debug view, `fgview=meterLight`), and `surfaceDepth`, the nearest surface's view z
 	 * (below -9e4: sky), which tells the sky's pixels apart, and `sharp`, the composite with the
 	 * bloom added (before the local tone, the tone curve and the grade). */

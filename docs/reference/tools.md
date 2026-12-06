@@ -59,10 +59,10 @@ Contents:
 | Keep a commit's reference captures once, for every process that checks against them | `tools/kit/reference.mjs` |
 | Capture a clip frame by frame, to judge motion | `tools/kit/parity/capture-clip.mjs` |
 | Render footage of a camera move as whole frames (`--clip shot --full all`) | `tools/kit/parity/capture-clip.mjs` |
-| Measure a clip's image-quality and temporal metrics against MSAA and a ground truth | `tools/kit/clip-metrics.py` |
-| Capture and measure a commit's MSAA baseline and ground truth for the anti-aliasing gates | `tools/kit/parity/baseline.mjs` |
-| Whether a commit can take over an earlier commit's baseline without a recapture | `tools/kit/parity/carry.mjs` |
-| The anti-aliasing gates' verdicts of one baseline label, per gate | `tools/kit/gates.py` |
+| Measure a clip's image-quality and temporal metrics against a ground truth | `tools/kit/clip-metrics.py` |
+| Capture a commit's anti-aliasing ground truth and measure a mode against it | `tools/kit/parity/baseline.mjs` |
+| Whether a commit can take over an earlier commit's ground truth without a recapture | `tools/kit/parity/carry.mjs` |
+| The anti-aliasing gates' verdicts of one label, per gate | `tools/kit/gates.py` |
 | Several labels' metrics side by side, with ratios to a base column | `tools/kit/table.py` |
 | Run a command under the GPU lock; who holds the lock, the queue, a start estimate, the scheduling table, the lock's log | `tools/kit/gpu-lock.mjs` |
 | Run this copy of the lock directly (testing a change to the lock) | `tools/kit/gpu-lock-impl.mjs` |

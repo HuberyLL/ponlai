@@ -58,15 +58,15 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // target.
 //
 // The metering illuminance (`meterLight`, Pipeline.ts) is the scene target's attachment beside the
-// colour in every mode: after `velocity` under the temporal modes, second under msaa and off. Every
+// colour in every mode: after `velocity` under the temporal modes, second under off. Every
 // pass that draws into the scene target therefore has an MRT (three gives a pass without one a
 // single output, which a pipeline of two attachments does not validate), and every fragmentNode
 // material drawn there writes it through `outputStruct`. The scene MRT writes 0 (no reading: the
 // meter skips it), unblended: the attachment has one channel, so three outputs it as a scalar and
 // WebGPU refuses any blend that reads the source's alpha, which every transparent blending of three
 // does. A transparent draw in the opaque or the water pass (the lightning's bolt, the spray in
-// msaa's water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter.
-// The overlay MRT and msaa's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material
+// aa=off's water pass) therefore writes 0 over the M under it, and its pixels drop out of the meter.
+// The overlay MRT and aa=off's rain MRT keep it (src x 0 + dst x 1, no alpha read). A lit material
 // writes its own M through `meterOutput` (its MRT node, merged over the pass's); its MRT node would
 // replace its output in a pass without an MRT, so such a material is drawn only in passes that have
 // one (the scene's).
@@ -353,7 +353,7 @@ export const sceneMRT: THREE.MRTNode = mrt( TEMPORAL
 	.setClearColor( 'velocity', new THREE.Color( VELOCITY_CLEAR[ 0 ], VELOCITY_CLEAR[ 1 ], VELOCITY_CLEAR[ 2 ] ), VELOCITY_CLEAR[ 3 ] );
 
 /** The overlay pass's MRT (the rain, the storm's spray): the velocity kept, its reactive weight the
- * larger, and the metering illuminance kept. Under msaa and off the rain pass's (no velocity). */
+ * larger, and the metering illuminance kept. Under off the rain pass's (no velocity). */
 export const overlayMRT: THREE.MRTNode = mrt( TEMPORAL
 	? { sceneColor: preExposedRGBA( output ), velocity: overlayVelocity( 0 ), [ METER_LIGHT ]: NO_METER }
 	: { sceneColor: preExposedRGBA( output ), [ METER_LIGHT ]: NO_METER } )

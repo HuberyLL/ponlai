@@ -52,7 +52,7 @@ export type { SurfCoast } from './ocean/ShoreWaveField.ts';
 export { OPEN_DRIFT } from './ocean/SeaDetail.ts';
 export type { SeaDetail } from './ocean/SeaDetail.ts';
 export type { WaveMaps } from './ocean/WaveMaps.ts';
-export { AA_MODE, ALPHA_TO_COVERAGE, FSR3, TEMPORAL } from './post/Antialiasing.ts';
+export { AA_MODE, FSR3, TEMPORAL } from './post/Antialiasing.ts';
 export type { AAMode } from './post/Antialiasing.ts';
 export type { DayKey } from './post/DayKeys.ts';
 export type { ExtraPass } from './post/ExtraPass.ts';

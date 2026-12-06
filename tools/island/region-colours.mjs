@@ -332,7 +332,7 @@ function cellRays( camera ) {
 // the sky cells whose ray stands at least a and under b degrees up (half open, [a, b)) and turns more
 // than 90 degrees in azimuth from the key light's, as `sky band` takes them. Each cell's elevation
 // is its centre's ray through the camera's matrices as the scene page read them, between frames:
-// unjittered (the temporal modes jitter the scene passes' projection only, and MSAA has no
+// unjittered (the temporal modes jitter the scene passes' projection only, and aa=off has no
 // jitter). These are not `sky band` (4 to 15 degrees), which stays as it is.
 const skyBandRow = ( a, b ) => `sky ${ a }-${ b }`;
 

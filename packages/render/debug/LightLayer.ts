@@ -37,8 +37,8 @@ import { diffuseOcclusion } from '../lighting/AmbientGrade.ts';
 //                  occlusion), so a cell's open sky is the one the light uses, not the screen's alone
 //                  (the `occlusion` page of a script that reads cells). Overrides the three above.
 //   normalOnly     every lit surface drawn unlit in its shading normal (world, as the lights take
-//                  it: a blade's leaned and flattened one), encoded ( n + 1 ) / 2, so a pixel's
-//                  multisampled resolve and a cell's mean hold the normals' mean unnormalised: its
+//                  it: a blade's leaned and flattened one), encoded ( n + 1 ) / 2, so a
+//                  cell's mean holds the normals' mean unnormalised: its
 //                  length says how far they agree (the `shading` page of a script that reads cells). Overrides all
 //                  of the above.
 //   classes        every lit surface drawn unlit in a flat colour naming its kind (debug/Classes.ts).

@@ -1,69 +1,57 @@
 import * as THREE from 'three/webgpu';
 import { materialColor, vec4 } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
-import { ALPHA_TO_COVERAGE, TEMPORAL } from '../post/Antialiasing.ts';
+import { TEMPORAL } from '../post/Antialiasing.ts';
 import { VELOCITY_CLEAR, velocityOutput } from '../post/Motion.ts';
 import { MEADOW_SHADOWS } from '../post/MeadowShadows.ts';
 import { followPlantDraw } from './PlantInstances.ts';
 import { settings } from '../Settings.ts';
 import { onSceneDispose } from '../SceneDispose.ts';
 
-// A depth prepass for the alpha-to-coverage vegetation (today the meadow's blades).
+// A depth prepass for the alpha-tested vegetation (today the meadow's blades).
 //
-// Profiling at 4x MSAA showed that nearly all of the vegetation's cost is its fragment shading:
-// the same draws with a flat shader were 4.4 ms (render scale 1) to 5.9 ms (1.5) cheaper over the
-// island, almost as much as hiding them. Coverage written from the shader keeps the GPU from
-// rejecting hidden fragments before they are shaded, so every blade and leaf behind the front one
-// is shaded too, and a coverage pipeline shades more finely than a plain one besides.
+// Nearly all of the vegetation's cost is its fragment shading: profiled with the same draws on a
+// flat shader, they were 4.4 ms (render scale 1) to 5.9 ms (1.5) cheaper over the island, almost
+// as much as hiding them. An alpha test decided in the shader keeps the GPU from rejecting hidden
+// fragments before they are shaded, so every blade and leaf behind the front one is shaded too.
 //
-// So every coverage mesh is drawn twice:
+// So every vegetation mesh is drawn twice:
 // - a depth-only copy first (`-depth`, drawn two steps earlier): the same vertex stage, alpha and
-//   coverage, with a shader that computes nothing else and writes no colour;
-// - then the shaded mesh, testing depth for equality without writing it, and without coverage or
-//   an alpha test of its own: equal depth already limits it to the samples the copy covered, the
-//   copy's coverage. It is an ordinary opaque draw, so hidden fragments are rejected before they
-//   are shaded.
-// The samples each blade and leaf covers stay exactly as before; only the shading of the visible
-// ones changes a little (same brightness, slightly crisper detail inside the canopy), since a
-// coverage pipeline shaded them more finely.
-//
-// Under the temporal modes (Antialiasing.ts: aa=taa) the scene has one sample and no
-// coverage: the vegetation is alpha-tested instead (leaves by a coverage band about their cutoff,
-// grass blades by their coverage, both against the per-frame dither: `coverageAlphaTest` and
-// `coverageDither` in vegetation/Coverage.ts), and the same pair is drawn. The depth copy then discards what
-// the alpha test discards, and the shaded draw again keeps neither coverage nor an alpha test:
-// equal depth limits it to the pixels the copy kept, and an opaque draw rejects the hidden blades
-// and leaves before they are shaded (an alpha-tested one cannot: its discard is decided by the
-// shader). Without multisampling and outside the temporal modes (aa=off) nothing changes.
+//   alpha test (leaves by a coverage band about their cutoff, grass blades by their coverage, both
+//   against the dither: `coverageAlphaTest` and `coverageDither` in vegetation/Coverage.ts), with a
+//   shader that computes nothing else and writes no colour;
+// - then the shaded mesh, testing depth for equality without writing it, and without an alpha test
+//   of its own: equal depth already limits it to the pixels the copy kept. It is an ordinary opaque
+//   draw, so hidden blades and leaves are rejected before they are shaded.
+// The pixels each blade and leaf covers stay exactly as without the prepass.
 //
 // debugFlags (A/B in one page with tools/render/profile-frame.mjs --toggle):
-// - vegPrepass = false: the old single coverage pass.
-// - vegPrepassOpaque = false: the shaded draw keeps its coverage and alpha test after the
-//   prepass (under the temporal modes its alpha test alone). The image is then the old one, but
-//   it saves far less.
+// - vegPrepass = false: the old single alpha-tested pass.
+// - vegPrepassOpaque = false: the shaded draw keeps its alpha test after the prepass. The image is
+//   then the same, but it saves far less.
 // URL options, read at load: vegPrepass=0, vegPrepass=coverage (vegPrepassOpaque = false).
 //
-// With the meadow's screen-space shadows (post/MeadowShadows.ts: at 4x outside the temporal modes) the depth copies
+// With the meadow's screen-space shadows (post/MeadowShadows.ts) the depth copies
 // are not their meshes' children but live in a scene of their own (`prepassScene`), drawn in a pass
 // of its own before the opaque scene, into the same depth, which the shadows' march reads and the
 // opaque pass loads: the equal test holds as before. Before each of its renders the scene takes its
 // copies' transforms and visibility from their meshes, ancestors included, as children would.
 //
 // Rules for anything that touches it:
-// - At 4x the vegetation's coverage is decided by the prepass alone: the shaded draw is plain
-//   opaque geometry limited by equal depth to the prepass's samples.
+// - The vegetation's coverage is decided by the prepass alone: the shaded draw is plain opaque
+//   geometry limited by equal depth to the prepass's pixels.
 // - A depth copy follows its mesh's per-draw choices (blade count, `grassLod`, the culled list and
 //   its bands, which are the shared geometry's indirect offsets), so the equal test holds for
 //   every batch; a per-object uniform (`onObjectUpdate`) reads the drawn object's own userData, so
 //   each copy carries the fields its shader reads.
 // - Keep `material.alphaTest` itself at its value (the shadow passes copy it) and leave it out of
 //   the shaded draw's shader build only.
-// - A new alpha-to-coverage vegetation kind registers with `prepass: true` (vegetation/Registry.ts:
+// - A new alpha-tested vegetation kind registers with `prepass: true` (vegetation/Registry.ts:
 //   main.ts hands the registered roots to `installVegetationPrepass`). The pairs follow the meshes
 //   under the roots, walked before each render, a new mesh on a
 //   patched material paired with the depth copy's material its neighbours drew with, the copy of a
 //   mesh that left dropped and disposed a few walks later. Anything that finds
-//   vegetation after the first frame reads `userData.vegetation` (this turns `alphaToCoverage` off).
+//   vegetation after the first frame reads `userData.vegetation` (this drops the alpha test).
 // - A depth copy's material is made once per shaded material (the grass's three batches share one),
 //   so its node graph and pipelines are built once.
 
@@ -96,16 +84,15 @@ export function invariantPosition( material: THREE.NodeMaterial ): void {
 
 }
 
-// The depth-only copy of a coverage material: its vertex stage, alpha (the leaf map's and the
-// alpha map's, or the blades' coverage) and alpha test, nothing else. Under the temporal modes it
-// takes the alpha test without coverage (one sample: three would draw a coverage material's alpha
-// above zero solid; the test is the material's `alphaTestNode`, the leaves' coverage band or the
-// blades' dither, vegetation/Coverage.ts), and a constant velocity of its own: `colorWrite = false` masks every
-// attachment, so the prepass writes no motion, and the copy need not compute the motion the
-// scene's MRT would ask of it (nor carry the varying).
+// The depth-only copy of a vegetation material: its vertex stage, alpha (the leaf map's and the
+// alpha map's, or the blades' coverage) and alpha test (the material's `alphaTestNode`, the
+// leaves' coverage band or the blades' dither, vegetation/Coverage.ts), nothing else; under the
+// temporal modes, a constant velocity of its own: `colorWrite = false` masks every attachment, so
+// the prepass writes no motion, and the copy need not compute the motion the scene's MRT would ask
+// of it (nor carry the varying).
 function depthMaterial( source: THREE.MeshStandardNodeMaterial ): THREE.MeshBasicNodeMaterial {
 
-	const m = new THREE.MeshBasicNodeMaterial( { side: source.side, alphaToCoverage: ! TEMPORAL } );
+	const m = new THREE.MeshBasicNodeMaterial( { side: source.side } );
 	m.positionNode = source.positionNode;
 	m.opacityNode = source.opacityNode;
 	m.alphaTestNode = source.alphaTestNode;
@@ -146,9 +133,7 @@ type Pair = { mesh: THREE.Mesh; material: THREE.MeshStandardNodeMaterial; depth:
  * depth copies' materials. */
 export interface VegetationPrepassInfo { pairs: number; materials: number; depthMaterials: number }
 
-/** Give every vegetation mesh under `roots` (`markVegetation`) its depth prepass: at 4x, where its
- * cut-outs take alpha to coverage, and under the temporal modes, where they are alpha-tested. With
- * one sample outside the temporal modes there is no coverage material, and nothing changes. */
+/** Give every vegetation mesh under `roots` (`markVegetation`) its depth prepass. */
 export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Object3D[] ): VegetationPrepassInfo {
 
 	const option = settings.get( 'vegPrepass' );
@@ -160,16 +145,15 @@ export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Objec
 	// one depth copy per shaded material, whatever number of meshes draw with it (the grass's
 	// batches share theirs): the same shader, so the same pipelines
 	const depthCopies = new Map<THREE.Material, THREE.MeshBasicNodeMaterial>();
-	// whether a mesh takes a pair: a vegetation mesh (`markVegetation`) when its cut-outs take
-	// coverage (4x) or an alpha test that the prepass can take over (the temporal modes). Found by
-	// the tag, as `alphaToCoverage` is off under the temporal modes and once the prepass applies.
+	// whether a mesh takes a pair: a vegetation mesh (`markVegetation`), whose alpha test the
+	// prepass takes over
 	const eligible = ( object: THREE.Object3D ): object is THREE.Mesh => {
 
 		const mesh = object as THREE.Mesh;
 		// (a mesh off the view's layer, a caster of the sun's map alone, draws no depth there)
 		if ( ! mesh.isMesh || mesh.userData.prepassCopy || Array.isArray( mesh.material ) || ! mesh.layers.isEnabled( 0 ) ) return false;
 		const material = mesh.material as THREE.Material;
-		return ( TEMPORAL || ALPHA_TO_COVERAGE ) && material.userData.vegetation === true;
+		return material.userData.vegetation === true;
 
 	};
 	const pair = ( mesh: THREE.Mesh ) => {
@@ -242,18 +226,14 @@ export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Objec
 				this.alphaTestNode = testNode;
 
 			};
-			// Under the temporal modes coverage stays off either way, and three's cache key leaves
-			// out userData: the shader with the alpha test and the one without need keys of their own.
-			if ( TEMPORAL ) {
+			// Three's cache key leaves out userData: the shader with the alpha test and the one
+			// without need keys of their own.
+			const key = material.customProgramCacheKey;
+			material.customProgramCacheKey = function ( this: THREE.MeshStandardNodeMaterial ) {
 
-				const key = material.customProgramCacheKey;
-				material.customProgramCacheKey = function ( this: THREE.MeshStandardNodeMaterial ) {
+				return key.call( this ) + ( this.userData.prepassOpaque ? '|prepassOpaque' : '' );
 
-					return key.call( this ) + ( this.userData.prepassOpaque ? '|prepassOpaque' : '' );
-
-				};
-
-			}
+			};
 
 		}
 		pairs.push( { mesh, material, depth } );
@@ -317,7 +297,6 @@ export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Objec
 			if ( m.depthWrite === ! on && m.userData.prepassOpaque === opaque && m.userData.prepassOn === on ) continue;
 			m.depthWrite = ! on;
 			m.depthFunc = on ? THREE.EqualDepth : THREE.LessEqualDepth;
-			m.alphaToCoverage = ! opaque && ! TEMPORAL;
 			m.userData.prepassOpaque = opaque;
 			m.userData.prepassOn = on;
 			m.needsUpdate = true;

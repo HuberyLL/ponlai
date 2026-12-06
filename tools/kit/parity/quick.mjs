@@ -1,7 +1,7 @@
 // Tries setting variants on a few views in one page each, measured against a commit's stored references.
 //
 // This is capture-set.mjs's quick mode (`--quick`), a module run only through it, for tuning: it
-// answers how a runtime setting moves a few crops against MSAA and the ground truth, in seconds per
+// answers how a runtime setting moves a few crops against the ground truth, in seconds per
 // variant instead of a fresh load each. It is not a gate: the gates still run full sets
 // (tools/kit/parity/capture-set.mjs --check, tools/kit/parity/baseline.mjs).
 //
@@ -31,22 +31,22 @@
 //
 // Ready (the same sequence as capture.mjs, see tools/kit/capture-browser.mjs): the floor's frames and
 // the loading screen gone (waitForScene), then on a temporal page (taa, fsr3, gt) the rest started
-// over and converged under the new epoch, then waitForStable: an MSAA page by stability (the image
-// stopped changing), a temporal one on its held rest; the loop is left stopped. A variant's image
-// therefore equals a fresh load with the setting in its URL within the rules sets are judged by:
-// MSAA byte-identical (`diff-set.py --aa-floor`), taa within `--temporal` (at most 3 levels on a
-// few pixels, as its own A/A). Keep this sequence in step with capture.mjs.
+// over and converged under the new epoch, then waitForStable: a page without history (aa=off) by
+// stability (the image stopped changing), a temporal one on its held rest; the loop is left stopped.
+// A variant's image therefore equals a fresh load with the setting in its URL within the rules sets
+// are judged by: off byte-identical (`diff-set.py --aa-floor`), taa within `--temporal` (at most 3
+// levels on a few pixels, as its own A/A). Keep this sequence in step with capture.mjs.
 //
 // Screenshots: each crop through the screenshot's `clip` (only its pixels are encoded), a box of
 // 192 CSS px (384 device px at 2x) about the anchor's projected world point, rounded to whole CSS
-// px, as capture-clip.mjs cuts them; the anchors are the store's MSAA rest entry's (its clip.json)
-// when there is one, so the boxes match the references', else the page's own. `--full` also
+// px, as capture-clip.mjs cuts them; the anchors are the store's ground-truth rest entry's (its
+// clip.json) when there is one, so the boxes match the reference's, else the page's own. `--full` also
 // captures the whole frame. No repeat.
 //
 // References (--store <root>/<sha>, a commit's directory of the store, tools/kit/reference.mjs):
-// the MSAA rest entries `baseline/<tier>/rest/<view>` and the ground truth's `gt/<tier>/rest/<view>`,
-// as baseline.mjs keeps them. Before the screenshots this runs `baseline.mjs --capture-only --only
-// rest --gt` for the views: entries that are stored are reused (or waited for while another process
+// the ground truth's rest entries `gt/<tier>/rest/<view>`, as baseline.mjs keeps them. Before the
+// screenshots this runs `baseline.mjs --capture-only --only rest` (no label: the ground truth only)
+// for the views: entries that are stored are reused (or waited for while another process
 // captures them); missing ones are captured from --ref-url (a preview of that commit) or, without
 // it, reported, and those views are captured without metrics. Without --store there are no metrics.
 // Ad-hoc views have no stored rest entries, so they are captured without metrics.
@@ -54,20 +54,19 @@
 // Output: <outDir> is emptied first. Under <outDir>/<variant>/ (`base` first):
 //   <view>/<crop>/0.png, <view>/clip.json   a capture-clip folder of the one-frame clip `rest`
 //   <view>.png, <view>.json                 with --full: a capture set's files (diff-set.py reads them)
-//   <view>/metrics/                         clip-metrics.py's output against the references
+//   <view>/metrics/                         clip-metrics.py's output against the ground truth
 // and <outDir>/quick.json (timings, readiness, references, metrics) and quick.md (the table, also
 // on stdout). Per variant, view and crop the table gives the mean NVIDIA FLIP against the GT (MAE
-// in levels without flip-evaluator), its change from the base, MSAA's, the sharpness S and the
-// brightness B against the GT, and dMSAA (mean luma difference to MSAA's crop, levels: about 0 for
-// the base of an MSAA run).
+// in levels without flip-evaluator), its change from the base, and the sharpness S and the
+// brightness B against the GT.
 //
 // GPU lock and browser: views run one after another, each in a headless page holding one shared
 // slot of the GPU lock (docs/reference/gpu-lock.md); the metrics then run in up to 4 clip-metrics.py
 // processes at once.
 //
 // Cost: a variant costs its readiness and its crops, a few seconds, against several times that for
-// a fresh load: 3 views with a base and 2 variants take about 0.4 of the fresh loads' time under
-// MSAA and about 0.6 under taa, references reused and metrics included.
+// a fresh load: 3 views with a base and 2 variants take about 0.6 of the fresh loads' time under
+// taa, references reused and metrics included.
 //
 // Exit codes (main's return, which capture-set exits with): 0 every view captured; 1 a view failed. An
 // unknown option, a missing view, a bad --size or variant labels that repeat throw, which
@@ -130,12 +129,12 @@ function run( cmd, args, log ) {
 
 }
 
-/** The store's rest references for the views: { view: { msaa, gt } | { missing } }. */
+/** The store's rest references for the views: { view: { gt } | { missing } }. */
 async function references( o, views, quality, outDir ) {
 
-	const { sha, shaDir } = resolveRefDir( path.join( o.store, 'baseline' ) );
+	const { sha, shaDir } = resolveRefDir( path.join( o.store, 'gt' ) );
 	const args = [ path.join( HERE, 'baseline.mjs' ), '--sha', sha, '--root', path.dirname( shaDir ), '--tiers', quality, '--only', 'rest',
-		'--views', views.join( ',' ), '--capture-only', '--gt', '--task', o.task ?? 'quick',
+		'--views', views.join( ',' ), '--capture-only', '--task', o.task ?? 'quick',
 		...( o[ 'ref-url' ] ? [ '--url', o[ 'ref-url' ] ] : [] ), ...( o.size ? [ '--size', o.size ] : [] ), ...( o.q ? [ '--q', o.q ] : [] ) ];
 	const t0 = Date.now();
 	const r = await run( process.execPath, args, path.join( outDir, 'references.log' ) );
@@ -143,8 +142,8 @@ async function references( o, views, quality, outDir ) {
 	for ( const v of views ) {
 
 		const ok = ( side ) => new RegExp( `^ok\\s+${ side } ${ quality }/rest/${ v } ` , 'm' ).test( r.out );
-		const msaa = path.join( shaDir, 'baseline', quality, 'rest', v ), gt = path.join( shaDir, 'gt', quality, 'rest', v );
-		if ( ok( 'baseline' ) && ok( 'gt' ) ) out[ v ] = { msaa, gt };
+		const gt = path.join( shaDir, 'gt', quality, 'rest', v );
+		if ( ok( 'gt' ) ) out[ v ] = { gt };
 		else {
 
 			const why = r.out.split( '\n' ).filter( ( l ) => l.includes( `${ quality }/rest/${ v }` ) ).map( ( l ) => l.trim() ).join( '; ' );
@@ -217,7 +216,7 @@ export async function main( argv ) {
 
 		const crops = o.crops ? o.crops.split( ',' ).filter( Boolean ) : VIEWS[ view ].crops ?? [];
 		const url = `${ base }?${ viewQuery( view, common ) }`;
-		const anchorsFile = refs?.views[ view ]?.msaa ? path.join( refs.views[ view ].msaa, 'clip.json' ) : null;
+		const anchorsFile = refs?.views[ view ]?.gt ? path.join( refs.views[ view ].gt, 'clip.json' ) : null;
 		const viewRecord = record.views[ view ] = { url, variants: {} };
 		const t0 = Date.now();
 		await acquireGpuLock( `quick ${ view }`, { shared: true } );
@@ -330,7 +329,7 @@ export async function main( argv ) {
 
 		const r = refs?.views[ view ];
 		const test = path.join( outDir, variant.label, view );
-		if ( r?.msaa && existsSync( path.join( test, 'clip.json' ) ) ) jobs.push( { view, label: variant.label, test, ...r } );
+		if ( r?.gt && existsSync( path.join( test, 'clip.json' ) ) ) jobs.push( { view, label: variant.label, test, ...r } );
 
 	}
 	const results = {};
@@ -341,7 +340,7 @@ export async function main( argv ) {
 
 			const j = queue.shift();
 			// one worker each: the frames are few, the processes run side by side
-			const r = await run( 'uv', [ ...python, '--test', j.test, '--msaa', j.msaa, '--gt', j.gt, '--out', path.join( j.test, 'metrics' ), '--workers', '1' ], path.join( j.test, 'metrics.log' ) );
+			const r = await run( 'uv', [ ...python, '--test', j.test, '--gt', j.gt, '--out', path.join( j.test, 'metrics' ), '--workers', '1' ], path.join( j.test, 'metrics.log' ) );
 			const file = path.join( j.test, 'metrics', 'metrics.json' );
 			( results[ j.view ] ??= {} )[ j.label ] = existsSync( file ) && r.code === 0 ? JSON.parse( readFileSync( file, 'utf8' ) ) : { error: r.out.trim().split( '\n' ).pop() };
 
@@ -362,21 +361,21 @@ export async function main( argv ) {
 		for ( const view of views ) {
 
 			const m = results[ view ]?.[ variant.label ], b = results[ view ]?.base;
-			if ( ! m ) { rows.push( `| ${ view } | ${ refs?.views[ view ]?.missing ? 'no reference' : record.views[ view ].error ? 'failed' : 'no metrics' } | | | | | | |` ); continue; }
-			if ( m.error ) { rows.push( `| ${ view } | metrics failed: ${ m.error } | | | | | | |` ); continue; }
+			if ( ! m ) { rows.push( `| ${ view } | ${ refs?.views[ view ]?.missing ? 'no reference' : record.views[ view ].error ? 'failed' : 'no metrics' } | | | |` ); continue; }
+			if ( m.error ) { rows.push( `| ${ view } | metrics failed: ${ m.error } | | | |` ); continue; }
 			metricName ??= m.metric;
 			for ( const [ crop, e ] of Object.entries( m.crops ) ) {
 
-				if ( e.missing ) { rows.push( `| ${ view }/${ crop } | ${ e.missing } | | | | | | |` ); continue; }
+				if ( e.missing ) { rows.push( `| ${ view }/${ crop } | ${ e.missing } | | | |` ); continue; }
 				const key = m.metric, t = e.test[ key ], base0 = b?.crops?.[ crop ]?.test?.[ key ];
-				rows.push( `| ${ view }/${ crop } | ${ fmt( t ) } | ${ variant.label === 'base' ? '' : fmt( typeof base0 === 'number' ? t - base0 : null ) } | ${ fmt( e.msaa[ key ] ) } | ${ fmt( e.test.S, 3 ) } | ${ fmt( e.test.B, 3 ) } | ${ fmt( e.test.dMSAA, 3 ) } |` );
+				rows.push( `| ${ view }/${ crop } | ${ fmt( t ) } | ${ variant.label === 'base' ? '' : fmt( typeof base0 === 'number' ? t - base0 : null ) } | ${ fmt( e.test.S, 3 ) } | ${ fmt( e.test.B, 3 ) } |` );
 
 			}
 
 		}
 		const wall = views.map( ( v ) => record.views[ v ].variants[ variant.label ] ).filter( Boolean );
 		lines.push( '', `## ${ variant.label }${ wall.length ? ` (ready ${ ( wall.reduce( ( a, w ) => a + w.readyMs, 0 ) / 1000 ).toFixed( 1 ) } s, screenshots ${ ( wall.reduce( ( a, w ) => a + w.shotMs, 0 ) / 1000 ).toFixed( 1 ) } s)` : '' }`, '',
-			`| view/crop | ${ metricName ?? 'FLIP' } vs GT | change from base | MSAA's | S | B | dMSAA |`, '|---|---|---|---|---|---|---|', ...rows );
+			`| view/crop | ${ metricName ?? 'FLIP' } vs GT | change from base | S | B |`, '|---|---|---|---|---|', ...rows );
 
 	}
 	record.wall.lockSeconds = views.reduce( ( a, v ) => a + ( record.views[ v ].lockMs ?? 0 ), 0 ) / 1000;

@@ -24,7 +24,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   a frame drawn meanwhile lacks it);
 // - the signature holds the redraw counts of the stepped and refracted sun maps, so a redraw
 //   (after a bake, an invalidation) starts the run over too.
-// Under MSAA (and aa=off) the page is settled once that run reaches the tier's `restSettle` frames
+// Under aa=off the page is settled once that run reaches the tier's `restSettle` frames
 // (8 on every tier): what settles on its own after the key stops changing (the clouds' view on its
 // second still frame, a bake's products landing) has then settled, as the temporal rest assumes
 // for its own settle frames. Under the temporal modes (fsr3's rest included: Pipeline passes the
@@ -106,7 +106,7 @@ export function watchPipelines( device: unknown ): void {
 
 export class Settled {
 
-	/** The run MSAA and aa=off need (the tier's `restSettle`). */
+	/** The run aa=off needs (the tier's `restSettle`). */
 	settle = 8;
 	/** The quiet run: consecutive frames with the same key while stable and quiet. */
 	readonly rest = new TemporalRest();

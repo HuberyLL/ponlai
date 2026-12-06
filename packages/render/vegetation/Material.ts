@@ -5,7 +5,7 @@ import { showSway } from '../debug/WindView.ts';
 import { followWindMotionFlag } from './WindMotion.ts';
 import { VegetationLighting, useLighting } from './VegetationLighting.ts';
 import { previousSway, useRestPoseShadows } from './VegetationShadow.ts';
-import { ALPHA_TO_COVERAGE, coverageDither, markVegetation, useLeafCoverage } from './Coverage.ts';
+import { coverageDither, markVegetation, useLeafCoverage } from './Coverage.ts';
 import { LEAF_ALPHA_TEST, leafAlphaTexture } from './LeafTexture.ts';
 import type { Shared } from '../shared.ts';
 import type { AmbientReceiver } from '../lighting/AmbientSample.ts';
@@ -19,7 +19,7 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 // shaders, the pipelines and the image) are the ones the kinds built before:
 //   the surface (a leaf's map, alpha map and cut-out, or a plain double-sided surface)
 //   -> the vegetation tag (`markVegetation`: leaves and blades, the depth prepass and the shadow
-//      filter read it) -> the leaf's coverage band under the temporal modes (`useLeafCoverage`)
+//      filter read it) -> the leaf's coverage band (`useLeafCoverage`)
 //   -> wetness (a tint and a roughness toward the wet surface's)
 //   -> the wind (`useVegetationMotion`: the displacement, the swayed shadow received at rest, the
 //      previous sway for motion vectors, a kind's own vertex work before its position, the
@@ -30,10 +30,10 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 //   -> a leaf's specular (`LEAF_F0`, `useSpecular`).
 // Families: 'leaf' (alpha-tested leaves: the bamboo's sprays, BambooMaterials.ts, on a map and
 // alpha map of their own; the folded leaf, vegetation/LeafTexture.ts, by default), 'blade' (the meadow's blades: tagged as vegetation, no leaf map, drawn
-// whole or not at all: alpha to coverage at 4x, else `coverageDither`'s threshold) and 'sod' (not
+// whole or not at all by `coverageDither`'s threshold) and 'sod' (not
 // tagged, so it takes the ordinary shadow filter and stays out of the depth prepass: kept for the
 // kinds to come; no kind uses it today, the grass over the cliff's edge being the meadow's own). A leaf's `alphaTest: 'alphaOnly'` keeps no numeric cut-out (as a material cloned with
-// three's NodeMaterial.copy has, which skips Material's alphaTest setter): the shadow passes and 4x
+// three's NodeMaterial.copy has, which skips Material's alphaTest setter): the shadow passes
 // cut it by its alpha alone.
 // The meadow (Grass.ts) instances itself from the cull's storage buffers and widens its blades on
 // screen (`pixelWideBlade`) inside its own displacement; the factory only takes its hooks: its own
@@ -204,15 +204,15 @@ export function vegetationMaterial( shared: Shared, options: VegetationOptions )
 
 		const alphaTest = leaf.alphaTest === 'alphaOnly' ? 0 : leaf.alphaTest ?? LEAF_ALPHA_TEST;
 		mat = new THREE.MeshStandardNodeMaterial( {
-			map: leaf.map, alphaTest, alphaToCoverage: ALPHA_TO_COVERAGE, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0, vertexColors: true,
+			map: leaf.map, alphaTest, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0, vertexColors: true,
 		} );
 		mat.alphaMap = leaf.alphaMap ?? leafAlphaTexture( ( leaf.map.image as { width: number } ).width );
 
 	} else {
 
 		const blade = options.family === 'blade';
-		mat = new THREE.MeshStandardNodeMaterial( { vertexColors: options.vertexColors ?? false, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0, alphaToCoverage: blade && ALPHA_TO_COVERAGE } );
-		if ( blade && ! ALPHA_TO_COVERAGE ) mat.alphaTestNode = coverageDither();
+		mat = new THREE.MeshStandardNodeMaterial( { vertexColors: options.vertexColors ?? false, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0 } );
+		if ( blade ) mat.alphaTestNode = coverageDither();
 
 	}
 	if ( options.family === 'leaf' || options.family === 'blade' ) markVegetation( mat );

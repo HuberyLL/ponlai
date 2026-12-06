@@ -110,9 +110,10 @@ simulation) when the effect meets three conditions:
 
 Its per-frame update reads the scene clock's step, never the wall clock, so a stepped clip is
 reproducible (rule 17 names the three cadences that follow the wall clock's step). The test mode is
-a paused page under MSAA, with every history-dependent effect frozen or off, captured once the
-page's `settled` signal is true ([Test mode](test-mode.md)). In the test mode, a paused frame is
-bit-identical between runs and equals a fresh load's frame, and refactors are checked byte for byte.
+a paused page without anti-aliasing (`aa=off`), with every history-dependent effect frozen or
+off, captured once the page's `settled` signal is true ([Test mode](test-mode.md)). In the test
+mode, a paused frame is bit-identical between runs and equals a fresh load's frame, and refactors
+are checked byte for byte.
 Under the temporal anti-aliasing modes, a
 paused page shows its rest image, compared within the tolerance. A new history-dependent
 effect follows the

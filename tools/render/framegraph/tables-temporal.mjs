@@ -1,6 +1,6 @@
 // The frame graph under the temporal modes (aa=taa, fsr3, gt; Pipeline.declareTemporalScene): the
 // scene half Pipeline declares, mirrored in its order of
-// declaration and followed by msaa's post passes (the temporal resolve's own passes, FSR 3's and the
+// declaration and followed by aa=off's post passes (the temporal resolve's own passes, FSR 3's and the
 // ground truth's, are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
 // span, the frame-end copy), its attachment ops with the overlay on and off, and the runtime around
 // it on a CPU mock of three's renderer (the jitter hooks around the passes that run, the opaque copy
@@ -16,7 +16,7 @@ const CANVAS = { of: 'canvas' };
 
 /** The graph Pipeline declares under the temporal modes (its constructor, declareTemporalScene and
  * the post passes of declarePasses, VolumetricHaze, LightShafts and
- * PhysicalBloom; the canvas passes msaa's), for the post options of a variant as tables-passes.mjs's
+ * PhysicalBloom; the canvas passes aa=off's), for the post options of a variant as tables-passes.mjs's
  * declarePipeline takes them. `debugView`: a resource name the
  * debug view keeps (its pass is left out). */
 export function declarePipelineTemporal( options = {} ) {
@@ -102,7 +102,7 @@ export function declarePipelineTemporal( options = {} ) {
 
 	} );
 	g.copyToPersistent( h.surfaceDepth, h.surfaceDepthPrev );
-	// the post passes, as under msaa (VolumetricHaze.passes, then declarePasses', LightShafts.passes
+	// the post passes, as under aa=off (VolumetricHaze.passes, then declarePasses', LightShafts.passes
 	// first)
 	const hazeReads = declareHazePasses( g, h );
 	const FOG = 'composite (air, fog, veil)';
@@ -220,7 +220,7 @@ export const checks = [
 		const scene = s.passes.slice( 0, TEMPORAL_SCENE.length ).map( ( p ) => ( { name: p.name, kind: p.kind, label: p.label, when: p.when, jittered: p.jittered, writes: p.writes, depth: p.depth, target: p.target } ) );
 		assert.deepEqual( scene, TEMPORAL_SCENE );
 		for ( const p of s.passes ) if ( READS[ p.name ] ) assert.deepEqual( p.reads, READS[ p.name ], p.name );
-		// the post passes are msaa's, none jittered
+		// the post passes are aa=off's, none jittered
 		assert.ok( s.passes.slice( TEMPORAL_SCENE.length ).every( ( p ) => ! p.jittered ) );
 		assert.deepEqual( s.jitterSpan, [ 'meadowDepth', 'overlay' ] );
 		assert.deepEqual( s.copies, [ 'surfaceDepth->surfaceDepthPrev' ] );
@@ -264,7 +264,7 @@ export const checks = [
 		assert.equal( dry.rewrites, 2 );
 		// the surface depth is stored for its frame-end copy whatever reads it
 		for ( let m = 0; m <= c.fullMask; m ++ ) assert.equal( opsOf( c.ops( 'derived', m ), 'surfaceResolve' ).colors[ 0 ].store, 'store' );
-		// no resolve anywhere (one sample), and the legacy table (msaa's discard in the rain) rewrites nothing
+		// no resolve anywhere (one sample), and the legacy table (the multisampled case's discard in the rain) rewrites nothing
 		for ( let m = 0; m <= c.fullMask; m ++ ) {
 
 			for ( const p of c.ops( 'derived', m ).passes ) for ( const x of p.colors ) assert.equal( x.resolve, null, `${ p.pass } ${ x.resource }` );

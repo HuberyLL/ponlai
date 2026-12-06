@@ -259,7 +259,7 @@ export class SunShadow {
 			const own = material?.userData.sunVisibility as F | undefined;
 			if ( own ) return own;
 			const shadowCoord = this.offsetCoordinate( unbiased, material?.userData.vegetation === true );
-			// Vegetation is told by its tag, not by alphaToCoverage, which is off without multisampling.
+			// Vegetation is told by its tag (vegetation/Coverage.ts `markVegetation`).
 			const visibility = this.surfaceVisibility( shadowCoord, material?.userData.sunSpread as F | undefined );
 			// A receiver's own shadow on top of the map's (the meadow's blades: their screen-space
 			// shadows, post/MeadowShadows.ts; they and the ground under and beside them: the meadow's

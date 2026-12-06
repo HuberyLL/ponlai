@@ -28,7 +28,7 @@ type V3 = THREE.Node<'vec3'>;
 // material itself does: the vegetation prepass's depth copies share this position node but write
 // no motion (VegetationPrepass.ts), the shadow passes write no velocity, and a draw without a
 // velocity target needs no previous data, so none of them evaluates the sway twice. Without the
-// temporal modes nothing is built for it (MSAA's shaders are unchanged).
+// temporal modes nothing is built for it (aa=off's shaders are unchanged).
 // `flags.mv.wind = false` (WindMotion.ts sets `userData.windMotion = false`) builds the material
 // with the current pose as the previous one: no wind motion and no second sway, the A/B of its
 // cost and the MV-UNIT check's "source off".

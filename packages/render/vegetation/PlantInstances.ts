@@ -37,9 +37,8 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   whose material is opaque splits its draws into a whole one outside the band and a fading one
 //   inside it (`levelDraws` with `split`), so most of its draws keep an opaque program; leaves fade
 //   in their own cut-out. The stipple goes through the material's alpha test (`useStipple`): a
-//   dropped pixel's threshold lies above any alpha, a kept pixel keeps its own test, so at 4x a
-//   kept leaf pixel keeps its edge's alpha to coverage and under the temporal modes its coverage
-//   band. The depth prepass copies the alpha test (VegetationPrepass.ts), so the leaves' shaded
+//   dropped pixel's threshold lies above any alpha, a kept pixel keeps its own test, so a
+//   kept leaf pixel keeps its edge's coverage band. The depth prepass copies the alpha test (VegetationPrepass.ts), so the leaves' shaded
 //   draw stays an equal-depth draw.
 // - Cameras: the view's perspective cameras draw through the cull, each through a view of its own
 //   (CULL_VIEWS: the scene camera's 0, the sea's mirror camera's 1, `userData.cullView`), with its
@@ -391,9 +390,9 @@ export class PlantInstances {
 		// branch that would build the threshold again in each (docs/reference/three-behaviour.md, select())
 		const above = step( 0, d );
 		const keep = mix( float( 1 ).sub( above ), above, fade.y.mul( 0.5 ).add( 0.5 ) );
-		// A dropped pixel's threshold lies above any alpha: three discards it, or at 4x gives it no
-		// coverage, while a kept pixel keeps its own test (its edge's coverage, the temporal modes'
-		// band). Added, not selected: the temporal band's threshold takes a derivative (Coverage.ts).
+		// A dropped pixel's threshold lies above any alpha: three discards it, while a kept pixel
+		// keeps its own test (its edge's coverage band). Added, not selected: the band's threshold
+		// takes a derivative (Coverage.ts).
 		const base = material.alphaTestNode ? material.alphaTestNode as F : float( material.alphaTest > 0 ? material.alphaTest : 0.5 );
 		material.alphaTestNode = base.add( float( 1 ).sub( keep ).mul( 2 ) );
 

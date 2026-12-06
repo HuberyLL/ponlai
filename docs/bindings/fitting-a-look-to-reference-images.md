@@ -11,9 +11,9 @@ for every change): keep them and the run's notes in the task's artifacts folder.
 
 ## Views
 
-- A reproducible frame comes from the test mode: a paused page under MSAA, captured once `settled`
-  holds (`docs/reference/test-mode.md`). `t=<hour>` and `weather=<name>` set the sun and the sky.
-  The sun's elevation at each hour is given by `packages/render/sky/DayCycle.ts`.
+- A reproducible frame comes from the test mode: a paused page without anti-aliasing, captured
+  once `settled` holds (`docs/reference/test-mode.md`). `t=<hour>` and `weather=<name>` set the
+  sun and the sky. The sun's elevation at each hour is given by `packages/render/sky/DayCycle.ts`.
 - The island's views are in `tools/island/parity/views.mjs` (names, queries, and the scripts that
   place the camera). `tools/kit/parity/capture-set.mjs` captures them together on one warm page
   (their headers). Put a view of your own in a views file of the same form.

@@ -56,7 +56,7 @@ type V3 = THREE.Node<'vec3'>;
 //   settled frame had come back yet, and the reading that came back next changed P under a page
 //   already reported settled: two runs of one view caught different P (the metering a sample apart,
 //   the EV in its last digits), or the frame of the change. A frame of the settled view is the
-//   frame the page draws from then on, so under MSAA (and aa=off) every later reading asks for the
+//   frame the page draws from then on, so under aa=off every later reading asks for the
 //   P that ended `pending`, and P does not change under a settled page.
 // - Under the temporal modes the meter reads the jittered image before the resolve, so the EV of a
 //   running rest's frames (its settle frames at the running sequence's jitter, then its sequence's
@@ -261,7 +261,7 @@ class PreExposure {
 	/** What a reading of this frame's exposure needs to be taken into account: its P, generation,
 	 * view and the quiet frames of the view so far, this one included, and whether the frame is one
 	 * of a running temporal rest drawn before its held jitter (`rest`: the resolver's, null under
-	 * MSAA and aa=off). */
+	 * aa=off). */
 	ticket( rest: TemporalRest | null ): PreExposureTicket {
 
 		const jittered = rest !== null && rest.sequence > 0 && rest.frames > 0 && ! rest.converged;

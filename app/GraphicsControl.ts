@@ -92,7 +92,9 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 			// (another preset changes reload settings no option names: it goes back as a whole)
 			const whole = record.base !== loaded.base;
 			const kept = GRAPHICS_OPTIONS.filter( ( o ) => o.group === 'display' || ( ! whole && o.applies === 'live' ) ).map( ( o ) => [ o.id, record.options[ o.id ] ] );
-			change( withChoice( { ...loaded, options: { ...loaded.options, ...Object.fromEntries( kept ) } }, 'aa', loaded.options.aa ) );
+			// (a choice made again names the preset the merged options amount to)
+			const options = { ...loaded.options, ...Object.fromEntries( kept ) }, id = GRAPHICS_OPTIONS[ 0 ].id;
+			change( withChoice( { ...loaded, options }, id, options[ id ] ) );
 
 		},
 		detect( into ) {

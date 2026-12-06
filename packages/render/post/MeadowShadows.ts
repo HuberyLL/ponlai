@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, abs, clamp, float, floor, int, ivec2, max, min, mix, positionView, screenCoordinate, select, smoothstep, texture, textureLoad, uniform, vec2, vec4 } from 'three/tsl';
-import { SCENE_SAMPLES, TEMPORAL } from './Antialiasing.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import { tuneUniform } from '../debug/Tune.ts';
@@ -29,16 +28,16 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // a march of its own from its own point (`meadowGroundShadow`, TerrainMaterial.ts), as it is not in
 // the vegetation's depth: a close look at a sunlit sward shows the blades' shadows on the soil
 // between them, which the crowns' cast (MeadowCanopy.ts), a field of a quarter-metre texels, cannot.
-// The ground's march is the same response as the blades', run apart only because under MSAA in a
-// forward pass the ground is not the depth's nearest sample; beyond some 20 m it fades into the
+// The ground's march is the same response as the blades', run apart only because the ground is not
+// in the vegetation's depth; beyond some 20 m it fades into the
 // pixel's shadow (GROUND_FADE), which changes only where the screen-space shadow comes from: the
 // meadow layer's shadowing (Grass.ts `meadowLayerLight`) and the ground's occlusion stay as they are at
 // every distance. No Beer-Lambert accumulation along the march, on the ground or the blades.
 //
 // The frame (Pipeline.ts): the vegetation's depth copies draw first, in a scene and a pass of their
-// own (VegetationPrepass.ts `prepassScene`), into the scene's multisampled depth; that depth's
-// nearest sample per pixel is resolved (`meadowDepthMaterial`), marched (`meadowShadowMaterial`),
-// and the opaque pass then loads the depth, its shaded vegetation drawing to the copies' samples
+// own (VegetationPrepass.ts `prepassScene`), into the scene's depth; that depth is resolved to view
+// z (`meadowDepthMaterial`), marched (`meadowShadowMaterial`),
+// and the opaque pass then loads the depth, its shaded vegetation drawing to the copies' pixels
 // as before, and the blades take the shadow into their sun visibility (Grass.ts, `meadowShadowAt`)
 // while the ground marches over the resolved depth itself (`meadowDepthMap`; over the whole scene
 // the shadow texture's own second and third channels, half-float copies of that view z and its surface's
@@ -47,9 +46,8 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // resolve, at half resolution into a target of their own, which the ambient occlusion reads too (GTAO.ts); without `SS_SHADOW` the resolve
 // leaves them out and the shadow sees the vegetation's depth alone.
 // It is a function of the frame's depth alone: no noise, so a paused frame is bit-identical.
-// At 4x and under the temporal modes, whose prepass tests the copies' alpha at one sample
-// (vegetation/Coverage.ts) and whose passes read the jittered projection; off with
-// `flags=meadowShadows:false` at load. (The plain single-sampled mode, aa=off, has neither.)
+// In every anti-aliasing mode (under the temporal modes its passes read the jittered projection);
+// off with `flags=meadowShadows:false` at load.
 //
 // Over the whole scene (`SS_SHADOW`): the resolve takes the nearer of the vegetation's depth and
 // the opaque scene's (post/OpaquePrepass.ts, its half-resolution copies' distance along the view,
@@ -81,7 +79,7 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // `flags.ssShadow = false` keeps the opaque depth out of the resolve and the receivers read 1, so
 // tools/render/profile-frame.mjs --toggle "s.flags.ssShadow = on" times it.
 // The tier's `meadowShadows` (Quality.ts) builds them, its `contactShadows` over the whole scene, `flags=meadowShadows:false|true` over it.
-export const MEADOW_SHADOWS = ( SCENE_SAMPLES === 4 || TEMPORAL ) && ( debugFlags.meadowShadows === undefined ? qualityProfile( loadTier() ).meadowShadows : debugFlags.meadowShadows !== false );
+export const MEADOW_SHADOWS = debugFlags.meadowShadows === undefined ? qualityProfile( loadTier() ).meadowShadows : debugFlags.meadowShadows !== false;
 export const SS_SHADOW = MEADOW_SHADOWS && ( debugFlags.ssShadow === undefined ? qualityProfile( loadTier() ).contactShadows : debugFlags.ssShadow !== false );
 
 // The march: STEPS lookups over REACH (m) toward the light. Step j occludes by
@@ -236,21 +234,20 @@ export function meadowGroundShadow( p: V3 ): F {
 
 }
 
-/** The resolve: the nearest sample's view z of the multisampled depth `depth` (-1e5 where nothing
+/** The resolve: the view z of the depth `depth` (-1e5 where nothing
  * was drawn); over the whole scene the nearer of it and the opaque copies' distance along the view
  * `opaque` (0 where none drew), a texel of `halfSize` per 2 x 2 pixels, while
  * `screenShadowView.opaque` holds. */
 export function meadowDepthMaterial( depth: THREE.Texture, size: V2, projInv: M4, opaque?: { map: THREE.Texture; halfSize: V2 } ): THREE.NodeMaterial {
 
-	const ms = texture( depth );
+	const depthMap = texture( depth );
 	const copies = opaque ? texture( opaque.map ) : null;
 	const m = new THREE.NodeMaterial();
 	m.fragmentNode = Fn( () => {
 
 		const coord = screenCoordinate.xy;
-		const at = ( i: number ) => textureLoad( ms, ivec2( coord ), int( i ) ) as unknown as F;
-		// (single-sampled, the third argument would read a mip level: sample 0 alone)
-		const d = ( SCENE_SAMPLES === 4 ? min( min( at( 0 ), at( 1 ) ), min( at( 2 ), at( 3 ) ) ) : at( 0 ) ).toVar();
+		// (the third argument is the mip level)
+		const d = ( textureLoad( depthMap, ivec2( coord ), int( 0 ) ) as unknown as F ).toVar();
 		const z = float( - 1e5 ).toVar();
 		const thick = float( THICK ).toVar();
 		If( d.lessThan( 0.999999 ), () => {

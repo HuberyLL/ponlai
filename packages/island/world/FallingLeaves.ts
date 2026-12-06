@@ -57,8 +57,8 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 // TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
 // tolerance.
 //
-// Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: alpha to
-// coverage under MSAA, the vegetation tag, translucency, the screen-space AO and shade), from
+// Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: the dithered
+// coverage band, the vegetation tag, translucency, the screen-space AO and shade), from
 // one leaf of the bamboo's own atlas (BambooMaterials.ts `singleLeaf`) tinted per leaf in the
 // crowns' colours along their band, a YELLOW share of them in its yellow (a leaf that falls has
 // often turned, and the crowns' greens hardly show against the meadow). It casts no shadow and

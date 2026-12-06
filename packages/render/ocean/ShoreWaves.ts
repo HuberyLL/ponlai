@@ -216,7 +216,7 @@ export class ShoreWaves {
 	private readonly waterLevel: number;
 	private revision = - 1;
 	private renderer: THREE.WebGPURenderer;
-	// the surface field's targets: [ current, previous ] (one under MSAA)
+	// the surface field's targets: [ current, previous ] (one under aa=off)
 	private surfaces: THREE.RenderTarget[];
 	private quad: THREE.QuadMesh;
 	private lastTime: number | undefined;

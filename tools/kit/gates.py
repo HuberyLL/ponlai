@@ -6,17 +6,15 @@
 
 It answers which gates a label passes. <metrics.json> is a label's `<root>/<sha>/<label>/metrics.json`
 measured with --thresholds (tools/kit/parity/baseline.mjs): every crop of every entry carries
-tools/kit/clip-metrics.py's verdicts, "<metric>" against MSAA and "gt:<metric>" against the ground
-truth. clip-metrics judges each crop by the rule that the thresholds file gives it; a task's later
-decisions (judge this look against the ground truth instead of MSAA, leave that gate
-informational) are not in those verdicts. This tool applies them and says, per gate id of the
-thresholds file, how many verdicts pass and fail and which items fail. To compare labels' values
-side by side, use tools/kit/table.py.
+tools/kit/clip-metrics.py's verdicts against the ground truth, one per judged metric. clip-metrics
+judges each crop by the rule that the thresholds file gives it; a task's later decisions (leave
+that gate informational) are not in those verdicts. This tool applies them and says, per gate id of
+the thresholds file, how many verdicts pass and fail and which items fail. To compare labels'
+values side by side, use tools/kit/table.py.
 
-What it guarantees: every verdict comes from the metrics file, either as clip-metrics gave it or
-rejudged by a policy rule from the test's own value in the file; nothing is measured again. The
-tool holds no decision itself: every one is a rule of the policy file, so the decisions stay with
-the task that made them and can be read, diffed and copied.
+What it guarantees: every verdict comes from the metrics file as clip-metrics gave it; nothing is
+measured again. The tool holds no decision itself: every one is a rule of the policy file, so the
+decisions stay with the task that made them and can be read, diffed and copied.
 
 Usage:
     uv run tools/kit/gates.py <metrics.json> --thresholds <thresholds.json> [options]
@@ -30,43 +28,29 @@ Options:
     --title <text>        the report's title; default the label
 
 Gate ids: a verdict's gate is the id of the thresholds rule that judged it, found as clip-metrics
-finds it (tools/kit/threshold_rules.py gives the order; `gt` rules for "gt:" verdicts); "?" when
-none matches. Gates print in the thresholds' `gates` order.
+finds it in the file's `rules` (tools/kit/threshold_rules.py gives the order); "?" when none
+matches. Gates print in the thresholds' `gates` order.
 
 The policy (JSON):
 
     { "about": "...",
-      "informational": [ { "match": { ... }, "note": "why" }, ... ],
-      "judge": [ { "match": { ... }, "gate": "IQ-x", "band": [ lo, hi ] | "min": x | "max": x,
-                   "skipBelow": { "a/b": least }, "note": "why" }, ... ] }
+      "informational": [ { "match": { ... }, "note": "why" }, ... ] }
 
   match       any of "gate", "tier", "kind" (rest|clip), "entry" (the entry's name, `clip@view` for a
-              clip on another view), "clip" ("rest" for rest images), "view", "crop", "metric" (the
-              name without "gt:"), "against" (msaa|gt): each a glob (fnmatch) or a list of globs,
-              all given fields must match; a field left out matches anything.
+              clip on another view), "clip" ("rest" for rest images), "view", "crop", "metric": each
+              a glob (fnmatch) or a list of globs, all given fields must match; a field left out
+              matches anything.
   informational  every matching verdict is counted apart and never fails a gate (its note says
               why). A verdict matched by several rules takes the last rule's note.
-  judge       an MSAA verdict ("against" is msaa) that matches is judged again from the test's value
-              of that metric in the file (a ratio to the GT, or a difference from it: clip-metrics'
-              test values are already against the GT) by the absolute bounds given (no tolerance:
-              lo <= value <= hi), as a new item "GT:<metric>" under "gate" (default: the matched
-              verdict's gate). The first matching rule judges a crop's metric; later rules do not
-              judge it again, so put the specific rule (a clip's own gate) before the general one.
-              "skipBelow" { "a/b": least } leaves the crop unjudged where the test's a / b is below
-              least (a quotient of two test values: count / N_f is the GT's flower count); a
-              quotient that cannot be taken (a value missing or zero) does not skip. A missing
-              test value is not judged. The original verdict is not touched: mark it informational
-              with its own rule when the GT judgement replaces it.
 
 --normal: verdicts of special-weather entries (tools/island/parity/views.mjs's group `special`, and
 the clips whose view is in it, tools/island/parity/clips.mjs) are counted in their own column and
 fail no gate: normal weather is accepted first. Both lists are read from those modules through node.
 
 Output: stdout and --md, a table per gate (PASS, FAIL, informational, special weather) and per
-gate the failing items (test and MSAA values, their ratio, the rule) and the informational ones
-that fail; --json the counts per gate with the failing items ({ label, aa, verdict, gates: { id:
-{ PASS, FAIL, info, special, fails: [ { tier, entry, crop, metric, test, msaa } ] } }, aggregates,
-thresholds, policy }). baseline.mjs's aggregates (IQ-fidelity, IQ-alignment) are copied from the
+gate the failing items (the test's value, the rule) and the informational ones that fail; --json
+the counts per gate with the failing items ({ label, aa, verdict, gates: { id: { PASS, FAIL, info,
+special, fails: [ { tier, entry, crop, metric, test } ] } }, aggregates, thresholds, policy }). baseline.mjs's aggregates (IQ-fidelity, IQ-alignment) are copied from the
 metrics file and count as judged gates.
 
 GPU lock and browser: neither; it reads JSON files, and with --normal runs node to read the two
@@ -142,40 +126,12 @@ def matches( match, fields ):
 	return True
 
 
-def within( rule, value ):
-
-	if 'band' in rule:
-		lo, hi = rule[ 'band' ]
-		if ( lo is not None and value < lo ) or ( hi is not None and value > hi ):
-			return False
-	if 'min' in rule and rule[ 'min' ] is not None and value < rule[ 'min' ]:
-		return False
-	if 'max' in rule and rule[ 'max' ] is not None and value > rule[ 'max' ]:
-		return False
-	return True
-
-
-def bounds( rule ):
-
-	if 'band' in rule:
-		return rule[ 'band' ]
-	return [ rule.get( 'min' ), rule.get( 'max' ) ]
-
-
-def skipped( rule, test ):
-
-	for q, least in ( rule.get( 'skipBelow' ) or {} ).items():
-		a, b = q.split( '/', 1 )
-		x, y = get( test, a ), get( test, b )
-		if isinstance( x, ( int, float ) ) and isinstance( y, ( int, float ) ) and x and y and x / y < least:
-			return True
-	return False
-
-
 def collect( M, T, policy, special_views, special_clips ):
 
-	rules, gtrules = T[ 'metrics' ], T[ 'gt' ]
-	infos, judges = policy.get( 'informational', [] ), policy.get( 'judge', [] )
+	if 'rules' not in T:
+		raise ValueError( 'thresholds: no "rules" (tools/kit/clip-metrics.py gives the format)' )
+	rules = T[ 'rules' ]
+	infos = policy.get( 'informational', [] )
 	items = []
 	for key, e in M[ 'entries' ].items():
 		tier, kind, name = key.split( '/', 2 )
@@ -185,39 +141,17 @@ def collect( M, T, policy, special_views, special_clips ):
 		for crop, c in ( e.get( 'crops' ) or {} ).items():
 			if not isinstance( c, dict ) or c.get( 'missing' ):
 				continue
-			ver = c.get( 'verdict' ) or {}
-			test, msaa = c.get( 'test' ) or {}, c.get( 'msaa' ) or {}
-			msaa_gates = {}
-			for vk, v in ver.items():
-				gt = vk.startswith( 'gt:' )
-				metric = vk[ 3: ] if gt else vk
-				gid, rule = gate_of( gtrules if gt else rules, clip, view, crop, metric )
-				if not gt:
-					msaa_gates[ metric ] = gid
-				it = dict( tier=tier, entry=name, kind=kind, clip=clip, view=view, crop=crop, metric=vk, verdict=v, gate=gid or '?', rule=rule,
-					test=get( test, metric ), msaa=get( msaa, metric ), informational=False, note='', special=special )
-				fields = dict( gate=gid, tier=tier, kind=kind, entry=name, clip=clip, view=view, crop=crop, metric=metric, against='gt' if gt else 'msaa' )
+			test = c.get( 'test' ) or {}
+			for metric, v in ( c.get( 'verdict' ) or {} ).items():
+				gid, rule = gate_of( rules, clip, view, crop, metric )
+				it = dict( tier=tier, entry=name, kind=kind, clip=clip, view=view, crop=crop, metric=metric, verdict=v, gate=gid or '?', rule=rule,
+					test=get( test, metric ), informational=False, note='', special=special )
+				fields = dict( gate=gid, tier=tier, kind=kind, entry=name, clip=clip, view=view, crop=crop, metric=metric )
 				for r in infos:
 					if matches( r.get( 'match' ), fields ):
 						it[ 'informational' ] = True
 						it[ 'note' ] = r.get( 'note', 'informational (policy)' )
 				items.append( it )
-			# the policy's judgements against the GT, after the crop's own verdicts
-			judged = set()
-			for r in judges:
-				for metric, gid in msaa_gates.items():
-					if metric in judged:
-						continue
-					fields = dict( gate=gid, tier=tier, kind=kind, entry=name, clip=clip, view=view, crop=crop, metric=metric, against='msaa' )
-					if not matches( r.get( 'match' ), fields ):
-						continue
-					judged.add( metric )
-					val = get( test, metric )
-					if val is None or skipped( r, test ):
-						continue
-					items.append( dict( tier=tier, entry=name, kind=kind, clip=clip, view=view, crop=crop, metric='GT:' + metric,
-						verdict='PASS' if within( r, val ) else 'FAIL', gate=r.get( 'gate' ) or gid or '?', rule={ 'gtJudge': bounds( r ) },
-						test=val, msaa=None, informational=False, note=r.get( 'note', 'judged vs the GT (policy)' ), special=special ) )
 	return items
 
 
@@ -246,7 +180,7 @@ def main():
 		M = json.load( open( a.metrics ) )
 		T = json.load( open( a.thresholds ) )
 		policy = json.load( open( a.policy ) ) if a.policy else {}
-		unknown = set( policy ) - { 'about', 'informational', 'judge' }
+		unknown = set( policy ) - { 'about', 'informational' }
 		if unknown:
 			raise ValueError( f'policy: unknown key { ", ".join( sorted( unknown ) ) }' )
 		special_views = node_list( 'views', 'special' ) if a.normal else set()
@@ -293,17 +227,16 @@ def main():
 			continue
 		lines.append( f'### { gid }' )
 		for it in g[ 'fails' ]:
-			ratio = f" (ratio { it[ 'test' ] / it[ 'msaa' ]:.3f})" if isinstance( it[ 'test' ], ( int, float ) ) and isinstance( it[ 'msaa' ], ( int, float ) ) and it[ 'msaa' ] else ''
-			lines.append( f"- FAIL { it[ 'tier' ] } { it[ 'entry' ] } / { it[ 'crop' ] } / { it[ 'metric' ] }: test { fmt( it[ 'test' ] ) }, msaa { fmt( it[ 'msaa' ] ) }{ ratio } rule { json.dumps( it[ 'rule' ] )[ :120 ] }" )
+			lines.append( f"- FAIL { it[ 'tier' ] } { it[ 'entry' ] } / { it[ 'crop' ] } / { it[ 'metric' ] }: test { fmt( it[ 'test' ] ) } rule { json.dumps( it[ 'rule' ] )[ :120 ] }" )
 		for it in g[ 'infos' ]:
-			lines.append( f"- (info{ ' special' if it[ 'special' ] and not it[ 'informational' ] else '' }) { it[ 'verdict' ] } { it[ 'tier' ] } { it[ 'entry' ] } / { it[ 'crop' ] } / { it[ 'metric' ] }: test { fmt( it[ 'test' ] ) }, msaa { fmt( it[ 'msaa' ] ) } { it[ 'note' ] }" )
+			lines.append( f"- (info{ ' special' if it[ 'special' ] and not it[ 'informational' ] else '' }) { it[ 'verdict' ] } { it[ 'tier' ] } { it[ 'entry' ] } / { it[ 'crop' ] } / { it[ 'metric' ] }: test { fmt( it[ 'test' ] ) } { it[ 'note' ] }" )
 		lines.append( '' )
 	out = '\n'.join( lines )
 	print( out )
 	if a.md:
 		open( a.md, 'w' ).write( out + '\n' )
 	if a.json:
-		keep = ( 'tier', 'entry', 'crop', 'metric', 'test', 'msaa' )
+		keep = ( 'tier', 'entry', 'crop', 'metric', 'test' )
 		json.dump( dict( label=M.get( 'label' ), aa=M.get( 'aa' ), verdict='FAIL' if failed else 'PASS',
 			gates={ gid: { k: v for k, v in g.items() if k not in ( 'fails', 'infos' ) } | { 'fails': [ { k: it[ k ] for k in keep } for it in g[ 'fails' ] ] } for gid, g in gates.items() },
 			aggregates=M.get( 'aggregates' ), thresholds=os.path.abspath( a.thresholds ), policy=os.path.abspath( a.policy ) if a.policy else None ),

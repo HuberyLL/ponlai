@@ -7,8 +7,9 @@ it is `ARCHITECTURE.md`, rule 4 ([its full text](architecture-rules.md#rule-4-de
 
 ## What the test mode is
 
-- The query contains `paused`. It loads `aa=msaa` whatever anti-aliasing mode the quality tier uses
-  (every tier uses `taa`); an explicit `aa=` takes precedence.
+- The query contains `paused`. It loads `aa=off` (no anti-aliasing, so no history) whatever
+  anti-aliasing mode the quality tier uses (every tier uses `taa`); an explicit `aa=` takes
+  precedence.
 - The capture is taken once `__THREE_GAME_DIAGNOSTICS__.settled` is true (described below). This is
   what `tools/kit/capture.mjs` waits for before it captures.
 - Every capture, parity and verify tool loads its pages this way.
@@ -29,7 +30,7 @@ not settle on its own on a still scene reads the switch, and the switch freezes 
 | The haze's shadow (`packages/render/weather/VolumetricHaze.ts`) | On a still scene, it averages a fixed sequence of jitters, starting from nothing, and then holds the result; `settled` waits for it. |
 | The sea's mirror (`packages/render/ocean/SeaMirror.ts`) | Stateless: drawn whole each frame from the scene camera, with no history, so it needs no switch. |
 | The exposure's adaptation (`packages/render/post/Exposure.ts`) | While the scene clock does not step, it reaches its target exposure at once, so the pause freezes it. It keeps `settled` false until it has reached its target. |
-| The pre-exposure (`packages/render/post/PreExposure.ts`) | A whole-stop scale of the stored radiance, taken from the exposure read back from the GPU. A scene jump resets it, and on a still scene it reaches the same value whatever came before. It keeps `settled` false until the scale a frame used is the one that frame's own exposure asks for. That exposure is read from a frame drawn at least the tier's settle frames (`restSettle`) into a run of quiet frames of the same view. Under MSAA the scale does not change once the page is settled. Under the temporal modes, an exposure close to a half stop can still change it, and `settled` then turns false. |
+| The pre-exposure (`packages/render/post/PreExposure.ts`) | A whole-stop scale of the stored radiance, taken from the exposure read back from the GPU. A scene jump resets it, and on a still scene it reaches the same value whatever came before. It keeps `settled` false until the scale a frame used is the one that frame's own exposure asks for. That exposure is read from a frame drawn at least the tier's settle frames (`restSettle`) into a run of quiet frames of the same view. Under `aa=off` the scale does not change once the page is settled. Under the temporal modes, an exposure close to a half stop can still change it, and `settled` then turns false. |
 | The sea life (`packages/island/life/SeaLife.ts`, `FloorLife.ts`) | Each creature's pose, each plant's sway and the swimmers' shadows on the floor are functions of the scene clock and of a layout that the land determines, with no history: a paused page never moves them, a scene jump draws what a fresh load draws. They need no switch. |
 | The falling leaves (`packages/island/world/FallingLeaves.ts`) | Off under the switch: they are not created, so `settled` never waits for them. |
 
@@ -51,7 +52,7 @@ of for a fixed time or frame count (`packages/render/post/Settled.ts`).
 - Under `taa`, `gt` and `fsr3`, the temporal rest must also have converged on quiet frames
   only.
 - Any change of the key turns it false: a camera move, a resize, a seek, `establishScene`, or any
-  scene event, which increments the epoch under MSAA too.
+  scene event, which increments the epoch under `aa=off` too.
 
 `__THREE_GAME_DIAGNOSTICS__.settle` says why the page is not settled yet: `frames` of `need`,
 `stable`, `shown`, `pending` (names), `since` (the frame on which it turned true) and, under the

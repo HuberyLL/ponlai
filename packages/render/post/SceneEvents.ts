@@ -25,7 +25,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // the rest of what they mean is known. Generic sites only (the app's setters and handlers), never
 // the camera controls' internals: a teleport of the camera that no event covers (a direct
 // assignment from the console, a control's own jump) is caught by Motion.ts's camera-delta detector
-// (more than 8 m, 30 degrees or 2 % of field of view in one rendered frame). Under MSAA the epoch
+// (more than 8 m, 30 degrees or 2 % of field of view in one rendered frame). Under aa=off the epoch
 // bumps, which the page's settled signal (Settled.ts) reads in every mode, and the cuts reach
 // `onSceneCut`'s listeners, which hear them in every mode (the exposure's adaptation: Pipeline.ts);
 // the temporal histories listen through Motion.ts `onTaaCut`.

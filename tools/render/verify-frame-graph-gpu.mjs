@@ -43,7 +43,7 @@
 //      velocity) overwrites the velocity while its colour adds;
 //    - `renderer.copyTextureToTexture` between single-sampled render-target textures, RGBA16F and
 //      R32F, copies every texel exactly.
-// 3. The app (`?debug`), in its default mode, under msaa, and under taa without the meadow's screen
+// 3. The app (`?debug`), in its default mode, under off, and under taa without the meadow's screen
 //    shadows: the warm-up done (FrameGraph.warmStats), and no pipeline created in the 60 frames
 //    after its first 60.
 // 4. The app's own materials (the page under taa without meadow shadows): a vegetation mesh with its depth copy (the meadow's
@@ -110,10 +110,10 @@ try {
 	check( pageErrors.length === 0, `no page errors${ pageErrors.length ? `: ${ pageErrors.slice( 0, 3 ).join( '; ' ) }` : '' }` );
 	await page.close();
 
-	// ---- 3. the app, in its default mode (taa), under msaa, and under taa without the meadow's
+	// ---- 3. the app, in its default mode (taa), under off, and under taa without the meadow's
 	// screen shadows; 4. the real materials, on the last (there the depth copies draw in the scene's
 	// pass, with its MRT)
-	for ( const [ mode, query ] of [ [ 'default mode', '' ], [ 'msaa', '&aa=msaa' ], [ 'taa without meadow shadows', '&aa=taa&flags=meadowShadows:false' ] ] ) {
+	for ( const [ mode, query ] of [ [ 'default mode', '' ], [ 'off', '&aa=off' ], [ 'taa without meadow shadows', '&aa=taa&flags=meadowShadows:false' ] ] ) {
 
 		const app = await browser.newPage( { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 } );
 		const appErrors = [];

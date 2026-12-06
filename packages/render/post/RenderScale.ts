@@ -27,7 +27,7 @@ import type { RenderScaleRule } from '../Quality.ts';
 // - a tier with a fixed budget of rendered pixels (none today: every tier is dynamic, with its own
 //   baseline and floor, Quality.ts); `?dpr` and the GUI's full resolution lift it.
 // The canvas always matches the display (up to OUTPUT_PIXEL_RATIO_CAP): a render below it is
-// upscaled inside the frame graph (by the temporal resolve, or FSR 1 under MSAA) and the dither added after, never stretched by the
+// upscaled inside the frame graph (by the temporal resolve, or FSR 1 under aa=off) and the dither added after, never stretched by the
 // browser. Every pass is sized to the render, not the canvas (the frame graph sizes each target by
 // its size class). At the display's ratio nothing is upscaled, so `dpr=1` captures are unchanged. The
 // tiers never save through the anti-aliasing: every one draws the same mode (Quality.ts).

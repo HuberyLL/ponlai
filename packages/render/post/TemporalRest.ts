@@ -32,7 +32,7 @@
 // site that changes the scene, `__PONLAI__.taa.restart()` among them.
 //
 // The key is built by `restKey`, which the page's settled signal (Settled.ts) shares under every
-// anti-aliasing mode, MSAA included.
+// anti-aliasing mode, aa=off included.
 
 /** Per-frame inputs from the app to the resolve: what else keys the rest, and whether the app is
  * stable. */

@@ -62,7 +62,7 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Capture
 
-- The test mode (`docs/reference/test-mode.md`): `paused` in the query loads MSAA, and a capture
+- The test mode (`docs/reference/test-mode.md`): `paused` in the query loads `aa=off`, and a capture
   waits for `__THREE_GAME_DIAGNOSTICS__.settled`. Every capture, parity and verify tool loads the
   page this way.
 - Serve the start commit's production build from its own worktree with
@@ -79,7 +79,7 @@ Split draws) and changing the order in which materials are first built (Build or
 - The store and its key are described in `tools/kit/reference.mjs`'s header. The key holds the
   capture tools' sources (listed in `tools/project.mjs` `reference.toolFiles`), the browser build
   and the options, and a server whose build inputs differ is refused. When to recapture, how to
-  handle a new browser build, and how to take over an earlier commit's baseline
+  handle a new browser build, and how to take over an earlier commit's ground truth
   (`tools/kit/parity/carry.mjs`) are in `tools/kit/parity/README.md`.
 - The test scenes: on the start commit's server, run
   `node tools/render/scenes.mjs <url> <out> --verify --write-ref`. Without `--scenes`, it takes
@@ -89,10 +89,10 @@ Split draws) and changing the order in which materials are first built (Build or
 
 ## Compare
 
-- The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py`. Under MSAA it
-  passes `--max-px1 0`. On sets captured with `--repeat` it passes `--aa-floor` (each view against
-  its own A/A pair), and for `taa`, `fsr3` and `gt` it passes `--temporal`. Its table,
-  crops and PASS or FAIL land in the test folder.
+- The island's views: `capture-set.mjs --check` runs `uv run tools/kit/diff-set.py`. Under `aa=off`
+  (the test mode) it passes `--max-px1 0`. On sets captured with `--repeat` it passes
+  `--aa-floor` (each view against its own A/A pair), and for `taa`, `fsr3` and `gt` it passes
+  `--temporal`. Its table, crops and PASS or FAIL land in the test folder.
 - The temporal tolerance, its thresholds and their calibration are in
   `tools/kit/tolerance.py`. Which frames in this render pipeline are deterministic and which are
   not: `tools/kit/parity/README.md`.
@@ -114,7 +114,7 @@ Split draws) and changing the order in which materials are first built (Build or
   gives its measured difference from the start commit's references, for the owner to accept.
 - Motion: `tools/kit/parity/capture-clip.mjs` captures stepped clips (`--aa gt` for the many-sample
   ground truth), and `uv run tools/kit/clip-metrics.py` measures them. The anti-aliasing checks'
-  baseline and verdicts: `tools/kit/parity/baseline.mjs`, `tools/kit/gates.py`,
+  runs against the ground truth and verdicts: `tools/kit/parity/baseline.mjs`, `tools/kit/gates.py`,
   `tools/kit/table.py`.
 
 ## History

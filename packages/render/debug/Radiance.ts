@@ -12,7 +12,7 @@ import { type Aov, type AovResult, type RingsOptions, type RingsResult, forCellT
 // radiance of a grey card of albedo 0.5 is the light at that point times 0.5 / pi.
 //
 // The source is the frame graph's (Pipeline.ts `radianceSource`): `opaque` (the default) is the
-// resolved opaque colour (at 4x the box resolve of the samples), the lit surfaces and the sky
+// opaque colour, the lit surfaces and the sky
 // before the sea, the haze and the post chain; `hdr` is the composite's output, with the sea and
 // the air over them. Both are at the render's size, which a box's fractions follow whatever the
 // render scale. The texture is read back once per call (the frame drawn last; on a paused page,
@@ -26,7 +26,7 @@ import { type Aov, type AovResult, type RingsOptions, type RingsResult, forCellT
 // the last frame left (Pipeline.readExposure: EV, its target, and `exposure`, the factor the display
 // chain applies), so radiance times its `exposure` is the exposed value.
 // source `meterLight` reads the metering illuminance M instead (Pipeline.ts: one channel, scene units
-// of luminance; its `rgb` is ( M, 0, 0 ) and its `Y` and `Yp` are M's). Under msaa its resolve is kept by its
+// of luminance; its `rgb` is ( M, 0, 0 ) and its `Y` and `Yp` are M's), kept by its
 // reader, the metering histograms (Metering.ts). `nonSky: true` leaves out the sky's
 // texels (the nearest surface's view z below -9e4, Pipeline.ts `surfaceDepth`), the sea's kept. Every
 // box also reports `range`, the half float's limits over its texels' luminance as stored: the share

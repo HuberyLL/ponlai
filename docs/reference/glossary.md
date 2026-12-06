@@ -122,12 +122,12 @@ Sward
 
 Temporal modes
 : The anti-aliasing modes that resolve over frames: `taa`, `fsr3` and `gt` (the ground
-  truth, debug builds only), as opposed to `msaa` and `off` (`packages/render/post/Antialiasing.ts`).
+  truth, debug builds only), as opposed to `off` (`packages/render/post/Antialiasing.ts`).
 
 Test mode
-: A paused page rendered with MSAA, with every history-dependent effect frozen or off, and captured
-  once `settled` is true. In the test mode, a paused frame is bit-identical between runs and equals
-  a fresh load's frame ([Test mode](test-mode.md)).
+: A paused page rendered without anti-aliasing (`aa=off`), with every history-dependent effect
+  frozen or off, and captured once `settled` is true. In the test mode, a paused frame is
+  bit-identical between runs and equals a fresh load's frame ([Test mode](test-mode.md)).
 
 Yunpeng
 : A herb of the old texts: single clumps of straight white stalks far apart on the open meadow,

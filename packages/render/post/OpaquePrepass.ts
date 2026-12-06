@@ -21,7 +21,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   target holds a second channel, the depth a surface runs behind its front where a material marks
 //   it thinner than the march assumes (`userData.screenThickness`, post/MeadowShadows.ts
 //   `screenThickness`: the bamboo's culms), 0 elsewhere; a thickness is part of the copy's key.
-//   Drawn into the scene's 4x depth at full resolution instead (so that the opaque scene could test
+//   Drawn into the scene's depth at full resolution instead (so that the opaque scene could test
 //   equal against it) it cost about as much as the occlusion's own passes; at half resolution, single-sampled, a fraction of that. The shaded
 //   meshes keep their programs and draws as they are without the occlusion.
 // - The copies live in a scene of their own (`opaquePrepassScene`), as the vegetation's do. Before
@@ -56,8 +56,7 @@ function eligible( object: THREE.Object3D ): object is THREE.Mesh {
 	if ( ! mesh.isMesh || ( mesh as THREE.SkinnedMesh ).isSkinnedMesh || ( mesh as THREE.InstancedMesh ).isInstancedMesh || mesh.userData.prepassCopy || Array.isArray( mesh.material ) ) return false;
 	if ( ! mesh.layers.isEnabled( 0 ) ) return false;
 	const m = mesh.material as THREE.Material;
-	// eslint-disable-next-line ponlai/vegetation-tag -- not finding vegetation: no cut-out under alpha to coverage, a plant's or an islander's, can draw an opaque depth copy; vegetation is left out by its tag beside it
-	return ( m as THREE.NodeMaterial ).isNodeMaterial === true && m.depthWrite && ! m.transparent && ! m.alphaToCoverage && m.userData.vegetation !== true && m.colorWrite;
+	return ( m as THREE.NodeMaterial ).isNodeMaterial === true && m.depthWrite && ! m.transparent && m.userData.vegetation !== true && m.colorWrite;
 
 }
 

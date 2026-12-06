@@ -256,13 +256,11 @@ export class SettingsPage {
 		const choices = sizes ? () => this.sizes() : () => option.choices.map( ( c ) => ( { id: c.id, words: choiceOf( id, c.id ) } ) );
 		const record = () => graphics.record.options;
 		// an option another one leaves nothing to do: the ambient occlusion and the contact shadows
-		// read the meadow shadows' prepass, the flare the bloom's chain, and MSAA at the display's own
-		// size has no image to sharpen
+		// read the meadow shadows' prepass, the flare the bloom's chain
 		const inactive: Record<string, () => boolean> = {
 			contactShadows: () => record().meadowShadows === 'off',
 			ao: () => record().meadowShadows === 'off',
 			flare: () => record().bloom === 'off',
-			sharpening: () => record().aa === 'msaa' && this.shownHeight() === 'native' && record().upscale === 'off' && record().dynamic === 'off',
 		};
 		const off = inactive[ id ];
 		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && option.choices.some( ( c ) => c.id === 'off' ) ? 'off' : record()[ id ], ( c ) => graphics.set( id, c ), {

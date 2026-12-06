@@ -1,6 +1,6 @@
 // The frame graph's attachment ops: the derived table (the default), the legacy one (the
 // multisampled stores discarded in the rain pass only) and the all-store one (`post=store-scene`),
-// for today's graph at msaa 4 and 1 with the rain on and off, direct and upscaled, its variants and
+// for the pipeline's graph at 4 samples and at 1 (the app's) with the rain on and off, direct and upscaled, its variants and
 // the temporal mock; the per-mask cache; the URL option; plus a CPU mock of AttachmentOps stacking
 // with a prototype patch of the command encoder (as SubmitBatch installs) in either order. Run by
 // tools/render/verify-framegraph.mjs.
@@ -31,7 +31,7 @@ const POST = [
 	row( 'display', [ col( 'display', 'clear', 'store' ) ] ),
 	row( 'output', [ col( 'canvas', 'clear', 'store' ) ] ),
 ];
-// the meadow's screen-space shadows (at 4x): the depth's nearest view z and the shadows, both read
+// the meadow's screen-space shadows (on by default): the depth's nearest view z and the shadows, both read
 // by the next pass
 const MEADOW_ROWS = [
 	row( 'meadowDepthResolve', [ col( 'meadowDepth', 'clear', 'store' ) ] ),
@@ -248,13 +248,14 @@ export const checks = [
 		assert.deepEqual( find( up, 'easu' ).colors, [ col( 'FSR.easu', 'clear', 'store' ) ] );
 		assert.deepEqual( find( up, 'upscaledOutput' ).colors, [ col( 'canvas', 'clear', 'store' ) ] );
 		assert.equal( up.rewrites, 3 );
-		// single-sampled: every colour is read later; only the rain's depth goes unread
+		// single-sampled (the app's scene): every scene colour is read later; only the rain's depth
+		// and the vegetation depth pass's colour go unread
 		const single = compileToday( {}, 1 );
 		const s = single.ops( 'derived', single.maskOf( FULL ) );
 		assert.deepEqual( find( s, 'water' ).colors, [ col( 'sceneColor', 'load', 'store' ) ] );
 		assert.deepEqual( find( s, 'rain' ).colors, [ col( 'sceneColor', 'load', 'store' ) ] );
 		assert.deepEqual( find( s, 'rain' ).depth, dep( 'sceneDepth', false, 'load', 'discard' ) );
-		assert.equal( s.rewrites, 1 );
+		assert.equal( s.rewrites, 2 );
 		// every mask: a store discarded only where no later pass loads or reads the attachment
 		// (the masks a frame can have: the canvas written either directly or through the upscale)
 		const direct = c.maskOf( [ 'output' ] ), upscaled = c.maskOf( [ 'easu', 'upscaledOutput' ] );
@@ -370,7 +371,7 @@ export const checks = [
 
 	} ],
 
-	[ 'derived ops, msaa 1: only the rain\'s depth is discarded, nothing else changes', () => {
+	[ 'derived ops, one sample (the app\'s scene): only the rain\'s depth and the vegetation depth pass\'s unread colour are discarded', () => {
 
 		const c = compileToday( {}, 1 );
 		const rain = c.maskOf( [ 'rain' ] );
@@ -378,10 +379,11 @@ export const checks = [
 
 			const t = c.ops( 'derived', m );
 			const wet = ( m & rain ) !== 0;
-			assert.equal( t.rewrites, wet ? 1 : 0, `mask ${ m }` );
+			assert.equal( t.rewrites, wet ? 2 : 1, `mask ${ m }` );
 			for ( const p of t.passes ) {
 
-				for ( const x of p.colors ) assert.deepEqual( [ x.store, x.resolve ], [ 'store', null ], `mask ${ m } ${ p.pass }` );
+				const unread = p.pass === 'meadowDepth';
+				for ( const x of p.colors ) assert.deepEqual( [ x.store, x.resolve ], [ unread ? 'discard' : 'store', null ], `mask ${ m } ${ p.pass }` );
 				if ( p.depth ) assert.equal( p.depth.store, p.pass === 'rain' ? 'discard' : 'store', `mask ${ m } ${ p.pass }` );
 
 			}
