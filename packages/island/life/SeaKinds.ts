@@ -10,9 +10,9 @@ import { fishSkin, raySkin, turtleSkin, jellySkin, type Motion, type Painter, ty
 import type { SchoolTuning } from './Schools.ts';
 import * as SP from './SeaSpecies.ts';
 
-// The kinds of the sea's life: each kind's body, its numbers, its homes and routes, its night and
-// its ways (`kinds`).
+// The kinds of the sea's life, each a table of values (`kinds`).
 //
+// Each kind's values give its body, its numbers, its homes and routes, its night and its ways.
 // A kind is a table of values (`Kind`): what it is and looks like (its species, SeaSpecies.ts; its
 // model and skin), how many groups its habitat holds and how many members a group has (`Count`, the
 // three layers: SeaLayout.ts), where its homes lie and the route each group swims, how it swims

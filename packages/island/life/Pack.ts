@@ -30,8 +30,9 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // behind the other and spread again past it. A follower behind its place steers for a point the
 // lookahead ahead of itself, not of its place, and makes the gap up by its speed: a point farther
 // on would weaken its steering back into its lane. A step that would leave the water (too shallow
-// for the kind, or farther into the coast) slides along the edge instead (collide and slide: its
-// part along one axis), and is held only where neither part is open.
+// for the kind, farther into the coast, or out of its kind's water but toward a refuge) slides along
+// the edge instead (collide and slide: the step less its part into its kind's water's edge, else its
+// part along one axis), and is held only where none is open.
 //
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
@@ -73,6 +74,9 @@ const MARGIN = 0.6;
 // the least speed a member keeps (a share of its cruise): a stopped one's velocity still holds its
 // heading
 const STILL = 1e-3;
+// how much nearer its kind's water's edge (m) a step along that edge may come: a step round a bend
+// of the edge loses its square over the bend's diameter, far under this
+const SLIDE_SLACK = 1e-4;
 
 /** One member's fixed values: its length (m), its cruise (m/s), its stroke's frequency at it (Hz),
  * its place in the formation (m: `a` along the route, ahead of the leader > 0; `b` across it to the
@@ -102,11 +106,16 @@ export interface PackLanes { room: Room; need: number }
 const steady: PackRhythm = { height: ( _i, y ) => y, pace: () => 1 };
 
 // whether a member may not step to ( x, z ): the water too shallow there for its gap over the floor,
-// or the coast farther in than where it is (`coastHere`)
-function blocked( water: SchoolWater, coastHere: number, x: number, z: number ): boolean {
+// the coast farther in than where it is (`coastHere`), or, with `room`, nearer its kind's water's edge
+// than half the lattice's cell and nearer than where it is (`roomHere`): the edge lies between a node
+// in the water and one out of it, so half a cell is about where it crosses
+function blocked( water: SchoolWater, coastHere: number, x: number, z: number, room: Room | null, roomHere: number ): boolean {
 
 	const inland = water.coast( x, z );
-	return water.floor( x, z ) + 0.5 * water.clear > water.ceiling || ( inland < 0 && inland < coastHere );
+	if ( water.floor( x, z ) + 0.5 * water.clear > water.ceiling || ( inland < 0 && inland < coastHere ) ) return true;
+	if ( ! room ) return false;
+	const r = room.at( x, z );
+	return r < 0.5 * room.cell && r < roomHere - SLIDE_SLACK;
 
 }
 
@@ -342,17 +351,33 @@ export class Pack {
 			nxt[ o + 7 ] = v > 1e-3 ? rate / v : 0;
 			nxt[ o + 8 ] = u;
 			// the new place, kept in the water: over the floor's gap's half, under the ceiling; a step
-			// that would take it farther into the coast or where the water is too shallow slides along
-			// the edge (its part along one axis, the larger first: collide and slide), else is held (a
-			// member only held, pressing on toward a point past the edge, stayed there for good)
-			const coastHere = water.coast( x, z );
+			// that would take it farther into the coast, where the water is too shallow or out of its
+			// kind's water (but toward a place it is drawn to: a refuge may lie past that water's edge)
+			// slides along the edge (collide and slide: the step less its part into its kind's water's
+			// edge, across the room's gradient; else its part along one axis, the larger first), else is
+			// held (a member only held, pressing on toward a point past the edge, stayed there for good).
+			// A pack turning back where its water is narrower than its turning circle swam out of that
+			// water before its kind's edge held it, and one held by an edge across both axes stayed.
+			const coastHere = water.coast( x, z ), edge = off > 0 ? null : lanes.room, roomHere = edge ? edge.at( x, z ) : 0;
 			let x1 = x + nvx * dt, z1 = z + nvz * dt;
-			if ( blocked( water, coastHere, x1, z1 ) ) {
+			if ( blocked( water, coastHere, x1, z1, edge, roomHere ) ) {
 
 				const alongX = Math.abs( nvx ) >= Math.abs( nvz );
-				if ( alongX && ! blocked( water, coastHere, x1, z ) ) z1 = z;
-				else if ( ! blocked( water, coastHere, x, z1 ) ) x1 = x;
-				else if ( ! alongX && ! blocked( water, coastHere, x1, z ) ) z1 = z;
+				let sx = x1, sz = z1;
+				if ( edge ) {
+
+					// (the gradient where it is, and a tenth of the part into the edge turned back out: the
+					// room is bilinear between the nodes, so a step along the gradient's normal alone can
+					// still lose a little room)
+					const h = 0.02 * edge.cell, gx = edge.at( x + h, z ) - edge.at( x - h, z ), gz = edge.at( x, z + h ) - edge.at( x, z - h );
+					const gl = Math.sqrt( gx * gx + gz * gz ), into = gl > 0 ? ( nvx * gx + nvz * gz ) * dt / gl : 0;
+					if ( into < 0 ) { sx = x1 - 1.1 * into * gx / gl; sz = z1 - 1.1 * into * gz / gl; }
+
+				}
+				if ( ( sx !== x1 || sz !== z1 ) && ! blocked( water, coastHere, sx, sz, edge, roomHere ) ) { x1 = sx; z1 = sz; }
+				else if ( alongX && ! blocked( water, coastHere, x1, z, edge, roomHere ) ) z1 = z;
+				else if ( ! blocked( water, coastHere, x, z1, edge, roomHere ) ) x1 = x;
+				else if ( ! alongX && ! blocked( water, coastHere, x1, z, edge, roomHere ) ) z1 = z;
 				else { x1 = x; z1 = z; }
 
 			}

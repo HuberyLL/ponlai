@@ -7,9 +7,9 @@ import { School } from './Schools.ts';
 import { between, nameSalt, kinds, type Kind, type Home, type Member } from './SeaKinds.ts';
 import { runSteps } from '../../render/index.ts';
 
-// How many of the sea's life there are and where: each kind's groups on a habitat, their homes,
-// their routes and their members (`layout`).
+// How many of the sea's life there are and where they swim (`layout`).
 //
+// The layout gives each kind's groups on a habitat, their homes, their routes and their members.
 // How many: the kinds fall in three layers (SeaKinds.ts `Layer`), each counted by its own measure
 // (`Count`): the reef's ground (the chromis, the parrotfish) by the reefs (`reefPatches`: one group
 // of chromis on every reef, a group of parrotfish on every third), the flow (the schools of open
