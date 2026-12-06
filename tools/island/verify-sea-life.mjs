@@ -7,15 +7,36 @@
 // the sea floor's generator (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full`
 // runs it.
 //
+// With `--schools` it also answers "does every fish school's simulation run the same each way,
+// stay in its water and hold together" (packages/island/life/Schools.ts).
+//
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--threads n] [--json] [--force]
 //
 // Options:
 //   --sizes a,b     the world sizes built (small,medium,large)
 //   --seeds a,b     the seeds built at every size (1,2,3)
+//   --schools       also runs the schools' simulation on each world (below)
+//   --span s        the scene seconds each run of the schools lasts (60)
 //   --threads n     the worker threads (min( worlds, cores - 4 ), at least 1)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
+//
+// The schools (`--schools`): the sea's life laid out on each world's habitat without anything
+// drawn (SeaLife.ts `SeaLifeMotion`), its schools run from scene time FROM for `--span` seconds:
+//   - twice at 60 frames a second, which must end bit for bit the same (no wall clock, no order
+//     taken from anything unordered)
+//   - once at uneven frames (ODD_FRAMES), which must end the same as at 60 (the steps lie on the
+//     scene clock's grid, whatever the frames)
+//   - a scene jump to the end's time from a page that ran elsewhere, against a fresh load at that
+//     time: the same (ARCHITECTURE.md rule 4)
+// and the first run sampled every second: a fish under its kind's floor gap's half or over its
+// ceiling, over land (the coast's distance), or farther from its school's target than LEASH times
+// the target's radius plus LEASH_ADD metres fails; a school fails when its largest group of fish
+// linked by gaps under LINK times their attraction zone holds less than CLUSTER of them in more than
+// APART of the samples, or less than END at the end. The table gives each world's state hash, the
+// three comparisons and the simulation's cost a scene second (the sampling left in), and each
+// school's least and last share together and the nearest a threat's centre came to its target.
 //
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
@@ -40,12 +61,15 @@
 // included) prints one line and exits 0 without building a world.
 //
 // Cost: a build of each world, the large size the slowest, on the worker pool, some three minutes;
-// a recorded pass only hashes the sources.
+// `--schools` adds some ten seconds a world at the default span; a recorded pass only hashes the
+// sources.
 //
-// Exit codes: 0 every kind got its groups on every world; 1 a kind is short; 2 bad usage.
+// Exit codes: 0 every kind got its groups on every world (and with `--schools`, every school
+// passed); 1 a kind is short or a school failed; 2 bad usage.
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the worlds are built here, CPU-heavy
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
@@ -68,18 +92,137 @@ if ( ! isMainThread ) {
 		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
 	} );
 	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
+	const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
 	await server.close();
-	parentPort.on( 'message', ( { size, seed } ) => {
+	parentPort.on( 'message', ( { size, seed, schools, span } ) => {
 
 		const t0 = performance.now();
 		const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false } );
 		const t1 = performance.now();
-		const census = seaLifeCensus( new SeaHabitat( world ) );
-		parentPort.postMessage( { size, seed, census, build: t1 - t0, layout: performance.now() - t1 } );
+		const habitat = new SeaHabitat( world );
+		const census = seaLifeCensus( habitat );
+		const t2 = performance.now();
+		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
+		parentPort.postMessage( { size, seed, census, motion, build: t1 - t0, layout: t2 - t1 } );
 
 	} );
 	parentPort.postMessage( { ready: true } );
+
+}
+
+// ------------------------------------------------------------------ the schools
+
+// the scene time the runs start at (s) and the frames' lengths of the run at another frame rate
+const FROM = 600;
+const ODD_FRAMES = [ 1 / 37, 1 / 91, 1 / 23, 1 / 60 ];
+// a fish strays when it lies farther from its target than LEASH times the target's radius plus
+// LEASH_ADD metres; a school holds together while CLUSTER of its fish are linked by gaps under
+// LINK times their attraction zone's radius, and fails when it is apart in more than APART of the
+// samples or at the end
+const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.9;
+
+// Every school's last step as bytes, for a bitwise comparison.
+const stateBytes = ( m ) => Buffer.concat( m.schoolStates().map( ( s ) => Buffer.from( s.state.buffer, s.state.byteOffset, s.state.byteLength ) ) );
+
+// The share of a school's fish in its largest group of fish linked by gaps under `link` metres.
+function cohesion( state, n, link ) {
+
+	const parent = Int32Array.from( { length: n }, ( _, i ) => i );
+	const find = ( i ) => { while ( parent[ i ] !== i ) i = parent[ i ] = parent[ parent[ i ] ]; return i; };
+	const l2 = link * link;
+	for ( let i = 0; i < n; i ++ ) for ( let j = i + 1; j < n; j ++ ) {
+
+		const dx = state[ i * 8 ] - state[ j * 8 ], dy = state[ i * 8 + 1 ] - state[ j * 8 + 1 ], dz = state[ i * 8 + 2 ] - state[ j * 8 + 2 ];
+		if ( dx * dx + dy * dy + dz * dz < l2 ) parent[ find( i ) ] = find( j );
+
+	}
+	const size = new Int32Array( n );
+	let most = 0;
+	for ( let i = 0; i < n; i ++ ) most = Math.max( most, ++ size[ find( i ) ] );
+	return most / n;
+
+}
+
+// The schools' runs on one habitat over `span` seconds from FROM: twice at 60 frames a second, once
+// at uneven frames, and a scene jump against a fresh load; the first run sampled every second.
+function schoolRuns( H, Motion, span ) {
+
+	const to = FROM + span;
+	const run = ( frames, sample ) => {
+
+		const m = new Motion( H );
+		let t = FROM, k = 0, next = FROM;
+		m.advance( t );
+		while ( t < to ) {
+
+			t = Math.min( to, t + frames( k ++ ) );
+			m.advance( t );
+			if ( sample && t >= next ) { sample( m ); next += 1; }
+
+		}
+		return m;
+
+	};
+	const schools = new Motion( H ).schoolStates().map( ( s ) => ( { name: s.name, fish: s.scales.length, inFloor: 0, above: 0, onLand: 0, strayed: 0, apart: 0, samples: 0, least: 1, end: 1, closest: Infinity } ) );
+	const sample = ( m ) => m.schoolStates().forEach( ( s, k ) => {
+
+		const r = schools[ k ], st = s.state, n = s.scales.length, T = s.target;
+		const mean = s.scales.reduce( ( a, b ) => a + b, 0 ) / n;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const x = st[ i * 8 ], y = st[ i * 8 + 1 ], z = st[ i * 8 + 2 ];
+			if ( y < H.floor( x, z ) + 0.5 * s.clear - 1e-6 ) r.inFloor ++;
+			if ( y > s.ceiling + 1e-6 ) r.above ++;
+			if ( H.coast( x, z ) <= 0 ) r.onLand ++;
+			if ( Math.hypot( x - T.x, z - T.z ) > LEASH * T.radius * T.spread + LEASH_ADD ) r.strayed ++;
+
+		}
+		const share = cohesion( st, n, LINK * s.zones[ 2 ] * mean * T.spread );
+		r.samples ++;
+		if ( share < CLUSTER ) r.apart ++;
+		r.least = Math.min( r.least, share );
+		r.end = share;
+		r.closest = Math.min( r.closest, s.closest );
+
+	} );
+	const t0 = performance.now();
+	const a = run( () => 1 / 60, sample );
+	const ms = performance.now() - t0;
+	const again = run( () => 1 / 60 );
+	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
+	// a scene jump to `to` from a page that ran until a second before it (within the steps a frame
+	// catches up on, so only the jump's own start can make the two agree), against a fresh load at
+	// `to`
+	const jumped = new Motion( H );
+	for ( let t = to - 31; t < to - 1; t += 1 / 60 ) jumped.advance( t );
+	jumped.reset();
+	jumped.advance( to );
+	const fresh = new Motion( H );
+	fresh.advance( to );
+	const bytes = stateBytes( a );
+	return {
+		schools,
+		repeat: bytes.equals( stateBytes( again ) ),
+		frameRate: bytes.equals( stateBytes( odd ) ),
+		jump: stateBytes( jumped ).equals( stateBytes( fresh ) ),
+		hash: createHash( 'sha1' ).update( bytes ).digest( 'hex' ).slice( 0, 12 ),
+		// the first run's cost per scene second (its steps and its sampling's share left in)
+		msPerSecond: ms / span,
+	};
+
+}
+
+// A school's failures, as lines.
+function schoolFailures( s ) {
+
+	const out = [];
+	if ( s.inFloor ) out.push( `${ s.inFloor } fish-samples under the floor's gap` );
+	if ( s.above ) out.push( `${ s.above } fish-samples above the kind's ceiling` );
+	if ( s.onLand ) out.push( `${ s.onLand } fish-samples over land` );
+	if ( s.strayed ) out.push( `${ s.strayed } fish-samples strayed from the target` );
+	if ( s.apart > APART * s.samples ) out.push( `apart in ${ s.apart } of ${ s.samples } samples` );
+	if ( s.end < END ) out.push( `apart at the end (${ ( s.end * 100 ).toFixed( 0 ) } % together)` );
+	return out;
 
 }
 
@@ -94,11 +237,13 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false };
+	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, span: 60 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
-		if ( a === '--sizes' ) o.sizes = v().split( ',' );
+		if ( a === '--schools' ) o.schools = true;
+		else if ( a === '--span' ) o.span = Number( v() );
+		else if ( a === '--sizes' ) o.sizes = v().split( ',' );
 		else if ( a === '--seeds' ) o.seeds = v().split( ',' ).map( Number );
 		else if ( a === '--threads' ) o.threads = Number( v() );
 		else if ( a === '--json' ) o.json = true;
@@ -109,6 +254,7 @@ function parseArgs( argv ) {
 	for ( const s of o.sizes ) if ( ! SIZES.includes( s ) ) usage( `unknown size ${ s } (small, medium, large)` );
 	for ( const s of o.seeds ) if ( ! Number.isInteger( s ) ) usage( '--seeds takes whole numbers, a,b,c' );
 	if ( o.threads !== null && ! ( Number.isInteger( o.threads ) && o.threads >= 1 ) ) usage( '--threads takes a whole number of at least 1' );
+	if ( ! ( o.span > 0 ) ) usage( '--span takes a number of seconds over 0' );
 	return o;
 
 }
@@ -179,16 +325,29 @@ async function main() {
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = verifyCache( import.meta.url );
 	if ( ! o.json ) cache.check();
-	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed } ) ) );
+	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span } ) ) );
 	const threads = o.threads ?? Math.max( 1, Math.min( worlds.length, availableParallelism() - 4 ) );
 	const results = await census( worlds, threads );
 
 	const short = [];
 	for ( const r of results ) for ( const c of r.census ) if ( c.groups < least( c.wanted ) ) short.push( { ...c, size: r.size, seed: r.seed } );
+	// the schools' faults: a world's runs that differ, then each school's
+	const faults = [];
+	for ( const r of results ) {
+
+		const m = r.motion;
+		if ( ! m ) continue;
+		const at = `${ r.size } ${ r.seed }`;
+		if ( ! m.repeat ) faults.push( `${ at }: two runs from the same start differ` );
+		if ( ! m.frameRate ) faults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
+		if ( ! m.jump ) faults.push( `${ at }: a scene jump differs from a fresh load at its time` );
+		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k }: ${ f }` ); } );
+
+	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
 	if ( o.json ) {
 
-		console.log( JSON.stringify( results.map( ( { size, seed, census } ) => ( { size, seed, census } ) ), null, '\t' ) );
+		console.log( JSON.stringify( results.map( ( { size, seed, census, motion } ) => ( { size, seed, census, motion } ) ), null, '\t' ) );
 
 	} else {
 
@@ -198,12 +357,28 @@ async function main() {
 		for ( const s of short ) console.log( `FAIL ${ s.name } on ${ s.size } ${ s.seed }: ${ s.groups } of the ${ s.wanted } groups it wanted (at least ${ least( s.wanted ) })` );
 		if ( short.length ) console.log( `     look at each short kind's \`home\` and \`route\` habitat tests in packages/island/life/SeaLife.ts against that world's terrain` );
 		else console.log( 'ok   every kind got at least half the groups it wanted on every world' );
+		if ( o.schools ) {
+
+			console.log( `\nschools over ${ o.span } s from ${ FROM } s; together: the least and the last share of a school in its largest linked group` );
+			for ( const r of results ) {
+
+				const m = r.motion;
+				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second` );
+				m.schools.forEach( ( s, k ) => console.log( `  ${ s.name } #${ k } (${ s.fish }): together ${ ( s.least * 100 ).toFixed( 0 ) }..${ ( s.end * 100 ).toFixed( 0 ) } %, apart ${ s.apart }/${ s.samples }, nearest threat ${ s.closest.toFixed( 1 ) } m` ) );
+
+			}
+			for ( const f of faults ) console.log( `FAIL ${ f }` );
+			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts, its kinds\' tunings and targets in SeaLife.ts' );
+			else console.log( 'ok   every school ran the same each way, stayed in its water and held together' );
+
+		}
 		const s = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;
 		console.log( `     done in ${ seconds } s; per world, the build ${ results.map( ( r ) => s( r.build ) ).join( ', ' ) }; the layout ${ results.map( ( r ) => s( r.layout ) ).join( ', ' ) }` );
 
 	}
-	if ( ! short.length && ! o.json ) cache.record();
-	process.exit( short.length ? 1 : 0 );
+	const ok = ! short.length && ! faults.length;
+	if ( ok && ! o.json ) cache.record();
+	process.exit( ok ? 0 : 1 );
 
 }
 
