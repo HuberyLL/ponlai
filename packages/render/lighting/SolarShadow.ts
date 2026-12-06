@@ -4,6 +4,8 @@ import {
 	min, max, abs, clamp, cos, sin, dot, select, dFdx, dFdy, floor, fract, mix, smoothstep, step, positionWorld,
 	interleavedGradientNoise, vogelDiskSample, screenCoordinate,
 } from 'three/tsl';
+import { TEMPORAL } from '../post/Antialiasing.ts';
+import { jitter } from '../post/Jitter.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -13,7 +15,8 @@ type B = THREE.Node<'bool'>;
 // The sun's soft shadow: a rotated Poisson disk of comparison samples with a fixed penumbra.
 //
 // The sun's soft shadow: a Poisson disk of POISSON_POINTS points of POISSON_RADIUS map texels' radius,
-// turned per screen pixel by a fixed hash (the same every frame, so a paused frame is bit-identical), each
+// turned per screen pixel by a fixed hash (the same every frame, so a paused frame is bit-identical;
+// a widened disk's turn moves under the temporal modes, WIDE_TURN), each
 // point one hardware comparison sample (a 2x2 bilinear comparison) whose comparison depth is the
 // receiver's moved along its plane to the point (the depth slope from the coordinate's screen
 // derivatives). The penumbra is the same width whatever the caster's distance: a contact-hardening
@@ -56,6 +59,10 @@ type B = THREE.Node<'bool'>;
 // reach (a disk wider than the search would end where the search stops finding its blockers, in a
 // step); and SOFT_POINTS comparison samples cover it (a wider disk takes more points to keep its
 // pattern fine). The search reads with textureLoad, so it adds no comparison sampler.
+// The air's map read under the water (the key light's, SunShadow.ts) needs no search: every blocker
+// in it lies above the water, so the light's whole path below the surface lies between blocker and
+// receiver, and the caller passes the radius that path gives (`spread`, texels), filtered by the
+// same disk within the same bounds.
 const POISSON_POINTS = 8, POISSON_RADIUS = 0.75;
 
 function poissonDisk( count: number, seed: number ): [ number, number ][] {
@@ -123,6 +130,16 @@ const POISSON_DISK = poissonDisk( POISSON_POINTS, 0x50ad15c );
 // search reaches at most SOFT_MOST texels, and so does the penumbra's radius, several times the
 // sun's disk, so it takes twice its points.
 const SOFT_POINTS = 16, SEARCH_POINTS = 8, SOFT_MOST = 8;
+// At its widest the disk's points lie some 3.5 texels apart, past a comparison's 2x2 footprint, so
+// a fixed turn per pixel leaves a fine grain that the resolve cannot average (the same value every
+// frame). Under the temporal modes the turn's pixel moves WIDE_TURN pixels a frame by the jitter's
+// dither index (post/Jitter.ts), as interleaved gradient noise does in Jimenez, "Next Generation
+// Post Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014), and as the plants' stipple
+// does (vegetation/Coverage.ts `stippleThreshold`): every 16 frames give each pixel 16 turns, which
+// the resolve averages. At rest it follows the rest sequence's indices, so a paused frame is the same
+// however it was reached; at 4x and one sample (the test mode) the turn stays fixed. The sun's own
+// narrow disk keeps its fixed turn.
+const WIDE_TURN = 5.588238;
 const SOFT_DISK = poissonDisk( SOFT_POINTS, 0x50f7d15 );
 const SEARCH_DISK = poissonDisk( SEARCH_POINTS, 0x5ea2c4 );
 
@@ -174,6 +191,8 @@ interface SolarShadowSharedParameters {
 	mapSize: V2;
 	depthKind?: 'depth' | 'color';
 	soft?: SoftShadow;
+	// the radius (texels) a receiver under the water widens the sun's disk to (`spread` above)
+	spread?: F;
 }
 
 // Address one layer of an array depth texture; a plain texture passes through.
@@ -290,7 +309,7 @@ export function solarDiscVisibility( depth: THREE.Texture | THREE.TextureNode, c
 // The disk filter for one map (or one layer of an array) of a depth texture.
 // Call inside a Fn: it returns the visibility variable.
 function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinate, active, layer }: SolarShadowLayer,
-	{ mapSize, depthKind = 'depth', soft }: SolarShadowSharedParameters ): F {
+	{ mapSize, depthKind = 'depth', soft, spread }: SolarShadowSharedParameters ): F {
 
 	const sc = coordinate.toVar();
 	// Derivatives all execute in uniform control flow. The depth slope carries the comparison
@@ -303,8 +322,10 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	const gradient = receiverGradient( dFdx( sc ), dFdy( sc ) ).toVar();
 	const plane = select( max( abs( gradient.x ), abs( gradient.y ) ).greaterThan( 1e-7 ), gradient, vec2( 0 ) ).toVar();
 	const size = max( mapSize, vec2( 1 ) ).toVar();
-	// the disk's turn: a hash of the screen pixel, fixed per pixel
-	const angle = interleavedGradientNoise( screenCoordinate.xy ).mul( 2 * Math.PI ).toVar();
+	// the disk's turn: a hash of the screen pixel, fixed per pixel; a widened disk's (`soft`,
+	// `spread`) moves on under the temporal modes (WIDE_TURN)
+	const pixel = TEMPORAL && ( soft || spread ) ? screenCoordinate.xy.add( float( jitter.uniforms.ditherIndex ).mul( WIDE_TURN ) ) : screenCoordinate.xy;
+	const angle = interleavedGradientNoise( pixel ).mul( 2 * Math.PI ).toVar();
 	const loadDepth = ( pixel: THREE.Node<'ivec2'> ): F => {
 
 		const loaded = inLayer( textureLoad( depth, pixel ), layer );
@@ -312,9 +333,10 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 
 	};
 	// the disk's radius in texels: the sun's fixed one, or under the water the penumbra the blocker's
-	// distance gives (`soft`)
-	const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth ) : null;
-	const disk = soft ? SOFT_DISK : POISSON_DISK;
+	// distance gives (`soft`), or the water's path gives (`spread`)
+	const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth )
+		: spread ? clamp( spread, POISSON_RADIUS, SOFT_MOST ).toVar() : null;
+	const disk = soft || spread ? SOFT_DISK : POISSON_DISK;
 	const turn = vec2( cos( angle ), sin( angle ) ).mul( radius ?? POISSON_RADIUS ).div( size ).toVar();
 	const compareSample = ( q: V2, compareDepth: F ): F => {
 
@@ -395,7 +417,7 @@ export function solarShadowVisibility( depth: THREE.Texture | THREE.TextureNode,
 // filtered on its own: a map's result never depends on the other, so the cross-fade stays
 // continuous across a redraw, when the current map becomes the previous one.
 export function solarSteppedShadowVisibility( depth: THREE.Texture | THREE.TextureNode, previous: SolarShadowLayer, current: SolarShadowLayer, weight: F,
-	{ mapSize }: { mapSize: V2 } ): F {
+	{ mapSize, spread }: { mapSize: V2; spread?: F } ): F {
 
 	return Fn( () => {
 
@@ -403,10 +425,10 @@ export function solarSteppedShadowVisibility( depth: THREE.Texture | THREE.Textu
 		const before = float( 1 ).toVar();
 		If( weight.lessThan( 1 ), () => {
 
-			before.assign( solarShadowLayer( depth, previous, { mapSize } ) );
+			before.assign( solarShadowLayer( depth, previous, { mapSize, spread } ) );
 
 		} );
-		return mix( before, solarShadowLayer( depth, current, { mapSize } ), weight );
+		return mix( before, solarShadowLayer( depth, current, { mapSize, spread } ), weight );
 
 	} )();
 

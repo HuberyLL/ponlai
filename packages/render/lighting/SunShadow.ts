@@ -49,7 +49,8 @@ type FilterInput = { shadowCoord: V3 };
 // ground too and cost a map of its own. The clouds' shadow multiplies it as it does the map.
 // Receivers read the maps through SolarShadow's disk filter (a fixed radius of POISSON_RADIUS
 // texels, so its penumbra does not widen with the caster's distance; see its rules on sampler types
-// and derivatives). The caster-depth grid (`nearestCasterDepth`) lets a march through the water
+// and derivatives). A receiver under the water widens it by its `userData.sunSpread` (m: the
+// water's forward scattering over the light's path below the surface, RefractedSun.ts bindTerrain). The caster-depth grid (`nearestCasterDepth`) lets a march through the water
 // skip the 2x2 volume lookups where nothing casts, never the surface filter's disk. It projects
 // world-space columns of the casters, walked from their vertices, or for meshes made in the world's
 // workers folded in from the columns they came with (`setCasters`, ChunkDerived.ts), so the main
@@ -259,7 +260,7 @@ export class SunShadow {
 			if ( own ) return own;
 			const shadowCoord = this.offsetCoordinate( unbiased, material?.userData.vegetation === true );
 			// Vegetation is told by its tag, not by alphaToCoverage, which is off without multisampling.
-			const visibility = this.surfaceVisibility( shadowCoord );
+			const visibility = this.surfaceVisibility( shadowCoord, material?.userData.sunSpread as F | undefined );
 			// A receiver's own shadow on top of the map's (the meadow's blades: their screen-space
 			// shadows, post/MeadowShadows.ts; they and the ground under and beside them: the meadow's
 			// layer, Grass.ts `meadowLayerLight`), or the whole scene's screen-space shadow at its
@@ -296,13 +297,15 @@ export class SunShadow {
 	}
 
 	/** A surface's visibility from its coordinate in the current map (three's shadow coordinate).
-	 * Both maps keep the same filter, so the cross-fade between them stays continuous. */
-	surfaceVisibility( coordinate: V3 ): F {
+	 * Both maps keep the same filter, so the cross-fade between them stays continuous. `spread`: the
+	 * radius (m) the penumbra widens by (a receiver under the water, `userData.sunSpread`). */
+	surfaceVisibility( coordinate: V3, spread?: F ): F {
 
+		const texel = max( this.span.x.div( this.mapSize.x ), this.span.y.div( this.mapSize.y ) );
 		return solarSteppedShadowVisibility( this.depth,
 			{ coordinate: this.previousCoordinateNode( coordinate ), active: this.weight.lessThan( 1 ), layer: PREVIOUS },
 			{ coordinate, active: this.ready.greaterThan( 0 ), layer: CURRENT },
-			this.weight, { mapSize: this.mapSize } );
+			this.weight, { mapSize: this.mapSize, spread: spread ? spread.div( texel ) : undefined } );
 
 	}
 

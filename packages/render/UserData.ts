@@ -92,6 +92,10 @@ export const USER_DATA = {
 		on: 'material', sets: 'the meadow\'s material (a debug flag)', reads: 'SunShadow.ts',
 		means: 'a node that replaces the sun\'s map for the material',
 	},
+	sunSpread: {
+		on: 'material', sets: 'RefractedSun.ts bindTerrain', reads: 'SunShadow.ts',
+		means: 'a node of the radius (m) the key light\'s map widens the material\'s penumbra by: the water\'s forward scattering along the light\'s path under the water',
+	},
 	screenShadow: {
 		on: 'material', sets: 'MeadowShadows.ts receiveScreenShadow', reads: 'SunShadow.ts',
 		means: 'the material takes the key light\'s screen-space shadow',
