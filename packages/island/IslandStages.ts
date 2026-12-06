@@ -594,11 +594,12 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 }
 
 /** Registers what a scene jump clears of the island's (post/SceneHistory.ts): the islander's
- * clips and the falling leaves, each read when the jump comes (the islander and the leaves are
- * made late, or not at all). */
+ * clips, the falling leaves and the fish schools' simulation, each read when the jump comes (the
+ * islander and the leaves are made late, or not at all). */
 export function registerIslandHistories( render: RenderParts, island: IslandParts ) {
 
 	render.history.onJump( 'islanders', () => island.characters?.reset() );
 	render.history.onJump( 'falling leaves', () => island.fallingLeaves?.reset() );
+	render.history.onJump( 'fish schools', () => island.seaLife.reset() );
 
 }

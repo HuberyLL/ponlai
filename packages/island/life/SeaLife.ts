@@ -7,6 +7,7 @@ import { Swimmers, type Pose } from './Swimmers.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
 import { rayGeometry, turtleGeometry, jellyGeometry } from './CreatureGeometry.ts';
 import { makeSwimmerMaterial, swimmerCasterPosition, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
+import { School, RATE, STEP as SIM_STEP, type SchoolTuning, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
 import * as SP from './SeaSpecies.ts';
 
 // The sea's life round the island.
@@ -102,7 +103,9 @@ interface Home { x: number; z: number; reef?: { top: number; size: number } }
 
 // a group's route, its speed and start along it, its members' places and wander; a sphere round
 // everywhere its members can be (`bound`); the home its route runs round, if any
-interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home }
+// a schooling kind's group also steers each member in a stepped simulation (Schools.ts), toward its
+// target (`target`) within the target's radius (`radius`, m)
+interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home; school?: School; radius: number }
 
 interface Kind {
 	name: string;
@@ -147,6 +150,11 @@ interface Kind {
 	// its own light by night (a moon jelly's): its glow (the colour, linear, and the strength) and
 	// where each member's local light ends (m)
 	light?: { glow: { color: readonly [ number, number, number ]; level: number }; reach: number };
+	// a schooling kind: each member steers itself in a stepped simulation, toward the group's target
+	// on its route (Schools.ts)
+	school?: SchoolTuning;
+	// a predator the schools flee: how near it passes before they do (m from its centre)
+	threat?: number;
 }
 
 const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
@@ -308,6 +316,13 @@ function kinds(): Kind[] {
 
 			},
 			wander: [ 0.12, 0.08, 0.05 ], wanderPeriod: [ 3, 6 ],
+			// tight and of one heading: a short repulsion, a strong alignment, the school's common
+			// heading well kept; quick to turn and to burst away
+			school: {
+				zones: [ 1, 2.5, 6 ], neighbours: 7, blind: Math.PI / 3,
+				repel: 2.5, align: 1.4, attract: 0.7, target: 1.2, follow: 0.35, depth: 0.8, flat: 0.25,
+				turn: 3, accel: 0.8, pitch: 0.3, wander: 0.25, renew: 0.08, flee: 5, burst: 2.5,
+			},
 			home: { cell: 6, apart: 20, fits: ( H ) => sand( H, 3, - 1.5, - 4.5, 0.3, 10 ) },
 			route: ( H, home, rng ) => SwimPath.along( home, rng, { reach: [ 6, 14 ], least: 6, step: 3, levels: [ 4, 7 ], margin: 1, height: ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) }, ( x, z ) => H.coast( x, z ), moat( H, 2.5, - 1.2, - 6, - 1.2 ) ),
 		},
@@ -359,7 +374,7 @@ function kinds(): Kind[] {
 			// and the sandy shallows in long loops, its dorsal fin out of the water where it is under
 			// a metre deep; some three or four round an island of the default size
 			name: 'blacktip sharks', motion: 'fish', stroke: SHARK_STROKE, anatomy: SP.BLACKTIP, paint: fishSkin( SP.BLACKTIP_SKIN ), geometry: () => fishGeometry( SP.BLACKTIP, 0 ),
-			casts: true,
+			casts: true, threat: 3,
 			capacity: 6, groups: ( H ) => clamp( Math.round( H.coastLength / 160 ), 1, 6 ), members: [ 1, 1 ],
 			// 2.2 to 2.7 m here (SeaSpecies.ts on the sizes drawn); a tail beat of about half a hertz
 			// at its cruising speed
@@ -375,7 +390,7 @@ function kinds(): Kind[] {
 			// giant trevally: two to four together, patrolling the shallows' sand fast and wide, one
 			// behind the other and a little to the side
 			name: 'giant trevally', motion: 'fish', anatomy: SP.GIANT_TREVALLY, paint: fishSkin( SP.GIANT_TREVALLY_SKIN ), geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
-			casts: true,
+			casts: true, threat: 2.6,
 			capacity: 3 * 4, groups: ( H ) => clamp( Math.round( H.coastLength / 200 ), 1, 3 ), members: [ 2, 4 ],
 			scale: [ 1.6, 2.1 ], speed: [ 0.9, 1.2 ], freq: [ 1.0, 1.3 ], amp: 0.07, fold: 0.8,
 			clear: 0.6, ceiling: - 0.6, pitch: 0.25, bank: 0.5,
@@ -476,6 +491,8 @@ function kinds(): Kind[] {
 
 // how far a dispersed school spreads by night (times its day's formation)
 const DISPERSE = 2.5;
+// how far past its target's radius a school's fish may scatter from a threat (m), for its bound
+const SCATTER = 6;
 
 // the groups of `list`'s kinds on a habitat: each kind's routes, then each route's members
 function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[]> {
@@ -513,8 +530,16 @@ function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[
 			// (a school spread by night reaches DISPERSE times as far)
 			const up = Math.max( ...members.map( ( m ) => Math.abs( m.c ) + m.wc ) ), b = path.bound;
 			const reach = K.night === 'disperse' ? DISPERSE : 1;
-			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 );
-			groups.push( { kind: K, path, speed: between( rng, K.speed ), s0: rng() * path.length, members, bound, home } );
+			// a school's target pulls nothing within its radius: the formation's root-mean-square
+			// reach, a little widened (a fish steering itself strays past its place, and a threat
+			// scatters it: SCATTER more)
+			const radius = 1.3 * Math.sqrt( members.reduce( ( r, m ) => r + m.a * m.a + m.b * m.b, 0 ) / n );
+			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 + ( K.school ? radius * reach + SCATTER : 0 ) );
+			const speed = between( rng, K.speed ), s0 = rng() * path.length;
+			// each fish cruises near the group's speed (hashes, not the group's stream, so the kinds'
+			// draws stay as they were); the school's seed is its kind's and its route's
+			const school = K.school && new School( members.map( ( m, k ) => ( { scale: m.scale, freq: m.freq, cruise: speed * ( 0.95 + 0.1 * hash3i( k, 7, salt ) ) } ) ), K.school, ( salt * 131 + Math.round( path.length * 16 ) ) | 0 );
+			groups.push( { kind: K, path, speed, s0, members, bound, home, school: school || undefined, radius } );
 			yield;
 
 		}
@@ -569,116 +594,173 @@ const DUSK = [ 1, - 4 ] as const;
 // outweighs what is left of its wander
 const HOLD = 0.05;
 
-export class SeaLife {
+// the steps run before a start's first frame (WARMUP) and the most a frame takes before the schools
+// start again where the clock is instead (CATCHUP: a jump of the clock that was no scene jump, a
+// clock set back)
+const WARMUP = 4 * RATE;
+const CATCHUP = 3 * RATE;
+// how far ahead of a threat's centre its reach is centred (m per metre of its length): prey flee
+// what comes at them
+const THREAT_LEAD = 0.3;
 
-	readonly group = new THREE.Group();
-	private readonly kinds: Kind[];
-	private readonly meshes: Swimmers[];
+/** How the sea's creatures move, without anything drawn: the groups laid out on a habitat, the
+ * routed kinds' places as functions of the scene time and the schools' stepped simulation
+ * (tools/island/verify-sea-life.mjs `--schools` runs it headless). */
+export class SeaLifeMotion {
+
 	/** The habitat the groups are laid out on (the diagnostics' map, tools/island/sea-map.mjs). */
 	readonly habitat: SeaHabitat;
-	private readonly groups: Group[];
-	private readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
+	protected readonly kinds: Kind[];
+	protected readonly groups: Group[];
+	protected readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	// a member's place by night on its route (`rest`)
 	private readonly station: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	// the night's share (0 by day .. 1 by night: DUSK), set each update
-	private night = 0;
+	protected night = 0;
 	// what the last `where` left for the heading: the route's (or the station's) heading and how far
 	// to drift along it (HOLD)
-	private hx = 0;
-	private hz = 1;
-	private hold = 0;
-	private readonly pose: Pose = { x: 0, y: 0, z: 0, scale: 1, qx: 0, qy: 0, qz: 0, qw: 1, phase: 0, amp: 0, bend: 0, fold: 0, px: 0, py: 0, pz: 0, pphase: 0 };
+	protected hx = 0;
+	protected hz = 1;
+	protected hold = 0;
+	// the schools' step (they all keep the same), and whether the next advance starts them again
+	private stepNumber = 0;
+	private restartDue = true;
+	// where the last advance's frame lies between the last two steps (0 .. 1)
+	protected between = 0;
+	// each school, its water, its target at the last step and the nearest threat to that (m, level)
+	private readonly schools: { g: Group; water: SchoolWater; target: SchoolTarget; closest: number }[] = [];
+	private readonly threatGroups: Group[];
+	private readonly threats: Threat[] = [];
+	private readonly near: Threat[] = [];
 
-	private readonly shared: Shared;
-	// the lamps' scale: 2 to minus the exposure's night lift (stops), as the island's other lights
-	private readonly lamp: number;
+	constructor( habitat: SeaHabitat ) {
 
-	/** `nightMeterLift`: the stops the metered exposure rises by from the twilight to a clear night
-	 * (look/ExposureLook.ts), which the moon jellies' light is scaled by, as the yunpeng's is. */
-	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, time: number, nightMeterLift: number ) {
-
-		this.group.name = 'sea life';
-		this.shared = shared;
-		this.lamp = 2 ** - nightMeterLift;
-		this.kinds = kinds();
-		this.meshes = this.kinds.map( ( K ) => {
-
-			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
-			const s = new Swimmers( K.name, K.geometry(), material, K.capacity );
-			this.group.add( s.mesh );
-			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );
-			return s;
-
-		} );
 		this.habitat = habitat;
+		this.kinds = kinds();
 		this.groups = runSteps( layout( habitat, this.kinds ) );
-		// a local light per member of a kind with a light of its own, in the groups' order: under the
-		// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts
-		// `jellyLightPerGlow`) over its diameter squared, scaled as the glow is (`lamp`)
-		const perGlow = jellyLightPerGlow();
 		for ( const g of this.groups ) {
 
-			const light = g.kind.light;
-			if ( ! light ) continue;
-			for ( const m of g.members ) {
+			if ( ! g.school ) continue;
+			const K = g.kind;
+			this.schools.push( { g, water: { floor: ( x, z ) => habitat.floor( x, z ), clear: K.clear, ceiling: K.ceiling }, target: { x: 0, y: 0, z: 0, hx: 0, hz: 1, speed: g.speed, radius: g.radius, spread: 1 }, closest: Infinity } );
 
-				const k = light.glow.level * this.lamp * perGlow * m.scale * m.scale;
-				const base = new THREE.Vector3( ...light.glow.color ).multiplyScalar( k );
-				this.glowing.push( { g, m, base, source: { position: new THREE.Vector3(), intensity: base.clone(), range: light.reach, water: true } } );
+		}
+		this.threatGroups = this.groups.filter( ( g ) => g.kind.threat );
+		for ( const g of this.threatGroups ) for ( let k = 0; k < g.members.length; k ++ ) this.threats.push( { x: 0, y: 0, z: 0, hx: 0, hz: 1, reach: g.kind.threat! } );
+
+	}
+
+	/** A scene jump: the next advance starts the schools again at its time. */
+	reset(): void {
+
+		this.restartDue = true;
+
+	}
+
+	/** Takes the schools to scene time `time`: the steps it crosses on the clock's grid of steps
+	 * (none paused), or a fresh start WARMUP steps back and the steps from there, after a reset, a
+	 * clock set back or one moved on more than CATCHUP steps. `night`, the night's share to read the
+	 * dispersal by. */
+	advance( time: number, night = this.night ): void {
+
+		this.night = night;
+		const N = Math.floor( time * RATE );
+		this.between = time * RATE - N;
+		if ( this.schools.length === 0 ) return;
+		if ( this.restartDue || N < this.stepNumber || N - this.stepNumber > CATCHUP ) {
+
+			this.restart( N - WARMUP );
+			this.restartDue = false;
+
+		}
+		while ( this.stepNumber < N ) this.step();
+
+	}
+
+	// starts every school at step k: each fish where its formation puts it at k's time, with that
+	// motion's velocity (a finite difference of the same function) and its stroke's phase
+	private restart( k: number ): void {
+
+		const t = k * SIM_STEP, p0 = this.p0, p1 = this.p1;
+		for ( const { g } of this.schools ) {
+
+			const members = g.members;
+			g.school!.start( k, ( i, out ) => {
+
+				this.where( g, members[ i ], t, p0 );
+				this.where( g, members[ i ], t - STEP, p1 );
+				out.x = p0.x; out.y = p0.y; out.z = p0.z;
+				out.vx = ( p0.x - p1.x ) / STEP; out.vy = ( p0.y - p1.y ) / STEP; out.vz = ( p0.z - p1.z ) / STEP;
+
+			}, ( i ) => members[ i ].phase + TAU * members[ i ].freq * t );
+
+		}
+		this.stepNumber = k;
+
+	}
+
+	// one step of every school: the targets and the threats at the step's time
+	private step(): void {
+
+		const k = ++ this.stepNumber, t = k * SIM_STEP;
+		// the threats where their routes put them
+		let n = 0;
+		for ( const g of this.threatGroups ) for ( const m of g.members ) {
+
+			const h = this.threats[ n ++ ];
+			this.where( g, m, t, this.p0 );
+			const lead = THREAT_LEAD * m.scale;
+			h.hx = this.hx; h.hz = this.hz;
+			h.x = this.p0.x + h.hx * lead; h.y = this.p0.y; h.z = this.p0.z + h.hz * lead;
+
+		}
+		for ( const S of this.schools ) {
+
+			const { g, target } = S, K = g.kind, H = this.habitat, q = this.at;
+			g.path.at( g.s0 + g.speed * t, q );
+			const floor = H.floor( q.x, q.z ) + K.clear;
+			target.x = q.x; target.z = q.z; target.hx = q.hx; target.hz = q.hz;
+			target.y = Math.min( K.ceiling, Math.max( floor, q.y ) );
+			target.spread = this.spread( K );
+			// (only the threats that can reach the school)
+			this.near.length = 0;
+			const far = target.radius * target.spread * 3 + SCATTER;
+			S.closest = Infinity;
+			for ( const h of this.threats ) {
+
+				const d = Math.hypot( h.x - target.x, h.z - target.z );
+				S.closest = Math.min( S.closest, d );
+				if ( d < far + h.reach ) this.near.push( h );
 
 			}
+			g.school!.step( target, this.near, S.water );
 
 		}
-		this.update( time, 0 );
 
 	}
 
-	// the members that give a light of their own, each with its source and its intensity at the
-	// pulse's share 1
-	private readonly glowing: { g: Group; m: Member; base: THREE.Vector3; source: LocalSource }[] = [];
-	private readonly sources: LocalSource[] = [];
-
-	/** The lights of the members that give one (the moon jellies), every one wherever the camera
-	 * looks, at scene time `time`: each at its bell, as bright as its glow's pulse (`jellyPulse` at
-	 * its stroke's phase). A function of the time alone, as their poses are; the same sources each
-	 * call, moved. */
-	glowSources( time: number ): LocalSource[] {
-
-		this.sources.length = 0;
-		for ( const { g, m, base, source } of this.glowing ) {
-
-			this.where( g, m, time, this.p0 );
-			source.position.set( this.p0.x, this.p0.y, this.p0.z );
-			source.intensity.copy( base ).multiplyScalar( jellyPulse( m.phase + TAU * m.freq * time ) );
-			this.sources.push( source );
-
-		}
-		return this.sources;
-
-	}
-
-	/** The meshes of the kinds that never reach the sea's surface: the highest a kind's centre
-	 * rises (its least depth, `ceiling`, to which a breath rises) plus half its longest body stays
-	 * under the sea's level. The sea's mirror leaves them out (render/ocean/SeaMirror.ts `leaveOut`);
-	 * the breathers and the whale shark near the surface stay in it. */
-	underSea(): THREE.Object3D[] {
-
-		const level = this.shared.waterLevel.value;
-		return this.kinds.flatMap( ( K, k ) => K.ceiling + 0.5 * K.scale[ 1 ] < level ? [ this.meshes[ k ].mesh ] : [] );
-
-	}
-
-	/** Where each kind swims at scene time `time` (the diagnostics' map): every member's ( x, z ). */
+	/** Where each kind swims at scene time `time` (the diagnostics' map): every member's ( x, z ); a
+	 * school's as its simulation last drew it. */
 	places( time: number ): Record<string, number[]> {
 
 		const out: Record<string, number[]> = {};
+		const s = this.sample;
 		for ( const g of this.groups ) {
 
 			const list = out[ g.kind.name ] ??= [];
-			for ( const m of g.members ) {
+			for ( let i = 0; i < g.members.length; i ++ ) {
 
-				this.where( g, m, time, this.p0 );
-				list.push( this.p0.x, this.p0.z );
+				if ( g.school ) {
+
+					g.school.sample( i, this.between, s );
+					list.push( s.x, s.z );
+
+				} else {
+
+					this.where( g, g.members[ i ], time, this.p0 );
+					list.push( this.p0.x, this.p0.z );
+
+				}
 
 			}
 
@@ -696,44 +778,29 @@ export class SeaLife {
 
 	}
 
-	/** Writes every creature at scene time `time`; `dt` the clock's step since the last frame (0
-	 * paused: the previous position is the current one); with `view`, the camera's view-projection,
-	 * only the groups that can lie in it, or cast a shadow there (all, without one); `elevation`, the sun's (degrees), which sets the
-	 * night's share (DUSK; none: the day's); `glow`, the night's share of the creatures' own light
-	 * (sky/DayCycle.ts `nightGlowShare`: the moon jellies'). */
-	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
+	/** The schools (the headless check): each its kind's name, its fish's last step (Schools.ts
+	 * `state`), its target, its fish's lengths, its kind's gap over the floor, highest swim and zones'
+	 * radii (body lengths), and the nearest threat to its target (m, level). */
+	schoolStates(): { name: string; state: Float64Array; target: SchoolTarget; scales: number[]; clear: number; ceiling: number; zones: readonly number[]; closest: number }[] {
 
-		setSwimmerGlow( glow * this.lamp );
-		this.night = elevation === undefined ? 0 : smooth( DUSK[ 0 ], DUSK[ 1 ], elevation );
-		for ( const m of this.meshes ) m.begin();
-		if ( view ) this.frustum.setFromProjectionMatrix( view );
-		for ( const g of this.groups ) {
-
-			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
-			if ( g.kind.night === 'shelter' && this.night >= 1 ) continue;
-			if ( view && ! this.frustum.intersectsSphere( g.bound ) ) continue;
-			const mesh = this.meshes[ this.kinds.indexOf( g.kind ) ];
-			for ( const m of g.members ) mesh.push( this.write( g, m, time, dt ) );
-
-		}
-		for ( const m of this.meshes ) m.end();
+		return this.schools.map( ( { g, target, closest } ) => ( { name: g.kind.name, state: g.school!.state, target, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, zones: g.kind.school!.zones, closest } ) );
 
 	}
 
-	private readonly frustum = new THREE.Frustum();
-
-	// ------------------------------------------------------------------ the motion
+	protected readonly p0 = { x: 0, y: 0, z: 0 };
+	protected readonly p1 = { x: 0, y: 0, z: 0 };
+	protected readonly sample: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0 };
 
 	// a dispersing school's spread at the night's share (1 by day)
-	private spread( K: Kind ): number {
+	protected spread( K: Kind ): number {
 
 		return K.night === 'disperse' ? 1 + ( DISPERSE - 1 ) * this.night : 1;
 
 	}
 
-	// the member's place at time t, into `out`; leaves the route's point in `at`, and in `hx`, `hz`
-	// and `hold` the heading it keeps while it holds still
-	private where( g: Group, m: Member, t: number, out: { x: number; y: number; z: number } ): void {
+	// the member's place at time t on its route, in its formation, into `out`; leaves the route's
+	// point in `at`, and in `hx`, `hz` and `hold` the heading it keeps while it holds still
+	protected where( g: Group, m: Member, t: number, out: { x: number; y: number; z: number } ): void {
 
 		const K = g.kind, H = this.habitat, q = this.at, k = this.spread( K );
 		const w = m.wf * t;
@@ -786,7 +853,7 @@ export class SeaLife {
 	}
 
 	// a forager's share of its stop with its head down, at time t (0 while it swims on)
-	private probing( K: Kind, m: Member, t: number ): number {
+	protected probing( K: Kind, m: Member, t: number ): number {
 
 		if ( ! K.probe ) return 0;
 		const f = ( t + m.offset ) / ( K.probe.every ?? m.period ), u = f - Math.floor( f );
@@ -794,8 +861,154 @@ export class SeaLife {
 
 	}
 
-	private readonly p0 = { x: 0, y: 0, z: 0 };
-	private readonly p1 = { x: 0, y: 0, z: 0 };
+}
+
+export class SeaLife extends SeaLifeMotion {
+
+	readonly group = new THREE.Group();
+	private readonly meshes: Swimmers[];
+	private readonly pose: Pose = { x: 0, y: 0, z: 0, scale: 1, qx: 0, qy: 0, qz: 0, qw: 1, phase: 0, amp: 0, bend: 0, fold: 0, px: 0, py: 0, pz: 0, pphase: 0 };
+
+	private readonly shared: Shared;
+	// the lamps' scale: 2 to minus the exposure's night lift (stops), as the island's other lights
+	private readonly lamp: number;
+
+	/** `nightMeterLift`: the stops the metered exposure rises by from the twilight to a clear night
+	 * (look/ExposureLook.ts), which the moon jellies' light is scaled by, as the yunpeng's is. */
+	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, time: number, nightMeterLift: number ) {
+
+		super( habitat );
+		this.group.name = 'sea life';
+		this.shared = shared;
+		this.lamp = 2 ** - nightMeterLift;
+		this.meshes = this.kinds.map( ( K ) => {
+
+			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
+			const s = new Swimmers( K.name, K.geometry(), material, K.capacity );
+			this.group.add( s.mesh );
+			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );
+			return s;
+
+		} );
+		// a local light per member of a kind with a light of its own, in the groups' order: under the
+		// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts
+		// `jellyLightPerGlow`) over its diameter squared, scaled as the glow is (`lamp`)
+		const perGlow = jellyLightPerGlow();
+		for ( const g of this.groups ) {
+
+			const light = g.kind.light;
+			if ( ! light ) continue;
+			for ( const m of g.members ) {
+
+				const k = light.glow.level * this.lamp * perGlow * m.scale * m.scale;
+				const base = new THREE.Vector3( ...light.glow.color ).multiplyScalar( k );
+				this.glowing.push( { g, m, base, source: { position: new THREE.Vector3(), intensity: base.clone(), range: light.reach, water: true } } );
+
+			}
+
+		}
+		this.update( time, 0 );
+		// (the schools start again at the first frame, with its night's share: the sky's elevation is
+		// set each frame, so the share given here may not be the scene's; a load then starts them as
+		// a scene jump does)
+		this.reset();
+
+	}
+
+	// the members that give a light of their own, each with its source and its intensity at the
+	// pulse's share 1
+	private readonly glowing: { g: Group; m: Member; base: THREE.Vector3; source: LocalSource }[] = [];
+	private readonly sources: LocalSource[] = [];
+
+	/** The lights of the members that give one (the moon jellies), every one wherever the camera
+	 * looks, at scene time `time`: each at its bell, as bright as its glow's pulse (`jellyPulse` at
+	 * its stroke's phase). A function of the time alone, as their poses are; the same sources each
+	 * call, moved. */
+	glowSources( time: number ): LocalSource[] {
+
+		this.sources.length = 0;
+		for ( const { g, m, base, source } of this.glowing ) {
+
+			this.where( g, m, time, this.p0 );
+			source.position.set( this.p0.x, this.p0.y, this.p0.z );
+			source.intensity.copy( base ).multiplyScalar( jellyPulse( m.phase + TAU * m.freq * time ) );
+			this.sources.push( source );
+
+		}
+		return this.sources;
+
+	}
+
+	/** The meshes of the kinds that never reach the sea's surface: the highest a kind's centre
+	 * rises (its least depth, `ceiling`, to which a breath rises) plus half its longest body stays
+	 * under the sea's level. The sea's mirror leaves them out (render/ocean/SeaMirror.ts `leaveOut`);
+	 * the breathers and the whale shark near the surface stay in it. */
+	underSea(): THREE.Object3D[] {
+
+		const level = this.shared.waterLevel.value;
+		return this.kinds.flatMap( ( K, k ) => K.ceiling + 0.5 * K.scale[ 1 ] < level ? [ this.meshes[ k ].mesh ] : [] );
+
+	}
+
+	/** Takes the schools to scene time `time` (`advance`: every school, in view or not, since where a
+	 * school is depends on every step it took) and writes every creature there; `dt` the clock's
+	 * step since the last frame (0 paused: no step, and the previous position is the current one);
+	 * with `view`, the camera's view-projection, only the groups that can lie in it, or cast a shadow
+	 * there (all, without one); `elevation`, the sun's (degrees), which sets the night's share (DUSK;
+	 * none: the day's); `glow`, the night's share of the creatures' own light (sky/DayCycle.ts
+	 * `nightGlowShare`: the moon jellies'). */
+	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
+
+		setSwimmerGlow( glow * this.lamp );
+		this.advance( time, elevation === undefined ? 0 : smooth( DUSK[ 0 ], DUSK[ 1 ], elevation ) );
+		for ( const m of this.meshes ) m.begin();
+		if ( view ) this.frustum.setFromProjectionMatrix( view );
+		for ( const g of this.groups ) {
+
+			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
+			if ( g.kind.night === 'shelter' && this.night >= 1 ) continue;
+			if ( view && ! this.frustum.intersectsSphere( g.bound ) ) continue;
+			const mesh = this.meshes[ this.kinds.indexOf( g.kind ) ];
+			if ( g.school ) for ( let i = 0; i < g.members.length; i ++ ) mesh.push( this.writeSchooling( g, i, dt ) );
+			else for ( const m of g.members ) mesh.push( this.write( g, m, time, dt ) );
+
+		}
+		for ( const m of this.meshes ) m.end();
+
+	}
+
+	private readonly frustum = new THREE.Frustum();
+
+	// a schooling fish between its school's last two steps: its heading and pitch its velocity's, its
+	// bend and bank its turn's, its stroke's phase the simulation's (whose frequency follows the
+	// speed); the previous place a frame's step back along its velocity
+	private writeSchooling( g: Group, i: number, dt: number ): Pose {
+
+		const K = g.kind, m = g.members[ i ], P = this.pose, s = g.school!.sample( i, this.between, this.sample );
+		const vh = Math.sqrt( s.vx * s.vx + s.vz * s.vz ) + 1e-9, speed = Math.sqrt( vh * vh + s.vy * s.vy );
+		const yaw = Math.atan2( s.vx, s.vz );
+		const pitch = clamp( Math.atan2( s.vy, vh ), - K.pitch, K.pitch );
+		// a coordinated turn's bank (as `write`'s), and for a kind whose flanks flash, a roll with the
+		// rate it turns at, so a school that turns together flashes together
+		let roll = - Math.atan( speed * speed * s.curve / 9.81 ) * K.bank * 4;
+		if ( K.flash ) roll -= K.flash * clamp( s.curve * speed / 1.5, - 1, 1 );
+		roll = clamp( roll, - 0.7, 0.7 );
+		_e.set( - pitch, yaw, roll );
+		_q.setFromEuler( _e );
+		P.x = s.x; P.y = s.y; P.z = s.z; P.scale = m.scale;
+		P.qx = _q.x; P.qy = _q.y; P.qz = _q.z; P.qw = _q.w;
+		P.bend = clamp( - s.curve * m.scale / 2, - 0.3, 0.3 );
+		P.amp = K.amp;
+		P.fold = K.fold;
+		P.phase = s.phase % TAU;
+		const rate = clamp( speed / Math.max( g.speed, 1e-3 ), 0.5, 2.5 );
+		P.pphase = ( s.phase - TAU * m.freq * rate * dt ) % TAU;
+		// (the previous place feeds the temporal modes' motion vectors alone: Swimmers.ts iBefore)
+		const back = dt > 0 && TEMPORAL ? dt : 0;
+		P.px = s.x - s.vx * back; P.py = s.y - s.vy * back; P.pz = s.z - s.vz * back;
+		return P;
+
+	}
 
 	private write( g: Group, m: Member, t: number, dt: number ): Pose {
 
