@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { type Shared, type WaveMaps, type SwimmerCapsule, type LocalLightKind, type LocalSource, SWIMMER_SHADOWS, TEMPORAL, runSteps, setSwimmerShadows } from '../../render/index.ts';
+import { type Shared, type WaveMaps, type LocalLightKind, type LocalSource, TEMPORAL, runSteps } from '../../render/index.ts';
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
 import { rayGeometry, turtleGeometry, jellyGeometry } from './CreatureGeometry.ts';
-import { makeSwimmerMaterial, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
+import { makeSwimmerMaterial, swimmerCasterPosition, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
 import * as SP from './SeaSpecies.ts';
 
 // The sea's life round the island.
@@ -69,10 +69,12 @@ import * as SP from './SeaSpecies.ts';
 // member that holds still (resting, or a forager stopped) keeps its place's heading (HOLD).
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
-// sea is: the water shows them as it shows the floor (Water.ts, refraction). The larger kinds'
-// bodies and the schools' outlines cast shadows on the floor (render/lighting/SwimmerShadows.ts):
-// each frame the strongest of those that can lie in the camera's view. A group wholly out of the
-// camera's view is skipped: neither posed nor drawn.
+// sea is: the water shows them as it shows the floor (Water.ts, refraction). The kinds whose shadow
+// shows on the floor from the island's view (`casts`: the large ones, the parrotfish and the
+// schools over the sand and in the passes) draw their own meshes into the swimmers' shadow map each
+// frame (render/lighting/SwimmerShadows.ts), so a shadow has its animal's shape and a school's
+// its fish's. A group wholly out of the camera's view is skipped: neither posed nor drawn, nor
+// casting (its bound reaches 10 m under its route, over the floor its shadow falls on).
 
 const TAU = Math.PI * 2;
 // the finite difference's step (s) for the heading and the pitch
@@ -98,9 +100,9 @@ interface Member {
 // the reef takes a point on the sand at a body's foot instead (`feet`, of no size)
 interface Home { x: number; z: number; reef?: { top: number; size: number } }
 
-// a school's half-extent along its route and across it (m), its members' places and wander; a
-// sphere round everywhere its members can be (`bound`); the home its route runs round, if any
-interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; along: number; across: number; bound: THREE.Sphere; home?: Home }
+// a group's route, its speed and start along it, its members' places and wander; a sphere round
+// everywhere its members can be (`bound`); the home its route runs round, if any
+interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home }
 
 interface Kind {
 	name: string;
@@ -140,11 +142,8 @@ interface Kind {
 	height?: ( y: number, t: number, m: Member, x: number, z: number, H: SeaHabitat ) => number;
 	// the stroke's amplitude at a time (an eagle ray's glides)
 	ampAt?: ( t: number, m: Member ) => number;
-	// the shadow it casts on the floor (render/lighting/SwimmerShadows.ts): a capsule along the
-	// body or across the span (a ray's wings), its half-length and radius in units of the scale
-	shadow?: { across: boolean; half: number; radius: number };
-	// a school's shadow: the share of the beam its fish stop over its outline from above
-	school?: number;
+	// whether it casts a shadow on what lies under it (render/lighting/SwimmerShadows.ts)
+	casts?: boolean;
 	// its own light by night (a moon jelly's): its glow (the colour, linear, and the strength) and
 	// where each member's local light ends (m)
 	light?: { glow: { color: readonly [ number, number, number ]; level: number }; reach: number };
@@ -283,7 +282,7 @@ function kinds(): Kind[] {
 	};
 	return [
 		{
-			name: 'mullet', motion: 'fish', school: 0.35, anatomy: SP.MULLET, paint: fishSkin( SP.MULLET_SKIN ), geometry: () => fishGeometry( SP.MULLET, 1 ),
+			name: 'mullet', motion: 'fish', casts: true, anatomy: SP.MULLET, paint: fishSkin( SP.MULLET_SKIN ), geometry: () => fishGeometry( SP.MULLET, 1 ),
 			capacity: 8 * 48, groups: ( H ) => clamp( Math.round( H.coastLength / 40 ), 3, 8 ), members: [ 18, 48 ],
 			scale: [ 0.7, 0.95 ], speed: [ 0.5, 0.7 ], freq: [ 1.8, 2.4 ], amp: 0.085, fold: 0.7,
 			clear: 0.45, ceiling: - 0.5, pitch: 0.3, bank: 0.5,
@@ -298,7 +297,7 @@ function kinds(): Kind[] {
 		{
 			// hardyhead silversides: dense schools of some two hundred just under the surface over the bare
 			// sand of the shallows, their flanks flashing as the school turns; spread out by night
-			name: 'silversides', motion: 'fish', school: 0.6, night: 'disperse', anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
+			name: 'silversides', motion: 'fish', casts: true, night: 'disperse', anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
 			capacity: 6 * 280, groups: ( H ) => clamp( Math.round( H.coastLength / 60 ), 2, 6 ), members: [ 160, 280 ],
 			scale: [ 0.22, 0.3 ], speed: [ 0.25, 0.4 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
 			clear: 0.3, ceiling: - 0.18, pitch: 0.3, bank: 0.6, flash: 0.5,
@@ -314,7 +313,7 @@ function kinds(): Kind[] {
 		},
 		{
 			name: 'green turtles', motion: 'turtle', night: 'rest', paint: turtleSkin( SP.TURTLE_SKIN ), geometry: () => turtleGeometry( 0 ),
-			shadow: { across: false, half: 0.22, radius: 0.3 },
+			casts: true,
 			// one to a few hundred square metres of seagrass: some one or two on an island of the
 			// default size, the meadows lying on the sheltered shallows' sand
 			// (Bathymetry.ts seabedBeds)
@@ -340,7 +339,7 @@ function kinds(): Kind[] {
 			// the sand flats and the slope's sand: no seagrass, no hard ground), gliding a metre or
 			// so over it; some two or three round an island of the default size
 			name: 'eagle rays', motion: 'eagleRay', paint: raySkin( SP.EAGLE_RAY_SKIN ), geometry: () => rayGeometry( 0 ),
-			shadow: { across: true, half: 0.3, radius: 0.16 },
+			casts: true,
 			capacity: 4 * 2, groups: ( H ) => clamp( Math.round( H.coastLength / 300 ), 1, 4 ), members: [ 1, 2 ],
 			// the disc 1.8 to 2.6 m across; the wings' tips swing some 35 degrees either way in a full
 			// flap (`amp`, rad)
@@ -360,7 +359,7 @@ function kinds(): Kind[] {
 			// and the sandy shallows in long loops, its dorsal fin out of the water where it is under
 			// a metre deep; some three or four round an island of the default size
 			name: 'blacktip sharks', motion: 'fish', stroke: SHARK_STROKE, anatomy: SP.BLACKTIP, paint: fishSkin( SP.BLACKTIP_SKIN ), geometry: () => fishGeometry( SP.BLACKTIP, 0 ),
-			shadow: { across: false, half: 0.36, radius: 0.075 },
+			casts: true,
 			capacity: 6, groups: ( H ) => clamp( Math.round( H.coastLength / 160 ), 1, 6 ), members: [ 1, 1 ],
 			// 2.2 to 2.7 m here (SeaSpecies.ts on the sizes drawn); a tail beat of about half a hertz
 			// at its cruising speed
@@ -376,7 +375,7 @@ function kinds(): Kind[] {
 			// giant trevally: two to four together, patrolling the shallows' sand fast and wide, one
 			// behind the other and a little to the side
 			name: 'giant trevally', motion: 'fish', anatomy: SP.GIANT_TREVALLY, paint: fishSkin( SP.GIANT_TREVALLY_SKIN ), geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
-			shadow: { across: false, half: 0.36, radius: 0.08 },
+			casts: true,
 			capacity: 3 * 4, groups: ( H ) => clamp( Math.round( H.coastLength / 200 ), 1, 3 ), members: [ 2, 4 ],
 			scale: [ 1.6, 2.1 ], speed: [ 0.9, 1.2 ], freq: [ 1.0, 1.3 ], amp: 0.07, fold: 0.8,
 			clear: 0.6, ceiling: - 0.6, pitch: 0.25, bank: 0.5,
@@ -389,7 +388,7 @@ function kinds(): Kind[] {
 			// 10 to 12 m, a grown one, its tail sweeping slowly; its dorsal fin's tip a little under the
 			// surface
 			name: 'whale shark', motion: 'fish', stroke: SHARK_STROKE, anatomy: SP.WHALE_SHARK, paint: fishSkin( SP.WHALE_SHARK_SKIN ), geometry: () => fishGeometry( SP.WHALE_SHARK, 0 ),
-			shadow: { across: false, half: 0.36, radius: 0.085 },
+			casts: true,
 			capacity: 1, groups: () => 1, members: [ 1, 1 ],
 			scale: [ 10, 12 ], speed: [ 0.8, 1.0 ], freq: [ 0.16, 0.22 ], amp: 0.085, fold: 0,
 			clear: 2, ceiling: - 2.6, pitch: 0.15, bank: 0.3,
@@ -438,7 +437,7 @@ function kinds(): Kind[] {
 			},
 		},
 		{
-			name: 'parrotfish', motion: 'fish', night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
+			name: 'parrotfish', motion: 'fish', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
 			capacity: 26 * 6, groups: ( H ) => reefGroups( H, 6, 16 ), members: [ 2, 6 ],
 			scale: [ 0.75, 1.1 ], speed: [ 0.25, 0.4 ], freq: [ 1.3, 1.9 ], amp: 0.06, fold: 0.3,
 			clear: 0.6, ceiling: - 0.9, pitch: 0.35, bank: 0.45,
@@ -455,7 +454,7 @@ function kinds(): Kind[] {
 		{
 			// schools of some sixty picking plankton in mid-water where the current runs: in
 			// the passes through the reef; down to the pass's floor and out of sight by night
-			name: 'fusiliers', motion: 'fish', school: 0.4, night: 'shelter', anatomy: SP.FUSILIER, paint: fishSkin( SP.FUSILIER_SKIN ), geometry: () => fishGeometry( SP.FUSILIER, 2 ),
+			name: 'fusiliers', motion: 'fish', casts: true, night: 'shelter', anatomy: SP.FUSILIER, paint: fishSkin( SP.FUSILIER_SKIN ), geometry: () => fishGeometry( SP.FUSILIER, 2 ),
 			capacity: 6 * 96, groups: ( H ) => reefGroups( H, 12, 6 ), members: [ 36, 96 ],
 			scale: [ 0.35, 0.48 ], speed: [ 0.3, 0.45 ], freq: [ 2.8, 3.6 ], amp: 0.08, fold: 0.7,
 			clear: 1, ceiling: - 0.8, pitch: 0.3, bank: 0.6, flash: 0.25,
@@ -508,14 +507,14 @@ function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[
 				} );
 
 			}
-			const along = Math.max( ...members.map( ( m ) => Math.abs( m.a ) + m.wa ) ), across = Math.max( ...members.map( ( m ) => Math.abs( m.b ) + m.wb ) );
+			const across = Math.max( ...members.map( ( m ) => Math.abs( m.b ) + m.wb ) );
 			// (a member keeps within its place's reach of the route, and above it no higher than
 			// the surface, below no lower than the floor under it, some 10 m)
 			// (a school spread by night reaches DISPERSE times as far)
 			const up = Math.max( ...members.map( ( m ) => Math.abs( m.c ) + m.wc ) ), b = path.bound;
 			const reach = K.night === 'disperse' ? DISPERSE : 1;
 			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 );
-			groups.push( { kind: K, path, speed: between( rng, K.speed ), s0: rng() * path.length, members, along, across, bound, home } );
+			groups.push( { kind: K, path, speed: between( rng, K.speed ), s0: rng() * path.length, members, bound, home } );
 			yield;
 
 		}
@@ -561,8 +560,6 @@ export function seaLifeCensus( H: SeaHabitat ): SeaLifeCensus[] {
 // ------------------------------------------------------------------ the sea's life
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
-// the least darkest share of a shadow worth a caster's place (render/lighting/SwimmerShadows.ts)
-const SHADOW_LEAST = 0.15;
 // the twilight's changeover (the sun's elevation, degrees): the reef's day fish take to the reef
 // as the sun sets and are in it some 20 minutes later, at about -4 degrees, and leave it in the
 // same window at dawn (the changeover in the twilight, Hobson 1972; the window is ours)
@@ -609,6 +606,7 @@ export class SeaLife {
 			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
 			const s = new Swimmers( K.name, K.geometry(), material, K.capacity );
 			this.group.add( s.mesh );
+			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );
 			return s;
 
 		} );
@@ -700,7 +698,7 @@ export class SeaLife {
 
 	/** Writes every creature at scene time `time`; `dt` the clock's step since the last frame (0
 	 * paused: the previous position is the current one); with `view`, the camera's view-projection,
-	 * only the groups and the shadows that can lie in it (all, without one); `elevation`, the sun's (degrees), which sets the
+	 * only the groups that can lie in it, or cast a shadow there (all, without one); `elevation`, the sun's (degrees), which sets the
 	 * night's share (DUSK; none: the day's); `glow`, the night's share of the creatures' own light
 	 * (sky/DayCycle.ts `nightGlowShare`: the moon jellies'). */
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
@@ -708,84 +706,21 @@ export class SeaLife {
 		setSwimmerGlow( glow * this.lamp );
 		this.night = elevation === undefined ? 0 : smooth( DUSK[ 0 ], DUSK[ 1 ], elevation );
 		for ( const m of this.meshes ) m.begin();
-		const casters = this.casters;
-		casters.length = 0;
-		this.culled = !! view;
 		if ( view ) this.frustum.setFromProjectionMatrix( view );
-		let n = 0;
 		for ( const g of this.groups ) {
 
 			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
 			if ( g.kind.night === 'shelter' && this.night >= 1 ) continue;
-			if ( this.culled && ! this.frustum.intersectsSphere( g.bound ) ) continue;
+			if ( view && ! this.frustum.intersectsSphere( g.bound ) ) continue;
 			const mesh = this.meshes[ this.kinds.indexOf( g.kind ) ];
-			const S = this.school.set( 0, 0, 0, 0 ), F = this._forward.set( 0, 0, 0 );
-			for ( const m of g.members ) {
-
-				const P = this.write( g, m, time, dt );
-				mesh.push( P );
-				if ( g.kind.shadow ) this.caster( g.kind.shadow, P, n ++, 1 );
-				if ( g.kind.school ) {
-
-					S.x += P.x; S.y += P.y; S.z += P.z;
-					F.add( this._axis.set( 0, 0, 1 ).applyQuaternion( _q.set( P.qx, P.qy, P.qz, P.qw ) ) );
-
-				}
-
-			}
-			if ( g.kind.school && g.members.length ) {
-
-				// the school's outline: a capsule as wide as the school along its mean heading (a school
-				// spread out by night stops less of the beam over a wider outline)
-				S.multiplyScalar( 1 / g.members.length );
-				F.y = 0;
-				if ( F.lengthSq() < 1e-6 ) F.set( 0, 0, 1 );
-				F.normalize();
-				const spread = this.spread( g.kind ), r = g.across * spread, half = Math.max( g.along * spread - r, 0 );
-				this.caster( { across: false, half: 1, radius: 1 }, { x: S.x, y: S.y, z: S.z, scale: 1 } as Pose, n ++, g.kind.school / ( spread * spread ), r, F.multiplyScalar( half ) );
-
-			}
+			for ( const m of g.members ) mesh.push( this.write( g, m, time, dt ) );
 
 		}
 		for ( const m of this.meshes ) m.end();
-		// the shadows worth drawing: those in view, the strongest first, a body near the floor
-		// before one high over it
-		casters.sort( ( a, b ) => b.strength - a.strength || a.order - b.order );
-		setSwimmerShadows( this.shared.swimmerShadows, casters.slice( 0, SWIMMER_SHADOWS ) );
 
 	}
 
-	private readonly casters: ( SwimmerCapsule & { strength: number; order: number } )[] = [];
-	private readonly pool: ( SwimmerCapsule & { strength: number; order: number } )[] = [];
-	private readonly _axis = new THREE.Vector3();
-	private readonly _forward = new THREE.Vector3();
-	private readonly school = new THREE.Vector4();
 	private readonly frustum = new THREE.Frustum();
-	private readonly _sphere = new THREE.Sphere();
-	// whether this frame's casters are culled to the camera's view (none given: all are kept)
-	private culled = false;
-
-	// a swimmer's capsule (render/lighting/SwimmerShadows.ts), kept if its shadow's darkest share
-	// times the share of the beam it stops (`cover`) reaches SHADOW_LEAST: a band 2r wide blurred over
-	// 2 forwardAngle times its height over the floor; and if the shadow can lie in view (a sphere
-	// round the body and the floor under it). A school passes its own radius and half-axis.
-	private caster( shadow: NonNullable<Kind[ 'shadow' ]>, P: Pose, order: number, cover: number, radius?: number, half?: THREE.Vector3 ): void {
-
-		const r = radius ?? shadow.radius * P.scale;
-		const floor = this.habitat.floor( P.x, P.z ), h = Math.max( P.y - floor, 0 );
-		const strength = Math.min( 1, 2 * r / Math.max( 2 * this.shared.forwardAngle.value * h, 0.02 ) ) * cover;
-		if ( strength < SHADOW_LEAST ) return;
-		const axis = half ?? this._axis.set( shadow.across ? 1 : 0, 0, shadow.across ? 0 : 1 ).applyQuaternion( _q.set( P.qx, P.qy, P.qz, P.qw ) ).multiplyScalar( shadow.half * P.scale );
-		this._sphere.center.set( P.x, ( P.y + floor ) / 2, P.z );
-		this._sphere.radius = axis.length() + r + h / 2 + 1;
-		if ( this.culled && ! this.frustum.intersectsSphere( this._sphere ) ) return;
-		const c = this.pool[ this.casters.length ] ?? ( this.pool[ this.casters.length ] = { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: 0, cover: 1, strength: 0, order: 0 } );
-		c.ax = P.x - axis.x; c.ay = P.y - axis.y; c.az = P.z - axis.z;
-		c.bx = P.x + axis.x; c.by = P.y + axis.y; c.bz = P.z + axis.z;
-		c.r = r; c.cover = cover; c.strength = strength; c.order = order;
-		this.casters.push( c );
-
-	}
 
 	// ------------------------------------------------------------------ the motion
 

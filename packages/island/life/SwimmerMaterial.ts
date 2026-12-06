@@ -103,17 +103,79 @@ const isPart = ( part: F, id: number ) => abs( part.sub( id ) ).lessThan( 0.5 );
  * quadratic's coefficients ( c0 + c1 u + c2 u^2: the share of the amplitude at u, 1 at the tail). */
 export interface Stroke { wave: number; envelope: readonly [ number, number, number ] }
 
+/** How a kind is posed (the vertex stage's): how it swims, a lofted kind's table (its wings fold
+ * about their roots) and a fish's stroke, where it is not a bony fish's. */
+export interface SwimmerBody { motion: Motion; anatomy?: Anatomy; stroke?: Stroke }
+
 /** The material for a mesh whose instances carry iPose ( x, y, z, length ), iTurn (quaternion),
- * iMotion ( phase, amplitude, bend, fold ) and iBefore ( the previous x, y, z, phase ). `anatomy`:
- * a lofted kind's table (its wings fold about their roots); `stroke`: a fish's stroke, where it
- * is not a bony fish's. */
-export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: Painter; anatomy?: Anatomy; stroke?: Stroke; shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
+ * iMotion ( phase, amplitude, bend, fold ) and iBefore ( the previous x, y, z, phase ). */
+export function makeSwimmerMaterial( o: SwimmerBody & { name: string; paint: Painter; shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
 	const aData = attribute( 'aData', 'vec4' );
+	const part = floor( aData.y.add( 0.01 ) );
+	const { posed, place } = swimmerPose( o );
 	const pose = attribute( 'iPose', 'vec4' ), turn = attribute( 'iTurn', 'vec4' );
 	const motion = attribute( 'iMotion', 'vec4' ), before = attribute( 'iBefore', 'vec4' );
+
+	mat.positionNode = Fn( () => {
+
+		const now = posed( motion.x );
+		normalLocal.assign( rotateQ( turn, now.n ) );
+		if ( TEMPORAL ) positionPrevious.assign( place( posed( before.w ).p, before.xyz ) );
+		return place( now.p, pose.xyz );
+
+	} )();
+	if ( TEMPORAL ) mat.userData.previousPosition = true;
+
+	const surface = o.paint( aData, part, positionGeometry );
+	// a clear body covers a share of its pixels: with 4 samples by alpha to coverage, its alpha the
+	// share of the samples it covers; with one, kept by an ordered dither's threshold, as the
+	// meadow's blades are (render/vegetation/Coverage.ts)
+	const alpha = surface.alpha;
+	mat.colorNode = alpha && ! ALPHA_TO_COVERAGE ? Fn( () => {
+
+		Discard( alpha.lessThanEqual( coverageDither() ) );
+		return surface.color;
+
+	} )() : surface.color;
+	if ( alpha && ALPHA_TO_COVERAGE ) {
+
+		mat.alphaToCoverage = true;
+		mat.opacityNode = alpha.clamp( 0, 1 );
+
+	}
+	if ( surface.glow ) mat.emissiveNode = surface.glow.mul( swimmerGlow );
+	mat.metalnessNode = surface.metal;
+	mat.roughnessNode = surface.rough;
+
+	// the skin reflects under the water at living tissue's share, the guanine's silver as in the air
+	// (a stack of thin crystal plates, a reflector made to work in water)
+	const silvered = surface.metal.div( SILVER_METAL ).clamp( 0, 1 );
+	const light = underwaterLight( o.shared, o.waveMaps, { specular: mix( float( TISSUE_UNDER_WATER ), float( 1 ), silvered ), swimmerShadows: false } );
+	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false } );
+	writeMeter( mat );
+	return mat;
+
+}
+
+/** Where the instance's vertex lies this frame (world): the shadow map's caster
+ * (render/lighting/SwimmerShadows.ts), posed and placed as the material does, with nothing of the
+ * previous frame. */
+export function swimmerCasterPosition( o: SwimmerBody ): V3 {
+
+	const { posed, place } = swimmerPose( o );
+	return Fn( () => place( posed( attribute( 'iMotion', 'vec4' ).x ).p, attribute( 'iPose', 'vec4' ).xyz ) )() as V3;
+
+}
+
+// The model posed at a phase of its stroke (the header), and placed by its instance.
+function swimmerPose( o: SwimmerBody ): { posed: ( phase: F ) => { p: V3; n: V3 }; place: ( p: V3, at: V3 ) => V3 } {
+
+	const aData = attribute( 'aData', 'vec4' );
+	const pose = attribute( 'iPose', 'vec4' ), turn = attribute( 'iTurn', 'vec4' );
+	const motion = attribute( 'iMotion', 'vec4' );
 	const part = floor( aData.y.add( 0.01 ) );
 	const u = aData.x;
 	const S = o.anatomy;
@@ -207,45 +269,7 @@ export function makeSwimmerMaterial( o: { name: string; motion: Motion; paint: P
 
 	};
 	const place = ( p: V3, at: V3 ) => rotateQ( turn, p.mul( pose.w ) ).add( at );
-
-	mat.positionNode = Fn( () => {
-
-		const now = posed( motion.x );
-		normalLocal.assign( rotateQ( turn, now.n ) );
-		if ( TEMPORAL ) positionPrevious.assign( place( posed( before.w ).p, before.xyz ) );
-		return place( now.p, pose.xyz );
-
-	} )();
-	if ( TEMPORAL ) mat.userData.previousPosition = true;
-
-	const surface = o.paint( aData, part, positionGeometry );
-	// a clear body covers a share of its pixels: with 4 samples by alpha to coverage, its alpha the
-	// share of the samples it covers; with one, kept by an ordered dither's threshold, as the
-	// meadow's blades are (render/vegetation/Coverage.ts)
-	const alpha = surface.alpha;
-	mat.colorNode = alpha && ! ALPHA_TO_COVERAGE ? Fn( () => {
-
-		Discard( alpha.lessThanEqual( coverageDither() ) );
-		return surface.color;
-
-	} )() : surface.color;
-	if ( alpha && ALPHA_TO_COVERAGE ) {
-
-		mat.alphaToCoverage = true;
-		mat.opacityNode = alpha.clamp( 0, 1 );
-
-	}
-	if ( surface.glow ) mat.emissiveNode = surface.glow.mul( swimmerGlow );
-	mat.metalnessNode = surface.metal;
-	mat.roughnessNode = surface.rough;
-
-	// the skin reflects under the water at living tissue's share, the guanine's silver as in the air
-	// (a stack of thin crystal plates, a reflector made to work in water)
-	const silvered = surface.metal.div( SILVER_METAL ).clamp( 0, 1 );
-	const light = underwaterLight( o.shared, o.waveMaps, { specular: mix( float( TISSUE_UNDER_WATER ), float( 1 ), silvered ), swimmerShadows: false } );
-	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false } );
-	writeMeter( mat );
-	return mat;
+	return { posed, place };
 
 }
 

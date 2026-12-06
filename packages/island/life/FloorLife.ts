@@ -7,7 +7,7 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
 import { haloAt, reefMapSteps, type ReefMap } from './ReefMap.ts';
-import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
+import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPosition, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSwell } from './FloorMaterial.ts';
 
 // The sea floor's fixed life.
 //
@@ -59,9 +59,11 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, seagrassPaint
 // Drawn as one instanced mesh per kind, its buffers made for what the layout laid out (the layout
 // runs once, at load, before them, so a kind has no limit of its own: how much grows is the layout's
 // constants', judged on what a frame costs), in the world's group, so the refracted sun's map
-// shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). It
-// casts no shadow. Each kind's colonies are kept sorted by CELL metres square of the floor, and only
-// the squares that can lie in the camera's view are drawn (`update`). Every kind has two levels
+// shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
+// that `casts` (the tables, whose plates stand over the sand) is drawn into that map too, every
+// colony at rest (`casters`); the others cast no shadow. Each kind's colonies are kept sorted by
+// CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
+// (`update`). Every kind has two levels
 // (FloorGeometry.ts): each instance is drawn by the level its screen size picks (the kind's
 // `lodPixels`), and the kinds' switches are set so that the island's views draw the far level, but
 // for the largest tables seen from the nearest. The far level's mesh draws every colony in view;
@@ -104,10 +106,13 @@ export interface FloorKind {
 	// each colony's own outline and height (FloorMaterial.ts `warp`, `tall`), and the plates' tiers
 	// (`tiers`)
 	warp?: number; tall?: number; tiers?: TierForm;
+	// whether it casts in the refracted sun's map (`casters`): a kind whose shadow on the floor is
+	// seen beside it, a plate standing over the sand
+	casts?: boolean;
 }
 
 const TAU = Math.PI * 2;
-const _eye = new THREE.Vector3();
+const _eye = new THREE.Vector3(), _p = new THREE.Vector3();
 const _up = new THREE.Vector3( 0, 1, 0 );
 // the least gap between two plates in tiers (m), and the shares of its scale a table tries in turn
 // where it does not fit: `tiers`
@@ -308,7 +313,7 @@ export function floorKinds(): FloorKind[] {
 			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, stiffness: 0.3, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
-			name: 'table coral', regrow: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough, TIER_MOST ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
+			name: 'table coral', regrow: true, casts: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
 			stiffness: 1e3, scale: [ 0.6, 2.5 ], radius: 0.5,
 			warp: 0.18, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: TIER_MOST, rise: TIER_RISE },
 		},
@@ -342,6 +347,9 @@ export function floorKinds(): FloorKind[] {
 export class FloorLife {
 
 	readonly group = new THREE.Group();
+	/** The casters of the refracted sun's map (render/lighting/RefractedSun.ts `addPlaced`): each
+	 * kind that `casts`, every colony at rest. */
+	readonly casters: { geometry: THREE.BufferGeometry; position: THREE.Node<'vec3'>; name: string; bounds: THREE.Box3 }[] = [];
 	private readonly kinds: FloorKind[];
 	private readonly meshes: THREE.Mesh[];
 	// each kind's colonies (`store`: place, turn and vary, four floats each), sorted by CELL metres
@@ -433,6 +441,32 @@ export class FloorLife {
 		} );
 		this.apply( laid );
 		reefMap.set( laid.map );
+		// the kinds that cast in the refracted sun's map: every colony laid out, at the far level
+		// (the map is drawn when the sun turns, not as the camera moves)
+		this.kinds.forEach( ( K, i ) => {
+
+			if ( ! K.casts || laid.counts[ i ] === 0 ) return;
+			const geometry = new THREE.InstancedBufferGeometry();
+			const base = this.meshes[ i ].geometry;
+			geometry.index = base.index;
+			for ( const a of [ 'position', 'aData' ] ) geometry.setAttribute( a, base.getAttribute( a ) );
+			for ( const [ a, array ] of Object.entries( this.store[ i ] ) ) geometry.setAttribute( a, new THREE.InstancedBufferAttribute( array, 4 ) );
+			geometry.instanceCount = laid.counts[ i ];
+			// where its colonies stand, each within its rest shape's sphere grown by the warp, the
+			// height and the tier's lift (FloorMaterial.ts `restShape`), at its scale
+			if ( ! base.boundingSphere ) base.computeBoundingSphere();
+			const sphere = base.boundingSphere!, reach = ( sphere.center.length() + sphere.radius ) * ( 1 + ( K.warp ?? 0 ) ) * ( 1 + ( K.tall ?? 0 ) );
+			const place = this.store[ i ].iPlace, vary = this.store[ i ].iVary, bounds = new THREE.Box3();
+			for ( let k = 0; k < laid.counts[ i ] * 4; k += 4 ) {
+
+				const r = ( reach + Math.max( vary[ k + 2 ], 0 ) ) * place[ k + 3 ];
+				bounds.expandByPoint( _p.set( place[ k ] - r, place[ k + 1 ] - r, place[ k + 2 ] - r ) );
+				bounds.expandByPoint( _p.set( place[ k ] + r, place[ k + 1 ] + r, place[ k + 2 ] + r ) );
+
+			}
+			this.casters.push( { geometry, position: floorCasterPosition( { warp: K.warp, tall: K.tall, lift: K.tiers?.stalk } ), name: K.name, bounds } );
+
+		} );
 
 	}
 

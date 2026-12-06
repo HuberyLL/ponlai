@@ -164,7 +164,7 @@ export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun,
 			const path = exp( sigT.negate().mul( dSun ).div( max( waterSun.y, 0.15 ) ) );
 			const caustics = waveMaps.causticsAt( p, dCaustics, waves.yz );
 			let beam = path.mul( shared.sunIntoWater ).mul( refractedSunBeamScaleNode( shared.sunDir ) ).mul( caustics );
-			if ( swimmerShadows ) beam = beam.mul( swimmerShade( shared.swimmerShadows, p, waterSun, shared.forwardAngle.mul( 2 ) ) );
+			if ( swimmerShadows ) beam = beam.mul( swimmerShade( shared.swimmerShadows, waveMaps, shared.waterLevel, p, waterSun, shared.forwardAngle.mul( 2 ) ) );
 			if ( underSun ) beam = beam.mul( underSun );
 			att.assign( mix( att, beam, smoothstep( 0, 0.08, dSun ) ) );
 

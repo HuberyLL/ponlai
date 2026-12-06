@@ -5,7 +5,7 @@ import { displacementUniforms } from './vegetation/Displacement.ts';
 import { ABSORPTION, BACKSCATTER, FORWARD_ANGLE } from './ocean/SeaOptics.ts';
 import type { Look } from './look/Look.ts';
 import { onSceneDispose } from './SceneDispose.ts';
-import { createSwimmerShadows } from './lighting/SwimmerShadows.ts';
+import { SwimmerShadows } from './lighting/SwimmerShadows.ts';
 
 // Uniforms shared by the water, the terrain and the vegetation, installed by one scene at a time.
 //
@@ -53,8 +53,9 @@ export const createShared = ( look: SharedTables ) => ( {
 	// the rms angle of the particles' forward scattering along one axis (lighting/SwimmerShadows.ts)
 	forwardAngle: uniform( FORWARD_ANGLE ),
 	sunIntoWater: uniform( 1 ), // 1 - Fresnel of the sun at the surface
-	// what swims in the water, as the capsules that shade the key under it (lighting/SwimmerShadows.ts)
-	swimmerShadows: createSwimmerShadows(),
+	// what swims in the water, as the map of it drawn each frame along the refracted sun that shades
+	// the key under it (lighting/SwimmerShadows.ts)
+	swimmerShadows: new SwimmerShadows(),
 	// Storm strength: whitecaps on breaking crests (0 calm).
 	storm: uniform( 0 ),
 	muSun: uniform( 1 ), // cosine of the refracted sun below the surface

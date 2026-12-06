@@ -125,10 +125,10 @@ export const TALL_PHASE = 91.3;
 // metre) and the range of their shade; the growth bands round the plate (`bands` a metre of its
 // diameter) and the range of theirs; the growing rim, paler from the first share of the way out to
 // the second and how far toward the rim's colour, on the arcs where a noise round the plate (`arcs`
-// cells across it) passes `arc`; the shade of a plate on the lowest tier against one on the highest;
-// the underside's and the stalk's shade. The patches and the bands fade to their means where one is
-// under a pixel.
-const TABLE_PAINT = { tone: [ 0.68, 1.2 ], patches: 2.5, mottle: [ 0.72, 1.18 ], bands: 9, band: [ 0.9, 1.06 ], rim: [ TABLE_RIM, 0.985 ], pale: 0.6, arcs: 1.8, arc: [ 0.35, 0.65 ], low: 0.6, under: 0.5, stalk: 0.6 } as const;
+// cells across it) passes `arc`; the underside's and the stalk's shade. The patches and the bands
+// fade to their means where one is under a pixel. A plate under another is darkened by the light,
+// not here: the plates over it cast into the refracted sun's map (FloorLife.ts `casters`).
+const TABLE_PAINT = { tone: [ 0.68, 1.2 ], patches: 2.5, mottle: [ 0.72, 1.18 ], bands: 9, band: [ 0.9, 1.06 ], rim: [ TABLE_RIM, 0.985 ], pale: 0.6, arcs: 1.8, arc: [ 0.35, 0.65 ], under: 0.5, stalk: 0.6 } as const;
 // A thicket (`thicketPaint`). The tips too small to draw: two lattices of `tips` cells a metre over
 // the canopy, a tip in each cell, its radius a share of the cell within `dot`, and the tips' mean
 // share of the canopy, to which they fade where a cell is under a pixel; the canopy's shade in its
@@ -193,6 +193,62 @@ const reliefNormal = ( height: F ): V3 => {
 
 };
 
+/** How a kind's model is shaped at rest, per colony: warped round its axis by `warp`, stretched up by
+ * up to `tall`, its plate lifted on a stalk of `lift` (FloorLife.ts FloorKind). */
+export interface FloorShape { warp?: number; tall?: number; lift?: number }
+
+// Shapes the model's point `p` (a variable) at rest for its colony (iVary); returns the stretch up,
+// whose inverse the normal takes, for a kind that has one.
+function restShape( p: V3, o: FloorShape ): F | null {
+
+	const vary = attribute( 'iVary', 'vec4' );
+	let tall: F | null = null;
+	if ( o.warp ) {
+
+		// sin( n a + phi ) from the point's direction round the axis, by the double- and
+		// triple-angle formulas
+		const r = max( length( p.xz ), 1e-4 ), cs = p.x.div( r ), sn = p.z.div( r );
+		const s2 = cs.mul( sn ).mul( 2 ), c2 = cs.mul( cs ).sub( sn.mul( sn ) );
+		const s3 = sn.mul( float( 3 ).sub( sn.mul( sn ).mul( 4 ) ) ), c3 = cs.mul( cs.mul( cs ).mul( 4 ).sub( 3 ) );
+		const phi1 = vary.x.mul( WARP_PHASE[ 0 ] ), phi2 = vary.x.mul( WARP_PHASE[ 1 ] );
+		const wave = s2.mul( cos( phi1 ) ).add( c2.mul( sin( phi1 ) ) ).mul( 0.6 ).add( s3.mul( cos( phi2 ) ).add( c3.mul( sin( phi2 ) ) ).mul( 0.4 ) );
+		const k = wave.mul( o.warp ).add( 1 );
+		p.assign( vec3( p.x.mul( k ), p.y, p.z.mul( k ) ) );
+
+	}
+	if ( o.tall ) {
+
+		tall = fract( vary.x.mul( TALL_PHASE ) ).mul( 2 ).sub( 1 ).mul( o.tall ).add( 1 );
+		p.assign( vec3( p.x, p.y.mul( tall ), p.z ) );
+
+	}
+	if ( o.lift ) {
+
+		const lift = vary.z, part = floor( attribute( 'aData', 'vec4' ).y.add( 0.01 ) );
+		p.assign( vec3( p.x, select( isPart( part, FLOOR_PART.STALK ), p.y.mul( lift.div( o.lift ).add( 1 ) ), p.y.add( lift ) ), p.z ) );
+
+	}
+	return tall;
+
+}
+
+/** Where a colony's vertex lies at rest (world): shaped and placed as the material does, without the
+ * swell's sway or the levels' switch. The refracted sun's map draws the tables with it
+ * (render/lighting/RefractedSun.ts `addPlaced`): it is drawn only when the sun turns, and a
+ * plate's sway of a few centimetres is lost in its shadow's penumbra. */
+export function floorCasterPosition( o: FloorShape ): V3 {
+
+	return Fn( () => {
+
+		const place = attribute( 'iPlace', 'vec4' ), turn = attribute( 'iTurn', 'vec4' );
+		const p = positionGeometry.toVar();
+		restShape( p, o );
+		return rotateQ( turn, p.mul( place.w ) ).add( place.xyz );
+
+	} )() as V3;
+
+}
+
 /** The material of a kind drawn from instances (FloorLife.ts). */
 export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
 
@@ -240,33 +296,9 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		// drawn: its vertices collapse to one point, without the swell's work
 		const p = positionGeometry.toVar();
 		const keep = float( 1 ).toVar();
-		if ( o.warp ) {
-
-			// sin( n a + phi ) from the point's direction round the axis, by the double- and
-			// triple-angle formulas
-			const r = max( length( p.xz ), 1e-4 ), cs = p.x.div( r ), sn = p.z.div( r );
-			const s2 = cs.mul( sn ).mul( 2 ), c2 = cs.mul( cs ).sub( sn.mul( sn ) );
-			const s3 = sn.mul( float( 3 ).sub( sn.mul( sn ).mul( 4 ) ) ), c3 = cs.mul( cs.mul( cs ).mul( 4 ).sub( 3 ) );
-			const phi1 = vary.x.mul( WARP_PHASE[ 0 ] ), phi2 = vary.x.mul( WARP_PHASE[ 1 ] );
-			const wave = s2.mul( cos( phi1 ) ).add( c2.mul( sin( phi1 ) ) ).mul( 0.6 ).add( s3.mul( cos( phi2 ) ).add( c3.mul( sin( phi2 ) ) ).mul( 0.4 ) );
-			const k = wave.mul( o.warp ).add( 1 );
-			p.assign( vec3( p.x.mul( k ), p.y, p.z.mul( k ) ) );
-
-		}
-		if ( o.tall ) {
-
-			// its normal by the stretch's inverse transpose, as the stretch tilts its sides
-			const tall = fract( vary.x.mul( TALL_PHASE ) ).mul( 2 ).sub( 1 ).mul( o.tall ).add( 1 );
-			p.assign( vec3( p.x, p.y.mul( tall ), p.z ) );
-			normalLocal.assign( rotateQ( turn, normalize( vec3( normalGeometry.x, normalGeometry.y.div( tall ), normalGeometry.z ) ) ) );
-
-		}
-		if ( o.lift ) {
-
-			const lift = vary.z;
-			p.assign( vec3( p.x, select( isPart( part, FLOOR_PART.STALK ), p.y.mul( lift.div( o.lift ).add( 1 ) ), p.y.add( lift ) ), p.z ) );
-
-		}
+		const tall = restShape( p, o );
+		// its normal by the stretch's inverse transpose, as the stretch tilts its sides
+		if ( tall ) normalLocal.assign( rotateQ( turn, normalize( vec3( normalGeometry.x, normalGeometry.y.div( tall ), normalGeometry.z ) ) ) );
 		if ( o.thin ) {
 
 			const footprint = distance( cameraPosition, place.xyz ).mul( S.pixelAngle );
@@ -311,9 +343,9 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	mat.metalnessNode = float( 0 );
 	if ( surface.height ) mat.normalNode = reliefNormal( surface.height );
 
-	// (the swimmers' shadows fall on the floor under the plants; on the plants themselves they cost
-	// a test per pixel of the reef for a shade little seen among their own shading)
-	const light = underwaterLight( o.shared, o.waveMaps, { specular: TISSUE_UNDER_WATER, swimmerShadows: false, causticsHeight: canopyHeight && resolved ? mix( canopyHeight, positionWorld.y, resolved ) : undefined } );
+	// (the swimmers' shadows fall on the plants as on the floor under them: a turtle over the
+	// seagrass or a school over a coral shades the leaves and the branches it covers)
+	const light = underwaterLight( o.shared, o.waveMaps, { specular: TISSUE_UNDER_WATER, causticsHeight: canopyHeight && resolved ? mix( canopyHeight, positionWorld.y, resolved ) : undefined } );
 	// the model's own shade, baked: the sky's share for the ambient, the sun's for the key
 	const baked = o.baked ? attribute( 'aLight', 'vec2' ) : null;
 	const ao = baked && surface.ao ? baked.x.mul( surface.ao ) : baked?.x ?? surface.ao;
@@ -343,9 +375,8 @@ export const seagrassPaint = ( rough: number ): FloorPainter => ( aData, _part, 
 
 /** A table Acropora: a dark solid plate, each colony its own shade of the morph's colour, in faint
  * patches and growth bands (TABLE_PAINT), paler only along its thin growing rim, and there only on
- * the arcs that grow; a plate on a lower tier darker, under the plates over it (`most`: the highest
- * tier's lift, m: FloorLife.ts `tiers`); its underside and its stalk in its own shade. */
-export const tablePaint = ( rough: number, most: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
+ * the arcs that grow; its underside and its stalk in its own shade. */
+export const tablePaint = ( rough: number ): FloorPainter => ( aData, part, p, main, tip, seed, scale ) => {
 
 	const T = TABLE_PAINT, w = aData.w, flat = vec2( p.x, p.z );
 	const q = flat.mul( scale.mul( T.patches ) ).add( vec2( seed.mul( 31.7 ), seed.mul( 17.3 ) ) );
@@ -358,8 +389,6 @@ export const tablePaint = ( rough: number, most: number ): FloorPainter => ( aDa
 	const round = flat.div( max( length( flat ), 1e-4 ) ).mul( T.arcs ).add( vec2( seed.mul( 9.1 ), seed.mul( 5.3 ) ) );
 	const growing = smoothstep( T.arc[ 0 ], T.arc[ 1 ], vnoise( round ) );
 	col = mix( col, tip, smoothstep( T.rim[ 0 ], T.rim[ 1 ], w ).mul( growing ).mul( T.pale ) );
-	const tier = min( attribute( 'iVary', 'vec4' ).z.mul( scale ).div( most ), 1 );
-	col = col.mul( mix( float( T.low ), float( 1 ), tier ) );
 	col = select( isPart( part, FLOOR_PART.PLATE ).and( aData.z.lessThan( 0.5 ) ), main.mul( T.under ), col );
 	col = select( isPart( part, FLOOR_PART.STALK ), main.mul( T.stalk ), col );
 	return { color: col, rough: float( rough ) };
