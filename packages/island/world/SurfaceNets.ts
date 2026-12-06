@@ -3,7 +3,7 @@
 // Naive surface nets: one vertex per sign-changing voxel (mean of its edge crossings), one quad
 // per sign-changing grid edge. Normals come from the SDF gradient (not the faceted mesh), a cheap
 // SDF ambient occlusion is baked per vertex, plus an optional per-vertex value from `sdf.tint`,
-// four from `sdf.detail` and three from `sdf.detail2`, and the mesh's mean curvature (convex
+// four from `sdf.detail` and four from `sdf.detail2`, and the mesh's mean curvature (convex
 // arrises > 0, hollows < 0).
 //
 // surfaceNets( sdf, { min: [x,y,z], max: [x,y,z], voxel, ao, ... } )
@@ -326,7 +326,7 @@ export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf
 	const occl = new Float32Array( outCount );
 	const tint = new Float32Array( outCount ).fill( 0.5 );
 	const detail = sdf.detail || own ? new Float32Array( outCount * 4 ) : undefined;
-	const detail2 = sdf.detail2 || own ? new Float32Array( outCount * 3 ) : undefined;
+	const detail2 = sdf.detail2 || own ? new Float32Array( outCount * 4 ) : undefined;
 	const e = normalStep;
 	for ( let v = 0; v < vCount; v ++ ) {
 
@@ -365,7 +365,7 @@ export function surfaceNets( sdf: SDF, { min, max, voxel, ao = true, aoSdf = sdf
 
 		if ( sdf.tint ) tint[ o ] = sdf.tint( x - gx * voxel * 0.5, y - gy * voxel * 0.5, z - gz * voxel * 0.5 );
 		if ( sdf.detail ) sdf.detail( x, y, z, detail!, o * 4 );
-		if ( sdf.detail2 ) sdf.detail2( x, y, z, detail2!, o * 3 );
+		if ( sdf.detail2 ) sdf.detail2( x, y, z, detail2!, o * 4 );
 
 	}
 

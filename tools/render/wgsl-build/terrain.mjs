@@ -102,7 +102,7 @@ export default async function ( { renderer } ) {
 
 		const geometry = new THREE.BoxGeometry();
 		const count = geometry.attributes.position.count;
-		for ( const [ name, size ] of [ [ 'detail', 4 ], [ 'detail2', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'bed', 2 ], [ 'ground', 2 ] ] ) geometry.setAttribute( name, new THREE.Float32BufferAttribute( new Float32Array( count * size ), size ) );
+		for ( const [ name, size ] of [ [ 'detail', 4 ], [ 'detail2', 4 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'bed', 2 ], [ 'ground', 2 ] ] ) geometry.setAttribute( name, new THREE.Float32BufferAttribute( new Float32Array( count * size ), size ) );
 		return geometry;
 
 	};

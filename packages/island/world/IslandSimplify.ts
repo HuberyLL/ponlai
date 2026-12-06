@@ -19,6 +19,9 @@
 // - The attributes the error measures, with their weights (ATTRIBUTES): the normal (the shading's,
 //   from the SDF), the contact AO, the tint, the cliff's detail (scar identity, freshness, strata
 //   bed, depth below the column's top) and detail2 (shelter, exposure, pocket), the curvature.
+//   detail2's fourth value, the height over the column's ground, is not weighed: it varies with
+//   the height along the surface, which the positions' error already bounds, and the mesh stays
+//   the one it was before the value was added.
 //   An attribute's error is about the position error over its weight: at 1 cm the normal moves
 //   about 0.02 (1 degree), the AO 0.02. The normal and the AO bind most. The strata's bed
 //   coordinate (detail z) weighs 1 (1.5 % more triangles than 0.1): the material draws a parting
@@ -49,7 +52,7 @@ import type { MeshData } from './types.ts';
 /** The largest distance (m) the simplified island may lie from the meshed one. */
 export const ISLAND_SIMPLIFY_ERROR = 0.01;
 
-// The attributes the simplifier weighs, in this order: normal 3, ao, tint, detail 4, detail2 3, curv
+// The attributes the simplifier weighs, in this order: normal 3, ao, tint, detail 4, detail2's first 3, curv
 const ATTRIBUTES = 13;
 const WEIGHTS = [ 0.5, 0.5, 0.5, 0.5, 0.2, 1, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.05 ];
 
@@ -76,7 +79,7 @@ export function simplifyIslandMesh( mesh: MeshData ): MeshData {
 		attributes[ o + 3 ] = ao[ v ];
 		attributes[ o + 4 ] = tint[ v ];
 		for ( let c = 0; c < 4; c ++ ) attributes[ o + 5 + c ] = detail[ v * 4 + c ];
-		for ( let c = 0; c < 3; c ++ ) attributes[ o + 9 + c ] = detail2[ v * 3 + c ];
+		for ( let c = 0; c < 3; c ++ ) attributes[ o + 9 + c ] = detail2[ v * 4 + c ];
 		attributes[ o + 12 ] = curv[ v ];
 
 	}
@@ -105,7 +108,7 @@ export function compactMesh( mesh: MeshData, indices: Uint32Array ): MeshData {
 	for ( let k = 0; k < indices.length; k ++ ) out[ k ] = remap[ indices[ k ] ];
 	return {
 		positions: pick( mesh.positions, 3 ), normals: pick( mesh.normals, 3 ), ao: pick( mesh.ao, 1 ), tint: pick( mesh.tint, 1 ),
-		curv: pick( mesh.curv, 1 ), detail: pick( mesh.detail!, 4 ), detail2: pick( mesh.detail2!, 3 ), indices: out,
+		curv: pick( mesh.curv, 1 ), detail: pick( mesh.detail!, 4 ), detail2: pick( mesh.detail2!, 4 ), indices: out,
 	};
 
 }

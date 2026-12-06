@@ -150,7 +150,7 @@ function meshGeometry( m: MeshData ): THREE.BufferGeometry {
 	geo.setAttribute( 'tint', new THREE.BufferAttribute( m.tint, 1 ) );
 	geo.setAttribute( 'curv', new THREE.BufferAttribute( m.curv, 1 ) );
 	if ( m.detail ) geo.setAttribute( 'detail', new THREE.BufferAttribute( m.detail, 4 ) );
-	if ( m.detail2 ) geo.setAttribute( 'detail2', new THREE.BufferAttribute( m.detail2, 3 ) );
+	if ( m.detail2 ) geo.setAttribute( 'detail2', new THREE.BufferAttribute( m.detail2, 4 ) );
 	geo.setIndex( new THREE.BufferAttribute( m.indices, 1 ) );
 	return geo;
 

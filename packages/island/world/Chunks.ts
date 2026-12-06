@@ -384,12 +384,12 @@ function underCanopy( mesh: MeshData, fp: Footprint ): void {
 function joinIsland( parts: MeshData[] ): MeshData {
 
 	const joined = mergeMeshes( parts ), nv = joined.positions.length / 3;
-	const detail = new Float32Array( nv * 4 ), detail2 = new Float32Array( nv * 3 );
+	const detail = new Float32Array( nv * 4 ), detail2 = new Float32Array( nv * 4 );
 	let ov = 0;
 	for ( const p of parts ) {
 
 		detail.set( p.detail!, ov * 4 );
-		detail2.set( p.detail2!, ov * 3 );
+		detail2.set( p.detail2!, ov * 4 );
 		ov += p.positions.length / 3;
 
 	}
