@@ -140,6 +140,58 @@ export function sampleShore( field: ShoreField, x: number, z: number ): number {
 
 }
 
+/** The waves' bed (`waveBed`): `sigma` (m) the Gaussian's standard deviation, a quarter of the
+ * shortest wave the surf takes (the shallow-water wave over Surf.ts's least depth, 0.3 m, at the
+ * shortest period, 6 s: 10.3 m long); `cell` (m) the field's cell, a share of sigma small enough
+ * that the smooth bed's bilinear samples follow it. */
+export const WAVE_BED = { sigma: 2.6, cell: 1 } as const;
+
+/**
+ * The bed as the waves feel it: the floor's heights low-passed at the waves' scale, for the depth
+ * the coast's swell reads (ShoreWaves.ts). A wave answers to the depth
+ * over a share of its length, not to each step of the floor under it (phase-resolving wave models
+ * run on bathymetry smoothed to that scale): on the reef's floor the rock's steps and sand pockets
+ * change the depth by metres within a metre. The land is held at `top` (m above the still
+ * water, the beaches' berm) before the filter, so hills and cliffs do not lift the bed beside
+ * them; the beach's face up to it keeps its slope through the waterline. Over the floor's bounds,
+ * at WAVE_BED.cell (a whole number of the floor's cells), from the floor's mean in each cell and
+ * a separable Gaussian, clamped at the edges.
+ */
+export function waveBed( floor: ShoreField, waterLevel: number, top: number ): ShoreField {
+
+	const f = Math.max( 1, Math.round( WAVE_BED.cell / floor.cell ) ), cell = floor.cell * f;
+	const nx = Math.ceil( floor.nx / f ), nz = Math.ceil( floor.nz / f ), count = nx * nz;
+	const sum = new Float64Array( count ), taken = new Uint16Array( count ), ceiling = waterLevel + top;
+	for ( let j = 0; j < floor.nz; j ++ ) for ( let i = 0; i < floor.nx; i ++ ) {
+
+		const k = Math.floor( j / f ) * nx + Math.floor( i / f );
+		sum[ k ] += Math.min( floor.data[ j * floor.nx + i ], ceiling );
+		taken[ k ] ++;
+
+	}
+	const radius = Math.ceil( 3 * WAVE_BED.sigma / cell );
+	const weights = Array.from( { length: 2 * radius + 1 }, ( _, r ) => Math.exp( - 0.5 * ( ( r - radius ) * cell / WAVE_BED.sigma ) ** 2 ) );
+	const total = weights.reduce( ( a, w ) => a + w, 0 );
+	const mean = new Float32Array( count ), across = new Float32Array( count ), out = new Float32Array( count );
+	for ( let k = 0; k < count; k ++ ) mean[ k ] = sum[ k ] / taken[ k ];
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		let v = 0;
+		for ( let r = - radius; r <= radius; r ++ ) v += weights[ r + radius ] * mean[ j * nx + Math.min( nx - 1, Math.max( 0, i + r ) ) ];
+		across[ j * nx + i ] = v / total;
+
+	}
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		let v = 0;
+		for ( let r = - radius; r <= radius; r ++ ) v += weights[ r + radius ] * across[ Math.min( nz - 1, Math.max( 0, j + r ) ) * nx + i ];
+		out[ j * nx + i ] = v / total;
+
+	}
+	return { data: out, nx, nz, x0: floor.x0, z0: floor.z0, cell };
+
+}
+
 
 // A geometric boundary only: confidence and distance gradient. Wave timing comes from FFT,
 // so crossing wave systems never inherit the old single-period arrival-time field.
@@ -342,23 +394,28 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 
 }
 
-/** The beaches' foreshore slope over the surf field's texels (`surfFieldPixels`, nx by nz over the
- * shore field's bounds), in R; for the swash, which reads it at a point's nearest shore point. */
-export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coast: SurfCoast ): FieldPixels {
+/** What the surf reads of the coast itself, whatever the swell, over the surf field's texels
+ * (`surfFieldPixels`, nx by nz over the shore field's bounds): R the beaches' foreshore slope, for
+ * the swash, which reads it at a point's nearest shore point; G the beach's share of the coast
+ * (0 to 1), which tells the sand, where the swash takes a wave over, from the rock, where it strikes
+ * and turns white. */
+export function coastPixels( shore: ShoreField, nx: number, nz: number, coast: SurfCoast ): FieldPixels {
 
 	const cellX = shore.nx * shore.cell / nx, cellZ = shore.nz * shore.cell / nz;
 	const pixels = new Float32Array( nx * nz * 4 );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
-		pixels[ ( j * nx + i ) * 4 ] = sampleShore( coast.foreshore, shore.x0 + ( i + 0.5 ) * cellX, shore.z0 + ( j + 0.5 ) * cellZ );
+		const k = ( j * nx + i ) * 4, x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
+		pixels[ k ] = sampleShore( coast.foreshore, x, z );
+		pixels[ k + 1 ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
 
 	}
 	return { pixels, nx, nz };
 
 }
 
-// The beaches' surf field: how long the swell takes to reach each point, the way it travels there
-// and how much of it arrives, and how much of the coast there is a beach (ShoreWaves.ts reads it).
+// The surf field: how long the swell takes to reach each point, the way it travels there, how much
+// of it arrives and where along its crest the point lies (ShoreWaves.ts reads it).
 //
 // The swell enters the field's bounds as one plane wave along `direction` from the sides it comes
 // in by, and travels at the shallow-water speed sqrt( g d ) of the floor's depth d there (d held
@@ -374,8 +431,18 @@ export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coas
 // height falls as the square root of the cosine of the angle it came in at (the refraction
 // coefficient of linear wave theory), to nothing on a shore the swell runs along or away from.
 // Over the land each channel holds the nearest water's (the swash reads the time the wave reached
-// the shore), and the beach's share is the coast's own there.
-// R: T (s), GB: the travel direction times the share arriving, A: the beach's share.
+// the shore).
+// R: T (s), GB: the travel direction times the share arriving, A: the place along the crest (m).
+//
+// The place along the crest: a wave's height and its crest's wobble differ along the crest (Surf.ts
+// `waveAmplitude`, `wobble`), and a stretch of crest keeps its own as it runs in, so they are
+// functions of a coordinate that is constant along the swell's rays. Where the swell enters the
+// bounds it is the distance across the swell's heading (tidewater's `along` on its one straight
+// beach), and the march carries it in from each texel's upwind neighbours, weighted as the eikonal's
+// update weights them (the characteristic through the texel). It is continuous wherever the rays
+// are: it jumps only where two ways of the swell meet (behind the island, or round a reef), and
+// there it is spread along the crests. (A point's nearest shore point does not serve: it jumps
+// along the middle of every bay and channel.)
 //
 // The same march gives the coast's swell (`train`, ShoreWaves.ts `swellAt`): the open sea's swell
 // as it crosses the shelf and wraps round the island, on every coast, not only the beaches. How much
@@ -391,25 +458,29 @@ export function foreshorePixels( shore: ShoreField, nx: number, nz: number, coas
 const SURF_DEPTH = [ 0.3, 20 ] as const, GRAVITY = 9.81;
 const DIFFRACTION = { edge: 0.45, reach: 40 } as const;
 const DEPTH_LIMITED = 0.22;
-export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast: SurfCoast, direction: { x: number; y: number }, waterLevel: number ): FieldPixels & { train: Float32Array; info: Record<string, unknown> } {
+// how far (m, a standard deviation) the travel time is smoothed and the place along the crest is
+// spread along the crests, and the step (m) of that spread (see `surfFieldPixels`)
+const CREST_SPREAD = 8, SPREAD_STEP = 2;
+export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast: SurfCoast, direction: { x: number; y: number }, waterLevel: number ):
+	FieldPixels & { train: Float32Array; info: Record<string, unknown> } {
 
 	// eslint-disable-next-line ponlai/scene-clock -- the field's build time, a readout
 	const started = performance.now();
 	const { nx, nz } = shelter, count = nx * nz;
 	const width = shore.nx * shore.cell, height = shore.nz * shore.cell, cellX = width / nx, cellZ = height / nz;
 	const speed = new Float32Array( count ), water = new Uint8Array( count ), facing = new Float32Array( count );
-	const beach = new Float32Array( count ), cap = new Float32Array( count );
+	const cap = new Float32Array( count ), still = new Float32Array( count );
 	const kx = direction.x, kz = direction.y;
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i, x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
-		beach[ k ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
 		if ( sampleShore( shore, x, z ) <= 0 ) continue;
 		water[ k ] = 1;
 		const below = waterLevel - sampleShore( coast.floor, x, z );
 		const depth = Math.min( SURF_DEPTH[ 1 ], Math.max( SURF_DEPTH[ 0 ], below ) );
 		speed[ k ] = Math.sqrt( GRAVITY * depth );
 		cap[ k ] = DEPTH_LIMITED * Math.max( below, 0 );
+		still[ k ] = depth;
 		// the shore's facing: its distance's gradient points out to sea
 		const gx = sampleShore( shore, x + 2, z ) - sampleShore( shore, x - 2, z ), gz = sampleShore( shore, x, z + 2 ) - sampleShore( shore, x, z - 2 );
 		const g = Math.hypot( gx, gz );
@@ -417,6 +488,8 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 
 	}
 	const limit = new Float32Array( count );
+	// (a texel on a side the swell comes in by: the side's outward normal against the travel direction)
+	const enters = ( i: number, j: number ) => ( i === 0 && kx > 0 ) || ( i === nx - 1 && kx < 0 ) || ( j === 0 && kz > 0 ) || ( j === nz - 1 && kz < 0 );
 	// Fast marching from the sides the swell comes in by, at a speed per texel; `known` is told of
 	// each texel as its time becomes final, in the order of their times.
 	const march = ( speed: Float32Array, known?: ( k: number, i: number, j: number, time: Float64Array, state: Uint8Array ) => void ): Float64Array => {
@@ -465,9 +538,7 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 
 		const k = j * nx + i;
 		if ( ! water[ k ] ) continue;
-		// (a side the swell comes in by: its outward normal against the travel direction)
-		const entry = ( i === 0 && kx > 0 ) || ( i === nx - 1 && kx < 0 ) || ( j === 0 && kz > 0 ) || ( j === nz - 1 && kz < 0 );
-		if ( ! entry ) continue;
+		if ( ! enters( i, j ) ) continue;
 		const x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
 		time[ k ] = ( x * kx + z * kz ) / deep;
 		state[ k ] = 1;
@@ -513,22 +584,45 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 	};
 	const deep = Math.sqrt( GRAVITY * SURF_DEPTH[ 1 ] );
 	// The swell's travel time over the floor; each texel's limit is its upwind neighbours' (known,
-	// earlier) under its own depth's.
+	// earlier) under its own depth's, and the highest wave's height theirs shoaled to its depth and,
+	// where they were broken, relaxed toward the stable height over the way from them.
+	// the place along the crest (see the note above)
+	const crest = new Float32Array( count );
 	const time = march( speed, ( k, i, j, t, state ) => {
 
 		let sum = 0, n = 0;
+		// (the characteristic's weights: each upwind neighbour by its share of the time's gradient)
+		let weight = 0, place = 0;
 		for ( const u of [ i > 0 ? k - 1 : - 1, i < nx - 1 ? k + 1 : - 1, j > 0 ? k - nx : - 1, j < nz - 1 ? k + nx : - 1 ] ) {
 
-			if ( u >= 0 && state[ u ] === 2 && t[ u ] < t[ k ] ) { sum += limit[ u ]; n ++; }
+			if ( u >= 0 && state[ u ] === 2 && t[ u ] < t[ k ] ) {
+
+				const h = u === k - 1 || u === k + 1 ? cellX : cellZ, w = ( t[ k ] - t[ u ] ) / ( h * h );
+				weight += w; place += w * crest[ u ];
+				sum += limit[ u ]; n ++;
+
+			}
 
 		}
 		limit[ k ] = n > 0 ? Math.min( cap[ k ], sum / n ) : cap[ k ];
+		if ( weight === 0 || enters( i, j ) ) {
+
+			// (where the swell enters, each texel of those sides its own start, whichever of them the
+			// march knew first)
+			const x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
+			crest[ k ] = z * kx - x * kz;
+
+		} else crest[ k ] = place / weight;
 
 	} );
 	// The time at the open sea's speed everywhere: how much longer than the straight line the way
 	// round the land is (m), 0 wherever the swell sees the point.
 	const detour = march( new Float32Array( count ).fill( deep ) );
-	// Smoothed over water neighbours: the first-order march leaves facets along the crests.
+	// Smoothed over water neighbours: the first-order march leaves facets along the crests, and where
+	// the swell reaches water by two ways (over a reef flat and round it through a channel) the first
+	// arrival's crests meet in a corner, which a real crest rounds by diffraction over its Fresnel
+	// width. The time is smoothed by CREST_SPREAD m: a straight crest keeps its place (a linear time
+	// is unchanged), a corner turns into a bend.
 	const reached = new Uint8Array( count );
 	for ( let k = 0; k < count; k ++ ) reached[ k ] = water[ k ] && time[ k ] < Infinity ? 1 : 0;
 	const smooth = ( values: Float64Array | Float32Array, passes: number ) => {
@@ -553,15 +647,82 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		}
 
 	};
-	smooth( time, 4 );
+	// (a pass's variance along an axis is a quarter of the cell's square)
+	smooth( time, Math.max( 4, Math.ceil( 4 * CREST_SPREAD * CREST_SPREAD / ( Math.min( cellX, cellZ ) ** 2 ) ) ) );
 	smooth( facing, 6 );
 	smooth( limit, 2 );
+	// The march takes each texel's place along the crest from the path that reaches it first, so
+	// where a crest is fed by two ways (over a reef flat and through a channel, or round both sides
+	// of the island) the place jumps between neighbours. It is spread along the crests (across the
+	// travel time's gradient) by CREST_SPREAD m, so the waves' heights and the crests' wobble change
+	// over that width instead of at a cut.
+	const crestwise = new Float32Array( count * 2 );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const k = j * nx + i;
+		if ( ! reached[ k ] ) continue;
+		const l = i > 0 && reached[ k - 1 ] ? k - 1 : k, r = i < nx - 1 && reached[ k + 1 ] ? k + 1 : k;
+		const dn = j > 0 && reached[ k - nx ] ? k - nx : k, up = j < nz - 1 && reached[ k + nx ] ? k + nx : k;
+		const gx = ( time[ r ] - time[ l ] ) / cellX, gz = ( time[ up ] - time[ dn ] ) / cellZ, g = Math.hypot( gx, gz );
+		if ( g > 1e-9 ) { crestwise[ k * 2 ] = - gz / g; crestwise[ k * 2 + 1 ] = gx / g; }
+
+	}
+	const along = SPREAD_STEP;
+	const spreadPasses = Math.ceil( 2 * CREST_SPREAD * CREST_SPREAD / ( along * along ) );
+	// (only over the shelf: the deep water's texels, which the swell reaches straight, keep their own)
+	const spreading: number[] = [];
+	for ( let k = 0; k < count; k ++ ) if ( reached[ k ] && still[ k ] < SURF_DEPTH[ 1 ] ) spreading.push( k );
+	// Each of those texels' two taps, a step of `along` m each way along its crest (the variance grows
+	// by along^2 / 2 a pass), bilinear over the reached texels: four texels and their weights a tap,
+	// the same for every field and every pass. A tap with no reached texel is the texel itself.
+	const taps = new Int32Array( spreading.length * 8 ), tapWeights = new Float32Array( spreading.length * 8 );
+	spreading.forEach( ( k, c ) => {
+
+		const i = k % nx, j = ( k - i ) / nx;
+		const tx = crestwise[ k * 2 ] * along / cellX, tz = crestwise[ k * 2 + 1 ] * along / cellZ;
+		for ( let side = 0; side < 2; side ++ ) {
+
+			const fx = Math.min( nx - 1, Math.max( 0, i + ( side ? - tx : tx ) ) ), fz = Math.min( nz - 1, Math.max( 0, j + ( side ? - tz : tz ) ) );
+			const i0 = Math.floor( fx ), j0 = Math.floor( fz ), i1 = Math.min( nx - 1, i0 + 1 ), j1 = Math.min( nz - 1, j0 + 1 );
+			const ux = fx - i0, uz = fz - j0;
+			const corners = [ [ j0 * nx + i0, ( 1 - ux ) * ( 1 - uz ) ], [ j0 * nx + i1, ux * ( 1 - uz ) ], [ j1 * nx + i0, ( 1 - ux ) * uz ], [ j1 * nx + i1, ux * uz ] ]
+				.map( ( [ n, w ] ) => [ n, reached[ n ] ? w : 0 ] );
+			const total = corners.reduce( ( sum, [ , w ] ) => sum + w, 0 );
+			corners.forEach( ( [ n, w ], e ) => {
+
+				const at = c * 8 + side * 4 + e;
+				taps[ at ] = total > 0 ? n : k;
+				tapWeights[ at ] = total > 0 ? w / total / 4 : e === 0 ? 0.25 : 0;
+
+			} );
+
+		}
+
+	} );
+	const spread = ( values: Float32Array ) => {
+
+		for ( let pass = 0; pass < spreadPasses; pass ++ ) {
+
+			const previous = values.slice();
+			for ( let c = 0; c < spreading.length; c ++ ) {
+
+				let sum = previous[ spreading[ c ] ] / 2;
+				for ( let at = c * 8; at < c * 8 + 8; at ++ ) sum += previous[ taps[ at ] ] * tapWeights[ at ];
+				values[ spreading[ c ] ] = sum;
+
+			}
+
+		}
+		smooth( values, 2 );
+
+	};
+	spread( crest );
 	const pixels = new Float32Array( count * 4 ), train = new Float32Array( count * 4 );
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = j * nx + i, out = k * 4;
-		pixels[ out + 3 ] = beach[ k ];
 		if ( ! reached[ k ] ) continue;
+		pixels[ out + 3 ] = crest[ k ];
 		// (one-sided differences at the land, as the shelter's)
 		const left = i > 0 && reached[ k - 1 ] ? k - 1 : k, right = i < nx - 1 && reached[ k + 1 ] ? k + 1 : k;
 		const down = j > 0 && reached[ k - nx ] ? k - nx : k, up = j < nz - 1 && reached[ k + nx ] ? k + nx : k;
@@ -579,10 +740,11 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 		train[ out + 2 ] = gx; train[ out + 3 ] = gz;
 
 	}
-	// the land takes the nearest water's time and direction (the beach's share stays its own)
-	const queue = new Int32Array( count ), filled = reached.slice();
+	// the land takes the nearest water's; water the swell never reaches (a lake inside the land)
+	// keeps its zeros, none of the swell arriving, and gives them to the land round it
+	const queue = new Int32Array( count ), filled = new Uint8Array( count );
 	let head = 0, tail = 0;
-	for ( let k = 0; k < count; k ++ ) if ( filled[ k ] ) queue[ tail ++ ] = k;
+	for ( let k = 0; k < count; k ++ ) if ( water[ k ] ) { filled[ k ] = 1; queue[ tail ++ ] = k; }
 	while ( head < tail ) {
 
 		const k = queue[ head ++ ], i = k % nx, j = ( k - i ) / nx;
@@ -590,8 +752,7 @@ export function surfFieldPixels( shore: ShoreField, shelter: FieldPixels, coast:
 
 			if ( n < 0 || filled[ n ] ) continue;
 			filled[ n ] = 1;
-			pixels[ n * 4 ] = pixels[ k * 4 ]; pixels[ n * 4 + 1 ] = pixels[ k * 4 + 1 ]; pixels[ n * 4 + 2 ] = pixels[ k * 4 + 2 ];
-			train.copyWithin( n * 4, k * 4, k * 4 + 4 );
+			for ( const values of [ pixels, train ] ) values.copyWithin( n * 4, k * 4, k * 4 + 4 );
 			queue[ tail ++ ] = n;
 
 		}

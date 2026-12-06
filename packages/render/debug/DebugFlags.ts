@@ -122,8 +122,6 @@
 // volumes as they last were).
 // `fallingLeaves = false` skips the falling leaves' pass and hides them (world/FallingLeaves.ts),
 // read every frame, so --toggle "s.flags.fallingLeaves = on" times them.
-// `breakerDebug = true` (at load) draws the breakers' stations (blue) and their crests' roots (red)
-// and backs (green) as squares over the sea, through every surface (ocean/Breakers.ts).
 // `cloudHazeEnd = false` marches the low deck's view through its whole shell instead of ending where
 // the haze closes (sky/CloudKernels.ts `makeMarch`; the haze's copy of its medium, weather/VolumetricHaze.ts
 // `prepareMedium`), read every frame, so --toggle "s.flags.cloudHazeEnd = !on" times the end.

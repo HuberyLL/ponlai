@@ -43,7 +43,7 @@ page, beside the decision they belong to. What each value means for the look, an
 | Depth to which the stones and the seagrass's edges show through, everyday weather | some 5 to 7 m |
 | Bubbles in the surf behind the white water, at full aeration | 0.5 % of the water's volume, in bubbles of about 1 mm radius |
 | Fine sediment over the shallows where the surf is thickest, its backscattering in green | about 0.02 a metre, some seven times the clear sea's |
-| The breakers' lip sheet, spray rate and surf water (debug GUI, Water) | 1 each, the defaults |
+| The surf water (debug GUI, Water) | 1, the default |
 
 ## Albedo
 

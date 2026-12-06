@@ -283,7 +283,7 @@ export interface FoamArgs {
 	footprint: F;
 	/** a fine bubble detail (0 to 1) */
 	bubbles: F;
-	/** white water made by a breaking wave right here (a roller, a plunge, a swash's front) */
+	/** white water made by a wave right here (a burst at the rock, a swash's front) */
 	fresh: F;
 	/** foam carried by the water */
 	carried: F;
@@ -320,7 +320,7 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 		const dir = a.dir, flow = a.flow;
 		// Pattern: the world-space lace carried by the flow; on steep faces a vertical projection
-		// (along the crest by height) rolling down the face with the roller (from the wave's own
+		// (along the crest by height) rolling down the face (from the wave's own
 		// normal: steep ripples must not switch the projection)
 		const steep = smoothstep( 0.82, 0.5, a.baseNormalY ).toVar();
 		const ww = sat( a.fresh.mul( 1.4 ) ).toVar();
@@ -339,7 +339,7 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 		const tangent = vec2( dir.y.negate(), dir.x ).toVar();
 		// (squeezed vertically: a front a metre or two high must not show single lumps as columns;
 		// the along-crest coordinate warped by a slow noise, so the tile does not repeat as a row of
-		// identical lumps along the break)
+		// identical lumps along the front)
 		const al = dot( xz, tangent ).toVar();
 		const qv = vec2( al.add( sin( al.mul( 0.19 ).add( 0.8 ) ).mul( 2.1 ) ).add( sin( al.mul( 0.47 ).add( 2.9 ) ).mul( 0.6 ) ).add( sin( P.y.mul( 1.7 ).add( al.mul( 0.11 ) ) ).mul( 0.5 ) ), P.y.mul( 1.1 ) ).toVar();
 		const qgx = vec2( dot( gx, tangent ), a.dPdx.y.mul( 1.1 ) ), qgy = vec2( dot( gy, tangent ), a.dPdy.y.mul( 1.1 ) );
@@ -395,9 +395,10 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 		} );
 
-		// White water: the aerated mass of a roller, a plunge or a swash's front. Dense and opaque,
-		// its surface boiling: lumps with shaded crevices, clusters of bubbles on each; it tears and
-		// shows the water through only at its edges (ragged fingers, not a clean boundary).
+		// White water: the aerated mass of a burst at the rock or a swash's front.
+		// Dense and opaque, its surface boiling: lumps with shaded crevices, clusters of bubbles on
+		// each; it tears and shows the water through only at its edges (ragged fingers, not a clean
+		// boundary).
 		const boil = lace.x.mul( 0.7 ).add( lace.z.mul( 0.3 ) );
 		const wwEdge = smoothstep( 0.25, 0.75, ww.mul( 1.35 ).sub( boil.mul( 0.3 ) ).sub( float( 1 ).sub( lumps ).mul( 0.5 ) ) );
 		const whitewater = ww.mul( 0.25 ).add( wwEdge.mul( 0.75 ) ).mul( float( 1 ).sub( boil ).mul( 0.12 ).add( 0.88 ) );
@@ -418,7 +419,19 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 		// once a lace cell (~0.2 m) covers a few pixels, the pattern's mean
 		const far = smoothstep( 0.03, 0.12, a.footprint ).toVar();
-		const average = max( sat( pow( w, 1.45 ).mul( 1.9 ) ).mul( 0.8 ), ww.mul( 0.95 ) );
+		// The white water's mean is no flat tone: its trail tears into patches the tumbling masses'
+		// size (the lumps' big pattern, cells ~1.3 m), which stay visible long after the lace has
+		// averaged out, and only its freshest core stays whole. The pattern's own mip levels take it
+		// to its mean once a cell covers a few pixels; from there the trail's mean is the white water's.
+		const wwFar = ww.mul( 0.95 ).toVar();
+		If( ww.greaterThan( 0.02 ).and( far.greaterThan( 0 ) ), () => {
+
+			const coarse = sqrt( a.lace( xz.div( 6 ), flow.div( 6 ), 2, gx.div( 6 ), gy.div( 6 ) ).x );
+			const torn = smoothstep( 0.25, 0.75, ww.mul( 1.35 ).sub( float( 1 ).sub( coarse ).mul( 0.6 ) ) );
+			wwFar.assign( mix( torn, ww, smoothstep( 0.4, 1.2, a.footprint ) ).mul( 0.95 ) );
+
+		} );
+		const average = max( sat( pow( w, 1.45 ).mul( 1.9 ) ).mul( 0.8 ), wwFar );
 		const near = max( laceFoam, whitewater );
 		// (faded in from the cover below which the surf's look is skipped: its white water starts at a
 		// quarter of the fresh white water's amount, not at nothing, and where the white water thins
@@ -481,7 +494,7 @@ export function surfFoamLight( info: FoamInfo, N: V3, L: V3, V: V3, sun: V3, sky
 	const diff = sat( NdL.mul( float( 1 ).sub( wrap ) ).add( wrap ) ).mul( mix( float( 1 ), info.selfShadow, ww ) );
 	// the dips between the lumps are shaded by the lumps round them (the sky's occlusion)
 	const ao = mix( mix( float( 1 ), info.height.mul( 0.3 ).add( 0.76 ), info.surf ), cavity, ww );
-	// light through thin aerated water (torn edges, thin foam, spray-soaked lips): green-white,
+	// light through thin aerated water (torn edges, thin foam): green-white,
 	// strongly forward-scattered
 	const thin = float( 1 ).sub( info.density ).mul( 0.8 ).add( ww.mul( float( 1 ).sub( cavity ) ).mul( 0.3 ) );
 	const trans = phaseHG( dot( V.negate(), L ), 0.55 ).mul( thin ).mul( 1.3 );

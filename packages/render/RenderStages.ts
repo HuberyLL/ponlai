@@ -57,7 +57,6 @@ import { SeaDetail } from './ocean/SeaDetail.ts';
 import { keyChroma, Water } from './ocean/Water.ts';
 import { StormSea } from './ocean/StormSea.ts';
 import type { SprayLight } from './ocean/Spray.ts';
-import { Breakers } from './ocean/Breakers.ts';
 import { setSharpening } from './post/FSR.ts';
 import { Pipeline } from './post/Pipeline.ts';
 import { postOptionsFromURL } from './post/PostOptions.ts';
@@ -243,8 +242,6 @@ export interface RenderParts extends RenderHost {
 	applySkyFill: () => void;
 	/** the sea's surface, made once the island's data exists (`createWater`) */
 	water?: Water;
-	/** the beaches' breakers, made with the water */
-	breakers?: Breakers;
 	fft: OceanFFT;
 	waveMaps: WaveMaps;
 	seaDetail: SeaDetail;
@@ -1049,16 +1046,9 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
 	waterScene.add( render.water.mesh );
-	// the beaches' breakers, along the coast the shore's fields give
-	const breakers = new Breakers( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, sky, sunShadow, water: render.water, sprayLight } );
-	render.breakers = breakers;
-	pipeline.breakers = breakers;
-	if ( breakers.lips ) waterScene.add( breakers.lips );
-	if ( breakers.debug ) waterScene.add( breakers.debug );
 	// (the spray draws where the rain does, by the anti-aliasing mode)
 	const sprayScene = TEMPORAL ? rainScene : waterScene;
 	sprayScene.add( stormSea.spray.mesh );
-	if ( breakers.spray ) sprayScene.add( breakers.spray.mesh );
 
 }
 
@@ -1085,13 +1075,13 @@ export function bakeWithHaze( render: RenderParts ) {
  * part of the warm-up as one), from the call on. */
 export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {
 
-	const { stormSea, breakers, pipeline } = render;
+	const { stormSea, pipeline } = render;
 	const { overlayLatents, warming, warmParts, hazeShadowCompiled } = staged( render );
 
 	// The storm's foam and spray need the world's shore fields, so they register (and compile) last;
 	// the loop then waits for every first-use pipeline (see "first-use pipelines"), the haze's shadow
 	// kernels' included.
-	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ), breakers?.registerLatent( pipeline.graph, overlayLatents ) ];
+	const late = [ hazeShadowCompiled, stormSea.registerLatent( overlayLatents ) ];
 	if ( count ) {
 
 		const { graph } = pipeline;
@@ -1384,8 +1374,6 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 			stormSea.update( render.simTime, weather.state.storm, camera );
 			// (the shore's surface field is baked by its pass on the frame graph: ShoreWaves.ts)
 			shoreWaves.update( fft, render.simTime );
-			// (the breakers' spray in reach of the eye, before the draw reads its mesh's visibility)
-			render.breakers?.reach( camera );
 			// Whitewater is disabled in this scene; leave its history idle.
 			// (the wave maps and the caustics are drawn by their pass on the frame graph: WaveMaps.ts; the
 			// caustics only while the sun is the key and gives light, and when the sea's time or the key moved)
@@ -1405,9 +1393,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost ): Frame
 
 		draw( _rawDt, dt ) {
 
-			// (the temporal modes draw the storm's and the breakers' spray with the rain, in the overlay
-			// pass)
-			const spray = stormSea.spray.mesh.visible || ( render.breakers?.spray?.mesh.visible ?? false );
+			// (the temporal modes draw the storm's spray with the rain, in the overlay pass)
+			const spray = stormSea.spray.mesh.visible;
 			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray );
 			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame() } );
 

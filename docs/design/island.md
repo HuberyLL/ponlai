@@ -64,8 +64,8 @@ Contents:
   its shape and size, about one island in seven has a beach all the way round, as a sand island
   has, and about one in ten has no beach at all. Each world draws the heading
   its swell comes from, and the sea shows the swell from that heading, so the exposed coast is
-  where its waves break and worlds differ in which way their beaches face. Avoid a beach on the
-  coast that faces the swell.
+  where its waves run in hardest and worlds differ in which way their beaches face. Avoid a beach
+  on the coast that faces the swell.
 - The land meets the sea in two ways only: as a beach's sand or as a sea cliff's stone. All the
   coast off the beach is sea cliff. Turf never slopes into the water: a grass slope that plunged
   into deep water read as a kerb round the island.
@@ -75,7 +75,7 @@ Contents:
 - A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
   prevailing wind on the berm, a broken line of dried weed along the top of the berm, damp sand
   below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand it leaves
-  where the waves run up ([The surf on the beaches](sea-and-sky.md#the-surf-on-the-beaches)), and
+  where the waves run up ([The surf](sea-and-sky.md#the-surf)), and
   under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
   the berm is bare.
 - Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,

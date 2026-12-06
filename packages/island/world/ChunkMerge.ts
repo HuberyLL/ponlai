@@ -75,7 +75,7 @@ export interface LandData {
 }
 
 /** How far round the chunks' box (m) the world fields reach: the open sea's floor round the reef's
- * outer chunks, which the surf reads ahead of a crest (render/ocean/ShoreWaveField.ts SURF_EDGE). */
+ * outer chunks, which the coast's swell crosses on its way in (render/ocean/ShoreWaveField.ts). */
 const FIELD_PAD = 16;
 
 /** The world fields' bounds: the chunks' box (`chunks`: ci, cj per chunk) and FIELD_PAD round it,

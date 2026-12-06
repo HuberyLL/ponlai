@@ -22,8 +22,7 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 // GPU spray torn off breaking storm crests: drops, ligaments, dense spray and mist.
 //
 // After tidewater's Spray (its boat, terrain and surf-foam couplings are left out). How the particles
-// are drawn (`sprayMesh`, the rendering note below) is shared with the breakers' spray
-// (BreakerSpray.ts), whose particles are made in closed form instead.
+// are drawn is `sprayMesh` (the rendering note below).
 //
 // The particles live in fixed groups: each emitter thread owns one group of slots and may only
 // burst again once its last particle has died. There is no shared atomic ring head, so which
@@ -40,7 +39,6 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 //  * dense spray is white from every side (multiple scattering), with a forward lobe, torn into
 //    strands and drop clusters as it ages
 //  * mist is a thin, strongly forward-scattering, sky-tinted veil
-// The breakers' spray shapes its sprites further (`SprayShape`), which the storm's leaves off.
 // Everything is lit by the scene's key light under the clouds and by the sky; nothing glows.
 
 export const SPRAY_KIND = { DROPLET: 0, MIST: 1, LIGAMENT: 2, SPRAY: 3 } as const;
@@ -323,25 +321,11 @@ export interface SprayLook { intensity: THREE.UniformNode<'float', number>; gate
 /** The light a spray is drawn in. */
 export type SprayLight = Omit<SprayLighting, 'wind' | 'waterLevel'>;
 
-/** A share of the sun a particle sees beyond the light's own (its seed's integer part names what
- * made it): the breakers' spray, in the shadow of its wave. */
-export type SprayShadow = ( p: V3, seed: F ) => F;
-/** How a spray's sprites are shaped beyond the storm's, each off by default (the breakers' spray
- * takes them all, BreakerSpray.ts): `grow` dense spray thrown out of the splash as a compact mass
- * that spreads, from 0.45 of its size over the first quarter of its life; `streak` mist that
- * streams with the air drawn along its motion and stretched, wisps rather than discs; `thin` dense
- * spray a few pixels across drawn thinner and more torn, which cannot show its tears (a solid white
- * dot, a cluster of them reading as cotton puffs). */
-export interface SprayShape { shadow?: SprayShadow; grow?: boolean; streak?: boolean; thin?: boolean }
-
 /**
  * The sprites a spray's particles are drawn as (see the note at the top on how each kind is drawn
- * and lit): one camera-facing quad per particle, collapsed where it is dead. Shared by the storm's
- * spray and the breakers' (BreakerSpray.ts), whose particles differ only in how they are made.
+ * and lit): one camera-facing quad per particle, collapsed where it is dead.
  */
-export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: SprayLight, name: string, style: SprayShape = {} ): THREE.Mesh {
-
-	const { shadow, grow = false, streak = false, thin = false } = style;
+export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: SprayLight, name: string ): THREE.Mesh {
 
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( [ - 1, - 1, 0, 1, - 1, 0, 1, 1, 0, - 1, 1, 0 ] ), 3 ) );
@@ -367,8 +351,8 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 	const vUV = varyingProperty( 'vec2', 'vSprayUV' );
 	const vCol = varyingProperty( 'vec4', 'vSprayCol' ); // radiance, opacity
 	const vMisc = varyingProperty( 'vec4', 'vSprayMisc' ); // kind + life fraction, water height, size, seed
-	// forward-scattered sun (thin parts glow with it), and under `thin` half the sprite's width in pixels
-	const vFwd = varyingProperty( thin ? 'vec4' : 'vec3', 'vSprayFwd' );
+	// forward-scattered sun (thin parts glow with it)
+	const vFwd = varyingProperty( 'vec3', 'vSprayFwd' );
 	const P = params;
 	const L = light.sunDir;
 
@@ -391,8 +375,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		const p11 = ( cameraProjectionMatrix as unknown as { element( i: number ): { element( i: number ): F } } ).element( 1 ).element( 1 );
 		const pixel = dist.mul( 2 ).div( p11.mul( screenSize.y ) ).toVar();
 		const t = age.div( max( life, 1e-3 ) ).toVar();
-		// (`grow`: dense spray is thrown out of the splash as a compact mass and spreads)
-		const r = ( grow ? select( isSpray, r0.mul( mix( float( 0.45 ), float( 1 ), smoothstep( 0, 0.25, t ) ) ), r0 ) : r0 ).toVar();
+		const r = r0.toVar();
 		const size = max( r, pixel.mul( 1.3 ) ).toVar();
 
 		// motion blur along the velocity projected on the view plane
@@ -409,19 +392,15 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		const mRight = camRight.mul( cos( rot ) ).add( camUp.mul( sin( rot ) ) );
 		const mUp = camUp.mul( cos( rot ) ).sub( camRight.mul( sin( rot ) ) );
 		// Dense spray is drawn along its motion too, tilted a little at random and stretched by
-		// its speed: fibrous, streaked silhouettes instead of round puffs; under `streak`, mist that
-		// streams with the air as well.
+		// its speed: fibrous, streaked silhouettes instead of round puffs.
 		const side = normalize( cross( Vd, up ) ).toVar();
 		const tilt = fract( infoA.w.mul( 7.31 ) ).sub( 0.5 ).mul( 0.7 );
 		const sUp = up.mul( cos( tilt ) ).add( side.mul( sin( tilt ) ) );
 		const sSide = side.mul( cos( tilt ) ).sub( up.mul( sin( tilt ) ) );
-		const alongMotion = streak ? isSpray.or( isMist.and( speed.greaterThan( 0.3 ) ) ) : isSpray;
-		const axisY = select( water, up, select( alongMotion, sUp, mUp ) );
-		const axisX = select( water, side, select( alongMotion, sSide, mRight ) );
+		const axisY = select( water, up, select( isSpray, sUp, mUp ) );
+		const axisX = select( water, side, select( isSpray, sSide, mRight ) );
 		const sprayLength = select( isSpray, size.mul( clamp( speed.mul( 0.08 ), 0, 0.8 ) ), float( 0 ) );
-		let halfY = size.add( stretchLen.mul( 0.5 ) ).add( elong ).add( sprayLength );
-		if ( streak ) halfY = halfY.add( select( isMist, size.mul( clamp( speed.sub( 0.3 ).mul( 0.35 ), 0, 1.4 ) ), float( 0 ) ) );
-		halfY = halfY.toVar();
+		const halfY = size.add( stretchLen.mul( 0.5 ) ).add( elong ).add( sprayLength ).toVar();
 		const halfX = select( isSpray, size.mul( 1.05 ), size ).toVar();
 		const corner = positionGeometry.xy;
 		const world = p.add( axisX.mul( corner.x.mul( halfX ) ) ).add( axisY.mul( corner.y.mul( halfY ) ) );
@@ -435,7 +414,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		// ---- lighting (per particle): the key light under the clouds, and the sky
 		const cosT = dot( Vd.negate(), L ); // 1 = looking toward the sun through the particle
 		const cosA = dot( Vd, L );
-		const sun = light.sunColor.mul( light.sunVisibility( p ) ).mul( shadow ? shadow( p, infoA.w ) : float( 1 ) ).toVar();
+		const sun = light.sunColor.mul( light.sunVisibility( p ) ).toVar();
 		const sky = light.sky;
 		// clear water: the sky it refracts and reflects, a strong forward lobe when backlit
 		const cWater = sky.mul( 0.9 ).add( sun.mul( phaseHG( cosT, 0.85 ).mul( 1.2 ).add( 0.12 ) ) );
@@ -448,7 +427,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		const cMist = sun.mul( 0.25 / Math.PI ).add( sky.mul( 0.9 ) );
 		const fMist = sun.mul( phaseHG( cosT, 0.75 ) );
 		const forward = select( water, vec3( 0 ), select( isMist, fMist, fSpray ) );
-		vFwd.assign( thin ? vec4( forward, halfX.div( pixel ) ) : forward );
+		vFwd.assign( forward );
 		const color = select( water, cWater, select( isMist, cMist, cSpray ) );
 
 		// opacity over the particle's life
@@ -492,9 +471,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		// ages, so it tears into strands and drop clusters instead of shrinking
 		const env = clamp( float( 1 ).sub( r2 ), 0, 1 );
 		const field = fib.mul( 0.6 ).add( fine.mul( 0.4 ) ).add( env.sub( 0.55 ).mul( 0.75 ) ).sub( smoothstep( 0.8, 1.0, r2 ) );
-		// (`thin`: dense spray small on screen drawn thinner and more torn)
-		const farK = thin ? select( isSpray, smoothstep( 14, 3, ( vFwd as unknown as THREE.Node<'vec4'> ).w ), float( 0 ) ).toVar() : null;
-		const erode = farK ? mix( float( 0.26 ), float( 0.7 ), t ).add( farK.mul( 0.16 ) ) : mix( float( 0.26 ), float( 0.7 ), t );
+		const erode = mix( float( 0.26 ), float( 0.7 ), t );
 		const dens = clamp( field.sub( erode ).mul( 3 ), 0, 1 ).toVar();
 		const torn = smoothstep( erode.sub( 0.04 ), erode.add( 0.2 ), field ).mul( dens.mul( 0.45 ).add( 0.55 ) );
 		const swarm = dotted.mul( smoothstep( 0.25, 0.55, fib.add( env.mul( 0.45 ) ).sub( t.mul( 0.2 ) ) ) ).mul( float( 1 ).sub( t.mul( 0.5 ) ) );
@@ -510,8 +487,7 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 		const soft = vMisc.z.mul( 1.5 ).add( 0.03 );
 		const fadeScene = clamp( positionView.z.sub( textureLoad( depth, ivec2( screenCoordinate.xy ) ).x ).div( soft ), 0, 1 );
 		const fadeWater = clamp( positionWorld.y.sub( vMisc.y ).div( soft.mul( 0.6 ) ).add( 0.15 ), 0, 1 );
-		const covered = vCol.w.mul( shape ).mul( fadeScene ).mul( fadeWater );
-		const alpha = ( farK ? covered.mul( float( 1 ).sub( farK.mul( 0.4 ) ) ) : covered ).min( 1 ).toVar();
+		const alpha = vCol.w.mul( shape ).mul( fadeScene ).mul( fadeWater ).min( 1 ).toVar();
 		If( alpha.lessThan( 0.002 ), () => {
 
 			Discard();

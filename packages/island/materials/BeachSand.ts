@@ -23,7 +23,8 @@ import { UPWIND } from './Meadow.ts';
 //   foam: the white water riding the uprush's edge, the sheet's bubbles and the lines left at its
 //   reach (tidewater's surf foam on its lace, render's ocean/SurfFoam.ts), shaded in its lumps'
 //   own shadows and crevices (`foamShade`). It is the only wet edge at the
-//   water: the sand has no fixed wet band of its own, so a calm beach shows the sea's lapping alone;
+//   water: the sand has no fixed wet band of its own, so a calm beach shows the swash's still lap
+//   alone (a wet band at the water that does not move with the swell);
 // - the damp sand below the berm, darkened as wet ground is (Wetness.ts `wetAlbedo`, Lekner and
 //   Dorf) in drying patches, faintly: the water held in the sand under the berm, its upper edge
 //   wandering over a few metres;
@@ -45,14 +46,15 @@ type F = THREE.Node<'float'>;
 type V4 = THREE.Node<'vec4'>;
 
 /** The beaches' swash (render's ocean/ShoreWaves.ts `swashCoast` and `swashAt`): `coast`, what it
- * reads of the shore at a point (its `coast` and its `foreshore` slope), read per vertex (the
- * ground's fragments sample all the textures a stage may); `at`, the swash from them at a point of
+ * reads of the shore at a point (its `coast`, and its `shore`: the foreshore slope and the uprush's
+ * direction), read per vertex (the ground's fragments sample all the textures a stage may, and
+ * the direction turns over metres); `at`, the swash from them at a point of
  * the sand where it rises at `slope` (rise over run) and a pixel covers `footprint` (m), its foam on
  * the surf's lace `lace` (the detail textures' layer) lit from `sunDir`: ( sheet, film, wet, foam ),
  * the foam's shade and the swash marks' share of the light. */
 export interface Swash {
-	coast: ( p: V3 ) => { coast: V4; foreshore: F };
-	at: ( coast: V4, foreshore: F, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F; mark: F };
+	coast: ( p: V3 ) => { coast: V4; shore: V3 };
+	at: ( coast: V4, shore: V3, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F; mark: F };
 }
 
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
