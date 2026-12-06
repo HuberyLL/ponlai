@@ -38,8 +38,8 @@
 // - runtime: setters the app applies through `applySkyQuality` (RenderStages.ts) at load; debug
 //   code can override them there (`s.applyQuality( { ... } )`) to time one at a time.
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
-// output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
-// `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
+// output targets; its `mirrorScale` is a runtime one), `rainShading` (`setRainShading`), `post`
+// (`PostOptions` for `new Pipeline`; its `hazeGrid` is a runtime one), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
 // `frameRate` (FramePacer), `grassDensity` (the island's
 // grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
@@ -49,7 +49,7 @@
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
 // `angleGate`, the rain's drop count, the sun's shadow map's size, which screen-space shades run
 // (the ambient occlusion, the meadow's shadows and the contact shadows), the surfaces'
-// anisotropic filtering, the lens effects (`Pipeline.setEffects`) and whether leaves fall
+// anisotropic filtering, the haze's grid's width and height, the lens effects (`Pipeline.setEffects`) and whether leaves fall
 // and the share of the reef laid out (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
@@ -139,7 +139,9 @@ export interface QualityProfile {
 	// runtime setting (`applySkyQuality`: ocean/SeaMirror.ts `setScale`)
 	water: WaterQuality;
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
-	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts)
+	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts); the
+	// grid's width and height are a runtime setting (`applySkyQuality`: weather/VolumetricHaze.ts
+	// `setGrid`)
 	post: Pick<PostOptions, 'hazeGrid'>;
 	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; runs
 	// only with the meadow's screen-space shadows; `flags.gtao` overrides it; the screen-space shadows
@@ -226,7 +228,7 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor', 'post.hazeGrid' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,

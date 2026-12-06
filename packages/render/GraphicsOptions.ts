@@ -111,7 +111,7 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'contactShadows', 'shadows', 'live', [ 'contactShadows' ], on( 'contactShadows' ) ),
 	option( 'ao', 'shadows', 'live', [ 'ao' ], on( 'ao' ) ),
 	option( 'clouds', 'world', 'live', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ) ),
-	option( 'haze', 'world', 'reload', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
+	option( 'haze', 'world', 'live', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
 	// (the sea's mirror's size over the render's, per axis)
 	option( 'reflections', 'world', 'live', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
 	option( 'vegetation', 'world', 'reload', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ) ),

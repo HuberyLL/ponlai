@@ -499,6 +499,9 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 
 		}
 		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
+		// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
+		// built again and its shadow's history dropped
+		render.pipeline?.air.setGrid( q.post.hazeGrid );
 		// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
 		// receivers taking what a page built without them takes, from the next draw on
 		setScreenShade( q.meadowShadows, q.contactShadows, q.ao );
