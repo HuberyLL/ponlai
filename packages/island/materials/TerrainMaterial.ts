@@ -12,7 +12,7 @@ import { SOIL_EXTENT, SOIL_PALETTE, soilBank, soilGroveLevel, soilUniforms } fro
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/MeadowLayer.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
-import { BROWN_ALGAE, floorSand, seabedAlbedo } from './SeabedLook.ts';
+import { BROWN_ALGAE, floorSandAt, paleAt, seabedAlbedo } from './SeabedLook.ts';
 import { beachSand, type Swash } from './BeachSand.ts';
 import { BANK_LIP } from '../world/WorldShapes.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
@@ -125,8 +125,10 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
 // beside a beach stays the cliff's), and on every face of the sand's from `under[ 1 ]` to
-// `under[ 0 ]` m under its column's ground and below (the shallows' solid where it sinks under the
-// floor's tiles: its cut face showed through the floor's fold as a dark line along the seam). The
+// `under[ 0 ]` m under its column's ground and below (the rock's foot where it runs under the
+// ground's height and shows between the drawn ground's facets, which lie under that height). Under
+// the water the sand is the floor's at that depth (SeabedLook.ts `floorSandAt`), silted as the
+// floor's tiles beside it are, so the rock's foot meets the floor in one sand. The
 // map says what lies on the ground as seen from above; a face standing `stand` m over its column's
 // ground (the island's detail2 w, WorldShapes.ts `makeIslandSDF`) is a wall's and takes none of it:
 // off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall white
@@ -269,7 +271,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const n0 = normalize( normalWorldGeometry ).toVar();
 		// The coast's own ground (Soil.ts `setSoilShore`, COAST_GROUND): a beach's sand and a grass
 		// bank's earth take the place of the stone on the faces that look up, and the turf keeps off
-		// them; under the water, the floor's clean sand on every coast.
+		// them; under the water, the floor's sand at that depth on every coast.
 		const soilUv = p.xz.div( SOIL_EXTENT ).add( 0.5 );
 		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
 		const C = COAST_GROUND;
@@ -279,7 +281,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) )
 			.mul( float( 1 ).sub( smoothstep( C.stand[ 0 ], C.stand[ 1 ], rise ) ) ).toVar() : float( 0 );
 		const onBank = ( soil0 ? soilBank( soil0 ) : float( 0 ) ).toVar();
-		// (under the ground, every face of the sand's: the shallows' solid sunk under the floor)
+		// (under the ground, every face of the sand's: the rock's foot between the ground's facets)
 		const cutSand = soilTop ? float( 1 ).sub( smoothstep( C.under[ 0 ], C.under[ 1 ], rise ) ).mul( soilTop.sand ) : float( 0 );
 		const sandGround = max( onSand.mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
@@ -601,9 +603,11 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
 				const wq = p.xz.mul( 0.45 ).add( vec2( shared.time.mul( 0.07 ), shared.time.mul( - 0.05 ) ) );
 				const Ws = texture( tex.normalsB, wq ).grad( dpx.xz.mul( 0.45 ), dpy.xz.mul( 0.45 ) );
-				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts)
+				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts; under
+				// the water the floor's sand at the point's depth, silted below the shallows as the floor's
+				// tiles beside it are: the clean sand drew a pale band along the rock's foot)
 				const sand = beachSand( {
-					p, dpx, dpy, level: shared.waterLevel, clean: floorSand( broad, detail, float( 1 ) ), broad, mottle: big2, fine: Hs.y,
+					p, dpx, dpy, level: shared.waterLevel, floor: floorSandAt( broad, detail, p.y.negate() ), broad, mottle: big2, fine: Hs.y,
 					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade, swashMark,
 					sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
 				} );
@@ -628,7 +632,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 					// the foot: the earth wet near the water; under the water the floor's own ground, as the
 					// floor's tiles draw it where the rock is on top, so the two meet in one ground
 					const above = p.y.sub( wl ).toVar();
-					const floor = seabedAlbedo( vec2( 0, 1 ), vec4( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 1, 0, 0 ), vec2( 0 ), broad, detail, big2.sub( 0.5 ) ).albedo;
+					const floor = seabedAlbedo( vec2( 0, paleAt( p.y.negate() ) ), vec4( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 1, 0, 0 ), vec2( 0 ), broad, detail, big2.sub( 0.5 ) ).albedo;
 					const wetFoot = wetAlbedo( earth, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
 					const footC = mix( wetFoot, floor.mul( mix( float( FOOT_AIR ), float( 1 ), smoothstep( 0, FOOT_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
 					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
@@ -641,8 +645,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				} );
 
 			} );
-			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );
-			nRock.assign( normalize( nRock.mul( stone ).add( sandN.mul( sandGround ) ).add( bankN.mul( bankGround ) ) ) );
+			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );			nRock.assign( normalize( nRock.mul( stone ).add( sandN.mul( sandGround ) ).add( bankN.mul( bankGround ) ) ) );
 			stoneRough.assign( stoneRough.mul( stone ).add( sandRough.mul( sandGround ) ).add( bankRough.mul( bankGround ) ) );
 
 		}

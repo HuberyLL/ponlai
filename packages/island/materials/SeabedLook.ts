@@ -2,6 +2,7 @@ import type * as THREE from 'three/webgpu';
 import { float, vec3, max, mix, smoothstep } from 'three/tsl';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 import { REEF_LIMIT } from '../world/Reef.ts';
+import { CLEAN_DEPTH } from '../world/Bathymetry.ts';
 
 // The sea floor's ground, for its material.
 //
@@ -64,8 +65,11 @@ const FILM = { tint: [ 0.62, 0.66, 0.46 ], level: [ 0.36, 0.54 ], broad: 0.3, gr
  * sand the swell rakes into ripples there, and the depth (m). */
 export interface SandMarks { patches: F; lumps: F; raked: F; depth: F }
 
-/** The floor's sand (under the water; see `seabedAlbedo`): `silt` 1 for the clean sand, 0.63 for the
- * basin's silted sand. The beaches' sand is the same sand (BeachSand.ts). */
+// the basin's silted sand against the clean sand (see `seabedAlbedo`)
+const SILTED = 0.63;
+
+/** The floor's sand (under the water; see `seabedAlbedo`): `silt` 1 for the clean sand, SILTED for
+ * the basin's silted sand. The beaches' sand is the same sand (BeachSand.ts). */
 export function floorSand( broad: F, detail: V3, silt: F ): V3 {
 
 	const mean = vec3( ...FLOOR_ALBEDO.sand );
@@ -73,6 +77,14 @@ export function floorSand( broad: F, detail: V3, silt: F ): V3 {
 		.mul( detail.y.mul( 0.1 ).add( 0.95 ) ).mul( silt );
 
 }
+
+/** The clean sand's share at `depth` m under the sea, as the floor's beds bake it near the land
+ * (world/Bathymetry.ts `seabedBeds`, CLEAN_DEPTH): for the island's own ground under the water, so
+ * the sand on the island's mesh (the rock's foot, a bank's) is the floor's beside it. */
+export const paleAt = ( depth: F ): F => float( 1 ).sub( smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], depth ) );
+
+/** The floor's sand at `depth` m under the sea (`floorSand`, silted by `paleAt`). */
+export const floorSandAt = ( broad: F, detail: V3, depth: F ): V3 => floorSand( broad, detail, mix( float( SILTED ), float( 1 ), paleAt( depth ) ) );
 
 // The sea floor's colour, for its material (TerrainMaterial's seabed). Each is a measured
 // reflectance worked into linear sRGB:
@@ -110,7 +122,7 @@ export function seabedAlbedo( bed: V2, ground: THREE.Node<'vec4'>, reef: V2, bro
 	// floor is silted sand, a sand with silt in it, 0.63 of the clean sand (not the bare silt and
 	// clay on the submerged stones: see the header).
 	const clean = floorSand( broad, detail, float( 1 ) );
-	const sand = clean.mul( mix( float( 0.63 ), float( 1 ), bed.y ) );
+	const sand = clean.mul( mix( float( SILTED ), float( 1 ), bed.y ) );
 	// the reefs' own sand at their feet, its edge frayed by the detail's lumps, its rubble darker
 	const skirt = smoothstep( 0.3, 0.7, reef.x.add( detail.x.sub( 0.5 ).mul( 0.5 ) ) );
 	const reefSand = clean.mul( mix( float( 1 ), float( REEF_RUBBLE ), smoothstep( 0.45, 0.75, detail.y ) ) );

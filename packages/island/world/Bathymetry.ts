@@ -204,8 +204,9 @@ export function floorAt( fp: Footprint ): HeightFn {
 
 }
 
-// the depths (m) over which the floor's sand turns from clean to the deeper floor's own mix
-const CLEAN_DEPTH = [ 1.8, 3 ] as const;
+/** The depths (m) over which the floor's sand turns from clean to the deeper floor's own mix (the
+ * island's material silts its own sand under the water over them too, SeabedLook.ts `paleAt`). */
+export const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 
 // Seabed beds, baked per vertex so they never repeat (a texture lookup tiled every 32 m and
 // drew a lattice of identical dark patches). They follow from the terrain, so the floor has no
@@ -233,10 +234,14 @@ export function seabedBeds( fp: Footprint ): ( x: number, z: number, floor: numb
 		// the shallows' sand is (TerrainMaterial.ts COAST_GROUND), so the two meet in one colour.
 		const pale = 1 - smoothstep( CLEAN_DEPTH[ 0 ], CLEAN_DEPTH[ 1 ], - floor );
 		let grass = 0, hard = 0, kind = 0.5, reef = 0, growth = 0;
-		if ( distance > 0 && - floor < GROUND_DEPTH ) {
+		if ( ( distance > 0 || floor < SHELF_CEILING ) && - floor < GROUND_DEPTH ) {
 
-			const Z = seaZones( fp.terrain, groundDistance( fp, x, z ), x, z, zones );
-			grass = Z.meadow; hard = Z.hard; kind = hard > 0 ? Z.rock / hard : 0.5;
+			// Under a cliff's wall the floor runs on in under the rock (WorldShapes.ts
+			// `groundUnderWall`) and shows where the rock's smooth foot crosses its facets: there it
+			// is the coast's own ground at the wall's foot (the zones at the coast), never the open
+			// sand, which drew pale facets along the foot, and nothing grows on it.
+			const Z = seaZones( fp.terrain, Math.max( 0, groundDistance( fp, x, z ) ), x, z, zones );
+			grass = distance > 0 ? Z.meadow : 0; hard = Z.hard; kind = hard > 0 ? Z.rock / hard : 0.5;
 			reef = Math.min( 1, Math.max( 0, 0.5 + 0.5 * Z.reef / REEF_LIMIT ) );
 			if ( reef > 0 ) {
 

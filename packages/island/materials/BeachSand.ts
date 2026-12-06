@@ -77,8 +77,9 @@ export interface SandInput {
 	p: V3; dpx: V3; dpy: V3;
 	/** The sea's level at the point (with the swash's wobble). */
 	level: F;
-	/** The clean sand under the water (SeabedLook.ts `floorSand` of silt 1). */
-	clean: V3;
+	/** The floor's sand under the water at the point (SeabedLook.ts `floorSandAt`): clean in the
+	 * shallows, where the beach's dry sand is. */
+	floor: V3;
 	/** The sand's broad variation (as the floor's: tens of metres), 0 to 1. */
 	broad: F;
 	/** A variation over a few metres, 0 to 1. */
@@ -99,10 +100,10 @@ export interface SandInput {
 
 /** The beach's sand at a point: its albedo, roughness, the tilt of its normal in world xz (the
  * normal is ( x, 1, y ) on level ground) and how wet it is in the air (0 dry to 1 under a film). */
-export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
+export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
-	const dry = clean.mul( SAND_DRY ).toVar();
+	const dry = floor.mul( SAND_DRY ).toVar();
 
 	// the wrack line: dried weed in strands along the top of the berm
 	const W = SAND.wrack;
@@ -142,7 +143,7 @@ export function beachSand( { p, dpx, dpy, level, clean, broad, mottle, fine, gra
 	// under the water the sand as it is under water, the floor's: the wet darkening in air is the sea
 	// surface's there
 	const under = float( 1 ).sub( smoothstep( - 0.3, 0, h ) );
-	albedo.assign( mix( albedo, clean, under ) );
+	albedo.assign( mix( albedo, floor, under ) );
 	const wetRough = mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet );
 	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( SAND.rough.under ), under );
 	// (the sheet's water smooths the sand's relief and ripples as it deepens, so only its thin edge
