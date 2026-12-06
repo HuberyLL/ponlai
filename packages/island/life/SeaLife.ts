@@ -71,7 +71,12 @@ export { reefPatches, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type Cour
 // a predator's search), along a way to a place and about it (feed, flee), along a hunt's approach and
 // strike, into its reef (hide), up to the surface (breathe). A way is a path through the group's own
 // lattice round its home (SeaMind.ts `GroupNav`, SeaNav.ts: A* on its kind's water, keeping its body's
-// clearance), so no trip leaves the group's range. The food chain (`Ways.food`, `prey`): the turtles
+// clearance), so no trip leaves the group's range. A pack is never put on a path far from where it
+// is: it rejoins its route by a way where the route's nearest point is more than 3 m off (`rejoin`),
+// takes the loop about a place the way round it heads, by a way onto it where the loop lies off
+// (`setStay`), and a step that would leave the water slides along the edge (Pack.ts); a member sent
+// straight across to a path, or turning back at a forager's pace, left its water where the water
+// bends in. The food chain (`Ways.food`, `prey`): the turtles
 // crop the seagrass, the parrotfish graze the reef's algae, the mullet sift the bare sand's detritus,
 // the eagle rays dig the sand's shellfish, the silversides, the chromis and the fusiliers pick
 // plankton (the last two where they are, on their routes), and the whale shark and the jellies drift
@@ -122,7 +127,8 @@ export { reefPatches, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type Cour
 // all; the eagle rays dig on; the whale shark swims deeper (`nightDepth`); the jellies rise and glow.
 // So by night the sea is the jellies' lights, the large swimmers that stay about and the shoals asleep
 // low over the sand. A school's target eases from its route to its night's place by its rest's share,
-// drawn in and slowed, and its fish swim there; a large swimmer is drawn there by the same share
+// drawn in and slowed, and its fish swim there (a mullet's shoal first goes to its night's place by
+// a way and rests there, `goRest`: drawn from far along its route, the place outran the fish); a large swimmer is drawn there by the same share
 // (`rhythm`). A large swimmer that holds still keeps its own heading.
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
@@ -210,6 +216,8 @@ interface Run {
 	mode: 'route' | 'way' | 'stay'; s: number; way: SwimPath | null; after: 'stay' | 'route'; stay: { x: number; z: number } | null; pace: number;
 	nav?: GroupNav | null; lanes?: PackLanes; purpose: Activity | null; draws: number; hide: number; graze: number; hunt: Hunt | null; cool: number;
 	nearest: number; nearer: number;
+	// a pack's loop about the place it stays at, while a way takes it onto the loop (`setStay`)
+	loop: SwimPath | null;
 }
 
 /** How the sea's creatures move, without anything drawn: the groups laid out on a habitat, the
@@ -326,7 +334,7 @@ export class SeaLifeMotion {
 		return {
 			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0,
 			mind: new Mind( K.ways!, !! K.prey, seed ),
-			mode: 'route', s: 0, way: null, after: 'route', stay: null, pace: 1, purpose: null, draws: 0, hide: 0, graze: 0, hunt: null, cool: 0, nearest: Infinity, nearer: 0,
+			mode: 'route', s: 0, way: null, after: 'route', stay: null, pace: 1, purpose: null, draws: 0, hide: 0, graze: 0, hunt: null, cool: 0, nearest: Infinity, nearer: 0, loop: null,
 		};
 
 	}
@@ -413,7 +421,7 @@ export class SeaLifeMotion {
 	// sends the group along `way`, then to stay at its end or back on its route
 	private setWay( S: Run, way: SwimPath, after: 'stay' | 'route', pace: number ): void {
 
-		S.mode = 'way'; S.way = way; S.after = after; S.pace = pace; S.s = 0;
+		S.mode = 'way'; S.way = way; S.after = after; S.pace = pace; S.s = 0; S.loop = null;
 		S.nearest = Infinity; S.nearer = S.sim.stepNumber;
 		S.purpose = S.mind.activity;
 		if ( after === 'stay' ) { way.at( way.length, this.at ); S.stay = { x: this.at.x, z: this.at.z }; }
@@ -435,7 +443,7 @@ export class SeaLifeMotion {
 	// puts the group on its route at its point nearest the group
 	private setRoute( S: Run ): void {
 
-		S.mode = 'route'; S.way = null; S.stay = null;
+		S.mode = 'route'; S.way = null; S.stay = null; S.loop = null;
 		const c = this.centre( S, this.c0 );
 		S.s = S.g.path.nearest( c.x, c.z );
 		if ( S.g.pack ) S.g.pack.follow( S.g.path, S.lanes! );
@@ -449,11 +457,42 @@ export class SeaLifeMotion {
 		S.mode = 'stay';
 		if ( ! S.g.pack || ! S.stay ) return;
 		const K = S.g.kind, H = this.habitat, nav = this.navOf( S )!, C = K.course!;
-		const rng = mulberry32( S.mind.seed ^ ( S.draws * 0x9e37 ) );
-		const radius = C.loop ? ( typeof C.loop.radius === 'function' ? C.loop.radius( { x: S.stay.x, z: S.stay.z, reef: { top: 0, size: 1.2 } } ) : C.loop.radius ) : [ 4, 8 ] as const;
-		const bend = { least: S.g.least!, low: ( x: number, z: number ) => H.floor( x, z ) + K.clear, high: K.ceiling, window: 2 * K.scale[ 1 ] };
-		const loop = SwimPath.loop( S.stay, rng, { points: C.loop?.points ?? 5, radius, height: C.height( H ) }, nav.nav.room, nav.nav.need, bend );
-		if ( loop ) S.g.pack.follow( loop, { room: nav.nav.room, need: nav.nav.need } );
+		let loop = S.loop;
+		S.loop = null;
+		if ( ! loop ) {
+
+			const rng = mulberry32( S.mind.seed ^ ( S.draws * 0x9e37 ) );
+			const radius = C.loop ? ( typeof C.loop.radius === 'function' ? C.loop.radius( { x: S.stay.x, z: S.stay.z, reef: { top: 0, size: 1.2 } } ) : C.loop.radius ) : [ 4, 8 ] as const;
+			const bend = { least: S.g.least!, low: ( x: number, z: number ) => H.floor( x, z ) + K.clear, high: K.ceiling, window: 2 * K.scale[ 1 ] };
+			loop = SwimPath.loop( S.stay, rng, { points: C.loop?.points ?? 5, radius, height: C.height( H ) }, nav.nav.room, nav.nav.need, bend );
+			if ( ! loop ) return;
+			// (the way round the leader heads, and onto the loop by a way where the leader is off it: a
+			// leader turning back at a forager's pace, or going straight across to a loop that lies a
+			// radius off round the place, left its water where the water bends in)
+			const st = S.g.pack.state, q = this.at;
+			loop.at( loop.nearest( st[ 0 ], st[ 2 ] ), q );
+			if ( st[ 3 ] * q.hx + st[ 5 ] * q.hz < 0 ) {
+
+				loop = loop.reversed();
+				loop.at( loop.nearest( st[ 0 ], st[ 2 ] ), q );
+
+			}
+			if ( Math.hypot( q.x - st[ 0 ], q.z - st[ 2 ] ) > nav.nav.need ) {
+
+				const way = this.wayTo( S, q.x, q.z );
+				if ( way ) {
+
+					const stay = S.stay;
+					this.setWay( S, way, 'stay', 1 );
+					S.stay = stay; S.loop = loop;
+					return;
+
+				}
+
+			}
+
+		}
+		S.g.pack.follow( loop, { room: nav.nav.room, need: nav.nav.need } );
 
 	}
 
@@ -461,10 +500,32 @@ export class SeaLifeMotion {
 	private goRoute( S: Run ): void {
 
 		if ( S.mode === 'route' || ( S.mode === 'way' && S.after === 'route' ) ) return;
+		this.rejoin( S );
+
+	}
+
+	// onto its route at its point nearest the group, by a way where that is more than 3 m off (a
+	// pack put on it straight from a strike's end cut across to it, out of its water)
+	private rejoin( S: Run ): void {
+
 		const c = this.centre( S, this.c0 ), q = this.at;
 		S.g.path.at( S.g.path.nearest( c.x, c.z ), q );
 		const way = Math.hypot( q.x - c.x, q.z - c.z ) > 3 ? this.wayTo( S, q.x, q.z ) : null;
 		if ( way ) this.setWay( S, way, 'route', 1 ); else this.setRoute( S );
+
+	}
+
+	// to rest: a school that rests on the floor by a way to its night's place (its route's start,
+	// `step`'s draw), staying there, so the draw that settles it moves it no farther than it mills
+	// (drawn straight from far along its route, it outran the fish slowed by the rest); any other
+	// group on its route, its night's places being its route's
+	private goRest( S: Run ): void {
+
+		if ( ! S.g.school || S.g.kind.night !== 'rest' ) { this.goRoute( S ); return; }
+		if ( S.mode !== 'route' && S.purpose === 'rest' ) return;
+		const q = S.g.path.at( S.g.s0, this.at ), c = this.centre( S, this.c0 );
+		const way = Math.hypot( q.x - c.x, q.z - c.z ) > 3 ? this.wayTo( S, q.x, q.z ) : null;
+		if ( way ) this.setWay( S, way, 'stay', 1 ); else this.goRoute( S );
 
 	}
 
@@ -608,6 +669,7 @@ export class SeaLifeMotion {
 			case 'feed': this.goFeed( S ); break;
 			case 'flee': this.goFlee( S ); break;
 			case 'hunt': this.huntThink( S, t ); break;
+			case 'rest': this.goRest( S ); break;
 			default: this.goRoute( S );
 
 		}
@@ -788,7 +850,7 @@ export class SeaLifeMotion {
 				if ( tau > 0 ) M.set( 'breathe', t - tau );
 
 			}
-			S.mode = 'route'; S.way = null; S.stay = null; S.hunt = null; S.cool = 0; S.draws = 0;
+			S.mode = 'route'; S.way = null; S.stay = null; S.hunt = null; S.cool = 0; S.draws = 0; S.loop = null;
 			S.hide = 0; S.graze = M.activity === 'feed' ? 1 : 0; S.pace = 1;
 			S.s = g.s0 + drift( g ) * t;
 			if ( g.pack ) g.pack.follow( g.path, S.lanes! );
@@ -833,9 +895,10 @@ export class SeaLifeMotion {
 
 		const t = ( S.sim.stepNumber + 1 + S.offset ) * SIM_STEP, M = S.mind;
 		// the mind: its thought on its own step of THINK; its rest, hiding and grazing eased each step
-		// (the rest taken on its route only, the night's places being its route's; left wherever it is)
+		// (the rest taken on its route, or at the night's place a way took it to: `goRest`; left
+		// wherever it is)
 		if ( ( S.sim.stepNumber + 1 ) % THINK === S.index % THINK ) this.think( S, t );
-		if ( S.mode === 'route' || M.activity !== 'rest' ) M.ease( SIM_STEP );
+		if ( S.mode === 'route' || ( S.mode === 'stay' && S.purpose === 'rest' ) || M.activity !== 'rest' ) M.ease( SIM_STEP );
 		S.hide += Math.max( - SIM_STEP / HIDE_EASE, Math.min( SIM_STEP / HIDE_EASE, ( M.activity === 'hide' ? 1 : 0 ) - S.hide ) );
 		S.graze += Math.max( - SIM_STEP / GRAZE_EASE, Math.min( SIM_STEP / GRAZE_EASE, ( M.activity === 'feed' && ( S.mode === 'stay' || S.mode === 'route' ) ? 1 : 0 ) - S.graze ) );
 		// a breath taken: back to what its needs choose
@@ -851,7 +914,7 @@ export class SeaLifeMotion {
 			// (the way's end reached: it stays there, or takes its route again)
 			if ( S.mode === 'way' && this.arrived( S ) ) {
 
-				if ( S.after === 'stay' ) this.setStay( S ); else this.setRoute( S );
+				if ( S.after === 'stay' ) this.setStay( S ); else this.rejoin( S );
 
 			}
 			S.g.pack.step( t, S.water, S.rhythm );

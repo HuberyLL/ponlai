@@ -482,6 +482,15 @@ export class SwimPath {
 
 	}
 
+	/** The same path the other way round. */
+	reversed(): SwimPath {
+
+		const pts: { x: number; z: number; y: number }[] = [];
+		for ( let i = this.xs.length - 1; i >= 0; i -- ) pts.push( { x: this.xs[ i ], z: this.zs[ i ], y: this.ys[ i ] } );
+		return new SwimPath( pts, true, this.closed );
+
+	}
+
 	/** Whether every sample passes `fits`. */
 	within( fits: Fits ): boolean {
 

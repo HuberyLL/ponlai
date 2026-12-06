@@ -50,7 +50,7 @@
 // ceiling, over land, or with its centre out of its kind's water by more than ROOM_CELL (the lattice
 // its ways are made on sees the edge no finer; but for a kind that shelters in its reef by night,
 // once the night has begun, and a group hiding there) fails, and so does any group on a way whose
-// centre moved under STUCK_MOVE metres over STUCK_SECONDS samples (stuck). Each course (a large
+// centre swam under STUCK_MOVE metres over STUCK_SECONDS samples (stuck). Each course (a large
 // swimmers' group's route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends tighter than the least
 // radius it was made to (less ROUTE_TOLERANCE, the samples read as chords) or where its water ends
 // nearer one of its samples than its clearance less
@@ -183,8 +183,8 @@ const ODD_FRAMES = [ 1 / 37, 1 / 91, 1 / 23, 1 / 60 ];
 // LINK times their attraction zone's radius, and fails when it is apart in more than APART of the
 // samples or at the end
 const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.9;
-// a group on a way is stuck when its centre moves less than STUCK_MOVE metres over STUCK_SECONDS
-// samples (a second apart)
+// a group on a way is stuck when its centre swims less than STUCK_MOVE metres over STUCK_SECONDS
+// samples (a second apart; the distance along them, so a trip out and back is no stuck one)
 const STUCK_MOVE = 1, STUCK_SECONDS = 20;
 // the census's needs: the longest a group that finds its food may go starving, and one about by day
 // without rest (s: a day of 1440 s has some 800 s of light and twilight)
@@ -314,15 +314,21 @@ function schoolRuns( H, Motion, span ) {
 
 	} ); };
 	const day = records( 'day' ), dusk = records( 'dusk' ), packDay = packRecords( 'day' ), packDusk = packRecords( 'dusk' );
-	// a group stuck: on a way its mind sent it along (SeaLife.ts `mode`), its centre moved less than
+	// a group stuck: on a way its mind sent it along (SeaLife.ts `mode`), its centre swam less than
 	// STUCK_MOVE metres over the last STUCK_SECONDS samples
-	const stuck = [], trail = [];
+	// (each run its own trails: a group's last seconds of one run and its first of the next are no
+	// stretch of either)
+	const stuck = [];
+	let trail = [];
 	const stuckSampler = ( m ) => m.groupStates().forEach( ( g, k ) => {
 
 		const T = trail[ k ] ??= [];
 		T.push( g.mode === 'way' ? { x: g.x, z: g.z } : null );
 		if ( T.length > STUCK_SECONDS ) T.shift();
-		if ( T.length === STUCK_SECONDS && T.every( Boolean ) && Math.hypot( T[ 0 ].x - g.x, T[ 0 ].z - g.z ) < STUCK_MOVE && ! stuck.includes( g.name ) ) stuck.push( g.name );
+		if ( T.length < STUCK_SECONDS || ! T.every( Boolean ) || stuck.includes( g.name ) ) return;
+		let swum = 0;
+		for ( let i = 1; i < T.length; i ++ ) swum += Math.hypot( T[ i ].x - T[ i - 1 ].x, T[ i ].z - T[ i - 1 ].z );
+		if ( swum < STUCK_MOVE ) stuck.push( g.name );
 
 	} );
 	const counts = ( m ) => JSON.stringify( m.counts() );
@@ -330,6 +336,7 @@ function schoolRuns( H, Motion, span ) {
 	const a = run( () => 1 / 60, ( m, night ) => { sampler( day, packDay )( m, night ); stuckSampler( m ); } );
 	const ms = performance.now() - t0;
 	// the dusk: the night's share rising over the first half of the span, the second half night
+	trail = [];
 	const b = run( () => 1 / 60, ( m, night ) => { sampler( dusk, packDusk )( m, night ); stuckSampler( m ); }, ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
 	const again = run( () => 1 / 60 );
 	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
@@ -818,7 +825,7 @@ async function main() {
 		if ( ! m.frameRate ) faults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
 		if ( ! m.jump ) faults.push( `${ at }: a scene jump differs from a fresh load at its time` );
 		if ( ! m.counts ) faults.push( `${ at }: a kind's count changed over a run` );
-		for ( const name of m.stuck ) faults.push( `${ at }: a group of ${ name } stuck on its way (it moved under ${ STUCK_MOVE } m in ${ STUCK_SECONDS } s)` );
+		for ( const name of m.stuck ) faults.push( `${ at }: a group of ${ name } stuck on its way (it swam under ${ STUCK_MOVE } m in ${ STUCK_SECONDS } s)` );
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 2 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );

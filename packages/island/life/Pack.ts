@@ -29,7 +29,9 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // back along the route by what it lost across, so in a narrow stretch the members string out one
 // behind the other and spread again past it. A follower behind its place steers for a point the
 // lookahead ahead of itself, not of its place, and makes the gap up by its speed: a point farther
-// on would weaken its steering back into its lane.
+// on would weaken its steering back into its lane. A step that would leave the water (too shallow
+// for the kind, or farther into the coast) slides along the edge instead (collide and slide: its
+// part along one axis), and is held only where neither part is open.
 //
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
@@ -98,6 +100,15 @@ export interface PackRhythm {
 export interface PackLanes { room: Room; need: number }
 
 const steady: PackRhythm = { height: ( _i, y ) => y, pace: () => 1 };
+
+// whether a member may not step to ( x, z ): the water too shallow there for its gap over the floor,
+// or the coast farther in than where it is (`coastHere`)
+function blocked( water: SchoolWater, coastHere: number, x: number, z: number ): boolean {
+
+	const inland = water.coast( x, z );
+	return water.floor( x, z ) + 0.5 * water.clear > water.ceiling || ( inland < 0 && inland < coastHere );
+
+}
 
 export class Pack {
 
@@ -330,16 +341,22 @@ export class Pack {
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
 			nxt[ o + 7 ] = v > 1e-3 ? rate / v : 0;
 			nxt[ o + 8 ] = u;
-			// the new place, kept in the water: over the floor's gap's half, under the ceiling, and held
-			// where the step would take it farther into the coast or where the water is too shallow
+			// the new place, kept in the water: over the floor's gap's half, under the ceiling; a step
+			// that would take it farther into the coast or where the water is too shallow slides along
+			// the edge (its part along one axis, the larger first: collide and slide), else is held (a
+			// member only held, pressing on toward a point past the edge, stayed there for good)
+			const coastHere = water.coast( x, z );
 			let x1 = x + nvx * dt, z1 = z + nvz * dt;
-			let floor = water.floor( x1, z1 ) + 0.5 * water.clear;
-			const inland = water.coast( x1, z1 );
-			if ( floor > water.ceiling || ( inland < 0 && inland < water.coast( x, z ) ) ) {
+			if ( blocked( water, coastHere, x1, z1 ) ) {
 
-				x1 = x; z1 = z; floor = water.floor( x, z ) + 0.5 * water.clear;
+				const alongX = Math.abs( nvx ) >= Math.abs( nvz );
+				if ( alongX && ! blocked( water, coastHere, x1, z ) ) z1 = z;
+				else if ( ! blocked( water, coastHere, x, z1 ) ) x1 = x;
+				else if ( ! alongX && ! blocked( water, coastHere, x1, z ) ) z1 = z;
+				else { x1 = x; z1 = z; }
 
 			}
+			const floor = water.floor( x1, z1 ) + 0.5 * water.clear;
 			nxt[ o ] = x1; nxt[ o + 2 ] = z1;
 			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( floor, y + ny * dt ) );
 
