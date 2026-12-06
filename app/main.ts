@@ -50,7 +50,8 @@ page.ground = ground;
 setSoilStrength( ground.soil );
 // The quality tier (Quality.ts): without ?quality it is high (QualityDetect.ts). The entry chose it
 // with the settings (PageSettings.ts), since the anti-aliasing mode and other load-time settings are
-// read as the modules load, before this code runs. Changing the quality tier reloads the page.
+// read as the modules load, before this code runs. The settings menu changes the tier on the running
+// page (GraphicsControl.ts); the GUI's tier control and a first visit's measurement reload.
 page.qualityChoice = QUALITY_CHOICE;
 page.detector = null;
 // The page is the game: its own islanders, a clock that drives the sky, the player's interface

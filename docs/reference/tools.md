@@ -97,6 +97,7 @@ Contents:
 | The sunlight refracted into the water and its shadows | `tools/render/verify-refracted-sun.mjs` |
 | Whether the sun's shadow keeps one penumbra width at a low sun | `tools/render/verify-solar-shadows.mjs` |
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
+| Whether each graphics option changed on a running page draws what a fresh load with the choice draws | `tools/render/verify-live-options.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
 | A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 

@@ -15,14 +15,14 @@ import type { Sky } from '../sky/Sky.ts';
 import { EARTH_RADIUS, type Clouds } from '../sky/Clouds.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
 import { ATMOSPHERE_RADIUS, MIE_G, PLANET_RADIUS, cornetteShanks, skyRayleighPhase, type Atmosphere } from '../sky/Atmosphere.ts';
-import { bandPush, bandToDisplay, bandToDisplayColor } from '../sky/BandMatrix.ts';
+import { bandPush, bandToDisplay } from '../sky/BandMatrix.ts';
 import type { HazeKey } from './HazeKeys.ts';
-import { AEROSOL_OPEN, type HazeMedium, expShare, hazeFormKeep, meanExtinction } from './HazeDepth.ts';
+import { AEROSOL_OPEN, type HazeMedium, type MediumReadings, expShare, hazeFormKeep, meanExtinction, meanExtinctionAt, mediumReadings, skyTransmittance } from './HazeDepth.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tune, tuneObject, tuneUniform } from '../debug/Tune.ts';
 import { duskForce } from '../sky/DayCycle.ts';
 import { markSkyRetune } from '../sky/SkyRetune.ts';
-import type { FrameGraph, GraphResources, ResourceHandle, SizeClass } from '../post/graph/FrameGraph.ts';
+import type { FrameGraph, GraphResources, ResourceHandle } from '../post/graph/FrameGraph.ts';
 import { TemporalRest, restEpoch } from '../post/TemporalRest.ts';
 import { preExposed, sceneUnits, storePress } from '../post/PreExposure.ts';
 import { shared } from '../shared.ts';
@@ -120,7 +120,11 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     kernel's slice weights, the composite's opacity and the CPU `transmittance`.
 //   - a froxel grid over the view in slices each deeper than the one before by a fixed share (the
 //     talk's PS4 grid is 128 x 64 x 64; the high tier's 160 x 90 makes a froxel about 16 render pixels
-//     across at 1440p). Its size is fixed, so no kernel follows the render's scale. The talk's slices
+//     across at 1440p). Its size does not follow the render's scale. The quality's `post.hazeGrid`
+//     sets its width and height, on a running page too (`setGrid`): the volumes take the new size,
+//     the kernels, which hold it as constants, are built again, the readers take it from a uniform
+//     (`sampleLight`) and the shadow's history is dropped, so the page converges to what a fresh
+//     load with that grid draws; the depth stays the same on every tier. The talk's slices
 //     (10 cm to 100 km, each 20 % deeper) serve a camera a few metres from its subject; the island's
 //     camera looks from 20 - 200 m, where they were 6 - 20 m deep and averaged the cliffs' and the
 //     plants' shadows out of the air. From 10 m to 30 km, each 15 % deeper, 19 of the 64 slices lie
@@ -451,7 +455,7 @@ export const SEA_STEP = 0.01;
 const GROUND_SKYLINE = 2;
 // the rays `probe` takes at once
 const PROBE_RAYS = 64;
-const _transmittance = new THREE.Color(), _reading = new THREE.Color();
+const _transmittance = new THREE.Color();
 // Rec. 709 luminance, toward which the light's colours turn (`desaturate`)
 const LUMINANCE = vec3( 0.2126, 0.7152, 0.0722 );
 const luminance = ( c: THREE.Color ): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -471,7 +475,8 @@ const MOON_AEROSOL = {
 // the planet's radius and the atmosphere's top (m from its centre)
 const ATMOSPHERE_BOTTOM = PLANET_RADIUS * 1e3, ATMOSPHERE_TOP = ATMOSPHERE_RADIUS * 1e3;
 
-/** The froxel grid's size, fixed when the app loads (the quality tier's `post.hazeGrid`). */
+/** The froxel grid's size (the quality tier's `post.hazeGrid`; its width and height change on a
+ * running page through `setGrid`). */
 export interface HazeGrid { width: number; height: number; depth: number }
 
 export const DEFAULT_HAZE_GRID: Readonly<HazeGrid> = { width: 160, height: 90, depth: 64 };
@@ -592,7 +597,14 @@ export class VolumetricHaze {
 	readonly settings: HazeSettings = tuneObject( { ...HAZE_DEFAULTS },
 		{ anisotropy: 'sky.atmosphere.mieG', ambientFloor: 'haze.ambient.floor' },
 		{ anisotropy: { min: 0.5, max: 0.9 }, ambientFloor: { min: 0, max: 0.2 } } );
-	readonly grid: Readonly<HazeGrid>;
+	// (its width and height `setGrid`'s)
+	private readonly grid: HazeGrid;
+	// the grid's size as the frame graph describes the volumes and the kernels' passes (`apply`,
+	// `passes`; `setGrid` changes it in place), and as the readers take it (`sampleLight`)
+	private readonly extent: { of: 'fixed'; width: number; height: number };
+	private readonly gridSize = uniform( new THREE.Vector3() );
+	// the scene's sky, which the kernels are built with (`apply`, `setGrid`)
+	private sky: Sky | null = null;
 	/** The shadow's rest (see the header); `pending` while it has not converged. */
 	readonly rest = new TemporalRest();
 
@@ -690,14 +702,14 @@ export class VolumetricHaze {
 	// slice's far boundary).
 	private readonly visibility: [ THREE.Storage3DTexture, THREE.Storage3DTexture ];
 	private readonly light: THREE.Storage3DTexture;
-	private visibilityKernels: THREE.ComputeNode[] = [];
+	private readonly visibilityKernels: THREE.ComputeNode[] = [];
 	/** The shadow's kernels (both ping-pong sides), for an owner whose cover is `late` to compile. */
 	get shadowKernels(): readonly THREE.ComputeNode[] {
 
 		return this.visibilityKernels;
 
 	}
-	private lightKernels: THREE.ComputeNode[] = [];
+	private readonly lightKernels: THREE.ComputeNode[] = [];
 	private resources: { visibility: ResourceHandle; light: ResourceHandle } | null = null;
 	private written = 0;
 	private historyValid = false;
@@ -721,6 +733,8 @@ export class VolumetricHaze {
 		this.moonBeam = moonBeam;
 		this.grid = { ...DEFAULT_HAZE_GRID, ...grid };
 		const { width, height, depth } = this.grid;
+		this.extent = { of: 'fixed', width, height };
+		this.gridSize.value.set( width, height, depth );
 		const volume = ( name: string ) => {
 
 			const t = new THREE.Storage3DTexture( width, height, depth );
@@ -1139,9 +1153,9 @@ export class VolumetricHaze {
 	// The light volume at uvw, through a tricubic B-spline (eight trilinear taps) or trilinear.
 	private sampleLight( uvw: V3 ): V4 {
 
-		const { width: W, height: H, depth: D } = this.grid;
+		// (the grid's size a uniform: the composite and the dome keep their shaders when it changes)
 		const volume = texture3D( this.light );
-		const size = vec3( W, H, D );
+		const size = this.gridSize;
 		const trilinear = volume.sample( uvw ).level( float( 0 ) );
 		const coord = uvw.mul( size ).sub( 0.5 ).toVar();
 		const index = floor( coord ).toVar();
@@ -1405,15 +1419,13 @@ export class VolumetricHaze {
 	 * is built. */
 	apply( color: V3, depth: THREE.Texture, opaqueDepth: THREE.Texture, sky: Sky, graph: GraphResources, veil?: ( direction: V3, distance: F, background: V3, transmittance: F ) => V4 ): V4 {
 
-		const { width: W, height: H } = this.grid;
 		this.resolution = graph.extent( { of: 'render' } );
-		const fixed: SizeClass = { of: 'fixed', width: W, height: H };
 		this.resources = {
-			visibility: graph.import( 'haze.visibility', this.visibility[ 0 ], fixed ),
-			light: graph.import( 'haze.light', this.light, fixed ),
+			visibility: graph.import( 'haze.visibility', this.visibility[ 0 ], this.extent ),
+			light: graph.import( 'haze.light', this.light, this.extent ),
 		};
-		this.visibilityKernels = [ this.buildVisibilityKernel( 0, sky ), this.buildVisibilityKernel( 1, sky ) ];
-		this.lightKernels = [ this.buildLightKernel( 0, sky.deckIrradianceNode, sky.clouds ), this.buildLightKernel( 1, sky.deckIrradianceNode, sky.clouds ) ];
+		this.sky = sky;
+		this.buildKernels();
 		const sceneDepth = texture( depth ), opaque = texture( opaqueDepth );
 		return Fn( () => {
 
@@ -1462,8 +1474,7 @@ export class VolumetricHaze {
 
 		const LABEL = 'volumetric haze';
 		let { visibility, light } = this.resources!;
-		const { width, height } = this.grid;
-		const size: SizeClass = { of: 'fixed', width, height };
+		const size = this.extent;
 		graph.addPass( 'hazeShadow', 'compute', ( b ) => {
 
 			visibility = b.storage( visibility );
@@ -1495,6 +1506,44 @@ export class VolumetricHaze {
 
 		} );
 		return [ light ];
+
+	}
+
+	// The kernels for the grid as it stands, in the arrays the graph's passes hold, the old disposed.
+	private buildKernels(): void {
+
+		const sky = this.sky!;
+		const visibility = [ this.buildVisibilityKernel( 0, sky ), this.buildVisibilityKernel( 1, sky ) ];
+		const light = [ this.buildLightKernel( 0, sky.deckIrradianceNode, sky.clouds ), this.buildLightKernel( 1, sky.deckIrradianceNode, sky.clouds ) ];
+		for ( const kernel of [ ...this.visibilityKernels, ...this.lightKernels ] ) kernel.dispose();
+		this.visibilityKernels.splice( 0, Infinity, ...visibility );
+		this.lightKernels.splice( 0, Infinity, ...light );
+
+	}
+
+	/** Sets the grid's width and height (the quality's `post.hazeGrid`, on a running page: see the
+	 * header); true when they changed. The depth is the one the haze was made with. */
+	setGrid( grid: Readonly<HazeGrid> ): boolean {
+
+		const size = this.grid;
+		if ( grid.depth !== size.depth ) throw new Error( `VolumetricHaze.setGrid: the depth is ${ size.depth } on every tier, not ${ grid.depth }` );
+		if ( grid.width === size.width && grid.height === size.height ) return false;
+		size.width = this.extent.width = grid.width;
+		size.height = this.extent.height = grid.height;
+		this.gridSize.value.set( size.width, size.height, size.depth );
+		// (three's own path for a texture of a new size: its GPU texture and the bind groups holding it
+		// made again at their next use)
+		for ( const volume of [ ...this.visibility, this.light ] ) {
+
+			Object.assign( volume.image as object, { width: size.width, height: size.height } );
+			volume.dispose();
+			volume.needsUpdate = true;
+
+		}
+		this.buildKernels();
+		this.written = 0;
+		this.invalidate();
+		return true;
 
 	}
 
@@ -1733,14 +1782,7 @@ export class VolumetricHaze {
 	 * among them) do not fade with the dome. */
 	transmittance( height: number, direction: THREE.Vector3, rgb = _transmittance ): number {
 
-		if ( ! this.settings.sky ) return 1;
-		// (as `skyHaze` takes it: along the whole way to the atmosphere's top, on a straight ray)
-		const dy = Math.max( direction.y, 1e-4 ), r = height + ATMOSPHERE_BOTTOM;
-		const length = - r * dy + Math.sqrt( r * r * dy * dy + ( ATMOSPHERE_TOP - r ) * ( ATMOSPHERE_TOP + r ) );
-		const tau = length * this.meanExtinctionAt( height, height + dy * length );
-		const sigma = this.sigma.value;
-		bandToDisplayColor( rgb.setRGB( Math.exp( - tau * sigma.x ), Math.exp( - tau * sigma.y ), Math.exp( - tau * sigma.z ) ) );
-		return 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+		return this.settings.sky ? skyTransmittance( height, direction, this.layer.value, this.ground.value, this.sigma.value, rgb ) : 1;
 
 	}
 
@@ -1751,57 +1793,15 @@ export class VolumetricHaze {
 	 * about 1/27 of it. */
 	get seaLevelExtinction(): number {
 
-		return this.sigma.value.y * this.meanExtinctionAt( 0, 0 );
+		return this.sigma.value.y * meanExtinctionAt( 0, 0, this.layer.value, this.ground.value );
 
 	}
 
-	/** Readings of the medium as the last `update` set it, for the probes (tools/kit/probe.mjs): green's
-	 * extinction at `height` (1/m) and each band's sigma; a horizontal view's transmittance at that height
-	 * over 1 km and 3 km (RGB) and the distance at which its luminance falls to half (m); and, given
-	 * two points, the RGB and luminance transmittance between them (an eye and the island's centre).
-	 * The transmittances are a straight ray's from the eye. */
-	readings( height: number, from?: THREE.Vector3Like, to?: THREE.Vector3Like ): {
-		extinction: number; sigma: number[]; km1: number[]; km3: number[]; half: number; between?: { rgb: number[]; Y: number; distance: number };
-	} {
+	/** Readings of the medium as the last `update` set it, for the probes (tools/kit/probe.mjs):
+	 * HazeDepth.ts `mediumReadings` (two points: an eye and the island's centre). */
+	readings( height: number, from?: THREE.Vector3Like, to?: THREE.Vector3Like ): MediumReadings {
 
-		const sigma = this.sigma.value.toArray();
-		const density = this.meanExtinctionAt( height, height );
-		const display = ( c: number[] ) => bandToDisplayColor( _reading.fromArray( c ) ).toArray();
-		const across = ( d: number ) => display( sigma.map( ( t ) => Math.exp( - t * density * d ) ) );
-		const luminance = ( c: number[] ) => 0.2126 * c[ 0 ] + 0.7152 * c[ 1 ] + 0.0722 * c[ 2 ];
-		// the luminance falls monotonically with distance: halve the bracket
-		let lo = 0, hi = 1e6;
-		for ( let i = 0; i < 60; i ++ ) {
-
-			const mid = ( lo + hi ) / 2;
-			if ( luminance( across( mid ) ) > 0.5 ) lo = mid; else hi = mid;
-
-		}
-		const round = ( x: number ) => Number( x.toPrecision( 4 ) );
-		const out: ReturnType<VolumetricHaze[ 'readings' ]> = { extinction: round( density * sigma[ 1 ] ), sigma, km1: across( 1000 ).map( round ), km3: across( 3000 ).map( round ), half: round( lo ) };
-		if ( from && to ) {
-
-			const distance = Math.hypot( to.x - from.x, to.y - from.y, to.z - from.z );
-			const tau = distance * this.meanExtinctionAt( from.y, to.y );
-			const rgb = display( sigma.map( ( t ) => Math.exp( - t * tau ) ) );
-			out.between = { rgb: rgb.map( round ), Y: round( luminance( rgb ) ), distance: round( distance ) };
-
-		}
-		return out;
-
-	}
-
-	// meanExtinction on the CPU (the density, over heights a to b), from the layers `update` set
-	private meanExtinctionAt( a0: number, b0: number ): number {
-
-		const a = Math.max( Math.min( a0, b0 ), 0 ), b = Math.max( a0, b0, 0 ), span = b - a;
-		const share = ( x: number ) => x < 1e-3 ? 1 - x / 2 + x * x / 6 : ( 1 - Math.exp( - x ) ) / x;
-		const layer = this.layer.value, ground = this.ground.value;
-		const low = Math.min( a, layer.z ), under = Math.min( b, layer.z ) - low;
-		const density = b > layer.z ? layer.x * under / Math.max( span, 1e-30 ) : layer.x;
-		const ua = a - ground.y, ub = b - ground.y, w2 = ground.z * ground.z;
-		const r = Math.sqrt( ua * ua + w2 ) + Math.sqrt( ub * ub + w2 );
-		return density * Math.exp( - low / layer.y ) * share( under / layer.y ) + ground.x * ( 1 - ( ua + ub ) / Math.max( r, 1e-6 ) );
+		return mediumReadings( height, this.layer.value, this.ground.value, this.sigma.value, from, to );
 
 	}
 

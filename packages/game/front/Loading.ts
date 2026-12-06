@@ -4,9 +4,9 @@ import '../ui/ui.css';
 import './front.css';
 import type { LoadPart, LoadStage } from '../../render/setup.ts';
 import { MAP_CELLS, MAP_KINDS, type MapFrame, type MapTile, type WorldName } from '../../island/land.ts';
-import { el, svgEl, text } from '../ui/dom.ts';
+import { el, svgEl, text, words } from '../ui/dom.ts';
 import { levelStroke } from '../ui/Brush.ts';
-import { locale, t } from '../ui/i18n/i18n.ts';
+import { locale, onLanguage, t } from '../ui/i18n/i18n.ts';
 import { PALETTE, channels } from '../ui/Palette.ts';
 
 // The loading screen: plain dark before the title, or the world's map filling in chunk by chunk over one real progress bar.
@@ -210,6 +210,7 @@ class WorldFace {
 	private readonly step: HTMLElement;
 	private readonly percent: HTMLElement;
 	private named = false;
+	private sizeName: WorldName[ 'size' ] | null = null;
 	private readonly passed = new Set<LoadStage>();
 	private chunks = { done: 0, total: 0 };
 	private compiles: LoadPart | null = null;
@@ -225,11 +226,12 @@ class WorldFace {
 		element.setAttribute( 'aria-valuemax', '100' );
 		// the title's own mark, smaller, upright beside the map
 		const head = el( 'div', 'pl-load-head', box );
-		el( 'div', 'pl-load-name pl-title pl-xb', head, t( 'front.name' ) ).setAttribute( 'lang', document.documentElement.lang );
+		// (its words follow a change of language made before a new world's load covers the page)
+		words( el( 'div', 'pl-load-name pl-title pl-xb', head, () => t( 'front.name' ) ), () => locale, 'lang' );
 		this.map = el( 'canvas', 'pl-load-map', head );
 		this.map.width = this.map.height = 0;
 		const world = el( 'div', 'pl-load-world', box );
-		el( 'span', 'pl-label', world, t( 'front.pause.seed' ) );
+		el( 'span', 'pl-label', world, () => t( 'front.pause.seed' ) );
 		this.seed = el( 'span', 'pl-load-seed pl-num', world );
 		this.size = el( 'span', 'pl-load-size', world );
 		const bar = svgEl( 'svg', { class: 'pl-load-bar', viewBox: `0 0 ${ W } ${ H }`, 'aria-hidden': 'true' }, box );
@@ -247,6 +249,16 @@ class WorldFace {
 		this.step = el( 'span', 'pl-load-step', line );
 		this.percent = el( 'span', 'pl-load-percent pl-num', line );
 		this.render();
+		// a change of language (before a new world's load covers the page with it): the words written
+		// as the load went are written again
+		onLanguage( () => {
+
+			if ( this.sizeName ) text( this.size, t( `front.world.${ this.sizeName }` ) );
+			this.shownPercent = - 1;
+			this.shownStep = '';
+			this.render();
+
+		} );
 
 	}
 
@@ -257,7 +269,8 @@ class WorldFace {
 			case 'world':
 				this.named = true;
 				text( this.seed, event.name.seed );
-				text( this.size, t( `front.world.${ event.name.size }` ) );
+				this.sizeName = event.name.size;
+				text( this.size, t( `front.world.${ this.sizeName }` ) );
 				break;
 			case 'frame':
 				this.drawFrame( event.frame );

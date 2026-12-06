@@ -45,7 +45,7 @@ const LAWN = new THREE.Color( 0.0560, 0.0978, 0.0109 );
 export const LAWN_COLOUR = LAWN.toArray() as [ number, number, number ];
 /** The meadow's albedo against LAWN_COLOUR on load (`groundGains.lawnGain`, a parameter): LAWN_COLOUR times it
  * is the blades' mean. The blades' colours and the turf set against them (TerrainMaterial.ts,
- * Grass.ts GRASS_ROOTS) are divided by it, so at LAWN_GAIN they are their own. */
+ * MeadowLayer.ts GRASS_ROOTS) are divided by it, so at LAWN_GAIN they are their own. */
 export const LAWN_GAIN = 0.926;
 /** The parameters on the island's ground albedos, one uniform each, read by every material that uses
  * it. */

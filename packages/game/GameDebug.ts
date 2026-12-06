@@ -11,7 +11,7 @@ import type { Agent, Perception, ToolCall } from './sim/agent.ts';
 import { StandInAgent } from './sim/standin.ts';
 import type { EntityId } from './sim/types.ts';
 import { PLACEHOLDER_DAYS, PLACEHOLDER_NAMES, PLACEHOLDER_SKIES } from './ui/data/record.ts';
-import { LOCALES, locale } from './ui/i18n/i18n.ts';
+import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 
 // The game's developer controls: a Game folder in the scene's lil-gui panel.
 //
@@ -25,8 +25,8 @@ import { LOCALES, locale } from './ui/i18n/i18n.ts';
 // does not reach yet: the lists at three times their size, nine placeholder days in the record
 // (entries like any other, so they go into the save: a new game clears them), an agent that hears
 // the player and answers after a thought (HearingAgent), a line said by the islander inspected, and
-// their needs low and critical; and it picks the interface's language, which reloads the page with
-// `?lang=` (a load-time setting: ui/i18n/i18n.ts). Everything goes through the Game's methods, which the
+// their needs low and critical; and it picks the interface's language on the running page
+// (ui/i18n/i18n.ts `setLocale`), written into the address's `?lang=` for a reload. Everything goes through the Game's methods, which the
 // console reaches as window.__PONLAI__.game.
 
 // placeholder answers of the hearing agent
@@ -122,11 +122,13 @@ export class GameDebug {
 		const setNeeds = ( values: number[] ) => needs().forEach( ( need, i ) => game.setNeed( f.islander, need.id, values[ i % values.length ] ) );
 		ui.add( { low: () => setNeeds( [ 38, 12 ] ) }, 'low' ).name( 'needs low (38, 12)' );
 		ui.add( { critical: () => setNeeds( [ 14, 9 ] ) }, 'critical' ).name( 'needs critical (14, 9)' );
-		ui.add( { lang: locale }, 'lang', LOCALES ).name( 'language (reloads)' ).onChange( ( lang: string ) => {
+		ui.add( { lang: locale }, 'lang', LOCALES ).name( 'language' ).onChange( ( lang: string ) => {
 
+			setLocale( lang );
+			// (the address keeps it, so a reload shows the same language)
 			const url = new URL( location.href );
 			url.searchParams.set( 'lang', lang );
-			location.assign( url );
+			history.replaceState( history.state, '', url );
 
 		} );
 

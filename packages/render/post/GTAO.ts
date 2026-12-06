@@ -6,9 +6,8 @@ import {
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tuneUniform } from '../debug/Tune.ts';
 import { shared } from '../shared.ts';
-import { MEADOW_SHADOWS } from './MeadowShadows.ts';
+import { MEADOW_SHADOWS, aoSetting, meadowShadowsOn } from './MeadowShadows.ts';
 import { onScreen } from './ScreenView.ts';
-import { loadTier, qualityProfile } from '../Quality.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -145,17 +144,22 @@ type V4 = THREE.Node<'vec4'>;
 // under a closed sky falls from 0.82 to 0.79 and in clear from 0.86 to 0.84, as its ambient light
 // rises.
 //
-// On by default where it can run: the high tier's `ao` setting (Quality.ts) builds it at load, at
-// with the meadow's screen-space shadows. `flags=gtao:false` builds without it (nothing here is
-// declared, compiled or drawn, and the frame is the one without it to the byte), `flags=gtao` with
-// it on a tier whose setting is off. At run time `flags.gtao = false` skips its passes and the receivers
-// read 1, so tools/render/profile-frame.mjs --toggle "s.flags.gtao = on" times it. Its parameters are
+// Built on every tier with the meadow's screen-space shadows, and run while the tier's `ao`
+// setting (Quality.ts) and those shadows are on: the setting changes on a running page
+// (MeadowShadows.ts `setScreenShade`), its passes then skipped and the receivers reading exactly
+// what they read without it (`gtaoView.enabled`), so a page switched on the run draws what a fresh
+// load with the setting draws. `flags=gtao:false` builds without it (nothing here is declared,
+// compiled or drawn); at run time `flags.gtao` (true or false) overrides the setting, so
+// tools/render/profile-frame.mjs --toggle "s.flags.gtao = on" times it. Its parameters are
 // `__PONLAI__.gtao` in debug builds; the AO map is shown with `fgview=gtao.r` (and the undenoised
 // one with `fgview=gtaoRaw.r`; graph/DebugView.ts).
 
-/** Built at load: with the meadow's screen-space shadows, where
- * the tier's `ao` setting or `flags=gtao` asks for it. */
-export const GTAO = MEADOW_SHADOWS && ( debugFlags.gtao === undefined ? qualityProfile( loadTier() ).ao : debugFlags.gtao !== false );
+/** Built at load: with the meadow's screen-space shadows, unless `flags=gtao:false`. */
+export const GTAO = MEADOW_SHADOWS && debugFlags.gtao !== false;
+
+/** Whether it runs this frame: the tier's `ao` setting (or the flag over it), with the meadow's
+ * screen-space shadows, whose passes it shares. */
+export const gtaoOn = (): boolean => GTAO && meadowShadowsOn() && aoSetting();
 
 /** The slices per pixel and the depth steps on each side of each. */
 const SLICES = 2, STEPS = 4;
@@ -192,12 +196,30 @@ export function floorOcclusion( ao: F ): F {
 }
 
 /** What the passes and the receivers share (Pipeline.ts sets them): the half-resolution size and
- * the render's, the projection's ( P00, P11, P20, P21 ), and 1 while the opaque pass draws with the
- * occlusion on (else the receivers read 1). */
+ * the render's, the projection's ( P00, P11, P20, P21 ), `on` 1 while the opaque pass draws with the
+ * occlusion on (else the receivers read 1), and `enabled` 1 while it runs (`gtaoOn`; else the
+ * receivers take their own occlusion alone, `screenAOEnabled`). */
 export const gtaoView = {
 	size: uniform( new THREE.Vector2( 1, 1 ) ), render: uniform( new THREE.Vector2( 1, 1 ) ),
-	proj: uniform( new THREE.Vector4( 1, 1, 0, 0 ) ), on: uniform( 0 ),
+	// (`enabled` starts at the load's setting, so a draw before the first frame takes what the frames do)
+	proj: uniform( new THREE.Vector4( 1, 1, 0, 0 ) ), on: uniform( 0 ), enabled: uniform( gtaoOn() ? 1 : 0 ),
 };
+
+/** Sets the receivers' switch (`enabled`) from the setting at once, so a draw before the next frame
+ * takes a new choice (RenderStages.ts `applySkyQuality`; the frame sets it again: Pipeline.ts). */
+export function applyScreenAO(): void {
+
+	gtaoView.enabled.value = gtaoOn() ? 1 : 0;
+
+}
+
+/** True while the occlusion runs: a receiver chooses between its occlusion with the screen's and
+ * its own alone, which is what it takes on a page built without it. */
+export function screenAOEnabled(): THREE.Node<'bool'> {
+
+	return gtaoView.enabled.greaterThan( 0.5 );
+
+}
 
 /** The base node the receivers load the occlusion through (Pipeline.ts sets the graph's texture). */
 export const gtaoMap = texture( new THREE.DataTexture( new Float32Array( [ 1, - HALF_MAX, 0, 0 ] ), 1, 1, THREE.RGBAFormat, THREE.FloatType ) );
@@ -228,33 +250,48 @@ export function gtaoProjection( camera: THREE.Camera, out: THREE.Vector4 ): void
 }
 
 /** The occlusion at the fragment's pixel (1 open), for a receiver's lighting model: the
- * depth-aware bilinear upsample. Inlined into each material (loads only: no uniformity rule). */
+ * depth-aware bilinear upsample. Inlined into each material (loads only: no uniformity rule). Its
+ * own inline function, so the loads sit in a branch on uniforms and run only where the receiver
+ * takes them (the occlusion running, the opaque pass, the scene camera); elsewhere it is 1. (Built as
+ * an operand of a `select`, the loads were emitted before the choice and ran in every pass on every
+ * tier: three-behaviour.md, select() of large operands.) */
 export function screenAOAt(): F {
 
-	// the full pixel ( 2i, 2j ) a half texel holds: its centre lies at half-texel coordinate i
-	const h = screenCoordinate.xy.sub( 0.5 ).mul( 0.5 ).toVar();
-	const i0 = floor( h ).toVar();
-	const f = h.sub( i0 ).toVar();
-	const z = positionView.z.toVar();
-	const tol = abs( z ).mul( 0.03 ).add( 0.05 ).toVar();
-	const last = gtaoView.size.sub( 1 );
-	const sum = float( 0 ).toVar(), weight = float( 0 ).toVar();
-	const nearest = float( 1 ).toVar(), nearestDz = float( 1e9 ).toVar();
-	for ( const [ ox, oy ] of [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] ) {
+	return Fn( () => {
 
-		const t = load( gtaoMap, clamp( i0.add( vec2( ox, oy ) ), vec2( 0 ), last ) ).toVar();
-		const dz = abs( t.y.sub( z ) ).toVar();
-		const bilinear = ( ox ? f.x : f.x.oneMinus() ).mul( oy ? f.y : f.y.oneMinus() );
-		const w = bilinear.mul( clamp( dz.div( tol ).oneMinus(), 0, 1 ) ).toVar();
-		sum.addAssign( t.x.mul( w ) );
-		weight.addAssign( w );
-		const closer = dz.lessThan( nearestDz );
-		nearest.assign( select( closer, t.x, nearest ) );
-		nearestDz.assign( select( closer, dz, nearestDz ) );
+		const occlusion = float( 1 ).toVar();
+		const on = gtaoView.on.mul( onScreen ).toVar();
+		If( gtaoView.enabled.mul( on ).greaterThan( 0.5 ), () => {
 
-	}
-	const ao = select( weight.greaterThan( 1e-3 ), sum.div( max( weight, 1e-3 ) ), nearest );
-	return mix( float( 1 ), ao, gtaoView.on.mul( onScreen ) );
+			// the full pixel ( 2i, 2j ) a half texel holds: its centre lies at half-texel coordinate i
+			const h = screenCoordinate.xy.sub( 0.5 ).mul( 0.5 ).toVar();
+			const i0 = floor( h ).toVar();
+			const f = h.sub( i0 ).toVar();
+			const z = positionView.z.toVar();
+			const tol = abs( z ).mul( 0.03 ).add( 0.05 ).toVar();
+			const last = gtaoView.size.sub( 1 );
+			const sum = float( 0 ).toVar(), weight = float( 0 ).toVar();
+			const nearest = float( 1 ).toVar(), nearestDz = float( 1e9 ).toVar();
+			for ( const [ ox, oy ] of [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ] ] ) {
+
+				const t = load( gtaoMap, clamp( i0.add( vec2( ox, oy ) ), vec2( 0 ), last ) ).toVar();
+				const dz = abs( t.y.sub( z ) ).toVar();
+				const bilinear = ( ox ? f.x : f.x.oneMinus() ).mul( oy ? f.y : f.y.oneMinus() );
+				const w = bilinear.mul( clamp( dz.div( tol ).oneMinus(), 0, 1 ) ).toVar();
+				sum.addAssign( t.x.mul( w ) );
+				weight.addAssign( w );
+				const closer = dz.lessThan( nearestDz );
+				nearest.assign( select( closer, t.x, nearest ) );
+				nearestDz.assign( select( closer, dz, nearestDz ) );
+
+			}
+			const ao = select( weight.greaterThan( 1e-3 ), sum.div( max( weight, 1e-3 ) ), nearest );
+			occlusion.assign( mix( float( 1 ), ao, on ) );
+
+		} );
+		return occlusion;
+
+	} )() as F;
 
 }
 

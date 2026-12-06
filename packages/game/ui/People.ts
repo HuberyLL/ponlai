@@ -10,9 +10,9 @@ import { iconSvg, setIcon } from './Icons.ts';
 import { PALETTE, mix } from './Palette.ts';
 import { needLook, needName } from './data/needs.ts';
 import { doingWords, itemName } from './data/words.ts';
-import { attr, css, el, flag, svgEl, text, under } from './dom.ts';
+import { attr, css, el, flag, svgEl, text, under, words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
-import { t } from './i18n/i18n.ts';
+import { onLanguage, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
 import { Space } from './Space.ts';
 
@@ -662,7 +662,7 @@ class Tag {
 			const row = el( 'div', 'need', root );
 			const svg = row.appendChild( iconSvg( icon, 18, 'pl-sh' ) );
 			svg.setAttribute( 'role', 'img' );
-			svg.setAttribute( 'aria-label', needName( key ) );
+			words( svg, () => needName( key ), 'aria-label' );
 			svg.removeAttribute( 'aria-hidden' );
 			const bar = svgEl( 'svg', { class: 'pl-sh', width: 130, height: 8, viewBox: '0 0 130 8', 'aria-hidden': 'true' }, row );
 			// (a gauge: its ends say the value and the whole, so it does not dry out; each need's
@@ -673,7 +673,13 @@ class Tag {
 
 		}
 		this.bag = el( 'div', 'bag', root );
-		this.bag.setAttribute( 'aria-label', t( 'tag.bag' ) );
+		words( this.bag, () => t( 'tag.bag' ), 'aria-label' );
+		// (a slot's label is written when its kind or count changed: a change of language writes it again)
+		onLanguage( () => {
+
+			for ( const s of this.slots ) s.label = '';
+
+		} );
 		for ( let i = 0; i < BAG_CAPACITY; i ++ ) {
 
 			const box = el( 'button', 'pl-btn pl-slot', this.bag );

@@ -54,12 +54,14 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 // The tier's `seaFloor` (Quality.ts) sets the share of the corals' colonies and of the Sargassum
 // laid out: below 1, each is kept or left by a hash of its place (`write`), the reef's cost falling
 // with it, and the corals kept grow to keep the reef's cover (up to THIN_GROW); the seagrass, which
-// costs little, is laid out whole.
+// costs little, is laid out whole. The setting changes on a running page (`setDensity`): the sites
+// the load found are kept, and kept or left again and written as a load at the new share writes
+// them, so the page draws what a fresh load with the setting draws.
 //
-// Drawn as one instanced mesh per kind, its buffers made for what the layout laid out (the layout
-// runs once, at load, before them, so a kind has no limit of its own: how much grows is the layout's
-// constants', judged on what a frame costs), in the world's group, so the refracted sun's map
-// shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
+// Drawn as one instanced mesh per kind, its buffers made for every site the layout found, which no
+// share exceeds (the layout runs once, at load, before them, so a kind has no limit of its own: how
+// much grows is the layout's constants', judged on what a frame costs), in the world's group, so
+// the refracted sun's map shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
 // that `casts` (the tables, whose plates stand over the sand) is drawn into that map too, every
 // colony at rest (`casters`); the others cast no shadow. Each kind's colonies are kept sorted by
 // CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
@@ -343,6 +345,9 @@ export function floorKinds(): FloorKind[] {
 
 }
 
+// a kind that casts in the refracted sun's map: its instances there and their bounds
+type Caster = { kind: number; geometry: THREE.InstancedBufferGeometry; attrs: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>; bounds: THREE.Box3 };
+
 /** The sea floor's fixed life (see the header). */
 export class FloorLife {
 
@@ -350,7 +355,11 @@ export class FloorLife {
 	/** The casters of the refracted sun's map (render/lighting/RefractedSun.ts `addPlaced`): each
 	 * kind that `casts`, every colony at rest. */
 	readonly casters: { geometry: THREE.BufferGeometry; position: THREE.Node<'vec3'>; name: string; bounds: THREE.Box3 }[] = [];
+	// each caster's kind and its instances (`casters`: every colony laid out)
+	private readonly casting: Caster[] = [];
 	private readonly kinds: FloorKind[];
+	// every site the layout found, by kind, before the share kept (`write`)
+	private readonly sites: Site[][];
 	private readonly meshes: THREE.Mesh[];
 	// each kind's colonies (`store`: place, turn and vary, four floats each), sorted by CELL metres
 	// square of the floor (`cells`: a sphere round each cell's colonies, and their range), and the
@@ -379,7 +388,7 @@ export class FloorLife {
 	};
 	private shown: Record<string, number> = {};
 
-	private readonly density: number;
+	private density: number;
 
 	/** `density`: the share of the living colonies laid out (the tier's `seaFloor`, Quality.ts). */
 	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, fft: OceanFFT, reefMap: ReefMap, density: number ) {
@@ -399,11 +408,13 @@ export class FloorLife {
 			return near;
 
 		} );
-		// the layout first: each kind's buffers hold what it laid out, whatever the island's size
+		// the layout first: each kind's buffers hold every site it found, whatever the island's size
+		// and whatever share of them is kept (`setDensity`)
 		const laid = runSteps( this.layout( habitat ) );
+		this.sites = laid.sites;
 		this.meshes = this.kinds.map( ( K, i ) => {
 
-			const near = nears[ i ], extent = this.lodExtents[ i ], room = Math.max( laid.counts[ i ], 1 );
+			const near = nears[ i ], extent = this.lodExtents[ i ], room = Math.max( laid.sites[ i ].length, 1 );
 			const material = floorMaterial( K, near, extent, shared, waveMaps, this.swell );
 			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( room * 4 ), 4 );
 			const attrs = { iPlace: attr(), iTurn: attr(), iVary: attr() };
@@ -445,28 +456,70 @@ export class FloorLife {
 		// (the map is drawn when the sun turns, not as the camera moves)
 		this.kinds.forEach( ( K, i ) => {
 
-			if ( ! K.casts || laid.counts[ i ] === 0 ) return;
+			if ( ! K.casts || laid.sites[ i ].length === 0 ) return;
 			const geometry = new THREE.InstancedBufferGeometry();
 			const base = this.meshes[ i ].geometry;
 			geometry.index = base.index;
 			for ( const a of [ 'position', 'aData' ] ) geometry.setAttribute( a, base.getAttribute( a ) );
-			for ( const [ a, array ] of Object.entries( this.store[ i ] ) ) geometry.setAttribute( a, new THREE.InstancedBufferAttribute( array, 4 ) );
-			geometry.instanceCount = laid.counts[ i ];
-			// where its colonies stand, each within its rest shape's sphere grown by the warp, the
-			// height and the tier's lift (FloorMaterial.ts `restShape`), at its scale
-			if ( ! base.boundingSphere ) base.computeBoundingSphere();
-			const sphere = base.boundingSphere!, reach = ( sphere.center.length() + sphere.radius ) * ( 1 + ( K.warp ?? 0 ) ) * ( 1 + ( K.tall ?? 0 ) );
-			const place = this.store[ i ].iPlace, vary = this.store[ i ].iVary, bounds = new THREE.Box3();
-			for ( let k = 0; k < laid.counts[ i ] * 4; k += 4 ) {
-
-				const r = ( reach + Math.max( vary[ k + 2 ], 0 ) ) * place[ k + 3 ];
-				bounds.expandByPoint( _p.set( place[ k ] - r, place[ k + 1 ] - r, place[ k + 2 ] - r ) );
-				bounds.expandByPoint( _p.set( place[ k ] + r, place[ k + 1 ] + r, place[ k + 2 ] + r ) );
-
-			}
-			this.casters.push( { geometry, position: floorCasterPosition( { warp: K.warp, tall: K.tall, lift: K.tiers?.stalk } ), name: K.name, bounds } );
+			const attrs = this.attrs[ i ];
+			const own = {
+				iPlace: new THREE.InstancedBufferAttribute( new Float32Array( attrs.iPlace.array.length ), 4 ),
+				iTurn: new THREE.InstancedBufferAttribute( new Float32Array( attrs.iTurn.array.length ), 4 ),
+				iVary: new THREE.InstancedBufferAttribute( new Float32Array( attrs.iVary.array.length ), 4 ),
+			};
+			for ( const [ a, attribute ] of Object.entries( own ) ) geometry.setAttribute( a, attribute );
+			const caster = { kind: i, geometry, attrs: own, bounds: new THREE.Box3() };
+			this.casting.push( caster );
+			this.placeCaster( caster );
+			this.casters.push( { geometry, position: floorCasterPosition( { warp: K.warp, tall: K.tall, lift: K.tiers?.stalk } ), name: K.name, bounds: caster.bounds } );
 
 		} );
+
+	}
+
+	/** Lays the colonies out again at `density` (the tier's `seaFloor`, applied on a running page):
+	 * the sites the load found, kept, grown and written as a load at that share does. True when the
+	 * share changed, and with it the casters of the refracted sun's map. The layout runs at once, in
+	 * the frame of the switch, which takes longer: a menu's choice, not a per-frame change. */
+	setDensity( density: number ): boolean {
+
+		if ( density === this.density ) return false;
+		this.density = density;
+		const laid: FloorLaid = { store: [], cells: [], counts: [], map: new Uint8Array( 0 ), sites: this.sites };
+		for ( let i = 0; i < this.kinds.length; i ++ ) runSteps( this.write( i, this.sites[ i ], laid ) );
+		this.apply( laid );
+		for ( const caster of this.casting ) this.placeCaster( caster );
+		return true;
+
+	}
+
+	// a caster's instances: every colony of its kind laid out, at rest, and where they stand, each
+	// within its rest shape's sphere grown by the warp, the height and the tier's lift
+	// (FloorMaterial.ts `restShape`), at its scale
+	private placeCaster( caster: Caster ): void {
+
+		const i = caster.kind, K = this.kinds[ i ], n = this.shown[ K.name ];
+		for ( const key of [ 'iPlace', 'iTurn', 'iVary' ] as const ) {
+
+			const a = caster.attrs[ key ];
+			( a.array as Float32Array ).set( this.store[ i ][ key ] );
+			a.clearUpdateRanges();
+			a.addUpdateRange( 0, n * 4 );
+			a.needsUpdate = true;
+
+		}
+		caster.geometry.instanceCount = n;
+		const base = this.meshes[ i ].geometry;
+		if ( ! base.boundingSphere ) base.computeBoundingSphere();
+		const sphere = base.boundingSphere!, reach = ( sphere.center.length() + sphere.radius ) * ( 1 + ( K.warp ?? 0 ) ) * ( 1 + ( K.tall ?? 0 ) );
+		const place = this.store[ i ].iPlace, vary = this.store[ i ].iVary, bounds = caster.bounds.makeEmpty();
+		for ( let k = 0; k < n * 4; k += 4 ) {
+
+			const r = ( reach + Math.max( vary[ k + 2 ], 0 ) ) * place[ k + 3 ];
+			bounds.expandByPoint( _p.set( place[ k ] - r, place[ k + 1 ] - r, place[ k + 2 ] - r ) );
+			bounds.expandByPoint( _p.set( place[ k ] + r, place[ k + 1 ] + r, place[ k + 2 ] + r ) );
+
+		}
 
 	}
 
@@ -600,7 +653,7 @@ export class FloorLife {
 		const clumps = discs( 2 );
 		yield* this.meadow( H, map, sites, clumps );
 		yield* this.sand( H, sites, clumps );
-		const laid: FloorLaid = { store: [], cells: [], counts: [], map };
+		const laid: FloorLaid = { store: [], cells: [], counts: [], map, sites };
 		for ( let i = 0; i < this.kinds.length; i ++ ) yield* this.write( i, sites[ i ], laid );
 		return laid;
 
@@ -1088,10 +1141,12 @@ export class FloorLife {
 }
 
 /** A layout of the floor's life, ready to take in: each kind's arrays, squares and count, and the
- * reef map's bytes (ReefMap.ts). */
+ * reef map's bytes (ReefMap.ts) and every site found. */
 export interface FloorLaid {
 	store: Record<'iPlace' | 'iTurn' | 'iVary', Float32Array>[];
 	cells: { sphere: THREE.Sphere; start: number; count: number }[][];
 	counts: number[];
 	map: Uint8Array;
+	// every site found, by kind, before the share kept
+	sites: Site[][];
 }

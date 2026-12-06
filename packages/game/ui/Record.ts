@@ -10,9 +10,9 @@ import type { RecordNames } from './data/record.ts';
 import { WEATHER_KINDS, weatherKind } from './data/weather.ts';
 import type { WeatherKind } from './data/weather.ts';
 import { clockWords } from './clock.ts';
-import { attr, css, el, flag, iconButton, svgEl, text } from './dom.ts';
+import { attr, css, el, flag, iconButton, svgEl, text, words, type Words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
-import { t } from './i18n/i18n.ts';
+import { onLanguage, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
 
 // 沧海录, the record: the island's and each islander's log, day by day, over a paused world.
@@ -92,17 +92,17 @@ export class Record {
 		const root = this.root = el( 'div', 'pl-record', parent );
 		root.setAttribute( 'role', 'dialog' );
 		root.setAttribute( 'aria-modal', 'true' );
-		root.setAttribute( 'aria-label', t( 'record.title' ) );
+		words( root, () => t( 'record.title' ), 'aria-label' );
 		// the dialog itself takes the focus on opening (not its ×, which Space or Enter would press)
 		root.tabIndex = - 1;
 		el( 'div', 'dim', root );
 		const page = el( 'div', 'page', root );
-		el( 'h2', 'pl-title pl-xb', page, t( 'record.title' ) );
-		iconButton( t( 'record.close' ), 'close', 22, page, () => this.setOpen( false ), 'close' );
+		el( 'h2', 'pl-title pl-xb', page, () => t( 'record.title' ) );
+		iconButton( () => t( 'record.close' ), 'close', 22, page, () => this.setOpen( false ), 'close' );
 
 		const nav = el( 'nav', '', page );
-		nav.setAttribute( 'aria-label', t( 'record.contents' ) );
-		this.island = this.entry( nav, t( 'record.island' ), 'island', 'all' );
+		words( nav, () => t( 'record.contents' ), 'aria-label' );
+		this.island = this.entry( nav, () => t( 'record.island' ), 'island', 'all' );
 		this.list = el( 'div', 'list', nav );
 		this.list.addEventListener( 'scroll', this.fadeList );
 		const rule = svgEl( 'svg', { class: 'rule', width: 8, height: 500, viewBox: '0 0 8 500', 'aria-hidden': 'true' }, page );
@@ -125,16 +125,22 @@ export class Record {
 		const strokes = svgEl( 'svg', { class: 'pl-sh', width: 1160, height: 300, viewBox: '380 600 1160 300', 'aria-hidden': 'true' }, river );
 		new InkPath( strokes, { colour: PALETTE.gao, gradient: { x1: 380, x2: 1540, stops: [ [ 0, 0 ], [ 0.08, 0.85 ], [ 0.92, 0.85 ], [ 1, 0 ] ] } }, 33 ).set( { d: RIVER, frame: RIVER_FRAME } );
 		this.days = el( 'div', 'days', river );
-		this.earlier = iconButton( t( 'record.earlier' ), 'chevron', 40, river, () => this.shift( - 1 ), 'arrow' );
+		this.earlier = iconButton( () => t( 'record.earlier' ), 'chevron', 40, river, () => this.shift( - 1 ), 'arrow' );
 		css( this.earlier, 'left', '12px' );
-		this.later = iconButton( t( 'record.later' ), 'chevron', 40, river, () => this.shift( 1 ), 'arrow' );
+		this.later = iconButton( () => t( 'record.later' ), 'chevron', 40, river, () => this.shift( 1 ), 'arrow' );
 		css( this.later, 'left', '1088px' );
 		this.later.querySelector( 'svg' )!.style.transform = 'scaleX(-1)';
+		// (the page is drawn only when what it shows changed: a change of language draws it again)
+		onLanguage( () => {
+
+			this.drawn = '';
+
+		} );
 
 	}
 
 	// An entry of the list: 蓬莱, or an islander.
-	private entry( parent: Element, name: string, icon: string, who: EntityId | 'all' ): HTMLButtonElement {
+	private entry( parent: Element, name: Words, icon: string, who: EntityId | 'all' ): HTMLButtonElement {
 
 		const b = el( 'button', 'pl-btn', parent );
 		b.type = 'button';
@@ -460,8 +466,8 @@ export class Record {
 		const drop = svgEl( 'path', { d: DROP, fill: PALETTE.gao, 'fill-rule': 'evenodd' }, dropSvg );
 		svgEl( 'circle', { cx: 0, cy: 0, r: 6, fill: PALETTE.gao, class: 'core' }, dropSvg );
 		const label = el( 'div', 'label', button );
-		el( 'div', 'pl-title', label, dayName( day ) );
-		const today = el( 'div', 'today', label, t( 'record.today' ) );
+		el( 'div', 'pl-title', label, () => dayName( day ) );
+		const today = el( 'div', 'today', label, () => t( 'record.today' ) );
 		return { day, button, mark, markIcon, markText, wx, wxIcon, wxName, drop, label, today };
 
 	}

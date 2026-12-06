@@ -30,6 +30,7 @@ import type { WeatherState } from './Weather.ts';
 import { bakeColour, dirToEquirect, discCloudTransmittance, domeColour, equirectToDir, lendLand } from './SkyDome.ts';
 import { abortSlices, bake, finishSlices, runSlices, startSlices, type Slice } from './SkyBake.ts';
 import { trackSky } from './SkyTrack.ts';
+import { markSkyRetune } from './SkyRetune.ts';
 
 // The sky: atmosphere, clouds, night sky and the baked environment, from one cloud field.
 
@@ -773,13 +774,17 @@ export class Sky {
 
 	}
 
-	/** The environment's PMREM source: an equirect `width` x `width / 2` (512 today; 256 gives
-	 * an atlas a quarter the size). It fixes the atlases' size, so it is set before the first bake. */
+	/** The environment's PMREM source: an equirect `width` x `width / 2` (high's 512, the other
+	 * tiers' 256). The atlases filtered from it keep their size (a 256 px face: Prefilter.ts
+	 * MIN_SIZE), so a running page takes a new width: the sky is marked for the bake a load makes
+	 * (`markSkyRetune`), which fills the source and both atlases again, as a fresh load with the
+	 * width does. */
 	setEnvironmentSource( width: number ): void {
 
-		if ( this.initialized ) throw new Error( 'The environment source is fixed by the first bake' );
 		if ( ! ( Number.isInteger( Math.log2( width ) ) && width >= 64 ) ) throw new RangeError( 'The environment source width must be a power of two of at least 64' );
+		if ( width === this.reflectionSource.width ) return;
 		this.reflectionSource.setSize( width, width / 2 );
+		if ( this.initialized ) markSkyRetune();
 
 	}
 

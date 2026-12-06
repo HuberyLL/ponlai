@@ -1,4 +1,4 @@
-import { t } from '../i18n/i18n.ts';
+import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
 
 // The build bar's roster: one placeholder row per building, in groups and small groups.
@@ -17,8 +17,8 @@ import type { Catalogue } from '../i18n/i18n.ts';
 // name, use and search words, by the row's id; the type check fails on a row without them); a new
 // group or small group is named by its rows (and a group here, for its icon and order), its name
 // in the catalogue (`build.group`, `build.sub`). Costs name resources by id (data/resources.ts);
-// hours are person-hours (one islander 3 h; two together about 1.5 h). The words are resolved when
-// the table loads, in the page's language (i18n/i18n.ts).
+// hours are person-hours (one islander 3 h; two together about 1.5 h). The words follow the
+// interface's language (i18n/i18n.ts `localized`).
 
 type BuildingId = keyof Catalogue[ 'building' ];
 type GroupId = keyof Catalogue[ 'build' ][ 'group' ];
@@ -56,7 +56,12 @@ export interface BuildingRow {
 	kind?: string;
 }
 
-const group = ( id: GroupId, icon: string, recent?: true ): BuildGroup => ( { id, name: t( `build.group.${ id }` ), icon, ...( recent ? { recent } : {} ) } );
+const group = ( id: GroupId, icon: string, recent?: true ): BuildGroup => {
+
+	const name = localized( () => t( `build.group.${ id }` ) );
+	return { id, get name() { return name(); }, icon, ...( recent ? { recent } : {} ) };
+
+};
 
 /** the groups, in order from the magnifier to the mallet: the recent group stands nearest the mallet */
 export const BUILD_GROUPS: readonly BuildGroup[] = [
@@ -69,10 +74,16 @@ export const BUILD_GROUPS: readonly BuildGroup[] = [
 	group( 'recent', 'recent', true ),
 ];
 
-const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number>, hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => ( {
-	id, name: t( `building.${ id }.name` ), group, sub, subName: sub ? t( `build.sub.${ sub }` ) : '', icon, cost, hours,
-	use: t( `building.${ id }.use` ), words: t( `building.${ id }.words` ).split( ' ' ).filter( Boolean ), buildable: true, ...extra,
-} );
+const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number>, hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
+
+	const name = localized( () => t( `building.${ id }.name` ) ), subName = localized( () => sub ? t( `build.sub.${ sub }` ) : '' );
+	const use = localized( () => t( `building.${ id }.use` ) ), words = localized( () => t( `building.${ id }.words` ) );
+	return {
+		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, cost, hours,
+		get use() { return use(); }, get words() { return words().split( ' ' ).filter( Boolean ); }, buildable: true, ...extra,
+	};
+
+};
 
 export const BUILDINGS: readonly BuildingRow[] = [
 	row( 'hut', 'live', 'home', 'b_hut', { wood: 6, leaf: 8 }, 3 ),
@@ -111,8 +122,12 @@ export function rosterTimes( times: number ): BuildingRow[] {
 	const out: BuildingRow[] = [];
 	for ( const r of BUILDINGS ) for ( let k = 0; k < times; k ++ ) {
 
-		// copies sit beside their row; only the original keeps the simulation's kind
-		out.push( k === 0 ? r : { ...r, id: `${ r.id }_${ k }`, name: t( 'build.copy', { name: r.name, n: k + 1 } ), kind: undefined } );
+		// copies sit beside their row (its words, read through it); only the original keeps the
+		// simulation's kind
+		out.push( k === 0 ? r : {
+			id: `${ r.id }_${ k }`, get name() { return t( 'build.copy', { name: r.name, n: k + 1 } ); }, group: r.group, sub: r.sub, get subName() { return r.subName; },
+			icon: r.icon, cost: r.cost, hours: r.hours, get use() { return r.use; }, get words() { return r.words; }, buildable: r.buildable,
+		} );
 
 	}
 	return out;

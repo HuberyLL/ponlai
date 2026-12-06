@@ -105,8 +105,9 @@ import type { TemporalFrame } from './post/TemporalRest.ts';
 import type { SettleFrame } from './post/Settled.ts';
 import type { HazeFrame } from './weather/VolumetricHaze.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
-import { GTAO } from './post/GTAO.ts';
-import { SS_SHADOW } from './post/MeadowShadows.ts';
+import { GTAO, applyScreenAO } from './post/GTAO.ts';
+import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
+import { setTextureFiltering } from './materials/TextureFiltering.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
 
 /** A scene as the query names it: what a load and a scene jump both establish (`sceneOptions`). */
@@ -389,7 +390,7 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
  */
 export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog, look }: { scene: SceneOptions; seaFog: boolean; dayFog: boolean; look: ExposureTables & { day: DayWindowTable } & Pick<Look, 'ambient' | 'haze' | 'sky'> } ) {
 
-	const { quality, renderer } = render;
+	const { renderer } = render;
 
 	// ------------------------------------------------------------------ sky, light, water optics
 
@@ -398,7 +399,6 @@ export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog,
 	const keyLift = createKeyLift( look.ambient.keyLift );
 	const sky = new Sky( renderer, { exposure, dayWindows, keyLift, look: createSkyTables( look.sky ), elevation: 32, azimuth: - 8 } );
 	render.sky = sky;
-	sky.setEnvironmentSource( quality.environmentSource );
 	staged( render ).loaded = loaded;
 	const dayCycle = new DayCycle( exposure, dayWindows, loaded.day );
 	render.dayCycle = dayCycle;
@@ -477,10 +477,42 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		sky.clouds.setMarch( q.cloudMarch );
 		sky.clouds.setShadowRefresh( q.cloudShadowRows );
 		sky.setEnvironmentCadence( q.environmentEvery );
+		// the environment's source: a new width bakes the sky again as a load does (Sky.ts)
+		sky.setEnvironmentSource( q.environmentSource );
 		render.rain?.setQuality( q.rainDrops );
+		// the veil's shells and the ripples' layers: uniforms the rain's branches read (weather/Rain.ts)
+		setRainShading( q.rainShading );
 		setSharpening( q.sharpening );
 		render.pipeline?.setEffects( q.effects );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
+		// the sun's map drawn again from scratch, as a fresh load draws it (SunShadow `invalidate`; the
+		// settled signal waits for it), and the haze's shadow, which accumulates its reads of the map
+		// over frames, started again from it (VolumetricHaze `invalidate`)
+		const redrawSunShadow = () => {
+
+			render.sunShadow?.invalidate();
+			render.pipeline?.air.invalidate();
+
+		};
+		// the sun's map: three's shadow pass draws at the new size
+		if ( render.sun && render.sun.shadow.mapSize.x !== q.sunShadowMap ) {
+
+			render.sun.shadow.mapSize.set( q.sunShadowMap, q.sunShadowMap );
+			redrawSunShadow();
+
+		}
+		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
+		// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
+		// built again and its shadow's history dropped
+		render.pipeline?.air.setGrid( q.post.hazeGrid );
+		// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
+		// receivers taking what a page built without them takes, from the next draw on
+		setScreenShade( q.meadowShadows, q.contactShadows, q.ao );
+		applyScreenAO();
+		// the surfaces' anisotropic filtering (materials/TextureFiltering.ts): their samplers made again,
+		// and the sun's map drawn again from scratch, as it holds the leaves' shapes their alpha tests cut
+		// through those samplers
+		if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow();
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
 
@@ -793,8 +825,6 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	render.waveMaps = waveMaps;
 	// the sea's gusts, slicks and windrows (the water's roughness)
 	render.seaDetail = new SeaDetail( shared, look.sea.detail );
-	// the veil's shells and the sea's ripple layers are built into the rain's and the water's materials
-	setRainShading( quality.rainShading );
 	render.rain = new Rain( { count: render.runtimeQuality.rainDrops, ceiling: rainCeiling } );
 	// Drops scatter the same linear environment and key light as the island, without an emissive
 	// floor. Using the GPU integral keeps their light in step with the displayed sky transition.
@@ -961,7 +991,7 @@ export function placeVegetation( render: RenderParts, vegetation: Vegetation, { 
 	if ( roots.length ) scene.add( ...roots );
 	installWindMotionFlag( scene );
 	installVegetationPrepass( scene, vegetation.roots( ( kind ) => kind.prepass ) );
-	// the opaque scene's depth for the ambient occlusion (post/GTAO.ts, the high tier's `ao` setting)
+	// the opaque scene's depth for the ambient occlusion (post/GTAO.ts, built on every tier)
 	// and the screen-space shadows over the whole scene (post/MeadowShadows.ts `SS_SHADOW`): the ground, and the
 	// plants without a prepass of their own
 	if ( GTAO || SS_SHADOW ) installOpaquePrepass( [ ...ground, ...vegetation.roots( ( kind ) => ! kind.prepass ) ] );

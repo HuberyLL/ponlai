@@ -38,7 +38,7 @@ type FilterInput = { shadowCoord: V3 };
 // The map is fitted to the island's casters; the sea floor's stones cast only into the refracted
 // map (RefractedSun.ts). Grass blades, stems, leaf stalks and twigs stay out of it (VegetationShadow.ts);
 // the meadow's layer shades the blades and the ground under and beside it where they read the map
-// (Grass.ts `meadowLayerLight`, through a material's `userData.sunOcclusion`). Both stepped
+// (MeadowLayer.ts `meadowLayerLight`, through a material's `userData.sunOcclusion`). Both stepped
 // maps are filtered alike, each on its own, so the cross-fade stays continuous across a redraw.
 // A receiver's screen-space shadows (post/MeadowShadows.ts) multiplies the filter's visibility: its own
 // (`userData.sunOcclusion`, the meadow's blades) or the whole scene's at its pixel (`receiveScreenShadow`).
@@ -263,7 +263,7 @@ export class SunShadow {
 			const visibility = this.surfaceVisibility( shadowCoord, material?.userData.sunSpread as F | undefined );
 			// A receiver's own shadow on top of the map's (the meadow's blades: their screen-space
 			// shadows, post/MeadowShadows.ts; they and the ground under and beside them: the meadow's
-			// layer, Grass.ts `meadowLayerLight`), or the whole scene's screen-space shadow at its
+			// layer, MeadowLayer.ts `meadowLayerLight`), or the whole scene's screen-space shadow at its
 			// pixel for one marked for it (`receiveScreenShadow`: the bamboo, the yunpeng)
 			const shade = ( material?.userData.sunOcclusion as F | undefined ) ?? ( material?.userData.screenShadow === true ? screenShadowAt() : undefined );
 			const seen = shade ? visibility.mul( shade ) : visibility;
@@ -562,7 +562,18 @@ export class SunShadow {
 		// Draw now rather than inside the next scene render, so the copy below lands before any
 		// receiver reads the array. This is what ShadowNode.updateBefore would do with the flag.
 		this.render( renderer, scene, camera, node, keyDir );
-		if ( this.maps.width !== map.width || this.maps.height !== map.height ) this.maps.setSize( map.width, map.height, 2 );
+		if ( this.maps.width !== map.width || this.maps.height !== map.height ) {
+
+			// a new map size (the menu's shadow map, applied live): setSize disposes the array but sizes
+			// only colour layers, and three sizes a target without them from its depth texture; three
+			// would make it again only at a draw into it, after the copy below
+			this.maps.setSize( map.width, map.height, 2 );
+			const image = this.maps.depthTexture!.image as { width: number; height: number };
+			image.width = map.width;
+			image.height = map.height;
+			renderer.initRenderTarget( this.maps );
+
+		}
 		// eslint-disable-next-line ponlai/history-on-graph -- the sun's map array is three's shadow, drawn outside the frame graph (three/ShadowPass.ts): the map just drawn goes into the current step's layer
 		renderer.copyTextureToTexture( map.depthTexture!, this.maps.depthTexture!, null, this.toCurrentLayer );
 		this.currentLayer.max.set( map.width, map.height, CURRENT + 1 );

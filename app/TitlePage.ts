@@ -11,9 +11,9 @@
 //   asked for (`seed`, `size`, `new`) for that load alone (Opening.ts), as from the world's page
 //   (FrontStart.ts).
 // - 设置: the same settings as on the world's page. The player's other settings are kept in the same
-//   record (PlayerControl.ts) and their brightness applies to the backdrop; a graphics option that
-//   applies live applies to the backdrop, and one that reloads reloads back to this title
-//   (GraphicsControl.ts); the language, as everywhere, from the next load.
+//   record (PlayerControl.ts) and their brightness applies to the backdrop; a graphics option or
+//   preset applies to the backdrop at once (GraphicsControl.ts); the language, as everywhere, at
+//   once.
 // The game's code loads beside the backdrop's start, so the title is ready when the backdrop is.
 import { settings as params } from './AppSettings.ts';
 import { GRAPHICS_STORE, STORED_LANGUAGE, pageStore } from './PageSettings.ts';

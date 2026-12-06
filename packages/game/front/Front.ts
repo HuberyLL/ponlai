@@ -3,8 +3,8 @@ import type { WorldName } from '../../island/land.ts';
 import type { Game } from '../Game.ts';
 import { inspectSave, readSlot, type SlotState } from '../save.ts';
 import type { PlayerSettings } from '../settings/PlayerSettings.ts';
-import { el, flag, text } from '../ui/dom.ts';
-import { t } from '../ui/i18n/i18n.ts';
+import { el, flag, text, words, type Words } from '../ui/dom.ts';
+import { locale, onLanguage, t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
 import { CreatePage } from './CreatePage.ts';
 import { textButton as button } from './Question.ts';
@@ -32,8 +32,8 @@ import { SettingsPage } from './SettingsPage.ts';
 // seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
 //
 // It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
-// (app/GraphicsControl.ts), which stores the player's choice, applies a live option at once and
-// reloads for the rest, the player's other settings through the app's `PlayerSettings` (the
+// (app/GraphicsControl.ts), which stores the player's choice and applies an option or a preset at
+// once, the player's other settings through the app's `PlayerSettings` (the
 // game's, or before a world the app's own), and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
 // storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
@@ -47,20 +47,15 @@ export interface GraphicsControl {
 	readonly options: readonly GraphicsOption[];
 	/** the player's choice as it stands (the menu's) */
 	readonly record: GraphicsRecord;
-	/** a choice of one option: stored, applied at once when live */
+	/** a choice of one option: stored and applied at once */
 	set( id: string, choice: string ): void;
-	/** a whole preset */
+	/** a whole preset: stored and applied at once */
 	setPreset( tier: QualityTier ): void;
-	/** the reload options whose choice differs from what this load built */
-	pending(): string[];
 	/** a page's options back to the standard preset's */
 	reset( page: 'display' | 'graphics' ): void;
-	/** the reload options back to what this load built */
-	discard(): void;
-	/** forgets the stored choice and the measured tier, then reloads, which measures again */
+	/** forgets the stored choice and the measured tier, saves the game, then reloads into play
+	 * (`into`) or to the title, and the load measures again */
 	detect( into: 'play' | 'title' ): void;
-	/** saves the game, then reloads into play (`into`) or to the title */
-	reload( into: 'play' | 'title' ): void;
 	/** the output's size in device pixels (the canvas's), which the resolution's choices are offered below */
 	output(): { width: number; height: number };
 	/** the display mode (the Fullscreen API) */
@@ -80,7 +75,7 @@ export interface LanguageControl {
 	readonly choices: readonly string[];
 	/** the player's choice as it stands */
 	readonly choice: string;
-	/** a choice: stored, shown from the next load */
+	/** a choice: stored (the menu changes the interface's language at once: ui/i18n/i18n.ts `setLocale`) */
 	set( choice: string ): void;
 	/** the language a choice shows on this browser */
 	resolve( choice: string ): string;
@@ -116,7 +111,7 @@ const BOARD_W = 1600, BOARD_H = 900;
 const slot = (): SlotState => inspectSave( readSlot() );
 
 // a menu's button, which lets go of the focus a click gave it
-function textButton( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
+function textButton( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
 	const b = button( label, parent, () => undefined );
 	b.addEventListener( 'click', ( e ) => {
@@ -160,7 +155,16 @@ export class Front {
 
 		this.context = context;
 		const root = this.root = el( 'div', 'pl-front', document.body );
-		root.lang = document.documentElement.lang;
+		root.lang = locale;
+		// a change of language (the settings' 语言 row): the page's language, and the words written
+		// for a screen as it shows (the title's note) and every half second (the readout)
+		onLanguage( () => {
+
+			document.documentElement.lang = root.lang = locale;
+			if ( this.screen === 'title' ) this.titleNote( this.context.game ? this.context.game.resumed : this.context.resume !== null );
+			this.nextStats = 0;
+
+		} );
 		for ( const [ name, colour ] of Object.entries( PALETTE ) ) root.style.setProperty( `--${ name }`, colour );
 		const stats = this.stats = el( 'div', 'pl-stats pl-num', document.body );
 		stats.hidden = true;
@@ -168,12 +172,12 @@ export class Front {
 		this.rescale();
 
 		this.title = el( 'div', 'pl-screen pl-title-screen', root );
-		el( 'div', 'pl-title-name pl-title pl-xb', this.title, t( 'front.name' ) );
+		el( 'div', 'pl-title-name pl-title pl-xb', this.title, () => t( 'front.name' ) );
 		const menu = el( 'nav', 'pl-title-menu', this.title );
-		menu.setAttribute( 'aria-label', t( 'front.title.menu' ) );
-		this.resume = textButton( t( 'front.title.continue' ), menu, () => this.goOn() );
-		this.newGame = textButton( t( 'front.title.new' ), menu, () => this.openCreate() );
-		const fromTitle = textButton( t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
+		words( menu, () => t( 'front.title.menu' ), 'aria-label' );
+		this.resume = textButton( () => t( 'front.title.continue' ), menu, () => this.goOn() );
+		this.newGame = textButton( () => t( 'front.title.new' ), menu, () => this.openCreate() );
+		const fromTitle = textButton( () => t( 'front.title.settings' ), menu, () => this.openSettings( 'title' ) );
 		this.openers = { title: fromTitle };
 		this.unread = el( 'div', 'pl-title-note', this.title );
 		this.unread.setAttribute( 'role', 'status' );
@@ -193,20 +197,20 @@ export class Front {
 		if ( game ) {
 
 			const pause = this.pause = el( 'div', 'pl-screen pl-pause', root );
-			el( 'div', 'pl-pause-name pl-title pl-xb', pause, t( 'front.pause.title' ) );
+			el( 'div', 'pl-pause-name pl-title pl-xb', pause, () => t( 'front.pause.title' ) );
 			const pauseMenu = el( 'nav', 'pl-pause-menu', pause );
-			pauseMenu.setAttribute( 'aria-label', t( 'front.pause.title' ) );
-			textButton( t( 'front.pause.continue' ), pauseMenu, () => this.play() );
-			this.openers.pause = textButton( t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
-			textButton( t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
+			words( pauseMenu, () => t( 'front.pause.title' ), 'aria-label' );
+			textButton( () => t( 'front.pause.continue' ), pauseMenu, () => this.play() );
+			this.openers.pause = textButton( () => t( 'front.pause.settings' ), pauseMenu, () => this.openSettings( 'pause' ) );
+			textButton( () => t( 'front.pause.toTitle' ), pauseMenu, () => this.toTitle() );
 			// the world: its seed, which the player can copy, and its size
 			const world = el( 'div', 'pl-pause-world', pause );
-			el( 'span', 'pl-label', world, t( 'front.pause.seed' ) );
+			el( 'span', 'pl-label', world, () => t( 'front.pause.seed' ) );
 			const { seed, size } = game.world;
 			this.seed = el( 'span', 'pl-pause-seed pl-num', world, seed );
-			el( 'span', 'pl-pause-size', world, t( `front.world.${ size }` ) );
-			const copy = textButton( t( 'front.pause.copy' ), world, () => void this.copySeed() );
-			copy.setAttribute( 'aria-label', t( 'front.pause.copySeed' ) );
+			el( 'span', 'pl-pause-size', world, () => t( `front.world.${ size }` ) );
+			const copy = textButton( () => t( 'front.pause.copy' ), world, () => void this.copySeed() );
+			words( copy, () => t( 'front.pause.copySeed' ), 'aria-label' );
 			this.copy = copy.querySelector( '.pl-face' )!;
 
 		}

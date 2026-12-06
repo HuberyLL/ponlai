@@ -201,6 +201,9 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, applySkyQuality, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, groundBounce, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
 	const { dynamicResolution, pacer, loop, step } = frame;
 	if ( ! DEBUG ) return;
+	// the render's resolution `applyQuality` last applied (the loaded one at first)
+	// (a copy: the frame's sizing writes the loaded rule as it applies one)
+	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
 		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun, groundBounce,
 		// the direction the surfaces take the key's light from, the low key's lift included (lighting/KeyLift.ts)
@@ -241,7 +244,24 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// the haze's key as the last frame set it (weather/HazeKeys.ts `hazeKeyAt`, `prepareHaze`): the
 		// medium's amount and shape, the light's weights, the deck's shares; read, never written
 		hazeKey,
-		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ), applyQuality: ( overrides: Partial<QualityProfile> ) => applySkyQuality( { ...quality, ...overrides } ),
+		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ),
+		// the runtime settings over the loaded profile, as the settings menu applies them
+		// (app/GraphicsControl.ts): the frame's sizing takes the render's resolution, upscaling and
+		// dynamic resolution, the rest `applySkyQuality` (the pacer's rate is the frame's own: `pacer`)
+		applyQuality: ( overrides: Partial<QualityProfile> ) => {
+
+			const q = { ...quality, ...overrides };
+			applySkyQuality( q );
+			if ( 'dynamic' in q.render && sizing.dynamic ) {
+
+				// (against the last applied, so a call back to the loaded values applies them again)
+				const next = q.render.dynamic, now = sizing.dynamic;
+				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned || next.baseline !== now.baseline || next.floor !== now.floor ) frame.sizing.setResolution( next );
+				sizing.dynamic = next;
+
+			}
+
+		},
 		// the temporal resolve (FSR 3 or the ground truth; post/TemporalRest.ts): its live settings, the
 		// rest, the epoch, and `restart()`, which starts the history and the rest over (a cut and an
 		// epoch bump); the capture tools wait on its rest through them

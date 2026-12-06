@@ -71,7 +71,7 @@
 // materials/TerrainMaterial.ts), `groundShadow` (the blades' screen-space shadow on the turf, the
 // same), `grassClumps` (the blades' clumps, world/Grass.ts CLUMP);
 // `grassShadow = false` (at load) turns off the shadowing by the meadow's layer on its blades and the
-// ground under and beside it (world/Grass.ts GRASS_SHADOW); `grassSunMap = false` (at load) keeps
+// ground under and beside it (world/MeadowLayer.ts GRASS_SHADOW); `grassSunMap = false` (at load) keeps
 // the sun's shadow map off the blades, their own shades kept (world/Grass.ts);
 // `grassLod = true` (at load) turns on the meadow's LOD, off unless true: from 20 m along the
 // ground, the blades thinned a quarter kept per doubling and the kept ones widened (world/Grass.ts
@@ -82,7 +82,7 @@
 // cover exact in the opaque colour, `grassMask = 'albedo'` unlit in their diffuse colour and
 // `grassMask = 'lean'` as 'exact' with each leaf's lean in green and blue (tools/island/meadow-light.mjs).
 // `bareGround = true` (at load) hides the blades, keeps their cast out of the sun's map and lights
-// the turf as bare ground (world/Grass.ts BARE_GROUND): with `lightOnly`, the light bare ground
+// the turf as bare ground (world/MeadowLayer.ts BARE_GROUND): with `lightOnly`, the light bare ground
 // takes beside the sward, at the same pixels as a frame with the blades.
 // The lighting layer's debug views, read at load (debug/LightLayer.ts): `lightOnly` (1 or true:
 // every lit surface's diffuse albedo 0.5 grey, or `grey:<albedo>`'s; 2: the specular off too) and `ambientOnly = true`
@@ -103,15 +103,15 @@
 // sends the receivers named back to the environment's irradiance (the A/B of each one's cost; for
 // timing only: the bakes and the ground bounce's land stay the volume's, and `ambientVolume = false`
 // gives the old path).
-// `gtao = false` (at load) builds without the screen-space ambient occlusion and the opaque
-// scene's depth prepass it reads (post/GTAO.ts, post/OpaquePrepass.ts), which the high tier's `ao`
-// setting builds; `gtao = true` builds them on a tier whose setting is off. At run time `gtao = false` skips
-// their passes and the receivers read 1, so --toggle "s.flags.gtao = on" times it.
+// `gtao = false` (at load) builds without the screen-space ambient occlusion (post/GTAO.ts); at run
+// time `gtao` (true or false) overrides the tier's `ao` setting, which chooses whether it runs, so
+// --toggle "s.flags.gtao = on" times it.
 // `ssShadow = false` (at load) builds the meadow's screen-space shadows over the vegetation's depth
-// alone, as before they reached the whole scene (post/MeadowShadows.ts `SS_SHADOW`; on unless
-// false); at run time it keeps the opaque scene's depth out of the shadows, its prepass skipped unless the
-// occlusion runs, and the receivers other than the meadow read 1, so
-// --toggle "s.flags.ssShadow = on" times it.
+// alone, as before they reached the whole scene (post/MeadowShadows.ts `SS_SHADOW`); at run time
+// `ssShadow` (true or false) overrides the tier's `contactShadows`: off, the opaque scene's depth
+// stays out of the shadows, its prepass skipped unless the occlusion runs, and the receivers other
+// than the meadow read 1, so --toggle "s.flags.ssShadow = on" times it. `meadowShadows` at run time
+// overrides the tier's setting the same way (post/MeadowShadows.ts `meadowShadowsOn`).
 // `localLights = false` (or 0; at load or at run time) turns the local lights off, their clusters'
 // pass skipped and the lit materials' lookup with it (lighting/LocalLights.ts), so
 // --toggle "s.flags.localLights = on" times them by night.

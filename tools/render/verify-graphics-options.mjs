@@ -2,8 +2,9 @@
 //
 // It loads packages/render/GraphicsOptions.ts and Quality.ts and checks: every option's field is a
 // setting of the profile (QualityProfile) and every choice sets exactly the option's fields; every
-// tier's row is one choice of every option, so a preset reads as a set of choices; a live option
-// sets only runtime settings (Quality.ts `RUNTIME_SETTINGS`), each named where it is applied; a
+// tier's row is one choice of every option, so a preset reads as a set of choices; every option
+// sets only runtime settings (Quality.ts `RUNTIME_SETTINGS`), each named where it is applied; the
+// tiers' rows differ in runtime settings only, so a preset applies on a running page; a
 // named preset resolves to its tier with no overrides, and a changed option to overrides that, applied
 // through `qualityProfile`, give the profile its choices name; a preset keeps the display's options,
 // and changing one of them leaves the preset's name; a stored record of another version,
@@ -49,7 +50,7 @@ for ( const o of GRAPHICS_OPTIONS ) {
 		assert.ok( o.fields.every( ( f ) => same( choiceValues( o.id, id )[ f ], profileAt( QUALITY[ tier ], f ) ) ), `${ tier }'s row is no choice of ${ o.id }` );
 
 	}
-	if ( o.applies === 'live' ) for ( const f of o.fields ) assert.ok( RUNTIME_SETTINGS.some( ( r ) => f === r || f.startsWith( `${ r }.` ) ), `${ o.id } is live but ${ f } is a load setting (Quality.ts RUNTIME_SETTINGS)` );
+	for ( const f of o.fields ) assert.ok( RUNTIME_SETTINGS.some( ( r ) => f === r || f.startsWith( `${ r }.` ) ), `${ o.id }: ${ f } is a load setting (Quality.ts RUNTIME_SETTINGS); every option changes on a running page` );
 
 }
 // each runtime setting is applied where Quality.ts says
@@ -60,6 +61,15 @@ for ( const r of RUNTIME_SETTINGS ) {
 
 	const leaf = r.split( '.' ).pop();
 	assert.ok( stages.includes( `q.${ r }` ) || [ stages, island ].some( ( text ) => text.includes( `runtimeQuality.${ r }` ) ) || frame.includes( `dynamic.${ leaf }` ) || ( r === 'frameRate' && frame.includes( 'setRate' ) ), `runtime setting ${ r } is applied nowhere` );
+
+}
+
+// the tiers differ in runtime settings only, so a preset applies on a running page as a whole
+const leaves = ( node, path = '' ) => node !== null && typeof node === 'object' && ! Array.isArray( node ) ? Object.entries( node ).flatMap( ( [ k, v ] ) => leaves( v, path ? `${ path }.${ k }` : k ) ) : [ path ];
+for ( const path of leaves( QUALITY.high ) ) {
+
+	const differs = QUALITY_TIERS.some( ( tier ) => ! same( profileAt( QUALITY[ tier ], path ), profileAt( QUALITY.high, path ) ) );
+	if ( differs ) assert.ok( RUNTIME_SETTINGS.some( ( r ) => path === r || path.startsWith( `${ r }.` ) ), `the tiers differ in ${ path }, a load setting (Quality.ts RUNTIME_SETTINGS): a preset could not apply on a running page` );
 
 }
 

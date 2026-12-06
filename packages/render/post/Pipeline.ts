@@ -18,8 +18,8 @@ import { FSR3, FSR3_SPECIALISED, TEMPORAL } from './Antialiasing.ts';
 import { beginMotionFrame, METER_LIGHT, onTaaCut } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
 import { jitter } from './Jitter.ts';
-import { MEADOW_SHADOWS, SS_SHADOW, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
-import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoProjection, gtaoView } from './GTAO.ts';
+import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
+import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoOn, gtaoProjection, gtaoView } from './GTAO.ts';
 import { Settled, type SettleFrame } from './Settled.ts';
 import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
 import type { GroundTruth } from './GroundTruth.ts';
@@ -826,9 +826,12 @@ export class Pipeline {
 		u.cameraWorld.value.copy( camera.matrixWorld );
 		u.proj.value.copy( camera.projectionMatrix );
 		u.view.value.copy( camera.matrixWorldInverse );
-		// the resolve takes the opaque scene's depth while the screen-space shadows over the whole scene are on
-		// (MeadowShadows.ts `SS_SHADOW`, `flags.ssShadow`)
-		screenShadowView.opaque.value = SS_SHADOW && debugFlags.ssShadow !== false ? 1 : 0;
+		// which screen-space shades run (MeadowShadows.ts `setScreenShade`): the blades and the ground
+		// read the meadow's shadows while they run, the resolve takes the opaque scene's depth while
+		// the shadows over the whole scene run, and the occlusion's receivers take it while it runs
+		screenShadowView.meadow.value = meadowShadowsOn() ? 1 : 0;
+		screenShadowView.opaque.value = contactShadowsOn() ? 1 : 0;
+		gtaoView.enabled.value = gtaoOn() ? 1 : 0;
 		if ( frame.keyDirection ) u.keyView.value.copy( frame.keyDirection );
 		else u.keyView.value.copy( frame.sun.position ).sub( frame.sun.target.position );
 		u.keyView.value.transformDirection( camera.matrixWorldInverse );

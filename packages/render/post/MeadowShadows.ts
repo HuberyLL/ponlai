@@ -31,7 +31,7 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // The ground's march is the same response as the blades', run apart only because the ground is not
 // in the vegetation's depth; beyond some 20 m it fades into the
 // pixel's shadow (GROUND_FADE), which changes only where the screen-space shadow comes from: the
-// meadow layer's shadowing (Grass.ts `meadowLayerLight`) and the ground's occlusion stay as they are at
+// meadow layer's shadowing (MeadowLayer.ts `meadowLayerLight`) and the ground's occlusion stay as they are at
 // every distance. No Beer-Lambert accumulation along the march, on the ground or the blades.
 //
 // The frame (Pipeline.ts): the vegetation's depth copies draw first, in a scene and a pass of their
@@ -73,14 +73,45 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // pixels; the receivers take the shadow of the neighbour nearest their own depth there
 // (`screenShadowAt`), while the shadow's own outline keeps the copies' two-pixel steps. The
 // receivers read it in the opaque pass alone (`screenShadowView.on`): other passes' draws of the
-// same materials read 1. Built with the meadow's screen-space shadows unless
-// `flags=ssShadow:false` at load (then nothing here differs from the meadow's screen-space shadows
-// alone); at run time
-// `flags.ssShadow = false` keeps the opaque depth out of the resolve and the receivers read 1, so
-// tools/render/profile-frame.mjs --toggle "s.flags.ssShadow = on" times it.
-// The tier's `meadowShadows` (Quality.ts) builds them, its `contactShadows` over the whole scene, `flags=meadowShadows:false|true` over it.
-export const MEADOW_SHADOWS = debugFlags.meadowShadows === undefined ? qualityProfile( loadTier() ).meadowShadows : debugFlags.meadowShadows !== false;
-export const SS_SHADOW = MEADOW_SHADOWS && ( debugFlags.ssShadow === undefined ? qualityProfile( loadTier() ).contactShadows : debugFlags.ssShadow !== false );
+// same materials read 1.
+//
+// Both are built on every tier, and the tier's `meadowShadows` and `contactShadows` (Quality.ts)
+// choose on a running page which run (`setScreenShade`, from RenderStages.ts `applySkyQuality`): a
+// shade turned off skips its passes and its receivers read exactly 1, so a page switched on the run
+// draws what a fresh load with the setting draws. Without the meadow's shadows the vegetation's depth
+// pass still runs (the opaque pass loads its depth), the resolve and the march do not, and neither do
+// the shadows over the whole scene or the ambient occlusion (GTAO.ts), which read them. The flags
+// override the tier at run time (`flags.meadowShadows`, `flags.ssShadow`: true or false), so
+// tools/render/profile-frame.mjs --toggle "s.flags.ssShadow = on" times them; false at load builds
+// without them (`flags=meadowShadows:false`; `flags=ssShadow:false`, after which nothing here
+// differs from the meadow's screen-space shadows alone).
+export const MEADOW_SHADOWS = debugFlags.meadowShadows !== false;
+export const SS_SHADOW = MEADOW_SHADOWS && debugFlags.ssShadow !== false;
+
+// the tier's settings on the running page (`setScreenShade`), the load's tier's until it applies
+const loaded = qualityProfile( loadTier() );
+const screenShade = { meadow: loaded.meadowShadows, contact: loaded.contactShadows, ao: loaded.ao };
+// a flag set at run time over the tier's setting
+const flagOr = ( flag: unknown, setting: boolean ) => flag === undefined ? setting : flag !== false;
+
+/** Sets which built screen-space shades run (the tier's `meadowShadows`, `contactShadows` and `ao`):
+ * the receivers' switch at once, so a draw before the next frame takes the new choice (the frame
+ * sets it again, with the flags: Pipeline.ts). */
+export function setScreenShade( meadow: boolean, contact: boolean, ao: boolean ): void {
+
+	screenShade.meadow = meadow;
+	screenShade.contact = contact;
+	screenShade.ao = ao;
+	screenShadowView.meadow.value = meadowShadowsOn() ? 1 : 0;
+
+}
+
+/** Whether the meadow's screen-space shadows run this frame. */
+export const meadowShadowsOn = (): boolean => MEADOW_SHADOWS && flagOr( debugFlags.meadowShadows, screenShade.meadow );
+/** Whether they reach the whole scene this frame. */
+export const contactShadowsOn = (): boolean => SS_SHADOW && meadowShadowsOn() && flagOr( debugFlags.ssShadow, screenShade.contact );
+/** The tier's `ao` setting, or the flag over it (GTAO.ts `gtaoOn`). */
+export const aoSetting = (): boolean => flagOr( debugFlags.gtao, screenShade.ao );
 
 // The march: STEPS lookups over REACH (m) toward the light. Step j occludes by
 // c_j = saturate( ( D_j K / z )^2 ) / STEPS, D_j how far the depth there lies in front of the ray
@@ -114,10 +145,11 @@ const F0 = /*@__PURE__*/ tuneUniform( 'post.meadowShadows.floor', 0.08, { min: 0
  * view z and thickness the ground marches over. */
 export const meadowShadows = texture( new THREE.DataTexture( new Uint8Array( [ 255, 255, 255, 255 ] ), 1, 1 ) );
 
-/** The shadow at the fragment's pixel (1 lit). */
+/** The shadow at the fragment's pixel (1 lit, and exactly 1 while the shadows are off). */
 export function meadowShadowAt(): F {
 
-	return ( textureLoad( meadowShadows, ivec2( screenCoordinate.xy ) ) as unknown as THREE.Node<'vec4'> ).x;
+	const shade = ( textureLoad( meadowShadows, ivec2( screenCoordinate.xy ) ) as unknown as THREE.Node<'vec4'> ).x;
+	return select( screenShadowView.meadow.greaterThan( 0.5 ), shade, float( 1 ) );
 
 }
 
@@ -128,9 +160,10 @@ export const meadowDepthMap = texture( new THREE.DataTexture( new Float32Array( 
 export const meadowGroundView = { size: uniform( new THREE.Vector2( 1, 1 ) ), proj: uniform( new THREE.Matrix4() ), key: uniform( new THREE.Vector3( 0, 1, 0 ) ) };
 
 /** The whole scene's screen-space shadows (`SS_SHADOW`): `on` 1 while the opaque pass draws with it on (else
- * the receivers read 1), `opaque` 1 while the resolve takes the opaque scene's depth (Pipeline.ts
- * sets both every frame from `flags.ssShadow`). */
-export const screenShadowView = { on: uniform( 0 ), opaque: uniform( 0 ) };
+ * the receivers read 1), `opaque` 1 while the resolve takes the opaque scene's depth; `meadow` 1
+ * while the meadow's shadows run (else the blades and the ground read 1). Pipeline.ts sets them
+ * every frame (`meadowShadowsOn`, `contactShadowsOn`). */
+export const screenShadowView = { on: uniform( 0 ), opaque: uniform( 0 ), meadow: uniform( meadowShadowsOn() ? 1 : 0 ) };
 
 /** Marks a material whose key light takes the whole scene's screen-space shadows through the sun's filter
  * (lighting/SunShadow.ts): one drawn into the vegetation's or the opaque scene's depth. */
@@ -154,28 +187,36 @@ export function screenThickness( material: THREE.Material, thickness: number ): 
  * resolution, so along an edge a pixel can hold the depth, and the shadow, of the surface beside it
  * (a culm's rim the ground's behind it, the ground beside a culm the culm's): where the view z
  * beside the shadow lies farther than THICK from the fragment's own, the nearest in depth of the
- * pixels two away, in the next 2 x 2 blocks, gives the shadow instead (nearest-depth upsampling). */
+ * pixels two away, in the next 2 x 2 blocks, gives the shadow instead (nearest-depth upsampling).
+ * The loads run only where the receiver takes them, in a branch on uniforms. */
 export function screenShadowAt(): F {
 
-	const own = positionView.z;
-	const coord = screenCoordinate.xy;
-	const load = ( dx: number, dy: number ) => textureLoad( meadowShadows, ivec2( dx === 0 && dy === 0 ? coord : max( min( coord.add( vec2( dx, dy ) ), meadowGroundView.size.sub( 1 ) ), vec2( 0 ) ) ) ) as unknown as THREE.Node<'vec4'>;
-	const best = load( 0, 0 ).toVar();
-	If( abs( best.y.sub( own ) ).greaterThan( THICK ), () => {
+	const shadow = float( 1 ).toVar();
+	const on = screenShadowView.on.mul( onScreen ).toVar();
+	If( on.greaterThan( 0.5 ), () => {
 
-		for ( const [ dx, dy ] of [ [ - 2, 0 ], [ 2, 0 ], [ 0, - 2 ], [ 0, 2 ] ] ) {
+		const own = positionView.z;
+		const coord = screenCoordinate.xy;
+		const load = ( dx: number, dy: number ) => textureLoad( meadowShadows, ivec2( dx === 0 && dy === 0 ? coord : max( min( coord.add( vec2( dx, dy ) ), meadowGroundView.size.sub( 1 ) ), vec2( 0 ) ) ) ) as unknown as THREE.Node<'vec4'>;
+		const best = load( 0, 0 ).toVar();
+		If( abs( best.y.sub( own ) ).greaterThan( THICK ), () => {
 
-			const next = load( dx, dy ).toVar();
-			If( abs( next.y.sub( own ) ).lessThan( abs( best.y.sub( own ) ) ), () => {
+			for ( const [ dx, dy ] of [ [ - 2, 0 ], [ 2, 0 ], [ 0, - 2 ], [ 0, 2 ] ] ) {
 
-				best.assign( next );
+				const next = load( dx, dy ).toVar();
+				If( abs( next.y.sub( own ) ).lessThan( abs( best.y.sub( own ) ) ), () => {
 
-			} );
+					best.assign( next );
 
-		}
+				} );
+
+			}
+
+		} );
+		shadow.assign( mix( float( 1 ), best.x, on ) );
 
 	} );
-	return mix( float( 1 ), best.x, screenShadowView.on.mul( onScreen ) );
+	return shadow;
 
 }
 
@@ -221,8 +262,9 @@ export function meadowGroundShadow( p: V3 ): F {
 
 	const far = SS_SHADOW ? screenShadowAt() : float( 1 );
 	const shade = far.toVar();
-	// (not in a mirror's draw: the march runs through the scene camera's projection, ScreenView.ts)
-	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ).and( onScreen.greaterThan( 0.5 ) ), () => {
+	// (not in a mirror's draw: the march runs through the scene camera's projection, ScreenView.ts;
+	// nor while the shadows are off)
+	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ).and( onScreen.greaterThan( 0.5 ) ).and( screenShadowView.meadow.greaterThan( 0.5 ) ), () => {
 
 		const lit = SS_SHADOW
 			? march( meadowShadows, p, p.z, meadowGroundView.size, meadowGroundView.proj, meadowGroundView.key, 'y', 'z', GROUND )

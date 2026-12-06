@@ -411,6 +411,9 @@ interface Copy {
 }
 
 interface Projection {
+	// the source's size the kernels were built for
+	width: number;
+	height: number;
 	rows: THREE.ComputeNode;
 	groups: THREE.ComputeNode;
 	finish: THREE.ComputeNode;
@@ -444,6 +447,15 @@ export class AmbientSky {
 
 		if ( atlases.length === 0 ) return;
 		this.sourceRead.value = read;
+		// (built again for a source of another size: the tier's `environmentSource` changed on a
+		// running page, Sky.ts `setEnvironmentSource`)
+		const { width, height } = source.image as { width: number; height: number };
+		if ( this.projection && ( this.projection.width !== width || this.projection.height !== height ) ) {
+
+			for ( const kernel of [ this.projection.rows, this.projection.groups, this.projection.finish ] ) kernel.dispose();
+			this.projection = null;
+
+		}
 		this.projection ??= this.build( source );
 		const { rows, groups, finish } = this.projection;
 		this.renderer.compute( [ rows, groups ] );
@@ -539,7 +551,7 @@ export class AmbientSky {
 
 		} )().compute( 1, [ 64 ] ).setName( 'AmbientSky.Finish' );
 
-		return { rows, groups, finish };
+		return { width: W, height: H, rows, groups, finish };
 
 	}
 

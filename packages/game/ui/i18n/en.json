@@ -232,7 +232,6 @@
 			"title": "Settings",
 			"back": "Back",
 			"reset": "Reset",
-			"apply": "Apply",
 			"page": {
 				"display": "Display",
 				"graphics": "Graphics",
@@ -262,12 +261,8 @@
 				"back": "Back"
 			},
 			"ask": {
-				"apply": "Applying the changes reloads the game.\nYour progress is saved.",
-				"leave": "Some changes have not been applied.",
 				"reset": "Reset the {{page}} settings to default?",
 				"detect": "Detect the best settings for this computer?\nDisplay and graphics settings are reset and the game reloads.",
-				"reload": "Reload",
-				"discard": "Discard",
 				"cancel": "Cancel",
 				"restore": "Reset",
 				"run": "Detect"

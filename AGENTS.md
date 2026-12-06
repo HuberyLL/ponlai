@@ -163,6 +163,7 @@ every `/*!` notice. Run `npm run lint:docs` before a commit that changes Markdow
 | A scene event, a history, the scene jump, the build order | `island/verify-scene-jump`, parity captures | A jump draws a fresh load's frame; the order materials first build in affects the output (Build order) |
 | A draw, a material, a pass, a one-time render | `render/verify-first-use`; a pass, `render/verify-frame-graph-gpu` too | The graph's warm-up precompiles each draw's pipeline (Pipeline precompilation); a one-time render waits for it (Draws skipped while compiling) |
 | A storage buffer that grows | `render/verify-storage-realloc` | It grows by a new attribute (Storage buffers) |
+| A graphics option, what its setting reaches, a one-time bake | `render/verify-live-options` | An option changed on a running page draws a fresh load's frame |
 | The sun's shadow | `render/verify-solar-shadows` | One penumbra width at any caster distance; receivers clear at a low sun |
 | What a frame costs | `render/profile-frame` | The high tier's performance target, above |
 

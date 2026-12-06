@@ -7,7 +7,7 @@ import { nightness, weatherIcon, weatherKind } from './data/weather.ts';
 import type { WeatherKind } from './data/weather.ts';
 import { attr, css, el, svgEl } from './dom.ts';
 import { InkPath } from './InkPath.ts';
-import { t } from './i18n/i18n.ts';
+import { onLanguage, t } from './i18n/i18n.ts';
 
 // The weather in the top row: a live icon for now and a brush stroke for the next 24 hours.
 //
@@ -110,6 +110,12 @@ export class Forecast {
 			this.ticks.push( tick );
 
 		}
+		// (the label is written as the turns are read: a change of language reads them again)
+		onLanguage( () => {
+
+			this.readAt = NaN;
+
+		} );
 
 	}
 

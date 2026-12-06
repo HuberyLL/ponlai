@@ -10,12 +10,17 @@
 //     its form (VolumetricHaze.ts's header: a deck's light along a long ray);
 //   - `HazeMedium`: the medium's uniforms a reader outside the haze holds (the clouds build their
 //     march before the haze exists), which the haze writes whenever it sets its own
-//     (VolumetricHaze.ts `prepareMedium`).
+//     (VolumetricHaze.ts `prepareMedium`);
+//   - on the CPU, `meanExtinctionAt` and the readings built on it: the sky's transmittance (the
+//     sun's glare, the flares) and the probes' readings (VolumetricHaze.ts `transmittance`,
+//     `readings`).
 // Rays here are straight and climb with the direction's y alone, as the haze's surfaces take them
 // (VolumetricHaze.ts `skyHaze`).
 
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, exp, float, log, max, min, select, sqrt, uniform } from 'three/tsl';
+import { ATMOSPHERE_RADIUS, PLANET_RADIUS } from '../sky/Atmosphere.ts';
+import { bandToDisplayColor } from '../sky/BandMatrix.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -129,5 +134,73 @@ export class HazeMedium {
 		return hazeReach( dy, y, this.layer, this.ground, this.sigma, t0, t1 );
 
 	}
+
+}
+
+// ---------------------------------------------------------------------------- on the CPU
+
+const ATMOSPHERE_BOTTOM = PLANET_RADIUS * 1e3, ATMOSPHERE_TOP = ATMOSPHERE_RADIUS * 1e3;
+const _reading = new THREE.Color();
+const luminance = ( c: readonly number[] ) => 0.2126 * c[ 0 ] + 0.7152 * c[ 1 ] + 0.0722 * c[ 2 ];
+
+/** `meanExtinction` on the CPU, over the heights a0 to b0, the layers as the haze set them. */
+export function meanExtinctionAt( a0: number, b0: number, layer: THREE.Vector3, ground: THREE.Vector3 ): number {
+
+	const a = Math.max( Math.min( a0, b0 ), 0 ), b = Math.max( a0, b0, 0 ), span = b - a;
+	const share = ( x: number ) => x < 1e-3 ? 1 - x / 2 + x * x / 6 : ( 1 - Math.exp( - x ) ) / x;
+	const low = Math.min( a, layer.z ), under = Math.min( b, layer.z ) - low;
+	const density = b > layer.z ? layer.x * under / Math.max( span, 1e-30 ) : layer.x;
+	const ua = a - ground.y, ub = b - ground.y, w2 = ground.z * ground.z;
+	const r = Math.sqrt( ua * ua + w2 ) + Math.sqrt( ub * ub + w2 );
+	return density * Math.exp( - low / layer.y ) * share( under / layer.y ) + ground.x * ( 1 - ( ua + ub ) / Math.max( r, 1e-6 ) );
+
+}
+
+/** The medium's transmittance from a point at `height` toward `direction` to the atmosphere's top,
+ * along the whole way on a straight ray (as VolumetricHaze.ts `skyHaze` takes it), each band's
+ * through its `sigma` and the band-to-display matrix, in `rgb`; their luminance returned. */
+export function skyTransmittance( height: number, direction: THREE.Vector3, layer: THREE.Vector3, ground: THREE.Vector3, sigma: THREE.Vector3, rgb: THREE.Color ): number {
+
+	const dy = Math.max( direction.y, 1e-4 ), r = height + ATMOSPHERE_BOTTOM;
+	const length = - r * dy + Math.sqrt( r * r * dy * dy + ( ATMOSPHERE_TOP - r ) * ( ATMOSPHERE_TOP + r ) );
+	const tau = length * meanExtinctionAt( height, height + dy * length, layer, ground );
+	bandToDisplayColor( rgb.setRGB( Math.exp( - tau * sigma.x ), Math.exp( - tau * sigma.y ), Math.exp( - tau * sigma.z ) ) );
+	return 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+
+}
+
+/** Readings of a medium (VolumetricHaze.ts `readings`). */
+export interface MediumReadings {
+	extinction: number; sigma: number[]; km1: number[]; km3: number[]; half: number; between?: { rgb: number[]; Y: number; distance: number };
+}
+
+/** Green's extinction at `height` (1/m) and each band's sigma; a horizontal view's transmittance at
+ * that height over 1 km and 3 km (RGB) and the distance at which its luminance falls to half (m);
+ * and, given two points, the RGB and luminance transmittance between them, on a straight ray. */
+export function mediumReadings( height: number, layer: THREE.Vector3, ground: THREE.Vector3, sigmas: THREE.Vector3, from?: THREE.Vector3Like, to?: THREE.Vector3Like ): MediumReadings {
+
+	const sigma = sigmas.toArray();
+	const density = meanExtinctionAt( height, height, layer, ground );
+	const display = ( c: number[] ) => bandToDisplayColor( _reading.fromArray( c ) ).toArray();
+	const across = ( d: number ) => display( sigma.map( ( t ) => Math.exp( - t * density * d ) ) );
+	// the luminance falls monotonically with distance: halve the bracket
+	let lo = 0, hi = 1e6;
+	for ( let i = 0; i < 60; i ++ ) {
+
+		const mid = ( lo + hi ) / 2;
+		if ( luminance( across( mid ) ) > 0.5 ) lo = mid; else hi = mid;
+
+	}
+	const round = ( x: number ) => Number( x.toPrecision( 4 ) );
+	const out: MediumReadings = { extinction: round( density * sigma[ 1 ] ), sigma, km1: across( 1000 ).map( round ), km3: across( 3000 ).map( round ), half: round( lo ) };
+	if ( from && to ) {
+
+		const distance = Math.hypot( to.x - from.x, to.y - from.y, to.z - from.z );
+		const tau = distance * meanExtinctionAt( from.y, to.y, layer, ground );
+		const rgb = display( sigma.map( ( t ) => Math.exp( - t * tau ) ) );
+		out.between = { rgb: rgb.map( round ), Y: round( luminance( rgb ) ), distance: round( distance ) };
+
+	}
+	return out;
 
 }

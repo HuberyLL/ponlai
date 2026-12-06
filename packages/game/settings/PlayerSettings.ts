@@ -13,7 +13,7 @@ import { CAMERA_KEYS, type CameraAction } from '../../island/index.ts';
 // Rules:
 // - The standard values are the game as it was without them: a page that stores nothing (a capture,
 //   a check) behaves and draws exactly as the code's own constants say.
-// - Every setting acts at once; what needs a reload is a graphics option or the language.
+// - Every setting acts at once, the language too.
 // - A speed or a sensitivity is 1 to 100 with 50 the standard, each 25 more or less twice or half of
 //   it (`scale`).
 // - A key is a `KeyboardEvent.code` (a place on the keyboard, whatever its layout prints there). An

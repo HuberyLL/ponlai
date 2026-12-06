@@ -1,18 +1,57 @@
 import { level } from './Brush.ts';
 import { iconSvg } from './Icons.ts';
+import { onLanguage } from './i18n/i18n.ts';
 
 // The interface's DOM helpers, which write a field only when its value changed.
 //
 // The interface's DOM helpers. Each frame writes only what changed (docs/design/ui.md, Rules for the code),
 // so the setters below compare first: a steady interface costs a comparison per field and frame.
+// Words given as a function (`Words`) are the catalogue's and follow the language: an element built
+// with them is written again when the language changes (i18n/i18n.ts `setLocale`).
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function el<K extends keyof HTMLElementTagNameMap>( tag: K, className: string, parent?: Element | null, content?: string ): HTMLElementTagNameMap[ K ] {
+/** Words an element shows: fixed text, or the catalogue's words, taken again at each change of
+ * language (i18n.ts `onLanguage`). */
+export type Words = string | ( () => string );
+
+// the elements whose words follow the language, held weakly: a part that drops an element drops its words
+const bound: Array<{ element: WeakRef<Element>; say: () => string; name: string | null }> = [];
+onLanguage( () => {
+
+	for ( let i = bound.length - 1; i >= 0; i -- ) {
+
+		const { element, say, name } = bound[ i ], e = element.deref();
+		if ( ! e ) bound.splice( i, 1 );
+		else if ( name ) attr( e, name, say() );
+		else text( e, say() );
+
+	}
+
+} );
+
+/** Writes `say` as an element's text, or as its attribute `name`; words that are the catalogue's
+ * (a function) are written again at each change of language. */
+export function words( e: Element, say: Words, name: string | null = null ): void {
+
+	if ( typeof say === 'string' ) {
+
+		if ( name ) attr( e, name, say );
+		else text( e, say );
+		return;
+
+	}
+	if ( name ) attr( e, name, say() );
+	else text( e, say() );
+	bound.push( { element: new WeakRef( e ), say, name } );
+
+}
+
+export function el<K extends keyof HTMLElementTagNameMap>( tag: K, className: string, parent?: Element | null, content?: Words ): HTMLElementTagNameMap[ K ] {
 
 	const e = document.createElement( tag );
 	if ( className ) e.className = className;
-	if ( content !== undefined ) e.textContent = content;
+	if ( content !== undefined ) words( e, content );
 	parent?.appendChild( e );
 	return e;
 
@@ -82,11 +121,11 @@ export function under( parent: Element ): SVGSVGElement {
  * states). A click from the pointer gives the focus back to the page, so Space stays the game's
  * pause; from the keyboard the focus stays.
  */
-export function iconButton( label: string, icon: string | null, size: number, parent: Element | null, onClick: ( e: MouseEvent ) => void, className = '' ): HTMLButtonElement {
+export function iconButton( label: Words, icon: string | null, size: number, parent: Element | null, onClick: ( e: MouseEvent ) => void, className = '' ): HTMLButtonElement {
 
 	const b = el( 'button', `pl-btn ${ className }`.trim(), parent );
 	b.type = 'button';
-	b.setAttribute( 'aria-label', label );
+	words( b, label, 'aria-label' );
 	const face = el( 'span', 'pl-face pl-sh', b );
 	face.appendChild( iconSvg( icon, size ) );
 	under( b );
