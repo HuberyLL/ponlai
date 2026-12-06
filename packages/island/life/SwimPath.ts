@@ -50,9 +50,16 @@ export class SwimPath {
 	private readonly uz: Float64Array;
 	private readonly lens: Float64Array;
 
+	/** Whether the route is a loop (`at` repeats it) or a way from its first sample to its last (`at`
+	 * holds at its ends: `trip`). */
+	readonly closed: boolean;
+
 	/** The loop through `pts` (use `around` or `ring` to choose them inside a habitat); with `dense`,
-	 * `pts` are the samples themselves, at most SAMPLE apart (`rounded`). */
-	constructor( pts: readonly { x: number; z: number; y: number }[], dense = false ) {
+	 * `pts` are the samples themselves, at most SAMPLE apart (`rounded`); with `closed` false, the
+	 * way through the samples from the first to the last. */
+	constructor( pts: readonly { x: number; z: number; y: number }[], dense = false, closed = true ) {
+
+		this.closed = closed;
 
 		const n = pts.length;
 		const xs: number[] = [], zs: number[] = [], ys: number[] = [];
@@ -77,13 +84,16 @@ export class SwimPath {
 		this.xs = Float64Array.from( xs );
 		this.zs = Float64Array.from( zs );
 		this.ys = Float64Array.from( ys );
+		// (a way has no segment from its last sample back to its first: that one repeats the one before)
+		const last = closed ? m : m - 1;
 		this.ss = new Float64Array( m + 1 );
-		for ( let i = 0; i < m; i ++ ) this.ss[ i + 1 ] = this.ss[ i ] + Math.hypot( xs[ ( i + 1 ) % m ] - xs[ i ], zs[ ( i + 1 ) % m ] - zs[ i ] );
+		for ( let i = 0; i < m; i ++ ) this.ss[ i + 1 ] = this.ss[ i ] + ( i < last ? Math.hypot( xs[ ( i + 1 ) % m ] - xs[ i ], zs[ ( i + 1 ) % m ] - zs[ i ] ) : 0 );
 		this.length = this.ss[ m ];
 		this.ux = new Float64Array( m ); this.uz = new Float64Array( m ); this.lens = new Float64Array( m );
 		for ( let i = 0; i < m; i ++ ) {
 
-			const dx = xs[ ( i + 1 ) % m ] - xs[ i ], dz = zs[ ( i + 1 ) % m ] - zs[ i ], l = Math.hypot( dx, dz ) || 1;
+			const k = i < last ? i : Math.max( 0, i - 1 );
+			const dx = xs[ ( k + 1 ) % m ] - xs[ k ], dz = zs[ ( k + 1 ) % m ] - zs[ k ], l = Math.hypot( dx, dz ) || 1;
 			this.ux[ i ] = dx / l; this.uz[ i ] = dz / l; this.lens[ i ] = l;
 
 		}
@@ -106,22 +116,24 @@ export class SwimPath {
 
 	}
 
-	/** The point at arc length `s` (any real; the route repeats), into `out`. */
+	/** The point at arc length `s` (any real; a loop repeats, a way holds at its ends), into `out`. */
 	at( s: number, out: PathPoint ): PathPoint {
 
-		const L = this.length, m = this.xs.length;
-		const t = ( ( s % L ) + L ) % L;
+		const L = this.length, m = this.xs.length, closed = this.closed;
+		const t = closed ? ( ( s % L ) + L ) % L : Math.min( L, Math.max( 0, s ) );
 		// the sample before t: from the index's, forward (samples are at most SAMPLE apart, so a step
 		// or two)
 		let lo = this.index[ Math.floor( t / INDEX_STEP ) ];
 		while ( lo + 1 < m && this.ss[ lo + 1 ] <= t ) lo ++;
-		const i = lo, j = ( lo + 1 ) % m;
-		const f = ( t - this.ss[ i ] ) / Math.max( this.ss[ i + 1 ] - this.ss[ i ], 1e-9 );
+		// (a way's last sample: the segment before it)
+		if ( ! closed && lo >= m - 1 ) lo = Math.max( 0, m - 2 );
+		const i = lo, j = closed ? ( lo + 1 ) % m : Math.min( lo + 1, m - 1 );
+		const f = Math.min( 1, ( t - this.ss[ i ] ) / Math.max( this.ss[ i + 1 ] - this.ss[ i ], 1e-9 ) );
 		out.x = this.xs[ i ] + ( this.xs[ j ] - this.xs[ i ] ) * f;
 		out.z = this.zs[ i ] + ( this.zs[ j ] - this.zs[ i ] ) * f;
 		out.y = this.ys[ i ] + ( this.ys[ j ] - this.ys[ i ] ) * f;
 		// the heading blends the two segments' directions about the sample, so it turns smoothly
-		const pi = ( lo - 1 + m ) % m;
+		const pi = closed ? ( lo - 1 + m ) % m : Math.max( 0, lo - 1 );
 		const w = Math.max( 0, f - 0.5 ), v = Math.max( 0, 0.5 - f );
 		const ux = this.ux, uz = this.uz;
 		let hx = ux[ i ] * ( 1 - w - v ) + ux[ j ] * w + ux[ pi ] * v, hz = uz[ i ] * ( 1 - w - v ) + uz[ j ] * w + uz[ pi ] * v;
@@ -280,6 +292,66 @@ export class SwimPath {
 
 		}
 		return new SwimPath( out, true );
+
+	}
+
+	/** The way through the corners `pts` from the first to the last (a trip: SeaMind.ts), each inner
+	 * corner rounded by a circle's arc of `bend.least` metres or as wide as its sides allow if they
+	 * allow less (each arc takes at most half of a side, all of the first and the last): a way found
+	 * on a lattice turns where it must, and a turn tighter than the body's is slowed for (Pack.ts).
+	 * Its heights `height` gives at each sample, kept over `bend.low` and under `bend.high` and
+	 * averaged over `bend.window` metres of it, still over `low`. */
+	static trip( pts: readonly { x: number; z: number }[], bend: Bend, height: ( x: number, z: number ) => number ): SwimPath {
+
+		const n = pts.length, out: { x: number; z: number; y: number }[] = [];
+		const push = ( x: number, z: number ) => out.push( { x, z, y: 0 } );
+		const side = ( i: number ) => Math.hypot( pts[ i + 1 ].x - pts[ i ].x, pts[ i + 1 ].z - pts[ i ].z );
+		let bx = pts[ 0 ].x, bz = pts[ 0 ].z;
+		for ( let i = 1; i < n - 1; i ++ ) {
+
+			const a = pts[ i - 1 ], p = pts[ i ], c = pts[ i + 1 ];
+			const l0 = side( i - 1 ), l1 = side( i );
+			if ( l0 < 1e-6 || l1 < 1e-6 ) continue;
+			const ix = ( p.x - a.x ) / l0, iz = ( p.z - a.z ) / l0, ox = ( c.x - p.x ) / l1, oz = ( c.z - p.z ) / l1;
+			const cross = ix * oz - iz * ox, turn = Math.atan2( Math.abs( cross ), ix * ox + iz * oz );
+			// the straight up to the arc's start, then the arc
+			const most = Math.min( i === 1 ? l0 : 0.5 * l0, i === n - 2 ? l1 : 0.5 * l1 );
+			const t = turn < 1e-4 ? 0 : Math.min( most, bend.least * Math.tan( turn / 2 ) );
+			const ax = p.x - ix * t, az = p.z - iz * t;
+			const dx = ax - bx, dz = az - bz, l = Math.hypot( dx, dz ), steps = Math.ceil( l / SAMPLE );
+			for ( let k = 0; k < steps; k ++ ) push( bx + dx * k / steps, bz + dz * k / steps );
+			if ( t > 0 ) {
+
+				const r = t / Math.tan( turn / 2 ), sign = cross < 0 ? - 1 : 1;
+				const nx = sign < 0 ? iz : - iz, nz = sign < 0 ? - ix : ix;
+				const cx = ax + nx * r, cz = az + nz * r, vx = ax - cx, vz = az - cz;
+				const arc = Math.max( 2, Math.ceil( r * turn / Math.min( SAMPLE, r / 4 ) ) );
+				for ( let k = 0; k < arc; k ++ ) {
+
+					const f = sign * turn * k / arc, cs = Math.cos( f ), sn = Math.sin( f );
+					push( cx + vx * cs - vz * sn, cz + vx * sn + vz * cs );
+
+				}
+
+			}
+			bx = p.x + ox * t; bz = p.z + oz * t;
+
+		}
+		const e = pts[ n - 1 ], dx = e.x - bx, dz = e.z - bz, steps = Math.max( 1, Math.ceil( Math.hypot( dx, dz ) / SAMPLE ) );
+		for ( let k = 0; k <= steps; k ++ ) push( bx + dx * k / steps, bz + dz * k / steps );
+		// the heights, kept between the floor's gap and the ceiling, averaged over the window
+		const m = out.length, ys = out.map( ( p ) => Math.min( bend.high, Math.max( bend.low( p.x, p.z ), height( p.x, p.z ) ) ) );
+		let L = 0;
+		for ( let i = 1; i < m; i ++ ) L += Math.hypot( out[ i ].x - out[ i - 1 ].x, out[ i ].z - out[ i - 1 ].z );
+		const w = Math.max( 1, Math.round( bend.window / ( 2 * Math.max( L, 1e-6 ) / Math.max( 1, m - 1 ) ) ) );
+		for ( let i = 0; i < m; i ++ ) {
+
+			let sum = 0, k = 0;
+			for ( let j = Math.max( 0, i - w ); j <= Math.min( m - 1, i + w ); j ++, k ++ ) sum += ys[ j ];
+			out[ i ].y = Math.min( bend.high, Math.max( bend.low( out[ i ].x, out[ i ].z ), sum / k ) );
+
+		}
+		return new SwimPath( out, true, false );
 
 	}
 
@@ -456,11 +528,13 @@ const END_SLACK = 1.25;
  * goes unseen). */
 export class Room {
 
-	private readonly x0: number;
-	private readonly z0: number;
-	private readonly cell: number;
-	private readonly n: number;
-	private readonly dist: Float32Array;
+	/** The lattice: its first node, its cell (m), its nodes a side, each node's distance (m) from the
+	 * water's edge (row by row, from the first). */
+	readonly x0: number;
+	readonly z0: number;
+	readonly cell: number;
+	readonly n: number;
+	readonly dist: Float32Array;
 
 	/** The water `fits` over the square of `half` metres about `centre`, on a lattice of `cell` metres. */
 	constructor( fits: Fits, centre: { x: number; z: number }, half: number, cell: number ) {
