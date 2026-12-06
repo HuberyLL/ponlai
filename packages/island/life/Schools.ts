@@ -36,8 +36,9 @@ import { hash3i } from '../../render/data.ts';
 // nearest kept by distance, then by index. The wander's randomness is an integer hash of the fish,
 // the step's number and the school's seed. Nothing reads a clock: a step is a step.
 //
-// Where it runs (SeaLife.ts): at RATE steps a second on a grid of the scene clock (step k at
-// k / RATE seconds), a frame taking the steps it crosses and drawing between the last two. A start
+// Where it runs (SeaLife.ts): at RATE steps a second on a grid of the scene clock (each school's
+// offset by its share of a step, so the schools' steps spread over the frames), a frame taking the
+// steps it crosses and drawing between the last two. A start
 // (`start`) places each fish where its group's formation puts it at the start's time, with that
 // motion's velocity, and WARMUP steps run before the first frame drawn: a load and a scene jump
 // both start from the same place at the same step, so they draw the same frame.
@@ -347,7 +348,7 @@ export class School {
 			ez += tz / D * pull + hz * follow;
 			ey += Math.max( - 1, Math.min( 1, ty ) ) * T.depth * held;
 			// the floor under and ahead, the surface over
-			const here = water.floor( x, z ) + water.clear;
+			const under = water.floor( x, z ), here = under + water.clear;
 			if ( y - here < MARGIN ) ey += 2 * ( 1 - Math.max( 0, y - here ) / MARGIN ) * held;
 			const look = Math.max( 1, s * LOOK );
 			const ahead = water.floor( x + dx * look, z + dz * look ) + water.clear + 0.2;
@@ -362,7 +363,7 @@ export class School {
 			}
 			if ( y > water.ceiling - MARGIN ) ey -= 2 * ( 1 - Math.max( 0, water.ceiling - y ) / MARGIN );
 			// the coast, here and ahead: out to sea, down its distance's slope
-			const shore = Math.min( water.coast( x, z ), water.coast( x + dx * look, z + dz * look ) );
+			const coast = water.coast( x, z ), shore = Math.min( coast, water.coast( x + dx * look, z + dz * look ) );
 			if ( shore < SHORE ) {
 
 				const e = 0.5;
@@ -440,9 +441,9 @@ export class School {
 			let x1 = x + vx * dt, z1 = z + vz * dt;
 			let floor = water.floor( x1, z1 ) + 0.5 * water.clear;
 			const inland = water.coast( x1, z1 );
-			if ( floor > water.ceiling || ( inland < 0 && inland < water.coast( x, z ) ) ) {
+			if ( floor > water.ceiling || ( inland < 0 && inland < coast ) ) {
 
-				x1 = x; z1 = z; floor = water.floor( x, z ) + 0.5 * water.clear;
+				x1 = x; z1 = z; floor = under + 0.5 * water.clear;
 
 			}
 			nxt[ o ] = x1; nxt[ o + 2 ] = z1;

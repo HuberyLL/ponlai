@@ -59,9 +59,10 @@ import * as SP from './SeaSpecies.ts';
 // the kinds differ by their tunings' values alone. A group's target is a function of the scene
 // clock: its place on its route, the group's speed times the time (times the kind's `roam`), and by
 // night its night's place (below); this class gives it each step (`step`), so another source of
-// targets swaps in there. The schools step on a grid of the scene clock (RATE steps a second, step
-// k at k / RATE s; `advance`): a frame takes the steps it crosses, none when paused, and draws each
-// fish between the last two (the motion vectors' previous place a frame's step back along the
+// targets swaps in there. Each school steps on a grid of the scene clock (RATE steps a second; school
+// j of n takes step k at ( k + j / n ) / RATE s, so the schools' steps spread evenly over the frames;
+// `advance`): a frame takes the steps it crosses, none when paused, and draws each fish between its
+// school's last two (the motion vectors' previous place a frame's step back along the
 // fish's velocity). A load, a scene jump (`reset`) and a clock moved on more than CATCHUP steps or
 // set back start every school again WARMUP steps before the clock's step, each fish where the
 // formation's function below puts it at that step's time, and run the warm-up's steps; so a jump
@@ -655,6 +656,11 @@ const CATCHUP = 3 * RATE;
 // what comes at them
 const THREAT_LEAD = 0.3;
 
+// a school as it runs: its group, its water, its target at the last step, the nearest threat to
+// that (m, level), its grid's offset (a share of a step) and where the last advance's frame lies
+// between its last two steps (0 .. 1)
+interface SchoolRun { g: Group; water: SchoolWater; target: SchoolTarget; closest: number; offset: number; between: number }
+
 /** How the sea's creatures move, without anything drawn: the groups laid out on a habitat, the
  * routed kinds' places as functions of the scene time and the schools' stepped simulation
  * (tools/island/verify-sea-life.mjs `--schools` runs it headless). */
@@ -674,13 +680,15 @@ export class SeaLifeMotion {
 	protected hx = 0;
 	protected hz = 1;
 	protected hold = 0;
-	// the schools' step (they all keep the same), and whether the next advance starts them again
+	// the clock's step at the last advance (floor( time RATE )), and whether the next advance starts
+	// the schools again
 	private stepNumber = 0;
 	private restartDue = true;
-	// where the last advance's frame lies between the last two steps (0 .. 1)
-	protected between = 0;
-	// each school, its water, its target at the last step and the nearest threat to that (m, level)
-	private readonly schools: { g: Group; water: SchoolWater; target: SchoolTarget; closest: number }[] = [];
+	// the schools, each on its own grid of steps: school j of n steps at ( k + j / n ) / RATE s, so the
+	// schools' steps spread evenly over the frames instead of all falling in one
+	private readonly schools: SchoolRun[] = [];
+	// each group's school's entry
+	protected readonly schoolOf = new Map<Group, SchoolRun>();
 	private readonly threatGroups: Group[];
 	private readonly threats: Threat[] = [];
 	private readonly near: Threat[] = [];
@@ -701,9 +709,15 @@ export class SeaLifeMotion {
 				refuge: !! reef, rx: g.home?.x ?? 0, ry: reef ? reef.top - 0.3 : 0, rz: g.home?.z ?? 0,
 				half: 0, lx: new Float64Array( LINE ), lz: new Float64Array( LINE ),
 			};
-			this.schools.push( { g, water: { floor: ( x, z ) => habitat.floor( x, z ), coast: ( x, z ) => habitat.coast( x, z ), clear: K.clear, ceiling: K.ceiling }, target, closest: Infinity } );
+			this.schools.push( { g, water: { floor: ( x, z ) => habitat.floor( x, z ), coast: ( x, z ) => habitat.coast( x, z ), clear: K.clear, ceiling: K.ceiling }, target, closest: Infinity, offset: 0, between: 0 } );
 
 		}
+		this.schools.forEach( ( S, j ) => {
+
+			S.offset = j / this.schools.length;
+			this.schoolOf.set( S.g, S );
+
+		} );
 		this.threatGroups = this.groups.filter( ( g ) => g.kind.threat );
 		for ( const g of this.threatGroups ) for ( let k = 0; k < g.members.length; k ++ ) this.threats.push( { x: 0, y: 0, z: 0, hx: 0, hz: 1, reach: g.kind.threat! } );
 
@@ -716,33 +730,41 @@ export class SeaLifeMotion {
 
 	}
 
-	/** Takes the schools to scene time `time`: the steps it crosses on the clock's grid of steps
+	/** Takes the schools to scene time `time`: the steps it crosses on each school's grid of steps
 	 * (none paused), or a fresh start WARMUP steps back and the steps from there, after a reset, a
 	 * clock set back or one moved on more than CATCHUP steps. `night`, the night's share to read the
-	 * dispersal by. */
+	 * night's places by. */
 	advance( time: number, night = this.night ): void {
 
 		this.night = night;
-		const N = Math.floor( time * RATE );
-		this.between = time * RATE - N;
 		if ( this.schools.length === 0 ) return;
+		const N = Math.floor( time * RATE );
 		if ( this.restartDue || N < this.stepNumber || N - this.stepNumber > CATCHUP ) {
 
-			this.restart( N - WARMUP );
+			this.restart( time );
 			this.restartDue = false;
 
 		}
-		while ( this.stepNumber < N ) this.step();
+		this.stepNumber = N;
+		for ( const S of this.schools ) {
+
+			const u = time * RATE - S.offset, k = Math.floor( u );
+			S.between = u - k;
+			while ( S.g.school!.stepNumber < k ) this.step( S );
+
+		}
 
 	}
 
-	// starts every school at step k: each fish where its formation puts it at k's time, with that
-	// motion's velocity (a finite difference of the same function) and its stroke's phase
-	private restart( k: number ): void {
+	// starts every school WARMUP steps before its grid's last step at scene time `time`: each fish
+	// where its formation puts it at that step's time, with that motion's velocity (a finite
+	// difference of the same function) and its stroke's phase
+	private restart( time: number ): void {
 
-		const t = k * SIM_STEP, p0 = this.p0, p1 = this.p1;
-		for ( const { g } of this.schools ) {
+		const p0 = this.p0, p1 = this.p1;
+		for ( const S of this.schools ) {
 
+			const g = S.g, k = Math.floor( time * RATE - S.offset ) - WARMUP, t = ( k + S.offset ) * SIM_STEP;
 			// (a school that strings out starts with each fish at its place along its run of the route,
 			// Schools.ts `SchoolFish.slot`)
 			const half = g.radius * ( g.kind.school!.stretch - 1 ), most = Math.max( 1e-6, ...g.members.map( ( m ) => Math.abs( m.a ) ) );
@@ -757,89 +779,84 @@ export class SeaLifeMotion {
 			}, ( i ) => members[ i ].phase + TAU * members[ i ].freq * t );
 
 		}
-		this.stepNumber = k;
 
 	}
 
-	// one step of every school: the targets and the threats at the step's time
-	private step(): void {
+	// one step of a school: its target and the threats at the step's time
+	private step( S: SchoolRun ): void {
 
-		const k = ++ this.stepNumber, t = k * SIM_STEP;
+		const t = ( S.g.school!.stepNumber + 1 + S.offset ) * SIM_STEP;
 		// the threats where their routes put them
-		let n = 0;
+		let next = 0;
 		for ( const g of this.threatGroups ) for ( const m of g.members ) {
 
-			const h = this.threats[ n ++ ];
+			const h = this.threats[ next ++ ];
 			this.where( g, m, t, this.p0 );
 			const lead = THREAT_LEAD * m.scale;
 			h.hx = this.hx; h.hz = this.hz;
 			h.x = this.p0.x + h.hx * lead; h.y = this.p0.y; h.z = this.p0.z + h.hz * lead;
 
 		}
-		for ( const S of this.schools ) {
+		const { g, target } = S, K = g.kind, T = K.school!, H = this.habitat, q = this.at;
+		const s = g.s0 + drift( g ) * t;
+		g.path.at( s, q );
+		const floor = H.floor( q.x, q.z ) + K.clear;
+		target.x = q.x; target.z = q.z; target.hx = q.hx; target.hz = q.hz;
+		target.y = Math.min( K.ceiling, Math.max( floor, q.y ) );
+		target.spread = this.spread( K );
+		target.radius = g.radius;
+		target.pace = 1;
+		// (a kind that strings out: the run of its route, the radius times the stretch less one
+		// either way of the point)
+		target.half = g.radius * ( T.stretch - 1 );
+		if ( target.half > 0 ) for ( let j = 0; j < LINE; j ++ ) {
 
-			const { g, target } = S, K = g.kind, T = K.school!, H = this.habitat, q = this.at;
-			const s = g.s0 + drift( g ) * t;
-			g.path.at( s, q );
-			const floor = H.floor( q.x, q.z ) + K.clear;
-			target.x = q.x; target.z = q.z; target.hx = q.hx; target.hz = q.hz;
-			target.y = Math.min( K.ceiling, Math.max( floor, q.y ) );
-			target.spread = this.spread( K );
-			target.radius = g.radius;
-			target.pace = 1;
-			// (a kind that strings out: the run of its route, the radius times the stretch less one
-			// either way of the point)
-			target.half = g.radius * ( T.stretch - 1 );
-			if ( target.half > 0 ) for ( let j = 0; j < LINE; j ++ ) {
-
-				const p = g.path.at( s + ( 2 * j / ( LINE - 1 ) - 1 ) * target.half, this.station );
-				target.lx[ j ] = p.x; target.lz[ j ] = p.z;
-
-			}
-			const n = this.night;
-			if ( n > 0 && ( K.night === 'shelter' || K.night === 'rest' ) ) {
-
-				// by night: into the reef (its refuge), or down to the floor at the route's start, drawn
-				// in and slowed, by the night's share (as `where` takes a routed kind there)
-				let sx: number, sy: number, sz: number;
-				if ( K.night === 'shelter' && target.refuge ) {
-
-					sx = target.rx; sy = target.ry; sz = target.rz;
-
-				} else {
-
-					const st = g.path.at( g.s0, this.station );
-					sx = st.x; sz = st.z; sy = H.floor( sx, sz ) + K.clear * 0.5;
-					const hx = target.hx + ( st.hx - target.hx ) * n, hz = target.hz + ( st.hz - target.hz ) * n, hl = Math.hypot( hx, hz ) || 1;
-					target.hx = hx / hl; target.hz = hz / hl;
-
-				}
-				target.x += ( sx - target.x ) * n; target.y += ( sy - target.y ) * n; target.z += ( sz - target.z ) * n;
-				target.radius = g.radius * ( 1 - 0.7 * n );
-				target.pace = 1 - 0.8 * n;
-				// (the run drawn in to the night's place with it)
-				for ( let j = 0; j < LINE; j ++ ) {
-
-					target.lx[ j ] += ( sx - target.lx[ j ] ) * n; target.lz[ j ] += ( sz - target.lz[ j ] ) * n;
-
-				}
-				target.half *= 1 - n;
-
-			}
-			// (only the threats that can reach the school)
-			this.near.length = 0;
-			const far = ( target.radius * target.spread + target.half ) * 3 + SCATTER;
-			S.closest = Infinity;
-			for ( const h of this.threats ) {
-
-				const d = Math.hypot( h.x - target.x, h.z - target.z );
-				S.closest = Math.min( S.closest, d );
-				if ( d < far + h.reach * T.wary ) this.near.push( h );
-
-			}
-			g.school!.step( target, this.near, S.water );
+			const p = g.path.at( s + ( 2 * j / ( LINE - 1 ) - 1 ) * target.half, this.station );
+			target.lx[ j ] = p.x; target.lz[ j ] = p.z;
 
 		}
+		const n = this.night;
+		if ( n > 0 && ( K.night === 'shelter' || K.night === 'rest' ) ) {
+
+			// by night: into the reef (its refuge), or down to the floor at the route's start, drawn
+			// in and slowed, by the night's share (as `where` takes a routed kind there)
+			let sx: number, sy: number, sz: number;
+			if ( K.night === 'shelter' && target.refuge ) {
+
+				sx = target.rx; sy = target.ry; sz = target.rz;
+
+			} else {
+
+				const st = g.path.at( g.s0, this.station );
+				sx = st.x; sz = st.z; sy = H.floor( sx, sz ) + K.clear * 0.5;
+				const hx = target.hx + ( st.hx - target.hx ) * n, hz = target.hz + ( st.hz - target.hz ) * n, hl = Math.hypot( hx, hz ) || 1;
+				target.hx = hx / hl; target.hz = hz / hl;
+
+			}
+			target.x += ( sx - target.x ) * n; target.y += ( sy - target.y ) * n; target.z += ( sz - target.z ) * n;
+			target.radius = g.radius * ( 1 - 0.7 * n );
+			target.pace = 1 - 0.8 * n;
+			// (the run drawn in to the night's place with it)
+			for ( let j = 0; j < LINE; j ++ ) {
+
+				target.lx[ j ] += ( sx - target.lx[ j ] ) * n; target.lz[ j ] += ( sz - target.lz[ j ] ) * n;
+
+			}
+			target.half *= 1 - n;
+
+		}
+		// (only the threats that can reach the school)
+		this.near.length = 0;
+		const far = ( target.radius * target.spread + target.half ) * 3 + SCATTER;
+		S.closest = Infinity;
+		for ( const h of this.threats ) {
+
+			const d = Math.hypot( h.x - target.x, h.z - target.z );
+			S.closest = Math.min( S.closest, d );
+			if ( d < far + h.reach * T.wary ) this.near.push( h );
+
+		}
+		g.school!.step( target, this.near, S.water );
 
 	}
 
@@ -856,7 +873,7 @@ export class SeaLifeMotion {
 
 				if ( g.school ) {
 
-					g.school.sample( i, this.between, s );
+					g.school.sample( i, this.schoolOf.get( g )!.between, s );
 					list.push( s.x, s.z );
 
 				} else {
@@ -1089,7 +1106,7 @@ export class SeaLife extends SeaLifeMotion {
 	// speed); the previous place a frame's step back along its velocity
 	private writeSchooling( g: Group, i: number, dt: number ): Pose {
 
-		const K = g.kind, m = g.members[ i ], P = this.pose, s = g.school!.sample( i, this.between, this.sample );
+		const K = g.kind, m = g.members[ i ], P = this.pose, s = g.school!.sample( i, this.schoolOf.get( g )!.between, this.sample );
 		const vh = Math.sqrt( s.vx * s.vx + s.vz * s.vz ) + 1e-9, speed = Math.sqrt( vh * vh + s.vy * s.vy );
 		const yaw = Math.atan2( s.vx, s.vz );
 		const pitch = clamp( Math.atan2( s.vy, vh ), - K.pitch, K.pitch );
