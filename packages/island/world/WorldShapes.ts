@@ -421,6 +421,16 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 // ceiling.
 const SOLID_BAND = 3.6;
 
+/** The distances from the coast (m) within which the cliff's rock stands over the ground as the
+ * lattice draws it (GroundMesh.ts `wallOverGround`), so the island meshes its rock only there
+ * (Chunks.ts). At sea, the band beyond which the wall is empty (SOLID_BAND). Inland, the band the
+ * ground is lowered under the wall (WALL_BAND) and ROCK_INLAND beyond it: there the wall's top is
+ * the ground's own, and the lattice, interpolated across the lowered band's last cells and over a
+ * convex ground, draws the ground up to a few centimetres under it; on three lands of every size the
+ * rock that stands over the drawn ground reached 2.3 m past the band, by millimetres. */
+const ROCK_INLAND = 3;
+export const ROCK_BAND = [ - WALL_BAND[ 1 ] - ROCK_INLAND, SOLID_BAND ] as const;
+
 /** The island solid's side at ( x, z ) for any height between ISLAND_BOTTOM and the land's top
  * (the height map), from the footprint alone: -1 inside, 1 outside, 0 within SOLID_BAND of the
  * coast or out at sea where the ground lies over the shallows' ceiling (the island's SDF must be

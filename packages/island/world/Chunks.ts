@@ -28,7 +28,9 @@
 //   tile is the ground's heightfield, the land's included, cut along the land's edge: its
 //   triangles that take the land's material are the island mesh's (GroundMesh.ts), the rest the
 //   sea floor's. The island mesh adds the cliff's rock, meshed from the wall and the ground as
-//   drawn and kept where it stands over that ground.
+//   drawn and kept where it stands over that ground: meshed only in the band of the coast where it
+//   can (WorldShapes.ts ROCK_BAND), and only the kept part baked (SurfaceNets.ts `keep`), the
+//   mesh is the same, bit for bit, as one over the whole chunk.
 // - Samplers that need only the island's side (the shore's sea-level section, the rim lattice)
 //   take it from the footprint away from the coast (WorldShapes `solidSide`, exact there) and
 //   sample the SDF only near it: the bits are the same, at a fraction of the cost.
@@ -88,7 +90,7 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
 import {
 	cliffSharpCells, islandColumnRange, landBounds, landHeight, landHeights, makeIslandSDF, solidSide, grassAt, walkableAt,
-	ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_REACH, LAND_REACH, type Footprint, type WorldGrids,
+	ISLAND_BOTTOM, ISLAND_PEAK, ISLAND_REACH, LAND_REACH, ROCK_BAND, type Footprint, type WorldGrids,
 } from './WorldShapes.ts';
 import type { Bounds, CasterColumns } from '../../render/data.ts';
 import { surfaceNets } from './SurfaceNets.ts';
@@ -116,6 +118,10 @@ export const LAND_CELL = 0.08;
 // the island mesh's lattice (SurfaceNets.ts chunk mode): world-anchored, exact in binary
 const VOXEL = 0.125, CELLS = S / VOXEL;
 const Y0 = ISLAND_BOTTOM + 0.5, Y1 = ISLAND_PEAK + 0.6;
+// The coast distances (m) the island's rock is meshed within (`islandSurface`): where it stands
+// (WorldShapes.ts ROCK_BAND) and ROCK_MARGIN round it, past the cells, the normals' and the
+// curvature's reach (a few voxels).
+const ROCK_MARGIN = 1, ROCK_MESHED = [ ROCK_BAND[ 0 ] - ROCK_MARGIN, ROCK_BAND[ 1 ] + ROCK_MARGIN ] as const;
 // the stones whose centres lie this far round the chunk shade what it owns: an own stone's bounds
 // reach 4.8 m from its centre, the contact probes 1.8 m beyond, and another stone's bounds 4.8 m
 const CONTACT_STONES = 12;
@@ -348,13 +354,22 @@ function islandSurface( ctx: Setup, ci: number, cj: number, span: number, column
 	const { fp, sdf, aoSdf, contacts } = ctx;
 	// The solid the rock is meshed from: the wall's rock and the ground as drawn (the lattice's
 	// triangles, `floorAt`), so the rock meets the drawn ground where it enters it, with no gap where
-	// the height function steps more steeply than the lattice draws (a set-back wall's foot).
+	// the height function steps more steeply than the lattice draws (a set-back wall's foot). Only
+	// within ROCK_MESHED of the coast, where the rock stands, and empty beyond: the cut face that
+	// leaves at the band's edge lies in the ground, ROCK_MARGIN from any of the rock's triangles.
 	const drawn = ctx.renderedFloor;
-	let cx = NaN, cz = NaN, h = 0;
+	let cx = NaN, cz = NaN, h = 0, band = false;
 	const solid: SDF = Object.assign( ( x: number, y: number, z: number ) => {
 
-		if ( x !== cx || z !== cz ) { cx = x; cz = z; h = drawn( x, z ); }
-		return Math.min( Math.max( y - h, ISLAND_BOTTOM - y ), sdf.rock!( x, y, z ) );
+		if ( x !== cx || z !== cz ) {
+
+			cx = x; cz = z;
+			const d = fp.dist( x, z );
+			band = d > ROCK_MESHED[ 0 ] && d < ROCK_MESHED[ 1 ];
+			if ( band ) h = drawn( x, z );
+
+		}
+		return band ? Math.min( Math.max( y - h, ISLAND_BOTTOM - y ), sdf.rock!( x, y, z ) ) : 1;
 
 	}, sdf );
 	const owners: number[] = [];
