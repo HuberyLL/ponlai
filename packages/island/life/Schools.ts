@@ -210,8 +210,8 @@ export class School {
 
 	}
 
-	/** Fish i between the last two steps, at `f` (0 the one before the last .. 1 the last), into
-	 * `out`. */
+	/** Fish i between the last two steps, at `f` (0 the one before the last .. 1 the last; under 0, the
+	 * same line carried back), into `out`. */
 	sample( i: number, f: number, out: FishState ): FishState {
 
 		const o = i * STRIDE, a = this.prev, b = this.cur, g = 1 - f;

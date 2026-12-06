@@ -95,13 +95,14 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   the shore.
 - Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
   grey with dark fins, patrolling the shore fast and far.
-- Along the seagrass meadows' edges and over the sand beside them, one or two green turtles
-  (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a few strokes and stopping head down to
-  crop the grass, rising to breathe every two to four minutes: the young ao of the cast.
-- Over the sand of the moat and the passes, a few ocellated eagle rays
+- At home along the seagrass meadows' edges, low over the sand beside them and just over the
+  meadows' shoots, one or two green turtles (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a
+  few strokes and stopping head down to crop the grass, rising to breathe every two to four
+  minutes: the young ao of the cast.
+- At home over the sand of the moat and the passes, a few ocellated eagle rays
   (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
-  the sand.
+  the floor.
 - Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
   melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
   shape with its pectorals spread like wings;
@@ -129,6 +130,21 @@ along the shore, the chromis a cloud milling over its stone, the fusiliers a str
 its route through the pass. A shark or a trevally that passes splits a school: the fish nearest it
 dart away and to the side of its track, the fright runs on through the school, and the school
 closes again behind it; the chromis dive into the reef instead and come out some seconds later.
+
+The large swimmers (the trevally, the eagle rays, the sharks, the turtles and the parrotfish) each
+swim as a body does: a turn builds up and eases off, none turns tighter than its body allows, each
+slows before a tight bend and speeds up after it, and its tail beats faster as it swims faster. It
+banks and bends with the turn it makes. A group keeps together without schooling: one leads along
+the route and the others hold their places behind it and to its side, string out one behind the
+other where the water narrows, and spread again past it. A turtle's breath, its stops to graze and
+its rest by night, and an eagle ray's glides, are the speed and the depth it wants.
+
+Every route keeps its swimmers clear of the water's edge and bends no tighter than twice a body's
+length (an eagle ray's span); a school's route keeps its whole width clear and bends no tighter
+than half that width, so a school turns as a school instead of folding over itself. Where the water
+near a home is narrow (a meadow's edge, a reef pass), the route loops round the widest water close
+by, or circles there. The whale shark's wide loop and the jellies' drift already turn gently, and
+move as they did.
 
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
 parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the

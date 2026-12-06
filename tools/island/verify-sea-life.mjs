@@ -7,8 +7,9 @@
 // the sea floor's generator (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full`
 // runs it.
 //
-// With `--schools` it also answers "does every fish school's simulation run the same each way,
-// stay in its water and hold together" (packages/island/life/Schools.ts).
+// With `--schools` it also answers "does every stepped run (each fish school, packages/island/life/
+// Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
+// does every school hold together; does every course keep its bends and its clearance".
 //
 // Usage:
 //   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--threads n] [--json] [--force]
@@ -22,8 +23,9 @@
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
-// The schools (`--schools`): the sea's life laid out on each world's habitat without anything
-// drawn (SeaLife.ts `SeaLifeMotion`), its schools run from scene time FROM for `--span` seconds:
+// The stepped runs (`--schools`): the sea's life laid out on each world's habitat without anything
+// drawn (SeaLife.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
+// for `--span` seconds, their states compared together:
 //   - twice at 60 frames a second, which must end bit for bit the same (no wall clock, no order
 //     taken from anything unordered)
 //   - once at uneven frames (ODD_FRAMES), which must end the same as at 60 (the steps lie on the
@@ -36,9 +38,18 @@
 // LEASH times the target's reach (its radius, drawn out by the kind's stretch) plus LEASH_ADD
 // metres fails; a school fails when its largest group of fish linked by gaps under LINK times their
 // attraction zone holds less than CLUSTER of them in more than APART of the samples, or less than
-// END at the end. The table gives each world's state hash, the three comparisons and the
-// simulation's cost a scene second (the sampling left in), and for each kind by day and by dusk its
-// schools' least and last share together and the nearest a threat's centre came to a target.
+// END at the end. In the same samples a large swimmer under its kind's floor gap's half or over its
+// ceiling, over land, or with its centre out of its kind's water (but for a kind that shelters in
+// its reef by night, once the night has begun) fails. Each course (a large swimmers' group's
+// route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends tighter than the least
+// radius it was made to (less ROUTE_TOLERANCE, the samples read as chords) or where its water ends
+// nearer one of its samples than its clearance less
+// ROOM_CELL (looked for in ROUTE_RAYS directions: a check apart from the lattice the route was made
+// on; the water's end counts where it is out of the water a cell farther out too, since the lattice
+// does not see a speck of the floor narrower than its cell). The table gives each world's state hash, the three comparisons and the simulation's cost a
+// scene second (the sampling left in), for each kind of school by day and by dusk its schools'
+// least and last share together and the nearest a threat's centre came to a target, and each kind
+// of large swimmers' groups.
 //
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
@@ -66,8 +77,8 @@
 // `--schools` adds some ten seconds a world at the default span; a recorded pass only hashes the
 // sources.
 //
-// Exit codes: 0 every kind got its groups on every world (and with `--schools`, every school
-// passed); 1 a kind is short or a school failed; 2 bad usage.
+// Exit codes: 0 every kind got its groups on every world (and with `--schools`, every stepped run
+// and route passed); 1 a kind is short, or a run or a route failed; 2 bad usage.
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the worlds are built here, CPU-heavy
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -123,8 +134,40 @@ const ODD_FRAMES = [ 1 / 37, 1 / 91, 1 / 23, 1 / 60 ];
 // samples or at the end
 const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.9;
 
-// Every school's last step as bytes, for a bitwise comparison.
-const stateBytes = ( m ) => Buffer.concat( m.schoolStates().map( ( s ) => Buffer.from( s.state.buffer, s.state.byteOffset, s.state.byteLength ) ) );
+// a large swimmer's route bends no tighter than its kind's least radius, less ROUTE_TOLERANCE of it
+// (the route's samples read as chords); the water reached across from each of its samples, in
+// ROUTE_RAYS directions, out to its clearance less ROOM_CELL (the lattice the route was made on), and
+// a cell beyond
+const ROUTE_TOLERANCE = 0.02, ROUTE_RAYS = 16, ROOM_CELL = 0.5;
+
+// Every stepped run's last step as bytes (the schools', then the large swimmers'), for a bitwise
+// comparison.
+const stateBytes = ( m ) => Buffer.concat( [ ...m.schoolStates(), ...m.packStates() ].map( ( s ) => Buffer.from( s.state.buffer, s.state.byteOffset, s.state.byteLength ) ) );
+
+// A large swimmer's route's faults, as lines: a bend tighter than the least, a sample nearer its
+// water's edge than its clearance.
+function routeFailures( p ) {
+
+	const out = [], r = p.path.leastRadius();
+	if ( r < p.least * ( 1 - ROUTE_TOLERANCE ) ) out.push( `a bend ${ r.toFixed( 2 ) } m round, under the least ${ p.least.toFixed( 2 ) } m` );
+	const q = { x: 0, z: 0, y: 0, hx: 0, hz: 0, curve: 0 }, reach = p.need - ROOM_CELL;
+	let close = 0;
+	for ( let s = 0; s < p.path.length; s += 0.5 ) {
+
+		p.path.at( s, q );
+		for ( let k = 0; k < ROUTE_RAYS; k ++ ) {
+
+			// (out of the water there and a cell farther out: an edge, not a speck between the nodes)
+			const c = Math.cos( k / ROUTE_RAYS * 2 * Math.PI ), s = Math.sin( k / ROUTE_RAYS * 2 * Math.PI );
+			if ( ! p.water( q.x + reach * c, q.z + reach * s ) && ! p.water( q.x + ( reach + ROOM_CELL ) * c, q.z + ( reach + ROOM_CELL ) * s ) ) { close ++; break; }
+
+		}
+
+	}
+	if ( close ) out.push( `${ close } route samples nearer the water's edge than ${ reach.toFixed( 2 ) } m` );
+	return out;
+
+}
 
 // The share of a school's fish in its largest group of fish linked by gaps under `link` metres
 // (`stride` numbers a fish in `state`, its place first).
@@ -161,14 +204,32 @@ function schoolRuns( H, Motion, span ) {
 
 			t = Math.min( to, t + frames( k ++ ) );
 			m.advance( t, night( t ) );
-			if ( sample && t >= next ) { sample( m ); next += 1; }
+			if ( sample && t >= next ) { sample( m, night( t ) ); next += 1; }
 
 		}
 		return m;
 
 	};
 	const records = ( when ) => new Motion( H ).schoolStates().map( ( s ) => ( { name: s.name, when, fish: s.scales.length, inFloor: 0, above: 0, onLand: 0, strayed: 0, apart: 0, samples: 0, least: 1, end: 1, closest: Infinity } ) );
-	const sampler = ( into ) => ( m ) => m.schoolStates().forEach( ( s, k ) => {
+	const packRecords = ( when ) => new Motion( H ).packStates().map( ( p ) => ( { name: p.name, when, members: p.scales.length, inFloor: 0, above: 0, onLand: 0, outside: 0, samples: 0 } ) );
+	// each large swimmer over its floor's gap's half and under its ceiling, off land, in its water
+	// (but for one sheltering in its reef by night)
+	const packSampler = ( into ) => ( m, night ) => m.packStates().forEach( ( p, k ) => {
+
+		const r = into[ k ], st = p.state, w = p.stride;
+		r.samples ++;
+		for ( let i = 0; i < p.scales.length; i ++ ) {
+
+			const x = st[ i * w ], y = st[ i * w + 1 ], z = st[ i * w + 2 ];
+			if ( y < H.floor( x, z ) + 0.5 * p.clear - 1e-6 ) r.inFloor ++;
+			if ( y > p.ceiling + 1e-6 ) r.above ++;
+			if ( H.coast( x, z ) <= 0 ) r.onLand ++;
+			if ( ! p.water( x, z ) && ! ( p.shelters && night > 0 ) ) r.outside ++;
+
+		}
+
+	} );
+	const sampler = ( into, packs ) => ( m, night ) => { packSampler( packs )( m, night ); m.schoolStates().forEach( ( s, k ) => {
 
 		const r = into[ k ], st = s.state, w = s.stride, n = s.scales.length, T = s.target;
 		const mean = s.scales.reduce( ( a, b ) => a + b, 0 ) / n;
@@ -195,13 +256,13 @@ function schoolRuns( H, Motion, span ) {
 		r.end = share;
 		r.closest = Math.min( r.closest, s.closest );
 
-	} );
-	const day = records( 'day' ), dusk = records( 'dusk' );
+	} ); };
+	const day = records( 'day' ), dusk = records( 'dusk' ), packDay = packRecords( 'day' ), packDusk = packRecords( 'dusk' );
 	const t0 = performance.now();
-	const a = run( () => 1 / 60, sampler( day ) );
+	const a = run( () => 1 / 60, sampler( day, packDay ) );
 	const ms = performance.now() - t0;
 	// the dusk: the night's share rising over the first half of the span, the second half night
-	run( () => 1 / 60, sampler( dusk ), ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
+	run( () => 1 / 60, sampler( dusk, packDusk ), ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
 	const again = run( () => 1 / 60 );
 	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
 	// a scene jump to `to` from a page that ran until a second before it (within the steps a frame
@@ -216,6 +277,8 @@ function schoolRuns( H, Motion, span ) {
 	const bytes = stateBytes( a );
 	return {
 		schools: [ ...day, ...dusk ],
+		packs: [ ...packDay, ...packDusk ],
+		routes: [ ...a.packStates(), ...a.schoolStates().filter( ( s ) => s.course ).map( ( s ) => ( { name: s.name, ...s.course } ) ) ].map( ( p ) => ( { name: p.name, faults: routeFailures( p ) } ) ),
 		repeat: bytes.equals( stateBytes( again ) ),
 		frameRate: bytes.equals( stateBytes( odd ) ),
 		jump: stateBytes( jumped ).equals( stateBytes( fresh ) ),
@@ -236,6 +299,18 @@ function schoolFailures( s ) {
 	if ( s.strayed ) out.push( `${ s.strayed } fish-samples strayed from the target` );
 	if ( s.apart > APART * s.samples ) out.push( `apart in ${ s.apart } of ${ s.samples } samples` );
 	if ( s.end < END ) out.push( `apart at the end (${ ( s.end * 100 ).toFixed( 0 ) } % together)` );
+	return out;
+
+}
+
+// A large swimmers' group's failures, as lines.
+function packFailures( p ) {
+
+	const out = [];
+	if ( p.inFloor ) out.push( `${ p.inFloor } member-samples under the floor's gap` );
+	if ( p.above ) out.push( `${ p.above } member-samples above the kind's ceiling` );
+	if ( p.onLand ) out.push( `${ p.onLand } member-samples over land` );
+	if ( p.outside ) out.push( `${ p.outside } member-samples out of the kind's water` );
 	return out;
 
 }
@@ -356,6 +431,8 @@ async function main() {
 		if ( ! m.frameRate ) faults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
 		if ( ! m.jump ) faults.push( `${ at }: a scene jump differs from a fresh load at its time` );
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 2 ) } by ${ s.when }: ${ f }` ); } );
+		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
+		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
 
 	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
@@ -388,11 +465,14 @@ async function main() {
 
 				}
 				for ( const [ key, k ] of kinds ) console.log( `  ${ key }: ${ k.schools } schools of ${ k.fish }; together ${ ( k.least * 100 ).toFixed( 0 ) } %, at the end ${ ( k.end * 100 ).toFixed( 0 ) } %; apart ${ k.apart }/${ k.samples }; nearest threat ${ k.closest.toFixed( 1 ) } m` );
+				const packs = new Map();
+				for ( const p of m.packs.filter( ( p ) => p.when === 'day' ) ) packs.set( p.name, ( packs.get( p.name ) ?? 0 ) + 1 );
+				for ( const [ name, n ] of packs ) console.log( `  ${ name }: ${ n } groups stepped, their routes checked` );
 
 			}
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
-			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts, its kinds\' tunings and targets in SeaLife.ts' );
-			else console.log( 'ok   every school ran the same each way, stayed in its water and held together' );
+			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaLife.ts' );
+			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
 
 		}
 		const s = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;
