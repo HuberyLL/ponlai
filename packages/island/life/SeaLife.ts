@@ -3,10 +3,11 @@ import { type Shared, type WaveMaps, type LocalLightKind, type LocalSource, TEMP
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, Room, type Fits, type PathPoint } from './SwimPath.ts';
-import { Pack } from './Pack.ts';
+import { Pack, type PackRhythm } from './Pack.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
 import { rayGeometry, turtleGeometry, jellyGeometry } from './CreatureGeometry.ts';
+import { FLOOR_HEIGHT } from './FloorGeometry.ts';
 import { makeSwimmerMaterial, swimmerCasterPosition, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
 import { School, RATE, STRIDE, LINE, STEP as SIM_STEP, type SchoolTuning, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
 import * as SP from './SeaSpecies.ts';
@@ -23,8 +24,9 @@ import * as SP from './SeaSpecies.ts';
 //   - grey mullet in loose shoals over the bare sand of the moat behind the reef
 //   - hardyhead silversides in dense schools of some two hundred just under the surface over the same
 //     sand, their flanks flashing as the school turns
-//   - one or two green turtles along the seagrass meadows' edges and over the sand beside them,
-//     swimming on a little and stopping to crop the grass, rising to breathe every few minutes
+//   - one or two green turtles at home along the seagrass meadows' edges, low over the sand beside
+//     them and just over the meadows' shoots, swimming on a little and stopping to crop the grass,
+//     rising to breathe every few minutes
 //   - ocellated eagle rays, alone or two together, flapping and gliding low over the floor round
 //     the sand of the moat and the passes they keep to
 //   - blacktip reef sharks, each patrolling alone over the reef's tops and the sand between
@@ -46,14 +48,13 @@ import * as SP from './SeaSpecies.ts';
 // habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart; its
 // numbers scale with the coast's length, the meadows' area or the reefs' count. The habitats are
 // the reef platform's zones, and the homes keep to the part of them the island's view shows, out
-// of the shore's shade where their ground allows (`kinds`, LIT and SEEN). A group swims a
-// closed route through its habitat round its home (SwimPath.ts `around`); the kinds of the sand at
-// the shore's foot, a long loop along the shore (`along`); the whale shark, a ring round the island
-// past its outline (`ring`). A kind of large swimmers (a kind with `pack`) has its route made from
-// its body and its water alone (`packRoute`, below). All of it is a function of the land and fixed
-// seeds;
-// each kind's seeds are salted by a hash of its name, so adding or removing a kind leaves the
-// others' places.
+// of the shore's shade where their ground allows (`kinds`, LIT and SEEN). A group swims a closed
+// route round its home: a course (a kind with `course`: the schools and the large swimmers), made
+// from the kind's body, a school's width and its water alone (`courseRoute`, below), along the
+// shore from the home or round it; the jellies' drift, a loop through its habitat round its home
+// (SwimPath.ts `around`); the whale shark, a ring round the island past its outline (`ring`). All
+// of it is a function of the land and fixed seeds; each kind's seeds are salted by a hash of its
+// name, so adding or removing a kind leaves the others' places.
 //
 // How they move. The schooling kinds (the mullet, the silversides, the chromis, the fusiliers: a
 // kind with `school`) are stepped simulations (Schools.ts): each fish steers itself by its nearest
@@ -62,43 +63,45 @@ import * as SP from './SeaSpecies.ts';
 // the kinds differ by their tunings' values alone. A group's target is a function of the scene
 // clock: its place on its route, the group's speed times the time (times the kind's `roam`), and by
 // night its night's place (below); this class gives it each step (`step`), so another source of
-// targets swaps in there. The kinds of large swimmers (the trevally, the eagle rays: a kind with
-// `pack`) are stepped simulations too (Pack.ts): each group a leader following its route and the
-// others following the leader in their places of its formation, each turning, speeding and slowing
-// within its body's limits; a school reads a stepped threat's place from its last step, carried on
-// to the school's own step's time.
+// targets swaps in there. The kinds of large swimmers (the trevally, the eagle rays, the sharks,
+// the turtles, the parrotfish: a kind with a course and no school) are stepped simulations too
+// (Pack.ts): each group a leader following its route and the others following the leader in their
+// places of its formation, each turning, speeding and slowing within its body's limits, with its
+// kind's rhythm as what it wants (`rhythm`: a breath's rise, a forager's stops, a rest on the floor
+// or a refuge in the reef by night); a school reads a stepped threat's place from its last step,
+// carried on to the school's own step's time.
 //
 // The stepped runs, the schools and then the large swimmers' groups, step on a grid of the scene
 // clock (RATE steps a second; run j of n takes step k at ( k + j / n ) / RATE s, so the steps
 // spread evenly over the frames; `advance`): a frame takes the steps it crosses, none when paused,
 // in the order of their times (so a school reads a threat's step from before its own), and draws
 // each animal between its run's last two (the motion vectors' previous place a frame's step back
-// along its velocity). A load, a scene jump (`reset`) and a clock moved on more than CATCHUP steps
+// on that same line). A load, a scene jump (`reset`) and a clock moved on more than CATCHUP steps
 // or set back start every run again WARMUP steps before the clock's step, each animal where the
 // formation's function below puts it at that step's time, and run the warm-up's steps; so a jump
 // draws what a fresh load at its time draws (ARCHITECTURE.md rule 4; tools/island/verify-sea-life.mjs
 // `--schools`). The runs step whether in view or not: where a group is depends on every step it
 // took. The night's share is read once a frame and held over the steps it takes.
 //
-// The other kinds move as a function of the scene clock, with nothing integrated. A group's place
-// on its route is its speed times the time (a forager's, the same distance in stops and goes);
-// each member keeps its place in the group's formation (along, across and above the route),
-// wandering about it in slow sines, and follows the route's bends, so a long group curves with it.
-// Breathing (the turtles') is a periodic rise to the surface; an eagle ray's glides, a periodic
-// easing of its flaps. The heading and the pitch follow the motion's direction a moment before (a
-// finite difference of the same function), the bank and the body's bend the route's curvature (the
-// bend is the arc's own: curvature times the length squared, over two). The stroke's phase is its
-// frequency times the time. A stepped animal's heading and pitch are its velocity's, its bank and
-// bend its own turn's (which builds up and eases off), its stroke's frequency follows its speed
-// (`writeStepped`).
+// The other kinds (the whale shark, the jellies) move as a function of the scene clock, with
+// nothing integrated: their routes turn gently and they drift, so a body's limits change nothing
+// there. A group's place on its route is its speed times the time; each member keeps its place in
+// the group's formation (along, across and above the route), wandering about it in slow sines, and
+// follows the route's bends, so a long group curves with it. The heading and the pitch follow the
+// motion's direction a moment before (a finite difference of the same function), the bank and the
+// body's bend the route's curvature (the bend is the arc's own: curvature times the length squared,
+// over two). The stroke's phase is its frequency times the time. The same function places a
+// stepped animal where a run starts. A stepped animal's heading and pitch are its velocity's (a
+// forager's head down while it grazes), its bank and bend its own turn's (which builds up and eases
+// off), its stroke's frequency follows its speed (`writeStepped`); an eagle ray's glides are a
+// periodic easing of its flaps.
 //
 // By night: the day's reef fish (the chromis, the parrotfish) take to the reef in the twilight,
 // the fusiliers go down to their pass's floor, and none of them is drawn until dawn; the turtles
-// settle on the floor, each at its place on its route; the silversides' schools spread out. A
-// routed kind eases from its route to its night's place by the night's share, a function of the
-// sun's elevation (DUSK); a school's target does the same, drawn in and slowed, and its fish swim
-// there. A member that holds still (resting, or a forager stopped) keeps its place's heading
-// (HOLD).
+// settle on the floor where they are; the silversides' schools spread out. A school's target eases
+// from its route to its night's place by the night's share, a function of the sun's elevation
+// (DUSK), drawn in and slowed, and its fish swim there; a large swimmer is drawn there by the same
+// share (`rhythm`). A large swimmer that holds still keeps its own heading.
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
 // sea is: the water shows them as it shows the floor (Water.ts, refraction). The kinds whose shadow
@@ -136,9 +139,9 @@ interface Home { x: number; z: number; reef?: { top: number; size: number } }
 // everywhere its members can be (`bound`); the home its route runs round, if any
 // a schooling kind's group also steers each member in a stepped simulation (Schools.ts), toward its
 // target (`target`) within the target's radius (`radius`, m)
-// a kind of large swimmers' group steps them instead (Pack.ts), its route made keeping `need`
-// metres of its water clear (`packRoute`)
-interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home; school?: School; radius: number; pack?: Pack; need?: number }
+// a kind of large swimmers' group steps them instead (Pack.ts); a course is made keeping `need`
+// metres of its water clear, its bends `least` metres round or wider (`courseRoute`)
+interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home; school?: School; radius: number; pack?: Pack; need?: number; least?: number }
 
 interface Kind {
 	name: string;
@@ -174,18 +177,20 @@ interface Kind {
 	// or with `foot` at their feet, `reef`, those that `fits` keeps, in a hash's order, kept `apart`)
 	home?: { cell: number; apart: number; fits: ( H: SeaHabitat ) => Fits } | { reef: true; apart: number; foot?: boolean; fits?: ( H: SeaHabitat ) => Fits };
 	route?: ( H: SeaHabitat, home: Home, rng: Rng ) => SwimPath | null;
-	// a kind of large swimmers stepped as individuals (Pack.ts): the water it can swim in, and the
-	// route's shapes it takes in that order (a patrol along the shore, a loop round its home: their
-	// sizes) and the route's height at a corner; its bends and its clearance follow from its body
-	// (`packRoute`)
-	pack?: {
+	// a course instead of a route (`courseRoute`): the water the kind can swim in, and the route's
+	// shapes it takes in that order (a patrol along the shore, a loop round its home: their sizes,
+	// the loop's by its home) and the route's height at a corner; its bends and its clearance follow
+	// from its body and a school's width. A kind with a course and no school is a kind of large
+	// swimmers, each stepped (Pack.ts)
+	course?: {
 		water: ( H: SeaHabitat ) => Fits;
 		patrol?: { reach: Range; least: number; step: number };
-		loop?: { points: number; radius: Range };
+		loop?: { points: number; radius: Range | ( ( home: Home ) => Range ) };
 		height: ( H: SeaHabitat ) => ( x: number, z: number, rng: Rng ) => number;
 	};
-	// the final height (m) at a point of the member's course, from the route's
-	height?: ( y: number, t: number, m: Member, x: number, z: number, H: SeaHabitat ) => number;
+	// a breather's rise: to `depth` lengths under the surface, over the last `window` seconds of
+	// each period, easing up and down over its `rise` share (`breathing`); none grazes on the way
+	breathe?: { window: number; rise: number; depth: number };
 	// the stroke's amplitude at a time (an eagle ray's glides)
 	ampAt?: ( t: number, m: Member ) => number;
 	// whether it casts a shadow on what lies under it (render/lighting/SwimmerShadows.ts)
@@ -268,7 +273,7 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number ): Gen
 		if ( out.length >= count ) break;
 		if ( taken.some( ( o ) => Math.hypot( o.x - c.x, o.z - c.z ) < K.home!.apart ) ) continue;
 		const rng = mulberry32( c.seed ^ 0x51ea );
-		const made = K.pack ? packRoute( H, K, c, rng ) : K.route!( H, c, rng );
+		const made = K.course ? courseRoute( H, K, c, rng ) : K.route!( H, c, rng );
 		yield;
 		if ( ! made ) continue;
 		taken.push( c );
@@ -352,7 +357,7 @@ function kinds(): Kind[] {
 			// its homes on the sand at the shore's foot, the bare ring between the land and the
 			// meadows; its route runs along the shore from there, over what the moat's floor holds
 			home: { cell: 6, apart: 14, fits: ( H ) => sand( H, 2.5, - 1.4, - 4.5, 0.3, 9 ) },
-			route: ( H, home, rng ) => SwimPath.along( home, rng, { reach: [ 8, 18 ], least: 6, step: 3, levels: [ 3.2, 5.6 ], margin: 0.8, height: ( x, z ) => Math.min( H.floor( x, z ) + 1.5, - 0.8 ) }, ( x, z ) => H.coast( x, z ), moat( H, 1.8, - 1.6, - 6, - 2 ) ),
+			course: { water: ( H ) => moat( H, 1.8, - 1.6, - 6, - 2 ), patrol: { reach: [ 8, 18 ], least: 6, step: 3 }, loop: { points: 5, radius: [ 4, 9 ] }, height: ( H ) => ( x, z ) => Math.min( H.floor( x, z ) + 1.5, - 0.8 ) },
 		},
 		{
 			// hardyhead silversides: dense schools of some two hundred just under the surface over the bare
@@ -377,7 +382,7 @@ function kinds(): Kind[] {
 				stretch: 1, vary: 0.1, roam: 1, hide: 0, wary: 1, calm: 1,
 			},
 			home: { cell: 6, apart: 20, fits: ( H ) => sand( H, 3, - 1.5, - 4.5, 0.3, 10 ) },
-			route: ( H, home, rng ) => SwimPath.along( home, rng, { reach: [ 6, 14 ], least: 6, step: 3, levels: [ 4, 7 ], margin: 1, height: ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) }, ( x, z ) => H.coast( x, z ), moat( H, 2.5, - 1.2, - 6, - 1.2 ) ),
+			course: { water: ( H ) => moat( H, 2.5, - 1.2, - 6, - 1.2 ), patrol: { reach: [ 6, 14 ], least: 6, step: 3 }, loop: { points: 5, radius: [ 4, 8 ] }, height: ( H ) => ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) },
 		},
 		{
 			name: 'green turtles', motion: 'turtle', night: 'rest', paint: turtleSkin( SP.TURTLE_SKIN ), geometry: () => turtleGeometry( 0 ),
@@ -396,11 +401,22 @@ function kinds(): Kind[] {
 			// grazing: a few strokes on (40 % of every 16 s), then a stop with its head down in the
 			// grass, cropping it
 			probe: { move: 0.4, pitch: 0.35, every: 16 },
-			// along a meadow's edge and over the sand beside it, where the shoots thin out: the
-			// standing grass is taller than the turtle and closes over it
+			// at home along a meadow's edge and over the sand beside it, where the shoots thin out: the
+			// standing grass is taller than the turtle and would close over it there
 			home: { cell: 4, apart: 12, fits: ( H ) => ( x, z ) => meadowEdge( H, 3 )( x, z ) && shallows( H, 5, - 1.2, - 5, SEEN - 4 )( x, z ) },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 3, 8 ], margin: 0.6, height: ( x, z ) => H.floor( x, z ) + 0.3 }, ( x, z ) => H.grass( x, z ) < 0.3 && H.hard( x, z ) < 0.3 && shallows( H, 3, - 1, - 6 )( x, z ) ),
-			height: ( y, t, m ) => y + ( - 0.12 * m.scale - y ) * breath( t, m.period, m.offset, 40, 0.38 ),
+			// a loop round its home, low over the sand and just over the meadow's shoots (the tape
+			// seagrass's height times its cover), where the water is deep enough for that, off hard ground
+			course: {
+				water: ( H ) => {
+
+					const open = shallows( H, 3, - 1, - 6 );
+					return ( x, z ) => open( x, z ) && H.hard( x, z ) < 0.3 && H.floor( x, z ) + 0.3 + FLOOR_HEIGHT.enhalus * H.grass( x, z ) <= - 0.4;
+
+				},
+				loop: { points: 5, radius: [ 5, 10 ] },
+				height: ( H ) => ( x, z ) => H.floor( x, z ) + 0.3 + FLOOR_HEIGHT.enhalus * H.grass( x, z ),
+			},
+			breathe: { window: 40, rise: 0.38, depth: 0.12 },
 		},
 		{
 			// the ocellated eagle ray: alone or two together, at home over the sand (the channels, the
@@ -423,7 +439,7 @@ function kinds(): Kind[] {
 			// a loop round its home a metre or so over the floor, whatever lies on it (the sand, the
 			// seagrass, a patch reef's top: the floor reads it), where the water holds its gap under
 			// the ceiling and off the stones that stand up into its glide
-			pack: { water: ( H ) => { const open = shallows( H, 4, - 1.8, - 9 ); return ( x, z ) => open( x, z ) && H.offStones( x, z, 0.3, H.floor( x, z ) + 0.9 ); }, loop: { points: 6, radius: [ 7, 15 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 1.0 + q() * 0.6, - 0.9 ) },
+			course: { water: ( H ) => { const open = shallows( H, 4, - 1.8, - 9 ); return ( x, z ) => open( x, z ) && H.offStones( x, z, 0.3, H.floor( x, z ) + 0.9 ); }, loop: { points: 6, radius: [ 7, 15 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 1.0 + q() * 0.6, - 0.9 ) },
 			ampAt: ( t, m ) => 0.3 + 0.7 * ( 1 - breath( t, m.period, m.offset, m.period * 0.45, 0.3 ) ),
 		},
 		{
@@ -440,8 +456,8 @@ function kinds(): Kind[] {
 			formation: () => ( { a: 0, b: 0, c: 0 } ),
 			wander: [ 0, 0.8, 0.12 ], wanderPeriod: [ 10, 16 ],
 			home: { cell: 8, apart: 22, fits: ( H ) => shallows( H, LIT, - 0.6, - 3.5, SEEN - 4 ) },
-			// mid-water where it is deep enough, at the surface in the shallowest (`shallows`)
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 7, radius: [ 10, 22 ], margin: 1.2, height: ( x, z ) => Math.min( Math.max( H.floor( x, z ) * 0.35, H.floor( x, z ) + 0.5 ), - 0.22 ) }, shallows( H, 3, - 0.7, - 5, SEEN + 20 ) ),
+			// a loop round its home, mid-water where it is deep enough, at the surface in the shallowest
+			course: { water: ( H ) => shallows( H, 3, - 0.7, - 5, SEEN + 20 ), loop: { points: 7, radius: [ 10, 22 ] }, height: ( H ) => ( x, z ) => Math.min( Math.max( H.floor( x, z ) * 0.35, H.floor( x, z ) + 0.5 ), - 0.22 ) },
 		},
 		{
 			// giant trevally: two to four together, patrolling the shallows' sand fast and wide, one
@@ -456,7 +472,7 @@ function kinds(): Kind[] {
 			home: { cell: 8, apart: 40, fits: ( H ) => sand( H, 3, - 1.8, - 5, 0.3, 10 ) },
 			// a patrol along the shore over the moat, out along one line and back along another, else
 			// a loop round its home
-			pack: { water: ( H ) => moat( H, 2.2, - 1.5, - 7, - 2 ), patrol: { reach: [ 16, 34 ], least: 14, step: 4 }, loop: { points: 6, radius: [ 8, 16 ] }, height: ( H ) => ( x, z ) => Math.min( H.floor( x, z ) * 0.45, - 0.6 ) },
+			course: { water: ( H ) => moat( H, 2.2, - 1.5, - 7, - 2 ), patrol: { reach: [ 16, 34 ], least: 14, step: 4 }, loop: { points: 6, radius: [ 8, 16 ] }, height: ( H ) => ( x, z ) => Math.min( H.floor( x, z ) * 0.45, - 0.6 ) },
 		},
 		{
 			// 10 to 12 m, a grown one, its tail sweeping slowly; its dorsal fin's tip a little under the
@@ -511,12 +527,8 @@ function kinds(): Kind[] {
 				stretch: 1, vary: 0.1, roam: 0.3, hide: 1, wary: 1.8, calm: 5,
 			},
 			home: { reef: true, apart: 4, fits: ( H ) => shallows( H, LIT, 0, - 8, SEEN ) },
-			route: ( H, home, rng ) => {
-
-				const r = home.reef!, top = r.top;
-				return SwimPath.around( home, rng, { points: 5, radius: [ r.size * 0.4, r.size * 0.4 + 1.2 ], margin: 0.5, height: ( _x, _z, q ) => Math.min( top + 0.5 + q() * 0.6, - 0.7 ) }, ( x, z ) => H.floor( x, z ) < - 1.2 );
-
-			},
+			// a slow loop over its stone
+			course: { water: ( H ) => ( x, z ) => H.floor( x, z ) < - 1.2, loop: { points: 5, radius: ( home ) => [ home.reef!.size * 0.4, home.reef!.size * 0.4 + 1.2 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 0.5 + q() * 0.6, - 0.7 ) },
 		},
 		{
 			name: 'parrotfish', motion: 'fish', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
@@ -526,12 +538,8 @@ function kinds(): Kind[] {
 			formation: ( rng ) => inEllipsoid( rng, 2.0, 1.3, 0.3 ),
 			wander: [ 0.5, 0.4, 0.15 ], wanderPeriod: [ 5, 9 ],
 			home: { reef: true, apart: 8, fits: ( H ) => shallows( H, LIT, 0, - 8, SEEN ) },
-			route: ( H, home, rng ) => {
-
-				const r = home.reef!;
-				return SwimPath.around( home, rng, { points: 6, radius: [ r.size + 0.5, r.size + 4 ], margin: 0.5, height: ( x, z, q ) => H.floor( x, z ) + 0.6 + q() * 0.5 }, ( x, z ) => H.offStones( x, z, 0.4 ) && H.floor( x, z ) < - 1.4 );
-
-			},
+			// a loop round its stone, off it, low over the floor
+			course: { water: ( H ) => ( x, z ) => H.offStones( x, z, 0.4 ) && H.floor( x, z ) < - 1.4, loop: { points: 6, radius: ( home ) => [ home.reef!.size + 1.5, home.reef!.size + 5 ] }, height: ( H ) => ( x, z, q ) => H.floor( x, z ) + 0.6 + q() * 0.5 },
 		},
 		{
 			// schools of some sixty picking plankton in mid-water where the current runs: in
@@ -558,25 +566,30 @@ function kinds(): Kind[] {
 				stretch: 4, vary: 0.3, roam: 1, hide: 0, wary: 1, calm: 1.5,
 			},
 			home: { cell: 6, apart: 14, fits: ( H ) => ( x, z ) => H.reefPass( x, z ) >= 0.5 && shallows( H, LIT, - 3, - 9, SEEN + 8 )( x, z ) },
-			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 6, radius: [ 2.5, 7 ], margin: 1, height: ( x, z, q ) => Math.min( H.floor( x, z ) * 0.5 + q() * 0.6, - 1.2 ) }, ( x, z ) => H.reefPass( x, z ) >= 0.2 && H.floor( x, z ) < - 2.4 ),
+			course: { water: ( H ) => ( x, z ) => H.reefPass( x, z ) >= 0.2 && H.floor( x, z ) < - 2.4, loop: { points: 6, radius: [ 2.5, 7 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) * 0.5 + q() * 0.6, - 1.2 ) },
 		},
 	];
 
 }
 
-// ------------------------------------------------------------------ a large swimmer's route
+// ------------------------------------------------------------------ a course
 
-// A large swimmer's route (a kind with `pack`) follows from its body and its water alone: its bends
-// are at least ROUTE_TURN of its lengths (a ray's span: its scale) round, and its whole line keeps
-// its body's half width and ROUTE_MARGIN metres clear of its water's edge. The water is first shrunk
-// by that clearance (SwimPath.ts `Room`) and the route made only inside what is left, its bends
-// rounded to the least radius or wider by construction (`SwimPath.rounded`); a shape that does not
-// fit gives way to the next (`patrol`, then `loop`), and a home that fits none to the next home. Its
-// heights keep the kind's gap over the floor everywhere along it, eased over two lengths. The
-// members beside the route swim in lanes narrowed to what the water allows there (the room kept
-// with the group, Pack.ts `PackLanes`): in a narrow stretch they string out one behind the other.
+// A course (the route of a kind with `course`: a large swimmer's, or a school's target's) follows
+// from the kind's body and its water alone: its bends are at least ROUTE_TURN of its lengths (a
+// ray's span: its scale) round, and its whole line keeps its body's half width and ROUTE_MARGIN
+// metres clear of its water's edge. A school's course keeps the school's half width clear as well,
+// and bends no tighter than that half width, so the school turns round its course instead of
+// folding over it. The water is first shrunk by that clearance (SwimPath.ts `Room`) and the route
+// made only inside what is left, its bends rounded to the least radius or wider by construction
+// (`SwimPath.rounded`); a shape that does not fit gives way to the next (`patrol`, then `loop`,
+// which tries round the home, round the widest water near it, then a round there), and a home that
+// fits none to the next home. Its heights keep the kind's gap over the floor
+// everywhere along it, eased over two lengths. A large swimmer's group's members beside the route
+// swim in lanes narrowed to what the water allows there (the room kept with the group, Pack.ts
+// `PackLanes`): in a narrow stretch they string out one behind the other.
 const ROUTE_TURN = 2, ROUTE_MARGIN = 0.5;
-// the room's lattice (m)
+// the room's lattice (m): at most half the clearance, so what lies outside the water between its
+// nodes is narrower than the clearance's half
 const ROOM_CELL = 0.5;
 
 // a kind's body's half width at its largest (m): its model's widest reach across (its fins as it
@@ -599,20 +612,41 @@ function halfWidth( K: Kind ): number {
 
 }
 
-// the clearance (m) a kind's route keeps from its water's edge: its body's half width and the margin
-const packNeed = ( K: Kind ) => halfWidth( K ) + ROUTE_MARGIN;
+// a school's half width at its largest (m): its formation's widest reach across, over its largest
+// school's members
+const schoolHalves = new Map<string, number>();
+function schoolHalf( K: Kind ): number {
 
-// a large swimmer's route round a home: its shapes in turn, in its water shrunk by its clearance;
-// with the room it was made in
-function packRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: SwimPath; room: Room } | null {
+	let h = schoolHalves.get( K.name );
+	if ( h === undefined ) {
 
-	const P = K.pack!, L = K.scale[ 1 ], need = packNeed( K );
-	const bend = { least: ROUTE_TURN * L, low: ( x: number, z: number ) => H.floor( x, z ) + K.clear, high: K.ceiling, window: 2 * L };
-	const height = P.height( H );
-	const reach = Math.max( P.patrol ? P.patrol.reach[ 1 ] + 4 * bend.least : 0, P.loop ? P.loop.radius[ 1 ] + bend.least : 0 ) + need + 2;
-	const room = new Room( P.water( H ), home, reach, ROOM_CELL );
-	const path = ( P.patrol && SwimPath.patrol( home, rng, { ...P.patrol, height }, ( x, z ) => H.coast( x, z ), room, need, bend ) ) ||
-		( P.loop && SwimPath.loop( home, rng, { ...P.loop, height }, room, need, bend ) );
+		const rng = mulberry32( nameSalt( K.name ) ^ 0xacc0 ), n = K.members[ 1 ];
+		h = 0;
+		for ( let k = 0; k < n; k ++ ) h = Math.max( h, Math.abs( K.formation( rng, k, n ).b ) );
+		schoolHalves.set( K.name, h );
+
+	}
+	return h;
+
+}
+
+// the clearance (m) a kind's course keeps from its water's edge (its body's half width, a school's
+// too, and the margin) and the least radius of its bends (m)
+const courseNeed = ( K: Kind ) => halfWidth( K ) + ( K.school ? schoolHalf( K ) : 0 ) + ROUTE_MARGIN;
+const courseLeast = ( K: Kind ) => Math.max( ROUTE_TURN * K.scale[ 1 ], K.school ? schoolHalf( K ) : 0 );
+
+// a kind's course round a home: its shapes in turn, in its water shrunk by its clearance; with the
+// room it was made in
+function courseRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: SwimPath; room: Room } | null {
+
+	const C = K.course!, need = courseNeed( K ), least = courseLeast( K );
+	const bend = { least, low: ( x: number, z: number ) => H.floor( x, z ) + K.clear, high: K.ceiling, window: 2 * K.scale[ 1 ] };
+	const height = C.height( H );
+	const loop = C.loop && { ...C.loop, radius: typeof C.loop.radius === 'function' ? C.loop.radius( home ) : C.loop.radius, height };
+	const reach = Math.max( C.patrol ? C.patrol.reach[ 1 ] + 4 * least : 0, loop ? SwimPath.loopReach( loop.radius, least ) + least : 0 ) + need + 2;
+	const room = new Room( C.water( H ), home, reach, Math.min( ROOM_CELL, need / 2 ) );
+	const path = ( C.patrol && SwimPath.patrol( home, rng, { ...C.patrol, height }, ( x, z ) => H.coast( x, z ), room, need, bend ) ) ||
+		( loop && SwimPath.loop( home, rng, loop, room, need, bend ) );
 	return path ? { path, room } : null;
 
 }
@@ -670,8 +704,9 @@ function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[
 			// scatters it: SCATTER more)
 			const radius = 1.3 * Math.sqrt( members.reduce( ( r, m ) => r + m.a * m.a + m.b * m.b, 0 ) / n );
 			// (a large swimmer strays from its place by its following's lag: PACK_SLACK more)
-			const need = K.pack ? packNeed( K ) : undefined;
-			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 + ( K.school ? radius * reach * K.school.stretch + SCATTER : 0 ) + ( K.pack ? PACK_SLACK : 0 ) );
+			const stepped = !! K.course && ! K.school;
+			const need = K.course ? courseNeed( K ) : undefined, least = K.course ? courseLeast( K ) : undefined;
+			const bound = new THREE.Sphere( new THREE.Vector3( b.x, b.y, b.z ), b.r + Math.hypot( across, up ) * reach + 10 + ( K.school ? radius * reach * K.school.stretch + SCATTER : 0 ) + ( stepped ? PACK_SLACK : 0 ) );
 			const speed = between( rng, K.speed ), s0 = rng() * path.length;
 			// each fish cruises near the group's speed (hashes, not the group's stream, so the kinds'
 			// draws stay as they were); the school's seed is its kind's and its route's
@@ -679,9 +714,11 @@ function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[
 			// the formation)
 			const most = Math.max( 1e-6, ...members.map( ( m ) => Math.abs( m.a ) ) );
 			const school = K.school && new School( members.map( ( m, k ) => ( { scale: m.scale, freq: m.freq, cruise: speed * ( 1 + K.school!.vary * ( hash3i( k, 7, salt ) - 0.5 ) ), slot: m.a / most } ) ), K.school, ( salt * 131 + Math.round( path.length * 16 ) ) | 0 );
-			// a kind of large swimmers: each member stepped, all at the group's cruise, the first leading
-			const pack = K.pack && new Pack( members.map( ( m ) => ( { scale: m.scale, cruise: speed, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } );
-			groups.push( { kind: K, path, speed, s0, members, bound, home, school: school || undefined, radius, pack: pack || undefined, need } );
+			// a kind of large swimmers: each member stepped, all at the group's cruise (a forager's, the
+			// speed that covers its period's way in its share of it swimming on), the first leading
+			const cruise = speed / ( K.probe?.move ?? 1 );
+			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } ) : undefined;
+			groups.push( { kind: K, path, speed, s0, members, bound, home, school: school || undefined, radius, pack, need, least } );
 			yield;
 
 		}
@@ -707,6 +744,10 @@ function* rings( H: SeaHabitat, K: Kind, salt: number, count: number ): Generato
 
 }
 
+/** A group's course as the headless check reads it: its kind's water, the clearance (m) and least
+ * bend (m) it was made to, and its route. */
+export interface Course { water: Fits; need: number; least: number; path: SwimPath }
+
 /** What the layout gives each kind on a habitat: the groups it asks for, the groups it gets and
  * their members (tools/island/verify-sea-life.mjs). */
 export interface SeaLifeCensus { name: string; wanted: number; groups: number; members: number }
@@ -731,10 +772,6 @@ const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 // as the sun sets and are in it some 20 minutes later, at about -4 degrees, and leave it in the
 // same window at dawn (the changeover in the twilight, Hobson 1972; the window is ours)
 const DUSK = [ 1, - 4 ] as const;
-// the heading a member keeps while it holds still (resting, sheltering, a forager stopped): a
-// drift along its route's heading this far (m) in the heading's finite-difference step, which
-// outweighs what is left of its wander
-const HOLD = 0.05;
 
 // the steps run before a start's first frame (WARMUP) and the most a frame takes before the schools
 // start again where the clock is instead (CATCHUP: a jump of the clock that was no scene jump, a
@@ -749,7 +786,7 @@ const THREAT_LEAD = 0.3;
 // water, a school's target at the last step and the nearest threat to that (m, level), its grid's
 // offset (a share of a step) and where the last advance's frame lies between its last two steps
 // (0 .. 1)
-interface Run { g: Group; sim: School | Pack; water: SchoolWater; target?: SchoolTarget; closest: number; offset: number; between: number }
+interface Run { g: Group; sim: School | Pack; water: SchoolWater; target?: SchoolTarget; rhythm?: PackRhythm; closest: number; offset: number; between: number }
 
 /** How the sea's creatures move, without anything drawn: the groups laid out on a habitat, the
  * routed kinds' places as functions of the scene time and the schools' stepped simulation
@@ -765,11 +802,11 @@ export class SeaLifeMotion {
 	private readonly station: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	// the night's share (0 by day .. 1 by night: DUSK), set each update
 	protected night = 0;
-	// what the last `where` left for the heading: the route's (or the station's) heading and how far
-	// to drift along it (HOLD)
+	// the heading the last `where` left: the route's (or by night the station's)
 	protected hx = 0;
 	protected hz = 1;
-	protected hold = 0;
+	// and how far along its route (m) it put the member
+	protected along = 0;
 	// the clock's step at the last advance (floor( time RATE )), and whether the next advance starts
 	// the stepped groups again
 	private stepNumber = 0;
@@ -803,7 +840,7 @@ export class SeaLifeMotion {
 			this.runs.push( { g, sim: g.school, water: water( g.kind ), target, closest: Infinity, offset: 0, between: 0 } );
 
 		}
-		for ( const g of this.groups ) if ( g.pack ) this.runs.push( { g, sim: g.pack, water: water( g.kind ), closest: Infinity, offset: 0, between: 0 } );
+		for ( const g of this.groups ) if ( g.pack ) this.runs.push( { g, sim: g.pack, water: water( g.kind ), rhythm: this.rhythm( g ), closest: Infinity, offset: 0, between: 0 } );
 		this.runs.forEach( ( S, j ) => {
 
 			S.offset = j / this.runs.length;
@@ -884,9 +921,24 @@ export class SeaLifeMotion {
 			// Schools.ts `SchoolFish.slot`)
 			const half = g.school ? g.radius * ( g.kind.school!.stretch - 1 ) : 0, most = Math.max( 1e-6, ...g.members.map( ( m ) => Math.abs( m.a ) ) );
 			const members = half === 0 ? g.members : g.members.map( ( m ) => ( { ...m, a: m.a + m.a / most * half } ) );
+			let along = 0;
 			const place = ( i: number, out: FishState ) => {
 
 				this.where( g, members[ i ], t, p0 );
+				along = this.along;
+				if ( g.pack ) {
+
+					// (a large swimmer: in the lane its water allows, along its route at its cruise; its
+					// formation's wander along the route can outrun a slow kind's drift, and would start it
+					// facing back)
+					const q = this.at, room = Math.max( 0, g.pack.lanes.room.at( q.x, q.z ) - g.pack.lanes.need );
+					const across = ( p0.x - q.x ) * - q.hz + ( p0.z - q.z ) * q.hx, held = Math.max( - room, Math.min( room, across ) ) - across;
+					const cruise = drift( g ) / ( g.kind.probe?.move ?? 1 );
+					out.x = p0.x - q.hz * held; out.y = p0.y; out.z = p0.z + q.hx * held;
+					out.vx = q.hx * cruise; out.vy = 0; out.vz = q.hz * cruise;
+					return;
+
+				}
 				this.where( g, members[ i ], t - STEP, p1 );
 				out.x = p0.x; out.y = p0.y; out.z = p0.z;
 				out.vx = ( p0.x - p1.x ) / STEP; out.vy = ( p0.y - p1.y ) / STEP; out.vz = ( p0.z - p1.z ) / STEP;
@@ -894,7 +946,7 @@ export class SeaLifeMotion {
 			};
 			const phase = ( i: number ) => members[ i ].phase + TAU * members[ i ].freq * t;
 			if ( g.school ) g.school.start( k, place, phase );
-			else g.pack!.start( k, place, ( i ) => g.s0 + drift( g ) * t + members[ i ].a, phase );
+			else g.pack!.start( k, place, () => along, phase );
 
 		}
 
@@ -907,7 +959,7 @@ export class SeaLifeMotion {
 		const t = ( S.sim.stepNumber + 1 + S.offset ) * SIM_STEP;
 		if ( S.g.pack ) {
 
-			S.g.pack.step( t, S.water );
+			S.g.pack.step( t, S.water, S.rhythm );
 			return;
 
 		}
@@ -1036,20 +1088,27 @@ export class SeaLifeMotion {
 	/** The schools (the headless check): each its kind's name, its fish's last step (Schools.ts
 	 * `state`, STRIDE numbers a fish), its target, its fish's lengths, its kind's gap over the floor,
 	 * highest swim, zones' radii (body lengths) and stretch, and the nearest threat to its target (m,
-	 * level). */
-	schoolStates(): { name: string; state: Float64Array; stride: number; target: SchoolTarget; scales: number[]; clear: number; ceiling: number; zones: readonly number[]; stretch: number; closest: number }[] {
+	 * level); with a course (`courseRoute`), its course's (`course`, as `packStates` gives it). */
+	schoolStates(): { name: string; state: Float64Array; stride: number; target: SchoolTarget; scales: number[]; clear: number; ceiling: number; zones: readonly number[]; stretch: number; closest: number; course?: Course }[] {
 
-		return this.runs.filter( ( S ) => S.g.school ).map( ( { g, target, closest } ) => ( { name: g.kind.name, state: g.school!.state, stride: STRIDE, target: target!, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, zones: g.kind.school!.zones, stretch: g.kind.school!.stretch, closest } ) );
+		return this.runs.filter( ( S ) => S.g.school ).map( ( { g, target, closest } ) => ( { name: g.kind.name, state: g.school!.state, stride: STRIDE, target: target!, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, zones: g.kind.school!.zones, stretch: g.kind.school!.stretch, closest, course: this.course( g ) } ) );
 
 	}
 
 	/** The large swimmers' groups (the headless check): each its kind's name, its members' last step
 	 * (Pack.ts `state`, STRIDE numbers a member), their lengths, its kind's gap over the floor and
-	 * highest swim, its water (`water( x, z )`), the clearance its route keeps from the water's edge
-	 * (m), the least radius its route's bends must keep (m) and its route. */
-	packStates(): { name: string; state: Float64Array; stride: number; scales: number[]; clear: number; ceiling: number; water: Fits; need: number; least: number; path: SwimPath }[] {
+	 * highest swim, whether it shelters in a reef by night (out of its water there) and its course:
+	 * its water (`water( x, z )`), the clearance it keeps from the water's edge (m), the least radius
+	 * its bends must keep (m) and its route. */
+	packStates(): ( { name: string; state: Float64Array; stride: number; scales: number[]; clear: number; ceiling: number; shelters: boolean } & Course )[] {
 
-		return this.runs.filter( ( S ) => S.g.pack ).map( ( { g } ) => ( { name: g.kind.name, state: g.pack!.state, stride: STRIDE, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, water: g.kind.pack!.water( this.habitat ), need: g.need!, least: ROUTE_TURN * g.kind.scale[ 1 ], path: g.path } ) );
+		return this.runs.filter( ( S ) => S.g.pack ).map( ( { g } ) => ( { name: g.kind.name, state: g.pack!.state, stride: STRIDE, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, shelters: g.kind.night === 'shelter', ...this.course( g )! } ) );
+
+	}
+
+	private course( g: Group ): Course | undefined {
+
+		return g.kind.course && { water: g.kind.course.water( this.habitat ), need: g.need!, least: g.least!, path: g.path };
 
 	}
 
@@ -1064,8 +1123,8 @@ export class SeaLifeMotion {
 
 	}
 
-	// the member's place at time t on its route, in its formation, into `out`; leaves the route's
-	// point in `at`, and in `hx`, `hz` and `hold` the heading it keeps while it holds still
+	// the member's place at time t on its route, in its formation, into `out` (a routed kind's place,
+	// and a stepped group's start); leaves the route's point in `at` and its heading in `hx`, `hz`
 	protected where( g: Group, m: Member, t: number, out: { x: number; y: number; z: number } ): void {
 
 		const K = g.kind, H = this.habitat, q = this.at, k = this.spread( K );
@@ -1079,7 +1138,8 @@ export class SeaLifeMotion {
 			go = g.speed * period * ( Math.floor( f ) + smooth( 0, K.probe.move, f - Math.floor( f ) ) );
 
 		}
-		g.path.at( g.s0 + go + m.a * k + m.wa * k * Math.sin( w + m.pa ), q );
+		this.along = g.s0 + go + m.a * k + m.wa * k * Math.sin( w + m.pa );
+		g.path.at( this.along, q );
 		const b = m.b * k + m.wb * k * Math.sin( w * 0.83 + m.pb );
 		let x = q.x - q.hz * b, z = q.z + q.hx * b;
 		let y = q.y + m.c * k + m.wc * k * Math.sin( w * 1.27 + m.pc );
@@ -1087,9 +1147,8 @@ export class SeaLifeMotion {
 		const floor = H.floor( x, z ) + K.clear, d = y - floor, soft = 0.3;
 		y = floor + ( d > soft * 6 ? d : soft * Math.log1p( Math.exp( d / soft ) ) );
 		y = Math.min( y, K.ceiling );
-		if ( K.height ) y = Math.max( K.height( y, t, m, x, z, H ), floor );
+		if ( K.breathe ) y = Math.max( this.breathed( K, m, t, y ), floor );
 		this.hx = q.hx; this.hz = q.hz;
-		this.hold = K.probe ? HOLD : 0;
 		const n = this.night;
 		if ( n > 0 && ( K.night === 'shelter' || K.night === 'rest' ) ) {
 
@@ -1111,19 +1170,57 @@ export class SeaLifeMotion {
 			}
 			x += ( sx - x ) * n; y += ( sy - y ) * n; z += ( sz - z ) * n;
 			q.curve *= 1 - n;
-			this.hold += HOLD * n;
 
 		}
 		out.x = x; out.y = y; out.z = z;
 
 	}
 
-	// a forager's share of its stop with its head down, at time t (0 while it swims on)
+	// a forager's share of its stop with its head down, at time t (0 while it swims on, and while a
+	// breather is rising)
 	protected probing( K: Kind, m: Member, t: number ): number {
 
 		if ( ! K.probe ) return 0;
 		const f = ( t + m.offset ) / ( K.probe.every ?? m.period ), u = f - Math.floor( f );
-		return smooth( K.probe.move, K.probe.move + 0.08, u ) * ( 1 - smooth( 0.92, 1, u ) );
+		return smooth( K.probe.move, K.probe.move + 0.08, u ) * ( 1 - smooth( 0.92, 1, u ) ) * ( 1 - this.breathing( K, m, t ) );
+
+	}
+
+	// a breather's share of its rise at time t (0 .. 1), and the height it wants for the route's `y`
+	protected breathing( K: Kind, m: Member, t: number ): number {
+
+		return K.breathe ? breath( t, m.period, m.offset, K.breathe.window, K.breathe.rise ) : 0;
+
+	}
+
+	protected breathed( K: Kind, m: Member, t: number, y: number ): number {
+
+		return y + ( - K.breathe!.depth * m.scale - y ) * this.breathing( K, m, t );
+
+	}
+
+	// a large swimmer's rhythm (Pack.ts): its breath's height and, by night, a rest's on the floor;
+	// its pace, stopped to graze and slowed by night; by night in a reef kind's refuge
+	private rhythm( g: Group ): PackRhythm {
+
+		const K = g.kind, H = this.habitat, ms = g.members, home = g.home, reef = home?.reef;
+		return {
+			height: ( i, y, t, x, z ) => {
+
+				const h = K.breathe ? this.breathed( K, ms[ i ], t, y ) : y;
+				return K.night === 'rest' ? h + ( H.floor( x, z ) + 0.5 * K.clear - h ) * this.night : h;
+
+			},
+			pace: ( i, t ) => ( 1 - this.probing( K, ms[ i ], t ) ) * ( K.night === 'rest' ? 1 - this.night : K.night === 'shelter' ? 1 - 0.8 * this.night : 1 ),
+			place: ( i, _t, out ) => {
+
+				if ( K.night !== 'shelter' || ! reef || this.night <= 0 ) return 0;
+				const m = ms[ i ];
+				out.x = home!.x + m.a * 0.2; out.y = reef.top - 0.3 + m.c * 0.2; out.z = home!.z + m.b * 0.2;
+				return this.night;
+
+			},
+		};
 
 	}
 
@@ -1244,17 +1341,21 @@ export class SeaLife extends SeaLifeMotion {
 	}
 
 	private readonly frustum = new THREE.Frustum();
+	private readonly before: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 
 	// a stepped member (a schooling fish, a large swimmer) between its group's last two steps: its
-	// heading and pitch its velocity's, its bend and bank its turn's, its stroke's phase the
-	// simulation's (whose frequency follows the speed), its stroke's amplitude the kind's at the time
-	// (an eagle ray's glides); the previous place a frame's step back along its velocity
+	// heading and pitch its velocity's (a forager's head down while it grazes), its bend and bank its
+	// turn's, its stroke's phase the simulation's (whose frequency follows the speed), its stroke's
+	// amplitude the kind's at the time (an eagle ray's glides; a forager's and a resting one's
+	// sculling); the previous place and phase the frame's step back on the same line between steps
+	// it is drawn on (on past the last step's start, the line's own carried back)
 	private writeStepped( g: Group, i: number, time: number, dt: number ): Pose {
 
 		const R = this.runOf.get( g )!, K = g.kind, m = g.members[ i ], P = this.pose, s = R.sim.sample( i, R.between, this.sample );
 		const vh = Math.sqrt( s.vx * s.vx + s.vz * s.vz ) + 1e-9, speed = Math.sqrt( vh * vh + s.vy * s.vy );
 		const yaw = Math.atan2( s.vx, s.vz );
-		const pitch = clamp( Math.atan2( s.vy, vh ), - K.pitch, K.pitch );
+		const probe = this.probing( K, m, time );
+		const pitch = clamp( Math.atan2( s.vy, vh ), - K.pitch, K.pitch ) - ( probe > 0 ? K.probe!.pitch * probe : 0 );
 		// a coordinated turn's bank (as `write`'s), and for a kind whose flanks flash, a roll with the
 		// rate it turns at, so a school that turns together flashes together
 		let roll = - Math.atan( speed * speed * s.curve / 9.81 ) * K.bank * 4;
@@ -1266,13 +1367,14 @@ export class SeaLife extends SeaLifeMotion {
 		P.qx = _q.x; P.qy = _q.y; P.qz = _q.z; P.qw = _q.w;
 		P.bend = clamp( - s.curve * m.scale / 2, - 0.3, 0.3 );
 		P.amp = K.amp * ( K.ampAt ? K.ampAt( time, m ) : 1 );
+		if ( K.night === 'rest' && this.night > 0 ) P.amp *= 1 - 0.75 * this.night;
+		if ( probe > 0 ) P.amp *= 1 - 0.6 * probe;
 		P.fold = K.fold;
 		P.phase = s.phase % TAU;
-		const rate = clamp( speed / Math.max( g.speed, 1e-3 ), 0.5, 2.5 );
-		P.pphase = ( s.phase - TAU * m.freq * rate * dt ) % TAU;
 		// (the previous place feeds the temporal modes' motion vectors alone: Swimmers.ts iBefore)
-		const back = dt > 0 && TEMPORAL ? dt : 0;
-		P.px = s.x - s.vx * back; P.py = s.y - s.vy * back; P.pz = s.z - s.vz * back;
+		P.pphase = ( dt > 0 ? R.sim.sample( i, R.between - dt / SIM_STEP, this.before ).phase : s.phase ) % TAU;
+		const before = R.sim.sample( i, R.between - ( dt > 0 && TEMPORAL ? dt : 0 ) / SIM_STEP, this.before );
+		P.px = before.x; P.py = before.y; P.pz = before.z;
 		return P;
 
 	}
@@ -1281,21 +1383,13 @@ export class SeaLife extends SeaLifeMotion {
 
 		const K = g.kind, P = this.pose, p0 = this.p0, p1 = this.p1;
 		this.where( g, m, t, p0 );
-		// the route's curvature where the member is (the last `where` left it in `at`), and the
-		// heading it keeps while it holds still
-		const curve = this.at.curve, hx = this.hx, hz = this.hz, hold = this.hold;
+		// the route's curvature where the member is (the last `where` left it in `at`)
+		const curve = this.at.curve;
 		this.where( g, m, t - STEP, p1 );
-		let vx = p0.x - p1.x, vz = p0.z - p1.z;
-		const vy = p0.y - p1.y;
-		if ( hold > 0 ) {
-
-			vx += hx * hold; vz += hz * hold;
-
-		}
+		const vx = p0.x - p1.x, vz = p0.z - p1.z, vy = p0.y - p1.y;
 		const vh = Math.sqrt( vx * vx + vz * vz ) + 1e-9;
 		const yaw = Math.atan2( vx, vz );
-		const probe = this.probing( K, m, t );
-		const pitch = clamp( Math.atan2( vy, vh ), - K.pitch, K.pitch ) - ( probe > 0 ? K.probe!.pitch * probe : 0 );
+		const pitch = clamp( Math.atan2( vy, vh ), - K.pitch, K.pitch );
 		const speed = vh / STEP;
 		// a coordinated turn's bank: tan( bank ) = v^2 kappa / g, scaled per kind (left turns bank
 		// left, a negative roll about the forward axis)
@@ -1310,9 +1404,6 @@ export class SeaLife extends SeaLifeMotion {
 		// two, the tail toward the outside of the turn)
 		P.bend = clamp( - curve * m.scale / 2, - 0.3, 0.3 );
 		P.amp = K.amp * ( K.ampAt ? K.ampAt( t, m ) : 1 );
-		// (a fish resting by night, or stopped to probe, only sculls)
-		if ( K.night === 'rest' && this.night > 0 ) P.amp *= 1 - 0.75 * this.night;
-		if ( probe > 0 ) P.amp *= 1 - 0.6 * probe;
 		P.fold = K.fold;
 		P.phase = ( m.phase + TAU * m.freq * t ) % TAU;
 		P.pphase = ( m.phase + TAU * m.freq * ( t - dt ) ) % TAU;

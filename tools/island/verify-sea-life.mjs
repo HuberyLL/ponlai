@@ -9,8 +9,7 @@
 //
 // With `--schools` it also answers "does every stepped run (each fish school, packages/island/life/
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
-// does every school hold together; does every large swimmer's route keep its bends and its
-// clearance".
+// does every school hold together; does every course keep its bends and its clearance".
 //
 // Usage:
 //   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--threads n] [--json] [--force]
@@ -40,11 +39,14 @@
 // metres fails; a school fails when its largest group of fish linked by gaps under LINK times their
 // attraction zone holds less than CLUSTER of them in more than APART of the samples, or less than
 // END at the end. In the same samples a large swimmer under its kind's floor gap's half or over its
-// ceiling, over land, or with its centre out of its kind's water fails. Each large swimmers' route
-// fails where it bends tighter than its kind's least radius (less ROUTE_TOLERANCE, the samples
-// read as chords) or where its water ends nearer one of its samples than its clearance less
+// ceiling, over land, or with its centre out of its kind's water (but for a kind that shelters in
+// its reef by night, once the night has begun) fails. Each course (a large swimmers' group's
+// route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends tighter than the least
+// radius it was made to (less ROUTE_TOLERANCE, the samples read as chords) or where its water ends
+// nearer one of its samples than its clearance less
 // ROOM_CELL (looked for in ROUTE_RAYS directions: a check apart from the lattice the route was made
-// on). The table gives each world's state hash, the three comparisons and the simulation's cost a
+// on; the water's end counts where it is out of the water a cell farther out too, since the lattice
+// does not see a speck of the floor narrower than its cell). The table gives each world's state hash, the three comparisons and the simulation's cost a
 // scene second (the sampling left in), for each kind of school by day and by dusk its schools'
 // least and last share together and the nearest a threat's centre came to a target, and each kind
 // of large swimmers' groups.
@@ -134,7 +136,8 @@ const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.
 
 // a large swimmer's route bends no tighter than its kind's least radius, less ROUTE_TOLERANCE of it
 // (the route's samples read as chords); the water reached across from each of its samples, in
-// ROUTE_RAYS directions, out to its clearance less ROOM_CELL (the lattice the route was made on)
+// ROUTE_RAYS directions, out to its clearance less ROOM_CELL (the lattice the route was made on), and
+// a cell beyond
 const ROUTE_TOLERANCE = 0.02, ROUTE_RAYS = 16, ROOM_CELL = 0.5;
 
 // Every stepped run's last step as bytes (the schools', then the large swimmers'), for a bitwise
@@ -154,8 +157,9 @@ function routeFailures( p ) {
 		p.path.at( s, q );
 		for ( let k = 0; k < ROUTE_RAYS; k ++ ) {
 
-			const a = k / ROUTE_RAYS * 2 * Math.PI;
-			if ( ! p.water( q.x + reach * Math.cos( a ), q.z + reach * Math.sin( a ) ) ) { close ++; break; }
+			// (out of the water there and a cell farther out: an edge, not a speck between the nodes)
+			const c = Math.cos( k / ROUTE_RAYS * 2 * Math.PI ), s = Math.sin( k / ROUTE_RAYS * 2 * Math.PI );
+			if ( ! p.water( q.x + reach * c, q.z + reach * s ) && ! p.water( q.x + ( reach + ROOM_CELL ) * c, q.z + ( reach + ROOM_CELL ) * s ) ) { close ++; break; }
 
 		}
 
@@ -200,7 +204,7 @@ function schoolRuns( H, Motion, span ) {
 
 			t = Math.min( to, t + frames( k ++ ) );
 			m.advance( t, night( t ) );
-			if ( sample && t >= next ) { sample( m ); next += 1; }
+			if ( sample && t >= next ) { sample( m, night( t ) ); next += 1; }
 
 		}
 		return m;
@@ -209,7 +213,8 @@ function schoolRuns( H, Motion, span ) {
 	const records = ( when ) => new Motion( H ).schoolStates().map( ( s ) => ( { name: s.name, when, fish: s.scales.length, inFloor: 0, above: 0, onLand: 0, strayed: 0, apart: 0, samples: 0, least: 1, end: 1, closest: Infinity } ) );
 	const packRecords = ( when ) => new Motion( H ).packStates().map( ( p ) => ( { name: p.name, when, members: p.scales.length, inFloor: 0, above: 0, onLand: 0, outside: 0, samples: 0 } ) );
 	// each large swimmer over its floor's gap's half and under its ceiling, off land, in its water
-	const packSampler = ( into ) => ( m ) => m.packStates().forEach( ( p, k ) => {
+	// (but for one sheltering in its reef by night)
+	const packSampler = ( into ) => ( m, night ) => m.packStates().forEach( ( p, k ) => {
 
 		const r = into[ k ], st = p.state, w = p.stride;
 		r.samples ++;
@@ -219,12 +224,12 @@ function schoolRuns( H, Motion, span ) {
 			if ( y < H.floor( x, z ) + 0.5 * p.clear - 1e-6 ) r.inFloor ++;
 			if ( y > p.ceiling + 1e-6 ) r.above ++;
 			if ( H.coast( x, z ) <= 0 ) r.onLand ++;
-			if ( ! p.water( x, z ) ) r.outside ++;
+			if ( ! p.water( x, z ) && ! ( p.shelters && night > 0 ) ) r.outside ++;
 
 		}
 
 	} );
-	const sampler = ( into, packs ) => ( m ) => { packSampler( packs )( m ); m.schoolStates().forEach( ( s, k ) => {
+	const sampler = ( into, packs ) => ( m, night ) => { packSampler( packs )( m, night ); m.schoolStates().forEach( ( s, k ) => {
 
 		const r = into[ k ], st = s.state, w = s.stride, n = s.scales.length, T = s.target;
 		const mean = s.scales.reduce( ( a, b ) => a + b, 0 ) / n;
@@ -273,7 +278,7 @@ function schoolRuns( H, Motion, span ) {
 	return {
 		schools: [ ...day, ...dusk ],
 		packs: [ ...packDay, ...packDusk ],
-		routes: a.packStates().map( ( p ) => ( { name: p.name, faults: routeFailures( p ) } ) ),
+		routes: [ ...a.packStates(), ...a.schoolStates().filter( ( s ) => s.course ).map( ( s ) => ( { name: s.name, ...s.course } ) ) ].map( ( p ) => ( { name: p.name, faults: routeFailures( p ) } ) ),
 		repeat: bytes.equals( stateBytes( again ) ),
 		frameRate: bytes.equals( stateBytes( odd ) ),
 		jump: stateBytes( jumped ).equals( stateBytes( fresh ) ),
