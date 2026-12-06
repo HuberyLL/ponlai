@@ -200,12 +200,41 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 	};
 	const x1 = info.x0 + info.width, z1 = info.z0 + info.height;
 	const minimumStep = Math.min( info.cellX, info.cellZ, shore.cell ) * 0.5;
+	// The box a contact can lie in: the shore texels at the contact's clearance or below, and a
+	// texel round them (a bilinear sample is at most its four texels' largest). A ray that misses it,
+	// or has passed it, is clear: the march below would find the same, at a cost that grows with the
+	// fields' area times their span.
+	const land = { x0: Infinity, z0: Infinity, x1: - Infinity, z1: - Infinity };
+	for ( let j = 0; j < shore.nz; j ++ ) for ( let i = 0; i < shore.nx; i ++ ) {
+
+		if ( shore.data[ j * shore.nx + i ] > 0.001 ) continue;
+		const x = shore.x0 + ( i + 0.5 ) * shore.cell, z = shore.z0 + ( j + 0.5 ) * shore.cell;
+		land.x0 = Math.min( land.x0, x - shore.cell ); land.x1 = Math.max( land.x1, x + shore.cell );
+		land.z0 = Math.min( land.z0, z - shore.cell ); land.z1 = Math.max( land.z1, z + shore.cell );
+
+	}
+	// (the distance along a ray at which it leaves the box; - 1 when it never meets it)
+	const leaves = ( x: number, z: number, rx: number, rz: number ): number => {
+
+		let enter = 0, exit = Infinity;
+		for ( const [ p, r, b0, b1 ] of [ [ x, rx, land.x0, land.x1 ], [ z, rz, land.z0, land.z1 ] ] ) {
+
+			if ( Math.abs( r ) < 1e-12 ) { if ( p < b0 || p > b1 ) return - 1; continue; }
+			const t0 = ( b0 - p ) / r, t1 = ( b1 - p ) / r;
+			enter = Math.max( enter, Math.min( t0, t1 ) ); exit = Math.min( exit, Math.max( t0, t1 ) );
+
+		}
+		return exit >= enter ? exit : - 1;
+
+	};
 	const trace = ( x: number, z: number, rx: number, rz: number ): number => {
 
+		const exit = leaves( x, z, rx, rz );
+		if ( exit < 0 ) return 1;
 		let distance = minimumStep;
 		// The shore SDF is sampled more densely than this field. Conservative, capped steps
 		// retain narrow rock shoulders without marching at fixed resolution across open sea.
-		while ( distance < Math.hypot( info.width, info.height ) ) {
+		while ( distance < Math.hypot( info.width, info.height ) && distance <= exit ) {
 
 			const px = x + rx * distance, pz = z + rz * distance;
 			if ( px < info.x0 || pz < info.z0 || px > x1 || pz > z1 ) return 1;
