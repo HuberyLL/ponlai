@@ -239,7 +239,7 @@ interface Ctx {
 	/** The beaches' swash (BeachSand.ts `Swash`); none, the sand stays dry at the water. */
 	swash?: Swash;
 	/** What the swash reads of the shore, per vertex (`Swash.coast`). */
-	swashCoast?: { coast: THREE.Node<'vec4'>; foreshore: THREE.Node<'float'> } | null;
+	swashCoast?: { coast: THREE.Node<'vec4'>; shore: THREE.Node<'vec3'> } | null;
 	reefMap?: ReefMapNodes;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
@@ -584,7 +584,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
 
 					const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
-					const s = swashOf.at( swashCoast.coast, swashCoast.foreshore, p, slope, footprint, tex.lace, shared.sunDir );
+					const s = swashOf.at( swashCoast.coast, swashCoast.shore, p, slope, footprint, tex.lace, shared.sunDir );
 					swash.assign( s.swash );
 					foamShade.assign( s.shade );
 					swashMark.assign( s.mark );
@@ -1245,7 +1245,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	const meadowRun = GRASS_SHADOW && kind !== 'seabed' && ctx.vegetation ? varying( meadowGroundRuns( positionWorld, key, normalGeometry.y ), 'vMeadowLayer' ) : null;
 	// (what the swash reads of the shore, per vertex: the fragment stage samples all the textures it may)
 	const shoreRead = ctx.swash && kind !== 'seabed' && ctx.vegetation ? ctx.swash.coast( positionWorld ) : null;
-	const swashCoast = shoreRead ? { coast: varying( shoreRead.coast, 'vSwashCoast' ), foreshore: varying( shoreRead.foreshore, 'vSwashForeshore' ) } : null;
+	const swashCoast = shoreRead ? { coast: varying( shoreRead.coast, 'vSwashCoast' ), shore: varying( shoreRead.shore, 'vSwashShore' ) } : null;
 	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun, swashCoast } );
 	const surf = ( call as unknown as { toVar( name: string ): SurfaceNode } ).toVar( 'surf' );
 	mat.colorNode = surf.get( 'albedo' );

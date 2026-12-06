@@ -10,7 +10,7 @@ Contents:
 - [The weathers](#the-weathers)
 - [The sea](#the-sea)
 - [The foam at the rock](#the-foam-at-the-rock)
-- [The surf on the beaches](#the-surf-on-the-beaches)
+- [The surf](#the-surf)
 - [The water](#the-water)
 - [The sun](#the-sun)
 - [Atmosphere and fog](#atmosphere-and-fog)
@@ -53,38 +53,36 @@ Contents:
   stay bare, and wide fields of foam, which belong to a surf day.
 - The lee side lies in the island's wave shadow. It is nearly smooth and has no foam.
 
-## The surf on the beaches
+## The surf
 
-- The rock's foam and the beaches' surf are one system along the coast: each stretch takes the
-  rock's behaviour or the beach's by the coast's kind there, and they blend where a beach meets a
-  cliff.
-- On a beach the swell's waves grow as the water shoals, steepen and break a few metres out, and
-  run in as a low bore of white water that leaves foam fading behind it. The waves come in sets,
-  differ from wave to wave and along each crest, and break first over the bars and later in the
-  channels between them, so a set peels along the beach rather than closing out at once.
-- Where a wave breaks, its face steepens and its crest pitches forward as a lip, a thin sheet of
-  water that the light shows through, and falls onto the trough ahead. The lip throws spray as it
-  goes and where it lands: drops, ligaments, dense clots and a mist that drifts and fades. The
-  spray that falls back on the water leaves foam where it lands. Every beach long enough for a
-  surf has its breakers.
-- The water the breakers have worked is clouded by the bubbles they mix in and the fine sand they
-  lift, so the surf behind the white water is paler and its floor dims. Seen from the beach, the
-  thin upper part of a steep wave lets the sky behind it through, coloured by the water.
-- The bore runs up the sand as a thin sheet with a lobed, ragged edge, slows to its highest reach
-  and drains back. At its edge the sheet is a film between the grains, darkening the sand; it
-  deepens into a glossy sheet over the metre behind. The sand it covered stays glossy for a few
-  seconds and dark for longer.
+- The rock's foam and the surf are one system along the coast. The surf is the beaches' part; the
+  rock's white water stands where the shore is not sand.
+- The coast's swell comes in low. Its crests turn over the shelf to meet the shore and wrap round
+  the island into its lee, and the shallowest water on their way holds their height down, so the
+  lagoon behind a reef keeps only small waves. The waves do not break as shapes: no face stands
+  up, no crest pitches forward and no spray is thrown at the shore.
+- The waves come in sets and differ from wave to wave and along each crest: peaks and shoulders
+  that change from wave to wave, and bars with channels cut through them where the waves run
+  smaller.
+- The water the shore's foam marks is clouded by the bubbles the waves mix in and the fine sand
+  they lift, so it is paler and its floor dims.
+- At the waterline the swash takes the wave over. It runs up the sand as a thin sheet with a lobed,
+  ragged edge, slows to its highest reach and drains back. At its edge the sheet is a film between
+  the grains, darkening the sand; it deepens into a glossy sheet over the metre behind. The sand it
+  covered stays glossy for a few seconds and dark for longer.
 - The shore's foam, on the water and on the sand, at the rock and on the beaches, is a volume of
   bubbles, not a band of white. Fresh white water is a lumpy mass, sunlit on its caps and shaded in
   its crevices. As the foam decays it tears from a dense mat into foam with holes, then lace and
   thin strands. Thin foam lets the water's colour through and glows green-white at its edges when
   the sun is behind it.
-- The swash's foam is a lip riding the edge, thickest at the front, and the sheet's bubbles behind
-  it, thinning into lace and strands as it drains. Each wave leaves thin lines of foam at its reach
-  that pop patch by patch within seconds.
-- The surf's size follows the swell and the wind's sea state, and each beach's facing and shelter:
-  a beach that faces the swell has the biggest surf; a leeward beach only laps, keeping a band of
-  wet sand at the water.
+- The swash's foam is a band of white water riding the edge, thickest at the front, and the sheet's
+  bubbles behind it, thinning into lace and strands as it drains. Its pattern moves up and down the
+  sand, along the way the swell runs up that stretch of shore. Each wave leaves thin lines of foam
+  at its reach that pop patch by patch within seconds.
+- The surf's size follows the swell and the wind's sea state, and each coast's facing and shelter:
+  the coast that faces the swell has the biggest waves. A leeward beach, a lagoon's beach behind a
+  reef and the shore of an enclosed lake only lap, keeping a still band of wet sand at the water
+  that does not move with the swell.
 - The sand has no wet band of its own at the water: its wet edge is the swash's.
 
 ## The water

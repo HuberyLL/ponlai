@@ -29,7 +29,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // sunlit plateau lights the islanders' undersides and the grass from below, the shallows light
 // the cliff's walls over them.
 //
-// The bake: a map over the world fields' bounds (the land's box and 32 m round it: shoreXform) of
+// The bake: a map over the world fields' bounds (shoreXform: the scene's; the island's cover its reef) of
 // the light the ground reflects per unit of the key's irradiance: its albedo (the land's; over the
 // sea the floor's seen through the water column, down and back up, as tidewater's sea, and the
 // water body's own reflectance under the surface, both through the surface at its diffuse

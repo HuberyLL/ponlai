@@ -10,7 +10,7 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, attribute, texture, textureLoad, textureSize, uniform, varying, varyingProperty, positionGeometry, positionWorld, positionPrevious,
+	Fn, If, texture, textureLoad, textureSize, uniform, varying, positionGeometry, positionWorld, positionPrevious,
 	cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelViewMatrix, modelViewProjection,
 	cameraProjectionMatrixInverse, screenUV, float, int, ivec2, vec2, vec3, vec4, mix, smoothstep, clamp, length, normalize, dot,
 	max, min, sqrt, exp, log2, abs, fwidth, reflect, refract, select, step, dFdx, dFdy, luminance, property,
@@ -24,7 +24,6 @@ import { flowLace, laceTexture, surfFoamLight, surfFoamShading } from './SurfFoa
 import type { StormSea } from './StormSea.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { waveDamping } from './WaveDamping.ts';
-import { breakerBand } from './BreakerBand.ts';
 import type { Shared } from '../shared.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
 import { liftKeyWorld } from '../lighting/KeyLift.ts';
@@ -128,14 +127,12 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 //     (`WATER_BODY`, the floor's image), so the floor's detail softens with the water between and
 //     its large shapes stay; whitecaps where the surface is compressed (tidewater's fresh foam, not
 //     its persistent foam, which integrates in time), lit as a bright diffuse scatterer
-//   - the surf's water (`SURF_WATER`): bubbles and sediment the breakers stir in, added to the
-//     water body's coefficients where the shore field's foam marks them; and the light through a
-//     thin crest (`CREST_PATH`), where the refracted view leaves the back of a wave for the sky
-//   - the shore's foam (ShoreWaves: the white water at the rock and the surf on the beaches) drawn
-//     and lit as tidewater's surf foam (SurfFoam.ts): its lace carried by the water, thresholded by
-//     the foam's amount from a mat into lace and strands, fresh white water (the band's parcels'
-//     on the beaches, the field's above SHORE_FRESH at the rock) as a lumpy, self-shadowed mass,
-//     thin foam translucent; it takes the whitecaps' place where it lies
+//   - the surf's water (`SURF_WATER`): bubbles and sediment the waves stir in at the shore, added
+//     to the water body's coefficients where the shore field's foam marks them
+//   - the shore's foam (ShoreWaves: the white water at the rock) drawn and lit as tidewater's surf foam (SurfFoam.ts): its lace carried by the water,
+//     thresholded by the foam's amount from a mat into lace and strands, fresh white water (the
+//     field's above SHORE_FRESH) as a lumpy, self-shadowed mass, thin foam translucent; it takes
+//     the whitecaps' place where it lies
 // Drawn after the opaque pass into the same target, depth-tested against
 // the opaque surfaces, reading a copy of that pass's colour, its linear depth and the
 // sea's mirror (SeaMirror.ts), drawn ahead of the scene. Those images
@@ -157,16 +154,6 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 // plane and the sky-depth thresholds (-9e4; the resolved sky is -1e5) stay beyond the skirt. The
 // pixel row the horizon crosses holds samples of both: the haze composite fogs it as the sea
 // (post/Pipeline.ts, the surface resolve), else that row kept the far sea unhazed, a dark line.
-//
-// Where the beaches' waves break, the grid's cells are split into the breaker band
-// (BreakerBand.ts), some 0.25 m apart, and its vertices move as the surf's parcels do, shoreward
-// as well as up (ShoreWaves.ts `bandAt`, tidewater's water mesh's `shoreEvaluate`), so the water
-// itself holds the breaking wave's leaning face. The band's normal takes the place of the surface
-// field's slopes there, the waves' and the rain's slopes turned onto it, and the clear face of a
-// plunging wave keeps most of the carried foam off it. Its parcels carry the fresh white water of
-// the plunge and the roller, and the waves' direction, amplitude and breaking there, to the
-// fragment (the foam's flow and lace, the light through a thin crest). Its vertices' previous
-// positions under the temporal modes are the parcels' a step of the clock ago.
 //
 // Limits to keep in mind:
 // - WebGPU guarantees 16 sampled textures per stage (a texture past them fails pipeline creation),
@@ -358,8 +345,8 @@ const SEEN_SKY = { near: 200, far: 2000 } as const;
 // surface's own transmittance 1 - F is the blend with the reflection.
 export const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ] } as const;
 
-// The surf's water, as tidewater's surf-zone medium: bubbles the breakers mix down behind the white
-// water (none under the clear face of a plunging wave, none on dry sand) and fine sediment the bores
+// The surf's water, as tidewater's surf-zone medium: bubbles the waves mix down behind the white
+// water (none on dry sand) and fine sediment they
 // stir up in a window of depths over the shallows (from about 4.5 m in, gone on the sand). Each is
 // marked by the shore field's foam channel (ShoreWaves.ts), which stands for the water the waves
 // have worked: where no wave has reached it is 0. The bubbles' share is that foam times `bubbles`,
@@ -373,7 +360,7 @@ const SURF_WATER = { bubbles: 1.2, sediment: 2.5, roughness: 0.03 } as const;
 // (1 / m), taken at 650, 550 and 450 nm for red, green and blue: our simplification of the fit
 // SeaOptics.ts makes of the sea's spectra.
 //
-// Fine mineral sediment the bores lift off the floor: the per-particle absorption and
+// Fine mineral sediment the waves lift off the floor: the per-particle absorption and
 // backscattering cross sections of the mineral class in Stramski, Bricaud & Morel 2001 (Appl. Opt.
 // 40:2929, their Table 1, as the Ocean Optics Web Book's page on non-algal particles quotes it),
 // sigma_a = 1.01e-15 exp( -0.00846 lambda ) and sigma_bb = 1.79e-14 lambda^-0.914 (m^2, lambda in
@@ -388,27 +375,13 @@ const SURF_SEDIMENT = {
 	backscatter: perChannel( ( l ) => SURF_MINERALS * 1.79e-14 * l ** - 0.914 ),
 } as const;
 
-// Air bubbles the breakers mix down behind the white water: bb = Q_bb ( 3 / 4 ) f / r for a void
+// Air bubbles the waves mix down behind the white water: bb = Q_bb ( 3 / 4 ) f / r for a void
 // fraction f of bubbles of radius r (their cross section per volume of water is 3 f / 4 r), with
 // the backscattering efficiency of a bubble large against the wavelength, Q_bb = 0.02 (X. Zhang,
 // "Air Bubbles", Ocean Optics Web Book), the same in every channel at that size. f = 0.5 % in
-// bubbles of r = 1 mm is our choice for the water behind the bore, within the 0.1 to 10 mm the
+// bubbles of r = 1 mm is our choice for the water behind the white water, within the 0.1 to 10 mm the
 // page gives for freshly broken water. Bubbles absorb nothing.
 const SURF_BUBBLES = 0.02 * 0.75 * 0.005 / 1e-3; // bb, 1 / m
-
-// The light through a thin crest, as tidewater's `shoreCrestPath`: the upper part of a steep wave
-// is only a few metres thick, so a view ray refracted into it from the beach side leaves through its
-// back and reads the sky behind, through a short path of water whose colour is the water body's.
-// As tidewater's, the ray is followed across the wave, seaward along the waves' direction there
-// (the band's), in three steps that grow by 2.6 from 1.1 m, rising Tv.y / -tXi per metre across
-// (tXi the ray's shoreward share), and leaves where it first stands over the water there (between
-// that step and the one before); its path is the distance across over -tXi. The heights are the
-// shore field's (the texture the surface already reads, no other). Only on the band's beach water
-// under `depth` metres deep, for a ray heading out to sea, where the field stands above `height`
-// of the wave's own amplitude and the wave is no further re-formed than b of `b`. tidewater's
-// steps stop at the wave's trough; ours do not, which matters only seaward of the crest, where
-// the field stands under `height` of the amplitude.
-const CREST_PATH = { steps: [ 1.1, 2.86, 7.436 ], depth: 6, height: 0.2, b: - 1.5 } as const;
 
 // the diffuse Fresnel transmittance of a uniform sky from air into water at n = 1.333
 export const SKY_INTO_WATER = 0.934;
@@ -540,15 +513,9 @@ export class Water {
 			pos[ k + 2 ] = axis[ j ];
 
 		}
-		// the breaker band's cells, split where the beaches' waves break (BreakerBand.ts)
-		const { shoreWaves, shared } = inputs;
-		const coast = shoreWaves.coast;
-		const band = coast ? breakerBand( axis, { shore: shoreWaves.shoreField, beach: coast.beach, floor: coast.floor, waterLevel: shared.waterLevel.value } ) : null;
-
 		const idx: number[] = [];
 		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
-			if ( band && band.cells[ j * n + i ] ) continue;
 			const a = j * ( n + 1 ) + i;
 			idx.push( a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2 );
 
@@ -572,20 +539,9 @@ export class Water {
 
 		}
 		const vertex = ( r: number, k: number ) => r === 0 ? ring[ k % ring.length ] : grid + ( r - 1 ) * ring.length + k % ring.length;
-		// (the band's new vertices after the skirt's)
-		const split = band?.build( ( pos.length + skirt.length ) / 3 );
-		const all = new Float32Array( pos.length + skirt.length + ( split ? split.vertices.length : 0 ) );
+		const all = new Float32Array( pos.length + skirt.length );
 		all.set( pos );
 		all.set( skirt, pos.length );
-		if ( split ) all.set( split.vertices, pos.length + skirt.length );
-		const inBand = new Float32Array( all.length / 3 );
-		if ( band && split ) {
-
-			for ( const v of band.corners ) inBand[ v ] = 1;
-			inBand.set( split.inBand, ( pos.length + skirt.length ) / 3 );
-			for ( const v of split.index ) idx.push( v );
-
-		}
 		for ( let r = 0; r < rows; r ++ ) for ( let k = 0; k < ring.length; k ++ ) {
 
 			const a = vertex( r, k ), b = vertex( r, k + 1 ), c = vertex( r + 1, k ), d = vertex( r + 1, k + 1 );
@@ -602,7 +558,6 @@ export class Water {
 
 		const geo = new THREE.BufferGeometry();
 		geo.setAttribute( 'position', new THREE.BufferAttribute( all, 3 ) );
-		geo.setAttribute( 'band', new THREE.BufferAttribute( inBand, 1 ) );
 		geo.setIndex( new THREE.BufferAttribute( new Uint32Array( idx ), 1 ) );
 		geo.boundingSphere = new THREE.Sphere( new THREE.Vector3(), SKIRT_RADIUS * Math.SQRT2 );
 
@@ -668,43 +623,7 @@ export class Water {
 		const material = new THREE.NodeMaterial();
 		const displaced = vec3( xz.x.add( d.x ), shared.waterLevel.add( d.y )
 			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), xz.y.add( d.z ) );
-		// The breaker band (BreakerBand.ts): its vertices take the surf's parcels' displacement,
-		// shoreward as well as up (ShoreWaves.ts `bandAt`), at the point the cascades moved them to,
-		// where the surface field's height is read; the band's normal, the share of the clear face,
-		// the fresh white water its parcels carry and the wave there go to the fragment (the band's
-		// weight in the normal's w, 0 off the band).
-		const banded = attribute( 'band', 'float' ).greaterThan( 0.5 );
-		const vBand = varyingProperty( 'vec4', 'vBreakerNormal' );
-		const vFace = varyingProperty( 'vec2', 'vBreakerFace' );
-		const vWave = varyingProperty( 'vec4', 'vBreakerWave' );
-		// `before`: under the temporal modes, the band's parcels a step of the clock ago (the step is 0
-		// paused and across a cut), resting where the cascades moved them then
-		const position = ( before?: { at: V2; move: V3 } ) => {
-
-			const p = vec3( displaced ).toVar();
-			const bandNormal = vec4( 0, 1, 0, 0 ).toVar(), bandFace = vec2( 0 ).toVar(), bandWave = vec4( 0 ).toVar();
-			If( banded, () => {
-
-				const { shift, rise, normal, face, white, wave, weight } = shoreWaves.bandAt( xz.add( d.xz ), shared.time );
-				p.addAssign( vec3( shift.x, rise, shift.y ) );
-				bandNormal.assign( vec4( normal, weight ) );
-				bandFace.assign( vec2( face, white ) );
-				bandWave.assign( wave );
-				if ( before ) {
-
-					const then = shoreWaves.bandAt( before.at, shared.time.sub( this.step ) );
-					before.move.assign( vec3( then.shift.x, then.rise, then.shift.y ) );
-
-				}
-
-			} );
-			vBand.assign( bandNormal );
-			vFace.assign( bandFace );
-			vWave.assign( bandWave );
-			return p;
-
-		};
-		material.positionNode = Fn( () => position() )();
+		material.positionNode = displaced;
 		// the skirt's outer ring at the eye's height (`onHorizon`)
 		material.vertexNode = Fn( () => {
 
@@ -742,9 +661,8 @@ export class Water {
 			// branches, and `displaced`, first built inside one, was then declared in it only.
 			material.positionNode = Fn( () => {
 
-				const move = vec3( 0 ).toVar();
-				const now = position( { at: shoreAt, move } );
-				positionPrevious.assign( mix( raised( now, cameraPosition.y ), raised( previous.add( move ), motionUniforms.previousCameraPosition.y ), this.ownMotion ) );
+				const now = vec3( displaced ).toVar();
+				positionPrevious.assign( mix( raised( now, cameraPosition.y ), raised( previous, motionUniforms.previousCameraPosition.y ), this.ownMotion ) );
 				return now;
 
 			} )();
@@ -811,9 +729,7 @@ export class Water {
 
 			// ---- the normal: the cascades' slopes over their horizontal stretch (tidewater's
 			// WaterSurface), the rock's reflected wave and the rain's rings in world xz
-			// (in the breaker band the band's normal takes the place of the surface field's slopes, below)
-			const bandWeight = vBand.w.toVar();
-			const shoreSlopes = shoreWave.yz.mul( float( 1 ).sub( bandWeight ) ).toVar();
+			const shoreSlopes = shoreWave.yz;
 			const slopes = vec2( d.x.div( max( d.z.add( 1 ), 0.2 ) ), d.y.div( max( d.w.add( 1 ), 0.2 ) ) ).add( shoreSlopes ).add( rainGradient ).toVar();
 			// Near-field capillary ripples: within a few metres a pixel covers less than the finest
 			// cascade's texel (about 3 cm) and the surface looks glassy; the finest cascade read again
@@ -842,27 +758,12 @@ export class Water {
 			const V = toCam.div( length( toCam ) ).toVar();
 			// A facet turned away from the eye (a fold of the choppy surface) is bent to just past
 			// grazing, not flipped: a flipped normal turns a fold into a white mirror of the sky.
-			// The breaker band's normal, interpolated from its vertices, where the surf's face can lean
-			// past what slopes describe; the waves' and the rain's slopes ride on it, turned onto it by
-			// reoriented normal mapping (Barré-Brisebois and Hill, "Blending in Detail", 2012), as
-			// tidewater's water does, so a steep face keeps the sea's texture instead of turning smooth.
-			// (kept finite and facing up where the interpolated normal of a folding crest cancels out)
-			const bandNormal = vBand.xyz.add( vec3( 0, 1e-3, 0 ) );
-			const bandUnit = bandNormal.div( max( length( bandNormal ), 1e-4 ) );
-			const base = normalize( mix( vec3( 0, 1, 0 ), normalize( vec3( bandUnit.x, max( bandUnit.y, 0.12 ), bandUnit.z ) ), bandWeight ) ).toVar();
-			const onBand = ( n: V3 ) => {
-
-				const t = base.add( vec3( 0, 1, 0 ) ), r = vec3( n.x.negate(), n.y, n.z.negate() );
-				return normalize( t.mul( dot( t, r ).div( t.y ) ).sub( r ) );
-
-			};
-			// (off the band the base is straight up, and the turn leaves a normal as it is)
-			const N0 = onBand( normalize( vec3( slopes.x.negate(), 1, slopes.y.negate() ) ) );
+			const N0 = normalize( vec3( slopes.x.negate(), 1, slopes.y.negate() ) );
 			const unfold = ( n: V3 ) => normalize( n.add( V.mul( max( dot( n, V ).negate().add( 0.03 ), 0 ) ) ) );
 			const N = unfold( N0 ).toVar();
-			const Nrefracted = unfold( onBand( normalize( vec3( resolvedSlopes.x.negate(), 1, resolvedSlopes.y.negate() ) ) ) ).toVar();
-			// the shore's own normal (the surface field's, or the band's), for its foam
-			const shoreNormalY = onBand( normalize( vec3( shoreSlopes.x.negate(), 1, shoreSlopes.y.negate() ) ) ).y.toVar();
+			const Nrefracted = unfold( normalize( vec3( resolvedSlopes.x.negate(), 1, resolvedSlopes.y.negate() ) ) ).toVar();
+			// the shore's own normal (the surface field's), for its foam
+			const shoreNormalY = normalize( vec3( shoreSlopes.x.negate(), 1, shoreSlopes.y.negate() ) ).y.toVar();
 			const posV = cameraViewMatrix.mul( vec4( wp, 1 ) ).xyz.toVar();
 			// The slopes no pixel resolves (UnresolvedSlopes.ts): the slope variance the cascades'
 			// filtered reads leave out at this footprint, read from the table by the footprint's axes as
@@ -953,23 +854,18 @@ export class Water {
 			const soft = footprint.mul( 0.1 ).add( 0.06 );
 			const mat = smoothstep( threshold.sub( soft ), threshold.add( soft ), p1.x.mul( 0.62 ).add( p2.x.mul( 0.38 ) ) ).mul( p1.y.mul( 0.25 ).add( 0.8 ) );
 			const foam = mix( mat.mul( smoothstep( 0, 0.05, coverage ) ), coverage.mul( 0.85 ), smoothstep( 0.15, 1.2, footprint ) ).toVar();
-			// The shore's foam (ShoreWaves: the white water at the rock, the surf on the beaches) as
-			// tidewater's surf foam (SurfFoam.ts), where it lies, in its two quantities: fresh white water
-			// (the beaches' bores' and plunges', which the band's parcels carry, and the rock's above
-			// SHORE_FRESH) and the foam the water carries (the surface field's); the waves' direction the
-			// band's, where it is (the swell's off it), and the water's flow under the foam the
-			// shallow-water wave's along it (u = eta sqrt( g / d )); the wave's own normal from the shore
-			// field's slopes. (the clear face of a plunging wave keeps most of the foam carried by the
-			// water off it, not its own white water; some of the lace of the wave before is drawn up the
-			// face: tidewater's share)
+			// The shore's foam (ShoreWaves: the white water at the rock) as tidewater's surf foam (SurfFoam.ts), where it lies, in its two quantities:
+			// fresh white water (the field's above SHORE_FRESH) and the foam the water carries (the
+			// field's under it); the waves' direction the swell's, and the water's flow under the foam
+			// the shallow-water wave's along it (u = eta sqrt( g / d )); the wave's own normal from the
+			// shore field's slopes.
 			const fieldFoam = sat( shoreWave.w.mul( u.shoreFoam ) ).toVar();
-			const whiteWater = max( sat( vFace.y.mul( u.shoreFoam ) ), smoothstep( SHORE_FRESH, 1, fieldFoam ) ).toVar();
-			const carried = fieldFoam.mul( float( 1 ).sub( vFace.x.mul( 0.72 ) ) ).toVar();
+			const whiteWater = smoothstep( SHORE_FRESH, 1, fieldFoam ).toVar();
+			const carried = fieldFoam;
 			const white = max( whiteWater, carried ).toVar();
 			const depth = shared.waterLevel.sub( floorHeight( wp.xz ) ).toVar();
 			const seaDepth = max( depth, 0.3 );
-			const along = vWave.xy.add( shoreWaves.direction.mul( float( 1 ).sub( vBand.w ) ) ).toVar();
-			const waveDir = along.div( max( length( along ), 1e-5 ) ).toVar();
+			const waveDir = shoreWaves.direction;
 			const flow = waveDir.mul( shoreWave.x.mul( sqrt( float( 9.81 ).div( seaDepth ) ) ) );
 			const shoreLook = surfFoamShading( {
 				lace: flowLace( laceTexture(), shared.time ), P: wp, dPdx, dPdy, coverage: max( foam, white ), foam, footprint, bubbles: p1.y,
@@ -977,11 +873,11 @@ export class Water {
 				normal: N, baseNormalY: shoreNormalY, dir: waveDir, flow, sunDir: L,
 			} );
 			foam.assign( shoreLook.foam );
-			// The surf's water (tidewater's surf-zone medium, `SURF_WATER`): the bubbles the breakers mix
-			// down behind the white water, off the clear face, and the sediment the bores stir up over
-			// the shallows, both where the shore field's foam marks the water the waves have worked.
-			const shoreFoam = sat( max( vFace.y, shoreWave.w ) );
-			const aeration = sat( shoreFoam.mul( SURF_WATER.bubbles ) ).mul( float( 1 ).sub( vFace.x ) ).mul( smoothstep( - 0.1, 0.3, depth ) ).toVar();
+			// The surf's water (tidewater's surf-zone medium, `SURF_WATER`): the bubbles the waves mix
+			// down under their white water and the sediment they stir up over the shallows, both where
+			// the shore field's foam marks the water the waves have worked.
+			const shoreFoam = sat( shoreWave.w );
+			const aeration = sat( shoreFoam.mul( SURF_WATER.bubbles ) ).mul( smoothstep( - 0.1, 0.3, depth ) ).toVar();
 			const turbidity = float( 1 ).sub( smoothstep( 1.2, 4.5, depth ) ).mul( smoothstep( - 0.2, 0.15, depth ) ).mul( sat( shoreFoam.mul( SURF_WATER.sediment ) ) ).toVar();
 
 			// ---- roughness: the slopes no pixel resolves, damped as the waves are (`surface`'s
@@ -1160,32 +1056,6 @@ export class Water {
 			// the path through the water to the point read: its depth under the surface down the
 			// refracted view, the longest where it reads the sky
 			const pathLen = select( zF.lessThan( - 9e4 ), float( 400 ), clamp( wp.y.sub( atF.y ).div( tDown ), 0, 400 ) ).toVar();
-			// Light through a thin crest (CREST_PATH): where the refracted view leaves the wave through
-			// its back before it meets the floor, it reads the sky behind the wave, through that much
-			// water. Marched seaward across the wave over the shore field's heights in three growing
-			// steps.
-			const crestPath = float( 1e4 ).toVar();
-			const outward = dot( Tv.xz, waveDir ).negate().toVar();
-			If( vBand.w.greaterThan( 0.05 ).and( outward.greaterThan( 0.05 ) ).and( depth.lessThan( CREST_PATH.depth ) )
-				.and( shoreWave.x.greaterThan( vWave.z.mul( CREST_PATH.height ) ) ).and( vWave.w.greaterThan( CREST_PATH.b ) ), () => {
-
-				// the ray's height over the water at each step across (> 0: it has left the wave)
-				const rise = Tv.y.div( outward ).toVar();
-				const [ g0, g1, g2 ] = CREST_PATH.steps.map( ( reach ) =>
-					rise.mul( reach ).add( shoreWave.x ).sub( shoreWaves.surfaceAt( wp.xz.sub( waveDir.mul( reach ) ), shared.time ).x ).toVar() );
-				const [ r0, r1, r2 ] = CREST_PATH.steps;
-				const across = ( before: F, after: F, from: number, to: number ) => mix( float( from ), float( to ), sat( before.negate().div( max( after.sub( before ), 1e-4 ) ) ) );
-				crestPath.assign( select( g0.greaterThan( 0 ), float( 0 ), select( g1.greaterThan( 0 ), across( g0, g1, r0, r1 ),
-					select( g2.greaterThan( 0 ), across( g1, g2, r1, r2 ), float( 1e4 ).mul( outward ) ) ) ).div( outward ) );
-
-			} );
-			If( crestPath.lessThan( pathLen ), () => {
-
-				// (the ray leaves the back of the wave upward, about as it entered the face)
-				sceneCol.assign( sky.sampleBackground( normalize( vec3( Tv.x, max( abs( Tv.y ), 0.03 ), Tv.z ) ) ) );
-				pathLen.assign( crestPath );
-
-			} );
 
 			// ---- the water body: Lee et al.'s shallow-water model along the refracted view (WATER_BODY)
 			// (the body's light: its share of the shadow, SHADOW_BODY)

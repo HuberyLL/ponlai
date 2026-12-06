@@ -338,7 +338,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// the floor round the reefs (life/ReefMap.ts): the floor's material reads it, the floor's life
 	// stamps it
 	const reefMap = new ReefMap();
-	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, foreshore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, foreshore, p, slope, footprint, lace, sunDir ) } );
+	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, shore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, shore, p, slope, footprint, lace, sunDir ) } );
 	island.world = world;
 	scene.add( world.group );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's

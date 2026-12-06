@@ -12,7 +12,7 @@
 // `swashAt` do.
 
 import * as THREE from 'three/webgpu';
-import { float, length, max, texture, uniform, vec4 } from 'three/tsl';
+import { float, length, max, mix, smoothstep, texture, uniform, vec3, vec4 } from 'three/tsl';
 import { AmbientVolume } from '../../../packages/render/lighting/AmbientVolume.ts';
 import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
 import { installAmbientVolume, installEnvironmentHarmonics } from '../../../packages/render/lighting/AmbientSample.ts';
@@ -76,13 +76,17 @@ export default async function ( { renderer } ) {
 		coast: ( p ) => {
 
 			const f = surf.sample( p.xz ).level( float( 0 ) ).toVar(), b = boundary.sample( p.xz ).level( float( 0 ) ).toVar();
-			const at = p.xz.sub( b.ba.div( max( length( b.ba ), 1e-5 ) ).mul( b.r ) ).toVar();
-			return { coast: vec4( f.x, f.w.mul( length( f.yz ) ), at ), foreshore: foreshore.sample( at ).level( float( 0 ) ).r };
+			const outward = b.ba.div( max( length( b.ba ), 1e-5 ) ).toVar();
+			const at = p.xz.sub( outward.mul( b.r ) ).toVar();
+			const arriving = length( f.yz ).toVar();
+			const uprush = mix( outward.negate(), f.yz.div( max( arriving, 1e-5 ) ), smoothstep( 0, 0.05, arriving ) );
+			return { coast: vec4( f.x, f.w.mul( arriving ), at ), shore: vec3( foreshore.sample( at ).level( float( 0 ) ).r, uprush ) };
 
 		},
-		at: ( coast, slopeOfShore, p, slope, footprint ) => {
+		at: ( coast, shore, p, slope, footprint ) => {
 
-			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, foreshore: slopeOfShore, berm: float( 1.1 ), beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir: uniform( new THREE.Vector2( 0, - 1 ) ), footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
+			const dir = shore.yz.div( max( length( shore.yz ), 1e-4 ) );
+			const s = swash( { h: p.y.sub( shared.waterLevel ), p: p.xz, slope, foreshore: shore.x, berm: float( 1.1 ), beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir, footprint, clock, lace: tex.lace, sunDir: shared.sunDir } );
 			return { swash: vec4( s.sheet, s.film, s.wet, s.foam ), shade: s.shade, mark: s.mark };
 
 		},

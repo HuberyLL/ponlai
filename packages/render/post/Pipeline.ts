@@ -42,7 +42,6 @@ import { restEpoch, restKey, type TemporalFrame } from './TemporalRest.ts';
 import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
-import type { Breakers } from '../ocean/Breakers.ts';
 import type { ShoreWaves } from '../ocean/ShoreWaves.ts';
 import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
@@ -77,8 +76,6 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   prepare. The island gives the falling leaves' births and fixed steps (world/FallingLeaves.ts:
 //   one compute pass over its fixed ring, its own buffers only; a reset's frame prewarms it
 //   instead; idle in the test mode)
-//   breakers (ocean/Breakers.ts): the crests along the beaches and their spray, found by compute
-//   kernels in their own buffers, which the water and the breakers' lips and spray read
 //   shore surface (ocean/ShoreWaves.ts): the shore's surface field, baked once per change of the
 //   scene clock into its own target, which the wave maps and the water read
 //   wave maps (ocean/WaveMaps.ts): the long waves' maps round the camera and the caustics (while the
@@ -737,8 +734,6 @@ export class Pipeline {
 
 	/** The wave maps and the caustics (ocean/WaveMaps.ts), baked by their pass while they are set. */
 	waveMaps: WaveMaps | null = null;
-	/** The beaches' breakers (ocean/Breakers.ts), whose crests their pass finds while they are set. */
-	breakers: Breakers | null = null;
 	/** The shore's waves (ocean/ShoreWaves.ts), whose surface field their pass bakes while they are set. */
 	shoreWaves: ShoreWaves | null = null;
 

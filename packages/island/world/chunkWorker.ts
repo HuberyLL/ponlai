@@ -47,7 +47,7 @@ export function buildLand( seed: number, size: WorldSize ): LandData {
 	const open = farHeight( grids.far );
 	const near = floorCells( land, grids.far );
 	const chunks = new Int32Array( near.flat() );
-	const bounds = fieldBounds( land );
+	const bounds = fieldBounds( chunks );
 	const w = bounds.x1 - bounds.x0, h = bounds.z1 - bounds.z0;
 	const fx = w / FLOOR_CELL, fz = h / FLOOR_CELL, bx = w / BED_CELL, bz = h / BED_CELL;
 	const floor = new Float32Array( fx * fz ), beds = new Float32Array( bx * bz * 2 );

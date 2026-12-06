@@ -13,7 +13,7 @@
 //   floor. The refracted sun's triangle subsets of those two are the chunks' subsets joined in the
 //   same order (the far floor cut here, by the same rule), so the app cuts none of the world's
 //   meshes itself.
-// - The world fields cover the land's box and 32 m round it, out to the world's 32 m grid
+// - The world fields cover the chunks' box and FIELD_PAD round it, out to the world's 32 m grid
 //   (`fieldBounds`), which holds every chunk; each chunk's texels are copied into its square:
 //   the shore's distance (0.125 m; +LAND_REACH where no chunk is, as the chunks clamp it), the
 //   height map (0.25 m, the land's top the main thread reads: `surfaceHeights`; 0 where no chunk
@@ -24,8 +24,8 @@
 //   chunks inside them that have island; elsewhere (no chunk, or a chunk without island, which
 //   carries no tile: Chunks.ts) it holds the open sea's constant ( RIM_REACH, ISLAND_TOP, 0, 0 ).
 //   Those squares lie more than 2 m from any island surface and meadow anchor, and the texture is
-//   filtered linearly without mips, so nothing reads them. Over the fields' bounds it held 3-8x
-//   the texels. Its CPU field stays Float32 although the texture is half float (World.ts):
+//   filtered linearly without mips, so nothing reads them. Over the fields' bounds it would hold
+//   many times the texels. Its CPU field stays Float32 although the texture is half float (World.ts):
 //   the tufts read it on the CPU, and packing it would move their placement by ~1e-3 m; the
 //   texture halves only the GPU's copy. The last two are interpolated from the chunk's
 //   floor tile at the texels' centres on the meshes' diagonal, as Bathymetry's `floorAt` reads
@@ -74,13 +74,26 @@ export interface LandData {
 	walk: Float64Array;
 }
 
-/** The world fields' bounds: the land's box and 32 m round it, out to the world's 32 m grid. A
- * chunk lies within 26 m of the land and starts on the 16 m grid, so every chunk lies inside. */
-export function fieldBounds( land: LandLattice ): Bounds {
+/** How far round the chunks' box (m) the world fields reach: the open sea's floor round the reef's
+ * outer chunks, which the coast's swell crosses on its way in (render/ocean/ShoreWaveField.ts). */
+const FIELD_PAD = 16;
 
-	const b = landBounds( land );
+/** The world fields' bounds: the chunks' box (`chunks`: ci, cj per chunk) and FIELD_PAD round it,
+ * out to the world's 32 m grid, so every chunk lies inside. A chunk lies within 26 m of the land
+ * or where the floor has detail (SeabedTile.ts `floorCells`), which takes a reef's platform tens of
+ * metres beyond the land; past the bounds every field holds its edge's texels. */
+export function fieldBounds( chunks: Int32Array ): Bounds {
+
+	const b = { x0: Infinity, z0: Infinity, x1: - Infinity, z1: - Infinity };
+	for ( let k = 0; k < chunks.length; k += 2 ) {
+
+		const x0 = chunks[ k ] * SEABED_TILE, z0 = chunks[ k + 1 ] * SEABED_TILE;
+		b.x0 = Math.min( b.x0, x0 ); b.z0 = Math.min( b.z0, z0 );
+		b.x1 = Math.max( b.x1, x0 + SEABED_TILE ); b.z1 = Math.max( b.z1, z0 + SEABED_TILE );
+
+	}
 	const out = ( v: number, round: ( v: number ) => number, by: number ) => round( ( v + by ) / 32 ) * 32;
-	return { x0: out( b.x0, Math.floor, - 32 ), z0: out( b.z0, Math.floor, - 32 ), x1: out( b.x1, Math.ceil, 32 ), z1: out( b.z1, Math.ceil, 32 ) };
+	return { x0: out( b.x0, Math.floor, - FIELD_PAD ), z0: out( b.z0, Math.floor, - FIELD_PAD ), x1: out( b.x1, Math.ceil, FIELD_PAD ), z1: out( b.z1, Math.ceil, FIELD_PAD ) };
 
 }
 
