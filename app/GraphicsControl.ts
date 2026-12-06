@@ -1,12 +1,13 @@
-// The graphics menu's control: the player's choice stored, the live options applied, a reload for the rest.
+// The graphics menu's control: the player's choice stored and applied, a reload for another tier.
 //
 // The app's side of the game's graphics menu (game/front/Front.ts `GraphicsControl`): it holds the
 // player's choice (GraphicsSettings.ts: the stored record, or this load's tier's preset), stores
-// every change, applies a live option at once through the render pipeline's own setters (the
+// every change and applies an option at once through the render pipeline's own setters (the
 // resolution, the upscaling and the dynamic resolution through the frame's sizing, `setResolution`; the frame-rate cap
-// through the pacer, `setRate`; the clouds and the sharpening through `applySkyQuality`, with the
-// profile's other runtime settings as this load built them) and tells the menu which reload
-// options differ from what this load built. A reload saves the game first, says where the next load
+// through the pacer, `setRate`; the rest through `applySkyQuality`, with the profile's other
+// runtime settings as this load built them). A preset of another tier than this load's also
+// changes load settings no option names (GraphicsOptions.ts): the menu is told it waits for a
+// reload (`pending`). A reload saves the game first, says where the next load
 // opens (Opening.ts `reloadInto`: where the menu was opened, or the title alone on a page without a
 // world) and reloads the same address: the stored record
 // is read again as the page loads (PageSettings.ts); discarding them puts back what this load
@@ -36,13 +37,13 @@ function setPath( target: Record<string, unknown>, path: string, value: unknown 
 
 export function createGraphicsControl( render: RenderParts, frame: SceneFrame, game: Game | null, start: GraphicsRecord, stores: boolean ): GraphicsControl {
 
-	// what this load built: a reload option differs from it until the reload
+	// what this load built: another preset's tier differs from it until the reload
 	const loaded = start;
 	let record = start;
 	// the live part of the profile, as this load built it and as the player changes it
 	const runtime = structuredClone( render.runtimeQuality ) as QualityProfile;
 
-	const applyLive = ( id: string, choice: string ) => {
+	const apply = ( id: string, choice: string ) => {
 
 		const values = choiceValues( id, choice );
 		if ( id === 'resolution' || id === 'upscale' || id === 'dynamic' ) {
@@ -71,7 +72,7 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		const before = record;
 		record = next;
 		if ( stores ) saveGraphics( pageStore, record );
-		for ( const option of GRAPHICS_OPTIONS ) if ( option.applies === 'live' && before.options[ option.id ] !== record.options[ option.id ] ) applyLive( option.id, record.options[ option.id ] );
+		for ( const option of GRAPHICS_OPTIONS ) if ( before.options[ option.id ] !== record.options[ option.id ] ) apply( option.id, record.options[ option.id ] );
 
 	};
 
@@ -89,9 +90,10 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		},
 		discard() {
 
-			// (another preset changes reload settings no option names: it goes back as a whole)
-			const whole = record.base !== loaded.base;
-			const kept = GRAPHICS_OPTIONS.filter( ( o ) => o.group === 'display' || ( ! whole && o.applies === 'live' ) ).map( ( o ) => [ o.id, record.options[ o.id ] ] );
+			// (only another preset's tier waits: the choice goes back to what this load built as a whole,
+			// the display's options kept)
+			if ( record.base === loaded.base ) return;
+			const kept = GRAPHICS_OPTIONS.filter( ( o ) => o.group === 'display' ).map( ( o ) => [ o.id, record.options[ o.id ] ] );
 			// (a choice made again names the preset the merged options amount to)
 			const options = { ...loaded.options, ...Object.fromEntries( kept ) }, id = GRAPHICS_OPTIONS[ 0 ].id;
 			change( withChoice( { ...loaded, options }, id, options[ id ] ) );
@@ -110,10 +112,9 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		},
 		pending() {
 
-			// a preset of another tier than the one built changes reload settings no option names (the
-			// haze's grid, the environment's source, the render's baseline): it reloads as a whole
-			const preset = record.base !== loaded.base ? [ 'preset' ] : [];
-			return preset.concat( GRAPHICS_OPTIONS.filter( ( o ) => o.applies === 'reload' && o.fields.some( ( f ) => JSON.stringify( choiceValues( o.id, record.options[ o.id ] )[ f ] ) !== JSON.stringify( choiceValues( o.id, loaded.options[ o.id ] )[ f ] ) ) ).map( ( o ) => o.id ) );
+			// a preset of another tier than the one built changes load settings no option names (the
+			// render's baseline, the environment's source, the rain's shading): it reloads as a whole
+			return record.base !== loaded.base ? [ 'preset' ] : [];
 
 		},
 		reload( into ) {

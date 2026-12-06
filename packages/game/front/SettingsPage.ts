@@ -23,9 +23,10 @@ import { Question, textButton } from './Question.ts';
 // needs its data and its words. What is the menu's own: the display mode, the preset, the detection
 // and the language.
 //
-// - A live setting acts at once. One that takes a reload waits: its row carries a 金 tick and the foot
-//   shows 应用, which asks, saves the game and reloads into where the menu was opened from. Leaving
-//   with one waiting asks: apply, discard (what this load built), or stay.
+// - A setting acts at once. One that takes a reload (a preset of another tier, the language) waits:
+//   its row carries a 金 tick and the foot shows 应用, which asks, saves the game and reloads into
+//   where the menu was opened from. Leaving with one waiting asks: apply, discard (what this load
+//   built), or stay.
 // - The resolution's choices are named by their size in pixels as the output stands (its height,
 //   the width the view's aspect), and only those below the output's own height are offered besides
 //   the output's size itself (native); a stored height the output no longer exceeds shows as
@@ -263,10 +264,7 @@ export class SettingsPage {
 			flare: () => record().bloom === 'off',
 		};
 		const off = inactive[ id ];
-		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && option.choices.some( ( c ) => c.id === 'off' ) ? 'off' : record()[ id ], ( c ) => graphics.set( id, c ), {
-			inactive: off,
-			pending: option.applies === 'reload' ? () => graphics.pending().includes( id ) : undefined,
-		} );
+		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && option.choices.some( ( c ) => c.id === 'off' ) ? 'off' : record()[ id ], ( c ) => graphics.set( id, c ), { inactive: off } );
 
 	}
 

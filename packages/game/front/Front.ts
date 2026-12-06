@@ -32,8 +32,8 @@ import { SettingsPage } from './SettingsPage.ts';
 // seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
 //
 // It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
-// (app/GraphicsControl.ts), which stores the player's choice, applies a live option at once and
-// reloads for the rest, the player's other settings through the app's `PlayerSettings` (the
+// (app/GraphicsControl.ts), which stores the player's choice, applies an option at once and
+// reloads for a preset of another tier, the player's other settings through the app's `PlayerSettings` (the
 // game's, or before a world the app's own), and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
 // storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
@@ -47,15 +47,15 @@ export interface GraphicsControl {
 	readonly options: readonly GraphicsOption[];
 	/** the player's choice as it stands (the menu's) */
 	readonly record: GraphicsRecord;
-	/** a choice of one option: stored, applied at once when live */
+	/** a choice of one option: stored and applied at once */
 	set( id: string, choice: string ): void;
-	/** a whole preset */
+	/** a whole preset (another tier's waits for a reload) */
 	setPreset( tier: QualityTier ): void;
-	/** the reload options whose choice differs from what this load built */
+	/** what waits for a reload: `preset` while a preset of another tier than this load's is chosen */
 	pending(): string[];
 	/** a page's options back to the standard preset's */
 	reset( page: 'display' | 'graphics' ): void;
-	/** the reload options back to what this load built */
+	/** another tier's preset back to what this load built */
 	discard(): void;
 	/** forgets the stored choice and the measured tier, then reloads, which measures again */
 	detect( into: 'play' | 'title' ): void;

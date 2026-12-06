@@ -2,7 +2,7 @@
 //
 // It loads packages/render/GraphicsOptions.ts and Quality.ts and checks: every option's field is a
 // setting of the profile (QualityProfile) and every choice sets exactly the option's fields; every
-// tier's row is one choice of every option, so a preset reads as a set of choices; a live option
+// tier's row is one choice of every option, so a preset reads as a set of choices; every option
 // sets only runtime settings (Quality.ts `RUNTIME_SETTINGS`), each named where it is applied; a
 // named preset resolves to its tier with no overrides, and a changed option to overrides that, applied
 // through `qualityProfile`, give the profile its choices name; a preset keeps the display's options,
@@ -49,7 +49,7 @@ for ( const o of GRAPHICS_OPTIONS ) {
 		assert.ok( o.fields.every( ( f ) => same( choiceValues( o.id, id )[ f ], profileAt( QUALITY[ tier ], f ) ) ), `${ tier }'s row is no choice of ${ o.id }` );
 
 	}
-	if ( o.applies === 'live' ) for ( const f of o.fields ) assert.ok( RUNTIME_SETTINGS.some( ( r ) => f === r || f.startsWith( `${ r }.` ) ), `${ o.id } is live but ${ f } is a load setting (Quality.ts RUNTIME_SETTINGS)` );
+	for ( const f of o.fields ) assert.ok( RUNTIME_SETTINGS.some( ( r ) => f === r || f.startsWith( `${ r }.` ) ), `${ o.id }: ${ f } is a load setting (Quality.ts RUNTIME_SETTINGS); every option changes on a running page` );
 
 }
 // each runtime setting is applied where Quality.ts says
