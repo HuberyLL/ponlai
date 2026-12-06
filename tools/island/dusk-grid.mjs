@@ -436,7 +436,7 @@ const hazeReadJs = () => `async () => { ${ PAGE }
 	const add = ( name, elevation, distance ) => {
 
 		const e = elevation * DEG, d = { x: Math.cos( e ) * fx, y: Math.sin( e ), z: Math.cos( e ) * fz };
-		// in the frame: in front of the camera and inside its projection (unjittered under MSAA)
+		// in the frame: in front of the camera and inside its projection (unjittered under aa=off)
 		const v = cam.position.clone().set( d.x, d.y, d.z ).transformDirection( cam.matrixWorldInverse );
 		const p = cam.position.clone().set( d.x, d.y, d.z ).multiplyScalar( 1000 ).add( cam.position ).project( cam );
 		if ( ! ( v.z < 0 && Math.abs( p.x ) <= 1 && Math.abs( p.y ) <= 1 ) ) { outside.push( name ); return; }

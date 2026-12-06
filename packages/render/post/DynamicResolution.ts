@@ -33,7 +33,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   follow the pixel count either: their vertex work (the meadow's blades, the terrain, the sea's
 //   grid) is the same at any scale. Timed at fixed scales they cost a share of their time at
 //   scale 1 plus the rest in proportion to the pixel count (s^2): the share, `nonScaling`, was
-//   0.4 - 0.5 over the island and the horizon between scales 0.8 and 1.5, under MSAA and TAA alike
+//   0.4 - 0.5 over the island and the horizon between scales 0.8 and 1.5
 //   (TAA: 0.39 - 0.48 on fair, horizon, storm and close, its fixed part, the resolve among it,
 //   flat across the scales). It starts there and is measured again at every change of scale (the
 //   render-sized passes' median just before and just after), the median of the last SHARE_KEEP
@@ -138,18 +138,18 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   it and the page keeps its loading screen up over the first jump only. A scale is remembered
 //   once it has held STORE_AFTER seconds at the current key (main.ts leaves the memory off in an
 //   automated browser, so a measurement does not start where the last one ended; `drsStore=off`
-//   turns it off anywhere, `on` on there). The key holds the AA mode: a TAA frame (one sample
-//   per pixel, the resolve at the canvas's size) costs less per render pixel than a 4x MSAA one,
-//   so the two settle at different scales.
+//   turns it off anywhere, `on` on there). The key holds the AA mode: a TAA frame (the
+//   resolve at the canvas's size) and an `aa=off` one cost differently per render pixel, so the
+//   two settle at different scales.
 // - TAA (aa=taa, FSR 3) upscales in its resolve, which accumulates jittered renders into a history
 //   at the canvas's size: a change of scale resizes only the render-class targets (no pipeline, no
 //   graph rebuild, the history kept; FSR follows the new render size itself, and the jitter
 //   sequence's length follows the new ratio while its frame count runs on: fsr3/Fsr3Upscaler.ts,
 //   Jitter.ts). Its floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE
 //   times the render per axis (`maxUpscale`): below that a moving image has too few samples per
-//   output pixel. The quality floor is then the floor, and nothing goes below it. MSAA (FSR 1)
+//   output pixel. The quality floor is then the floor, and nothing goes below it. `aa=off` (FSR 1)
 //   keeps the tier's floor, the quality floor and the steps below it.
-// High's baseline (Quality.ts, RenderScale.ts `dynamicRange`): 1440p's pixel count with MSAA, the
+// High's baseline (Quality.ts, RenderScale.ts `dynamicRange`): 1440p's pixel count, the
 // level 60 fps is guaranteed at, with about 14 ms of GPU time a frame in the normal scenes: scale
 // 4/3 on the standard's 4K output (1920x1080 CSS at 2x, FSR 1's Quality 1.5x upscale), native on a
 // 2K display (2560x1440 at 1x). A load starts there; the
@@ -265,7 +265,7 @@ export interface DynamicResolutionOptions extends DynamicRange {
  * reconstructs the canvas from jittered renders, about eight samples per output pixel over its
  * sequence (Jitter.ts: L = 8 r^2, up to 64), so far below the canvas a moving image has too few
  * samples per pixel to hold its detail (FSR 2 and DLSS stop at 3x, their Ultra Performance mode,
- * as here). MSAA's FSR 1 path keeps the tier's floor and the quality
+ * as here). `aa=off`'s FSR 1 path keeps the tier's floor and the quality
  * floor below. */
 export const TEMPORAL_MAX_UPSCALE = 3;
 
@@ -1214,7 +1214,7 @@ function writeStore( storage: ScaleStore | null, key: string, scale: number ): v
 }
 
 /** The key a scale is remembered under: the tier, the antialiasing mode (a TAA frame's render costs
- * less than a 4x MSAA one's, so the two settle at different scales), its frame rate, the canvas's
+ * otherwise than an `aa=off` one's, so the two settle at different scales), its frame rate, the canvas's
  * size, the GPU and what steers it ('gpu' times or frame intervals: the fallback's scales are not
  * the GPU rule's). */
 export function renderScaleKey( renderer: THREE.WebGPURenderer, tier: string, aa: string, frameRate: number, canvasWidth: number, canvasHeight: number, steering: 'gpu' | 'frames' ): string {

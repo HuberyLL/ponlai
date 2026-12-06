@@ -85,7 +85,7 @@ type V4 = THREE.Node<'vec4'>;
 // the smaller of it and the roots' share), which reaches the same ambient occlusion. The islanders
 // and the game's props do not take it: they are not in the depth it reads (post/OpaquePrepass.ts).
 //
-// The frame (Pipeline.ts), at 4x and under the temporal modes (with the meadow's screen-space shadows, whose
+// The frame (Pipeline.ts), with the meadow's screen-space shadows (whose
 // vegetation depth pass it reads):
 //   opaqueDepth  the opaque scene's copies (post/OpaquePrepass.ts) at half resolution, single
 //                sampled, their distance along the view into a target of their own (drawn before
@@ -112,7 +112,7 @@ type V4 = THREE.Node<'vec4'>;
 // Cost (tools/render/profile-frame.mjs --compare, production builds on the high tier at the baseline, four of the kept
 // scenes, with the earlier 5x5 blur in one pass): the opaque depth and the three AO passes together take about 3 % of the frame's GPU time
 // (3.8 % on the meadow close-up), half what they took with three slices over the copies drawn into
-// the scene's 4x depth (5.5-6.5 %); the opaque pass, which had tested against those copies, takes
+// the scene's full-resolution depth (5.5-6.5 %); the opaque pass, which had tested against those copies, takes
 // 1-3 % more, so the frame gains 1-3 %.
 //
 // No temporal filter: the slices' rotation and the steps' offsets follow a fixed 4x4 pattern of
@@ -146,14 +146,14 @@ type V4 = THREE.Node<'vec4'>;
 // rises.
 //
 // On by default where it can run: the high tier's `ao` setting (Quality.ts) builds it at load, at
-// 4x and under the temporal modes with the meadow's screen-space shadows. `flags=gtao:false` builds without it (nothing here is
+// with the meadow's screen-space shadows. `flags=gtao:false` builds without it (nothing here is
 // declared, compiled or drawn, and the frame is the one without it to the byte), `flags=gtao` with
 // it on a tier whose setting is off. At run time `flags.gtao = false` skips its passes and the receivers
 // read 1, so tools/render/profile-frame.mjs --toggle "s.flags.gtao = on" times it. Its parameters are
 // `__PONLAI__.gtao` in debug builds; the AO map is shown with `fgview=gtao.r` (and the undenoised
 // one with `fgview=gtaoRaw.r`; graph/DebugView.ts).
 
-/** Built at load: at 4x and under the temporal modes with the meadow's screen-space shadows, where
+/** Built at load: with the meadow's screen-space shadows, where
  * the tier's `ao` setting or `flags=gtao` asks for it. */
 export const GTAO = MEADOW_SHADOWS && ( debugFlags.gtao === undefined ? qualityProfile( loadTier() ).ao : debugFlags.gtao !== false );
 
@@ -258,8 +258,8 @@ export function screenAOAt(): F {
 
 }
 
-/** The view z at each half-resolution texel: the nearer of sample 0 of its full pixel ( 2i, 2j ) in
- * the multisampled `depth` (the vegetation's) and the opaque copies' distance in `opaque` (-1e5
+/** The view z at each half-resolution texel: the nearer of its full pixel ( 2i, 2j ) in
+ * `depth` (the vegetation's) and the opaque copies' distance in `opaque` (-1e5
  * where nothing was drawn). */
 export function gtaoDepthMaterial( depth: THREE.Texture, opaque: THREE.Texture, projInv: THREE.Node<'mat4'> ): THREE.NodeMaterial {
 

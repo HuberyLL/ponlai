@@ -413,7 +413,7 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 //     surface lying in front of the opaque one (debug/RadianceAov.ts `isSea`); where the opaque
 //     sample sees the sky and the nearest surface stands more than 2 m and a pixel's height there
 //     over the sea (metres on the far sea, else a dark line along the horizon), the island's
-//     skyline under the multisampled resolve, it is land. The depth reads and the scaling sit in a
+//     skyline, it is land. The depth reads and the scaling sit in a
 //     branch on the uniform `groundLight` under 1, so the day draws none of it. The probe's surface
 //     rays take the land's share unless they ask for the sea's (`probe`).
 //

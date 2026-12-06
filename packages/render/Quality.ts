@@ -17,9 +17,9 @@
 // natively and drops to about 1080p's. The anti-aliasing is
 // temporal (`aa=taa`: FSR 3.1 specialised to this renderer, post/fsr3/), as most large games' is: it
 // holds still what moves by less than a pixel and upscales as it resolves; it costs some sharpness in
-// motion, and where surfaces without motion vectors glint (the sea) some ghosting. MSAA stays an option
-// for who wants the sharpest image: with no history it never ghosts or softens, and the test mode
-// is measured under it. The options draw the same content (post/Antialiasing.ts).
+// motion, and where surfaces without motion vectors glint (the sea) some ghosting. The test mode is
+// measured without anti-aliasing (`aa=off`, no history), which draws the same content
+// (post/Antialiasing.ts).
 //
 // Medium and low (their rows say how they were chosen) hold the same paused-page rules as high: the
 // test mode's frames are bit-identical between runs and equal a fresh load's; the default checks
@@ -27,7 +27,7 @@
 // dynamic render scale, so the menu's resolution and dynamic resolution apply on any of them.
 //
 // Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
-// any mode over it). Without multisampling or a temporal resolve geometric edges alias by a pixel's
+// any mode over it). Without a temporal resolve geometric edges alias by a pixel's
 // step and the meadow's widened blades are kept whole or dropped by their hash (Grass.ts), so no
 // tier runs `off`. No setting alters the weather,
 // clock or lighting state: a tier changes the cost, never the mood.
@@ -126,7 +126,7 @@ export interface QualityProfile {
 	// ---- load
 	// the scene's anti-aliasing (post/Antialiasing.ts; `?aa` overrides it) and the temporal modes'
 	// resolve
-	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`, `SCENE_SAMPLES`)
+	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`)
 	aa: AAMode;
 	// read by: RenderStages.ts createSeaAndPipeline, which hands it to the Pipeline
 	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts)
@@ -183,7 +183,7 @@ export interface QualityProfile {
 	// read by: the app's frame loop (post/FramePacer.ts)
 	frameRate: number;
 	// the output's sharpening over each mode's own (RCAS's weight times this; 0 none, 1 the look's):
-	// the temporal modes' and the upscale's (native MSAA has none to scale)
+	// the temporal modes' and the upscale's (native `aa=off` has none to scale)
 	// applied to: post/FSR.ts `setSharpening`
 	sharpening: number;
 
@@ -264,8 +264,8 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
 	// 1440p frame does not follow the pixel count, so their savings come from the fixed passes first
 	// (the meadow's screen-space shadows with their prepass, the ambient occlusion, the clouds' view and
-	// march) and then from a lower baseline of the dynamic render scale. Both keep MSAA (the temporal
-	// modes softened the meadow) and high's look settings; a setting that saved under 0.3 ms takes a
+	// march) and then from a lower baseline of the dynamic render scale. Both keep high's look
+	// settings; a setting that saved under 0.3 ms takes a
 	// cheaper value only where it costs nothing to see (the haze's grid, the sky's cadence).
 	medium: {
 		aa: 'taa',

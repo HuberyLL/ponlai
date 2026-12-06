@@ -154,7 +154,7 @@ try {
 		await frames();
 		const b = await page.screenshot( { path: paths[ 1 ] } );
 		const byteStable = a.equals( b );
-		// Paused frames are deterministic, but under GPU contention two MSAA frames have differed by a
+		// Paused frames are deterministic, but under GPU contention two paused frames have differed by a
 		// few levels in a handful of pixels (the noise S1 A/A pairs show too). A few pixels is GPU noise;
 		// a determinism bug changes whole regions: accept at most 8 levels per channel in at most
 		// 0.01 % of the pixels, as engine regression tests do.
@@ -280,7 +280,7 @@ try {
 			const pixel = y * width + x, z = depth[ pixel ];
 			if ( z !== previous.depth[ pixel ] ) result.changedDepthPixels ++;
 			if ( z < - 200 || z >= 0 || ! Number.isFinite( z ) ) continue;
-			// Avoid MSAA silhouette mixtures and reject sky/edge depths before classifying heights.
+			// Avoid silhouette mixtures and reject sky/edge depths before classifying heights.
 			if ( [ pixel - 1, pixel + 1, pixel - width, pixel + width ].some( ( i ) => Math.abs( depth[ i ] - z ) > 0.08 ) ) continue;
 			const nx = ( x + 0.5 ) / width * 2 - 1, ny = 1 - ( y + 0.5 ) / height * 2;
 			const vx = p[ 0 ] * nx + p[ 4 ] * ny + p[ 8 ] * 0.5 + p[ 12 ];

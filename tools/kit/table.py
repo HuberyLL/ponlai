@@ -5,17 +5,16 @@
 """Tables several labels' metrics side by side, per crop and metric, with ratios to a base column.
 
 It answers how several runs compare on the same crops: baseline.mjs labels or clip-metrics.py
-outputs, a column each, beside the references they were measured against. Use it instead of a
-per-task table script. For gate verdicts, use tools/kit/gates.py.
+outputs, a column each. Use it instead of a per-task table script. For gate verdicts, use
+tools/kit/gates.py.
 
 Usage:
     uv run tools/kit/table.py <metrics.json | label dir>... [options]
-    uv run tools/kit/table.py <root>/<sha>/baseline <root>/<sha>/taa --names msaa,taa
+    uv run tools/kit/table.py <root>/<sha>/taa <root>/<sha>/off --names taa,off
 
 Options:
     --names a,b,...      the columns' names, one per input; default each input's directory name
-    --base <name>        the column ratios divide by; default the first reference shown, else the first input
-    --refs msaa,gt       the reference roles shown as columns; default msaa,gt
+    --base <name>        the column ratios divide by; default the first input
     --entries glob,...   keep the entries whose name matches a glob
     --metrics m1,m2      keep only these metrics, in this order
     --crops c1,c2        keep only these crops, in this order
@@ -29,12 +28,10 @@ Each input is a metrics.json, or a directory holding one (a baseline.mjs label d
   clip-metrics   { "clip": [...], "view": ..., "crops": { ... } }: one entry, named
                  "<clip+clip>@<view>".
 
-Every crop holds a role per image ("test", the image measured; "msaa" and, when measured, "gt",
-its references), each a dict of metric -> value. A column of the table is an input's "test" values;
-the reference roles named by --refs add a column each, read from the first input that has the
-entry, because every input of one comparison is measured against the same references. A column
-with no value in an entry's table (a reference not measured, an input without that entry) is left
-out of it.
+Every crop holds the measured image's values under "test", a dict of metric -> value, already taken
+against the ground truth where a metric is (clip-metrics.py's header). A column of the table is an
+input's "test" values. A column with no value in an entry's table (an input without that entry) is
+left out of it.
 
 Rows are crop x metric, in the first input's order. When every input holds a single entry, those
 entries are compared whatever their names (two clip-metrics runs of different test dirs);
@@ -104,7 +101,6 @@ def main():
 	ap.add_argument( 'inputs', nargs='+' )
 	ap.add_argument( '--names' )
 	ap.add_argument( '--base' )
-	ap.add_argument( '--refs', default='msaa,gt' )
 	ap.add_argument( '--entries' )
 	ap.add_argument( '--metrics' )
 	ap.add_argument( '--crops' )
@@ -115,8 +111,7 @@ def main():
 	names = csvlist( a.names ) or [ n for n, _ in loaded ]
 	if len( names ) != len( loaded ):
 		sys.exit( f'table.py: {len( names )} names for {len( loaded )} inputs' )
-	refs = csvlist( a.refs ) or []
-	if len( set( names + refs ) ) != len( names ) + len( refs ):
+	if len( set( names ) ) != len( names ):
 		sys.exit( 'table.py: column names repeat (name the inputs with --names)' )
 
 	# Entry groups: one row group per entry name, each input's crops for it (or None).
@@ -142,24 +137,22 @@ def main():
 		if not metrics:
 			metrics = []
 			for c in crops:
-				for role in [ 'test' ] + refs:
-					r = first.get( c, {} ).get( role )
-					if isinstance( r, dict ):
-						metrics += [ m for m in r if m not in metrics and value( first, c, role, m ) is not None ]
+				r = first.get( c, {} ).get( 'test' )
+				if isinstance( r, dict ):
+					metrics += [ m for m in r if m not in metrics and value( first, c, 'test', m ) is not None ]
 		rows = []
 		for c in crops:
 			for m in metrics:
-				cells = { r: value( first, c, r, m ) for r in refs }
-				cells.update( { n: value( p, c, 'test', m ) for n, p in zip( names, per ) } )
+				cells = { n: value( p, c, 'test', m ) for n, p in zip( names, per ) }
 				rows.append( ( c, m, cells ) )
-		shown = [ x for x in refs + names if any( cells[ x ] is not None for _, _, cells in rows ) ]
+		shown = [ x for x in names if any( cells[ x ] is not None for _, _, cells in rows ) ]
 		tables.append( ( name, shown, rows ) )
 
 	base = a.base
 	if base is None:
-		base = next( ( r for r in refs if any( r in shown for _, shown, _ in tables ) ), names[ 0 ] )
-	elif base not in refs + names:
-		sys.exit( f'table.py: --base {base} is not a column ({", ".join( refs + names )})' )
+		base = names[ 0 ]
+	elif base not in names:
+		sys.exit( f'table.py: --base {base} is not a column ({", ".join( names )})' )
 
 	fmt = lambda v, d: '-' if v is None else f'{v:.{d}f}'
 	out = []
@@ -168,11 +161,11 @@ def main():
 		cols = shown if base in shown else [ base ] + shown
 		ratios = [ c for c in cols if c != base ]
 		out.append( f'### {name}\n' )
-		out.append( '| crop | metric | ' + ' | '.join( cols ) + ' | ' + ' | '.join( f'{c}/{base}' for c in ratios ) + ' |' )
+		out.append( '| ' + ' | '.join( [ 'crop', 'metric', *cols, *( f'{c}/{base}' for c in ratios ) ] ) + ' |' )
 		out.append( '|' + '---|' * ( 2 + len( cols ) + len( ratios ) ) )
 		for c, m, cells in rows:
 			rs = [ ratio( cells[ x ], cells[ base ] ) for x in ratios ]
-			out.append( f'| {c} | {m} | ' + ' | '.join( fmt( cells[ x ], 3 ) for x in cols ) + ' | ' + ' | '.join( fmt( r, 2 ) for r in rs ) + ' |' )
+			out.append( '| ' + ' | '.join( [ c, m, *( fmt( cells[ x ], 3 ) for x in cols ), *( fmt( r, 2 ) for r in rs ) ] ) + ' |' )
 			csvrows.append( dict( entry=name, crop=c, metric=m, **{ x: cells[ x ] for x in cols }, **{ f'{x}/{base}': r for x, r in zip( ratios, rs ) } ) )
 		out.append( '' )
 	print( '\n'.join( out ) )

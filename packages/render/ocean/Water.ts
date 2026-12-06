@@ -136,8 +136,8 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 //     the foam's amount from a mat into lace and strands, fresh white water (the band's parcels'
 //     on the beaches, the field's above SHORE_FRESH at the rock) as a lumpy, self-shadowed mass,
 //     thin foam translucent; it takes the whitecaps' place where it lies
-// Drawn after the opaque pass into the same multisampled target, depth-tested per sample against
-// the opaque surfaces, reading a copy of that pass's resolved colour, its linear depth and the
+// Drawn after the opaque pass into the same target, depth-tested against
+// the opaque surfaces, reading a copy of that pass's colour, its linear depth and the
 // sea's mirror (SeaMirror.ts), drawn ahead of the scene. Those images
 // hold radiance pre-exposed, and so does the water's own output (post/PreExposure.ts): it reads
 // them back in scene units (`sceneUnits`) and shades in scene units, and its `outputStruct` stores

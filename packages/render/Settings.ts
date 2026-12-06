@@ -69,7 +69,7 @@ const WEATHERS = [ 'clear', 'fair', 'cloudy', 'overcast', 'rain', 'storm', 'fog'
 const WIND_LEVELS = [ 'light', 'gentle', 'fresh', 'strong' ] as const satisfies readonly WindLevel[];
 const PRESETS = [ 'dawn', 'sunrise', 'noon', 'golden-hour', 'sunset', 'dusk', 'midnight' ] as const satisfies readonly DayPreset[];
 const TIERS = [ 'low', 'medium', 'high' ] as const satisfies readonly QualityTier[];
-const AA = [ 'taa', 'msaa', 'fsr3', 'off', 'gt' ] as const satisfies readonly AAMode[];
+const AA = [ 'taa', 'fsr3', 'off', 'gt' ] as const satisfies readonly AAMode[];
 
 /** The render pipeline's options. */
 export const RENDER_SETTINGS = {
@@ -92,8 +92,7 @@ export const RENDER_SETTINGS = {
 	seaFog: { type: 'switch', default: 'off', about: 'the deep sea fog' },
 	// quality, anti-aliasing and the frame
 	quality: { type: 'choice', default: 'high', values: TIERS, about: 'the quality tier, the settings menu\'s preset' },
-	aa: { type: 'choice', default: 'the tier\'s (high: msaa)', values: AA, about: 'the anti-aliasing mode (`gt` on debug pages only)' },
-	msaa: { type: 'choice', default: 'none', values: [ '1', '2', '4' ], about: 'the older alias of `aa`: `4` msaa, `1` and `2` off' },
+	aa: { type: 'choice', default: 'the tier\'s (taa); off in the test mode', values: AA, about: 'the anti-aliasing mode (`gt` on debug pages only)' },
 	fsrDebug: { type: 'switch', default: 'off', debug: true, about: 'FSR 3\'s debug view over its output, under `aa=taa` and `aa=fsr3`' },
 	post: { type: 'list', default: 'none', values: [ 'legacy', 'inline-composite', 'three-fsr', 'store-scene' ], about: 'the frame graph without the first performance round\'s changes' },
 	gpuTimer: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the dynamic resolution without its timestamp queries' },

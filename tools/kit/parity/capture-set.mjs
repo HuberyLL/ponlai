@@ -23,7 +23,7 @@
 //   --sweep "key=a,b,c"      each selected view once per value, repeatable (every combination)
 //   --quality <tier>         default high
 //   --aa <mode>              adds `aa=<mode>`; none by default (a build without the option loads unchanged)
-//   --q "<extra&query>"      added to every view's query (such as msaa=1)
+//   --q "<extra&query>"      added to every view's query (such as vegPrepass=0)
 //   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1728x1117@2
 //   --repeat                 capture each view twice and compare the two
 //   --jobs <n>               pages at once; default one per 5 captures (repeats counted), at most 2

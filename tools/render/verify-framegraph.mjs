@@ -1,7 +1,7 @@
 // Checks the frame graph's compiler and runtime on the CPU, with no browser and no GPU.
 //
-// It covers the frame graph (packages/render/post/graph/): the msaa4 graph and its variants
-// declared on the compiler; the order, culling, hazard and determinism rules; both attachment-op
+// It covers the frame graph (packages/render/post/graph/): the pipeline's graph at 4 samples (the
+// graph's multisampled case) and at 1 (the app's), and its variants declared on the compiler; the order, culling, hazard and determinism rules; both attachment-op
 // tables, and AttachmentOps stacked with other wrappers of the command encoder; the runtime on a
 // mock renderer (histories, resizes, clear flags), its warm-up and its introspection (describe,
 // dot, the counters, fgview's parsing); and the temporal modes' graph (one sample, the velocity

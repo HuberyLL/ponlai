@@ -15,7 +15,7 @@ Options:
     --max-px1 <n>        pass: fewer than n pixels over 1 level and none over 2; default 200, 0 for identity
     --crops <n>          worst regions saved per differing view; default 3
     --crop <px>          their size; default 256
-    --aa-floor           judge by each view's own run-to-run spread (both sets captured with --repeat)
+    --aa-floor           judge by each view's own A/A (run-to-run) spread (both sets captured with --repeat)
     --temporal           judge temporal AA captures by the tolerance (not with --aa-floor)
     --flip               with --temporal: add the mean NVIDIA FLIP, reported only (--with flip-evaluator)
     --crops-from <src>   cut the named crop anchors: ref, test, a directory or a JSON file
@@ -45,7 +45,8 @@ sides' captures (<view>.png, <view>.repeat.png) passes, and a failing view witho
 the test side is marked unconfirmed, so capture temporal sets with --repeat. `use` is the largest
 measurement / threshold ratio of the best pairing (pass: at most 1). The crops are those of
 --crops-from, else of the test side's JSON. FLIP is reported only: a frame's mean hides a missing
-flower entirely. MSAA sets stay pixel-exact (the default and --aa-floor).
+flower entirely. Sets without history (aa=off, the test mode) stay pixel-exact (the default and
+--aa-floor).
 
 --crops-from: `ref` or `test` reads <view>.json on that side, a directory reads <view>.json there,
 and a JSON file holds either one capture's `crops` (used for every view) or { view: crops }.

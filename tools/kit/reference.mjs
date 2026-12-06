@@ -3,8 +3,8 @@
 // A reference (a capture set, or a clip entry of baseline.mjs) is kept under `<root>/<sha>/` and
 // captured once per commit, capture-tool version and browser build, never once per task. A process
 // that runs the usual command gets reuse and waiting by itself: tools/kit/parity/capture-set.mjs
-// (`--reference`, `--check`) keeps capture sets here, tools/kit/parity/baseline.mjs its `baseline`
-// and ground-truth entries, and tools/kit/parity/carry.mjs fills an entry from an earlier commit
+// (`--reference`, `--check`) keeps capture sets here, tools/kit/parity/baseline.mjs its
+// ground-truth entries, and tools/kit/parity/carry.mjs fills an entry from an earlier commit
 // through the same claim. When to recapture a reference is method: tools/kit/parity/README.md.
 //
 // Usage:
@@ -19,9 +19,9 @@
 //     <set>/                             a capture set: <view>.png, <view>.repeat.png, .json, .log
 //       complete.json                    its manifest, written last
 //       .capturing/owner.json            while a process captures or extends it
-//     baseline/<tier>/rest/<view>/       baseline.mjs entries (capture-clip folders), each with its
-//     baseline/<tier>/clip/<clip>[@<view>]/  own complete.json (and .capturing/ while captured)
-//     gt/<tier>/..., gt-hi/high/...      the ground truth's entries, the same way
+//     gt/<tier>/rest/<view>/             baseline.mjs's ground-truth entries (capture-clip folders),
+//     gt/<tier>/clip/<clip>[@<view>]/    each with its own complete.json (and .capturing/ while captured)
+//     spot/high/clip/<clip>/             carry.mjs's spot frames (aa=off)
 //     <label>/...                        a test side's entries (baseline.mjs --label): not references
 //     carry/<A>/                         carry.mjs's checks from commit A
 //     .replaced/<path with ~>@<time>/    a reference replaced by a fresh capture (safe to delete)
@@ -80,8 +80,8 @@
 // costs a full reference round. So a set whose stored key differs from the request's only by
 // `browser` is verified under the claim, the stored set untouched meanwhile. Up to three stored
 // views (sampleViews: one each of the island by day, vegetation and water, preferring views the
-// request needs, and leaving out MSAA views whose stored A/A differed) are captured with the new
-// build into `.verify/` and compared with the stored frames: MSAA and aa=off by decoded pixels, the
+// request needs, and leaving out aa=off views whose stored A/A differed) are captured with the new
+// build into `.verify/` and compared with the stored frames: aa=off by decoded pixels, the
 // temporal modes (taa, fsr3, gt) with tools/kit/diff-set.py --temporal. All match: the build
 // joins `verifiedBrowsers` and the set is reused, and extended with the new build when a request
 // needs more. Any differ: the set is captured afresh, the samples kept as its first captures.
@@ -483,8 +483,8 @@ export const CLIP = {
 // ------------------------------------------------------------------ a new browser build
 
 // The sample views that vouch for a set under a new browser build, one per kind of content a
-// browser update could render differently: the island by day, vegetation (alpha-to-coverage,
-// derivatives), water (the ocean's compute and the view through it). Each list in order of
+// browser update could render differently: the island by day, vegetation (the dithered
+// cut-outs, derivatives), water (the ocean's compute and the view through it). Each list in order of
 // preference.
 const SAMPLES = [
 	[ 'island-fair-noon', 'horizon-fair-noon', 'low-36', 'island-clear-golden' ],
@@ -495,7 +495,7 @@ const SAMPLE_COUNT = 3;
 
 /** Up to three stored views of a set to capture again with a new build: a view of each SAMPLES
  * list, the views the request needs first (on a mismatch they become the new set's first
- * captures), then any stored view. An MSAA view whose stored A/A differed is left out: it is
+ * captures), then any stored view. An aa=off view whose stored A/A differed is left out: it is
  * compared by identity. */
 export function sampleViews( coverage, want, temporal ) {
 
@@ -534,7 +534,7 @@ function runDiff( args, out ) {
 /**
  * Captures a set's sample views with the browser build of `key` into `scratch` (through the
  * request's own capture, so with the set's options) and compares them with the stored frames: an
- * MSAA (or aa=off) view by decoded pixels, a temporal one with diff-set.py --temporal (against the
+ * aa=off view by decoded pixels, a temporal one with diff-set.py --temporal (against the
  * stored capture and its repeat, when stored). Resolves to { ok, views, captured, rule, why }.
  */
 async function verifySamples( spec, m, dir, scratch ) {

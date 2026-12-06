@@ -1493,8 +1493,8 @@ export function meadowGroundRuns( at: V3, key: V3, up: F ): V2 {
  * turf and the stones alike. */
 export function meadowLayerLight( run: F ): F {
 
-	// held at 0: an interpolated run (the ground's, a varying) taken outside its triangle at a
-	// multisampled edge can fall below it, where the exponential would light the pixel many times over
+	// held at 0: an interpolated run (the ground's, a varying) taken outside its triangle at an
+	// edge can fall below it, where the exponential would light the pixel many times over
 	return exp( max( run, 0 ).div( - layerMean ) );
 
 }

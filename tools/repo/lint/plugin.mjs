@@ -220,7 +220,7 @@ const vegetationTag = {
 	meta: {
 		...docs( 'vegetation is found by userData.vegetation, never by alphaToCoverage' ),
 		messages: {
-			found: 'Reading `alphaToCoverage` does not tell vegetation: it is off without multisampling (the temporal modes) and on for other cut-outs. Find vegetation materials by their tag, `material.userData.vegetation === true` (set by `markVegetation`). Setting `alphaToCoverage` is fine. Read the header of packages/render/vegetation/Coverage.ts.',
+			found: 'Reading `alphaToCoverage` does not tell vegetation: the scene has one sample, so no vegetation material sets it, and another cut-out might. Find vegetation materials by their tag, `material.userData.vegetation === true` (set by `markVegetation`). Setting `alphaToCoverage` is fine. Read the header of packages/render/vegetation/Coverage.ts.',
 		},
 	},
 	create( context ) {

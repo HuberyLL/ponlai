@@ -93,7 +93,7 @@ type V4 = THREE.Node<'vec4'>;
 //   still. Nothing in the frame reads the previous frame's exposure before the meter.
 // - A stepped clip (capture-clip.mjs, `window.__PONLAI_CLIP__` set) snaps the same way on every
 //   frame: a temporal rest converged on a stopped clock jumps to its target while running frames
-//   still lag behind theirs, so a clip compared with its rest or with MSAA would differ by the lag
+//   still lag behind theirs, so a clip compared with its rest or with the ground truth would differ by the lag
 //   alone. Freezing the adaptation on every side compares the images, not the adaptation.
 // - EV stays absolute (scene units to the exposed image). `hdr` is stored pre-exposed by 2^P
 //   (PreExposure.ts), so the display chain reads the exposure as 2^( EV - P ) (Pipeline.ts

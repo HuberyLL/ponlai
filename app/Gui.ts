@@ -94,16 +94,15 @@ export function createGui( render: RenderParts, island: IslandParts, page: PageP
 	frameStats.onReadout = () => { for ( const c of statsF ) c.updateDisplay(); };
 	frameStats.extra = () => `scale ${ resolution.scale }   GPU ${ resolution.gpu }`;
 	// The anti-aliasing mode (post/Antialiasing.ts) is built into materials and the frame graph, so a
-	// change reloads the page with `aa=` (the older `msaa` alias dropped). It shows the running mode,
-	// the tier's default or the URL's (`msaa`, high's, first), and the ground truth (URL only) is listed
-	// while it runs.
+	// change reloads the page with `aa=`. It shows the running mode, the tier's default or the
+	// URL's, and the ground truth (URL only) is listed while it runs.
 	const antialiasingF = gui.addFolder( 'Antialiasing' );
-	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'MSAA': 'msaa', 'FSR': 'fsr3', 'Off': 'off' };
+	const aaChoices: Record<string, AAMode> = { 'TAA': 'taa', 'FSR': 'fsr3', 'Off': 'off' };
 	if ( AA_MODE === 'gt' ) aaChoices[ 'Ground truth' ] = 'gt';
 	antialiasingF.add( { mode: AA_MODE }, 'mode', aaChoices ).name( 'mode (reloads)' ).onFinishChange( ( mode: AAMode ) => {
 
 		if ( mode === AA_MODE ) return;
-		reloadWith( { aa: mode, msaa: null, gui: gui._hidden ? null : '' } );
+		reloadWith( { aa: mode, gui: gui._hidden ? null : '' } );
 
 	} );
 	// The temporal resolve's settings (Quality.ts `taa`), live: a change restarts the rest of a paused

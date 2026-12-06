@@ -18,20 +18,18 @@ export interface PostOptions {
 	compositeOnce: boolean;
 	// FSR 1 from FSR.ts (EASU pass, sharpening folded into the canvas pass), or three's FSR1Node
 	fsrPort: boolean;
-	// the legacy attachment ops (`fgOps=legacy`) discard the scene target's samples in the rain;
-	// false (`post=store-scene`) keeps them (the derived ops follow `fgOps` alone, see
-	// AttachmentOps.ts: `post=store-scene` maps to its `store` mode)
-	discardScene: boolean;
 }
 
 export const DEFAULT_POST_OPTIONS: Readonly<PostOptions> = {
-	hazeGrid: DEFAULT_HAZE_GRID, compositeOnce: true, fsrPort: true, discardScene: true,
+	hazeGrid: DEFAULT_HAZE_GRID, compositeOnce: true, fsrPort: true,
 };
 
+// (`post=store-scene` sets no option here: it picks the attachment ops' `store` table,
+// graph/AttachmentOps.ts)
 const LEGACY_SWITCHES: Record<string, Partial<PostOptions>> = {
 	'inline-composite': { compositeOnce: false },
 	'three-fsr': { fsrPort: false },
-	'store-scene': { discardScene: false },
+	'store-scene': {},
 };
 
 /** The defaults (with a tier's options over them), with `?post=legacy` (every switch below) or

@@ -1,11 +1,12 @@
 """The parity tolerance: when two paused frames of a temporal AA mode (taa) count as the same
-image. MSAA paused frames are bit-identical between runs and are compared exactly.
-Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
+image. Paused frames without history (aa=off, the test mode) are bit-identical between runs and
+are compared exactly. Imported by diff-set.py (--temporal); every threshold lives in TEMPORAL below.
 
-Why a tolerance: MSAA paused frames are bit-identical between runs, temporal ones are not. The GPU
-ends a render pass on its own (a tile's binned geometry overflows, preemption) at points that vary from draw to
-draw, and a split pass shades a few samples differently (mostly through fragment derivatives). MSAA
-shows one frame, so a glitch in it is gone the next frame; the temporal rest averages 40 frames and
+Why a tolerance: paused frames without history are bit-identical between runs, temporal ones are
+not. The GPU ends a render pass on its own (a tile's binned geometry overflows, preemption) at
+points that vary from draw to draw, and a split pass shades a few samples differently (mostly
+through fragment derivatives). A mode without history shows one frame, so a glitch in it is gone
+the next frame; the temporal rest averages 40 frames and
 freezes whatever glitches those frames held. Making that bit-exact would cost product changes we
 chose not to make, so temporal frames are compared the way engine screenshot tests compare frames:
 per-pixel differences under a level are ignored, the share of pixels over it is bounded on the
@@ -22,7 +23,7 @@ The model (all levels are 8-bit code values of the PNG, per channel):
   - NVIDIA FLIP (perceptual difference), reported only and only when flip-evaluator is installed:
     the levels above are the gate, since FLIP's mean over a frame is too forgiving of small regions.
 
-Calibration: every A/A pair of one build recorded (taa and msaa; quiet and contended GPU;
+Calibration: every temporal A/A pair of one build recorded (quiet and contended GPU;
 forced strike, storm, rain; vegPrepass=0), and synthetic regressions cut into those frames (a 1-level change over a 48 px
 square, a recoloured flower patch, a 0.25 px shift of a 384 px crop, a missing 6 px flower or the
 islander's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43 of

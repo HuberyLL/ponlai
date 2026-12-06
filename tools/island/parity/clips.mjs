@@ -96,7 +96,7 @@ export const CLIPS = {
 		about: 'a camera move placed each frame by shotCamera( i ), a function the --setup code defines (the view\'s pose held when it defines none), the scene running: whole frames for footage' },
 	// camera motion over a frozen scene
 	'static-jitter': { view: 'meadow-close', clock: 'paused', frames: 64, path: [ 'still' ],
-		about: 'a still camera and a paused scene: under MSAA every frame is the same; a temporal resolve shows its jitter and convergence' },
+		about: 'a still camera and a paused scene: without history (aa=off) every frame is the same; a temporal resolve shows its jitter and convergence' },
 	'pan-slow': { view: 'meadow-close', clock: 'paused', frames: 64, path: [ 'yaw', 0.05 ], gtDense: [ WINDOW ],
 		about: 'a slow pan (3 degrees a second at 60 fps, about 2 canvas px a frame)' },
 	'pan-fast': { view: 'meadow-close', clock: 'paused', frames: 64, path: [ 'yaw', 0.5 ],
@@ -148,7 +148,7 @@ export function clipNames( group = 'all' ) {
 
 }
 
-// The anti-aliasing baseline's entries per quality tier (tools/kit/parity/baseline.mjs): on high
+// The anti-aliasing gates' entries per quality tier (tools/kit/parity/baseline.mjs): on high
 // every view at rest (the parked weathers' too, run only when named), the views of the default
 // group also as whole frames (for the overall fidelity gate), and the gates' clips; on medium and
 // low six views at rest. Medium and low are named by `--tiers` (the default runs high, the reference).
@@ -174,7 +174,8 @@ export const BASELINE_PLAN = {
 
 // The carry-over's spot checks (tools/kit/parity/carry.mjs): a camera move over the meadow (paused
 // clock) and the islander walking under the running clock (the walk, the wind in the meadow
-// behind); the rest views whose ground truth is checked, the first one stored taken.
+// behind), captured under aa=off; the rest views whose ground truth is checked, the first one
+// stored taken.
 export const CARRY_SPOT = { clips: [ 'pan-slow', 'islander-walk' ], gtViews: [ 'island-fair-noon', 'meadow-close', 'meadow-24', 'flowers-close', 'rim-sea' ] };
 
 // The ground truth's frames: every frame of a clip of up to 60 frames, else

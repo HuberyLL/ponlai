@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 - **Fog**: volumetric distance and height fog
 - **Vegetation**: instanced plants with LOD, animated by the wind
 - **Post-processing**: auto exposure with the Purkinje shift, local tone mapping, LUT colour
-  grading, physically based bloom, TAA or MSAA, FSR upscaling, dynamic resolution
+  grading, physically based bloom, TAA, FSR upscaling, dynamic resolution
 
 ### Built for AI agents to iterate on their own
 

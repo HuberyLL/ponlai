@@ -184,7 +184,8 @@ Check: none; judgement.
 ### Sample counts
 
 WebGPU multisamples with 1 or 4 samples only, and **r187** turns a sample count of 2 into 1, which
-means no MSAA. The scene's sample count comes from the anti-aliasing mode (`post/Antialiasing.ts`).
+means no multisampling. The scene has one sample in every anti-aliasing mode
+(`post/Antialiasing.ts`); a target of its own may take 4 (`lighting/SwimmerShadows.ts`).
 
 Check: the byte comparison of the parity captures.
 
@@ -208,9 +209,9 @@ Check: none; judgement.
 
 ### Vegetation's cut-outs
 
-The vegetation's cut-outs use alpha to coverage under MSAA only. Find vegetation materials by
-`userData.vegetation`, never by `alphaToCoverage`, which is off without multisampling
-(`vegetation/Coverage.ts`, `post/Antialiasing.ts`).
+The vegetation's cut-outs are a dithered alpha test: the scene has one sample, so alpha to coverage
+has no samples to give. Find vegetation materials by `userData.vegetation`, never by
+`alphaToCoverage` (`vegetation/Coverage.ts`, `post/Antialiasing.ts`).
 
 Check: the lint rule `ponlai/vegetation-tag`.
 

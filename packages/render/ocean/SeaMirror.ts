@@ -67,9 +67,8 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // camera, which culls
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
 // stems switch where they are LEVEL_SWITCH.pixels of the mirror's own pixels wide). A vegetation
-// material (alpha to coverage at 4x, the depth prepass's equal test: VegetationPrepass.ts) takes a
-// clone in the mirror that tests its alpha and writes its depth itself, single-sampled, without the
-// temporal modes' dither. An islander's skinned mesh is copied bound to its skeleton. The copies are
+// material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror that
+// tests its alpha and writes its depth itself, without the dither. An islander's skinned mesh is copied bound to its skeleton. The copies are
 // made as their meshes appear, follow their transforms, geometry and visibility, and are disposed a
 // few renders after their meshes leave, as the opaque prepass's are (post/OpaquePrepass.ts).
 //
@@ -182,7 +181,6 @@ function mirrorMaterial( source: THREE.NodeMaterial ): THREE.NodeMaterial {
 	for ( const key of Object.getOwnPropertyNames( source ) ) if ( typeof own[ key ] === 'function' ) copy[ key ] = own[ key ];
 	m.userData.prepassOpaque = false;
 	m.userData.prepassOn = false;
-	m.alphaToCoverage = false;
 	m.alphaTestNode = null;
 	if ( ! ( m.alphaTest > 0 ) ) m.alphaTest = 0.5;
 	m.depthWrite = true;

@@ -351,8 +351,8 @@ export class StormSea {
 
 	}
 
-	/** Registers the storm's draws and kernels with the frame graph's water pass (MSAA draws the
-	 * spray in the water scene): the spray's mesh, the foam's step and clear and the spray's
+	/** Registers the storm's draws and kernels with the frame graph's water pass (`aa=off` draws
+	 * the spray in the water scene): the spray's mesh, the foam's step and clear and the spray's
 	 * kernels, so the graph's warm-up compiles them before a storm's onset, without running them
 	 * (the calm sea's state stays as it is). Call it with the spray's mesh in the water scene. */
 	registerLatent( graph: SceneLatents ): Promise<void> {

@@ -33,7 +33,7 @@ export const USER_DATA = {
 	vegetation: {
 		on: 'material', sets: 'vegetation/Coverage.ts markVegetation',
 		reads: 'SunShadow.ts, VegetationPrepass.ts, OpaquePrepass.ts, vegetation/Registry.ts, the rain\'s bake, the kinds\' view, the island\'s wind probe and terrain',
-		means: 'a cut-out vegetation material: it takes the vegetation\'s shadow filter and the depth prepass, and is found by this mark, never by alphaToCoverage',
+		means: 'a cut-out vegetation material: it takes the vegetation\'s shadow filter and the depth prepass, and is found by this mark, never by a material flag',
 	},
 	meadowDetail: {
 		on: 'material', sets: 'the island\'s terrain material', reads: 'vegetation/Coverage.ts (documented there)',

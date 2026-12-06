@@ -137,7 +137,7 @@ const SOFT_POINTS = 16, SEARCH_POINTS = 8, SOFT_MOST = 8;
 // Post Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014), and as the plants' stipple
 // does (vegetation/Coverage.ts `stippleThreshold`): every 16 frames give each pixel 16 turns, which
 // the resolve averages. At rest it follows the rest sequence's indices, so a paused frame is the same
-// however it was reached; at 4x and one sample (the test mode) the turn stays fixed. The sun's own
+// however it was reached; under `aa=off` (the test mode) the turn stays fixed. The sun's own
 // narrow disk keeps its fixed turn.
 const WIDE_TURN = 5.588238;
 const SOFT_DISK = poissonDisk( SOFT_POINTS, 0x50f7d15 );

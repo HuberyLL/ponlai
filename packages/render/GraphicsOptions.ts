@@ -98,10 +98,9 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	option( 'dynamic', 'display', 'live', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ) ),
 	// the pacer's rate: 0 renders on every refresh
 	option( 'frameRate', 'display', 'live', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ '90', 90 ], [ '120', 120 ], [ 'max', 0 ] ] ) ),
-	// how the edges are resolved: temporal, multisampled, or AMD's FSR (the meadow needs one: no `off`)
-	option( 'aa', 'image', 'reload', [ 'aa' ], choices( 'aa', [ [ 'taa', 'taa' ], [ 'msaa', 'msaa' ], [ 'fsr3', 'fsr3' ] ] ) ),
-	// the share of the resolution that is rendered and upscaled, whatever the anti-aliasing (FSR's
-	// and DLSS's ratios); auto: the tier's own pixel count (high's is 1440p's at 4K output)
+	// (no anti-aliasing option: the game runs its TAA, the tier's `aa`)
+	// the share of the resolution that is rendered and upscaled (FSR's and DLSS's ratios); auto:
+	// the tier's own pixel count (high's is 1440p's at 4K output)
 	option( 'upscale', 'image', 'live', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ) ),
 	option( 'sharpening', 'image', 'live', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ) ),
 	option( 'filtering', 'image', 'reload', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
@@ -137,7 +136,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 5;
+export const GRAPHICS_VERSION = 6;
 
 const same = ( a: unknown, b: unknown ): boolean => JSON.stringify( a ) === JSON.stringify( b );
 

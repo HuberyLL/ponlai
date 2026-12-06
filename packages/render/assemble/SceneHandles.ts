@@ -173,7 +173,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			// the scene's anti-aliasing, the pipelines created so far and the frame graph's state and
 			// dev counters, for the clip and first-use tools
 			aa: AA_MODE,
-			// where the mode came from: the URL (`aa`, `msaa`) or the quality tier's `aa` setting
+			// where the mode came from: the URL's `aa`, the test mode or the quality tier's `aa` setting
 			aaSource: AA_SOURCE,
 			pipelines: pipelineCount?.total ?? 0,
 			graph: graphDiagnostics(),

@@ -139,14 +139,12 @@ The following rendering and A/B options are read at load. The runtime switches f
 page are in `packages/render/debug/DebugFlags.ts`.
 
 - `aa` selects the anti-aliasing mode (`packages/render/post/Antialiasing.ts`), over the tier's
-  `aa` setting. Every tier's default is `taa`. The GUI's Antialiasing control reloads the page
-  with any of TAA, MSAA, FSR and Off; the game's settings menu offers all but Off.
-  - `msaa`: 4 samples, upscaled by FSR 1.
-  - `off`: one sample.
+  `aa` setting. Every tier's default is `taa`; a paused page loads `off` (the test mode). The GUI's
+  Antialiasing control reloads the page with any of TAA, FSR and Off; the game's settings menu has
+  no anti-aliasing option.
+  - `off`: one sample, no history (the test mode).
   - `taa`: the game's TAA, AMD's FSR 3.1 upscaler specialised for this renderer (below).
   - `fsr3`: FSR 3.1 as AMD ships it, kept for comparison with `taa`.
-  - `msaa` is also an older option, an alias of `aa`: `4` reads as `aa=msaa`, and `1` and `2` as
-    `aa=off`, since WebGPU multisamples with 1 or 4 samples only.
 
   The capture and parity tools apply the temporal tolerances through their own `--aa` option, so a
   set of captures under a temporal mode passes `--aa taa`.
@@ -166,7 +164,7 @@ page are in `packages/render/debug/DebugFlags.ts`.
     diagnostics' `taa.lastEvent`; `__PONLAI__.taa.restart()` restarts it by hand. The diagnostics'
     `taa` block has an `fsr3` block: the live constants, frame index, phase count, jobs and clears.
     `__PONLAI__.fsr3` is the upscaler.
-  - FSR needs the composite pass; `post=inline-composite` and `post=legacy` run msaa instead.
+  - FSR needs the composite pass; `post=inline-composite` and `post=legacy` run off instead.
   - Flags: `flags=fsrMipBias:false` removes the terrain's mip bias (live: `__PONLAI__.flags`).
     `flags=fsrAutoReactive:true` runs the reactive-mask generator (read at load).
     `flags=fsrJitterSign:-1` and `fsrMotionScale:<k>` scale the jitter and the motion vectors that
@@ -276,8 +274,8 @@ The lighting layer on its own (`packages/render/debug/LightLayer.ts`, read at lo
   leaves, wood, figure, other: `packages/render/debug/Classes.ts`). `radiance`'s `aov: 'class'`
   decodes it per cell. The sky and the sea are told apart by depth.
   - Emissive surfaces (the yunpeng's glow) spoil their codes and read as no kind, and so does a
-    pixel whose samples blend two kinds. So load the page with `aa=off`: under MSAA, the
-    alpha-tested leaves partly cover half the island's pixels.
+    pixel that blends two kinds. So load the page with `aa=off` (a paused page does): a temporal
+    mode blends each pixel's kinds over frames.
   - The codes are stored at the pre-exposure's scale but never above 2^15, so a page pre-exposed
     past the half float's range (a deep overcast night) still decodes. Past 2^15, the haze and
     emission over the codes keep the pre-exposure's scale, 2^( P - 15 ) times larger than the
@@ -802,8 +800,7 @@ the two equal).
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high` | high | render | the quality tier, the settings menu's preset |
-| `aa` | `taa`, `msaa`, `fsr3`, `off`, `gt` | the tier's (high: msaa) | render | the anti-aliasing mode (`gt` on debug pages only) |
-| `msaa` | `1`, `2`, `4` | none | render | the older alias of `aa`: `4` msaa, `1` and `2` off |
+| `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |

@@ -43,7 +43,7 @@
 //
 // Readiness. Every capture waits until the page is up (`__PONLAI__` and the diagnostics exist, the
 // floor's frames rendered, the loading screen's fade finished: a screenshot during the fade has the
-// screen blended over the frame). A paused page (MSAA or off) then waits for its `settled` signal
+// screen blended over the frame). A paused page (aa=off) then waits for its `settled` signal
 // with the loop running (docs/reference/test-mode.md; past --timeout it goes on and prints
 // `unsettled`) and is captured once its image stops changing: grabbed every --stable-every frames,
 // with the loop stopped for each grab, and captured once --stable-repeats comparisons in a row
@@ -52,7 +52,7 @@
 // the evals changed need not be in its key), and it is captured once the rest has converged
 // (`diag.taa.converged`) and `settled` holds (packages/render/post/TemporalRest.ts; the --stable-*
 // options do not apply; with `tier.taa.restSequence=0` there is no rest and the page is compared
-// like an MSAA one). A running page waits --ready-frames. The rule and its evidence:
+// like an aa=off one). A running page waits --ready-frames. The rule and its evidence:
 // tools/kit/capture-browser.mjs, "readiness by stability". The frame loop is stopped (the GPU queue
 // drained) for the screenshot, which is the compositor's image PNG-encoded for speed: the pixels of
 // Playwright's screenshot, not its bytes, so compare captures by decoded pixels. Under --frames n

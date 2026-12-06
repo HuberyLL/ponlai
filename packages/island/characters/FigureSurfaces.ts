@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, diffuseColor, dot, float, mix, normalView, positionViewDirection, pow, texture, uniform, vec4, vertexColor } from 'three/tsl';
-import { ALPHA_TO_COVERAGE, TEMPORAL, GroundBounceLightingModel, meterKey, writeMeter, type AmbientReceiver, useLeafCoverage } from '../../render/index.ts';
+import { TEMPORAL, GroundBounceLightingModel, meterKey, writeMeter, type AmbientReceiver, useLeafCoverage } from '../../render/index.ts';
 import { addSkinnedMotion, KIND } from './CharacterMaterial.ts';
 
 type V3 = THREE.Node<'vec3'>;
@@ -12,8 +12,8 @@ type Reflected = { directDiffuse: V3 };
 // is (three's physical model with the ground's bounce):
 // - the body's painted parts (head, body, legs, sandals, the shell under the feathers):
 //   vertex colours as linear albedo, rough cloth, skin and leather a little smoother;
-// - the feathers: cards cut from a photograph of a white feather (alpha to coverage under 4x, a
-//   plain cut-out otherwise, the leaves' coverage band under the temporal modes), lit through as
+// - the feathers: cards cut from a photograph of a white feather (the leaves' dithered coverage
+//   band, vegetation/Coverage.ts), lit through as
 //   thin vanes are: wrapped light on the shade side and a glow against the sun;
 // - the hats' woven bamboo: a wicker texture tinted to the straw of a bamboo hat, its ribs, rings
 //   and bound rim (geometry a little proud of the weave) darker through the vertex colours.
@@ -76,7 +76,7 @@ class FeatherLighting extends GroundBounceLightingModel {
 export function makeFeatherMaterial( map: THREE.Texture ): THREE.MeshStandardNodeMaterial {
 
 	const alphaTest = 0.2;
-	const mat = new THREE.MeshStandardNodeMaterial( { map, alphaTest, alphaToCoverage: ALPHA_TO_COVERAGE, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 } );
+	const mat = new THREE.MeshStandardNodeMaterial( { map, alphaTest, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 } );
 	mat.name = 'feathers';
 	// the cut-out reads the photograph's alpha (a colour node without it would draw whole cards);
 	// each card's vertex colour darkens its root end, under the row above, and sets it a little

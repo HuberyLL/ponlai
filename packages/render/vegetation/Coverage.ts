@@ -1,39 +1,28 @@
 import type * as THREE from 'three/webgpu';
 import { Fn, float, max, fwidth, fract, diffuseColor, screenCoordinate, ivec2, int, vec2, dot } from 'three/tsl';
-import { ALPHA_TO_COVERAGE, TEMPORAL } from '../post/Antialiasing.ts';
+import { TEMPORAL } from '../post/Antialiasing.ts';
 import { jitter } from '../post/Jitter.ts';
 import { LEAF_ALPHA_TEST } from './LeafTexture.ts';
 
-// How vegetation's cut-outs and blades cover a pixel by anti-aliasing mode, and its tag.
+// How vegetation's cut-outs and blades cover a pixel, and its tag.
 //
-// How the vegetation's cut-outs and thin blades cover a pixel, by the anti-aliasing mode
-// (post/Antialiasing.ts), and the tag that finds vegetation materials:
-// - `ALPHA_TO_COVERAGE` picks the coverage path by the scene's samples; single-sampled, leaves take
-//   a plain alpha test and blades a dither (`coverageDither`). Under the temporal modes the leaves'
-//   test is a coverage band from the cutoff inward instead, dithered by the same threshold
-//   (`coverageAlphaTest`, `useLeafCoverage`).
-// - To find vegetation materials read `userData.vegetation` (`markVegetation`), never
-//   `alphaToCoverage`: it is off without multisampling, and the depth prepass
-//   (VegetationPrepass.ts) turns it off on the shaded draws. The terrain's meadow detail is flagged
-//   `userData.meadowDetail` instead, so it never takes the vegetation's shadow filter.
+// The scene has one sample (post/Antialiasing.ts), so the vegetation's cut-outs and thin blades
+// cover a pixel by a dithered alpha test, and the tag finds vegetation materials:
+// - Grass blades test their coverage against an ordered 4x4 dither (`coverageDither`); leaves test
+//   a coverage band from the cutoff inward against the same threshold (`coverageAlphaTest`,
+//   `useLeafCoverage`). Under the temporal modes the threshold steps from frame to frame, so the
+//   resolve averages the coverage; under `aa=off` it is fixed per pixel.
+// - To find vegetation materials read `userData.vegetation` (`markVegetation`), never a material
+//   flag. The terrain's meadow detail is flagged `userData.meadowDetail` instead, so it never takes
+//   the vegetation's shadow filter.
 // - A plant's two levels cross-fade by a stipple (`stippleThreshold`, PlantInstances.ts): each
 //   pixel of a plant in the switch's band is drawn by one level or the other, never both and never
 //   neither.
 
 type F = THREE.Node<'float'>;
 
-// Whether the vegetation's cut-outs and thin blades use alpha to coverage (the AA mode's plan,
-// post/Antialiasing.ts: with 4 samples only). WebGPU multisamples with 4 samples or none (three
-// maps any other count to one sample), and with one sample there is no coverage to give: the
-// pipeline then ignores alpha, so the softened alpha-tested edges and the grass's lowered coverage
-// would all draw solid. Without it leaves take a plain alpha test at the cutoff their
-// coverage-preserving mips were built for (`leafAlphaTexture`), and grass blades an ordered 4x4
-// dither (`coverageDither`); under the temporal modes the leaves take a dithered band from the
-// cutoff inward (`coverageAlphaTest`).
-export { ALPHA_TO_COVERAGE };
-
 // Tags a material as vegetation (leaves and grass blades) for passes that treat it apart, such
-// as a lighter shadow filter. `alphaToCoverage` cannot tell: it is off without multisampling.
+// as a lighter shadow filter and the depth prepass (VegetationPrepass.ts).
 // The tag lives in userData, so a cloned material keeps it.
 export function markVegetation( material: THREE.Material ): void {
 
@@ -42,9 +31,9 @@ export function markVegetation( material: THREE.Material ): void {
 }
 
 // The single-sample stand-in for alpha to coverage: a 4x4 Bayer threshold (16 levels, as many as
-// the hardware's 4x pattern gives). Like that pattern it is the same for every blade and leaf over a
+// a 4x multisample pattern gives). Like that pattern it is the same for every blade and leaf over a
 // pixel, so overlapping blades share their covered pixels rather than adding up: the soil and
-// the flowers keep showing through a stack of widened blades as they do at 4x. A hash per blade
+// the flowers keep showing through a stack of widened blades. A hash per blade
 // (alphaHash) drew independent pixels for each and closed the meadow over them.
 // Under the temporal modes the threshold steps through the pattern from frame to frame, the
 // pixel's Bayer value plus 5 times the jitter's dither index (Jitter.ts), mod 16: over 16 frames
@@ -63,14 +52,14 @@ export const coverageDither = Fn( () => {
 
 } );
 
-/** The temporal modes' leaf cut-out: a pixel keeps a share of an alpha-tested edge, as alpha to
- * coverage gives at 4x. The leaf's alpha crosses its cutoff over about one pixel (`fwidth`); the
+/** The leaf cut-out: a pixel keeps a share of an alpha-tested edge, as alpha to coverage would
+ * with 4 samples. The leaf's alpha crosses its cutoff over about one pixel (`fwidth`); the
  * share kept is ( alpha - cutoff ) / fwidth, the band three's alpha to coverage takes from the cutoff
- * inward (its smoothstep's, whose mean share it keeps), so a leaf has one outline in every mode, and
+ * inward (its smoothstep's, whose mean share it keeps), and
  * a pixel keeps the leaf in a frame when the share reaches the frame's dither threshold
  * (`coverageDither`), so the resolve averages the edge's coverage instead of a hard step that crawls
  * as the leaf moves across pixels (a plain test at one sample a pixel). (Centred on the cutoff, the
- * band made the leaves about half a pixel wider than at 4x and a bamboo grove brighter.) Returns the
+ * band made the leaves about half a pixel wider and a bamboo grove brighter.) Returns the
  * threshold for three's alpha test, which discards alpha at or below it: alpha <= cutoff + threshold
  * fwidth. fwidth is taken at the top of the alpha test, before any branch of three's (derivatives
  * need uniform control flow). */
@@ -81,15 +70,15 @@ export function coverageAlphaTest( alpha: F, cutoff: F ): F {
 
 }
 
-/** Under the temporal modes the leaf material's alpha test is the coverage band
- * (`coverageAlphaTest`), as its `alphaTestNode`: the depth prepass's copy takes it
- * (VegetationPrepass.ts) and the shaded draw leaves it out of its shader there, while the shadow
- * passes copy only the numeric `alphaTest` and keep their plain cut-out. 4x and one sample outside
- * the temporal modes keep theirs (alpha to coverage, the plain test). Set explicitly on every leaf
- * material: a leaf without a numeric `alphaTest` (`alphaTest: 'alphaOnly'` in Material.ts) would otherwise have no cut-out at all in its depth copy under the temporal modes. */
+/** The leaf material's alpha test is the coverage band (`coverageAlphaTest`), as its
+ * `alphaTestNode`: the depth prepass's copy takes it (VegetationPrepass.ts) and the shaded draw
+ * leaves it out of its shader there, while the shadow passes copy only the numeric `alphaTest` and
+ * keep their plain cut-out. Set explicitly on every leaf material: a leaf without a numeric
+ * `alphaTest` (`alphaTest: 'alphaOnly'` in Material.ts) would otherwise have no cut-out at all in
+ * its depth copy. */
 export function useLeafCoverage( material: THREE.NodeMaterial, cutoff = LEAF_ALPHA_TEST ): void {
 
-	if ( TEMPORAL ) material.alphaTestNode = coverageAlphaTest( diffuseColor.a, float( cutoff ) );
+	material.alphaTestNode = coverageAlphaTest( diffuseColor.a, float( cutoff ) );
 
 }
 
@@ -98,8 +87,8 @@ export function useLeafCoverage( material: THREE.NodeMaterial, cutoff = LEAF_ALP
  * pixel between them and their sum covers it once. Interleaved gradient noise (Jimenez, "Next
  * Generation Post Processing in Call of Duty: Advanced Warfare", SIGGRAPH 2014): its thresholds
  * spread evenly over every few pixels, so a half-faded plant reads as a fine grain rather than the
- * Bayer pattern's grid. Fixed per pixel in a paused page and at 4x (the test mode's image a function
- * of the view alone); under the temporal modes the pattern moves 5.588 pixels a frame by the
+ * Bayer pattern's grid. Fixed per pixel under `aa=off` (the test mode's image a function of the
+ * view alone); under the temporal modes the pattern moves 5.588 pixels a frame by the
  * jitter's dither index, as Jimenez's does, so the resolve averages the fade (the rest sequence's
  * indices while the scene rests, as `coverageDither`). */
 export const stippleThreshold = Fn( () => {

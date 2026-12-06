@@ -1,5 +1,5 @@
-// The frame graph's passes: today's msaa4 graph with every draw a pass of its own, the graph
-// Pipeline declares (packages/render/post/PipelinePasses.ts, mirrored in its order of declaration: it compiles to
+// The frame graph's passes: the pipeline's graph (by default its multisampled case, 4 samples)
+// with every draw a pass of its own, the graph Pipeline declares (packages/render/post/PipelinePasses.ts, mirrored in its order of declaration: it compiles to
 // today's graph), their load-time and runtime variants, a mock temporal graph, and the compiler's
 // checks of order, culling, hazards, readOptional and determinism. Run by
 // tools/render/verify-framegraph.mjs.
@@ -93,13 +93,14 @@ export function bloomTable( inputReads, skyReads = [] ) {
 
 }
 
-/** Today's msaa4 graph with a pass for every draw (Pipeline, VolumetricHaze.passes,
- * LightShafts.passes, PhysicalBloom, FSR), as the expected table: the graph Pipeline declares
- * (declarePipeline below) compiles to it. For the `post=` switches of a variant:
- * `fsrPort` (false: three-fsr), `compositeOnce` (false: inline-composite), `meadowShadows` (false:
- * the meadow's shade off, as
- * MeadowShadows.ts's MEADOW_SHADOWS is at msaa 1 or with `flags=meadowShadows:false`); store-scene changes
- * the ops only (`legacyDiscard`). */
+/** The graph with a pass for every draw (Pipeline, VolumetricHaze.passes, LightShafts.passes,
+ * PhysicalBloom, FSR), as the expected table: the graph Pipeline declares (declarePipeline below)
+ * compiles to it. Its scene targets take the compile's sample count: 1 is the app's scene, 4 the
+ * graph's multisampled case (resolves and discarded samples), which the graph still supports. For
+ * the `post=` switches of a variant: `fsrPort` (false: three-fsr), `compositeOnce` (false:
+ * inline-composite), `meadowShadows` (false: the meadow's shade off, as MeadowShadows.ts's
+ * MEADOW_SHADOWS is with `flags=meadowShadows:false`); store-scene changes the ops only
+ * (`legacyDiscard`). */
 export function declareToday( options = {} ) {
 
 	const o = { fsrPort: true, compositeOnce: true, meadowShadows: true, ...options };
@@ -330,9 +331,9 @@ export function declareToday( options = {} ) {
 
 }
 
-// (the meadow's shade only at 4x, as MEADOW_SHADOWS)
+// (the meadow's shade on, as MEADOW_SHADOWS by default)
 export const compileToday = ( options = {}, samples = 4, legacyDiscard ) =>
-	compileGraph( declareToday( { meadowShadows: samples === 4, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
+	compileGraph( declareToday( { meadowShadows: true, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
 /** The graph Pipeline declares (Pipeline's constructor, declarePasses,
  * VolumetricHaze.apply and passes, LightShafts.build and passes, PhysicalBloom), in its order of
@@ -488,9 +489,9 @@ export function declareShaftPasses( g, h ) {
 }
 
 export const compilePipeline = ( options = {}, samples = 4, legacyDiscard ) =>
-	compileGraph( declarePipeline( { meadowShadows: samples === 4, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
+	compileGraph( declarePipeline( { meadowShadows: true, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
-// ---- the expected table of today's msaa4 graph
+// ---- the expected table of the pipeline's graph at 4 samples
 
 const R = 'render:1:0:0', C = 'canvas:1', H = 'render:0.5:0:1', HZ = 'fixed:160x90';
 const w = ( name, size, format, type, samples = 1 ) => ( { name, size, format, type, samples } );
@@ -539,7 +540,7 @@ export const TODAY_READS = {
 };
 
 const ALL = TODAY.map( ( p ) => p.name );
-// the meadow's shade, at 4x only (MEADOW_SHADOWS)
+// the meadow's shade (MEADOW_SHADOWS)
 const MEADOW = [ 'meadowDepth', 'meadowDepthResolve', 'meadowShadows' ];
 const without = ( ...names ) => ALL.filter( ( n ) => ! names.includes( n ) );
 // the passes the bloom and the sharp image run after, a frame's tail
@@ -619,7 +620,7 @@ export const checks = [
 
 	} ],
 
-	[ 'today: the msaa4 graph matches its table (order, kinds, labels, whens, sizes, formats, samples)', () => {
+	[ 'today: the graph at 4 samples matches its table (order, kinds, labels, whens, sizes, formats, samples)', () => {
 
 		const c = compileToday();
 		compareTable( c.summary(), TODAY );
@@ -637,10 +638,10 @@ export const checks = [
 
 	} ],
 
-	[ 'today: msaa=1 keeps the graph with single-sampled scene targets, without the meadow\'s shade', () => {
+	[ 'today: one sample (the app\'s scene) keeps the graph with single-sampled scene targets', () => {
 
 		const c = compileToday( {}, 1 );
-		const one = TODAY.filter( ( p ) => ! MEADOW.includes( p.name ) ).map( ( p ) => ( {
+		const one = TODAY.map( ( p ) => ( {
 			...p,
 			writes: p.writes.map( ( x ) => ( { ...x, samples: 1 } ) ),
 			depth: p.depth && { ...p.depth, samples: 1 },

@@ -373,16 +373,16 @@ what it is.
   takes a row as ↑/↓ do.
 - 分辨率 lists sizes in pixels: the standard heights below the screen's own, each with the screen's
   aspect (1920 × 1080), and the screen's own size, the default. A size below it is scaled to it.
-- 抗锯齿 is TAA (the default), MSAA or FSR, by those names alone. 超分 is an option of its own,
-  whatever the anti-aliasing: 自动 (the preset's own pixel count, the default), 关, 质量 (1.5 times
-  per axis), 平衡 (1.7), 性能 (2), 超级性能 (3). 锐化 scales the output's sharpening.
+- There is no anti-aliasing option: the game runs its TAA. 超分 is an option of its own: 自动 (the
+  preset's own pixel count, the default), 关, 质量 (1.5 times per axis), 平衡 (1.7), 性能 (2),
+  超级性能 (3). 锐化 scales the output's sharpening.
 - A preset sets every option of 画质 and none of 显示, which is the display's and not the machine's
   strength. 自定义 shows while the options differ from every preset and cannot be chosen.
 - 自动检测 measures the machine again as a first visit does; it asks first, as it resets the display
   and the graphics and reloads.
 - A setting that another one leaves nothing to do reads as off, dimmed, and takes no choice: 接触阴影
-  and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, 锐化 under MSAA with nothing upscaled, the
-  edge's speed without the edge.
+  and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, the edge's speed without the
+  edge.
 - A live setting applies at once. One that takes a reload waits: a short 金 stroke stands after its
   name and 应用 appears at the foot. 应用 asks, saves the game and reloads into where the menu was
   opened from (play from the pause menu, else the title). Leaving with one waiting asks: 应用, 放弃

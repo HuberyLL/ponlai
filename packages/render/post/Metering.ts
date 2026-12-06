@@ -73,8 +73,8 @@ type FloatUniform = ReturnType<typeof tuneUniform>;
 //   (H_M at 0..127, H_Y at 128..255). Integer sums do not depend on the order the threads and
 //   workgroups ran in, so the histograms are deterministic. A small kernel clears the buffer
 //   earlier in the frame (its own pass, before the composite).
-// - On the graph: the histogram pass reads `hdr` and `meterLight`, which keeps meterLight's MSAA
-//   resolve alive and stored (the derived attachment ops drop a resolve no pass reads). The
+// - On the graph: the histogram pass reads `hdr` and `meterLight`, which keeps meterLight
+//   stored (the derived attachment ops discard what no pass reads). The
 //   buffer is not a graph resource: the passes are never culled and run in their declared order,
 //   the clear before the composite, the histograms after it and before the bloom; the exposure's
 //   meter reads the buffer after them.
@@ -265,7 +265,7 @@ export class Metering {
 
 			b.read( hdr );
 			b.read( surfaceDepth );
-			// (optional: the rain, its last writer under msaa, may be skipped)
+			// (optional: the rain, its last writer under aa=off, may be skipped)
 			b.readOptional( meterLight );
 			return {
 				label: 'metering', size: { of: 'fixed', width: METER_TILES[ 0 ] * METER_TILE, height: METER_TILES[ 1 ] * METER_TILE }, neverCull: true, compute: [ kernel ],

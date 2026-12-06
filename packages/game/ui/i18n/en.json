@@ -318,12 +318,6 @@
 				"name": "Auto Detect",
 				"run": "Run"
 			},
-			"aa": {
-				"name": "Anti-Aliasing",
-				"taa": "TAA",
-				"msaa": "MSAA",
-				"fsr3": "FSR"
-			},
 			"upscale": {
 				"name": "Upscaling",
 				"auto": "Auto",
