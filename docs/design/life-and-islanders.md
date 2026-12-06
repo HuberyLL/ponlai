@@ -121,6 +121,15 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
   below, two thin yellow lines along each flank, picking plankton.
 
+The schools (the silversides, the mullet, the chromis and the fusiliers) move as schools: each fish
+steers by its few nearest neighbours, keeping off them, turning with them and closing on them,
+while the school as a whole follows its route. Each kind keeps its own shape by the same rules
+weighted differently: the silversides tight and of one heading, the mullet a loose sheet strung out
+along the shore, the chromis a cloud milling over its stone, the fusiliers a stream that bends with
+its route through the pass. A shark or a trevally that passes splits a school: the fish nearest it
+dart away and to the side of its track, the fright runs on through the school, and the school
+closes again behind it; the chromis dive into the reef instead and come out some seconds later.
+
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
 parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
 same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
