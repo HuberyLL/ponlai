@@ -10,7 +10,7 @@ import { SCAN_LAYER, type GroundTextures } from './GroundTextures.ts';
 import { MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_MAX_DROP, groundGains } from './Meadow.ts';
 import { SOIL_EXTENT, SOIL_PALETTE, soilBank, soilGroveLevel, soilUniforms } from './Soil.ts';
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
-import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/Grass.ts';
+import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/MeadowLayer.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
 import { BROWN_ALGAE, floorSand, seabedAlbedo } from './SeabedLook.ts';
 import { beachSand, type Swash } from './BeachSand.ts';
@@ -52,9 +52,9 @@ const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 // visible cover matches the plain mix's. Turf stays on the meadow: never on ledges below the lip.
 // The meadow's ground is soil at every distance (GROUND_SCANS, GROUND_OCHRE), grained by a CC0 scan of a forest
 // floor (hex-tiled from above as the stone is), showing between the blades where the
-// sward parts; lit as the blades' roots are (Grass.ts GRASS_ROOTS) and shaded by the blades' layer
-// (Grass.ts `meadowLayerLight`; with it off, through their canopy, MeadowCanopy.ts), as deep along
-// the rim as inland, though the blades shorten there (Grass.ts `meadowGroundRuns`). How deep the
+// sward parts; lit as the blades' roots are (MeadowLayer.ts GRASS_ROOTS) and shaded by the blades' layer
+// (MeadowLayer.ts `meadowLayerLight`; with it off, through their canopy, MeadowCanopy.ts), as deep along
+// the rim as inland, though the blades shorten there (MeadowLayer.ts `meadowGroundRuns`). How deep the
 // sward over a point is, and whether any grows there, comes from its tussocks (the sward's fields,
 // SwardField.ts): the roots' light follows it, deep under the tall sward and opening under the
 // short turf and in the gaps, where one shade everywhere drew the short patches as dark holes. The
@@ -234,7 +234,7 @@ interface Ctx {
 	tex: GroundTextures; shared: Shared; topY: F; vegetation: boolean; shore: FieldTexture;
 	rimGround?: FieldTexture; rimGroundXform?: THREE.Node<'vec4'>; hex: boolean;
 	/** The island's ground's runs under the meadow's layer, per vertex: x as everything but the turf
-	 * takes it, y as the turf does (Grass.ts `meadowGroundRuns`). */
+	 * takes it, y as the turf does (MeadowLayer.ts `meadowGroundRuns`). */
 	meadowRun?: THREE.Node<'vec2'> | null;
 	/** The beaches' swash (BeachSand.ts `Swash`); none, the sand stays dry at the water. */
 	swash?: Swash;
@@ -717,7 +717,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 				mossC.assign( mix( mossC, ground, turfCover ) );
 				rimGrassC.assign( ground );
 				// The blades above shade the turf: by their layer's shade, the law their own blades
-				// take (Grass.ts `GRASS_SHADOW`, the material's `sunOcclusion`, and here the rest of the
+				// take (MeadowLayer.ts `GRASS_SHADOW`, the material's `sunOcclusion`, and here the rest of the
 				// turf's own run, past what every pixel of the ground takes there); without it, through the crowns over it and
 				// toward the light, so the clumps cast on the ground between them (the meadow map's B,
 				// MeadowCanopy.ts `meadowGroundLight`), or without the crowns' heights
@@ -1256,7 +1256,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	// model, the island's ground in its own occlusion (`cliffSurface`, against the turf's roots)
 	if ( kind === 'seabed' ) receiveScreenAO( mat );
 	// the island's ground lies in the meadow's layer's shade on its lifted key, the sun's map's
-	// direction (Grass.ts `meadowLayerLight`, KeyLift.ts `liftKeyWorld`):
+	// direction (MeadowLayer.ts `meadowLayerLight`, KeyLift.ts `liftKeyWorld`):
 	// the turf under the blades and the ground beside the meadow where the light comes over it (over
 	// a shadow filter's footprint; a face under the meadow's lip whose light goes out over the sea
 	// takes none, `meadowGroundRuns`) by the one law the blades take, at the run of their own ray under

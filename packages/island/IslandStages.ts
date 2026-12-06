@@ -39,7 +39,7 @@ import { WorldFields } from './world/WorldFields.ts';
 import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
 import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
-import { buildGrass, plantGrass, grassKind } from './world/Grass.ts';
+import { buildGrass, plantGrass, grassKind, setMeadowDensity } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
 import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
 import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
@@ -574,6 +574,8 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
 			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
+			// (and its `grassDensity`: the meadow's blades generated again on their next draw)
+			setMeadowDensity( island.grass, render.runtimeQuality.grassDensity );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
 			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );

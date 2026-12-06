@@ -31,7 +31,7 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // The ground's march is the same response as the blades', run apart only because the ground is not
 // in the vegetation's depth; beyond some 20 m it fades into the
 // pixel's shadow (GROUND_FADE), which changes only where the screen-space shadow comes from: the
-// meadow layer's shadowing (Grass.ts `meadowLayerLight`) and the ground's occlusion stay as they are at
+// meadow layer's shadowing (MeadowLayer.ts `meadowLayerLight`) and the ground's occlusion stay as they are at
 // every distance. No Beer-Lambert accumulation along the march, on the ground or the blades.
 //
 // The frame (Pipeline.ts): the vegetation's depth copies draw first, in a scene and a pass of their
