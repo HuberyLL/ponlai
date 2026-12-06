@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, Loop, uniform, vec2, vec3, vec4, float, floor, fract, sin, cos, dot, cross, normalize, length,
+	Break, Fn, If, Loop, uniform, vec2, vec3, vec4, float, floor, fract, sin, cos, dot, cross, normalize, length,
 	abs, max, clamp, mix, smoothstep, exp, select, acos, atan,
 } from 'three/tsl';
 import { RainCollision } from './RainCollision.ts';
@@ -49,16 +49,20 @@ export interface RainOptions {
 
 }
 
-/** Quality settings of the rain's shading, read when the water and post materials are built, so
- * a change takes a reload (or a rebuild of those materials): the veil's shells (1 - 3) and the
- * sea's ripple layers (1 - 2). The defaults are the high tier's. The drop count is separate
- * (`Rain.setQuality`) and changes at once. */
-export const rainShading = { veilShells: 3, rippleLayers: 2 };
+// 1 where a shell of VEIL_SHELLS is drawn (VEIL_SETS[ veilShells ]), and the ripple layers drawn:
+// the high tier's by default
+const veilShellOn = VEIL_SHELLS.map( ( radius ) => uniform( VEIL_SETS[ 3 ].includes( radius ) ? 1 : 0 ) );
+const rippleLayers = uniform( 2 );
 
-export function setRainShading( { veilShells = rainShading.veilShells, rippleLayers = rainShading.rippleLayers }: Partial<typeof rainShading> ): void {
+/** Quality settings of the rain's shading: the veil's shells (1 - 3) and the sea's ripple layers
+ * (1 - 2). Every shell and layer is built into the materials, each in a branch on a uniform, so a
+ * running page changes them at once and draws what a fresh load with them draws. The drop count is
+ * separate (`Rain.setQuality`). */
+export function setRainShading( { veilShells, rippleLayers: layers }: { veilShells: number; rippleLayers: number } ): void {
 
-	rainShading.veilShells = THREE.MathUtils.clamp( Math.round( veilShells ), 1, VEIL_SHELLS.length );
-	rainShading.rippleLayers = THREE.MathUtils.clamp( Math.round( rippleLayers ), 1, 2 );
+	const shells = VEIL_SETS[ THREE.MathUtils.clamp( Math.round( veilShells ), 1, VEIL_SHELLS.length ) ];
+	VEIL_SHELLS.forEach( ( radius, i ) => veilShellOn[ i ].value = shells.includes( radius ) ? 1 : 0 );
+	rippleLayers.value = THREE.MathUtils.clamp( Math.round( layers ), 1, 2 );
 
 }
 
@@ -74,16 +78,25 @@ const rainHash = Fn( ( [ p ]: [ V2 ] ) => {
 /** World-space height gradient, in metres/metre. Add J-transpose times this gradient to a
  * displaced ocean's parameter-space height gradient before constructing its normal. The
  * caller supplies its existing world-space pixel footprint; no derivatives are taken here. */
-export const rainRippleGradient = Fn( ( [ worldXZ, time, rain, footprint ]: [ V2, F, F, F ] ) => {
+export const rainRippleGradient = ( worldXZ: V2, time: F, rain: F, footprint: F ): V2 => rippleGradient( worldXZ, time, rain, footprint, rippleLayers );
+
+// (the layers drawn an input, not a uniform read inside: a laid-out helper that reads a uniform can
+// be emitted with another build's uniform's name)
+const rippleGradient = Fn( ( [ worldXZ, time, rain, footprint, layers ]: [ V2, F, F, F, F ] ) => {
 
 	const gradient = vec2( 0 ).toVar();
 	const filter = float( 1 ).sub( smoothstep( 0.018, 0.075, footprint ) ).toVar();
 	If( rain.greaterThan( 0.0001 ).and( filter.greaterThan( 0.001 ) ), () => {
 
-		// Read when a material using this is built (see `rainShading`).
-		Loop( rainShading.rippleLayers, ( { i } ) => {
+		// every layer built, the ones past `layers` skipped (see `setRainShading`)
+		Loop( 2, ( { i } ) => {
 
 			const layer = float( i ).toVar();
+			If( layer.greaterThanEqual( layers ), () => {
+
+				Break();
+
+			} );
 			const grid = worldXZ.mul( 0.625 ).add( vec2( 0.37, 0.61 ).mul( layer ) ).toVar();
 			const cell = floor( grid ).toVar();
 			const key = cell.add( vec2( 13.9, 7.3 ).mul( layer ) ).toVar();
@@ -112,7 +125,7 @@ export const rainRippleGradient = Fn( ( [ worldXZ, time, rain, footprint ]: [ V2
 
 } ).setLayout( { name: 'ponlaiRainRippleGradient', type: 'vec2', inputs: [
 	{ name: 'worldXZ', type: 'vec2' }, { name: 'time', type: 'float' },
-	{ name: 'rain', type: 'float' }, { name: 'footprint', type: 'float' },
+	{ name: 'rain', type: 'float' }, { name: 'footprint', type: 'float' }, { name: 'layers', type: 'float' },
 ] } );
 
 /** The rain: GPU drops that fall through the scene and splash where they land (RainDrops,
@@ -214,7 +227,6 @@ export class Rain {
 		const u = this.uniforms;
 		const coverage = float( 0 ).toVar();
 		const result = float( 0 ).toVar();
-		const shells = VEIL_SETS[ rainShading.veilShells ];
 		If( u.rain.greaterThan( 0.001 ), () => {
 
 			{
@@ -229,10 +241,10 @@ export class Rain {
 				// Columns crowd toward both vanishing points; fade them out before they alias.
 				const away = smoothstep( 0.12, 0.45, abs( sin( polar ) ) ).toVar();
 				const amount = clamp( u.rain, 0, 1 ).toVar();
-				for ( const radius of shells ) {
+				// every shell built, each drawn where its set holds it (`setRainShading`)
+				VEIL_SHELLS.forEach( ( radius, index ) => If( veilShellOn[ index ].greaterThan( 0.5 ), () => {
 
 					// Each shell keeps its own pattern whichever set it is drawn in.
-					const index = VEIL_SHELLS.indexOf( radius );
 					const columns = Math.round( 2 * Math.PI * radius / STREAK_SPACING );
 					const column = azimuth.mul( columns ).toVar();
 					const cell = floor( column ).toVar();
@@ -254,7 +266,7 @@ export class Rain {
 					const streak = smoothstep( 0, 0.15, along ).mul( float( 1 ).sub( smoothstep( 0.6, 1, along ) ) ).mul( glint );
 					result.addAssign( select( present, profile.mul( streak ).mul( shown ), float( 0 ) ) );
 
-				}
+				} ) );
 				coverage.assign( clamp( result.mul( away ).mul( amount.mul( 0.5 ).add( 0.5 ) ), 0, 1 ) );
 
 			}

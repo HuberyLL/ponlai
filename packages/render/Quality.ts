@@ -3,7 +3,10 @@
 // The tiers are the settings menu's presets (低, 中, 高; GraphicsOptions.ts maps the menu's single
 // options onto these fields). `?quality` picks the tier at load; without it the app loads the
 // player's stored choice, else a first visit's GPU timing's (app/QualityDetect.ts), else high.
-// Changing the tier reloads the page.
+// The tiers differ only in runtime settings, so the settings menu changes the tier on a running
+// page (app/GraphicsControl.ts); the load's tier stays what was built (its load-time settings,
+// which every tier shares). The debug GUI's tier control and a first visit's measurement still
+// reload.
 //
 // High is the reference image and the top preset: every trade-off of image quality against
 // time is judged on it, at its performance target: 4K output (1920x1080 at a device pixel ratio of 2) at 60 fps with
@@ -38,18 +41,20 @@
 // - runtime: setters the app applies through `applySkyQuality` (RenderStages.ts) at load; debug
 //   code can override them there (`s.applyQuality( { ... } )`) to time one at a time.
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
-// output targets; its `mirrorScale` is a runtime one), `rainShading` (`setRainShading`), `post`
-// (`PostOptions` for `new Pipeline`; its `hazeGrid` is a runtime one), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
-// `frameRate` (FramePacer), `aa` (the anti-aliasing
-// mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
-// mode as they load), `taa` (the temporal modes' settings, fsr3/Fsr3Upscaler.ts) and `render`
-// (RenderScale.ts). Runtime ones: the cloud view
+// output targets; its `mirrorScale` is a runtime one), `post` (`PostOptions` for `new Pipeline`; its
+// `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
+// chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
+// modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's
+// baseline, floor, rows, upscale and pin are runtime ones); every tier holds the same values of
+// them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
-// `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
-// `angleGate`, the rain's drop count, the sun's shadow map's size, which screen-space shades run
-// (the ambient occlusion, the meadow's shadows and the contact shadows), the surfaces'
-// anisotropic filtering, the haze's grid's width and height, the lens effects (`Pipeline.setEffects`), whether leaves fall, the
-// share of the reef laid out and the meadow's density (the island's). Every default in the modules themselves is high's.
+// `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
+// interval, the refracted sun's interval and `angleGate`, the rain's drop count and shading
+// (`setRainShading`), the sun's shadow map's size, which screen-space shades run (the ambient
+// occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
+// haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
+// (FramePacer), whether leaves fall, the share of the reef laid out and the meadow's density (the
+// island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
 // This module imports types only, so the CPU-only tools can read the table under plain node.
@@ -131,7 +136,9 @@ export interface QualityProfile {
 	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts)
 	taa: TemporalSettings;
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
-	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection
+	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection;
+	// the dynamic rule's baseline, floor, rows, upscale and pin are runtime settings
+	// (assemble/SceneFrame.ts `setResolution`)
 	render: RenderScaleRule;
 	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
 	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, is a
@@ -178,10 +185,12 @@ export interface QualityProfile {
 	// `setDensity`: the sites found at load kept or left again)
 	seaFloor: number;
 	// the rain veil's shells and the sea's ripple layers
-	// read by: RenderStages.ts createSeaAndPipeline (`setRainShading`: weather/Rain.ts, ocean/Water.ts)
+	// runtime: applied by RenderStages.ts `applySkyQuality` (weather/Rain.ts `setRainShading`: the
+	// uniforms its branches read)
 	rainShading: { veilShells: number; rippleLayers: number };
-	// the environment's PMREM source width (fixes the atlases' size before the first bake)
-	// read by: RenderStages.ts createEnvironment (`Sky.setEnvironmentSource`)
+	// the environment's PMREM source width (the atlases filtered from it keep their size)
+	// runtime: applied by RenderStages.ts `applySkyQuality` (`Sky.setEnvironmentSource`: a new width
+	// bakes the sky again as a load does)
 	environmentSource: number;
 	// the frame rate the loop holds on a display faster than that (post/FramePacer.ts: 60 renders on
 	// every second refresh at 120 Hz), or 0 to render on every refresh
@@ -225,10 +234,11 @@ export interface QualityProfile {
 }
 
 /** The settings that change on a running page, and where: `applySkyQuality` (RenderStages.ts) applies
- * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
- * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
- * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor', 'post.hazeGrid', 'grassDensity' ] as const;
+ * the sky's, the frame reads the intervals each frame, the sizing takes the render's pixel counts,
+ * share and pin (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live
+ * graphics option sets these only, and the tiers differ in these only, so a preset applies live too
+ * (tools/render/verify-graphics-options.mjs). */
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor', 'post.hazeGrid', 'grassDensity' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,

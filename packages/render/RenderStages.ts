@@ -390,7 +390,7 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
  */
 export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog, look }: { scene: SceneOptions; seaFog: boolean; dayFog: boolean; look: ExposureTables & { day: DayWindowTable } & Pick<Look, 'ambient' | 'haze' | 'sky'> } ) {
 
-	const { quality, renderer } = render;
+	const { renderer } = render;
 
 	// ------------------------------------------------------------------ sky, light, water optics
 
@@ -399,7 +399,6 @@ export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog,
 	const keyLift = createKeyLift( look.ambient.keyLift );
 	const sky = new Sky( renderer, { exposure, dayWindows, keyLift, look: createSkyTables( look.sky ), elevation: 32, azimuth: - 8 } );
 	render.sky = sky;
-	sky.setEnvironmentSource( quality.environmentSource );
 	staged( render ).loaded = loaded;
 	const dayCycle = new DayCycle( exposure, dayWindows, loaded.day );
 	render.dayCycle = dayCycle;
@@ -478,7 +477,11 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		sky.clouds.setMarch( q.cloudMarch );
 		sky.clouds.setShadowRefresh( q.cloudShadowRows );
 		sky.setEnvironmentCadence( q.environmentEvery );
+		// the environment's source: a new width bakes the sky again as a load does (Sky.ts)
+		sky.setEnvironmentSource( q.environmentSource );
 		render.rain?.setQuality( q.rainDrops );
+		// the veil's shells and the ripples' layers: uniforms the rain's branches read (weather/Rain.ts)
+		setRainShading( q.rainShading );
 		setSharpening( q.sharpening );
 		render.pipeline?.setEffects( q.effects );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
@@ -822,8 +825,6 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	render.waveMaps = waveMaps;
 	// the sea's gusts, slicks and windrows (the water's roughness)
 	render.seaDetail = new SeaDetail( shared, look.sea.detail );
-	// the veil's shells and the sea's ripple layers are built into the rain's and the water's materials
-	setRainShading( quality.rainShading );
 	render.rain = new Rain( { count: render.runtimeQuality.rainDrops, ceiling: rainCeiling } );
 	// Drops scatter the same linear environment and key light as the island, without an emissive
 	// floor. Using the GPU integral keeps their light in step with the displayed sky transition.

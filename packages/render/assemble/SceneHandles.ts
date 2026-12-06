@@ -202,7 +202,8 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 	const { dynamicResolution, pacer, loop, step } = frame;
 	if ( ! DEBUG ) return;
 	// the render's resolution `applyQuality` last applied (the loaded one at first)
-	const sizing = { dynamic: 'dynamic' in quality.render ? quality.render.dynamic : null };
+	// (a copy: the frame's sizing writes the loaded rule as it applies one)
+	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
 		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun, groundBounce,
 		// the direction the surfaces take the key's light from, the low key's lift included (lighting/KeyLift.ts)
@@ -255,7 +256,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 
 				// (against the last applied, so a call back to the loaded values applies them again)
 				const next = q.render.dynamic, now = sizing.dynamic;
-				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned ) frame.sizing.setResolution( next );
+				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned || next.baseline !== now.baseline || next.floor !== now.floor ) frame.sizing.setResolution( next );
 				sizing.dynamic = next;
 
 			}

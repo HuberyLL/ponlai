@@ -127,6 +127,9 @@ export interface SceneFrameOptions {
 	diagnostics( now?: boolean ): void;
 }
 
+/** The parts of the dynamic rule that change on a running page (`setResolution`). */
+export type ResolutionChoice = Pick<Extract<RenderScaleRule, { dynamic: unknown }>[ 'dynamic' ], 'rows' | 'upscale' | 'pinned' | 'baseline' | 'floor'>;
+
 /** The canvas's size and the render scale: made before the frame, as an app's GUI may resize. */
 export interface SceneSizing {
 	/** sizes the canvas and the render to the window */
@@ -145,9 +148,11 @@ export interface SceneSizing {
 	readonly pinned: boolean;
 	/** The settings menu's resolution (a height in device pixels, 0 the display's own), upscaling
 	 * (the resolution over the render, per axis; 0 the tier's own baseline) and dynamic resolution
-	 * (`pinned`: off), on a running page: the tier's dynamic rule takes them and the canvas is sized again. A tier without the dynamic rule
-	 * keeps its fixed scale. */
-	setResolution( choice: { rows: number; upscale: number; pinned: boolean } ): void;
+	 * (`pinned`: off), and the tier's baseline and floor (pixel counts; a preset's), on a running
+	 * page: the tier's dynamic rule takes them and the canvas is sized again. `tier` names the preset
+	 * whose scales the dynamic scale remembers from then on (the last one named by default). A tier
+	 * without the dynamic rule keeps its fixed scale. */
+	setResolution( choice: ResolutionChoice, tier?: string ): void;
 }
 
 export interface SceneFrame {
@@ -194,12 +199,18 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		get pinned() { return 'dynamic' in quality.render && quality.render.dynamic.pinned; },
 		setResolution,
 	};
-	function setResolution( choice: { rows: number; upscale: number; pinned: boolean } ): void {
+	// the tier whose scales the dynamic scale remembers (`refreshStoreKey`): the load's, then a preset's
+	let tier: string = qualityTier;
+	function setResolution( choice: ResolutionChoice, preset: string = tier ): void {
 
 		if ( ! ( 'dynamic' in quality.render ) ) return;
-		quality.render.dynamic.rows = choice.rows;
-		quality.render.dynamic.upscale = choice.upscale;
-		quality.render.dynamic.pinned = choice.pinned;
+		tier = preset;
+		const dynamic = quality.render.dynamic;
+		dynamic.rows = choice.rows;
+		dynamic.upscale = choice.upscale;
+		dynamic.pinned = choice.pinned;
+		dynamic.baseline = choice.baseline;
+		dynamic.floor = choice.floor;
 		resize();
 
 	}
@@ -234,7 +245,7 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		// (the player's resolution is part of the tier's key: a scale remembered under another height is not this one's)
 		const d = 'dynamic' in quality.render ? quality.render.dynamic : null;
 		const rows = d && ( d.rows !== 0 || d.upscale !== 0 ) ? `@${ d.rows }/${ d.upscale }` : '';
-		if ( scaleMemory ) f.dynamicResolution?.setStoreKey( renderScaleKey( renderer, qualityTier + rows, AA_MODE, f.pacer.rate, sizing.canvasSize.x, sizing.canvasSize.y, f.gpuTimer !== null || profiler?.timestamps === true ? 'gpu' : 'frames' ) );
+		if ( scaleMemory ) f.dynamicResolution?.setStoreKey( renderScaleKey( renderer, tier + rows, AA_MODE, f.pacer.rate, sizing.canvasSize.x, sizing.canvasSize.y, f.gpuTimer !== null || profiler?.timestamps === true ? 'gpu' : 'frames' ) );
 
 	}
 	( sizing as unknown as { storeKeyStale(): boolean } ).storeKeyStale = () => frame()?.pacer.generation !== storeKeyGeneration;
