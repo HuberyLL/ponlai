@@ -23,10 +23,10 @@ import { Question, textButton } from './Question.ts';
 // needs its data and its words. What is the menu's own: the display mode, the preset, the detection
 // and the language.
 //
-// - A setting acts at once. One that takes a reload (a preset of another tier, the language) waits:
-//   its row carries a 金 tick and the foot shows 应用, which asks, saves the game and reloads into
-//   where the menu was opened from. Leaving with one waiting asks: apply, discard (what this load
-//   built), or stay.
+// - A setting acts at once, the graphics' presets included. The one that takes a reload (the
+//   language) waits: its row carries a 金 tick and the foot shows 应用, which asks, saves the game
+//   and reloads into where the menu was opened from. Leaving with it waiting asks: apply, discard
+//   (the loaded language), or stay.
 // - The resolution's choices are named by their size in pixels as the output stands (its height,
 //   the width the view's aspect), and only those below the output's own height are offered besides
 //   the output's size itself (native); a stored height the output no longer exceeds shows as
@@ -236,7 +236,7 @@ export class SettingsPage {
 
 			if ( c !== 'custom' ) graphics.setPreset( c as QualityTier );
 
-		}, { pending: () => graphics.pending().includes( 'preset' ) } );
+		} );
 		this.rows.graphics.push( new ActionRow( this.bodies.get( 'graphics' )!, { id: 'detect', label: nameOf( 'detect' ), words: choiceOf( 'detect', 'run' ), act: () => this.ask( t( 'front.settings.ask.detect' ), [
 			[ t( 'front.settings.ask.run' ), () => graphics.detect( this.context.into() ) ],
 			[ t( 'front.settings.ask.cancel' ), () => {} ],
@@ -424,10 +424,10 @@ export class SettingsPage {
 
 	}
 
-	// a change waits for a reload: the graphics' or the language's
+	// a change waits for a reload: the language's (every graphics setting applies at once)
 	private waiting(): boolean {
 
-		return this.languageWaits() || this.context.graphics.pending().length > 0;
+		return this.languageWaits();
 
 	}
 
@@ -475,7 +475,6 @@ export class SettingsPage {
 			[ t( 'front.settings.apply' ), () => graphics.reload( into() ) ],
 			[ t( 'front.settings.ask.discard' ), () => {
 
-				graphics.discard();
 				language.set( this.loadedLanguage );
 				close();
 

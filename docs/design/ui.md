@@ -383,10 +383,10 @@ what it is.
 - A setting that another one leaves nothing to do reads as off, dimmed, and takes no choice: 接触阴影
   and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, the edge's speed without the
   edge.
-- A setting applies at once, as a game's does. One that takes a reload (a preset of another tier,
-  the language) waits: a short 金 stroke stands after its name and 应用 appears at the foot. 应用
-  asks, saves the game and reloads into where the menu was opened from (play from the pause menu,
-  else the title). Leaving with one waiting asks: 应用, 放弃 (back to what this load built) or 取消.
+- A setting applies at once, as a game's does, a preset included. The one that takes a reload (the
+  language) waits: a short 金 stroke stands after its name and 应用 appears at the foot. 应用 asks,
+  saves the game and reloads into where the menu was opened from (play from the pause menu, else
+  the title). Leaving with it waiting asks: 应用, 放弃 (back to the loaded language) or 取消.
 - 恢复默认 puts one page back, and asks first. A question stands over a deeper mist with the page
   faded behind it; Esc takes its last answer, the one that changes nothing.
 - A key belongs to one action: binding it takes it from the other, and an action left with no key

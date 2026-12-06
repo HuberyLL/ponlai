@@ -18,10 +18,11 @@
 // them, wins. A stored record that is not exactly of this version's shape (another version, an
 // unknown option or choice, a missing one) resolves to nothing: the app drops it.
 //
-// - Every option changes on a running page, through the render pipeline's setters (the resolution,
-//   the pacer, the runtime quality: `RenderStages.ts` `applySkyQuality`), and draws what a fresh
-//   load with the choice draws. A preset of another tier also changes load settings no option names
-//   (the render's baseline, the environment's source, the rain's shading): it takes a reload.
+// - Every option and every preset changes on a running page, through the render pipeline's setters
+//   (the resolution, the pacer, the runtime quality: `RenderStages.ts` `applySkyQuality`), and
+//   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
+//   names (the render's baseline and floor, the environment's source, the rain's shading, the
+//   cadences), all runtime ones (`changedSettings`); the tiers share every load setting.
 // - A preset names the graphics page's options. The display page's (the resolution, the dynamic
 //   resolution, the frame-rate cap) belong to the player's screen: choosing a preset leaves them as
 //   they are, and changing one leaves the preset's name.
@@ -31,7 +32,7 @@
 //   every tier row is one choice of every option, every option's fields have a runtime setter.
 //
 // This module imports types and the table only, so the CPU-only tools read it under plain node.
-import { QUALITY, QUALITY_TIERS, isQualityTier, type QualityProfile, type QualityTier } from './Quality.ts';
+import { QUALITY, QUALITY_TIERS, RUNTIME_SETTINGS, isQualityTier, qualityProfile, type QualityProfile, type QualityTier } from './Quality.ts';
 
 /** Where the menu shows an option: the display page, or a section of the graphics page. */
 export type GraphicsGroup = 'display' | 'image' | 'shadows' | 'world' | 'effects';
@@ -225,6 +226,23 @@ export function resolveGraphics( record: GraphicsRecord ): { tier: QualityTier; 
 
 	}
 	return { tier: record.base, overrides };
+
+}
+
+/** The profile a record builds: its tier's row with its choices, as a fresh load with it builds it
+ * (without the URL's own `tier.*` overrides). */
+export function graphicsProfile( record: GraphicsRecord ): QualityProfile {
+
+	const { tier, overrides } = resolveGraphics( record );
+	return qualityProfile( tier, overrides );
+
+}
+
+/** The runtime settings (Quality.ts RUNTIME_SETTINGS) whose values differ between two profiles:
+ * what a change from `a` to `b` applies on a running page. */
+export function changedSettings( a: Readonly<QualityProfile>, b: Readonly<QualityProfile> ): string[] {
+
+	return RUNTIME_SETTINGS.filter( ( path ) => ! same( profileAt( a, path ), profileAt( b, path ) ) );
 
 }
 

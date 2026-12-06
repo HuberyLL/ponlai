@@ -32,8 +32,8 @@ import { SettingsPage } from './SettingsPage.ts';
 // seed on the clipboard. The settings (SettingsPage.ts) open from the title or the pause menu.
 //
 // It reads the game through the Game's methods and the graphics through the app's `GraphicsControl`
-// (app/GraphicsControl.ts), which stores the player's choice, applies an option at once and
-// reloads for a preset of another tier, the player's other settings through the app's `PlayerSettings` (the
+// (app/GraphicsControl.ts), which stores the player's choice and applies an option or a preset at
+// once, the player's other settings through the app's `PlayerSettings` (the
 // game's, or before a world the app's own), and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
 // storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
@@ -49,14 +49,10 @@ export interface GraphicsControl {
 	readonly record: GraphicsRecord;
 	/** a choice of one option: stored and applied at once */
 	set( id: string, choice: string ): void;
-	/** a whole preset (another tier's waits for a reload) */
+	/** a whole preset: stored and applied at once */
 	setPreset( tier: QualityTier ): void;
-	/** what waits for a reload: `preset` while a preset of another tier than this load's is chosen */
-	pending(): string[];
 	/** a page's options back to the standard preset's */
 	reset( page: 'display' | 'graphics' ): void;
-	/** another tier's preset back to what this load built */
-	discard(): void;
 	/** forgets the stored choice and the measured tier, then reloads, which measures again */
 	detect( into: 'play' | 'title' ): void;
 	/** saves the game, then reloads into play (`into`) or to the title */
