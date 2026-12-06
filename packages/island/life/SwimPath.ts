@@ -44,12 +44,17 @@ export class SwimPath {
 	private readonly uz: Float64Array;
 	private readonly lens: Float64Array;
 
-	/** The loop through `pts` (use `around` or `ring` to choose them inside a habitat). */
-	constructor( pts: readonly { x: number; z: number; y: number }[] ) {
+	/** The loop through `pts` (use `around` or `ring` to choose them inside a habitat); with `dense`,
+	 * `pts` are the samples themselves, at most SAMPLE apart (`rounded`). */
+	constructor( pts: readonly { x: number; z: number; y: number }[], dense = false ) {
 
 		const n = pts.length;
 		const xs: number[] = [], zs: number[] = [], ys: number[] = [];
-		for ( let i = 0; i < n; i ++ ) {
+		if ( dense ) for ( const p of pts ) {
+
+			xs.push( p.x ); zs.push( p.z ); ys.push( p.y );
+
+		} else for ( let i = 0; i < n; i ++ ) {
 
 			const p0 = pts[ ( i - 1 + n ) % n ], p1 = pts[ i ], p2 = pts[ ( i + 1 ) % n ], p3 = pts[ ( i + 2 ) % n ];
 			const seg = Math.hypot( p2.x - p1.x, p2.z - p1.z );
@@ -247,6 +252,378 @@ export class SwimPath {
 		return null;
 
 	}
+
+	/** The loop through the corners `pts` with each corner rounded by a circle's arc as wide as its
+	 * sides allow (each arc takes at most half of either side), none narrower than `bend.least`
+	 * metres (null if a corner cannot take it): every bend of the route is at least that wide by its
+	 * construction. Its heights: each corner's at its arc's middle, interpolated along the route
+	 * between them, then kept over `bend.low` and under `bend.high` and averaged over `bend.window`
+	 * metres of the route (a gentle rise and fall), still over `low`. */
+	static rounded( pts: readonly { x: number; z: number; y: number }[], bend: Bend ): SwimPath | null {
+
+		const n = pts.length;
+		if ( n < 3 ) return null;
+		const ex: number[] = [], ez: number[] = [], el: number[] = [];
+		for ( let i = 0; i < n; i ++ ) {
+
+			const a = pts[ i ], b = pts[ ( i + 1 ) % n ], l = Math.hypot( b.x - a.x, b.z - a.z );
+			if ( l < 1e-6 ) return null;
+			ex.push( ( b.x - a.x ) / l ); ez.push( ( b.z - a.z ) / l ); el.push( l );
+
+		}
+		// each corner's arc: from A along the side in to B along the side out, about its centre
+		const out: { x: number; z: number; y: number }[] = [], marks: number[] = [];
+		const push = ( x: number, z: number ) => out.push( { x, z, y: 0 } );
+		const arcs = pts.map( ( p, i ) => {
+
+			const j = ( i - 1 + n ) % n, ix = ex[ j ], iz = ez[ j ], ox = ex[ i ], oz = ez[ i ];
+			const cross = ix * oz - iz * ox, turn = Math.atan2( Math.abs( cross ), ix * ox + iz * oz );
+			const t = 0.5 * Math.min( el[ j ], el[ i ] );
+			if ( turn < 1e-4 ) return { p, ix, iz, ox, oz, t: 0, r: Infinity, turn: 0, sign: 1 };
+			const r = t / Math.tan( turn / 2 );
+			return { p, ix, iz, ox, oz, t, r, turn, sign: cross < 0 ? - 1 : 1 };
+
+		} );
+		if ( arcs.some( ( c ) => c.r < bend.least ) ) return null;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const c = arcs[ i ], ax = c.p.x - c.ix * c.t, az = c.p.z - c.iz * c.t;
+			// the arc, from A, its middle marked for the corner's height
+			if ( c.turn > 0 ) {
+
+				const nx = c.sign < 0 ? c.iz : - c.iz, nz = c.sign < 0 ? - c.ix : c.ix;
+				const cx = ax + nx * c.r, cz = az + nz * c.r, vx = ax - cx, vz = az - cz;
+				const steps = Math.max( 2, Math.ceil( c.r * c.turn / SAMPLE ) );
+				for ( let k = 0; k < steps; k ++ ) {
+
+					if ( k === steps >> 1 ) marks.push( out.length );
+					const f = c.sign * c.turn * k / steps, cs = Math.cos( f ), sn = Math.sin( f );
+					push( cx + vx * cs - vz * sn, cz + vx * sn + vz * cs );
+
+				}
+
+			} else {
+
+				marks.push( out.length );
+				push( c.p.x, c.p.z );
+
+			}
+			// then straight on from B to the next corner's A
+			const d = arcs[ ( i + 1 ) % n ], bx = c.p.x + c.ox * c.t, bz = c.p.z + c.oz * c.t;
+			// (none where the arcs meet: a straight left by rounding would repeat the next arc's start)
+			const dx = d.p.x - d.ix * d.t - bx, dz = d.p.z - d.iz * d.t - bz, l = Math.hypot( dx, dz );
+			const steps = l < 1e-6 ? 0 : Math.ceil( l / SAMPLE );
+			for ( let k = 0; k < steps; k ++ ) push( bx + dx * k / steps, bz + dz * k / steps );
+
+		}
+		// the heights: the corners' at their marks, by arc length between them
+		const m = out.length, s = new Float64Array( m + 1 );
+		for ( let i = 0; i < m; i ++ ) s[ i + 1 ] = s[ i ] + Math.hypot( out[ ( i + 1 ) % m ].x - out[ i ].x, out[ ( i + 1 ) % m ].z - out[ i ].z );
+		const L = s[ m ];
+		for ( let c = 0; c < n; c ++ ) {
+
+			const i0 = marks[ c ], i1 = marks[ ( c + 1 ) % n ], y0 = pts[ c ].y, y1 = pts[ ( c + 1 ) % n ].y;
+			const span = ( ( s[ i1 ] - s[ i0 ] ) % L + L ) % L || L;
+			for ( let i = i0, k = 0; k < m; i = ( i + 1 ) % m, k ++ ) {
+
+				if ( k > 0 && i === i1 ) break;
+				const f = ( ( s[ i ] - s[ i0 ] ) % L + L ) % L / span;
+				out[ i ].y = y0 + ( y1 - y0 ) * f;
+
+			}
+
+		}
+		const low = out.map( ( p ) => bend.low( p.x, p.z ) );
+		const ys = out.map( ( p, i ) => Math.min( bend.high, Math.max( low[ i ], p.y ) ) );
+		// the average over the window, by samples (they lie about SAMPLE apart)
+		const w = Math.max( 1, Math.round( bend.window / ( 2 * L / m ) ) );
+		let sum = 0;
+		for ( let k = - w; k <= w; k ++ ) sum += ys[ ( k % m + m ) % m ];
+		for ( let i = 0; i < m; i ++ ) {
+
+			out[ i ].y = Math.min( bend.high, Math.max( low[ i ], sum / ( 2 * w + 1 ) ) );
+			sum += ys[ ( i + w + 1 ) % m ] - ys[ ( ( i - w ) % m + m ) % m ];
+
+		}
+		return new SwimPath( out, true );
+
+	}
+
+	/** A loop round a home ( x, z ) inside `room` (its water `need` metres in from the edge): `points`
+	 * corners at angles evenly spread (jittered), each between `radius[ 0 ]` and `radius[ 1 ]` out
+	 * where the room has `need` (a corner that finds none is left out), rounded (`rounded`), every
+	 * sample in the room; a few draws, else none (null). */
+	static loop( home: { x: number; z: number }, rng: Rng, o: { points: number; radius: readonly [ number, number ]; height: ( x: number, z: number, rng: Rng ) => number }, room: Room, need: number, bend: Bend ): SwimPath | null {
+
+		for ( let draw = 0; draw < DRAWS; draw ++ ) {
+
+			const turn = rng() < 0.5 ? 1 : - 1, a0 = rng() * TAU;
+			const pts: { x: number; z: number; y: number }[] = [];
+			for ( let k = 0; k < o.points; k ++ ) {
+
+				const a = a0 + turn * ( k + ( rng() - 0.5 ) * 0.5 ) / o.points * TAU;
+				for ( let tries = 0; tries < 6; tries ++ ) {
+
+					const r = o.radius[ 0 ] + ( o.radius[ 1 ] - o.radius[ 0 ] ) * rng();
+					const x = home.x + Math.cos( a ) * r, z = home.z + Math.sin( a ) * r;
+					if ( room.at( x, z ) < need ) continue;
+					pts.push( { x, z, y: o.height( x, z, rng ) } );
+					break;
+
+				}
+
+			}
+			const path = SwimPath.rounded( pts, bend );
+			if ( path && path.inside( room, need ) ) return path;
+
+		}
+		return null;
+
+	}
+
+	/** A patrol along a field's lines of equal value (the coast's distance: along the shore): out
+	 * along one line and back along another, the two lines END_SLACK times `2 bend.least` apart so each
+	 * end's turn takes more than the least bend, the second line's corners straight across from the
+	 * first's; from the home up to `reach` metres each way, a corner every `step` metres (at least
+	 * the lines' gap, so an end's corners can be rounded), each way stopping
+	 * where the room lacks `need`, and an end cut back while the route does not round or leaves the
+	 * room. The lines lie about the home's own value, else just outside it, else inside; none left
+	 * `least` metres long is none (null). */
+	static patrol( home: { x: number; z: number }, rng: Rng, o: { reach: readonly [ number, number ]; least: number; step: number; height: ( x: number, z: number, rng: Rng ) => number }, field: ( x: number, z: number ) => number, room: Room, need: number, bend: Bend ): SwimPath | null {
+
+		const gap = 2 * bend.least * END_SLACK, step = Math.max( o.step, gap ), v0 = field( home.x, home.z );
+		const fits = ( x: number, z: number ) => room.at( x, z ) >= need;
+		const { walk, across } = lineWalker( field );
+		const turn = rng() < 0.5 ? 1 : - 1;
+		const steps = () => Math.round( ( o.reach[ 0 ] + ( o.reach[ 1 ] - o.reach[ 0 ] ) * rng() ) / step );
+		const nf = steps(), nb = steps();
+		for ( const la of [ v0 - gap / 2, v0, v0 - gap ] ) {
+
+			// the other line's points straight across from the first's, so each end's two corners
+			// turn a right angle (a curving coast would part points walked on each line apart)
+			const lb = la + gap;
+			const af = walk( home, la, turn, nf, step, fits ), ab = walk( home, la, - turn, nb, step, fits );
+			const bf = across( af, lb, fits ), bb = across( ab, lb, fits );
+			let f = Math.min( af.length, bf.length ) - 1, b = Math.min( ab.length, bb.length ) - 1;
+			const q: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 0, curve: 0 };
+			for ( let round = 0; round < 16; round ++ ) {
+
+				if ( f < 0 || b < 0 || ( f + b ) * step < o.least ) break;
+				const pts: { x: number; z: number; y: number }[] = [];
+				for ( let k = b; k >= 1; k -- ) pts.push( { ...ab[ k ], y: 0 } );
+				for ( let k = 0; k <= f; k ++ ) pts.push( { ...af[ k ], y: 0 } );
+				for ( let k = f; k >= 1; k -- ) pts.push( { ...bf[ k ], y: 0 } );
+				for ( let k = 0; k <= b; k ++ ) pts.push( { ...bb[ k ], y: 0 } );
+				for ( const p of pts ) p.y = o.height( p.x, p.z, rng );
+				const path = SwimPath.rounded( pts, bend );
+				const fore = af[ f ], back = ab[ b ];
+				let cutFore = false, cutBack = false;
+				if ( ! path ) {
+
+					cutFore = f >= b; cutBack = b >= f;
+
+				} else for ( let s = 0; s < path.length; s += SAMPLE ) {
+
+					path.at( s, q );
+					if ( fits( q.x, q.z ) ) continue;
+					if ( Math.hypot( q.x - fore.x, q.z - fore.z ) < Math.hypot( q.x - back.x, q.z - back.z ) ) cutFore = true; else cutBack = true;
+
+				}
+				if ( path && ! cutFore && ! cutBack ) return path;
+				if ( cutFore ) f --;
+				if ( cutBack ) b --;
+
+			}
+
+		}
+		return null;
+
+	}
+
+	/** Whether every sample lies `need` metres or more inside `room`. */
+	inside( room: Room, need: number ): boolean {
+
+		for ( let i = 0; i < this.xs.length; i ++ ) if ( room.at( this.xs[ i ], this.zs[ i ] ) < need ) return false;
+		return true;
+
+	}
+
+	/** The least radius of the route's bends (m): the arc length over the heading's turn, over
+	 * stretches of a metre (the samples' own turns are too short to read). */
+	leastRadius(): number {
+
+		const q: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 0, curve: 0 }, r: PathPoint = { ...q };
+		let most = 0;
+		for ( let s = 0; s < this.length; s += 0.25 ) {
+
+			this.at( s - 0.5, q );
+			this.at( s + 0.5, r );
+			most = Math.max( most, Math.abs( Math.atan2( q.hx * r.hz - q.hz * r.hx, q.hx * r.hx + q.hz * r.hz ) ) );
+
+		}
+		return most > 0 ? 1 / most : Infinity;
+
+	}
+
+}
+
+/** How a route's bends and heights are made (`SwimPath.rounded`): the least bend's radius (m), the
+ * least and the most height at a point (m) and the window its heights are averaged over (m). */
+export interface Bend { least: number; low: ( x: number, z: number ) => number; high: number; window: number }
+
+// the draws a loop takes before its home is given up
+const DRAWS = 8;
+// a patrol's lines lie this many times two least radii apart: an end's corners, a right angle each,
+// round to 1.25 least radii, and still to the least where the line's own bend turns them to 103
+// degrees
+const END_SLACK = 1.25;
+
+/** A kind's water round a point, shrunk by a clearance: each node of a lattice holds its distance (m)
+ * from the nearest node outside the water (or the lattice's edge); `at` reads it between them. A
+ * route that keeps `need` metres or more in it keeps a body `need` metres clear of the water's edge
+ * (to within the lattice's cell). */
+export class Room {
+
+	private readonly x0: number;
+	private readonly z0: number;
+	private readonly cell: number;
+	private readonly n: number;
+	private readonly dist: Float32Array;
+
+	/** The water `fits` over the square of `half` metres about `centre`, on a lattice of `cell` metres. */
+	constructor( fits: Fits, centre: { x: number; z: number }, half: number, cell: number ) {
+
+		const n = 2 * Math.ceil( half / cell ) + 1;
+		this.n = n; this.cell = cell;
+		this.x0 = centre.x - ( n - 1 ) / 2 * cell; this.z0 = centre.z - ( n - 1 ) / 2 * cell;
+		// the squared distance in cells to the nearest node outside: 0 there and on the edge
+		const FAR = 1e20, f = new Float64Array( n * n );
+		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+
+			const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
+			f[ j * n + i ] = ! edge && fits( this.x0 + i * cell, this.z0 + j * cell ) ? FAR : 0;
+
+		}
+		// the exact Euclidean distance transform, a row and then a column at a time (Felzenszwalb and
+		// Huttenlocher 2012, "Distance Transforms of Sampled Functions", Theory of Computing 8)
+		const line = new Float64Array( n ), d = new Float64Array( n ), v = new Int32Array( n ), z = new Float64Array( n + 1 );
+		for ( let j = 0; j < n; j ++ ) {
+
+			for ( let i = 0; i < n; i ++ ) line[ i ] = f[ j * n + i ];
+			lowerEnvelope( line, n, d, v, z );
+			for ( let i = 0; i < n; i ++ ) f[ j * n + i ] = d[ i ];
+
+		}
+		for ( let i = 0; i < n; i ++ ) {
+
+			for ( let j = 0; j < n; j ++ ) line[ j ] = f[ j * n + i ];
+			lowerEnvelope( line, n, d, v, z );
+			for ( let j = 0; j < n; j ++ ) f[ j * n + i ] = d[ j ];
+
+		}
+		this.dist = new Float32Array( n * n );
+		for ( let k = 0; k < n * n; k ++ ) this.dist[ k ] = Math.sqrt( f[ k ] ) * cell;
+
+	}
+
+	/** The distance (m) from the water's edge at ( x, z ), bilinear between the nodes; 0 off the
+	 * lattice. */
+	at( x: number, z: number ): number {
+
+		const u = ( x - this.x0 ) / this.cell, w = ( z - this.z0 ) / this.cell, n = this.n;
+		if ( ! ( u >= 0 && w >= 0 && u <= n - 1 && w <= n - 1 ) ) return 0;
+		const i = Math.min( n - 2, Math.floor( u ) ), j = Math.min( n - 2, Math.floor( w ) ), fu = u - i, fw = w - j, D = this.dist;
+		const a = D[ j * n + i ], b = D[ j * n + i + 1 ], c = D[ ( j + 1 ) * n + i ], e = D[ ( j + 1 ) * n + i + 1 ];
+		return ( a * ( 1 - fu ) + b * fu ) * ( 1 - fw ) + ( c * ( 1 - fu ) + e * fu ) * fw;
+
+	}
+
+}
+
+// One line of the distance transform: d[ q ] = min over p of ( q - p )^2 + f[ p ] (the lower
+// envelope of the parabolas rooted at each p)
+function lowerEnvelope( f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Float64Array ): void {
+
+	let k = 0;
+	v[ 0 ] = 0; z[ 0 ] = - Infinity; z[ 1 ] = Infinity;
+	for ( let q = 1; q < n; q ++ ) {
+
+		let s = ( ( f[ q ] + q * q ) - ( f[ v[ k ] ] + v[ k ] * v[ k ] ) ) / ( 2 * q - 2 * v[ k ] );
+		while ( s <= z[ k ] ) {
+
+			k --;
+			s = ( ( f[ q ] + q * q ) - ( f[ v[ k ] ] + v[ k ] * v[ k ] ) ) / ( 2 * q - 2 * v[ k ] );
+
+		}
+		k ++;
+		v[ k ] = q; z[ k ] = s; z[ k + 1 ] = Infinity;
+
+	}
+	k = 0;
+	for ( let q = 0; q < n; q ++ ) {
+
+		while ( z[ k + 1 ] < q ) k ++;
+		d[ q ] = ( q - v[ k ] ) * ( q - v[ k ] ) + f[ v[ k ] ];
+
+	}
+
+}
+
+// The walker along a field's lines of equal value: from a point, onto the line of `v` (along the
+// field's gradient), then `n` steps of `step` metres the way `dir` along it, while each point fits.
+function lineWalker( field: ( x: number, z: number ) => number ) {
+
+	const E = 0.5, g = { x: 0, z: 0, l: 0 };
+	const slope = ( x: number, z: number ) => {
+
+		g.x = ( field( x + E, z ) - field( x - E, z ) ) / ( 2 * E ); g.z = ( field( x, z + E ) - field( x, z - E ) ) / ( 2 * E );
+		g.l = Math.hypot( g.x, g.z );
+		return g.l > 1e-3;
+
+	};
+	const onto = ( p: { x: number; z: number }, v: number ) => {
+
+		for ( let i = 0; i < 2; i ++ ) {
+
+			if ( ! slope( p.x, p.z ) ) return false;
+			const d = ( v - field( p.x, p.z ) ) / ( g.l * g.l );
+			p.x += d * g.x; p.z += d * g.z;
+
+		}
+		return true;
+
+	};
+	const walk = ( from: { x: number; z: number }, v: number, dir: number, n: number, step: number, fits: Fits ) => {
+
+		const out: { x: number; z: number }[] = [], p = { x: from.x, z: from.z };
+		if ( ! onto( p, v ) || ! fits( p.x, p.z ) ) return out;
+		out.push( { x: p.x, z: p.z } );
+		for ( let k = 0; k < n; k ++ ) {
+
+			if ( ! slope( p.x, p.z ) ) break;
+			p.x -= dir * g.z / g.l * step; p.z += dir * g.x / g.l * step;
+			if ( ! onto( p, v ) || ! fits( p.x, p.z ) ) break;
+			out.push( { x: p.x, z: p.z } );
+
+		}
+		return out;
+
+	};
+	// the points of a walk moved across onto the line of `v`, while each fits
+	const across = ( pts: readonly { x: number; z: number }[], v: number, fits: Fits ) => {
+
+		const out: { x: number; z: number }[] = [];
+		for ( const q of pts ) {
+
+			const p = { x: q.x, z: q.z };
+			if ( ! onto( p, v ) || ! fits( p.x, p.z ) ) break;
+			out.push( p );
+
+		}
+		return out;
+
+	};
+	return { walk, across };
 
 }
 

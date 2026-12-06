@@ -1,0 +1,292 @@
+import { STEP, STRIDE, type FishState, type SchoolWater } from './Schools.ts';
+import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
+
+// A few large swimmers that keep together along a route, as a stepped simulation.
+// A leader follows the route and the others follow it.
+//
+// The steering is Reynolds' for autonomous characters (Reynolds 1999, "Steering Behaviors For
+// Autonomous Characters", Game Developers Conference): the leader's is path following, toward a
+// point a little ahead on its route; each other member's is leader following, as an offset pursuit
+// of its own lane of the route (the route moved to its side by its place in the formation) with its
+// speed holding its place behind the leader (arrival), and every member keeps apart from the others
+// (separation). No flocking: a member heeds the route, the leader's progress along it and the
+// members too close.
+//
+// Each member's motion is limited by its body, from its length and its cruise alone (no tuning per
+// kind): it turns at most at the rate that takes it round a circle of BODY_TURN lengths at its
+// cruise, and that turn builds up over ONSET seconds (a turn starts and ends gradually); it eases its
+// speed at most ACCEL (BRAKE slowing) times its cruise a second; and it takes a bend at most at the
+// speed whose lateral acceleration is that of a circle of COMFORT lengths at its cruise, slowing
+// before it: the speed allowed at each point of the route ahead is the bend's speed plus what
+// braking from there allows, the least of them over the distance it takes to stop. The steering
+// toward a point is pure pursuit's (the arc through the point tangent to the heading: Coulter 1992,
+// "Implementation of the Pure Pursuit Path Tracking Algorithm", Carnegie Mellon Robotics Institute
+// CMU-RI-TR-92-01), the lookahead LEAD seconds of swimming and at least LEAD_LENGTHS lengths.
+//
+// A member's lane keeps in the water its route was made in (`PackLanes`): its side is narrowed to
+// what the water allows beside the route over the stretch ahead (to NARROW lengths past where it
+// steers, so it is in the narrower lane before the water narrows), and a follower narrowed drops
+// back along the route by what it lost across, so in a narrow stretch the members string out one
+// behind the other and spread again past it. A follower behind its place steers for a point the
+// lookahead ahead of itself, not of its place, and makes the gap up by its speed: a point farther
+// on would weaken its steering back into its lane.
+//
+// The kind's rhythms are its inputs: the height it wants at a time (a breath's rise), the share of
+// its cruise it wants (a forager's stop and go), both given per member per step (`PackRhythm`).
+//
+// The step is the schools' (Schools.ts): every member reads the state the step starts from and
+// writes the next one apart; nothing reads a clock. Where it runs, how it starts and is drawn between
+// steps: SeaLife.ts, as the schools.
+
+const TAU = Math.PI * 2;
+// the tightest circle a member turns round at its cruise, in its lengths
+const BODY_TURN = 1;
+// the circle (lengths) whose lateral acceleration at the cruise a member takes a bend at
+const COMFORT = 3;
+// the seconds a turn takes to build up to the most
+const ONSET = 0.6;
+// the speed's easing up and down, as shares of the cruise a second
+const ACCEL = 0.3, BRAKE = 0.5;
+// the least speed a bend slows a member to (a share of its cruise), and the most a follower hurries
+const SLOWEST = 0.45, FASTEST = 1.4;
+// the lookahead: seconds of swimming, and at least this many lengths
+const LEAD = 1.2, LEAD_LENGTHS = 1.5;
+// the gap (lengths) kept from the others
+const APART = 1.1;
+// how far past its aim (lengths) a member looks for the water narrowing: about what an S-turn takes
+// to cross a metre at the comfortable bend (twice the square root of a metre times COMFORT lengths)
+const NARROW = 3;
+// the seconds a member takes to reach the height it wants
+const RISE = 1.5;
+// the floor's soft margin (m), as the schools'
+const MARGIN = 0.6;
+
+/** One member's fixed values: its length (m), its cruise (m/s), its stroke's frequency at it (Hz),
+ * its place in the formation (m: `a` along the route, ahead of the leader > 0; `b` across it to the
+ * right; `c` above it) and its wander about that place (the amplitudes, m; the angular frequency,
+ * rad/s; the phases). The first member leads. */
+export interface PackMember {
+	scale: number; cruise: number; freq: number;
+	a: number; b: number; c: number;
+	wa: number; wb: number; wc: number; wf: number; pa: number; pb: number; pc: number;
+}
+
+/** The kind's rhythm at a step: the height member i wants given the route's `y` there (a breath),
+ * and the share of its cruise it wants (a forager's stop: 0). */
+export interface PackRhythm {
+	height( i: number, y: number, t: number, x: number, z: number ): number;
+	pace( i: number, t: number ): number;
+}
+
+/** The water the route was made in: its distance from the edge (`room`) and the clearance (m) a body
+ * keeps from that edge (`need`). */
+export interface PackLanes { room: Room; need: number }
+
+const steady: PackRhythm = { height: ( _i, y ) => y, pace: () => 1 };
+
+export class Pack {
+
+	readonly n: number;
+	private readonly members: readonly PackMember[];
+	private readonly path: SwimPath;
+	private readonly pitch: number;
+	private readonly lanes: PackLanes;
+	// the state at the last step and the one before it, STRIDE numbers a member: x, y, z, vx, vy, vz,
+	// the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen from above)
+	// and its place along the route (m, unwrapped: the arc length it has come to)
+	private cur: Float64Array;
+	private prev: Float64Array;
+	private next: Float64Array;
+	private readonly q: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
+	/** The step the state is at. */
+	stepNumber = 0;
+
+	/** `pitch`: the most pitch (rad). */
+	constructor( members: readonly PackMember[], path: SwimPath, pitch: number, lanes: PackLanes ) {
+
+		this.n = members.length;
+		this.members = members;
+		this.path = path;
+		this.pitch = pitch;
+		this.lanes = lanes;
+		this.cur = new Float64Array( this.n * STRIDE );
+		this.prev = new Float64Array( this.n * STRIDE );
+		this.next = new Float64Array( this.n * STRIDE );
+
+	}
+
+	/** Starts the pack at step `k`: member i at `place( i, out )`'s place and velocity, at `along( i )`
+	 * on the route, its phase `phase( i )`; the previous state the same. */
+	start( k: number, place: ( i: number, out: FishState ) => void, along: ( i: number ) => number, phase: ( i: number ) => number ): void {
+
+		const s: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
+		for ( let i = 0; i < this.n; i ++ ) {
+
+			place( i, s );
+			const o = i * STRIDE, c = this.cur;
+			c[ o ] = s.x; c[ o + 1 ] = s.y; c[ o + 2 ] = s.z;
+			c[ o + 3 ] = s.vx; c[ o + 4 ] = s.vy; c[ o + 5 ] = s.vz;
+			c[ o + 6 ] = phase( i ); c[ o + 7 ] = 0; c[ o + 8 ] = along( i );
+
+		}
+		this.prev.set( this.cur );
+		this.stepNumber = k;
+
+	}
+
+	/** Member i between the last two steps, at `f` (0 the one before the last .. 1 the last), into
+	 * `out` (no fright: `alarm` 0). */
+	sample( i: number, f: number, out: FishState ): FishState {
+
+		const o = i * STRIDE, a = this.prev, b = this.cur, g = 1 - f;
+		out.x = a[ o ] * g + b[ o ] * f; out.y = a[ o + 1 ] * g + b[ o + 1 ] * f; out.z = a[ o + 2 ] * g + b[ o + 2 ] * f;
+		out.vx = a[ o + 3 ] * g + b[ o + 3 ] * f; out.vy = a[ o + 4 ] * g + b[ o + 4 ] * f; out.vz = a[ o + 5 ] * g + b[ o + 5 ] * f;
+		out.phase = a[ o + 6 ] * g + b[ o + 6 ] * f; out.curve = a[ o + 7 ] * g + b[ o + 7 ] * f;
+		out.alarm = 0;
+		return out;
+
+	}
+
+	/** The last step's state of every member (STRIDE numbers a member: x, y, z, vx, vy, vz, phase,
+	 * curve, its place along the route). */
+	get state(): Float64Array {
+
+		return this.cur;
+
+	}
+
+	/** One step, to `stepNumber + 1`, whose time is `t` (s): the wander's and the rhythm's time. */
+	step( t: number, water: SchoolWater, rhythm: PackRhythm = steady ): void {
+
+		const cur = this.cur, nxt = this.next, dt = STEP, P = this.path, q = this.q, n = this.n, lanes = this.lanes;
+		this.stepNumber ++;
+		const lead = cur[ 8 ], leadA = this.members[ 0 ].a;
+		for ( let i = 0; i < n; i ++ ) {
+
+			const o = i * STRIDE, M = this.members[ i ], L = M.scale, cruise = M.cruise;
+			const x = cur[ o ], y = cur[ o + 1 ], z = cur[ o + 2 ];
+			const vx = cur[ o + 3 ], vz = cur[ o + 5 ];
+			let v = Math.sqrt( vx * vx + vz * vz );
+			let hx: number, hz: number;
+			if ( v > 1e-6 ) {
+
+				hx = vx / v; hz = vz / v;
+
+			} else {
+
+				P.at( cur[ o + 8 ], q ); hx = q.hx; hz = q.hz; v = 0;
+
+			}
+			// its place along the route: carried on by its speed along the route's heading there, then
+			// the nearest point of the route about that
+			P.at( cur[ o + 8 ], q );
+			let u = cur[ o + 8 ] + Math.max( 0, vx * q.hx + vz * q.hz ) * dt, best = Infinity, bu = u;
+			for ( let d = - 0.5; d <= 0.5; d += 0.1 ) {
+
+				P.at( u + d, q );
+				const e = ( q.x - x ) * ( q.x - x ) + ( q.z - z ) * ( q.z - z );
+				if ( e < best ) { best = e; bu = u + d; }
+
+			}
+			u = bu;
+			// its place in the formation, wandering; where it wants to be along the route: the leader
+			// its own place, a follower its place behind the leader's (its gap ahead of where it is,
+			// along the route)
+			const w = M.wf * t;
+			const wide = M.b + M.wb * Math.sin( w * 0.83 + M.pb ), up = M.c + M.wc * Math.sin( w * 1.27 + M.pc );
+			const place = i === 0 ? 0 : lead + ( M.a - leadA ) + M.wa * Math.sin( w + M.pa ) - u;
+			// the point it steers for: a lookahead ahead of where it is on its lane (a follower behind
+			// its place makes it up by its speed alone: a point farther on would weaken its steering
+			// back into its lane), its side narrowed to the water beside the route from here to NARROW
+			// lengths past that point, so it is in the narrowed lane before the water narrows (the
+			// route's point keeps `need` or more from the edge, a lane |side| less); a follower
+			// narrowed drops back by what its side lost
+			const ahead = Math.max( LEAD_LENGTHS * L, LEAD * v ), to = u + ahead;
+			let room = Infinity;
+			for ( let d = 0, end = to - u + NARROW * L; d <= end; d += 1 ) {
+
+				P.at( u + d, q );
+				room = Math.min( room, lanes.room.at( q.x, q.z ) );
+
+			}
+			room = Math.max( 0, room - lanes.need );
+			const side = Math.max( - room, Math.min( room, wide ) );
+			const gap = i === 0 ? 0 : place - Math.abs( wide - side );
+			P.at( to, q );
+			let ax = q.x - q.hz * side, az = q.z + q.hx * side;
+			const ay = rhythm.height( i, q.y + up, t, ax, az );
+			// apart from the others: the point moved away from each too close, its speed eased behind
+			// one ahead
+			let crowd = 1;
+			for ( let j = 0; j < n; j ++ ) {
+
+				if ( j === i ) continue;
+				const p = j * STRIDE, ox = x - cur[ p ], oz = z - cur[ p + 2 ], d = Math.sqrt( ox * ox + oz * oz ) || 1e-6;
+				const keep = APART * Math.max( L, this.members[ j ].scale );
+				if ( d >= keep ) continue;
+				ax += ox / d * ( keep - d ) * 2; az += oz / d * ( keep - d ) * 2;
+				if ( - ( ox * hx + oz * hz ) > 0.5 * d ) crowd = Math.min( crowd, Math.max( 0.5, d / keep ) );
+
+			}
+			// the turn: pure pursuit's curvature toward the point, at most the body's rate, built up
+			// over ONSET
+			const tx = ax - x, tz = az - z, tl = Math.sqrt( tx * tx + tz * tz ) || 1e-6;
+			const sinA = ( hx * tz - hz * tx ) / tl, most = cruise / ( BODY_TURN * L );
+			const want = Math.max( - most, Math.min( most, Math.max( v, 0.3 * cruise ) * 2 * sinA / tl ) );
+			const had = cur[ o + 7 ] * Math.max( v, 1e-3 ), ease = most / ONSET * dt;
+			const rate = had + Math.max( - ease, Math.min( ease, want - had ) );
+			// the speed: its cruise times its rhythm's share, a follower hurried or held to its place,
+			// and no faster than the bends ahead allow (each reached braking from here)
+			let speed = cruise * rhythm.pace( i, t ) * crowd;
+			if ( i > 0 ) speed *= Math.max( 0.6, Math.min( FASTEST, 1 + 0.5 * gap / L ) );
+			const comfort = cruise * cruise / ( COMFORT * L ), brake = BRAKE * cruise;
+			const reach = v * v / ( 2 * brake ) + L;
+			for ( let d = 0; d <= reach; d += 0.5 ) {
+
+				P.at( u + d, q );
+				// (its lane's bend: the route's, moved to its side; a lane toward the bend's centre is
+				// tighter, and one past the centre as tight as the step allows)
+				const inward = 1 - side * q.curve;
+				const k = Math.abs( q.curve ) / Math.max( inward, 0.05 );
+				if ( k < 1e-6 ) continue;
+				const bend = Math.max( SLOWEST * cruise, Math.sqrt( comfort / k ) );
+				speed = Math.min( speed, Math.sqrt( bend * bend + 2 * brake * d ) );
+
+			}
+			v += Math.max( - brake * dt, Math.min( ACCEL * cruise * dt, speed - v ) );
+			v = Math.max( 0, v );
+			// the new heading, turned by the rate; the rise toward the height it wants
+			const turn = rate * dt, c = Math.cos( turn ), s = Math.sin( turn );
+			const nx = hx * c - hz * s, nz = hx * s + hz * c;
+			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise );
+			let ny = Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) );
+			// the floor under it (pushed off within the margin) and the surface over it
+			const under = water.floor( x, z ) + water.clear;
+			if ( y - under < MARGIN ) ny = Math.max( ny, climb * ( 1 - Math.max( 0, y - under ) / MARGIN ) );
+			const nvx = nx * v, nvz = nz * v;
+			nxt[ o + 3 ] = nvx; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = nvz;
+			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
+			nxt[ o + 7 ] = v > 1e-3 ? rate / v : 0;
+			nxt[ o + 8 ] = u;
+			// the new place, kept in the water: over the floor's gap's half, under the ceiling, and held
+			// where the step would take it farther into the coast or where the water is too shallow
+			let x1 = x + nvx * dt, z1 = z + nvz * dt;
+			let floor = water.floor( x1, z1 ) + 0.5 * water.clear;
+			const inland = water.coast( x1, z1 );
+			if ( floor > water.ceiling || ( inland < 0 && inland < water.coast( x, z ) ) ) {
+
+				x1 = x; z1 = z; floor = water.floor( x, z ) + 0.5 * water.clear;
+
+			}
+			nxt[ o ] = x1; nxt[ o + 2 ] = z1;
+			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( floor, y + ny * dt ) );
+
+		}
+		const p = this.prev;
+		this.prev = cur;
+		this.cur = nxt;
+		this.next = p;
+
+	}
+
+}
