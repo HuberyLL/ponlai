@@ -454,7 +454,7 @@ function closed( ctx ) {
 }
 
 // Every attribute of vertex v as one key per attribute, by its float bits.
-const ATTRIBUTES = [ [ 'normals', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'detail', 4 ], [ 'detail2', 3 ] ];
+const ATTRIBUTES = [ [ 'normals', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'detail', 4 ], [ 'detail2', 4 ] ];
 function attributes( mesh, v ) {
 
 	return ATTRIBUTES.map( ( [ name, n ] ) => {

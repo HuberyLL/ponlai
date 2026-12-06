@@ -6,7 +6,7 @@ import type { WorldGrids } from './WorldShapes.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
 
 // a signed distance function (m), optionally with per-point values baked onto the mesh: one
-// float (`tint`), four more (`detail`, written to out[ o .. o + 3 ]) and three more (`detail2`)
+// float (`tint`), four more (`detail`, written to out[ o .. o + 3 ]) and four more (`detail2`)
 export interface SDF {
 	( x: number, y: number, z: number ): number;
 	tint?: ( x: number, y: number, z: number ) => number;
@@ -22,7 +22,7 @@ export interface MeshData {
 	ao: Float32Array;
 	tint: Float32Array;
 	curv: Float32Array;
-	// the island's cliff detail (see makeIslandSDF), four and three floats per vertex
+	// the island's cliff detail (see makeIslandSDF), four floats per vertex each
 	detail?: Float32Array;
 	detail2?: Float32Array;
 	indices: Uint32Array;

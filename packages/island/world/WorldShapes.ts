@@ -335,8 +335,9 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 
 	const t = terrainSample();
 	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), area );
-	// the column's map (lowered under the wall) and the wall's share, for the last ( x, z )
-	let cx = NaN, cz = NaN, map = 0, share = 0;
+	// the column's ground (the map, lowered under the wall), the solid's top there (the ground sunk
+	// under the floor's tiles past the shallows' ceiling) and the wall's share, for the last ( x, z )
+	let cx = NaN, cz = NaN, ground = 0, map = 0, share = 0;
 	const column = ( x: number, z: number ) => {
 
 		if ( x === cx && z === cz ) return;
@@ -344,7 +345,7 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 		const d = fp.dist( x, z );
 		terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, t );
 		share = cliffShare( t );
-		map = groundUnderWall( t, d );
+		map = ground = groundUnderWall( t, d );
 		if ( d > 0 || share > 0 ) map = solidTop( map, d );
 
 	};
@@ -373,8 +374,11 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 
 	};
 	// How much rock overhangs the point (0 open sky .. 1 under a roof: dry, unstreaked stone), the
-	// coast's exposure to the waves (the spray zone climbs higher where it is exposed) and whether
-	// it lies in a pocket (whose occlusion the material lifts, so it does not read as a hole).
+	// coast's exposure to the waves (the spray zone climbs higher where it is exposed), whether
+	// it lies in a pocket (whose occlusion the material lifts, so it does not read as a hole), and
+	// how far it stands above its column's ground (m; negative under it, as the shallows' solid sinks
+	// under the floor's tiles): a face standing above the ground is the wall's, whatever lies on the
+	// ground at its foot, which the material reads from a map of the ground seen from above.
 	islandSDF.detail2 = ( x, y, z, out, o ) => {
 
 		const e = 0.02;
@@ -393,6 +397,8 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 		out[ o ] = shelter;
 		out[ o + 1 ] = wall.exposure;
 		out[ o + 2 ] = wall.owner >= 0 && wall.scars[ wall.owner ].kind === 'pocket' ? 1 : 0;
+		column( x, z );
+		out[ o + 3 ] = y - ground;
 
 	};
 	return islandSDF;

@@ -124,7 +124,13 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // stone, which drew a grey ring round the beaches and a stone band along the banks wherever the
 // profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
-// beside a beach stays the cliff's), and on every face of the sand's over `cut`. Under the water
+// beside a beach stays the cliff's), and on every face of the sand's from `under[ 1 ]` to
+// `under[ 0 ]` m under its column's ground and below (the shallows' solid where it sinks under the
+// floor's tiles: its cut face showed through the floor's fold as a dark line along the seam). The
+// map says what lies on the ground as seen from above; a face standing `stand` m over its column's
+// ground (the island's detail2 w, WorldShapes.ts `makeIslandSDF`) is a wall's and takes none of it:
+// off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall white
+// under the water from where the cut began. Under the water
 // the bank's ground is the floor's own rock from `rock` (m under the water), so the island's
 // shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`, `seamSink`) in the
 // floor's own ground, sand against sand and rock against rock. On
@@ -137,7 +143,7 @@ const GROUND_FLAT = [ 0.45, 0.6 ];
 // the variations over a few metres and over tens of metres, so it never runs along the bank as a
 // level band.
 const COAST_GROUND = {
-	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], cut: [ - 1.4, - 1.5 ],
+	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], under: [ - 0.3, - 0.1 ], stand: [ 0.15, 0.4 ],
 	bankUp: [ 0.2, 0.45 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
 	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ],
 } as const;
@@ -267,11 +273,14 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const soilUv = p.xz.div( SOIL_EXTENT ).add( 0.5 );
 		const soil0 = vegetation ? texture( tex.soil, soilUv ).depth( float( 0 ) ).level( float( 0 ) ).toVar() : null;
 		const C = COAST_GROUND;
-		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) ).toVar() : float( 0 );
+		// how far the face stands over its column's ground (m; see detail2 below)
+		const detail2 = vegetation ? attribute<'vec4'>( 'detail2', 'vec4' ) : vec4( 0, 0.5, 0, 0 );
+		const rise = detail2.w.toVar();
+		const onSand = soilTop ? soilTop.sand.mul( float( 1 ).sub( smoothstep( C.sandTop[ 0 ], C.sandTop[ 1 ], p.y ) ) )
+			.mul( float( 1 ).sub( smoothstep( C.stand[ 0 ], C.stand[ 1 ], rise ) ) ).toVar() : float( 0 );
 		const onBank = ( soil0 ? soilBank( soil0 ) : float( 0 ) ).toVar();
-		// (just over the cut the shallows' solid stands on, every face of the sand's: its cut face
-		// showed through the floor's fold as a dark line along the seam)
-		const cutSand = soilTop ? smoothstep( C.cut[ 0 ], C.cut[ 1 ], p.y ).mul( soilTop.sand ) : float( 0 );
+		// (under the ground, every face of the sand's: the shallows' solid sunk under the floor)
+		const cutSand = soilTop ? float( 1 ).sub( smoothstep( C.under[ 0 ], C.under[ 1 ], rise ) ).mul( soilTop.sand ) : float( 0 );
 		const sandGround = max( onSand.mul( smoothstep( C.sandUp[ 0 ], C.sandUp[ 1 ], n0.y ) ), cutSand ).toVar();
 		const bankGround = onBank.mul( smoothstep( C.bankUp[ 0 ], C.bankUp[ 1 ], n0.y ) ).mul( float( 1 ).sub( sandGround ) ).toVar();
 		// the stone's share of the ground left
@@ -281,10 +290,9 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			.mul( float( 1 ).sub( onBank.mul( float( 1 ).sub( smoothstep( C.turfFrom[ 0 ], C.turfFrom[ 1 ], p.y ) ) ) ) ).toVar() : float( 1 );
 		// The island's cliff detail (makeIslandSDF): the facet's identity, how recently its scar
 		// fell, the bed coordinate and the depth below the column's own top; how much rock
-		// overhangs the point, how exposed the coast is to the waves and whether it lies in a pocket.
-		// Submerged boulders have none.
+		// overhangs the point, how exposed the coast is to the waves, whether it lies in a pocket and
+		// how far it stands over its column's ground (above). Submerged boulders have none.
 		const detail = vegetation ? attribute<'vec4'>( 'detail', 'vec4' ) : vec4( 0.5, 0, 0, 0 );
-		const detail2 = vegetation ? attribute<'vec3'>( 'detail2', 'vec3' ) : vec3( 0, 0.5, 0 );
 		const lipDepth = detail.w.toVar();
 		const fresh = detail.y.toVar(), shelter = detail2.x.toVar(), pocket = detail2.z.toVar();
 		// Turf belongs on the meadow only: not on ledges below the lip nor on the stumps of fallen
