@@ -1369,12 +1369,16 @@ export class Clouds {
 	}
 
 	/** The view's resolution, as a fraction of the render or of the display (CloudViewScale). A
-	 * new size rebuilds the view on the next update. */
+	 * new size rebuilds the view on the next update. A change of this, of the panorama (`setDome`) or
+	 * of the march (`setMarch`) on a running page also marks the sky for a bake from scratch
+	 * (`markSkyRetune`), so the page draws what a fresh load with the setting draws. */
 	setViewScale( scale: CloudViewScale ): void {
 
 		const value = 'render' in scale ? scale.render : scale.display;
 		if ( ! ( value > 0 && value <= 1 ) ) throw new RangeError( 'The cloud view scale must lie in (0, 1]' );
+		if ( JSON.stringify( scale ) === JSON.stringify( this.viewScale ) ) return;
 		this.viewScale = { ...scale };
+		markSkyRetune();
 
 	}
 
@@ -1401,6 +1405,7 @@ export class Clouds {
 		}
 		if ( this.panoramaKernel ) buildKernels( this );
 		this.invalidate();
+		markSkyRetune();
 
 	}
 
@@ -1414,6 +1419,7 @@ export class Clouds {
 		this.march = next;
 		if ( this.panoramaKernel ) buildKernels( this );
 		this.invalidate();
+		markSkyRetune();
 
 	}
 
