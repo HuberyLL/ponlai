@@ -114,7 +114,10 @@ through its entry points, so what it offers is a list that can be read and revie
   behind, through the table of histories, so that the page then holds what a fresh load of the same
   URL holds (rules 4 and 15). A stepped simulation (the fish schools,
   `packages/island/life/Schools.ts`, and the large swimmers, `packages/island/life/Pack.ts`) starts
-  again there from its seeded start and runs the same warm-up a load runs.
+  again there from its seeded start and runs the same warm-up a load runs. The minds that steer the
+  sea's groups (`packages/island/life/SeaMind.ts`) start there too, from the clock alone, and think
+  on the simulation's own steps, so their choices and the ways they find are the same whatever the
+  frames.
 
 ## Code map
 

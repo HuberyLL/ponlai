@@ -18,11 +18,15 @@ import type { Rng } from '../../render/data.ts';
 // island), and a route that still fails after several rounds is left out (null). Each control point
 // also carries a height, interpolated along the route like the points.
 //
+// A way (`trip`) is an open path instead: a group's trip from where it is to a place, through the
+// corners its way-finder gave (SeaNav.ts), rounded the same way; it holds at its ends.
+//
 // `at( s )` returns the point, the unit heading and the height at arc length `s`, taken modulo the
-// route's length, so a creature or a school's target placed at `s = v t` swims on for any scene
-// time: its place is a function of the scene clock, with nothing integrated (a school's fish then
-// steer after their target in steps, SeaLifeMotion.ts, Schools.ts; a large swimmer steers along its route
-// in steps itself, Pack.ts).
+// route's length (a way's held at its ends), so a creature or a school's target placed at `s = v t`
+// swims on for any scene time: its place is a function of the scene clock, with nothing integrated
+// (a school's fish then steer after their target in steps, SeaLife.ts, Schools.ts; a large swimmer
+// steers along its route in steps itself, Pack.ts). `nearest( x, z )` is the arc length of the
+// sample nearest a point, where a group that changes its path joins the new one.
 
 const SAMPLE = 0.5;
 // the arc length (m) between the entries of a route's index into its samples
@@ -475,6 +479,28 @@ export class SwimPath {
 
 		}
 		return null;
+
+	}
+
+	/** Whether every sample passes `fits`. */
+	within( fits: Fits ): boolean {
+
+		for ( let i = 0; i < this.xs.length; i ++ ) if ( ! fits( this.xs[ i ], this.zs[ i ] ) ) return false;
+		return true;
+
+	}
+
+	/** The arc length of the sample nearest ( x, z ) (the first among equals). */
+	nearest( x: number, z: number ): number {
+
+		let best = 0, bd = Infinity;
+		for ( let i = 0; i < this.xs.length; i ++ ) {
+
+			const d = ( this.xs[ i ] - x ) ** 2 + ( this.zs[ i ] - z ) ** 2;
+			if ( d < bd ) { bd = d; best = i; }
+
+		}
+		return this.ss[ best ];
 
 	}
 

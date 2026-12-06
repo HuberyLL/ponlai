@@ -146,11 +146,66 @@ near a home is narrow (a meadow's edge, a reef pass), the route loops round the 
 by, or circles there. The whale shark's wide loop and the jellies' drift already turn gently, and
 move as they did.
 
+### How many
+
+The sea's life falls in three layers, each counted by its own measure, so a larger island carries
+more of each in proportion:
+
+- The reef's ground (the chromis, the parrotfish) by the reefs: a shoal of chromis on every reef, a
+  group of parrotfish on every third.
+- The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
+  swims.
+- The leads (the trevally, the eagle rays, the sharks, the turtles, the whale shark) by the coast's
+  length.
+
+The counts hold these standards, measured over a day by the ecology's census
+(`tools/island/verify-sea-life.mjs --ecology`) on every world size:
+
+- A far view of a stretch of coast shows three to five schools of the flow; every reef it shows has
+  its fish by day; a lead is in view most of the time.
+- The near view (35 m) shows one or two schools.
+- Every group's range together covers no more than about 15 % of the swimmable water round the
+  reef, and the groups of a kind keep apart.
+- Each predator's range comes within reach of four or more prey groups.
+- A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
+  keeps its place, and the leads are never thinned.
+
+### The food chain
+
+Each group has needs (hunger, fear, a turtle's breath and the day's pull to rest) and does what
+they ask most: it cruises its home route, goes to feed, hunts, flees or hides, rests or rises to
+breathe, and keeps to an activity a while before it changes. It finds its way to a place through
+its own water round its home, keeping its body clear of the edges, so no trip takes it out of its
+range.
+
+- The turtles crop the seagrass; the parrotfish graze the algae on the reef's tops and stones; the
+  mullet sift the bare sand; the eagle rays dig shellfish out of the sand of the moat.
+- The silversides, the chromis and the fusiliers pick plankton, the passes' water richest; the
+  chromis and the fusiliers feed where they are. The whale shark and the jellies drift with the
+  plankton.
+- The giant trevally hunt the silversides, the fusiliers and the mullet; the blacktips the mullet
+  and the reef's fish.
+
+A hunt shows as a predator turning off its patrol toward a school, closing in faster, then a short
+burst through the fish. The school scatters from the burst, flees some metres and gathers again; a
+reef fish ducks into the reef. Most strikes miss. A catch sates the predator for most of a day, and
+after a miss it waits a minute or more before it hunts again. The predators hunt most at dawn and
+dusk, when the light favours them, less in the day, and hardly at all by night, so in the twilight
+a hunt is in view every few minutes. A catch takes no fish from the school: the counts above hold.
+
+### By night
+
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
 parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
 same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
-in the same window; the turtles settle on the floor for the night, and the silversides' schools
-spread out. The sharks patrol by night as by day.
+in the same window; the turtles settle on the floor for the night, the silversides' schools spread
+out and the mullet's shoals settle low over the sand. Each group goes at its own moment within the
+window, so the reef does not empty at once. The sharks and the trevally patrol by night as by day
+and hardly hunt; the eagle rays dig on; the whale shark swims deeper; the jellies rise a little and
+glow. The night's sea is the jellies' lights, the large swimmers that stay about and the sleeping
+shoals.
+
+### The floor and the shadows
 
 The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out from the reef's
 bodies and the floor's seagrass cover as the land places them

@@ -33,9 +33,14 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 //
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
-// its route (a refuge by night), all given per member per step (`PackRhythm`). A member turns only
-// as it swims (its turn's rate is its speed over a radius), so a forager stopped keeps its heading
-// and turns again as it sets off.
+// its route (a refuge by night), and how much more readily it changes its speed (`urge`: a strike's
+// burst), all given per member per step (`PackRhythm`). A member turns only as it swims (its turn's
+// rate is its speed over a radius), so a forager stopped keeps its heading and turns again as it
+// sets off.
+//
+// The route it follows can change (`follow`: a way to a place, a loop about it, a strike's line,
+// its home route again; SeaLife.ts, How they decide): each member then takes its place along the
+// new path at the point nearest it. Along a way, an open path, a member's place holds at its ends.
 //
 // The step is the schools' (Schools.ts): every member reads the state the step starts from and
 // writes the next one apart; nothing reads a clock. Where it runs, how it starts and is drawn between
@@ -84,6 +89,8 @@ export interface PackRhythm {
 	height( i: number, y: number, t: number, x: number, z: number ): number;
 	pace( i: number, t: number ): number;
 	place?( i: number, t: number, out: { x: number; y: number; z: number } ): number;
+	/** How many times its usual easing up and down its speed takes (a strike's burst: 1 otherwise). */
+	urge?( i: number ): number;
 }
 
 /** The water the route was made in: its distance from the edge (`room`) and the clearance (m) a body
@@ -96,10 +103,10 @@ export class Pack {
 
 	readonly n: number;
 	private readonly members: readonly PackMember[];
-	private readonly path: SwimPath;
+	private path: SwimPath;
 	private readonly pitch: number;
-	/** The water its route was made in. */
-	readonly lanes: PackLanes;
+	/** The water its route was made in (or the way it follows, `follow`). */
+	lanes: PackLanes;
 	// the state at the last step and the one before it, STRIDE numbers a member: x, y, z, vx, vy, vz,
 	// the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen from above)
 	// and its place along the route (m, unwrapped: the arc length it has come to)
@@ -141,6 +148,30 @@ export class Pack {
 		}
 		this.prev.set( this.cur );
 		this.stepNumber = k;
+
+	}
+
+	/** Follows `path` from now (a way the group's mind gives it, a route), in the water `lanes`: each
+	 * member's place along it the nearest point to where it is (both steps', so the line it is drawn
+	 * on is unbroken). */
+	follow( path: SwimPath, lanes: PackLanes ): void {
+
+		this.path = path;
+		this.lanes = lanes;
+		for ( let i = 0; i < this.n; i ++ ) {
+
+			const o = i * STRIDE;
+			this.cur[ o + 8 ] = path.nearest( this.cur[ o ], this.cur[ o + 2 ] );
+			this.prev[ o + 8 ] = this.cur[ o + 8 ];
+
+		}
+
+	}
+
+	/** The path it follows. */
+	get route(): SwimPath {
+
+		return this.path;
 
 	}
 
@@ -198,7 +229,8 @@ export class Pack {
 				if ( e < best ) { best = e; bu = u + d; }
 
 			}
-			u = bu;
+			// (an open path's ends hold: past them every point is the end's, and the search would drift)
+			u = P.closed ? bu : Math.min( P.length, Math.max( 0, bu ) );
 			// its place in the formation, wandering; where it wants to be along the route: the leader
 			// its own place, a follower its place behind the leader's (its gap ahead of where it is,
 			// along the route)
@@ -250,7 +282,7 @@ export class Pack {
 				ax += ( this.spot.x - ax ) * off; ay += ( this.spot.y - ay ) * off; az += ( this.spot.z - az ) * off;
 
 			}
-			const pace = rhythm.pace( i, t );
+			const pace = rhythm.pace( i, t ), urge = rhythm.urge ? rhythm.urge( i ) : 1;
 			// the turn: pure pursuit's curvature toward the point at its speed (or at a share of its
 			// cruise as it sets off), at most the body's rate, built up over ONSET; a point behind it
 			// (the arc through it would run away first and come round late: none as it lies straight
@@ -269,7 +301,7 @@ export class Pack {
 			let speed = cruise * pace * crowd;
 			if ( i > 0 ) speed *= Math.max( 0.6, Math.min( FASTEST, 1 + 0.5 * gap / L ) );
 			if ( needed * speed > most ) speed = Math.min( speed, Math.max( SLOWEST * cruise * pace, most / needed ) );
-			const comfort = cruise * cruise / ( COMFORT * L ), brake = BRAKE * cruise;
+			const comfort = cruise * cruise / ( COMFORT * L ), brake = BRAKE * cruise * urge;
 			const reach = v * v / ( 2 * brake ) + L;
 			for ( let d = 0; d <= reach; d += 0.5 ) {
 
@@ -283,7 +315,7 @@ export class Pack {
 				speed = Math.min( speed, Math.sqrt( bend * bend + 2 * brake * d ) );
 
 			}
-			v += Math.max( - brake * dt, Math.min( ACCEL * cruise * dt, speed - v ) );
+			v += Math.max( - brake * dt, Math.min( ACCEL * cruise * urge * dt, speed - v ) );
 			v = Math.max( STILL * cruise, v );
 			// the new heading, turned by the rate; the rise toward the height it wants
 			const turn = rate * dt, c = Math.cos( turn ), s = Math.sin( turn );
