@@ -11,15 +11,20 @@
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
 // does every school hold together; does every course keep its bends and its clearance".
 //
+// With `--ecology` it answers "how dense is the sea's life, and what does the game's view of it
+// show": a census over a day, below.
+//
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--ecology [--day s]] [--threads n] [--json] [--force]
 //
 // Options:
 //   --sizes a,b     the world sizes built (small,medium,large)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
 //   --span s        the scene seconds each run of the schools lasts (60)
-//   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
+//   --ecology       also takes the ecology's census on each world (below); never recorded as a pass
+//   --day s         the scene seconds of the census's day (1440, the scene clock's default day)
+//   --threads n     the worker threads (min( worlds, cores - 4 ), at least 1)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
@@ -51,13 +56,25 @@
 // least and last share together and the nearest a threat's centre came to a target, and each kind
 // of large swimmers' groups.
 //
-// Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
-// every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
-// (packages/island/world/WorldChunks.ts; the contact shade off, which changes only the shading the
-// habitat does not read). Its habitat (SeaHabitat.ts) is then laid out by the sea's life without
-// drawing anything (SeaLifeMotion.ts `seaLifeCensus`) on one worker. SeaLifeMotion.ts and SeaHabitat.ts import
-// modules plain node cannot strip, so they load through Vite's SSR loader, in a worker the first
-// time it lays out a world.
+// The ecology's census (`--ecology`): the sea's life run headless over a day from hour 0 (the sun's
+// elevation and the night's share at each moment as the page reads them, sky/DayCycle.ts), sampled
+// every ECO_SAMPLE seconds. It prints, per world: the reef's water (the sea within ECO_MARGIN of the
+// reef's box, deeper than ECO_FLOOR), the coast's length and the reefs (SeaLife.ts `reefPatches`);
+// per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges
+// (the ECO_CELL cells their members swam over the day) as a share of that water; every range together
+// as a share of the reef's water; per predator the prey groups whose range comes within PERCEIVE of
+// its own; and per view of the game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with
+// their pivot on the shore looking out, the island's with its pivot on the land's centre) and per
+// time of day (night, twilight, day) the groups and the schools of the flow whose centres it sees
+// (the mean, the least), the leads it sees and the share of samples with one, and the share of the
+// reefs it sees with a ground group by them. It fails nothing: its numbers are read against the
+// standards in docs/design/life-and-islanders.md.
+//
+// Each world (a size and a seed) is built whole in a worker thread as the page builds it
+// (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
+// shading the habitat does not read), and its habitat (SeaHabitat.ts) laid out by the sea's life
+// without drawing anything (SeaLife.ts `seaLifeCensus`). SeaLife.ts and SeaHabitat.ts import
+// modules plain node cannot strip, so they load through Vite's SSR loader in each worker.
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
 // groups the kind asks for on that world, the groups its routes gave it and their members. A kind
@@ -119,59 +136,27 @@ function buffersOf( value, out = new Set() ) {
 // which node's type stripping cannot erase).
 if ( ! isMainThread ) {
 
-	// the island's simplifier (wasm) is ready before any chunk is built
-	await simplifierReady;
-	let life = null;
-	const load = async () => {
-
-		const { createServer } = await import( 'vite' );
-		const server = await createServer( {
-			root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
-			server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
-		} );
-		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-		const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
-		await server.close();
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion };
-
-	};
-	const run = async ( job ) => {
+	const { createServer } = await import( 'vite' );
+	const server = await createServer( {
+		root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
+		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
+	} );
+	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
+	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
+	const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
+	const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
+	await server.close();
+	parentPort.on( 'message', ( { size, seed, schools, span, ecology, day } ) => {
 
 		const t0 = performance.now();
-		if ( job.kind === 'land' ) {
-
-			const land = buildLand( job.seed, job.size );
-			const reply = { land, ms: performance.now() - t0 };
-			parentPort.postMessage( reply, buffersOf( reply ) );
-
-		} else if ( job.kind === 'chunk' ) {
-
-			// (as tools/island/world-node.mjs `generateWorld` builds it: the contact shade off, which
-			// changes only the shading the habitat does not read)
-			const chunk = buildChunk( job.window, job.ci, job.cj, { contactOcclusion: false } );
-			const reply = { chunk, ms: performance.now() - t0 };
-			parentPort.postMessage( reply, buffersOf( reply ) );
-
-		} else {
-
-			life ??= await load();
-			const t1 = performance.now();
-			const world = mergeChunks( job.land, job.chunks );
-			const t2 = performance.now();
-			const habitat = new life.SeaHabitat( world );
-			const census = life.seaLifeCensus( habitat );
-			const t3 = performance.now();
-			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
-			parentPort.postMessage( { census, motion, merge: t2 - t1, layout: t3 - t2 } );
-
-		}
-
-	};
-	let queue = Promise.resolve();
-	parentPort.on( 'message', ( job ) => {
-
-		// (an error reaches the main thread's 'error' handler)
-		queue = queue.then( () => run( job ) ).catch( ( error ) => setTimeout( () => { throw error; } ) );
+		const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false } );
+		const t1 = performance.now();
+		const habitat = new SeaHabitat( world );
+		const census = seaLifeCensus( habitat );
+		const t2 = performance.now();
+		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
+		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, reefPatches } ) : null;
+		parentPort.postMessage( { size, seed, census, motion, eco, build: t1 - t0, layout: t2 - t1 } );
 
 	} );
 
@@ -343,6 +328,203 @@ function schoolRuns( H, Motion, span ) {
 
 }
 
+// ------------------------------------------------------------------ the ecology's census
+
+// the census's lattice (m); the reef's water is the sea within ECO_MARGIN metres of the reef's box,
+// its floor under ECO_FLOOR (m)
+const ECO_CELL = 2, ECO_MARGIN = 20, ECO_FLOOR = - 0.6;
+// the game's island views (packages/island/camera/IslandFraming.ts): at PLAY_DISTANCE and at the
+// nearest zoom, tilted 45 degrees, the vertical fov 27 degrees at 16:9, turned to VIEW_HEADINGS
+// headings about the land's centre
+const VIEWS = [ { name: 'far', distance: 70 }, { name: 'near', distance: 35 } ], VIEW_HEADINGS = 8, VIEW_TILT = Math.PI / 4, VIEW_FOV = 27, VIEW_ASPECT = 16 / 9;
+// a group's centroid is taken at this depth (m) for the views; a reef has fish when a ground group's
+// centroid lies within REEF_FISH metres of it; a predator's range reaches PERCEIVE metres past the
+// water it swam
+const VIEW_DEPTH = - 1.5, REEF_FISH = 4, PERCEIVE = 10;
+// the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
+const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
+// the sun's elevation (degrees) under which the census counts the twilight
+const TWILIGHT = 12;
+
+// The views' cameras: each a position and its basis, as a point's test. A coast view's pivot is
+// the shore at its heading from the land's centre (at sea level), the camera inland of it looking
+// out to sea; the island view's is the land's centre (the game's orbit), at the play distance.
+function viewCameras( H, pivotY ) {
+
+	const t = Math.tan( VIEW_FOV / 2 * Math.PI / 180 ), cams = [];
+	const shore = ( a ) => {
+
+		let r = 0;
+		while ( r < 2000 && H.coast( H.centre.x + r * Math.sin( a ), H.centre.z + r * Math.cos( a ) ) <= 0 ) r += 0.5;
+		return { x: H.centre.x + r * Math.sin( a ), z: H.centre.z + r * Math.cos( a ) };
+
+	};
+	for ( const v of [ ...VIEWS.map( ( v ) => ( { ...v, coast: true } ) ), { name: 'island', distance: VIEWS[ 0 ].distance, coast: false } ] ) for ( let k = 0; k < VIEW_HEADINGS; k ++ ) {
+
+		// (a coast view looks out along its heading: its camera stands back toward the centre)
+		const a = k / VIEW_HEADINGS * 2 * Math.PI + ( v.coast ? Math.PI : 0 ), s = Math.sin( VIEW_TILT );
+		const pivot = v.coast ? shore( a - Math.PI ) : H.centre, py = v.coast ? 0 : pivotY;
+		const px = pivot.x, pz = pivot.z;
+		const cx = px + v.distance * s * Math.sin( a ), cy = py + v.distance * Math.cos( VIEW_TILT ), cz = pz + v.distance * s * Math.cos( a );
+		let fx = px - cx, fy = py - cy, fz = pz - cz;
+		const fl = Math.hypot( fx, fy, fz ); fx /= fl; fy /= fl; fz /= fl;
+		// right = forward x up(0,1,0); up' = right x forward
+		let rx = - fz, rz = fx; const rl = Math.hypot( rx, rz ); rx /= rl; rz /= rl;
+		const ux = - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+		cams.push( { view: v.name, sees: ( x, y, z ) => {
+
+			const dx = x - cx, dy = y - cy, dz = z - cz, d = dx * fx + dy * fy + dz * fz;
+			return d > 0 && Math.abs( dx * rx + dz * rz ) < d * t * VIEW_ASPECT && Math.abs( dx * ux + dy * uy + dz * uz ) < d * t;
+
+		} } );
+
+	}
+	return cams;
+
+}
+
+// A day of the sea's life on one habitat from FROM at hour 0, the day `day` scene seconds long: what
+// each view sees every ECO_SAMPLE seconds, by the time of day, and the water each group swam.
+function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, reefPatches } ) {
+
+	const m = new Motion( H ), kinds = m.kindWaters(), patches = reefPatches( H );
+	const box = H.reefBox, x0 = box.x0 - ECO_MARGIN, z0 = box.z0 - ECO_MARGIN;
+	const nx = Math.ceil( ( box.x1 - box.x0 + 2 * ECO_MARGIN ) / ECO_CELL ), nz = Math.ceil( ( box.z1 - box.z0 + 2 * ECO_MARGIN ) / ECO_CELL );
+	const cellOf = ( x, z ) => {
+
+		const i = Math.floor( ( x - x0 ) / ECO_CELL ), j = Math.floor( ( z - z0 ) / ECO_CELL );
+		return i < 0 || j < 0 || i >= nx || j >= nz ? - 1 : j * nx + i;
+
+	};
+	// the reef's water, and each kind's water in it
+	const swim = new Uint8Array( nx * nz ), water = kinds.map( () => 0 );
+	let swimArea = 0;
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const x = x0 + ( i + 0.5 ) * ECO_CELL, z = z0 + ( j + 0.5 ) * ECO_CELL;
+		if ( H.coast( x, z ) <= 0 ) continue;
+		if ( H.floor( x, z ) < ECO_FLOOR ) { swim[ j * nx + i ] = 1; swimArea += ECO_CELL * ECO_CELL; }
+		kinds.forEach( ( K, k ) => { if ( K.water && K.water( x, z ) ) water[ k ] += ECO_CELL * ECO_CELL; } );
+
+	}
+	const cams = viewCameras( H, pivotY ), reefs = patches.patches;
+	const hourAt = ( t ) => 24 * ( t - FROM ) / day;
+	// by night (its share whole), in the twilight (the sun under TWILIGHT degrees) or by day
+	const period = ( e, n ) => n >= 1 ? 'night' : e < TWILIGHT ? 'twilight' : 'day';
+	// per view and period: samples, groups seen (sum, least), leads seen (sum, samples with one),
+	// reefs seen and those with fish
+	const seen = {};
+	let occupied = null, footprint = 0, moments = 0;
+	const t1 = FROM + day;
+	let next = FROM;
+	for ( let t = FROM; t <= t1; t += ECO_FRAME ) {
+
+		const e = elevation( hourAt( t ) % 24 ), n = nightShare( e );
+		m.advance( t, n );
+		if ( t < next ) continue;
+		next += ECO_SAMPLE;
+		const groups = m.groupPlaces( t );
+		occupied ??= groups.map( () => new Set() );
+		// the water under some group at this moment
+		const under = new Set();
+		for ( const g of groups ) for ( let i = 0; i < g.xz.length; i += 2 ) {
+
+			const cell = cellOf( g.xz[ i ], g.xz[ i + 1 ] );
+			if ( cell >= 0 ) under.add( cell );
+
+		}
+		footprint += under.size * ECO_CELL * ECO_CELL; moments ++;
+		const centres = groups.map( ( g, k ) => {
+
+			let sx = 0, sz = 0;
+			const c = g.xz.length / 2;
+			for ( let i = 0; i < c; i ++ ) {
+
+				sx += g.xz[ 2 * i ]; sz += g.xz[ 2 * i + 1 ];
+				const cell = cellOf( g.xz[ 2 * i ], g.xz[ 2 * i + 1 ] );
+				if ( cell >= 0 ) occupied[ k ].add( cell );
+
+			}
+			return { x: sx / c, z: sz / c };
+
+		} );
+		const p = period( e, n );
+		for ( const cam of cams ) {
+
+			const key = `${ cam.view } ${ p }`, s = seen[ key ] ??= { samples: 0, groups: 0, least: Infinity, flow: 0, flowLeast: Infinity, leads: 0, withLead: 0, reefs: 0, fished: 0 };
+			let groupsIn = 0, leadsIn = 0, flowIn = 0;
+			groups.forEach( ( g, k ) => {
+
+				if ( ! g.drawn || ! cam.sees( centres[ k ].x, VIEW_DEPTH, centres[ k ].z ) ) return;
+				groupsIn ++;
+				if ( g.layer === 'lead' ) leadsIn ++;
+				if ( g.layer === 'flow' ) flowIn ++;
+
+			} );
+			for ( const r of reefs ) {
+
+				if ( ! cam.sees( r.x, VIEW_DEPTH, r.z ) ) continue;
+				s.reefs ++;
+				if ( groups.some( ( g, k ) => g.drawn && g.layer === 'ground' && Math.hypot( centres[ k ].x - r.x, centres[ k ].z - r.z ) < r.reach + REEF_FISH ) ) s.fished ++;
+
+			}
+			s.samples ++; s.groups += groupsIn; s.least = Math.min( s.least, groupsIn ); s.leads += leadsIn; s.flow += flowIn; s.flowLeast = Math.min( s.flowLeast, flowIn );
+			if ( leadsIn > 0 ) s.withLead ++;
+
+		}
+
+	}
+	// each group's range: the cells it swam; a predator's grown by PERCEIVE, and the prey groups
+	// whose range meets it
+	const groups = m.groupPlaces( t1 );
+	const grow = Math.ceil( PERCEIVE / ECO_CELL );
+	const ranges = groups.map( ( g, k ) => ( { name: g.name, layer: g.layer, members: g.xz.length / 2, area: occupied[ k ].size * ECO_CELL * ECO_CELL } ) );
+	const hunters = [];
+	groups.forEach( ( g, k ) => {
+
+		if ( ! g.prey.length ) return;
+		const reach = new Uint8Array( nx * nz );
+		for ( const c of occupied[ k ] ) {
+
+			const i = c % nx, j = ( c - i ) / nx;
+			for ( let dj = - grow; dj <= grow; dj ++ ) for ( let di = - grow; di <= grow; di ++ ) {
+
+				const ii = i + di, jj = j + dj;
+				if ( ii >= 0 && jj >= 0 && ii < nx && jj < nz && di * di + dj * dj <= grow * grow ) reach[ jj * nx + ii ] = 1;
+
+			}
+
+		}
+		let prey = 0;
+		groups.forEach( ( o, q ) => { if ( g.prey.includes( o.name ) && [ ...occupied[ q ] ].some( ( c ) => reach[ c ] ) ) prey ++; } );
+		hunters.push( { name: g.name, prey } );
+
+	} );
+	return { swimArea, footprint: footprint / moments, coast: H.coastLength, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, seen };
+
+}
+
+// The ecology's census of one world, as lines.
+function ecologyLines( r ) {
+
+	const e = r.eco, out = [ `${ r.size } ${ r.seed }: the reef's water ${ ( e.swimArea / 1000 ).toFixed( 1 ) }k m², the coast ${ e.coast.toFixed( 0 ) } m, ${ e.reefs } stones that hold life and ${ e.heads } reef tops in ${ e.patches } reefs; under some group at a moment ${ ( e.footprint / e.swimArea * 100 ).toFixed( 1 ) } % of the water` ];
+	let total = 0;
+	for ( const K of e.kinds ) {
+
+		const own = e.ranges.filter( ( g ) => g.name === K.name ), area = own.reduce( ( a, g ) => a + g.area, 0 );
+		total += area;
+		const members = own.reduce( ( a, g ) => a + g.members, 0 );
+		const per = K.water ? `${ ( own.length / K.water * 1000 ).toFixed( 2 ) } groups/1000 m² of its ${ ( K.water / 1000 ).toFixed( 1 ) }k m², ranges ${ ( area / K.water * 100 ).toFixed( 0 ) } % of it` : 'no water of its own';
+		out.push( `  ${ K.layer.padEnd( 6 ) } ${ K.name.padEnd( 16 ) } ${ String( own.length ).padStart( 3 ) } groups ${ String( members ).padStart( 5 ) } members; ${ per }; ranges ${ ( area / 1000 ).toFixed( 2 ) }k m²` );
+
+	}
+	out.push( `  every group's range together: ${ ( total / e.swimArea * 100 ).toFixed( 1 ) } % of the reef's water` );
+	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) out.push( `  ${ name }: prey groups within ${ PERCEIVE } m of each one's range: ${ e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey ).join( ', ' ) }` );
+	for ( const [ key, s ] of Object.entries( e.seen ).sort() ) out.push( `  view ${ key.padEnd( 13 ) } groups ${ ( s.groups / s.samples ).toFixed( 1 ) } (least ${ s.least }), of the flow ${ ( s.flow / s.samples ).toFixed( 1 ) } (least ${ s.flowLeast }), leads ${ ( s.leads / s.samples ).toFixed( 2 ) }, a lead in view ${ ( s.withLead / s.samples * 100 ).toFixed( 0 ) } %, reefs with fish ${ s.reefs ? ( s.fished / s.reefs * 100 ).toFixed( 0 ) : '-' } % (${ s.samples } samples)` );
+	return out;
+
+}
+
 // A school's failures, as lines.
 function schoolFailures( s ) {
 
@@ -380,12 +562,14 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, span: 60 };
+	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, span: 60, ecology: false, day: 1440 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
 		if ( a === '--schools' ) o.schools = true;
 		else if ( a === '--span' ) o.span = Number( v() );
+		else if ( a === '--ecology' ) o.ecology = true;
+		else if ( a === '--day' ) o.day = Number( v() );
 		else if ( a === '--sizes' ) o.sizes = v().split( ',' );
 		else if ( a === '--seeds' ) o.seeds = v().split( ',' ).map( Number );
 		else if ( a === '--threads' ) o.threads = Number( v() );
@@ -398,6 +582,7 @@ function parseArgs( argv ) {
 	for ( const s of o.seeds ) if ( ! Number.isInteger( s ) ) usage( '--seeds takes whole numbers, a,b,c' );
 	if ( o.threads !== null && ! ( Number.isInteger( o.threads ) && o.threads >= 1 ) ) usage( '--threads takes a whole number of at least 1' );
 	if ( ! ( o.span > 0 ) ) usage( '--span takes a number of seconds over 0' );
+	if ( ! ( o.day >= 30 ) ) usage( '--day takes a number of seconds of at least 30' );
 	return o;
 
 }
@@ -504,10 +689,9 @@ async function main() {
 	const start = performance.now();
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = verifyCache( import.meta.url );
-	if ( ! o.json ) cache.check();
-	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span } ) ) );
-	const cores = availableParallelism();
-	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+	if ( ! o.json && ! o.ecology ) cache.check();
+	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span, ecology: o.ecology, day: o.day } ) ) );
+	const threads = o.threads ?? Math.max( 1, Math.min( worlds.length, availableParallelism() - 4 ) );
 	const results = await census( worlds, threads );
 
 	const short = [];
@@ -567,12 +751,18 @@ async function main() {
 			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
 
 		}
+		if ( o.ecology ) {
+
+			console.log( `\nthe ecology over a day of ${ o.day } scene seconds from hour 0: each kind's groups, members, density in its water and ranges (the cells it swam); the views (far ${ VIEWS[ 0 ].distance } m, near ${ VIEWS[ 1 ].distance } m, ${ VIEW_HEADINGS } headings): groups and leads seen by their centres, and the reefs seen with a ground group by them` );
+			for ( const r of results ) for ( const line of ecologyLines( r ) ) console.log( line );
+
+		}
 		const s = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;
 		console.log( `     done in ${ seconds } s; per world, the build ${ results.map( ( r ) => s( r.build ) ).join( ', ' ) }; the layout ${ results.map( ( r ) => s( r.layout ) ).join( ', ' ) }` );
 
 	}
 	const ok = ! short.length && ! faults.length;
-	if ( ok && ! o.json ) cache.record();
+	if ( ok && ! o.json && ! o.ecology ) cache.record();
 	process.exit( ok ? 0 : 1 );
 
 }
