@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { surfaceAnisotropy } from '../materials/TextureFiltering.ts';
+import { filterSurface } from '../materials/TextureFiltering.ts';
 
 // The folded leaf: a colour map and an alpha map drawn from one silhouette.
 //
@@ -88,7 +88,7 @@ export function leafTexture( size = 128 ): THREE.CanvasTexture {
 	const tex = new THREE.CanvasTexture( c );
 	tex.colorSpace = THREE.SRGBColorSpace;
 	tex.minFilter = THREE.LinearMipmapLinearFilter;
-	tex.anisotropy = surfaceAnisotropy( 4 );
+	filterSurface( tex, 4 );
 	return tex;
 
 }
@@ -194,7 +194,7 @@ export function coverageAlphaTexture( alpha: Float32Array, size: number, cutoff 
 	tex.mipmaps = mips as unknown as THREE.Texture[ 'mipmaps' ];
 	tex.generateMipmaps = false;
 	tex.minFilter = THREE.LinearMipmapLinearFilter;
-	tex.anisotropy = surfaceAnisotropy( 4 );
+	filterSurface( tex, 4 );
 	return tex;
 
 }

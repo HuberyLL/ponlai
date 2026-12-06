@@ -6,7 +6,7 @@ import {
 import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
 import { pnoise, hash22 } from '../materials/ProceduralTextures.ts';
 import { selectEach } from '../materials/Select.ts';
-import { surfaceAnisotropy } from '../materials/TextureFiltering.ts';
+import { filterSurface } from '../materials/TextureFiltering.ts';
 import type { Shared } from '../shared.ts';
 import { branchBend, leafFlutter, mainBend, sprayBend } from './Deform.ts';
 import { rootHash } from '../weather/Wind.ts';
@@ -107,7 +107,10 @@ export function bakeBarkMaps( renderer: THREE.WebGPURenderer, bark: BarkBake, si
 		const rt = new THREE.RenderTarget( size, size, {
 			type: THREE.UnsignedByteType, generateMipmaps: true,
 			minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
-			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy: surfaceAnisotropy( 8 ),
+			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false,
+			// (the normals' bake reads the heights at the high tier's filtering whatever the setting,
+			// so the maps are the same on every load; the surfaces take the setting's once baked)
+			anisotropy: 8,
 		} );
 		rt.texture.name = name;
 		return rt;
@@ -138,6 +141,8 @@ export function bakeBarkMaps( renderer: THREE.WebGPURenderer, bark: BarkBake, si
 	render( normals, vec4( nb.xy.mul( 0.5 ).add( 0.5 ), nd.xy.mul( 0.5 ).add( 0.5 ) ) );
 	renderer.setRenderTarget( previous );
 	( quad.material as THREE.Material ).dispose();
+	filterSurface( heights.texture, 8 );
+	filterSurface( normals.texture, 8 );
 	return { heights: heights.texture, normals: normals.texture };
 
 }
@@ -283,7 +288,7 @@ export class LeafPainter {
 		const map = new THREE.CanvasTexture( this.colour.canvas );
 		map.colorSpace = THREE.SRGBColorSpace;
 		map.minFilter = THREE.LinearMipmapLinearFilter;
-		map.anisotropy = surfaceAnisotropy( 4 );
+		filterSurface( map, 4 );
 		map.name = name;
 		const coverage = this.shape.getImageData( 0, 0, size, size ).data;
 		const alpha = new Float32Array( size * size );

@@ -6,7 +6,7 @@
 
 import * as THREE from 'three/webgpu';
 import { If, float, vec2, vec3, vec4, texture, fract, floor, sin, abs, max, mix, pow, sqrt, clamp, length, dot, normalize, cross, sign, smoothstep, dFdx, dFdy, luminance } from 'three/tsl';
-import { surfaceAnisotropy } from '../materials/TextureFiltering.ts';
+import { filterSurface } from '../materials/TextureFiltering.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -68,7 +68,7 @@ export function laceTexture(): THREE.DataTexture {
 	map.magFilter = THREE.LinearFilter;
 	map.minFilter = THREE.LinearMipmapLinearFilter;
 	map.generateMipmaps = true;
-	map.anisotropy = surfaceAnisotropy( 8 );
+	filterSurface( map, 8 );
 	map.needsUpdate = true;
 	cachedLace = map;
 	return map;

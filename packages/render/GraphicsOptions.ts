@@ -103,7 +103,7 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	// the tier's own pixel count (high's is 1440p's at 4K output)
 	option( 'upscale', 'image', 'live', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ) ),
 	option( 'sharpening', 'image', 'live', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ) ),
-	option( 'filtering', 'image', 'reload', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
+	option( 'filtering', 'image', 'live', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
 	option( 'shadowMap', 'shadows', 'live', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ) ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'shadows', 'live', [ 'meadowShadows' ], on( 'meadowShadows' ) ),

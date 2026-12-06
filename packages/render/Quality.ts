@@ -40,7 +40,7 @@
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
 // output targets), `rainShading` (`setRainShading`), `post` (`PostOptions` for
 // `new Pipeline`), `environmentSource` (`Sky.setEnvironmentSource`, before the first bake),
-// `frameRate` (FramePacer), `textureFiltering` (materials/TextureFiltering.ts, as it loads), `grassDensity` (the island's
+// `frameRate` (FramePacer), `grassDensity` (the island's
 // grass, as it loads), `aa` (the anti-aliasing
 // mode, post/Antialiasing.ts, which also chooses the tier, since the vegetation's modules read the
 // mode as they load), `taa` (the temporal modes' settings, fsr3/Fsr3Upscaler.ts) and `render`
@@ -48,7 +48,8 @@
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the sky bake interval, the refracted sun's interval and
 // `angleGate`, the rain's drop count, the sun's shadow map's size, which screen-space shades run
-// (the ambient occlusion, the meadow's shadows and the contact shadows), the lens effects (`Pipeline.setEffects`) and whether leaves fall
+// (the ambient occlusion, the meadow's shadows and the contact shadows), the surfaces'
+// anisotropic filtering, the lens effects (`Pipeline.setEffects`) and whether leaves fall
 // and the share of the reef laid out (the island's). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
@@ -161,7 +162,8 @@ export interface QualityProfile {
 	sunShadowMap: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
-	// read by: materials/TextureFiltering.ts as it loads (`surfaceAnisotropy`)
+	// runtime: applied by RenderStages.ts `applySkyQuality` (materials/TextureFiltering.ts
+	// `setTextureFiltering`: the textures' samplers made again)
 	textureFiltering: number;
 	// the meadow's blades per square metre over its own density (1 the look's; `flags=grassDensity`
 	// overrides it)
@@ -224,7 +226,7 @@ export interface QualityProfile {
  * the sky's, the frame reads the intervals each frame, the sizing takes the render's share and pin
  * (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live graphics option
  * sets these only (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'seaFloor' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,

@@ -107,6 +107,7 @@ import type { HazeFrame } from './weather/VolumetricHaze.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
 import { GTAO, applyScreenAO } from './post/GTAO.ts';
 import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
+import { setTextureFiltering } from './materials/TextureFiltering.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
 
 /** A scene as the query names it: what a load and a scene jump both establish (`sceneOptions`). */
@@ -481,12 +482,20 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		setSharpening( q.sharpening );
 		render.pipeline?.setEffects( q.effects );
 		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
-		// the sun's map: three's shadow pass draws at the new size, and the map is drawn again from
-		// scratch, as a fresh load draws it (SunShadow `invalidate`; the settled signal waits for it)
+		// the sun's map drawn again from scratch, as a fresh load draws it (SunShadow `invalidate`; the
+		// settled signal waits for it), and the haze's shadow, which accumulates its reads of the map
+		// over frames, started again from it (VolumetricHaze `invalidate`)
+		const redrawSunShadow = () => {
+
+			render.sunShadow?.invalidate();
+			render.pipeline?.air.invalidate();
+
+		};
+		// the sun's map: three's shadow pass draws at the new size
 		if ( render.sun && render.sun.shadow.mapSize.x !== q.sunShadowMap ) {
 
 			render.sun.shadow.mapSize.set( q.sunShadowMap, q.sunShadowMap );
-			render.sunShadow?.invalidate();
+			redrawSunShadow();
 
 		}
 		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
@@ -494,6 +503,10 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 		// receivers taking what a page built without them takes, from the next draw on
 		setScreenShade( q.meadowShadows, q.contactShadows, q.ao );
 		applyScreenAO();
+		// the surfaces' anisotropic filtering (materials/TextureFiltering.ts): their samplers made again,
+		// and the sun's map drawn again from scratch, as it holds the leaves' shapes their alpha tests cut
+		// through those samplers
+		if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow();
 		render.runtimeQuality = q;
 		renderEvent( 'apply quality' );
 
