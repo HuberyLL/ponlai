@@ -7,9 +7,9 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
-	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, Discard, fwidth, uniform,
+	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, fwidth, uniform,
 } from 'three/tsl';
-import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, ALPHA_TO_COVERAGE, coverageDither, writeMeter } from '../../render/index.ts';
+import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
 import { PART, wingRoot, type Anatomy } from './FishGeometry.ts';
 import { RAY_ROOT, TURTLE_SHOULDER } from './CreatureGeometry.ts';
 import { TISSUE_UNDER_WATER } from './FloorMaterial.ts';
@@ -40,8 +40,15 @@ type V4 = THREE.Node<'vec4'>;
 //
 // The fragment stage paints the skin from aData (FishGeometry.ts, CreatureGeometry.ts) by the
 // kind's painter (FishSkin and the others below): counter-shading, the species' markings and fins,
-// a painted eye; a jelly's clear bell covers only a share of its pixels (alpha to coverage, or an
-// ordered dither with one sample). A painter's `glow` is the skin's own light (emission), scaled
+// a painted eye. A jelly's clear bell is alpha blended over what lies behind it (`transparent`, no
+// depth write): three draws it after the opaque scene in the same pass, so it is in the opaque
+// copy the water refracts (post/PipelinePasses.ts), and it stays out of the opaque depth copies
+// (post/OpaquePrepass.ts). Its instances and their triangles blend in their fixed order, unsorted:
+// at its alpha (a tenth or so over most of the bell) the order hardly shows. (A share of the
+// pixels kept by alpha to coverage, or with one sample by an ordered dither that the temporal
+// resolve was to average, broke the bell into bright dots under TAA: under the water the resolve
+// reprojects by the sea's motion, not the jelly's, and a dither keeping one pixel in sixteen
+// never converged.) A painter's `glow` is the skin's own light (emission), scaled
 // by the night's share (`setSwimmerGlow`, each frame: SeaLife.ts): none by day. A fish's silvery flank is a metal-like specular layer (guanine),
 // so a school that turns flashes; the rest of the skin reflects under the water at living tissue's
 // share (FloorMaterial.ts TISSUE_UNDER_WATER). It is lit as everything under the water is
@@ -130,20 +137,14 @@ export function makeSwimmerMaterial( o: SwimmerBody & { name: string; paint: Pai
 	if ( TEMPORAL ) mat.userData.previousPosition = true;
 
 	const surface = o.paint( aData, part, positionGeometry );
-	// a clear body covers a share of its pixels: with 4 samples by alpha to coverage, its alpha the
-	// share of the samples it covers; with one, kept by an ordered dither's threshold, as the
-	// meadow's blades are (render/vegetation/Coverage.ts)
-	const alpha = surface.alpha;
-	mat.colorNode = alpha && ! ALPHA_TO_COVERAGE ? Fn( () => {
+	mat.colorNode = surface.color;
+	// a clear body blends over what lies behind it, its alpha the share of the light behind it that
+	// it covers, in every anti-aliasing mode (see the header)
+	if ( surface.alpha ) {
 
-		Discard( alpha.lessThanEqual( coverageDither() ) );
-		return surface.color;
-
-	} )() : surface.color;
-	if ( alpha && ALPHA_TO_COVERAGE ) {
-
-		mat.alphaToCoverage = true;
-		mat.opacityNode = alpha.clamp( 0, 1 );
+		mat.transparent = true;
+		mat.depthWrite = false;
+		mat.opacityNode = surface.alpha.clamp( 0, 1 );
 
 	}
 	if ( surface.glow ) mat.emissiveNode = surface.glow.mul( swimmerGlow );
@@ -357,8 +358,8 @@ export function fishSkin( skin: FishSkin ): Painter {
 
 /** A moon jelly's skin: the thin bell picks up little light, milky at the margin, the four gonads
  * rings of colour seen through it, the radial canals fine lines out to the margin, the oral arms
- * translucent and faintly tinted. Drawn opaque: the values are those of the bell seen against the
- * water, its own scattering over what passes through. By night it gives a light of its own
+ * translucent and faintly tinted. The colours are those of the tissue itself, its own scattering,
+ * blended over what lies behind it by `alpha`. By night it gives a light of its own
  * (`glow`: the colour, linear, and the strength of the brightest tissue): the gonads and the
  * margin the brightest, the canals and the arms fainter, the bell a haze, all of it brighter as
  * the bell contracts. */
@@ -393,7 +394,7 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 		const slant = float( 1 ).div( max( abs( dot( normalView, normalize( positionView.negate() ) ) ), 0.25 ) );
 		const bell = min( float( 0.07 ).mul( slant ), 0.5 ).max( margin.mul( 0.4 ) ).max( ring.mul( 0.6 ) ).max( canal.mul( 0.25 ) );
 		// its light: each tissue's share of the strength, over the share of the pixel it covers (the
-		// coverage thins what is drawn, the light with it), brighter through the contraction
+		// alpha thins what is drawn, the light with it), brighter through the contraction
 		const pulse = pow( sin( attribute( 'iMotion', 'vec4' ).x ).mul( 0.5 ).add( 0.5 ), 2 );
 		const lit = select( arm, float( 0.35 ), ring.max( margin.mul( 0.8 ) ).max( canal.mul( 0.45 ) ).max( 0.12 ) );
 		const glow = vec3( ...o.glow.color ).mul( lit ).mul( pulse.mul( 0.5 ).add( 0.6 ) ).mul( o.glow.level );

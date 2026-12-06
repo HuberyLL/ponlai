@@ -252,7 +252,7 @@ export const TURTLE_SKIN = { shell: 0x5a4a2c, streak: 0x2a2014, ochre: 0x8a6a34,
 // ------------------------------------------------------------------ the moon jelly
 
 /** Aurelia aurita, the moon jelly: the bell to some 40 cm across (here 50 to 70), clear and faintly blue grey, its margin milky, the four gonads lilac pink
- * rings, the oral arms pale; the bell's clearness is the painter's coverage (jellySkin). The
+ * rings, the oral arms pale; the bell's clearness is the painter's alpha (jellySkin). The
  * island's moon jellies give a pale blue-green light by night, as its yunpeng gives a white one
  * on land (the real animal gives none): `glow`, the colour (linear) and the strength of the
  * brightest tissue on a clear night (emission, scene units), from which each jelly's local light
