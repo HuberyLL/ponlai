@@ -176,7 +176,7 @@ assert.equal( failed, false, 'frame graph GPU probe failed' );
 async function probeMrt() {
 
 	// three as the dev server serves it to src modules (the same module instances)
-	const source = await ( await fetch( '/packages/render/post/graph/FrameGraph.ts' ) ).text();
+	const source = await ( await fetch( '/packages/render/post/graph/ExtentUniforms.ts' ) ).text();
 	const url = ( name ) => source.match( new RegExp( `from\\s*["'](/[^"']*${ name }[^"']*)["']` ) )?.[ 1 ];
 	const THREE = await import( url( 'three_webgpu' ) );
 	const TSL = await import( url( 'three_tsl' ) );
@@ -402,7 +402,7 @@ async function probeMrt() {
 
 async function probeTemporal() {
 
-	const source = await ( await fetch( '/packages/render/post/graph/FrameGraph.ts' ) ).text();
+	const source = await ( await fetch( '/packages/render/post/graph/ExtentUniforms.ts' ) ).text();
 	const url = ( name ) => source.match( new RegExp( `from\\s*["'](/[^"']*${ name }[^"']*)["']` ) )?.[ 1 ];
 	const THREE = await import( url( 'three_webgpu' ) );
 	const TSL = await import( url( 'three_tsl' ) );
@@ -561,7 +561,7 @@ async function probeTemporal() {
 // shader as many outputs as its target has attachments, and the vegetation's velocity its class.
 async function probeReal() {
 
-	const source = await ( await fetch( '/packages/render/post/graph/FrameGraph.ts' ) ).text();
+	const source = await ( await fetch( '/packages/render/post/graph/ExtentUniforms.ts' ) ).text();
 	const url = ( name ) => source.match( new RegExp( `from\\s*["'](/[^"']*${ name }[^"']*)["']` ) )?.[ 1 ];
 	const THREE = await import( url( 'three_webgpu' ) );
 	const { compileInto } = await import( '/packages/render/post/graph/Compile.ts' );
