@@ -748,8 +748,8 @@ the island's or the game's.
     build roster three times over, more resource kinds than the row shows in full), "placeholder
     days" (nine days in the record), "hearing agent" (hears the player, thinks for a few seconds
     with the heard words circling, and answers with a placeholder line), a line said by the
-    inspected islander, their needs low or critical, and the language (reloads the page with
-    `lang`).
+    inspected islander, their needs low or critical, and the language (changed on the running
+    page, and written into the address's `lang`).
   - The stand-in agent (`packages/game/sim/standin.ts`) thinks for the islander by default.
 - `window.__PONLAI__.game` is the Game object for the console:
   - `.sim`; `act( id, calls )`: tool calls for an islander, `[ { tool, args } ]`, the five actions,

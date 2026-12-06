@@ -7,6 +7,8 @@
 // load's `lang`: the language chosen, or under auto the first of the browser's languages
 // (`navigator.languages`, which follow the system's unless the player set the browser's own) that
 // has a catalogue, else English. A stored value this build cannot read is removed and counts as auto.
+// The menu stores a change through the control below and changes the language on the running page
+// itself (game/front/SettingsPage.ts); an address that names `lang` keeps naming it for its reloads.
 //
 // It is read on the pages that read the player's graphics settings (GraphicsSettings.ts
 // `readsGraphicsStore`): an automated browser, the art-review page and `graphicsStore=off` show the

@@ -1,4 +1,4 @@
-import { el, flag, under } from '../ui/dom.ts';
+import { el, flag, under, type Words } from '../ui/dom.ts';
 
 // A question over a screen of the front end, and the front end's text button.
 //
@@ -9,7 +9,7 @@ import { el, flag, under } from '../ui/dom.ts';
 // the create page (CreatePage.ts) ask through it.
 
 /** A text button: the words with the faint stroke beneath (hover; 金 when chosen). */
-export function textButton( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
+export function textButton( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
 	const b = el( 'button', 'pl-btn text', parent );
 	b.type = 'button';

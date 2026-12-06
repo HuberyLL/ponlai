@@ -1,9 +1,9 @@
 import type { GraphicsOption, QualityTier } from '../../render/setup.ts';
 import { KEY_ROWS, PLAYER_SETTINGS, bindable, type PlayerSetting, type PlayerSettings, type SettingPage } from '../settings/PlayerSettings.ts';
 import { levelStroke } from '../ui/Brush.ts';
-import { el, flag, svgEl } from '../ui/dom.ts';
+import { el, flag, svgEl, words, type Words } from '../ui/dom.ts';
 import { InkPath } from '../ui/InkPath.ts';
-import { lookup, t } from '../ui/i18n/i18n.ts';
+import { lookup, onLanguage, setLocale, t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
 import { ActionRow, KeysRow, SliderRow, StepperRow, scrollStroke, type Choice, type Row } from './SettingsRows.ts';
 import type { GraphicsControl, LanguageControl } from './Front.ts';
@@ -14,7 +14,7 @@ import { Question, textButton } from './Question.ts';
 // The settings menu (docs/design/ui.md, Settings): the heading 设置 with the pages beside it (显示,
 // 画质, 操控, 键位, 游戏), one long stroke beneath them, the page's rows (SettingsRows.ts) in a column
 // at the left under a mist that clears to the right, where the island shows what a change does, and
-// at the foot the keys' hints, 恢复默认, 应用 (only with a change waiting for a reload) and 返回.
+// at the foot the keys' hints, 恢复默认 and 返回.
 //
 // The rows are data: the graphics options of the render pipeline's table (GraphicsOptions.ts)
 // through the app's control, by group; the player's settings (PlayerSettings.ts) by page and
@@ -23,10 +23,9 @@ import { Question, textButton } from './Question.ts';
 // needs its data and its words. What is the menu's own: the display mode, the preset, the detection
 // and the language.
 //
-// - A setting acts at once, the graphics' presets included. The one that takes a reload (the
-//   language) waits: its row carries a 金 tick and the foot shows 应用, which asks, saves the game
-//   and reloads into where the menu was opened from. Leaving with it waiting asks: apply, discard
-//   (the loaded language), or stay.
+// - A setting acts at once, the graphics' presets and the language included: a change of language
+//   (ui/i18n/i18n.ts `setLocale`) rewrites every word on the screen, the menu's own with the page
+//   and the row in hand kept.
 // - The resolution's choices are named by their size in pixels as the output stands (its height,
 //   the width the view's aspect), and only those below the output's own height are offered besides
 //   the output's size itself (native); a stored height the output no longer exceeds shows as
@@ -67,11 +66,11 @@ export class SettingsPage {
 	private readonly rows: Record<Page, Row[]> = { display: [], graphics: [], controls: [], keys: [], game: [] };
 	private readonly hints: HTMLElement;
 	private readonly foot: HTMLElement;
-	private readonly apply: HTMLButtonElement;
 	private readonly question: Question;
 	private readonly placeScroll: () => void;
-	private readonly loadedLanguage: string;
 	private page: Page = 'display';
+	// the pages whose rows have been drawn
+	private readonly drawn = new Set<Page>();
 	private isShown = false;
 	// what the resolution's names and the display mode were read from
 	private output = '';
@@ -79,20 +78,19 @@ export class SettingsPage {
 	constructor( parent: Element, context: SettingsContext ) {
 
 		this.context = context;
-		this.loadedLanguage = context.language.choice;
 		const screen = this.screen = el( 'div', 'pl-screen pl-settings', parent );
 		screen.setAttribute( 'role', 'dialog' );
-		screen.setAttribute( 'aria-label', t( 'front.settings.title' ) );
+		words( screen, () => t( 'front.settings.title' ), 'aria-label' );
 		const main = el( 'div', 'pl-settings-main', screen );
 
 		const head = el( 'div', 'pl-settings-head', main );
-		el( 'div', 'pl-settings-name pl-title pl-xb', head, t( 'front.settings.title' ) );
+		el( 'div', 'pl-settings-name pl-title pl-xb', head, () => t( 'front.settings.title' ) );
 		const nav = el( 'nav', 'pl-settings-tabs', head );
 		nav.setAttribute( 'role', 'tablist' );
 		el( 'span', 'pl-hint-key', nav, 'Q' );
 		for ( const page of PAGES ) {
 
-			const b = this.button( say( `front.settings.page.${ page }` ), nav, () => this.turnTo( page ) );
+			const b = this.button( () => say( `front.settings.page.${ page }` ), nav, () => this.turnTo( page ) );
 			b.setAttribute( 'role', 'tab' );
 			this.tabs.set( page, b );
 
@@ -113,12 +111,19 @@ export class SettingsPage {
 		const foot = this.foot = el( 'div', 'pl-settings-foot', main );
 		this.hints = el( 'div', 'pl-settings-hints', foot );
 		this.hints.setAttribute( 'aria-hidden', 'true' );
-		this.button( t( 'front.settings.reset' ), foot, () => this.askReset() );
-		this.apply = this.button( t( 'front.settings.apply' ), foot, () => this.askApply() );
-		this.button( t( 'front.settings.back' ), foot, () => this.leave() );
+		this.button( () => t( 'front.settings.reset' ), foot, () => this.askReset() );
+		this.button( () => t( 'front.settings.back' ), foot, () => this.leave() );
 		this.question = new Question( screen, main );
 		// the hints follow the row in hand
 		main.addEventListener( 'focusin', () => this.showHints() );
+		// a change of language: the rows' values (on every page drawn so far) and the hints are written
+		// again (the names, headings and buttons follow by themselves: ui/dom.ts `words`)
+		onLanguage( () => {
+
+			for ( const page of this.drawn ) if ( page !== this.page ) for ( const row of this.rows[ page ] ) row.refresh();
+			if ( this.drawn.has( this.page ) ) this.refresh();
+
+		} );
 
 	}
 
@@ -192,7 +197,7 @@ export class SettingsPage {
 
 	}
 
-	private button( label: string, parent: Element, onClick: () => void ): HTMLButtonElement {
+	private button( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
 		return textButton( label, parent, onClick );
 
@@ -202,13 +207,13 @@ export class SettingsPage {
 
 	private heading( page: Page, id: string ): void {
 
-		el( 'div', 'pl-settings-group pl-label', this.bodies.get( page )!, say( `front.settings.section.${ id }` ) );
+		el( 'div', 'pl-settings-group pl-label', this.bodies.get( page )!, () => say( `front.settings.section.${ id }` ) );
 
 	}
 
-	private addStepper( page: Page, id: string, choices: () => readonly Choice[], current: () => string, choose: ( id: string ) => void, more: { label?: string; inactive?: () => boolean; pending?: () => boolean } = {} ): void {
+	private addStepper( page: Page, id: string, choices: () => readonly Choice[], current: () => string, choose: ( id: string ) => void, more: { inactive?: () => boolean } = {} ): void {
 
-		this.rows[ page ].push( new StepperRow( this.bodies.get( page )!, { id, label: more.label ?? nameOf( id ), choices, current, inactive: more.inactive, pending: more.pending, choose: ( c ) => {
+		this.rows[ page ].push( new StepperRow( this.bodies.get( page )!, { id, label: () => nameOf( id ), choices, current, inactive: more.inactive, choose: ( c ) => {
 
 			choose( c );
 			this.refresh();
@@ -237,7 +242,7 @@ export class SettingsPage {
 			if ( c !== 'custom' ) graphics.setPreset( c as QualityTier );
 
 		} );
-		this.rows.graphics.push( new ActionRow( this.bodies.get( 'graphics' )!, { id: 'detect', label: nameOf( 'detect' ), words: choiceOf( 'detect', 'run' ), act: () => this.ask( t( 'front.settings.ask.detect' ), [
+		this.rows.graphics.push( new ActionRow( this.bodies.get( 'graphics' )!, { id: 'detect', label: () => nameOf( 'detect' ), words: () => choiceOf( 'detect', 'run' ), act: () => this.ask( t( 'front.settings.ask.detect' ), [
 			[ t( 'front.settings.ask.run' ), () => graphics.detect( this.context.into() ) ],
 			[ t( 'front.settings.ask.cancel' ), () => {} ],
 		] ) } ) );
@@ -291,7 +296,7 @@ export class SettingsPage {
 		const { player } = this.context;
 		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => player.set( s.id, c ) );
 		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
-			id: s.id, label: nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
+			id: s.id, label: () => nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
 			current: () => player.number( s.id ),
 			words: ( value ) => lookup( `front.option.${ s.id }.value`, String( value ), { value } ),
 			choose: ( value ) => {
@@ -308,7 +313,16 @@ export class SettingsPage {
 
 		const { language } = this.context;
 		// (a language is named in its own words, the same in every catalogue)
-		this.addStepper( 'game', 'lang', () => language.choices.map( ( c ) => ( { id: c, words: choiceOf( 'lang', c ) } ) ), () => language.choice, ( c ) => language.set( c ), { pending: () => this.languageWaits() } );
+		this.addStepper( 'game', 'lang', () => language.choices.map( ( c ) => ( { id: c, words: choiceOf( 'lang', c ) } ) ), () => language.choice, ( c ) => this.setLanguage( c ) );
+
+	}
+
+	// a language chosen: stored, and the interface's language at once (auto: the browser's)
+	private setLanguage( choice: string ): void {
+
+		const { language } = this.context;
+		language.set( choice );
+		setLocale( language.resolve( choice ) );
 
 	}
 
@@ -320,7 +334,7 @@ export class SettingsPage {
 
 			if ( s !== section ) this.heading( 'keys', section = s );
 			this.rows.keys.push( new KeysRow( this.bodies.get( 'keys' )!, {
-				id: action, label: say( `front.key.action.${ action }` ),
+				id: action, label: () => say( `front.key.action.${ action }` ),
 				bound: () => player.bound( action ),
 				bind: ( slot, code ) => {
 
@@ -389,7 +403,7 @@ export class SettingsPage {
 	private refresh(): void {
 
 		for ( const row of this.rows[ this.page ] ) row.refresh();
-		this.apply.hidden = ! this.waiting();
+		this.drawn.add( this.page );
 		this.placeScroll();
 		this.showHints();
 
@@ -424,30 +438,7 @@ export class SettingsPage {
 
 	}
 
-	// a change waits for a reload: the language's (every graphics setting applies at once)
-	private waiting(): boolean {
-
-		return this.languageWaits();
-
-	}
-
-	private languageWaits(): boolean {
-
-		const { language } = this.context;
-		return language.resolve( language.choice ) !== language.resolve( this.loadedLanguage );
-
-	}
-
 	// ------------------------------------------------------------------ the questions
-
-	private askApply(): void {
-
-		this.ask( t( 'front.settings.ask.apply' ), [
-			[ t( 'front.settings.ask.reload' ), () => this.context.graphics.reload( this.context.into() ) ],
-			[ t( 'front.settings.ask.cancel' ), () => {} ],
-		] );
-
-	}
 
 	private askReset(): void {
 
@@ -458,7 +449,7 @@ export class SettingsPage {
 				if ( page === 'display' || page === 'graphics' ) graphics.reset( page );
 				if ( page === 'keys' ) player.resetKeys();
 				else if ( page !== 'graphics' ) player.reset( page );
-				if ( page === 'game' ) language.set( language.choices[ 0 ] );
+				if ( page === 'game' ) this.setLanguage( language.choices[ 0 ] );
 				this.refresh();
 
 			} ],
@@ -469,18 +460,7 @@ export class SettingsPage {
 
 	private leave(): void {
 
-		const { graphics, language, close, into } = this.context;
-		if ( ! this.waiting() ) return close();
-		this.ask( t( 'front.settings.ask.leave' ), [
-			[ t( 'front.settings.apply' ), () => graphics.reload( into() ) ],
-			[ t( 'front.settings.ask.discard' ), () => {
-
-				language.set( this.loadedLanguage );
-				close();
-
-			} ],
-			[ t( 'front.settings.ask.cancel' ), () => {} ],
-		] );
+		this.context.close();
 
 	}
 

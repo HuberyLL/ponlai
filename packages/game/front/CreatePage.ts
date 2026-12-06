@@ -1,9 +1,9 @@
 import { SEED_LENGTH, WORLD_SIZES, randomSeed, seedText, type WorldName, type WorldSize } from '../../island/land.ts';
 import type { SlotState } from '../save.ts';
 import { levelStroke, level, upright } from '../ui/Brush.ts';
-import { el, flag, svgEl } from '../ui/dom.ts';
+import { el, flag, svgEl, words } from '../ui/dom.ts';
 import { InkPath } from '../ui/InkPath.ts';
-import { t } from '../ui/i18n/i18n.ts';
+import { locale, onLanguage, t } from '../ui/i18n/i18n.ts';
 import { PALETTE } from '../ui/Palette.ts';
 import { Question, textButton } from './Question.ts';
 import { StepperRow } from './SettingsRows.ts';
@@ -45,24 +45,25 @@ export class CreatePage {
 	private readonly foot: HTMLButtonElement[];
 	private readonly question: Question;
 	private size: WorldSize = 'medium';
+	private isShown = false;
 
 	constructor( parent: Element, context: CreateContext ) {
 
 		this.context = context;
 		const screen = this.screen = el( 'div', 'pl-screen pl-settings pl-create', parent );
 		screen.setAttribute( 'role', 'dialog' );
-		screen.setAttribute( 'aria-label', t( 'front.create.title' ) );
+		words( screen, () => t( 'front.create.title' ), 'aria-label' );
 		const main = el( 'div', 'pl-settings-main', screen );
 
 		const head = el( 'div', 'pl-settings-head pl-create-head', main );
-		el( 'div', 'pl-settings-name pl-title pl-xb', head, t( 'front.create.title' ) );
+		el( 'div', 'pl-settings-name pl-title pl-xb', head, () => t( 'front.create.title' ) );
 		const rule = svgEl( 'svg', { class: 'pl-settings-rule pl-create-rule pl-sh', viewBox: '0 0 760 14', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, head );
 		new InkPath( rule, { colour: PALETTE.gao, opacity: 0.8 }, 29 ).set( levelStroke( 2, 756, 7, 4.2, 1.4, { entry: 0.05, exit: 0.55 } ) );
 
 		const list = el( 'div', 'pl-create-list', main );
-		const area = ( size: WorldSize ) => WORLD_SIZES[ size ].flat.toLocaleString( document.documentElement.lang || undefined );
+		const area = ( size: WorldSize ) => WORLD_SIZES[ size ].flat.toLocaleString( locale );
 		this.sizeRow = new StepperRow( list, {
-			id: 'size', label: t( 'front.create.size' ),
+			id: 'size', label: () => t( 'front.create.size' ),
 			choices: () => SIZES.map( ( size ) => ( { id: size, words: t( 'front.create.sizeArea', { size: t( `front.world.${ size }` ), area: area( size ) } ) } ) ),
 			current: () => this.size,
 			choose: ( size ) => {
@@ -78,15 +79,15 @@ export class CreatePage {
 		const mark = svgEl( 'svg', { class: 'pl-set-mark', viewBox: '0 0 8 30', 'aria-hidden': 'true' }, row );
 		svgEl( 'path', { d: upright( 3.4, 1, 29, 3.6, 0.8 ), fill: 'currentColor' }, mark );
 		const name = el( 'label', 'pl-set-name', row );
-		el( 'span', '', name, t( 'front.create.seed' ) );
+		el( 'span', '', name, () => t( 'front.create.seed' ) );
 		const control = el( 'div', 'pl-set-control pl-seed-control', row );
 		const field = this.field = el( 'input', 'pl-seed-field', control );
 		field.type = 'text';
 		field.maxLength = SEED_LENGTH;
 		field.spellcheck = false;
 		field.autocomplete = 'off';
-		field.placeholder = t( 'front.create.seedEmpty' );
-		field.setAttribute( 'aria-label', t( 'front.create.seed' ) );
+		words( field, () => t( 'front.create.seedEmpty' ), 'placeholder' );
+		words( field, () => t( 'front.create.seed' ), 'aria-label' );
 		field.id = 'pl-seed-field';
 		name.htmlFor = field.id;
 		const line = svgEl( 'svg', { class: 'pl-seed-line', viewBox: '0 0 300 6', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, control );
@@ -105,20 +106,28 @@ export class CreatePage {
 		const foot = el( 'div', 'pl-settings-foot pl-create-foot', main );
 		const hints = el( 'div', 'pl-settings-hints', foot );
 		hints.setAttribute( 'aria-hidden', 'true' );
-		for ( const [ key, words ] of [ [ '↑ ↓', t( 'front.settings.hint.move' ) ], [ '← →', t( 'front.settings.hint.adjust' ) ], [ 'Enter', t( 'front.create.create' ) ], [ 'Esc', t( 'front.settings.hint.back' ) ] ] ) {
+		const hint: ReadonlyArray<readonly [ string, () => string ]> = [ [ '↑ ↓', () => t( 'front.settings.hint.move' ) ], [ '← →', () => t( 'front.settings.hint.adjust' ) ], [ 'Enter', () => t( 'front.create.create' ) ], [ 'Esc', () => t( 'front.settings.hint.back' ) ] ];
+		for ( const [ key, say ] of hint ) {
 
 			const item = el( 'span', 'pl-hint', hints );
 			el( 'span', 'pl-hint-key', item, key );
-			el( 'span', '', item, words );
+			el( 'span', '', item, say );
 
 		}
-		this.foot = [ textButton( t( 'front.create.create' ), foot, () => this.create() ), textButton( t( 'front.create.back' ), foot, () => context.close() ) ];
+		this.foot = [ textButton( () => t( 'front.create.create' ), foot, () => this.create() ), textButton( () => t( 'front.create.back' ), foot, () => context.close() ) ];
+		// (the size's words are written as the row refreshes: open, and a change of language while open)
+		onLanguage( () => {
+
+			if ( this.isShown ) this.sizeRow.refresh();
+
+		} );
 		this.question = new Question( screen, main );
 
 	}
 
 	set shown( on: boolean ) {
 
+		this.isShown = on;
 		flag( this.screen, 'shown', on );
 		if ( ! on ) this.question.ask( null );
 

@@ -1,5 +1,5 @@
 import { along, level, upright } from '../ui/Brush.ts';
-import { attr, css, el, flag, svgEl, text } from '../ui/dom.ts';
+import { attr, css, el, flag, svgEl, text, words, type Words } from '../ui/dom.ts';
 import { t } from '../ui/i18n/i18n.ts';
 import { keyName } from './keyNames.ts';
 
@@ -19,15 +19,13 @@ import { keyName } from './keyNames.ts';
 // - A key row holds an action's two keys: ←/→ choose the cell, Enter or a click listens for the
 //   key, Backspace or Delete clears it.
 //
-// A row reads its value when refreshed and holds none; a row another setting makes pointless is
-// `inactive`: dimmed, still readable, taking nothing. A change waiting for a reload shows a 金 tick
-// before the name.
+// A row reads its value and its words when refreshed and holds none (its name follows the language
+// by itself: ui/dom.ts `words`); a row another setting makes pointless is `inactive`: dimmed, still
+// readable, taking nothing.
 
 export interface RowSpec {
 	readonly id: string;
-	readonly label: string;
-	/** a change waiting for the reload */
-	pending?(): boolean;
+	readonly label: Words;
 	/** another setting makes this one pointless */
 	inactive?(): boolean;
 }
@@ -47,15 +45,13 @@ export abstract class Row {
 		const e = this.element = el( 'div', 'pl-set-row', parent );
 		e.tabIndex = 0;
 		e.setAttribute( 'role', role );
-		e.setAttribute( 'aria-label', spec.label );
+		words( e, spec.label, 'aria-label' );
 		e.dataset.id = spec.id;
 		const mark = svgEl( 'svg', { class: 'pl-set-mark', viewBox: '0 0 8 30', 'aria-hidden': 'true' }, e );
 		svgEl( 'path', { d: upright( 3.4, 1, 29, 3.6, 0.8 ), fill: 'currentColor' }, mark );
 		const name = el( 'div', 'pl-set-name', e );
 		name.setAttribute( 'aria-hidden', 'true' );
 		el( 'span', '', name, spec.label );
-		const tick = svgEl( 'svg', { class: 'pl-set-pending', viewBox: '0 0 14 8' }, name );
-		svgEl( 'path', { d: level( 1, 13, 4, 3.4, 0.8 ), fill: 'currentColor' }, tick );
 		this.control = el( 'div', 'pl-set-control', e );
 		this.control.setAttribute( 'aria-hidden', 'true' );
 		// the pointer focuses as it moves over the row (not as a scroll moves the row under it)
@@ -72,7 +68,6 @@ export abstract class Row {
 		this.off = this.spec.inactive?.() ?? false;
 		flag( this.element, 'inactive', this.off );
 		attr( this.element, 'aria-disabled', String( this.off ) );
-		flag( this.element, 'pending', this.spec.pending?.() ?? false );
 
 	}
 
@@ -250,16 +245,15 @@ export class SliderRow extends Row {
 	override refresh(): void {
 
 		super.refresh();
-		const value = this.spec.current();
+		const value = this.spec.current(), said = this.spec.words( value );
+		text( this.number, said );
+		attr( this.element, 'aria-valuetext', said );
 		if ( value === this.shown ) return;
 		this.shown = value;
 		const x = this.x( value );
 		this.fill.setAttribute( 'width', String( x ) );
 		this.knob.setAttribute( 'transform', `translate(${ x.toFixed( 1 ) } 0)` );
-		const words = this.spec.words( value );
-		text( this.number, words );
 		attr( this.element, 'aria-valuenow', String( value ) );
-		attr( this.element, 'aria-valuetext', words );
 
 	}
 
@@ -280,7 +274,7 @@ export class SliderRow extends Row {
 }
 
 export interface ActionSpec extends RowSpec {
-	readonly words: string;
+	readonly words: Words;
 	act(): void;
 }
 
@@ -381,7 +375,8 @@ export class KeysRow extends Row {
 		} );
 		// (an action with no key left cannot be done from the keyboard)
 		flag( this.element, 'unbound', bound[ 0 ] === '' && bound[ 1 ] === '' );
-		attr( this.element, 'aria-label', `${ this.spec.label } ${ bound.filter( Boolean ).map( keyName ).join( t( 'list.and' ) ) }` );
+		const label = typeof this.spec.label === 'string' ? this.spec.label : this.spec.label();
+		attr( this.element, 'aria-label', `${ label } ${ bound.filter( Boolean ).map( keyName ).join( t( 'list.and' ) ) }` );
 
 	}
 

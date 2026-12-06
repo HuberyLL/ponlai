@@ -11,7 +11,7 @@ import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
-import { locale, t } from './i18n/i18n.ts';
+import { locale, onLanguage, t } from './i18n/i18n.ts';
 import { PALETTE } from './Palette.ts';
 import { People } from './People.ts';
 import { Record } from './Record.ts';
@@ -23,8 +23,8 @@ import { TopRow } from './TopRow.ts';
 //
 // 蜃光, the player's interface in the game (docs/design/ui.md, the spec it follows). The interface
 // is a mirage over the sea: no frames, a mist shadow under white brush line art, in one language:
-// Chinese, the language the game is written in, or another by `?lang=` (i18n/i18n.ts: every word is
-// a catalogue's). Its parts:
+// Chinese, the language the game is written in, or another by `?lang=` or the settings menu, which
+// changes it on the running page (i18n/i18n.ts: every word is a catalogue's). Its parts:
 //   TopRow.ts      the day and time, pause and play, the weather and its forecast (Forecast.ts), the
 //                  island's resources (ResourceRow.ts) and the record's scroll
 //   People.ts      the islanders' marks: the selected one's ring and tag, alerts, thinking, speech
@@ -114,6 +114,13 @@ export class GameUi {
 		this.placement.onPlaced = () => this.build.placed();
 		this.record = new Record( root, shared, ( open ) => flag( root, 'recording', open ) );
 		this.people.selectable = () => this.placement.armed === null && ! this.record.open;
+		// a change of language: the lists the parts drew from the rows' words are drawn again
+		onLanguage( () => {
+
+			root.lang = locale;
+			shared.lists ++;
+
+		} );
 		addEventListener( 'keydown', this.onKey, { capture: true } );
 		Promise.all( FONT_SAMPLES.map( ( f ) => document.fonts.load( f, FONT_TEXT ) ) ).catch( () => [] ).then( () => {
 

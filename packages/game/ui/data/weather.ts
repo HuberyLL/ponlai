@@ -1,5 +1,5 @@
 import { DAY_PRESETS, type WeatherName } from '../../../render/index.ts';
-import { t } from '../i18n/i18n.ts';
+import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
 
 // The kinds of weather the player is shown, and how the live icon draws each.
@@ -16,7 +16,7 @@ import type { Catalogue } from '../i18n/i18n.ts';
 // where its cloud sits (the cloud's offset in the icon's units; null: none) and `back` whether a
 // second cloud stands behind. `rank` orders kinds from fine to bad: of two turns of the forecast
 // too close to show both, the worse one stays. A kind's name is the catalogue's (i18n/zh-CN.json
-// `weather.kind`, by id), resolved when the table loads.
+// `weather.kind`, by id), following the interface's language.
 
 type KindId = keyof Catalogue[ 'weather' ][ 'kind' ];
 
@@ -32,7 +32,12 @@ export interface WeatherKind {
 	live: { light: number; cover: number; cloud: readonly [ number, number ] | null; back: number };
 }
 
-const kind = ( k: Omit<WeatherKind, 'name'> ): WeatherKind => ( { ...k, name: t( `weather.kind.${ k.id }` ) } );
+const kind = ( k: Omit<WeatherKind, 'name'> ): WeatherKind => {
+
+	const name = localized( () => t( `weather.kind.${ k.id }` ) );
+	return { ...k, get name() { return name(); } };
+
+};
 
 export const WEATHER_KINDS: readonly WeatherKind[] = [
 	kind( { id: 'clear', engine: [ 'clear', 'fair' ], rank: 0, icon: 'sun', night: 'moon', live: { light: 1, cover: 0, cloud: null, back: 0 } } ),

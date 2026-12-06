@@ -383,10 +383,8 @@ what it is.
 - A setting that another one leaves nothing to do reads as off, dimmed, and takes no choice: 接触阴影
   and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, the edge's speed without the
   edge.
-- A setting applies at once, as a game's does, a preset included. The one that takes a reload (the
-  language) waits: a short 金 stroke stands after its name and 应用 appears at the foot. 应用 asks,
-  saves the game and reloads into where the menu was opened from (play from the pause menu, else
-  the title). Leaving with it waiting asks: 应用, 放弃 (back to the loaded language) or 取消.
+- A setting applies at once, as a game's does, a preset and the language included; nothing waits
+  for a reload, so the foot has no 应用.
 - 恢复默认 puts one page back, and asks first. A question stands over a deeper mist with the page
   faded behind it; Esc takes its last answer, the one that changes nothing.
 - A key belongs to one action: binding it takes it from the other, and an action left with no key
@@ -395,8 +393,8 @@ what it is.
 - Every speed and sensitivity runs from 1 to 100 with 50 the standard, each 25 more or less twice or
   half of it. The standard values are the game as it is without settings.
 - 语言: 自动, then each language by its own name (中文, English). 自动 takes the first of the
-  browser's languages, which follow the system's, that the game has; with none, English. It takes a
-  reload.
+  browser's languages, which follow the system's, that the game has; with none, English. A change
+  rewrites every word on the screen at once, the menu's included, the page and the row in hand kept.
 - 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.
 - Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
   takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.

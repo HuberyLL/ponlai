@@ -1,7 +1,7 @@
 import { count } from '../../sim/items.ts';
 import { itemKinds } from '../../sim/registry.ts';
 import type { Items } from '../../sim/types.ts';
-import { t } from '../i18n/i18n.ts';
+import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
 import { itemName } from './words.ts';
 
@@ -13,7 +13,7 @@ import { itemName } from './words.ts';
 // have yet shows its placeholder count, so the row and the build bar's costs can be seen at work
 // before the materials exist (docs/design/game-design.md: no materials yet). The rows are placeholders
 // too: the game's resources are not settled, and a new kind is a new row here with its name in the
-// catalogue (i18n/zh-CN.json `resource`, by id), resolved when the table loads. An item the
+// catalogue (i18n/zh-CN.json `resource`, by id), following the interface's language. An item the
 // simulation has (sim/registry.ts) that no row counts shows all the same, with the default row
 // (`withItems`): its item's name, the 未绘 glyph, among the materials, out of view when the row is
 // full, until it is given a row of its own.
@@ -44,8 +44,12 @@ export interface ResourceRow {
 /** the groups, in the row's order */
 export const RESOURCE_GROUPS: readonly ResourceGroup[] = [ 'material', 'food', 'water' ];
 
-const row = ( id: ResourceId, group: ResourceGroup, icon: string | null, placeholder: number, common: boolean, item?: string ): ResourceRow =>
-	( { id, name: t( `resource.${ id }` ), group, icon, placeholder, common, ...( item !== undefined ? { item } : {} ) } );
+const row = ( id: ResourceId, group: ResourceGroup, icon: string | null, placeholder: number, common: boolean, item?: string ): ResourceRow => {
+
+	const name = localized( () => t( `resource.${ id }` ) );
+	return { id, get name() { return name(); }, group, icon, placeholder, common, ...( item !== undefined ? { item } : {} ) };
+
+};
 
 export const RESOURCES: readonly ResourceRow[] = [
 	row( 'wood', 'material', 'wood', 9, true ),
@@ -70,7 +74,12 @@ export function withItems( rows: readonly ResourceRow[] ): ResourceRow[] {
 
 	const counted = new Set( rows.map( ( r ) => r.item ) );
 	const extra = itemKinds().filter( ( k ) => ! counted.has( k.id ) )
-		.map( ( k ): ResourceRow => ( { id: k.id, name: itemName( k.id ), group: 'material', icon: null, item: k.id, placeholder: 0, common: false } ) );
+		.map( ( k ): ResourceRow => {
+
+			const name = localized( () => itemName( k.id ) );
+			return { id: k.id, get name() { return name(); }, group: 'material', icon: null, item: k.id, placeholder: 0, common: false };
+
+		} );
 	return [ ...rows, ...extra ];
 
 }

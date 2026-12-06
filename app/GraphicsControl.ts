@@ -8,12 +8,11 @@
 // through the frame's sizing, `setResolution`; the frame-rate cap through the pacer, `setRate`; the
 // rest through `applySkyQuality`, with the profile's other runtime settings as they stand). A
 // preset of another tier than this load's applies the same way, its tier's own settings with it:
-// the tiers differ in runtime settings only. A reload (the language's, or the detection's) saves
-// the game first, says where the next load opens (Opening.ts `reloadInto`: where the menu was
-// opened, or the title alone on a page without a world) and reloads the same address: the stored
-// record is read again as the page loads (PageSettings.ts). Detecting the settings again forgets the
-// stored record and the remembered measurement, and the next load measures the GPU as a first visit
-// does (QualityDetect.ts). The display mode is the
+// the tiers differ in runtime settings only. Detecting the settings again forgets the stored record
+// and the remembered measurement and reloads, and the next load measures the GPU as a first visit
+// does (QualityDetect.ts): the reload saves the game first and says where the next load opens
+// (Opening.ts `reloadInto`: where the menu was opened, or the title alone on a page without a
+// world). The display mode is the
 // Fullscreen API's; in full screen Esc stays the game's where the browser can hold it (the Keyboard
 // Lock API), and held down it leaves.
 //
@@ -76,15 +75,10 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 				try { pageStore?.removeItem( STORAGE_KEY ); } catch { /* storage refused: nothing is stored */ }
 
 			}
-			this.reload( into );
-
-		},
-		reload( into ) {
-
 			if ( game?.keeps ) game.autosave();
-			// the menu's choice is what the next load builds: an address that names the tier (the GUI's
-			// control writes `quality`) would keep the stored choice unread (PageSettings.ts)
-			// (and one that names the language would keep the menu's language unread: LanguageSettings.ts);
+			// the stored choices are what the next load builds: an address that names the tier (the GUI's
+			// control writes `quality`) would keep the measurement from running (PageSettings.ts), and
+			// one that names the language would keep the menu's language unread (LanguageSettings.ts);
 			// without a game the page is the title alone, and comes back to it
 			reloadInto( game ? into : 'sea', { quality: null, lang: null } );
 

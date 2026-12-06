@@ -1,11 +1,11 @@
 import { uprightStroke } from './Brush.ts';
 import { dayName } from './data/record.ts';
 import { clockWords } from './clock.ts';
-import { attr, el, flag, iconButton, svgEl, text } from './dom.ts';
+import { attr, el, flag, iconButton, svgEl, text, words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { PALETTE } from './Palette.ts';
 import { Forecast } from './Forecast.ts';
-import { t } from './i18n/i18n.ts';
+import { onLanguage, t } from './i18n/i18n.ts';
 import { ResourceRow } from './ResourceRow.ts';
 import type { UiShared } from './Shared.ts';
 
@@ -17,9 +17,9 @@ import type { UiShared } from './Shared.ts';
 // right the island's resources (ResourceRow.ts) and the record's scroll (沧海录), split by brush
 // strokes. They act through Game.setPaused, the scroll opens the record (Record.ts).
 
-const CLOCK: readonly { paused: boolean; label: string; icon: string }[] = [
-	{ paused: true, label: t( 'top.pause' ), icon: 'pause' },
-	{ paused: false, label: t( 'top.play' ), icon: 'play' },
+const CLOCK: readonly { paused: boolean; label: () => string; icon: string }[] = [
+	{ paused: true, label: () => t( 'top.pause' ), icon: 'pause' },
+	{ paused: false, label: () => t( 'top.play' ), icon: 'play' },
 ];
 // each icon's size
 const ICON_SIZE: Readonly<Record<string, [ number, number ]>> = { pause: [ 12, 14 ], play: [ 12, 14 ] };
@@ -59,7 +59,7 @@ export class TopRow {
 		divider( 'pl-divider pl-sh', top, 11 );
 		const buttons = el( 'div', 'pl-run', top );
 		buttons.setAttribute( 'role', 'group' );
-		buttons.setAttribute( 'aria-label', t( 'top.run' ) );
+		words( buttons, () => t( 'top.run' ), 'aria-label' );
 		for ( const s of CLOCK ) {
 
 			const b = iconButton( s.label, s.icon, 14, buttons, () => shared.game.setPaused( s.paused ) );
@@ -75,7 +75,12 @@ export class TopRow {
 		this.forecast = new Forecast( top );
 		this.stock = new ResourceRow( root, shared );
 		divider( 'pl-divider pl-stock-divider pl-sh', root, 13 );
-		iconButton( t( 'record.title' ), 'record', 30, root, openRecord, 'pl-record-btn' );
+		iconButton( () => t( 'record.title' ), 'record', 30, root, openRecord, 'pl-record-btn' );
+		onLanguage( () => {
+
+			this.dayShown = 0;
+
+		} );
 
 	}
 

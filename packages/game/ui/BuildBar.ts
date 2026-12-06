@@ -3,7 +3,7 @@ import { iconSvg } from './Icons.ts';
 import { BUILD_GROUPS } from './data/buildings.ts';
 import type { BuildGroup, BuildingRow } from './data/buildings.ts';
 import { refusalWords } from './data/words.ts';
-import { attr, css, el, flag, iconButton, svgEl, text } from './dom.ts';
+import { attr, css, el, flag, iconButton, svgEl, text, words, type Words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { PALETTE } from './Palette.ts';
 import { t } from './i18n/i18n.ts';
@@ -93,8 +93,8 @@ export class BuildBar {
 		this.onToggle = onToggle;
 		this.onTalk = onTalk;
 		const root = this.root = el( 'div', 'pl-build closed', parent );
-		root.setAttribute( 'aria-label', t( 'build.title' ) );
-		this.mallet = iconButton( t( 'build.title' ), 'build', 32, parent, () => this.setOpen( ! this.open ), 'pl-mallet' );
+		words( root, () => t( 'build.title' ), 'aria-label' );
+		this.mallet = iconButton( () => t( 'build.title' ), 'build', 32, parent, () => this.setOpen( ! this.open ), 'pl-mallet' );
 		this.mallet.setAttribute( 'aria-expanded', 'false' );
 
 		// tier 1: the groups, leftward from the mallet: the recent group, a tick, the others, a tick, the magnifier
@@ -104,9 +104,9 @@ export class BuildBar {
 		const strokes = svgEl( 'svg', { class: 'strokes pl-sh', width: 1600, height: 200, viewBox: '0 0 1600 200', 'aria-hidden': 'true' }, root );
 		new InkPath( strokes, { colour: PALETTE.gao, opacity: 0.85 }, 41 ).set( levelStroke( searchX - 12, 1532, 176, 3.4, 1.4, { entry: 0.06, exit: 0.3 } ) );
 		for ( const x of [ firstX - 12, RECENT_X - 10 ] ) svgEl( 'path', { d: upright( x + 3, TIER1 + 9, TIER1 + 35, 2, 0.4 ), fill: 'var(--gao)', 'fill-opacity': 0.4 }, strokes );
-		regular.forEach( ( g, i ) => this.addGroup( g.id, g.name, g.icon, firstX + GROUP_STEP * i ) );
-		for ( const g of recent ) this.addGroup( g.id, g.name, g.icon, RECENT_X );
-		const magnifier = iconButton( t( 'build.search' ), 'search', 22, root, () => this.search.focus(), 'bi' );
+		regular.forEach( ( g, i ) => this.addGroup( g.id, () => g.name, g.icon, firstX + GROUP_STEP * i ) );
+		for ( const g of recent ) this.addGroup( g.id, () => g.name, g.icon, RECENT_X );
+		const magnifier = iconButton( () => t( 'build.search' ), 'search', 22, root, () => this.search.focus(), 'bi' );
 		css( magnifier, 'left', `${ searchX }px` );
 		css( magnifier, 'top', `${ TIER1 }px` );
 
@@ -118,17 +118,17 @@ export class BuildBar {
 		this.lineInk = new InkPath( this.line, { colour: PALETTE.gao, opacity: 0.8 }, 42 );
 		this.clip = el( 'div', 'clip', tier2 );
 		this.shift = el( 'div', 'shift', this.clip );
-		this.none = el( 'div', 'none', this.shift, t( 'build.notFound' ) );
-		this.back = iconButton( t( 'build.back' ), 'chevron', 30, tier2, () => this.scrollBy( - 1 ), 'arrow' );
+		this.none = el( 'div', 'none', this.shift );
+		this.back = iconButton( () => t( 'build.back' ), 'chevron', 30, tier2, () => this.scrollBy( - 1 ), 'arrow' );
 		css( this.back, 'left', '-44px' );
-		this.on = iconButton( t( 'build.on' ), 'chevron', 30, tier2, () => this.scrollBy( 1 ), 'arrow' );
+		this.on = iconButton( () => t( 'build.on' ), 'chevron', 30, tier2, () => this.scrollBy( 1 ), 'arrow' );
 		css( this.on, 'right', '-40px' );
 		this.on.querySelector( 'svg' )!.style.transform = 'scaleX(-1)';
 		const head = el( 'div', 'head', tier2 );
 		css( head, 'right', 'calc(100% + 46px)' );
 		this.groupName = el( 'div', 'group-name pl-title pl-xb', head );
 		const search = this.search = el( 'input', 'search', head );
-		search.setAttribute( 'aria-label', t( 'build.search' ) );
+		words( search, () => t( 'build.search' ), 'aria-label' );
 		search.autocomplete = 'off';
 		search.spellcheck = false;
 		search.addEventListener( 'input', () => {
@@ -172,7 +172,7 @@ export class BuildBar {
 
 	}
 
-	private addGroup( id: BuildGroup[ 'id' ], name: string, icon: string, x: number ): void {
+	private addGroup( id: BuildGroup[ 'id' ], name: Words, icon: string, x: number ): void {
 
 		const b = iconButton( name, icon, 26, this.root, () => this.pickGroup( id ), 'bi group' );
 		css( b, 'left', `${ x }px` );

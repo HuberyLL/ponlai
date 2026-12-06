@@ -4,7 +4,7 @@
 // starts, so the loading screen lifts onto the title screen (or, after a reload for a setting made
 // in play, straight onto play). It gives the front end the graphics control (GraphicsControl.ts),
 // the player's other settings (PlayerControl.ts), the language control (LanguageSettings.ts: the
-// choice stored, shown from the next load), the title's view (the island camera turning slowly
+// choice stored, which the menu shows at once), the title's view (the island camera turning slowly
 // round the island, the hand's input off, and back to the island view for play: the turn itself is
 // in the frame, Frame.ts).
 //

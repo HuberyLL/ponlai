@@ -36,6 +36,7 @@ export class ResourceRow {
 		this.shared = shared;
 		this.root = el( 'div', 'pl-stock pl-sh', parent );
 		this.root.setAttribute( 'role', 'img' );
+		// (a change of language bumps the lists: GameUi)
 
 	}
 

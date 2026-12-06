@@ -98,8 +98,6 @@
 .pl-set-row:focus .pl-set-mark { opacity: 1; transform: none; }
 .pl-set-name { position: relative; display: flex; align-items: center; font-size: 21px; letter-spacing: 0.08em; text-shadow: var( --mist ); white-space: nowrap; }
 .pl-set-row:focus .pl-set-name { color: var( --jingbai ); }
-.pl-set-pending { width: 14px; height: 8px; margin-left: 12px; color: var( --jin ); opacity: 0; overflow: visible; }
-.pl-set-row.pending .pl-set-pending { opacity: 1; }
 .pl-set-row.inactive .pl-set-name, .pl-set-row.inactive .pl-set-control { opacity: 0.34; }
 
 .pl-set-control { position: relative; display: flex; align-items: center; justify-content: center; width: 372px; height: 100%; font-size: 20px; letter-spacing: 0.06em; text-shadow: var( --mist ); }
