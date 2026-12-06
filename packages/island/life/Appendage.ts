@@ -18,8 +18,10 @@ import type { MeshData } from './FishGeometry.ts';
 //    three tenths back, the trailing edge thin, as fins and flippers are; `lens`: thin at both edges,
 //    a tail fin's, whose both edges trail) times a ratio of the part's size (the lesser of its root
 //    chord and its span), thinning toward the tip. A fleshy part keeps its ratio along its span; a
-//    rayed fin is a membrane a fiftieth of its size thick over a fleshy base. No part is two faces at
-//    one place.
+//    rayed fin is a membrane a fiftieth of its size thick over a fleshy base. A limb (a turtle's
+//    flipper) is a muscular arm near the body and a flat paddle beyond: its thickness a ratio of its
+//    own chord at each row, LIMB_ARM where it leaves the body, falling to LIMB_PADDLE past its wrist.
+//    No part is two faces at one place.
 //  - It moves by bending, never by turning as a whole. Each vertex carries its station's root point
 //    and a weight (`aRoot`: xyz the root, w the weight), and the vertex stage turns it about that
 //    root by the motion's angle times the weight (SwimmerMaterial.ts), as one bone of a skin would
@@ -52,13 +54,14 @@ export interface Station { at: ( eta: number ) => Vec; normal: Vec; id: number }
 
 /** A part's build: its stations (the leading one first), the rows along its span, the notch
  * between its rays' tips (the share of the span the membrane dips by between two rays; 0 none), its
- * tissue (`flesh`: its thickness ratio throughout; `rays`: a membrane over a fleshy base), the
+ * tissue (`flesh`: its thickness ratio throughout; `rays`: a membrane over a fleshy base; `limb`: an
+ * arm then a paddle), the
  * section's shape, the share of the span it bends over past where it leaves the body (0: it never
  * bends), and its aData, where not the default (the header). */
 export interface PartSpec {
 	part: number; name: string;
 	stations: Station[]; rows: number; notch: number;
-	tissue: 'flesh' | 'rays'; section: 'foil' | 'lens';
+	tissue: 'flesh' | 'rays' | 'limb'; section: 'foil' | 'lens';
 	bend: number;
 	data?: ( eta: number, s: Station, p: Vec ) => [ number, number, number ];
 }
@@ -71,6 +74,12 @@ export const FLESH = 0.12;
 export const MEMBRANE = 0.02;
 export const BASE_FLESH = 0.08;
 const BASE = 0.15;
+/** A limb's thickness, a share of its chord at each row: the arm's where it leaves the body (a sea
+ * turtle's forelimb is a muscled forearm before its flattened hand), and the paddle's past the
+ * wrist, LIMB_WRIST of its span on from where the arm leaves the body, reached over LIMB_TURN. */
+export const LIMB_ARM = 0.38;
+export const LIMB_PADDLE = 0.09;
+const LIMB_WRIST = 0.1, LIMB_TURN = 0.3;
 // the edges' least thickness, a share of the part's root thickness, so no face is ever flat
 const EDGE = 0.08;
 // a part never widens its thickness past this share of its root's, however its chord grows
@@ -203,11 +212,17 @@ export function grow( M: MeshData, body: Range, o: PartSpec ): Part {
 	const rootChord = Math.max( chord( raw, 0 ), 1e-6 );
 	const span = o.stations.reduce( ( s, st ) => s + len( sub( st.at( 1 ), st.at( 0 ) ) ), 0 ) / o.stations.length;
 	const size = Math.min( rootChord, span );
-	const ratio0 = o.tissue === 'flesh' ? FLESH : BASE_FLESH;
+	const ratio0 = o.tissue === 'flesh' ? FLESH : o.tissue === 'limb' ? LIMB_PADDLE : BASE_FLESH;
 	// half the thickness at a grid point, given where the part leaves the body
 	const half = ( c: number, r: number, g: Vec[][], exit: number ) => {
 
 		const e = eta( c, r );
+		if ( o.tissue === 'limb' ) {
+
+			const ratio = LIMB_ARM + ( LIMB_PADDLE - LIMB_ARM ) * smooth( exit + LIMB_WRIST, exit + LIMB_WRIST + LIMB_TURN, e );
+			return 0.5 * Math.max( ratio * chord( g, r ) * section( o.section, xi( c ) ), EDGE * ratio0 * size );
+
+		}
 		const ratio = o.tissue === 'flesh' ? FLESH : MEMBRANE + ( BASE_FLESH - MEMBRANE ) * ( 1 - smooth( exit, exit + BASE, e ) );
 		const widen = Math.min( chord( g, r ) / rootChord, WIDEN );
 		const t = ratio * size * widen * section( o.section, xi( c ) ) * ( 1 - e * e * e );

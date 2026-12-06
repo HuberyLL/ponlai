@@ -1,10 +1,12 @@
 // Checks that every part grown on a sea creature's body is a closed solid rooted inside the body.
 //
-// It answers "does every fin, flipper and oral arm of every kind, at every level of detail, stay
-// attached and solid": its root lies inside the body, it has a thickness everywhere (no two faces
-// at one place), it is closed, and its root never moves. A part that breaks one of these shows a
-// seam or a paper-thin edge at its root, or pulls out of the body as it moves
-// (packages/island/life/Appendage.ts, whose header holds the three rules). Run by `npm run check`.
+// It answers "does every fin, flipper, oral arm, tail and head of every kind, at every level of
+// detail, stay attached and solid": its root lies inside the body, it has a thickness everywhere
+// (no two faces at one place), it is closed, and its root never moves; and is every body closed. A
+// part that breaks one of these shows a seam or a paper-thin edge at its root, or pulls out of the
+// body as it moves; an open body shows a slit at its margin (packages/island/life/Appendage.ts,
+// whose header holds the three rules; CreatureGeometry.ts `rootedTube` for a tail or a head). Run
+// by `npm run check`.
 //
 // Usage:
 //   node tools/island/verify-appendages.mjs [--counts]
@@ -13,8 +15,9 @@
 //   --counts   also prints each mesh's vertex and triangle count (the body's and its parts')
 //
 // What it builds: every anatomy SeaSpecies.ts exports (the lofted fish: FishGeometry.ts
-// `fishMesh`) at each of its three levels, the green turtle at its two (CreatureGeometry.ts
-// `turtleMesh`) and the moon jelly (`jellyMesh`), as the page builds them, without drawing.
+// `fishMesh`) at each of its three levels, the green turtle and the eagle ray at their two
+// (CreatureGeometry.ts `turtleMesh`, `rayMesh`) and the moon jelly (`jellyMesh`), as the page builds
+// them, without drawing.
 //
 // What it asserts, for each mesh:
 //  - the body is closed: once vertices at one place are welded, every edge of its triangles is
@@ -51,7 +54,7 @@ const counts = args.includes( '--counts' );
 
 const life = `${ ROOT }/packages/island/life`;
 const { fishMesh } = await import( `${ life }/FishGeometry.ts` );
-const { turtleMesh, jellyMesh } = await import( `${ life }/CreatureGeometry.ts` );
+const { turtleMesh, jellyMesh, rayMesh } = await import( `${ life }/CreatureGeometry.ts` );
 const species = await import( `${ life }/SeaSpecies.ts` );
 
 // a part's least mean thickness, a share of the model's length (1): a hundredth of a millimetre on
@@ -70,6 +73,7 @@ for ( const [ name, S ] of Object.entries( species ) ) {
 
 }
 for ( const detail of [ 0, 1 ] ) meshes.push( [ `turtle ${ detail }`, turtleMesh( detail ) ] );
+for ( const detail of [ 0, 1 ] ) meshes.push( [ `eagle ray ${ detail }`, rayMesh( detail ) ] );
 meshes.push( [ 'jelly', jellyMesh() ] );
 
 // the winding number of the triangles [ first, first + count ) of M round p, in turns
