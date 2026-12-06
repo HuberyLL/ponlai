@@ -1341,7 +1341,7 @@ export class SeaLife extends SeaLifeMotion {
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
 
 		setSwimmerGlow( glow * this.lamp );
-		this.advance( time, elevation === undefined ? 0 : nightShare( elevation ) );
+		this.advance( time, elevation === undefined ? 0 : smooth( DUSK[ 0 ], DUSK[ 1 ], elevation ), elevation );
 		for ( const m of this.meshes ) m.begin();
 		if ( view ) this.frustum.setFromProjectionMatrix( view );
 		for ( const g of this.groups ) {
