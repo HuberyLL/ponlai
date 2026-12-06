@@ -11,6 +11,13 @@
 //   <option>-down   high loaded, the option's least choice applied live; fresh: that choice
 //   <option>-up     the least choice loaded, high's applied live; fresh: high
 //   <option>-back   high loaded, the least choice applied live and then high's; fresh: high
+// and the presets as wholes (`preset`, a tier's row applied live, as the menu's preset applies
+// every runtime setting the tiers differ in), in two views (the fair noon and the close bamboo
+// view, `-close`):
+//   preset-down     high loaded, low's row applied; fresh: `quality=low`
+//   preset-up       low loaded, high's row applied; fresh: high
+//   preset-back     high loaded, low's row and then high's; fresh: high
+//   preset-medium   low loaded, medium's row applied; fresh: `quality=medium`
 // Not covered: the choices between the least and high's, and a scene jump after a switch.
 // The test mode's frames are bit-identical between loads, so a pair passes only when identical: a
 // difference is state built at load from the old choice that the switch did not build again (a
@@ -27,16 +34,18 @@
 // Options:
 //   <baseUrl>      the server (a production preview: `node tools/kit/serve.mjs preview`)
 //   <outDir>       where the captures, the pairs and the differences go
-//   --options a,b  only these options (their ids; default every option of the graphics page)
+//   --options a,b  only these options (their ids, `preset` for the presets; default every option
+//                  of the graphics page and the presets)
 //   --size s       the viewport, as capture-set.mjs's (its default)
 //
 // Output: capture-set.mjs's log, then diff-set.py's table, one row per pair (`<option>-down`,
-// `<option>-up`, `<option>-back`); the captures in <outDir>, the pairs as <outDir>/pairs/{fresh,live}/<pair>.png and
+// `<option>-up`, `<option>-back`, `preset-<pair>[-close]`); the captures in <outDir>, the pairs as <outDir>/pairs/{fresh,live}/<pair>.png and
 // each differing pair's difference image and crops in <outDir>/pairs/live/diff.
 //
 // GPU lock and browser: capture-set.mjs takes a shared slot of the lock and runs the browser.
 //
-// Cost: five captures per option, in a few warm pages: some six minutes for every option.
+// Cost: five captures per option and fourteen for the presets, in a few warm pages: some seven
+// minutes for all of them.
 //
 // Exit codes: 0 every pair identical; 1 a pair differs or a capture failed; 2 bad arguments.
 import '../kit/help.mjs';
@@ -44,6 +53,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { GRAPHICS_OPTIONS, tierChoice } from '../../packages/render/GraphicsOptions.ts';
+import { QUALITY } from '../../packages/render/Quality.ts';
 
 const args = process.argv.slice( 2 );
 const flag = ( name ) => {
@@ -76,7 +86,8 @@ const VIEWS = {
 };
 
 const options = GRAPHICS_OPTIONS.filter( ( o ) => o.group !== 'display' && ( ! only || only.includes( o.id ) ) );
-if ( only ) for ( const id of only ) if ( ! options.some( ( o ) => o.id === id ) ) {
+const presets = ! only || only.includes( 'preset' );
+if ( only ) for ( const id of only ) if ( id !== 'preset' && ! options.some( ( o ) => o.id === id ) ) {
 
 	console.error( `verify-live-options: no option ${ id } on the graphics page` );
 	process.exit( 2 );
@@ -112,12 +123,31 @@ for ( const option of options ) {
 	pair( `${ option.id }-back`, null, [ leastValues, highValues ], `${ option.id }-up` );
 
 }
+// the presets: a tier's whole row applied (`applyQuality` takes it over the loaded profile), against
+// a fresh load of the tier
+if ( presets ) for ( const [ suffix, view ] of [ [ '', NOON ], [ '-close', CLOSE ] ] ) {
+
+	const tier = ( name ) => `s.applyQuality( ${ JSON.stringify( QUALITY[ name ] ) } );`;
+	const pair = ( name, loaded, applied, fresh ) => {
+
+		const at = ( t ) => t === 'high' ? '' : `quality=${ t }&`;
+		views.push( { name: `${ name }${ suffix }-live`, q: at( loaded ) + view.q, eval: `${ view.eval } ${ applied.map( tier ).join( ' ' ) }` } );
+		if ( fresh === null ) views.push( { name: `${ name }${ suffix }-fresh`, q: at( applied.at( - 1 ) ) + view.q, ...( view.eval ? { eval: view.eval } : {} ) } );
+		pairs.push( { name: `${ name }${ suffix }`, fresh: `${ fresh ?? name }${ suffix }` } );
+
+	};
+	pair( 'preset-down', 'high', [ 'low' ], null );
+	pair( 'preset-up', 'low', [ 'high' ], null );
+	pair( 'preset-back', 'high', [ 'low', 'high' ], 'preset-up' );
+	pair( 'preset-medium', 'low', [ 'medium' ], null );
+
+}
 
 const out = resolve( outDir );
 mkdirSync( out, { recursive: true } );
 const viewsFile = join( out, 'views.json' );
 writeFileSync( viewsFile, JSON.stringify( views, null, '\t' ) );
-console.log( `verify-live-options: ${ options.length } options, ${ pairs.length } pairs: ${ pairs.map( ( p ) => p.name ).join( ' ' ) }` );
+console.log( `verify-live-options: ${ options.length } options${ presets ? ' and the presets' : '' }, ${ pairs.length } pairs: ${ pairs.map( ( p ) => p.name ).join( ' ' ) }` );
 
 const capture = spawnSync( process.execPath, [ 'tools/kit/parity/capture-set.mjs', baseUrl, out, '--views-file', viewsFile, ...( size ? [ '--size', size ] : [] ) ], { stdio: 'inherit' } );
 if ( capture.status !== 0 ) {
