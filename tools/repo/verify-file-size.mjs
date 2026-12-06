@@ -37,9 +37,8 @@ const CODE = /\.(ts|mts|js|mjs)$/;
 // The files over LIMIT (paths from the repository's root) and the most lines each may have. Lower a count, or
 // remove the entry, with the change that shortens the file; never raise one or add an entry.
 const KNOWN = {
-	'packages/render/weather/VolumetricHaze.ts': 1809,
-	'packages/island/world/Grass.ts': 1605,
-	'packages/render/post/graph/FrameGraph.ts': 1521,
+	'packages/render/weather/VolumetricHaze.ts': 1808,
+	'packages/island/world/Grass.ts': 1555,
 };
 
 for ( const a of process.argv.slice( 2 ) ) {

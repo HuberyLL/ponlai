@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { uniform } from 'three/tsl';
 import {
 	GraphDecl, GraphError, compileGraph, drawsOver, resolveSize, sizeClassKey, targetKey,
 	type CompiledGraph, type Extents, type OpsTable, type PassBuilder, type PassFlags, type PassKind,
@@ -8,6 +7,7 @@ import {
 import { AttachmentOps } from './AttachmentOps.ts';
 import { compileBound, compileChain, compileLatent, compileNodes, compileQuad, sceneOf } from './Compile.ts';
 import { ownDepthClears } from '../../three/ThreePatches.ts';
+import { ExtentUniforms, type Uniform2 } from './ExtentUniforms.ts';
 
 // The frame graph's runtime: its textures and targets, and the compiled passes run in order.
 // It owns the graph's textures and render targets, their sizes and lifetimes, and executes the
@@ -64,9 +64,6 @@ import { ownDepthClears } from '../../three/ThreePatches.ts';
 
 export type { SizeClass, ResourceHandle, ResourceDesc, PassKind } from './GraphCompiler.ts';
 
-type Uniform2 = THREE.UniformNode<'vec2', THREE.Vector2>;
-// a resize hook and the size it last had (null: not called yet)
-type ResizeHook = { size: SizeClass; hook: ( width: number, height: number ) => void; last: Size | null };
 
 /** What a pass's setup returns: its flags and its executor. */
 export interface PassDef<F> extends PassFlags {
@@ -228,11 +225,11 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	// the targets of resources no live pass draws into (initialised after every resize)
 	private readonly soloTargets = new Set<THREE.RenderTarget>();
 	// passes the graph does not own, sized through onResize (`last`: the size each last had)
-	private readonly resizeHooks: ResizeHook[] = [];
 	private extentsSet = false;
 	private extents: Extents = { render: { width: 1, height: 1 }, canvas: { width: 1, height: 1 } };
 	// the shared extent uniforms per size class: its pixel size, or one over it (`texel`)
-	private readonly extentNodes = new Map<string, { size: SizeClass; node: Uniform2; texel: boolean }>();
+	// the size classes' uniforms and the resize hooks (ExtentUniforms.ts)
+	private readonly sizes = new ExtentUniforms();
 	private saved: {
 		target: THREE.RenderTarget | null; mrt: THREE.MRTNode | null; depth: boolean; stencil: boolean;
 		autoClear: boolean; autoClearColor: boolean; autoClearDepth: boolean; autoClearStencil: boolean;
@@ -387,7 +384,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	 * passes read their sizes from the graph, which sets them with the targets' (`setExtents`). */
 	extent( size: SizeClass ): Uniform2 {
 
-		return this.extentNode( size, false );
+		return this.sizes.node( size, false, this.extents );
 
 	}
 
@@ -395,30 +392,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	 * `extent`. Computed on the CPU: a shader's own division rounds differently. */
 	texel( size: SizeClass ): Uniform2 {
 
-		return this.extentNode( size, true );
-
-	}
-
-	private extentNode( size: SizeClass, texel: boolean ): Uniform2 {
-
-		const key = `${ sizeClassKey( size ) }${ texel ? '/texel' : '' }`;
-		let e = this.extentNodes.get( key );
-		if ( ! e ) {
-
-			e = { size, node: uniform( new THREE.Vector2() ) as unknown as Uniform2, texel };
-			this.setExtentNode( e );
-			this.extentNodes.set( key, e );
-
-		}
-		return e.node;
-
-	}
-
-	private setExtentNode( e: { size: SizeClass; node: Uniform2; texel: boolean } ): void {
-
-		const s = resolveSize( e.size, this.extents );
-		if ( e.texel ) e.node.value.set( 1 / Math.max( s.width, 1 ), 1 / Math.max( s.height, 1 ) );
-		else e.node.value.set( s.width, s.height );
+		return this.sizes.node( size, true, this.extents );
 
 	}
 
@@ -427,18 +401,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 	 * chains', so they follow the graph's extents with its rounding. */
 	onResize( size: SizeClass, hook: ( width: number, height: number ) => void ): void {
 
-		const entry: ResizeHook = { size, hook, last: null };
-		this.resizeHooks.push( entry );
-		if ( this.extentsSet ) this.runHook( entry );
-
-	}
-
-	private runHook( entry: ResizeHook ): void {
-
-		const s = resolveSize( entry.size, this.extents );
-		if ( entry.last && entry.last.width === s.width && entry.last.height === s.height ) return;
-		entry.last = s;
-		entry.hook( s.width, s.height );
+		this.sizes.onResize( size, hook, this.extentsSet ? this.extents : null );
 
 	}
 
@@ -634,8 +597,7 @@ export class FrameGraph<F = unknown> implements LatentRegistry {
 
 	private applyExtents(): void {
 
-		for ( const e of this.extentNodes.values() ) this.setExtentNode( e );
-		if ( this.extentsSet ) for ( const entry of this.resizeHooks ) this.runHook( entry );
+		this.sizes.apply( this.extents, this.extentsSet );
 		for ( const [ rt, size ] of this.targetSizes ) if ( this.sizeTarget( rt, size ) ) this.needsInit = true;
 		// the depth textures' own size (three sets it only through the target that owns one) and the
 		// histories a resize emptied
