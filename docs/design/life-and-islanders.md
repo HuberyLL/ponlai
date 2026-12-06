@@ -189,7 +189,8 @@ range.
 A hunt shows as a predator turning off its patrol toward a school, closing in faster, then a short
 burst through the fish. The school scatters from the burst, flees some metres and gathers again; a
 reef fish ducks into the reef. Most strikes miss. A catch sates the predator for most of a day, and
-after a miss it waits a minute or more before it hunts again. The predators hunt most at dawn and
+after a miss it waits half a minute in the twilight, longer in the full light, before it hunts
+again. The predators hunt most at dawn and
 dusk, when the light favours them, less in the day, and hardly at all by night, so in the twilight
 a hunt is in view every few minutes. A catch takes no fish from the school: the counts above hold.
 
