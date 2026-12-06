@@ -31,7 +31,8 @@ type M4 = THREE.Node<'mat4'>;
 // (SwimmerShadows.ts).
 // A submerged receiver reads the air's map (the island's shadow) where its light entered the water:
 // up the sun ray refracted through the long waves' slope to their surface (`waveEntryNode`, from the
-// wave maps: WaveMaps.ts), as tidewater's hookShadowPosition finds it (`bindTerrain`).
+// wave maps: WaveMaps.ts), as tidewater's hookShadowPosition finds it (`bindTerrain`), its penumbra
+// widened by the same spread over the light's path from there (`userData.sunSpread`, SunShadow.ts).
 
 const WATER_IOR = 1.333;
 // Turn of the key light below which a running clock keeps the drawn map (see RefractedSun.update).
@@ -422,8 +423,13 @@ export class RefractedSun {
 				if ( this.receivers.some( ( entry ) => entry.material === receiver ) ) continue;
 				this.receivers.push( { material: receiver, position: receiver.receivedShadowPositionNode, shadow: receiver.receivedShadowNode } );
 				const underwater = positionWorld.y.lessThan( this.shared.waterLevel );
-				receiver.receivedShadowPositionNode = waves ? this.waveEntryNode( positionWorld, waves.wavesAt( positionWorld ) )
+				const entry = waves ? this.waveEntryNode( positionWorld, waves.wavesAt( positionWorld ) )
 					: select( underwater, this.surfaceEntryNode( positionWorld ), positionWorld );
+				receiver.receivedShadowPositionNode = entry;
+				// the air map's penumbra widens over the light's path under the water as this map's
+				// does: 2 forwardAngle per metre, so its radius forwardAngle times the path (every
+				// blocker of the air map lies above the water, so the whole path is between the two)
+				receiver.userData.sunSpread = entry.sub( positionWorld ).length().mul( this.shared.forwardAngle );
 				// The runtime passes the existing shadow node; @types/three omits that argument.
 				// The filter takes derivatives, so it runs for every pixel (in uniform control flow, not
 				// inside the underwater branch, where a quad straddling the waterline would read
@@ -619,6 +625,7 @@ export class RefractedSun {
 
 			material.receivedShadowPositionNode = position;
 			material.receivedShadowNode = shadow;
+			delete material.userData.sunSpread;
 			material.needsUpdate = true;
 
 		}
