@@ -218,16 +218,23 @@ export function cliffAt( fp: Footprint, x: number, z: number ): number {
 // in the sand down its whole face and the sand lies against its foot wherever the face stands;
 // where the wall gives way to a beach, to FOOT over the sea.
 const WALL_BAND = [ 3.4, 4.4 ] as const;
+// Where only part of the coast is a wall (where it gives way to a beach), the wall's share holds the
+// land's top up, so the sand the wall stands in lies higher than the sea's side of the coast. That
+// sand runs on past the coast and down to the sea's side over WALL_APRON (m), banked against the
+// wall's foot: a step at the coast's line left a fin of the wall standing on the beach.
+const WALL_APRON = 1.5;
 
 // The ground the island's solid and the floor's tiles draw at a terrain sample, d m from the coast:
-// the height map, lowered under a cliff's wall (WALL_BAND).
+// the height map, lowered under a cliff's wall (WALL_BAND), and banked up to it (WALL_APRON).
 function groundUnderWall( t: TerrainSample, d: number ): number {
 
-	if ( d > 0 ) return t.height;
-	const top = landTop( t ), share = cliffShare( t );
-	if ( share <= 0 ) return top;
+	const share = cliffShare( t );
+	if ( share <= 0 ) return d > 0 ? t.height : landTop( t );
+	const top = landTop( t );
 	const lower = share * ( 1 - smoothstep( WALL_BAND[ 0 ], WALL_BAND[ 1 ], - d ) );
-	return top - lower * ( top - ( FOOT + share * ( t.sand - FOOT ) ) );
+	const under = top - lower * ( top - ( FOOT + share * ( t.sand - FOOT ) ) );
+	if ( d <= 0 ) return under;
+	return Math.max( t.height, under + ( t.height - under ) * smoothstep( 0, WALL_APRON, d ) );
 
 }
 
@@ -332,7 +339,7 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25 ) ): SDF {
 
 	const t = terrainSample();
-	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), area );
+	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), ( x, z ) => floorGround( fp, x, z ), area );
 	// the column's ground (the map, lowered under the wall) and the wall's share, for the last ( x, z )
 	let cx = NaN, cz = NaN, ground = 0, share = 0, ceiling = 0;
 	const column = ( x: number, z: number ) => {

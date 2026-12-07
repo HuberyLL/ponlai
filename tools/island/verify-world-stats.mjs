@@ -60,7 +60,7 @@ import { performance } from 'node:perf_hooks';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { buildChunk, chunkKeys, landField, landWindow, parseChunkKey, windowFootprint, R, S } from '../../packages/island/world/Chunks.ts';
-import { buildFootprint, coastWobble, landArea, makeIslandSDF, turfAt, wallTop, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
+import { buildFootprint, coastWobble, floorGround, landArea, makeIslandSDF, turfAt, wallTop, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
 import { CliffWall, REACH_A, REACH_B } from '../../packages/island/world/Cliff.ts';
 import { floorAt } from '../../packages/island/world/Bathymetry.ts';
 import { placeStones, rockExtent, CELL, REACH } from '../../packages/island/world/Stones.ts';
@@ -211,11 +211,11 @@ function span( p, n, e, x, z, top ) {
 function chunkScars( window, ci, cj ) {
 
 	const box = { x0: ci * S, z0: cj * S, x1: ci * S + S, z1: cj * S + S };
-	const fp = windowFootprint( window ), dist = ( x, z ) => fp.dist( x, z ), wallAt = wallTop( fp );
-	const wall = new CliffWall( dist, coastWobble, wallAt, grow( box, R ) );
+	const fp = windowFootprint( window ), dist = ( x, z ) => fp.dist( x, z ), wallAt = wallTop( fp ), foot = ( x, z ) => floorGround( fp, x, z );
+	const wall = new CliffWall( dist, coastWobble, wallAt, foot, grow( box, R ) );
 	const far = { x0: 1e5, z0: 1e5, x1: 1e5 + 1, z1: 1e5 + 1 }; // no coast: no scars
-	const plain = new CliffWall( dist, coastWobble, wallAt, far );
-	const tierA = new CliffWall( dist, coastWobble, wallAt, far );
+	const plain = new CliffWall( dist, coastWobble, wallAt, foot, far );
+	const tierA = new CliffWall( dist, coastWobble, wallAt, foot, far );
 	// `add` is private in Cliff.ts; the scars come in their canonical order already
 	for ( const s of wall.scars ) if ( SCAR_REACH( s ) === REACH_A ) tierA.add( s );
 	const largest = {}, beyond = [], trims = [];
