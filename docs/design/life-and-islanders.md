@@ -10,6 +10,7 @@ Contents:
 - [The creatures](#the-creatures)
 - [The cast](#the-cast)
 - [The sea's life](#the-seas-life)
+- [The coast's birds](#the-coasts-birds)
 - [The islanders](#the-islanders)
 
 ## The creatures
@@ -218,6 +219,27 @@ flapping wings and its tail, a school the shapes of its fish. A body close over 
 sharp shadow and one high over it only a faint, wide one, as the water's forward scattering blurs
 it (`packages/render/lighting/SwimmerShadows.ts`). The table corals' plates shade the sand and the
 reef under them the same way (`packages/render/lighting/RefractedSun.ts`).
+
+## The coast's birds
+
+The coast's seabirds are real species in their real colours (`packages/island/life/birds/`). Their
+sizes follow the sea's rule, for the same island view: the broad, heavy birds (the pelican, the
+frigatebird) are as large as their species grow, the slender gulls and terns about a third larger
+than that, and the small shorebirds twice their species' largest, in flocks of fewer. The sizes
+below are the drawn ones.
+
+- Laughing gulls (Leucophaeus atricilla, 0.61 m long): a slate back and wings with black tips, a
+  white body; breeding birds a black hood.
+- Royal terns (Thalasseus maximus, 0.67 m): pale grey above, white below, a black crest and an
+  orange bill.
+- Brown pelicans (Pelecanus occidentalis, 1.37 m): a silvery grey-brown back, a dark belly, a
+  cream-white head and neck, a long grey bill and pouch.
+- Magnificent frigatebirds (Fregata magnificens, 1.14 m, the wings 2.6 m across): black, long
+  crooked wings and a forked tail; females a white breast, males a red throat.
+- Sanderlings (Calidris alba, 0.40 m): pale grey above, white below, black bill and legs.
+
+The birds cast their shadows in the same shadow map as the islanders, which covers the ground the
+camera sees.
 
 ## The islanders
 

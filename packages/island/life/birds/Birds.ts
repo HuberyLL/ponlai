@@ -5,14 +5,13 @@ import { BirdBatch } from './BirdBatch.ts';
 import { FLIGHT } from './Flight.ts';
 import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 
-// The seabirds of the island's coast: laughing gulls, royal terns, brown pelicans, magnificent
-// frigatebirds and sanderlings, tidewater's (4811ba4) in their real colours.
+// The seabirds of the island's coast, tidewater's (4811ba4) in their real colours.
+//
+// They are laughing gulls, royal terns, brown pelicans, magnificent frigatebirds and sanderlings.
 //
 // They are drawn at the island's scale, larger than life as the sea's creatures are, so that the
-// island view, which looks down from tens of metres, does not lose them
-// (docs/design/life-and-islanders.md). `SIZES` holds the candidate scales per species, from the
-// species' largest length up, over tidewater's model (BirdShapes.ts); which one is drawn is not yet
-// decided, and `lineup` shows them.
+// island view, which looks down from tens of metres, does not lose them: `SCALE` over tidewater's
+// model (BirdShapes.ts), by the rule in docs/design/life-and-islanders.md (The coast's birds).
 //
 // The birds are on only with the URL option `birds=on` (IslandSettings.ts): off, nothing of them is
 // built. So far they stand and glide in a fixed lineup placed by a debug handle (`lineup`), for
@@ -21,15 +20,16 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 // changes its cost (it is not a registered plant kind, light or pass). A scene jump takes it away
 // (`reset`), since a fresh load has none.
 
-/** The candidate scales over tidewater's model, per species: the species' largest length (the
+/** The drawn scale over tidewater's model, per species, from the species' largest length (the
  * laughing gull 0.46 m, the royal tern 0.50 m, the brown pelican 1.37 m, the magnificent
- * frigatebird 1.14 m, the sanderling 0.20 m), then larger steps. */
-export const SIZES: Readonly<Record<BirdKind, readonly [ number, number, number ]>> = {
-	[ BIRD.GULL ]: [ 0.46 / 0.42, 0.46 / 0.42 * 4 / 3, 0.46 / 0.42 * 5 / 3 ],
-	[ BIRD.TERN ]: [ 0.50 / 0.47, 0.50 / 0.47 * 4 / 3, 0.50 / 0.47 * 5 / 3 ],
-	[ BIRD.PELICAN ]: [ 1.37 / 1.25, 1.37 / 1.25 * 1.2, 1.37 / 1.25 * 1.4 ],
-	[ BIRD.FRIGATE ]: [ 1.14 / 1.0, 1.14 / 1.0 * 1.2, 1.14 / 1.0 * 1.4 ],
-	[ BIRD.SANDERLING ]: [ 1.5, 2, 2.5 ],
+ * frigatebird 1.14 m, the sanderling 0.20 m): the pelican and the frigatebird at it, the gull and
+ * the tern a third longer, the sanderling twice it. */
+export const SCALE: Readonly<Record<BirdKind, number>> = {
+	[ BIRD.GULL ]: 0.46 / 0.42 * 4 / 3,
+	[ BIRD.TERN ]: 0.50 / 0.47 * 4 / 3,
+	[ BIRD.PELICAN ]: 1.37 / 1.25,
+	[ BIRD.FRIGATE ]: 1.14 / 1.0,
+	[ BIRD.SANDERLING ]: 0.20 / 0.2 * 2,
 };
 
 // the lineup: each species with its seeds (the plumage's variants: BirdMaterial.ts)
@@ -66,10 +66,9 @@ export class Birds {
 	}
 
 	/** Places every species in a row from ( x, z ) along `heading` (rad, from +z toward +x),
-	 * standing on the land, and the same row gliding `above` metres over it, `side` metres to the
-	 * row's left, at the size step `size` (an index into SIZES). A debug handle: replaces any
-	 * lineup before it. */
-	lineup( x: number, z: number, heading = Math.PI / 2, size = 1, above = 3, side = 2.5 ): void {
+	 * standing on the land, and the same row gliding `above` metres over the land or the sea,
+	 * `side` metres to the row's left. A debug handle: replaces any lineup before it. */
+	lineup( x: number, z: number, heading = Math.PI / 2, above = 3, side = 2.5 ): void {
 
 		this.poses = [];
 		const ax = Math.sin( heading ), az = Math.cos( heading );
@@ -78,7 +77,7 @@ export class Birds {
 		let along = 0;
 		for ( const { kind, seeds } of LINEUP ) {
 
-			const sp = SPECIES[ kind ], scale = SIZES[ kind ][ size ];
+			const sp = SPECIES[ kind ], scale = SCALE[ kind ];
 			const gap = Math.max( sp.span, sp.length ) * scale * 0.35;
 			for ( const seed of seeds ) {
 
