@@ -600,8 +600,16 @@ function buildChest( sim, far ) {
 		const sim = newGame( input, { seed } );
 		sim.agent = new StandInAgent();
 		const v = sim.state.villagers[ 0 ];
-		// by the shore: the stand-in stocks a chest it sees while it fishes
-		for ( let n = 0; n < store; n ++ ) placeFirst( sim, 'chest', byShore( sim, v ) );
+		// by the shore: the stand-in stocks a chest it sees while it fishes; the others by the first,
+		// so it sees them all from the shore whatever the island's shape
+		const shore = byShore( sim, v );
+		let first = null;
+		for ( let n = 0; n < store; n ++ ) {
+
+			const at = placeFirst( sim, 'chest', first === null ? shore : ( x, z ) => shore( x, z ) === Infinity ? Infinity : Math.hypot( x - first.x, z - first.z ) );
+			first ??= at;
+
+		}
 		let low = 100, built = - 1;
 		for ( let t = 0; t < days * 24 * HOUR; t ++ ) {
 
