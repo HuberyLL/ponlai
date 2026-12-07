@@ -352,9 +352,11 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
 	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
-	// (the swimmers that never reach the surface, out of the sea's mirror: render/ocean/SeaMirror.ts;
-	// the floor's life stays in it: its Sargassum can reach near the surface over the shallowest rock)
-	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea() );
+	// (out of the sea's mirror, render/ocean/SeaMirror.ts: the swimmers that never reach the surface,
+	// and the floor's life, every kind of which stays deeper under the sea's level than the mirror's
+	// near plane, its tallest the Sargassum, BEDS.clear under it in FloorLife.ts; its instanced draws
+	// would otherwise run their vertices in the mirror for no pixel)
+	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea(), island.floorLife.group );
 	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );
 	// (for the diagnostics)
 	island.worldInfo = { worldTriangles: world.triangles };

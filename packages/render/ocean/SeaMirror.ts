@@ -61,8 +61,8 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // What it draws (`install`): every mesh of the scene that draws opaque into the scene's colour and
 // depth, on the view's layer, whose box reaches above the plane, except under the roots left out
 // (the sky's dome, the lightning, the grass: Registry.ts `mirrored`; `leaveOut`: what never rises
-// above the sea and whose instanced draws the box cannot tell, the island's deeper swimmers, and
-// the falling leaves, which read as nothing there). A
+// above the sea and whose instanced draws the box cannot tell, the island's deeper swimmers and its
+// sea floor's life, and the falling leaves, which read as nothing there). A
 // plant's draw (vegetation/PlantInstances.ts) runs its mesh's `onBeforeRender` for the mirror
 // camera, which culls
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
