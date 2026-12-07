@@ -493,8 +493,12 @@ function courseRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: Sw
 	const loop = C.loop && { ...C.loop, radius: typeof C.loop.radius === 'function' ? C.loop.radius( home ) : C.loop.radius, height };
 	const reach = Math.max( C.patrol ? C.patrol.reach[ 1 ] + 4 * least : 0, loop ? SwimPath.loopReach( loop.radius, least ) + least : 0 ) + need + 2;
 	const room = new Room( courseWater( H, K ), home, reach, Math.min( ROOM_CELL, need / 2 ) );
-	const path = ( C.patrol && SwimPath.patrol( home, rng, { ...C.patrol, height }, ( x, z ) => H.coast( x, z ), room, need, bend ) ) ||
-		( loop && SwimPath.loop( home, rng, loop, room, need, bend ) );
+	// (the room reads the distance to the nearest node out of the water, and the edge lies between it
+	// and one in the water: half a cell nearer, as a large swimmer's step reads it, Pack.ts `blocked`;
+	// a route kept to its need alone came a little over a cell nearer the edge between the nodes)
+	const clear = need + room.cell / 2;
+	const path = ( C.patrol && SwimPath.patrol( home, rng, { ...C.patrol, height }, ( x, z ) => H.coast( x, z ), room, clear, bend ) ) ||
+		( loop && SwimPath.loop( home, rng, loop, room, clear, bend ) );
 	return path ? { path, room } : null;
 
 }
