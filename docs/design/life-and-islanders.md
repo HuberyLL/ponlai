@@ -90,7 +90,7 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
   (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
-  flashing as a school turns.
+  flashing as a school turns; by night spread out, feeding.
 - Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
   the shore.
 - Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
@@ -137,7 +137,7 @@ slows before a tight bend and speeds up after it, and its tail beats faster as i
 banks and bends with the turn it makes. A group keeps together without schooling: one leads along
 the route and the others hold their places behind it and to its side, string out one behind the
 other where the water narrows, and spread again past it. A turtle's breath, its stops to graze and
-its rest by night, and an eagle ray's glides, are the speed and the depth it wants.
+its rest on the floor by night, and an eagle ray's glides, are the speed and the depth it wants.
 
 Every route keeps its swimmers clear of the water's edge and bends no tighter than twice a body's
 length (an eagle ray's span); a school's route keeps its whole width clear and bends no tighter
@@ -198,13 +198,18 @@ a hunt is in view every few minutes. A catch takes no fish from the school: the 
 
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
 parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
-same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
-in the same window; the turtles settle on the floor for the night, the silversides' schools spread
-out and the mullet's shoals settle low over the sand. Each group goes at its own moment within the
-window, so the reef does not empty at once. The sharks and the trevally patrol by night as by day
-and hardly hunt; the eagle rays dig on; the whale shark swims deeper; the jellies rise a little and
-glow. The night's sea is the jellies' lights, the large swimmers that stay about and the sleeping
-shoals.
+same window at dawn, as reef fish do; the fusiliers go into the reef beside their pass and out of
+sight in the same window; the turtles settle on the floor for the night, and the mullet's shoals
+swim slow, loose circles low over the sand. The silversides turn the other way: by day they lie
+along the shore in slow, close schools, and at the dusk they break up and feed through the night,
+spread out just under the surface, as silversides on Pacific reefs do. Each group goes at its own
+moment within the window, so the reef does not empty at once. The sharks and the trevally patrol by
+night as by day and hardly hunt; the eagle rays dig on; the whale shark swims deeper; the jellies
+rise and glow.
+
+A fish at rest never stops: only a fish that can hover (the chromis over its coral) holds still,
+and every other keeps a slow swim and turns no tighter for going slow, so a resting school drifts on
+or circles, loose and slow, instead of hanging in the water with its heads swinging.
 
 ### The floor and the shadows
 

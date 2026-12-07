@@ -19,8 +19,9 @@ import { SeaNav } from './SeaNav.ts';
 //   - hunt: a predator's, after prey it has perceived (SeaLife.ts, the hunt)
 //   - flee and hide: a school frightened by a predator swims off out of its way (flee); a reef fish
 //     goes into its reef (hide)
-//   - rest: by night for the kinds about by day (`Ways.about`), each kind's night as it was (into the
-//     reef, settled on the floor, spread out), its share eased in over REST_EASE seconds
+//   - rest: by night for the kinds about by day, by day for those about by night (`Ways.about`): into
+//     the reef, or a slow, loose swim (a fish that cannot hover never stops: Schools.ts
+//     SWIM_LEAST), its share eased in over REST_EASE seconds
 //   - breathe: a turtle's rise to the surface when its breath runs out
 // Hunger rises by itself (`Ways.hungry`: the seconds from sated to starving) and falls while the
 // group feeds (`Ways.sate`), or to nothing on a catch; fear rises with a threat near and fades over
@@ -57,8 +58,8 @@ export interface Ways {
 	food: Food;
 	/** Seconds from sated to starving, and of feeding from starving to sated. */
 	hungry: number; sate: number;
-	/** When it is about: by day (it rests by night) or at all hours. */
-	about: 'day' | 'always';
+	/** When it is about: by day (it rests by night), by night (it rests by day) or at all hours. */
+	about: 'day' | 'night' | 'always';
 	/** Whether it feeds where its food finds it (on its route) rather than going to it. */
 	inPlace?: boolean;
 	/** Whether it hides in its reef when frightened rather than swimming off. */
@@ -78,13 +79,14 @@ export const REST_EASE = 20;
 /** The fear above which a group flees or hides, and under which it calms. */
 export const AFRAID = 0.45, CALM = 0.15;
 
-/** The day's pull to rest at the sun's elevation (degrees), for a kind about by day: the night's
- * share (SeaLife.ts DUSK), its window moved by `offset` degrees (each group's own, so the reef does
- * not empty at one moment). */
+/** The day's pull to rest at the sun's elevation (degrees): for a kind about by day the night's
+ * share (SeaLife.ts DUSK), for one about by night the day's, its window moved by `offset` degrees
+ * (each group's own, so the reef does not empty at one moment). */
 export function restDrive( ways: Ways, elevation: number, offset: number ): number {
 
-	if ( ways.about !== 'day' ) return 0;
-	return smooth( 1 + offset, - 4 + offset, elevation );
+	if ( ways.about === 'always' ) return 0;
+	const night = smooth( 1 + offset, - 4 + offset, elevation );
+	return ways.about === 'day' ? night : 1 - night;
 
 }
 
@@ -121,7 +123,7 @@ export class Mind {
 	readonly spent: Record<Activity, number> = { cruise: 0, feed: 0, hunt: 0, flee: 0, hide: 0, rest: 0, breathe: 0 };
 	strikes = 0;
 	catches = 0;
-	/** The longest stretches it went starving (hunger 1) and without rest (a kind about by day), s. */
+	/** The longest stretches it went starving (hunger 1) and without rest (a kind that rests), s. */
 	starving = 0;
 	mostStarving = 0;
 	awake = 0;
@@ -165,7 +167,7 @@ export class Mind {
 		this.spent[ this.activity ] += dt;
 		this.starving = this.hunger >= 1 ? this.starving + dt : 0;
 		this.mostStarving = Math.max( this.mostStarving, this.starving );
-		this.awake = w.about === 'day' && this.rest < 0.5 ? this.awake + dt : 0;
+		this.awake = w.about !== 'always' && this.rest < 0.5 ? this.awake + dt : 0;
 		this.mostAwake = Math.max( this.mostAwake, this.awake );
 
 	}
@@ -207,7 +209,7 @@ export function choose( m: Mind, drive: number, hunting: number, current: Activi
 
 	const w = m.ways, scores: [ Activity, number ][] = [
 		[ 'cruise', BASE ],
-		[ 'rest', w.about === 'day' ? 1.2 * drive : 0 ],
+		[ 'rest', w.about !== 'always' ? 1.2 * drive : 0 ],
 		[ m.hunts ? 'hunt' : 'feed', m.hunts ? m.hunger * hunting : m.hunger * ( 1 - drive ) ],
 		[ w.hides ? 'hide' : 'flee', m.fear >= AFRAID || ( ( current === 'flee' || current === 'hide' ) && m.fear > CALM ) ? 1.5 * m.fear + 0.5 : 0 ],
 		[ 'breathe', m.breath >= 1 ? 3 : 0 ],

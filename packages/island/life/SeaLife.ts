@@ -14,41 +14,18 @@ import { layout, drift, DISPERSE, SCATTER, type Group, type Course } from './Sea
 export type { Layer } from './SeaKinds.ts';
 export { reefPatches, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type Course, type SeaLifeCensus } from './SeaLayout.ts';
 
-// The sea's life round the island, drawn: its creatures posed each frame, their paint and their light.
+// The sea's life round the island, and how it moves.
 //
-// The sea's life round the island: a warm coast's fringing reef's animals (SeaSpecies.ts), where
-// each lives and in the numbers its habitat holds. Their sizes are the island view's (it looks
-// down from tens of metres, and a fish of its common size is lost in it): the broad ones (the
-// ray, the turtle, the whale shark) as large as their species grow, the slender large ones (the
-// shark, the trevally) about a third longer than that, the schooling fish and the jellies one and
-// a half times to twice their species' largest, in schools and swarms of fewer over the same water
-// (docs/design/life-and-islanders.md, The sea):
-//   - grey mullet in loose shoals over the bare sand of the moat behind the reef
-//   - hardyhead silversides in dense schools of some two hundred just under the surface over the same
-//     sand, their flanks flashing as the school turns
-//   - one or two green turtles at home along the seagrass meadows' edges, low over the sand beside
-//     them and just over the meadows' shoots, swimming on a little and stopping to crop the grass,
-//     rising to breathe every few minutes
-//   - ocellated eagle rays, alone or two together, flapping and gliding low over the floor round
-//     the sand of the moat and the passes they keep to
-//   - blacktip reef sharks, each patrolling alone over the reef's tops and the sand between
-//     them, its dorsal fin out of the water where it is shallowest
-//   - giant trevally, two to four together, patrolling the moat's sand fast and wide
-//   - one whale shark on a wide loop in the open sea, well off the reef's fall, near the surface
-//   - moon jellies drifting in loose swarms in the upper water of the moat, their bells pulsing,
-//     and by night giving a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`), which
-//     lights what lies round each: a local light per jelly under the water, at its bell, of the
-//     intensity its glow gives and pulsing with it (`seaLifeLights`, render/lighting/LocalLights.ts),
-//     its place read at the scene time each lit frame. A light per jelly, not per swarm: they cost
-//     the same within the measurement's noise, and each jelly's own pool moves and pulses with it
-//   - round the reefs (the stones that hold life and the reef bodies' tops): pale shoals of
-//     blue-green chromis hovering close over them, knobsnout parrotfish grazing in small groups
-//   - schools of double-lined fusiliers picking plankton in mid-water in the passes through the
-//     reef
+// A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat
+// holds. The kinds, their sizes and their values (body, numbers, homes,
+// routes, night and ways) are their table's (SeaKinds.ts); how many groups each kind gets, where
+// their homes lie and the route each swims, a function of the land and fixed seeds: SeaLayout.ts.
 //
-// Each kind's values (its body, numbers, homes, routes, night and ways) are its table's
-// (SeaKinds.ts). How many groups each kind gets, where their homes lie and the route each swims, a
-// function of the land and fixed seeds: SeaLayout.ts.
+// By night the moon jellies give a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`),
+// which lights what lies round each: a local light per jelly under the water, at its bell, of the
+// intensity its glow gives and pulsing with it (`seaLifeLights`, render/lighting/LocalLights.ts),
+// its place read at the scene time each lit frame. A light per jelly, not per swarm: they cost the
+// same within the measurement's noise, and each jelly's own pool moves and pulses with it.
 //
 // How they move. The schooling kinds (the mullet, the silversides, the chromis, the fusiliers: a
 // kind with `school`) are stepped simulations (Schools.ts): each fish steers itself by its nearest
@@ -121,15 +98,18 @@ export { reefPatches, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type Cour
 //
 // By night: the kinds about by day rest, each group from its own moment round the dusk (SeaMind.ts
 // `restDrive`): the day's reef fish (the chromis, the parrotfish) take to the reef in the twilight,
-// the fusiliers go down to their pass's floor, and none of them is drawn until dawn; the turtles
-// settle on the floor where they are; the silversides' schools spread out; the mullet's shoals settle
-// low over the sand. The blacktips and the trevally patrol on through the night, hunting hardly at
-// all; the eagle rays dig on; the whale shark swims deeper (`nightDepth`); the jellies rise and glow.
-// So by night the sea is the jellies' lights, the large swimmers that stay about and the shoals asleep
-// low over the sand. A school's target eases from its route to its night's place by its rest's share,
-// drawn in and slowed, and its fish swim there (a mullet's shoal first goes to its night's place by
-// a way and rests there, `goRest`: drawn from far along its route, the place outran the fish); a large swimmer is drawn there by the same share
-// (`rhythm`). A large swimmer that holds still keeps its own heading.
+// the fusiliers to the reef beside their pass (SeaLayout.ts `refugeOf`), and none of them is drawn
+// until dawn; the turtles settle on the floor where they are; the mullet's shoals swim slow, loose
+// circles low over the sand. The silversides, at rest by day in slow schools along the shore, break
+// up at the dusk and feed through the night, spread out just under the surface. The blacktips and the
+// trevally patrol on through the night, hunting hardly at all; the eagle rays dig on; the whale shark
+// swims deeper (`nightDepth`); the jellies rise and glow. A rest is never a stop: a fish that cannot
+// hover keeps a least speed and turns no tighter for going slow (Schools.ts SWIM_LEAST), and a
+// school at rest is a slow, loose swim (REST_PACE, REST_LOOSE), on along its route or in circles
+// round its night's place (MILL_LEAST). A school's target eases there by its rest's share (a mullet's
+// shoal first goes to its night's place by a way, `goRest`: drawn from far along its route, the place
+// outran the fish), or into its refuge by its share in the reef; a large swimmer is drawn there by
+// the same share (`rhythm`). A large swimmer that holds still keeps its own heading.
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
 // sea is: the water shows them as it shows the floor (Water.ts, refraction). A stepped animal is
@@ -191,6 +171,10 @@ const MISS_REST = 35, SATED_REST = 60, APPROACH_PACE = 1.35;
 const FLEE = 12, FLEE_PACE = 1.6, HUNTED = 0.4, HIDE_EASE = 4;
 // how fast a forager's grazing eases in and out (s)
 const GRAZE_EASE = 3;
+// a school at rest: its target's pace (a share of its day's), how much looser it lets its fish lie
+// (its target's radius, times the day's) and the least radius it circles at about its night's place
+// (m); ours, for a slow, loose swim
+const REST_PACE = 0.45, REST_LOOSE = 1.3, MILL_LEAST = 2;
 // a school at its way's end: as near as it gets once no nearer by GAIN metres for STALL seconds
 const GAIN = 0.5, STALL = 5;
 // the tightest bend (m) a way is drawn again with before its corners are left straight
@@ -290,11 +274,11 @@ export class SeaLifeMotion {
 		for ( const g of this.groups ) {
 
 			if ( ! g.school ) continue;
-			// (a reef kind's refuge: among its stone's colonies, as its night's place)
-			const reef = g.home?.reef;
+			// (the refuge in the reef of a kind that shelters there: SeaLayout.ts `refugeOf`)
+			const refuge = g.refuge;
 			const target: SchoolTarget = {
 				x: 0, y: 0, z: 0, hx: 0, hz: 1, radius: g.radius, spread: 1, pace: 1,
-				refuge: !! reef, rx: g.home?.x ?? 0, ry: reef ? reef.top - 0.3 : 0, rz: g.home?.z ?? 0,
+				refuge: !! refuge, rx: refuge?.x ?? 0, ry: refuge?.y ?? 0, rz: refuge?.z ?? 0,
 				half: 0, lx: new Float64Array( LINE ), lz: new Float64Array( LINE ),
 			};
 			this.runs.push( this.run( g, g.school, water( g.kind ), target ) );
@@ -356,7 +340,16 @@ export class SeaLifeMotion {
 	// whether a group is drawn: not one in its reef (by night, or hidden there wholly)
 	protected drawn( g: Group ): boolean {
 
-		return ! ( ( g.kind.night === 'shelter' || g.kind.ways?.hides ) && g.home?.reef && this.restOf( g ) >= 1 );
+		return this.sheltered( g ) < 1;
+
+	}
+
+	// a group's share in its refuge in the reef (by night, or hidden there): 0 for one with none
+	protected sheltered( g: Group ): number {
+
+		if ( ! g.refuge ) return 0;
+		const R = this.runOf.get( g );
+		return g.kind.night === 'shelter' ? this.restOf( g ) : R ? R.hide : 0;
 
 	}
 
@@ -686,7 +679,7 @@ export class SeaLifeMotion {
 		if ( S.hunt ) {
 
 			const P = S.hunt.prey, c = this.centre( P, this.c0 );
-			if ( t - S.hunt.since > APPROACH_MOST || this.restOf( P.g ) >= 0.5 || Math.hypot( c.x - lead.x, c.z - lead.z ) > PERCEIVE * 1.5 ) {
+			if ( t - S.hunt.since > APPROACH_MOST || this.sheltered( P.g ) >= 0.5 ||Math.hypot( c.x - lead.x, c.z - lead.z ) > PERCEIVE * 1.5 ) {
 
 				S.hunt = null; S.cool = t + MISS_REST / 3;
 				this.goRoute( S );
@@ -701,7 +694,7 @@ export class SeaLifeMotion {
 		let prey: Run | null = null, best = PERCEIVE;
 		for ( const P of this.runs ) {
 
-			if ( ! K.prey!.includes( P.g.kind.name ) || this.restOf( P.g ) >= 0.5 ) continue;
+			if ( ! K.prey!.includes( P.g.kind.name ) || this.sheltered( P.g ) >= 0.5 ) continue;
 			const c = this.centre( P, this.c0 ), d = Math.hypot( c.x - lead.x, c.z - lead.z );
 			if ( d < best ) { best = d; prey = P; }
 
@@ -947,7 +940,8 @@ export class SeaLifeMotion {
 		// at its speed times the way's pace (held at its end until the school is there), or milling
 		// round the place it stays at
 		let path = g.path, pace = 1;
-		if ( S.mode === 'route' ) S.s += drift( g ) * SIM_STEP;
+		// (slowed at rest, as its fish are)
+		if ( S.mode === 'route' ) S.s += drift( g ) * SIM_STEP * ( 1 - ( 1 - REST_PACE ) * M.rest );
 		else if ( S.mode === 'way' ) {
 
 			path = S.way!;
@@ -983,8 +977,10 @@ export class SeaLifeMotion {
 		const floor = H.floor( q.x, q.z ) + K.clear;
 		target.x = q.x; target.z = q.z; target.hx = q.hx; target.hz = q.hz;
 		target.y = Math.min( K.ceiling, Math.max( floor, q.y ) );
+		// (a kind that lies higher by night: its target too)
+		if ( K.nightDepth ) target.y = Math.min( K.ceiling, target.y + K.nightDepth * this.night );
 		const n = this.restOf( g );
-		target.spread = this.spread( K, n );
+		target.spread = this.spread( K, this.night );
 		target.radius = g.radius;
 		target.pace = pace;
 		// (a kind that strings out: the run of its route or way, the radius times the stretch less one
@@ -996,33 +992,44 @@ export class SeaLifeMotion {
 			target.lx[ j ] = p.x; target.lz[ j ] = p.z;
 
 		} else for ( let j = 0; j < LINE; j ++ ) { target.lx[ j ] = q.x; target.lz[ j ] = q.z; }
-		if ( n > 0 && ( K.night === 'shelter' || K.night === 'rest' || S.hide > 0 ) ) {
+		if ( n > 0 && ( K.night === 'shelter' || S.hide > 0 ) && target.refuge ) {
 
-			// by night: into the reef (its refuge), or down to the floor at the route's start, drawn
-			// in and slowed, by the night's share (as `where` takes a routed kind there)
-			let sx: number, sy: number, sz: number;
-			if ( ( K.night === 'shelter' || S.hide > 0 ) && target.refuge ) {
-
-				sx = target.rx; sy = target.ry; sz = target.rz;
-
-			} else {
-
-				const st = g.path.at( g.s0, this.station );
-				sx = st.x; sz = st.z; sy = H.floor( sx, sz ) + K.clear * 0.5;
-				const hx = target.hx + ( st.hx - target.hx ) * n, hz = target.hz + ( st.hz - target.hz ) * n, hl = Math.hypot( hx, hz ) || 1;
-				target.hx = hx / hl; target.hz = hz / hl;
-
-			}
-			target.x += ( sx - target.x ) * n; target.y += ( sy - target.y ) * n; target.z += ( sz - target.z ) * n;
+			// into the reef (its refuge, by night or hidden), drawn in and slowed by its share there
+			target.x += ( target.rx - target.x ) * n; target.y += ( target.ry - target.y ) * n; target.z += ( target.rz - target.z ) * n;
 			target.radius = g.radius * ( 1 - 0.7 * n );
 			target.pace = pace * ( 1 - 0.8 * n );
-			// (the run drawn in to the night's place with it)
+			// (the run drawn in to the refuge with it)
 			for ( let j = 0; j < LINE; j ++ ) {
 
-				target.lx[ j ] += ( sx - target.lx[ j ] ) * n; target.lz[ j ] += ( sz - target.lz[ j ] ) * n;
+				target.lx[ j ] += ( target.rx - target.lx[ j ] ) * n; target.lz[ j ] += ( target.rz - target.lz[ j ] ) * n;
 
 			}
 			target.half *= 1 - n;
+
+		} else if ( n > 0 ) {
+
+			// at rest: a slow, loose swim, never a stop (its fish keep their least speed: Schools.ts
+			// SWIM_LEAST). A kind that rests low over the floor (`rest`; one that shelters, where it
+			// has no refuge) circles slowly round its route's start, its target eased there by its rest's
+			// share; another goes on along its way, slowed (its target's drift above)
+			if ( K.night === 'rest' || K.night === 'shelter' ) {
+
+				const st = g.path.at( g.s0, this.station ), r = Math.max( MILL_LEAST, g.radius );
+				const a = REST_PACE * g.speed / r * t + S.index, ca = Math.cos( a ), sa = Math.sin( a );
+				const sx = st.x + r * ca, sz = st.z + r * sa, sy = H.floor( sx, sz ) + K.clear;
+				target.x += ( sx - target.x ) * n; target.y += ( sy - target.y ) * n; target.z += ( sz - target.z ) * n;
+				const hx = target.hx + ( - sa - target.hx ) * n, hz = target.hz + ( ca - target.hz ) * n, hl = Math.hypot( hx, hz ) || 1;
+				target.hx = hx / hl; target.hz = hz / hl;
+				for ( let j = 0; j < LINE; j ++ ) {
+
+					target.lx[ j ] += ( sx - target.lx[ j ] ) * n; target.lz[ j ] += ( sz - target.lz[ j ] ) * n;
+
+				}
+				target.half *= 1 - n;
+
+			}
+			target.radius = g.radius * ( 1 + ( REST_LOOSE - 1 ) * n );
+			target.pace = pace * ( 1 - ( 1 - REST_PACE ) * n );
 
 		}
 		// (only the threats that can reach the school)
@@ -1159,7 +1166,7 @@ export class SeaLifeMotion {
 	// and a stepped group's start); leaves the route's point in `at` and its heading in `hx`, `hz`
 	protected where( g: Group, m: Member, t: number, out: { x: number; y: number; z: number } ): void {
 
-		const K = g.kind, H = this.habitat, q = this.at, n = this.restOf( g ), k = this.spread( K, n );
+		const K = g.kind, H = this.habitat, q = this.at, n = this.restOf( g ), k = this.spread( K, this.night );
 		const w = m.wf * t;
 		// how far along its route: the group's speed times the time, or a forager's stops and goes
 		// (the same distance each period, covered in its first `move` share)
@@ -1179,20 +1186,20 @@ export class SeaLifeMotion {
 		const floor = H.floor( x, z ) + K.clear, d = y - floor, soft = 0.3;
 		y = floor + ( d > soft * 6 ? d : soft * Math.log1p( Math.exp( d / soft ) ) );
 		// (a kind moved by the clock alone lies higher or deeper by night)
-		if ( K.nightDepth ) y += K.nightDepth * n;
+		if ( K.nightDepth ) y += K.nightDepth * this.night;
 		y = Math.min( y, K.ceiling );
 		if ( K.breathe ) y = Math.max( this.breathed( K, m, t, y ), floor );
 		this.hx = q.hx; this.hz = q.hz;
 		if ( n > 0 && ( K.night === 'shelter' || K.night === 'rest' ) ) {
 
-			// by night: in the reef among its colonies (its place in the formation drawn in), or
-			// settled on the floor at its place on the route, with that place's heading; eased
-			// there by the night's share
+			// by night: in its refuge in the reef (its place in the formation drawn in), or low over
+			// the floor at its place on the route, with that place's heading; eased there by the
+			// night's share (a stepped run's start: its run swims on from there)
 			let sx: number, sy: number, sz: number;
-			const reef = g.home?.reef;
-			if ( K.night === 'shelter' && reef ) {
+			const refuge = g.refuge;
+			if ( K.night === 'shelter' && refuge ) {
 
-				sx = g.home!.x + m.a * 0.2; sz = g.home!.z + m.b * 0.2; sy = reef.top - 0.3 + m.c * 0.2;
+				sx = refuge.x + m.a * 0.2; sz = refuge.z + m.b * 0.2; sy = refuge.y + m.c * 0.2;
 
 			} else {
 
@@ -1238,7 +1245,7 @@ export class SeaLifeMotion {
 	// feeds, a hunt's pace and a strike's burst)
 	private rhythm( S: Run ): PackRhythm {
 
-		const g = S.g, K = g.kind, H = this.habitat, ms = g.members, home = g.home, reef = home?.reef, M = S.mind;
+		const g = S.g, K = g.kind, H = this.habitat, ms = g.members, refuge = g.refuge, M = S.mind;
 		return {
 			height: ( i, y, t, x, z ) => {
 
@@ -1259,9 +1266,9 @@ export class SeaLifeMotion {
 			place: ( i, _t, out ) => {
 
 				const n = this.restOf( g );
-				if ( K.night !== 'shelter' || ! reef || n <= 0 ) return 0;
+				if ( K.night !== 'shelter' || ! refuge || n <= 0 ) return 0;
 				const m = ms[ i ];
-				out.x = home!.x + m.a * 0.2; out.y = reef.top - 0.3 + m.c * 0.2; out.z = home!.z + m.b * 0.2;
+				out.x = refuge.x + m.a * 0.2; out.y = refuge.y + m.c * 0.2; out.z = refuge.z + m.b * 0.2;
 				return n;
 
 			},

@@ -38,7 +38,33 @@ const TAU = Math.PI * 2;
 // target (`target`) within the target's radius (`radius`, m)
 // a kind of large swimmers' group steps them instead (Pack.ts); a course is made keeping `need`
 // metres of its water clear, its bends `least` metres round or wider (`courseRoute`)
-export interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home; school?: School; radius: number; pack?: Pack; need?: number; least?: number }
+// a kind that shelters in the reef by night has its refuge there (`refugeOf`)
+export interface Group { kind: Kind; path: SwimPath; speed: number; s0: number; members: Member[]; bound: THREE.Sphere; home?: Home; school?: School; radius: number; pack?: Pack; need?: number; least?: number; refuge?: { x: number; y: number; z: number } }
+
+// how far from its home a kind that shelters by night and has no reef for a home finds its refuge (m)
+const REFUGE_REACH = 20;
+
+// the refuge of a kind that shelters in the reef by night: its home's reef, among its colonies; for a
+// home that is no reef (a pass's fish), the nearest of the reef's places (SeaHabitat.ts: a body's
+// foot, its crevices at the floor; a stone that holds life or a point on a body's top, among the
+// colonies); none within REFUGE_REACH, none
+function refugeOf( H: SeaHabitat, K: Kind, home: Home | undefined ): Group[ 'refuge' ] {
+
+	if ( K.night !== 'shelter' || ! home ) return undefined;
+	if ( home.reef ) return { x: home.x, y: home.reef.top - 0.3, z: home.z };
+	let best: Group[ 'refuge' ], bd = REFUGE_REACH;
+	const consider = ( x: number, z: number, y: () => number ) => {
+
+		const d = Math.hypot( x - home.x, z - home.z );
+		if ( d < bd ) { bd = d; best = { x, y: y(), z }; }
+
+	};
+	for ( const f of H.feet ) consider( f.x, f.z, () => H.bed( f.x, f.z ) + 0.2 );
+	for ( const r of H.reefs ) consider( r.x, r.z, () => r.y + r.sy - 0.3 );
+	for ( const h of H.heads ) consider( h.x, h.z, () => h.top - 0.3 );
+	return best;
+
+}
 
 // a group's route, the stream its members are drawn from, and the home it runs round
 export interface Route { path: SwimPath; rng: Rng; home?: Home; room?: Room }
@@ -390,12 +416,15 @@ export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Gene
 			// (a fish's place along a run of the route, for a kind that strings out: its place along
 			// the formation)
 			const most = Math.max( 1e-6, ...members.map( ( m ) => Math.abs( m.a ) ) );
-			const school = K.school && new School( members.map( ( m, k ) => ( { scale: m.scale, freq: m.freq, cruise: speed * ( 1 + K.school!.vary * ( hash3i( k, 7, salt ) - 0.5 ) ), slot: m.a / most } ) ), K.school, ( salt * 131 + Math.round( path.length * 16 ) ) | 0 );
+			const school = K.school && new School( members.map( ( m, k ) => ( { scale: m.scale, freq: m.freq, cruise: speed * ( 1 + K.school!.vary * ( hash3i( k, 7, salt ) - 0.5 ) ), slot: m.a / most } ) ), K.school, ( salt * 131 + Math.round( path.length * 16 ) ) | 0, !! K.hovers );
 			// a kind of large swimmers: each member stepped, all at the group's cruise (a forager's, the
 			// speed that covers its period's way in its share of it swimming on), the first leading
 			const cruise = speed / ( K.probe?.move ?? 1 );
 			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } ) : undefined;
-			groups.push( { kind: K, path, speed, s0, members, bound, home, school: school || undefined, radius, pack, need, least } );
+			// (its bound reaches its refuge, which a pass's fish find off their route)
+			const refuge = refugeOf( H, K, home );
+			if ( refuge ) bound.radius = Math.max( bound.radius, bound.center.distanceTo( new THREE.Vector3( refuge.x, refuge.y, refuge.z ) ) + radius + 4 );
+			groups.push( { kind: K, path, speed, s0, members, bound, home, school: school || undefined, radius, pack, need, least, refuge } );
 			yield;
 
 		}

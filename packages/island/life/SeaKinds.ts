@@ -18,9 +18,34 @@ import * as SP from './SeaSpecies.ts';
 // three layers: SeaLayout.ts), where its homes lie and the route each group swims, how it swims
 // (its speed, stroke, formation, a school's tuning, a breath or a forager's stops), what it does by
 // night, and its ways (SeaMind.ts `Ways`: its food, its hunger, when it is about, how far it goes)
-// and its prey. What the sea's life is and how it moves: SeaLife.ts. Every value is the kind's own;
-// the code that lays the kinds out and runs them reads them alone, so a kind is added, removed or
-// changed here.
+// and its prey. How the sea's life moves: SeaLife.ts. Every value is the kind's own; the code that
+// lays the kinds out and runs them reads them alone, so a kind is added, removed or changed here.
+//
+// The kinds, a warm coast's fringing reef's animals (SeaSpecies.ts; docs/design/life-and-islanders.md,
+// The sea):
+//   - grey mullet in loose shoals over the bare sand of the moat behind the reef
+//   - hardyhead silversides in dense schools of some two hundred just under the surface over the same
+//     sand, their flanks flashing as the school turns
+//   - one or two green turtles at home along the seagrass meadows' edges, low over the sand beside
+//     them and just over the meadows' shoots, swimming on a little and stopping to crop the grass,
+//     rising to breathe every few minutes
+//   - ocellated eagle rays, alone or two together, flapping and gliding low over the floor round
+//     the sand of the moat and the passes they keep to
+//   - blacktip reef sharks, each patrolling alone over the reef's tops and the sand between
+//     them, its dorsal fin out of the water where it is shallowest
+//   - giant trevally, two to four together, patrolling the moat's sand fast and wide
+//   - one whale shark on a wide loop in the open sea, well off the reef's fall, near the surface
+//   - moon jellies drifting in loose swarms in the upper water of the moat, their bells pulsing,
+//     and by night giving a pale light of their own (SeaLife.ts `seaLifeLights`)
+//   - round the reefs (the stones that hold life and the reef bodies' tops): pale shoals of
+//     blue-green chromis hovering close over them, knobsnout parrotfish grazing in small groups
+//   - schools of double-lined fusiliers picking plankton in mid-water in the passes through the
+//     reef
+// Their sizes are the island view's (it looks down from tens of metres, and a fish of its common
+// size is lost in it): the broad ones (the ray, the turtle, the whale shark) as large as their
+// species grow, the slender large ones (the shark, the trevally) about a third longer than that, the
+// schooling fish and the jellies one and a half times to twice their species' largest, in schools
+// and swarms of fewer over the same water.
 
 const TAU = Math.PI * 2;
 // where a moon jelly's light ends (m from its bell): by then its light has fallen, by the distance
@@ -68,9 +93,10 @@ export interface Kind {
 	// seconds, when the period is the breath's), then stops with its head down `pitch` (rad) to
 	// the floor
 	probe?: { move: number; pitch: number; every?: number };
-	// by night (the twilight's changeover, DUSK): into the reef and out of sight (`shelter`; a kind
-	// whose home is no reef goes down to the floor at its place on the route instead), settled on the floor at its place on the route (`rest`), or the school spread out
-	// (`disperse`); none: the same by night as by day
+	// by night (the twilight's changeover, DUSK): into the reef and out of sight (`shelter`: its home's
+	// reef, or for a kind whose home is no reef the foot of the reef nearest it, SeaLayout.ts
+	// `refugeOf`), low over the floor about its route's start in a slow, loose swim (`rest`), or the
+	// school spread out (`disperse`); none: the same by night as by day
 	night?: 'shelter' | 'rest' | 'disperse';
 	// the route: the homes' cell (m) and spacing, and the habitats of the homes and the route
 	// (a reef kind's homes are the stones that hold life and the points on the reef bodies' tops,
@@ -101,6 +127,9 @@ export interface Kind {
 	// a schooling kind: each member steers itself in a stepped simulation, toward the group's target
 	// on its route (Schools.ts)
 	school?: SchoolTuning;
+	// whether its fish can hold still (a reef fish hanging over its coral); a schooling kind's fish
+	// that cannot keep a least speed (Schools.ts SWIM_LEAST), so its rest is a slow swim
+	hovers?: boolean;
 	// a predator the schools flee: how near it passes before they do (m from its centre)
 	threat?: number;
 	// its layer of the sea's life: the reef's ground (the fish that live on the reefs, their numbers
@@ -111,7 +140,8 @@ export interface Kind {
 	prey?: readonly string[];
 	// a stepped kind's ways (SeaMind.ts: its food, its hunger, when it is about, how far it goes)
 	ways?: Ways;
-	// a kind moved by the clock alone: how far it lies higher by night (m; under 0, deeper)
+	// how far it lies higher by night (m; under 0, deeper): a kind moved by the clock alone, or a
+	// school's target
 	nightDepth?: number;
 }
 
@@ -243,10 +273,14 @@ export function kinds(): Kind[] {
 		},
 		{
 			// hardyhead silversides: dense schools of some two hundred just under the surface over the bare
-			// sand of the shallows, their flanks flashing as the school turns; spread out by night
-			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
+			// sand of the shallows, their flanks flashing as the school turns. By day the schools lie
+			// along the shore, slow and close; at the evening twilight they break up and feed on the
+			// plankton through the night, spread out just under the surface (Hobson 1972 and 1973, on
+			// the silversides of Kaneohe Bay and Majuro: by day in inactive schools inshore, by night
+			// dispersed and feeding near the surface)
+			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', nightDepth: 0.45, anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
 			count: { by: 'water', each: 2500 }, members: [ 160, 280 ],
-			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', range: 10 },
+			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'night', range: 10 },
 			scale: [ 0.22, 0.3 ], speed: [ 0.25, 0.4 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
 			clear: 0.3, ceiling: - 0.18, pitch: 0.3, bank: 0.6, flash: 0.5,
 			formation: ( rng, _k, n ) => {
@@ -401,7 +435,7 @@ export function kinds(): Kind[] {
 		// the reef's fish, round the reef stones (SeaHabitat.ts `reefs`): their numbers follow the
 		// stones'; a stone's footprint reaches about 1.2 times its size from its centre
 		{
-			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
+			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
 			count: { by: 'reefs', each: 1 }, members: [ 40, 80 ],
 			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0 },
 			scale: [ 0.16, 0.2 ], speed: [ 0.1, 0.16 ], freq: [ 3.5, 5 ], amp: 0.08, fold: 0.4,
@@ -440,7 +474,7 @@ export function kinds(): Kind[] {
 		},
 		{
 			// schools of some sixty picking plankton in mid-water where the current runs: in
-			// the passes through the reef; down to the pass's floor and out of sight by night
+			// the passes through the reef; into the reef at the pass's side and out of sight by night
 			name: 'fusiliers', motion: 'fish', layer: 'flow', casts: true, night: 'shelter', anatomy: SP.FUSILIER, paint: fishSkin( SP.FUSILIER_SKIN ), geometry: () => fishGeometry( SP.FUSILIER, 2 ),
 			count: { by: 'water', each: 450 }, members: [ 36, 96 ],
 			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', inPlace: true, range: 0 },

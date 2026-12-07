@@ -28,7 +28,10 @@ import { hash3i } from '../../render/data.ts';
 // school alive. The steering is a weighted sum (`SchoolTuning`, per kind: the kinds differ by their
 // values alone); the fish turns toward it at most its turn rate and eases its speed toward a
 // cruise that hurries a fish left behind its target and slows one ahead, times the target's pace
-// (slower by night).
+// (slower at rest). A fish that cannot hover (all but a hovering kind's, `School` `hovers`) never
+// swims slower than SWIM_LEAST of its cruise, and its turn rate falls with its speed under its
+// cruise, so it turns no tighter slow than at its cruise: a fish nearly still whose heading followed
+// its steering swung about on the spot, its body bent to the most at every swing.
 //
 // The step. Every fish reads the state the step starts from and writes the next one apart, so the
 // result does not depend on the order the fish are taken in; the neighbours come from a grid of the
@@ -67,6 +70,9 @@ const SHORE = 1;
 // how far toward its refuge's centre a hiding fish goes, as a share of the way (the rest straight
 // down)
 const HOME = 1 / 3;
+// the least speed of a fish that cannot hover, as a share of its cruise (ours: a slow swim, some
+// a third of a body length a second for the larger kinds)
+export const SWIM_LEAST = 0.4;
 
 /** How a kind schools: its values alone distinguish it (SeaLifeMotion.ts). */
 export interface SchoolTuning {
@@ -155,6 +161,8 @@ export class School {
 	private readonly fish: readonly SchoolFish[];
 	private readonly tuning: SchoolTuning;
 	private readonly seed: number;
+	// the least share of its cruise a fish swims at (0 for a kind that hovers: SWIM_LEAST otherwise)
+	private readonly least: number;
 	// the state at the last step (`cur`) and the one before it (`prev`), STRIDE numbers a fish: x, y,
 	// z, vx, vy, vz, the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen
 	// from above) and the fright (0 .. 1)
@@ -173,12 +181,14 @@ export class School {
 	/** The step the state is at. */
 	stepNumber = 0;
 
-	constructor( fish: readonly SchoolFish[], tuning: SchoolTuning, seed: number ) {
+	/** `hovers`: its fish can hold still (a reef fish hanging over its coral), so no least speed. */
+	constructor( fish: readonly SchoolFish[], tuning: SchoolTuning, seed: number, hovers = false ) {
 
 		this.n = fish.length;
 		this.fish = fish;
 		this.tuning = tuning;
 		this.seed = seed;
+		this.least = hovers ? 0 : SWIM_LEAST;
 		this.cur = new Float64Array( this.n * STRIDE );
 		this.prev = new Float64Array( this.n * STRIDE );
 		this.next = new Float64Array( this.n * STRIDE );
@@ -385,7 +395,9 @@ export class School {
 			if ( el > 1e-6 ) {
 
 				ex /= el; ey /= el; ez /= el;
-				const most = T.turn * ( 1 + 2 * fear ) * dt, cosA = dx * ex + dy * ey + dz * ez;
+				// (one that cannot hover: the turn rate times its speed's share of its cruise, under it)
+				const slow = this.least > 0 ? Math.min( 1, Math.max( s, this.least * F.cruise ) / Math.max( F.cruise, 1e-3 ) ) : 1;
+				const most = T.turn * ( 1 + 2 * fear ) * slow * dt, cosA = dx * ex + dy * ey + dz * ez;
 				if ( cosA >= Math.cos( most ) ) {
 
 					nx = ex; ny = ey; nz = ez;
@@ -423,7 +435,7 @@ export class School {
 			const behind = ( tx * nx + tz * nz ) / Math.max( R, 1e-3 );
 			const want = F.cruise * pace * Math.max( 0.3, 1 + 0.4 * Math.max( - 0.7, Math.min( 1, behind ) ) ) * ( 1 + T.burst * fear * rush );
 			const ds = want - s, up = T.accel * ( 1 + 4 * fear ) * dt;
-			s += Math.max( - T.accel * dt, Math.min( up, ds ) );
+			s = Math.max( this.least * F.cruise, s + Math.max( - T.accel * dt, Math.min( up, ds ) ) );
 			vx = nx * s; vy = ny * s; vz = nz * s;
 			// the turn's curvature (seen from above, as SwimPath's), eased
 			const hl0 = Math.sqrt( dx * dx + dz * dz ) || 1e-6, hl1 = Math.sqrt( nx * nx + nz * nz ) || 1e-6;
