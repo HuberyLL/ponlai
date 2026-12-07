@@ -87,7 +87,7 @@ function bedWarp( x: number, z: number ): [ number, number ] {
 // few tens of metres across, with sand holes some ten metres across inside them (the blowouts and
 // channels a real meadow is broken by), about a fifth of the floor in all. The field changes over
 // several metres, so the open sea's 4 m lattice carries it without showing its triangles; the
-// material cuts the meadows' sharp, frayed edges out of it (SeabedLook.ts).
+// material cuts the meadows' sharp, frayed edges out of it (GroundLook.ts).
 function seagrass( x: number, z: number ): number {
 
 	const [ wx, wz ] = bedWarp( x, z );
@@ -205,7 +205,7 @@ export function floorAt( fp: Footprint ): HeightFn {
 }
 
 /** The depths (m) over which the floor's sand turns from clean to the deeper floor's own mix (the
- * island's material silts its own sand under the water over them too, SeabedLook.ts `paleAt`). */
+ * island's material silts its own sand under the water over them too, GroundLook.ts `paleAt`). */
 export const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 
 // Seabed beds, baked per vertex so they never repeat (a texture lookup tiled every 32 m and
@@ -217,7 +217,7 @@ export const CLEAN_DEPTH = [ 1.8, 3 ] as const;
 // rock where its face goes down into the sand (0.5 where there is none); `reef` where the point
 // lies across the reef's outline (Reef.ts `inside`): 0 off the reef, from REEF_LIMIT m outside the
 // outline, 0.5 on it, 1 from REEF_LIMIT m inside; and `growth`, a noise (0 .. 1) the reef's rock
-// takes its patches of thick growth from (SeabedLook.ts), over GROWTH's sizes (m), 0 off the reef.
+// takes its patches of thick growth from (GroundLook.ts), over GROWTH's sizes (m), 0 off the reef.
 // All are smooth over a few metres; the material adds the fine edge detail. Where the floor gives
 // way to the far grid they blend onto the far floor's, as the floor does (`nearShare`); the far
 // floor has no hard ground.

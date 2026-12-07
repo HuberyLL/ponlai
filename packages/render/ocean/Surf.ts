@@ -19,7 +19,7 @@ type V3 = THREE.Node<'vec3'>;
 // foam. After tidewater's beach waves (its ShoreWaves.js: the phase, the waves' heights, the
 // swash), rewritten in TSL, without its breaking wave: here the waves come in low and lap.
 // ShoreWaves.ts draws the water's part (the coast's swell) into the shore's surface field, and the
-// island's sand draws the swash (BeachSand.ts).
+// island's sand draws the swash (GroundLook.ts).
 //
 // The swell reaches a point at the travel time T of the surf field (ShoreWaveField.ts
 // `surfFieldPixels`), so its phase is s = ( t - T ) / period plus a slow wobble along the coast

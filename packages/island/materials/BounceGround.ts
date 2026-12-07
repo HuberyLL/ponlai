@@ -19,7 +19,7 @@ export function islandBounceGround( beds: THREE.TextureNode, soil: THREE.Texture
 
 	// linear albedos: the plateau's lawn, which times the lawn's gain is the blades' mean, as the
 	// probes' bake sees it (AmbientProbes.ts LAWN_TOP), the rim's stone, and the floor's (its means
-	// at the gain it is seen at, the sand its own mean; the seagrass SeabedLook.ts's mean)
+	// at the gain it is seen at, the sand its own mean; the seagrass GroundLook.ts's mean)
 	const LAWN = vec3( ...LAWN_COLOUR ), RIM = vec3( 0.08, 0.075, 0.065 );
 	const SAND = vec3( ...FLOOR_ALBEDO.sand ), SEAGRASS = vec3( 0.2475, 0.304, 0.124 ).mul( FLOOR_ALBEDO.gain );
 	return {

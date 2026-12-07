@@ -10,7 +10,7 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 // A reef body changes the sand round it in two ways that read from above:
 //   - its own sand: the coral and shell fragments the reef sheds (broken colonies, the grazers'
 //     and borers' leavings) gather at its foot as a band of pale carbonate sand and rubble, the
-//     clean sand where the open floor round it is silted (SeabedLook.ts)
+//     clean sand where the open floor round it is silted (GroundLook.ts)
 //   - the grazing halo: the fish and urchins that shelter in a reef graze the seagrass and algae
 //     round it bare, out to where the risk of leaving shelter outweighs the food, so a reef in a
 //     meadow stands in a ring of bare sand (DiFiore et al. 2019, Mar. Ecol. Prog. Ser. 627:71, who

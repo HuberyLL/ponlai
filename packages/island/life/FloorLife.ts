@@ -707,7 +707,7 @@ export class FloorLife {
 				if ( full <= 0 ) continue;
 				const y = H.bed( x, z ), depth = - y;
 				// (no deeper than MEADOW.depth: past it the eye sees the meadow's tint on the floor and
-				// not its blades, SeabedLook.ts)
+				// not its blades, GroundLook.ts)
 				if ( depth > MEADOW.depth || H.coast( x, z ) < 1 || ! H.offStones( x, z, MEADOW.offStones ) ) continue;
 				// the leaves lengthen with the depth (less light, calmer water); a thin edge's shoots
 				// are short; and a quarter of the water stays over the tallest leaf

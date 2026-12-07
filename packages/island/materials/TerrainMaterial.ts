@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, struct, texture, attribute, uniform, float, vec2, vec3, vec4, mat2, positionWorld, normalWorldGeometry, normalGeometry, cameraViewMatrix,
 	cameraPosition, specularColor, specularColorBlended, specularF90,
-	normalize, abs, pow, sqrt, max, min, dot, sign, mix, smoothstep, clamp, fract, floor, sin, cos, exp, log2, select, dFdx, dFdy, length, varying,
+	normalize, abs, pow, sqrt, max, min, dot, sign, mix, smoothstep, clamp, fract, floor, sin, exp, log2, select, dFdx, dFdy, length, varying,
 } from 'three/tsl';
 import { type Shared, GTAO, floorOcclusion, receiveScreenAO, screenAOAt, screenAOEnabled, type WaveMaps, underwaterLight, UnderwaterLightingModel, type UnderwaterLight, type UnderwaterModelOptions, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight, puddleField, puddleRipples, DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness, hexReadScan, heightBlend, type HexScan, debugFlags, FSR3, fsr3MipBiasScale, MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, screenShadowAt, writeMeter, liftKeyWorld } from '../../render/index.ts';
 import { settings } from '../IslandSettings.ts';
@@ -12,11 +12,8 @@ import { SOIL_EXTENT, SOIL_PALETTE, soilBank, soilGroveLevel, soilUniforms } fro
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/MeadowLayer.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
-import { BROWN_ALGAE, floorSandAt, paleAt, seabedAlbedo } from './SeabedLook.ts';
-import { beachSand, type Swash } from './BeachSand.ts';
-import { BANK_LIP } from '../world/WorldShapes.ts';
+import { BROWN_ALGAE, coastGround, floorGround, type ReefMapNodes, type Swash } from './GroundLook.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
-import { MEADOW_COVER } from '../world/Seabed.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
 
@@ -64,9 +61,13 @@ const GROUND_SHADE = MEADOW_SHADOWS && debugFlags.groundShadow !== false;
 // Under fsr3 the triplanar sampling gradients are scaled by FSR's mip bias (post/fsr3/MipBias.ts),
 // built into the shader under that mode only.
 //
-// kind 'cliff'  : island block and submerged rocks (triplanar), with the coast's sand and earth
-// kind 'seabed' : sand, ripples, the island's rock at its foot, the reef's rock and the reefs' sand
-//                 (planar)
+// kind 'cliff'  : the island's chunks (its rock and the land's part of the ground) and the submerged
+//                 stones (triplanar)
+// kind 'seabed' : the sea floor's part of the ground (planar)
+// The ground's own look, on both kinds, is GroundLook.ts's: the island's kind lays its rock's look
+// (the stone and its layers) and its turf over it, and decides which of its faces are the coast's
+// ground (COAST_GROUND); the sea floor's kind is that look alone. The two kinds stay two
+// materials, as the island's fragment stage has no texture left for the floor's (GroundLook.ts).
 
 type V3 = THREE.Node<'vec3'>;
 type V2 = THREE.Node<'vec2'>;
@@ -120,44 +121,26 @@ const OCHRE_SOIL = ( () => {
 const GROUND_FLAT = [ 0.45, 0.6 ];
 // The coast's own ground: where the ground is sand or a bank's (Soil.ts `setSoilShore`, the shares
 // WorldShapes.ts `coastGround` gives from the terrain's layers), the ground the turf leaves open is
-// the sand (BeachSand.ts) or the bank's earth, wet at its foot, not the cliff's
-// stone, which drew a grey ring round the beaches and a stone band along the banks wherever the
-// profile's slope kept the turf off. The sand lies on faces whose normal's height is over `sandUp`
+// the sand or the bank's earth, wet at its foot (GroundLook.ts `coastGround`, the ground's look), not
+// the cliff's stone, which drew a grey ring round the beaches and a stone band along the banks
+// wherever the profile's slope kept the turf off. Which faces are the coast's ground is decided
+// here. The sand lies on faces whose normal's height is over `sandUp`
 // (steeper than its angle of repose the stone shows through) and below `sandTop` (m: a cliff top
 // beside a beach stays the cliff's), and on every face of the sand's from `under[ 1 ]` to
 // `under[ 0 ]` m under its column's ground and below (the rock's foot where it runs under the
-// ground's height and shows between the drawn ground's facets, which lie under that height). Under
-// the water the sand is the floor's at that depth (SeabedLook.ts `floorSandAt`), silted as the
-// floor's tiles beside it are, so the rock's foot meets the floor in one sand. The
+// ground's height and shows between the drawn ground's facets, which lie under that height). The
 // map says what lies on the ground as seen from above; a face standing `stand` m over its column's
 // ground (the island's detail2 w, WorldShapes.ts `makeIslandSDF`) is a wall's and takes none of it:
 // off a sea cliff the sand lies against the wall's foot, and the map's sand drew the wall white
-// under the water from where the cut began. Under the water
-// the bank's ground is the floor's own rock from `rock` (m under the water), so the island's
-// shallows cross the sea floor's tiles at their seam (Heights.ts `shelfCeiling`) in the
-// floor's own ground, sand against sand and rock against rock. On
+// under the water from where the cut began. On
 // the coast's ground the turf covers what its kind lets it whatever the slope (the turf's slope gate
 // is the cliff top's bevel). The bank's ground lies on faces over `bankUp` (Soil.ts `soilBank`, from
 // WorldShapes.ts `coastGround`). Its turf runs down the bank to `turfFrom` (m above the sea, WorldShapes.ts
-// WALK_LEVEL, where the blades stop). The earth is a damp topsoil (BANK_EARTH), its top a mat of
-// roots (`roots`: m under the lip) with threads hanging from it. At the foot, from `foot` (m above the
-// water) on down to the water, wet earth; its upper edge moved by
-// the variations over a few metres and over tens of metres, so it never runs along the bank as a
-// level band.
+// WALK_LEVEL, where the blades stop).
 const COAST_GROUND = {
 	sandUp: [ 0.6, 0.8 ], sandTop: [ 2.5, 2.9 ], under: [ - 0.3, - 0.1 ], stand: [ 0.15, 0.4 ],
-	bankUp: [ 0.2, 0.45 ], turfFrom: [ 0.22, 0.32 ], roots: [ 0.3, 0.05 ], threads: 0.35,
-	foot: [ 0.25, 0.5 ], rock: [ 0.15, 0.6 ],
+	bankUp: [ 0.2, 0.45 ], turfFrom: [ 0.22, 0.32 ],
 } as const;
-// A grass bank's open earth: a moist topsoil, about 0.1 in luminance (linear). Measured albedos of
-// soils run from about 0.05 dark and wet to 0.4 light and dry (Oke 1987, Boundary Layer Climates,
-// Table 1.1); a moist loam under turf lies near the dark end. Its root mat is darker still
-// (SOIL_PALETTE.root against .cut).
-const BANK_EARTH = [ 0.135, 0.092, 0.058 ] as const;
-// The bank's foot's ground at the water against the floor's, which it turns into over FOOT_DEEP
-// (m) under the water: by the depth the floor's rock begins at (COAST_GROUND.rock), so the
-// shallows' rock and the floor's tiles' are one tone.
-const FOOT_AIR = 0.55, FOOT_DEEP = 0.6;
 
 // canopy: direct light left under the meadow's blades, or on the sea floor under its seagrass (1
 //   where nothing grows)
@@ -244,7 +227,7 @@ interface Ctx {
 	/** The island's ground's runs under the meadow's layer, per vertex: x as everything but the turf
 	 * takes it, y as the turf does (MeadowLayer.ts `meadowGroundRuns`). */
 	meadowRun?: THREE.Node<'vec2'> | null;
-	/** The beaches' swash (BeachSand.ts `Swash`); none, the sand stays dry at the water. */
+	/** The beaches' swash (GroundLook.ts `Swash`); none, the sand stays dry at the water. */
 	swash?: Swash;
 	/** What the swash reads of the shore, per vertex (`Swash.coast`). */
 	swashCoast?: { coast: THREE.Node<'vec4'>; shore: THREE.Node<'vec3'> } | null;
@@ -254,9 +237,6 @@ interface Ctx {
 // builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
-/** The floor round the reefs (life/ReefMap.ts): its base node, two shares a texel (r the reef's own
- * sand, g the grazing halo), and its ( x0, z0, 1 / width, 1 / depth ). */
-export interface ReefMapNodes { node: THREE.TextureNode; xform: THREE.Node<'vec4'> }
 interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; swash?: Swash; reefMap?: ReefMapNodes }
 
 function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun, swash: swashOf, swashCoast }: Ctx ) {
@@ -575,77 +555,15 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 ).toVar();
 		if ( vegetation ) {
 
-			// The coast's own ground (COAST_GROUND) over the stone: everything below that reads the
-			// stone (the turf's edge, the layers, the rain) reads it there.
-			const sandC = vec3( 0 ).toVar(), bankC = vec3( 0 ).toVar(), sandN = n0.toVar(), bankN = n0.toVar();
-			const sandRough = float( 0.9 ).toVar(), bankRough = float( 0.96 ).toVar();
-			If( stone.lessThan( 1 ), () => {
-
-				// the floor's detail at the floor's own coordinates (`seabedSurface`), so the sand
-				// matches the floor's where they meet
-				const q = p.xz.mul( 0.27 ), qx = dpx.xz.mul( 0.27 ), qy = dpy.xz.mul( 0.27 );
-				const Hs = texture( tex.heights, q ).grad( qx, qy ).toVar();
-				const Bs = texture( tex.normalsB, q ).grad( qx, qy );
-				const broad = texture( tex.normalsB, p.xz.mul( 0.013 ).add( 0.2 ) ).grad( dpx.xz.mul( 0.013 ), dpy.xz.mul( 0.013 ) ).a.toVar();
-				const detail = vec3( Hs.x, Hs.y, 0.5 );
-				// The swash, where it can reach (its run-up stays under 2 m on any sand); the run of the
-				// sand's slope from the geometry's normal; its foam on the surf's lace.
-				const swash = vec4( 0 ).toVar(), foamShade = float( 1 ).toVar(), swashMark = float( 0 ).toVar();
-				if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
-
-					const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
-					const s = swashOf.at( swashCoast.coast, swashCoast.shore, p, slope, footprint, tex.lace, shared.sunDir );
-					swash.assign( s.swash );
-					foamShade.assign( s.shade );
-					swashMark.assign( s.mark );
-
-				} );
-				// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
-				const wq = p.xz.mul( 0.45 ).add( vec2( shared.time.mul( 0.07 ), shared.time.mul( - 0.05 ) ) );
-				const Ws = texture( tex.normalsB, wq ).grad( dpx.xz.mul( 0.45 ), dpy.xz.mul( 0.45 ) );
-				// (the sea's still level: the swash is the only wet edge at the water, BeachSand.ts; under
-				// the water the floor's sand at the point's depth, silted below the shallows as the floor's
-				// tiles beside it are: the clean sand drew a pale band along the rock's foot)
-				const sand = beachSand( {
-					p, dpx, dpy, level: shared.waterLevel, floor: floorSandAt( broad, detail, p.y.negate() ), broad, mottle: big2, fine: Hs.y,
-					grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade, swashMark,
-					sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
-				} );
-				// (the tilt in the surface's frame, as the floor's)
-				const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) ), b = t.cross( n0 );
-				sandC.assign( sand.albedo );
-				sandN.assign( normalize( t.mul( sand.tilt.x ).add( n0 ).add( b.mul( sand.tilt.y ) ) ) );
-				sandRough.assign( sand.rough );
-				If( bankGround.greaterThan( 0 ), () => {
-
-					const G = COAST_GROUND;
-					// the step's earth, a mat of roots under the turf at its top
-					const under = float( BANK_LIP ).sub( p.y ).toVar();
-					const mat = smoothstep( - G.roots[ 0 ], - G.roots[ 1 ], under.negate() );
-					const earth = mix( vec3( ...BANK_EARTH ), vec3( ...SOIL_PALETTE.root ), mat.mul( 0.7 ) )
-						.mul( H.r.mul( 0.35 ).add( 0.83 ) ).mul( mix( float( 0.88 ), float( 1.14 ), soil0!.a ) ).toVar();
-					// root threads hanging from the mat down the face, drawn out down it
-					const run = vec2( along.mul( 3.1 ), p.y.mul( 0.4 ) );
-					const strands = texture( tex.heights, run ).grad( vec2( length( dpx.xz ).mul( 3.1 ), dpx.y.mul( 0.4 ) ), vec2( length( dpy.xz ).mul( 3.1 ), dpy.y.mul( 0.4 ) ) ).g;
-					const threads = smoothstep( 0.6, 0.72, strands ).mul( float( 1 ).sub( smoothstep( 0, G.threads, under ) ) ).mul( float( 1 ).sub( smoothstep( 0.8, 0.95, n0.y ) ) );
-					earth.assign( mix( earth, vec3( ...SOIL_PALETTE.root ).mul( 0.6 ), threads.mul( 0.8 ) ) );
-					// the foot: the earth wet near the water; under the water the floor's own ground, as the
-					// floor's tiles draw it where the rock is on top, so the two meet in one ground
-					const above = p.y.sub( wl ).toVar();
-					const floor = seabedAlbedo( vec2( 0, paleAt( p.y.negate() ) ), vec4( smoothstep( G.rock[ 0 ], G.rock[ 1 ], above.negate() ), 1, 0, 0 ), vec2( 0 ), broad, detail, big2.sub( 0.5 ) ).albedo;
-					const wetFoot = wetAlbedo( earth, float( 1 ).sub( smoothstep( 0, 0.45, above ) ) );
-					const footC = mix( wetFoot, floor.mul( mix( float( FOOT_AIR ), float( 1 ), smoothstep( 0, FOOT_DEEP, above.negate() ) ) ), float( 1 ).sub( smoothstep( - 0.3, 0, above ) ) );
-					const foot = float( 1 ).sub( smoothstep( G.foot[ 0 ], G.foot[ 1 ], above.add( big2.sub( 0.5 ).mul( 0.3 ) ).add( broad.sub( 0.5 ).mul( 0.5 ) ) ) );
-					bankC.assign( mix( earth, footC, foot ) );
-					bankN.assign( normalize( mix( n0, nRock, mix( float( 0.3 ), float( 0.6 ), foot ) ) ) );
-					// (damp earth, never glossy: at 0.5 the foot, which looks up at the sky, mirrored it as a pale
-					// band along the waterline that read as a kerb)
-					bankRough.assign( mix( float( 0.96 ), float( 0.88 ), foot ) );
-
-				} );
-
+			// The coast's own ground (COAST_GROUND) over the stone, its look the ground's
+			// (GroundLook.ts): everything below that reads the stone (the turf's edge, the layers,
+			// the rain) reads it there.
+			const { sandC, sandN, sandRough, bankC, bankN, bankRough } = coastGround( {
+				tex, shared, p, dpx, dpy, n0, footprint, swash: swashOf, swashCoast, stone, bankGround,
+				mottle: big2, relief: H.r, soil: soil0!, along, nRock, wl,
 			} );
-			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );			nRock.assign( normalize( nRock.mul( stone ).add( sandN.mul( sandGround ) ).add( bankN.mul( bankGround ) ) ) );
+			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );
+			nRock.assign( normalize( nRock.mul( stone ).add( sandN.mul( sandGround ) ).add( bankN.mul( bankGround ) ) ) );
 			stoneRough.assign( stoneRough.mul( stone ).add( sandRough.mul( sandGround ) ).add( bankRough.mul( bankGround ) ) );
 
 		}
@@ -963,7 +881,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 		// its broad stains and local grain so the tide does not paint an opaque collar.
 		// Offshore boulders keep their established sediment and algae treatment.
 		const colony = smoothstep( 0.35, 0.65, big2.mul( 0.65 ).add( Hg.mul( 0.35 ) ).add( concave.mul( 0.06 ) ) );
-		// (on the stone only: the coast's own ground has its wet band, BeachSand.ts)
+		// (on the stone only: the coast's own ground has its wet band, GroundLook.ts)
 		const algaeCoverage = algae.mul( vegetation
 			? mix( float( 0.65 ), float( 0.24 ), deep ).mul( mix( float( 0.28 ), float( 1 ), colony ) ).mul( stone )
 			: mix( float( 0.85 ), float( 0.5 ), deep ) );
@@ -1048,130 +966,14 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 
 }
 
-// Wave ripples on the sand. The swell's to-and-fro over the shelf rakes the sand into ripples some
-// 15 - 25 cm apart whose crests run along the coast, as the waves' own crests do once they feel the
-// floor. Crest and trough are the same sand: what shows them is the light on their two slopes. Fine
-// dark detritus settles in the troughs only in patches (`trough`: the darkening against the crests at
-// most, `patch`: the share of the floor, on the largest variation, where it gathers). Real fields are
-// not ruled lines: crests bend, split and end, and their spacing drifts. Here the crests follow the
-// contours of the shoreline's distance, wandering by three octaves of the detail textures'
-// low-frequency variation (`warp`: its scale per metre and its phase shift in cycles, thrice; the
-// finest bends single crests), and their height comes and goes on another (`breakup`: its scale per
-// metre and the floor's share where crests stand full), so crests end and rejoin along their length,
-// and the fields lie in patches some tens of metres across with plain sand between (`fields`: the
-// variation's scale per metre and the range over which a field fades in).
-// The profile has rounded troughs and sharp crests ( ( 1 + cos ) / 2 ) squared, of a height
-// `steepness` times their spacing (slopes up to about 0.5; real wave ripples stand 0.15 - 0.2 of
-// their spacing). They stand on the bare sand only,
-// strongest on the shelf and gone below `depth` (m under the sea), where the swell no longer stirs
-// the floor, and above `shallow`, where the floor nears the waterline and the island's sand (which
-// has none: the swash keeps it flat, and the two would part at the seam, Heights.ts SHELF_CEILING);
-// they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
-// (the crease of the distance field in a cove's middle, where two stretches of coast meet), and
-// below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which
-// ran one way across the whole world, along the coast on one side of the island and across it on the
-// other, and showed as sparse grooves a metre apart in a low sun.
-// The sand under a full seagrass meadow: the shares of the key and of the sky's light that reach
-// it past the leaves. A meadow of tape seagrass carries some three square metres of leaf over each
-// of sand (life/FloorGeometry.ts ENHALUS: sixty shoots a square metre), and its leaves stand and
-// arch, so most of the sun's beam meets a leaf before the sand; the leaves themselves are drawn
-// (life/FloorLife.ts), and they cast no shadow of their own. The shares are ours.
-const MEADOW_SHADE = { key: 0.4, sky: 0.65 } as const;
-// the scale per metre of the noise the film of microalgae on the still sand lies in patches by
-// (SeabedLook.ts FILM): the detail textures' low-frequency variation, a tile some 25 m
-const FILM_PATCH = 0.04;
-const RIPPLE = {
-	spacing: 0.2, steepness: 0.13, trough: 0.07, patch: [ 0.5, 0.62 ], depth: [ 5, 8 ], shallow: [ 0.15, 0.6 ], wall: [ 0.6, 2.2 ],
-	warp: [ 0.11, 6, 0.37, 1.2, 0.83, 0.45 ], breakup: [ 0.53, 0.4 ], fields: [ 0.045, 0.38, 0.6 ],
-} as const;
-
+// The sea floor's part of the ground: its look is the ground's (GroundLook.ts `floorGround`), with
+// none of the island's rain, puddles or turf.
 function seabedSurface( { tex, shore, shared, reefMap }: Ctx, shoreXform: THREE.Node<'vec4'> ) {
 
 	return Fn( () => {
 
-		const p = positionWorld;
-		const n0 = normalize( normalWorldGeometry ).toVar();
-		const S = 0.27; // detail tile ~3.7 m
-		const q = p.xz.mul( S );
-		const H = texture( tex.heights, q ).toVar();
-		const A = texture( tex.normalsA, q.mul( 0.7 ).add( 0.13 ) );
-		const B = texture( tex.normalsB, q );
-		const big = texture( tex.normalsB, p.xz.mul( 0.013 ).add( 0.2 ) ).a;
-		const shoreAt = ( at: V2 ) => texture( shore, at.sub( shoreXform.xy ).mul( shoreXform.zw ) ).r;
-		const sd = shoreAt( p.xz ).toVar();
-		// seagrass cover and pale-sand share, baked per vertex without repetition (seabedBeds)
-		const bed = attribute<'vec2'>( 'bed', 'vec2' );
-		// the floor round the reefs: the reef's own sand and the grazing halo (life/ReefMap.ts)
-		const reef = reefMap ? texture( reefMap.node, p.xz.sub( reefMap.xform.xy ).mul( reefMap.xform.zw ) ).rg : vec2( 0 );
-
-		// (the detail texture's tiled ripples left out at their mean, 0.5: the ripples are RIPPLE's)
-		const pdx = dFdx( p.xz ).toVar(), pdy = dFdy( p.xz ).toVar();
-		const [ w1, s1, w2, s2, w3, s3 ] = RIPPLE.warp;
-		const lowNoise = texture( tex.normalsB, p.xz.mul( w1 ).add( 0.41 ) ).a.sub( 0.5 ).toVar();
-		// the hard ground's share and its kind, and the reef there, baked per vertex (seabedBeds)
-		const ground = attribute<'vec4'>( 'ground', 'vec4' );
-		// where the swell stirs the sand, by the depth alone, and the ripples' fields (RIPPLE); the sand
-		// they leave still carries a film of microalgae in patches (SeabedLook.ts FILM)
-		const depth = shared.waterLevel.sub( p.y );
-		const stirred = float( 1 ).sub( smoothstep( RIPPLE.depth[ 0 ], RIPPLE.depth[ 1 ], depth ) ).mul( smoothstep( RIPPLE.shallow[ 0 ], RIPPLE.shallow[ 1 ], depth ) ).toVar();
-		const [ fs, f0, f1 ] = RIPPLE.fields;
-		const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a ).toVar();
-		const patches = texture( tex.normalsB, mat2( 0.6, 0.8, - 0.8, 0.6 ).mul( p.xz ).mul( FILM_PATCH ).add( 0.37 ) ).a;
-		// (the detail's lumps a third of their size: the rubble's pieces, SeabedLook.ts RUBBLE)
-		const lumps = texture( tex.heights, q.mul( 3.1 ).add( 0.31 ) ).x;
-		const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise, { patches, lumps, raked: field.mul( stirred ), depth } );
-		const albedo = look.albedo.toVar(), coarse = look.coarse.toVar();
-
-		// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease
-		// the differences cancel), the crests' phase and its gradient in world xz from the screen's
-		// derivatives, which carry the wander too
-		const e = 0.6;
-		const across = vec2( shoreAt( p.xz.add( vec2( e, 0 ) ) ).sub( shoreAt( p.xz.sub( vec2( e, 0 ) ) ) ),
-			shoreAt( p.xz.add( vec2( 0, e ) ) ).sub( shoreAt( p.xz.sub( vec2( 0, e ) ) ) ) ).div( 2 * e );
-		const wander = lowNoise.mul( s1 )
-			.add( texture( tex.normalsB, p.zx.mul( w2 ).add( 0.17 ) ).a.sub( 0.5 ).mul( s2 ) )
-			.add( texture( tex.normalsB, mat2( 0.8, 0.6, - 0.6, 0.8 ).mul( p.xz ).mul( w3 ).add( 0.29 ) ).a.sub( 0.5 ).mul( s3 ) );
-		// (the crests' height along their length: full on `breakup[ 1 ]` of the floor, fading out
-		// between, at most a third gone where the crests are lowest so the field never breaks into islands)
-		const stand = smoothstep( 0.5 - RIPPLE.breakup[ 1 ] * 0.25, 0.5 + RIPPLE.breakup[ 1 ] * 0.25,
-			texture( tex.normalsB, mat2( 0.6, - 0.8, 0.8, 0.6 ).mul( p.xz ).mul( RIPPLE.breakup[ 0 ] ).add( 0.61 ) ).a ).mul( 0.67 ).add( 0.33 );
-		const phase = sd.div( RIPPLE.spacing ).add( wander ).toVar();
-		const fdx = dFdx( phase ).toVar(), fdy = dFdy( phase ).toVar();
-		const det = pdx.x.mul( pdy.y ).sub( pdx.y.mul( pdy.x ) );
-		const safeDet = select( abs( det ).lessThan( 1e-12 ), float( 1e-12 ), det );
-		const grad = vec2( fdx.mul( pdy.y ).sub( fdy.mul( pdx.y ) ), fdy.mul( pdx.x ).sub( fdx.mul( pdy.x ) ) ).div( safeDet );
-		const u = fract( phase ).mul( 2 * Math.PI ).toVar();
-		const crest = cos( u ).mul( 0.5 ).add( 0.5 ).toVar();
-		const height = crest.mul( crest );
-		const dHeight = sin( u ).mul( crest ).mul( - 2 * Math.PI ); // d height / d phase
-		const site = stirred.mul( smoothstep( RIPPLE.wall[ 0 ], RIPPLE.wall[ 1 ], sd ) )
-			.mul( smoothstep( 0.55, 0.85, length( across ) ) ).mul( float( 1 ).sub( coarse ) ).toVar();
-		const resolved = float( 1 ).sub( smoothstep( 0.1, 0.25, max( abs( fdx ), abs( fdy ) ) ) ).toVar();
-		const shown = site.mul( resolved ).mul( stand ).mul( field ).toVar();
-		const rippleSlope = grad.mul( dHeight.mul( RIPPLE.steepness * RIPPLE.spacing ) ).mul( shown );
-		// (the troughs darker and the crests clean where detritus gathers, about the sand's own colour
-		// on the mean, 5/8 of a full trough, so the shallows keep their tone; under a pixel, that mean)
-		const detritus = smoothstep( RIPPLE.patch[ 0 ], RIPPLE.patch[ 1 ], big );
-		albedo.mulAssign( float( 1 ).sub( float( 1 ).sub( height ).sub( 0.625 ).mul( shown ).mul( detritus ).mul( RIPPLE.trough ) ) );
-
-		// the sand's fine grain from the detail texture, and the ripples
-		const grain = vec2( B.r.mul( 2 ).sub( 1 ), B.g.mul( 2 ).sub( 1 ) ).mul( 0.06 );
-		const nSand = normalize( vec3( grain.x.sub( rippleSlope.x ), 1, grain.y.sub( rippleSlope.y ) ) );
-		// the rock and the reefs' coarse sand: the detail texture's rounded lumps (its moss cushions)
-		const nRock = normalize( vec3( A.b.mul( 2 ).sub( 1 ), 0, A.a.mul( 2 ).sub( 1 ) ).mul( 1.3 ).add( vec3( 0, 1, 0 ) ) );
-		// keep the macro slope of the mesh
-		const t = normalize( n0.cross( vec3( 0, 0, 1 ) ) );
-		const b = t.cross( n0 );
-		const dn = mix( nSand, nRock, coarse );
-		const nW = normalize( t.mul( dn.x ).add( n0.mul( dn.y ) ).add( b.mul( dn.z ) ) );
-
-		const detailAO = mix( float( 1 ), float( 0.85 ), coarse ).mul( mix( float( 0.8 ), float( 1 ), H.b ) );
-		// The sand under a seagrass meadow lies in its leaves' shade (MEADOW_SHADE): the cover the
-		// floor's life lays its clumps out by (the bed's cover, less the reefs' grazing halo).
-		const meadow = smoothstep( MEADOW_COVER[ 0 ], MEADOW_COVER[ 1 ], bed.x.mul( reef.y.oneMinus() ) );
-		// Baked solid contacts and the coarse ground's can overlap: retain the stronger estimate.
-		const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO ).mul( mix( float( 1 ), float( MEADOW_SHADE.sky ), meadow ) );
-		return Surface( albedo, nW, float( 0.92 ), ao, mix( float( 1 ), float( MEADOW_SHADE.key ), meadow ), float( 0 ), float( 0 ), float( 0 ), float( 0 ) );
+		const g = floorGround( { tex, shore, shoreXform, reefMap, shared } );
+		return Surface( g.albedo, g.normal, g.rough, g.ao, g.canopy, float( 0 ), float( 0 ), float( 0 ), float( 0 ) );
 
 	} )();
 
