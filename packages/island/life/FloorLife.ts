@@ -62,8 +62,8 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 // share exceeds (the layout runs once, at load, before them, so a kind has no limit of its own: how
 // much grows is the layout's constants', judged on what a frame costs), in the world's group, so
 // the refracted sun's map shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
-// that `casts` (the tables, whose plates stand over the sand, and the seagrass, whose leaves shade
-// the sand under them) is drawn into that map too, every colony at rest (`casters`); the others
+// that `casts` (the tables, whose plates stand over the sand, and the seagrass and the Sargassum,
+// whose leaves shade the sand and the rock under them) is drawn into that map too, every colony at rest (`casters`); the others
 // cast no shadow. Each kind's colonies are kept sorted by
 // CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
 // (`update`). Every kind has two levels
@@ -112,7 +112,8 @@ export interface FloorKind {
 	warp?: number; tall?: number; tiers?: TierForm;
 	// whether it casts in the refracted sun's map (`casters`): a kind whose shadow on the floor is
 	// seen beside it, a plate standing over the sand; or under it, a meadow's leaves over the sand
-	// between them (a shade by the cover alone, its leaves casting none, ended at the cover's edge
+	// between them, a Sargassum bed's crowns over the reef's rock (without it the bed stood lit
+	// underneath, as if afloat over the rock) (a shade by the cover alone, its leaves casting none, ended at the cover's edge
 	// in a hard line beyond the leaves, a dark blob round a small patch)
 	casts?: boolean;
 }
@@ -328,7 +329,7 @@ export function floorKinds(): FloorKind[] {
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
-			name: 'sargassum', palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
+			name: 'sargassum', casts: true, palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
 			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, sway: SARGASSUM_SWAY, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
