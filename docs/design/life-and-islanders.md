@@ -14,11 +14,11 @@ Contents:
 
 ## The creatures
 
-- The island's life, in the sea, on the island and over both, is the life of Penglai and the other
-  mountains of the immortals as the old texts describe it (the Liezi, the Shiji, the Shanhaijing,
-  Wang Jia's Shiyi ji and their like). Avoid a generic animal added for liveliness: a crab, or a
-  gull for its own sake. The sea is the exception: it holds the ordinary life of a warm coast as
-  well, so that the clear water reads as a living sea ([The sea's life](#the-seas-life)).
+- The island's life, in the sea, on the island and over both, takes its inspiration from Penglai
+  and the other mountains of the immortals as the old texts describe it (the Liezi, the Shiji, the
+  Shanhaijing, Wang Jia's Shiyi ji and their like). The texts suggest creatures; they do not limit
+  the cast. The ordinary life of a warm coast belongs here in its own right, in the sea
+  ([The sea's life](#the-seas-life)) as on the shore and in the air.
 - Each creature is a real species in body, gait and habitat, with one or two departures from life,
   as the texts themselves make them: the Liezi's trees are trees whose flowers and fruit are pearl
   and jade. No creature comes from the texts alone, without a living model. Fantasy
@@ -27,10 +27,10 @@ Contents:
   the seagrass it grazes, a clam in the sunlit shallows its algae need. Its numbers follow the
   extent of that habitat (the coast's length, the shallows' or the meadow's area), and nothing is
   placed by hand.
-- The island's own birds and beasts are white: real species in white plumage or coat ("its birds and
-  beasts are all pure white", the Liezi; "its creatures, birds and beasts, are all white", the
-  Shiji). Visitors from elsewhere (the jingwei from the western mountains) and the creatures of
-  the sea keep their own colours.
+- The texts give the island's birds and beasts white plumage and coat ("its birds and beasts are
+  all pure white", the Liezi; "its creatures, birds and beasts, are all white", the Shiji). This
+  inspires the creatures taken from the texts; it is not a rule. A real species keeps its own
+  colours.
 - Creatures belong to nature, so they are shaded as realistically as the plants, never stylised.
   From the island view they read by silhouette and motion: a flock wheeling overhead, a tall bird
   standing at the water's edge, a large shadow gliding through the clear shallows, a school breaking
@@ -64,8 +64,9 @@ The cast the texts give so far:
   - The honge ("coloured like a swan, shaped like an adjutant stork, with no gut, its feathers
     growing from the bone") is a gaunt white stork that never feeds, standing still at the water's
     edge below the cliffs.
-  - The ou of the Liezi, white gulls and terns, settle beside islanders without guile, and only
-    dance overhead when one schemes.
+  - The ou of the Liezi, gulls that settle beside the guileless and only dance overhead when one
+    schemes, inspire the coast's gulls and terns, which keep their own colours and take flight
+    when an islander comes near.
   - Now and then a jingwei, a crow-like bird with a patterned head, a white beak and red feet, flies
     in from the west and drops a pebble into the sea (the Shanhaijing).
 - On the island: the xiushi of Yingzhou ("shaped like a qilin, it eats no living plant, drinks no
