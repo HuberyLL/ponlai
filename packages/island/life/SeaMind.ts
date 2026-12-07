@@ -123,7 +123,8 @@ export class Mind {
 	readonly spent: Record<Activity, number> = { cruise: 0, feed: 0, hunt: 0, flee: 0, hide: 0, rest: 0, breathe: 0 };
 	strikes = 0;
 	catches = 0;
-	/** The longest stretches it went starving (hunger 1) and without rest (a kind that rests), s. */
+	/** The longest stretches it went starving (hunger 1, the time at rest not counted) and without
+	 * rest (a kind that rests), s. */
 	starving = 0;
 	mostStarving = 0;
 	awake = 0;
@@ -165,7 +166,8 @@ export class Mind {
 		if ( feeding ) this.hunger = Math.max( 0, this.hunger - dt / w.sate );
 		this.fear = Math.max( this.fear * Math.exp( - dt / calm ), threat );
 		this.spent[ this.activity ] += dt;
-		this.starving = this.hunger >= 1 ? this.starving + dt : 0;
+		// (starving while about: a group asleep hungry looks for no food, and waking it feeds)
+		this.starving = this.hunger >= 1 ? this.starving + ( this.activity === 'rest' ? 0 : dt ) : 0;
 		this.mostStarving = Math.max( this.mostStarving, this.starving );
 		this.awake = w.about !== 'always' && this.rest < 0.5 ? this.awake + dt : 0;
 		this.mostAwake = Math.max( this.mostAwake, this.awake );

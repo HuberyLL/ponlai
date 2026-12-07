@@ -51,8 +51,8 @@ export const SAND_SHARE = SHAPE.sand;
 
 // The closed lines of the distance's zero contour over the box, the longest first, each as points
 // ( x, z, x, z, .. ): marching squares on a 1 m grid, each edge's crossing interpolated, a saddle
-// split by its mean.
-function waterlines( dist: Distance, box: CoastBox ): number[][] {
+// split by its mean. The sea's life cuts the coast into stretches along them (life/SeaLayout.ts).
+export function waterlines( dist: Distance, box: CoastBox ): number[][] {
 
 	const x0 = Math.floor( box.x0 ), z0 = Math.floor( box.z0 ), nx = Math.ceil( box.x1 ) - x0 + 1, nz = Math.ceil( box.z1 ) - z0 + 1;
 	const v = new Float32Array( nx * nz );

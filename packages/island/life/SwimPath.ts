@@ -513,6 +513,24 @@ export class SwimPath {
 
 	}
 
+	/** Whether some sample lies within `d` metres of ( x, z ). */
+	near( x: number, z: number, d: number ): boolean {
+
+		for ( let i = 0; i < this.xs.length; i ++ ) if ( ( this.xs[ i ] - x ) ** 2 + ( this.zs[ i ] - z ) ** 2 <= d * d ) return true;
+		return false;
+
+	}
+
+	/** Whether some sample of this route lies within `d` metres of one of `other`'s (in plan). */
+	meets( other: SwimPath, d: number ): boolean {
+
+		const a = this.bound, b = other.bound;
+		if ( Math.hypot( a.x - b.x, a.z - b.z ) > a.r + b.r + d ) return false;
+		for ( let i = 0; i < this.xs.length; i ++ ) if ( other.near( this.xs[ i ], this.zs[ i ], d ) ) return true;
+		return false;
+
+	}
+
 	/** Whether every sample lies `need` metres or more inside `room`. */
 	inside( room: Room, need: number ): boolean {
 

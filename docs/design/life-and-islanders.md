@@ -110,9 +110,10 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 - In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
   spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
   horn. It is the one swimmer of the deep water.
-- In the upper water of the moat, loose swarms of eight to twenty moon jellies (Aurelia aurita,
-  the bell 50 to 70 cm across), clear bells with four pale horseshoe gonads, pulsing slowly as they
-  drift. By night they give a pale blue-green light of their own, brighter with each pulse, which
+- In the upper water over the shallows, the lagoon and the reef's tops, loose swarms of eight to
+  twenty moon jellies (Aurelia aurita, the bell 50 to 70 cm across), clear bells with four pale
+  horseshoe gonads, pulsing slowly as they drift, rising toward the surface by night. By night they
+  give a pale blue-green light of their own, brighter with each pulse, which
   lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
   yunpeng are the meadow's (the real animal gives none).
 - Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
@@ -151,24 +152,40 @@ move as they did.
 The sea's life falls in three layers, each counted by its own measure, so a larger island carries
 more of each in proportion:
 
-- The reef's ground (the chromis, the parrotfish) by the reefs: a shoal of chromis on every reef, a
-  group of parrotfish on every third.
+- The reef's ground (the chromis, the parrotfish) by the reefs: a shoal of chromis on every reef,
+  near the shore or far out, and a group of parrotfish on every second.
 - The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
-  swims.
-- The leads (the trevally, the eagle rays, the sharks, the turtles, the whale shark) by the coast's
-  length.
+  swims. The jellies drift anywhere over the shallows, the lagoon and the reef's tops, some a dozen
+  swarms over an island of the default size.
+- The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
+  turtles by the area of seagrass they graze.
+
+Where they go matters as much as how many. The coast is cut into stretches of some 30 m, taken from
+the island's own outline, and each kind of the flow and the leads lays its groups out stretch by
+stretch: every stretch its habitat reaches gets a group of the layer before any gets a second, and
+the rest follow each stretch's share of the habitat. The homes of different kinds of a layer keep
+apart, so the kinds lie staggered rather than heaped together. A predator settles only where its
+route comes close enough to perceive four or more of its prey's groups, its own kind kept apart
+along the coast; where the prey are too thin for that, the coast holds fewer of it than its length
+asks for, as prey bound their predators' numbers. The reef's fish keep to the reefs; a coast
+without a reef is the flow's and the jellies'.
 
 The counts hold these standards, measured over a day by the ecology's census
-(`tools/island/verify-sea-life.mjs --ecology`) on every world size:
+(`tools/island/verify-sea-life.mjs --ecology`) on every world size, by day and by night (by night
+the jellies count among the flow's schools; by day they hardly show):
 
-- A far view of a stretch of coast shows three to five schools of the flow; every reef it shows has
-  its fish by day; a lead is in view most of the time.
-- The near view (35 m) shows one or two schools.
-- Every group's range together covers no more than about 15 % of the swimmable water round the
-  reef, and the groups of a kind keep apart.
+- Wherever the camera turns along the coast: no far view (70 m) shows nothing at all, nine in ten
+  far views show two or more schools of the flow, and no more than one near view (35 m) in five is
+  empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
+  a stretch left bare.
+- Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
+- Every group's range together covers no more than about 20 % of the swimmable water round the
+  reef (the jellies, which drift rather than keep a range, left out), and the groups of a kind keep
+  apart.
 - Each predator's range comes within reach of four or more prey groups.
 - A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
-  keeps its place, and the leads are never thinned.
+  keeps its place (many small schools before few large ones), and the leads are never thinned. The
+  jellies, each of which gives a light, have a budget of their own.
 
 ### The food chain
 

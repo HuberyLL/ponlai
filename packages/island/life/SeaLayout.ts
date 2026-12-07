@@ -6,23 +6,28 @@ import { Pack } from './Pack.ts';
 import { School } from './Schools.ts';
 import { between, nameSalt, kinds, type Kind, type Home, type Member } from './SeaKinds.ts';
 import { runSteps } from '../../render/index.ts';
+import { waterlines } from '../world/Beach.ts';
 
 // How many of the sea's life there are and where they swim (`layout`).
 //
 // The layout gives each kind's groups on a habitat, their homes, their routes and their members.
 // How many: the kinds fall in three layers (SeaKinds.ts `Layer`), each counted by its own measure
 // (`Count`): the reef's ground (the chromis, the parrotfish) by the reefs (`reefPatches`: one group
-// of chromis on every reef, a group of parrotfish on every third), the flow (the schools of open
+// of chromis on every reef, a group of parrotfish on every second), the flow (the schools of open
 // water and the jellies) by the area of the water each kind swims, the leads (the large animals) by
-// the coast's length. Each kind's homes are kept apart, so its groups are too. Over the swimmers'
-// budget (SWIMMER_BUDGET, the share the tier's `seaLife` takes), each school keeps its place and
-// takes fewer fish; the leads are never thinned. The values were set against the ecology's census
-// (tools/island/verify-sea-life.mjs `--ecology`; docs/design/life-and-islanders.md, How many).
+// the coast's length (the turtles by the seagrass's area). Over the stepped swimmers' budget
+// (SWIMMER_BUDGET, the share the tier's `seaLife` takes), each school keeps its place and takes
+// fewer fish; the leads are never thinned; the jellies, a light each, have their own (GLOW_BUDGET).
+// The values were set against the ecology's census (tools/island/verify-sea-life.mjs `--ecology`;
+// docs/design/life-and-islanders.md, How many).
 //
 // Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its
-// habitat (SeaHabitat.ts candidates), or the reefs, taken in a hash's order and kept apart. The
-// habitats are the reef platform's zones, and the homes keep to the part of them the island's view
-// shows, out of the shore's shade where their ground allows (SeaKinds.ts, LIT and SEEN). A group
+// habitat (SeaHabitat.ts candidates), or the reefs. A reef kind takes them in a hash's order, each
+// reef first; a kind of the flow or the leads by the coast's stretches (`homeRoutes`), so its
+// groups spread along the whole coast, staggered with the other kinds of its layer, the prey laid
+// out before their predators (LAY_ORDER). The habitats are the reef platform's zones, and the homes
+// keep to the part of them the island's view shows, out of the shore's shade where their ground
+// allows (SeaKinds.ts, LIT and SEEN). A group
 // swims a closed route round its home: a course (a kind with `course`: the schools and the large
 // swimmers), made from the kind's body, a school's width and its water alone (`courseRoute`,
 // below), along the shore from the home or round it; the jellies' drift, a loop through its habitat
@@ -69,25 +74,148 @@ function refugeOf( H: SeaHabitat, K: Kind, home: Home | undefined ): Group[ 'ref
 // a group's route, the stream its members are drawn from, and the home it runs round
 export interface Route { path: SwimPath; rng: Rng; home?: Home; room?: Room }
 
-// the homes of a kind: cells whose point lies in its habitat, kept `apart`, each with its own
-// stream; the route from each until `count` are made (a step a route, for the growth)
-function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
+// The coast's stretches: the coast cut every STRETCH metres (`coastStations`), a point at sea taken
+// to the stretch whose station is nearest. A kind of the flow or the leads lays its homes out stretch
+// by stretch (`homeRoutes`), so every stretch the camera turns to has its share.
+const STRETCH = 30;
+// the homes of different kinds of one spread (`spreadOf`) keep CROSS_APART metres apart, so the
+// kinds lie staggered instead of heaped together
+const CROSS_APART = 8;
+// how far a predator perceives prey (m, from its leader to the prey group's centre: SeaLife.ts, its
+// hunts)
+export const PERCEIVE = 15;
+// a predator's home looks for PREY_LEAST prey groups whose routes come within PERCEIVE metres of
+// its own: those it perceives as it patrols
+const PREY_LEAST = 4;
+
+// what a kind's homes are spread with: the kinds of its layer, the glowing ones (the jellies) apart
+export const spreadOf = ( K: Kind ) => K.light ? 'glow' : K.layer;
+
+// the homes laid out so far (each its kind's name and spread, its route and how far that strays from
+// the home at most) and each spread's groups per stretch
+interface Laid { placed: { name: string; spread: string; x: number; z: number; path: SwimPath; span: number }[]; perStretch: Map<string, Int32Array> }
+
+const stretchCache = new WeakMap<SeaHabitat, CoastStation[]>();
+function stretchOf( H: SeaHabitat, x: number, z: number ): number {
+
+	let st = stretchCache.get( H );
+	if ( ! st ) stretchCache.set( H, st = coastStations( H, STRETCH ) );
+	let best = 0, bd = Infinity;
+	st.forEach( ( s, k ) => { const d = ( s.x - x ) ** 2 + ( s.z - z ) ** 2; if ( d < bd ) { bd = d; best = k; } } );
+	return best;
+
+}
+
+// how far from its home a predator's route reaches (m): its patrol's or its loop's farthest
+function routeReach( K: Kind ): number {
+
+	const C = K.course, loop = C?.loop && typeof C.loop.radius !== 'function' ? C.loop.radius[ 1 ] : 0;
+	return Math.max( C?.patrol ? C.patrol.reach[ 1 ] : 0, loop );
+
+}
+
+// The homes of a kind, each with its own stream, and the route from each until `count` are made (a
+// step a route, for the growth). A reef kind takes its candidates in their order (`homeCands`: each
+// reef before any gets a second), kept `apart`. Another lays its homes out by the coast's stretches:
+// each next group goes to the stretch that wants one most, by the Huntington-Hill rule over its
+// spread's groups there (a stretch with none first, then each by its share of the kind's habitat:
+// its candidates there, over the root of n( n + 1 ) for its n groups), so every stretch gets a group
+// before any gets a second and the rest follow the habitat's area; its home is that stretch's next
+// candidate kept `apart` from its own kind and CROSS_APART from its spread's other kinds. A predator
+// settles only where its prey suffice: its candidates in a stretch go by the most prey routes theirs
+// could meet, and a home is taken only if its route meets PREY_LEAST prey routes (within
+// PERCEIVE); where none does, the coast holds fewer of the kind than its count wants (its prey
+// bound its numbers).
+function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid: Laid ): Generator<void, Route[]> {
 
 	const out: Route[] = [];
 	if ( count <= 0 || ! K.home ) return out;
-	const cands = homeCands( H, K, salt );
+	const cands = homeCands( H, K, salt ), spread = spreadOf( K );
 	const taken: { x: number; z: number }[] = [];
-	for ( const c of cands ) {
+	const prey = K.prey ? laid.placed.filter( ( p ) => K.prey!.includes( p.name ) ) : [], reach = routeReach( K ) + PERCEIVE;
+	// a candidate's route, made once (a predator meets its candidates more than once)
+	const routes = new Map<Home, { path: SwimPath; room?: Room; rng: Rng } | null>();
+	const routeOf = function* ( c: Home & { seed: number } ): Generator<void, { path: SwimPath; room?: Room; rng: Rng } | null> {
 
-		if ( out.length >= count ) break;
-		if ( taken.some( ( o ) => Math.hypot( o.x - c.x, o.z - c.z ) < K.home!.apart ) ) continue;
-		const rng = mulberry32( c.seed ^ 0x51ea );
-		const made = K.course ? courseRoute( H, K, c, rng ) : K.route!( H, c, rng );
-		yield;
-		if ( ! made ) continue;
+		let r = routes.get( c );
+		if ( r === undefined ) {
+
+			const rng = mulberry32( c.seed ^ 0x51ea );
+			const made = K.course ? courseRoute( H, K, c, rng ) : K.route!( H, c, rng );
+			routes.set( c, r = ! made ? null : made instanceof SwimPath ? { path: made, rng } : { ...made, rng } );
+			yield;
+
+		}
+		return r;
+
+	};
+	const place = ( c: Home, r: { path: SwimPath; room?: Room; rng: Rng } ) => {
+
+		const b = r.path.bound;
 		taken.push( c );
-		const { path, room } = made instanceof SwimPath ? { path: made, room: undefined } : made;
-		out.push( { path, rng, home: { x: c.x, z: c.z, reef: c.reef }, room } );
+		laid.placed.push( { name: K.name, spread, x: c.x, z: c.z, path: r.path, span: Math.hypot( b.x - c.x, b.z - c.z ) + b.r } );
+		out.push( { path: r.path, rng: r.rng, home: { x: c.x, z: c.z, reef: c.reef }, room: r.room } );
+
+	};
+	const tryHome = function* ( c: Home & { seed: number } ): Generator<void, boolean> {
+
+		const r = yield* routeOf( c );
+		if ( r ) place( c, r );
+		return !! r;
+
+	};
+	const free = ( c: Home ) => ! taken.some( ( o ) => Math.hypot( o.x - c.x, o.z - c.z ) < K.home!.apart ) &&
+		! laid.placed.some( ( o ) => o.spread === spread && o.name !== K.name && Math.hypot( o.x - c.x, o.z - c.z ) < CROSS_APART );
+	if ( 'reef' in K.home ) {
+
+		for ( const c of cands ) {
+
+			if ( out.length >= count ) break;
+			if ( taken.some( ( o ) => Math.hypot( o.x - c.x, o.z - c.z ) < K.home!.apart ) ) continue;
+			yield* tryHome( c );
+
+		}
+		return out;
+
+	}
+	const n = coastStations( H, STRETCH ).length;
+	let per = laid.perStretch.get( spread );
+	if ( ! per ) laid.perStretch.set( spread, per = new Int32Array( n ) );
+	// (each stretch's candidates, a predator's with the most prey first, the hash's order kept among
+	// equals)
+	const scored = cands.map( ( c, k ) => ( { c, k, s: stretchOf( H, c.x, c.z ), prey: prey.filter( ( p ) => Math.hypot( p.x - c.x, p.z - c.z ) <= reach + p.span ).length } ) );
+	if ( K.prey ) scored.sort( ( a, b ) => b.prey - a.prey || a.k - b.k );
+	const byStretch: ( typeof scored )[] = Array.from( { length: n }, () => [] );
+	for ( const c of scored ) byStretch[ c.s ].push( c );
+	const area = byStretch.map( ( l ) => l.length ), next = new Int32Array( n ), done = new Uint8Array( n );
+	while ( out.length < count ) {
+
+		// the stretch that wants a group most: none there yet first (the more habitat the sooner),
+		// then the Huntington-Hill priority
+		let s = - 1, top = - Infinity;
+		for ( let k = 0; k < n; k ++ ) {
+
+			if ( done[ k ] || area[ k ] === 0 ) continue;
+			const v = per[ k ] === 0 ? 1e9 + area[ k ] : area[ k ] / Math.sqrt( per[ k ] * ( per[ k ] + 1 ) );
+			if ( v > top ) { top = v; s = k; }
+
+		}
+		if ( s < 0 ) break;
+		let placed = false;
+		const list = byStretch[ s ];
+		for ( ; next[ s ] < list.length && ! placed; next[ s ] ++ ) {
+
+			const { c, prey: could } = list[ next[ s ] ];
+			// (a predator's candidates by the most prey their routes could meet, which bounds what
+			// one meets: none later in the stretch has PREY_LEAST once one could not)
+			if ( K.prey && could < PREY_LEAST ) break;
+			if ( ! free( c ) ) continue;
+			if ( ! K.prey ) { placed = yield* tryHome( c ); continue; }
+			const r = yield* routeOf( c );
+			if ( r && prey.filter( ( p ) => r.path.meets( p.path, PERCEIVE ) ).length >= PREY_LEAST ) { place( c, r ); placed = true; }
+
+		}
+		if ( placed ) per[ s ] ++; else done[ s ] = 1;
 
 	}
 	return out;
@@ -206,6 +334,48 @@ export function reefPatches( H: SeaHabitat ): ReefPatches {
 
 }
 
+// The coast's stations: points on the shore every `spacing` metres of the coast, each with its
+// normal toward the sea (the coast's distance's slope) and its heading about the island's centre.
+// The shore is every closed waterline of the coast's distance over the shore's field (world/Beach.ts
+// `waterlines`): a ring island's outer coast and its lagoon's shore alike, the longest first; a line
+// shorter than `spacing` (a rock awash) has none. Each line takes as many stations as fit, at equal
+// lengths along it. The census's views stand on them (tools/island/verify-sea-life.mjs), and the
+// coast's stretches (`stretchOf`) are cut at them.
+export interface CoastStation { x: number; z: number; nx: number; nz: number; angle: number }
+const stationCache = new WeakMap<SeaHabitat, Map<number, CoastStation[]>>();
+export function coastStations( H: SeaHabitat, spacing: number ): CoastStation[] {
+
+	let byStep = stationCache.get( H );
+	if ( ! byStep ) stationCache.set( H, byStep = new Map() );
+	const kept = byStep.get( spacing );
+	if ( kept ) return kept;
+	const out: CoastStation[] = [], c = H.centre, e = 0.5;
+	for ( const line of waterlines( ( x, z ) => H.coast( x, z ), H.bounds ) ) {
+
+		// (the closed line's lengths, and a station each `spacing` along it, spread evenly)
+		const n = line.length / 2, lens = [ 0 ];
+		for ( let k = 1; k <= n; k ++ ) lens.push( lens[ k - 1 ] + Math.hypot( line[ 2 * ( k % n ) ] - line[ 2 * k - 2 ], line[ 2 * ( k % n ) + 1 ] - line[ 2 * k - 1 ] ) );
+		const total = lens[ n ];
+		if ( total < spacing ) continue;
+		const m = Math.round( total / spacing );
+		let k = 0;
+		for ( let j = 0; j < m; j ++ ) {
+
+			const s = j * total / m;
+			while ( lens[ k + 1 ] < s ) k ++;
+			const f = ( s - lens[ k ] ) / Math.max( 1e-9, lens[ k + 1 ] - lens[ k ] ), q = ( k + 1 ) % n;
+			const x = line[ 2 * k ] + ( line[ 2 * q ] - line[ 2 * k ] ) * f, z = line[ 2 * k + 1 ] + ( line[ 2 * q + 1 ] - line[ 2 * k + 1 ] ) * f;
+			const gx = H.coast( x + e, z ) - H.coast( x - e, z ), gz = H.coast( x, z + e ) - H.coast( x, z - e ), gl = Math.hypot( gx, gz ) || 1;
+			out.push( { x, z, nx: gx / gl, nz: gz / gl, angle: ( Math.atan2( x - c.x, z - c.z ) + TAU ) % TAU } );
+
+		}
+
+	}
+	byStep.set( spacing, out );
+	return out;
+
+}
+
 // the reef's water: the sea within WATER_MARGIN metres of the reef's box, sampled every WATER_CELL
 // metres, where a kind's water's area is measured (its `count` by water)
 const WATER_CELL = 2, WATER_MARGIN = 20;
@@ -230,8 +400,13 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 	if ( C.where && ! C.where( H ) ) return 0;
 	let measure: number;
 	if ( C.by === 'coast' ) measure = H.coastLength;
-	else if ( C.by === 'water' ) measure = K.course ? waterArea( H, K.course.water( H ) ) : 0;
-	else {
+	else if ( C.by === 'meadow' ) measure = H.meadowArea;
+	else if ( C.by === 'water' ) {
+
+		const water = C.water ?? K.course?.water;
+		measure = water ? waterArea( H, water( H ) ) : 0;
+
+	} else {
 
 		// (the reefs its homes may take: those with a stone or a top its `fits` keeps)
 		const kept = K.home && 'reef' in K.home && K.home.fits ? K.home.fits( H ) : () => true, P = reefPatches( H );
@@ -341,40 +516,59 @@ const PACK_SLACK = 3;
 // it. Over it, every school of the reef's ground and the flow keeps its groups and takes fewer
 // fish, by one share, down to SCHOOL_LEAST of its kind's least; the leads are never thinned.
 export const SWIMMER_BUDGET = 4200;
+// The most members with a light of their own (the jellies: a local light each, their cost the
+// clusters' and the lit materials' lookups, render/lighting/LocalLights.ts) the layout lays out on
+// the high tier; over it, each of their swarms takes fewer, as the schools do. A budget of their
+// own: they are moved by the clock, not stepped, so they cost SWIMMER_BUDGET nothing.
+export const GLOW_BUDGET = 240;
 const SCHOOL_LEAST = 0.5;
 
-// the groups of `list`'s kinds on a habitat: each kind's routes and each route's members' count,
-// then the counts thinned to the budget (`share` of SWIMMER_BUDGET), then each route's members
+// the order the layers are laid out in: the prey before their predators (a predator's home looks for
+// prey, `homeRoutes`)
+const LAY_ORDER = [ 'ground', 'flow', 'glow', 'lead' ];
+const layRank = ( K: Kind ) => LAY_ORDER.indexOf( spreadOf( K ) ) * 2 + ( K.prey ? 1 : 0 );
+
+// each laid route's members cut to a budget: over it, the share of `thin`'s that brings the total
+// to it by bisection (their total is monotone in it), each no fewer than SCHOOL_LEAST of its kind's
+// least
+function thinTo( laid: { K: Kind; n: number }[], budget: number, thin: ( K: Kind ) => boolean ): void {
+
+	const counted = laid.filter( ( l ) => thin( l.K ) ), total = counted.reduce( ( a, l ) => a + l.n, 0 );
+	if ( total <= budget ) return;
+	const floor = ( l: { K: Kind } ) => Math.ceil( SCHOOL_LEAST * l.K.members[ 0 ] );
+	const at = ( s: number ) => counted.reduce( ( a, l ) => a + Math.max( floor( l ), Math.round( l.n * s ) ), 0 );
+	let lo = 0, hi = 1;
+	for ( let k = 0; k < 30; k ++ ) {
+
+		const mid = ( lo + hi ) / 2;
+		if ( at( mid ) > budget ) hi = mid; else lo = mid;
+
+	}
+	for ( const l of counted ) l.n = Math.max( floor( l ), Math.round( l.n * lo ) );
+
+}
+
+// the groups of `list`'s kinds on a habitat: each kind's routes (the layers in LAY_ORDER) and each
+// route's members' count, then the counts thinned to the budgets (`share` of each), then each route's
+// members
 export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Generator<void, Group[]> {
 
 	const groups: Group[] = [];
 	const laid: { K: Kind; route: Route; n: number }[] = [];
-	for ( const K of list ) {
+	const homes: Laid = { placed: [], perStretch: new Map() };
+	for ( const K of [ ...list ].sort( ( a, b ) => layRank( a ) - layRank( b ) ) ) {
 
 		const want = wanted( H, K ), salt = nameSalt( K.name );
-		const routes = K.home ? yield* homeRoutes( H, K, salt, want ) : yield* rings( H, K, salt, want );
+		const routes = K.home ? yield* homeRoutes( H, K, salt, want, homes ) : yield* rings( H, K, salt, want );
 		for ( const route of routes ) laid.push( { K, route, n: Math.round( between( route.rng, [ K.members[ 0 ], K.members[ 1 ] + 0.49 ] ) ) } );
 
 	}
-	// (over the budget: the schools' share that brings the total to it, each school no fewer than
-	// its floor)
-	const budget = SWIMMER_BUDGET * share, total = laid.reduce( ( a, l ) => a + l.n, 0 );
-	const thin = ( l: { K: Kind } ) => !! l.K.school;
-	const fixed = laid.reduce( ( a, l ) => a + ( thin( l ) ? 0 : l.n ), 0 );
-	if ( total > budget ) {
-
-		// the share by bisection: the thinned schools' total is monotone in it
-		const at = ( s: number ) => laid.reduce( ( a, l ) => a + ( thin( l ) ? Math.max( Math.ceil( SCHOOL_LEAST * l.K.members[ 0 ] ), Math.round( l.n * s ) ) : 0 ), 0 );
-		let lo = 0, hi = 1;
-		for ( let k = 0; k < 30; k ++ ) {
-
-			const mid = ( lo + hi ) / 2;
-			if ( fixed + at( mid ) > budget ) hi = mid; else lo = mid;
-
-		}
-		for ( const l of laid ) if ( thin( l ) ) l.n = Math.max( Math.ceil( SCHOOL_LEAST * l.K.members[ 0 ] ), Math.round( l.n * lo ) );
-
-	}
+	// (over the stepped swimmers' budget: the schools take fewer, the leads never; over the lights',
+	// the glowing swarms take fewer)
+	const stepped = ( K: Kind ) => !! K.course;
+	const fixed = laid.reduce( ( a, l ) => a + ( stepped( l.K ) && ! l.K.school ? l.n : 0 ), 0 );
+	thinTo( laid, SWIMMER_BUDGET * share - fixed, ( K ) => !! K.school );
+	thinTo( laid, GLOW_BUDGET * share, ( K ) => !! K.light );
 	for ( const { K, route, n } of laid ) {
 
 		const salt = nameSalt( K.name ), { path, rng, home, room: lanes } = route;

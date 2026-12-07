@@ -9,10 +9,10 @@ import { Swimmers, type Pose } from './Swimmers.ts';
 import { makeSwimmerMaterial, swimmerCasterPosition, jellyLightPerGlow, jellyPulse, setSwimmerGlow } from './SwimmerMaterial.ts';
 import { School, RATE, STRIDE, LINE, STEP as SIM_STEP, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
 import { nameSalt, clamp, smooth, breath, kinds, type Kind, type Member, type Layer } from './SeaKinds.ts';
-import { layout, drift, DISPERSE, SCATTER, type Group, type Course } from './SeaLayout.ts';
+import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } from './SeaLayout.ts';
 
 export type { Layer } from './SeaKinds.ts';
-export { reefPatches, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type Course, type SeaLifeCensus } from './SeaLayout.ts';
+export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
 
 // The sea's life round the island, and how it moves.
 //
@@ -152,9 +152,9 @@ const CATCHUP = 3 * RATE;
 const THREAT_LEAD = 0.3;
 
 // The mind's reach into the body (SeaMind.ts; the header, How they decide):
-// how far a predator perceives prey (m, from its leader to the prey group's centre), and the
-// longest it approaches before it gives up (s)
-const PERCEIVE = 15, APPROACH_MOST = 30;
+// how far a predator perceives prey (SeaLayout.ts `PERCEIVE`), and the longest it approaches before
+// it gives up (s)
+const APPROACH_MOST = 30;
 // a strike: begun with a prey within STRIKE_REACH metres of the snout, a burst at STRIKE_PACE times
 // the cruise with its speed eased STRIKE_URGE times as fast, for STRIKE_TIME seconds along a line
 // STRIKE_PAST metres past the aim; a prey within CATCH metres of the snout in that time is caught
@@ -1338,7 +1338,7 @@ export class SeaLife extends SeaLifeMotion {
 	protected lay( share: number ): void {
 
 		super.lay( share );
-		// (the members that give a light are a kind's that is never thinned, but their groups are new)
+		// (the members that give a light are new with the groups: their swarms are thinned to GLOW_BUDGET)
 		if ( this.glowing ) this.light();
 
 	}
