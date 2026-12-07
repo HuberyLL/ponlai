@@ -255,6 +255,9 @@ export interface RenderParts extends RenderHost {
 	ambientView: { mode: AmbientView };
 	refractedSun: RefractedSun;
 	stormSea: StormSea;
+	/** the light spray is drawn in (ocean/Spray.ts `sprayMesh`), from `createWater` on: the storm's,
+	 * and any other spray a scene draws */
+	sprayLight: SprayLight;
 	hazeKey: HazeKey;
 	motionPasses: () => { pass: string; scene: THREE.Scene; keeps: boolean }[];
 }
@@ -1035,6 +1038,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 		sky: shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).sqrt() ),
 		sunVisibility: ( p ) => sky.seaKeyVisibility( p ), opaqueDepth: pipeline.depthRT.texture,
 	};
+	render.sprayLight = sprayLight;
 	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, sprayLight );
 	render.stormSea = stormSea;
 	render.water = new Water( {

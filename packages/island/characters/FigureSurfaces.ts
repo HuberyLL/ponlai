@@ -17,7 +17,7 @@ type Reflected = { directDiffuse: V3 };
 //   thin vanes are: wrapped light on the shade side and a glow against the sun;
 // - the hats' woven bamboo: a wicker texture tinted to the straw of a bamboo hat, its ribs, rings
 //   and bound rim (geometry a little proud of the weave) darker through the vertex colours.
-// Each figure part casts into the figures' shadow map but the feathers (their cards would cast
+// Each figure part casts into the shadow map of what moves but the feathers (their cards would cast
 // whole rectangles; the shell under them casts the figure's shape), and every part receives that
 // map, so a hat's brim shades the face and shoulders under it. Every part reads the ambient volume
 // at degree 2 under the receiver name `figures` (lighting/AmbientSample.ts), so

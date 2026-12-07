@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { type CharacterShadow, FIGURE_HEIGHT, type Villager as Figure, type LookColours } from '../../island/index.ts';
-import { type Body, type Sex, ISLAND_TOP } from '../../island/land.ts';
+import { FIGURE_HEIGHT, type Villager as Figure, type LookColours } from '../../island/index.ts';
+import { type Body, type Sex } from '../../island/land.ts';
 import type { EntityId } from '../sim/types.ts';
 import type { Sim } from '../sim/Sim.ts';
 import { stageOf } from '../sim/buildings.ts';
@@ -41,7 +41,6 @@ export interface GameViewOptions {
 	sim: Sim;
 	scene: THREE.Scene;
 	camera: THREE.PerspectiveCamera;
-	characterShadow: CharacterShadow;
 	/** redraw the sun's shadow map: what casts into it changed */
 	invalidateSunShadow(): void;
 	/** grow the sun's shadow casters to hold a prop's box (GameContext) */
@@ -114,10 +113,6 @@ export class GameView {
 	private readonly villagers: VillagerView[] = [];
 	private readonly byId = new Map<EntityId, VillagerView>();
 	private readonly buildings = new Map<string, BuildingDraw>();
-	private readonly shadowCentre = new THREE.Vector3();
-	private readonly scratch = new THREE.Vector3();
-	/** the islander the figures' shadow map follows (the debug panel's pick); null: the one nearest the view's middle */
-	focus: EntityId | null = null;
 	private stamp = 0;
 	private lastAlpha = NaN;
 	private disposed = false;
@@ -163,10 +158,11 @@ export class GameView {
 	}
 
 	/**
-	 * Per frame, after the simulation advanced: sync the islanders, animate their figures, draw their shadow.
+	 * Per frame, after the simulation advanced: sync the islanders and animate their figures (the
+	 * island's frame then draws their shadows: CharacterShadow.ts).
 	 * gameDt: the whole ticks (game seconds) the simulation stepped this frame.
 	 */
-	update( renderer: THREE.WebGPURenderer, sun: THREE.DirectionalLight, realDt: number, gameDt: number ): void {
+	update( realDt: number, gameDt: number ): void {
 
 		if ( this.disposed ) return;
 		const { sim } = this.options;
@@ -205,10 +201,6 @@ export class GameView {
 		if ( spares.size > 0 ) disposeSpares();
 		this.sweep( stamp );
 		if ( this.syncPlaces( stamp ) ) this.options.invalidateSunShadow();
-
-		// one figure at a time casts (the map is 2.5 m wide): the focused islander, else the one
-		// nearest the middle of the view
-		this.options.characterShadow.update( renderer, this.options.scene, sun, this.shadowFocus() );
 
 	}
 
@@ -312,34 +304,6 @@ export class GameView {
 			view.dispose();
 
 		}
-
-	}
-
-	/** Where the figures' small shadow map looks. */
-	private shadowFocus(): THREE.Vector3 {
-
-		const { camera } = this.options;
-		const focused = this.focus ? this.byId.get( this.focus ) : undefined;
-		if ( focused && focused.drawn ) return this.shadowCentre.copy( focused.centre );
-		// the view's middle on the island's top
-		const dir = camera.getWorldDirection( this.scratch );
-		const t = dir.y < - 1e-3 ? ( ISLAND_TOP - camera.position.y ) / dir.y : 30;
-		const cx = camera.position.x + dir.x * t, cz = camera.position.z + dir.z * t;
-		let best: VillagerView | null = null, bestD = Infinity;
-		for ( const v of this.villagers ) {
-
-			if ( ! v.drawn ) continue;
-			const d = ( v.centre.x - cx ) ** 2 + ( v.centre.z - cz ) ** 2;
-			if ( d < bestD ) {
-
-				bestD = d;
-				best = v;
-
-			}
-
-		}
-		if ( best ) return this.shadowCentre.copy( best.centre );
-		return this.shadowCentre.set( cx, ISLAND_TOP, cz );
 
 	}
 

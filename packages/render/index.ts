@@ -50,6 +50,8 @@ export { DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetR
 export type { SurfCoast } from './ocean/ShoreWaveField.ts';
 export { OPEN_DRIFT } from './ocean/SeaDetail.ts';
 export type { SeaDetail } from './ocean/SeaDetail.ts';
+export { SPRAY_KIND, sprayMesh } from './ocean/Spray.ts';
+export type { SprayLight } from './ocean/Spray.ts';
 export type { WaveMaps } from './ocean/WaveMaps.ts';
 export { AA_MODE, FSR3, TEMPORAL } from './post/Antialiasing.ts';
 export type { AAMode } from './post/Antialiasing.ts';

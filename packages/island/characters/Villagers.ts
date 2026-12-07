@@ -20,13 +20,13 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // clip's rate follows its speed so feet do not slide.
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
-// Their dress is the Hanming look (looks.ts). A small moving sun-shadow map of the figures is
-// multiplied into the island's (CharacterShadow.ts).
+// Their dress is the Hanming look (looks.ts). They cast into the shadow map of what moves, which
+// is multiplied into the island's (CharacterShadow.ts).
 // The walker parts the meadow (world/Trample.ts): its track there is its schedule at the
 // scene clock's earlier times (`track`), so the trail behind it is a function of the clock as well.
 // A figure's painted parts take the island's light (FigureSurfaces.ts `makeLitFigureMaterial`); its
 // textured parts (`surface`: the feathers, the woven hat) draw as meshes of their own on the same
-// skeleton, re-proportioned with it; the feathers stay out of the figures' shadow map, and the
+// skeleton, re-proportioned with it; the feathers stay out of the shadow map of what moves, and the
 // figure's height is its painted body's, hat left out.
 // A figure loaded with a body (a sex and an age: Ages.ts) wears its sex's parts and takes its
 // age's shape and proportions instead of a fixed build (FigureAge.ts): its height follows the
@@ -251,19 +251,16 @@ export class Villagers implements TrampleWalker {
 	private readonly path: THREE.CatmullRomCurve3;
 	private readonly length: number;
 	private readonly ground: GroundFn;
-	private readonly shadow: CharacterShadow;
-	private readonly centre = new THREE.Vector3();
 	private readonly speed: number;
 	private walking = false;
 	private heading = NaN;
 	// the scene time of the last update
 	private time = 0;
 
-	constructor( walker: Villager, waypoints: [ number, number ][], ground: GroundFn, shadow: CharacterShadow, speed = 0.9 ) {
+	constructor( walker: Villager, waypoints: [ number, number ][], ground: GroundFn, speed = 0.9 ) {
 
 		this.walker = walker;
 		this.ground = ground;
-		this.shadow = shadow;
 		this.speed = speed;
 		( { path: this.path, length: this.length } = Villagers.loop( waypoints ) );
 		this.group.add( walker.group );
@@ -350,7 +347,7 @@ export class Villagers implements TrampleWalker {
 
 	}
 
-	update( renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, time: number, dt: number ): void {
+	update( time: number, dt: number ): void {
 
 		const w = this.walker;
 		this.time = time;
@@ -382,8 +379,6 @@ export class Villagers implements TrampleWalker {
 		if ( w.age?.ready ) w.age.swap();
 		w.actions.Walk.timeScale = this.speed / w.strideSpeed;
 		animate( w, Math.max( dt, 0 ) );
-		this.centre.copy( w.group.position ).y += w.height / 2;
-		this.shadow.update( renderer, scene, sun, this.centre );
 
 	}
 

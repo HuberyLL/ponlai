@@ -409,8 +409,9 @@ const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) =
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
 /** The sites over `data`'s land: every land chunk planted in the chunks' order (BambooGroves.ts,
- * the rim ground's distance from the cliff's edge). */
-function plantSites( data: WorldData ): Sites {
+ * the rim ground's distance from the cliff's edge). The birds' headless runs read them too
+ * (tools/island/verify-sea-life.mjs `--birds`). */
+export function plantSites( data: WorldData ): Sites {
 
 	const sites: Sites = { culms: [] }, top = surfaceHeights( data );
 	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
