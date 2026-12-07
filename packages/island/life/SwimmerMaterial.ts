@@ -6,7 +6,7 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Fn, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
+	Fn, attribute, float, vec2, vec3, vec4, color, sin, cos, mix, smoothstep, floor, fract, abs, sign, select, length, dot, max,
 	normalize, cross, positionGeometry, normalGeometry, normalLocal, positionPrevious, atan, pow, step, normalView, positionView, min, fwidth, uniform,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
@@ -53,7 +53,9 @@ type V4 = THREE.Node<'vec4'>;
 // pixels kept by alpha to coverage, or with one sample by an ordered dither that the temporal
 // resolve was to average, broke the bell into bright dots under TAA: under the water the resolve
 // reprojects by the sea's motion, not the jelly's, and a dither keeping one pixel in sixteen
-// never converged.) A painter's `glow` is the skin's own light (emission), scaled
+// never converged.) The blend is premultiplied: what the tissue reflects is scaled by its alpha,
+// what it gives is added whole, as a thin emitting layer gives its light however little of the
+// light behind it it stops. A painter's `glow` is the skin's own light (emission), scaled
 // by the night's share (`setSwimmerGlow`, each frame: SeaLife.ts): none by day. A fish's silvery flank is a metal-like specular layer (guanine),
 // so a school that turns flashes; the rest of the skin reflects under the water at living tissue's
 // share (FloorMaterial.ts TISSUE_UNDER_WATER). It is lit as everything under the water is
@@ -147,14 +149,21 @@ export function makeSwimmerMaterial( o: SwimmerBody & { name: string; paint: Pai
 	mat.colorNode = surface.color;
 	// a clear body blends over what lies behind it, its alpha the share of the light behind it that
 	// it covers, in every anti-aliasing mode (see the header)
+	const glow = surface.glow ? surface.glow.mul( swimmerGlow ) : null;
+	if ( glow ) mat.emissiveNode = glow;
 	if ( surface.alpha ) {
 
 		mat.transparent = true;
 		mat.depthWrite = false;
 		mat.opacityNode = surface.alpha.clamp( 0, 1 );
+		// premultiplied: the light it reflects scaled by its alpha, the light it gives added whole
+		// (three's own premultiplication scales the emission too)
+		mat.premultipliedAlpha = true;
+		const emission = glow ?? vec3( 0 );
+		( mat as unknown as { setupPremultipliedAlpha: ( b: unknown, out: THREE.Node<'vec4'> ) => THREE.Node<'vec4'> } ).setupPremultipliedAlpha = ( _b, out ) =>
+			vec4( out.rgb.mul( out.a ).add( emission.mul( out.a.oneMinus() ) ), out.a );
 
 	}
-	if ( surface.glow ) mat.emissiveNode = surface.glow.mul( swimmerGlow );
 	mat.metalnessNode = surface.metal;
 	mat.roughnessNode = surface.rough;
 
@@ -405,8 +414,9 @@ export function jellySkin( o: { bell: number; margin: number; gonad: number; arm
 		// frilled arms are denser
 		const slant = float( 1 ).div( max( abs( dot( normalView, normalize( positionView.negate() ) ) ), 0.25 ) );
 		const bell = min( float( 0.07 ).mul( slant ), 0.5 ).max( margin.mul( 0.4 ) ).max( ring.mul( 0.6 ) ).max( canal.mul( 0.25 ) );
-		// its light: each tissue's share of the strength, over the share of the pixel it covers (the
-		// alpha thins what is drawn, the light with it), brighter through the contraction
+		// its light: each tissue's share of the strength, given whole however clear the tissue (a thin
+		// layer's emission does not depend on how much of the light behind it it stops), brighter
+		// through the contraction
 		const pulse = pow( sin( attribute( 'iMotion', 'vec4' ).x ).mul( 0.5 ).add( 0.5 ), 2 );
 		const lit = select( arm, float( 0.35 ), ring.max( margin.mul( 0.8 ) ).max( canal.mul( 0.45 ) ).max( 0.12 ) );
 		const glow = vec3( ...o.glow.color ).mul( lit ).mul( pulse.mul( 0.5 ).add( 0.6 ) ).mul( o.glow.level );
@@ -422,11 +432,10 @@ export const jellyPulse = ( phase: number ): number => ( ( Math.sin( phase ) * 0
 
 /** The light a moon jelly's bell gives per unit of its glow's strength and of its diameter squared,
  * at the pulse's share 1: the intensity (the illuminance at 1 m) of a local light standing for it
- * (lighting/LocalLights.ts), so its light and its glow are one quantity. `jellySkin`'s glow on the
- * pixels each tissue covers (its light times its coverage), averaged over the bell's disc as seen
- * from above (the slant's at normal incidence) by a polar grid, times the disc's area: two layers
- * (the bell's outer and inner surface, each drawn with its own coverage) over a mean projection of
- * half the disc's area from all directions. The oral arms, under the bell and far smaller, are left
+ * (lighting/LocalLights.ts), so its light and its glow are one quantity. `jellySkin`'s glow, added
+ * whole however clear the tissue (the material's premultiplied emission), averaged over the bell's
+ * disc by a polar grid, times the disc's area: two layers (the bell's outer and inner surface)
+ * over a mean projection of half the disc's area from all directions. The oral arms, under the bell and far smaller, are left
  * out. */
 export function jellyLightPerGlow(): number {
 
@@ -454,10 +463,9 @@ export function jellyLightPerGlow(): number {
 		}
 		const f = turn * 16 - Math.floor( turn * 16 );
 		const canal = ( 1 - smooth( 0.04, 0.1, Math.abs( f - 0.5 ) ) ) * smooth( 0.4, 0.55, s );
-		const cover = Math.max( Math.min( 0.07, 0.5 ), margin * 0.4, ring * 0.6, canal * 0.25 );
 		const lit = Math.max( ring, margin * 0.8, canal * 0.45, 0.12 );
 		// (each cell's area grows with its radius)
-		sum += lit * cover * s;
+		sum += lit * s;
 		area += s;
 
 	}
