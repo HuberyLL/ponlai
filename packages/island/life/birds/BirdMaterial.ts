@@ -53,14 +53,19 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 /** The vec4 of an instance's record (the index of each). */
 export const REC = {
 	POS: 0, Q: 1, QA: 2, QB: 3, QC: 4, HEAD: 5, HEAD_OFF: 6, KNEE_L: 7, FOOT_L: 8, KNEE_R: 9, FOOT_R: 10,
-	P_POS: 11, P_Q: 12, P_QA: 13, P_QB: 14, P_QC: 15, P_LEGS: 16,
+	P_POS: 11, P_Q: 12, P_QA: 13, P_QB: 14, P_QC: 15, P_LEGS: 16, WAVE: 19,
 } as const;
-/** The vec4 an instance's record takes: three for the previous knees and feet. */
-export const RECORD = 19;
+/** The vec4 an instance's record takes: three for the previous knees and feet, one for the waves'
+ * lift ( x its share, the rest spare). */
+export const RECORD = 20;
+/** The sea's long waves as the wave maps give them (render/ocean/WaveMaps.ts `wavesAt`). */
+export interface BirdWaves { wavesAt( P: V3 ): V4 }
 /** The joints' vec4 per species in the joint table: the shoulder ( w the leg's radius ), the
  * elbow, the wrist, the neck's pivot, the tail's base, the hip, the eye ( z, y, x unused, w its
  * radius ), one spare. */
 export const JOINTS = 8;
+// the most the sea's long waves lower a bird (m)
+const WAVE_DROP = 2;
 
 // rotates v by the unit quaternion q
 const rotateQ = ( q: V4, v: V3 ): V3 => v.add( cross( q.xyz, cross( q.xyz, v ).add( v.mul( q.w ) ) ).mul( 2 ) );
@@ -226,13 +231,18 @@ function birdInputs( records: Element, shapes: Element, joints: Element, vertice
 }
 
 /** The birds' depth in the shadow map of what moves (characters/CharacterShadow.ts `addCaster`):
- * the same pose, no colour. */
-export function makeBirdShadowMaterial( records: Element, shapes: Element, joints: Element, vertices: number ): THREE.MeshBasicNodeMaterial {
+ * the same pose, lifted by the same waves, no colour. */
+export function makeBirdShadowMaterial( records: Element, shapes: Element, joints: Element, vertices: number, waves: BirdWaves | null = null ): THREE.MeshBasicNodeMaterial {
 
 	const mat = new THREE.MeshBasicNodeMaterial();
 	mat.name = 'birds shadow';
-	const { r0, q, pose } = birdInputs( records, shapes, joints, vertices );
-	mat.positionNode = Fn( () => r0.xyz.add( rotateQ( q, pose().element( 0 ).mul( r0.w ) ) ) )();
+	const { rec, r0, q, pose } = birdInputs( records, shapes, joints, vertices );
+	mat.positionNode = Fn( () => {
+
+		const at = r0.xyz.add( rotateQ( q, pose().element( 0 ).mul( r0.w ) ) );
+		return waves ? at.add( vec3( 0, waves.wavesAt( vec3( r0.x, 0, r0.z ) ).x.max( - WAVE_DROP ).mul( rec( REC.WAVE ).x ), 0 ) ) : at;
+
+	} )();
 	mat.colorWrite = false;
 	// (as the map's own material: CharacterShadow.ts)
 	mat.blending = THREE.NoBlending;
@@ -243,8 +253,11 @@ export function makeBirdShadowMaterial( records: Element, shapes: Element, joint
 
 /** The material, reading the instances' records (`records`, RECORD vec4 each), the species' rest
  * shapes (`shapes`, four vec4 a vertex, species-major, `vertices` a species) and the joint table
- * (`joints`, JOINTS vec4 a species). */
-export function makeBirdMaterial( records: Element, shapes: Element, joints: Element, vertices: number ): THREE.MeshStandardNodeMaterial {
+ * (`joints`, JOINTS vec4 a species). A bird on or just over the sea rises and falls with its long
+ * waves (`waves`) by its record's share: the whole bird by the height under its body's centre, at
+ * most WAVE_DROP down (the maps hold a deep trough over dry ground, WaveMaps.ts), the previous
+ * position by the same (a frame's change of the long waves' height is small). */
+export function makeBirdMaterial( records: Element, shapes: Element, joints: Element, vertices: number, waves: BirdWaves | null = null ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.72, metalness: 0 } );
 	mat.name = 'birds';
@@ -254,16 +267,18 @@ export function makeBirdMaterial( records: Element, shapes: Element, joints: Ele
 
 		const posed = pose();
 		const pl = posed.element( 0 ), nl = posed.element( 1 ), pp = posed.element( 2 );
+		// (the level of the sea under it: wavesAt reads the maps only under its reach above the sea)
+		const lift = waves ? vec3( 0, waves.wavesAt( vec3( r0.x, 0, r0.z ) ).x.max( - WAVE_DROP ).mul( rec( REC.WAVE ).x ), 0 ).toVar() : vec3( 0 );
 		normalLocal.assign( rotateQ( q, nl ) );
 		if ( TEMPORAL ) {
 
 			const p11 = rec( REC.P_POS ), pq = rec( REC.P_Q );
-			positionPrevious.assign( p11.xyz.add( rotateQ( pq, pp.mul( p11.w ) ) ) );
+			positionPrevious.assign( p11.xyz.add( rotateQ( pq, pp.mul( p11.w ) ) ).add( lift ) );
 
 		}
 
 		// (the mesh's matrix is the identity: this is the world's position)
-		return r0.xyz.add( rotateQ( q, pl.mul( r0.w ) ) );
+		return r0.xyz.add( rotateQ( q, pl.mul( r0.w ) ) ).add( lift );
 
 	} )();
 	if ( TEMPORAL ) mat.userData.previousPosition = true;

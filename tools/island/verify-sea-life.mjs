@@ -12,7 +12,8 @@
 // does every school hold together; does every course keep its bends and its clearance".
 //
 // With `--birds` it also answers "does every flight of the seabirds fly on every world, the same
-// however the frames fall, and clear of the land, the sea and the bamboo" (below).
+// however the frames fall, clear of the land, the sea and the bamboo, and do their birds perch,
+// plunge, float and flee as they should" (below).
 //
 // Usage:
 //   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--span s] [--threads n] [--json] [--force]
@@ -57,14 +58,19 @@
 //
 // The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
 // life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, in a steady breeze, BIRD_WIND), run
-// as the schools are: twice at 60 frames a second, once at uneven frames and a scene jump against a
-// fresh load, each the same bit for bit. Every flight of the roster (BIRD_FLIGHTS) has birds on
-// every world, the pelicans' line its loop. In the first run, sampled every second, a bird under
+// as the schools are, for `--span` seconds but at least BIRD_SPAN: twice at 60 frames a second, once
+// at uneven frames and a scene jump against a fresh load, each the same bit for bit. Every flight of
+// the roster (BIRD_FLIGHTS) has birds on every world, the pelicans' line its loop, and the land
+// gives perches (BirdPerches.ts). In the first run, sampled every second, a bird in flight under
 // CLEAR metres over what stands under it (the ground, the sea or the bamboo's crowns: BirdAir.ts
 // `top`) or farther than STRAY metres off the coast fails, and a tern or a line's pelican over land
-// (a forager circles over the water but may cut across a point of land moving on to its next circle).
-// The table gives each world's state hash, the comparisons, the cost a scene second and each
-// flight's birds, least clearance and farthest distance off the coast.
+// (a forager circles over the water but may cut across a point of land moving on to its next
+// circle); a standing bird fails off its ground by more than FOOT or under a crown, a floating one
+// off the water or over land. Every step of that run, every behaviour of BIRD_DOINGS must
+// show at least once. Then a walker stands SCARE metres from a perched bird, which must be off its
+// perch within a second. The table gives each world's state hash, the comparisons, the cost a scene
+// second, its perches, the scare's outcome, the behaviours not seen and each flight's birds, least
+// clearance and farthest distance off the coast.
 //
 // Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
 // every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
@@ -147,8 +153,10 @@ if ( ! isMainThread ) {
 		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
 		const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
 		const { BirdsMotion } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
 		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
 		await server.close();
+		CANOPY = canopy;
 		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites };
 
 	};
@@ -373,12 +381,35 @@ function schoolRuns( H, Motion, span ) {
 
 // the wind the birds' runs fly in (m/s, a fair day's breeze)
 const BIRD_WIND = { x: 3, z: - 2 };
-// a bird fails under CLEAR metres over what stands under it (the ground, the sea, the bamboo's
-// crowns: BirdAir.ts `top`), or farther than STRAY metres off the coast; a bird of a flight held to
-// the sea (AT_SEA) fails over land
-const CLEAR = 0.5, STRAY = 200, AT_SEA = [ 'tern', 'line' ];
-// the flights every world has (Birds.ts `ROSTER`)
-const BIRD_FLIGHTS = [ 'gull', 'tern', 'line', 'forage', 'frigate' ];
+// the least the birds' runs last (s: their behaviours come every minute or two)
+const BIRD_SPAN = 240;
+// a bird in flight fails under CLEAR metres over what stands under it (the ground, the sea, the
+// bamboo's crowns: BirdAir.ts `top`), or farther than STRAY metres off the coast; a bird of a
+// flight held to the sea (AT_SEA) fails over land; a standing bird fails off its ground by more
+// than FOOT metres or under a crown, a floating one more than FOOT metres under its level on the
+// water or over the height it settles from (FLOAT_SETTLE), or over land
+const CLEAR = 0.5, STRAY = 200, AT_SEA = [ 'tern', 'line' ], FOOT = 0.05;
+// the states of a flight held near the ground or the water, which the clearance leaves out
+const DOWN = [ 'land', 'takeoff', 'dive', 'under', 'rise', 'float', 'waterTakeoff', 'perched' ];
+// (a takeoff's and a landing's way is checked where the perch is found: BirdPerches.ts)
+// the places every world's roster has (Birds.ts `ROSTER`)
+const BIRD_FLIGHTS = [ 'gull', 'perch', 'sand', 'tern', 'line', 'forage', 'rest', 'frigate' ];
+// what every world's birds do in a run (species: state), Birds.ts and its flights
+const BIRD_DOINGS = [ 'gull:perched', 'gull:land', 'gull:takeoff', 'gull:circle', 'tern:hover', 'tern:dive', 'tern:under', 'pelican:dive', 'pelican:float', 'pelican:waterTakeoff', 'pelican:perched' ];
+// how far off a perched bird the scare test's walker stands (m): it must be off its perch in a second
+const SCARE = 2;
+const SPECIES_NAMES = [ 'gull', 'tern', 'pelican', 'frigate', 'sanderling' ];
+
+// a footing fault of a flight's record: counted, the first one kept to show
+const foot = ( r, what ) => {
+
+	if ( ! r.footing ++ ) r.foot = what;
+
+};
+// how high over the sea a pelican's plunge leaves it floating, settling from there (Pelicans.ts)
+const FLOAT_SETTLE = 0.3;
+// how far a perch keeps from every culm (BirdPerches.ts `CANOPY`, loaded in each worker)
+let CANOPY = 0;
 
 // Every bird's samples as bytes, for a bitwise comparison.
 const birdBytes = ( b ) => Buffer.concat( b.state.flatMap( ( a ) => a.samples.map( ( s ) => Buffer.from( s.buffer, s.byteOffset, s.byteLength ) ) ) );
@@ -388,7 +419,9 @@ const birdBytes = ( b ) => Buffer.concat( b.state.flatMap( ( a ) => a.samples.ma
 // every second, each bird's clearance and distance off the coast recorded by its flight.
 function birdRuns( make, span ) {
 
+	span = Math.max( span, BIRD_SPAN );
 	const to = FROM + span;
+	const seen = new Set();
 	const run = ( frames, sample ) => {
 
 		const b = make();
@@ -398,6 +431,7 @@ function birdRuns( make, span ) {
 
 			t = Math.min( to, t + frames( k ++ ) );
 			b.advance( t );
+			if ( sample ) for ( const a of b.state ) seen.add( `${ SPECIES_NAMES[ a.kind ] }:${ a.state }` );
 			if ( sample && t >= next ) { sample( b ); next += 1; }
 
 		}
@@ -408,16 +442,33 @@ function birdRuns( make, span ) {
 	const sample = ( b ) => b.state.forEach( ( a, i ) => {
 
 		const name = b.flights[ i ], f = a.f, air = b.air;
-		const r = flights.get( name ) ?? { birds: new Set(), samples: 0, low: 0, least: Infinity, landed: 0, strayed: 0, farthest: 0 };
+		const r = flights.get( name ) ?? { birds: new Set(), samples: 0, low: 0, least: Infinity, landed: 0, strayed: 0, farthest: 0, footing: 0, foot: '', lowest: '' };
 		flights.set( name, r );
 		r.birds.add( i );
 		r.samples ++;
-		const clear = f.y - air.top( f.x, f.z ), off = air.coast( f.x, f.z );
-		r.least = Math.min( r.least, clear );
-		if ( clear < CLEAR ) r.low ++;
+		const off = air.coast( f.x, f.z );
 		if ( off > STRAY ) r.strayed ++;
 		if ( off < 0 && AT_SEA.includes( name ) ) r.landed ++;
 		r.farthest = Math.max( r.farthest, off );
+		if ( a.state === 'perched' ) {
+
+			const g = air.ground( f.x, f.z );
+			if ( Math.abs( f.y - g ) > FOOT ) foot( r, `standing ${ ( f.y - g ).toFixed( 2 ) } m off its ground` );
+			else if ( ! air.open( f.x, f.z, CANOPY ) ) foot( r, 'standing under a crown' );
+
+		} else if ( a.state === 'float' ) {
+
+			// (a pelican comes up from its plunge FLOAT_SETTLE metres up and settles onto the water)
+			if ( f.y < 0.02 - FOOT || f.y > FLOAT_SETTLE + FOOT ) foot( r, `floating ${ f.y.toFixed( 2 ) } m over the sea` );
+			else if ( off < 0 ) foot( r, `floating ${ ( - off ).toFixed( 1 ) } m inland` );
+
+		} else if ( ! DOWN.includes( a.state ) ) {
+
+			const clear = f.y - air.top( f.x, f.z );
+			if ( clear < r.least ) { r.least = clear; r.lowest = a.state; }
+			if ( clear < CLEAR ) r.low ++;
+
+		}
 
 	} );
 	const t0 = performance.now();
@@ -431,9 +482,27 @@ function birdRuns( make, span ) {
 	jumped.advance( to );
 	const fresh = make();
 	fresh.advance( to );
+	// someone walks up to a standing bird: it must be off its perch within a second
+	const scared = make();
+	scared.advance( FROM );
+	const still = scared.state.find( ( s ) => s.state === 'perched' );
+	let flushed = false;
+	if ( still ) {
+
+		const p = still.perch;
+		scared.near.push( { x: p.x + SCARE, y: p.y + 1, z: p.z, speed: 1 } );
+		for ( let t = FROM; t < FROM + 1; t += 1 / 60 ) scared.advance( t );
+		flushed = still.state !== 'perched';
+
+	}
 	const bytes = birdBytes( a );
 	return {
 		line: !! a.line,
+		perches: a.perches.length,
+		flushed,
+		// (a pelican rests only where the land gives a low perch)
+		missing: BIRD_DOINGS.filter( ( d ) => ! seen.has( d ) && ( d !== 'pelican:perched' || a.perches.some( ( p ) => p.pelican ) ) ),
+		span,
 		flights: [ ...flights ].map( ( [ name, r ] ) => ( { name, ...r, birds: r.birds.size } ) ),
 		repeat: bytes.equals( birdBytes( again ) ),
 		frameRate: bytes.equals( birdBytes( odd ) ),
@@ -448,9 +517,10 @@ function birdRuns( make, span ) {
 function flightFailures( r ) {
 
 	const out = [];
-	if ( r.low ) out.push( `${ r.low } bird-samples under ${ CLEAR } m over what stands under them (the least ${ r.least.toFixed( 2 ) } m)` );
+	if ( r.low ) out.push( `${ r.low } bird-samples under ${ CLEAR } m over what stands under them (the least ${ r.least.toFixed( 2 ) } m, ${ r.lowest })` );
 	if ( r.strayed ) out.push( `${ r.strayed } bird-samples more than ${ STRAY } m off the coast` );
 	if ( r.landed ) out.push( `${ r.landed } bird-samples over land` );
+	if ( r.footing ) out.push( `${ r.footing } bird-samples standing off their ground or under a crown, or floating off the sea (the first: ${ r.foot })` );
 	return out;
 
 }
@@ -651,6 +721,9 @@ async function main() {
 		if ( ! m.frameRate ) birdFaults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
 		if ( ! m.jump ) birdFaults.push( `${ at }: a scene jump differs from a fresh load at its time` );
 		if ( ! m.line ) birdFaults.push( `${ at }: no loop round the island fits the pelicans' line` );
+		if ( ! m.perches ) birdFaults.push( `${ at }: the land gave no perch` );
+		else if ( ! m.flushed ) birdFaults.push( `${ at }: a perched bird stayed with someone ${ SCARE } m off` );
+		for ( const doing of m.missing ) birdFaults.push( `${ at }: no bird was seen ${ doing } in ${ m.span } s` );
 		for ( const name of BIRD_FLIGHTS ) if ( ! m.flights.some( ( f ) => f.name === name ) ) birdFaults.push( `${ at }: no bird flies as ${ name }` );
 		for ( const f of m.flights ) for ( const line of flightFailures( f ) ) birdFaults.push( `${ at } ${ f.name }: ${ line }` );
 
@@ -701,13 +774,13 @@ async function main() {
 			for ( const r of results ) {
 
 				const m = r.flight;
-				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second` );
+				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second; ${ m.perches } perches, a walker ${ m.flushed ? 'flushes' : 'does NOT flush' } a perched bird; ${ m.missing.length ? `not seen: ${ m.missing.join( ', ' ) }` : 'every behaviour seen' }` );
 				for ( const f of m.flights ) console.log( `  ${ f.name }: ${ f.birds } birds; clearance at least ${ f.least.toFixed( 2 ) } m, at most ${ f.farthest.toFixed( 0 ) } m off the coast` );
 
 			}
 			for ( const f of birdFaults ) console.log( `FAIL ${ f }` );
 			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/Birds.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
-			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the bamboo' );
+			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the bamboo; every world had perches, every behaviour and a perched bird that flushed' );
 
 		}
 		const s = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;

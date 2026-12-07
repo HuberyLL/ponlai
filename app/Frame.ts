@@ -101,7 +101,8 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 				},
 				localLights: () => stages.night(),
 				afterNight: ( nightAmbient ) => stages.tintSward( nightAmbient ),
-				afterWeather: ( dt ) => stages.advanceLife( dt ),
+				// (the birds keep from the islanders as they were last shown)
+				afterWeather: ( dt ) => stages.advanceLife( dt, game ? game.walkers() : null ),
 				afterRelight( dt, rawDt ) {
 
 					stages.advanceIslanders( dt );

@@ -246,7 +246,19 @@ and circle on updrafts; the terns patrol lanes outside the surf; the pelicans sk
 line round the island, and a few circle higher over the water; the frigatebirds soar on still
 wings. Their heights fit the island view, which looks down from tens of metres: the frigatebirds
 soar 30 to 55 m up, not the hundred metres and more that the species reach, and the gulls' updrafts
-end at 40 m. Their numbers follow the coast's length: on a medium island, about 18 birds aloft.
+end at 40 m. Their numbers follow the coast's length: on a medium island, about 28 birds, of them
+about 18 aloft at a time.
+
+They also come down. The gulls stand on perches the land offers (dry, level spots on the rock above
+the beach and on the sand, never under a bamboo crown), face into the wind, shuffle, preen and
+stretch, and go to them at dusk to stay the night. The terns hover into the wind over the water,
+then plunge with a splash and come up again. The pelicans plunge with a twist, float on the swell
+while their pouches drain, run off the water to take off, and rest on low perches. A bird on the
+water rides the long waves.
+
+They keep from the islanders: a bird on its perch takes off when someone walks too near (a gull
+sooner on the open sand), a pelican on the water leaves, and no bird lands where someone stands.
+The gulls follow the islanders too, roaming near them often, as gulls follow people for food.
 
 ## The islanders
 

@@ -129,7 +129,7 @@ give: automation, A/B statistics and our own pass names.
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
 | Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
-| Whether every flight of the seabirds flies on worlds of every size, the same each way, clear of the land, the sea and the bamboo | `tools/island/verify-sea-life.mjs --birds` |
+| Whether every flight of the seabirds flies on worlds of every size, the same each way, clear of the land, the sea and the bamboo, and whether the birds perch, plunge, float and flee from the islanders | `tools/island/verify-sea-life.mjs --birds` |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |

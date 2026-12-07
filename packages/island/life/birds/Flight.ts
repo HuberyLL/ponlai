@@ -6,7 +6,7 @@
 
 import type { Rng } from '../../../render/data.ts';
 import { BIRD, SPECIES, type BirdKind, type Species } from './BirdShapes.ts';
-import { flapWings, qYawPitchRoll, setHead, tuckLegs, type Glide, type Pose } from './BirdPose.ts';
+import { flapWings, groundPose, qYawPitchRoll, setHead, setWings, standHeight, tuckLegs, type Glide, type Pose } from './BirdPose.ts';
 
 // How each species flies, and the flight model every flying bird shares.
 //
@@ -22,7 +22,11 @@ import { flapWings, qYawPitchRoll, setHead, tuckLegs, type Glide, type Pose } fr
 // What the pose is drawn from is kept as a sample of plain numbers each step (`sample`, SAMPLE's
 // fields): the birds are drawn between their last two steps, each field interpolated linearly (the
 // heading and the wingbeat's phase are kept unwrapped, so they interpolate across a turn), and the
-// pose is made from the blend (`flightPose`).
+// pose is made from the blend (`birdPose`). A bird not in the air is a flyer in another mode
+// (`MODE`): standing (on its feet at ( x, y, z ), its body pitched by `pitch`, stepping by `gait`
+// and `stride`, its wings folded and now and then stretched), floating (its body at ( x, y, z ) on
+// the water, bobbing by its pitch and roll) or under the water (not drawn); two samples of
+// different modes are never blended (Birds.ts takes the nearer).
 
 const GRAV = 9.81;
 const TAU = Math.PI * 2;
@@ -61,11 +65,17 @@ export const FLIGHT: Readonly<Record<BirdKind, FlightTable>> = {
 /** The fields of a flyer's sample (`Flyer.sample`): where it is (m), its heading, pitch and roll
  * (rad), its wingbeat's phase (unwrapped) and amplitude, its body's heave (m), how far it is in a
  * dive, a flare and a hover (0..1), its tail's spread and pitch, its head's yaw and pitch, its legs
- * let down (0..1) and its wings folded (0..1). */
+ * let down (0..1), its wings folded (0..1), its mode (MODE), a standing bird's step (its phase and
+ * stride, the model's units) and its wings' stretch (0..1), and how much the sea's long waves lift
+ * it (0..1: BirdMaterial.ts). */
 export const SAMPLE = {
 	X: 0, Y: 1, Z: 2, YAW: 3, PITCH: 4, ROLL: 5, PHASE: 6, AMP: 7, HEAVE: 8, DIVE: 9, FLARE: 10,
-	HOVER: 11, SPREAD: 12, TAIL: 13, HEAD_YAW: 14, HEAD_PITCH: 15, LEGS: 16, FOLD: 17, N: 18,
+	HOVER: 11, SPREAD: 12, TAIL: 13, HEAD_YAW: 14, HEAD_PITCH: 15, LEGS: 16, FOLD: 17, MODE: 18,
+	GAIT: 19, STRIDE: 20, STRETCH: 21, WAVE: 22, N: 23,
 } as const;
+
+/** A flyer's modes: in the air, standing on its feet, floating on the water, under it (not drawn). */
+export const MODE = { AIR: 0, STAND: 1, FLOAT: 2, UNDER: 3 } as const;
 
 /** The wind the birds feel: its velocity over the ground (m/s), the way it blows. */
 export interface Breeze { x: number; z: number }
@@ -119,6 +129,10 @@ export class Flyer {
 	extraPitch = 0;
 	/** a roll offset (a pelican twisting into its dive) */
 	twirl = 0;
+	/** its mode (MODE), a standing bird's step (phase, stride) and wings' stretch, and the waves'
+	 * lift (the sample's fields) */
+	mode: number = MODE.AIR;
+	gait = 0; stride = 0; stretch = 0; wave = 0;
 	private heave = 0;
 
 	/** `rng`: the bird's own generator; `scale`, its drawn scale. */
@@ -242,6 +256,35 @@ export class Flyer {
 		out[ S.SPREAD ] = this.tailSpread; out[ S.TAIL ] = this.tailPitch;
 		out[ S.HEAD_YAW ] = this.headYaw; out[ S.HEAD_PITCH ] = this.headPitch;
 		out[ S.LEGS ] = this.legs; out[ S.FOLD ] = this.fold;
+		out[ S.MODE ] = this.mode; out[ S.GAIT ] = this.gait; out[ S.STRIDE ] = this.stride;
+		out[ S.STRETCH ] = this.stretch; out[ S.WAVE ] = this.wave;
+
+	}
+
+	/** Takes it out of the air: its flight's pose cleared (no flapping, no bank, legs and dive), in
+	 * `mode`. */
+	ground( mode: number ): void {
+
+		this.mode = mode;
+		this.flap = this.flapWant = 0;
+		this.bank = this.twirl = this.gamma = 0;
+		this.vx = this.vy = this.vz = 0;
+		this.dive = this.flare = this.hover = this.legs = this.extraPitch = 0;
+		this.heave = 0;
+
+	}
+
+	/** Moves its wingbeat's phase to `phase` the short way (it is kept unwrapped). */
+	phaseTo( phase: number ): void {
+
+		this.phase += angleDiff( phase, this.phase );
+
+	}
+
+	/** Turns it to heading `yaw` the short way (it is kept unwrapped). */
+	turnTo( yaw: number ): void {
+
+		this.yaw += angleDiff( yaw, this.yaw );
 
 	}
 
@@ -249,9 +292,53 @@ export class Flyer {
 
 const _g: Glide = { elev: 0, sweep: 0, twist: 0, elbow: 0, wrist: 0, hand: 0 };
 
-/** Poses a flying bird from a sample (SAMPLE's fields): its wings in its species' glide, bent
- * further diving and flaring, beating at the sample's phase and amplitude. */
-export function flightPose( P: Pose, s: Float64Array ): void {
+/** Poses a bird from a sample (SAMPLE's fields), by its mode (under the water, as it was: it is not
+ * drawn). */
+export function birdPose( P: Pose, s: Float64Array ): void {
+
+	const mode = s[ SAMPLE.MODE ];
+	P.wave = s[ SAMPLE.WAVE ];
+	if ( mode === MODE.STAND ) standPose( P, s );
+	else if ( mode === MODE.FLOAT ) floatPose( P, s );
+	else if ( mode === MODE.AIR ) flightPose( P, s );
+
+}
+
+// A standing bird: on its feet, its wings folded and stretched up by the sample's stretch, as
+// tidewater's perched birds stand.
+function standPose( P: Pose, s: Float64Array ): void {
+
+	const S = SAMPLE, sp = P.sp, pelican = P.species === BIRD.PELICAN, L = sp.length;
+	const stride = s[ S.STRIDE ];
+	groundPose( P, s[ S.X ], s[ S.Y ], s[ S.Z ], s[ S.YAW ], s[ S.PITCH ], standHeight( sp ) * ( pelican ? 0.92 : 1 ) * P.scale,
+		s[ S.GAIT ], stride, sp.legs.toe * 0.3 * Math.min( 1, stride / ( sp.legs.toe * 0.8 ) ) );
+	setHead( P, s[ S.HEAD_YAW ], s[ S.HEAD_PITCH ], 0, ( pelican ? - 0.02 : 0.03 ) * L, ( pelican ? - 0.04 : 0.01 ) * L );
+	const k = s[ S.STRETCH ];
+	P.fold = s[ S.FOLD ] * ( 1 - k * 0.85 );
+	setWings( P, 0.2 + k * 0.9, - 0.2 * k, 0.1, 0.5 - k * 0.3, 0.6 - k * 0.4, 0.1 );
+	P.tailPitch = 0.12;
+	P.tailSpread = 0.9;
+
+}
+
+// A bird floating on the water: its wings folded, its legs tucked, its body bobbing.
+function floatPose( P: Pose, s: Float64Array ): void {
+
+	const S = SAMPLE;
+	qYawPitchRoll( P.q, s[ S.YAW ], s[ S.PITCH ], s[ S.ROLL ] );
+	P.pos[ 0 ] = s[ S.X ]; P.pos[ 1 ] = s[ S.Y ]; P.pos[ 2 ] = s[ S.Z ];
+	setHead( P, 0, s[ S.HEAD_PITCH ], 0, - 0.02, - 0.03 );
+	P.fold = 1;
+	setWings( P, 0.2, 0, 0.1, 0.5, 0.6, 0.1 );
+	tuckLegs( P );
+	P.tailPitch = - 0.1;
+	P.tailSpread = 0.9;
+
+}
+
+// A flying bird: its wings in its species' glide, bent further diving and flaring, beating at the
+// sample's phase and amplitude.
+function flightPose( P: Pose, s: Float64Array ): void {
 
 	const S = SAMPLE, g = FLIGHT[ P.species ].glide;
 	const dv = s[ S.DIVE ], fl = s[ S.FLARE ];

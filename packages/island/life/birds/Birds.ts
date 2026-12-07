@@ -1,15 +1,20 @@
 import * as THREE from 'three/webgpu';
 import { hash3i, mulberry32 } from '../../../render/data.ts';
+import type { TrampleWalker } from '../../world/Trample.ts';
 import { BIRD, SPECIES, type BirdKind } from './BirdShapes.ts';
 import { createPose, groundPose, setHead, setWings, flapWings, tuckLegs, standHeight, storePrevious, qYawPitchRoll, type Pose } from './BirdPose.ts';
 import { BirdBatch } from './BirdBatch.ts';
+import type { BirdWaves } from './BirdMaterial.ts';
 import { BirdAir, type Culm } from './BirdAir.ts';
-import { FLIGHT, Flyer, SAMPLE, flightPose, type Breeze } from './Flight.ts';
-import type { Bird } from './Aloft.ts';
-import { startGull, stepGull } from './Gulls.ts';
+import { findPerches, type Perch } from './BirdPerches.ts';
+import { FLIGHT, Flyer, MODE, SAMPLE, birdPose, type Breeze } from './Flight.ts';
+import { waveShare, type Bird, type Coast, type Near } from './Aloft.ts';
+import { startGull, startPerchedGull, stepGull } from './Gulls.ts';
 import { Lanes, startTern, stepTern } from './Terns.ts';
-import { Line, startForage, startLine, stepForage, stepLine } from './Pelicans.ts';
+import { Line, startForage, startLine, startRestingPelican, stepLine, stepPelican } from './Pelicans.ts';
 import { startFrigate, stepFrigate } from './Frigates.ts';
+import { BirdSplash } from './Splash.ts';
+import type { SprayLight } from '../../../render/index.ts';
 import type { SeaHabitat } from '../SeaHabitat.ts';
 import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 
@@ -21,12 +26,20 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 // island view, which looks down from tens of metres, does not lose them: `SCALE` over tidewater's
 // model (BirdShapes.ts), by the rule in docs/design/life-and-islanders.md (The coast's birds).
 //
-// The URL option `birds=off` (IslandSettings.ts) leaves them out: nothing of them is built. They fly
-// so far (perching, landing and the sanderlings come next): the gulls roam and
-// circle on updrafts (Gulls.ts), the terns patrol lanes off the coast (Terns.ts), the pelicans fly
-// a line round the island and forage (Pelicans.ts), the frigatebirds soar (Frigates.ts). Their
-// routes and goals come from the land (BirdAir.ts), and their numbers follow the coast's length
-// (`ROSTER`).
+// The URL option `birds=off` (IslandSettings.ts) leaves them out: nothing of them is built. The
+// gulls roam, circle on updrafts and come down onto perches (Gulls.ts, Perching.ts), the terns
+// patrol lanes off the coast, hover and plunge (Terns.ts), the pelicans fly a line round the
+// island, forage, plunge, float and rest on low perches (Pelicans.ts), the frigatebirds soar
+// (Frigates.ts); the sanderlings come next. Their routes, goals and perches come from the land
+// (BirdAir.ts, BirdPerches.ts), and their numbers follow the coast's length (`ROSTER`). A plunge
+// splashes (Splash.ts), and a bird on or just over the sea rides its long waves (BirdMaterial.ts).
+//
+// They keep from the islanders (Perching.ts, Pelicans.ts): the game's walkers, read once a frame
+// where their feet are and how fast they go, held through the frame's steps (`update`); the gulls
+// roam near them too. The walkers' places are not a function of the scene clock (the game's clock
+// runs apart from it), so in the game the birds follow the calls made, not the scene time alone;
+// the art review (`?review`) passes none, and its birds are the scene time's alone. The day's
+// share (the sun's elevation, read once a frame) sends the gulls to their perches at dusk.
 //
 // They are a stepped simulation (ARCHITECTURE.md, rule 4), as the sea's schools are
 // (SeaLife.ts): every bird steps on a grid of the scene clock, RATE steps a second (a frame takes
@@ -64,17 +77,27 @@ const RATE = 20, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE;
 // pelicans' line and its foragers, the frigatebirds. Tidewater's bay has 15 gulls (four aloft), 4
 // terns, a line of 5 pelicans and 2 foragers, and 5 frigatebirds over a wider sea.
 const COAST = 320;
+// The roster's places: the gulls aloft, perched on rock (on any perch where the coast has none) and
+// loafing on the sand, the terns, the
+// pelicans' line, its foragers and those resting on low perches, the frigatebirds. Tidewater's bay
+// has 15 gulls (seven perched, four on the beach, four aloft), 4 terns, 9 pelicans (a line of 5, 2
+// foragers, 2 resting) and 5 frigatebirds over a wider sea.
 const ROSTER = [
-	{ flight: 'gull', kind: BIRD.GULL, n: 6, least: 2 },
+	{ flight: 'gull', kind: BIRD.GULL, n: 4, least: 1 },
+	{ flight: 'perch', kind: BIRD.GULL, n: 6, least: 2 },
+	{ flight: 'sand', kind: BIRD.GULL, n: 4, least: 1 },
 	{ flight: 'tern', kind: BIRD.TERN, n: 3, least: 1 },
 	{ flight: 'line', kind: BIRD.PELICAN, n: 5, least: 3 },
 	{ flight: 'forage', kind: BIRD.PELICAN, n: 2, least: 1 },
+	{ flight: 'rest', kind: BIRD.PELICAN, n: 2, least: 1 },
 	{ flight: 'frigate', kind: BIRD.FRIGATE, n: 2, least: 1 },
 ] as const;
-/** A bird's flight in the roster. */
+/** A bird's place in the roster: how it starts. */
 export type BirdFlight = typeof ROSTER[ number ][ 'flight' ];
 // the hashes' salts: a start's generator, a bird's plumage and size
 const SALT_START = 0xb1d5, SALT_LOOK = 0x9a1e;
+// the splashes kept (the oldest gives way to a new one)
+const SPLASHES = 16;
 
 // the lineup: each species with its seeds (the plumage's variants: BirdMaterial.ts)
 const LINEUP: readonly { kind: BirdKind; seeds: readonly number[] }[] = [
@@ -89,8 +112,13 @@ const CAPACITY = 256;
 
 const _q: [ number, number, number, number ] = [ 0, 0, 0, 1 ];
 
-// a bird of the roster: its flight and, in the pelicans' line, its place
-interface Member { flight: BirdFlight; kind: BirdKind; slot: number }
+// a bird of the roster: its place, its species, and its number among the place's `of`
+interface Member { flight: BirdFlight; kind: BirdKind; slot: number; of: number }
+const _v = new THREE.Vector2(), _w = new THREE.Vector2();
+// how long ago a walker's second place is read, for its speed (s of its trail's clock)
+const PACE = 0.5;
+// the day's share by the sun's elevation (degrees): night under the first, day over the second
+const DAWN = [ - 4, 2 ] as const;
 
 /** How the birds fly, without anything drawn: their roster on the land and their stepped
  * simulation (tools/island/verify-sea-life.mjs `--birds` runs it headless). */
@@ -102,15 +130,32 @@ export class BirdsMotion {
 	readonly line: Line | null;
 	/** The terns' lanes, or null where no loop fits off the coast. */
 	readonly lanes: Lanes | null;
+	/** The perches round the coast (BirdPerches.ts), found at the first advance. */
+	perches: Perch[] = [];
+	/** The people the birds keep from, and the day's share (1 by day, 0 by night): what a frame
+	 * sets, held through its steps (the header). */
+	readonly near: Near[] = [];
+	day = 1;
+	/** The splashes made, each ( scene time, x, z, size ), the newest at `splashCount - 1` modulo
+	 * SPLASHES (none made: the time is -Infinity). */
+	readonly splashes = new Float64Array( SPLASHES * 4 );
+	splashCount = 0;
 	protected readonly heightAt: ( x: number, z: number ) => number;
-	private readonly members: Member[] = [];
-	protected readonly birds: Bird[] = [];
+	private members: Member[] = [];
+	// the order the members start in (`restart`)
+	private startOrder: number[] = [];
+	protected birds: Bird[] = [];
+	// whether the perches and the roster are laid out, and the perches the perched gulls start on
+	private laidOut = false;
+	private onRock: ( p: Perch ) => boolean = () => true;
 	// the clock's step at the last advance, whether the next starts the birds again, and where the
 	// last advance's time lies past its step (0 .. 1)
 	private stepNumber = 0;
 	private restartDue = true;
 	protected between = 0;
 	private readonly blend = new Float64Array( SAMPLE.N );
+	// what each step reads (Aloft.ts `Coast`)
+	private readonly coast: { air: BirdAir; perches: Perch[]; near: Near[]; day: number; time: number; splash( x: number, z: number, k: number ): void };
 
 	/** `heightAt`: the land's top (m); `habitat`, the sea's habitat over the same land. */
 	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat ) {
@@ -119,16 +164,44 @@ export class BirdsMotion {
 		this.air = new BirdAir( heightAt, habitat );
 		this.line = Line.round( this.air );
 		this.lanes = Lanes.round( this.air );
+		const splashes = this.splashes;
+		this.coast = {
+			air: this.air, perches: this.perches, near: this.near, day: 1, time: 0,
+			splash: ( x, z, k ) => {
+
+				const o = ( this.splashCount ++ % SPLASHES ) * 4;
+				splashes[ o ] = this.coast.time; splashes[ o + 1 ] = x; splashes[ o + 2 ] = z; splashes[ o + 3 ] = k;
+
+			},
+		};
+
+	}
+
+	// The perches and the roster, from the land and the crowns: each place of the roster scaled by
+	// the coast's length, a place whose perches or loop the island lacks flying instead (the line's
+	// pelicans and the resting ones forage, the terns and the perched gulls roam as gulls).
+	private layout(): void {
+
+		this.perches = this.coast.perches = findPerches( this.air );
+		// (on a low coast with no rock, the perched gulls stand on the sand too)
+		const rock = this.perches.some( ( p ) => p.kind === 'rock' );
+		this.onRock = rock ? ( p ) => p.kind === 'rock' : () => true;
+		const has = ( flight: BirdFlight ) => this.perches.some( flight === 'sand' ? ( p ) => p.kind === 'sand' : flight === 'perch' ? this.onRock : ( p ) => p.pelican );
 		const share = this.air.coastLength / COAST;
+		this.members = [];
 		for ( const R of ROSTER ) {
 
-			// (without a loop round the island, the line's birds forage and the terns roam as gulls)
-			const flight = R.flight === 'line' && ! this.line ? 'forage' : R.flight === 'tern' && ! this.lanes ? 'gull' : R.flight;
+			const flight: BirdFlight = R.flight === 'line' && ! this.line ? 'forage'
+				: R.flight === 'tern' && ! this.lanes ? 'gull'
+					: ( R.flight === 'perch' || R.flight === 'sand' ) && ! has( R.flight ) ? 'gull'
+						: R.flight === 'rest' && ! has( 'rest' ) ? 'forage' : R.flight;
 			const n = Math.max( R.least, Math.round( R.n * share ) );
-			for ( let slot = 0; slot < n; slot ++ ) this.members.push( { flight, kind: R.kind, slot } );
+			for ( let slot = 0; slot < n; slot ++ ) this.members.push( { flight, kind: R.kind, slot, of: n } );
 
 		}
-		this.members.forEach( ( m, id ) => {
+		const first = ( m: Member ) => m.flight === 'rest' ? 0 : 1;
+		this.startOrder = this.members.map( ( _, id ) => id ).sort( ( i, j ) => first( this.members[ i ] ) - first( this.members[ j ] ) || i - j );
+		this.birds = this.members.map( ( m, id ) => {
 
 			const look = hash3i( id, 0, SALT_LOOK ), scale = SCALE[ m.kind ] * ( 0.92 + 0.16 * hash3i( id, 1, SALT_LOOK ) );
 			const P = createPose( m.kind, look );
@@ -136,16 +209,19 @@ export class BirdsMotion {
 			const samples: Bird[ 'samples' ] = [ new Float64Array( SAMPLE.N ), new Float64Array( SAMPLE.N ), new Float64Array( SAMPLE.N ) ];
 			// (its flight and generator are made at each start: `restart`)
 			const rng = mulberry32( id );
-			this.birds.push( { id, kind: m.kind, P, samples, f: new Flyer( m.kind, rng, scale ), rng, state: '', t: 0 } );
+			return { id, kind: m.kind, P, samples, f: new Flyer( m.kind, rng, scale ), rng, state: '', t: 0 };
 
 		} );
+		this.laidOut = true;
 
 	}
 
-	/** The bamboo's culms, whose crowns the birds keep clear of (before the first frame). */
+	/** The bamboo's culms, whose crowns the birds keep clear of and perch out from under (before
+	 * the first frame). */
 	standOver( culms: readonly Culm[] ): void {
 
 		this.air.standOver( culms );
+		this.laidOut = false;
 		this.restartDue = true;
 
 	}
@@ -161,6 +237,8 @@ export class BirdsMotion {
 	 * WARMUP steps back and the steps from there (the header). */
 	advance( time: number ): void {
 
+		if ( ! this.laidOut ) this.layout();
+		this.coast.day = this.day;
 		const N = Math.floor( time * RATE );
 		if ( this.restartDue || N < this.stepNumber || N - this.stepNumber > CATCHUP ) {
 
@@ -180,56 +258,90 @@ export class BirdsMotion {
 
 	}
 
-	/** Each bird's flight in the roster (`state`'s order). */
+	/** Each bird's place in the roster (`state`'s order). */
 	get flights(): readonly BirdFlight[] {
 
 		return this.members.map( ( m ) => m.flight );
 
 	}
 
-	// starts every bird at step k: its generator from its place and k, its flight's start
+	// starts every bird at step k: its generator from its place and k, its place's start, the
+	// perches free and the splashes gone
 	private restart( k: number ): void {
 
 		this.stepNumber = k;
-		const time = k * STEP;
-		this.members.forEach( ( m, id ) => {
+		const time = this.coast.time = k * STEP;
+		for ( const p of this.perches ) p.bird = - 1;
+		this.splashes.fill( - Infinity );
+		this.splashCount = 0;
+		const coast = this.coast as Coast;
+		// (the resting pelicans first: they take only the low perches, which the gulls would fill)
+		for ( const id of this.startOrder ) {
 
-			const a = this.birds[ id ];
+			const m = this.members[ id ], a = this.birds[ id ];
 			a.rng = mulberry32( Math.floor( hash3i( id, k, SALT_START ) * 4294967296 ) );
 			a.f = new Flyer( m.kind, a.rng, a.P.scale );
-			a.goal = a.circle = a.home = a.lane = a.slot = a.dir = undefined;
+			a.goal = a.circle = a.home = a.lane = a.slot = a.dir = a.perch = a.landing = a.head = undefined;
+			a.shuffle = a.stretch = a.fold = a.alarm = a.twist = undefined;
 			a.t = 0;
 			switch ( m.flight ) {
 
-				case 'gull': startGull( a, this.air ); break;
+				case 'gull': startGull( a, coast ); break;
+				case 'perch': startPerchedGull( a, coast, this.perchFor( m, this.onRock ) ); break;
+				case 'sand': startPerchedGull( a, coast, this.perchFor( m, ( p ) => p.kind === 'sand' ) ); break;
 				case 'tern': startTern( a, this.lanes! ); break;
 				case 'line': startLine( a, this.line!, m.slot, time ); break;
 				case 'forage': startForage( a, this.air, true ); break;
+				case 'rest': startRestingPelican( a, coast, this.perchFor( m, ( p ) => p.pelican ) ); break;
 				case 'frigate': startFrigate( a, this.air ); break;
 
 			}
-			a.f.animate( 0 );
+			if ( a.f.mode === MODE.AIR ) a.f.animate( 0 );
+			a.f.wave = this.wave( a );
 			for ( const s of a.samples ) a.f.sample( s );
 
-		} );
+		}
+
+	}
+
+	// the perch a member of the roster starts on: its share of the way round the perches of its
+	// kind, or the next free one past it; null with none free
+	private perchFor( m: Member, kind: ( p: Perch ) => boolean ): Perch | null {
+
+		const list = this.perches.filter( kind );
+		for ( let i = 0; i < list.length; i ++ ) {
+
+			const p = list[ ( Math.floor( ( m.slot + 0.5 ) * list.length / m.of ) + i ) % list.length ];
+			if ( p.bird < 0 ) return p;
+
+		}
+		return null;
+
+	}
+
+	// how much the sea's long waves lift `a` (Aloft.ts `waveShare`; none standing)
+	private wave( a: Bird ): number {
+
+		const f = a.f;
+		return f.mode === MODE.STAND ? 0 : waveShare( this.air, f.x, f.y, f.z );
 
 	}
 
 	// one step of every bird, to the next step's time
 	private step(): void {
 
-		const time = ( this.stepNumber + 1 ) * STEP, air = this.air;
+		const time = this.coast.time = ( this.stepNumber + 1 ) * STEP, coast = this.coast as Coast, air = this.air;
 		for ( const a of this.birds ) {
 
-			switch ( a.state ) {
+			switch ( a.kind ) {
 
-				case 'fly': case 'circle': stepGull( a, air, STEP ); break;
-				case 'patrol': stepTern( a, this.lanes!, air, STEP, time ); break;
-				case 'line': stepLine( a, this.line!, STEP, time ); break;
-				case 'forage': stepForage( a, air, STEP ); break;
-				case 'soar': stepFrigate( a, air, STEP ); break;
+				case BIRD.GULL: stepGull( a, coast, STEP ); break;
+				case BIRD.TERN: if ( this.lanes && a.lane ) stepTern( a, this.lanes, coast, STEP ); else stepGull( a, coast, STEP ); break;
+				case BIRD.PELICAN: if ( a.state === 'line' ) stepLine( a, this.line!, STEP, time ); else stepPelican( a, coast, STEP ); break;
+				case BIRD.FRIGATE: stepFrigate( a, air, STEP ); break;
 
 			}
+			a.f.wave = this.wave( a );
 			// the oldest sample takes the new step's
 			const s = a.samples;
 			const oldest = s[ 0 ];
@@ -241,12 +353,14 @@ export class BirdsMotion {
 
 	}
 
-	/** The bird's sample `u` steps past its last but one (-1 .. 1): its samples blended. */
+	/** The bird's sample `u` steps past its last but one (-1 .. 1): its samples blended; of two
+	 * samples in different modes, the nearer. */
 	protected sampleAt( a: Bird, u: number ): Float64Array {
 
 		const s = a.samples, out = this.blend;
 		const [ p, q, f ] = u < 0 ? [ s[ 0 ], s[ 1 ], u + 1 ] : [ s[ 1 ], s[ 2 ], u ];
-		for ( let i = 0; i < SAMPLE.N; i ++ ) out[ i ] = p[ i ] + ( q[ i ] - p[ i ] ) * f;
+		if ( p[ SAMPLE.MODE ] !== q[ SAMPLE.MODE ] ) out.set( f < 0.5 ? p : q );
+		else for ( let i = 0; i < SAMPLE.N; i ++ ) out[ i ] = p[ i ] + ( q[ i ] - p[ i ] ) * f;
 		return out;
 
 	}
@@ -257,18 +371,28 @@ export class BirdsMotion {
 export class Birds extends BirdsMotion {
 
 	readonly batch: BirdBatch;
+	/** The splashes' spray, once made (`attachSplash`). */
+	private splash: BirdSplash | null = null;
 	private poses: Pose[] = [];
 
-	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat ) {
+	/** `waves`: the sea's long waves, which the birds on the water ride (BirdMaterial.ts). */
+	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat, waves: BirdWaves | null = null ) {
 
 		super( heightAt, habitat );
-		this.batch = new BirdBatch( CAPACITY );
+		this.batch = new BirdBatch( CAPACITY, waves );
 
 	}
 
 	get mesh(): THREE.Mesh {
 
 		return this.batch.mesh;
+
+	}
+
+	/** Makes the splashes' spray, drawn in `light` (the render pipeline's spray light). */
+	attachSplash( light: SprayLight ): BirdSplash {
+
+		return this.splash = new BirdSplash( SPLASHES, light );
 
 	}
 
@@ -340,23 +464,48 @@ export class Birds extends BirdsMotion {
 	}
 
 	/** Takes the birds to scene time `time` and writes the frame's: `dt`, the frame's scene time
-	 * (0 paused); `wind`, the weather's mean wind. */
-	update( time: number, dt: number, wind: Breeze ): void {
+	 * (0 paused); `wind`, the weather's mean wind; `elevation`, the sun's (degrees); `walkers`, the
+	 * islanders the birds keep from (their feet's trails: world/Trample.ts). */
+	update( time: number, dt: number, wind: Breeze, elevation: number, walkers: readonly TrampleWalker[] ): void {
 
 		this.air.wind.x = wind.x; this.air.wind.z = wind.z;
+		const d = Math.min( 1, Math.max( 0, ( elevation - DAWN[ 0 ] ) / ( DAWN[ 1 ] - DAWN[ 0 ] ) ) );
+		this.day = d * d * ( 3 - 2 * d );
+		this.near.length = 0;
+		for ( const w of walkers ) {
+
+			w.track( 0, _v );
+			w.track( PACE, _w );
+			this.near.push( { x: _v.x, y: this.heightAt( _v.x, _v.y ) + 1, z: _v.y, speed: _v.distanceTo( _w ) / PACE } );
+
+		}
 		this.advance( time );
 		const batch = this.batch, back = Math.max( this.between - dt * RATE, - 1 );
 		batch.begin();
 		for ( const a of this.birds ) {
 
-			flightPose( a.P, this.sampleAt( a, back ) );
-			storePrevious( a.P );
-			flightPose( a.P, this.sampleAt( a, this.between ) );
+			// (under the water it is not drawn; across a change of mode it has no motion)
+			const now = this.sampleAt( a, this.between ), mode = now[ SAMPLE.MODE ];
+			if ( mode === MODE.UNDER ) continue;
+			const before = this.sampleAt( a, back );
+			if ( before[ SAMPLE.MODE ] === mode ) {
+
+				birdPose( a.P, before );
+				storePrevious( a.P );
+				birdPose( a.P, this.sampleAt( a, this.between ) );
+
+			} else {
+
+				birdPose( a.P, this.sampleAt( a, this.between ) );
+				storePrevious( a.P );
+
+			}
 			batch.write( a.P );
 
 		}
 		for ( const P of this.poses ) batch.write( P );
 		batch.end();
+		this.splash?.update( this.splashes, time );
 
 	}
 

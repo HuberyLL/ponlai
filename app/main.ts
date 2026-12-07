@@ -27,7 +27,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash } from '../packages/island/index.ts';
 import { topFromTiles } from '../packages/game/sim/index.ts';
 import { worldJob, landOptions, world } from './WorldBoot.ts';
 import { ISLAND_PEAK } from '../packages/island/land.ts';
@@ -180,11 +180,12 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
 		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
 		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
-		// the seabirds (unless `birds=off`), the same way, and their draw into
-		// the shadow map of what moves
+		// the seabirds (unless `birds=off`), the same way, their splashes and their draw into the
+		// shadow map of what moves
 		if ( island.birds ) {
 
 			await render.latents.latent( 'opaque', [ island.birds.mesh ] );
+			await createBirdSplash( render, island );
 			await island.characterShadow.compileCasters( render.renderer );
 
 		}

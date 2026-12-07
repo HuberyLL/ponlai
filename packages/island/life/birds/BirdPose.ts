@@ -26,6 +26,8 @@ export interface Pose {
 	qH: Quat; headOff: Vec3; fold: number;
 	kneeL: Vec3; footL: Vec3; kneeR: Vec3; footR: Vec3;
 	tailPitch: number; tailSpread: number;
+	/** how much the sea's long waves lift it (0..1: BirdMaterial.ts; the previous frame's the same) */
+	wave: number;
 	pPos: Vec3; pScale: number; pQ: Quat; pQA: Quat; pQB: Quat; pQC: Quat;
 	pKneeL: Vec3; pFootL: Vec3; pKneeR: Vec3; pFootR: Vec3;
 }
@@ -94,7 +96,7 @@ export function createPose( species: BirdKind, seed = 0 ): Pose {
 		pos: v3(), scale: 1, q: q1(), QA: q1(), QB: q1(), QC: q1(),
 		qH: q1(), headOff: v3(), fold: 0,
 		kneeL: v3(), footL: v3(), kneeR: v3(), footR: v3(),
-		tailPitch: 0, tailSpread: 1,
+		tailPitch: 0, tailSpread: 1, wave: 0,
 		pPos: v3(), pScale: 1, pQ: q1(), pQA: q1(), pQB: q1(), pQC: q1(),
 		pKneeL: v3(), pFootL: v3(), pKneeR: v3(), pFootR: v3(),
 	};

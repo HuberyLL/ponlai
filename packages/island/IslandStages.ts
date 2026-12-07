@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -351,7 +351,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	scene.add( island.seaLife.group );
 	// The coast's seabirds (life/birds/Birds.ts), unless `birds=off`; the sea mirrors them (their
 	// mesh's box is the whole air: BirdBatch.ts).
-	island.birds = params.get( 'birds' ) === 'off' ? null : new Birds( surfaceHeights( data ), habitat );
+	island.birds = params.get( 'birds' ) === 'off' ? null : new Birds( surfaceHeights( data ), habitat, waveMaps );
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );
@@ -503,6 +503,18 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 }
 
+/** The seabirds' splashes (life/birds/Splash.ts), after the water: drawn where the storm's spray is
+ * (in the overlay's scene under the temporal modes, else after the sea), and compiled with that
+ * pass (they are drawn from the first frame, but the graph's warm-up ran before they existed). */
+export function createBirdSplash( render: RenderParts, island: IslandParts ): Promise<void> {
+
+	const splash = island.birds?.attachSplash( render.sprayLight );
+	if ( ! splash ) return Promise.resolve();
+	( TEMPORAL ? render.rainScene : render.waterScene ).add( splash.mesh );
+	return render.latents.latent( TEMPORAL ? 'overlay' : 'water', [ splash.mesh ] );
+
+}
+
 /** Holds a box that may rise above all the island grows (a game's prop): the sun's map grows to
  * hold it (`heldOpaque`). */
 export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE.Box3 ): void {
@@ -529,8 +541,9 @@ export interface IslandFrame {
 	night(): number;
 	/** What a closed sky's light turns into in the sward (materials/SwardTint.ts). */
 	tintSward( nightAmbient: number ): void;
-	/** The island's creatures and what the wind takes off it. */
-	advanceLife( dt: number ): void;
+	/** The island's creatures and what the wind takes off it; `walkers`, the islanders the birds
+	 * keep from (none: null). */
+	advanceLife( dt: number, walkers: readonly TrampleWalker[] | null ): void;
 	/** The scene's own islander, where there is one. */
 	advanceIslanders( dt: number ): void;
 	/** The trail through the meadow of `walkers`, or of the scene's own islander when null. */
@@ -595,12 +608,12 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 		},
 
-		advanceLife( dt ) {
+		advanceLife( dt, walkers ) {
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
-			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ) );
+			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ), sky.elevation, walkers ?? [] );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
 			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();

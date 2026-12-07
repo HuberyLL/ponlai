@@ -11,7 +11,10 @@ import type { Breeze } from './Flight.ts';
 // the island's centre and the coast's length (SeaHabitat.ts), the coast along rays from the centre
 // (`edge`: on each ray the farthest land within three radii, as SwimPath.ts `ring` finds it), and
 // the top of the bamboo's crowns over a lattice (`standOver`), so a bird keeps clear of the groves
-// and flies low over the open meadow, the beach and the sea. Nothing is placed by hand: a goal is a
+// and flies low over the open meadow, the beach and the sea. The lattice errs to the high side (a
+// culm's top fills the cells round its own), which is safe for a flight but would close too much of
+// a wooded coast to a bird on its feet; a standing bird asks instead whether any culm stands within
+// a crown's reach of its spot (`open`). Nothing is placed by hand: a goal is a
 // ray's angle and an offset from the coast along it (`around`), so the routes follow the island's
 // own shape and their number follows the coast's length (Birds.ts).
 //
@@ -22,7 +25,7 @@ import type { Breeze } from './Flight.ts';
 // the rays round the island the coast is found along
 const RAYS = 720;
 // the lattice of the crowns' tops (m), and how far round a cell (cells) a crown reaches over it
-const CROWN_CELL = 4, CROWN_REACH = 1;
+const CROWN_CELL = 2, CROWN_REACH = 1;
 
 /** A culm as the bamboo places it (world/BambooGroves.ts `CulmSite`): its foot and height (m). */
 export interface Culm { x: number; y: number; z: number; height: number }
@@ -42,6 +45,8 @@ export class BirdAir {
 	// the crowns' tops (m; -Infinity where none) over a lattice from ( x0, z0 )
 	private crowns = new Float32Array( 0 );
 	private crownN = { x0: 0, z0: 0, nx: 0, nz: 0 };
+	// the culms by the lattice's cell, for `open`
+	private culmCells: Culm[][] = [];
 
 	/** `heightAt`: the land's top (m). */
 	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat ) {
@@ -75,12 +80,15 @@ export class BirdAir {
 		x0 -= CROWN_CELL * ( CROWN_REACH + 1 ); z0 -= CROWN_CELL * ( CROWN_REACH + 1 );
 		const nx = Math.ceil( ( x1 - x0 ) / CROWN_CELL ) + CROWN_REACH + 2, nz = Math.ceil( ( z1 - z0 ) / CROWN_CELL ) + CROWN_REACH + 2;
 		const tops = new Float32Array( nx * nz ).fill( - Infinity );
+		const cells: Culm[][] = Array.from( { length: nx * nz }, () => [] );
 		for ( const c of culms ) {
 
 			const i = Math.floor( ( c.x - x0 ) / CROWN_CELL ), j = Math.floor( ( c.z - z0 ) / CROWN_CELL ), k = j * nx + i;
 			tops[ k ] = Math.max( tops[ k ], c.y + c.height );
+			cells[ k ].push( c );
 
 		}
+		this.culmCells = cells;
 		// each cell takes the tops of the cells round it: a crown spreads past its culm's cell
 		const out = new Float32Array( nx * nz ).fill( - Infinity );
 		for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
@@ -109,6 +117,33 @@ export class BirdAir {
 		const i = Math.floor( ( x - x0 ) / CROWN_CELL ), j = Math.floor( ( z - z0 ) / CROWN_CELL );
 		if ( i < 0 || j < 0 || i >= nx || j >= nz ) return g;
 		return Math.max( g, this.crowns[ j * nx + i ] );
+
+	}
+
+	/** Whether no culm stands within `reach` metres of ( x, z ): open to the sky for a bird on its
+	 * feet there. */
+	open( x: number, z: number, reach: number ): boolean {
+
+		const { x0, z0, nx, nz } = this.crownN, n = Math.ceil( reach / CROWN_CELL );
+		const i = Math.floor( ( x - x0 ) / CROWN_CELL ), j = Math.floor( ( z - z0 ) / CROWN_CELL );
+		for ( let b = Math.max( 0, j - n ); b <= Math.min( nz - 1, j + n ); b ++ ) for ( let a = Math.max( 0, i - n ); a <= Math.min( nx - 1, i + n ); a ++ ) {
+
+			for ( const c of this.culmCells[ b * nx + a ] ) if ( Math.hypot( c.x - x, c.z - z ) < reach ) return false;
+
+		}
+		return true;
+
+	}
+
+	/** The way out to sea from ( x, z ), up the coast's distance field read over `step` metres (unit
+	 * x, z; from the island's centre where the field is level), into `out`. */
+	seaward( x: number, z: number, out: { x: number; z: number }, step = 3 ): { x: number; z: number } {
+
+		let gx = this.coast( x + step, z ) - this.coast( x - step, z ), gz = this.coast( x, z + step ) - this.coast( x, z - step );
+		if ( Math.hypot( gx, gz ) < 1e-6 ) { gx = x - this.centre.x; gz = z - this.centre.z; }
+		const d = Math.hypot( gx, gz ) || 1;
+		out.x = gx / d; out.z = gz / d;
+		return out;
 
 	}
 
