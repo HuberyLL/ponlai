@@ -26,7 +26,9 @@ import { hash3i } from '../../render/data.ts';
 // threat has passed (`calm`) and passes to a fish's neighbours, weakened (RELAY), so it runs
 // through the school ahead of the predator. A slow wander (a relaxed random heading) keeps a still
 // school alive. The steering is a weighted sum (`SchoolTuning`, per kind: the kinds differ by their
-// values alone); the fish turns toward it at most its turn rate and eases its speed toward a
+// values alone); the fish turns toward it with a turn rate of its own that eases toward the steering
+// (TURN_LAG: critically damped, so the heading neither swings with each step's change of neighbours
+// and wander nor overshoots), at most its turn rate, and eases its speed toward a
 // cruise that hurries a fish left behind its target and slows one ahead, times the target's pace
 // (slower at rest). A fish that cannot hover (all but a hovering kind's, `School` `hovers`) never
 // swims slower than SWIM_LEAST of its cruise, and its turn rate falls with its speed under its
@@ -73,6 +75,13 @@ const HOME = 1 / 3;
 // the least speed of a fish that cannot hover, as a share of its cruise (ours: a slow swim, some
 // a third of a body length a second for the larger kinds)
 export const SWIM_LEAST = 0.4;
+// the seconds a fish's turn rate takes to follow its steering (shorter afraid); the steering's
+// neighbours, wander and pushes change from step to step, and a heading that followed them at once
+// swung from side to side
+const TURN_LAG = 0.1;
+
+// an angle wrapped to -pi .. pi
+const angle = ( a: number ) => a - TAU * Math.round( a / TAU );
 
 /** How a kind schools: its values alone distinguish it (SeaLifeMotion.ts). */
 export interface SchoolTuning {
@@ -171,6 +180,8 @@ export class School {
 	private next: Float64Array;
 	// the wander's heading (x, y, z per fish)
 	private readonly wander: Float64Array;
+	// each fish's turn rate (rad/s, about the vertical, > 0 turning toward +x from +z)
+	private readonly spin: Float64Array;
 	// the grid: each cell's first item, the items sorted by cell
 	private cellStart = new Int32Array( 1 );
 	private readonly items: Int32Array;
@@ -193,6 +204,7 @@ export class School {
 		this.prev = new Float64Array( this.n * STRIDE );
 		this.next = new Float64Array( this.n * STRIDE );
 		this.wander = new Float64Array( this.n * 3 );
+		this.spin = new Float64Array( this.n );
 		this.items = new Int32Array( this.n );
 		this.cellOf = new Int32Array( this.n );
 		this.nearI = new Int32Array( tuning.neighbours );
@@ -216,6 +228,7 @@ export class School {
 		}
 		this.prev.set( this.cur );
 		this.wander.fill( 0 );
+		this.spin.fill( 0 );
 		this.stepNumber = k;
 
 	}
@@ -389,47 +402,28 @@ export class School {
 			wn[ wo + 1 ] += ( hash3i( i, k, this.seed + 1 ) * 2 - 1 - wn[ wo + 1 ] ) * u;
 			wn[ wo + 2 ] += ( hash3i( i, k, this.seed + 2 ) * 2 - 1 - wn[ wo + 2 ] ) * u;
 			ex += wn[ wo ] * T.wander; ey += wn[ wo + 1 ] * T.wander * T.flat; ez += wn[ wo + 2 ] * T.wander;
-			// turn toward the steering, at most the turn rate (harder when afraid)
+			// turn toward the steering: the turn's rate a state of its own, eased toward the rate that
+			// would close the angle in TURN_AIM seconds (critically damped, TURN_AIM four times TURN_LAG),
+			// at most the turn rate (both quicker and harder when afraid); the pitch eased toward the
+			// steering's, at most the same rate, within its most
 			const el = Math.sqrt( ex * ex + ey * ey + ez * ez );
-			let nx = dx, ny = dy, nz = dz;
+			// (one that cannot hover: the turn rate times its speed's share of its cruise, under it)
+			const slow = this.least > 0 ? Math.min( 1, Math.max( s, this.least * F.cruise ) / Math.max( F.cruise, 1e-3 ) ) : 1;
+			const most = T.turn * ( 1 + 2 * fear ) * slow, lag = TURN_LAG / ( 1 + fear ), aim = 4 * lag;
+			let yaw = Math.atan2( dx, dz ), pitch = Math.asin( Math.max( - 1, Math.min( 1, dy ) ) ), spinTo = 0, pitchTo = pitch;
 			if ( el > 1e-6 ) {
 
 				ex /= el; ey /= el; ez /= el;
-				// (one that cannot hover: the turn rate times its speed's share of its cruise, under it)
-				const slow = this.least > 0 ? Math.min( 1, Math.max( s, this.least * F.cruise ) / Math.max( F.cruise, 1e-3 ) ) : 1;
-				const most = T.turn * ( 1 + 2 * fear ) * slow * dt, cosA = dx * ex + dy * ey + dz * ez;
-				if ( cosA >= Math.cos( most ) ) {
-
-					nx = ex; ny = ey; nz = ez;
-
-				} else {
-
-					let qx = ex - dx * cosA, qy = ey - dy * cosA, qz = ez - dz * cosA;
-					const ql = Math.sqrt( qx * qx + qy * qy + qz * qz );
-					if ( ql > 1e-9 ) {
-
-						qx /= ql; qy /= ql; qz /= ql;
-
-					} else {
-
-						// straight behind: turn about the vertical
-						qx = - dz; qy = 0; qz = dx;
-
-					}
-					const cm = Math.cos( most ), sm = Math.sin( most );
-					nx = dx * cm + qx * sm; ny = dy * cm + qy * sm; nz = dz * cm + qz * sm;
-
-				}
+				if ( ex * ex + ez * ez > 1e-12 ) spinTo = Math.max( - most, Math.min( most, angle( Math.atan2( ex, ez ) - yaw ) / aim ) );
+				pitchTo = Math.asin( Math.max( - 1, Math.min( 1, ey ) ) );
 
 			}
-			// the pitch held within its most
-			const sp = Math.sin( T.pitch );
-			if ( Math.abs( ny ) > sp ) {
-
-				const hl = Math.sqrt( nx * nx + nz * nz ) || 1e-6, ch = Math.cos( T.pitch );
-				ny = Math.sign( ny ) * sp; nx = nx / hl * ch; nz = nz / hl * ch;
-
-			}
+			const spin = this.spin[ i ] + ( spinTo - this.spin[ i ] ) * Math.min( 1, dt / lag );
+			this.spin[ i ] = Math.max( - most, Math.min( most, spin ) );
+			yaw += this.spin[ i ] * dt;
+			pitch += Math.max( - most * dt, Math.min( most * dt, ( pitchTo - pitch ) * Math.min( 1, dt / aim ) ) );
+			pitch = Math.max( - T.pitch, Math.min( T.pitch, pitch ) );
+			const ch = Math.cos( pitch ), nx = Math.sin( yaw ) * ch, ny = Math.sin( pitch ), nz = Math.cos( yaw ) * ch;
 			// the speed: the cruise at the target's pace, hurried behind the target and slowed ahead of
 			// it, faster afraid (until in the refuge)
 			const behind = ( tx * nx + tz * nz ) / Math.max( R, 1e-3 );
