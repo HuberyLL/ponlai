@@ -97,6 +97,12 @@ export class CanopyBuilder {
 
 	}
 
+	tri( a: number, b: number, c: number ): void {
+
+		this.idx.push( a, b, c );
+
+	}
+
 	quad( a: number, b: number, c: number, d: number ): void {
 
 		// a-b bottom edge, d-c top edge (counter-clockwise when seen from the front)

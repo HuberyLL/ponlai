@@ -31,14 +31,17 @@ import type { WorldData } from './types.ts';
 //   its disc, each fern's prototype, turn, scale and tint by a hash of its cell.
 // - The bananas (Banana.ts): the single clump the first prototype, unscaled; the patch a jittered
 //   lattice in its disc, each clump's prototype, turn, scale and seed by a hash of its cell.
+// - The palms (Palm.ts): the single the first prototype at 10 m, leaning toward the coast; the grove
+//   a ring of its prototypes in turn, each leaning out from the ring's middle (as palms in a clump
+//   do), its height, crown, lean and curve by a hash of its number.
 // - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
 //   bed's centre and bearing on the debug handle (`plantBed`).
 
 export const BED = {
-	radius: 18, // the bed's disc (m): every plant of it stands inside
-	clear: 24, // the disc cleared of the island's culms (m): a ring of open meadow round the bed, so its plants read against the meadow and not a grove's
+	radius: 24, // the bed's disc (m): every plant of it stands inside
+	clear: 30, // the disc cleared of the island's culms (m): a ring of open meadow round the bed, so its plants read against the meadow and not a grove's
 	inset: 1, // the disc's least distance in from the cliff's edge (m)
 	lattice: 2, // the candidates' spacing (m)
 	rows: 6, // the rows' distance either side of the centre along the bearing (m)
@@ -51,6 +54,7 @@ export const BED = {
 		{ kind: 'fern', width: 5, patch: 2 },
 		{ kind: 'banana', width: 6, patch: 2.5 },
 		{ kind: 'broadleaf', width: 11, patch: 4 },
+		{ kind: 'palm', width: 10, patch: 3 },
 	] as const,
 	// the broadleaf patch: its trees on a ring of the patch's radius, the prototypes in turn, each
 	// turned and scaled by a hash of its number (scale from the first to the second)
@@ -62,6 +66,15 @@ export const BED = {
 	// the banana patch: a jittered lattice of `spacing` (m) in the patch's disc, each clump of a
 	// prototype, turn, scale and seed by a hash of its cell; its prototypes (Banana.ts BANANA.seeds)
 	bananas: { spacing: 2.2, scale: [ 0.85, 1.15 ] as const, prototypes: 2 },
+	// the palms: the single's trunk height (m), the share of it its top leans out (Palm.ts palmBend)
+	// and its curve; the grove's palms on a ring of the patch's radius, the prototypes in turn, each
+	// leaning out from the ring's middle, its height, crown scale, lean and curve by a hash of its
+	// number (tidewater's beach palms halfway up the beach: their heights, scales and leans); its
+	// prototypes (Palm.ts PALM.seeds)
+	palms: {
+		single: { height: 10, lean: 0.2, curve: 0.6 },
+		count: 4, height: [ 7, 13.5 ] as const, scale: [ 0.85, 1.17 ] as const, lean: [ 0.14, 0.34 ] as const, prototypes: 2,
+	},
 };
 
 export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
@@ -76,6 +89,11 @@ export type FernSite = BroadleafSite;
 /** A banana clump of the bed (Banana.ts), as a broadleaf tree's site, its `tint` the clump's seed
  * (0..1). */
 export type BananaSite = BroadleafSite;
+
+/** A palm of the bed (Palm.ts), as a broadleaf tree's site (`scale` its crown's and girth's, `yaw`
+ * the way it leans, `tint` its seed), with its trunk's height (m), the share of it its top leans
+ * out and its curve (0 straight, 1 upright at the top: Palm.ts palmBend). */
+export type PalmSite = BroadleafSite & { height: number; lean: number; curve: number };
 
 /** The bed: its centre on the ground, the bearing from the land's centroid ( toward ) and across
  * it, its radius, and each kind's plants. */
@@ -94,6 +112,8 @@ export interface PlantBed {
 	ferns: FernSite[];
 	/** the banana clumps: the single first, then the patch */
 	bananas: BananaSite[];
+	/** the palms: the single first, then the grove */
+	palms: PalmSite[];
 	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
@@ -243,9 +263,27 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	}
 
+	// the palms: one of the first prototype leaning toward the coast, then a ring of the prototypes
+	// in turn, each leaning out from the ring's middle
+	const palm = slot( 'palm', 1 ), palmGrove = slot( 'palm', - 1 );
+	const P = BED.palms;
+	const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
+	const palms: PalmSite[] = [ { ...site( palm.x, palm.z ), yaw: Math.atan2( toward.z, toward.x ), scale: 1, prototype: 0, tint: 0.5, ...P.single } ];
+	for ( let k = 0; k < P.count; k ++ ) {
+
+		const rng = stream( k, 5000 );
+		const a = k / P.count * Math.PI * 2 + rng();
+		const px = palmGrove.x + Math.cos( a ) * patch( 'palm' ), pz = palmGrove.z + Math.sin( a ) * patch( 'palm' );
+		palms.push( {
+			...site( px, pz ), yaw: a, prototype: k % P.prototypes, tint: rng(),
+			height: range( P.height, rng() ), scale: range( P.scale, rng() ), lean: range( P.lean, rng() ), curve: rng(),
+		} );
+
+	}
+
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas, palms,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 

@@ -52,6 +52,8 @@ import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { Fern, fernKind } from './world/Fern.ts';
 import { Banana, bananaKind } from './world/Banana.ts';
+import { Palm, palmKinds } from './world/Palm.ts';
+import { PALM_BARK } from './world/PalmMaterials.ts';
 import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -451,6 +453,10 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 		vegetation.add( fernKind( new Fern( bed.ferns, shared ) ) );
 		// and its bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
 		vegetation.add( bananaKind( new Banana( bed.bananas, shared ) ) );
+		// and its palms (Palm.ts), their fronds cut in the shader, their bark baked once
+		// (PalmMaterials.ts)
+		const palms = new Palm( bed.palms, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
+		for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
 
 	}
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
