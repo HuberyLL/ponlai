@@ -166,8 +166,8 @@ The sea's life falls in three layers, each counted by its own measure, so a larg
 more of each in proportion:
 
 - The reef's ground (the chromis, the parrotfish) by the reef's area (its flats and its stones): a
-  shoal of chromis on every reef and one more for every 400 m² of reef, and a group of parrotfish
-  for every 450 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
+  shoal of chromis on every reef and one more for every 330 m² of reef, and a group of parrotfish
+  for every 350 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
 - The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
   swims. The jellies drift anywhere over the shallows, the lagoon and the reef's tops, some a dozen
   swarms over an island of the default size.
@@ -203,9 +203,10 @@ the jellies count among the flow's schools; by day they hardly show):
   group's range together is no measure of crowding: a group roams its whole reach in a day.
 - Each predator's range comes within the distance its hunt perceives of four or more prey groups.
 - No kind but the whale shark has more than 1 % of its drawn fish over 2 m past the reef's crest.
-- A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
-  keeps its place (many small schools before few large ones), and the leads are never thinned. The
-  jellies, each of which gives a light, have a budget of their own.
+- Nothing caps the total: every school and swarm has its kind's full size (a school of silversides
+  its hundreds) on every tier, and a larger island has more of them. The counts are set by how the
+  sea looks. What they cost is what the camera sees, which the game's view keeps close, and the
+  schools' and large swimmers' steps on the CPU.
 
 ### The food chain
 

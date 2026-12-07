@@ -190,8 +190,6 @@ export class SeaLifeMotion {
 	readonly habitat: SeaHabitat;
 	protected readonly kinds: Kind[];
 	protected groups: Group[] = [];
-	// the share of SWIMMER_BUDGET the groups were laid out to (the tier's `seaLife`)
-	private share = 1;
 	protected readonly at: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	// a member's place by night on its route (`rest`)
 	private readonly station: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
@@ -216,34 +214,19 @@ export class SeaLifeMotion {
 	private readonly threats: Threat[] = [];
 	private readonly near: Threat[] = [];
 
-	/** `share`: the share of SWIMMER_BUDGET laid out (the tier's `seaLife`, Quality.ts). */
-	constructor( habitat: SeaHabitat, share = 1 ) {
+	constructor( habitat: SeaHabitat ) {
 
 		this.habitat = habitat;
 		this.kinds = kinds();
-		this.lay( share );
+		this.lay();
 
 	}
 
-	/** Lays the groups out again at `share` of SWIMMER_BUDGET (the tier's `seaLife` on a running page)
-	 * and starts them again as a scene jump does; false (nothing done) when the share is the one they
-	 * were laid out to. A function of the share alone: a page whose tier changed draws what a fresh
-	 * load at that tier draws. */
-	setShare( share: number ): boolean {
-
-		if ( share === this.share ) return false;
-		this.lay( share );
-		this.reset();
-		return true;
-
-	}
-
-	// the groups at `share` of the budget, and their stepped runs
-	protected lay( share: number ): void {
+	// the groups, and their stepped runs
+	private lay(): void {
 
 		const habitat = this.habitat;
-		this.share = share;
-		this.groups = runSteps( layout( habitat, this.kinds, share ) );
+		this.groups = runSteps( layout( habitat, this.kinds ) );
 		this.runs = [];
 		this.runOf.clear();
 		this.threats.length = 0;

@@ -10,7 +10,7 @@ import { SeaLifeMotion, nightShare, STEP } from './SeaMotion.ts';
 
 export type { Layer } from './SeaKinds.ts';
 export { SeaLifeMotion, nightShare } from './SeaMotion.ts';
-export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, PERCEIVE, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
+export { reefPatches, coastStations, seaLifeCensus, PERCEIVE, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
 
 // The sea's life round the island, drawn.
 //
@@ -74,20 +74,17 @@ export class SeaLife extends SeaLifeMotion {
 	private readonly lamp: number;
 
 	/** `nightMeterLift`: the stops the metered exposure rises by from the twilight to a clear night
-	 * (look/ExposureLook.ts), which the moon jellies' light is scaled by, as the yunpeng's is; `share`,
-	 * the share of SWIMMER_BUDGET laid out (the tier's `seaLife`). */
-	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, time: number, nightMeterLift: number, share = 1 ) {
+	 * (look/ExposureLook.ts), which the moon jellies' light is scaled by, as the yunpeng's is. */
+	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, time: number, nightMeterLift: number ) {
 
-		super( habitat, share );
+		super( habitat );
 		this.group.name = 'sea life';
 		this.shared = shared;
 		this.lamp = 2 ** - nightMeterLift;
-		// (each kind's mesh holds its groups' most members, whatever the share: a share changed on a
-		// running page lays the same groups out with other counts)
 		this.meshes = this.kinds.map( ( K ) => {
 
 			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
-			const s = new Swimmers( K.name, K.geometry(), material, Math.max( 1, this.groups.reduce( ( n, g ) => n + ( g.kind === K ? Math.max( g.members.length, Math.round( K.members[ 1 ] + 0.49 ) ) : 0 ), 0 ) ) );
+			const s = new Swimmers( K.name, K.geometry(), material, Math.max( 1, this.groups.reduce( ( n, g ) => n + ( g.kind === K ? g.members.length : 0 ), 0 ) ) );
 			this.group.add( s.mesh );
 			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );
 			return s;
@@ -99,14 +96,6 @@ export class SeaLife extends SeaLifeMotion {
 		// set each frame, so the share given here may not be the scene's; a load then starts them as
 		// a scene jump does)
 		this.reset();
-
-	}
-
-	protected lay( share: number ): void {
-
-		super.lay( share );
-		// (the members that give a light are new with the groups: their swarms are thinned to GLOW_BUDGET)
-		if ( this.glowing ) this.light();
 
 	}
 

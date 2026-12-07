@@ -448,7 +448,7 @@ export function kinds(): Kind[] {
 			// tops, each bell pulsing about once a second; drawn as the schooling fish are (the
 			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest, in swarms
 			// of fewer over the same water (the swarm's spread set for 14, the members' mean); their
-			// numbers the area of their water's (a budget of their own, SeaLayout.ts GLOW_BUDGET)
+			// numbers the area of their water's
 			name: 'moon jellies', motion: 'jelly', layer: 'flow', paint: jellySkin( SP.JELLY_SKIN ), geometry: jellyGeometry,
 			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
 			count: { by: 'water', each: JELLY_WATER, water: ( H ) => jellyWater( H ) }, members: [ 8, 20 ],
@@ -467,8 +467,8 @@ export function kinds(): Kind[] {
 		{
 			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
 			// (a group on every reef, and one more per 330 m² of reef: the large reefs, the flats above
-			// all, hold several, spread over them; smaller shoals, more of them)
-			count: { by: 'reefs', each: 330, every: true }, members: [ 24, 48 ],
+			// all, hold several, spread over them)
+			count: { by: 'reefs', each: 330, every: true }, members: [ 40, 80 ],
 			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0, roam: 4, linger: [ 12, 40 ] },
 			scale: [ 0.16, 0.2 ], speed: [ 0.1, 0.16 ], freq: [ 3.5, 5 ], amp: 0.08, fold: 0.4,
 			// (over the flats' corals out to the crest, in water under a metre deep, a hand's breadth

@@ -17,9 +17,10 @@ import { waterlines } from '../world/Beach.ts';
 // stones, so the reef's flats hold most; the chromis a group on every reef as well, `reefPatches`,
 // each reef taking one before the area's share is laid out), the flow (the schools of open
 // water and the jellies) by the area of the water each kind swims, the leads (the large animals) by
-// the coast's length (the turtles by the seagrass's area). Over the stepped swimmers' budget
-// (SWIMMER_BUDGET, the share the tier's `seaLife` takes), each school keeps its place and takes
-// fewer fish; the leads are never thinned; the jellies, a light each, have their own (GLOW_BUDGET).
+// the coast's length (the turtles by the seagrass's area). No budget caps the total: every group
+// gets its kind's members, on every tier, so a school of silversides keeps its hundreds and a large
+// island has more of them. The counts are set by how the sea looks; what they cost is the groups
+// in view (drawn) and the stepped runs (CPU time a frame, tools/island/sea-life-cpu.mjs).
 // The values were set against the ecology's census (tools/island/verify-sea-life.mjs `--ecology`;
 // docs/design/life-and-islanders.md, How many).
 //
@@ -523,64 +524,26 @@ export const SCATTER = 6;
 // how far a large swimmer may lag or swing wide of its place (m), for its bound
 const PACK_SLACK = 3;
 
-// The most swimmers the sea's life lays out on the high tier (its cost: the stepped runs' CPU time
-// a frame, tools/island/sea-life-cpu.mjs); a tier's `seaLife` share (Quality.ts) takes that share of
-// it. Over it, every school of the reef's ground and the flow keeps its groups and takes fewer
-// fish, by one share, down to SCHOOL_LEAST of its kind's least; the leads are never thinned.
-export const SWIMMER_BUDGET = 4200;
-// The most members with a light of their own (the jellies: a local light each, their cost the
-// clusters' and the lit materials' lookups, render/lighting/LocalLights.ts) the layout lays out on
-// the high tier; over it, each of their swarms takes fewer, as the schools do. A budget of their
-// own: they are moved by the clock, not stepped, so they cost SWIMMER_BUDGET nothing.
-export const GLOW_BUDGET = 240;
-const SCHOOL_LEAST = 0.5;
-
 // the order the layers are laid out in: the prey before their predators (a predator's home looks for
 // prey, `homeRoutes`)
 const LAY_ORDER = [ 'ground', 'flow', 'glow', 'lead' ];
 const layRank = ( K: Kind ) => LAY_ORDER.indexOf( spreadOf( K ) ) * 2 + ( K.prey ? 1 : 0 );
 
-// each laid route's members cut to a budget: over it, the share of `thin`'s that brings the total
-// to it by bisection (their total is monotone in it), each no fewer than SCHOOL_LEAST of its kind's
-// least
-function thinTo( laid: { K: Kind; n: number }[], budget: number, thin: ( K: Kind ) => boolean ): void {
-
-	const counted = laid.filter( ( l ) => thin( l.K ) ), total = counted.reduce( ( a, l ) => a + l.n, 0 );
-	if ( total <= budget ) return;
-	const floor = ( l: { K: Kind } ) => Math.ceil( SCHOOL_LEAST * l.K.members[ 0 ] );
-	const at = ( s: number ) => counted.reduce( ( a, l ) => a + Math.max( floor( l ), Math.round( l.n * s ) ), 0 );
-	let lo = 0, hi = 1;
-	for ( let k = 0; k < 30; k ++ ) {
-
-		const mid = ( lo + hi ) / 2;
-		if ( at( mid ) > budget ) hi = mid; else lo = mid;
-
-	}
-	for ( const l of counted ) l.n = Math.max( floor( l ), Math.round( l.n * lo ) );
-
-}
-
-// the groups of `list`'s kinds on a habitat: each kind's routes (the layers in LAY_ORDER) and each
-// route's members' count, then the counts thinned to the budgets (`share` of each), then each route's
-// members
-export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Generator<void, Group[]> {
+// the groups of `list`'s kinds on a habitat: each kind's count of groups (`wanted`), then each
+// kind's routes (the layers in LAY_ORDER, so a predator settles by the prey that are laid) and each
+// route's members' count, then each route's members
+export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void, Group[]> {
 
 	const groups: Group[] = [];
 	const laid: { K: Kind; route: Route; n: number }[] = [];
 	const homes: Laid = { placed: [], perStretch: new Map() };
 	for ( const K of [ ...list ].sort( ( a, b ) => layRank( a ) - layRank( b ) ) ) {
 
-		const want = wanted( H, K ), salt = nameSalt( K.name );
-		const routes = K.home ? yield* homeRoutes( H, K, salt, want, homes ) : yield* rings( H, K, salt, want );
+		const salt = nameSalt( K.name ), count = wanted( H, K );
+		const routes = K.home ? yield* homeRoutes( H, K, salt, count, homes ) : yield* rings( H, K, salt, count );
 		for ( const route of routes ) laid.push( { K, route, n: Math.round( between( route.rng, [ K.members[ 0 ], K.members[ 1 ] + 0.49 ] ) ) } );
 
 	}
-	// (over the stepped swimmers' budget: the schools take fewer, the leads never; over the lights',
-	// the glowing swarms take fewer)
-	const stepped = ( K: Kind ) => !! K.course;
-	const fixed = laid.reduce( ( a, l ) => a + ( stepped( l.K ) && ! l.K.school ? l.n : 0 ), 0 );
-	thinTo( laid, SWIMMER_BUDGET * share - fixed, ( K ) => !! K.school );
-	thinTo( laid, GLOW_BUDGET * share, ( K ) => !! K.light );
 	for ( const { K, route, n } of laid ) {
 
 		const salt = nameSalt( K.name ), { path, rng, home, room: lanes } = route;

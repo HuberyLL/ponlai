@@ -344,9 +344,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
 	// fields, the floor's zones and the reef's bodies.
 	const habitat = new SeaHabitat( data );
-	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock. The
-	// tier's `seaLife` sets the share of their budget laid out.
-	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift, render.quality.seaLife );
+	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock, the
+	// same on every tier.
+	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
@@ -573,9 +573,6 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaMotion.ts)
-			// (the tier's `seaLife` on the running page: a new share lays the swimmers out again and starts
-			// them as a scene jump does)
-			island.seaLife.setShare( render.runtimeQuality.seaLife );
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)

@@ -184,12 +184,6 @@ export interface QualityProfile {
 	// runtime: applied by the island's IslandStages.ts from `runtimeQuality` each frame (life/FloorLife.ts
 	// `setDensity`: the sites found at load kept or left again)
 	seaFloor: number;
-	// the share of the sea's swimmers' budget laid out (the most fish its schools hold together, their
-	// CPU time a frame): over it, each school keeps its place and takes fewer fish; the large animals
-	// are never thinned
-	// runtime: applied by the island's IslandStages.ts from `runtimeQuality` each frame (life/SeaLife.ts
-	// `setShare`: the groups laid out again and started as a scene jump starts them)
-	seaLife: number;
 	// the rain veil's shells and the sea's ripple layers
 	// runtime: applied by RenderStages.ts `applySkyQuality` (weather/Rain.ts `setRainShading`: the
 	// uniforms its branches read)
@@ -244,7 +238,7 @@ export interface QualityProfile {
  * share and pin (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live
  * graphics option sets these only, and the tiers differ in these only, so a preset applies live too
  * (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor', 'seaLife', 'post.hazeGrid', 'grassDensity' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor','post.hazeGrid', 'grassDensity' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
@@ -266,7 +260,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		textureFiltering: 8,
 		grassDensity: 1,
 		seaFloor: 1,
-		seaLife: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
@@ -303,7 +296,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		textureFiltering: 8,
 		grassDensity: 1,
 		seaFloor: 0.6,
-		seaLife: 0.8,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -336,7 +328,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		textureFiltering: 8,
 		grassDensity: 1,
 		seaFloor: 0.35,
-		seaLife: 0.6,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its
