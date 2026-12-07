@@ -115,7 +115,7 @@ const REEF = { facing: [ 0, 0.8 ], built: [ 0.1, 0.6 ], centre: 0.3, least: 0.45
 // across, as far as `fringe` of the meadows' noise below its edge: a noise of `patchSize` m over a
 // threshold that falls from `patch[ 0 ]` at the fringe's end to `patch[ 1 ]` at the meadow, so they
 // grow fewer and smaller away from it. The rest of the sheltered sand carries lone tufts: a cover
-// of `lone`, under the cover a meadow's sand is shaded from (Seabed.ts MEADOW_COVER), from
+// of `lone`, under the cover from which a meadow's shoots grow (Seabed.ts MEADOW_COVER), from
 // `loneFrom` of the meadows' noise and in drifts (`drift`: the window of a noise of `driftSize` m),
 // which the floor's life reads as how many tufts stand there (life/FloorLife.ts).
 const MEADOW = { shallow: [ 0.7, 1.1 ], depth: [ 5, 6.5 ], shore: [ 3.5, 7 ], more: 0.1, lee: 0.2, edge: [ 0.08, 0.2 ], hole: [ 0.14, 0.2 ], holeSize: 9, fringe: 0.3, patch: [ 0.34, 0.03 ], patchEdge: 0.06, patchSize: 6, lone: 0.16, loneFrom: [ - 0.45, - 0.2 ], drift: [ - 0.12, 0.12 ], driftSize: 16 } as const;

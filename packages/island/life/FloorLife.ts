@@ -37,8 +37,8 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 //     is whole, a clump of shoots per MEADOW.cell square, the clumps overlapping into a closed
 //     meadow; where it is thin, lone tufts of a few clumps (TUFTS), fewer the thinner it is. The
 //     leaves lengthen with the depth, from under a metre in the shallows to about two in the
-//     deepest meadows. The blades alone draw it; the sand under them is the bed's, which the
-//     floor's material shades by the same cover (TerrainMaterial.ts MEADOW_SHADE). It keeps out of
+//     deepest meadows. The blades alone draw it, and cast the shade on the sand under and beside
+//     them (`casts`), so the shade ends where the leaves do. It keeps out of
 //     the pale sand round a body (ReefMap.ts) and is drawn no deeper than MEADOW.depth.
 //   - the animals that lie on the floor, few of each, where each lives: giant clams (Tridacna) set
 //     in the reef's bare rock in the light of the shallow tops (CLAMS); slender sea stars (Linckia)
@@ -62,8 +62,9 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 // share exceeds (the layout runs once, at load, before them, so a kind has no limit of its own: how
 // much grows is the layout's constants', judged on what a frame costs), in the world's group, so
 // the refracted sun's map shades it (RefractedSun.ts bindTerrain) and the opaque prepass takes it (OpaquePrepass.ts). A kind
-// that `casts` (the tables, whose plates stand over the sand) is drawn into that map too, every
-// colony at rest (`casters`); the others cast no shadow. Each kind's colonies are kept sorted by
+// that `casts` (the tables, whose plates stand over the sand, and the seagrass, whose leaves shade
+// the sand under them) is drawn into that map too, every colony at rest (`casters`); the others
+// cast no shadow. Each kind's colonies are kept sorted by
 // CELL metres square of the floor, and only the squares that can lie in the camera's view are drawn
 // (`update`). Every kind has two levels
 // (FloorGeometry.ts): each instance is drawn by the level its screen size picks (the kind's
@@ -110,7 +111,9 @@ export interface FloorKind {
 	// (`tiers`)
 	warp?: number; tall?: number; tiers?: TierForm;
 	// whether it casts in the refracted sun's map (`casters`): a kind whose shadow on the floor is
-	// seen beside it, a plate standing over the sand
+	// seen beside it, a plate standing over the sand; or under it, a meadow's leaves over the sand
+	// between them (a shade by the cover alone, its leaves casting none, ended at the cover's edge
+	// in a hard line beyond the leaves, a dark blob round a small patch)
 	casts?: boolean;
 }
 
@@ -320,7 +323,7 @@ export function floorKinds(): FloorKind[] {
 	return [
 		{
 			// (`thin`: about the width of the far level's leaf, which the island's views draw)
-			name: 'enhalus', whole: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
+			name: 'enhalus', whole: true, casts: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
 			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, sway: SEAGRASS_SWAY, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
