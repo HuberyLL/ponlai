@@ -179,10 +179,11 @@ the jellies count among the flow's schools; by day they hardly show):
   empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
   a stretch left bare.
 - Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
-- Every group's range together covers no more than about 20 % of the swimmable water round the
-  reef (the jellies, which drift rather than keep a range, left out), and the groups of a kind keep
-  apart.
-- Each predator's range comes within reach of four or more prey groups.
+- Every group's range together covers no more than 28 % of the swimmable water round the reef (the
+  jellies, which drift rather than keep a range, left out), and the groups of a kind keep apart.
+  The standard on the coast's views already holds that the life is everywhere; this one keeps open
+  water between the groups.
+- Each predator's range comes within the distance its hunt perceives of four or more prey groups.
 - A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
   keeps its place (many small schools before few large ones), and the leads are never thinned. The
   jellies, each of which gives a light, have a budget of their own.

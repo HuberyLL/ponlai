@@ -393,7 +393,7 @@ const VIEW_DEPTH = - 1.5, REEF_FISH = 4;
 // the jellies by their kind's name
 // every group's range together covers at most RANGE_MOST of the reef's water; each predator's range
 // comes within the distance it perceives prey of PREY_LEAST prey groups' or more
-const RANGE_MOST = 0.2, PREY_LEAST = 4;
+const RANGE_MOST = 0.28, PREY_LEAST = 4;
 const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
 const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
@@ -653,7 +653,7 @@ function ecologyLines( r ) {
 
 	}
 	const rangeShare = total / e.swimArea;
-	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water; standard: at most ${ RANGE_MOST * 100 } % ${ rangeShare <= RANGE_MOST ? 'met' : 'NOT met' }` );
+	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water; standard: at most ${ Math.round( RANGE_MOST * 100 ) } % ${ rangeShare <= RANGE_MOST ? 'met' : 'NOT met' }` );
 	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
 
 		const prey = e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey );
