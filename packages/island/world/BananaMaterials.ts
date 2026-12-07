@@ -1,14 +1,14 @@
 /*!
  * Adapted from tidewater by Daniel Greenheck (https://github.com/dgreenheck/tidewater),
- * src/world/vegetation/VegMaterials.js (the banana's blade and pseudostem) and VegNodes.js
- * (vegNoise).
+ * src/world/vegetation/VegMaterials.js (the banana's blade and pseudostem).
  * SPDX-FileCopyrightText: Copyright (c) 2026 DRG Software Solutions LLC
  * SPDX-License-Identifier: MIT
  */
 
 import type * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, clamp, float, floor, fract, frontFacing, fwidth, max, mix, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, clamp, float, floor, fract, fwidth, max, mix, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { type Shared, CROWN_DRAG, branchBend, hash12, leafFlutter, mainBend, placeVertex, sprayBend, vegetationMaterial, type PlantInstances } from '../../render/index.ts';
+import { facing, linear, valueNoise } from './PlantNodes.ts';
 
 // The banana's surface (Banana.ts): its blades, torn and cut in the shader, and their colour.
 //
@@ -32,30 +32,12 @@ import { type Shared, CROWN_DRAG, branchBend, hash12, leafFlutter, mainBend, pla
 // spray bends, the blade fluttering at BANANA_WIND.flutter Hz. The pseudostem lets no light
 // through; the blade the fern's share.
 
-/** An sRGB colour ( 0xRRGGBB ) in linear values. */
-const linear = ( hex: number ) => vec3( ...[ hex >> 16, ( hex >> 8 ) & 255, hex & 255 ].map( ( c ) => {
-
-	const v = c / 255;
-	return v <= 0.04045 ? v / 12.92 : ( ( v + 0.055 ) / 1.055 ) ** 2.4;
-
-} ) as [ number, number, number ] );
-
 /** The banana's wind (Deform.ts mainBend's rate and drag exponent, a leaved crown's; leafFlutter's
  * rate in Hz): starting values. */
 export const BANANA_WIND = { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2.5 } as const;
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
-
-/** tidewater's value noise (VegNodes.js vegNoise): hash12 at the cell's corners, eased. */
-const valueNoise = Fn( ( [ p ]: [ V2 ] ) => {
-
-	const i = floor( p ), fr = fract( p );
-	const u = fr.mul( fr ).mul( fr.mul( - 2 ).add( 3 ) );
-	const a = hash12( i ), b = hash12( i.add( vec2( 1, 0 ) ) ), c = hash12( i.add( vec2( 0, 1 ) ) ), d = hash12( i.add( vec2( 1, 1 ) ) );
-	return mix( mix( a, b, u.x ), mix( c, d, u.x ), u.y );
-
-} ).setLayout( { name: 'bananaValueNoise', type: 'float', inputs: [ { name: 'p', type: 'vec2' } ] } );
 
 /** 1 on the pseudostem (its u in [ -1, -0.5 ]: vegetation/Frond.ts `addTube`), 0 on a blade (u
  * from 0). */
@@ -116,8 +98,7 @@ function bananaColour( s: F, t: F, age: F, fseed: F, seed: F ): THREE.Node<'vec3
 	const deadC = mix( linear( 0x5e4a2c ), linear( 0x86704a ), valueNoise( vec2( s.mul( 18 ), t.mul( 3 ).add( fseed.mul( 5 ) ) ) ) );
 	const blade = mix( browned, deadC, smoothstep( 0.85, 0.95, age ) );
 	// weighted, not selected: a select by a scalar is a branch, and the veins take a derivative
-	const col = mix( blade, stem, onStalk( s ) ).toVar();
-	return select( frontFacing, col, col.mul( vec3( 0.74, 0.8, 0.84 ) ) );
+	return facing( mix( blade, stem, onStalk( s ) ), vec3( 0.74, 0.8, 0.84 ) );
 
 }
 
