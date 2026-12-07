@@ -11,14 +11,18 @@
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
 // does every school hold together; does every course keep its bends and its clearance".
 //
+// With `--birds` it also answers "does every flight of the seabirds fly on every world, the same
+// however the frames fall, and clear of the land, the sea and the bamboo" (below).
+//
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools [--span s]] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--span s] [--threads n] [--json] [--force]
 //
 // Options:
 //   --sizes a,b     the world sizes built (small,medium,large)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
-//   --span s        the scene seconds each run of the schools lasts (60)
+//   --birds         also runs the birds' simulation on each world (below)
+//   --span s        the scene seconds each run of the schools or the birds lasts (60)
 //   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
@@ -51,13 +55,24 @@
 // least and last share together and the nearest a threat's centre came to a target, and each kind
 // of large swimmers' groups.
 //
+// The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
+// life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, in a steady breeze, BIRD_WIND), run
+// as the schools are: twice at 60 frames a second, once at uneven frames and a scene jump against a
+// fresh load, each the same bit for bit. Every flight of the roster (BIRD_FLIGHTS) has birds on
+// every world, the pelicans' line its loop. In the first run, sampled every second, a bird under
+// CLEAR metres over what stands under it (the ground, the sea or the bamboo's crowns: BirdAir.ts
+// `top`) or farther than STRAY metres off the coast fails, and a tern or a line's pelican over land
+// (a forager circles over the water but may cut across a point of land moving on to its next circle).
+// The table gives each world's state hash, the comparisons, the cost a scene second and each
+// flight's birds, least clearance and farthest distance off the coast.
+//
 // Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
 // every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
 // (packages/island/world/WorldChunks.ts; the contact shade off, which changes only the shading the
 // habitat does not read). Its habitat (SeaHabitat.ts) is then laid out by the sea's life without
 // drawing anything (SeaLifeMotion.ts `seaLifeCensus`) on one worker. SeaLifeMotion.ts and SeaHabitat.ts import
 // modules plain node cannot strip, so they load through Vite's SSR loader, in a worker the first
-// time it lays out a world.
+// time it lays out a world (the birds' modules too, with `--birds`).
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
 // groups the kind asks for on that world, the groups its routes gave it and their members. A kind
@@ -91,7 +106,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ROOT } from '../kit/root.mjs';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
-import { mergeChunks } from '../../packages/island/world/ChunkMerge.ts';
+import { mergeChunks, surfaceHeights } from '../../packages/island/world/ChunkMerge.ts';
 import { buildChunk, landField, landWindow } from '../../packages/island/world/Chunks.ts';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
@@ -131,8 +146,10 @@ if ( ! isMainThread ) {
 		} );
 		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
 		const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
+		const { BirdsMotion } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
 		await server.close();
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites };
 
 	};
 	const run = async ( job ) => {
@@ -162,7 +179,16 @@ if ( ! isMainThread ) {
 			const census = life.seaLifeCensus( habitat );
 			const t3 = performance.now();
 			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
-			parentPort.postMessage( { census, motion, merge: t2 - t1, layout: t3 - t2 } );
+			const culms = job.birds ? life.plantSites( world ).culms : null;
+			const flight = job.birds ? birdRuns( () => {
+
+				const b = new life.BirdsMotion( surfaceHeights( world ), habitat );
+				b.standOver( culms );
+				b.air.wind.x = BIRD_WIND.x; b.air.wind.z = BIRD_WIND.z;
+				return b;
+
+			}, job.span ) : null;
+			parentPort.postMessage( { census, motion, flight, merge: t2 - t1, layout: t3 - t2 } );
 
 		}
 
@@ -343,6 +369,92 @@ function schoolRuns( H, Motion, span ) {
 
 }
 
+// ------------------------------------------------------------------ the birds
+
+// the wind the birds' runs fly in (m/s, a fair day's breeze)
+const BIRD_WIND = { x: 3, z: - 2 };
+// a bird fails under CLEAR metres over what stands under it (the ground, the sea, the bamboo's
+// crowns: BirdAir.ts `top`), or farther than STRAY metres off the coast; a bird of a flight held to
+// the sea (AT_SEA) fails over land
+const CLEAR = 0.5, STRAY = 200, AT_SEA = [ 'tern', 'line' ];
+// the flights every world has (Birds.ts `ROSTER`)
+const BIRD_FLIGHTS = [ 'gull', 'tern', 'line', 'forage', 'frigate' ];
+
+// Every bird's samples as bytes, for a bitwise comparison.
+const birdBytes = ( b ) => Buffer.concat( b.state.flatMap( ( a ) => a.samples.map( ( s ) => Buffer.from( s.buffer, s.byteOffset, s.byteLength ) ) ) );
+
+// The birds' runs over `span` seconds from FROM (`make` makes them on the world): twice at 60
+// frames a second, once at uneven frames and a scene jump against a fresh load, the first sampled
+// every second, each bird's clearance and distance off the coast recorded by its flight.
+function birdRuns( make, span ) {
+
+	const to = FROM + span;
+	const run = ( frames, sample ) => {
+
+		const b = make();
+		let t = FROM, k = 0, next = FROM;
+		b.advance( t );
+		while ( t < to ) {
+
+			t = Math.min( to, t + frames( k ++ ) );
+			b.advance( t );
+			if ( sample && t >= next ) { sample( b ); next += 1; }
+
+		}
+		return b;
+
+	};
+	const flights = new Map();
+	const sample = ( b ) => b.state.forEach( ( a, i ) => {
+
+		const name = b.flights[ i ], f = a.f, air = b.air;
+		const r = flights.get( name ) ?? { birds: new Set(), samples: 0, low: 0, least: Infinity, landed: 0, strayed: 0, farthest: 0 };
+		flights.set( name, r );
+		r.birds.add( i );
+		r.samples ++;
+		const clear = f.y - air.top( f.x, f.z ), off = air.coast( f.x, f.z );
+		r.least = Math.min( r.least, clear );
+		if ( clear < CLEAR ) r.low ++;
+		if ( off > STRAY ) r.strayed ++;
+		if ( off < 0 && AT_SEA.includes( name ) ) r.landed ++;
+		r.farthest = Math.max( r.farthest, off );
+
+	} );
+	const t0 = performance.now();
+	const a = run( () => 1 / 60, sample );
+	const ms = performance.now() - t0;
+	const again = run( () => 1 / 60 );
+	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
+	const jumped = make();
+	for ( let t = to - 31; t < to - 1; t += 1 / 60 ) jumped.advance( t );
+	jumped.reset();
+	jumped.advance( to );
+	const fresh = make();
+	fresh.advance( to );
+	const bytes = birdBytes( a );
+	return {
+		line: !! a.line,
+		flights: [ ...flights ].map( ( [ name, r ] ) => ( { name, ...r, birds: r.birds.size } ) ),
+		repeat: bytes.equals( birdBytes( again ) ),
+		frameRate: bytes.equals( birdBytes( odd ) ),
+		jump: birdBytes( jumped ).equals( birdBytes( fresh ) ),
+		hash: createHash( 'sha1' ).update( bytes ).digest( 'hex' ).slice( 0, 12 ),
+		msPerSecond: ms / span,
+	};
+
+}
+
+// A flight's failures, as lines.
+function flightFailures( r ) {
+
+	const out = [];
+	if ( r.low ) out.push( `${ r.low } bird-samples under ${ CLEAR } m over what stands under them (the least ${ r.least.toFixed( 2 ) } m)` );
+	if ( r.strayed ) out.push( `${ r.strayed } bird-samples more than ${ STRAY } m off the coast` );
+	if ( r.landed ) out.push( `${ r.landed } bird-samples over land` );
+	return out;
+
+}
+
 // A school's failures, as lines.
 function schoolFailures( s ) {
 
@@ -380,11 +492,12 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, span: 60 };
+	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, span: 60 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
 		if ( a === '--schools' ) o.schools = true;
+		else if ( a === '--birds' ) o.birds = true;
 		else if ( a === '--span' ) o.span = Number( v() );
 		else if ( a === '--sizes' ) o.sizes = v().split( ',' );
 		else if ( a === '--seeds' ) o.seeds = v().split( ',' ).map( Number );
@@ -457,9 +570,9 @@ function census( worlds, threads ) {
 					build += reply.ms;
 					if ( ++ built < chunks.length ) return;
 					// every chunk in: the world's sea life, ahead of the chunks waiting
-					queue.unshift( { make: () => ( { kind: 'life', land, chunks, schools: w.schools, span: w.span } ), answer: ( r ) => {
+					queue.unshift( { make: () => ( { kind: 'life', land, chunks, schools: w.schools, birds: w.birds, span: w.span } ), answer: ( r ) => {
 
-						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, build: build + r.merge, layout: r.layout };
+						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, flight: r.flight, build: build + r.merge, layout: r.layout };
 						if ( ++ done < worlds.length ) return;
 						for ( const worker of workers ) worker.terminate();
 						resolve( out );
@@ -505,7 +618,7 @@ async function main() {
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = verifyCache( import.meta.url );
 	if ( ! o.json ) cache.check();
-	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span } ) ) );
+	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, span: o.span } ) ) );
 	const cores = availableParallelism();
 	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
 	const results = await census( worlds, threads );
@@ -525,6 +638,21 @@ async function main() {
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 2 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
+
+	}
+	// the birds' faults: a world's runs that differ, a flight missing, then each flight's
+	const birdFaults = [];
+	for ( const r of results ) {
+
+		const m = r.flight;
+		if ( ! m ) continue;
+		const at = `${ r.size } ${ r.seed }`;
+		if ( ! m.repeat ) birdFaults.push( `${ at }: two runs from the same start differ` );
+		if ( ! m.frameRate ) birdFaults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
+		if ( ! m.jump ) birdFaults.push( `${ at }: a scene jump differs from a fresh load at its time` );
+		if ( ! m.line ) birdFaults.push( `${ at }: no loop round the island fits the pelicans' line` );
+		for ( const name of BIRD_FLIGHTS ) if ( ! m.flights.some( ( f ) => f.name === name ) ) birdFaults.push( `${ at }: no bird flies as ${ name }` );
+		for ( const f of m.flights ) for ( const line of flightFailures( f ) ) birdFaults.push( `${ at } ${ f.name }: ${ line }` );
 
 	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
@@ -567,11 +695,26 @@ async function main() {
 			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
 
 		}
+		if ( o.birds ) {
+
+			console.log( `\nbirds over ${ o.span } s from ${ FROM } s; each flight: its birds, the least clearance over what stands under them and the farthest off the coast` );
+			for ( const r of results ) {
+
+				const m = r.flight;
+				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second` );
+				for ( const f of m.flights ) console.log( `  ${ f.name }: ${ f.birds } birds; clearance at least ${ f.least.toFixed( 2 ) } m, at most ${ f.farthest.toFixed( 0 ) } m off the coast` );
+
+			}
+			for ( const f of birdFaults ) console.log( `FAIL ${ f }` );
+			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/Birds.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
+			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the bamboo' );
+
+		}
 		const s = ( ms ) => `${ ( ms / 1000 ).toFixed( 1 ) } s`;
 		console.log( `     done in ${ seconds } s; per world, the build ${ results.map( ( r ) => s( r.build ) ).join( ', ' ) }; the layout ${ results.map( ( r ) => s( r.layout ) ).join( ', ' ) }` );
 
 	}
-	const ok = ! short.length && ! faults.length;
+	const ok = ! short.length && ! faults.length && ! birdFaults.length;
 	if ( ok && ! o.json ) cache.record();
 	process.exit( ok ? 0 : 1 );
 
