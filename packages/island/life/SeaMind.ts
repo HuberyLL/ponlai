@@ -12,10 +12,12 @@ import { SeaNav } from './SeaNav.ts';
 // utility" and Mark, "Behavioral Mathematics for Game AI", 2009), the one it is at given STICK more
 // so a group does not flap between two at a tie, and none left before it has run HOLD seconds (but
 // for a fright or a breath, which cut in at once):
-//   - cruise: on its home route (SeaLife.ts, the old closed routes): idling, and a predator's
-//     search for prey
+//   - cruise: roaming round its home: to a place within its roam's reach (`Ways.roam`,
+//     `GroupNav.roamAt`) by a way, about it a while (`Ways.linger`), then on to the next; idling,
+//     and a predator's search for prey. A run starts on its route (SeaLife.ts: a place that is a
+//     function of the clock) and roams from its first thought
 //   - feed: at a place its food lies (`FoodMap`), found in its range; a kind whose food comes to it
-//     (the plankton of the reef's water: the chromis, the fusiliers) feeds on its route
+//     (the plankton of the reef's water: the chromis, the fusiliers) feeds as it roams
 //   - hunt: a predator's, after prey it has perceived (SeaLife.ts, the hunt)
 //   - flee and hide: a school frightened by a predator swims off out of its way (flee); a reef fish
 //     goes into its reef (hide)
@@ -34,11 +36,11 @@ import { SeaNav } from './SeaNav.ts';
 // (SeaNav.ts) spread over the steps by a rule of their own, the same whatever the frames. Between
 // thoughts the body steers toward what the mind last gave it.
 //
-// The ways: each group that leaves its route has its own lattice (`GroupNav`: SeaNav.ts over its
-// kind's water, RANGE metres round its home, on NAV_CELL metres), made the first time the group
-// needs it. So no trip leaves the group's range, and the ranges stay what the census measures
+// The ways: each group has its own lattice (`GroupNav`: SeaNav.ts over its kind's water, out to its
+// range or its roam's reach round its home, the wider, on NAV_CELL metres), made the first time the
+// group needs it. So no trip leaves that reach, and the ranges stay what the census measures
 // (tools/island/verify-sea-life.mjs `--ecology`). The food in it (`FoodMap`) is read from the land's
-// fields on FOOD_CELL metres when the lattice is made.
+// fields on FOOD_CELL metres, within the range, when the lattice is made.
 //
 // Everything here is a function of the habitat, the group, the needs and the scene clock's step.
 
@@ -66,6 +68,10 @@ export interface Ways {
 	hides?: boolean;
 	/** How far from its home its trips reach (m). */
 	range: number;
+	/** How far from its home it cruises (m; its range when none): the places it roams between. */
+	roam?: number;
+	/** How long it stays about each place it roams to before it goes on (s, drawn per place). */
+	linger: readonly [ number, number ];
 }
 
 /** The scores' constants (the header). */
@@ -230,7 +236,8 @@ export function choose( m: Mind, drive: number, hunting: number, current: Activi
 // ------------------------------------------------------------------ the ways and the food
 
 /** The metres round its home a group's lattice reaches past its range, and its largest cell (m). */
-const NAV_MARGIN = 6, NAV_CELL = 0.5;
+export const NAV_MARGIN = 6;
+const NAV_CELL = 0.5;
 /** The food's lattice (m), and the least food a place holds to be one. */
 const FOOD_CELL = 3, FOOD_LEAST = 0.3;
 
@@ -255,18 +262,26 @@ export function foodAt( H: SeaHabitat, food: Food, x: number, z: number ): numbe
 
 }
 
-/** A group's own lattice round its home (SeaNav.ts) and the food in it. */
+/** A group's own lattice round its home (SeaNav.ts), the food in it and the places it roams to. */
 export class GroupNav {
 
 	readonly nav: SeaNav;
 	readonly food: FoodPlace[];
+	private readonly home: { x: number; z: number };
+	private readonly reach: number;
+	// the places it roams to (made the first time it roams)
+	private spots: { x: number; z: number }[] | null = null;
 
-	/** `water`: its kind's; `need`: the clearance its body keeps (SeaLife.ts `courseNeed`). */
-	constructor( H: SeaHabitat, water: Fits, home: { x: number; z: number }, range: number, need: number, food: Food ) {
+	/** `water`: its kind's; `reach`: how far round its home the lattice serves its trips and its
+	 * roaming (m); `range`: how far its food is looked for; `need`: the clearance its body keeps
+	 * (SeaLife.ts `courseNeed`). */
+	constructor( H: SeaHabitat, water: Fits, home: { x: number; z: number }, reach: number, range: number, need: number, food: Food ) {
 
 		// (on the lattice a course is made on, SeaLife.ts `courseRoute`, which sees the water's edge as
 		// finely as the body's clearance asks)
-		this.nav = new SeaNav( new Room( water, home, range + NAV_MARGIN + need, Math.min( NAV_CELL, need / 2 ) ), need );
+		this.nav = new SeaNav( new Room( water, home, reach + NAV_MARGIN + need, Math.min( NAV_CELL, need / 2 ) ), need );
+		this.home = home;
+		this.reach = reach;
 		this.food = [];
 		if ( food === 'fish' ) return;
 		for ( let z = home.z - range; z <= home.z + range; z += FOOD_CELL ) for ( let x = home.x - range; x <= home.x + range; x += FOOD_CELL ) {
@@ -295,7 +310,43 @@ export class GroupNav {
 
 	}
 
+	/** The next place a group at ( x, z ) roams to: one of the open points of its lattice within its
+	 * reach of its home, on a grid of a quarter of the reach (ROAM_CELL's bounds), drawn by a hash of
+	 * `seed` and `draw` (its count of choices), one at least ROAM_LEG of the reach away and ahead of
+	 * its heading ( hx, hz ) first (a swimmer goes on about the way it faces; a place behind it would
+	 * turn it on the spot); none where its reach holds no open point. */
+	roamAt( x: number, z: number, hx: number, hz: number, seed: number, draw: number ): { x: number; z: number } | null {
+
+		const home = this.home, R = this.reach;
+		if ( ! this.spots ) {
+
+			const cell = Math.min( ROAM_CELL[ 1 ], Math.max( ROAM_CELL[ 0 ], R / 4 ) );
+			this.spots = [];
+			for ( let j = - Math.floor( R / cell ); j * cell <= R; j ++ ) for ( let i = - Math.floor( R / cell ); i * cell <= R; i ++ ) {
+
+				const px = home.x + i * cell, pz = home.z + j * cell;
+				if ( Math.hypot( i, j ) * cell <= R && this.nav.open( px, pz ) ) this.spots.push( { x: px, z: pz } );
+
+			}
+
+		}
+		let best: { x: number; z: number } | null = null, top = - Infinity;
+		this.spots.forEach( ( p, k ) => {
+
+			const dx = p.x - x, dz = p.z - z;
+			const v = hash3i( seed, k, draw ) + ( Math.hypot( dx, dz ) >= ROAM_LEG * R ? 1 : 0 ) + ( dx * hx + dz * hz >= 0 ? 1 : 0 );
+			if ( v > top ) { top = v; best = p; }
+
+		} );
+		return best;
+
+	}
+
 }
+
+// the grid the places a group roams to lie on (m: a quarter of its reach, within these), and the
+// share of its reach the next place lies away at least, where one does
+const ROAM_CELL = [ 0.75, 3 ] as const, ROAM_LEG = 0.4;
 
 const smooth = ( a: number, b: number, x: number ) => {
 

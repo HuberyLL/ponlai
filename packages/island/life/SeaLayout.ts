@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32, hash3i, type Rng } from '../../render/data.ts';
-import type { SeaHabitat } from './SeaHabitat.ts';
+import { HEAD_AREA, type SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, Room, type Fits } from './SwimPath.ts';
 import { Pack } from './Pack.ts';
 import { School } from './Schools.ts';
+import { NAV_MARGIN } from './SeaMind.ts';
 import { between, nameSalt, kinds, courseWater, type Kind, type Home, type Member } from './SeaKinds.ts';
 import { runSteps } from '../../render/index.ts';
 import { waterlines } from '../world/Beach.ts';
@@ -12,8 +13,9 @@ import { waterlines } from '../world/Beach.ts';
 //
 // The layout gives each kind's groups on a habitat, their homes, their routes and their members.
 // How many: the kinds fall in three layers (SeaKinds.ts `Layer`), each counted by its own measure
-// (`Count`): the reef's ground (the chromis, the parrotfish) by the reefs (`reefPatches`: one group
-// of chromis on every reef, a group of parrotfish on every second), the flow (the schools of open
+// (`Count`): the reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its
+// stones; the chromis a group on every reef too, `reefPatches`, each reef taking one before any takes
+// a second, so the large reefs hold the rest), the flow (the schools of open
 // water and the jellies) by the area of the water each kind swims, the leads (the large animals) by
 // the coast's length (the turtles by the seagrass's area). Over the stepped swimmers' budget
 // (SWIMMER_BUDGET, the share the tier's `seaLife` takes), each school keeps its place and takes
@@ -255,8 +257,8 @@ function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: num
 
 // The reefs as one sees them: the stones that hold life and the points on the reef bodies' tops,
 // joined into one reef wherever two lie within PATCH_LINK metres (single linkage), so a body's tops
-// and the stones heaped together are one reef each. Their count is the reef's ground's measure
-// (`Count` by reefs), and each gets a group of a reef kind before any gets two (`homeCands`).
+// and the stones heaped together are one reef each. Each gets a group of a reef kind before any gets
+// two (`homeCands`), and a kind counted with `every` has at least one group on each (`wanted`).
 const PATCH_LINK = 7;
 export interface ReefPatches {
 	// each reef's centre and its reach (m: its farthest point from the centre)
@@ -408,12 +410,16 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 
 	} else {
 
-		// (the reefs its homes may take: those with a stone or a top its `fits` keeps)
+		// (the reef its homes may take: the stones and the tops its `fits` keeps, each stone's
+		// footprint, some 1.2 times its size round its centre, and each top's HEAD_AREA; and the reefs
+		// they make, for `every`)
 		const kept = K.home && 'reef' in K.home && K.home.fits ? K.home.fits( H ) : () => true, P = reefPatches( H );
 		const some = new Set<number>();
-		H.reefs.forEach( ( r, k ) => { if ( kept( r.x, r.z ) ) some.add( P.ofStone[ k ] ); } );
-		H.heads.forEach( ( h, k ) => { if ( kept( h.x, h.z ) ) some.add( P.ofHead[ k ] ); } );
-		measure = some.size;
+		let area = 0;
+		H.reefs.forEach( ( r, k ) => { if ( kept( r.x, r.z ) ) { some.add( P.ofStone[ k ] ); area += Math.PI * ( 1.2 * r.s ) ** 2; } } );
+		H.heads.forEach( ( h, k ) => { if ( kept( h.x, h.z ) ) { some.add( P.ofHead[ k ] ); area += HEAD_AREA; } } );
+		measure = area;
+		if ( C.every && area > 0 ) return Math.max( some.size, C.least ?? 1, Math.round( area / C.each ) );
 
 	}
 	return measure > 0 ? Math.max( C.least ?? 1, Math.round( measure / C.each ) ) : 0;
@@ -622,6 +628,15 @@ export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Gene
 			// speed that covers its period's way in its share of it swimming on), the first leading
 			const cruise = speed / ( K.probe?.move ?? 1 );
 			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } ) : undefined;
+			// (its bound reaches as far round its home as its lattice, where it roams and trips, SeaLife.ts
+			// `roam`: its range or its roam's reach, the lattice's margin and its clearance; with the same
+			// reach past that as past its route)
+			if ( home && K.ways && need !== undefined ) {
+
+				const far = Math.max( K.ways.range, K.ways.roam ?? 0 ) + NAV_MARGIN + need + bound.radius - b.r;
+				bound.radius = Math.max( bound.radius, bound.center.distanceTo( new THREE.Vector3( home.x, b.y, home.z ) ) + far );
+
+			}
 			// (its bound reaches its refuge, which a pass's fish find off their route)
 			const refuge = refugeOf( H, K, home );
 			if ( refuge ) bound.radius = Math.max( bound.radius, bound.center.distanceTo( new THREE.Vector3( refuge.x, refuge.y, refuge.z ) ) + radius + 4 );
@@ -635,11 +650,13 @@ export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Gene
 
 }
 
-// the offshore kinds' rings round the island, a few tries each
+// the kinds' rings round the island, RING_TRIES tries each (a ring along the fore reef fits some
+// one draw in three at the worst of the worlds tried)
+const RING_TRIES = 12;
 function* rings( H: SeaHabitat, K: Kind, salt: number, count: number ): Generator<void, Route[]> {
 
 	const out: Route[] = [];
-	for ( let k = 0; k < count * 4 && out.length < count; k ++ ) {
+	for ( let k = 0; k < count * RING_TRIES && out.length < count; k ++ ) {
 
 		const rng = mulberry32( 0x0ff5 + salt * 97 + k );
 		const path = K.route!( H, H.centre, rng );

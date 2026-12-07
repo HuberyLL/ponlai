@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { type Shared, type WaveMaps, type LocalLightKind, type LocalSource, TEMPORAL, runSteps } from '../../render/index.ts';
-import { mulberry32 } from '../../render/data.ts';
+import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';
 import { Pack, type PackRhythm, type PackLanes } from './Pack.ts';
@@ -43,12 +43,17 @@ export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, PERCEIVE, ty
 //
 // How they decide. Each stepped group has a mind (SeaMind.ts `Mind`: its hunger, its fear, a
 // turtle's breath and the day's pull to rest, an activity chosen from them by utility), and the body
-// goes where its activity sends it: on its route (cruise; rest, the night's places being its route's;
-// a predator's search), along a way to a place and about it (feed, flee), along a hunt's approach and
-// strike, into its reef (hide), up to the surface (breathe). A way is a path through the group's own
-// lattice round its home (SeaMind.ts `GroupNav`, SeaNav.ts: A* on its kind's water, keeping its body's
-// clearance), so no trip leaves the group's range. A pack is never put on a path far from where it
-// is: it rejoins its route by a way where the route's nearest point is more than 3 m off (`rejoin`),
+// goes where its activity sends it: roaming round its home (cruise, a predator's search; rest,
+// slowed, its night's places a refuge's or its route's start), along a way to a place and about it
+// (feed, flee), along a hunt's approach and strike, into its reef (hide), up to the surface
+// (breathe). Roaming (`roam`) is a way to a place within its roam's reach of its home that its
+// lattice draws (SeaMind.ts `GroupNav.roamAt`), a while about it (`Ways.linger`; a pack whose while
+// is shorter than a thought goes straight on), then the next: no group swims one loop over and over.
+// Its route is where a run starts (below) and where a group goes when it roams nowhere. A way is a
+// path through the group's own lattice round its home (SeaMind.ts `GroupNav`, SeaNav.ts: A* on its
+// kind's water, keeping its body's clearance), so no trip leaves that lattice's reach. A pack is
+// never put on a path far from where it is: it rejoins its route by a way where the route's nearest
+// point is more than 3 m off (`rejoin`),
 // takes the loop about a place the way round it heads, by a way onto it where the loop lies off
 // (`setStay`), and a step that would leave the water slides along the edge (Pack.ts); a member sent
 // straight across to a path, or turning back at a forager's pace, left its water where the water
@@ -179,6 +184,8 @@ const REST_PACE = 0.45, REST_LOOSE = 1.3, MILL_LEAST = 2;
 const GAIN = 0.5, STALL = 5, PACK_STALL = 30;
 // the tightest bend (m) a way is drawn again with before its corners are left straight
 const WAY_TIGHTEST = 0.5;
+// the places a roaming group draws before it gives up for this thought
+const ROAM_TRIES = 3;
 
 // the hunt a predator is on: the prey group, its phase (the approach, the strike) and when it began
 // (the strike's end, for a strike)
@@ -202,6 +209,9 @@ interface Run {
 	nearest: number; nearer: number;
 	// a pack's loop about the place it stays at, while a way takes it onto the loop (`setStay`)
 	loop: SwimPath | null;
+	// whether its way and its stay are its roaming's (`roam`), and when it goes on from the place it
+	// roamed to (s; Infinity until it is there)
+	roaming: boolean; until: number;
 }
 
 /** How the sea's creatures move, without anything drawn: the groups laid out on a habitat, the
@@ -319,6 +329,7 @@ export class SeaLifeMotion {
 			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0,
 			mind: new Mind( K.ways!, !! K.prey, seed ),
 			mode: 'route', s: 0, way: null, after: 'route', stay: null, pace: 1, purpose: null, draws: 0, hide: 0, graze: 0, hunt: null, cool: 0, nearest: Infinity, nearer: 0, loop: null,
+			roaming: false, until: 0,
 		};
 
 	}
@@ -353,25 +364,25 @@ export class SeaLifeMotion {
 
 	}
 
-	// a group's centre (its members' mean; a pack's leader) and its heading, into `out`
-	private centre( S: Run, out: { x: number; z: number } ): { x: number; z: number } {
+	// a group's centre (its members' mean; a pack's leader) and its velocity (the same), into `out`
+	private centre<T extends { x: number; z: number; vx?: number; vz?: number }>( S: Run, out: T ): T {
 
 		const st = S.sim.state, n = S.g.members.length;
 		if ( S.g.pack ) {
 
-			out.x = st[ 0 ]; out.z = st[ 2 ];
+			out.x = st[ 0 ]; out.z = st[ 2 ]; out.vx = st[ 3 ]; out.vz = st[ 5 ];
 			return out;
 
 		}
-		let x = 0, z = 0;
-		for ( let i = 0; i < n; i ++ ) { x += st[ i * STRIDE ]; z += st[ i * STRIDE + 2 ]; }
-		out.x = x / n; out.z = z / n;
+		let x = 0, z = 0, vx = 0, vz = 0;
+		for ( let i = 0; i < n; i ++ ) { const o = i * STRIDE; x += st[ o ]; z += st[ o + 2 ]; vx += st[ o + 3 ]; vz += st[ o + 5 ]; }
+		out.x = x / n; out.z = z / n; out.vx = vx / n; out.vz = vz / n;
 		return out;
 
 	}
 
-	private readonly c0 = { x: 0, z: 0 };
-	private readonly c1 = { x: 0, z: 0 };
+	private readonly c0 = { x: 0, z: 0, vx: 0, vz: 0 };
+	private readonly c1 = { x: 0, z: 0, vx: 0, vz: 0 };
 	private readonly corners: { x: number; z: number }[] = [];
 	private readonly waters = new Map<Kind, Fits>();
 
@@ -380,16 +391,17 @@ export class SeaLifeMotion {
 	private navOf( S: Run ): GroupNav | null {
 
 		if ( S.nav !== undefined ) return S.nav;
-		const K = S.g.kind, W = K.ways!;
-		if ( W.range <= 0 || ! K.course || ! S.g.home ) return S.nav = null;
+		const K = S.g.kind, W = K.ways!, reach = Math.max( W.range, W.roam ?? 0 );
+		if ( reach <= 0 || ! K.course || ! S.g.home ) return S.nav = null;
 		let water = this.waters.get( K );
 		if ( ! water ) this.waters.set( K, water = courseWater( this.habitat, K ) );
-		return S.nav = new GroupNav( this.habitat, water, S.g.home, W.range, S.g.need!, W.food );
+		return S.nav = new GroupNav( this.habitat, water, S.g.home, reach, W.range, S.g.need!, W.food );
 
 	}
 
-	// the way through its lattice from the group's centre to ( x, z ) as an open path, or null
-	private wayTo( S: Run, x: number, z: number ): SwimPath | null {
+	// the way through its lattice from the group's centre to ( x, z ) as an open path, or null; with
+	// `loose` false, only a way its bodies swim at their least bend (a place it may pass up)
+	private wayTo( S: Run, x: number, z: number, loose = true ): SwimPath | null {
 
 		const nav = this.navOf( S );
 		if ( ! nav ) return null;
@@ -405,6 +417,7 @@ export class SeaLifeMotion {
 			const bend = { least, low: ( x: number, z: number ) => H.floor( x, z ) + K.clear, high: K.ceiling, window: 2 * K.scale[ 1 ] };
 			const trip = SwimPath.trip( this.corners, bend, ( x, z ) => height( x, z, () => 0.5 ) );
 			if ( least === 0 || trip.within( open ) ) way = trip;
+			else if ( ! loose ) return null;
 
 		}
 		return way;
@@ -415,7 +428,7 @@ export class SeaLifeMotion {
 	private setWay( S: Run, way: SwimPath, after: 'stay' | 'route', pace: number ): void {
 
 		S.mode = 'way'; S.way = way; S.after = after; S.pace = pace; S.s = 0; S.loop = null;
-		S.nearest = Infinity; S.nearer = S.sim.stepNumber;
+		S.nearest = Infinity; S.nearer = S.sim.stepNumber; S.roaming = false;
 		S.purpose = S.mind.activity;
 		if ( after === 'stay' ) { way.at( way.length, this.at ); S.stay = { x: this.at.x, z: this.at.z }; }
 		if ( S.g.pack ) {
@@ -436,7 +449,7 @@ export class SeaLifeMotion {
 	// puts the group on its route at its point nearest the group
 	private setRoute( S: Run ): void {
 
-		S.mode = 'route'; S.way = null; S.stay = null; S.loop = null;
+		S.mode = 'route'; S.way = null; S.stay = null; S.loop = null; S.roaming = false;
 		const c = this.centre( S, this.c0 );
 		S.s = S.g.path.nearest( c.x, c.z );
 		if ( S.g.pack ) S.g.pack.follow( S.g.path, S.lanes! );
@@ -475,9 +488,9 @@ export class SeaLifeMotion {
 				const way = this.wayTo( S, q.x, q.z );
 				if ( way ) {
 
-					const stay = S.stay;
+					const stay = S.stay, roaming = S.roaming, until = S.until;
 					this.setWay( S, way, 'stay', 1 );
-					S.stay = stay; S.loop = loop;
+					S.stay = stay; S.loop = loop; S.roaming = roaming; S.until = until;
 					return;
 
 				}
@@ -486,6 +499,51 @@ export class SeaLifeMotion {
 
 		}
 		S.g.pack.follow( loop, { room: nav.nav.room, need: nav.nav.need } );
+
+	}
+
+	// cruising: roaming (`roam`), on to the next place once it has stayed its while about the last;
+	// on its route where it roams nowhere
+	private goCruise( S: Run, t: number ): void {
+
+		if ( S.roaming && ( S.mode === 'way' || ( S.mode === 'stay' && t < S.until ) ) ) return;
+		if ( ! this.roam( S ) ) this.goRoute( S );
+
+	}
+
+	// to the next place it roams to within its roam's reach of its home (SeaMind.ts `GroupNav.roamAt`),
+	// by a way its bodies swim at their least bend (up to ROAM_TRIES places drawn: a way bent tighter
+	// slews a pack's followers off their heading), to stay about it a while once there (`reached`);
+	// false where it has no lattice, no place or no such way there
+	private roam( S: Run ): boolean {
+
+		const nav = this.navOf( S );
+		if ( ! nav ) return false;
+		// (its heading: its velocity's, a pack's leader's or a school's mean)
+		const c = this.centre( S, this.c0 ), hx = c.vx, hz = c.vz;
+		let way: SwimPath | null = null;
+		for ( let k = 0; k < ROAM_TRIES && ! way; k ++ ) {
+
+			const place = nav.roamAt( c.x, c.z, hx, hz, S.mind.seed, S.draws ++ );
+			if ( ! place ) return false;
+			way = this.wayTo( S, place.x, place.z, false );
+
+		}
+		if ( ! way ) return false;
+		this.setWay( S, way, 'stay', 1 );
+		S.roaming = true; S.until = Infinity;
+		return true;
+
+	}
+
+	// a roaming group at its place at scene time `t`: it stays about it its while (`Ways.linger`, a
+	// hash's draw), and a pack whose while is shorter than a thought goes straight on; false where it
+	// stays (the caller sets it staying)
+	private reached( S: Run, t: number ): boolean {
+
+		const L = S.mind.ways.linger;
+		S.until = t + L[ 0 ] + ( L[ 1 ] - L[ 0 ] ) * hash3i( S.mind.seed, S.draws, 0x11ae );
+		return !! S.g.pack && S.until - t < THINK * SIM_STEP && this.roam( S );
 
 	}
 
@@ -508,30 +566,53 @@ export class SeaLifeMotion {
 
 	}
 
-	// to rest: a school that rests on the floor by a way to its night's place (its route's start,
-	// `step`'s draw), staying there, so the draw that settles it moves it no farther than it mills
-	// (drawn straight from far along its route, it outran the fish slowed by the rest); any other
-	// group on its route, its night's places being its route's
-	private goRest( S: Run ): void {
+	// to rest: a school that rests on the floor or shelters in the reef by a way to its night's place
+	// (its route's start, `step`'s draw; its refuge), staying there (where it is, where no way leads
+	// there), so the draw that settles it moves it no farther than it mills (drawn straight from far
+	// off, its place outran the fish slowed by the rest); a pack that settles or shelters stays where
+	// it is once its rest is half in (on its route, where it settles on the floor or is drawn into its
+	// refuge, `rhythm`: a way left half swum at a sleeper's pace was never swum); any other group
+	// roams on, slowed
+	private goRest( S: Run, t: number ): void {
 
-		if ( ! S.g.school || S.g.kind.night !== 'rest' ) { this.goRoute( S ); return; }
-		if ( S.mode !== 'route' && S.purpose === 'rest' ) return;
-		const q = S.g.path.at( S.g.s0, this.at ), c = this.centre( S, this.c0 );
-		const way = Math.hypot( q.x - c.x, q.z - c.z ) > 3 ? this.wayTo( S, q.x, q.z ) : null;
-		if ( way ) this.setWay( S, way, 'stay', 1 ); else this.goRoute( S );
+		const K = S.g.kind;
+		const night = ! S.g.school ? null : K.night === 'rest' ? S.g.path.at( S.g.s0, this.at ) : K.night === 'shelter' ? S.g.refuge : null;
+		if ( night ) {
+
+			if ( S.mode !== 'route' && ! S.roaming && S.purpose === 'rest' ) return;
+			const c = this.centre( S, this.c0 );
+			const way = Math.hypot( night.x - c.x, night.z - c.z ) > 3 ? this.wayTo( S, night.x, night.z ) : null;
+			if ( way ) this.setWay( S, way, 'stay', 1 ); else this.settle( S );
+			return;
+
+		}
+		if ( S.g.pack && ( K.night === 'shelter' || K.night === 'rest' ) && S.mind.rest > 0.5 ) { this.settle( S ); return; }
+		this.goCruise( S, t );
 
 	}
 
-	// to a place of its food in its range, and stays there; on its route where it has none (or its
-	// food comes to it there)
-	private goFeed( S: Run ): void {
+	// a group off its roaming where it is, for its rest or its hiding: a school staying about its
+	// centre, a pack on its route (both drawn into a refuge by their share there)
+	private settle( S: Run ): void {
 
-		if ( S.mind.ways.inPlace || ( S.mode !== 'route' && S.purpose === 'feed' ) ) return;
+		if ( S.g.pack ) { if ( S.mode !== 'route' ) this.setRoute( S ); return; }
+		if ( S.mode === 'stay' && ! S.roaming ) return;
+		const c = this.centre( S, this.c0 );
+		S.mode = 'stay'; S.stay = { x: c.x, z: c.z }; S.roaming = false; S.purpose = S.mind.activity;
+
+	}
+
+	// to a place of its food in its range, and stays there; roaming where it has none (or its food
+	// comes to it wherever it is)
+	private goFeed( S: Run, t: number ): void {
+
+		if ( S.mind.ways.inPlace ) { this.goCruise( S, t ); return; }
+		if ( S.mode !== 'route' && ! S.roaming && S.purpose === 'feed' ) return;
 		const nav = this.navOf( S ), c = this.centre( S, this.c0 );
 		const place = nav && nav.feedAt( c.x, c.z, S.g.home!, S.mind.ways.range, S.mind.seed, S.draws ++ );
 		const way = place && this.wayTo( S, place.x, place.z );
 		if ( way ) this.setWay( S, way, 'stay', 1 );
-		else this.goRoute( S );
+		else this.goCruise( S, t );
 
 	}
 
@@ -650,7 +731,8 @@ export class SeaLifeMotion {
 	private think( S: Run, t: number ): void {
 
 		const M = S.mind, W = M.ways, g = S.g, dt = THINK * SIM_STEP;
-		const feeding = M.activity === 'feed' && S.mode !== 'way';
+		// (a kind whose food comes to it feeds as it roams)
+		const feeding = M.activity === 'feed' && ( S.mode !== 'way' || ( S.roaming && W.inPlace === true ) );
 		M.live( dt, feeding, this.threatTo( S ), g.kind.school?.calm ?? 3 );
 		// (a breather's breath runs out over its period, three times slower asleep)
 		if ( g.kind.breathe && M.activity !== 'breathe' ) M.breath += dt / g.members[ 0 ].period * ( M.activity === 'rest' ? 0.35 : 1 );
@@ -659,22 +741,24 @@ export class SeaLifeMotion {
 		if ( M.activity !== 'hunt' && S.hunt ) S.hunt = null;
 		switch ( M.activity ) {
 
-			case 'feed': this.goFeed( S ); break;
+			case 'feed': this.goFeed( S, t ); break;
 			case 'flee': this.goFlee( S ); break;
 			case 'hunt': this.huntThink( S, t ); break;
-			case 'rest': this.goRest( S ); break;
-			default: this.goRoute( S );
+			case 'rest': this.goRest( S, t ); break;
+			// (into its reef where it is)
+			case 'hide': this.settle( S ); break;
+			default: this.goCruise( S, t );
 
 		}
 
 	}
 
-	// a predator's hunt at a thought: searching on its route for prey it perceives (within PERCEIVE of
+	// a predator's hunt at a thought: searching as it roams for prey it perceives (within PERCEIVE of
 	// its leader, drawn and out of its reef), then approaching it by a way found again each thought;
 	// a hunt that loses its prey or takes longer than APPROACH_MOST ends, and the search goes on
 	private huntThink( S: Run, t: number ): void {
 
-		if ( t < S.cool ) { S.hunt = null; this.goRoute( S ); return; }
+		if ( t < S.cool ) { S.hunt = null; this.goCruise( S, t ); return; }
 		const lead = this.centre( S, this.c1 ), K = S.g.kind;
 		if ( S.hunt ) {
 
@@ -682,7 +766,7 @@ export class SeaLifeMotion {
 			if ( t - S.hunt.since > APPROACH_MOST || this.sheltered( P.g ) >= 0.5 ||Math.hypot( c.x - lead.x, c.z - lead.z ) > PERCEIVE * 1.5 ) {
 
 				S.hunt = null; S.cool = t + MISS_REST / 3;
-				this.goRoute( S );
+				this.goCruise( S, t );
 				return;
 
 			}
@@ -699,9 +783,9 @@ export class SeaLifeMotion {
 			if ( d < best ) { best = d; prey = P; }
 
 		}
-		if ( ! prey ) { this.goRoute( S ); return; }
+		if ( ! prey ) { this.goCruise( S, t ); return; }
 		const c = this.centre( prey, this.c0 ), way = this.wayTo( S, c.x, c.z );
-		if ( ! way ) { this.goRoute( S ); return; }
+		if ( ! way ) { this.goCruise( S, t ); return; }
 		S.hunt = { prey, phase: 'approach', since: t, until: 0 };
 		this.setWay( S, way, 'stay', APPROACH_PACE );
 
@@ -742,7 +826,7 @@ export class SeaLifeMotion {
 			}
 			const line = new SwimPath( pts, true, false );
 			S.g.pack!.follow( line, nav ? { room: nav.nav.room, need: nav.nav.need } : S.lanes! );
-			S.mode = 'way'; S.way = line; S.after = 'route'; S.pace = STRIKE_PACE;
+			S.mode = 'way'; S.way = line; S.after = 'route'; S.pace = STRIKE_PACE; S.roaming = false;
 			H.phase = 'strike'; H.until = t + STRIKE_TIME;
 			T.strikes[ when ] ++;
 			S.mind.strikes ++;
@@ -757,7 +841,7 @@ export class SeaLifeMotion {
 			S.hunt = null; S.cool = t + SATED_REST;
 			S.mind.set( 'cruise', t );
 			S.mode = 'stay';
-			this.goRoute( S );
+			this.goCruise( S, t );
 			return;
 
 		}
@@ -765,7 +849,7 @@ export class SeaLifeMotion {
 
 			S.hunt = null; S.cool = t + MISS_REST / huntClock( this.elevation );
 			S.mode = 'stay';
-			this.goRoute( S );
+			this.goCruise( S, t );
 
 		}
 
@@ -843,7 +927,7 @@ export class SeaLifeMotion {
 				if ( tau > 0 ) M.set( 'breathe', t - tau );
 
 			}
-			S.mode = 'route'; S.way = null; S.stay = null; S.hunt = null; S.cool = 0; S.draws = 0; S.loop = null;
+			S.mode = 'route'; S.way = null; S.stay = null; S.hunt = null; S.cool = 0; S.draws = 0; S.loop = null; S.roaming = false; S.until = 0;
 			S.hide = 0; S.graze = M.activity === 'feed' ? 1 : 0; S.pace = 1;
 			S.s = g.s0 + drift( g ) * t;
 			if ( g.pack ) g.pack.follow( g.path, S.lanes! );
@@ -888,12 +972,12 @@ export class SeaLifeMotion {
 
 		const t = ( S.sim.stepNumber + 1 + S.offset ) * SIM_STEP, M = S.mind;
 		// the mind: its thought on its own step of THINK; its rest, hiding and grazing eased each step
-		// (the rest taken on its route, or at the night's place a way took it to: `goRest`; left
-		// wherever it is)
+		// (the rest taken as it roams or on its route, or at the night's place a way took it to:
+		// `goRest`; left wherever it is)
 		if ( ( S.sim.stepNumber + 1 ) % THINK === S.index % THINK ) this.think( S, t );
-		if ( S.mode === 'route' || ( S.mode === 'stay' && S.purpose === 'rest' ) || M.activity !== 'rest' ) M.ease( SIM_STEP );
+		if ( S.mode === 'route' || S.roaming || ( S.mode === 'stay' && S.purpose === 'rest' ) || M.activity !== 'rest' ) M.ease( SIM_STEP );
 		S.hide += Math.max( - SIM_STEP / HIDE_EASE, Math.min( SIM_STEP / HIDE_EASE, ( M.activity === 'hide' ? 1 : 0 ) - S.hide ) );
-		S.graze += Math.max( - SIM_STEP / GRAZE_EASE, Math.min( SIM_STEP / GRAZE_EASE, ( M.activity === 'feed' && ( S.mode === 'stay' || S.mode === 'route' ) ? 1 : 0 ) - S.graze ) );
+		S.graze += Math.max( - SIM_STEP / GRAZE_EASE, Math.min( SIM_STEP / GRAZE_EASE, ( M.activity === 'feed' && ( S.mode === 'stay' || S.mode === 'route' || S.roaming ) ? 1 : 0 ) - S.graze ) );
 		// a breath taken: back to what its needs choose
 		if ( M.activity === 'breathe' && t - M.since >= S.g.kind.breathe!.window ) {
 
@@ -904,13 +988,17 @@ export class SeaLifeMotion {
 		if ( S.g.pack ) {
 
 			if ( S.hunt ) this.huntStep( S, t );
-			// (the way's end reached: it stays there, or takes its route again; a way its leader gains no
-			// GAIN along for PACK_STALL seconds is given up, or one pressed to its water's edge stayed there)
+			// (the way's end reached: it stays there (a roaming pack whose while is short goes straight on),
+			// or roams on; a way its leader gains no GAIN along for PACK_STALL seconds is given up, or one
+			// pressed to its water's edge stayed there)
 			if ( S.mode === 'way' ) {
 
 				const left = S.way!.length - S.g.pack.state[ 8 ]; if ( left < S.nearest - GAIN ) { S.nearest = left; S.nearer = S.sim.stepNumber; }
-				if ( this.arrived( S ) ) { if ( S.after === 'stay' ) this.setStay( S ); else this.rejoin( S ); }
-				else if ( ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= PACK_STALL ) this.rejoin( S );
+				if ( this.arrived( S ) ) {
+
+					if ( S.after === 'stay' ) { if ( ! S.roaming || ! this.reached( S, t ) ) this.setStay( S ); } else if ( ! this.roam( S ) ) this.rejoin( S );
+
+				} else if ( ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= PACK_STALL && ! this.roam( S ) ) this.rejoin( S );
 
 			}
 			S.g.pack.step( t, S.water, S.rhythm );
@@ -960,7 +1048,7 @@ export class SeaLifeMotion {
 				if ( d < S.nearest - GAIN ) { S.nearest = d; S.nearer = S.sim.stepNumber; }
 				if ( d < g.radius * 2 + 3 || ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= STALL ) {
 
-					if ( S.after === 'stay' ) S.mode = 'stay'; else this.setRoute( S );
+					if ( S.after === 'stay' ) { S.mode = 'stay'; if ( S.roaming ) this.reached( S, t ); } else this.setRoute( S );
 					if ( ( S.mode as string ) === 'route' ) path = g.path;
 
 				}

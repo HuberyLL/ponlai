@@ -85,8 +85,11 @@ Each kind lives where its species does, and its groups, their members and their 
 the land (the coast's distance, the floor's depth, the seagrass cover, the reef's bodies and the
 passes through it), so a larger island carries more of them. They live in the shallows the island
 view shows, on the reef platform's own zones: the sand of the moat behind the reef, the seagrass on
-it, the reef's tops and the passes. From the island view they read as the creatures section above
-asks: a school's glint, a shadow in the shallows, a back breaking the surface.
+it, the reef's tops and the passes. None swims past the reef's crest, where the floor falls down the
+fore reef to a terrace 6 to 8 m down: the island view shows that floor as deep blue, and a fish over
+it as a dim shape. The whale shark alone passes along the fore reef, just outside the crest. From
+the island view they read as the creatures section above asks: a school's glint, a shadow in the
+shallows, a back breaking the surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
   (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
@@ -107,9 +110,9 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
   shape with its pectorals spread like wings;
   where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
-- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
-  spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
-  horn. It is the one swimmer of the deep water.
+- Round the island along the fore reef, just outside the reef's crest and near the surface, one
+  whale shark (Rhincodon typus, 10 to 12 m), pale spots and stripes over its dark back: the great
+  fish of Yingzhou of the cast, still without its horn. It is the one swimmer past the shallows.
 - In the upper water over the shallows, the lagoon and the reef's tops, loose swarms of eight to
   twenty moon jellies (Aurelia aurita, the bell 50 to 70 cm across), clear bells with four pale
   horseshoe gonads, pulsing slowly as they drift, rising toward the surface by night. By night they
@@ -125,12 +128,13 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
 
 The schools (the silversides, the mullet, the chromis and the fusiliers) move as schools: each fish
 steers by its few nearest neighbours, keeping off them, turning with them and closing on them,
-while the school as a whole follows its route. Each kind keeps its own shape by the same rules
-weighted differently: the silversides tight and of one heading, the mullet a loose sheet strung out
-along the shore, the chromis a cloud milling over its stone, the fusiliers a stream that bends with
-its route through the pass. A shark or a trevally that passes splits a school: the fish nearest it
-dart away and to the side of its track, the fright runs on through the school, and the school
-closes again behind it; the chromis dive into the reef instead and come out some seconds later.
+while the school as a whole goes where its group goes. Each kind keeps its own shape by the same
+rules weighted differently: the silversides tight and of one heading, the mullet a loose sheet
+strung out along the shore, the chromis a cloud milling over its coral, the fusiliers a stream that
+bends with its way through the pass. A shark or a trevally that passes splits a school: the fish
+nearest it dart away and to the side of its track, the fright runs on through the school, and the
+school closes again behind it; the chromis dive into the reef instead and come out some seconds
+later.
 
 The large swimmers (the trevally, the eagle rays, the sharks, the turtles and the parrotfish) each
 swim as a body does: a turn builds up and eases off, none turns tighter than its body allows, each
@@ -147,13 +151,21 @@ near a home is narrow (a meadow's edge, a reef pass), the route loops round the 
 by, or circles there. The whale shark's wide loop and the jellies' drift already turn gently, and
 move as they did.
 
+No group swims one loop over and over. A group at its ease roams: it picks a place in its own
+water round its home, mostly ahead of where it faces, swims there by a way through that water that
+its body turns no tighter than it can, stays about it a while and goes on to the next. The while
+is the kind's: tens of seconds for a chromis cloud over its coral, some
+seconds for the mullet and the fusiliers, none for a shark on patrol. Its route is only where it
+starts after a load and where it goes when it finds nowhere to roam.
+
 ### How many
 
 The sea's life falls in three layers, each counted by its own measure, so a larger island carries
 more of each in proportion:
 
-- The reef's ground (the chromis, the parrotfish) by the reefs: a shoal of chromis on every reef,
-  near the shore or far out, and a group of parrotfish on every second.
+- The reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its stones): a
+  shoal of chromis on every reef and one for every 250 m² of reef, and a group of parrotfish for
+  every 700 m². A large reef holds several, spread over it.
 - The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
   swims. The jellies drift anywhere over the shallows, the lagoon and the reef's tops, some a dozen
   swarms over an island of the default size.
@@ -179,11 +191,13 @@ the jellies count among the flow's schools; by day they hardly show):
   empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
   a stretch left bare.
 - Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
-- Every group's range together covers no more than 28 % of the swimmable water round the reef (the
-  jellies, which drift rather than keep a range, left out), and the groups of a kind keep apart.
-  The standard on the coast's views already holds that the life is everywhere; this one keeps open
-  water between the groups.
+- Every group's range over a day together covers no more than 40 % of the swimmable water round the
+  reef (the jellies, which drift rather than keep a range, left out), and the groups of a kind keep
+  apart. The standard on the coast's views already holds that the life is everywhere; this one
+  keeps open water between the groups. A group roams its whole reach in a day, so its range is
+  where it goes, not where it is at once: under some group at a moment is about 2 % of the water.
 - Each predator's range comes within the distance its hunt perceives of four or more prey groups.
+- No kind but the whale shark has more than 1 % of its drawn fish over 2 m past the reef's crest.
 - A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
   keeps its place (many small schools before few large ones), and the leads are never thinned. The
   jellies, each of which gives a light, have a budget of their own.
@@ -191,7 +205,7 @@ the jellies count among the flow's schools; by day they hardly show):
 ### The food chain
 
 Each group has needs (hunger, fear, a turtle's breath and the day's pull to rest) and does what
-they ask most: it cruises its home route, goes to feed, hunts, flees or hides, rests or rises to
+they ask most: it roams round its home, goes to feed, hunts, flees or hides, rests or rises to
 breathe, and keeps to an activity a while before it changes. It finds its way to a place through
 its own water round its home, keeping its body clear of the edges, so no trip takes it out of its
 range.

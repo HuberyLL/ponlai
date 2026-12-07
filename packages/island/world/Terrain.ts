@@ -203,8 +203,9 @@ export interface TerrainSample {
 	reefAmount: number; // 0 .. 1 how much reef the coast has here
 	reefPass: number; // 0 .. 1 in a pass through the reef
 	facing: number; // 0 .. 1 how far round to the island's swell side the point lies (0 where no reef is drawn)
+	crest: number; // the seaward coordinate less the reef's crest's (m): negative on the shallows behind the crest, positive down the fore reef past it
 }
-export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, wide: 0, edge: 0, across: 0, edgeRun: 0, meadow: 0, plateau: 0, reef: - REEF_LIMIT, reefPool: 0, reefAmount: 0, reefPass: 0, facing: 0 } );
+export const terrainSample = (): TerrainSample => ( { height: 0, rock: 0, sand: 0, sandTop: 0, beach: 0, cliff: 0, wide: 0, edge: 0, across: 0, edgeRun: 0, meadow: 0, plateau: 0, reef: - REEF_LIMIT, reefPool: 0, reefAmount: 0, reefPass: 0, facing: 0, crest: 0 } );
 const plan = reefPlan();
 
 // ------------------------------------------------------------------ the draw
@@ -409,7 +410,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	if ( u > INLAND ) {
 
 		out.height = out.rock = out.plateau = P; out.sand = 0;
-		out.sandTop = out.beach = out.cliff = out.wide = out.across = out.edgeRun = out.meadow = out.reefPool = out.reefAmount = out.reefPass = out.facing = 0; out.edge = - 1; out.reef = - REEF_LIMIT;
+		out.sandTop = out.beach = out.cliff = out.wide = out.across = out.edgeRun = out.meadow = out.reefPool = out.reefAmount = out.reefPass = out.facing = 0; out.edge = - 1; out.crest = - 1; out.reef = - REEF_LIMIT;
 		return out;
 
 	}
@@ -519,7 +520,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 
 	out.height = height; out.rock = rock; out.sand = sand;
 	out.sandTop = smoothstep( - 0.06, 0.06, sand - rock );
-	out.beach = beach; out.cliff = cliff; out.wide = wide; out.edge = edge; out.across = clamp01( q / W ); out.edgeRun = edgeRun; out.plateau = P;
+	out.beach = beach; out.cliff = cliff; out.wide = wide; out.edge = edge; out.crest = q - crestAt; out.across = clamp01( q / W ); out.edgeRun = edgeRun; out.plateau = P;
 	// the seagrass: on the platform's sand within MEADOW's depths, behind the crest, off the
 	// shore's first metres and out of the passes, more of it in the lee. The reef
 	// takes its ground out of it (`sandTop`, and Seabed.ts for a margin round it).

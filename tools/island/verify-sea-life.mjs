@@ -51,15 +51,15 @@
 // its ways are made on sees the edge no finer; but for a kind that shelters in its reef by night,
 // once the night has begun, and a group hiding there) fails, and so does any group on a way whose
 // centre swam under STUCK_MOVE metres over STUCK_SECONDS samples (stuck). Each course (a large
-// swimmers' group's route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends tighter than the least
-// radius it was made to (less ROUTE_TOLERANCE, the samples read as chords) or where its water ends
-// nearer one of its samples than its clearance less
-// ROOM_CELL (looked for in ROUTE_RAYS directions: a check apart from the lattice the route was made
-// on; the water's end counts where it is out of the water a cell farther out too, since the lattice
-// does not see a speck of the floor narrower than its cell). The table gives each world's state hash, the three comparisons and the simulation's cost a
-// scene second (the sampling left in), for each kind of school by day and by dusk its schools'
-// least and last share together and the nearest a threat's centre came to a target, and each kind
-// of large swimmers' groups.
+// swimmers' group's route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends
+// tighter than the least radius it was made to (less ROUTE_TOLERANCE, the samples read as chords)
+// or where its water ends nearer one of its samples than its clearance less ROOM_CELL (looked for
+// in ROUTE_RAYS directions, apart from the lattice the route was made on; the water's end counts
+// where it is out of the water a cell farther out too, since the lattice does not see a speck of
+// the floor narrower than its cell). The table gives each world's state hash, the three comparisons
+// and the simulation's cost a scene second (the sampling left in), for each kind of school by day
+// and by dusk its schools' least and last share together and the nearest a threat's centre came to
+// a target, and each kind of large swimmers' groups.
 //
 // The ecology's census (`--ecology`): the sea's life run headless over a day from hour 0 (the sun's
 // elevation and the night's share at each moment as the page reads them, sky/DayCycle.ts), sampled
@@ -68,8 +68,11 @@
 // per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges
 // (the ECO_CELL cells their members swam over the day) as a share of that water; every range together
 // as a share of the reef's water; per predator the prey groups whose range comes within PERCEIVE of
-// its own (SeaLayout.ts: how far its hunt perceives prey); and per view of the game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with
-// their pivot on the shore looking out, the island's with its pivot on the land's centre) and per
+// its own (SeaLayout.ts: how far its hunt perceives prey); per kind the share of its drawn members
+// more than CREST_SLACK past the reef's crest, off the shallows the island's view shows (standard
+// CREST_MOST, OFF_SHALLOWS left out); and per view of the game's camera (VIEWS at VIEW_HEADINGS
+// headings: the coast's views with their pivot on the shore looking out, the island's with its
+// pivot on the land's centre) and per
 // time of day (night, twilight, day) the groups and the schools of the flow whose centres it sees
 // (the mean, the least), the leads it sees and the share of samples with one, and the share of the
 // reefs it sees with a ground group by them. Then the coast's views, which find what a mean hides
@@ -110,10 +113,8 @@
 // same arguments, node version and source files (the generator's and the sea's life's, a comment
 // included) prints one line and exits 0 without building a world.
 //
-// Cost: each world's build, its chunks spread over the pool, then its layout and (`--schools`) its
-// stepped runs on one worker; a recorded pass only hashes the sources. Building each world's chunks
-// on the pool, where one thread built them before, took one world's run with `--schools` to about
-// a quarter of its time, and the nine worlds' to about two thirds (measured on a busy machine).
+// Cost: each world's build on the worker pool, some three minutes (the large size the slowest);
+// `--schools` adds some ten seconds a world at the default span; a recorded pass hashes sources.
 //
 // Exit codes: 0 every kind got its groups on every world (and with `--schools`, every stepped run
 // and route passed, and with `--ecology` every group's needs); 1 a kind is short, or a run, a route
@@ -391,10 +392,16 @@ const VIEW_DEPTH = - 1.5, REEF_FISH = 4;
 // are tallied up to SPREAD_HIST; the standards (docs/design/life-and-islanders.md, How many): a far
 // view never empty and SPREAD_TWO or more schools in 90 % of them, a near view empty in at most 20 %;
 // the jellies by their kind's name
-// every group's range together covers at most RANGE_MOST of the reef's water; each predator's range
-// comes within the distance it perceives prey of PREY_LEAST prey groups' or more
-const RANGE_MOST = 0.28, PREY_LEAST = 4;
+// every group's range together covers at most RANGE_MOST of the reef's water (a day's ranges: a
+// group roams its whole reach in a day, so this bounds where they go, not how crowded a moment is);
+// each predator's range comes within the distance it perceives prey of PREY_LEAST prey groups' or more
+const RANGE_MOST = 0.4, PREY_LEAST = 4;
 const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';
+// the shallows: a drawn member more than CREST_SLACK metres past the reef's crest (SeaHabitat.ts
+// `crest`: a school's fish scatter past its target, which keeps behind it) is off them; the
+// standard: at most CREST_MOST of each kind's drawn member-samples off them, but the kinds whose
+// route runs past the crest by design (OFF_SHALLOWS)
+const CREST_SLACK = 2, CREST_MOST = 0.01, OFF_SHALLOWS = [ 'whale shark' ];
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
 const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
 // the sun's elevation (degrees) under which the census counts the twilight
@@ -503,6 +510,8 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	const seen = {};
 	// per kind, the groups' activities sampled per period and per ACT_HOURS hours of the day
 	const acts = {};
+	// per kind, its drawn member-samples and those off the shallows (CREST_SLACK)
+	const off = {};
 	let occupied = null, footprint = 0, moments = 0;
 	const t1 = FROM + day * days;
 	let next = FROM;
@@ -523,6 +532,14 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 		}
 		const groups = m.groupPlaces( t );
 		occupied ??= groups.map( () => new Set() );
+		// the drawn members off the shallows, per kind
+		for ( const g of groups ) {
+
+			if ( ! g.drawn ) continue;
+			const o = off[ g.name ] ??= { samples: 0, off: 0 };
+			for ( let i = 0; i < g.xz.length; i += 2 ) { o.samples ++; if ( H.crest( g.xz[ i ], g.xz[ i + 1 ] ) > CREST_SLACK ) o.off ++; }
+
+		}
 		// the water under some group at this moment
 		const under = new Set();
 		for ( const g of groups ) for ( let i = 0; i < g.xz.length; i += 2 ) {
@@ -633,7 +650,7 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	// the seconds each period lasted
 	const periodSeconds = { day: 0, twilight: 0, night: 0 };
 	for ( let t = FROM; t < t1; t += 1 ) { const e = elevation( hourAt( t ) % 24 ); periodSeconds[ period( e, nightShare( e ) ) ] ++; }
-	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread };
+	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread, off };
 
 }
 
@@ -652,6 +669,10 @@ function ecologyLines( r ) {
 		out.push( `  ${ K.layer.padEnd( 6 ) } ${ K.name.padEnd( 16 ) } ${ String( own.length ).padStart( 3 ) } groups ${ String( members ).padStart( 5 ) } members; ${ per }; ranges ${ ( area / 1000 ).toFixed( 2 ) }k m²` );
 
 	}
+	// the members off the shallows
+	const offs = Object.entries( e.off ).map( ( [ name, o ] ) => ( { name, share: o.off / Math.max( 1, o.samples ) } ) );
+	const offOk = offs.every( ( o ) => OFF_SHALLOWS.includes( o.name ) || o.share <= CREST_MOST );
+	out.push( `  drawn members more than ${ CREST_SLACK } m past the reef's crest: ${ offs.map( ( o ) => `${ o.name } ${ ( o.share * 100 ).toFixed( 1 ) } %` ).join( ', ' ) }; standard: at most ${ CREST_MOST * 100 } % each (${ OFF_SHALLOWS.join( ', ' ) } left out) ${ offOk ? 'met' : 'NOT met' }` );
 	const rangeShare = total / e.swimArea;
 	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water; standard: at most ${ Math.round( RANGE_MOST * 100 ) } % ${ rangeShare <= RANGE_MOST ? 'met' : 'NOT met' }` );
 	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
