@@ -18,6 +18,7 @@ export const ISLAND_SETTINGS = {
 	worldCache: { type: 'choice', default: 'on', values: [ 'on', 'off', '0', '' ], about: '`off` or `0`: generates every chunk instead of reading the browser\'s cache' },
 	bamboo: { type: 'list', default: 'the default groves', about: 'another look of the bamboo: `cover,height`' },
 	plants: { type: 'choice', default: 'on', values: [ 'off' ], debug: true, about: '`off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light' },
+	plantBed: { type: 'switch', default: 'off', about: 'the plant bed: one plant and a patch of each kind on an open stretch of the land' },
 	// quality, anti-aliasing and the frame
 	terrainHex: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: the cliff\'s plain triplanar tiling' },
 	// debug
