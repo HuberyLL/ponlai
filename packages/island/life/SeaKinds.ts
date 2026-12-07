@@ -161,6 +161,16 @@ export type Layer = 'ground' | 'flow' | 'lead';
 export interface Count { by: 'reefs' | 'water' | 'coast' | 'meadow'; each: number; least?: number; where?: ( H: SeaHabitat ) => boolean; water?: ( H: SeaHabitat ) => Fits }
 
 export const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
+// the water a kind with a course swims (its `course.water`), never where the coast's field reads
+// land: a large swimmer's step (Pack.ts) and the checks hold the coast's field as the land's edge
+// too, and a way found over it (some water deep enough for the kind) led a group onto a point it
+// could not step from
+export const courseWater = ( H: SeaHabitat, K: Kind ): Fits => {
+
+	const own = K.course!.water( H );
+	return ( x, z ) => H.coast( x, z ) >= 0 && own( x, z );
+
+};
 // a kind's salt: its name's FNV-1a hash (16 bits), so its seeds are its own whatever the list
 export const nameSalt = ( name: string ) => {
 

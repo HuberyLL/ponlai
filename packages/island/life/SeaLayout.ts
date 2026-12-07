@@ -4,7 +4,7 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, Room, type Fits } from './SwimPath.ts';
 import { Pack } from './Pack.ts';
 import { School } from './Schools.ts';
-import { between, nameSalt, kinds, type Kind, type Home, type Member } from './SeaKinds.ts';
+import { between, nameSalt, kinds, courseWater, type Kind, type Home, type Member } from './SeaKinds.ts';
 import { runSteps } from '../../render/index.ts';
 import { waterlines } from '../world/Beach.ts';
 
@@ -403,8 +403,8 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 	else if ( C.by === 'meadow' ) measure = H.meadowArea;
 	else if ( C.by === 'water' ) {
 
-		const water = C.water ?? K.course?.water;
-		measure = water ? waterArea( H, water( H ) ) : 0;
+		const water = C.water ? C.water( H ) : K.course ? courseWater( H, K ) : null;
+		measure = water ? waterArea( H, water ) : 0;
 
 	} else {
 
@@ -492,7 +492,7 @@ function courseRoute( H: SeaHabitat, K: Kind, home: Home, rng: Rng ): { path: Sw
 	const height = C.height( H );
 	const loop = C.loop && { ...C.loop, radius: typeof C.loop.radius === 'function' ? C.loop.radius( home ) : C.loop.radius, height };
 	const reach = Math.max( C.patrol ? C.patrol.reach[ 1 ] + 4 * least : 0, loop ? SwimPath.loopReach( loop.radius, least ) + least : 0 ) + need + 2;
-	const room = new Room( C.water( H ), home, reach, Math.min( ROOM_CELL, need / 2 ) );
+	const room = new Room( courseWater( H, K ), home, reach, Math.min( ROOM_CELL, need / 2 ) );
 	const path = ( C.patrol && SwimPath.patrol( home, rng, { ...C.patrol, height }, ( x, z ) => H.coast( x, z ), room, need, bend ) ) ||
 		( loop && SwimPath.loop( home, rng, loop, room, need, bend ) );
 	return path ? { path, room } : null;

@@ -8,7 +8,7 @@ import { Mind, GroupNav, THINK, ACTIVITIES, restDrive, huntClock, choose, type A
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { makeSwimmerMaterial, swimmerCasterPosition, jellyLightPerGlow, jellyPulse, setSwimmerGlow } from './SwimmerMaterial.ts';
 import { School, RATE, STRIDE, LINE, STEP as SIM_STEP, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
-import { nameSalt, clamp, smooth, breath, kinds, type Kind, type Member, type Layer } from './SeaKinds.ts';
+import { nameSalt, clamp, smooth, breath, kinds, courseWater, type Kind, type Member, type Layer } from './SeaKinds.ts';
 import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } from './SeaLayout.ts';
 
 export type { Layer } from './SeaKinds.ts';
@@ -383,7 +383,7 @@ export class SeaLifeMotion {
 		const K = S.g.kind, W = K.ways!;
 		if ( W.range <= 0 || ! K.course || ! S.g.home ) return S.nav = null;
 		let water = this.waters.get( K );
-		if ( ! water ) this.waters.set( K, water = K.course.water( this.habitat ) );
+		if ( ! water ) this.waters.set( K, water = courseWater( this.habitat, K ) );
 		return S.nav = new GroupNav( this.habitat, water, S.g.home, W.range, S.g.need!, W.food );
 
 	}
@@ -1111,7 +1111,7 @@ export class SeaLifeMotion {
 	/** Each kind's name, layer and water (its course's; none for a kind without one), for the census. */
 	kindWaters(): { name: string; layer: Layer; water: Fits | null }[] {
 
-		return this.kinds.map( ( K ) => ( { name: K.name, layer: K.layer, water: K.course ? K.course.water( this.habitat ) : null } ) );
+		return this.kinds.map( ( K ) => ( { name: K.name, layer: K.layer, water: K.course ? courseWater( this.habitat, K ) : null } ) );
 
 	}
 
@@ -1147,7 +1147,7 @@ export class SeaLifeMotion {
 
 	private course( g: Group ): Course | undefined {
 
-		return g.kind.course && { water: g.kind.course.water( this.habitat ), need: g.need!, least: g.least!, path: g.path };
+		return g.kind.course && { water: courseWater( this.habitat, g.kind ), need: g.need!, least: g.least!, path: g.path };
 
 	}
 
