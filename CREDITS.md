@@ -20,7 +20,8 @@ the notice.
 
 - [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
   Solutions LLC. The ocean, the water, the sky, the clouds, the post-processing and the sea's
-  creatures, in `packages/render/` and `packages/island/life/`, the shore's waves
+  creatures, in `packages/render/` and `packages/island/life/`, the seabirds' bodies, poses,
+  plumage and flight (`packages/island/life/birds/`), the shore's waves
   (`packages/render/ocean/ShoreWaves.ts`, `ShoreWaveField.ts`), the beaches' surf
   (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
   beach's sand (`packages/island/materials/GroundLook.ts`) and its grain

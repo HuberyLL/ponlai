@@ -180,6 +180,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
 		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
 		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
+		// the seabirds, drawn only once there are any (`birds=on`), the same way
+		if ( island.birds ) await render.latents.latent( 'opaque', [ island.birds.mesh ] );
 
 	},
 	...islandLoop( () => render, page ),

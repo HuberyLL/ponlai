@@ -26,6 +26,7 @@ import { IslandCameraControls } from './camera/IslandCameraControls.ts';
 import { IslandTurn, landOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
+import { Birds } from './life/birds/Birds.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
@@ -101,6 +102,8 @@ export interface IslandParts {
 	yunpeng: Yunpeng;
 	/** the sea's creatures round the island (life/SeaLife.ts) */
 	seaLife: SeaLife;
+	/** the coast's seabirds (life/birds/Birds.ts), with `birds=on` */
+	birds: Birds | null;
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
 	bamboo: Bamboo;
@@ -346,6 +349,10 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
+	// The coast's seabirds (life/birds/Birds.ts), built only with `birds=on` while they are made;
+	// the sea mirrors them (their mesh's box is the whole air: BirdBatch.ts).
+	island.birds = params.get( 'birds' ) === 'on' ? new Birds( surfaceHeights( data ) ) : null;
+	if ( island.birds ) scene.add( island.birds.mesh );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
@@ -572,6 +579,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
+			island.birds?.update();
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
 			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
@@ -607,5 +615,6 @@ export function registerIslandHistories( render: RenderParts, island: IslandPart
 	render.history.onJump( 'islanders', () => island.characters?.reset() );
 	render.history.onJump( 'falling leaves', () => island.fallingLeaves?.reset() );
 	render.history.onJump( 'fish schools', () => island.seaLife.reset() );
+	render.history.onJump( 'seabirds', () => island.birds?.reset() );
 
 }
