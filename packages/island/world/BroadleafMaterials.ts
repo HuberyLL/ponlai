@@ -29,10 +29,11 @@ import { mulberry32 } from '../../render/data.ts';
 // The crown's occlusion: the card's exposure (the `canopy` attribute, Broadleaf.ts) from 0.35
 // inside to 1 outside on the ambient light (`aoNode`, tidewater's range), as the ambient volume
 // sees only the bamboo's groves (AmbientProbes.ts).
-// Bark: tidewater's grey-brown bark, its two noises baked into tileable maps once at load
+// Bark: tidewater's grey-brown bark, lighter, its two noises baked into tileable maps once at load
 // (TreeSurfaces.ts bakeBarkMaps, `BROADLEAF_BARK`): a fine one along the grain (30 cells round a
-// limb, 2.5 a metre along it) and a broad one (6 round, 0.7 a metre), their sum the bark's height
-// between its fissures' dark and its plates' grey-brown, the broad one's highs paler (its lichen);
+// limb, about 8 a metre along it) and a broad one (6 round, about 2 a metre), their sum the
+// bark's height between its fissures' dark and its plates' grey-brown, the broad one's highs
+// paler (its lichen);
 // the trunk under the crown darker on the ambient light by its share of the height (tidewater's
 // range, from 0.4 at the foot). Its moss on the lower trunk not yet taken.
 // The wind (`BROADLEAF_WIND`): a tree's sway is slower than a culm's (a rate of 0.04 swings a metre
@@ -210,12 +211,13 @@ function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances 
 
 // ------------------------------------------------------------------------------------------- bark
 
-/** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb (its uv's u) and 10 m
- * along it, so the noises' cells repeat whole: R its height (the fine noise 0.6, the broad 0.4), B
+/** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb (its uv's u) and 3 m
+ * along it (tidewater's 10 m stretched the cells into smooth streaks), so the noises' cells repeat
+ * whole: R its height (the fine noise 0.6, the broad 0.4), B
  * its tone (the broad noise's highs paler), A its fissures' depth. */
 export const BROADLEAF_BARK: BarkBake = {
 	name: 'broadleaf bark',
-	tile: { around: 1, along: 10 },
+	tile: { around: 1, along: 3 },
 	relief: { bark: 0.006, dead: 0.004 },
 	bake: ( q ) => {
 
@@ -227,10 +229,12 @@ export const BROADLEAF_BARK: BarkBake = {
 	},
 };
 
-/** The bark's colours (TreeSurfaces.ts BarkColours): tidewater's fissure and plate (VegMaterials.js
- * vegBarkColor), no deadwood or hollow. */
+/** The bark's colours (TreeSurfaces.ts BarkColours): the hues of tidewater's fissure and plate
+ * (VegMaterials.js vegBarkColor), raised to our own linear albedos of about 0.2 on a plate and 0.06
+ * in a fissure (tidewater's 0.09 and 0.024 read nearly black under a high sun), no deadwood or
+ * hollow. */
 const BARK_COLOURS: BarkColours = {
-	plate: linear( 0x5c5549 ), fissure: linear( 0x302a22 ), dead: linear( 0x5c5549 ), hollow: linear( 0x302a22 ),
+	plate: linear( 0x847b6a ), fissure: linear( 0x4d4438 ), dead: linear( 0x847b6a ), hollow: linear( 0x4d4438 ),
 	tone: 0.4, fissureAo: 0.7,
 };
 
