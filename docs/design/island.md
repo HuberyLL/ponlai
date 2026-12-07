@@ -292,8 +292,9 @@ The meadow draws no flowers, and no option brings them back. Penglai's bamboo gr
 island, and whether its meadow keeps flowers among the groves is open. The design, kept for when it
 returns:
 
-- The flowers are part of the meadow, and they are Penglai's, after the texts on the immortals'
-  islands, not a generic island's: whole plants among the grass, never heads floating over it.
+- The flowers are part of the meadow: whole plants among the grass, never heads floating over it.
+  The two kinds below take their names and looks from the texts on the immortals' islands, which
+  inspire the island's plants without binding them ([The creatures](life-and-islanders.md#the-creatures)).
 - The yaoxiang (遙香草, Shiyi ji: "flowers like cinnabar, leaves narrow and white, like the day lily")
   is a day lily's clump: a fountain of narrow, pale silvery leaves and two to four scapes over the
   sward, each holding cinnabar trumpets out at a slant, each its own way, dark in the throat, with

@@ -164,8 +164,7 @@ const COS_NOON_AZIMUTH = Math.cos( NOON_AZIMUTH );
 // a mid-latitude equinox's daylight: high enough to read as a bright day, low enough that slopes
 // keep a lit and a shaded side from the island view, which looks 50 degrees down. Near the horizon
 // the sun climbs or sinks 11.8 degrees an hour, so the low sun lingers: 3.4 hours a day under 20
-// degrees and 1.7 under 10, about a tenth longer than under a 62 degree noon. A noon that high is a
-// subtropical light, at odds with the island's temperate bamboo and meadow.
+// degrees and 1.7 under 10, about a tenth longer than under a 62 degree noon.
 const WEST = new Vector3( SIN_NOON_AZIMUTH, 0, - COS_NOON_AZIMUTH );
 /** The sun's elevation (degrees) at `hour` on its path. */
 export function sunElevationAt( hour: number ): number {

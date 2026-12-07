@@ -114,8 +114,8 @@ Contents:
 - The sun follows the path of a mid-latitude equinox: 52 degrees up at noon, rising due east at 6
   and setting due west at 18. That is high enough at noon to read as a bright day, and low enough
   that slopes keep a lit and a shadowed side in the island view. Near the horizon the sun moves
-  slowly (11.8 degrees an hour), so the low-sun lighting lasts. Avoid a higher noon sun: it gives
-  subtropical light, at odds with the island's temperate bamboo and meadow
+  slowly (11.8 degrees an hour), so the low-sun lighting lasts. Avoid a higher noon sun: the slopes
+  lose their lit and shadowed sides in the island view, and the low sun passes sooner
   (`packages/render/sky/DayCycle.ts` `NOON_ELEVATION`).
 - The day cycle is authored, not astronomical.
 - By day the sun is near white. Its light warms from about 20 degrees up, turns orange by 10
