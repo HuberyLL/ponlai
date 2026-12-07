@@ -256,8 +256,15 @@ then plunge with a splash and come up again. The pelicans plunge with a twist, f
 while their pouches drain, run off the water to take off, and rest on low perches. A bird on the
 water rides the long waves.
 
+The sanderlings never leave the water's edge. A flock of seven to ten works each beach long enough
+for one (one flock to about 120 m of sand, at most four on an island), spread along it in quick
+spurts and pauses to probe the sand. The waves run out at the waterline, so they feed along the
+still band of wet sand just above the water. At night they gather above the wet sand.
+
 They keep from the islanders: a bird on its perch takes off when someone walks too near (a gull
-sooner on the open sand), a pelican on the water leaves, and no bird lands where someone stands.
+sooner on the open sand), a pelican on the water leaves, and no bird lands where someone stands. A
+sanderlings' flock runs along the beach away from someone walking up; pressed closer, it bursts up
+together, flies low over the surf, wheels and lands further along the same beach.
 The gulls follow the islanders too, roaming near them often, as gulls follow people for food.
 
 ## The islanders

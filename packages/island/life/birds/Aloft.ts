@@ -11,6 +11,7 @@ import type { Pose } from './BirdPose.ts';
 import type { BirdAir } from './BirdAir.ts';
 import type { Perch } from './BirdPerches.ts';
 import { approach, type Flyer } from './Flight.ts';
+import type { Runner } from './Sanderlings.ts';
 
 // What every flight of the seabirds shares.
 //
@@ -69,6 +70,8 @@ export interface Bird {
 	alarm?: number;
 	/** a pelican's twist into its dive (-1 or 1) */
 	twist?: number;
+	/** a sanderling's own state (Sanderlings.ts) */
+	run?: Runner;
 }
 
 /** Someone on the ground the birds keep from: where (m) and how fast they move (m/s). */

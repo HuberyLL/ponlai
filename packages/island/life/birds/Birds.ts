@@ -13,6 +13,7 @@ import { startGull, startPerchedGull, stepGull } from './Gulls.ts';
 import { Lanes, startTern, stepTern } from './Terns.ts';
 import { Line, startForage, startLine, startRestingPelican, stepLine, stepPelican } from './Pelicans.ts';
 import { startFrigate, stepFrigate } from './Frigates.ts';
+import { findBeaches, layFlocks, startFlock, startSanderling, stepFlock, stepSanderling, type Flock } from './Sanderlings.ts';
 import { BirdSplash } from './Splash.ts';
 import type { SprayLight } from '../../../render/index.ts';
 import type { SeaHabitat } from '../SeaHabitat.ts';
@@ -30,8 +31,10 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 // gulls roam, circle on updrafts and come down onto perches (Gulls.ts, Perching.ts), the terns
 // patrol lanes off the coast, hover and plunge (Terns.ts), the pelicans fly a line round the
 // island, forage, plunge, float and rest on low perches (Pelicans.ts), the frigatebirds soar
-// (Frigates.ts); the sanderlings come next. Their routes, goals and perches come from the land
-// (BirdAir.ts, BirdPerches.ts), and their numbers follow the coast's length (`ROSTER`). A plunge
+// (Frigates.ts), and the sanderlings work the water's edge on the beaches in flocks
+// (Sanderlings.ts), where the sand's share of the shore (`sandAt`) says the coast is a beach.
+// Their routes, goals, perches and beaches come from the land (BirdAir.ts, BirdPerches.ts), and
+// their numbers follow the coast's length (`ROSTER`) or the beaches' (Sanderlings.ts). A plunge
 // splashes (Splash.ts), and a bird on or just over the sea rides its long waves (BirdMaterial.ts).
 //
 // They keep from the islanders (Perching.ts, Pelicans.ts): the game's walkers, read once a frame
@@ -92,8 +95,8 @@ const ROSTER = [
 	{ flight: 'rest', kind: BIRD.PELICAN, n: 2, least: 1 },
 	{ flight: 'frigate', kind: BIRD.FRIGATE, n: 2, least: 1 },
 ] as const;
-/** A bird's place in the roster: how it starts. */
-export type BirdFlight = typeof ROSTER[ number ][ 'flight' ];
+/** A bird's place in the roster: how it starts (a sanderling's, in a flock on a beach). */
+export type BirdFlight = typeof ROSTER[ number ][ 'flight' ] | 'sanderling';
 // the hashes' salts: a start's generator, a bird's plumage and size
 const SALT_START = 0xb1d5, SALT_LOOK = 0x9a1e;
 // the splashes kept (the oldest gives way to a new one)
@@ -112,8 +115,9 @@ const CAPACITY = 256;
 
 const _q: [ number, number, number, number ] = [ 0, 0, 0, 1 ];
 
-// a bird of the roster: its place, its species, and its number among the place's `of`
-interface Member { flight: BirdFlight; kind: BirdKind; slot: number; of: number }
+// a bird of the roster: its place, its species, its number among the place's `of`, and a
+// sanderling's flock
+interface Member { flight: BirdFlight; kind: BirdKind; slot: number; of: number; flock?: number }
 const _v = new THREE.Vector2(), _w = new THREE.Vector2();
 // how long ago a walker's second place is read, for its speed (s of its trail's clock)
 const PACE = 0.5;
@@ -156,14 +160,22 @@ export class BirdsMotion {
 	private readonly blend = new Float64Array( SAMPLE.N );
 	// what each step reads (Aloft.ts `Coast`)
 	private readonly coast: { air: BirdAir; perches: Perch[]; near: Near[]; day: number; time: number; splash( x: number, z: number, k: number ): void };
+	// the sand's share of the shore, and the sanderlings' flocks
+	private readonly sandAt: ( ( x: number, z: number ) => number ) | null;
+	private flocks: Flock[] = [];
+	/** The beaches' lengths (m) the sanderlings found, longest first (Sanderlings.ts), at the first
+	 * advance. */
+	beaches: number[] = [];
 
-	/** `heightAt`: the land's top (m); `habitat`, the sea's habitat over the same land. */
-	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat ) {
+	/** `heightAt`: the land's top (m); `habitat`, the sea's habitat over the same land; `sandAt`, the
+	 * sand's share of the shore nearest a point (0 .. 1; none: no sanderlings). */
+	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat, sandAt: ( ( x: number, z: number ) => number ) | null = null ) {
 
 		this.heightAt = heightAt;
 		this.air = new BirdAir( heightAt, habitat );
 		this.line = Line.round( this.air );
 		this.lanes = Lanes.round( this.air );
+		this.sandAt = sandAt;
 		const splashes = this.splashes;
 		this.coast = {
 			air: this.air, perches: this.perches, near: this.near, day: 1, time: 0,
@@ -199,6 +211,25 @@ export class BirdsMotion {
 			for ( let slot = 0; slot < n; slot ++ ) this.members.push( { flight, kind: R.kind, slot, of: n } );
 
 		}
+		// the sanderlings: their flocks on the beaches (Sanderlings.ts)
+		const beaches = this.sandAt ? findBeaches( this.air, this.sandAt ) : [];
+		this.beaches = beaches.map( ( b ) => b.length ).sort( ( a, b ) => b - a );
+		const laid = layFlocks( beaches );
+		this.flocks = laid.map( ( L, flock ) => {
+
+			const birds: number[] = [];
+			for ( let slot = 0; slot < L.n; slot ++ ) {
+
+				birds.push( this.members.length );
+				this.members.push( { flight: 'sanderling', kind: BIRD.SANDERLING, slot, of: L.n, flock } );
+
+			}
+			return {
+				beach: L.beach, s0: L.s0, s1: L.s1, birds, rng: mulberry32( flock ), state: 'feed', s: 0, drift: 1, alarm: 0, wary: false, away: 1, cs: 0,
+				path: null, len: 0, at: 0, px: 0, py: 0, pz: 0, hx: 0, hz: 0,
+			};
+
+		} );
 		const first = ( m: Member ) => m.flight === 'rest' ? 0 : 1;
 		this.startOrder = this.members.map( ( _, id ) => id ).sort( ( i, j ) => first( this.members[ i ] ) - first( this.members[ j ] ) || i - j );
 		this.birds = this.members.map( ( m, id ) => {
@@ -275,6 +306,7 @@ export class BirdsMotion {
 		this.splashes.fill( - Infinity );
 		this.splashCount = 0;
 		const coast = this.coast as Coast;
+		this.flocks.forEach( ( F, i ) => startFlock( F, i, k ) );
 		// (the resting pelicans first: they take only the low perches, which the gulls would fill)
 		for ( const id of this.startOrder ) {
 
@@ -282,7 +314,7 @@ export class BirdsMotion {
 			a.rng = mulberry32( Math.floor( hash3i( id, k, SALT_START ) * 4294967296 ) );
 			a.f = new Flyer( m.kind, a.rng, a.P.scale );
 			a.goal = a.circle = a.home = a.lane = a.slot = a.dir = a.perch = a.landing = a.head = undefined;
-			a.shuffle = a.stretch = a.fold = a.alarm = a.twist = undefined;
+			a.shuffle = a.stretch = a.fold = a.alarm = a.twist = a.run = undefined;
 			a.t = 0;
 			switch ( m.flight ) {
 
@@ -294,6 +326,7 @@ export class BirdsMotion {
 				case 'forage': startForage( a, this.air, true ); break;
 				case 'rest': startRestingPelican( a, coast, this.perchFor( m, ( p ) => p.pelican ) ); break;
 				case 'frigate': startFrigate( a, this.air ); break;
+				case 'sanderling': startSanderling( a, this.air, this.flocks[ m.flock! ], m.flock! ); break;
 
 			}
 			if ( a.f.mode === MODE.AIR ) a.f.animate( 0 );
@@ -331,6 +364,8 @@ export class BirdsMotion {
 	private step(): void {
 
 		const time = this.coast.time = ( this.stepNumber + 1 ) * STEP, coast = this.coast as Coast, air = this.air;
+		// (the flocks before their birds)
+		for ( const F of this.flocks ) stepFlock( F, this.birds, coast, STEP );
 		for ( const a of this.birds ) {
 
 			switch ( a.kind ) {
@@ -339,6 +374,7 @@ export class BirdsMotion {
 				case BIRD.TERN: if ( this.lanes && a.lane ) stepTern( a, this.lanes, coast, STEP ); else stepGull( a, coast, STEP ); break;
 				case BIRD.PELICAN: if ( a.state === 'line' ) stepLine( a, this.line!, STEP, time ); else stepPelican( a, coast, STEP ); break;
 				case BIRD.FRIGATE: stepFrigate( a, air, STEP ); break;
+				case BIRD.SANDERLING: stepSanderling( a, this.flocks[ a.run!.flock ], this.birds, coast, STEP ); break;
 
 			}
 			a.f.wave = this.wave( a );
@@ -375,10 +411,11 @@ export class Birds extends BirdsMotion {
 	private splash: BirdSplash | null = null;
 	private poses: Pose[] = [];
 
-	/** `waves`: the sea's long waves, which the birds on the water ride (BirdMaterial.ts). */
-	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat, waves: BirdWaves | null = null ) {
+	/** `waves`: the sea's long waves, which the birds on the water ride (BirdMaterial.ts); `sandAt`,
+	 * the sand's share of the shore (BirdsMotion's). */
+	constructor( heightAt: ( x: number, z: number ) => number, habitat: SeaHabitat, waves: BirdWaves | null = null, sandAt: ( ( x: number, z: number ) => number ) | null = null ) {
 
-		super( heightAt, habitat );
+		super( heightAt, habitat, sandAt );
 		this.batch = new BirdBatch( CAPACITY, waves );
 
 	}

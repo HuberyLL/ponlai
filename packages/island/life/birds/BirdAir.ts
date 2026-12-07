@@ -36,6 +36,8 @@ export class BirdAir {
 	readonly centre: { x: number; z: number; radius: number };
 	/** The coast's length (m). */
 	readonly coastLength: number;
+	/** The farthest the coast lies from the centre (m). */
+	readonly reach: number;
 	/** The wind, the weather's mean wind (`Birds.update`). */
 	readonly wind: Breeze = { x: 0, z: 0 };
 	private readonly heightAt: ( x: number, z: number ) => number;
@@ -64,6 +66,7 @@ export class BirdAir {
 			this.edges[ k ] = edge;
 
 		}
+		this.reach = Math.max( ...this.edges );
 
 	}
 
@@ -107,6 +110,13 @@ export class BirdAir {
 	ground( x: number, z: number ): number {
 
 		return Math.max( this.heightAt( x, z ), SEA_LEVEL );
+
+	}
+
+	/** The land's top (m), under the sea too: the sand a bird at the water's edge stands on. */
+	height( x: number, z: number ): number {
+
+		return this.heightAt( x, z );
 
 	}
 

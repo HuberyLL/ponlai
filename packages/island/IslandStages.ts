@@ -350,8 +350,10 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
 	// The coast's seabirds (life/birds/Birds.ts), unless `birds=off`; the sea mirrors them (their
-	// mesh's box is the whole air: BirdBatch.ts).
-	island.birds = params.get( 'birds' ) === 'off' ? null : new Birds( surfaceHeights( data ), habitat, waveMaps );
+	// mesh's box is the whole air: BirdBatch.ts). The sanderlings find their beaches by the terrain's
+	// beach share.
+	const terrain = data.grids.terrain;
+	island.birds = params.get( 'birds' ) === 'off' ? null : new Birds( surfaceHeights( data ), habitat, waveMaps, ( x, z ) => beachShare( terrain, x, z ) );
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );
