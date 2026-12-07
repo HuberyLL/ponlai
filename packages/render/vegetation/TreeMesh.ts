@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { hash3i, mulberry32, type Rng } from '../util/noise.ts';
-import { Growing, float32Of, runSteps, boundsSteps } from '../util/Steps.ts';
+import { Growing, float32Of, boundsSteps } from '../util/Steps.ts';
+import { runSteps } from '../util/RunSteps.ts';
 
 // What every tree's mesh is built from: tubes for the wood and clumps of leaf cards.
 //

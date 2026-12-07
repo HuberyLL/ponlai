@@ -325,29 +325,28 @@ function waterBed( data: Pick<WorldData, 'surface' | 'seabedField' | 'shore'> ):
 const SURF_CELL = 2;
 
 /** What the shore's surf reads of the island (render's ocean/ShoreWaves.ts): the beach's share of
- * the coast (the terrain's, spread from the waterline: Terrain.ts) and its foreshore slope (the
- * beach's face, one slope on every beach), the bed under the water (`waterBed`), and the berm's
- * top. */
+ * the coast (the terrain's, spread from the waterline: Terrain.ts), the bed under the water
+ * (`waterBed`), and the berm's top. */
 export function surfCoast( island: IslandParts ): SurfCoast {
 
 	const n = 2 * LAND.half / SURF_CELL, terrain = island.data.grids.terrain;
-	const data = new Float32Array( n * n ), slope = new Float32Array( n * n ).fill( BEACH_FACE.slope );
+	const data = new Float32Array( n * n );
 	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) data[ j * n + i ] = beachShare( terrain, - LAND.half + ( i + 0.5 ) * SURF_CELL, - LAND.half + ( j + 0.5 ) * SURF_CELL );
 	const grid = { nx: n, nz: n, x0: - LAND.half, z0: - LAND.half, cell: SURF_CELL };
-	return { beach: { data, ...grid }, floor: waterBed( island.data ), foreshore: { data: slope, ...grid }, berm: BEACH_FACE.berm };
+	return { beach: { data, ...grid }, floor: waterBed( island.data ), berm: BEACH_FACE.berm };
 
 }
 
 /** The world's meshes. */
 export function createWorld( render: RenderParts, island: IslandParts ) {
 
-	const { scene, wind, waveMaps, shoreWaves } = render;
+	const { scene, wind, waveMaps } = render;
 	const { textures, data, fields } = island;
 	island.walk = walkPoints( data.walk );
 	// the floor round the reefs (life/ReefMap.ts): the floor's material reads it, the floor's life
 	// stamps it
 	const reefMap = new ReefMap();
-	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap, { coast: ( p ) => shoreWaves.swashCoast( p ), at: ( coast, shore, p, slope, footprint, lace, sunDir ) => shoreWaves.swashAt( coast, shore, p, slope, footprint, lace, sunDir ) } );
+	const world = buildWorldMeshes( data, textures, shared, waveMaps, fields, reefMap );
 	island.world = world;
 	scene.add( world.group );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
@@ -602,7 +601,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 		advanceLife( dt ) {
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
-			// fish in the reef, by the sun's elevation: SeaLife.ts)
+			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)

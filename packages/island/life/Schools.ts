@@ -14,7 +14,7 @@ import { hash3i } from '../../render/data.ts';
 // fish is crowded, the less it heeds the others' heading and pull.
 //
 // Besides its neighbours, each fish is drawn toward its group's target (`SchoolTarget`: a point that
-// moves along the group's route, or by night to the group's place for the night, SeaLife.ts; for a
+// moves along the group's route, or by night to the group's place for the night, SeaLifeMotion.ts; for a
 // kind that strings out, `stretch`, a run of the route about that point, each fish its own place
 // along it, so a stream bends with the route), only past the target's radius and the harder the
 // farther; leans to the target's heading there (`follow`), the school's common direction; keeps its target's depth; keeps clear of the floor under it and ahead
@@ -36,7 +36,7 @@ import { hash3i } from '../../render/data.ts';
 // nearest kept by distance, then by index. The wander's randomness is an integer hash of the fish,
 // the step's number and the school's seed. Nothing reads a clock: a step is a step.
 //
-// Where it runs (SeaLife.ts): at RATE steps a second on a grid of the scene clock (each school's
+// Where it runs (SeaLifeMotion.ts): at RATE steps a second on a grid of the scene clock (each school's
 // offset by its share of a step, so the schools' steps spread over the frames), a frame taking the
 // steps it crosses and drawing between the last two. A start
 // (`start`) places each fish where its group's formation puts it at the start's time, with that
@@ -68,7 +68,7 @@ const SHORE = 1;
 // down)
 const HOME = 1 / 3;
 
-/** How a kind schools: its values alone distinguish it (SeaLife.ts). */
+/** How a kind schools: its values alone distinguish it (SeaLifeMotion.ts). */
 export interface SchoolTuning {
 	/** The zones' outer radii, in body lengths: repulsion, orientation, attraction. */
 	zones: readonly [ number, number, number ];
@@ -94,7 +94,7 @@ export interface SchoolTuning {
 	 * that long, `SchoolTarget.half`: a stream), and how much the fish's cruises differ (the spread
 	 * about the group's speed, as a share of it). */
 	stretch: number; vary: number;
-	/** How fast the target goes along the route, as a share of the group's speed (SeaLife.ts; under
+	/** How fast the target goes along the route, as a share of the group's speed (SeaLifeMotion.ts; under
 	 * 1, the school mills about a slow target). */
 	roam: number;
 	/** The share of a fright spent going into the target's refuge rather than away (0 .. 1). */

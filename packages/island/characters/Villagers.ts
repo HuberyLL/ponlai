@@ -7,7 +7,7 @@ import { makeFeatherMaterial, makeLitFigureMaterial, makeWeaveMaterial } from '.
 import { pointedEars } from './Ears.ts';
 import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
 import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
-import { runSteps } from '../../render/index.ts';
+import { runSteps } from '../../render/data.ts';
 import type { Body, Sex } from './Ages.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
 

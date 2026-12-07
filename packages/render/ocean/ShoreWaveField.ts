@@ -15,10 +15,9 @@ import type { ShoreField } from '../RenderTypes.ts';
 /** What the beaches' surf reads of the coast (ShoreWaves.ts): the share of the coast that is a beach
  * at each point (0 to 1, carried out to sea and inland from the coast), the bed's height under
  * the water (m, the shallows' own up to the waterline) over the shore field's bounds, for the depth
- * the waves travel and break in, the beach's
- * foreshore slope (rise over run, likewise carried out), which the swash runs up, and the top of a
- * beach's berm (m above the sea), over which it spreads (Surf.ts `runup`). */
-export interface SurfCoast { beach: ShoreField; floor: ShoreField; foreshore: ShoreField; berm: number }
+ * the waves travel and break in, and the top of a beach's berm (m above the sea), which the waves'
+ * bed keeps under (`waveBed`). */
+export interface SurfCoast { beach: ShoreField; floor: ShoreField; berm: number }
 
 /** A field's RGBA float texels, nx by nz. */
 export interface FieldPixels { pixels: Float32Array; nx: number; nz: number }
@@ -395,10 +394,9 @@ export function shoreShelterPixels( shoreGrid: ShoreField, direction: { x: numbe
 }
 
 /** What the surf reads of the coast itself, whatever the swell, over the surf field's texels
- * (`surfFieldPixels`, nx by nz over the shore field's bounds): R the beaches' foreshore slope, for
- * the swash, which reads it at a point's nearest shore point; G the beach's share of the coast
- * (0 to 1), which tells the sand, where the swash takes a wave over, from the rock, where it strikes
- * and turns white. */
+ * (`surfFieldPixels`, nx by nz over the shore field's bounds): R the beach's share of the coast
+ * (0 to 1), which tells the sand, where a wave runs out at the waterline, from the rock, where it
+ * strikes and turns white. */
 export function coastPixels( shore: ShoreField, nx: number, nz: number, coast: SurfCoast ): FieldPixels {
 
 	const cellX = shore.nx * shore.cell / nx, cellZ = shore.nz * shore.cell / nz;
@@ -406,8 +404,7 @@ export function coastPixels( shore: ShoreField, nx: number, nz: number, coast: S
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const k = ( j * nx + i ) * 4, x = shore.x0 + ( i + 0.5 ) * cellX, z = shore.z0 + ( j + 0.5 ) * cellZ;
-		pixels[ k ] = sampleShore( coast.foreshore, x, z );
-		pixels[ k + 1 ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
+		pixels[ k ] = Math.min( 1, Math.max( 0, sampleShore( coast.beach, x, z ) ) );
 
 	}
 	return { pixels, nx, nz };
@@ -430,8 +427,7 @@ export function coastPixels( shore: ShoreField, nx: number, nz: number, coast: S
 // toward itself: refraction spreads the crest over a longer stretch of shore as it turns, and its
 // height falls as the square root of the cosine of the angle it came in at (the refraction
 // coefficient of linear wave theory), to nothing on a shore the swell runs along or away from.
-// Over the land each channel holds the nearest water's (the swash reads the time the wave reached
-// the shore).
+// Over the land each channel holds the nearest water's.
 // R: T (s), GB: the travel direction times the share arriving, A: the place along the crest (m).
 //
 // The place along the crest: a wave's height and its crest's wobble differ along the crest (Surf.ts

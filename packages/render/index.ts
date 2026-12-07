@@ -75,7 +75,7 @@ export type { Weather, WeatherName, WindLevel } from './sky/Weather.ts';
 export { puddleField, puddleRipples } from './weather/Puddles.ts';
 export { AIR_DENSITY, GUST_MEAN, GUST_TRAVEL, PLANT_RATE_BANDS, REFERENCE_SPEED, WIND_STATE_VEC4S, Wind, createWindUniforms, gustAt, gustJitter, logLaw, packWindState, plantGust, plantSpeedOf, plantWind, rootHash, setWindDisplacement, wave, windBefore, windDisplacement, windField, windStateOf, windStrength } from './weather/Wind.ts';
 export type { WindResponse, WindState, WindUniforms } from './weather/Wind.ts';
-export { boundsSteps, runSteps } from './util/Steps.ts';
+export { boundsSteps } from './util/Steps.ts';
 export { previousSway, useRestPoseShadows } from './vegetation/VegetationShadow.ts';
 export { followWindMotionFlag } from './vegetation/WindMotion.ts';
 export { CanopyBuilder, addBranch, addLimb, clumpCards, emitCards, lobeTable, lobeVariant } from './vegetation/CanopyMesh.ts';

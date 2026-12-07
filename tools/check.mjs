@@ -1,7 +1,7 @@
-// Runs the checks every commit passes, one after another, and says which passed and how long each took.
+// Runs the checks every commit passes, a few at once, and says which passed and how long each took.
 //
 // It is the one command to run before a commit: the type check, the code lint and every check
-// that needs no GPU, in about a quarter of a minute. It checks the files in the working tree, not
+// that needs no GPU, in under a minute. It checks the files in the working tree, not
 // what is staged, so a change left unstaged is checked too. The other checks of a change, by its
 // kind: docs/bindings/verifying-rendering-changes.md, Kinds.
 //
@@ -14,11 +14,13 @@
 //   --full    adds `npm run build`, the blank project's build (`npm run build:template`:
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs and
-//             tools/island/verify-sea-life.mjs (with `--schools`, on all its worlds), and runs the
-//             docs' lint whatever is staged
+//             tools/island/verify-sea-life.mjs (with `--schools`, on all its worlds, in place of
+//             the commit-time list's one world), and runs the docs' lint whatever is staged; the
+//             type check runs once, as the build's first step
 //   --force   runs every check even when this tree passed before, the world's verifiers too
-//             (each gets `--force`): the run before a merge into the main branch, since a skip
-//             cannot see what lies outside the tree (installed packages, assets, the machine's tools)
+//             (each gets `--force`): for a doubt about the records. What a skip cannot see
+//             (installed packages, assets, the machine's tools) the check workflow's run on each
+//             push to the main branch covers from a clean machine (.github/workflows/check.yml)
 //
 // A check runs when what it reads has changed. The whole list is skipped for a tree that passed
 // it before: when the working tree holds nothing but what is staged (no unstaged change, no
@@ -30,40 +32,50 @@
 // changed since they passed (tools/island/verify-cache.mjs, which holds both records): a change
 // that does not touch the generator or the sea's life never builds a world.
 //
-// The commit-time list, in order (cheap and wide first, so a broken type fails before the rest):
-// the type check (`npm run typecheck`), the code lint (`npm run lint`, tools/repo/lint/plugin.mjs),
-// verify-layers, verify-entry-points, verify-settings, verify-file-size, verify-headers (the modules'
-// header first lines), verify-tool-manuals (the tools' manuals and `--help`),
-// verify-three-internals and verify-kit (tools/repo/), tools/verify-no-binaries.mjs (every file in
-// the index), verify-licences (REUSE and the notices' SPDX tags; it needs uv), verify-skill-links
-// and verify-translations (tools/repo/), the game's verify-game, the world's names
-// (tools/island/verify-world-seed.mjs), the sea creatures' fins and flippers
-// (tools/island/verify-appendages.mjs), the fish schools' simulation on the medium world of seed 1
+// The commit-time list, in order: the cheap checks, run a few at once (as many as the cores, less a
+// quarter of them and at most four kept back), then the one that spreads its own work over the
+// cores. The cheap ones: the type check (`npm run typecheck`), the code lint (`npm run lint`,
+// tools/repo/lint/plugin.mjs), verify-layers, verify-entry-points, verify-settings,
+// verify-file-size, verify-headers (the modules' header first lines), verify-tool-manuals (the
+// tools' manuals and `--help`), verify-three-internals and verify-kit (tools/repo/),
+// tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
+// SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
+// verify-game, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
+// flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
+// verify-player-settings and verify-opening (tools/game/), the render pipeline's verify-framegraph,
+// verify-day-cycle, verify-graphics-options, verify-weather-state, verify-wind,
+// verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
+// (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
+// Markdown file is staged. Then the fish schools' simulation on the medium world of seed 1
 // (`verify-sea-life --schools`: recorded like the world's verifiers, so it builds the world only
-// after a change to what it loads, then about a minute and a half), the game's verify-i18n, verify-ink, verify-player-settings
-// and verify-opening (tools/game/), the render pipeline's verify-framegraph, verify-day-cycle,
-// verify-graphics-options, verify-weather-state, verify-wind, verify-local-lights,
-// verify-extensions, verify-look-params and verify-slope-variance (tools/render/), then
-// tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
-// Markdown file is staged. Each check runs to its end even after another failed, so one run lists every failure.
+// after a change to what it loads, then under a minute). Under `--full` the builds and the world's
+// verifiers take its place, one after another. Each check runs to its end even after another
+// failed, so one run lists every failure.
 //
-// Output: each check's own output on the terminal as it comes, under a `[check] <name>` line;
-// then a summary line (passed, failed, total seconds) and a line per check with pass or FAIL, its
-// time and why it failed (its exit code or signal). It writes no file.
+// Output: each check's output (stdout and stderr together) under a `[check] <name>` line, printed
+// whole once it and every check before it have ended, so the log keeps the list's order; then a
+// summary line (passed, failed, total seconds) and a line per check with pass or FAIL, its time and
+// why it failed (its exit code or signal). It writes no file but its pass record.
 //
 // GPU lock and browser: neither. Nothing here renders, so it runs while another session holds the
 // GPU. Each check starts under the application scheduling policy (tools/kit/qos.mjs `appPolicy`).
 //
-// Cost: about a quarter of a minute; `--full` about a minute, and some six more after a change to
-// the world's generator or the sea's life (the worlds are built); nothing for a tree that passed.
+// Cost: the cheap checks take about as long as the slowest of them (the type check) where the
+// cores allow, about a quarter of their time one after another (measured on a busy machine); the
+// schools' check adds under a minute after a change to what it loads. `--full` adds the builds,
+// and some minutes more after a change to the world's generator or the sea's life (the worlds are
+// built). Nothing for a tree that passed.
 //
 // Exit codes: 0 every check passed; 1 a check failed or an unknown option.
 //
 // A check belongs in the commit-time list when it needs no GPU and the whole list stays near a
-// minute; a slower one goes under `--full`. The checks that render (captures, parity, the GPU
+// minute; a slower one goes under `--full`. A cheap check runs beside the others, so it writes
+// nothing another check reads (a file of its own is renamed into place); one that spreads its work
+// over the cores goes with the heavy ones. The checks that render (captures, parity, the GPU
 // verify tools) are run by hand (docs/bindings/verifying-rendering-changes.md, Kinds).
 import './kit/help.mjs';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appPolicy } from './kit/qos.mjs';
@@ -127,8 +139,9 @@ if ( tree && ! force ) {
 
 }
 
-const checks = [
-	[ 'typecheck', npm( 'typecheck' ) ],
+const cheap = [
+	// (`--full`'s build type-checks first, so the type check runs once)
+	...( full ? [] : [ [ 'typecheck', npm( 'typecheck' ) ] ] ),
 	[ 'lint', npm( 'lint' ) ],
 	[ 'verify-layers', node( 'repo/verify-layers.mjs' ) ],
 	[ 'verify-entry-points', node( 'repo/verify-entry-points.mjs' ) ],
@@ -145,9 +158,6 @@ const checks = [
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],
-	// (the fish schools' simulation on one world: a pass is recorded, so it builds the world only
-	// after a change to the sea's life or the world's generator)
-	[ 'verify-sea-life --schools', node( 'island/verify-sea-life.mjs', '--schools', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ],
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],
 	[ 'verify-player-settings', node( 'game/verify-player-settings.mjs' ) ],
@@ -162,21 +172,68 @@ const checks = [
 	[ 'verify-look-params', node( 'render/verify-look-params.mjs' ) ],
 	[ 'verify-slope-variance', node( 'render/verify-slope-variance.mjs' ) ],
 	[ 'verify-lint', node( 'repo/verify-lint.mjs' ) ],
+	...( full || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
-if ( full || markdownStaged() ) checks.push( [ 'lint:docs', npm( 'lint:docs' ) ] );
-if ( full ) checks.push( [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ], ...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) );
+const heavy = full
+	? [ [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ],
+		...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) ]
+	// (the fish schools' simulation on one world: a pass is recorded, so it builds the world only
+	// after a change to the sea's life or the world's generator; `--full` runs it on every world
+	// instead, that one among them)
+	: [ [ 'verify-sea-life --schools', node( 'island/verify-sea-life.mjs', '--schools', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ] ];
 
-const results = [];
-const start = performance.now();
-for ( const [ name, [ cmd, args ] ] of checks ) {
+// One check run to its end, its output (stdout and stderr as they came) held for the caller.
+function run( name, [ cmd, args ] ) {
 
-	console.log( `\n[check] ${ name }` );
 	const t = performance.now();
 	const [ file, argv ] = appPolicy( cmd, args );
-	const run = spawnSync( file, argv, { cwd: ROOT, stdio: 'inherit' } );
-	const seconds = ( performance.now() - t ) / 1000;
-	const ok = run.status === 0;
-	results.push( { name, ok, seconds, why: ok ? '' : run.error ? run.error.message : run.signal ? `signal ${ run.signal }` : `exit ${ run.status }` } );
+	return new Promise( ( resolve ) => {
+
+		const out = [];
+		const child = spawn( file, argv, { cwd: ROOT, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+		child.stdout.on( 'data', ( b ) => out.push( b ) );
+		child.stderr.on( 'data', ( b ) => out.push( b ) );
+		const end = ( status, signal, error ) => resolve( { name, ok: status === 0, out: Buffer.concat( out ), seconds: ( performance.now() - t ) / 1000,
+			why: status === 0 ? '' : error ? error.message : signal ? `signal ${ signal }` : `exit ${ status }` } );
+		child.on( 'error', ( error ) => end( null, null, error ) );
+		child.on( 'close', ( status, signal ) => end( status, signal ) );
+
+	} );
+
+}
+
+const show = ( r ) => process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
+const results = [];
+const start = performance.now();
+
+// The cheap checks, a few at once: each only reads the tree, and a pass record is written to a
+// file of its own and renamed into place (tools/island/verify-cache.mjs). Each one's output is
+// printed whole once it and every check before it in the list have ended, so the log reads in the
+// list's order.
+const cores = availableParallelism();
+const slots = Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+const done = new Array( cheap.length );
+let next = 0, shown = 0;
+await Promise.all( Array.from( { length: Math.min( slots, cheap.length ) }, async () => {
+
+	while ( next < cheap.length ) {
+
+		const i = next ++;
+		done[ i ] = await run( ...cheap[ i ] );
+		while ( shown < cheap.length && done[ shown ] ) show( done[ shown ++ ] );
+
+	}
+
+} ) );
+results.push( ...done );
+
+// The heavy ones one at a time: each spreads its own work over the cores (the builds, the world's
+// verifiers on their pools).
+for ( const check of heavy ) {
+
+	const r = await run( ...check );
+	show( r );
+	results.push( r );
 
 }
 

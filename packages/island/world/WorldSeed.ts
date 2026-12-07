@@ -26,7 +26,7 @@ import { isWorldSize, type WorldSize } from './IslandShape.ts';
 
 /** The generator's version, which a save records, and the hash of its sources this version was
  * recorded at (see the header). */
-export const WORLD_GENERATOR = { version: 21, sources: 'eba8d7cd3f29db3e825abbb0758aae87' } as const;
+export const WORLD_GENERATOR = { version: 22, sources: '12747fa012632ae7e4f07437899483be' } as const;
 
 /** The longest seed text (UTF-16 code units). */
 export const SEED_LENGTH = 64;

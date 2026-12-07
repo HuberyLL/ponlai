@@ -1,13 +1,16 @@
 // A record of passed runs for the CPU world verifiers (verify-world-chunks, verify-world-stats,
-// verify-chunk-derived), so a merge that does not touch the world's generator does not spend a
-// quarter of an hour proving it again.
+// verify-chunk-derived, verify-sea-life), so a merge that does not touch the world's generator does
+// not spend a quarter of an hour proving it again.
 //
 // A run's key is a hash of everything its verdict depends on: the node version, the verifier's
 // arguments (`--force` left out) and the contents of every source file it loads, found by walking
 // its import graph from the script itself. The walk reads the specifiers in the source text (static
 // and dynamic imports and re-exports, `new URL( '...', import.meta.url )` for workers, Vite's
 // `ssrLoadModule( '/packages/...' )`), resolves the relative and root ones to files in the repository and
-// follows them, so a comment changed anywhere in the generator invalidates the record. Packages
+// follows them, so a comment changed anywhere in the generator invalidates the record. A type-only
+// import or re-export (`import type`, `export type ... from`) is not followed: TypeScript erases it
+// whatever its settings, so it loads nothing (one with a type among values, `import { type A, b }`,
+// is followed, as it loads its module). Packages
 // (three, vite, typescript) are covered by package-lock.json, hashed whenever the graph imports one.
 // The walk is textual on purpose: it needs no loader hooks, and it sees the modules a run loads on
 // paths it did not take this time (a specifier it cannot resolve, as in a comment, is left out).
@@ -36,6 +39,8 @@ const SPECIFIERS = [
 	/\bnew\s+URL\s*\(\s*['"]([^'"\n]+)['"]\s*,\s*import\.meta\.url/g,
 	/\bssrLoadModule\s*\(\s*['"]([^'"\n]+)['"]/g,
 ];
+// a type-only import or re-export, which loads nothing
+const TYPE_ONLY = /\b(?:import|export)\s+type\s+[^;'"]*?\bfrom\s*['"][^'"\n]+['"]/g;
 const EXTENSIONS = [ '', '.ts', '.mts', '.mjs', '.js', '/index.ts', '/index.js' ];
 
 const sha256 = ( data ) => createHash( 'sha256' ).update( data ).digest( 'hex' );
@@ -63,7 +68,7 @@ export function sourceGraph( entry ) {
 		const file = queue.pop();
 		if ( files.has( file ) ) continue;
 		files.add( file );
-		const text = readFileSync( file, 'utf8' );
+		const text = readFileSync( file, 'utf8' ).replace( TYPE_ONLY, '' );
 		for ( const pattern of SPECIFIERS ) for ( const [ , specifier ] of text.matchAll( pattern ) ) {
 
 			if ( specifier.startsWith( '.' ) || specifier.startsWith( '/' ) ) {

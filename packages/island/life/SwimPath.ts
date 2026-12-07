@@ -2,7 +2,7 @@ import type { Rng } from '../../render/data.ts';
 
 // A closed route through the water that a group of creatures follows, as a function of arc length.
 //
-// A course (SeaLife.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
+// A course (SeaLifeMotion.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
 // distance from the water's edge, by an exact distance transform): a patrol along the shore from
 // its home (`patrol`: out along one line of equal distance from the coast and back along another,
 // for a habitat that is a band) or a loop round it (`loop`), its corners where the room keeps the
@@ -21,7 +21,7 @@ import type { Rng } from '../../render/data.ts';
 // `at( s )` returns the point, the unit heading and the height at arc length `s`, taken modulo the
 // route's length, so a creature or a school's target placed at `s = v t` swims on for any scene
 // time: its place is a function of the scene clock, with nothing integrated (a school's fish then
-// steer after their target in steps, SeaLife.ts, Schools.ts; a large swimmer steers along its route
+// steer after their target in steps, SeaLifeMotion.ts, Schools.ts; a large swimmer steers along its route
 // in steps itself, Pack.ts).
 
 const SAMPLE = 0.5;
@@ -206,38 +206,50 @@ export class SwimPath {
 
 		} );
 		if ( arcs.some( ( c ) => c.r < bend.least ) ) return null;
+		// The route's pieces in turn, from the first corner's A: each corner's arc (about its centre,
+		// from A) and the straight on from its B to the next corner's A; and each corner's middle.
+		const pieces: { len: number; x: number; z: number; dx: number; dz: number; turn: number }[] = [], middles: number[] = [];
+		let total = 0, tightest = Infinity;
 		for ( let i = 0; i < n; i ++ ) {
 
 			const c = arcs[ i ], ax = c.p.x - c.ix * c.t, az = c.p.z - c.iz * c.t;
-			// the arc, from A, its middle marked for the corner's height
 			if ( c.turn > 0 ) {
 
 				const nx = c.sign < 0 ? c.iz : - c.iz, nz = c.sign < 0 ? - c.ix : c.ix;
-				const cx = ax + nx * c.r, cz = az + nz * c.r, vx = ax - cx, vz = az - cz;
-				// (samples at most a quarter of the radius apart, so a tight arc reads round)
-				const steps = Math.max( 2, Math.ceil( c.r * c.turn / Math.min( SAMPLE, c.r / 4 ) ) );
-				for ( let k = 0; k < steps; k ++ ) {
+				const cx = ax + nx * c.r, cz = az + nz * c.r;
+				pieces.push( { len: c.r * c.turn, x: cx, z: cz, dx: ax - cx, dz: az - cz, turn: c.sign * c.turn } );
+				middles.push( total + c.r * c.turn / 2 );
+				total += c.r * c.turn;
+				tightest = Math.min( tightest, c.r );
 
-					if ( k === steps >> 1 ) marks.push( out.length );
-					const f = c.sign * c.turn * k / steps, cs = Math.cos( f ), sn = Math.sin( f );
-					push( cx + vx * cs - vz * sn, cz + vx * sn + vz * cs );
-
-				}
-
-			} else {
-
-				marks.push( out.length );
-				push( c.p.x, c.p.z );
-
-			}
-			// then straight on from B to the next corner's A
+			} else middles.push( total );
 			const d = arcs[ ( i + 1 ) % n ], bx = c.p.x + c.ox * c.t, bz = c.p.z + c.oz * c.t;
-			// (none where the arcs meet: a straight left by rounding would repeat the next arc's start)
 			const dx = d.p.x - d.ix * d.t - bx, dz = d.p.z - d.iz * d.t - bz, l = Math.hypot( dx, dz );
-			const steps = l < 1e-6 ? 0 : Math.ceil( l / SAMPLE );
-			for ( let k = 0; k < steps; k ++ ) push( bx + dx * k / steps, bz + dz * k / steps );
+			if ( l > 0 ) pieces.push( { len: l, x: bx, z: bz, dx, dz, turn: 0 } );
+			total += l;
 
 		}
+		// Samples evenly spaced along the whole route, at most SAMPLE and a quarter of the tightest
+		// radius apart (so a tight arc reads round), each on its piece: the heading, blended across
+		// each sample, then turns at each point as the route does (a short piece between samples
+		// spaced otherwise, a straight of a few centimetres where two arcs nearly meet, turned it as
+		// if the bend there were tighter).
+		const count = Math.max( 3 * n, Math.ceil( total / Math.min( SAMPLE, tightest / 4 ) ) ), h = total / count;
+		for ( let k = 0, p = 0, s0 = 0; k < count; k ++ ) {
+
+			const s = k * h;
+			while ( p < pieces.length - 1 && s >= s0 + pieces[ p ].len ) s0 += pieces[ p ++ ].len;
+			const q = pieces[ p ], f = Math.min( 1, ( s - s0 ) / q.len );
+			if ( q.turn === 0 ) push( q.x + q.dx * f, q.z + q.dz * f );
+			else {
+
+				const a = q.turn * f, cs = Math.cos( a ), sn = Math.sin( a );
+				push( q.x + q.dx * cs - q.dz * sn, q.z + q.dx * sn + q.dz * cs );
+
+			}
+
+		}
+		for ( const s of middles ) marks.push( Math.round( s / h ) % count );
 		// the heights: the corners' at their marks, by arc length between them
 		const m = out.length, s = new Float64Array( m + 1 );
 		for ( let i = 0; i < m; i ++ ) s[ i + 1 ] = s[ i ] + Math.hypot( out[ ( i + 1 ) % m ].x - out[ i ].x, out[ ( i + 1 ) % m ].z - out[ i ].z );
