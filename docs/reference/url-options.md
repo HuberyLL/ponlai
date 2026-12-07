@@ -73,9 +73,9 @@ Contents:
   shadowing under `flags=canopyShadow`. The meadow's blades are no occluder in either bake, so
   `flags=bareGround` with it leaves the land alone. Without it, nothing changes.
 - `birds=on` builds the coast's seabirds (`packages/island/life/birds/Birds.ts`); off by default
-  while they are being built. So far nothing flies: `__PONLAI__.birds.lineup( x, z, heading, size )`
-  stands every species in a row from ( x, z ) on the land and glides the same row above it, at a
-  candidate size (`SIZES`), for comparing sizes and checking the draw.
+  while they are being built. They fly along the coast; they do not yet land, perch or flee the
+  islanders. `__PONLAI__.birds.lineup( x, z, heading, above, side )` stands every species in a row
+  from ( x, z ) on the land and glides the same row above it, for checking the draw.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.

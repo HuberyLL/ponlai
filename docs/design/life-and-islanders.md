@@ -241,6 +241,13 @@ below are the drawn ones.
 The birds cast their shadows in the same shadow map as the islanders, which covers the ground the
 camera sees.
 
+They fly as the species do along a warm coast. The gulls roam the shore, the water and the island
+and circle on updrafts; the terns patrol lanes outside the surf; the pelicans skim the swell in a
+line round the island, and a few circle higher over the water; the frigatebirds soar on still
+wings. Their heights fit the island view, which looks down from tens of metres: the frigatebirds
+soar 30 to 55 m up, not the hundred metres and more that the species reach, and the gulls' updrafts
+end at 40 m. Their numbers follow the coast's length: on a medium island, about 18 birds aloft.
+
 ## The islanders
 
 - The islanders are the people of 含明, west of Penglai, who stitch birds' feathers into clothes and

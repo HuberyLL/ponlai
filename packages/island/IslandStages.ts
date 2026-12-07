@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -351,7 +351,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	scene.add( island.seaLife.group );
 	// The coast's seabirds (life/birds/Birds.ts), built only with `birds=on` while they are made;
 	// the sea mirrors them (their mesh's box is the whole air: BirdBatch.ts).
-	island.birds = params.get( 'birds' ) === 'on' ? new Birds( surfaceHeights( data ) ) : null;
+	island.birds = params.get( 'birds' ) === 'on' ? new Birds( surfaceHeights( data ), habitat ) : null;
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );
@@ -439,6 +439,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() } );
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
+	// (the birds keep clear of its crowns)
+	island.birds?.standOver( bamboo.sites().culms );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor as the ground, and the registry takes no more
 	placeVegetation( render, vegetation, { ground: [ world.group ] } );
@@ -541,6 +543,17 @@ export interface IslandFrame {
  * frame comes: the island view alone turns and zooms. */
 // the camera's view-projection, for the swimmers' culling (`advanceLife`)
 const _view = new THREE.Matrix4();
+// The weather's mean wind for the birds (`advanceLife`): its level's speed, blowing from its heading
+// toward the heading plus 180 degrees (sky/Weather.ts `windDirection`), as a velocity in x, z.
+const _breeze = { x: 0, z: 0 };
+function meanWind( { level, heading }: { level: keyof typeof WIND_LEVELS; heading: number } ): { x: number; z: number } {
+
+	const speed = WIND_LEVELS[ level ].windSpeed, toward = ( heading + 180 ) * Math.PI / 180;
+	_breeze.x = speed * Math.cos( toward );
+	_breeze.z = speed * Math.sin( toward );
+	return _breeze;
+
+}
 
 export function createIslandFrame( render: RenderParts, island: IslandParts, { framing, view }: { framing: IslandFraming; view: { readonly camera: string } } ): IslandFrame {
 
@@ -587,7 +600,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
 			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
-			island.birds?.update();
+			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ) );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
 			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
