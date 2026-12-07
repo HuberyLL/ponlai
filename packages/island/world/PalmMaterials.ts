@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, clamp, cos, float, floor, fract, fwidth, max, min, mix, mod, pow, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, clamp, float, floor, fract, fwidth, max, min, mix, mod, pow, select, sin, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { type Shared, CROWN_DRAG, barkMaterial, branchBend, hash12, leafFlutter, mainBend, placeVertex, receiveScreenAO, receiveScreenShadow, screenThickness, sprayBend, useVegetationMotion, vegetationMaterial, type BarkBake, type BarkColours, type BarkMaps, type PlantDraw, type PlantInstances } from '../../render/index.ts';
 import { facing, linear, linearRgb, valueNoise } from './PlantNodes.ts';
 
@@ -28,16 +28,21 @@ import { facing, linear, linearRgb, valueNoise } from './PlantNodes.ts';
 // distance). The underside duller and a little bluer (tidewater's factors). The coconuts green
 // through yellow to brown by their age.
 // The bark (`PALM_BARK`, baked once into tileable maps: vegetation/TreeSurfaces.ts bakeBarkMaps):
-// tidewater's leaf-scar rings (19 to a tile of 2 m, about 9.5 a metre, their line wavering round
-// the trunk, each ring's width and depth its own, partial rings fading out round the trunk, their
-// edges ragged), its short vertical fissures, plates and mottle, as heights; its weathering, from
-// its dark grey brown to its silver grey, as the tone. What depends on the height up the trunk
-// (tidewater's, in the shader by the palm's height, `look` y): the damp dark foot, the mass of roots
-// at the ground and the fibrous boot of old leaf bases under the crown. Not yet taken: the rings'
-// closing up toward the crown (a tile repeats), the weathering's shift by the palm and the height
-// (warmer or more silver), the dark rain-soaked blotches, the lichen, the rain streaks, the bleached
-// patches and the roots' relief; the rings' relief goes on under the boot (tidewater's gives way to
-// the fibres' there).
+// tidewater's leaf-scar rings (19 to a tile, their line wavering round the trunk, each ring's width
+// and depth its own, partial rings fading out round the trunk, their edges ragged), its short
+// vertical fissures, plates and mottle, as heights; its weathering, from its dark grey brown to its
+// silver grey, as the tone. What depends on the place on the trunk is tidewater's, in the shader
+// (`trunkMaterial`, by the trunk's length, `look` y, and the palm's own value, a hash of its seed):
+// - the rings' spacing: the tile read at tidewater's ring phase, 8.5 to 11 rings a metre by the
+//   palm, closing up toward the crown, wandering up the trunk;
+// - the weathering more silver up the trunk and on some palms (a shift of the tile's tone), warmer
+//   tan on some palms and in patches, dark rain-soaked blotches, pale bleached patches (fewer up the
+//   trunk), lichen low down, dark rain streaks from the crown;
+// - the damp dark foot, the mass of roots at the ground with their lumps' relief, and the fibrous
+//   boot of old leaf bases under the crown, its fibres' relief in place of the rings'. The relief's
+//   slopes are tidewater's finite differences; the roots' and the fibres' fade to flat, and the
+//   fibres' colour to its mean, where their cells near a pixel apart.
+// Its noises close on themselves round the trunk (tidewater's have a seam).
 // The wind (Palm.ts header): the palm's main bend at PALM_WIND's rate, each frond's branch and spray
 // bends, the leaflets fluttering at PALM_WIND.flutter Hz. The fronds let light through as the fern's
 // do; the coconuts none.
@@ -244,30 +249,84 @@ const BARK_COLOURS: BarkColours = {
 	tone: 0.6, fissureAo: 0.7,
 };
 
-/** The trunk of a plant draw (PlantInstances.ts): the bark on its maps, its foot, roots and boot by
- * the height up it, bending with the palm (Deform.ts mainBend). */
+/** tidewater's noise at a share `a` round the trunk, `k` cells round it (k whole, so it closes on
+ * itself), and `along` it. */
+const roundNoise = ( a: F, k: number, along: F ): F => periodicNoise( vec2( a.mul( k ), along ), vec2( k, 4096 ) );
+
+/** What of the bark depends on the place on the trunk (see the header), at ( a round it, 0..1; y up
+ * it, m) on a trunk of length H: tidewater's, its noises seamless round the trunk. */
+function trunkLayers( a: F, y: F, H: F, seed: F ) {
+
+	const round = ( k: number, along: F ) => roundNoise( a, k, along );
+	const A = a.mul( TAU );
+	const blotch = round( 6, y.mul( 0.4 ).add( seed.mul( 13 ) ) );
+	const plate = round( 24, y.mul( 3.5 ).add( seed.mul( 17 ) ) );
+	const rootN = round( 26, y.mul( 2.2 ).add( seed.mul( 19 ) ) );
+	// the boot of old leaf bases under the crown: a criss-cross mat of fibres
+	const boot = smoothstep( H.sub( 1 ), H.sub( 0.35 ), y.add( blotch.sub( 0.5 ).mul( 0.3 ) ) );
+	const fibres = sin( A.mul( 34 ).add( y.mul( 30 ) ) ).mul( sin( A.mul( 34 ).sub( y.mul( 30 ) ) ) ).mul( 0.5 ).add( 0.5 );
+	// the roots' lumps at the ground
+	const roots = smoothstep( 0.42, 0.05, y ).mul( smoothstep( 0.35, 0.6, rootN ) );
+	return { blotch, plate, rootN, boot, fibres, roots };
+
+}
+
+/** The trunk of a plant draw (PlantInstances.ts): the bark on its maps, what depends on the place
+ * on the trunk in the shader (see the header), bending with the palm (Deform.ts mainBend). */
 function trunkMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );
 	const st = uv();
 	const seed = v.lookVarying.x, H = v.lookVarying.y;
+	// the palm's own value (its yellower or bluer crown, its bark's rings and weathering)
+	const iv = hash12( vec2( seed.mul( 37.1 ), 1.7 ) );
 	// the record's uv: u round the trunk, v the share of its height
-	const material = barkMaterial( bark, BARK_COLOURS, 'palm trunk', { uv: vec2( st.x, st.y.mul( H ).div( PALM_BARK.tile.along ) ), wood: vec2( 0, 0 ) } );
-	const y = st.y.mul( H ).toVar(), A = st.x.mul( TAU ).toVar();
-	const ca = cos( A ), sa = sin( A );
-	const blotch = valueNoise( vec2( ca.mul( 1.5 ).add( y.mul( 0.4 ) ), sa.mul( 1.5 ).add( seed.mul( 13 ) ) ) );
+	const a = st.x, y = st.y.mul( H ).toVar();
+	const yn = clamp( y.div( H ), 0, 1 );
+	const at = trunkLayers( a, y, H, seed );
+	// the rings, by tidewater's phase: closer for some palms and toward the crown, their spacing
+	// wandering up the trunk; the tile holds RINGS of them
+	const phase = y.mul( mix( 8.5, 11, iv ) ).add( pow( yn, 2.2 ).mul( H ).mul( 5.5 ) )
+		.add( valueNoise( vec2( y.mul( 0.8 ), seed.mul( 7.3 ) ) ).mul( 3.2 ) ).add( valueNoise( vec2( y.mul( 3.1 ), seed.mul( 2.9 ) ) ).mul( 0.9 ) );
+	// the relief the tile cannot hold: the roots' lumps and the boot's fibres (tidewater's heights,
+	// m), their slopes by finite differences as tidewater's, each at its mean where its cells near a
+	// pixel apart
+	const fineRoots = float( 1 ).sub( smoothstep( 0.25, 0.5, max( fwidth( a ).mul( 26 ), fwidth( y ).mul( 2.2 ) ) ) );
+	const fineFibres = float( 1 ).sub( smoothstep( 0.25, 0.5, max( fwidth( a ).mul( 34 ), fwidth( y ).mul( 30 / TAU ) ) ) );
+	const relief = ( l: ReturnType<typeof trunkLayers> ): F => l.roots.mul( 0.01 ).mul( fineRoots ).add( l.boot.mul( l.fibres ).mul( 0.004 ).mul( fineFibres ) );
+	const e = 0.004, ea = 0.0015;
+	const h0 = relief( at ).toVar();
+	const slope = vec2(
+		relief( trunkLayers( a.add( ea ), y, H, seed ) ).sub( h0 ).div( ea * PALM_BARK.tile.around ),
+		relief( trunkLayers( a, y.add( e ), H, seed ) ).sub( h0 ).div( e ) );
+	const material = barkMaterial( bark, BARK_COLOURS, 'palm trunk', {
+		uv: vec2( a, phase.div( RINGS ) ), wood: vec2( 0, 0 ),
+		// weathering silver up the trunk and on some palms
+		tone: iv.sub( 0.5 ).mul( 0.5 ).add( yn.mul( 0.15 ) ),
+		// under the boot the fibres' relief, not the rings'
+		flat: at.boot, slope,
+	} );
+	// warmer tan on some palms and in patches; dark rain-soaked blotches
+	const warm = clamp( roundNoise( a, 4, y.mul( 0.25 ).add( seed.mul( 31 ) ) ).sub( 0.4 ).mul( 2 ), 0, 1 ).mul( iv );
+	const soaked = smoothstep( 0.6, 0.8, roundNoise( a, 5, y.mul( 0.7 ).add( seed.mul( 43 ) ) ) );
+	let barkC = ( material.colorNode as V3 ).mul( mix( vec3( 1 ), vec3( 1.12, 1, 0.82 ), warm ) ).mul( mix( 1, 0.72, soaked ) );
+	// pale sun-bleached patches, fewer up the trunk
+	const bleached = smoothstep( 0.55, 0.75, roundNoise( a, 8, y.mul( 1.3 ).add( seed.mul( 61 ) ) ) ).mul( 0.35 ).mul( yn.mul( - 0.5 ).add( 1 ) );
+	barkC = mix( barkC, linear( 0xb3ad9f ), bleached );
+	// lichen, low on the trunk: pale grey-green crusts
+	const lichenN = roundNoise( a, 9, y.mul( 2.1 ).add( seed.mul( 23 ) ) ).add( roundNoise( a, 31, y.mul( 7 ) ).sub( 0.5 ).mul( 0.3 ) );
+	const lichen = smoothstep( 0.6, 0.72, lichenN ).mul( smoothstep( 0.9, 0.2, yn ) );
+	barkC = mix( barkC, mix( linear( 0x8e917f ), linear( 0xa9a799 ), at.plate ), lichen.mul( 0.5 ) );
+	// darker rain streaks running down from the crown
+	const streak = smoothstep( 0.62, 0.8, roundNoise( a, 16, y.mul( 0.12 ).add( seed.mul( 5 ) ) ) ).mul( smoothstep( 1, 0.6, yn ) );
+	barkC = barkC.mul( streak.mul( - 0.28 ).add( 1 ) );
 	// the damp dark foot and the mass of roots at the ground
-	const foot = smoothstep( 1.4, 0.2, y.add( blotch.sub( 0.5 ).mul( 0.8 ) ) );
-	const rootN = valueNoise( vec2( ca.mul( 4 ), sa.mul( 4 ).add( y.mul( 2.2 ) ).add( seed.mul( 19 ) ) ) );
-	const roots = mix( linear( 0x3a2e22 ), linear( 0x5e4a36 ), rootN );
-	// the boot of old leaf bases under the crown: a criss-cross mat of fibres, at its mean where its
-	// fibres near a pixel apart
-	const boot = smoothstep( H.sub( 1 ), H.sub( 0.35 ), y.add( blotch.sub( 0.5 ).mul( 0.3 ) ) );
-	const fibres = sin( A.mul( 34 ).add( y.mul( 30 ) ) ).mul( sin( A.mul( 34 ).sub( y.mul( 30 ) ) ) ).mul( 0.5 ).add( 0.5 );
-	const dense = smoothstep( 0.25, 0.5, max( fwidth( A ).mul( 34 ), fwidth( y ).mul( 30 ) ).div( TAU ) );
-	const bootC = mix( linear( 0x4d3722 ), linear( 0x8a744c ), mix( fibres, 0.5, dense ).mul( 0.6 ).add( 0.2 ) );
-	const barkC = ( material.colorNode as V3 ).mul( mix( vec3( 1 ), vec3( 0.62, 0.56, 0.48 ), foot ) );
-	material.colorNode = mix( mix( barkC, roots, smoothstep( 0.5, 0, y ).mul( 0.85 ) ), bootC, boot );
+	const foot = smoothstep( 1.4, 0.2, y.add( at.blotch.sub( 0.5 ).mul( 0.8 ) ) );
+	barkC = barkC.mul( mix( vec3( 1 ), vec3( 0.62, 0.56, 0.48 ), foot ) );
+	barkC = mix( barkC, mix( linear( 0x3a2e22 ), linear( 0x5e4a36 ), at.rootN ), smoothstep( 0.5, 0, y ).mul( 0.85 ) );
+	// the boot, its fibres at their mean where they near a pixel apart
+	const bootC = mix( linear( 0x4d3722 ), linear( 0x8a744c ), mix( at.fibres, 0.5, float( 1 ).sub( fineFibres ) ).mul( 0.6 ).add( at.plate.mul( 0.4 ) ) );
+	material.colorNode = mix( barkC, bootC, at.boot );
 	receiveScreenAO( material );
 	receiveScreenShadow( material );
 	screenThickness( material, 0.6 );
