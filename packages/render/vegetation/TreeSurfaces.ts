@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, Loop, attribute, clamp, dot, float, floor, fract, int, length, materialColor, max, mix, mod, normalGeometry, normalMap, normalize,
-	positionGeometry, sqrt, texture, uv, vec2, vec3, vec4, If,
+	Fn, Loop, attribute, clamp, dot, float, floor, fract, frontFacing, int, length, materialColor, max, mix, mod, normalGeometry, normalMap,
+	normalize, positionGeometry, select, sqrt, texture, uv, vec2, vec3, vec4, If,
 } from 'three/tsl';
 import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
 import { pnoise, hash22 } from '../materials/ProceduralTextures.ts';
@@ -32,8 +32,8 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 //   on a leaf), point-sampled, its mips point-decimated so a leaf keeps one value at every
 //   distance. `leafMaterial` puts the vegetation's material on it (vegetation/Material.ts: leaf
 //   family, the dithered coverage band, the depth prepass, light through the leaves, a cuticle's low specular
-//   reflectance), each leaf toned by its id, the crown bending in the one wind and each card
-//   fluttering.
+//   reflectance), each leaf toned by its id, a card's back face (the leaves' undersides) taking a
+//   factor of the kind's, the crown bending in the one wind and each card fluttering.
 // - Each plant's own tint (`plantTint`): its hash looks up a gradient of two or three colours about
 //   overlay's neutral grey, laid over the albedo where the plant has leaves, less the share it
 //   keeps, then a colour matrix of the material's (near the identity), so plants of one kind differ
@@ -399,11 +399,13 @@ export interface CrownWind { rate: number; drag: number; flutter: number }
  * vertex), letting light through by `translucency` (VegetationLighting). With `branches` the
  * cards move with their branch and their spray too (Deform.ts `branchBend`, `sprayBend`, the mesh's
  * TreeMesh.ts BRANCH_ATTRIBUTES). With `tint` each plant (its foot's hash, or `tintAt` where
- * given) takes its own tint over the leaves (`plantTint`). With `place` the mesh is a prototype drawn as instances
+ * given) takes its own tint over the leaves (`plantTint`). With `back` a card's back face takes
+ * that factor over its colour (linear): the leaves' undersides. With `place` the mesh is a prototype drawn as instances
  * (PlantInstances.ts): every point, normal and limb placed by the instance, the plant's foot its
  * root. */
 export function leafMaterial( shared: Shared, atlas: LeafAtlas, foot: THREE.Vector3 | V3, o: {
 	name: string; roughness: number; wind: CrownWind; branches?: boolean; tint?: PlantTint; tone: number; translucency: F | number;
+	back?: readonly [ number, number, number ];
 	/** an instanced plant's vertex (PlantInstances.ts `placeVertex`; `foot` is then ignored) and its
 	 * leaves' shade (fragment) */
 	place?: PlacedVertex; shade?: F;
@@ -432,9 +434,18 @@ export function leafMaterial( shared: Shared, atlas: LeafAtlas, foot: THREE.Vect
 
 			const leaf = vec3( id.b.mul( o.tone ).add( 1 - o.tone / 2 ).mul( tint ).mul( shared.leafGain ) );
 			const base = materialColor.mul( vec4( o.shade ? leaf.mul( o.shade ) : leaf, 1 ) );
-			if ( ! o.tint ) return base;
-			const c = base.toVar();
-			return vec4( plantTint( c.rgb, o.tintAt ?? rootHash( tintRoot.xz ), float( 1 ), o.tint ), c.a );
+			let tinted = base;
+			if ( o.tint ) {
+
+				const c = base.toVar();
+				tinted = vec4( plantTint( c.rgb, o.tintAt ?? rootHash( tintRoot.xz ), float( 1 ), o.tint ), c.a );
+
+			}
+			if ( ! o.back ) return tinted;
+			// weighted, not selected: a select by a scalar is a branch, and the colour's derivatives
+			// must not be taken inside one
+			const t = tinted.toVar();
+			return vec4( mix( t.rgb.mul( vec3( ...o.back ) ), t.rgb, select( frontFacing, float( 1 ), float( 0 ) ) ), t.a );
 
 		},
 		rest: position,
