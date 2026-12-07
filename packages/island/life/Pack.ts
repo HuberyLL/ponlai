@@ -49,12 +49,12 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // sets off.
 //
 // The route it follows can change (`follow`: a way to a place, a loop about it, a strike's line,
-// its home route again; SeaLife.ts, How they decide): each member then takes its place along the
+// its home route again; SeaMotion.ts, How they decide): each member then takes its place along the
 // new path at the point nearest it. Along a way, an open path, a member's place holds at its ends.
 //
 // The step is the schools' (Schools.ts): every member reads the state the step starts from and
 // writes the next one apart; nothing reads a clock. Where it runs, how it starts and is drawn between
-// steps: SeaLifeMotion.ts, as the schools.
+// steps: SeaMotion.ts, as the schools.
 
 const TAU = Math.PI * 2;
 // the tightest circle a member turns round at its cruise, in its lengths

@@ -3,9 +3,8 @@
 // It answers "does every kind of swimming animal get the groups its habitat asks for, on every
 // size of world": a kind whose habitat test is too narrow for the terrain finds no route and
 // silently gets no group, which nothing on screen points to until someone looks for the animal.
-// Run it after a change to the sea's life (packages/island/life/SeaLifeMotion.ts, SeaHabitat.ts) or to
-// the sea floor's generator (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full`
-// runs it.
+// Run it after a change to the sea's life (packages/island/life/) or to the sea floor's generator
+// (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full` runs it.
 //
 // With `--schools` it also answers "does every stepped run (each fish school, packages/island/life/
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
@@ -30,7 +29,7 @@
 //   --force         runs even when these inputs passed before
 //
 // The stepped runs (`--schools`): the sea's life laid out on each world's habitat without anything
-// drawn (SeaLifeMotion.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
+// drawn (SeaMotion.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
 // for `--span` seconds, their states compared together:
 //   - twice at 60 frames a second, which must end bit for bit the same (no wall clock, no order
 //     taken from anything unordered)
@@ -38,7 +37,7 @@
 //     scene clock's grid, whatever the frames)
 //   - a scene jump to the end's time from a page that ran elsewhere, against a fresh load at that
 //     time: the same (ARCHITECTURE.md rule 4)
-// (the state compared holds each group's mind too, SeaLife.ts `mindState`: its activity, needs,
+// (the state compared holds each group's mind too, SeaMotion.ts `mindState`: its activity, needs,
 // mode and hunt), and every kind's members must number the same at the end as at the start; and
 // two runs sampled every second, the first one by day and one through the dusk (the night's
 // share rising over the span's first half, then night): a fish under its kind's floor gap's half or
@@ -82,7 +81,7 @@
 // the share seeing two or more and the share seeing nothing at all, a lead's share, and the five
 // emptiest stations; each read against its standard (SPREAD_STANDARD), as are the ranges together
 // (RANGE_MOST, the jellies left out: they drift rather than keep a range) and each predator's prey
-// (PREY_LEAST). Then the minds (SeaLife.ts `minds`): per kind the share
+// (PREY_LEAST). Then the minds (SeaMotion.ts `minds`): per kind the share
 // of its groups' samples at each activity by night, twilight and day, and the commonest by ACT_HOURS
 // hours of the day; per predator its strikes and catches by period and a group's strikes a game hour
 // of each; per kind the longest a group went starving while about (SeaMind.ts `Mind.starving`: the
@@ -323,7 +322,7 @@ function schoolRuns( H, Motion, span ) {
 
 	} ); };
 	const day = records( 'day' ), dusk = records( 'dusk' ), packDay = packRecords( 'day' ), packDusk = packRecords( 'dusk' );
-	// a group stuck: on a way its mind sent it along (SeaLife.ts `mode`), its centre swam less than
+	// a group stuck: on a way its mind sent it along (SeaMotion.ts `mode`), its centre swam less than
 	// STUCK_MOVE metres over the last STUCK_SECONDS samples
 	// (each run its own trails: a group's last seconds of one run and its first of the next are no
 	// stretch of either)
@@ -990,7 +989,7 @@ async function main() {
 			for ( const r of results ) for ( const line of ecologyLines( r ) ) console.log( line );
 			const needs = results.flatMap( ( r ) => needFailures( r.eco ).map( ( f ) => `${ r.size } ${ r.seed }: ${ f }` ) );
 			for ( const f of needs ) console.log( `FAIL ${ f }` );
-			if ( needs.length ) console.log( '     the minds: packages/island/life/SeaMind.ts; their ways and the kinds\' `ways`: SeaLife.ts' );
+			if ( needs.length ) console.log( '     the minds: packages/island/life/SeaMind.ts; their ways and the kinds\' `ways`: SeaKinds.ts, SeaMotion.ts' );
 			else console.log( `ok   no group that finds its food starved over ${ STARVING_MOST } s, none about by day went without rest over ${ AWAKE_MOST } s` );
 			faults.push( ...needs );
 

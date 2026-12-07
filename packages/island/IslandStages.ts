@@ -572,7 +572,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 		advanceLife( dt ) {
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
-			// fish in the reef, by the sun's elevation: SeaLife.ts)
+			// fish in the reef, by the sun's elevation: SeaMotion.ts)
 			// (the tier's `seaLife` on the running page: a new share lays the swimmers out again and starts
 			// them as a scene jump does)
 			island.seaLife.setShare( render.runtimeQuality.seaLife );

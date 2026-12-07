@@ -5,7 +5,7 @@ import { SeaNav } from './SeaNav.ts';
 
 // What each group of the sea's life wants, and what it does about it.
 //
-// Its needs, the activity it chooses and where it finds what it needs. A group of the sea's life (SeaLife.ts: a school, a pack of large swimmers) has one mind. Its needs
+// Its needs, the activity it chooses and where it finds what it needs. A group of the sea's life (SeaMotion.ts: a school, a pack of large swimmers) has one mind. Its needs
 // (`Needs`) are its hunger, its fear, its breath (a turtle's) and the day's own pull to rest (the
 // clock's, `restDrive`), each a number from 0 to 1. Its activity is the one of ACTIVITIES whose
 // utility is the highest (`choose`, utility scoring as in game AI: Dill, "Introducing GOAP and
@@ -14,11 +14,11 @@ import { SeaNav } from './SeaNav.ts';
 // for a fright or a breath, which cut in at once):
 //   - cruise: roaming round its home: to a place within its roam's reach (`Ways.roam`,
 //     `GroupNav.roamAt`) by a way, about it a while (`Ways.linger`), then on to the next; idling,
-//     and a predator's search for prey. A run starts on its route (SeaLife.ts: a place that is a
+//     and a predator's search for prey. A run starts on its route (SeaMotion.ts: a place that is a
 //     function of the clock) and roams from its first thought
 //   - feed: at a place its food lies (`FoodMap`), found in its range; a kind whose food comes to it
 //     (the plankton of the reef's water: the chromis, the fusiliers) feeds as it roams
-//   - hunt: a predator's, after prey it has perceived (SeaLife.ts, the hunt)
+//   - hunt: a predator's, after prey it has perceived (SeaMotion.ts, the hunt)
 //   - flee and hide: a school frightened by a predator swims off out of its way (flee); a reef fish
 //     goes into its reef (hide)
 //   - rest: by night for the kinds about by day, by day for those about by night (`Ways.about`): into
@@ -31,7 +31,7 @@ import { SeaNav } from './SeaNav.ts';
 //   breathe 3 when the breath is out; flee or hide 1.5 x fear; rest 1.2 x the day's pull; hunt hunger
 //   x the clock's hunting (`huntClock`); feed hunger x (1 - the day's pull); cruise BASE.
 //
-// Thinking is a step of the group's run (SeaLife.ts `advance`): a mind thinks every THINK steps, on
+// Thinking is a step of the group's run (SeaMotion.ts `advance`): a mind thinks every THINK steps, on
 // its own step of THINK (its run's index), so the minds' thinking and the ways they search for
 // (SeaNav.ts) spread over the steps by a rule of their own, the same whatever the frames. Between
 // thoughts the body steers toward what the mind last gave it.
@@ -86,7 +86,7 @@ export const REST_EASE = 20;
 export const AFRAID = 0.45, CALM = 0.15;
 
 /** The day's pull to rest at the sun's elevation (degrees): for a kind about by day the night's
- * share (SeaLife.ts DUSK), for one about by night the day's, its window moved by `offset` degrees
+ * share (SeaMotion.ts DUSK), for one about by night the day's, its window moved by `offset` degrees
  * (each group's own, so the reef does not empty at one moment). */
 export function restDrive( ways: Ways, elevation: number, offset: number ): number {
 
@@ -274,10 +274,10 @@ export class GroupNav {
 
 	/** `water`: its kind's; `reach`: how far round its home the lattice serves its trips and its
 	 * roaming (m); `range`: how far its food is looked for; `need`: the clearance its body keeps
-	 * (SeaLife.ts `courseNeed`). */
+	 * (SeaLayout.ts `courseNeed`). */
 	constructor( H: SeaHabitat, water: Fits, home: { x: number; z: number }, reach: number, range: number, need: number, food: Food ) {
 
-		// (on the lattice a course is made on, SeaLife.ts `courseRoute`, which sees the water's edge as
+		// (on the lattice a course is made on, SeaLayout.ts `courseRoute`, which sees the water's edge as
 		// finely as the body's clearance asks)
 		this.nav = new SeaNav( new Room( water, home, reach + NAV_MARGIN + need, Math.min( NAV_CELL, need / 2 ) ), need );
 		this.home = home;

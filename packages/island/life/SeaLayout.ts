@@ -83,7 +83,7 @@ const STRETCH = 30;
 // the homes of different kinds of one spread (`spreadOf`) keep CROSS_APART metres apart, so the
 // kinds lie staggered instead of heaped together
 const CROSS_APART = 8;
-// how far a predator perceives prey (m, from its leader to the prey group's centre: SeaLife.ts, its
+// how far a predator perceives prey (m, from its leader to the prey group's centre: SeaMotion.ts, its
 // hunts)
 export const PERCEIVE = 15;
 // a predator's home looks for PREY_LEAST prey groups whose routes come within PERCEIVE metres of
@@ -628,7 +628,7 @@ export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Gene
 			// speed that covers its period's way in its share of it swimming on), the first leading
 			const cruise = speed / ( K.probe?.move ?? 1 );
 			const pack = stepped ? new Pack( members.map( ( m ) => ( { scale: m.scale, cruise, freq: m.freq, a: m.a, b: m.b, c: m.c, wa: m.wa, wb: m.wb, wc: m.wc, wf: m.wf, pa: m.pa, pb: m.pb, pc: m.pc } ) ), path, K.pitch, { room: lanes!, need: need! } ) : undefined;
-			// (its bound reaches as far round its home as its lattice, where it roams and trips, SeaLife.ts
+			// (its bound reaches as far round its home as its lattice, where it roams and trips, SeaMotion.ts
 			// `roam`: its range or its roam's reach, the lattice's margin and its clearance; with the same
 			// reach past that as past its route)
 			if ( home && K.ways && need !== undefined ) {
