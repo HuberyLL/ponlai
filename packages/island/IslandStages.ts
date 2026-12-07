@@ -343,7 +343,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	scene.add( world.group );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
 	// fields, the floor's zones and the reef's bodies.
-	const habitat = new SeaHabitat( data );
+	const habitat = new SeaHabitat( data, island.landInfo.size );
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock, the
 	// same on every tier.
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );

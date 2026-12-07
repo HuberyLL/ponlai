@@ -168,9 +168,14 @@ more of each in proportion:
 - The reef's ground (the chromis, the parrotfish) by the reef's area (its flats and its stones): a
   shoal of chromis on every reef and one more for every 330 m² of reef, and a group of parrotfish
   for every 350 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
-- The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
-  swims. The jellies drift anywhere over the shallows, the lagoon and the reef's tops, some a dozen
-  swarms over an island of the default size.
+- The flow (the silversides, the mullet, the fusiliers) by the area of water each kind swims.
+- The moon jellies come in a few large blooms rather than many small swarms, as the real animal
+  gathers where the water holds it and leaves the water between empty: one bloom round a small
+  island, two round a medium and three round a large (one per 2700 m² of the island's flat land,
+  whatever its shape), each of about one jelly per 23 m² of it, so a small island's bloom holds
+  some 130 and a large one's some 350. A
+  bloom drifts in the upper water over the shallows and the reef's tops, where there is room round
+  it for its spread.
 - The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
   turtles by the area of seagrass they graze.
 

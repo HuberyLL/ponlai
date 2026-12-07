@@ -7,6 +7,7 @@ import { terrainAt, terrainDistance, terrainSample } from '../world/Terrain.ts';
 import { REEF_LIMIT, reefAt, reefSample } from '../world/Reef.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
+import { WORLD_SIZES, type WorldSize } from '../world/IslandShape.ts';
 
 // What the sea offers its life at a point.
 //
@@ -86,6 +87,9 @@ export class SeaHabitat {
 
 	/** The island's centroid on the sea level's section and its outline's mean radius (m). */
 	readonly centre: { x: number; z: number; radius: number };
+	/** The island's flat land (m²): the level land its world size is drawn to (IslandShape.ts
+	 * WORLD_SIZES), the island's size whatever its shape (a ring's outline holds more land). */
+	readonly flatLand: number;
 	/** The coast's length (m) and the shelf's area shallower than 6 m (m²). */
 	readonly coastLength: number;
 	readonly shelfArea: number;
@@ -120,8 +124,9 @@ export class SeaHabitat {
 	private readonly reefPools: Float32Array;
 	private readonly reefRims: Float32Array;
 
-	constructor( data: WorldData ) {
+	constructor( data: WorldData, size: WorldSize ) {
 
+		this.flatLand = WORLD_SIZES[ size ].flat;
 		this.coastAt = lookup( data.shore );
 		this.floorAt = lookup( data.seabedField );
 		this.grassAt = lookup( data.seabedBeds, 2, 0 );

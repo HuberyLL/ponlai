@@ -16,8 +16,9 @@ import { waterlines } from '../world/Beach.ts';
 // (`Count`): the reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its
 // stones, so the reef's flats hold most; the chromis a group on every reef as well, `reefPatches`,
 // each reef taking one before the area's share is laid out), the flow (the schools of open
-// water and the jellies) by the area of the water each kind swims, the leads (the large animals) by
-// the coast's length (the turtles by the seagrass's area). No budget caps the total: every group
+// water) by the area of the water each kind swims, the leads (the large animals) by the coast's
+// length (the turtles by the seagrass's area); the jellies' blooms, and their size, by the
+// island's flat land (SeaKinds.ts JELLY_LAND). No budget caps the total: every group
 // gets its kind's members, on every tier, so a school of silversides keeps its hundreds and a large
 // island has more of them. The counts are set by how the sea looks; what they cost is the groups
 // in view (drawn) and the stepped runs (CPU time a frame, tools/island/sea-life-cpu.mjs).
@@ -406,6 +407,7 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 	let measure: number;
 	if ( C.by === 'coast' ) measure = H.coastLength;
 	else if ( C.by === 'meadow' ) measure = H.meadowArea;
+	else if ( C.by === 'land' ) measure = H.flatLand;
 	else if ( C.by === 'water' ) {
 
 		const water = C.water ? C.water( H ) : K.course ? courseWater( H, K ) : null;
@@ -541,7 +543,8 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 
 		const salt = nameSalt( K.name ), count = wanted( H, K );
 		const routes = K.home ? yield* homeRoutes( H, K, salt, count, homes ) : yield* rings( H, K, salt, count );
-		for ( const route of routes ) laid.push( { K, route, n: Math.round( between( route.rng, [ K.members[ 0 ], K.members[ 1 ] + 0.49 ] ) ) } );
+		const range = K.membersFor ? K.membersFor( H ) : K.members;
+		for ( const route of routes ) laid.push( { K, route, n: Math.round( between( route.rng, [ range[ 0 ], range[ 1 ] + 0.49 ] ) ) } );
 
 	}
 	for ( const { K, route, n } of laid ) {

@@ -169,7 +169,7 @@ if ( ! isMainThread ) {
 		const t0 = performance.now();
 		const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false } );
 		const t1 = performance.now();
-		const habitat = new SeaHabitat( world );
+		const habitat = new SeaHabitat( world, size );
 		const census = seaLifeCensus( habitat );
 		const t2 = performance.now();
 		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;

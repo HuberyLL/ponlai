@@ -52,9 +52,15 @@ const TAU = Math.PI * 2;
 // where a moon jelly's light ends (m from its bell): by then its light has fallen, by the distance
 // alone, to some a tenth of what it gives the floor under it
 const JELLY_REACH = 4;
-// the moon jellies' swarms: one per this many square metres of their water (ours: some a dozen swarms
-// over an island of the default size)
-const JELLY_WATER = 1150;
+// the moon jellies come in blooms, a few large ones rather than many small (as a bloom of the real
+// animal gathers where the water holds it, and the water between is empty): one bloom per JELLY_LAND
+// square metres of the island's flat land (ours: one round a small island, two round a medium, three
+// round a large), each of one jelly per JELLY_EACH square metres of it, give or take
+// JELLY_VARY, so a larger island's blooms are larger too; a bloom of n spread as densely as a
+// swarm of 14 three metres round (`jellySpread`, its radius)
+const JELLY_LAND = 2700, JELLY_EACH = 23, JELLY_VARY = 0.2;
+const jellySpread = ( n: number ) => 3 * Math.sqrt( n / 14 );
+const jellyMembers = ( H: SeaHabitat ): Range => { const n = H.flatLand / JELLY_EACH; return [ Math.round( n * ( 1 - JELLY_VARY ) ), Math.round( n * ( 1 + JELLY_VARY ) ) ]; };
 // the whale shark's loop (m past the reef's crest, SeaHabitat.ts `crest`): its points between
 // WHALE_PAST's distances past WHALE_INNER, the band (WHALE_BAND) holding the loop and its sides
 // WHALE_SIDE metres either way (its pectoral fins' span and a margin), over a floor deeper than
@@ -87,6 +93,8 @@ export interface Kind {
 	// how many groups its habitat holds (`Count`), and how many members a group has
 	count: Count;
 	members: Range;
+	// a kind whose groups grow with the island: its members' range on a habitat, in place of `members`
+	membersFor?: ( H: SeaHabitat ) => Range;
 	// the instance's scale (the total length; a ray's disc width; a turtle's length over its
 	// carapace's share), the cruising speed (m/s), the stroke's frequency (Hz) and amplitude, the
 	// paired fins' fold (0 spread .. 1 folded)
@@ -162,13 +170,28 @@ export type Layer = 'ground' | 'flow' | 'lead';
 // of the reef its homes may take, the reef bodies' tops and the stones that hold life, the reef's
 // ground, with `every` one group on each reef its homes may take as well; `water`: square metres of
 // the water it swims, its course's or `water`, the flow's; `coast`: metres of the coast, the leads';
-// `meadow`: square metres of seagrass, what a grazer of it lives on), rounded, at least `least` (1
+// `meadow`: square metres of seagrass, what a grazer of it lives on; `land`: square metres of the
+// island's flat land, the island's size), rounded, at least `least` (1
 // when none is given) where its measure is not nought, and none where `where` says its habitat does
 // not hold the kind at all. Its homes' spacing (`home.apart`) keeps its groups apart, so a kind may
 // get fewer than it asks for where its habitat is narrow.
-export interface Count { by: 'reefs' | 'water' | 'coast' | 'meadow'; each: number; least?: number; every?: boolean; where?: ( H: SeaHabitat ) => boolean; water?: ( H: SeaHabitat ) => Fits }
+export interface Count { by: 'reefs' | 'water' | 'coast' | 'meadow' | 'land'; each: number; least?: number; every?: boolean; where?: ( H: SeaHabitat ) => boolean; water?: ( H: SeaHabitat ) => Fits }
 
 export const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
+// where `water` holds at a point and all round it: at eight points `r` metres out and eight half
+// way (a home with room for a group that spreads that far)
+const roomy = ( water: Fits, r: number ): Fits => ( x, z ) => {
+
+	if ( ! water( x, z ) ) return false;
+	for ( let k = 0; k < 8; k ++ ) {
+
+		const c = Math.cos( k * Math.PI / 4 ), s = Math.sin( k * Math.PI / 4 );
+		if ( ! water( x + r * c, z + r * s ) || ! water( x + r * c / 2, z + r * s / 2 ) ) return false;
+
+	}
+	return true;
+
+};
 // the water a kind with a course swims (its `course.water`), never where the coast's field reads
 // land: a large swimmer's step (Pack.ts) and the checks hold the coast's field as the land's edge
 // too, and a way found over it (some water deep enough for the kind) led a group onto a point it
@@ -444,21 +467,21 @@ export function kinds(): Kind[] {
 				( x, z ) => H.crest( x, z ) >= WHALE_BAND[ 0 ] && H.crest( x, z ) <= WHALE_BAND[ 1 ] && H.floor( x, z ) < WHALE_FLOOR ),
 		},
 		{
-			// drifting in loose swarms in the upper water over the shallows, the lagoon and the reef's
-			// tops, each bell pulsing about once a second; drawn as the schooling fish are (the
-			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest, in swarms
-			// of fewer over the same water (the swarm's spread set for 14, the members' mean); their
-			// numbers the area of their water's
+			// drifting in a few large blooms in the upper water over the shallows, the lagoon and the
+			// reef's tops, each bell pulsing about once a second; drawn as the schooling fish are (the
+			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest; the blooms
+			// and their size follow the island's (JELLY_LAND), each home with room round it for its
+			// bloom's spread (`roomy`)
 			name: 'moon jellies', motion: 'jelly', layer: 'flow', paint: jellySkin( SP.JELLY_SKIN ), geometry: jellyGeometry,
 			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
-			count: { by: 'water', each: JELLY_WATER, water: ( H ) => jellyWater( H ) }, members: [ 8, 20 ],
+			count: { by: 'land', each: JELLY_LAND }, members: [ 100, 400 ], membersFor: jellyMembers,
 			// (rising toward the surface by night, as the plankton they follow do)
 			nightDepth: 1.2,
 			scale: [ 0.5, 0.7 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,
 			clear: 0.8, ceiling: - 0.5, pitch: 0, bank: 0,
-			formation: ( rng, _k, n ) => inEllipsoid( rng, 3 * Math.sqrt( n / 14 ), 3 * Math.sqrt( n / 14 ), 0.9 ),
+			formation: ( rng, _k, n ) => inEllipsoid( rng, jellySpread( n ), jellySpread( n ), 0.9 ),
 			wander: [ 0.4, 0.4, 0.35 ], wanderPeriod: [ 10, 20 ],
-			home: { cell: 6, apart: 14, fits: ( H ) => jellyWater( H, 2 ) },
+			home: { cell: 6, apart: 40, fits: ( H ) => roomy( jellyWater( H, 2 ), 0.4 * jellySpread( jellyMembers( H )[ 1 ] ) ) },
 			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 3, 6 ], margin: 3, height: ( x, z ) => clamp( H.floor( x, z ) * 0.4, - 3, - 1.2 ) }, jellyWater( H ) ),
 		},
 		// the reef's fish, round the reef stones (SeaHabitat.ts `reefs`) and over the reef bodies' tops
