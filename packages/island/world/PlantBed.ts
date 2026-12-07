@@ -1,0 +1,156 @@
+import { hash3i, mulberry32 } from '../../render/data.ts';
+import type { PlantSite } from '../../render/index.ts';
+import { GROVES, groveAt, growCulm, type CulmSite } from './BambooGroves.ts';
+import { surfaceHeights } from './ChunkMerge.ts';
+import { sampleRimGround } from './RimGround.ts';
+import { SEABED_TILE } from './SeabedTile.ts';
+import type { WorldData } from './types.ts';
+
+// The plant bed: one plant of each kind and a patch of each on an open stretch of the land.
+//
+// The plant bed (`plantBed`, a URL option of the island page): a testbed where the plant kinds are
+// built, compared and measured side by side, near and far, in the island's own light, wind and
+// camera. Nothing of it exists without the option.
+// - Where: the land's most open stretch, found from the land and the groves alone (`pickBed`):
+//   every point of a lattice over the land's chunks whose disc of BED.radius lies on the land's top
+//   (BED.inset in from the cliff's edge all round), scored by the groves' density over the wider
+//   disc it clears (BED.clear: the fewer culms it clears, the better), then by the bed's fall in
+//   height (the flatter, the better), the first of equal scores in the chunks' order. So it follows
+//   any land and is the same on every load of one world.
+// - What: two rows across the bearing from the land's centroid to the bed, the singles' row on the
+//   coast's side of the centre and the patches' behind it, a slot per kind in each (BED.kinds, in
+//   that order along the row). The island's own culms inside BED.clear are cleared (Bamboo.ts), so
+//   the bed holds only its own plants in a ring of open meadow; the meadow and the yunpeng stay.
+// - The bamboo grows as the groves grow it (BambooGroves.ts `growCulm`): the single as a grove's
+//   culm, the patch a grove's lattice of cells in a disc, each leaning out from the patch's middle.
+//   The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
+//   without art.
+// - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
+//   bed's centre and bearing on the debug handle (`plantBed`).
+
+export const BED = {
+	radius: 11, // the bed's disc (m): every plant of it stands inside
+	clear: 17, // the disc cleared of the island's culms (m): a ring of open meadow round the bed, so its plants read against the meadow and not a grove's
+	inset: 1, // the disc's least distance in from the cliff's edge (m)
+	lattice: 2, // the candidates' spacing (m)
+	rows: 4, // the rows' distance either side of the centre along the bearing (m)
+	spacing: 10, // the slots' spacing along a row (m)
+	patch: 3, // a patch's radius (m)
+	defaultSpacing: 1.2, // the default plant's spacing in its patch (m)
+	kinds: [ 'default', 'bamboo' ] as const,
+};
+
+export type BedKind = typeof BED.kinds[ number ];
+
+/** The bed: its centre on the ground, the bearing from the land's centroid ( toward ) and across
+ * it, its radius, and each kind's plants. */
+export interface PlantBed {
+	centre: { x: number; y: number; z: number };
+	toward: { x: number; z: number };
+	across: { x: number; z: number };
+	radius: number;
+	/** the default plant's sites: the single first, then the patch */
+	defaults: PlantSite[];
+	/** the bamboo's culms: the single first, then the patch */
+	culms: CulmSite[];
+	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
+	holds: ( x: number, z: number ) => boolean;
+}
+
+// the disc's sample points: its centre and rings at a half and the whole radius
+const RING = 8;
+const discPoints = ( x: number, z: number, r: number ) => {
+
+	const points: [ number, number ][] = [ [ x, z ] ];
+	for ( const s of [ 0.5, 1 ] ) for ( let k = 0; k < RING; k ++ ) {
+
+		const a = k / RING * Math.PI * 2;
+		points.push( [ x + Math.cos( a ) * r * s, z + Math.sin( a ) * r * s ] );
+
+	}
+	return points;
+
+};
+
+/** The bed on `data`'s land, its bearing from the land's `centroid` (see the header). */
+export function pickBed( data: WorldData, centroid: { x: number; z: number } ): PlantBed {
+
+	const top = surfaceHeights( data );
+	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
+	let best: { x: number; z: number; grove: number; fall: number } | null = null;
+	for ( const { ci, cj } of chunks ) {
+
+		const x0 = ci * SEABED_TILE, z0 = cj * SEABED_TILE;
+		for ( let z = z0 + BED.lattice / 2; z < z0 + SEABED_TILE; z += BED.lattice ) for ( let x = x0 + BED.lattice / 2; x < x0 + SEABED_TILE; x += BED.lattice ) {
+
+			const points = discPoints( x, z, BED.radius );
+			// the whole disc on the land's top
+			if ( points.some( ( [ px, pz ] ) => sampleRimGround( data.rimGround, px, pz ).distance > - BED.inset ) ) continue;
+			let grove = 0, lo = Infinity, hi = - Infinity;
+			for ( const [ px, pz ] of discPoints( x, z, BED.clear ) ) grove += groveAt( px, pz );
+			for ( const [ px, pz ] of points ) {
+
+				const y = top( px, pz );
+				lo = Math.min( lo, y );
+				hi = Math.max( hi, y );
+
+			}
+			const fall = hi - lo;
+			if ( ! best || grove < best.grove - 1e-9 || ( Math.abs( grove - best.grove ) <= 1e-9 && fall < best.fall ) ) best = { x, z, grove, fall };
+
+		}
+
+	}
+	if ( ! best ) throw new Error( `PlantBed: no stretch of the land holds a disc of ${ BED.radius } m` );
+	return layBed( best.x, best.z, centroid, top );
+
+}
+
+// the bed's rows and slots about its centre
+function layBed( x: number, z: number, centroid: { x: number; z: number }, top: ( x: number, z: number ) => number ): PlantBed {
+
+	const dx = x - centroid.x, dz = z - centroid.z, l = Math.hypot( dx, dz );
+	const toward = l > 1e-3 ? { x: dx / l, z: dz / l } : { x: 1, z: 0 };
+	const across = { x: - toward.z, z: toward.x };
+	// slot k of a row on the coast's side (+1) or behind (-1)
+	const slot = ( kind: BedKind, side: number ) => {
+
+		const k = BED.kinds.indexOf( kind ), u = ( k - ( BED.kinds.length - 1 ) / 2 ) * BED.spacing, v = side * BED.rows;
+		return { x: x + across.x * u + toward.x * v, z: z + across.z * u + toward.z * v };
+
+	};
+	const site = ( px: number, pz: number ): PlantSite => ( { x: px, y: top( px, pz ), z: pz } );
+
+	// the default plant: one, then a lattice in the patch's disc
+	const one = slot( 'default', 1 ), field = slot( 'default', - 1 );
+	const defaults: PlantSite[] = [ site( one.x, one.z ) ];
+	const n = Math.floor( BED.patch / BED.defaultSpacing );
+	for ( let j = - n; j <= n; j ++ ) for ( let i = - n; i <= n; i ++ ) {
+
+		if ( Math.hypot( i, j ) * BED.defaultSpacing > BED.patch ) continue;
+		defaults.push( site( field.x + i * BED.defaultSpacing, field.z + j * BED.defaultSpacing ) );
+
+	}
+
+	// the bamboo: one grove's culm, upright, then a grove's cells in the patch's disc, leaning out
+	const stream = ( i: number, j: number ) => mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 );
+	const single = slot( 'bamboo', 1 ), grove = slot( 'bamboo', - 1 );
+	const culms: CulmSite[] = [ growCulm( stream( 0, 0 ), single.x, single.z, 1, 0, top ) ];
+	const cell = GROVES.cell, m = Math.ceil( BED.patch / cell );
+	for ( let j = - m; j < m; j ++ ) for ( let i = - m; i < m; i ++ ) {
+
+		const rng = stream( i + 1000, j + 1000 );
+		const px = grove.x + ( i + 0.167 + 0.667 * rng() ) * cell, pz = grove.z + ( j + 0.167 + 0.667 * rng() ) * cell;
+		const ox = px - grove.x, oz = pz - grove.z;
+		if ( Math.hypot( ox, oz ) > BED.patch || rng() >= GROVES.dense ) continue;
+		culms.push( growCulm( rng, px, pz, 1, Math.atan2( oz, ox ), top ) );
+
+	}
+
+	const r2 = BED.clear * BED.clear;
+	return {
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms,
+		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
+	};
+
+}

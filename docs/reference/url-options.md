@@ -85,6 +85,11 @@ Contents:
   other variant through `material.userData.terrainVariant`, as `TerrainMaterial.ts` shows.
 - `chunkBorders` shows the world's 16 m chunks as lines above the sea and the meadow, so you can
   tell a seam from a chunk border. The GUI's Ground folder control `chunk borders` does the same.
+- `plantBed` loads the plant bed, a testbed for the plant kinds (`packages/island/world/PlantBed.ts`):
+  on the land's most open stretch it plants one plant of each kind in a row and a patch of each
+  behind it, and clears the island's own bamboo from that stretch. The parity views `bed-near`,
+  `bed-mid`, `bed-far` and `bed-island` frame it (`tools/island/parity/views.mjs`); debug pages
+  expose its centre and bearing as `window.__PONLAI__.plantBed`. Without it, nothing changes.
 
 ## Sky and weather
 
@@ -826,6 +831,7 @@ the two equal).
 | `worldCache` | `on`, `off`, `0`, named bare | on | island | `off` or `0`: generates every chunk instead of reading the browser's cache |
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
 | `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
+| `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |

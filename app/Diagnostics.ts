@@ -50,6 +50,9 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 					return bamboo.sites().culms.flatMap( ( c ) => [ c.x, c.z ] );
 
 				},
+				// the plant bed's centre, bearing and radius (`plantBed`, world/PlantBed.ts), for the views
+				// that frame it; null without it
+				plantBed: island.plantBed && { centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius },
 				// where the yunpeng's clumps stand on the current land ( x, z, size per clump) and their lights
 				yunpengSites: () => ( { clumps: yunpeng.sites().flatMap( ( c ) => [ c.x, c.z, c.size ] ), lights: yunpeng.lights().map( ( l ) => ( { position: l.position.toArray(), intensity: l.intensity.toArray(), range: l.range } ) ) } ),
 				// the ambient light's irradiance on open level ground, from the probes (debug/AmbientProbe.ts)

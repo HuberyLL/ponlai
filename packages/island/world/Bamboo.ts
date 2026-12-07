@@ -7,6 +7,7 @@ import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
+import type { PlantBed } from './PlantBed.ts';
 
 // Penglai's bamboo: the culms built where the groves place them, over the whole island.
 //
@@ -67,7 +68,8 @@ import type { WorldData } from './types.ts';
 // leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
 // of the prototypes' draws, from one GPU cull. The instances are a function of the sites, and the
 // sites of the rim ground (BambooGroves.ts), planted per land chunk in the chunks' order ( cj, ci ),
-// once, at load. Not yet: the game's planting and cutting.
+// once, at load; on a page with the plant bed (PlantBed.ts), less those inside the disc it clears and with its
+// own culms after them. Not yet: the game's planting and cutting.
 
 export const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
@@ -409,16 +411,19 @@ const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) =
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
 /** The sites over `data`'s land: every land chunk planted in the chunks' order (BambooGroves.ts,
- * the rim ground's distance from the cliff's edge). */
-function plantSites( data: WorldData ): Sites {
+ * the rim ground's distance from the cliff's edge); with a plant bed (PlantBed.ts), none inside
+ * the disc it clears, and its own culms after them. */
+function plantSites( data: WorldData, bed: PlantBed | null ): Sites {
 
 	const sites: Sites = { culms: [] }, top = surfaceHeights( data );
 	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
 
 		const box = chunkBox( ci, cj );
-		sites.culms.push( ...plantCulms( data.rimGround, top, box ) );
+		const culms = plantCulms( data.rimGround, top, box );
+		sites.culms.push( ...( bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms ) );
 
 	}
+	if ( bed ) sites.culms.push( ...bed.culms );
 	return sites;
 
 }
@@ -464,10 +469,10 @@ export class Bamboo {
 
 }
 
-/** The bamboo over `data`'s land (`Bamboo`). */
-export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas } ): Bamboo {
+/** The bamboo over `data`'s land (`Bamboo`), with the plant bed's where there is one. */
+export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: PlantBed | null = null ): Bamboo {
 
-	return new Bamboo( plantSites( data ), surfaces );
+	return new Bamboo( plantSites( data, bed ), surfaces );
 
 }
 

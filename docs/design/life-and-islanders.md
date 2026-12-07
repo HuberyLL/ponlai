@@ -19,10 +19,14 @@ Contents:
   Wang Jia's Shiyi ji and their like). Avoid a generic animal added for liveliness: a crab, or a
   gull for its own sake. The sea is the exception: it holds the ordinary life of a warm coast as
   well, so that the clear water reads as a living sea ([The sea's life](#the-seas-life)).
+- The island's plants take the texts and a temperate climate as a source of ideas, not as a rule: a
+  plant from another place or climate (a palm, a banana, a broadleaf tree) grows on the island when
+  it fits the island's ecology and the image. Common wildflowers dropped into the meadow did not
+  read as the island's.
 - Each creature is a real species in body, gait and habitat, with one or two departures from life,
   as the texts themselves make them: the Liezi's trees are trees whose flowers and fruit are pearl
-  and jade. No creature comes from the texts alone, without a living model. Fantasy
-  plants follow the same rule.
+  and jade. No creature comes from the texts alone, without a living model, and neither does a
+  fantasy plant.
 - Each has a reason in the world for being there. It lives where its real species would: a turtle on
   the seagrass it grazes, a clam in the sunlit shallows its algae need. Its numbers follow the
   extent of that habitat (the coast's length, the shallows' or the meadow's area), and nothing is

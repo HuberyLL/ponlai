@@ -47,6 +47,7 @@ import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
+import { pickBed, type PlantBed } from './world/PlantBed.ts';
 import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -104,6 +105,8 @@ export interface IslandParts {
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
 	bamboo: Bamboo;
+	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
+	plantBed: PlantBed | null;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -425,9 +428,15 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
 	// the bamboo over the whole island, instances of a few prototypes at two levels (Bamboo.ts,
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
-	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() } );
+	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
+	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
+	const bed = params.has( 'plantBed' ) ? pickBed( data, island.landInfo.centroid ) : null;
+	island.plantBed = bed;
+	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, bed );
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
+	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
+	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor as the ground, and the registry takes no more
 	placeVegetation( render, vegetation, { ground: [ world.group ] } );
