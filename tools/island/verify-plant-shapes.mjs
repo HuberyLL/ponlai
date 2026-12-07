@@ -1,9 +1,9 @@
 // Checks that the island's plants built from tidewater's code have tidewater's shapes, value for value.
 //
-// The broadleaf tree (packages/island/world/Broadleaf.ts) is tidewater's broadleaf tree adapted: its
-// form must stay tidewater's while the kind adds its own attributes beside it. This tool builds both
-// in Node.js from the same seed and compares them. Run it after a change to
-// packages/render/vegetation/CanopyMesh.ts or to a plant adapted from tidewater; it needs a clone of
+// The broadleaf tree (packages/island/world/Broadleaf.ts) and the fern (Fern.ts) are tidewater's
+// adapted: their form must stay tidewater's while the kind adds its own attributes beside it. This
+// tool builds both sides in Node.js from the same seeds and compares them. Run it after a change to
+// packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant adapted from tidewater; it needs a clone of
 // tidewater (https://github.com/dgreenheck/tidewater), so it is not part of `npm run check`.
 //
 // Usage:
@@ -17,6 +17,8 @@
 //   the same vertex count, and every vertex's position, normal, uv, `aVeg`, `aMat` and `aLobe`
 //   equal to tidewater's stored value as single precision (Math.fround of ours === theirs), and the
 //   same index list.
+// - Each of the fern's prototypes (`fernRecord( seed )`, FERN.seeds) is tidewater's
+//   `buildFern( seed )` in the same terms.
 // - The crowns' lobe table (`LOBE_ROWS`) is the first three rows of tidewater's LOBE_TABLE, bit for
 //   bit.
 // - Each row's variant (CanopyMesh.ts `lobeVariant`) moves the cards as tidewater's
@@ -106,23 +108,34 @@ try {
 	installShared( createShared( ISLAND_LOOK ) );
 	const { treeRecord, NEAR, LOBE_ROWS } = await server.ssrLoadModule( '/packages/island/world/Broadleaf.ts' );
 	const { lobeVariant } = await server.ssrLoadModule( '/packages/render/vegetation/CanopyMesh.ts' );
+	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );
+
+	// a record (vegetation/CanopyMesh.ts CanopyBuilder) against tidewater's geometry, value for value
+	const compare = ( what, ours, theirs ) => {
+
+		const count = theirs.attributes.position.count;
+		check( `${ what } has tidewater's ${ count } vertices`, ours.count === count, `ours ${ ours.count }` );
+		for ( const [ name, record ] of [ [ 'position', ours.pos ], [ 'normal', ours.nor ], [ 'uv', ours.uv ], [ 'aVeg', ours.veg ], [ 'aMat', ours.mat ], [ 'aLobe', ours.lobe ] ] ) {
+
+			const attribute = theirs.attributes[ name ];
+			const at = firstDifference( record, valuesOf( attribute ), Math.min( ours.count, count ) * attribute.itemSize );
+			check( `${ what }'s ${ name } is tidewater's`, at < 0, `vertex ${ Math.floor( at / attribute.itemSize ) }` );
+
+		}
+		const index = theirs.index.array;
+		const indexAt = ours.idx.length === index.length ? ours.idx.findIndex( ( v, i ) => v !== index[ i ] ) : 0;
+		check( `${ what }'s ${ index.length / 3 } triangles are tidewater's`, indexAt < 0, `ours ${ ours.idx.length / 3 }, first difference at index ${ indexAt }` );
+
+	};
 
 	// the broadleaf tree
 	const ours = treeRecord( NEAR ).record;
 	const theirs = tidewater.buildTreeNear( 21 ).geometry;
-	const count = theirs.attributes.position.count;
-	check( `the broadleaf tree has tidewater's ${ count } vertices`, ours.count === count, `ours ${ ours.count }` );
-	for ( const [ name, record ] of [ [ 'position', ours.pos ], [ 'normal', ours.nor ], [ 'uv', ours.uv ], [ 'aVeg', ours.veg ], [ 'aMat', ours.mat ], [ 'aLobe', ours.lobe ] ] ) {
+	compare( 'the broadleaf tree', ours, theirs );
 
-		const attribute = theirs.attributes[ name ];
-		const at = firstDifference( record, valuesOf( attribute ), Math.min( ours.count, count ) * attribute.itemSize );
-		check( `the broadleaf tree's ${ name } is tidewater's`, at < 0, `vertex ${ Math.floor( at / attribute.itemSize ) }` );
-
-	}
-	const index = theirs.index.array;
-	const indexAt = ours.idx.length === index.length ? ours.idx.findIndex( ( v, i ) => v !== index[ i ] ) : 0;
-	check( `the broadleaf tree's ${ index.length / 3 } triangles are tidewater's`, indexAt < 0, `ours ${ ours.idx.length / 3 }, first difference at index ${ indexAt }` );
+	// the fern's prototypes
+	for ( const seed of FERN.seeds ) compare( `the fern of seed ${ seed }`, fernRecord( seed ), tidewater.buildFern( seed ).geometry );
 
 	// the lobe table and its variants
 	const table = tidewater.LOBE_TABLE;

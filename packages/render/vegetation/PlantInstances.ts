@@ -1,15 +1,16 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, clamp, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { hash3i } from '../util/noise.ts';
 import { stippleThreshold } from './Coverage.ts';
-import { LEVEL_SWITCH, levelFade, viewSwitchScale } from './Lod.ts';
+import { LEVEL_SWITCH, THIN, levelFade, thinShareNode, viewSwitchScale } from './Lod.ts';
 import { VegetationCull, type CullBatchInput, type CullPayload } from './VegetationCull.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU: the
 // path any authored plant (a mesh of stem, branches and leaf cards, made once) takes. Today the
-// bamboo (Bamboo.ts) and the yunpeng (Yunpeng.ts); the meadow keeps its own blades generated per
-// view (Grass.ts).
+// bamboo (Bamboo.ts), the yunpeng (Yunpeng.ts) and the plant bed's broadleaf trees and ferns
+// (Broadleaf.ts, Fern.ts); the meadow keeps its own blades generated per view (Grass.ts).
 //
 // - Prototypes: a kind builds a few meshes of one upright plant at the origin (the bamboo: four
 //   heights by two girths), each at a near level (the full mesh) and a far one (fewer sides, rings
@@ -40,6 +41,10 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   dropped pixel's threshold lies above any alpha, a kept pixel keeps its own test, so a
 //   kept leaf pixel keeps its edge's coverage band. The depth prepass copies the alpha test (VegetationPrepass.ts), so the leaves' shaded
 //   draw stays an equal-depth draw.
+// - Thinning: a kind may thin instead (`thin`, by Lod.ts THIN), a small plant set close (a fern)
+//   with one level at every distance: from the switch's start on, the cull keeps a share of its
+//   plants, each by a fixed rank (`thinRank`), and the vertex stage shrinks the ones about to go and
+//   widens the rest. The cameras that draw every plant whole take every plant at its size.
 // - Cameras: the view's perspective cameras draw through the cull, each through a view of its own
 //   (CULL_VIEWS: the scene camera's 0, the sea's mirror camera's 1, `userData.cullView`), with its
 //   own visible list, indirect arguments and switch distance (`userData.switchScale`, Lod.ts
@@ -225,6 +230,10 @@ const plantPlace = /*@__PURE__*/ Fn( ( [ p, s, tube, place, form, bend ]: [ V3, 
 
 type PlantRecord = { plant: PlantInstance; draw: PlantDraw };
 
+/** A plant's rank for thinning (0..1): a hash of its foot (cm), so the plants kept are a fair subset
+ * whatever their order. */
+const thinRank = ( plant: PlantInstance ) => hash3i( Math.round( plant.x * 100 ), Math.round( plant.z * 100 ), 7741 );
+
 // The cull's views: the scene camera's (0) and the sea's mirror camera's (ocean/SeaMirror.ts).
 const CULL_VIEWS = 2;
 
@@ -248,6 +257,8 @@ export class PlantInstances {
 	readonly cull: VegetationCull<PlantRecord>;
 	private readonly draws: PlantDraw[];
 	private nodes: PlantVertex | null = null;
+	// whether the kind thins (see the header)
+	private readonly thin: boolean;
 	// the far level's share in the switch's band and the draw's sign, a varying (`vertex`)
 	private fade: THREE.Node<'vec2'> | null = null;
 	// every draw's arguments for the cameras that draw every plant at its near level (see the
@@ -255,9 +266,10 @@ export class PlantInstances {
 	// render object whatever the camera (a count above 1 would key a mesh's program by the object)
 	private readonly whole: THREE.IndirectStorageBufferAttribute;
 
-	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material } ) {
+	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean } ) {
 
 		this.draws = options.draws;
+		const thin = this.thin = options.thin ?? false;
 		this.roots = options.parts.map( ( name ) => Object.assign( new THREE.Group(), { name } ) );
 		const payload: CullPayload<PlantRecord> = {
 			buffers: [ 'place', 'form', 'bend', 'look', 'level' ].map( ( name ) => ( { name, floats: 4, itemSize: 4 } ) ),
@@ -267,7 +279,7 @@ export class PlantInstances {
 				const p = r.plant, d = r.draw;
 				arrays.place.set( [ p.x, p.y, p.z, p.yaw ], i * 4 );
 				arrays.form.set( [ p.scale, p.girth, p.limb, p.height ], i * 4 );
-				arrays.bend.set( [ p.lean, p.bow, p.load, 0 ], i * 4 );
+				arrays.bend.set( [ p.lean, p.bow, p.load, thin ? thinRank( p ) : 0 ], i * 4 );
 				arrays.look.set( p.look, i * 4 );
 				arrays.level.set( [ d.band[ 0 ], Math.min( d.band[ 1 ], 1e9 ), d.fade, p.width ], i * 4 );
 
@@ -277,17 +289,21 @@ export class PlantInstances {
 				const p = r.plant, top = stemAxis( 1, p.height, p.lean, p.bow );
 				// (the main bend turns a point about the foot, keeping its distance: past the chord's
 				// half as the plant bows to the wind, so a share of its height besides)
-				spheres.set( [ p.x + Math.cos( p.yaw ) * top.out / 2, p.y + top.up / 2, p.z + Math.sin( p.yaw ) * top.out / 2, Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + p.reach + SWAY ], i * 4 );
+				spheres.set( [ p.x + Math.cos( p.yaw ) * top.out / 2, p.y + top.up / 2, p.z + Math.sin( p.yaw ) * top.out / 2, Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + this.reach( p ) + SWAY ], i * 4 );
 
 			},
 			// a draw keeps its plants inside its band of the switch's start distance
-			// (`far`: the view's metres of distance per metre of stem width at the switch)
+			// (`far`: the view's metres of distance per metre of stem width at the switch); a thinning
+			// kind's, those its share keeps past the start (Lod.ts THIN)
 			fold: { folded: ( slot, origin, camera, far, node ) => {
 
 				const level = node( 'level' ).element( slot ).toVar();
 				const d = length( origin.sub( camera ) );
 				const start = level.w.mul( far );
-				return d.lessThan( level.x.mul( start ) ).or( d.greaterThanEqual( level.y.mul( start ) ) );
+				const out = d.lessThan( level.x.mul( start ) ).or( d.greaterThanEqual( level.y.mul( start ) ) );
+				if ( ! thin ) return out;
+				const rank = node( 'bend' ).element( slot ).w;
+				return out.or( rank.greaterThanEqual( thinShareNode( d, start ).mul( 1 + THIN.fade ) ) );
 
 			} },
 		};
@@ -363,8 +379,24 @@ export class PlantInstances {
 		// the far level's share in the switch's band, none drawn directly; the draw's sign
 		const v = levelFade( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ).mul( float( 1 ).sub( direct ) );
 		this.fade = varying( vec2( v, level.z ), 'vPlantFade' );
+		// a thinning kind's plant, past the start: shrunk as its rank nears the share kept, widened by
+		// the share (Lod.ts THIN); whole where drawn directly
+		let size: V3 | null = null;
+		if ( this.thin ) {
+
+			const share = mix( thinShareNode( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ), float( 1 ), direct ).toVar( 'plantShare' );
+			const shrink = clamp( share.mul( 1 + THIN.fade ).sub( bend.w ).div( share.mul( THIN.fade ) ), 0, 1 );
+			const widen = float( 1 ).div( sqrt( share ) );
+			size = vec3( widen.mul( shrink ), shrink, widen.mul( shrink ) ).toVar( 'plantThin' );
+
+		}
 		this.nodes = {
-			place: ( point ) => plantPlace( point, part.x, part.y, place, form, bend ),
+			place: ( point ) => {
+
+				const placed = plantPlace( point, part.x, part.y, place, form, bend );
+				return size ? foot.add( placed.sub( foot ).mul( size ) ) : placed;
+
+			},
 			turn: ( d ) => {
 
 				const c = cos( place.w ), n = sin( place.w );
@@ -416,11 +448,19 @@ export class PlantInstances {
 
 			const top = stemAxis( 1, p.height, p.lean, p.bow );
 			sphere.center.set( p.x + Math.cos( p.yaw ) * top.out / 2, p.y + top.up / 2, p.z + Math.sin( p.yaw ) * top.out / 2 );
-			sphere.radius = Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + p.reach + SWAY;
+			sphere.radius = Math.hypot( top.out, top.up ) / 2 + 0.3 * p.height + this.reach( p ) + SWAY;
 			box.union( sphere.getBoundingBox( new THREE.Box3() ) );
 
 		}
 		return box;
+
+	}
+
+	// how far a plant's parts reach out from its stem's axis, a thinning kind's at its widest (Lod.ts
+	// THIN `least`)
+	private reach( p: PlantInstance ): number {
+
+		return this.thin ? p.reach / Math.sqrt( THIN.least ) : p.reach;
 
 	}
 

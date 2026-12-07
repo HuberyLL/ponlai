@@ -50,6 +50,7 @@ import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
 import { pickBed, type PlantBed } from './world/PlantBed.ts';
 import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
+import { Fern, fernKind } from './world/Fern.ts';
 import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -445,6 +446,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 		const trees = new Broadleaf( bed.trees, { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
 		for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
+		// and its ferns (Fern.ts), cut in the shader (FernMaterials.ts)
+		vegetation.add( fernKind( new Fern( bed.ferns, shared ) ) );
 
 	}
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,

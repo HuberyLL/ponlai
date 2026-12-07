@@ -43,7 +43,7 @@ export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwa
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
 export { heightBlend, hexReadScan } from './materials/HexTiling.ts';
 export type { HexScan } from './materials/HexTiling.ts';
-export { bakeProceduralTextures, SAND_GRAIN_SLOPE, pnoise } from './materials/ProceduralTextures.ts';
+export { bakeProceduralTextures, SAND_GRAIN_SLOPE, hash12, pnoise } from './materials/ProceduralTextures.ts';
 export type { DetailTextures } from './materials/ProceduralTextures.ts';
 export { selectVec3 } from './materials/Select.ts';
 export { DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness } from './materials/Wetness.ts';
@@ -85,6 +85,8 @@ export { defaultPlant } from './vegetation/DefaultPlant.ts';
 export { CROWN_DRAG, branchBend, leafFlutter, mainBend, plantLean, sprayBend } from './vegetation/Deform.ts';
 export type { PlantWind } from './vegetation/Deform.ts';
 export { RESPONSE, createDisplacementField, displacementAt, displacementField } from './vegetation/Displacement.ts';
+export { addFrond, frondRachis } from './vegetation/Frond.ts';
+export type { FrondOptions } from './vegetation/Frond.ts';
 export type { DisplacementField } from './vegetation/Displacement.ts';
 export { transmission, useSpecular, useVegetationMotion, vegetationMaterial } from './vegetation/Material.ts';
 export { PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint } from './vegetation/PlantInstances.ts';

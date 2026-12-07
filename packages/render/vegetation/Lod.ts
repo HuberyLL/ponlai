@@ -5,8 +5,8 @@ type F = THREE.Node<'float'>;
 
 // The vegetation's level of detail by distance: one rule every plant kind thins by.
 //
-// The vegetation's level of detail by distance: one rule every plant kind thins by (today the
-// meadow, Grass.ts; the plant kinds to come follow it).
+// The vegetation's level of detail by distance: one rule every plant kind thins by (the meadow,
+// Grass.ts; a plant kind drawn as instances with `thin`, PlantInstances.ts and THIN below).
 //
 // Rules:
 // - Beyond a reference distance a record keeps the share ( reference / distance )^2 of the parts it
@@ -68,6 +68,19 @@ export function viewSwitchScale( camera: THREE.Camera ): number {
 	return ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] );
 
 }
+
+/** How a plant kind thins (PlantInstances.ts `thin`: a small plant set close, as a fern, which no
+ * far mesh would save much on), by this file's rule: past the level switch's start, the reference
+ * distance, a plant of rank r (a fixed hash of its foot, 0..1) draws while r < ( 1 + fade ) share,
+ * shrinking to nothing over the last fade share of that (so it does not pop as the camera moves),
+ * and the plants kept widen across by 1 / sqrt( share ), so a patch's cover holds (a few per cent
+ * over, from the shrinking ones). The share stops at `least`: past that, a quarter of the plants
+ * stays, each twice as wide, so a lone plant or a small patch never spreads into one giant (the
+ * meadow in tidewater, whose thinning this is, widens its blades at most 3.5 times). */
+export const THIN = { fade: 0.25, least: 0.25 } as const;
+
+/** A thinning kind's share at `distance` past the reference distance `reference` (THIN). */
+export const thinShareNode = ( distance: F, reference: F ): F => max( screenShareNode( distance, reference ), float( THIN.least ) );
 
 /** The far level's share in the switch's band, 0 at `start` (m) and 1 at ( 1 + band ) start, as
  * v = saturate( a d^2 + b ): the band's ends in the screen share's square measure (`screenShare`),
