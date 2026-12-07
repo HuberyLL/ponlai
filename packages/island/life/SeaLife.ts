@@ -994,10 +994,12 @@ export class SeaLifeMotion {
 		} else for ( let j = 0; j < LINE; j ++ ) { target.lx[ j ] = q.x; target.lz[ j ] = q.z; }
 		if ( n > 0 && ( K.night === 'shelter' || S.hide > 0 ) && target.refuge ) {
 
-			// into the reef (its refuge, by night or hidden), drawn in and slowed by its share there
+			// into the reef (its refuge, by night or hidden), drawn in by its share there, slowed once its
+			// fish are in (one slowed on its way to a refuge off its route fell behind its target)
 			target.x += ( target.rx - target.x ) * n; target.y += ( target.ry - target.y ) * n; target.z += ( target.rz - target.z ) * n;
 			target.radius = g.radius * ( 1 - 0.7 * n );
-			target.pace = pace * ( 1 - 0.8 * n );
+			const c = this.centre( S, this.c1 ), away = Math.hypot( c.x - target.rx, c.z - target.rz );
+			target.pace = pace * ( 1 - 0.8 * n * ( 1 - smooth( g.radius, 3 * g.radius + 2, away ) ) );
 			// (the run drawn in to the refuge with it)
 			for ( let j = 0; j < LINE; j ++ ) {
 
