@@ -14,8 +14,8 @@
 //   --full    adds `npm run build`, the blank project's build (`npm run build:template`:
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs and
-//             tools/island/verify-sea-life.mjs (with `--schools`, on all its worlds), and runs the
-//             docs' lint whatever is staged
+//             tools/island/verify-sea-life.mjs (with `--schools`, on all its worlds, in place of
+//             the commit-time list's one world), and runs the docs' lint whatever is staged
 //   --force   runs every check even when this tree passed before, the world's verifiers too
 //             (each gets `--force`): the run before a merge into the main branch, since a skip
 //             cannot see what lies outside the tree (installed packages, assets, the machine's tools)
@@ -40,7 +40,7 @@
 // (tools/island/verify-world-seed.mjs), the sea creatures' fins and flippers
 // (tools/island/verify-appendages.mjs), the fish schools' simulation on the medium world of seed 1
 // (`verify-sea-life --schools`: recorded like the world's verifiers, so it builds the world only
-// after a change to what it loads, then about a minute and a half), the game's verify-i18n, verify-ink, verify-player-settings
+// after a change to what it loads, then under a minute), the game's verify-i18n, verify-ink, verify-player-settings
 // and verify-opening (tools/game/), the render pipeline's verify-framegraph, verify-day-cycle,
 // verify-graphics-options, verify-weather-state, verify-wind, verify-local-lights,
 // verify-extensions, verify-look-params and verify-slope-variance (tools/render/), then
@@ -146,8 +146,9 @@ const checks = [
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],
 	// (the fish schools' simulation on one world: a pass is recorded, so it builds the world only
-	// after a change to the sea's life or the world's generator)
-	[ 'verify-sea-life --schools', node( 'island/verify-sea-life.mjs', '--schools', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ],
+	// after a change to the sea's life or the world's generator; `--full` runs it on every world
+	// instead, that one among them)
+	...( full ? [] : [ [ 'verify-sea-life --schools', node( 'island/verify-sea-life.mjs', '--schools', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ] ] ),
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],
 	[ 'verify-player-settings', node( 'game/verify-player-settings.mjs' ) ],
