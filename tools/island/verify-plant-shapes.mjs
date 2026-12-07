@@ -1,7 +1,7 @@
 // Checks that the island's plants built from tidewater's code have tidewater's shapes, value for value.
 //
-// The broadleaf tree (packages/island/world/Broadleaf.ts), the fern (Fern.ts) and the banana
-// (Banana.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
+// The broadleaf tree (packages/island/world/Broadleaf.ts), the fern (Fern.ts), the banana
+// (Banana.ts) and the palm (Palm.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
 // attributes beside it. This tool builds both sides in Node.js from the same seeds and compares
 // them. Run it after a change to packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant
 // adapted from tidewater; it needs a clone of tidewater (https://github.com/dgreenheck/tidewater),
@@ -19,15 +19,17 @@
 //   equal to tidewater's stored value as single precision (Math.fround of ours === theirs), and the
 //   same index list.
 // - Each of the fern's prototypes (`fernRecord( seed )`, FERN.seeds) is tidewater's
-//   `buildFern( seed )` in the same terms, and each of the banana's (`bananaRecord( seed )`,
-//   BANANA.seeds) its `buildBanana( seed )`.
+//   `buildFern( seed )` in the same terms, each of the banana's (`bananaRecord( seed )`,
+//   BANANA.seeds) its `buildBanana( seed )`, and each of the palm's (PALM.seeds) its
+//   `buildPalmNear( seed )` (`palmRecord( seed )`) and its `buildPalmFar( seed )`
+//   (`palmRecord( seed, true )`).
 // - The crowns' lobe table (`LOBE_ROWS`) is the first three rows of tidewater's LOBE_TABLE, bit for
 //   bit.
 // - Each row's variant (CanopyMesh.ts `lobeVariant`) moves the cards as tidewater's
 //   `lobeVariantGeometry` does: every position equal in single precision.
 //
-// What it does not check: the kind's own attributes (wind, colour, exposure), the far level, the
-// materials, or anything on screen (the plant bed's captures: tools/island/parity/views.mjs `bed`).
+// What it does not check: the kind's own attributes (wind, colour, exposure), the far levels but
+// the palm's (the others are ours), the materials, or anything on screen (the plant bed's captures: tools/island/parity/views.mjs `bed`).
 //
 // Output: on stdout, `ok` or `FAIL` per check (a failure names the first differing vertex), a count
 // of checks and failures, then PASS or FAIL with each failure.
@@ -112,6 +114,7 @@ try {
 	const { lobeVariant } = await server.ssrLoadModule( '/packages/render/vegetation/CanopyMesh.ts' );
 	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
 	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/world/Banana.ts' );
+	const { palmRecord, PALM } = await server.ssrLoadModule( '/packages/island/world/Palm.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );
 
 	// a record (vegetation/CanopyMesh.ts CanopyBuilder) against tidewater's geometry, value for value
@@ -142,6 +145,14 @@ try {
 
 	// the banana's prototypes
 	for ( const seed of BANANA.seeds ) compare( `the banana of seed ${ seed }`, bananaRecord( seed ).record, tidewater.buildBanana( seed ).geometry );
+
+	// the palm's prototypes, near and far
+	for ( const seed of PALM.seeds ) {
+
+		compare( `the palm of seed ${ seed }`, palmRecord( seed ), tidewater.buildPalmNear( seed ).geometry );
+		compare( `the far palm of seed ${ seed }`, palmRecord( seed, true ), tidewater.buildPalmFar( seed ).geometry );
+
+	}
 
 	// the lobe table and its variants
 	const table = tidewater.LOBE_TABLE;
