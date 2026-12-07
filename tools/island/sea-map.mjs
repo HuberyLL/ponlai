@@ -22,9 +22,21 @@
 // giving the groups, the members, the clearance its routes keep from the water's edge and their
 // least bend.
 //
+// With `--hours a-b` it answers "where do the fish spend their time, and is the shallows' water
+// used evenly": it runs the sea's life afresh in the page from hour a to hour b by the census's
+// clock (SeaMotion.ts `SeaLifeMotion`, the sun's elevation from sky/DayCycle.ts, as
+// tools/island/verify-sea-life.mjs `--ecology` runs it), sampled every `--sample` scene seconds,
+// and draws a panel for every kind together and one per kind (its water faint in its hue): the
+// land grey, the shallows (the sea behind the reef's crest) teal over sand and brown over the reef's
+// rock (SeaHabitat.ts `reefInside`), the sea past it dark, and each
+// `--cell` square tinted by the share of samples a drawn fish of the panel's was in it, pale yellow
+// seldom to red at FULL or more. Each panel's title gives the groups, the share of the shallows'
+// cells visited and the fish's time by the shore's distance (BANDS); the counts printed add the
+// shallows' area by the same bands. It needs the dev server (the page imports the modules).
+//
 // Usage:
 //   node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1]
-//     [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b]
+//     [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]]
 //
 // Options:
 //   url          the server (default http://127.0.0.1:5190/, the dev server)
@@ -37,6 +49,9 @@
 //   --centre x,z the window's centre in world metres (0,0)
 //   --kinds a,b  draws only these kinds of the floor's life, by name (all); no swimmers then
 //   --swimmers all|a,b  a panel per kind of swimmer, all or those whose names start so (above)
+//   --hours a-b  where the fish swam from hour a to hour b (above; 8-16 is the day's light)
+//   --cell m     --hours: the cells' side (4 m)
+//   --sample s   --hours: the scene seconds between samples (10)
 //
 // It loads the page through tools/kit/probe.mjs (a shared slot of the GPU lock) and draws the map
 // in the page, on a canvas of its own, from the page's debug handle (`P.floorLife`, `P.seaLife`).
@@ -47,9 +62,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1] [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b] (--help: the manual)';
+const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1] [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]] (--help: the manual)';
+// `--hours`: the census's clock (tools/island/verify-sea-life.mjs: scene time CENSUS_FROM at hour
+// 0, CENSUS_DAY seconds a day), stepped FRAME seconds at a time from LEAD seconds before the first
+// hour (a run's start lies on its route); the shore's distance bands (m); the share of samples
+// drawn in full red
+const CENSUS_FROM = 600, CENSUS_DAY = 1440, FRAME = 0.25, LEAD = 60, BANDS = [ 10, 20, 40 ], FULL = 0.3;
 const args = process.argv.slice( 2 );
-const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, swimmers: null };
+const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, swimmers: null, hours: null, cell: 4, sample: 10 };
 for ( let i = 0; i < args.length; i ++ ) {
 
 	const a = args[ i ];
@@ -61,6 +81,9 @@ for ( let i = 0; i < args.length; i ++ ) {
 	else if ( a === '--centre' ) opt.centre = String( args[ ++ i ] ).split( ',' ).map( Number );
 	else if ( a === '--kinds' ) opt.kinds = String( args[ ++ i ] ).split( ',' );
 	else if ( a === '--swimmers' ) opt.swimmers = String( args[ ++ i ] ).split( ',' );
+	else if ( a === '--hours' ) opt.hours = String( args[ ++ i ] ).split( '-' ).map( Number );
+	else if ( a === '--cell' ) opt.cell = Number( args[ ++ i ] );
+	else if ( a === '--sample' ) opt.sample = Number( args[ ++ i ] );
 	else if ( ! a.startsWith( '--' ) ) opt.url = a;
 	else {
 
@@ -70,7 +93,8 @@ for ( let i = 0; i < args.length; i ++ ) {
 	}
 
 }
-if ( ! ( opt.size > 0 && opt.every >= 1 && opt.q !== undefined && opt.half >= 0 && opt.centre.length === 2 && opt.centre.every( Number.isFinite ) && ! ( opt.kinds && opt.swimmers ) ) ) {
+if ( ! ( opt.size > 0 && opt.every >= 1 && opt.q !== undefined && opt.half >= 0 && opt.centre.length === 2 && opt.centre.every( Number.isFinite ) && [ opt.kinds, opt.swimmers, opt.hours ].filter( Boolean ).length <= 1
+	&& ( ! opt.hours || ( opt.hours.length === 2 && opt.hours[ 0 ] >= 0 && opt.hours[ 1 ] > opt.hours[ 0 ] && opt.hours[ 1 ] <= 24 ) ) && opt.cell > 0 && opt.sample > 0 ) ) {
 
 	console.error( USAGE );
 	process.exit( 2 );
@@ -81,8 +105,9 @@ const out = opt.out || path.join( 'artifacts', 'captures', `sea-map-${ Date.now(
 
 // The drawing, in the page: returns the PNG as a data URL and the counts.
 const draw = `(async () => {
-	const swimmers = ${ JSON.stringify( opt.swimmers ) };
-	const S = swimmers ? Math.round( ${ opt.size } / 2 ) : ${ opt.size }, every = ${ opt.every }, time = ${ time }, half = ${ opt.half }, cx = ${ opt.centre[ 0 ] }, cz = ${ opt.centre[ 1 ] }, only = ${ JSON.stringify( opt.kinds ) };
+	const swimmers = ${ JSON.stringify( opt.swimmers ) }, hours = ${ JSON.stringify( opt.hours ) }, cellM = ${ opt.cell }, sample = ${ opt.sample };
+	const FROM = ${ CENSUS_FROM }, DAY = ${ CENSUS_DAY }, FRAME = ${ FRAME }, LEAD = ${ LEAD }, BANDS = ${ JSON.stringify( BANDS ) }, FULL = ${ FULL };
+	const S = swimmers || hours ? Math.round( ${ opt.size } / 2 ) : ${ opt.size }, every = ${ opt.every }, time = ${ time }, half = ${ opt.half }, cx = ${ opt.centre[ 0 ] }, cz = ${ opt.centre[ 1 ] }, only = ${ JSON.stringify( opt.kinds ) };
 	const E = P.seaLife.habitat;
 	const range = half > 0 ? half : Math.max( ...Object.values( E.reefBox ).map( Math.abs ), 120 ) + 10;
 	const sc = S / ( 2 * range ), X = ( x ) => S / 2 + ( x - cx ) * sc, Y = ( z ) => S / 2 - ( z - cz ) * sc;
@@ -101,6 +126,100 @@ const draw = `(async () => {
 		let s = ''; for ( let k = 0; k < bytes.length; k += 32768 ) s += String.fromCharCode( ...bytes.subarray( k, k + 32768 ) );
 		return btoa( s );
 	};
+	if ( hours ) {
+		// where the fish swam over the hours: a fresh run of the sea's life (the census's clock), the
+		// share of samples each cell held a drawn fish, for every kind together and per kind
+		const { SeaLifeMotion, nightShare } = await import( '/packages/island/life/SeaLife.ts' );
+		const { sunElevationAt } = await import( '/packages/render/sky/DayCycle.ts' );
+		const M = new SeaLifeMotion( E ), waters = M.kindWaters(), names = waters.map( ( k ) => k.name );
+		const n = Math.ceil( 2 * range / cellM ), N = n * n, at = ( x, z ) => {
+			const i = Math.floor( ( x - cx + range ) / cellM ), j = Math.floor( ( z - cz + range ) / cellM );
+			return i < 0 || j < 0 || i >= n || j >= n ? - 1 : j * n + i;
+		};
+		// the shallows: the sea behind the reef's crest; the coast's distance of each cell
+		const shallow = new Uint8Array( N ), shore = new Float32Array( N ), rock = new Uint8Array( N );
+		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+			const x = cx - range + ( i + 0.5 ) * cellM, z = cz - range + ( j + 0.5 ) * cellM, d = E.coast( x, z );
+			shore[ j * n + i ] = d;
+			if ( d > 0 && E.crest( x, z ) <= 0 ) shallow[ j * n + i ] = 1;
+			if ( E.reefInside( x, z ) > 0 ) rock[ j * n + i ] = 1;
+		}
+		const hourAt = ( t ) => 24 * ( t - FROM ) / DAY, t0 = FROM + hours[ 0 ] / 24 * DAY, t1 = FROM + hours[ 1 ] / 24 * DAY;
+		const counts = names.map( () => new Uint32Array( N ) ), all = new Uint32Array( N ), seen = names.map( () => new Set() ), any = new Set();
+		let samples = 0, next = t0;
+		for ( let t = t0 - LEAD, k = 0; t <= t1; t += FRAME, k ++ ) {
+			const e = sunElevationAt( hourAt( t ) % 24 );
+			M.advance( t, nightShare( e ), e );
+			if ( k % 200 === 0 ) await new Promise( ( r ) => setTimeout( r, 0 ) );
+			if ( t < next ) continue;
+			next += sample; samples ++;
+			seen.forEach( ( s ) => s.clear() ); any.clear();
+			for ( const g of M.groupPlaces( t ) ) {
+				if ( ! g.drawn ) continue;
+				const s = seen[ names.indexOf( g.name ) ];
+				for ( let i = 0; i < g.xz.length; i += 2 ) { const c = at( g.xz[ i ], g.xz[ i + 1 ] ); if ( c >= 0 ) { s.add( c ); any.add( c ); } }
+			}
+			seen.forEach( ( s, k ) => { for ( const c of s ) counts[ k ][ c ] ++; } );
+			for ( const c of any ) all[ c ] ++;
+		}
+		// per map: the shallows visited, and the fish's time (cell-samples) and the shallows' area by the
+		// coast's distance (BANDS)
+		const band = ( d ) => { let b = 0; while ( b < BANDS.length && d >= BANDS[ b ] ) b ++; return b; };
+		const area = new Array( BANDS.length + 1 ).fill( 0 );
+		let shallows = 0;
+		for ( let c = 0; c < N; c ++ ) if ( shallow[ c ] ) { shallows ++; area[ band( shore[ c ] ) ] ++; }
+		const stats = ( h ) => {
+			const time = new Array( BANDS.length + 1 ).fill( 0 );
+			let visited = 0, total = 0;
+			for ( let c = 0; c < N; c ++ ) if ( h[ c ] ) { time[ band( shore[ c ] ) ] += h[ c ]; total += h[ c ]; if ( shallow[ c ] ) visited ++; }
+			return { visited: visited / shallows, time: time.map( ( v ) => v / Math.max( 1, total ) ) };
+		};
+		const bandNames = BANDS.map( ( b, k ) => ( k ? BANDS[ k - 1 ] : 0 ) + '-' + b ).concat( BANDS.at( - 1 ) + '+' );
+		const pct = ( a ) => a.map( ( v ) => Math.round( 100 * v ) ).join( '/' );
+		const base = new OffscreenCanvas( S, S ), bg = base.getContext( '2d' );
+		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+			const c = j * n + i;
+			bg.fillStyle = shore[ c ] <= 0 ? '#5a5a5a' : shallow[ c ] ? ( rock[ c ] ? '#5e4a36' : '#1f5a66' ) : '#0a1626';
+			bg.fillRect( X( cx - range + i * cellM ), Y( cz - range + ( j + 1 ) * cellM ), cellM * sc + 1, cellM * sc + 1 );
+		}
+		const maps = [ { name: 'every kind', h: all, water: null, groups: M.groupPlaces( t1 ).length } ].concat( names.map( ( name, k ) => ( { name, h: counts[ k ], water: waters[ k ].water, groups: M.groupPlaces( t1 ).filter( ( g ) => g.name === name ).length } ) ) );
+		const cols = 3, rows = Math.ceil( maps.length / cols ), T = 50, hues = [ '#ffffff', '#ff6b6b', '#ffd166', '#06d6a0', '#4cc9f0', '#f72585', '#b8f2e6', '#ff9f1c', '#c77dff', '#90be6d', '#ffafcc', '#a0c4ff' ];
+		const sheet = new OffscreenCanvas( cols * S, rows * ( S + T ) ), g = sheet.getContext( '2d' );
+		g.fillStyle = '#0b1a2c'; g.fillRect( 0, 0, sheet.width, sheet.height );
+		const out = {};
+		maps.forEach( ( m, k ) => {
+			const ox = ( k % cols ) * S, oy = Math.floor( k / cols ) * ( S + T ) + T;
+			g.save(); g.translate( ox, oy ); g.beginPath(); g.rect( 0, 0, S, S ); g.clip();
+			g.drawImage( base, 0, 0 );
+			if ( m.water ) {
+				// the kind's water, faint
+				g.fillStyle = hues[ k % hues.length ]; g.globalAlpha = 0.25;
+				for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+					const x = cx - range + ( i + 0.5 ) * cellM, z = cz - range + ( j + 0.5 ) * cellM;
+					if ( shore[ j * n + i ] > 0 && m.water( x, z ) ) g.fillRect( X( x - cellM / 2 ), Y( z + cellM / 2 ), cellM * sc + 1, cellM * sc + 1 );
+				}
+			}
+			// the share of samples a fish was in the cell: pale yellow seldom, red at FULL or more
+			for ( let c = 0; c < N; c ++ ) {
+				if ( ! m.h[ c ] ) continue;
+				const v = Math.min( 1, Math.sqrt( m.h[ c ] / samples / FULL ) ), i = c % n, j = ( c - i ) / n;
+				g.globalAlpha = 0.45 + 0.55 * v;
+				g.fillStyle = 'rgb(255,' + Math.round( 235 - 185 * v ) + ',' + Math.round( 120 - 90 * v ) + ')';
+				g.fillRect( X( cx - range + i * cellM ), Y( cz - range + ( j + 1 ) * cellM ), cellM * sc + 1, cellM * sc + 1 );
+			}
+			g.globalAlpha = 1;
+			g.restore();
+			const s = stats( m.h );
+			out[ m.name ] = { groups: m.groups, visited: Math.round( 100 * s.visited ), time: pct( s.time ) };
+			g.font = '17px sans-serif'; g.fillStyle = hues[ k % hues.length ];
+			g.fillText( m.name + ': ' + m.groups + ' groups; ' + Math.round( 100 * s.visited ) + ' % of the shallows visited', ox + 10, oy - 28 );
+			g.fillStyle = '#a0b0c8';
+			g.fillText( 'time by shore distance ' + bandNames.join( ', ' ) + ' m: ' + pct( s.time ) + ' %', ox + 10, oy - 8 );
+		} );
+		out[ 'the shallows by shore distance (area %)' ] = pct( area.map( ( v ) => v / shallows ) );
+		out.samples = samples;
+		return { png: await png( sheet ), counts: out };
+	}
 	if ( swimmers ) {
 		// a panel per kind of swimmer: its course's water, its groups' routes and homes
 		const L = P.seaLife, kinds = L.kinds.filter( ( K ) => swimmers[ 0 ] === 'all' || swimmers.some( ( o ) => K.name.startsWith( o ) ) );
@@ -185,7 +304,7 @@ const draw = `(async () => {
 	return { png: await png( c ), counts };
 })()`;
 
-const probe = spawnSync( process.execPath, [ 'tools/kit/probe.mjs', opt.url, '--q', opt.q, '--timeout', '240000', '--frames', '3', '--eval', draw ], { encoding: 'utf8', maxBuffer: 1 << 28 } );
+const probe = spawnSync( process.execPath, [ 'tools/kit/probe.mjs', opt.url, '--q', opt.q, '--timeout', opt.hours ? '900000' : '240000', '--frames', '3', '--eval', draw ], { encoding: 'utf8', maxBuffer: 1 << 28 } );
 let report;
 try {
 
