@@ -19,28 +19,43 @@ import type { WorldData } from './types.ts';
 //   any land and is the same on every load of one world.
 // - What: two rows across the bearing from the land's centroid to the bed, the singles' row on the
 //   coast's side of the centre and the patches' behind it, a slot per kind in each (BED.kinds, in
-//   that order along the row). The island's own culms inside BED.clear are cleared (Bamboo.ts), so
-//   the bed holds only its own plants in a ring of open meadow; the meadow and the yunpeng stay.
+//   that order along the row, each as wide as its kind needs). The island's own culms inside
+//   BED.clear are cleared (Bamboo.ts), so the bed holds only its own plants in a ring of open
+//   meadow; the meadow and the yunpeng stay.
 // - The bamboo grows as the groves grow it (BambooGroves.ts `growCulm`): the single as a grove's
 //   culm, the patch a grove's lattice of cells in a disc, each leaning out from the patch's middle.
+// - The broadleaf trees (Broadleaf.ts): the single the first prototype, upright and unscaled; the
+//   patch a ring of its prototypes in turn, each turned, scaled and tinted by a hash of its number,
+//   their crowns meeting as a stand's do.
 //   The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
 //   bed's centre and bearing on the debug handle (`plantBed`).
 
 export const BED = {
-	radius: 11, // the bed's disc (m): every plant of it stands inside
-	clear: 17, // the disc cleared of the island's culms (m): a ring of open meadow round the bed, so its plants read against the meadow and not a grove's
+	radius: 16, // the bed's disc (m): every plant of it stands inside
+	clear: 22, // the disc cleared of the island's culms (m): a ring of open meadow round the bed, so its plants read against the meadow and not a grove's
 	inset: 1, // the disc's least distance in from the cliff's edge (m)
 	lattice: 2, // the candidates' spacing (m)
-	rows: 4, // the rows' distance either side of the centre along the bearing (m)
-	spacing: 10, // the slots' spacing along a row (m)
-	patch: 3, // a patch's radius (m)
+	rows: 6, // the rows' distance either side of the centre along the bearing (m)
 	defaultSpacing: 1.2, // the default plant's spacing in its patch (m)
-	kinds: [ 'default', 'bamboo' ] as const,
+	// the kinds in their order along the rows: each slot's width along the row and its patch's
+	// radius (m), the broadleaf's wide enough for a crown
+	kinds: [
+		{ kind: 'default', width: 7, patch: 3 },
+		{ kind: 'bamboo', width: 8, patch: 3 },
+		{ kind: 'broadleaf', width: 14, patch: 4 },
+	] as const,
+	// the broadleaf patch: its trees on a ring of the patch's radius, the prototypes in turn, each
+	// turned and scaled by a hash of its number (scale from the first to the second)
+	trees: { count: 3, scale: [ 0.85, 1.1 ] as const },
 };
 
-export type BedKind = typeof BED.kinds[ number ];
+export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
+
+/** A broadleaf tree of the bed (Broadleaf.ts): its foot, its turn, its height's scale over the
+ * prototype's, its prototype and its place on the leaves' tint (0..1). */
+export interface BroadleafSite { x: number; y: number; z: number; yaw: number; scale: number; prototype: number; tint: number }
 
 /** The bed: its centre on the ground, the bearing from the land's centroid ( toward ) and across
  * it, its radius, and each kind's plants. */
@@ -53,6 +68,8 @@ export interface PlantBed {
 	defaults: PlantSite[];
 	/** the bamboo's culms: the single first, then the patch */
 	culms: CulmSite[];
+	/** the broadleaf trees: the single first, then the patch */
+	trees: BroadleafSite[];
 	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
@@ -112,22 +129,33 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 	const dx = x - centroid.x, dz = z - centroid.z, l = Math.hypot( dx, dz );
 	const toward = l > 1e-3 ? { x: dx / l, z: dz / l } : { x: 1, z: 0 };
 	const across = { x: - toward.z, z: toward.x };
-	// slot k of a row on the coast's side (+1) or behind (-1)
+	// the kind's slot in a row on the coast's side (+1) or behind (-1): the slots side by side along
+	// the row, each as wide as its kind's, the row centred on the bed's centre
+	const total = BED.kinds.reduce( ( sum, k ) => sum + k.width, 0 );
 	const slot = ( kind: BedKind, side: number ) => {
 
-		const k = BED.kinds.indexOf( kind ), u = ( k - ( BED.kinds.length - 1 ) / 2 ) * BED.spacing, v = side * BED.rows;
+		let u = - total / 2;
+		for ( const k of BED.kinds ) {
+
+			if ( k.kind === kind ) break;
+			u += k.width;
+
+		}
+		u += BED.kinds.find( ( k ) => k.kind === kind )!.width / 2;
+		const v = side * BED.rows;
 		return { x: x + across.x * u + toward.x * v, z: z + across.z * u + toward.z * v };
 
 	};
+	const patch = ( kind: BedKind ) => BED.kinds.find( ( k ) => k.kind === kind )!.patch;
 	const site = ( px: number, pz: number ): PlantSite => ( { x: px, y: top( px, pz ), z: pz } );
 
 	// the default plant: one, then a lattice in the patch's disc
 	const one = slot( 'default', 1 ), field = slot( 'default', - 1 );
 	const defaults: PlantSite[] = [ site( one.x, one.z ) ];
-	const n = Math.floor( BED.patch / BED.defaultSpacing );
+	const n = Math.floor( patch( 'default' ) / BED.defaultSpacing );
 	for ( let j = - n; j <= n; j ++ ) for ( let i = - n; i <= n; i ++ ) {
 
-		if ( Math.hypot( i, j ) * BED.defaultSpacing > BED.patch ) continue;
+		if ( Math.hypot( i, j ) * BED.defaultSpacing > patch( 'default' ) ) continue;
 		defaults.push( site( field.x + i * BED.defaultSpacing, field.z + j * BED.defaultSpacing ) );
 
 	}
@@ -136,20 +164,34 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 	const stream = ( i: number, j: number ) => mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 );
 	const single = slot( 'bamboo', 1 ), grove = slot( 'bamboo', - 1 );
 	const culms: CulmSite[] = [ growCulm( stream( 0, 0 ), single.x, single.z, 1, 0, top ) ];
-	const cell = GROVES.cell, m = Math.ceil( BED.patch / cell );
+	const cell = GROVES.cell, m = Math.ceil( patch( 'bamboo' ) / cell );
 	for ( let j = - m; j < m; j ++ ) for ( let i = - m; i < m; i ++ ) {
 
 		const rng = stream( i + 1000, j + 1000 );
 		const px = grove.x + ( i + 0.167 + 0.667 * rng() ) * cell, pz = grove.z + ( j + 0.167 + 0.667 * rng() ) * cell;
 		const ox = px - grove.x, oz = pz - grove.z;
-		if ( Math.hypot( ox, oz ) > BED.patch || rng() >= GROVES.dense ) continue;
+		if ( Math.hypot( ox, oz ) > patch( 'bamboo' ) || rng() >= GROVES.dense ) continue;
 		culms.push( growCulm( rng, px, pz, 1, Math.atan2( oz, ox ), top ) );
+
+	}
+
+	// the broadleaf: one of the first prototype at its full height, then a ring of the prototypes
+	// in turn
+	const tree = slot( 'broadleaf', 1 ), stand = slot( 'broadleaf', - 1 );
+	const trees: BroadleafSite[] = [ { ...site( tree.x, tree.z ), yaw: 0, scale: 1, prototype: 0, tint: 0.5 } ];
+	const T = BED.trees;
+	for ( let k = 0; k < T.count; k ++ ) {
+
+		const rng = stream( k, 2000 );
+		const a = k / T.count * Math.PI * 2 + rng();
+		const px = stand.x + Math.cos( a ) * patch( 'broadleaf' ), pz = stand.z + Math.sin( a ) * patch( 'broadleaf' );
+		trees.push( { ...site( px, pz ), yaw: rng() * Math.PI * 2, scale: T.scale[ 0 ] + ( T.scale[ 1 ] - T.scale[ 0 ] ) * rng(), prototype: k, tint: rng() } );
 
 	}
 
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 

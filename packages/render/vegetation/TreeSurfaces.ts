@@ -17,13 +17,14 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 
 // What every tree's surfaces are made from, with no image files: baked bark and its material.
 //
-// What every tree's surfaces are made from (BambooMaterials.ts; the bark for the trees to
-// come), with no image files:
+// What every tree's surfaces are made from (BambooMaterials.ts, BroadleafMaterials.ts), with no
+// image files:
 // - Bark: a tree's bake (a TSL function of the tile's uv: R bark height, G deadwood height, B
 //   tone, A fissure depth) rendered once at load into a tileable pair of maps (`bakeBarkMaps`:
-//   heights and the normals from them), on the tubes' uv (vegetation/TreeMesh.ts: around the
-//   branch, along it); `barkMaterial` mixes bark, deadwood and a hollow's dark by the wood's
-//   `wood` attribute.
+//   heights and the normals from them), on the tubes' uv (around the branch, along it: in the
+//   tile's units, vegetation/TreeMesh.ts, or scaled to them by the kind) and their `tangent` (around
+//   the branch, the bitangent along it: the normal map's frame); `barkMaterial` mixes
+//   bark, deadwood and a hollow's dark by the wood's `wood` attribute or a value the kind gives.
 // - Leaves: a 2x2 atlas of sprays drawn once on canvases (`LeafPainter`): the colour map holds
 //   the leaves' own colours; the alpha map their silhouette, its mips keeping the coverage
 //   (vegetation/LeafTexture.ts); the id map a random per leaf (RG its facet's tilt, B its tone, A 1
@@ -154,14 +155,17 @@ export interface BarkColours {
 	tone: number; fissureAo: number;
 }
 
-/** The wood: bark and deadwood from the maps, mixed by the `wood` attribute (deadwood, hollow). */
-export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string ): THREE.MeshStandardNodeMaterial {
+/** The wood: bark and deadwood from the maps, mixed by the `wood` attribute (deadwood, hollow), or
+ * by `o.wood` where given (a mesh without the attribute: vec2( 0 ) for bark alone); the maps at
+ * the mesh's uv, or at `o.uv` (a mesh whose uv is not in the tile's units). */
+export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string, o: { uv?: V2; wood?: V2 } = {} ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.9, metalness: 0 } );
-	const wood = attribute<'vec2'>( 'wood', 'vec2' );
+	const wood = o.wood ?? attribute<'vec2'>( 'wood', 'vec2' );
 	const dead = wood.x, hollow = wood.y;
-	const h = texture( maps.heights, uv() ).toVar();
-	const n = texture( maps.normals, uv() ).toVar();
+	const at = o.uv ?? uv();
+	const h = texture( maps.heights, at ).toVar();
+	const n = texture( maps.normals, at ).toVar();
 	const bark = mix( vec3( ...colours.fissure ), vec3( ...colours.plate ), h.r ).mul( h.b.mul( colours.tone ).add( 1 - colours.tone / 2 ) );
 	const deadwood = vec3( ...colours.dead ).mul( h.g.mul( 0.7 ).add( 0.45 ) );
 	material.colorNode = mix( mix( bark, deadwood, dead ), vec3( ...colours.hollow ), hollow );
@@ -184,19 +188,22 @@ export interface LeafAtlas { map: THREE.Texture; alpha: THREE.Texture; ids: THRE
 
 /** The three canvases of a leaf atlas (colour, silhouette, ids) and what draws on them; `finish`
  * makes the atlas's textures. `curve`: how far a leaf's facet tilt turns across its width (of the
- * id map's 255), so up close only a band of a leaf catches the sun, not the whole leaf. */
+ * id map's 255), so up close only a band of a leaf catches the sun, not the whole leaf. `cpu`
+ * draws on canvases the browser rasterises on the CPU (`willReadFrequently`): Chrome's GPU
+ * rasteriser gave the broadleaf's atlas (thousands of translucent, antialiased leaves drawn while
+ * the page loads) different pixels on some loads, and the CPU's are the same on every load. */
 export class LeafPainter {
 
 	readonly colour: CanvasRenderingContext2D;
 	readonly shape: CanvasRenderingContext2D;
 	readonly id: CanvasRenderingContext2D;
 
-	constructor( readonly size: number, readonly rng: () => number, readonly curve: number, under: string ) {
+	constructor( readonly size: number, readonly rng: () => number, readonly curve: number, under: string, cpu = false ) {
 
 		const canvas = () => {
 
 			const c = textureCanvas( size );
-			return c.getContext( '2d' )!;
+			return c.getContext( '2d', cpu ? { willReadFrequently: true } : undefined )!;
 
 		};
 		this.colour = canvas();

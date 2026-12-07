@@ -377,7 +377,7 @@ export const VIEWS = {
 
 	// the plant bed (`plantBed`, packages/island/world/PlantBed.ts): from the coast's side along its
 	// bearing, 30 degrees down, at the island camera's field of view, 35 m (its nearest), 70 m (its
-	// default) and 210 m off its centre, 4 m up (the bamboo's middle), and the whole island from the
+	// default) and 210 m off its centre, 6 m up (about the trees' middle), and the whole island from the
 	// same bearing, its box's larger half-width filling the frame's height with a margin
 	'bed-near': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 35 ), crops: [] },
 	'bed-mid': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 70 ), crops: [] },
@@ -389,7 +389,7 @@ export const VIEWS = {
 function bedView( distance ) {
 
 	return `const B = s.plantBed; if ( ! B ) throw new Error( 'a bed view needs the plantBed option' );
-		const b = isl(), e = 30 * Math.PI / 180, l = ${ distance === null ? '[ b.cx, b.top, b.cz ]' : '[ B.centre.x, B.centre.y + 4, B.centre.z ]' };
+		const b = isl(), e = 30 * Math.PI / 180, l = ${ distance === null ? '[ b.cx, b.top, b.cz ]' : '[ B.centre.x, B.centre.y + 6, B.centre.z ]' };
 		const d = ${ distance === null ? '1.15 * Math.max( b.rx, b.rz ) / Math.sin( 13.5 * Math.PI / 180 )' : distance };
 		free( [ l[ 0 ] + B.toward.x * d * Math.cos( e ), l[ 1 ] + d * Math.sin( e ), l[ 2 ] + B.toward.z * d * Math.cos( e ) ], l, 27 );`;
 

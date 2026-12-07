@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, bakeBarkMaps, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -48,6 +48,8 @@ import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
 import { pickBed, type PlantBed } from './world/PlantBed.ts';
+import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
+import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -437,6 +439,14 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
 	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
+	// the bed's broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
+	// (BroadleafMaterials.ts)
+	if ( bed ) {
+
+		const trees = new Broadleaf( bed.trees, { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
+		for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
+
+	}
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor as the ground, and the registry takes no more
 	placeVegetation( render, vegetation, { ground: [ world.group ] } );
