@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, Loop, attribute, dot, float, floor, fract, int, length, materialColor, max, mix, mod, normalGeometry, normalMap, normalize,
+	Fn, Loop, attribute, clamp, dot, float, floor, fract, int, length, materialColor, max, mix, mod, normalGeometry, normalMap, normalize,
 	positionGeometry, sqrt, texture, uv, vec2, vec3, vec4, If,
 } from 'three/tsl';
 import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
@@ -24,7 +24,8 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 //   heights and the normals from them), on the tubes' uv (around the branch, along it: in the
 //   tile's units, vegetation/TreeMesh.ts, or scaled to them by the kind) and their `tangent` (around
 //   the branch, the bitangent along it: the normal map's frame); `barkMaterial` mixes
-//   bark, deadwood and a hollow's dark by the wood's `wood` attribute or a value the kind gives.
+//   bark, deadwood and a hollow's dark by the wood's `wood` attribute or a value the kind gives,
+//   and takes what the tile cannot hold from the kind: a shift of its tone and relief of its own.
 // - Leaves: a 2x2 atlas of sprays drawn once on canvases (`LeafPainter`): the colour map holds
 //   the leaves' own colours; the alpha map their silhouette, its mips keeping the coverage
 //   (vegetation/LeafTexture.ts); the id map a random per leaf (RG its facet's tilt, B its tone, A 1
@@ -157,8 +158,11 @@ export interface BarkColours {
 
 /** The wood: bark and deadwood from the maps, mixed by the `wood` attribute (deadwood, hollow), or
  * by `o.wood` where given (a mesh without the attribute: vec2( 0 ) for bark alone); the maps at
- * the mesh's uv, or at `o.uv` (a mesh whose uv is not in the tile's units). */
-export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string, o: { uv?: V2; wood?: V2 } = {} ): THREE.MeshStandardNodeMaterial {
+ * the mesh's uv, or at `o.uv` (a mesh whose uv is not in the tile's units). A kind may shift the
+ * bake's tone (`o.tone`, added to it: its weathering by the plant or the height), flatten the
+ * maps' relief (`o.flat`, 0 to 1) and add its own (`o.slope`: its height's slope round the branch
+ * and along it, m a metre). */
+export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string, o: { uv?: V2; wood?: V2; tone?: F; flat?: F; slope?: V2 } = {} ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.9, metalness: 0 } );
 	const wood = o.wood ?? attribute<'vec2'>( 'wood', 'vec2' );
@@ -166,11 +170,15 @@ export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string
 	const at = o.uv ?? uv();
 	const h = texture( maps.heights, at ).toVar();
 	const n = texture( maps.normals, at ).toVar();
-	const bark = mix( vec3( ...colours.fissure ), vec3( ...colours.plate ), h.r ).mul( h.b.mul( colours.tone ).add( 1 - colours.tone / 2 ) );
+	const tone = o.tone ? clamp( h.b.add( o.tone ), 0, 1 ) : h.b;
+	const bark = mix( vec3( ...colours.fissure ), vec3( ...colours.plate ), h.r ).mul( tone.mul( colours.tone ).add( 1 - colours.tone / 2 ) );
 	const deadwood = vec3( ...colours.dead ).mul( h.g.mul( 0.7 ).add( 0.45 ) );
 	material.colorNode = mix( mix( bark, deadwood, dead ), vec3( ...colours.hollow ), hollow );
-	// the two normals mixed in tangent space, flattened in the hollow's dark
-	const xy = mix( n.rg, n.ba, dead ).mul( 2 ).sub( 1 ).mul( float( 1 ).sub( hollow.mul( 0.8 ) ) );
+	// the two normals mixed in tangent space, flattened in the hollow's dark; the kind's relief (a
+	// small slope's normal is its negative)
+	let xy = mix( n.rg, n.ba, dead ).mul( 2 ).sub( 1 ).mul( float( 1 ).sub( hollow.mul( 0.8 ) ) );
+	if ( o.flat ) xy = xy.mul( float( 1 ).sub( o.flat ) );
+	if ( o.slope ) xy = xy.sub( o.slope );
 	const z = sqrt( max( float( 1 ).sub( dot( xy, xy ) ), 0 ) );
 	material.normalNode = normalMap( vec3( xy, z ).mul( 0.5 ).add( 0.5 ) );
 	material.roughnessNode = mix( 0.92, 0.7, dead );
