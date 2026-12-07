@@ -579,12 +579,15 @@ export function* layout( H: SeaHabitat, list: readonly Kind[], share = 1 ): Gene
 		{
 
 			const members: Member[] = [];
+			// (members given an offset share their group's period, each that offset behind: a pair glides
+			// together, the second a beat behind; a period seeded by each one's own offset drifted the
+			// pair apart, one gliding as the other flapped)
+			let shared: number | undefined;
 			for ( let k = 0; k < n; k ++ ) {
 
 				const f = K.formation( rng, k, n );
 				const wf = TAU / between( rng, K.wanderPeriod );
-				// (members given an offset share it, and their period with it: a pair breathes together)
-				const period = ! K.period ? 1 : f.offset === undefined ? between( rng, K.period ) : between( mulberry32( Math.round( f.offset * 1e3 ) + salt ), K.period );
+				const period = ! K.period ? 1 : f.offset === undefined ? between( rng, K.period ) : ( shared ??= between( rng, K.period ) );
 				members.push( {
 					a: f.a, b: f.b, c: f.c,
 					wa: K.wander[ 0 ] * ( 0.5 + rng() ), wb: K.wander[ 1 ] * ( 0.5 + rng() ), wc: K.wander[ 2 ] * ( 0.5 + rng() ),
