@@ -17,8 +17,9 @@
 // worker threads, each job handed its window of the land field) and measures the union of the
 // chunks' owned items. The contact shade is off (`contactOcclusion: false`): it only sets the anchors'
 // sky visibility, which no statistic counts.
-//   meadow  the turf anchors of every chunk, per m^2 of land, against the counts taken on the
-//           medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
+//   meadow  the turf anchors of every chunk, per m^2 of the land's turf ground (`turfAt`), against
+//           the counts taken on the medium lands of seeds 1 - 2 (M2_PER_M2): the sum over the
+//           islands run within 5 %. The open meadow's anchors (out of the groves: BambooGroves.ts
 //           `groveAt` below OPEN) and the groves' floor's print beside them. (The blades are generated
 //           on the GPU as they draw, Grass.ts: nothing to count here.)
 //   stones  on each seed run: no two stones overlap, and
@@ -59,7 +60,7 @@ import { performance } from 'node:perf_hooks';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { buildChunk, chunkKeys, landField, landWindow, parseChunkKey, windowFootprint, R, S } from '../../packages/island/world/Chunks.ts';
-import { coastWobble, landArea, makeIslandSDF, wallTop, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
+import { buildFootprint, coastWobble, landArea, makeIslandSDF, turfAt, wallTop, ISLAND_BOTTOM } from '../../packages/island/world/WorldShapes.ts';
 import { CliffWall, REACH_A, REACH_B } from '../../packages/island/world/Cliff.ts';
 import { floorAt } from '../../packages/island/world/Bathymetry.ts';
 import { placeStones, rockExtent, CELL, REACH } from '../../packages/island/world/Stones.ts';
@@ -372,10 +373,20 @@ const percent = ( n, m ) => `${ ( ( n / m - 1 ) * 100 ).toFixed( 1 ) } %`;
 
 // ------------------------------------------------------------------ the meadow
 
-// Turf anchors per m^2 of land on the medium lands of seeds 1 - 2 (17.12 and 16.70; this, their
-// mean). The beaches and the cliffs' band hold no turf, so the count holds for lands with about
-// their share of coast.
-const M2_PER_M2 = 16.91;
+// Turf anchors per m^2 of the land's turf ground (WorldShapes.ts `turfAt`, sampled every TURF_STEP
+// m) on the medium lands of seeds 1 - 2 (17.88 and 17.46; this, their mean). Per m^2 of all the land
+// the count moved with each land's share of beach and low ground, which holds no turf: 96 % of seed
+// 1's land is turf ground, 81 % of seed 2's, so seed 2 read 17 % sparser with its turf as dense.
+const M2_PER_M2 = 17.67, TURF_STEP = 0.5;
+// the land's turf ground (m^2): its points every TURF_STEP m where turf grows
+function turfArea( land, grids ) {
+
+	const fp = buildFootprint( land, grids ), b = fp.bounds;
+	let n = 0;
+	for ( let z = b.z0; z < b.z1; z += TURF_STEP ) for ( let x = b.x0; x < b.x1; x += TURF_STEP ) if ( turfAt( fp, x, z ) ) n ++;
+	return n * TURF_STEP * TURF_STEP;
+
+}
 // Grass.ts and WalkLoop.ts build three.js objects (and import modules plain node cannot
 // strip), so they load through Vite's SSR loader, on the main thread only.
 async function loadPlanting() {
@@ -396,14 +407,14 @@ const OPEN = 0.02;
 
 function meadow( planting, island, chunks, pooled ) {
 
-	const { seed, land } = island;
+	const { seed, land, grids } = island;
 	const anchors = concat( chunks.map( ( c ) => c.anchors ) );
 	const count = anchors.length / VEGETATION_STRIDE;
-	const area = landArea( land );
+	const area = turfArea( land, grids ), all = landArea( land );
 	// the open meadow's anchors, out of the bamboo's groves
 	let openAnchors = 0;
 	for ( let k = 0; k < anchors.length; k += VEGETATION_STRIDE ) if ( planting.groveAt( anchors[ k ], anchors[ k + 2 ] ) < OPEN ) openAnchors ++;
-	console.log( `     meadow seed ${ seed }: anchors ${ count } on ${ area.toFixed( 0 ) } m2 (${ ( count / area ).toFixed( 2 ) }/m2), open meadow ${ openAnchors }, groves' floor ${ count - openAnchors }` );
+	console.log( `     meadow seed ${ seed }: anchors ${ count } on ${ area.toFixed( 0 ) } m2 of turf ground (${ ( count / area ).toFixed( 2 ) }/m2; ${ ( area / all * 100 ).toFixed( 0 ) } % of the land's ${ all.toFixed( 0 ) } m2), open meadow ${ openAnchors }, groves' floor ${ count - openAnchors }` );
 	pooled.count += count;
 	pooled.area += area;
 
@@ -412,7 +423,7 @@ function meadow( planting, island, chunks, pooled ) {
 function judgeMeadow( pooled ) {
 
 	const perM2 = pooled.count / pooled.area;
-	judge( Math.abs( perM2 / M2_PER_M2 - 1 ) <= 0.05, `meadow density over the islands run: ${ perM2.toFixed( 2 ) } anchors per m^2, ${ percent( perM2, M2_PER_M2 ) } from the reference ${ M2_PER_M2 } (within 5 %)` );
+	judge( Math.abs( perM2 / M2_PER_M2 - 1 ) <= 0.05, `meadow density over the islands run: ${ perM2.toFixed( 2 ) } anchors per m^2 of turf ground, ${ percent( perM2, M2_PER_M2 ) } from the reference ${ M2_PER_M2 } (within 5 %)` );
 
 }
 
@@ -546,6 +557,7 @@ async function main() {
 		const { land, grids } = worldLand( island.seed, 'medium' ), field = landField( land, grids ), bytes = land.toBytes();
 		const seed = island.seed, kind = island.built ? 'chunk' : 'stones';
 		island.land = land;
+		island.grids = grids;
 		// the bamboo's stands, whose crown and noon shade the swaths keep out of (Grass.ts), as the page has them
 		island.chunks = Promise.all( chunkKeys( land, grids ).map( ( key ) => {
 
