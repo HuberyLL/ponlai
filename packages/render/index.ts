@@ -85,7 +85,7 @@ export { defaultPlant } from './vegetation/DefaultPlant.ts';
 export { CROWN_DRAG, branchBend, leafFlutter, mainBend, plantLean, sprayBend } from './vegetation/Deform.ts';
 export type { PlantWind } from './vegetation/Deform.ts';
 export { RESPONSE, createDisplacementField, displacementAt, displacementField } from './vegetation/Displacement.ts';
-export { addFrond, frondRachis } from './vegetation/Frond.ts';
+export { addFrond, addTube, frondRachis } from './vegetation/Frond.ts';
 export type { FrondOptions } from './vegetation/Frond.ts';
 export type { DisplacementField } from './vegetation/Displacement.ts';
 export { transmission, useSpecular, useVegetationMotion, vegetationMaterial } from './vegetation/Material.ts';
