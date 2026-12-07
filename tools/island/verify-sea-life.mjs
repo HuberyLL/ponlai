@@ -3,7 +3,7 @@
 // It answers "does every kind of swimming animal get the groups its habitat asks for, on every
 // size of world": a kind whose habitat test is too narrow for the terrain finds no route and
 // silently gets no group, which nothing on screen points to until someone looks for the animal.
-// Run it after a change to the sea's life (packages/island/life/SeaLife.ts, SeaHabitat.ts) or to
+// Run it after a change to the sea's life (packages/island/life/SeaLifeMotion.ts, SeaHabitat.ts) or to
 // the sea floor's generator (packages/island/world/Terrain.ts, Reef.ts); `npm run check -- --full`
 // runs it.
 //
@@ -24,7 +24,7 @@
 //   --force         runs even when these inputs passed before
 //
 // The stepped runs (`--schools`): the sea's life laid out on each world's habitat without anything
-// drawn (SeaLife.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
+// drawn (SeaLifeMotion.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
 // for `--span` seconds, their states compared together:
 //   - twice at 60 frames a second, which must end bit for bit the same (no wall clock, no order
 //     taken from anything unordered)
@@ -41,7 +41,7 @@
 // END at the end. In the same samples a large swimmer under its kind's floor gap's half or over its
 // ceiling, over land, or with its centre out of its kind's water (but for a kind that shelters in
 // its reef by night, once the night has begun) fails. Each course (a large swimmers' group's
-// route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends tighter than the least
+// route, a school's target's, SeaLifeMotion.ts `courseRoute`) fails where it bends tighter than the least
 // radius it was made to (less ROUTE_TOLERANCE, the samples read as chords) or where its water ends
 // nearer one of its samples than its clearance less
 // ROOM_CELL (looked for in ROUTE_RAYS directions: a check apart from the lattice the route was made
@@ -54,7 +54,7 @@
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
 // shading the habitat does not read), and its habitat (SeaHabitat.ts) laid out by the sea's life
-// without drawing anything (SeaLife.ts `seaLifeCensus`). SeaLife.ts and SeaHabitat.ts import
+// without drawing anything (SeaLifeMotion.ts `seaLifeCensus`). SeaLifeMotion.ts and SeaHabitat.ts import
 // modules plain node cannot strip, so they load through Vite's SSR loader in each worker.
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
@@ -62,7 +62,7 @@
 // is short on a world when it asked for at least one group and got fewer than half of them
 // (rounded down, at least 1); a kind that asks for none (no seagrass meadow, no reef) passes.
 // Each short kind is named with its world; the fault lies in its `home` and `route` habitat tests
-// in SeaLife.ts, read against the world's terrain (tools/island/top-view.mjs, tools/island/sea-map.mjs).
+// in SeaLifeMotion.ts, read against the world's terrain (tools/island/top-view.mjs, tools/island/sea-map.mjs).
 //
 // Output: stdout, the table (or the JSON), then a line per short kind and the run's time.
 //
@@ -94,7 +94,7 @@ const SIZES = [ 'small', 'medium', 'large' ];
 
 // ------------------------------------------------------------------ the worker
 
-// A job: one world ( size, seed ), built and censused. SeaLife.ts and SeaHabitat.ts load once per
+// A job: one world ( size, seed ), built and censused. SeaLifeMotion.ts and SeaHabitat.ts load once per
 // worker, through Vite's SSR loader (they import modules with constructor parameter properties,
 // which node's type stripping cannot erase).
 if ( ! isMainThread ) {
@@ -105,7 +105,7 @@ if ( ! isMainThread ) {
 		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
 	} );
 	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
+	const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
 	await server.close();
 	parentPort.on( 'message', ( { size, seed, schools, span } ) => {
 
@@ -446,7 +446,7 @@ async function main() {
 		table( results );
 		console.log( '' );
 		for ( const s of short ) console.log( `FAIL ${ s.name } on ${ s.size } ${ s.seed }: ${ s.groups } of the ${ s.wanted } groups it wanted (at least ${ least( s.wanted ) })` );
-		if ( short.length ) console.log( `     look at each short kind's \`home\` and \`route\` habitat tests in packages/island/life/SeaLife.ts against that world's terrain` );
+		if ( short.length ) console.log( `     look at each short kind's \`home\` and \`route\` habitat tests in packages/island/life/SeaLifeMotion.ts against that world's terrain` );
 		else console.log( 'ok   every kind got at least half the groups it wanted on every world' );
 		if ( o.schools ) {
 
@@ -471,7 +471,7 @@ async function main() {
 
 			}
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
-			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaLife.ts' );
+			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaLifeMotion.ts' );
 			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
 
 		}

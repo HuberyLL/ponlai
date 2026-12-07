@@ -12,4 +12,5 @@ export { META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './ligh
 export type { AmbientLattice } from './lighting/ProbeFormat.ts';
 export { bodyReflectance } from './ocean/SeaOptics.ts';
 export { fbm2, hash3i, mulberry32, noise3, smax, smoothstep } from './util/noise.ts';
+export { runSteps } from './util/RunSteps.ts';
 export type { Rng } from './util/noise.ts';

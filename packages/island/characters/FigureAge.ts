@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { ADULT_HEIGHT, STOOP, builtAge, elderAt, growth, type Sex } from './Ages.ts';
 import { planProportions, reshape, rerig, type Proportions } from './Proportions.ts';
-import { boundsSteps, runSteps } from '../../render/index.ts';
+import { boundsSteps } from '../../render/index.ts';
+import { runSteps } from '../../render/data.ts';
 
 // A figure's body at an age: shape keys, bone proportions and stoop, made again from the file.
 //

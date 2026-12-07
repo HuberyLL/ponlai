@@ -2,7 +2,7 @@ import type { Rng } from '../../render/data.ts';
 
 // A closed route through the water that a group of creatures follows, as a function of arc length.
 //
-// A course (SeaLife.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
+// A course (SeaLifeMotion.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
 // distance from the water's edge, by an exact distance transform): a patrol along the shore from
 // its home (`patrol`: out along one line of equal distance from the coast and back along another,
 // for a habitat that is a band) or a loop round it (`loop`), its corners where the room keeps the
@@ -21,7 +21,7 @@ import type { Rng } from '../../render/data.ts';
 // `at( s )` returns the point, the unit heading and the height at arc length `s`, taken modulo the
 // route's length, so a creature or a school's target placed at `s = v t` swims on for any scene
 // time: its place is a function of the scene clock, with nothing integrated (a school's fish then
-// steer after their target in steps, SeaLife.ts, Schools.ts; a large swimmer steers along its route
+// steer after their target in steps, SeaLifeMotion.ts, Schools.ts; a large swimmer steers along its route
 // in steps itself, Pack.ts).
 
 const SAMPLE = 0.5;

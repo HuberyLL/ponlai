@@ -571,7 +571,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 		advanceLife( dt ) {
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
-			// fish in the reef, by the sun's elevation: SeaLife.ts)
+			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)

@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 // Work in steps of a few tenths of a millisecond, for builders that run as generators in idle
 // time (a figure's body at a new age, characters/FigureAge.ts): a geometry's bounds a slice at a
 // time, the same values as three's `computeBoundingBox` and `computeBoundingSphere`. A first build
-// runs the same generators to the end in one go (`runSteps`). Beside them, a list of numbers that
+// runs the same generators to the end in one go (RunSteps.ts `runSteps`). Beside them, a list of numbers that
 // grows a block at a time (`Growing`), for builders that push hundreds of thousands of values, and
 // its copy into a typed array (`float32Of`).
 
@@ -64,15 +64,6 @@ export function float32Of( values: Growing ): Float32Array {
 	// (a block holds whole slices; the copy rounds each double to a float, as an assignment does)
 	for ( let k = 0; k < values.length; k += SLICE ) out.set( values.slice( k, Math.min( k + SLICE, values.length ) ), k );
 	return out;
-
-}
-
-/** Runs a builder's steps to the end at once, and returns its result. */
-export function runSteps<T>( steps: Generator<unknown, T> ): T {
-
-	let next = steps.next();
-	while ( ! next.done ) next = steps.next();
-	return next.value;
 
 }
 
