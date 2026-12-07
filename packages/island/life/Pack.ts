@@ -39,7 +39,7 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 //
 // The step is the schools' (Schools.ts): every member reads the state the step starts from and
 // writes the next one apart; nothing reads a clock. Where it runs, how it starts and is drawn between
-// steps: SeaLife.ts, as the schools.
+// steps: SeaLifeMotion.ts, as the schools.
 
 const TAU = Math.PI * 2;
 // the tightest circle a member turns round at its cruise, in its lengths

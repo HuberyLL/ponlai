@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { type Shared, type WaveMaps, runSteps } from '../../render/index.ts';
-import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Rng } from '../../render/data.ts';
+import type { Shared, WaveMaps } from '../../render/index.ts';
+import { fbm2, hash3i, mulberry32, noise3, runSteps, smoothstep, type Rng } from '../../render/data.ts';
 import { MEADOW_COVER } from '../world/Seabed.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
