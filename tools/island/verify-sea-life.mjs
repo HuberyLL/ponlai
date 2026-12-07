@@ -72,13 +72,21 @@
 // their pivot on the shore looking out, the island's with its pivot on the land's centre) and per
 // time of day (night, twilight, day) the groups and the schools of the flow whose centres it sees
 // (the mean, the least), the leads it sees and the share of samples with one, and the share of the
-// reefs it sees with a ground group by them. Then the minds (SeaLife.ts `minds`): per kind the share
+// reefs it sees with a ground group by them. Then the coast's views, which find what a mean hides
+// (the life heaped in places, a stretch of coast left bare): a far and a near view at each of the
+// coast's stations (COAST_SPACING apart, SeaLife.ts `coastStations`), looking out to sea; per view
+// and time of day the flow's schools each sees (the jellies by night alone), their emptiest tenth,
+// the share seeing two or more and the share seeing nothing at all, a lead's share, and the five
+// emptiest stations; each read against its standard (SPREAD_STANDARD), as are the ranges together
+// (RANGE_MOST, the jellies left out: they drift rather than keep a range) and each predator's prey
+// (PREY_LEAST). Then the minds (SeaLife.ts `minds`): per kind the share
 // of its groups' samples at each activity by night, twilight and day, and the commonest by ACT_HOURS
 // hours of the day; per predator its strikes and catches by period and a group's strikes a game hour
-// of each; per kind the longest a group went starving and, for a kind about by day, without rest.
-// Its numbers are read against the standards in docs/design/life-and-islanders.md; it fails only the
-// needs: a group of a kind that finds its food (a predator's hunger is its hunts' luck) starving
-// longer than STARVING_MOST seconds, or one about by day without rest longer than AWAKE_MOST.
+// of each; per kind the longest a group went starving while about (SeaMind.ts `Mind.starving`: the
+// time at rest not counted) and, for a kind that rests, without rest. Its numbers are read against
+// the standards in docs/design/life-and-islanders.md; it fails only the needs: a group of a kind that
+// finds its food (a predator's hunger is its hunts' luck) starving longer than STARVING_MOST seconds,
+// or one that rests going without rest longer than AWAKE_MOST.
 //
 // Each world (a size and a seed) is built whole in a worker thread as the page builds it
 // (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
@@ -153,7 +161,7 @@ if ( ! isMainThread ) {
 		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
 	} );
 	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
+	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches, coastStations } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
 	const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
 	const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
 	await server.close();
@@ -166,7 +174,7 @@ if ( ! isMainThread ) {
 		const census = seaLifeCensus( habitat );
 		const t2 = performance.now();
 		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
-		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, days, reefPatches } ) : null;
+		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, days, reefPatches, coastStations } ) : null;
 		parentPort.postMessage( { size, seed, census, motion, eco, build: t1 - t0, layout: t2 - t1 } );
 
 	} );
@@ -379,6 +387,14 @@ const VIEWS = [ { name: 'far', distance: 70 }, { name: 'near', distance: 35 } ],
 // centroid lies within REEF_FISH metres of it; a predator's range reaches PERCEIVE metres past the
 // water it swam
 const VIEW_DEPTH = - 1.5, REEF_FISH = 4, PERCEIVE = 10;
+// the coast's views stand COAST_SPACING metres apart along the shore; the flow's schools a view sees
+// are tallied up to SPREAD_HIST; the standards (docs/design/life-and-islanders.md, How many): a far
+// view never empty and SPREAD_TWO or more schools in 90 % of them, a near view empty in at most 20 %;
+// the jellies by their kind's name
+// every group's range together covers at most RANGE_MOST of the reef's water; each predator's range
+// comes within PERCEIVE of PREY_LEAST prey groups' or more
+const RANGE_MOST = 0.2, PREY_LEAST = 4;
+const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
 const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
 // the sun's elevation (degrees) under which the census counts the twilight
@@ -389,6 +405,37 @@ const ACT_HOURS = 2;
 // The views' cameras: each a position and its basis, as a point's test. A coast view's pivot is
 // the shore at its heading from the land's centre (at sea level), the camera inland of it looking
 // out to sea; the island view's is the land's centre (the game's orbit), at the play distance.
+// A camera of the game's view with its pivot at ( px, py, pz ), standing back from it along the level
+// direction ( bx, bz ) (unit), as a point's test.
+function viewCamera( distance, px, py, pz, bx, bz ) {
+
+	const t = Math.tan( VIEW_FOV / 2 * Math.PI / 180 ), s = Math.sin( VIEW_TILT );
+	const cx = px + distance * s * bx, cy = py + distance * Math.cos( VIEW_TILT ), cz = pz + distance * s * bz;
+	let fx = px - cx, fy = py - cy, fz = pz - cz;
+	const fl = Math.hypot( fx, fy, fz ); fx /= fl; fy /= fl; fz /= fl;
+	let rx = - fz, rz = fx; const rl = Math.hypot( rx, rz ); rx /= rl; rz /= rl;
+	const ux = - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+	return ( x, y, z ) => {
+
+		const dx = x - cx, dy = y - cy, dz = z - cz, d = dx * fx + dy * fy + dz * fz;
+		return d > 0 && Math.abs( dx * rx + dz * rz ) < d * t * VIEW_ASPECT && Math.abs( dx * ux + dy * uy + dz * uz ) < d * t;
+
+	};
+
+}
+
+// The coast's views: at each of the coast's stations (SeaLife.ts `coastStations`, COAST_SPACING
+// apart), a far and a near view with their pivot on the shore, the camera inland looking out along
+// the coast's normal.
+function coastCameras( H, coastStations ) {
+
+	return coastStations( H, COAST_SPACING ).map( ( st, k ) => ( {
+		station: k, angle: st.angle,
+		views: VIEWS.map( ( v ) => ( { view: v.name, sees: viewCamera( v.distance, st.x, 0, st.z, - st.nx, - st.nz ) } ) ),
+	} ) );
+
+}
+
 function viewCameras( H, pivotY ) {
 
 	const t = Math.tan( VIEW_FOV / 2 * Math.PI / 180 ), cams = [];
@@ -425,7 +472,7 @@ function viewCameras( H, pivotY ) {
 
 // A day of the sea's life on one habitat from FROM at hour 0, the day `day` scene seconds long: what
 // each view sees every ECO_SAMPLE seconds, by the time of day, and the water each group swam.
-function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reefPatches } ) {
+function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reefPatches, coastStations } ) {
 
 	const m = new Motion( H ), kinds = m.kindWaters(), patches = reefPatches( H );
 	const box = H.reefBox, x0 = box.x0 - ECO_MARGIN, z0 = box.z0 - ECO_MARGIN;
@@ -447,7 +494,7 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 		kinds.forEach( ( K, k ) => { if ( K.water && K.water( x, z ) ) water[ k ] += ECO_CELL * ECO_CELL; } );
 
 	}
-	const cams = viewCameras( H, pivotY ), reefs = patches.patches;
+	const cams = viewCameras( H, pivotY ), reefs = patches.patches, coast = coastCameras( H, coastStations ), spread = {};
 	const hourAt = ( t ) => 24 * ( t - FROM ) / day;
 	// by night (its share whole), in the twilight (the sun under TWILIGHT degrees) or by day
 	const period = ( e, n ) => n >= 1 ? 'night' : e < TWILIGHT ? 'twilight' : 'day';
@@ -523,6 +570,27 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 			if ( leadsIn > 0 ) s.withLead ++;
 
 		}
+		// the coast's views: per view and period, how many of the flow's schools each sees (the jellies
+		// counted by night alone: by day and in the twilight they hardly show), whether a lead passes
+		// and whether it sees nothing at all; per station too
+		for ( const st of coast ) for ( const cam of st.views ) {
+
+			const key = `${ cam.view } ${ p }`, s = spread[ key ] ??= { samples: 0, hist: new Array( SPREAD_HIST + 1 ).fill( 0 ), empty: 0, lead: 0, stations: [] };
+			const at = s.stations[ st.station ] ??= { angle: st.angle, samples: 0, flow: 0, empty: 0 };
+			let flowIn = 0, any = 0, lead = 0;
+			groups.forEach( ( g, k ) => {
+
+				if ( ! g.drawn || ! cam.sees( centres[ k ].x, VIEW_DEPTH, centres[ k ].z ) ) return;
+				any ++;
+				if ( g.layer === 'lead' ) lead = 1;
+				if ( g.layer === 'flow' && ( p === 'night' || g.name !== JELLIES ) ) flowIn ++;
+
+			} );
+			s.samples ++; s.hist[ Math.min( SPREAD_HIST, flowIn ) ] ++; s.lead += lead;
+			at.samples ++; at.flow += flowIn;
+			if ( ! any ) { s.empty ++; at.empty ++; }
+
+		}
 
 	}
 	// each group's range: the cells it swam; a predator's grown by PERCEIVE, and the prey groups
@@ -565,7 +633,7 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	// the seconds each period lasted
 	const periodSeconds = { day: 0, twilight: 0, night: 0 };
 	for ( let t = FROM; t < t1; t += 1 ) { const e = elevation( hourAt( t ) % 24 ); periodSeconds[ period( e, nightShare( e ) ) ] ++; }
-	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, seen };
+	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, seen, spread };
 
 }
 
@@ -577,14 +645,38 @@ function ecologyLines( r ) {
 	for ( const K of e.kinds ) {
 
 		const own = e.ranges.filter( ( g ) => g.name === K.name ), area = own.reduce( ( a, g ) => a + g.area, 0 );
-		total += area;
+		// (the jellies drift over the water rather than keep a range: not counted)
+		if ( K.name !== JELLIES ) total += area;
 		const members = own.reduce( ( a, g ) => a + g.members, 0 );
 		const per = K.water ? `${ ( own.length / K.water * 1000 ).toFixed( 2 ) } groups/1000 m² of its ${ ( K.water / 1000 ).toFixed( 1 ) }k m², ranges ${ ( area / K.water * 100 ).toFixed( 0 ) } % of it` : 'no water of its own';
 		out.push( `  ${ K.layer.padEnd( 6 ) } ${ K.name.padEnd( 16 ) } ${ String( own.length ).padStart( 3 ) } groups ${ String( members ).padStart( 5 ) } members; ${ per }; ranges ${ ( area / 1000 ).toFixed( 2 ) }k m²` );
 
 	}
-	out.push( `  every group's range together: ${ ( total / e.swimArea * 100 ).toFixed( 1 ) } % of the reef's water` );
-	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) out.push( `  ${ name }: prey groups within ${ PERCEIVE } m of each one's range: ${ e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey ).join( ', ' ) }` );
+	const rangeShare = total / e.swimArea;
+	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water; standard: at most ${ RANGE_MOST * 100 } % ${ rangeShare <= RANGE_MOST ? 'met' : 'NOT met' }` );
+	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
+
+		const prey = e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey );
+		out.push( `  ${ name }: prey groups within ${ PERCEIVE } m of each one's range: ${ prey.join( ', ' ) }; standard: ${ PREY_LEAST } or more each ${ prey.every( ( p ) => p >= PREY_LEAST ) ? 'met' : 'NOT met' }` );
+
+	}
+	// the coast's views: the flow's schools each sees (the mean; the emptiest tenth's: the value under
+	// which a tenth of the views lie), the share seeing SPREAD_TWO or more, nothing at all and a lead;
+	// the standards' verdicts; the emptiest stretches (stations by their heading about the centre)
+	out.push( `  the coast's views: ${ e.stations } stations ${ COAST_SPACING } m apart, a far and a near view at each; the flow's schools seen (the jellies by night alone)` );
+	for ( const [ key, s ] of Object.entries( e.spread ).sort() ) {
+
+		const mean = s.hist.reduce( ( a, c, k ) => a + c * k, 0 ) / s.samples;
+		let tenth = 0;
+		for ( let k = 0, below = 0; k <= SPREAD_HIST; k ++ ) { below += s.hist[ k ]; if ( below >= 0.1 * s.samples ) { tenth = k; break; } }
+		const two = s.hist.slice( SPREAD_TWO ).reduce( ( a, c ) => a + c, 0 ) / s.samples, empty = s.empty / s.samples;
+		const [ view, when ] = key.split( ' ' ), std = SPREAD_STANDARD[ view ];
+		const verdict = when === 'twilight' ? '' : view === 'far' ? `; standard: none empty ${ empty <= std.empty ? 'met' : 'NOT met' }, ${ std.two * 100 } % with ${ SPREAD_TWO }+ ${ two >= std.two ? 'met' : 'NOT met' }` : `; standard: at most ${ std.empty * 100 } % empty ${ empty <= std.empty ? 'met' : 'NOT met' }`;
+		const worst = s.stations.map( ( a, k ) => ( { k, ...a, mean: a.flow / a.samples } ) ).sort( ( a, b ) => a.mean - b.mean || b.empty - a.empty ).slice( 0, 5 );
+		out.push( `  coast ${ key.padEnd( 13 ) } flow ${ mean.toFixed( 1 ) } (emptiest tenth ${ tenth }), ${ SPREAD_TWO }+ ${ ( two * 100 ).toFixed( 0 ) } %, empty ${ ( empty * 100 ).toFixed( 1 ) } %, a lead ${ ( s.lead / s.samples * 100 ).toFixed( 0 ) } %${ verdict }` );
+		out.push( `    emptiest stations: ${ worst.map( ( w ) => `#${ w.k } (${ ( w.angle * 180 / Math.PI ).toFixed( 0 ) }°) flow ${ w.mean.toFixed( 1 ) }, empty ${ ( w.empty / w.samples * 100 ).toFixed( 0 ) } %` ).join( '; ' ) }` );
+
+	}
 	for ( const [ key, s ] of Object.entries( e.seen ).sort() ) out.push( `  view ${ key.padEnd( 13 ) } groups ${ ( s.groups / s.samples ).toFixed( 1 ) } (least ${ s.least }), of the flow ${ ( s.flow / s.samples ).toFixed( 1 ) } (least ${ s.flowLeast }), leads ${ ( s.leads / s.samples ).toFixed( 2 ) }, a lead in view ${ ( s.withLead / s.samples * 100 ).toFixed( 0 ) } %, reefs with fish ${ s.reefs ? ( s.fished / s.reefs * 100 ).toFixed( 0 ) : '-' } % (${ s.samples } samples)` );
 	// the activities: per kind and period, each activity's share of its groups' samples
 	const share = ( h ) => {
