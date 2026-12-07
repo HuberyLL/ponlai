@@ -16,6 +16,7 @@ import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 import { REEF_LIMIT } from '../world/Reef.ts';
 import { CLEAN_DEPTH } from '../world/Bathymetry.ts';
 import { BANK_LIP } from '../world/WorldShapes.ts';
+import { SHELF_CEILING } from '../world/Heights.ts';
 
 // The ground's look from the land to the sea floor, for the two materials that draw it.
 //
@@ -116,6 +117,9 @@ const SAND = {
 	ripple: 0.105, rippleFrom: [ 0.2, 0.45 ], rippleTone: 0.12, rippleRelief: 0.005,
 	// roughness: dry, under a draining film (from fresh to drained)
 	rough: { dry: 0.9, film: [ 0.16, 0.42 ] },
+	// the depth under the still level (m) over which the sand turns to the floor's, as the water's
+	// edge wanders about the still waterline (Water.ts BREAKING): above the cut to the floor's draw
+	waterline: 0.05,
 	// tidewater's sand (`beachSand`): the heights over which the sand is dry (m), its drifts' colours
 	// (sRGB: the lower beach's, the upper's and the warmer, coarser drifts'), the relief of the grain
 	// at the 1.9 m tile and at the 0.63 m tile (m), the share of the relief the water in the sand
@@ -124,6 +128,7 @@ const SAND = {
 	drift: { lower: [ 0.83, 0.75, 0.6 ], upper: [ 0.9, 0.84, 0.72 ], warm: [ 0.84, 0.72, 0.55 ] },
 	grainRelief: [ 0.004, 0.003 ], wetRelief: 0.6, trodden: 0.07,
 } as const;
+if ( SAND.waterline >= - SHELF_CEILING ) throw new Error( 'GroundLook: the beach sand must be the floor\'s above the cut to the floor\'s draw' );
 // (tidewater's sand dries from 0.8 to 3 m and its ripples start from 1.5 to 2.2 m, over a wide
 // beach; ours is narrow and low, most of its open sand under half a metre with the turf coming in
 // at the berm about a metre up, so both start low here, or the sand would show neither)
@@ -249,7 +254,10 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const film = swash.y.toVar();
 	const patches = smoothstep( 0.3, 0.7, mottle.add( fine.sub( 0.45 ).mul( 0.6 ) ).add( broad.sub( 0.5 ).mul( 0.4 ) ) );
 	const damp = smoothstep( SAND.damp[ 0 ], SAND.damp[ 1 ], h.add( mottle.sub( 0.5 ).mul( 0.5 ) ).add( fine.sub( 0.5 ).mul( 0.15 ) ) ).mul( mix( float( SAND.dampWeight[ 0 ] ), float( SAND.dampWeight[ 1 ] ), patches ) );
-	const wet = max( max( film, swash.z.mul( mix( float( 0.75 ), float( 1 ), patches ) ) ), damp ).toVar();
+	// (under the still level the sand is soaked through, as the swash leaves it when a trough bares it)
+	const soaked = smoothstep( 0.01, - 0.01, h );
+	film.assign( max( film, soaked ) );
+	const wet = max( max( max( film, swash.z.mul( mix( float( 0.75 ), float( 1 ), patches ) ) ), damp ), soaked ).toVar();
 	const albedo = wetAlbedo( dry, wet ).toVar();
 
 	// the swash marks at the reach of the last waves' uprushes
@@ -260,8 +268,9 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	albedo.assign( mix( albedo, vec3( F0.albedo ).mul( foamShade ), foam ) );
 
 	// under the water the sand as it is under water, the floor's: the wet darkening in air is the sea
-	// surface's there
-	const under = float( 1 ).sub( smoothstep( - 0.3, 0, h ) );
+	// surface's there (Water.ts WATER_BODY), from just under the still level, where the water's edge
+	// stays (Water.ts BREAKING), so it is the floor's sand on the cut to the floor's draw
+	const under = smoothstep( 0, - SAND.waterline, h );
 	albedo.assign( mix( albedo, floor, under ) );
 	const wetRough = mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet );
 	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( UNDER_ROUGH ), under );
