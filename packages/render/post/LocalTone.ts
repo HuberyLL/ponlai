@@ -105,7 +105,9 @@ const NONE = 1e-3;
  * golden hour's, the low sun's and the night's widths too (the hinge stays where it started): the
  * golden hour's knee is more than a stop wide, the low sun's at its bound, a sharp turn. The
  * night's `high` and `width` sit at their bounds: a knee two stops wide that presses the moonlit
- * highlights down. */
+ * highlights down. The high sun's `high` sets the dry white sand, about 3.3 stops over mid grey at
+ * noon: at - 0.3 it leaves the screen near 220 of 255, a warm cream under the foam, the clouds'
+ * tops and the glints, where - 0.192 left it near 230, a cold white. */
 export interface LocalToneKey { [ key: string ]: number; hinge: number; high: number; low: number; width: number }
 export const LOCAL_TONE: { keys: DayKeys<LocalToneKey> } = {
 	// the exposure's keys (look/ExposureLook.ts `keys`); tunable on debug pages
@@ -114,7 +116,7 @@ export const LOCAL_TONE: { keys: DayKeys<LocalToneKey> } = {
 		day: [
 			{ at: 3, name: 'golden', values: { hinge: 0, high: - 0.201, low: 0.183, width: 1.04 } },
 			{ at: 12, name: 'low', values: { hinge: 0, high: - 0.224, low: - 0.206, width: 0.05 } },
-			{ at: 40, name: 'high', values: { hinge: 0, high: - 0.192, low: - 0.0355, width: 0.5 } },
+			{ at: 40, name: 'high', values: { hinge: 0, high: - 0.3, low: - 0.0355, width: 0.5 } },
 		],
 		cloudy: { hinge: 0, high: - 0.23, low: 0.216, width: 0.5 },
 		night: { hinge: 0, high: - 0.6, low: 0.168, width: 2 },
