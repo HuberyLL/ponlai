@@ -15,7 +15,6 @@ import type { GroundTextures } from './GroundTextures.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 import { REEF_LIMIT } from '../world/Reef.ts';
 import { CLEAN_DEPTH } from '../world/Bathymetry.ts';
-import { MEADOW_COVER } from '../world/Seabed.ts';
 import { BANK_LIP } from '../world/WorldShapes.ts';
 
 // The ground's look from the land to the sea floor, for the two materials that draw it.
@@ -503,12 +502,6 @@ export function coastGround( { tex, shared, p, dpx, dpy, n0, footprint, swash: s
 // below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which
 // ran one way across the whole world, along the coast on one side of the island and across it on the
 // other, and showed as sparse grooves a metre apart in a low sun.
-// The sand under a full seagrass meadow: the shares of the key and of the sky's light that reach
-// it past the leaves. A meadow of tape seagrass carries some three square metres of leaf over each
-// of sand (life/FloorGeometry.ts ENHALUS: sixty shoots a square metre), and its leaves stand and
-// arch, so most of the sun's beam meets a leaf before the sand; the leaves themselves are drawn
-// (life/FloorLife.ts), and they cast no shadow of their own. The shares are ours.
-const MEADOW_SHADE = { key: 0.4, sky: 0.65 } as const;
 // the scale per metre of the noise the film of microalgae on the still sand lies in patches by
 // (FILM): the detail textures' low-frequency variation, a tile some 25 m
 const FILM_PATCH = 0.04;
@@ -526,8 +519,9 @@ export interface ReefMapNodes { node: THREE.TextureNode; xform: THREE.Node<'vec4
 export interface FloorInput { tex: GroundTextures; shore: FieldTexture; shoreXform: V4; reefMap?: ReefMapNodes; shared: Shared }
 
 /** The sea floor's ground at the fragment (its vertices' baked beds and ground, `seabedAlbedo`; the
- * ripples, RIPPLE): its albedo, normal, roughness, ambient occlusion, and the share of the key its
- * seagrass leaves (MEADOW_SHADE). Read in uniform control flow. */
+ * ripples, RIPPLE): its albedo, normal, roughness, ambient occlusion, and the share of the key that
+ * reaches it (1: the seagrass's shadow is the refracted sun's map's). Read in uniform control
+ * flow. */
 export function floorGround( { tex, shore, shoreXform, reefMap, shared }: FloorInput ): { albedo: V3; normal: V3; rough: F; ao: F; canopy: F } {
 
 	const p = positionWorld;
@@ -602,11 +596,10 @@ export function floorGround( { tex, shore, shoreXform, reefMap, shared }: FloorI
 	const nW = normalize( t.mul( dn.x ).add( n0.mul( dn.y ) ).add( b.mul( dn.z ) ) );
 
 	const detailAO = mix( float( 1 ), float( 0.85 ), coarse ).mul( mix( float( 0.8 ), float( 1 ), H.b ) );
-	// The sand under a seagrass meadow lies in its leaves' shade (MEADOW_SHADE): the cover the
-	// floor's life lays its clumps out by (the bed's cover, less the reefs' grazing halo).
-	const meadow = smoothstep( MEADOW_COVER[ 0 ], MEADOW_COVER[ 1 ], bed.x.mul( reef.y.oneMinus() ) );
-	// Baked solid contacts and the coarse ground's can overlap: retain the stronger estimate.
-	const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO ).mul( mix( float( 1 ), float( MEADOW_SHADE.sky ), meadow ) );
-	return { albedo, normal: nW, rough: float( UNDER_ROUGH ), ao, canopy: mix( float( 1 ), float( MEADOW_SHADE.key ), meadow ) };
+	// Baked solid contacts and the coarse ground's can overlap: retain the stronger estimate. (The
+	// sand under a seagrass meadow lies in its leaves' own shadow: they cast into the refracted sun's
+	// map, life/FloorLife.ts `casts`.)
+	const ao = min( attribute<'float'>( 'ao', 'float' ), detailAO );
+	return { albedo, normal: nW, rough: float( UNDER_ROUGH ), ao, canopy: float( 1 ) };
 
 }

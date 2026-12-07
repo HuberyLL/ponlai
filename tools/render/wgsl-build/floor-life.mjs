@@ -5,9 +5,9 @@
 // Stand-ins: as the terrain entry's (a small ambient lattice and the environment's harmonics over
 // an empty sky, wave maps of three cascades for the caustics, one directional light and no
 // environment); the waves attached over the island's spectrum with 1x1 fields, shelter and the
-// sea's detail (the swell's share at the bed reads them); the swell's uniforms at rest and one
-// instance of zeros. The counts are each material's own plus the volume's, not the page's shadow
-// maps, environment or ground bounce.
+// sea's detail (the water's motion under the waves reads them); the clock's uniforms at rest and
+// one instance of zeros. The counts are each material's own plus the volume's, not the page's
+// shadow maps, environment or ground bounce.
 
 import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';
@@ -52,10 +52,7 @@ export default async function ( { renderer } ) {
 	};
 	const fft = new OceanFFT( renderer, { windSpeed: 5, windDirection: 0, distantSwell: ISLAND_LOOK.sea.swell } );
 	waveMaps.attachWaves( { fft, shared, shore: field( 'shore-distance' ).value, seabedHeight: field( 'seabed-height' ).value, shoreWaves: { shelter: field( 'shelter' ) }, detail: new SeaDetail( shared, ISLAND_LOOK.sea.detail ) } );
-	const swell = {
-		wave: uniform( new THREE.Vector3( 1, 0, 1 ) ), amplitude: uniform( 0 ),
-		time: uniform( 0 ), previousTime: uniform( 0 ), pixelAngle: uniform( 0.001 ),
-	};
+	const swell = { time: uniform( 0 ), previousTime: uniform( 0 ), pixelAngle: uniform( 0.001 ) };
 
 	const scene = new THREE.Scene();
 	const light = new THREE.DirectionalLight( 0xffffff, 1 );

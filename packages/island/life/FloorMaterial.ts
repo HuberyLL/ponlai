@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, attribute, float, vec2, vec3, color, sin, cos, mix, smoothstep, floor, fract, abs, select, dot, max, min,
-	cross, fwidth, positionGeometry, normalGeometry, normalLocal, positionPrevious, cameraPosition, distance, exp, step, length, pow,
+	cross, fwidth, positionGeometry, normalGeometry, normalLocal, positionPrevious, cameraPosition, distance, step, length,
 	normalize, sign, dFdx, dFdy, positionView, normalView, positionWorld, varying,
 } from 'three/tsl';
 import { type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
@@ -20,7 +20,7 @@ type V4 = THREE.Node<'vec4'>;
 //
 // The instances carry iPlace ( x, y, z, scale ), iTurn (a unit quaternion: the model's up onto the
 // surface it grows on, and its own heading) and iVary ( a random number, the morph, the plate's
-// tier, the kind's stiffness length in metres ). The vertex stage:
+// tier, unused ). The vertex stage:
 //   - gives a colony its own outline (`warp`, a share): the model is stretched round its axis by
 //     1 + warp ( 0.6 sin( 2 a + phi1 ) + 0.4 sin( 3 a + phi2 ) ) at the angle a of a point round
 //     it, the phases from the colony's random number (FloorLife.ts `tiers` reads the same outline)
@@ -36,19 +36,30 @@ type V4 = THREE.Node<'vec4'>;
 //     coverage as it recedes instead of breaking into flickering sub-pixel blades (the meadow's
 //     grass does the same: world/Grass.ts). The footprint is `pixelAngle` (the view's angle per
 //     pixel) times the distance. A dropped shoot collapses to a point before the swell's work.
-//   - moves the free parts with the water: under a swell the water near the bed moves back and forth
-//     along the swell's heading, its excursion that of linear wave theory, a / sinh( k h ) for a
-//     surface amplitude a, wavenumber k at the depth h and the swell's peak frequency (the orbit
-//     flattens to a line at the bed; a long swell reaches the bed of the shelf almost whole). The
-//     amplitude is the open sea's times the share the surface keeps there (WaveMaps.swellShare:
-//     the shallows and the island's lee), so the bed moves with the sea seen over it. A
-//     flexible blade goes with the water, its base held: the displacement at an arc length s from the
-//     holdfast is the excursion times s^2 / ( s^2 + l^2 ), l the kind's stiffness length (iVary.w),
-//     at most 0.7 s, and the point sinks by the displacement's square over twice s, so the blade
-//     keeps about its length. The phase runs with the wave, omega t - k x, so the meadow sways in
-//     travelling bands; a smaller beat across it is the turbulence of the flow round the plants.
-//     FloorLife.ts sets the swell's terms from the sea's spectrum each frame.
-// Under the temporal modes the previous position is the same at the previous scene time.
+//   - moves the free parts of a kind that sways (`sway`: the seagrass, the Sargassum) with the
+//     water. The water moves back and forth under the waves seen over it, the more the nearer the
+//     surface: each cascade's excursion and velocity at the point's own height (WaveMaps.ts
+//     `flowAt`, read at the colony's xz, so in step with the waves over it), a cycle in one to
+//     five seconds, growing with the weather's wind. A tip near the surface follows the waves
+//     passing over it; a base on a deep bed hardly moves. A kind may keep a least share of the
+//     surface's motion however deep it grows (`least`): a meadow a few metres down, where the
+//     water hardly moves, still sways in step with the waves over it. The coast's slow swell is left out: the
+//     eye follows the short waves on the water, and a plant swaying with the swell reads out of step
+//     with them. A flexible blade goes with the water, its base held: the displacement at an arc
+//     length s from the holdfast is the excursion times s^2 / ( s^2 + l^2 ), l the kind's
+//     stiffness length, at most its `lean` times s, and the point sinks by the displacement's
+//     square over twice s, so the blade keeps about its length. A blade's motion falls behind the water's
+//     the further it is from its holdfast (`lag` seconds a metre: the water's drag takes time to
+//     turn the blade's inertia and the water it carries), so it curls through each wave instead of
+//     tilting as a rod; each system's excursion a time tau back is its excursion and velocity
+//     turned back by omega tau, as for one harmonic wave. Over all of it lies the kind's own
+//     flutter (FloorFlutter): the vortices the flow sheds off a blade flap it across its face in a
+//     wave running up it, about once a second, more the faster the water runs past; a Sargassum's
+//     crown, held up by its bladders, quivers as one. The flutter fades out where it is under half
+//     a pixel on the screen, where it would only shimmer.
+// Every term is a function of the scene clock. Under the temporal modes the previous position is the
+// bend at the lagged excursion a step of the clock back along its rate, and the flutter at the
+// previous scene time.
 //
 // It is lit as everything under the water is (Underwater.ts), its specular at living tissue's share
 // under the water (TISSUE_UNDER_WATER), and receives the refracted sun's shadow
@@ -76,18 +87,24 @@ type V4 = THREE.Node<'vec4'>;
 // a colony: its neighbours in a stand and the floor's relief, which the bake of a lone colony does
 // not hold.
 
-/** What the swell does at the bed, set each frame (FloorLife.ts). */
+/** The clock and the view the sway reads, set each frame (FloorLife.ts). */
 export interface FloorSwell {
-	// the travel direction ( x, z ) and the peak angular frequency (rad/s)
-	wave: THREE.UniformNode<'vec3', THREE.Vector3>;
-	// the surface amplitude (m): a regular wave's of the same energy, the significant height over
-	// twice the square root of two
-	amplitude: THREE.UniformNode<'float', number>;
 	time: THREE.UniformNode<'float', number>;
 	previousTime: THREE.UniformNode<'float', number>;
 	// the view's angle per pixel (rad)
 	pixelAngle: THREE.UniformNode<'float', number>;
 }
+
+/** A kind's own flutter (see the header): `amplitude` (m) plus `gain` (s) times the water's speed
+ * past it, at `rate` (Hz, a range the leaves or the colonies take their own from), in a wave
+ * `wave` metres long; a 'blade' flaps across its face, a 'crown' moves as one. */
+export interface FloorFlutter { mode: 'blade' | 'crown'; amplitude: number; gain: number; rate: readonly [ number, number ]; wave: number }
+
+/** How a kind that moves with the water sways (see the header): the length (m) over which a part
+ * bends with the water, the most it leans (its reach over its arc length), the least share of the
+ * surface's motion it keeps however deep it grows (WaveMaps.ts `flowAt`), how far (s) its motion
+ * falls behind the water's for each metre of it, and its own flutter. */
+export interface FloorSway { stiffness: number; lean: number; least: number; lag: number; flutter: FloorFlutter }
 
 /** What a painter returns: the albedo (linear) and the roughness; and a relief finer than the
  * model's triangles, its height over the surface along the normal (m; the material lights its
@@ -233,7 +250,7 @@ function restShape( p: V3, o: FloorShape ): F | null {
 }
 
 /** Where a colony's vertex lies at rest (world): shaped and placed as the material does, without the
- * swell's sway or the levels' switch. The refracted sun's map draws the tables with it
+ * water's sway or the levels' switch. The refracted sun's map draws the tables with it
  * (render/lighting/RefractedSun.ts `addPlaced`): it is drawn only when the sun turns, and a
  * plate's sway of a few centimetres is lost in its shadow's penumbra. */
 export function floorCasterPosition( o: FloorShape ): V3 {
@@ -250,7 +267,7 @@ export function floorCasterPosition( o: FloorShape ): V3 {
 }
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -260,32 +277,38 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	const part = floor( aData.y.add( 0.01 ) );
 	const S = o.swell;
 
-	// the swell's terms at this vertex that do not change with the time: the wavenumber and the
-	// reach of the water's excursion at the point's arc length
-	const reachOf = ( share: F ) => {
+	// A point swayed by the water (`sway`), at its arc length `s` (m) from the holdfast, placed at
+	// rest at `at`: bent by the water's excursion `e` (m, xz) and fluttered by `flutter` (m, world).
+	const bent = ( at: V3, e: V2, s: F, W: FloorSway, flutter: V3 ): V3 => {
 
-		const omega = S.wave.z;
-		const h = max( o.shared.waterLevel.sub( place.y ), 0.3 );
-		// the wavenumber at this depth: Guo's explicit form of omega^2 = g k tanh( k h ) (2002, within
-		// 0.75 per cent)
-		const x = omega.mul( h.div( 9.81 ).sqrt() );
-		const kh = x.mul( x ).mul( pow( float( 1 ).sub( exp( pow( x, 2.5 ).negate() ) ), - 0.4 ) ).toVar();
-		const excursion = min( S.amplitude.mul( share ).mul( 2 ).div( exp( kh ).sub( exp( kh.negate() ) ) ), MAX_EXCURSION );
-		const s = aData.x.mul( place.w );
-		const l = vary.w;
-		const reach = min( excursion.mul( s.mul( s ) ).div( s.mul( s ).add( l.mul( l ) ) ), s.mul( 0.7 ) );
-		return { k: kh.div( h ).toVar(), reach: reach.toVar(), s: max( s, 0.05 ).toVar() };
+		const s2 = s.mul( s );
+		const reach = e.mul( s2.div( s2.add( W.stiffness ** 2 ) ) ).toVar();
+		const r = length( reach );
+		const capped = reach.mul( min( float( 1 ), s.mul( W.lean ).div( max( r, 1e-6 ) ) ) ).toVar();
+		const sink = dot( capped, capped ).div( max( s, 0.05 ).mul( 2 ) );
+		return at.add( vec3( capped.x, sink.negate(), capped.y ) ).add( flutter );
 
 	};
-	// placed in the world at scene time t, swayed by the swell
-	const placed = ( at: V3, t: F, w: { k: F; reach: F; s: F } ): V3 => {
+	// The point's own flutter at scene time t (m, world), of `size` metres (FloorFlutter): a 'blade'
+	// flaps across its face (the world normal `face`) in a wave running up it, at its leaf's own rate
+	// and phase (aData.z); a 'crown' moves on two horizontal ways of its colony in waves through the
+	// model's rest position `p`, so the parts that meet move together.
+	const flutterAt = ( own: FloorFlutter, t: F, s: F, p: V3, face: V3, size: F ): V3 => {
 
-		const dir = S.wave.xy, omega = S.wave.z;
-		const phase = omega.mul( t ).sub( w.k.mul( dot( place.xz, dir ) ) ).add( vary.x.mul( 0.8 ) );
-		const along = w.reach.mul( sin( phase ) );
-		const across = w.reach.mul( 0.18 ).mul( sin( omega.mul( t ).mul( 1.73 ).add( vary.x.mul( 13 ) ).add( w.s.mul( 4 ) ) ) );
-		const shift = vec3( dir.x.mul( along ).sub( dir.y.mul( across ) ), along.mul( along ).add( across.mul( across ) ).div( w.s.mul( 2 ) ).negate(), dir.y.mul( along ).add( dir.x.mul( across ) ) );
-		return at.add( shift );
+		const TAU = 2 * Math.PI;
+		if ( own.mode === 'blade' ) {
+
+			const seed = fract( aData.z.mul( 7.13 ).add( vary.x.mul( 13.7 ) ) );
+			const rate = mix( float( own.rate[ 0 ] ), float( own.rate[ 1 ] ), seed );
+			return face.mul( size.mul( sin( t.mul( rate ).sub( s.div( own.wave ) ).add( seed.mul( 7.31 ) ).mul( TAU ) ) ) );
+
+		}
+		const a = vary.x.mul( TAU * 3 ), one = vec3( cos( a ), 0, sin( a ) ), two = vec3( sin( a ).negate(), 0, cos( a ) );
+		const rate = mix( float( own.rate[ 0 ] ), float( own.rate[ 1 ] ), fract( vary.x.mul( 5.3 ) ) );
+		const k = 1 / own.wave;
+		const first = sin( t.mul( rate ).add( dot( p, vec3( 0.71 * k, 0.45 * k, 0.54 * k ) ) ).mul( TAU ) );
+		const second = sin( t.mul( rate.mul( 1.37 ) ).add( dot( p, vec3( - 0.48 * k, 0.62 * k, 0.62 * k ) ) ).add( vary.x.mul( 3.1 ) ).mul( TAU ) );
+		return one.mul( first ).add( two.mul( second ).mul( 0.6 ) ).mul( size );
 
 	};
 
@@ -320,11 +343,41 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		const now = vec3( 0 ).toVar(), before = vec3( 0 ).toVar();
 		If( keep.greaterThan( 0.5 ), () => {
 
-			// built here, with the shader: the sea's waves are attached after the world is made
-			const w = reachOf( o.waveMaps.swellShare( place.xz ) );
 			const at = rotateQ( turn, p.mul( place.w ) ).add( place.xyz ).toVar();
-			now.assign( placed( at, S.time, w ) );
-			if ( TEMPORAL ) before.assign( placed( at, S.previousTime, w ) );
+			const W = o.sway;
+			if ( ! W ) {
+
+				now.assign( at );
+				if ( TEMPORAL ) before.assign( at );
+				return;
+
+			}
+			// the water at the point's height over the colony (built here, with the shader: the sea's
+			// waves are attached after the world is made), as the point at the arc length s follows it,
+			// `lag` seconds a metre late: each cascade's excursion and its rate a phase omega tau back
+			const flow = o.waveMaps.flowAt( place.xz, at.y, W.least );
+			const s = aData.x.mul( place.w ).toVar();
+			const tau = s.mul( W.lag ).toVar();
+			let e: V2 = vec2( 0 ), rate: V2 = vec2( 0 ), speed: V2 = vec2( 0 );
+			for ( const f of flow ) {
+
+				const back = f.omega.mul( tau ), cb = cos( back ), sb = sin( back );
+				e = e.add( f.excursion.mul( cb ).sub( f.velocity.div( f.omega ).mul( sb ) ) );
+				rate = rate.add( f.velocity.mul( cb ).add( f.excursion.mul( f.omega ).mul( sb ) ) );
+				speed = speed.add( f.velocity );
+
+			}
+			const cap = min( float( 1 ), float( MAX_EXCURSION ).div( max( length( e ), 1e-6 ) ) ).toVar();
+			const lagged = e.mul( cap ).toVar(), moving = rate.mul( cap ).toVar();
+			// the flutter: its size (m), grown from the holdfast as the bend is and faded out where it
+			// is under half a pixel (a far meadow's leaves are under one)
+			const own = W.flutter, s2 = s.mul( s );
+			const footprint = distance( cameraPosition, place.xyz ).mul( S.pixelAngle );
+			const size = length( speed ).mul( own.gain ).add( own.amplitude ).mul( s2.div( s2.add( W.stiffness ** 2 ) ) )
+				.mul( smoothstep( 0.5, 2, float( own.amplitude ).div( footprint ) ) ).toVar();
+			const face = rotateQ( turn, normalGeometry ).toVar();
+			now.assign( bent( at, lagged, s, W, flutterAt( own, S.time, s, p, face, size ) ) );
+			if ( TEMPORAL ) before.assign( bent( at, lagged.sub( moving.mul( S.time.sub( S.previousTime ) ) ), s, W, flutterAt( own, S.previousTime, s, p, face, size ) ) );
 
 		} );
 		if ( TEMPORAL ) positionPrevious.assign( before );

@@ -24,8 +24,7 @@ const HARD = [ - 0.3, 0.05 ] as const, FOOT = [ 3, 8 ] as const;
 // lower.
 const UPPER = [ 3, 5 ] as const;
 /** The seagrass's cover (`meadow`) from which shoots grow, and from which the meadow is full: the
- * floor's life lays its clumps out by it (life/FloorLife.ts) and the floor's material shades the
- * sand under them by it (materials/TerrainMaterial.ts). */
+ * floor's life lays its clumps out by it (life/FloorLife.ts). */
 export const MEADOW_COVER = [ 0.2, 0.4 ] as const;
 // How far outside a reef body's outline (m) a meadow ends and from where it is whole.
 const OFF_REEF = [ 1, 2.5 ] as const;

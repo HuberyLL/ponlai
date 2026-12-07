@@ -171,7 +171,7 @@ size always make the same world. The checks' values: `packages/island/world/Play
     metres, the stones and the reef's rock, more of it in the lee: meadows with bare gaps in them,
     smaller patches round them and lone tufts farther out
     (`docs/design/life-and-islanders.md`). Its blades alone draw a meadow: the sand under them is
-    the bed's, in their shade.
+    the bed's, in the shadow the blades cast, which ends where they do.
 - Nothing on the floor runs one way across the whole sea.
 - The deep sea is deep enough that the floor's light fades out before the far floor's edge, so no
   edge shows across the sea.

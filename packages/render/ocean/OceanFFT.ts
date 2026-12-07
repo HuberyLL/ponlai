@@ -99,6 +99,10 @@ const G = 9.81;
 
 // tile sizes (m): tidewater's, in non-integer ratios so that the cascades never line up
 export const CASCADE_SIZES = [ 733, 157, 33.3, 7.1 ];
+/** Each cascade's waves as one frequency: the angular frequency (rad/s) of the waves that carry
+ * most of a cascade's energy near the island (deep water, omega^2 = g k), about 36, 15, 4 and
+ * 1.5 m long. */
+export const CASCADE_OMEGA = [ 1.3, 2, 4, 6.4 ] as const;
 // a cascade's band starts this many fundamentals of its own tile above the next larger one's
 const BAND_FUNDAMENTALS = 6;
 

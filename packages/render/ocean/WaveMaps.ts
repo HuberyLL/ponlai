@@ -7,10 +7,10 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, attribute, texture, uniform, varying, vec2, vec3, vec4, float, int, normalize, refract, max, min, abs,
-	clamp, mix, smoothstep, exp, length, screenCoordinate, cameraPosition, cameraProjectionMatrix,
+	clamp, mix, smoothstep, exp, pow, length, screenCoordinate, cameraPosition, cameraProjectionMatrix,
 	screenSize,
 } from 'three/tsl';
-import { FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
+import { CASCADE_OMEGA, FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
 import { waveDamping, type WaveDampingInputs } from './WaveDamping.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { SCATTERING } from './SeaOptics.ts';
@@ -324,14 +324,56 @@ export class WaveMaps {
 
 	}
 
-	/** The share of the longest cascade's height (the swell's, whose waves are all longer than the
-	 * next cascade's band) that the sea's surface keeps at a world xz: its floor's depth and the
-	 * island's lee (WaveDamping.ts). For what the swell moves under the surface; the node is built
-	 * from the waves the bake reads, so call it while a shader builds, after `attachWaves`. */
-	swellShare( xz: THREE.Node<'vec2'> ): THREE.Node<'float'> {
+	/** What the waves seen on the sea do to the water under them, for what they move there (the sea
+	 * floor's plants): at a world xz and a height y under the surface, one entry per cascade, the
+	 * water's horizontal excursion from its rest (m), its velocity (m/s) and the cascade's angular
+	 * frequency (rad/s), with the weights the surface keeps there (WaveDamping.ts: the floor's depth,
+	 * the lee). A cascade's horizontal displacement over its choppiness is the deep-water excursion
+	 * at the surface, and its velocity that excursion's rate; linear wave theory takes both to a
+	 * height a over the bed in water h deep by cosh( k a ) / sinh( k h ), k the wavenumber of the
+	 * cascade's frequency (OceanFFT.ts CASCADE_OMEGA) at that depth: a short wave moves the water
+	 * near the surface and is gone a few metres down, so a plant's tip, near the surface, follows the
+	 * waves passing over it while its base hardly moves. Each is read at the same xz as the surface
+	 * over it, so the water moves in step with the waves seen there. The coast's swell (ShoreWaves.ts)
+	 * is left out: its slow heave is not what the eye follows on the water, and a plant swaying with
+	 * it reads out of step with the waves over it. `least` is the least share of each cascade's
+	 * surface motion a point keeps however deep it lies (0 for the water's own; a deep meadow's
+	 * plants take more, so they still sway in step with the waves over them where the water down
+	 * there hardly moves). The node is built from the waves the bake reads, so call it while a
+	 * shader builds, after `attachWaves`. */
+	flowAt( xz: V2, y: F, least = 0 ): { excursion: V2; velocity: V2; omega: F }[] {
 
-		if ( ! this.damping ) throw new Error( 'WaveMaps.swellShare: the waves are not attached yet.' );
-		return waveDamping( this.damping, xz ).weights.x;
+		if ( ! this.damping ) throw new Error( 'WaveMaps.flowAt: the waves are not attached yet.' );
+		const { fft, shared } = this.damping;
+		const { weights, seaDepth } = waveDamping( this.damping, xz );
+		const h = max( seaDepth, 0.3 ).toVar();
+		// the height over the bed, from the depth under the still surface
+		const a = h.sub( shared.waterLevel.sub( y ) ).clamp( 0, h ).toVar();
+		const w = [ weights.x, weights.y, weights.z, weights.w ];
+		const flow: { excursion: V2; velocity: V2; omega: F }[] = [];
+		for ( let c = 0; c < Math.min( 4, fft.cascades ); c ++ ) {
+
+			const omega = CASCADE_OMEGA[ c ];
+			// the wavenumber at this depth: Guo's explicit form of omega^2 = g k tanh( k h ) (2002,
+			// within 0.75 per cent)
+			const x = h.div( 9.81 ).sqrt().mul( omega );
+			const kh = x.mul( x ).mul( pow( float( 1 ).sub( exp( pow( x, 2.5 ).negate() ) ), - 0.4 ) ).toVar();
+			const k = kh.div( h );
+			// cosh( k a ) / sinh( k h ), written in exponentials of zero or less (deep water's k h
+			// overflows a float's exp)
+			const profile = exp( k.mul( a.sub( h ) ) ).add( exp( k.mul( a.add( h ) ).negate() ) ).div( float( 1 ).sub( exp( kh.mul( - 2 ) ) ) );
+			const share = w[ c ].mul( least > 0 ? max( profile, least ) : profile ).toVar();
+			const at = xz.div( fft.sizes[ c ] );
+			const displacement = texture( fft.displacement, at ).depth( int( c ) ).level( float( 0 ) );
+			const velocity = texture( fft.velocity, at ).depth( int( c ) ).level( float( 0 ) );
+			flow.push( {
+				excursion: displacement.xz.div( max( fft.chop, 1e-3 ) ).mul( share ),
+				velocity: velocity.xy.mul( share ),
+				omega: float( omega ),
+			} );
+
+		}
+		return flow;
 
 	}
 

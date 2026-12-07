@@ -47,7 +47,6 @@ export { bakeProceduralTextures } from './materials/ProceduralTextures.ts';
 export type { DetailTextures } from './materials/ProceduralTextures.ts';
 export { selectVec3 } from './materials/Select.ts';
 export { DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness } from './materials/Wetness.ts';
-export type { OceanFFT } from './ocean/OceanFFT.ts';
 export type { SurfCoast } from './ocean/ShoreWaveField.ts';
 export { OPEN_DRIFT } from './ocean/SeaDetail.ts';
 export type { SeaDetail } from './ocean/SeaDetail.ts';
