@@ -20,7 +20,10 @@ type M4 = THREE.Node<'mat4'>;
 // the key light has turned by its angle gate (0.03 degrees on high; the quality tier sets it), and
 // exactly whenever the light is at rest (the same direction on two consecutive updates), so a
 // paused frame is the same however it was reached: after a paused seek it redraws on the second
-// update. The map grows from its constructed size as a light's fit needs it (up to 4096); a scene
+// update. The map's grid lies level at the water's surface, its projection slanted along the ray
+// (`floorMatrix`), so a redraw as the light turns moves no texel against the shallows' casters by
+// more than about a millimetre and casters thinner than a texel keep their shadows from one redraw
+// to the next (see `update`). The map grows from its constructed size as a light's fit needs it (up to 4096); a scene
 // jump (`reset`, then `update` at once) returns it to the constructed size and draws it, as a new
 // page fits and draws that light before its first frame. Its proxies draw only the casters'
 // triangles that reach below the water: cut here from the vertices, or for the chunks' meshes in
@@ -41,7 +44,7 @@ const ANGLE_GATE = THREE.MathUtils.degToRad( 0.03 );
 // under a blocker, 2 forwardAngle times the gap over two (SolarShadow `soft`). The penumbra stops
 // widening there, where the search would stop finding its blockers.
 const SOFT_SEARCH = 0.42;
-// The map's largest texel (m), kept by growing the map in steps of GROWTH_STEP texels up to
+// The map's largest texel (m, level, as its grid lies), kept by growing the map in steps of GROWTH_STEP texels up to
 // MOST_SIZE: the sea floor's tables spread past the other casters, up to about 250 m across on the
 // largest islands, which needs about 3200 texels (see RefractedSun.update).
 const MOST_TEXEL = 0.08;
@@ -156,6 +159,51 @@ function fitCamera( camera: THREE.OrthographicCamera, bounds: THREE.Box3, direct
 	camera.near = Math.max( 0.1, - lightBounds.max.z - padding );
 	camera.far = Math.max( camera.near + 1, - lightBounds.min.z + padding );
 	camera.updateProjectionMatrix();
+
+}
+
+/** The submerged map's fit before its grid is placed: the casters' and their rays' extent along
+ * x and z once slid along the refracted ray to the plane `y0` (`u`, `v`), and along the ray (`w`,
+ * toward the light), the rays reaching down to `receiverFloor`. */
+interface FloorFit { y0: number; u: [ number, number ]; v: [ number, number ]; w: [ number, number ] }
+
+function fitFloor( bounds: THREE.Box3, direction: THREE.Vector3, y0: number, receiverFloor: number ): FloorFit {
+
+	const a = direction.x / direction.y, c = direction.z / direction.y;
+	const fit: FloorFit = { y0, u: [ Infinity, - Infinity ], v: [ Infinity, - Infinity ], w: [ Infinity, - Infinity ] };
+	const grow = ( range: [ number, number ], value: number ) => { range[ 0 ] = Math.min( range[ 0 ], value ); range[ 1 ] = Math.max( range[ 1 ], value ); };
+	for ( const x of [ bounds.min.x, bounds.max.x ] ) for ( const y of [ bounds.min.y, bounds.max.y ] ) for ( const z of [ bounds.min.z, bounds.max.z ] ) {
+
+		// a ray keeps its ( u, v ) down to the floor: its end there widens only `w`
+		const rise = y - receiverFloor;
+		grow( fit.u, x - a * ( y - y0 ) );
+		grow( fit.v, - ( z - c * ( y - y0 ) ) );
+		grow( fit.w, x * direction.x + y * direction.y + z * direction.z );
+		grow( fit.w, x * direction.x + y * direction.y + z * direction.z - Math.max( rise, 0 ) / direction.y );
+
+	}
+	return fit;
+
+}
+
+/** A span (m) rounded up to the next of SPAN_STEPS steps an octave, so the map's texel keeps its size
+ * while the light turns and changes only where the span crosses a step. */
+const SPAN_STEPS = 16;
+const stepSpan = ( span: number ) => 2 ** ( Math.ceil( Math.log2( span ) * SPAN_STEPS ) / SPAN_STEPS );
+
+/** The world-to-clip matrix of a map laid on the floor: clip x along world x and y along -z (so
+ * the triangles keep the winding a camera looking down the ray gives them), each point slid down
+ * the ray `direction` to the height `y0` first, so every point of a ray lands on one texel; depth
+ * runs along the ray from `near` (the largest distance toward the light) over `range`. */
+function floorMatrix( target: THREE.Matrix4, direction: THREE.Vector3, y0: number, u0: number, v0: number, spanU: number, spanV: number, near: number, range: number ): THREE.Matrix4 {
+
+	const a = direction.x / direction.y, c = direction.z / direction.y;
+	return target.set(
+		2 / spanU, - 2 * a / spanU, 0, 2 * ( a * y0 - u0 ) / spanU - 1,
+		0, 2 * c / spanV, - 2 / spanV, 2 * ( - c * y0 - v0 ) / spanV - 1,
+		- direction.x / range, - direction.y / range, - direction.z / range, near / range,
+		0, 0, 0, 1,
+	);
 
 }
 
@@ -588,14 +636,21 @@ export class RefractedSun {
 		// Above-water geometry is clipped out of this map and must not broaden its fit.
 		localBounds.max.y = Math.max( localBounds.min.y, Math.min( localBounds.max.y, level ) );
 		if ( ! Number.isFinite( floorY ) ) floorY = localBounds.min.y;
-		fitCamera( this.camera, localBounds, refractedSunDirection( sun ), floorY );
-		this.matrix.value.multiplyMatrices( this.camera.projectionMatrix, this.camera.matrixWorldInverse );
-		this.worldSpan.value.set( this.camera.right - this.camera.left, this.camera.top - this.camera.bottom );
-		this.depthRange.value = this.camera.far - this.camera.near;
+		// The map's grid lies level at the water's surface (`floorMatrix`), its spans in steps
+		// (`stepSpan`) and its origin on whole texels of the world's: a point at a depth d falls on
+		// the same texel whichever way the light comes but for d times the ray's turn, about a
+		// millimetre a redraw for the shallows' casters. A grid facing the light (or level at the
+		// deepest floor) slid by centimetres against the shallows at every redraw, and the casters
+		// thinner than a texel (leaves a centimetre wide) fell on other texels each time, so their
+		// shadows jumped with every redraw while the sun moved.
+		const direction = refractedSunDirection( sun );
+		const fit = fitFloor( localBounds, direction, level, floorY );
+		const padding = 2;
+		const spanU = stepSpan( fit.u[ 1 ] - fit.u[ 0 ] + 2 * padding ), spanV = stepSpan( fit.v[ 1 ] - fit.v[ 0 ] + 2 * padding );
 		// Keep local contact detail without unbounded GPU allocations: the map grows to the size whose
 		// texel is MOST_TEXEL, in steps of GROWTH_STEP up to MOST_SIZE; it never shrinks while the light
 		// moves (a scene jump does: reset).
-		const needed = Math.ceil( Math.max( this.worldSpan.value.x, this.worldSpan.value.y ) / MOST_TEXEL / GROWTH_STEP ) * GROWTH_STEP;
+		const needed = Math.ceil( Math.max( spanU, spanV ) / MOST_TEXEL / GROWTH_STEP ) * GROWTH_STEP;
 		const size = Math.min( needed, MOST_SIZE );
 		if ( size > this.target.width ) {
 
@@ -603,6 +658,14 @@ export class RefractedSun {
 			this.mapResolution.value.set( size, size );
 
 		}
+		const texelU = spanU / this.target.width, texelV = spanV / this.target.height;
+		const u0 = Math.floor( ( fit.u[ 0 ] - padding ) / texelU ) * texelU, v0 = Math.floor( ( fit.v[ 0 ] - padding ) / texelV ) * texelV;
+		const near = fit.w[ 1 ] + padding, range = fit.w[ 1 ] - fit.w[ 0 ] + 2 * padding;
+		floorMatrix( this.camera.projectionMatrix, direction, fit.y0, u0, v0, spanU, spanV, near, range );
+		this.camera.projectionMatrixInverse.copy( this.camera.projectionMatrix ).invert();
+		this.matrix.value.copy( this.camera.projectionMatrix );
+		this.worldSpan.value.set( spanU, spanV );
+		this.depthRange.value = range;
 		const state = THREE.RendererUtils.resetRendererState( this.renderer, {} as THREE.RendererUtils.RendererState );
 		try {
 
