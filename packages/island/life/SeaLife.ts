@@ -16,10 +16,9 @@ export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, type ReefPat
 
 // The sea's life round the island, and how it moves.
 //
-// A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat
-// holds. The kinds, their sizes and their values (body, numbers, homes,
-// routes, night and ways) are their table's (SeaKinds.ts); how many groups each kind gets, where
-// their homes lie and the route each swims, a function of the land and fixed seeds: SeaLayout.ts.
+// A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat holds.
+// The kinds and their values (body, numbers, homes, routes, night, ways) are SeaKinds.ts's; how many
+// groups each kind gets, where their homes lie and each one's route, from the land: SeaLayout.ts.
 //
 // By night the moon jellies give a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`),
 // which lights what lies round each: a local light per jelly under the water, at its bell, of the
@@ -175,8 +174,9 @@ const GRAZE_EASE = 3;
 // (its target's radius, times the day's) and the least radius it circles at about its night's place
 // (m); ours, for a slow, loose swim
 const REST_PACE = 0.45, REST_LOOSE = 1.3, MILL_LEAST = 2;
-// a school at its way's end: as near as it gets once no nearer by GAIN metres for STALL seconds
-const GAIN = 0.5, STALL = 5;
+// a school at its way's end: as near as it gets once no nearer by GAIN metres for STALL seconds; a
+// pack's way given up after PACK_STALL seconds without GAIN along it (some times a turn round takes)
+const GAIN = 0.5, STALL = 5, PACK_STALL = 30;
 // the tightest bend (m) a way is drawn again with before its corners are left straight
 const WAY_TIGHTEST = 0.5;
 
@@ -904,10 +904,13 @@ export class SeaLifeMotion {
 		if ( S.g.pack ) {
 
 			if ( S.hunt ) this.huntStep( S, t );
-			// (the way's end reached: it stays there, or takes its route again)
-			if ( S.mode === 'way' && this.arrived( S ) ) {
+			// (the way's end reached: it stays there, or takes its route again; a way its leader gains no
+			// GAIN along for PACK_STALL seconds is given up, or one pressed to its water's edge stayed there)
+			if ( S.mode === 'way' ) {
 
-				if ( S.after === 'stay' ) this.setStay( S ); else this.rejoin( S );
+				const left = S.way!.length - S.g.pack.state[ 8 ]; if ( left < S.nearest - GAIN ) { S.nearest = left; S.nearer = S.sim.stepNumber; }
+				if ( this.arrived( S ) ) { if ( S.after === 'stay' ) this.setStay( S ); else this.rejoin( S ); }
+				else if ( ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= PACK_STALL ) this.rejoin( S );
 
 			}
 			S.g.pack.step( t, S.water, S.rhythm );
@@ -1120,9 +1123,7 @@ export class SeaLifeMotion {
 	/** How many of each kind swim (the diagnostics). */
 	counts(): Record<string, number> {
 
-		const out: Record<string, number> = {};
-		for ( const g of this.groups ) out[ g.kind.name ] = ( out[ g.kind.name ] ?? 0 ) + g.members.length;
-		return out;
+		return this.groups.reduce( ( out, g ) => ( out[ g.kind.name ] = ( out[ g.kind.name ] ?? 0 ) + g.members.length, out ), {} as Record<string, number> );
 
 	}
 
