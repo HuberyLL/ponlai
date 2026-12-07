@@ -8,7 +8,7 @@ import {
 	If, attribute, texture, float, vec2, vec3, vec4, mat2, normalize, mix, smoothstep, max, min, abs, sin, cos, pow, dot, sqrt, length, fract, select, dFdx, dFdy,
 	positionWorld, normalWorldGeometry,
 } from 'three/tsl';
-import { wetAlbedo, type Shared } from '../../render/index.ts';
+import { wetAlbedo, SAND_GRAIN_SLOPE, type Shared } from '../../render/index.ts';
 import { UPWIND } from './Meadow.ts';
 import { SOIL_PALETTE } from './Soil.ts';
 import type { GroundTextures } from './GroundTextures.ts';
@@ -49,6 +49,14 @@ import { BANK_LIP } from '../world/WorldShapes.ts';
 // TerrainMaterial.ts SUBMERGED_ROCK, 0.94), so the dry sand's mean is about ( 0.60, 0.48, 0.35 ): a
 // pale cream sand. Under the water's edge it is the floor's sand as it is, so the shallows run on
 // into the floor without a seam. Over that, by the height above the sea:
+// - tidewater's beach sand (its world/Terrain.js), read from the same detail at the same scales and
+//   turns (`sandDetail`: its five reads of a tile at 173, 47, 6.7, 1.9 and 0.63 m): drifts of a paler
+//   and a warmer sand over tens of metres, the paler on the drier sand (SAND.drift: its three sand
+//   colours as ratios about the mean of its first two, on our measured sand), its mottle over
+//   metres, its grain at the 1.9 m and the 0.63 m tiles (the detail's sand layer) in the colour and,
+//   as the relief it bends the normal by (SAND.grainRelief, m), in the light, and trodden patches a
+//   little darker on the dry sand; the water in the sand evens out part of the relief. Its relief
+//   gives way under the sea, where the floor's sand has none. Its sparse pebbles are left out;
 // - the swash (render's ocean/Surf.ts `swash`, read through the shore's waves): the sheet of each
 //   wave's uprush and backwash, the sand it leaves wet, glossy as it has just drained (`rough`:
 //   0.42 to 0.16 under the film, as tidewater's beach) and darker as long as the water stays in it,
@@ -105,10 +113,70 @@ const SAND = {
 	// the wrack line (m above the water, its rise and fall), its colour (linear: dried weed)
 	wrack: { band: [ 0.86, 0.92, 1.0, 0.94 ], colour: [ 0.05, 0.036, 0.02 ] },
 	// wind ripples: spacing (m), the height they start on (m), their colour and relief
-	ripple: 0.105, rippleFrom: [ 1.2, 1.6 ], rippleTone: 0.12, rippleRelief: 0.005,
+	ripple: 0.105, rippleFrom: [ 0.2, 0.45 ], rippleTone: 0.12, rippleRelief: 0.005,
 	// roughness: dry, under a draining film (from fresh to drained)
 	rough: { dry: 0.9, film: [ 0.16, 0.42 ] },
+	// tidewater's sand (`beachSand`): the heights over which the sand is dry (m), its drifts' colours
+	// (sRGB: the lower beach's, the upper's and the warmer, coarser drifts'), the relief of the grain
+	// at the 1.9 m tile and at the 0.63 m tile (m), the share of the relief the water in the sand
+	// evens out, and the trodden patches' darkening
+	dryFrom: [ 0.15, 0.7 ],
+	drift: { lower: [ 0.83, 0.75, 0.6 ], upper: [ 0.9, 0.84, 0.72 ], warm: [ 0.84, 0.72, 0.55 ] },
+	grainRelief: [ 0.004, 0.003 ], wetRelief: 0.6, trodden: 0.07,
 } as const;
+// (tidewater's sand dries from 0.8 to 3 m and its ripples start from 1.5 to 2.2 m, over a wide
+// beach; ours is narrow and low, most of its open sand under half a metre with the turf coming in
+// at the berm about a metre up, so both start low here, or the sand would show neither)
+
+// SAND.drift as linear ratios about the mean of the lower and the upper beach's colours
+const srgbToLinear = ( c: number ) => c <= 0.04045 ? c / 12.92 : Math.pow( ( c + 0.055 ) / 1.055, 2.4 );
+const DRIFT = ( () => {
+
+	const lin = ( c: readonly number[] ) => c.map( srgbToLinear );
+	const lower = lin( SAND.drift.lower ), upper = lin( SAND.drift.upper ), warm = lin( SAND.drift.warm );
+	const mean = lower.map( ( v, i ) => ( v + upper[ i ] ) / 2 );
+	const ratio = ( c: number[] ) => vec3( ...c.map( ( v, i ) => v / mean[ i ] ) as [ number, number, number ] );
+	return { lower: ratio( lower ), upper: ratio( upper ), warm: ratio( warm ) };
+
+} )();
+
+/** tidewater's reads of the detail for its sand (`sandDetail`), named by its scales: the slow fbm's
+ * mix `mcr` and its 47 m read `macroB`; the 6.7 m read's (`mid`) and the 1.9 m read's (`near`) litter
+ * (our moss cushions stand in for its soil channel) and fbm; the grain at the 1.9 m and the 0.63 m
+ * reads, and their relief's slope in world xz (m/m). */
+export interface SandDetail { mcr: F; macroB: F; midLitter: F; midFbm: F; nearLitter: F; nearFbm: F; grain: F; grainF: F; grainSlope: V2 }
+
+/** tidewater's five reads of its detail for the sand (its Terrain.js: `macroA`, `macroB`, `dM`, `dN`,
+ * `dF`), at its scales and turns, from our detail's sand layer and moss cushions, with the position's
+ * screen derivatives (the reads are in a branch). */
+export function sandDetail( tex: GroundTextures, p: V3, dpx: V3, dpy: V3 ): SandDetail {
+
+	const read = ( map: THREE.TextureNode, tile: number, turn: number, offset: number ) => {
+
+		// tidewater's rot2: ( c x - s z, s x + c z )
+		const c = Math.cos( turn ), s = Math.sin( turn );
+		const to = ( v: V2 ) => vec2( v.x.mul( c ).sub( v.y.mul( s ) ), v.x.mul( s ).add( v.y.mul( c ) ) ).div( tile );
+		return { t: texture( map, to( p.xz ).add( offset ) ).grad( to( dpx.xz ), to( dpy.xz ) ), c, s, tile };
+
+	};
+	const macroA = read( tex.sand, 173, 0.7, 0 ).t.a, macroB = read( tex.sand, 47, 2.1, 0 ).t.a.toVar();
+	const mid = read( tex.sand, 6.7, 1.3, 0.21 ).t, midL = read( tex.heights, 6.7, 1.3, 0.21 ).t.g;
+	const near = read( tex.sand, 1.9, 0, 0 ), nearL = read( tex.heights, 1.9, 0, 0 ).t.g;
+	const fine = read( tex.sand, 0.63, 2.4, 0.53 );
+	// the grain's relief: its slope per tile (the layer's RG), turned back to world xz, over the tile
+	const slope = ( r: typeof near, relief: number ) => {
+
+		const g = r.t.rg.mul( 2 ).sub( 1 ).mul( SAND_GRAIN_SLOPE * relief / r.tile ).toVar();
+		return vec2( g.x.mul( r.c ).add( g.y.mul( r.s ) ), g.y.mul( r.c ).sub( g.x.mul( r.s ) ) );
+
+	};
+	return {
+		mcr: macroA.mul( 0.6 ).add( macroB.mul( 0.4 ) ), macroB, midLitter: midL, midFbm: mid.a, nearLitter: nearL, nearFbm: near.t.a,
+		grain: min( near.t.b, 0.62 ), grainF: min( fine.t.b, 0.62 ),
+		grainSlope: slope( near, SAND.grainRelief[ 0 ] ).add( slope( fine, SAND.grainRelief[ 1 ] ) ),
+	};
+
+}
 
 export interface SandInput {
 	/** World position and its screen derivatives (taken in uniform control flow). */
@@ -134,14 +202,26 @@ export interface SandInput {
 	swashMark: F;
 	/** The slope of the ripples on the swash's sheet, in world xz. */
 	sheetRipple: V2;
+	/** tidewater's reads of the detail for its sand (`sandDetail`). */
+	tw: SandDetail;
 }
 
 /** The beach's sand at a point: its albedo, roughness, the tilt of its normal in world xz (the
  * normal is ( x, 1, y ) on level ground) and how wet it is in the air (0 dry to 1 under a film). */
-export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
+export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple, tw }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
 	const dry = floor.mul( SAND_DRY ).toVar();
+
+	// tidewater's sand: pale coral sand, drifts of warmer, coarser sand, the mottle and the grain
+	const dryK = smoothstep( SAND.dryFrom[ 0 ], SAND.dryFrom[ 1 ], h );
+	const drift = mix( DRIFT.lower, DRIFT.upper, smoothstep( 0.3, 0.72, tw.mcr.add( dryK.mul( 0.2 ) ) ) ).toVar();
+	drift.assign( mix( drift, DRIFT.warm, smoothstep( 0.55, 0.8, tw.midFbm.add( tw.macroB.sub( 0.5 ).mul( 0.6 ) ) ).mul( 0.45 ) ) );
+	dry.mulAssign( drift.mul( tw.midFbm.sub( 0.5 ).mul( 0.16 ).add( 1 ) ).mul( tw.nearFbm.sub( 0.5 ).mul( 0.1 ).add( 1 ) ) );
+	dry.mulAssign( tw.grain.sub( 0.45 ).mul( 0.3 ).add( 0.97 ).mul( tw.grainF.sub( 0.45 ).mul( 0.2 ).add( 1 ) ) );
+	// disturbed, trodden patches: slightly darker (footfall, crabs, wind scour)
+	const trod = smoothstep( 0.52, 0.7, tw.nearLitter.add( tw.midLitter.sub( 0.5 ).mul( 0.6 ) ) ).mul( dryK );
+	dry.mulAssign( float( 1 ).sub( trod.mul( SAND.trodden ) ) );
 
 	// the wrack line: dried weed in strands along the top of the berm
 	const W = SAND.wrack;
@@ -153,11 +233,12 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	// wind ripples across the prevailing wind, bent by the slow noises (a spacing varying in space
 	// would swing the phase with the distance from the origin: the bend comes from the warp alone)
 	const k = 2 * Math.PI / SAND.ripple, wind = vec2( UPWIND[ 0 ], UPWIND[ 1 ] );
-	const phase = dot( p.xz, wind ).mul( k ).add( mottle.mul( 24 ) ).add( fine.mul( 7 ) ).add( broad.mul( 30 ) ).toVar();
+	const phase = dot( p.xz, wind ).mul( k ).add( tw.midFbm.mul( 24 ) ).add( tw.nearFbm.mul( 7 ) ).add( tw.macroB.mul( 30 ) ).toVar();
 	const resolved = float( 1 ).sub( smoothstep( 0.6, 2.2, abs( dot( dpx.xz, wind ) ).add( abs( dot( dpy.xz, wind ) ) ).mul( k ) ) );
 	const s = sin( phase ).mul( 0.5 ).add( 0.5 ).max( 1e-4 );
 	const ripple = pow( s, 1.6 );
-	const windK = resolved.mul( smoothstep( SAND.rippleFrom[ 0 ], SAND.rippleFrom[ 1 ], h ) ).mul( smoothstep( 0.2, 0.5, broad.add( mottle.mul( 0.3 ) ) ) ).mul( float( 1 ).sub( wrack ) ).toVar();
+	const windK = resolved.mul( smoothstep( SAND.rippleFrom[ 0 ], SAND.rippleFrom[ 1 ], h ) ).mul( float( 1 ).sub( trod.mul( 0.7 ) ) )
+		.mul( smoothstep( 0.2, 0.5, tw.macroB.add( tw.midFbm.mul( 0.3 ) ) ) ).mul( float( 1 ).sub( wrack ) ).toVar();
 	dry.mulAssign( ripple.sub( 0.5 ).mul( SAND.rippleTone ).mul( windK ).add( 1 ) );
 	// d ripple / d phase, along the wind
 	const dRipple = pow( s, 0.6 ).mul( cos( phase ) ).mul( 0.8 * k * SAND.rippleRelief ).mul( windK );
@@ -186,7 +267,10 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( UNDER_ROUGH ), under );
 	// (the sheet's water smooths the sand's relief and ripples as it deepens, so only its thin edge
 	// is a flat mirror; the drained film keeps the grains' glints)
-	const tilt = grain.sub( windSlope ).mul( float( 1 ).sub( swash.x.mul( 0.6 ) ) ).add( sheetRipple.mul( swash.x ) );
+	// (tidewater's relief, the grain's and the ripples', evened out in part by the water in the sand;
+	// the grain's gone under the sea, where the floor's sand has none)
+	const relief = tw.grainSlope.mul( float( 1 ).sub( under ) ).add( windSlope ).mul( float( 1 ).sub( wet.mul( SAND.wetRelief ) ) );
+	const tilt = grain.sub( relief ).mul( float( 1 ).sub( swash.x.mul( 0.6 ) ) ).add( sheetRipple.mul( swash.x ) );
 	return { albedo, rough, tilt, wet: wet.mul( float( 1 ).sub( under ) ) };
 
 }
@@ -438,6 +522,7 @@ export function coastGround( { tex, shared, p, dpx, dpy, n0, footprint, swash: s
 			p, dpx, dpy, level: shared.waterLevel, floor: floorSandAt( broad, detail, p.y.negate() ), broad, mottle: big2, fine: Hs.y,
 			grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade, swashMark,
 			sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
+			tw: sandDetail( tex, p, dpx, dpy ),
 		} );
 		// (the tilt in the surface's frame, as the floor's)
 		const { t, b } = groundTangents( n0 );
