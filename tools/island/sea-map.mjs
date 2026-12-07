@@ -32,7 +32,10 @@
 // `--cell` square tinted by the share of samples a drawn fish of the panel's was in it, pale yellow
 // seldom to red at FULL or more. Each panel's title gives the groups, the share of the shallows'
 // cells visited and the fish's time by the shore's distance (BANDS); the counts printed add the
-// shallows' area by the same bands. It needs the dev server (the page imports the modules).
+// shallows' area by the same bands. The panel of every kind outlines the census's squares of the
+// shallows (EVEN_CELL), red where fish were in fewer than EVEN_LEAST of the samples, and its title
+// gives the share that were not (the census counts the day's samples alone). It needs the dev
+// server (the page imports the modules).
 //
 // Usage:
 //   node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1]
@@ -66,8 +69,11 @@ const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out fil
 // `--hours`: the census's clock (tools/island/verify-sea-life.mjs: scene time CENSUS_FROM at hour
 // 0, CENSUS_DAY seconds a day), stepped FRAME seconds at a time from LEAD seconds before the first
 // hour (a run's start lies on its route); the shore's distance bands (m); the share of samples
-// drawn in full red
+// drawn in full red; the census's squares of the shallows, their side, the share of the time a square
+// has fish in by its standard, the margin round the reef's box its grid starts at and the floor the
+// water it counts lies under (verify-sea-life EVEN_CELL, EVEN_LEAST, ECO_MARGIN, ECO_FLOOR)
 const CENSUS_FROM = 600, CENSUS_DAY = 1440, FRAME = 0.25, LEAD = 60, BANDS = [ 10, 20, 40 ], FULL = 0.3;
+const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_MARGIN = 20, EVEN_FLOOR = - 0.6;
 const args = process.argv.slice( 2 );
 const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, swimmers: null, hours: null, cell: 4, sample: 10 };
 for ( let i = 0; i < args.length; i ++ ) {
@@ -107,6 +113,7 @@ const out = opt.out || path.join( 'artifacts', 'captures', `sea-map-${ Date.now(
 const draw = `(async () => {
 	const swimmers = ${ JSON.stringify( opt.swimmers ) }, hours = ${ JSON.stringify( opt.hours ) }, cellM = ${ opt.cell }, sample = ${ opt.sample };
 	const FROM = ${ CENSUS_FROM }, DAY = ${ CENSUS_DAY }, FRAME = ${ FRAME }, LEAD = ${ LEAD }, BANDS = ${ JSON.stringify( BANDS ) }, FULL = ${ FULL };
+	const EVEN_CELL = ${ EVEN_CELL }, EVEN_LEAST = ${ EVEN_LEAST }, EVEN_MARGIN = ${ EVEN_MARGIN }, EVEN_FLOOR = ${ EVEN_FLOOR }, JELLIES = 'moon jellies';
 	const S = swimmers || hours ? Math.round( ${ opt.size } / 2 ) : ${ opt.size }, every = ${ opt.every }, time = ${ time }, half = ${ opt.half }, cx = ${ opt.centre[ 0 ] }, cz = ${ opt.centre[ 1 ] }, only = ${ JSON.stringify( opt.kinds ) };
 	const E = P.seaLife.habitat;
 	const range = half > 0 ? half : Math.max( ...Object.values( E.reefBox ).map( Math.abs ), 120 ) + 10;
@@ -146,6 +153,13 @@ const draw = `(async () => {
 		}
 		const hourAt = ( t ) => 24 * ( t - FROM ) / DAY, t0 = FROM + hours[ 0 ] / 24 * DAY, t1 = FROM + hours[ 1 ] / 24 * DAY;
 		const counts = names.map( () => new Uint32Array( N ) ), all = new Uint32Array( N ), seen = names.map( () => new Set() ), any = new Set();
+		// the census's squares (EVEN_CELL a side from its grid's corner, the reef's box less its margin;
+		// those half shallows or more) and the samples each held a fish (the jellies left out)
+		const ex0 = E.reefBox.x0 - EVEN_MARGIN, ez0 = E.reefBox.z0 - EVEN_MARGIN;
+		const en = Math.ceil( ( E.reefBox.x1 - E.reefBox.x0 + 2 * EVEN_MARGIN ) / EVEN_CELL ) + 1, em = Math.ceil( ( E.reefBox.z1 - E.reefBox.z0 + 2 * EVEN_MARGIN ) / EVEN_CELL ) + 1;
+		const square = ( x, z ) => { const i = Math.floor( ( x - ex0 ) / EVEN_CELL ), j = Math.floor( ( z - ez0 ) / EVEN_CELL ); return i < 0 || j < 0 || i >= en || j >= em ? - 1 : j * en + i; };
+		const squareShallows = new Uint32Array( en * em ), squareHits = new Uint32Array( en * em ), hitNow = new Set();
+		for ( let z = ez0 + 1; z < ez0 + em * EVEN_CELL; z += 2 ) for ( let x = ex0 + 1; x < ex0 + en * EVEN_CELL; x += 2 ) if ( E.coast( x, z ) > 0 && E.crest( x, z ) <= 0 && E.floor( x, z ) < EVEN_FLOOR ) squareShallows[ square( x, z ) ] ++;
 		let samples = 0, next = t0;
 		for ( let t = t0 - LEAD, k = 0; t <= t1; t += FRAME, k ++ ) {
 			const e = sunElevationAt( hourAt( t ) % 24 );
@@ -153,14 +167,18 @@ const draw = `(async () => {
 			if ( k % 200 === 0 ) await new Promise( ( r ) => setTimeout( r, 0 ) );
 			if ( t < next ) continue;
 			next += sample; samples ++;
-			seen.forEach( ( s ) => s.clear() ); any.clear();
+			seen.forEach( ( s ) => s.clear() ); any.clear(); hitNow.clear();
 			for ( const g of M.groupPlaces( t ) ) {
 				if ( ! g.drawn ) continue;
 				const s = seen[ names.indexOf( g.name ) ];
-				for ( let i = 0; i < g.xz.length; i += 2 ) { const c = at( g.xz[ i ], g.xz[ i + 1 ] ); if ( c >= 0 ) { s.add( c ); any.add( c ); } }
+				for ( let i = 0; i < g.xz.length; i += 2 ) {
+					const c = at( g.xz[ i ], g.xz[ i + 1 ] ); if ( c >= 0 ) { s.add( c ); any.add( c ); }
+					if ( g.name !== JELLIES ) { const q = square( g.xz[ i ], g.xz[ i + 1 ] ); if ( q >= 0 ) hitNow.add( q ); }
+				}
 			}
 			seen.forEach( ( s, k ) => { for ( const c of s ) counts[ k ][ c ] ++; } );
 			for ( const c of any ) all[ c ] ++;
+			for ( const q of hitNow ) squareHits[ q ] ++;
 		}
 		// per map: the shallows visited, and the fish's time (cell-samples) and the shallows' area by the
 		// coast's distance (BANDS)
@@ -208,11 +226,22 @@ const draw = `(async () => {
 				g.fillRect( X( cx - range + i * cellM ), Y( cz - range + ( j + 1 ) * cellM ), cellM * sc + 1, cellM * sc + 1 );
 			}
 			g.globalAlpha = 1;
+			// every kind's: the census's squares, outlined pale where fish were in EVEN_LEAST of the
+			// samples or more, red where fewer
+			let squares = 0, full = 0;
+			if ( k === 0 ) for ( let q = 0; q < en * em; q ++ ) {
+				if ( squareShallows[ q ] < ( EVEN_CELL / 2 ) ** 2 / 2 ) continue;
+				const i = q % en, j = ( q - i ) / en, ok = squareHits[ q ] / samples >= EVEN_LEAST;
+				squares ++; if ( ok ) full ++;
+				g.strokeStyle = ok ? 'rgba(200,240,255,0.45)' : '#ff2a2a'; g.lineWidth = ok ? 1 : 3;
+				g.strokeRect( X( ex0 + i * EVEN_CELL ) + 1.5, Y( ez0 + ( j + 1 ) * EVEN_CELL ) + 1.5, EVEN_CELL * sc - 3, EVEN_CELL * sc - 3 );
+			}
 			g.restore();
 			const s = stats( m.h );
 			out[ m.name ] = { groups: m.groups, visited: Math.round( 100 * s.visited ), time: pct( s.time ) };
+			if ( k === 0 ) out.squares = { squares, withFish: Math.round( 100 * full / Math.max( 1, squares ) ) };
 			g.font = '17px sans-serif'; g.fillStyle = hues[ k % hues.length ];
-			g.fillText( m.name + ': ' + m.groups + ' groups; ' + Math.round( 100 * s.visited ) + ' % of the shallows visited', ox + 10, oy - 28 );
+			g.fillText( m.name + ': ' + m.groups + ' groups; ' + ( k === 0 ? Math.round( 100 * full / Math.max( 1, squares ) ) + ' % of ' + squares + ' squares (' + EVEN_CELL + ' m) with fish ' + EVEN_LEAST * 100 + ' % of the time or more; red: less' : Math.round( 100 * s.visited ) + ' % of the shallows visited' ), ox + 10, oy - 28 );
 			g.fillStyle = '#a0b0c8';
 			g.fillText( 'time by shore distance ' + bandNames.join( ', ' ) + ' m: ' + pct( s.time ) + ' %', ox + 10, oy - 8 );
 		} );

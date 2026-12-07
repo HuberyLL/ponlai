@@ -66,12 +66,12 @@
 // reef's box, deeper than ECO_FLOOR), the coast's length and the reefs (SeaLife.ts `reefPatches`);
 // per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges
 // (the ECO_CELL cells their members swam over the day) as a share of that water; every range together
-// as a share of the reef's water; per predator the prey groups whose range comes within PERCEIVE of
-// its own (SeaLayout.ts: how far its hunt perceives prey); per kind the share of its drawn members
-// more than CREST_SLACK past the reef's crest, off the shallows the island's view shows (standard
-// CREST_MOST, OFF_SHALLOWS left out); and per view of the game's camera (VIEWS at VIEW_HEADINGS
-// headings: the coast's views with their pivot on the shore looking out, the island's with its
-// pivot on the land's centre) and per
+// as a share of the reef's water; the fish's spread over the shallows by day (EVEN_CELL squares,
+// standard EVEN_SHARE); per predator the prey groups whose range comes within PERCEIVE of its own
+// (SeaLayout.ts: how far its hunt perceives prey); per kind the share of its drawn members more than
+// CREST_SLACK past the reef's crest (standard CREST_MOST, OFF_SHALLOWS left out); and per view of
+// the game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with their pivot on the shore
+// looking out, the island's with its pivot on the land's centre) and per
 // time of day (night, twilight, day) the groups and the schools of the flow whose centres it sees
 // (the mean, the least), the leads it sees and the share of samples with one, and the share of the
 // reefs it sees with a ground group by them. Then the coast's views, which find what a mean hides
@@ -79,8 +79,7 @@
 // coast's stations (COAST_SPACING apart, SeaLife.ts `coastStations`), looking out to sea; per view
 // and time of day the flow's schools each sees (the jellies by night alone), their emptiest tenth,
 // the share seeing two or more and the share seeing nothing at all, a lead's share, and the five
-// emptiest stations; each read against its standard (SPREAD_STANDARD), as are the ranges together
-// (RANGE_MOST, the jellies left out: they drift rather than keep a range) and each predator's prey
+// emptiest stations; each read against its standard (SPREAD_STANDARD), as is each predator's prey
 // (PREY_LEAST). Then the minds (SeaMotion.ts `minds`): per kind the share
 // of its groups' samples at each activity by night, twilight and day, and the commonest by ACT_HOURS
 // hours of the day; per predator its strikes and catches by period and a group's strikes a game hour
@@ -391,16 +390,21 @@ const VIEW_DEPTH = - 1.5, REEF_FISH = 4;
 // are tallied up to SPREAD_HIST; the standards (docs/design/life-and-islanders.md, How many): a far
 // view never empty and SPREAD_TWO or more schools in 90 % of them, a near view empty in at most 20 %;
 // the jellies by their kind's name
-// every group's range together covers at most RANGE_MOST of the reef's water (a day's ranges: a
-// group roams its whole reach in a day, so this bounds where they go, not how crowded a moment is);
 // each predator's range comes within the distance it perceives prey of PREY_LEAST prey groups' or more
-const RANGE_MOST = 0.4, PREY_LEAST = 4;
+const PREY_LEAST = 4;
 const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';
 // the shallows: a drawn member more than CREST_SLACK metres past the reef's crest (SeaHabitat.ts
 // `crest`: a school's fish scatter past its target, which keeps behind it) is off them; the
 // standard: at most CREST_MOST of each kind's drawn member-samples off them, but the kinds whose
 // route runs past the crest by design (OFF_SHALLOWS)
 const CREST_SLACK = 2, CREST_MOST = 0.01, OFF_SHALLOWS = [ 'whale shark' ];
+// the fish's spread over the shallows (the reef's water behind the crest: deeper than ECO_FLOOR, as
+// the reef's crest itself is not), the whole of them alike: the shallows cut into squares EVEN_CELL
+// metres a side (those at least half shallows), each square's share of the
+// day's samples with a drawn fish in it (the jellies left out: by day they hardly show); the
+// standard: at least EVEN_SHARE of the squares have fish in at least EVEN_LEAST of the day. Over the
+// day, not at each moment: the groups roam, so a square empty now has fish an hour later
+const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_SHARE = 0.9;
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
 const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
 // the sun's elevation (degrees) under which the census counts the twilight
@@ -500,6 +504,17 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 		kinds.forEach( ( K, k ) => { if ( K.water && K.water( x, z ) ) water[ k ] += ECO_CELL * ECO_CELL; } );
 
 	}
+	// the shallows' squares (EVEN_CELL), each its shallows' cells counted, then kept if half or more
+	const per = EVEN_CELL / ECO_CELL, ex = Math.ceil( nx / per ), ez = Math.ceil( nz / per );
+	const evenCells = new Int32Array( ex * ez ), evenHits = new Int32Array( ex * ez );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const x = x0 + ( i + 0.5 ) * ECO_CELL, z = z0 + ( j + 0.5 ) * ECO_CELL;
+		if ( swim[ j * nx + i ] && H.crest( x, z ) <= 0 ) evenCells[ Math.floor( j / per ) * ex + Math.floor( i / per ) ] ++;
+
+	}
+	const evenKept = evenCells.map( ( c ) => c >= per * per / 2 ? 1 : 0 );
+	let evenSamples = 0;
 	const cams = viewCameras( H, pivotY ), reefs = patches.patches, coast = coastCameras( H, coastStations ), spread = {};
 	const hourAt = ( t ) => 24 * ( t - FROM ) / day;
 	// by night (its share whole), in the twilight (the sun under TWILIGHT degrees) or by day
@@ -548,6 +563,25 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 
 		}
 		footprint += under.size * ECO_CELL * ECO_CELL; moments ++;
+		// by day, the shallows' squares with a drawn fish in them
+		if ( period( e, n ) === 'day' ) {
+
+			const hit = new Set();
+			for ( const g of groups ) {
+
+				if ( ! g.drawn || g.name === JELLIES ) continue;
+				for ( let i = 0; i < g.xz.length; i += 2 ) {
+
+					const ci = Math.floor( ( g.xz[ i ] - x0 ) / EVEN_CELL ), cj = Math.floor( ( g.xz[ i + 1 ] - z0 ) / EVEN_CELL );
+					if ( ci >= 0 && cj >= 0 && ci < ex && cj < ez ) hit.add( cj * ex + ci );
+
+				}
+
+			}
+			for ( const c of hit ) evenHits[ c ] ++;
+			evenSamples ++;
+
+		}
 		const centres = groups.map( ( g, k ) => {
 
 			let sx = 0, sz = 0;
@@ -649,7 +683,11 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	// the seconds each period lasted
 	const periodSeconds = { day: 0, twilight: 0, night: 0 };
 	for ( let t = FROM; t < t1; t += 1 ) { const e = elevation( hourAt( t ) % 24 ); periodSeconds[ period( e, nightShare( e ) ) ] ++; }
-	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread, off };
+	// each kept square's share of the day's samples with fish, the emptiest first
+	const even = [];
+	evenKept.forEach( ( k, c ) => { if ( k ) even.push( evenHits[ c ] / Math.max( 1, evenSamples ) ); } );
+	even.sort( ( a, b ) => a - b );
+	return { even, acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread, off };
 
 }
 
@@ -672,8 +710,13 @@ function ecologyLines( r ) {
 	const offs = Object.entries( e.off ).map( ( [ name, o ] ) => ( { name, share: o.off / Math.max( 1, o.samples ) } ) );
 	const offOk = offs.every( ( o ) => OFF_SHALLOWS.includes( o.name ) || o.share <= CREST_MOST );
 	out.push( `  drawn members more than ${ CREST_SLACK } m past the reef's crest: ${ offs.map( ( o ) => `${ o.name } ${ ( o.share * 100 ).toFixed( 1 ) } %` ).join( ', ' ) }; standard: at most ${ CREST_MOST * 100 } % each (${ OFF_SHALLOWS.join( ', ' ) } left out) ${ offOk ? 'met' : 'NOT met' }` );
+	// the fish's spread over the shallows by day: the squares with fish in EVEN_LEAST of the day or
+	// more, those never with fish, and the share of the day the emptiest tenth's and the middle's had
+	const ev = e.even, q = ( f ) => ev.length ? ev[ Math.min( ev.length - 1, Math.floor( f * ev.length ) ) ] : 0;
+	const evenShare = ev.filter( ( s ) => s >= EVEN_LEAST ).length / Math.max( 1, ev.length );
+	out.push( `  the shallows by day in ${ ev.length } squares ${ EVEN_CELL } m a side: ${ ( evenShare * 100 ).toFixed( 0 ) } % with fish ${ EVEN_LEAST * 100 } % of the day or more, ${ ( ev.filter( ( s ) => s === 0 ).length / Math.max( 1, ev.length ) * 100 ).toFixed( 0 ) } % never; the emptiest tenth ${ ( q( 0.1 ) * 100 ).toFixed( 0 ) } %, the middle ${ ( q( 0.5 ) * 100 ).toFixed( 0 ) } % of the day; standard: at least ${ EVEN_SHARE * 100 } % ${ evenShare >= EVEN_SHARE ? 'met' : 'NOT met' }` );
 	const rangeShare = total / e.swimArea;
-	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water; standard: at most ${ Math.round( RANGE_MOST * 100 ) } % ${ rangeShare <= RANGE_MOST ? 'met' : 'NOT met' }` );
+	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water` );
 	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
 
 		const prey = e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey );
