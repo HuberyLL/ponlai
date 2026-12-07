@@ -16,7 +16,6 @@ import {
 } from 'three/tsl';
 import { fetchAsset } from '../FetchAsset.ts';
 import { filterSurface } from './TextureFiltering.ts';
-import { laceTexture } from '../ocean/SurfFoam.ts';
 
 // Tileable detail textures baked on the GPU once at startup: rock, moss and sand.
 //
@@ -24,12 +23,10 @@ import { laceTexture } from '../ocean/SurfFoam.ts';
 //   heights   R rock (beds, fractures)   G moss cushions   B sand ripples   A lichen spots
 //   normalsA  RG rock normal             BA moss normal
 //   normalsB  RG sand normal             B crack mask      A low-frequency variation
-//   lace      the surf's lace (ocean/SurfFoam.ts `laceTexture`, generated on the CPU), upsampled:
-//             the swash's foam on the sand reads it here, so the sand takes no binding of its own
 //   sand      RG the grain's slope (`SAND_GRAIN_SLOPE`)   B the beach sand's grain   A smooth fbm
 //             (`sandBake`: tidewater's sand grain and its generic fbm)
 // All periodic over [0, 1), mipmapped, anisotropic. Each is baked into a 2D target of its own (the
-// normals read the heights), then every level of the five is copied into the layers of one array
+// normals read the heights), then every level of the four is copied into the layers of one array
 // texture (`DETAIL_LAYER`), which the materials read: one binding where there were four, the same
 // texels and the same filtering, so the terrain's fragment stage keeps slots free under WebGPU's 16
 // sampled textures.
@@ -168,7 +165,6 @@ export interface DetailTextures {
 	// the baked maps: each a layer of one array texture (`DETAIL_LAYER`), sampled as
 	// `texture( tex.heights, uv )`
 	heights: THREE.TextureNode;
-	lace: THREE.TextureNode;
 	normalsA: THREE.TextureNode;
 	normalsB: THREE.TextureNode;
 	sand: THREE.TextureNode;
@@ -178,7 +174,7 @@ export interface DetailTextures {
 }
 
 /** The baked maps' layers in their array texture. */
-export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, lace: 3, sand: 4 } as const;
+export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, sand: 3 } as const;
 
 // The scans' texels on a side. One array per map (colour, detail), a layer per scan, keeps a
 // material that reads several within WebGPU's 16 sampled textures.
@@ -238,7 +234,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 
 	};
 
-	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), lace = make( 'lace' ), sand = make( 'sand' );
+	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), sand = make( 'sand' );
 	const quad = new THREE.QuadMesh( new THREE.NodeMaterial() );
 	const render = ( rt: THREE.RenderTarget, node: THREE.Node ) => {
 
@@ -267,19 +263,17 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 	render( normalsA, vec4( nr.xy.mul( 0.5 ).add( 0.5 ), nm.xy.mul( 0.5 ).add( 0.5 ) ) );
 	const cl = crackBake( uv() );
 	render( normalsB, vec4( ns.xy.mul( 0.5 ).add( 0.5 ), cl.x, cl.y ) );
-	const laceMap = laceTexture();
-	render( lace, texture( laceMap, uv() ).level( float( 0 ) ) );
 	render( sand, sandBake( uv(), size ) );
 
 	renderer.setRenderTarget( prev );
-	const detail = detailArray( renderer, [ heights, normalsA, normalsB, lace, sand ], size );
+	const detail = detailArray( renderer, [ heights, normalsA, normalsB, sand ], size );
 	const layer = ( i: number ) => texture( detail ).depth( int( i ) );
 
 	// Scans supply what the generated textures do not (the island's: the stone's irregular mineral
 	// relief, the ground's soil and fallen leaves). Keep the detail maps linear.
 	const [ scanAlbedo, scanDetail ] = await Promise.all( [ scanArray( scans, '_albedo.jpg', THREE.SRGBColorSpace ), scanArray( scans, '_detail.png', THREE.NoColorSpace ) ] );
 	return {
-		heights: layer( DETAIL_LAYER.heights ), lace: layer( DETAIL_LAYER.lace ),
+		heights: layer( DETAIL_LAYER.heights ),
 		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ), sand: layer( DETAIL_LAYER.sand ), scanAlbedo, scanDetail,
 	};
 

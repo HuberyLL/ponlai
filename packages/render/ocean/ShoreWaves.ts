@@ -12,14 +12,13 @@ import type { ShoreField } from '../RenderTypes.ts';
 import { coastPixels, shoreBoundaryPixels, shoreShelterPixels, surfFieldPixels, waveBed, type FieldPixels, type SurfCoast } from './ShoreWaveField.ts';
 import { seaState } from './OceanSpectrum.ts';
 import { REFERENCE_SPEED } from '../weather/Wind.ts';
-import { SURF, amplitudeAt, phaseAt, swash, type SurfClock } from './Surf.ts';
+import { SURF, amplitudeAt, phaseAt, type SurfClock } from './Surf.ts';
 import { COAST_SWELL, waveDamping } from './WaveDamping.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
-type V3 = THREE.Node<'vec3'>;
 
 // The shore's waves as one field.
 // The white water at the rock, the coast's swell and the small waves that lap on the beaches.
@@ -53,10 +52,6 @@ const TEXEL = 96 / 512;
  * burst at the rock); below it, foam the water
  * carries (Water.ts reads the two apart for SurfFoam.ts). */
 export const SHORE_FRESH = 0.6;
-/** How far off the shore (m) the swash reads the height the shallows on the swell's way let
- * through (`swashCoast`): off the beach's own last shallows, which hold every wave under their
- * film of water. */
-const SWASH_OFFSHORE = 25;
 
 // A field's texels as a texture (filtered, no mips).
 function fieldTexture( field: FieldPixels, name: string ): THREE.DataTexture {
@@ -107,10 +102,9 @@ function shelterTexture( field: FieldPixels & { info: Record<string, unknown> } 
 //
 // The waves do not break as shapes: no face stands up, no lip is thrown. The swell comes in low,
 // held under the depth it runs over, and what the shore is decides what happens there (the
-// beach's share of the coast, ShoreWaveField.ts `coastPixels`). On the sand the swash takes the wave
-// over on its phase and runs it up the sand and back (`swashAt`, which the island's sand
-// reads). On the rock the wave strikes and turns white (below), and the rock's reflected wave
-// rides on either. All are closed forms of the land, the swell and the scene clock, with no
+// beach's share of the coast, ShoreWaveField.ts `coastPixels`). On the sand the wave runs out at
+// the waterline, which stays still. On the rock the wave strikes and turns white (below), and the
+// rock's reflected wave rides on either. All are closed forms of the land, the swell and the scene clock, with no
 // history.
 //
 // The white water (A): where a wave runs into the rock it surges up the wall and turns white, then
@@ -166,8 +160,7 @@ export class ShoreWaves {
 	 * arriving, G its amplitude's limit (m), BA its travel direction. */
 	readonly swellField: THREE.TextureNode;
 	/** What the shore's waves read of the coast itself over the surf field's texels
-	 * (ShoreWaveField.ts `coastPixels`): R the beaches' foreshore slope, G the beach's share of the
-	 * coast. */
+	 * (ShoreWaveField.ts `coastPixels`): R the beach's share of the coast. */
 	readonly coastField: THREE.TextureNode;
 	/** The waves' offshore amplitude (m) and period (s) at the shore, from the swell (Surf.ts SURF). */
 	readonly surfAmplitude = uniform( 0 );
@@ -179,7 +172,7 @@ export class ShoreWaves {
 	readonly surfaceAt: ( p: V2, time: F ) => THREE.Node<'vec4'>;
 	/** The surface field at the clock's previous bake (see the note above). */
 	readonly previousSurfaceAt: ( p: V2 ) => THREE.Node<'vec4'>;
-	/** The island's shore distance field and the coast the shore's waves read (none: no swash). */
+	/** The island's shore distance field and the coast the shore's waves read (none: no surf). */
 	readonly shoreField: ShoreField;
 	readonly coast: SurfCoast | undefined;
 	/** The waves' clock (Surf.ts), a world xz to the shore fields' uv, the still water's level, the
@@ -409,7 +402,7 @@ export class ShoreWaves {
 			// the rock's white water only where the shore is not sand
 			If( sd.greaterThan( 0 ), () => {
 
-				const sand = this.coastField.sample( q ).level( float( 0 ) ).g;
+				const sand = this.coastField.sample( q ).level( float( 0 ) ).r;
 				out.assign( vec4( out.xyz, out.w.mul( float( 1 ).sub( sand ) ) ) );
 
 			} );
@@ -484,53 +477,6 @@ export class ShoreWaves {
 		this.quad.render( this.renderer );
 		this.renderer.setRenderTarget( previousTarget );
 		this.due = false;
-
-	}
-
-	/**
-	 * What the swash reads of the shore at p (world, m): `coast`, ( the swell's travel time there,
-	 * the share of its waves arriving on the beach, its place along the crest ), and `shore`, ( the
-	 * beach's foreshore slope there, the uprush's direction in xz ). The uprush runs along the swell's
-	 * travel where it meets this stretch of shore, and up the shore's inward normal where no swell
-	 * arrives; it is not unit (normalise it where it is used). They vary over metres, so the island's
-	 * ground reads them per vertex (`swashAt`).
-	 */
-	swashCoast( p: V3 ): { coast: THREE.Node<'vec4'>; shore: V3 } {
-
-		const boundary = this.boundary.sample( this.toUV( p.xz ) ).level( float( 0 ) ).toVar();
-		const outward = boundary.ba.div( max( length( boundary.ba ), 1e-5 ) ).toVar();
-		// (the sand reads the swell at its nearest shore point, the place along the crest with it,
-		// so the swash is on the phase of the water it runs up from: the land's cells only copy the
-		// nearest water's)
-		const at = p.xz.sub( outward.mul( boundary.r ) ).toVar();
-		const field = this.surf.sample( this.toUV( at ) ).level( float( 0 ) ).toVar();
-		const coast = this.coastField.sample( this.toUV( at ) ).level( float( 0 ) );
-		const swell = length( field.yz ).toVar();
-		// (the share of the waves arriving, under what the shallowest water on their way in let
-		// through, read a few metres off the shore, where that limit is not yet the shore's own film
-		// of water: a lagoon's beach behind a reef's crest takes the small waves the crest let pass)
-		const offshore = this.swellField.sample( this.toUV( at.add( outward.mul( SWASH_OFFSHORE ) ) ) ).level( float( 0 ) ).g;
-		const arriving = min( swell, offshore.div( max( this.surfAmplitude.mul( SURF.top ), 1e-3 ) ) );
-		const uprush = mix( outward.negate(), field.yz.div( max( swell, 1e-5 ) ), smoothstep( 0, 0.05, swell ) );
-		return { coast: vec4( field.x, coast.g.mul( arriving ), field.w, 0 ), shore: vec3( coast.r, uprush ) };
-
-	}
-
-	/**
-	 * The swash on the beach's sand at p (world, m), from what it reads of the shore there
-	 * (`swashCoast`: `coast`, `shore`), where the sand rises at `slope` (rise over run) and a
-	 * pixel covers `footprint` (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from
-	 * `sunDir`: ( sheet, film, wet, foam ) of Surf.ts `swash`, its foam's `shade` and the swash
-	 * marks' `mark`, the still lap alone off the beaches. For the island's sand (GroundLook.ts), which
-	 * reads it in place of a fixed wet band at the water's edge.
-	 */
-	swashAt( coast: THREE.Node<'vec4'>, shore: V3, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F; mark: F } {
-
-		const berm = float( this.coast ? this.coast.berm : 1 );
-		// (the uprush's direction, interpolated between vertices: normalised again)
-		const dir = shore.yz.div( max( length( shore.yz ), 1e-4 ) );
-		const { sheet, film, wet, foam, shade, mark } = swash( { h: p.y.sub( this.waterAt ), p: p.xz, slope, foreshore: shore.x, berm, beach: coast.y, arriving: float( 1 ), T: coast.x, q: coast.zw, dir, footprint, clock: this.clock, lace, sunDir } );
-		return { swash: vec4( sheet, film, wet, foam ), shade, mark };
 
 	}
 
