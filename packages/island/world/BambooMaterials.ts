@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, fwidth, mix, mx_noise_float, positionGeometry, smoothstep, vec3 } from 'three/tsl';
 import { GroundBounceLightingModel, CANOPY_SHADE, receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, CROWN_DRAG, branchBend, mainBend, useSpecular, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, plantTint, type LeafAtlas, type PlantTint, rootHash, writeMeter, tuneUniform } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
-import { CULM, LEAF_ATLAS_MEAN, LEAF_BAND_FACTORS, LEAF_COLOURS, LEAF_MEAN, LEAF_SHARE, LEAF_UNDER, MOTTLE, NODE_RING, leafBandColour, leafBandOf, srgbToLinear } from './BambooColours.ts';
+import { CULM, LEAF_ATLAS_MEAN, LEAF_BACK, LEAF_BAND_FACTORS, LEAF_COLOURS, LEAF_DRY, LEAF_MEAN, LEAF_SHARE, LEAF_UNDER, MOTTLE, NODE_RING, leafBandColour, leafBandOf, srgbToLinear } from './BambooColours.ts';
 import { GROVES } from './BambooGroves.ts';
 
 // The bamboo's surfaces (Bamboo.ts): its culms and its leaves.
@@ -31,7 +31,9 @@ import { GROVES } from './BambooGroves.ts';
 // stalk and lighter toward the tip; two to four at a twig's end in an open fan pointing on with it
 // (the painters' 个, not a star), the twigs off a branchlet that zigzags a little at its nodes (a
 // 2x2 atlas of sprays on the trees' painter, vegetation/TreeSurfaces.ts). The atlas is a clear green
-// with small changes of lightness between its leaves and a few old yellow ones; each plant lays its
+// with small changes of lightness between its leaves, a few old yellow ones and a quarter of them
+// with a browned, dried tip (BambooColours.ts LEAF_DRY); a card's back face, the leaves' undersides,
+// a duller, bluer green (LEAF_BACK). Each plant lays its
 // own colour over it from a band (BambooColours.ts LEAF_BAND: a dull grey green, a clear saturated
 // green, a pale yellow green), at its place on the band carried in its instance's `look` w (Bamboo.ts,
 // from the culm's seed), so crown differs from crown in hue and lightness while their mean stays
@@ -187,6 +189,8 @@ function leafHalf( t: number ): number {
 export function leafAtlas( size = 512 ): LeafAtlas {
 
 	const rng = mulberry32( 0xb3b0 );
+	// the dry tips draw from a stream of their own, so the sprays' layout does not change with them
+	const dryRng = mulberry32( 0xd21e );
 	const paint = new LeafPainter( size, rng, CURVE, LEAF_UNDER );
 	const tile = size / 2;
 
@@ -206,6 +210,7 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 		const width = length * ( 0.13 + 0.04 * rng() );
 		const bend = ( rng() - 0.5 ) * length * 0.25;
 		const path = leafPath( length, width, bend );
+		const dry = dryRng() < LEAF_DRY.share, brown = dryRng();
 		paint.leaf( path, x, y, angle, width, [ r, g, b ], ( gc ) => {
 
 			// darker at its stalk, lighter toward its tip; the half away from the light a little
@@ -227,6 +232,19 @@ export function leafAtlas( size = 512 ): LeafAtlas {
 			gc.moveTo( 0, 0 );
 			for ( let k = 1; k <= 8; k ++ ) gc.lineTo( length * 0.92 * k / 8, bend * ( 0.92 * k / 8 ) ** 2 );
 			gc.stroke();
+			if ( ! dry ) return;
+			// a browned, dried tip over blade and midrib alike, rising from LEAF_DRY.from of its length
+			const [ c0, c1 ] = LEAF_DRY.colours;
+			const straw = c0.map( ( v, k ) => Math.round( v + ( c1[ k ] - v ) * brown ) ).join( ',' );
+			const tip = gc.createLinearGradient( 0, 0, length, 0 );
+			tip.addColorStop( LEAF_DRY.from, `rgba(${ straw },0)` );
+			tip.addColorStop( LEAF_DRY.full, `rgba(${ straw },${ LEAF_DRY.strength })` );
+			tip.addColorStop( 1, `rgba(${ straw },${ LEAF_DRY.strength })` );
+			gc.save();
+			gc.clip( path );
+			gc.fillStyle = tip;
+			gc.fillRect( 0, - width - Math.abs( bend ), length * 1.1, 2 * ( width + Math.abs( bend ) ) );
+			gc.restore();
 
 		} );
 
@@ -338,14 +356,14 @@ export const LEAF_TRANSLUCENCY = tuneUniform( 'lighting.vegetation.bambooTranslu
 /** The leaves' material: the trees' leaf material on the atlas over a plant draw's prototype
  * (PlantInstances.ts), swaying with each culm (from its foot), fluttering, toned by the plant's
  * `look` z (1 for every culm), coloured by its place on the leaf band (`look` w,
- * `BAMBOO_TINT`); half translucent (`LEAF_TRANSLUCENCY`: the strength of
+ * `BAMBOO_TINT`), its cards' back faces the leaves' undersides (`LEAF_BACK`); half translucent (`LEAF_TRANSLUCENCY`: the strength of
  * the light through them, VegetationLighting; a leaf's diffuse does not wrap), firmer leaves than
  * the meadow's blades. */
 export function leafMaterial( shared: Shared, atlas: LeafAtlas, plants: PlantInstances ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex();
 	const material = treeLeaves( shared, atlas, v.foot, {
-		name: 'bamboo leaves', roughness: 0.75, wind: BAMBOO_WIND, branches: true, tint: BAMBOO_TINT, tone: 0.22, translucency: LEAF_TRANSLUCENCY,
+		name: 'bamboo leaves', roughness: 0.75, wind: BAMBOO_WIND, branches: true, tint: BAMBOO_TINT, tone: 0.22, translucency: LEAF_TRANSLUCENCY, back: LEAF_BACK,
 		place: placeVertex( v ), shade: v.lookVarying.z, tintAt: v.lookVarying.w,
 	} );
 	// the screen-space ambient occlusion (post/GTAO.ts) and shade on the key (post/MeadowShadows.ts)

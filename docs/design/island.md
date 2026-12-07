@@ -349,7 +349,8 @@ returns:
   or blue-grey bars. The old text gives the bamboo its name; no culm is purple.
 - Its leaves are nearly as matte as the meadow's blades: no pale sheen over a crown, whose lit
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
-  deep in a grove are darker.
+  deep in a grove are darker. Up close, about a quarter of the leaves have a browned, dried tip and
+  a few are old and yellow; a leaf's underside is a duller, bluer green than its upper face.
 - Each plant's leaves take their own colour along one band, from a dull grey green through a clear
   saturated green to a pale yellow green, hue and lightness together. Few plants sit toward the
   dull end and most between the middle and the pale end, so a grove's crowns read as many greens

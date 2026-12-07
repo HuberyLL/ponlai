@@ -21,13 +21,22 @@ export const MOTTLE = { cover: 0.3, top: 0.25 } as const;
 /** The ring at each node: its width (of the internode), its colour over the internode's (a pale
  * yellowish band, its luminance about 1.37 times), and the darker band of the same width above it. */
 export const NODE_RING = { width: 0.025, light: [ 1.45, 1.38, 1.12 ], dark: 0.85 } as const;
-
 /** The leaves' own colours in the atlas (sRGB) and their shares: a clear green about the band's
  * middle (LEAF_BAND), a little darker and lighter ones, and a few old yellow leaves; each leaf a
  * little lighter or darker again (BambooMaterials.ts leafAtlas). A crown's colour is its plant's,
  * from the band; the atlas keeps only small changes of lightness between its leaves. */
 export const LEAF_COLOURS = [ [ 74, 105, 53 ], [ 67, 98, 49 ], [ 81, 112, 57 ], [ 150, 132, 76 ] ] as const;
 export const LEAF_SHARE = [ 0.45, 0.27, 0.25, 0.03 ] as const;
+/** The leaves' dry tips: the `share` of the leaves whose tip has browned and dried, painted over the
+ * leaf from `from` of its length, rising to `strength` at `full` and held to the tip, in a straw
+ * brown between `colours` (sRGB, tidewater's palm leaflets' dry tips) by a draw per leaf. `area` is
+ * the share of a leaf's area that covers, weighted by its rise (the outline's,
+ * BambooMaterials.ts leafHalf, past `from`). */
+export const LEAF_DRY = { share: 0.25, from: 0.8, full: 0.86, strength: 0.85, colours: [ [ 140, 122, 74 ], [ 110, 91, 57 ] ], area: 0.046 } as const;
+/** The leaves' undersides over their upper faces (linear factors): duller and a little bluer, the
+ * glaucous underside of a Phyllostachys leaf, about as light as the upper face. A card's front faces
+ * out from the culm and up (Bamboo.ts), as a leaf's upper face does. */
+export const LEAF_BACK = [ 0.84, 0.9, 1 ] as const;
 
 /** The crowns' mean albedo (linear): red about 0.6 of green, below the meadow blades' 0.7, so the
  * crowns stay a little cooler than the meadow in every light, and blue about a quarter of it,
@@ -71,25 +80,30 @@ export function leafBandColour( t: number ): [ number, number, number ] {
 
 }
 
-/** The atlas's mean colour (linear), its leaves' colours by their shares. */
-export const LEAF_ATLAS_MEAN = [ 0, 1, 2 ].map( ( c ) => LEAF_COLOURS.reduce( ( sum, rgb, k ) => sum + srgbToLinear( rgb[ c ] ) * LEAF_SHARE[ k ], 0 ) ) as [ number, number, number ];
+/** The atlas's mean colour (linear), its leaves' colours by their shares, with the dry tips' brown
+ * over their share of the leaves' area. */
+const DRY_COVER = LEAF_DRY.share * LEAF_DRY.area * LEAF_DRY.strength;
+export const LEAF_ATLAS_MEAN = [ 0, 1, 2 ].map( ( c ) => {
+
+	const leaves = LEAF_COLOURS.reduce( ( sum, rgb, k ) => sum + srgbToLinear( rgb[ c ] ) * LEAF_SHARE[ k ], 0 );
+	const dry = LEAF_DRY.colours.reduce( ( sum, rgb ) => sum + srgbToLinear( rgb[ c ] ), 0 ) / LEAF_DRY.colours.length;
+	return leaves * ( 1 - DRY_COVER ) + dry * DRY_COVER;
+
+} ) as [ number, number, number ];
 
 /** Each plant's factor over the atlas at the band's three keys (linear), the plant's colour over
  * the atlas's mean, which the leaves' material lays over the atlas (BambooMaterials.ts BAMBOO_TINT). */
 export const LEAF_BAND_FACTORS = [ LEAF_BAND.dark, LEAF_BAND.middle, LEAF_BAND.light ].map( ( key ) => key.map( ( v, c ) => v / LEAF_ATLAS_MEAN[ c ] ) as [ number, number, number ] );
 
-/** The crowns' mean albedo (linear): the atlas's mean times each plant's factor, averaged over
- * the plants' places on the band (the ambient probes', AmbientProbes.ts). */
-export const LEAF_MEAN = [ 0, 1, 2 ].map( ( c ) => {
-
-	const [ f0, f1, f2 ] = LEAF_BAND_FACTORS.map( ( f ) => f[ c ] ), s = LEAF_BAND.darkShare;
-	return LEAF_ATLAS_MEAN[ c ] * ( s * ( f0 + f1 ) / 2 + ( 1 - s ) * ( f1 + f2 ) / 2 );
-
-} ) as [ number, number, number ];
+/** The crowns' mean albedo (linear, the ambient probes', AmbientProbes.ts): the atlas's mean times
+ * each plant's factor, averaged over the plants' places on the band, is `LEAF_CROWNS` by the band's
+ * middle (LEAF_BAND), whatever the atlas's mean; taken as the constant, so the probes' input does
+ * not move by a rounding when the atlas changes. */
+export const LEAF_MEAN = LEAF_CROWNS;
 
 /** The atlas's ground under its leaves (sRGB): their mean colour, so its mips keep the leaves'
- * colour at their edges (vegetation/TreeSurfaces.ts LeafPainter). Both faces of a leaf take the
- * atlas's colour. */
+ * colour at their edges (vegetation/TreeSurfaces.ts LeafPainter). A card's back face takes LEAF_BACK
+ * over the atlas's colour (BambooMaterials.ts leafMaterial). */
 export const LEAF_UNDER = `rgb(${ LEAF_ATLAS_MEAN.map( ( v ) => Math.round( 255 * linearToSrgb( v ) ) ).join( ',' ) })`;
 
 /** An 8-bit sRGB value in linear. */
