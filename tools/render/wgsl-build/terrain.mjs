@@ -50,7 +50,7 @@ export default async function ( { renderer } ) {
 	const detail = array( 'detail', 5 );
 	const tex = {
 		soil: array( 'soil', 2 ),
-		heights: texture( detail ).depth( 0 ), normalsA: texture( detail ).depth( 1 ), normalsB: texture( detail ).depth( 2 ), lace: texture( detail ).depth( 3 ),
+		heights: texture( detail ).depth( 0 ), normalsA: texture( detail ).depth( 1 ), normalsB: texture( detail ).depth( 2 ), lace: texture( detail ).depth( 3 ), sand: texture( detail ).depth( 4 ),
 		scanAlbedo: array( 'scanAlbedo', 2, THREE.SRGBColorSpace ), scanDetail: array( 'scanDetail', 2 ),
 	};
 	const waveMaps = new WaveMaps( renderer, { cascades: 3, sizes: [ 250, 50, 10 ], derivatives: array( 'derivatives', 3 ) } );

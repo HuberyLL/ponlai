@@ -2,6 +2,11 @@
  * hash22 is "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW).
  * SPDX-FileCopyrightText: Copyright (c) 2014 David Hoskins
  * SPDX-License-Identifier: MIT
+ *
+ * The sand layer's grain and fbm (`sandBake`) adapted from tidewater by Daniel Greenheck
+ * (https://github.com/dgreenheck/tidewater).
+ * SPDX-FileCopyrightText: Copyright (c) 2026 DRG Software Solutions LLC
+ * SPDX-License-Identifier: MIT
  */
 
 import * as THREE from 'three/webgpu';
@@ -21,6 +26,8 @@ import { laceTexture } from '../ocean/SurfFoam.ts';
 //   normalsB  RG sand normal             B crack mask      A low-frequency variation
 //   lace      the surf's lace (ocean/SurfFoam.ts `laceTexture`, generated on the CPU), upsampled:
 //             the swash's foam on the sand reads it here, so the sand takes no binding of its own
+//   sand      RG the grain's slope (`SAND_GRAIN_SLOPE`)   B the beach sand's grain   A smooth fbm
+//             (`sandBake`: tidewater's sand grain and its generic fbm)
 // All periodic over [0, 1), mipmapped, anisotropic. Each is baked into a 2D target of its own (the
 // normals read the heights), then every level of the five is copied into the layers of one array
 // texture (`DETAIL_LAYER`), which the materials read: one binding where there were four, the same
@@ -136,6 +143,27 @@ const crackBake = ( q: V2 ) => Fn( () => {
 
 } )();
 
+// The beach sand's grain and a smooth fbm, as tidewater's detail texture has them (its
+// world/terrain/DetailTextures.js, channels B and A): the grain is gradient noise of 180 and 90 cells
+// a tile, 0.45 + 0.2 ( 0.55 n180 + 0.45 n90 ) (its sparse pebbles left out); the fbm five octaves
+// from 4 cells a tile, 0.5 + 0.55 fbm. (Its seeds are ours: the second octave's lattice and the
+// fbm's tile are offset, so neither repeats the other noises here.) The grain's slope d/du, d/dv (a tile's units) is taken from
+// the same function at half a texel each way and stored over SAND_GRAIN_SLOPE about 0.5, so a
+// material bends its normal by it where tidewater takes the screen derivatives of the height.
+/** The grain's slope (per tile) that the sand layer's RG store as 0 and 1. */
+export const SAND_GRAIN_SLOPE = 160;
+const sandGrain = Fn( ( [ q ]: [ V2 ] ) => pnoise( q.mul( 180 ), vec2( 180 ) ).mul( 0.55 ).add( pnoise( q.mul( 90 ).add( vec2( 37.5, 11.5 ) ), vec2( 90 ) ).mul( 0.45 ) ).mul( 0.2 ).add( 0.45 ) )
+	.setLayout( { name: 'sandGrain', type: 'float', inputs: [ { name: 'q', type: 'vec2' } ] } );
+const sandBake = ( q: V2, size: number ) => Fn( () => {
+
+	const e = 0.5 / size;
+	const du = sandGrain( q.add( vec2( e, 0 ) ) ).sub( sandGrain( q.sub( vec2( e, 0 ) ) ) ).div( 2 * e );
+	const dv = sandGrain( q.add( vec2( 0, e ) ) ).sub( sandGrain( q.sub( vec2( 0, e ) ) ) ).div( 2 * e );
+	const slope = vec2( du, dv ).div( SAND_GRAIN_SLOPE ).mul( 0.5 ).add( 0.5 );
+	return vec4( clamp( slope, 0, 1 ), clamp( sandGrain( q ), 0, 1 ), clamp( fbm( q.add( vec2( 0.37, 0.61 ) ), 4, 5 ).mul( 0.55 ).add( 0.5 ), 0, 1 ) );
+
+} )();
+
 export interface DetailTextures {
 	// the baked maps: each a layer of one array texture (`DETAIL_LAYER`), sampled as
 	// `texture( tex.heights, uv )`
@@ -143,13 +171,14 @@ export interface DetailTextures {
 	lace: THREE.TextureNode;
 	normalsA: THREE.TextureNode;
 	normalsB: THREE.TextureNode;
+	sand: THREE.TextureNode;
 	// the scans, a layer per file given: colour (sRGB) and detail (normal x, y and roughness)
 	scanAlbedo: THREE.DataArrayTexture;
 	scanDetail: THREE.DataArrayTexture;
 }
 
 /** The baked maps' layers in their array texture. */
-export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, lace: 3 } as const;
+export const DETAIL_LAYER = { heights: 0, normalsA: 1, normalsB: 2, lace: 3, sand: 4 } as const;
 
 // The scans' texels on a side. One array per map (colour, detail), a layer per scan, keeps a
 // material that reads several within WebGPU's 16 sampled textures.
@@ -209,7 +238,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 
 	};
 
-	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), lace = make( 'lace' );
+	const heights = make( 'heights' ), normalsA = make( 'normalsA' ), normalsB = make( 'normalsB' ), lace = make( 'lace' ), sand = make( 'sand' );
 	const quad = new THREE.QuadMesh( new THREE.NodeMaterial() );
 	const render = ( rt: THREE.RenderTarget, node: THREE.Node ) => {
 
@@ -240,9 +269,10 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 	render( normalsB, vec4( ns.xy.mul( 0.5 ).add( 0.5 ), cl.x, cl.y ) );
 	const laceMap = laceTexture();
 	render( lace, texture( laceMap, uv() ).level( float( 0 ) ) );
+	render( sand, sandBake( uv(), size ) );
 
 	renderer.setRenderTarget( prev );
-	const detail = detailArray( renderer, [ heights, normalsA, normalsB, lace ], size );
+	const detail = detailArray( renderer, [ heights, normalsA, normalsB, lace, sand ], size );
 	const layer = ( i: number ) => texture( detail ).depth( int( i ) );
 
 	// Scans supply what the generated textures do not (the island's: the stone's irregular mineral
@@ -250,7 +280,7 @@ export async function bakeProceduralTextures( renderer: THREE.WebGPURenderer, sc
 	const [ scanAlbedo, scanDetail ] = await Promise.all( [ scanArray( scans, '_albedo.jpg', THREE.SRGBColorSpace ), scanArray( scans, '_detail.png', THREE.NoColorSpace ) ] );
 	return {
 		heights: layer( DETAIL_LAYER.heights ), lace: layer( DETAIL_LAYER.lace ),
-		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ), scanAlbedo, scanDetail,
+		normalsA: layer( DETAIL_LAYER.normalsA ), normalsB: layer( DETAIL_LAYER.normalsB ), sand: layer( DETAIL_LAYER.sand ), scanAlbedo, scanDetail,
 	};
 
 }

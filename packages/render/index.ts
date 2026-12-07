@@ -43,7 +43,7 @@ export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwa
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
 export { heightBlend, hexReadScan } from './materials/HexTiling.ts';
 export type { HexScan } from './materials/HexTiling.ts';
-export { bakeProceduralTextures } from './materials/ProceduralTextures.ts';
+export { bakeProceduralTextures, SAND_GRAIN_SLOPE } from './materials/ProceduralTextures.ts';
 export type { DetailTextures } from './materials/ProceduralTextures.ts';
 export { selectVec3 } from './materials/Select.ts';
 export { DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness } from './materials/Wetness.ts';

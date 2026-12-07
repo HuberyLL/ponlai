@@ -45,6 +45,12 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 //   - the normal from the cascades' slopes over their horizontal stretch (WaterSurface), with
 //     near-field capillary ripples (in the reflection and the glint, not the refraction), the rocky
 //     shore's reflected wave and the rain's rings
+//   - the grid's rise and fall held under the depth-limited wave (`BREAKING`): in water d deep no
+//     wave stands higher than 0.78 d, so its crest and trough stay within 0.39 d of the still level
+//     and the water's edge on a beach stays at the still waterline, where the sand's swash takes
+//     the waves up the sand (ShoreWaves.ts, Surf.ts); the grid's cells, a metre and a half wide by
+//     the island, drew the edge where the cell's slope met the sand instead, a crest's cell running
+//     a metre up the beach and a trough's baring the sand under the still level
 //   - the sea's large-scale detail in world space (SeaDetail): gusts roughen the short waves the
 //     pixel cannot resolve and the near ripples, slicks smooth them, gusts and windrows add whitecaps;
 //     around the island the gusts are the meadow's, read in the vertex stage
@@ -309,6 +315,20 @@ const BELOW_HORIZON = 0.6;
 // wide for them (`far`: the panorama takes over over the level below it); and how far (m) a ray is
 // followed where the mirror drew nothing along the flat sea's ray.
 const MIRROR_EDGE = 0.04;
+
+// The depth-limited wave: no wave stands higher than 0.78 of the water's depth (McCowan's limit for
+// a solitary wave, 1894, the breaker index of the surf zone's saturated waves: Thornton and Guza,
+// "Transformation of wave height distribution", J. Geophys. Res. 88, 1983). The grid's height
+// about the still level is held under half of it at its bed, by a smooth limit that leaves a
+// swing under half the cap as it is (within 1.5 %).
+const BREAKING = 0.78;
+const depthLimited = ( rise: F, bed: F, level: F ): F => {
+
+	const cap = max( level.sub( bed ), 0 ).mul( BREAKING / 2 ).add( 1e-3 );
+	const r = rise.div( cap ).toVar();
+	return rise.div( sqrt( sqrt( r.mul( r ).mul( r.mul( r ) ).add( 1 ) ) ) );
+
+};
 const MIRROR_LOD = { far: 7 } as const;
 const MIRROR_FAR = 1e4;
 
@@ -339,11 +359,18 @@ const SEEN_SKY = { near: 200, far: 2000 } as const;
 // water (its mean error about 6 %, at most about 15 %); most of the sea in the island view is seen
 // past that, and takes it with a larger error, though the lower the view the more the reflection
 // rules the sea. Their angular correction of bb (equations 10 and 11) is left out, as small within
-// that range. Their denominator ( 1 - 1.5 rrs ) is left out too: 1.5 rrs is about 0.1 to 1.6 % over
-// deep water (red to blue) and up to about 4 % over shallow sand, under the model's own error. The
-// radiance under the surface leaves it at 1 / n^2 (the change of the beam's solid angle); the
-// surface's own transmittance 1 - F is the blend with the reflection.
-export const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ] } as const;
+// that range. The radiance under the surface leaves it at 1 / n^2 (the change of the beam's solid
+// angle) over their denominator ( 1 - 1.5 rrs ) (`back`), the light the surface reflects back down
+// and the floor sends up again, with rrs the column's whole below-surface reflectance (floor and
+// body over E_d( 0- )): about 0.1 to 1.6 % over deep water (red to blue), but a fifth over a pale
+// sand floor in the shallows (its albedo about 0.45 under the water, rrs about 0.14), where leaving
+// it out drew the sand under the water's edge a quarter darker than the same sand wet in the air
+// beside it. rrs is the column's mean over the light, so it is taken in luminance, and held under
+// the palest floor's (`rrsMax`: an albedo of 0.6 over pi): read pixel by pixel, the caustics and the
+// sun's focusing on the floor swing the ratio far above the column's mean, and per channel they
+// pushed its reddest channel furthest, an orange cast along the water's edge. The surface's own
+// transmittance 1 - F is the blend with the reflection.
+export const WATER_BODY = { rrs: [ 0.084, 0.170 ], column: [ 1.03, 2.4 ], floor: [ 1.04, 5.4 ], back: 1.5, rrsMax: 0.6 / Math.PI } as const;
 
 // The surf's water, as tidewater's surf-zone medium: bubbles the waves mix down behind the white
 // water (none on dry sand) and fine sediment they
@@ -621,8 +648,10 @@ export class Water {
 		const geometric = float( 1 ).sub( smoothstep( 600, 1500, far ) );
 		const d = weighted( disps, weights, fineWeight ).mul( geometric );
 		const material = new THREE.NodeMaterial();
-		const displaced = vec3( xz.x.add( d.x ), shared.waterLevel.add( d.y )
-			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), xz.y.add( d.z ) );
+		// (the rise held under the depth-limited wave at the grid point's bed, BREAKING)
+		const bed = shoreWaves.floorAt( xz ).toVar();
+		const displaced = vec3( xz.x.add( d.x ), shared.waterLevel.add( depthLimited( d.y
+			.add( shoreWaves.surfaceAt( xz.add( d.xz ), shared.time ).x ), bed, shared.waterLevel ) ), xz.y.add( d.z ) );
 		material.positionNode = displaced;
 		// the skirt's outer ring at the eye's height (`onHorizon`)
 		material.vertexNode = Fn( () => {
@@ -653,7 +682,7 @@ export class Water {
 			const shoreAt = xz.add( dp.xz );
 			// (paused or across a cut the field baked before is not the previous frame's)
 			const shorePrevious = mix( shoreWaves.surfaceAt( shoreAt, shared.time ).x, shoreWaves.previousSurfaceAt( shoreAt ).x, this.shoreHistory );
-			const previous = vec3( xz.x.add( dp.x ), shared.waterLevel.add( dp.y ).add( shorePrevious ), xz.y.add( dp.z ) );
+			const previous = vec3( xz.x.add( dp.x ), shared.waterLevel.add( depthLimited( dp.y.add( shorePrevious ), bed, shared.waterLevel ) ), xz.y.add( dp.z ) );
 			// (the skirt's outer ring at the eye's height then and now, as the clip position has it; the
 			// position stays the surface's, see `onHorizon`)
 			const raised = ( p: V3, eye: F ) => vec3( p.x, mix( p.y, eye, onHorizon( xz ) ), p.z );
@@ -1086,8 +1115,11 @@ export class Water {
 			const floorSeen = sceneCol.mul( exp( kappa.mul( duFloor ).mul( pathLen ).negate() ) ).toVar();
 			const bodySun = edSun.mul( rrsDeep ).mul( float( 1 ).sub( exp( kappa.mul( depthV.div( muS ).add( duColumn.mul( pathLen ) ) ).negate() ) ) ).toVar();
 			const bodySky = edSky.mul( rrsDeep ).mul( float( 1 ).sub( exp( kappa.mul( depthV.mul( SKY_PATH ).add( duColumn.mul( pathLen ) ) ).negate() ) ) ).toVar();
-			// (the radiance under the surface leaves it at 1 / n^2; the surface's 1 - F is the blend's below)
-			const transmitted = floorSeen.add( bodySun ).add( bodySky ).mul( 1 / ( IOR * IOR ) ).toVar();
+			// (the radiance under the surface leaves it at 1 / n^2 over Lee's ( 1 - 1.5 rrs ), the light the
+			// surface sends back down and the floor up again; the surface's 1 - F is the blend's below)
+			const upwelling = floorSeen.add( bodySun ).add( bodySky ).toVar();
+			const rrs = lum( upwelling ).div( max( lum( edSun.add( edSky ) ), 1e-6 ) ).min( WATER_BODY.rrsMax );
+			const transmitted = upwelling.mul( 1 / ( IOR * IOR ) ).div( float( 1 ).sub( rrs.mul( WATER_BODY.back ) ) ).toVar();
 
 			// ---- foam: a bright diffuse scatterer (albedo 0.85) under the wrapped sun and the sky
 			const foamLight = keyLight.mul( min( vKeyShadow.mul( FOAM_SHADOW_GAIN ), 1 ) );
