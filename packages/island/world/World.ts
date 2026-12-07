@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
-import type { ReefMapNodes, Swash } from '../materials/GroundLook.ts';
+import type { ReefMapNodes } from '../materials/GroundLook.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP } from './WorldShapes.ts';
 import { GROUND_SIZE } from './SeabedTile.ts';
@@ -47,13 +47,12 @@ export interface WorldMeshes {
 }
 
 /** The world's meshes; the sea floor reads `reefMap`, the floor round the reefs (GroundLook.ts
- * ReefMapNodes, which life/ReefMap.ts fills); `swash`: the beaches' swash the sand draws
- * (GroundLook.ts `Swash`). */
-export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, reefMap: ReefMapNodes, swash?: Swash ): WorldMeshes {
+ * ReefMapNodes, which life/ReefMap.ts fills). */
+export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, reefMap: ReefMapNodes ): WorldMeshes {
 
 	const group = new THREE.Group();
 	group.name = 'world';
-	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, swash } );
+	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
 	const island = new THREE.Group();
 	island.name = 'island';

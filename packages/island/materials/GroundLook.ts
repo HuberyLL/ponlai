@@ -5,7 +5,7 @@
  */
 import type * as THREE from 'three/webgpu';
 import {
-	If, attribute, texture, float, vec2, vec3, vec4, mat2, normalize, mix, smoothstep, max, min, abs, sin, cos, pow, dot, sqrt, length, fract, select, dFdx, dFdy,
+	If, attribute, texture, float, vec2, vec3, vec4, mat2, normalize, mix, smoothstep, max, min, abs, sin, cos, pow, dot, sqrt, length, fract, select, dFdx, dFdy, mx_noise_float,
 	positionWorld, normalWorldGeometry,
 } from 'three/tsl';
 import { wetAlbedo, SAND_GRAIN_SLOPE, type Shared } from '../../render/index.ts';
@@ -58,28 +58,21 @@ import { SHELF_CEILING } from '../world/Heights.ts';
 //   as the relief it bends the normal by (SAND.grainRelief, m), in the light, and trodden patches a
 //   little darker on the dry sand; the water in the sand evens out part of the relief. Its relief
 //   gives way under the sea, where the floor's sand has none. Its sparse pebbles are left out;
-// - the swash (render's ocean/Surf.ts `swash`, read through the shore's waves): the sheet of each
-//   wave's uprush and backwash, the sand it leaves wet, glossy as it has just drained (`rough`:
-//   0.42 to 0.16 under the film, as tidewater's beach) and darker as long as the water stays in it,
-//   the sheet's water smoothing the sand's relief under ripples of its own as it deepens, and its
-//   foam: the white water riding the uprush's edge, the sheet's bubbles and the lines left at its
-//   reach (tidewater's surf foam on its lace, render's ocean/SurfFoam.ts), shaded in its lumps'
-//   own shadows and crevices (`foamShade`). It is the only wet edge at the
-//   water: the sand has no fixed wet band of its own, so a calm beach shows the swash's still lap
-//   alone (a wet band at the water that does not move with the swell);
+// - the lap: a still band of wet sand at the water, SAND.lap high, glossy under a film near the
+//   water (`rough`: 0.16 under the film to 0.42 as it thins, as tidewater's beach) and dark above
+//   it, its edge ragged over the sand's bumps and wandering where the water soaks in unevenly. The
+//   beach has no swash: the waves run out at the waterline (render's ocean/Surf.ts), and the band
+//   does not move with them;
 // - the damp sand below the berm, darkened as wet ground is (Wetness.ts `wetAlbedo`, Lekner and
 //   Dorf) in drying patches, faintly: the water held in the sand under the berm, its upper edge
 //   wandering over a few metres;
-// - the swash marks (Surf.ts `swash`): thin, broken arcs of grit at the reach of the last waves'
-//   uprushes, where no later one has run past, a few that cross;
 // - no wrack line: on a beach whose berm is metres wide, a strand of dried weed along its top read
 //   as dark specks across the middle of the dry sand;
 // - wind ripples on the dry sand, crests across the prevailing wind (Meadow.ts UPWIND)
 //   SAND.ripple m apart, bent by the slow noises; finer sand on their crests, so they show in the
 //   colour as well as the light; faded by their phase's screen derivative before they alias.
 // These are tidewater's beach terms, scaled to this island's heights (its berm at 0.9 to 1.1 m).
-// The fades take the position's screen derivatives from the caller (the ripples' and the marks'
-// phases change over a pixel by their main term's: the noises bending them vary over metres), so the
+// The fades take the position's screen derivatives from the caller (the ripples' phase changes over a pixel by their main term's: the noises bending them vary over metres), so the
 // sand can be built in a branch that only the coast's pixels enter.
 
 type V2 = THREE.Node<'vec2'>;
@@ -89,18 +82,6 @@ type V4 = THREE.Node<'vec4'>;
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
 
-/** The beaches' swash (render's ocean/ShoreWaves.ts `swashCoast` and `swashAt`): `coast`, what it
- * reads of the shore at a point (its `coast`, and its `shore`: the foreshore slope and the uprush's
- * direction), read per vertex (the ground's fragments sample all the textures a stage may, and
- * the direction turns over metres); `at`, the swash from them at a point of
- * the sand where it rises at `slope` (rise over run) and a pixel covers `footprint` (m), its foam on
- * the surf's lace `lace` (the detail textures' layer) lit from `sunDir`: ( sheet, film, wet, foam ),
- * the foam's shade and the swash marks' share of the light. */
-export interface Swash {
-	coast: ( p: V3 ) => { coast: V4; shore: V3 };
-	at: ( coast: V4, shore: V3, p: V3, slope: F, footprint: F, lace: THREE.TextureNode, sunDir: V3 ) => { swash: V4; shade: F; mark: F };
-}
-
 /** The sand's albedo dry against under the water (TerrainMaterial.ts SUBMERGED_ROCK). */
 export const SAND_DRY = 1 / 0.94;
 // The ground's roughness under the water: the floor's sand and rock, and the beach's sand where the
@@ -109,8 +90,11 @@ const UNDER_ROUGH = 0.92;
 const SAND = {
 	// the damp sand's reach above the water (m), its patches' weight from little to most
 	damp: [ 0.95, 0.55 ], dampWeight: [ 0.18, 0.42 ],
-	// the swash's foam: its albedo (linear, as the water's foam is drawn on sand) and roughness
-	foam: { albedo: 0.62, rough: 0.75 },
+	// the lap: its height above the still water (m), how far (m) up the slope from its edge the film
+	// takes to deepen into a sheen, how far (m) below its edge the sand darkens, the size (m) of the
+	// bumps that make its edge ragged and how far (m) they push it, and the size (m) of the patches
+	// the water soaks into unevenly and how far (m) they move the wet sand's edge
+	lap: 0.25, thin: 1, seep: [ - 0.2, 0.45 ], rag: [ 0.7, 0.35 ], soak: [ 2.4, 0.6 ],
 	// wind ripples: spacing (m), the height they start on (m), their colour and relief
 	ripple: 0.105, rippleFrom: [ 0.2, 0.45 ], rippleTone: 0.12, rippleRelief: 0.005,
 	// roughness: dry, under a draining film (from fresh to drained)
@@ -184,8 +168,10 @@ export function sandDetail( tex: GroundTextures, p: V3, dpx: V3, dpy: V3 ): Sand
 export interface SandInput {
 	/** World position and its screen derivatives (taken in uniform control flow). */
 	p: V3; dpx: V3; dpy: V3;
-	/** The sea's level at the point (with the swash's wobble). */
+	/** The sea's still level. */
 	level: F;
+	/** The sand's slope (rise over run). */
+	slope: F;
 	/** The floor's sand under the water at the point (`floorSandAt`): clean in the
 	 * shallows, where the beach's dry sand is. */
 	floor: V3;
@@ -197,21 +183,13 @@ export interface SandInput {
 	fine: F;
 	/** The sand's fine grain as a tilt of its normal (the floor's). */
 	grain: V2;
-	/** The swash here: ( sheet, film, wet, foam ) (`Swash`). */
-	swash: V4;
-	/** The light the swash's foam lets reach it, 0 to 1 (`Swash` shade). */
-	foamShade: F;
-	/** The share of the light the swash marks take, 0 to 1 (`Swash` mark). */
-	swashMark: F;
-	/** The slope of the ripples on the swash's sheet, in world xz. */
-	sheetRipple: V2;
 	/** tidewater's reads of the detail for its sand (`sandDetail`). */
 	tw: SandDetail;
 }
 
 /** The beach's sand at a point: its albedo, roughness, the tilt of its normal in world xz (the
  * normal is ( x, 1, y ) on level ground) and how wet it is in the air (0 dry to 1 under a film). */
-export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, grain, swash, foamShade, swashMark, sheetRipple, tw }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
+export function beachSand( { p, dpx, dpy, level, slope, floor, broad, mottle, fine, grain, tw }: SandInput ): { albedo: V3; rough: F; tilt: V2; wet: F } {
 
 	const h = p.y.sub( level ).toVar();
 	const dry = floor.mul( SAND_DRY ).toVar();
@@ -240,23 +218,20 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const dRipple = pow( s, 0.6 ).mul( cos( phase ) ).mul( 0.8 * k * SAND.rippleRelief ).mul( windK );
 	const windSlope = wind.mul( dRipple );
 
-	// the swash's film and the water it leaves in the sand, and the damp sand below the berm, drying
-	// in mottled patches
-	const film = swash.y.toVar();
+	// the lap's film and the water it holds in the sand (in m along the slope from its edge, > 0 under
+	// it), and the damp sand below the berm, drying in mottled patches
+	const rag = mx_noise_float( vec3( p.xz.div( SAND.rag[ 0 ] ), 2.9 ) ).mul( SAND.rag[ 1 ] );
+	const soak = mx_noise_float( vec3( p.xz.div( SAND.soak[ 0 ] ), 7.3 ) ).mul( SAND.soak[ 1 ] );
+	const lapped = float( SAND.lap ).sub( h ).div( slope ).add( rag ).toVar();
+	const film = smoothstep( 0, SAND.thin, lapped ).toVar();
+	const lapWet = smoothstep( SAND.seep[ 0 ], SAND.seep[ 1 ], lapped.add( soak ) );
 	const patches = smoothstep( 0.3, 0.7, mottle.add( fine.sub( 0.45 ).mul( 0.6 ) ).add( broad.sub( 0.5 ).mul( 0.4 ) ) );
 	const damp = smoothstep( SAND.damp[ 0 ], SAND.damp[ 1 ], h.add( mottle.sub( 0.5 ).mul( 0.5 ) ).add( fine.sub( 0.5 ).mul( 0.15 ) ) ).mul( mix( float( SAND.dampWeight[ 0 ] ), float( SAND.dampWeight[ 1 ] ), patches ) );
-	// (under the still level the sand is soaked through, as the swash leaves it when a trough bares it)
+	// (under the still level the sand is soaked through, as a trough bares it)
 	const soaked = smoothstep( 0.01, - 0.01, h );
 	film.assign( max( film, soaked ) );
-	const wet = max( max( max( film, swash.z.mul( mix( float( 0.75 ), float( 1 ), patches ) ) ), damp ), soaked ).toVar();
+	const wet = max( max( max( film, lapWet.mul( mix( float( 0.75 ), float( 1 ), patches ) ) ), damp ), soaked ).toVar();
 	const albedo = wetAlbedo( dry, wet ).toVar();
-
-	// the swash marks at the reach of the last waves' uprushes
-	albedo.mulAssign( float( 1 ).sub( swashMark ) );
-	// the swash's foam, shaded in its own lumps' crevices and shadows (Surf.ts `swash`)
-	const F0 = SAND.foam;
-	const foam = swash.w.toVar();
-	albedo.assign( mix( albedo, vec3( F0.albedo ).mul( foamShade ), foam ) );
 
 	// under the water the sand as it is under water, the floor's: the wet darkening in air is the sea
 	// surface's there (Water.ts WATER_BODY), from just under the still level, where the water's edge
@@ -264,13 +239,11 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const under = smoothstep( 0, - SAND.waterline, h );
 	albedo.assign( mix( albedo, floor, under ) );
 	const wetRough = mix( float( SAND.rough.dry ), mix( float( SAND.rough.film[ 0 ] ), float( SAND.rough.film[ 1 ] ), float( 1 ).sub( film ) ), wet );
-	const rough = mix( mix( wetRough, float( F0.rough ), foam ), float( UNDER_ROUGH ), under );
-	// (the sheet's water smooths the sand's relief and ripples as it deepens, so only its thin edge
-	// is a flat mirror; the drained film keeps the grains' glints)
+	const rough = mix( wetRough, float( UNDER_ROUGH ), under );
 	// (tidewater's relief, the grain's and the ripples', evened out in part by the water in the sand;
 	// the grain's gone under the sea, where the floor's sand has none)
 	const relief = tw.grainSlope.mul( float( 1 ).sub( under ) ).add( windSlope ).mul( float( 1 ).sub( wet.mul( SAND.wetRelief ) ) );
-	const tilt = grain.sub( relief ).mul( float( 1 ).sub( swash.x.mul( 0.6 ) ) ).add( sheetRipple.mul( swash.x ) );
+	const tilt = grain.sub( relief );
 	return { albedo, rough, tilt, wet: wet.mul( float( 1 ).sub( under ) ) };
 
 }
@@ -473,15 +446,13 @@ const BANK = { roots: [ 0.3, 0.05 ], threads: 0.35, foot: [ 0.25, 0.5 ], rock: [
 const FOOT_AIR = 0.55, FOOT_DEEP = 0.6;
 
 /** What the island's material gives `coastGround`: the point and its screen derivatives, its
- * geometry's normal and a pixel's footprint (m); the sea (its level, the clock and the sun); the
- * beaches' swash and what it reads per vertex; the coast's ground's shares (the stone's, which
- * leaves none, and the bank's); and from the rock's own look what the bank's earth shares with it:
- * its triplanar heights' rock relief, the soil map's texel, the direction along the face, the rock's
- * bent normal and the sea's level with the swash's wobble. */
+ * geometry's normal; the sea (its level, the clock and the sun); the
+ * coast's ground's shares (the stone's, which leaves none, and the bank's); and from the rock's own
+ * look what the bank's earth shares with it: its triplanar heights' rock relief, the soil map's
+ * texel, the direction along the face, the rock's bent normal and the sea's level. */
 export interface CoastInput {
 	tex: GroundTextures; shared: Shared;
-	p: V3; dpx: V3; dpy: V3; n0: V3; footprint: F;
-	swash?: Swash; swashCoast?: { coast: V4; shore: V3 } | null;
+	p: V3; dpx: V3; dpy: V3; n0: V3;
 	stone: F; bankGround: F;
 	mottle: F; relief: F; soil: V4; along: F; nRock: V3; wl: F;
 }
@@ -490,7 +461,7 @@ export interface CoastInput {
  * COAST_GROUND): a beach's sand (`beachSand`, the floor's sand at its depth under the water) and a
  * grass bank's earth (BANK_EARTH, BANK), each's albedo, normal and roughness. Built only where
  * the stone leaves some of the ground (`stone` under 1). */
-export function coastGround( { tex, shared, p, dpx, dpy, n0, footprint, swash: swashOf, swashCoast, stone, bankGround, mottle: big2, relief, soil, along, nRock, wl }: CoastInput ) {
+export function coastGround( { tex, shared, p, dpx, dpy, n0, stone, bankGround, mottle: big2, relief, soil, along, nRock, wl }: CoastInput ) {
 
 	const sandC = vec3( 0 ).toVar(), bankC = vec3( 0 ).toVar(), sandN = n0.toVar(), bankN = n0.toVar();
 	const sandRough = float( 0.9 ).toVar(), bankRough = float( 0.96 ).toVar();
@@ -500,28 +471,13 @@ export function coastGround( { tex, shared, p, dpx, dpy, n0, footprint, swash: s
 		// matches the floor's where they meet
 		const { H: Hs, B: Bs, broad } = floorDetail( tex, p, { dpx, dpy } );
 		const detail = vec3( Hs.x, Hs.y, 0.5 );
-		// The swash, where it can reach (its run-up stays under 2 m on any sand); the run of the
-		// sand's slope from the geometry's normal; its foam on the surf's lace.
-		const swash = vec4( 0 ).toVar(), foamShade = float( 1 ).toVar(), swashMark = float( 0 ).toVar();
-		if ( swashOf && swashCoast ) If( p.y.sub( shared.waterLevel ).lessThan( 2 ), () => {
-
-			const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
-			const s = swashOf.at( swashCoast.coast, swashCoast.shore, p, slope, footprint, tex.lace, shared.sunDir );
-			swash.assign( s.swash );
-			foamShade.assign( s.shade );
-			swashMark.assign( s.mark );
-
-		} );
-		// the ripples on the swash's sheet: the floor's relief at a few decimetres, drifting
-		const wq = p.xz.mul( 0.45 ).add( vec2( shared.time.mul( 0.07 ), shared.time.mul( - 0.05 ) ) );
-		const Ws = texture( tex.normalsB, wq ).grad( dpx.xz.mul( 0.45 ), dpy.xz.mul( 0.45 ) );
-		// (the sea's still level: the swash is the only wet edge at the water, `beachSand`; under
-		// the water the floor's sand at the point's depth, silted below the shallows as the floor's
-		// tiles beside it are: the clean sand drew a pale band along the rock's foot)
+		// the run of the sand's slope from the geometry's normal (rise over run), for the lap
+		const slope = sqrt( max( float( 1 ).sub( n0.y.mul( n0.y ) ), 0 ) ).div( max( n0.y, 0.2 ) ).clamp( 0.03, 0.6 );
+		// (under the water the floor's sand at the point's depth, silted below the shallows as the
+		// floor's tiles beside it are: the clean sand drew a pale band along the rock's foot)
 		const sand = beachSand( {
-			p, dpx, dpy, level: shared.waterLevel, floor: floorSandAt( broad, detail, p.y.negate() ), broad, mottle: big2, fine: Hs.y,
-			grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ), swash, foamShade, swashMark,
-			sheetRipple: vec2( Ws.r.mul( 2 ).sub( 1 ), Ws.g.mul( 2 ).sub( 1 ) ).mul( 0.12 ),
+			p, dpx, dpy, level: shared.waterLevel, slope, floor: floorSandAt( broad, detail, p.y.negate() ), broad, mottle: big2, fine: Hs.y,
+			grain: vec2( Bs.r.mul( 2 ).sub( 1 ), Bs.g.mul( 2 ).sub( 1 ) ).mul( 0.06 ),
 			tw: sandDetail( tex, p, dpx, dpy ),
 		} );
 		// (the tilt in the surface's frame, as the floor's)
@@ -581,7 +537,7 @@ export function coastGround( { tex, shared, p, dpx, dpy, n0, footprint, swash: s
 // their spacing). They stand on the bare sand only,
 // strongest on the shelf and gone below `depth` (m under the sea), where the swell no longer stirs
 // the floor, and above `shallow`, where the floor nears the waterline and the island's sand (which
-// has none: the swash keeps it flat, and the two would part at the seam, Heights.ts SHELF_CEILING);
+// has none, and the two would part at the seam, Heights.ts SHELF_CEILING);
 // they die out against the cliff's foot (`wall`, m) and where the contours turn sharply
 // (the crease of the distance field in a cove's middle, where two stretches of coast meet), and
 // below a pixel they give way to their mean. They replace the detail texture's tiled ripples, which

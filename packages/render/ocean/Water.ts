@@ -47,8 +47,8 @@ import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
 //     shore's reflected wave and the rain's rings
 //   - the grid's rise and fall held under the depth-limited wave (`BREAKING`): in water d deep no
 //     wave stands higher than 0.78 d, so its crest and trough stay within 0.39 d of the still level
-//     and the water's edge on a beach stays at the still waterline, where the sand's swash takes
-//     the waves up the sand (ShoreWaves.ts, Surf.ts); the grid's cells, a metre and a half wide by
+//     and the water's edge on a beach stays at the still waterline, where the waves run out
+//     (ShoreWaves.ts, Surf.ts); the grid's cells, a metre and a half wide by
 //     the island, drew the edge where the cell's slope met the sand instead, a crest's cell running
 //     a metre up the beach and a trough's baring the sand under the still level
 //   - the sea's large-scale detail in world space (SeaDetail): gusts roughen the short waves the

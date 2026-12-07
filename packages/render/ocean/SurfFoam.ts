@@ -28,8 +28,7 @@ type V4 = THREE.Node<'vec4'>;
 //   G small bubbles, clustered along the strands
 //   B a soft mottling (the foam's density varies)
 //   A a random value per cell (staggers when the foam left on the sand pops)
-// The water reads it as a texture of its own; the island's ground as a layer of its detail array
-// (ProceduralTextures.ts `DETAIL_LAYER.lace`), upsampled from it.
+// The water reads it as a texture of its own.
 //
 // The pattern lives in world space, never in the coordinates of the displaced surface (the shore
 // waves' horizontal motion would draw it into streaks). On the water it is carried by the water with
@@ -263,14 +262,6 @@ export function flowLace( lace: THREE.Texture | THREE.TextureNode, time: F ): La
 
 }
 
-/** The lace of `lace` lying still at q (m): for foam whose carrying is known exactly, which needs no
- * resets (the swash's, Surf.ts). */
-export function stillLace( lace: THREE.Texture | THREE.TextureNode ): LaceAt {
-
-	return ( q, _flow, salt, gx, gy ) => texture( lace, q.div( LACE_TILE ).add( vec2( salt * 0.371, salt * 0.619 ) ) ).grad( gx.div( LACE_TILE ), gy.div( LACE_TILE ) );
-
-}
-
 /** What `surfFoamShading` reads at a pixel. */
 export interface FoamArgs {
 	/** the lace at a point (`flowLace`, `stillLace`) */
@@ -283,7 +274,7 @@ export interface FoamArgs {
 	footprint: F;
 	/** a fine bubble detail (0 to 1) */
 	bubbles: F;
-	/** white water made by a wave right here (a burst at the rock, a swash's front) */
+	/** white water made by a wave right here (a burst at the rock) */
 	fresh: F;
 	/** foam carried by the water */
 	carried: F;
@@ -395,7 +386,7 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 		} );
 
-		// White water: the aerated mass of a burst at the rock or a swash's front.
+		// White water: the aerated mass of a burst at the rock.
 		// Dense and opaque, its surface boiling: lumps with shaded crevices, clusters of bubbles on
 		// each; it tears and shows the water through only at its edges (ragged fingers, not a clean
 		// boundary).
@@ -503,23 +494,5 @@ export function surfFoamLight( info: FoamInfo, N: V3, L: V3, V: V3, sun: V3, sky
 	// as dark and as blue as the open sky alone would make it
 	const amb = mix( sky, vec3( luminance( sky ) ), ww.mul( 0.35 ) ).mul( ao ).add( sun.mul( ww.mul( 0.05 ) ).mul( ao ) );
 	return sun.mul( diff.mul( mix( float( 1 ), sqrt( cavity ), ww ) ).div( Math.PI ).add( transCol.mul( trans ) ) ).add( amb ).mul( 0.86 );
-
-}
-
-/**
- * The foam the water left on the sand (tidewater's shoreSimSandFoam), 0 to 1: thin lines and single
- * bubbles where the draining water left its foam, popping patch by patch as it dries; still on the
- * sand. `left` the amount left (0 to 1), `lace` the lace there, `far` how far the pixel is past
- * resolving the lace (0 to 1).
- */
-export function sandFoam( left: F, lace: V4, far: F ): F {
-
-	// staggered popping
-	const keep = smoothstep( lace.w.mul( 0.55 ), lace.w.mul( 0.55 ).add( 0.08 ), left );
-	// thin lines where the strands were, a little wider where more foam was left
-	const lw = left.mul( 0.1 ).add( 0.06 );
-	const strand = float( 1 ).sub( smoothstep( lw, lw.add( 0.07 ), lace.x ) ).mul( lace.z.mul( 0.5 ).add( 0.6 ) );
-	const lines = max( strand.mul( smoothstep( 0.02, 0.25, left ) ).mul( keep ), lace.y.mul( keep ).mul( 0.8 ) );
-	return mix( lines, smoothstep( 0.08, 0.6, left ).mul( 0.12 ), far ).mul( 0.85 ).mul( smoothstep( 0, 0.01, left ) );
 
 }
