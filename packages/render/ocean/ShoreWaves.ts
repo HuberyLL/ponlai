@@ -522,7 +522,7 @@ export class ShoreWaves {
 	 * (`swashCoast`: `coast`, `shore`), where the sand rises at `slope` (rise over run) and a
 	 * pixel covers `footprint` (m), its foam on the surf's lace `lace` (SurfFoam.ts) lit from
 	 * `sunDir`: ( sheet, film, wet, foam ) of Surf.ts `swash`, its foam's `shade` and the swash
-	 * marks' `mark`, the still lap alone off the beaches. For the island's sand (BeachSand.ts), which
+	 * marks' `mark`, the still lap alone off the beaches. For the island's sand (GroundLook.ts), which
 	 * reads it in place of a fixed wet band at the water's edge.
 	 */
 	swashAt( coast: THREE.Node<'vec4'>, shore: V3, p: V3, slope: F, footprint: F, lace: THREE.Texture | THREE.TextureNode, sunDir: V3 ): { swash: THREE.Node<'vec4'>; shade: F; mark: F } {

@@ -434,7 +434,8 @@ const grow = ( b: Bounds, m: number ): Bounds => ( { x0: b.x0 - m, z0: b.z0 - m,
 
 /**
  * The stones whose centre lies in the half-open box `own` (by default every stone of the land),
- * seated on the rendered floor `floor` (Bathymetry's `floorAt`) clear of the island's solid. The
+ * seated on the rendered floor `floor` (Bathymetry's `floorAt`) clear of `island`, the island's
+ * solid (WorldShapes.ts `makeIslandSDF`: the wall and the land's ground, not the sea floor's). The
  * result depends on the land, floor and island within STONES_READ of the box alone; stones come in
  * class order, then their cells' ( j, i ) order, then their order in their group. `cells`, if
  * given, receives each stone's class (0 fallen block, 1 near patch) and its group's cell

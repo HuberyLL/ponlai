@@ -15,7 +15,7 @@ import { Field2D, roundCorners } from './Field2D.ts';
 import { noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { CliffWall } from './Cliff.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
-import { seamSink, shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
+import { shelfCeiling, FOOT, LAND_PEAK, PLATEAU, SHALLOWS } from './Heights.ts';
 import { terrainAt, terrainDistance, terrainSample, wallShare, type TerrainGrids, type TerrainSample } from './Terrain.ts';
 import type { FarGrid } from './Bathymetry.ts';
 import type { SDF } from './types.ts';
@@ -50,9 +50,9 @@ export const ISLAND_PEAK = LAND_PEAK;
 // world's grids, the coast's band lies inside it, and the terrain reads its own raster's distance
 // by then (Terrain.ts `terrainDistance`).
 export const LAND_REACH = 24;
-/** How far from the land the island's solid reaches (m): the shallows end SHALLOWS[ 1 ] m out
- * (Heights.ts `shelfCeiling`), and the cliff wall's wobble (0.52 m) and batter (1.2 m over its
- * height) stay well inside; a chunk with no land this near has no island surface (Chunks.ts). */
+/** How far from the land the island's surface reaches (m): the land's material ends SHALLOWS[ 1 ]
+ * m out (Heights.ts `shelfCeiling`), and the cliff wall's wobble (0.52 m) and batter (1.2 m over
+ * its height) stay well inside; a chunk with no land this near has no island surface (Chunks.ts). */
 export const ISLAND_REACH = SHALLOWS[ 1 ] + 2;
 
 // ------------------------------------------------------------------ the land
@@ -320,24 +320,21 @@ function turfShare( fp: Footprint, x: number, z: number ): number {
 
 // ------------------------------------------------------------------ island block
 
-// The island block: the height map's solid (the land's top and the shallows, the floor above the
-// shallows' ceiling, Heights.ts `shelfCeiling`, down to ISLAND_BOTTOM) and, where the coast is a cliff, the weathered sea cliff
-// (Cliff.ts) laid over it, its top the height map's land top. Everything derives from the footprint
-// and the terrain, so any land gets the same coast. `area` is the box the SDF is
-// evaluated in, grown by 25 m (by default the whole land's). Every value is a function of the point
-// alone, as chunk meshes need (their neighbours evaluate the same points in another order).
-// The map's solid is y below the map where the map lies above the shallows' ceiling. Where it lies
-// below (the sea floor's tiles draw that, Bathymetry.ts), the solid's top sinks under the map
-// (`solidTop`), so it meets the floor's tiles on the line where the map crosses the ceiling with
-// the map's own height and slope, and has no cut face there. From SHALLOWS[ 1 ] out the column is
-// empty.
+// The island block: the land's ground as a solid (the height map lowered under a cliff's wall, down
+// to ISLAND_BOTTOM, where it lies over the shallows' ceiling: the sea floor's ground is the rendered
+// floor's own field) and, where the coast is a cliff, the weathered sea cliff (Cliff.ts) laid over it,
+// its top the height map's land top. Everything derives from the footprint and the terrain, so any
+// land gets the same coast. `area` is the box the SDF is evaluated in, grown by 25 m (by default
+// the whole land's). Every value is a function of the point alone, as chunk meshes need (their
+// neighbours evaluate the same points in another order).
+// The ground is drawn as a heightfield (SeabedTile.ts, GroundMesh.ts); the island's mesh keeps only
+// the wall's rock that stands over it (GroundMesh.ts `wallOverGround`).
 export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25 ) ): SDF {
 
 	const t = terrainSample();
 	const wall = new CliffWall( ( x, z ) => fp.dist( x, z ), coastWobble, wallTop( fp ), area );
-	// the column's ground (the map, lowered under the wall), the solid's top there (the ground sunk
-	// under the floor's tiles past the shallows' ceiling) and the wall's share, for the last ( x, z )
-	let cx = NaN, cz = NaN, ground = 0, map = 0, share = 0;
+	// the column's ground (the map, lowered under the wall) and the wall's share, for the last ( x, z )
+	let cx = NaN, cz = NaN, ground = 0, share = 0, ceiling = 0;
 	const column = ( x: number, z: number ) => {
 
 		if ( x === cx && z === cz ) return;
@@ -345,21 +342,31 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 		const d = fp.dist( x, z );
 		terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, t );
 		share = cliffShare( t );
-		map = ground = groundUnderWall( t, d );
-		if ( d > 0 || share > 0 ) map = solidTop( map, d );
+		ground = groundUnderWall( t, d );
+		ceiling = shelfCeiling( d );
 
 	};
 
-	const islandSDF: SDF = ( x, y, z ) => {
+	// the wall's rock alone (+Infinity where the coast has no wall)
+	const rock = ( x: number, y: number, z: number ) => {
 
 		column( x, z );
-		const solid = Math.max( y - map, ISLAND_BOTTOM - y );
-		return share > 0 ? Math.min( solid, Math.max( wall.at( x, y, z ), ISLAND_BOTTOM - y ) ) : solid;
+		return share > 0 ? Math.max( wall.at( x, y, z ), ISLAND_BOTTOM - y ) : Infinity;
+
+	};
+	// The wall's rock and the land's ground: under the shallows' ceiling the ground is the sea
+	// floor's (SeabedTile.ts `landGround`), which its own field holds (the rendered floor's), so
+	// stones stand on it and a sampler of the island skips the open shallows (`solidSide`).
+	const islandSDF: SDF = ( x, y, z ) => {
+
+		const r = rock( x, y, z );
+		return Math.min( ground > ceiling ? Math.max( y - ground, ISLAND_BOTTOM - y ) : Infinity, r );
 
 	};
 
 	islandSDF.tint = ( x, y, z ) => 0.5 + noise3( x * 0.2 + 9.3, y * 0.16, z * 0.2 ) * 0.3;
 	islandSDF.shed = ( x, z ) => wall.shed( x, z );
+	islandSDF.rock = rock;
 	// Per vertex for the cliff material: the facet's identity (which scar's face it lies on), how
 	// recently that scar fell, the bed coordinate (strata) and the depth below the column's own
 	// top (the meadow, or a ledge cut into the lip; 0 on a scar's floor).
@@ -376,9 +383,9 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 	// How much rock overhangs the point (0 open sky .. 1 under a roof: dry, unstreaked stone), the
 	// coast's exposure to the waves (the spray zone climbs higher where it is exposed), whether
 	// it lies in a pocket (whose occlusion the material lifts, so it does not read as a hole), and
-	// how far it stands above its column's ground (m; negative under it, as the shallows' solid sinks
-	// under the floor's tiles): a face standing above the ground is the wall's, whatever lies on the
-	// ground at its foot, which the material reads from a map of the ground seen from above.
+	// how far it stands above its column's ground (m; 0 on the ground's heightfield): a face standing
+	// above the ground is the wall's, whatever lies on the ground at its foot, which the material
+	// reads from a map of the ground seen from above.
 	islandSDF.detail2 = ( x, y, z, out, o ) => {
 
 		const e = 0.02;
@@ -410,35 +417,31 @@ export function makeIslandSDF( fp: Footprint, area: Bounds = grow( fp.bounds, 25
 // coastWobble lies beyond +-3 m (no scar, notch or relief, Cliff.ts `column` and `at`), the wall
 // there is max( s, y - top ) with the map's land top, and the wobble stays under 0.52 m. Inland the
 // map lowered under the wall lies under the wall's top, so the solid's top is the map's; at sea the
-// wall is empty and the map's solid is the shallows.
+// wall is empty and the solid is the land's ground, none where the map lies under the shallows'
+// ceiling.
 const SOLID_BAND = 3.6;
+
+/** The distances from the coast (m) within which the cliff's rock stands over the ground as the
+ * lattice draws it (GroundMesh.ts `wallOverGround`), so the island meshes its rock only there
+ * (Chunks.ts). At sea, the band beyond which the wall is empty (SOLID_BAND). Inland, the band the
+ * ground is lowered under the wall (WALL_BAND) and ROCK_INLAND beyond it: there the wall's top is
+ * the ground's own, and the lattice, interpolated across the lowered band's last cells and over a
+ * convex ground, draws the ground up to a few centimetres under it; on three lands of every size the
+ * rock that stands over the drawn ground reached 2.3 m past the band, by millimetres. */
+const ROCK_INLAND = 3;
+export const ROCK_BAND = [ - WALL_BAND[ 1 ] - ROCK_INLAND, SOLID_BAND ] as const;
 
 /** The island solid's side at ( x, z ) for any height between ISLAND_BOTTOM and the land's top
  * (the height map), from the footprint alone: -1 inside, 1 outside, 0 within SOLID_BAND of the
- * coast or over the shallows (the island's SDF must be sampled there). Exactly the sign of
- * `makeIslandSDF( fp, ... )` where not 0, so a sampler that needs only the sign skips the wall
- * wherever this answers. */
+ * coast or out at sea where the ground lies over the shallows' ceiling (the island's SDF must be
+ * sampled there). Exactly the sign of `makeIslandSDF( fp, ... )` where not 0, so a sampler that
+ * needs only the sign skips the wall wherever this answers. */
 export function solidSide( fp: Footprint, x: number, z: number ): number {
 
 	const d = fp.dist( x, z );
 	if ( d < - SOLID_BAND ) return - 1;
 	if ( d <= SOLID_BAND ) return 0;
-	return d >= SHALLOWS[ 1 ] || solidTop( landHeight( fp, x, z ), d ) <= ISLAND_BOTTOM ? 1 : 0;
-
-}
-
-// How far the solid's top drops (m) on its way out to SHALLOWS[ 1 ], from SOLID_OUT[ 0 ] m off the
-// coast to SOLID_OUT[ 1 ], where the map lies under the shallows' ceiling: under ISLAND_BOTTOM by
-// then, whatever the floor's depth.
-const SOLID_DROP = 8, SOLID_OUT = [ SHALLOWS[ 1 ] - 4, SHALLOWS[ 1 ] - 1 ] as const;
-
-// The top of the height map's solid where the map is `map` m high, d m from the coast: the map
-// above the shallows' ceiling, and under it the map sunk under the floor's tiles (Heights.ts
-// `seamSink`), out of the solid's depth by SHALLOWS[ 1 ].
-function solidTop( map: number, d: number ): number {
-
-	const u = shelfCeiling( d ) - map;
-	return u <= 0 ? map : map - seamSink( u ) - SOLID_DROP * smoothstep( 0, 0.3, u ) * smoothstep( SOLID_OUT[ 0 ], SOLID_OUT[ 1 ], d );
+	return d >= SHALLOWS[ 1 ] || landHeight( fp, x, z ) <= shelfCeiling( d ) ? 1 : 0;
 
 }
 

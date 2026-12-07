@@ -18,9 +18,8 @@
 // the keys) for the builders the page runs today; the builders (three's WebGPU build, SunShadow,
 // RefractedSun, IslandGround) load through Vite's SSR loader on the main thread. The chunks take
 // their caster columns and ground grid from the island as meshed, before it is simplified (Chunks.ts,
-// IslandSimplify.ts): the workers mesh it again unsimplified (`chunkIsland( ..., { simplify: false }
-// )`), and the columns' and the ground's walks below run over that, the subsets over the drawn
-// (simplified) mesh. The checks:
+// IslandSimplify.ts): the workers mesh it again (`islandPoints`), and the columns' and the ground's
+// walks below run over that, the subsets over the drawn (simplified) mesh. The checks:
 //   columns   SunShadow's caster-depth columns: today's walk over the merged island mesh against the
 //             chunks' `casterColumns` folded in (`setCasters( box, columns )`, the chunks' meshes given
 //             without vertices, so nothing but the columns can fill them). Every column of the walk is
@@ -56,10 +55,10 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { buildChunk, chunkIsland, chunkKeys, landField, landWindow, parseChunkKey } from '../../packages/island/world/Chunks.ts';
+import { buildChunk, islandPoints, chunkKeys, landField, landWindow, parseChunkKey } from '../../packages/island/world/Chunks.ts';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { tileIndices, TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
+import { TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
 import { FLOOR_STEP } from '../../packages/island/world/Bathymetry.ts';
 import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
 import { verifyCache } from './verify-cache.mjs';
@@ -77,14 +76,14 @@ if ( ! isMainThread ) {
 	parentPort.on( 'message', ( job ) => {
 
 		land ??= LandLattice.fromBytes( job.land );
-		const c = buildChunk( job.window, land, job.ci, job.cj );
+		const c = buildChunk( job.window, job.ci, job.cj );
 		const reply = {
 			key: c.key, island: c.island && { positions: c.island.positions, indices: c.island.indices },
 			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices },
-			floor: c.floor && c.floor.height,
+			floor: { height: c.floor.height, cut: c.floor.cut, sea: c.floor.sea },
 			casters: c.casters, casterColumns: c.casterColumns, refracted: c.refracted, ground: c.ground, ms: c.timings.total,
 			// the island as meshed (positions do not depend on the contact shade)
-			full: c.island && chunkIsland( job.window, job.ci, job.cj, 1, { contactOcclusion: false, simplify: false } ).positions,
+			full: c.island && islandPoints( job.window, job.ci, job.cj ),
 		};
 		parentPort.postMessage( reply );
 
@@ -167,18 +166,19 @@ function merge( parts ) {
 
 }
 
-// A floor tile's mesh from its heights (the lattice's x and z do not matter to the cut).
-const TILE_INDEX = tileIndices();
-function floorMesh( height, ci, cj ) {
+// A floor tile's mesh of the sea floor's material: its lattice points from their heights, then its
+// cut points (ChunkMerge.ts `mergeFloor`), and its `sea` triangles.
+function floorMesh( floor, ci, cj ) {
 
-	const positions = new Float32Array( TILE_SIDE * TILE_SIDE * 3 );
+	const positions = new Float32Array( TILE_SIDE * TILE_SIDE * 3 + floor.cut.length );
 	for ( let j = 0; j < TILE_SIDE; j ++ ) for ( let i = 0; i < TILE_SIDE; i ++ ) {
 
 		const v = j * TILE_SIDE + i;
-		positions.set( [ ( ci * ( TILE_SIDE - 1 ) + i ) * FLOOR_STEP, height[ v ], ( cj * ( TILE_SIDE - 1 ) + j ) * FLOOR_STEP ], v * 3 );
+		positions.set( [ ( ci * ( TILE_SIDE - 1 ) + i ) * FLOOR_STEP, floor.height[ v ], ( cj * ( TILE_SIDE - 1 ) + j ) * FLOOR_STEP ], v * 3 );
 
 	}
-	return { positions, indices: TILE_INDEX };
+	positions.set( floor.cut, TILE_SIDE * TILE_SIDE * 3 );
+	return { positions, indices: floor.sea };
 
 }
 
@@ -323,7 +323,7 @@ async function main() {
 			const joined = [];
 			owners.forEach( ( c, n ) => {
 
-				const index = c.refracted[ field ] ?? ( field === 'floor' ? TILE_INDEX : c[ field ].indices );
+				const index = c.refracted[ field ] ?? ( field === 'floor' ? c.floor.sea : c[ field ].indices );
 				for ( const v of index ) joined.push( v + mesh.offsets[ n ] );
 
 			} );

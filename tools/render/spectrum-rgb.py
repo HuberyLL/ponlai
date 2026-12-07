@@ -9,7 +9,7 @@ the spectrum is integrated against the CIE 1931 2-degree colour matching functio
 illuminant D65, normalised so that a white of reflectance 1 has Y = 1, and taken from XYZ to
 linear Rec. 709 (sRGB's primaries, no transfer curve), the space the shaders work in. The tables
 are colour-science's (the CIE's own, at 1 nm); the spectrum is interpolated onto them. Cite the
-spectrum's source where its numbers are used, as BeachSand.ts does.
+spectrum's source where its numbers are used, as GroundLook.ts does.
 
 Usage:
   uv run tools/render/spectrum-rgb.py FILE [--range 380,780] [--json]

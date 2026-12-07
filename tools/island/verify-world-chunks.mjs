@@ -23,9 +23,9 @@
 //       hash as the pool's
 //   D2  thread counts: pools of 1 and 4 workers hash as the main pool (each land's 15 costliest
 //       chunks; --long all)
-//   S1  the welded island and stone meshes are closed
+//   S1  the welded island, stones and sea floor leave no edge open in sight
 //   S2  island seams: shared vertices bit for bit, and a 2 x 2 block meshed whole equals its chunks
-//   S3  floor seams, the floor off the land under its tops, open sides on the open sea's lattice
+//   S3  floor seams, the open sea's floor under the sea, open sides on the open sea's lattice
 //   S4  the rim's lip's border crossings meet
 //   S5  a 2 x 2 block's share-out (rim ground, shore, walk texels, anchors) equals its four chunks
 //   S6  every stone owned once, and the contact shade's copies are their owners' stones
@@ -63,7 +63,7 @@ import {
 import { ISLAND_BOTTOM, landHeight, makeIslandSDF } from '../../packages/island/world/WorldShapes.ts';
 import { LIP_INFO, LIP_POINTS } from '../../packages/island/world/RimGround.ts';
 import { GROUND_SIZE, TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
-import { farHeight, openSeaBeds, FLOOR_STEP, FLOOR_TOP, OPEN_TOP } from '../../packages/island/world/Bathymetry.ts';
+import { farHeight, floorAt, openSeaBeds, FLOOR_STEP, OPEN_TOP } from '../../packages/island/world/Bathymetry.ts';
 import { SHALLOWS } from '../../packages/island/world/Heights.ts';
 import { VEGETATION_STRIDE } from '../../packages/island/world/types.ts';
 import { hashBuffers, meshClosure, positionKey } from './world-node.mjs';
@@ -102,7 +102,7 @@ if ( ! isMainThread ) {
 
 		}
 		if ( job.seed !== seed ) { land = LandLattice.fromBytes( job.land ); seed = job.seed; }
-		const c = buildChunk( job.window, land, job.ci, job.cj );
+		const c = buildChunk( job.window, job.ci, job.cj );
 		const reply = { id: job.id, hash: c.hash, timings: c.timings };
 		const transfer = [];
 		if ( job.keep ) {
@@ -152,7 +152,8 @@ function inlandColumns( window, ci, cj, island ) {
 	if ( island ) for ( let v = 0; v < island.positions.length; v += 3 ) {
 
 		const x = island.positions[ v ], y = island.positions[ v + 1 ], z = island.positions[ v + 2 ];
-		if ( fp.dist( x, z ) >= INLAND - VOXEL ) continue;
+		// (the ground runs on lowered under the cliff's wall, inside its rock: GroundMesh.ts)
+		if ( fp.dist( x, z ) >= INLAND - VOXEL || sdf.rock( x, y, z ) < 0 ) continue;
 		vertices ++;
 		if ( y < landHeight( fp, x, z ) - 0.35 ) bad.push( `a vertex below the top at ( ${ x.toFixed( 2 ) }, ${ y.toFixed( 2 ) }, ${ z.toFixed( 2 ) } )` );
 
@@ -187,7 +188,7 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 	for ( const key of chunkKeys( land, grids ).reverse() ) {
 
 		const [ ci, cj ] = parseChunkKey( key );
-		hashes[ key ] = buildChunk( landWindow( field, ci, cj ), land, ci, cj ).hash;
+		hashes[ key ] = buildChunk( landWindow( field, ci, cj ), ci, cj ).hash;
 
 	}
 	process.stdout.write( JSON.stringify( { seed, hashes } ) + '\n' );
@@ -205,22 +206,23 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 //   D2  thread counts: the chunks built on pools of 1 and of 4 workers hash as on the main pool
 //       (the default each land's 15 costliest chunks by the main pool's time, the coastal
 //       ones, --long all).
-//   S1  the welded union of the chunks' island and stone meshes is closed: no boundary edge, and
-//       at most 1.3 non-manifold edges per 1000 triangles (the ambiguous cells of surface nets).
-//       The page's single island mesh had 0.65 - 0.88 per 1000 on seeds 1 - 2 once its bottom
-//       face was left out: x 1.5. The chunks leave the bottom face out by design
-//       (SurfaceNets.ts: never seen below the sea floor), so the walls end open at the lattice's
-//       bottom row: a boundary edge with both ends in that row (y < -5.1 + one voxel) is counted
-//       as the open foot instead.
+//   S1  the welded union of the chunks' island and stone meshes and the tiles' sea floor triangles
+//       leaves no edge open in sight, and has at most 1.3 non-manifold edges per 1000 triangles
+//       (the ambiguous cells of surface nets; the page's single island mesh had 0.65 - 0.88 per
+//       1000 on seeds 1 - 2: x 1.5). The ground's two materials share their lattice points, so
+//       they weld; the cliff's rock is set into the ground (GroundMesh.ts), so its open edges lie
+//       at most UNDER_GROUND (0.03 m) over the drawn ground, and the ground's open edges round the
+//       triangles it leaves out lie inside the rock. Also open by design: the rock's foot at the
+//       lattice's bottom row (y < -5.1 + one voxel; SurfaceNets.ts) and the near tiles' sides with
+//       no chunk beyond, where the far floor meets them (S3).
 //   S2  island seams. Every island vertex two chunks share (the same position bits) carries the
 //       same bits in every attribute in both, contact shade included; and the 2 x 2 block of chunks
 //       holding the most triangles, meshed in one call from its own window on the same lattice
 //       (`chunkIsland`), has exactly the vertices (all attributes) and triangles of its four chunks.
 //   S3  floor seams: the lattice points two (or four) neighbouring floor tiles both compute (their
 //       common border rows, corners) are bit-identical in height, normal, ao and bed. Every floor
-//       point off the land (land distance > 0) lies at or below Bathymetry.ts FLOOR_TOP (where it
-//       passes under the island's solid), and past the island's solid (more than Heights.ts SHALLOWS[ 1 ]
-//       off the land) at or below OPEN_TOP, under the sea; every tile side with no
+//       point past the land's material (more than Heights.ts SHALLOWS[ 1 ] off the land) lies at
+//       or below Bathymetry.ts OPEN_TOP, under the sea; every tile side with no
 //       chunk beyond it, where the far floor meets the tile, is the open sea's lattice bit for bit
 //       (the far grid's height, the far floor's normals, openSeaBeds, ao 1).
 //   S4  lip seams: every piece of the rim's lip that ends on a chunk border meets exactly one
@@ -241,8 +243,9 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 //   I1  no buried wall inland: where the land distance is below -3.5 m (inland, the island mesh's
 //       column range: no wall, only the meadow's top) the window's island SDF is solid from the
 //       lattice's bottom to 0.35 m below the meadow's top and clear 0.6 m above it, sampled every
-//       0.5 m across and 0.25 m down; and no inland island vertex lies below that. A wall left
-//       standing inside the land would show as an open sample.
+//       0.5 m across and 0.25 m down; and no inland island vertex lies below that, but the
+//       ground's inside the wall's rock (lowered under it, GroundMesh.ts). A wall left standing
+//       inside the land would show as an open sample.
 //   columns  (--long) every chunk with inland columns meshed with the inland column range
 //       (WorldShapes.islandColumnRange) is byte-identical to the chunk meshed with whole columns.
 //
@@ -437,18 +440,61 @@ function buildOrder( run, fresh ) {
 
 const NON_MANIFOLD_PER_1000 = 1.3;
 
-// S1: the welded chunks close up.
+// How far (m) an open edge of the rock may stand over the drawn ground: the rock keeps a triangle
+// whose corner rises 0.01 m over the ground's function (GroundMesh.ts STAND), and the drawn ground
+// is that function on the 0.5 m lattice, linear between.
+const UNDER_GROUND = 0.03;
+
+// S1: the welded chunks leave no edge open where it can be seen.
 function closed( ctx ) {
 
 	const foot = Y0 + VOXEL;
-	const meshes = ctx.chunks.flatMap( ( k ) => k.island ? [ k.island, k.stones ] : [ k.stones ] );
-	const c = meshClosure( meshes, { open: ( p, q ) => p[ 1 ] < foot && q[ 1 ] < foot } );
+	const fp = windowFootprint( ctx.field ), ground = floorAt( fp ), solid = makeIslandSDF( fp );
+	const has = new Set( ctx.chunks.map( ( k ) => `${ k.ci },${ k.cj }` ) );
+	// an edge along a side of the chunks' set, where the far floor meets the near tiles
+	const outer = ( p, q ) => {
+
+		for ( const [ a, b ] of [ [ 0, 2 ], [ 2, 0 ] ] ) {
+
+			if ( p[ a ] !== q[ a ] || p[ a ] % S !== 0 ) continue;
+			const line = p[ a ] / S, along = Math.floor( ( p[ b ] + q[ b ] ) / 2 / S );
+			const cell = ( c ) => a === 0 ? `${ c },${ along }` : `${ along },${ c }`;
+			if ( has.has( cell( line - 1 ) ) !== has.has( cell( line ) ) ) return true;
+
+		}
+		return false;
+
+	};
+	let excess = 0, excessAt = null;
+	const hidden = ( p ) => {
+
+		const over = p[ 1 ] - ground( p[ 0 ], p[ 2 ] );
+		if ( over <= UNDER_GROUND || solid( p[ 0 ], p[ 1 ], p[ 2 ] ) < 0 ) return true;
+		if ( over > excess ) { excess = over; excessAt = p; }
+		return false;
+
+	};
+	// the island (the cliff's rock and the ground that takes the land's material), the stones, and
+	// the ground that takes the sea floor's (each tile's `sea` triangles)
+	const N = TILE_SIDE;
+	const meshes = ctx.chunks.flatMap( ( k ) => {
+
+		// (the lattice points, then the points where the land's edge cuts the lattice)
+		const positions = new Float32Array( N * N * 3 + k.floor.cut.length );
+		for ( let v = 0; v < N * N; v ++ ) positions.set( [ k.ci * S + ( v % N ) * FLOOR_STEP, k.floor.height[ v ], k.cj * S + Math.floor( v / N ) * FLOOR_STEP ], v * 3 );
+		positions.set( k.floor.cut, N * N * 3 );
+		const sea = { positions, indices: k.floor.sea };
+		return k.island ? [ k.island, k.stones, sea ] : [ k.stones, sea ];
+
+	} );
+	const c = meshClosure( meshes, { open: ( p, q ) => p[ 1 ] < foot && q[ 1 ] < foot || outer( p, q ) || hidden( p ) && hidden( q ) } );
 	const rate = 1000 * c.nonManifold / c.triangles;
 	const ok = c.boundary === 0 && rate <= NON_MANIFOLD_PER_1000;
 	const islands = ctx.chunks.filter( ( k ) => k.island ).length;
-	console.log( `${ ok ? 'ok  ' : 'FAIL' } S1 ${ ctx.label }: ${ ctx.chunks.length } chunks (${ islands } with island nets), ${ c.triangles } triangles with the stones, ${ c.welded } welded vertices: ` +
-		`${ c.boundary } boundary edges (+ ${ c.open } along the open foot), ${ c.nonManifold } non-manifold (${ rate.toFixed( 2 ) } per 1000 triangles, at most ${ NON_MANIFOLD_PER_1000 }), ` +
-		`${ c.flipped } flipped, ${ c.degenerate } degenerate${ c.firstBoundary ? `; a boundary edge at ( ${ c.firstBoundary.map( ( v ) => v.toFixed( 2 ) ).join( ', ' ) } )` : '' }` );
+	console.log( `${ ok ? 'ok  ' : 'FAIL' } S1 ${ ctx.label }: ${ ctx.chunks.length } chunks (${ islands } with island nets), ${ c.triangles } triangles with the stones and the sea floor, ${ c.welded } welded vertices: ` +
+		`${ c.boundary } open edges in sight (+ ${ c.open } under the ground, inside the rock, at the rock's foot or on the near tiles' outer sides; ` +
+		`an edge in sight stands up to ${ excess.toFixed( 3 ) } m over the ground${ excessAt ? ` at ( ${ [ ...excessAt ].map( ( v ) => v.toFixed( 2 ) ).join( ', ' ) } )` : '' }, at most ${ UNDER_GROUND }), ${ c.nonManifold } non-manifold (${ rate.toFixed( 2 ) } per 1000 triangles, at most ${ NON_MANIFOLD_PER_1000 }), ` +
+		`${ c.flipped } flipped, ${ c.degenerate } degenerate${ c.firstBoundary ? `; an edge in sight at ( ${ c.firstBoundary.map( ( v ) => v.toFixed( 2 ) ).join( ', ' ) } )` : '' }` );
 	return ok;
 
 }
@@ -674,30 +720,24 @@ function floorSeams( ctx ) {
 	}
 	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao, bed and ground: ${ differ } differ` );
 
-	// Off the land the floor stays at or below its top (Bathymetry.ts FLOOR_TOP: where it passes
-	// under the island's solid), and past the island's solid under the sea (OPEN_TOP), and
-	// a tile side with no tile beyond it meets the far floor there: it must lie on the open sea's
-	// lattice, bit for bit (the far floor's heights, its normals by the same differences, its beds,
-	// unshaded), or the seam between the near tiles and the far floor cracks.
+	// Past the land's material (more than Heights.ts SHALLOWS[ 1 ] off the land) the ground lies
+	// under the sea (OPEN_TOP), and a tile side with no tile beyond it meets the far floor there: it
+	// must lie on the open sea's lattice, bit for bit (the far floor's heights, its normals by the
+	// same differences, its beds, unshaded), or the seam between the near tiles and the far floor
+	// cracks.
 	const fp = windowFootprint( ctx.field ), h = farHeight( fp.far );
 	const open = new Float32Array( 7 + GROUND_SIZE ), tile = new Float32Array( 7 + GROUND_SIZE );
-	let points = 0, high = 0, highest = - Infinity, past = 0, highestOpen = - Infinity, border = 0, off = 0, sides = 0;
+	let high = 0, past = 0, highestOpen = - Infinity, border = 0, off = 0, sides = 0;
 	for ( const a of ctx.chunks ) {
 
-		if ( ! a.floor ) continue;
 		const { height, normal, ao, bed, ground } = a.floor;
 		for ( let v = 0; v < N * N; v ++ ) {
 
 			const x = a.ci * S + ( v % N ) * FLOOR_STEP, z = a.cj * S + Math.floor( v / N ) * FLOOR_STEP;
-			const d = fp.dist( x, z );
-			if ( d <= 0 ) continue;
-			points ++;
-			highest = Math.max( highest, height[ v ] );
-			if ( height[ v ] > Math.fround( FLOOR_TOP ) && ++ high <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) rises to ${ height[ v ] } m off the land at ( ${ x }, ${ z } )` );
-			if ( d < SHALLOWS[ 1 ] ) continue;
+			if ( fp.dist( x, z ) < SHALLOWS[ 1 ] ) continue;
 			past ++;
 			highestOpen = Math.max( highestOpen, height[ v ] );
-			if ( height[ v ] > Math.fround( OPEN_TOP ) && ++ high <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) rises to ${ height[ v ] } m past the island's solid at ( ${ x }, ${ z } )` );
+			if ( height[ v ] > Math.fround( OPEN_TOP ) && ++ high <= 3 ) console.log( `FAIL S3 ${ ctx.label }: floor tile ( ${ a.key } ) rises to ${ height[ v ] } m past the land's material at ( ${ x }, ${ z } )` );
 
 		}
 		for ( const [ di, dj ] of [ [ - 1, 0 ], [ 1, 0 ], [ 0, - 1 ], [ 0, 1 ] ] ) {
@@ -724,7 +764,7 @@ function floorSeams( ctx ) {
 		}
 
 	}
-	console.log( `${ high ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ points } floor points off the land (land distance > 0), the highest at ${ highest.toFixed( 3 ) } m; ${ past } past the island's solid, the highest at ${ highestOpen.toFixed( 3 ) } m: ${ high } above ${ FLOOR_TOP.toFixed( 2 ) } m or ${ OPEN_TOP.toFixed( 2 ) } m` );
+	console.log( `${ high ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ past } floor points past the land's material, the highest at ${ highestOpen.toFixed( 3 ) } m: ${ high } above ${ OPEN_TOP.toFixed( 2 ) } m` );
 	console.log( `${ off ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ sides } tile sides with no chunk beyond, ${ border } points compared with the open sea's lattice in height, normal, bed, ground and ao (1): ${ off } differ` );
 	return differ === 0 && high === 0 && off === 0;
 

@@ -14,6 +14,8 @@ export interface SDF {
 	detail2?: ( x: number, y: number, z: number, out: Float32Array, o: number ) => void;
 	// how much rock a cliff has recently shed above a point of the sea floor (0 .. 1)
 	shed?: ( x: number, z: number ) => number;
+	// the cliff wall's rock alone as a field (+Infinity where the coast has no wall)
+	rock?: ( x: number, y: number, z: number ) => number;
 }
 
 export interface MeshData {

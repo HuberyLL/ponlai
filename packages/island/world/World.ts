@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { makeTerrainMaterial, type ReefMapNodes } from '../materials/TerrainMaterial.ts';
+import { makeTerrainMaterial } from '../materials/TerrainMaterial.ts';
 import type { GroundTextures } from '../materials/GroundTextures.ts';
-import type { Swash } from '../materials/BeachSand.ts';
+import type { ReefMapNodes, Swash } from '../materials/GroundLook.ts';
 import { type WaveMaps, type Shared } from '../../render/index.ts';
 import { ISLAND_TOP } from './WorldShapes.ts';
 import { GROUND_SIZE } from './SeabedTile.ts';
@@ -46,9 +46,9 @@ export interface WorldMeshes {
 	grounds: GroundGrid[];
 }
 
-/** The world's meshes; the sea floor reads `reefMap`, the floor round the reefs (TerrainMaterial.ts
+/** The world's meshes; the sea floor reads `reefMap`, the floor round the reefs (GroundLook.ts
  * ReefMapNodes, which life/ReefMap.ts fills); `swash`: the beaches' swash the sand draws
- * (BeachSand.ts `Swash`). */
+ * (GroundLook.ts `Swash`). */
 export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, fields: WorldFields, reefMap: ReefMapNodes, swash?: Swash ): WorldMeshes {
 
 	const group = new THREE.Group();
