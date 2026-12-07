@@ -19,7 +19,7 @@
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
 //   --span s        the scene seconds each run of the schools lasts (60)
-//   --threads n     the worker threads (min( worlds, cores - 4 ), at least 1)
+//   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
@@ -51,11 +51,13 @@
 // least and last share together and the nearest a threat's centre came to a target, and each kind
 // of large swimmers' groups.
 //
-// Each world (a size and a seed) is built whole in a worker thread as the page builds it
-// (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
-// shading the habitat does not read), and its habitat (SeaHabitat.ts) laid out by the sea's life
-// without drawing anything (SeaLifeMotion.ts `seaLifeCensus`). SeaLifeMotion.ts and SeaHabitat.ts import
-// modules plain node cannot strip, so they load through Vite's SSR loader in each worker.
+// Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
+// every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
+// (packages/island/world/WorldChunks.ts; the contact shade off, which changes only the shading the
+// habitat does not read). Its habitat (SeaHabitat.ts) is then laid out by the sea's life without
+// drawing anything (SeaLifeMotion.ts `seaLifeCensus`) on one worker. SeaLifeMotion.ts and SeaHabitat.ts import
+// modules plain node cannot strip, so they load through Vite's SSR loader, in a worker the first
+// time it lays out a world.
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
 // groups the kind asks for on that world, the groups its routes gave it and their members. A kind
@@ -73,9 +75,10 @@
 // same arguments, node version and source files (the generator's and the sea's life's, a comment
 // included) prints one line and exits 0 without building a world.
 //
-// Cost: a build of each world, the large size the slowest, on the worker pool, some three minutes;
-// `--schools` adds some ten seconds a world at the default span; a recorded pass only hashes the
-// sources.
+// Cost: each world's build, its chunks spread over the pool, then its layout and (`--schools`) its
+// stepped runs on one worker; a recorded pass only hashes the sources. Building each world's chunks
+// on the pool, where one thread built them before, took one world's run with `--schools` to about
+// a quarter of its time, and the nine worlds' to about two thirds (measured on a busy machine).
 //
 // Exit codes: 0 every kind got its groups on every world (and with `--schools`, every stepped run
 // and route passed); 1 a kind is short, or a run or a route failed; 2 bad usage.
@@ -87,39 +90,90 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ROOT } from '../kit/root.mjs';
-import { generateWorld } from './world-node.mjs';
+import { buildLand } from '../../packages/island/world/chunkWorker.ts';
+import { mergeChunks } from '../../packages/island/world/ChunkMerge.ts';
+import { buildChunk, landField, landWindow } from '../../packages/island/world/Chunks.ts';
+import { LandLattice } from '../../packages/island/world/LandLattice.ts';
+import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { verifyCache } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
 
+// Every buffer under a value, once each, to transfer it (a chunk's and a land's replies hold no view
+// of a module-level array: packages/island/world/chunkWorker.ts, which posts them the same way).
+function buffersOf( value, out = new Set() ) {
+
+	if ( ArrayBuffer.isView( value ) ) out.add( value.buffer );
+	else if ( value && typeof value === 'object' ) for ( const v of Object.values( value ) ) buffersOf( v, out );
+	return [ ...out ];
+
+}
+
 // ------------------------------------------------------------------ the worker
 
-// A job: one world ( size, seed ), built and censused. SeaLifeMotion.ts and SeaHabitat.ts load once per
-// worker, through Vite's SSR loader (they import modules with constructor parameter properties,
+// A job, one at a time in the order they came: a world's land (`land`, chunkWorker.ts `buildLand`),
+// one of its chunks from its window (`chunk`, Chunks.ts `buildChunk`), or a world whose chunks are all
+// built (`life`): merged as the page merges them (ChunkMerge.ts `mergeChunks`), its habitat laid
+// out and censused, its schools run. SeaLifeMotion.ts and SeaHabitat.ts load on a worker's first
+// `life` job, through Vite's SSR loader (they import modules with constructor parameter properties,
 // which node's type stripping cannot erase).
 if ( ! isMainThread ) {
 
-	const { createServer } = await import( 'vite' );
-	const server = await createServer( {
-		root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
-		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
-	} );
-	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
-	await server.close();
-	parentPort.on( 'message', ( { size, seed, schools, span } ) => {
+	// the island's simplifier (wasm) is ready before any chunk is built
+	await simplifierReady;
+	let life = null;
+	const load = async () => {
+
+		const { createServer } = await import( 'vite' );
+		const server = await createServer( {
+			root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
+			server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
+		} );
+		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
+		const { seaLifeCensus, SeaLifeMotion } = await server.ssrLoadModule( '/packages/island/life/SeaLifeMotion.ts' );
+		await server.close();
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion };
+
+	};
+	const run = async ( job ) => {
 
 		const t0 = performance.now();
-		const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false } );
-		const t1 = performance.now();
-		const habitat = new SeaHabitat( world );
-		const census = seaLifeCensus( habitat );
-		const t2 = performance.now();
-		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
-		parentPort.postMessage( { size, seed, census, motion, build: t1 - t0, layout: t2 - t1 } );
+		if ( job.kind === 'land' ) {
+
+			const land = buildLand( job.seed, job.size );
+			const reply = { land, ms: performance.now() - t0 };
+			parentPort.postMessage( reply, buffersOf( reply ) );
+
+		} else if ( job.kind === 'chunk' ) {
+
+			// (as tools/island/world-node.mjs `generateWorld` builds it: the contact shade off, which
+			// changes only the shading the habitat does not read)
+			const chunk = buildChunk( job.window, job.ci, job.cj, { contactOcclusion: false } );
+			const reply = { chunk, ms: performance.now() - t0 };
+			parentPort.postMessage( reply, buffersOf( reply ) );
+
+		} else {
+
+			life ??= await load();
+			const t1 = performance.now();
+			const world = mergeChunks( job.land, job.chunks );
+			const t2 = performance.now();
+			const habitat = new life.SeaHabitat( world );
+			const census = life.seaLifeCensus( habitat );
+			const t3 = performance.now();
+			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
+			parentPort.postMessage( { census, motion, merge: t2 - t1, layout: t3 - t2 } );
+
+		}
+
+	};
+	let queue = Promise.resolve();
+	parentPort.on( 'message', ( job ) => {
+
+		// (an error reaches the main thread's 'error' handler)
+		queue = queue.then( () => run( job ) ).catch( ( error ) => setTimeout( () => { throw error; } ) );
 
 	} );
-	parentPort.postMessage( { ready: true } );
 
 }
 
@@ -348,40 +402,77 @@ function parseArgs( argv ) {
 
 }
 
-// The worlds on a pool of workers, each taking the next world when it is free; the results in
-// the order asked.
+// The worlds on one pool of workers, built as the page builds a world (packages/island/world/
+// WorldChunks.ts): each world's land, then its chunks, each cut from the land field's window round it
+// on this thread and built on whichever worker is free, then the world's sea life once its last chunk
+// is in. A world's sea life goes ahead of every chunk waiting, so finished worlds leave the pool
+// first; a worker takes one job at a time. The results in the order asked, each with the time its
+// build took on the workers (its land, its chunks and its merge, summed) and its layout's.
 function census( worlds, threads ) {
 
 	return new Promise( ( resolve, reject ) => {
 
-		const out = new Array( worlds.length );
-		let next = 0, done = 0;
-		const workers = Array.from( { length: Math.min( threads, worlds.length ) }, () => {
+		const out = new Array( worlds.length ), queue = [], idle = [];
+		let done = 0;
+		const give = () => {
+
+			while ( idle.length && queue.length ) {
+
+				const worker = idle.pop(), { make, answer } = queue.shift(), job = make();
+				worker.answer = answer;
+				worker.postMessage( job, job.kind === 'land' ? [] : job.kind === 'chunk' ? [ job.window.data.buffer ] : buffersOf( job ) );
+
+			}
+
+		};
+		const workers = Array.from( { length: Math.max( 1, threads ) }, () => {
 
 			const worker = new Worker( fileURLToPath( import.meta.url ) );
-			const send = () => {
-
-				if ( next >= worlds.length ) { worker.terminate(); return; }
-				worker.index = next ++;
-				worker.postMessage( worlds[ worker.index ] );
-
-			};
 			worker.on( 'message', ( reply ) => {
 
-				if ( ! reply.ready ) {
-
-					out[ worker.index ] = reply;
-					if ( ++ done === worlds.length ) resolve( out );
-
-				}
-				send();
+				const answer = worker.answer;
+				idle.push( worker );
+				answer( reply );
+				give();
 
 			} );
 			worker.on( 'error', reject );
+			idle.push( worker );
 			return worker;
 
 		} );
-		if ( workers.length === 0 ) resolve( out );
+		worlds.forEach( ( w, index ) => queue.push( { make: () => ( { kind: 'land', size: w.size, seed: w.seed } ), answer: ( { land, ms } ) => {
+
+			// the land field, once a world (a few tenths of a second), and a job a chunk; each window is
+			// cut only when a worker takes its job (a window is some 4 MB)
+			const field = landField( LandLattice.fromBytes( land.land ), land.grids );
+			const chunks = new Array( land.chunks.length / 2 );
+			let built = 0, build = ms;
+			for ( let k = 0; k < chunks.length; k ++ ) {
+
+				const ci = land.chunks[ 2 * k ], cj = land.chunks[ 2 * k + 1 ];
+				queue.push( { make: () => ( { kind: 'chunk', window: landWindow( field, ci, cj ), ci, cj } ), answer: ( reply ) => {
+
+					chunks[ k ] = reply.chunk;
+					build += reply.ms;
+					if ( ++ built < chunks.length ) return;
+					// every chunk in: the world's sea life, ahead of the chunks waiting
+					queue.unshift( { make: () => ( { kind: 'life', land, chunks, schools: w.schools, span: w.span } ), answer: ( r ) => {
+
+						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, build: build + r.merge, layout: r.layout };
+						if ( ++ done < worlds.length ) return;
+						for ( const worker of workers ) worker.terminate();
+						resolve( out );
+
+					} } );
+
+				} } );
+
+			}
+
+		} } ) );
+		if ( worlds.length === 0 ) resolve( out );
+		give();
 
 	} );
 
@@ -415,7 +506,8 @@ async function main() {
 	const cache = verifyCache( import.meta.url );
 	if ( ! o.json ) cache.check();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span } ) ) );
-	const threads = o.threads ?? Math.max( 1, Math.min( worlds.length, availableParallelism() - 4 ) );
+	const cores = availableParallelism();
+	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
 	const results = await census( worlds, threads );
 
 	const short = [];
