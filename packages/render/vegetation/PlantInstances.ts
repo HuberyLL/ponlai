@@ -9,8 +9,9 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU: the
 // path any authored plant (a mesh of stem, branches and leaf cards, made once) takes. Today the
-// bamboo (Bamboo.ts), the yunpeng (Yunpeng.ts) and the plant bed's broadleaf trees and ferns
-// (Broadleaf.ts, Fern.ts); the meadow keeps its own blades generated per view (Grass.ts).
+// bamboo (Bamboo.ts), the yunpeng (Yunpeng.ts) and the plant bed's broadleaf trees, ferns and
+// bananas (Broadleaf.ts, Fern.ts, Banana.ts); the meadow keeps its own blades generated per view
+// (Grass.ts).
 //
 // - Prototypes: a kind builds a few meshes of one upright plant at the origin (the bamboo: four
 //   heights by two girths), each at a near level (the full mesh) and a far one (fewer sides, rings
