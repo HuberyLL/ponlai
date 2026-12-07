@@ -1,4 +1,4 @@
-import { runSteps } from '../../render/index.ts';
+import { runSteps } from '../../render/data.ts';
 import { hash3i, mulberry32 } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits, type PathPoint } from './SwimPath.ts';

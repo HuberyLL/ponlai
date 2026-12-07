@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import { type Shared, type WaveMaps, type LocalLightKind, type LocalSource, TEMPORAL } from '../../render/index.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
-import { makeSwimmerMaterial, swimmerCasterPosition, jellyLightPerGlow, jellyPulse, setSwimmerGlow } from './SwimmerMaterial.ts';
+import { makeSwimmerMaterial, swimmerCasterPosition, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Painter } from './SwimmerMaterial.ts';
 import { STEP as SIM_STEP, type FishState } from './Schools.ts';
-import { clamp, type Member } from './SeaKinds.ts';
+import { clamp, type KindName, type Member } from './SeaKinds.ts';
+import * as SP from './SeaSpecies.ts';
 import type { Group } from './SeaLayout.ts';
 import { SeaLifeMotion, nightShare, STEP } from './SeaMotion.ts';
 
@@ -17,14 +18,9 @@ export { reefPatches, coastStations, seaLifeCensus, PERCEIVE, type ReefPatches, 
 // A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat holds.
 // The kinds and their values (body, numbers, homes, routes, night, ways) are SeaKinds.ts's; how many
 // groups each kind gets, where their homes lie and each one's route, from the land: SeaLayout.ts.
-//
-// By night the moon jellies give a pale light of their own (SwimmerMaterial.ts `setSwimmerGlow`),
-// which lights what lies round each: a local light per jelly under the water, at its bell, of the
-// intensity its glow gives and pulsing with it (`seaLifeLights`, render/lighting/LocalLights.ts),
-// its place read at the scene time each lit frame. A light per jelly, not per swarm: they cost the
-// same within the measurement's noise, and each jelly's own pool moves and pulses with it.
-//
-// How they move and decide, the stepped runs and the night: SeaMotion.ts.
+// How they move and decide, the stepped runs and the night: SeaMotion.ts. Those modules draw
+// nothing and import nothing that draws (each kind's paint is here, by its name: `paints`), so the
+// node tools load them alone (tools/island/verify-sea-life.mjs).
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
 // sea is: the water shows them as it shows the floor (Water.ts, refraction). A stepped animal is
@@ -46,7 +42,7 @@ const TAU = Math.PI * 2;
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 
-// each kind's paint (SwimmerMaterial.ts), by its name in SeaLifeMotion.ts's kinds
+// each kind's paint (SwimmerMaterial.ts), by its name in SeaKinds.ts's kinds
 const paints = (): Record<KindName, Painter> => ( {
 	'mullet': fishSkin( SP.MULLET_SKIN ),
 	'silversides': fishSkin( SP.SILVERSIDE_SKIN ),
@@ -81,9 +77,10 @@ export class SeaLife extends SeaLifeMotion {
 		this.group.name = 'sea life';
 		this.shared = shared;
 		this.lamp = 2 ** - nightMeterLift;
+		const paint = paints();
 		this.meshes = this.kinds.map( ( K ) => {
 
-			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: K.paint, anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
+			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: paint[ K.name ], anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
 			const s = new Swimmers( K.name, K.geometry(), material, Math.max( 1, this.groups.reduce( ( n, g ) => n + ( g.kind === K ? g.members.length : 0 ), 0 ) ) );
 			this.group.add( s.mesh );
 			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );

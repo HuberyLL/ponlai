@@ -6,7 +6,7 @@ import type { Ways } from './SeaMind.ts';
 import { fishGeometry, type Anatomy } from './FishGeometry.ts';
 import { rayGeometry, turtleGeometry, jellyGeometry } from './CreatureGeometry.ts';
 import { FLOOR_HEIGHT } from './FloorGeometry.ts';
-import { fishSkin, raySkin, turtleSkin, jellySkin, type Motion, type Painter, type Stroke } from './SwimmerMaterial.ts';
+import type { Motion, Stroke } from './SwimmerMaterial.ts';
 import type { SchoolTuning } from './Schools.ts';
 import * as SP from './SeaSpecies.ts';
 
@@ -85,9 +85,13 @@ export interface Member {
 // the reef takes a point on the sand at a body's foot instead (`feet`, of no size)
 export interface Home { x: number; z: number; reef?: { top: number; size: number } }
 
+/** The kinds' names (each kind's paint is SeaLife.ts's, by its name: `paints`). */
+export type KindName = 'mullet' | 'silversides' | 'green turtles' | 'eagle rays' | 'blacktip sharks' | 'giant trevally' | 'whale shark' |
+	'moon jellies' | 'green chromis' | 'parrotfish' | 'fusiliers';
+
 export interface Kind {
-	name: string;
-	motion: Motion; anatomy?: Anatomy; paint: Painter; geometry: () => THREE.BufferGeometry;
+	name: KindName;
+	motion: Motion; anatomy?: Anatomy; geometry: () => THREE.BufferGeometry;
 	// a fish's stroke, where it is not a bony fish's (SwimmerMaterial.ts Stroke)
 	stroke?: Stroke;
 	// how many groups its habitat holds (`Count`), and how many members a group has
@@ -295,7 +299,7 @@ export function kinds(): Kind[] {
 	const jellyWater = ( H: SeaHabitat, inset = 0 ): Fits => shallows( H, 4 + inset, - 1.8 - inset * 0.25, - 12 );
 	return [
 		{
-			name: 'mullet', motion: 'fish', layer: 'flow', casts: true, night: 'rest', anatomy: SP.MULLET, paint: fishSkin( SP.MULLET_SKIN ), geometry: () => fishGeometry( SP.MULLET, 1 ),
+			name: 'mullet', motion: 'fish', layer: 'flow', casts: true, night: 'rest', anatomy: SP.MULLET, geometry: () => fishGeometry( SP.MULLET, 1 ),
 			count: { by: 'water', each: 1500 }, members: [ 18, 48 ],
 			// the detritus of the bare sand, grazed off its top by day; by night in loose shoals at rest inshore
 			ways: { food: 'detritus', hungry: 400, sate: 80, about: 'day', range: 10, roam: 16, linger: [ 2, 10 ] },
@@ -324,7 +328,7 @@ export function kinds(): Kind[] {
 			// plankton through the night, spread out just under the surface (Hobson 1972 and 1973, on
 			// the silversides of Kaneohe Bay and Majuro: by day in inactive schools inshore, by night
 			// dispersed and feeding near the surface)
-			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', nightDepth: 0.45, anatomy: SP.SILVERSIDE, paint: fishSkin( SP.SILVERSIDE_SKIN ), geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
+			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', nightDepth: 0.45, anatomy: SP.SILVERSIDE, geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
 			count: { by: 'water', each: 1250 }, members: [ 160, 280 ],
 			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'night', range: 10, roam: 14, linger: [ 4, 16 ] },
 			scale: [ 0.22, 0.3 ], speed: [ 0.25, 0.4 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
@@ -350,7 +354,7 @@ export function kinds(): Kind[] {
 			course: { water: ( H ) => moat( H, 2.5, - 1.2, - 6, - 1.2 ), patrol: { reach: [ 4, 9 ], least: 4, step: 3 }, loop: { points: 5, radius: [ 4, 8 ] }, height: ( H ) => ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) },
 		},
 		{
-			name: 'green turtles', motion: 'turtle', layer: 'lead', night: 'rest', paint: turtleSkin( SP.TURTLE_SKIN ), geometry: () => turtleGeometry( 0 ),
+			name: 'green turtles', motion: 'turtle', layer: 'lead', night: 'rest', geometry: () => turtleGeometry( 0 ),
 			casts: true,
 			// one to some four hundred and fifty square metres of seagrass (ours: what the meadows'
 			// edges hold kept apart), the meadows lying on the sheltered shallows' sand
@@ -390,7 +394,7 @@ export function kinds(): Kind[] {
 			// grooves, the sand flats and the slope's sand: no seagrass, no hard ground) and gliding a
 			// metre or so over it and what lies round it; some two or three round an island of the
 			// default size
-			name: 'eagle rays', motion: 'eagleRay', layer: 'lead', paint: raySkin( SP.EAGLE_RAY_SKIN ), geometry: () => rayGeometry( 0 ),
+			name: 'eagle rays', motion: 'eagleRay', layer: 'lead', geometry: () => rayGeometry( 0 ),
 			casts: true,
 			count: { by: 'coast', each: 120 }, members: [ 1, 2 ],
 			// (digging shellfish and crabs out of the sand by day and by night)
@@ -415,7 +419,7 @@ export function kinds(): Kind[] {
 			// the blacktip reef shark: each alone, patrolling the reef flat
 			// and the sandy shallows in long loops, its dorsal fin out of the water where it is under
 			// a metre deep; some three or four round an island of the default size
-			name: 'blacktip sharks', motion: 'fish', layer: 'lead', prey: [ 'mullet', 'silversides', 'parrotfish' ], stroke: SHARK_STROKE, anatomy: SP.BLACKTIP, paint: fishSkin( SP.BLACKTIP_SKIN ), geometry: () => fishGeometry( SP.BLACKTIP, 0 ),
+			name: 'blacktip sharks', motion: 'fish', layer: 'lead', prey: [ 'mullet', 'silversides', 'parrotfish' ], stroke: SHARK_STROKE, anatomy: SP.BLACKTIP, geometry: () => fishGeometry( SP.BLACKTIP, 0 ),
 			casts: true, threat: 3,
 			count: { by: 'coast', each: 65 }, members: [ 1, 1 ],
 			// (about at all hours, most active from the evening: Papastamatiou et al. 2015, PLoS ONE
@@ -434,7 +438,7 @@ export function kinds(): Kind[] {
 		{
 			// giant trevally: two to four together, patrolling the shallows fast and wide, one
 			// behind the other and a little to the side
-			name: 'giant trevally', motion: 'fish', layer: 'lead', prey: [ 'silversides', 'mullet', 'fusiliers' ], anatomy: SP.GIANT_TREVALLY, paint: fishSkin( SP.GIANT_TREVALLY_SKIN ), geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
+			name: 'giant trevally', motion: 'fish', layer: 'lead', prey: [ 'silversides', 'mullet', 'fusiliers' ], anatomy: SP.GIANT_TREVALLY, geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
 			casts: true, threat: 2.6,
 			count: { by: 'coast', each: 110 }, members: [ 2, 4 ],
 			ways: { food: 'fish', hungry: 900, sate: 1, about: 'always', range: 20, roam: 24, linger: [ 0, 3 ] },
@@ -451,7 +455,7 @@ export function kinds(): Kind[] {
 		{
 			// 10 to 12 m, a grown one, its tail sweeping slowly; its dorsal fin's tip a little under the
 			// surface
-			name: 'whale shark', motion: 'fish', layer: 'lead', stroke: SHARK_STROKE, anatomy: SP.WHALE_SHARK, paint: fishSkin( SP.WHALE_SHARK_SKIN ), geometry: () => fishGeometry( SP.WHALE_SHARK, 0 ),
+			name: 'whale shark', motion: 'fish', layer: 'lead', stroke: SHARK_STROKE, anatomy: SP.WHALE_SHARK, geometry: () => fishGeometry( SP.WHALE_SHARK, 0 ),
 			casts: true,
 			count: { by: 'coast', each: 400 }, members: [ 1, 1 ],
 			// (deeper by night, following the plankton down from the surface)
@@ -472,7 +476,7 @@ export function kinds(): Kind[] {
 			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest; the blooms
 			// and their size follow the island's (JELLY_LAND), each home with room round it for its
 			// bloom's spread (`roomy`)
-			name: 'moon jellies', motion: 'jelly', layer: 'flow', paint: jellySkin( SP.JELLY_SKIN ), geometry: jellyGeometry,
+			name: 'moon jellies', motion: 'jelly', layer: 'flow', geometry: jellyGeometry,
 			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
 			count: { by: 'land', each: JELLY_LAND }, members: [ 100, 400 ], membersFor: jellyMembers,
 			// (rising toward the surface by night, as the plankton they follow do)
@@ -488,7 +492,7 @@ export function kinds(): Kind[] {
 		// (`heads`, the flats): their numbers follow the reef's area; a stone's footprint reaches
 		// about 1.2 times its size from its centre
 		{
-			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, paint: fishSkin( SP.CHROMIS_SKIN ), geometry: () => fishGeometry( SP.CHROMIS, 2 ),
+			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, geometry: () => fishGeometry( SP.CHROMIS, 2 ),
 			// (a group on every reef, and one more per 330 m² of reef: the large reefs, the flats above
 			// all, hold several, spread over them)
 			count: { by: 'reefs', each: 330, every: true }, members: [ 40, 80 ],
@@ -519,7 +523,7 @@ export function kinds(): Kind[] {
 			course: { water: ( H ) => ( x, z ) => H.floor( x, z ) < - 0.7 && behind( H, x, z ), loop: { points: 5, radius: ( home ) => [ home.reef!.size * 0.4, home.reef!.size * 0.4 + 1.2 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 0.4 + q() * 0.6, - 0.35 ) },
 		},
 		{
-			name: 'parrotfish', motion: 'fish', layer: 'ground', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, paint: fishSkin( SP.PARROTFISH_SKIN ), geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
+			name: 'parrotfish', motion: 'fish', layer: 'ground', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
 			count: { by: 'reefs', each: 350 }, members: [ 2, 6 ],
 			// (grazing its way over the flats round its home, then on to the next patch)
 			ways: { food: 'algae', hungry: 300, sate: 80, about: 'day', hides: true, range: 10, roam: 24, linger: [ 6, 18 ] },
@@ -535,7 +539,7 @@ export function kinds(): Kind[] {
 		{
 			// schools of some sixty picking plankton in mid-water where the current runs: in
 			// the passes through the reef; into the reef at the pass's side and out of sight by night
-			name: 'fusiliers', motion: 'fish', layer: 'flow', casts: true, night: 'shelter', anatomy: SP.FUSILIER, paint: fishSkin( SP.FUSILIER_SKIN ), geometry: () => fishGeometry( SP.FUSILIER, 2 ),
+			name: 'fusiliers', motion: 'fish', layer: 'flow', casts: true, night: 'shelter', anatomy: SP.FUSILIER, geometry: () => fishGeometry( SP.FUSILIER, 2 ),
 			count: { by: 'water', each: 450 }, members: [ 36, 96 ],
 			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', inPlace: true, range: 0, roam: 14, linger: [ 0, 4 ] },
 			scale: [ 0.35, 0.48 ], speed: [ 0.3, 0.45 ], freq: [ 2.8, 3.6 ], amp: 0.08, fold: 0.7,

@@ -15,7 +15,7 @@
 //
 // With `--swimmers` it answers "where may each kind of swimmer go, and where do its groups swim"
 // instead: a panel per kind of swimmer (half `--size` on a side) over the same background, with
-// the water its course is made in tinted (SeaLife.ts `course.water`: the kinds without a course,
+// the water its course is made in tinted (SeaKinds.ts `course.water`: the kinds without a course,
 // the whale shark and the jellies, have none), each of its groups' routes as a line (where it
 // starts after a load or a jump), its home as a ring (a reef kind's home, where it shelters by
 // night, as a square) with the reach it roams in dashed round it, and the panel's title

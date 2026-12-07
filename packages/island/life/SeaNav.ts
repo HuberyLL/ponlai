@@ -6,7 +6,7 @@ import type { Room } from './SwimPath.ts';
 // box, with each node's distance from the water's edge (SwimPath.ts `Room`, an exact distance
 // transform); a node is open to a body that keeps `need` metres clear when its distance is `need`
 // or more, so the lattice's clearance is the body's size class: each kind's own (its body's half
-// width, a school's too, and a margin: SeaLife.ts `courseNeed`).
+// width, a school's too, and a margin: SeaLayout.ts `courseNeed`).
 //
 // The way (`way`) is A* over the open nodes (Hart, Nilsson and Raphael 1968, "A Formal Basis for
 // the Heuristic Determination of Minimum Cost Paths", IEEE Transactions on Systems Science and

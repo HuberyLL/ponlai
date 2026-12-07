@@ -6,7 +6,7 @@ import { Pack } from './Pack.ts';
 import { School } from './Schools.ts';
 import { NAV_MARGIN } from './SeaMind.ts';
 import { between, nameSalt, kinds, courseWater, type Kind, type Home, type Member } from './SeaKinds.ts';
-import { runSteps } from '../../render/index.ts';
+import { runSteps } from '../../render/data.ts';
 import { waterlines } from '../world/Beach.ts';
 
 // How many of the sea's life there are and where they swim (`layout`).

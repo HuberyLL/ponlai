@@ -94,7 +94,7 @@ const ABOUT = 0.75 * Math.PI;
 // an angle wrapped to -pi .. pi
 const angle = ( a: number ) => a - TAU * Math.round( a / TAU );
 
-/** How a kind schools: its values alone distinguish it (SeaLifeMotion.ts). */
+/** How a kind schools: its values alone distinguish it (SeaKinds.ts). */
 export interface SchoolTuning {
 	/** The zones' outer radii, in body lengths: repulsion, orientation, attraction. */
 	zones: readonly [ number, number, number ];

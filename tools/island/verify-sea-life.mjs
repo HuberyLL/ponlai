@@ -24,7 +24,7 @@
 //   --ecology       also takes the ecology's census on each world (below); never recorded as a pass
 //   --day s         the scene seconds of the census's day (1440, the scene clock's default day)
 //   --days n        the days the census runs (1): the minds' longest stretches starving and awake need several
-//   --threads n     the worker threads (min( worlds, cores - 4 ), at least 1)
+//   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
@@ -50,7 +50,7 @@
 // its ways are made on sees the edge no finer; but for a kind that shelters in its reef by night,
 // once the night has begun, and a group hiding there) fails, and so does any group on a way whose
 // centre swam under STUCK_MOVE metres over STUCK_SECONDS samples (stuck). Each course (a large
-// swimmers' group's route, a school's target's, SeaLife.ts `courseRoute`) fails where it bends
+// swimmers' group's route, a school's target's, SeaLayout.ts `courseRoute`) fails where it bends
 // tighter than the least radius it was made to (less ROUTE_TOLERANCE, the samples read as chords)
 // or where its water ends nearer one of its samples than its clearance less ROOM_CELL (looked for
 // in ROUTE_RAYS directions, apart from the lattice the route was made on; the water's end counts
@@ -63,7 +63,7 @@
 // The ecology's census (`--ecology`): the sea's life run headless over a day from hour 0 (the sun's
 // elevation and the night's share at each moment as the page reads them, sky/DayCycle.ts), sampled
 // every ECO_SAMPLE seconds. It prints, per world: the reef's water (the sea within ECO_MARGIN of the
-// reef's box, deeper than ECO_FLOOR), the coast's length and the reefs (SeaLife.ts `reefPatches`);
+// reef's box, deeper than ECO_FLOOR), the coast's length and the reefs (SeaLayout.ts `reefPatches`);
 // per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges
 // (the ECO_CELL cells their members swam over the day) as a share of that water; every range together
 // as a share of the reef's water; the fish's spread over the shallows by day (EVEN_CELL squares,
@@ -76,7 +76,7 @@
 // (the mean, the least), the leads it sees and the share of samples with one, and the share of the
 // reefs it sees with a ground group by them. Then the coast's views, which find what a mean hides
 // (the life heaped in places, a stretch of coast left bare): a far and a near view at each of the
-// coast's stations (COAST_SPACING apart, SeaLife.ts `coastStations`), looking out to sea; per view
+// coast's stations (COAST_SPACING apart, SeaLayout.ts `coastStations`), looking out to sea; per view
 // and time of day the flow's schools each sees (the jellies by night alone), their emptiest tenth,
 // the share seeing two or more and the share seeing nothing at all, a lead's share, and the five
 // emptiest stations; each read against its standard (SPREAD_STANDARD), as is each predator's prey
@@ -89,18 +89,18 @@
 // finds its food (a predator's hunger is its hunts' luck) starving longer than STARVING_MOST seconds,
 // or one that rests going without rest longer than AWAKE_MOST.
 //
-// Each world (a size and a seed) is built whole in a worker thread as the page builds it
-// (tools/island/world-node.mjs `generateWorld`; the contact shade off, which changes only the
-// shading the habitat does not read), and its habitat (SeaHabitat.ts) laid out by the sea's life
-// without drawing anything (SeaLife.ts `seaLifeCensus`). SeaLife.ts and SeaHabitat.ts import
-// modules plain node cannot strip, so they load through Vite's SSR loader in each worker.
+// Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
+// every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
+// (packages/island/world/WorldChunks.ts; the contact shade off, which changes only the shading the
+// habitat does not read). Its habitat (SeaHabitat.ts) is then laid out by the sea's life without
+// drawing anything (SeaLayout.ts `seaLifeCensus`), its modules loaded through Vite's SSR loader.
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
 // groups the kind asks for on that world, the groups its routes gave it and their members. A kind
 // is short on a world when it asked for at least one group and got fewer than half of them
 // (rounded down, at least 1); a kind that asks for none (no seagrass meadow, no reef) passes.
 // Each short kind is named with its world; the fault lies in its `home` and `route` habitat tests
-// in SeaLifeMotion.ts, read against the world's terrain (tools/island/top-view.mjs, tools/island/sea-map.mjs).
+// in packages/island/life/SeaKinds.ts, read against the world's terrain (tools/island/top-view.mjs, tools/island/sea-map.mjs).
 //
 // Output: stdout, the table (or the JSON), then a line per short kind and the run's time.
 //
@@ -111,8 +111,8 @@
 // same arguments, node version and source files (the generator's and the sea's life's, a comment
 // included) prints one line and exits 0 without building a world.
 //
-// Cost: each world's build on the worker pool, some three minutes (the large size the slowest);
-// `--schools` adds some ten seconds a world at the default span; a recorded pass hashes sources.
+// Cost: each world's chunks spread over the pool, then its layout, runs and census on one worker
+// (the chunks on the pool took the nine worlds' run to about two thirds of one thread's a world).
 //
 // Exit codes: 0 every kind got its groups on every world (and with `--schools`, every stepped run
 // and route passed, and with `--ecology` every group's needs); 1 a kind is short, or a run, a route
@@ -149,32 +149,69 @@ function buffersOf( value, out = new Set() ) {
 // A job, one at a time in the order they came: a world's land (`land`, chunkWorker.ts `buildLand`),
 // one of its chunks from its window (`chunk`, Chunks.ts `buildChunk`), or a world whose chunks are all
 // built (`life`): merged as the page merges them (ChunkMerge.ts `mergeChunks`), its habitat laid
-// out and censused, its schools run. SeaLifeMotion.ts and SeaHabitat.ts load on a worker's first
+// out and censused, its schools run and (`--ecology`) its day's census taken. The sea's life's
+// modules (SeaHabitat.ts, SeaLayout.ts, SeaMotion.ts: none of them draws) load on a worker's first
 // `life` job, through Vite's SSR loader (they import modules with constructor parameter properties,
 // which node's type stripping cannot erase).
 if ( ! isMainThread ) {
 
-	const { createServer } = await import( 'vite' );
-	const server = await createServer( {
-		root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
-		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
-	} );
-	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches, coastStations, PERCEIVE } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
-	const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
-	const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
-	await server.close();
-	parentPort.on( 'message', ( { size, seed, schools, span, ecology, day, days } ) => {
+	// the island's simplifier (wasm) is ready before any chunk is built
+	await simplifierReady;
+	let life = null;
+	const load = async () => {
+
+		const { createServer } = await import( 'vite' );
+		const server = await createServer( {
+			root: `${ ROOT }/`, configFile: false, logLevel: 'error', appType: 'custom',
+			server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
+		} );
+		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
+		const { seaLifeCensus, reefPatches, coastStations, PERCEIVE } = await server.ssrLoadModule( '/packages/island/life/SeaLayout.ts' );
+		const { SeaLifeMotion, nightShare } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
+		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
+		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
+		await server.close();
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+
+	};
+	const run = async ( job ) => {
 
 		const t0 = performance.now();
-		const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false } );
-		const t1 = performance.now();
-		const habitat = new SeaHabitat( world, size );
-		const census = seaLifeCensus( habitat );
-		const t2 = performance.now();
-		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
-		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, days, reefPatches, coastStations, perceive: PERCEIVE } ) : null;
-		parentPort.postMessage( { size, seed, census, motion, eco, build: t1 - t0, layout: t2 - t1 } );
+		if ( job.kind === 'land' ) {
+
+			const land = buildLand( job.seed, job.size );
+			const reply = { land, ms: performance.now() - t0 };
+			parentPort.postMessage( reply, buffersOf( reply ) );
+
+		} else if ( job.kind === 'chunk' ) {
+
+			// (as tools/island/world-node.mjs `generateWorld` builds it: the contact shade off, which
+			// changes only the shading the habitat does not read)
+			const chunk = buildChunk( job.window, job.ci, job.cj, { contactOcclusion: false } );
+			const reply = { chunk, ms: performance.now() - t0 };
+			parentPort.postMessage( reply, buffersOf( reply ) );
+
+		} else {
+
+			life ??= await load();
+			const t1 = performance.now();
+			const world = mergeChunks( job.land, job.chunks );
+			const t2 = performance.now();
+			const habitat = new life.SeaHabitat( world, job.size );
+			const census = life.seaLifeCensus( habitat );
+			const t3 = performance.now();
+			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
+			const eco = job.ecology ? ecologyRun( habitat, life.SeaLifeMotion, { ...life.eco, day: job.day, days: job.days } ) : null;
+			parentPort.postMessage( { census, motion, eco, merge: t2 - t1, layout: t3 - t2 } );
+
+		}
+
+	};
+	let queue = Promise.resolve();
+	parentPort.on( 'message', ( job ) => {
+
+		// (an error reaches the main thread's 'error' handler)
+		queue = queue.then( () => run( job ) ).catch( ( error ) => setTimeout( () => { throw error; } ) );
 
 	} );
 
@@ -434,7 +471,7 @@ function viewCamera( distance, px, py, pz, bx, bz ) {
 
 }
 
-// The coast's views: at each of the coast's stations (SeaLife.ts `coastStations`, COAST_SPACING
+// The coast's views: at each of the coast's stations (SeaLayout.ts `coastStations`, COAST_SPACING
 // apart), a far and a near view with their pivot on the shore, the camera inland looking out along
 // the coast's normal.
 function coastCameras( H, coastStations ) {
@@ -915,9 +952,9 @@ function census( worlds, threads ) {
 					build += reply.ms;
 					if ( ++ built < chunks.length ) return;
 					// every chunk in: the world's sea life, ahead of the chunks waiting
-					queue.unshift( { make: () => ( { kind: 'life', land, chunks, schools: w.schools, span: w.span } ), answer: ( r ) => {
+					queue.unshift( { make: () => ( { kind: 'life', land, chunks, size: w.size, schools: w.schools, span: w.span, ecology: w.ecology, day: w.day, days: w.days } ), answer: ( r ) => {
 
-						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, build: build + r.merge, layout: r.layout };
+						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, eco: r.eco, build: build + r.merge, layout: r.layout };
 						if ( ++ done < worlds.length ) return;
 						for ( const worker of workers ) worker.terminate();
 						resolve( out );
@@ -964,7 +1001,8 @@ async function main() {
 	const cache = verifyCache( import.meta.url );
 	if ( ! o.json && ! o.ecology ) cache.check();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
-	const threads = o.threads ?? Math.max( 1, Math.min( worlds.length, availableParallelism() - 4 ) );
+	const cores = availableParallelism();
+	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
 	const results = await census( worlds, threads );
 
 	const short = [];
@@ -997,7 +1035,7 @@ async function main() {
 		table( results );
 		console.log( '' );
 		for ( const s of short ) console.log( `FAIL ${ s.name } on ${ s.size } ${ s.seed }: ${ s.groups } of the ${ s.wanted } groups it wanted (at least ${ least( s.wanted ) })` );
-		if ( short.length ) console.log( `     look at each short kind's \`home\` and \`route\` habitat tests in packages/island/life/SeaLifeMotion.ts against that world's terrain` );
+		if ( short.length ) console.log( `     look at each short kind's \`home\` and \`route\` habitat tests in packages/island/life/SeaKinds.ts against that world's terrain` );
 		else console.log( 'ok   every kind got at least half the groups it wanted on every world' );
 		if ( o.schools ) {
 
@@ -1022,7 +1060,7 @@ async function main() {
 
 			}
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
-			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaLifeMotion.ts' );
+			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaKinds.ts' );
 			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
 
 		}

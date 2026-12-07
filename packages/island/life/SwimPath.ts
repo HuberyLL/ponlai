@@ -2,7 +2,7 @@ import type { Rng } from '../../render/data.ts';
 
 // A closed route through the water that a group of creatures follows, as a function of arc length.
 //
-// A course (SeaLifeMotion.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
+// A course (SeaLayout.ts `courseRoute`) is made in its kind's water shrunk by a clearance (`Room`: the
 // distance from the water's edge, by an exact distance transform): a patrol along the shore from
 // its home (`patrol`: out along one line of equal distance from the coast and back along another,
 // for a habitat that is a band) or a loop round it (`loop`), its corners where the room keeps the
