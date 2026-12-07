@@ -184,13 +184,17 @@ const SARGASSUM = {
 	leaf: [ 0.07, 0.11 ], half: 0.014, bladder: 0.007,
 	// the radii of the main axes and the laterals
 	axis: 0.004, lateral: 0.002,
-	// how many laterals up an axis one card of the far level stands for
-	merge: 2,
+	// the leaves of each lateral the far level keeps (one to each side and the end one), each grown
+	// to carry the area of those it drops
+	farLeaves: [ 0, 3, 5 ],
 } as const;
 // a leaf's half-width along it, over its greatest: oblong, widest past the middle and blunt at the
-// tip; and the mean of the leaf drawn through three points of it, which the far level's cards keep
+// tip; and the mean of the leaf drawn through three points of it
 const oblong = ( v: number ) => v < 0.67 ? 0.35 + 0.97 * v : 1 - 1.65 * ( v - 0.67 );
 const OBLONG_MEAN = ( oblong( 0 ) + 2 * oblong( 0.5 ) + oblong( 1 ) ) / 4;
+// the far level's leaf, one quad: its half-width at its foot and at its tip, over its greatest
+// (narrow at the foot, broad toward the tip, as the oblong leaf is), and their mean
+const FAR_FOOT = 0.4, FAR_TIP = 0.85, FAR_MEAN = ( FAR_FOOT + FAR_TIP ) / 2;
 // the medium's cells and the rays through the canopy (m), to its height
 const CANOPY_SHADE_CELL = 0.04;
 const CANOPY_SHADE: ShadeMarch = { start: 0.04, step: 0.03, reach: 1.2, twoSided: true };
@@ -288,11 +292,12 @@ function sargassumPlant(): { axes: SargassumAxis[]; medium: ShadeMedium } {
 
 /** A plant of Sargassum (`sargassumPlant`), its own shade baked (aLight). aData.x is the arc length
  * from the holdfast, .w the height along the main axis. The far level, which the island's views
- * draw, has one card for every SARGASSUM.merge laterals up each axis, standing for their leaves, as
- * a tree's distant level keeps fewer leaves, each grown by those it drops: from the first lateral's
- * foot out along the laterals' mean way past their tips by half a leaf, in a leaf's own outline,
- * its area theirs, facing up as they do and rolled a little about its length; and no axes or bladders, under a pixel
- * where it draws. */
+ * draw, keeps SARGASSUM.farLeaves of each lateral's leaves where they grow, each one quad grown
+ * alike in length and width to carry the area of those it drops, as a tree's distant level keeps
+ * fewer leaves; and no axes, laterals or bladders, under a pixel where it draws. Its leaves stay
+ * near a real leaf's size (some 1.4 times), so that its bed has the near level's grain: cards
+ * standing for whole laterals read as leaves several times too big from the island's camera, a
+ * leaf there covering a few pixels. */
 export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 
 	const F = SARGASSUM, { axes, medium } = sargassumPlant(), M = new FloorMesh(), up = new THREE.Vector3( 0, 1, 0 );
@@ -301,27 +306,18 @@ export function sargassumGeometry( far = false ): THREE.BufferGeometry {
 
 		if ( far ) {
 
-			for ( let l = 0; l < B.laterals.length; l += F.merge ) {
+			for ( const L of B.laterals ) {
 
-				const group = B.laterals.slice( l, l + F.merge ), L = group[ Math.floor( group.length / 2 ) ];
-				const dir = new THREE.Vector3(), leaf = L.leaves.reduce( ( sum, f ) => sum + f.len, 0 ) / L.leaves.length;
-				let reach = 0, area = 0;
-				for ( const g of group ) {
+				const kept = F.farLeaves.map( ( k ) => L.leaves[ k ] );
+				// each kept leaf grown alike in length and width, so that they carry the lateral's area
+				const grow = Math.sqrt( leafArea( L ) / kept.reduce( ( sum, f ) => sum + f.len * 2 * F.half * OBLONG_MEAN, 0 ) );
+				for ( const f of kept ) {
 
-					dir.add( g.dir );
-					reach = Math.max( reach, g.at.distanceTo( g.end ) );
-					area += leafArea( g );
+					const len = f.len * grow, half = F.half * OBLONG_MEAN / FAR_MEAN * grow;
+					const foot = f.pts[ 0 ], tip = foot.clone().lerp( f.pts[ f.pts.length - 1 ], grow );
+					ribbon( M, [ foot, tip ], [ f.flat, f.flat ], ( v ) => half * ( v < 0.5 ? FAR_FOOT : FAR_TIP ), ( v ) => [ f.s + len * v, FLOOR_PART.BLADE, f.seed, L.t ] );
 
 				}
-				dir.normalize();
-				const length = reach + leaf * 0.5, tip = L.at.clone().addScaledVector( dir, length );
-				// the card's half-width: a leaf's outline over its mean (`oblong`), so that a card
-				// close by is a broad leaf, narrow at its foot and blunt at its tip, not a plate; and
-				// rolled about its length as its middle lateral's first leaf is
-				const half = area / length / 2 / OBLONG_MEAN;
-				const across = new THREE.Vector3().crossVectors( dir, up ).normalize().applyAxisAngle( dir, ( L.seed - 0.5 ) * 1.2 );
-				const pts = [ 0, 0.5, 1 ].map( ( v ) => L.at.clone().lerp( tip, v ) );
-				ribbon( M, pts, pts.map( () => across ), ( v ) => half * oblong( v ), ( v ) => [ L.s + length * v, FLOOR_PART.BLADE, L.seed, L.t ] );
 
 			}
 			continue;
