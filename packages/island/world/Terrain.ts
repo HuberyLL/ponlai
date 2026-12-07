@@ -27,14 +27,16 @@
 //
 // How each layer is drawn:
 // - The coast is one profile whose parameters change along it, never kinds with borders. The rock
-//   rises from the sea's level to the plateau as a parabola that starts `start` m inland and takes
-//   `run` m: a sea cliff has a short run from the waterline, a longer one where it gives way
-//   to the beach (a bank), and behind the beach the start recedes, which leaves room for the sand. The parameters are the beach's share
-//   and the cliff's (Beach.ts), so a beach narrows to nothing toward its ends as the rock's start
-//   comes back to the waterline.
-// - The shore's sand has one profile everywhere: a face at FACE's slope through the waterline, up
-//   to the berm on land, and under the sea a steeper toe that meets the platform's sand within
-//   metres. Off a rock coast it lies lower
+//   rises from the sea's level to the plateau over `run` m from `start` m inland: a sea cliff has a
+//   short run from the waterline, a longer one where it gives way to the beach (a bank), and
+//   behind the beach the start recedes, which leaves room for the sand. Off rock it rises as a
+//   parabola, steepest at its foot; behind a beach as an S, gentle out of the sand. The parameters
+//   are the beach's share and the cliff's (Beach.ts), so a beach narrows to nothing toward its
+//   ends as the rock's start comes back to the waterline.
+// - The shore's sand has one profile, its slopes set by the beach's share: a face through the
+//   waterline, up to the berm on land; under the sea, off rock a steeper toe that meets the
+//   platform's sand within metres, and off a beach a concave slope that flattens out onto the
+//   platform's sand tens of metres out (COAST). Off a rock coast it lies lower
 //   (COAST.sink), so the waterline there is rock, and the floor at the shore starts deeper still
 //   (COAST.plunge): a cliff's foot stands in a few metres of water. Off a sea cliff the
 //   floor is at its depth from the waterline out: the wall (Cliff.ts) is the rock's face down to
@@ -77,13 +79,28 @@ const CELL = 2, N = 2 * TERRAIN_HALF / CELL + 1;
 // holds out to `foot`'s first distance from the waterline and is gone by its second (m). Under
 // the sea the beach's sand steepens by `toe` (rise over run) from `toeAt` m out, rounded over
 // `toeRound` m: below the swash the sand stands at its own slope down to the platform.
-// The slope behind the beach is one people walk (WorldShapes.ts `walkableAt`): where it comes out
-// of the sand it rises at under 0.6.
-const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: 5.2, beachStart: 3.8, aroundStart: 3.2, face: 0.2, berm: 0.85, bermRise: 0.02, sink: 0.8, plunge: 1.7,
-	toe: 0.4, toeAt: 2.5, toeRound: 1.5, foot: [ 8, 16 ] } as const;
+// A beach's sand is concave, as a beach's equilibrium profile is (Dean, "Equilibrium beach
+// profiles", 1991): its face (`beachFace`, a coarse carbonate sand's) is the steepest part, and under
+// the sea the sand flattens out as a parabola that levels off at `shelf` m down, `2 shelf / beachFace`
+// m out, so it meets the platform's sand (a moat 2.5 to 3.8 m down, Reef.ts) without a crease. The
+// toe then starts where the parabola levels off or at the platform's brink, whichever is nearer,
+// rounded over `beachToeRound` m, so the sand never runs out over the fall as a shelf. The heights
+// are full size and the widths compressed to the island's, so the beach is a coarse sand's, never a
+// fine one's tens of metres.
+// Behind a beach the rock rises as an S (`scarpBend`, its slope at the foot as a share of the
+// parabola's): gentle where it comes out of the sand, steepest halfway up and level at the plateau,
+// so the bank stands behind the berm without a shoulder over it. People walk it (WorldShapes.ts
+// `walkableAt`): it rises at under 0.5.
+// The beach's own profile comes in over `whole` of the beach's share: toward a beach's ends, where
+// it meets a cliff's kerb, the coast keeps the narrow profile (the first of each pair: the face,
+// a parabola, the start and the run), whose rock and sand meet the kerb's wall within its
+// tolerance (verify-world-chunks S1); the wide one's start, receding twice as fast, raised the
+// ground there faster than the wall's mesh follows.
+const COAST = { cliffRun: 1.3, bankRun: 3.2, scarpRun: [ 5.2, 6 ], scarpBend: 0.2, scarpDive: 0.5, beachStart: [ 3.8, 8.8 ], aroundStart: [ 3.2, 7.4 ], whole: [ 0.3, 0.7 ],
+	face: 0.2, beachFace: 0.14, berm: 0.85, bermRise: 0.02, shelf: 3.6, sink: 0.8, plunge: 1.7, toe: 0.4, toeAt: 2.5, toeRound: 1.5, beachToeRound: 6, foot: [ 8, 16 ] } as const;
 /** The beach's face: its slope (rise over run) through the waterline, the slope the swash runs up,
  * and the berm's height at its top (m). */
-export const BEACH_FACE = { slope: COAST.face, berm: COAST.berm } as const;
+export const BEACH_FACE = { slope: COAST.beachFace, berm: COAST.berm } as const;
 // The shallows are the floor a player sees: the sea floor out to the depth at which it fades from
 // the island view (`visible`, m: at the view's 45 degrees from straight down, on a clear day, sand
 // 8 to 10 m down is still a fifth to two fifths brighter than deep water, and sand 10 to 12 m down
@@ -366,7 +383,7 @@ export const TERRAIN_DEEP = SHALLOWS.deep[ 1 ] + 3;
 
 // How far inland the coast's band reaches at most (m): the rock's start behind a beach all the way
 // round at its widest, and its run, with a metre to spare. Beyond it the ground is the plateau.
-const INLAND = 11;
+const INLAND = 17;
 // The distances from the coast (m, by the rasters' own) over which a caller's distance gives way to
 // the rasters': a chunk knows the land's own distance only near it (WorldShapes.ts LAND_REACH).
 const NEAR_DISTANCE = [ 14, 20 ] as const;
@@ -413,7 +430,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	// (off a rock coast the sand lies lower at the shore, so the waterline there is rock and a
 	// cliff's foot stands in a few metres of water; this is the shore's alone, and the platform
 	// below never reads the coast's shares)
-	const rocky = 1 - smoothstep( 0, SAND_SHARE, beach );
+	const rocky = 1 - smoothstep( 0, SAND_SHARE, beach ), whole = smoothstep( C.whole[ 0 ], C.whole[ 1 ], beach );
 	const sink0 = C.sink * rocky, plunge = C.plunge * rocky;
 
 	// ---- the platform: the island's own, whatever its coast is made of
@@ -462,20 +479,29 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 
 	// ---- the island on the platform: the shore's sand
 	// (a rock coast's foot is scoured to its depth within FOOT of the waterline, and the platform
-	// is its own from there; the beach's sand lies on the platform as a wedge, the face's slope
-	// through the swash and a steeper toe below it, and it buries what rock it covers)
+	// is its own from there; the shore's sand lies on the platform as a wedge and buries what rock
+	// it covers: off rock, the face's slope and a steeper toe a few metres out; off a beach, the
+	// face flattening out to the shelf and the toe from there or the brink)
 	const foot = ( sink0 + plunge + 0.45 ) * ( 1 - smoothstep( C.foot[ 0 ], C.foot[ 1 ], s ) );
-	const depth = smin( sink0 + plunge + C.face * q + C.toe * smax( q - C.toeAt, 0, C.toeRound ), smax( bed, foot, 0.2 ), 0.4 );
+	const shelfAt = 2 * C.shelf / C.beachFace, ql = Math.min( q, shelfAt );
+	const wedge = lerp( C.face * q, C.beachFace * ( ql - ql * ql / ( 2 * shelfAt ) ), whole );
+	const toeAt = lerp( C.toeAt, Math.min( shelfAt, brink ), whole );
+	const depth = smin( sink0 + plunge + wedge + C.toe * smax( q - toeAt, 0, lerp( C.toeRound, C.beachToeRound, whole ) ), smax( bed, foot, 0.2 ), 0.4 );
 	out.reef = d > 0 ? plan.inside : - REEF_LIMIT; out.reefPool = d > 0 ? plan.pool : 0; out.reefAmount = d > 0 ? plan.cover : 0; out.reefPass = d > 0 ? plan.pass : 0; out.facing = facing;
-	const sand = d <= 0 ? - sink0 - plunge + smin( C.face * u, C.berm + C.bermRise * u, 0.2 ) : - depth;
+	const sand = d <= 0 ? - sink0 - plunge + smin( lerp( C.face, C.beachFace, whole ) * u, C.berm + C.bermRise * u, 0.2 ) : - depth;
 
-	// ---- the rock on land: a parabola from the sea's level to the plateau, continued below its
-	// start by its tangent
+	// ---- the rock on land: from the sea's level to the plateau, continued below its start by its
+	// tangent; a parabola off rock, an S behind a beach (b t + ( 1 - b ) ( 3 t t - 2 t t t ), level
+	// at the top, `b` its slope at the foot), the two blended by the whole beach's share
 	// (a beach all the way round varies in width, or it would be a ring of one width)
-	const start = ( g.draw.around ? C.aroundStart * lerp( 0.6, 1.3, slow( x, z, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : C.beachStart ) * beach;
-	const run = lerp( lerp( C.bankRun, C.cliffRun, cliff ), C.scarpRun, beach );
-	const t = ( u - start ) / run;
-	const land = t >= 1 ? P : t >= 0 ? P * ( 1 - ( 1 - t ) * ( 1 - t ) ) : 2 * P * t;
+	const from = g.draw.around ? C.aroundStart : C.beachStart;
+	const start = ( g.draw.around ? lerp( 0.6, 1.3, slow( x, z, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : 1 ) * lerp( from[ 0 ], from[ 1 ], whole ) * beach;
+	const run = lerp( lerp( C.bankRun, C.cliffRun, cliff ), lerp( C.scarpRun[ 0 ], C.scarpRun[ 1 ], whole ), beach );
+	const t = ( u - start ) / run, b = C.scarpBend;
+	// (below its start the S's gentle tangent would lie above the beach's sand under the sea, so
+	// it bends down by `scarpDive` t t there and stays buried)
+	const foot0 = lerp( 2, b, whole ), dive = C.scarpDive * whole;
+	const land = t >= 1 ? P : t >= 0 ? P * lerp( 1 - ( 1 - t ) * ( 1 - t ), b * t + ( 1 - b ) * t * t * ( 3 - 2 * t ), whole ) : P * ( foot0 - dive * t ) * t;
 
 	// ---- the rock under the sea: under the sand
 	// (off a sea cliff the wall is the rock's face down to the floor, Cliff.ts: the land's rock does
@@ -488,7 +514,7 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 
 	// ---- the ground: the higher layer. Where a beach ends, neither layer is at the sea's level
 	// at the waterline; what they leave there is taken off, so the land's edge is the waterline
-	const land0 = start > 0 ? - 2 * P * start / run : 0;
+	const t0 = - start / run, land0 = start > 0 ? P * ( foot0 - dive * t0 ) * t0 : 0;
 	const height = smax( rock, sand, 0.25 ) - smax( land0, - sink0 - plunge, 0.25 ) * ( 1 - smoothstep( 0, 2.5, Math.abs( d ) ) );
 
 	out.height = height; out.rock = rock; out.sand = sand;

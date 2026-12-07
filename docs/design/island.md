@@ -72,12 +72,18 @@ Contents:
 - A beach is a face of sand that rises through the waterline to a near-level berm, with the land's
   rock rising out of the sand behind it in a slope the islanders walk. It narrows to nothing toward
   each end, where the rock comes back to the waterline.
+- A beach is concave from the bank to the sea, as a real beach's profile is: the sand is steepest
+  at the swash and flattens out seaward, under the water as a wide shallow band that levels off
+  onto the floor's sand. The dry sand is about a dozen metres wide, and the bank behind it rises
+  gently out of the sand and rounds over onto the plateau, with no shoulder standing over the
+  beach. Avoid a beach that drops off a metre or two out, or a bank that bulges over the sand: both
+  read as a small mound, not a beach.
 - A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
-  prevailing wind on the berm, a broken line of dried weed along the top of the berm, damp sand
-  below it drying in patches, thin swash marks, the swash's sheet and the glossy wet sand it leaves
-  where the waves run up ([The surf](sea-and-sky.md#the-surf)), and
-  under the water the sea floor's own sand. The turf starts where the rock rises out of the sand;
-  the berm is bare.
+  prevailing wind on the berm, damp sand below it drying in patches, thin swash marks, the swash's
+  sheet and the glossy wet sand it leaves where the waves run up
+  ([The surf](sea-and-sky.md#the-surf)), and under the water the sea floor's own sand. The turf
+  starts where the rock rises out of the sand; the berm is bare. Avoid a line of dried weed along
+  the berm: across a berm metres wide it reads as dark specks, as dirt on the sand.
 - Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
   with no bare stretch along it.
 - The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along

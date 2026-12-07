@@ -72,9 +72,9 @@ import { SHELF_CEILING } from '../world/Heights.ts';
 //   wandering over a few metres;
 // - the swash marks (Surf.ts `swash`): thin, broken arcs of grit at the reach of the last waves'
 //   uprushes, where no later one has run past, a few that cross;
-// - the wrack line at the top of the berm, where the high water leaves dried weed (SAND.wrack), in
-//   strands a few metres long (the mottle), frayed by the fine variation: never lone specks;
-// - wind ripples on the dry sand above it, crests across the prevailing wind (Meadow.ts UPWIND)
+// - no wrack line: on a beach whose berm is metres wide, a strand of dried weed along its top read
+//   as dark specks across the middle of the dry sand;
+// - wind ripples on the dry sand, crests across the prevailing wind (Meadow.ts UPWIND)
 //   SAND.ripple m apart, bent by the slow noises; finer sand on their crests, so they show in the
 //   colour as well as the light; faded by their phase's screen derivative before they alias.
 // These are tidewater's beach terms, scaled to this island's heights (its berm at 0.9 to 1.1 m).
@@ -111,8 +111,6 @@ const SAND = {
 	damp: [ 0.95, 0.55 ], dampWeight: [ 0.18, 0.42 ],
 	// the swash's foam: its albedo (linear, as the water's foam is drawn on sand) and roughness
 	foam: { albedo: 0.62, rough: 0.75 },
-	// the wrack line (m above the water, its rise and fall), its colour (linear: dried weed)
-	wrack: { band: [ 0.86, 0.92, 1.0, 0.94 ], colour: [ 0.05, 0.036, 0.02 ] },
 	// wind ripples: spacing (m), the height they start on (m), their colour and relief
 	ripple: 0.105, rippleFrom: [ 0.2, 0.45 ], rippleTone: 0.12, rippleRelief: 0.005,
 	// roughness: dry, under a draining film (from fresh to drained)
@@ -228,13 +226,6 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const trod = smoothstep( 0.52, 0.7, tw.nearLitter.add( tw.midLitter.sub( 0.5 ).mul( 0.6 ) ) ).mul( dryK );
 	dry.mulAssign( float( 1 ).sub( trod.mul( SAND.trodden ) ) );
 
-	// the wrack line: dried weed in strands along the top of the berm
-	const W = SAND.wrack;
-	const hw = h.add( mottle.sub( 0.5 ).mul( 0.3 ) );
-	const wrackBand = smoothstep( W.band[ 0 ], W.band[ 1 ], hw ).mul( smoothstep( W.band[ 2 ], W.band[ 3 ], hw ) );
-	const wrack = wrackBand.mul( smoothstep( 0.45, 0.6, mottle ) ).mul( smoothstep( 0.25, 0.55, fine ) ).mul( smoothstep( 0.4, 0.6, broad ) );
-	dry.assign( mix( dry, vec3( ...W.colour ), wrack.mul( 0.8 ) ) );
-
 	// wind ripples across the prevailing wind, bent by the slow noises (a spacing varying in space
 	// would swing the phase with the distance from the origin: the bend comes from the warp alone)
 	const k = 2 * Math.PI / SAND.ripple, wind = vec2( UPWIND[ 0 ], UPWIND[ 1 ] );
@@ -243,7 +234,7 @@ export function beachSand( { p, dpx, dpy, level, floor, broad, mottle, fine, gra
 	const s = sin( phase ).mul( 0.5 ).add( 0.5 ).max( 1e-4 );
 	const ripple = pow( s, 1.6 );
 	const windK = resolved.mul( smoothstep( SAND.rippleFrom[ 0 ], SAND.rippleFrom[ 1 ], h ) ).mul( float( 1 ).sub( trod.mul( 0.7 ) ) )
-		.mul( smoothstep( 0.2, 0.5, tw.macroB.add( tw.midFbm.mul( 0.3 ) ) ) ).mul( float( 1 ).sub( wrack ) ).toVar();
+		.mul( smoothstep( 0.2, 0.5, tw.macroB.add( tw.midFbm.mul( 0.3 ) ) ) ).toVar();
 	dry.mulAssign( ripple.sub( 0.5 ).mul( SAND.rippleTone ).mul( windK ).add( 1 ) );
 	// d ripple / d phase, along the wind
 	const dRipple = pow( s, 0.6 ).mul( cos( phase ) ).mul( 0.8 * k * SAND.rippleRelief ).mul( windK );

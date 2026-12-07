@@ -64,9 +64,9 @@
 //   black hole or a pair of eyes in the shade.
 // - Above the waves breaks stay sharp (rims rounded by a few centimetres at most); only the wave
 //   zone and the crest round them (the crest by up to 0.6 m, a fresh break less), so no crisp
-//   notch cuts the shoulder. The notch comes and goes with the coast's exposure and its roof stays
-//   above the calm sea's crests; joint faces run on below the sea, so no ledge follows the
-//   waterline.
+//   notch cuts the shoulder. The notch comes and goes with the coast's exposure, the sand fills it
+//   where a beach lies high at the wall's foot, and its roof stays above the calm sea's crests;
+//   joint faces run on below the sea, so no ledge follows the waterline.
 // - The weathering relief fades out at the meadow, whose height stays the land's top (the height
 //   map) from about 1.75 m inland of the coast (nearer, the shoulder and the crest's rounding of
 //   breaks lower it). Steps where a block fell from the lip stop below the meadow's planting height (0.3 m under
@@ -276,6 +276,10 @@ const BARE_STEP = 2.55;
 // width; a fresh scar's a little less): a crisp notch in the rolled-over lip would bring back the
 // sharp corner the shoulder rounds off.
 const CREST_ROUND = 0.6;
+// How far under the notch's middle (m) the ground at the wall's foot lies where the sand starts to
+// fill the notch, and where it has filled it: below the first the notch is open at least a quarter
+// metre over the ground.
+const NOTCH_BURY = [ 0.35, 0.05 ] as const;
 
 const wrap = ( a: number ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const lerp = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
@@ -438,7 +442,7 @@ export class CliffWall {
 	// height of the column's own top (the meadow, or a ledge cut into the lip)
 	owner = - 1; onFloor = false; beta = 0; ownTop = 0;
 
-	private dist: Field; private coast: Field; private top: Field;
+	private dist: Field; private coast: Field; private top: Field; private foot: Field;
 	private grid = new Map<number, number[]>();
 	// column cache
 	private cx = NaN; private cz = NaN;
@@ -448,11 +452,12 @@ export class CliffWall {
 	private coef: number[] = []; // per listed scar and plane: n.x * x + n.z * z - c, n.y
 	private colTop = 0;
 
+	// `foot` is the ground the wall stands in (m), which fills the notch where it lies high.
 	// `area` is the box the caller evaluates the wall in, grown by 25 m: the scars that shape the
 	// wall there are seeded within it, and so is all that placed and chose them.
-	constructor( dist: Field, coast: Field, top: Field, area: { x0: number; z0: number; x1: number; z1: number } ) {
+	constructor( dist: Field, coast: Field, top: Field, foot: Field, area: { x0: number; z0: number; x1: number; z1: number } ) {
 
-		this.dist = dist; this.coast = coast; this.top = top;
+		this.dist = dist; this.coast = coast; this.top = top; this.foot = foot;
 		const wall = ( x: number, z: number ) => dist( x, z ) - coast( x, z );
 		const seeds = coastSeeds( dist, area );
 		// Tier A, the joint faces that set the plan of the coast and the gullies, is placed on the
@@ -1025,9 +1030,13 @@ export class CliffWall {
 		// The notch is cut deepest where the waves strike hardest; where it is shallow, a rounded
 		// ramp of rock stands at the foot instead.
 		// (it comes and goes over a few metres, as the rock's hardness and the swell's reach vary)
-		this.notch = 0.5 * smoothstep( 0.15, 0.6, this.expo * 0.5 + noise3( x * 0.21 + 1.1, 1.7, z * 0.21 - 0.6 ) * 0.8 );
+		const cut = 0.5 * smoothstep( 0.15, 0.6, this.expo * 0.5 + noise3( x * 0.21 + 1.1, 1.7, z * 0.21 - 0.6 ) * 0.8 );
 		this.notchY = 0.32 + noise3( x * 0.31 - 2.4, 0.6, z * 0.31 + 0.8 ) * 0.16;
-		this.ramp = ( 1 - this.notch / 0.5 ) * 0.18;
+		this.ramp = ( 1 - cut / 0.5 ) * 0.18;
+		// Where a beach's sand rises at the foot toward the notch, the waves no longer reach the
+		// rock there and the sand fills it: a notch half buried would leave its roof a hand's breadth
+		// over the sand, a slit thinner than the mesh's voxel that opens the mesh at its edge.
+		this.notch = cut * ( 1 - smoothstep( this.notchY - NOTCH_BURY[ 0 ], this.notchY - NOTCH_BURY[ 1 ], this.foot( x, z ) ) );
 		const list = this.grid.get( ( Math.floor( x / COLUMN_CELL ) + 512 ) * 1024 + Math.floor( z / COLUMN_CELL ) + 512 );
 		if ( ! list ) return;
 		for ( const i of list ) {
