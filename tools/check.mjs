@@ -17,8 +17,9 @@
 //             tools/island/verify-sea-life.mjs (with `--schools`, on all its worlds, in place of
 //             the commit-time list's one world), and runs the docs' lint whatever is staged
 //   --force   runs every check even when this tree passed before, the world's verifiers too
-//             (each gets `--force`): the run before a merge into the main branch, since a skip
-//             cannot see what lies outside the tree (installed packages, assets, the machine's tools)
+//             (each gets `--force`): for a doubt about the records. What a skip cannot see
+//             (installed packages, assets, the machine's tools) the check workflow's run on each
+//             push to the main branch covers from a clean machine (.github/workflows/check.yml)
 //
 // A check runs when what it reads has changed. The whole list is skipped for a tree that passed
 // it before: when the working tree holds nothing but what is staged (no unstaged change, no
