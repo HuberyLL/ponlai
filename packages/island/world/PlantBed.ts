@@ -27,7 +27,9 @@ import type { WorldData } from './types.ts';
 // - The broadleaf trees (Broadleaf.ts): the single the first prototype, upright and unscaled; the
 //   patch a ring of its prototypes in turn, each turned, scaled and tinted by a hash of its number,
 //   their crowns meeting as a stand's do.
-//   The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
+// - The ferns (Fern.ts): the single the first prototype, unscaled; the patch a jittered lattice in
+//   its disc, each fern's prototype, turn, scale and tint by a hash of its cell.
+// - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
 //   bed's centre and bearing on the debug handle (`plantBed`).
@@ -40,15 +42,20 @@ export const BED = {
 	rows: 6, // the rows' distance either side of the centre along the bearing (m)
 	defaultSpacing: 1.2, // the default plant's spacing in its patch (m)
 	// the kinds in their order along the rows: each slot's width along the row and its patch's
-	// radius (m), the broadleaf's wide enough for a crown
+	// radius (m), the broadleaf's wide enough for a crown; every patch inside the bed's disc
 	kinds: [
-		{ kind: 'default', width: 7, patch: 3 },
-		{ kind: 'bamboo', width: 8, patch: 3 },
-		{ kind: 'broadleaf', width: 14, patch: 4 },
+		{ kind: 'default', width: 6, patch: 2.5 },
+		{ kind: 'bamboo', width: 7, patch: 3 },
+		{ kind: 'fern', width: 5, patch: 2 },
+		{ kind: 'broadleaf', width: 12, patch: 4 },
 	] as const,
 	// the broadleaf patch: its trees on a ring of the patch's radius, the prototypes in turn, each
 	// turned and scaled by a hash of its number (scale from the first to the second)
 	trees: { count: 3, scale: [ 0.85, 1.1 ] as const },
+	// the fern patch: a jittered lattice of `spacing` (m) in the patch's disc, each fern of a
+	// prototype, turn, scale (tidewater's range) and tint by a hash of its cell; sunk `sink` (m) into
+	// the ground (as tidewater's); its prototypes (Fern.ts FERN.seeds)
+	ferns: { spacing: 1.1, scale: [ 0.75, 1.45 ] as const, sink: 0.03, prototypes: 3 },
 };
 
 export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
@@ -56,6 +63,9 @@ export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
 /** A broadleaf tree of the bed (Broadleaf.ts): its foot, its turn, its height's scale over the
  * prototype's, its prototype and its place on the leaves' tint (0..1). */
 export interface BroadleafSite { x: number; y: number; z: number; yaw: number; scale: number; prototype: number; tint: number }
+
+/** A fern of the bed (Fern.ts), as a broadleaf tree's site. */
+export type FernSite = BroadleafSite;
 
 /** The bed: its centre on the ground, the bearing from the land's centroid ( toward ) and across
  * it, its radius, and each kind's plants. */
@@ -70,6 +80,8 @@ export interface PlantBed {
 	culms: CulmSite[];
 	/** the broadleaf trees: the single first, then the patch */
 	trees: BroadleafSite[];
+	/** the ferns: the single first, then the patch */
+	ferns: FernSite[];
 	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
@@ -189,9 +201,24 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	}
 
+	// the ferns: one of the first prototype, unscaled, then a jittered lattice in the patch's disc
+	const fern = slot( 'fern', 1 ), brake = slot( 'fern', - 1 );
+	const F = BED.ferns;
+	const sunk = ( px: number, pz: number ) => ( { x: px, y: top( px, pz ) - F.sink, z: pz } );
+	const ferns: FernSite[] = [ { ...sunk( fern.x, fern.z ), yaw: 0, scale: 1, prototype: 0, tint: 0.5 } ];
+	const f = Math.ceil( patch( 'fern' ) / F.spacing );
+	for ( let j = - f; j <= f; j ++ ) for ( let i = - f; i <= f; i ++ ) {
+
+		const rng = stream( i + 3000, j + 3000 );
+		const px = brake.x + ( i + 0.7 * ( rng() - 0.5 ) ) * F.spacing, pz = brake.z + ( j + 0.7 * ( rng() - 0.5 ) ) * F.spacing;
+		if ( Math.hypot( px - brake.x, pz - brake.z ) > patch( 'fern' ) ) continue;
+		ferns.push( { ...sunk( px, pz ), yaw: rng() * Math.PI * 2, scale: F.scale[ 0 ] + ( F.scale[ 1 ] - F.scale[ 0 ] ) * rng(), prototype: Math.floor( rng() * F.prototypes ), tint: rng() } );
+
+	}
+
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 

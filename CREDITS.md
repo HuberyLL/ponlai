@@ -24,9 +24,10 @@ the notice.
   (`packages/render/ocean/ShoreWaves.ts`, `ShoreWaveField.ts`), the beaches' surf and swash
   (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
   beach's sand (`packages/island/materials/GroundLook.ts`) and its grain
-  (`packages/render/materials/ProceduralTextures.ts`), and the broadleaf tree's shape, leaves and
+  (`packages/render/materials/ProceduralTextures.ts`), the broadleaf tree's shape, leaves and
   bark (`packages/render/vegetation/CanopyMesh.ts`, `packages/island/world/Broadleaf.ts`,
-  `BroadleafMaterials.ts`).
+  `BroadleafMaterials.ts`), and the pinnate frond and the fern
+  (`packages/render/vegetation/Frond.ts`, `packages/island/world/Fern.ts`, `FernMaterials.ts`).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.
