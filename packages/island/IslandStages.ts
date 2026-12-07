@@ -102,7 +102,7 @@ export interface IslandParts {
 	yunpeng: Yunpeng;
 	/** the sea's creatures round the island (life/SeaLife.ts) */
 	seaLife: SeaLife;
-	/** the coast's seabirds (life/birds/Birds.ts), with `birds=on` */
+	/** the coast's seabirds (life/birds/Birds.ts), null with `birds=off` */
 	birds: Birds | null;
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
@@ -349,9 +349,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
-	// The coast's seabirds (life/birds/Birds.ts), built only with `birds=on` while they are made;
-	// the sea mirrors them (their mesh's box is the whole air: BirdBatch.ts).
-	island.birds = params.get( 'birds' ) === 'on' ? new Birds( surfaceHeights( data ), habitat ) : null;
+	// The coast's seabirds (life/birds/Birds.ts), unless `birds=off`; the sea mirrors them (their
+	// mesh's box is the whole air: BirdBatch.ts).
+	island.birds = params.get( 'birds' ) === 'off' ? null : new Birds( surfaceHeights( data ), habitat );
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );

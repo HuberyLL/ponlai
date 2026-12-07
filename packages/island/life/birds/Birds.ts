@@ -21,8 +21,8 @@ import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 // island view, which looks down from tens of metres, does not lose them: `SCALE` over tidewater's
 // model (BirdShapes.ts), by the rule in docs/design/life-and-islanders.md (The coast's birds).
 //
-// The birds are on only with the URL option `birds=on` (IslandSettings.ts): off, nothing of them is
-// built. They fly so far (perching, landing and the sanderlings come next): the gulls roam and
+// The URL option `birds=off` (IslandSettings.ts) leaves them out: nothing of them is built. They fly
+// so far (perching, landing and the sanderlings come next): the gulls roam and
 // circle on updrafts (Gulls.ts), the terns patrol lanes off the coast (Terns.ts), the pelicans fly
 // a line round the island and forage (Pelicans.ts), the frigatebirds soar (Frigates.ts). Their
 // routes and goals come from the land (BirdAir.ts), and their numbers follow the coast's length
