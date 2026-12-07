@@ -68,7 +68,7 @@
 // per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges
 // (the ECO_CELL cells their members swam over the day) as a share of that water; every range together
 // as a share of the reef's water; per predator the prey groups whose range comes within PERCEIVE of
-// its own; and per view of the game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with
+// its own (SeaLayout.ts: how far its hunt perceives prey); and per view of the game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with
 // their pivot on the shore looking out, the island's with its pivot on the land's centre) and per
 // time of day (night, twilight, day) the groups and the schools of the flow whose centres it sees
 // (the mean, the least), the leads it sees and the share of samples with one, and the share of the
@@ -161,7 +161,7 @@ if ( ! isMainThread ) {
 		server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
 	} );
 	const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
-	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches, coastStations } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
+	const { seaLifeCensus, SeaLifeMotion, nightShare, reefPatches, coastStations, PERCEIVE } = await server.ssrLoadModule( '/packages/island/life/SeaLife.ts' );
 	const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
 	const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
 	await server.close();
@@ -174,7 +174,7 @@ if ( ! isMainThread ) {
 		const census = seaLifeCensus( habitat );
 		const t2 = performance.now();
 		const motion = schools ? schoolRuns( habitat, SeaLifeMotion, span ) : null;
-		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, days, reefPatches, coastStations } ) : null;
+		const eco = ecology ? ecologyRun( habitat, SeaLifeMotion, { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, day, days, reefPatches, coastStations, perceive: PERCEIVE } ) : null;
 		parentPort.postMessage( { size, seed, census, motion, eco, build: t1 - t0, layout: t2 - t1 } );
 
 	} );
@@ -384,15 +384,15 @@ const ECO_CELL = 2, ECO_MARGIN = 20, ECO_FLOOR = - 0.6;
 // headings about the land's centre
 const VIEWS = [ { name: 'far', distance: 70 }, { name: 'near', distance: 35 } ], VIEW_HEADINGS = 8, VIEW_TILT = Math.PI / 4, VIEW_FOV = 27, VIEW_ASPECT = 16 / 9;
 // a group's centroid is taken at this depth (m) for the views; a reef has fish when a ground group's
-// centroid lies within REEF_FISH metres of it; a predator's range reaches PERCEIVE metres past the
-// water it swam
-const VIEW_DEPTH = - 1.5, REEF_FISH = 4, PERCEIVE = 10;
+// centroid lies within REEF_FISH metres of it; a predator's range reaches as far past the water it
+// swam as it perceives prey (SeaLayout.ts `PERCEIVE`, the hunt's own)
+const VIEW_DEPTH = - 1.5, REEF_FISH = 4;
 // the coast's views stand COAST_SPACING metres apart along the shore; the flow's schools a view sees
 // are tallied up to SPREAD_HIST; the standards (docs/design/life-and-islanders.md, How many): a far
 // view never empty and SPREAD_TWO or more schools in 90 % of them, a near view empty in at most 20 %;
 // the jellies by their kind's name
 // every group's range together covers at most RANGE_MOST of the reef's water; each predator's range
-// comes within PERCEIVE of PREY_LEAST prey groups' or more
+// comes within the distance it perceives prey of PREY_LEAST prey groups' or more
 const RANGE_MOST = 0.2, PREY_LEAST = 4;
 const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
@@ -472,7 +472,7 @@ function viewCameras( H, pivotY ) {
 
 // A day of the sea's life on one habitat from FROM at hour 0, the day `day` scene seconds long: what
 // each view sees every ECO_SAMPLE seconds, by the time of day, and the water each group swam.
-function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reefPatches, coastStations } ) {
+function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reefPatches, coastStations, perceive } ) {
 
 	const m = new Motion( H ), kinds = m.kindWaters(), patches = reefPatches( H );
 	const box = H.reefBox, x0 = box.x0 - ECO_MARGIN, z0 = box.z0 - ECO_MARGIN;
@@ -593,10 +593,10 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 		}
 
 	}
-	// each group's range: the cells it swam; a predator's grown by PERCEIVE, and the prey groups
+	// each group's range: the cells it swam; a predator's grown by `perceive`, and the prey groups
 	// whose range meets it
 	const groups = m.groupPlaces( t1 );
-	const grow = Math.ceil( PERCEIVE / ECO_CELL );
+	const grow = Math.ceil( perceive / ECO_CELL );
 	const ranges = groups.map( ( g, k ) => ( { name: g.name, layer: g.layer, members: g.xz.length / 2, area: occupied[ k ].size * ECO_CELL * ECO_CELL } ) );
 	const hunters = [];
 	groups.forEach( ( g, k ) => {
@@ -633,7 +633,7 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	// the seconds each period lasted
 	const periodSeconds = { day: 0, twilight: 0, night: 0 };
 	for ( let t = FROM; t < t1; t += 1 ) { const e = elevation( hourAt( t ) % 24 ); periodSeconds[ period( e, nightShare( e ) ) ] ++; }
-	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, seen, spread };
+	return { acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread };
 
 }
 
@@ -657,7 +657,7 @@ function ecologyLines( r ) {
 	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
 
 		const prey = e.hunters.filter( ( h ) => h.name === name ).map( ( h ) => h.prey );
-		out.push( `  ${ name }: prey groups within ${ PERCEIVE } m of each one's range: ${ prey.join( ', ' ) }; standard: ${ PREY_LEAST } or more each ${ prey.every( ( p ) => p >= PREY_LEAST ) ? 'met' : 'NOT met' }` );
+		out.push( `  ${ name }: prey groups within ${ e.perceive } m of each one's range: ${ prey.join( ', ' ) }; standard: ${ PREY_LEAST } or more each ${ prey.every( ( p ) => p >= PREY_LEAST ) ? 'met' : 'NOT met' }` );
 
 	}
 	// the coast's views: the flow's schools each sees (the mean; the emptiest tenth's: the value under

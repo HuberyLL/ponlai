@@ -12,7 +12,7 @@ import { nameSalt, clamp, smooth, breath, kinds, courseWater, type Kind, type Me
 import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } from './SeaLayout.ts';
 
 export type { Layer } from './SeaKinds.ts';
-export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
+export { reefPatches, coastStations, seaLifeCensus, SWIMMER_BUDGET, PERCEIVE, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
 
 // The sea's life round the island, and how it moves.
 //
