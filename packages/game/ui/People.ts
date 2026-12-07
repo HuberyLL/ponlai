@@ -57,8 +57,8 @@ import { Space } from './Space.ts';
 // ensō that starts at its front left and goes round the back, so its dry tail falls on its heavy
 // near side.
 //
-// Rules: it reads the simulation and the drawn figures, and changes nothing but the selection (and
-// the shadow's focus, which follows it: Game.focus). It is DOM over the canvas: a paused frame's
+// Rules: it reads the simulation and the drawn figures, and changes nothing but the selection. It
+// is DOM over the canvas: a paused frame's
 // pixels never change for it. Its own motion (words, the thinking ring) runs on real time, as a
 // mind's does; nothing of it shows on a page loaded paused with nobody selected.
 
@@ -179,12 +179,10 @@ export class People {
 
 	}
 
-	/** Select an islander (null: nobody); the figures' shadow follows. */
+	/** Select an islander (null: nobody). */
 	select( id: EntityId | null ): void {
 
-		if ( this.shared.selected === id ) return;
 		this.shared.selected = id;
-		this.shared.game.focus( id );
 
 	}
 

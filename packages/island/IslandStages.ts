@@ -205,7 +205,7 @@ export function createTrample( render: RenderParts, island: IslandParts ) {
 
 }
 
-/** The islanders' shadow map. */
+/** The shadow map of what moves (the islanders, the birds). */
 export function createCharacterShadow( render: RenderParts, island: IslandParts ) {
 
 	const { sun } = render;
@@ -352,7 +352,12 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// The coast's seabirds (life/birds/Birds.ts), built only with `birds=on` while they are made;
 	// the sea mirrors them (their mesh's box is the whole air: BirdBatch.ts).
 	island.birds = params.get( 'birds' ) === 'on' ? new Birds( surfaceHeights( data ) ) : null;
-	if ( island.birds ) scene.add( island.birds.mesh );
+	if ( island.birds ) {
+
+		scene.add( island.birds.mesh );
+		island.characterShadow.addCaster( island.birds.batch.shadowMesh );
+
+	}
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
@@ -510,7 +515,8 @@ export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE
  * The island's part of a frame, a stage at a time, in the order a page calls them between the
  * render pipeline's (RenderStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
  * local lights, `tintSward` after them, `advanceLife` after the sea and before the relight,
- * `advanceIslanders` and `trample` after it and before the draw.
+ * `advanceIslanders`, `trample` and `castShadows` after it (the last once every islander has
+ * moved) and before the draw.
  */
 export interface IslandFrame {
 	/** The camera: the free flight, or the island view's glide, turn, zoom and hand. `time` is the
@@ -527,6 +533,8 @@ export interface IslandFrame {
 	advanceIslanders( dt: number ): void;
 	/** The trail through the meadow of `walkers`, or of the scene's own islander when null. */
 	trample( walkers: readonly TrampleWalker[] | null ): void;
+	/** The shadows of what moves (the islanders, the birds), in their map over the camera's view. */
+	castShadows(): void;
 }
 
 /** The island's frame stages on the built island. `view` is the app's camera view, read as each
@@ -593,9 +601,12 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 
 		advanceIslanders( dt ) {
 
-			island.characters?.update( renderer, scene, sun, render.simTime, render.paused ? 0 : dt );
+			island.characters?.update( render.simTime, render.paused ? 0 : dt );
 
 		},
+
+		// the shadow map of what moves, over the camera's view (characters/CharacterShadow.ts)
+		castShadows: () => island.characterShadow.update( renderer, scene, sun, camera ),
 
 		trample( walkers ) {
 

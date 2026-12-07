@@ -123,7 +123,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			const { Game } = await import( '../packages/game/index.ts' );
 			page.game = await Game.start( {
 				params, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
-				dayCycle: render.dayCycle, weather: render.weather, characterShadow: island.characterShadow, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
+				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)
@@ -131,7 +131,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				// every islander in the scene islander's proportions (the `islander` URL option). A figure
 				// is handed over once its pipelines are built, off the frame (GameView "First draws"): it
 				// arrives after the game's first frame, and each load brings its own material, so the frame
-				// that first drew it built its skinned pipelines (the scene's pass, then the figures' map).
+				// that first drew it built its skinned pipelines (the scene's pass, then the shadow map of what moves).
 				loadLook: async ( look, body ) => {
 
 					const dress = island.GAME_LOOKS[ look % island.GAME_LOOKS.length ];
@@ -146,7 +146,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 		} else {
 
-			island.characters = new Villagers( await island.buildIslander( island.islanderBuild.proportions ), island.walk, surfaceHeights( island.data ), island.characterShadow );
+			island.characters = new Villagers( await island.buildIslander( island.islanderBuild.proportions ), island.walk, surfaceHeights( island.data ) );
 			render.scene.add( island.characters.group );
 
 		}
@@ -170,8 +170,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		if ( ! render.profiler ) return;
 		const { labelPasses } = await import( '../packages/render/debug/FrameProfiler.ts' );
 		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea, groundBounce: render.groundBounce } );
-		// the app's own parts: the islanders' update draws their shadow
-		render.profiler.scope( island.characters, 'update', 'character shadow' );
+		// the island's own parts: the shadow map of what moves
+		render.profiler.scope( island.characterShadow, 'update', 'character shadow' );
 
 	},
 	async afterShared() {
@@ -180,8 +180,14 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
 		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
 		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
-		// the seabirds, drawn only once there are any (`birds=on`), the same way
-		if ( island.birds ) await render.latents.latent( 'opaque', [ island.birds.mesh ] );
+		// the seabirds, drawn only once there are any (`birds=on`), the same way, and their draw into
+		// the shadow map of what moves
+		if ( island.birds ) {
+
+			await render.latents.latent( 'opaque', [ island.birds.mesh ] );
+			await island.characterShadow.compileCasters( render.renderer );
+
+		}
 
 	},
 	...islandLoop( () => render, page ),

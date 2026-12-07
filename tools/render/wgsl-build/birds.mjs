@@ -1,5 +1,6 @@
 // tools/render/wgsl-build.mjs's entry for the seabirds (packages/island/life/birds/BirdBatch.ts,
-// BirdMaterial.ts): their one instanced draw, in the scene pass's MRT as the page draws it.
+// BirdMaterial.ts): their one instanced draw, in the scene pass's MRT as the page draws it, and
+// their depth in the shadow map of what moves.
 //
 // Stand-ins: one directional light and no environment.
 
@@ -17,6 +18,7 @@ export default function () {
 	const camera = new THREE.PerspectiveCamera();
 	return [
 		[ 'birds', { material: batch.mesh.material, object: batch.mesh, scene, camera, mrt: sceneMRT } ],
+		[ 'birds-shadow', { material: batch.shadowMesh.material, object: batch.shadowMesh, scene, camera } ],
 	];
 
 }

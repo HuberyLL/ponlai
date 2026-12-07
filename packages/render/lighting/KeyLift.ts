@@ -28,7 +28,7 @@ type V3 = THREE.Node<'vec3'>;
 // through to the far side (VegetationLighting), the feathers' (characters/FigureSurfaces.ts), the
 // terrain's terminator
 // (lighting/Underwater.ts), and the shadows that bound them: the sun's map is drawn along the
-// lifted direction (main.ts passes it to SunShadow, and the figures' map follows that map:
+// lifted direction (main.ts passes it to SunShadow, and the shadow map of what moves follows it:
 // characters/CharacterShadow.ts), and the meadow's layer shades its blades and the ground under
 // them along it (`liftKeyWorld`, MeadowLayer.ts `meadowLayerDepth`), as the meadow's screen-space shadows
 // do (post/MeadowShadows.ts). Lit faces, highlights and shadows so turn to one side together;

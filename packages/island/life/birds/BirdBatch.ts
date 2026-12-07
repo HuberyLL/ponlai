@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import { storage, uniformArray } from 'three/tsl';
 import { SPECIES, buildBird } from './BirdShapes.ts';
-import { makeBirdMaterial, RECORD, REC, JOINTS } from './BirdMaterial.ts';
+import { makeBirdMaterial, makeBirdShadowMaterial, RECORD, REC, JOINTS } from './BirdMaterial.ts';
 import type { Pose } from './BirdPose.ts';
 
 // Every seabird in one instanced draw, its records written from the CPU each frame.
@@ -23,7 +23,9 @@ import type { Pose } from './BirdPose.ts';
 // round the island), its box the whole air over the island so that the sea's mirror, which keeps a
 // plain mesh by its box (render/ocean/SeaMirror.ts), mirrors it. Its geometry's position is the
 // first species' folded shape, a placeholder the material never reads. It receives the island's
-// shadows and casts none (the sun's map is drawn only when the light changes).
+// shadows and casts none into the sun's map (drawn only when the light changes); a second mesh of
+// the same geometry casts the birds into the map of what moves (`shadowMesh`, with its own depth
+// material: characters/CharacterShadow.ts `addCaster`).
 
 // the air the birds may fly in (m): the box the sea's mirror judges the mesh by
 const AIR = new THREE.Box3( new THREE.Vector3( - 2000, - 20, - 2000 ), new THREE.Vector3( 2000, 400, 2000 ) );
@@ -31,6 +33,8 @@ const AIR = new THREE.Box3( new THREE.Vector3( - 2000, - 20, - 2000 ), new THREE
 export class BirdBatch {
 
 	readonly mesh: THREE.Mesh;
+	/** The birds' caster in the shadow map of what moves (characters/CharacterShadow.ts). */
+	readonly shadowMesh: THREE.Mesh;
 	readonly capacity: number;
 	private readonly records: THREE.StorageBufferAttribute;
 	private readonly data: Float32Array;
@@ -78,12 +82,12 @@ export class BirdBatch {
 		this.records = new THREE.StorageBufferAttribute( this.data, 4 );
 		const recordBuffer = storage( this.records, 'vec4', capacity * RECORD ).toReadOnly().setName( 'birdRecords' );
 
-		const material = makeBirdMaterial(
-			( i ) => recordBuffer.element( i ) as unknown as THREE.Node<'vec4'>,
-			( i ) => shapeBuffer.element( i ) as unknown as THREE.Node<'vec4'>,
-			( i ) => jointArray.element( i ) as unknown as THREE.Node<'vec4'>,
-			NV,
-		);
+		const reads = [
+			( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => recordBuffer.element( i ) as unknown as THREE.Node<'vec4'>,
+			( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => shapeBuffer.element( i ) as unknown as THREE.Node<'vec4'>,
+			( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => jointArray.element( i ) as unknown as THREE.Node<'vec4'>,
+		] as const;
+		const material = makeBirdMaterial( ...reads, NV );
 
 		const geometry = new THREE.InstancedBufferGeometry();
 		const position = new Float32Array( NV * 3 ), normal = new Float32Array( NV * 3 );
@@ -106,6 +110,11 @@ export class BirdBatch {
 		this.mesh.matrixAutoUpdate = false;
 		this.mesh.castShadow = false;
 		this.mesh.receiveShadow = true;
+		// the same instances in the shadow map of what moves, with their own depth material
+		this.shadowMesh = new THREE.Mesh( geometry, makeBirdShadowMaterial( ...reads, NV ) );
+		this.shadowMesh.name = 'birds shadow';
+		this.shadowMesh.frustumCulled = false;
+		this.shadowMesh.matrixAutoUpdate = false;
 
 	}
 

@@ -6,8 +6,9 @@
 
 import { SPECIES, type BirdKind, type Species, type Vec3 } from './BirdShapes.ts';
 
-// One bird's pose as the instance record holds it (BirdBatch.ts), and the helpers that turn the
-// wings', legs' and head's articulation into it.
+// One bird's pose as the instance record holds it, and the helpers that articulate it.
+//
+// The record is BirdBatch.ts's; the helpers turn the wings', legs' and head's articulation into it.
 //
 // The vectors are plain arrays and nothing is allocated per frame. The body's frame is the rest
 // pose's (BirdShapes.ts): forward +z, y up, the left wing along +x. The pose keeps the previous

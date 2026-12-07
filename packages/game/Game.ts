@@ -2,7 +2,7 @@ import type * as THREE from 'three/webgpu';
 import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
-import { type CharacterShadow, FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
+import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
 import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
@@ -92,7 +92,6 @@ export interface GameContext {
 	dayCycle: DayCycle;
 	/** the app's weather: the sky the game shows, and its auto chain read ahead (the forecast) */
 	weather: Weather;
-	characterShadow: CharacterShadow;
 	/** a skinned islander figure for a look index, with a body where the look takes one (Villagers.ts
 	 * loadVillager), its pipelines compiled (GameView "First draws") */
 	loadLook( look: number, body: Body ): Promise<Figure>;
@@ -263,7 +262,7 @@ export class Game {
 		const c = this.context;
 		this.session.install( sim, record );
 		this.view?.dispose();
-		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, characterShadow: c.characterShadow, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, loadLook: c.loadLook, lookColours: c.lookColours,
+		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, loadLook: c.loadLook, lookColours: c.lookColours,
 			body: ( v ) => ( { sex: v.sex, age: sim.age( v ) } ),
 			ticksPerSecond: () => SECONDS_PER_GAME_DAY / c.dayCycle.dayLength } );
 		this.lastSaved = '';
@@ -307,11 +306,11 @@ export class Game {
 
 	}
 
-	/** After the scene's own updates: the islanders, their shadow, the record's look at the frame
-	 * with the sky now shown, the HUD and the debug panel. */
-	render( renderer: THREE.WebGPURenderer, sun: THREE.DirectionalLight, rawDt: number ): void {
+	/** After the scene's own updates: the islanders, the record's look at the frame with the sky now
+	 * shown, the HUD and the debug panel. */
+	render( rawDt: number ): void {
 
-		this.view?.update( renderer, sun, rawDt, this.gameDt );
+		this.view?.update( rawDt, this.gameDt );
 		// Once a frame has drawn the scene, what can first show mid-game builds its pipelines, off
 		// the frame, rather than in the frame it appears in (GameView "First draws"). Not sooner:
 		// compiled during startup, the chest's main pass did not match the draw it was for (its
@@ -558,13 +557,6 @@ export class Game {
 	ready(): boolean {
 
 		return ( this.view?.ready ?? false ) && ( this.ui?.ready ?? false );
-
-	}
-
-	/** The figures' shadow map follows this islander (null: the one nearest the view's middle). */
-	focus( villager: EntityId | null ): void {
-
-		if ( this.view ) this.view.focus = villager;
 
 	}
 

@@ -39,7 +39,7 @@ function turnRound( camera: THREE.PerspectiveCamera, target: THREE.Vector3, angl
 /** The island page's frame. */
 export function islandFrame( render: RenderParts, island: IslandParts, page: PageParts ): SceneFrameSpec {
 
-	const { profiler, renderer, DPR_CAP, weather, sun } = render;
+	const { profiler, renderer, DPR_CAP, weather } = render;
 	const { poseIslandView, holdsFraming, followFraming } = page.framing;
 	const { qualityChoice, weatherEffects, environmentLook, weatherView, windView, frameStats } = page;
 	return {
@@ -105,8 +105,9 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 				afterRelight( dt, rawDt ) {
 
 					stages.advanceIslanders( dt );
-					game?.render( renderer, sun, render.paused ? 0 : rawDt );
+					game?.render( render.paused ? 0 : rawDt );
 					stages.trample( game ? game.walkers() : null );
+					stages.castShadows();
 
 				},
 			};

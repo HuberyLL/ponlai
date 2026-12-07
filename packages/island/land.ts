@@ -14,7 +14,7 @@ export { ISLAND_LOOK } from './look/IslandLook.ts';
 export { ISLAND_SETTINGS } from './IslandSettings.ts';
 export { LAND } from './world/LandLattice.ts';
 export type { LandLattice } from './world/LandLattice.ts';
-export { ISLAND_PEAK, ISLAND_TOP, buildFootprint, landHeight, walkableAt } from './world/WorldShapes.ts';
+export { ISLAND_PEAK, buildFootprint, landHeight, walkableAt } from './world/WorldShapes.ts';
 export type { Footprint, HeightFn, WorldGrids } from './world/WorldShapes.ts';
 export { WORLD_SIZES } from './world/IslandShape.ts';
 export type { WorldSize } from './world/IslandShape.ts';

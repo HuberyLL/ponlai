@@ -18,8 +18,10 @@ type V4 = THREE.Node<'vec4'>;
 type Reflected = { directDiffuse: V3 };
 type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 
-// The seabirds' material: the vertex stage poses each instance from its record, the fragment stage
-// paints the species' plumage.
+// The seabirds' materials: their pose from each instance's record, and their plumage.
+//
+// The vertex stage poses each instance from its record, the fragment stage paints the species'
+// plumage, and a depth material draws the same pose into the shadow map of what moves.
 //
 // The vertex stage, as tidewater's bird batch does (4811ba4): the species' rest shape is read by
 // the vertex's index from a storage buffer (BirdShapes.ts; the geometry's own position is only a
@@ -202,13 +204,10 @@ class BirdLighting extends GroundBounceLightingModel {
 
 }
 
-/** The material, reading the instances' records (`records`, RECORD vec4 each), the species' rest
- * shapes (`shapes`, four vec4 a vertex, species-major, `vertices` a species) and the joint table
- * (`joints`, JOINTS vec4 a species). */
-export function makeBirdMaterial( records: Element, shapes: Element, joints: Element, vertices: number ): THREE.MeshStandardNodeMaterial {
+// what both materials read of a vertex: its instance's record, its rest shape and its species'
+// joints, and the pose of `birdPose`
+function birdInputs( records: Element, shapes: Element, joints: Element, vertices: number ) {
 
-	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.72, metalness: 0 } );
-	mat.name = 'birds';
 	const rec = ( k: number ) => records( instanceIndex.mul( RECORD ).add( k ) );
 	const r0 = rec( REC.POS ), q = rec( REC.Q ), kneeR = rec( REC.KNEE_R ), footR = rec( REC.FOOT_R ), headOff = rec( REC.HEAD_OFF );
 	const si = uint( kneeR.w.add( 0.5 ) );
@@ -216,15 +215,44 @@ export function makeBirdMaterial( records: Element, shapes: Element, joints: Ele
 	const A = shapes( base ), B = shapes( base.add( 1 ) ), C = shapes( base.add( 2 ) ), D = shapes( base.add( 3 ) );
 	const jb = si.mul( JOINTS );
 	const joint = ( k: number ) => joints( jb.add( k ) );
+	const pose = () => birdPose(
+		A, B, C, D, rec( REC.QA ), rec( REC.QB ), rec( REC.QC ), rec( REC.P_QA ), rec( REC.P_QB ), rec( REC.P_QC ),
+		rec( REC.HEAD ), headOff, rec( REC.KNEE_L ), rec( REC.FOOT_L ), kneeR, footR,
+		rec( REC.P_LEGS ), rec( REC.P_LEGS + 1 ), rec( REC.P_LEGS + 2 ),
+		joint( 0 ), joint( 1 ), joint( 2 ), joint( 3 ), joint( 4 ), joint( 5 ),
+	) as unknown as { element( column: number ): V3 };
+	return { rec, r0, q, kneeR, footR, headOff, A, B, C, D, pose };
+
+}
+
+/** The birds' depth in the shadow map of what moves (characters/CharacterShadow.ts `addCaster`):
+ * the same pose, no colour. */
+export function makeBirdShadowMaterial( records: Element, shapes: Element, joints: Element, vertices: number ): THREE.MeshBasicNodeMaterial {
+
+	const mat = new THREE.MeshBasicNodeMaterial();
+	mat.name = 'birds shadow';
+	const { r0, q, pose } = birdInputs( records, shapes, joints, vertices );
+	mat.positionNode = Fn( () => r0.xyz.add( rotateQ( q, pose().element( 0 ).mul( r0.w ) ) ) )();
+	mat.colorWrite = false;
+	// (as the map's own material: CharacterShadow.ts)
+	mat.blending = THREE.NoBlending;
+	mat.side = THREE.DoubleSide;
+	return mat;
+
+}
+
+/** The material, reading the instances' records (`records`, RECORD vec4 each), the species' rest
+ * shapes (`shapes`, four vec4 a vertex, species-major, `vertices` a species) and the joint table
+ * (`joints`, JOINTS vec4 a species). */
+export function makeBirdMaterial( records: Element, shapes: Element, joints: Element, vertices: number ): THREE.MeshStandardNodeMaterial {
+
+	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.72, metalness: 0 } );
+	mat.name = 'birds';
+	const { rec, r0, q, kneeR, footR, headOff, A, B, C, D, pose } = birdInputs( records, shapes, joints, vertices );
 
 	mat.positionNode = Fn( () => {
 
-		const posed = birdPose(
-			A, B, C, D, rec( REC.QA ), rec( REC.QB ), rec( REC.QC ), rec( REC.P_QA ), rec( REC.P_QB ), rec( REC.P_QC ),
-			rec( REC.HEAD ), headOff, rec( REC.KNEE_L ), rec( REC.FOOT_L ), kneeR, footR,
-			rec( REC.P_LEGS ), rec( REC.P_LEGS + 1 ), rec( REC.P_LEGS + 2 ),
-			joint( 0 ), joint( 1 ), joint( 2 ), joint( 3 ), joint( 4 ), joint( 5 ),
-		) as unknown as { element( column: number ): V3 };
+		const posed = pose();
 		const pl = posed.element( 0 ), nl = posed.element( 1 ), pp = posed.element( 2 );
 		normalLocal.assign( rotateQ( q, nl ) );
 		if ( TEMPORAL ) {
