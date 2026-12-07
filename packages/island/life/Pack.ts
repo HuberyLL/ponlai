@@ -34,6 +34,13 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // a refuge) slides along the edge instead (collide and slide: the step less its part into its kind's
 // water's edge, else its part along one axis), and is held only where none is open.
 //
+// Its height has one rule: the height it wants, the route's (its own clearance over the floor, as
+// the route keeps) kept as high over the floor under it and a length ahead, then its rhythm's (a
+// breath, a rest on the floor), reached within RISE seconds at most its climb; and its climb, as its
+// turn, builds up over ONSET (a body's rise starts and ends gradually), so its pitch, its climb's
+// over its speed, turns smoothly. (A push off the floor within a margin over the route's own
+// clearance had a member low over a shallow floor dip and level again every other step.)
+//
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
 // its route (a refuge by night), and how much more readily it changes its speed (`urge`: a strike's
@@ -69,8 +76,6 @@ const APART = 1.1;
 const NARROW = 3;
 // the seconds a member takes to reach the height it wants
 const RISE = 1.5;
-// the floor's soft margin (m), as the schools'
-const MARGIN = 0.6;
 // the least speed a member keeps (a share of its cruise): a stopped one's velocity still holds its
 // heading
 const STILL = 1e-3;
@@ -302,7 +307,9 @@ export class Pack {
 			}
 			const across = ( ax - q.x ) * - q.hz + ( az - q.z ) * q.hx, held = Math.max( - room, Math.min( room, across ) ) - across;
 			ax -= q.hz * held; az += q.hx * held;
-			let ay = rhythm.height( i, q.y + up, t, ax, az );
+			// (its height, kept its clearance over the floor under it and a length ahead, then its rhythm's)
+			const low = Math.max( water.floor( x, z ), water.floor( x + hx * L, z + hz * L ) ) + water.clear;
+			let ay = rhythm.height( i, Math.max( q.y + up, low ), t, ax, az );
 			// (drawn off its lane to a place of its own: a refuge by night)
 			const off = rhythm.place ? rhythm.place( i, t, this.spot ) : 0;
 			if ( off > 0 ) {
@@ -348,11 +355,9 @@ export class Pack {
 			// the new heading, turned by the rate; the rise toward the height it wants
 			const turn = rate * dt, c = Math.cos( turn ), s = Math.sin( turn );
 			const nx = hx * c - hz * s, nz = hx * s + hz * c;
-			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise );
-			let ny = Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) );
-			// the floor under it (pushed off within the margin) and the surface over it
-			const under = water.floor( x, z ) + water.clear;
-			if ( y - under < MARGIN ) ny = Math.max( ny, climb * ( 1 - Math.max( 0, y - under ) / MARGIN ) );
+			// (its climb toward the height, at most its pitch at its speed, eased as its turn is)
+			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise ), lift = Math.sin( this.pitch ) * cruise / ONSET * dt;
+			const ny = cur[ o + 4 ] + Math.max( - lift, Math.min( lift, Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) ) - cur[ o + 4 ] ) );
 			const nvx = nx * v, nvz = nz * v;
 			nxt[ o + 3 ] = nvx; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = nvz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
