@@ -14,8 +14,8 @@ import { waterlines } from '../world/Beach.ts';
 // The layout gives each kind's groups on a habitat, their homes, their routes and their members.
 // How many: the kinds fall in three layers (SeaKinds.ts `Layer`), each counted by its own measure
 // (`Count`): the reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its
-// stones; the chromis a group on every reef too, `reefPatches`, each reef taking one before any takes
-// a second, so the large reefs hold the rest), the flow (the schools of open
+// stones, so the reef's flats hold most; the chromis a group on every reef as well, `reefPatches`,
+// each reef taking one before the area's share is laid out), the flow (the schools of open
 // water and the jellies) by the area of the water each kind swims, the leads (the large animals) by
 // the coast's length (the turtles by the seagrass's area). Over the stepped swimmers' budget
 // (SWIMMER_BUDGET, the share the tier's `seaLife` takes), each school keeps its place and takes
@@ -24,12 +24,12 @@ import { waterlines } from '../world/Beach.ts';
 // docs/design/life-and-islanders.md, How many).
 //
 // Where: every kind's homes are cells of a world-anchored grid whose jittered point lies in its
-// habitat (SeaHabitat.ts candidates), or the reefs. A reef kind takes them in a hash's order, each
-// reef first; a kind of the flow or the leads by the coast's stretches (`homeRoutes`), so its
-// groups spread along the whole coast, staggered with the other kinds of its layer, the prey laid
-// out before their predators (LAY_ORDER). The habitats are the reef platform's zones, and the homes
-// keep to the part of them the island's view shows, out of the shore's shade where their ground
-// allows (SeaKinds.ts, LIT and SEEN). A group
+// habitat (SeaHabitat.ts candidates), or the reefs. A reef kind takes them in a hash's order (a kind
+// with a group on every reef, each reef first), so its groups spread over the reef's area; a kind of
+// the flow or the leads by the coast's stretches (`homeRoutes`), so its groups spread along the
+// whole coast, staggered with the other kinds of its layer, the prey laid out before their
+// predators (LAY_ORDER). The habitats are the reef platform's zones, and the homes lie anywhere on
+// the shallows their ground allows (SeaKinds.ts). A group
 // swims a closed route round its home: a course (a kind with `course`: the schools and the large
 // swimmers), made from the kind's body, a school's width and its water alone (`courseRoute`,
 // below), along the shore from the home or round it; the jellies' drift, a loop through its habitat
@@ -117,8 +117,8 @@ function routeReach( K: Kind ): number {
 }
 
 // The homes of a kind, each with its own stream, and the route from each until `count` are made (a
-// step a route, for the growth). A reef kind takes its candidates in their order (`homeCands`: each
-// reef before any gets a second), kept `apart`. Another lays its homes out by the coast's stretches:
+// step a route, for the growth). A reef kind takes its candidates in their order (`homeCands`), kept
+// `apart`. Another lays its homes out by the coast's stretches:
 // each next group goes to the stretch that wants one most, by the Huntington-Hill rule over its
 // spread's groups there (a stretch with none first, then each by its share of the kind's habitat:
 // its candidates there, over the root of n( n + 1 ) for its n groups), so every stretch gets a group
@@ -225,9 +225,11 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 }
 
 // a kind's candidate homes, in a hash's order: a reef kind's the stones that hold life and the reef
-// bodies' tops (or their feet) that its `fits` keeps, one on each reef first (`reefPatches`: so each
-// reef gets a group before any gets a second); another's the cells of its grid whose point lies in
-// its habitat
+// bodies' tops (or their feet) that its `fits` keeps, for a kind with a group on every reef
+// (`Count.every`) one on each reef first (`reefPatches`); another's the cells of its grid whose point
+// lies in its habitat. (The rest in the hash's order spread over the reef's area: a reef taken before
+// another's second would heap a kind on the many small reefs of stones at the cliffs' feet and leave
+// the reef's flats, one large reef, nearly bare.)
 function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: number } )[] {
 
 	if ( ! K.home ) return [];
@@ -243,7 +245,7 @@ function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: num
 	const first = new Set<number>(), lead: typeof all = [], rest: typeof all = [];
 	for ( const c of all ) {
 
-		if ( c.patch >= 0 && ! first.has( c.patch ) ) {
+		if ( K.count.every && c.patch >= 0 && ! first.has( c.patch ) ) {
 
 			first.add( c.patch );
 			lead.push( c );
@@ -257,8 +259,8 @@ function homeCands( H: SeaHabitat, K: Kind, salt: number ): ( Home & { seed: num
 
 // The reefs as one sees them: the stones that hold life and the points on the reef bodies' tops,
 // joined into one reef wherever two lie within PATCH_LINK metres (single linkage), so a body's tops
-// and the stones heaped together are one reef each. Each gets a group of a reef kind before any gets
-// two (`homeCands`), and a kind counted with `every` has at least one group on each (`wanted`).
+// and the stones heaped together are one reef each. A kind counted with `every` has a group on each
+// (`homeCands`, `wanted`).
 const PATCH_LINK = 7;
 export interface ReefPatches {
 	// each reef's centre and its reach (m: its farthest point from the centre)
@@ -419,7 +421,7 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 		H.reefs.forEach( ( r, k ) => { if ( kept( r.x, r.z ) ) { some.add( P.ofStone[ k ] ); area += Math.PI * ( 1.2 * r.s ) ** 2; } } );
 		H.heads.forEach( ( h, k ) => { if ( kept( h.x, h.z ) ) { some.add( P.ofHead[ k ] ); area += HEAD_AREA; } } );
 		measure = area;
-		if ( C.every && area > 0 ) return Math.max( some.size, C.least ?? 1, Math.round( area / C.each ) );
+		if ( C.every && area > 0 ) return Math.max( C.least ?? 1, some.size + Math.round( area / C.each ) );
 
 	}
 	return measure > 0 ? Math.max( C.least ?? 1, Math.round( measure / C.each ) ) : 0;

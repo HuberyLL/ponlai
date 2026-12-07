@@ -83,9 +83,10 @@ than that, and the schooling fish and the jellies one and a half times to twice 
 largest, in schools and swarms of fewer over the same water. The sizes below are the drawn ones.
 Each kind lives where its species does, and its groups, their members and their routes derive from
 the land (the coast's distance, the floor's depth, the seagrass cover, the reef's bodies and the
-passes through it), so a larger island carries more of them. They live in the shallows the island
-view shows, on the reef platform's own zones: the sand of the moat behind the reef, the seagrass on
-it, the reef's tops and the passes. None swims past the reef's crest, where the floor falls down the
+passes through it), so a larger island carries more of them. They live all over the shallows, which
+the island view shows whole, on the reef platform's own zones: the sand of the moat behind the reef,
+the seagrass on it, the reef's flats (most of the shallows, and the shallowest, a metre or two deep)
+and the passes. None swims past the reef's crest, where the floor falls down the
 fore reef to a terrace 6 to 8 m down: the island view shows that floor as deep blue, and a fish over
 it as a dim shape. The whale shark alone passes along the fore reef, just outside the crest. From
 the island view they read as the creatures section above asks: a school's glint, a shadow in the
@@ -97,7 +98,7 @@ shallows, a back breaking the surface.
 - Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
   the shore.
 - Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
-  grey with dark fins, patrolling the shore fast and far.
+  grey with dark fins, patrolling the moat and the reef's flats fast and far.
 - At home along the seagrass meadows' edges, low over the sand beside them and just over the
   meadows' shoots, one or two green turtles (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a
   few strokes and stopping head down to crop the grass, rising to breathe every two to four
@@ -106,7 +107,7 @@ shallows, a back breaking the surface.
   (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
   the floor.
-- Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
+- Over the reef's flats and the sand between them, a few blacktip reef sharks (Carcharhinus
   melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
   shape with its pectorals spread like wings;
   where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
@@ -119,9 +120,10 @@ shallows, a back breaking the surface.
   give a pale blue-green light of their own, brighter with each pulse, which
   lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
   yunpeng are the meadow's (the real animal gives none).
-- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
-  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
-  1.1 m), dark greenish blue, grazing.
+- Round the reefs and over the reef's flats, the reef's fish: pale shoals of blue-green chromis
+  (Chromis viridis, 16 to 20 cm) hovering close over the corals, and small groups of knobsnout
+  parrotfish (Scarus ovifrons, 0.75 to 1.1 m), dark greenish blue, grazing the flats in water a
+  metre deep.
 - In the passes through the reef, in mid-water where the current runs, schools of some sixty
   double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
   below, two thin yellow lines along each flank, picking plankton.
@@ -163,9 +165,9 @@ starts after a load and where it goes when it finds nowhere to roam.
 The sea's life falls in three layers, each counted by its own measure, so a larger island carries
 more of each in proportion:
 
-- The reef's ground (the chromis, the parrotfish) by the reef's area (its tops and its stones): a
-  shoal of chromis on every reef and one for every 250 m² of reef, and a group of parrotfish for
-  every 700 m². A large reef holds several, spread over it.
+- The reef's ground (the chromis, the parrotfish) by the reef's area (its flats and its stones): a
+  shoal of chromis on every reef and one more for every 400 m² of reef, and a group of parrotfish
+  for every 450 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
 - The flow (the silversides, the mullet, the fusiliers, the jellies) by the area of water each kind
   swims. The jellies drift anywhere over the shallows, the lagoon and the reef's tops, some a dozen
   swarms over an island of the default size.
@@ -190,12 +192,15 @@ the jellies count among the flow's schools; by day they hardly show):
   far views show two or more schools of the flow, and no more than one near view (35 m) in five is
   empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
   a stretch left bare.
+- By day the fish spread over the whole of the shallows alike, near the shore or far out, over
+  sand or the reef's flats: cut into squares 16 m a side, nine in ten squares have fish in them for
+  a quarter of the day or more (the jellies left out: by day they hardly show). This is judged over
+  the day, not at each moment: the groups roam, so a square empty now has fish an hour later, and
+  by night most of them rest at home or shelter in the reef.
 - Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
-- Every group's range over a day together covers no more than 40 % of the swimmable water round the
-  reef (the jellies, which drift rather than keep a range, left out), and the groups of a kind keep
-  apart. The standard on the coast's views already holds that the life is everywhere; this one
-  keeps open water between the groups. A group roams its whole reach in a day, so its range is
-  where it goes, not where it is at once: under some group at a moment is about 2 % of the water.
+- The groups of a kind keep apart, so open water lies between them at any moment: under some group
+  at a moment is about 2 % of the water. Where they go over a day is the spread above, and every
+  group's range together is no measure of crowding: a group roams its whole reach in a day.
 - Each predator's range comes within the distance its hunt perceives of four or more prey groups.
 - No kind but the whale shark has more than 1 % of its drawn fish over 2 m past the reef's crest.
 - A group keeps its members; over the swimmers' budget of the tier, each school takes fewer fish and
