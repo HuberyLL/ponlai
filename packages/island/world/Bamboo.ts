@@ -415,16 +415,19 @@ const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj 
  * the disc it clears, and its own culms after them. */
 function plantSites( data: WorldData, bed: PlantBed | null ): Sites {
 
-	const sites: Sites = { culms: [] }, top = surfaceHeights( data );
-	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
-
-		const box = chunkBox( ci, cj );
-		const culms = plantCulms( data.rimGround, top, box );
-		sites.culms.push( ...( bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms ) );
-
-	}
+	const culms = islandCulms( data );
+	const sites: Sites = { culms: bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms };
 	if ( bed ) sites.culms.push( ...bed.culms );
 	return sites;
+
+}
+
+/** The culms over `data`'s land, every land chunk planted in the chunks' order (BambooGroves.ts). */
+export function islandCulms( data: WorldData ): CulmSite[] {
+
+	const culms: CulmSite[] = [], top = surfaceHeights( data );
+	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) culms.push( ...plantCulms( data.rimGround, top, chunkBox( ci, cj ) ) );
+	return culms;
 
 }
 

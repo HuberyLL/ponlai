@@ -38,6 +38,14 @@ import type { WorldData } from './types.ts';
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
 //   bed's centre and bearing on the debug handle (`plantBed`).
+// - The stand (`plantStand`, with the bed): the bed's kinds over the island's groves in place of
+//   their bamboo, to measure the kinds at the island's scale rather than a patch's (`standOver`).
+//   `plantStand=<kind>` plants that kind alone at every culm's place; named bare, the four kinds:
+//   each culm's place takes a kind by a hash of the place, and the kinds plant in turn, the widest
+//   first, each at its own places in the groves' order, a plant kept where it stands STAND.spacing
+//   clear of every plant kept before it (its own half and the other's), so the stand is as dense as
+//   the kinds' crowns allow, follows the groves and holds some of each. Not a placement of the
+//   island's plants: a load to measure by.
 
 export const BED = {
 	radius: 24, // the bed's disc (m): every plant of it stands inside
@@ -78,6 +86,11 @@ export const BED = {
 };
 
 export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
+
+/** The stand's kinds and the room each keeps (m, a crown's width): see the header. */
+export const STAND = { spacing: { broadleaf: 9, palm: 6, banana: 3.5, fern: 1.6 } } as const;
+export type StandKind = keyof typeof STAND.spacing;
+export const STAND_KINDS = Object.keys( STAND.spacing ) as StandKind[];
 
 /** A broadleaf tree of the bed (Broadleaf.ts): its foot, its turn, its height's scale over the
  * prototype's, its prototype and its place on the leaves' tint (0..1). */
@@ -134,7 +147,7 @@ const discPoints = ( x: number, z: number, r: number ) => {
 };
 
 /** The bed on `data`'s land, its bearing from the land's `centroid` (see the header). */
-export function pickBed( data: WorldData, centroid: { x: number; z: number } ): PlantBed {
+export function pickBed( data: WorldData, centroid: { x: number; z: number }, stand: { culms: readonly CulmSite[]; kinds: readonly StandKind[] } | null = null ): PlantBed {
 
 	const top = surfaceHeights( data );
 	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
@@ -163,7 +176,60 @@ export function pickBed( data: WorldData, centroid: { x: number; z: number } ): 
 
 	}
 	if ( ! best ) throw new Error( `PlantBed: no stretch of the land holds a disc of ${ BED.radius } m` );
-	return layBed( best.x, best.z, centroid, top );
+	const bed = layBed( best.x, best.z, centroid, top );
+	return stand ? standOver( bed, stand.culms, stand.kinds, top ) : bed;
+
+}
+
+/** The bed with the stand of `kinds` over the island's `culms` (see the header): the kinds' sites
+ * after the bed's own, and every culm of the island cleared. */
+function standOver( bed: PlantBed, culms: readonly CulmSite[], kinds: readonly StandKind[], top: ( x: number, z: number ) => number ): PlantBed {
+
+	// (`kinds` in STAND's order: the widest first)
+	const most = Math.max( ...Object.values( STAND.spacing ) );
+	// the plants kept, by the cell of a lattice of the widest room
+	const cells = new Map<string, { x: number; z: number; room: number }[]>();
+	const key = ( i: number, j: number ) => `${ i },${ j }`;
+	const clear = ( x: number, z: number, room: number ) => {
+
+		const ci = Math.floor( x / most ), cj = Math.floor( z / most );
+		for ( let j = cj - 1; j <= cj + 1; j ++ ) for ( let i = ci - 1; i <= ci + 1; i ++ ) {
+
+			for ( const p of cells.get( key( i, j ) ) ?? [] ) if ( Math.hypot( p.x - x, p.z - z ) < ( p.room + room ) / 2 ) return false;
+
+		}
+		return true;
+
+	};
+	const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
+	const trees: BroadleafSite[] = [], ferns: FernSite[] = [], bananas: BananaSite[] = [], palms: PalmSite[] = [];
+	for ( const kind of kinds ) for ( const c of culms ) {
+
+		const h = hash3i( Math.round( c.x * 100 ), Math.round( c.z * 100 ), 6113 );
+		if ( kinds[ Math.min( kinds.length - 1, Math.floor( h * kinds.length ) ) ] !== kind ) continue;
+		const room = STAND.spacing[ kind ];
+		if ( ! clear( c.x, c.z, room ) ) continue;
+		const ci = Math.floor( c.x / most ), cj = Math.floor( c.z / most );
+		if ( ! cells.has( key( ci, cj ) ) ) cells.set( key( ci, cj ), [] );
+		cells.get( key( ci, cj ) )!.push( { x: c.x, z: c.z, room } );
+		const rng = mulberry32( ( h * 4294967296 ) >>> 0 );
+		const site = { x: c.x, y: top( c.x, c.z ), z: c.z, yaw: rng() * Math.PI * 2 };
+		if ( kind === 'broadleaf' ) trees.push( { ...site, scale: range( BED.trees.scale, rng() ), prototype: Math.floor( rng() * BED.trees.count ), tint: rng() } );
+		else if ( kind === 'fern' ) ferns.push( { ...site, y: site.y - BED.ferns.sink, scale: range( BED.ferns.scale, rng() ), prototype: Math.floor( rng() * BED.ferns.prototypes ), tint: rng() } );
+		else if ( kind === 'banana' ) bananas.push( { ...site, scale: range( BED.bananas.scale, rng() ), prototype: Math.floor( rng() * BED.bananas.prototypes ), tint: rng() } );
+		else {
+
+			const P = BED.palms;
+			palms.push( { ...site, prototype: Math.floor( rng() * P.prototypes ), tint: rng(), height: range( P.height, rng() ), scale: range( P.scale, rng() ), lean: range( P.lean, rng() ), curve: rng() } );
+
+		}
+
+	}
+	return {
+		...bed,
+		trees: [ ...bed.trees, ...trees ], ferns: [ ...bed.ferns, ...ferns ], bananas: [ ...bed.bananas, ...bananas ], palms: [ ...bed.palms, ...palms ],
+		holds: () => true,
+	};
 
 }
 

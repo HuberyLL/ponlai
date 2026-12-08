@@ -46,8 +46,8 @@ import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
-import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
-import { pickBed, type PlantBed } from './world/PlantBed.ts';
+import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
+import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
 import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { Fern, fernKind } from './world/Fern.ts';
@@ -435,7 +435,11 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
 	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
 	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
-	const bed = params.has( 'plantBed' ) ? pickBed( data, island.landInfo.centroid ) : null;
+	// (`plantStand`: the bed, and one of its kinds or all four over the island's groves in place of
+	// their bamboo)
+	const standKind = params.has( 'plantStand' ) ? params.get( 'plantStand' ) ?? '' : null;
+	const stand = standKind === null ? null : { culms: islandCulms( data ), kinds: STAND_KINDS.filter( ( k ) => standKind === '' || k === standKind ) };
+	const bed = params.has( 'plantBed' ) || stand ? pickBed( data, island.landInfo.centroid, stand ) : null;
 	island.plantBed = bed;
 	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, bed );
 	island.bamboo = bamboo;
