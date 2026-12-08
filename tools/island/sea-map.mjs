@@ -11,7 +11,9 @@
 //   - the camera
 // and prints the counts of each kind. It judges nothing. With `--half` it draws a window of the
 // floor instead, to see how the colonies lie together (in stands, along the depths); `--kinds`
-// keeps only some kinds on it.
+// keeps only some kinds on it. `--animals` keeps the animals alone: the floor's animals (no
+// seagrass, weed or coral) and every swimmer, each kind in a hue of its own and the large ones
+// larger, with each kind's count.
 //
 // With `--swimmers` it answers "where may each kind of swimmer go, and where do its groups swim"
 // instead: a panel per kind of swimmer (half `--size` on a side) over the same background, with
@@ -39,7 +41,7 @@
 //
 // Usage:
 //   node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1]
-//     [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]]
+//     [--half m --centre x,z] [--kinds a,b | --animals | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]]
 //
 // Options:
 //   url          the server (default http://127.0.0.1:5190/, the dev server)
@@ -51,6 +53,7 @@
 //                square if not given)
 //   --centre x,z the window's centre in world metres (0,0)
 //   --kinds a,b  draws only these kinds of the floor's life, by name (all); no swimmers then
+//   --animals    draws the animals alone, each kind in its own hue (above)
 //   --swimmers all|a,b  a panel per kind of swimmer, all or those whose names start so (above)
 //   --hours a-b  where the fish swam from hour a to hour b (above; 8-16 is the day's light)
 //   --cell m     --hours: the cells' side (4 m)
@@ -65,7 +68,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1] [--half m --centre x,z] [--kinds a,b | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]] (--help: the manual)';
+const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1] [--half m --centre x,z] [--kinds a,b | --animals | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10]] (--help: the manual)';
 // `--hours`: the census's clock (tools/island/verify-sea-life.mjs: scene time CENSUS_FROM at hour
 // 0, CENSUS_DAY seconds a day), stepped FRAME seconds at a time from LEAD seconds before the first
 // hour (a run's start lies on its route); the shore's distance bands (m); the share of samples
@@ -75,7 +78,7 @@ const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out fil
 const CENSUS_FROM = 600, CENSUS_DAY = 1440, FRAME = 0.25, LEAD = 60, BANDS = [ 10, 20, 40 ], FULL = 0.3;
 const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_MARGIN = 20, EVEN_FLOOR = - 0.6;
 const args = process.argv.slice( 2 );
-const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, swimmers: null, hours: null, cell: 4, sample: 10 };
+const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, animals: false, swimmers: null, hours: null, cell: 4, sample: 10 };
 for ( let i = 0; i < args.length; i ++ ) {
 
 	const a = args[ i ];
@@ -86,6 +89,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 	else if ( a === '--half' ) opt.half = Number( args[ ++ i ] );
 	else if ( a === '--centre' ) opt.centre = String( args[ ++ i ] ).split( ',' ).map( Number );
 	else if ( a === '--kinds' ) opt.kinds = String( args[ ++ i ] ).split( ',' );
+	else if ( a === '--animals' ) opt.animals = true;
 	else if ( a === '--swimmers' ) opt.swimmers = String( args[ ++ i ] ).split( ',' );
 	else if ( a === '--hours' ) opt.hours = String( args[ ++ i ] ).split( '-' ).map( Number );
 	else if ( a === '--cell' ) opt.cell = Number( args[ ++ i ] );
@@ -99,7 +103,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 	}
 
 }
-if ( ! ( opt.size > 0 && opt.every >= 1 && opt.q !== undefined && opt.half >= 0 && opt.centre.length === 2 && opt.centre.every( Number.isFinite ) && [ opt.kinds, opt.swimmers, opt.hours ].filter( Boolean ).length <= 1
+if ( ! ( opt.size > 0 && opt.every >= 1 && opt.q !== undefined && opt.half >= 0 && opt.centre.length === 2 && opt.centre.every( Number.isFinite ) && [ opt.kinds, opt.animals, opt.swimmers, opt.hours ].filter( Boolean ).length <= 1
 	&& ( ! opt.hours || ( opt.hours.length === 2 && opt.hours[ 0 ] >= 0 && opt.hours[ 1 ] > opt.hours[ 0 ] && opt.hours[ 1 ] <= 24 ) ) && opt.cell > 0 && opt.sample > 0 ) ) {
 
 	console.error( USAGE );
@@ -114,7 +118,7 @@ const draw = `(async () => {
 	const swimmers = ${ JSON.stringify( opt.swimmers ) }, hours = ${ JSON.stringify( opt.hours ) }, cellM = ${ opt.cell }, sample = ${ opt.sample };
 	const FROM = ${ CENSUS_FROM }, DAY = ${ CENSUS_DAY }, FRAME = ${ FRAME }, LEAD = ${ LEAD }, BANDS = ${ JSON.stringify( BANDS ) }, FULL = ${ FULL };
 	const EVEN_CELL = ${ EVEN_CELL }, EVEN_LEAST = ${ EVEN_LEAST }, EVEN_MARGIN = ${ EVEN_MARGIN }, EVEN_FLOOR = ${ EVEN_FLOOR }, JELLIES = 'moon jellies';
-	const S = swimmers || hours ? Math.round( ${ opt.size } / 2 ) : ${ opt.size }, every = ${ opt.every }, time = ${ time }, half = ${ opt.half }, cx = ${ opt.centre[ 0 ] }, cz = ${ opt.centre[ 1 ] }, only = ${ JSON.stringify( opt.kinds ) };
+	const S = swimmers || hours ? Math.round( ${ opt.size } / 2 ) : ${ opt.size }, every = ${ opt.every }, time = ${ time }, half = ${ opt.half }, cx = ${ opt.centre[ 0 ] }, cz = ${ opt.centre[ 1 ] }, only = ${ JSON.stringify( opt.kinds ) }, animals = ${ opt.animals };
 	const E = P.seaLife.habitat;
 	const range = half > 0 ? half : Math.max( ...Object.values( E.reefBox ).map( Math.abs ), 120 ) + 10;
 	const sc = S / ( 2 * range ), X = ( x ) => S / 2 + ( x - cx ) * sc, Y = ( z ) => S / 2 - ( z - cz ) * sc;
@@ -310,26 +314,39 @@ const draw = `(async () => {
 	g.fillStyle = '#0b1a2c'; g.fillRect( 0, 0, S + 360, S );
 	background( g );
 	const colours = { enhalus: '#3cc85a', 'table coral': '#4fd1c5', 'branching coral': '#c878aa', sargassum: '#e0b030' };
+	// (--animals: each kind of animal its own hue, the floor's and the swimmers'; the large swimmers
+	// drawn larger)
+	const plants = Object.keys( colours ), hues = { 'giant clams': '#ffffff', 'sea cucumbers': '#ff9e7a', 'sea stars': '#ff5ca8', 'horned sea stars': '#ffd6a5', 'green chromis': '#7cf29a', parrotfish: '#2ec4ff', mullet: '#c0c8d8', silversides: '#c77dff', fusiliers: '#ff3b5c', 'moon jellies': '#ffe066', 'green turtles': '#00c49a', 'eagle rays': '#ff8c00', 'whale shark': '#a0e7ff', 'blacktip sharks': '#4361ee', 'giant trevally': '#ff4dff' };
+	const spare = [ '#e9ff70', '#8ecae6', '#f7aef8', '#b5e48c' ], hueOf = {};
+	if ( animals ) [ ...Object.keys( floor ).filter( ( k ) => ! plants.includes( k ) ), ...Object.keys( swim ) ].forEach( ( k, i ) => { hueOf[ k ] = hues[ k ] ?? spare[ i % spare.length ]; } );
 	g.save(); g.beginPath(); g.rect( 0, 0, S, S ); g.clip();
 	const dot = Math.max( 2.4, 0.25 * sc );
 	for ( const [ kind, list ] of Object.entries( floor ) ) {
 		if ( only && ! only.includes( kind ) ) continue;
-		g.fillStyle = colours[ kind ] ?? '#ffffff';
+		if ( animals && plants.includes( kind ) ) continue;
+		g.fillStyle = animals ? hueOf[ kind ] : colours[ kind ] ?? '#ffffff';
 		for ( let k = 0; k < list.length; k += 2 ) g.fillRect( X( list[ k ] ) - dot / 2, Y( list[ k + 1 ] ) - dot / 2, dot, dot );
 	}
 	g.fillStyle = '#ffffff';
-	if ( ! only ) for ( const list of Object.values( swim ) ) for ( let k = 0; k < list.length; k += 2 ) g.fillRect( X( list[ k ] ), Y( list[ k + 1 ] ), 1, 1 );
+	if ( animals ) for ( const [ kind, list ] of Object.entries( swim ) ) {
+		const K = P.seaLife.kinds.find( ( K ) => K.name === kind ), d = ! K || K.scale[ 1 ] <= 1 ? 2.5 : K.scale[ 1 ] > 5 ? 13 : 8;
+		g.fillStyle = hueOf[ kind ];
+		for ( let k = 0; k < list.length; k += 2 ) { g.beginPath(); g.arc( X( list[ k ] ), Y( list[ k + 1 ] ), d / 2, 0, Math.PI * 2 ); g.fill(); }
+	} else if ( ! only ) for ( const list of Object.values( swim ) ) for ( let k = 0; k < list.length; k += 2 ) g.fillRect( X( list[ k ] ), Y( list[ k + 1 ] ), 1, 1 );
 	const cam = P.camera.position;
-	g.fillStyle = '#ffe000'; g.beginPath(); g.arc( X( cam.x ), Y( cam.z ), 6, 0, Math.PI * 2 ); g.fill();
+	if ( animals ) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.arc( X( cam.x ), Y( cam.z ), 8, 0, Math.PI * 2 ); g.stroke(); }
+	else { g.fillStyle = '#ffe000'; g.beginPath(); g.arc( X( cam.x ), Y( cam.z ), 6, 0, Math.PI * 2 ); g.fill(); }
 	g.restore();
 	g.font = '18px sans-serif'; let y = 30;
-	const counts = { ...P.floorLife.counts(), 'reef homes': E.heads.length, swimmers: Object.values( P.seaLife.counts() ).reduce( ( a, b ) => a + b, 0 ) };
+	const counts = animals
+		? Object.fromEntries( Object.keys( hueOf ).map( ( k ) => [ k, ( floor[ k ] ?? swim[ k ] ).length / 2 ] ) )
+		: { ...P.floorLife.counts(), 'reef homes': E.heads.length, swimmers: Object.values( P.seaLife.counts() ).reduce( ( a, b ) => a + b, 0 ) };
 	for ( const [ kind, n ] of Object.entries( counts ) ) {
-		g.fillStyle = colours[ kind ] ?? '#ffffff'; g.fillRect( S + 20, y - 12, 14, 14 );
+		g.fillStyle = animals ? hueOf[ kind ] : colours[ kind ] ?? '#ffffff'; g.fillRect( S + 20, y - 12, 14, 14 );
 		g.fillStyle = '#e0e0e0'; g.fillText( kind + '  ' + n, S + 44, y ); y += 28;
 	}
 	g.fillStyle = '#a0b0c8';
-	for ( const line of [ '', 'background: the coast facing the swell', '(dark sheltered, pale facing), reef brown, land grey', 'yellow: the camera', 'half width ' + Math.round( range ) + ' m' ] ) { g.fillText( line, S + 20, y ); y += 24; }
+	for ( const line of [ '', 'background: the coast facing the swell', '(dark sheltered, pale facing), reef brown, land grey', ...( animals ? [ 'white ring: the camera', 'large dots: the swimmers over 1 m' ] : [ 'yellow: the camera' ] ), 'half width ' + Math.round( range ) + ' m' ] ) { g.fillText( line, S + 20, y ); y += 24; }
 	return { png: await png( c ), counts };
 })()`;
 
