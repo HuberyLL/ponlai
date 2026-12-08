@@ -54,6 +54,8 @@ import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { Fern, fernKind } from './world/Fern.ts';
 import { Banana, bananaKind } from './world/Banana.ts';
+import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
+import { Shrub, shrubKinds } from './world/Shrub.ts';
 import { Palm, palmKinds } from './world/Palm.ts';
 import { PALM_BARK } from './world/PalmMaterials.ts';
 import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
@@ -475,8 +477,17 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// (BroadleafMaterials.ts)
 	const plants = plantIsland( data );
 	island.plants = plants;
-	const trees = new Broadleaf( [ ...plants.trees, ...bed?.trees ?? [] ], { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
+	const surfaces = { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) };
+	const trees = new Broadleaf( [ ...plants.trees, ...bed?.trees ?? [] ], surfaces );
 	for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
+	// the bed's understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs
+	// (Herbs.ts), cut in the shader (HerbMaterials.ts)
+	if ( bed ) {
+
+		for ( const kind of shrubKinds( new Shrub( bed.understory.shrub, surfaces ) ) ) vegetation.add( kind );
+		for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, bed.understory[ species ], shared ) ) );
+
+	}
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
 	vegetation.add( fernKind( new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared ) ) );
 	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)

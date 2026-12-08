@@ -1,7 +1,7 @@
 // Checks that the island's plants built from tidewater's code have tidewater's shapes, value for value.
 //
 // The broadleaf tree (packages/island/world/Broadleaf.ts), the fern (Fern.ts), the banana
-// (Banana.ts) and the palm (Palm.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
+// (Banana.ts), the palm (Palm.ts), the broad-leaved herbs (Herbs.ts) and the shrub (Shrub.ts) are tidewater's adapted: their form must stay tidewater's while the kind adds its own
 // attributes beside it. This tool builds both sides in Node.js from the same seeds and compares
 // them. Run it after a change to packages/render/vegetation/CanopyMesh.ts, Frond.ts or to a plant
 // adapted from tidewater; it needs a clone of tidewater (https://github.com/dgreenheck/tidewater),
@@ -23,6 +23,11 @@
 //   BANANA.seeds) its `buildBanana( seed )`, and each of the palm's (PALM.seeds) its
 //   `buildPalmNear( seed )` (`palmRecord( seed )`) and its `buildPalmFar( seed )`
 //   (`palmRecord( seed, true )`).
+// - Each herb species' first prototype (`herbRecord( species, HERBS[ species ].seeds[ 0 ] )`) is
+//   tidewater's build of it from that seed: `buildMonstera`, `buildElephantEar`, `buildHeliconia`,
+//   `buildStrelitzia` (the second prototypes are ours, from seeds of our own).
+// - The shrub's near record (`shrubRecord( NEAR )`) is tidewater's `buildShrubNear( 31 )`, and its
+//   lobe rows (`SHRUB_ROWS`) the shrub rows of tidewater's LOBE_TABLE, bit for bit.
 // - The crowns' lobe table (`LOBE_ROWS`) is the first three rows of tidewater's LOBE_TABLE, bit for
 //   bit.
 // - Each row's variant (CanopyMesh.ts `lobeVariant`) moves the cards as tidewater's
@@ -115,6 +120,8 @@ try {
 	const { fernRecord, FERN } = await server.ssrLoadModule( '/packages/island/world/Fern.ts' );
 	const { bananaRecord, BANANA } = await server.ssrLoadModule( '/packages/island/world/Banana.ts' );
 	const { palmRecord, PALM } = await server.ssrLoadModule( '/packages/island/world/Palm.ts' );
+	const { herbRecord, HERBS } = await server.ssrLoadModule( '/packages/island/world/Herbs.ts' );
+	const shrub = await server.ssrLoadModule( '/packages/island/world/Shrub.ts' );
 	const tidewater = await import( pathToFileURL( geometryFile ).href );
 
 	// a record (vegetation/CanopyMesh.ts CanopyBuilder) against tidewater's geometry, value for value
@@ -153,6 +160,20 @@ try {
 		compare( `the far palm of seed ${ seed }`, palmRecord( seed, true ), tidewater.buildPalmFar( seed ).geometry );
 
 	}
+
+	// the herbs' first prototypes
+	const HERB_BUILDS = { monstera: 'buildMonstera', elephantEar: 'buildElephantEar', heliconia: 'buildHeliconia', strelitzia: 'buildStrelitzia' };
+	for ( const [ species, build ] of Object.entries( HERB_BUILDS ) ) {
+
+		const seed = HERBS[ species ].seeds[ 0 ];
+		compare( `the ${ species } of seed ${ seed }`, herbRecord( species, seed ).record, tidewater[ build ]( seed ).geometry );
+
+	}
+
+	// the shrub and its lobe rows
+	compare( 'the shrub', shrub.shrubRecord( shrub.NEAR ), tidewater.buildShrubNear( 31 ).geometry );
+	const shrubRows = tidewater.LOBE_TABLE.slice( 24 );
+	check( 'the shrubs\' lobe rows are tidewater\'s', shrub.SHRUB_ROWS.length === shrubRows.length && shrub.SHRUB_ROWS.every( ( v, i ) => Object.is( v, shrubRows[ i ] ) ), Array.from( shrub.SHRUB_ROWS ).join( ',' ) );
 
 	// the lobe table and its variants
 	const table = tidewater.LOBE_TABLE;

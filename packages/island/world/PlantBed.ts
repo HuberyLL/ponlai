@@ -34,6 +34,11 @@ import type { WorldData } from './types.ts';
 // - The palms (Palm.ts): the single the first prototype at 10 m, leaning toward the coast; the grove
 //   a ring of its prototypes in turn, each leaning out from the ring's middle (as palms in a clump
 //   do), its height, crown, lean and curve by a hash of its number.
+// - The understory (Herbs.ts, Shrub.ts): a third and a fourth row further out along the bearing
+//   (BED.understory), the singles' on the coast's side, each a slot per kind as the first rows'. The
+//   single the first prototype, unscaled; the patch a jittered lattice in its disc, each plant's
+//   prototype, turn, scale (tidewater's range) and seed by a hash of its cell, sunk a little into the
+//   ground (as tidewater's).
 // - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
@@ -74,6 +79,20 @@ export const BED = {
 	// the banana patch: a jittered lattice of `spacing` (m) in the patch's disc, each clump of a
 	// prototype, turn, scale and seed by a hash of its cell; its prototypes (Banana.ts BANANA.seeds)
 	bananas: { spacing: 2.2, scale: [ 0.85, 1.15 ] as const, prototypes: 2 },
+	// the understory's rows: their distance either side of the centre along the bearing (m), and the
+	// kinds in their order along the rows as `kinds`; each patch a jittered lattice of `spacing` (m),
+	// each plant scaled from `scale[ 0 ]` to `scale[ 1 ]` (tidewater's ranges) and sunk `sink` (m, at
+	// scale 1) into the ground; its prototypes (Herbs.ts HERBS seeds, Shrub.ts SHRUB variants)
+	understory: {
+		rows: 14,
+		kinds: [
+			{ kind: 'monstera', width: 6, patch: 2, spacing: 1.3, scale: [ 0.8, 1.4 ] as const, sink: 0.04, prototypes: 2 },
+			{ kind: 'elephantEar', width: 6, patch: 2, spacing: 1.4, scale: [ 0.95, 1.5 ] as const, sink: 0.04, prototypes: 2 },
+			{ kind: 'heliconia', width: 6, patch: 2, spacing: 1.1, scale: [ 0.85, 1.2 ] as const, sink: 0.04, prototypes: 2 },
+			{ kind: 'strelitzia', width: 6, patch: 2, spacing: 1.1, scale: [ 0.85, 1.15 ] as const, sink: 0.03, prototypes: 2 },
+			{ kind: 'shrub', width: 7, patch: 2.5, spacing: 2, scale: [ 0.75, 1.3 ] as const, sink: 0.08, prototypes: 2 },
+		] as const,
+	},
 	// the palms: the single's trunk height (m), the share of it its top leans out (Palm.ts palmBend)
 	// and its curve; the grove's palms on a ring of the patch's radius, the prototypes in turn, each
 	// leaning out from the ring's middle, its height, crown scale, lean and curve by a hash of its
@@ -86,6 +105,7 @@ export const BED = {
 };
 
 export type BedKind = typeof BED.kinds[ number ][ 'kind' ];
+export type UnderstoryKind = typeof BED.understory.kinds[ number ][ 'kind' ];
 
 /** The stand's kinds and the room each keeps (m, a crown's width): see the header. */
 export const STAND = { spacing: { broadleaf: 9, palm: 6, banana: 3.5, fern: 1.6 } } as const;
@@ -127,6 +147,8 @@ export interface PlantBed {
 	bananas: BananaSite[];
 	/** the palms: the single first, then the grove */
 	palms: PalmSite[];
+	/** the understory's plants by kind (Herbs.ts, Shrub.ts), each the single first, then the patch */
+	understory: Record<UnderstoryKind, BroadleafSite[]>;
 	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
@@ -347,9 +369,37 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	}
 
+	// the understory: per kind, one of the first prototype, unscaled, in the row on the coast's side,
+	// then a jittered lattice in the patch's disc behind
+	const U = BED.understory;
+	const width = U.kinds.reduce( ( sum, k ) => sum + k.width, 0 );
+	const understory = {} as Record<UnderstoryKind, BroadleafSite[]>;
+	let u = - width / 2;
+	U.kinds.forEach( ( k, n ) => {
+
+		u += k.width / 2;
+		const at = ( side: number ) => ( { x: x + across.x * u + toward.x * side * U.rows, z: z + across.z * u + toward.z * side * U.rows } );
+		const sunk = ( px: number, pz: number, s: number ) => ( { x: px, y: top( px, pz ) - k.sink * s, z: pz } );
+		const one = at( 1 ), bed = at( - 1 );
+		const plants: BroadleafSite[] = [ { ...sunk( one.x, one.z, 1 ), yaw: 0, scale: 1, prototype: 0, tint: 0.5 } ];
+		const c = Math.ceil( k.patch / k.spacing );
+		for ( let j = - c; j <= c; j ++ ) for ( let i = - c; i <= c; i ++ ) {
+
+			const rng = stream( i + 6000 + 100 * n, j + 6000 );
+			const px = bed.x + ( i + 0.6 * ( rng() - 0.5 ) ) * k.spacing, pz = bed.z + ( j + 0.6 * ( rng() - 0.5 ) ) * k.spacing;
+			if ( Math.hypot( px - bed.x, pz - bed.z ) > k.patch ) continue;
+			const yaw = rng() * Math.PI * 2, scale = range( k.scale, rng() );
+			plants.push( { ...sunk( px, pz, scale ), yaw, scale, prototype: Math.floor( rng() * k.prototypes ), tint: rng() } );
+
+		}
+		understory[ k.kind ] = plants;
+		u += k.width / 2;
+
+	} );
+
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas, palms,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas, palms, understory,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 
