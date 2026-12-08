@@ -187,8 +187,10 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 	if ( ! per ) laid.perStretch.set( spread, per = new Int32Array( n ) );
 	// (each stretch's candidates, a predator's with the most prey first, the hash's order kept among
 	// equals)
-	const scored = cands.map( ( c, k ) => ( { c, k, s: stretchOf( H, c.x, c.z ), prey: prey.filter( ( p ) => Math.hypot( p.x - c.x, p.z - c.z ) <= reach + p.span ).length } ) );
+	const rank = K.home.rank?.( H );
+	const scored = cands.map( ( c, k ) => ( { c, k, s: stretchOf( H, c.x, c.z ), rank: rank ? rank( c.x, c.z ) : 0, prey: prey.filter( ( p ) => Math.hypot( p.x - c.x, p.z - c.z ) <= reach + p.span ).length } ) );
 	if ( K.prey ) scored.sort( ( a, b ) => b.prey - a.prey || a.k - b.k );
+	else if ( rank ) scored.sort( ( a, b ) => b.rank - a.rank || a.k - b.k );
 	const byStretch: ( typeof scored )[] = Array.from( { length: n }, () => [] );
 	for ( const c of scored ) byStretch[ c.s ].push( c );
 	const area = byStretch.map( ( l ) => l.length ), next = new Int32Array( n ), done = new Uint8Array( n );
@@ -481,7 +483,7 @@ function schoolHalf( K: Kind ): number {
 
 		const rng = mulberry32( nameSalt( K.name ) ^ 0xacc0 ), n = K.members[ 1 ];
 		h = 0;
-		for ( let k = 0; k < n; k ++ ) h = Math.max( h, Math.abs( K.formation( rng, k, n ).b ) );
+		for ( let k = 0; k < n; k ++ ) h = Math.max( h, Math.abs( K.formation!( rng, k, n ).b ) );
 		schoolHalves.set( K.name, h );
 
 	}
@@ -557,9 +559,11 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 			// together, the second a beat behind; a period seeded by each one's own offset drifted the
 			// pair apart, one gliding as the other flapped)
 			let shared: number | undefined;
-			for ( let k = 0; k < n; k ++ ) {
+			// (a patch's members as many as its water took)
+			const patch = K.patch?.( H, home!, rng, n );
+			for ( let k = 0; k < ( patch ? patch.length : n ); k ++ ) {
 
-				const f = K.formation( rng, k, n );
+				const f: { a: number; b: number; c: number; offset?: number } = patch ? patch[ k ] : K.formation!( rng, k, n );
 				const wf = TAU / between( rng, K.wanderPeriod );
 				const period = ! K.period ? 1 : f.offset === undefined ? between( rng, K.period ) : ( shared ??= between( rng, K.period ) );
 				members.push( {
@@ -571,7 +575,7 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 				} );
 
 			}
-			const across = Math.max( ...members.map( ( m ) => Math.abs( m.b ) + m.wb ) );
+			const across = Math.max( ...members.map( ( m ) => ( K.patch ? Math.hypot( m.a, m.b ) + m.wa : Math.abs( m.b ) ) + m.wb ) );
 			// (a member keeps within its place's reach of the route, and above it no higher than
 			// the surface, below no lower than the floor under it, some 10 m)
 			// (a school spread by night reaches DISPERSE times as far)
@@ -580,7 +584,7 @@ export function* layout( H: SeaHabitat, list: readonly Kind[] ): Generator<void,
 			// a school's target pulls nothing within its radius: the formation's root-mean-square
 			// reach, a little widened (a fish steering itself strays past its place, and a threat
 			// scatters it: SCATTER more)
-			const radius = 1.3 * Math.sqrt( members.reduce( ( r, m ) => r + m.a * m.a + m.b * m.b, 0 ) / n );
+			const radius = 1.3 * Math.sqrt( members.reduce( ( r, m ) => r + m.a * m.a + m.b * m.b, 0 ) / members.length );
 			// (a large swimmer strays from its place by its following's lag: PACK_SLACK more)
 			const stepped = !! K.course && ! K.school;
 			const need = K.course ? courseNeed( K ) : undefined, least = K.course ? courseLeast( K ) : undefined;

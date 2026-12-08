@@ -77,7 +77,9 @@ import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } f
 // nothing integrated: their routes turn gently and they drift, so a body's limits change nothing
 // there. A group's place on its route is its speed times the time; each member keeps its place in
 // the group's formation (along, across and above the route), wandering about it in slow sines, and
-// follows the route's bends, so a long group curves with it. The heading and the pitch follow the
+// follows the route's bends, so a long group curves with it; a patch's members (the jellies'
+// blooms, SeaKinds.ts `patch`) keep their places east and south of the route's point instead, so
+// the patch drifts without turning. The heading and the pitch follow the
 // motion's direction a moment before (a finite difference of the same function), the bank and the
 // body's bend the route's curvature (the bend is the arc's own: curvature times the length squared,
 // over two). The stroke's phase is its frequency times the time. The same function places a
@@ -1218,10 +1220,12 @@ export class SeaLifeMotion {
 			go = g.speed * period * ( Math.floor( f ) + smooth( 0, K.probe.move, f - Math.floor( f ) ) );
 
 		}
-		this.along = g.s0 + go + m.a * k + m.wa * k * Math.sin( w + m.pa );
+		// (a patch's places lie east and south of its route's point, its formation's along and across it)
+		const wa = m.wa * k * Math.sin( w + m.pa ), wb = m.wb * k * Math.sin( w * 0.83 + m.pb );
+		this.along = g.s0 + go + ( K.patch ? 0 : m.a * k + wa );
 		g.path.at( this.along, q );
-		const b = m.b * k + m.wb * k * Math.sin( w * 0.83 + m.pb );
-		let x = q.x - q.hz * b, z = q.z + q.hx * b;
+		const b = m.b * k + wb;
+		let x = K.patch ? q.x + m.a * k + wa : q.x - q.hz * b, z = K.patch ? q.z + b : q.z + q.hx * b;
 		let y = q.y + m.c * k + m.wc * k * Math.sin( w * 1.27 + m.pc );
 		// kept clear of the floor (a soft floor: it eases up over a rise) and under the surface
 		const floor = H.floor( x, z ) + K.clear, d = y - floor, soft = 0.3;

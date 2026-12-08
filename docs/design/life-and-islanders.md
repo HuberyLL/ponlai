@@ -114,8 +114,8 @@ shallows, a back breaking the surface.
 - Round the island along the fore reef, just outside the reef's crest and near the surface, one
   whale shark (Rhincodon typus, 10 to 12 m), pale spots and stripes over its dark back: the great
   fish of Yingzhou of the cast, still without its horn. It is the one swimmer past the shallows.
-- In the upper water over the shallows, the lagoon and the reef's tops, loose swarms of eight to
-  twenty moon jellies (Aurelia aurita, the bell 50 to 70 cm across), clear bells with four pale
+- In the upper water over the shallows and the reef's tops, a few large blooms of moon jellies
+  (Aurelia aurita, the bell 50 to 70 cm across, How many below), clear bells with four pale
   horseshoe gonads, pulsing slowly as they drift, rising toward the surface by night. By night they
   give a pale blue-green light of their own, brighter with each pulse, which
   lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
@@ -173,9 +173,11 @@ more of each in proportion:
   gathers where the water holds it and leaves the water between empty: one bloom round a small
   island, two round a medium and three round a large (one per 2700 m² of the island's flat land,
   whatever its shape), each of about one jelly per 23 m² of it, so a small island's bloom holds
-  some 130 and a large one's some 350. A
-  bloom drifts in the upper water over the shallows and the reef's tops, where there is room round
-  it for its spread.
+  some 130 and a large one's some 350. A bloom is an irregular patch, longer along the shore than
+  across it: dense in a few cores, thin between them and toward its edge, its jellies never heaped
+  together, so it reads as a drift of animals rather than a swarm or a pattern. It lies on each
+  stretch of the coast where the water is most sheltered, a bay's, as a real bloom gathers where
+  the wind and the current leave it, and drifts slowly about there in the upper water.
 - The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
   turtles by the area of seagrass they graze.
 

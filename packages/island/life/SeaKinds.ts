@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Rng } from '../../render/data.ts';
+import { fbm2, smoothstep, type Rng } from '../../render/data.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import { SwimPath, type Fits } from './SwimPath.ts';
 import type { Ways } from './SeaMind.ts';
@@ -56,10 +56,83 @@ const JELLY_REACH = 4;
 // animal gathers where the water holds it, and the water between is empty): one bloom per JELLY_LAND
 // square metres of the island's flat land (ours: one round a small island, two round a medium, three
 // round a large), each of one jelly per JELLY_EACH square metres of it, give or take
-// JELLY_VARY, so a larger island's blooms are larger too; a bloom of n spread as densely as a
-// swarm of 14 three metres round (`jellySpread`, its radius)
+// JELLY_VARY, so a larger island's blooms are larger too.
 const JELLY_LAND = 2700, JELLY_EACH = 23, JELLY_VARY = 0.2;
-const jellySpread = ( n: number ) => 3 * Math.sqrt( n / 14 );
+// A bloom's shape (`jellyPatch`): a patch longer along the shore than across it (JELLY_LONG,
+// JELLY_ACROSS of a disc of JELLY_AREA square metres a jelly), its jellies dense in a few cores and
+// thin between them and toward its edge, as a noise field of JELLY_NOISE metres says (each patch
+// its own part of the field). Each jelly keeps the others off by its place's spacing, JELLY_GAP in
+// a core and wider as the patch thins, to JELLY_THIN at most (a dart throw with a spacing that
+// varies, so a core is crowded but never heaped and the thin water stays thin). Each place is in the
+// jellies' water JELLY_DRIFT round it, as far as the bloom drifts about its home (its route's radius).
+const JELLY_AREA = 9, JELLY_LONG = 1.35, JELLY_ACROSS = 0.75, JELLY_NOISE = 14;
+const JELLY_GAP = 1.3, JELLY_THIN = 5, JELLY_DRIFT = 6;
+// how sheltered a point of the sea is (0 .. 1): the share of SHELTER_RAYS directions in which land
+// lies within SHELTER_REACH metres (a bay's water has land on most sides; a headland's, on few)
+const SHELTER_RAYS = 16, SHELTER_REACH = 45;
+const shelter = ( H: SeaHabitat ) => ( x: number, z: number ) => {
+
+	let hit = 0;
+	for ( let k = 0; k < SHELTER_RAYS; k ++ ) {
+
+		const dx = Math.cos( k * TAU / SHELTER_RAYS ), dz = Math.sin( k * TAU / SHELTER_RAYS );
+		for ( let r = 3; r <= SHELTER_REACH; r += 3 ) if ( H.coast( x + dx * r, z + dz * r ) < 0 ) { hit ++; break; }
+
+	}
+	return hit / SHELTER_RAYS;
+
+};
+// a bloom of n's places about its home (`Kind.patch`), in `water`
+function jellyPatch( H: SeaHabitat, home: Home, rng: Rng, n: number, water: Fits ): { a: number; b: number; c: number }[] {
+
+	// the shore's direction at the home (across the coast's distance's gradient) and the patch's half
+	// axes along and across it
+	const e = 2, gx = H.coast( home.x + e, home.z ) - H.coast( home.x - e, home.z ), gz = H.coast( home.x, home.z + e ) - H.coast( home.x, home.z - e );
+	const gl = Math.hypot( gx, gz ) || 1, ux = - gz / gl, uz = gx / gl;
+	const R = Math.sqrt( n * JELLY_AREA / Math.PI ), ra = R * JELLY_LONG, rb = R * JELLY_ACROSS;
+	const ox = rng() * 512, oz = rng() * 512;
+	const out: { a: number; b: number; c: number }[] = [];
+	// the places kept with their spacings, by JELLY_GAP cells, for the spacing's test
+	const cells = new Map<number, { x: number; z: number; r: number }[]>();
+	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + ( j + 4096 );
+	const reach = Math.ceil( JELLY_THIN / JELLY_GAP );
+	const near = ( x: number, z: number, r: number, scale: number ) => {
+
+		const i = Math.floor( x / JELLY_GAP ), j = Math.floor( z / JELLY_GAP );
+		for ( let di = - reach; di <= reach; di ++ ) for ( let dj = - reach; dj <= reach; dj ++ ) {
+
+			for ( const p of cells.get( key( i + di, j + dj ) ) ?? [] ) {
+
+				const d = scale * ( r + p.r ) / 2;
+				if ( ( p.x - x ) ** 2 + ( p.z - z ) ** 2 < d * d ) return true;
+
+			}
+
+		}
+		return false;
+
+	};
+	// (a patch whose water cannot take its n at its spacings throws again at closer ones)
+	for ( let scale = 1, round = 0; round < 10 && out.length < n; round ++, scale *= 0.85 ) {
+
+		for ( let tries = 0; tries < n * 40 && out.length < n; tries ++ ) {
+
+			const u = rng() * 2 - 1, v = rng() * 2 - 1, r2 = u * u + v * v;
+			if ( r2 > 1 ) continue;
+			const dense = smoothstep( - 0.2, 0.25, fbm2( ox + u * ra / JELLY_NOISE, oz + v * rb / JELLY_NOISE, 3 ) ) * ( 1 - r2 );
+			const r = Math.min( JELLY_THIN, JELLY_GAP / Math.sqrt( Math.max( dense, 1e-3 ) ) );
+			const a = ux * u * ra - uz * v * rb, b = uz * u * ra + ux * v * rb;
+			if ( near( a, b, r, scale ) || ! water( home.x + a, home.z + b ) ) continue;
+			const i = Math.floor( a / JELLY_GAP ), j = Math.floor( b / JELLY_GAP ), list = cells.get( key( i, j ) );
+			if ( list ) list.push( { x: a, z: b, r } ); else cells.set( key( i, j ), [ { x: a, z: b, r } ] );
+			out.push( { a, b, c: ( rng() - 0.5 ) * 1.8 } );
+
+		}
+
+	}
+	return out;
+
+}
 const jellyMembers = ( H: SeaHabitat ): Range => { const n = H.flatLand / JELLY_EACH; return [ Math.round( n * ( 1 - JELLY_VARY ) ), Math.round( n * ( 1 + JELLY_VARY ) ) ]; };
 // the whale shark's loop (m past the reef's crest, SeaHabitat.ts `crest`): its points between
 // WHALE_PAST's distances past WHALE_INNER, the band (WHALE_BAND) holding the loop and its sides
@@ -107,7 +180,11 @@ export interface Kind {
 	// unit of curvature times speed squared over g (a coordinated turn's), the flanks' rolling wave
 	clear: number; ceiling: number; pitch: number; bank: number; flash?: number;
 	// the formation of member k of n, and the wander's amplitudes (m) and period (s)
-	formation: ( rng: Rng, k: number, n: number ) => { a: number; b: number; c: number; offset?: number };
+	formation?: ( rng: Rng, k: number, n: number ) => { a: number; b: number; c: number; offset?: number };
+	// a kind whose group is a patch instead of a formation: its n members' places together about its
+	// home (m: `a` east and `b` south of the route's point, in the world's frame, so the patch drifts
+	// with its route without turning; `c` above it), as many as the water round the home takes
+	patch?: ( H: SeaHabitat, home: Home, rng: Rng, n: number ) => { a: number; b: number; c: number }[];
 	wander: readonly [ number, number, number ]; wanderPeriod: Range;
 	// the period of a breath, a glide or a forager's stop and go (s), if the kind has one
 	period?: Range;
@@ -123,7 +200,8 @@ export interface Kind {
 	// the route: the homes' cell (m) and spacing, and the habitats of the homes and the route
 	// (a reef kind's homes are the stones that hold life and the points on the reef bodies' tops,
 	// or with `foot` at their feet, `reef`, those that `fits` keeps, in a hash's order, kept `apart`)
-	home?: { cell: number; apart: number; fits: ( H: SeaHabitat ) => Fits } | { reef: true; apart: number; foot?: boolean; fits?: ( H: SeaHabitat ) => Fits };
+	// (`rank`: the homes' order on each stretch of the coast, the highest first, in place of the hash's)
+	home?: { cell: number; apart: number; fits: ( H: SeaHabitat ) => Fits; rank?: ( H: SeaHabitat ) => ( x: number, z: number ) => number } | { reef: true; apart: number; foot?: boolean; fits?: ( H: SeaHabitat ) => Fits };
 	route?: ( H: SeaHabitat, home: Home, rng: Rng ) => SwimPath | null;
 	// a course instead of a route (`courseRoute`): the water the kind can swim in, and the route's
 	// shapes it takes in that order (a patrol along the shore, a loop round its home: their sizes,
@@ -474,8 +552,10 @@ export function kinds(): Kind[] {
 			// drifting in a few large blooms in the upper water over the shallows, the lagoon and the
 			// reef's tops, each bell pulsing about once a second; drawn as the schooling fish are (the
 			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest; the blooms
-			// and their size follow the island's (JELLY_LAND), each home with room round it for its
-			// bloom's spread (`roomy`)
+			// and their size follow the island's (JELLY_LAND), each a patch with dense cores and thin
+			// water between (`jellyPatch`), drifting slowly about its home, which lies on each stretch
+			// of the coast where the water is most sheltered (a bay's, `shelter`), as a bloom gathers
+			// where the wind and the current leave it
 			name: 'moon jellies', motion: 'jelly', layer: 'flow', geometry: jellyGeometry,
 			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
 			count: { by: 'land', each: JELLY_LAND }, members: [ 100, 400 ], membersFor: jellyMembers,
@@ -483,9 +563,9 @@ export function kinds(): Kind[] {
 			nightDepth: 1.2,
 			scale: [ 0.5, 0.7 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,
 			clear: 0.8, ceiling: - 0.5, pitch: 0, bank: 0,
-			formation: ( rng, _k, n ) => inEllipsoid( rng, jellySpread( n ), jellySpread( n ), 0.9 ),
+			patch: ( H, home, rng, n ) => jellyPatch( H, home, rng, n, roomy( jellyWater( H ), JELLY_DRIFT ) ),
 			wander: [ 0.4, 0.4, 0.35 ], wanderPeriod: [ 10, 20 ],
-			home: { cell: 6, apart: 40, fits: ( H ) => roomy( jellyWater( H, 2 ), 0.4 * jellySpread( jellyMembers( H )[ 1 ] ) ) },
+			home: { cell: 6, apart: 80, fits: ( H ) => roomy( jellyWater( H, 2 ), JELLY_DRIFT ), rank: shelter },
 			route: ( H, home, rng ) => SwimPath.around( home, rng, { points: 5, radius: [ 3, 6 ], margin: 3, height: ( x, z ) => clamp( H.floor( x, z ) * 0.4, - 3, - 1.2 ) }, jellyWater( H ) ),
 		},
 		// the reef's fish, round the reef stones (SeaHabitat.ts `reefs`) and over the reef bodies' tops
