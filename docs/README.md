@@ -78,6 +78,8 @@ Facts to look up.
   the keys, the island camera's controls and the performance readout.
 - [Frame profiler](reference/profile-frame.md): what `tools/render/profile-frame.mjs` measures and
   how to read its results.
+- [Sea-life check](reference/sea-life-check.md): what `tools/island/verify-sea-life.mjs` holds in
+  its stepped runs, its ecology census and its birds' runs.
 - [Extension points](reference/extension-points.md): where a plant kind, a kind of local light, an
   extra pass of the frame, a scene event or a history is registered, and what each takes.
 - [Look values](reference/look-values.md): the measured values of the island's look (lighting and

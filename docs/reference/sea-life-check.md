@@ -1,0 +1,98 @@
+# Sea-life check
+
+The sea-life check, `tools/island/verify-sea-life.mjs`, builds worlds as the page builds them and
+checks that every kind of the sea's swimmers gets its groups on each. Its usage, options, output,
+cost and exit codes are in its header (`node tools/island/verify-sea-life.mjs --help --full`). This
+page covers the rest: what its stepped runs (`--schools`), its ecology census (`--ecology`) and its
+birds' runs (`--birds`) hold. The names in capitals are the tool's constants.
+
+## The stepped runs
+
+The stepped runs (`--schools`): the sea's life laid out on each world's habitat without anything
+drawn (SeaMotion.ts `SeaLifeMotion`), its schools and its large swimmers run from scene time FROM
+for `--span` seconds, their states compared together:
+
+- twice at 60 frames a second, which must end bit for bit the same (no wall clock, no order taken
+  from anything unordered)
+- once at uneven frames (ODD_FRAMES), which must end the same as at 60 (the steps lie on the scene
+  clock's grid, whatever the frames)
+- a scene jump to the end's time from a page that ran elsewhere, against a fresh load at that time:
+  the same (ARCHITECTURE.md rule 4)
+- sighted (SeaMotion.ts `sees`: a view turning about the island, the schools out of it carried):
+  twice the same, a jump with a still view as a fresh load's; only the schools in view judged
+
+The state compared holds each group's mind too (SeaMotion.ts `mindState`: its activity, needs, mode
+and hunt), and every kind's members must number the same at the end as at the start; and two runs
+sampled every second, the first one by day and one through the dusk (the night's share rising over
+the span's first half, then night): a fish under its kind's floor gap's half or over its ceiling,
+over land (the coast's distance), or farther from its school's target than LEASH times the target's
+reach (its radius, drawn out by the kind's stretch) plus LEASH_ADD metres fails; a school fails when
+its largest group of fish linked by gaps under LINK times their attraction zone holds less than
+CLUSTER of them in more than APART of the samples, or less than END at the end. In the same samples
+a large swimmer under its kind's floor gap's half or over its ceiling, over land, or with its centre
+out of its kind's water by more than ROOM_CELL (the lattice its ways are made on sees the edge no
+finer; but for a kind that shelters in its reef by night, once the night has begun, and a group
+hiding there) fails, and so does any group on a way whose centre swam under STUCK_MOVE metres over
+STUCK_SECONDS samples (stuck). Each course (a large swimmers' group's route, a school's target's,
+SeaLayout.ts `courseRoute`) fails where it bends tighter than the least radius it was made to (less
+ROUTE_TOLERANCE, the samples read as chords) or where its water ends nearer one of its samples than
+its clearance less ROOM_CELL (looked for in ROUTE_RAYS directions, apart from the lattice the route
+was made on; the water's end counts where it is out of the water a cell farther out too, since the
+lattice does not see a speck of the floor narrower than its cell). The table gives each world's
+state hash, the three comparisons and the simulation's cost a scene second (the sampling left in),
+for each kind of school by day and by dusk its schools' least and last share together and the
+nearest a threat's centre came to a target, and each kind of large swimmers' groups.
+
+## The ecology's census
+
+The ecology's census (`--ecology`): the sea's life run headless over a day from hour 0 (the sun's
+elevation and the night's share at each moment as the page reads them, sky/DayCycle.ts), sampled
+every ECO_SAMPLE seconds. It prints, per world: the reef's water (the sea within ECO_MARGIN of the
+reef's box, deeper than ECO_FLOOR), the coast's length and the reefs (SeaLayout.ts `reefPatches`);
+per kind its layer, groups, members, groups per 1000 m² of its own water and its groups' ranges (the
+ECO_CELL cells their members swam over the day) as a share of that water; every range together as a
+share of the reef's water; the fish's spread over the shallows by day (EVEN_CELL squares, standard
+EVEN_SHARE); per predator the prey groups whose range comes within PERCEIVE of its own
+(SeaLayout.ts: how far its hunt perceives prey); per kind the share of its drawn members more than
+CREST_SLACK past the reef's crest (standard CREST_MOST, OFF_SHALLOWS left out); and per view of the
+game's camera (VIEWS at VIEW_HEADINGS headings: the coast's views with their pivot on the shore
+looking out, the island's with its pivot on the land's centre) and per time of day (night, twilight,
+day) the groups and the schools of the flow whose centres it sees (the mean, the least), the leads
+it sees and the share of samples with one, and the share of the reefs it sees with a ground group by
+them. Then the coast's views, which find what a mean hides (the life heaped in places, a stretch of
+coast left bare): a far and a near view at each of the coast's stations (COAST_SPACING apart,
+SeaLayout.ts `coastStations`), looking out to sea; per view and time of day the flow's schools each
+sees (the jellies by night alone), their emptiest tenth, the share seeing two or more and the share
+seeing nothing at all, a lead's share, and the five emptiest stations; each read against its
+standard (SPREAD_STANDARD), as is each predator's prey (PREY_LEAST). Then the minds (SeaMotion.ts
+`minds`): per kind the share of its groups' samples at each activity by night, twilight and day, and
+the commonest by ACT_HOURS hours of the day; per predator its strikes and catches by period and a
+group's strikes a game hour of each; per kind the longest a group went starving while about
+(SeaMind.ts `Mind.starving`: the time at rest not counted) and, for a kind that rests, without rest.
+Its numbers are read against the standards in docs/design/life-and-islanders.md; it fails only the
+needs: a group of a kind that finds its food (a predator's hunger is its hunts' luck) starving
+longer than STARVING_MOST seconds, or one that rests going without rest longer than AWAKE_MOST.
+
+## The birds' runs
+
+The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
+life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, in a steady breeze, BIRD_WIND), run as
+the schools are, for `--span` seconds but at least BIRD_SPAN: twice at 60 frames a second, once at
+uneven frames and a scene jump against a fresh load, each the same bit for bit. Every flight of the
+roster (BIRD_FLIGHTS) has birds on every world, the pelicans' line its loop, and the land gives
+perches (BirdPerches.ts). In the first run, sampled every second, a bird in flight under CLEAR
+metres over what stands under it (the ground, the sea or the bamboo's crowns: BirdAir.ts `top`) or
+farther than STRAY metres off the coast fails, and a tern or a line's pelican over land (a forager
+circles over the water but may cut across a point of land moving on to its next circle); a standing
+bird fails off its ground by more than FOOT or under a crown, a floating one off the water or over
+land. The sanderlings find their beaches by the terrain's beach share (Terrain.ts `beachShare`, as
+the page does); a feeding one fails off its sand by more than FOOT, the flock fails feeding in the
+water (its sand under the still sea) in more than SOAKED of its samples, and one in flight fails
+under LOW metres over the ground or the sea; a world whose coast has no beach long enough for a
+flock has none. Every step of that run, every behaviour of BIRD_DOINGS must show at least once (a
+sanderling's only with a beach). Then a walker stands SCARE metres from a perched bird, which must
+be off its perch within a second, and SCARE_FLOCK metres from a feeding sanderling, whose flock must
+be up within a second and down, feeding, within FLOCK_BACK seconds. The table gives each world's
+state hash, the comparisons, the cost a scene second, its perches, the scares' outcomes, the
+sanderlings' share in the water, the behaviours not seen and each flight's birds, least clearance
+and farthest distance off the coast.

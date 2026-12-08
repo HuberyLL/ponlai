@@ -7,6 +7,7 @@ import { terrainAt, terrainDistance, terrainSample } from '../world/Terrain.ts';
 import { REEF_LIMIT, reefAt, reefSample } from '../world/Reef.ts';
 import { LAND_REACH } from '../world/WorldShapes.ts';
 import { rockExtent } from '../world/Stones.ts';
+import { WORLD_SIZES, type WorldSize } from '../world/IslandShape.ts';
 
 // What the sea offers its life at a point.
 //
@@ -25,7 +26,8 @@ import { rockExtent } from '../world/Stones.ts';
 //   - the zones' (ZONE_CELL, over the terrain's square, SEA_HALF), wherever the bed lies no deeper
 //     than ZONE_DEPTH: the shares that are smooth over metres, read bilinear: the bed's hard ground
 //     (the island's rock at a rocky coast's foot, Seabed.ts), the reef's own slow fields (Reef.ts
-//     `facing`, `deep`, `pass`) and the terrain's distance from the coast
+//     `facing`, `deep`, `pass`), how far past the reef's crest a point lies (Terrain.ts `crest`) and
+//     the terrain's distance from the coast
 //   - the reef's (REEF_CELL, over the box round the reef's bodies): `inside`, `top`, `pool` and
 //     `rim` (Reef.ts `reefAt`), which follow the bodies' outlines and so want a finer lattice. Its
 //     nodes are read only round the zones' nodes that lie near a body; the rest are far from every
@@ -37,7 +39,10 @@ import { rockExtent } from '../world/Stones.ts';
 // the zones' lattice (m) and the deepest bed (m) it reads them on
 const ZONE_CELL = 2, ZONE_N = 2 * SEA_HALF / ZONE_CELL + 1, ZONE_DEPTH = 24;
 // the shares the zones' lattice holds per node
-const G_HARD = 0, G_DISTANCE = 1, G_FACING = 2, G_DEEP = 3, G_PASS = 4, G_N = 5;
+const G_HARD = 0, G_DISTANCE = 1, G_FACING = 2, G_DEEP = 3, G_PASS = 4, G_CREST = 5, G_N = 6;
+// how far past the reef's crest (m) a node of the zones' lattice reads where it was not read (the
+// deep floor past ZONE_DEPTH, and past the lattice), and a node on land
+const PAST_CREST = 100, LAND_CREST = - 100;
 // the distance from the coast (m) up to which the shore's field is read: it is the land's own there
 // and stops at LAND_REACH, and the terrain's distance, which the zones' lattice holds, is the same
 // up to the first of NEAR_DISTANCE (Terrain.ts)
@@ -47,6 +52,9 @@ const REEF_CELL = 0.5, REEF_PER_ZONE = ZONE_CELL / REEF_CELL;
 // the reef fish's homes on the bodies' tops (`heads`): one per HEAD_CELL metres at most, at least
 // HEAD_INSIDE metres inside a body's outline and out of its pools of sand
 const HEAD_CELL = 5, HEAD_INSIDE = 1.2;
+/** The area of a reef body's top a point of its tops stands for (m²: SeaHabitat `heads`, one at most
+ * per HEAD_CELL square). */
+export const HEAD_AREA = HEAD_CELL * HEAD_CELL;
 // and on the sand at the bodies' feet (`feet`), for the fish that keep beside the reef: one per
 // FOOT_CELL metres at most, between the first and the second of FOOT_OUT metres outside a body's
 // outline and FOOT_STONES metres clear of every stone
@@ -79,6 +87,9 @@ export class SeaHabitat {
 
 	/** The island's centroid on the sea level's section and its outline's mean radius (m). */
 	readonly centre: { x: number; z: number; radius: number };
+	/** The island's flat land (m²): the level land its world size is drawn to (IslandShape.ts
+	 * WORLD_SIZES), the island's size whatever its shape (a ring's outline holds more land). */
+	readonly flatLand: number;
 	/** The coast's length (m) and the shelf's area shallower than 6 m (m²). */
 	readonly coastLength: number;
 	readonly shelfArea: number;
@@ -113,8 +124,9 @@ export class SeaHabitat {
 	private readonly reefPools: Float32Array;
 	private readonly reefRims: Float32Array;
 
-	constructor( data: WorldData ) {
+	constructor( data: WorldData, size: WorldSize ) {
 
+		this.flatLand = WORLD_SIZES[ size ].flat;
 		this.coastAt = lookup( data.shore );
 		this.floorAt = lookup( data.seabedField );
 		this.grassAt = lookup( data.seabedBeds, 2, 0 );
@@ -140,10 +152,12 @@ export class SeaHabitat {
 			const x = - SEA_HALF + i * ZONE_CELL, z = - SEA_HALF + j * ZONE_CELL, o = ( j * ZONE_N + i ) * G_N;
 			const s = distance( x, z );
 			this.zones[ o + G_DISTANCE ] = s;
+			this.zones[ o + G_CREST ] = s <= 0 ? LAND_CREST : PAST_CREST;
 			if ( s <= 0 || - this.bed( x, z ) > ZONE_DEPTH ) continue;
 			seaZones( terrain, s, x, z, Z );
 			this.zones[ o + G_HARD ] = Z.hard;
 			reefAt( terrain, terrainAt( terrain, s, x, z, T ), s, x, z, R );
+			this.zones[ o + G_CREST ] = T.crest;
 			this.zones[ o + G_FACING ] = R.facing;
 			this.zones[ o + G_DEEP ] = R.deep;
 			this.zones[ o + G_PASS ] = R.pass;
@@ -218,7 +232,7 @@ export class SeaHabitat {
 
 		const fx = ( x + SEA_HALF ) / ZONE_CELL, fz = ( z + SEA_HALF ) / ZONE_CELL;
 		const i = Math.floor( fx ), j = Math.floor( fz );
-		if ( i < 0 || j < 0 || i + 1 >= ZONE_N || j + 1 >= ZONE_N ) return c === G_DISTANCE ? LAND_REACH : 0;
+		if ( i < 0 || j < 0 || i + 1 >= ZONE_N || j + 1 >= ZONE_N ) return c === G_DISTANCE ? LAND_REACH : c === G_CREST ? PAST_CREST : 0;
 		const u = fx - i, v = fz - j, g = this.zones, k = ( j * ZONE_N + i ) * G_N + c, n = ZONE_N * G_N;
 		return ( g[ k ] * ( 1 - u ) + g[ k + G_N ] * u ) * ( 1 - v ) + ( g[ k + n ] * ( 1 - u ) + g[ k + n + G_N ] * u ) * v;
 
@@ -322,6 +336,16 @@ export class SeaHabitat {
 	reefPass( x: number, z: number ): number {
 
 		return this.zone( x, z, G_PASS );
+
+	}
+
+	/** How far past the reef's crest ( x, z ) lies (m; Terrain.ts `crest`): negative on the shallows
+	 * behind it, positive down the fore reef, the terrace and the fall to the deep floor. The shallows
+	 * are what the island's view shows of the floor (Terrain.ts SHALLOWS: past the crest the floor
+	 * drops to a terrace 6 to 8 m down and fades into deep blue), so the sea's life keeps behind it. */
+	crest( x: number, z: number ): number {
+
+		return this.zone( x, z, G_CREST );
 
 	}
 

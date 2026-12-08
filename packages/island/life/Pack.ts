@@ -29,17 +29,32 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // back along the route by what it lost across, so in a narrow stretch the members string out one
 // behind the other and spread again past it. A follower behind its place steers for a point the
 // lookahead ahead of itself, not of its place, and makes the gap up by its speed: a point farther
-// on would weaken its steering back into its lane.
+// on would weaken its steering back into its lane. A step that would leave the water (too shallow
+// for the kind from its kind's water, farther into the coast, or out of its kind's water but toward
+// a refuge) slides along the edge instead (collide and slide: the step less its part into its kind's
+// water's edge, else its part along one axis), and is held only where none is open.
+//
+// Its height has one rule: the height it wants, the route's (its own clearance over the floor, as
+// the route keeps) kept as high over the floor under it and a length ahead, then its rhythm's (a
+// breath, a rest on the floor), reached within RISE seconds at most its climb; and its climb, as its
+// turn, builds up over ONSET (a body's rise starts and ends gradually), so its pitch, its climb's
+// over its speed, turns smoothly. (A push off the floor within a margin over the route's own
+// clearance had a member low over a shallow floor dip and level again every other step.)
 //
 // The kind's rhythms are its inputs: the height it wants at a time (a breath's rise, a rest on the
 // floor), the share of its cruise it wants (a forager's stop and go) and a place it is drawn to off
-// its route (a refuge by night), all given per member per step (`PackRhythm`). A member turns only
-// as it swims (its turn's rate is its speed over a radius), so a forager stopped keeps its heading
-// and turns again as it sets off.
+// its route (a refuge by night), and how much more readily it changes its speed (`urge`: a strike's
+// burst), all given per member per step (`PackRhythm`). A member turns only as it swims (its turn's
+// rate is its speed over a radius), so a forager stopped keeps its heading and turns again as it
+// sets off.
+//
+// The route it follows can change (`follow`: a way to a place, a loop about it, a strike's line,
+// its home route again; SeaMotion.ts, How they decide): each member then takes its place along the
+// new path at the point nearest it. Along a way, an open path, a member's place holds at its ends.
 //
 // The step is the schools' (Schools.ts): every member reads the state the step starts from and
 // writes the next one apart; nothing reads a clock. Where it runs, how it starts and is drawn between
-// steps: SeaLifeMotion.ts, as the schools.
+// steps: SeaMotion.ts, as the schools.
 
 const TAU = Math.PI * 2;
 // the tightest circle a member turns round at its cruise, in its lengths
@@ -61,11 +76,12 @@ const APART = 1.1;
 const NARROW = 3;
 // the seconds a member takes to reach the height it wants
 const RISE = 1.5;
-// the floor's soft margin (m), as the schools'
-const MARGIN = 0.6;
 // the least speed a member keeps (a share of its cruise): a stopped one's velocity still holds its
 // heading
 const STILL = 1e-3;
+// how much nearer its kind's water's edge (m) a step along that edge may come: a step round a bend
+// of the edge loses its square over the bend's diameter, far under this
+const SLIDE_SLACK = 1e-4;
 
 /** One member's fixed values: its length (m), its cruise (m/s), its stroke's frequency at it (Hz),
  * its place in the formation (m: `a` along the route, ahead of the leader > 0; `b` across it to the
@@ -84,6 +100,8 @@ export interface PackRhythm {
 	height( i: number, y: number, t: number, x: number, z: number ): number;
 	pace( i: number, t: number ): number;
 	place?( i: number, t: number, out: { x: number; y: number; z: number } ): number;
+	/** How many times its usual easing up and down its speed takes (a strike's burst: 1 otherwise). */
+	urge?( i: number ): number;
 }
 
 /** The water the route was made in: its distance from the edge (`room`) and the clearance (m) a body
@@ -92,14 +110,36 @@ export interface PackLanes { room: Room; need: number }
 
 const steady: PackRhythm = { height: ( _i, y ) => y, pace: () => 1 };
 
+// whether the water at ( x, z ) is too shallow for a member's gap over the floor under its ceiling
+const shallow = ( water: SchoolWater, x: number, z: number ): boolean => water.floor( x, z ) + 0.5 * water.clear > water.ceiling;
+
+// whether a member may not step to ( x, z ): the water too shallow there for its gap over the floor
+// from water deep enough for it (`inWater`), and while not drawn to its refuge in its lattice's water
+// too (one over the shallows, or off its lattice's water where its refuge drew it or a load put it,
+// swims where it steers until it is back; one held in a pocket of a reef's top deep enough for it,
+// its rim a centimetre too shallow, or over the shallows where the lattice's room reads a sliver
+// above none, stayed there; one drawn to its refuge stops at the shallows' edge), the coast farther
+// in than where it is (`coastHere`), or, with `room`, nearer its kind's water's edge than half the
+// lattice's cell and nearer than where it is (`roomHere`): the edge lies between a node in the water
+// and one out of it, so half a cell is about where it crosses
+function blocked( water: SchoolWater, inWater: boolean, coastHere: number, x: number, z: number, room: Room | null, roomHere: number ): boolean {
+
+	const inland = water.coast( x, z );
+	if ( ( inWater && shallow( water, x, z ) ) || ( inland < 0 && inland < coastHere ) ) return true;
+	if ( ! room ) return false;
+	const r = room.at( x, z );
+	return r < 0.5 * room.cell && r < roomHere - SLIDE_SLACK;
+
+}
+
 export class Pack {
 
 	readonly n: number;
 	private readonly members: readonly PackMember[];
-	private readonly path: SwimPath;
+	private path: SwimPath;
 	private readonly pitch: number;
-	/** The water its route was made in. */
-	readonly lanes: PackLanes;
+	/** The water its route was made in (or the way it follows, `follow`). */
+	lanes: PackLanes;
 	// the state at the last step and the one before it, STRIDE numbers a member: x, y, z, vx, vy, vz,
 	// the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen from above)
 	// and its place along the route (m, unwrapped: the arc length it has come to)
@@ -141,6 +181,30 @@ export class Pack {
 		}
 		this.prev.set( this.cur );
 		this.stepNumber = k;
+
+	}
+
+	/** Follows `path` from now (a way the group's mind gives it, a route), in the water `lanes`: each
+	 * member's place along it the nearest point to where it is (both steps', so the line it is drawn
+	 * on is unbroken). */
+	follow( path: SwimPath, lanes: PackLanes ): void {
+
+		this.path = path;
+		this.lanes = lanes;
+		for ( let i = 0; i < this.n; i ++ ) {
+
+			const o = i * STRIDE;
+			this.cur[ o + 8 ] = path.nearest( this.cur[ o ], this.cur[ o + 2 ] );
+			this.prev[ o + 8 ] = this.cur[ o + 8 ];
+
+		}
+
+	}
+
+	/** The path it follows. */
+	get route(): SwimPath {
+
+		return this.path;
 
 	}
 
@@ -198,7 +262,8 @@ export class Pack {
 				if ( e < best ) { best = e; bu = u + d; }
 
 			}
-			u = bu;
+			// (an open path's ends hold: past them every point is the end's, and the search would drift)
+			u = P.closed ? bu : Math.min( P.length, Math.max( 0, bu ) );
 			// its place in the formation, wandering; where it wants to be along the route: the leader
 			// its own place, a follower its place behind the leader's (its gap ahead of where it is,
 			// along the route)
@@ -242,7 +307,9 @@ export class Pack {
 			}
 			const across = ( ax - q.x ) * - q.hz + ( az - q.z ) * q.hx, held = Math.max( - room, Math.min( room, across ) ) - across;
 			ax -= q.hz * held; az += q.hx * held;
-			let ay = rhythm.height( i, q.y + up, t, ax, az );
+			// (its height, kept its clearance over the floor under it and a length ahead, then its rhythm's)
+			const low = Math.max( water.floor( x, z ), water.floor( x + hx * L, z + hz * L ) ) + water.clear;
+			let ay = rhythm.height( i, Math.max( q.y + up, low ), t, ax, az );
 			// (drawn off its lane to a place of its own: a refuge by night)
 			const off = rhythm.place ? rhythm.place( i, t, this.spot ) : 0;
 			if ( off > 0 ) {
@@ -250,7 +317,7 @@ export class Pack {
 				ax += ( this.spot.x - ax ) * off; ay += ( this.spot.y - ay ) * off; az += ( this.spot.z - az ) * off;
 
 			}
-			const pace = rhythm.pace( i, t );
+			const pace = rhythm.pace( i, t ), urge = rhythm.urge ? rhythm.urge( i ) : 1;
 			// the turn: pure pursuit's curvature toward the point at its speed (or at a share of its
 			// cruise as it sets off), at most the body's rate, built up over ONSET; a point behind it
 			// (the arc through it would run away first and come round late: none as it lies straight
@@ -269,7 +336,7 @@ export class Pack {
 			let speed = cruise * pace * crowd;
 			if ( i > 0 ) speed *= Math.max( 0.6, Math.min( FASTEST, 1 + 0.5 * gap / L ) );
 			if ( needed * speed > most ) speed = Math.min( speed, Math.max( SLOWEST * cruise * pace, most / needed ) );
-			const comfort = cruise * cruise / ( COMFORT * L ), brake = BRAKE * cruise;
+			const comfort = cruise * cruise / ( COMFORT * L ), brake = BRAKE * cruise * urge;
 			const reach = v * v / ( 2 * brake ) + L;
 			for ( let d = 0; d <= reach; d += 0.5 ) {
 
@@ -283,31 +350,51 @@ export class Pack {
 				speed = Math.min( speed, Math.sqrt( bend * bend + 2 * brake * d ) );
 
 			}
-			v += Math.max( - brake * dt, Math.min( ACCEL * cruise * dt, speed - v ) );
+			v += Math.max( - brake * dt, Math.min( ACCEL * cruise * urge * dt, speed - v ) );
 			v = Math.max( STILL * cruise, v );
 			// the new heading, turned by the rate; the rise toward the height it wants
 			const turn = rate * dt, c = Math.cos( turn ), s = Math.sin( turn );
 			const nx = hx * c - hz * s, nz = hx * s + hz * c;
-			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise );
-			let ny = Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) );
-			// the floor under it (pushed off within the margin) and the surface over it
-			const under = water.floor( x, z ) + water.clear;
-			if ( y - under < MARGIN ) ny = Math.max( ny, climb * ( 1 - Math.max( 0, y - under ) / MARGIN ) );
+			// (its climb toward the height, at most its pitch at its speed, eased as its turn is)
+			const climb = Math.sin( this.pitch ) * Math.max( v, 0.2 * cruise ), lift = Math.sin( this.pitch ) * cruise / ONSET * dt;
+			const ny = cur[ o + 4 ] + Math.max( - lift, Math.min( lift, Math.max( - climb, Math.min( climb, ( ay - y ) / RISE ) ) - cur[ o + 4 ] ) );
 			const nvx = nx * v, nvz = nz * v;
 			nxt[ o + 3 ] = nvx; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = nvz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
 			nxt[ o + 7 ] = v > 1e-3 ? rate / v : 0;
 			nxt[ o + 8 ] = u;
-			// the new place, kept in the water: over the floor's gap's half, under the ceiling, and held
-			// where the step would take it farther into the coast or where the water is too shallow
+			// the new place, kept in the water: over the floor's gap's half, under the ceiling; a step
+			// that would take it farther into the coast, where the water is too shallow or out of its
+			// kind's water (but toward a place it is drawn to: a refuge may lie past that water's edge)
+			// slides along the edge (collide and slide: the step less its part into its kind's water's
+			// edge, across the room's gradient; else its part along one axis, the larger first), else is
+			// held (a member only held, pressing on toward a point past the edge, stayed there for good).
+			// A pack turning back where its water is narrower than its turning circle swam out of that
+			// water before its kind's edge held it, and one held by an edge across both axes stayed.
+			const inWater = ! shallow( water, x, z ) && ( off > 0 || lanes.room.at( x, z ) > 0 ), coastHere = water.coast( x, z ), edge = off > 0 ? null : lanes.room, roomHere = edge ? edge.at( x, z ) : 0;
 			let x1 = x + nvx * dt, z1 = z + nvz * dt;
-			let floor = water.floor( x1, z1 ) + 0.5 * water.clear;
-			const inland = water.coast( x1, z1 );
-			if ( floor > water.ceiling || ( inland < 0 && inland < water.coast( x, z ) ) ) {
+			if ( blocked( water, inWater, coastHere, x1, z1, edge, roomHere ) ) {
 
-				x1 = x; z1 = z; floor = water.floor( x, z ) + 0.5 * water.clear;
+				const alongX = Math.abs( nvx ) >= Math.abs( nvz );
+				let sx = x1, sz = z1;
+				if ( edge ) {
+
+					// (the gradient where it is, and a tenth of the part into the edge turned back out: the
+					// room is bilinear between the nodes, so a step along the gradient's normal alone can
+					// still lose a little room)
+					const h = 0.02 * edge.cell, gx = edge.at( x + h, z ) - edge.at( x - h, z ), gz = edge.at( x, z + h ) - edge.at( x, z - h );
+					const gl = Math.sqrt( gx * gx + gz * gz ), into = gl > 0 ? ( nvx * gx + nvz * gz ) * dt / gl : 0;
+					if ( into < 0 ) { sx = x1 - 1.1 * into * gx / gl; sz = z1 - 1.1 * into * gz / gl; }
+
+				}
+				if ( ( sx !== x1 || sz !== z1 ) && ! blocked( water, inWater, coastHere, sx, sz, edge, roomHere ) ) { x1 = sx; z1 = sz; }
+				else if ( alongX && ! blocked( water, inWater, coastHere, x1, z, edge, roomHere ) ) z1 = z;
+				else if ( ! blocked( water, inWater, coastHere, x, z1, edge, roomHere ) ) x1 = x;
+				else if ( ! alongX && ! blocked( water, inWater, coastHere, x1, z, edge, roomHere ) ) z1 = z;
+				else { x1 = x; z1 = z; }
 
 			}
+			const floor = water.floor( x1, z1 ) + 0.5 * water.clear;
 			nxt[ o ] = x1; nxt[ o + 2 ] = z1;
 			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( floor, y + ny * dt ) );
 

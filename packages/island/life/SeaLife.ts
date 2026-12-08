@@ -4,15 +4,23 @@ import type { SeaHabitat } from './SeaHabitat.ts';
 import { Swimmers, type Pose } from './Swimmers.ts';
 import { makeSwimmerMaterial, swimmerCasterPosition, fishSkin, raySkin, turtleSkin, jellySkin, jellyLightPerGlow, jellyPulse, setSwimmerGlow, type Painter } from './SwimmerMaterial.ts';
 import { STEP as SIM_STEP, type FishState } from './Schools.ts';
-import { SeaLifeMotion, STEP, nightShare, type Group, type KindName, type Member } from './SeaLifeMotion.ts';
+import { clamp, type KindName, type Member } from './SeaKinds.ts';
 import * as SP from './SeaSpecies.ts';
+import type { Group } from './SeaLayout.ts';
+import { SeaLifeMotion, nightShare, STEP } from './SeaMotion.ts';
 
-// The sea's life round the island, drawn: its creatures posed each frame, their paint and their light.
+export type { Layer } from './SeaKinds.ts';
+export { SeaLifeMotion, nightShare } from './SeaMotion.ts';
+export { reefPatches, coastStations, seaLifeCensus, PERCEIVE, type ReefPatches, type CoastStation, type Course, type SeaLifeCensus } from './SeaLayout.ts';
+
+// The sea's life round the island, drawn.
 //
-// The sea's life round the island, drawn: the kinds, their groups and how they move are
-// SeaLifeMotion.ts's, which this class extends; here each kind gets its paint (`paints`, a shader's
-// own, so it stays out of the module the node tools load) and a mesh, and each frame poses every
-// creature in view.
+// A warm coast's fringing reef's animals, each where it lives and in the numbers its habitat holds.
+// The kinds and their values (body, numbers, homes, routes, night, ways) are SeaKinds.ts's; how many
+// groups each kind gets, where their homes lie and each one's route, from the land: SeaLayout.ts.
+// How they move and decide, the stepped runs and the night: SeaMotion.ts. Those modules draw
+// nothing and import nothing that draws (each kind's paint is here, by its name: `paints`), so the
+// node tools load them alone (tools/island/verify-sea-life.mjs).
 //
 // Drawn as one instanced mesh per kind (Swimmers.ts) in the opaque pass, as everything under the
 // sea is: the water shows them as it shows the floor (Water.ts, refraction). A stepped animal is
@@ -31,10 +39,15 @@ import * as SP from './SeaSpecies.ts';
 // same within the measurement's noise, and each jelly's own pool moves and pulses with it.
 
 const TAU = Math.PI * 2;
-const clamp = ( x: number, a: number, b: number ) => Math.min( b, Math.max( a, x ) );
+// what the view shows of a group by its fish's length on the screen, as a share of the screen's
+// height (the nearest of its bound to the camera; in pixels of a 1080 px high screen): a school
+// whose fish are under SIM_LEAST is carried, not simulated (too small for its swimming to show),
+// and a group whose fish are under DRAW_LEAST is not drawn (under a pixel, lost in the water)
+const SIM_LEAST = 3 / 1080, DRAW_LEAST = 1 / 1080;
+
 const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 
-// each kind's paint (SwimmerMaterial.ts), by its name in SeaLifeMotion.ts's kinds
+// each kind's paint (SwimmerMaterial.ts), by its name in SeaKinds.ts's kinds
 const paints = (): Record<KindName, Painter> => ( {
 	'mullet': fishSkin( SP.MULLET_SKIN ),
 	'silversides': fishSkin( SP.SILVERSIDE_SKIN ),
@@ -73,15 +86,27 @@ export class SeaLife extends SeaLifeMotion {
 		this.meshes = this.kinds.map( ( K ) => {
 
 			const material = makeSwimmerMaterial( { name: K.name, motion: K.motion, paint: paint[ K.name ], anatomy: K.anatomy, stroke: K.stroke, shared, waveMaps } );
-			const s = new Swimmers( K.name, K.geometry(), material, K.capacity );
+			const s = new Swimmers( K.name, K.geometry(), material, Math.max( 1, this.groups.reduce( ( n, g ) => n + ( g.kind === K ? g.members.length : 0 ), 0 ) ) );
 			this.group.add( s.mesh );
 			if ( K.casts ) shared.swimmerShadows.add( s.mesh.geometry, swimmerCasterPosition( K ), K.name, shared.waterLevel );
 			return s;
 
 		} );
-		// a local light per member of a kind with a light of its own, in the groups' order: under the
-		// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts
-		// `jellyLightPerGlow`) over its diameter squared, scaled as the glow is (`lamp`)
+		this.light();
+		this.update( time, 0 );
+		// (the schools start again at the first frame, with its night's share: the sky's elevation is
+		// set each frame, so the share given here may not be the scene's; a load then starts them as
+		// a scene jump does)
+		this.reset();
+
+	}
+
+	// a local light per member of a kind with a light of its own, in the groups' order: under the
+	// water, its intensity at the pulse's share 1 its glow's (SwimmerMaterial.ts `jellyLightPerGlow`)
+	// over its diameter squared, scaled as the glow is (`lamp`)
+	private light(): void {
+
+		this.glowing.length = 0;
 		const perGlow = jellyLightPerGlow();
 		for ( const g of this.groups ) {
 
@@ -96,11 +121,6 @@ export class SeaLife extends SeaLifeMotion {
 			}
 
 		}
-		this.update( time, 0 );
-		// (the schools start again at the first frame, with its night's share: the sky's elevation is
-		// set each frame, so the share given here may not be the scene's; a load then starts them as
-		// a scene jump does)
-		this.reset();
 
 	}
 
@@ -139,9 +159,10 @@ export class SeaLife extends SeaLifeMotion {
 
 	}
 
-	/** Takes the schools to scene time `time` (`advance`: every school, in view or not, since where a
-	 * school is depends on every step it took) and writes every creature there; `dt` the clock's
-	 * step since the last frame (0 paused: no step, and the previous position is the current one);
+	/** Takes the schools to scene time `time` (`advance`: a school near the view runs its
+	 * simulation, one out of it is carried with its target, SeaMotion.ts `sees`) and writes every
+	 * creature there; `dt` the clock's step since the last frame (0 paused: no step, and the previous
+	 * position is the current one);
 	 * with `view`, the camera's view-projection, only the groups that can lie in it, or cast a shadow
 	 * there (all, without one); `elevation`, the sun's (degrees), which sets the night's share (DUSK;
 	 * none: the day's); `glow`, the night's share of the creatures' own light (sky/DayCycle.ts
@@ -149,14 +170,16 @@ export class SeaLife extends SeaLifeMotion {
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
 
 		setSwimmerGlow( glow * this.lamp );
-		this.advance( time, elevation === undefined ? 0 : nightShare( elevation ) );
+		if ( view ) { this.frustum.setFromProjectionMatrix( view ); this.vp = view.elements; }
+		this.sees = view ? this.inView : null;
+		this.advance( time, elevation === undefined ? 0 : nightShare( elevation ), elevation );
 		for ( const m of this.meshes ) m.begin();
-		if ( view ) this.frustum.setFromProjectionMatrix( view );
 		for ( const g of this.groups ) {
 
-			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
-			if ( g.kind.night === 'shelter' && this.night >= 1 ) continue;
-			if ( view && ! this.frustum.intersectsSphere( g.bound ) ) continue;
+			// a group in the reef by night, wholly out of view or under a pixel there, is neither drawn
+			// nor casts a shadow
+			if ( ! this.drawn( g ) ) continue;
+			if ( view && ( ! this.frustum.intersectsSphere( g.bound ) || this.onScreen( this.lengths.get( g )!, g.bound.center.x, g.bound.center.y, g.bound.center.z, g.bound.radius ) < DRAW_LEAST ) ) continue;
 			const mesh = this.meshes[ this.kinds.indexOf( g.kind ) ];
 			if ( g.school || g.pack ) for ( let i = 0; i < g.members.length; i ++ ) mesh.push( this.writeStepped( g, i, time, dt ) );
 			else for ( const m of g.members ) mesh.push( this.write( g, m, time, dt ) );
@@ -167,6 +190,29 @@ export class SeaLife extends SeaLifeMotion {
 	}
 
 	private readonly frustum = new THREE.Frustum();
+	private readonly sphere = new THREE.Sphere();
+	// the view-projection's elements (column-major), and each group's fish's mean length (m)
+	private vp: ArrayLike<number> = [];
+	private readonly lengths = new Map( this.groups.map( ( g ) => [ g, g.members.reduce( ( n, m ) => n + m.scale, 0 ) / g.members.length ] ) );
+	// (the schools run their simulation only near the view, where their fish show: SeaMotion.ts `sees`)
+	private readonly inView = ( x: number, y: number, z: number, r: number, length: number ) => {
+
+		this.sphere.center.set( x, y, z );
+		this.sphere.radius = r;
+		return this.frustum.intersectsSphere( this.sphere ) && this.onScreen( length, x, y, z, r ) >= SIM_LEAST;
+
+	};
+
+	// the share of the screen's height a length `length` (m) takes at the nearest of a sphere at
+	// ( x, y, z ) of radius `r` to the camera: the length times the projection's vertical scale (the
+	// length of the view-projection's y row) over twice the depth there (its w row); any share with
+	// the camera inside the sphere
+	private onScreen( length: number, x: number, y: number, z: number, r: number ): number {
+
+		const e = this.vp, w = e[ 3 ] * x + e[ 7 ] * y + e[ 11 ] * z + e[ 15 ] - r;
+		return w <= 0.1 ? Infinity : length * Math.hypot( e[ 1 ], e[ 5 ], e[ 9 ] ) / ( 2 * w );
+
+	}
 	private readonly before: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 
 	// a stepped member (a schooling fish, a large swimmer) between its group's last two steps: its
@@ -193,7 +239,7 @@ export class SeaLife extends SeaLifeMotion {
 		P.qx = _q.x; P.qy = _q.y; P.qz = _q.z; P.qw = _q.w;
 		P.bend = clamp( - s.curve * m.scale / 2, - 0.3, 0.3 );
 		P.amp = K.amp * ( K.ampAt ? K.ampAt( time, m ) : 1 );
-		if ( K.night === 'rest' && this.night > 0 ) P.amp *= 1 - 0.75 * this.night;
+		if ( K.night === 'rest' ) P.amp *= 1 - 0.75 * this.restOf( g );
 		if ( probe > 0 ) P.amp *= 1 - 0.6 * probe;
 		P.fold = K.fold;
 		P.phase = s.phase % TAU;

@@ -114,7 +114,12 @@ through its entry points, so what it offers is a list that can be read and revie
   behind, through the table of histories, so that the page then holds what a fresh load of the same
   URL holds (rules 4 and 15). A stepped simulation (the fish schools,
   `packages/island/life/Schools.ts`, and the large swimmers, `packages/island/life/Pack.ts`) starts
-  again there from its seeded start and runs the same warm-up a load runs.
+  again there from its seeded start and runs the same warm-up a load runs; a school out of the
+  camera's sight is carried with its target rather than simulated, so the jump matches a fresh load
+  with the same camera. The minds that steer the
+  sea's groups (`packages/island/life/SeaMind.ts`) start there too, from the clock alone, and think
+  on the simulation's own steps, so their choices and the ways they find are the same whatever the
+  frames.
 
 ## Code map
 
@@ -180,7 +185,9 @@ to 22 are not in use.
   every integrated state are functions of the land, the seeds, the scene clock, the weather
   and the calls made; a scene jump clears a history-dependent effect, and the effect converges or
   the test mode freezes it; what moves on its own may be a stepped simulation, on a fixed step
-  from a seeded start that a load and a jump both make.
+  from a seeded start that a load and a jump both make, and may run in full only near the camera's
+  view (what lies out of it moved by a cheaper rule), so long as a still camera draws what a fresh
+  load with that camera draws.
 - **5. Generic generation:** everything placed on or fitted to the island derives from the land and
   fixed-seed fields, never from coordinates placed by hand.
 - **6. The game stays headless:** the game's rules and session use neither three.js nor the DOM.

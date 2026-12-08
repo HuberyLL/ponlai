@@ -69,7 +69,8 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
   wind and every integrated state are functions of the land, seeds, scene clock and weather, never
   of the path or the thread count. After a scene jump, the page holds what a fresh load holds
   (`ARCHITECTURE.md`, rule 4). What moves on its own (animals, bodies) may instead be a stepped
-  simulation: a fixed step from a seeded start that a load and a jump both make (rule 4).
+  simulation: a fixed step from a seeded start that a load and a jump both make, run in full only
+  near the view if a still camera draws what a fresh load draws (rule 4).
 - Code that changes the scene reads the scene clock or its step, never the wall clock; the
   exceptions are in rule 17 (partly: `ponlai/scene-clock`).
 - A scene jump clears a history-dependent effect; the effect converges on a still scene or the test

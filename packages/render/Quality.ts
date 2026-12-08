@@ -238,7 +238,7 @@ export interface QualityProfile {
  * share and pin (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live
  * graphics option sets these only, and the tiers differ in these only, so a preset applies live too
  * (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor', 'post.hazeGrid', 'grassDensity' ] as const;
+export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor','post.hazeGrid', 'grassDensity' ] as const;
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,

@@ -89,18 +89,22 @@ than that, and the schooling fish and the jellies one and a half times to twice 
 largest, in schools and swarms of fewer over the same water. The sizes below are the drawn ones.
 Each kind lives where its species does, and its groups, their members and their routes derive from
 the land (the coast's distance, the floor's depth, the seagrass cover, the reef's bodies and the
-passes through it), so a larger island carries more of them. They live in the shallows the island
-view shows, on the reef platform's own zones: the sand of the moat behind the reef, the seagrass on
-it, the reef's tops and the passes. From the island view they read as the creatures section above
-asks: a school's glint, a shadow in the shallows, a back breaking the surface.
+passes through it), so a larger island carries more of them. They live all over the shallows, which
+the island view shows whole, on the reef platform's own zones: the sand of the moat behind the reef,
+the seagrass on it, the reef's flats (most of the shallows, and the shallowest, a metre or two deep)
+and the passes. None swims past the reef's crest, where the floor falls down the
+fore reef to a terrace 6 to 8 m down: the island view shows that floor as deep blue, and a fish over
+it as a dim shape. The whale shark alone passes along the fore reef, just outside the crest. From
+the island view they read as the creatures section above asks: a school's glint, a shadow in the
+shallows, a back breaking the surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
   (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
-  flashing as a school turns.
+  flashing as a school turns; by night spread out, feeding.
 - Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
   the shore.
 - Past them both, two to four giant trevally (Caranx ignobilis, 1.6 to 2.1 m) together, steel
-  grey with dark fins, patrolling the shore fast and far.
+  grey with dark fins, patrolling the moat and the reef's flats fast and far.
 - At home along the seagrass meadows' edges, low over the sand beside them and just over the
   meadows' shoots, one or two green turtles (Chelonia mydas, the carapace 1 to 1.3 m), swimming on a
   few strokes and stopping head down to crop the grass, rising to breathe every two to four
@@ -109,33 +113,36 @@ asks: a school's glint, a shadow in the shallows, a back breaking the surface.
   (Aetobatus ocellatus, the disc 1.8 to 2.6 m across), alone or two together, a dark back close set
   with small white spots and rings and a long whip tail, flapping and gliding a metre or so over
   the floor.
-- Over the reef's tops and the sand between them, a few blacktip reef sharks (Carcharhinus
+- Over the reef's flats and the sand between them, a few blacktip reef sharks (Carcharhinus
   melanopterus, 2.2 to 2.7 m), each patrolling alone, greyish brown with every fin's tip black, a dark
   shape with its pectorals spread like wings;
   where the water is under a metre deep, the dorsal fin's black tip shows at the surface.
-- In the open sea, well off the reef's fall, one whale shark (Rhincodon typus, 10 to 12 m), pale
-  spots and stripes over its dark back: the great fish of Yingzhou of the cast, still without its
-  horn. It is the one swimmer of the deep water.
-- In the upper water of the moat, loose swarms of eight to twenty moon jellies (Aurelia aurita,
-  the bell 50 to 70 cm across), clear bells with four pale horseshoe gonads, pulsing slowly as they
-  drift. By night they give a pale blue-green light of their own, brighter with each pulse, which
+- Round the island along the fore reef, just outside the reef's crest and near the surface, one
+  whale shark (Rhincodon typus, 10 to 12 m), pale spots and stripes over its dark back: the great
+  fish of Yingzhou of the cast, still without its horn. It is the one swimmer past the shallows.
+- In the upper water over the shallows and the reef's tops, one large bloom of moon jellies
+  (Aurelia aurita, the bell 50 to 70 cm across, How many below), clear bells with four pale
+  horseshoe gonads, pulsing slowly as they drift, rising toward the surface by night. By night they
+  give a pale blue-green light of their own, brighter with each pulse, which
   lights the seagrass, the sand and the reef round each one as it drifts: the sea's lamps, as the
   yunpeng are the meadow's (the real animal gives none).
-- Round the reefs, the reef's fish: pale shoals of blue-green chromis (Chromis viridis, 16 to 20 cm)
-  hovering close over them, and small groups of knobsnout parrotfish (Scarus ovifrons, 0.75 to
-  1.1 m), dark greenish blue, grazing.
+- Round the reefs and over the reef's flats, the reef's fish: pale shoals of blue-green chromis
+  (Chromis viridis, 16 to 20 cm) hovering close over the corals, and small groups of knobsnout
+  parrotfish (Scarus ovifrons, 0.75 to 1.1 m), dark greenish blue, grazing the flats in water a
+  metre deep.
 - In the passes through the reef, in mid-water where the current runs, schools of some sixty
   double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
   below, two thin yellow lines along each flank, picking plankton.
 
 The schools (the silversides, the mullet, the chromis and the fusiliers) move as schools: each fish
 steers by its few nearest neighbours, keeping off them, turning with them and closing on them,
-while the school as a whole follows its route. Each kind keeps its own shape by the same rules
-weighted differently: the silversides tight and of one heading, the mullet a loose sheet strung out
-along the shore, the chromis a cloud milling over its stone, the fusiliers a stream that bends with
-its route through the pass. A shark or a trevally that passes splits a school: the fish nearest it
-dart away and to the side of its track, the fright runs on through the school, and the school
-closes again behind it; the chromis dive into the reef instead and come out some seconds later.
+while the school as a whole goes where its group goes. Each kind keeps its own shape by the same
+rules weighted differently: the silversides tight and of one heading, the mullet a loose sheet
+strung out along the shore, the chromis a cloud milling over its coral, the fusiliers a stream that
+bends with its way through the pass. A shark or a trevally that passes splits a school: the fish
+nearest it dart away and to the side of its track, the fright runs on through the school, and the
+school closes again behind it; the chromis dive into the reef instead and come out some seconds
+later.
 
 The large swimmers (the trevally, the eagle rays, the sharks, the turtles and the parrotfish) each
 swim as a body does: a turn builds up and eases off, none turns tighter than its body allows, each
@@ -143,7 +150,7 @@ slows before a tight bend and speeds up after it, and its tail beats faster as i
 banks and bends with the turn it makes. A group keeps together without schooling: one leads along
 the route and the others hold their places behind it and to its side, string out one behind the
 other where the water narrows, and spread again past it. A turtle's breath, its stops to graze and
-its rest by night, and an eagle ray's glides, are the speed and the depth it wants.
+its rest on the floor by night, and an eagle ray's glides, are the speed and the depth it wants.
 
 Every route keeps its swimmers clear of the water's edge and bends no tighter than twice a body's
 length (an eagle ray's span); a school's route keeps its whole width clear and bends no tighter
@@ -152,11 +159,114 @@ near a home is narrow (a meadow's edge, a reef pass), the route loops round the 
 by, or circles there. The whale shark's wide loop and the jellies' drift already turn gently, and
 move as they did.
 
+No group swims one loop over and over, and none keeps to one spot: from the game's camera a
+school that hangs about one place reads as standing still. A group at its ease roams: it picks a
+place in its own water within its reach of its home (some 30 m for the flow, the parrotfish and
+the leads, some 12 m for a chromis cloud), the water no group has been over for longest first and
+then one mostly ahead of where it faces, swims there by a way through that water that its body
+turns no tighter than it can, stays about it a while and goes on to the next. The while is the
+kind's: some seconds for a chromis cloud over its coral and for the mullet, the silversides and
+the parrotfish, a few for the fusiliers, none for a shark on patrol. Since every group goes first
+where the water was left longest, the groups take turns over the shallows and none of it lies
+empty for long. Its route is only where it starts after a load and where it goes when it finds
+nowhere to roam.
+
+### How many
+
+The sea's life falls in three layers, each counted by its own measure, so a larger island carries
+more of each in proportion:
+
+- The reef's ground (the chromis, the parrotfish) by the reef's area (its flats and its stones): a
+  shoal of chromis on every reef and one more for every 330 m² of reef, and a group of parrotfish
+  for every 350 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
+- The flow (the silversides, the mullet, the fusiliers) by the area of water each kind swims.
+- The moon jellies come in one large bloom rather than many small swarms, as the real animal
+  gathers where the water holds it and leaves the water between empty: one bloom round each island,
+  of about one jelly per 23 m² of the island's flat land, so a small island's bloom holds some 130,
+  a medium one's some 220 and a large one's some 350. The bloom is an irregular patch, longer
+  along the shore than across it: dense in a few cores, thin between them and toward its edge, its
+  jellies never heaped together, so it reads as a drift of animals rather than a swarm or a
+  pattern. It lies where the water is most sheltered, a bay's, as a real bloom gathers where the
+  wind and the current leave it, and drifts slowly about there in the upper water.
+- The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
+  turtles by the area of seagrass they graze.
+
+Where they go matters as much as how many. The coast is cut into stretches of some 30 m, taken from
+the island's own outline, and each kind of the flow and the leads lays its groups out stretch by
+stretch: every stretch its habitat reaches gets a group of the layer before any gets a second, and
+the rest follow each stretch's share of the habitat. The homes of different kinds of a layer keep
+apart, so the kinds lie staggered rather than heaped together. A predator settles only where its
+route comes close enough to perceive four or more of its prey's groups, its own kind kept apart
+along the coast; where the prey are too thin for that, the coast holds fewer of it than its length
+asks for, as prey bound their predators' numbers. The reef's fish keep to the reefs; a coast
+without a reef is the flow's and the jellies'.
+
+The counts hold these standards, measured over a day by the ecology's census
+(`tools/island/verify-sea-life.mjs --ecology`) on every world size, by day and by night (by night
+the jellies count among the flow's schools; by day they hardly show):
+
+- Wherever the camera turns along the coast: no far view (70 m) shows nothing at all, nine in ten
+  far views show two or more schools of the flow, and no more than one near view (35 m) in five is
+  empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
+  a stretch left bare.
+- By day the fish spread over the whole of the shallows alike, near the shore or far out, over
+  sand or the reef's flats: cut into squares 16 m a side, nine in ten squares have fish in them for
+  a quarter of the day or more (the jellies left out: by day they hardly show). This is judged over
+  the day, not at each moment: the groups roam, so a square empty now has fish an hour later, and
+  by night most of them rest at home or shelter in the reef.
+- Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
+- The groups of a kind keep apart, so open water lies between them at any moment: under some group
+  at a moment is about 2 % of the water. Where they go over a day is the spread above, and every
+  group's range together is no measure of crowding: a group roams its whole reach in a day.
+- Each predator's range comes within the distance its hunt perceives of four or more prey groups.
+- No kind but the whale shark has more than 1 % of its drawn fish over 2 m past the reef's crest.
+- Nothing caps the total: every school and swarm has its kind's full size (a school of silversides
+  its hundreds) on every tier, and a larger island has more of them. The counts are set by how the
+  sea looks. What they cost is what the camera sees, which the game's view keeps close, and the
+  schools' and large swimmers' steps on the CPU.
+
+### The food chain
+
+Each group has needs (hunger, fear, a turtle's breath and the day's pull to rest) and does what
+they ask most: it roams round its home, goes to feed, hunts, flees or hides, rests or rises to
+breathe, and keeps to an activity a while before it changes. It finds its way to a place through
+its own water round its home, keeping its body clear of the edges, so no trip takes it out of its
+range.
+
+- The turtles crop the seagrass; the parrotfish graze the algae on the reef's tops and stones; the
+  mullet sift the bare sand; the eagle rays dig shellfish out of the sand of the moat.
+- The silversides, the chromis and the fusiliers pick plankton, the passes' water richest; the
+  chromis and the fusiliers feed where they are. The whale shark and the jellies drift with the
+  plankton.
+- The giant trevally hunt the silversides, the fusiliers and the mullet; the blacktips the mullet
+  and the reef's fish.
+
+A hunt shows as a predator turning off its patrol toward a school, closing in faster, then a short
+burst through the fish. The school scatters from the burst, flees some metres and gathers again; a
+reef fish ducks into the reef. Most strikes miss. A catch sates the predator for most of a day, and
+after a miss it waits half a minute in the twilight, longer in the full light, before it hunts
+again. The predators hunt most at dawn and
+dusk, when the light favours them, less in the day, and hardly at all by night, so in the twilight
+a hunt is in view every few minutes. A catch takes no fish from the school: the counts above hold.
+
+### By night
+
 The sea keeps a day and a night. In the twilight the reef's day fish (the chromis and the
 parrotfish) go into the reef, from about sunset until some 20 minutes after it, and come out in the
-same window at dawn, as reef fish do; the fusiliers go down to the passes' floor and out of sight
-in the same window; the turtles settle on the floor for the night, and the silversides' schools
-spread out. The sharks patrol by night as by day.
+same window at dawn, as reef fish do; the fusiliers go into the reef beside their pass and out of
+sight in the same window; the turtles settle on the floor for the night, and the mullet's shoals
+swim slow, loose circles low over the sand. The silversides turn the other way: by day they lie
+along the shore in slow, close schools, and at the dusk they break up and feed through the night,
+spread out just under the surface, as silversides on Pacific reefs do. Each group goes at its own
+moment within the window, so the reef does not empty at once. The sharks and the trevally patrol by
+night as by day and hardly hunt; the eagle rays dig on; the whale shark swims deeper; the jellies
+rise and glow.
+
+A fish at rest never stops: only a fish that can hover (the chromis over its coral) holds still,
+and every other keeps a slow swim and turns no tighter for going slow, so a resting school drifts on
+or circles, loose and slow, instead of hanging in the water with its heads swinging.
+
+### The floor and the shadows
 
 The floor under them is alive too (`packages/island/life/FloorLife.ts`), laid out from the reef's
 bodies and the floor's seagrass cover as the land places them

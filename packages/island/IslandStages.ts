@@ -354,8 +354,9 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	scene.add( world.group );
 	// The sea's life is laid out from one reading of its habitat (life/SeaHabitat.ts): the land's
 	// fields, the floor's zones and the reef's bodies.
-	const habitat = new SeaHabitat( data );
-	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock.
+	const habitat = new SeaHabitat( data, island.landInfo.size );
+	// The sea's creatures (life/SeaLife.ts): swimmers, functions of the land and the scene clock, the
+	// same on every tier.
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
 	// The coast's seabirds (life/birds/Birds.ts), unless `birds=off`; the sea mirrors them (their
@@ -651,7 +652,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 		advanceLife( dt, walkers ) {
 
 			// (the swimmers posed only where they can lie in the camera's view; by night the reef's
-			// fish in the reef, by the sun's elevation: SeaLifeMotion.ts)
+			// fish in the reef, by the sun's elevation: SeaMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ), sky.elevation, walkers ?? [] );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
