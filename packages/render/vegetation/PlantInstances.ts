@@ -4,6 +4,8 @@ import { hash3i } from '../util/noise.ts';
 import { stippleThreshold } from './Coverage.ts';
 import { LEVEL_SWITCH, THIN, levelFade, thinShareNode, viewSwitchScale } from './Lod.ts';
 import { VegetationCull, type CullBatchInput, type CullPayload } from './VegetationCull.ts';
+import { cullDrawsOf, type DrawTest } from '../three/DrawingPipeline.ts';
+import { debugFlags } from '../debug/DebugFlags.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
@@ -72,6 +74,18 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   `onBeforeRender` and carries the field (`followPlantDraw`).
 // - The draws' boxes (the sun's caster box reads them through `Box3.setFromObject`) hold the
 //   plants.
+// - The kinds a render draws are culled in one compute pass a view (`cullListed`): the draws' tests
+//   below note each kind the render lists, and its first plant draw dispatches every listed kind's
+//   cull at once: a pass a kind took about 4 % more of a moving frame's GPU time over the island
+//   seen from the sea. Each kind's kernels write its own buffers alone, so the order and grouping
+//   leave the results unchanged.
+// - A draw is not listed for a perspective camera its band can hold none of its plants for
+//   (`holds`, three/DrawingPipeline.ts): their feet's box lies wholly nearer than the band's start
+//   for the narrowest stem or wholly beyond its end for the widest, a test the GPU's fold (the same
+//   distance from the camera to a foot) never contradicts, so the image is unchanged; most of a
+//   kind's levels hold nothing in a given view, and each would still cost three its listing and an
+//   empty indirect draw in every pass that draws the plants: left out, the island's views drew
+//   less than half as many plant draws and spent about a fifth less script time a frame.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -259,6 +273,32 @@ export function cullView( camera: THREE.Camera ): number {
 
 }
 
+// The kinds a render lists for each cull view (`holds`), culled together in one compute pass at the
+// render's first plant draw (`cullListed`).
+const listed = Array.from( { length: CULL_VIEWS }, () => new Set<PlantInstances>() );
+
+/** Culls the kinds listed for view `view` with `kind` (each unless its view is unchanged) for
+ * `camera`, in one compute pass (see the header); `debugFlags.plantCullPass = false`: `kind` alone,
+ * a pass a kind. */
+function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, view: number, kind: PlantInstances ): void {
+
+	const kinds = listed[ view ];
+	if ( debugFlags.plantCullPass === false ) kinds.clear();
+	kinds.add( kind );
+	const kernels: THREE.ComputeNode[] = [];
+	const far = viewSwitchScale( camera );
+	for ( const k of kinds ) {
+
+		k.cull.far( view ).value = far;
+		const pending = k.cull.pending( renderer, camera, view );
+		if ( pending !== null ) kernels.push( ...pending );
+
+	}
+	kinds.clear();
+	if ( kernels.length > 0 ) renderer.compute( kernels );
+
+}
+
 // sway room round a plant's sphere and box (m), past what the wind bends it within the sphere
 const SWAY = 0.6;
 
@@ -348,6 +388,7 @@ export class PlantInstances {
 			mesh.castShadow = true;
 			mesh.receiveShadow = true;
 			mesh.userData.plantDraw = k;
+			cullDrawsOf( geometry, this.holds( draw, options.plants ) );
 			// the rain's bake and the sun's map draw the near level, whole (see the header), but a kind
 			// that casts into neither
 			if ( draw.band[ 0 ] !== 0 || options.casts === false ) {
@@ -361,8 +402,7 @@ export class PlantInstances {
 				if ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) {
 
 					const view = cullView( camera );
-					this.cull.far( view ).value = viewSwitchScale( camera );
-					this.cull.update( renderer as unknown as THREE.Renderer, camera, view );
+					cullListed( renderer as unknown as THREE.Renderer, camera, view, this );
 					geometry.setIndirect( this.cull.indirectOf( view ), range.indirectOffsets[ 0 ] );
 
 				} else geometry.setIndirect( this.whole, k * 20 );
@@ -489,6 +529,39 @@ export class PlantInstances {
 			records: plants.filter( ( p ) => p.prototype === draw.prototype ).map( ( plant ) => ( { plant, draw } ) ),
 			geometry: draw.geometry, blades: 1, floor: 1, caps: [ 1 ], bladeIndices: draw.geometry.index!.count,
 		} ) );
+
+	}
+
+	// whether `draw`'s band can hold any of its plants for a camera (see the header): the bounds of
+	// its plants' feet and stem widths against the band's distances, with a slack over the float
+	// rounding of the GPU's test
+	private holds( draw: PlantDraw, plants: PlantInstance[] ): DrawTest {
+
+		const feet = new THREE.Box3(), eye = new THREE.Vector3();
+		let narrowest = Infinity, widest = 0;
+		for ( const p of plants ) if ( p.prototype === draw.prototype ) {
+
+			feet.expandByPoint( eye.set( p.x, p.y, p.z ) );
+			narrowest = Math.min( narrowest, p.width );
+			widest = Math.max( widest, p.width );
+
+		}
+		if ( feet.isEmpty() ) return () => false;
+		const [ from, to ] = draw.band, slack = 1e-3;
+		return ( camera ) => {
+
+			if ( ! ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) return true;
+			eye.setFromMatrixPosition( camera.matrixWorld );
+			const far = viewSwitchScale( camera );
+			const x = Math.max( Math.abs( eye.x - feet.min.x ), Math.abs( eye.x - feet.max.x ) );
+			const y = Math.max( Math.abs( eye.y - feet.min.y ), Math.abs( eye.y - feet.max.y ) );
+			const z = Math.max( Math.abs( eye.z - feet.min.z ), Math.abs( eye.z - feet.max.z ) );
+			const holds = Math.hypot( x, y, z ) >= from * narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * widest * far * ( 1 + slack );
+			// (the render will draw the kind: its cull joins the view's one pass, `cullListed`)
+			if ( holds ) listed[ cullView( camera ) ].add( this );
+			return holds;
+
+		};
 
 	}
 

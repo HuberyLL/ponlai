@@ -21,6 +21,9 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // the surviving records keep the order every record drew in before, so depth ties and the
 // coverage result are those of the full draw, and a paused frame is bit-identical.
 //
+// A caller that culls several kinds before one view draws takes their kernels (`pending`) and
+// dispatches them together, one compute pass for all (PlantInstances.ts `cullListed`).
+//
 // Two dispatches: the first counts each workgroup's visible records, the second sums the counts of
 // the batch's earlier workgroups, scans its own and scatters. Each batch is padded to whole
 // workgroups, so no workgroup spans two batches.
@@ -676,6 +679,15 @@ export class VegetationCull<R> {
 	 * The caller has set every batch's `indexCount`, the LOD's `on` and the view's `far`. */
 	update( renderer: THREE.Renderer, camera: THREE.Camera, v = 0 ): void {
 
+		const kernels = this.pending( renderer, camera, v );
+		if ( kernels !== null ) renderer.compute( kernels );
+
+	}
+
+	/** `update`'s kernels with their inputs set, for the caller to dispatch before the view draws
+	 * (with other culls' in one compute pass), or null where the view is unchanged. */
+	pending( renderer: THREE.Renderer, camera: THREE.Camera, v = 0 ): THREE.ComputeNode[] | null {
+
 		if ( ! this.featuresRead ) {
 
 			// A band's draw starts at its first record's place through `firstInstance`, which an
@@ -710,7 +722,7 @@ export class VegetationCull<R> {
 		if ( same ) {
 
 			view.stats.skipped ++;
-			return;
+			return null;
 
 		}
 		view.stats.dispatches ++;
@@ -720,7 +732,7 @@ export class VegetationCull<R> {
 		for ( let k = 0; k < 4; k ++ ) writePlane( view, k, _frustum.planes[ k ] );
 		writePlane( view, 4, _frustum.planes[ 5 ] );
 		view.cameraPosition.value.copy( _camera.setFromMatrixPosition( camera.matrixWorld ) );
-		renderer.compute( view.kernels );
+		return view.kernels;
 
 	}
 
