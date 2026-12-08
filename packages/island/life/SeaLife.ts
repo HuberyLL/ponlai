@@ -39,6 +39,11 @@ export { reefPatches, coastStations, seaLifeCensus, PERCEIVE, type ReefPatches, 
 // same within the measurement's noise, and each jelly's own pool moves and pulses with it.
 
 const TAU = Math.PI * 2;
+// what the view shows of a group by its fish's length on the screen, as a share of the screen's
+// height (the nearest of its bound to the camera; in pixels of a 1080 px high screen): a school
+// whose fish are under SIM_LEAST is carried, not simulated (too small for its swimming to show),
+// and a group whose fish are under DRAW_LEAST is not drawn (under a pixel, lost in the water)
+const SIM_LEAST = 3 / 1080, DRAW_LEAST = 1 / 1080;
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
 
@@ -165,15 +170,16 @@ export class SeaLife extends SeaLifeMotion {
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
 
 		setSwimmerGlow( glow * this.lamp );
-		if ( view ) this.frustum.setFromProjectionMatrix( view );
+		if ( view ) { this.frustum.setFromProjectionMatrix( view ); this.vp = view.elements; }
 		this.sees = view ? this.inView : null;
 		this.advance( time, elevation === undefined ? 0 : nightShare( elevation ), elevation );
 		for ( const m of this.meshes ) m.begin();
 		for ( const g of this.groups ) {
 
-			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
+			// a group in the reef by night, wholly out of view or under a pixel there, is neither drawn
+			// nor casts a shadow
 			if ( ! this.drawn( g ) ) continue;
-			if ( view && ! this.frustum.intersectsSphere( g.bound ) ) continue;
+			if ( view && ( ! this.frustum.intersectsSphere( g.bound ) || this.onScreen( this.lengths.get( g )!, g.bound.center.x, g.bound.center.y, g.bound.center.z, g.bound.radius ) < DRAW_LEAST ) ) continue;
 			const mesh = this.meshes[ this.kinds.indexOf( g.kind ) ];
 			if ( g.school || g.pack ) for ( let i = 0; i < g.members.length; i ++ ) mesh.push( this.writeStepped( g, i, time, dt ) );
 			else for ( const m of g.members ) mesh.push( this.write( g, m, time, dt ) );
@@ -185,14 +191,28 @@ export class SeaLife extends SeaLifeMotion {
 
 	private readonly frustum = new THREE.Frustum();
 	private readonly sphere = new THREE.Sphere();
-	// (the schools run their simulation only near the view: SeaMotion.ts `sees`)
-	private readonly inView = ( x: number, y: number, z: number, r: number ) => {
+	// the view-projection's elements (column-major), and each group's fish's mean length (m)
+	private vp: ArrayLike<number> = [];
+	private readonly lengths = new Map( this.groups.map( ( g ) => [ g, g.members.reduce( ( n, m ) => n + m.scale, 0 ) / g.members.length ] ) );
+	// (the schools run their simulation only near the view, where their fish show: SeaMotion.ts `sees`)
+	private readonly inView = ( x: number, y: number, z: number, r: number, length: number ) => {
 
 		this.sphere.center.set( x, y, z );
 		this.sphere.radius = r;
-		return this.frustum.intersectsSphere( this.sphere );
+		return this.frustum.intersectsSphere( this.sphere ) && this.onScreen( length, x, y, z, r ) >= SIM_LEAST;
 
 	};
+
+	// the share of the screen's height a length `length` (m) takes at the nearest of a sphere at
+	// ( x, y, z ) of radius `r` to the camera: the length times the projection's vertical scale (the
+	// length of the view-projection's y row) over twice the depth there (its w row); any share with
+	// the camera inside the sphere
+	private onScreen( length: number, x: number, y: number, z: number, r: number ): number {
+
+		const e = this.vp, w = e[ 3 ] * x + e[ 7 ] * y + e[ 11 ] * z + e[ 15 ] - r;
+		return w <= 0.1 ? Infinity : length * Math.hypot( e[ 1 ], e[ 5 ], e[ 9 ] ) / ( 2 * w );
+
+	}
 	private readonly before: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 
 	// a stepped member (a schooling fish, a large swimmer) between its group's last two steps: its

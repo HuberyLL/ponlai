@@ -195,8 +195,8 @@ interface Run {
 	g: Group; sim: School | Pack; water: SchoolWater; target?: SchoolTarget; rhythm?: PackRhythm; closest: number; offset: number; between: number;
 	index: number; mind: Mind;
 	// a school's: whether it runs its simulation (else it is carried), and when it was last in sight
-	// (s, the scene clock)
-	active: boolean; seen: number;
+	// (s, the scene clock); its fish's mean length (m), what the view reads it by
+	active: boolean; seen: number; length: number;
 	mode: 'route' | 'way' | 'stay'; s: number; way: SwimPath | null; after: 'stay' | 'route'; stay: { x: number; z: number } | null; pace: number;
 	nav?: GroupNav | null; lanes?: PackLanes; purpose: Activity | null; draws: number; hide: number; graze: number; hunt: Hunt | null; cool: number;
 	nearest: number; nearer: number;
@@ -319,11 +319,12 @@ export class SeaLifeMotion {
 	}
 
 	/** What the camera may see, set before each advance by what draws the sea's life: whether a
-	 * sphere at ( x, y, z ) of radius `r` (m) lies in the view; none (headless, or no view given)
-	 * runs every school. A school out of it is carried with its target instead of simulated
-	 * (`watch`), so where a school's fish are depends on where the camera looked: a still camera
-	 * draws what a fresh load with that camera draws (ARCHITECTURE.md rule 4). */
-	sees: ( ( x: number, y: number, z: number, r: number ) => boolean ) | null = null;
+	 * sphere at ( x, y, z ) of radius `r` (m) lies in the view with fish `length` metres long in it
+	 * large enough on the screen to show how they swim; none (headless, or no view given) runs every
+	 * school. A school out of it (or too far off to read) is carried with its target instead of
+	 * simulated (`watch`), so where a school's fish are depends on where the camera looked: a still
+	 * camera draws what a fresh load with that camera draws (ARCHITECTURE.md rule 4). */
+	sees: ( ( x: number, y: number, z: number, r: number, length: number ) => boolean ) | null = null;
 
 	/** A scene jump: the next advance starts the stepped groups again at its time. */
 	reset(): void {
@@ -337,7 +338,7 @@ export class SeaLifeMotion {
 
 		const K = g.kind, seed = ( nameSalt( K.name ) * 7919 + Math.round( ( g.home?.x ?? 0 ) * 16 ) * 31 + Math.round( ( g.home?.z ?? 0 ) * 16 ) ) | 0;
 		return {
-			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0, active: true, seen: - Infinity,
+			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0, active: true, seen: - Infinity, length: g.members.reduce( ( n, m ) => n + m.scale, 0 ) / g.members.length,
 			mind: new Mind( K.ways!, !! K.prey, seed ),
 			mode: 'route', s: 0, way: null, after: 'route', stay: null, pace: 1, purpose: null, draws: 0, hide: 0, graze: 0, hunt: null, cool: 0, nearest: Infinity, nearer: 0, loop: null,
 			roaming: false, until: 0,
@@ -931,7 +932,7 @@ export class SeaLifeMotion {
 			if ( this.sees ) {
 
 				const c = this.centre( S, this.c0 ), K = S.g.kind;
-				if ( this.sees( c.x, school.state[ 1 ], c.z, S.g.radius * K.school!.stretch + SCATTER + SIGHT_MARGIN ) ) S.seen = time;
+				if ( this.sees( c.x, school.state[ 1 ], c.z, S.g.radius * K.school!.stretch + SCATTER + SIGHT_MARGIN, S.length ) ) S.seen = time;
 				on = time - S.seen < SIGHT_HOLD;
 
 			}
