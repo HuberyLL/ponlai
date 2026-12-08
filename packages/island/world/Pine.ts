@@ -13,8 +13,8 @@ import { linearRgb } from './PlantNodes.ts';
 // height and spread (PINE.forms: tall and slender, short and broad): a straight trunk,
 // flared a little at its foot, tapering to the leader at the top; from PINE.whorls.from up, a whorl
 // of branches every PINE.whorls.step or so, each whorl turned from the last; a branch's length
-// falls with its height (`reach`: the cone), its tip turned up, the lower branches level and the
-// upper rising; along each branch's outer four fifths, sprays of needle cards, each pointing out
+// falls with its height (`reach`: the cone, drawn in at its foot), its tip turned up, the lower
+// branches drooping and the upper rising; along each branch's outer four fifths, sprays of needle cards, each pointing out
 // along the branch with its face up, and a spray at its tip and at the leader's.
 // The needles: bottle-brush sprays (`pineAtlas`, on the broadleaf's painter): a shoot with side shoots,
 // needles along every shoot angled forward and a fan at each shoot's tip; each card a
@@ -34,9 +34,11 @@ export const PINE = {
 	trunk: 0.3,
 	// the whorls: the lowest's height, the step between them (m), the branches in each
 	whorls: { from: 2.6, step: 0.62, branches: 6 },
-	// a branch: the longest's length (m, the lowest whorl's), and its rise at the bottom and the top
-	// (radians up from level)
-	branch: { length: 3.8, shortest: 0.35, rise: [ - 0.08, 0.4 ] as const },
+	// a branch: the longest's length (m, the cone's at the lowest whorl), and its rise at the bottom
+	// and the top (radians up from level: the lowest droop); the lowest whorls' branches shortened,
+	// to `base[ 0 ]` of the cone's at the lowest and the full length `base[ 1 ]` m above it, so the
+	// crown's foot draws in rather than spreading level as a table over the trunk
+	branch: { length: 3.8, shortest: 0.35, rise: [ - 0.3, 0.4 ] as const, base: [ 0.7, 1.8 ] as const },
 	// the needle sprays: their spacing along a branch (m), a card's size (m), the cards at each,
 	// their fan to either side of the branch, their lift up from it and their roll about their shoot
 	tufts: { spacing: 0.3, size: 1.25, cards: 3, fan: 1.4, lift: 0.25, roll: 1.2 },
@@ -179,6 +181,10 @@ export const PINE_LOOK: CanopyLook = {
 	name: 'pine', tint: canopyTint( TREES, 1 ),
 	wind: { rate: 0.045, drag: 2 + CROWN_DRAG.v, flutter: 2 },
 	bark: { colours: { plate: linearRgb( 0x7b6250 ), fissure: linearRgb( 0x3b2c22 ), dead: linearRgb( 0x7b6250 ), hollow: linearRgb( 0x3b2c22 ), tone: 0.4, fissureAo: 0.75 }, along: PINE_BARK.tile.along },
+	// the crown begins at the lowest whorl and draws in at its foot (PINE.branch `base`), so the trunk
+	// under it sees the sky's band beneath the crown: with a broadleaf's 0.4 it stood near black
+	// against the meadow at its foot, which the pine's crown does not shade
+	trunkSky: 0.65,
 };
 
 /** A card's colour: a grown needle's green at its random `cr`, or a shoot's on some of the most
@@ -209,8 +215,13 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 }
 
 /** A branch's length at height `y` (m) on a form: the cone's, from the lowest whorl's to the
- * shortest's. */
-const reach = ( f: Form, y: number ) => Math.max( PINE.branch.shortest, f.length * Math.pow( ( f.height - y ) / ( f.height - PINE.whorls.from ), 0.95 ) );
+ * shortest's, drawn in at the crown's foot (PINE.branch `base`). */
+const reach = ( f: Form, y: number ) => {
+
+	const [ least, over ] = PINE.branch.base, foot = least + ( 1 - least ) * smooth( PINE.whorls.from, PINE.whorls.from + over, y );
+	return Math.max( PINE.branch.shortest, foot * f.length * Math.pow( ( f.height - y ) / ( f.height - PINE.whorls.from ), 0.95 ) );
+
+};
 
 /** The yaw that turns a card of this normal so its v runs along `d` (as CanopyMesh.ts addCard
  * builds a card's axes). */
@@ -283,7 +294,7 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 			const rise = PINE.branch.rise[ 0 ] + ( PINE.branch.rise[ 1 ] - PINE.branch.rise[ 0 ] ) * share + ( rand() - 0.5 ) * 0.15;
 			const r = PINE.trunk * Math.pow( 1 - y / H, 0.85 );
 			const start = new THREE.Vector3( 0, y, 0 ).addScaledVector( out, r * 0.8 );
-			// level from the trunk, its tip turned up
+			// out from the trunk at its rise, its tip turned up
 			const end = start.clone().addScaledVector( out, L * Math.cos( rise ) ).add( new THREE.Vector3( 0, L * Math.sin( rise ) + L * 0.12, 0 ) );
 			const ctrl = start.clone().addScaledVector( out, L * 0.55 ).add( new THREE.Vector3( 0, L * Math.sin( rise ) * 0.5 - L * 0.04, 0 ) );
 			const branch = limbs = branchValues( start, end, W.limb );

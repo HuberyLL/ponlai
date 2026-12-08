@@ -103,6 +103,9 @@ export const BROADLEAF_WIND = { rate: 0.04, drag: 2 + CROWN_DRAG.v, flutter: 2 }
 export interface CanopyLook {
 	name: string; tint: PlantTint; wind: { rate: number; drag: number; flutter: number };
 	bark?: { colours: BarkColours; along: number };
+	/** the share of its sky light the wood keeps at its foot under the crown (`woodMaterial`; 0.4
+	 * if not given, a broadleaf's low round crown) */
+	trunkSky?: number;
 }
 export const BROADLEAF_LOOK: CanopyLook = { name: 'broadleaf', tint: TREE_TINT, wind: BROADLEAF_WIND };
 export const SHRUB_LOOK: CanopyLook = { name: 'shrub', tint: canopyTint( SHRUBS, 0 ), wind: { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2 } };
@@ -296,8 +299,10 @@ function woodMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances, l
 		sway: () => bend,
 		beforePosition: place.before,
 	} );
-	// under the crown the trunk sees little of the sky (its share of the height, `canopy`)
-	material.aoNode =( material.aoNode as THREE.Node<'float'> ).mul( smoothstep( 0, 0.75, attribute<'float'>( 'canopy', 'float' ) ).mul( 0.45 ).add( 0.4 ) );
+	// under the crown the trunk sees little of the sky (its share of the height, `canopy`): from
+	// `trunkSky` at its foot to 0.85 three quarters up
+	const foot = look.trunkSky ?? 0.4;
+	material.aoNode = ( material.aoNode as THREE.Node<'float'> ).mul( smoothstep( 0, 0.75, attribute<'float'>( 'canopy', 'float' ) ).mul( 0.85 - foot ).add( foot ) );
 	return material;
 
 }
