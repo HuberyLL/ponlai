@@ -94,9 +94,10 @@ export class Sim {
 
 	}
 
-	/** A new islander of a sex and age, standing near the island's middle; what is not given is
-	 * drawn: either sex, grown (20 to 35). Without a body it is the debug panel's population bump,
-	 * as how islanders arrive is not designed yet. Returns its id. */
+	/** A new islander of a sex and age, standing near the island's middle (round the main ground's
+	 * cell nearest the world's origin: a ring island's or a crescent's middle is its lagoon or bay);
+	 * what is not given is drawn: either sex, grown (20 to 35). Without a body it is the debug
+	 * panel's population bump, as how islanders arrive is not designed yet. Returns its id. */
 	addIslander( body: Partial<Body> = {} ): EntityId {
 
 		const state = this.state, grid = this.grid, n = state.villagers.length;
@@ -104,7 +105,8 @@ export class Sim {
 		const age = body.age ?? GROWN[ 0 ] + ( GROWN[ 1 ] - GROWN[ 0 ] ) * this.random();
 		let rx = 1, rz = 0;
 		for ( let i = 0; i < n; i ++ ) [ rx, rz ] = [ rx * GOLDEN_COS - rz * GOLDEN_SIN, rx * GOLDEN_SIN + rz * GOLDEN_COS ];
-		const k = grid.nearestOpen( grid.indexAt( rx * 1.5, rz * 1.5 ), 40, grid.main );
+		const middle = grid.nearestOpen( grid.indexAt( 0, 0 ), Infinity, grid.main );
+		const k = middle < 0 ? - 1 : grid.nearestOpen( grid.indexAt( grid.centreX( middle ) + rx * 1.5, grid.centreZ( middle ) + rz * 1.5 ), 40, grid.main );
 		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
 		const p = grid.centreOf( k );
 		const count = n + state.dead.length;
