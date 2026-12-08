@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import { isCameraInputTarget } from './FreeCameraControls.ts';
 import { IslandGround } from './IslandGround.ts';
 import type { GroundGrid } from '../world/ChunkDerived.ts';
-import { SHELF_REACH } from '../world/Bathymetry.ts';
 
 // The island's camera controls: grab, orbit and zoom by hand, or held at the island's framing.
 //
@@ -43,7 +42,7 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 // At rest, `advance` does exactly what three's OrbitControls did at rest (spherical coordinates
 // from the camera's offset, the same clamps, the same arithmetic), so a still camera holds the very
 // position it did and paused captures frame exactly as before. The pivot is held over the land and
-// its ring of shallows, softly (`setIsland`), the distance and tilt
+// the shallows round it, softly (`setIsland`), the distance and tilt
 // to their limits, and the camera kept above the ground.
 //
 // Rules and their reasons:
@@ -69,9 +68,9 @@ import { SHELF_REACH } from '../world/Bathymetry.ts';
 //   vblank, between the two pointer samples around that time (input resampling, as Android's
 //   `InputTransport` does with its `RESAMPLE_LATENCY`): read at its newest sample, a 125 Hz mouse
 //   moved the view unevenly from one frame to the next.
-// - The limits constrain input only: the pivot over the land's convex hull grown by the shelf's
-//   reach, 14 m (the land and its ring of shallows, which the island view frames: `setIsland`),
-//   past which a pull goes on against a resistance that grows with
+// - The limits constrain input only: the pivot over the convex hull of the land and the shallows
+//   round it, the sea floor a player sees, out to the reef platform's fall (`setIsland`:
+//   IslandFraming.shallowsOutline), past which a pull goes on against a resistance that grows with
 //   the distance, at most 10 m farther (`held`), and springs back with a 0.12 s time constant once let
 //   go, so the edge reads as a give rather than a wall; `minDistance` and `maxDistance`, which the
 //   app sets (app/CameraViews.ts: from 35 m to the framing of the land alone); the
@@ -190,9 +189,8 @@ export class IslandCameraControls {
 	invertTurn = false;
 	/** Called on a middle double click: the app takes the view home (the island view's pose). */
 	onHome: ( () => void ) | null = null;
-	/** The pivot stays over the land's convex hull grown by this (m): the land and its ring of
-	 * shallows (Bathymetry.ts SHELF_REACH), which the island view frames (IslandFraming.ts). */
-	reach = SHELF_REACH;
+	/** The pivot stays over the hull `setIsland` takes grown by this (m). */
+	reach = 0;
 	/** How much farther past that the hand can pull the pivot (m), against a resistance that grows
 	 * with the distance, and the time constant it springs back in once let go (s). */
 	softReach = 10;
@@ -249,7 +247,8 @@ export class IslandCameraControls {
 	private lastScroll = - Infinity;
 	private gestureScale = 1;
 	private gestureRotation = 0;
-	// the land's convex hull (x, z pairs: IslandFraming.landOutline); empty, the pivot goes anywhere
+	// the land's and its shallows' convex hull (x, z pairs: IslandFraming.shallowsOutline); empty,
+	// the pivot goes anywhere
 	private hull: readonly number[] = [];
 	// the page the element is in, for its keys, focus and visibility
 	private readonly page: Document;
@@ -324,7 +323,8 @@ export class IslandCameraControls {
 	private stretched = false;
 
 	/** Takes the ground the camera grabs from the grids of the island's chunks (ChunkDerived.ts),
-	 * and the land's convex hull the pivot's bounds grow from (IslandFraming.landOutline). */
+	 * and the convex hull the pivot's bounds grow from: the land's and its shallows'
+	 * (IslandFraming.shallowsOutline). */
 	setIsland( grids: readonly GroundGrid[], outline: readonly number[] ): void {
 
 		this.ground.fromGrids( grids );
@@ -332,7 +332,7 @@ export class IslandCameraControls {
 
 	}
 
-	// The point of the land's hull nearest to ( x, z ): itself when inside (or with no hull).
+	// The point of the hull nearest to ( x, z ): itself when inside (or with no hull).
 	private nearestOnHull( x: number, z: number, out: THREE.Vector2 ): THREE.Vector2 {
 
 		const h = this.hull, n = h.length >> 1;
@@ -355,7 +355,7 @@ export class IslandCameraControls {
 
 	}
 
-	// How far ( x, z ) lies from the land's hull (0 inside it).
+	// How far ( x, z ) lies from the hull (0 inside it).
 	private hullDistance( x: number, z: number ): number {
 
 		const q = this.nearestOnHull( x, z, _near );
@@ -611,7 +611,7 @@ export class IslandCameraControls {
 		if ( ! moving ) return false;
 
 		// Limits on what the input does (a placement by hand outside them stays): the pivot over the
-		// land and its ring of shallows (the hull grown by `reach`), or no farther out than a placement
+		// land and its shallows (the hull grown by `reach`), or no farther out than a placement
 		// put it; past that it goes on against a growing resistance, at most `softReach` farther
 		// (`held`: a drag's pointer keeps pulling it from where the grab would put it, so it does not
 		// creep), and springs back once let go (above); the camera above the ground, or no lower.
