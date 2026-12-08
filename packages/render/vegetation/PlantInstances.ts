@@ -24,7 +24,10 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 //   with the stem's axis at the share of its height it hangs from (the `plantPart` attribute: that
 //   share, and 1 on the stem's tube), so a branch and its leaves ride their node rigidly while the
 //   tube follows the axis ring by ring. The axis leans and bows over by `stemAxis`'s curve, so a
-//   few prototypes give plants that each stand their own way.
+//   few prototypes give plants that each stand their own way. The rings move without turning, so
+//   the tube's normals take that shear (`plantNormal`): the side a stem leans away from faces up,
+//   lit from above as a leaning stem is; with the upright normals a culm bowed over the meadow
+//   faced the sun with its side and read dark. A limb and its leaves keep their built normals.
 // - The draws: one per prototype, level and part (the bamboo's culms and its leaves are two
 //   vegetation kinds, two roots here), each a mesh over its prototype's geometry (its own geometry
 //   object sharing the prototype's buffers) drawn indirectly from the cull (VegetationCull.ts): one
@@ -173,6 +176,9 @@ export interface PlantVertex {
 	place( point: V3 ): V3;
 	/** a prototype direction turned with the plant */
 	turn( direction: V3 ): V3;
+	/** a prototype vertex's normal for the plant: on the stem's tube, sheared with the axis's lean
+	 * and bow at the vertex's share of the height (`plantNormal`), then turned */
+	normal( normal: V3 ): V3;
 	/** the plant's foot, in the vertex stage and as a varying */
 	foot: V3; footVarying: V3;
 	/** its wind's load (Deform.ts mainBend's lambda_0) */
@@ -207,7 +213,7 @@ export interface PlacedVertex {
 export function placeVertex( v: PlantVertex ): PlacedVertex {
 
 	const sway = attribute<'vec4'>( 'leafSway', 'vec4' );
-	const normal = v.turn( normalGeometry );
+	const normal = v.normal( normalGeometry );
 	return {
 		position: v.place( positionGeometry ),
 		normal,
@@ -254,6 +260,26 @@ const plantPlace = /*@__PURE__*/ Fn( ( [ p, s, tube, place, form, bend ]: [ V3, 
 } ).setLayout( { name: 'plantPlace', type: 'vec3', inputs: [
 	{ name: 'p', type: 'vec3' }, { name: 's', type: 'float' }, { name: 'tube', type: 'float' },
 	{ name: 'place', type: 'vec4' }, { name: 'form', type: 'vec4' }, { name: 'bend', type: 'vec4' },
+] } );
+
+// A prototype's normal n at share s of the stem (on the tube when `tube` is 1), in the prototype's
+// frame (+x the way the plant leans), for the plant's form and bend: the tube's rings move with the
+// axis without turning (`plantPlace`), a shear ( x + o( y ), y + u( y ), z ), so its normal takes
+// the shear's inverse transpose, ( b n.x, n.y - a n.x, b n.z ) for the axis's slope ( a, b ) =
+// d( out, up ) / d( s h ) (`stemAxis`): the side the plant leans away from faces up as it leans.
+// Off the tube a limb rides its node unturned, its normal as built.
+const plantNormal = /*@__PURE__*/ Fn( ( [ n, s, tube, form, bend ]: [ V3, F, F, V4, V4 ] ) => {
+
+	const h = form.w;
+	const s2 = s.mul( s );
+	const a = sin( bend.x ).add( bend.y.mul( 2.5 ).mul( s ).mul( sqrt( s ) ).div( h ) );
+	const b = cos( bend.x ).sub( bend.y.mul( 1.4 ).mul( s2 ).mul( s ).div( h ) );
+	const sheared = vec3( n.x.mul( b ), n.y.sub( n.x.mul( a ) ), n.z.mul( b ) ).normalize();
+	return mix( n, sheared, tube );
+
+} ).setLayout( { name: 'plantNormal', type: 'vec3', inputs: [
+	{ name: 'n', type: 'vec3' }, { name: 's', type: 'float' }, { name: 'tube', type: 'float' },
+	{ name: 'form', type: 'vec4' }, { name: 'bend', type: 'vec4' },
 ] } );
 
 type PlantRecord = { plant: PlantInstance; draw: PlantDraw };
@@ -455,6 +481,12 @@ export class PlantInstances {
 			size = vec3( widen.mul( shrink ), shrink, widen.mul( shrink ) ).toVar( 'plantThin' );
 
 		} else if ( this.share ) size = vec3( step( bend.w, this.share ) );
+		const turn = ( d: V3 ): V3 => {
+
+			const c = cos( place.w ), n = sin( place.w );
+			return vec3( d.x.mul( c ).sub( d.z.mul( n ) ), d.y, d.x.mul( n ).add( d.z.mul( c ) ) );
+
+		};
 		this.nodes = {
 			place: ( point ) => {
 
@@ -462,12 +494,8 @@ export class PlantInstances {
 				return size ? foot.add( placed.sub( foot ).mul( size ) ) : placed;
 
 			},
-			turn: ( d ) => {
-
-				const c = cos( place.w ), n = sin( place.w );
-				return vec3( d.x.mul( c ).sub( d.z.mul( n ) ), d.y, d.x.mul( n ).add( d.z.mul( c ) ) );
-
-			},
+			turn,
+			normal: ( n ) => turn( plantNormal( n, part.x, part.y, form, bend ) ),
 			foot, footVarying: varying( foot, 'vPlantFoot' ),
 			load: bend.z,
 			look, lookVarying: varying( look, 'vPlantLook' ),

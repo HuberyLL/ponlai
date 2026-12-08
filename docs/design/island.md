@@ -363,10 +363,11 @@ for when it returns:
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
   deep in a grove are darker. Up close, about a quarter of the leaves have a browned, dried tip and
   a few are old and yellow; a leaf's underside is a duller, bluer green than its upper face.
-- Each plant's leaves take their own colour along one band, from a dull grey green through a clear
-  saturated green to a pale yellow green, hue and lightness together. Few plants sit toward the
-  dull end and most between the middle and the pale end, so a grove's crowns read as many greens
-  around the same mean, not one block of colour.
+- Each plant's leaves take their own colour along one band, from a clear saturated green to a pale
+  yellow green, hue and lightness together, the plants spread evenly along it, so a grove's crowns
+  read as many greens around the same mean, not one block of colour. No plant is darker than that
+  green: a dull grey green end, darker than charcoal under the crown's own shade, made a culm read
+  near black in full sun.
 - Under a sun more than a few degrees up, a crown's shaded leaves still take a share of the sun
   through the leaves above, so its dark side reads green rather than as dark and as blue as the
   sky. At a sun on the horizon, under a closed sky and by night they take none.

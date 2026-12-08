@@ -34,8 +34,8 @@ import { GROVES } from './BambooGroves.ts';
 // with small changes of lightness between its leaves, a few old yellow ones and a quarter of them
 // with a browned, dried tip (BambooColours.ts LEAF_DRY); a card's back face, the leaves' undersides,
 // a duller, bluer green (LEAF_BACK). Each plant lays its
-// own colour over it from a band (BambooColours.ts LEAF_BAND: a dull grey green, a clear saturated
-// green, a pale yellow green), at its place on the band carried in its instance's `look` w (Bamboo.ts,
+// own colour over it from a band (BambooColours.ts LEAF_BAND: a clear saturated green to a pale
+// yellow green), at its place on the band carried in its instance's `look` w (Bamboo.ts,
 // from the culm's seed), so crown differs from crown in hue and lightness while their mean stays
 // the crowns'.
 // The leaves the wind takes off the crowns (world/FallingLeaves.ts) are one such leaf on a card
@@ -56,7 +56,8 @@ const CULM_SHADE = { foot: 0.05, footHeight: 1 } as const;
 /** Each culm's own colour over its leaves (TreeSurfaces.ts plantTint, at its place on the leaf
  * band): the band's keys as overlay keys over the atlas (an overlay on an albedo below a half
  * multiplies it by twice the key, so a key is half the plant's factor over the atlas's mean), none
- * of the atlas's colour kept, so the band's dark end takes the atlas to about a quarter. */
+ * of the atlas's colour kept, so the band's ends take the atlas's lightness to about 0.85 and 1.05
+ * times. */
 export const BAMBOO_TINT: PlantTint = { keys: LEAF_BAND_FACTORS.map( ( f ) => f.map( ( v ) => v / 2 ) as [ number, number, number ] ), keep: 0, matrix: IDENTITY_COLOUR };
 /** Each culm's own lightness on its wood: 0.85 to 1.15 times by a hash of its foot (overlay keys
  * about 0.5), apart from its leaves' tint. */
