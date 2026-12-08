@@ -193,18 +193,22 @@ more of each in proportion:
 - The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
   turtles by the area of seagrass they graze.
 
-Where they go matters as much as how many. Each kind lays its homes out evenly over the whole of
-its habitat, near the shore and far out alike: every next home goes where the water lies farthest
-from the homes already laid, its own kind's and, at half the weight, its layer's other kinds', so
-the kinds lie staggered rather than heaped together and no part of the shallows is left bare while
+Where they go matters as much as how many. Each kind lays its homes out evenly over the whole of its
+habitat, near the shore and far out alike: every next home goes where the water lies farthest from
+the homes already laid, its own kind's and, at half the weight, its layer's other kinds', so the
+kinds lie staggered rather than heaped together and no part of the shallows is left bare while
 another holds two. The schools' homes keep in from their water's edge as well, so a pass's fish do
 not sit at the reef's crest. A reef kind with a group on every reef takes one on each reef first.
-At each moment the groups keep apart too: a group roaming round its home goes first where no other
-group of its layer is staying or heading, then where the water has gone longest without fish. A
-predator settles only where its route comes close enough to perceive four or more of its prey's
-groups, its own kind kept apart along the coast; where the prey are too thin for that, the coast
-holds fewer of it than its length asks for, as prey bound their predators' numbers. The reef's
-fish keep to the reefs; a coast without a reef is the flow's and the jellies'.
+The kinds that keep near the shore count the shore from where the water first grows deep enough for
+them, not from the land: where the floor falls fast that is the shore's foot, and where it shelves
+slowly, a gentle beach or a ring island's lagoon, it is the shelf's edge, so every coast holds them
+alike. At each moment the groups keep apart too: a group roaming round its home goes first where no
+other group of its layer is staying or heading, then where the water has gone longest without fish.
+A predator settles only where its route comes close enough to perceive four or more of its prey's
+groups, on their routes or in the water they roam round their homes, its own kind kept apart along
+the coast; where the prey are too thin for that, the coast holds fewer of it than its length asks
+for, as prey bound their predators' numbers. The reef's fish keep to the reefs; a coast without a
+reef is the flow's and the jellies'.
 
 The counts hold these standards, measured over a day by the ecology's census
 (`tools/island/verify-sea-life.mjs --ecology`) on every world size, by day and by night (by night

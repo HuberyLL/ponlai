@@ -11,10 +11,11 @@ import { WORLD_SIZES, type WorldSize } from '../world/IslandShape.ts';
 
 // What the sea offers its life at a point.
 //
-// What the sea offers its life at a point: the distance from the coast, the bed's depth, the
-// seagrass, the stones at the cliffs' feet, and the reef's bodies that stand on the sand (Reef.ts):
-// how far inside a body's outline the point lies, the body's top there, and how the coast near by
-// lies to the swell; and the measures the numbers of each kind follow.
+// What the sea offers its life at a point: the distance from the coast and from the shore's
+// shallows of a depth (`fromShallows`), the bed's depth, the seagrass, the stones at the cliffs'
+// feet, and the reef's bodies that stand on the sand (Reef.ts): how far inside a body's outline the
+// point lies, the body's top there, and how the coast near by lies to the swell; and the measures
+// the numbers of each kind follow.
 //
 // Everything here reads the land's own fields (WorldData: the shore's signed distance, the rendered
 // floor's height and its beds, the world's grids), so a creature's habitat is a function of the
@@ -391,6 +392,88 @@ export class SeaHabitat {
 		}
 		out.sort( ( a, b ) => a.key - b.key );
 		return out;
+
+	}
+
+	/** The distance (m) from the shore's shallows of `shallow` metres (a height, < 0): the land and
+	 * the water joined to it whose bed lies higher than that. Where the floor falls fast from the
+	 * shore it is the distance from the coast less a metre or two; where it shelves slowly (a beach's
+	 * gentle slope, a ring island's lagoon) it is counted from where the water first grows that deep,
+	 * so a kind that keeps near the shore in water that deep finds it on every coast alike. Read on
+	 * the zones' lattice, bilinear; computed once per depth. */
+	fromShallows( shallow: number ): ( x: number, z: number ) => number {
+
+		let field = this.shallowsFields.get( shallow );
+		if ( ! field ) this.shallowsFields.set( shallow, field = this.shallowsField( shallow ) );
+		const f = field;
+		return ( x, z ) => {
+
+			const fx = ( x + SEA_HALF ) / ZONE_CELL, fz = ( z + SEA_HALF ) / ZONE_CELL;
+			const i = Math.floor( fx ), j = Math.floor( fz );
+			if ( i < 0 || j < 0 || i + 1 >= ZONE_N || j + 1 >= ZONE_N ) return Infinity;
+			const u = fx - i, v = fz - j, k = j * ZONE_N + i;
+			return ( f[ k ] * ( 1 - u ) + f[ k + 1 ] * u ) * ( 1 - v ) + ( f[ k + ZONE_N ] * ( 1 - u ) + f[ k + ZONE_N + 1 ] * u ) * v;
+
+		};
+
+	}
+
+	private readonly shallowsFields = new Map<number, Float32Array>();
+
+	// the shore's shallows of `shallow` (the land, and the nodes joined to it through nodes whose bed
+	// lies higher), then every node's Euclidean distance from them (the separable exact transform of
+	// Felzenszwalb and Huttenlocher, 2012, "Distance transforms of sampled functions")
+	private shallowsField( shallow: number ): Float32Array {
+
+		const N = ZONE_N, n = N * N, seed = new Uint8Array( n ), queue: number[] = [];
+		for ( let k = 0; k < n; k ++ ) if ( this.zones[ k * G_N + G_DISTANCE ] <= 0 ) { seed[ k ] = 1; queue.push( k ); }
+		const shallowAt = ( k: number ) => this.bed( - SEA_HALF + ( k % N ) * ZONE_CELL, - SEA_HALF + Math.floor( k / N ) * ZONE_CELL ) > shallow;
+		for ( let q = 0; q < queue.length; q ++ ) {
+
+			const k = queue[ q ], i = k % N;
+			for ( const m of [ i > 0 ? k - 1 : - 1, i + 1 < N ? k + 1 : - 1, k - N, k + N ] ) {
+
+				if ( m < 0 || m >= n || seed[ m ] || ! shallowAt( m ) ) continue;
+				seed[ m ] = 1; queue.push( m );
+
+			}
+
+		}
+		// (the unreached nodes' value large but finite, so the parabolas' intersections stay exact to
+		// well under a cell: a node's squared distance is at most 2 N² cells)
+		const BIG = 1e12, d = new Float64Array( n );
+		for ( let k = 0; k < n; k ++ ) d[ k ] = seed[ k ] ? 0 : BIG;
+		const line = new Float64Array( N ), v = new Int32Array( N ), z = new Float64Array( N + 1 );
+		// one line's squared distances, in place: the lower envelope of the parabolas at its nodes
+		const pass = ( at: ( t: number ) => number ) => {
+
+			for ( let t = 0; t < N; t ++ ) line[ t ] = d[ at( t ) ];
+			let h = 0; v[ 0 ] = 0; z[ 0 ] = - Infinity; z[ 1 ] = Infinity;
+			for ( let q = 1; q < N; q ++ ) {
+
+				let s = ( ( line[ q ] + q * q ) - ( line[ v[ h ] ] + v[ h ] * v[ h ] ) ) / ( 2 * q - 2 * v[ h ] );
+				while ( s <= z[ h ] ) {
+
+					h --;
+					s = ( ( line[ q ] + q * q ) - ( line[ v[ h ] ] + v[ h ] * v[ h ] ) ) / ( 2 * q - 2 * v[ h ] );
+
+				}
+				h ++; v[ h ] = q; z[ h ] = s; z[ h + 1 ] = Infinity;
+
+			}
+			for ( let q = 0, w = 0; q < N; q ++ ) {
+
+				while ( z[ w + 1 ] < q ) w ++;
+				d[ at( q ) ] = ( q - v[ w ] ) * ( q - v[ w ] ) + line[ v[ w ] ];
+
+			}
+
+		};
+		for ( let j = 0; j < N; j ++ ) pass( ( t ) => j * N + t );
+		for ( let i = 0; i < N; i ++ ) pass( ( t ) => t * N + i );
+		const f = new Float32Array( n );
+		for ( let k = 0; k < n; k ++ ) f[ k ] = d[ k ] >= BIG / 2 ? Infinity : Math.sqrt( d[ k ] ) * ZONE_CELL;
+		return f;
 
 	}
 

@@ -112,16 +112,17 @@ function edgeOf( cands: readonly { x: number; z: number }[], of: readonly { x: n
 // how far a predator perceives prey (m, from its leader to the prey group's centre: SeaMotion.ts, its
 // hunts)
 export const PERCEIVE = 15;
-// a predator's home looks for PREY_LEAST prey groups whose routes come within PERCEIVE metres of
-// its own: those it perceives as it patrols
+// a predator's home looks for PREY_LEAST prey groups that come within PERCEIVE metres of its route:
+// those it perceives as it patrols (a group's route, or the water it roams round its home)
 const PREY_LEAST = 4;
 
 // what a kind's homes are spread with: the kinds of its layer, the glowing ones (the jellies) apart
 export const spreadOf = ( K: Kind ) => K.light ? 'glow' : K.layer;
 
 // the homes laid out so far: each its kind's name and spread, its route and how far that strays
-// from the home at most
-interface Laid { placed: { name: string; spread: string; x: number; z: number; path: SwimPath; span: number }[] }
+// from the home at most, and how far from the home it roams (SeaMind.ts `Ways.roam`, its range
+// where it has none)
+interface Laid { placed: { name: string; spread: string; x: number; z: number; path: SwimPath; span: number; roam: number }[] }
 
 // how far from its home a predator's route reaches (m): its patrol's or its loop's farthest
 function routeReach( K: Kind ): number {
@@ -146,9 +147,10 @@ function routeReach( K: Kind ): number {
 // farthest point strategy for progressive image sampling", IEEE TIP, 1997), wherever the coast is.
 // A kind with a group on every reef (`Count.every`) takes the first candidate of each reef first
 // (`homeCands`), then the rest farthest first. A candidate whose route does not fit is passed over.
-// A predator settles only where its prey suffice: a home is taken only if its route meets
-// PREY_LEAST prey routes (within PERCEIVE); where none does, the coast holds fewer of the kind than
-// its count wants (its prey bound its numbers).
+// A predator settles only where its prey suffice: a home is taken only if its route comes within
+// PERCEIVE of PREY_LEAST prey groups, of a route or of the water a group roams round its home (most
+// of the day a group roams: SeaMotion.ts `roam`); where none does, the coast holds fewer of the kind
+// than its count wants (its prey bound its numbers).
 function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid: Laid ): Generator<void, Route[]> {
 
 	const out: Route[] = [];
@@ -160,7 +162,7 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 
 		const b = r.path.bound;
 		taken.push( c );
-		laid.placed.push( { name: K.name, spread, x: c.x, z: c.z, path: r.path, span: Math.hypot( b.x - c.x, b.z - c.z ) + b.r } );
+		laid.placed.push( { name: K.name, spread, x: c.x, z: c.z, path: r.path, span: Math.hypot( b.x - c.x, b.z - c.z ) + b.r, roam: K.ways ? K.ways.roam ?? K.ways.range : 0 } );
 		out.push( { path: r.path, rng: r.rng, home: { x: c.x, z: c.z, reef: c.reef }, room: r.room } );
 
 	};
@@ -171,14 +173,14 @@ function* homeRoutes( H: SeaHabitat, K: Kind, salt: number, count: number, laid:
 		yield;
 		if ( ! made ) return false;
 		const r = made instanceof SwimPath ? { path: made, rng } : { ...made, rng };
-		if ( K.prey && prey.filter( ( p ) => r.path.meets( p.path, PERCEIVE ) ).length < PREY_LEAST ) return false;
+		if ( K.prey && prey.filter( ( p ) => r.path.near( p.x, p.z, PERCEIVE + p.roam ) || r.path.meets( p.path, PERCEIVE ) ).length < PREY_LEAST ) return false;
 		place( c, r );
 		return true;
 
 	};
-	// (a predator's candidates: those whose route could meet PREY_LEAST prey routes, which bounds what
-	// one meets)
-	const open = cands.filter( ( c ) => ! K.prey || prey.filter( ( p ) => Math.hypot( p.x - c.x, p.z - c.z ) <= reach + p.span ).length >= PREY_LEAST );
+	// (a predator's candidates: those whose route could come near PREY_LEAST prey groups, which bounds
+	// what one meets)
+	const open = cands.filter( ( c ) => ! K.prey || prey.filter( ( p ) => Math.hypot( p.x - c.x, p.z - c.z ) <= reach + Math.max( p.span, p.roam ) ).length >= PREY_LEAST );
 	// each candidate's distance to the nearest home laid (its own kind's whole, its spread's other
 	// kinds' times CROSS_NEAR), kept up to date as homes are laid; and whether it is out (taken, too
 	// near a home, or its route did not fit)

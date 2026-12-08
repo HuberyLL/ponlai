@@ -347,18 +347,29 @@ export function kinds(): Kind[] {
 	// just past the crest.
 	const LIT = 8;
 	const behind = ( H: SeaHabitat, x: number, z: number ) => H.crest( x, z ) <= 0;
-	// the distance from the coast between `near` and `far` (m), the floor between `shallow` and
-	// `deep` (m, negative), behind the crest
-	const shallows = ( H: SeaHabitat, near: number, shallow: number, deep: number, far = Infinity ): Fits => ( x, z ) => {
+	// the distance from the coast at least `near` (m), the floor between `shallow` and `deep` (m,
+	// negative), behind the crest, and within `far` metres of where the water first grows `shallow`
+	// deep off the shore (SeaHabitat.ts `fromShallows`: from the coast less a metre or two where the
+	// floor falls fast, from the edge of a wide shelf of shallows where it shelves slowly)
+	const shallows = ( H: SeaHabitat, near: number, shallow: number, deep: number, far = Infinity ): Fits => {
 
-		const f = H.floor( x, z ), d = H.coast( x, z );
-		return f <= shallow && f >= deep && d >= near && d <= far && behind( H, x, z );
+		const off = far < Infinity ? H.fromShallows( shallow ) : null;
+		return ( x, z ) => {
+
+			const f = H.floor( x, z );
+			return f <= shallow && f >= deep && H.coast( x, z ) >= near && behind( H, x, z ) && ( ! off || off( x, z ) <= far );
+
+		};
 
 	};
 	// the same over bare sand: no seagrass, off the reef's bodies, the hard ground's share under
 	// `hard` (SeaHabitat.ts `hard`)
-	const sand = ( H: SeaHabitat, near: number, shallow: number, deep: number, hard = 0.15, far = Infinity ): Fits => ( x, z ) =>
-		shallows( H, near, shallow, deep, far )( x, z ) && H.grass( x, z ) < 0.1 && H.hard( x, z ) < hard;
+	const sand = ( H: SeaHabitat, near: number, shallow: number, deep: number, hard = 0.15, far = Infinity ): Fits => {
+
+		const water = shallows( H, near, shallow, deep, far );
+		return ( x, z ) => water( x, z ) && H.grass( x, z ) < 0.1 && H.hard( x, z ) < hard;
+
+	};
 	// the moat's open water, whatever lies on its floor (a patch reef's top where it is as deep),
 	// clear of the stones that stand higher than `over` (m): most of those at a cliff's foot lie
 	// low on a floor some 3 m down, and what swims above them passes over
@@ -428,7 +439,7 @@ export function kinds(): Kind[] {
 			},
 			// (over the bare sand or the seagrass: the water over it is theirs, whatever lies on the floor;
 			// not over the reef's hard ground)
-			home: { cell: 4, apart: 12, fits: ( H ) => ( x, z ) => shallows( H, 3, - 1.5, - 4.5, 12 )( x, z ) && H.hard( x, z ) < 0.3 },
+			home: { cell: 4, apart: 12, fits: ( H ) => { const water = shallows( H, 3, - 1.5, - 4.5, 12 ); return ( x, z ) => water( x, z ) && H.hard( x, z ) < 0.3; } },
 			course: { water: ( H ) => moat( H, 2.5, - 1.2, - 6, - 1.2 ), patrol: { reach: [ 4, 9 ], least: 4, step: 3 }, loop: { points: 5, radius: [ 4, 8 ] }, height: ( H ) => ( x, z ) => Math.max( H.floor( x, z ) * 0.35, - 0.7 ) },
 		},
 		{
