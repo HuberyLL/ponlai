@@ -40,7 +40,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // Rules for anything that touches it:
 // - The vegetation's coverage is decided by the prepass alone: the shaded draw is plain opaque
 //   geometry limited by equal depth to the prepass's pixels.
-// - A depth copy follows its mesh's per-draw choices (blade count, `grassLod`, the culled list and
+// - A depth copy follows its mesh's per-draw choices (blade count, the culled list and
 //   its bands, which are the shared geometry's indirect offsets), so the equal test holds for
 //   every batch; a per-object uniform (`onObjectUpdate`) reads the drawn object's own userData, so
 //   each copy carries the fields its shader reads.
@@ -189,7 +189,6 @@ export function installVegetationPrepass( scene: THREE.Scene, roots: THREE.Objec
 
 			before.call( mesh, renderer, s, camera, geometry, mat, group );
 			if ( ( depth as THREE.InstancedMesh ).isInstancedMesh ) ( depth as THREE.InstancedMesh ).count = ( mesh as THREE.InstancedMesh ).count;
-			depth.userData.grassLod = mesh.userData.grassLod;
 			depth.userData.grassCulled = mesh.userData.grassCulled;
 			// a plant's draw (vegetation/PlantInstances.ts): its draw and instance count
 			followPlantDraw( depth, mesh );

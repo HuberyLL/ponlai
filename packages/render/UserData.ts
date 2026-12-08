@@ -56,10 +56,6 @@ export const USER_DATA = {
 		on: 'scene', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts (the diagnostics)',
 		means: 'what the vegetation\'s depth prepass installed in the scene',
 	},
-	grassLod: {
-		on: 'object', sets: 'the meadow\'s meshes (Grass.ts)', reads: 'VegetationPrepass.ts',
-		means: 'the blade mesh\'s level-of-detail choice per draw, which its depth copy follows',
-	},
 	grassCulled: {
 		on: 'object', sets: 'the meadow\'s meshes (Grass.ts), VegetationPrepass.ts for the copy', reads: 'VegetationPrepass.ts',
 		means: 'the mesh draws the culled list of its instances, and so does its depth copy',
