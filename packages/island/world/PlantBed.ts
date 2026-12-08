@@ -39,6 +39,9 @@ import type { WorldData } from './types.ts';
 //   single the first prototype, unscaled; the patch a jittered lattice in its disc, each plant's
 //   prototype, turn, scale (tidewater's range) and seed by a hash of its cell, sunk a little into the
 //   ground (as tidewater's).
+// - The pines (Pine.ts): a row behind the understory's rows (BED.pines), across the bearing, the
+//   middle one the first prototype, unturned and unscaled, the others the next prototypes, each
+//   turned and scaled by a hash of its number.
 // - The default plant (render/vegetation/DefaultPlant.ts) stands at its slots as a kind registered
 //   without art.
 // - The views: tools/island/parity/views.mjs `bed-*` frame the bed from the coast's side, by the
@@ -93,6 +96,9 @@ export const BED = {
 			{ kind: 'shrub', width: 7, patch: 2.5, spacing: 2, scale: [ 0.75, 1.3 ] as const, sink: 0.08, prototypes: 2 },
 		] as const,
 	},
+	// the pines: their distance behind the centre along the bearing, their places across it (m, the
+	// middle one first), and the others' scales
+	pines: { behind: 21, across: [ 0, - 7, 7 ] as const, scale: [ 0.85, 1.1 ] as const },
 	// the palms: the single's trunk height (m), the share of it its top leans out (Palm.ts palmBend)
 	// and its curve; the grove's palms on a ring of the patch's radius, the prototypes in turn, each
 	// leaning out from the ring's middle, its height, crown scale, lean and curve by a hash of its
@@ -149,6 +155,8 @@ export interface PlantBed {
 	palms: PalmSite[];
 	/** the understory's plants by kind (Herbs.ts, Shrub.ts), each the single first, then the patch */
 	understory: Record<UnderstoryKind, BroadleafSite[]>;
+	/** the pines: the first prototype, then the others */
+	pines: BroadleafSite[];
 	/** whether ( x, z ) lies inside the disc cleared of the island's culms (BED.clear) */
 	holds: ( x: number, z: number ) => boolean;
 }
@@ -397,9 +405,20 @@ function layBed( x: number, z: number, centroid: { x: number; z: number }, top: 
 
 	} );
 
+	// the pines: the first unturned and unscaled, the others turned and scaled
+	const Pn = BED.pines;
+	const pines: BroadleafSite[] = Pn.across.map( ( u, k ) => {
+
+		const at = site( x + across.x * u - toward.x * Pn.behind, z + across.z * u - toward.z * Pn.behind );
+		if ( k === 0 ) return { ...at, yaw: 0, scale: 1, prototype: 0, tint: 0.5 };
+		const rng = stream( k, 7000 );
+		return { ...at, yaw: rng() * Math.PI * 2, scale: range( Pn.scale, rng() ), prototype: k, tint: rng() };
+
+	} );
+
 	const r2 = BED.clear * BED.clear;
 	return {
-		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas, palms, understory,
+		centre: site( x, z ), toward, across, radius: BED.radius, defaults, culms, trees, ferns, bananas, palms, understory, pines,
 		holds: ( px, pz ) => ( px - x ) ** 2 + ( pz - z ) ** 2 <= r2,
 	};
 

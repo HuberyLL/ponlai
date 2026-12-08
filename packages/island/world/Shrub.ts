@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu';
 import { type Shared, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, branchValues, emitCards, lobeCards, lobeTable, lobeVariant, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
-import { BROADLEAF } from './Broadleaf.ts';
+import { BROADLEAF, thinCards } from './Broadleaf.ts';
 import { SHRUB_LOOK, broadleafMaterials, shrubCardColour } from './BroadleafMaterials.ts';
 import type { BroadleafSite } from './PlantBed.ts';
 
@@ -144,38 +144,12 @@ const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** The far level's cards: of each three in the record's order the third left out, the others
- * enlarged about their centres to keep the crown's cover, in `positions` (as Broadleaf.ts's). */
-function thinCards( b: CanopyBuilder, positions: Float32Array, keep: number ): ( vertex: number ) => boolean {
-
-	if ( keep >= 1 ) return () => false;
-	const dropped = new Uint8Array( b.count );
-	const step = Math.round( 1 / ( 1 - keep ) ), grow = Math.sqrt( 1 / keep );
-	let card = 0;
-	for ( let i = 0; i < b.count; i ++ ) {
-
-		if ( b.mat[ i * 4 ] !== SHRUB_PART.leaves ) continue;
-		if ( card % step === step - 1 ) dropped.fill( 1, i, i + 4 );
-		else for ( let c = 0; c < 3; c ++ ) {
-
-			const centre = ( positions[ i * 3 + c ] + positions[ i * 3 + 3 + c ] + positions[ i * 3 + 6 + c ] + positions[ i * 3 + 9 + c ] ) / 4;
-			for ( let k = 0; k < 4; k ++ ) positions[ ( i + k ) * 3 + c ] = centre + ( positions[ ( i + k ) * 3 + c ] - centre ) * grow;
-
-		}
-		card ++;
-		i += 3;
-
-	}
-	return ( vertex ) => dropped[ vertex ] === 1;
-
-}
-
 /** Prototype `k`'s two meshes at a level: the shrub with the lobe table's shrub row k, a dropped
  * lobe's cards left out. */
 function prototypeMesh( record: CanopyBuilder, k: number, level: Level ): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
 
 	const positions = lobeVariant( record, SHRUB_ROWS, k * 8 );
-	const thinned = thinCards( record, positions, level.cards );
+	const thinned = thinCards( record, positions, level.cards, SHRUB_PART.leaves );
 	const lobeDropped = ( i: number ) => {
 
 		const id = record.lobe[ i * 4 + 3 ];

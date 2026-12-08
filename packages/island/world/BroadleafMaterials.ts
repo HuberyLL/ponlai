@@ -68,7 +68,8 @@ const ATLAS = { grey: 0.45, mean: 0.42 } as const;
 // tidewater's shrub palette (vegCanopyLeafColor's s0 to s2): sea grape, croton, hibiscus
 const SHRUBS = [ [ 0x3f5522, 0x52662a ], [ 0x2c421e, 0x44561f ], [ 0x34521c, 0x466624 ] ].map( ( pair ) => pair.map( linear ) );
 
-type Palette = number[][][];
+/** Greens as pairs of their darker and lighter linear values. */
+export type Palette = number[][][];
 
 /** A card's vertex colour at its random `cr` (0..1): the palette's `k`th green (by default the
  * trees' fresh mid green) from its darker to its lighter value, over the atlas's mean, so the
@@ -86,27 +87,33 @@ export const shrubCardColour = ( cr: number ) => cardColour( cr, SHRUBS, 0 );
 /** Each plant's colour over its cards' (TreeSurfaces.ts plantTint): the palette's middle values over
  * its `base` green's as overlay keys (an overlay on an albedo below a half multiplies it by twice
  * the key), none of the cards' colour kept. */
-const tint = ( palette: Palette, base: number ): PlantTint => {
+export const canopyTint = ( palette: Palette, base: number ): PlantTint => {
 
 	const key = ( k: number ) => [ 0, 1, 2 ].map( ( c ) => ( palette[ k ][ 0 ][ c ] + palette[ k ][ 1 ][ c ] ) / ( palette[ base ][ 0 ][ c ] + palette[ base ][ 1 ][ c ] ) / 2 ) as [ number, number, number ];
 	return { keys: palette.map( ( _, k ) => key( k ) ), keep: 0, matrix: IDENTITY_COLOUR };
 
 };
-export const TREE_TINT: PlantTint = tint( SPECIES, 1 );
+export const TREE_TINT: PlantTint = canopyTint( SPECIES, 1 );
 
 /** The broadleaf's wind (Deform.ts mainBend's rate and drag exponent, leafFlutter's rate). */
 export const BROADLEAF_WIND = { rate: 0.04, drag: 2 + CROWN_DRAG.v, flutter: 2 } as const;
 
-/** What tells a tree's surfaces from a shrub's: the draws' names, each plant's tint and the wind. */
-export interface CanopyLook { name: string; tint: PlantTint; wind: { rate: number; drag: number; flutter: number } }
+/** What tells one canopy's surfaces from another's: the draws' names, each plant's tint, the wind,
+ * and the bark's colours and the metres its tile spans along a limb (by default the broadleaf's). */
+export interface CanopyLook {
+	name: string; tint: PlantTint; wind: { rate: number; drag: number; flutter: number };
+	bark?: { colours: BarkColours; along: number };
+}
 export const BROADLEAF_LOOK: CanopyLook = { name: 'broadleaf', tint: TREE_TINT, wind: BROADLEAF_WIND };
-export const SHRUB_LOOK: CanopyLook = { name: 'shrub', tint: tint( SHRUBS, 0 ), wind: { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2 } };
+export const SHRUB_LOOK: CanopyLook = { name: 'shrub', tint: canopyTint( SHRUBS, 0 ), wind: { rate: 0.12, drag: 2 + CROWN_DRAG.v, flutter: 2 } };
 
 // ----------------------------------------------------------------------------------------- leaves
 
-// a whorl's leaves, its grid and the leaves' width (of their length): tidewater's broad-leaved tree
-// tile (LeafTextures.js LEAF_TILES[ 0 ])
-const WHORLS = { grid: 4, leaves: 6, width: 0.34 } as const;
+/** An atlas's leaves: its stream's seed, a tile's grid of whorls, a whorl's leaves and their width
+ * (of their length), and the atlas's name. */
+export interface WhorlLeaves { seed: number; grid: number; leaves: number; width: number; name: string }
+// tidewater's broad-leaved tree tile (LeafTextures.js LEAF_TILES[ 0 ])
+const BROADLEAF_WHORLS: WhorlLeaves = { seed: 0xb40a, grid: 4, leaves: 6, width: 0.34, name: 'broadleaf leaves' };
 // how far a leaf's facet tilt turns across its width (of the id map's 255)
 const CURVE = 30;
 
@@ -142,9 +149,9 @@ function bladePath( length: number, width: number, curve: number ): Path2D {
 }
 
 /** The four tiles of leaf whorls, drawn once (a fixed seed): colour (greys), silhouette and ids. */
-export function broadleafAtlas( size = 512 ): LeafAtlas {
+export function broadleafAtlas( size = 512, WHORLS: WhorlLeaves = BROADLEAF_WHORLS ): LeafAtlas {
 
-	const rng = mulberry32( 0xb40a );
+	const rng = mulberry32( WHORLS.seed );
 	const grey = toSrgb( ATLAS.grey * 0.94 );
 	// on the CPU's rasteriser: the GPU's drew these leaves differently on some loads (LeafPainter)
 	const paint = new LeafPainter( size, rng, CURVE, `rgb(${ grey },${ grey },${ grey })`, true );
@@ -210,7 +217,7 @@ export function broadleafAtlas( size = 512 ): LeafAtlas {
 		}
 
 	} );
-	return paint.finish( 'broadleaf leaves' );
+	return paint.finish( WHORLS.name );
 
 }
 
@@ -269,7 +276,8 @@ const BARK_COLOURS: BarkColours = {
 function woodMaterial( shared: Shared, bark: BarkMaps, plants: PlantInstances, look: CanopyLook ): THREE.MeshStandardNodeMaterial {
 
 	const v = plants.vertex(), place = placeVertex( v );
-	const material = barkMaterial( bark, BARK_COLOURS, `${ look.name } wood`, { uv: uv().mul( vec2( 1, 1 / BROADLEAF_BARK.tile.along ) ), wood: vec2( 0, 0 ) } );
+	const own = look.bark ?? { colours: BARK_COLOURS, along: BROADLEAF_BARK.tile.along };
+	const material = barkMaterial( bark, own.colours, `${ look.name } wood`, { uv: uv().mul( vec2( 1, 1 / own.along ) ), wood: vec2( 0, 0 ) } );
 	receiveScreenAO( material );
 	receiveScreenShadow( material );
 	screenThickness( material, 0.6 );

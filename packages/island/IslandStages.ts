@@ -56,6 +56,7 @@ import { Fern, fernKind } from './world/Fern.ts';
 import { Banana, bananaKind } from './world/Banana.ts';
 import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
 import { Shrub, shrubKinds } from './world/Shrub.ts';
+import { Pine, PINE_BARK, pineAtlas, pineKinds } from './world/Pine.ts';
 import { Palm, palmKinds } from './world/Palm.ts';
 import { PALM_BARK } from './world/PalmMaterials.ts';
 import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
@@ -486,6 +487,9 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 		for ( const kind of shrubKinds( new Shrub( bed.understory.shrub, surfaces ) ) ) vegetation.add( kind );
 		for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, bed.understory[ species ], shared ) ) );
+		// and its pines (Pine.ts), their needles drawn and their bark baked once here
+		const pines = new Pine( bed.pines, { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
+		for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
 
 	}
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
