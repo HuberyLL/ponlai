@@ -120,7 +120,7 @@ function filteredCoverage( alpha: Float32Array, w: number, cutoff: number ): num
 // box mips fill the card: distant leaves turned into squares. Each level is box-filtered from
 // the unremapped level above, then remapped so the share of its bilinearly filtered surface
 // above the cutoff matches the full-size leaf. Castano scales alpha down; the coverage band (Coverage.ts) turns
-// anything short of cutoff + fwidth into partial coverage, so a scaled-down interior would make
+// anything within half an fwidth of the cutoff into partial coverage, so a scaled-down interior would make
 // whole leaves see-through. The remap is a steep ramp through the cutoff instead: leaves stay
 // solid, with a filtered edge. Built once on the CPU; the GPU does not regenerate them. The
 // levels are opaque grey canvases (alpha maps read colour, not alpha), uploaded with the same
