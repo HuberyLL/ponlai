@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, Loop, int, uint, float, uniform, storage, instanceIndex, vec3, vec4, dot, min, max, clamp, floor, exp, log, select,
-	inverseSqrt, positionWorld, cameraViewMatrix,
+	inverseSqrt, positionWorld, cameraViewMatrix, atomicAdd,
 } from 'three/tsl';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
-import { GRID, CLUSTERS, PER_CLUSTER, CLUSTER_WORDS, slicesFor, sortInView } from './LocalLightClusters.ts';
+import { GRID, CLUSTERS, HEADER_WORDS, LIST_WORDS, CLUSTER_BUFFER_WORDS, slicesFor, sortInView } from './LocalLightClusters.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { meterKey } from './MeterLight.ts';
 import type { Look } from '../look/Look.ts';
@@ -17,8 +17,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // the moon jellies under the water, life/SeaLife.ts) that light the ground and the plants round them, every source in view at once, by clustered forward
 // shading (Olsson, Billeter and Assarsson, "Clustered Deferred and Forward Shading", HPG 2012; the
 // mechanism as three r187's ClusteredLightsNode has it: a CPU sort by view depth with per-slice
-// ranges, one thread per cluster testing spheres against the cluster's box, no atomics; written
-// anew here, none of its code). No light object per source: three would unroll every light into
+// ranges, one thread per cluster testing spheres against the cluster's box; written anew here,
+// none of its code; each cluster's list a run of one shared list, as the paper's compact lists). No light object per source: three would unroll every light into
 // every lit material, multiplying the shaders and their compile time, and a source coming or going
 // would build pipelines. No pipeline depends on the sources, their count or the view. (The sources
 // as the project's own list, evaluated by every lit material in a loop, inverse-square with the
@@ -69,9 +69,17 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // index (a deterministic order), and writes that order and each slice's range in it into a second
 // buffer: the kernel tests only a slice's range. The kernel, one compute pass on the frame graph
 // ahead of the scene passes (`localLightsPass`), runs one thread per cluster: its box in view
-// space, the slice's range in order, each source's sphere against the box, the first PER_CLUSTER
-// that touch it written as 16-bit source indices, two to a word, after the count of all that touch
-// it (so an overflow, truncated in depth order, shows in `info()`). Storage buffers, not textures:
+// space, the slice's range in order, each source's sphere against the box. It counts the sources
+// that touch the box, takes a run of the shared list that long (an atomic add on the list's next
+// free word, which the CPU sets to 0 each frame) and lists them there in the sorted order, as
+// 16-bit source indices, two to a word; the cluster's header holds the run's start and length.
+// A cluster has no cap of its own: a fixed cap per cluster dropped the farthest sources of a full
+// cluster, so the light stepped at the cluster's edges (a square grid over a dense bloom of
+// jellies). Which run a cluster gets depends on the order the threads reach the atomic, which
+// varies between runs; its list and its order do not, so every fragment sums the same sources in
+// the same order and the frame is the same bit for bit. Only a full shared list (LIST_WORDS,
+// sized well above the heaviest views measured; `info().listFull`) would cut runs short, and then
+// which clusters lose sources would vary. Storage buffers, not textures:
 // the terrain's fragment stage already binds all of WebGPU's 16 sampled textures; the light table
 // and the clusters add two storage buffers to every lit material's fragment stage. With no source
 // in view (by day, the strength 0) the pass does not run and the count uniform is 0, so the lit
@@ -90,8 +98,8 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // the registry takes where it is made, `createLocalLights`; the GUI's Local lights folder); `flags.localLights = false` (or 0, at load or at run time) turns them off;
 // `flags=lightTest:N` (at load) adds N white test sources over the meadow (`testSources`), for cost
 // tests only; debug builds read the state as `__PONLAI__.localLights.info()` (a promise: the
-// sources, those in view, the fullest cluster and the clusters that overflowed, read back from the
-// last pass that ran).
+// sources, those in view, the fullest cluster, the indices listed and whether the shared list ran
+// out, read back from the last pass that ran).
 //
 // The registry. The sources come from kinds of light (`LocalLightKind`: the yunpeng's clumps, the
 // moon jellies, the test sources) registered on the render pipeline's `LocalLights`
@@ -120,18 +128,23 @@ type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;
 
 // the buffers: the sources ( x, y, z, range ), ( r, g, b, 0 ) per source; the order (each slice's
-// range, then the sources in view sorted); the clusters
+// range, then the sources in view sorted); the clusters (every cluster's header, then the shared
+// list); the shared list's next free word, which the kernel's threads take their runs from
 let capacity = CAPACITY;
 const tableAttribute = ( n: number ) => new THREE.StorageBufferAttribute( new Float32Array( n * 8 ), 4 );
 const orderAttribute = ( n: number ) => new THREE.StorageBufferAttribute( new Uint32Array( 2 * GRID.z + n ), 1 );
 let table = tableAttribute( capacity );
 let order = orderAttribute( capacity );
-const clusters = new THREE.StorageBufferAttribute( new Uint32Array( CLUSTERS * CLUSTER_WORDS ), 1 );
+const clusters = new THREE.StorageBufferAttribute( new Uint32Array( CLUSTER_BUFFER_WORDS ), 1 );
+const next = new THREE.StorageBufferAttribute( new Uint32Array( 1 ), 1 );
 // the nodes: the kernel's and the materials' (read only), whose `value` a new buffer replaces
 const tableRead = storage( table, 'vec4', capacity * 2 ).toReadOnly().setName( 'localLightTable' );
 const orderRead = storage( order, 'uint', 2 * GRID.z + capacity ).toReadOnly().setName( 'localLightOrder' );
-const clustersWrite = storage( clusters, 'uint', CLUSTERS * CLUSTER_WORDS ).setName( 'localLightClusters' );
-const clustersRead = storage( clusters, 'uint', CLUSTERS * CLUSTER_WORDS ).toReadOnly().setName( 'localLightClustersRead' );
+const clustersWrite = storage( clusters, 'uint', CLUSTER_BUFFER_WORDS ).setName( 'localLightClusters' );
+const clustersRead = storage( clusters, 'uint', CLUSTER_BUFFER_WORDS ).toReadOnly().setName( 'localLightClustersRead' );
+const nextFree = storage( next, 'uint', 1 ).toAtomic().setName( 'localLightListNext' );
+// the list's first word, past every cluster's header
+const LIST_START = CLUSTERS * HEADER_WORDS;
 
 // the frame's uniforms, shared by the kernel and the materials
 const u = {
@@ -155,7 +168,8 @@ function sliceOf( depth: F ): THREE.Node<'int'> {
 }
 
 /** The kernel: one thread per cluster ( x fastest, then y, then the slice ), its box in view space,
- * its slice's range of the sorted sources tested in order. */
+ * its slice's range of the sorted sources tested in order: once to count those that touch the box,
+ * then, with a run of that many in the shared list taken, again to list them. */
 export const localLightsKernel = Fn( () => {
 
 	const i = instanceIndex;
@@ -173,44 +187,75 @@ export const localLightsKernel = Fn( () => {
 	const ay0 = y0.add( u.lens.w ).div( u.lens.y ), ay1 = y1.add( u.lens.w ).div( u.lens.y );
 	const lo = vec3( min( ax0.mul( near ), ax0.mul( far ) ), min( ay0.mul( near ), ay0.mul( far ) ), far.negate() ).toVar();
 	const hi = vec3( max( ax1.mul( near ), ax1.mul( far ) ), max( ay1.mul( near ), ay1.mul( far ) ), near.negate() ).toVar();
-	const base = i.mul( uint( CLUSTER_WORDS ) ).toVar();
-	const n = uint( 0 ).toVar();
-	const held = uint( 0 ).toVar();
 	const start = orderRead.element( cz.mul( uint( 2 ) ) ).toVar(), end = orderRead.element( cz.mul( uint( 2 ) ).add( uint( 1 ) ) ).toVar();
-	Loop( { start, end, type: 'uint', condition: '<' }, ( { i: k } ) => {
+	// a source of the sorted order, and whether its sphere touches the box
+	const sourceAt = ( k: U ) => orderRead.element( uint( 2 * GRID.z ).add( k ) );
+	const touches = ( source: U ) => {
 
-		const source = orderRead.element( uint( 2 * GRID.z ).add( k as unknown as U ) ).toVar();
 		const light = tableRead.element( source.mul( uint( 2 ) ) ).toVar();
 		const p = u.view.mul( vec4( light.xyz, 1 ) ).xyz.toVar();
 		const off = p.sub( clamp( p, lo, hi ) );
-		If( dot( off, off ).lessThanEqual( light.w.mul( light.w ) ), () => {
+		return dot( off, off ).lessThanEqual( light.w.mul( light.w ) );
 
-			If( n.lessThan( uint( PER_CLUSTER ) ), () => {
+	};
+	// the first pass: how many touch it
+	const n = uint( 0 ).toVar();
+	Loop( { start, end, type: 'uint', condition: '<' }, ( { i: k } ) => {
 
-				// two to a word: the even one held, written with the odd one
-				If( n.bitAnd( uint( 1 ) ).equal( uint( 0 ) ), () => {
+		If( touches( sourceAt( k as unknown as U ).toVar() ), () => {
 
-					held.assign( source );
-
-				} ).Else( () => {
-
-					clustersWrite.element( base.add( uint( 1 ) ).add( n.shiftRight( uint( 1 ) ) ) ).assign( held.bitOr( source.shiftLeft( uint( 16 ) ) ) );
-
-				} );
-
-			} );
 			n.addAssign( uint( 1 ) );
 
 		} );
 
 	} );
-	// a last even one alone (PER_CLUSTER is even, so a full list has none)
-	If( n.lessThan( uint( PER_CLUSTER ) ).and( n.bitAnd( uint( 1 ) ).equal( uint( 1 ) ) ), () => {
+	// its run of the shared list: two to a word, so every run starts on a word; a run past the
+	// list's end keeps what fits
+	const at0 = uint( 0 ).toVar();
+	If( n.greaterThan( uint( 0 ) ), () => {
 
-		clustersWrite.element( base.add( uint( 1 ) ).add( n.shiftRight( uint( 1 ) ) ) ).assign( held );
+		at0.assign( atomicAdd( nextFree.element( uint( 0 ) ), n.add( uint( 1 ) ).shiftRight( uint( 1 ) ) ) );
 
 	} );
-	clustersWrite.element( base ).assign( n );
+	const room = select( at0.lessThan( uint( LIST_WORDS ) ), uint( LIST_WORDS ).sub( at0 ).mul( uint( 2 ) ), uint( 0 ) ).toVar();
+	const kept = select( n.lessThan( room ), n, room ).toVar();
+	const base = uint( LIST_START ).add( at0 ).toVar();
+	const header = i.mul( uint( HEADER_WORDS ) ).toVar();
+	clustersWrite.element( header ).assign( base );
+	clustersWrite.element( header.add( uint( 1 ) ) ).assign( kept );
+	// the second pass: the same tests, in the same order, the first `kept` written
+	const m = uint( 0 ).toVar();
+	const held = uint( 0 ).toVar();
+	If( kept.greaterThan( uint( 0 ) ), () => {
+
+		Loop( { start, end, type: 'uint', condition: '<' }, ( { i: k } ) => {
+
+			const source = sourceAt( k as unknown as U ).toVar();
+			If( touches( source ).and( m.lessThan( kept ) ), () => {
+
+				// two to a word: the even one held, written with the odd one
+				If( m.bitAnd( uint( 1 ) ).equal( uint( 0 ) ), () => {
+
+					held.assign( source );
+
+				} ).Else( () => {
+
+					clustersWrite.element( base.add( m.shiftRight( uint( 1 ) ) ) ).assign( held.bitOr( source.shiftLeft( uint( 16 ) ) ) );
+
+				} );
+				m.addAssign( uint( 1 ) );
+
+			} );
+
+		} );
+		// a last even one alone
+		If( m.bitAnd( uint( 1 ) ).equal( uint( 1 ) ), () => {
+
+			clustersWrite.element( base.add( m.shiftRight( uint( 1 ) ) ) ).assign( held );
+
+		} );
+
+	} );
 
 } )().compute( CLUSTERS, [ 64 ] ).setName( 'local light clusters' );
 
@@ -253,12 +298,12 @@ export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade,
 				const tx = int( clamp( floor( nx.mul( 0.5 ).add( 0.5 ).mul( GRID.x ) ), 0, GRID.x - 1 ) );
 				const ty = int( clamp( floor( ny.mul( - 0.5 ).add( 0.5 ).mul( GRID.y ) ), 0, GRID.y - 1 ) );
 				const cluster = tx.add( ty.mul( GRID.x ) ).add( sliceOf( depth ).mul( GRID.x * GRID.y ) );
-				const base = cluster.mul( CLUSTER_WORDS ).toVar();
-				const touching = clustersRead.element( base ).toVar();
-				const n = int( select( touching.lessThan( uint( PER_CLUSTER ) ), touching, uint( PER_CLUSTER ) ) ).toVar();
+				const header = cluster.mul( HEADER_WORDS ).toVar();
+				const base = int( clustersRead.element( header ) ).toVar();
+				const n = int( clustersRead.element( header.add( 1 ) ) ).toVar();
 				Loop( { start: int( 0 ), end: n, type: 'int', condition: '<' }, ( { i } ) => {
 
-					const word = clustersRead.element( base.add( 1 ).add( i.shiftRight( 1 ) ) );
+					const word = clustersRead.element( base.add( i.shiftRight( 1 ) ) );
 					const source = int( word.shiftRight( uint( i.bitAnd( 1 ).mul( 16 ) ) ).bitAnd( uint( 0xffff ) ) ).toVar();
 					const light = tableRead.element( source.mul( 2 ) );
 					const colour = tableRead.element( source.mul( 2 ).add( 1 ) );
@@ -451,30 +496,35 @@ export class LocalLights {
 		order.clearUpdateRanges();
 		order.addUpdateRange( 0, 2 * GRID.z + sorted.length );
 		order.needsUpdate = true;
+		// the shared list empty again: the kernel's threads take their runs from its start
+		( next.array as Uint32Array )[ 0 ] = 0;
+		next.needsUpdate = true;
 		u.count.value = sorted.length;
 		return sorted.length;
 
 	}
 	/** (debug) The sources, those in view this frame, and from the clusters as the last pass left
-	 * them (read back) the fullest cluster's count and how many clusters overflowed PER_CLUSTER. */
-	async info(): Promise<{ sources: number; inView: number; fullest: number; overflowed: number; perCluster: number; clusterBytes: number; tableBytes: number }> {
+	 * them (read back) the fullest cluster's count, the source indices listed, the shared list's
+	 * capacity in indices and whether it ran out (`listFull`: some cluster lists fewer than touch it). */
+	async info(): Promise<{ sources: number; inView: number; fullest: number; listed: number; listCapacity: number; listFull: boolean; clusterBytes: number; tableBytes: number }> {
 
-		let fullest = 0, overflowed = 0;
+		let fullest = 0, listed = 0, taken = 0;
 		if ( this.renderer && u.count.value > 0 ) {
 
 			const words = new Uint32Array( await this.renderer.getArrayBufferAsync( clusters ) );
 			for ( let c = 0; c < CLUSTERS; c ++ ) {
 
-				const n = words[ c * CLUSTER_WORDS ];
+				const n = words[ c * HEADER_WORDS + 1 ];
 				fullest = Math.max( fullest, n );
-				if ( n > PER_CLUSTER ) overflowed ++;
+				listed += n;
 
 			}
+			taken = new Uint32Array( await this.renderer.getArrayBufferAsync( next ) )[ 0 ];
 
 		}
 		return {
-			sources: this.sources.length, inView: u.count.value, fullest, overflowed, perCluster: PER_CLUSTER,
-			clusterBytes: clusters.array.byteLength, tableBytes: table.array.byteLength + order.array.byteLength,
+			sources: this.sources.length, inView: u.count.value, fullest, listed, listCapacity: 2 * LIST_WORDS, listFull: taken > LIST_WORDS,
+			clusterBytes: clusters.array.byteLength + next.array.byteLength, tableBytes: table.array.byteLength + order.array.byteLength,
 		};
 
 	}
@@ -513,6 +563,7 @@ onSceneDispose( 'local lights', () => {
 	( table.array as Float32Array ).fill( 0 );
 	( order.array as Uint32Array ).fill( 0 );
 	( clusters.array as Uint32Array ).fill( 0 );
+	( next.array as Uint32Array ).fill( 0 );
 	written = [ 0 ];
 
 } );

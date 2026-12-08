@@ -592,13 +592,14 @@ the island's or the game's.
     `--toggle "s.flags.localLights = on"` times their clusters' pass and the materials' lookup, on
     a night view; by day neither runs.
   - `flags=lightTest:N` (at load) adds N white test sources over the meadow, with the range and
-    light of stand-in yunpeng clumps (the same on any land), for cost and overflow tests. 64 and
-    256 are the usual counts.
+    light of stand-in yunpeng clumps (the same on any land), for cost tests and the shared list's
+    use. 64 and 256 are the usual counts.
   - The GUI's Local lights folder turns them off and sets their artistic gain.
   - `await __PONLAI__.localLights.info()` reads the last pass back: `sources` (in the table),
     `inView` (sorted into the clusters this frame), `fullest` (the most sources touching one
-    cluster), `overflowed` (clusters with more than `perCluster` sources, whose farthest are
-    dropped), `clusterBytes` and `tableBytes`.
+    cluster), `listed` (the source indices every cluster's list holds together), `listCapacity`
+    (the shared list's indices), `listFull` (the list ran out, so some clusters list fewer sources
+    than touch them), `clusterBytes` and `tableBytes`.
   - `__PONLAI__.localLights.sources` lists every source, and `__PONLAI__.yunpengSites()` lists
     where the yunpeng's clumps stand on the current land (x, z and size per clump), with their
     lights.
