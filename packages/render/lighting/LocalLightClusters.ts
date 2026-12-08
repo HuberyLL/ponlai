@@ -8,10 +8,12 @@
 export const TILE = 32;
 export const GRID = { x: 2560 / TILE, y: 1440 / TILE, z: 24 } as const;
 export const CLUSTERS = GRID.x * GRID.y * GRID.z;
-/** The most sources a cluster lists; more are truncated in depth order. */
-export const PER_CLUSTER = 32;
-/** A cluster's words: the count of the sources touching it, then its list, two 16-bit indices a word. */
-export const CLUSTER_WORDS = 1 + PER_CLUSTER / 2;
+/** A cluster's header: the word its list starts at, and how many sources it lists. */
+export const HEADER_WORDS = 2;
+/** The words of the list every cluster's list is a run of, two 16-bit source indices a word. */
+export const LIST_WORDS = 1 << 19;
+/** The cluster buffer's words: every cluster's header, then the shared list. */
+export const CLUSTER_BUFFER_WORDS = CLUSTERS * HEADER_WORDS + LIST_WORDS;
 /** The first slice's far end, m: from the camera to here, the rest exponential beyond. */
 export const FIRST_SLICE = 5;
 

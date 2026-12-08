@@ -211,7 +211,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// the ambient grade (lighting/AmbientGrade.ts): `current`, `table`, `override` and `manual`
 		ambient: render.ambientGrade,
 		// the local lights (lighting/LocalLights.ts): `sources`, `gain`, `enabled`, `info()` (a promise: the
-		// sources in view, the fullest cluster, the clusters that overflowed)
+		// sources in view, the fullest cluster, the indices listed, whether the shared list ran out)
 		localLights: render.localLights,
 		// the screen-space ambient occlusion's parameters (post/GTAO.ts `gtaoUniforms`: cutoff, recede, base, maxTexels, fullDistance)
 		gtao: gtaoUniforms,

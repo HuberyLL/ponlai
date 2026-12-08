@@ -4,7 +4,8 @@
 // packages/render/lighting/LocalLights.ts: the frame's sort of the sources in view (by depth then
 // index, deterministic), every slice's range in it, and a replica of the kernel's boxes and the
 // fragments' lookup in doubles. Every fragment on screen must find in its cluster every source
-// whose range holds it; a full cluster keeps the nearest sources and counts the rest. Run it after
+// whose range holds it, and a crowded cluster lists every source that touches it, in the sorted
+// order (no cap of its own: the shared list's use is read on the page, `info()`). Run it after
 // a change to the clusters, the kernel or the lookup; it is part of `npm run check`.
 //
 // Usage:
@@ -26,7 +27,7 @@
 import '../kit/help.mjs';
 
 import '../kit/qos.mjs';
-import { GRID, PER_CLUSTER, slicesFor, sliceStart, sliceAt, sortInView } from '../../packages/render/lighting/LocalLightClusters.ts';
+import { GRID, slicesFor, sliceStart, sliceAt, sortInView } from '../../packages/render/lighting/LocalLightClusters.ts';
 
 const seed = Number( process.argv[ 2 ] ?? 1 );
 
@@ -59,8 +60,8 @@ const NEAR = 1;
 // a view-space point through NDC ( nx, ny ) at depth d
 const at = ( e, nx, ny, d ) => [ d * ( nx + e[ 8 ] ) / e[ 0 ], d * ( ny + e[ 9 ] ) / e[ 5 ], - d ];
 
-// the kernel: cluster c's box in view space and its list (the first PER_CLUSTER sources of its
-// slice's range that touch it, and the count of all that do)
+// the kernel: cluster c's box in view space and its list (every source of its slice's range that
+// touches it, in the range's order)
 function cluster( c, view, e, { order, ranges, slices } ) {
 
 	const cx = c % GRID.x, cy = Math.floor( c / GRID.x ) % GRID.y, cz = Math.floor( c / ( GRID.x * GRID.y ) );
@@ -86,7 +87,7 @@ function cluster( c, view, e, { order, ranges, slices } ) {
 		}
 		if ( d2 <= view[ i * 4 + 3 ] ** 2 ) {
 
-			if ( n < PER_CLUSTER ) list.push( i );
+			list.push( i );
 			n ++;
 
 		}
@@ -237,7 +238,7 @@ check( 'lookup: a fragment finds every source whose range holds it on screen', (
 		const view = scatter( random, e, n, 150 );
 		const inView = sortInView( view, n, e, NEAR );
 		const lists = new Map();
-		let fragments = 0, lit = 0, excused = 0;
+		let fragments = 0, lit = 0;
 		for ( let t = 0; t < 60000; t ++ ) {
 
 			// a fragment near a random source (most fragments far from any are lit by none)
@@ -254,38 +255,37 @@ check( 'lookup: a fragment finds every source whose range holds it on screen', (
 			const listed = new Set( own.list );
 			for ( let i = 0; i < n; i ++ ) {
 
-				// strictly within the range (the window is 0 at its edge); a full cluster is checked below
+				// strictly within the range (the window is 0 at its edge)
 				const r = view[ i * 4 + 3 ];
 				const d2 = ( p[ 0 ] - view[ i * 4 ] ) ** 2 + ( p[ 1 ] - view[ i * 4 + 1 ] ) ** 2 + ( p[ 2 ] - view[ i * 4 + 2 ] ) ** 2;
 				if ( d2 >= ( r * 0.999 ) ** 2 ) continue;
 				lit ++;
 				assert( c >= 0, `fragment at depth ${ d } past the last slice ${ inView.slices[ 1 ] } is lit by ${ i }` );
-				assert( listed.has( i ) || own.n > PER_CLUSTER, `fragment in cluster ${ c } misses source ${ i }` );
-				if ( ! listed.has( i ) ) excused ++;
+				assert( listed.has( i ), `fragment in cluster ${ c } misses source ${ i }` );
 
 			}
 
 		}
-		assert( fragments > 10000 && excused < lit / 4, `too few fragments tested, or too many in full clusters (${ fragments }, ${ lit } lit, ${ excused } in full clusters)` );
-		console.log( `      ${ fragments } fragments, ${ lit } lit by a source, ${ excused } of those dropped by a full cluster` );
+		assert( fragments > 10000, `too few fragments tested (${ fragments })` );
+		console.log( `      ${ fragments } fragments, ${ lit } lit by a source` );
 
 	}
 
 } );
 
-check( 'overflow: a full cluster keeps the nearest, in order, and counts all', () => {
+check( 'crowd: a crowded cluster lists every source that touches it, in order', () => {
 
 	const e = lens();
-	// 40 sources stacked along the axis at 20-23.9 m, all reaching the centre's clusters there
-	const n = 40;
+	// 80 sources stacked along the axis at 20-27.9 m, all reaching the centre's clusters there (more
+	// than the 32 a cluster once held, past which the farthest were dropped)
+	const n = 80;
 	const view = new Float64Array( n * 4 );
-	for ( let i = 0; i < n; i ++ ) view.set( [ 0, 0, - ( 20 + ( ( i * 7 ) % n ) * 0.1 ), 6 ], i * 4 );
+	for ( let i = 0; i < n; i ++ ) view.set( [ 0, 0, - ( 20 + ( ( i * 7 ) % n ) * 0.1 ), 10 ], i * 4 );
 	const inView = sortInView( view, n, e, NEAR );
-	const c = lookup( [ 0, 0, - 22 ], e, inView.slices );
+	const c = lookup( [ 0, 0, - 24 ], e, inView.slices );
 	const { list, n: touching } = cluster( c, view, e, inView );
-	assert( touching === n, `counted ${ touching }, not ${ n }` );
-	assert( list.length === PER_CLUSTER, `listed ${ list.length }` );
-	assert( list.join() === inView.order.slice( 0, PER_CLUSTER ).join(), 'the list is not the nearest in order' );
+	assert( touching === n && list.length === n, `listed ${ list.length } of ${ touching }, not ${ n }` );
+	assert( list.join() === inView.order.join(), 'the list is not in the sorted order' );
 
 } );
 
