@@ -130,7 +130,7 @@ give: automation, A/B statistics and our own pass names.
 | Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
-| How much CPU time a frame the sea's life takes | `tools/island/sea-life-cpu.mjs` |
+| How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
