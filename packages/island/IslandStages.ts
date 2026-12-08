@@ -23,7 +23,7 @@ import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
 import { FreeCameraControls } from './camera/FreeCameraControls.ts';
 import { IslandCameraControls } from './camera/IslandCameraControls.ts';
-import { IslandTurn, landOutline } from './camera/IslandFraming.ts';
+import { IslandTurn, landOutline, shallowsOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
 import { Birds } from './life/birds/Birds.ts';
@@ -501,8 +501,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the island's terrain is a closed solid: it casts its front faces (SunShadow)
 	sunShadow.castFrontFaces( world.group );
 	// the camera grabs the island's ground (the chunks' grids, World.ts) and keeps its pivot over the land
-	// and its ring of shallows (the land's hull)
-	controls.setIsland( world.grounds, island.outline );
+	// and the shallows round it (their hull, from the floor's height field)
+	controls.setIsland( world.grounds, shallowsOutline( island.data.seabedField, island.outline ) );
 	frameLand();
 	// Drops stop on the first surface they meet: rock, turf, leaves (the meadow's blades are generated
 	// as they draw, Grass.ts, and stay out of the bake).

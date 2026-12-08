@@ -77,11 +77,11 @@ In the game these are the standard values. The settings menu changes the pan, ro
 speeds, the turn's direction and the keys, and can turn on moving at the screen's edge
 (`app/PlayerControl.ts`).
 
-The pivot stays over the land and its ring of shallows (their convex hull grown by 14 m). If you
-pull it past that area, it moves on against a growing resistance (at most 10 m farther) and springs
-back once you let go. `cameraInput=off`, or the GUI's Camera › move by hand, holds the view at its
-pose. Q and E, or a right or middle drag, then turn it about the land's centre, and the wheel does
-not zoom.
+The pivot stays over the land and its shallows: the convex hull of every point where the sea floor
+lies less than 10 m down, out to the edge of the reef platform. If you pull it past that area, it
+moves on against a growing resistance (at most 10 m farther) and springs back once you let go.
+`cameraInput=off`, or the GUI's Camera › move by hand, holds the view at its pose. Q and E, or a
+right or middle drag, then turn it about the land's centre, and the wheel does not zoom.
 
 ## Performance readout
 
