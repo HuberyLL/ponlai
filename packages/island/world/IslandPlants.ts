@@ -15,7 +15,8 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 // ring round the open middle (BambooGroves.ts), and beside them:
 // - The broadleaf trees (Broadleaf.ts): lone trees on the open meadow, landmarks far apart. One per
 //   `per` m² of the land (`least` to `most`), each standing `inland` m in from the coast (off its
-//   walk, WalkLoop.ts), `clear` m clear of every grove and `room` m from the others.
+//   walk, WalkLoop.ts), `clear` m clear of every grove and `room` m from the others. Parked while
+//   their look is reworked: `most` 0 places none (and so no ferns under their crowns).
 // - The banana clumps (Banana.ts): in small groups on the open side of a grove's edge, where the
 //   meadow meets the culms. Each cell of a world lattice (`cell`) looks for a point on a grove's
 //   edge (`edge`: the groves' density there) and, by its own draw (`chance`), starts a group there:
@@ -39,7 +40,7 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 // Plain numbers and no three.js.
 
 export const PLANTS = {
-	trees: { per: 2000, least: 1, most: 5, inland: 7, clear: 10, room: 26, lattice: 2 },
+	trees: { per: 2000, least: 0, most: 0, inland: 7, clear: 10, room: 26, lattice: 2 },
 	bananas: { cell: 8, tries: 32, edge: [ 0.02, 0.6 ] as const, chance: 1, clumps: [ 2, 5 ] as const, spread: 2.2, out: [ 1.2, 3.5 ] as const, open: 0.15 },
 	ferns: {
 		cell: 1.6, shade: [ 0.35, 0.9 ] as const, shadeChance: 0.9,

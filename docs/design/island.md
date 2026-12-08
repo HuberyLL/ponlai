@@ -388,8 +388,9 @@ for when it returns:
 The island is a flat top to build on, so it holds few plants, each kind in the place where it adds a
 layer of its own to the meadow and the groves.
 
-- Broadleaf trees stand alone on the open meadow, far apart and clear of the groves: one to five, by
-  the land's area. Each is a landmark the eye finds from the island view, never part of a wood.
+- Broadleaf trees stand alone on the open meadow, far apart and clear of the groves, each a
+  landmark the eye finds from the island view, never part of a wood. They are parked while their
+  look is reworked: the island grows none.
 - Bananas stand in small groups of two to five clumps on the open side of a grove's edge, where
   the meadow meets the culms: a mid-height layer between the grass and the bamboo.
 - Ferns grow low in the shade just inside a grove's edge, in a ring under each broadleaf tree's
