@@ -24,7 +24,7 @@ export { loadTier, qualityProfile } from './Quality.ts';
 export { debugFlags, setDebugFlag } from './debug/DebugFlags.ts';
 export { FrameStats } from './debug/FrameStats.ts';
 export { TEST_MODE } from './debug/TestMode.ts';
-export { tune, tuneApply, tuneObject, tuneUniform } from './debug/Tune.ts';
+export { tune, tuneApi, tuneApply, tuneObject, tuneUniform } from './debug/Tune.ts';
 export { GAIN, WIND_VIEW } from './debug/WindView.ts';
 export { CANOPY_SHADE } from './lighting/AmbientSample.ts';
 export type { AmbientReceiver } from './lighting/AmbientSample.ts';
