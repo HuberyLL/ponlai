@@ -85,8 +85,9 @@ past Taiwan, the Ryukyu Islands and southern Japan: the species a diver meets th
 colours and gaits. Their sizes are the island view's, which looks down from tens of metres and
 loses a fish of its common size: the broad animals (the ray, the turtle, the whale shark) are as
 large as their species grow, the slender large ones (the shark, the trevally) about a third longer
-than that, and the schooling fish and the jellies one and a half times to twice their species'
-largest, in schools and swarms of fewer over the same water. The sizes below are the drawn ones.
+than that, and the schooling fish and the jellies one and a half times to two and a half times
+their species' largest. A school's many fish are what makes it read from that height, spread with
+their length, so a school covers more water than its species' does. The sizes below are the drawn ones.
 Each kind lives where its species does, and its groups, their members and their routes derive from
 the land (the coast's distance, the floor's depth, the seagrass cover, the reef's bodies and the
 passes through it), so a larger island carries more of them. They live all over the shallows, which
@@ -99,7 +100,7 @@ the island view they read as the creatures section above asks: a school's glint,
 shallows, a back breaking the surface.
 
 - Along the shore, just under the surface over the bare sand at its foot, hardyhead silversides
-  (Atherinomorus lacunosus, 22 to 30 cm) in dense schools of some two hundred, their silver flanks
+  (Atherinomorus lacunosus, 25 to 35 cm) in dense schools of some three hundred, their silver flanks
   flashing as a school turns; by night spread out, feeding.
 - Along the same sand, grey mullet (Mugil cephalus, 70 to 95 cm) in loose shoals strung out along
   the shore.
@@ -130,8 +131,8 @@ shallows, a back breaking the surface.
   (Chromis viridis, 16 to 20 cm) hovering close over the corals, and small groups of knobsnout
   parrotfish (Scarus ovifrons, 0.75 to 1.1 m), dark greenish blue, grazing the flats in water a
   metre deep.
-- In the passes through the reef, in mid-water where the current runs, schools of some sixty
-  double-lined fusiliers (Pterocaesio digramma, 35 to 48 cm), blue-green above and white
+- In the passes through the reef, in mid-water where the current runs, schools of some eighty
+  double-lined fusiliers (Pterocaesio digramma, 40 to 50 cm), blue-green above and white
   below, two thin yellow lines along each flank, picking plankton.
 
 The schools (the silversides, the mullet, the chromis and the fusiliers) move as schools: each fish
