@@ -26,7 +26,7 @@ import type { FishSkin } from './SwimmerMaterial.ts';
 
 // ------------------------------------------------------------------ the hardyhead silverside
 
-/** Atherinomorus lacunosus, the hardyhead silverside: 9 to 13 cm (here 22 to 30), slender, the head broad and flat
+/** Atherinomorus lacunosus, the hardyhead silverside: 9 to 13 cm (here 25 to 35), slender, the head broad and flat
  * on top, a large eye, two small dorsal fins far apart, a forked tail; a greenish grey back over a
  * broad silver band along the flank (tidewater's slender silverside, its head broadened and the one
  * dorsal fin made two). Schools of hundreds keep just under the surface over the sand close
@@ -215,7 +215,7 @@ export const PARROTFISH_SKIN: FishSkin = {
 	eye: { u: 0.1, y: 0.07, r: 0.018 },
 };
 
-/** Pterocaesio digramma, the double-lined fusilier: 20 to 30 cm (here 35 to 48), slender and fusiform (its depth
+/** Pterocaesio digramma, the double-lined fusilier: 20 to 30 cm (here 40 to 50), slender and fusiform (its depth
  * some 3.7 in the standard length), a small mouth, one low dorsal fin, a deeply forked tail; blue to
  * greenish above and white below, two thin yellow lines along the flank, the lower just under the
  * lateral line, the tail's lobes tipped black (FishBase). Schools pick plankton in mid-water round

@@ -24,7 +24,7 @@ import * as SP from './SeaSpecies.ts';
 // The kinds, a warm coast's fringing reef's animals (SeaSpecies.ts; docs/design/life-and-islanders.md,
 // The sea):
 //   - grey mullet in loose shoals over the bare sand of the moat behind the reef
-//   - hardyhead silversides in dense schools of some two hundred just under the surface over the same
+//   - hardyhead silversides in dense schools of some three hundred just under the surface over the same
 //     sand, their flanks flashing as the school turns
 //   - one or two green turtles at home along the seagrass meadows' edges, low over the sand beside
 //     them and just over the meadows' shoots, swimming on a little and stopping to crop the grass,
@@ -45,8 +45,9 @@ import * as SP from './SeaSpecies.ts';
 // Their sizes are the island view's (it looks down from tens of metres, and a fish of its common
 // size is lost in it): the broad ones (the ray, the turtle, the whale shark) as large as their
 // species grow, the slender large ones (the shark, the trevally) about a third longer than that, the
-// schooling fish and the jellies one and a half times to twice their species' largest, in schools
-// and swarms of fewer over the same water.
+// schooling fish and the jellies one and a half times to two and a half times their species'
+// largest. A school's many fish are what makes it read from that height: its members spread with
+// their length, so a school covers more water than its species' does.
 
 const TAU = Math.PI * 2;
 // where a moon jelly's light ends (m from its bell): by then its light has fallen, by the distance
@@ -377,7 +378,7 @@ export function kinds(): Kind[] {
 	return [
 		{
 			name: 'mullet', motion: 'fish', layer: 'flow', casts: true, night: 'rest', anatomy: SP.MULLET, geometry: () => fishGeometry( SP.MULLET, 1 ),
-			count: { by: 'water', each: 1500 }, members: [ 18, 48 ],
+			count: { by: 'water', each: 1500 }, members: [ 25, 60 ],
 			// the detritus of the bare sand, grazed off its top by day; by night in loose shoals at rest inshore
 			ways: { food: 'detritus', hungry: 400, sate: 80, about: 'day', range: 10, roam: 32, linger: [ 2, 8 ] },
 			scale: [ 0.7, 0.95 ], speed: [ 0.5, 0.7 ], freq: [ 1.8, 2.4 ], amp: 0.085, fold: 0.7,
@@ -399,24 +400,24 @@ export function kinds(): Kind[] {
 			course: { water: ( H ) => moat( H, 1.8, - 1.6, - 6, - 2 ), patrol: { reach: [ 8, 18 ], least: 6, step: 3 }, loop: { points: 5, radius: [ 4, 9 ] }, height: ( H ) => ( x, z ) => Math.min( H.floor( x, z ) + 1.5, - 0.8 ) },
 		},
 		{
-			// hardyhead silversides: dense schools of some two hundred just under the surface over the sand
+			// hardyhead silversides: dense schools of some three hundred just under the surface over the sand
 			// and the seagrass of the shallows, their flanks flashing as the school turns. By day the schools lie
 			// along the shore, slow and close; at the evening twilight they break up and feed on the
 			// plankton through the night, spread out just under the surface (Hobson 1972 and 1973, on
 			// the silversides of Kaneohe Bay and Majuro: by day in inactive schools inshore, by night
 			// dispersed and feeding near the surface)
 			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', nightDepth: 0.45, anatomy: SP.SILVERSIDE, geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
-			count: { by: 'water', each: 1250 }, members: [ 160, 280 ],
+			count: { by: 'water', each: 1250 }, members: [ 250, 450 ],
 			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'night', range: 10, roam: 32, linger: [ 2, 10 ] },
-			scale: [ 0.22, 0.3 ], speed: [ 0.25, 0.4 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
+			scale: [ 0.25, 0.35 ], speed: [ 0.25, 0.4 ], freq: [ 3.5, 4.8 ], amp: 0.09, fold: 0.75,
 			clear: 0.3, ceiling: - 0.18, pitch: 0.3, bank: 0.6, flash: 0.5,
 			formation: ( rng, _k, n ) => {
 
 				const s = Math.sqrt( n / 210 );
-				return inEllipsoid( rng, 2.4 * s, 1.2 * s, 0.25 );
+				return inEllipsoid( rng, 2.8 * s, 1.4 * s, 0.3 );
 
 			},
-			wander: [ 0.12, 0.08, 0.05 ], wanderPeriod: [ 3, 6 ],
+			wander: [ 0.14, 0.09, 0.05 ], wanderPeriod: [ 3, 6 ],
 			// tight and of one heading: a short repulsion, a strong alignment, the school's common
 			// heading well kept; quick to turn and to burst away
 			school: {
@@ -574,7 +575,7 @@ export function kinds(): Kind[] {
 			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, geometry: () => fishGeometry( SP.CHROMIS, 2 ),
 			// (a group on every reef, and one more per 330 m² of reef: the large reefs, the flats above
 			// all, hold several, spread over them)
-			count: { by: 'reefs', each: 330, every: true }, members: [ 40, 80 ],
+			count: { by: 'reefs', each: 330, every: true }, members: [ 60, 120 ],
 			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0, roam: 12, linger: [ 4, 14 ] },
 			scale: [ 0.16, 0.2 ], speed: [ 0.1, 0.16 ], freq: [ 3.5, 5 ], amp: 0.08, fold: 0.4,
 			// (over the flats' corals out to the crest, in water under a metre deep, a hand's breadth
@@ -616,20 +617,20 @@ export function kinds(): Kind[] {
 			course: { water: ( H ) => ( x, z ) => H.offStones( x, z, 0.4 ) && H.floor( x, z ) < - 0.95 && behind( H, x, z ), loop: { points: 6, radius: ( home ) => [ home.reef!.size + 1.5, home.reef!.size + 5 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 0.45 + q() * 0.4, - 0.5 ) },
 		},
 		{
-			// schools of some sixty picking plankton in mid-water where the current runs: in
+			// schools of some eighty picking plankton in mid-water where the current runs: in
 			// the passes through the reef; into the reef at the pass's side and out of sight by night
 			name: 'fusiliers', motion: 'fish', layer: 'flow', casts: true, night: 'shelter', anatomy: SP.FUSILIER, geometry: () => fishGeometry( SP.FUSILIER, 2 ),
-			count: { by: 'water', each: 450 }, members: [ 36, 96 ],
+			count: { by: 'water', each: 450 }, members: [ 50, 110 ],
 			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', inPlace: true, range: 0, roam: 28, linger: [ 0, 4 ] },
-			scale: [ 0.35, 0.48 ], speed: [ 0.3, 0.45 ], freq: [ 2.8, 3.6 ], amp: 0.08, fold: 0.7,
+			scale: [ 0.4, 0.5 ], speed: [ 0.3, 0.45 ], freq: [ 2.6, 3.3 ], amp: 0.08, fold: 0.7,
 			clear: 1, ceiling: - 0.8, pitch: 0.3, bank: 0.6, flash: 0.25,
 			formation: ( rng, _k, n ) => {
 
 				const s = Math.cbrt( n / 60 );
-				return inEllipsoid( rng, 2.4 * s, 1.6 * s, 0.8 * s );
+				return inEllipsoid( rng, 2.6 * s, 1.7 * s, 0.8 * s );
 
 			},
-			wander: [ 0.25, 0.2, 0.12 ], wanderPeriod: [ 4, 8 ],
+			wander: [ 0.27, 0.22, 0.12 ], wanderPeriod: [ 4, 8 ],
 			// a stream: each fish sees only the water ahead and its sides (the blind cone two hundred
 			// degrees), so it follows those ahead and none pulls it back; a strong alignment and
 			// following, a weak attraction, cruises that differ, and the reach drawn out far along the
