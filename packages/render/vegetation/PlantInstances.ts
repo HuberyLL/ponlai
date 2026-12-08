@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, clamp, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, attribute, cameraPosition, clamp, cos, float, instanceIndex, length, mix, normalGeometry, normalLocal, positionGeometry, select, sin, sqrt, step, uint, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { hash3i } from '../util/noise.ts';
 import { stippleThreshold } from './Coverage.ts';
 import { LEVEL_SWITCH, THIN, levelFade, thinShareNode, viewSwitchScale } from './Lod.ts';
@@ -9,9 +9,9 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU: the
 // path any authored plant (a mesh of stem, branches and leaf cards, made once) takes. Today the
-// bamboo (Bamboo.ts), the yunpeng (Yunpeng.ts) and the plant bed's broadleaf trees, ferns and
-// bananas (Broadleaf.ts, Fern.ts, Banana.ts); the meadow keeps its own blades generated per view
-// (Grass.ts).
+// bamboo (Bamboo.ts), the yunpeng (Yunpeng.ts), the plant bed's broadleaf trees, ferns and
+// bananas (Broadleaf.ts, Fern.ts, Banana.ts), and the sea floor's seagrass and Sargassum
+// (island/life/FloorLife.ts); the meadow keeps its own blades generated per view (Grass.ts).
 //
 // - Prototypes: a kind builds a few meshes of one upright plant at the origin (the bamboo: four
 //   heights by two girths), each at a near level (the full mesh) and a far one (fewer sides, rings
@@ -42,10 +42,21 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   dropped pixel's threshold lies above any alpha, a kept pixel keeps its own test, so a
 //   kept leaf pixel keeps its edge's coverage band. The depth prepass copies the alpha test (VegetationPrepass.ts), so the leaves' shaded
 //   draw stays an equal-depth draw.
-// - Thinning: a kind may thin instead (`thin`, by Lod.ts THIN), a small plant set close (a fern)
-//   with one level at every distance: from the switch's start on, the cull keeps a share of its
-//   plants, each by a fixed rank (`thinRank`), and the vertex stage shrinks the ones about to go and
-//   widens the rest. The cameras that draw every plant whole take every plant at its size.
+// - Thinning: a kind may thin (`thin`, by Lod.ts THIN), a small plant set close (a fern) with one
+//   level at every distance, or a plant of many fine parts (the seagrass's blades) beside its two:
+//   from a reference distance on (the switch's start, or a share of it: `thin.reference`, where the
+//   kind's finest parts grow too thin on screen), the cull keeps a share of its plants, each by a
+//   fixed rank (`thinRank`), and the vertex stage shrinks the ones about to go and widens the rest.
+//   The cameras that draw every plant whole take every plant at its size.
+// - A share kept (`share`, a uniform): a kind whose number a setting sets on a running page (the
+//   Sargassum's, by the tier's `seaFloor`) keeps the plants whose rank lies under it, in the cull
+//   and in the cameras that draw it whole, so a change of the setting draws what a fresh load with
+//   it draws without laying the plants out again. Under thinning, the share kept is both shares'
+//   product.
+// - A kind that casts into no map of the sun (`casts` false: the sea floor's plants, under the
+//   water) takes no part in the sun's map or the rain's bake; a map of its own draws it from a rest
+//   caster (`restCaster`: one level's every plant at rest, placed as the vertex stage places them,
+//   from arguments of its own).
 // - Cameras: the view's perspective cameras draw through the cull, each through a view of its own
 //   (CULL_VIEWS: the scene camera's 0, the sea's mirror camera's 1, `userData.cullView`), with its
 //   own visible list, indirect arguments and switch distance (`userData.switchScale`, Lod.ts
@@ -154,6 +165,8 @@ export interface PlantVertex {
 	load: F;
 	/** the kind's own values, in the vertex stage and as a varying */
 	look: V4; lookVarying: V4;
+	/** the plant's scale (`PlantInstance.scale`) */
+	scale: F;
 }
 
 /** A prototype's vertex placed for a plant material's vertex stage (`placeVertex`). */
@@ -258,8 +271,11 @@ export class PlantInstances {
 	readonly cull: VegetationCull<PlantRecord>;
 	private readonly draws: PlantDraw[];
 	private nodes: PlantVertex | null = null;
-	// whether the kind thins (see the header)
+	// whether the kind thins, and from what share of the switch's start (see the header)
 	private readonly thin: boolean;
+	private readonly thinFrom: number;
+	// the share of the plants kept (see the header), and whether the plants carry their rank
+	private readonly share: THREE.UniformNode<'float', number> | null;
 	// the far level's share in the switch's band and the draw's sign, a varying (`vertex`)
 	private fade: THREE.Node<'vec2'> | null = null;
 	// every draw's arguments for the cameras that draw every plant at its near level (see the
@@ -267,10 +283,13 @@ export class PlantInstances {
 	// render object whatever the camera (a count above 1 would key a mesh's program by the object)
 	private readonly whole: THREE.IndirectStorageBufferAttribute;
 
-	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean } ) {
+	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean | { reference: number }; share?: THREE.UniformNode<'float', number>; casts?: boolean } ) {
 
 		this.draws = options.draws;
-		const thin = this.thin = options.thin ?? false;
+		const thin = this.thin = options.thin !== undefined && options.thin !== false;
+		const thinFrom = this.thinFrom = typeof options.thin === 'object' ? options.thin.reference : 1;
+		const share = this.share = options.share ?? null;
+		const ranked = thin || share !== null;
 		this.roots = options.parts.map( ( name ) => Object.assign( new THREE.Group(), { name } ) );
 		const payload: CullPayload<PlantRecord> = {
 			buffers: [ 'place', 'form', 'bend', 'look', 'level' ].map( ( name ) => ( { name, floats: 4, itemSize: 4 } ) ),
@@ -280,7 +299,7 @@ export class PlantInstances {
 				const p = r.plant, d = r.draw;
 				arrays.place.set( [ p.x, p.y, p.z, p.yaw ], i * 4 );
 				arrays.form.set( [ p.scale, p.girth, p.limb, p.height ], i * 4 );
-				arrays.bend.set( [ p.lean, p.bow, p.load, thin ? thinRank( p ) : 0 ], i * 4 );
+				arrays.bend.set( [ p.lean, p.bow, p.load, ranked ? thinRank( p ) : 0 ], i * 4 );
 				arrays.look.set( p.look, i * 4 );
 				arrays.level.set( [ d.band[ 0 ], Math.min( d.band[ 1 ], 1e9 ), d.fade, p.width ], i * 4 );
 
@@ -295,16 +314,18 @@ export class PlantInstances {
 			},
 			// a draw keeps its plants inside its band of the switch's start distance
 			// (`far`: the view's metres of distance per metre of stem width at the switch); a thinning
-			// kind's, those its share keeps past the start (Lod.ts THIN)
+			// kind's, those its share keeps past the reference (Lod.ts THIN); a kind with a share kept,
+			// those under it
 			fold: { folded: ( slot, origin, camera, far, node ) => {
 
 				const level = node( 'level' ).element( slot ).toVar();
 				const d = length( origin.sub( camera ) );
 				const start = level.w.mul( far );
 				const out = d.lessThan( level.x.mul( start ) ).or( d.greaterThanEqual( level.y.mul( start ) ) );
-				if ( ! thin ) return out;
+				if ( ! ranked ) return out;
 				const rank = node( 'bend' ).element( slot ).w;
-				return out.or( rank.greaterThanEqual( thinShareNode( d, start ).mul( 1 + THIN.fade ) ) );
+				const kept: F = thin ? thinShareNode( d, start.mul( thinFrom ) ).mul( 1 + THIN.fade ).mul( share ?? 1 ) : share!;
+				return out.or( rank.greaterThanEqual( kept ) );
 
 			} },
 		};
@@ -327,8 +348,9 @@ export class PlantInstances {
 			mesh.castShadow = true;
 			mesh.receiveShadow = true;
 			mesh.userData.plantDraw = k;
-			// the rain's bake and the sun's map draw the near level, whole (see the header)
-			if ( draw.band[ 0 ] !== 0 ) {
+			// the rain's bake and the sun's map draw the near level, whole (see the header), but a kind
+			// that casts into neither
+			if ( draw.band[ 0 ] !== 0 || options.casts === false ) {
 
 				mesh.castShadow = false;
 				mesh.userData.rainBake = false;
@@ -380,17 +402,19 @@ export class PlantInstances {
 		// the far level's share in the switch's band, none drawn directly; the draw's sign
 		const v = levelFade( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ).mul( float( 1 ).sub( direct ) );
 		this.fade = varying( vec2( v, level.z ), 'vPlantFade' );
-		// a thinning kind's plant, past the start: shrunk as its rank nears the share kept, widened by
-		// the share (Lod.ts THIN); whole where drawn directly
+		// a thinning kind's plant, past the reference: shrunk as its rank nears the share kept,
+		// widened by its distance's share (Lod.ts THIN); whole where drawn directly, but for a share
+		// kept (`share`), whose plants past it the cameras that draw every plant whole leave out
 		let size: V3 | null = null;
 		if ( this.thin ) {
 
-			const share = mix( thinShareNode( length( foot.sub( cameraPosition ) ), level.w.mul( scale ) ), float( 1 ), direct ).toVar( 'plantShare' );
-			const shrink = clamp( share.mul( 1 + THIN.fade ).sub( bend.w ).div( share.mul( THIN.fade ) ), 0, 1 );
-			const widen = float( 1 ).div( sqrt( share ) );
+			const thinned = mix( thinShareNode( length( foot.sub( cameraPosition ) ), level.w.mul( scale ).mul( this.thinFrom ) ), float( 1 ), direct ).toVar( 'plantShare' );
+			const kept = this.share ? thinned.mul( this.share ) : thinned;
+			const shrink = clamp( kept.mul( 1 + THIN.fade ).sub( bend.w ).div( kept.mul( THIN.fade ) ), 0, 1 );
+			const widen = float( 1 ).div( sqrt( thinned ) );
 			size = vec3( widen.mul( shrink ), shrink, widen.mul( shrink ) ).toVar( 'plantThin' );
 
-		}
+		} else if ( this.share ) size = vec3( step( bend.w, this.share ) );
 		this.nodes = {
 			place: ( point ) => {
 
@@ -407,8 +431,35 @@ export class PlantInstances {
 			foot, footVarying: varying( foot, 'vPlantFoot' ),
 			load: bend.z,
 			look, lookVarying: varying( look, 'vPlantLook' ),
+			scale: form.x,
 		};
 		return this.nodes;
+
+	}
+
+	/** The plants of `level` at rest, for a map of the kind's own (see the header): a geometry that
+	 * draws every one of them from arguments of its own, the world position of its vertex at rest
+	 * (the plants past the share kept, `share`, collapsed). The level's one draw
+	 * that runs on without end. `shape`: what the kind's material does to a prototype point by the
+	 * plant's `look` before placing it, done here too so a plant's shadow falls where it stands. */
+	restCaster( level: 0 | 1, shape?: ( point: V3, look: V4 ) => V3 ): { geometry: THREE.BufferGeometry; position: V3 } {
+
+		const k = this.draws.findIndex( ( d ) => d.level === level && d.band[ 1 ] === Infinity );
+		if ( k < 0 ) throw new Error( `PlantInstances: no draw of level ${ level } runs on without end` );
+		const draw = this.draws[ k ], range = this.cull.ranges[ k ];
+		const geometry = new THREE.BufferGeometry();
+		geometry.name = `${ draw.geometry.name } at rest`;
+		geometry.setIndex( draw.geometry.index );
+		for ( const [ name, attribute ] of Object.entries( draw.geometry.attributes ) ) geometry.setAttribute( name, attribute );
+		geometry.setIndirect( new THREE.IndirectStorageBufferAttribute( new Uint32Array( [ draw.geometry.index!.count, range.count, 0, 0, 0 ] ), 1 ) );
+		const slot = uint( range.start ).add( instanceIndex );
+		const read = ( name: string ) => this.cull.node( name, 'vec4', true ).element( slot ) as unknown as V4;
+		const place = read( 'place' ), form = read( 'form' ), bend = read( 'bend' );
+		const part = attribute<'vec2'>( PLANT_PART, 'vec2' );
+		const point = shape ? shape( positionGeometry, read( 'look' ) ) : positionGeometry;
+		const placed = plantPlace( point, part.x, part.y, place, form, bend );
+		const position = this.share ? place.xyz.add( placed.sub( place.xyz ).mul( step( bend.w, this.share ) ) ) : placed;
+		return { geometry, position };
 
 	}
 

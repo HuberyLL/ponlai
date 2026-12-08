@@ -4,7 +4,7 @@ import {
 	cross, fwidth, positionGeometry, normalGeometry, normalLocal, positionPrevious, cameraPosition, distance, step, length,
 	normalize, sign, dFdx, dFdy, positionView, normalView, positionWorld, varying,
 } from 'three/tsl';
-import { type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
+import { type PlantVertex, type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
 import { CLAM, FLOOR_PART, TABLE_RIM } from './FloorGeometry.ts';
 import type { FloorPalette } from './FloorSpecies.ts';
 
@@ -18,9 +18,12 @@ type V4 = THREE.Node<'vec4'>;
 // The material of the sea floor's fixed life, one per kind: placed from its instance, moved by the
 // swell, painted from the vertex's data.
 //
-// The instances carry iPlace ( x, y, z, scale ), iTurn (a unit quaternion: the model's up onto the
-// surface it grows on, and its own heading) and iVary ( a random number, the morph, the plate's
-// tier, unused ). The vertex stage:
+// A colony is read through a FloorInstance: by default from the instances' attributes, iPlace
+// ( x, y, z, scale ), iTurn (a unit quaternion: the model's up onto the surface it grows on, and
+// its own heading) and iVary ( a random number, the morph, the plate's tier, unused ) (FloorLife.ts's
+// corals and animals); a plant drawn through the shared plants (render/vegetation/PlantInstances.ts:
+// the seagrass, the Sargassum) gives its own (`plantFloorInstance`), placed by the plants' rule and
+// switched and thinned by them, so it takes neither `lod` nor `thin` here. The vertex stage:
 //   - gives a colony its own outline (`warp`, a share): the model is stretched round its axis by
 //     1 + warp ( 0.6 sin( 2 a + phi1 ) + 0.4 sin( 3 a + phi2 ) ) at the angle a of a point round
 //     it, the phases from the colony's random number (FloorLife.ts `tiers` reads the same outline)
@@ -126,7 +129,7 @@ export const TISSUE_UNDER_WATER = 0.016;
 // the least width of a thin kind's blade on screen (render pixels): a narrower one is widened and
 // its shoots thinned to keep the coverage; two, as a blade a pixel wide shades about twice its
 // pixels in the GPU's 2x2 quads
-const MIN_PIXELS = 2;
+export const MIN_PIXELS = 2;
 // the screen size (render pixels, the colony's bounding radius across) below which a kind with two
 // levels draws its far one: there a far level's hundred-odd triangles still give each a few
 // pixels, while the near level's hundreds crowd into the GPU's 2x2 quads
@@ -210,6 +213,55 @@ const reliefNormal = ( height: F ): V3 => {
 
 };
 
+/** A colony as the material reads it (see the header): its foot and scale and its random number in
+ * the vertex stage; a model point (at scale 1) and a model direction placed in the world at rest;
+ * and, for the painter in the fragment stage, its random number, morph and scale. */
+export interface FloorInstance {
+	foot: V3; scale: F; seed: F;
+	at( p: V3 ): V3;
+	turn( d: V3 ): V3;
+	paint: { seed: F; morph: F; scale: F };
+}
+
+// a colony read from the instances' attributes (see the header)
+function attributeInstance(): FloorInstance {
+
+	const place = attribute( 'iPlace', 'vec4' ), turn = attribute( 'iTurn', 'vec4' ), vary = attribute( 'iVary', 'vec4' );
+	return {
+		foot: place.xyz, scale: place.w, seed: vary.x,
+		at: ( p ) => rotateQ( turn, p.mul( place.w ) ).add( place.xyz ),
+		turn: ( d ) => rotateQ( turn, d ),
+		paint: { seed: vary.x, morph: vary.y, scale: place.w },
+	};
+
+}
+
+/** A model point (or direction) `p` turned by a plant's own heading `angle` (rad, about the
+ * vertical, as three turns an object): what a colony drawn through the shared plants does to its
+ * model before the plants place it (`plantFloorInstance`, and its casters at rest, FloorLife.ts). */
+export const floorHeading = ( p: V3, angle: F ): V3 => {
+
+	const c = cos( angle ), n = sin( angle );
+	return vec3( p.x.mul( c ).add( p.z.mul( n ) ), p.y, p.z.mul( c ).sub( p.x.mul( n ) ) );
+
+};
+
+/** A plant of the shared plants (render/vegetation/PlantInstances.ts) as a colony: its `look` is
+ * ( random number, morph, its own heading, scale ), the heading applied to the model before the
+ * plants place it (`floorHeading`), so it turns as the colony did on its own. The plants lean the
+ * placed model over the floor, but turn its normals by the heading and their yaw alone: the lean
+ * is a few degrees (FloorLife.ts's sites). */
+export function plantFloorInstance( v: PlantVertex ): FloorInstance {
+
+	return {
+		foot: v.foot, scale: v.scale, seed: v.look.x,
+		at: ( p ) => v.place( floorHeading( p, v.look.z ) ),
+		turn: ( d ) => v.turn( floorHeading( d, v.look.z ) ),
+		paint: { seed: v.lookVarying.x, morph: v.lookVarying.y, scale: v.lookVarying.w },
+	};
+
+}
+
 /** How a kind's model is shaped at rest, per colony: warped round its axis by `warp`, stretched up by
  * up to `tall`, its plate lifted on a stalk of `lift` (FloorLife.ts FloorKind). */
 export interface FloorShape { warp?: number; tall?: number; lift?: number }
@@ -267,13 +319,13 @@ export function floorCasterPosition( o: FloorShape ): V3 {
 }
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; instance?: FloorInstance } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
 	if ( o.doubleSided ) mat.side = THREE.DoubleSide;
 	const aData = attribute( 'aData', 'vec4' ), aSide = attribute( 'aSide', 'vec3' );
-	const place = attribute( 'iPlace', 'vec4' ), turn = attribute( 'iTurn', 'vec4' ), vary = attribute( 'iVary', 'vec4' );
+	const I = o.instance ?? attributeInstance();
 	const part = floor( aData.y.add( 0.01 ) );
 	const S = o.swell;
 
@@ -298,35 +350,35 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		const TAU = 2 * Math.PI;
 		if ( own.mode === 'blade' ) {
 
-			const seed = fract( aData.z.mul( 7.13 ).add( vary.x.mul( 13.7 ) ) );
+			const seed = fract( aData.z.mul( 7.13 ).add( I.seed.mul( 13.7 ) ) );
 			const rate = mix( float( own.rate[ 0 ] ), float( own.rate[ 1 ] ), seed );
 			return face.mul( size.mul( sin( t.mul( rate ).sub( s.div( own.wave ) ).add( seed.mul( 7.31 ) ).mul( TAU ) ) ) );
 
 		}
-		const a = vary.x.mul( TAU * 3 ), one = vec3( cos( a ), 0, sin( a ) ), two = vec3( sin( a ).negate(), 0, cos( a ) );
-		const rate = mix( float( own.rate[ 0 ] ), float( own.rate[ 1 ] ), fract( vary.x.mul( 5.3 ) ) );
+		const a = I.seed.mul( TAU * 3 ), one = vec3( cos( a ), 0, sin( a ) ), two = vec3( sin( a ).negate(), 0, cos( a ) );
+		const rate = mix( float( own.rate[ 0 ] ), float( own.rate[ 1 ] ), fract( I.seed.mul( 5.3 ) ) );
 		const k = 1 / own.wave;
 		const first = sin( t.mul( rate ).add( dot( p, vec3( 0.71 * k, 0.45 * k, 0.54 * k ) ) ).mul( TAU ) );
-		const second = sin( t.mul( rate.mul( 1.37 ) ).add( dot( p, vec3( - 0.48 * k, 0.62 * k, 0.62 * k ) ) ).add( vary.x.mul( 3.1 ) ).mul( TAU ) );
+		const second = sin( t.mul( rate.mul( 1.37 ) ).add( dot( p, vec3( - 0.48 * k, 0.62 * k, 0.62 * k ) ) ).add( I.seed.mul( 3.1 ) ).mul( TAU ) );
 		return one.mul( first ).add( two.mul( second ).mul( 0.6 ) ).mul( size );
 
 	};
 
 	mat.positionNode = Fn( () => {
 
-		normalLocal.assign( rotateQ( turn, normalGeometry ) );
+		normalLocal.assign( I.turn( normalGeometry ) );
 		// the model's point, widened with the distance (a thin kind); a shoot past its share is not
 		// drawn: its vertices collapse to one point, without the swell's work
 		const p = positionGeometry.toVar();
 		const keep = float( 1 ).toVar();
 		const tall = restShape( p, o );
 		// its normal by the stretch's inverse transpose, as the stretch tilts its sides
-		if ( tall ) normalLocal.assign( rotateQ( turn, normalize( vec3( normalGeometry.x, normalGeometry.y.div( tall ), normalGeometry.z ) ) ) );
+		if ( tall ) normalLocal.assign( I.turn( normalize( vec3( normalGeometry.x, normalGeometry.y.div( tall ), normalGeometry.z ) ) ) );
 		if ( o.thin ) {
 
-			const footprint = distance( cameraPosition, place.xyz ).mul( S.pixelAngle );
-			const widen = max( footprint.mul( MIN_PIXELS ).div( place.w.mul( o.thin ) ), 1 ).toVar();
-			keep.assign( step( vary.x, float( 1 ).div( widen ) ) );
+			const footprint = distance( cameraPosition, I.foot ).mul( S.pixelAngle );
+			const widen = max( footprint.mul( MIN_PIXELS ).div( I.scale.mul( o.thin ) ), 1 ).toVar();
+			keep.assign( step( I.seed, float( 1 ).div( widen ) ) );
 			p.addAssign( aSide.mul( widen.sub( 1 ) ) );
 
 		}
@@ -335,7 +387,7 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			// a kind with two levels (FloorLife.ts): each mesh draws the instances of its own level,
 			// the near one while the colony spans more than its kind's pixels on screen (LOD_PIXELS
 			// unless the kind sets its own)
-			const size = place.w.mul( o.lod.extent ).div( distance( cameraPosition, place.xyz ).mul( S.pixelAngle ) );
+			const size = I.scale.mul( o.lod.extent ).div( distance( cameraPosition, I.foot ).mul( S.pixelAngle ) );
 			const far = step( size, o.lod.pixels );
 			keep.mulAssign( select( attribute( 'aLod', 'float' ).greaterThan( 0.5 ), far, float( 1 ).sub( far ) ) );
 
@@ -343,7 +395,7 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 		const now = vec3( 0 ).toVar(), before = vec3( 0 ).toVar();
 		If( keep.greaterThan( 0.5 ), () => {
 
-			const at = rotateQ( turn, p.mul( place.w ) ).add( place.xyz ).toVar();
+			const at = I.at( p ).toVar();
 			const W = o.sway;
 			if ( ! W ) {
 
@@ -355,8 +407,8 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			// the water at the point's height over the colony (built here, with the shader: the sea's
 			// waves are attached after the world is made), as the point at the arc length s follows it,
 			// `lag` seconds a metre late: each cascade's excursion and its rate a phase omega tau back
-			const flow = o.waveMaps.flowAt( place.xz, at.y, W.least );
-			const s = aData.x.mul( place.w ).toVar();
+			const flow = o.waveMaps.flowAt( I.foot.xz, at.y, W.least );
+			const s = aData.x.mul( I.scale ).toVar();
 			const tau = s.mul( W.lag ).toVar();
 			let e: V2 = vec2( 0 ), rate: V2 = vec2( 0 ), speed: V2 = vec2( 0 );
 			for ( const f of flow ) {
@@ -372,10 +424,10 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 			// the flutter: its size (m), grown from the holdfast as the bend is and faded out where it
 			// is under half a pixel (a far meadow's leaves are under one)
 			const own = W.flutter, s2 = s.mul( s );
-			const footprint = distance( cameraPosition, place.xyz ).mul( S.pixelAngle );
+			const footprint = distance( cameraPosition, I.foot ).mul( S.pixelAngle );
 			const size = length( speed ).mul( own.gain ).add( own.amplitude ).mul( s2.div( s2.add( W.stiffness ** 2 ) ) )
 				.mul( smoothstep( 0.5, 2, float( own.amplitude ).div( footprint ) ) ).toVar();
-			const face = rotateQ( turn, normalGeometry ).toVar();
+			const face = I.turn( normalGeometry ).toVar();
 			now.assign( bent( at, lagged, s, W, flutterAt( own, S.time, s, p, face, size ) ) );
 			if ( TEMPORAL ) before.assign( bent( at, lagged.sub( moving.mul( S.time.sub( S.previousTime ) ) ), s, W, flutterAt( own, S.previousTime, s, p, face, size ) ) );
 
@@ -387,10 +439,10 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	if ( TEMPORAL ) mat.userData.previousPosition = true;
 
 	// a canopy: how far its leaves are resolved, and its plane's height (world y), per instance
-	const resolved = o.canopy ? varying( smoothstep( CANOPY_PIXELS[ 0 ], CANOPY_PIXELS[ 1 ], place.w.mul( o.canopy.leaf ).div( distance( cameraPosition, place.xyz ).mul( S.pixelAngle ) ) ) ) : undefined;
-	const canopyHeight = o.canopy ? varying( place.y.add( rotateQ( turn, vec3( 0, o.canopy.height, 0 ) ).y.mul( place.w ) ) ) : undefined;
-	const seed = vary.x, morph = vary.y;
-	const surface = o.paint( aData, part, positionGeometry, pick( o.palette.main, morph ), pick( o.palette.tip, morph ), seed, place.w, resolved );
+	const resolved = o.canopy ? varying( smoothstep( CANOPY_PIXELS[ 0 ], CANOPY_PIXELS[ 1 ], I.scale.mul( o.canopy.leaf ).div( distance( cameraPosition, I.foot ).mul( S.pixelAngle ) ) ) ) : undefined;
+	const canopyHeight = o.canopy ? varying( I.foot.y.add( I.turn( vec3( 0, o.canopy.height, 0 ) ).y.mul( I.scale ) ) ) : undefined;
+	const { seed, morph, scale } = I.paint;
+	const surface = o.paint( aData, part, positionGeometry, pick( o.palette.main, morph ), pick( o.palette.tip, morph ), seed, scale, resolved );
 	mat.colorNode = surface.color;
 	mat.roughnessNode = surface.rough;
 	mat.metalnessNode = float( 0 );
