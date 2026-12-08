@@ -199,6 +199,10 @@ from the homes already laid, its own kind's and, at half the weight, its layer's
 the kinds lie staggered rather than heaped together and no part of the shallows is left bare while
 another holds two. The schools' homes keep in from their water's edge as well, so a pass's fish do
 not sit at the reef's crest. A reef kind with a group on every reef takes one on each reef first.
+The kinds that keep near the shore count the shore from where the water first grows deep enough
+for them, not from the land: where the floor falls fast that is the shore's foot, and where it
+shelves slowly, a gentle beach or a ring island's lagoon, it is the shelf's edge, so every coast
+holds them alike.
 At each moment the groups keep apart too: a group roaming round its home goes first where no other
 group of its layer is staying or heading, then where the water has gone longest without fish. A
 predator settles only where its route comes close enough to perceive four or more of its prey's
