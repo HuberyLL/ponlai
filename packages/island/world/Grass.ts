@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, Loop, abs, acos, atan, cameraPosition, ceil, cameraViewMatrix, clamp, cos, cross, diffuseColor, dot, exp2, faceDirection,
-	float, floor, instanceIndex, int, ivec2, length, localId, log2, max, min, mix, normalize,
+	Fn, If, Loop, abs, acos, atan, cameraPosition, cameraViewMatrix, clamp, cos, cross, diffuseColor, dot, faceDirection,
+	float, floor, instanceIndex, int, ivec2, length, localId, max, min, mix, normalize,
 	select, sin, smoothstep, sqrt, step, storage, textureLoad, uint, uniform, varying, vec2, vec3, vec4,
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
@@ -33,7 +33,7 @@ import { BARE_GROUND, FULL_LENGTH, GRASS_SHADOW, groundHeights, groundMap, groun
 //   clump (a Voronoi cell) and its own hash; its facing's static sum (its own, out of its clump,
 //   the clump's way and down the slope of the ground map), to which the vertex stage adds the
 //   wind's heading (`bladeFacing`); its lean, bend and tip offset; its width, from its clump too,
-//   which the LOD widens as it thins the blades far off.
+//   which the thinning widens as it drops blades far off (THIN_BLADES).
 // - The blade (`bladeVertex`): a quadratic Bezier from the root, of one width along it and closed
 //   at its tip, generated from the vertex and instance index alone; a short blade folds its strip
 //   into two leaves of its length, splayed apart about its facing (in the far draw the shorter
@@ -50,8 +50,7 @@ import { BARE_GROUND, FULL_LENGTH, GRASS_SHADOW, groundHeights, groundMap, groun
 //   its clump (BLADE_COLOUR), the root's darkness an occlusion (times the screen-space one,
 //   post/GTAO.ts), normals leaned out toward the edges, a translucency that rises from root to tip,
 //   by which the key's diffuse wraps round to the far side and light comes through the blade
-//   (`TRANSLUCENCY`); the gloss lowered with the distance (`SURFACE.farGloss`) and, far off,
-//   normals pulled toward the ground's up. Its ambient diffuse is the
+//   (`TRANSLUCENCY`); the gloss lowered with the distance (`SURFACE.farGloss`). Its ambient diffuse is the
 //   ambient volume's (lighting/AmbientSample.ts), degree 2, read per pixel half a metre above the
 //   blade's point, weighted by its translucency (`TRANSLUCENCY`). Not per tuft at generation: the blades and their cull are made when the view
 //   moves, while the volume is relit every frame the clock runs, so values stored then would lag
@@ -102,8 +101,7 @@ type Lanes = { element: ( i: U ) => U };
  * 0.53 at 1.35, where the lawn's cover is 0.5 to 0.7 (tools/island/meadow-light.mjs); at 1.25, 0.51 there,
  * 0.61 from 24 m at 50 degrees (the mean of three headings) and 0.64 from 45 m. The centimetre
  * blades (WIDTH) keep their widths' mean of 1.2 cm by fewer cells: 1.04, as many blades' area as
- * 1.25 of 1 cm. (Measured before the LOD widened its kept blades only twice per level, not four
- * times, which thins the far meadow's cover: the cover is left to the meadow's tuning.) The
+ * 1.25 of 1 cm. (Measured without the far blades' thinning, which holds the cover: THIN_BLADES.) The
  * setting changes on a running page (`setMeadowDensity`); the flag holds the density whatever it. */
 const densityOf = ( setting: number ) => 1.04 * Number( debugFlags.grassDensity ?? setting );
 const TILE_CELLS = 256;
@@ -158,7 +156,7 @@ const DEG = Math.PI / 180, TAU = Math.PI * 2;
  * shorter than `fold` fold into two leaves of their length (`bladeGeometry`, FOLD). */
 const LENGTH = { full: FULL_LENGTH, vary: 0.6, mix: 0.3, least: 0.04, bare: 0.05, fold: 0.6 };
 /** A blade's width (m): `least` + `vary` xi, times 1 + `clump` ( c xi_clump - 1/4 ) (wider toward
- * its clump's centre) and the LOD's widening (`LOD`); the same along the whole blade, which closes
+ * its clump's centre) and the thinning's widening (THIN_BLADES); the same along the whole blade, which closes
  * at its tip's one vertex. `grassWidth` (load-time flag) scales it. */
 const WIDTH = { least: 0.007, vary: 0.01, clump: 0.5, scale: Number( debugFlags.grassWidth ?? 1 ) };
 /** The rows along a blade: a single blade's rows stand evenly over t in [ `from`, `to` ] of its
@@ -286,15 +284,24 @@ const PARTING = {
  * (tools/island/meadow-light.mjs `lean`). (The camera's position among what shapes a blade: Wohllaib
  * 05:09.) */
 const NEAR = { reach: 1, push: 0.6 };
-/** The LOD: from `near` / 2 m along the ground on, each doubling of the distance keeps a quarter of
- * the blades (the cells on every second row and column of the last level's, up to `levels`
- * levels), the others going out one by one over its second half, and the kept ones widen to twice
- * their width over it; each level's blades are jittered over `jitter` of its spacing (`cell`). At
- * 20 m a centimetre blade is about a render pixel wide at the baseline's 1440p in the island
- * camera's view, where the LOD used to start by the blades' size on screen; now fixed, so the
- * blades a view shows do not depend on its resolution. Off by default: thinned blades left the
- * island view's meadow sparse over its ground. On with `flags=grassLod:true` (at load). */
-const LOD = { near: 40, levels: 5, jitter: 1, on: debugFlags.grassLod === true };
+/** The far blades' thinning: past `reference` m along the ground the meadow keeps the share
+ * p = clamp( reference / d, least, 1 ) of its blades, and each kept blade widens by the inverse of
+ * the share of the blades' width the kept ones hold, so the blades' count times their width, their
+ * cover, holds and the meadow keeps its colour far off (after tidewater's GrassField tier fade, MIT:
+ * fewer blades, the rest wider, never a lower cover). The share falls as 1 / d, not as the plants'
+ * 1 / d^2 (vegetation/Lod.ts): a blade is a strip, so at 1 / d a kept blade keeps its width on
+ * screen, about two render pixels, where at 1 / d^2 the kept blades would grow wider on screen the
+ * further they stand. At `reference`, 18 m, a blade of the mean width (1.2 cm) is about two render
+ * pixels wide in the island camera's view (27 degrees) at the baseline's 1440 rows; `least` stops
+ * the widening at 16 times, past 288 m. A cell's rank is its place in its 2x2 block of cells, the
+ * order ( 0, 0 ), ( 1, 1 ), ( 1, 0 ), ( 0, 1 ) turned by the block's random, plus a random quarter:
+ * the blades kept at a quarter are one per block and those at a half a diagonal pair, so the kept
+ * blades are as evenly spread as the cells. A blade goes out by narrowing over the last `fade` of
+ * share (its rank from p to ( 1 + fade ) p), never by popping. Nearer than `reference` the blades
+ * are untouched. The thinning took 58 % of the meadow's GPU time off at the island view's start
+ * (70 m) and 78 % at its farthest (194 m), and left the open meadow's colour within 0.3 % in luma;
+ * off with `flags=grassLod:false` (at load). */
+const THIN_BLADES = { reference: 18, least: 1 / 16, fade: 0.25, on: debugFlags.grassLod !== false };
 /** Seen side on, a blade's edges are pushed apart across the view (along view x tangent) by
  * Delta = ( w / 2 ) e ( 1 + ramp( d ) ), e = 1 - | n . v | (1 edge on, 0 face on), ramp rising
  * from 0 at its start to 1 `far` - `near` m beyond it, d the distance from the eye; the start is
@@ -565,19 +572,9 @@ class MeadowBlades {
 
 		};
 
-		// The blade of this thread's cell: where it stands, its LOD and whether it grows (a blade per
-		// cell of a tile's grid, offset at random, culled by distance and by the view: Wohllaib
-		// 02:58-03:30). The cell's level (`top`) is the last LOD level whose lattice holds it (cells on
-		// every 2^level-th row and column, world-anchored), and its blade is jittered over that level's
-		// block of cells (LOD.jitter of it, wrapped), so the blades each level keeps are spread as
-		// evenly as the full meadow's and never show the grid. The level at the blade (`level`, ℓ) is
-		// the halvings that bring x = d / LOD.near into ( 0.5, 1 ] (0 nearer), d its distance along the
-		// ground: the blades thin from a fixed distance, the same whatever the view's resolution. A
-		// blade grows while its cell's level reaches ℓ; one that the next level leaves behind (its
-		// level ℓ) goes out at a distance of its own over the second half of the doubling, narrowing
-		// just before (`share`), and the ones the next level keeps widen from 2^ℓ to 2^( ℓ + 1 ) over
-		// it (`scatter`). A level keeps one blade of four (Wohllaib 09:02: the near tiles drop three of
-		// every four blades before the far ones take over) and doubles the width of the rest.
+		// The blade of this thread's cell: where it stands, whether it grows and its share of its
+		// width (a blade per cell of a tile's grid, offset at random within its cell, culled by
+		// distance and by the view: Wohllaib 02:58-03:30; thinned far off: THIN_BLADES).
 		const cell = () => {
 
 			const g = workgroupId.y.mul( uint( GROUPS_PER_TILE ) ).add( workgroupId.x ), i = localId.x;
@@ -589,21 +586,9 @@ class MeadowBlades {
 			const iz = tile.y.mul( uint( TILE_CELLS ) ).add( lz ).toVar();
 			const random = stream( cellSeed( ix, iz, 17 ) );
 			const r = [ random( 0 ).toVar(), random( 1 ).toVar(), random( 2 ).toVar(), random( 3 ).toVar() ];
-			// (TILE_OFFSET * TILE_CELLS is a power of two past LOD.levels, so the lattices are the
-			// world's)
-			const corner = ix.bitOr( iz );
-			let levels: F = float( 0 );
-			for ( let s = 1; s <= LOD.levels; s ++ ) levels = levels.add( select( corner.bitAnd( uint( ( 1 << s ) - 1 ) ).equal( uint( 0 ) ), float( 1 ), float( 0 ) ) );
-			const top = ( LOD.on ? levels : float( 0 ) ).toVar();
-			const spacing = exp2( top ).toVar();
 			const origin = - TILE_OFFSET * TILE_CELLS;
-			// the jitter: LOD.jitter of the level's spacing, less a spacing where it goes past one
-			const jitter = ( u: F ) => {
-
-				const j = u.mul( LOD.jitter );
-				return j.sub( step( 1, j ) ).mul( spacing );
-
-			};
+			// the jitter: within the cell (a random of 1 wrapped to 0)
+			const jitter = ( u: F ) => u.sub( step( 1, u ) );
 			const x = float( ix ).add( jitter( r[ 0 ] ) ).add( origin ).mul( CELL ).toVar();
 			const z = float( iz ).add( jitter( r[ 1 ] ) ).add( origin ).mul( CELL ).toVar();
 			const at = groundAt( x, z );
@@ -613,22 +598,33 @@ class MeadowBlades {
 			const distance = length( p.xz.sub( eye.xz ) ).toVar();
 			// the reach's fade: the share of its blade the cell keeps
 			const keep = clamp( float( REACH ).sub( distance ).div( REACH_FADE ).sub( r[ 3 ].mul( 0.5 ) ), 0, 1 ).toVar();
-			// the level ℓ and x within its doubling ( 0.5, 1 ], held at 0.5 nearer than LOD.near / 2;
-			// `lod` the doublings past LOD.near / 2, continuous
-			const ratio = distance.div( LOD.near ).toVar();
-			const level = ( LOD.on ? clamp( ceil( log2( max( ratio, 1e-6 ) ) ), 0, LOD.levels ) : float( 0 ) ).toVar();
-			const within = ( LOD.on ? max( ratio.div( exp2( level ) ), 0.5 ) : float( 0.5 ) ).toVar();
-			const lod = ( LOD.on ? max( log2( ratio.mul( 2 ) ), 0 ) : float( 0 ) ).toVar();
-			// a cell the next level leaves behind goes out at its own x, narrowing over a quarter of
-			// the doubling before: its share of the blade sat( xi + 3 - 4x ), within the reach's
-			const leaving = top.equal( level ).and( level.lessThan( LOD.levels ) ).toVar();
-			const share = select( leaving, min( keep, clamp( random( 24 ).add( 3 ).sub( within.mul( 4 ) ), 0, 1 ) ), keep ).toVar();
+			// the thinning (THIN_BLADES): the cell's rank, the share p kept at its distance, the blade's
+			// share of its width (narrowing out over r in ( a - f, a ), a = ( 1 + fade ) p, f = fade p)
+			// and the share of the cells' width the kept blades hold, the integral of that over r in
+			// [ 0, 1 ): a - f / 2 while a <= 1, 1 once a - f >= 1, between them
+			// a - f + ( f^2 - ( a - 1 )^2 ) / 2f
+			let share: F = keep, wide: F = float( 1 );
+			if ( THIN_BLADES.on ) {
+
+				const bx = ix.bitAnd( uint( 1 ) ), bz = iz.bitAnd( uint( 1 ) );
+				const place = select( bx.equal( bz ), float( bx ), float( bx ).mul( - 1 ).add( 3 ) );
+				const turn = floor( stream( cellSeed( ix.shiftRight( uint( 1 ) ), iz.shiftRight( uint( 1 ) ), 31 ) )( 0 ).mul( 4 ) );
+				const rank = place.add( turn ).mod( 4 ).add( random( 25 ) ).div( 4 );
+				const kept = clamp( float( THIN_BLADES.reference ).div( max( distance, 1e-3 ) ), THIN_BLADES.least, 1 ).toVar();
+				const a = kept.mul( 1 + THIN_BLADES.fade ), f = kept.mul( THIN_BLADES.fade );
+				const held = select( a.lessThanEqual( 1 ), a.sub( f.mul( 0.5 ) ),
+					select( a.sub( f ).greaterThanEqual( 1 ), float( 1 ), a.sub( f ).add( f.mul( f ).sub( a.sub( 1 ).mul( a.sub( 1 ) ) ).div( f.mul( 2 ) ) ) ) );
+				share = min( keep, clamp( a.sub( rank ).div( f ), 0, 1 ) ).toVar();
+				wide = float( 1 ).div( held ).toVar();
+
+			}
+
 			const grow = inside.and( at.holds( r[ 2 ] ) ).and( at.atLip().on ).and( at.map.greaterThanEqual( LENGTH.bare ) )
-				.and( share.greaterThan( 0 ) ).and( top.greaterThanEqual( level ) ).toVar();
+				.and( share.greaterThan( 0 ) ).toVar();
 			// in the far draw from LOW.from m on (the near blades a 1 in the word's low half, the far
 			// ones in its high half: `count`, `scatter`)
 			const word = select( grow, select( distance.lessThan( LOW.from ), uint( 1 ), uint( 1 << 16 ) ), uint( 0 ) );
-			return { g, i, ix, iz, x, z, r, random, at, grow, lod, level, within, leaving, share, word };
+			return { g, i, ix, iz, x, z, r, random, at, grow, share, wide, word };
 
 		};
 
@@ -748,16 +744,15 @@ class MeadowBlades {
 		// The blade's sixteen numbers (four vec4, read by `bladeVertex`; a record of floats per blade
 		// instance: Wohllaib 04:37):
 		//   a ( root x, y, z, height )          the root, drawn into its clump, and the height (m)
-		//   b ( width, lean, bend, offset )      the width (m: the LOD's widening and the blade's share
-		//                                        in it), the lean (the tangent of the chord's angle
+		//   b ( width, lean, bend, offset )      the width (m: the thinning's widening and the blade's
+		//                                        share of it), the lean (the tangent of the chord's angle
 		//                                        from upright), the bend and the tip's offset across
 		//                                        (shares of the height, signed)
 		//   c ( facing x, z, clump, column )     the facing's static sum (not normalised), the
 		//                                        nearness to the clump's centre and the colour column
 		//                                        (0 column a, 1 column b: BLADE_COLOUR)
-		//   d ( sky, random, far, start )        the anchors' sky visibility, the blade's own random
-		//                                        (the sway's phase), how far the LOD has gone (0 near,
-		//                                        1 from two levels on) and a second random (0 to 1)
+		//   d ( sky, random, -, start )          the anchors' sky visibility, the blade's own random
+		//                                        (the sway's phase), 0 (spare) and a second random (0 to 1)
 		//                                        for three things: the start of the side view's
 		//                                        widening (THICKEN), the same start of the gloss's
 		//                                        lowering with distance (SURFACE.farGloss rides
@@ -778,7 +773,7 @@ class MeadowBlades {
 			const room = select( isNear, total.element( uint( 0 ) ), total.element( uint( 0 ) ).add( total.element( uint( 1 ) ) ) );
 			If( grow.and( place.lessThan( room ) ), () => {
 
-				const { random, at, lod, level, within, leaving, share } = blade;
+				const { random, at, share, wide } = blade;
 				const u = ( k: number ) => random( 4 + k );
 				const clump = clumpAt( blade.x, blade.z );
 				// the clump's term in the height and the width: positive about its centre, negative
@@ -810,17 +805,14 @@ class MeadowBlades {
 				const outward = out.div( max( length( out ), 1e-4 ) ).mul( CLUMP.on ? clump.mean.mul( FACING.out ) : float( 0 ) );
 				const clumpWay = vec2( clump.random( 6 ), clump.random( 7 ) ).mul( 2 ).sub( 1 ).mul( CLUMP.on ? clump.near.mul( FACING.clump ) : float( 0 ) );
 				const facing = vec2( u( 7 ), u( 8 ) ).mul( 2 ).sub( 1 ).add( outward ).add( clumpWay ).add( slope.mul( FACING.slope ) );
-				// the width: the blade's own, the clump's, the LOD's (2^ℓ, and for a blade the next level
-				// keeps 2x more, so it doubles over the doubling) and its share (the reach's fade, and a
-				// leaving blade's narrowing)
-				const widen = exp2( level ).mul( select( leaving, float( 1 ), within.mul( 2 ) ) );
-				const width = u( 1 ).mul( WIDTH.vary ).add( WIDTH.least ).mul( centred.mul( WIDTH.clump ).add( 1 ) ).mul( WIDTH.scale ).mul( widen ).mul( share );
-				const far = smoothstep( 0, 2, lod );
+				// the width: the blade's own, the clump's, the thinning's widening and the blade's share
+				// (the reach's fade, and a thinned blade's narrowing)
+				const width = u( 1 ).mul( WIDTH.vary ).add( WIDTH.least ).mul( centred.mul( WIDTH.clump ).add( 1 ) ).mul( WIDTH.scale ).mul( wide ).mul( share );
 				const column = CLUMP.on ? select( clump.random( 5 ).lessThan( CLUMP.column ), float( 1 ), float( 0 ) ) : float( 0 );
 				a.element( place ).assign( vec4( root.x, y, root.y, height ) );
 				b.element( place ).assign( vec4( width, lean, bend, offset ) );
 				c.element( place ).assign( vec4( facing, clump.near, column ) );
-				dd.element( place ).assign( vec4( at.sky, u( 9 ), far, u( 10 ) ) );
+				dd.element( place ).assign( vec4( at.sky, u( 9 ), 0, u( 10 ) ) );
 
 			} );
 
@@ -843,7 +835,7 @@ const _eye = new THREE.Vector3(), _tile = new THREE.Box3(), _level = new THREE.V
 
 // --- the blade in the vertex stage
 
-interface BladeVertex { position: V3; normal: V3; along: F; ao: F; column: F; far: F; winding: F; lean?: V2 }
+interface BladeVertex { position: V3; normal: V3; along: F; ao: F; column: F; winding: F; lean?: V2 }
 
 /** A blade's facing (world x, z, unit) under the wind state `wind`: its facing's static sum `sum`
  * (`scatter`) plus POSE.wind times the wind's heading, normalised (POSE). The heading is the
@@ -1024,11 +1016,11 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	const ramp = clamp( distance.sub( start ).div( THICKEN.far - THICKEN.near ), 0, 1 );
 	const thicken = view.mul( outward ).mul( edge.mul( ramp.add( 1 ) ) );
 	const position = centre.add( wide.add( thicken ).mul( half.mul( side ) ) );
-	// the occlusion along the leaf (AO): deeper at a tall blade's root, none on its top third, far
-	// flattened toward its mean along the blade; times the sky the anchors see, raised toward the tip
+	// the occlusion along the leaf (AO): deeper at a tall blade's root, none on its top third; times
+	// the sky the anchors see, raised toward the tip
 	const deep = mix( float( AO.short ), float( AO.tall ), smoothstep( AO.lengths[ 0 ], AO.lengths[ 1 ], A.w ) );
 	const rise = min( t.add( aoRise ), 1 );
-	const height = mix( deep.add( deep.oneMinus().mul( rise.mul( rise ) ) ), deep.add( deep.oneMinus().mul( 0.75 ) ), D.z );
+	const height = deep.add( deep.oneMinus().mul( rise.mul( rise ) ) );
 	const tipward = t.mul( t ).mul( aoTipLift );
 	let ao: F = height.mul( D.x.add( D.x.oneMinus().mul( tipward ) ) );
 	if ( ! CANOPY_SHADE ) {
@@ -1055,7 +1047,7 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	}
 	// (the clump's column, 0 or 1, and the gloss's ramp with the distance, THICKEN's, in one value:
 	// 2 column + ramp, `grassMaterial`; the position as WGSL's select, render's `selectVec3`)
-	return { position: selectVec3( live, position, vec3( 0 ) ), normal, along: t, ao, column: C.w.mul( 2 ).add( ramp ), far: D.z, winding, lean };
+	return { position: selectVec3( live, position, vec3( 0 ) ), normal, along: t, ao, column: C.w.mul( 2 ).add( ramp ), winding, lean };
 
 }
 
@@ -1119,8 +1111,7 @@ const aoTipLift = /*@__PURE__*/ tuneUniform( 'grass.ao.tipLift', 0.3, { min: 0, 
  * as without it. Under CANOPY_SHADE s holds the canopy already and this is left out. */
 const aoCanopy = /*@__PURE__*/ tuneUniform( 'grass.ao.canopy', GROVES.shade, { min: 0, max: 0.95 } );
 /** The light through a blade: its translucency t (VegetationLighting's) is `mask` ( `root` +
- * ( `tip` - `root` ) h ), a straight line in the position along the blade h (0 root, 1 tip; far off
- * flattened to its value at 0.6 of the way, as the colours are), so the tip lets through 1.5 times
+ * ( `tip` - `root` ) h ), a straight line in the position along the blade h (0 root, 1 tip), so the tip lets through 1.5 times
  * what the root does; `mask` is the grass's own share of the light it lets through, 0.92, set in
  * our scenes. The blade's diffuse wraps round to its far side by smoothstep( 0, 0.55, t ),
  * whole along the whole blade (t is at least 0.55, the ramp's end: lighting/AmbientSample.ts WRAP_WHOLE), so a lit sward reads as one soft surface
@@ -1137,8 +1128,7 @@ const translucencyMask = /*@__PURE__*/ tuneUniform( 'grass.translucency.mask', T
  * face's 1), so the light falls across a blade in a soft ramp, not a hard fold; its roughness
  * close up, the gloss ( 1 - roughness ) lowered by `farGloss` of itself with the distance (the
  * ramp of THICKEN: from 0 at a start random per blade to 1 twenty metres on), so the blades'
- * sub-pixel normals do not glint far off (`farGloss` 0.75 takes 0.4 to 0.85); and far off (two LOD levels on), its normal pulled `flatten` of the way to the ground's
- * up, as a clump's, so the blades' sub-pixel normals do not glint. `round` 0.3 leans the edges
+ * sub-pixel normals do not glint far off (`farGloss` 0.75 takes 0.4 to 0.85). `round` 0.3 leans the edges
  * about 17 degrees: under the wrapped key (VegetationLighting.ts) a blade's half toward the light
  * takes 1.28 times the other's light at 45 degrees of incidence and 1.41 at 60, a soft ramp, 1.3
  * to 1.45 on screen, where 0.45 (24 degrees) took 1.43 and 1.65. It shows close
@@ -1153,9 +1143,8 @@ const translucencyMask = /*@__PURE__*/ tuneUniform( 'grass.translucency.mask', T
  * by their diffuse light (none at 0.65), while the rest stay saturated green; these figures, the
  * `f0` ones with them, were measured before GGX's alpha became the roughness squared
  * (lighting/SurfaceBRDF.ts) and are to be measured again on the GPU. (Normals tilted outward
- * for a rounded blade: Wohllaib 13:27; far off, the normal leaned toward a common one and the
- * gloss lowered: 14:33, where it leans toward the clump's normal.) */
-const SURFACE = { round: 0.3, roughness: 0.4, farGloss: 0.75, flatten: 0.6, f0: 0.01 };
+ * for a rounded blade: Wohllaib 13:27; far off, the gloss lowered: 14:33.) */
+const SURFACE = { round: 0.3, roughness: 0.4, farGloss: 0.75, f0: 0.01 };
 /** `flags=grassMask` (at load) paints the blades red, with no light through them, over the green
  * ground, so a capture's red pixels are the blades' cover (tools/kit/img.py `stats --cover`).
  * `flags=grassMask:exact` draws them unlit in pure red of MASK_EXACT instead, far above any lit
@@ -1177,25 +1166,21 @@ function grassMaterial( shared: Shared, blades: MeadowBlades, low = false ): THR
 	const reads = blades.reads();
 	const current = bladeVertex( reads, shared.wind, false, low );
 	const vN = varying( vec4( current.normal, current.ao ), 'vGrassNormal' );
-	const vB = varying( vec4( current.along, current.column, current.far, current.winding ), 'vGrassBlade' );
-	const along = vB.x, far = vB.z;
+	const vB = varying( vec3( current.along, current.column, current.winding ), 'vGrassBlade' );
+	const along = vB.x;
 	// the clump's column and the gloss's ramp (`bladeVertex`)
 	const columnB = step( 1.5, vB.y ), glossRamp = clamp( vB.y.sub( columnB.mul( 2 ) ), 0, 1 );
-	// the normal, turned to the eye on either face (the triangle's face times its leaf's winding),
-	// far pulled toward the ground's up
-	const up = cameraViewMatrix.mul( vec4( 0, 1, 0, 0 ) ).xyz;
-	const facing = normalize( cameraViewMatrix.mul( vec4( vN.xyz, 0 ) ).xyz ).mul( faceDirection ).mul( select( vB.w.lessThan( 0 ), float( - 1 ), float( 1 ) ) );
-	const normal = normalize( mix( facing, up, far.mul( SURFACE.flatten ) ) );
-	// the key colours along the blade, far off their mean
+	// the normal, turned to the eye on either face (the triangle's face times its leaf's winding)
+	const normal = normalize( cameraViewMatrix.mul( vec4( vN.xyz, 0 ) ).xyz ).mul( faceDirection ).mul( select( vB.z.lessThan( 0 ), float( - 1 ), float( 1 ) ) );
+	// the key colours along the blade
 	const key = ( c: number[] ) => vec3( c[ 0 ], c[ 1 ], c[ 2 ] );
 	// (the clump's column: BLADE_COLOUR)
 	const column = ( part: 'root' | 'middle' | 'tip' ) => mix( key( BLADE_COLOUR.a[ part ] ), columnBColour[ part ], columnB );
 	const root = column( 'root' ), middle = column( 'middle' ), tip = column( 'tip' );
 	const lower = mix( root, middle, smoothstep( 0, 0.5, along ) );
 	const upper = mix( middle, tip, smoothstep( 0.5, 1, along ) );
-	const mean = root.mul( 0.3 ).add( middle.mul( 0.4 ) ).add( tip.mul( 0.3 ) );
-	const albedo = mix( mix( lower, upper, step( 0.5, along ) ), mean, far ).mul( groundGains.lawnGain.div( LAWN_GAIN ) );
-	const translucency = mix( float( TRANSLUCENCY.root ), float( TRANSLUCENCY.tip ), mix( along, float( 0.6 ), far ) ).mul( translucencyMask );
+	const albedo = mix( lower, upper, step( 0.5, along ) ).mul( groundGains.lawnGain.div( LAWN_GAIN ) );
+	const translucency = mix( float( TRANSLUCENCY.root ), float( TRANSLUCENCY.tip ), along ).mul( translucencyMask );
 	const mat = vegetationMaterial( shared, {
 		family: 'blade', name: 'grass', roughness: SURFACE.roughness,
 		wet: { tint: 0.75, roughness: 0.35 },

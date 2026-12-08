@@ -532,7 +532,8 @@ the island's or the game's.
     map goes back to its stepped redraws. It is live, so `--toggle "s.flags.shadowWind = on"` times
     the swaying shadows.
   - The meadow's construction, read at load: `grassDensity:<k>` (scales the blades per m^2 over the
-    meadow's 125), `grassWidth:<k>`, and `grassLod:true` (the LOD, off by default).
+    meadow's 125), `grassWidth:<k>`, and `grassLod:false` (no thinning of the far blades, which is
+    on by default).
   - `grassMask:true` paints the blades flat red for `img.py stats --cover`
     (`packages/island/world/Grass.ts`). `grassMask:exact` draws them unlit in a red far above any
     radiance, so each pixel's coverage is exact in the opaque colour. `grassMask:albedo` draws them
