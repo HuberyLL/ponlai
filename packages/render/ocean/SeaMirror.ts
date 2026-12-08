@@ -9,6 +9,7 @@ import { mirrorHazeReach, mirrorSkyColour } from '../sky/SkyDome.ts';
 import type { Sky, SkyHaze } from '../sky/Sky.ts';
 import { shared } from '../shared.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
+import { tune } from '../debug/Tune.ts';
 
 // The sea's mirror: the sky and everything above the sea, seen from the camera mirrored in the sea.
 //
@@ -66,7 +67,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // plant's draw (vegetation/PlantInstances.ts) runs its mesh's `onBeforeRender` for the mirror
 // camera, which culls
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
-// stems switch where they are LEVEL_SWITCH.pixels of the mirror's own pixels wide). A vegetation
+// stems switch where they are PLANT_SWITCH times LEVEL_SWITCH.pixels of the mirror's own pixels wide). A vegetation
 // material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror that
 // tests its alpha and writes its depth itself, without the dither. An islander's skinned mesh is copied bound to its skeleton. The copies are
 // made as their meshes appear, follow their transforms, geometry and visibility, and are disposed a
@@ -94,6 +95,13 @@ export const MIRROR_SCALE = 0.5;
 export const MIRROR_GUARD = 1.1;
 // The near plane's depth under the sea's level (m).
 const NEAR_MARGIN = 0.05;
+// How many times as wide as the scene's switch the mirror's plants' stems are where they change to
+// their far level (`userData.switchScale`): a planar reflection draws a coarser level of detail, as
+// engines' reflection captures do, since the waves break up what the near level adds and the
+// mirror redraws every plant it sees. At 8 a bamboo culm switches some 6 m from the camera at the
+// island view, so the mirror draws the far level of all but the closest plants.
+const PLANT_SWITCH = 8;
+const plantSwitch = tune( 'sea.mirror.plantSwitch', PLANT_SWITCH, { min: 1, max: 32, scale: 'log' } );
 // How far under the plane (m) a mesh's box may reach and still be left out of the mirror.
 const BOX_MARGIN = 0.1;
 // The haze's table: its directions round (columns) and up (rows) per group of numbers.
@@ -435,10 +443,10 @@ export class SeaMirror {
 		const p = c.projectionMatrix;
 		p.copy( camera.projectionMatrix );
 		const e = p.elements;
-		// the plants switch where their stems are as many of the mirror's pixels wide as of the
-		// scene's at the scene camera's switch (vegetation/Lod.ts): the images' pixels per radian are
-		// the render's times the scale, the guard band left out
-		c.userData.switchScale = switchScale( e[ 5 ] ) * this.scale;
+		// the plants switch where their stems are PLANT_SWITCH times as many of the mirror's pixels
+		// wide as of the scene's at the scene camera's switch (vegetation/Lod.ts): the images' pixels
+		// per radian are the render's times the scale, the guard band left out
+		c.userData.switchScale = switchScale( e[ 5 ] ) * this.scale / plantSwitch();
 		// the guard band: the clip x and y rows narrowed, the frustum widened
 		for ( const i of [ 0, 4, 8, 12, 1, 5, 9, 13 ] ) e[ i ] /= MIRROR_GUARD;
 		this.lens.value.set( e[ 0 ], e[ 5 ], e[ 8 ], e[ 9 ] );
