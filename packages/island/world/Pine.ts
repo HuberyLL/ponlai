@@ -9,7 +9,8 @@ import { linearRgb } from './PlantNodes.ts';
 
 // The pine: the island's timber tree, a straight trunk under a narrow cone of a crown.
 //
-// The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds): a straight trunk,
+// The form (`pineRecord`), drawn from one stream per prototype (PINE.seeds) at that prototype's
+// height and spread (PINE.forms: tall and slender, short and broad): a straight trunk,
 // flared a little at its foot, tapering to the leader at the top; from PINE.whorls.from up, a whorl
 // of branches every PINE.whorls.step or so, each whorl turned from the last; a branch's length
 // falls with its height (`reach`: the cone), its tip turned up, the lower branches level and the
@@ -26,7 +27,7 @@ import { linearRgb } from './PlantNodes.ts';
 // from the plant bed's sites (PlantBed.ts), at two levels (PINE.far).
 
 /** The tree: its height, the trunk, the whorls and branches, the crown's cone, its prototypes'
- * seeds, the far level, the shoots and the wind. */
+ * seeds and forms, the far level, the shoots and the wind. */
 export const PINE = {
 	height: 18,
 	// the trunk's radius above its flare (m), for its stiffness and its level switch
@@ -40,14 +41,25 @@ export const PINE = {
 	// their fan to either side of the branch, their lift up from it and their roll about their shoot
 	tufts: { spacing: 0.3, size: 1.25, cards: 3, fan: 1.4, lift: 0.25, roll: 1.2 },
 	seeds: [ 3301, 3407, 3511 ] as const,
+	// each prototype's form: its height and its longest branch, as shares of `height` and
+	// `branch.length` (the first as they are, then a tall slender tree and a short broad one)
+	forms: [ [ 1, 1 ], [ 1.12, 0.78 ], [ 0.84, 1.18 ] ] as const,
 	far: { cards: 2 / 3 },
 	// the share of the most exposed cards that are a new shoot's
 	shoots: 0.2,
 	wind: { limb: 0.15, clump: 0.5, flutter: 0.03 },
 };
 
-/** The crown's cone as an ellipsoid (for the cards' shading and the wind's load). */
-const CROWN = { centre: [ 0, PINE.whorls.from + ( PINE.height - PINE.whorls.from ) * 0.4, 0 ] as const, radii: [ PINE.branch.length, ( PINE.height - PINE.whorls.from ) * 0.55, PINE.branch.length ] as const };
+/** Prototype `k`'s form: its height and its longest branch (m), and its crown's cone as an
+ * ellipsoid (for the cards' shading and the wind's load). */
+function form( k: number ) {
+
+	const [ h, w ] = PINE.forms[ k ];
+	const height = PINE.height * h, length = PINE.branch.length * w, crown = height - PINE.whorls.from;
+	return { height, length, crown: { centre: [ 0, PINE.whorls.from + crown * 0.4, 0 ], radii: [ length, crown * 0.55, length ] } };
+
+}
+type Form = ReturnType<typeof form>;
 
 /** A level's tubes: the trunk's sides, a branch's, and the share of the cards it keeps. */
 interface Level { trunk: number; branch: number; cards: number }
@@ -182,9 +194,9 @@ function needleColour( cr: number, card: number, exposure: number ): number[] {
 type Limbs = ReturnType<typeof branchValues>;
 
 /** The kind's own attributes at a point of the record (Broadleaf.ts's). */
-function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs ): Record<string, readonly number[]> {
+function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly number[], limbs: Limbs, height: number ): Record<string, readonly number[]> {
 
-	const eta = Math.min( 1, Math.max( 0, p.y / PINE.height ) );
+	const eta = Math.min( 1, Math.max( 0, p.y / height ) );
 	const card = mat[ 0 ] === 1;
 	return {
 		[ PLANT_PART ]: [ eta, 1 ],
@@ -196,8 +208,9 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 
 }
 
-/** A branch's length at height `y` (m): the cone's, from the lowest whorl's to the shortest's. */
-const reach = ( y: number ) => Math.max( PINE.branch.shortest, PINE.branch.length * Math.pow( ( PINE.height - y ) / ( PINE.height - PINE.whorls.from ), 0.95 ) );
+/** A branch's length at height `y` (m) on a form: the cone's, from the lowest whorl's to the
+ * shortest's. */
+const reach = ( f: Form, y: number ) => Math.max( PINE.branch.shortest, f.length * Math.pow( ( f.height - y ) / ( f.height - PINE.whorls.from ), 0.95 ) );
 
 /** The yaw that turns a card of this normal so its v runs along `d` (as CanopyMesh.ts addCard
  * builds a card's axes). */
@@ -215,11 +228,11 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 	const rand = mulberry32( PINE.seeds[ k ] );
 	const b = new CanopyBuilder();
-	const H = PINE.height, W = PINE.wind, T = PINE.tufts;
-	const crownC = new THREE.Vector3( ...CROWN.centre ), crownR = new THREE.Vector3( ...CROWN.radii );
+	const f = form( k ), H = f.height, W = PINE.wind, T = PINE.tufts;
+	const crownC = new THREE.Vector3( ...f.crown.centre ), crownR = new THREE.Vector3( ...f.crown.radii );
 	const flex = ( p: THREE.Vector3 ) => Math.min( 1, Math.hypot( p.x, p.z ) / 3 ) * smooth( 1, 6, p.y ) + smooth( 0.6, 1, p.y / H ) * 0.5;
 	let limbs = branchValues();
-	b.values = ( p, veg, mat ) => vertexValues( p, veg, mat, limbs );
+	b.values = ( p, veg, mat ) => vertexValues( p, veg, mat, limbs, H );
 
 	// the trunk to the leader, a little flared at its foot
 	const trunkR = ( f: number, _a: number, c: THREE.Vector3 ) => ( PINE.trunk * Math.pow( 1 - f, 0.85 ) + 0.015 ) * ( 1 + 0.35 * Math.exp( - Math.max( c.y, 0 ) / 0.6 ) );
@@ -266,7 +279,7 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
 			const a = turn + ( j + ( rand() - 0.5 ) * 0.5 ) / count * Math.PI * 2;
 			const out = new THREE.Vector3( Math.cos( a ), 0, Math.sin( a ) );
-			const L = reach( y ) * ( 0.85 + 0.3 * rand() );
+			const L = reach( f, y ) * ( 0.85 + 0.3 * rand() );
 			const rise = PINE.branch.rise[ 0 ] + ( PINE.branch.rise[ 1 ] - PINE.branch.rise[ 0 ] ) * share + ( rand() - 0.5 ) * 0.15;
 			const r = PINE.trunk * Math.pow( 1 - y / H, 0.85 );
 			const start = new THREE.Vector3( 0, y, 0 ).addScaledVector( out, r * 0.8 );
@@ -345,13 +358,18 @@ export class Pine {
 			draws.push( ...levelDraws( 1, k, near.needles, far.needles, false ) );
 
 		} );
-		const plants = sites.map( ( site ): PlantInstance => ( {
-			prototype: site.prototype, x: site.x, y: site.y, z: site.z, yaw: site.yaw,
-			height: PINE.height * site.scale, scale: site.scale, girth: site.scale, limb: site.scale,
-			lean: 0, bow: 0, load: crownLoad( { height: PINE.height, trunk: PINE.trunk, crown: CROWN }, site.scale ),
-			width: 2 * PINE.trunk * site.scale, reach: ( PINE.branch.length * 1.15 + 0.5 ) * site.scale,
-			look: [ 0, 0, 1, site.tint ],
-		} ) );
+		const plants = sites.map( ( site ): PlantInstance => {
+
+			const f = form( site.prototype );
+			return {
+				prototype: site.prototype, x: site.x, y: site.y, z: site.z, yaw: site.yaw,
+				height: f.height * site.scale, scale: site.scale, girth: site.scale, limb: site.scale,
+				lean: 0, bow: 0, load: crownLoad( { height: f.height, trunk: PINE.trunk, crown: f.crown }, site.scale ),
+				width: 2 * PINE.trunk * site.scale, reach: ( f.length * 1.15 + 0.5 ) * site.scale,
+				look: [ 0, 0, 1, site.tint ],
+			};
+
+		} );
 		this.plants = new PlantInstances( {
 			name: 'Pine', parts: [ 'pine wood', 'pine needles' ], draws, plants,
 			material: broadleafMaterials( surfaces, PINE_LOOK ),
