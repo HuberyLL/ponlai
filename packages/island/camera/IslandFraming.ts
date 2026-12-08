@@ -3,6 +3,8 @@ import { isCameraInputTarget } from './FreeCameraControls.ts';
 import { LAND, type LandLattice } from '../world/LandLattice.ts';
 import { ISLAND_TOP } from '../world/WorldShapes.ts';
 import { SHELF_REACH } from '../world/Bathymetry.ts';
+import { VISIBLE_DEPTH } from '../world/Terrain.ts';
+import type { ShoreField } from '../../render/data.ts';
 
 // The island view's framing: the camera pose that holds the whole island and its shallows.
 //
@@ -70,6 +72,31 @@ export function landOutline( land: LandLattice ): number[] {
 		while ( ! land.has( i1, j ) ) i1 --;
 		const z0 = X0 + j * CELL, z1 = z0 + CELL, xa = X0 + i0 * CELL, xb = X0 + ( i1 + 1 ) * CELL;
 		points.push( [ xa, z0 ], [ xa, z1 ], [ xb, z0 ], [ xb, z1 ] );
+
+	}
+	return convexHull( points );
+
+}
+
+/** The convex hull of the land (`land`: landOutline) and the shallows round it, as x, z pairs
+ * counter-clockwise seen from above (m): every cell of the floor's height field (`floor`, the world
+ * fields' seabed) whose floor lies less than VISIBLE_DEPTH down, the sea floor a player sees from
+ * the island view (the reef's platform out to its fall: Terrain.ts SHALLOWS). */
+export function shallowsOutline( floor: ShoreField, land: readonly number[] ): number[] {
+
+	const { data, nx, nz, x0, z0, cell } = floor, points: [ number, number ][] = [];
+	for ( let k = 0; k < land.length; k += 2 ) points.push( [ land[ k ], land[ k + 1 ] ] );
+	// each row's outermost shallow cells' corners: only they can be vertices of the hull
+	for ( let j = 0; j < nz; j ++ ) {
+
+		const row = j * nx;
+		let i0 = 0;
+		while ( i0 < nx && ! ( data[ row + i0 ] > - VISIBLE_DEPTH ) ) i0 ++;
+		if ( i0 === nx ) continue;
+		let i1 = nx - 1;
+		while ( ! ( data[ row + i1 ] > - VISIBLE_DEPTH ) ) i1 --;
+		const za = z0 + j * cell, zb = za + cell, xa = x0 + i0 * cell, xb = x0 + ( i1 + 1 ) * cell;
+		points.push( [ xa, za ], [ xa, zb ], [ xb, za ], [ xb, zb ] );
 
 	}
 	return convexHull( points );
