@@ -73,9 +73,9 @@
 // `grassShadow = false` (at load) turns off the shadowing by the meadow's layer on its blades and the
 // ground under and beside it (world/MeadowLayer.ts GRASS_SHADOW); `grassSunMap = false` (at load) keeps
 // the sun's shadow map off the blades, their own shades kept (world/Grass.ts);
-// `grassLod = true` (at load) turns on the meadow's LOD, off unless true: from 20 m along the
-// ground, the blades thinned a quarter kept per doubling and the kept ones widened (world/Grass.ts
-// LOD);
+// `grassLod = false` (at load) turns off the far blades' thinning, on unless false: from 18 m along
+// the ground, fewer blades as 1 / d and the kept ones widened to hold the cover (world/Grass.ts
+// THIN_BLADES);
 // `grassDensity` and `grassWidth` (at load, 1 unless set) scale the blades per m^2 and their width;
 // `grassMask = true` (at load) paints the blades flat red, for the cover of `img.py stats --cover`;
 // `grassMask = 'exact'` draws them unlit in a red far above the scene's radiance, each pixel's

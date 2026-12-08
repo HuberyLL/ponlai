@@ -20,11 +20,18 @@ the notice.
 
 - [tidewater](https://github.com/dgreenheck/tidewater), by Daniel Greenheck: © 2026 DRG Software
   Solutions LLC. The ocean, the water, the sky, the clouds, the post-processing and the sea's
-  creatures, in `packages/render/` and `packages/island/life/`, the shore's waves
-  (`packages/render/ocean/ShoreWaves.ts`, `ShoreWaveField.ts`), the beaches' surf and swash
+  creatures, in `packages/render/` and `packages/island/life/`, the seabirds' bodies, poses,
+  plumage, flight and behaviours (the gulls, terns, pelicans and frigatebirds aloft, perching,
+  plunging, floating and fleeing, the sanderlings working the water's edge, and their splashes,
+  `packages/island/life/birds/`), the shore's waves (`packages/render/ocean/ShoreWaves.ts`,
+  `ShoreWaveField.ts`), the beaches' surf
   (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
   beach's sand (`packages/island/materials/GroundLook.ts`) and its grain
-  (`packages/render/materials/ProceduralTextures.ts`).
+  (`packages/render/materials/ProceduralTextures.ts`), the broadleaf tree's shape, leaves and
+  bark (`packages/render/vegetation/CanopyMesh.ts`, `packages/island/world/Broadleaf.ts`,
+  `BroadleafMaterials.ts`), the pinnate frond and the stalk, the fern, the banana and the coconut
+  palm (`packages/render/vegetation/Frond.ts`, `packages/island/world/Fern.ts`, `FernMaterials.ts`,
+  `Banana.ts`, `BananaMaterials.ts`, `Palm.ts`, `PalmMaterials.ts`, `PlantNodes.ts`).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.

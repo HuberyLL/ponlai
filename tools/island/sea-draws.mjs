@@ -8,8 +8,9 @@
 // and the opaque scene) submits again. A kind with two levels has two meshes: the far
 // level's submits every colony in view and collapses those at the near level in its vertex stage
 // (FloorMaterial.ts), so its colonies drawn at the far level are its instances less the near
-// level's (within the near list's margin, `FloorLife.update`). It prints a table, largest first,
-// and the totals, and writes them as JSON with `--json`. It judges nothing.
+// level's (within the near list's margin, `FloorLife.update`). The seagrass and the Sargassum are
+// drawn as plants (FloorLife.ts `floorPlants`), their counts in the GPU's cull, not here. It prints
+// a table, largest first, and the totals, and writes them as JSON with `--json`. It judges nothing.
 //
 // Usage:
 //   node tools/island/sea-draws.mjs [url] [--q query] [--eval js|@file]... [--frames 30] [--json file]

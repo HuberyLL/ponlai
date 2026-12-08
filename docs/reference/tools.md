@@ -29,6 +29,7 @@ Concepts that several tools share have reference pages of their own:
   keyboard shortcuts and the island camera's controls.
 - [URL options](url-options.md): the app's query options.
 - [Frame profiler](profile-frame.md): the long part of the profiler's manual.
+- [Sea-life check](sea-life-check.md): the long part of `verify-sea-life`'s manual.
 - The parity method (when a comparison is byte-exact, how a tolerance is set, how the reference
   library is used): `tools/kit/parity/README.md`.
 
@@ -129,9 +130,11 @@ give: automation, A/B statistics and our own pass names.
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
 | Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
 | Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
+| Whether every flight of the seabirds flies on worlds of every size, the same each way, clear of the land, the sea and the bamboo, and whether the birds perch, plunge, float and flee from the islanders | `tools/island/verify-sea-life.mjs --birds` |
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
+| Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the fern, the banana, the coconut palm) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |

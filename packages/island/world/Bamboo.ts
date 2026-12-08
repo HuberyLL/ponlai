@@ -7,6 +7,7 @@ import { mulberry32, type Rng } from '../../render/data.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
+import type { PlantBed } from './PlantBed.ts';
 
 // Penglai's bamboo: the culms built where the groves place them, over the whole island.
 //
@@ -59,15 +60,16 @@ import type { WorldData } from './types.ts';
 // carries the culm's age, the groves' density at its foot, 1 (the leaves' shade, BambooMaterials.ts
 // leafMaterial) and its place on the leaf band (BambooColours.ts leafBandAt). The instance's wind
 // is read at its own foot, so each culm meets a passing gust in its own time. Each prototype has a
-// far level (BAMBOO.far: a culm of four sides, a ring at each node, half its leaf cards, the outer ones kept
-// and enlarged to keep its cover) that takes over where its culm is a few pixels wide
+// far level (BAMBOO.far: a culm of four sides, a ring at each node, no branches' wood, half its leaf
+// cards, the outer ones kept and enlarged to keep its cover) that takes over where its culm is a few pixels wide
 // (vegetation/Lod.ts LEVEL_SWITCH).
 //
 // Two vegetation kinds: the culms and branches (an ordinary shadow, no depth prepass) and the
 // leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
 // of the prototypes' draws, from one GPU cull. The instances are a function of the sites, and the
 // sites of the rim ground (BambooGroves.ts), planted per land chunk in the chunks' order ( cj, ci ),
-// once, at load. Not yet: the game's planting and cutting.
+// once, at load; on a page with the plant bed (PlantBed.ts), less those inside the disc it clears and with its
+// own culms after them. Not yet: the game's planting and cutting.
 
 export const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
@@ -83,8 +85,10 @@ export const BAMBOO = {
 	// ( height / GROVES.slender / 2 ), each band an equal ratio, so for all but about one culm in
 	// fifty a culm's leaves are scaled from its prototype's by at most about a tenth
 	prototypes: { heights: 4, height: [ 0.6, 1.28 ] as const, girths: 2, girth: [ 0.74, 1.3 ] as const },
-	// the far level: the culm's sides and the share of the leaf cards kept
-	far: { sides: 4, cards: 0.5 },
+	// the far level: the culm's sides, its branches' wood (a branch is a third of its culm's width at
+	// its node, under a pixel where the culm's foot switches at LEVEL_SWITCH's three: drawn, it is
+	// two thirds of the far culm's triangles) and the share of the leaf cards kept
+	far: { sides: 4, branches: false, cards: 0.5 },
 };
 
 // the internodes' reference culm (BAMBOO.internode): its height and foot radius (m)
@@ -136,11 +140,11 @@ interface Culm {
 	eta: ( y: number ) => number;
 }
 
-/** What a level builds: the culm's sides (a ring at each node on every level), the leaf cards'
- * share kept. */
-interface Level { sides: number | null; cards: number }
-const NEAR: Level = { sides: null, cards: 1 };
-const FAR: Level = { sides: BAMBOO.far.sides, cards: BAMBOO.far.cards };
+/** What a level builds: the culm's sides (a ring at each node on every level), whether the
+ * branches' wood is drawn, the leaf cards' share kept. */
+interface Level { sides: number | null; branches: boolean; cards: number }
+const NEAR: Level = { sides: null, branches: true, cards: 1 };
+const FAR: Level = { sides: BAMBOO.far.sides, branches: BAMBOO.far.branches, cards: BAMBOO.far.cards };
 
 interface Build { culms: MeshBuilder; leaves: MeshBuilder; rng: Rng; level: Level }
 
@@ -272,7 +276,7 @@ function branch( b: Build, c: Culm, at: THREE.Vector3, s: number, side: number, 
 	const foot = r * 0.32;
 	const give = 1 - Math.min( 0.9, BAMBOO.branchStiffness * foot / BAMBOO.branchRadius );
 	const wood = branchValues( curve.v0, end, give );
-	const steps = 3;
+	const steps = level.branches ? 3 : 0;
 	for ( let i = 0; i < steps; i ++ ) {
 
 		const p = curve.getPoint( i / steps ), q = curve.getPoint( ( i + 1 ) / steps );
@@ -409,17 +413,24 @@ const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) =
 const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
 
 /** The sites over `data`'s land: every land chunk planted in the chunks' order (BambooGroves.ts,
- * the rim ground's distance from the cliff's edge). */
-function plantSites( data: WorldData ): Sites {
+ * the rim ground's distance from the cliff's edge); with a plant bed (PlantBed.ts), none inside
+ * the disc it clears, and its own culms after them. The birds' headless runs read them too, with no
+ * bed (tools/island/verify-sea-life.mjs `--birds`). */
+export function plantSites( data: WorldData, bed: PlantBed | null = null ): Sites {
 
-	const sites: Sites = { culms: [] }, top = surfaceHeights( data );
-	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) {
-
-		const box = chunkBox( ci, cj );
-		sites.culms.push( ...plantCulms( data.rimGround, top, box ) );
-
-	}
+	const culms = islandCulms( data );
+	const sites: Sites = { culms: bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms };
+	if ( bed ) sites.culms.push( ...bed.culms );
 	return sites;
+
+}
+
+/** The culms over `data`'s land, every land chunk planted in the chunks' order (BambooGroves.ts). */
+export function islandCulms( data: WorldData ): CulmSite[] {
+
+	const culms: CulmSite[] = [], top = surfaceHeights( data );
+	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) culms.push( ...plantCulms( data.rimGround, top, chunkBox( ci, cj ) ) );
+	return culms;
 
 }
 
@@ -464,10 +475,10 @@ export class Bamboo {
 
 }
 
-/** The bamboo over `data`'s land (`Bamboo`). */
-export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas } ): Bamboo {
+/** The bamboo over `data`'s land (`Bamboo`), with the plant bed's where there is one. */
+export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: PlantBed | null = null ): Bamboo {
 
-	return new Bamboo( plantSites( data ), surfaces );
+	return new Bamboo( plantSites( data, bed ), surfaces );
 
 }
 

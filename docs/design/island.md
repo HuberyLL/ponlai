@@ -73,17 +73,16 @@ Contents:
   rock rising out of the sand behind it in a slope the islanders walk. It narrows to nothing toward
   each end, where the rock comes back to the waterline.
 - A beach is concave from the bank to the sea, as a real beach's profile is: the sand is steepest
-  at the swash and flattens out seaward, under the water as a wide shallow band that levels off
+  at the waterline and flattens out seaward, under the water as a wide shallow band that levels off
   onto the floor's sand. The dry sand is about a dozen metres wide, and the bank behind it rises
   gently out of the sand and rounds over onto the plateau, with no shoulder standing over the
   beach. Avoid a beach that drops off a metre or two out, or a bank that bulges over the sand: both
   read as a small mound, not a beach.
 - A beach reads as sand, never as soil or stone: pale dry sand with wind ripples across the
-  prevailing wind on the berm, damp sand below it drying in patches, thin swash marks, the swash's
-  sheet and the glossy wet sand it leaves where the waves run up
-  ([The surf](sea-and-sky.md#the-surf)), and under the water the sea floor's own sand. The turf
-  starts where the rock rises out of the sand; the berm is bare. Avoid a line of dried weed along
-  the berm: across a berm metres wide it reads as dark specks, as dirt on the sand.
+  prevailing wind on the berm, damp sand below it drying in patches, a still band of dark, glossy
+  wet sand at the water ([The surf](sea-and-sky.md#the-surf)), and under the water the sea floor's
+  own sand. The turf starts where the rock rises out of the sand; the berm is bare. Avoid a line of
+  dried weed along the berm: across a berm metres wide it reads as dark specks, as dirt on the sand.
 - Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
   with no bare stretch along it.
 - The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along
@@ -298,8 +297,9 @@ The meadow draws no flowers, and no option brings them back. Penglai's bamboo gr
 island, and whether its meadow keeps flowers among the groves is open. The design, kept for when it
 returns:
 
-- The flowers are part of the meadow, and they are Penglai's, after the texts on the immortals'
-  islands, not a generic island's: whole plants among the grass, never heads floating over it.
+- The flowers are part of the meadow: whole plants among the grass, never heads floating over it.
+  The two kinds below take their names and looks from the texts on the immortals' islands, which
+  inspire the island's plants without binding them ([The creatures](life-and-islanders.md#the-creatures)).
 - The yaoxiang (遙香草, Shiyi ji: "flowers like cinnabar, leaves narrow and white, like the day lily")
   is a day lily's clump: a fountain of narrow, pale silvery leaves and two to four scapes over the
   sward, each holding cinnabar trumpets out at a slant, each its own way, dark in the throat, with
@@ -354,7 +354,8 @@ returns:
   or blue-grey bars. The old text gives the bamboo its name; no culm is purple.
 - Its leaves are nearly as matte as the meadow's blades: no pale sheen over a crown, whose lit
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
-  deep in a grove are darker.
+  deep in a grove are darker. Up close, about a quarter of the leaves have a browned, dried tip and
+  a few are old and yellow; a leaf's underside is a duller, bluer green than its upper face.
 - Each plant's leaves take their own colour along one band, from a dull grey green through a clear
   saturated green to a pale yellow green, hue and lightness together. Few plants sit toward the
   dull end and most between the middle and the pale end, so a grove's crowns read as many greens

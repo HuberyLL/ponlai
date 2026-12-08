@@ -66,24 +66,17 @@ Contents:
   smaller.
 - The water the shore's foam marks is clouded by the bubbles the waves mix in and the fine sand
   they lift, so it is paler and its floor dims.
-- At the waterline the swash takes the wave over. It runs up the sand as a thin sheet with a lobed,
-  ragged edge, slows to its highest reach and drains back. At its edge the sheet is a film between
-  the grains, darkening the sand; it deepens into a glossy sheet over the metre behind. The sand it
-  covered stays glossy for a few seconds and dark for longer.
-- The shore's foam, on the water and on the sand, at the rock and on the beaches, is a volume of
+- On a beach the waves run out at the waterline: no sheet of water runs up the sand. The sand keeps
+  a still band of wet sand at the water, a quarter of a metre high, glossy near the water and dark
+  above, its edge ragged; it does not move with the swell.
+- The shore's foam at the rock is a volume of
   bubbles, not a band of white. Fresh white water is a lumpy mass, sunlit on its caps and shaded in
   its crevices. As the foam decays it tears from a dense mat into foam with holes, then lace and
   thin strands. Thin foam lets the water's colour through and glows green-white at its edges when
   the sun is behind it.
-- The swash's foam is a band of white water riding the edge, thickest at the front, and the sheet's
-  bubbles behind it, thinning into lace and strands as it drains. Its pattern moves up and down the
-  sand, along the way the swell runs up that stretch of shore. Each wave leaves thin lines of foam
-  at its reach that pop patch by patch within seconds.
 - The surf's size follows the swell and the wind's sea state, and each coast's facing and shelter:
   the coast that faces the swell has the biggest waves. A leeward beach, a lagoon's beach behind a
-  reef and the shore of an enclosed lake only lap, keeping a still band of wet sand at the water
-  that does not move with the swell.
-- The sand has no wet band of its own at the water: its wet edge is the swash's.
+  reef and the shore of an enclosed lake only lap.
 
 ## The water
 
@@ -114,8 +107,8 @@ Contents:
 - The sun follows the path of a mid-latitude equinox: 52 degrees up at noon, rising due east at 6
   and setting due west at 18. That is high enough at noon to read as a bright day, and low enough
   that slopes keep a lit and a shadowed side in the island view. Near the horizon the sun moves
-  slowly (11.8 degrees an hour), so the low-sun lighting lasts. Avoid a higher noon sun: it gives
-  subtropical light, at odds with the island's temperate bamboo and meadow
+  slowly (11.8 degrees an hour), so the low-sun lighting lasts. Avoid a higher noon sun: the slopes
+  lose their lit and shadowed sides in the island view, and the low sun passes sooner
   (`packages/render/sky/DayCycle.ts` `NOON_ELEVATION`).
 - The day cycle is authored, not astronomical.
 - By day the sun is near white. Its light warms from about 20 degrees up, turns orange by 10

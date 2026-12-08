@@ -255,6 +255,9 @@ export interface RenderParts extends RenderHost {
 	ambientView: { mode: AmbientView };
 	refractedSun: RefractedSun;
 	stormSea: StormSea;
+	/** the light spray is drawn in (ocean/Spray.ts `sprayMesh`), from `createWater` on: the storm's,
+	 * and any other spray a scene draws */
+	sprayLight: SprayLight;
 	hazeKey: HazeKey;
 	motionPasses: () => { pass: string; scene: THREE.Scene; keeps: boolean }[];
 }
@@ -974,8 +977,9 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 
 /**
  * Places the registered plant kinds in the frame, in registry order: their roots in the scene, the
- * wind's motion flag on the scene's materials, the depth prepass of the kinds that take one, and
- * the opaque scene's prepass over `ground` and the kinds that take none. It closes the registry:
+ * wind's motion flag on the scene's materials, the depth prepass of the kinds that take one, the
+ * opaque scene's prepass over `ground` and the kinds that take none, and the refracted sun's
+ * shadows on the plants that receive them. It closes the registry:
  * a kind registered afterwards would be in none of them (Registry.ts `close`). The sun's caster
  * box and the rain's collision bake read the same registry (`vegetationCasters`,
  * `bakeRainCollision`), which the scene calls where its own order has them.
@@ -995,6 +999,10 @@ export function placeVegetation( render: RenderParts, vegetation: Vegetation, { 
 	// the sea's mirror: the scene's meshes above the sea, but the sky's (the mirror draws its own)
 	// and the kinds left out of it (ocean/SeaMirror.ts)
 	render.pipeline.seaMirror.install( scene, [ render.sky.dome, render.sky.lightning.group, ...vegetation.roots( ( kind ) => ! kind.mirrored ) ] );
+	// the plants under the water take the refracted sun's shadows as the floor does: only the
+	// materials that receive them change (lighting/RefractedSun.ts `bindTerrain`; the sea floor's
+	// plants, life/FloorLife.ts); their shadows are their own casters (`addPlaced`)
+	if ( render.refractedSun ) for ( const root of roots ) render.refractedSun.bindTerrain( root, render.waveMaps );
 	vegetation.close( 'placeVegetation has placed the kinds in the scene and its prepasses' );
 
 }
@@ -1035,8 +1043,11 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 		sky: shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).sqrt() ),
 		sunVisibility: ( p ) => sky.seaKeyVisibility( p ), opaqueDepth: pipeline.depthRT.texture,
 	};
+	render.sprayLight = sprayLight;
 	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, sprayLight );
 	render.stormSea = stormSea;
+	// the mirror's plants left out where the land hides their reflection (ocean/SeaMirror.ts)
+	pipeline.seaMirror.setLand( fields.shore );
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
 		land: landBox, sunShadow, storm: stormSea, detail: seaDetail,

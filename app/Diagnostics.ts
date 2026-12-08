@@ -34,7 +34,7 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				// the meadow's and the cliff's albedos (groundGains)
 				setLawnGain: ( gain: number ) => { setGroundGain( 'lawnGain', gain ); groundBounce.invalidate(); renderEvent( 'retune' ); },
 				setRockGain: ( gain: number ) => { setGroundGain( 'rockGain', gain ); renderEvent( 'retune' ); },
-				grass, fallingLeaves: island.fallingLeaves, seaLife: island.seaLife, floorLife: island.floorLife, characters: island.characters, game: page.game, soilUniforms, weatherEffects: page.weatherEffects,
+				grass, fallingLeaves: island.fallingLeaves, seaLife: island.seaLife, birds: island.birds, floorLife: island.floorLife, characters: island.characters, game: page.game, soilUniforms, weatherEffects: page.weatherEffects,
 				// the meadow map (world/SwardField.ts: RGBA bytes, G the sward's cover) and the extent it spans
 				// round the origin, for tools that pick a view over the meadow
 				meadowMap: async () => {
@@ -49,6 +49,13 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 
 					return bamboo.sites().culms.flatMap( ( c ) => [ c.x, c.z ] );
 
+				},
+				// the plant bed's centre, bearing and radius (`plantBed`, world/PlantBed.ts), for the views
+				// that frame it, and its kinds' plant counts (with `plantStand`, the stand's too); null
+				// without it
+				plantBed: island.plantBed && {
+					centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius,
+					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, palm: island.plantBed.palms.length },
 				},
 				// where the yunpeng's clumps stand on the current land ( x, z, size per clump) and their lights
 				yunpengSites: () => ( { clumps: yunpeng.sites().flatMap( ( c ) => [ c.x, c.z, c.size ] ), lights: yunpeng.lights().map( ( l ) => ( { position: l.position.toArray(), intensity: l.intensity.toArray(), range: l.range } ) ) } ),

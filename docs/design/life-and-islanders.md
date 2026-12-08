@@ -10,27 +10,32 @@ Contents:
 - [The creatures](#the-creatures)
 - [The cast](#the-cast)
 - [The sea's life](#the-seas-life)
+- [The coast's birds](#the-coasts-birds)
 - [The islanders](#the-islanders)
 
 ## The creatures
 
-- The island's life, in the sea, on the island and over both, is the life of Penglai and the other
-  mountains of the immortals as the old texts describe it (the Liezi, the Shiji, the Shanhaijing,
-  Wang Jia's Shiyi ji and their like). Avoid a generic animal added for liveliness: a crab, or a
-  gull for its own sake. The sea is the exception: it holds the ordinary life of a warm coast as
-  well, so that the clear water reads as a living sea ([The sea's life](#the-seas-life)).
+- The island's life, in the sea, on the island and over both, takes its inspiration from Penglai
+  and the other mountains of the immortals as the old texts describe it (the Liezi, the Shiji, the
+  Shanhaijing, Wang Jia's Shiyi ji and their like). The texts suggest creatures; they do not limit
+  the cast. The ordinary life of a warm coast belongs here in its own right, in the sea
+  ([The sea's life](#the-seas-life)) as on the shore and in the air.
+- The island's plants take the texts and a temperate climate as a source of ideas, not as a rule: a
+  plant from another place or climate (a palm, a banana, a broadleaf tree) grows on the island when
+  it fits the island's ecology and the image. Common wildflowers dropped into the meadow did not
+  read as the island's.
 - Each creature is a real species in body, gait and habitat, with one or two departures from life,
   as the texts themselves make them: the Liezi's trees are trees whose flowers and fruit are pearl
-  and jade. No creature comes from the texts alone, without a living model. Fantasy
-  plants follow the same rule.
+  and jade. No creature comes from the texts alone, without a living model, and neither does a
+  fantasy plant.
 - Each has a reason in the world for being there. It lives where its real species would: a turtle on
   the seagrass it grazes, a clam in the sunlit shallows its algae need. Its numbers follow the
   extent of that habitat (the coast's length, the shallows' or the meadow's area), and nothing is
   placed by hand.
-- The island's own birds and beasts are white: real species in white plumage or coat ("its birds and
-  beasts are all pure white", the Liezi; "its creatures, birds and beasts, are all white", the
-  Shiji). Visitors from elsewhere (the jingwei from the western mountains) and the creatures of
-  the sea keep their own colours.
+- The texts give the island's birds and beasts white plumage and coat ("its birds and beasts are
+  all pure white", the Liezi; "its creatures, birds and beasts, are all white", the Shiji). This
+  inspires the creatures taken from the texts; it is not a rule. A real species keeps its own
+  colours.
 - Creatures belong to nature, so they are shaded as realistically as the plants, never stylised.
   From the island view they read by silhouette and motion: a flock wheeling overhead, a tall bird
   standing at the water's edge, a large shadow gliding through the clear shallows, a school breaking
@@ -64,8 +69,9 @@ The cast the texts give so far:
   - The honge ("coloured like a swan, shaped like an adjutant stork, with no gut, its feathers
     growing from the bone") is a gaunt white stork that never feeds, standing still at the water's
     edge below the cliffs.
-  - The ou of the Liezi, white gulls and terns, settle beside islanders without guile, and only
-    dance overhead when one schemes.
+  - The ou of the Liezi, gulls that settle beside the guileless and only dance overhead when one
+    schemes, inspire the coast's gulls and terns, which keep their own colours and take flight
+    when an islander comes near.
   - Now and then a jingwei, a crow-like bird with a patterned head, a white beak and red feet, flies
     in from the west and drops a pebble into the sea (the Shanhaijing).
 - On the island: the xiushi of Yingzhou ("shaped like a qilin, it eats no living plant, drinks no
@@ -327,6 +333,53 @@ flapping wings and its tail, a school the shapes of its fish. A body close over 
 sharp shadow and one high over it only a faint, wide one, as the water's forward scattering blurs
 it (`packages/render/lighting/SwimmerShadows.ts`). The table corals' plates shade the sand and the
 reef under them the same way (`packages/render/lighting/RefractedSun.ts`).
+
+## The coast's birds
+
+The coast's seabirds are real species in their real colours (`packages/island/life/birds/`). Their
+sizes follow the sea's rule, for the same island view: the broad, heavy birds (the pelican, the
+frigatebird) are as large as their species grow, the slender gulls and terns about a third larger
+than that, and the small shorebirds twice their species' largest, in flocks of fewer. The sizes
+below are the drawn ones.
+
+- Laughing gulls (Leucophaeus atricilla, 0.61 m long): a slate back and wings with black tips, a
+  white body; breeding birds a black hood.
+- Royal terns (Thalasseus maximus, 0.67 m): pale grey above, white below, a black crest and an
+  orange bill.
+- Brown pelicans (Pelecanus occidentalis, 1.37 m): a silvery grey-brown back, a dark belly, a
+  cream-white head and neck, a long grey bill and pouch.
+- Magnificent frigatebirds (Fregata magnificens, 1.14 m, the wings 2.6 m across): black, long
+  crooked wings and a forked tail; females a white breast, males a red throat.
+- Sanderlings (Calidris alba, 0.40 m): pale grey above, white below, black bill and legs.
+
+The birds cast their shadows in the same shadow map as the islanders, which covers the ground the
+camera sees.
+
+They fly as the species do along a warm coast. The gulls roam the shore, the water and the island
+and circle on updrafts; the terns patrol lanes outside the surf; the pelicans skim the swell in a
+line round the island, and a few circle higher over the water; the frigatebirds soar on still
+wings. Their heights fit the island view, which looks down from tens of metres: the frigatebirds
+soar 30 to 55 m up, not the hundred metres and more that the species reach, and the gulls' updrafts
+end at 40 m. Their numbers follow the coast's length: on a medium island, about 28 birds, of them
+about 18 aloft at a time.
+
+They also come down. The gulls stand on perches the land offers (dry, level spots on the rock above
+the beach and on the sand, never under a bamboo crown), face into the wind, shuffle, preen and
+stretch, and go to them at dusk to stay the night. The terns hover into the wind over the water,
+then plunge with a splash and come up again. The pelicans plunge with a twist, float on the swell
+while their pouches drain, run off the water to take off, and rest on low perches. A bird on the
+water rides the long waves.
+
+The sanderlings never leave the water's edge. A flock of seven to ten works each beach long enough
+for one (one flock to about 120 m of sand, at most four on an island), spread along it in quick
+spurts and pauses to probe the sand. The waves run out at the waterline, so they feed along the
+still band of wet sand just above the water. At night they gather above the wet sand.
+
+They keep from the islanders: a bird on its perch takes off when someone walks too near (a gull
+sooner on the open sand), a pelican on the water leaves, and no bird lands where someone stands. A
+sanderlings' flock runs along the beach away from someone walking up; pressed closer, it bursts up
+together, flies low over the surf, wheels and lands further along the same beach.
+The gulls follow the islanders too, roaming near them often, as gulls follow people for food.
 
 ## The islanders
 

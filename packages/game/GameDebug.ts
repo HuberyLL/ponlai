@@ -133,7 +133,7 @@ export class GameDebug {
 		} );
 
 		const who = folder.addFolder( 'Inspect islander' );
-		this.islander = who.add( f, 'islander', {} ).onChange( ( id: EntityId ) => game.focus( id ) );
+		this.islander = who.add( f, 'islander', {} );
 		for ( const key of [ 'position', 'doing', 'thinking' ] as const ) this.readouts.push( who.add( f, key ).disable() );
 		this.armButton = who.add( { arm: () => this.arm( ! this.armed ) }, 'arm' ).name( 'send to next click' );
 
@@ -153,7 +153,6 @@ export class GameDebug {
 		( this.islander as unknown as { options( o: object ): Controller } ).options( options );
 		if ( ! sim.state.villagers.some( ( v ) => v.id === f.islander ) ) f.islander = sim.state.villagers[ 0 ]?.id ?? '';
 		this.islander.updateDisplay();
-		this.game.focus( f.islander || null );
 		this.nextRefresh = 0;
 
 	}

@@ -12,7 +12,7 @@ import { SOIL_EXTENT, SOIL_PALETTE, soilBank, soilGroveLevel, soilUniforms } fro
 import { RIM_FRINGE_FADE, RIM_INNER_LIMIT, RIM_MAX_DROP, RIM_TURF } from '../world/RimGround.ts';
 import { BARE_GROUND, GRASS_ROOTS, GRASS_SHADOW, rootsSky, meadowGroundRuns, meadowLayerLight } from '../world/MeadowLayer.ts';
 import { CROWN_SCALE, swardField } from '../world/SwardField.ts';
-import { BROWN_ALGAE, coastGround, floorGround, type ReefMapNodes, type Swash } from './GroundLook.ts';
+import { BROWN_ALGAE, coastGround, floorGround, type ReefMapNodes } from './GroundLook.ts';
 import { FLOOR_ALBEDO } from '../world/SeabedTile.ts';
 
 // The rock and sea floor's PBR materials, built procedurally and lit through the water.
@@ -227,19 +227,15 @@ interface Ctx {
 	/** The island's ground's runs under the meadow's layer, per vertex: x as everything but the turf
 	 * takes it, y as the turf does (MeadowLayer.ts `meadowGroundRuns`). */
 	meadowRun?: THREE.Node<'vec2'> | null;
-	/** The beaches' swash (GroundLook.ts `Swash`); none, the sand stays dry at the water. */
-	swash?: Swash;
-	/** What the swash reads of the shore, per vertex (`Swash.coast`). */
-	swashCoast?: { coast: THREE.Node<'vec4'>; shore: THREE.Node<'vec3'> } | null;
 	reefMap?: ReefMapNodes;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
-interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; swash?: Swash; reefMap?: ReefMapNodes }
+interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; reefMap?: ReefMapNodes }
 
-function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun, swash: swashOf, swashCoast }: Ctx ) {
+function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun }: Ctx ) {
 
 	return Fn( () => {
 
@@ -550,7 +546,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			rock.mulAssign( mix( vec3( 1 ), vec3( ...LIP_SKIN ).mul( mix( float( 0.85 ), float( 1.1 ), hRock ) ), max( rimBlend, ledge ).mul( smoothstep( 0.3, 0.75, n0.y ) ) ) );
 
 		}
-		// the sea's level at the point, with the swash's wobble
+		// the sea's level at the point, with a slow wobble
 		const wl = shared.waterLevel.add( sin( shared.time.mul( 0.9 ).add( p.x.mul( 0.4 ) ).add( p.z.mul( 0.3 ) ) ).mul( 0.08 ) ).toVar();
 		const stoneRough = clamp( ( Fc ? Fc.b : rX.mul( ws.x ).add( rY.mul( ws.y ) ).add( rZ.mul( ws.z ) ) ).mul( 0.34 ).add( 0.62 ), 0.8, 0.98 ).toVar();
 		if ( vegetation ) {
@@ -559,7 +555,7 @@ function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGro
 			// (GroundLook.ts): everything below that reads the stone (the turf's edge, the layers,
 			// the rain) reads it there.
 			const { sandC, sandN, sandRough, bankC, bankN, bankRough } = coastGround( {
-				tex, shared, p, dpx, dpy, n0, footprint, swash: swashOf, swashCoast, stone, bankGround,
+				tex, shared, p, dpx, dpy, n0, stone, bankGround,
 				mottle: big2, relief: H.r, soil: soil0!, along, nRock, wl,
 			} );
 			rock.assign( rock.mul( stone ).add( sandC.mul( sandGround ) ).add( bankC.mul( bankGround ) ) );
@@ -1012,10 +1008,10 @@ class TurfLightingModel extends UnderwaterLightingModel {
 
 type TerrainVariant = ( hex: boolean, from?: THREE.NodeMaterial ) => THREE.MeshStandardNodeMaterial;
 
-export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, swash, reefMap }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
+export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, reefMap }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
 
 	const topYU = uniform( topY );
-	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, swash, reefMap };
+	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, reefMap };
 	if ( kind === 'seabed' ) return buildTerrainMaterial( kind, { ...ctx, hex: false }, waveMaps );
 	// For an A/B inside one page, each cliff material can hand over its other variant (built on
 	// first use, sharing the uniforms) with the nodes RefractedSun installed on it:
@@ -1056,10 +1052,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	// so the geometry's normal is the world's)
 	const key = liftKeyWorld( shared.sunDir );
 	const meadowRun = GRASS_SHADOW && kind !== 'seabed' && ctx.vegetation ? varying( meadowGroundRuns( positionWorld, key, normalGeometry.y ), 'vMeadowLayer' ) : null;
-	// (what the swash reads of the shore, per vertex: the fragment stage samples all the textures it may)
-	const shoreRead = ctx.swash && kind !== 'seabed' && ctx.vegetation ? ctx.swash.coast( positionWorld ) : null;
-	const swashCoast = shoreRead ? { coast: varying( shoreRead.coast, 'vSwashCoast' ), shore: varying( shoreRead.shore, 'vSwashShore' ) } : null;
-	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun, swashCoast } );
+	const call = kind === 'seabed' ? seabedSurface( ctx, shared.shoreXform ) : cliffSurface( { ...ctx, meadowRun } );
 	const surf = ( call as unknown as { toVar( name: string ): SurfaceNode } ).toVar( 'surf' );
 	mat.colorNode = surf.get( 'albedo' );
 	mat.roughnessNode = surf.get( 'rough' );
