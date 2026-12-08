@@ -536,7 +536,11 @@ export class School {
 			const x = target.x + dx, z = target.z + dz;
 			nxt[ o ] = x; nxt[ o + 2 ] = z;
 			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( water.floor( x, z ) + water.clear, target.y + held[ i * 3 + 2 ] ) );
-			nxt[ o + 3 ] = vx; nxt[ o + 4 ] = vy; nxt[ o + 5 ] = vz;
+			// (the target's velocity, but never past the fish's cruise: a target that jumps a step, as
+			// at a switch from a way to a stay, would hand the school back to its simulation with its
+			// fish shooting off at that jump's speed)
+			const v = Math.hypot( vx, vy, vz ), f = v > this.fish[ i ].cruise ? this.fish[ i ].cruise / v : 1;
+			nxt[ o + 3 ] = vx * f; nxt[ o + 4 ] = vy * f; nxt[ o + 5 ] = vz * f;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * this.fish[ i ].freq * dt;
 			nxt[ o + 7 ] = 0;
 			nxt[ o + 8 ] = 0;
