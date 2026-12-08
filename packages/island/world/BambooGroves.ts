@@ -226,15 +226,23 @@ function ringAt( x: number, z: number ): number {
 }
 
 // How far inside the nearest grove ( x, z ) lies, in its radius (positive in a grove, 1 at its
-// middle less its edge's push), lowered out of the ring; far below zero far from every grove.
+// middle less its edge's push), lowered out of the ring; far below zero far from every grove. The
+// radius of the grove it is read in goes to `nearestGrove` (0 far from every grove).
+const nearestGrove = { r: 0 };
 function groveLevel( x: number, z: number ): number {
 
 	const P = GROVES;
 	let level = - 2;
+	nearestGrove.r = 0;
 	for ( const g of groves ) {
 
 		const d = Math.hypot( x - g.x, z - g.z );
-		if ( d < g.r * ( 1 + P.lobe ) + 3 ) level = Math.max( level, 1 - d / g.r );
+		if ( d < g.r * ( 1 + P.lobe ) + 3 && 1 - d / g.r > level ) {
+
+			level = 1 - d / g.r;
+			nearestGrove.r = g.r;
+
+		}
 
 	}
 	if ( level <= - 1 ) return level;
@@ -247,6 +255,17 @@ export function groveAt( x: number, z: number ): number {
 
 	if ( ! plants ) return 0;
 	return smoothstep( - GROVES.edge, GROVES.edge, groveLevel( x, z ) );
+
+}
+
+/** How far ( x, z ) lies out from the groves' edge, where their density is a half (m, negative in
+ * a grove): the level over its fall along the nearest grove's radius, so a metre out reads about a
+ * metre; Infinity far from every grove (more than about 3 m beyond the farthest lobe). */
+export function outsideGroves( x: number, z: number ): number {
+
+	if ( ! plants ) return Infinity;
+	const level = groveLevel( x, z );
+	return nearestGrove.r > 0 ? - level * nearestGrove.r : Infinity;
 
 }
 

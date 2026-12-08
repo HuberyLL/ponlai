@@ -397,13 +397,21 @@ bright flowers against the bamboo's and the pines' fine dark greens.
   look is reworked: the island grows none.
 - Pines stand in stands of three to six, about one stand per 2,600 m² of land, each stand on the
   open land farthest from the woods already there, so the woods spread over the island with
-  meadow between them. None stands at the game's start.
+  meadow between them. None stands at the game's start. A stand's middle pine is its tallest and
+  the others smaller the farther out, with a young pine or two at its edge: a stand is never a row
+  of equal cones.
 - Bananas stand in small groups of two to five clumps on the open side of a grove's edge, where
   the meadow meets the culms: a mid-height layer between the grass and the bamboo. Heliconias
-  stand in small groups just in front of a grove's edge, shrubs a little further out and on a pine
-  stand's open side.
-- Now and then, well clear of the woods, a shrub or a few stand on the open meadow with a group of
-  strelitzias on one side: small islands of the middle layer in the sun.
+  stand in small groups just in front of a grove's edge.
+- Every wood has a skirt: shrubs in a band 1 to 3 m out beyond the bamboo's canopy or a pine's
+  crown, larger near the wood and smaller beyond, with heliconias and strelitzias among them by the
+  groves. The band breaks now and then. Without it, the woods rose bare from the grass and read as
+  lone green blocks from the island view. No ferns in it: in the sun, a fern seen from above reads
+  as a dark star on the grass.
+- Now and then, well clear of the woods, a small island of the middle layer stands in the sun on
+  the open meadow: a shrub or a few with a group of strelitzias on one side, or a clump of shrubs
+  of mixed sizes. An island stands whole or not at all, so no strelitzia stands alone on the
+  grass.
 - Monsteras, elephant ears and ferns grow low in the shade just inside a grove's edge and under
   the pines' crowns, each kind in drifts of its own. Ferns also grow in a ring under each broadleaf
   tree's crown and now and then along the top of a cliff, smaller there, between its edge and the
