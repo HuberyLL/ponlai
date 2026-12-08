@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { float, smoothstep, vec2, vec4 } from 'three/tsl';
-import { type Shared, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, emitCards, pnoise, smooth, sprayValues, type BarkBake, type Card, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
+import { type Shared, CROWN_DRAG, LeafPainter, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, emitCards, pnoise, smooth, sprayValues, type BarkBake, type Card, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { crownLoad, thinCards } from './Broadleaf.ts';
-import { type CanopyLook, type Palette, type WhorlLeaves, broadleafAtlas, broadleafMaterials, canopyTint, cardColour } from './BroadleafMaterials.ts';
+import { ATLAS, type CanopyLook, type Palette, broadleafMaterials, canopyTint, cardColour, toSrgb } from './BroadleafMaterials.ts';
 import type { BroadleafSite } from './PlantBed.ts';
 import { linearRgb } from './PlantNodes.ts';
 
@@ -13,9 +13,10 @@ import { linearRgb } from './PlantNodes.ts';
 // flared a little at its foot, tapering to the leader at the top; from PINE.whorls.from up, a whorl
 // of branches every PINE.whorls.step or so, each whorl turned from the last; a branch's length
 // falls with its height (`reach`: the cone), its tip turned up, the lower branches level and the
-// upper rising; along each branch's outer four fifths, tufts of needle cards facing mostly up, and a
-// tuft at its tip and at the leader's.
-// The needles: tufts of long, fine needles on the broadleaf's painter (`PINE_NEEDLES`), each card a
+// upper rising; along each branch's outer four fifths, sprays of needle cards, each pointing out
+// along the branch with its face up, and a spray at its tip and at the leader's.
+// The needles: bottle-brush sprays (`pineAtlas`, on the broadleaf's painter): a shoot with side shoots,
+// needles along every shoot angled forward and a fan at each shoot's tip; each card a
 // dark pine green from its darker to its lighter value, the most exposed sometimes the paler green
 // of a new shoot (PINE.shoots); each tree's colour on a tint of three greens (`PINE_LOOK`).
 // The bark (`PINE_BARK`): reddish grey brown in plates between dark fissures.
@@ -35,8 +36,9 @@ export const PINE = {
 	// a branch: the longest's length (m, the lowest whorl's), and its rise at the bottom and the top
 	// (radians up from level)
 	branch: { length: 3.8, shortest: 0.35, rise: [ - 0.08, 0.4 ] as const },
-	// the needle tufts: their spacing along a branch (m), a card's size (m), the cards a tuft
-	tufts: { spacing: 0.3, size: 1.25, cards: 3 },
+	// the needle sprays: their spacing along a branch (m), a card's size (m), the cards at each,
+	// their fan to either side of the branch, their lift up from it and their roll about their shoot
+	tufts: { spacing: 0.3, size: 1.25, cards: 3, fan: 1.4, lift: 0.25, roll: 1.2 },
 	seeds: [ 3301, 3407, 3511 ] as const,
 	far: { cards: 2 / 3 },
 	// the share of the most exposed cards that are a new shoot's
@@ -59,11 +61,87 @@ const NEEDLES: Palette = [ [ 0x2a3f22, 0x3b5230 ], [ 0x55702f, 0x6f8838 ] ].map(
 // each tree's green: darker, the cards' own, lighter
 const TREES: Palette = [ [ 0x253a1f, 0x34492a ], [ 0x2a3f22, 0x3b5230 ], [ 0x30472a, 0x435a33 ] ].map( ( pair ) => pair.map( linearRgb ) );
 
-/** The needle tufts: many long, fine needles radiating from a twig's end. */
-export const PINE_NEEDLES: WhorlLeaves = { seed: 0x9e37, grid: 4, leaves: 28, width: 0.05, name: 'pine needles' };
+/** A needle spray's tile (each a card): a shoot up its middle from the tile's foot, side shoots
+ * off it, and needles along every shoot. Lengths are shares of the tile's side: the shoot's, the
+ * side shoots' (shortest, longest) and a needle's (about 12 cm on a card of about 1.2 m); a
+ * needle's width (px at 1024), the needles' spacing along a shoot, their angle forward of it (at
+ * the shoot's foot and at its tip, radians), and the needles fanned at a shoot's tip. */
+const SPRAY = {
+	seed: 0x9e37, shoot: 0.86, sides: [ 0.22, 0.42 ] as const, side: { from: 0.12, step: 0.11, angle: 0.75 },
+	needle: { length: 0.1, width: 3 }, spacing: 0.011, angle: [ 0.85, 0.35 ] as const, tip: 9,
+};
 
-/** The pine's atlas of needle tufts, drawn once (finer than the leaves', for the needles' width). */
-export const pineAtlas = ( size = 1024 ): LeafAtlas => broadleafAtlas( size, PINE_NEEDLES );
+/** A needle: long, straight and nearly as wide as it is at its foot to its sharp tip. */
+function needlePath( length: number, width: number ): Path2D {
+
+	const path = new Path2D();
+	path.moveTo( 0, - width / 2 );
+	path.lineTo( length * 0.82, - width * 0.4 );
+	path.lineTo( length, 0 );
+	path.lineTo( length * 0.82, width * 0.4 );
+	path.lineTo( 0, width / 2 );
+	path.closePath();
+	return path;
+
+}
+
+/** The pine's atlas of needle sprays, drawn once (a fixed seed): colour (greys), silhouette and
+ * ids, on the leaves' painter (render/vegetation/TreeSurfaces.ts LeafPainter) at the broadleaf's
+ * atlas grey (BroadleafMaterials.ts ATLAS, which the cards' colours divide by). */
+export function pineAtlas( size = 1024 ): LeafAtlas {
+
+	const rng = mulberry32( SPRAY.seed );
+	const grey = toSrgb( ATLAS.grey * 0.94 );
+	const paint = new LeafPainter( size, rng, 24, `rgb(${ grey },${ grey },${ grey })`, true );
+	const twig = `rgb(${ toSrgb( ATLAS.grey * 0.55 ) },${ toSrgb( ATLAS.grey * 0.45 ) },${ toSrgb( ATLAS.grey * 0.35 ) })`;
+	const scale = size / 1024;
+	// needles along a shoot from ( x0, y0 ) to ( x1, y1 ) (px), both sides, then a fan at its tip
+	const shoot = ( x0: number, y0: number, x1: number, y1: number, tile: number ) => {
+
+		const dx = x1 - x0, dy = y1 - y0, len = Math.hypot( dx, dy ), dir = Math.atan2( dy, dx );
+		const needle = SPRAY.needle.length * tile, width = SPRAY.needle.width * scale;
+		paint.twig( x0, y0, x1, y1, Math.max( 1, 2.2 * scale * len / ( SPRAY.shoot * tile ) + 1 ), twig );
+		const draw = ( t: number, side: number, angle: number, l: number ) => {
+
+			const g = ATLAS.grey * ( 0.86 + 0.24 * rng() );
+			const v = toSrgb( g * 0.95 );
+			paint.leaf( needlePath( l, width ), x0 + dx * t, y0 + dy * t, dir + side * angle, width, [ v, v, v ] );
+
+		};
+		const step = SPRAY.spacing * tile / len;
+		for ( let t = 0.04; t < 0.94; t += step * ( 0.7 + 0.6 * rng() ) ) for ( const side of [ - 1, 1 ] ) {
+
+			const angle = SPRAY.angle[ 0 ] + ( SPRAY.angle[ 1 ] - SPRAY.angle[ 0 ] ) * t + ( rng() - 0.5 ) * 0.3;
+			draw( t, side, angle, needle * ( 0.8 + 0.4 * rng() ) * ( 1 - 0.25 * t ) );
+
+		}
+		for ( let k = 0; k < SPRAY.tip; k ++ ) draw( 0.94 + 0.06 * rng(), 1, ( k / ( SPRAY.tip - 1 ) - 0.5 ) * 0.9, needle * ( 0.9 + 0.3 * rng() ) );
+
+	};
+	for ( let t = 0; t < 4; t ++ ) paint.tile( t, ( ox, oy, tile ) => {
+
+		// the shoot from the tile's foot (the card's base, at the canvas's bottom: the texture's v 0)
+		// up its middle, a little bent
+		const x0 = ox + tile * ( 0.5 + ( rng() - 0.5 ) * 0.08 ), y0 = oy + tile * 0.97;
+		const lean = ( rng() - 0.5 ) * 0.2;
+		const x1 = x0 + Math.sin( lean ) * SPRAY.shoot * tile, y1 = y0 - Math.cos( lean ) * SPRAY.shoot * tile;
+		// side shoots off it, alternately, longest low down
+		let side = rng() < 0.5 ? - 1 : 1;
+		for ( let f = SPRAY.side.from; f < 0.8; f += SPRAY.side.step * ( 0.8 + 0.4 * rng() ) ) {
+
+			const sx = x0 + ( x1 - x0 ) * f, sy = y0 + ( y1 - y0 ) * f;
+			const l = ( SPRAY.sides[ 1 ] - ( SPRAY.sides[ 1 ] - SPRAY.sides[ 0 ] ) * f ) * tile * ( 0.85 + 0.3 * rng() );
+			const a = - Math.PI / 2 + lean + side * ( SPRAY.side.angle + ( rng() - 0.5 ) * 0.3 );
+			shoot( sx, sy, sx + Math.cos( a ) * l, sy + Math.sin( a ) * l, tile );
+			side = - side;
+
+		}
+		shoot( x0, y0, x1, y1, tile );
+
+	} );
+	return paint.finish( 'pine needles' );
+
+}
 
 /** The bark's bake (TreeSurfaces.ts BarkBake): one tile once round a limb and 1.5 m along it;
  * plates between dark fissures, longer along the wood than across, over a fine grain: R the height,
@@ -121,6 +199,17 @@ function vertexValues( p: THREE.Vector3, veg: readonly number[], mat: readonly n
 /** A branch's length at height `y` (m): the cone's, from the lowest whorl's to the shortest's. */
 const reach = ( y: number ) => Math.max( PINE.branch.shortest, PINE.branch.length * Math.pow( ( PINE.height - y ) / ( PINE.height - PINE.whorls.from ), 0.95 ) );
 
+/** The yaw that turns a card of this normal so its v runs along `d` (as CanopyMesh.ts addCard
+ * builds a card's axes). */
+function shootYaw( normal: THREE.Vector3, d: THREE.Vector3 ): number {
+
+	const n = normal.clone().normalize();
+	const X = new THREE.Vector3().crossVectors( Math.abs( n.y ) < 0.95 ? new THREE.Vector3( 0, 1, 0 ) : new THREE.Vector3( 1, 0, 0 ), n ).normalize();
+	const Y = new THREE.Vector3().crossVectors( n, X );
+	return Math.atan2( - d.dot( X ), d.dot( Y ) );
+
+}
+
 /** Prototype `k`'s record at a level. */
 export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 
@@ -141,13 +230,23 @@ export function pineRecord( k: number, level: Level = NEAR ): CanopyBuilder {
 	const sways = new Map<Card, { from: THREE.Vector3; branch: Limbs }>();
 	const tuft = ( c: THREE.Vector3, out: THREE.Vector3, size: number, lobeC: THREE.Vector3, lobeR: number, id: number, from: THREE.Vector3, branch: Limbs ) => {
 
+		// across the branch, level (any level line for the leader's)
+		const side = Math.abs( out.y ) > 0.9 ? new THREE.Vector3( 1, 0, 0 ) : new THREE.Vector3( - out.z, 0, out.x ).normalize();
 		for ( let j = 0; j < T.cards; j ++ ) {
 
-			// facing mostly up, tilted out and at random
-			const normal = new THREE.Vector3( rand() - 0.5, rand() - 0.5, rand() - 0.5 ).multiplyScalar( 0.9 ).addScaledVector( out, 0.5 ).add( new THREE.Vector3( 0, 0.9, 0 ) ).normalize();
+			// a spray from the branch, its shoot (the card's v) pointing out along it, fanned to
+			// either side and a little up, its face up from the branch (its side to the leader's)
+			// and rolled about the shoot at random
+			const d = out.clone().addScaledVector( side, ( rand() - 0.5 ) * T.fan ).add( new THREE.Vector3( 0, T.lift, 0 ) ).normalize();
+			const across = side.clone().addScaledVector( d, - side.dot( d ) ).normalize();
+			const face = new THREE.Vector3().crossVectors( across, d ).normalize();
+			const roll = ( rand() - 0.5 ) * T.roll;
+			const normal = face.multiplyScalar( Math.cos( roll ) ).addScaledVector( across, Math.sin( roll ) );
+			const s = size * ( 0.8 + 0.4 * rand() );
 			cards.push( {
-				center: c.clone().add( new THREE.Vector3( rand() - 0.5, ( rand() - 0.5 ) * 0.4, rand() - 0.5 ).multiplyScalar( size * 0.25 ) ),
-				size: size * ( 0.8 + 0.4 * rand() ), normal, yaw: rand() * Math.PI * 2,
+				// its foot on the branch
+				center: c.clone().addScaledVector( d, s * 0.4 ),
+				size: s, normal, yaw: shootYaw( normal, d ),
 				lobeC, lobeR, lobeId: id, crownC, crownR, rand, flexFn: flex, hScale: H, part: 1, clumpC: c, clumpR: size * 0.6,
 			} );
 			sways.set( cards[ cards.length - 1 ], { from, branch } );

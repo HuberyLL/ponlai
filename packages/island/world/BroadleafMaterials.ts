@@ -54,7 +54,7 @@ const linear = ( hex: number ) => [ hex >> 16, ( hex >> 8 ) & 255, hex & 255 ].m
 	return v <= 0.04045 ? v / 12.92 : ( ( v + 0.055 ) / 1.055 ) ** 2.4;
 
 } );
-const toSrgb = ( v: number ) => Math.round( 255 * ( v <= 0.0031308 ? v * 12.92 : 1.055 * v ** ( 1 / 2.4 ) - 0.055 ) );
+export const toSrgb = ( v: number ) => Math.round( 255 * ( v <= 0.0031308 ? v * 12.92 : 1.055 * v ** ( 1 / 2.4 ) - 0.055 ) );
 
 // tidewater's tree palette (VegMaterials.js vegCanopyLeafColor), each species from its darker to
 // its lighter value: dark glossy, fresh mid green, yellow green
@@ -63,7 +63,7 @@ const SPECIES = [ [ 0x283a1b, 0x364a23 ], [ 0x34491f, 0x485c27 ], [ 0x4f5a27, 0x
 /** The atlas's leaves: their linear grey, each leaf this times its own lightness (about 1), and
  * the mean the atlas holds where it holds leaves (this times the leaves' lightness and their
  * stalk-to-tip shading, about 0.94). */
-const ATLAS = { grey: 0.45, mean: 0.42 } as const;
+export const ATLAS = { grey: 0.45, mean: 0.42 } as const;
 
 // tidewater's shrub palette (vegCanopyLeafColor's s0 to s2): sea grape, croton, hibiscus
 const SHRUBS = [ [ 0x3f5522, 0x52662a ], [ 0x2c421e, 0x44561f ], [ 0x34521c, 0x466624 ] ].map( ( pair ) => pair.map( linear ) );
