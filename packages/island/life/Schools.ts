@@ -50,7 +50,9 @@ import { hash3i } from '../../render/data.ts';
 // steps it crosses and drawing between the last two. A start
 // (`start`) places each fish where its group's formation puts it at the start's time, with that
 // motion's velocity, and WARMUP steps run before the first frame drawn: a load and a scene jump
-// both start from the same place at the same step, so they draw the same frame.
+// both start from the same place at the same step, so they draw the same frame. A school out of the
+// camera's sight takes its steps as `carry` instead (the whole school moved with its target, its
+// fish's places in the target's frame held), and steps on from there once back in sight.
 
 /** Steps a second. */
 export const RATE = 20;
@@ -191,6 +193,11 @@ export class School {
 	private next: Float64Array;
 	// the wander's heading (x, y, z per fish)
 	private readonly wander: Float64Array;
+	// a carried school's fish in its target's frame (along its heading, across it to the left, above;
+	// 3 numbers a fish), and whether they are held (`carry`: the first carry after a start or a
+	// `release` holds them where they are)
+	private readonly held: Float64Array;
+	private holding = false;
 	// each fish's turn rate (rad/s, about the vertical, > 0 turning toward +x from +z)
 	private readonly spin: Float64Array;
 	// the grid: each cell's first item, the items sorted by cell
@@ -215,6 +222,7 @@ export class School {
 		this.prev = new Float64Array( this.n * STRIDE );
 		this.next = new Float64Array( this.n * STRIDE );
 		this.wander = new Float64Array( this.n * 3 );
+		this.held = new Float64Array( this.n * 3 );
 		this.spin = new Float64Array( this.n );
 		this.items = new Int32Array( this.n );
 		this.cellOf = new Int32Array( this.n );
@@ -240,6 +248,7 @@ export class School {
 		this.prev.set( this.cur );
 		this.wander.fill( 0 );
 		this.spin.fill( 0 );
+		this.holding = false;
 		this.stepNumber = k;
 
 	}
@@ -478,6 +487,56 @@ export class School {
 		this.prev = cur;
 		this.cur = nxt;
 		this.next = p;
+
+	}
+
+	/** One step without the simulation, to `stepNumber + 1`: the school carried whole with its
+	 * target, each fish at the place it was held at in the target's frame (along its heading, across
+	 * it, above: the first carry after a start or a `release` holds each where it is), its velocity
+	 * the move's, its stroke on at its frequency, unafraid and unturning. It reads no neighbour, floor
+	 * or threat, so it costs a small share of a step: a school out of the camera's sight steps so
+	 * (SeaMotion.ts `advance`), and runs on from where it was carried to once in sight again. */
+	carry( target: SchoolTarget ): void {
+
+		const n = this.n, cur = this.cur, nxt = this.next, held = this.held, dt = STEP;
+		const hl = Math.hypot( target.hx, target.hz ) || 1, hx = target.hx / hl, hz = target.hz / hl;
+		if ( ! this.holding ) {
+
+			for ( let i = 0; i < n; i ++ ) {
+
+				const o = i * STRIDE, dx = cur[ o ] - target.x, dz = cur[ o + 2 ] - target.z;
+				held[ i * 3 ] = dx * hx + dz * hz;
+				held[ i * 3 + 1 ] = dz * hx - dx * hz;
+				held[ i * 3 + 2 ] = cur[ o + 1 ] - target.y;
+
+			}
+			this.holding = true;
+
+		}
+		for ( let i = 0; i < n; i ++ ) {
+
+			const o = i * STRIDE, along = held[ i * 3 ], across = held[ i * 3 + 1 ];
+			const x = target.x + along * hx - across * hz, z = target.z + along * hz + across * hx, y = target.y + held[ i * 3 + 2 ];
+			nxt[ o ] = x; nxt[ o + 1 ] = y; nxt[ o + 2 ] = z;
+			nxt[ o + 3 ] = ( x - cur[ o ] ) / dt; nxt[ o + 4 ] = ( y - cur[ o + 1 ] ) / dt; nxt[ o + 5 ] = ( z - cur[ o + 2 ] ) / dt;
+			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * this.fish[ i ].freq * dt;
+			nxt[ o + 7 ] = 0;
+			nxt[ o + 8 ] = 0;
+
+		}
+		const p = this.prev;
+		this.prev = cur;
+		this.cur = nxt;
+		this.next = p;
+		this.stepNumber ++;
+
+	}
+
+	/** Hands a carried school back to the simulation (`step`); the next `carry` holds its fish again
+	 * where they are then. */
+	release(): void {
+
+		this.holding = false;
 
 	}
 

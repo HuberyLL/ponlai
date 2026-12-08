@@ -69,9 +69,15 @@ import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } f
 // on that same line). A load, a scene jump (`reset`) and a clock moved on more than CATCHUP steps
 // or set back start every run again WARMUP steps before the clock's step, each animal where the
 // formation's function below puts it at that step's time, and run the warm-up's steps; so a jump
-// draws what a fresh load at its time draws (ARCHITECTURE.md rule 4; tools/island/verify-sea-life.mjs
-// `--schools`). The runs step whether in view or not: where a group is depends on every step it
-// took. The night's share is read once a frame and held over the steps it takes.
+// draws what a fresh load at its time draws with the same camera (ARCHITECTURE.md rule 4;
+// tools/island/verify-sea-life.mjs `--schools`). Only the schools that may lie in the camera's view
+// run their fish's simulation (`sees`, `watch`: with a margin, and on for a while after they leave
+// it); the others are carried whole with their targets (Schools.ts `carry`), their minds and targets
+// stepping as ever, and run on from there once in sight. The fish seen are what matter, and a
+// school's simulation is most of the sea's cost a frame; so where an unseen school's fish are
+// depends on where the camera looked, and a still camera draws what a fresh load with it draws. The
+// large swimmers always run (a few bodies, whose hunts reach the schools). Headless, with no view,
+// every school runs. The night's share is read once a frame and held over the steps it takes.
 //
 // The other kinds (the whale shark, the jellies) move as a function of the scene clock, with
 // nothing integrated: their routes turn gently and they drift, so a body's limits change nothing
@@ -120,6 +126,12 @@ export const nightShare = ( elevation: number ) => smooth( DUSK[ 0 ], DUSK[ 1 ],
 // clock set back)
 const WARMUP = 4 * RATE;
 const CATCHUP = 3 * RATE;
+// a school runs its simulation while it may lie in the camera's view or soon will: its centre within
+// its reach (its radius drawn out by its stretch, its scatter from a threat) and SIGHT_MARGIN metres
+// more of the view, and for SIGHT_HOLD seconds after it last was, so a glance away and back leaves it
+// running (`watch`); out of sight, it is carried with its target (Schools.ts `carry`)
+const SIGHT_MARGIN = 10;
+const SIGHT_HOLD = 2;
 // how far ahead of a threat's centre its reach is centred (m per metre of its length): prey flee
 // what comes at them
 const THREAT_LEAD = 0.3;
@@ -173,6 +185,9 @@ interface Hunt { prey: Run; phase: 'approach' | 'strike'; since: number; until: 
 interface Run {
 	g: Group; sim: School | Pack; water: SchoolWater; target?: SchoolTarget; rhythm?: PackRhythm; closest: number; offset: number; between: number;
 	index: number; mind: Mind;
+	// a school's: whether it runs its simulation (else it is carried), and when it was last in sight
+	// (s, the scene clock)
+	active: boolean; seen: number;
 	mode: 'route' | 'way' | 'stay'; s: number; way: SwimPath | null; after: 'stay' | 'route'; stay: { x: number; z: number } | null; pace: number;
 	nav?: GroupNav | null; lanes?: PackLanes; purpose: Activity | null; draws: number; hide: number; graze: number; hunt: Hunt | null; cool: number;
 	nearest: number; nearer: number;
@@ -266,6 +281,13 @@ export class SeaLifeMotion {
 
 	}
 
+	/** What the camera may see, set before each advance by what draws the sea's life: whether a
+	 * sphere at ( x, y, z ) of radius `r` (m) lies in the view; none (headless, or no view given)
+	 * runs every school. A school out of it is carried with its target instead of simulated
+	 * (`watch`), so where a school's fish are depends on where the camera looked: a still camera
+	 * draws what a fresh load with that camera draws (ARCHITECTURE.md rule 4). */
+	sees: ( ( x: number, y: number, z: number, r: number ) => boolean ) | null = null;
+
 	/** A scene jump: the next advance starts the stepped groups again at its time. */
 	reset(): void {
 
@@ -278,7 +300,7 @@ export class SeaLifeMotion {
 
 		const K = g.kind, seed = ( nameSalt( K.name ) * 7919 + Math.round( ( g.home?.x ?? 0 ) * 16 ) * 31 + Math.round( ( g.home?.z ?? 0 ) * 16 ) ) | 0;
 		return {
-			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0,
+			g, sim, water, target, closest: Infinity, offset: 0, between: 0, index: 0, active: true, seen: - Infinity,
 			mind: new Mind( K.ways!, !! K.prey, seed ),
 			mode: 'route', s: 0, way: null, after: 'route', stay: null, pace: 1, purpose: null, draws: 0, hide: 0, graze: 0, hunt: null, cool: 0, nearest: Infinity, nearer: 0, loop: null,
 			roaming: false, until: 0,
@@ -827,6 +849,7 @@ export class SeaLifeMotion {
 
 		}
 		this.stepNumber = N;
+		this.watch( time );
 		const last = this.last;
 		this.runs.forEach( ( S, j ) => {
 
@@ -858,6 +881,30 @@ export class SeaLifeMotion {
 	// each run's last step at the advance's time
 	private readonly last: number[] = [];
 
+	// which schools run their simulation over the advance's steps (`sees`, SIGHT_MARGIN, SIGHT_HOLD):
+	// one coming into sight runs on from where it was carried to; one leaving it is held where it is
+	// in its target's frame at its next step
+	private watch( time: number ): void {
+
+		for ( const S of this.runs ) {
+
+			const school = S.g.school;
+			if ( ! school ) continue;
+			let on = true;
+			if ( this.sees ) {
+
+				const c = this.centre( S, this.c0 ), K = S.g.kind;
+				if ( this.sees( c.x, school.state[ 1 ], c.z, S.g.radius * K.school!.stretch + SCATTER + SIGHT_MARGIN ) ) S.seen = time;
+				on = time - S.seen < SIGHT_HOLD;
+
+			}
+			if ( on && ! S.active ) school.release();
+			S.active = on;
+
+		}
+
+	}
+
 	// starts every stepped group WARMUP steps before its grid's last step at scene time `time`: each
 	// member where its formation puts it at that step's time, with that motion's velocity (a finite
 	// difference of the same function) and its stroke's phase (a large swimmer at its place along its
@@ -880,6 +927,7 @@ export class SeaLifeMotion {
 
 			}
 			S.mode = 'route'; S.way = null; S.stay = null; S.hunt = null; S.cool = 0; S.draws = 0; S.loop = null; S.roaming = false; S.until = 0;
+			S.active = true; S.seen = - Infinity;
 			S.hide = 0; S.graze = M.activity === 'feed' ? 1 : 0; S.pace = 1;
 			S.s = g.s0 + drift( g ) * t;
 			if ( g.pack ) g.pack.follow( g.path, S.lanes! );
@@ -1088,7 +1136,8 @@ export class SeaLifeMotion {
 			if ( d < far + h.reach * T.wary ) this.near.push( h );
 
 		}
-		g.school!.step( target, this.near, S.water );
+		if ( S.active ) g.school!.step( target, this.near, S.water );
+		else g.school!.carry( target );
 
 	}
 
@@ -1169,11 +1218,12 @@ export class SeaLifeMotion {
 
 	/** The schools (the headless check): each its kind's name, its fish's last step (Schools.ts
 	 * `state`, STRIDE numbers a fish), its target, its fish's lengths, its kind's gap over the floor,
-	 * highest swim, zones' radii (body lengths) and stretch, and the nearest threat to its target (m,
-	 * level); with a course (`courseRoute`), its course's (`course`, as `packStates` gives it). */
-	schoolStates(): { name: string; state: Float64Array; stride: number; target: SchoolTarget; scales: number[]; clear: number; ceiling: number; zones: readonly number[]; stretch: number; closest: number; course?: Course }[] {
+	 * highest swim, zones' radii (body lengths) and stretch, the nearest threat to its target (m,
+	 * level) and whether it runs its simulation (`sees`); with a course (`courseRoute`), its
+	 * course's (`course`, as `packStates` gives it). */
+	schoolStates(): { name: string; state: Float64Array; stride: number; target: SchoolTarget; scales: number[]; clear: number; ceiling: number; zones: readonly number[]; stretch: number; closest: number; active: boolean; course?: Course }[] {
 
-		return this.runs.filter( ( S ) => S.g.school ).map( ( { g, target, closest } ) => ( { name: g.kind.name, state: g.school!.state, stride: STRIDE, target: target!, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, zones: g.kind.school!.zones, stretch: g.kind.school!.stretch, closest, course: this.course( g ) } ) );
+		return this.runs.filter( ( S ) => S.g.school ).map( ( { g, target, closest, active } ) => ( { name: g.kind.name, state: g.school!.state, stride: STRIDE, target: target!, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, zones: g.kind.school!.zones, stretch: g.kind.school!.stretch, closest, active, course: this.course( g ) } ) );
 
 	}
 

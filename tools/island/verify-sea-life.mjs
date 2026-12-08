@@ -37,6 +37,8 @@
 //     scene clock's grid, whatever the frames)
 //   - a scene jump to the end's time from a page that ran elsewhere, against a fresh load at that
 //     time: the same (ARCHITECTURE.md rule 4)
+//   - sighted (SeaMotion.ts `sees`: a view turning about the island, the schools out of it carried):
+//     twice the same, a jump with a still view as a fresh load's; only the schools in view judged
 // (the state compared holds each group's mind too, SeaMotion.ts `mindState`: its activity, needs,
 // mode and hunt), and every kind's members must number the same at the end as at the start; and
 // two runs sampled every second, the first one by day and one through the dusk (the night's
@@ -102,10 +104,9 @@
 // Each short kind is named with its world; the fault lies in its `home` and `route` habitat tests
 // in packages/island/life/SeaKinds.ts, read against the world's terrain (tools/island/top-view.mjs, tools/island/sea-map.mjs).
 //
-// Output: stdout, the table (or the JSON), then a line per short kind and the run's time.
-//
-// GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only (three's WebGPU
-// build is imported, never run on a GPU).
+// Output: stdout, the table (or the JSON), then a line per short kind and the run's time. GPU lock
+// and browser: neither (docs/reference/gpu-lock.md): plain node, CPU only (three's WebGPU build is
+// imported, never run on a GPU).
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
 // same arguments, node version and source files (the generator's and the sea's life's, a comment
@@ -222,6 +223,9 @@ if ( ! isMainThread ) {
 // the scene time the runs start at (s) and the frames' lengths of the run at another frame rate
 const FROM = 600;
 const ODD_FRAMES = [ 1 / 37, 1 / 91, 1 / 23, 1 / 60 ];
+// the sighted run's view: the half of the sea on one side of a line through the habitat's centre,
+// the line turning once every SIGHT_TURN seconds, so each school leaves the view and comes back
+const SIGHT_TURN = 20;
 // a fish strays when it lies farther from its target than LEASH times the target's radius plus
 // LEASH_ADD metres; a school holds together while CLUSTER of its fish are linked by gaps under
 // LINK times their attraction zone's radius, and fails when it is apart in more than APART of the
@@ -295,14 +299,23 @@ function cohesion( state, stride, n, link ) {
 function schoolRuns( H, Motion, span ) {
 
 	const to = FROM + span;
-	const run = ( frames, sample, night = () => 0 ) => {
+	const b0 = H.bounds, cx = 0.5 * ( b0.x0 + b0.x1 ), cz = 0.5 * ( b0.z0 + b0.z1 );
+	const sight = ( t ) => {
+
+		const a = 2 * Math.PI * ( t - FROM ) / SIGHT_TURN, ca = Math.cos( a ), sa = Math.sin( a );
+		return ( x, y, z, r ) => ( x - cx ) * ca + ( z - cz ) * sa > - r;
+
+	};
+	const run = ( frames, sample, night = () => 0, watch = null ) => {
 
 		const m = new Motion( H );
 		let t = FROM, k = 0, next = FROM;
+		if ( watch ) m.sees = watch( t );
 		m.advance( t, night( t ) );
 		while ( t < to ) {
 
 			t = Math.min( to, t + frames( k ++ ) );
+			if ( watch ) m.sees = watch( t );
 			m.advance( t, night( t ) );
 			if ( sample && t >= next ) { sample( m, night( t ) ); next += 1; }
 
@@ -329,8 +342,13 @@ function schoolRuns( H, Motion, span ) {
 		}
 
 	} );
+	// (a school out of the sighted run's view is carried, not simulated: only those in it are judged)
+	let active = 0, all = 0;
 	const sampler = ( into, packs ) => ( m, night ) => { packSampler( packs )( m, night ); m.schoolStates().forEach( ( s, k ) => {
 
+		all ++;
+		if ( ! s.active ) return;
+		active ++;
 		const r = into[ k ], st = s.state, w = s.stride, n = s.scales.length, T = s.target;
 		const mean = s.scales.reduce( ( a, b ) => a + b, 0 ) / n;
 		for ( let i = 0; i < n; i ++ ) {
@@ -357,7 +375,7 @@ function schoolRuns( H, Motion, span ) {
 		r.closest = Math.min( r.closest, s.closest );
 
 	} ); };
-	const day = records( 'day' ), dusk = records( 'dusk' ), packDay = packRecords( 'day' ), packDusk = packRecords( 'dusk' );
+	const day = records( 'day' ), dusk = records( 'dusk' ), seen = records( 'sight' ), packSeen = packRecords( 'sight' ), packDay = packRecords( 'day' ), packDusk = packRecords( 'dusk' );
 	// a group stuck: on a way its mind sent it along (SeaMotion.ts `mode`), its centre swam less than
 	// STUCK_MOVE metres over the last STUCK_SECONDS samples
 	// (each run its own trails: a group's last seconds of one run and its first of the next are no
@@ -382,6 +400,12 @@ function schoolRuns( H, Motion, span ) {
 	// the dusk: the night's share rising over the first half of the span, the second half night
 	trail = [];
 	const b = run( () => 1 / 60, ( m, night ) => { sampler( dusk, packDusk )( m, night ); stuckSampler( m ); }, ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
+	// the sighted run: a view that turns, a school in it simulated, one out of it carried
+	active = 0; all = 0;
+	const t1 = performance.now();
+	const c = run( () => 1 / 60, sampler( seen, packSeen ), () => 0, sight );
+	const sightMs = performance.now() - t1, activeShare = active / Math.max( 1, all );
+	const sightBytes = stateBytes( c );
 	const again = run( () => 1 / 60 );
 	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
 	// a scene jump to `to` from a page that ran until a second before it (within the steps a frame
@@ -393,9 +417,17 @@ function schoolRuns( H, Motion, span ) {
 	jumped.advance( to );
 	const fresh = new Motion( H );
 	fresh.advance( to );
+	// and with a still view at `to`: the jump against a fresh load with the same view
+	const jumpedSeen = new Motion( H ), freshSeen = new Motion( H );
+	jumpedSeen.sees = sight( to ); freshSeen.sees = sight( to );
+	for ( let t = to - 31; t < to - 1; t += 1 / 60 ) { jumpedSeen.sees = sight( t ); jumpedSeen.advance( t ); }
+	jumpedSeen.sees = sight( to );
+	jumpedSeen.reset();
+	jumpedSeen.advance( to );
+	freshSeen.advance( to );
 	const bytes = stateBytes( a );
 	return {
-		schools: [ ...day, ...dusk ],
+		schools: [ ...day, ...dusk, ...seen ],
 		packs: [ ...packDay, ...packDusk ],
 		routes: [ ...a.packStates(), ...a.schoolStates().filter( ( s ) => s.course ).map( ( s ) => ( { name: s.name, ...s.course } ) ) ].map( ( p ) => ( { name: p.name, faults: routeFailures( p ) } ) ),
 		stuck,
@@ -403,6 +435,10 @@ function schoolRuns( H, Motion, span ) {
 		repeat: bytes.equals( stateBytes( again ) ),
 		frameRate: bytes.equals( stateBytes( odd ) ),
 		jump: stateBytes( jumped ).equals( stateBytes( fresh ) ),
+		sightRepeat: sightBytes.equals( stateBytes( run( () => 1 / 60, null, () => 0, sight ) ) ),
+		sightJump: stateBytes( jumpedSeen ).equals( stateBytes( freshSeen ) ),
+		sightMsPerSecond: sightMs / span,
+		activeShare,
 		hash: createHash( 'sha1' ).update( bytes ).digest( 'hex' ).slice( 0, 12 ),
 		// the first run's cost per scene second (its steps and its sampling's share left in)
 		msPerSecond: ms / span,
@@ -1017,9 +1053,11 @@ async function main() {
 		if ( ! m.repeat ) faults.push( `${ at }: two runs from the same start differ` );
 		if ( ! m.frameRate ) faults.push( `${ at }: a run at uneven frames differs from one at 60 frames a second` );
 		if ( ! m.jump ) faults.push( `${ at }: a scene jump differs from a fresh load at its time` );
+		if ( ! m.sightRepeat ) faults.push( `${ at }: two sighted runs with the same view differ` );
+		if ( ! m.sightJump ) faults.push( `${ at }: a scene jump with a still view differs from a fresh load with it` );
 		if ( ! m.counts ) faults.push( `${ at }: a kind's count changed over a run` );
 		for ( const name of m.stuck ) faults.push( `${ at }: a group of ${ name } stuck on its way (it swam under ${ STUCK_MOVE } m in ${ STUCK_SECONDS } s)` );
-		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 2 ) } by ${ s.when }: ${ f }` ); } );
+		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 3 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
 
@@ -1044,6 +1082,7 @@ async function main() {
 
 				const m = r.motion;
 				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 1 ) } ms a scene second by day` );
+				console.log( `  sighted: repeat ${ m.sightRepeat ? 'same' : 'DIFFERS' }, jump ${ m.sightJump ? 'same' : 'DIFFERS' }; ${ ( m.activeShare * 100 ).toFixed( 0 ) } % of the schools' samples simulated, ${ m.sightMsPerSecond.toFixed( 1 ) } ms a scene second` );
 				const kinds = new Map();
 				for ( const s of m.schools ) {
 

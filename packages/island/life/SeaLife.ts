@@ -154,9 +154,10 @@ export class SeaLife extends SeaLifeMotion {
 
 	}
 
-	/** Takes the schools to scene time `time` (`advance`: every school, in view or not, since where a
-	 * school is depends on every step it took) and writes every creature there; `dt` the clock's
-	 * step since the last frame (0 paused: no step, and the previous position is the current one);
+	/** Takes the schools to scene time `time` (`advance`: a school near the view runs its
+	 * simulation, one out of it is carried with its target, SeaMotion.ts `sees`) and writes every
+	 * creature there; `dt` the clock's step since the last frame (0 paused: no step, and the previous
+	 * position is the current one);
 	 * with `view`, the camera's view-projection, only the groups that can lie in it, or cast a shadow
 	 * there (all, without one); `elevation`, the sun's (degrees), which sets the night's share (DUSK;
 	 * none: the day's); `glow`, the night's share of the creatures' own light (sky/DayCycle.ts
@@ -164,9 +165,10 @@ export class SeaLife extends SeaLifeMotion {
 	update( time: number, dt: number, view?: THREE.Matrix4, elevation?: number, glow = 0 ): void {
 
 		setSwimmerGlow( glow * this.lamp );
+		if ( view ) this.frustum.setFromProjectionMatrix( view );
+		this.sees = view ? this.inView : null;
 		this.advance( time, elevation === undefined ? 0 : nightShare( elevation ), elevation );
 		for ( const m of this.meshes ) m.begin();
-		if ( view ) this.frustum.setFromProjectionMatrix( view );
 		for ( const g of this.groups ) {
 
 			// a group in the reef by night, or wholly out of view, is neither drawn nor casts a shadow
@@ -182,6 +184,15 @@ export class SeaLife extends SeaLifeMotion {
 	}
 
 	private readonly frustum = new THREE.Frustum();
+	private readonly sphere = new THREE.Sphere();
+	// (the schools run their simulation only near the view: SeaMotion.ts `sees`)
+	private readonly inView = ( x: number, y: number, z: number, r: number ) => {
+
+		this.sphere.center.set( x, y, z );
+		this.sphere.radius = r;
+		return this.frustum.intersectsSphere( this.sphere );
+
+	};
 	private readonly before: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 
 	// a stepped member (a schooling fish, a large swimmer) between its group's last two steps: its
