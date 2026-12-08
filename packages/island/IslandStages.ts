@@ -356,7 +356,8 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	island.seaLife = new SeaLife( habitat, shared, waveMaps, render.simTime, render.sky.exposure.nightMeterLift );
 	scene.add( island.seaLife.group );
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
-	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
+	// map and the opaque prepass take them with the floor; its seagrass and Sargassum are plants,
+	// registered with the vegetation (`createVegetation`). The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
 	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
@@ -458,6 +459,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 		for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
 
 	}
+	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
+	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor as the ground, and the registry takes no more
 	placeVegetation( render, vegetation, { ground: [ world.group ] } );

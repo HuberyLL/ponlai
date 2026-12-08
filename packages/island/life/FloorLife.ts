@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import type { Shared, WaveMaps } from '../../render/index.ts';
+import { LEVEL_SWITCH, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type Shared, type VegetationKind, type WaveMaps } from '../../render/index.ts';
 import { fbm2, hash3i, mulberry32, noise3, runSteps, smoothstep, type Rng } from '../../render/data.ts';
 import { MEADOW_COVER } from '../world/Seabed.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
 import { haloAt, reefMapSteps, type ReefMap } from './ReefMap.ts';
-import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPosition, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSway, type FloorSwell } from './FloorMaterial.ts';
+import { LOD_PIXELS, MAX_EXCURSION, MIN_PIXELS, WARP_PHASE, floorHeading, makeFloorMaterial, floorCasterPosition, plantFloorInstance, seagrassPaint, sargassumPaint, tablePaint, thicketPaint, giantClamPaint, seaCucumberPaint, seaStarPaint, type FloorPainter, type FloorSway, type FloorSwell } from './FloorMaterial.ts';
 
 // The sea floor's fixed life.
 //
@@ -58,6 +58,14 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 // the load found are kept, and kept or left again and written as a load at the new share writes
 // them, so the page draws what a fresh load with the setting draws.
 //
+// The seagrass and the Sargassum are plants as the land's are: each a kind of the shared plants
+// (render/vegetation/PlantInstances.ts `plantKinds`, registered with the vegetation by the island's
+// stages), culled on the GPU, switched between their two levels where the colony spans its kind's
+// `lodPixels`, and thinned past where their finest parts grow under MIN_PIXELS on screen (`plant`),
+// by the rule every plant thins by (Lod.ts THIN); the Sargassum's share kept by the tier is the
+// plants' `share`. They are placed by the plants' rule (FloorMaterial.ts `plantFloorInstance`) and
+// cast into the refracted sun's map from the plants' rest casters at their far level. The rest
+// below holds for the corals and the animals.
 // Drawn as one instanced mesh per kind, its buffers made for every site the layout found, which no
 // share exceeds (the layout runs once, at load, before them, so a kind has no limit of its own: how
 // much grows is the layout's constants', judged on what a frame costs), in the world's group, so
@@ -76,7 +84,7 @@ import { LOD_PIXELS, MAX_EXCURSION, WARP_PHASE, makeFloorMaterial, floorCasterPo
 type Range = readonly [ number, number ];
 
 // (`lift`: a plate's tier, `tiers`)
-interface Site { x: number; y: number; z: number; scale: number; up: THREE.Vector3; yaw: number; seed: number; morph: number; lift?: number }
+export interface FloorSite { x: number; y: number; z: number; scale: number; up: THREE.Vector3; yaw: number; seed: number; morph: number; lift?: number }
 
 // A kind whose plates stand in tiers (`tiers`): its form at scale 1 (m; FloorGeometry.ts TABLE_FORM),
 // its reach round the stalk by the angle in its own frame, and the most a tier raises its plate: `most`
@@ -99,6 +107,10 @@ export interface FloorKind {
 	canopy?: { height: number; leaf: number };
 	// laid out whole at any density (the tier's `seaFloor`): the seagrass, which costs little
 	whole?: boolean;
+	// drawn as a kind of the shared plants (see the header): its model's height at scale 1 (m, where
+	// its share along the stem runs to 1), and the width at scale 1 (m) of its finest part, which
+	// thins it where under MIN_PIXELS on screen
+	plant?: { height: number; thin: number };
 	// its colonies kept at a density under 1 grow to keep the reef's cover (`write`): the corals
 	regrow?: boolean;
 	// how it moves with the water (FloorMaterial.ts FloorSway): the seagrass and the Sargassum; the
@@ -323,14 +335,15 @@ export function floorKinds(): FloorKind[] {
 
 	return [
 		{
-			// (`thin`: about the width of the far level's leaf, which the island's views draw)
+			// (`plant.thin`: about the width of the far level's leaf, which the island's views draw)
 			name: 'enhalus', whole: true, casts: true, palette: FS.ENHALUS, paint: seagrassPaint( FS.ENHALUS.rough ), geometry: G.enhalusGeometry, lod: true, lodPixels: 220,
-			thin: 0.036, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, sway: SEAGRASS_SWAY, scale: [ 0.6, 1.7 ], radius: 0.26,
+			plant: { height: G.FLOOR_HEIGHT.enhalus, thin: 0.036 }, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, sway: SEAGRASS_SWAY, scale: [ 0.6, 1.7 ], radius: 0.26,
 		},
 		{
 			// (its scale is its height in metres: FloorGeometry.ts FLOOR_HEIGHT)
+			// (`plant.thin`: its leaf's width, as its canopy's)
 			name: 'sargassum', casts: true, palette: FS.SARGASSUM, paint: sargassumPaint( FS.SARGASSUM.rough ), geometry: G.sargassumGeometry, lod: true, lodPixels: 260,
-			doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, sway: SARGASSUM_SWAY, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
+			plant: { height: G.FLOOR_HEIGHT.sargassum, thin: 0.022 }, doubleSided: true, translucency: FS.LEAF_TRANSLUCENCY, canopy: { height: G.FLOOR_HEIGHT.sargassum * 0.75, leaf: 0.022 }, sway: SARGASSUM_SWAY, scale: [ BEDS.scale[ 0 ], BEDS.scale[ 1 ] ], radius: 0.35,
 		},
 		{
 			name: 'table coral', regrow: true, casts: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
@@ -366,6 +379,69 @@ export function floorKinds(): FloorKind[] {
 // a kind that casts in the refracted sun's map: its instances there and their bounds
 type Caster = { kind: number; geometry: THREE.InstancedBufferGeometry; attrs: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>; bounds: THREE.Box3 };
 
+/** A kind drawn as plants (see the header; also tools/render/wgsl-build's floor-life entry): its
+ * two levels, each vertex with its share along the stem (PLANT_PART: its height over the model's,
+ * the parts off the stem's tube, so a plant takes its scale whole and its lean as a shear), and a
+ * plant at every site: turned and leant onto the floor it grows on (its `up`), its own heading
+ * kept (FloorMaterial.ts `plantFloorInstance`), switching where the colony spans `lodPixels` (the
+ * stem's width that switches at the plants' LEVEL_SWITCH pixels then) and thinning from where its
+ * finest part is MIN_PIXELS wide; its share kept by the tier, `share`, for a kind not laid out
+ * whole. */
+export function floorPlants( K: FloorKind, near: THREE.BufferGeometry, extent: number, sites: readonly FloorSite[], o: { shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; density: number } ): { plants: PlantInstances; kind: VegetationKind; share: THREE.UniformNode<'float', number> | null } {
+
+	const P = K.plant!, pixels = K.lodPixels ?? LOD_PIXELS;
+	const parted = ( geometry: THREE.BufferGeometry ) => {
+
+		const position = geometry.getAttribute( 'position' ), part = new Float32Array( position.count * 2 );
+		for ( let k = 0; k < position.count; k ++ ) part[ k * 2 ] = Math.max( position.getY( k ), 0 ) / P.height;
+		geometry.setAttribute( PLANT_PART, new THREE.BufferAttribute( part, 2 ) );
+		geometry.name = K.name;
+		return geometry;
+
+	};
+	const draws: PlantDraw[] = levelDraws( 0, 0, parted( near ), parted( K.geometry( true ) ), true );
+	const plants = sites.map( ( s ): PlantInstance => {
+
+		const lean = Math.acos( Math.min( s.up.y, 1 ) ), yaw = Math.atan2( s.up.z, s.up.x ), scale = s.scale;
+		return {
+			prototype: 0, x: s.x, y: s.y, z: s.z, yaw, height: P.height * scale, scale, girth: scale, limb: scale, lean, bow: 0, load: 0,
+			width: extent * scale * LEVEL_SWITCH.pixels / pixels, reach: extent * scale + MAX_EXCURSION, look: [ s.seed, s.morph, s.yaw + yaw, scale ],
+		};
+
+	} );
+	const share = K.whole ? null : uniform( o.density );
+	const material = ( instances: PlantInstances ) => makeFloorMaterial( {
+		name: K.name, palette: K.palette, paint: K.paint, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy,
+		baked: near.hasAttribute( 'aLight' ), sway: K.sway, shared: o.shared, waveMaps: o.waveMaps, swell: o.swell, instance: plantFloorInstance( instances.vertex() ),
+	} );
+	let whole: THREE.Material | null = null, fading: THREE.Material | null = null;
+	const instances = new PlantInstances( {
+		name: K.name, parts: [ K.name ], draws, plants, casts: false, share: share ?? undefined,
+		// (the reference: where its finest part is MIN_PIXELS wide, as a share of where the colony
+		// spans `lodPixels`)
+		thin: { reference: P.thin * pixels / ( MIN_PIXELS * extent ) },
+		material: ( draw, own ) => {
+
+			if ( draw.fade === 0 ) return whole ??= material( own );
+			if ( ! fading ) {
+
+				const m = material( own );
+				own.useStipple( m );
+				fading = m;
+
+			}
+			return fading;
+
+		},
+	} );
+	const kind: VegetationKind = {
+		name: K.name, root: instances.roots[ 0 ], prepass: false, shadowFilter: 'ordinary', sunCaster: false, rainBake: false, mirrored: false,
+		cost: K.whole ? 'none' : 'seaFloor', testMode: 'stateless',
+	};
+	return { plants: instances, kind, share };
+
+}
+
 /** The sea floor's fixed life (see the header). */
 export class FloorLife {
 
@@ -377,8 +453,15 @@ export class FloorLife {
 	private readonly casting: Caster[] = [];
 	private readonly kinds: FloorKind[];
 	// every site the layout found, by kind, before the share kept (`write`)
-	private readonly sites: Site[][];
-	private readonly meshes: THREE.Mesh[];
+	private readonly sites: FloorSite[][];
+	// each kind's far mesh (a kind drawn as plants: none)
+	private readonly meshes: ( THREE.Mesh | null )[];
+	/** The kinds drawn as plants (see the header), for the vegetation's registry. */
+	readonly plantKinds: VegetationKind[] = [];
+	// their share kept by the tier (`setDensity`), for a kind not laid out whole
+	private readonly plantShares: THREE.UniformNode<'float', number>[] = [];
+	// their plants, by kind (null for the others)
+	private readonly plants: ( PlantInstances | null )[] = [];
 	// each kind's colonies (`store`: place, turn and vary, four floats each), sorted by CELL metres
 	// square of the floor (`cells`: a sphere round each cell's colonies, and their range), and the
 	// cells the last frame drew (`seen`); the mesh in `meshes` (a kind with two levels: its far
@@ -386,7 +469,7 @@ export class FloorLife {
 	private readonly store: Record<'iPlace' | 'iTurn' | 'iVary', Float32Array>[] = [];
 	private readonly cells: { sphere: THREE.Sphere; start: number; count: number }[][] = [];
 	private readonly seen: { list: Int32Array; count: number }[] = [];
-	private readonly attrs: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>[];
+	private readonly attrs: ( Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute> | null )[];
 	// a kind with two levels: its near level's mesh, its own instances (`nearAttrs`: those near
 	// enough to want it, copied each frame, and which they were, `nearList`), and its model's
 	// bounding radius at scale 1 (m)
@@ -428,13 +511,27 @@ export class FloorLife {
 		this.meshes = this.kinds.map( ( K, i ) => {
 
 			const near = nears[ i ], extent = this.lodExtents[ i ], room = Math.max( laid.sites[ i ].length, 1 );
+			this.store.push( laid.store[ i ] );
+			this.cells.push( [] );
+			this.seen.push( { list: new Int32Array( 0 ), count: - 1 } );
+			if ( K.plant ) {
+
+				this.attrs.push( null );
+				this.nearAttrs.push( null );
+				this.nearList.push( { index: new Int32Array( 0 ), count: 0 } );
+				this.nearMeshes.push( null );
+				const own = floorPlants( K, near, extent, laid.sites[ i ], { shared, waveMaps, swell: this.swell, density } );
+				this.plants.push( own.plants );
+				this.plantKinds.push( own.kind );
+				if ( own.share ) this.plantShares.push( own.share );
+				return null;
+
+			}
+			this.plants.push( null );
 			const material = floorMaterial( K, near, extent, shared, waveMaps, this.swell );
 			const attr = () => new THREE.InstancedBufferAttribute( new Float32Array( room * 4 ), 4 );
 			const attrs = { iPlace: attr(), iTurn: attr(), iVary: attr() };
 			this.attrs.push( attrs );
-			this.store.push( laid.store[ i ] );
-			this.cells.push( [] );
-			this.seen.push( { list: new Int32Array( 0 ), count: - 1 } );
 			const nearAttrs = K.lod ? { iPlace: attr(), iTurn: attr(), iVary: attr() } : null;
 			this.nearAttrs.push( nearAttrs );
 			this.nearList.push( { index: new Int32Array( K.lod ? room : 0 ), count: 0 } );
@@ -470,11 +567,24 @@ export class FloorLife {
 		this.kinds.forEach( ( K, i ) => {
 
 			if ( ! K.casts || laid.sites[ i ].length === 0 ) return;
+			const plants = this.plants[ i ];
+			if ( plants ) {
+
+				// (bounded as the other kinds' casters are, `placeCaster`: the plants' own bounds hold
+				// their cull's pads, and the map's fit follows its casters' bounds)
+				const rest = plants.restCaster( 1, ( p, look ) => floorHeading( p, look.z ) ), bounds = new THREE.Box3();
+				rest.geometry.computeBoundingSphere();
+				const sphere = rest.geometry.boundingSphere!, reach = sphere.center.length() + sphere.radius;
+				for ( const site of laid.sites[ i ] ) bounds.expandByPoint( _p.set( site.x, site.y, site.z ).addScalar( - reach * site.scale ) ).expandByPoint( _p.set( site.x, site.y, site.z ).addScalar( reach * site.scale ) );
+				this.casters.push( { geometry: rest.geometry, position: rest.position, name: K.name, bounds } );
+				return;
+
+			}
 			const geometry = new THREE.InstancedBufferGeometry();
-			const base = this.meshes[ i ].geometry;
+			const base = this.meshes[ i ]!.geometry;
 			geometry.index = base.index;
 			for ( const a of [ 'position', 'aData' ] ) geometry.setAttribute( a, base.getAttribute( a ) );
-			const attrs = this.attrs[ i ];
+			const attrs = this.attrs[ i ]!;
 			const own = {
 				iPlace: new THREE.InstancedBufferAttribute( new Float32Array( attrs.iPlace.array.length ), 4 ),
 				iTurn: new THREE.InstancedBufferAttribute( new Float32Array( attrs.iTurn.array.length ), 4 ),
@@ -498,6 +608,7 @@ export class FloorLife {
 
 		if ( density === this.density ) return false;
 		this.density = density;
+		for ( const share of this.plantShares ) share.value = density;
 		const laid: FloorLaid = { store: [], cells: [], counts: [], map: new Uint8Array( 0 ), sites: this.sites };
 		for ( let i = 0; i < this.kinds.length; i ++ ) runSteps( this.write( i, this.sites[ i ], laid ) );
 		this.apply( laid );
@@ -522,7 +633,7 @@ export class FloorLife {
 
 		}
 		caster.geometry.instanceCount = n;
-		const base = this.meshes[ i ].geometry;
+		const base = this.meshes[ i ]!.geometry;
 		if ( ! base.boundingSphere ) base.computeBoundingSphere();
 		const sphere = base.boundingSphere!, reach = ( sphere.center.length() + sphere.radius ) * ( 1 + ( K.warp ?? 0 ) ) * ( 1 + ( K.tall ?? 0 ) );
 		const place = this.store[ i ].iPlace, vary = this.store[ i ].iVary, bounds = caster.bounds.makeEmpty();
@@ -575,6 +686,9 @@ export class FloorLife {
 		this.frustum.setFromProjectionMatrix( view ?? this._m.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) );
 		this.kinds.forEach( ( _K, i ) => {
 
+			// (a kind drawn as plants is culled by them)
+			const mesh = this.meshes[ i ], to = this.attrs[ i ];
+			if ( ! mesh || ! to ) return;
 			const from = this.store[ i ], cells = this.cells[ i ], seen = this.seen[ i ];
 			let count = 0, same = true;
 			for ( let c = 0; c < cells.length; c ++ ) {
@@ -589,7 +703,6 @@ export class FloorLife {
 			seen.count = count;
 			if ( ! same ) {
 
-				const to = this.attrs[ i ];
 				let n = 0;
 				for ( let k = 0; k < count; k ++ ) {
 
@@ -605,15 +718,15 @@ export class FloorLife {
 					a.needsUpdate = true;
 
 				}
-				( this.meshes[ i ].geometry as THREE.InstancedBufferGeometry ).instanceCount = n;
+				( mesh.geometry as THREE.InstancedBufferGeometry ).instanceCount = n;
 
 			}
 			// a kind's near level draws only the colonies near enough to want it, copied in their
 			// order into its own instances; the material still picks each colony's level exactly (the
 			// game's views see the reef from some 40 m and more, nearly all of it at the far level, and
 			// a near level drawn over every colony spent its vertices on the far ones it collapsed)
-			const near = this.nearMeshes[ i ], to = this.nearAttrs[ i ];
-			if ( ! near || ! to ) return;
+			const near = this.nearMeshes[ i ], nearTo = this.nearAttrs[ i ];
+			if ( ! near || ! nearTo ) return;
 			const place = from.iPlace;
 			// (with a margin for a camera that moves after the update)
 			const reach = this.lodExtents[ i ] / ( ( this.kinds[ i ].lodPixels ?? LOD_PIXELS ) * pixelAngle ) * 1.25;
@@ -639,11 +752,11 @@ export class FloorLife {
 			if ( kept || m === 0 ) return;
 			for ( const key of [ 'iPlace', 'iTurn', 'iVary' ] as const ) {
 
-				const a = from[ key ], b = to[ key ].array as Float32Array;
+				const a = from[ key ], b = nearTo[ key ].array as Float32Array;
 				for ( let c = 0; c < m; c ++ ) b.set( a.subarray( list.index[ c ] * 4, list.index[ c ] * 4 + 4 ), c * 4 );
-				to[ key ].clearUpdateRanges();
-				to[ key ].addUpdateRange( 0, m * 4 );
-				to[ key ].needsUpdate = true;
+				nearTo[ key ].clearUpdateRanges();
+				nearTo[ key ].addUpdateRange( 0, m * 4 );
+				nearTo[ key ].needsUpdate = true;
 
 			}
 
@@ -655,7 +768,7 @@ export class FloorLife {
 
 	private * layout( H: SeaHabitat ): Generator<void, FloorLaid> {
 
-		const sites: Site[][] = this.kinds.map( () => [] );
+		const sites: FloorSite[][] = this.kinds.map( () => [] );
 		yield* this.reef( H, sites );
 		// the reef map (ReefMap.ts), whose pale sand round the bodies the meadow's shoots keep out of
 		const map = yield* reefMapSteps( H );
@@ -687,7 +800,7 @@ export class FloorLife {
 	// (Seabed.ts `meadow`), except in the pale sand round a reef body and next to a stone; the clumps'
 	// heights vary little (their shoots' own vary more), so no clump stands apart. `clumps` takes
 	// each clump's footprint, for what lies on the sand between them (`sand`).
-	private * meadow( H: SeaHabitat, map: Uint8Array, sites: Site[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
+	private * meadow( H: SeaHabitat, map: Uint8Array, sites: FloorSite[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
 
 		const cell = MEADOW.cell, B = H.bounds, k = this.index( 'enhalus' ), K = this.kinds[ k ];
 		for ( let j = Math.floor( B.z0 / cell ); j * cell < B.z1; j ++ ) {
@@ -740,7 +853,7 @@ export class FloorLife {
 	// the branching corals' pieces. Each pass takes a candidate per square of its own world grid over
 	// the reef's box, its numbers from the square's hash, so the layout is a function of the land
 	// alone.
-	private * reef( H: SeaHabitat, sites: Site[][] ): Generator<void, void> {
+	private * reef( H: SeaHabitat, sites: FloorSite[][] ): Generator<void, void> {
 
 		const B = H.reefBox;
 		if ( B.x1 < B.x0 ) return;
@@ -929,7 +1042,7 @@ export class FloorLife {
 	// square of its own grid, on the sand off the reef's rock and in the pools of sand in a body's
 	// top, clear of the stones, of the seagrass's clumps (`clumps`) and of each other, turned onto the
 	// floor's slope.
-	private * sand( H: SeaHabitat, sites: Site[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
+	private * sand( H: SeaHabitat, sites: FloorSite[][], clumps: ReturnType<typeof discs> ): Generator<void, void> {
 
 		const B = H.bounds, lying = discs( 2 ), e = 0.2;
 		for ( const [ name, L ] of Object.entries( LYING ) ) {
@@ -989,7 +1102,7 @@ export class FloorLife {
 	// (FloorGeometry.ts `tableReach`, warped as FloorMaterial.ts `warp` does). `grow`: the scale's
 	// factor at the tier's density (`write`). The sites kept, each with its lift (as the model takes
 	// it, at scale 1, m: iVary.z).
-	private tiers( K: FloorKind, T: TierForm, sites: Site[], grow: number ): Site[] {
+	private tiers( K: FloorKind, T: TierForm, sites: FloorSite[], grow: number ): FloorSite[] {
 
 		const warp = K.warp ?? 0;
 		interface Plate { x: number; z: number; y: number; scale: number; yaw: number; seed: number; top: number; bottom: number; reach: number; stalk: number }
@@ -1006,7 +1119,7 @@ export class FloorLife {
 		const cell = Math.max( 2 * most, 0.5 ), grid = new Map<number, Plate[]>();
 		const key = ( i: number, j: number ) => ( i + 32768 ) * 65536 + ( j + 32768 );
 		// site `s` at `shrink` of its scale: its plate and its lift, or null where no tier clears it
-		const place = ( s: Site, shrink: number ): { P: Plate; lift: number } | null => {
+		const place = ( s: FloorSite, shrink: number ): { P: Plate; lift: number } | null => {
 
 			const scale = s.scale * shrink * grow, tilt = Math.hypot( s.up.x, s.up.z );
 			const reach = T.reach * ( 1 + warp ) * scale;
@@ -1069,7 +1182,7 @@ export class FloorLife {
 			return { P, lift: best };
 
 		};
-		const kept: Site[] = [];
+		const kept: FloorSite[] = [];
 		for ( const s of sites ) {
 
 			for ( const shrink of TIER_SHRINK ) {
@@ -1095,7 +1208,7 @@ export class FloorLife {
 	// scale) and the most the water moves them. At a density under 1 a kind not laid out whole keeps
 	// a site where a hash of its place falls under the density, so the share left out is even over
 	// the floor and a function of the place alone.
-	private * write( i: number, all: Site[], laid: FloorLaid ): Generator<void, void> {
+	private * write( i: number, all: FloorSite[], laid: FloorLaid ): Generator<void, void> {
 
 		const K = this.kinds[ i ], density = this.density;
 		// the corals kept grow by the share left out, so the reef keeps its cover (the stochastic
@@ -1104,7 +1217,7 @@ export class FloorLife {
 		const thinned = density < 1 && ! K.whole ? all.filter( ( s ) => hash3i( Math.round( s.x * 256 ), Math.round( s.z * 256 ), THIN_SALT ) < density ) : all;
 		const unsorted = K.tiers ? this.tiers( K, K.tiers, thinned, grow ) : thinned;
 		const n = unsorted.length, kept = unsorted;
-		const cellOf = ( s: Site ) => ( Math.floor( s.x / CELL ) + 1024 ) * 2048 + Math.floor( s.z / CELL ) + 1024;
+		const cellOf = ( s: FloorSite ) => ( Math.floor( s.x / CELL ) + 1024 ) * 2048 + Math.floor( s.z / CELL ) + 1024;
 		const keys = new Float64Array( n );
 		for ( let k = 0; k < n; k ++ ) keys[ k ] = cellOf( kept[ k ] ) * 1048576 + k;
 		keys.sort();
@@ -1157,5 +1270,5 @@ export interface FloorLaid {
 	counts: number[];
 	map: Uint8Array;
 	// every site found, by kind, before the share kept
-	sites: Site[][];
+	sites: FloorSite[][];
 }
