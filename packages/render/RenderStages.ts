@@ -1037,6 +1037,8 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	};
 	const stormSea = new StormSea( renderer, fft, shared, fields.shore, shoreWaves, sprayLight );
 	render.stormSea = stormSea;
+	// the mirror's plants left out where the land hides their reflection (ocean/SeaMirror.ts)
+	pipeline.seaMirror.setLand( fields.shore );
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
 		land: landBox, sunShadow, storm: stormSea, detail: seaDetail,
