@@ -76,7 +76,7 @@ const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out fil
 // has fish in by its standard, the margin round the reef's box its grid starts at and the floor the
 // water it counts lies under (verify-sea-life EVEN_CELL, EVEN_LEAST, ECO_MARGIN, ECO_FLOOR)
 const CENSUS_FROM = 600, CENSUS_DAY = 1440, FRAME = 0.25, LEAD = 60, BANDS = [ 10, 20, 40 ], FULL = 0.3;
-const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_MARGIN = 20, EVEN_FLOOR = - 0.6;
+const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_MARGIN = 20, EVEN_FLOOR = - 0.65;
 const args = process.argv.slice( 2 );
 const opt = { url: 'http://127.0.0.1:5190/', q: 'paused&t=12&dpr=1', out: '', size: 1400, every: 1, half: 0, centre: [ 0, 0 ], kinds: null, animals: false, swimmers: null, hours: null, cell: 4, sample: 10 };
 for ( let i = 0; i < args.length; i ++ ) {
@@ -258,12 +258,63 @@ const draw = `(async () => {
 		const L = P.seaLife, kinds = L.kinds.filter( ( K ) => swimmers[ 0 ] === 'all' || swimmers.some( ( o ) => K.name.startsWith( o ) ) );
 		const base = new OffscreenCanvas( S, S ); background( base.getContext( '2d' ) );
 		const hues = [ '#ff6b6b', '#ffd166', '#06d6a0', '#4cc9f0', '#f72585', '#b8f2e6', '#ff9f1c', '#c77dff', '#90be6d', '#f8f9fa', '#ffafcc', '#a0c4ff' ];
-		const cols = Math.min( 3, kinds.length ), rows = Math.ceil( kinds.length / cols ), T = 44;
+		const panels = kinds.length + 1, cols = Math.min( 3, panels ), rows = Math.ceil( panels / cols ), T = 44;
 		const c = new OffscreenCanvas( cols * S, rows * ( S + T ) ), g = c.getContext( '2d' );
 		g.fillStyle = '#0b1a2c'; g.fillRect( 0, 0, c.width, c.height );
 		const q = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 }, counts = {};
-		kinds.forEach( ( K, k ) => {
-			const ox = ( k % cols ) * S, oy = Math.floor( k / cols ) * ( S + T ) + T, hue = hues[ k % hues.length ];
+		{
+			// every kind together: the census's shallows (behind the crest, the floor under EVEN_FLOOR)
+			// teal where some group may come (its kind's water, within its reach of its home: the
+			// kinds with ways; the rest, within REACHED of a route), orange where some kind's water
+			// lies but no group's reach, red where no kind's water lies (the jellies left out, as the
+			// census leaves them)
+			const REACHED = 4, w = cell / 2;
+			const own = L.kinds.filter( ( K ) => K.course && K.name !== JELLIES ).map( ( K ) => {
+				const course = K.course.water( E ), mine = L.groups.filter( ( h ) => h.kind === K );
+				const homes = K.ways ? mine.filter( ( h ) => h.home ).map( ( h ) => h.home ) : [];
+				const reach = K.ways ? Math.max( K.ways.range, K.ways.roam ?? 0 ) : 0, points = [];
+				if ( ! K.ways ) for ( const h of mine ) for ( let s = 0; s <= h.path.length; s += 2 ) { h.path.at( s, q ); points.push( { x: q.x, z: q.z } ); }
+				return { water: ( x, z ) => E.coast( x, z ) >= 0 && course( x, z ), near: ( x, z ) => homes.some( ( o ) => Math.hypot( x - o.x, z - o.z ) <= reach ) || points.some( ( o ) => Math.hypot( x - o.x, z - o.z ) <= REACHED ) };
+			} );
+			const ex0 = E.reefBox.x0 - EVEN_MARGIN, ez0 = E.reefBox.z0 - EVEN_MARGIN;
+			const en = Math.ceil( ( E.reefBox.x1 - E.reefBox.x0 + 2 * EVEN_MARGIN ) / EVEN_CELL ) + 1, em = Math.ceil( ( E.reefBox.z1 - E.reefBox.z0 + 2 * EVEN_MARGIN ) / EVEN_CELL ) + 1;
+			const square = ( x, z ) => { const i = Math.floor( ( x - ex0 ) / EVEN_CELL ), j = Math.floor( ( z - ez0 ) / EVEN_CELL ); return i < 0 || j < 0 || i >= en || j >= em ? - 1 : j * en + i; };
+			const sqAll = new Uint32Array( en * em ), sqNear = new Uint32Array( en * em );
+			const depths = [ - 1, - 2, - 5 ], depthNames = [ '0-1', '1-2', '2-5', '5+' ], shoreNames = [ '0-10', '10-20', '20-40', '40+' ];
+			const band = ( v, edges ) => { let b = 0; while ( b < edges.length && v < edges[ b ] ) b ++; return b; };
+			const area = { shallows: 0, near: 0, water: 0, none: 0 }, noneByDepth = [ 0, 0, 0, 0 ], noneByShore = [ 0, 0, 0, 0 ], farByShore = [ 0, 0, 0, 0 ];
+			g.save(); g.translate( 0, T ); g.beginPath(); g.rect( 0, 0, S, S ); g.clip();
+			g.drawImage( base, 0, 0 );
+			for ( let z = cz - range; z < cz + range; z += w ) for ( let x = cx - range; x < cx + range; x += w ) {
+				const d = E.coast( x, z ), f = E.floor( x, z );
+				if ( ! ( d > 0 && E.crest( x, z ) <= 0 && f < EVEN_FLOOR ) ) continue;
+				const inWater = own.filter( ( o ) => o.water( x, z ) ), near = inWater.some( ( o ) => o.near( x, z ) ), a = w * w, sq = square( x, z );
+				area.shallows += a;
+				if ( sq >= 0 ) { sqAll[ sq ] ++; if ( near ) sqNear[ sq ] ++; }
+				const sb = d < 10 ? 0 : d < 20 ? 1 : d < 40 ? 2 : 3;
+				if ( near ) { area.near += a; g.fillStyle = '#2ec4b6'; g.globalAlpha = 0.55; }
+				else if ( inWater.length ) { area.water += a; farByShore[ sb ] += a; g.fillStyle = '#ff9f1c'; g.globalAlpha = 0.85; }
+				else { area.none += a; noneByDepth[ band( f, depths ) ] += a; noneByShore[ sb ] += a; g.fillStyle = '#ff3b3b'; g.globalAlpha = 0.85; }
+				g.fillRect( X( x ), Y( z + w ), w * sc + 1, w * sc + 1 );
+			}
+			g.globalAlpha = 1; g.restore();
+			const pct = ( v ) => Math.round( 100 * v / Math.max( 1, area.shallows ) );
+			let squares = 0, reached = 0;
+			for ( let k = 0; k < en * em; k ++ ) if ( 2 * sqAll[ k ] * w * w >= EVEN_CELL * EVEN_CELL ) { squares ++; if ( sqNear[ k ] * 2 >= sqAll[ k ] ) reached ++; }
+			counts[ 'every kind' ] = {
+				'shallows (m2)': Math.round( area.shallows ), 'reached %': pct( area.near ), 'water out of reach %': pct( area.water ), "no kind's water %": pct( area.none ),
+				'no water by floor depth (m, % of the shallows)': Object.fromEntries( depthNames.map( ( n, b ) => [ n, pct( noneByDepth[ b ] ) ] ) ),
+				'no water by shore distance (m, %)': Object.fromEntries( shoreNames.map( ( n, b ) => [ n, pct( noneByShore[ b ] ) ] ) ),
+				'out of reach by shore distance (m, %)': Object.fromEntries( shoreNames.map( ( n, b ) => [ n, pct( farByShore[ b ] ) ] ) ),
+				'census squares half reached or more': reached + ' of ' + squares,
+			};
+			g.font = '17px sans-serif'; g.fillStyle = '#ffffff';
+			g.fillText( 'every kind: ' + pct( area.near ) + ' % of the shallows reached, ' + pct( area.water ) + ' % out of reach, ' + pct( area.none ) + ' % in no water', 10, T - 24 );
+			g.fillStyle = '#a0b0c8';
+			g.fillText( 'teal reached, orange water out of reach, red in no kind of water; squares ' + reached + ' of ' + squares, 10, T - 6 );
+		}
+		kinds.forEach( ( K, k0 ) => {
+			const k = k0 + 1, ox = ( k % cols ) * S, oy = Math.floor( k / cols ) * ( S + T ) + T, hue = hues[ k0 % hues.length ];
 			const mine = L.groups.filter( ( h ) => h.kind === K );
 			g.save(); g.translate( ox, oy ); g.beginPath(); g.rect( 0, 0, S, S ); g.clip();
 			g.drawImage( base, 0, 0 );
@@ -366,7 +417,7 @@ const steps = report.queries?.[ 0 ]?.steps ?? [];
 const value = steps.find( ( s ) => s.eval )?.value;
 if ( ! value?.png ) {
 
-	console.error( JSON.stringify( report.queries?.[ 0 ]?.errors ?? report, null, 1 ).slice( 0, 2000 ) );
+	console.error( JSON.stringify( report.queries?.[ 0 ]?.errors ?? report, null, 1 ).slice( 0, 2000 ), JSON.stringify( steps.map( ( s ) => ( { ...s, eval: undefined } ) ) ).slice( 0, 2000 ) );
 	process.exit( 1 );
 
 }
