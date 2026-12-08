@@ -9,7 +9,7 @@ import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 import type { PlantBed } from './PlantBed.ts';
 
-// Penglai's bamboo: the culms built where the groves place them, in a ring round the island's middle.
+// Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
 // Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi
 // ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves

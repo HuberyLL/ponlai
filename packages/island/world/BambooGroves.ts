@@ -3,17 +3,19 @@ import { sampleRimGround } from './RimGround.ts';
 import { inlandDepth, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
 import type { RimGroundField } from './types.ts';
 
-// Where the bamboo stands: a few groves in a ring round the island's open middle.
+// Where the bamboo stands: a few groves anywhere on the land in from the coast's walk.
 //
-// Where the bamboo stands (Bamboo.ts builds the culms): a few groves in the ring of land between
-// the coast's walk and the island's middle, which stays open meadow to build on. Each grove grows as
+// Where the bamboo stands (Bamboo.ts builds the culms): a few groves on the land in from the coast's
+// walk, among the island's other plants (IslandPlants.ts) and the open meadow. Each grove grows as
 // a running bamboo's does: its rhizomes carry it out dense inside, its culms of varied height, its
 // edges running out in lobes and tongues where the rhizomes advanced, a few culms standing alone
 // ahead of it on the open ground.
 //
 // - The ring is by how far inland a point lies (Terrain.ts `inlandDepth`, from the land's rasters,
 //   which the world's workers and the main thread read alike): in from the coast's walk (WalkLoop.ts,
-//   5 m in) to a share of the land's deepest point (`ring`, `middle`).
+//   5 m in), all the way to the middle (`ring`), except about the game's start (`start`: the land
+//   nearest the world's origin, where the first islanders stand, game/sim/Sim.ts `addIslander`),
+//   which no grove covers.
 // - The groves' middles (`setGroveLand`, once per land): each cell of a world lattice (`site`) draws
 //   a point and a radius (`radius`); a point well inside the ring is a candidate, ranked by a hash
 //   of its cell, and the candidates are taken in that order, each `gap` m of meadow clear of those
@@ -22,7 +24,7 @@ import type { RimGroundField } from './types.ts';
 // - The groves are a field of the point (`groveAt`): each grove a disc about its middle whose edge a
 //   low noise pushes out and in (`lobe` of its radius; the noise's domain warped, so the edge runs
 //   out in lobes and tongues), dense to sparse within a metre or so (`edge`). Out of the ring the
-//   field falls by `rise`, so no grove reaches the coast's walk or the middle; a grove's edge there
+//   field falls by `rise`, so no grove reaches the coast's walk; a grove's edge there
 //   follows the lobes and the ring's fall together, never a contour.
 // - Each cell of a world lattice (`cell`) draws once from a stream of its own whether a culm stands
 //   in it (likely in a grove, now and then on the open meadow), where, and the culm's height, girth,
@@ -55,11 +57,11 @@ export const GROVES = {
 	warp: 5, // how far the noise's domain is pushed (m): the groves' lobed edges
 	cover: 0.1, // about the share of the land the groves hold
 	// the ring, by how far inland a point lies (`inlandDepth`): the groves rise in from the coast's
-	// walk between `ring`'s two depths (m) and fall away toward the middle between `middle`'s shares
-	// of the land's deepest point (at least 2 and 5 m past the ring's rise, on a narrow land); `rise`
-	// lowers the field out of the ring, past a grove's middle
+	// walk between `ring`'s two depths (m); `rise` lowers the field out of the ring, past a grove's
+	// middle
 	ring: [ 6.5, 9 ] as const,
-	middle: [ 0.3, 0.5 ] as const,
+	// the clearing about the game's start (`startOf`): the ring falls to nothing over its last half (m)
+	start: 14,
 	rise: 1,
 	// the groves' middles: a lattice of `site` m, a grove's radius drawn between `radius`'s (m), the
 	// meadow left between two groves (`gap`, m) and how far the noise moves a grove's edge (`lobe`,
@@ -102,9 +104,9 @@ export function loadBambooLook( option: string | null ): void {
 
 // Whether the land holds its plants (`setPlants`).
 let plants = true;
-// The land's rasters the ring reads, the depths its middle falls away between and the groves'
-// middles and radii (`setGroveLand`).
-let land: TerrainGrids | null = null, middle: readonly [ number, number ] = [ 0, 0 ];
+// The land's rasters the ring reads, the game's start and the groves' middles and radii
+// (`setGroveLand`).
+let land: TerrainGrids | null = null, start = { x: 0, z: 0 };
 let groves: { x: number; z: number; r: number }[] = [];
 
 /** The land the groves follow: its terrain rasters (WorldShapes.ts WorldGrids `terrain`), from
@@ -116,19 +118,23 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 	if ( land === terrain ) return;
 	land = terrain;
 	const P = GROVES, n = Math.round( 2 * TERRAIN_HALF / TERRAIN_CELL ) + 1;
-	// the land's deepest point, its area and its box, from the rasters' nodes
-	let deepest = 0, area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity;
+	// the land's area, its box and its node nearest the origin, from the rasters' nodes
+	let area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity, nearest = Infinity;
 	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
 		const d = terrain.near[ j * n + i ];
 		if ( d >= 0 ) continue;
 		const x = i * TERRAIN_CELL - TERRAIN_HALF, z = j * TERRAIN_CELL - TERRAIN_HALF;
-		deepest = Math.max( deepest, - d );
 		area += TERRAIN_CELL * TERRAIN_CELL;
 		x0 = Math.min( x0, x ); z0 = Math.min( z0, z ); x1 = Math.max( x1, x ); z1 = Math.max( z1, z );
+		if ( x * x + z * z < nearest ) {
+
+			nearest = x * x + z * z;
+			start = { x, z };
+
+		}
 
 	}
-	middle = [ Math.max( P.ring[ 1 ] + 2, P.middle[ 0 ] * deepest ), Math.max( P.ring[ 1 ] + 5, P.middle[ 1 ] * deepest ) ];
 	// the groves' middles: candidates well inside the ring, taken in their cells' hash order
 	const candidates: { x: number; z: number; r: number; rank: number }[] = [];
 	for ( let j = Math.floor( z0 / P.site ); j * P.site <= z1; j ++ ) for ( let i = Math.floor( x0 / P.site ); i * P.site <= x1; i ++ ) {
@@ -192,12 +198,30 @@ function groveNoise( x: number, z: number ): number {
 
 }
 
-// The ring's share at ( x, z ): 1 in it, 0 on the coast's walk and in the middle.
+/** The groves on the land set (`setGroveLand`): each one's middle and radius (m), before its
+ * edge's noise. */
+export function grovesOf(): readonly { x: number; z: number; r: number }[] {
+
+	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
+	return groves;
+
+}
+
+/** The game's start on the land set (`setGroveLand`): its node nearest the world's origin, where
+ * the first islanders stand; the tall plants keep clear of it (GROVES `start`). */
+export function startOf(): { x: number; z: number } {
+
+	if ( ! land ) throw new Error( 'BambooGroves: the start is read before the land is set (setGroveLand)' );
+	return start;
+
+}
+
+// The ring's share at ( x, z ): 1 in it, 0 on the coast's walk and about the game's start.
 function ringAt( x: number, z: number ): number {
 
 	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
-	const depth = inlandDepth( land, x, z );
-	return smoothstep( GROVES.ring[ 0 ], GROVES.ring[ 1 ], depth ) * ( 1 - smoothstep( middle[ 0 ], middle[ 1 ], depth ) );
+	const depth = inlandDepth( land, x, z ), S = GROVES.start;
+	return smoothstep( GROVES.ring[ 0 ], GROVES.ring[ 1 ], depth ) * smoothstep( S / 2, S, Math.hypot( x - start.x, z - start.z ) );
 
 }
 

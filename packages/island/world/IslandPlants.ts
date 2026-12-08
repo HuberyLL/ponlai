@@ -1,32 +1,48 @@
-import { hash3i, mulberry32, smoothstep } from '../../render/data.ts';
-import { GROVES, groveAt } from './BambooGroves.ts';
+import { fbm2, hash3i, mulberry32, smoothstep } from '../../render/data.ts';
+import { GROVES, groveAt, grovesOf, startOf } from './BambooGroves.ts';
 import { sampleField, surfaceHeights } from './ChunkMerge.ts';
-import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite } from './PlantBed.ts';
+import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantBed.ts';
 import { sampleRimGround } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import { beachShare, inlandDepth } from './Terrain.ts';
 import type { WorldData } from './types.ts';
 import { coastGround, LAND_REACH } from './WorldShapes.ts';
 
-// The island's plants beside the bamboo: a few broadleaf trees, banana clumps, ferns and palms.
+// The island's plants beside the bamboo, in layers round its woods.
 //
-// The island is a flat land to build on, so it holds few plants, and each kind stands where it
-// gives the land a layer of its own (docs/design/island.md, What grows): the bamboo's groves in a
-// ring round the open middle (BambooGroves.ts), and beside them:
+// Beside the bamboo: pines, banana clumps, the understory's kinds, ferns and palms.
+// The island holds plants in layers round its woods, with open meadow between them, never filled
+// (docs/design/island.md, The other plants): the tallest layer is the bamboo's groves (BambooGroves.ts)
+// and a few stands of pines; a middle layer stands at the woods' open edges and in small islands on
+// the meadow; a low layer grows in the woods' shade. Beside the groves:
 // - The broadleaf trees (Broadleaf.ts): lone trees on the open meadow, landmarks far apart. One per
 //   `per` m² of the land (`least` to `most`), each standing `inland` m in from the coast (off its
 //   walk, WalkLoop.ts), `clear` m clear of every grove and `room` m from the others. Parked while
 //   their look is reworked: `most` 0 places none (and so no ferns under their crowns).
+// - The pines (Pine.ts): in stands of a few (`trees`) on the open land, one stand per `per` m² of
+//   the land (`least` to `most`), each stand's first pine `inland` m in from the coast and `clear` m
+//   clear of every grove, the others round it within `spread` m and `apart` m from each other (a
+//   pine's `room` is its trunk's alone, so the shade's plants grow under its crown). Each stand takes the place farthest
+//   from the woods already there (every grove's edge, the stands taken and the game's start:
+//   BambooGroves.ts `startOf`), at least `gap` m from them, so the woods spread over the land with
+//   the meadow open between them.
 // - The banana clumps (Banana.ts): in small groups on the open side of a grove's edge, where the
 //   meadow meets the culms. Each cell of a world lattice (`cell`) looks for a point on a grove's
 //   edge (`edge`: the groves' density there) and, by its own draw (`chance`), starts a group there:
 //   `clumps` clumps along the edge, `spread` m apart, each `out` m out from it (down the density's
 //   slope) where the groves' density is under `open`.
-// - The ferns (Fern.ts): in the shade at a grove's edge, just inside it (`shade`: the groves'
-//   density, kept by `shadeChance`), in a ring under each broadleaf tree's crown (`crown`), and
-//   now and then along the top of a cliff, between its edge and the coast's walk (`cliff`: at least
-//   `inset` m in from the edge by the rim ground and less than `inland` m in from the coast),
-//   smaller there.
+// - The heliconias and the shrubs (Herbs.ts, Shrub.ts): the middle layer with the bananas, in
+//   groups along a grove's open edge as the bananas' (`edges`: the heliconias close in front of it,
+//   the shrubs a little further out), and the shrubs round a pine stand's open side (`stand`).
+// - The meadow's islands (`islands`): now and then on the open meadow, well clear of the woods, a
+//   shrub or a few with a group of strelitzias on one side, a middle layer in the sun.
+// - The shade's plants: the monsteras, the elephant ears (Herbs.ts) and the ferns (Fern.ts), low
+//   in the shade just inside a grove's edge (`shade`: the groves' density, kept by `shadeChance`)
+//   and under the pines' crowns (`crown`), each kind in drifts of its own (`drift`: a low noise
+//   per kind, the monsteras and the elephant ears where theirs is over `over`, the ferns between
+//   them); in a ring under each broadleaf tree's crown (`crown`), and now and then along the top of
+//   a cliff, between its edge and the coast's walk (`cliff`: at least `inset` m in from the edge by
+//   the rim ground and less than `inland` m in from the coast), ferns alone, smaller there.
 // - The palms (Palm.ts): only on a beach, above its swash, alone or in groups of a few, leaning out
 //   to the sea. Each cell of a world lattice (`cell`) looks for a point on a beach's sand (`sand`,
 //   at least `above` m over the sea, where the coast is beach: Terrain.ts `beachShare`) and, by its
@@ -34,26 +50,42 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 //   `most` (the groups first by a hash of their cell) where a beach runs all the way round. None on
 //   a rock coast; `above` keeps them over the swash, on the beach's upper half.
 // Every plant keeps a room clear of those placed before it (`room`, by kind: the trees first, then
-// the palms, the bananas and the ferns), so none stands in another's crown. Each kind's places are
-// drawn from a hash of their world lattice cell and the land's fields alone, the same on every load
-// of one world and for any land; a plant's `tint` is its seed, which names it.
+// the pines, the palms, the bananas, the middle layer and the shade's), so none stands in another's
+// crown. Each kind's places are drawn from a hash of their world lattice cell and the land's fields
+// alone, the same on every load of one world and for any land; a plant's `tint` is its seed, which
+// names it.
 // Plain numbers and no three.js.
 
 export const PLANTS = {
 	trees: { per: 2000, least: 0, most: 0, inland: 7, clear: 10, room: 26, lattice: 2 },
+	pines: { per: 2600, least: 1, most: 5, trees: [ 3, 6 ] as const, inland: 11, clear: 7, gap: 12, spread: 7, apart: 4, tries: 24, scale: [ 0.75, 1.1 ] as const },
 	bananas: { cell: 8, tries: 32, edge: [ 0.02, 0.6 ] as const, chance: 1, clumps: [ 2, 5 ] as const, spread: 2.2, out: [ 1.2, 3.5 ] as const, open: 0.15 },
 	ferns: {
 		cell: 1.6, shade: [ 0.35, 0.9 ] as const, shadeChance: 0.9,
 		crown: { count: [ 7, 11 ] as const, ring: [ 1.6, 4.5 ] as const },
+		// under a pine's crown
+		pine: { count: [ 3, 6 ] as const, ring: [ 1.4, 3.6 ] as const },
 		cliff: { inset: 1.2, inland: 5, chance: 0.15, scale: [ 0.7, 1 ] as const },
 	},
 	palms: { cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12 },
-	room: { broadleaf: 9, palm: 5, banana: 3, fern: 1.4 },
+	edges: {
+		heliconia: { salt: 6611, cell: 7, chance: 0.55, clumps: [ 3, 6 ] as const, spread: 1.1, out: [ 0.3, 1.8 ] as const, open: 0.4 },
+		shrub: { salt: 6619, cell: 10, chance: 0.5, clumps: [ 1, 3 ] as const, spread: 2.4, out: [ 1.5, 3.5 ] as const, open: 0.15 },
+	},
+	// round a pine stand: a shrub's chance by each pine, at `ring` m from it where no other pine is
+	// nearer than `open` m
+	stand: { chance: 0.8, ring: [ 4.8, 6.5 ] as const, open: 4.5 },
+	islands: { cell: 16, chance: 0.6, tries: 8, inland: 9, clear: 6, pines: 9, shrubs: [ 1, 3 ] as const, strelitzias: [ 2, 5 ] as const, ring: [ 1.6, 3.6 ] as const, fan: 1.2 },
+	// the shade's drifts: their noise's wavelength (m), and the level over which a kind's holds it
+	drift: { scale: 11, over: 0 },
+	room: { broadleaf: 9, pine: 1.6, palm: 5, banana: 3, shrub: 2.4, heliconia: 1.3, strelitzia: 1.3, elephantEar: 1.7, monstera: 1.6, fern: 1.4 },
 };
 
 /** The island's plants of each kind (see the header). */
 export interface IslandPlants {
 	trees: BroadleafSite[];
+	pines: BroadleafSite[];
+	understory: Record<UnderstoryKind, BroadleafSite[]>;
 	ferns: FernSite[];
 	bananas: BananaSite[];
 	palms: PalmSite[];
@@ -81,7 +113,8 @@ export function plantIsland( data: WorldData ): IslandPlants {
 		return coast.sand;
 
 	};
-	// the land's top, off the cliff's edge
+	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
+	// rim ground's distance reads)
 	const onTop = ( x: number, z: number, inset: number ) => sampleRimGround( data.rimGround, x, z ).distance < - inset;
 	// the way out of the groves at ( x, z ) (unit, or null where they are flat)
 	const outOfGroves = ( x: number, z: number ) => {
@@ -139,6 +172,59 @@ export function plantIsland( data: WorldData ): IslandPlants {
 		keep( c.x, c.z, 'broadleaf' );
 		const rng = mulberry32( ( c.rank * 4294967296 ) >>> 0 );
 		trees.push( { x: c.x, y: top( c.x, c.z ), z: c.z, yaw: rng() * Math.PI * 2, scale: range( BED.trees.scale, rng() ), prototype: Math.floor( rng() * BED.trees.count ), tint: rng() } );
+
+	}
+
+	// --- the pines: a few stands on the open land, clear of the groves and of the game's start
+	const Pn = PLANTS.pines, pines: BroadleafSite[] = [], start = startOf();
+	const clearOfGroves = ( x: number, z: number, r: number ) => groveAt( x, z ) === 0 && ring.every( ( [ cx, cz ] ) => groveAt( x + cx * r, z + cz * r ) === 0 );
+	const pineAt = ( x: number, z: number, inland: number, clear: number ) => inlandDepth( g, x, z ) >= inland && onTop( x, z, 1 ) && clearOfGroves( x, z, clear ) && Math.hypot( x - start.x, z - start.z ) >= GROVES.start;
+	const stands: { x: number; z: number; rank: number }[] = [];
+	lattice( T.lattice * 2, ( i, j ) => {
+
+		const rng = stream( i, j, 7703 ), x = ( i + rng() ) * T.lattice * 2, z = ( j + rng() ) * T.lattice * 2;
+		if ( pineAt( x, z, Pn.inland, Pn.clear ) ) stands.push( { x, z, rank: hash3i( i, j, 7717 ) } );
+
+	} );
+	stands.sort( ( a, b ) => a.rank - b.rank );
+	const standCount = Math.min( Pn.most, Math.max( Pn.least, Math.round( land * T.lattice * T.lattice / Pn.per ) ) );
+	// each stand where the woods are farthest: from every grove's edge, the stands taken and the
+	// start (the first candidate in hash order among equals)
+	const woods = grovesOf(), taken: { x: number; z: number }[] = [];
+	const room = ( c: { x: number; z: number } ) => Math.min(
+		Math.hypot( c.x - start.x, c.z - start.z ),
+		...woods.map( ( w ) => Math.hypot( c.x - w.x, c.z - w.z ) - w.r ),
+		...taken.map( ( t ) => Math.hypot( c.x - t.x, c.z - t.z ) - Pn.spread ),
+	);
+	while ( taken.length < standCount ) {
+
+		let best: { x: number; z: number; rank: number } | null = null, most = Pn.gap;
+		for ( const c of stands ) {
+
+			const r = room( c );
+			if ( r > most ) {
+
+				most = r;
+				best = c;
+
+			}
+
+		}
+		if ( ! best ) break;
+		const c = best;
+		taken.push( c );
+		const rng = mulberry32( ( c.rank * 4294967296 ) >>> 0 ), n = Math.round( range( Pn.trees, rng() ) );
+		let planted = 0;
+		for ( let t = 0; t < Pn.tries && planted < n; t ++ ) {
+
+			const a = rng() * Math.PI * 2, r = t === 0 ? 0 : Pn.spread * Math.sqrt( rng() );
+			const x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
+			const yaw = rng() * Math.PI * 2, scale = range( Pn.scale, rng() ), prototype = Math.floor( rng() * BED.pines.across.length ), tint = rng();
+			if ( ! pineAt( x, z, Pn.inland - 3, Pn.clear * 0.6 ) || pines.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < Pn.apart ) || ! keep( x, z, 'pine' ) ) continue;
+			pines.push( { x, y: top( x, z ), z, yaw, scale, prototype, tint } );
+			planted ++;
+
+		}
 
 	}
 
@@ -205,7 +291,87 @@ export function plantIsland( data: WorldData ): IslandPlants {
 
 	} );
 
-	// --- the ferns: in a grove's edge's shade, under the trees' crowns, now and then on a cliff's top
+	// --- the middle layer: the heliconias and the shrubs along a grove's open edge, the shrubs round
+	// a pine stand's open side, and the meadow's islands
+	const understory = Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, [] ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>;
+	const under = ( kind: UnderstoryKind, x: number, z: number, rng: () => number ) => {
+
+		const k = BED.understory.kinds.find( ( u ) => u.kind === kind )!;
+		const yaw = rng() * Math.PI * 2, scale = range( k.scale, rng() ), prototype = Math.floor( rng() * k.prototypes ), tint = rng();
+		if ( ! onTop( x, z, 0.8 ) || ! keep( x, z, kind ) ) return;
+		understory[ kind ].push( { x, y: top( x, z ) - k.sink * scale, z, yaw, scale, prototype, tint } );
+
+	};
+	for ( const kind of [ 'heliconia', 'shrub' ] as const ) {
+
+		const E = PLANTS.edges[ kind ];
+		lattice( E.cell, ( i, j ) => {
+
+			const rng = stream( i, j, E.salt );
+			if ( rng() >= E.chance ) return;
+			let at: { x: number; z: number; out: { x: number; z: number } } | null = null;
+			for ( let t = 0; t < B.tries && ! at; t ++ ) {
+
+				const x = ( i + rng() ) * E.cell, z = ( j + rng() ) * E.cell, d = groveAt( x, z ), out = outOfGroves( x, z );
+				if ( d >= B.edge[ 0 ] && d <= B.edge[ 1 ] && out && inlandDepth( g, x, z ) >= GROVES.ring[ 0 ] ) at = { x, z, out };
+
+			}
+			if ( ! at ) return;
+			const n = Math.round( range( E.clumps, rng() ) );
+			for ( let k = 0; k < n; k ++ ) {
+
+				const along = ( k - ( n - 1 ) / 2 ) * E.spread + ( rng() - 0.5 ) * 0.6, outward = range( E.out, rng() );
+				const x = at.x - at.out.z * along + at.out.x * outward, z = at.z + at.out.x * along + at.out.z * outward;
+				if ( inlandDepth( g, x, z ) >= GROVES.ring[ 0 ] && groveAt( x, z ) < E.open ) under( kind, x, z, rng );
+
+			}
+
+		} );
+
+	}
+	const S = PLANTS.stand;
+	const nearestPine = ( x: number, z: number, but: number ) => pines.reduce( ( m, p, k ) => k === but ? m : Math.min( m, Math.hypot( p.x - x, p.z - z ) ), Infinity );
+	for ( const [ k, pine ] of pines.entries() ) {
+
+		const rng = stream( k, 1, 7741 );
+		if ( rng() >= S.chance ) continue;
+		const a = rng() * Math.PI * 2, r = range( S.ring, rng() );
+		const x = pine.x + Math.cos( a ) * r, z = pine.z + Math.sin( a ) * r;
+		if ( nearestPine( x, z, k ) >= S.open && groveAt( x, z ) === 0 ) under( 'shrub', x, z, rng );
+
+	}
+	const I = PLANTS.islands;
+	lattice( I.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 7759 );
+		if ( rng() >= I.chance ) return;
+		for ( let t = 0; t < I.tries; t ++ ) {
+
+			const x = ( i + rng() ) * I.cell, z = ( j + rng() ) * I.cell;
+			if ( inlandDepth( g, x, z ) < I.inland || ! onTop( x, z, 1 ) || ! clearOfGroves( x, z, I.clear ) || nearestPine( x, z, - 1 ) < I.pines ) continue;
+			const shrubs = Math.round( range( I.shrubs, rng() ) ), flowers = Math.round( range( I.strelitzias, rng() ) );
+			for ( let k = 0; k < shrubs; k ++ ) {
+
+				const a = rng() * Math.PI * 2, r = k === 0 ? 0 : 1.2 + rng();
+				under( 'shrub', x + Math.cos( a ) * r, z + Math.sin( a ) * r, rng );
+
+			}
+			// the strelitzias fanned on one side of the shrubs
+			const side = rng() * Math.PI * 2;
+			for ( let k = 0; k < flowers; k ++ ) {
+
+				const a = side + ( rng() - 0.5 ) * I.fan * 2, r = range( I.ring, rng() );
+				under( 'strelitzia', x + Math.cos( a ) * r, z + Math.sin( a ) * r, rng );
+
+			}
+			return;
+
+		}
+
+	} );
+
+	// --- the shade's plants: in a grove's edge's shade and under the pines' crowns, in drifts by kind;
+	// ferns under the trees' crowns, now and then on a cliff's top
 	const F = PLANTS.ferns, ferns: FernSite[] = [];
 	const fern = ( x: number, z: number, rng: () => number, scale: readonly [ number, number ] ) => {
 
@@ -214,6 +380,28 @@ export function plantIsland( data: WorldData ): IslandPlants {
 		ferns.push( { x, y: top( x, z ) - BED.ferns.sink, z, yaw, scale: s, prototype, tint } );
 
 	};
+	// a shade plant at ( x, z ): a monstera or an elephant ear in its kind's drift, a fern between
+	const D = PLANTS.drift;
+	const shade = ( x: number, z: number, rng: () => number ) => {
+
+		const f = 1 / D.scale, m = fbm2( x * f + 11.3, z * f - 7.9, 2 ), e = fbm2( x * f - 23.1, z * f + 5.4, 2 );
+		if ( m > D.over && m >= e ) under( 'monstera', x, z, rng );
+		else if ( e > D.over ) under( 'elephantEar', x, z, rng );
+		else fern( x, z, rng, BED.ferns.scale );
+
+	};
+	for ( const [ k, pine ] of pines.entries() ) {
+
+		const rng = stream( k, 2, 8807 ), n = Math.round( range( F.pine.count, rng() ) );
+		for ( let q = 0; q < n; q ++ ) {
+
+			const a = ( q + rng() ) / n * Math.PI * 2, r = range( F.pine.ring, rng() );
+			const x = pine.x + Math.cos( a ) * r, z = pine.z + Math.sin( a ) * r;
+			if ( onTop( x, z, 1 ) && groveAt( x, z ) === 0 ) shade( x, z, rng );
+
+		}
+
+	}
 	for ( const [ t, tree ] of trees.entries() ) {
 
 		const rng = stream( t, 0, 8803 ), n = Math.round( range( F.crown.count, rng() ) );
@@ -235,7 +423,7 @@ export function plantIsland( data: WorldData ): IslandPlants {
 
 			// most likely midway into the edge's shade
 			const mid = 1 - Math.abs( ( d - F.shade[ 0 ] ) / ( F.shade[ 1 ] - F.shade[ 0 ] ) * 2 - 1 );
-			if ( draw < F.shadeChance * smoothstep( 0, 0.5, mid ) && onTop( x, z, 0.6 ) ) fern( x, z, rng, BED.ferns.scale );
+			if ( draw < F.shadeChance * smoothstep( 0, 0.5, mid ) && onTop( x, z, 0.6 ) ) shade( x, z, rng );
 			return;
 
 		}
@@ -244,6 +432,6 @@ export function plantIsland( data: WorldData ): IslandPlants {
 
 	} );
 
-	return { trees, ferns, bananas, palms };
+	return { trees, pines, understory, ferns, bananas, palms };
 
 }

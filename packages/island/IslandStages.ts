@@ -456,7 +456,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// scene time (life/SeaLife.ts)
 	render.localLights.add( seaLifeLights( island.seaLife, () => render.simTime ) );
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
-	// the bamboo's groves round the island's middle, instances of a few prototypes at two levels (Bamboo.ts,
+	// the bamboo's groves on the land, instances of a few prototypes at two levels (Bamboo.ts,
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
 	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
 	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
@@ -473,25 +473,21 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.birds?.standOver( bamboo.sites().culms );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
 	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
-	// the island's other plants beside the groves (world/IslandPlants.ts), and the bed's after them:
-	// the broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
+	// the island's other plants beside the groves (world/IslandPlants.ts), and the bed's after each
+	// kind's: the broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
 	// (BroadleafMaterials.ts)
 	const plants = plantIsland( data );
 	island.plants = plants;
 	const surfaces = { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) };
 	const trees = new Broadleaf( [ ...plants.trees, ...bed?.trees ?? [] ], surfaces );
 	for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
-	// the bed's understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs
-	// (Herbs.ts), cut in the shader (HerbMaterials.ts)
-	if ( bed ) {
-
-		for ( const kind of shrubKinds( new Shrub( bed.understory.shrub, surfaces ) ) ) vegetation.add( kind );
-		for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, bed.understory[ species ], shared ) ) );
-		// and its pines (Pine.ts), their needles drawn and their bark baked once here
-		const pines = new Pine( bed.pines, { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
-		for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
-
-	}
+	// the pines (Pine.ts), their needles drawn and their bark baked once here
+	const pines = new Pine( [ ...plants.pines, ...bed?.pines ?? [] ], { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
+	for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
+	// the understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs (Herbs.ts),
+	// cut in the shader (HerbMaterials.ts)
+	for ( const kind of shrubKinds( new Shrub( [ ...plants.understory.shrub, ...bed?.understory.shrub ?? [] ], surfaces ) ) ) vegetation.add( kind );
+	for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, [ ...plants.understory[ species ], ...bed?.understory[ species ] ?? [] ], shared ) ) );
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
 	vegetation.add( fernKind( new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared ) ) );
 	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
