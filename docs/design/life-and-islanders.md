@@ -153,12 +153,17 @@ near a home is narrow (a meadow's edge, a reef pass), the route loops round the 
 by, or circles there. The whale shark's wide loop and the jellies' drift already turn gently, and
 move as they did.
 
-No group swims one loop over and over. A group at its ease roams: it picks a place in its own
-water round its home, mostly ahead of where it faces, swims there by a way through that water that
-its body turns no tighter than it can, stays about it a while and goes on to the next. The while
-is the kind's: tens of seconds for a chromis cloud over its coral, some
-seconds for the mullet and the fusiliers, none for a shark on patrol. Its route is only where it
-starts after a load and where it goes when it finds nowhere to roam.
+No group swims one loop over and over, and none keeps to one spot: from the game's camera a
+school that hangs about one place reads as standing still. A group at its ease roams: it picks a
+place in its own water within its reach of its home (some 30 m for the flow, the parrotfish and
+the leads, some 12 m for a chromis cloud), the water no group has been over for longest first and
+then one mostly ahead of where it faces, swims there by a way through that water that its body
+turns no tighter than it can, stays about it a while and goes on to the next. The while is the
+kind's: some seconds for a chromis cloud over its coral and for the mullet, the silversides and
+the parrotfish, a few for the fusiliers, none for a shark on patrol. Since every group goes first
+where the water was left longest, the groups take turns over the shallows and none of it lies
+empty for long. Its route is only where it starts after a load and where it goes when it finds
+nowhere to roam.
 
 ### How many
 

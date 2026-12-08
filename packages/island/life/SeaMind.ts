@@ -13,9 +13,9 @@ import { SeaNav } from './SeaNav.ts';
 // so a group does not flap between two at a tie, and none left before it has run HOLD seconds (but
 // for a fright or a breath, which cut in at once):
 //   - cruise: roaming round its home: to a place within its roam's reach (`Ways.roam`,
-//     `GroupNav.roamAt`) by a way, about it a while (`Ways.linger`), then on to the next; idling,
-//     and a predator's search for prey. A run starts on its route (SeaMotion.ts: a place that is a
-//     function of the clock) and roams from its first thought
+//     `GroupNav.roamAt`, the water left longest first) by a way, about it a while (`Ways.linger`),
+//     then on to the next; idling, and a predator's search for prey. A run starts on its route
+//     (SeaMotion.ts: a place that is a function of the clock) and roams from its first thought
 //   - feed: at a place its food lies (`FoodMap`), found in its range; a kind whose food comes to it
 //     (the plankton of the reef's water: the chromis, the fusiliers) feeds as it roams
 //   - hunt: a predator's, after prey it has perceived (SeaMotion.ts, the hunt)
@@ -312,10 +312,12 @@ export class GroupNav {
 
 	/** The next place a group at ( x, z ) roams to: one of the open points of its lattice within its
 	 * reach of its home, on a grid of a quarter of the reach (ROAM_CELL's bounds), drawn by a hash of
-	 * `seed` and `draw` (its count of choices), one at least ROAM_LEG of the reach away and ahead of
-	 * its heading ( hx, hz ) first (a swimmer goes on about the way it faces; a place behind it would
-	 * turn it on the spot); none where its reach holds no open point. */
-	roamAt( x: number, z: number, hx: number, hz: number, seed: number, draw: number ): { x: number; z: number } | null {
+	 * `seed` and `draw` (its count of choices): one ahead of its heading ( hx, hz ) first (a swimmer
+	 * goes on about the way it faces; a place behind it would turn it on the spot), then the one
+	 * longest without fish (`stale`, 0 just visited .. 1 not for a long while: the groups take turns
+	 * over the water, so none of it lies empty all day), then one at least ROAM_LEG of the reach
+	 * away (AHEAD, STALE); none where its reach holds no open point. */
+	roamAt( x: number, z: number, hx: number, hz: number, seed: number, draw: number, stale: ( x: number, z: number ) => number ): { x: number; z: number } | null {
 
 		const home = this.home, R = this.reach;
 		if ( ! this.spots ) {
@@ -334,7 +336,7 @@ export class GroupNav {
 		this.spots.forEach( ( p, k ) => {
 
 			const dx = p.x - x, dz = p.z - z;
-			const v = hash3i( seed, k, draw ) + ( Math.hypot( dx, dz ) >= ROAM_LEG * R ? 1 : 0 ) + ( dx * hx + dz * hz >= 0 ? 1 : 0 );
+			const v = hash3i( seed, k, draw ) + ( Math.hypot( dx, dz ) >= ROAM_LEG * R ? 1 : 0 ) + ( dx * hx + dz * hz >= 0 ? AHEAD : 0 ) + STALE * stale( p.x, p.z );
 			if ( v > top ) { top = v; best = p; }
 
 		} );
@@ -347,6 +349,10 @@ export class GroupNav {
 // the grid the places a group roams to lie on (m: a quarter of its reach, within these), and the
 // share of its reach the next place lies away at least, where one does
 const ROAM_CELL = [ 0.75, 3 ] as const, ROAM_LEG = 0.4;
+// how much a place ahead of a group and a place's time without fish weigh in choosing where to roam,
+// against the hash's draw (0 .. 1) and the leg's (1): ahead before all the rest (a place behind
+// turns a school round on itself, and a long one folds and splits), then the water left longest
+const AHEAD = 4, STALE = 2;
 
 const smooth = ( a: number, b: number, x: number ) => {
 

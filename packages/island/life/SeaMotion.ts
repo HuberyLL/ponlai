@@ -33,8 +33,11 @@ import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } f
 // slowed, its night's places a refuge's or its route's start), along a way to a place and about it
 // (feed, flee), along a hunt's approach and strike, into its reef (hide), up to the surface
 // (breathe). Roaming (`roam`) is a way to a place within its roam's reach of its home that its
-// lattice draws (SeaMind.ts `GroupNav.roamAt`), a while about it (`Ways.linger`; a pack whose while
-// is shorter than a thought goes straight on), then the next: no group swims one loop over and over.
+// lattice draws (SeaMind.ts `GroupNav.roamAt`; the water no group was over for longest first, from
+// the water's last visits, VISIT_CELL), a while about it (`Ways.linger`; a pack whose while is
+// shorter than a thought goes straight on), then the next: no group swims one loop over and over,
+// and the groups take turns over all their water. The last visits are a stepped state too: the
+// groups step in their fixed order, and a restart clears them.
 // Its route is where a run starts (below) and where a group goes when it roams nowhere. A way is a
 // path through the group's own lattice round its home (SeaMind.ts `GroupNav`, SeaNav.ts: A* on its
 // kind's water, keeping its body's clearance), so no trip leaves that lattice's reach. A pack is
@@ -132,6 +135,12 @@ const CATCHUP = 3 * RATE;
 // running (`watch`); out of sight, it is carried with its target (Schools.ts `carry`)
 const SIGHT_MARGIN = 10;
 const SIGHT_HOLD = 2;
+// the water's last visits: on squares of VISIT_CELL metres over the habitat's fields, the scene time
+// a group (its first member: a pack's leader) was last over each, and the time without one after
+// which a square counts as wholly unvisited (s); a roaming group goes first where the water was left
+// longest (SeaMind.ts `GroupNav.roamAt`), so the groups take turns over all their water
+const VISIT_CELL = 8;
+const VISIT_STALE = 240;
 // how far ahead of a threat's centre its reach is centred (m per metre of its length): prey flee
 // what comes at them
 const THREAT_LEAD = 0.3;
@@ -230,14 +239,42 @@ export class SeaLifeMotion {
 	private threatGroups: Group[] = [];
 	private readonly threats: Threat[] = [];
 	private readonly near: Threat[] = [];
+	// the water's last visits (VISIT_CELL): the squares' corner, count across and times, and the step's
+	// time the staleness is read at
+	private readonly visitX0: number;
+	private readonly visitZ0: number;
+	private readonly visitN: number;
+	private readonly visits: Float64Array;
+	private visitNow = 0;
 
 	constructor( habitat: SeaHabitat ) {
 
 		this.habitat = habitat;
 		this.kinds = kinds();
+		const b = habitat.bounds;
+		this.visitX0 = b.x0; this.visitZ0 = b.z0;
+		this.visitN = Math.max( 1, Math.ceil( Math.max( b.x1 - b.x0, b.z1 - b.z0 ) / VISIT_CELL ) );
+		this.visits = new Float64Array( this.visitN * this.visitN ).fill( - Infinity );
 		this.lay();
 
 	}
+
+	// the square of the last visits ( x, z ) lies in, or -1 off them
+	private visitCell( x: number, z: number ): number {
+
+		const i = Math.floor( ( x - this.visitX0 ) / VISIT_CELL ), j = Math.floor( ( z - this.visitZ0 ) / VISIT_CELL ), n = this.visitN;
+		return i < 0 || j < 0 || i >= n || j >= n ? - 1 : j * n + i;
+
+	}
+
+	// how long the water at ( x, z ) has gone without a group, at the step's time: 0 just now .. 1 for
+	// VISIT_STALE seconds or more (never yet: 1); 0 off the squares
+	private readonly stale = ( x: number, z: number ): number => {
+
+		const c = this.visitCell( x, z );
+		return c < 0 ? 0 : Math.min( 1, ( this.visitNow - this.visits[ c ] ) / VISIT_STALE );
+
+	};
 
 	// the groups, and their stepped runs
 	private lay(): void {
@@ -498,7 +535,7 @@ export class SeaLifeMotion {
 		let way: SwimPath | null = null;
 		for ( let k = 0; k < ROAM_TRIES && ! way; k ++ ) {
 
-			const place = nav.roamAt( c.x, c.z, hx, hz, S.mind.seed, S.draws ++ );
+			const place = nav.roamAt( c.x, c.z, hx, hz, S.mind.seed, S.draws ++, this.stale );
 			if ( ! place ) return false;
 			way = this.wayTo( S, place.x, place.z, false );
 
@@ -883,7 +920,7 @@ export class SeaLifeMotion {
 
 	// which schools run their simulation over the advance's steps (`sees`, SIGHT_MARGIN, SIGHT_HOLD):
 	// one coming into sight runs on from where it was carried to; one leaving it is held where it is
-	// in its target's frame at its next step
+	// from its target at its next step
 	private watch( time: number ): void {
 
 		for ( const S of this.runs ) {
@@ -913,6 +950,7 @@ export class SeaLifeMotion {
 
 		const p0 = this.p0, p1 = this.p1;
 		this.tallies.clear();
+		this.visits.fill( - Infinity );
 		for ( const S of this.runs ) {
 
 			const g = S.g, k = Math.floor( time * RATE - S.offset ) - WARMUP, t = ( k + S.offset ) * SIM_STEP;
@@ -971,6 +1009,11 @@ export class SeaLifeMotion {
 	private step( S: Run ): void {
 
 		const t = ( S.sim.stepNumber + 1 + S.offset ) * SIM_STEP, M = S.mind;
+		// (the water it is over visited: where its first member is, a pack's leader; a restart puts every
+		// member, where a school's target still holds the place it had before)
+		this.visitNow = t;
+		const cell = this.visitCell( S.sim.state[ 0 ], S.sim.state[ 2 ] );
+		if ( cell >= 0 ) this.visits[ cell ] = t;
 		// the mind: its thought on its own step of THINK; its rest, hiding and grazing eased each step
 		// (the rest taken as it roams or on its route, or at the night's place a way took it to:
 		// `goRest`; left wherever it is)
@@ -1137,7 +1180,7 @@ export class SeaLifeMotion {
 
 		}
 		if ( S.active ) g.school!.step( target, this.near, S.water );
-		else g.school!.carry( target );
+		else g.school!.carry( target, S.water );
 
 	}
 

@@ -52,10 +52,15 @@ import { hash3i } from '../../render/data.ts';
 // motion's velocity, and WARMUP steps run before the first frame drawn: a load and a scene jump
 // both start from the same place at the same step, so they draw the same frame. A school out of the
 // camera's sight takes its steps as `carry` instead (the whole school moved with its target, its
-// fish's places in the target's frame held), and steps on from there once back in sight.
+// fish's places from it held), and steps on from there once back in sight.
 
 /** Steps a second. */
 export const RATE = 20;
+// a carried school (`carry`): the farthest its fish are held from its target, in its reach (its
+// radius times its spread, and the half run of a school that strings out), and the times a fish's
+// place is drawn in halfway toward the target where it lies too near the land (never onto it: fish
+// heaped on one point burst apart once simulated again)
+const HOLD_MOST = 1.5, HOLD_IN = 3;
 /** The step (s). */
 export const STEP = 1 / RATE;
 /** The numbers a fish's state holds (`School.state`): x, y, z, vx, vy, vz, the stroke's phase, the
@@ -193,11 +198,12 @@ export class School {
 	private next: Float64Array;
 	// the wander's heading (x, y, z per fish)
 	private readonly wander: Float64Array;
-	// a carried school's fish in its target's frame (along its heading, across it to the left, above;
-	// 3 numbers a fish), and whether they are held (`carry`: the first carry after a start or a
+	// a carried school's fish's places from its target (x, z, above; 3 numbers a fish), and whether they are held (`carry`: the first carry after a start or a
 	// `release` holds them where they are)
 	private readonly held: Float64Array;
 	private holding = false;
+	// the target's place at the last carry (its velocity the next carry's)
+	private readonly heldAt = new Float64Array( 3 );
 	// each fish's turn rate (rad/s, about the vertical, > 0 turning toward +x from +z)
 	private readonly spin: Float64Array;
 	// the grid: each cell's first item, the items sorted by cell
@@ -491,34 +497,46 @@ export class School {
 	}
 
 	/** One step without the simulation, to `stepNumber + 1`: the school carried whole with its
-	 * target, each fish at the place it was held at in the target's frame (along its heading, across
-	 * it, above: the first carry after a start or a `release` holds each where it is), its velocity
-	 * the move's, its stroke on at its frequency, unafraid and unturning. It reads no neighbour, floor
-	 * or threat, so it costs a small share of a step: a school out of the camera's sight steps so
-	 * (SeaMotion.ts `advance`), and runs on from where it was carried to once in sight again. */
-	carry( target: SchoolTarget ): void {
+	 * target, each fish at the place it was held at from the target (the first carry after a start or
+	 * a `release` holds each where it is, no farther out than HOLD_MOST of the school's reach), moved
+	 * with it and never turned (a target about a place circles it: a school turned with its heading
+	 * would spin), its velocity the target's, its stroke on at its frequency, unafraid and unturning.
+	 * Where the target's move would put a fish within its gap of the land, its place is drawn in
+	 * toward the target until it is not (the target's way keeps the school's width clear, but not
+	 * the school's shape as it was held), and it keeps between its gap over the floor and its ceiling.
+	 * It reads no neighbour or threat, so it costs a small share of a step: a school out of the
+	 * camera's sight steps so (SeaMotion.ts `advance`), and runs on from where it was carried to once
+	 * in sight again, its fish swimming on together at the target's velocity. */
+	carry( target: SchoolTarget, water: SchoolWater ): void {
 
 		const n = this.n, cur = this.cur, nxt = this.next, held = this.held, dt = STEP;
-		const hl = Math.hypot( target.hx, target.hz ) || 1, hx = target.hx / hl, hz = target.hz / hl;
 		if ( ! this.holding ) {
 
+			const most = HOLD_MOST * ( target.radius * target.spread + target.half );
 			for ( let i = 0; i < n; i ++ ) {
 
-				const o = i * STRIDE, dx = cur[ o ] - target.x, dz = cur[ o + 2 ] - target.z;
-				held[ i * 3 ] = dx * hx + dz * hz;
-				held[ i * 3 + 1 ] = dz * hx - dx * hz;
+				const o = i * STRIDE, dx = cur[ o ] - target.x, dz = cur[ o + 2 ] - target.z, d = Math.hypot( dx, dz ), f = d > most ? most / d : 1;
+				held[ i * 3 ] = dx * f;
+				held[ i * 3 + 1 ] = dz * f;
 				held[ i * 3 + 2 ] = cur[ o + 1 ] - target.y;
 
 			}
 			this.holding = true;
+			this.heldAt[ 0 ] = target.x; this.heldAt[ 1 ] = target.y; this.heldAt[ 2 ] = target.z;
 
 		}
+		const vx = ( target.x - this.heldAt[ 0 ] ) / dt, vy = ( target.y - this.heldAt[ 1 ] ) / dt, vz = ( target.z - this.heldAt[ 2 ] ) / dt;
+		this.heldAt[ 0 ] = target.x; this.heldAt[ 1 ] = target.y; this.heldAt[ 2 ] = target.z;
 		for ( let i = 0; i < n; i ++ ) {
 
-			const o = i * STRIDE, along = held[ i * 3 ], across = held[ i * 3 + 1 ];
-			const x = target.x + along * hx - across * hz, z = target.z + along * hz + across * hx, y = target.y + held[ i * 3 + 2 ];
-			nxt[ o ] = x; nxt[ o + 1 ] = y; nxt[ o + 2 ] = z;
-			nxt[ o + 3 ] = ( x - cur[ o ] ) / dt; nxt[ o + 4 ] = ( y - cur[ o + 1 ] ) / dt; nxt[ o + 5 ] = ( z - cur[ o + 2 ] ) / dt;
+			const o = i * STRIDE;
+			let dx = held[ i * 3 ], dz = held[ i * 3 + 1 ];
+			for ( let k = 0; k < HOLD_IN && water.coast( target.x + dx, target.z + dz ) < water.clear; k ++ ) { dx *= 0.5; dz *= 0.5; }
+			held[ i * 3 ] = dx; held[ i * 3 + 1 ] = dz;
+			const x = target.x + dx, z = target.z + dz;
+			nxt[ o ] = x; nxt[ o + 2 ] = z;
+			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( water.floor( x, z ) + water.clear, target.y + held[ i * 3 + 2 ] ) );
+			nxt[ o + 3 ] = vx; nxt[ o + 4 ] = vy; nxt[ o + 5 ] = vz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * this.fish[ i ].freq * dt;
 			nxt[ o + 7 ] = 0;
 			nxt[ o + 8 ] = 0;

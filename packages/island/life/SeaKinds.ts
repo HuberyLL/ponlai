@@ -379,7 +379,7 @@ export function kinds(): Kind[] {
 			name: 'mullet', motion: 'fish', layer: 'flow', casts: true, night: 'rest', anatomy: SP.MULLET, geometry: () => fishGeometry( SP.MULLET, 1 ),
 			count: { by: 'water', each: 1500 }, members: [ 18, 48 ],
 			// the detritus of the bare sand, grazed off its top by day; by night in loose shoals at rest inshore
-			ways: { food: 'detritus', hungry: 400, sate: 80, about: 'day', range: 10, roam: 16, linger: [ 2, 10 ] },
+			ways: { food: 'detritus', hungry: 400, sate: 80, about: 'day', range: 10, roam: 32, linger: [ 2, 8 ] },
 			scale: [ 0.7, 0.95 ], speed: [ 0.5, 0.7 ], freq: [ 1.8, 2.4 ], amp: 0.085, fold: 0.7,
 			clear: 0.45, ceiling: - 0.5, pitch: 0.3, bank: 0.5,
 			// (longer than wide: the school strings out along the shore)
@@ -407,7 +407,7 @@ export function kinds(): Kind[] {
 			// dispersed and feeding near the surface)
 			name: 'silversides', motion: 'fish', layer: 'flow', casts: true, night: 'disperse', nightDepth: 0.45, anatomy: SP.SILVERSIDE, geometry: () => fishGeometry( SP.SILVERSIDE, 2 ),
 			count: { by: 'water', each: 1250 }, members: [ 160, 280 ],
-			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'night', range: 10, roam: 14, linger: [ 4, 16 ] },
+			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'night', range: 10, roam: 32, linger: [ 2, 10 ] },
 			scale: [ 0.22, 0.3 ], speed: [ 0.25, 0.4 ], freq: [ 4, 5.5 ], amp: 0.09, fold: 0.75,
 			clear: 0.3, ceiling: - 0.18, pitch: 0.3, bank: 0.6, flash: 0.5,
 			formation: ( rng, _k, n ) => {
@@ -475,7 +475,7 @@ export function kinds(): Kind[] {
 			casts: true,
 			count: { by: 'coast', each: 120 }, members: [ 1, 2 ],
 			// (digging shellfish and crabs out of the sand by day and by night)
-			ways: { food: 'shellfish', hungry: 360, sate: 90, about: 'always', range: 12, roam: 18, linger: [ 0, 6 ] },
+			ways: { food: 'shellfish', hungry: 360, sate: 90, about: 'always', range: 12, roam: 28, linger: [ 0, 6 ] },
 			// the disc 1.8 to 2.6 m across; the wings' tips swing some 35 degrees either way in a full
 			// flap (`amp`, rad)
 			scale: [ 1.8, 2.6 ], speed: [ 0.6, 0.85 ], freq: [ 0.32, 0.4 ], amp: 0.6, fold: 0,
@@ -518,7 +518,7 @@ export function kinds(): Kind[] {
 			name: 'giant trevally', motion: 'fish', layer: 'lead', prey: [ 'silversides', 'mullet', 'fusiliers' ], anatomy: SP.GIANT_TREVALLY, geometry: () => fishGeometry( SP.GIANT_TREVALLY, 0 ),
 			casts: true, threat: 2.6,
 			count: { by: 'coast', each: 110 }, members: [ 2, 4 ],
-			ways: { food: 'fish', hungry: 900, sate: 1, about: 'always', range: 20, roam: 24, linger: [ 0, 3 ] },
+			ways: { food: 'fish', hungry: 900, sate: 1, about: 'always', range: 20, roam: 32, linger: [ 0, 3 ] },
 			scale: [ 1.6, 2.1 ], speed: [ 0.9, 1.2 ], freq: [ 1.0, 1.3 ], amp: 0.07, fold: 0.8,
 			clear: 0.6, ceiling: - 0.6, pitch: 0.25, bank: 0.5,
 			formation: ( rng, k ) => ( { a: - k * 2.9 + ( rng() - 0.5 ) * 1.2, b: ( k % 2 ? 1 : - 1 ) * ( 0.8 + rng() * 1.2 ), c: ( rng() - 0.5 ) * 0.3 } ),
@@ -575,7 +575,7 @@ export function kinds(): Kind[] {
 			// (a group on every reef, and one more per 330 m² of reef: the large reefs, the flats above
 			// all, hold several, spread over them)
 			count: { by: 'reefs', each: 330, every: true }, members: [ 40, 80 ],
-			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0, roam: 4, linger: [ 12, 40 ] },
+			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0, roam: 12, linger: [ 4, 14 ] },
 			scale: [ 0.16, 0.2 ], speed: [ 0.1, 0.16 ], freq: [ 3.5, 5 ], amp: 0.08, fold: 0.4,
 			// (over the flats' corals out to the crest, in water under a metre deep, a hand's breadth
 			// under the surface)
@@ -599,13 +599,13 @@ export function kinds(): Kind[] {
 			// (every reef, near or far: a reef in view is never bare by day)
 			home: { reef: true, apart: 4, fits: ( H ) => shallows( H, 2, 0, - 10 ) },
 			// a slow loop over its stone
-			course: { water: ( H ) => ( x, z ) => H.floor( x, z ) < - 0.7 && behind( H, x, z ), loop: { points: 5, radius: ( home ) => [ home.reef!.size * 0.4, home.reef!.size * 0.4 + 1.2 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 0.4 + q() * 0.6, - 0.35 ) },
+			course: { water: ( H ) => ( x, z ) => H.floor( x, z ) < - 0.65 && behind( H, x, z ), loop: { points: 5, radius: ( home ) => [ home.reef!.size * 0.4, home.reef!.size * 0.4 + 1.2 ] }, height: ( H ) => ( x, z, q ) => Math.min( H.floor( x, z ) + 0.4 + q() * 0.6, - 0.35 ) },
 		},
 		{
 			name: 'parrotfish', motion: 'fish', layer: 'ground', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
 			count: { by: 'reefs', each: 350 }, members: [ 2, 6 ],
 			// (grazing its way over the flats round its home, then on to the next patch)
-			ways: { food: 'algae', hungry: 300, sate: 80, about: 'day', hides: true, range: 10, roam: 24, linger: [ 6, 18 ] },
+			ways: { food: 'algae', hungry: 300, sate: 80, about: 'day', hides: true, range: 10, roam: 32, linger: [ 4, 12 ] },
 			scale: [ 0.75, 1.1 ], speed: [ 0.25, 0.4 ], freq: [ 1.3, 1.9 ], amp: 0.06, fold: 0.3,
 			// (grazing the flats in water a metre deep, their backs near the surface)
 			clear: 0.4, ceiling: - 0.5, pitch: 0.35, bank: 0.45,
@@ -620,7 +620,7 @@ export function kinds(): Kind[] {
 			// the passes through the reef; into the reef at the pass's side and out of sight by night
 			name: 'fusiliers', motion: 'fish', layer: 'flow', casts: true, night: 'shelter', anatomy: SP.FUSILIER, geometry: () => fishGeometry( SP.FUSILIER, 2 ),
 			count: { by: 'water', each: 450 }, members: [ 36, 96 ],
-			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', inPlace: true, range: 0, roam: 14, linger: [ 0, 4 ] },
+			ways: { food: 'plankton', hungry: 300, sate: 80, about: 'day', inPlace: true, range: 0, roam: 28, linger: [ 0, 4 ] },
 			scale: [ 0.35, 0.48 ], speed: [ 0.3, 0.45 ], freq: [ 2.8, 3.6 ], amp: 0.08, fold: 0.7,
 			clear: 1, ceiling: - 0.8, pitch: 0.3, bank: 0.6, flash: 0.25,
 			formation: ( rng, _k, n ) => {

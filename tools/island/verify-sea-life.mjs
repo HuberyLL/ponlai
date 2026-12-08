@@ -449,8 +449,9 @@ function schoolRuns( H, Motion, span ) {
 // ------------------------------------------------------------------ the ecology's census
 
 // the census's lattice (m); the reef's water is the sea within ECO_MARGIN metres of the reef's box,
-// its floor under ECO_FLOOR (m)
-const ECO_CELL = 2, ECO_MARGIN = 20, ECO_FLOOR = - 0.6;
+// its floor under ECO_FLOOR (m: the shallowest water a fish swims, the chromis' ceiling less their
+// clearance, SeaKinds.ts)
+const ECO_CELL = 2, ECO_MARGIN = 20, ECO_FLOOR = - 0.65;
 // the game's island views (packages/island/camera/IslandFraming.ts): at PLAY_DISTANCE and at the
 // nearest zoom, tilted 45 degrees, the vertical fov 27 degrees at 16:9, turned to VIEW_HEADINGS
 // headings about the land's centre
