@@ -199,8 +199,11 @@ const SIGHT_TURN = 20;
 // samples or at the end
 const LEASH = 4, LEASH_ADD = 8, LINK = 1.5, CLUSTER = 0.8, APART = 0.2, END = 0.9;
 // a group on a way is stuck when its centre swims less than STUCK_MOVE metres over STUCK_SECONDS
-// samples (a second apart; the distance along them, so a trip out and back is no stuck one)
-const STUCK_MOVE = 1, STUCK_SECONDS = 20;
+// samples (a second apart; the distance along them, so a trip out and back is no stuck one), or
+// for a slow kind less than STUCK_SHARE of what its own speed covers then: a chromis' target creeps
+// along its way at a tenth of a metre a second, and its school, turning from its last heading,
+// lags it by a metre or more at a way's start
+const STUCK_MOVE = 1, STUCK_SECONDS = 20, STUCK_SHARE = 0.25;
 // the census's needs: the longest a group that finds its food may go starving, and one about by day
 // without rest (s: a day of 1440 s has some 800 s of light and twilight)
 const STARVING_MOST = 900, AWAKE_MOST = 1100;
@@ -348,16 +351,16 @@ function schoolRuns( H, Motion, span ) {
 	// (each run its own trails: a group's last seconds of one run and its first of the next are no
 	// stretch of either)
 	const stuck = [];
-	let trail = [];
+	let trail = [], stuckRun = 'day';
 	const stuckSampler = ( m ) => m.groupStates().forEach( ( g, k ) => {
 
 		const T = trail[ k ] ??= [];
 		T.push( g.mode === 'way' ? { x: g.x, z: g.z } : null );
 		if ( T.length > STUCK_SECONDS ) T.shift();
-		if ( T.length < STUCK_SECONDS || ! T.every( Boolean ) || stuck.includes( g.name ) ) return;
+		if ( T.length < STUCK_SECONDS || ! T.every( Boolean ) || stuck.some( ( s ) => s.name === g.name ) ) return;
 		let swum = 0;
 		for ( let i = 1; i < T.length; i ++ ) swum += Math.hypot( T[ i ].x - T[ i - 1 ].x, T[ i ].z - T[ i - 1 ].z );
-		if ( swum < STUCK_MOVE ) stuck.push( g.name );
+		if ( swum < Math.min( STUCK_MOVE, STUCK_SHARE * g.speed * STUCK_SECONDS ) ) stuck.push( { name: g.name, group: k, x: g.x, z: g.z, activity: g.activity, run: stuckRun } );
 
 	} );
 	const counts = ( m ) => JSON.stringify( m.counts() );
@@ -365,7 +368,7 @@ function schoolRuns( H, Motion, span ) {
 	const a = run( () => 1 / 60, ( m, night ) => { sampler( day, packDay )( m, night ); stuckSampler( m ); } );
 	const ms = performance.now() - t0;
 	// the dusk: the night's share rising over the first half of the span, the second half night
-	trail = [];
+	trail = []; stuckRun = 'dusk';
 	const b = run( () => 1 / 60, ( m, night ) => { sampler( dusk, packDusk )( m, night ); stuckSampler( m ); }, ( t ) => Math.min( 1, Math.max( 0, ( t - FROM ) / ( 0.5 * span ) ) ) );
 	// the sighted run: a view that turns, a school in it simulated, one out of it carried
 	active = 0; all = 0;
@@ -446,6 +449,16 @@ const CREST_SLACK = 2, CREST_MOST = 0.01, OFF_SHALLOWS = [ 'whale shark' ];
 // standard: at least EVEN_SHARE of the squares have fish in at least EVEN_LEAST of the day. Over the
 // day, not at each moment: the groups roam, so a square empty now has fish an hour later
 const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_SHARE = 0.9;
+// and at each moment by day (what one frame shows): the share of those squares with a drawn fish in
+// them (the mean over the day's samples and the emptiest tenth of the samples), and the squares
+// crowded at that moment, CROWD or more groups' fish in one; and per layer how evenly its groups'
+// centres lie at a moment, the Clark-Evans ratio (Clark and Evans, "Distance to nearest neighbor as
+// a measure of spatial relationships in populations", Ecology, 1954): their mean distance to the
+// nearest other over what as many scattered at random over the layer's water (its kinds' waters
+// together) would have, under 1
+// clumped, 1 random, over 1 evenly spaced (the jellies, one bloom, left out); reported, judged by no
+// standard
+const CROWD = 3;
 // the census samples every ECO_SAMPLE scene seconds, the frames ECO_FRAME long
 const ECO_SAMPLE = 10, ECO_FRAME = 0.25;
 // the sun's elevation (degrees) under which the census counts the twilight
@@ -535,14 +548,16 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 
 	};
 	// the reef's water, and each kind's water in it
-	const swim = new Uint8Array( nx * nz ), water = kinds.map( () => 0 );
+	const swim = new Uint8Array( nx * nz ), water = kinds.map( () => 0 ), layerArea = {};
 	let swimArea = 0;
 	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
 
 		const x = x0 + ( i + 0.5 ) * ECO_CELL, z = z0 + ( j + 0.5 ) * ECO_CELL;
 		if ( H.coast( x, z ) <= 0 ) continue;
 		if ( H.floor( x, z ) < ECO_FLOOR ) { swim[ j * nx + i ] = 1; swimArea += ECO_CELL * ECO_CELL; }
-		kinds.forEach( ( K, k ) => { if ( K.water && K.water( x, z ) ) water[ k ] += ECO_CELL * ECO_CELL; } );
+		const layers = new Set();
+		kinds.forEach( ( K, k ) => { if ( K.water && K.water( x, z ) ) { water[ k ] += ECO_CELL * ECO_CELL; layers.add( K.layer ); } } );
+		for ( const l of layers ) layerArea[ l ] = ( layerArea[ l ] ?? 0 ) + ECO_CELL * ECO_CELL;
 
 	}
 	// the shallows' squares (EVEN_CELL), each its shallows' cells counted, then kept if half or more
@@ -556,6 +571,7 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	}
 	const evenKept = evenCells.map( ( c ) => c >= per * per / 2 ? 1 : 0 );
 	let evenSamples = 0;
+	const momentShares = [], crowdShares = [], evenness = {}, evenTotal = evenKept.reduce( ( a, k ) => a + k, 0 );
 	const cams = viewCameras( H, pivotY ), reefs = patches.patches, coast = coastCameras( H, coastStations ), spread = {};
 	const hourAt = ( t ) => 24 * ( t - FROM ) / day;
 	// by night (its share whole), in the twilight (the sun under TWILIGHT degrees) or by day
@@ -607,19 +623,43 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 		// by day, the shallows' squares with a drawn fish in them
 		if ( period( e, n ) === 'day' ) {
 
-			const hit = new Set();
-			for ( const g of groups ) {
+			const hit = new Map();
+			groups.forEach( ( g, k ) => {
 
-				if ( ! g.drawn || g.name === JELLIES ) continue;
+				if ( ! g.drawn || g.name === JELLIES ) return;
 				for ( let i = 0; i < g.xz.length; i += 2 ) {
 
 					const ci = Math.floor( ( g.xz[ i ] - x0 ) / EVEN_CELL ), cj = Math.floor( ( g.xz[ i + 1 ] - z0 ) / EVEN_CELL );
-					if ( ci >= 0 && cj >= 0 && ci < ex && cj < ez ) hit.add( cj * ex + ci );
+					if ( ci >= 0 && cj >= 0 && ci < ex && cj < ez ) ( hit.get( cj * ex + ci ) ?? hit.set( cj * ex + ci, new Set() ).get( cj * ex + ci ) ).add( k );
 
 				}
 
+			} );
+			let kept = 0, crowded = 0;
+			for ( const [ c, by ] of hit ) {
+
+				evenHits[ c ] ++;
+				if ( evenKept[ c ] ) { kept ++; if ( by.size >= CROWD ) crowded ++; }
+
 			}
-			for ( const c of hit ) evenHits[ c ] ++;
+			momentShares.push( kept / Math.max( 1, evenTotal ) ); crowdShares.push( crowded / Math.max( 1, evenTotal ) );
+			const byLayer = {};
+			for ( const g of groups ) {
+
+				if ( ! g.drawn || g.name === JELLIES ) continue;
+				let sx = 0, sz = 0;
+				for ( let i = 0; i < g.xz.length; i += 2 ) { sx += g.xz[ i ]; sz += g.xz[ i + 1 ]; }
+				( byLayer[ g.layer ] ??= [] ).push( { x: 2 * sx / g.xz.length, z: 2 * sz / g.xz.length } );
+
+			}
+			for ( const [ layer, P ] of Object.entries( byLayer ) ) {
+
+				if ( P.length < 2 ) continue;
+				const nn = P.map( ( p, k ) => Math.min( ...P.map( ( q, j ) => j === k ? Infinity : Math.hypot( q.x - p.x, q.z - p.z ) ) ) );
+				const r = ( nn.reduce( ( a, b ) => a + b, 0 ) / P.length ) / ( 0.5 / Math.sqrt( P.length / ( layerArea[ layer ] ?? swimArea ) ) );
+				( evenness[ layer ] ??= [] ).push( r );
+
+			}
 			evenSamples ++;
 
 		}
@@ -728,7 +768,9 @@ function ecologyRun( H, Motion, { elevation, nightShare, pivotY, day, days, reef
 	const even = [];
 	evenKept.forEach( ( k, c ) => { if ( k ) even.push( evenHits[ c ] / Math.max( 1, evenSamples ) ); } );
 	even.sort( ( a, b ) => a - b );
-	return { even, acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread, off };
+	const sorted = [ ...momentShares ].sort( ( a, b ) => a - b ), mean = ( a ) => a.reduce( ( x, y ) => x + y, 0 ) / Math.max( 1, a.length );
+	const moment = { mean: mean( momentShares ), tenth: sorted[ Math.floor( 0.1 * sorted.length ) ] ?? 0, crowded: mean( crowdShares ), clarkEvans: Object.fromEntries( Object.entries( evenness ).map( ( [ l, r ] ) => [ l, mean( r ) ] ) ) };
+	return { even, moment, acts, minds, periodSeconds, days, day, swimArea, footprint: footprint / moments, coast: H.coastLength, stations: coast.length, reefs: H.reefs.length, heads: H.heads.length, patches: patches.patches.length, kinds: kinds.map( ( K, k ) => ( { name: K.name, layer: K.layer, water: K.water ? water[ k ] : null } ) ), ranges, hunters, perceive, seen, spread, off };
 
 }
 
@@ -756,6 +798,7 @@ function ecologyLines( r ) {
 	const ev = e.even, q = ( f ) => ev.length ? ev[ Math.min( ev.length - 1, Math.floor( f * ev.length ) ) ] : 0;
 	const evenShare = ev.filter( ( s ) => s >= EVEN_LEAST ).length / Math.max( 1, ev.length );
 	out.push( `  the shallows by day in ${ ev.length } squares ${ EVEN_CELL } m a side: ${ ( evenShare * 100 ).toFixed( 0 ) } % with fish ${ EVEN_LEAST * 100 } % of the day or more, ${ ( ev.filter( ( s ) => s === 0 ).length / Math.max( 1, ev.length ) * 100 ).toFixed( 0 ) } % never; the emptiest tenth ${ ( q( 0.1 ) * 100 ).toFixed( 0 ) } %, the middle ${ ( q( 0.5 ) * 100 ).toFixed( 0 ) } % of the day; standard: at least ${ EVEN_SHARE * 100 } % ${ evenShare >= EVEN_SHARE ? 'met' : 'NOT met' }` );
+	out.push( `  the shallows by day at a moment: ${ ( e.moment.mean * 100 ).toFixed( 0 ) } % of the squares with fish (the emptiest tenth of the moments ${ ( e.moment.tenth * 100 ).toFixed( 0 ) } %), ${ ( e.moment.crowded * 100 ).toFixed( 1 ) } % with ${ CROWD } or more groups in one; Clark-Evans by layer ${ Object.entries( e.moment.clarkEvans ).map( ( [ l, r ] ) => `${ l } ${ r.toFixed( 2 ) }` ).join( ', ' ) } (1 random, over 1 even)` );
 	const rangeShare = total / e.swimArea;
 	out.push( `  every group's range together (the jellies' left out): ${ ( rangeShare * 100 ).toFixed( 1 ) } % of the reef's water` );
 	for ( const name of [ ...new Set( e.hunters.map( ( h ) => h.name ) ) ] ) {
@@ -1223,7 +1266,7 @@ async function main() {
 		if ( ! m.sightRepeat ) faults.push( `${ at }: two sighted runs with the same view differ` );
 		if ( ! m.sightJump ) faults.push( `${ at }: a scene jump with a still view differs from a fresh load with it` );
 		if ( ! m.counts ) faults.push( `${ at }: a kind's count changed over a run` );
-		for ( const name of m.stuck ) faults.push( `${ at }: a group of ${ name } stuck on its way (it swam under ${ STUCK_MOVE } m in ${ STUCK_SECONDS } s)` );
+		for ( const s of m.stuck ) faults.push( `${ at }: a group of ${ s.name } stuck on its way (it swam under ${ STUCK_MOVE } m in ${ STUCK_SECONDS } s): group ${ s.group } of all, ${ s.activity } in the ${ s.run }'s run, at ${ s.x.toFixed( 1 ) }, ${ s.z.toFixed( 1 ) }` );
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 3 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
