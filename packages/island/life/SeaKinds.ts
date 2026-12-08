@@ -573,9 +573,9 @@ export function kinds(): Kind[] {
 		// about 1.2 times its size from its centre
 		{
 			name: 'green chromis', motion: 'fish', layer: 'ground', night: 'shelter', hovers: true, anatomy: SP.CHROMIS, geometry: () => fishGeometry( SP.CHROMIS, 2 ),
-			// (a group on every reef, and one more per 330 m² of reef: the large reefs, the flats above
+			// (a group on every reef, and one more per 600 m² of reef: the large reefs, the flats above
 			// all, hold several, spread over them)
-			count: { by: 'reefs', each: 330, every: true }, members: [ 60, 120 ],
+			count: { by: 'reefs', each: 600, every: true }, members: [ 60, 120 ],
 			ways: { food: 'plankton', hungry: 240, sate: 60, about: 'day', inPlace: true, hides: true, range: 0, roam: 12, linger: [ 4, 14 ] },
 			scale: [ 0.16, 0.2 ], speed: [ 0.1, 0.16 ], freq: [ 3.5, 5 ], amp: 0.08, fold: 0.4,
 			// (over the flats' corals out to the crest, in water under a metre deep, a hand's breadth
@@ -604,7 +604,7 @@ export function kinds(): Kind[] {
 		},
 		{
 			name: 'parrotfish', motion: 'fish', layer: 'ground', casts: true, night: 'shelter', anatomy: SP.PARROTFISH, geometry: () => fishGeometry( SP.PARROTFISH, 1 ),
-			count: { by: 'reefs', each: 350 }, members: [ 2, 6 ],
+			count: { by: 'reefs', each: 500 }, members: [ 2, 6 ],
 			// (grazing its way over the flats round its home, then on to the next patch)
 			ways: { food: 'algae', hungry: 300, sate: 80, about: 'day', hides: true, range: 10, roam: 32, linger: [ 4, 12 ] },
 			scale: [ 0.75, 1.1 ], speed: [ 0.25, 0.4 ], freq: [ 1.3, 1.9 ], amp: 0.06, fold: 0.3,
