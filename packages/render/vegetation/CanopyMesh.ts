@@ -323,6 +323,41 @@ export function clumpCards( lobe: Lobe, id: number, { clumps, clumpR, cardsPer, 
 
 }
 
+/** Leaf cards spread through a lobe (tidewater's lobeCards, a shrub's): `count` cards at points
+ * drawn in the unit ball (none in its lowest quarter), pushed toward a shell from 0.45 to 1 of 0.85
+ * of the lobe's radius, flattened by `flatten`, each facing out of the lobe tilted up by 0.35 to
+ * 0.7, of `size` times 0.8 to 1.25. */
+export function lobeCards( lobe: Lobe, id: number, { count, size, crownC, crownR, rand, flexFn, hScale, part, flatten = 0.6 }: {
+	count: number; size: number; crownC: THREE.Vector3; crownR: THREE.Vector3;
+	rand: () => number; flexFn: ( p: THREE.Vector3 ) => number; hScale: number; part: number; flatten?: number;
+} ): Card[] {
+
+	const lobeC = new THREE.Vector3( lobe[ 0 ], lobe[ 1 ], lobe[ 2 ] );
+	const R = lobe[ 3 ];
+	const cards: Card[] = [];
+	for ( let k = 0; k < count; k ++ ) {
+
+		let x: number, y: number, z: number;
+		do {
+
+			x = rand() * 2 - 1; y = rand() * 2 - 1; z = rand() * 2 - 1;
+
+		} while ( x * x + y * y + z * z > 1 || y < - 0.75 );
+		const l = Math.hypot( x, y, z ) || 1;
+		const shell = 0.45 + 0.55 * Math.sqrt( l );
+		const c = new THREE.Vector3( x / l * shell * R * 0.85, y / l * shell * R * 0.85 * flatten, z / l * shell * R * 0.85 ).add( lobeC );
+		const out = c.clone().sub( lobeC ).normalize();
+		const normal = out.lerp( _up, 0.35 + rand() * 0.35 ).normalize();
+		cards.push( {
+			center: c, size: size * ( 0.8 + rand() * 0.45 ), normal, yaw: rand() * 6.283,
+			lobeC, lobeR: R, lobeId: id, crownC, crownR, rand, flexFn, hScale, part,
+		} );
+
+	}
+	return cards;
+
+}
+
 /** The cards, outermost first (near cards draw first: the early depth test). Each card draws its
  * three randoms as it is built, in this order. `before` runs before each card (the composer sets
  * what its vertices carry). */
