@@ -29,10 +29,10 @@ import type { HerbSpecies } from './Herbs.ts';
 // - the heliconia's bracts and the bird of paradise's flower pieces: pointed boats;
 // - the monstera and the elephant ear eaten here and there by a value noise (more with age).
 // The colour (`herbColour`), tidewater's (its sRGB values in linear): each species' greens by the
-// clump and the leaf, a juvenile leaf paler and an old one yellowing, the monstera's primary veins
+// clump and the leaf, a juvenile leaf paler and an old one yellowing (less than tidewater's: `OLD`), the monstera's primary veins
 // and midrib paler, the elephant ear's veins radiating from the petiole's join; then dried brown
 // margins and tips, spots, soil splashed on the leaves within half a metre of the ground, a dead leaf
-// brown and papery. The heliconia's bracts scarlet with a yellow lip and a green tip on the
+// brown and papery (as `OLD` again). The heliconia's bracts scarlet with a yellow lip and a green tip on the
 // youngest; the bird of paradise's beak grey-green with a purple-red keel, its sepals orange and its
 // tongue blue. The petioles and stalks each species' own green. The underside of every leaf duller
 // and a little bluer than its upper side (tidewater's factors).
@@ -149,6 +149,10 @@ function shape( species: HerbSpecies, part: F, l: Leaf ): { w: F; cut: F } {
 }
 
 /** The blade's colour of `species` (see the header). */
+// How far an old leaf yellows and a dead one browns, of tidewater's (1): toned down, since under
+// this island's light tidewater's full share made every clump's oldest leaf read pale khaki.
+const OLD = 0.4;
+
 function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 
 	const iv = hash12( vec2( l.seed.mul( 37.1 ), 1.7 ) );
@@ -162,7 +166,7 @@ function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 
 		let g = mix( linear( 0x223b15 ), linear( 0x324f1d ), pick );
 		g = mix( linear( 0x4f6f28 ), g, smoothstep( 0.1, 0.35, l.age ) );
-		g = mix( g, linear( 0x9a913e ), smoothstep( 0.85, 0.97, l.age ).mul( n1.mul( 0.4 ).add( 0.6 ) ) );
+		g = mix( g, linear( 0x9a913e ), smoothstep( 0.85, 0.97, l.age ).mul( n1.mul( 0.4 ).add( 0.6 ) ).mul( OLD ) );
 		const L = l.W.div( 0.47 );
 		const p = l.y.sub( 0.16 ).mul( L ).sub( l.ax.mul( l.W ).mul( 0.55 ) ).div( L.mul( 0.8 / 5.5 ) ).add( l.fseed.mul( 0.37 ) );
 		const rib = smoothstep( 0.1, 0, abs( fract( p ).sub( 0.5 ) ) ).mul( step( 0.16, l.y ) );
@@ -170,19 +174,19 @@ function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 
 	} else if ( species === 'elephantEar' ) {
 
-		const g = mix( mix( linear( 0x33581e ), linear( 0x4a7128 ), pick ), linear( 0x98913f ), smoothstep( 0.85, 0.97, l.age ).mul( n1.mul( 0.4 ).add( 0.6 ) ) );
+		const g = mix( mix( linear( 0x33581e ), linear( 0x4a7128 ), pick ), linear( 0x98913f ), smoothstep( 0.85, 0.97, l.age ).mul( n1.mul( 0.4 ).add( 0.6 ) ).mul( OLD ) );
 		const ang = atan( l.ax.mul( l.W ), l.y.sub( 0.3 ).mul( l.W ).div( 0.4 ) );
 		const vein = smoothstep( 0.1, 0, abs( fract( ang.mul( 2.6 ) ).sub( 0.5 ) ).sub( 0.38 ) ).mul( 0.7 );
 		c = mix( g.mul( n1.mul( 0.14 ).add( 0.93 ) ), linear( 0x7f9658 ), vein.mul( 0.35 ).add( midrib( 0.025 ).mul( step( 0.3, l.y ) ).mul( 0.5 ) ) );
 
 	} else if ( species === 'heliconia' ) {
 
-		const g = mix( mix( linear( 0x365d20 ), linear( 0x4b7229 ), pick ), linear( 0x8f8a3a ), smoothstep( 0.8, 0.95, l.age ) );
+		const g = mix( mix( linear( 0x365d20 ), linear( 0x4b7229 ), pick ), linear( 0x8f8a3a ), smoothstep( 0.8, 0.95, l.age ).mul( OLD ) );
 		c = mix( g.mul( sin( l.y.mul( 180 ).add( l.ax.mul( 30 ) ) ).mul( 0.5 ).add( 0.5 ).mul( 0.06 ).add( 0.95 ) ).mul( n1.mul( 0.12 ).add( 0.94 ) ), linear( 0xaab86e ), midrib( 0.02 ).mul( 0.7 ) );
 
 	} else {
 
-		const g = mix( mix( linear( 0x3e5a36 ), linear( 0x4f6a43 ), pick ), linear( 0x8f8a4a ), smoothstep( 0.8, 0.95, l.age ) );
+		const g = mix( mix( linear( 0x3e5a36 ), linear( 0x4f6a43 ), pick ), linear( 0x8f8a4a ), smoothstep( 0.8, 0.95, l.age ).mul( OLD ) );
 		c = mix( g.mul( n1.mul( 0.1 ).add( 0.95 ) ), linear( 0xa3a878 ), midrib( 0.015 ).mul( 0.6 ) );
 
 	}
@@ -193,7 +197,7 @@ function bladeColour( species: HerbSpecies, part: F, l: Leaf, hGround: F ): V3 {
 	c = mix( c, linear( 0x5e5433 ), smoothstep( 0.86, 0.93, spot ).mul( 0.5 ).mul( l.age.add( 0.4 ) ) );
 	c = mix( c, linear( 0x6c5c45 ), smoothstep( 0.55, 0, hGround ).mul( smoothstep( 0.5, 0.75, n2 ) ).mul( 0.5 ) );
 	// dead leaves: brown and papery
-	c = mix( c, mix( linear( 0x6e5634 ), linear( 0x8f7a4e ), n1 ), smoothstep( 0.93, 0.99, l.age ) );
+	c = mix( c, mix( linear( 0x6e5634 ), linear( 0x8f7a4e ), n1 ), smoothstep( 0.93, 0.99, l.age ).mul( OLD ) );
 	if ( species === 'heliconia' ) {
 
 		// the bracts: scarlet, a yellow lip, a green tip on the youngest (top) bracts
