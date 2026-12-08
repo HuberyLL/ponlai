@@ -114,7 +114,7 @@ shallows, a back breaking the surface.
 - Round the island along the fore reef, just outside the reef's crest and near the surface, one
   whale shark (Rhincodon typus, 10 to 12 m), pale spots and stripes over its dark back: the great
   fish of Yingzhou of the cast, still without its horn. It is the one swimmer past the shallows.
-- In the upper water over the shallows and the reef's tops, a few large blooms of moon jellies
+- In the upper water over the shallows and the reef's tops, one large bloom of moon jellies
   (Aurelia aurita, the bell 50 to 70 cm across, How many below), clear bells with four pale
   horseshoe gonads, pulsing slowly as they drift, rising toward the surface by night. By night they
   give a pale blue-green light of their own, brighter with each pulse, which
@@ -169,15 +169,14 @@ more of each in proportion:
   shoal of chromis on every reef and one more for every 330 m² of reef, and a group of parrotfish
   for every 350 m², spread over the reef's area, so the reef's flats, one large reef, hold most.
 - The flow (the silversides, the mullet, the fusiliers) by the area of water each kind swims.
-- The moon jellies come in a few large blooms rather than many small swarms, as the real animal
-  gathers where the water holds it and leaves the water between empty: one bloom round a small
-  island, two round a medium and three round a large (one per 2700 m² of the island's flat land,
-  whatever its shape), each of about one jelly per 23 m² of it, so a small island's bloom holds
-  some 130 and a large one's some 350. A bloom is an irregular patch, longer along the shore than
-  across it: dense in a few cores, thin between them and toward its edge, its jellies never heaped
-  together, so it reads as a drift of animals rather than a swarm or a pattern. It lies on each
-  stretch of the coast where the water is most sheltered, a bay's, as a real bloom gathers where
-  the wind and the current leave it, and drifts slowly about there in the upper water.
+- The moon jellies come in one large bloom rather than many small swarms, as the real animal
+  gathers where the water holds it and leaves the water between empty: one bloom round each island,
+  of about one jelly per 23 m² of the island's flat land, so a small island's bloom holds some 130,
+  a medium one's some 220 and a large one's some 350. The bloom is an irregular patch, longer
+  along the shore than across it: dense in a few cores, thin between them and toward its edge, its
+  jellies never heaped together, so it reads as a drift of animals rather than a swarm or a
+  pattern. It lies where the water is most sheltered, a bay's, as a real bloom gathers where the
+  wind and the current leave it, and drifts slowly about there in the upper water.
 - The leads (the trevally, the eagle rays, the sharks, the whale shark) by the coast's length; the
   turtles by the area of seagrass they graze.
 

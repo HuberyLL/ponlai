@@ -52,12 +52,11 @@ const TAU = Math.PI * 2;
 // where a moon jelly's light ends (m from its bell): by then its light has fallen, by the distance
 // alone, to some a tenth of what it gives the floor under it
 const JELLY_REACH = 4;
-// the moon jellies come in blooms, a few large ones rather than many small (as a bloom of the real
-// animal gathers where the water holds it, and the water between is empty): one bloom per JELLY_LAND
-// square metres of the island's flat land (ours: one round a small island, two round a medium, three
-// round a large), each of one jelly per JELLY_EACH square metres of it, give or take
-// JELLY_VARY, so a larger island's blooms are larger too.
-const JELLY_LAND = 2700, JELLY_EACH = 23, JELLY_VARY = 0.2;
+// the moon jellies come in one large bloom round the island rather than many small swarms (as a
+// bloom of the real animal gathers where the water holds it, and the water between is empty), of
+// one jelly per JELLY_EACH square metres of the island's flat land, give or take JELLY_VARY, so a
+// larger island's bloom is larger too.
+const JELLY_EACH = 23, JELLY_VARY = 0.2;
 // A bloom's shape (`jellyPatch`): a patch longer along the shore than across it (JELLY_LONG,
 // JELLY_ACROSS of a disc of JELLY_AREA square metres a jelly), its jellies dense in a few cores and
 // thin between them and toward its edge, as a noise field of JELLY_NOISE metres says (each patch
@@ -252,12 +251,12 @@ export type Layer = 'ground' | 'flow' | 'lead';
 // of the reef its homes may take, the reef bodies' tops and the stones that hold life, the reef's
 // ground, with `every` one group on each reef its homes may take as well; `water`: square metres of
 // the water it swims, its course's or `water`, the flow's; `coast`: metres of the coast, the leads';
-// `meadow`: square metres of seagrass, what a grazer of it lives on; `land`: square metres of the
-// island's flat land, the island's size), rounded, at least `least` (1
+// `meadow`: square metres of seagrass, what a grazer of it lives on; `island`: the island itself,
+// 1 whatever its size), rounded, at least `least` (1
 // when none is given) where its measure is not nought, and none where `where` says its habitat does
 // not hold the kind at all. Its homes' spacing (`home.apart`) keeps its groups apart, so a kind may
 // get fewer than it asks for where its habitat is narrow.
-export interface Count { by: 'reefs' | 'water' | 'coast' | 'meadow' | 'land'; each: number; least?: number; every?: boolean; where?: ( H: SeaHabitat ) => boolean; water?: ( H: SeaHabitat ) => Fits }
+export interface Count { by: 'reefs' | 'water' | 'coast' | 'meadow' | 'island'; each: number; least?: number; every?: boolean; where?: ( H: SeaHabitat ) => boolean; water?: ( H: SeaHabitat ) => Fits }
 
 export const between = ( rng: Rng, r: Range ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * rng();
 // where `water` holds at a point and all round it: at eight points `r` metres out and eight half
@@ -549,16 +548,16 @@ export function kinds(): Kind[] {
 				( x, z ) => H.crest( x, z ) >= WHALE_BAND[ 0 ] && H.crest( x, z ) <= WHALE_BAND[ 1 ] && H.floor( x, z ) < WHALE_FLOOR ),
 		},
 		{
-			// drifting in a few large blooms in the upper water over the shallows, the lagoon and the
+			// drifting in one large bloom in the upper water over the shallows, the lagoon and the
 			// reef's tops, each bell pulsing about once a second; drawn as the schooling fish are (the
-			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest; the blooms
-			// and their size follow the island's (JELLY_LAND), each a patch with dense cores and thin
-			// water between (`jellyPatch`), drifting slowly about its home, which lies on each stretch
-			// of the coast where the water is most sheltered (a bay's, `shelter`), as a bloom gathers
-			// where the wind and the current leave it
+			// header), the bell's diameter 50 to 70 cm, some 1.6 times its species' largest; the
+			// bloom's size follows the island's (JELLY_EACH), a patch with dense cores and thin water
+			// between (`jellyPatch`), drifting slowly about its home, which lies where the water of
+			// its stretch of the coast is most sheltered (a bay's, `shelter`), as a bloom gathers where
+			// the wind and the current leave it
 			name: 'moon jellies', motion: 'jelly', layer: 'flow', geometry: jellyGeometry,
 			light: { glow: SP.JELLY_SKIN.glow, reach: JELLY_REACH },
-			count: { by: 'land', each: JELLY_LAND }, members: [ 100, 400 ], membersFor: jellyMembers,
+			count: { by: 'island', each: 1 }, members: [ 100, 400 ], membersFor: jellyMembers,
 			// (rising toward the surface by night, as the plankton they follow do)
 			nightDepth: 1.2,
 			scale: [ 0.5, 0.7 ], speed: [ 0.03, 0.06 ], freq: [ 0.6, 0.9 ], amp: 1, fold: 0,

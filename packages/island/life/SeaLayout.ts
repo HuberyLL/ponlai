@@ -17,8 +17,8 @@ import { waterlines } from '../world/Beach.ts';
 // stones, so the reef's flats hold most; the chromis a group on every reef as well, `reefPatches`,
 // each reef taking one before the area's share is laid out), the flow (the schools of open
 // water) by the area of the water each kind swims, the leads (the large animals) by the coast's
-// length (the turtles by the seagrass's area); the jellies' blooms, and their size, by the
-// island's flat land (SeaKinds.ts JELLY_LAND). No budget caps the total: every group
+// length (the turtles by the seagrass's area); the jellies one bloom an island, its size by
+// the island's flat land (SeaKinds.ts JELLY_EACH). No budget caps the total: every group
 // gets its kind's members, on every tier, so a school of silversides keeps its hundreds and a large
 // island has more of them. The counts are set by how the sea looks; what they cost is the groups
 // in view (drawn) and the stepped runs (CPU time a frame, tools/island/sea-life-cpu.mjs).
@@ -409,7 +409,7 @@ export function wanted( H: SeaHabitat, K: Kind ): number {
 	let measure: number;
 	if ( C.by === 'coast' ) measure = H.coastLength;
 	else if ( C.by === 'meadow' ) measure = H.meadowArea;
-	else if ( C.by === 'land' ) measure = H.flatLand;
+	else if ( C.by === 'island' ) measure = 1;
 	else if ( C.by === 'water' ) {
 
 		const water = C.water ? C.water( H ) : K.course ? courseWater( H, K ) : null;
