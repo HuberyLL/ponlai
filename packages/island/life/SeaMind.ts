@@ -315,9 +315,11 @@ export class GroupNav {
 	 * `seed` and `draw` (its count of choices): one ahead of its heading ( hx, hz ) first (a swimmer
 	 * goes on about the way it faces; a place behind it would turn it on the spot), then the one
 	 * longest without fish (`stale`, 0 just visited .. 1 not for a long while: the groups take turns
-	 * over the water, so none of it lies empty all day), then one at least ROAM_LEG of the reach
-	 * away (AHEAD, STALE); none where its reach holds no open point. */
-	roamAt( x: number, z: number, hx: number, hz: number, seed: number, draw: number, stale: ( x: number, z: number ) => number ): { x: number; z: number } | null {
+	 * over the water, so none of it lies empty all day) and away from where the other groups of its
+	 * layer are now (`crowd`, 0 clear .. 1 on one: so they keep apart at each moment), then one at
+	 * least ROAM_LEG of the reach away (AHEAD, STALE, CROWD); none where its reach holds no open
+	 * point. */
+	roamAt( x: number, z: number, hx: number, hz: number, seed: number, draw: number, stale: ( x: number, z: number ) => number, crowd: ( x: number, z: number ) => number ): { x: number; z: number } | null {
 
 		const home = this.home, R = this.reach;
 		if ( ! this.spots ) {
@@ -336,7 +338,7 @@ export class GroupNav {
 		this.spots.forEach( ( p, k ) => {
 
 			const dx = p.x - x, dz = p.z - z;
-			const v = hash3i( seed, k, draw ) + ( Math.hypot( dx, dz ) >= ROAM_LEG * R ? 1 : 0 ) + ( dx * hx + dz * hz >= 0 ? AHEAD : 0 ) + STALE * stale( p.x, p.z );
+			const v = hash3i( seed, k, draw ) + ( Math.hypot( dx, dz ) >= ROAM_LEG * R ? 1 : 0 ) + ( dx * hx + dz * hz >= 0 ? AHEAD : 0 ) + STALE * stale( p.x, p.z ) - CROWD * crowd( p.x, p.z );
 			if ( v > top ) { top = v; best = p; }
 
 		} );
@@ -351,8 +353,9 @@ export class GroupNav {
 const ROAM_CELL = [ 0.75, 3 ] as const, ROAM_LEG = 0.4;
 // how much a place ahead of a group and a place's time without fish weigh in choosing where to roam,
 // against the hash's draw (0 .. 1) and the leg's (1): ahead before all the rest (a place behind
-// turns a school round on itself, and a long one folds and splits), then the water left longest
-const AHEAD = 4, STALE = 2;
+// turns a school round on itself, and a long one folds and splits), then the water away from the
+// other groups now, then the water left longest
+const AHEAD = 4, STALE = 2, CROWD = 5;
 
 const smooth = ( a: number, b: number, x: number ) => {
 

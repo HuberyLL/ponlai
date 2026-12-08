@@ -6,7 +6,7 @@ import { Pack, type PackRhythm, type PackLanes } from './Pack.ts';
 import { Mind, GroupNav, THINK, ACTIVITIES, restDrive, huntClock, choose, type Activity } from './SeaMind.ts';
 import { School, RATE, STRIDE, LINE, STEP as SIM_STEP, type SchoolTarget, type SchoolWater, type Threat, type FishState } from './Schools.ts';
 import { nameSalt, smooth, breath, kinds, courseWater, type Kind, type Member, type Layer } from './SeaKinds.ts';
-import { layout, drift, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } from './SeaLayout.ts';
+import { layout, drift, spreadOf, DISPERSE, SCATTER, PERCEIVE, type Group, type Course } from './SeaLayout.ts';
 
 // How the sea's life moves and decides, without anything drawn.
 //
@@ -141,6 +141,11 @@ const SIGHT_HOLD = 2;
 // longest (SeaMind.ts `GroupNav.roamAt`), so the groups take turns over all their water
 const VISIT_CELL = 8;
 const VISIT_STALE = 240;
+// the water the other groups of a roaming group's spread (SeaLayout.ts `spreadOf`) hold now: the
+// place each stays at or is on its way to, its home while on its route; a place within CROWD_REACH
+// metres of one is crowded (1 on it .. 0 at the reach), and a roaming group goes first where it is
+// not (SeaMind.ts `GroupNav.roamAt`), so the groups keep apart at each moment as well as over the day
+const CROWD_REACH = 20;
 // how far ahead of a threat's centre its reach is centred (m per metre of its length): prey flee
 // what comes at them
 const THREAT_LEAD = 0.3;
@@ -533,10 +538,24 @@ export class SeaLifeMotion {
 		if ( ! nav ) return false;
 		// (its heading: its velocity's, a pack's leader's or a school's mean)
 		const c = this.centre( S, this.c0 ), hx = c.vx, hz = c.vz;
+		const spread = spreadOf( S.g.kind ), held: { x: number; z: number }[] = [];
+		for ( const o of this.runs ) {
+
+			const p = o === S || spreadOf( o.g.kind ) !== spread ? null : o.stay ?? o.g.home;
+			if ( p ) held.push( p );
+
+		}
+		const crowd = ( x: number, z: number ) => {
+
+			let v = 0;
+			for ( const p of held ) v = Math.max( v, 1 - Math.hypot( p.x - x, p.z - z ) / CROWD_REACH );
+			return v;
+
+		};
 		let way: SwimPath | null = null;
 		for ( let k = 0; k < ROAM_TRIES && ! way; k ++ ) {
 
-			const place = nav.roamAt( c.x, c.z, hx, hz, S.mind.seed, S.draws ++, this.stale );
+			const place = nav.roamAt( c.x, c.z, hx, hz, S.mind.seed, S.draws ++, this.stale, crowd );
 			if ( ! place ) return false;
 			way = this.wayTo( S, place.x, place.z, false );
 
@@ -716,13 +735,13 @@ export class SeaLifeMotion {
 
 	}
 
-	/** Each stepped group's centre ( x, z ), activity and mode (the headless check's sampling). */
-	groupStates(): { name: string; x: number; z: number; activity: Activity; mode: 'route' | 'way' | 'stay'; rest: number }[] {
+	/** Each stepped group's centre ( x, z ), speed, activity and mode (the headless check's sampling). */
+	groupStates(): { name: string; x: number; z: number; speed: number; activity: Activity; mode: 'route' | 'way' | 'stay'; rest: number }[] {
 
 		return this.runs.map( ( S ) => {
 
 			const c = this.centre( S, this.c0 );
-			return { name: S.g.kind.name, x: c.x, z: c.z, activity: S.mind.activity, mode: S.mode, rest: this.restOf( S.g ) };
+			return { name: S.g.kind.name, x: c.x, z: c.z, speed: S.g.speed, activity: S.mind.activity, mode: S.mode, rest: this.restOf( S.g ) };
 
 		} );
 
