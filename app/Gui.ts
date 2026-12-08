@@ -6,7 +6,7 @@
 // between them (main.ts).
 import { DEBUG_PAGE, reloadWith } from './PageSettings.ts';
 import { OPENING, reloadInto } from './Opening.ts';
-import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
+import { DAY_PRESETS, type DayPreset, WEATHER_PRESETS, isParkedWeather, type WeatherName, WIND_LEVELS, type WindLevel, LOCAL_TONE, FrameStats, shared, AMBIENT_SETTINGS, type AmbientView, markSkyRetune, tuneApi, type AAMode, AA_MODE, renderEvent, debugViewChoices, type RenderParts } from '../packages/render/index.ts';
 import { type QualityTier, ACTIVE_QUALITY } from '../packages/render/setup.ts';
 import { settings as params } from './AppSettings.ts';
 import GUI from 'lil-gui';
@@ -315,6 +315,52 @@ export function addLookFolders( render: RenderParts, page: PageParts ) {
 	// shadow's filter and the A/B switches
 	page.hazeF = gui.addFolder( 'Haze' );
 	page.H = pipeline.air.settings;
+
+}
+
+/** The tunable numbers' folder (render/debug/Tune.ts): a slider for each registered number, in a
+ * folder by its name's first two parts, built when the folder first opens (the scene's parts
+ * register theirs as they build). A number a shader reads applies as the slider moves; a load-time
+ * number (`load`) reloads the page with every changed value in `tune=` once the slider is let go. */
+export function addTuneFolder( page: PageParts ) {
+
+	const tunes = tuneApi( () => renderEvent( 'retune' ) );
+	const folder = page.gui.addFolder( 'Tunables' );
+	let built = false;
+	folder.onOpenClose( () => {
+
+		if ( built || folder._closed ) return;
+		built = true;
+		const groups = new Map<string, GUI>();
+		for ( const info of tunes.list().sort( ( a, b ) => a.name.localeCompare( b.name ) ) ) {
+
+			const group = info.name.split( '.' ).slice( 0, 2 ).join( '.' );
+			let groupF = groups.get( group );
+			if ( ! groupF ) {
+
+				groupF = folder.addFolder( group ).close();
+				groups.set( group, groupF );
+
+			}
+			const min = info.min ?? Math.min( 0, 2 * info.default ), max = info.max ?? Math.max( 1, 2 * info.default );
+			const holder = { value: info.value };
+			const slider = groupF.add( holder, 'value', min, max, ( max - min ) / 500 ).name( info.name.split( '.' ).slice( 2 ).join( '.' ) + ( info.load ? ' (reload)' : '' ) );
+			if ( info.load ) slider.onFinishChange( ( value: number ) => {
+
+				const changed: Record<string, number> = {};
+				for ( const t of tunes.list() ) if ( t.value !== t.default ) changed[ t.name ] = t.value;
+				changed[ info.name ] = value;
+				const url = new URL( location.href );
+				url.searchParams.set( 'tune', tunes.query( changed ).slice( 'tune='.length ) );
+				location.assign( url );
+
+			} );
+			else slider.onChange( ( value: number ) => tunes.set( { [ info.name ]: value } ) );
+
+		}
+
+	} );
+	folder.close();
 
 }
 
