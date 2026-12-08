@@ -55,6 +55,10 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // kernels, bands, counts and indirect arguments, and its own slice of the shared visible list
 // (`viewBase`). The spheres, the payload and the batches are shared. Each view skips its dispatch
 // on its own last key, so the mirror's cull never undoes the scene's and a still view culls once.
+// A camera may carry a further test of a record's sphere (`userData.cullTest`, a `CullTest`: the
+// sea's mirror leaves out what its land hides, ocean/SeaMirror.ts), which its view's kernels take
+// when they are first built and which reads nothing but the sphere, the camera's position and what
+// stays fixed between its dispatches.
 //
 // Rules:
 // - Each record's sphere bounds every pose its vertex stage can give it (`CullPayload.sphere`: the
@@ -175,6 +179,10 @@ export interface CullPool {
 /** A pool's storage buffers: the kind's by name, then `spheres`, `visible` (every slot's own
  * index), `bands` (each slot's band) and `counts` (a workgroup's band counts). */
 export type CullBuffers = Record<string, THREE.StorageBufferAttribute>;
+
+/** A camera's further test of a record's bounding sphere (world space, radius in w) seen from
+ * `camera` (its position): true where the record may show (see the header). */
+export type CullTest = ( sphere: THREE.Node<'vec4'>, camera: THREE.Node<'vec3'> ) => THREE.Node<'bool'>;
 
 /** The pool's arrays for `batches`. */
 function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ): CullPool {
@@ -462,7 +470,7 @@ export class VegetationCull<R> {
 
 	}
 
-	private buildKernels( v: number ): THREE.ComputeNode[] {
+	private buildKernels( v: number, test: CullTest | null ): THREE.ComputeNode[] {
 
 		const view = this.views[ v ];
 		const spheres = this.node( 'spheres', 'vec4', true );
@@ -494,6 +502,8 @@ export class VegetationCull<R> {
 			let inside = s.w.greaterThanEqual( 0 );
 			const radius = pad ? s.w.add( pad ).toVar() : s.w;
 			for ( const p of planes ) inside = inside.and( dot( p.xyz, s.xyz ).add( p.w ).greaterThanEqual( radius.negate() ) );
+			// (the camera's own test: the record's sphere as the kind gave it)
+			if ( test ) inside = inside.and( test( s, cameraPosition ) );
 			// (records the kind has folded away at this distance: a plant's level outside its band)
 			if ( ! fold ) return inside;
 			const folded = fold.folded( gi, origins.element( gi ).xyz, cameraPosition, far, ( buffer ) => this.node( buffer, 'vec4', true ) );
@@ -675,7 +685,7 @@ export class VegetationCull<R> {
 
 		}
 		const view = this.views[ v ];
-		if ( ! view.kernels ) view.kernels = this.buildKernels( v );
+		if ( ! view.kernels ) view.kernels = this.buildKernels( v, ( camera.userData.cullTest as CullTest | undefined ) ?? null );
 		const key = view.lastKey;
 		const projection = ( TEMPORAL ? unjitteredPadded( renderer, camera ) : null ) ?? camera.projectionMatrix;
 		const e = camera.matrixWorld.elements, p = projection.elements;

@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { Fn, atan, float, floor, fract, length, max, mrt, normalize, output, positionView, screenCoordinate, screenUV, sqrt, texture, uniform, vec2, vec3, vec4, cos, sin } from 'three/tsl';
+import { Fn, atan, float, floor, fract, length, max, mix, mrt, normalize, output, positionView, screenCoordinate, screenUV, sqrt, texture, uniform, vec2, vec3, vec4, cos, sin } from 'three/tsl';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 import type { PassBuilder, ResourceHandle, SizeClass } from '../post/graph/GraphCompiler.ts';
 import { preExposed, sceneUnits } from '../post/PreExposure.ts';
 import { followPlantDraw } from '../vegetation/PlantInstances.ts';
+import type { CullTest } from '../vegetation/VegetationCull.ts';
 import { switchScale } from '../vegetation/Lod.ts';
 import { mirrorHazeReach, mirrorSkyColour } from '../sky/SkyDome.ts';
 import type { Sky, SkyHaze } from '../sky/Sky.ts';
@@ -67,11 +68,27 @@ import { tune } from '../debug/Tune.ts';
 // plant's draw (vegetation/PlantInstances.ts) runs its mesh's `onBeforeRender` for the mirror
 // camera, which culls
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
-// stems switch where they are PLANT_SWITCH times LEVEL_SWITCH.pixels of the mirror's own pixels wide). A vegetation
+// stems switch where they are PLANT_SWITCH times LEVEL_SWITCH.pixels of the mirror's own pixels wide),
+// and leaves out the plants the land hides (`userData.cullTest`, `setLand`: below). A vegetation
 // material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror that
 // tests its alpha and writes its depth itself, without the dither. An islander's skinned mesh is copied bound to its skeleton. The copies are
 // made as their meshes appear, follow their transforms, geometry and visibility, and are disposed a
 // few renders after their meshes leave, as the opaque prepass's are (post/OpaquePrepass.ts).
+//
+// The land's cull (`setLand`, `reflectionTest`): the mirror camera sees a point above the sea along
+// the line that crosses the sea's level at P. Where P lies on the land, the land stands between, and
+// the sea's reflection never shows the point; from the island's views most plants stand where only
+// the land shows their reflection, yet the mirror would draw them all. A reflection view is culled
+// against its occluders as the main view is; here the occluder is the land's sea-level outline, the
+// shore field (its distance, negative over the land), tested per plant in the cull
+// (vegetation/VegetationCull.ts `CullTest`). A plant's bounding sphere is left out when, for
+// REFLECTION.points heights from its lowest point above the sea to its top, every P lies further
+// inland than the sphere's radius (the spread of P over the sphere) and the field's texel
+// (REFLECTION.margin). The water reads the mirror along its waves' reflected directions (Water.ts),
+// and where such a direction's line crosses the level on the land the mirror sees through the land
+// (its inner faces are not drawn) to what stands behind it: the cull leaves those plants out, so
+// that water by the shore no longer shows a plant the land hides, the only change it makes to the
+// image (specks in the water along the coast, mostly in the farthest view).
 //
 // Lighting: the sun's light in the mirror's scene is a copy of the scene's (its direction, colour
 // and intensity each frame) that shares the scene's shadow map (`shadow`), which the sun's map
@@ -102,6 +119,37 @@ const NEAR_MARGIN = 0.05;
 // island view, so the mirror draws the far level of all but the closest plants.
 const PLANT_SWITCH = 8;
 const plantSwitch = tune( 'sea.mirror.plantSwitch', PLANT_SWITCH, { min: 1, max: 32, scale: 'log' } );
+// The land's cull (see the header): the heights tested along a plant's sphere and the margin for
+// the shore field's texels (m).
+const REFLECTION = { points: 5, margin: 2 } as const;
+
+/** The plants' cull test in the mirror over the land's `shore` field (see the header): whether a
+ * bounding sphere seen from the mirror camera at `eye` (under the sea) may show on the water. */
+function reflectionTest( shore: THREE.TextureNode ): CullTest {
+
+	return ( sphere, eye ) => {
+
+		const level = shared.waterLevel;
+		// a sphere wholly under the sea is kept (the mirror's near plane clips it)
+		let shows = sphere.y.add( sphere.w ).lessThanEqual( level );
+		const lo = max( sphere.y.sub( sphere.w ), level.add( 0.01 ) ).toVar();
+		const hi = max( sphere.y.add( sphere.w ), lo ).toVar();
+		const drop = max( level.sub( eye.y ), 1e-3 ).toVar();
+		const reach = sphere.w.add( REFLECTION.margin ).toVar();
+		for ( let k = 0; k < REFLECTION.points; k ++ ) {
+
+			// P for a height y on the sphere's axis, and how far inland it lies
+			const y = mix( lo, hi, k / ( REFLECTION.points - 1 ) );
+			const p = eye.xz.add( sphere.xz.sub( eye.xz ).mul( drop.div( y.sub( eye.y ) ) ) );
+			const inland = texture( shore, p.sub( shared.shoreXform.xy ).mul( shared.shoreXform.zw ) ).level( float( 0 ) ).r.negate();
+			shows = shows.or( inland.lessThan( reach ) );
+
+		}
+		return shows;
+
+	};
+
+}
 // How far under the plane (m) a mesh's box may reach and still be left out of the mirror.
 const BOX_MARGIN = 0.1;
 // The haze's table: its directions round (columns) and up (rows) per group of numbers.
@@ -321,6 +369,15 @@ export class SeaMirror {
 	/** Sets the images' linear size against the render's (the quality's `water.mirrorScale`, applied
 	 * on a running page): the graph resizes them as at a resize of the render, so the next frame
 	 * draws what a load at that scale draws. */
+	/** The land's shore field (its sea-level distance, negative over the land), which the plants'
+	 * cull in the mirror tests their reflections against (see the header): set before the mirror's
+	 * first draw of the plants. */
+	setLand( shore: THREE.TextureNode ): void {
+
+		this.camera.userData.cullTest = reflectionTest( shore );
+
+	}
+
 	setScale( scale: number ): void {
 
 		this.scale = scale;
