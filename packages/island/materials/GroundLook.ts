@@ -37,8 +37,9 @@ import { SHELF_CEILING } from '../world/Heights.ts';
 // - The coast's ground on the island's part (`coastGround`): a beach's sand and a grass bank's
 //   earth, wet at its foot and the floor's own ground under the water.
 // - The floor's ground (`floorGround`): its sand, the island's rock at a rocky coast's foot, the
-//   reef's rock and the reefs' sand, the rubble and the film of microalgae on it (`seabedAlbedo`),
-//   and the ripples the swell rakes into it.
+//   reef's rock and the reefs' sand, the film of microalgae on the sand (`seabedAlbedo`), and the
+//   ripples the swell rakes into it. No rubble is strewn on the sand: thresholded into pieces a
+//   decimetre or two across, it read from the island view as dark specks, a noise over the floor.
 // Both parts read the detail textures at the floor's coordinates (`floorDetail`), so the sand's grain
 // and variation run on across the cut.
 //
@@ -250,10 +251,6 @@ export function beachSand( { p, dpx, dpy, level, slope, floor, broad, mottle, fi
 
 // ------------------------------------------------------------------ the sea floor's ground
 
-// The rubble in the reefs' own sand (life/ReefMap.ts) wears a turf of algae, darker than the sand
-// between: its share of the clean sand's colour.
-const REEF_RUBBLE = 0.78;
-
 // the clean sand's spread about its mean (FLOOR_ALBEDO.sand), its low and high ends
 const SAND_SPREAD = [ 0.785, 1.215 ] as const;
 // The island's rock where its face goes down into the sand at a rocky coast (world/Bathymetry.ts
@@ -282,23 +279,16 @@ export const BROWN_ALGAE = [ 0.078, 0.054, 0.025 ] as const;
 // `cover` is the thick growth's share of the rock where it stands.
 const REEF_ROCK = { from: [ 0.03, 0.12 ], thick: [ 0.3, 0.44 ], fray: 0.3, rim: 0.4, rimRun: 3, cover: 0.85 } as const;
 // What marks the floor's own sand (`seabedAlbedo`, `marks`). The values are ours.
-// - RUBBLE: pieces of the rock, under its turf of algae (`turfedRock`), strewn on the sand where it
-//   lies thin over the rock (the hard ground's share between `thin`: `most` where it is thinnest)
-//   and at the foot of a reef's rock, `foot` at its outline and none `run` m outside it. A piece is one of the fine
-//   lumps the material gives (`lumps`), its edge `edge` wide: the lumps over a level that falls by
-//   `spread` from where none is strewn to where most are, and by `gather` over the detail's own
-//   broader lumps, so the pieces lie in drifts.
 // - FILM: a film of microalgae (diatoms) on the sand the water leaves still, an olive brown that
 //   takes `tint` of the sand's colour. It lies in soft patches (the patches' noise between `level`,
 //   moved by `broad` of the sand's broad variation), whole on the sheltered sand where the seagrass
 //   grows (its cover between `grown`) and `open` of that elsewhere, none where the swell rakes the
 //   sand into ripples, none shallower than the first of `depth` (m) nor deeper than the last.
-const RUBBLE = { thin: [ 0.02, 0.45 ], most: 0.6, foot: 0.45, run: 2.5, spread: 0.5, gather: 0.4, edge: 0.05 } as const;
 const FILM = { tint: [ 0.62, 0.66, 0.46 ], level: [ 0.36, 0.54 ], broad: 0.3, grown: [ 0.01, 0.1 ], open: 0.6, depth: [ 0.4, 0.9, 6, 9 ] } as const;
 /** What the floor's own material gives `seabedAlbedo` for the marks on its sand: the patches' noise
- * (0 .. 1, some metres across), fine lumps (0 .. 1, a decimetre or two across), the share of the
- * sand the swell rakes into ripples there, and the depth (m). */
-export interface SandMarks { patches: F; lumps: F; raked: F; depth: F }
+ * (0 .. 1, some metres across), the share of the sand the swell rakes into ripples there, and the
+ * depth (m). */
+export interface SandMarks { patches: F; raked: F; depth: F }
 
 // the basin's silted sand against the clean sand (see `seabedAlbedo`)
 const SILTED = 0.63;
@@ -331,8 +321,7 @@ export const floorSandAt = ( broad: F, detail: V3, depth: F ): V3 => floorSand( 
 //   0.327 ), red over green 1.27, blue over green 0.73. It varies by SAND_SPREAD about that mean.
 //   The basin's floor is silted sand, a sand with silt in it, 0.63 of the clean sand; it is not the
 //   measured silt and clay (about 5 %), which films the submerged stones (TerrainMaterial.ts);
-// - the reefs' own sand at their feet: the clean sand, never silted nor grown over, its rubble
-//   darker (REEF_RUBBLE);
+// - the reefs' own sand at their feet: the clean sand, never silted nor grown over;
 // - the island's rock at a rocky coast's foot (FOOT_ROCK), under the reefs' sand;
 // - the reef's rock, that rock with its thick growth (REEF_ROCK).
 //   bed:      seagrass cover (not drawn: the floor's life reads it) and pale-sand share, baked per
@@ -345,9 +334,9 @@ export const floorSandAt = ( broad: F, detail: V3, depth: F ): V3 => floorSand( 
 //   broad:    the sand's broad variation (the detail textures' normalsB alpha, some 77 m a tile)
 //   detail:   the tiled detail heights (r rock, g moss cushions, b sand ripples), or their means
 //   wander:   a low noise round 0 over a few metres, already in the material's hands
-//   marks:    the floor's own material's terms for the rubble and the film on its sand (RUBBLE,
-//             FILM); without them the sand carries neither
-// Returns the albedo with `coarse`, the rock's, the rubble's or the reefs' coarse sand's share (the
+//   marks:    the floor's own material's terms for the film on its sand (FILM); without them the
+//             sand carries none
+// Returns the albedo with `coarse`, the rock's or the reefs' coarse sand's share (the
 // material bends its normal by it).
 export function seabedAlbedo( bed: V2, ground: V4, reef: V2, broad: F, detail: V3, wander: F, marks?: SandMarks ): { albedo: V3; coarse: F } {
 
@@ -358,9 +347,8 @@ export function seabedAlbedo( bed: V2, ground: V4, reef: V2, broad: F, detail: V
 	// clay on the submerged stones: see the header).
 	const clean = floorSand( broad, detail, float( 1 ) );
 	const sand = clean.mul( mix( float( SILTED ), float( 1 ), bed.y ) );
-	// the reefs' own sand at their feet, its edge frayed by the detail's lumps, its rubble darker
+	// the reefs' own sand at their feet, its edge frayed by the detail's lumps
 	const skirt = smoothstep( 0.3, 0.7, reef.x.add( detail.x.sub( 0.5 ).mul( 0.5 ) ) );
-	const reefSand = clean.mul( mix( float( 1 ), float( REEF_RUBBLE ), smoothstep( 0.45, 0.75, detail.y ) ) );
 	// the hard ground, its edge frayed by the detail's lumps and the low noise
 	// (none where its share is 0: the noise frays an edge, it lays nothing on open sand)
 	const hard = smoothstep( 0.35, 0.65, ground.x.add( detail.x.sub( 0.5 ).mul( 0.45 ) ).add( wander.mul( 0.5 ) ) ).mul( smoothstep( 0, 0.15, ground.x ) );
@@ -375,7 +363,7 @@ export function seabedAlbedo( bed: V2, ground: V4, reef: V2, broad: F, detail: V
 		.mul( smoothstep( REEF_ROCK.from[ 0 ], REEF_ROCK.from[ 1 ], ground.z ) );
 	const rock = mix( grazed, vec3( ...BROWN_ALGAE ), thick.mul( REEF_ROCK.cover ) );
 	// (a reef's sand gathers on the sand round it, not on the rock it stands on)
-	const albedo = mix( mix( sand, rock, rocky ), reefSand, skirt.mul( float( 1 ).sub( rocky ) ) );
+	const albedo = mix( mix( sand, rock, rocky ), clean, skirt.mul( float( 1 ).sub( rocky ) ) );
 	const coarse = skirt.max( rocky.mul( 0.7 ) );
 	if ( ! marks ) return { albedo, coarse };
 	// the film on the still sand (FILM), off the rock and the reefs' own sand
@@ -384,11 +372,7 @@ export function seabedAlbedo( bed: V2, ground: V4, reef: V2, broad: F, detail: V
 	const film = smoothstep( FILM.level[ 0 ], FILM.level[ 1 ], marks.patches.add( broad.sub( 0.5 ).mul( FILM.broad ) ) )
 		.mul( mix( float( FILM.open ), float( 1 ), smoothstep( FILM.grown[ 0 ], FILM.grown[ 1 ], bed.x ) ) ).mul( still )
 		.mul( float( 1 ).sub( rocky ) ).mul( float( 1 ).sub( skirt ) );
-	// the rubble at the rock's foot (RUBBLE)
-	const strewn = max( smoothstep( RUBBLE.thin[ 0 ], RUBBLE.thin[ 1 ], ground.x ).mul( RUBBLE.most ), smoothstep( - RUBBLE.run, 0, inside ).mul( RUBBLE.foot ) );
-	const pieces = smoothstep( 0.5 - RUBBLE.edge, 0.5 + RUBBLE.edge, marks.lumps.add( detail.x.sub( 0.5 ).mul( RUBBLE.gather ) ).add( strewn.sub( 0.5 ).mul( RUBBLE.spread ) ) )
-		.mul( smoothstep( 0, 0.1, strewn ) ).mul( float( 1 ).sub( rocky ) );
-	return { albedo: mix( albedo.mul( mix( vec3( 1 ), vec3( ...FILM.tint ), film ) ), grazed, pieces ), coarse: coarse.max( pieces.mul( 0.7 ) ) };
+	return { albedo: albedo.mul( mix( vec3( 1 ), vec3( ...FILM.tint ), film ) ), coarse };
 
 }
 
@@ -589,9 +573,7 @@ export function floorGround( { tex, shore, shoreXform, reefMap, shared }: FloorI
 	const [ fs, f0, f1 ] = RIPPLE.fields;
 	const field = smoothstep( f0, f1, texture( tex.normalsB, mat2( 0.8, - 0.6, 0.6, 0.8 ).mul( p.xz ).mul( fs ).add( 0.73 ) ).a ).toVar();
 	const patches = texture( tex.normalsB, mat2( 0.6, 0.8, - 0.8, 0.6 ).mul( p.xz ).mul( FILM_PATCH ).add( 0.37 ) ).a;
-	// (the detail's lumps a third of their size: the rubble's pieces, RUBBLE)
-	const lumps = texture( tex.heights, q.mul( 3.1 ).add( 0.31 ) ).x;
-	const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise, { patches, lumps, raked: field.mul( stirred ), depth } );
+	const look = seabedAlbedo( bed, ground, reef, big, vec3( H.x, H.y, 0.5 ), lowNoise, { patches, raked: field.mul( stirred ), depth } );
 	const albedo = look.albedo.toVar(), coarse = look.coarse.toVar();
 
 	// --- wave ripples (RIPPLE): the contours' direction over a metre and a bit (across a crease
