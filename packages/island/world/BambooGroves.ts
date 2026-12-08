@@ -240,6 +240,16 @@ export function culmAt( i: number, j: number, stands: ( x: number, z: number ) =
 	const gx = groveAt( x + e, z ) - groveAt( x - e, z ), gz = groveAt( x, z + e ) - groveAt( x, z - e );
 	const g = Math.hypot( gx, gz );
 	const away = g > 1e-3 ? Math.atan2( - gz, - gx ) : rng() * Math.PI * 2;
+	return growCulm( rng, x, z, d, away, groundAt );
+
+}
+
+/** The culm at ( x, z ), on the ground `groundAt` gives, where the groves' density is `d`, leaning
+ * out toward `away` (rad, turned a little): its height, girth, age, lean, bow and seed drawn from
+ * `rng` in that order (`culmAt`; the plant bed grows its own, PlantBed.ts). */
+export function growCulm( rng: () => number, x: number, z: number, d: number, away: number, groundAt: ( x: number, z: number ) => number ): CulmSite {
+
+	const P = GROVES;
 	const turn = away + ( rng() - 0.5 ) * 1.2;
 	const open = 1 - d;
 	const S = P.size;

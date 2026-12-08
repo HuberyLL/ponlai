@@ -27,7 +27,9 @@
 //
 // Groups: `parity` (10 views, the default: the profiler's six non-parked scenes, paused, and four
 // more) and `taa` (6 close views for the temporal anti-aliasing work: thin and moving detail); `all`
-// is both (16 views), and `normal` is `all`, kept as a name. `special` holds the parked weathers' 10
+// is both (16 views), and `normal` is `all`, kept as a name. `bed` holds the plant bed's 4 views
+// (the page with `plantBed`, packages/island/world/PlantBed.ts: near, mid, far and the whole island),
+// in no other group. `special` holds the parked weathers' 10
 // views (`special: true`: the cloudy and overcast skies, the rain, the storm, the fog and the weather
 // front into rain; packages/render/sky/Weather.ts PARKED_WEATHER): no other group lists them, so
 // every default set (`parity`, `all`, verify-scene-jump's, baseline.mjs's plan without --views or
@@ -372,16 +374,40 @@ export const VIEWS = {
 	'cliff-sea-golden': { group: 'taa', q: 'weather=clear&preset=golden-hour', eval: `const b = isl(); const r = Math.max( b.rx, b.rz );
 		const a = Math.atan2( - s.sky.sunDir.z, - s.sky.sunDir.x ) + 0.35;
 		free( [ b.cx + Math.cos( a ) * ( r + 30 ), 3, b.cz + Math.sin( a ) * ( r + 30 ) ], [ b.cx, 2.5, b.cz ], 45 );`, crops: [ 'cliff-edge-sea', 'cliff-edge-sky', 'sea-glints', 'horizon-line' ] },
+
+	// the plant bed (`plantBed`, packages/island/world/PlantBed.ts): from the coast's side along its
+	// bearing, 30 degrees down, at the island camera's field of view, 35 m (its nearest), 70 m (its
+	// default) and 210 m off its centre, 6 m up (about the trees' middle), and the whole island from the
+	// same bearing, its box's larger half-width filling the frame's height with a margin
+	'bed-near': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 35 ), crops: [] },
+	'bed-mid': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 70 ), crops: [] },
+	'bed-far': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 210 ), crops: [] },
+	'bed-island': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( null ), crops: [] },
 };
 
-export const VIEW_GROUPS = [ 'parity', 'taa', 'all', 'normal', 'special' ];
+// A bed view's eval: `distance` m off the bed's centre, or the whole island (null), as above.
+function bedView( distance ) {
+
+	return `const B = s.plantBed; if ( ! B ) throw new Error( 'a bed view needs the plantBed option' );
+		const b = isl(), e = 30 * Math.PI / 180, l = ${ distance === null ? '[ b.cx, b.top, b.cz ]' : '[ B.centre.x, B.centre.y + 6, B.centre.z ]' };
+		const d = ${ distance === null ? '1.15 * Math.max( b.rx, b.rz ) / Math.sin( 13.5 * Math.PI / 180 )' : distance };
+		free( [ l[ 0 ] + B.toward.x * d * Math.cos( e ), l[ 1 ] + d * Math.sin( e ), l[ 2 ] + B.toward.z * d * Math.cos( e ) ], l, 27 );`;
+
+}
+
+export const VIEW_GROUPS = [ 'parity', 'taa', 'bed', 'all', 'normal', 'special' ];
 
 export function viewNames( group = 'parity' ) {
 
 	if ( ! VIEW_GROUPS.includes( group ) ) throw new Error( `unknown view group ${ group } (${ VIEW_GROUPS.join( ', ' ) })` );
-	// the parked weathers' views only by name or in `special`
-	return Object.keys( VIEWS ).filter( ( v ) => group === 'special' ? VIEWS[ v ].special === true
-		: VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' || ( VIEWS[ v ].group ?? 'parity' ) === group ) );
+	// the parked weathers' views only by name or in `special`; the bed's only by name or in `bed`
+	return Object.keys( VIEWS ).filter( ( v ) => {
+
+		if ( group === 'special' ) return VIEWS[ v ].special === true;
+		const own = VIEWS[ v ].group ?? 'parity';
+		return VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' ? own !== 'bed' : own === group );
+
+	} );
 
 }
 

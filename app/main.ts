@@ -34,7 +34,7 @@ import { ISLAND_PEAK } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 import { createCameraViews } from './CameraViews.ts';
 import { islandFrame, islandLoop, addKeys, sceneDefaults } from './Frame.ts';
-import { createGui, addLookFolders, addHazeFolders } from './Gui.ts';
+import { createGui, addLookFolders, addHazeFolders, addTuneFolder } from './Gui.ts';
 import { islandHandles } from './Diagnostics.ts';
 import { islandJump } from './Scene.ts';
 import { LOADING } from './LoadingScreen.ts';
@@ -161,6 +161,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		// the game's developer controls (GameDebug.ts)
 		if ( page.game ) await page.game.addDebugFolder( page.gui );
 		addLookFolders( render, page );
+		addTuneFolder( page );
 
 	},
 	afterHaze: () => addHazeFolders( render, page ),

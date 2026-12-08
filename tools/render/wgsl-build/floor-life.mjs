@@ -1,6 +1,8 @@
 // tools/render/wgsl-build.mjs's entry for the sea floor's fixed life (packages/island/life/FloorLife.ts):
 // each kind's material as the floor makes it (`floorKinds`, `floorMaterial`), drawn over its near
-// model as instances, one draw per kind, lit through the ambient volume as the page lights them.
+// model as instances, one draw per kind, lit through the ambient volume as the page lights them; a
+// kind drawn as plants (the seagrass, the Sargassum: `floorPlants`) over one plant, its whole and
+// its fading draw.
 //
 // Stand-ins: as the terrain entry's (a small ambient lattice and the environment's harmonics over
 // an empty sky, wave maps of three cascades for the caustics, one directional light and no
@@ -18,7 +20,7 @@ import { AmbientRelight, AmbientSky } from '../../../packages/render/lighting/Am
 import { WaveMaps } from '../../../packages/render/ocean/WaveMaps.ts';
 import { OceanFFT } from '../../../packages/render/ocean/OceanFFT.ts';
 import { SeaDetail } from '../../../packages/render/ocean/SeaDetail.ts';
-import { floorKinds, floorMaterial } from '../../../packages/island/life/FloorLife.ts';
+import { floorKinds, floorMaterial, floorPlants } from '../../../packages/island/life/FloorLife.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
@@ -59,11 +61,20 @@ export default async function ( { renderer } ) {
 	light.position.set( 1, 2, 1 );
 	scene.add( light );
 	const camera = new THREE.PerspectiveCamera();
-	return floorKinds().map( ( K ) => {
+	return floorKinds().flatMap( ( K ) => {
 
 		const near = K.geometry();
 		near.computeBoundingSphere();
 		const extent = near.boundingSphere.center.length() + near.boundingSphere.radius;
+		if ( K.plant ) {
+
+			const site = { x: 0, y: - 2, z: 0, scale: 1, up: new THREE.Vector3( 0, 1, 0 ), yaw: 0, seed: 0.5, morph: 0 };
+			const { plants } = floorPlants( K, near, extent, [ site ], { shared, waveMaps, swell, density: 1 } );
+			const seen = new Map();
+			for ( const mesh of plants.meshes ) if ( ! seen.has( mesh.material ) ) seen.set( mesh.material, mesh );
+			return [ ...seen.values() ].map( ( mesh ) => [ K.name.replace( / /g, '-' ) + ( mesh.name.endsWith( 'fading' ) ? '-fading' : '' ), { material: mesh.material, object: mesh, scene, camera } ] );
+
+		}
 		const material = floorMaterial( K, near, extent, shared, waveMaps, swell );
 		// the page's instanced draw (FloorLife.ts `meshOf`), over one instance of zeros
 		const geometry = new THREE.InstancedBufferGeometry();
@@ -72,7 +83,7 @@ export default async function ( { renderer } ) {
 		if ( K.lod ) geometry.setAttribute( 'aLod', new THREE.BufferAttribute( new Float32Array( near.getAttribute( 'position' ).count ), 1 ) );
 		for ( const a of [ 'iPlace', 'iTurn', 'iVary' ] ) geometry.setAttribute( a, new THREE.InstancedBufferAttribute( new Float32Array( 4 ), 4 ) );
 		geometry.instanceCount = 1;
-		return [ K.name.replace( / /g, '-' ), { material, object: new THREE.Mesh( geometry, material ), scene, camera } ];
+		return [ [ K.name.replace( / /g, '-' ), { material, object: new THREE.Mesh( geometry, material ), scene, camera } ] ];
 
 	} );
 

@@ -20,10 +20,14 @@ Contents:
   Shanhaijing, Wang Jia's Shiyi ji and their like). The texts suggest creatures; they do not limit
   the cast. The ordinary life of a warm coast belongs here in its own right, in the sea
   ([The sea's life](#the-seas-life)) as on the shore and in the air.
+- The island's plants take the texts and a temperate climate as a source of ideas, not as a rule: a
+  plant from another place or climate (a palm, a banana, a broadleaf tree) grows on the island when
+  it fits the island's ecology and the image. Common wildflowers dropped into the meadow did not
+  read as the island's.
 - Each creature is a real species in body, gait and habitat, with one or two departures from life,
   as the texts themselves make them: the Liezi's trees are trees whose flowers and fruit are pearl
-  and jade. No creature comes from the texts alone, without a living model. Fantasy
-  plants follow the same rule.
+  and jade. No creature comes from the texts alone, without a living model, and neither does a
+  fantasy plant.
 - Each has a reason in the world for being there. It lives where its real species would: a turtle on
   the seagrass it grazes, a clam in the sunlit shallows its algae need. Its numbers follow the
   extent of that habitat (the coast's length, the shallows' or the meadow's area), and nothing is

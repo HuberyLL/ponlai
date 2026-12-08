@@ -1,5 +1,5 @@
 /*!
- * hash22 is "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW).
+ * hash12 and hash22 are "Hash without Sine" by David Hoskins (https://www.shadertoy.com/view/4djSRW).
  * SPDX-FileCopyrightText: Copyright (c) 2014 David Hoskins
  * SPDX-License-Identifier: MIT
  *
@@ -44,6 +44,15 @@ export const hash22 = Fn( ( [ p ]: [ V2 ] ) => {
 	return fract( a.xx.add( a.yz ).mul( a.zy ) ).mul( 2 ).sub( 1 );
 
 } ).setLayout( { name: 'hash22', type: 'vec2', inputs: [ { name: 'p', type: 'vec2' } ] } );
+
+/** A hash of a 2D point to 0..1 (Hoskins's hash12, one scale on every axis). */
+export const hash12 = Fn( ( [ p ]: [ V2 ] ) => {
+
+	const a = fract( vec3( p.x, p.y, p.x ).mul( 0.1031 ) ).toVar();
+	a.addAssign( dot( a, a.yzx.add( 33.33 ) ) );
+	return fract( a.x.add( a.y ).mul( a.z ) );
+
+} ).setLayout( { name: 'hash12', type: 'float', inputs: [ { name: 'p', type: 'vec2' } ] } );
 
 // gradient noise with an integer period
 export const pnoise = Fn( ( [ p, per ]: [ V2, V2 ] ) => {

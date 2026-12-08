@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, Loop, attribute, dot, float, floor, fract, int, length, materialColor, max, mix, mod, normalGeometry, normalMap, normalize,
-	positionGeometry, sqrt, texture, uv, vec2, vec3, vec4, If,
+	Fn, Loop, attribute, clamp, dot, float, floor, fract, frontFacing, int, length, materialColor, max, mix, mod, normalGeometry, normalMap,
+	normalize, positionGeometry, select, sqrt, texture, uv, vec2, vec3, vec4, If,
 } from 'three/tsl';
 import { GroundBounceLightingModel } from '../lighting/GroundBounce.ts';
 import { pnoise, hash22 } from '../materials/ProceduralTextures.ts';
@@ -17,21 +17,23 @@ import { writeMeter } from '../lighting/MeterLight.ts';
 
 // What every tree's surfaces are made from, with no image files: baked bark and its material.
 //
-// What every tree's surfaces are made from (BambooMaterials.ts; the bark for the trees to
-// come), with no image files:
+// What every tree's surfaces are made from (BambooMaterials.ts, BroadleafMaterials.ts), with no
+// image files:
 // - Bark: a tree's bake (a TSL function of the tile's uv: R bark height, G deadwood height, B
 //   tone, A fissure depth) rendered once at load into a tileable pair of maps (`bakeBarkMaps`:
-//   heights and the normals from them), on the tubes' uv (vegetation/TreeMesh.ts: around the
-//   branch, along it); `barkMaterial` mixes bark, deadwood and a hollow's dark by the wood's
-//   `wood` attribute.
+//   heights and the normals from them), on the tubes' uv (around the branch, along it: in the
+//   tile's units, vegetation/TreeMesh.ts, or scaled to them by the kind) and their `tangent` (around
+//   the branch, the bitangent along it: the normal map's frame); `barkMaterial` mixes
+//   bark, deadwood and a hollow's dark by the wood's `wood` attribute or a value the kind gives,
+//   and takes what the tile cannot hold from the kind: a shift of its tone and relief of its own.
 // - Leaves: a 2x2 atlas of sprays drawn once on canvases (`LeafPainter`): the colour map holds
 //   the leaves' own colours; the alpha map their silhouette, its mips keeping the coverage
 //   (vegetation/LeafTexture.ts); the id map a random per leaf (RG its facet's tilt, B its tone, A 1
 //   on a leaf), point-sampled, its mips point-decimated so a leaf keeps one value at every
 //   distance. `leafMaterial` puts the vegetation's material on it (vegetation/Material.ts: leaf
 //   family, the dithered coverage band, the depth prepass, light through the leaves, a cuticle's low specular
-//   reflectance), each leaf toned by its id, the crown bending in the one wind and each card
-//   fluttering.
+//   reflectance), each leaf toned by its id, a card's back face (the leaves' undersides) taking a
+//   factor of the kind's, the crown bending in the one wind and each card fluttering.
 // - Each plant's own tint (`plantTint`): its hash looks up a gradient of two or three colours about
 //   overlay's neutral grey, laid over the albedo where the plant has leaves, less the share it
 //   keeps, then a colour matrix of the material's (near the identity), so plants of one kind differ
@@ -154,19 +156,29 @@ export interface BarkColours {
 	tone: number; fissureAo: number;
 }
 
-/** The wood: bark and deadwood from the maps, mixed by the `wood` attribute (deadwood, hollow). */
-export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string ): THREE.MeshStandardNodeMaterial {
+/** The wood: bark and deadwood from the maps, mixed by the `wood` attribute (deadwood, hollow), or
+ * by `o.wood` where given (a mesh without the attribute: vec2( 0 ) for bark alone); the maps at
+ * the mesh's uv, or at `o.uv` (a mesh whose uv is not in the tile's units). A kind may shift the
+ * bake's tone (`o.tone`, added to it: its weathering by the plant or the height), flatten the
+ * maps' relief (`o.flat`, 0 to 1) and add its own (`o.slope`: its height's slope round the branch
+ * and along it, m a metre). */
+export function barkMaterial( maps: BarkMaps, colours: BarkColours, name: string, o: { uv?: V2; wood?: V2; tone?: F; flat?: F; slope?: V2 } = {} ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.9, metalness: 0 } );
-	const wood = attribute<'vec2'>( 'wood', 'vec2' );
+	const wood = o.wood ?? attribute<'vec2'>( 'wood', 'vec2' );
 	const dead = wood.x, hollow = wood.y;
-	const h = texture( maps.heights, uv() ).toVar();
-	const n = texture( maps.normals, uv() ).toVar();
-	const bark = mix( vec3( ...colours.fissure ), vec3( ...colours.plate ), h.r ).mul( h.b.mul( colours.tone ).add( 1 - colours.tone / 2 ) );
+	const at = o.uv ?? uv();
+	const h = texture( maps.heights, at ).toVar();
+	const n = texture( maps.normals, at ).toVar();
+	const tone = o.tone ? clamp( h.b.add( o.tone ), 0, 1 ) : h.b;
+	const bark = mix( vec3( ...colours.fissure ), vec3( ...colours.plate ), h.r ).mul( tone.mul( colours.tone ).add( 1 - colours.tone / 2 ) );
 	const deadwood = vec3( ...colours.dead ).mul( h.g.mul( 0.7 ).add( 0.45 ) );
 	material.colorNode = mix( mix( bark, deadwood, dead ), vec3( ...colours.hollow ), hollow );
-	// the two normals mixed in tangent space, flattened in the hollow's dark
-	const xy = mix( n.rg, n.ba, dead ).mul( 2 ).sub( 1 ).mul( float( 1 ).sub( hollow.mul( 0.8 ) ) );
+	// the two normals mixed in tangent space, flattened in the hollow's dark; the kind's relief (a
+	// small slope's normal is its negative)
+	let xy = mix( n.rg, n.ba, dead ).mul( 2 ).sub( 1 ).mul( float( 1 ).sub( hollow.mul( 0.8 ) ) );
+	if ( o.flat ) xy = xy.mul( float( 1 ).sub( o.flat ) );
+	if ( o.slope ) xy = xy.sub( o.slope );
 	const z = sqrt( max( float( 1 ).sub( dot( xy, xy ) ), 0 ) );
 	material.normalNode = normalMap( vec3( xy, z ).mul( 0.5 ).add( 0.5 ) );
 	material.roughnessNode = mix( 0.92, 0.7, dead );
@@ -184,19 +196,22 @@ export interface LeafAtlas { map: THREE.Texture; alpha: THREE.Texture; ids: THRE
 
 /** The three canvases of a leaf atlas (colour, silhouette, ids) and what draws on them; `finish`
  * makes the atlas's textures. `curve`: how far a leaf's facet tilt turns across its width (of the
- * id map's 255), so up close only a band of a leaf catches the sun, not the whole leaf. */
+ * id map's 255), so up close only a band of a leaf catches the sun, not the whole leaf. `cpu`
+ * draws on canvases the browser rasterises on the CPU (`willReadFrequently`): Chrome's GPU
+ * rasteriser gave the broadleaf's atlas (thousands of translucent, antialiased leaves drawn while
+ * the page loads) different pixels on some loads, and the CPU's are the same on every load. */
 export class LeafPainter {
 
 	readonly colour: CanvasRenderingContext2D;
 	readonly shape: CanvasRenderingContext2D;
 	readonly id: CanvasRenderingContext2D;
 
-	constructor( readonly size: number, readonly rng: () => number, readonly curve: number, under: string ) {
+	constructor( readonly size: number, readonly rng: () => number, readonly curve: number, under: string, cpu = false ) {
 
 		const canvas = () => {
 
 			const c = textureCanvas( size );
-			return c.getContext( '2d' )!;
+			return c.getContext( '2d', cpu ? { willReadFrequently: true } : undefined )!;
 
 		};
 		this.colour = canvas();
@@ -384,11 +399,13 @@ export interface CrownWind { rate: number; drag: number; flutter: number }
  * vertex), letting light through by `translucency` (VegetationLighting). With `branches` the
  * cards move with their branch and their spray too (Deform.ts `branchBend`, `sprayBend`, the mesh's
  * TreeMesh.ts BRANCH_ATTRIBUTES). With `tint` each plant (its foot's hash, or `tintAt` where
- * given) takes its own tint over the leaves (`plantTint`). With `place` the mesh is a prototype drawn as instances
+ * given) takes its own tint over the leaves (`plantTint`). With `back` a card's back face takes
+ * that factor over its colour (linear): the leaves' undersides. With `place` the mesh is a prototype drawn as instances
  * (PlantInstances.ts): every point, normal and limb placed by the instance, the plant's foot its
  * root. */
 export function leafMaterial( shared: Shared, atlas: LeafAtlas, foot: THREE.Vector3 | V3, o: {
 	name: string; roughness: number; wind: CrownWind; branches?: boolean; tint?: PlantTint; tone: number; translucency: F | number;
+	back?: readonly [ number, number, number ];
 	/** an instanced plant's vertex (PlantInstances.ts `placeVertex`; `foot` is then ignored) and its
 	 * leaves' shade (fragment) */
 	place?: PlacedVertex; shade?: F;
@@ -417,9 +434,18 @@ export function leafMaterial( shared: Shared, atlas: LeafAtlas, foot: THREE.Vect
 
 			const leaf = vec3( id.b.mul( o.tone ).add( 1 - o.tone / 2 ).mul( tint ).mul( shared.leafGain ) );
 			const base = materialColor.mul( vec4( o.shade ? leaf.mul( o.shade ) : leaf, 1 ) );
-			if ( ! o.tint ) return base;
-			const c = base.toVar();
-			return vec4( plantTint( c.rgb, o.tintAt ?? rootHash( tintRoot.xz ), float( 1 ), o.tint ), c.a );
+			let tinted = base;
+			if ( o.tint ) {
+
+				const c = base.toVar();
+				tinted = vec4( plantTint( c.rgb, o.tintAt ?? rootHash( tintRoot.xz ), float( 1 ), o.tint ), c.a );
+
+			}
+			if ( ! o.back ) return tinted;
+			// weighted, not selected: a select by a scalar is a branch, and the colour's derivatives
+			// must not be taken inside one
+			const t = tinted.toVar();
+			return vec4( mix( t.rgb.mul( vec3( ...o.back ) ), t.rgb, select( frontFacing, float( 1 ), float( 0 ) ) ), t.a );
 
 		},
 		rest: position,

@@ -19,7 +19,8 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 // shaders, the pipelines and the image) are the ones the kinds built before:
 //   the surface (a leaf's map, alpha map and cut-out, or a plain double-sided surface)
 //   -> the vegetation tag (`markVegetation`: leaves and blades, the depth prepass and the shadow
-//      filter read it) -> the leaf's coverage band (`useLeafCoverage`)
+//      filter read it) -> the mapped leaf's coverage band (`useLeafCoverage`; a cut-out leaf takes
+//      the plain cut)
 //   -> wetness (a tint and a roughness toward the wet surface's)
 //   -> the wind (`useVegetationMotion`: the displacement, the swayed shadow received at rest, the
 //      previous sway for motion vectors, a kind's own vertex work before its position, the
@@ -29,7 +30,8 @@ import { tuneApply, tuneUniform } from '../debug/Tune.ts';
 //      thin layer in its Lambert's place, without `transmission`)
 //   -> a leaf's specular (`LEAF_F0`, `useSpecular`).
 // Families: 'leaf' (alpha-tested leaves: the bamboo's sprays, BambooMaterials.ts, on a map and
-// alpha map of their own; the folded leaf, vegetation/LeafTexture.ts, by default), 'blade' (the meadow's blades: tagged as vegetation, no leaf map, drawn
+// alpha map of their own; the folded leaf, vegetation/LeafTexture.ts, by default; or with no map, cut
+// by a mask in the shader, `cutout`: a frond's leaflets), 'blade' (the meadow's blades: tagged as vegetation, no leaf map, drawn
 // whole or not at all by `coverageDither`'s threshold) and 'sod' (not
 // tagged, so it takes the ordinary shadow filter and stays out of the depth prepass: kept for the
 // kinds to come; no kind uses it today, the grass over the cliff's edge being the meadow's own). A leaf's `alphaTest: 'alphaOnly'` keeps no numeric cut-out (as a material cloned with
@@ -178,11 +180,16 @@ export interface VegetationOptions extends VegetationMotion {
 	name?: string;
 	/** The dry surface's roughness. */
 	roughness: number;
-	/** A plain surface's vertex colours (a leaf always takes them). */
+	/** A plain or cut-out surface's vertex colours (a leaf with a map always takes them). */
 	vertexColors?: boolean;
 	/** A leaf's colour map, its alpha map (default: the folded leaf's, `leafAlphaTexture`) and its
 	 * cut-out (default LEAF_ALPHA_TEST). */
 	leaf?: { map: THREE.Texture; alphaMap?: THREE.Texture; alphaTest?: number | 'alphaOnly' };
+	/** A leaf with no map, cut out by its alpha `cutout` (0..1, a node: a frond's leaflets, cut from
+	 * its uv in the shader) at LEAF_ALPHA_TEST: its opacity in the shaded draw and the depth
+	 * prepass's copy, its shadow mask in the sun's map (three's `maskShadowNode`: the shadow passes
+	 * keep no opacity). */
+	cutout?: F;
 	/** Wetness: the colour's tint at full wetness (or the tint as a function of the wetness) and the
 	 * wet surface's roughness (or the roughness as a function of the wetness). */
 	wet: { tint: number | ( ( wetness: F ) => F ); roughness: number | ( ( wetness: F ) => F ) };
@@ -207,6 +214,17 @@ export function vegetationMaterial( shared: Shared, options: VegetationOptions )
 			map: leaf.map, alphaTest, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0, vertexColors: true,
 		} );
 		mat.alphaMap = leaf.alphaMap ?? leafAlphaTexture( ( leaf.map.image as { width: number } ).width );
+
+	} else if ( options.cutout ) {
+
+		mat = new THREE.MeshStandardNodeMaterial( {
+			alphaTest: LEAF_ALPHA_TEST, side: THREE.DoubleSide, roughness: options.roughness, metalness: 0, vertexColors: options.vertexColors ?? false,
+		} );
+		mat.opacityNode = options.cutout;
+		( mat as unknown as { maskShadowNode: THREE.Node<'bool'> } ).maskShadowNode = options.cutout.greaterThan( LEAF_ALPHA_TEST );
+		// the plain cut, not the coverage band: a mask of 0 or 1 has no edge to spread a band over
+		// (its fwidth is 1 or 2 across a leaflet's edge, which the band would stipple away)
+		mat.alphaTestNode = float( LEAF_ALPHA_TEST );
 
 	} else {
 

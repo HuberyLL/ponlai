@@ -56,10 +56,6 @@ export const USER_DATA = {
 		on: 'scene', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts (the diagnostics)',
 		means: 'what the vegetation\'s depth prepass installed in the scene',
 	},
-	grassLod: {
-		on: 'object', sets: 'the meadow\'s meshes (Grass.ts)', reads: 'VegetationPrepass.ts',
-		means: 'the blade mesh\'s level-of-detail choice per draw, which its depth copy follows',
-	},
 	grassCulled: {
 		on: 'object', sets: 'the meadow\'s meshes (Grass.ts), VegetationPrepass.ts for the copy', reads: 'VegetationPrepass.ts',
 		means: 'the mesh draws the culled list of its instances, and so does its depth copy',
@@ -151,6 +147,10 @@ export const USER_DATA = {
 	offScreen: {
 		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'post/ScreenView.ts onScreen',
 		means: 'on a camera: true where it is not the scene camera, so its draws read no screen-space result of the scene\'s frame',
+	},
+	cullTest: {
+		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/VegetationCull.ts',
+		means: 'on a camera: a further test of a record\'s bounding sphere its view\'s cull applies (the mirror\'s: whether the land hides the record\'s reflection)',
 	},
 	switchScale: {
 		on: 'object', sets: 'ocean/SeaMirror.ts (its camera)', reads: 'vegetation/Lod.ts viewSwitchScale',

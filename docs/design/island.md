@@ -297,8 +297,9 @@ The meadow draws no flowers, and no option brings them back. Penglai's bamboo gr
 island, and whether its meadow keeps flowers among the groves is open. The design, kept for when it
 returns:
 
-- The flowers are part of the meadow, and they are Penglai's, after the texts on the immortals'
-  islands, not a generic island's: whole plants among the grass, never heads floating over it.
+- The flowers are part of the meadow: whole plants among the grass, never heads floating over it.
+  The two kinds below take their names and looks from the texts on the immortals' islands, which
+  inspire the island's plants without binding them ([The creatures](life-and-islanders.md#the-creatures)).
 - The yaoxiang (遙香草, Shiyi ji: "flowers like cinnabar, leaves narrow and white, like the day lily")
   is a day lily's clump: a fountain of narrow, pale silvery leaves and two to four scapes over the
   sward, each holding cinnabar trumpets out at a slant, each its own way, dark in the throat, with
@@ -353,7 +354,8 @@ returns:
   or blue-grey bars. The old text gives the bamboo its name; no culm is purple.
 - Its leaves are nearly as matte as the meadow's blades: no pale sheen over a crown, whose lit
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
-  deep in a grove are darker.
+  deep in a grove are darker. Up close, about a quarter of the leaves have a browned, dried tip and
+  a few are old and yellow; a leaf's underside is a duller, bluer green than its upper face.
 - Each plant's leaves take their own colour along one band, from a dull grey green through a clear
   saturated green to a pale yellow green, hue and lightness together. Few plants sit toward the
   dull end and most between the middle and the pale end, so a grove's crowns read as many greens

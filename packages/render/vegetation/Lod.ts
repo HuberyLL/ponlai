@@ -3,26 +3,28 @@ import type * as THREE from 'three/webgpu';
 
 type F = THREE.Node<'float'>;
 
-// The vegetation's level of detail by distance: one rule every plant kind thins by.
+// The vegetation's level of detail by distance: the rule every plant kind thins by.
 //
-// The vegetation's level of detail by distance: one rule every plant kind thins by (today the
-// meadow, Grass.ts; the plant kinds to come follow it).
+// It covers a plant kind drawn as instances with `thin` (PlantInstances.ts and THIN below), and in
+// its form for strips the meadow's blades (the island's world/Grass.ts THIN_BLADES).
 //
 // Rules:
 // - Beyond a reference distance a record keeps the share ( reference / distance )^2 of the parts it
 //   keeps there, so its parts per pixel of screen hold: a tuft twice as far covers a quarter of the
-//   pixels and draws a quarter of the blades. The kept parts stand in for the dropped ones (the
-//   meadow widens and covers with each kept blade by the inverse of its share), so the density,
-//   colour and brightness of a far field hold while the vertex work follows the screen instead of
-//   the area planted. The meadow's cost at the island view was its vertex stage (hiding the meadow
-//   saved the same time at 1080p as at 1440p), so fewer parts is what saves there.
+//   pixels and draws a quarter of the parts. The kept parts stand in for the dropped ones (they
+//   widen by the inverse of the share's root in both directions across), so the density, colour
+//   and brightness of a far patch hold while the vertex work follows the screen instead of the
+//   area planted.
+// - A grass blade is a strip, one width across, so the meadow keeps reference / distance of its
+//   blades and widens each by the inverse: its cover holds and a kept blade keeps its width on
+//   screen, where the square would widen the kept blades on screen the further they stand.
 // - It is a function of the view camera's distance to the record alone: no hysteresis and no
 //   state, so a paused frame does not depend on the camera's path. Other cameras (the sun's map, the rain's bake) take every part.
 // - Within the reference distance the share is exactly 1, so near records are untouched to the
 //   bit: a kind multiplies its own near curve by it.
-// - Two ways to land it (the meadow takes the first): drop parts and widen the kept ones (a draw
-//   range or the cull's bands of the first parts: the parts are generated in a random order, so any
-//   first ones are a fair subset), or scale a record to nothing by the same share.
+// - Two ways to land it: drop parts and widen the kept ones (the meadow, and the cull's bands of
+//   the first parts: the parts are generated in a random order, so any first ones are a fair
+//   subset), or scale a record to nothing by the same share.
 
 /** The share of its parts a record keeps at `distance` (m) from the view camera, beyond
  * `reference` where it keeps them all (1 within it). */
@@ -68,6 +70,19 @@ export function viewSwitchScale( camera: THREE.Camera ): number {
 	return ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] );
 
 }
+
+/** How a plant kind thins (PlantInstances.ts `thin`: a small plant set close, as a fern, which no
+ * far mesh would save much on), by this file's rule: past the level switch's start, the reference
+ * distance, a plant of rank r (a fixed hash of its foot, 0..1) draws while r < ( 1 + fade ) share,
+ * shrinking to nothing over the last fade share of that (so it does not pop as the camera moves),
+ * and the plants kept widen across by 1 / sqrt( share ), so a patch's cover holds (a few per cent
+ * over, from the shrinking ones). The share stops at `least`: past that, a quarter of the plants
+ * stays, each twice as wide, so a lone plant or a small patch never spreads into one giant (the
+ * meadow in tidewater, whose thinning this is, widens its blades at most 3.5 times). */
+export const THIN = { fade: 0.25, least: 0.25 } as const;
+
+/** A thinning kind's share at `distance` past the reference distance `reference` (THIN). */
+export const thinShareNode = ( distance: F, reference: F ): F => max( screenShareNode( distance, reference ), float( THIN.least ) );
 
 /** The far level's share in the switch's band, 0 at `start` (m) and 1 at ( 1 + band ) start, as
  * v = saturate( a d^2 + b ): the band's ends in the screen share's square measure (`screenShare`),

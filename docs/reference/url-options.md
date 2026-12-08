@@ -89,6 +89,15 @@ Contents:
   other variant through `material.userData.terrainVariant`, as `TerrainMaterial.ts` shows.
 - `chunkBorders` shows the world's 16 m chunks as lines above the sea and the meadow, so you can
   tell a seam from a chunk border. The GUI's Ground folder control `chunk borders` does the same.
+- `plantBed` loads the plant bed, a testbed for the plant kinds (`packages/island/world/PlantBed.ts`):
+  on the land's most open stretch it plants one plant of each kind in a row and a patch of each
+  behind it, and clears the island's own bamboo from that stretch. The parity views `bed-near`,
+  `bed-mid`, `bed-far` and `bed-island` frame it (`tools/island/parity/views.mjs`); debug pages
+  expose its centre and bearing as `window.__PONLAI__.plantBed`. Without it, nothing changes.
+- `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
+  `banana`, `palm`), or all four when named bare, over the island's groves in place of their
+  bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the
+  kinds' cost at the island's scale, not a placement of the island's plants.
 
 ## Sky and weather
 
@@ -527,7 +536,8 @@ the island's or the game's.
     map goes back to its stepped redraws. It is live, so `--toggle "s.flags.shadowWind = on"` times
     the swaying shadows.
   - The meadow's construction, read at load: `grassDensity:<k>` (scales the blades per m^2 over the
-    meadow's 125), `grassWidth:<k>`, and `grassLod:true` (the LOD, off by default).
+    meadow's 125), `grassWidth:<k>`, and `grassLod:false` (no thinning of the far blades, which is
+    on by default).
   - `grassMask:true` paints the blades flat red for `img.py stats --cover`
     (`packages/island/world/Grass.ts`). `grassMask:exact` draws them unlit in a red far above any
     radiance, so each pixel's coverage is exact in the opaque colour. `grassMask:albedo` draws them
@@ -831,6 +841,8 @@ the two equal).
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
 | `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
 | `birds` | `off` | on | island | `off`: the island without its seabirds |
+| `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
+| `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |

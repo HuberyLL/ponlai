@@ -131,6 +131,7 @@ give: automation, A/B statistics and our own pass names.
 | Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
 | Whether every flight of the seabirds flies on worlds of every size, the same each way, clear of the land, the sea and the bamboo, and whether the birds perch, plunge, float and flee from the islanders | `tools/island/verify-sea-life.mjs --birds` |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
+| Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the fern, the banana, the coconut palm) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |

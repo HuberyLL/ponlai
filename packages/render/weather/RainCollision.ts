@@ -122,7 +122,7 @@ export class RainCollision {
 	}
 
 	/** Draw the height of every mesh under `roots` (skinned figures excepted: they move). Each
-	 * material's rest-pose position and alpha test are kept, so blades and leaf cards print
+	 * material's rest-pose position and alpha test (or a cut-out leaf's shadow mask) are kept, so blades and leaf cards print
 	 * their own shapes rather than their bounding quads. A closed solid's cast position is the sun
 	 * shadow's push away from the light (SunShadow.castFrontFaces), not a pose: it follows the sun,
 	 * so a map drawn with it would depend on the hour it was drawn at; such a material prints its
@@ -233,6 +233,12 @@ export class RainCollision {
 
 			material.alphaMap = node.alphaMap;
 			material.alphaTest = node.alphaTest;
+
+		} else {
+
+			// a leaf cut out in its shader (vegetation/Material.ts `cutout`): the cut its shadow takes
+			const mask = ( node as unknown as { maskShadowNode: THREE.Node<'bool'> | null } ).maskShadowNode;
+			if ( mask ) ( material as unknown as { maskNode: THREE.Node<'bool'> } ).maskNode = mask;
 
 		}
 		material.outputNode = vec4( positionWorld.y, 0, 0, 1 );

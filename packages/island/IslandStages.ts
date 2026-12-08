@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, bakeBarkMaps, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -47,7 +47,14 @@ import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
-import { buildBamboo, bambooKinds } from './world/Bamboo.ts';
+import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
+import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
+import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
+import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
+import { Fern, fernKind } from './world/Fern.ts';
+import { Banana, bananaKind } from './world/Banana.ts';
+import { Palm, palmKinds } from './world/Palm.ts';
+import { PALM_BARK } from './world/PalmMaterials.ts';
 import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
@@ -107,6 +114,8 @@ export interface IslandParts {
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
 	bamboo: Bamboo;
+	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
+	plantBed: PlantBed | null;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -361,7 +370,8 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 
 	}
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
-	// map and the opaque prepass take them with the floor. The tier's `seaFloor` sets the share of
+	// map and the opaque prepass take them with the floor; its seagrass and Sargassum are plants,
+	// registered with the vegetation (`createVegetation`). The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
 	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
 	world.group.add( island.floorLife.group );
@@ -438,11 +448,39 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
 	// the bamboo over the whole island, instances of a few prototypes at two levels (Bamboo.ts,
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
-	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() } );
+	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
+	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
+	// (`plantStand`: the bed, and one of its kinds or all four over the island's groves in place of
+	// their bamboo)
+	const standKind = params.has( 'plantStand' ) ? params.get( 'plantStand' ) ?? '' : null;
+	const stand = standKind === null ? null : { culms: islandCulms( data ), kinds: STAND_KINDS.filter( ( k ) => standKind === '' || k === standKind ) };
+	const bed = params.has( 'plantBed' ) || stand ? pickBed( data, island.landInfo.centroid, stand ) : null;
+	island.plantBed = bed;
+	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, bed );
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
 	// (the birds keep clear of its crowns)
 	island.birds?.standOver( bamboo.sites().culms );
+	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
+	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
+	// the bed's broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
+	// (BroadleafMaterials.ts)
+	if ( bed ) {
+
+		const trees = new Broadleaf( bed.trees, { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
+		for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
+		// and its ferns (Fern.ts), cut in the shader (FernMaterials.ts)
+		vegetation.add( fernKind( new Fern( bed.ferns, shared ) ) );
+		// and its bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
+		vegetation.add( bananaKind( new Banana( bed.bananas, shared ) ) );
+		// and its palms (Palm.ts), their fronds cut in the shader, their bark baked once
+		// (PalmMaterials.ts)
+		const palms = new Palm( bed.palms, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
+		for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
+
+	}
+	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
+	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
 	// with the island, its stones and floor as the ground, and the registry takes no more
 	placeVegetation( render, vegetation, { ground: [ world.group ] } );
