@@ -131,6 +131,12 @@ it keeps the rule this way:
 - The same start and the same number of steps give the same state on every run: no wall clock, no
   thread count, no order taken from an unordered collection.
 - A paused page takes no step, so the test mode's frame is still bit-identical between runs.
+- It may run in full only near the camera's view and move what lies out of it by a cheaper rule
+  (the fish schools: a school out of sight is carried whole with its target). The camera is then
+  one of its inputs: with a still camera, a load and a scene jump both start every part as the
+  camera sees it, so a jump's frame still equals a fresh load's with the same camera, and the test
+  mode's frames stay bit-identical. Where an unseen part ends up depends on where the camera
+  looked; headless, with no camera, every part runs in full.
 
 A stepped simulation gives up one thing: a clock set to an hour no longer draws what a clock run to
 that hour draws, because its state depends on how long it has run since its start. So it is for
