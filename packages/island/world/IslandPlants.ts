@@ -1,0 +1,248 @@
+import { hash3i, mulberry32, smoothstep } from '../../render/data.ts';
+import { GROVES, groveAt } from './BambooGroves.ts';
+import { sampleField, surfaceHeights } from './ChunkMerge.ts';
+import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite } from './PlantBed.ts';
+import { sampleRimGround } from './RimGround.ts';
+import { SEABED_TILE } from './SeabedTile.ts';
+import { beachShare, inlandDepth } from './Terrain.ts';
+import type { WorldData } from './types.ts';
+import { coastGround, LAND_REACH } from './WorldShapes.ts';
+
+// The island's plants beside the bamboo: a few broadleaf trees, banana clumps, ferns and palms.
+//
+// The island is a flat land to build on, so it holds few plants, and each kind stands where it
+// gives the land a layer of its own (docs/design/island.md, What grows): the bamboo's groves in a
+// ring round the open middle (BambooGroves.ts), and beside them:
+// - The broadleaf trees (Broadleaf.ts): lone trees on the open meadow, landmarks far apart. One per
+//   `per` m² of the land (`least` to `most`), each standing `inland` m in from the coast (off its
+//   walk, WalkLoop.ts), `clear` m clear of every grove and `room` m from the others.
+// - The banana clumps (Banana.ts): in small groups on the open side of a grove's edge, where the
+//   meadow meets the culms. Each cell of a world lattice (`cell`) looks for a point on a grove's
+//   edge (`edge`: the groves' density there) and, by its own draw (`chance`), starts a group there:
+//   `clumps` clumps along the edge, `spread` m apart, each `out` m out from it (down the density's
+//   slope) where the groves' density is under `open`.
+// - The ferns (Fern.ts): in the shade at a grove's edge, just inside it (`shade`: the groves'
+//   density, kept by `shadeChance`), in a ring under each broadleaf tree's crown (`crown`), and
+//   now and then along the top of a cliff, between its edge and the coast's walk (`cliff`: at least
+//   `inset` m in from the edge by the rim ground and less than `inland` m in from the coast),
+//   smaller there.
+// - The palms (Palm.ts): only on a beach, above its swash, alone or in groups of a few, leaning out
+//   to the sea. Each cell of a world lattice (`cell`) looks for a point on a beach's sand (`sand`,
+//   at least `above` m over the sea, where the coast is beach: Terrain.ts `beachShare`) and, by its
+//   own draw (`chance`), starts a group there, so their count follows the beach's length, up to
+//   `most` (the groups first by a hash of their cell) where a beach runs all the way round. None on
+//   a rock coast; `above` keeps them over the swash, on the beach's upper half.
+// Every plant keeps a room clear of those placed before it (`room`, by kind: the trees first, then
+// the palms, the bananas and the ferns), so none stands in another's crown. Each kind's places are
+// drawn from a hash of their world lattice cell and the land's fields alone, the same on every load
+// of one world and for any land; a plant's `tint` is its seed, which names it.
+// Plain numbers and no three.js.
+
+export const PLANTS = {
+	trees: { per: 2000, least: 1, most: 5, inland: 7, clear: 10, room: 26, lattice: 2 },
+	bananas: { cell: 9, tries: 24, edge: [ 0.02, 0.6 ] as const, chance: 0.8, clumps: [ 2, 5 ] as const, spread: 2.2, out: [ 1.2, 3.5 ] as const, open: 0.15 },
+	ferns: {
+		cell: 1.6, shade: [ 0.35, 0.9 ] as const, shadeChance: 0.4,
+		crown: { count: [ 5, 9 ] as const, ring: [ 1.6, 4.5 ] as const },
+		cliff: { inset: 1.2, inland: 5, chance: 0.06, scale: [ 0.7, 1 ] as const },
+	},
+	palms: { cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12 },
+	room: { broadleaf: 9, palm: 5, banana: 3, fern: 1.4 },
+};
+
+/** The island's plants of each kind (see the header). */
+export interface IslandPlants {
+	trees: BroadleafSite[];
+	ferns: FernSite[];
+	bananas: BananaSite[];
+	palms: PalmSite[];
+}
+
+type Kind = keyof typeof PLANTS.room;
+
+/** The plants on `data`'s land (see the header). */
+export function plantIsland( data: WorldData ): IslandPlants {
+
+	const g = data.grids.terrain, top = surfaceHeights( data );
+	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
+	const box = chunks.reduce( ( b, { ci, cj } ) => ( {
+		x0: Math.min( b.x0, ci * SEABED_TILE ), z0: Math.min( b.z0, cj * SEABED_TILE ),
+		x1: Math.max( b.x1, ( ci + 1 ) * SEABED_TILE ), z1: Math.max( b.z1, ( cj + 1 ) * SEABED_TILE ),
+	} ), { x0: Infinity, z0: Infinity, x1: - Infinity, z1: - Infinity } );
+	const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
+	const stream = ( i: number, j: number, salt: number ) => mulberry32( ( hash3i( i, j, salt ) * 4294967296 ) >>> 0 );
+	const coast = { sand: 0, bank: 0 };
+	const sandAt = ( x: number, z: number ) => {
+
+		const d = sampleField( data.shore, x, z );
+		if ( Math.abs( d ) >= LAND_REACH ) return 0;
+		coastGround( g, d, x, z, coast );
+		return coast.sand;
+
+	};
+	// the land's top, off the cliff's edge
+	const onTop = ( x: number, z: number, inset: number ) => sampleRimGround( data.rimGround, x, z ).distance < - inset;
+	// the way out of the groves at ( x, z ) (unit, or null where they are flat)
+	const outOfGroves = ( x: number, z: number ) => {
+
+		const e = 0.5, gx = groveAt( x + e, z ) - groveAt( x - e, z ), gz = groveAt( x, z + e ) - groveAt( x, z - e ), l = Math.hypot( gx, gz );
+		return l > 1e-4 ? { x: - gx / l, z: - gz / l } : null;
+
+	};
+
+	// the plants kept so far, by the cell of a lattice of the widest room
+	const most = Math.max( ...Object.values( PLANTS.room ) );
+	const cells = new Map<number, { x: number; z: number; room: number }[]>();
+	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + j + 4096;
+	const keep = ( x: number, z: number, kind: Kind ) => {
+
+		const room = PLANTS.room[ kind ], ci = Math.floor( x / most ), cj = Math.floor( z / most );
+		for ( let j = cj - 1; j <= cj + 1; j ++ ) for ( let i = ci - 1; i <= ci + 1; i ++ ) {
+
+			for ( const p of cells.get( key( i, j ) ) ?? [] ) if ( Math.hypot( p.x - x, p.z - z ) < ( p.room + room ) / 2 ) return false;
+
+		}
+		const k = key( ci, cj );
+		if ( ! cells.has( k ) ) cells.set( k, [] );
+		cells.get( k )!.push( { x, z, room } );
+		return true;
+
+	};
+	// every cell of a world lattice of `cell` m over the land's chunks, in row order
+	const lattice = ( cell: number, visit: ( i: number, j: number ) => void ) => {
+
+		for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) for ( let i = Math.floor( box.x0 / cell ); i * cell < box.x1; i ++ ) visit( i, j );
+
+	};
+
+	// --- the broadleaf trees: lone, on the open meadow, far apart
+	const T = PLANTS.trees, trees: BroadleafSite[] = [];
+	const candidates: { x: number; z: number; rank: number }[] = [];
+	let land = 0;
+	const ring = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( k ) => [ Math.cos( k * Math.PI / 4 ), Math.sin( k * Math.PI / 4 ) ] );
+	lattice( T.lattice, ( i, j ) => {
+
+		const x = ( i + 0.5 ) * T.lattice, z = ( j + 0.5 ) * T.lattice, depth = inlandDepth( g, x, z );
+		if ( depth > 0 ) land ++;
+		if ( depth < T.inland || ! onTop( x, z, 1 ) || groveAt( x, z ) > 0 ) return;
+		for ( const s of [ 0.5, 1 ] ) for ( const [ cx, cz ] of ring ) if ( groveAt( x + cx * T.clear * s, z + cz * T.clear * s ) > 0 ) return;
+		candidates.push( { x, z, rank: hash3i( i, j, 7411 ) } );
+
+	} );
+	const count = Math.min( T.most, Math.max( T.least, Math.round( land * T.lattice * T.lattice / T.per ) ) );
+	candidates.sort( ( a, b ) => a.rank - b.rank );
+	for ( const c of candidates ) {
+
+		if ( trees.length >= count ) break;
+		if ( trees.some( ( t ) => Math.hypot( t.x - c.x, t.z - c.z ) < T.room ) ) continue;
+		keep( c.x, c.z, 'broadleaf' );
+		const rng = mulberry32( ( c.rank * 4294967296 ) >>> 0 );
+		trees.push( { x: c.x, y: top( c.x, c.z ), z: c.z, yaw: rng() * Math.PI * 2, scale: range( BED.trees.scale, rng() ), prototype: Math.floor( rng() * BED.trees.count ), tint: rng() } );
+
+	}
+
+	// --- the palms: on a beach's sand, alone or a few together, leaning out to the sea
+	const P = PLANTS.palms, palms: PalmSite[] = [];
+	const onBeach = ( x: number, z: number ) => beachShare( g, x, z ) >= P.beach && sandAt( x, z ) >= P.sand && top( x, z ) >= P.above;
+	const groups: { at: { x: number; z: number }; rng: () => number; rank: number }[] = [];
+	lattice( P.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 5501 );
+		if ( rng() >= P.chance ) return;
+		for ( let t = 0; t < P.tries; t ++ ) {
+
+			const x = ( i + rng() ) * P.cell, z = ( j + rng() ) * P.cell;
+			if ( onBeach( x, z ) ) return void groups.push( { at: { x, z }, rng, rank: hash3i( i, j, 5503 ) } );
+
+		}
+
+	} );
+	groups.sort( ( a, b ) => a.rank - b.rank );
+	for ( const { at, rng } of groups ) {
+
+		const n = Math.round( range( P.group, rng() ) );
+		for ( let k = 0; k < n && palms.length < P.most; k ++ ) {
+
+			const a = rng() * Math.PI * 2, r = k === 0 ? 0 : P.spread * ( 0.6 + 0.8 * rng() );
+			const x = at.x + Math.cos( a ) * r, z = at.z + Math.sin( a ) * r;
+			// out to the sea: down the land's distance, turned a little
+			const e = 1, out = Math.atan2( inlandDepth( g, x, z - e ) - inlandDepth( g, x, z + e ), inlandDepth( g, x - e, z ) - inlandDepth( g, x + e, z ) ) + ( rng() - 0.5 ) * 0.8;
+			const B = BED.palms, prototype = Math.floor( rng() * B.prototypes ), tint = rng(), height = range( B.height, rng() ), scale = range( B.scale, rng() ), lean = range( B.lean, rng() ), curve = rng();
+			if ( ! onBeach( x, z ) || ! keep( x, z, 'palm' ) ) continue;
+			palms.push( { x, y: top( x, z ), z, yaw: out, prototype, tint, height, scale, lean, curve } );
+
+		}
+
+	}
+
+	// --- the bananas: small groups on the open side of a grove's edge
+	const B = PLANTS.bananas, bananas: BananaSite[] = [];
+	const open = ( x: number, z: number ) => inlandDepth( g, x, z ) >= GROVES.ring[ 0 ] && onTop( x, z, 1 ) && groveAt( x, z ) < B.open;
+	lattice( B.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 6607 );
+		if ( rng() >= B.chance ) return;
+		let at: { x: number; z: number; out: { x: number; z: number } } | null = null;
+		for ( let t = 0; t < B.tries && ! at; t ++ ) {
+
+			const x = ( i + rng() ) * B.cell, z = ( j + rng() ) * B.cell, d = groveAt( x, z ), out = outOfGroves( x, z );
+			if ( d >= B.edge[ 0 ] && d <= B.edge[ 1 ] && out && inlandDepth( g, x, z ) >= GROVES.ring[ 0 ] ) at = { x, z, out };
+
+		}
+		if ( ! at ) return;
+		const n = Math.round( range( B.clumps, rng() ) );
+		for ( let k = 0; k < n; k ++ ) {
+
+			// along the edge and a little out from it
+			const along = ( k - ( n - 1 ) / 2 ) * B.spread + ( rng() - 0.5 ) * 0.8, outward = range( B.out, rng() );
+			const x = at.x - at.out.z * along + at.out.x * outward, z = at.z + at.out.x * along + at.out.z * outward;
+			const yaw = rng() * Math.PI * 2, scale = range( BED.bananas.scale, rng() ), prototype = Math.floor( rng() * BED.bananas.prototypes ), tint = rng();
+			if ( ! open( x, z ) || ! keep( x, z, 'banana' ) ) continue;
+			bananas.push( { x, y: top( x, z ), z, yaw, scale, prototype, tint } );
+
+		}
+
+	} );
+
+	// --- the ferns: in a grove's edge's shade, under the trees' crowns, now and then on a cliff's top
+	const F = PLANTS.ferns, ferns: FernSite[] = [];
+	const fern = ( x: number, z: number, rng: () => number, scale: readonly [ number, number ] ) => {
+
+		const yaw = rng() * Math.PI * 2, s = range( scale, rng() ), prototype = Math.floor( rng() * BED.ferns.prototypes ), tint = rng();
+		if ( ! keep( x, z, 'fern' ) ) return;
+		ferns.push( { x, y: top( x, z ) - BED.ferns.sink, z, yaw, scale: s, prototype, tint } );
+
+	};
+	for ( const [ t, tree ] of trees.entries() ) {
+
+		const rng = stream( t, 0, 8803 ), n = Math.round( range( F.crown.count, rng() ) );
+		for ( let k = 0; k < n; k ++ ) {
+
+			const a = ( k + rng() ) / n * Math.PI * 2, r = range( F.crown.ring, rng() );
+			const x = tree.x + Math.cos( a ) * r, z = tree.z + Math.sin( a ) * r;
+			if ( onTop( x, z, 1 ) ) fern( x, z, rng, BED.ferns.scale );
+
+		}
+
+	}
+	lattice( F.cell, ( i, j ) => {
+
+		const rng = stream( i, j, 9901 );
+		const x = ( i + 0.15 + 0.7 * rng() ) * F.cell, z = ( j + 0.15 + 0.7 * rng() ) * F.cell, draw = rng();
+		const d = groveAt( x, z );
+		if ( d >= F.shade[ 0 ] && d <= F.shade[ 1 ] ) {
+
+			// most likely midway into the edge's shade
+			const mid = 1 - Math.abs( ( d - F.shade[ 0 ] ) / ( F.shade[ 1 ] - F.shade[ 0 ] ) * 2 - 1 );
+			if ( draw < F.shadeChance * smoothstep( 0, 0.5, mid ) && onTop( x, z, 0.6 ) ) fern( x, z, rng, BED.ferns.scale );
+			return;
+
+		}
+		const C = F.cliff;
+		if ( draw < C.chance && onTop( x, z, C.inset ) && inlandDepth( g, x, z ) < C.inland && beachShare( g, x, z ) < 0.3 ) fern( x, z, rng, C.scale );
+
+	} );
+
+	return { trees, ferns, bananas, palms };
+
+}

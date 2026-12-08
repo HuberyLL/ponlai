@@ -101,7 +101,7 @@ import { floorAt, seabedFloor, FLOOR_BOTTOM, FLOOR_STEP } from './Bathymetry.ts'
 import { buildFloorTile, floorCells, landGround, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
 import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
-import { groveSky, setPlants } from './BambooGroves.ts';
+import { groveSky, setGroveLand, setPlants } from './BambooGroves.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
 import { boundedSceneField, contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
 import { bakeProbes, PROBE_NEAR } from './AmbientProbes.ts';
@@ -518,6 +518,7 @@ export function buildChunk( window: LandField, ci: number, cj: number, options: 
 
 	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
 	setPlants( plants );
+	setGroveLand( window.grids.terrain );
 	const timings: Record<string, number> = {};
 	// eslint-disable-next-line ponlai/scene-clock -- the build's timings, a readout
 	const t0 = performance.now();

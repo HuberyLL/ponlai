@@ -132,4 +132,4 @@ Test mode
 Yunpeng
 : A herb of the old texts: single clumps of straight white stalks far apart on the open meadow,
   which glow softly at night (`packages/island/world/Yunpeng.ts`;
-  [The island](../design/island.md#the-yunpeng)).
+  [The island](../design/island.md#the-yunpeng-parked)).

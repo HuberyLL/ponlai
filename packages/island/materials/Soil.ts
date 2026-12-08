@@ -19,8 +19,9 @@ import type { ShoreField } from '../../render/data.ts';
 // GROVE_CELL and filled in between), and the land's height (the height map, over
 // ISLAND_TOP +- SOIL_LEVEL_RANGE, in 16 bits: G the high byte, B the low, which linear filtering
 // recombines: about 0.14 mm a step) for the meadow's top (both TerrainMaterial.ts). The map is made
-// before the world, with the land's height level at ISLAND_TOP; the world's heights are written in
-// once it has loaded (`setSoilLevels`). The rest are functions of the world position alone. One array of the two keeps
+// before the world, with the land's height level at ISLAND_TOP and no groves; the world's heights
+// and the groves, which follow the land, are written in once it has loaded (`setSoilLevels`,
+// `setSoilGroves`). The rest are functions of the world position alone. One array of the two keeps
 // the terrain's fragment stage within WebGPU's 16 sampled textures. The meadow's blades read the
 // groves' density too, at their roots (world/Grass.ts `aoCanopy`, `grass.ao.canopy`), through a
 // base node the map is set on when it is made (`soilGroveAt`).
@@ -73,6 +74,29 @@ export function setSoilShore( map: THREE.DataArrayTexture, shore: ShoreField, te
 			data[ layer + k + 3 ] = pack( c.sand );
 
 		}
+
+	}
+	map.needsUpdate = true;
+
+}
+
+/** Writes the bamboo's groves (BambooGroves.ts `groveAt`, which follow the land: `setGroveLand`
+ * first) into the map's second layer's R, drawn at GROVE_CELL and read bilinearly at the texels. */
+export function setSoilGroves( map: THREE.DataArrayTexture ): void {
+
+	const data = map.image.data as Uint8Array;
+	// the groves at GROVE_CELL, read bilinearly at the soil's texels
+	const n = Math.round( SOIL_EXTENT / GROVE_CELL ) + 1, grove = new Float32Array( n * n );
+	const at = ( i: number ) => i * GROVE_CELL - SOIL_EXTENT / 2;
+	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) grove[ j * n + i ] = groveAt( at( i ), at( j ) );
+	const layer = SOIL_SIZE * SOIL_SIZE * 4;
+	for ( let row = 0; row < SOIL_SIZE; row ++ ) for ( let column = 0; column < SOIL_SIZE; column ++ ) {
+
+		const u = ( column + 0.5 ) / SOIL_SIZE * ( n - 1 ), v = ( row + 0.5 ) / SOIL_SIZE * ( n - 1 );
+		const i = Math.min( Math.floor( u ), n - 2 ), j = Math.min( Math.floor( v ), n - 2 ), fu = u - i, fv = v - j;
+		const lerp = ( f: Float32Array ) => ( f[ j * n + i ] * ( 1 - fu ) + f[ j * n + i + 1 ] * fu ) * ( 1 - fv ) + ( f[ ( j + 1 ) * n + i ] * ( 1 - fu ) + f[ ( j + 1 ) * n + i + 1 ] * fu ) * fv;
+		const k = layer + ( row * SOIL_SIZE + column ) * 4;
+		data[ k ] = pack( lerp( grove ) );
 
 	}
 	map.needsUpdate = true;
@@ -187,22 +211,6 @@ export function createSoilTexture(): THREE.DataArrayTexture {
 			data[ k + 3 ] = pack( soil.variation );
 
 		}
-
-	}
-
-	// the groves at GROVE_CELL, read bilinearly at the soil's texels
-	const n = Math.round( SOIL_EXTENT / GROVE_CELL ) + 1, grove = new Float32Array( n * n );
-	const at = ( i: number ) => i * GROVE_CELL - SOIL_EXTENT / 2;
-	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) grove[ j * n + i ] = groveAt( at( i ), at( j ) );
-
-	const layer = SOIL_SIZE * SOIL_SIZE * 4;
-	for ( let row = 0; row < SOIL_SIZE; row ++ ) for ( let column = 0; column < SOIL_SIZE; column ++ ) {
-
-		const u = ( column + 0.5 ) / SOIL_SIZE * ( n - 1 ), v = ( row + 0.5 ) / SOIL_SIZE * ( n - 1 );
-		const i = Math.min( Math.floor( u ), n - 2 ), j = Math.min( Math.floor( v ), n - 2 ), fu = u - i, fv = v - j;
-		const lerp = ( f: Float32Array ) => ( f[ j * n + i ] * ( 1 - fu ) + f[ j * n + i + 1 ] * fu ) * ( 1 - fv ) + ( f[ ( j + 1 ) * n + i ] * ( 1 - fu ) + f[ ( j + 1 ) * n + i + 1 ] * fu ) * fv;
-		const k = layer + ( row * SOIL_SIZE + column ) * 4;
-		data[ k ] = pack( lerp( grove ) );
 
 	}
 

@@ -9,15 +9,15 @@ import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 import type { PlantBed } from './PlantBed.ts';
 
-// Penglai's bamboo: the culms built where the groves place them, over the whole island.
+// Penglai's bamboo: the culms built where the groves place them, in a ring round the island's middle.
 //
 // Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi
 // ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves
 // ringing like bells and chimes. The text gives the bamboo its name, not its look. Its kin here is a
 // green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
 // yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
-// it, the narrow leaves in fans at the twigs' ends. It grows over the whole island in groves and
-// single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
+// it, the narrow leaves in fans at the twigs' ends. It grows in a few groves round the island's open
+// middle and single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
 // module builds the culms there, the material colours them (BambooMaterials.ts).
 //
 // A culm's form, after groves of Phyllostachys:
