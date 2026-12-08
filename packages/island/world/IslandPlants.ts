@@ -40,11 +40,11 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 
 export const PLANTS = {
 	trees: { per: 2000, least: 1, most: 5, inland: 7, clear: 10, room: 26, lattice: 2 },
-	bananas: { cell: 9, tries: 24, edge: [ 0.02, 0.6 ] as const, chance: 0.8, clumps: [ 2, 5 ] as const, spread: 2.2, out: [ 1.2, 3.5 ] as const, open: 0.15 },
+	bananas: { cell: 8, tries: 32, edge: [ 0.02, 0.6 ] as const, chance: 1, clumps: [ 2, 5 ] as const, spread: 2.2, out: [ 1.2, 3.5 ] as const, open: 0.15 },
 	ferns: {
-		cell: 1.6, shade: [ 0.35, 0.9 ] as const, shadeChance: 0.4,
-		crown: { count: [ 5, 9 ] as const, ring: [ 1.6, 4.5 ] as const },
-		cliff: { inset: 1.2, inland: 5, chance: 0.06, scale: [ 0.7, 1 ] as const },
+		cell: 1.6, shade: [ 0.35, 0.9 ] as const, shadeChance: 0.9,
+		crown: { count: [ 7, 11 ] as const, ring: [ 1.6, 4.5 ] as const },
+		cliff: { inset: 1.2, inland: 5, chance: 0.15, scale: [ 0.7, 1 ] as const },
 	},
 	palms: { cell: 8, tries: 12, sand: 0.6, above: 0.45, beach: 0.5, chance: 0.5, group: [ 1, 4 ] as const, spread: 2.6, most: 12 },
 	room: { broadleaf: 9, palm: 5, banana: 3, fern: 1.4 },
