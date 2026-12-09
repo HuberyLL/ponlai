@@ -36,8 +36,9 @@
 // quarter of them and at most four kept back), then the one that spreads its own work over the
 // cores. The cheap ones: the type check (`npm run typecheck`), the code lint (`npm run lint`,
 // tools/repo/lint/plugin.mjs), verify-layers, verify-entry-points, verify-settings,
-// verify-file-size, verify-headers (the modules' header first lines), verify-tool-manuals (the
-// tools' manuals and `--help`), verify-three-internals and verify-kit (tools/repo/),
+// verify-file-size, verify-comment-refs (the files and names the code's comments point at),
+// verify-headers (the modules' header first lines), verify-tool-manuals (the tools' manuals and
+// `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
 // verify-game, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
@@ -147,6 +148,7 @@ const cheap = [
 	[ 'verify-entry-points', node( 'repo/verify-entry-points.mjs' ) ],
 	[ 'verify-settings', node( 'repo/verify-settings.mjs' ) ],
 	[ 'verify-file-size', node( 'repo/verify-file-size.mjs' ) ],
+	[ 'verify-comment-refs', node( 'repo/verify-comment-refs.mjs' ) ],
 	[ 'verify-headers', node( 'repo/verify-headers.mjs' ) ],
 	[ 'verify-tool-manuals', node( 'repo/verify-tool-manuals.mjs' ) ],
 	[ 'verify-three-internals', node( 'repo/verify-three-internals.mjs' ) ],

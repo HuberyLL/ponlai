@@ -180,6 +180,7 @@ give: automation, A/B statistics and our own pass names.
 | Each translated page (`*.zh-CN.md`) against its English page: headings, code, links and tables | `tools/repo/verify-translations.mjs` |
 | Every path to a doc, skill or tool written in tracked text exists (`npm run lint:docs`) | `tools/repo/verify-doc-paths.mjs` |
 | The root `AGENTS.md` within its budget, each folder's `AGENTS.md` imported by a `CLAUDE.md` beside it, each long docs page opening with its contents (`npm run lint:docs`) | `tools/repo/verify-doc-shape.mjs` |
+| Every file a code comment names exists, and a name it places in that file occurs there | `tools/repo/verify-comment-refs.mjs` |
 | Every source file under `packages/` and `app/` opens its header with one sentence of purpose | `tools/repo/verify-headers.mjs` |
 | Every entry tool answers `--help` from its header manual | `tools/repo/verify-tool-manuals.mjs` |
 

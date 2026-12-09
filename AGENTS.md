@@ -147,15 +147,15 @@ without an error. Its rules for every layer, by section (the render pipeline's o
 
 ## What the checks hold
 
-`npm run check` holds these, and its failures say what to write instead: shaders in TSL only, never
+`npm run check` holds these, and its failures say what to write instead: shaders in TSL only, no
 WGSL or GLSL strings; TSL's `mix`, `step`, `smoothstep` in the function form; no `DynamicDrawUsage`;
 one owner of timestamp queries; vegetation found by `userData.vegetation`, not `alphaToCoverage`;
-imports only from the layers below; a package imported only through its entry points (add a newly
-needed name there); each `userData` key on its layer's list; a plant kind, a kind of local light or
-an extra pass declares its cost setting and test-mode behaviour; a sea creature's fins and
-flippers are closed solids rooted inside its body (`verify-appendages`); three.js internals
-used only in `packages/render/three/`; nothing binary or over 1 MiB in git; REUSE, and SPDX tags in
-every `/*!` notice. Run `npm run lint:docs` before a commit that changes Markdown.
+imports only from the layers below; a package imported only through its entry points (add a name
+there); each `userData` key on its layer's list; a plant kind, a kind of local light or an extra
+pass declares its cost setting and test-mode behaviour; sea creatures' fins are closed solids rooted
+in the body (`verify-appendages`); three.js internals used only in `packages/render/three/`; the
+files and names a comment cites exist; nothing binary or over 1 MiB in git; REUSE and SPDX tags in
+`/*!` notices. Run `npm run lint:docs` before a commit that changes Markdown.
 
 ## Checks run by hand
 
