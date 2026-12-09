@@ -174,7 +174,7 @@ give: automation, A/B statistics and our own pass names.
 | The app's settings against their docs and the tools' addresses | `tools/repo/verify-settings.mjs` |
 | The three.js internals the code depends on, against the installed three | `tools/repo/verify-three-internals.mjs` |
 | The code lint's own rules (the rules themselves: `tools/repo/lint/plugin.mjs`) | `tools/repo/verify-lint.mjs` |
-| No code file grows past its line limit | `tools/repo/verify-file-size.mjs` |
+| No code file under `packages/`, `app/` or `tools/` grows past its line limit, and which are near it | `tools/repo/verify-file-size.mjs` |
 | The generic tools stay apart from the project | `tools/repo/verify-kit.mjs` |
 | The skills: their links under `.claude/` (nothing else tracked there), their frontmatter, size, reference files and bindings, and the root `AGENTS.md`'s index of them | `tools/repo/verify-skill-links.mjs` |
 | Each translated page (`*.zh-CN.md`) against its English page: headings, code, links and tables | `tools/repo/verify-translations.mjs` |

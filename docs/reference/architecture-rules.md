@@ -608,9 +608,10 @@ written are listed in the check and may only shrink.
 
 **Why:** no reader, human or model, can hold a longer file whole.
 
-**Enforced by:** [verify-file-size.mjs](../../tools/repo/verify-file-size.mjs) fails on a file
-under [packages/](../../packages/) or [app/](../../app/) over the limit and on a listed one that
-grew; the tools are not counted.
+**Enforced by:** [verify-file-size.mjs](../../tools/repo/verify-file-size.mjs) fails on a code file
+under [packages/](../../packages/), [app/](../../app/) or [tools/](../../tools/) over the limit and
+on a listed one that grew, and warns, without failing, on a file over 1400 lines, so it is split
+before it reaches the limit. The Python tools are not counted.
 
 **Came from:** files had grown past 2000 lines, each holding three or four things that changed for
 different reasons.
