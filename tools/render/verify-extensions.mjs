@@ -2,8 +2,9 @@
 //
 // It registers a plant kind, a kind of local light, an extra pass, scene events and histories of its
 // own, and fails when one needs a change to another file, when a definition without its two
-// declarations (packages/render/Extensions.ts) is accepted, or when a file that owns a registry
-// names one of the scene's definitions. Run it after a change to a registry or a new definition; it
+// declarations (packages/render/Extensions.ts) is accepted, when a definition in the code declares
+// a cost no quality table holds, or when a file that owns a registry names one of the scene's
+// definitions. Run it after a change to a registry or a new definition; it
 // is part of `npm run check`.
 //
 // Usage:
@@ -15,6 +16,14 @@
 // - The two declarations (packages/render/Extensions.ts): a definition without the quality setting
 //   that governs its cost or its test-mode behaviour is refused by `checkDeclarations`, which names
 //   what is missing, and so by every registry below.
+// - The declared costs, read from the code (packages/ and app/, without loading it): a definition is
+//   an object literal with both `cost` and `testMode`. Every string literal in its `cost` is 'none'
+//   or a top-level field of a layer's quality table (each constant typed `QualityTable<...>`; a
+//   dotted path by its first name), since the type is a plain string. In a file that reads a
+//   quality field off a tier reader (`qualityProfile( ... ).x`, `islandQuality().x`, `.quality.x`,
+//   `runtimeQuality.x`, a name bound to a reader's call) or has a parameter typed
+//   `Pick<...Profile, ...>` (a runtime part's function), no definition's `cost` is the bare 'none':
+//   a definition whose file reads a setting names it (a condition naming it counts).
 // - A plant kind (packages/render/vegetation/Registry.ts): a kind of this tool's, with sites and no art,
 //   registers and is drawn with the default plant (DefaultPlant.ts: two cards a site, on a
 //   material tagged as vegetation), and the registry's lists hold its root. Once the registry is
@@ -34,11 +43,16 @@
 //   in the order registered, the ones after the bake apart.
 // - No name of the scene's in the owners: the code of each registry's owner file (comments left
 //   out) holds none of the words in OWNERS for it: the island's plants, lights, passes, events and
-//   kinds are known only where they are defined. A word is matched whole, whatever its case.
+//   kinds are known only where they are defined. A word is matched whole, whatever its case. The
+//   plants' words are FIXED_PLANTS and the words of every literal name of the island's definitions,
+//   less GENERIC, so a new kind with a literal name needs no change here.
 //
 // What it does not check: that a registered definition draws (the GPU tools: a capture), and the
 // kinds' view's rules at work (debug/Classes.ts builds its answer inside a shader's build: the
-// capture of `flags=classes` compares it).
+// capture of `flags=classes` compares it); that a declared cost is the setting that governs the
+// definition (a judgement), or a 'none' in a file that reads a setting through another name (a
+// profile passed in, `loaded.x` of a layer's parts) or that reads none; and names built at run
+// time (the herbs' species, the sea floor's colonies), which FIXED_PLANTS covers by hand.
 //
 // Output: on stdout, `ok` or `FAIL` per check, a count of checks and failures, then PASS or FAIL
 // with each failure.
@@ -52,25 +66,27 @@
 // Exit codes: 0 everything passes; 1 a check failed, a module did not load, or an unknown option.
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { ROOT } from '../kit/root.mjs';
 
 
-// The registries' owner files (under packages/render/) and the scene's words none of their code may hold.
-const PLANTS = [ 'grass', 'yunpeng', 'bamboo', 'meadow', 'culms' ];
-const OWNERS = {
-	'Extensions.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'game' ],
-	'vegetation/Registry.ts': [ ...PLANTS, 'leaves' ],
-	'vegetation/DefaultPlant.ts': [ 'grass', 'yunpeng', 'bamboo', 'meadow', 'culms' ],
-	'lighting/LocalLights.ts': [ ...PLANTS, 'leaves', 'lantern' ],
-	'post/ExtraPass.ts': [ ...PLANTS, 'leaves', 'fallingLeaves', 'leavesPass' ],
-	'post/SceneEvents.ts': [ 'game', 'world', 'island' ],
-	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'islanders', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
-	// (the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure)
-	'debug/Classes.ts': [ 'yunpeng', 'bamboo', 'culms', 'rocks', 'seabed', 'feathers', 'weave', 'hanming', 'topY', 'terrainVariant' ],
-};
+// The plants' words the owners may not hold, beside those taken from the island's definitions'
+// names: words that name no kind (`meadow`, `culms`), and kinds whose names are built at run time
+// (the herbs' species, the sea floor's colonies), which no reading of the code collects.
+const FIXED_PLANTS = [ 'grass', 'yunpeng', 'bamboo', 'meadow', 'culms' ];
+// The words of the definitions' names that name no kind of the scene's: a part of a kind
+// (`pine needles`, `falling leaves`), a word any registry may use for itself (`bed default plant`,
+// `light test`), or the render pipeline's own (the sky's moon, in `moon jellies`).
+const GENERIC = [ 'leaves', 'crowns', 'needles', 'falling', 'default', 'plant', 'bed', 'light', 'test', 'moon' ];
+// Where the definitions are written, scanned for their declarations.
+const SOURCES = [ 'packages', 'app' ];
+// The tier readers: a field read off one of these (`islandQuality().seaFloor`,
+// `render.quality.frameRate`, `runtimeQuality.rainDrops`, a name bound to a reader's call) is a read
+// of a quality setting; so is a parameter typed `Pick<...Profile, ...>` (a runtime part's function).
+const READER_CALLS = new Set( [ 'qualityProfile', 'islandQuality' ] );
+const READER_NAMES = new Set( [ 'quality', 'runtimeQuality' ] );
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -104,6 +120,134 @@ const thrown = ( fn ) => {
 
 };
 
+// ---- the definitions' declarations, read from the code
+
+function sourceFiles( dir ) {
+
+	const out = [];
+	for ( const e of readdirSync( path.join( ROOT, dir ), { withFileTypes: true } ) ) {
+
+		const rel = `${ dir }/${ e.name }`;
+		if ( e.isDirectory() && e.name !== 'node_modules' ) out.push( ...sourceFiles( rel ) );
+		else if ( e.isFile() && e.name.endsWith( '.ts' ) && ! e.name.endsWith( '.d.ts' ) ) out.push( rel );
+
+	}
+	return out;
+
+}
+const propName = ( p ) => ( ts.isPropertyAssignment( p ) || ts.isShorthandPropertyAssignment( p ) ) && p.name && ( ts.isIdentifier( p.name ) || ts.isStringLiteral( p.name ) ) ? p.name.text : null;
+const prop = ( object, name ) => object.properties.find( ( p ) => propName( p ) === name );
+const isText = ( node ) => ts.isStringLiteral( node ) || ts.isNoSubstitutionTemplateLiteral( node );
+const isReaderCall = ( node ) => ts.isCallExpression( node ) && ts.isIdentifier( node.expression ) && READER_CALLS.has( node.expression.text );
+const lineOf = ( source, node ) => source.getLineAndCharacterOfPosition( node.getStart( source ) ).line + 1;
+
+// Each layer's table (a constant typed `QualityTable<...>`): its rows' fields are the settings.
+const tables = [];
+// Each registered definition (an object literal with both declarations), and each file's reads of
+// a quality field by a tier reader (`read` holds the field's name; it is matched against the
+// tables' fields once all are known).
+const definitions = [];
+const reads = new Map();
+for ( const file of SOURCES.flatMap( sourceFiles ) ) {
+
+	const source = ts.createSourceFile( file, readFileSync( path.join( ROOT, file ), 'utf8' ), ts.ScriptTarget.Latest, true );
+	// the names a tier reader's profile is bound to (`const quality = qualityProfile( tier )`)
+	const bound = new Set();
+	const fileReads = [];
+	const visit = ( node ) => {
+
+		if ( ts.isVariableDeclaration( node ) && ts.isIdentifier( node.name ) ) {
+
+			if ( node.type && /^QualityTable\s*</.test( node.type.getText( source ) ) && node.initializer && ts.isObjectLiteralExpression( node.initializer ) ) {
+
+				const fields = new Set();
+				for ( const row of node.initializer.properties ) {
+
+					if ( ts.isPropertyAssignment( row ) && ts.isObjectLiteralExpression( row.initializer ) ) for ( const p of row.initializer.properties ) if ( propName( p ) ) fields.add( propName( p ) );
+
+				}
+				tables.push( { file, name: node.name.text, fields } );
+
+			}
+			if ( node.initializer && isReaderCall( node.initializer ) ) bound.add( node.name.text );
+
+		}
+		if ( ts.isObjectLiteralExpression( node ) && prop( node, 'cost' ) && prop( node, 'testMode' ) ) {
+
+			const name = prop( node, 'name' );
+			const nameNode = name && ts.isPropertyAssignment( name ) ? name.initializer : null;
+			const cost = prop( node, 'cost' );
+			const costNode = ts.isPropertyAssignment( cost ) ? cost.initializer : cost.name;
+			const literals = [];
+			const collect = ( n ) => {
+
+				if ( isText( n ) ) literals.push( n.text );
+				ts.forEachChild( n, collect );
+
+			};
+			collect( costNode );
+			definitions.push( {
+				file, line: lineOf( source, node ),
+				name: nameNode && isText( nameNode ) ? nameNode.text : null,
+				label: nameNode ? nameNode.getText( source ) : '(unnamed)',
+				literals, bareNone: isText( costNode ) && costNode.text === 'none',
+			} );
+
+		}
+		if ( ts.isPropertyAccessExpression( node ) ) {
+
+			const e = node.expression;
+			const reader = isReaderCall( e ) ||
+				( ts.isIdentifier( e ) && ( e.text === 'runtimeQuality' || bound.has( e.text ) ) ) ||
+				( ts.isPropertyAccessExpression( e ) && READER_NAMES.has( e.name.text ) );
+			if ( reader ) fileReads.push( { field: node.name.text, line: lineOf( source, node ), how: node.getText( source ) } );
+
+		}
+		if ( ts.isParameter( node ) && node.type && /\bPick\s*<\s*\w*Profile\b/.test( node.type.getText( source ) ) ) {
+
+			fileReads.push( { field: null, line: lineOf( source, node ), how: `a parameter of type ${ node.type.getText( source ) }` } );
+
+		}
+		ts.forEachChild( node, visit );
+
+	};
+	visit( source );
+	if ( fileReads.length ) reads.set( file, fileReads );
+
+}
+
+const SETTINGS = new Set( tables.flatMap( ( t ) => [ ...t.fields ] ) );
+const tableNames = tables.map( ( t ) => `${ t.file } ${ t.name }` ).join( ', ' );
+check( `the layers' quality tables are found (${ tableNames })`, tables.length >= 2 && SETTINGS.size > 0, `${ tables.length } tables, ${ SETTINGS.size } settings` );
+check( `the registered definitions are found (${ definitions.length })`, definitions.length > 0 );
+const at = ( d ) => `${ d.file }:${ d.line } ${ d.label }`;
+const unknown = definitions.flatMap( ( d ) => d.literals.filter( ( s ) => s !== 'none' && ! SETTINGS.has( s.split( '.' )[ 0 ] ) ).map( ( s ) => `${ at( d ) } declares cost '${ s }', which no layer's quality table holds: write the field of a quality table (${ tableNames }) that governs its cost, or 'none'` ) );
+check( 'every definition\'s cost names a quality setting or \'none\'', unknown.length === 0, unknown.join( '; ' ) );
+const undeclared = definitions.filter( ( d ) => d.bareNone && reads.get( d.file )?.some( ( r ) => r.field === null || SETTINGS.has( r.field ) ) ).map( ( d ) => {
+
+	const r = reads.get( d.file ).filter( ( r ) => r.field === null || SETTINGS.has( r.field ) );
+	return `${ at( d ) } declares cost 'none', but its file reads a quality setting (line ${ r[ 0 ].line }: ${ r[ 0 ].how }): write the setting that governs its cost, or a condition naming it`;
+
+} );
+check( 'no definition in a file that reads a quality setting declares cost \'none\'', undeclared.length === 0, undeclared.join( '; ' ) );
+
+// The plants' words: the fixed ones and the words of the island's literal definition names.
+const named = definitions.filter( ( d ) => d.file.startsWith( 'packages/island/' ) && d.name !== null ).flatMap( ( d ) => d.name.toLowerCase().split( /[^a-z]+/ ) );
+const PLANTS = [ ...new Set( [ ...FIXED_PLANTS, ...named.filter( ( w ) => w !== '' && ! GENERIC.includes( w ) ) ] ) ];
+
+// The registries' owner files (under packages/render/) and the scene's words none of their code may hold.
+const OWNERS = {
+	'Extensions.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'game' ],
+	'vegetation/Registry.ts': [ ...PLANTS, 'leaves' ],
+	'vegetation/DefaultPlant.ts': PLANTS,
+	'lighting/LocalLights.ts': [ ...PLANTS, 'leaves', 'lantern' ],
+	'post/ExtraPass.ts': [ ...PLANTS, 'leaves', 'fallingLeaves', 'leavesPass' ],
+	'post/SceneEvents.ts': [ 'game', 'world', 'island' ],
+	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'islanders', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
+	// (the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure)
+	'debug/Classes.ts': [ 'yunpeng', 'bamboo', 'culms', 'rocks', 'seabed', 'feathers', 'weave', 'hanming', 'topY', 'terrainVariant' ],
+};
+
 // ---- the owners' code, without comments
 
 function codeOf( file ) {
@@ -119,7 +263,7 @@ for ( const [ file, words ] of Object.entries( OWNERS ) ) {
 
 	const code = codeOf( file );
 	const found = words.filter( ( word ) => new RegExp( `(^|[^A-Za-z])${ word }([^A-Za-z]|$)`, 'i' ).test( code ) );
-	check( `packages/render/${ file } names none of the scene's definitions`, found.length === 0, `its code holds ${ found.map( ( w ) => `'${ w }'` ).join( ', ' ) }` );
+	check( `packages/render/${ file } names none of the scene's definitions`, found.length === 0, `its code holds ${ found.map( ( w ) => `'${ w }'` ).join( ', ' ) }: a registry reads its definitions in the order registered, never by name; write that code in the layer that defines them` );
 
 }
 

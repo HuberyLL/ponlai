@@ -160,5 +160,8 @@ The render pipeline's table of how each history is cleared is `render.history`
 - `npm run check` runs `tools/render/verify-extensions.mjs`. It registers definitions of its own at
   every point, checks that one without its declarations is refused, and searches the registries'
   owners for the names of the island's definitions: a registry that names a kind fails it.
+- The same tool reads every definition in `packages/` and `app/`: a `cost` that names no field of a
+  layer's quality table fails it, and so does a bare `'none'` in a file that reads a quality setting
+  (its header lists the readers it recognises).
 - The small scenes and the captures that show a definition:
   [verifying-rendering-changes](../bindings/verifying-rendering-changes.md).

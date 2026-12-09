@@ -610,8 +610,10 @@ pipeline's frame stages, where its order belongs.
 **Enforced by:** [verify-extensions.mjs](../../tools/render/verify-extensions.mjs) registers
 definitions of its own and searches the registries' owners for the names of the island's kinds. It
 searches the owners only, not the files that read a registry, and matches a name as a whole word,
-so not inside a compound identifier (`grassLod`). A registration's `cost` is a string: neither the
-types nor a check confirm that it names a field of a layer's quality table.
+so not inside a compound identifier (`grassLod`). A registration's `cost` is a string, so the same
+tool reads every definition in the code: each name in its `cost` is `'none'` or a field of a layer's
+quality table, and a definition in a file that reads a quality setting does not declare a bare
+`'none'`. Whether the named setting is the one that governs the cost stays a judgement.
 
 **Came from:** a new effect that forgot one of the declarations showed the fault only later: a
 capture that was not reproducible, or a frame time that crept up.
