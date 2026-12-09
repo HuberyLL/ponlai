@@ -18,7 +18,8 @@
 //
 // Under a page that does not keep the player's settings (an automated browser, `graphicsStore=off`)
 // the choices still apply on the page but are not stored.
-import { DEFAULT_QUALITY, GRAPHICS_OPTIONS, changedSettings, graphicsProfile, presetRecord, profileAt, withChoice, withPreset, type GraphicsRecord, type QualityProfile, type QualityTier } from '../packages/render/setup.ts';
+import { DEFAULT_QUALITY, profileAt, type GraphicsRecord, type QualityTier } from '../packages/render/setup.ts';
+import { GRAPHICS } from './Graphics.ts';
 import type { RenderParts, SceneFrame } from '../packages/render/index.ts';
 import type { Game, GraphicsControl } from '../packages/game/index.ts';
 import { STORAGE_KEY, saveGraphics } from './GraphicsSettings.ts';
@@ -39,11 +40,11 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 
 	let record = start;
 	// the live part of the profile, as this load built it and as the player changes it
-	const runtime = structuredClone( render.runtimeQuality ) as QualityProfile;
+	const runtime = GRAPHICS.profile( render.qualityTier );
 
 	const change = ( next: GraphicsRecord ) => {
 
-		const after = graphicsProfile( next ), changed = changedSettings( graphicsProfile( record ), after );
+		const after = GRAPHICS.graphicsProfile( next ), changed = GRAPHICS.changedSettings( GRAPHICS.graphicsProfile( record ), after );
 		record = next;
 		if ( stores ) saveGraphics( pageStore, record );
 		for ( const path of changed ) setPath( runtime as unknown as Record<string, unknown>, path, profileAt( after, path ) );
@@ -56,15 +57,15 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 	};
 
 	return {
-		options: GRAPHICS_OPTIONS,
+		options: GRAPHICS.options,
 		get record() { return record; },
-		set( id, choice ) { change( withChoice( record, id, choice ) ); },
-		setPreset( tier: QualityTier ) { change( withPreset( record, tier ) ); },
+		set( id, choice ) { change( GRAPHICS.withChoice( record, id, choice ) ); },
+		setPreset( tier: QualityTier ) { change( GRAPHICS.withPreset( record, tier ) ); },
 		reset( page ) {
 
-			if ( page === 'graphics' ) return change( withPreset( record, DEFAULT_QUALITY ) );
-			const { options } = presetRecord( DEFAULT_QUALITY );
-			for ( const o of GRAPHICS_OPTIONS ) if ( o.group === 'display' ) change( withChoice( record, o.id, options[ o.id ] ) );
+			if ( page === 'graphics' ) return change( GRAPHICS.withPreset( record, DEFAULT_QUALITY ) );
+			const { options } = GRAPHICS.presetRecord( DEFAULT_QUALITY );
+			for ( const o of GRAPHICS.options ) if ( o.group === 'display' ) change( GRAPHICS.withChoice( record, o.id, options[ o.id ] ) );
 
 		},
 		detect( into ) {

@@ -53,9 +53,15 @@
 // (`setRainShading`), the sun's shadow map's size, which screen-space shades run (the ambient
 // occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
 // haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
-// (FramePacer), whether leaves fall, the share of the reef laid out and the meadow's density (the
-// island's). Every default in the modules themselves is high's.
+// (FramePacer). Every default in the modules themselves is high's.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
+//
+// The table is the render pipeline's part of the quality. A layer above declares its own part
+// beside its code in the same form (a table per tier, its runtime parts, its options:
+// GraphicsOptions.ts `QualityLayer`), as it declares its URL options (Settings.ts), and the app
+// merges the parts (GraphicsOptions.ts `createGraphics`), refusing a name two layers declare. The
+// generic pieces every layer's table uses are here: `QualityTable`, `RuntimeParts` and `profileOf`,
+// which reads a layer's row with the `tier.*` overrides of its own fields.
 //
 // This module imports types only, so the CPU-only tools can read the table under plain node.
 import type { WaterQuality } from './ocean/Water.ts';
@@ -63,7 +69,6 @@ import type { CloudMarch, CloudViewScale } from './sky/CloudModel.ts';
 import type { PostOptions } from './post/PostOptions.ts';
 import type { AAMode } from './post/Antialiasing.ts';
 import { settings } from './Settings.ts';
-
 import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from './QualityTiers.ts';
 export { ACTIVE_QUALITY, DEFAULT_QUALITY, PARKED_QUALITY, QUALITY_TIERS, isParkedQuality, isQualityTier } from './QualityTiers.ts';
 export type { QualityTier } from './QualityTiers.ts';
@@ -117,9 +122,9 @@ export interface TemporalSettings {
 	gtJitters: number;
 }
 
-// Each setting names who reads it. The table is closed: it is the render pipeline's, a new setting
-// is a new field here, and a registered definition (a plant kind, a light source, a pass of the frame)
-// names the field that governs its cost, or that it has none (Extensions.ts `cost`).
+// Each setting names who reads it. A new setting of the render pipeline's is a new field here, and a
+// registered definition (a plant kind, a light source, a pass of the frame) names the field of its
+// layer's table that governs its cost, or that it has none (Extensions.ts `cost`).
 export interface QualityProfile {
 
 	// ---- load
@@ -168,17 +173,6 @@ export interface QualityProfile {
 	// runtime: applied by RenderStages.ts `applySkyQuality` (materials/TextureFiltering.ts
 	// `setTextureFiltering`: the textures' samplers made again)
 	textureFiltering: number;
-	// the meadow's blades per square metre over its own density (1 the look's; `flags=grassDensity`
-	// overrides it)
-	// runtime: applied by the island's IslandStages.ts from `runtimeQuality` each frame
-	// (world/Grass.ts `setMeadowDensity`: the blades' kernels built again)
-	grassDensity: number;
-	// the share of the sea floor's living colonies laid out (the reef's corals and seaweed; the
-	// seagrass stays whole), each kept or left by a hash of its place, so a lower share thins the reef
-	// evenly and keeps the same colonies on every load
-	// runtime: applied by the island's IslandStages.ts from `runtimeQuality` each frame (life/FloorLife.ts
-	// `setDensity`: the sites found at load kept or left again)
-	seaFloor: number;
 	// the rain veil's shells and the sea's ripple layers
 	// runtime: applied by RenderStages.ts `applySkyQuality` (weather/Rain.ts `setRainShading`: the
 	// uniforms its branches read)
@@ -222,24 +216,53 @@ export interface QualityProfile {
 	// bloom) and the vignette
 	// applied to: post/Pipeline.ts `setEffects`
 	effects: { bloom: boolean; flare: boolean; vignette: boolean };
-	// whether leaves fall from the bamboo
-	// read by: the app's frame, each frame (the island's FallingLeaves.ts `enabled`)
-	fallingLeaves: boolean;
 
 }
 
-/** The settings that change on a running page, and where: `applySkyQuality` (RenderStages.ts) applies
- * the sky's, the frame reads the intervals each frame, the sizing takes the render's pixel counts,
- * share and pin (assemble/SceneFrame.ts `setResolution`) and the pacer its rate (`setRate`). A live
- * graphics option sets these only, and the tiers differ in these only, so a preset applies live too
- * (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'skyUpdateInterval', 'environmentEvery', 'refractedSun', 'rainDrops', 'effects', 'fallingLeaves', 'render.dynamic.rows', 'render.dynamic.upscale', 'render.dynamic.pinned', 'render.dynamic.baseline', 'render.dynamic.floor', 'environmentSource', 'rainShading', 'frameRate', 'sharpening', 'sunShadowMap', 'water.mirrorScale', 'ao', 'meadowShadows', 'contactShadows', 'textureFiltering', 'seaFloor','post.hazeGrid', 'grassDensity' ] as const;
+/** A layer's quality table: its profile's row per tier (the render pipeline's `QUALITY`; a layer
+ * above declares its own beside its code, GraphicsOptions.ts `QualityLayer`). */
+export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
+
+/** A layer's runtime parts: each part of the scene that applies runtime settings, by name, with the
+ * paths of the settings it applies, in the order the parts apply. */
+export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
+
+/** The render pipeline's runtime parts, in the order they apply. */
+export const RUNTIME_PARTS = {
+	sky: [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows', 'environmentEvery', 'environmentSource' ],
+	rainDrops: [ 'rainDrops' ],
+	rainShading: [ 'rainShading' ],
+	sharpening: [ 'sharpening' ],
+	effects: [ 'effects' ],
+	// the angle gate; the frame reads the interval
+	refractedSun: [ 'refractedSun' ],
+	sunShadowMap: [ 'sunShadowMap' ],
+	seaMirror: [ 'water.mirrorScale' ],
+	hazeGrid: [ 'post.hazeGrid' ],
+	screenShade: [ 'meadowShadows', 'contactShadows', 'ao' ],
+	textureFiltering: [ 'textureFiltering' ],
+} as const satisfies RuntimeParts;
+
+/** The render pipeline's runtime settings no part applies, and who reads them: the frame each frame
+ * (`frame`: the sky's bake interval), the frame's sizing (`sizing`: assemble/SceneFrame.ts
+ * `setResolution`) and the pacer (`pacer`: its `setRate`). */
+export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>> = {
+	skyUpdateInterval: 'frame',
+	'render.dynamic.rows': 'sizing', 'render.dynamic.upscale': 'sizing', 'render.dynamic.pinned': 'sizing',
+	'render.dynamic.baseline': 'sizing', 'render.dynamic.floor': 'sizing',
+	frameRate: 'pacer',
+};
+
+/** The render pipeline's settings that change on a running page: its parts' and those read where
+ * they are used. A graphics option sets these only, and the tiers differ in these only, so a preset
+ * applies on a running page too (tools/render/verify-graphics-options.mjs). */
+export const RUNTIME_SETTINGS: readonly string[] = [ ...Object.values( RUNTIME_PARTS ).flat(), ...Object.keys( RUNTIME_READ ) ];
 
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
 };
 
-export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = {
+export const QUALITY: QualityTable<QualityProfile> = {
 	high: {
 		aa: 'taa',
 		taa: { ...TAA },
@@ -253,8 +276,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		contactShadows: true,
 		sunShadowMap: 2048,
 		textureFiltering: 8,
-		grassDensity: 1,
-		seaFloor: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
@@ -268,7 +289,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		rainDrops: 49152,
 		effects: { bloom: true, flare: true, vignette: true },
-		fallingLeaves: true,
 	},
 	// Medium and low: each a coherent set chosen from a sweep of every setting against high at 4K
 	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
@@ -289,8 +309,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		contactShadows: true,
 		sunShadowMap: 2048,
 		textureFiltering: 8,
-		grassDensity: 1,
-		seaFloor: 0.6,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -304,7 +322,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
 		rainDrops: 32768,
 		effects: { bloom: true, flare: true, vignette: true },
-		fallingLeaves: true,
 	},
 	low: {
 		aa: 'taa',
@@ -321,8 +338,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		contactShadows: true,
 		sunShadowMap: 2048,
 		textureFiltering: 8,
-		grassDensity: 1,
-		seaFloor: 0.35,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its
@@ -339,7 +354,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
 		rainDrops: 16384,
 		effects: { bloom: true, flare: true, vignette: true },
-		fallingLeaves: true,
 	},
 };
 
@@ -352,20 +366,23 @@ export function loadTier(): QualityTier {
 
 }
 
-/** The tier's profile with `?tier.<setting path>=<value>` options over it, for A/B captures of one
- * setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for the player's
- * graphics options (GraphicsOptions.ts, which the app installs as these options; `overrides` the
- * app's, applied in order, so a later one wins). A path must name an existing setting; numbers,
- * booleans and comma lists are parsed, and a value that opens with `{` or `[` is JSON that replaces
- * the whole setting (`tier.cloudView={"render":0.5}`). */
-export function qualityProfile( tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> = settings.prefixed( 'tier.' ) ): QualityProfile {
+/** A layer's profile at a tier with `tier.<setting path>=<value>` overrides over it, for A/B
+ * captures of one setting (`tier.post.hazeGrid.width=128`, `tier.water.mirrorScale=0.75`) and for
+ * the player's graphics options (GraphicsOptions.ts, which the app installs as these options),
+ * applied in order, so a later one wins. An override whose first name is not a field of this table
+ * is another layer's and is skipped (the entry checks that each names some layer's field:
+ * GraphicsOptions.ts `unknownOverrides`); one that names a field of this table must name an
+ * existing setting under it. Numbers, booleans and comma lists are parsed, and a value that opens
+ * with `{` or `[` is JSON that replaces the whole setting (`tier.cloudView={"render":0.5}`). */
+export function profileOf<P extends object>( table: QualityTable<P>, tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> ): P {
 
 	// a JSON copy, not structuredClone: that keeps the table's shared objects shared (the tiers'
 	// `taa` copies share TAA's nested arrays), so an override of one setting would change its siblings too
-	const profile = JSON.parse( JSON.stringify( QUALITY[ tier ] ) ) as QualityProfile;
+	const profile = JSON.parse( JSON.stringify( table[ tier ] ) ) as P;
 	for ( const [ key, raw ] of overrides ) {
 
 		const path = key.slice( 5 ).split( '.' );
+		if ( ! ( path[ 0 ] in profile ) ) continue;
 		let node = profile as unknown as Record<string, unknown>;
 		for ( const name of path.slice( 0, - 1 ) ) node = node?.[ name ] as Record<string, unknown>;
 		const last = path[ path.length - 1 ];
@@ -376,5 +393,13 @@ export function qualityProfile( tier: QualityTier, overrides: ReadonlyArray<read
 
 	}
 	return profile;
+
+}
+
+/** The render pipeline's profile at a tier, with the installed `tier.*` options over it (or
+ * `overrides`): `profileOf` on its table. */
+export function qualityProfile( tier: QualityTier, overrides: ReadonlyArray<readonly [ string, string ]> = settings.prefixed( 'tier.' ) ): QualityProfile {
+
+	return profileOf( QUALITY, tier, overrides );
 
 }

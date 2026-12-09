@@ -27,7 +27,7 @@ it (`packages/render/Extensions.ts`):
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `cost` | a field of the quality table (`packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The table is closed: a new setting is a new field there. |
+| `cost` | a field of a layer's quality table (the render pipeline's `packages/render/Quality.ts`, the island's `packages/island/IslandQuality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`app/Graphics.ts`). |
 | `testMode` | `'stateless'`, or `{ held, by, settled }` | Its test-mode behaviour. `'stateless'` when what it draws is a function of the scene alone, with no history. Otherwise: whether the test mode freezes it or turns it off (`held`), the switch or site that does so (`by`), and what the page's `settled` signal waits for (`settled`). |
 
 The declarations are statements that the registry checks for, not hooks. A history-dependent

@@ -447,6 +447,15 @@ layer's option. The installed settings never change while a page is loaded. How 
 what happens where nothing installed them, and what may change on a running page:
 [Settings.ts](../../packages/render/Settings.ts), its header.
 
+The quality tiers are declared the same way. Each layer declares its part of the quality beside its
+code: its settings' row per tier, the runtime parts that apply them and its menu options (the
+render pipeline's in [Quality.ts](../../packages/render/Quality.ts) and
+[GraphicsOptions.ts](../../packages/render/GraphicsOptions.ts), the island's in
+[IslandQuality.ts](../../packages/island/IslandQuality.ts)). The app merges the parts it builds
+([Graphics.ts](../../app/Graphics.ts), `createGraphics`, which throws on a field, option or part
+that two layers declare), and the entry refuses a `tier.*` option that names no layer's field. A
+layer reads its own row, with the `tier.*` options of its own fields over it.
+
 **Why:** one entrance reports a mistyped option, and the docs' list of the options is generated from
 the tables instead of being kept by hand.
 
@@ -455,6 +464,9 @@ outside the entrance. [verify-settings.mjs](../../tools/repo/verify-settings.mjs
 [url-options.md](url-options.md) and the tables differ, and when an option's layer is above a layer
 that reads it. It sees an option read by its name through the settings' entrance, not one read
 through a helper that takes the name as an argument.
+[verify-graphics-options.mjs](../../tools/render/verify-graphics-options.mjs) fails when two
+layers' parts of the quality share a name, and on an option or a tier's row that does not fit the
+merged table.
 
 **Came from:** fifteen modules each read the URL their own way, a mistyped option was silently
 ignored, and the list of options in the docs was kept by hand.
@@ -584,9 +596,9 @@ that the registry checks for, not hooks. What each registration takes:
 These are not registries: the marks the layers leave for each other in three.js's `userData` (a
 declared list, rule 10); a weather (a closed set of names with their presets,
 [Weather.ts](../../packages/render/sky/Weather.ts)); a thing placed on the island (each kind of the
-world is written into the generator); the quality table
-([Quality.ts](../../packages/render/Quality.ts), one closed table, where a new setting is a new
-field). Work a scene does every frame is not registered either: the app calls it between the render
+world is written into the generator); the quality tables (one per layer, merged by the app as its
+URL options are, rule 14, where a new setting is a new field of the table of the layer that reads
+it). Work a scene does every frame is not registered either: the app calls it between the render
 pipeline's frame stages, where its order belongs.
 
 **Why:** a render pipeline that names the island's plants cannot draw another scene.
@@ -594,8 +606,8 @@ pipeline's frame stages, where its order belongs.
 **Enforced by:** [verify-extensions.mjs](../../tools/render/verify-extensions.mjs) registers
 definitions of its own and searches the registries' owners for the names of the island's kinds. It
 searches the owners only, not the files that read a registry, and matches a name as a whole word,
-so not inside a compound identifier (`grassLod`). Only the types check that a registration's `cost`
-is a field of the quality table; nothing checks it at run time.
+so not inside a compound identifier (`grassLod`). A registration's `cost` is a string: neither the
+types nor a check confirm that it names a field of a layer's quality table.
 
 **Came from:** a new effect that forgot one of the declarations showed the fault only later: a
 capture that was not reproducible, or a frame time that crept up.

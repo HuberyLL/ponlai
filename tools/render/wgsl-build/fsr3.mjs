@@ -18,7 +18,8 @@ import { Fsr3Upscaler } from '../../../packages/render/post/fsr3/Fsr3Upscaler.ts
 import * as H from '../../../packages/render/post/fsr3/Host.ts';
 import * as R from '../../../packages/render/post/fsr3/Resources.ts';
 import { preExposure } from '../../../packages/render/post/PreExposure.ts';
-import { loadTier, qualityProfile } from '../../../packages/render/Quality.ts';
+import { loadTier } from '../../../packages/render/Quality.ts';
+import { GRAPHICS } from '../../../app/Graphics.ts';
 import { FSR3_SPECIALISED } from '../../../packages/render/post/Antialiasing.ts';
 
 // a graph resource as Pipeline.ts declares it
@@ -50,7 +51,7 @@ export default function ( { renderer } ) {
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
 	// (the page's tier with its `tier.` options; `--q aa=taa` builds the specialised kernels, the
 	// game's TAA, Specialised.ts, and `--q aa=fsr3` the stock ones)
-	const settings = { ...qualityProfile( loadTier() ).taa, autoReactive: true };
+	const settings = { ...GRAPHICS.profile( loadTier() ).taa, autoReactive: true };
 	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, specialised: FSR3_SPECIALISED, exposure, debugView: true } );
 
 	// (the upscaler's private kernels, generator and clear jobs)

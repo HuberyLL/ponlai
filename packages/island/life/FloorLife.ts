@@ -3,6 +3,7 @@ import { uniform } from 'three/tsl';
 import { LEVEL_SWITCH, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type Shared, type VegetationKind, type WaveMaps } from '../../render/index.ts';
 import { fbm2, hash3i, mulberry32, noise3, runSteps, smoothstep, type Rng } from '../../render/data.ts';
 import { MEADOW_COVER } from '../world/Seabed.ts';
+import { islandQuality } from '../IslandQuality.ts';
 import type { SeaHabitat } from './SeaHabitat.ts';
 import * as G from './FloorGeometry.ts';
 import * as FS from './FloorSpecies.ts';
@@ -487,10 +488,11 @@ export class FloorLife {
 
 	private density: number;
 
-	/** `density`: the share of the living colonies laid out (the tier's `seaFloor`, Quality.ts). */
-	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, reefMap: ReefMap, density: number ) {
+	/** Lays out the share of the living colonies the tier's `seaFloor` keeps (IslandQuality.ts). */
+	constructor( habitat: SeaHabitat, shared: Shared, waveMaps: WaveMaps, reefMap: ReefMap ) {
 
 		this.group.name = 'floor life';
+		const density = islandQuality().seaFloor;
 		this.density = density;
 		this.kinds = floorKinds();
 		this.attrs = [];

@@ -1,5 +1,3 @@
-import type { QualityProfile } from './Quality.ts';
-
 // What every registered definition declares: its cost setting and test-mode behaviour.
 //
 // What every registered definition declares. The render pipeline is extended at named points, each
@@ -16,11 +14,13 @@ import type { QualityProfile } from './Quality.ts';
 // effect. tools/render/verify-extensions.mjs registers
 // definitions of its own at every point and checks that one without them is refused.
 //
-// This module imports types only, so the CPU-only tools can load it under plain node.
+// This module imports nothing, so the CPU-only tools can load it under plain node.
 
-/** The quality setting that governs a definition's cost: a field of the quality table (Quality.ts,
- * which is closed: a new setting is a new field there), or 'none' when no tier changes it. */
-export type CostSetting = keyof QualityProfile | 'none';
+/** The quality setting that governs a definition's cost: a field of a layer's quality table (the
+ * render pipeline's Quality.ts, or the table of the layer that registers it, which the app merges:
+ * GraphicsOptions.ts `createGraphics`), or 'none' when no tier changes it. A string, since the
+ * render pipeline cannot name an upper layer's fields. */
+export type CostSetting = string;
 
 /** A definition's test-mode behaviour (debug/TestMode.ts: a paused page whose frame is
  * bit-identical from frame to frame): 'stateless' when what it draws is a function of the scene alone, with no history;

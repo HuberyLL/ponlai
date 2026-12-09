@@ -87,7 +87,7 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buff
   `PARKED_WEATHER`) need no support but keep compiling and loading by name.
 - Changes are judged against the high tier's performance target: 4K output at 60 fps with TAA,
   about 14 ms of GPU time a frame at the baseline (`Quality.ts`; `docs/reference/profile-frame.md`).
-  A tier or a graphics option (`packages/render/GraphicsOptions.ts`) changes the cost, never the mood
+  A tier or a graphics option (`app/Graphics.ts`) changes the cost, never the mood
   (weather, clock, lighting). High is the reference and every module's default. Load-time
   settings are read once at load: changing them reloads the page.
 - A URL option is declared in the settings table of the lowest layer that reads it, and read only

@@ -30,6 +30,7 @@ import { Birds, plantStands } from './life/birds/Birds.ts';
 import { Crabs } from './life/crabs/Crabs.ts';
 import { shoreLandOf } from './life/crabs/ShoreHomes.ts';
 import { FloorLife } from './life/FloorLife.ts';
+import { islandQuality, type IslandQualityProfile } from './IslandQuality.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
@@ -387,7 +388,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// map and the opaque prepass take them with the floor; its seagrass and Sargassum are plants,
 	// registered with the vegetation (`createVegetation`). The tier's `seaFloor` sets the share of
 	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
-	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
+	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap );
 	world.group.add( island.floorLife.group );
 	// (out of the sea's mirror, render/ocean/SeaMirror.ts: the swimmers that never reach the surface,
 	// and the floor's life, every kind of which stays deeper under the sea's level than the mirror's
@@ -654,6 +655,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 	// the night's share of what glows on the island, the yunpeng and the moon jellies (sky/DayCycle.ts
 	// `nightGlowShare`); a debug page may force it (DayCycle.ts `duskForce`)
 	const nightGlow = () => duskForce( 'nightGlow', nightGlowShare( sky.dayWindows, sky.elevation, sky.rising, shared.clouded.value ) );
+	const loadedQuality = islandQuality();
 	return {
 
 		moveCamera( time, dt, rawDt ) {
@@ -696,11 +698,14 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			island.crabs?.update( render.simTime, render.paused ? 0 : dt, ( t ) => sunElevationAt( render.dayCycle.hour + ( t - render.simTime ) * 24 / render.dayCycle.dayLength ), walkers ?? [] );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
-			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
+			// (the island's settings as the app last applied them over those it loaded: the runtime
+			// quality keeps the whole profile the app applies)
+			const quality: IslandQualityProfile = { ...loadedQuality, ...render.runtimeQuality };
+			if ( island.floorLife.setDensity( quality.seaFloor ) ) render.refractedSun.reset();
 			// (and its `grassDensity`: the meadow's blades generated again on their next draw)
-			setMeadowDensity( island.grass, render.runtimeQuality.grassDensity );
+			setMeadowDensity( island.grass, quality.grassDensity );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
-			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
+			if ( island.fallingLeaves ) island.fallingLeaves.enabled = quality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );
 
 		},

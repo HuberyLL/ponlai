@@ -128,9 +128,9 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the title's page before any world with its backdrop, and the GUI. |
+| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
-| `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers, extension declarations and neutral inputs. |
+| `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
@@ -145,7 +145,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
-| `packages/island/` | The island's stages and entry points. |
+| `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), the world generated from the land in chunks, and its kinds. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
@@ -209,7 +209,8 @@ to 22 are not in use.
   given a host, which the app layer takes from the render pipeline's browser entry point.
 - **14. Outside settings are checked once, at one entrance:** every URL option is declared in the
   table of the lowest layer that reads it, and the app layer installs the merged tables' settings
-  once, before any module reads them.
+  once, before any module reads them; each layer's quality settings are declared and merged the
+  same way.
 - **15. A scene change is announced once, and whatever depends on it follows:** a cut or a jump
   reaches the code that depends on it through a table or interface walked in order.
 - **16. Materials describe surfaces; lighting is computed in one place; the look is passed in:** no

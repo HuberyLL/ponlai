@@ -83,5 +83,6 @@ node tools/kit/job.mjs start --wait -- \
 
 - Results go in the commit body as relative numbers (`AGENTS.md`, Rules for every change: a
   performance change is measured before and after, and contended runs are reported as such).
-- A new quality setting that governs a cost is a field of the quality table
-  (`packages/render/Quality.ts`). Its comment gives its value and the sweep that chose it.
+- A new quality setting that governs a cost is a field of the quality table of the layer that
+  reads it (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`). Its comment gives
+  its value and the sweep that chose it.

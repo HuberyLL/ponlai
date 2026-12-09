@@ -280,8 +280,9 @@ The screens around play, in their order: loading, the title, a new world, play, 
 the settings.
 They follow the principles above: no frames, the mist shadow under text, choices as words in 缟
 with one 金 stroke under the chosen one and the others 苍, calligraphy for the name and the
-screens' headings only. Each choice is a key of the catalogue; the graphics options are data
-(`packages/render/GraphicsOptions.ts`), so a new option is a row there and its words here.
+screens' headings only. Each choice is a key of the catalogue; the graphics options are data (each
+layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
+`packages/island/IslandQuality.ts`), so a new option is a row there and its words here.
 
 ### Loading
 
@@ -362,7 +363,7 @@ what it is.
   - 键位: each action's two keys.
   - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
     scale, the clock's format.
-- The pages list what is data: the graphics options (`packages/render/GraphicsOptions.ts`) and the
+- The pages list what is data: the graphics options (`app/Graphics.ts`, every layer's) and the
   player's settings (`packages/game/settings/PlayerSettings.ts`). A new one is a row there and its
   words in the catalogue.
 - A row with choices is a stepper: the choice between two arrows, a short stroke beneath for each

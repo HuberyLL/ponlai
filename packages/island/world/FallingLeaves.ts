@@ -475,7 +475,7 @@ export class FallingLeaves {
 
 	}
 
-	/** The player's option (Quality.ts `fallingLeaves`), set each frame before `update`. */
+	/** The player's option (IslandQuality.ts `fallingLeaves`), set each frame before `update`. */
 	enabled = true;
 
 	/** The pass will dispatch this frame (and the mesh draws). */

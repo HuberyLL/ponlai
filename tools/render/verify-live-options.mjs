@@ -4,7 +4,7 @@
 // the test mode.
 //
 // It answers "does the menu's option apply live without leaving the old choice behind": for each
-// option of the graphics page (packages/render/GraphicsOptions.ts; the display page's are the
+// option of the graphics page (every layer's, merged in app/Graphics.ts; the display page's are the
 // screen's and are left out), three pairs of paused captures, each a page switched on the run
 // (`__PONLAI__.applyQuality`, which applies the settings as the menu does: app/GraphicsControl.ts)
 // against a fresh load with the choice (`tier.<setting>=`):
@@ -14,7 +14,7 @@
 // and the presets as wholes (`preset`, a tier's row applied live, as the menu's preset applies
 // every runtime setting the tiers differ in), in two views (the fair noon and the close bamboo
 // view, `-close`):
-//   preset-down     high loaded, low's row applied; fresh: `quality=low`
+//   preset-down     high loaded, low's row (every layer's) applied; fresh: `quality=low`
 //   preset-up       low loaded, high's row applied; fresh: high
 //   preset-back     high loaded, low's row and then high's; fresh: high
 //   preset-medium   low loaded, medium's row applied; fresh: `quality=medium`
@@ -52,8 +52,7 @@ import '../kit/help.mjs';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { GRAPHICS_OPTIONS, tierChoice } from '../../packages/render/GraphicsOptions.ts';
-import { QUALITY } from '../../packages/render/Quality.ts';
+import { GRAPHICS } from '../../app/Graphics.ts';
 
 const args = process.argv.slice( 2 );
 const flag = ( name ) => {
@@ -85,7 +84,7 @@ const VIEWS = {
 	reflections: { q: 'like=island-from-sea', eval: '' },
 };
 
-const options = GRAPHICS_OPTIONS.filter( ( o ) => o.group !== 'display' && ( ! only || only.includes( o.id ) ) );
+const options = GRAPHICS.options.filter( ( o ) => o.group !== 'display' && ( ! only || only.includes( o.id ) ) );
 const presets = ! only || only.includes( 'preset' );
 if ( only ) for ( const id of only ) if ( id !== 'preset' && ! options.some( ( o ) => o.id === id ) ) {
 
@@ -105,7 +104,7 @@ const views = [], pairs = [];
 for ( const option of options ) {
 
 	const view = VIEWS[ option.id ] ?? NOON;
-	const high = tierChoice( option, 'high' );
+	const high = GRAPHICS.tierChoice( option, 'high' );
 	const least = option.choices.find( ( c ) => c.id !== high ).id;
 	const highValues = valuesOf( option, high ), leastValues = valuesOf( option, least );
 	// a pair: the page loaded with `loaded` (null: high) and switched through `applied` in turn, and
@@ -127,7 +126,7 @@ for ( const option of options ) {
 // a fresh load of the tier
 if ( presets ) for ( const [ suffix, view ] of [ [ '', NOON ], [ '-close', CLOSE ] ] ) {
 
-	const tier = ( name ) => `s.applyQuality( ${ JSON.stringify( QUALITY[ name ] ) } );`;
+	const tier = ( name ) => `s.applyQuality( ${ JSON.stringify( GRAPHICS.table[ name ] ) } );`;
 	const pair = ( name, loaded, applied, fresh ) => {
 
 		const at = ( t ) => t === 'high' ? '' : `quality=${ t }&`;

@@ -6,7 +6,8 @@ import {
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld, loadTier, qualityProfile } from '../../render/index.ts';
+import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
+import { islandQuality } from '../IslandQuality.ts';
 import { HEIGHT_MAP, LIP, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
 import { soilGroveAt } from '../materials/Soil.ts';
@@ -95,7 +96,7 @@ type Lanes = { element: ( i: U ) => U };
 
 // --- generation
 
-/** The cells per m^2 over the base of 100: 1.25, times the tier's `grassDensity` (Quality.ts) or the flag's. With the
+/** The cells per m^2 over the base of 100: 1.25, times the tier's `grassDensity` (IslandQuality.ts) or the flag's. With the
  * blades 2 cm wide, edge-on ones widened (THICKEN) and those under 0.6 m folded
  * (LENGTH), the blades covered 0.44 of the lawn in the island camera's view at 1, 0.5 at 1.2 and
  * 0.53 at 1.35, where the lawn's cover is 0.5 to 0.7 (tools/island/meadow-light.mjs); at 1.25, 0.51 there,
@@ -364,7 +365,7 @@ class MeadowBlades {
 	private kernels: THREE.ComputeNode[] | null = null;
 	private readonly key = new Float64Array( 24 ).fill( NaN );
 	// the grid at the density setting, constants of the kernels (`setDensity` builds them again)
-	private setting = qualityProfile( loadTier() ).grassDensity;
+	private setting = islandQuality().grassDensity;
 	private grid = gridOf( this.setting );
 	private readonly box = new THREE.Box3();
 	/** The ground map's node (`groundMap`). */
@@ -1339,6 +1340,6 @@ export function setMeadowDensity( group: THREE.Group, setting: number ): boolean
 /** The meadow as a vegetation kind (vegetation/Registry.ts). */
 export function grassKind( group: THREE.Group ): VegetationKind {
 
-	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, mirrored: false, cost: 'none', testMode: 'stateless' };
+	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, mirrored: false, cost: 'grassDensity', testMode: 'stateless' };
 
 }
