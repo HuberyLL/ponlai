@@ -32,7 +32,10 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // on would weaken its steering back into its lane. A step that would leave the water (too shallow
 // for the kind from its kind's water, farther into the coast, or out of its kind's water but toward
 // a refuge) slides along the edge instead (collide and slide: the step less its part into its kind's
-// water's edge, else its part along one axis), and is held only where none is open.
+// water's edge, else its part along one axis), and is held only where none is open. Its body then
+// turns toward where the slide let it go (held: away from the edge, or downhill out of the shallows)
+// at most its turn rate, and its speed is what the slide let through, so it turns along the edge and
+// never strokes on the spot against it.
 //
 // Its height has one rule: the height it wants, the route's (its own clearance over the floor, as
 // the route keeps) kept as high over the floor under it and a length ahead, then its rhythm's (a
@@ -376,15 +379,22 @@ export class Pack {
 			if ( blocked( water, inWater, coastHere, x1, z1, edge, roomHere ) ) {
 
 				const alongX = Math.abs( nvx ) >= Math.abs( nvz );
-				let sx = x1, sz = z1;
+				let sx = x1, sz = z1, gx = 0, gz = 0;
 				if ( edge ) {
 
 					// (the gradient where it is, and a tenth of the part into the edge turned back out: the
 					// room is bilinear between the nodes, so a step along the gradient's normal alone can
 					// still lose a little room)
-					const h = 0.02 * edge.cell, gx = edge.at( x + h, z ) - edge.at( x - h, z ), gz = edge.at( x, z + h ) - edge.at( x, z - h );
+					const h = 0.02 * edge.cell;
+					gx = edge.at( x + h, z ) - edge.at( x - h, z ); gz = edge.at( x, z + h ) - edge.at( x, z - h );
 					const gl = Math.sqrt( gx * gx + gz * gz ), into = gl > 0 ? ( nvx * gx + nvz * gz ) * dt / gl : 0;
 					if ( into < 0 ) { sx = x1 - 1.1 * into * gx / gl; sz = z1 - 1.1 * into * gz / gl; }
+
+				} else {
+
+					// (downhill, the way out of the shallows)
+					const h = 0.5;
+					gx = water.floor( x - h, z ) - water.floor( x + h, z ); gz = water.floor( x, z - h ) - water.floor( x, z + h );
 
 				}
 				if ( ( sx !== x1 || sz !== z1 ) && ! blocked( water, inWater, coastHere, sx, sz, edge, roomHere ) ) { x1 = sx; z1 = sz; }
@@ -392,6 +402,27 @@ export class Pack {
 				else if ( ! blocked( water, inWater, coastHere, x, z1, edge, roomHere ) ) x1 = x;
 				else if ( ! alongX && ! blocked( water, inWater, coastHere, x1, z, edge, roomHere ) ) z1 = z;
 				else { x1 = x; z1 = z; }
+				// (its body turned toward the way the slide let it go, or held, away from the edge, at
+				// most its turn rate, the turn kept within that rate, and its speed what the slide let
+				// through: it turns along the edge and its stroke and drawn speed follow what it swims.
+				// One that kept its heading and its speed against the edge stroked at its cruise on the
+				// spot; one that kept its heading alone stayed pressed there; one whose turn added up
+				// past its rate spun on the spot)
+				const mx = x1 - x, mz = z1 - z, ml = Math.sqrt( mx * mx + mz * mz );
+				const wx = ml > 1e-9 ? mx : gx, wz = ml > 1e-9 ? mz : gz;
+				let bx = nx, bz = nz, rate1 = rate;
+				if ( wx * wx + wz * wz > 1e-18 ) {
+
+					const toward = Math.atan2( nx * wz - nz * wx, nx * wx + nz * wz ), turn1 = Math.max( - most * dt, Math.min( most * dt, toward ) );
+					const c1 = Math.cos( turn1 ), s1 = Math.sin( turn1 );
+					bx = nx * c1 - nz * s1; bz = nx * s1 + nz * c1;
+					rate1 = Math.max( - most, Math.min( most, rate + turn1 / dt ) );
+
+				}
+				const got = Math.min( v, Math.max( STILL * cruise, ml / dt ) );
+				nxt[ o + 3 ] = bx * got; nxt[ o + 5 ] = bz * got;
+				nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, got / Math.max( cruise, 1e-3 ) ) ) * dt;
+				nxt[ o + 7 ] = rate1 / Math.max( got, 1e-3 );
 
 			}
 			const floor = water.floor( x1, z1 ) + 0.5 * water.clear;
