@@ -91,8 +91,6 @@ export interface SceneContent {
 	afterSky?( scene: SceneContext ): Step;
 	/** after the light */
 	afterLight?( scene: SceneContext ): Step;
-	/** after the key (the sun's or the moon's light and its shadow) */
-	afterKey?( scene: SceneContext ): Step;
 	/** after the environment's first bake */
 	afterEnvironment?( scene: SceneContext ): Step;
 	/** the rain's ceiling (m) and the passes the caller adds to the frame graph */
@@ -206,7 +204,6 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	createLight( render, { look } );
 	await content.afterLight?.( scene );
 	createKey( render );
-	await content.afterKey?.( scene );
 	await createEnvironment( render );
 	publishSkyLight( render );
 	await content.afterEnvironment?.( scene );
