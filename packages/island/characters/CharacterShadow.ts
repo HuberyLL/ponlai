@@ -9,14 +9,14 @@ type V3 = THREE.Node<'vec3'>;
 type FilterInput = { depthTexture: THREE.DepthTexture; shadowCoord: V3 };
 type Filter = ( input: FilterInput ) => F;
 
-// The shadow map of what moves (the figures, the birds), drawn every frame over the camera's view.
+// The shadow map of what moves (the figures, the birds, the crabs), drawn every frame over the view.
 //
 // It is drawn along the sun and read with a tent filter.
 //
 // The island's sun shadow map is drawn once and redrawn only when the light changes. What moves
 // gets a map of its own along the same sun direction, drawn every frame, and every shadow receiver
 // multiplies both visibilities through the sun's shadow filter: the meadow, the game's props and
-// the figures themselves take the figures' and the birds' shadows. This map is read with a 5 x 5
+// the figures themselves take the shadows of all that moves. This map is read with a 5 x 5
 // texel tent made of nine bilinear comparisons (`tentVisibility`; Castaño's PCF weights, "Shadow
 // Mapping Summary - Part 1", 2013), each a 2 x 2 footprint gathered with a comparison
 // (textureGatherCompare): only what moves casts into it, so it needs no receiver plane. Under a low
@@ -29,9 +29,9 @@ type Filter = ( input: FilterInput ) => F;
 //   over the sea, the highest a bird flies, down to the sea; a receiver under the sea compares at
 //   the map's far end.
 // - Figures cast through the scene's override material on their layer (LAYER: three skins them
-//   for any material); a caster whose vertex stage places it (the birds' instances, which an
-//   override would lose) is drawn with its own depth material from a scene of the map's
-//   (`addCaster`).
+//   for any material); a caster whose vertex stage places it (the birds' and the crabs'
+//   instances, which an override would lose) is drawn with its own depth material from a scene
+//   of the map's (`addCaster`).
 
 // sun shadow coordinates: x, y from NDC to texture space (v down), WebGPU depth unchanged
 const NDC_TO_TEXTURE = new THREE.Matrix4().set(

@@ -63,8 +63,8 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // leaves the shadow it truly casts, a strip a diameter deep running from its foot away from the
 // sun for the march's reach. Thinner culms still count up to that diameter behind them, and the
 // vegetation, the bamboo's leaves included, keeps THICK. Every receiver in that depth takes it into
-// its key's visibility: the blades as before (Grass.ts), the bamboo and the yunpeng through the
-// sun's filter (`receiveScreenShadow`, lighting/SunShadow.ts), the island's ground and stones in
+// its key's visibility: the blades as before (Grass.ts), the bamboo, the yunpeng and the shore's
+// crabs through the sun's filter (`receiveScreenShadow`, lighting/SunShadow.ts), the island's ground and stones in
 // their own light (materials/TerrainMaterial.ts: the ground's march under the sward near the eye,
 // fading into the pixel's shadow beyond it, and the pixel's shadow everywhere else). Not the
 // islanders and the game's props, which are not in the depth (skinned, or outside the prepass's
