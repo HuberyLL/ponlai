@@ -189,7 +189,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			await createBirdSplash( render, island );
 
 		}
-		// the shore's crustaceans (with `crabs=on`), the same way
+		// the shore's crustaceans (unless `crabs=off`), the same way
 		if ( island.crabs ) await render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] );
 		// (the lobsters cast into the swimmers' shadow map, which compiled its casters before them)
 		if ( island.crabs?.lobsters ) await page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps );

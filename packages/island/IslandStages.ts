@@ -117,7 +117,7 @@ export interface IslandParts {
 	seaLife: SeaLife;
 	/** the coast's seabirds (life/birds/Birds.ts), null with `birds=off` */
 	birds: Birds | null;
-	/** the shore's crustaceans (life/crabs/Crabs.ts), null unless `crabs=on` */
+	/** the shore's crustaceans (life/crabs/Crabs.ts), null with `crabs=off` */
 	crabs: Crabs | null;
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
@@ -504,13 +504,13 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );
 	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
 	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
-	// The shore's crustaceans (life/crabs/Crabs.ts), with `crabs=on`: out of the world's group (its
+	// The shore's crustaceans (life/crabs/Crabs.ts), unless `crabs=off`: out of the world's group (its
 	// one-time bakes and the sun's casters), but in the opaque prepass's roots, so the whole scene's
 	// screen-space shadows and ambient occlusion see them; they cast into the shadow map of what
 	// moves, and the sea mirrors them (their draws' box is the whole shore: CritterBatch.ts). The
 	// lobsters at the reef's foot are lit under the water: their group goes in the scene alone, and
 	// their material takes the refracted sun's shadows as the sea floor's plants do (`bindTerrain`).
-	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants ), { reef: island.seaLife.habitat, shared, waveMaps: render.waveMaps } ) : null;
+	island.crabs = params.get( 'crabs' ) === 'off' ? null : new Crabs( shoreLandOf( data, plants ), { reef: island.seaLife.habitat, shared, waveMaps: render.waveMaps } );
 	if ( island.crabs ) {
 
 		render.scene.add( island.crabs.group, island.crabs.sea );

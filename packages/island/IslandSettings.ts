@@ -19,7 +19,7 @@ export const ISLAND_SETTINGS = {
 	bamboo: { type: 'list', default: 'the default groves', about: 'another look of the bamboo: `cover,height`' },
 	plants: { type: 'choice', default: 'on', values: [ 'off' ], debug: true, about: '`off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light' },
 	birds: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the island without its seabirds' },
-	crabs: { type: 'choice', default: 'off', values: [ 'on' ], about: '`on`: the shore\'s crustaceans (in the making)' },
+	crabs: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the island without its crabs and lobsters' },
 	plantBed: { type: 'switch', default: 'off', about: 'the plant bed: one plant and a patch of each kind on an open stretch of the land' },
 	plantStand: { type: 'choice', default: 'off', values: [ 'broadleaf', 'fern', 'banana', 'palm', '' ], debug: true, about: 'the plant bed, and one of its kinds (named bare, all four) over the island\'s groves in place of their bamboo: a load to measure the kinds by' },
 	// quality, anti-aliasing and the frame
