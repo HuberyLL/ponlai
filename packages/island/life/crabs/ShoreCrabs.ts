@@ -7,10 +7,11 @@
 import { CRITTER } from './CritterShapes.ts';
 import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './ShoreHomes.ts';
 
-// What the shore's crabs do, a step at a time.
+// What the shore's crabs and lobsters do, a step at a time.
 //
 // The ghost crabs keep round their burrows and the hermit crabs round their homes, as tidewater's
-// (4811ba4) do, and the coconut crabs round their dens, ours on the same pattern.
+// (4811ba4) do, and the coconut crabs and the lobsters round their dens, ours on the same
+// pattern.
 //
 // A ghost crab hides in its burrow, peeks out (its eyestalks over the rim), comes up, picks at the
 // sand, strolls or sprints sideways a few metres (now and then down toward the water), freezes when
@@ -30,8 +31,8 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // distance, its speed as the closing speed, and none more than 6 m above or below the crab (the
 // cliff's top over the beach).
 //
-// A coconut crab keeps to its den by day, backed into it under its tree's roots or its bank with
-// its claws and front legs out. As the sun goes down it comes out, each at its own elevation of the
+// A coconut crab keeps to its den by day, backed in under its tree's roots or against its bank's
+// foot (as far as Crabs.ts draws it). As the sun goes down it comes out, each at its own elevation of the
 // sun under COCONUT_OUT, and forages the night through: a slow forward walk to a spot a few metres
 // from its den (COCONUT_RANGE, short enough to walk back from in the hour before dawn), a while
 // there turning the ground over with its claws, then the next. As the sun comes back up, each at
@@ -39,6 +40,13 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // claws (a coconut crab's guard, not a ghost crab's dash); someone close makes it back off to its
 // den if it is near, else hold its guard until they have gone. It keeps to the dry ground above
 // the swash.
+//
+// A lobster lives the same day at the reef's foot: by day still in its den, against the wall
+// (Crabs.ts draws it as far back as the ground lets it); by night
+// out walking slowly forwards over the sand and the reef's low top round its den, stopping to feed
+// (LOBSTER_RANGE, LOBSTER_PACE), home before dawn. Someone close (SCARE_LOBSTER) makes it dart
+// backwards, as a lobster's tail flick does (FLICK: its speed and while), then hurry home. It keeps
+// under the water (LOBSTER_DEEP).
 
 /** A crab's drawn values in a step's sample. */
 export const SAMPLE = { X: 0, Z: 1, YAW: 2, PHASE: 3, STRIDE: 4, LIFT: 5, OUT: 6, EYES: 7, CLAWS: 8, SHOWN: 9, N: 10 } as const;
@@ -56,9 +64,16 @@ const FLEE_REACH = 11;
 // backing-off distances (m), and the while it forages a spot (s)
 const COCONUT_OUT = [ 3, - 6 ] as const, COCONUT_HOME = [ - 16, - 9 ] as const, COCONUT_RANGE = [ 3, 12 ] as const;
 const COCONUT_PACE = [ 0.12, 0.06 ] as const, GUARD = 5, BACK = 2.5, FORAGE = [ 6, 20 ] as const;
-// how far a coconut crab backs into its den (its lengths, level: it stands on its legs there as
-// anywhere) and how far out it sits there (`out`)
-export const DEN_DEPTH = 0.35, DEN_OUT = 0.25;
+// a lobster: the sun's elevations, its range round its den (m) and its pace (m/s), the distance
+// that makes it flick away (m), the flick's speed (m/s) and while (s), and the least depth it
+// walks at (m, the ground's height)
+const LOBSTER_OUT = [ 3, - 4 ] as const, LOBSTER_HOME = [ - 14, - 8 ] as const, LOBSTER_RANGE = [ 2, 9 ] as const;
+const LOBSTER_PACE = [ 0.05, 0.07 ] as const, SCARE_LOBSTER = 3, FLICK = [ 2.5, 0.3 ] as const;
+export const LOBSTER_DEEP = - 0.8;
+// how far a den's animal backs into it (its lengths, level: it stands on its legs there as
+// anywhere), by species, and how far out it sits there (`out`)
+export const DEN_DEPTH: Readonly<Record<number, number>> = { [ CRITTER.COCONUT ]: 0.35, [ CRITTER.LOBSTER ]: 0.55 };
+export const DEN_OUT = 0.25;
 
 /** Someone the crabs keep from: where their feet are and how fast they go (m/s). */
 export interface Near { x: number; y: number; z: number; speed: number }
@@ -85,7 +100,7 @@ export interface Shore {
 export interface Crab {
 	/** Its place among the crabs, which seeds it. */
 	id: number;
-	kind: typeof CRITTER.GHOST | typeof CRITTER.HERMIT | typeof CRITTER.COCONUT;
+	kind: typeof CRITTER.GHOST | typeof CRITTER.HERMIT | typeof CRITTER.COCONUT | typeof CRITTER.LOBSTER;
 	/** Its burrow (a ghost crab's index into `Shore.burrows`, a coconut crab's den's into
 	 * `Shore.dens`) and where its home is. */
 	home: number; hx: number; hz: number;
@@ -133,6 +148,7 @@ function walkable( c: Crab, land: ShoreLand, x: number, z: number ): boolean {
 	const h = land.heightAt( x, z );
 	if ( c.kind === CRITTER.GHOST ) return h >= WET && land.sandAt( x, z ) >= 0.5;
 	if ( c.kind === CRITTER.COCONUT ) return h >= DRY + 0.1 && slopeAt( land, x, z ) <= 0.8;
+	if ( c.kind === CRITTER.LOBSTER ) return h <= LOBSTER_DEEP && slopeAt( land, x, z ) <= 1.2;
 	return h >= DRY && slopeAt( land, x, z ) <= 0.7;
 
 }
@@ -494,21 +510,24 @@ function withdraw( c: Crab ): void {
 // own as it comes up
 function abroad( c: Crab, S: Shore ): boolean {
 
-	const k = ( c.seed * 7.31 ) % 1;
-	const out = COCONUT_OUT[ 0 ] + ( COCONUT_OUT[ 1 ] - COCONUT_OUT[ 0 ] ) * c.seed, home = COCONUT_HOME[ 0 ] + ( COCONUT_HOME[ 1 ] - COCONUT_HOME[ 0 ] ) * k;
+	const k = ( c.seed * 7.31 ) % 1, lobster = c.kind === CRITTER.LOBSTER;
+	const [ o0, o1 ] = lobster ? LOBSTER_OUT : COCONUT_OUT, [ h0, h1 ] = lobster ? LOBSTER_HOME : COCONUT_HOME;
+	const out = o0 + ( o1 - o0 ) * c.seed, home = h0 + ( h1 - h0 ) * k;
 	return S.elevation < ( S.rising ? home : out );
 
 }
 
-// a coconut crab's next foraging spot round its den
+// a coconut crab's or a lobster's next foraging spot round its den
 function forageSpot( c: Crab, S: Shore ): void {
 
-	pickSpot( c, S.land, COCONUT_RANGE[ 0 ], COCONUT_RANGE[ 1 ] );
+	const [ r0, r1 ] = c.kind === CRITTER.LOBSTER ? LOBSTER_RANGE : COCONUT_RANGE;
+	pickSpot( c, S.land, r0, r1 );
 
 }
 
-/** Starts a coconut crab at its den: out foraging when it is its time, else in the den. */
-export function startCoconut( c: Crab, S: Shore ): void {
+/** Starts a coconut crab or a lobster at its den: out foraging when it is its time, else in the
+ * den. */
+export function startDenDweller( c: Crab, S: Shore ): void {
 
 	const d = S.dens[ c.home ];
 	c.hx = d.x; c.hz = d.z;
@@ -531,6 +550,7 @@ export function startCoconut( c: Crab, S: Shore ): void {
 		c.lift = 0.1;
 
 	}
+	if ( c.kind === CRITTER.LOBSTER ) { c.lift = 0.03; c.claws = 0; c.eyes = 0; }
 
 }
 
@@ -605,5 +625,69 @@ export function stepCoconut( c: Crab, S: Shore, dt: number ): void {
 	c.lift = 0.1;
 	c.claws += ( claws - c.claws ) * approach( 5, dt );
 	c.eyes = 1;
+
+}
+
+/** One step of a lobster (the header). */
+export function stepLobster( c: Crab, S: Shore, dt: number ): void {
+
+	const th = threat( c, S ), out = abroad( c, S );
+	const pace = LOBSTER_PACE[ 0 ] + LOBSTER_PACE[ 1 ] * c.seed;
+	c.t -= dt;
+	const home = () => { c.state = 'home'; c.tx = c.hx; c.tz = c.hz; };
+	if ( th.d < SCARE_LOBSTER && c.state !== 'den' && c.state !== 'flick' ) { c.state = 'flick'; c.t = FLICK[ 1 ]; }
+
+	switch ( c.state ) {
+
+		case 'den':
+			moveTo( c, dt, 0 );
+			c.yaw += angleDiff( S.dens[ c.home ].yaw, c.yaw ) * approach( 1.5, dt );
+			if ( out && th.d > SCARE_LOBSTER * 2 ) { c.state = 'walk'; forageSpot( c, S ); }
+			break;
+
+		case 'walk': {
+
+			const d = moveTo( c, dt, pace, 0.3 );
+			if ( ! out ) home();
+			else if ( d < 0.05 ) { c.state = 'forage'; c.t = FORAGE[ 0 ] + c.rng() * ( FORAGE[ 1 ] - FORAGE[ 0 ] ); }
+			break;
+
+		}
+
+		case 'forage':
+			moveTo( c, dt, 0 );
+			c.feed += dt;
+			if ( ! out ) home();
+			else if ( c.t <= 0 ) { c.state = 'walk'; forageSpot( c, S ); }
+			break;
+
+		case 'flick': {
+
+			// backwards along its body, fast, where the ground lets it
+			const s = FLICK[ 0 ] * dt, x = c.x - Math.sin( c.yaw ) * s, z = c.z - Math.cos( c.yaw ) * s;
+			if ( walkable( c, S.land, x, z ) ) { c.x = x; c.z = z; }
+			c.speed = 0;
+			if ( c.t <= 0 ) home();
+			break;
+
+		}
+
+		case 'home': {
+
+			const d = moveTo( c, dt, th.d < SCARE_LOBSTER * 3 ? pace * 4 : pace, 0.6 );
+			if ( d < 0.05 ) c.state = 'den';
+			break;
+
+		}
+
+	}
+
+	const W = c.size, inDen = c.state === 'den';
+	c.phase = ( c.phase + TAU * clamp( c.speed / ( W * 0.5 ), 0, 3 ) * dt ) % PHASE_WRAP;
+	c.stride += ( clamp( c.speed / ( W * 0.3 ), 0, 1 ) - c.stride ) * approach( 4, dt );
+	c.out += ( ( inDen ? DEN_OUT : 1 ) - c.out ) * approach( 1.2, dt );
+	c.lift = 0.03;
+	c.claws = 0;
+	c.eyes = 0;
 
 }

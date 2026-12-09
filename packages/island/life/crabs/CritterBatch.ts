@@ -5,9 +5,10 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { storage, uniformArray } from 'three/tsl';
+import { Fn, storage, uniformArray } from 'three/tsl';
 import { buildCritters, type Critters } from './CritterShapes.ts';
-import { makeCritterMaterial, makeCritterShadowMaterial, RECORD, REC } from './CritterMaterial.ts';
+import { critterInputs, makeCritterMaterial, makeCritterShadowMaterial, RECORD, REC } from './CritterMaterial.ts';
+import type { Shared, WaveMaps } from '../../../render/index.ts';
 
 // The crustaceans' instanced draws, their records written from the CPU each frame.
 //
@@ -20,13 +21,14 @@ import { makeCritterMaterial, makeCritterShadowMaterial, RECORD, REC } from './C
 //
 // A draw is a plain mesh whose geometry is instanced: never culled by three.js (its instances sit
 // anywhere round the island), its box the island's whole shore and its heights so that the sea's
-// mirror, which keeps a plain mesh by its box (render/ocean/SeaMirror.ts), mirrors it. The island
-// keeps three: the small crabs, the burrows and the coconut crabs (Crabs.ts), as the depth the
-// whole scene's screen-space shadows take a surface to have is one a material
-// (post/OpaquePrepass.ts `screenThickness`); a burrow's draw takes only the body's triangles (its
-// limbs have no length). A draw that casts has a second mesh of the same geometry in the shadow
-// map of what moves (`shadowMesh`, with its own depth material: characters/CharacterShadow.ts
-// `addCaster`).
+// mirror, which keeps a plain mesh by its box (render/ocean/SeaMirror.ts), mirrors it, or for what
+// lives under the water a box under the sea's level, which the mirror leaves out. The island keeps
+// four: the small crabs, the burrows, the coconut crabs and the lobsters (Crabs.ts), as the depth
+// the whole scene's screen-space shadows take a surface to have is one a material
+// (post/OpaquePrepass.ts `screenThickness`), and the lobsters are lit under the water; a burrow's
+// draw takes only the body's triangles (its limbs have no length). A draw that casts has a second
+// mesh of the same geometry in the shadow map of what moves (`shadowMesh`, with its own depth
+// material: characters/CharacterShadow.ts `addCaster`).
 
 /** One instance's record: its place and turn, its gait and pose now and the frame before
  * (CritterMaterial.ts REC). */
@@ -72,6 +74,8 @@ export interface CritterBatchOptions {
 	thickness: number;
 	/** cast into the shadow map of what moves */
 	casts: boolean;
+	/** lit under the water (CritterMaterial.ts `underwater`) */
+	underwater?: { shared: Shared; waveMaps: WaveMaps };
 }
 
 export class CritterBatch {
@@ -83,8 +87,9 @@ export class CritterBatch {
 	private readonly records: THREE.StorageBufferAttribute;
 	private readonly data: Float32Array;
 	private n = 0;
+	private readonly inputs: () => ReturnType<typeof critterInputs>;
 
-	constructor( template: CritterTemplate, { name, capacity, box, bodyOnly = false, thickness, casts }: CritterBatchOptions ) {
+	constructor( template: CritterTemplate, { name, capacity, box, bodyOnly = false, thickness, casts, underwater }: CritterBatchOptions ) {
 
 		this.capacity = capacity;
 		this.data = new Float32Array( capacity * RECORD * 4 );
@@ -104,7 +109,8 @@ export class CritterBatch {
 		geometry.boundingBox = box.clone();
 		geometry.boundingSphere = box.getBoundingSphere( new THREE.Sphere() );
 
-		this.mesh = new THREE.Mesh( geometry, makeCritterMaterial( records, template.bodies, template.limbs, thickness ) );
+		this.mesh = new THREE.Mesh( geometry, makeCritterMaterial( records, template.bodies, template.limbs, thickness, underwater ) );
+		this.inputs = () => critterInputs( records, template.bodies, template.limbs );
 		this.mesh.name = name;
 		this.mesh.frustumCulled = false;
 		this.mesh.matrixAutoUpdate = false;
@@ -119,6 +125,15 @@ export class CritterBatch {
 			this.shadowMesh.matrixAutoUpdate = false;
 
 		}
+
+	}
+
+	/** Where an instance's vertex lies this frame (world): a caster's position in another map (the
+	 * swimmers' shadows: render/lighting/SwimmerShadows.ts `add`). */
+	casterPosition(): THREE.Node<'vec3'> {
+
+		const { pose, place } = this.inputs();
+		return Fn( () => place( pose().element( 0 ) ) )() as THREE.Node<'vec3'>;
 
 	}
 

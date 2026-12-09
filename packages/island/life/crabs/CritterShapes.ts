@@ -27,7 +27,10 @@ import * as THREE from 'three/webgpu';
 // coconut crab's antennae a pair of walking legs' (its fifth legs are hidden under its carapace).
 // Every limb has STATIONS rings of four vertices over its three segments and a tip; each station's
 // radius is the limb's radius times the table's profile at it, so a claw's hand, an eyestalk's eye
-// and an antenna's taper are the table's numbers alone.
+// and an antenna's taper are the table's numbers alone. A limb is closed but at its root, whose
+// ring lies inside the body (the joint's first station), which is why the lobster, though it lives
+// in the sea, needs no tools/island/verify-appendages.mjs check: that check is for the sea's
+// species' fins (SeaSpecies.ts), grown from their own outlines, and reads only those.
 //
 // Two vec4 a body vertex and species (the storage buffer):
 //   A the rest position, u (round the body)

@@ -507,11 +507,14 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// The shore's crustaceans (life/crabs/Crabs.ts), with `crabs=on`: out of the world's group (its
 	// one-time bakes and the sun's casters), but in the opaque prepass's roots, so the whole scene's
 	// screen-space shadows and ambient occlusion see them; they cast into the shadow map of what
-	// moves, and the sea mirrors them (their draws' box is the whole shore: CritterBatch.ts).
-	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants ) ) : null;
+	// moves, and the sea mirrors them (their draws' box is the whole shore: CritterBatch.ts). The
+	// lobsters at the reef's foot are lit under the water: their group goes in the scene alone, and
+	// their material takes the refracted sun's shadows as the sea floor's plants do (`bindTerrain`).
+	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants ), { reef: island.seaLife.habitat, shared, waveMaps: render.waveMaps } ) : null;
 	if ( island.crabs ) {
 
-		render.scene.add( island.crabs.group );
+		render.scene.add( island.crabs.group, island.crabs.sea );
+		render.refractedSun?.bindTerrain( island.crabs.sea, render.waveMaps );
 		for ( const mesh of island.crabs.casters ) island.characterShadow.addCaster( mesh );
 
 	}

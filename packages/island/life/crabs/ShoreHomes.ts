@@ -5,10 +5,10 @@ import { beachShare } from '../../world/Terrain.ts';
 import type { WorldData } from '../../world/types.ts';
 import { coastGround, LAND_REACH } from '../../world/WorldShapes.ts';
 
-// Where the shore's crabs live, all from the land.
+// Where the shore's crabs and lobsters live, all from the land.
 //
 // The ghost crabs' burrows lie in the dry sand, the hermit crabs' homes at the back of the beach,
-// the coconut crabs' dens in the coast's woods.
+// the coconut crabs' dens in the coast's woods, the lobsters' at the reef's foot.
 //
 // Everything derives from the land (rule 5): a world lattice, a point hashed in each cell, kept
 // where the ground suits it, so a longer beach has more of them and nothing is placed by hand.
@@ -27,6 +27,12 @@ import { coastGround, LAND_REACH } from '../../world/WorldShapes.ts';
 //   candidate in some cells of a lattice (few: a coast's banks mostly rise from the plants). A
 //   den opens away from its trunk or down from its bank, and the crab backs into it by day. The
 //   dens keep well apart, as large crabs keep their own ground.
+// - The lobsters' dens lie at the reef's foot, just outside a reef body's outline (life/
+//   SeaHabitat.ts `reefInside`) where the water is deep enough, a candidate in some cells of the
+//   habitat's lattice, where the reef's wall stands behind it: the reef is the terrain's height,
+//   with no ledge to hide under, so a den opens down the ground from the wall and its lobster
+//   backs into the wall. The band outside an outline is not a wall everywhere (a reef body's edge
+//   may slope gently, or fall to a lagoon behind it), so the ground must rise `rise` within `run`.
 // The lattice's cells are visited in row order and a point is kept only clear of those kept
 // before it, so the homes and their order are the land's alone.
 
@@ -108,7 +114,13 @@ export interface HermitHome { x: number; z: number; seed: number }
 
 /** A coconut crab's den: where the crab sits in it, the way it opens (rad, from +z toward +x) and
  * what it lies under. */
-export interface Den { x: number; z: number; yaw: number; seed: number; under: 'trunk' | 'bank' }
+export interface Den { x: number; z: number; yaw: number; seed: number; under: 'trunk' | 'bank' | 'reef' }
+
+/** What a lobster's den reads of the sea floor (life/SeaHabitat.ts). */
+export interface ReefFloor {
+	reefInside( x: number, z: number ): number;
+	candidates( cell: number, salt: number, fits: ( x: number, z: number ) => boolean ): { x: number; z: number; seed: number }[];
+}
 
 /** The height over the still sea under which no burrow is dug and no crab goes (m). */
 export const DRY = 0.45;
@@ -128,6 +140,11 @@ const HOME = { palm: 0.55, ring: [ 0.8, 3 ] as const, ringTries: 6, edge: 8, cha
 // cell, the sand's share there, the least the land must rise over `run` m behind (m); the least
 // over DRY a den lies (m), the steepest slope at it, the least apart (m), and from a burrow or a
 // hermit crab's home
+// the lobsters' dens: the habitat's lattice (m), how far outside a reef body's outline (m: from,
+// to), the shallowest and deepest (m, the land's height), the least the ground rises within `run`
+// metres up from the den (m), the least apart (m)
+const REEF_DEN = { cell: 6, inside: [ - 1, 0.3 ] as const, depth: [ - 1.2, - 14 ] as const, rise: 0.4, run: 1, apart: 6 };
+const SALT_REEF = 0x6b59;
 const DEN = { trunk: 0.3, out: 0.3, tries: 6, cell: 10, chance: 0.5, cellTries: 12, sand: [ 0.02, 0.6 ] as const, rise: 0.35, run: 1.5, above: 0.1, slope: 0.6, apart: 7, small: 1.5 };
 // the hashes' salts
 const SALT_BURROW = 0x6b11, SALT_PALM = 0x6b23, SALT_EDGE = 0x6b37, SALT_TRUNK = 0x6b41, SALT_BANK = 0x6b53;
@@ -289,6 +306,30 @@ export function placeDens( land: ShoreLand, burrows: readonly Burrow[], homes: r
 			break;
 
 		}
+
+	}
+	return out;
+
+}
+
+/** The lobsters' dens at the reef's foot (the header), in the lattice's hashed order. */
+export function placeReefDens( land: ShoreLand, reef: ReefFloor ): Den[] {
+
+	const D = REEF_DEN, out: Den[] = [], kept = new Kept( D.apart );
+	const fits = ( x: number, z: number ) => {
+
+		const inside = reef.reefInside( x, z ), y = land.heightAt( x, z );
+		return inside >= D.inside[ 0 ] && inside <= D.inside[ 1 ] && y <= D.depth[ 0 ] && y >= D.depth[ 1 ];
+
+	};
+	for ( const c of reef.candidates( D.cell, SALT_REEF, fits ) ) {
+
+		if ( ! kept.clear( c.x, c.z ) ) continue;
+		// (down the ground, away from the wall rising behind)
+		const e = 0.3, h = land.heightAt, gx = h( c.x - e, c.z ) - h( c.x + e, c.z ), gz = h( c.x, c.z - e ) - h( c.x, c.z + e ), l = Math.hypot( gx, gz );
+		if ( l < 1e-4 || h( c.x - gx / l * D.run, c.z - gz / l * D.run ) - h( c.x, c.z ) < D.rise ) continue;
+		kept.add( c.x, c.z );
+		out.push( { x: c.x, z: c.z, yaw: Math.atan2( gx, gz ), seed: c.seed / 4294967296, under: 'reef' } );
 
 	}
 	return out;

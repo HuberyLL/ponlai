@@ -9,7 +9,8 @@ import {
 	Fn, If, float, uint, vec3, vec4, mat3, mat4, select, mix, smoothstep, step, length, cross, cos, sin, asin, max, min, abs, floor, fract,
 	clamp, attribute, instanceIndex, vertexIndex, varying, positionPrevious, normalLocal, mx_noise_float,
 } from 'three/tsl';
-import { TEMPORAL, GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, screenThickness, writeMeter } from '../../../render/index.ts';
+import { TEMPORAL, GroundBounceLightingModel, receiveScreenAO, receiveScreenShadow, screenThickness, writeMeter, type Shared, type WaveMaps, underwaterLight, UnderwaterLightingModel } from '../../../render/index.ts';
+import { TISSUE_UNDER_WATER } from '../FloorMaterial.ts';
 import { BODY_VERTS, CRITTER, LIMBS, LIMB_VEC4, ROLE } from './CritterShapes.ts';
 
 type F = THREE.Node<'float'>;
@@ -60,7 +61,12 @@ type Element = ( i: THREE.Node<'uint'> | THREE.Node<'int'> | number ) => V4;
 // The land's species are lit as the birds are (the physical model with the ground's bounce, the
 // ambient volume at degree 2 under the receiver name `crabs`), take the whole scene's screen-space
 // shadows and ambient occlusion (they are drawn into the opaque copies: post/OpaquePrepass.ts) and
-// cast into the shadow map of what moves with their own depth material.
+// cast into the shadow map of what moves with their own depth material. The lobsters are lit as the
+// sea's swimmers are (`underwater`: life/SwimmerMaterial.ts): the refracted sun down the water, its
+// caustics and the shadows of the reef (a receiver of the refracted sun's map), the ambient
+// darkening with depth, the gloss at living tissue's share under the water; they take none of the
+// screen-space shadows and occlusion, which the sea floor does not read, and cast into the
+// swimmers' shadow map instead of their own (so their lighting leaves it out, as a swimmer's does).
 
 /** The vec4 of an instance's record (the index of each): ( place, scale (m a unit) ), the turn,
  * ( species, gait phase, stride, lift ), ( out, eyes, claws, seed ), ( the previous place, the
@@ -267,7 +273,7 @@ export function makeCritterShadowMaterial( records: Element, bodies: Element, li
 /** The land's crustaceans' material (the header), reading the records, the bodies and the limb
  * table as `critterInputs`; the whole scene's screen-space shadows take its surface as `thickness`
  * m deep (post/MeadowShadows.ts `screenThickness`: a crab is no wall behind its front). */
-export function makeCritterMaterial( records: Element, bodies: Element, limbs: Element, thickness: number ): THREE.MeshStandardNodeMaterial {
+export function makeCritterMaterial( records: Element, bodies: Element, limbs: Element, thickness: number, underwater?: { shared: Shared; waveMaps: WaveMaps } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial( { roughness: 0.6, metalness: 0 } );
 	mat.name = 'crabs';
@@ -411,10 +417,20 @@ export function makeCritterMaterial( records: Element, bodies: Element, limbs: E
 
 	mat.colorNode = paint.xyz;
 	mat.roughnessNode = paint.w;
-	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( { bands: 2, kind: 'crabs' } );
-	receiveScreenAO( mat );
-	receiveScreenShadow( mat );
-	screenThickness( mat, thickness );
+	if ( underwater ) {
+
+		const light = underwaterLight( underwater.shared, underwater.waveMaps, { specular: float( TISSUE_UNDER_WATER ), swimmerShadows: false } );
+		( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false } );
+		mat.userData.refractedSolarReceiver = true;
+
+	} else {
+
+		( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new GroundBounceLightingModel( { bands: 2, kind: 'crabs' } );
+		receiveScreenAO( mat );
+		receiveScreenShadow( mat );
+		screenThickness( mat, thickness );
+
+	}
 	writeMeter( mat );
 	return mat;
 
