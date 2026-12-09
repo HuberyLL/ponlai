@@ -92,6 +92,21 @@ export const angleDiff = ( a: number, b: number ) => {
 /** The share of the way an exponential approach at `rate` (1/s) goes in `dt` seconds. */
 export const approach = ( rate: number, dt: number ) => 1 - Math.exp( - rate * dt );
 
+/** A value and its rate (1/s), as `spring` moves them. */
+export interface Spring { x: number; v: number }
+
+/** Moves `s` toward `to` for `dt` seconds as a critically damped spring of angular frequency `w`
+ * (1/s; it settles in about 5 / w), by its closed form, exact at any step. Unlike `approach`, whose
+ * rate jumps to its fastest the moment its target moves, its rate starts from the one it had: a
+ * head flick or a turn eases in as well as out. */
+export function spring( s: Spring, to: number, w: number, dt: number ): void {
+
+	const e = s.x - to, k = Math.exp( - w * dt ), c = ( s.v + w * e ) * dt;
+	s.x = to + ( e + c ) * k;
+	s.v = ( s.v - w * c ) * k;
+
+}
+
 export class Flyer {
 
 	readonly species: BirdKind;

@@ -8,7 +8,7 @@ import { BIRD } from './BirdShapes.ts';
 import { standHeight } from './BirdPose.ts';
 import { FAN, type Perch } from './BirdPerches.ts';
 import { FLUSH, flyTo, threat, windYaw, type Bird, type Coast } from './Aloft.ts';
-import { MODE, angleDiff, approach } from './Flight.ts';
+import { MODE, angleDiff, approach, spring } from './Flight.ts';
 
 // How a seabird comes down onto a perch, stands on it and leaves it, as tidewater's birds do.
 //
@@ -31,6 +31,8 @@ const PICK_CLEAR = 18, APPROACH_CLEAR = 2.5;
 const APPROACH = { [ BIRD.GULL ]: [ 16, 2.5 ], [ BIRD.PELICAN ]: [ 22, 3 ] } as Readonly<Record<number, readonly [ number, number ]>>;
 // a take-off's length (s), and the most it turns toward the wind (rad)
 const TAKEOFF = 1.1, INTO_WIND = 0.35;
+// the spring (Flight.ts `spring`, 1/s) of a standing bird's head flicking toward something new
+const HEAD_FLICK = 25;
 
 /** The body's height over the feet of `a` standing (m). */
 export function bodyHeight( a: Bird ): number {
@@ -66,7 +68,8 @@ function stand( a: Bird, restless: number, fold: number ): void {
 	a.stretch = fold < 1 ? 0.8 : 0;
 	a.shuffle = 0;
 	a.alarm = 0;
-	a.head = { yaw: 0, pitch: 0, yawTo: 0, pitchTo: 0, next: 0 };
+	// the head goes on from where it was in the air
+	a.head = { yaw: { x: f.headYaw, v: 0 }, pitch: { x: f.headPitch, v: 0 }, yawTo: f.headYaw, pitchTo: f.headPitch, next: 0 };
 	f.ground( MODE.STAND );
 	f.x = p.x; f.y = p.y; f.z = p.z;
 	f.pitch = a.kind === BIRD.PELICAN ? 0.12 : 0.24;
@@ -121,8 +124,13 @@ export function stepApproach( a: Bird, coast: Coast, dt: number ): boolean {
 	}
 	// (in along its way off, the one way in that is clear of the groves)
 	const ax = p.x + p.out.x * back, az = p.z + p.out.z * back;
-	if ( Math.hypot( ax - f.x, az - f.z ) < ( a.kind === BIRD.PELICAN ? 6 : 5 ) ) beginLanding( a );
-	else flyTo( a, air, dt, ax, p.y + over, az, f.cfg.speed * 0.85, 1 );
+	if ( Math.hypot( ax - f.x, az - f.z ) < ( a.kind === BIRD.PELICAN ? 6 : 5 ) ) {
+
+		// the landing's first step is this step's: a step that only began it held the bird still
+		beginLanding( a );
+		stepLanding( a, dt );
+
+	} else flyTo( a, air, dt, ax, p.y + over, az, f.cfg.speed * 0.85, 1 );
 	return true;
 
 }
@@ -212,9 +220,9 @@ export function stepStanding( a: Bird, coast: Coast, dt: number ): boolean {
 		H.pitchTo = pitch0 + ( a.rng() - 0.5 ) * 0.3;
 
 	}
-	H.yaw += ( H.yawTo - H.yaw ) * approach( 14, dt );
-	H.pitch += ( H.pitchTo - H.pitch ) * approach( 14, dt );
-	f.headYaw = H.yaw; f.headPitch = H.pitch;
+	spring( H.yaw, H.yawTo, HEAD_FLICK, dt );
+	spring( H.pitch, H.pitchTo, HEAD_FLICK, dt );
+	f.headYaw = H.yaw.x; f.headPitch = H.pitch.x;
 	// the wings: folded, stretched up for a moment now and then
 	a.stretch = Math.max( 0, a.stretch! - dt );
 	if ( a.stretch <= 0 && a.rng() < dt / 90 ) a.stretch = 1.6;

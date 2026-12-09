@@ -10,7 +10,7 @@ import { BIRD, type BirdKind } from './BirdShapes.ts';
 import type { Pose } from './BirdPose.ts';
 import type { BirdAir } from './BirdAir.ts';
 import type { Perch } from './BirdPerches.ts';
-import { approach, type Flyer } from './Flight.ts';
+import { approach, type Flyer, type Spring } from './Flight.ts';
 import type { Runner } from './Sanderlings.ts';
 
 // What every flight of the seabirds shares.
@@ -42,8 +42,8 @@ export interface Bird {
 	rng: Rng;
 	/** its pose, drawn from its samples (Flight.ts `flightPose`) */
 	readonly P: Pose;
-	/** its last three steps' samples, the oldest first */
-	readonly samples: [ Float64Array, Float64Array, Float64Array ];
+	/** its last steps' samples (Birds.ts KEPT), the oldest first */
+	readonly samples: Float64Array[];
 	state: string;
 	/** a timer (s) the state reads */
 	t: number;
@@ -61,7 +61,7 @@ export interface Bird {
 	 * over the feet at its end (m) */
 	landing?: { x0: number; y0: number; z0: number; vx: number; vy: number; vz: number; T: number; h: number };
 	/** a standing or floating bird's head: its yaw and pitch, where they turn to, and when next */
-	head?: { yaw: number; pitch: number; yawTo: number; pitchTo: number; next: number };
+	head?: { yaw: Spring; pitch: Spring; yawTo: number; pitchTo: number; next: number };
 	/** a standing bird's shuffle and wing stretch left (s), and its wings' fold */
 	shuffle?: number;
 	stretch?: number;
@@ -134,19 +134,37 @@ export function waveShare( air: BirdAir, x: number, y: number, z: number ): numb
 
 }
 const WAVE_HEIGHT = 2.2, WAVE_SHORE = 2;
-// how far ahead a flight looks for what stands in its way (s: a gull climbs some seven metres in it)
-const LOOK = 3;
+// how far ahead a flight looks for what stands in its way (s: a gull climbs some seven metres in
+// it) and how often along it (s: a few metres at a bird's speed, finer than a crown, which whole
+// seconds stepped past), and the steepest climb of a pull-up (m/s)
+const LOOK = 3, LOOK_STEP = 0.25, PULL_UP = 8;
 
 /** Flies `a` toward ( x, y, z ) for `dt` seconds, never lower than the clearance over what stands
- * below it and up to LOOK seconds ahead of it (the ground, the sea, the bamboo's crowns). */
+ * below it and up to LOOK seconds ahead of it, along its way and toward ( x, z ) (the ground, the
+ * sea, the bamboo's crowns). */
 export function flyTo( a: Bird, air: BirdAir, dt: number, x: number, y: number, z: number, speed: number, power: number, turn = 1 ): void {
 
 	const f = a.f;
 	let top = air.top( f.x, f.z );
-	for ( let s = 1; s <= LOOK; s ++ ) top = Math.max( top, air.top( f.x + f.vx * s, f.z + f.vz * s ) );
+	// ahead along its way and along the way to its target, which it is turning onto
+	const h = Math.hypot( f.vx, f.vz ), d = Math.hypot( x - f.x, z - f.z ) || 1, ux = ( x - f.x ) / d * h, uz = ( z - f.z ) / d * h;
+	for ( let s = LOOK_STEP; s <= LOOK; s += LOOK_STEP ) top = Math.max( top, air.top( f.x + f.vx * s, f.z + f.vz * s ), air.top( f.x + ux * s, f.z + uz * s ) );
 	const least = top + ( top > SEA_LEVEL + 0.5 ? 4 : 2 );
-	f.steer( dt, x, Math.max( y, least ), z, speed, power, turn, air.wind );
-	if ( f.y < least - 1.5 ) f.y += ( least - 1.5 - f.y ) * approach( 6, dt );
+	// below its floor (what rose ahead faster than its climb): a pull-up, flapping hard, its climb
+	// raised smoothly; its height itself is never moved, which drew a jump of up to a metre a frame
+	const short = least - 1.5 - f.y;
+	f.steer( dt, x, Math.max( y, least ), z, speed, short > 0 ? 2 : power, turn, air.wind );
+	if ( short > 0 ) {
+
+		const vy = f.vy + ( Math.min( short * 2.5, PULL_UP ) - f.vy ) * approach( 6, dt );
+		if ( vy > f.vy ) {
+
+			f.y += ( vy - f.vy ) * dt;
+			f.vy = vy;
+
+		}
+
+	}
 	f.animate( dt );
 
 }

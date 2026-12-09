@@ -9,7 +9,7 @@ import { hash3i, mulberry32, type Rng } from '../../../render/data.ts';
 import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 import { TAU, nearest, type Bird, type Coast } from './Aloft.ts';
 import type { BirdAir } from './BirdAir.ts';
-import { MODE, angleDiff, approach } from './Flight.ts';
+import { MODE, angleDiff, approach, spring, type Spring } from './Flight.ts';
 
 // The sanderlings: small flocks working the water's edge on the beaches, tidewater's (4811ba4).
 //
@@ -49,8 +49,8 @@ export interface Flock {
  * jab), the pause left (s), its velocity on the sand, its heading, its wings' fold, where it lands
  * and its place in the flock's flight, and how long since the flush (s). */
 export interface Runner {
-	flock: number; offset: number; margin: number; phase: number; peckT: number; head: number; stop: number;
-	vx: number; vz: number; v: number; yaw: number; fold: number; lx: number; lz: number; form: [ number, number, number ]; t: number; s: number;
+	flock: number; offset: number; margin: number; phase: number; peckT: number; head: Spring; stop: number;
+	vx: number; vz: number; v: number; yaw: Spring; fold: number; lx: number; lz: number; form: [ number, number, number ]; t: number; s: number;
 }
 
 // the lattice the waterline is found on (m), how far apart (cells) two of its points may be in one
@@ -69,6 +69,8 @@ const FRONT = 0.25;
 // the flock's speed along its flight's curve (m/s), and how near its spot (m) a bird coming in to
 // land glides straight onto it
 const FLOCK_SPEED = 12.5, CAPTURE = 5;
+// the springs (Flight.ts `spring`, 1/s) of a bird's pivot to face its run and of its bill's jabs
+const PIVOT = 22, JAB = 40;
 // the hash's salts: a flock's generator, its size
 const SALT_FLOCK = 0x5a4d, SALT_SIZE = 0x5a1e;
 
@@ -264,8 +266,8 @@ export function startSanderling( a: Bird, air: BirdAir, F: Flock, flock: number 
 
 	const rng = a.rng;
 	const R: Runner = a.run = {
-		flock, offset: ( rng() - 0.5 ) * SPREAD, margin: rng(), phase: rng() * TAU, peckT: rng(), head: 0, stop: 0,
-		vx: 0, vz: 0, v: 0, yaw: rng() * TAU, fold: 1, lx: 0, lz: 0, form: [ ( rng() - 0.5 ) * 4, ( rng() - 0.5 ) * 1.2, ( rng() - 0.5 ) * 3 ], t: 0, s: 0,
+		flock, offset: ( rng() - 0.5 ) * SPREAD, margin: rng(), phase: rng() * TAU, peckT: rng(), head: { x: 0, v: 0 }, stop: 0,
+		vx: 0, vz: 0, v: 0, yaw: { x: rng() * TAU, v: 0 }, fold: 1, lx: 0, lz: 0, form: [ ( rng() - 0.5 ) * 4, ( rng() - 0.5 ) * 1.2, ( rng() - 0.5 ) * 3 ], t: 0, s: 0,
 	};
 	R.s = clamp( F.s + R.offset + ( rng() - 0.5 ) * 4, 0, F.beach.length );
 	beachPoint( air, F.beach, R.s, - 1 - rng() * 2, _p );
@@ -273,7 +275,7 @@ export function startSanderling( a: Bird, air: BirdAir, F: Flock, flock: number 
 	f.windK = 0.25;
 	f.ground( MODE.STAND );
 	f.x = _p.x; f.z = _p.z; f.y = air.height( _p.x, _p.z );
-	f.yaw = R.yaw;
+	f.yaw = R.yaw.x;
 	f.fold = 1;
 	a.state = 'feed';
 
@@ -455,12 +457,15 @@ function feed( a: Bird, F: Flock, birds: readonly Bird[], coast: Coast, dt: numb
 	f.x += R.vx * dt;
 	f.z += R.vz * dt;
 	R.s = along( F.beach, f.x, f.z );
-	if ( R.v > 0.15 ) R.yaw += angleDiff( Math.atan2( R.vx, R.vz ), R.yaw ) * approach( 16, dt );
+	// it pivots to face its run, quickly but from a standstill (a turn that began at its fastest
+	// was drawn as a jerk)
+	if ( R.v > 0.15 ) spring( R.yaw, R.yaw.x + angleDiff( Math.atan2( R.vx, R.vz ), R.yaw.x ), PIVOT, dt );
+	else spring( R.yaw, R.yaw.x, PIVOT, dt );
 
 	// probing: quick jabs of the bill while stopped
 	R.peckT += dt * ( R.stop > 0 ? 4.5 : 0 );
 	const jab = R.stop > 0 ? Math.pow( Math.max( 0, Math.sin( R.peckT * Math.PI ) ), 0.6 ) : 0;
-	R.head += ( jab - R.head ) * approach( 30, dt );
+	spring( R.head, jab, JAB, dt );
 	// legs: a blur of tiny, very fast steps (Hz)
 	const steps = R.v > 0.05 ? clamp( 5 + R.v * 5, 5, 14 ) : 0;
 	R.phase += TAU * steps * dt;
@@ -475,12 +480,13 @@ function standing( a: Bird, air: BirdAir, stride: number ): void {
 	const R = a.run!, f = a.f;
 	f.mode = MODE.STAND;
 	f.y = air.height( f.x, f.z );
-	f.yaw = R.yaw;
-	f.pitch = - 0.08 * R.head + ( stride > 0 ? - 0.05 : 0.04 );
+	f.yaw = R.yaw.x;
+	// leaning into its run as it speeds up, upright as it stops
+	f.pitch = - 0.08 * R.head.x + 0.04 - 0.09 * Math.min( 1, R.v / 0.3 );
 	f.gait = R.phase;
 	f.stride = Math.min( stride, 0.07 );
 	f.headYaw = 0;
-	f.headPitch = - 0.1 + R.head * 1.15;
+	f.headPitch = - 0.1 + R.head.x * 1.15;
 	f.fold = R.fold;
 	f.stretch = 0;
 
@@ -558,7 +564,7 @@ function flyBird( a: Bird, F: Flock, air: BirdAir, dt: number ): void {
 		// down, running on a few steps
 		a.state = 'feed';
 		R.vx = f.vx * 0.3; R.vz = f.vz * 0.3;
-		R.yaw = f.yaw;
+		R.yaw.x = f.yaw; R.yaw.v = 0;
 		R.fold = 0;
 		R.stop = 0;
 		R.s = along( F.beach, f.x, f.z );

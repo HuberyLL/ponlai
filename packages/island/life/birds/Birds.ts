@@ -72,9 +72,15 @@ export const SCALE: Readonly<Record<BirdKind, number>> = {
 	[ BIRD.SANDERLING ]: 0.20 / 0.2 * 2,
 };
 
-// the steps a second, and the steps run before a start's first frame (WARMUP) and the most a frame
-// takes before the birds start again where the clock is instead (CATCHUP), as the schools'
-const RATE = 20, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE;
+// The steps a second: a frame's at 60 frames a second. A frame draws its pose blended in a
+// straight line between two steps, so at fewer steps a quick move (a sanderling's pivot or peck, a
+// head flick, a pull-up) was drawn as straight pieces with a corner every few frames; all the
+// birds' steps together cost a few microseconds. Then the steps run before a start's first frame
+// (WARMUP) and the most a frame takes before the birds start again where the clock is instead
+// (CATCHUP), as the schools', and the samples kept (KEPT): the last two, and the steps back to a
+// frame's time before them for its previous pose (a frame's scene time is at most 1/20 s: render's
+// SceneFrame.ts).
+const RATE = 60, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE, KEPT = 2 + Math.ceil( RATE / 20 );
 // The flights and their birds at the reference coast's length (COAST, m: a medium world's, about),
 // each scaled by the coast's length and kept to its least: the gulls aloft, the terns, the
 // pelicans' line and its foragers, the frigatebirds. Tidewater's bay has 15 gulls (four aloft), 4
@@ -237,7 +243,7 @@ export class BirdsMotion {
 			const look = hash3i( id, 0, SALT_LOOK ), scale = SCALE[ m.kind ] * ( 0.92 + 0.16 * hash3i( id, 1, SALT_LOOK ) );
 			const P = createPose( m.kind, look );
 			P.scale = scale;
-			const samples: Bird[ 'samples' ] = [ new Float64Array( SAMPLE.N ), new Float64Array( SAMPLE.N ), new Float64Array( SAMPLE.N ) ];
+			const samples = Array.from( { length: KEPT }, () => new Float64Array( SAMPLE.N ) );
 			// (its flight and generator are made at each start: `restart`)
 			const rng = mulberry32( id );
 			return { id, kind: m.kind, P, samples, f: new Flyer( m.kind, rng, scale ), rng, state: '', t: 0 };
@@ -379,9 +385,9 @@ export class BirdsMotion {
 			}
 			a.f.wave = this.wave( a );
 			// the oldest sample takes the new step's
-			const s = a.samples;
-			const oldest = s[ 0 ];
-			s[ 0 ] = s[ 1 ]; s[ 1 ] = s[ 2 ]; s[ 2 ] = oldest;
+			const s = a.samples, oldest = s[ 0 ];
+			s.copyWithin( 0, 1 );
+			s[ KEPT - 1 ] = oldest;
 			a.f.sample( oldest );
 
 		}
@@ -389,12 +395,12 @@ export class BirdsMotion {
 
 	}
 
-	/** The bird's sample `u` steps past its last but one (-1 .. 1): its samples blended; of two
-	 * samples in different modes, the nearer. */
+	/** The bird's sample `u` steps past its last but one (2 - KEPT .. 1): its samples blended; of
+	 * two samples in different modes, the nearer. */
 	protected sampleAt( a: Bird, u: number ): Float64Array {
 
-		const s = a.samples, out = this.blend;
-		const [ p, q, f ] = u < 0 ? [ s[ 0 ], s[ 1 ], u + 1 ] : [ s[ 1 ], s[ 2 ], u ];
+		const s = a.samples, out = this.blend, at = KEPT - 2 + u;
+		const i = Math.min( Math.max( Math.floor( at ), 0 ), KEPT - 2 ), p = s[ i ], q = s[ i + 1 ], f = at - i;
 		if ( p[ SAMPLE.MODE ] !== q[ SAMPLE.MODE ] ) out.set( f < 0.5 ? p : q );
 		else for ( let i = 0; i < SAMPLE.N; i ++ ) out[ i ] = p[ i ] + ( q[ i ] - p[ i ] ) * f;
 		return out;
@@ -517,7 +523,7 @@ export class Birds extends BirdsMotion {
 
 		}
 		this.advance( time );
-		const batch = this.batch, back = Math.max( this.between - dt * RATE, - 1 );
+		const batch = this.batch, back = Math.max( this.between - dt * RATE, 2 - KEPT );
 		batch.begin();
 		for ( const a of this.birds ) {
 

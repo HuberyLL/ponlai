@@ -96,8 +96,7 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 			const into = windYaw( air ), ws = Math.max( Math.hypot( air.wind.x, air.wind.z ), 3 );
 			f.windK = 1;
 			f.steer( dt, f.x + Math.sin( into ) * 10, f.y, f.z + Math.cos( into ) * 10, ws * 0.95, 1, 1.5, air.wind );
-			f.x -= f.vx * dt * 0.85;
-			f.z -= f.vz * dt * 0.85;
+			holdStill( f, dt );
 			f.flapWant = 0.7;
 			f.headPitch += ( 1.1 - f.headPitch ) * approach( 5, dt );
 			f.animate( dt );
@@ -106,8 +105,10 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 				f.windK = 0.35;
 				if ( a.rng() < PLUNGE ) {
 
+					// it falls from the hover: the plunge's speed builds from its speed over the water
 					a.state = 'dive';
 					a.t = 0;
+					f.speed = Math.hypot( f.vx, f.vz ) * ( 1 - HOLD * f.hover );
 
 				} else patrol( a );
 
@@ -174,6 +175,13 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 	lanes.path.at( L.s + a.dir! * AHEAD, _at );
 	const time = coast.time, side = Math.sin( time * 0.13 + a.id * 2 ) * WEAVE;
 	flyTo( a, air, dt, _at.x + _at.hz * side, L.y + Math.sin( time * 0.4 + a.id ) * 1.5, _at.z - _at.hx * side, f.cfg.speed, 1, 0.8 );
+	// out of a hover, which lets go of the air as it speeds up again
+	if ( f.hover > 0 ) {
+
+		f.hover = Math.max( 0, f.hover - dt * 2 );
+		holdStill( f, dt );
+
+	}
 	if ( a.state === 'rise' ) {
 
 		if ( f.y > SEA_LEVEL + RISEN ) a.state = 'patrol';
@@ -187,12 +195,22 @@ export function stepTern( a: Bird, lanes: Lanes, coast: Coast, dt: number ): voi
 
 }
 
+// A hovering tern stands still over the water: the drift its flight into the wind leaves is
+// cancelled, as much as its hover has grown (HOLD of it at a full hover), so that it slows into its
+// hover and speeds out of it rather than stopping and starting in a step.
+const HOLD = 0.85;
+function holdStill( f: Bird[ 'f' ], dt: number ): void {
+
+	f.x -= f.vx * dt * HOLD * f.hover;
+	f.z -= f.vz * dt * HOLD * f.hover;
+
+}
+
 // back to patrolling its lane (its lane's point stood still while it hovered, over it)
 function patrol( a: Bird ): void {
 
 	a.state = 'patrol';
 	a.t = 5 + a.rng() * 10;
-	a.f.hover = 0;
 	a.f.dive = 0;
 
 }
