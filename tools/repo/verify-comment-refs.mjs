@@ -27,7 +27,7 @@
 //   most one line break of the same comment between them; a parenthesis, a comma or a colon ends
 //   the reference) by an identifier in backticks (`RenderStages.ts \`createLight\``, `()` after
 //   it allowed) or by an ALL_CAPS constant of three or more characters (`Quality.ts
-//   RUNTIME_SETTINGS`), claims that the name is in that file: it must occur as a whole word in the
+//   RUNTIME_PARTS`), claims that the name is in that file: it must occur as a whole word in the
 //   text of a file the name resolves to (any one of them, for a bare name several files share).
 //   Backticks around anything else (a dotted tunable's key, an option, a value, code) are not
 //   checked, nor is a constant written with a glob (`FFX_*`).

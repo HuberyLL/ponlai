@@ -260,11 +260,6 @@ export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>
 	frameRate: 'pacer',
 };
 
-/** The render pipeline's settings that change on a running page: its parts' and those read where
- * they are used. A graphics option sets these only, and the tiers differ in these only, so a preset
- * applies on a running page too (tools/render/verify-graphics-options.mjs). */
-export const RUNTIME_SETTINGS: readonly string[] = [ ...Object.values( RUNTIME_PARTS ).flat(), ...Object.keys( RUNTIME_READ ) ];
-
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
 };
