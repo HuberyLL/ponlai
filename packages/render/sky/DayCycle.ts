@@ -274,7 +274,7 @@ export function displayNight( windows: DayWindows, daylight: number, elevation: 
  * one's from the horizon to -5 degrees, a smoothstep by elevation, as the deck's twilight goes
  * (its own window, `windows.dusk.exposure.clouded`). Taken by the daylight, as the display's is, it
  * came in from the horizon to about -3 degrees, and the handover from the deck's dusk keys
- * (look/ExposureLook.ts `cloudySunset` -2.5, `cloudyDusk` -2.9) to the night key (-2.57) came too
+ * (look/Exposure.ts `cloudySunset` -2.5, `cloudyDusk` -2.9, then) to the night key (-2.57) came too
  * early for the metered light: the exposure fell while the land under the deck grew darker. */
 export function exposureNight( windows: DayWindows, elevation: number, rising: boolean, cloud: number ): number {
 
@@ -389,7 +389,7 @@ export function cloudMoonShare( windows: DayWindows, elevation: number, rising: 
  * `nightAmbient`, the night's ambient in the sky, the clouds and the sea, the leaves'
  * night key and the sward's (`nightAmbientShare`); `landNight`, the moon's share of the land's gain
  * under overcast's deck (lighting/AmbientRelight.ts `underDeck`); `hazeNight`, the night key's
- * weight in the haze's (weather/HazeKeys.ts `keyAlong`); `cloudMoon`, the clouds' moonlight (Sky.ts
+ * weight in the haze's (weather/HazeKeys.ts `keyAlong`); `cloudMoon`, the clouds' moonlight (SkyTrack.ts
  * `moonShare`); `deck`, the deck's light in the haze (HazeKeys.ts `deck`); `exposureNight`, the
  * night weight the exposure's keys take (`exposureNight`), and `displayNight`, the one the tone,
  * the grade and the bloom take (`displayNight`; both read in post/Pipeline.ts `updateDisplay`); `nightGlow`, the night glow's share

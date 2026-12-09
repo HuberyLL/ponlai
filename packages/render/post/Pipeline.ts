@@ -873,7 +873,7 @@ export class Pipeline {
 	}
 
 	/** Sets `changes` over the first table's grade and fills the table anew (GradeLut.ts); the
-	 * caller raises the scene event (main.ts `setGrade`, the GUI's). */
+	 * caller raises the scene event (assemble/SceneHandles.ts `setGrade`, the GUI's). */
 	setGrade( changes: GradeChanges = {} ): void {
 
 		mergeGrade( this.grade, changes );

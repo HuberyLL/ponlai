@@ -12,7 +12,7 @@
 //
 // Usage:
 //   node tools/kit/qos.mjs <command> [args ...]
-//   node tools/kit/qos.mjs python3 my-script.py
+//   node tools/kit/qos.mjs python3 <script>.py
 //
 // Options: none of its own; every argument belongs to the command it runs. Only a first argument
 // of `--help` is read here.

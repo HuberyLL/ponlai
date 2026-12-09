@@ -121,8 +121,7 @@ export function deckRamp( elevation: number ): number {
 
 /** How far overcast's closed deck holds its own light at the sun's `elevation` (degrees): whole at
  * every height by day, since a closed deck does not break up at a low sun, and fading only with the
- * sun's own light over the civil twilight, 0 to -6 degrees (the sky's light, Sky.ts
- * `TWILIGHT_END`), into the night. */
+ * sun's own light over the civil twilight, 0 to -6 degrees, into the night. */
 export function overcastDeckLight( elevation: number ): number {
 
 	return smooth01( ( elevation + 6 ) / 6 );

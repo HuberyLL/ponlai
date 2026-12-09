@@ -32,7 +32,8 @@ export const REEF_MAP_SIDE = Math.round( 2 * SEA_HALF / REEF_MAP_CELL );
 // how far outside a body's outline (m) its sand and its halo are whole, and where they end
 const SAND = [ 1, 3 ] as const, HALO = [ 1.5, 3 ] as const;
 
-/** The map's bytes from the reef's bodies (SeaHabitat.ts), some rows a step (Growth.ts). */
+/** The map's bytes from the reef's bodies (SeaHabitat.ts), some rows a step, all
+ * run at once (render/data.ts `runSteps`). */
 export function* reefMapSteps( H: SeaHabitat ): Generator<void, Uint8Array> {
 
 	const n = REEF_MAP_SIDE, out = new Uint8Array( n * n * 2 ), B = H.reefBox;

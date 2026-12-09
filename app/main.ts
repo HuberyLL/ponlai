@@ -70,7 +70,7 @@ page.titleTurn = false;
 island.fallingLeaves = null as FallingLeaves | null;
 
 const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: LOADING.element, onProgress: LOADING.progress } );
-// The scene the query names (render/index.ts `sceneOptions`), the load's and a scene jump's alike,
+// The scene the query names (render/RenderStages.ts `sceneOptions`), the load's and a scene jump's alike,
 // from the app's defaults (Frame.ts `sceneDefaults`); a parked weather loads on a debug page only.
 await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 	afterScenes( scene ) {

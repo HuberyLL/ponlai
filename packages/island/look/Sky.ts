@@ -28,7 +28,7 @@ import type { LandSkyRow, Rgb, SkyLook } from '../../render/setup.ts';
 // holds this light too) through the twilight.
 // A clear evening keeps its day exposure on the golden hour's key until the night's comes in from
 // -7 degrees (post/Exposure.ts, DayCycle.ts `displayNight`), and the land keeps the probes' golden
-// gain on the sky's light (lighting/AmbientRelight.ts PROBE_SKY), both held from the golden hour
+// gain on the sky's light (lighting/AmbientRelight.ts `probeSky`), both held from the golden hour
 // down; so past a lift of about 1.2 through the sunset itself, the light lent from -1.3 degrees
 // down stands a little under the sky's own (gains of 0.85 to 0.96 down to -5.3 degrees), set on
 // the meadow on the plateau in the island view, which reads about L 0.2 at -3.3 and -5.3 degrees.
@@ -83,7 +83,7 @@ const ISLAND_SKY_CLOUDED: readonly LandSkyRow[] = [
 // key), so the land's brightness is this light against the sky's: the
 // gains keep the land from about 0.55 at -8 degrees, where the sky's light is still deep, and 0.66
 // at -6.5, where the land still takes part of the night's gain on its sky light (lighting/
-// AmbientRelight.ts PROBE_SKY: about a quarter of it there), through a lift of about 2 at -2.6,
+// AmbientRelight.ts `probeSky`: about a quarter of it there), through a lift of about 2 at -2.6,
 // where the sky's has fallen behind the sun's coming, to none from 2 up.
 // A blue cast of its own turned the rock's brightest tenth to C 0.08 to 0.09 at -6.5 degrees,
 // against 0.07 to 0.08 without: the land takes the sky's own colour. A clouded

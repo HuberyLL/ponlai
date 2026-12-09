@@ -59,7 +59,7 @@ import { LOD_PIXELS, MAX_EXCURSION, MIN_PIXELS, WARP_PHASE, floorHeading, makeFl
 // them, so the page draws what a fresh load with the setting draws.
 //
 // The seagrass and the Sargassum are plants as the land's are: each a kind of the shared plants
-// (render/vegetation/PlantInstances.ts `plantKinds`, registered with the vegetation by the island's
+// (render/vegetation/PlantInstances.ts; `plantKinds`, registered with the vegetation by the island's
 // stages), culled on the GPU, switched between their two levels where the colony spans its kind's
 // `lodPixels`, and thinned past where their finest parts grow under MIN_PIXELS on screen (`plant`),
 // by the rule every plant thins by (Lod.ts THIN); the Sargassum's share kept by the tier is the

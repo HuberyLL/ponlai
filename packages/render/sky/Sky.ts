@@ -689,7 +689,7 @@ export class Sky {
 	 * (by day under a clear sky they lifted the sky's irradiance on level ground about 2.7 times,
 	 * the ambient on lit open ground about 2.3 times). The ground layer's aerosols the land still
 	 * takes, and its key does not lose to them either: kept so, as the land's sky gain is set on
-	 * it (AmbientRelight.ts PROBE_SKY). The land's specular so reflects a horizon without the fog
+	 * it (AmbientRelight.ts `probeSky`). The land's specular so reflects a horizon without the fog
 	 * layer, the sea one with it. With no fog layer (cloudy and overcast, and once the sun is a
 	 * degree below the horizon, without the deep sea fog) the two are the same light; the deep sea
 	 * fog (`?seaFog`) and the parked fog weather's droplets are left out of the land's light too.

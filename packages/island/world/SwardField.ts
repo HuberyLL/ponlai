@@ -31,8 +31,8 @@ import { MEADOW_EXTENT, MEADOW_SIZE, meadowTexels } from '../materials/Meadow.ts
 // MeadowCanopy.ts `meadowGroundLight`); its world height (or BARE where none reaches, below any
 // turf, so a gap or the sea shades nothing) into the sward's top (`canopyTop`, `canopyTopMap`),
 // for the shadows the taller tussocks cast onto their neighbours (MeadowCanopy.ts `meadowCastLight`):
-// a half-float map of its own, which only the meadow's still kernel samples (Grass.ts
-// `meadowStill`), baked and set as the meadow map is.
+// a half-float map of its own, baked and set as the meadow map is. No kernel samples it now:
+// MeadowCanopy.ts `meadowCastLight`, which would, has no caller.
 
 const SIZE = MEADOW_SIZE;
 const BLUR = [ 1, 4, 6, 4, 1 ].map( ( w ) => w / 16 );

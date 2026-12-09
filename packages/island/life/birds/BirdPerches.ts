@@ -8,8 +8,8 @@ import type { BirdAir } from './BirdAir.ts';
 // This island has none of those built things, so its perches come from the land alone (rule 5): one
 // in each GAP metres of the coast, at an angle hashed within its cell round the island's centre, the
 // first spot inland from the coast along that ray (BirdAir.ts `edge`) that is mostly dry (DRY metres
-// over the still sea, on the beach's face above the setup and most waves' run-up, render's Surf.ts
-// `runup`: the bamboo grows to the berm's top, so a perch above the berm is rare, and gulls loaf on
+// over the still sea, on the beach's face above the setup and most waves' reach, render's
+// Surf.ts SURF: the bamboo grows to the berm's top, so a perch above the berm is rare, and gulls loaf on
 // the face, where the biggest waves wet their feet), level (its ground within LEVEL metres over a
 // stride round it), open to the sky (no crown within CANOPY metres of it, a bamboo culm's by its foot:
 // BirdAir.ts `open`) and has a way off: out to sea (BirdAir.ts `seaward`), what stands over the
