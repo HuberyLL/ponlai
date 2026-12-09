@@ -2,12 +2,12 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIND } from './CharacterMaterial.ts';
-import { CharacterShadow } from './CharacterShadow.ts';
 import { makeFeatherMaterial, makeLitFigureMaterial, makeWeaveMaterial } from './FigureSurfaces.ts';
 import { pointedEars } from './Ears.ts';
 import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
 import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
 import { runSteps } from '../../render/data.ts';
+import { MovingShadows } from '../../render/index.ts';
 import type { Body, Sex } from './Ages.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
 
@@ -21,7 +21,7 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
 // Their dress is the Hanming look (looks.ts). They cast into the shadow map of what moves, which
-// is multiplied into the island's (CharacterShadow.ts).
+// is multiplied into the sun's (render's lighting/MovingShadows.ts).
 // The walker parts the meadow (world/Trample.ts): its track there is its schedule at the
 // scene clock's earlier times (`track`), so the trail behind it is a function of the clock as well.
 // A figure's painted parts take the island's light (FigureSurfaces.ts `makeLitFigureMaterial`); its
@@ -191,7 +191,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 		const part = new THREE.SkinnedMesh( s.geometry, s.material );
 		part.name = `villager ${ s.material.name }`;
-		if ( s.casts ) part.layers.enable( CharacterShadow.LAYER );
+		if ( s.casts ) part.layers.enable( MovingShadows.LAYER );
 		meshes.push( part );
 
 	}
@@ -204,7 +204,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 		m.frustumCulled = false;
 
 	}
-	mesh.layers.enable( CharacterShadow.LAYER );
+	mesh.layers.enable( MovingShadows.LAYER );
 	const group = new THREE.Group();
 	group.add( model );
 	let age: FigureAge | null = null;

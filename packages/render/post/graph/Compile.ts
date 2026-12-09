@@ -227,7 +227,7 @@ export function compileLatent( renderer: THREE.WebGPURenderer, objects: readonly
 
 /** `compileLatent` into a target outside the frame graph (null: the canvas), with no MRT: draws a
  * renderer makes of its own, such as a shadow map's (`SunShadow.compileCasters`,
- * `CharacterShadow.compile`). A draw in a frame-graph pass registers as a latent of that pass
+ * `MovingShadows.compile`). A draw in a frame-graph pass registers as a latent of that pass
  * instead (`FrameGraph.latent`), which binds the pass's target and MRT. Resolves once the
  * pipelines exist. */
 export function compileLatentInto( renderer: THREE.WebGPURenderer, objects: readonly THREE.Object3D[], scene: THREE.Scene, camera: THREE.Camera,

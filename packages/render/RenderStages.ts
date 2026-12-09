@@ -59,6 +59,7 @@ import { shared } from './shared.ts';
 import { installOpenShadow } from './lighting/SolarShadow.ts';
 import { createLocalLights, type LocalLights, type LocalLightsTables } from './lighting/LocalLights.ts';
 import { SunShadow } from './lighting/SunShadow.ts';
+import { MovingShadows } from './lighting/MovingShadows.ts';
 import { RefractedSun } from './lighting/RefractedSun.ts';
 import { installGroundBounce, GroundBounce, type BounceGround } from './lighting/GroundBounce.ts';
 import { updateKeyLift, liftedKeyDirection, liftedKeyHeight } from './lighting/KeyLift.ts';
@@ -208,6 +209,8 @@ export interface RenderParts extends RenderHost {
 	applyEnvironmentFill: ( fill: number ) => void;
 	sun: THREE.DirectionalLight;
 	sunShadow: SunShadow;
+	/** the shadow map of what moves, where the page builds one (`createMovingShadows`) */
+	movingShadows?: MovingShadows;
 	localLights: LocalLights;
 	/** the ambient grade's controller, made from the look's tables (`createLight`) */
 	ambientGrade: AmbientGrade;
@@ -526,7 +529,19 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 
 }
 
-/** The sun in the scene, and the direction the sun's map and the figures' are drawn along. */
+/** The shadow map of what moves (lighting/MovingShadows.ts), on a page whose content casts into it,
+ * over the heights it hands in (m): `low` and `high` the ground's lowest and highest, `top` the
+ * highest a caster goes. It multiplies itself into the sun's shadow filter, so it is made after the
+ * light and before any material that receives the sun's shadow is built. */
+export function createMovingShadows( render: RenderParts, { low, high, top }: { low: number; high: number; top: number } ) {
+
+	const movingShadows = new MovingShadows( { size: render.quality.movingShadowMap, low, high, top } );
+	render.movingShadows = movingShadows;
+	movingShadows.install( render.sun );
+
+}
+
+/** The sun in the scene, and the direction the sun's map and the map of what moves are drawn along. */
 export function createKey( render: RenderParts ) {
 
 	const { scene, sun, sunShadow } = render;
@@ -535,9 +550,10 @@ export function createKey( render: RenderParts ) {
 	// redraw the map; a jump of the light or an edit to the casters redraws it from scratch.
 	function invalidateSunShadow(): void { sunShadow.invalidate(); }
 	scene.add( sun, sun.target );
-	// the direction the sun's map and the figures' are drawn along: the key's, lifted under a low key
-	// (lighting/KeyLift.ts)
+	// the direction the sun's map and the map of what moves are drawn along: the key's, lifted under
+	// a low key (lighting/KeyLift.ts)
 	render.shadowDirection = new THREE.Vector3( 0, 1, 0 );
+	if ( render.movingShadows ) render.movingShadows.along = render.shadowDirection;
 
 }
 
@@ -818,7 +834,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2,
 		},
 	} );
-	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale );
+	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale, render.movingShadows ?? null );
 	render.pipeline = pipeline;
 	pipeline.setEffects( quality.effects );
 	qualityLayer.add( 'effects', ( q ) => pipeline.setEffects( q.effects ) );

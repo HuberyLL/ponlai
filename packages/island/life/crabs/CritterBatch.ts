@@ -28,7 +28,7 @@ import type { Shared, WaveMaps } from '../../../render/index.ts';
 // (post/OpaquePrepass.ts `screenThickness`), and the lobsters are lit under the water; a burrow's
 // draw takes only the body's triangles (its limbs have no length). A draw that casts has a second
 // mesh of the same geometry in the shadow map of what moves (`shadowMesh`, with its own depth
-// material: characters/CharacterShadow.ts `addCaster`).
+// material: render's lighting/MovingShadows.ts `addCaster`).
 
 /** One instance's record: its place and turn, its gait and pose now and the frame before
  * (CritterMaterial.ts REC). */
@@ -81,7 +81,7 @@ export interface CritterBatchOptions {
 export class CritterBatch {
 
 	readonly mesh: THREE.Mesh;
-	/** The caster in the shadow map of what moves (characters/CharacterShadow.ts), if it casts. */
+	/** The caster in the shadow map of what moves (render's lighting/MovingShadows.ts), if it casts. */
 	readonly shadowMesh: THREE.Mesh | null;
 	readonly capacity: number;
 	private readonly records: THREE.StorageBufferAttribute;

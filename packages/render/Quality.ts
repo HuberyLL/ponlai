@@ -46,9 +46,9 @@
 // output targets; its `mirrorScale` is a runtime one), `post` (`PostOptions` for `new Pipeline`; its
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
 // chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
-// modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's
-// baseline, floor, rows, upscale and pin are runtime ones); every tier holds the same values of
-// them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
+// modes' settings, fsr3/Fsr3Upscaler.ts), `movingShadowMap` (lighting/MovingShadows.ts) and
+// `render` (RenderScale.ts; its `dynamic` rule's baseline, floor, rows, upscale and pin are runtime
+// ones); every tier holds the same values of them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
 // interval, the refracted sun's interval and `angleGate`, the rain's drop count and shading
@@ -170,6 +170,10 @@ export interface QualityProfile {
 	// runtime: the `sunShadowMap` part (lighting/SunShadow.ts `setMapSize`, the map drawn again from
 	// scratch)
 	sunShadowMap: number;
+	// the side of the shadow map of what moves in texels (lighting/MovingShadows.ts), drawn every
+	// frame over the view; its filter's shader takes the size as a constant
+	// read by: RenderStages.ts createMovingShadows
+	movingShadowMap: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
 	// runtime: the `textureFiltering` part (materials/TextureFiltering.ts `setTextureFiltering`: the
@@ -278,6 +282,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 2048,
+		movingShadowMap: 2048,
 		textureFiltering: 8,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
@@ -311,6 +316,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 2048,
+		movingShadowMap: 2048,
 		textureFiltering: 8,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
@@ -340,6 +346,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: false,
 		contactShadows: true,
 		sunShadowMap: 2048,
+		movingShadowMap: 2048,
 		textureFiltering: 8,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,

@@ -27,7 +27,7 @@ import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
 import { startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createCharacterShadow, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash } from '../packages/island/index.ts';
 import { topFromTiles } from '../packages/game/sim/index.ts';
 import { worldJob, landOptions, world } from './WorldBoot.ts';
 import { ISLAND_PEAK } from '../packages/island/land.ts';
@@ -86,12 +86,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		createCameraViews( render, island, page );
 
 	},
-	afterLight: () => createCharacterShadow( render, island ),
-	afterKey() {
-
-		island.characterShadow.along = render.shadowDirection;
-
-	},
+	afterLight: () => createIslandShadows( render ),
 	async afterEnvironment() {
 
 		island.textures = await bakeIslandGround( render );
@@ -137,7 +132,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 					const dress = island.GAME_LOOKS[ look % island.GAME_LOOKS.length ];
 					const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ island.islanderBuild.proportions ], dress.ages ? body : undefined );
 					await render.latents.latent( 'opaque', [ figure.group ] );
-					await island.characterShadow.compile( render.renderer, render.scene, figure.group );
+					await render.movingShadows!.compile( render.renderer, render.scene, figure.group );
 					return figure;
 
 				},
@@ -171,8 +166,6 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		if ( ! render.profiler ) return;
 		const { labelPasses } = await import( '../packages/render/debug/FrameProfiler.ts' );
 		labelPasses( render.profiler, { scene: render.scene, waterScene: render.waterScene, rainScene: render.rainScene, pipeline: render.pipeline, sky: render.sky, rain: render.rain, sunShadow: render.sunShadow, refractedSun: render.refractedSun, fft: render.fft, stormSea: render.stormSea, groundBounce: render.groundBounce } );
-		// the island's own parts: the shadow map of what moves
-		render.profiler.scope( island.characterShadow, 'update', 'character shadow' );
 
 	},
 	async afterShared() {
@@ -193,7 +186,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		if ( island.crabs ) await render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] );
 		// (the lobsters cast into the swimmers' shadow map, which compiled its casters before them)
 		if ( island.crabs?.lobsters ) await page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps );
-		if ( island.birds || island.crabs ) await island.characterShadow.compileCasters( render.renderer );
+		if ( island.birds || island.crabs ) await render.movingShadows!.compileCasters( render.renderer );
 
 	},
 	...islandLoop( () => render, page ),

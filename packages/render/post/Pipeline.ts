@@ -43,6 +43,7 @@ import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import type { ShoreWaves } from '../ocean/ShoreWaves.ts';
+import type { MovingShadows } from '../lighting/MovingShadows.ts';
 import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
@@ -53,6 +54,9 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
 //
 // Frame graph:
+//   moving shadows (lighting/MovingShadows.ts; the first pass, on a page that has the map): what
+//     moves, drawn along the key over the ground the camera sees into a target of its own outside
+//     the graph's resources, which every shadow receiver reads through the sun's filter
 //   sea mirror (ocean/SeaMirror.ts; in a frame with water seen from above the sea, unjittered in
 //     every mode, after the local lights' clusters) ── the haze's table along the mirror's rays, the
 //     sky and clouds seen in the sea's mirror (seaMirrorSky), and the scene above the sea drawn by the
@@ -487,8 +491,9 @@ export class Pipeline {
 	}
 
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
-	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts. */
-	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE ) {
+	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts; `movingShadows`: the
+	 * shadow map of what moves, drawn by its pass where a page has one (lighting/MovingShadows.ts). */
+	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE, readonly movingShadows: MovingShadows | null = null ) {
 
 		// (the bloom's and the vignette's strengths tunable on debug pages, debug/Tune.ts:
 		// `post.bloom.strength`, `post.vignette.strength`)

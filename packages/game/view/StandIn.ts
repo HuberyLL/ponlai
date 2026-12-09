@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { vertexColor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CharacterShadow, type LookColours } from '../../island/index.ts';
-import { GroundBounceLightingModel, writeMeter } from '../../render/index.ts';
+import type { LookColours } from '../../island/index.ts';
+import { GroundBounceLightingModel, MovingShadows, writeMeter } from '../../render/index.ts';
 
 // A plain islander built in code, shown when a figure's model cannot load.
 //
@@ -108,7 +108,7 @@ export function standIn( look: number, colours: LookColours ): THREE.Mesh {
 	mesh.name = 'standIn';
 	mesh.receiveShadow = true;
 	// it casts into the figures' own small shadow map, as a figure does
-	mesh.layers.enable( CharacterShadow.LAYER );
+	mesh.layers.enable( MovingShadows.LAYER );
 	return mesh;
 
 }

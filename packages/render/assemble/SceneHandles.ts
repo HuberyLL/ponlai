@@ -206,6 +206,9 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 	const sizing = { dynamic: 'dynamic' in quality.render ? { ...quality.render.dynamic } : null };
 	host.publish( globals.handles, {
 		renderer, scene, camera, sky, sun, fft, shoreWaves, stormSea, waveMaps, seaDetail, water: render.water, pipeline, shared, refractedSun, groundBounce,
+		// the shadow map of what moves where the page has one (lighting/MovingShadows.ts): its `camera`
+		// and `toLocal` as the frame's pass last fitted them
+		movingShadows: render.movingShadows ?? null,
 		// the direction the surfaces take the key's light from, the low key's lift included (lighting/KeyLift.ts)
 		keyShading: () => liftedKeyDirection( sky.keyLift, sky.keyDir, sky.keyIsMoon, new THREE.Vector3() ),
 		// the ambient grade (lighting/AmbientGrade.ts): `current`, `table`, `override` and `manual`

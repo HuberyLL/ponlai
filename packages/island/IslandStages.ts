@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, sunElevationAt, bakeBarkMaps, type LayerParts, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, createMovingShadows, duskForce, nightGlowShare, sunElevationAt, bakeBarkMaps, type LayerParts, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -45,7 +45,8 @@ import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind, setMeadowDensity } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
-import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
+import { landBounds, LAND_REACH, ISLAND_PEAK } from './world/WorldShapes.ts';
+import { SEA_LEVEL } from './world/ChunkDerived.ts';
 import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
@@ -68,7 +69,6 @@ import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
 import { PROPORTION_NAMES, type ProportionName, PROPORTIONS } from './characters/Proportions.ts';
 import { type Body, parseBodies } from './characters/Ages.ts';
-import { CharacterShadow } from './characters/CharacterShadow.ts';
 import { registerIslandClasses } from './world/IslandClasses.ts';
 import { HANMING, HANMING_LOOKS } from './characters/looks.ts';
 import type { GroundTextures } from './materials/GroundTextures.ts';
@@ -96,7 +96,6 @@ export interface IslandParts {
 	orbitMinDistance: number;
 	freeControls: FreeCameraControls;
 	trample: Trample;
-	characterShadow: CharacterShadow;
 	/** the island's layer of the runtime quality (IslandQuality.ts), which its stages register their
 	 * parts on (render's QualityParts.ts) */
 	quality: LayerParts<IslandQualityProfile, typeof ISLAND_RUNTIME_PARTS>;
@@ -231,15 +230,16 @@ export function createTrample( render: RenderParts, island: IslandParts ) {
 
 }
 
-/** The shadow map of what moves (the islanders, the birds). */
-export function createCharacterShadow( render: RenderParts, island: IslandParts ) {
+// the highest a bird flies (m over the sea), the top of the depth of the shadow map of what moves
+const AIR = 60;
 
-	const { sun } = render;
-	// Moving figures cast through a small map of their own that every receiver multiplies in. It
-	// must be installed before any receiving material is built.
-	const characterShadow = new CharacterShadow();
-	island.characterShadow = characterShadow;
-	characterShadow.install( sun );
+/** The shadow map of what moves (the islanders, the birds, the crabs): the render pipeline's
+ * (lighting/MovingShadows.ts), over the ground from the sea to the island's peak, its depth from
+ * AIR over the sea. Every receiver multiplies it in, so it is made before any receiving material is
+ * built. */
+export function createIslandShadows( render: RenderParts ) {
+
+	createMovingShadows( render, { low: SEA_LEVEL, high: ISLAND_PEAK, top: SEA_LEVEL + AIR } );
 
 }
 
@@ -387,7 +387,7 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );
-		island.characterShadow.addCaster( island.birds.batch.shadowMesh );
+		render.movingShadows!.addCaster( island.birds.batch.shadowMesh );
 
 	}
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
@@ -541,7 +541,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 		render.scene.add( island.crabs.group, island.crabs.sea );
 		render.refractedSun?.bindTerrain( island.crabs.sea, render.waveMaps );
-		for ( const mesh of island.crabs.casters ) island.characterShadow.addCaster( mesh );
+		for ( const mesh of island.crabs.casters ) render.movingShadows!.addCaster( mesh );
 
 	}
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
@@ -633,8 +633,8 @@ export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE
  * The island's part of a frame, a stage at a time, in the order a page calls them between the
  * render pipeline's (FrameStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
  * local lights, `tintSward` after them, `advanceLife` after the sea and before the relight,
- * `advanceIslanders`, `trample` and `castShadows` after it (the last once every islander has
- * moved) and before the draw.
+ * `advanceIslanders` and `trample` after it and before the draw, whose first pass draws the shadow
+ * map of what moves (render's lighting/MovingShadows.ts).
  */
 export interface IslandFrame {
 	/** The camera: the free flight, or the island view's glide, turn, zoom and hand. `time` is the
@@ -652,8 +652,6 @@ export interface IslandFrame {
 	advanceIslanders( dt: number ): void;
 	/** The trail through the meadow of `walkers`, or of the scene's own islander when null. */
 	trample( walkers: readonly TrampleWalker[] | null ): void;
-	/** The shadows of what moves (the islanders, the birds), in their map over the camera's view. */
-	castShadows(): void;
 }
 
 /** The island's frame stages on the built island. `view` is the app's camera view, read as each
@@ -674,7 +672,7 @@ function meanWind( { level, heading }: { level: keyof typeof WIND_LEVELS; headin
 
 export function createIslandFrame( render: RenderParts, island: IslandParts, { framing, view }: { framing: IslandFraming; view: { readonly camera: string } } ): IslandFrame {
 
-	const { renderer, scene, camera, sky, sun } = render;
+	const { renderer, camera, sky } = render;
 	const { controls, islandTurn, freeControls, trample } = island;
 	const { poseIslandView, followFraming } = framing;
 	// the night's share of what glows on the island, the yunpeng and the moon jellies (sky/DayCycle.ts
@@ -730,9 +728,6 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			island.characters?.update( render.simTime, render.paused ? 0 : dt );
 
 		},
-
-		// the shadow map of what moves, over the camera's view (characters/CharacterShadow.ts)
-		castShadows: () => island.characterShadow.update( renderer, scene, sun, camera ),
 
 		trample( walkers ) {
 

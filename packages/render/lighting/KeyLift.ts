@@ -29,7 +29,7 @@ type V3 = THREE.Node<'vec3'>;
 // terrain's terminator
 // (lighting/Underwater.ts), and the shadows that bound them: the sun's map is drawn along the
 // lifted direction (main.ts passes it to SunShadow, and the shadow map of what moves follows it:
-// characters/CharacterShadow.ts), and the meadow's layer shades its blades and the ground under
+// MovingShadows.ts), and the meadow's layer shades its blades and the ground under
 // them along it (`liftKeyWorld`, MeadowLayer.ts `meadowLayerDepth`), as the meadow's screen-space shadows
 // do (post/MeadowShadows.ts). Lit faces, highlights and shadows so turn to one side together;
 // with only the diffuse lifted, the dusk's highlights and back light still faced the grazing sun,
