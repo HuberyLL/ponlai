@@ -1,8 +1,7 @@
 // The interface's icons as art: each icon's view box and SVG body, by id.
 //
-// The interface's icons as art, apart from the code that draws them (Icons.ts), so that they carry
-// the licence of the game's creative content (REUSE.toml) rather than the code's. Each is white line
-// art drawn with the brush (docs/design/ui.md, Principles: icons are the buttons, white line art
+// The interface's icons as art, apart from the code that draws them (Icons.ts), so that drawing an
+// icon changes no code. Each is white line art drawn with the brush (docs/design/ui.md, Principles: icons are the buttons, white line art
 // with no label): an SVG body in its own view box, filled with `currentColor`. Their coordinates are
 // kept to a tenth of a unit (an eighth of a pixel at 40 px). A new building or resource adds its
 // line here.

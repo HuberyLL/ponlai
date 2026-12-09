@@ -10,9 +10,8 @@ import { LOCALES, SOURCE_LOCALE, matchLocale, type Locale } from './locales.ts';
 // key of a catalogue here, one JSON file per language: zh-CN.json is the source, written with the
 // game; en.json is its translation, kept complete with it (tools/game/verify-i18n.mjs fails on a
 // key it lacks). A key a catalogue still lacked would show the Chinese (i18next's fallback, key by
-// key). The languages and how a tag names one are in locales.ts. The catalogues are the game's
-// creative content and carry its licence, not the code's (REUSE.toml), so the words stay in them,
-// never in code.
+// key). The languages and how a tag names one are in locales.ts. The words stay in the
+// catalogues, never in code, so that a translation is a catalogue and changes no code.
 //
 // The load's language is read from `?lang=` (zh-CN or en; none or another: zh-CN). On a player's
 // page the app fills it in when the address names none: the language chosen in the settings menu,
