@@ -222,6 +222,9 @@ export function stepPelican( a: Bird, coast: Coast, dt: number ): void {
 				coast.splash( f.x, f.z, 1 );
 				f.ground( MODE.FLOAT );
 				f.y = SEA_LEVEL + 0.3;
+				// level on the water from its first floating step (the plunge's pitch, nose down,
+				// showed for a step under the splash)
+				f.pitch = 0.08 + Math.sin( coast.time * 1.3 + a.id ) * 0.04;
 				a.state = 'float';
 				a.t = 0;
 				a.head = { yaw: { x: 0, v: 0 }, pitch: { x: f.headPitch, v: 0 }, yawTo: 0, pitchTo: 0, next: 0 };
@@ -276,7 +279,8 @@ export function stepPelican( a: Bird, coast: Coast, dt: number ): void {
 			f.x += f.vx * dt; f.z += f.vz * dt;
 			const lift = smooth( 1.4, 2.6, a.t );
 			f.vy = lift * 1.2;
-			f.y = Math.max( f.y + f.vy * dt, SEA_LEVEL + 0.12 );
+			// it rises from its float onto its running feet (set there in a step, it jumped 0.1 m)
+			f.y = Math.max( f.y + f.vy * dt, f.y + ( SEA_LEVEL + 0.12 - f.y ) * approach( 5, dt ) );
 			f.gamma = 0.1 * lift;
 			f.extraPitch = 0.25 * ( 1 - lift );
 			const beat = Math.floor( f.phase / TAU );

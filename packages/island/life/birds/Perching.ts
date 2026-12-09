@@ -170,14 +170,12 @@ export function stepLanding( a: Bird, dt: number ): void {
 	const vx = ( d00 * L.x0 + d10 * T * L.vx + d01 * x1 + d11 * T * ex ) / T;
 	const vy = ( d00 * L.y0 + d10 * T * L.vy + d01 * y1 + d11 * T * 0.2 ) / T;
 	const vz = ( d00 * L.z0 + d10 * T * L.vz + d01 * z1 + d11 * T * ez ) / T;
+	// it faces along its way, the more slowly the slower it goes: slowing over its perch, its way's
+	// heading can swing round in a step, which turned it about in a frame
 	const hs = Math.hypot( vx, vz );
-	if ( hs > 0.3 ) {
-
-		const yaw = Math.atan2( vx, vz ), turn = angleDiff( yaw, f.yaw );
-		f.bank += ( Math.min( 0.6, Math.max( - 0.6, turn / dt * hs / 9.81 ) ) - f.bank ) * approach( 6, dt );
-		f.yaw += turn;
-
-	}
+	const turn = angleDiff( Math.atan2( vx, vz ), f.yaw ) * approach( 2 * hs, dt );
+	f.bank += ( Math.min( 0.6, Math.max( - 0.6, turn / dt * hs / 9.81 ) ) - f.bank ) * approach( 6, dt );
+	f.yaw += turn;
 	f.vx = vx; f.vy = vy; f.vz = vz;
 	f.speed = Math.hypot( hs, vy );
 	f.gamma = Math.atan2( vy, Math.max( hs, 0.1 ) );
