@@ -78,8 +78,8 @@ Contents:
   checking the draw.
 - `crabs=on` loads the island with the shore's crustaceans (`packages/island/life/crabs/Crabs.ts`),
   still in the making and off by default. `__PONLAI__.crabs.lineup( x, z, heading, face )` stands
-  every species in a row from ( x, z ) on the land at the sizes under comparison, for checking the
-  draw; `__PONLAI__.crabs.clearLineup()` takes it away.
+  every species in a row from ( x, z ) on the land at its size, for checking the draw;
+  `__PONLAI__.crabs.clearLineup()` takes it away.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.

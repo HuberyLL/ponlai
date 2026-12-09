@@ -17,22 +17,21 @@ import { CRITTER, UNIT, type CritterKind } from './CritterShapes.ts';
 // The species' sizes: each species' unit (CritterShapes.ts `UNIT`) times its scale here (`SCALE`),
 // enlarged as the island's figures and birds are (docs/design/life-and-islanders.md).
 //
-// A debug handle lays every species out in a row at the scales under comparison (`lineup`), posed
-// still, for checking the draw and choosing the sizes.
+// A debug handle lays every species out in a row at its size (`lineup`), posed still, for checking
+// the draw.
 
 /** Each species' scale over its unit. */
 export const SCALE: Readonly<Record<CritterKind, number>> = {
-	[ CRITTER.GHOST ]: 2, [ CRITTER.HERMIT ]: 2, [ CRITTER.BURROW ]: 2, [ CRITTER.COCONUT ]: 1, [ CRITTER.LOBSTER ]: 1,
+	[ CRITTER.GHOST ]: 2.5, [ CRITTER.HERMIT ]: 2.5, [ CRITTER.BURROW ]: 2.5, [ CRITTER.COCONUT ]: 1, [ CRITTER.LOBSTER ]: 1.2,
 };
 
-// the lineup: each species at the scales under comparison, its pose ( lift, eyes, claws, stride,
-// phase ) and seeds
-const LINEUP: readonly { kind: CritterKind; scales: readonly number[]; lift: number; eyes: number; claws: number; seeds: readonly number[] }[] = [
-	{ kind: CRITTER.BURROW, scales: [ 1.5, 2, 2.5 ], lift: 0, eyes: 0, claws: 0, seeds: [ 0.3 ] },
-	{ kind: CRITTER.GHOST, scales: [ 1.5, 2, 2.5 ], lift: 0.32, eyes: 1, claws: 0.2, seeds: [ 0.3 ] },
-	{ kind: CRITTER.HERMIT, scales: [ 1.5, 2, 2.5 ], lift: 0.14, eyes: 1, claws: 0, seeds: [ 0.1, 0.45, 0.8 ] },
-	{ kind: CRITTER.COCONUT, scales: [ 1, 1.2 ], lift: 0.06, eyes: 1, claws: 0.1, seeds: [ 0.2, 0.6, 0.9 ] },
-	{ kind: CRITTER.LOBSTER, scales: [ 1, 1.2, 1.4 ], lift: 0.03, eyes: 0, claws: 0, seeds: [ 0.3 ] },
+// the lineup: each species, its pose ( lift, eyes, claws ) and seeds
+const LINEUP: readonly { kind: CritterKind; lift: number; eyes: number; claws: number; seeds: readonly number[] }[] = [
+	{ kind: CRITTER.BURROW, lift: 0, eyes: 0, claws: 0, seeds: [ 0.3 ] },
+	{ kind: CRITTER.GHOST, lift: 0.32, eyes: 1, claws: 0.2, seeds: [ 0.3 ] },
+	{ kind: CRITTER.HERMIT, lift: 0.14, eyes: 1, claws: 0, seeds: [ 0.1, 0.45, 0.8 ] },
+	{ kind: CRITTER.COCONUT, lift: 0.06, eyes: 1, claws: 0.1, seeds: [ 0.2, 0.6, 0.9 ] },
+	{ kind: CRITTER.LOBSTER, lift: 0.03, eyes: 0, claws: 0, seeds: [ 0.3 ] },
 ];
 
 // the island's shore and its heights (m): the box the sea's mirror judges the draws by
@@ -92,18 +91,18 @@ export class Crabs {
 	}
 
 	/** Places every species in a row from ( x, z ) along `heading` (rad, from +z toward +x), each
-	 * at the scales under comparison, standing still on the land, facing `face` (rad, from the
-	 * row's heading). A debug handle: replaces any lineup before it. */
+	 * at its size, standing still on the land, facing `face` (rad, from the row's heading). A debug
+	 * handle: replaces any lineup before it. */
 	lineup( x: number, z: number, heading = Math.PI / 2, face = Math.PI / 2 ): void {
 
 		this.lined = [];
 		const ax = Math.sin( heading ), az = Math.cos( heading );
 		let along = 0;
-		for ( const { kind, scales, lift, eyes, claws, seeds } of LINEUP ) {
+		for ( const { kind, lift, eyes, claws, seeds } of LINEUP ) {
 
-			for ( const k of scales ) for ( const seed of seeds ) {
+			for ( const seed of seeds ) {
 
-				const size = UNIT[ kind ] * k;
+				const size = UNIT[ kind ] * SCALE[ kind ];
 				// (a coconut crab's and a lobster's unit is its length, a crab's its width)
 				const reach = kind === CRITTER.COCONUT ? size * 1.4 : kind === CRITTER.LOBSTER ? size * 1.6 : size * 3.5;
 				along += reach * 0.5;
