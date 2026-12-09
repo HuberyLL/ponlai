@@ -4,6 +4,7 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 import { compileQuad } from '../post/graph/Compile.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import { refractedSunDirection } from './RefractedSun.ts';
+import { LightMapFit } from './LightMapFit.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -23,7 +24,8 @@ type V3 = THREE.Node<'vec3'>;
 // maps' array target (WaveMaps.ts `swimmerLayer`, LAYER texels), whose mip chain is made again after
 // it: the materials lit under the water read the wave maps already, and the land's material binds
 // all of the 16 sampled textures WebGPU guarantees a stage, so the map takes no texture of its own.
-// The map covers the water the camera sees, from the surface down to REACH (`fit`, each frame): the
+// The map covers the water the camera sees, from the surface down to REACH (`fit`, each frame;
+// the half it shares with the map of what moves is LightMapFit.ts): the
 // camera's view rays followed at most FAR past where they enter the water, bounded across the
 // light, the span rounded up to a quarter of an octave and centred on whole texels, so a still
 // camera keeps the same map and a moving one does not make the shadows crawl. Its depth range faces
@@ -68,9 +70,8 @@ const LIFT = 0.05;
 // the camera's view, in normalized device coordinates: its corners, its edges' middles, its centre
 const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THREE.Vector2( x, y ) ) );
 
-const _sun = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
+const _sun = new THREE.Vector3();
 const _near = new THREE.Vector3(), _far = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
-const _basis = new THREE.Matrix4();
 
 export class SwimmerShadows {
 
@@ -91,6 +92,7 @@ export class SwimmerShadows {
 	private readonly casters: THREE.Mesh[] = [];
 	private readonly material: THREE.NodeMaterial[] = [];
 	private readonly clear = new THREE.Color();
+	private readonly fitter = new LightMapFit();
 	// the drawn map averaged 2 by 2 into the layer: each of the layer's texel centres lies on a corner
 	// of four of the map's, where the bilinear sample is their mean
 	private readonly reduce: THREE.QuadMesh;
@@ -136,18 +138,11 @@ export class SwimmerShadows {
 	 * water level, `sunDir` the key's direction in the air. */
 	fit( view: THREE.Camera, level: number, sunDir: THREE.Vector3 ): void {
 
-		// the light's frame: z toward the light, y the world's -z across it, x completing it
+		// the light's frame (LightMapFit.ts), and where the view's rays cross the water from the
+		// surface to REACH, across the light
 		const L = refractedSunDirection( sunDir, _sun );
-		_y.set( 0, 0, - 1 ).addScaledVector( L, L.z ).normalize();
-		_x.crossVectors( _y, L );
-		// where the view's rays cross the water from the surface to REACH, across the light
-		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity, nx = 0, ny = 0, near = 0;
-		const add = ( p: THREE.Vector3 ) => {
-
-			const a = p.dot( _x ), b = p.dot( _y );
-			x0 = Math.min( x0, a ); x1 = Math.max( x1, a ); y0 = Math.min( y0, b ); y1 = Math.max( y1, b );
-
-		};
+		const fitter = this.fitter;
+		fitter.begin( L );
 		view.updateMatrixWorld();
 		for ( const v of VIEW ) {
 
@@ -160,53 +155,25 @@ export class SwimmerShadows {
 			const t = ( y: number ) => _ray.y === 0 ? ( o.y > y ? Infinity : 0 ) : ( y - o.y ) / _ray.y;
 			const ta = Math.max( Math.min( t( level ), t( level - REACH ) ), 0 ), tb = Math.min( Math.max( t( level ), t( level - REACH ) ), ta + FAR );
 			if ( ! ( tb > ta ) ) continue;
-			add( _p.copy( o ).addScaledVector( _ray, ta ) );
-			add( _p.copy( o ).addScaledVector( _ray, tb ) );
+			fitter.add( _p.copy( o ).addScaledVector( _ray, ta ) );
+			fitter.add( _p.copy( o ).addScaledVector( _ray, tb ) );
 			// the view's near edge: where the bottom rows meet the water first
-			if ( v.y === - 1 ) {
-
-				nx += _p.copy( o ).addScaledVector( _ray, ta ).dot( _x ); ny += _p.dot( _y ); near ++;
-
-			}
+			if ( v.y === - 1 ) fitter.addNear( _p.copy( o ).addScaledVector( _ray, ta ) );
 
 		}
-		if ( x1 < x0 ) {
+		if ( fitter.empty ) {
 
 			this.active.value = 0;
 			return;
 
 		}
-		// the span: the view's extent across the light, in quarter octaves, at most MOST about the near edge
-		const extent = Math.max( x1 - x0, y1 - y0, LEAST );
-		const span = Math.min( LEAST * 2 ** ( Math.ceil( 4 * Math.log2( extent / LEAST ) ) / 4 ), MOST );
-		let cx = ( x0 + x1 ) / 2, cy = ( y0 + y1 ) / 2;
-		if ( near > 0 ) {
-
-			nx /= near; ny /= near;
-			cx = THREE.MathUtils.clamp( cx, nx - span / 2 + 2, nx + span / 2 - 2 );
-			cy = THREE.MathUtils.clamp( cy, ny - span / 2 + 2, ny + span / 2 - 2 );
-
-		}
-		// (whole texels of the layer, which are whole texels of the drawn map)
-		const texel = span / LAYER;
-		cx = Math.round( cx / texel ) * texel;
-		cy = Math.round( cy / texel ) * texel;
-		// the camera over the map's centre, TOP over the water level, looking down the light
+		// the camera TOP over the water level, looking down the light; its depth from there to REACH
+		// under the level; the centre rounded to whole texels of the layer, which are whole texels of
+		// the drawn map
 		const c = this.camera;
 		c.coordinateSystem = view.coordinateSystem;
-		const cz = ( level + TOP - _x.y * cx - _y.y * cy ) / L.y;
-		c.position.set( 0, 0, 0 ).addScaledVector( _x, cx ).addScaledVector( _y, cy ).addScaledVector( L, cz );
-		c.quaternion.setFromRotationMatrix( _basis.makeBasis( _x, _y, L ) );
-		c.left = c.bottom = - span / 2;
-		c.right = c.top = span / 2;
-		// the depth range holds the water from TOP over its level to REACH under it across the whole
-		// map: the near and far planes face the light, so the level climbs along them by the light's
-		// slant, up to half a span times ( |x.y| + |y.y| ) from the centre at the corners
-		const slant = span / 2 * ( Math.abs( _x.y ) + Math.abs( _y.y ) ) / L.y;
-		c.near = - slant;
-		c.far = ( TOP + REACH ) / L.y + slant;
-		c.updateProjectionMatrix();
-		c.updateMatrixWorld();
+		fitter.place( c, L, { least: LEAST, most: MOST, texels: LAYER, slope: L.y, top: level + TOP, depth: TOP + REACH } );
+		const span = fitter.span, texel = fitter.texel;
 		this.matrix.value.multiplyMatrices( c.projectionMatrix, c.matrixWorldInverse );
 		this.span.value = span;
 		this.searchLevel.value = Math.min( Math.log2( SEARCH / texel ), MOST_LEVEL );

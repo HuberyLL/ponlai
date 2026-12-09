@@ -3,6 +3,7 @@ import { Fn, uniform, vec2, vec3, vec4, float, floor, min } from 'three/tsl';
 import { solarVolumeVisibility } from './SolarShadow.ts';
 import { compileLatentInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
+import { LightMapFit } from './LightMapFit.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -25,7 +26,7 @@ type Filter = ( input: FilterInput ) => F;
 // (textureGatherCompare): only what moves casts into it, so it needs no receiver plane. Under a low
 // key the sun's map is drawn along the key's lifted direction (SunShadow.ts, KeyLift.ts), and so is
 // this one (`along`).
-// - The map covers the ground the camera sees (`fit`): where the view's rays cross
+// - The map covers the ground the camera sees (`fit`, LightMapFit.ts): where the view's rays cross
 //   the heights from `low` to `high`, at most FAR from the camera, across the light. Its span is
 //   rounded up to a quarter of an octave and its centre to whole texels, so a still view draws the
 //   same texels on every frame (a paused frame is the same on every load). Its depth runs from
@@ -77,8 +78,8 @@ const BIAS_TEXELS = 1.5;
 
 // the camera's view, in normalized device coordinates: its corners, its edges' middles, its centre
 const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THREE.Vector2( x, y ) ) );
-const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _o = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
-const _basis = new THREE.Matrix4(), _unbias = new THREE.Matrix4();
+const _o = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
+const _unbias = new THREE.Matrix4();
 
 /** The map's texels a side and the heights it spans (m): the ground's lowest and highest, and the
  * highest a caster goes. */
@@ -105,6 +106,7 @@ export class MovingShadows {
 	private readonly sunToTexture = new THREE.Matrix4();
 	private readonly localToTexture = new THREE.Matrix4();
 	private readonly direction = new THREE.Vector3();
+	private readonly fitter = new LightMapFit();
 	private readonly low: number;
 	private readonly high: number;
 	private readonly top: number;
@@ -246,17 +248,8 @@ export class MovingShadows {
 	// toward the light.
 	private fit( view: THREE.Camera, L: THREE.Vector3 ): void {
 
-		const low = this.low, high = this.high, top = this.top;
-		// the light's frame: z toward the light, y the world's -z across it, x completing it
-		_y.set( 0, 0, - 1 ).addScaledVector( L, L.z ).normalize();
-		_x.crossVectors( _y, L );
-		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity, nx = 0, ny = 0, near = 0;
-		const add = ( p: THREE.Vector3 ) => {
-
-			const a = p.dot( _x ), b = p.dot( _y );
-			x0 = Math.min( x0, a ); x1 = Math.max( x1, a ); y0 = Math.min( y0, b ); y1 = Math.max( y1, b );
-
-		};
+		const fitter = this.fitter, low = this.low, high = this.high;
+		fitter.begin( L );
 		view.updateMatrixWorld();
 		_o.setFromMatrixPosition( view.matrixWorld );
 		for ( const v of VIEW ) {
@@ -267,56 +260,19 @@ export class MovingShadows {
 			const ts = t( low ), tp = t( high );
 			const ta = Math.max( Math.min( ts, tp ), 0 ), tb = Math.min( Math.max( ts, tp ), FAR );
 			if ( ! ( tb > ta ) ) continue;
-			add( _p.copy( _o ).addScaledVector( _ray, ta ) );
-			add( _p.copy( _o ).addScaledVector( _ray, tb ) );
+			fitter.add( _p.copy( _o ).addScaledVector( _ray, ta ) );
+			fitter.add( _p.copy( _o ).addScaledVector( _ray, tb ) );
 			// the view's near edge: where its bottom rows reach the ground first
-			if ( v.y === - 1 ) {
-
-				_p.copy( _o ).addScaledVector( _ray, ta );
-				nx += _p.dot( _x ); ny += _p.dot( _y ); near ++;
-
-			}
+			if ( v.y === - 1 ) fitter.addNear( _p.copy( _o ).addScaledVector( _ray, ta ) );
 
 		}
-		if ( x1 < x0 ) {
-
-			// the view sees no ground: a map round the point under the camera
-			add( _p.set( _o.x, low, _o.z ) );
-
-		}
-		// the span: the view's extent across the light, in quarter octaves, at most MOST about the
-		// near edge
-		const extent = Math.max( x1 - x0, y1 - y0, LEAST );
-		const span = Math.min( LEAST * 2 ** ( Math.ceil( 4 * Math.log2( extent / LEAST ) ) / 4 ), MOST );
-		let cx = ( x0 + x1 ) / 2, cy = ( y0 + y1 ) / 2;
-		if ( near > 0 ) {
-
-			nx /= near; ny /= near;
-			cx = THREE.MathUtils.clamp( cx, nx - span / 2 + 2, nx + span / 2 - 2 );
-			cy = THREE.MathUtils.clamp( cy, ny - span / 2 + 2, ny + span / 2 - 2 );
-
-		}
-		// (whole texels)
-		const texel = span / this.size;
-		cx = Math.round( cx / texel ) * texel;
-		cy = Math.round( cy / texel ) * texel;
-		// the camera over the map's centre at `top`, looking down the light
-		const ly = Math.max( L.y, LOWEST );
+		// the view sees no ground: a map round the point under the camera
+		if ( fitter.empty ) fitter.add( _p.set( _o.x, low, _o.z ) );
+		// the camera at `top` over the map's centre, looking down the light; its depth from `top`
+		// down to `low`
+		fitter.place( this.camera, L, { least: LEAST, most: MOST, texels: this.size, slope: Math.max( L.y, LOWEST ), top: this.top, depth: this.top - low } );
 		const c = this.camera;
-		const cz = ( top - _x.y * cx - _y.y * cy ) / ly;
-		c.position.set( 0, 0, 0 ).addScaledVector( _x, cx ).addScaledVector( _y, cy ).addScaledVector( L, cz );
-		c.quaternion.setFromRotationMatrix( _basis.makeBasis( _x, _y, L ) );
-		c.left = c.bottom = - span / 2;
-		c.right = c.top = span / 2;
-		// the depth range holds the air from `top` down to `low` across the whole map: the near and
-		// far planes face the light, so a level surface climbs along them by the light's slant, up to
-		// half a span times ( |x.y| + |y.y| ) from the centre at the corners
-		const slant = span / 2 * ( Math.abs( _x.y ) + Math.abs( _y.y ) ) / ly;
-		c.near = - slant;
-		c.far = ( top - low ) / ly + slant;
-		c.updateProjectionMatrix();
-		c.updateMatrixWorld();
-		this.bias = - BIAS_TEXELS * texel / ( c.far - c.near );
+		this.bias = - BIAS_TEXELS * fitter.texel / ( c.far - c.near );
 
 	}
 
