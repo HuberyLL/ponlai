@@ -8,7 +8,8 @@
 //
 // With `--schools` it also answers "does every stepped run (each fish school, packages/island/life/
 // Schools.ts; each group of large swimmers, Pack.ts) run the same each way and stay in its water;
-// does every school hold together; does every course keep its bends and its clearance".
+// does every school hold together; does every course keep its bends and its clearance; does any
+// kind's body shiver as the frames draw it".
 //
 // With `--birds` it also answers "does every flight of the seabirds fly on every world, the same
 // however the frames fall, clear of the land, the sea and the plants' crowns, drawn without a
@@ -36,8 +37,10 @@
 // The stepped runs (`--schools`) run each world's schools and large swimmers several ways for
 // `--span` seconds (twice at 60 frames a second, at uneven frames, a scene jump, a sighted view),
 // which must end bit for bit the same, and sample them for strays, broken schools, stuck groups and
-// courses that bend too tight or run out of water. The ecology's census (`--ecology`) runs the sea's
-// life over a day and reads its density, spread, views and minds against the design's standards.
+// courses that bend too tight or run out of water; the first run's every frame is read as it is
+// drawn, for the bodies' shivers, the headings' swings and the members held while they swim. The
+// ecology's census (`--ecology`) runs the sea's life over a day and reads its density, spread,
+// views and minds against the design's standards.
 // The birds' runs (`--birds`) run the seabirds as the schools are run and sample their clearance,
 // perches, beaches, scares and drawn motion. What each holds, constant by constant:
 // docs/reference/sea-life-check.md.
@@ -122,7 +125,7 @@ if ( ! isMainThread ) {
 		} );
 		const { SeaHabitat } = await server.ssrLoadModule( '/packages/island/life/SeaHabitat.ts' );
 		const { seaLifeCensus, reefPatches, coastStations, PERCEIVE } = await server.ssrLoadModule( '/packages/island/life/SeaLayout.ts' );
-		const { SeaLifeMotion, nightShare } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
+		const { SeaLifeMotion, nightShare, DRAWN } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
 		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
 		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
@@ -135,7 +138,7 @@ if ( ! isMainThread ) {
 		CANOPY = canopy;
 		SAMPLE = sample;
 		UNDER = mode.UNDER;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -164,7 +167,7 @@ if ( ! isMainThread ) {
 			const habitat = new life.SeaHabitat( world, job.size );
 			const census = life.seaLifeCensus( habitat );
 			const t3 = performance.now();
-			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
+			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span, life.DRAWN ) : null;
 			const eco = job.ecology ? ecologyRun( habitat, life.SeaLifeMotion, { ...life.eco, day: job.day, days: job.days } ) : null;
 			// (what stands over the land as the page gives it: the bamboo, the pines, the palms)
 			// (the groves follow the land, which the page sets before it plants: IslandStages.ts)
@@ -275,7 +278,7 @@ function cohesion( state, stride, n, link ) {
 
 // The schools' runs on one habitat over `span` seconds from FROM: twice at 60 frames a second, once
 // at uneven frames, and a scene jump against a fresh load; the first run sampled every second.
-function schoolRuns( H, Motion, span ) {
+function schoolRuns( H, Motion, span, DRAWN ) {
 
 	const to = FROM + span;
 	const b0 = H.bounds, cx = 0.5 * ( b0.x0 + b0.x1 ), cz = 0.5 * ( b0.z0 + b0.z1 );
@@ -285,7 +288,7 @@ function schoolRuns( H, Motion, span ) {
 		return ( x, y, z, r ) => ( x - cx ) * ca + ( z - cz ) * sa > - r;
 
 	};
-	const run = ( frames, sample, night = () => 0, watch = null ) => {
+	const run = ( frames, sample, night = () => 0, watch = null, each = null ) => {
 
 		const m = new Motion( H );
 		let t = FROM, k = 0, next = FROM;
@@ -296,6 +299,7 @@ function schoolRuns( H, Motion, span ) {
 			t = Math.min( to, t + frames( k ++ ) );
 			if ( watch ) m.sees = watch( t );
 			m.advance( t, night( t ) );
+			if ( each ) each( m, t );
 			if ( sample && t >= next ) { sample( m, night( t ) ); next += 1; }
 
 		}
@@ -374,7 +378,8 @@ function schoolRuns( H, Motion, span ) {
 	} );
 	const counts = ( m ) => JSON.stringify( m.counts() );
 	const t0 = performance.now();
-	const a = run( () => 1 / 60, ( m, night ) => { sampler( day, packDay )( m, night ); stuckSampler( m ); } );
+	const drawn = drawnMeter( DRAWN );
+	const a = run( () => 1 / 60, ( m, night ) => { sampler( day, packDay )( m, night ); stuckSampler( m ); }, () => 0, null, ( m, t ) => drawn.frame( m, t ) );
 	const ms = performance.now() - t0;
 	// the dusk: the night's share rising over the first half of the span, the second half night
 	trail = []; stuckRun = 'dusk';
@@ -410,6 +415,7 @@ function schoolRuns( H, Motion, span ) {
 		packs: [ ...packDay, ...packDusk ],
 		routes: [ ...a.packStates(), ...a.schoolStates().filter( ( s ) => s.course ).map( ( s ) => ( { name: s.name, ...s.course } ) ) ].map( ( p ) => ( { name: p.name, faults: routeFailures( p ) } ) ),
 		stuck,
+		drawn: drawn.result(),
 		counts: counts( a ) === counts( new Motion( H ) ) && counts( b ) === counts( new Motion( H ) ),
 		repeat: bytes.equals( stateBytes( again ) ),
 		frameRate: bytes.equals( stateBytes( odd ) ),
@@ -424,6 +430,92 @@ function schoolRuns( H, Motion, span ) {
 	};
 
 }
+
+// ------------------------------------------------------------------ the drawn motion
+
+// The stepped animals as the frames draw them (SeaMotion.ts `drawnStates`), member by member, read
+// each frame of a run (`frame( m, t )`, at scene time t): the frames whose drawn motion reads as a
+// hitch. Its body shivers when its bend's change from one frame to the next reverses within
+// SHIVER_BACK seconds of the last time it reversed, each change over SHIVER (the bend spans -0.3 ..
+// 0.3, SeaLife.ts): bent one way and back again quicker than a turn reverses; its heading swings back when its turn rate reverses, both over
+// SWING_TURN rad/s; it is held when its drawn velocity says it swims, over HELD_SPEED body lengths a
+// second, while its place moves less than HELD_SHARE of that. `result` gives each kind's members and
+// their events a member a minute, and its busiest member with its last event's place.
+function drawnMeter( DRAWN ) {
+
+	let last = null, tally = null, frames = 0, then = 0, seconds = 0;
+	const frame = ( m, t ) => {
+
+		const now = m.drawnStates();
+		if ( ! last ) {
+
+			tally = now.map( ( r ) => ( { name: r.name, n: r.scales.length, shiver: new Int32Array( r.scales.length ), swing: new Int32Array( r.scales.length ), held: new Int32Array( r.scales.length ), db: new Float64Array( r.scales.length ), w: new Float64Array( r.scales.length ), turned: new Int32Array( r.scales.length ).fill( - 1e9 ), where: r.scales.map( () => null ) } ) );
+			last = now; then = t;
+			return;
+
+		}
+		const dt = t - then;
+		if ( dt < 1e-6 ) return;
+		then = t; seconds += dt; frames ++;
+		now.forEach( ( r, j ) => {
+
+			const a = last[ j ].drawn, b = r.drawn, T = tally[ j ];
+			for ( let i = 0; i < r.scales.length; i ++ ) {
+
+				const o = i * DRAWN, L = r.scales[ i ];
+				let dyaw = Math.atan2( b[ o + 3 ], b[ o + 5 ] ) - Math.atan2( a[ o + 3 ], a[ o + 5 ] );
+				dyaw -= 2 * Math.PI * Math.round( dyaw / ( 2 * Math.PI ) );
+				const w = dyaw / dt;
+				const bend = ( c ) => Math.max( - 0.3, Math.min( 0.3, - c * L / 2 ) );
+				const db = bend( b[ o + 7 ] ) - bend( a[ o + 7 ] );
+				const speed = Math.hypot( b[ o + 3 ], b[ o + 5 ] ) / L, move = Math.hypot( b[ o ] - a[ o ], b[ o + 2 ] - a[ o + 2 ] ) / dt / L;
+				let hit = '';
+				if ( frames >= 2 && Math.sign( db ) !== Math.sign( T.db[ i ] ) && Math.abs( db ) > SHIVER && Math.abs( T.db[ i ] ) > SHIVER ) {
+
+					if ( frames - T.turned[ i ] <= SHIVER_BACK * 60 ) { T.shiver[ i ] ++; hit = 'shiver'; }
+					T.turned[ i ] = frames;
+
+				}
+				if ( frames >= 2 && Math.sign( w ) !== Math.sign( T.w[ i ] ) && Math.abs( w ) > SWING_TURN && Math.abs( T.w[ i ] ) > SWING_TURN ) { T.swing[ i ] ++; hit = 'swing'; }
+				if ( speed > HELD_SPEED && move < HELD_SHARE * speed ) { T.held[ i ] ++; hit = 'held'; }
+				if ( hit ) T.where[ i ] = { hit, x: +b[ o ].toFixed( 1 ), z: +b[ o + 2 ].toFixed( 1 ) };
+				T.db[ i ] = db; T.w[ i ] = w;
+
+			}
+
+		} );
+		last = now;
+
+	};
+	const result = () => {
+
+		const minutes = seconds / 60, kinds = new Map(), busiest = [];
+		for ( const T of tally ) {
+
+			const K = kinds.get( T.name ) ?? { name: T.name, members: 0, shiver: 0, swing: 0, held: 0 };
+			kinds.set( T.name, K );
+			for ( let i = 0; i < T.n; i ++ ) {
+
+				K.members ++; K.shiver += T.shiver[ i ]; K.swing += T.swing[ i ]; K.held += T.held[ i ];
+				const e = T.shiver[ i ] + T.swing[ i ] + T.held[ i ];
+				if ( e > 0 ) busiest.push( { name: T.name, i, perMinute: e / minutes, shiver: T.shiver[ i ], swing: T.swing[ i ], held: T.held[ i ], last: T.where[ i ] } );
+
+			}
+
+		}
+		busiest.sort( ( x, y ) => y.perMinute - x.perMinute );
+		return { kinds: [ ...kinds.values() ].map( ( K ) => ( { ...K, shiver: K.shiver / K.members / minutes, swing: K.swing / K.members / minutes, held: K.held / K.members / minutes, busiest: busiest.find( ( b ) => b.name === K.name ) ?? null } ) ) };
+
+	};
+	return { frame, result };
+
+}
+// what counts as a hitch (above); the most a kind's members may shiver, on average a member a minute
+// (a body whose bend followed each step's change of its turn reversed it several times a second), and
+// the most frames a member a minute they may swim on the spot (a school's fish held by too shallow a
+// step stops for one; a large swimmer pressed into its water's edge at its speed stroked on the spot
+// for seconds, its speed now what its slide lets through, Pack.ts)
+const SHIVER = 0.005, SHIVER_BACK = 0.3, SWING_TURN = 0.5, HELD_SPEED = 0.2, HELD_SHARE = 0.25, SHIVER_MOST = 2, HELD_MOST = 2;
 
 // ------------------------------------------------------------------ the ecology's census
 
@@ -1322,6 +1414,8 @@ async function main() {
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 3 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
+		for ( const k of m.drawn.kinds ) if ( k.held > HELD_MOST ) faults.push( `${ at }: ${ k.name } swim on the spot ${ k.held.toFixed( 1 ) } frames a member a minute (most ${ HELD_MOST }): their drawn speed is not what they swim; the busiest at ${ k.busiest.last.x }, ${ k.busiest.last.z }` );
+		for ( const k of m.drawn.kinds ) if ( k.shiver > SHIVER_MOST ) faults.push( `${ at }: ${ k.name }' bodies shiver ${ k.shiver.toFixed( 1 ) } times a member a minute (most ${ SHIVER_MOST }): their bend follows each step's change of their turn; the busiest ${ k.busiest.perMinute.toFixed( 0 ) } a minute, last at ${ k.busiest.last.x }, ${ k.busiest.last.z }` );
 
 	}
 	// the birds' faults: a world's runs that differ, a flight missing, then each flight's
@@ -1383,9 +1477,13 @@ async function main() {
 				for ( const [ name, n ] of packs ) console.log( `  ${ name }: ${ n } groups stepped, their routes checked` );
 
 			}
+			console.log( `\nthe drawn motion by day, each kind's events a member a minute: its body's bend shivering (most ${ SHIVER_MOST }), its heading swinging back, frames swimming on the spot (most ${ HELD_MOST })` );
+			const names = [ ...new Set( results.flatMap( ( r ) => r.motion.drawn.kinds.map( ( k ) => k.name ) ) ) ];
+			console.log( `${ 'kind'.padEnd( 18 ) }${ results.map( ( r ) => `${ r.size } ${ r.seed }`.padStart( 18 ) ).join( '' ) }` );
+			for ( const name of names ) console.log( `${ name.padEnd( 18 ) }${ results.map( ( r ) => { const k = r.motion.drawn.kinds.find( ( k ) => k.name === name ); return ( k ? `${ k.shiver.toFixed( 1 ) }/${ k.swing.toFixed( 1 ) }/${ k.held.toFixed( 1 ) }` : '-' ).padStart( 18 ); } ).join( '' ) }` );
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
 			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaKinds.ts' );
-			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance' );
+			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance; no kind\'s bodies shivered or swam on the spot' );
 
 		}
 		if ( o.birds ) {

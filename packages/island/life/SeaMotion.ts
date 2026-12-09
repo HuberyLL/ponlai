@@ -135,6 +135,9 @@ const CATCHUP = 3 * RATE;
 // running (`watch`); out of sight, it is carried with its target (Schools.ts `carry`)
 const SIGHT_MARGIN = 10;
 const SIGHT_HOLD = 2;
+/** The numbers a member takes in `drawnStates`: x, y, z, vx, vy, vz, the stroke's phase, the turn's
+ * curvature. */
+export const DRAWN = 8;
 // the water's last visits: on squares of VISIT_CELL metres over the habitat's fields, the scene time
 // a group (its first member: a pack's leader) was last over each, and the time without one after
 // which a square counts as wholly unvisited (s); a roaming group goes first where the water was left
@@ -1298,6 +1301,29 @@ export class SeaLifeMotion {
 	packStates(): ( { name: string; state: Float64Array; stride: number; scales: number[]; clear: number; ceiling: number; shelters: boolean; hiding: boolean } & Course )[] {
 
 		return this.runs.filter( ( S ) => S.g.pack ).map( ( { g, hide } ) => ( { name: g.kind.name, state: g.pack!.state, stride: STRIDE, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, shelters: g.kind.night === 'shelter', hiding: hide > 0, ...this.course( g )! } ) );
+
+	}
+
+	/** Every stepped group as the frame draws it (the headless check's smoothness, tools/island/
+	 * verify-sea-life.mjs `--smooth`): its kind's name, its members' lengths, whether its run is
+	 * simulated (a school out of sight is carried) and each member between its run's last two steps
+	 * (SeaLife.ts draws it there), DRAWN numbers a member: x, y, z, vx, vy, vz, the stroke's phase and
+	 * the turn's curvature. */
+	drawnStates(): { name: string; scales: number[]; active: boolean; drawn: Float64Array }[] {
+
+		const s = this.sample;
+		return this.runs.map( ( S ) => {
+
+			const n = S.g.members.length, drawn = new Float64Array( n * DRAWN );
+			for ( let i = 0; i < n; i ++ ) {
+
+				S.sim.sample( i, S.between, s );
+				drawn.set( [ s.x, s.y, s.z, s.vx, s.vy, s.vz, s.phase, s.curve ], i * DRAWN );
+
+			}
+			return { name: S.g.kind.name, scales: S.g.members.map( ( m ) => m.scale ), active: S.active, drawn };
+
+		} );
 
 	}
 

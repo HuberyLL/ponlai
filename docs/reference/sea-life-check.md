@@ -45,6 +45,18 @@ and the simulation's cost a scene second (the sampling left in), for each kind o
 by dusk its schools' least and last share together and the nearest a threat's centre came to a
 target, and each kind of large swimmers' groups.
 
+The first run at 60 frames a second is also read frame by frame as the page draws it (SeaMotion.ts
+`drawnStates`: each member between its run's last two steps), member by member. A body shivers when
+its bend's change from one frame to the next reverses within SHIVER_BACK seconds of its last
+reversal, each change over SHIVER (the bend spans -0.3 to 0.3, SeaLife.ts): bent one way and back
+again quicker than a turn reverses; a heading swings back when its turn rate reverses, both rates over
+SWING_TURN rad/s; a member is held when its drawn velocity is over HELD_SPEED body lengths a second
+while its place moves less than HELD_SHARE of that. A kind fails when its members shiver more than
+SHIVER_MOST times a member a minute on average (a body bent to its turns reverses its bend about as
+often as its turn reverses), or are held more than HELD_MOST frames a member a minute (a school's
+fish stopped by too shallow a step is held for one step). The swings are reported, not judged. The
+table gives each kind's three counts a member a minute on each world.
+
 ## The ecology's census
 
 The ecology's census (`--ecology`): the sea's life run headless over a day from hour 0 (the sun's
