@@ -393,7 +393,7 @@ export function cloudMoonShare( windows: DayWindows, elevation: number, rising: 
  * `moonShare`); `deck`, the deck's light in the haze (HazeKeys.ts `deck`); `exposureNight`, the
  * night weight the exposure's keys take (`exposureNight`), and `displayNight`, the one the tone,
  * the grade and the bloom take (`displayNight`; both read in post/Pipeline.ts `updateDisplay`); `nightGlow`, the night glow's share
- * (what glows by night and its lights), and `localLights`, the local lights' strength (RenderStages.ts `lightNight`); `stars`, the stars' share in the
+ * (what glows by night and its lights), and `localLights`, the local lights' strength (FrameStages.ts `lightNight`); `stars`, the stars' share in the
  * drawn sky (SkyTrack.ts `starVisibility`: `nightVisibility` times `starNight`; no bake holds them,
  * so the land takes none of their light). The twilight's, each a weight on
  * the sun's light (1 when not forced): `sun`, the sun's part of the key (Sky.ts `keyColor`);

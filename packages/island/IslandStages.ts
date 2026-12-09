@@ -9,7 +9,7 @@
 // - The island's part of a frame is a set of stages too (`createIslandFrame`): the camera, the
 //   night's share of its glow, the sward's tint, its creatures and falling leaves, its
 //   islander and the trail. The app's tick calls each between the render pipeline's frame stages
-//   (RenderStages.ts `FrameStages`) where the statement stood, and their order affects the
+//   (FrameStages.ts `FrameStages`) where the statement stood, and their order affects the
 //   rendered image.
 // - The vegetation's stage registers every plant kind, then hands the registry to the render
 //   pipeline's `placeVegetation`, which closes it: a kind is registered before that call or not at
@@ -631,7 +631,7 @@ export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE
 
 /**
  * The island's part of a frame, a stage at a time, in the order a page calls them between the
- * render pipeline's (RenderStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
+ * render pipeline's (FrameStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
  * local lights, `tintSward` after them, `advanceLife` after the sea and before the relight,
  * `advanceIslanders`, `trample` and `castShadows` after it (the last once every islander has
  * moved) and before the draw.

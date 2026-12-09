@@ -129,7 +129,7 @@ simulation stepped per frame. Such an effect keeps the test mode's byte comparis
    `tools/island/verify-scene-jump.mjs` checks it.
 2. Report the effect to `settled` until it has converged on a still scene, or freeze it or turn it
    off in the test mode. It reports through `settleFrame`'s `pending` list in
-   `packages/render/RenderStages.ts`, through `FrameHost.pending` for the app's own effects, or
+   `packages/render/FrameStages.ts`, through `FrameHost.pending` for the app's own effects, or
    through the signature of the still-scene temporal accumulation.
 3. Freeze it or turn it off under the test mode's one switch, `packages/render/debug/TestMode.ts`.
    The effects handled this way are listed in `docs/reference/test-mode.md`.

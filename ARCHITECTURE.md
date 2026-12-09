@@ -98,17 +98,17 @@ through its entry points, so what it offers is a list that can be read and revie
   rendered output, because the order in which materials are first built decides their shader code.
   The game starts from what those stages built. The loading screen hears the world's chunks and
   the assembly's stages and compiles as they complete, and draws the world's map from the chunks.
-- **A frame.** The assembly's tick calls the render pipeline's frame stages in a fixed order, and
-  the app's content in the slots between them (the island's frame stages, the game's update and
-  draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
-  state drives the sky, the single wind that every plant and wave reads, the sea state and the haze;
-  the day cycle sets the sun. The frame graph first runs the passes that bake what the scene reads
-  of the sea near the camera and the coast, in this order: the shore's surface field, the wave maps,
-  the swimmers' shadows. It then renders the scene's passes,
-  then resolves, upscales, tone-maps and grades the result for the display. In the game, a frame
-  advances the session by the day clock's seconds: the needs fall, and the walks and actions under
-  way continue (rule 1). What happened is emitted once, as events, which the session passes to the
-  record, the interface and the play tool (rule 2).
+- **A frame.** The assembly's tick calls the render pipeline's frame stages
+  (`packages/render/FrameStages.ts`) in a fixed order, and the app's content in the slots between
+  them (the island's frame stages, the game's update and draw). The assembly's own work is the
+  timer, the render scale and the frame pacer. One weather state drives the sky, the single wind
+  that every plant and wave reads, the sea state and the haze; the day cycle sets the sun. The frame
+  graph first runs the passes that bake what the scene reads of the sea near the camera and the
+  coast, in this order: the shore's surface field, the wave maps, the swimmers' shadows. It then
+  renders the scene's passes, then resolves, upscales, tone-maps and grades the result for the
+  display. In the game, a frame advances the session by the day clock's seconds: the needs fall, and
+  the walks and actions under way continue (rule 1). What happened is emitted once, as events, which
+  the session passes to the record, the interface and the play tool (rule 2).
 - **A scene jump.** A scene event resets the temporal history when the scene changes in a way that
   its earlier frames do not predict. A scene jump (`establishScene`) clears what earlier scenes left
   behind, through the table of histories, so that the page then holds what a fresh load of the same

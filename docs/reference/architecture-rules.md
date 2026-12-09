@@ -350,14 +350,15 @@ Only the app layer builds across packages: [app/main.ts](../../app/main.ts) for 
 stages: functions that take their layer's object and what they need as arguments, and put what they
 build on that object ([RenderStages.ts](../../packages/render/RenderStages.ts),
 [IslandStages.ts](../../packages/island/IslandStages.ts): their headers give the stages and their
-order). Both pages build through the render pipeline's assembly (`startScene`,
-[StartScene.ts](../../packages/render/assemble/StartScene.ts)). The assembly calls the render
-pipeline's stages in one fixed order and the app's content in named slots between them; the
-island's page calls the island's stages from those slots. The order affects the rendered output
-(rule 4), because the order in which materials are first built changes their shader code. A part
-reaches another through what it was given or through a registry the other owns (rule 18). A state
-that changes has one owner, the only code that writes it; the others read it or call the owner's
-operation (rule 8, on the rendering side).
+order; the render pipeline's frame stages are
+[FrameStages.ts](../../packages/render/FrameStages.ts)'s). Both pages build through the render
+pipeline's assembly (`startScene`, [StartScene.ts](../../packages/render/assemble/StartScene.ts)).
+The assembly calls the render pipeline's stages in one fixed order and the app's content in named
+slots between them; the island's page calls the island's stages from those slots. The order affects
+the rendered output (rule 4), because the order in which materials are first built changes their
+shader code. A part reaches another through what it was given or through a registry the other owns
+(rule 18). A state that changes has one owner, the only code that writes it; the others read it or
+call the owner's operation (rule 8, on the rendering side).
 
 The rule is not yet fully met:
 

@@ -3,7 +3,7 @@
 // A running scene's frame (StartScene.ts): the canvas's size and the render scale (fixed, dynamic
 // or stepped), the frame pacer, the tick, the loop that paces it, the loading screen's lift, and
 // the controls a tool holds, resumes and steps it by (`loop`, `step`). The tick is the order of a
-// frame. It calls the render pipeline's frame stages (RenderStages.ts `createFrameStages`) in their
+// frame. It calls the render pipeline's frame stages (FrameStages.ts `createFrameStages`) in their
 // order and the caller's content (`SceneFrameContent`) in the slots between them: the timer and the
 // frame's deltas, the dynamic render scale, the pacer's queue and the diagnostics are its own. The
 // order is part of the image: a stage reads what the ones before it wrote in the same frame, so
@@ -54,7 +54,9 @@
 //   converged on it (TemporalRest.ts), so `onFrame( i )` sees frame i's scene averaged over the rest's
 //   jitters. The clock and the cadences continue afterwards as if the hold had not happened.
 import * as THREE from 'three/webgpu';
-import { createFrameStages, type FrameStages, type RenderParts } from '../RenderStages.ts';
+import type { RenderParts } from '../RenderStages.ts';
+import { createFrameStages, type FrameStages } from '../FrameStages.ts';
+import { shared } from '../shared.ts';
 import { settings as params } from '../Settings.ts';
 import { DynamicResolution, GpuFrameTimer, PassScaling, TEMPORAL_MAX_UPSCALE, renderScaleKey } from '../post/DynamicResolution.ts';
 import { FramePacer, PAUSED_QUEUE } from '../post/FramePacer.ts';
@@ -114,7 +116,7 @@ export interface SceneFrameSetup {
 export interface SceneFrameOptions {
 	/** whether high's render scale follows the GPU's frame time (else the tier's nominal) */
 	dynamicScale: boolean;
-	/** the switches the frame's stages read (RenderStages.ts `FrameHost`) */
+	/** the switches the frame's stages read (FrameStages.ts `FrameHost`) */
 	weatherEffects: { rain: boolean; wetness: boolean };
 	environmentLook: { exposure: boolean };
 	/** after the pacer and the timers are made, before the first resize */
@@ -445,9 +447,10 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 	}
 
 	if ( host.timerDocument ) clock.connect( host.timerDocument );
-	// The frame's stages (RenderStages.ts `createFrameStages`), which the tick calls in turn. The frame
+	// The frame's stages (FrameStages.ts `createFrameStages`), which the tick calls in turn. The frame
 	// gives them what only it knows: the caller's switches, the pacer's interval, the caller's pending
-	// reasons and whether the loading screen still covers the canvas.
+	// reasons and whether the loading screen still covers the canvas; and the shared uniforms they
+	// write (shared.ts), the object the build installed.
 	let revealed = false;
 	stages = createFrameStages( render, {
 		weatherEffects: options.weatherEffects,
@@ -465,7 +468,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 			return revealed;
 
 		},
-	} );
+	}, shared );
 	content = options.content?.( frame ) ?? {};
 	const frames = stages;
 	const { diagnostics } = options;
