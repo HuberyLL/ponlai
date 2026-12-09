@@ -17,7 +17,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, bakeBarkMaps, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, sunElevationAt, bakeBarkMaps, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -28,6 +28,7 @@ import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
 import { Birds, plantStands } from './life/birds/Birds.ts';
 import { Crabs } from './life/crabs/Crabs.ts';
+import { shoreLandOf } from './life/crabs/ShoreHomes.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
@@ -507,7 +508,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// one-time bakes and the sun's casters), but in the opaque prepass's roots, so the whole scene's
 	// screen-space shadows and ambient occlusion see them; they cast into the shadow map of what
 	// moves, and the sea mirrors them (their draws' box is the whole shore: CritterBatch.ts).
-	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( surfaceHeights( data ) ) : null;
+	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants.palms ) ) : null;
 	if ( island.crabs ) {
 
 		render.scene.add( island.crabs.group );
@@ -688,7 +689,8 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			// fish in the reef, by the sun's elevation: SeaMotion.ts)
 			island.seaLife.update( render.simTime, render.paused ? 0 : dt, _view.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ), sky.elevation, nightGlow() );
 			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ), sky.elevation, walkers ?? [] );
-			island.crabs?.update();
+			// (the sun's elevation at each of the crabs' steps, from the day's hour now and its length)
+			island.crabs?.update( render.simTime, render.paused ? 0 : dt, ( t ) => sunElevationAt( render.dayCycle.hour + ( t - render.simTime ) * 24 / render.dayCycle.dayLength ), walkers ?? [] );
 			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
 			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
 			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();

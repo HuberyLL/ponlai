@@ -412,6 +412,18 @@ ones.
 
 The crabs on land cast their shadows in the same shadow map as the islanders and the birds.
 
+Their homes come from the land. The burrows are dug in the dry sand of the beaches, thickest on the
+flat sand above the swash and thinning towards the bank; three in four have a ghost crab. The hermit
+crabs live round the feet of about half the beach palms and along the sand's upper edge, where it
+meets the bank's plants.
+
+A ghost crab spends the day mostly in its burrow and comes out more at dusk and by night. Out, it
+peeks with its eyes first, then feeds round its burrow, walking sideways and now and then dashing
+off, and goes back down. Someone walking up makes it freeze, then flee sideways into its own burrow
+or a free one nearer; one caught far from any burrow runs off along the sand. A hermit crab wanders
+slowly round its home, longer by night; someone near makes it pull into its shell, and it comes out
+again once they have gone.
+
 ## The islanders
 
 - The islanders are the people of 含明, west of Penglai, who stitch birds' feathers into clothes and
