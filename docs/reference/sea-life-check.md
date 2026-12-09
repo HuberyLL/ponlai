@@ -135,18 +135,23 @@ and shows its first case.
 
 ## The crabs' runs
 
-The crabs' runs (`--crabs`): the ghost crabs and the hermit crabs on each world without anything
-drawn (packages/island/life/crabs/Crabs.ts `CrabsMotion`, their homes from the land and the palms as
-the page plants them), run as the birds are, from noon (the day CRAB_DAY seconds long): twice at 60
-frames a second, once at uneven frames and a scene jump against a fresh load, each the same bit for
-bit. A world with palms on its beaches has burrows. In the first run, sampled every second, more
-than WADED of the shown crabs' samples standing more than WADE metres under their ground's edge (a
-ghost crab's the wet band's top, a hermit crab's the dry ground's) fails, and every behaviour of
-CRAB_DOINGS must show at least once on a world with that species. A walker coming at SCARE_PACE
-stands SCARE_GHOST metres from a ghost crab out of its burrow, which must be fleeing or in a burrow
-within GHOST_GONE seconds, and SCARE_HERMIT metres from a hermit crab, which must be in its shell
-within HERMIT_IN seconds. More ghost crabs must be out at midnight than at noon, each share read
-over OUT_SPAN seconds after OUT_SETTLE seconds from a start. The table gives each world's state
-hash, the comparisons, the cost a scene second, its burrows, ghost crabs, hermit crabs and palms,
-the shares out at noon and at midnight, the scares' outcomes, the lowest crab over its edge and the
-behaviours not seen.
+The crabs' runs (`--crabs`): the ghost crabs, the hermit crabs and the coconut crabs on each world
+without anything drawn (packages/island/life/crabs/Crabs.ts `CrabsMotion`, their homes from the land
+and the trees as the page plants them), run as the birds are, from noon (the day CRAB_DAY seconds
+long): twice at 60 frames a second, once at uneven frames and a scene jump against a fresh load,
+each the same bit for bit. A world with palms on its beaches has burrows, and a world with trees in
+its coast's band has coconut crabs' dens. In the first run, sampled every second, more than WADED of
+the shown crabs' samples standing more than WADE metres under their ground's edge (a ghost crab's
+the wet band's top, a hermit crab's and a coconut crab's the dry ground's) fails, and every
+behaviour of CRAB_DOINGS must show at least once on a world with that species. A walker coming at
+SCARE_PACE stands SCARE_GHOST metres from a ghost crab out of its burrow, which must be fleeing or
+in a burrow within GHOST_GONE seconds, and SCARE_HERMIT metres from a hermit crab, which must be in
+its shell within HERMIT_IN seconds; a walker SCARE_COCONUT metres from a coconut crab foraging at
+midnight must find it on guard, backing off or home within COCONUT_GUARD seconds. More ghost crabs
+must be out at midnight than at noon, each share read over OUT_SPAN seconds after OUT_SETTLE seconds
+from a start; at least COCONUT_NIGHT of the coconut crabs must be out of their dens at midnight,
+read the same way, and no more than COCONUT_DAY still out at the next noon, run from midnight. The
+table gives each world's state hash, the comparisons, the cost a scene second, its burrows, ghost
+crabs, hermit crabs and palms, its coconut crabs, trunks and dens under a bank, the shares out at
+noon and at midnight, the scares' outcomes, the lowest crab over its edge and the behaviours not
+seen.

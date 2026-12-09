@@ -508,7 +508,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// one-time bakes and the sun's casters), but in the opaque prepass's roots, so the whole scene's
 	// screen-space shadows and ambient occlusion see them; they cast into the shadow map of what
 	// moves, and the sea mirrors them (their draws' box is the whole shore: CritterBatch.ts).
-	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants.palms ) ) : null;
+	island.crabs = params.get( 'crabs' ) === 'on' ? new Crabs( shoreLandOf( data, plants ) ) : null;
 	if ( island.crabs ) {
 
 		render.scene.add( island.crabs.group );

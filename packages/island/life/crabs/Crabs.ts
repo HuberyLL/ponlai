@@ -3,8 +3,8 @@ import { hash3i, mulberry32, smoothstep } from '../../../render/data.ts';
 import type { TrampleWalker } from '../../world/Trample.ts';
 import { CritterBatch, CritterTemplate, type CritterRecord } from './CritterBatch.ts';
 import { CRITTER, UNIT, type CritterKind } from './CritterShapes.ts';
-import { placeBurrows, placeHermitHomes, type Burrow, type HermitHome, type ShoreLand } from './ShoreHomes.ts';
-import { PHASE_WRAP, SAMPLE, sampleCrab, startGhost, startHermit, stepGhost, stepHermit, type Crab, type Near, type Shore } from './ShoreCrabs.ts';
+import { placeBurrows, placeDens, placeHermitHomes, type Burrow, type Den, type HermitHome, type ShoreLand } from './ShoreHomes.ts';
+import { DEN_DEPTH, DEN_OUT, PHASE_WRAP, SAMPLE, sampleCrab, startCoconut, startGhost, startHermit, stepCoconut, stepGhost, stepHermit, type Crab, type Near, type Shore } from './ShoreCrabs.ts';
 
 // The shore's crustaceans: ghost crabs and their burrows, hermit crabs, coconut crabs, lobsters.
 //
@@ -13,14 +13,17 @@ import { PHASE_WRAP, SAMPLE, sampleCrab, startGhost, startHermit, stepGhost, ste
 // URL option `crabs=on` (IslandSettings.ts) builds them; off, nothing of them is.
 //
 // Where they live comes from the land (ShoreHomes.ts): a burrow for each ghost crab on a beach's
-// dry sand, three in four with a resident, and a home for each hermit crab at the back of a beach,
-// so their numbers follow the beaches. What they do (ShoreCrabs.ts) is tidewater's: the ghost crabs
-// forage round their burrows and run into them from the islanders, the hermit crabs trundle and
-// pull into their shells. They keep from the game's walkers, read once a frame where their feet
+// dry sand, three in four with a resident, a home for each hermit crab at the back of a beach, and
+// a den for each coconut crab under a tree's roots or a bank's foot in the coast's band, so their
+// numbers follow the beaches and the coast. What they do (ShoreCrabs.ts) is tidewater's for the
+// ghost crabs, which forage round their burrows and run into them from the islanders, and the
+// hermit crabs, which trundle and pull into their shells; the coconut crabs keep to their dens by
+// day, forage round them by night and raise their claws at the islanders. They keep from the game's walkers, read once a frame where their feet
 // are and how fast they go (PACE), held through the frame's steps; the walkers' places are not a
 // function of the scene clock, so in the game the crabs follow the calls made, and the art review
 // (`?review`) passes none. The day's share comes from the sun's elevation at each step's scene
-// time (`update`'s `elevationAt`): the ghost crabs are out more at dusk and by night.
+// time (`update`'s `elevationAt`), and whether it is rising from the elevation a little before and
+// after: the ghost crabs are out more at dusk and by night, the coconut crabs only then.
 //
 // They are a stepped simulation (ARCHITECTURE.md, rule 4), as the birds are (birds/Birds.ts):
 // every crab steps on a grid of the scene clock, RATE steps a second (a frame takes the steps it
@@ -38,7 +41,9 @@ import { PHASE_WRAP, SAMPLE, sampleCrab, startGhost, startHermit, stepGhost, ste
 // to have (a ghost crab's some centimetres, a coconut crab's a decimetre and more, a burrow's
 // mound none to speak of). The island adds the group to its opaque prepass's roots, so the crabs
 // stand in the opaque copies the screen-space shadows and ambient occlusion read, and the crabs'
-// casters to the shadow map of what moves. A ghost crab down its burrow is not drawn.
+// casters to the shadow map of what moves. A ghost crab down its burrow is not drawn; a coconut crab
+// in its den is drawn backed into it (DEN_DEPTH of its length back), its trunk or its bank hiding
+// the rest.
 //
 // The species' sizes: each species' unit (CritterShapes.ts `UNIT`) times its scale here (`SCALE`),
 // enlarged as the island's figures and birds are (docs/design/life-and-islanders.md), each crab
@@ -57,6 +62,8 @@ export const SCALE: Readonly<Record<CritterKind, number>> = {
 const RATE = 20, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE;
 // how long ago a walker's second place is read, for its speed (s of its trail's clock)
 const PACE = 0.5;
+// the seconds of scene time either side of a step over which the sun's rise is read
+const RISE = 30;
 // the day's share by the sun's elevation (degrees): night under the first, day over the second (the
 // birds'); and the elevations over which the ghost crabs come out more as the sun goes down
 // (tidewater's sun height 0.35 .. 0.05)
@@ -64,14 +71,14 @@ const DAWN = [ - 4, 2 ] as const, DUSK = [ 20, 3 ] as const;
 // the burrows' lookup cells (m)
 const CELL = 12;
 // the hashes' salts: a start's generator, a hermit crab's size
-const SALT_START = 0xc4ab, SALT_SIZE = 0xc4b1;
+const SALT_START = 0xc4ab, SALT_SIZE = 0xc4b1, SALT_COCONUT = 0xc4b7;
 
 // the lineup: each species, its pose ( lift, eyes, claws ) and seeds
 const LINEUP: readonly { kind: CritterKind; lift: number; eyes: number; claws: number; seeds: readonly number[] }[] = [
 	{ kind: CRITTER.BURROW, lift: 0, eyes: 0, claws: 0, seeds: [ 0.3 ] },
 	{ kind: CRITTER.GHOST, lift: 0.32, eyes: 1, claws: 0.2, seeds: [ 0.3 ] },
 	{ kind: CRITTER.HERMIT, lift: 0.14, eyes: 1, claws: 0, seeds: [ 0.1, 0.45, 0.8 ] },
-	{ kind: CRITTER.COCONUT, lift: 0.06, eyes: 1, claws: 0.1, seeds: [ 0.2, 0.6, 0.9 ] },
+	{ kind: CRITTER.COCONUT, lift: 0.1, eyes: 1, claws: 0.1, seeds: [ 0.2, 0.6, 0.9 ] },
 	{ kind: CRITTER.LOBSTER, lift: 0.03, eyes: 0, claws: 0, seeds: [ 0.3 ] },
 ];
 
@@ -90,8 +97,9 @@ export class CrabsMotion {
 	readonly land: ShoreLand;
 	readonly burrows: readonly Burrow[];
 	readonly homes: readonly HermitHome[];
+	readonly dens: readonly Den[];
 	/** The ghost crabs (one for each burrow with a resident, in the burrows' order), then the hermit
-	 * crabs (one a home). */
+	 * crabs (one a home), then the coconut crabs (one a den). */
 	readonly crabs: Crab[] = [];
 	/** The people the crabs keep from: what a frame sets, held through its steps (the header). */
 	readonly near: Near[] = [];
@@ -113,6 +121,7 @@ export class CrabsMotion {
 		this.land = land;
 		this.burrows = placeBurrows( land );
 		this.homes = placeHermitHomes( land, this.burrows );
+		this.dens = placeDens( land, this.burrows, this.homes );
 		this.burrows.forEach( ( b, i ) => {
 
 			const k = this.key( b.x, b.z );
@@ -139,6 +148,12 @@ export class CrabsMotion {
 			this.crabs.push( crab( CRITTER.HERMIT, i, h.x, h.z, h.seed, size ) );
 
 		} );
+		this.dens.forEach( ( d, i ) => {
+
+			const size = UNIT[ CRITTER.COCONUT ] * SCALE[ CRITTER.COCONUT ] * ( 0.9 + 0.2 * hash3i( i, 0, SALT_COCONUT ) );
+			this.crabs.push( crab( CRITTER.COCONUT, i, d.x, d.z, d.seed, size ) );
+
+		} );
 		const burrowsNear = ( x: number, z: number, r: number ) => {
 
 			const out: number[] = [], n = Math.ceil( r / CELL ), ci = Math.floor( x / CELL ), cj = Math.floor( z / CELL );
@@ -155,7 +170,7 @@ export class CrabsMotion {
 			return out;
 
 		};
-		this.shore = { land, burrows: this.burrows, occupant: new Int32Array( this.burrows.length ), burrowsNear, near: this.near, activity: 0.45, night: 0 };
+		this.shore = { land, burrows: this.burrows, dens: this.dens, occupant: new Int32Array( this.burrows.length ), burrowsNear, near: this.near, activity: 0.45, night: 0, elevation: 45, rising: false };
 
 	}
 
@@ -190,6 +205,8 @@ export class CrabsMotion {
 
 		const e = this.elevationAt( time ), night = 1 - smoothstep( DAWN[ 0 ], DAWN[ 1 ], e );
 		this.shore.night = night;
+		this.shore.elevation = e;
+		this.shore.rising = this.elevationAt( time + RISE ) > this.elevationAt( time - RISE );
 		this.shore.activity = Math.min( 0.95, 0.45 + 0.5 * Math.max( night, smoothstep( DUSK[ 0 ], DUSK[ 1 ], e ) ) );
 
 	}
@@ -211,7 +228,8 @@ export class CrabsMotion {
 				c.home = this.origins[ c.id ];
 				startGhost( c, S );
 
-			} else {
+			} else if ( c.kind === CRITTER.COCONUT ) startCoconut( c, S );
+			else {
 
 				const h = this.homes[ c.home ];
 				c.hx = h.x; c.hz = h.z;
@@ -232,6 +250,7 @@ export class CrabsMotion {
 		for ( const c of this.crabs ) {
 
 			if ( c.kind === CRITTER.GHOST ) stepGhost( c, S, STEP );
+			else if ( c.kind === CRITTER.COCONUT ) stepCoconut( c, S, STEP );
 			else stepHermit( c, S, STEP );
 			const s = c.samples, oldest = s[ 0 ];
 			s[ 0 ] = s[ 1 ]; s[ 1 ] = s[ 2 ]; s[ 2 ] = oldest;
@@ -399,13 +418,13 @@ export class Crabs extends CrabsMotion {
 			const before = this.sampleAt( c, back );
 			if ( before[ SAMPLE.SHOWN ] ) {
 
-				record.pPos = [ before[ SAMPLE.X ], this.land.heightAt( before[ SAMPLE.X ], before[ SAMPLE.Z ] ), before[ SAMPLE.Z ] ];
+				record.pPos = this.place( c, before );
 				record.pQ = this.groundTurn( before[ SAMPLE.X ], before[ SAMPLE.Z ], before[ SAMPLE.YAW ] );
 				record.pPhase = before[ SAMPLE.PHASE ]; record.pLift = before[ SAMPLE.LIFT ]; record.pOut = before[ SAMPLE.OUT ];
 				record.pEyes = before[ SAMPLE.EYES ]; record.pClaws = before[ SAMPLE.CLAWS ];
 
 			}
-			this.small.write( record );
+			this.batchOf( c.kind ).write( record );
 
 		}
 		for ( const { batch, record } of this.lined ) batch.write( record );
@@ -413,10 +432,21 @@ export class Crabs extends CrabsMotion {
 
 	}
 
+	// where a crab stands at sample `s`: on the ground, a coconut crab backed into its den by its
+	// `out` (DEN_OUT in it, 1 out)
+	private place( c: Crab, s: Float64Array ): number[] {
+
+		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], y = this.land.heightAt( x, z );
+		if ( c.kind !== CRITTER.COCONUT ) return [ x, y, z ];
+		const back = ( 1 - s[ SAMPLE.OUT ] ) / ( 1 - DEN_OUT ) * DEN_DEPTH * c.size, yaw = s[ SAMPLE.YAW ];
+		return [ x - Math.sin( yaw ) * back, y, z - Math.cos( yaw ) * back ];
+
+	}
+
 	// a crab's record at sample `s`, its previous pose the same
 	private record( c: Crab, s: Float64Array ): CritterRecord {
 
-		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], pos = [ x, this.land.heightAt( x, z ), z ], q = this.groundTurn( x, z, s[ SAMPLE.YAW ] );
+		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], pos = this.place( c, s ), q = this.groundTurn( x, z, s[ SAMPLE.YAW ] );
 		const phase = s[ SAMPLE.PHASE ], stride = s[ SAMPLE.STRIDE ], lift = s[ SAMPLE.LIFT ], out = s[ SAMPLE.OUT ], eyes = s[ SAMPLE.EYES ], claws = s[ SAMPLE.CLAWS ];
 		return {
 			pos, scale: c.size, q, species: c.kind, phase, stride, lift, out, eyes, claws, seed: c.seed, sweep: 0,

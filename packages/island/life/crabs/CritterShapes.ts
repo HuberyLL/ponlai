@@ -147,10 +147,10 @@ const loft = ( L: Loft, groove: ( v: number, x: number ) => number = () => 0 ): 
 // chambers.
 const coconut = loft( {
 	z: [ [ 0, 0.5 ], [ 0.08, 0.44 ], [ 0.2, 0.32 ], [ 0.45, 0.06 ], [ 0.55, - 0.05 ], [ 0.8, - 0.3 ], [ 1, - 0.46 ] ],
-	y: [ [ 0, 0.07 ], [ 0.2, 0.09 ], [ 0.45, 0.1 ], [ 0.55, 0.08 ], [ 0.8, 0.06 ], [ 1, 0.04 ] ],
-	w: [ [ 0, 0.025 ], [ 0.08, 0.11 ], [ 0.2, 0.17 ], [ 0.36, 0.24 ], [ 0.45, 0.23 ], [ 0.52, 0.15 ], [ 0.62, 0.19 ], [ 0.82, 0.19 ], [ 1, 0.02 ] ],
-	up: [ [ 0, 0.01 ], [ 0.08, 0.045 ], [ 0.2, 0.07 ], [ 0.38, 0.09 ], [ 0.48, 0.08 ], [ 0.55, 0.06 ], [ 0.75, 0.08 ], [ 1, 0.01 ] ],
-	down: [ [ 0, 0.01 ], [ 0.1, 0.04 ], [ 0.45, 0.05 ], [ 0.55, 0.04 ], [ 0.8, 0.05 ], [ 1, 0.01 ] ],
+	y: [ [ 0, 0.07 ], [ 0.2, 0.09 ], [ 0.45, 0.1 ], [ 0.55, 0.07 ], [ 0.8, 0.03 ], [ 1, 0 ] ],
+	w: [ [ 0, 0.03 ], [ 0.08, 0.12 ], [ 0.2, 0.19 ], [ 0.36, 0.27 ], [ 0.45, 0.26 ], [ 0.52, 0.17 ], [ 0.62, 0.2 ], [ 0.82, 0.2 ], [ 1, 0.03 ] ],
+	up: [ [ 0, 0.015 ], [ 0.08, 0.06 ], [ 0.2, 0.1 ], [ 0.38, 0.13 ], [ 0.48, 0.115 ], [ 0.55, 0.07 ], [ 0.75, 0.09 ], [ 1, 0.015 ] ],
+	down: [ [ 0, 0.015 ], [ 0.1, 0.05 ], [ 0.45, 0.06 ], [ 0.55, 0.05 ], [ 0.8, 0.06 ], [ 1, 0.015 ] ],
 	square: 2.6,
 }, ( v, x ) => v > 0.2 && v < 0.48 ? 0.025 * Math.exp( - ( ( x / 0.035 ) ** 2 ) ) : 0 );
 
@@ -203,6 +203,8 @@ interface Limb {
 
 const NONE: Limb = { at: [ 0, 0, 0 ], az: 0, len: [ 0, 0, 0 ], r: 0, role: ROLE.NONE, gait: 0, tip: 1, rise: 0, shape: [ 0, 0, 0, 0, 0, 0, 0 ] };
 const LEG_SHAPE = [ 1.15, 1.08, 1, 0.97, 0.85, 0.72, 0.4 ];
+// the coconut crab's legs: stout to the last segment, which tapers to its dark claw
+const COCONUT_LEG = [ 1.2, 1.15, 1.05, 1, 0.92, 0.75, 0.3 ];
 // a claw's hand swells by `hand` over the third segment (tidewater's 1.6 and 2.1 at hand 1)
 const clawShape = ( hand: number ) => [ 1, 1, 1, 1.05, 1 + 0.6 * hand, 1 + 1.1 * hand, 0.9 ];
 // an eyestalk: the stalk, the eye at its end, and beyond it a horn's taper (the horned ghost crab's
@@ -248,18 +250,19 @@ function limbTable( kind: CritterKind ): Limb[] {
 	} else if ( kind === CRITTER.COCONUT ) {
 
 		// three pairs of thick walking legs (a span of some two body lengths), the first two the
-		// longest, their knees held high; the claws heavy and unequal, the left the larger; short eyestalks;
+		// longest, held out low to the sides, the knees about level with the carapace's top; the
+		// claws heavy and unequal, the left the larger, carried in front; short eyestalks;
 		// a pair of long thin antennae in the fourth pair's slots (the real fifth legs lie hidden
 		// under the carapace)
-		const lens: readonly ( readonly [ number, number, number ] )[] = [ [ 0.32, 0.25, 0.27 ], [ 0.34, 0.26, 0.28 ], [ 0.3, 0.22, 0.24 ] ];
+		const lens: readonly ( readonly [ number, number, number ] )[] = [ [ 0.27, 0.21, 0.27 ], [ 0.29, 0.22, 0.28 ], [ 0.25, 0.19, 0.25 ] ];
 		for ( const s of [ 1, - 1 ] ) {
 
-			for ( let j = 0; j < 3; j ++ ) out.push( leg( s, j, [ 0.15, 0.05, 0.26 - j * 0.09 ], lens[ j ], 0.065, [ 0.8, 0.25, - 0.35 ], 0.8 ) );
+			for ( let j = 0; j < 3; j ++ ) out.push( { ...leg( s, j, [ 0.17, 0.05, 0.24 - j * 0.1 ], lens[ j ], 0.075, [ 0.75, 0.2, - 0.4 ], 0.35 ), shape: COCONUT_LEG } );
 			out.push( { at: [ s * 0.03, 0.08, 0.47 ], az: s > 0 ? 1.2 : Math.PI - 1.2, len: [ 0.06, 0.3, 0.55 ], r: 0.009, role: ROLE.ANTENNA, gait: 0, tip: 1, rise: 0, shape: ANTENNA_SHAPE } );
 
 		}
-		out.push( { at: [ 0.09, 0.04, 0.4 ], az: 1.15, len: [ 0.17, 0.15, 0.3 ], r: 0.05, role: ROLE.CLAW, gait: 0, tip: 1.12, rise: 0, shape: clawShape( 1.5 ) } );
-		out.push( { at: [ - 0.09, 0.04, 0.4 ], az: Math.PI - 1.15, len: [ 0.15, 0.13, 0.23 ], r: 0.042, role: ROLE.CLAW, gait: 0, tip: 1.12, rise: 0, shape: clawShape( 1.1 ) } );
+		out.push( { at: [ 0.1, 0.04, 0.4 ], az: 1.15, len: [ 0.19, 0.17, 0.32 ], r: 0.065, role: ROLE.CLAW, gait: 0, tip: 1.12, rise: 0, shape: clawShape( 2 ) } );
+		out.push( { at: [ - 0.1, 0.04, 0.4 ], az: Math.PI - 1.15, len: [ 0.16, 0.14, 0.25 ], r: 0.055, role: ROLE.CLAW, gait: 0, tip: 1.12, rise: 0, shape: clawShape( 1.5 ) } );
 		const eye: Limb = { at: [ 0.025, 0.1, 0.48 ], az: 1.4, len: [ 0.03, 0.04, 0.012 ], r: 0.014, role: ROLE.STALK, gait: 0, tip: 1, rise: 0, shape: STALK_SHAPE };
 		out.push( eye, mirror( eye ) );
 

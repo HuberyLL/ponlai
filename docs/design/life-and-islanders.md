@@ -415,7 +415,9 @@ The crabs on land cast their shadows in the same shadow map as the islanders and
 Their homes come from the land. The burrows are dug in the dry sand of the beaches, thickest on the
 flat sand above the swash and thinning towards the bank; three in four have a ghost crab. The hermit
 crabs live round the feet of about half the beach palms and along the sand's upper edge, where it
-meets the bank's plants.
+meets the bank's plants. Each coconut crab has a den among the roots of a tree in the coast's band
+(a palm, a pine, a broadleaf or a banana), opening away from the trunk, or more rarely at the foot
+of a bank, opening downhill; the dens lie several metres apart, and one tree in four to six has one.
 
 A ghost crab spends the day mostly in its burrow and comes out more at dusk and by night. Out, it
 peeks with its eyes first, then feeds round its burrow, walking sideways and now and then dashing
@@ -423,6 +425,13 @@ off, and goes back down. Someone walking up makes it freeze, then flee sideways 
 or a free one nearer; one caught far from any burrow runs off along the sand. A hermit crab wanders
 slowly round its home, longer by night; someone near makes it pull into its shell, and it comes out
 again once they have gone.
+
+A coconut crab spends the day backed into its den, its claws and front legs showing at the mouth.
+As the sun goes down it comes out, each at its own moment, and forages through the night: a slow
+walk to a spot a few metres from its den, a while there turning the ground over with its great
+claw, then the next. As the sun comes up it walks home. Someone near makes it stop, face them and
+raise its claws; someone close makes it back off into its den if the den is near, and hold its
+guard if it is not, until they have gone.
 
 ## The islanders
 

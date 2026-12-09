@@ -5,10 +5,12 @@
  */
 
 import { CRITTER } from './CritterShapes.ts';
-import { DRY, WET, slopeAt, type Burrow, type ShoreLand } from './ShoreHomes.ts';
+import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './ShoreHomes.ts';
 
-// What the shore's small crabs do, a step at a time: the ghost crabs round their burrows, the
-// hermit crabs round their homes, as tidewater's (4811ba4) do.
+// What the shore's crabs do, a step at a time.
+//
+// The ghost crabs keep round their burrows and the hermit crabs round their homes, as tidewater's
+// (4811ba4) do, and the coconut crabs round their dens, ours on the same pattern.
 //
 // A ghost crab hides in its burrow, peeks out (its eyestalks over the rim), comes up, picks at the
 // sand, strolls or sprints sideways a few metres (now and then down toward the water), freezes when
@@ -24,8 +26,19 @@ import { DRY, WET, slopeAt, type Burrow, type ShoreLand } from './ShoreHomes.ts'
 // neighbour's burrow takes it in the step it decides to, and the crabs step in their fixed order, so
 // two never pick the same one. Tidewater's targets on its hand-drawn beach become targets checked
 // against the land: a ghost crab keeps to the sand above the wet band's top (WET) and a hermit crab
-// to the dry ground (DRY) short of a steep bank. A walker counts as tidewater's viewer did: its distance, its speed as the
-// closing speed, and none more than 6 m above or below the crab (the cliff's top over the beach).
+// to the dry ground (DRY) short of a steep bank. A walker counts as tidewater's viewer did: its
+// distance, its speed as the closing speed, and none more than 6 m above or below the crab (the
+// cliff's top over the beach).
+//
+// A coconut crab keeps to its den by day, backed into it under its tree's roots or its bank with
+// its claws and front legs out. As the sun goes down it comes out, each at its own elevation of the
+// sun under COCONUT_OUT, and forages the night through: a slow forward walk to a spot a few metres
+// from its den (COCONUT_RANGE, short enough to walk back from in the hour before dawn), a while
+// there turning the ground over with its claws, then the next. As the sun comes back up, each at
+// its own elevation over COCONUT_HOME, it walks home. Someone near makes it stop and raise its
+// claws (a coconut crab's guard, not a ghost crab's dash); someone close makes it back off to its
+// den if it is near, else hold its guard until they have gone. It keeps to the dry ground above
+// the swash.
 
 /** A crab's drawn values in a step's sample. */
 export const SAMPLE = { X: 0, Z: 1, YAW: 2, PHASE: 3, STRIDE: 4, LIFT: 5, OUT: 6, EYES: 7, CLAWS: 8, SHOWN: 9, N: 10 } as const;
@@ -37,15 +50,25 @@ const TAU = Math.PI * 2;
 const LEVEL = 6;
 // how far a fleeing ghost crab looks for a burrow (m)
 const FLEE_REACH = 11;
+// a coconut crab: the sun's elevations (degrees) under which it comes out as the sun goes down
+// (each its own, by its seed) and over which it walks home as the sun comes up; how far from its
+// den it forages (m); its walking pace (m/s, the least and the range), the guard's and the
+// backing-off distances (m), and the while it forages a spot (s)
+const COCONUT_OUT = [ 3, - 6 ] as const, COCONUT_HOME = [ - 16, - 9 ] as const, COCONUT_RANGE = [ 3, 12 ] as const;
+const COCONUT_PACE = [ 0.12, 0.06 ] as const, GUARD = 5, BACK = 2.5, FORAGE = [ 6, 20 ] as const;
+// how far a coconut crab backs into its den (its lengths, level: it stands on its legs there as
+// anywhere) and how far out it sits there (`out`)
+export const DEN_DEPTH = 0.35, DEN_OUT = 0.25;
 
 /** Someone the crabs keep from: where their feet are and how fast they go (m/s). */
 export interface Near { x: number; y: number; z: number; speed: number }
 
-/** What a step reads: the land, the burrows and who holds each (a crab's id, or -1), the walkers,
- * and the day. */
+/** What a step reads: the land, the burrows and who holds each (a crab's id, or -1), the coconut
+ * crabs' dens, the walkers, and the day. */
 export interface Shore {
 	land: ShoreLand;
 	burrows: readonly Burrow[];
+	dens: readonly Den[];
 	occupant: Int32Array;
 	/** The burrows within `r` of ( x, z ), in a fixed order. */
 	burrowsNear( x: number, z: number, r: number ): readonly number[];
@@ -53,17 +76,21 @@ export interface Shore {
 	/** How busy the ghost crabs are (0.45 by day .. 0.95 by night), and the night's share (0 .. 1). */
 	activity: number;
 	night: number;
+	/** The sun's elevation (degrees) and whether it is rising. */
+	elevation: number;
+	rising: boolean;
 }
 
 /** A crab as the steps carry it. */
 export interface Crab {
 	/** Its place among the crabs, which seeds it. */
 	id: number;
-	kind: typeof CRITTER.GHOST | typeof CRITTER.HERMIT;
-	/** Its burrow (a ghost crab's index into `Shore.burrows`) and where its home is. */
+	kind: typeof CRITTER.GHOST | typeof CRITTER.HERMIT | typeof CRITTER.COCONUT;
+	/** Its burrow (a ghost crab's index into `Shore.burrows`, a coconut crab's den's into
+	 * `Shore.dens`) and where its home is. */
 	home: number; hx: number; hz: number;
 	seed: number;
-	/** Its drawn width (m). */
+	/** Its drawn width (m; a coconut crab's, its length). */
 	size: number;
 	rng: () => number;
 	state: string; t: number;
@@ -105,6 +132,7 @@ function walkable( c: Crab, land: ShoreLand, x: number, z: number ): boolean {
 
 	const h = land.heightAt( x, z );
 	if ( c.kind === CRITTER.GHOST ) return h >= WET && land.sandAt( x, z ) >= 0.5;
+	if ( c.kind === CRITTER.COCONUT ) return h >= DRY + 0.1 && slopeAt( land, x, z ) <= 0.8;
 	return h >= DRY && slopeAt( land, x, z ) <= 0.7;
 
 }
@@ -459,5 +487,123 @@ function withdraw( c: Crab ): void {
 
 	c.state = 'withdrawn';
 	c.t = 8 + c.rng() * 10;
+
+}
+
+// whether it is a coconut crab's time out: under its own elevation as the sun goes down, until its
+// own as it comes up
+function abroad( c: Crab, S: Shore ): boolean {
+
+	const k = ( c.seed * 7.31 ) % 1;
+	const out = COCONUT_OUT[ 0 ] + ( COCONUT_OUT[ 1 ] - COCONUT_OUT[ 0 ] ) * c.seed, home = COCONUT_HOME[ 0 ] + ( COCONUT_HOME[ 1 ] - COCONUT_HOME[ 0 ] ) * k;
+	return S.elevation < ( S.rising ? home : out );
+
+}
+
+// a coconut crab's next foraging spot round its den
+function forageSpot( c: Crab, S: Shore ): void {
+
+	pickSpot( c, S.land, COCONUT_RANGE[ 0 ], COCONUT_RANGE[ 1 ] );
+
+}
+
+/** Starts a coconut crab at its den: out foraging when it is its time, else in the den. */
+export function startCoconut( c: Crab, S: Shore ): void {
+
+	const d = S.dens[ c.home ];
+	c.hx = d.x; c.hz = d.z;
+	begin( c, d.x, d.z );
+	c.yaw = d.yaw;
+	c.claws = 0.1;
+	if ( abroad( c, S ) ) {
+
+		forageSpot( c, S );
+		c.x = c.tx; c.z = c.tz;
+		c.yaw = c.rng() * TAU;
+		c.state = 'forage';
+		c.t = c.rng() * FORAGE[ 1 ];
+		c.lift = 0.1;
+
+	} else {
+
+		c.state = 'den';
+		c.out = DEN_OUT;
+		c.lift = 0.1;
+
+	}
+
+}
+
+/** One step of a coconut crab (the header). */
+export function stepCoconut( c: Crab, S: Shore, dt: number ): void {
+
+	const th = threat( c, S ), out = abroad( c, S );
+	const fromDen = Math.hypot( c.x - c.hx, c.z - c.hz );
+	const pace = COCONUT_PACE[ 0 ] + COCONUT_PACE[ 1 ] * c.seed;
+	c.t -= dt;
+	let claws = 0.15;
+	const home = () => { c.state = 'home'; c.tx = c.hx; c.tz = c.hz; };
+
+	switch ( c.state ) {
+
+		case 'den':
+			moveTo( c, dt, 0 );
+			c.yaw += angleDiff( S.dens[ c.home ].yaw, c.yaw ) * approach( 1.5, dt );
+			claws = 0.1;
+			if ( out && th.d > GUARD * 2 ) { c.state = 'walk'; forageSpot( c, S ); }
+			break;
+
+		case 'walk': {
+
+			const d = moveTo( c, dt, pace, 0.4 );
+			if ( ! out ) home();
+			else if ( th.d < GUARD ) c.state = 'guard';
+			else if ( d < 0.05 ) { c.state = 'forage'; c.t = FORAGE[ 0 ] + c.rng() * ( FORAGE[ 1 ] - FORAGE[ 0 ] ); }
+			break;
+
+		}
+
+		case 'forage':
+			moveTo( c, dt, 0 );
+			c.feed += dt;
+			// (the great claw turns the ground over, the small one takes what it finds to the mouth)
+			claws = 0.35 + 0.25 * Math.sin( c.feed * 2.1 );
+			if ( ! out ) home();
+			else if ( th.d < GUARD ) c.state = 'guard';
+			else if ( c.t <= 0 ) { c.state = 'walk'; forageSpot( c, S ); }
+			break;
+
+		case 'guard':
+			// still, its claws up, facing whoever came near; back to its den if it is near
+			moveTo( c, dt, 0 );
+			claws = 1;
+			if ( th.from ) c.yaw += angleDiff( Math.atan2( th.from.x - c.x, th.from.z - c.z ), c.yaw ) * approach( 2, dt );
+			if ( th.d < BACK && fromDen < COCONUT_RANGE[ 0 ] * 2 ) { home(); c.state = 'back'; }
+			else if ( th.d > GUARD + 2 ) {
+
+				if ( out ) { c.state = 'walk'; forageSpot( c, S ); } else home();
+
+			}
+			break;
+
+		case 'back':
+		case 'home': {
+
+			const d = moveTo( c, dt, c.state === 'back' ? pace * 2 : pace, 0.4 );
+			if ( c.state === 'home' && th.d < BACK && fromDen > COCONUT_RANGE[ 0 ] * 2 ) c.state = 'guard';
+			else if ( d < 0.05 ) c.state = 'den';
+			break;
+
+		}
+
+	}
+
+	const W = c.size, inDen = c.state === 'den';
+	c.phase = ( c.phase + TAU * clamp( c.speed / ( W * 0.9 ), 0, 3 ) * dt ) % PHASE_WRAP;
+	c.stride += ( clamp( c.speed / ( W * 0.5 ), 0, 1 ) - c.stride ) * approach( 4, dt );
+	c.out += ( ( inDen ? DEN_OUT : 1 ) - c.out ) * approach( 1.2, dt );
+	c.lift = 0.1;
+	c.claws += ( claws - c.claws ) * approach( 5, dt );
+	c.eyes = 1;
 
 }
