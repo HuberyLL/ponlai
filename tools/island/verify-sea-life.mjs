@@ -299,7 +299,8 @@ function schoolRuns( H, Motion, span, DRAWN ) {
 			t = Math.min( to, t + frames( k ++ ) );
 			if ( watch ) m.sees = watch( t );
 			m.advance( t, night( t ) );
-			if ( each ) each( m, t );
+			// (not the last frame, cut short to end the run at its span)
+			if ( each && t < to ) each( m, t );
 			if ( sample && t >= next ) { sample( m, night( t ) ); next += 1; }
 
 		}
@@ -433,17 +434,67 @@ function schoolRuns( H, Motion, span, DRAWN ) {
 
 // ------------------------------------------------------------------ the drawn motion
 
-// The stepped animals as the frames draw them (SeaMotion.ts `drawnStates`), member by member, read
-// each frame of a run (`frame( m, t )`, at scene time t): the frames whose drawn motion reads as a
-// hitch. Its body shivers when its bend's change from one frame to the next reverses within
-// SHIVER_BACK seconds of the last time it reversed, each change over SHIVER (the bend spans -0.3 ..
-// 0.3, SeaLife.ts): bent one way and back again quicker than a turn reverses; its heading swings back when its turn rate reverses, both over
+// A stutter in the drawn motion, read every frame of a run for the swimmers and the birds alike:
+// each animal's last three drawn samples (`frame( id, kind, t, mode, v )`, v its place x, y, z (m)
+// then its angles in `angles`' order (rad)). Within one mode (`mode` null: not drawn, as a bird
+// under the water), a frame's step may be at most HITCH times the last frame's and HITCH_SLACK
+// metres more, and the other way round: one that stops dead for a frame and jumps on, or stops dead,
+// fails. Its angles may change their rate by at most TURN rad a frame (wrapped to a half turn).
+// `hitches` counts them by kind and what jumped, each with its first case, and all of them.
+function hitchMeter( angles ) {
+
+	const n = 3 + angles.length, past = [], hitches = { count: 0, first: '', by: {} };
+	const hitch = ( key, what ) => {
+
+		if ( hitches.count ++ === 0 ) hitches.first = what;
+		const k = hitches.by[ key ] ??= { n: 0, first: what };
+		k.n ++;
+
+	};
+	const wrap = ( a ) => a - 2 * Math.PI * Math.round( a / ( 2 * Math.PI ) );
+	const frame = ( id, kind, t, mode, v ) => {
+
+		const h = past[ id ] ??= { v: new Float64Array( 3 * n ), mode: [ null, null, null ], seen: 0 };
+		h.v.copyWithin( 0, n ); h.v.set( v.subarray ? v.subarray( 0, n ) : v.slice( 0, n ), 2 * n );
+		h.mode.shift(); h.mode.push( mode );
+		if ( ++ h.seen < 3 || mode === null || h.mode[ 0 ] !== mode || h.mode[ 1 ] !== mode ) return;
+		const p = h.v, at = () => `${ kind } at ${ t.toFixed( 2 ) } s`;
+		const s1 = Math.hypot( p[ n ] - p[ 0 ], p[ n + 1 ] - p[ 1 ], p[ n + 2 ] - p[ 2 ] );
+		const s2 = Math.hypot( p[ 2 * n ] - p[ n ], p[ 2 * n + 1 ] - p[ n + 1 ], p[ 2 * n + 2 ] - p[ n + 2 ] );
+		if ( s2 > HITCH * s1 + HITCH_SLACK || s1 > HITCH * s2 + HITCH_SLACK ) hitch( `${ kind } step`, `${ at() }: a step of ${ ( s1 * 1000 ).toFixed( 0 ) } mm, then ${ ( s2 * 1000 ).toFixed( 0 ) } mm` );
+		for ( let k = 3; k < n; k ++ ) {
+
+			const d = Math.abs( wrap( p[ 2 * n + k ] - p[ n + k ] ) - wrap( p[ n + k ] - p[ k ] ) );
+			if ( d > TURN ) hitch( `${ kind } ${ angles[ k - 3 ] }`, `${ at() }: its ${ angles[ k - 3 ] } changed its rate by ${ d.toFixed( 2 ) } rad in a frame` );
+
+		}
+
+	};
+	return { frame, hitches };
+
+}
+// A world's stutters (`hitchMeter`'s `hitches`) as fault lines: how many, then each kind and what
+// jumped (`by` names what the kind is), with its count and its first case.
+const hitchFaults = ( at, hitches, by ) => hitches.count ? [ `${ at }: ${ hitches.count } hitches in the drawn motion, by ${ by } and what jumped:`, ...Object.entries( hitches.by ).map( ( [ key, k ] ) => `     ${ key }: ${ k.n } (the first: ${ k.first })` ) ] : [];
+// what a stutter is (above): a step HITCH times the last and HITCH_SLACK more; an angle's rate changed
+// by TURN in a frame, about twice a sanderling's jabbing bill's (Sanderlings.ts JAB), so a quick and
+// smooth motion passes and a turn that starts at its fastest fails
+const HITCH = 4, HITCH_SLACK = 0.01, TURN = 0.4;
+
+// The swimmers as the frames draw them (SeaMotion.ts `drawnStates`), member by member, read each
+// frame of a run (`frame( m, t )`, at scene time t): the stutters (`hitchMeter`, its place, its
+// heading and its pitch, the kind's name for its kind), then the swimmers' own. Its body shivers when
+// its bend's change from one frame to the next reverses within SHIVER_BACK seconds of the last time it
+// reversed, each change over SHIVER (the bend spans -0.3 .. 0.3, SeaLife.ts): bent one way and back
+// again quicker than a turn reverses; its heading swings back when its turn rate reverses, both over
 // SWING_TURN rad/s; it is held when its drawn velocity says it swims, over HELD_SPEED body lengths a
-// second, while its place moves less than HELD_SHARE of that. `result` gives each kind's members and
-// their events a member a minute, and its busiest member with its last event's place.
+// second, while its place moves less than HELD_SHARE of that. `result` gives the stutters, each
+// kind's members, its stutters and its own events a member a minute, and its busiest member with its
+// last event's place.
 function drawnMeter( DRAWN ) {
 
 	let last = null, tally = null, frames = 0, then = 0, seconds = 0;
+	const stutter = hitchMeter( [ 'heading', 'pitch' ] ), v = new Float64Array( 5 );
 	const frame = ( m, t ) => {
 
 		const now = m.drawnStates();
@@ -457,17 +508,20 @@ function drawnMeter( DRAWN ) {
 		const dt = t - then;
 		if ( dt < 1e-6 ) return;
 		then = t; seconds += dt; frames ++;
+		let id = 0;
 		now.forEach( ( r, j ) => {
 
 			const a = last[ j ].drawn, b = r.drawn, T = tally[ j ];
-			for ( let i = 0; i < r.scales.length; i ++ ) {
+			for ( let i = 0; i < r.scales.length; i ++, id ++ ) {
 
 				const o = i * DRAWN, L = r.scales[ i ];
+				v[ 0 ] = b[ o ]; v[ 1 ] = b[ o + 1 ]; v[ 2 ] = b[ o + 2 ];
+				v[ 3 ] = Math.atan2( b[ o + 3 ], b[ o + 5 ] ); v[ 4 ] = b[ o + 8 ];
+				stutter.frame( id, r.name, t, 0, v );
 				let dyaw = Math.atan2( b[ o + 3 ], b[ o + 5 ] ) - Math.atan2( a[ o + 3 ], a[ o + 5 ] );
 				dyaw -= 2 * Math.PI * Math.round( dyaw / ( 2 * Math.PI ) );
 				const w = dyaw / dt;
-				const bend = ( c ) => Math.max( - 0.3, Math.min( 0.3, - c * L / 2 ) );
-				const db = bend( b[ o + 7 ] ) - bend( a[ o + 7 ] );
+				const db = b[ o + 9 ] - a[ o + 9 ];
 				const speed = Math.hypot( b[ o + 3 ], b[ o + 5 ] ) / L, move = Math.hypot( b[ o ] - a[ o ], b[ o + 2 ] - a[ o + 2 ] ) / dt / L;
 				let hit = '';
 				if ( frames >= 2 && Math.sign( db ) !== Math.sign( T.db[ i ] ) && Math.abs( db ) > SHIVER && Math.abs( T.db[ i ] ) > SHIVER ) {
@@ -504,7 +558,7 @@ function drawnMeter( DRAWN ) {
 
 		}
 		busiest.sort( ( x, y ) => y.perMinute - x.perMinute );
-		return { kinds: [ ...kinds.values() ].map( ( K ) => ( { ...K, shiver: K.shiver / K.members / minutes, swing: K.swing / K.members / minutes, held: K.held / K.members / minutes, busiest: busiest.find( ( b ) => b.name === K.name ) ?? null } ) ) };
+		return { kinds: [ ...kinds.values() ].map( ( K ) => ( { ...K, shiver: K.shiver / K.members / minutes, swing: K.swing / K.members / minutes, held: K.held / K.members / minutes, stutter: Object.entries( stutter.hitches.by ).reduce( ( n, [ key, h ] ) => n + ( key.startsWith( `${ K.name } ` ) ? h.n : 0 ), 0 ) / K.members / minutes, busiest: busiest.find( ( b ) => b.name === K.name ) ?? null } ) ), hitches: stutter.hitches };
 
 	};
 	return { frame, result };
@@ -1009,13 +1063,6 @@ const SOAKED = 0.05, LOW = 0.2;
 // how far off a feeding sanderling the scare test's walker stands (m): its flock must be up within a
 // second and every bird down again, feeding, within FLOCK_BACK seconds
 const SCARE_FLOCK = 4, FLOCK_BACK = 40;
-// The drawn motion, every frame of the first run (a hitch: what reads on screen as a stutter). Within
-// one mode (Flight.ts `MODE`; none under the water, where a bird is not drawn), a frame's step may
-// be at most HITCH times the last frame's and HITCH_SLACK metres more, and the other way round: a
-// bird that stops dead for a step and jumps on, or stops dead, fails. Its angles (its yaw, pitch,
-// roll and head) may change their rate by at most TURN rad a frame, about twice a sanderling's
-// jabbing bill's (Sanderlings.ts JAB): a turn that starts at its fastest fails.
-const HITCH = 4, HITCH_SLACK = 0.01, TURN = 0.4;
 const SPECIES_NAMES = [ 'gull', 'tern', 'pelican', 'frigate', 'sanderling' ];
 
 // a footing fault of a flight's record: counted, the first one kept to show
@@ -1060,35 +1107,15 @@ function birdRuns( make, span ) {
 		return b;
 
 	};
-	// each bird's last two drawn samples, and the hitches found
-	const drawnLast = new Map(), hitches = { count: 0, first: '', by: {} };
-	const hitch = ( key, what ) => {
-
-		if ( hitches.count ++ === 0 ) hitches.first = what;
-		const k = hitches.by[ key ] ??= { n: 0, first: what };
-		k.n ++;
-
-	};
-	const FIELDS = { [ SAMPLE.YAW ]: 'yaw', [ SAMPLE.PITCH ]: 'pitch', [ SAMPLE.ROLL ]: 'roll', [ SAMPLE.HEAD_YAW ]: 'head yaw', [ SAMPLE.HEAD_PITCH ]: 'head pitch' };
+	// the stutters in the birds' drawn motion (none under the water, where a bird is not drawn), by
+	// species and state
+	const stutter = hitchMeter( [ 'yaw', 'pitch', 'roll', 'head yaw', 'head pitch' ] ), hitches = stutter.hitches;
+	const FIELDS = [ SAMPLE.X, SAMPLE.Y, SAMPLE.Z, SAMPLE.YAW, SAMPLE.PITCH, SAMPLE.ROLL, SAMPLE.HEAD_YAW, SAMPLE.HEAD_PITCH ], v = new Float64Array( FIELDS.length );
 	const drawnMotion = ( b, t ) => b.state.forEach( ( a, i ) => {
 
-		const now = Float64Array.from( b.drawn( a ) ), h = drawnLast.get( i ) ?? [];
-		h.push( now );
-		if ( h.length > 3 ) h.shift();
-		drawnLast.set( i, h );
-		if ( h.length < 3 ) return;
-		const [ p0, p1, p2 ] = h, M = SAMPLE.MODE;
-		if ( p0[ M ] !== p1[ M ] || p1[ M ] !== p2[ M ] || p2[ M ] === UNDER ) return;
-		const kind = `${ SPECIES_NAMES[ a.kind ] }:${ a.state }`, at = `${ kind } at ${ t.toFixed( 2 ) } s`;
-		const step = ( p, q ) => Math.hypot( q[ SAMPLE.X ] - p[ SAMPLE.X ], q[ SAMPLE.Y ] - p[ SAMPLE.Y ], q[ SAMPLE.Z ] - p[ SAMPLE.Z ] );
-		const s1 = step( p0, p1 ), s2 = step( p1, p2 );
-		if ( s2 > HITCH * s1 + HITCH_SLACK || s1 > HITCH * s2 + HITCH_SLACK ) hitch( `${ kind } step`, `${ at }: a step of ${ ( s1 * 1000 ).toFixed( 0 ) } mm, then ${ ( s2 * 1000 ).toFixed( 0 ) } mm` );
-		for ( const k of [ SAMPLE.YAW, SAMPLE.PITCH, SAMPLE.ROLL, SAMPLE.HEAD_YAW, SAMPLE.HEAD_PITCH ] ) {
-
-			const d = Math.abs( p2[ k ] - 2 * p1[ k ] + p0[ k ] );
-			if ( d > TURN ) hitch( `${ kind } ${ FIELDS[ k ] }`, `${ at }: its ${ FIELDS[ k ] } changed its rate by ${ d.toFixed( 2 ) } rad in a frame` );
-
-		}
+		const d = b.drawn( a );
+		FIELDS.forEach( ( f, k ) => { v[ k ] = d[ f ]; } );
+		stutter.frame( i, `${ SPECIES_NAMES[ a.kind ] }:${ a.state }`, t, d[ SAMPLE.MODE ] === UNDER ? null : d[ SAMPLE.MODE ], v );
 
 	} );
 	const flights = new Map();
@@ -1414,8 +1441,9 @@ async function main() {
 		m.schools.forEach( ( s, k ) => { for ( const f of schoolFailures( s ) ) faults.push( `${ at } ${ s.name } #${ k % ( m.schools.length / 3 ) } by ${ s.when }: ${ f }` ); } );
 		m.packs.forEach( ( p, k ) => { for ( const f of packFailures( p ) ) faults.push( `${ at } ${ p.name } #${ k % ( m.packs.length / 2 ) } by ${ p.when }: ${ f }` ); } );
 		m.routes.forEach( ( p, k ) => { for ( const f of p.faults ) faults.push( `${ at } ${ p.name } #${ k } route: ${ f }` ); } );
+		faults.push( ...hitchFaults( at, m.drawn.hitches, 'kind' ) );
 		for ( const k of m.drawn.kinds ) if ( k.held > HELD_MOST ) faults.push( `${ at }: ${ k.name } swim on the spot ${ k.held.toFixed( 1 ) } frames a member a minute (most ${ HELD_MOST }): their drawn speed is not what they swim; the busiest at ${ k.busiest.last.x }, ${ k.busiest.last.z }` );
-		for ( const k of m.drawn.kinds ) if ( k.shiver > SHIVER_MOST ) faults.push( `${ at }: ${ k.name }' bodies shiver ${ k.shiver.toFixed( 1 ) } times a member a minute (most ${ SHIVER_MOST }): their bend follows each step's change of their turn; the busiest ${ k.busiest.perMinute.toFixed( 0 ) } a minute, last at ${ k.busiest.last.x }, ${ k.busiest.last.z }` );
+		for ( const k of m.drawn.kinds ) if ( k.shiver > SHIVER_MOST ) faults.push( `${ at }: ${ k.name }, their bodies shiver ${ k.shiver.toFixed( 1 ) } times a member a minute (most ${ SHIVER_MOST }): their bend follows each step's change of their turn; the busiest ${ k.busiest.perMinute.toFixed( 0 ) } a minute, last at ${ k.busiest.last.x }, ${ k.busiest.last.z }` );
 
 	}
 	// the birds' faults: a world's runs that differ, a flight missing, then each flight's
@@ -1437,8 +1465,7 @@ async function main() {
 		for ( const doing of m.missing ) birdFaults.push( `${ at }: no bird was seen ${ doing } in ${ m.span } s` );
 		for ( const name of BIRD_FLIGHTS ) if ( ! m.flights.some( ( f ) => f.name === name ) && ( name !== 'sanderling' || m.beaches.length ) ) birdFaults.push( `${ at }: no bird flies as ${ name }` );
 		for ( const f of m.flights ) for ( const line of flightFailures( f ) ) birdFaults.push( `${ at } ${ f.name }: ${ line }` );
-		if ( m.hitches.count ) birdFaults.push( `${ at }: ${ m.hitches.count } hitches in the drawn motion, by bird, state and what jumped:` );
-		for ( const [ key, k ] of Object.entries( m.hitches.by ) ) birdFaults.push( `     ${ key }: ${ k.n } (the first: ${ k.first })` );
+		birdFaults.push( ...hitchFaults( at, m.hitches, 'bird, state' ) );
 
 	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
@@ -1477,13 +1504,13 @@ async function main() {
 				for ( const [ name, n ] of packs ) console.log( `  ${ name }: ${ n } groups stepped, their routes checked` );
 
 			}
-			console.log( `\nthe drawn motion by day, each kind's events a member a minute: its body's bend shivering (most ${ SHIVER_MOST }), its heading swinging back, frames swimming on the spot (most ${ HELD_MOST })` );
+			console.log( `\nthe drawn motion by day, each kind's events a member a minute: its body's bend shivering (most ${ SHIVER_MOST }), its heading swinging back, frames swimming on the spot (most ${ HELD_MOST }), stutters (none)` );
 			const names = [ ...new Set( results.flatMap( ( r ) => r.motion.drawn.kinds.map( ( k ) => k.name ) ) ) ];
-			console.log( `${ 'kind'.padEnd( 18 ) }${ results.map( ( r ) => `${ r.size } ${ r.seed }`.padStart( 18 ) ).join( '' ) }` );
-			for ( const name of names ) console.log( `${ name.padEnd( 18 ) }${ results.map( ( r ) => { const k = r.motion.drawn.kinds.find( ( k ) => k.name === name ); return ( k ? `${ k.shiver.toFixed( 1 ) }/${ k.swing.toFixed( 1 ) }/${ k.held.toFixed( 1 ) }` : '-' ).padStart( 18 ); } ).join( '' ) }` );
+			console.log( `${ 'kind'.padEnd( 18 ) }${ results.map( ( r ) => `${ r.size } ${ r.seed }`.padStart( 22 ) ).join( '' ) }` );
+			for ( const name of names ) console.log( `${ name.padEnd( 18 ) }${ results.map( ( r ) => { const k = r.motion.drawn.kinds.find( ( k ) => k.name === name ); return ( k ? `${ k.shiver.toFixed( 1 ) }/${ k.swing.toFixed( 1 ) }/${ k.held.toFixed( 1 ) }/${ k.stutter.toFixed( 1 ) }` : '-' ).padStart( 22 ); } ).join( '' ) }` );
 			for ( const f of faults ) console.log( `FAIL ${ f }` );
 			if ( faults.length ) console.log( '     the schools\' simulation: packages/island/life/Schools.ts; the large swimmers\': Pack.ts; their routes: SwimPath.ts; the kinds\' tunings, targets and waters in SeaKinds.ts' );
-			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance; no kind\'s bodies shivered or swam on the spot' );
+			else console.log( 'ok   every stepped run ran the same each way and stayed in its water; every school held together; every route kept its bends and its clearance; no kind\'s motion stuttered, shivered or swam on the spot' );
 
 		}
 		if ( o.birds ) {

@@ -4,8 +4,9 @@ The sea-life check, `tools/island/verify-sea-life.mjs`, builds worlds as the pag
 checks that every kind of the sea's swimmers gets its groups on each. Its usage, options, output,
 cost and exit codes are in its header (`node tools/island/verify-sea-life.mjs --help --full`). This
 page covers what the rest holds: [the stepped runs](#the-stepped-runs) (`--schools`), [the
-ecology's census](#the-ecologys-census) (`--ecology`) and [the birds' runs](#the-birds-runs)
-(`--birds`). The names in capitals are the tool's constants.
+ecology's census](#the-ecologys-census) (`--ecology`), [the birds' runs](#the-birds-runs)
+(`--birds`) and the [stutters](#stutters-in-the-drawn-motion) both runs read in the drawn motion.
+The names in capitals are the tool's constants.
 
 ## The stepped runs
 
@@ -46,7 +47,9 @@ by dusk its schools' least and last share together and the nearest a threat's ce
 target, and each kind of large swimmers' groups.
 
 The first run at 60 frames a second is also read frame by frame as the page draws it (SeaMotion.ts
-`drawnStates`: each member between its run's last two steps), member by member. A body shivers when
+`drawnStates`: each member between its run's last two steps), member by member: its place, heading
+and pitch must move without a [stutter](#stutters-in-the-drawn-motion), the failure listing each
+kind and what jumped. A body shivers when
 its bend's change from one frame to the next reverses within SHIVER_BACK seconds of its last
 reversal, each change over SHIVER (the bend spans -0.3 to 0.3, SeaLife.ts): bent one way and back
 again quicker than a turn reverses; a heading swings back when its turn rate reverses, both rates over
@@ -55,7 +58,7 @@ while its place moves less than HELD_SHARE of that. A kind fails when its member
 SHIVER_MOST times a member a minute on average (a body bent to its turns reverses its bend about as
 often as its turn reverses), or are held more than HELD_MOST frames a member a minute (a school's
 fish stopped by too shallow a step is held for one step). The swings are reported, not judged. The
-table gives each kind's three counts a member a minute on each world.
+table gives each kind's three counts and its stutters a member a minute on each world.
 
 ## The ecology's census
 
@@ -108,14 +111,23 @@ water (its sand under the still sea) in more than SOAKED of its samples, and one
 under LOW metres over the ground or the sea; a world whose coast has no beach long enough for a
 flock has none. Every step of that run, every behaviour of BIRD_DOINGS must show at least once (a
 sanderling's only with a beach). Every frame of that run, each bird's drawn sample (Birds.ts
-`drawn`) must move without a hitch, what reads on screen as a stutter: within one mode, and not
-under the water, a frame's step is at most HITCH times the last frame's and HITCH_SLACK metres more
-and the other way round (a bird that stops dead for a step and jumps on fails), and its yaw, pitch,
-roll and head change their rate by at most TURN rad a frame (a turn that starts at its fastest
-fails); the failure lists each bird's state and what jumped, with its first case. Then a walker
+`drawn`: its place, yaw, pitch, roll and head) must move without a
+[stutter](#stutters-in-the-drawn-motion), within one mode (Flight.ts `MODE`) and not under the
+water, where a bird is not drawn; the failure lists each species and state and what jumped. Then a walker
 stands SCARE metres from a perched bird, which must
 be off its perch within a second, and SCARE_FLOCK metres from a feeding sanderling, whose flock must
 be up within a second and down, feeding, within FLOCK_BACK seconds. The table gives each world's
 state hash, the comparisons, the cost a scene second, its perches, the scares' outcomes, the
 sanderlings' share in the water, the behaviours not seen and each flight's birds, least clearance
 and farthest distance off the coast.
+
+## Stutters in the drawn motion
+
+The schools' and the birds' runs read their first run's every frame as the page draws it (the
+tool's `hitchMeter`), each animal's last three drawn samples, for what reads on screen as a
+stutter. Within one mode, a frame's step is at most HITCH times the last frame's and HITCH_SLACK
+metres more, and the other way round: an animal that stops dead for a frame and jumps on, or stops
+dead, fails. Each angle changes its rate by at most TURN rad a frame (its second difference,
+wrapped to a half turn): a turn that starts at its fastest fails, a quick and smooth one (a
+sanderling's jabbing bill, about half TURN) passes. Each failure is counted by kind and what jumped,
+and shows its first case.

@@ -7,7 +7,7 @@ import { STEP as SIM_STEP, type FishState } from './Schools.ts';
 import { clamp, type KindName, type Member } from './SeaKinds.ts';
 import * as SP from './SeaSpecies.ts';
 import type { Group } from './SeaLayout.ts';
-import { SeaLifeMotion, nightShare, STEP } from './SeaMotion.ts';
+import { SeaLifeMotion, nightShare, STEP, drawnPitch, drawnBend } from './SeaMotion.ts';
 
 export type { Layer } from './SeaKinds.ts';
 export { SeaLifeMotion, nightShare } from './SeaMotion.ts';
@@ -216,7 +216,8 @@ export class SeaLife extends SeaLifeMotion {
 	private readonly before: FishState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: 0, curve: 0, alarm: 0 };
 
 	// a stepped member (a schooling fish, a large swimmer) between its group's last two steps: its
-	// heading and pitch its velocity's (a forager's head down while it grazes), its bend and bank its
+	// heading and pitch its velocity's (the pitch over at least a share of its group's speed,
+	// SeaMotion.ts `drawnPitch`; a forager's head down while it grazes), its bend and bank its
 	// turn's, its stroke's phase the simulation's (whose frequency follows the speed), its stroke's
 	// amplitude the kind's at the time (an eagle ray's glides; a forager's and a resting one's
 	// sculling); the previous place and phase the frame's step back on the same line between steps
@@ -227,7 +228,7 @@ export class SeaLife extends SeaLifeMotion {
 		const vh = Math.sqrt( s.vx * s.vx + s.vz * s.vz ) + 1e-9, speed = Math.sqrt( vh * vh + s.vy * s.vy );
 		const yaw = Math.atan2( s.vx, s.vz );
 		const probe = this.probing( K, m, time );
-		const pitch = clamp( Math.atan2( s.vy, vh ), - K.pitch, K.pitch ) - ( probe > 0 ? K.probe!.pitch * probe : 0 );
+		const pitch = drawnPitch( s.vx, s.vy, s.vz, g.speed, K.pitch ) - ( probe > 0 ? K.probe!.pitch * probe : 0 );
 		// a coordinated turn's bank (as `write`'s), and for a kind whose flanks flash, a roll with the
 		// rate it turns at, so a school that turns together flashes together
 		let roll = - Math.atan( speed * speed * s.curve / 9.81 ) * K.bank * 4;
@@ -237,7 +238,7 @@ export class SeaLife extends SeaLifeMotion {
 		_q.setFromEuler( _e );
 		P.x = s.x; P.y = s.y; P.z = s.z; P.scale = m.scale;
 		P.qx = _q.x; P.qy = _q.y; P.qz = _q.z; P.qw = _q.w;
-		P.bend = clamp( - s.curve * m.scale / 2, - 0.3, 0.3 );
+		P.bend = drawnBend( s.curve, m.scale );
 		P.amp = K.amp * ( K.ampAt ? K.ampAt( time, m ) : 1 );
 		if ( K.night === 'rest' ) P.amp *= 1 - 0.75 * this.restOf( g );
 		if ( probe > 0 ) P.amp *= 1 - 0.6 * probe;
