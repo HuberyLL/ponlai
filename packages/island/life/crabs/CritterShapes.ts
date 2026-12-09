@@ -128,13 +128,14 @@ const burrow: Body = ( u, v ) => {
 
 // A long body lofted along z, v from the front (+z) to the back: at each station its centre's
 // height, half width, half height above and below the centre, and the section's squareness (the
-// superellipse's exponent: 2 round, larger squarer).
+// superellipse's exponent: 2 round, larger squarer). u runs round from the top towards -x, so the
+// grid's triangles wind outwards as the other bodies' do.
 interface Loft { z: Profile; y: Profile; w: Profile; up: Profile; down: Profile; square: number }
 const loft = ( L: Loft, groove: ( v: number, x: number ) => number = () => 0 ): Body => ( u, v ) => {
 
 	const th = u * Math.PI * 2, c = Math.cos( th ), s = Math.sin( th );
 	const e = 2 / L.square, w = prof( L.w, v );
-	const x = w * spow( s, e ), h = c > 0 ? prof( L.up, v ) : prof( L.down, v );
+	const x = - w * spow( s, e ), h = c > 0 ? prof( L.up, v ) : prof( L.down, v );
 	const y = prof( L.y, v ) + h * spow( c, e );
 	return [ x, y - ( c > 0 ? groove( v, x ) * c : 0 ), prof( L.z, v ) ];
 
@@ -332,6 +333,11 @@ export function buildCritters(): Critters {
 		g.setIndex( bodyIndex );
 		g.computeVertexNormals();
 		const n = g.attributes.normal.array;
+		// (the material is double-sided and turns a back face's normal round, which hides an inside-out
+		// body's lighting but not its rest normal, which the paint reads for the underside)
+		let outward = 0;
+		for ( let i = 0; i < BODY_VERTS; i ++ ) outward += pos[ i * 3 ] * n[ i * 3 ] + ( pos[ i * 3 + 1 ] - pos[ first * 3 + 1 ] / 2 - pos[ second * 3 + 1 ] / 2 ) * n[ i * 3 + 1 ] + ( pos[ i * 3 + 2 ] - pos[ first * 3 + 2 ] / 2 - pos[ second * 3 + 2 ] / 2 ) * n[ i * 3 + 2 ];
+		if ( outward < 0 ) throw new Error( `critter body ${ s } is inside out: its triangles wind inwards` );
 		for ( let i = 0; i < BODY_VERTS; i ++ ) {
 
 			const u = i < first ? ( i % NU ) / NU : 0;
