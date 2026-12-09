@@ -149,18 +149,15 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 //   times the render per axis (`maxUpscale`): below that a moving image has too few samples per
 //   output pixel. The quality floor is then the floor, and nothing goes below it. `aa=off` (FSR 1)
 //   keeps the tier's floor, the quality floor and the steps below it.
-// High's baseline (Quality.ts, RenderScale.ts `dynamicRange`): 1440p's pixel count, the
-// level 60 fps is guaranteed at, with about 14 ms of GPU time a frame in the normal scenes: scale
-// 4/3 on the standard's 4K output (1920x1080 CSS at 2x, FSR 1's Quality 1.5x upscale), native on a
-// 2K display (2560x1440 at 1x). A load starts there; the
+// A tier's baseline (Quality.ts, RenderScale.ts `dynamicRange`): the output's resolution over the
+// tier's upscale per axis (high's 1.5, the upscalers' quality ratio: scale 4/3 on the standard's 4K
+// output, 1920x1080 CSS at 2x; ultra's 1, native). A load starts there; the
 // page renders there whenever the scene is paused, so paused frames and captures render at the
 // baseline whatever scale the running page had reached (pinned, `?dpr` or the GUI's full
-// resolution, at that ratio instead). The range runs from the display's ratio (up to the canvas's
-// cap, 2: native 4K) down to the ratio that renders 1080p's pixel count (0.75 at 2K output, 1 at 4K
-// output), at most three quarters of the maximum (`floorShare`: a 1x display of 1080p or less still
-// keeps a floor below its maximum), in steps of 0.05, the baseline one of the levels. TAA's upscale
-// bound (0.4 on a 1x display, 0.8 on a 2x one) lies below that floor, and so does the quality floor
-// (40 %), so neither moves it at 2K or 4K output.
+// resolution, at that ratio instead). The baseline is the maximum: the range runs from it down to
+// three quarters of it per axis (`floorShare`: 1 on high at 4K output), in steps of 0.05. TAA's
+// upscale bound (a third of the canvas's ratio) lies below that floor but under the menu's ultra
+// performance ratio, whose floor rises to it; the quality floor (40 %) lies below both.
 // The loading screen waits for the first decision (at most 3 s), so the first jump from the
 // nominal ratio happens behind it. A change only resizes the frame graph's targets: no pipeline is
 // built and no frame is dropped (the cloud view on high is sized from the display, so its kernels
@@ -261,7 +258,8 @@ export interface DynamicResolutionOptions extends DynamicRange {
 }
 
 /** The temporal modes' bound on the upscale (canvas over render, per axis): the floor rises to the canvas's ratio
- * over it (720p at 4K output, below the high tier's floor there, 1080p). TAA
+ * over it (720p at 4K output, below the high tier's floor there, 1080p, and the ultra performance
+ * upscale's baseline). TAA
  * reconstructs the canvas from jittered renders, about eight samples per output pixel over its
  * sequence (Jitter.ts: L = 8 r^2, up to 64), so far below the canvas a moving image has too few
  * samples per pixel to hold its detail (FSR 2 and DLSS stop at 3x, their Ultra Performance mode,

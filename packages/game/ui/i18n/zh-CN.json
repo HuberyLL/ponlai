@@ -314,33 +314,36 @@
 			},
 			"upscale": {
 				"name": "超分辨率",
-				"auto": "自动",
+				"native": "原生",
 				"quality": "质量",
 				"balanced": "平衡",
 				"performance": "性能",
-				"ultra": "超级性能"
+				"ultraPerformance": "超级性能"
 			},
 			"sharpening": {
 				"name": "锐化"
 			},
 			"filtering": {
 				"name": "各向异性过滤",
-				"2x": "2×",
-				"4x": "4×",
-				"8x": "8×",
-				"16x": "16×"
+				"low": "2×",
+				"medium": "4×",
+				"high": "8×",
+				"ultra": "16×"
 			},
 			"shadowMap": {
 				"name": "阴影质量"
 			},
 			"meadowShadows": {
-				"name": "草地阴影"
+				"name": "草地阴影",
+				"low": "关"
 			},
 			"contactShadows": {
-				"name": "接触阴影"
+				"name": "接触阴影",
+				"low": "关"
 			},
 			"ao": {
-				"name": "环境光遮蔽"
+				"name": "环境光遮蔽",
+				"low": "关"
 			},
 			"seaFloor": {
 				"name": "海底",
@@ -362,7 +365,8 @@
 				"name": "植被密度"
 			},
 			"fallingLeaves": {
-				"name": "落叶"
+				"name": "落叶",
+				"low": "关"
 			},
 			"bloom": {
 				"name": "泛光"

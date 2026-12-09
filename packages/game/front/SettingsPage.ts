@@ -260,15 +260,19 @@ export class SettingsPage {
 		const sizes = id === 'resolution';
 		const choices = sizes ? () => this.sizes() : () => option.choices.map( ( c ) => ( { id: c.id, words: choiceOf( id, c.id ) } ) );
 		const record = () => graphics.record.options;
+		// an option's off: the choice that sets each of its fields false (a switch's `off`, a levelled
+		// switch's low)
+		const offOf = ( o: GraphicsOption | undefined ) => o?.choices.find( ( c ) => Object.values( c.values ).every( ( v ) => v === false ) )?.id;
+		const isOff = ( other: string ) => record()[ other ] === offOf( graphics.options.find( ( o ) => o.id === other ) );
 		// an option another one leaves nothing to do: the ambient occlusion and the contact shadows
 		// read the meadow shadows' prepass, the flare the bloom's chain
 		const inactive: Record<string, () => boolean> = {
-			contactShadows: () => record().meadowShadows === 'off',
-			ao: () => record().meadowShadows === 'off',
-			flare: () => record().bloom === 'off',
+			contactShadows: () => isOff( 'meadowShadows' ),
+			ao: () => isOff( 'meadowShadows' ),
+			flare: () => isOff( 'bloom' ),
 		};
-		const off = inactive[ id ];
-		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && option.choices.some( ( c ) => c.id === 'off' ) ? 'off' : record()[ id ], ( c ) => graphics.set( id, c ), { inactive: off } );
+		const off = inactive[ id ], shownOff = offOf( option );
+		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && shownOff !== undefined ? shownOff : record()[ id ], ( c ) => graphics.set( id, c ), { inactive: off } );
 
 	}
 

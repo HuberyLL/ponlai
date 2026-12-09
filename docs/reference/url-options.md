@@ -821,7 +821,7 @@ the two equal).
 | `clouds` | a number, 0 to 1 | the weather's | render | overrides the cloud coverage |
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
-| `quality` | `low`, `medium`, `high` | high | render | the quality tier, the settings menu's preset |
+| `quality` | `low`, `medium`, `high`, `ultra` | high | render | the quality tier, the settings menu's preset |
 | `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |

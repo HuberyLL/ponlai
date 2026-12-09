@@ -315,33 +315,36 @@
 			},
 			"upscale": {
 				"name": "Upscaling",
-				"auto": "Auto",
+				"native": "Native",
 				"quality": "Quality",
 				"balanced": "Balanced",
 				"performance": "Performance",
-				"ultra": "Ultra Performance"
+				"ultraPerformance": "Ultra Performance"
 			},
 			"sharpening": {
 				"name": "Sharpening"
 			},
 			"filtering": {
 				"name": "Anisotropic Filtering",
-				"2x": "2×",
-				"4x": "4×",
-				"8x": "8×",
-				"16x": "16×"
+				"low": "2×",
+				"medium": "4×",
+				"high": "8×",
+				"ultra": "16×"
 			},
 			"shadowMap": {
 				"name": "Shadow Quality"
 			},
 			"meadowShadows": {
-				"name": "Grass Shadows"
+				"name": "Grass Shadows",
+				"low": "Off"
 			},
 			"contactShadows": {
-				"name": "Contact Shadows"
+				"name": "Contact Shadows",
+				"low": "Off"
 			},
 			"ao": {
-				"name": "Ambient Occlusion"
+				"name": "Ambient Occlusion",
+				"low": "Off"
 			},
 			"seaFloor": {
 				"name": "Sea floor",
@@ -363,7 +366,8 @@
 				"name": "Vegetation Density"
 			},
 			"fallingLeaves": {
-				"name": "Falling Leaves"
+				"name": "Falling Leaves",
+				"low": "Off"
 			},
 			"bloom": {
 				"name": "Bloom"

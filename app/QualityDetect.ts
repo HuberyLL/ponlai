@@ -54,6 +54,7 @@ const COST: Record<QualityTier, { fixed: number; pixel: number }> = {
 	high: { fixed: 0.44, pixel: 0.56 / 2.25 },
 	medium: { fixed: 0.41, pixel: 0.56 / 2.25 },
 	low: { fixed: 0.385, pixel: 0.56 / 2.25 },
+	ultra: { fixed: 0.44, pixel: 0.56 / 2.25 },
 };
 // the view the fit was made at (CSS pixels): the per-pixel part follows the view's area
 const FIT_AREA = 1920 * 1080;
