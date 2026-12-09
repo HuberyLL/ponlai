@@ -1,7 +1,7 @@
 // Checks the settings menu's data: the player's settings, their record, and every row's words, with no browser.
 //
 // The settings menu lists what is data (packages/game/front/SettingsPage.ts): the graphics options
-// (packages/render/GraphicsOptions.ts) and the player's settings and keys
+// (app/Graphics.ts, every layer's) and the player's settings and keys
 // (packages/game/settings/PlayerSettings.ts). Their words are in the catalogues by id, so no type
 // catches a missing one. It checks that every page, section, setting, choice and action has its
 // words in every catalogue; that the standard values are valid and the standard keys bindable and
@@ -27,7 +27,8 @@ import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
-import { GRAPHICS_OPTIONS } from '../../packages/render/GraphicsOptions.ts';
+import { GRAPHICS } from '../../app/Graphics.ts';
+import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 
 const camera = readFileSync( join( ROOT, 'packages/island/camera/IslandCameraControls.ts' ), 'utf8' );
 const cameraKeys = camera.match( /export const CAMERA_KEYS[^=]*= (\{[^}]*\});/ )?.[ 1 ];
@@ -44,7 +45,7 @@ const { PLAYER_SETTINGS, KEY_ROWS, PlayerSettings, bindable, scale } = await imp
 
 const PAGES = [ 'display', 'graphics', 'controls', 'keys', 'game' ];
 // the menu's own rows and the sections that hold no data
-const OWN = { display: [ 'full', 'window' ], preset: [ 'low', 'medium', 'high', 'custom' ], detect: [ 'run' ], lang: [] };
+const OWN = { display: [ 'full', 'window' ], preset: [ ...QUALITY_TIERS, 'custom' ], detect: [ 'run' ], lang: [] };
 const at = ( tree, path ) => path.split( '.' ).reduce( ( node, name ) => node?.[ name ], tree );
 const catalogues = join( ROOT, 'packages/game/ui/i18n' );
 for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.json' ) ) ) {
@@ -53,14 +54,14 @@ for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.jso
 	const has = ( path ) => assert.ok( typeof at( words, path ) === 'string' && at( words, path ) !== '', `${ file } has ${ path }` );
 	const choice = ( id, c ) => assert.ok( typeof ( at( words, `front.option.${ id }.${ c }` ) ?? at( words, `front.choice.${ c }` ) ) === 'string', `${ file } names the choice ${ c } of ${ id }` );
 	for ( const page of PAGES ) has( `front.settings.page.${ page }` );
-	for ( const section of [ 'screen', 'overall', ...new Set( [ ...PLAYER_SETTINGS.map( ( s ) => s.section ), ...KEY_ROWS.map( ( r ) => r.section ), ...GRAPHICS_OPTIONS.map( ( o ) => o.group ).filter( ( g ) => g !== 'display' ) ] ) ] ) has( `front.settings.section.${ section }` );
+	for ( const section of [ 'screen', 'overall', ...new Set( [ ...PLAYER_SETTINGS.map( ( s ) => s.section ), ...KEY_ROWS.map( ( r ) => r.section ), ...GRAPHICS.options.map( ( o ) => o.group ).filter( ( g ) => g !== 'display' ) ] ) ] ) has( `front.settings.section.${ section }` );
 	for ( const [ id, choices ] of Object.entries( OWN ) ) {
 
 		has( `front.option.${ id }.name` );
 		for ( const c of choices ) choice( id, c );
 
 	}
-	for ( const o of GRAPHICS_OPTIONS ) {
+	for ( const o of GRAPHICS.options ) {
 
 		has( `front.option.${ o.id }.name` );
 		// (a resolution is named by its size)
@@ -80,7 +81,7 @@ for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.jso
 
 // ------------------------------------------------------------------ the settings' values
 
-const ids = PLAYER_SETTINGS.map( ( s ) => s.id ).concat( GRAPHICS_OPTIONS.map( ( o ) => o.id ), Object.keys( OWN ) );
+const ids = PLAYER_SETTINGS.map( ( s ) => s.id ).concat( GRAPHICS.options.map( ( o ) => o.id ), Object.keys( OWN ) );
 assert.equal( new Set( ids ).size, ids.length, 'every row has its own id' );
 const settings = new PlayerSettings();
 for ( const s of PLAYER_SETTINGS ) {

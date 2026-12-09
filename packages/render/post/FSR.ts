@@ -227,7 +227,7 @@ export class FSR {
 }
 
 /** The player's sharpening over each mode's own (Quality.ts `sharpening`, RenderStages.ts
- * `applySkyQuality`): times RCAS's weight, held to its strongest (1). */
+ * `createLight`'s `sharpening` part): times RCAS's weight, held to its strongest (1). */
 export const sharpenScale = /*@__PURE__*/ uniform( 1 );
 
 export function setSharpening( scale: number ): void {

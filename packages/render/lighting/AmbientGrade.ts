@@ -38,7 +38,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // reflection there is of a warm or a deep sky: on the island view the rock's mean C is 0.022 to
 // 0.028 from -7 to -10 degrees, under a clear morning's 0.035 to 0.042 at -8 and -9 with the
 // reflection held at 0.1. A clear morning takes the day's exposure long before the sun
-// (DayCycle.ts `displayNight`, look/ExposureLook.ts `dawn`), and under it the night's full
+// (DayCycle.ts `displayNight`, the island's look/Exposure.ts `dawn`), and under it the night's full
 // reflection of a bright, saturated sky lit the rock's ledges and the leaves cyan (at -8 degrees
 // the cliff's brightest tenth L 0.33, C 0.11 with it, 0.19, 0.03 without), so the rising sun's rows
 // (the table's `gradeRising`) hold the clear and the fair sky's reflection at 0.1 from -2.6 down to
@@ -55,7 +55,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // light in the shadow beside it, which does not follow the sun's shadow: the grass in a wide shadow
 // beside the lit meadow stays green and turns only a little blue, while the lit grass moves by a
 // few per cent (the readings: docs/reference/look-values.md, Lighting and shadows). The bounce at
-// 1 is set with the probes' sky gain (AmbientRelight.ts PROBE_SKY) by the lit ground's share of
+// 1 is set with the probes' sky gain (AmbientRelight.ts `probeSky`) by the lit ground's share of
 // the key light's direct light and the shadows' depth under it (there). Under the cloudy sky every row takes about half of
 // the bounce at no grade (8 / 15), under overcast a third (0.33 from 2 degrees down). The moon's
 // key bounces as the sun's does: its part takes the rows at the moon's height (the evening's), by

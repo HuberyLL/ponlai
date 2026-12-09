@@ -16,7 +16,7 @@
 // at the first character that no path holds; a trailing dot or colon is the sentence's, not the
 // path's. A path that ends in `/` names a folder. A glob (`tools/**/*.md`) counts up to its first
 // `*`, and a template (`tools/${ name }`, `tools/<name>`) up to its first `$` or `<`, which must
-// exist as a folder. A path written relative to another file (`../docs/x.md`, `./probe.mjs`) is not
+// exist as a folder. A path written relative to another file (`../docs/<page>.md`, `./probe.mjs`) is not
 // checked here: imports fail on their own, and lychee checks the Markdown links. The licence files
 // name docs of other projects and are skipped. ABSENT lists the paths written on purpose
 // for a folder that has no file yet, each with its reason and the files allowed to name it.

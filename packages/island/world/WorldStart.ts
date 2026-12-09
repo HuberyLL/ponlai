@@ -15,7 +15,7 @@
 // Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else
 // the saved game's, else the default), handed in by its name (WorldSeed.ts); `namedWorld` reads
 // the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`) are the
-// app's settings (packages/render/Settings.ts).
+// island's settings (IslandSettings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
 // world, and who hears the chunks' progress and draws their map (the loading screen: WorldMap.ts

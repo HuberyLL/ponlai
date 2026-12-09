@@ -11,7 +11,11 @@ on a free port).
 
 `window.__PONLAI__` (the scene's handles) and `window.__THREE_GAME_DIAGNOSTICS__` (the diagnostics)
 exist only on the dev server, or with `?debug` in the query (or `?profile`, which also loads the
-frame profiler). A production preview needs `debug` for the tools to access them.
+frame profiler). A production preview needs `debug` for the tools to access them. Every handle,
+with what it holds, is listed where it is published: the render pipeline's in
+`packages/render/assemble/SceneHandles.ts` (`exposeSceneHandles`; among them `applyQuality`, which
+applies runtime quality settings as the settings menu does, and `movingShadows`, the shadow map of
+what moves), the island page's in `app/Diagnostics.ts`.
 
 - `__PONLAI__.loop.step( { frames, dt, scale, camera, onFrame, clock, converge } )` stops the live
   frame loop and advances its tick itself, with fixed timestamps. It bypasses the frame pacer and

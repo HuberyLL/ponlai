@@ -8,7 +8,7 @@
 // no GUI.
 // - The scene is `scene=<name>`, which the entry reads and hands over (index.ts). The scene's
 //   options (`weather`, `hour`, `preset`, `paused`, ...) are the island page's and read the same
-//   way (render/index.ts `sceneOptions`), with a load at noon where the query names no hour.
+//   way (render/RenderStages.ts `sceneOptions`), with a load at noon where the query names no hour.
 // - The frame is the render pipeline's frame stages with nothing of a world's between them, at the
 //   tier's nominal render scale (no dynamic scale: the scenes are captured paused). The canvas is sized
 //   before the haze's bake, as it was before the assembly existed.

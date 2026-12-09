@@ -1,7 +1,7 @@
 // The player's graphics settings: kept in the browser's storage, resolved into the tier and its overrides.
 //
-// The player's choice in the graphics menu (packages/render/GraphicsOptions.ts: a preset, or a custom
-// set of options over a base tier) is one record under STORAGE_KEY in the page's storage
+// The player's choice in the graphics menu (Graphics.ts, packages/render/GraphicsOptions.ts: a
+// preset, or a custom set of options over a base tier) is one record under STORAGE_KEY in the page's storage
 // (PageSettings.ts `pageStore`). At the entry (PageSettings.ts) it is read once, before the
 // settings are installed: its tier becomes the load's tier unless the URL names one (`?quality`),
 // and its custom choices become `tier.<path>` overrides installed before the URL's own options, so
@@ -11,7 +11,8 @@
 // The stored record is not read in an automated browser (captures, profiles and checks load what
 // their address names, as the game's save is not resumed there: game/save.ts), on the art-review
 // page (`?review`), nor under `?quality`; `graphicsStore=on` reads it anywhere (the menu's own checks), `off` never.
-import { GRAPHICS_VERSION, presetRecord, readGraphicsRecord, resolveGraphics, type GraphicsRecord } from '../packages/render/setup.ts';
+import { GRAPHICS_VERSION, type GraphicsRecord } from '../packages/render/setup.ts';
+import { GRAPHICS } from './Graphics.ts';
 import type { QualityTier } from '../packages/render/setup.ts';
 import type { PageSettingsQuery } from './AppSettings.ts';
 
@@ -40,7 +41,7 @@ export function loadGraphics( store: Store ): GraphicsRecord | null {
 		if ( raw === null ) return null;
 		let parsed: unknown = null;
 		try { parsed = JSON.parse( raw ); } catch { /* not JSON: dropped below */ }
-		const record = readGraphicsRecord( parsed );
+		const record = GRAPHICS.readGraphicsRecord( parsed );
 		if ( ! record ) {
 
 			store.removeItem( STORAGE_KEY );
@@ -78,7 +79,7 @@ export function saveGraphics( store: Store, record: GraphicsRecord ): boolean {
 export function withStoredOverrides( search: string, record: GraphicsRecord | null ): string {
 
 	if ( ! record ) return search;
-	const overrides = new URLSearchParams( resolveGraphics( record ).overrides );
+	const overrides = new URLSearchParams( GRAPHICS.resolveGraphics( record ).overrides );
 	const own = search.replace( /^\?/, '' );
 	return [ overrides.toString(), own ].filter( Boolean ).join( '&' );
 
@@ -87,6 +88,6 @@ export function withStoredOverrides( search: string, record: GraphicsRecord | nu
 /** The record the menu starts from: the stored one, else the loaded tier's preset. */
 export function currentGraphics( stored: GraphicsRecord | null, tier: QualityTier ): GraphicsRecord {
 
-	return stored ?? presetRecord( tier );
+	return stored ?? GRAPHICS.presetRecord( tier );
 
 }

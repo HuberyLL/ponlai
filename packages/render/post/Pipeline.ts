@@ -43,6 +43,7 @@ import { tuneCheck, tuneObject } from '../debug/Tune.ts';
 import type { ExtraPass } from './ExtraPass.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
 import type { ShoreWaves } from '../ocean/ShoreWaves.ts';
+import type { MovingShadows } from '../lighting/MovingShadows.ts';
 import { HAZE_SLICES, MIRROR_SCALE, SeaMirror } from '../ocean/SeaMirror.ts';
 import { settings } from '../Settings.ts';
 import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './PostOptions.ts';
@@ -53,6 +54,9 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
 //
 // Frame graph:
+//   moving shadows (lighting/MovingShadows.ts; the first pass, on a page that has the map): what
+//     moves, drawn along the key over the ground the camera sees into a target of its own outside
+//     the graph's resources, which every shadow receiver reads through the sun's filter
 //   sea mirror (ocean/SeaMirror.ts; in a frame with water seen from above the sea, unjittered in
 //     every mode, after the local lights' clusters) ── the haze's table along the mirror's rays, the
 //     sky and clouds seen in the sea's mirror (seaMirrorSky), and the scene above the sea drawn by the
@@ -163,7 +167,7 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 // shafts without the sun toward the view) is skipped rather than drawn and multiplied by 0; its
 // reader reads it optionally and gets what it last held, finite, times 0. The
 // `post=` legacy switches are variants of the graph, chosen as it is built.
-// At startup the graph's warm-up (`graph.warm`, from main.ts) compiles every pass, so one that
+// At startup the graph's warm-up (`graph.warm`, from RenderStages.ts `createSeaAndPipeline`) compiles every pass, so one that
 // first runs later (the rain, the upscale) builds nothing then.
 // Where the parts are: the graph's structural choices (`PostOptions`, `?post=`) in PostOptions.ts;
 // the display chain's materials, built in the constructor's place for them, in PipelineDisplay.ts
@@ -303,12 +307,12 @@ export interface PipelineSettings {
 	// the lighting's tone over tidewater's grade (0 none, 1 full): highlights a touch golden,
 	// shadows a touch teal, the contrast round mid grey softer and the bloom a little stronger
 	tone: number;
-	// 0 by day, 1 at night (from the clock, main.ts): how far the night's grade has come in (NIGHT)
+	// 0 by day, 1 at night (from the clock, FrameStages.ts): how far the night's grade has come in (NIGHT)
 	night: number;
 	// 0 by day, 1 at night: how far the exposure's night key has come in (sky/DayCycle.ts
 	// `exposureNight`, apart from the display's)
 	exposureNight: number;
-	// the four skies' shares in the sky as it stands (Weather.ts `skyMix`, main.ts): the clouded
+	// the four skies' shares in the sky as it stands (Weather.ts `skyMix`, FrameStages.ts): the clouded
 	// day's keys (DayKeys.ts `cloudy`, the cloudy and overcast skies' share)
 	skyMix: number[];
 }
@@ -487,8 +491,9 @@ export class Pipeline {
 	}
 
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
-	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts. */
-	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE ) {
+	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts; `movingShadows`: the
+	 * shadow map of what moves, drawn by its pass where a page has one (lighting/MovingShadows.ts). */
+	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE, readonly movingShadows: MovingShadows | null = null ) {
 
 		// (the bloom's and the vignette's strengths tunable on debug pages, debug/Tune.ts:
 		// `post.bloom.strength`, `post.vignette.strength`)
@@ -520,7 +525,7 @@ export class Pipeline {
 		this.air.cloudMedium = sky.clouds.haze;
 		// the island's cover hides the haze from the open sky: the rain's collision map (its top,
 		// drawn once at load, in every weather), times the ambient probes' sky
-		// visibility, which exists only once main.ts installs the volume with the world, so the
+		// visibility, which exists only once the ambient stage installs the volume with the world, so the
 		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up
 		if ( rain ) {
 
@@ -873,7 +878,7 @@ export class Pipeline {
 	}
 
 	/** Sets `changes` over the first table's grade and fills the table anew (GradeLut.ts); the
-	 * caller raises the scene event (main.ts `setGrade`, the GUI's). */
+	 * caller raises the scene event (assemble/SceneHandles.ts `setGrade`, the GUI's). */
 	setGrade( changes: GradeChanges = {} ): void {
 
 		mergeGrade( this.grade, changes );
@@ -881,8 +886,8 @@ export class Pipeline {
 
 	}
 
-	/** Compiles the haze's shadow kernels, which read the ambient probes' sky visibility: main.ts
-	 * calls it once it has installed the ambient volume (lighting/AmbientSample.ts), and the loop
+	/** Compiles the haze's shadow kernels, which read the ambient probes' sky visibility: RenderStages.ts
+	 * `createAmbient` calls it once it has installed the ambient volume (lighting/AmbientSample.ts), and the loop
 	 * waits for it with the warm-up. Registered as kernels of the opaque pass, they compile at once
 	 * (the warm-up has started by then). */
 	compileHazeShadow(): Promise<void> {

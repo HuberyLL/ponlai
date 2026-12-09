@@ -3,10 +3,12 @@
 // The app's side of the game's graphics menu (game/front/Front.ts `GraphicsControl`): it holds the
 // player's choice (GraphicsSettings.ts: the stored record, or this load's tier's preset), stores
 // every change and applies it at once: the runtime settings the change moves between the profiles
-// the two records build (GraphicsOptions.ts `graphicsProfile`, `changedSettings`), through the
-// render pipeline's own setters (the render's pixel counts, the upscaling and the dynamic resolution
-// through the frame's sizing, `setResolution`; the frame-rate cap through the pacer, `setRate`; the
-// rest through `applySkyQuality`, with the profile's other runtime settings as they stand). A
+// the two records build (Graphics.ts, the merged model's `graphicsProfile` and `changedSettings`),
+// over every layer's profile as this load built it, through the render pipeline's own setters (the
+// render's pixel counts, the upscaling and the dynamic resolution through the frame's sizing,
+// `setResolution`; the frame-rate cap through the pacer, `setRate`; the rest through the parts each
+// layer registered, `applyQuality`, with the profile's other runtime settings as they stand; a
+// layer the page does not build, the island's under the title, is skipped there). A
 // preset of another tier than this load's applies the same way, its tier's own settings with it:
 // the tiers differ in runtime settings only. Detecting the settings again forgets the stored record
 // and the remembered measurement and reloads, and the next load measures the GPU as a first visit
@@ -18,7 +20,8 @@
 //
 // Under a page that does not keep the player's settings (an automated browser, `graphicsStore=off`)
 // the choices still apply on the page but are not stored.
-import { DEFAULT_QUALITY, GRAPHICS_OPTIONS, changedSettings, graphicsProfile, presetRecord, profileAt, withChoice, withPreset, type GraphicsRecord, type QualityProfile, type QualityTier } from '../packages/render/setup.ts';
+import { DEFAULT_QUALITY, profileAt, type GraphicsRecord, type QualityTier } from '../packages/render/setup.ts';
+import { GRAPHICS } from './Graphics.ts';
 import type { RenderParts, SceneFrame } from '../packages/render/index.ts';
 import type { Game, GraphicsControl } from '../packages/game/index.ts';
 import { STORAGE_KEY, saveGraphics } from './GraphicsSettings.ts';
@@ -38,12 +41,12 @@ function setPath( target: Record<string, unknown>, path: string, value: unknown 
 export function createGraphicsControl( render: RenderParts, frame: SceneFrame, game: Game | null, start: GraphicsRecord, stores: boolean ): GraphicsControl {
 
 	let record = start;
-	// the live part of the profile, as this load built it and as the player changes it
-	const runtime = structuredClone( render.runtimeQuality ) as QualityProfile;
+	// the live part of every layer's profile, as this load built it and as the player changes it
+	const runtime = GRAPHICS.profile( render.qualityTier );
 
 	const change = ( next: GraphicsRecord ) => {
 
-		const after = graphicsProfile( next ), changed = changedSettings( graphicsProfile( record ), after );
+		const after = GRAPHICS.graphicsProfile( next ), changed = GRAPHICS.changedSettings( GRAPHICS.graphicsProfile( record ), after );
 		record = next;
 		if ( stores ) saveGraphics( pageStore, record );
 		for ( const path of changed ) setPath( runtime as unknown as Record<string, unknown>, path, profileAt( after, path ) );
@@ -51,20 +54,20 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		if ( sizing.length && 'dynamic' in runtime.render ) frame.sizing.setResolution( runtime.render.dynamic, record.base );
 		// the rate this load built is the pacer's own (its fallback on a fast display stays), any other a fixed cap
 		if ( changed.includes( 'frameRate' ) ) frame.pacer.setRate( runtime.frameRate === render.quality.frameRate ? 'auto' : runtime.frameRate );
-		if ( changed.some( ( path ) => ! sizing.includes( path ) && path !== 'frameRate' ) ) render.applySkyQuality( runtime );
+		if ( changed.some( ( path ) => ! sizing.includes( path ) && path !== 'frameRate' ) ) render.applyQuality( runtime );
 
 	};
 
 	return {
-		options: GRAPHICS_OPTIONS,
+		options: GRAPHICS.options,
 		get record() { return record; },
-		set( id, choice ) { change( withChoice( record, id, choice ) ); },
-		setPreset( tier: QualityTier ) { change( withPreset( record, tier ) ); },
+		set( id, choice ) { change( GRAPHICS.withChoice( record, id, choice ) ); },
+		setPreset( tier: QualityTier ) { change( GRAPHICS.withPreset( record, tier ) ); },
 		reset( page ) {
 
-			if ( page === 'graphics' ) return change( withPreset( record, DEFAULT_QUALITY ) );
-			const { options } = presetRecord( DEFAULT_QUALITY );
-			for ( const o of GRAPHICS_OPTIONS ) if ( o.group === 'display' ) change( withChoice( record, o.id, options[ o.id ] ) );
+			if ( page === 'graphics' ) return change( GRAPHICS.withPreset( record, DEFAULT_QUALITY ) );
+			const { options } = GRAPHICS.presetRecord( DEFAULT_QUALITY );
+			for ( const o of GRAPHICS.options ) if ( o.group === 'display' ) change( GRAPHICS.withChoice( record, o.id, options[ o.id ] ) );
 
 		},
 		detect( into ) {

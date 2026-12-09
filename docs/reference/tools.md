@@ -83,10 +83,10 @@ Contents:
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
 | The frame graph's compiler and runtime, on the CPU | `tools/render/verify-framegraph.mjs` |
 | Whether three.js draws the frame graph's passes into their MRT layouts as the graph expects | `tools/render/verify-frame-graph-gpu.mjs` |
-| Whether your own definition registers at each of the render pipeline's extension points | `tools/render/verify-extensions.mjs` |
+| Whether your own definition registers at each of the render pipeline's extension points, and each definition's declared cost names a field of a layer's quality table | `tools/render/verify-extensions.mjs` |
 | Whether each system reads its own look tables and changes no other system's | `tools/render/verify-look-params.mjs` |
 | The day cycle's clock, sun, moon, stars and exposure, on the CPU | `tools/render/verify-day-cycle.mjs` |
-| The graphics menu's options against the quality tiers, the stored settings and their precedence, on the CPU | `tools/render/verify-graphics-options.mjs` |
+| The graphics menu's options against the layers' quality tables, the merge, the runtime parts' registry, the stored settings and their precedence, on the CPU | `tools/render/verify-graphics-options.mjs` |
 | The weather's state, transitions, wind and auto chain, on the CPU | `tools/render/verify-weather-state.mjs` |
 | The wind's state and clocks and the plants' and sea's readings of it, on the CPU | `tools/render/verify-wind.mjs` |
 | The local lights' clusters against a replica of the kernel, on the CPU | `tools/render/verify-local-lights.mjs` |
@@ -174,12 +174,13 @@ give: automation, A/B statistics and our own pass names.
 | The app's settings against their docs and the tools' addresses | `tools/repo/verify-settings.mjs` |
 | The three.js internals the code depends on, against the installed three | `tools/repo/verify-three-internals.mjs` |
 | The code lint's own rules (the rules themselves: `tools/repo/lint/plugin.mjs`) | `tools/repo/verify-lint.mjs` |
-| No code file grows past its line limit | `tools/repo/verify-file-size.mjs` |
+| No code file under `packages/`, `app/` or `tools/` grows past its line limit, and which are near it | `tools/repo/verify-file-size.mjs` |
 | The generic tools stay apart from the project | `tools/repo/verify-kit.mjs` |
 | The skills: their links under `.claude/` (nothing else tracked there), their frontmatter, size, reference files and bindings, and the root `AGENTS.md`'s index of them | `tools/repo/verify-skill-links.mjs` |
 | Each translated page (`*.zh-CN.md`) against its English page: headings, code, links and tables | `tools/repo/verify-translations.mjs` |
 | Every path to a doc, skill or tool written in tracked text exists (`npm run lint:docs`) | `tools/repo/verify-doc-paths.mjs` |
 | The root `AGENTS.md` within its budget, each folder's `AGENTS.md` imported by a `CLAUDE.md` beside it, each long docs page opening with its contents (`npm run lint:docs`) | `tools/repo/verify-doc-shape.mjs` |
+| Every file a code comment names exists, and a name it places in that file occurs there | `tools/repo/verify-comment-refs.mjs` |
 | Every source file under `packages/` and `app/` opens its header with one sentence of purpose | `tools/repo/verify-headers.mjs` |
 | Every entry tool answers `--help` from its header manual | `tools/repo/verify-tool-manuals.mjs` |
 

@@ -29,7 +29,7 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // workgroups, so no workgroup spans two batches.
 //
 // Bands: a record far from the camera keeps only some of its parts (the meadow's blades, Grass.ts
-// `tuftLod`), the rest narrowed to degenerate triangles that would still run the vertex stage. So
+// THIN_BLADES), the rest narrowed to degenerate triangles that would still run the vertex stage. So
 // each batch's visible records are sorted into a few bands by the parts they keep
 // (`CullBatchInput.caps`, say 16, 12, 8, 6, 4 and 2 of a lawn tuft's 16 blades), each band drawn by its
 // own indirect arguments with only its cap's parts: the band's records follow one another in the
@@ -87,7 +87,7 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // - A batch's padding to whole workgroups repeats its first record's transform in the payload's
 //   `matrices` buffer, where it has one: never drawn (its sphere is never visible), but three's InstancedMesh box
 //   reads the matrices from slot 0 up to a batch's count, and a zero matrix there divides by a zero
-//   w (a NaN box: the sun's caster box, island/IslandStages.ts `holdPlants`). Slots past the last batch are never read.
+//   w (a NaN box: the sun's caster box, RenderStages.ts `vegetationCasters`). Slots past the last batch are never read.
 // - A material that applies instancing itself from storage buffers must hold the placed position
 //   in a variable (`toVar`), as three's instancing assigns it to `positionLocal`: an inline
 //   expression rounds differently and flips a few hundred edge samples. `instanceColor` multiplies
@@ -144,7 +144,7 @@ export interface CullBatchInput<R> {
 	caps?: number[]; bladeIndices?: number; baseIndices?: number;
 }
 
-/** The part count the vertex stage keeps a record at (Grass.ts `tuftLod`), as a node: its anchor,
+/** The part count the vertex stage keeps a record at (Grass.ts THIN_BLADES), as a node: its anchor,
  * the camera's position, its parts and floor; and whether the view thins by distance at all. */
 export interface CullLod {
 	count: ( origin: THREE.Node<'vec3'>, camera: THREE.Node<'vec3'>, blades: THREE.Node<'float'>, floor: THREE.Node<'float'>, on: THREE.Node<'float'> ) => THREE.Node<'float'>;

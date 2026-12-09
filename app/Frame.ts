@@ -108,7 +108,6 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 					stages.advanceIslanders( dt );
 					game?.render( render.paused ? 0 : rawDt );
 					stages.trample( game ? game.walkers() : null );
-					stages.castShadows();
 
 				},
 			};

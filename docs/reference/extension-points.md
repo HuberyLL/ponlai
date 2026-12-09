@@ -27,7 +27,7 @@ it (`packages/render/Extensions.ts`):
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `cost` | a field of the quality table (`packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The table is closed: a new setting is a new field there. |
+| `cost` | a field of a layer's quality table (the render pipeline's `packages/render/Quality.ts`, the island's `packages/island/IslandQuality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`app/Graphics.ts`). |
 | `testMode` | `'stateless'`, or `{ held, by, settled }` | Its test-mode behaviour. `'stateless'` when what it draws is a function of the scene alone, with no history. Otherwise: whether the test mode freezes it or turns it off (`held`), the switch or site that does so (`by`), and what the page's `settled` signal waits for (`settled`). |
 
 The declarations are statements that the registry checks for, not hooks. A history-dependent
@@ -112,15 +112,18 @@ declaring its size class, when it runs and every texture it reads. `declare` run
 built, so it cannot read a frame's data; the pass reads its state when it runs. `leavesPass` in
 `packages/island/world/FallingLeaves.ts` is a compute pass written this way.
 
-- The app passes its extra passes to the render pipeline in a list, given to the stage that builds
-  the frame's passes. The list is fixed there:
+- The app passes its extra passes to the render pipeline in a list, returned from its content's
+  `passes` slot (`startScene`, `packages/render/assemble/StartScene.ts`), which the assembly gives
+  to the stage that builds the frame's passes. The list is fixed there:
 
   ```ts
-  createSeaAndPipeline( render, { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } );
+  passes: () => ( { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } ),
   ```
 
-- The passes run in the list's order, after the displacement field's pass and before the shore's
-  surface field's, the wave maps' and the swimmers' shadows' passes, ahead of the scene's passes.
+- The passes run in the list's order, after the shadow map of what moves (the frame graph's first
+  pass), the haze's, the sky's constants and the displacement field's passes, and before the
+  shore's surface field's, the wave maps' and the swimmers' shadows' passes, ahead of the scene's
+  passes.
 - A draw that shows only at times (a mesh that appears later) has its pipeline precompiled as a
   latent draw of its scene pass: `render.latents.latent( 'opaque', [ mesh ], kernels )`. The pass's
   name is a literal that the latent's signature types, so a name that is not a scene pass does not
@@ -160,5 +163,8 @@ The render pipeline's table of how each history is cleared is `render.history`
 - `npm run check` runs `tools/render/verify-extensions.mjs`. It registers definitions of its own at
   every point, checks that one without its declarations is refused, and searches the registries'
   owners for the names of the island's definitions: a registry that names a kind fails it.
+- The same tool reads every definition in `packages/` and `app/`: a `cost` that names no field of a
+  layer's quality table fails it, and so does a bare `'none'` in a file that reads a quality setting
+  (its header lists the readers it recognises).
 - The small scenes and the captures that show a definition:
   [verifying-rendering-changes](../bindings/verifying-rendering-changes.md).

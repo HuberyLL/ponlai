@@ -9,8 +9,9 @@
 // browser global read at load (tools/repo/verify-entry-points.mjs). The debug modules the app loads
 // on demand are not here: they are lazy entry points (tools/repo/layers.json), imported dynamically
 // or for their types only.
-export { placeVegetation, vegetationCasters, bakeRainCollision } from './RenderStages.ts';
+export { placeVegetation, vegetationCasters, bakeRainCollision, createMovingShadows } from './RenderStages.ts';
 export type { RenderParts } from './RenderStages.ts';
+export type { LayerParts } from './QualityParts.ts';
 export { startScene } from './assemble/StartScene.ts';
 export type { SceneContent, SceneContext, SceneFrameSpec } from './assemble/StartScene.ts';
 export type { SceneFrame } from './assemble/SceneFrame.ts';
@@ -20,7 +21,6 @@ export { assetUrl } from './FetchAsset.ts';
 export { OPEN_SEA_SHORE, neutralBounceGround, neutralFields, neutralLattice, neutralSeaLattice } from './NeutralInputs.ts';
 export { classifyBy } from './debug/Classes.ts';
 export type { ClassRule } from './debug/Classes.ts';
-export { loadTier, qualityProfile } from './Quality.ts';
 export { debugFlags, setDebugFlag } from './debug/DebugFlags.ts';
 export { FrameStats } from './debug/FrameStats.ts';
 export { TEST_MODE } from './debug/TestMode.ts';
@@ -37,7 +37,7 @@ export { testSources } from './lighting/LocalLights.ts';
 export type { LocalLightKind, LocalSource } from './lighting/LocalLights.ts';
 export { CANOPY_TOP, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight } from './lighting/MeadowCanopy.ts';
 export { meterKey, writeMeter } from './lighting/MeterLight.ts';
-export { solarVolumeVisibility } from './lighting/SolarShadow.ts';
+export { MovingShadows } from './lighting/MovingShadows.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
 export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwater.ts';
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
@@ -65,7 +65,6 @@ export { motionNode, motionState, velocityOutput } from './post/Motion.ts';
 export type { PipelineSettings } from './post/Pipeline.ts';
 export { declareSceneEvents, renderEvent } from './post/SceneEvents.ts';
 export { fsr3MipBiasScale } from './post/fsr3/MipBias.ts';
-export { compileLatentInto } from './post/graph/Compile.ts';
 export { debugViewChoices } from './post/graph/DebugView.ts';
 export { shared } from './shared.ts';
 export type { Shared } from './shared.ts';

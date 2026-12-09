@@ -145,7 +145,8 @@ Contents:
 ## Quality, anti-aliasing and the frame
 
 - `quality` selects the quality tier (low, medium or high), which sets every quality setting in
-  `packages/render/Quality.ts`. Without it, the tier is the player's stored choice
+  each layer's quality table (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`).
+  Without it, the tier is the player's stored choice
   (`app/GraphicsSettings.ts`), else the one a first visit's GPU timing chose for this GPU
   (`app/QualityDetect.ts`), else high. `tier.<setting>=<value>` overrides one setting of the tier for
   an A/B (for example `tier.post.hazeGrid.width=128`; a JSON value replaces a whole setting:

@@ -15,7 +15,12 @@
 //   `code`, `CodeNode`, `FunctionNode`. All code.
 // - `ponlai/history-on-graph`: `copyTextureToTexture` outside a pass added with `addPass`. All code
 //   but packages/render/post/graph/ and packages/render/three/.
-// - `ponlai/pass-on-graph`: `rtt()` and `convertToTexture()`. All code.
+// - `ponlai/pass-on-graph`: `rtt()` and `convertToTexture()`, all code; and, outside
+//   packages/render/post/graph/ and packages/render/three/, a draw into a render target: any
+//   `.setRenderTarget(` call, and `.render(` or `.renderAsync(` on an object named `renderer` or
+//   ending in `.renderer`, unless the file is on the rule's shrink-only list (`OFF_GRAPH_DRAWS`; a
+//   listed file without such a call is reported too). It does not see a draw on a renderer by
+//   another name (`r.render(`, `quad.render( renderer )`): only its `.setRenderTarget(` catches it.
 // - `ponlai/chunk-normals`: `computeVertexNormals`. packages/island/world/ only.
 // - `ponlai/no-dynamic-draw`: `DynamicDrawUsage`. All code.
 // - `ponlai/timestamp-owner`: `trackTimestamp` and three's timestamp pools (`timestampPools`,
@@ -56,6 +61,9 @@
 // Each rule has a name of its own, rather than all of them sharing `no-restricted-syntax`: ESLint
 // keeps only the last options of a rule for a file, so rules with different folders would replace
 // each other, and a disable comment names the one rule it excepts.
+
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 const docs = ( description ) => ( { type: 'problem', docs: { description }, schema: [] } );
 
@@ -164,14 +172,96 @@ const historyOnGraph = {
 
 // ---- pass-on-graph
 
-const passOnGraph = selectorRule(
-	'no rtt() or convertToTexture() inside a material',
-	[
-		'CallExpression[callee.type="Identifier"][callee.name=/^(rtt|convertToTexture)$/]',
-		'CallExpression > MemberExpression.callee[computed=false][property.name=/^(rtt|convertToTexture)$/]',
-	],
-	'rtt() and convertToTexture() render a target from inside another pass\'s material, where the frame graph cannot see, order, size or warm it. New frame work is a pass on the frame graph: add it with `addPass`, declare its target with a size class and every texture it binds as a read. Read the header of packages/render/post/Pipeline.ts.',
-);
+// Where a render into a target is the frame graph's own business: the graph, and three's wrappers.
+const GRAPH_FOLDERS = [ 'packages/render/post/graph/', 'packages/render/three/' ];
+// The files that drew into a target outside a pass's declaration when the rule took in such draws:
+// one-time bakes, and the `callback` passes whose owners draw themselves. Shrink only: a file
+// leaves the list when it no longer has such a call (the rule then reports it), and none joins it.
+const OFF_GRAPH_DRAWS = new Set( [
+	'packages/render/lighting/GroundBounce.ts',
+	'packages/render/lighting/MovingShadows.ts',
+	'packages/render/lighting/OpticalInterface.ts',
+	'packages/render/lighting/RefractedSun.ts',
+	'packages/render/lighting/SolarShadow.ts',
+	'packages/render/lighting/SwimmerShadows.ts',
+	'packages/render/materials/ProceduralTextures.ts',
+	'packages/render/ocean/OceanFFT.ts',
+	'packages/render/ocean/ShoreWaves.ts',
+	'packages/render/ocean/WaveMaps.ts',
+	'packages/render/sky/Atmosphere.ts',
+	'packages/render/sky/Clouds.ts',
+	'packages/render/sky/SkyBake.ts',
+	'packages/render/sky/Sky.ts',
+	'packages/render/sky/Streaks.ts',
+	'packages/render/vegetation/TreeSurfaces.ts',
+	'packages/render/weather/RainCollision.ts',
+] );
+const PASS_ON_GRAPH = 'New frame work is a pass on the frame graph: add it with `addPass`, declare its target with a size class and every texture it binds as a read (a pass that draws for itself is a `callback` pass, as lighting/SwimmerShadows.ts `swimmerShadowsPass`). Read the header of packages/render/post/Pipeline.ts and docs/reference/three-behaviour.md, Frame work on the graph.';
+let offGraphListChecked = false;
+
+const passOnGraph = {
+	meta: {
+		...docs( 'frame work is a pass on the frame graph: no rtt() in a material, no draw into a target outside a pass' ),
+		messages: {
+			texture: `rtt() and convertToTexture() render a target from inside another pass's material, where the frame graph cannot see, order, size or warm it. ${ PASS_ON_GRAPH }`,
+			draw: `A draw into a render target outside the frame graph (\`setRenderTarget\`, or \`render\` / \`renderAsync\` on the renderer) runs out of the graph's sight: it is not ordered, warmed or timed with the frame's passes. ${ PASS_ON_GRAPH } Only the files of the rule's list (tools/repo/lint/plugin.mjs \`OFF_GRAPH_DRAWS\`), which held such draws when it was written, may keep theirs; the list only shrinks.`,
+			stale: 'This file is on the list of files that may draw into a target outside the frame graph (tools/repo/lint/plugin.mjs `OFF_GRAPH_DRAWS`), but draws none any more: take it off the list, so it cannot take such a draw again.',
+			missing: 'The list of files that may draw into a target outside the frame graph (tools/repo/lint/plugin.mjs `OFF_GRAPH_DRAWS`) names {{ file }}, which does not exist: take it off the list.',
+		},
+	},
+	create( context ) {
+
+		const file = path.relative( context.cwd, context.filename ).split( path.sep ).join( '/' );
+		const offGraph = ! GRAPH_FOLDERS.some( ( folder ) => file.startsWith( folder ) );
+		const listed = OFF_GRAPH_DRAWS.has( file );
+		let draws = 0;
+		const draw = ( node ) => {
+
+			if ( ! offGraph ) return;
+			if ( listed ) draws ++;
+			else context.report( { node, messageId: 'draw' } );
+
+		};
+		// the object a call is made on, by name: `renderer`, or anything ending in `.renderer`
+		const isRenderer = ( object ) => ( object.type === 'Identifier' && object.name === 'renderer' ) ||
+			( object.type === 'MemberExpression' && ! object.computed && object.property.type === 'Identifier' && object.property.name === 'renderer' );
+		return {
+			Program( node ) {
+
+				if ( offGraphListChecked ) return;
+				offGraphListChecked = true;
+				for ( const f of OFF_GRAPH_DRAWS ) if ( ! existsSync( path.join( context.cwd, f ) ) ) context.report( { node, messageId: 'missing', data: { file: f } } );
+
+			},
+			'CallExpression[callee.type="Identifier"][callee.name=/^(rtt|convertToTexture)$/]'( node ) {
+
+				context.report( { node, messageId: 'texture' } );
+
+			},
+			'CallExpression > MemberExpression.callee[computed=false][property.name=/^(rtt|convertToTexture)$/]'( node ) {
+
+				context.report( { node, messageId: 'texture' } );
+
+			},
+			'CallExpression > MemberExpression.callee[computed=false][property.name="setRenderTarget"]'( node ) {
+
+				draw( node );
+
+			},
+			'CallExpression > MemberExpression.callee[computed=false][property.name=/^(render|renderAsync)$/]'( node ) {
+
+				if ( isRenderer( node.object ) ) draw( node );
+
+			},
+			'Program:exit'( node ) {
+
+				if ( listed && draws === 0 ) context.report( { node, messageId: 'stale' } );
+
+			},
+		};
+
+	},
+};
 
 // ---- chunk-normals
 

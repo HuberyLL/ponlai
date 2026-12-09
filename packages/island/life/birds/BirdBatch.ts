@@ -25,7 +25,7 @@ import type { Pose } from './BirdPose.ts';
 // first species' folded shape, a placeholder the material never reads. It receives the island's
 // shadows and casts none into the sun's map (drawn only when the light changes); a second mesh of
 // the same geometry casts the birds into the map of what moves (`shadowMesh`, with its own depth
-// material: characters/CharacterShadow.ts `addCaster`).
+// material: render's lighting/MovingShadows.ts `addCaster`).
 //
 // Given the sea's wave maps (`waves`), both materials lift a bird by the long waves under it, as
 // much as its record's wave share asks (BirdMaterial.ts): a bird floating or skimming rides the
@@ -37,7 +37,7 @@ const AIR = new THREE.Box3( new THREE.Vector3( - 2000, - 20, - 2000 ), new THREE
 export class BirdBatch {
 
 	readonly mesh: THREE.Mesh;
-	/** The birds' caster in the shadow map of what moves (characters/CharacterShadow.ts). */
+	/** The birds' caster in the shadow map of what moves (render's lighting/MovingShadows.ts). */
 	readonly shadowMesh: THREE.Mesh;
 	readonly capacity: number;
 	private readonly records: THREE.StorageBufferAttribute;

@@ -79,7 +79,11 @@ const isl = () => { const b = s.controls.ground.bounds;
 const free = ( p, l, fov ) => { s.setCameraView?.( 'island' ); s.setCameraMode( 'free' ); s.camera.position.set( p[ 0 ], p[ 1 ], p[ 2 ] );
 	s.camera.lookAt( l[ 0 ], l[ 1 ], l[ 2 ] ); s.camera.fov = fov; s.camera.updateProjectionMatrix(); };
 const orbitAround = ( dirx, dirz ) => { const t = s.controls.target, p = s.camera.position; const r = Math.hypot( p.x - t.x, p.z - t.z ), len = Math.hypot( dirx, dirz ) || 1;
-	p.x = t.x + dirx / len * r; p.z = t.z + dirz / len * r; s.camera.lookAt( t ); s.controls.update(); };`;
+	p.x = t.x + dirx / len * r; p.z = t.z + dirz / len * r; s.camera.lookAt( t ); s.controls.update(); };
+// the islander's centre (the hips: half its height over its feet), null on a page without islanders
+// and until the first frame has placed the walker
+const islanderCentre = () => { const w = s.characters?.walker; if ( ! w || ! w.group.position.lengthSq() ) return null;
+	const c = w.group.position.clone(); c.y += w.height / 2; return c; };`;
 
 // The crop anchors, installed after the view's own eval. Everything here runs only when
 // window.__PONLAI_CROPS__ is read: the island's height grid (the camera's ground: the highest point
@@ -125,7 +129,7 @@ const skyBehind = ( p ) => {
 };
 // the islander as a solid cylinder about its centre (the hips) from the feet to above the head
 const islanderBlocks = ( p ) => {
-	const ic = s.characters.centre; if ( ! ic || ! ic.lengthSq() ) return false;
+	const ic = islanderCentre(); if ( ! ic ) return false;
 	const c = s.camera.position, d = p.clone().sub( c ), len = d.length(); d.divideScalar( len );
 	for ( let t = 0.5; t < len - 0.3; t += 0.1 ) {
 		const x = c.x + d.x * t, y = c.y + d.y * t, z = c.z + d.z * t;
@@ -272,7 +276,7 @@ export const ANCHOR_NAMES = [ ...CROPS.matchAll( /^\t'([\w-]+)': \(/gm ) ].map( 
 const wrap = ( body, crops ) => `(async () => { ${ PRE }\n${ body ?? '' }\n{${ CROPS.replace( 'NAMES', JSON.stringify( crops ) ) }\n}\n})()`;
 
 // the islander's centre (hips) once the first frame has placed it
-const ISLANDER = 'while ( ! s.characters.centre.lengthSq() ) await new Promise( ( r ) => setTimeout( r, 50 ) ); const c = s.characters.centre;';
+const ISLANDER = 'while ( ! islanderCentre() ) await new Promise( ( r ) => setTimeout( r, 50 ) ); const c = islanderCentre();';
 
 // The views. A view's group is `parity` unless it says otherwise; `special: true` marks a parked
 // weather's view. A view's hour, where it gives one, is the one at which its sun stands at its

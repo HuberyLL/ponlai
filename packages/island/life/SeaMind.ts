@@ -51,7 +51,7 @@ export const ACTIVITIES: readonly Activity[] = [ 'cruise', 'feed', 'hunt', 'flee
 /** What a kind eats: seagrass (the turtles), the algae on the reef's tops and stones (the
  * parrotfish), the plankton of the water (the chromis, the fusiliers, the silversides; the reef's
  * passes richest), the detritus of the bare sand (the mullet), the shellfish and crabs buried in the
- * sand (the eagle rays), fish (the predators: their prey, SeaLife.ts `prey`) or nothing the sea's
+ * sand (the eagle rays), fish (the predators: their prey, SeaKinds.ts `prey`) or nothing the sea's
  * life here shows (the whale shark and the jellies, which drift as the clock says). */
 export type Food = 'seagrass' | 'algae' | 'plankton' | 'detritus' | 'shellfish' | 'fish';
 

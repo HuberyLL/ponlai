@@ -93,7 +93,7 @@ export default Object.freeze( {
 		watch: Object.freeze( {
 			// what moves: the frame loop, weather, the islanders, the sea, the creatures; the
 			// dependencies because a three.js upgrade can change any shader, motion vectors included
-			motion: Object.freeze( [ 'app/main.ts', 'packages/render/RenderStages.ts', 'packages/island/IslandStages.ts', 'app/', 'packages/render/weather/', 'packages/island/world/FallingLeaves.ts', 'packages/island/characters/', 'packages/render/ocean/', 'packages/game/view/', 'packages/island/life/', 'package.json', 'package-lock.json' ] ),
+			motion: Object.freeze( [ 'app/main.ts', 'packages/render/RenderStages.ts', 'packages/render/FrameStages.ts', 'packages/island/IslandStages.ts', 'app/', 'packages/render/weather/', 'packages/island/world/FallingLeaves.ts', 'packages/island/characters/', 'packages/render/lighting/MovingShadows.ts', 'packages/render/ocean/', 'packages/game/view/', 'packages/island/life/', 'package.json', 'package-lock.json' ] ),
 			// the temporal graph aa=gt renders through: the ground truth, its rest and jitter, the mode
 			// switch, motion vectors, the frame graph and the events that reset history
 			gt: Object.freeze( [ 'packages/render/post/GroundTruth.ts', 'packages/render/post/TemporalRest.ts', 'packages/render/post/Jitter.ts', 'packages/render/post/Antialiasing.ts', 'packages/render/post/Motion.ts', 'packages/render/post/Pipeline.ts',

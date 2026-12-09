@@ -17,6 +17,7 @@ import { waveMapsPass } from '../ocean/WaveMaps.ts';
 import { shoreSurfacePass } from '../ocean/ShoreWaves.ts';
 import { localLightsPass } from '../lighting/LocalLights.ts';
 import { swimmerShadowsPass } from '../lighting/SwimmerShadows.ts';
+import { movingShadowsPass } from '../lighting/MovingShadows.ts';
 import { shared } from '../shared.ts';
 import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 
@@ -48,7 +49,8 @@ function readDisplacement( p: Pipeline, b: PassBuilder ): void {
 // whichever is nearer, and the anti-aliasing treats silhouettes against the sea like the rest of
 // the image. Rain does not write depth, so surface focus and overlapping translucent streaks
 // are preserved; its splashes compare the resolved depths themselves. The post passes follow,
-// each into a target of the graph's or the canvas. Ahead of the scene, after the haze and the
+// each into a target of the graph's or the canvas. First of all, where the page has one, the
+// shadow map of what moves (lighting/MovingShadows.ts). Ahead of the scene, after the haze and the
 // sky's constants, the displacement field (vegetation/Displacement.ts): its sprites at a
 // fixed size, read by the meadow's passes; then the scene's extra passes (the island's falling
 // leaves' step), the wave maps and the caustics
@@ -57,7 +59,11 @@ function readDisplacement( p: Pipeline, b: PassBuilder ): void {
 export function declarePasses( p: Pipeline ): void {
 
 	const g = p.graph;
-	// the haze first, ahead of the scene, whose sky dome reads its light volume (Sky.ts
+	// the shadow map of what moves first, where the page has one (lighting/MovingShadows.ts): ahead
+	// of every pass, it draws with the renderer as the frame left it and the view's camera
+	// unjittered, and the scene passes' receivers read it
+	movingShadowsPass( g, p.renderer, p.movingShadows );
+	// then the haze, ahead of the scene, whose sky dome reads its light volume (Sky.ts
 	// `fogDome`): its shadow (skipped while a rest holds it) and its light volume; they read the
 	// sun's maps, the clouds' shadow and the camera, never the scene's depth
 	const hazeReads = p.air.passes( g );

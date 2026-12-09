@@ -139,7 +139,7 @@ export interface SimState {
  */
 export interface IslandInput {
 	land: LandLattice;
-	/** the world's grids over the land (the island's land.ts `worldLand`), which its heights read */
+	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
 	grids: WorldGrids;
 	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it
 	 * from the world's chunks); without it the grid finds it from the land and its grids */

@@ -159,7 +159,7 @@ export class GameView {
 
 	/**
 	 * Per frame, after the simulation advanced: sync the islanders and animate their figures (the
-	 * island's frame then draws their shadows: CharacterShadow.ts).
+	 * frame's first pass then draws their shadows: render's lighting/MovingShadows.ts).
 	 * gameDt: the whole ticks (game seconds) the simulation stepped this frame.
 	 */
 	update( realDt: number, gameDt: number ): void {

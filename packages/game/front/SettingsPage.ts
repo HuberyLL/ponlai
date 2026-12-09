@@ -1,4 +1,4 @@
-import type { GraphicsOption, QualityTier } from '../../render/setup.ts';
+import { ACTIVE_QUALITY, type GraphicsOption, type QualityTier } from '../../render/setup.ts';
 import { KEY_ROWS, PLAYER_SETTINGS, bindable, type PlayerSetting, type PlayerSettings, type SettingPage } from '../settings/PlayerSettings.ts';
 import { levelStroke } from '../ui/Brush.ts';
 import { el, flag, svgEl, words, type Words } from '../ui/dom.ts';
@@ -39,7 +39,6 @@ import { Question, textButton } from './Question.ts';
 
 const PAGES = [ 'display', 'graphics', 'controls', 'keys', 'game' ] as const;
 type Page = typeof PAGES[ number ];
-const TIERS: readonly QualityTier[] = [ 'low', 'medium', 'high' ];
 
 export interface SettingsContext {
 	graphics: GraphicsControl;
@@ -237,7 +236,7 @@ export class SettingsPage {
 		const { graphics } = this.context;
 		const custom = () => graphics.record.preset === 'custom';
 		this.heading( 'graphics', 'overall' );
-		this.addStepper( 'graphics', 'preset', () => [ ...TIERS, ...( custom() ? [ 'custom' ] : [] ) ].map( ( c ) => ( { id: c, words: choiceOf( 'preset', c ) } ) ), () => graphics.record.preset, ( c ) => {
+		this.addStepper( 'graphics', 'preset', () => [ ...ACTIVE_QUALITY, ...( custom() ? [ 'custom' ] : [] ) ].map( ( c ) => ( { id: c, words: choiceOf( 'preset', c ) } ) ), () => graphics.record.preset, ( c ) => {
 
 			if ( c !== 'custom' ) graphics.setPreset( c as QualityTier );
 

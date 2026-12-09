@@ -16,7 +16,7 @@ type FilterInput = { shadowCoord: V3 };
 
 // The key light's shadow map, redrawn in steps of the light's direction and cross-faded.
 //
-// The map is drawn along the direction `update` is given, not the light's own: main.ts passes the
+// The map is drawn along the direction `update` is given, not the light's own: the frame stages pass the
 // key's lifted direction (lighting/KeyLift.ts `liftedKeyDirection`), so under a low key the shadows
 // fall along the direction the surfaces' whole direct term takes (the moon's fixed direction by
 // night, which is then the key's own too), while the light keeps its true direction for what does
@@ -278,7 +278,7 @@ export class SunShadow {
 
 	/** A receiver's coordinate in the current map moved along its normal by the normal offset
 	 * (NORMAL_OFFSET, in texels, growing with view depth), the normal turned toward the light for
-	 * vegetation. three's own normal bias stays 0 (main.ts): this one replaces it. */
+	 * vegetation. three's own normal bias stays 0 (RenderStages.ts `createLight`): this one replaces it. */
 	offsetCoordinate( coordinate: V3, vegetation: boolean ): V3 {
 
 		const texel = max( this.span.x.div( this.mapSize.x ), this.span.y.div( this.mapSize.y ) );
@@ -443,6 +443,17 @@ export class SunShadow {
 	invalidate(): void {
 
 		this.cut = true;
+
+	}
+
+	/** Sets the map's side in texels (the tier's `sunShadowMap`, Quality.ts): three's shadow pass draws
+	 * at the new size. True when the size changed, which the caller redraws from scratch
+	 * (`invalidate`, with what reads the map). */
+	setMapSize( size: number ): boolean {
+
+		if ( this.sun.shadow.mapSize.x === size ) return false;
+		this.sun.shadow.mapSize.set( size, size );
+		return true;
 
 	}
 

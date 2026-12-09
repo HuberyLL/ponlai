@@ -15,11 +15,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // render's and the output's sizes, the epoch) plus the page's signature, and counts the frames in a
 // row that share it while the page is stable and quiet:
 // - stable: no sky bake in flight, no sky transition running (the temporal rest asks that too, and
-//   that the haze's rest has ended: RenderStages.ts `temporalFrame`);
-// - quiet: nothing that will change the frame without changing the key is pending (main.ts names
-//   them in `pending`: a periodic sky bake due, a periodic bake's irradiance still being read back
+//   that the haze's rest has ended: FrameStages.ts `temporalFrame`);
+// - quiet: nothing that will change the frame without changing the key is pending (the frame stages
+//   name them in `pending`, FrameStages.ts `settleFrame`: a periodic sky bake due, a periodic bake's irradiance still being read back
 //   after it has shown, the refracted sun's map behind its light, a sun shadow redraw queued), and no render or compute pipeline is being compiled asynchronously
-//   (`watchPipelines`, installed by main.ts before anything compiles, counts the device's
+//   (`watchPipelines`, installed by RenderStages.ts `setUpRenderer` before anything compiles, counts the device's
 //   `create*PipelineAsync` calls in flight: three skips a draw whose pipeline is not ready yet, so
 //   a frame drawn meanwhile lacks it);
 // - the signature holds the redraw counts of the stepped and refracted sun maps, so a redraw
@@ -39,7 +39,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // the epoch (`__PONLAI__.taa.epoch.bump()`; the capture tools bump it before they wait anyway).
 // With `restSequence` 0 (no rest) the temporal modes never settle.
 // Whatever the mode, the page also waits for what covers the canvas without changing its frames
-// (`shown`: the loading screen until its fade has ended; a paused page lifts it at once, main.ts).
+// (`shown`: the loading screen until its fade has ended; a paused page lifts it at once, assemble/StartScene.ts).
 // A converged rest alone is not enough for a capture: rests that converged about 40 frames after a
 // view's eval were captured through the fade's last percent, and only this flag told them apart.
 //
@@ -60,7 +60,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // It reads state and changes nothing the frame draws (the pipeline counter wraps the device's
 // two async creation calls and passes them through unchanged).
 
-/** The app's per-frame inputs (main.ts). */
+/** The frame's per-frame inputs (FrameStages.ts `settleFrame`). */
 export interface SettleFrame {
 	// the app's own signature: a forced strike's version, the sun maps' redraw counts
 	signature: readonly number[];

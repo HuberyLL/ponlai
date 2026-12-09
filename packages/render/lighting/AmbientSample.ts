@@ -60,9 +60,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   (AmbientGrade.ts `useAmbientGrade`), which replaces three's environment irradiance with
 //   `ambientEnvironment`'s. The cliffs and the stones keep the volume under the water, carried down
 //   the column (lighting/Underwater.ts); the sea floor takes the environment's light. The
-//   flying fish (life/FishMaterial.ts) read the volume through UnderwaterLightingModel's default,
-//   degree 1 weighted by depth: in flight above the water they take the volume's light, under it the
-//   environment's carried down the water column.
+//   swimmers and the crabs (life/SwimmerMaterial.ts, life/crabs/CritterMaterial.ts) read the volume
+//   through UnderwaterLightingModel's default, degree 1 weighted by depth: above the water they take
+//   the volume's light, under it the environment's carried down the water column.
 // - A translucent receiver (`translucency` t, a number or a node per pixel: the meadow's blades
 //   alone, vegetation/VegetationLighting.ts) takes more light and less of its direction as it lets light
 //   through, each band weighted whole, multiplications on the coefficients before the evaluation:

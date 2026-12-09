@@ -2,9 +2,9 @@
 //
 // Each surface texture names the ratio it takes at high (`filterSurface( texture, 8 )`), and the
 // quality table's `textureFiltering` (8 on every tier; the menu's texture filtering) scales it, held
-// to WebGPU's range. The setting changes on a running page (`setTextureFiltering`, from
-// RenderStages.ts `applySkyQuality`): every surface texture takes its new ratio and its sampler is
-// made again at its next draw (three/Samplers.ts), the texture itself kept, so a page switched on the
+// to WebGPU's range. The setting changes on a running page (`setTextureFiltering`, from the
+// `textureFiltering` part, RenderStages.ts `createLight`): every surface texture takes its new ratio
+// and its sampler is made again at its next draw (three/Samplers.ts), the texture itself kept, so a page switched on the
 // run draws what a fresh load with the setting draws. A bake drawn once reads them at the high tier's
 // filtering whatever the setting (`atHighFiltering`; the rain's collision map, whose leaves' alpha
 // test the haze's cover reads), so it needs no redraw. The sea's maps are not among them: their

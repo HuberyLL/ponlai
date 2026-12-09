@@ -1,37 +1,40 @@
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, vec2, vec3, vec4, float, floor, min } from 'three/tsl';
-import { solarVolumeVisibility, compileLatentInto } from '../../render/index.ts';
-import { SEA_LEVEL } from '../world/ChunkDerived.ts';
-import { ISLAND_PEAK } from '../world/WorldShapes.ts';
+import { solarVolumeVisibility } from './SolarShadow.ts';
+import { compileLatentInto } from '../post/graph/Compile.ts';
+import type { FrameGraph } from '../post/graph/FrameGraph.ts';
+import { LightMapFit } from './LightMapFit.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 type FilterInput = { depthTexture: THREE.DepthTexture; shadowCoord: V3 };
 type Filter = ( input: FilterInput ) => F;
 
-// The shadow map of what moves (the figures, the birds, the crabs), drawn every frame over the view.
+// The shadow map of what moves, drawn every frame over the view along the sun.
 //
-// It is drawn along the sun and read with a tent filter.
+// It is read with a tent filter.
 //
-// The island's sun shadow map is drawn once and redrawn only when the light changes. What moves
-// gets a map of its own along the same sun direction, drawn every frame, and every shadow receiver
-// multiplies both visibilities through the sun's shadow filter: the meadow, the game's props and
-// the figures themselves take the shadows of all that moves. This map is read with a 5 x 5
-// texel tent made of nine bilinear comparisons (`tentVisibility`; Castaño's PCF weights, "Shadow
-// Mapping Summary - Part 1", 2013), each a 2 x 2 footprint gathered with a comparison
+// The sun's shadow map is drawn once and redrawn only when the light changes. What moves gets a map
+// of its own along the same sun direction, drawn every frame by its pass on the frame graph
+// (`movingShadowsPass`, the frame's first), and every shadow receiver multiplies both visibilities
+// through the sun's shadow filter (`install`): the ground, the props and the moving figures
+// themselves take the shadows of all that moves. The layer above hands over what casts (`addCaster`,
+// or its meshes on LAYER) and the heights the map spans (the constructor); a page that builds no map
+// (RenderStages.ts `createMovingShadows`) leaves the sun's filter as it is. This map is read with a
+// 5 x 5 texel tent made of nine bilinear comparisons (`tentVisibility`; Castaño's PCF weights,
+// "Shadow Mapping Summary - Part 1", 2013), each a 2 x 2 footprint gathered with a comparison
 // (textureGatherCompare): only what moves casts into it, so it needs no receiver plane. Under a low
-// key the island's map is drawn along the key's lifted direction (lighting/SunShadow.ts,
-// lighting/KeyLift.ts), and so is this one (`along`).
-// - The map covers the ground the camera sees (`fit`): where the view's rays cross the heights from
-//   the sea to the island's peak, at most FAR from the camera, across the light. Its span is
+// key the sun's map is drawn along the key's lifted direction (SunShadow.ts, KeyLift.ts), and so is
+// this one (`along`).
+// - The map covers the ground the camera sees (`fit`, LightMapFit.ts): where the view's rays cross
+//   the heights from `low` to `high`, at most FAR from the camera, across the light. Its span is
 //   rounded up to a quarter of an octave and its centre to whole texels, so a still view draws the
-//   same texels on every frame (a paused frame is the same on every load). Its depth runs from AIR
-//   over the sea, the highest a bird flies, down to the sea; a receiver under the sea compares at
-//   the map's far end.
-// - Figures cast through the scene's override material on their layer (LAYER: three skins them
-//   for any material); a caster whose vertex stage places it (the birds' and the crabs'
-//   instances, which an override would lose) is drawn with its own depth material from a scene
-//   of the map's (`addCaster`).
+//   same texels on every frame (a paused frame is the same on every load). Its depth runs from
+//   `top`, the highest a caster goes, down to `low`; a receiver under `low` compares at the map's
+//   far end.
+// - Meshes on LAYER cast through the scene's override material (three skins them for any
+//   material); a caster whose vertex stage places it (instances, which an override would lose) is
+//   drawn with its own depth material from a scene of the map's (`addCaster`).
 
 // sun shadow coordinates: x, y from NDC to texture space (v down), WebGPU depth unchanged
 const NDC_TO_TEXTURE = new THREE.Matrix4().set(
@@ -64,14 +67,10 @@ function tentVisibility( depth: THREE.DepthTexture, coordinate: V3, size: number
 
 }
 
-// the map's texels a side
-const SIZE = 2048;
 // the map's span (m): at least, at most
 const LEAST = 16, MOST = 192;
 // how far from the camera (m) the map reaches along the view's rays
 const FAR = 220;
-// the highest a bird flies (m over the sea), the top of the map's depth
-const AIR = 60;
 // the lowest the key's light stands for the map's depth range (the sine of its elevation)
 const LOWEST = 0.05;
 // the depth bias, in the map's texels (each texel's depth is a sample of a slope across it)
@@ -79,36 +78,51 @@ const BIAS_TEXELS = 1.5;
 
 // the camera's view, in normalized device coordinates: its corners, its edges' middles, its centre
 const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THREE.Vector2( x, y ) ) );
-const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _o = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
-const _basis = new THREE.Matrix4(), _unbias = new THREE.Matrix4();
+const _o = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
+const _unbias = new THREE.Matrix4();
 
-export class CharacterShadow {
+/** The map's texels a side and the heights it spans (m): the ground's lowest and highest, and the
+ * highest a caster goes. */
+export interface MovingShadowsOptions {
+	size: number;
+	low: number;
+	high: number;
+	top: number;
+}
 
-	// figures that cast into this map render on this layer as well as the default one
+export class MovingShadows {
+
+	// meshes that cast into this map render on this layer as well as the default one
 	static readonly LAYER = 5;
 	readonly camera = new THREE.OrthographicCamera();
 	readonly target: THREE.RenderTarget;
 	private readonly depth: THREE.DepthTexture;
 	private readonly size: number;
-	// static sun shadow coordinates -> this map's coordinates
-	private readonly toLocal = uniform( new THREE.Matrix4() );
+	// sun shadow coordinates -> this map's coordinates (read by the debug handles' tools)
+	readonly toLocal = uniform( new THREE.Matrix4() );
 	private readonly material = new THREE.MeshBasicNodeMaterial();
 	// the casters drawn with their own depth material (`addCaster`)
 	private readonly casters = new THREE.Scene();
 	private readonly sunToTexture = new THREE.Matrix4();
 	private readonly localToTexture = new THREE.Matrix4();
 	private readonly direction = new THREE.Vector3();
+	private readonly fitter = new LightMapFit();
+	private readonly low: number;
+	private readonly high: number;
+	private readonly top: number;
 	// the depth bias of this frame's fit (the map's depth units)
 	private bias = 0;
-	/** The world direction toward the light the map is drawn along, read at every update (main.ts
-	 * `shadowDirection`: the key's, lifted under a low key); the light's own where it is unset or
-	 * the light already stands along it. */
+	/** The world direction toward the light the map is drawn along, read at every update
+	 * (RenderStages.ts `shadowDirection`: the key's, lifted under a low key); the light's own where
+	 * it is unset or the light already stands along it. */
 	along: THREE.Vector3 | null = null;
 
-	/** size: texels a side. */
-	constructor( size = SIZE ) {
+	constructor( { size, low, high, top }: MovingShadowsOptions ) {
 
 		this.size = size;
+		this.low = low;
+		this.high = high;
+		this.top = top;
 		this.casters.name = 'moving shadow casters';
 		this.depth = new THREE.DepthTexture( size, size, THREE.FloatType );
 		this.depth.compareFunction = THREE.LessEqualCompare;
@@ -119,8 +133,8 @@ export class CharacterShadow {
 		// compileAsync, Compile.ts's fallback) builds with the context it collected in, so with the
 		// sun's map drawn in between it built a pipeline for that map's depth format.
 		this.target = new THREE.RenderTarget( size, size, { depthTexture: this.depth, depthBuffer: true, format: THREE.RedFormat } );
-		this.target.texture.name = 'characterShadowColor';
-		this.camera.layers.set( CharacterShadow.LAYER );
+		this.target.texture.name = 'movingShadowColor';
+		this.camera.layers.set( MovingShadows.LAYER );
 		this.material.colorWrite = false;
 		// No blending: three sets an override's `transparent` from each drawn material and can leave
 		// it null rather than false (Renderer.renderObject, r187), which reads as blended; a blended
@@ -129,7 +143,7 @@ export class CharacterShadow {
 		// built for its own target, graph/Compile.ts).
 		this.material.blending = THREE.NoBlending;
 		this.material.side = THREE.DoubleSide;
-		this.material.name = 'characterShadowDepth';
+		this.material.name = 'movingShadowDepth';
 
 	}
 
@@ -137,16 +151,16 @@ export class CharacterShadow {
 	install( sun: THREE.DirectionalLight ): void {
 
 		const shadow = sun.shadow as unknown as { filterNode: Filter };
-		const island = shadow.filterNode;
+		const sunFilter = shadow.filterNode;
 		const depth = this.depth, toLocal = this.toLocal;
 		const size = this.size;
 		shadow.filterNode = Fn( ( input: FilterInput ) => {
 
-			// TSL hands a Fn its arguments behind a proxy; pass the island's filter a plain object
+			// TSL hands a Fn its arguments behind a proxy; pass the sun's filter a plain object
 			const own = { depthTexture: input.depthTexture, shadowCoord: input.shadowCoord };
 			const local = toLocal.mul( vec4( input.shadowCoord, 1 ) ).xyz;
-			// (a receiver past the map's far end, under the sea, compares at it)
-			return island( own ).mul( tentVisibility( depth, vec3( local.xy, min( local.z, 1 ) ), size ) );
+			// (a receiver past the map's far end, under `low`, compares at it)
+			return sunFilter( own ).mul( tentVisibility( depth, vec3( local.xy, min( local.z, 1 ) ), size ) );
 
 		} ) as unknown as Filter;
 
@@ -176,7 +190,7 @@ export class CharacterShadow {
 	 * joins the map's own scene, on the map's layer. */
 	addCaster( mesh: THREE.Mesh ): void {
 
-		mesh.layers.set( CharacterShadow.LAYER );
+		mesh.layers.set( MovingShadows.LAYER );
 		this.casters.add( mesh );
 
 	}
@@ -188,7 +202,8 @@ export class CharacterShadow {
 
 	}
 
-	/** Fit the map to the ground `view` sees and draw the depth of what moves from the sun. */
+	/** Fit the map to the ground `view` sees and draw the depth of what moves from the sun (the
+	 * graph's pass, `movingShadowsPass`). */
 	update( renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, view: THREE.Camera ): void {
 
 		const cam = this.camera, sunCam = sun.shadow.camera;
@@ -196,7 +211,7 @@ export class CharacterShadow {
 		sunCam.updateProjectionMatrix();
 		sun.updateMatrixWorld();
 		sun.target.updateMatrixWorld();
-		// The island depth map updates at a bounded cadence during day motion. Keep its
+		// The sun's depth map updates at a bounded cadence during day motion. Keep its
 		// matrix paired with that raster; what moves still gets its own fresh map below.
 		if ( sun.shadow.needsUpdate || sun.shadow.autoUpdate ) sun.shadow.updateMatrices( sun );
 		this.direction.subVectors( sun.position, sun.target.position ).normalize();
@@ -216,7 +231,7 @@ export class CharacterShadow {
 		renderer.setRenderTarget( this.target );
 		renderer.render( scene, cam );
 		scene.overrideMaterial = override;
-		// the casters with their own materials, over the figures' depth
+		// the casters with their own materials, over the override's depth
 		if ( this.casters.children.length > 0 ) {
 
 			const autoClear = renderer.autoClear;
@@ -233,77 +248,46 @@ export class CharacterShadow {
 	// toward the light.
 	private fit( view: THREE.Camera, L: THREE.Vector3 ): void {
 
-		// the light's frame: z toward the light, y the world's -z across it, x completing it
-		_y.set( 0, 0, - 1 ).addScaledVector( L, L.z ).normalize();
-		_x.crossVectors( _y, L );
-		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity, nx = 0, ny = 0, near = 0;
-		const add = ( p: THREE.Vector3 ) => {
-
-			const a = p.dot( _x ), b = p.dot( _y );
-			x0 = Math.min( x0, a ); x1 = Math.max( x1, a ); y0 = Math.min( y0, b ); y1 = Math.max( y1, b );
-
-		};
+		const fitter = this.fitter, low = this.low, high = this.high;
+		fitter.begin( L );
 		view.updateMatrixWorld();
 		_o.setFromMatrixPosition( view.matrixWorld );
 		for ( const v of VIEW ) {
 
 			_ray.set( v.x, v.y, 0.5 ).unproject( view ).sub( _o ).normalize();
-			// the stretch of the ray between the sea and the island's peak, at most FAR from the camera
+			// the stretch of the ray between `low` and `high`, at most FAR from the camera
 			const t = ( y: number ) => ( y - _o.y ) / _ray.y;
-			const ts = t( SEA_LEVEL ), tp = t( ISLAND_PEAK );
+			const ts = t( low ), tp = t( high );
 			const ta = Math.max( Math.min( ts, tp ), 0 ), tb = Math.min( Math.max( ts, tp ), FAR );
 			if ( ! ( tb > ta ) ) continue;
-			add( _p.copy( _o ).addScaledVector( _ray, ta ) );
-			add( _p.copy( _o ).addScaledVector( _ray, tb ) );
+			fitter.add( _p.copy( _o ).addScaledVector( _ray, ta ) );
+			fitter.add( _p.copy( _o ).addScaledVector( _ray, tb ) );
 			// the view's near edge: where its bottom rows reach the ground first
-			if ( v.y === - 1 ) {
-
-				_p.copy( _o ).addScaledVector( _ray, ta );
-				nx += _p.dot( _x ); ny += _p.dot( _y ); near ++;
-
-			}
+			if ( v.y === - 1 ) fitter.addNear( _p.copy( _o ).addScaledVector( _ray, ta ) );
 
 		}
-		if ( x1 < x0 ) {
-
-			// the view sees no ground: a map round the point under the camera
-			add( _p.set( _o.x, SEA_LEVEL, _o.z ) );
-
-		}
-		// the span: the view's extent across the light, in quarter octaves, at most MOST about the
-		// near edge
-		const extent = Math.max( x1 - x0, y1 - y0, LEAST );
-		const span = Math.min( LEAST * 2 ** ( Math.ceil( 4 * Math.log2( extent / LEAST ) ) / 4 ), MOST );
-		let cx = ( x0 + x1 ) / 2, cy = ( y0 + y1 ) / 2;
-		if ( near > 0 ) {
-
-			nx /= near; ny /= near;
-			cx = THREE.MathUtils.clamp( cx, nx - span / 2 + 2, nx + span / 2 - 2 );
-			cy = THREE.MathUtils.clamp( cy, ny - span / 2 + 2, ny + span / 2 - 2 );
-
-		}
-		// (whole texels)
-		const texel = span / this.size;
-		cx = Math.round( cx / texel ) * texel;
-		cy = Math.round( cy / texel ) * texel;
-		// the camera over the map's centre, AIR over the sea, looking down the light
-		const ly = Math.max( L.y, LOWEST );
+		// the view sees no ground: a map round the point under the camera
+		if ( fitter.empty ) fitter.add( _p.set( _o.x, low, _o.z ) );
+		// the camera at `top` over the map's centre, looking down the light; its depth from `top`
+		// down to `low`
+		fitter.place( this.camera, L, { least: LEAST, most: MOST, texels: this.size, slope: Math.max( L.y, LOWEST ), top: this.top, depth: this.top - low } );
 		const c = this.camera;
-		const cz = ( SEA_LEVEL + AIR - _x.y * cx - _y.y * cy ) / ly;
-		c.position.set( 0, 0, 0 ).addScaledVector( _x, cx ).addScaledVector( _y, cy ).addScaledVector( L, cz );
-		c.quaternion.setFromRotationMatrix( _basis.makeBasis( _x, _y, L ) );
-		c.left = c.bottom = - span / 2;
-		c.right = c.top = span / 2;
-		// the depth range holds the air from AIR down to the sea across the whole map: the near and
-		// far planes face the light, so the sea climbs along them by the light's slant, up to half a
-		// span times ( |x.y| + |y.y| ) from the centre at the corners
-		const slant = span / 2 * ( Math.abs( _x.y ) + Math.abs( _y.y ) ) / ly;
-		c.near = - slant;
-		c.far = AIR / ly + slant;
-		c.updateProjectionMatrix();
-		c.updateMatrixWorld();
-		this.bias = - BIAS_TEXELS * texel / ( c.far - c.near );
+		this.bias = - BIAS_TEXELS * fitter.texel / ( c.far - c.near );
 
 	}
+
+}
+
+/** The map's draw on the frame graph, declared first (post/PipelinePasses.ts `declarePasses`):
+ * nothing runs before it, so the renderer stands as it does outside the graph and the view's
+ * camera is not yet jittered. A page without the map declares no pass. */
+export function movingShadowsPass<Frame extends { scene: THREE.Scene; sun: THREE.DirectionalLight; camera: THREE.Camera }>( g: FrameGraph<Frame>, renderer: THREE.WebGPURenderer, map: MovingShadows | null ): void {
+
+	if ( ! map ) return;
+	const size = map.target.width;
+	g.addPass( 'movingShadows', 'callback', () => ( {
+		label: 'moving shadows', size: { of: 'fixed', width: size, height: size }, neverCull: true,
+		run: ( f ) => map.update( renderer, f.scene, f.sun, f.camera ),
+	} ) );
 
 }

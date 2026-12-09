@@ -4,7 +4,8 @@
 // (main.ts), so it runs before any module that reads a setting as it loads. It parses the address
 // once, reports in one form each option nobody declared and each value outside its declared range
 // (a console warning per option; the option keeps whatever its reader makes of it, as before),
-// chooses the quality tier (QualityDetect.ts) and installs both for every module (Settings.ts). It
+// refuses a `tier.*` option that names no layer's quality setting (Graphics.ts), chooses the quality
+// tier (QualityDetect.ts) and installs both for every module (Settings.ts). It
 // also picks the look the render pipeline draws with (look/Look.ts): the island's
 // (island/look/IslandLook.ts), or on a debug page with `renderLook=neutral` the render pipeline's
 // own neutral one, which the app (main.ts) hands to the render pipeline's stages (`PAGE_LOOK`).
@@ -18,6 +19,7 @@ import { PAGE_SETTINGS, type PageSettingName } from './AppSettings.ts';
 import { adapterName, chooseQuality, type QualityChoice } from './QualityDetect.ts';
 import { ISLAND_LOOK } from '../packages/island/land.ts';
 import { loadGraphics, readsGraphicsStore, withStoredOverrides } from './GraphicsSettings.ts';
+import { GRAPHICS } from './Graphics.ts';
 import type { GraphicsRecord } from '../packages/render/setup.ts';
 import { browserLanguages, loadLanguage, withLanguage, type LanguageChoice } from './LanguageSettings.ts';
 
@@ -57,6 +59,8 @@ const query = parseSettings( GRAPHICS_STORE ? withLanguage( stored, STORED_LANGU
 const measures = ! address.has( 'quality' ) && ! STORED_GRAPHICS && ( navigator.webdriver !== true && ! address.has( 'review' ) || address.get( 'autoQuality' ) === 'detect' );
 const adapter = measures ? await adapterName() : '';
 export const QUALITY_CHOICE: QualityChoice = chooseQuality( query, STORED_GRAPHICS?.base ?? null, adapter, navigator.webdriver === true );
+// (a layer reads only the `tier.*` options of its own fields: one that names no layer's is refused here)
+for ( const key of GRAPHICS.unknownOverrides( query.prefixed( 'tier.' ) ) ) throw new RangeError( `Unknown quality setting: ${ key }` );
 installSettings( query, QUALITY_CHOICE.tier );
 /** Whether this is a debug page: the dev server's, or one asked for (`debug`, `profile`). */
 export const DEBUG_PAGE: boolean = import.meta.env.DEV || query.has( 'debug' ) || query.has( 'profile' );

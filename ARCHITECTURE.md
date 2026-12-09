@@ -98,17 +98,19 @@ through its entry points, so what it offers is a list that can be read and revie
   rendered output, because the order in which materials are first built decides their shader code.
   The game starts from what those stages built. The loading screen hears the world's chunks and
   the assembly's stages and compiles as they complete, and draws the world's map from the chunks.
-- **A frame.** The assembly's tick calls the render pipeline's frame stages in a fixed order, and
-  the app's content in the slots between them (the island's frame stages, the game's update and
-  draw). The assembly's own work is the timer, the render scale and the frame pacer. One weather
-  state drives the sky, the single wind that every plant and wave reads, the sea state and the haze;
-  the day cycle sets the sun. The frame graph first runs the passes that bake what the scene reads
-  of the sea near the camera and the coast, in this order: the shore's surface field, the wave maps,
-  the swimmers' shadows. It then renders the scene's passes,
-  then resolves, upscales, tone-maps and grades the result for the display. In the game, a frame
-  advances the session by the day clock's seconds: the needs fall, and the walks and actions under
-  way continue (rule 1). What happened is emitted once, as events, which the session passes to the
-  record, the interface and the play tool (rule 2).
+- **A frame.** The assembly's tick calls the render pipeline's frame stages
+  (`packages/render/FrameStages.ts`) in a fixed order, and the app's content in the slots between
+  them (the island's frame stages, the game's update and draw). The assembly's own work is the
+  timer, the render scale and the frame pacer. One weather state drives the sky, the single wind
+  that every plant and wave reads, the sea state and the haze; the day cycle sets the sun. The frame
+  graph's first pass draws the render pipeline's shadow map of what moves (the islanders, the birds
+  and the crabs on the island's page), which every shadow receiver reads. Then it runs the passes
+  that bake what the scene reads of the sea near the camera and the coast, in this order: the
+  shore's surface field, the wave maps, the swimmers' shadows. It then
+  renders the scene's passes, then resolves, upscales, tone-maps and grades the result for the
+  display. In the game, a frame advances the session by the day clock's seconds: the needs fall, and
+  the walks and actions under way continue (rule 1). What happened is emitted once, as events, which
+  the session passes to the record, the interface and the play tool (rule 2).
 - **A scene jump.** A scene event resets the temporal history when the scene changes in a way that
   its earlier frames do not predict. A scene jump (`establishScene`) clears what earlier scenes left
   behind, through the table of histories, so that the page then holds what a fresh load of the same
@@ -128,9 +130,9 @@ The folders, with what each holds. For the files in a folder, run
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the title's page before any world with its backdrop, and the GUI. |
+| `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
-| `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers, extension declarations and neutral inputs. |
+| `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
@@ -145,7 +147,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
-| `packages/island/` | The island's stages and entry points. |
+| `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), the world generated from the land in chunks, and its kinds. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
@@ -209,7 +211,8 @@ to 22 are not in use.
   given a host, which the app layer takes from the render pipeline's browser entry point.
 - **14. Outside settings are checked once, at one entrance:** every URL option is declared in the
   table of the lowest layer that reads it, and the app layer installs the merged tables' settings
-  once, before any module reads them.
+  once, before any module reads them; each layer's quality settings are declared and merged the
+  same way.
 - **15. A scene change is announced once, and whatever depends on it follows:** a cut or a jump
   reaches the code that depends on it through a table or interface walked in order.
 - **16. Materials describe surfaces; lighting is computed in one place; the look is passed in:** no

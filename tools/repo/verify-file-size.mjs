@@ -1,4 +1,4 @@
-// Checks that no code file under packages/ or app/ grows past LIMIT lines (1500).
+// Checks that no code file under packages/, app/ or tools/ grows past LIMIT lines (1500).
 //
 // A file past the limit holds several things that change for different reasons, and no reader,
 // human or model, can hold one whole. A file that passes it is split by what its parts are (a
@@ -12,32 +12,42 @@
 //
 // Options: none.
 //
-// What it checks, each a failure when broken:
-// - No code file under packages/ or app/ (.ts, .mts, .js, .mjs) has more than LIMIT lines, except
-//   those in KNOWN, the files over it when the check was written.
+// It counts the code files git tracks or would track (.ts, .mts, .js, .mjs; not the Python tools)
+// under packages/, app/ and tools/. What it checks, each a failure when broken:
+// - No such file has more than LIMIT lines, except those in KNOWN, the files over it when the
+//   check was written.
 // - KNOWN only shrinks: a listed file may not grow past the count recorded for it (a change that
 //   shortens one lowers its count with it), and one that is back within the limit, or gone, fails
 //   until its entry is removed.
+// A file over WARN lines and within the limit is printed as a warning, so it is split while the
+// split is still a choice; a warning never fails the check.
 //
-// Output: a summary on stdout, the listed files with their counts, then PASS or FAIL with the
-// failures.
+// Output: a summary on stdout, the warnings, the listed files with their counts, then PASS or FAIL
+// with the failures.
 //
 // GPU lock and browser: neither. Cost: well under a second, CPU only.
 //
-// Exit codes: 0 everything passes; 1 a failure (listed) or an unknown option.
+// Exit codes: 0 everything passes (warnings included); 1 a failure (listed) or an unknown option.
 import '../kit/help.mjs';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../kit/root.mjs';
 
 const SRC = ROOT;
 const LIMIT = 1500;
+const WARN = 1400;
+const ROOTS = [ 'packages', 'app', 'tools' ];
 const CODE = /\.(ts|mts|js|mjs)$/;
 
 // The files over LIMIT (paths from the repository's root) and the most lines each may have. Lower a count, or
 // remove the entry, with the change that shortens the file; never raise one or add an entry.
 const KNOWN = {
 	'packages/render/weather/VolumetricHaze.ts': 1808,
+	'tools/game/verify-game.mjs': 1639,
+	'tools/island/verify-sea-life.mjs': 1805,
+	'tools/kit/gpu-lock-impl.mjs': 2000,
+	'tools/render/profile-frame.mjs': 3469,
 };
 
 for ( const a of process.argv.slice( 2 ) ) {
@@ -47,16 +57,11 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 }
 
-function walk( dir, out = [] ) {
+// the files git tracks or would track (untracked but not ignored), so nothing ignored is counted
+function codeFiles() {
 
-	for ( const name of readdirSync( dir ) ) {
-
-		const p = path.join( dir, name );
-		if ( statSync( p ).isDirectory() ) walk( p, out );
-		else if ( CODE.test( name ) ) out.push( path.relative( SRC, p ).split( path.sep ).join( '/' ) );
-
-	}
-	return out;
+	const out = execFileSync( 'git', [ 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...ROOTS ], { cwd: SRC, encoding: 'utf8', maxBuffer: 1 << 26 } );
+	return [ ...new Set( out.split( '\0' ).filter( ( f ) => CODE.test( f ) && existsSync( path.join( SRC, f ) ) ) ) ].sort();
 
 }
 
@@ -70,12 +75,14 @@ function lines( file ) {
 }
 
 const failures = [];
-const files = [ 'packages', 'app' ].flatMap( ( root ) => walk( path.join( SRC, root ) ) ).sort();
+const warnings = [];
+const files = codeFiles();
 const counts = new Map( files.map( ( f ) => [ f, lines( f ) ] ) );
 for ( const [ file, count ] of counts ) {
 
-	if ( count <= LIMIT ) continue;
-	if ( ! ( file in KNOWN ) ) failures.push( `${ file }: ${ count } lines, over the limit of ${ LIMIT }: split it by what its parts are` );
+	if ( count <= WARN ) continue;
+	if ( count <= LIMIT ) warnings.push( `${ file }: ${ count } lines, over ${ WARN } and near the limit of ${ LIMIT }: split it by what its parts are before it reaches the limit` );
+	else if ( ! ( file in KNOWN ) ) failures.push( `${ file }: ${ count } lines, over the limit of ${ LIMIT }: split it by what its parts are` );
 	else if ( count > KNOWN[ file ] ) failures.push( `${ file }: ${ count } lines, grown past its listed ${ KNOWN[ file ] }: a listed file may only shrink` );
 
 }
@@ -87,7 +94,8 @@ for ( const [ file, most ] of Object.entries( KNOWN ) ) {
 
 }
 
-console.log( `verify-file-size: ${ files.length } files under packages/ and app/, limit ${ LIMIT } lines, ${ Object.keys( KNOWN ).length } listed over it` );
+console.log( `verify-file-size: ${ files.length } files under ${ ROOTS.join( '/, ' ) }/, limit ${ LIMIT } lines (a warning over ${ WARN }), ${ Object.keys( KNOWN ).length } listed over it` );
+for ( const w of warnings ) console.log( `  warning ${ w }` );
 for ( const [ file, most ] of Object.entries( KNOWN ) ) {
 
 	const count = counts.get( file );

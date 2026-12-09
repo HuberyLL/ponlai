@@ -1,15 +1,17 @@
 // The island's stages: the island built a stage at a time on the render pipeline's stages.
 //
 // The island's stages: the island built a stage at a time on the render pipeline's stages
-// (RenderStages.ts), in the order the entry (main.ts) calls them. Each stage puts what it builds on
-// the one IslandParts object: the island's camera, the islanders' trail and shadow, the ground's
-// scans, the world's data and land, its meshes, its debug views and the vegetation. The rules of
-// RenderStages.ts hold here too: the statements' order affects the rendered image, and a stage
-// that ends in a wait returns its promise to the entry.
+// (RenderStages.ts), in the order the island's page (app/main.ts) calls them from the slots of the
+// render pipeline's assembly (render/index.ts `startScene`). Each stage puts what it builds on the
+// one IslandParts object: the island's camera, the islanders' trail, the ground's scans, the
+// world's data and land, its meshes, its debug views and the vegetation; one makes the render
+// pipeline's shadow map of what moves over the island's heights (`createIslandShadows`). The rules
+// of RenderStages.ts hold here too: the statements' order affects the rendered image, and a stage
+// that ends in a wait returns its promise to the assembly.
 // - The island's part of a frame is a set of stages too (`createIslandFrame`): the camera, the
 //   night's share of its glow, the sward's tint, its creatures and falling leaves, its
 //   islander and the trail. The app's tick calls each between the render pipeline's frame stages
-//   (RenderStages.ts `FrameStages`) where the statement stood, and their order affects the
+//   (FrameStages.ts `FrameStages`) where the statement stood, and their order affects the
 //   rendered image.
 // - The vegetation's stage registers every plant kind, then hands the registry to the render
 //   pipeline's `placeVegetation`, which closes it: a kind is registered before that call or not at
@@ -17,7 +19,7 @@
 // - The app's camera views (app/CameraViews.ts) need the document, so the app builds the island
 //   view's framing (`IslandFraming`) and hands it to the stages that frame the land
 //   (`createVegetation`, `createIslandFrame`).
-import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, duskForce, nightGlowShare, sunElevationAt, bakeBarkMaps, type RenderParts, type SurfCoast } from '../render/index.ts';
+import { TEMPORAL, WIND_LEVELS, WIND_VIEW, shared, testSources, debugFlags, TEST_MODE, createDisplacementField, displacementField, Vegetation, defaultPlant, placeVegetation, vegetationCasters, bakeRainCollision, createMovingShadows, duskForce, nightGlowShare, sunElevationAt, bakeBarkMaps, type LayerParts, type RenderParts, type SurfCoast } from '../render/index.ts';
 import type { SettingsQuery } from '../render/setup.ts';
 import { settings as params } from './IslandSettings.ts';
 import * as THREE from 'three/webgpu';
@@ -30,6 +32,7 @@ import { Birds, plantStands } from './life/birds/Birds.ts';
 import { Crabs } from './life/crabs/Crabs.ts';
 import { shoreLandOf } from './life/crabs/ShoreHomes.ts';
 import { FloorLife } from './life/FloorLife.ts';
+import { ISLAND_GRAPHICS, islandQuality, type ISLAND_RUNTIME_PARTS, type IslandQualityProfile } from './IslandQuality.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
@@ -44,7 +47,8 @@ import { buildChunkBorders } from './debug/ChunkBorders.ts';
 import { buildWindArrows } from './debug/WindArrows.ts';
 import { buildGrass, plantGrass, grassKind, setMeadowDensity } from './world/Grass.ts';
 import { buildYunpeng, yunpengKind, yunpengLights, setYunpengNight } from './world/Yunpeng.ts';
-import { landBounds, LAND_REACH } from './world/WorldShapes.ts';
+import { landBounds, LAND_REACH, ISLAND_PEAK } from './world/WorldShapes.ts';
+import { SEA_LEVEL } from './world/ChunkDerived.ts';
 import { bankShares, sampleField, surfaceHeights } from './world/ChunkMerge.ts';
 import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
@@ -67,7 +71,6 @@ import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
 import { PROPORTION_NAMES, type ProportionName, PROPORTIONS } from './characters/Proportions.ts';
 import { type Body, parseBodies } from './characters/Ages.ts';
-import { CharacterShadow } from './characters/CharacterShadow.ts';
 import { registerIslandClasses } from './world/IslandClasses.ts';
 import { HANMING, HANMING_LOOKS } from './characters/looks.ts';
 import type { GroundTextures } from './materials/GroundTextures.ts';
@@ -95,7 +98,9 @@ export interface IslandParts {
 	orbitMinDistance: number;
 	freeControls: FreeCameraControls;
 	trample: Trample;
-	characterShadow: CharacterShadow;
+	/** the island's layer of the runtime quality (IslandQuality.ts), which its stages register their
+	 * parts on (render's QualityParts.ts) */
+	quality: LayerParts<IslandQualityProfile, typeof ISLAND_RUNTIME_PARTS>;
 	textures: GroundTextures;
 	fallingLeaves: FallingLeaves | null;
 	worldCache: LoadedWorld;
@@ -167,10 +172,13 @@ export interface IslandFraming {
 	followFraming(): void;
 }
 
-/** The island's camera controls and the free flight's. */
+/** The island's layer of the runtime quality, its camera controls and the free flight's. */
 export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 
 	const { renderer, camera } = render;
+	// the island's quality settings as this page loads them (IslandQuality.ts), the layer its stages
+	// register their runtime parts on, each where the part is built (render's QualityParts.ts)
+	island.quality = render.qualityParts.layer( ISLAND_GRAPHICS, islandQuality() );
 	// the island's kinds for the kinds' view, registered before any of its materials builds
 	registerIslandClasses();
 	// The views are framed on the land once the world has loaded (frameLand): the island view just
@@ -224,15 +232,16 @@ export function createTrample( render: RenderParts, island: IslandParts ) {
 
 }
 
-/** The shadow map of what moves (the islanders, the birds). */
-export function createCharacterShadow( render: RenderParts, island: IslandParts ) {
+// the highest a bird flies (m over the sea), the top of the depth of the shadow map of what moves
+const AIR = 60;
 
-	const { sun } = render;
-	// Moving figures cast through a small map of their own that every receiver multiplies in. It
-	// must be installed before any receiving material is built.
-	const characterShadow = new CharacterShadow();
-	island.characterShadow = characterShadow;
-	characterShadow.install( sun );
+/** The shadow map of what moves (the islanders, the birds, the crabs): the render pipeline's
+ * (lighting/MovingShadows.ts), over the ground from the sea to the island's peak, its depth from
+ * AIR over the sea. Every receiver multiplies it in, so it is made before any receiving material is
+ * built. */
+export function createIslandShadows( render: RenderParts ) {
+
+	createMovingShadows( render, { low: SEA_LEVEL, high: ISLAND_PEAK, top: SEA_LEVEL + AIR } );
 
 }
 
@@ -380,14 +389,22 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	if ( island.birds ) {
 
 		scene.add( island.birds.mesh );
-		island.characterShadow.addCaster( island.birds.batch.shadowMesh );
+		render.movingShadows!.addCaster( island.birds.batch.shadowMesh );
 
 	}
 	// The sea floor's meadows and reef (life/FloorLife.ts), in the world's group: the refracted sun's
 	// map and the opaque prepass take them with the floor; its seagrass and Sargassum are plants,
 	// registered with the vegetation (`createVegetation`). The tier's `seaFloor` sets the share of
-	// the reef's colonies laid out, at load and on the running page (`advanceLife`).
-	island.floorLife = new FloorLife( habitat, shared, waveMaps, reefMap, render.quality.seaFloor );
+	// the reef's colonies laid out, at load (FloorLife reads it) and on the running page: a new share
+	// lays the reef out again, and the refracted sun's map is fitted and drawn again from scratch, as
+	// a load fits and draws it.
+	const floorLife = new FloorLife( habitat, shared, waveMaps, reefMap );
+	island.floorLife = floorLife;
+	island.quality.add( 'reef', ( q ) => {
+
+		if ( floorLife.setDensity( q.seaFloor ) ) render.refractedSun.reset();
+
+	} );
 	world.group.add( island.floorLife.group );
 	// (out of the sea's mirror, render/ocean/SeaMirror.ts: the swimmers that never reach the surface,
 	// and the floor's life, every kind of which stays deeper under the sea's level than the mirror's
@@ -395,6 +412,14 @@ export function createWorld( render: RenderParts, island: IslandParts ) {
 	// would otherwise run their vertices in the mirror for no pixel)
 	render.pipeline.seaMirror.leaveOut( ...island.seaLife.underSea(), island.floorLife.group );
 	island.fallingLeaves = TEST_MODE ? null : new FallingLeaves( { shared, fields, soil: textures.soil, wind, atlas: singleLeaf() } );
+	// whether they fall: the tier's `fallingLeaves`, at load and on the running page (none in the
+	// test mode)
+	if ( island.fallingLeaves ) island.fallingLeaves.enabled = island.quality.loaded.fallingLeaves;
+	island.quality.add( 'fallingLeaves', ( q ) => {
+
+		if ( island.fallingLeaves ) island.fallingLeaves.enabled = q.fallingLeaves;
+
+	} );
 	// (for the diagnostics)
 	island.worldInfo = { worldTriangles: world.triangles };
 	const { worldCache, t0 } = staged( island );
@@ -443,6 +468,9 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.compileDraws = compileDraws;
 	const grass = buildGrass( plantGrass( data.vegetation, data.rimGround, surfaceHeights( data ), bankShares( data ) ), shared );
 	island.grass = grass;
+	// the tier's `grassDensity` on the running page: the meadow's blades generated again on their
+	// next draw (the load's, the grass reads as it is built)
+	island.quality.add( 'meadow', ( q ) => setMeadowDensity( grass, q.grassDensity ) );
 	// The vegetation's kinds (vegetation/Registry.ts), in the order the scene draws them; every list
 	// of vegetation below reads it.
 	const vegetation = new Vegetation( ( sites, name ) => defaultPlant( shared, sites, name ) );
@@ -515,7 +543,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 
 		render.scene.add( island.crabs.group, island.crabs.sea );
 		render.refractedSun?.bindTerrain( island.crabs.sea, render.waveMaps );
-		for ( const mesh of island.crabs.casters ) island.characterShadow.addCaster( mesh );
+		for ( const mesh of island.crabs.casters ) render.movingShadows!.addCaster( mesh );
 
 	}
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,
@@ -605,10 +633,10 @@ export function holdOpaque( render: RenderParts, island: IslandParts, box: THREE
 
 /**
  * The island's part of a frame, a stage at a time, in the order a page calls them between the
- * render pipeline's (RenderStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
+ * render pipeline's (FrameStages.ts `FrameStages`): `moveCamera` after the weather and before the sky, `night` after the sky and before the
  * local lights, `tintSward` after them, `advanceLife` after the sea and before the relight,
- * `advanceIslanders`, `trample` and `castShadows` after it (the last once every islander has
- * moved) and before the draw.
+ * `advanceIslanders` and `trample` after it and before the draw, whose first pass draws the shadow
+ * map of what moves (render's lighting/MovingShadows.ts).
  */
 export interface IslandFrame {
 	/** The camera: the free flight, or the island view's glide, turn, zoom and hand. `time` is the
@@ -626,12 +654,8 @@ export interface IslandFrame {
 	advanceIslanders( dt: number ): void;
 	/** The trail through the meadow of `walkers`, or of the scene's own islander when null. */
 	trample( walkers: readonly TrampleWalker[] | null ): void;
-	/** The shadows of what moves (the islanders, the birds), in their map over the camera's view. */
-	castShadows(): void;
 }
 
-/** The island's frame stages on the built island. `view` is the app's camera view, read as each
- * frame comes: the island view alone turns and zooms. */
 // the camera's view-projection, for the swimmers' culling (`advanceLife`)
 const _view = new THREE.Matrix4();
 // The weather's mean wind for the birds (`advanceLife`): its level's speed, blowing from its heading
@@ -646,9 +670,11 @@ function meanWind( { level, heading }: { level: keyof typeof WIND_LEVELS; headin
 
 }
 
+/** The island's frame stages on the built island. `view` is the app's camera view, read as each
+ * frame comes: the island view alone turns and zooms. */
 export function createIslandFrame( render: RenderParts, island: IslandParts, { framing, view }: { framing: IslandFraming; view: { readonly camera: string } } ): IslandFrame {
 
-	const { renderer, scene, camera, sky, sun } = render;
+	const { renderer, camera, sky } = render;
 	const { controls, islandTurn, freeControls, trample } = island;
 	const { poseIslandView, followFraming } = framing;
 	// the night's share of what glows on the island, the yunpeng and the moon jellies (sky/DayCycle.ts
@@ -694,13 +720,7 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			island.birds?.update( render.simTime, render.paused ? 0 : dt, meanWind( render.weather.windTarget ), sky.elevation, walkers ?? [] );
 			// (the sun's elevation at each of the crabs' steps, from the day's hour now and its length)
 			island.crabs?.update( render.simTime, render.paused ? 0 : dt, ( t ) => sunElevationAt( render.dayCycle.hour + ( t - render.simTime ) * 24 / render.dayCycle.dayLength ), walkers ?? [] );
-			// (the tier's `seaFloor` on the running page: a new share lays the reef out again, and the
-			// refracted sun's map is fitted and drawn again from scratch, as a load fits and draws it)
-			if ( island.floorLife.setDensity( render.runtimeQuality.seaFloor ) ) render.refractedSun.reset();
-			// (and its `grassDensity`: the meadow's blades generated again on their next draw)
-			setMeadowDensity( island.grass, render.runtimeQuality.grassDensity );
 			island.floorLife.update( render.simTime, render.paused ? 0 : dt, camera, renderer.domElement.height );
-			if ( island.fallingLeaves ) island.fallingLeaves.enabled = render.runtimeQuality.fallingLeaves;
 			island.fallingLeaves?.update( render.simTime, freeControls.enabled ? camera.position : controls.target, camera.position );
 
 		},
@@ -710,9 +730,6 @@ export function createIslandFrame( render: RenderParts, island: IslandParts, { f
 			island.characters?.update( render.simTime, render.paused ? 0 : dt );
 
 		},
-
-		// the shadow map of what moves, over the camera's view (characters/CharacterShadow.ts)
-		castShadows: () => island.characterShadow.update( renderer, scene, sun, camera ),
 
 		trample( walkers ) {
 

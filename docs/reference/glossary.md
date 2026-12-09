@@ -92,9 +92,10 @@ Pre-exposure
   reader in scene units divides out (`packages/render/post/PreExposure.ts`).
 
 Quality tier
-: A named set of the settings that a frame's cost depends on, all in one table
-  (`packages/render/Quality.ts`): high (the reference), medium and low, the settings menu's
-  presets. A tier changes the cost, never the weather, the clock or the lighting.
+: A named set of the settings that a frame's cost depends on, one row in each layer's quality
+  table (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`), merged by the app
+  (`app/Graphics.ts`): high (the reference), medium and low, the settings menu's presets. A tier
+  changes the cost, never the weather, the clock or the lighting.
 
 Scene jump
 : A move of a loaded page to another scene (`establishScene` in

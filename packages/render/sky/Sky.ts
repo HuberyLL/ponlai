@@ -13,6 +13,7 @@ import { EnvironmentPrefilter } from './Prefilter.ts';
 import { Atmosphere, SUN_ILLUMINANCE } from './Atmosphere.ts';
 import { Clouds } from './Clouds.ts';
 import type { CloudViewScale } from './CloudModel.ts';
+import type { QualityProfile } from '../Quality.ts';
 import { NightSky } from './NightSky.ts';
 import { Lightning } from '../weather/Lightning.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -689,7 +690,7 @@ export class Sky {
 	 * (by day under a clear sky they lifted the sky's irradiance on level ground about 2.7 times,
 	 * the ambient on lit open ground about 2.3 times). The ground layer's aerosols the land still
 	 * takes, and its key does not lose to them either: kept so, as the land's sky gain is set on
-	 * it (AmbientRelight.ts PROBE_SKY). The land's specular so reflects a horizon without the fog
+	 * it (AmbientRelight.ts `probeSky`). The land's specular so reflects a horizon without the fog
 	 * layer, the sea one with it. With no fog layer (cloudy and overcast, and once the sun is a
 	 * degree below the horizon, without the deep sea fog) the two are the same light; the deep sea
 	 * fog (`?seaFog`) and the parked fog weather's droplets are left out of the land's light too.
@@ -727,7 +728,7 @@ export class Sky {
 
 	/** Periodic bakes whose irradiance is still being read back: a paused page that starts one draws
 	 * frames while it is in flight, so the settled signal waits for it, and a stepped clip waits until
-	 * none is (RenderStages.ts `settleFrame`, assemble/SceneFrame.ts `loop.step`). */
+	 * none is (FrameStages.ts `settleFrame`, assemble/SceneFrame.ts `loop.step`). */
 	get readbacks(): number { return this.irradiancePending; }
 
 	get transitioning(): boolean { return this.transitionDuration > 0 && this.transitionElapsed < this.transitionDuration; }
@@ -788,6 +789,20 @@ export class Sky {
 
 	}
 
+	/** Applies the tier's runtime settings of the sky (Quality.ts RUNTIME_PARTS `sky`): the cloud
+	 * view, the clouds' panorama, march and shadow refresh, the environment's cadence and its source
+	 * (a new width bakes the sky again as a load does). */
+	applyQuality( q: Readonly<Pick<QualityProfile, 'cloudView' | 'cloudDome' | 'cloudMarch' | 'cloudShadowRows' | 'environmentEvery' | 'environmentSource'>> ): void {
+
+		this.setCloudView( q.cloudView );
+		this.clouds.setDome( q.cloudDome.width, q.cloudDome.height, q.cloudDome.strideX, q.cloudDome.strideY );
+		this.clouds.setMarch( q.cloudMarch );
+		this.clouds.setShadowRefresh( q.cloudShadowRows );
+		this.setEnvironmentCadence( q.environmentEvery );
+		this.setEnvironmentSource( q.environmentSource );
+
+	}
+
 	/** Refresh the environment (PMREM) on every `every`-th periodic bake only; the panoramas and
 	 * irradiance keep their cadence, and explicit bakes always refresh it. */
 	setEnvironmentCadence( every: number ): void {
@@ -800,7 +815,7 @@ export class Sky {
 	/** Compile the bake's and the clouds' pipelines ahead of their first use (startup calls this
 	 * while the world generates). Bakes wait for it: a draw whose pipeline it is still creating would
 	 * be skipped (see the header). The returned promise rejects if a compile fails, for the caller
-	 * to report (main.ts awaits it before the loop); the bakes waiting on it go ahead. */
+	 * to report (the warm-up stage awaits it before the loop, RenderStages.ts `awaitWarmUp`); the bakes waiting on it go ahead. */
 	warm( r: THREE.WebGPURenderer = this.renderer ): Promise<void> {
 
 		const compiled = this.precompile( r );

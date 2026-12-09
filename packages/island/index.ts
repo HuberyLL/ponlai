@@ -6,12 +6,11 @@
 // It holds re-exports only; no module it loads awaits or reads a browser global at load
 // (tools/repo/verify-entry-points.mjs). The wind probe (debug/WindProbe.ts), which the app loads on
 // demand, is a lazy entry point (tools/repo/layers.json).
-export { awaitWorld, bakeIslandGround, createBirdSplash, createCharacterShadow, createIslandCamera, createIslandFrame, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';
+export { awaitWorld, bakeIslandGround, createBirdSplash, createIslandCamera, createIslandFrame, createIslandShadows, createLand, createTrample, createVegetation, createWorld, createWorldViews, holdOpaque, registerIslandHistories, surfCoast } from './IslandStages.ts';
 export type { IslandFraming, IslandParts } from './IslandStages.ts';
 export { isCameraInputTarget } from './camera/FreeCameraControls.ts';
 export { CAMERA_KEYS, CLICK_SLOP, IslandCameraControls, type CameraAction } from './camera/IslandCameraControls.ts';
 export { ISLAND_NEAREST, farthestDistance, frameIsland, startDistance } from './camera/IslandFraming.ts';
-export { CharacterShadow } from './characters/CharacterShadow.ts';
 export { PROPORTIONS, PROPORTION_NAMES } from './characters/Proportions.ts';
 export type { ProportionName } from './characters/Proportions.ts';
 export { FIGURE_HEIGHT, Villagers, animate, loadVillager } from './characters/Villagers.ts';

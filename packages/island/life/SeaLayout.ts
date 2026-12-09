@@ -133,7 +133,7 @@ function routeReach( K: Kind ): number {
 }
 
 // The homes of a kind, each with its own stream, and the route from each until `count` are made (a
-// step a route, for the growth). The homes are taken farthest first: each next home is the free
+// step a route, all run at once). The homes are taken farthest first: each next home is the free
 // candidate (kept `apart` from its own kind and CROSS_APART from its spread's other kinds) farthest
 // from the homes laid so far, its own kind's at their distance and its spread's other kinds' at
 // CROSS_NEAR of theirs (`nearest`), the hash's order kept among equals; the first a kind takes is

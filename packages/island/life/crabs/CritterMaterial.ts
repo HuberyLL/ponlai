@@ -254,7 +254,7 @@ export function critterInputs( records: Element, bodies: Element, limbs: Element
 
 }
 
-/** The crustaceans' depth in the shadow map of what moves (characters/CharacterShadow.ts
+/** The crustaceans' depth in the shadow map of what moves (render's lighting/MovingShadows.ts
  * `addCaster`): the same pose, no colour. */
 export function makeCritterShadowMaterial( records: Element, bodies: Element, limbs: Element ): THREE.MeshBasicNodeMaterial {
 
@@ -263,7 +263,7 @@ export function makeCritterShadowMaterial( records: Element, bodies: Element, li
 	const { pose, place } = critterInputs( records, bodies, limbs );
 	mat.positionNode = Fn( () => place( pose().element( 0 ) ) )();
 	mat.colorWrite = false;
-	// (as the map's own material: CharacterShadow.ts)
+	// (as the map's own material: MovingShadows.ts)
 	mat.blending = THREE.NoBlending;
 	mat.side = THREE.DoubleSide;
 	return mat;

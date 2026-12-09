@@ -44,7 +44,7 @@
 //   layer that reads it. (A layer's reader takes only its own names and those below it, so a read
 //   above the declaring layer cannot type-check: this check sees the other way round.) A read is a call `<any>.get( 'name' )`, `.has`, `.getAll` or `.prefixed`
 //   (a prefix), or `numberSetting( 'name', ... )`, in a file under `packages/` or `app/`, comments left out; a
-//   read through a helper of its own (WorldStart.ts `intParam`) is not seen.
+//   read through a helper of its own is not seen.
 //
 // Output: a summary line on stdout (with --write, first a line saying the table was rewritten),
 // then PASS or FAIL with the failures. --write rewrites docs/reference/url-options.md's table.

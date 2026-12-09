@@ -233,8 +233,10 @@ class, and declare every texture it binds as a read: the attachment load and sto
 discard what nothing declares. Never add it as an `rtt()` inside another pass's material, or as a
 call made outside the graph (`post/Pipeline.ts`).
 
-Check: the lint rule `ponlai/pass-on-graph` (`rtt()`, `convertToTexture()`);
-`tools/render/verify-framegraph.mjs` (the declarations); the reads need judgement.
+Check: the lint rule `ponlai/pass-on-graph` (`rtt()`, `convertToTexture()`; outside
+`post/graph/` and `three/`, `.setRenderTarget(` and `.render(` or `.renderAsync(` on the
+`renderer`, except in the files of its shrink-only list); `tools/render/verify-framegraph.mjs` (the
+declarations); the reads need judgement.
 
 ### Previous-frame data
 

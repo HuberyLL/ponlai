@@ -28,8 +28,8 @@ type V3 = THREE.Node<'vec3'>;
 // through to the far side (VegetationLighting), the feathers' (characters/FigureSurfaces.ts), the
 // terrain's terminator
 // (lighting/Underwater.ts), and the shadows that bound them: the sun's map is drawn along the
-// lifted direction (main.ts passes it to SunShadow, and the shadow map of what moves follows it:
-// characters/CharacterShadow.ts), and the meadow's layer shades its blades and the ground under
+// lifted direction (the frame stages pass it to SunShadow, and the shadow map of what moves follows it:
+// MovingShadows.ts), and the meadow's layer shades its blades and the ground under
 // them along it (`liftKeyWorld`, MeadowLayer.ts `meadowLayerDepth`), as the meadow's screen-space shadows
 // do (post/MeadowShadows.ts). Lit faces, highlights and shadows so turn to one side together;
 // with only the diffuse lifted, the dusk's highlights and back light still faced the grazing sun,
@@ -100,7 +100,7 @@ export function liftedKeyHeight( shading: KeyLiftShading, key: THREE.Vector3, mo
 
 /** The key's world direction `key` (the moon's if `moon`) lifted by the lift `shading` (Sky.ts
  * `keyLift`), into `target`: the direction the surfaces take its light from and the sun's map is
- * drawn along (main.ts, SunShadow.ts); `key` itself where nothing lifts it. */
+ * drawn along (FrameStages.ts, SunShadow.ts); `key` itself where nothing lifts it. */
 export function liftedKeyDirection( shading: KeyLiftShading, key: THREE.Vector3, moon: boolean, target: THREE.Vector3 ): THREE.Vector3 {
 
 	const { lifted: l, lift, moon: fixed } = lifted( shading, key, moon );

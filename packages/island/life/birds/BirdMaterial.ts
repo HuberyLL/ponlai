@@ -230,7 +230,7 @@ function birdInputs( records: Element, shapes: Element, joints: Element, vertice
 
 }
 
-/** The birds' depth in the shadow map of what moves (characters/CharacterShadow.ts `addCaster`):
+/** The birds' depth in the shadow map of what moves (render's lighting/MovingShadows.ts `addCaster`):
  * the same pose, lifted by the same waves, no colour. */
 export function makeBirdShadowMaterial( records: Element, shapes: Element, joints: Element, vertices: number, waves: BirdWaves | null = null ): THREE.MeshBasicNodeMaterial {
 
@@ -244,7 +244,7 @@ export function makeBirdShadowMaterial( records: Element, shapes: Element, joint
 
 	} )();
 	mat.colorWrite = false;
-	// (as the map's own material: CharacterShadow.ts)
+	// (as the map's own material: MovingShadows.ts)
 	mat.blending = THREE.NoBlending;
 	mat.side = THREE.DoubleSide;
 	return mat;
