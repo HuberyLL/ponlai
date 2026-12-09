@@ -206,7 +206,8 @@ export const gtaoView = {
 };
 
 /** Sets the receivers' switch (`enabled`) from the setting at once, so a draw before the next frame
- * takes a new choice (RenderStages.ts `applySkyQuality`; the frame sets it again: Pipeline.ts). */
+ * takes a new choice (the `screenShade` part, RenderStages.ts `createLight`; the frame sets it again:
+ * Pipeline.ts). */
 export function applyScreenAO(): void {
 
 	gtaoView.enabled.value = gtaoOn() ? 1 : 0;

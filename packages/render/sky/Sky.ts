@@ -13,6 +13,7 @@ import { EnvironmentPrefilter } from './Prefilter.ts';
 import { Atmosphere, SUN_ILLUMINANCE } from './Atmosphere.ts';
 import { Clouds } from './Clouds.ts';
 import type { CloudViewScale } from './CloudModel.ts';
+import type { QualityProfile } from '../Quality.ts';
 import { NightSky } from './NightSky.ts';
 import { Lightning } from '../weather/Lightning.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -785,6 +786,20 @@ export class Sky {
 		if ( width === this.reflectionSource.width ) return;
 		this.reflectionSource.setSize( width, width / 2 );
 		if ( this.initialized ) markSkyRetune();
+
+	}
+
+	/** Applies the tier's runtime settings of the sky (Quality.ts RUNTIME_PARTS `sky`): the cloud
+	 * view, the clouds' panorama, march and shadow refresh, the environment's cadence and its source
+	 * (a new width bakes the sky again as a load does). */
+	applyQuality( q: Readonly<Pick<QualityProfile, 'cloudView' | 'cloudDome' | 'cloudMarch' | 'cloudShadowRows' | 'environmentEvery' | 'environmentSource'>> ): void {
+
+		this.setCloudView( q.cloudView );
+		this.clouds.setDome( q.cloudDome.width, q.cloudDome.height, q.cloudDome.strideX, q.cloudDome.strideY );
+		this.clouds.setMarch( q.cloudMarch );
+		this.clouds.setShadowRefresh( q.cloudShadowRows );
+		this.setEnvironmentCadence( q.environmentEvery );
+		this.setEnvironmentSource( q.environmentSource );
 
 	}
 

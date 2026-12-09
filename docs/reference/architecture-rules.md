@@ -454,7 +454,10 @@ render pipeline's in [Quality.ts](../../packages/render/Quality.ts) and
 [IslandQuality.ts](../../packages/island/IslandQuality.ts)). The app merges the parts it builds
 ([Graphics.ts](../../app/Graphics.ts), `createGraphics`, which throws on a field, option or part
 that two layers declare), and the entry refuses a `tier.*` option that names no layer's field. A
-layer reads its own row, with the `tier.*` options of its own fields over it.
+layer reads its own row, with the `tier.*` options of its own fields over it. The stage that builds
+a runtime part registers the function that applies its settings
+([QualityParts.ts](../../packages/render/QualityParts.ts)), and a page throws before its first
+frame when a part its layers declare has none.
 
 **Why:** one entrance reports a mistyped option, and the docs' list of the options is generated from
 the tables instead of being kept by hand.

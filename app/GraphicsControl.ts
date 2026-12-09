@@ -3,10 +3,12 @@
 // The app's side of the game's graphics menu (game/front/Front.ts `GraphicsControl`): it holds the
 // player's choice (GraphicsSettings.ts: the stored record, or this load's tier's preset), stores
 // every change and applies it at once: the runtime settings the change moves between the profiles
-// the two records build (GraphicsOptions.ts `graphicsProfile`, `changedSettings`), through the
-// render pipeline's own setters (the render's pixel counts, the upscaling and the dynamic resolution
-// through the frame's sizing, `setResolution`; the frame-rate cap through the pacer, `setRate`; the
-// rest through `applySkyQuality`, with the profile's other runtime settings as they stand). A
+// the two records build (Graphics.ts, the merged model's `graphicsProfile` and `changedSettings`),
+// over every layer's profile as this load built it, through the render pipeline's own setters (the
+// render's pixel counts, the upscaling and the dynamic resolution through the frame's sizing,
+// `setResolution`; the frame-rate cap through the pacer, `setRate`; the rest through the parts each
+// layer registered, `applyQuality`, with the profile's other runtime settings as they stand; a
+// layer the page does not build, the island's under the title, is skipped there). A
 // preset of another tier than this load's applies the same way, its tier's own settings with it:
 // the tiers differ in runtime settings only. Detecting the settings again forgets the stored record
 // and the remembered measurement and reloads, and the next load measures the GPU as a first visit
@@ -39,7 +41,7 @@ function setPath( target: Record<string, unknown>, path: string, value: unknown 
 export function createGraphicsControl( render: RenderParts, frame: SceneFrame, game: Game | null, start: GraphicsRecord, stores: boolean ): GraphicsControl {
 
 	let record = start;
-	// the live part of the profile, as this load built it and as the player changes it
+	// the live part of every layer's profile, as this load built it and as the player changes it
 	const runtime = GRAPHICS.profile( render.qualityTier );
 
 	const change = ( next: GraphicsRecord ) => {
@@ -52,7 +54,7 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		if ( sizing.length && 'dynamic' in runtime.render ) frame.sizing.setResolution( runtime.render.dynamic, record.base );
 		// the rate this load built is the pacer's own (its fallback on a fast display stays), any other a fixed cap
 		if ( changed.includes( 'frameRate' ) ) frame.pacer.setRate( runtime.frameRate === render.quality.frameRate ? 'auto' : runtime.frameRate );
-		if ( changed.some( ( path ) => ! sizing.includes( path ) && path !== 'frameRate' ) ) render.applySkyQuality( runtime );
+		if ( changed.some( ( path ) => ! sizing.includes( path ) && path !== 'frameRate' ) ) render.applyQuality( runtime );
 
 	};
 

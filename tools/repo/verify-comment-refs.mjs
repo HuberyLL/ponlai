@@ -25,7 +25,7 @@
 //   (`docs/reference/tools.md`); a bare one (`summary.md`, `owner.json`) is not.
 // - Rule B, the name is in the file. A file name that resolves, followed directly (spaces and at
 //   most one line break of the same comment between them; a parenthesis, a comma or a colon ends
-//   the reference) by an identifier in backticks (`RenderStages.ts \`applySkyQuality\``, `()` after
+//   the reference) by an identifier in backticks (`RenderStages.ts \`createLight\``, `()` after
 //   it allowed) or by an ALL_CAPS constant of three or more characters (`Quality.ts
 //   RUNTIME_SETTINGS`), claims that the name is in that file: it must occur as a whole word in the
 //   text of a file the name resolves to (any one of them, for a bare name several files share).

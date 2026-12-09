@@ -173,9 +173,10 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	// server, ?debug or ?profile only
 	const DEBUG = !! import.meta.env?.DEV || params.has( 'debug' ) || profiler !== null;
 	// The quality tier (Quality.ts): its load-time settings are read as the parts they shape are
-	// built, its runtime ones applied by applySkyQuality. The app chose it with the settings, since
-	// the anti-aliasing mode and other load-time settings are read as the modules load; an app that
-	// installed none builds the `quality` option's, else high (`loadTier`, as those modules read it).
+	// built, its runtime ones applied by the parts registered for them (QualityParts.ts). The app
+	// chose it with the settings, since the anti-aliasing mode and other load-time settings are read
+	// as the modules load; an app that installed none builds the `quality` option's, else high
+	// (`loadTier`, as those modules read it).
 	const qualityTier = loadTier();
 	const quality = qualityProfile( qualityTier );
 	await createRenderer( render, { profiler, mark: ( name ) => profiler?.mark( name ), DEBUG, qualityTier, quality, setStatus: ( s ) => host.status( s ) } );
@@ -251,6 +252,8 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	primeSharedBuilds( render );
 	await content.afterShared?.( scene );
 
+	// every runtime part every registered layer declares is registered by now (QualityParts.ts `seal`)
+	render.qualityParts.seal();
 	render.mark( 'loop' );
 	host.progress?.( 'loop' );
 	startSceneLoop( running, content.wrapLoop );

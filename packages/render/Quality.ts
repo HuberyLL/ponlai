@@ -38,8 +38,10 @@
 // Two kinds of setting:
 // - load-time: compiled into materials or the frame graph (shader loops, pass structure, map
 //   sizes), read once while they are built, so they change only with a reload;
-// - runtime: setters the app applies through `applySkyQuality` (RenderStages.ts) at load; debug
-//   code can override them there (`s.applyQuality( { ... } )`) to time one at a time.
+// - runtime: applied at load and on a running page by the part of the scene that owns each one,
+//   as `RUNTIME_PARTS` declares and the stage that builds the part registers (QualityParts.ts),
+//   or read by the frame (`RUNTIME_READ`); debug code can override them
+//   (`s.applyQuality( { ... } )`) to time one at a time.
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
 // output targets; its `mirrorScale` is a runtime one), `post` (`PostOptions` for `new Pipeline`; its
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
@@ -142,44 +144,44 @@ export interface QualityProfile {
 	render: RenderScaleRule;
 	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
 	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, is a
-	// runtime setting (`applySkyQuality`: ocean/SeaMirror.ts `setScale`)
+	// runtime setting (the `seaMirror` part: ocean/SeaMirror.ts `setScale`)
 	water: WaterQuality;
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts); the
-	// grid's width and height are a runtime setting (`applySkyQuality`: weather/VolumetricHaze.ts
+	// grid's width and height are a runtime setting (the `hazeGrid` part: weather/VolumetricHaze.ts
 	// `setGrid`)
 	post: Pick<PostOptions, 'hazeGrid'>;
 	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; runs
 	// only with the meadow's screen-space shadows; `flags.gtao` overrides it; the screen-space shadows
 	// over the whole scene run that prepass too, post/MeadowShadows.ts)
-	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
+	// runtime: the `screenShade` part (post/MeadowShadows.ts `setScreenShade`)
 	ao: boolean;
 	// the meadow's screen-space shadows over the vegetation's depth (post/MeadowShadows.ts): without
 	// them the blades take the coarse shadow of their heights alone, and the ambient occlusion, which
 	// reads the same depth, is off too; `flags.meadowShadows` overrides it
-	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
+	// runtime: the `screenShade` part (post/MeadowShadows.ts `setScreenShade`)
 	meadowShadows: boolean;
 	// whether those shadows reach the whole scene (the ground, the stones and the bamboo, from the
 	// opaque depth prepass); only with them; `flags.ssShadow` overrides it
-	// runtime: applied by RenderStages.ts `applySkyQuality` (post/MeadowShadows.ts `setScreenShade`)
+	// runtime: the `screenShade` part (post/MeadowShadows.ts `setScreenShade`)
 	contactShadows: boolean;
 	// the side of the sun's shadow map in texels: the shadows' penumbra is measured in texels, so a
 	// larger map draws sharper ones
-	// runtime: applied by RenderStages.ts `applySkyQuality` (the sun's `shadow.mapSize`, the map
-	// drawn again from scratch)
+	// runtime: the `sunShadowMap` part (lighting/SunShadow.ts `setMapSize`, the map drawn again from
+	// scratch)
 	sunShadowMap: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
-	// runtime: applied by RenderStages.ts `applySkyQuality` (materials/TextureFiltering.ts
-	// `setTextureFiltering`: the textures' samplers made again)
+	// runtime: the `textureFiltering` part (materials/TextureFiltering.ts `setTextureFiltering`: the
+	// textures' samplers made again)
 	textureFiltering: number;
 	// the rain veil's shells and the sea's ripple layers
-	// runtime: applied by RenderStages.ts `applySkyQuality` (weather/Rain.ts `setRainShading`: the
-	// uniforms its branches read)
+	// runtime: the `rainShading` part (weather/Rain.ts `setRainShading`: the uniforms its branches
+	// read)
 	rainShading: { veilShells: number; rippleLayers: number };
 	// the environment's PMREM source width (the atlases filtered from it keep their size)
-	// runtime: applied by RenderStages.ts `applySkyQuality` (`Sky.setEnvironmentSource`: a new width
-	// bakes the sky again as a load does)
+	// runtime: the `sky` part (`Sky.setEnvironmentSource`: a new width bakes the sky again as a load
+	// does)
 	environmentSource: number;
 	// the frame rate the loop holds on a display faster than that (post/FramePacer.ts: 60 renders on
 	// every second refresh at 120 Hz), or 0 to render on every refresh
@@ -190,8 +192,8 @@ export interface QualityProfile {
 	// applied to: post/FSR.ts `setSharpening`
 	sharpening: number;
 
-	// ---- runtime: all read by RenderStages.ts `applySkyQuality`, which applies them to the parts
-	// named below, and kept as the app's runtime quality (`runtimeQuality`), which the frame reads
+	// ---- runtime: each applied by its part (`RUNTIME_PARTS`) to the setter named below, or read by
+	// the frame from the runtime quality as last applied (RenderStages.ts `runtimeQuality`)
 	// applied to: `Sky.setCloudView`
 	cloudView: CloudViewScale;
 	// the cloud panorama's size and its refresh pattern (one texel of every strideX x strideY per frame)
@@ -224,7 +226,8 @@ export interface QualityProfile {
 export type QualityTable<P> = Readonly<Record<QualityTier, Readonly<P>>>;
 
 /** A layer's runtime parts: each part of the scene that applies runtime settings, by name, with the
- * paths of the settings it applies, in the order the parts apply. */
+ * paths of the settings it applies, in the order the parts apply. The stage that builds a part
+ * registers its function (QualityParts.ts). */
 export type RuntimeParts = Readonly<Record<string, readonly string[]>>;
 
 /** The render pipeline's runtime parts, in the order they apply. */

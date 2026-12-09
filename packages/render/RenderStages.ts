@@ -46,7 +46,9 @@ import { createDisplayTables } from './look/DisplayLook.ts';
 import type { Look } from './look/Look.ts';
 import { DAY_PRESETS, type DayPreset, DayCycle, sunRising, duskForce, nightAmbientShare } from './sky/DayCycle.ts';
 import { isParkedWeather, WEATHER_PRESETS, type WeatherName, isWindLevel, type WindLevel, Weather, type TunedField, type WeatherState, cloudedShare, type WindChoice } from './sky/Weather.ts';
-import type { QualityProfile, QualityTier } from './Quality.ts';
+import type { QualityProfile, QualityTier, RUNTIME_PARTS } from './Quality.ts';
+import { RENDER_GRAPHICS } from './GraphicsOptions.ts';
+import { QualityParts, type LayerParts } from './QualityParts.ts';
 import { Wind, weatherWind } from './weather/Wind.ts';
 import { Rain, setRainShading } from './weather/Rain.ts';
 import { OceanFFT } from './ocean/OceanFFT.ts';
@@ -215,8 +217,12 @@ export interface RenderParts extends RenderHost {
 	lastWeatherSignature: string;
 	cloudOverride: number | null;
 	skyQuality: { value: QualityTier };
-	applySkyQuality: ( q?: Readonly<QualityProfile> ) => void;
-	runtimeQuality: Readonly<QualityProfile>;
+	/** the runtime parts' registry (QualityParts.ts), which upper layers register theirs on too */
+	qualityParts: QualityParts;
+	/** Applies any layers' runtime settings through their parts and announces it (a scene event). */
+	applyQuality: ( q: object ) => void;
+	/** the render pipeline's runtime settings as last applied (the loaded ones until then) */
+	readonly runtimeQuality: Readonly<QualityProfile>;
 	lighting: { skyFill: number };
 	applyEnvironmentFill: ( fill: number ) => void;
 	sun: THREE.DirectionalLight;
@@ -282,7 +288,8 @@ export interface SubmergedWorld {
 interface StageParts {
 	/** the scene the app loaded */
 	loaded: SceneOptions;
-	runtime: { refractedSun: RefractedSun | null };
+	/** the render pipeline's layer of the runtime parts, which its stages register on */
+	qualityLayer: LayerParts<QualityProfile, typeof RUNTIME_PARTS>;
 	/** the haze's tables, made from the look (`createSky`), which `prepareHaze` reads */
 	hazeTables: HazeTables;
 	hazeReady: boolean;
@@ -348,6 +355,18 @@ export function setUpRenderer( render: RenderParts ) {
 	render.submitBatch = new SubmitBatch( gpuDevice<SubmitDevice>( renderer ), { debug: DEBUG } );
 	// the settled signal counts the async pipeline compiles in flight (post/Settled.ts; debug only)
 	if ( DEBUG ) watchPipelines( gpuDevice( renderer ) );
+	// The runtime quality's registry (QualityParts.ts): its parts registered by the stages that build them.
+	const qualityParts = new QualityParts();
+	render.qualityParts = qualityParts;
+	const qualityLayer = qualityParts.layer( RENDER_GRAPHICS, render.quality );
+	staged( render ).qualityLayer = qualityLayer;
+	Object.defineProperty( render, 'runtimeQuality', { get: () => qualityLayer.current, enumerable: true } );
+	render.applyQuality = ( q ) => {
+
+		qualityParts.apply( q );
+		renderEvent( 'apply quality' );
+
+	};
 
 }
 
@@ -456,8 +475,7 @@ export function createSky( render: RenderParts, { scene: loaded, seaFog, dayFog,
 export function createLight( render: RenderParts, { look }: { look: LocalLightsTables & Pick<Look, 'ambient'> } ) {
 
 	const { qualityTier, quality, scene, sky, dayCycle } = render;
-	const { loaded } = staged( render );
-	render.applySkyQuality = applySkyQuality;
+	const { loaded, qualityLayer } = staged( render );
 	render.applyEnvironmentFill = applyEnvironmentFill;
 	// the local lights' registry, which the island's kinds of light join (LocalLights.ts)
 	render.localLights = createLocalLights( look );
@@ -471,58 +489,24 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	render.lastWeatherSignature = '';
 	render.cloudOverride = loaded.clouds;
 	render.skyQuality = { value: qualityTier };
-	// The tier's runtime settings (a debug override may replace some of them: `s.applyQuality( { ... } )`).
-	const runtime = { refractedSun: null as RefractedSun | null };
-	staged( render ).runtime = runtime;
-	function applySkyQuality( q: Readonly<QualityProfile> = quality ): void {
-
-		sky.setCloudView( q.cloudView );
-		sky.clouds.setDome( q.cloudDome.width, q.cloudDome.height, q.cloudDome.strideX, q.cloudDome.strideY );
-		sky.clouds.setMarch( q.cloudMarch );
-		sky.clouds.setShadowRefresh( q.cloudShadowRows );
-		sky.setEnvironmentCadence( q.environmentEvery );
-		// the environment's source: a new width bakes the sky again as a load does (Sky.ts)
-		sky.setEnvironmentSource( q.environmentSource );
-		render.rain?.setQuality( q.rainDrops );
-		// the veil's shells and the ripples' layers: uniforms the rain's branches read (weather/Rain.ts)
-		setRainShading( q.rainShading );
-		setSharpening( q.sharpening );
-		render.pipeline?.setEffects( q.effects );
-		if ( runtime.refractedSun ) runtime.refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate );
-		// the sun's map drawn again from scratch, as a fresh load draws it (SunShadow `invalidate`; the
-		// settled signal waits for it), and the haze's shadow, which accumulates its reads of the map
-		// over frames, started again from it (VolumetricHaze `invalidate`)
-		const redrawSunShadow = () => {
-
-			render.sunShadow?.invalidate();
-			render.pipeline?.air.invalidate();
-
-		};
-		// the sun's map: three's shadow pass draws at the new size
-		if ( render.sun && render.sun.shadow.mapSize.x !== q.sunShadowMap ) {
-
-			render.sun.shadow.mapSize.set( q.sunShadowMap, q.sunShadowMap );
-			redrawSunShadow();
-
-		}
-		render.pipeline?.seaMirror.setScale( q.water.mirrorScale );
-		// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
-		// built again and its shadow's history dropped
-		render.pipeline?.air.setGrid( q.post.hazeGrid );
-		// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
-		// receivers taking what a page built without them takes, from the next draw on
-		setScreenShade( q.meadowShadows, q.contactShadows, q.ao );
-		applyScreenAO();
-		// the surfaces' anisotropic filtering (materials/TextureFiltering.ts): their samplers made again,
-		// and the sun's map drawn again from scratch, as it holds the leaves' shapes their alpha tests cut
-		// through those samplers
-		if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow();
-		render.runtimeQuality = q;
-		renderEvent( 'apply quality' );
-
-	}
-	render.runtimeQuality = quality;
-	applySkyQuality();
+	// The tier's runtime settings, each applied by its part (Quality.ts RUNTIME_PARTS, QualityParts.ts).
+	// The parts that exist by now register and apply once here, where a load applies them; the others
+	// register where they are made, which reads the loaded values. A new map size or new samplers draw
+	// the sun's map again from scratch (SunShadow `invalidate`, which the settled signal waits for) and
+	// restart the haze's shadow, which accumulates its reads of the map (VolumetricHaze `invalidate`).
+	const redrawSunShadow = () => { render.sunShadow?.invalidate(); render.pipeline?.air.invalidate(); };
+	qualityLayer.add( 'sky', ( q ) => sky.applyQuality( q ) );
+	// the veil's shells and the ripples' layers: uniforms the rain's branches read (weather/Rain.ts)
+	qualityLayer.add( 'rainShading', ( q ) => setRainShading( q.rainShading ) );
+	qualityLayer.add( 'sharpening', ( q ) => setSharpening( q.sharpening ) );
+	// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
+	// receivers taking what a page built without them takes, from the next draw on
+	qualityLayer.add( 'screenShade', ( q ) => { setScreenShade( q.meadowShadows, q.contactShadows, q.ao ); applyScreenAO(); } );
+	// the surfaces' anisotropic filtering (materials/TextureFiltering.ts): their samplers made again,
+	// and the sun's map drawn again from scratch, as it holds the leaves' shapes their alpha tests cut
+	// through those samplers
+	qualityLayer.add( 'textureFiltering', ( q ) => { if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow(); } );
+	render.applyQuality( quality );
 	scene.add( sky.dome, sky.lightning.group );
 	render.lighting = { skyFill: 1 };
 	// The environment's intensity: the fill times what takes the displayed environment's texels to
@@ -552,6 +536,8 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	const sunShadow = new SunShadow( sun, { bias: 0.01 } );
 	render.sunShadow = sunShadow;
 	sunShadow.install();
+	// the map's size: three's shadow pass draws at the new size, from scratch
+	qualityLayer.add( 'sunShadowMap', ( q ) => { if ( sunShadow.setMapSize( q.sunShadowMap ) ) redrawSunShadow(); } );
 	// Cloud shadowing shares the density field in the visible/reflected sky. Bake its long solar
 	// path once at low resolution, then sample the same transmission on every receiver, including
 	// those beyond the island's shadow map (the sea floor seen through the water).
@@ -811,6 +797,7 @@ export function publishSkyLight( render: RenderParts ) {
 export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraPasses, look }: { rainCeiling: number; extraPasses: readonly ExtraPass[]; look: Pick<Look, 'sea' | 'display'> } ) {
 
 	const { profiler, DEBUG, quality, renderer, scene, waterScene, rainScene, camera, sky, wind, sun, sunShadow } = render;
+	const { qualityLayer } = staged( render );
 	// tidewater's two wave systems at the prevailing heading (Wind.ts `spectrumWind`) and tidewater's
 	// sea state for the wind (OceanSpectrum.ts `seaState`: its fetch, choppiness and swell), rebuilt
 	// whenever the weather's wind speed or heading changes (`setWind`, below in the frame loop: the
@@ -829,7 +816,9 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	render.waveMaps = waveMaps;
 	// the sea's gusts, slicks and windrows (the water's roughness)
 	render.seaDetail = new SeaDetail( shared, look.sea.detail );
-	render.rain = new Rain( { count: render.runtimeQuality.rainDrops, ceiling: rainCeiling } );
+	const rain = new Rain( { count: render.runtimeQuality.rainDrops, ceiling: rainCeiling } );
+	render.rain = rain;
+	qualityLayer.add( 'rainDrops', ( q ) => rain.setQuality( q.rainDrops ) );
 	// Drops scatter the same linear environment and key light as the island, without an emissive
 	// floor. Using the GPU integral keeps their light in step with the displayed sky transition.
 	// A strike's fill lights the ground they show in full; the sky they show and reflect takes it
@@ -851,6 +840,11 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale );
 	render.pipeline = pipeline;
 	pipeline.setEffects( quality.effects );
+	qualityLayer.add( 'effects', ( q ) => pipeline.setEffects( q.effects ) );
+	qualityLayer.add( 'seaMirror', ( q ) => pipeline.seaMirror.setScale( q.water.mirrorScale ) );
+	// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
+	// built again and its shadow's history dropped
+	qualityLayer.add( 'hazeGrid', ( q ) => pipeline.air.setGrid( q.post.hazeGrid ) );
 	// the sun's light in the sea's mirror, sharing the scene's shadow map (ocean/SeaMirror.ts)
 	pipeline.seaMirror.key = render.sun;
 	// the pipeline's scene passes by their typed names, for what registers a draw for later
@@ -947,7 +941,7 @@ export function startWaveMaps( render: RenderParts ) {
 export function createAmbient( render: RenderParts, { ambientData, world }: { ambientData: AmbientLattice; world: SubmergedWorld } ) {
 
 	const { DEBUG, renderer, scene, sky, weather, waveMaps, pipeline } = render;
-	const { runtime, ambientSky } = staged( render );
+	const { qualityLayer, ambientSky } = staged( render );
 	// The ambient light's probes on the GPU (lighting/AmbientVolume.ts), relit every frame into their
 	// irradiance (lighting/AmbientRelight.ts), which every lit island material reads for its ambient
 	// diffuse (lighting/AmbientSample.ts: installed before any of them builds), and their debug view
@@ -967,8 +961,9 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	ambient.show( ambientView.mode, scene );
 	const refractedSun = new RefractedSun( renderer, shared );
 	render.refractedSun = refractedSun;
-	runtime.refractedSun = refractedSun;
 	refractedSun.angleGate = THREE.MathUtils.degToRad( render.runtimeQuality.refractedSun.angleGate );
+	// (its redraw interval is the frame's: `createFrameStages`)
+	qualityLayer.add( 'refractedSun', ( q ) => { refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate ); } );
 	// the stones', floor's and island parts' triangles under the water come with the chunks (World.ts)
 	refractedSun.setCasters( world.group, world.subsets );
 	for ( const { geometry, position, name, bounds } of world.placed ?? [] ) refractedSun.addPlaced( geometry, position, name, bounds );

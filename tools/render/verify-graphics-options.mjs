@@ -14,7 +14,11 @@
 // version, with an unknown option or choice, or with an option missing, is refused whole; a URL
 // override given after the stored ones wins (app/GraphicsSettings.ts `withStoredOverrides`); a
 // layer's profile skips another layer's overrides and refuses a wrong path under its own field,
-// and the merged model names the overrides no layer declares; and no code under packages/, app/ or
+// and the merged model names the overrides no layer declares; the runtime parts' registry
+// (packages/render/QualityParts.ts) calls a layer's parts in their declared order with its own fields
+// over those it last applied, skips a layer no page registered, refuses a part registered twice or
+// not declared, and its `seal` names a declared part nothing registered (a page's stages register
+// the parts; the page throws as it loads when one is missing); and no code under packages/, app/ or
 // tools/ but packages/render/QualityTiers.ts lists the tiers' names. Run it after a change to the
 // options or the tiers' rows; it is part of `npm run check`.
 //
@@ -40,6 +44,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { GRAPHICS_VERSION, RENDER_GRAPHICS, createGraphics, profileAt } from '../../packages/render/GraphicsOptions.ts';
 import { qualityProfile } from '../../packages/render/Quality.ts';
 import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
+import { QualityParts } from '../../packages/render/QualityParts.ts';
 import { GRAPHICS } from '../../app/Graphics.ts';
 import { withStoredOverrides } from '../../app/GraphicsSettings.ts';
 
@@ -197,6 +202,39 @@ for ( const f of code ) {
 	if ( f === 'packages/render/QualityTiers.ts' || f === 'tools/render/verify-graphics-options.mjs' ) continue;
 	const line = readFileSync( join( ROOT, f ), 'utf8' ).split( '\n' ).findIndex( ( l ) => TIER_LIST.test( l ) );
 	assert.equal( line, - 1, `${ f }:${ line + 1 } lists the quality tiers' names: take them from packages/render/QualityTiers.ts (QUALITY_TIERS)` );
+
+}
+// The runtime parts' registry, on the merged model's layers with stand-in parts.
+{
+
+	const [ renderLayer, islandLayer ] = GRAPHICS.layers;
+	const calls = [];
+	const parts = new QualityParts();
+	const render = parts.layer( renderLayer, renderLayer.table.high );
+	assert.throws( () => parts.layer( renderLayer, renderLayer.table.high ), /registered twice/ );
+	const declared = Object.keys( renderLayer.parts );
+	for ( const part of [ ...declared ].reverse() ) render.add( part, ( q ) => calls.push( [ part, q ] ) );
+	assert.throws( () => render.add( declared[ 0 ], () => {} ), /registered twice/ );
+	assert.throws( () => render.add( 'noSuchPart', () => {} ), /declares no part/ );
+	// the island's layer is not registered (the title's page): its fields are skipped
+	parts.apply( { ...GRAPHICS.table.low } );
+	assert.deepEqual( calls.map( ( [ part ] ) => part ), declared, 'the parts apply in their declared order' );
+	assert.equal( render.current.ao, GRAPHICS.table.low.ao );
+	assert.ok( ! ( 'grassDensity' in render.current ), 'a layer takes only its own fields' );
+	calls.length = 0;
+	parts.apply( { ao: ! GRAPHICS.table.low.ao } );
+	assert.equal( calls.length, declared.length, 'every part is called on every apply' );
+	assert.equal( render.current.ao, ! GRAPHICS.table.low.ao );
+	assert.equal( render.current.cloudMarch, GRAPHICS.table.low.cloudMarch, 'an apply keeps what was last applied' );
+	parts.applyOver( { ao: false } );
+	assert.equal( render.current.cloudMarch, GRAPHICS.table.high.cloudMarch, 'applyOver starts from the loaded profile' );
+	const island = parts.layer( islandLayer, GRAPHICS.profile( 'high' ) );
+	const missing = Object.keys( islandLayer.parts ).slice( 1 );
+	island.add( Object.keys( islandLayer.parts )[ 0 ], () => {} );
+	assert.throws( () => parts.seal(), new RegExp( `island layer declares the runtime parts? ${ missing.join( ', ' ) }` ) );
+	for ( const part of missing ) island.add( part, () => {} );
+	parts.seal();
+	assert.throws( () => island.add( missing[ 0 ], () => {} ), /sealed/ );
 
 }
 console.log( `verify-graphics-options: ${ GRAPHICS.layers.length } layers, ${ options.length } options over ${ QUALITY_TIERS.length } tiers, records and precedence ok (${ assertions() } assertions)` );

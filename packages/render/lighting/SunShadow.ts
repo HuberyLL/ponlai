@@ -446,6 +446,17 @@ export class SunShadow {
 
 	}
 
+	/** Sets the map's side in texels (the tier's `sunShadowMap`, Quality.ts): three's shadow pass draws
+	 * at the new size. True when the size changed, which the caller redraws from scratch
+	 * (`invalidate`, with what reads the map). */
+	setMapSize( size: number ): boolean {
+
+		if ( this.sun.shadow.mapSize.x === size ) return false;
+		this.sun.shadow.mapSize.set( size, size );
+		return true;
+
+	}
+
 	/** Whether the next update redraws the map or projects the caster grid without the light
 	 * having moved (an invalidation, a new receiver): the settled signal waits for it. */
 	get pending(): boolean {

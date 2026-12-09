@@ -27,8 +27,8 @@
 // skips the overrides of other layers' fields, so the entry checks that every override names some
 // layer's field (`unknownOverrides`).
 //
-// - Every option and every preset changes on a running page, through the render pipeline's setters
-//   (the resolution, the pacer, the runtime quality: `RenderStages.ts` `applySkyQuality`), and
+// - Every option and every preset changes on a running page, through the frame's setters (the
+//   resolution, the pacer) and the runtime parts each layer registers (QualityParts.ts), and
 //   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
 //   names (the render's baseline and floor, the environment's source, the rain's shading, the
 //   cadences), all runtime ones (`changedSettings`); the tiers share every load setting.
@@ -81,7 +81,7 @@ export interface QualityLayer<P extends object = object, Parts extends RuntimePa
 	readonly name: string;
 	/** its profile's row per tier */
 	readonly table: QualityTable<P>;
-	/** its runtime parts, in the order they apply */
+	/** its runtime parts, in the order they apply (their functions: QualityParts.ts) */
 	readonly parts: Parts;
 	/** its runtime settings no part applies, each with who reads it */
 	readonly read: Readonly<Record<string, string>>;

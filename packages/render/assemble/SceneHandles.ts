@@ -198,7 +198,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 /** The scene's handles on the handles global (debug pages). */
 export function exposeSceneHandles( render: RenderParts, shared: Shared, host: SceneHost, globals: SceneGlobals, frame: SceneFrame, jump: SceneJump, pipelineCount: PipelineCount | null, content: SceneHandlesContent ): void {
 
-	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, applySkyQuality, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, groundBounce, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
+	const { DEBUG, quality, renderer, submitBatch, scene, camera, sky, dayCycle, weather, wind, qualityParts, sun, sunShadow, invalidateSunShadow, retuneSky, refreshEnvironment, applySun, setHour, setPreset, setWeather, setWind, fft, waveMaps, seaDetail, pipeline, groundBounce, shoreWaves, ambient, ambientRelight, refractedSun, stormSea, hazeKey, motionPasses } = render;
 	const { dynamicResolution, pacer, loop, step } = frame;
 	if ( ! DEBUG ) return;
 	// the render's resolution `applyQuality` last applied (the loaded one at first)
@@ -245,13 +245,15 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// medium's amount and shape, the light's weights, the deck's shares; read, never written
 		hazeKey,
 		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ),
-		// the runtime settings over the loaded profile, as the settings menu applies them
-		// (app/GraphicsControl.ts): the frame's sizing takes the render's resolution, upscaling and
-		// dynamic resolution, the rest `applySkyQuality` (the pacer's rate is the frame's own: `pacer`)
-		applyQuality: ( overrides: Partial<QualityProfile> ) => {
+		// the runtime settings of any layer over each layer's loaded profile, as the settings menu
+		// applies them (app/GraphicsControl.ts): the frame's sizing takes the render's resolution,
+		// upscaling and dynamic resolution, the rest their registered parts (QualityParts.ts
+		// `applyOver`; the pacer's rate is the frame's own: `pacer`)
+		applyQuality: ( overrides: Readonly<Record<string, unknown>> ) => {
 
-			const q = { ...quality, ...overrides };
-			applySkyQuality( q );
+			qualityParts.applyOver( overrides );
+			renderEvent( 'apply quality' );
+			const q = { ...quality, ...overrides } as QualityProfile;
 			if ( 'dynamic' in q.render && sizing.dynamic ) {
 
 				// (against the last applied, so a call back to the loaded values applies them again)

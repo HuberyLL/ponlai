@@ -76,8 +76,8 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // same materials read 1.
 //
 // Both are built on every tier, and the tier's `meadowShadows` and `contactShadows` (Quality.ts)
-// choose on a running page which run (`setScreenShade`, from RenderStages.ts `applySkyQuality`): a
-// shade turned off skips its passes and its receivers read exactly 1, so a page switched on the run
+// choose on a running page which run (`setScreenShade`, from the `screenShade` part, RenderStages.ts
+// `createLight`): a shade turned off skips its passes and its receivers read exactly 1, so a page switched on the run
 // draws what a fresh load with the setting draws. Without the meadow's shadows the vegetation's depth
 // pass still runs (the opaque pass loads its depth), the resolve and the march do not, and neither do
 // the shadows over the whole scene or the ambient occlusion (GTAO.ts), which read them. The flags

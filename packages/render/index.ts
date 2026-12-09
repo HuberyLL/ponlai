@@ -11,6 +11,7 @@
 // or for their types only.
 export { placeVegetation, vegetationCasters, bakeRainCollision } from './RenderStages.ts';
 export type { RenderParts } from './RenderStages.ts';
+export type { LayerParts } from './QualityParts.ts';
 export { startScene } from './assemble/StartScene.ts';
 export type { SceneContent, SceneContext, SceneFrameSpec } from './assemble/StartScene.ts';
 export type { SceneFrame } from './assemble/SceneFrame.ts';
