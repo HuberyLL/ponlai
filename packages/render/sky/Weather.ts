@@ -43,7 +43,7 @@
 // down. Cloudy and overcast wait for the clouds' own milestone (a deck's form and its light under it);
 // rain, storm and fog until the game needs them as pressure (docs/design/game-design.md). They are
 // out of the rotation: the auto chain
-// never reaches them, the production page refuses them (main.ts falls back to fair) and the default
+// never reaches them, the production page refuses them (RenderStages.ts `sceneOptions` falls back to fair) and the default
 // checks skip them. Their code stays and keeps compiling; debug builds (the dev server, `?debug`)
 // still reach every preset, so captures, probes and a later revival can use them. Under their deck
 // rain, storm and fog take what overcast's share takes, counting as overcast in `skyMix`: the level air and the sky
@@ -551,7 +551,7 @@ export class Weather {
 	snapshot(): WeatherState { return { ...this.current }; }
 
 	/** Sets a tunable field of the sky `name`'s preset (`TunedField`: the day
-	 * sky's level and exponent; main.ts tunes them on debug pages): every later load, jump
+	 * sky's level and exponent; RenderStages.ts `createSky` tunes them on debug pages): every later load, jump
 	 * and front takes it, and the state as it stands follows as a page loaded with it would hold it.
 	 * Resting on that sky, the state and both ends of its front take it; on a front toward it, only
 	 * the end it moves to (the start is a snapshot of the sky it left). */

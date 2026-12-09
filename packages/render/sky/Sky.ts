@@ -815,7 +815,7 @@ export class Sky {
 	/** Compile the bake's and the clouds' pipelines ahead of their first use (startup calls this
 	 * while the world generates). Bakes wait for it: a draw whose pipeline it is still creating would
 	 * be skipped (see the header). The returned promise rejects if a compile fails, for the caller
-	 * to report (main.ts awaits it before the loop); the bakes waiting on it go ahead. */
+	 * to report (the warm-up stage awaits it before the loop, RenderStages.ts `awaitWarmUp`); the bakes waiting on it go ahead. */
 	warm( r: THREE.WebGPURenderer = this.renderer ): Promise<void> {
 
 		const compiled = this.precompile( r );

@@ -53,8 +53,8 @@ import { LEAF_TINTS, LEAF_TRANSLUCENCY } from './BambooMaterials.ts';
 // rate, in the present disc, each integrated from its birth to now with the same step (the steps
 // a prewarm replays take the present wind moved back to their time, Wind.ts `windBefore`, as the
 // live steps of a frame do between its wind's updates), so the sky holds its steady count at
-// once. The test mode turns the leaves off whole (main.ts does not make them:
-// TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
+// once. The test mode turns the leaves off whole (IslandStages.ts `createWorld` does not
+// make them: TestMode.ts), so `settled` never waits for them; outside it their frames are compared within a
 // tolerance.
 //
 // Drawn with the bamboo crowns' leaf light (vegetation/Material.ts's 'leaf' family: the dithered
@@ -125,7 +125,7 @@ const YELLOW = 0.5;
 /** The share of a life over which a leaf fades in, and out. */
 const FADE_IN = 0.05;
 const FADE_OUT = 0.1;
-/** The most steps a frame takes (main.ts caps a frame's step at 1/20 s). */
+/** The most steps a frame takes (the render pipeline's frame, SceneFrame.ts, caps a frame's step at 1/20 s). */
 const MAX_STEPS = 4;
 const DEG = Math.PI / 180;
 
@@ -475,7 +475,8 @@ export class FallingLeaves {
 
 	}
 
-	/** The player's option (IslandQuality.ts `fallingLeaves`), set each frame before `update`. */
+	/** The player's option (IslandQuality.ts `fallingLeaves`), set at load and by its runtime part
+	 * (IslandStages.ts `createWorld`). */
 	enabled = true;
 
 	/** The pass will dispatch this frame (and the mesh draws). */

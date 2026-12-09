@@ -1,7 +1,7 @@
-// The render pipeline's stages: the pipeline built a stage at a time, in the entry's order.
+// The render pipeline's stages: the pipeline built a stage at a time, in the assembly's order.
 //
 // The render pipeline's stages: the app's render pipeline built a stage at a time, in the order
-// the entry (main.ts) calls them. Each stage is a plain function that puts what it builds on the
+// the render pipeline's assembly (assemble/StartScene.ts `startScene`) calls them. Each stage is a plain function that puts what it builds on the
 // one RenderParts object, which the later stages, the island's stages (IslandStages.ts) and the
 // app read. The stages come in three groups: those that need no land (the render pipeline, the
 // scenes, the sky, the sun's light, the environment, the sea's waves and the frame's passes), those
@@ -10,9 +10,9 @@
 // - The order of the statements inside a stage and of the stages is part of the rendered image: the order
 //   materials first build in decides their shader code (docs/reference/three-behaviour.md, Build order). A new
 //   statement goes where its build belongs, never at the end by habit.
-// - A stage that ends in a wait returns its promise, which the entry awaits before the next stage:
-//   a stage holds no await of its own, so the frames and microtasks between two stages stay the
-//   entry's to order.
+// - A stage that ends in a wait returns its promise, which the assembly awaits before the next
+//   stage: a stage holds no await of its own, so the frames and microtasks between two stages stay
+//   the assembly's to order.
 // - What the island gives a stage comes as an argument typed by the render pipeline's own types:
 //   this file names none of the island's things.
 // - The registered plant kinds are placed by a stage too (`placeVegetation`: the scene, the
@@ -294,7 +294,7 @@ function staged( render: RenderParts ): RenderParts & StageParts {
 
 }
 
-/** The render pipeline itself, with what the app hands it. Returns its init, which the entry awaits. */
+/** The render pipeline itself, with what the app hands it. Returns its init, which the assembly awaits. */
 export function createRenderer( render: RenderParts, host: RenderHost ) {
 
 	const { profiler, mark, DEBUG, qualityTier, quality, setStatus } = host;
@@ -559,7 +559,7 @@ export function createKey( render: RenderParts ) {
 
 /**
  * The sky's bakes and the lighting they publish, and the operations that change the hour, the
- * weather and the wind. Returns the first refresh, which the entry awaits.
+ * weather and the wind. Returns the first refresh, which the assembly awaits.
  */
 export function createEnvironment( render: RenderParts ) {
 
@@ -788,7 +788,7 @@ export function publishSkyLight( render: RenderParts ) {
 
 }
 
-/** The sea's waves and detail, then the frame's passes with the passes the entry adds. `look`: the
+/** The sea's waves and detail, then the frame's passes with the passes the assembly's caller adds. `look`: the
  * look's tables the sea takes, its detail's strengths and its distant swell (look/Look.ts
  * `SeaLook`), and the display's, which the frame's passes take (look/DisplayLook.ts). */
 export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraPasses, look }: { rainCeiling: number; extraPasses: readonly ExtraPass[]; look: Pick<Look, 'sea' | 'display'> } ) {
@@ -933,7 +933,7 @@ export function startWaveMaps( render: RenderParts ) {
 
 /**
  * The ambient light's probes and their relight, the refracted sun and the storm sea. Returns the
- * refracted sun's first map, which the entry awaits.
+ * refracted sun's first map, which the assembly awaits.
  */
 export function createAmbient( render: RenderParts, { ambientData, world }: { ambientData: AmbientLattice; world: SubmergedWorld } ) {
 
@@ -1077,7 +1077,7 @@ export function bakeWithHaze( render: RenderParts ) {
 
 }
 
-/** Returns the warm-up of every pipeline the frame draws with, which the entry awaits. `count` hears
+/** Returns the warm-up of every pipeline the frame draws with, which the assembly awaits. `count` hears
  * its compiles as they finish (done of total: the frame graph's compiles one by one, each other
  * part of the warm-up as one), from the call on. */
 export function awaitWarmUp( render: RenderParts, count?: ( done: number, total: number ) => void ) {

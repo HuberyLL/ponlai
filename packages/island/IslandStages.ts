@@ -1,11 +1,13 @@
 // The island's stages: the island built a stage at a time on the render pipeline's stages.
 //
 // The island's stages: the island built a stage at a time on the render pipeline's stages
-// (RenderStages.ts), in the order the entry (main.ts) calls them. Each stage puts what it builds on
-// the one IslandParts object: the island's camera, the islanders' trail and shadow, the ground's
-// scans, the world's data and land, its meshes, its debug views and the vegetation. The rules of
-// RenderStages.ts hold here too: the statements' order affects the rendered image, and a stage
-// that ends in a wait returns its promise to the entry.
+// (RenderStages.ts), in the order the island's page (app/main.ts) calls them from the slots of the
+// render pipeline's assembly (render/index.ts `startScene`). Each stage puts what it builds on the
+// one IslandParts object: the island's camera, the islanders' trail, the ground's scans, the
+// world's data and land, its meshes, its debug views and the vegetation; one makes the render
+// pipeline's shadow map of what moves over the island's heights (`createIslandShadows`). The rules
+// of RenderStages.ts hold here too: the statements' order affects the rendered image, and a stage
+// that ends in a wait returns its promise to the assembly.
 // - The island's part of a frame is a set of stages too (`createIslandFrame`): the camera, the
 //   night's share of its glow, the sward's tint, its creatures and falling leaves, its
 //   islander and the trail. The app's tick calls each between the render pipeline's frame stages
@@ -654,8 +656,6 @@ export interface IslandFrame {
 	trample( walkers: readonly TrampleWalker[] | null ): void;
 }
 
-/** The island's frame stages on the built island. `view` is the app's camera view, read as each
- * frame comes: the island view alone turns and zooms. */
 // the camera's view-projection, for the swimmers' culling (`advanceLife`)
 const _view = new THREE.Matrix4();
 // The weather's mean wind for the birds (`advanceLife`): its level's speed, blowing from its heading
@@ -670,6 +670,8 @@ function meanWind( { level, heading }: { level: keyof typeof WIND_LEVELS; headin
 
 }
 
+/** The island's frame stages on the built island. `view` is the app's camera view, read as each
+ * frame comes: the island view alone turns and zooms. */
 export function createIslandFrame( render: RenderParts, island: IslandParts, { framing, view }: { framing: IslandFraming; view: { readonly camera: string } } ): IslandFrame {
 
 	const { renderer, camera, sky } = render;
