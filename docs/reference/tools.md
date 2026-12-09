@@ -129,7 +129,7 @@ give: automation, A/B statistics and our own pass names.
 | Where the sea's life lies from above, how far out it reaches, the swell at the bed it follows, and each swimmer's water, routes and homes (`--swimmers`); where the fish spend a span of hours over the shallows (`--hours`); the path one group of each kind swims over a span of hours (`--tracks`) | `tools/island/sea-map.mjs` |
 | What the sea's life draws at a view: each kind's colonies and triangles by level, largest first | `tools/island/sea-draws.mjs` |
 | Whether every kind of the sea's swimmers gets the groups it asks for on worlds of every size | `tools/island/verify-sea-life.mjs` |
-| Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, and every route keeps its bends and its clearance | `tools/island/verify-sea-life.mjs --schools` |
+| Whether the fish schools and the large swimmers run the same each way and stay in their water, the schools hold together, every route keeps its bends and its clearance, and no swimmer's body shivers or strokes on the spot as the frames draw it | `tools/island/verify-sea-life.mjs --schools` |
 | Whether every flight of the seabirds flies on worlds of every size, the same each way, clear of the land, the sea and the plants' crowns, drawn without a stutter, and whether the birds perch, plunge, float and flee from the islanders | `tools/island/verify-sea-life.mjs --birds` |
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |

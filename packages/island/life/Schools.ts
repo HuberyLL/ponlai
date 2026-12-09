@@ -17,8 +17,9 @@ import { hash3i } from '../../render/data.ts';
 // moves along the group's route, or by night to the group's place for the night, SeaMotion.ts; for a
 // kind that strings out, `stretch`, a run of the route about that point, each fish its own place
 // along it, so a stream bends with the route), only past the target's radius and the harder the
-// farther; leans to the target's heading there (`follow`), the school's common direction; keeps its target's depth; keeps clear of the floor under it and ahead
-// of it (the floor's rise turns it downhill), off the coast (the island's signed distance: the
+// farther; leans to the target's heading there (`follow`), the school's common direction; keeps its
+// target's depth; keeps clear of the floor under it and round it (pushed away from where the floor
+// rises into its way, RING), off the coast (the island's signed distance: the
 // stone at the shore is no part of the floor) and under the surface; and flees a threat (`Threat`: a
 // passing predator) within its reach: away from it and to the side of its track, faster and turning
 // harder, so a school splits round the predator and closes behind it; or, for a kind that hides
@@ -37,7 +38,11 @@ import { hash3i } from '../../render/data.ts';
 // target's pace (slower at rest). A fish that cannot hover (all but a hovering kind's, `School` `hovers`) never
 // swims slower than SWIM_LEAST of its cruise, and its turn rate falls with its speed under its
 // cruise, so it turns no tighter slow than at its cruise: a fish nearly still whose heading followed
-// its steering swung about on the spot, its body bent to the most at every swing.
+// its steering swung about on the spot, its body bent to the most at every swing. Its body bends to
+// its turn (the state's curvature, which SeaLife.ts draws as the bend): its yaw rate through two
+// stages of BEND_LAG, over its speed but never over less than its cruise, so the bend follows the
+// turns and not each step's small change of them (tools/island/verify-sea-life.mjs counts the
+// shivers as the frames draw them).
 //
 // The step. Every fish reads the state the step starts from and writes the next one apart, so the
 // result does not depend on the order the fish are taken in; the neighbours come from a grid of the
@@ -72,6 +77,12 @@ const TAU = Math.PI * 2;
 const MOST_CELLS = 4096;
 // how far ahead the floor is felt, in seconds of swimming (at least a metre)
 const LOOK = 1.5;
+// the directions round a fish the floor is felt in, fixed in the world, not turned with its heading:
+// a feeler along the heading swept the reef's bumps with each turn, and its push, fed back into the
+// turn, swung a fish hovering over its reef from side to side several times a second
+const RING = 6;
+const RING_X = Array.from( { length: RING }, ( _, q ) => Math.sin( q * TAU / RING ) );
+const RING_Z = Array.from( { length: RING }, ( _, q ) => Math.cos( q * TAU / RING ) );
 // the floor's and the surface's soft margins (m): inside them a fish is pushed off, the harder the
 // closer
 const MARGIN = 0.6;
@@ -98,6 +109,12 @@ const TURN_LAG = 0.1;
 const BRAKE = 0.5;
 // the angle off its heading (rad) past which a steering turns a fish about the way its turn has begun
 const ABOUT = 0.75 * Math.PI;
+// the seconds of each of the two stages through which a fish's body bends to its turn rate (ours): a
+// turn of a second or longer passes, the step's own change (the neighbours, the wander, the pushes,
+// 20 a second) does not. The rate's curvature bent the body as it was, and a fish nearly still
+// divided its small corrections by its small speed: its body whipped from one bend to the other
+// several times a second though its heading barely moved
+const BEND_LAG = 0.15;
 // an angle wrapped to -pi .. pi
 const angle = ( a: number ) => a - TAU * Math.round( a / TAU );
 
@@ -206,6 +223,8 @@ export class School {
 	private readonly heldAt = new Float64Array( 3 );
 	// each fish's turn rate (rad/s, about the vertical, > 0 turning toward +x from +z)
 	private readonly spin: Float64Array;
+	// each fish's turn rate as its body bends to it: its yaw rate through BEND_LAG's first stage
+	private readonly bending: Float64Array;
 	// the grid: each cell's first item, the items sorted by cell
 	private cellStart = new Int32Array( 1 );
 	private readonly items: Int32Array;
@@ -230,6 +249,7 @@ export class School {
 		this.wander = new Float64Array( this.n * 3 );
 		this.held = new Float64Array( this.n * 3 );
 		this.spin = new Float64Array( this.n );
+		this.bending = new Float64Array( this.n );
 		this.items = new Int32Array( this.n );
 		this.cellOf = new Int32Array( this.n );
 		this.nearI = new Int32Array( tuning.neighbours );
@@ -254,6 +274,7 @@ export class School {
 		this.prev.set( this.cur );
 		this.wander.fill( 0 );
 		this.spin.fill( 0 );
+		this.bending.fill( 0 );
 		this.holding = false;
 		this.stepNumber = k;
 
@@ -345,7 +366,8 @@ export class School {
 			const al = Math.sqrt( alx * alx + aly * aly + alz * alz ) || 1, at = Math.sqrt( atx * atx + aty * aty + atz * atz ) || 1;
 			let ex = T.repel * rpx + heed * ( T.align * alx / al + T.attract * atx / at );
 			let ey = ( T.repel * rpy + heed * ( T.align * aly / al + T.attract * aty / at ) ) * T.flat;
-			let ez = T.repel * rpz + heed * ( T.align * alz / al + T.attract * atz / at );			// the threats: away and to the side of the predator's track (a hiding kind's share of it
+			let ez = T.repel * rpz + heed * ( T.align * alz / al + T.attract * atz / at );
+			// the threats: away and to the side of the predator's track (a hiding kind's share of it
 			// goes to the refuge instead, below)
 			let near = 0;
 			for ( const h of threats ) {
@@ -399,20 +421,23 @@ export class School {
 			ex += tx / D * pull + hx * follow;
 			ez += tz / D * pull + hz * follow;
 			ey += Math.max( - 1, Math.min( 1, ty ) ) * T.depth * held;
-			// the floor under and ahead, the surface over
+			// the floor under and round, the surface over
 			const under = water.floor( x, z ), here = under + water.clear;
 			if ( y - here < MARGIN ) ey += 2 * ( 1 - Math.max( 0, y - here ) / MARGIN ) * held;
 			const look = Math.max( 1, s * LOOK );
-			const ahead = water.floor( x + dx * look, z + dz * look ) + water.clear + 0.2;
-			if ( ahead > y ) {
+			// (away from where the floor rises over the fish's gap in its look, the harder the higher,
+			// and up; a wall across half the ring pushes as hard as one full term would, 3)
+			let fx = 0, fz = 0, rise = 0;
+			for ( let q = 0; q < RING; q ++ ) {
 
-				const e = 0.5;
-				const gx = water.floor( x + e, z ) - water.floor( x - e, z ), gz = water.floor( x, z + e ) - water.floor( x, z - e );
-				const gl = Math.sqrt( gx * gx + gz * gz ) || 1;
-				const w = 3 * Math.min( 1, ( ahead - y ) / 0.5 ) * held;
-				ex -= gx / gl * w; ez -= gz / gl * w; ey += 0.5 * w;
+				const over = water.floor( x + RING_X[ q ] * look, z + RING_Z[ q ] * look ) + water.clear + 0.2 - y;
+				if ( over <= 0 ) continue;
+				const w = Math.min( 1, over / 0.5 );
+				fx -= RING_X[ q ] * w; fz -= RING_Z[ q ] * w; rise = Math.max( rise, w );
 
 			}
+			const wall = 3 * Math.PI / RING * held;
+			ex += fx * wall; ez += fz * wall; ey += 1.5 * rise * held;
 			if ( y > water.ceiling - MARGIN ) ey -= 2 * ( 1 - Math.max( 0, water.ceiling - y ) / MARGIN );
 			// the coast, here and ahead: out to sea, down its distance's slope
 			const coast = water.coast( x, z ), shore = Math.min( coast, water.coast( x + dx * look, z + dz * look ) );
@@ -464,10 +489,15 @@ export class School {
 			const ds = want - s, up = T.accel * ( 1 + 4 * fear ) * dt;
 			s = Math.max( this.least * F.cruise, s + Math.max( - T.accel * dt, Math.min( up, ds ) ) );
 			vx = nx * s; vy = ny * s; vz = nz * s;
-			// the turn's curvature (seen from above, as SwimPath's), eased
+			// the turn's curvature (seen from above, as SwimPath's), which the body bends to: the yaw rate
+			// through two stages of BEND_LAG, over the speed but never over less than the fish's cruise,
+			// so a slow fish bends as much as one turning as fast at its cruise
 			const hl0 = Math.sqrt( dx * dx + dz * dz ) || 1e-6, hl1 = Math.sqrt( nx * nx + nz * nz ) || 1e-6;
-			const turn = ( dx * nz - dz * nx ) / ( hl0 * hl1 ) / Math.max( s * dt, 1e-4 );
-			const curve = cur[ o + 7 ] + ( Math.max( - 2, Math.min( 2, turn ) ) - cur[ o + 7 ] ) * 0.35;
+			const yawRate = Math.asin( Math.max( - 1, Math.min( 1, ( dx * nz - dz * nx ) / ( hl0 * hl1 ) ) ) ) / dt;
+			const ease = 1 - Math.exp( - dt / BEND_LAG );
+			this.bending[ i ] += ( yawRate - this.bending[ i ] ) * ease;
+			const turn = Math.max( - 2, Math.min( 2, this.bending[ i ] / Math.max( s, F.cruise, 1e-3 ) ) );
+			const curve = cur[ o + 7 ] + ( turn - cur[ o + 7 ] ) * ease;
 			// the stroke: its frequency follows the speed
 			const rate = Math.max( 0.5, Math.min( 2.5, s / Math.max( F.cruise, 1e-3 ) ) );
 			nxt[ o + 3 ] = vx; nxt[ o + 4 ] = vy; nxt[ o + 5 ] = vz;
@@ -544,6 +574,7 @@ export class School {
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * this.fish[ i ].freq * dt;
 			nxt[ o + 7 ] = 0;
 			nxt[ o + 8 ] = 0;
+			this.bending[ i ] = 0;
 
 		}
 		const p = this.prev;

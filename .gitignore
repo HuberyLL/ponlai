@@ -12,6 +12,7 @@ artifacts/
 !.claude/skills/fitting-a-look-to-reference-images
 !.claude/skills/writing-tsl-and-passes
 !.claude/skills/measuring-performance-changes
+!.claude/skills/removing-motion-stutters
 !.claude/skills/diagnosing-visual-defects
 !.claude/skills/writing-docs-and-skills
 !.claude/skills/verifying-rendering-changes

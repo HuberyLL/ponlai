@@ -135,6 +135,28 @@ const CATCHUP = 3 * RATE;
 // running (`watch`); out of sight, it is carried with its target (Schools.ts `carry`)
 const SIGHT_MARGIN = 10;
 const SIGHT_HOLD = 2;
+/** The numbers a member takes in `drawnStates`: x, y, z, vx, vy, vz, the stroke's phase, the turn's
+ * curvature, its drawn pitch (`drawnPitch`) and its drawn bend (`drawnBend`). */
+export const DRAWN = 10;
+// the least level speed a stepped member's pitch is drawn over, a share of its group's speed (a large
+// swimmer climbs at least at that share, Pack.ts): one nearly still, resting or rising for a breath,
+// drew its velocity's pitch, flipping to its kind's most and back as its climb changed sign
+const PITCH_LEVEL = 0.2;
+/** A stepped member's drawn pitch (rad, > 0 nose up): its climb over its level speed, but over no less
+ * than PITCH_LEVEL of its group's `speed`, within its kind's `most`. */
+export function drawnPitch( vx: number, vy: number, vz: number, speed: number, most: number ): number {
+
+	const level = Math.max( Math.sqrt( vx * vx + vz * vz ), PITCH_LEVEL * speed, 1e-9 );
+	return Math.max( - most, Math.min( most, Math.atan2( vy, level ) ) );
+
+}
+/** A stepped member's drawn bend (model units: its turn's curvature times its length over two, the
+ * tail toward the outside of the turn), within 0.3 either way. */
+export function drawnBend( curve: number, scale: number ): number {
+
+	return Math.max( - 0.3, Math.min( 0.3, - curve * scale / 2 ) );
+
+}
 // the water's last visits: on squares of VISIT_CELL metres over the habitat's fields, the scene time
 // a group (its first member: a pack's leader) was last over each, and the time without one after
 // which a square counts as wholly unvisited (s); a roaming group goes first where the water was left
@@ -1298,6 +1320,29 @@ export class SeaLifeMotion {
 	packStates(): ( { name: string; state: Float64Array; stride: number; scales: number[]; clear: number; ceiling: number; shelters: boolean; hiding: boolean } & Course )[] {
 
 		return this.runs.filter( ( S ) => S.g.pack ).map( ( { g, hide } ) => ( { name: g.kind.name, state: g.pack!.state, stride: STRIDE, scales: g.members.map( ( m ) => m.scale ), clear: g.kind.clear, ceiling: g.kind.ceiling, shelters: g.kind.night === 'shelter', hiding: hide > 0, ...this.course( g )! } ) );
+
+	}
+
+	/** Every stepped group as the frame draws it (the headless check's drawn motion, tools/island/
+	 * verify-sea-life.mjs `--schools`): its kind's name, its members' lengths, whether its run is
+	 * simulated (a school out of sight is carried) and each member between its run's last two steps
+	 * (SeaLife.ts draws it there), DRAWN numbers a member (`DRAWN`). */
+	drawnStates(): { name: string; scales: number[]; active: boolean; drawn: Float64Array }[] {
+
+		const s = this.sample;
+		return this.runs.map( ( S ) => {
+
+			const n = S.g.members.length, drawn = new Float64Array( n * DRAWN );
+			for ( let i = 0; i < n; i ++ ) {
+
+				S.sim.sample( i, S.between, s );
+				const m = S.g.members[ i ];
+				drawn.set( [ s.x, s.y, s.z, s.vx, s.vy, s.vz, s.phase, s.curve, drawnPitch( s.vx, s.vy, s.vz, S.g.speed, S.g.kind.pitch ), drawnBend( s.curve, m.scale ) ], i * DRAWN );
+
+			}
+			return { name: S.g.kind.name, scales: S.g.members.map( ( m ) => m.scale ), active: S.active, drawn };
+
+		} );
 
 	}
 
