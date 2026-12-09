@@ -1,5 +1,5 @@
 import { fbm2, hash3i, mulberry32, smoothstep } from '../../render/data.ts';
-import { GROVES, groveAt, grovesOf, outsideGroves, startOf } from './BambooGroves.ts';
+import { GROVES, groveAt, grovesOf, outsideGroves, plantsOn, startOf } from './BambooGroves.ts';
 import { sampleField, surfaceHeights } from './ChunkMerge.ts';
 import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantBed.ts';
 import { sampleRimGround } from './RimGround.ts';
@@ -59,7 +59,7 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 // the pines, the palms, the bananas, the middle layer and the shade's), so none stands in another's
 // crown. Each kind's places are drawn from a hash of their world lattice cell and the land's fields
 // alone, the same on every load of one world and for any land; a plant's `tint` is its seed, which
-// names it.
+// names it. A land without its plants (`plants=off`, BambooGroves.ts `setPlants`) holds none of them.
 // Plain numbers and no three.js.
 
 export const PLANTS = {
@@ -123,8 +123,16 @@ export interface IslandPlants {
 
 type Kind = keyof typeof PLANTS.room;
 
-/** The plants on `data`'s land (see the header). */
+/** The plants on `data`'s land (see the header); none on a land without its plants
+ * (BambooGroves.ts `setPlants`). */
 export function plantIsland( data: WorldData ): IslandPlants {
+
+	if ( ! plantsOn() ) {
+
+		const understory = Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, [] ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>;
+		return { trees: [], pines: [], understory, ferns: [], bananas: [], palms: [] };
+
+	}
 
 	const g = data.grids.terrain, top = surfaceHeights( data );
 	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
