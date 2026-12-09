@@ -6,8 +6,8 @@ cost and exit codes are in its header (`node tools/island/verify-sea-life.mjs --
 page covers what the rest holds: [the stepped runs](#the-stepped-runs) (`--schools`), [the
 ecology's census](#the-ecologys-census) (`--ecology`), [the birds' runs](#the-birds-runs)
 (`--birds`), [the crabs' runs](#the-crabs-runs) (`--crabs`) and the
-[stutters](#stutters-in-the-drawn-motion) the schools' and the birds' runs read in the drawn
-motion. The names in capitals are the tool's constants.
+[stutters](#stutters-in-the-drawn-motion) the schools', the birds' and the crabs' runs read in
+the drawn motion. The names in capitals are the tool's constants.
 
 ## The stepped runs
 
@@ -124,14 +124,15 @@ and farthest distance off the coast.
 
 ## Stutters in the drawn motion
 
-The schools' and the birds' runs read their first run's every frame as the page draws it (the
-tool's `hitchMeter`), each animal's last three drawn samples, for what reads on screen as a
-stutter. Within one mode, a frame's step is at most HITCH times the last frame's and HITCH_SLACK
-metres more, and the other way round: an animal that stops dead for a frame and jumps on, or stops
-dead, fails. Each angle changes its rate by at most TURN rad a frame (its second difference,
-wrapped to a half turn): a turn that starts at its fastest fails, a quick and smooth one (a
-sanderling's jabbing bill, about half TURN) passes. Each failure is counted by kind and what jumped,
-and shows its first case.
+The schools', the birds' and the crabs' runs read their first run's every frame as the page draws it
+(the tool's `hitchMeter`; the crabs' scare tests too, a crab's place as backed into its den and its
+heading, a hidden crab not drawn), each animal's last three drawn samples, for what reads on screen
+as a stutter. Within one mode, a frame's step is at most HITCH times the last frame's and
+HITCH_SLACK metres more, and the other way round: an animal that stops dead for a frame and jumps
+on, or stops dead, fails. Each angle changes its rate by at most TURN rad a frame (its second
+difference, wrapped to a half turn): a turn that starts at its fastest fails, a quick and smooth one
+(a sanderling's jabbing bill, about half TURN) passes. Each failure is counted by kind and what
+jumped, and shows its first case.
 
 ## The crabs' runs
 
@@ -151,10 +152,12 @@ in a burrow within GHOST_GONE seconds, and SCARE_HERMIT metres from a hermit cra
 its shell within HERMIT_IN seconds; a walker SCARE_COCONUT metres from a coconut crab foraging at
 midnight must find it on guard, backing off or home within COCONUT_GUARD seconds, and one
 SCARE_LOBSTER metres from a lobster out at midnight must find it darting away or going home within
-LOBSTER_FLICK seconds. More ghost crabs must be out at midnight than at noon, each share read over
-OUT_SPAN seconds after OUT_SETTLE seconds from a start; at least COCONUT_NIGHT of the coconut crabs
-must be out of their dens at midnight, read the same way, and no more than COCONUT_DAY still out at
-the next noon, run from midnight; the lobsters the same. The table gives each world's state hash,
-the comparisons, the cost a scene second, its burrows, ghost crabs, hermit crabs and palms, its
-coconut crabs, trunks and dens under a bank, its lobsters, the shares out at noon and at midnight,
-the scares' outcomes, the lowest crab over its edge and the behaviours not seen.
+LOBSTER_FLICK seconds. More of the ghost crabs of all the worlds run together must be out at
+midnight than at noon (a world's few crabs make a few trips each down their burrows in the span,
+which swings one world's share by more than the day's difference), each share read over OUT_SPAN
+seconds after OUT_SETTLE seconds from a start; at least COCONUT_NIGHT of the coconut crabs must be
+out of their dens at midnight, read the same way, and no more than COCONUT_DAY still out at the next
+noon, run from midnight; the lobsters the same. The table gives each world's state hash, the
+comparisons, the cost a scene second, its burrows, ghost crabs, hermit crabs and palms, its coconut
+crabs, trunks and dens under a bank, its lobsters, the shares out at noon and at midnight, the
+scares' outcomes, the lowest crab over its edge and the behaviours not seen.

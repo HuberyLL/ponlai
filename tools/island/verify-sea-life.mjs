@@ -17,7 +17,7 @@
 //
 // With `--crabs` it also answers "do the shore's crabs live on every world with a beach or a wooded
 // coast, the same however the frames fall, out of the water, by day and by night as their species
-// do, and do they hide or stand guard from someone walking up" (below).
+// do, drawn without a stutter, and do they hide or stand guard from someone walking up" (below).
 //
 // With `--ecology` it answers "how dense is the sea's life, and what does the game's view of it
 // show": a census over a day, below.
@@ -47,10 +47,10 @@
 // ecology's census (`--ecology`) runs the sea's life over a day and reads its density, spread,
 // views and minds against the design's standards.
 // The birds' runs (`--birds`) run the seabirds as the schools are run and sample their clearance,
-// perches, beaches, scares and drawn motion. The crabs' runs (`--crabs`) run the ghost crabs and the
-// hermit crabs (packages/island/life/crabs/Crabs.ts) as the birds are run, at noon and at midnight,
-// and sample where they stand, what they do and how they take a scare. What each holds, constant
-// by constant:
+// perches, beaches, scares and drawn motion. The crabs' runs (`--crabs`) run the shore's crabs and
+// lobsters (packages/island/life/crabs/Crabs.ts) as the birds are run, at noon and at midnight,
+// and sample where they stand, what they do, how they take a scare and their drawn motion. What
+// each holds, constant by constant:
 // docs/reference/sea-life-check.md.
 //
 // Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
@@ -144,12 +144,12 @@ if ( ! isMainThread ) {
 		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
 		const { CrabsMotion } = await server.ssrLoadModule( '/packages/island/life/crabs/Crabs.ts' );
 		const { shoreLandOf, DRY, WET } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreHomes.ts' );
-		const { LOBSTER_DEEP } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreCrabs.ts' );
+		const { LOBSTER_DEEP, SAMPLE: crabSample } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreCrabs.ts' );
 		await server.close();
 		CANOPY = canopy;
 		SAMPLE = sample;
 		UNDER = mode.UNDER;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, CrabsMotion, shoreLandOf, shoreLevels: { DRY, WET, DEEP: LOBSTER_DEEP }, elevation: sunElevationAt, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, CrabsMotion, shoreLandOf, shoreLevels: { DRY, WET, DEEP: LOBSTER_DEEP, YAW: crabSample.YAW }, elevation: sunElevationAt, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -1297,13 +1297,24 @@ const crabBytes = ( c ) => Buffer.concat( c.crabs.flatMap( ( a ) => a.samples.ma
 // first and the runs over the share out sampled every second for where each crab stands; the share
 // of the ghost crabs out of their burrows at noon and at midnight, of the coconut crabs and the
 // lobsters out of their dens at midnight and at the next noon; and the scare tests. `levels`:
-// ShoreHomes.ts's DRY and WET and ShoreCrabs.ts's LOBSTER_DEEP; `reef`, whether the world has a
-// reef.
+// ShoreHomes.ts's DRY and WET, ShoreCrabs.ts's LOBSTER_DEEP and its sample's YAW; `reef`, whether
+// the world has a reef.
 function crabRuns( make, span, levels, reef ) {
 
 	span = Math.max( span, BIRD_SPAN );
 	const to = FROM + span;
 	const seen = new Set();
+	// (the stutters in what the first run and the scare tests draw: each crab's place, backed into
+	// its den as drawn, and its heading, by species and state; a hidden crab is not drawn)
+	const stutter = hitchMeter( [ 'heading' ] ), v = new Float64Array( 4 );
+	const drawn = ( m, t, run = 0 ) => m.crabs.forEach( ( c, i ) => {
+
+		const s = m.drawn( c );
+		if ( s ) { v.set( m.placeOf( c, s ) ); v[ 3 ] = s[ levels.YAW ]; }
+		stutter.frame( run * m.crabs.length + i, `${ CRAB_NAMES[ c.kind ] } ${ c.state }`, t, s ? 0 : null, v );
+
+	} );
+	let scares = 0;
 	let samples = 0, waded = 0, lowest = Infinity;
 	const sample = ( m ) => {
 
@@ -1325,9 +1336,12 @@ function crabRuns( make, span, levels, reef ) {
 		m.advance( t );
 		while ( t < to ) {
 
-			t = Math.min( to, t + frames( k ++ ) );
+			const f = frames( k ++ ), full = t + f <= to;
+			t = Math.min( to, t + f );
 			m.advance( t );
 			if ( sampled ) for ( const c of m.crabs ) seen.add( `${ CRAB_NAMES[ c.kind ] }:${ c.state }` );
+			// (not the last frame when the span cuts it short)
+			if ( sampled && full ) drawn( m, t );
 			if ( sampled && t >= next ) { sample( m ); next += 1; }
 
 		}
@@ -1389,7 +1403,8 @@ function crabRuns( make, span, levels, reef ) {
 		const c = m.crabs.find( ( c ) => c.kind === kind && c.shown && c.out >= 0.99 && states.includes( c.state ) );
 		if ( ! c ) return 'none';
 		m.near.push( { x: c.x + off, y: m.land.heightAt( c.x, c.z ), z: c.z, speed: SCARE_PACE } );
-		for ( let t = from; t < from + seconds; t += 1 / 60 ) m.advance( t );
+		const run = ++ scares;
+		for ( let t = from; t < from + seconds; t += 1 / 60 ) { m.advance( t ); drawn( m, t, run ); }
 		return gone( c ) ? 'ok' : c.state;
 
 	};
@@ -1408,6 +1423,7 @@ function crabRuns( make, span, levels, reef ) {
 		palms: a.land.palms.length,
 		span,
 		samples, waded, lowest,
+		hitches: stutter.hitches,
 		missing: CRAB_DOINGS.filter( ( d ) => ! seen.has( d ) && kinds.includes( CRAB_NAMES.indexOf( d.split( ':' )[ 0 ] ) ) ),
 		noon: noon.ghosts,
 		midnight: midnight.ghosts,
@@ -1441,7 +1457,6 @@ function crabFailures( m ) {
 	for ( const doing of m.missing ) out.push( `no crab was seen ${ doing } in ${ m.span } s` );
 	if ( m.ghostScare !== 'ok' && m.ghostScare !== 'none' ) out.push( `a ghost crab ${ SCARE_GHOST } m from someone was still ${ m.ghostScare } after ${ GHOST_GONE } s` );
 	if ( m.hermitScare !== 'ok' && m.hermitScare !== 'none' ) out.push( `a hermit crab ${ SCARE_HERMIT } m from someone was still ${ m.hermitScare } after ${ HERMIT_IN } s` );
-	if ( m.residents && m.midnight <= m.noon ) out.push( `no more ghost crabs out at midnight (${ ( m.midnight * 100 ).toFixed( 0 ) } %) than at noon (${ ( m.noon * 100 ).toFixed( 0 ) } %)` );
 	if ( m.trunks && ! m.dens ) out.push( `the land has ${ m.trunks } trunks but no coconut crab's den` );
 	if ( m.dens && m.coconutNight < COCONUT_NIGHT ) out.push( `${ ( m.coconutNight * 100 ).toFixed( 0 ) } % of the coconut crabs out at midnight (at least ${ COCONUT_NIGHT * 100 } %)` );
 	if ( m.dens && m.coconutDay > COCONUT_DAY ) out.push( `${ ( m.coconutDay * 100 ).toFixed( 0 ) } % of the coconut crabs still out of their dens at noon after a night` );
@@ -1686,7 +1701,12 @@ async function main() {
 		birdFaults.push( ...hitchFaults( at, m.hitches, 'bird, state' ) );
 
 	}
-	const crabFaults = results.flatMap( ( r ) => r.crabs ? crabFailures( r.crabs ).map( ( f ) => `${ r.size } ${ r.seed }: ${ f }` ) : [] );
+	// (the ghost crabs' noon and midnight over every world's together: a world's few crabs, a few
+	// trips each down their burrows in OUT_SPAN, swing its share by more than the day's difference)
+	const ghostWorlds = results.filter( ( r ) => r.crabs?.residents ), ghosts = ghostWorlds.reduce( ( n, r ) => n + r.crabs.residents, 0 );
+	const pooled = ( key ) => ghostWorlds.reduce( ( n, r ) => n + r.crabs[ key ] * r.crabs.residents, 0 ) / ghosts;
+	const crabFaults = ghosts && pooled( 'midnight' ) <= pooled( 'noon' ) ? [ `the worlds' ${ ghosts } ghost crabs: no more out at midnight (${ ( pooled( 'midnight' ) * 100 ).toFixed( 0 ) } %) than at noon (${ ( pooled( 'noon' ) * 100 ).toFixed( 0 ) } %)` ] : [];
+	crabFaults.push( ...results.flatMap( ( r ) => r.crabs ? [ ...crabFailures( r.crabs ).map( ( f ) => `${ r.size } ${ r.seed }: ${ f }` ), ...hitchFaults( `${ r.size } ${ r.seed }`, r.crabs.hitches, 'species, state' ) ] : [] ) );
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
 	if ( o.json ) {
 
