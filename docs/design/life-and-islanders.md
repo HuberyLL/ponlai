@@ -11,6 +11,7 @@ Contents:
 - [The cast](#the-cast)
 - [The sea's life](#the-seas-life)
 - [The coast's birds](#the-coasts-birds)
+- [The shore's crustaceans](#the-shores-crustaceans)
 - [The islanders](#the-islanders)
 
 ## The creatures
@@ -389,6 +390,55 @@ sooner on the open sand), a pelican on the water leaves, and no bird lands where
 sanderlings' flock runs along the beach away from someone walking up; pressed closer, it bursts up
 together, flies low over the surf, wheels and lands further along the same beach.
 The gulls follow the islanders too, roaming near them often, as gulls follow people for food.
+
+## The shore's crustaceans
+
+The shore's crabs and lobsters are real species of the Ryukyu and Taiwan coasts in their real
+colours (`packages/island/life/crabs/`). Their sizes follow the sea's rule, for the same island
+view: the broad, heavy coconut crab is as large as its species grows, the slender lobster about a
+fifth larger than that, and the small crabs two and a half times their species' common size, the
+size at which a crab still reads as one from the closest game camera. The sizes below are the drawn
+ones.
+
+- Horned ghost crabs (Ocypode ceratophthalma, the carapace 12.5 cm across): pale straw on the
+  sand, long white legs, one pale violet claw larger than the other, and black eyes on tall stalks
+  ending in a horn. Each digs a burrow in the dry sand, its mouth in a fan of dug-out damp sand.
+- Land hermit crabs (Coenobita, the shell 12.5 cm long): orange-red legs and a violet claw out of a
+  turban shell, banded orange, brown or pale.
+- Coconut crabs (Birgus latro, 40 cm long, the legs nearly a metre across): thick legs, a heavy
+  left claw, long red antennae; orange-red, blue-violet or brown, mottled.
+- Ornate spiny lobsters (Panulirus ornatus, 60 cm long): a blue-green body spotted with orange,
+  legs ringed black and cream, long spiny antennae blue at the base and pink along the whips.
+
+The crabs on land cast their shadows in the same shadow map as the islanders and the birds.
+
+Their homes come from the land. The burrows are dug in the dry sand of the beaches, thickest on the
+flat sand above the swash and thinning towards the bank; three in four have a ghost crab. The hermit
+crabs live round the feet of about half the beach palms and along the sand's upper edge, where it
+meets the bank's plants. Each coconut crab has a den among the roots of a tree in the coast's band
+(a palm, a pine, a broadleaf or a banana), opening away from the trunk, or more rarely at the foot
+of a bank, opening downhill; the dens lie several metres apart, and one tree in four to six has one.
+Each lobster has a den at the foot of a reef's wall, just outside the reef, where the water is more
+than a metre deep, opening away from the wall.
+
+A ghost crab spends the day mostly in its burrow and comes out more at dusk and by night. Out, it
+peeks with its eyes first, then feeds round its burrow, walking sideways and now and then dashing
+off, and goes back down. Someone walking up makes it freeze, then flee sideways into its own burrow
+or a free one nearer; one caught far from any burrow runs off along the sand. A hermit crab wanders
+slowly round its home, longer by night; someone near makes it pull into its shell, and it comes out
+again once they have gone.
+
+A coconut crab spends the day in its den, backed in among its tree's roots or against its bank.
+As the sun goes down it comes out, each at its own moment, and forages through the night: a slow
+walk to a spot a few metres from its den, a while there turning the ground over with its great
+claw, then the next. As the sun comes up it walks home. Someone near makes it stop, face them and
+raise its claws; someone close makes it back off into its den if the den is near, and hold its
+guard if it is not, until they have gone.
+
+A lobster keeps the same day under the water. By day it rests still in its den, tucked against the
+foot of the wall with its long antennae out, under the reef's weed where it grows. At night it walks
+slowly forwards over the sand and the reef's low top round its den, stopping to feed, and is home
+before dawn. Someone close makes it dart backwards, as a lobster's tail flick does, and hurry home.
 
 ## The islanders
 

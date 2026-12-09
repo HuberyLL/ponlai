@@ -181,15 +181,19 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 		// The falling leaves, which the warm-up ran before they existed, and their kernels are precompiled
 		// as latents of the opaque pass, so the view that first finds them builds no pipeline.
 		if ( island.fallingLeaves ) await render.latents.latent( 'opaque', [ island.fallingLeaves.mesh ], [ island.fallingLeaves.kernel, island.fallingLeaves.prewarm ] );
-		// the seabirds (unless `birds=off`), the same way, their splashes and their draw into the
-		// shadow map of what moves
+		// the seabirds (unless `birds=off`), the same way, and their splashes; their draws and the
+		// crabs' into the shadow map of what moves
 		if ( island.birds ) {
 
 			await render.latents.latent( 'opaque', [ island.birds.mesh ] );
 			await createBirdSplash( render, island );
-			await island.characterShadow.compileCasters( render.renderer );
 
 		}
+		// the shore's crustaceans (unless `crabs=off`), the same way
+		if ( island.crabs ) await render.latents.latent( 'opaque', [ island.crabs.group, island.crabs.sea ] );
+		// (the lobsters cast into the swimmers' shadow map, which compiled its casters before them)
+		if ( island.crabs?.lobsters ) await page.shared.swimmerShadows.prepare( render.renderer, render.waveMaps );
+		if ( island.birds || island.crabs ) await island.characterShadow.compileCasters( render.renderer );
 
 	},
 	...islandLoop( () => render, page ),

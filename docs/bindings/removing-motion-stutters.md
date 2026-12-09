@@ -5,8 +5,8 @@ This page holds this project's facts for the skill
 after the step of the skill that reads it. For a project of your own, copy the section names and
 fill in your own facts.
 
-The sea's swimmers and the seabirds are stepped simulations drawn between their last two steps
-(`ARCHITECTURE.md` rule 4). The check runs on the CPU, with no GPU lock.
+The sea's swimmers, the seabirds and the shore's crabs are stepped simulations drawn between their
+last two steps (`ARCHITECTURE.md` rule 4). The check runs on the CPU, with no GPU lock.
 
 ## Drawn state
 
@@ -16,8 +16,12 @@ The sea's swimmers and the seabirds are stepped simulations drawn between their 
   The schools step 20 times a second (`Schools.ts` `STEP`), the large swimmers with them.
 - The birds: `packages/island/life/birds/Birds.ts` `drawn`, a bird's drawn sample (its fields in
   `Flight.ts` `SAMPLE`, its mode in `MODE`). The birds step 60 times a second (`Birds.ts` `RATE`).
-- `tools/island/verify-sea-life.mjs` reads both every frame of its first run at 60 frames a second:
-  `--schools` for the swimmers, `--birds` for the birds.
+- The crabs: `packages/island/life/crabs/Crabs.ts` `CrabsMotion.drawn`, a crab's sample between
+  its last two steps (its fields in `ShoreCrabs.ts` `SAMPLE`), and `placeOf`, where the page draws
+  it (a coconut crab or a lobster backed into its den). The crabs step 60 times a second (`RATE`).
+- `tools/island/verify-sea-life.mjs` reads them every frame of its first run at 60 frames a second:
+  `--schools` for the swimmers, `--birds` for the birds, `--crabs` for the crabs (their scare tests
+  too, where they flee and flick).
 
 ## Thresholds
 
@@ -26,9 +30,9 @@ The sea's swimmers and the seabirds are stepped simulations drawn between their 
   sanderling's jabbing bill (`Sanderlings.ts` JAB), about 0.2 rad a frame per frame.
 - The swimmers' own measures (a body's shiver, a heading that swings back, a member held while it
   swims) are in the same page, The stepped runs.
-- Run: `node tools/island/verify-sea-life.mjs --schools --birds --force` on all nine worlds (about a
-  quarter of an hour); `--sizes medium --seeds 2` for one world. `npm run check` runs the smaller
-  set.
+- Run: `node tools/island/verify-sea-life.mjs --schools --birds --crabs --force` on all nine worlds
+  (about a quarter of an hour); `--sizes medium --seeds 2` for one world. `npm run check` runs the
+  smaller set.
 
 ## Trace
 
@@ -49,12 +53,19 @@ The fixes made here, by the skill's list:
   within its turn rate (`Pack.ts`).
 - A critically damped spring for a motion from rest: a head flick, a sanderling's pivot and its
   peck (`birds/Flight.ts` `spring`).
-- A step no coarser than the frame: the birds went from 20 to 60 steps a second, well under 1 % of
-  a frame's budget. The schools stay at 20 and filter what reaches the drawn bend instead
+- A step no coarser than the frame: the birds and the crabs went from 20 to 60 steps a second, well
+  under 1 % of a frame's budget (a ghost crab's dash from rest had been drawn as a standstill, then
+  10 mm a frame). The schools stay at 20 and filter what reaches the drawn bend instead
   (`Schools.ts` BEND_LAG, two stages over the yaw rate, divided by at least the cruise).
 - No division by a small speed: a stepped member's drawn pitch is its climb over at least a fifth
   of its group's speed (`SeaMotion.ts` `drawnPitch`); a turtle resting or rising for a breath had
   flipped its pitch to its most and back.
+- A stop that keeps the target where the animal stands moves nothing, so it stops dead: a ghost
+  crab with no burrow to run to tries a few spots away, else brakes on the way it was going
+  (`ShoreCrabs.ts` `flee`); a ghost crab freezing brakes at its walk's rate.
+- A burst sized to the room it has and shaped to start and end at rest: a lobster's backward flick
+  takes sin² over its while, its top speed cut so the stroke ends on ground it can walk
+  (`ShoreCrabs.ts` `flickTop`), rather than a sine's steep ends or a stop at the ground's edge.
 - A feeler finer than the obstacles and not fed back into the heading: a bird's look-ahead samples
   every quarter second and along the way it is turning onto (`birds/Aloft.ts`); a school fish feels
   the floor in RING directions fixed in the world (`Schools.ts`).
@@ -68,6 +79,10 @@ The fixes made here, by the skill's list:
   (`( dx * nz - dz * nx ) / ( hl0 * hl1 ) / Math.max( s * dt, 1e-4 )`, eased by 0.35 a step), run
   one world with `--schools`: every small schooling kind fails, shivering about 3 to 37 times a
   member a minute against SHIVER_MOST's 2.
+- A crab: set `RATE` in `Crabs.ts` back to 20, run medium 2 (`--sizes medium --seeds 2 --crabs`):
+  the ghost crabs' dashes fail about 255 times with "a step of 0 mm, then 10 mm". The flick as a
+  plain sine (drop `** 2`), on medium 1: "a step of 11 mm, then 0 mm". `FLEE_TRIES` 1 with the
+  brake removed, on large 2: a fleeing ghost crab's "a step of 25 mm, then 0 mm".
 - The shared rules on a swimmer: before `drawnPitch`, the turtles on medium 2 failed 14 times with
   "its pitch changed its rate by 0.58 rad in a frame".
 

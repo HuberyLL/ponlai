@@ -21,8 +21,9 @@ the notice.
   creatures, in `packages/render/` and `packages/island/life/`, the seabirds' bodies, poses,
   plumage, flight and behaviours (the gulls, terns, pelicans and frigatebirds aloft, perching,
   plunging, floating and fleeing, the sanderlings working the water's edge, and their splashes,
-  `packages/island/life/birds/`), the shore's waves (`packages/render/ocean/ShoreWaves.ts`,
-  `ShoreWaveField.ts`), the beaches' surf
+  `packages/island/life/birds/`), the shore's crustaceans' shared template, poses, colours and
+  behaviour (the ghost crab, the hermit crab and the burrow, `packages/island/life/crabs/`), the
+  shore's waves (`packages/render/ocean/ShoreWaves.ts`, `ShoreWaveField.ts`), the beaches' surf
   (`packages/render/ocean/Surf.ts`), the surf's foam (`packages/render/ocean/SurfFoam.ts`), and the
   beach's sand (`packages/island/materials/GroundLook.ts`) and its grain
   (`packages/render/materials/ProceduralTextures.ts`), the broadleaf tree's shape, leaves and

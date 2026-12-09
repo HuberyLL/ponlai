@@ -14,7 +14,7 @@
 //   --full    adds `npm run build`, the blank project's build (`npm run build:template`:
 //             templates/blank/, the render pipeline in a project of its own),
 //             tools/island/verify-world-chunks.mjs, tools/island/verify-chunk-derived.mjs and
-//             tools/island/verify-sea-life.mjs (with `--schools --birds`, on all its worlds, in
+//             tools/island/verify-sea-life.mjs (with `--schools --birds --crabs`, on all its worlds, in
 //             place of the commit-time list's one world), and runs the docs' lint whatever is
 //             staged; the type check runs once, as the build's first step
 //   --force   runs every check even when this tree passed before, the world's verifiers too
@@ -46,9 +46,9 @@
 // verify-day-cycle, verify-graphics-options, verify-weather-state, verify-wind,
 // verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
 // (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
-// Markdown file is staged. Then the fish schools' and the birds' simulations on the medium world
-// of seed 1 (`verify-sea-life --schools --birds`: recorded like the world's verifiers, so it builds
-// the world only after a change to what it loads, then about a minute). Under `--full` the builds
+// Markdown file is staged. Then the fish schools', the birds' and the crabs' simulations on the
+// medium world of seed 1 (`verify-sea-life --schools --birds --crabs`: recorded like the world's
+// verifiers, so it builds the world only after a change to what it loads, then about a minute). Under `--full` the builds
 // and the world's verifiers take its place, one after another. Each check runs to its end even
 // after another failed, so one run lists every failure.
 //
@@ -176,11 +176,11 @@ const cheap = [
 ];
 const heavy = full
 	? [ [ 'build', npm( 'build' ) ], [ 'build:template', npm( 'build:template' ) ],
-		...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools', '--birds' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) ]
+		...[ 'verify-world-chunks', 'verify-chunk-derived', 'verify-sea-life' ].map( ( name ) => [ name, node( `island/${ name }.mjs`, ...( name === 'verify-sea-life' ? [ '--schools', '--birds', '--crabs' ] : [] ), ...( force ? [ '--force' ] : [] ) ) ] ) ]
 	// (the fish schools' and the birds' simulations on one world: a pass is recorded, so it builds
 	// the world only after a change to the sea's life, the birds or the world's generator; `--full`
 	// runs it on every world instead, that one among them)
-	: [ [ 'verify-sea-life --schools --birds', node( 'island/verify-sea-life.mjs', '--schools', '--birds', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ] ];
+	: [ [ 'verify-sea-life --schools --birds --crabs', node( 'island/verify-sea-life.mjs', '--schools', '--birds', '--crabs', '--sizes', 'medium', '--seeds', '1', ...( force ? [ '--force' ] : [] ) ) ] ];
 
 // One check run to its end, its output (stdout and stderr as they came) held for the caller.
 function run( name, [ cmd, args ] ) {

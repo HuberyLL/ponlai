@@ -76,6 +76,10 @@ Contents:
   for comparing a view with and without them. `__PONLAI__.birds.lineup( x, z, heading, above, side )`
   stands every species in a row from ( x, z ) on the land and glides the same row above it, for
   checking the draw.
+- `crabs=off` loads the island without the shore's crustaceans (`packages/island/life/crabs/Crabs.ts`),
+  for comparing a view with and without them. `__PONLAI__.crabs.lineup( x, z, heading, face )` stands
+  every species in a row from ( x, z ) on the land at its size, for checking the draw;
+  `__PONLAI__.crabs.clearLineup()` takes it away.
 - `soil=0` loads the ground with its soil layer off (`packages/island/materials/Soil.ts`: the root
   bed cut open at the meadow's shoulder). The GUI's Ground folder control `soil layer` switches it
   on a running page.
@@ -842,6 +846,7 @@ the two equal).
 | `bamboo` | a comma list | the default groves | island | another look of the bamboo: `cover,height` |
 | `plants` | `off` | on | island | `off`: the land without its bamboo and yunpeng, nor the sky they hide from the ambient light (debug pages only) |
 | `birds` | `off` | on | island | `off`: the island without its seabirds |
+| `crabs` | `off` | on | island | `off`: the island without its crabs and lobsters |
 | `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
 | `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |

@@ -20,7 +20,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   one, so the copies build a few pipelines in all. With screen-space shadows over the whole scene the
 //   target holds a second channel, the depth a surface runs behind its front where a material marks
 //   it thinner than the march assumes (`userData.screenThickness`, post/MeadowShadows.ts
-//   `screenThickness`: the bamboo's culms), 0 elsewhere; a thickness is part of the copy's key.
+//   `screenThickness`: the bamboo's culms, the crabs), 0 elsewhere; a thickness is part of the copy's key.
 //   Drawn into the scene's depth at full resolution instead (so that the opaque scene could test
 //   equal against it) it cost about as much as the occlusion's own passes; at half resolution, single-sampled, a fraction of that. The shaded
 //   meshes keep their programs and draws as they are without the occlusion.
@@ -33,6 +33,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   skinned meshes (the islanders: their skinning would have to repeat bit for bit), instanced
 //   meshes (none outside the vegetation; a copy would have to follow its instances and bounds),
 //   what writes no depth or blends, and what lies off the view's layer.
+// - A plain mesh over an instanced geometry whose vertex stage places each instance (the coral's,
+//   the crabs') is copied as any mesh is: the copy shares the geometry, so it draws the same
+//   instances (`instanceCount`), and takes the material's position nodes, the previous one too.
 // - A plant's draws (the bamboo's culms: vegetation/PlantInstances.ts) are plain meshes whose
 //   instances the GPU cull picks as they draw: a copy runs its mesh's `onBeforeRender` and takes its
 //   draw and count. It draws the culms whole, without their level stipple, so within the switch's

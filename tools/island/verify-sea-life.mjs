@@ -15,18 +15,23 @@
 // however the frames fall, clear of the land, the sea and the plants' crowns, drawn without a
 // stutter, and do their birds perch, plunge, float and flee as they should" (below).
 //
+// With `--crabs` it also answers "do the shore's crabs live on every world with a beach or a wooded
+// coast, the same however the frames fall, out of the water, by day and by night as their species
+// do, drawn without a stutter, and do they hide or stand guard from someone walking up" (below).
+//
 // With `--ecology` it answers "how dense is the sea's life, and what does the game's view of it
 // show": a census over a day, below.
 //
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--crabs] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
 //
 // Options:
 //   --sizes a,b     the world sizes built (small,medium,large)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
 //   --birds         also runs the birds' simulation on each world (below)
-//   --span s        the scene seconds each run of the schools or the birds lasts (60)
+//   --crabs         also runs the shore's crabs' simulation on each world (below)
+//   --span s        the scene seconds each run of the schools, the birds or the crabs lasts (60)
 //   --ecology       also takes the ecology's census on each world (below); never recorded as a pass
 //   --day s         the scene seconds of the census's day (1440, the scene clock's default day)
 //   --days n        the days the census runs (1): the minds' longest stretches starving and awake need several
@@ -42,15 +47,18 @@
 // ecology's census (`--ecology`) runs the sea's life over a day and reads its density, spread,
 // views and minds against the design's standards.
 // The birds' runs (`--birds`) run the seabirds as the schools are run and sample their clearance,
-// perches, beaches, scares and drawn motion. What each holds, constant by constant:
+// perches, beaches, scares and drawn motion. The crabs' runs (`--crabs`) run the shore's crabs and
+// lobsters (packages/island/life/crabs/Crabs.ts) as the birds are run, at noon and at midnight,
+// and sample where they stand, what they do, how they take a scare and their drawn motion. What
+// each holds, constant by constant:
 // docs/reference/sea-life-check.md.
 //
 // Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
 // every world: its land, then each of its chunks on whichever worker is free, then the chunks merged
 // (packages/island/world/WorldChunks.ts; the contact shade off, which changes only the shading the
 // habitat does not read). Its habitat (SeaHabitat.ts) is then laid out by the sea's life without
-// drawing anything (SeaLayout.ts `seaLifeCensus`), its modules (the birds' too, with `--birds`)
-// loaded through Vite's SSR loader.
+// drawing anything (SeaLayout.ts `seaLifeCensus`), its modules (the birds' and the crabs' too,
+// with `--birds` and `--crabs`) loaded through Vite's SSR loader.
 //
 // The table has a row per kind and a column per world, each cell `groups/wanted (members)`: the
 // groups the kind asks for on that world, the groups its routes gave it and their members. A kind
@@ -134,11 +142,14 @@ if ( ! isMainThread ) {
 		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
 		const { SAMPLE: sample, MODE: mode } = await server.ssrLoadModule( '/packages/island/life/birds/Flight.ts' );
 		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
+		const { CrabsMotion } = await server.ssrLoadModule( '/packages/island/life/crabs/Crabs.ts' );
+		const { shoreLandOf, DRY, WET } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreHomes.ts' );
+		const { LOBSTER_DEEP, SAMPLE: crabSample } = await server.ssrLoadModule( '/packages/island/life/crabs/ShoreCrabs.ts' );
 		await server.close();
 		CANOPY = canopy;
 		SAMPLE = sample;
 		UNDER = mode.UNDER;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, DRAWN, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, CrabsMotion, shoreLandOf, shoreLevels: { DRY, WET, DEEP: LOBSTER_DEEP, YAW: crabSample.YAW }, elevation: sunElevationAt, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -169,10 +180,11 @@ if ( ! isMainThread ) {
 			const t3 = performance.now();
 			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span, life.DRAWN ) : null;
 			const eco = job.ecology ? ecologyRun( habitat, life.SeaLifeMotion, { ...life.eco, day: job.day, days: job.days } ) : null;
-			// (what stands over the land as the page gives it: the bamboo, the pines, the palms)
-			// (the groves follow the land, which the page sets before it plants: IslandStages.ts)
-			if ( job.birds ) life.setGroveLand( world.grids.terrain );
-			const plants = job.birds ? life.plantIsland( world ) : null;
+			// (what stands over the land as the page gives it: the bamboo, the pines, the palms, and
+			// the coconut crabs' trees; the groves follow the land, which the page sets before it
+			// plants: IslandStages.ts)
+			if ( job.birds || job.crabs ) life.setGroveLand( world.grids.terrain );
+			const plants = job.birds || job.crabs ? life.plantIsland( world ) : null;
 			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.palms ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
@@ -182,7 +194,20 @@ if ( ! isMainThread ) {
 				return b;
 
 			}, job.span ) : null;
-			parentPort.postMessage( { census, motion, eco, flight, merge: t2 - t1, layout: t3 - t2 } );
+			let crabs = null;
+			if ( job.crabs ) {
+
+				const land = life.shoreLandOf( world, plants );
+				crabs = crabRuns( () => {
+
+					const c = new life.CrabsMotion( land, habitat );
+					c.elevationAt = ( t ) => life.elevation( CRAB_HOUR + t * 24 / CRAB_DAY );
+					return c;
+
+				}, job.span, life.shoreLevels, habitat.reefBox.x1 >= habitat.reefBox.x0 );
+
+			}
+			parentPort.postMessage( { census, motion, eco, flight, crabs, merge: t2 - t1, layout: t3 - t2 } );
 
 		}
 
@@ -1237,6 +1262,213 @@ function birdRuns( make, span ) {
 
 }
 
+// ------------------------------------------------------------------ the crabs
+
+// the crabs' day: its length (s) and the hour at scene time 0, so that FROM falls at noon and
+// FROM + CRAB_DAY / 2 at midnight
+const CRAB_DAY = 1440, CRAB_HOUR = 12 - FROM * 24 / CRAB_DAY;
+// how far under the wet band's top a ghost crab may stand, under the dry ground's edge a hermit
+// crab or a coconut crab, and over its least depth a lobster (m: they stand on a slope), and the
+// share of their samples that may lie past it
+const WADE = 0.05, WADED = 0.02;
+// the scare tests: how far off a ghost crab out of its burrow and a hermit crab the walker stands
+// (m), how fast it comes (m/s), and the seconds each has to be running or in its burrow, or in its
+// shell
+const SCARE_GHOST = 3, SCARE_HERMIT = 1.5, SCARE_PACE = 1.2, GHOST_GONE = 2, HERMIT_IN = 1;
+// a coconut crab: how far off the walker stands and the seconds it has to be on guard or backing
+// off; the least share out at midnight and the most out at noon after a night
+const SCARE_COCONUT = 4, COCONUT_GUARD = 1, COCONUT_NIGHT = 0.5, COCONUT_DAY = 0;
+// a lobster: how far off the walker stands and the seconds it has to be darting away or going home;
+// the shares out at midnight and at noon after a night, as a coconut crab's
+const SCARE_LOBSTER = 2, LOBSTER_FLICK = 1;
+// the seconds the share out of the burrows is left to settle after a start, and read over
+const OUT_SETTLE = 120, OUT_SPAN = 300;
+// what every world's crabs do in a run (species: state), ShoreCrabs.ts
+const CRAB_DOINGS = [ 'ghost:hidden', 'ghost:peek', 'ghost:idle', 'ghost:walk', 'ghost:dash', 'hermit:idle', 'hermit:walk', 'coconut:den', 'coconut:walk', 'coconut:forage', 'coconut:home', 'lobster:den', 'lobster:walk', 'lobster:forage', 'lobster:home' ];
+// the species' names by their index (CritterShapes.ts CRITTER)
+const CRAB_NAMES = [ 'ghost', 'hermit', 'burrow', 'coconut', 'lobster' ];
+const COCONUT = 3, LOBSTER = 4;
+
+// Every crab's samples as bytes, for a bitwise comparison.
+const crabBytes = ( c ) => Buffer.concat( c.crabs.flatMap( ( a ) => a.samples.map( ( s ) => Buffer.from( s.buffer, s.byteOffset, s.byteLength ) ) ) );
+
+// The crabs' runs over `span` seconds from FROM (`make` makes them on the world), as the birds':
+// twice at 60 frames a second, once at uneven frames and a scene jump against a fresh load, the
+// first and the runs over the share out sampled every second for where each crab stands; the share
+// of the ghost crabs out of their burrows at noon and at midnight, of the coconut crabs and the
+// lobsters out of their dens at midnight and at the next noon; and the scare tests. `levels`:
+// ShoreHomes.ts's DRY and WET, ShoreCrabs.ts's LOBSTER_DEEP and its sample's YAW; `reef`, whether
+// the world has a reef.
+function crabRuns( make, span, levels, reef ) {
+
+	span = Math.max( span, BIRD_SPAN );
+	const to = FROM + span;
+	const seen = new Set();
+	// (the stutters in what the first run and the scare tests draw: each crab's place, backed into
+	// its den as drawn, and its heading, by species and state; a hidden crab is not drawn)
+	const stutter = hitchMeter( [ 'heading' ] ), v = new Float64Array( 4 );
+	const drawn = ( m, t, run = 0 ) => m.crabs.forEach( ( c, i ) => {
+
+		const s = m.drawn( c );
+		if ( s ) { v.set( m.placeOf( c, s ) ); v[ 3 ] = s[ levels.YAW ]; }
+		stutter.frame( run * m.crabs.length + i, `${ CRAB_NAMES[ c.kind ] } ${ c.state }`, t, s ? 0 : null, v );
+
+	} );
+	let scares = 0;
+	let samples = 0, waded = 0, lowest = Infinity;
+	const sample = ( m ) => {
+
+		for ( const c of m.crabs ) {
+
+			if ( ! c.shown ) continue;
+			samples ++;
+			const h = m.land.heightAt( c.x, c.z ), under = c.kind === LOBSTER ? h - levels.DEEP : ( c.kind === 0 ? levels.WET : levels.DRY ) - h;
+			lowest = Math.min( lowest, - under );
+			if ( under > WADE ) waded ++;
+
+		}
+
+	};
+	const run = ( frames, sampled ) => {
+
+		const m = make();
+		let t = FROM, k = 0, next = FROM;
+		m.advance( t );
+		while ( t < to ) {
+
+			const f = frames( k ++ ), full = t + f <= to;
+			t = Math.min( to, t + f );
+			m.advance( t );
+			if ( sampled ) for ( const c of m.crabs ) seen.add( `${ CRAB_NAMES[ c.kind ] }:${ c.state }` );
+			// (not the last frame when the span cuts it short)
+			if ( sampled && full ) drawn( m, t );
+			if ( sampled && t >= next ) { sample( m ); next += 1; }
+
+		}
+		return m;
+
+	};
+	const t0 = performance.now();
+	const a = run( () => 1 / 60, true );
+	const ms = performance.now() - t0;
+	const again = run( () => 1 / 60 );
+	const odd = run( ( k ) => ODD_FRAMES[ k % ODD_FRAMES.length ] );
+	const jumped = make();
+	for ( let t = to - 31; t < to - 1; t += 1 / 60 ) jumped.advance( t );
+	jumped.reset();
+	jumped.advance( to );
+	const fresh = make();
+	fresh.advance( to );
+	// the ghost crabs out of their burrows at noon and at midnight, over OUT_SPAN seconds after
+	// OUT_SETTLE from a start (a start is out of step with the day's share)
+	const outShare = ( from ) => {
+
+		const m = make(), ghosts = m.crabs.filter( ( c ) => c.kind === 0 );
+		const dwellers = [ COCONUT, LOBSTER ].map( ( kind ) => m.crabs.filter( ( c ) => c.kind === kind ) ), abroad = [ 0, 0 ];
+		let shown = 0, n = 0;
+		for ( let t = from; t < from + OUT_SETTLE; t += 1 / 4 ) m.advance( t );
+		for ( let t = from + OUT_SETTLE; t < from + OUT_SETTLE + OUT_SPAN; t += 1 / 4 ) {
+
+			m.advance( t );
+			shown += ghosts.filter( ( c ) => c.shown ).length; n += ghosts.length;
+			dwellers.forEach( ( d, i ) => abroad[ i ] += d.filter( ( c ) => c.state !== 'den' ).length );
+			// (where they stand by night too: the coconut crabs and the lobsters are in their dens by day)
+			if ( Number.isInteger( t ) ) sample( m );
+			for ( const c of m.crabs ) seen.add( `${ CRAB_NAMES[ c.kind ] }:${ c.state }` );
+
+		}
+		const share = ( i ) => dwellers[ i ].length ? abroad[ i ] / dwellers[ i ].length / ( OUT_SPAN * 4 ) : 0;
+		return { ghosts: n ? shown / n : 0, coconuts: share( 0 ), lobsters: share( 1 ) };
+
+	};
+	// the coconut crabs and the lobsters from midnight to the next noon: the share of each still out
+	// of their dens at noon
+	const dawn = () => {
+
+		const m = make(), dwellers = [ COCONUT, LOBSTER ].map( ( kind ) => m.crabs.filter( ( c ) => c.kind === kind ) );
+		for ( let t = FROM + CRAB_DAY / 2; t <= FROM + CRAB_DAY; t += 1 ) {
+
+			m.advance( t );
+			for ( const d of dwellers ) for ( const c of d ) seen.add( `${ CRAB_NAMES[ c.kind ] }:${ c.state }` );
+
+		}
+		return dwellers.map( ( d ) => d.length ? d.filter( ( c ) => c.state !== 'den' ).length / d.length : 0 );
+
+	};
+	// someone walks up to a ghost crab out of its burrow, and to a hermit crab out of its shell
+	const scare = ( kind, off, seconds, gone, from = FROM, states = [ 'idle', 'walk' ] ) => {
+
+		const m = make();
+		m.advance( from );
+		const c = m.crabs.find( ( c ) => c.kind === kind && c.shown && c.out >= 0.99 && states.includes( c.state ) );
+		if ( ! c ) return 'none';
+		m.near.push( { x: c.x + off, y: m.land.heightAt( c.x, c.z ), z: c.z, speed: SCARE_PACE } );
+		const run = ++ scares;
+		for ( let t = from; t < from + seconds; t += 1 / 60 ) { m.advance( t ); drawn( m, t, run ); }
+		return gone( c ) ? 'ok' : c.state;
+
+	};
+	const bytes = crabBytes( a );
+	const kinds = a.crabs.map( ( c ) => c.kind );
+	const noon = outShare( FROM ), midnight = outShare( FROM + CRAB_DAY / 2 ), afterNight = dawn();
+	return {
+		burrows: a.burrows.length,
+		residents: kinds.filter( ( k ) => k === 0 ).length,
+		hermits: kinds.filter( ( k ) => k === 1 ).length,
+		dens: kinds.filter( ( k ) => k === COCONUT ).length,
+		lobsters: kinds.filter( ( k ) => k === LOBSTER ).length,
+		reef,
+		bankDens: a.dens.filter( ( d ) => d.under === 'bank' ).length,
+		trunks: a.land.trunks.length,
+		palms: a.land.palms.length,
+		span,
+		samples, waded, lowest,
+		hitches: stutter.hitches,
+		missing: CRAB_DOINGS.filter( ( d ) => ! seen.has( d ) && kinds.includes( CRAB_NAMES.indexOf( d.split( ':' )[ 0 ] ) ) ),
+		noon: noon.ghosts,
+		midnight: midnight.ghosts,
+		coconutNight: midnight.coconuts,
+		coconutDay: afterNight[ 0 ],
+		lobsterNight: midnight.lobsters,
+		lobsterDay: afterNight[ 1 ],
+		ghostScare: scare( 0, SCARE_GHOST, GHOST_GONE, ( c ) => [ 'flee', 'enter', 'hidden' ].includes( c.state ) ),
+		hermitScare: scare( 1, SCARE_HERMIT, HERMIT_IN, ( c ) => c.state === 'withdrawn' && c.out < 0.2 ),
+		lobsterScare: scare( LOBSTER, SCARE_LOBSTER, LOBSTER_FLICK, ( c ) => [ 'flick', 'home', 'den' ].includes( c.state ), FROM + CRAB_DAY / 2, [ 'walk', 'forage' ] ),
+		coconutScare: scare( COCONUT, SCARE_COCONUT, COCONUT_GUARD, ( c ) => [ 'guard', 'back', 'home', 'den' ].includes( c.state ), FROM + CRAB_DAY / 2, [ 'walk', 'forage' ] ),
+		repeat: bytes.equals( crabBytes( again ) ),
+		frameRate: bytes.equals( crabBytes( odd ) ),
+		jump: crabBytes( jumped ).equals( crabBytes( fresh ) ),
+		hash: createHash( 'sha1' ).update( bytes ).digest( 'hex' ).slice( 0, 12 ),
+		msPerSecond: ms / span,
+	};
+
+}
+
+// A world's crabs' failures, as lines.
+function crabFailures( m ) {
+
+	const out = [];
+	if ( ! m.repeat ) out.push( 'two runs from the same start differ' );
+	if ( ! m.frameRate ) out.push( 'a run at uneven frames differs from one at 60 frames a second' );
+	if ( ! m.jump ) out.push( 'a scene jump differs from a fresh load at its time' );
+	// (a palm stands only on a beach, so a world with one has a beach for burrows)
+	if ( m.palms && ! m.burrows ) out.push( `the land has ${ m.palms } beach palms but no burrow` );
+	if ( m.samples && m.waded > WADED * m.samples ) out.push( `${ m.waded } of ${ m.samples } crab-samples stand more than ${ WADE } m past their ground's edge, under the land's or over a lobster's depth (the lowest ${ m.lowest.toFixed( 2 ) } m)` );
+	for ( const doing of m.missing ) out.push( `no crab was seen ${ doing } in ${ m.span } s` );
+	if ( m.ghostScare !== 'ok' && m.ghostScare !== 'none' ) out.push( `a ghost crab ${ SCARE_GHOST } m from someone was still ${ m.ghostScare } after ${ GHOST_GONE } s` );
+	if ( m.hermitScare !== 'ok' && m.hermitScare !== 'none' ) out.push( `a hermit crab ${ SCARE_HERMIT } m from someone was still ${ m.hermitScare } after ${ HERMIT_IN } s` );
+	if ( m.trunks && ! m.dens ) out.push( `the land has ${ m.trunks } trunks but no coconut crab's den` );
+	if ( m.dens && m.coconutNight < COCONUT_NIGHT ) out.push( `${ ( m.coconutNight * 100 ).toFixed( 0 ) } % of the coconut crabs out at midnight (at least ${ COCONUT_NIGHT * 100 } %)` );
+	if ( m.dens && m.coconutDay > COCONUT_DAY ) out.push( `${ ( m.coconutDay * 100 ).toFixed( 0 ) } % of the coconut crabs still out of their dens at noon after a night` );
+	if ( m.reef && ! m.lobsters ) out.push( 'the sea floor has a reef but no lobster\'s den' );
+	if ( m.lobsters && m.lobsterNight < COCONUT_NIGHT ) out.push( `${ ( m.lobsterNight * 100 ).toFixed( 0 ) } % of the lobsters out at midnight (at least ${ COCONUT_NIGHT * 100 } %)` );
+	if ( m.lobsters && m.lobsterDay > COCONUT_DAY ) out.push( `${ ( m.lobsterDay * 100 ).toFixed( 0 ) } % of the lobsters still out of their dens at noon after a night` );
+	if ( m.lobsterScare !== 'ok' && m.lobsterScare !== 'none' ) out.push( `a lobster ${ SCARE_LOBSTER } m from someone was still ${ m.lobsterScare } after ${ LOBSTER_FLICK } s` );
+	if ( m.coconutScare !== 'ok' && m.coconutScare !== 'none' ) out.push( `a coconut crab ${ SCARE_COCONUT } m from someone was still ${ m.coconutScare } after ${ COCONUT_GUARD } s` );
+	return out;
+
+}
+
 // A flight's failures, as lines.
 function flightFailures( r ) {
 
@@ -1286,12 +1518,13 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, span: 60, ecology: false, day: 1440, days: 1 };
+	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, crabs: false, span: 60, ecology: false, day: 1440, days: 1 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
 		if ( a === '--schools' ) o.schools = true;
 		else if ( a === '--birds' ) o.birds = true;
+		else if ( a === '--crabs' ) o.crabs = true;
 		else if ( a === '--span' ) o.span = Number( v() );
 		else if ( a === '--ecology' ) o.ecology = true;
 		else if ( a === '--day' ) o.day = Number( v() );
@@ -1369,9 +1602,9 @@ function census( worlds, threads ) {
 					build += reply.ms;
 					if ( ++ built < chunks.length ) return;
 					// every chunk in: the world's sea life, ahead of the chunks waiting
-					queue.unshift( { make: () => ( { kind: 'life', land, chunks, size: w.size, schools: w.schools, birds: w.birds, span: w.span, ecology: w.ecology, day: w.day, days: w.days } ), answer: ( r ) => {
+					queue.unshift( { make: () => ( { kind: 'life', land, chunks, size: w.size, schools: w.schools, birds: w.birds, crabs: w.crabs, span: w.span, ecology: w.ecology, day: w.day, days: w.days } ), answer: ( r ) => {
 
-						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, eco: r.eco, flight: r.flight, build: build + r.merge, layout: r.layout };
+						out[ index ] = { size: w.size, seed: w.seed, census: r.census, motion: r.motion, eco: r.eco, flight: r.flight, crabs: r.crabs, build: build + r.merge, layout: r.layout };
 						if ( ++ done < worlds.length ) return;
 						for ( const worker of workers ) worker.terminate();
 						resolve( out );
@@ -1417,7 +1650,7 @@ async function main() {
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = verifyCache( import.meta.url );
 	if ( ! o.json && ! o.ecology ) cache.check();
-	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
+	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, crabs: o.crabs, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
 	const cores = availableParallelism();
 	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
 	const results = await census( worlds, threads );
@@ -1468,6 +1701,12 @@ async function main() {
 		birdFaults.push( ...hitchFaults( at, m.hitches, 'bird, state' ) );
 
 	}
+	// (the ghost crabs' noon and midnight over every world's together: a world's few crabs, a few
+	// trips each down their burrows in OUT_SPAN, swing its share by more than the day's difference)
+	const ghostWorlds = results.filter( ( r ) => r.crabs?.residents ), ghosts = ghostWorlds.reduce( ( n, r ) => n + r.crabs.residents, 0 );
+	const pooled = ( key ) => ghostWorlds.reduce( ( n, r ) => n + r.crabs[ key ] * r.crabs.residents, 0 ) / ghosts;
+	const crabFaults = ghosts && pooled( 'midnight' ) <= pooled( 'noon' ) ? [ `the worlds' ${ ghosts } ghost crabs: no more out at midnight (${ ( pooled( 'midnight' ) * 100 ).toFixed( 0 ) } %) than at noon (${ ( pooled( 'noon' ) * 100 ).toFixed( 0 ) } %)` ] : [];
+	crabFaults.push( ...results.flatMap( ( r ) => r.crabs ? [ ...crabFailures( r.crabs ).map( ( f ) => `${ r.size } ${ r.seed }: ${ f }` ), ...hitchFaults( `${ r.size } ${ r.seed }`, r.crabs.hitches, 'species, state' ) ] : [] ) );
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
 	if ( o.json ) {
 
@@ -1528,6 +1767,20 @@ async function main() {
 			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the plants\' crowns, drawn without a stutter; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
 
 		}
+		if ( o.crabs ) {
+
+			console.log( `\ncrabs over ${ o.span } s from ${ FROM } s (noon); each world: its burrows, ghost crabs, hermit crabs and coconut crabs, the shares out at noon and at midnight, the scare tests` );
+			for ( const r of results ) {
+
+				const m = r.crabs;
+				console.log( `${ r.size } ${ r.seed }: state ${ m.hash }, repeat ${ m.repeat ? 'same' : 'DIFFERS' }, frame rate ${ m.frameRate ? 'same' : 'DIFFERS' }, jump ${ m.jump ? 'same' : 'DIFFERS' }; ${ m.msPerSecond.toFixed( 2 ) } ms a scene second; ${ m.burrows } burrows, ${ m.residents } ghost crabs, ${ m.hermits } hermit crabs (${ m.palms } palms), ${ m.dens } coconut crabs (${ m.trunks } trunks, ${ m.bankDens } dens under a bank); ghost crabs out ${ ( m.noon * 100 ).toFixed( 0 ) } % at noon, ${ ( m.midnight * 100 ).toFixed( 0 ) } % at midnight; coconut crabs out ${ ( m.coconutNight * 100 ).toFixed( 0 ) } % at midnight, ${ ( m.coconutDay * 100 ).toFixed( 0 ) } % the next noon; ${ m.lobsters } lobsters${ m.reef ? '' : ' (no reef)' }, out ${ ( m.lobsterNight * 100 ).toFixed( 0 ) } % at midnight, ${ ( m.lobsterDay * 100 ).toFixed( 0 ) } % the next noon; scared: ghost ${ m.ghostScare }, hermit ${ m.hermitScare }, coconut ${ m.coconutScare }, lobster ${ m.lobsterScare }; lowest ${ Number.isFinite( m.lowest ) ? m.lowest.toFixed( 2 ) : '-' } m over its edge; ${ m.missing.length ? `not seen: ${ m.missing.join( ', ' ) }` : 'every behaviour seen' }` );
+
+			}
+			for ( const f of crabFaults ) console.log( `FAIL ${ f }` );
+			if ( crabFaults.length ) console.log( '     the crabs\' homes: packages/island/life/crabs/ShoreHomes.ts; what they do: ShoreCrabs.ts; their steps: Crabs.ts' );
+			else console.log( 'ok   the crabs lived on every world with a beach or a wooded coast, the same each way, out of the water; they hid or stood guard from a walker, came out more by night and the coconut crabs were home by day' );
+
+		}
 		if ( o.ecology ) {
 
 			console.log( `\nthe ecology over ${ o.days } day(s) of ${ o.day } scene seconds from hour 0: each kind's groups, members, density in its water and ranges (the cells it swam); the views (far ${ VIEWS[ 0 ].distance } m, near ${ VIEWS[ 1 ].distance } m, ${ VIEW_HEADINGS } headings): groups and leads seen by their centres, and the reefs seen with a ground group by them` );
@@ -1543,7 +1796,7 @@ async function main() {
 		console.log( `     done in ${ seconds } s; per world, the build ${ results.map( ( r ) => s( r.build ) ).join( ', ' ) }; the layout ${ results.map( ( r ) => s( r.layout ) ).join( ', ' ) }` );
 
 	}
-	const ok = ! short.length && ! faults.length && ! birdFaults.length;
+	const ok = ! short.length && ! faults.length && ! birdFaults.length && ! crabFaults.length;
 	if ( ok && ! o.json && ! o.ecology ) cache.record();
 	process.exit( ok ? 0 : 1 );
 
