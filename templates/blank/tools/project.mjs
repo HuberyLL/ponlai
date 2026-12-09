@@ -47,6 +47,9 @@ export default Object.freeze( {
 	// without --q: the scene paused at 12 seconds
 	url: 'http://127.0.0.1:5173/',
 	query: 'paused&t=12&dpr=1',
+	// the quality tier a capture or a stored reference takes without `--quality` or `--tiers`: the
+	// render pipeline's reference tier
+	quality: 'ultra',
 
 	reference: Object.freeze( {
 		// the tools whose change can change a stored reference's pixels

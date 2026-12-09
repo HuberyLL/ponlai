@@ -12,7 +12,7 @@ measuring a change, see the skill
 Contents:
 
 - [Scenes](#scenes)
-- [The high tier's performance target](#the-high-tiers-performance-target)
+- [The performance target](#the-performance-target)
 - [The presets' frame times](#the-presets-frame-times)
 - [Timestamps](#timestamps)
 - [Modes](#modes)
@@ -55,19 +55,21 @@ view without a deck. `meadow-close` places the camera on the camera controls' gr
 (`controls.ground`). `weather-change` measures a weather front sweeping in, with its pipeline
 compiles and bakes. Scenes with a weather change run last.
 
-## The high tier's performance target
+## The performance target
 
 Measure a production build (`npm run build && npm run preview`, port 5191, the default URL). The
 development server works for quick checks. The default viewport is a generic 4K display: 1920 by
 1080 CSS pixels at a pixel ratio of 2.
 
-The high tier is timed at its performance target (`packages/render/Quality.ts`): 4K output at
-1440p's pixel count, upscaled by the temporal resolve. A profile, `--compare` or `--toggle` run of a
-tier with the dynamic rule (every tier: high's at the performance target) pins the render scale at
-the baseline of that rule for the viewport, by adding a `dpr` to the query. For high that is
-`dpr=1.3333333333333333` at the default viewport, and `dpr=1` at `--w 2560 --h 1440 --scale 1`, a 2K
-display (`packages/render/post/RenderScale.ts` `dynamicRange`). So profiles and A/Bs measure at the
-level every trade-off is judged at.
+The performance target (`packages/render/Quality.ts`) is the ultra tier, the reference and the
+default of `--quality`: native 4K output, every setting at its most, at 60 fps with the temporal
+resolve. It is a goal that runs are measured and reported against, not a gate for a merge; the
+time each pass takes says where the gap is. A profile, `--compare` or `--toggle` run of a tier pins
+the render scale at its baseline for the viewport (the output over the tier's upscale per axis), by
+adding a `dpr` to the query: `dpr=2` for ultra at the default viewport, `dpr=1.3333333333333333`
+for high (1440p's pixel count at 4K output), and for high at `--w 2560 --h 1440 --scale 1`, a 2K
+display, `dpr=0.6666666666666666` (`packages/render/post/RenderScale.ts` `dynamicRange`). So
+profiles and A/Bs measure at the level every trade-off is judged at.
 
 `--unpinned` keeps the tier's own rule, with the dynamic render scale adjusting itself. Add
 `--scale-settle 5 --scale-log` to see where it settles. `--accept` (the frame rate a player sees),
@@ -75,25 +77,27 @@ level every trade-off is judged at.
 
 ## The presets' frame times
 
-The settings menu's presets are the quality tiers (`packages/render/Quality.ts`). A profile of a
-tier with the dynamic rule is pinned at that tier's baseline, as high's is. Measured on a production
-build at their baselines, with GPU timestamps, the GPU time per frame relative to high's on the
-same view and output:
+The settings menu's presets are the quality tiers (`packages/render/Quality.ts`). Measured on a
+production build at their baselines, with GPU timestamps, at 4K output, the GPU time per frame
+relative to high's on the same view:
 
-| View | Medium, 4K output | Low, 4K output | Medium, 1440p output | Low, 1440p output |
-| --- | --- | --- | --- | --- |
-| island-fair-noon | 0.75 | 0.64 | 0.75 | 0.63 |
-| meadow-close | 0.71 | 0.56 | 0.71 | 0.55 |
-| horizon-fair-noon | 0.74 | 0.63 | 0.74 | 0.63 |
-| island-clear-golden | 0.77 | 0.65 | 0.77 | 0.65 |
-| island-night-clear | 0.74 | 0.63 | 0.74 | 0.63 |
+| View | Ultra | Medium | Low |
+| --- | --- | --- | --- |
+| island-fair-noon | 1.55 | 0.89 | 0.74 |
+| island-clear-golden | 1.58 | 0.89 | 0.73 |
+| horizon-fair-noon | 1.49 | 0.83 | 0.66 |
+| sky-fair | 1.57 | 0.87 | 0.74 |
+| island-night-clear | 1.56 | 0.89 | 0.73 |
+| meadow-close | 1.58 | 0.87 | 0.69 |
 
-About half of high's frame at its baseline does not follow the pixel count (a sweep of high's render
-scale fits about 7 ms plus a pixel term on the island at noon), so the presets save most in the
-fixed passes their rows turn down: the meadow's screen-space shadows and their prepass, the ambient
-occlusion and the clouds. High at 1440p output renders the same pixels as at 4K output and takes
-about 4 % less, the upscale and output passes being smaller. Measure a preset again with
-`profile-frame.mjs --quality medium` (or `low`) after a change to its row.
+Two thirds of high's frame at its baseline does not follow the pixel count (a sweep of each tier's
+render scale fits high at about 11 ms plus 3.1 ms times the scale squared on the island at noon;
+`app/QualityDetect.ts`), so a lower upscale ratio saves less than its pixel count suggests. Ultra
+renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun shadow map and mirror
+cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
+the meadow's screen-space shadows with their prepass, the ambient occlusion (both off on low) and
+the clouds. Measure a preset again with `profile-frame.mjs --quality medium` (or another tier)
+after a change to its row.
 
 ## Timestamps
 
@@ -192,13 +196,13 @@ invocation, and gives a table of every scene at every scale. It shows the scale 
 a scene holds 60 Hz, and the points where a dynamic resolution settles. The URL and `--q` must not
 set `dpr` themselves, since the app reads the first of a repeated option. The app caps a scale
 above the display's pixel ratio, and the run warns when the rendered pixel ratio differs from the
-scale. With timestamps on, the high tier's reports add `gpuPixel`: the part of the GPU time spent
+scale. With timestamps on, a tier's reports add `gpuPixel`: the part of the GPU time spent
 in passes that scale with the rendered pixel count (the dynamic resolution's split). Use it to fit
 the dynamic resolution's cost model at fixed scales.
 
 ### Scale settle
 
-A tier with a dynamic render scale (high) changes the scale according to the GPU's frame time.
+Every tier's dynamic render scale changes according to the GPU's frame time.
 `--scale-settle s` waits after each scene's warm-up until the scale has held for s seconds (at most
 60), so the scene is measured where the scale settles. In `--compare`, each page settles after its
 own warm-up. Every report gives the scale the measured frames were drawn at (its median, range and
@@ -220,7 +224,7 @@ moved meanwhile, and which of its timers ran out (holds, a failed step's bar, th
 
 ### The remembered scale and the frame rate's fallback
 
-The high tier starts from the dynamic scale it last held (`drsStore`; off in an automated browser
+A tier starts from the dynamic scale it last held (`drsStore`; off in an automated browser
 anyway). `--compare` and `--accept` load their pages with `drsStore=off`. So neither side of an
 A/B (two anti-aliasing modes, two builds) starts from a scale that the other side or an earlier run
 settled at. `--drs-store` loads them with `drsStore=on` instead, to measure a returning visitor's
@@ -256,7 +260,7 @@ the same A/As came out within their interval, with timestamps on and off. A/A ru
 both A and B) are the check for any change to how the comparison runs.
 
 Deltas are reported with their 95 % confidence interval from the slices' spread, and as a ratio
-B/A, beside each page's render scale per scene. The high tier's dynamic scale can settle higher on
+B/A, beside each page's render scale per scene. A tier's dynamic scale can settle higher on
 one side, which the load-time render scale in the summary's header does not show; read the deltas
 with that in mind. Errors name their page (`pageerror (page B): ...`). `--eval-a` and `--eval-b`
 run an expression in one page only.

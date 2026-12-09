@@ -2,15 +2,18 @@
 // of this project: the globals the app mounts and its loading screen (the app's interfaces:
 // docs/bindings/writing-tools-and-checks.md, Build), the project's name, where the tools write and
 // the names they share on the machine (the GPU lock, the jobs' registry, temp folders), the dev
-// server's address and the capture's default query, what a stored reference depends on and what may
-// carry it over, where the views' and clips' tables are, where the scene's options are listed, the
-// module that adds the pipeline tracer to a page's eval, what the disk clean ages out and the servers
-// serve.mjs starts. A kit tool imports this file and nothing else outside tools/kit/; the kit's
-// Python tools read it through tools/kit/project.py (tools/repo/verify-kit.mjs checks that, and that
-// no page global, output folder or the project's name is written in the kit). Paths are written from
-// the repository's root. Another project may set `tables` (or one of its two) and `pipelines` to
-// null: a tool that needs one then fails saying the project has none. `sceneOptions` null makes
-// the captures load a page per distinct query (tools/kit/parity/adhoc.mjs).
+// server's address and the capture's default query and quality tier, what a stored reference
+// depends on and what may carry it over, where the views' and clips' tables are, where the scene's
+// options are listed, the module that adds the pipeline tracer to a page's eval, what the disk
+// clean ages out and the servers serve.mjs starts. A kit tool imports this file and nothing else
+// outside tools/kit/; the kit's Python tools read it through tools/kit/project.py
+// (tools/repo/verify-kit.mjs checks that, and that no page global, output folder or the project's
+// name is written in the kit). Paths are written from the repository's root. Another project may
+// set `tables` (or one of its two) and `pipelines` to null: a tool that needs one then fails saying
+// the project has none. `sceneOptions` null makes the captures load a page per distinct query
+// (tools/kit/parity/adhoc.mjs).
+import { DEFAULT_QUALITY } from '../packages/render/QualityTiers.ts';
+
 export default Object.freeze( {
 
 	page: Object.freeze( {
@@ -78,6 +81,9 @@ export default Object.freeze( {
 	// the dev server a page tool opens without a URL, and the query of a capture or probe without one
 	url: 'http://127.0.0.1:5190/',
 	query: 'paused&t=12&dpr=1',
+	// the quality tier a capture or a stored reference takes without `--quality` or `--tiers`: the
+	// reference tier (packages/render/QualityTiers.ts)
+	quality: DEFAULT_QUALITY,
 
 	reference: Object.freeze( {
 		// the sources whose change can change a stored reference's pixels, per kind of reference

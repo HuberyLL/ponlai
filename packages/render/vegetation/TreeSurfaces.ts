@@ -110,7 +110,7 @@ export function bakeBarkMaps( renderer: THREE.WebGPURenderer, bark: BarkBake, si
 			type: THREE.UnsignedByteType, generateMipmaps: true,
 			minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
 			wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false,
-			// (the normals' bake reads the heights at the high tier's filtering whatever the setting,
+			// (the normals' bake reads the heights at the base filtering (8x) whatever the setting,
 			// so the maps are the same on every load; the surfaces take the setting's once baked)
 			anisotropy: 8,
 		} );

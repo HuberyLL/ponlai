@@ -13,8 +13,8 @@ means. Read them there; never start the tool to see its options. Every wait goes
 
 ## Performance target
 
-- Every change is judged at the high quality tier at 4K output. The numbers and the budget are in
-  `packages/render/Quality.ts`'s header and in `AGENTS.md`, Rules for every change. The kept
+- Every change is judged at the ultra quality tier at native 4K output. The numbers and the budget
+  are in `packages/render/Quality.ts`'s header and in `AGENTS.md`, Rules for every change. The kept
   weathers are clear and fair; the scenes of the parked weathers run only when you name them.
 - To see the profiler's scenes, run `node tools/render/profile-frame.mjs --list`. It prints them and
   renders nothing. The default set of scenes is the standard set; `--scenes` names others.
@@ -32,8 +32,9 @@ means. Read them there; never start the tool to see its options. Every wait goes
   `--contended` measures anyway and marks the results as contended; `<out>/load.jsonl` and the
   summary mark the contended slices. Before a run, check `node tools/kit/gpu-lock.mjs gpu`
   yourself.
-- By default, the profiler pins the high tier's render scale at the dynamic-resolution rule's
-  baseline for the viewport. `--unpinned`, `--accept`, `--display` and `--scales` do not pin it.
+- By default, the profiler pins the tier's render scale at the dynamic-resolution rule's baseline
+  for the viewport (ultra's: native). `--unpinned`, `--accept`, `--display` and `--scales` do not
+  pin it.
 - The profiler runs headless by default. Use `--display` (a real, headed window) only to measure
   frame pacing on a real display, and only while `node tools/kit/display-gate.mjs status` allows
   it. If you measure a change on the display, check it in a normal window too (`--window WxH`),

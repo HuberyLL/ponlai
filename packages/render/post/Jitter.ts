@@ -31,7 +31,8 @@ import { ffxFsr3UpscalerGetJitterPhaseCount } from './fsr3/Host.ts';
 //
 // Under FSR 3 (aa=taa and fsr3) the sequence is FSR 3's own (post/fsr3/Host.ts): its length is
 // `ffxFsr3UpscalerGetJitterPhaseCount( render width, canvas width )`, int( 8 r^2 ) without a clamp
-// (18 at 4K output rendered at 1440p, the high tier's baseline there), and frame k takes Halton index
+// (8 at native resolution, the ultra tier's; 18 at 4K output rendered at 1440p, the high tier's
+// baseline there), and frame k takes Halton index
 // ( k mod L ) + 1 as above, but negated: `px = -( h - 0.5 )`. FSR's offset J places pixel i's
 // sample at i + 0.5 - J, where `px` places it at the centre plus `px`, so J = -px is upstream's own offset and the shifted projection
 // equals upstream's bit for bit. Its rest runs the same plain offsets, from index 0 and repeating

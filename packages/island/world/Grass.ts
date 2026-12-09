@@ -114,7 +114,7 @@ const gridOf = ( setting: number ) => {
 	return { cell, tile: cell * TILE_CELLS, tiles: Math.ceil( 81 * Math.max( density, 1 ) ), blades: Math.ceil( ( 1 << 20 ) * Math.max( density, 1 ) ) };
 
 };
-// The buffers are sized for the densest setting (1, the high tier's), so a change of the setting
+// The buffers are sized for the densest setting (1, ultra's and high's), so a change of the setting
 // takes no new buffer: a lower one fills fewer of them, up to its own grid's limits.
 const { tiles: MAX_TILES, blades: CAPACITY } = gridOf( 1 );
 // (tile indices are offset by this many tiles to keep cell indices unsigned)
@@ -293,7 +293,7 @@ const NEAR = { reach: 1, push: 0.6 };
  * 1 / d^2 (vegetation/Lod.ts): a blade is a strip, so at 1 / d a kept blade keeps its width on
  * screen, about two render pixels, where at 1 / d^2 the kept blades would grow wider on screen the
  * further they stand. At `reference`, 18 m, a blade of the mean width (1.2 cm) is about two render
- * pixels wide in the island camera's view (27 degrees) at the baseline's 1440 rows; `least` stops
+ * pixels wide in the island camera's view (27 degrees) at a design height of 1440 rows; `least` stops
  * the widening at 16 times, past 288 m. A cell's rank is its place in its 2x2 block of cells, the
  * order ( 0, 0 ), ( 1, 1 ), ( 1, 0 ), ( 0, 1 ) turned by the block's random, plus a random quarter:
  * the blades kept at a quarter are one per block and those at a half a diagonal pair, so the kept

@@ -775,8 +775,8 @@ export class Sky {
 
 	}
 
-	/** The environment's PMREM source: an equirect `width` x `width / 2` (high's 512, the other
-	 * tiers' 256). The atlases filtered from it keep their size (a 256 px face: Prefilter.ts
+	/** The environment's PMREM source: an equirect `width` x `width / 2` (ultra's 1024, high's 512,
+	 * the other tiers' 256). The atlases filtered from it keep their size (a 256 px face: Prefilter.ts
 	 * MIN_SIZE), so a running page takes a new width: the sky is marked for the bake a load makes
 	 * (`markSkyRetune`), which fills the source and both atlases again, as a fresh load with the
 	 * width does. */

@@ -8,17 +8,22 @@
 // screen's and are left out), three pairs of paused captures, each a page switched on the run
 // (`__PONLAI__.applyQuality`, which applies the settings as the menu does: app/GraphicsControl.ts)
 // against a fresh load with the choice (`tier.<setting>=`):
-//   <option>-down   high loaded, the option's least choice applied live; fresh: that choice
-//   <option>-up     the least choice loaded, high's applied live; fresh: high
-//   <option>-back   high loaded, the least choice applied live and then high's; fresh: high
+//   <option>-down   the reference tier loaded (DEFAULT_QUALITY, a page without `quality`), the
+//                   option's least choice applied live; fresh: that choice
+//   <option>-up     the least choice loaded, the reference's applied live; fresh: the reference
+//   <option>-back   the reference loaded, the least choice applied live and then the reference's;
+//                   fresh: the reference
 // and the presets as wholes (`preset`, a tier's row applied live, as the menu's preset applies
 // every runtime setting the tiers differ in), in two views (the fair noon and the close bamboo
 // view, `-close`):
-//   preset-down     high loaded, low's row (every layer's) applied; fresh: `quality=low`
-//   preset-up       low loaded, high's row applied; fresh: high
-//   preset-back     high loaded, low's row and then high's; fresh: high
+//   preset-down     the reference loaded, low's row (every layer's) applied; fresh: `quality=low`
+//   preset-up       low loaded, the reference's row applied; fresh: the reference
+//   preset-back     the reference loaded, low's row and then the reference's; fresh: the reference
 //   preset-medium   low loaded, medium's row applied; fresh: `quality=medium`
-// Not covered: the choices between the least and high's, and a scene jump after a switch.
+//   preset-to-<t>   the reference loaded, the other top tier's row applied (high's on ultra, ultra's
+//                   on high); fresh: `quality=<t>`
+//   preset-from-<t> that tier loaded, the reference's row applied; fresh: the reference
+// Not covered: the choices between the least and the reference's, and a scene jump after a switch.
 // The test mode's frames are bit-identical between loads, so a pair passes only when identical: a
 // difference is state built at load from the old choice that the switch did not build again (a
 // one-time bake, a sampler, a kernel's constant, a history the switch did not restart). Run it after
@@ -44,7 +49,7 @@
 //
 // GPU lock and browser: capture-set.mjs takes a shared slot of the lock and runs the browser.
 //
-// Cost: five captures per option and fourteen for the presets, in a few warm pages: some seven
+// Cost: five captures per option and eighteen for the presets, in a few warm pages: some eight
 // minutes for all of them.
 //
 // Exit codes: 0 every pair identical; 1 a pair differs or a capture failed; 2 bad arguments.
@@ -53,6 +58,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { GRAPHICS } from '../../app/Graphics.ts';
+import { DEFAULT_QUALITY as REF } from '../../packages/render/QualityTiers.ts';
 
 const args = process.argv.slice( 2 );
 const flag = ( name ) => {
@@ -104,22 +110,22 @@ const views = [], pairs = [];
 for ( const option of options ) {
 
 	const view = VIEWS[ option.id ] ?? NOON;
-	const high = GRAPHICS.tierChoice( option, 'high' );
-	const least = option.choices.find( ( c ) => c.id !== high ).id;
-	const highValues = valuesOf( option, high ), leastValues = valuesOf( option, least );
-	// a pair: the page loaded with `loaded` (null: high) and switched through `applied` in turn, and
+	const ref = GRAPHICS.tierChoice( option, REF );
+	const least = option.choices.find( ( c ) => c.id !== ref ).id;
+	const refValues = valuesOf( option, ref ), leastValues = valuesOf( option, least );
+	// a pair: the page loaded with `loaded` (null: the reference) and switched through `applied` in turn, and
 	// its fresh load (a view of its own, or `fresh`, another pair's)
 	const pair = ( name, loaded, applied, fresh = null ) => {
 
 		const load = loaded ? `${ query( loaded ) }&` : '';
 		views.push( { name: `${ name }-live`, q: load + view.q, eval: `${ view.eval } ${ applied.map( apply ).join( ' ' ) }` } );
-		if ( ! fresh ) views.push( { name: `${ name }-fresh`, q: ( applied.at( - 1 ) === highValues ? '' : `${ query( applied.at( - 1 ) ) }&` ) + view.q, ...( view.eval ? { eval: view.eval } : {} ) } );
+		if ( ! fresh ) views.push( { name: `${ name }-fresh`, q: ( applied.at( - 1 ) === refValues ? '' : `${ query( applied.at( - 1 ) ) }&` ) + view.q, ...( view.eval ? { eval: view.eval } : {} ) } );
 		pairs.push( { name, fresh: fresh ?? name } );
 
 	};
 	pair( `${ option.id }-down`, null, [ leastValues ] );
-	pair( `${ option.id }-up`, leastValues, [ highValues ] );
-	pair( `${ option.id }-back`, null, [ leastValues, highValues ], `${ option.id }-up` );
+	pair( `${ option.id }-up`, leastValues, [ refValues ] );
+	pair( `${ option.id }-back`, null, [ leastValues, refValues ], `${ option.id }-up` );
 
 }
 // the presets: a tier's whole row applied (`applyQuality` takes it over the loaded profile), against
@@ -129,16 +135,19 @@ if ( presets ) for ( const [ suffix, view ] of [ [ '', NOON ], [ '-close', CLOSE
 	const tier = ( name ) => `s.applyQuality( ${ JSON.stringify( GRAPHICS.table[ name ] ) } );`;
 	const pair = ( name, loaded, applied, fresh ) => {
 
-		const at = ( t ) => t === 'high' ? '' : `quality=${ t }&`;
+		const at = ( t ) => t === REF ? '' : `quality=${ t }&`;
 		views.push( { name: `${ name }${ suffix }-live`, q: at( loaded ) + view.q, eval: `${ view.eval } ${ applied.map( tier ).join( ' ' ) }` } );
 		if ( fresh === null ) views.push( { name: `${ name }${ suffix }-fresh`, q: at( applied.at( - 1 ) ) + view.q, ...( view.eval ? { eval: view.eval } : {} ) } );
 		pairs.push( { name: `${ name }${ suffix }`, fresh: `${ fresh ?? name }${ suffix }` } );
 
 	};
-	pair( 'preset-down', 'high', [ 'low' ], null );
-	pair( 'preset-up', 'low', [ 'high' ], null );
-	pair( 'preset-back', 'high', [ 'low', 'high' ], 'preset-up' );
+	const other = REF === 'ultra' ? 'high' : 'ultra';
+	pair( 'preset-down', REF, [ 'low' ], null );
+	pair( 'preset-up', 'low', [ REF ], null );
+	pair( 'preset-back', REF, [ 'low', REF ], 'preset-up' );
 	pair( 'preset-medium', 'low', [ 'medium' ], null );
+	pair( `preset-to-${ other }`, REF, [ other ], null );
+	pair( `preset-from-${ other }`, other, [ REF ], 'preset-up' );
 
 }
 

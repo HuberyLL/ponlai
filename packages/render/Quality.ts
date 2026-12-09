@@ -1,33 +1,34 @@
 // The quality tiers: every setting the frame's cost depends on, per tier, in one table.
 //
-// The tiers are the settings menu's presets (低, 中, 高; GraphicsOptions.ts maps the menu's single
-// options onto these fields). `?quality` picks the tier at load; without it the app loads the
-// player's stored choice, else a first visit's GPU timing's (app/QualityDetect.ts), else high.
-// The tiers differ only in runtime settings, so the settings menu changes the tier on a running
-// page (app/GraphicsControl.ts); the load's tier stays what was built (its load-time settings,
-// which every tier shares). The debug GUI's tier control and a first visit's measurement still
-// reload.
+// The tiers are the settings menu's presets (低, 中, 高, 极高; GraphicsOptions.ts maps the menu's
+// options onto these fields: each option a preset sets has one choice per tier). `?quality` picks
+// the tier at load; without it the app loads the player's stored choice, else a first visit's GPU
+// timing's (app/QualityDetect.ts), else the reference, ultra. The tiers differ only in runtime
+// settings, so the settings menu changes the tier on a running page (app/GraphicsControl.ts); the
+// load's tier stays what was built (its load-time settings, which every tier shares). The debug
+// GUI's tier control and a first visit's measurement still reload.
 //
-// High is the reference image and the top preset: every trade-off of image quality against
-// time is judged on it, at its performance target: 4K output (1920x1080 at a device pixel ratio of 2) at 60 fps with
-// temporal anti-aliasing (`aa`), with a GPU budget of about 14 ms a frame in the normal scenes (island views, the
-// meadow close up), leaving about 15 % of the 16.7 ms frame for pacing and the OS. 1440p's pixel
-// count, upscaled by the temporal resolve (scale 4/3), is the guaranteed level: a load starts there and a paused
-// page renders there; the dynamic render scale (`render`, post/DynamicResolution.ts) climbs toward
-// native 4K with headroom and drops to about 1080p's pixel count when busy. Native 4K takes about
-// half as much GPU time again as the baseline, about 45 fps in the normal scenes, so 60 fps there
-// is the scale's reach and not the performance target. A 2K display (2560x1440 at 1x) renders the same pixels
-// natively and drops to about 1080p's. The anti-aliasing is
+// Ultra is the reference image and the top preset: native resolution and every setting at its most
+// (the lens's tastes, which no preset sets, at their defaults). Every trade-off of image quality
+// against time is judged on it, at the performance target: native 4K output (1920x1080 at a device
+// pixel ratio of 2) at 60 fps with temporal anti-aliasing (`aa`), with the GPU's frame under about
+// 15 ms in the normal scenes (island views, the meadow close up) so that the frames keep their
+// pace. The target is a goal to measure against, not a gate: ultra misses it today, and the gap is
+// measured per pass (docs/reference/profile-frame.md). Each tier renders the output's resolution
+// over its upscale per axis (`render`; ultra natively, high at the upscalers' quality ratio, 1440p
+// at 4K output) and the dynamic render scale (post/DynamicResolution.ts) goes below that when busy;
+// a load starts there and a paused page renders there. The anti-aliasing is
 // temporal (`aa=taa`: FSR 3.1 specialised to this renderer, post/fsr3/), as most large games' is: it
 // holds still what moves by less than a pixel and upscales as it resolves; it costs some sharpness in
 // motion, and where surfaces without motion vectors glint (the sea) some ghosting. The test mode is
 // measured without anti-aliasing (`aa=off`, no history), which draws the same content
 // (post/Antialiasing.ts).
 //
-// Medium and low (their rows say how they were chosen) hold the same paused-page rules as high: the
-// test mode's frames are bit-identical between runs and equal a fresh load's; the default checks
-// name high alone, and a preset's own checks name it (`--quality`, `--tiers`). Every tier runs the
-// dynamic render scale, so the menu's resolution and dynamic resolution apply on any of them.
+// High, medium and low (their rows say how they were chosen) hold the same paused-page rules as
+// ultra: the test mode's frames are bit-identical between runs and equal a fresh load's; the default
+// checks name ultra alone, and a preset's own checks name it (`--quality`, `--tiers`). Every tier
+// runs the dynamic render scale, so the menu's resolution and dynamic resolution apply on any of
+// them.
 //
 // Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
 // any mode over it). Without a temporal resolve geometric edges alias by a pixel's
@@ -55,7 +56,8 @@
 // (`setRainShading`), the sun's shadow map's size, which screen-space shades run (the ambient
 // occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
 // haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
-// (FramePacer). Every default in the modules themselves is high's.
+// (FramePacer). A module's own defaults are its construction's start (most of them high's): every
+// page applies its tier's values before it draws.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
 // The table is the render pipeline's part of the quality. A layer above declares its own part
@@ -101,12 +103,15 @@ export interface TemporalSettings {
 	// starts (TemporalRest.ts)
 	restSettle: number;
 	// the rest's jitter sequence: frames from FSR's reset at the rest's start, repeating FSR's phase
-	// sequence. The shortest multiple of the paused page's phase count (18: 4K output rendered at
-	// 1440p) after which a rest of twice its length differs from it by more than one level in under
-	// 0.1 % of the pixels on three close views: 126 (7 phases; 108 left 0.16 % on the meadow, 126
-	// 0.075 %). FSR blends each frame into a running history rather than averaging the sequence, so
-	// its rest needs far more frames than a box filter's (measured at 4K output; a 1600x900 page has
-	// phase 18 too).
+	// sequence. Per tier (a runtime setting, since the phase count follows the render's ratio to the
+	// output): the shortest multiple of the paused page's phase count after which a rest of twice its
+	// length differs from it by more than one level in under 0.1 % of the pixels on three close views
+	// (meadow-24, low-36, flowers-close). High, 18 phases (4K output rendered at 1440p): 126 (7
+	// phases; 108 left 0.16 % on the meadow, 126 0.075 %). Ultra, 8 phases (native): 128 (96 left
+	// 0.73 % on low-36, 112 0.17 %, 128 0.031 %; the odd multiples of 8, 56, 104 and 120, left 2.5 to
+	// 9.5 % there). FSR blends each frame into a running history rather than averaging the sequence,
+	// so its rest needs far more frames than a box filter's (measured at 4K output; a 1600x900 page
+	// has high's 18 phases too).
 	restSequence: number;
 	// FSR's RCAS sharpness (0 the least, RCAS at two stops of attenuation, 1 the most). 0, not AMD's
 	// sample's 0.8: against the ground truth's rest on twelve crops of three views (4K output), 0.8
@@ -132,8 +137,9 @@ export interface QualityProfile {
 	// resolve
 	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`)
 	aa: AAMode;
-	// read by: RenderStages.ts createSeaAndPipeline, which hands it to the Pipeline
-	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts)
+	// read by: RenderStages.ts createSeaAndPipeline, which hands a copy to the Pipeline
+	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts); the rest's length, `restSequence`, is a
+	// runtime setting (the `temporalRest` part: the resolver's live settings)
 	taa: TemporalSettings;
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
 	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection;
@@ -246,6 +252,7 @@ export const RUNTIME_PARTS = {
 	hazeGrid: [ 'post.hazeGrid' ],
 	screenShade: [ 'meadowShadows', 'contactShadows', 'ao' ],
 	textureFiltering: [ 'textureFiltering' ],
+	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
 
 /** The render pipeline's runtime settings no part applies, and who reads them: the frame each frame
@@ -264,10 +271,13 @@ const TAA: TemporalSettings = {
 export const QUALITY: QualityTable<QualityProfile> = {
 	// Ultra: native resolution and every setting at its most, the image at its best (the temporal
 	// resolve only anti-aliases); high's row with the larger maps, finer clouds and haze and the
-	// sharper sky, each a value whose cost was measured against high's at 4K output.
+	// sharper sky. Native 4K takes about 1.55 times high's GPU time; of that, each larger value costs
+	// 0.1 to 1.4 ms over high's (the clouds most, then the sun's shadow map and the mirror), measured
+	// on ultra with high's value toggled in.
 	ultra: {
 		aa: 'taa',
-		taa: { ...TAA },
+		// the rest's length at native resolution (TemporalSettings `restSequence`)
+		taa: { ...TAA, restSequence: 128 },
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1, pinned: false } },
 		water: { mirrorScale: 0.75, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 192, height: 108, depth: 64 } },
@@ -318,13 +328,15 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		rainDrops: 49152,
 		effects: { bloom: true, flare: true, vignette: true },
 	},
-	// Medium and low: each a coherent set chosen from a sweep of every setting against high at 4K
-	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
-	// 1440p frame does not follow the pixel count, so their savings come from the fixed passes first
-	// (the meadow's screen-space shadows with their prepass, the ambient occlusion, the clouds' view and
-	// march) and then from a lower baseline of the dynamic render scale. Both keep high's look
-	// settings; a setting that saved under 0.3 ms takes a
-	// cheaper value only where it costs nothing to see (the haze's grid, the sky's cadence).
+	// Medium and low: each a step down every preset option takes (GraphicsOptions.ts `levels`),
+	// chosen from a sweep of each setting against high at 4K output (profile-frame toggles;
+	// docs/reference/profile-frame.md, Presets). The switches (the ambient occlusion, the meadow's
+	// shadows, the contact shadows) are off on low alone; the multi-level settings take a cheaper
+	// value per step where it costs nothing to see in the mood (the weather, clock and lighting are
+	// the same and the image's light and shade keep their relations). With the upscalers' ratios
+	// (1.7 and 2) and those switches, medium takes about 0.87 of high's GPU time and low about 0.72:
+	// about half of high's frame does not follow the pixel count, and the settings that are left save
+	// 0.1 to 0.5 ms each.
 	medium: {
 		aa: 'taa',
 		taa: { ...TAA },

@@ -5,7 +5,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 
 // Dynamic resolution: the render scale that keeps the GPU's frame time inside the paced frame.
 //
-// Dynamic resolution (high tier): the scene's render scale moves between the tier's maximum and a
+// Dynamic resolution (every tier): the scene's render scale moves between the tier's maximum and a
 // floor so that the GPU's frame time stays inside the paced frame (a 60 Hz frame, `FramePacer.ts`),
 // changing as seldom as it can: every change softens or sharpens the whole image at once.
 //
@@ -155,7 +155,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // page renders there whenever the scene is paused, so paused frames and captures render at the
 // baseline whatever scale the running page had reached (pinned, `?dpr` or the GUI's full
 // resolution, at that ratio instead). The baseline is the maximum: the range runs from it down to
-// three quarters of it per axis (`floorShare`: 1 on high at 4K output), in steps of 0.05. TAA's
+// three quarters of it per axis (`floorShare`: scale 1, 1080p, on high at 4K output), in steps of 0.05. TAA's
 // upscale bound (a third of the canvas's ratio) lies below that floor but under the menu's ultra
 // performance ratio, whose floor rises to it; the quality floor (40 %) lies below both.
 // The loading screen waits for the first decision (at most 3 s), so the first jump from the

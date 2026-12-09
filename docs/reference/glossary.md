@@ -94,7 +94,7 @@ Pre-exposure
 Quality tier
 : A named set of the settings that a frame's cost depends on, one row in each layer's quality
   table (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`), merged by the app
-  (`app/Graphics.ts`): high (the reference), medium and low, the settings menu's presets. A tier
+  (`app/Graphics.ts`): ultra (the reference), high, medium and low, the settings menu's presets. A tier
   changes the cost, never the weather, the clock or the lighting.
 
 Scene jump

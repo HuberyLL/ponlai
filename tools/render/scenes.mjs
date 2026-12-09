@@ -45,7 +45,7 @@
 // takes every option as the others do.
 //
 // Guarantees:
-// - A capture is a paused page in the test mode (`debug&paused&t=12&quality=high`;
+// - A capture is a paused page in the test mode (`debug&paused&t=12&quality=<the default tier>`;
 //   docs/reference/test-mode.md), taken once the page's settled signal holds and its rendered
 //   output has stopped changing (tools/kit/capture-browser.mjs, "Readiness by stability"), with the
 //   loop stopped. A capture still changing at the cap fails the run.
@@ -98,6 +98,7 @@ import path from 'node:path';
 import { leaseGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 import { launchCapture, waitForScene, waitForSettled, waitForStable, decodePng, compareFrames, samePixels } from '../kit/capture-browser.mjs';
 import { renderedFrames } from '../kit/page-eval.mjs';
+import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const argv = process.argv.slice( 2 );
 const flags = new Set( [ 'verify', 'write-ref', 'check' ] );
@@ -140,7 +141,7 @@ const wanted = { scenes: list( options.scenes ), times: list( options.times ), v
 const DEFAULT_SCENES = [ 'ball', 'empty', 'plants' ];
 const sceneNames = wanted.scenes ?? DEFAULT_SCENES;
 
-let common = 'debug&paused&t=12&quality=high';
+let common = `debug&paused&t=12&quality=${ DEFAULT_QUALITY }`;
 if ( look === 'ponlai' ) common += '&renderLook=ponlai';
 if ( options.q ) common += `&${ options.q }`;
 // a time's whole query: the common part, the scene and the time's own options over them

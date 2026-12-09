@@ -114,7 +114,7 @@ export interface SceneFrameSetup {
 }
 
 export interface SceneFrameOptions {
-	/** whether high's render scale follows the GPU's frame time (else the tier's nominal) */
+	/** whether the render scale follows the GPU's frame time (else the tier's nominal) */
 	dynamicScale: boolean;
 	/** the switches the frame's stages read (FrameStages.ts `FrameHost`) */
 	weatherEffects: { rain: boolean; wetness: boolean };

@@ -54,7 +54,7 @@ debug global (`P` in a probe) reaches the render pipeline's parts: pass it whole
 ```sh
 node tools/kit/job.mjs start --wait -- node tools/kit/gpu-lock.mjs run --shared -- \
   node tools/kit/probe.mjs <url>scenes.html \
-  --q "scene=sea&debug&paused&t=12&quality=high&weather=clear&preset=noon" \
+  --q "scene=sea&debug&paused&t=12&quality=ultra&weather=clear&preset=noon" \
   --w 1920 --h 1080 --scale 2 --timeout 120000 \
   --until "D.settled" --eval "P.scenePage.setView('high')" --frames 4 --until "D.settled" \
   --eval "globalThis.HASH_TARGETS = { roots: P, renderer: P.renderer }; await P.loop.stop(); return 1" \

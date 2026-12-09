@@ -1,5 +1,5 @@
 import type { AAMode } from './post/Antialiasing.ts';
-import { QUALITY_TIERS } from './QualityTiers.ts';
+import { DEFAULT_QUALITY, QUALITY_TIERS } from './QualityTiers.ts';
 import type { DayPreset } from './sky/DayCycle.ts';
 import type { WeatherName, WindLevel } from './sky/Weather.ts';
 
@@ -90,7 +90,7 @@ export const RENDER_SETTINGS = {
 	dayFog: { type: 'switch', default: 'off', about: 'the day\'s fog layer under a clear or fair sky' },
 	seaFog: { type: 'switch', default: 'off', about: 'the deep sea fog' },
 	// quality, anti-aliasing and the frame
-	quality: { type: 'choice', default: 'high', values: QUALITY_TIERS, about: 'the quality tier, the settings menu\'s preset' },
+	quality: { type: 'choice', default: DEFAULT_QUALITY, values: QUALITY_TIERS, about: 'the quality tier, the settings menu\'s preset' },
 	aa: { type: 'choice', default: 'the tier\'s (taa); off in the test mode', values: AA, about: 'the anti-aliasing mode (`gt` on debug pages only)' },
 	fsrDebug: { type: 'switch', default: 'off', debug: true, about: 'FSR 3\'s debug view over its output, under `aa=taa` and `aa=fsr3`' },
 	post: { type: 'list', default: 'none', values: [ 'legacy', 'inline-composite', 'three-fsr', 'store-scene' ], about: 'the frame graph without the first performance round\'s changes' },

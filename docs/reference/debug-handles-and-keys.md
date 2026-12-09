@@ -96,5 +96,5 @@ frames' `requestAnimationFrame` timestamps) shows:
 - the 95th percentile and the maximum of the frame interval over the last 5 s;
 - the frames that are late by a refresh against the paced interval, and the intervals
   over 25 ms, since the scene appeared (or since the reset button was pressed);
-- the render scale and the GPU's median frame time (high tier only);
+- the render scale and the GPU's median frame time (with the dynamic resolution);
 - how the quality tier was chosen.

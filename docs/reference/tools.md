@@ -186,7 +186,7 @@ give: automation, A/B statistics and our own pass names.
 
 ## Parked weathers and quality tiers
 
-Every default check covers the kept weathers (clear, fair) and the high tier at 4K output
+Every default check covers the kept weathers (clear, fair) and the ultra tier at native 4K output
 (`AGENTS.md`, Rules for every change). The parked weathers and tiers keep compiling and loading by
 name, and a tool uses them only when asked to:
 
@@ -196,6 +196,6 @@ name, and a tool uses them only when asked to:
   and `--accept`, and verify-first-use's steps. The `special` group, or a name, selects a parked
   view, clip or scene. `tools/render/verify-weather-effects.mjs` and the rain parts of
   `tools/render/verify-weather.mjs` are parked with them.
-- Every tool's default quality tier is high, the reference; `?quality=medium|low`,
-  `--quality medium` or `--tiers high,medium,low` select the other presets. A tool's page loads what
-  its address names: the player's stored graphics settings are not read in an automated browser.
+- Every tool's default quality tier is ultra, the reference; `?quality=high|medium|low`, `--quality
+  high` or `--tiers ultra,high,medium,low` select the other presets. A tool's page loads what its
+  address names: the player's stored graphics settings are not read in an automated browser.

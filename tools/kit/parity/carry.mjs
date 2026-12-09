@@ -16,7 +16,7 @@
 //     --url <url>            a preview of B, where the paused sets and spot checks are captured
 //     --carry-url <url>      a preview of A, for what A's store lacks for the checks
 //     --root <dir>           the store's root; default artifacts/parity (`output.parity`)
-//     --tiers <a,b>          default high
+//     --tiers <a,b>          default the reference tier, ultra
 //     --views, --clips, --only  baseline.mjs's selection of entries
 //     --all                  evaluate every condition and carry nothing
 //     --recheck              run the spot checks again instead of reusing an earlier verdict
@@ -101,7 +101,7 @@ export const SPOT = { ...clipTable.CARRY_SPOT, frames: 16 };
 export const GT_TOLERANCE = { max: 8, over2Share: 0.0005 };
 // the paused sets are taken at the gates' size and query only (another size would be another set)
 const SIZE = '1728x1117@2';
-const pausedSet = ( tier ) => tier === 'high' ? 'S1' : path.join( 'S2', tier );
+const pausedSet = ( tier ) => tier === PROJECT.quality ? 'S1' : path.join( 'S2', tier );
 
 const readJson = ( file ) => {
 
@@ -243,7 +243,7 @@ export async function planCarry( options ) {
 	const tiers = [ ...new Set( candidates.map( ( t ) => t.e.tier ) ) ];
 	if ( ! blocked && ! sameBuild && go( 'motionWatch' ) ) for ( const tier of tiers ) {
 
-		const views = [ ...new Set( [ ...( tier === 'high' ? viewNames() : [] ), ...candidates.filter( ( t ) => t.e.tier === tier ).map( ( t ) => t.e.view ) ] ) ].sort();
+		const views = [ ...new Set( [ ...( tier === PROJECT.quality ? viewNames() : [] ), ...candidates.filter( ( t ) => t.e.tier === tier ).map( ( t ) => t.e.view ) ] ) ].sort();
 		await pausedCheck( tier, views );
 
 	}
@@ -295,7 +295,7 @@ export async function planCarry( options ) {
 
 	// --- the motion spot check (only for clips to carry; high only)
 	// (A's spot frames by their last capture: recaptured ones are checked again)
-	const spotDir = ( sha, clip ) => path.join( storeRoot, sha, 'spot', 'high', 'clip', clip );
+	const spotDir = ( sha, clip ) => path.join( storeRoot, sha, 'spot', PROJECT.quality, 'clip', clip );
 	const lastRound = ( dir ) => readJson( path.join( dir, 'complete.json' ) )?.rounds?.at( - 1 )?.finished ?? null;
 	const spotInputs = { clipTool: clipTool.tool, browser, frames: SPOT.frames, clips: SPOT.clips, refs: SPOT.clips.map( ( c ) => lastRound( spotDir( from, c ) ) ) };
 	if ( ! blocked && ! sameBuild && needClips && go( 'motionWatch', 'paused-high' ) ) {
@@ -341,12 +341,12 @@ export async function planCarry( options ) {
 	// frames, whole, under aa=off at the gates' size. Resolves to { dir } or { why }.
 	async function spotFrames( sha, url, clip, force, which ) {
 
-		const { key, files } = await clipKey( { tier: 'high', aa: 'off', size: SIZE, q: null, clip, view: CLIPS[ clip ].view, full: 'all', frames: SPOT.frames, crops: [] } );
+		const { key, files } = await clipKey( { tier: PROJECT.quality, aa: 'off', size: SIZE, q: null, clip, view: CLIPS[ clip ].view, full: 'all', frames: SPOT.frames, crops: [] } );
 		const r = await ensureReference( {
 			dir: spotDir( sha, clip ), kind: 'clip', key, files, url: url ?? null, force, label: `carry spot ${ clip }`, log: say,
 			capture: async ( todo, dir ) => {
 
-				const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-${ clip }`, '--url', url, '--clip', clip, '--aa', 'off', '--quality', 'high',
+				const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-${ clip }`, '--url', url, '--clip', clip, '--aa', 'off', '--quality', PROJECT.quality,
 					'--frames', String( SPOT.frames ), '--full', 'all', '--crops', '', '--out', dir ];
 				const c = await run( process.execPath, args, path.join( work, 'spot', `${ clip }-${ which }.log` ) );
 				const ok = c.code === 0 && existsSync( path.join( dir, 'clip.json' ) );
@@ -398,7 +398,7 @@ export async function planCarry( options ) {
 		if ( bad ) return fail( 'gtSpot', bad, { inputs } );
 		const out = path.join( work, 'gt-spot', view );
 		rmSync( out, { recursive: true, force: true } );
-		const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-gt-${ view }`, '--url', options.url, '--clip', 'rest', '--view', view, '--aa', 'gt', '--quality', 'high',
+		const args = [ path.join( HERE, 'capture-clip.mjs' ), `carry-gt-${ view }`, '--url', options.url, '--clip', 'rest', '--view', view, '--aa', 'gt', '--quality', PROJECT.quality,
 			'--anchors-from', path.join( ref, 'clip.json' ), '--out', out, ...( m.key.full ? [ '--full', '0' ] : [] ) ];
 		const r = await run( process.execPath, args, `${ out }.log` );
 		if ( r.code !== 0 || ! existsSync( path.join( out, 'clip.json' ) ) ) return fail( 'gtSpot', `the capture failed (${ out }.log)`, { inputs } );
@@ -438,7 +438,7 @@ export async function planCarry( options ) {
 			if ( ! cond[ n ].ok ) return no( `${ n }: ${ cond[ n ].why }` );
 
 		}
-		if ( e.kind === 'clip' && e.tier !== 'high' ) return no( 'the spot check covers high\'s clips only' );
+		if ( e.kind === 'clip' && e.tier !== PROJECT.quality ) return no( `the spot check covers ${ PROJECT.quality }'s clips only` );
 		if ( ! cond[ `paused-${ e.tier }` ].views.includes( e.view ) ) return no( `${ e.view } is not in the paused set checked` );
 		return { ok: true };
 
@@ -484,9 +484,9 @@ async function cli( argv ) {
 		o[ k ] = FLAGS.has( k ) ? true : argv[ ++ i ];
 
 	}
-	if ( ! o.from || ! o.to ) { console.error( 'usage: carry.mjs check --from A --to B [--url U] [--carry-url UA] [--root DIR] [--tiers high] [--views a,b] [--clips a,b] [--only rest|clips] [--all] [--recheck]' ); process.exit( 2 ); }
+	if ( ! o.from || ! o.to ) { console.error( 'usage: carry.mjs check --from A --to B [--url U] [--carry-url UA] [--root DIR] [--tiers <tier>] [--views a,b] [--clips a,b] [--only rest|clips] [--all] [--recheck]' ); process.exit( 2 ); }
 	const { entries } = await import( './baseline.mjs' );
-	const list = entries( { tiers: o.tiers ?? 'high', views: o.views, clips: o.clips, only: o.only } );
+	const list = entries( { tiers: o.tiers ?? PROJECT.quality, views: o.views, clips: o.clips, only: o.only } );
 	const targets = list.map( ( e ) => ( { side: 'gt', e } ) );
 	const carry = await planCarry( { from: o.from, to: o.to, storeRoot: o.root ?? outputDir( REPO, 'parity' ), targets, url: o.url, fromUrl: o[ 'carry-url' ],
 		jobs: o.jobs, all: o.all, recheck: o.recheck } );

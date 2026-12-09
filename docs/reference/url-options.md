@@ -144,16 +144,16 @@ Contents:
 
 ## Quality, anti-aliasing and the frame
 
-- `quality` selects the quality tier (low, medium or high), which sets every quality setting in
-  each layer's quality table (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`).
-  Without it, the tier is the player's stored choice
-  (`app/GraphicsSettings.ts`), else the one a first visit's GPU timing chose for this GPU
-  (`app/QualityDetect.ts`), else high. `tier.<setting>=<value>` overrides one setting of the tier for
-  an A/B (for example `tier.post.hazeGrid.width=128`; a JSON value replaces a whole setting:
+- `quality` selects the quality tier (low, medium, high or ultra), which sets every quality setting
+  in each layer's quality table (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`).
+  Without it, the tier is the player's stored choice (`app/GraphicsSettings.ts`), else the one a
+  first visit's GPU timing chose for this GPU (`app/QualityDetect.ts`), else ultra, the reference.
+  `tier.<setting>=<value>` overrides one setting of the tier for an A/B (for example
+  `tier.post.hazeGrid.width=128`; a JSON value replaces a whole setting:
   `tier.cloudView={"render":0.5}`); the player's custom options are installed the same way, before
-  the address's own. `autoQuality=detect` times the GPU again, `autoQuality=off` keeps high, and
-  `autoQualitySlow` scales the measured time (a stand-in for a slower GPU). The timing never runs
-  in an automated browser, on a paused page or under `quality`.
+  the address's own. `autoQuality=detect` times the GPU again, `autoQuality=off` keeps ultra, and
+  `autoQualitySlow` scales the measured time (a stand-in for a slower GPU). The timing never runs in
+  an automated browser, on a paused page or under `quality`.
 
 The following rendering and A/B options are read at load. The runtime switches for A/Bs inside one
 page are in `packages/render/debug/DebugFlags.ts`.
@@ -205,9 +205,9 @@ page are in `packages/render/debug/DebugFlags.ts`.
   - After `loop.step`, `loop.start()` resumes the clock with a first delta of at most one frame.
 - `post=legacy` (or a comma list of `inline-composite`, `three-fsr`, `store-scene`) runs the frame
   graph without the changes of the first performance round.
-- `gpuTimer=off` runs the high tier's dynamic resolution without its timestamp queries. It then
+- `gpuTimer=off` runs the dynamic resolution without its timestamp queries. It then
   adjusts the render scale from the frame intervals.
-- `drsStore=on|off` sets whether the high tier starts from the render scale it last held, and saves
+- `drsStore=on|off` sets whether the page starts from the render scale it last held, and saves
   the scale it holds. The scale is kept in localStorage per tier, anti-aliasing mode, frame rate,
   canvas size and GPU. It is on by default, and off in an automated browser, so that a profile or
   capture does not start where the last run ended. In an automated browser, `on` tests a returning
@@ -585,7 +585,7 @@ the island's or the game's.
     the sky's panorama alone. So `--toggle "s.flags.seaMirror = on"` times its passes.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is built on every tier, with
   the opaque scene's depth prepass (`packages/render/post/OpaquePrepass.ts`); the tier's `ao`
-  setting chooses whether it runs, on a running page too (on in the high tier).
+  setting chooses whether it runs, on a running page too (off in the low tier only).
   - `flags=gtao:false` at load builds without it.
   - `__PONLAI__.gtao` holds its parameters (cutoff, recede, base, maxTexels, fullDistance).
   - At run time, `flags.gtao` (true or false) overrides the tier's setting: off, its passes are
@@ -821,7 +821,7 @@ the two equal).
 | `clouds` | a number, 0 to 1 | the weather's | render | overrides the cloud coverage |
 | `dayFog` | named (its value unread) | off | render | the day's fog layer under a clear or fair sky |
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
-| `quality` | `low`, `medium`, `high`, `ultra` | high | render | the quality tier, the settings menu's preset |
+| `quality` | `low`, `medium`, `high`, `ultra` | ultra | render | the quality tier, the settings menu's preset |
 | `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
@@ -867,7 +867,7 @@ the two equal).
 | `gui` | named (its value unread) | hidden | app | shows the GUI |
 | `camera` | `orbit`, `free` | orbit | app | the island camera or the free flight |
 | `soil` | `0`, `1` | on | app | `0`: the ground without its soil layer |
-| `autoQuality` | `detect`, `off` | a first visit times the GPU | app | `detect` times the GPU again to choose the tier, `off` keeps high |
+| `autoQuality` | `detect`, `off` | a first visit times the GPU | app | `detect` times the GPU again to choose the tier, `off` keeps the default tier |
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |

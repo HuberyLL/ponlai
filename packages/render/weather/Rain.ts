@@ -50,7 +50,7 @@ export interface RainOptions {
 }
 
 // 1 where a shell of VEIL_SHELLS is drawn (VEIL_SETS[ veilShells ]), and the ripple layers drawn:
-// the high tier's by default
+// the most by default (ultra's and high's)
 const veilShellOn = VEIL_SHELLS.map( ( radius ) => uniform( VEIL_SETS[ 3 ].includes( radius ) ? 1 : 0 ) );
 const rippleLayers = uniform( 2 );
 

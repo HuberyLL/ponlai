@@ -21,7 +21,7 @@
 //   --view "name:query[::js]"  an ad-hoc view, repeatable (tools/kit/parity/adhoc.mjs)
 //   --views-file <f.json>    ad-hoc views from a file
 //   --sweep "key=a,b,c"      each selected view once per value, repeatable (every combination)
-//   --quality <tier>         default high
+//   --quality <tier>         default the reference tier, ultra
 //   --aa <mode>              adds `aa=<mode>`; none by default (a build without the option loads unchanged)
 //   --q "<extra&query>"      added to every view's query (such as vegPrepass=0)
 //   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1728x1117@2
@@ -42,8 +42,8 @@
 //
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
 // view's query>` (the page reads the first of a repeated option), captured after the view's eval
-// once capture.mjs finds it ready. The default size renders 2K's pixel count on high (2388x1543), which
-// FSR 1 brings to 3456x2234. A temporal mode (taa, fsr3, and the ground truth gt: 64 jitters
+// once capture.mjs finds it ready. The default size renders natively on ultra (3456x2234) and at
+// two thirds per axis on high (2304x1489), which FSR 1 brings to 3456x2234. A temporal mode (taa, fsr3, and the ground truth gt: 64 jitters
 // at the canvas's resolution) is captured once its paused rest has converged.
 //
 // One page per set: only load-time options (tier, aa, size and ratio, the debug switches in --q)
@@ -173,7 +173,7 @@ const [ , W, H, scale = '1' ] = size;
 // views.mjs's views and ad-hoc ones (adhoc.mjs)
 let views;
 try { views = selectViews( options ); } catch ( error ) { console.error( error.message ); process.exit( 2 ); }
-const quality = options.quality ?? 'high';
+const quality = options.quality ?? PROJECT.quality;
 let common = `debug&paused&t=12&quality=${ quality }`;
 if ( options.aa ) common += `&aa=${ options.aa }`;
 if ( options.q ) common += `&${ options.q }`;

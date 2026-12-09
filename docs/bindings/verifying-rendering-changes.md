@@ -7,12 +7,12 @@ and fill in your own facts.
 
 Each tool's manual is its header (`node <tool> --help`; the index is `docs/reference/tools.md`).
 Every command that renders in a browser runs under the GPU lock, and every wait goes through
-`tools/kit/job.mjs` (`AGENTS.md`; `docs/reference/gpu-lock.md`). The capture, probe and verify
-tools lease a shared slot of the lock themselves (their headers say so). Run a command of your own
-under `node tools/kit/gpu-lock.mjs run --shared -- <command>`. Wrapping a tool this way does no
-harm: its captures take over the wrapper's slot. Changes must hold in the kept weathers (clear,
-fair) and on the high tier at 4K output; the parked weathers and tiers are left out of every default
-set (`docs/reference/tools.md`, Parked weathers and quality tiers).
+`tools/kit/job.mjs` (`AGENTS.md`; `docs/reference/gpu-lock.md`). The capture, probe and verify tools
+lease a shared slot of the lock themselves (their headers say so). Run a command of your own under
+`node tools/kit/gpu-lock.mjs run --shared -- <command>`. Wrapping a tool this way does no harm: its
+captures take over the wrapper's slot. Changes must hold in the kept weathers (clear, fair) and on
+the ultra tier at native 4K output; the parked weathers and tiers are left out of every default set
+(`docs/reference/tools.md`, Parked weathers and quality tiers).
 
 Contents:
 

@@ -361,7 +361,7 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
 	// the table of what a cut or a scene jump clears, which every owner of a history joins
 	render.history = new SceneHistory();
 	// The scene renders at a pixel ratio set by the quality tier (see RenderScale.ts), at most the
-	// display's and DPR_CAP (the canvas's cap: native 4K on a 2x display at high's maximum, or `dpr`,
+	// display's and DPR_CAP (the canvas's cap: native 4K on a 2x display, ultra's, or `dpr`,
 	// the app's explicit ratio); the canvas matches the display and the frame graph upscales to it.
 	// Explicit DPR captures and the full-resolution control lift the tier's pixel budget and pin a
 	// dynamic scale at its nominal.
@@ -834,11 +834,15 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 			jitterNdc: jitter.uniforms.ndc, opaqueBelow: ( MOTION_CLASS.opaque + MOTION_CLASS.vegetation ) / 2,
 		},
 	} );
-	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), quality.taa, extraPasses, quality.water.mirrorScale, render.movingShadows ?? null );
+	// (a copy of the tier's temporal settings: the resolver's are live, and the rest's length is a
+	// runtime setting, `temporalRest`)
+	const pipeline = new Pipeline( renderer, sky, createDisplayTables( look.display ), sunShadow, render.rain, postOptionsFromURL( params, quality.post ), { ...quality.taa }, extraPasses, quality.water.mirrorScale, render.movingShadows ?? null );
 	render.pipeline = pipeline;
 	pipeline.setEffects( quality.effects );
 	qualityLayer.add( 'effects', ( q ) => pipeline.setEffects( q.effects ) );
 	qualityLayer.add( 'seaMirror', ( q ) => pipeline.seaMirror.setScale( q.water.mirrorScale ) );
+	// the rest's jitter sequence: a change starts the rest over (the rest's key holds the settings)
+	qualityLayer.add( 'temporalRest', ( q ) => { if ( pipeline.resolver ) pipeline.resolver.settings.restSequence = q.taa.restSequence; } );
 	// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
 	// built again and its shadow's history dropped
 	qualityLayer.add( 'hazeGrid', ( q ) => pipeline.air.setGrid( q.post.hazeGrid ) );

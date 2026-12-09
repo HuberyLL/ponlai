@@ -10,7 +10,7 @@ Every command that renders in a browser runs under the GPU lock, and every wait 
 
 ## Reproduce
 
-- The still view is the test mode: a paused page without anti-aliasing (`debug&paused&t=12&quality=high`),
+- The still view is the test mode: a paused page without anti-aliasing (`debug&paused&t=12&quality=ultra`),
   final once `settled` holds (`docs/reference/test-mode.md`).
 - Serve the checkout with `node tools/kit/serve.mjs dev`. `--sha <rev>` serves another commit, for a
   before-and-after comparison or a bisection.

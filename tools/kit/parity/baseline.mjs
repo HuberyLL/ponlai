@@ -18,7 +18,7 @@
 //   --label <name>           the side under test (not `gt`); without it the run only makes the
 //                            ground truth
 //   --aa <mode>              the label's mode (off, taa, fsr3); default the label
-//   --tiers <a,b>            default high
+//   --tiers <a,b>            default the reference tier, ultra
 //   --only rest|clips        one kind of entry
 //   --views <a,b>            views or groups of the views table
 //   --clips <a,b>            clips or groups (a group only selects among the plan's clips)
@@ -104,6 +104,7 @@ import { sampleGpuUtilisation } from '../gpu-lock.mjs';
 import { ensureReference, clipKey, anchorsHash, checkServed } from '../reference.mjs';
 import { planCarry } from './carry.mjs';
 import { ROOT, outputDir } from '../root.mjs';
+import PROJECT from '../../project.mjs';
 
 const HERE = path.dirname( fileURLToPath( import.meta.url ) );
 const TOOLS = path.join( ROOT, 'tools' );
@@ -141,7 +142,7 @@ function parse( argv ) {
 /** The entries of the plan for the options: { tier, kind, name, clip, view, key, dir }. */
 export function entries( o ) {
 
-	const tiers = ( o.tiers ?? 'high' ).split( ',' );
+	const tiers = ( o.tiers ?? PROJECT.quality ).split( ',' );
 	const views = o.views ? new Set( expandViews( o.views ) ) : null;
 	// a clip group only selects among the plan's clips; a clip named beyond them is added below
 	const clipItems = o.clips ? o.clips.split( ',' ).filter( Boolean ) : null;
@@ -241,8 +242,8 @@ async function capture( o, list, root ) {
 	const jobs = [];
 	for ( const e of list ) {
 
-		const highAnchors = path.join( entryDir( root, GT, e.tier === 'high' ? e : { ...e, tier: 'high' } ), 'clip.json' );
-		jobs.push( { e, side: GT, store: true, mode: 'gt', dir: entryDir( root, GT, e ), needs: e.tier === 'high' ? null : highAnchors, sampling: gtSampling( CLIPS[ e.clip ] ) } );
+		const highAnchors = path.join( entryDir( root, GT, e.tier === PROJECT.quality ? e : { ...e, tier: PROJECT.quality } ), 'clip.json' );
+		jobs.push( { e, side: GT, store: true, mode: 'gt', dir: entryDir( root, GT, e ), needs: e.tier === PROJECT.quality ? null : highAnchors, sampling: gtSampling( CLIPS[ e.clip ] ) } );
 		if ( label ) jobs.push( { e, side: label, mode: aa, dir: entryDir( root, label, e ), needs: highAnchors } );
 
 	}
@@ -350,7 +351,7 @@ async function capture( o, list, root ) {
 
 	};
 	// high's ground truth first: every other job takes its anchors, and waits for it while it runs
-	const first = ( j ) => j.side === GT && j.e.tier === 'high' ? 0 : 1;
+	const first = ( j ) => j.side === GT && j.e.tier === PROJECT.quality ? 0 : 1;
 	await pool( jobs.sort( ( a, b ) => first( a ) - first( b ) ), Number( o.jobs ?? 2 ), one );
 	return done;
 
@@ -474,7 +475,7 @@ async function logRun( o, started, captures, failed, out, what, contended ) {
 	const runs = o.runs ?? process.env.PARITY_RUNS;
 	if ( ! runs ) return;
 	const header = 'date,task,procedure,sha,wall_min,contended,captures,failed,out\n';
-	const line = [ new Date( started ).toISOString(), o.task ?? '', `baseline ${ what } ${ o.label ? `${ o.label } ${ o.aa }` : 'gt' } ${ ( o.tiers ?? 'high' ).replace( /,/g, '+' ) }${ o.only ? ' ' + o.only : '' }${ o.views ? ' views=' + o.views.replace( /,/g, ' ' ) : '' }${ o.clips ? ' clips=' + o.clips.replace( /,/g, ' ' ) : '' }`, o.sha,
+	const line = [ new Date( started ).toISOString(), o.task ?? '', `baseline ${ what } ${ o.label ? `${ o.label } ${ o.aa }` : 'gt' } ${ ( o.tiers ?? PROJECT.quality ).replace( /,/g, '+' ) }${ o.only ? ' ' + o.only : '' }${ o.views ? ' views=' + o.views.replace( /,/g, ' ' ) : '' }${ o.clips ? ' clips=' + o.clips.replace( /,/g, ' ' ) : '' }`, o.sha,
 		( ( Date.now() - started ) / 60000 ).toFixed( 2 ), contended, String( captures ), String( failed ), out ].join( ',' ) + '\n';
 	await mkdir( path.dirname( path.resolve( runs ) ), { recursive: true } );
 	await appendFile( runs, existsSync( runs ) ? line : header + line );
