@@ -27,7 +27,8 @@ export default [
 		linterOptions: { reportUnusedDisableDirectives: 'error' },
 		plugins: { ponlai },
 	},
-	// every shader, wherever it is built
+	// every shader, wherever it is built (`pass-on-graph` keeps its half on draws into a target to
+	// the code outside the frame graph and three's wrappers itself: tools/repo/lint/plugin.mjs)
 	{
 		files: CODE,
 		rules: {
