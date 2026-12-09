@@ -57,9 +57,9 @@ Each is `skills/<name>/SKILL.md`, with this project's facts in `docs/bindings/<n
 building-cinematic-stylised-realism (the look, materials), diagnosing-nondeterministic-frames
 (frames that differ by run), diagnosing-visual-defects (faults on screen),
 fitting-a-look-to-reference-images (lighting, atmosphere, post-processing),
-measuring-performance-changes (speed, frame time), verifying-rendering-changes (rendering changes),
-writing-docs-and-skills (docs, rules, skills), writing-tools-and-checks (tools and checks),
-writing-tsl-and-passes (TSL, passes, GPU buffers).
+measuring-performance-changes (frame time), removing-motion-stutters (stutters),
+verifying-rendering-changes (renders), writing-docs-and-skills (docs, rules),
+writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buffers).
 
 ## Rules for every change
 
@@ -77,8 +77,8 @@ writing-tsl-and-passes (TSL, passes, GPU buffers).
   mode freezes it or turns it off, and it is compared within a tolerance (rule 4).
 - The test mode is a paused page without anti-aliasing (`aa=off`), captured once `settled` is true.
   A paused frame is bit-identical between runs and equals a fresh load's frame. A new
-  history-dependent effect keeps
-  `settled` false until converged and obeys the test mode's switch (`docs/reference/test-mode.md`).
+  history-dependent effect keeps `settled` false until converged and obeys the test mode's switch
+  (`docs/reference/test-mode.md`).
 - What is generated for the island or fitted to the land derives from the land's footprint, the
   island's SDF and fixed-seed fields, never from hand-placed coordinates. Counts scale with the
   coast or the area (rule 5).
