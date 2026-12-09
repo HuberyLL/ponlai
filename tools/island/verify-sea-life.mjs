@@ -11,8 +11,8 @@
 // does every school hold together; does every course keep its bends and its clearance".
 //
 // With `--birds` it also answers "does every flight of the seabirds fly on every world, the same
-// however the frames fall, clear of the land, the sea and the bamboo, and do their birds perch,
-// plunge, float and flee as they should" (below).
+// however the frames fall, clear of the land, the sea and the plants' crowns, and do their birds
+// perch, plunge, float and flee as they should" (below).
 //
 // With `--ecology` it answers "how dense is the sea's life, and what does the game's view of it
 // show": a census over a day, below.
@@ -125,12 +125,14 @@ if ( ! isMainThread ) {
 		const { SeaLifeMotion, nightShare } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
 		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
-		const { BirdsMotion } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { plantIsland } = await server.ssrLoadModule( '/packages/island/world/IslandPlants.ts' );
+		const { setGroveLand } = await server.ssrLoadModule( '/packages/island/world/BambooGroves.ts' );
 		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
 		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
 		await server.close();
 		CANOPY = canopy;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -161,11 +163,15 @@ if ( ! isMainThread ) {
 			const t3 = performance.now();
 			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
 			const eco = job.ecology ? ecologyRun( habitat, life.SeaLifeMotion, { ...life.eco, day: job.day, days: job.days } ) : null;
-			const culms = job.birds ? life.plantSites( world ).culms : null;
+			// (what stands over the land as the page gives it: the bamboo, the pines, the palms)
+			// (the groves follow the land, which the page sets before it plants: IslandStages.ts)
+			if ( job.birds ) life.setGroveLand( world.grids.terrain );
+			const plants = job.birds ? life.plantIsland( world ) : null;
+			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.palms ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
 				const b = new life.BirdsMotion( surfaceHeights( world ), habitat, ( x, z ) => beachShare( world.grids.terrain, x, z ) );
-				b.standOver( culms );
+				b.standOver( stands );
 				b.air.wind.x = BIRD_WIND.x; b.air.wind.z = BIRD_WIND.z;
 				return b;
 
@@ -918,7 +924,7 @@ const foot = ( r, what ) => {
 };
 // how high over the sea a pelican's plunge leaves it floating, settling from there (Pelicans.ts)
 const FLOAT_SETTLE = 0.3;
-// how far a perch keeps from every culm (BirdPerches.ts `CANOPY`, loaded in each worker)
+// how far a perch keeps from every crown (BirdPerches.ts `CANOPY`, loaded in each worker)
 let CANOPY = 0;
 
 // Every bird's samples as bytes, for a bitwise comparison.
@@ -1346,7 +1352,7 @@ async function main() {
 			}
 			for ( const f of birdFaults ) console.log( `FAIL ${ f }` );
 			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/Birds.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
-			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the bamboo; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
+			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the plants\' crowns; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
 
 		}
 		if ( o.ecology ) {

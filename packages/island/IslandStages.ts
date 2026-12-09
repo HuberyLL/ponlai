@@ -26,7 +26,7 @@ import { IslandCameraControls } from './camera/IslandCameraControls.ts';
 import { IslandTurn, landOutline, shallowsOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
-import { Birds } from './life/birds/Birds.ts';
+import { Birds, plantStands } from './life/birds/Birds.ts';
 import { FloorLife } from './life/FloorLife.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
@@ -469,8 +469,6 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, bed );
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
-	// (the birds keep clear of its crowns)
-	island.birds?.standOver( bamboo.sites().culms );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
 	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
 	// the island's other plants beside the groves (world/IslandPlants.ts), and the bed's after each
@@ -482,7 +480,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const trees = new Broadleaf( [ ...plants.trees, ...bed?.trees ?? [] ], surfaces );
 	for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
 	// the pines (Pine.ts), their needles drawn and their bark baked once here
-	const pines = new Pine( [ ...plants.pines, ...bed?.pines ?? [] ], { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
+	const pineSites = [ ...plants.pines, ...bed?.pines ?? [] ];
+	const pines = new Pine( pineSites, { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
 	for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
 	// the understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs (Herbs.ts),
 	// cut in the shader (HerbMaterials.ts)
@@ -493,8 +492,12 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
 	vegetation.add( bananaKind( new Banana( [ ...plants.bananas, ...bed?.bananas ?? [] ], shared ) ) );
 	// the palms (Palm.ts), their fronds cut in the shader, their bark baked once (PalmMaterials.ts)
-	const palms = new Palm( [ ...plants.palms, ...bed?.palms ?? [] ], { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
+	const palmSites = [ ...plants.palms, ...bed?.palms ?? [] ];
+	const palms = new Palm( palmSites, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
 	for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
+	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
+	// palms' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
+	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );
 	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
 	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,

@@ -141,7 +141,7 @@ const LOOK = 3, LOOK_STEP = 0.25, PULL_UP = 8;
 
 /** Flies `a` toward ( x, y, z ) for `dt` seconds, never lower than the clearance over what stands
  * below it and up to LOOK seconds ahead of it, along its way and toward ( x, z ) (the ground, the
- * sea, the bamboo's crowns). */
+ * sea, the plants' crowns). */
 export function flyTo( a: Bird, air: BirdAir, dt: number, x: number, y: number, z: number, speed: number, power: number, turn = 1 ): void {
 
 	const f = a.f;

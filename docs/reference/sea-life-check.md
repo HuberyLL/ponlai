@@ -80,12 +80,13 @@ going without rest longer than AWAKE_MOST.
 ## The birds' runs
 
 The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
-life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, in a steady breeze, BIRD_WIND), run as
+life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, the pines and the palms as the page
+plants them (Birds.ts `plantStands`), in a steady breeze, BIRD_WIND), run as
 the schools are, for `--span` seconds but at least BIRD_SPAN: twice at 60 frames a second, once at
 uneven frames and a scene jump against a fresh load, each the same bit for bit. Every flight of the
 roster (BIRD_FLIGHTS) has birds on every world, the pelicans' line its loop, and the land gives
 perches (BirdPerches.ts). In the first run, sampled every second, a bird in flight under CLEAR
-metres over what stands under it (the ground, the sea or the bamboo's crowns: BirdAir.ts `top`) or
+metres over what stands under it (the ground, the sea or the plants' crowns: BirdAir.ts `top`) or
 farther than STRAY metres off the coast fails, and a tern or a line's pelican over land (a forager
 circles over the water but may cut across a point of land moving on to its next circle); a standing
 bird fails off its ground by more than FOOT or under a crown, a floating one off the water or over

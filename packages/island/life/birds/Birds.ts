@@ -5,7 +5,7 @@ import { BIRD, SPECIES, type BirdKind } from './BirdShapes.ts';
 import { createPose, groundPose, setHead, setWings, flapWings, tuckLegs, standHeight, storePrevious, qYawPitchRoll, type Pose } from './BirdPose.ts';
 import { BirdBatch } from './BirdBatch.ts';
 import type { BirdWaves } from './BirdMaterial.ts';
-import { BirdAir, type Culm } from './BirdAir.ts';
+import { BirdAir, type Stand } from './BirdAir.ts';
 import { findPerches, type Perch } from './BirdPerches.ts';
 import { FLIGHT, Flyer, MODE, SAMPLE, birdPose, type Breeze } from './Flight.ts';
 import { waveShare, type Bird, type Coast, type Near } from './Aloft.ts';
@@ -18,6 +18,9 @@ import { BirdSplash } from './Splash.ts';
 import type { SprayLight } from '../../../render/index.ts';
 import type { SeaHabitat } from '../SeaHabitat.ts';
 import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
+import { pineCrown } from '../../world/Pine.ts';
+import { palmCrown } from '../../world/Palm.ts';
+import type { BroadleafSite, PalmSite } from '../../world/PlantBed.ts';
 
 // The seabirds of the island's coast, tidewater's (4811ba4) in their real colours.
 //
@@ -129,6 +132,18 @@ const _v = new THREE.Vector2(), _w = new THREE.Vector2();
 const PACE = 0.5;
 // the day's share by the sun's elevation (degrees): night under the first, day over the second
 const DAWN = [ - 4, 2 ] as const;
+
+/** What stands over the land for the birds (`standOver`): the bamboo's culms as they are, each pine
+ * and each palm by its crown (world/Pine.ts `pineCrown`, world/Palm.ts `palmCrown`). */
+export function plantStands( culms: readonly Stand[], pines: readonly BroadleafSite[], palms: readonly PalmSite[] ): Stand[] {
+
+	return [
+		...culms,
+		...pines.map( ( p ) => ( { x: p.x, y: p.y, z: p.z, ...pineCrown( p ) } ) ),
+		...palms.map( ( p ) => ( { y: p.y, ...palmCrown( p ) } ) ),
+	];
+
+}
 
 /** How the birds fly, without anything drawn: their roster on the land and their stepped
  * simulation (tools/island/verify-sea-life.mjs `--birds` runs it headless). */
@@ -253,11 +268,11 @@ export class BirdsMotion {
 
 	}
 
-	/** The bamboo's culms, whose crowns the birds keep clear of and perch out from under (before
-	 * the first frame). */
-	standOver( culms: readonly Culm[] ): void {
+	/** What stands over the ground (the bamboo's culms, the trees: BirdAir.ts `Stand`), whose
+	 * crowns the birds keep clear of and perch out from under (before the first frame). */
+	standOver( stands: readonly Stand[] ): void {
 
-		this.air.standOver( culms );
+		this.air.standOver( stands );
 		this.laidOut = false;
 		this.restartDue = true;
 

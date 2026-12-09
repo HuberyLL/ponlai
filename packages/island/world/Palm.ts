@@ -62,6 +62,9 @@ export const PALM = {
 	seeds: [ 11, 7 ] as const,
 	height: 10,
 	trunk: 0.355,
+	// how far the crown's fronds reach from its axis (m, at scale 1): its longest arching out, about
+	// (`palmCrown`)
+	reach: 5,
 	wind: {
 		// the yields ( 1 - stiffness ) of a frond on the crown and of its outer half on the frond
 		// (Deform.ts branchBend, sprayBend)
@@ -431,6 +434,16 @@ export class Palm {
 		for ( const mesh of this.crowns.children ) mesh.renderOrder = - 1;
 
 	}
+
+}
+
+/** A palm's crown as `Palm` draws it, from its site: the trunk's top `lean` of its height out
+ * along its turn and its height over the foot (`palmBend`'s curve ends there), and the fronds'
+ * reach round it (m). What a bird flies over and keeps from under (life/birds/BirdAir.ts). */
+export function palmCrown( site: PalmSite ): { x: number; z: number; height: number; reach: number } {
+
+	const out = site.lean * site.height;
+	return { x: site.x + Math.cos( site.yaw ) * out, z: site.z + Math.sin( site.yaw ) * out, height: site.height, reach: PALM.reach * site.scale };
 
 }
 
