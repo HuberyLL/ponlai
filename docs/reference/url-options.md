@@ -67,11 +67,13 @@ Contents:
   (packages/island/world/AmbientProbes.ts) keep the default groves.
 - `plants=off` (debug pages) loads the land without its plants, for the tools that measure the
   land's own light (`tools/island/meadow-light.mjs`, key:ambient): no bamboo groves (no culm, no
-  canopy, no grove floor, so the meadow grows whole) and no yunpeng
-  (packages/island/world/BambooGroves.ts `setPlants`). Unlike `bamboo=`, it also reaches what the
-  world's chunks bake: the ambient light's probes see no groves, and neither does the canopy's
-  shadowing under `flags=canopyShadow`. The meadow's blades are no occluder in either bake, so
-  `flags=bareGround` with it leaves the land alone. Without it, nothing changes.
+  canopy, no grove floor, so the meadow grows whole), no yunpeng and none of the island's other
+  plants (packages/island/world/IslandPlants.ts; packages/island/world/BambooGroves.ts `setPlants`;
+  checked by `tools/island/verify-plants-off.mjs`). The grass and the sea floor's plants stay.
+  Unlike `bamboo=`, it also reaches what the world's chunks bake: the ambient light's probes see no
+  groves, and neither does the canopy's shadowing under `flags=canopyShadow`. The meadow's blades
+  are no occluder in either bake, so `flags=bareGround` with it leaves the land alone. Without it,
+  nothing changes.
 - `birds=off` loads the island without the coast's seabirds (`packages/island/life/birds/Birds.ts`),
   for comparing a view with and without them. `__PONLAI__.birds.lineup( x, z, heading, above, side )`
   stands every species in a row from ( x, z ) on the land and glides the same row above it, for

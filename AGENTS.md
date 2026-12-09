@@ -28,7 +28,7 @@ the game, `?review` the tools' art-review scene.
   required; without it, the page shows a message.
 - `npm run dev` (port 5190), `build` (type-checks, then bundles), `typecheck`, `preview` (port
   5191), `lint` (the code lint). `npm run check` runs what every commit passes, in seconds, without
-  a GPU (`tools/check.mjs`); `-- --full` adds the build and the world's chunks. `npm run lint:docs`
+  a GPU (`tools/check.mjs`); `-- --full` adds the build and the world's checks. `npm run lint:docs`
   checks Markdown, offline links, docs paths and the rules files' shape; `lint:links` adds web
   links. In-page keys: `docs/reference/debug-handles-and-keys.md`.
 

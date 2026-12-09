@@ -159,7 +159,8 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 /** Whether the land holds its plants: `plants=off` (a debug option, for the tools that measure the
  * land's own light: tools/island/meadow-light.mjs) leaves it without its groves (no culm, no
  * canopy, no grove floor, so the meadow is whole; the ambient light's probes, AmbientProbes.ts, see
- * no medium) and without the yunpeng (YunpengSites.ts). Set before anything plants or bakes from
+ * no medium), without the yunpeng (YunpengSites.ts) and without the island's other plants
+ * (IslandPlants.ts; tools/island/verify-plants-off.mjs). Set before anything plants or bakes from
  * the groves: on the app's main thread once at load, and by each chunk's job in the world's workers
  * (Chunks.ts `buildChunk`), which names it. */
 export function setPlants( on: boolean ): void {

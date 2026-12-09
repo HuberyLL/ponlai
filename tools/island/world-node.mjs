@@ -15,8 +15,9 @@ await simplifierReady;
 // The page's world (packages/island/world/WorldChunks.ts) without its workers and cache: the land, its field
 // and every chunk built here one after another, then merged as the page merges them. The result
 // is the page's WorldData bit for bit (each chunk is a function of its window, the merge of the
-// chunks' order), with the stages' times summed over the chunks.
-export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcclusion = true } = {} ) {
+// chunks' order), with the stages' times summed over the chunks. `plants: false` builds it as
+// `plants=off` does (BambooGroves.ts `setPlants`).
+export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, plants = true } = {} ) {
 
 	const t0 = performance.now();
 	const land = buildLand( worldSeed, worldSize );
@@ -26,7 +27,7 @@ export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcc
 	for ( let k = 0; k < land.chunks.length; k += 2 ) {
 
 		const ci = land.chunks[ k ], cj = land.chunks[ k + 1 ];
-		const chunk = buildChunk( landWindow( field, ci, cj ), ci, cj, { contactOcclusion } );
+		const chunk = buildChunk( landWindow( field, ci, cj ), ci, cj, { contactOcclusion, plants } );
 		for ( const [ stage, ms ] of Object.entries( chunk.timings ) ) timings[ stage ] = ( timings[ stage ] ?? 0 ) + ms;
 		chunks.push( chunk );
 
