@@ -30,7 +30,8 @@ import { DEN_DEPTH, DEN_OUT, PHASE_WRAP, SAMPLE, sampleCrab, startDenDweller, st
 // only then.
 //
 // They are a stepped simulation (ARCHITECTURE.md, rule 4), as the birds are (birds/Birds.ts):
-// every crab steps on a grid of the scene clock, RATE steps a second (a frame takes the steps it
+// every crab steps on a grid of the scene clock, RATE steps a second, as often as the frames, so a
+// start from rest is not drawn as a straight piece from a standstill (a frame takes the steps it
 // crosses, none paused), each in full wherever it is, so a crab does not depend on where the camera
 // has been, and is drawn between its last two steps; its previous pose, for the temporal modes'
 // motion vectors, is the blend a frame's time earlier (the same pose when paused). A load, a scene
@@ -47,7 +48,7 @@ import { DEN_DEPTH, DEN_OUT, PHASE_WRAP, SAMPLE, sampleCrab, startDenDweller, st
 // stand in the opaque copies the screen-space shadows and ambient occlusion read, and the crabs'
 // casters to the shadow map of what moves. A ghost crab down its burrow is not drawn; a coconut crab
 // or a lobster in its den is drawn backed into it (DEN_DEPTH of its length back) as far as the
-// ground behind it stays under its body (`place`): the land has no hollow for a den, so a trunk
+// ground behind it stays under its body (`placeOf`): the land has no hollow for a den, so a trunk
 // hides a coconut crab's back, and at a bank's or a reef's wall's foot it rests against the wall
 // with nothing hidden, the lobster under the reef's weed if any grows there. The lobsters are a fourth
 // draw in a group of their own (`sea`), lit under the water (CritterMaterial.ts): out of the opaque
@@ -68,7 +69,7 @@ export const SCALE: Readonly<Record<CritterKind, number>> = {
 
 // the steps a second, and the steps run before a start's first frame (WARMUP) and the most a frame
 // takes before the crabs start again where the clock is instead (CATCHUP), as the birds'
-const RATE = 20, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE;
+const RATE = 60, STEP = 1 / RATE, WARMUP = 4 * RATE, CATCHUP = 3 * RATE;
 // how long ago a walker's second place is read, for its speed (s of its trail's clock)
 const PACE = 0.5;
 // the seconds of scene time either side of a step over which the sun's rise is read
@@ -84,8 +85,9 @@ const SALT_START = 0xc4ab, SALT_SIZE = 0xc4b1, SALT_COCONUT = 0xc4b7, SALT_LOBST
 
 // a dweller backing into its den: the points behind its middle where the ground must stay under it
 // (of its length: the middle, the abdomen, the tail), how far the ground may rise over its tilted
-// footing there (of its length: about its underside's height), and the steps it gives back by
-const DEN_CLEAR = [ 0, 0.25, 0.48 ] as const, DEN_ROOM = 0.04, DEN_STEP = 0.05;
+// footing there (of its length: about its underside's height), the steps it looks back by and how
+// finely the last is halved (of its length)
+const DEN_CLEAR = [ 0, 0.25, 0.48 ] as const, DEN_ROOM = 0.04, DEN_STEP = 0.05, DEN_FINE = 0.001;
 
 // the lineup: each species, its pose ( lift, eyes, claws ) and seeds
 const LINEUP: readonly { kind: CritterKind; lift: number; eyes: number; claws: number; seeds: readonly number[] }[] = [
@@ -282,6 +284,47 @@ export class CrabsMotion {
 
 	}
 
+	/** Where a crab is drawn at sample `s`: on the ground, a coconut crab or a lobster backed into
+	 * its den by its `out` (DEN_OUT in it, 1 out). A den is no hollow in the land: a dweller backs
+	 * in only as far as the ground behind it stays under its body, tilted as the ground at its den
+	 * is, so a bank or a reef's wall stops it at its foot and only a trunk hides it. How far is found
+	 * along the way back to DEN_FINE of its length, so it moves on smoothly as its place does. */
+	placeOf( c: Crab, s: Float64Array ): number[] {
+
+		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], h = this.land.heightAt, y = h( x, z );
+		const depth = DEN_DEPTH[ c.kind ];
+		if ( depth === undefined ) return [ x, y, z ];
+		const yaw = s[ SAMPLE.YAW ], bx = - Math.sin( yaw ), bz = - Math.cos( yaw ), e = 0.15;
+		const gx = ( h( x + e, z ) - h( x - e, z ) ) / ( 2 * e ), gz = ( h( x, z + e ) - h( x, z - e ) ) / ( 2 * e );
+		const clear = ( back: number ) => DEN_CLEAR.every( ( t ) => {
+
+			const d = back + t * c.size;
+			return h( x + bx * d, z + bz * d ) - ( y + ( gx * bx + gz * bz ) * d ) <= DEN_ROOM * c.size;
+
+		} );
+		// (the room: the farthest back the ground clears, the first step that fails halved down)
+		const step = DEN_STEP * c.size, most = depth * c.size;
+		let room = 0;
+		while ( room < most && clear( Math.min( most, room + step ) ) ) room = Math.min( most, room + step );
+		if ( room < most ) for ( let lo = room, hi = Math.min( most, room + step ); hi - lo > DEN_FINE * c.size; ) {
+
+			const mid = ( lo + hi ) / 2;
+			if ( clear( mid ) ) lo = room = mid; else hi = mid;
+
+		}
+		const back = Math.min( room, ( 1 - s[ SAMPLE.OUT ] ) / ( 1 - DEN_OUT ) * most );
+		return [ x + bx * back, y, z + bz * back ];
+
+	}
+
+	/** A crab's sample as this frame draws it (after `advance`), null while it is hidden. */
+	drawn( c: Crab ): Float64Array | null {
+
+		const s = this.sampleAt( c, this.between );
+		return s[ SAMPLE.SHOWN ] ? s : null;
+
+	}
+
 	/** The crab's sample `u` steps past its last but one (-1 .. 1): its samples blended (the turn
 	 * the shorter way, the gait's phase across its wrap); of a shown and a hidden sample, the
 	 * nearer. */
@@ -456,7 +499,7 @@ export class Crabs extends CrabsMotion {
 			const before = this.sampleAt( c, back );
 			if ( before[ SAMPLE.SHOWN ] ) {
 
-				record.pPos = this.place( c, before );
+				record.pPos = this.placeOf( c, before );
 				record.pQ = this.groundTurn( before[ SAMPLE.X ], before[ SAMPLE.Z ], before[ SAMPLE.YAW ] );
 				record.pPhase = before[ SAMPLE.PHASE ]; record.pLift = before[ SAMPLE.LIFT ]; record.pOut = before[ SAMPLE.OUT ];
 				record.pEyes = before[ SAMPLE.EYES ]; record.pClaws = before[ SAMPLE.CLAWS ];
@@ -470,33 +513,10 @@ export class Crabs extends CrabsMotion {
 
 	}
 
-	// where a crab stands at sample `s`: on the ground, a coconut crab or a lobster backed into its den by its
-	// `out` (DEN_OUT in it, 1 out). A den is no hollow in the land: a dweller backs in only as far as
-	// the ground behind it stays under its body, tilted as the ground at its den is, so a bank or a
-	// reef's wall stops it at its foot and only a trunk hides it.
-	private place( c: Crab, s: Float64Array ): number[] {
-
-		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], h = this.land.heightAt, y = h( x, z );
-		const depth = DEN_DEPTH[ c.kind ];
-		if ( depth === undefined ) return [ x, y, z ];
-		const yaw = s[ SAMPLE.YAW ], bx = - Math.sin( yaw ), bz = - Math.cos( yaw ), e = 0.15;
-		const gx = ( h( x + e, z ) - h( x - e, z ) ) / ( 2 * e ), gz = ( h( x, z + e ) - h( x, z - e ) ) / ( 2 * e );
-		const clear = ( back: number ) => DEN_CLEAR.every( ( t ) => {
-
-			const d = back + t * c.size;
-			return h( x + bx * d, z + bz * d ) - ( y + ( gx * bx + gz * bz ) * d ) <= DEN_ROOM * c.size;
-
-		} );
-		let back = ( 1 - s[ SAMPLE.OUT ] ) / ( 1 - DEN_OUT ) * depth * c.size;
-		while ( back > 0 && ! clear( back ) ) back = Math.max( 0, back - DEN_STEP * c.size );
-		return [ x + bx * back, y, z + bz * back ];
-
-	}
-
 	// a crab's record at sample `s`, its previous pose the same
 	private record( c: Crab, s: Float64Array ): CritterRecord {
 
-		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], pos = this.place( c, s ), q = this.groundTurn( x, z, s[ SAMPLE.YAW ] );
+		const x = s[ SAMPLE.X ], z = s[ SAMPLE.Z ], pos = this.placeOf( c, s ), q = this.groundTurn( x, z, s[ SAMPLE.YAW ] );
 		const phase = s[ SAMPLE.PHASE ], stride = s[ SAMPLE.STRIDE ], lift = s[ SAMPLE.LIFT ], out = s[ SAMPLE.OUT ], eyes = s[ SAMPLE.EYES ], claws = s[ SAMPLE.CLAWS ];
 		return {
 			pos, scale: c.size, q, species: c.kind, phase, stride, lift, out, eyes, claws, seed: c.seed, sweep: 0,

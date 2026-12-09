@@ -16,7 +16,7 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // A ghost crab hides in its burrow, peeks out (its eyestalks over the rim), comes up, picks at the
 // sand, strolls or sprints sideways a few metres (now and then down toward the water), freezes when
 // someone comes near, and when they come nearer runs flat out for its burrow, for a free burrow
-// away from them, or just away and freezes. Down its burrow, it stays there while anyone is near and
+// away from them, or just away and freezes (with nowhere it can walk to, it brakes where it ran). Down its burrow, it stays there while anyone is near and
 // comes up again after a while, sooner at dusk and by night (`Shore.activity`). A hermit crab
 // trundles round its home, pulls into its shell when someone comes close and comes out again slowly
 // once they have gone; it lingers less by night, when land hermit crabs are about.
@@ -45,7 +45,7 @@ import { DRY, WET, slopeAt, type Burrow, type Den, type ShoreLand } from './Shor
 // (Crabs.ts draws it as far back as the ground lets it); by night
 // out walking slowly forwards over the sand and the reef's low top round its den, stopping to feed
 // (LOBSTER_RANGE, LOBSTER_PACE), home before dawn. Someone close (SCARE_LOBSTER) makes it dart
-// backwards, as a lobster's tail flick does (FLICK: its speed and while), then hurry home. It keeps
+// backwards, as a lobster's tail flick does (FLICK: its top speed and while), then hurry home. It keeps
 // under the water (LOBSTER_DEEP).
 
 /** A crab's drawn values in a step's sample. */
@@ -56,8 +56,10 @@ export const PHASE_WRAP = Math.PI * 2 * 64;
 const TAU = Math.PI * 2;
 // the most above or below a crab a walker counts (m)
 const LEVEL = 6;
-// how far a fleeing ghost crab looks for a burrow (m)
-const FLEE_REACH = 11;
+// how far a fleeing ghost crab looks for a burrow (m); with none, how many spots away from the
+// walker it tries, and how hard it brakes when it has none to run to (m/s², moveTo's braking at
+// its flight's acceleration)
+const FLEE_REACH = 11, FLEE_TRIES = 4, FLEE_BRAKE = 50;
 // a coconut crab: the sun's elevations (degrees) under which it comes out as the sun goes down
 // (each its own, by its seed) and over which it walks home as the sun comes up; how far from its
 // den it forages (m); its walking pace (m/s, the least and the range), the guard's and the
@@ -337,8 +339,8 @@ export function stepGhost( c: Crab, S: Shore, dt: number ): void {
 		}
 
 		case 'freeze':
-			// motionless, eyes up, watching
-			moveTo( c, dt, 0, 30 );
+			// motionless, eyes up, watching (once it has braked, within a few frames)
+			moveTo( c, dt, 0 );
 			c.claws = 0.05;
 			if ( scary ) flee( c, S, th.from! );
 			else if ( c.t <= 0 ) {
@@ -441,10 +443,19 @@ function flee( c: Crab, S: Shore, from: Near ): void {
 
 	} else {
 
+		// away from the walker, a few tries round that way; with none it can walk to, on the way it
+		// was going until it has braked (FLEE_BRAKE m/s², as moveTo brakes a ghost crab's flight),
+		// never stopped dead
 		c.target = - 1;
-		const a = Math.atan2( ux, uz ) + ( c.rng() - 0.5 ) * 1.2, r = 4 + c.rng() * 5;
-		const x = c.x + Math.sin( a ) * r, z = c.z + Math.cos( a ) * r;
-		if ( walkable( c, S.land, x, z ) ) { c.tx = x; c.tz = z; } else { c.tx = c.x; c.tz = c.z; }
+		for ( let k = 0; k < FLEE_TRIES; k ++ ) {
+
+			const a = Math.atan2( ux, uz ) + ( c.rng() - 0.5 ) * 1.2 * ( 1 + k ), r = 4 + c.rng() * 5;
+			const x = c.x + Math.sin( a ) * r, z = c.z + Math.cos( a ) * r;
+			if ( walkable( c, S.land, x, z ) ) { c.tx = x; c.tz = z; return; }
+
+		}
+		const dx = c.tx - c.x, dz = c.tz - c.z, l = Math.hypot( dx, dz ), b = Math.min( l, c.speed * c.speed / ( 2 * FLEE_BRAKE ) + 0.1 );
+		if ( l > 1e-4 ) { c.tx = c.x + dx / l * b; c.tz = c.z + dz / l * b; } else { c.tx = c.x; c.tz = c.z; }
 
 	}
 
@@ -628,6 +639,23 @@ export function stepCoconut( c: Crab, S: Shore, dt: number ): void {
 
 }
 
+// a lobster's flick's top speed: FLICK's, or less where the ground behind it ends, so the whole
+// stroke (half its top speed over its while) stays on ground it can walk, never stopped dead
+function flickTop( c: Crab, S: Shore ): number {
+
+	const reach = FLICK[ 0 ] * FLICK[ 1 ] / 2, bx = - Math.sin( c.yaw ), bz = - Math.cos( c.yaw );
+	let room = 0;
+	for ( let k = 1; k <= 8; k ++ ) {
+
+		const d = reach * k / 8;
+		if ( ! walkable( c, S.land, c.x + bx * d, c.z + bz * d ) ) break;
+		room = d;
+
+	}
+	return FLICK[ 0 ] * room / reach;
+
+}
+
 /** One step of a lobster (the header). */
 export function stepLobster( c: Crab, S: Shore, dt: number ): void {
 
@@ -635,7 +663,7 @@ export function stepLobster( c: Crab, S: Shore, dt: number ): void {
 	const pace = LOBSTER_PACE[ 0 ] + LOBSTER_PACE[ 1 ] * c.seed;
 	c.t -= dt;
 	const home = () => { c.state = 'home'; c.tx = c.hx; c.tz = c.hz; };
-	if ( th.d < SCARE_LOBSTER && c.state !== 'den' && c.state !== 'flick' ) { c.state = 'flick'; c.t = FLICK[ 1 ]; }
+	if ( th.d < SCARE_LOBSTER && c.state !== 'den' && c.state !== 'flick' ) { c.state = 'flick'; c.t = FLICK[ 1 ]; c.speed = flickTop( c, S ); }
 
 	switch ( c.state ) {
 
@@ -663,11 +691,12 @@ export function stepLobster( c: Crab, S: Shore, dt: number ): void {
 
 		case 'flick': {
 
-			// backwards along its body, fast, where the ground lets it
-			const s = FLICK[ 0 ] * dt, x = c.x - Math.sin( c.yaw ) * s, z = c.z - Math.cos( c.yaw ) * s;
-			if ( walkable( c, S.land, x, z ) ) { c.x = x; c.z = z; }
-			c.speed = 0;
-			if ( c.t <= 0 ) home();
+			// backwards along its body in one stroke of its tail: its speed rising from rest to its
+			// top (`speed`, flickTop) and falling back over the flick's while, as sin² does, so it
+			// starts and stops without a jerk
+			const s = c.speed * Math.sin( Math.PI * clamp( 1 - c.t / FLICK[ 1 ], 0, 1 ) ) ** 2 * dt;
+			c.x -= Math.sin( c.yaw ) * s; c.z -= Math.cos( c.yaw ) * s;
+			if ( c.t <= 0 ) { home(); c.speed = 0; }
 			break;
 
 		}
