@@ -100,11 +100,18 @@ const TRUNK_MODULUS = 9e9;
  * leans by thousandths of a degree, and the crown's motion is its limbs'. */
 export function treeLoad( scale: number ): number {
 
-	const H = BROADLEAF.height * scale, D = 2 * BROADLEAF.trunk * scale;
+	return crownLoad( BROADLEAF, scale );
+
+}
+
+/** `treeLoad` for any tree of a height, a trunk's radius and a crown's centre and radii (m). */
+export function crownLoad( tree: { height: number; trunk: number; crown: { centre: readonly number[]; radii: readonly number[] } }, scale: number ): number {
+
+	const H = tree.height * scale, D = 2 * tree.trunk * scale;
 	const stiffness = TRUNK_MODULUS * Math.PI / 64 * D ** 4;
-	const [ rx, ry ] = BROADLEAF.crown.radii;
+	const [ rx, ry ] = tree.crown.radii;
 	const area = Math.PI * rx * ry * scale * scale;
-	const u = REFERENCE_SPEED * logLaw( BROADLEAF.crown.centre[ 1 ] * scale );
+	const u = REFERENCE_SPEED * logLaw( tree.crown.centre[ 1 ] * scale );
 	const drag = 0.5 * AIR_DENSITY * CROWN_DRAG.c * Math.pow( u, 2 + CROWN_DRAG.v ) * area;
 	return drag * H * H / stiffness;
 
@@ -256,9 +263,9 @@ const LIMBS = [ ...Object.keys( BRANCH_ATTRIBUTES ), 'canopy' ];
 const WOOD_LAYOUT = { tangent: 4, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 const LEAF_LAYOUT = { color: 3, leafSway: 4, [ PLANT_PART ]: 2, ...BRANCH_ATTRIBUTES, canopy: 1 };
 
-/** The far level's cards: of each three in the record's order the third left out (`drop`), the
- * others enlarged about their centres to keep the crown's cover, in `positions`. */
-function thinCards( b: CanopyBuilder, positions: Float32Array, keep: number ): ( vertex: number ) => boolean {
+/** The far level's cards (those of `part`): of each three in the record's order the third left
+ * out (`drop`), the others enlarged about their centres to keep the crown's cover, in `positions`. */
+export function thinCards( b: CanopyBuilder, positions: Float32Array, keep: number, part = 1 ): ( vertex: number ) => boolean {
 
 	if ( keep >= 1 ) return () => false;
 	const dropped = new Uint8Array( b.count );
@@ -266,7 +273,7 @@ function thinCards( b: CanopyBuilder, positions: Float32Array, keep: number ): (
 	let card = 0;
 	for ( let i = 0; i < b.count; i ++ ) {
 
-		if ( b.mat[ i * 4 ] !== 1 ) continue;
+		if ( b.mat[ i * 4 ] !== part ) continue;
 		// a card's four corners in turn
 		if ( card % step === step - 1 ) dropped.fill( 1, i, i + 4 );
 		else for ( let c = 0; c < 3; c ++ ) {

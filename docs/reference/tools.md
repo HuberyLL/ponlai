@@ -134,7 +134,7 @@ give: automation, A/B statistics and our own pass names.
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
-| Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the fern, the banana, the coconut palm) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
+| Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |

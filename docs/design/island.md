@@ -1,9 +1,10 @@
 # The island
 
 What the island's land and plants look like and why, and what to avoid: its shape, its coast, the
-checks a world passes, the sea floor round it, the cliffs, the meadow, the bamboo, the yunpeng and
-the wind. What every subject shares (lighting, exposure, post-processing) is in [Art
-direction](art-direction.md); the measured values are in [Look values](../reference/look-values.md).
+checks a world passes, the sea floor round it, the cliffs, the meadow, the bamboo, the island's
+other plants, the yunpeng and the wind. What every subject shares (lighting, exposure,
+post-processing) is in [Art direction](art-direction.md); the measured values are in [Look
+values](../reference/look-values.md).
 The island by night: [Night](night.md).
 
 Contents:
@@ -16,8 +17,9 @@ Contents:
 - [The rim](#the-rim)
 - [The meadow](#the-meadow)
 - [The flowers (parked)](#the-flowers-parked)
-- [The yunpeng](#the-yunpeng)
+- [The yunpeng (parked)](#the-yunpeng-parked)
 - [The bamboo](#the-bamboo)
+- [The other plants](#the-other-plants)
 - [What grows and what does not](#what-grows-and-what-does-not)
 - [The wind](#the-wind)
 
@@ -293,8 +295,8 @@ size always make the same world. The checks' values: `packages/island/world/Play
 
 ## The flowers (parked)
 
-The meadow draws no flowers, and no option brings them back. Penglai's bamboo grows over the whole
-island, and whether its meadow keeps flowers among the groves is open. The design, kept for when it
+The meadow draws no flowers, and no option brings them back. Whether the meadow keeps flowers
+round the groves is open. The design, kept for when it
 returns:
 
 - The flowers are part of the meadow: whole plants among the grass, never heads floating over it.
@@ -324,7 +326,11 @@ returns:
   brighter than the sunlit grass tips: a flower that outshines the lawn reads as lit from within.
   They sway with the grass.
 
-## The yunpeng
+## The yunpeng (parked)
+
+The island holds no yunpeng: among the plants that give the island its layers it was one accent too
+many. The kind, its light and its rules stay, and it returns by its count alone. The design, kept
+for when it returns:
 
 - A herb of the sunken mountain Yuanjiao grows in the meadow: the yunpeng (芸蓬, Shiyi ji: "white as
   snow, a stem two zhang long, at night it gives a white light").
@@ -337,13 +343,14 @@ returns:
 
 ## The bamboo
 
-- Penglai's own bamboo (浮筠之簳, Shiyi ji: "green leaves, purple stems, seeds as big as pearls") grows
-  over the whole island, as a running bamboo left to itself takes a hillside: in groves whose
-  culms vary in height and girth, the taller the thicker, and whose edges run out in lobes, single
-  culms ahead of them on the open meadow, and glades of meadow between. Avoid one round crown and a
-  closed forest.
-- No placement rule holds it back from the coast: it stands at the cliff's edge as it does anywhere
-  else.
+- Penglai's own bamboo (浮筠之簳, Shiyi ji: "green leaves, purple stems, seeds as big as pearls")
+  grows in a few groves, as a running bamboo's: culms that vary in height and girth, the taller the
+  thicker, edges that run out in lobes and single culms ahead of them on the open meadow. Avoid one
+  round crown and a closed forest.
+- The groves stand anywhere on the land in from the walker's loop, except a clearing about the
+  game's start, where the first islanders stand. They hold about a tenth of the land: one to a few
+  groves on a small island, more on a large one, fewer and smaller on a narrow one. With the pines
+  they are the island's tallest layer, seen against the sea from the island view.
 - Its culms are tall and slender, bare to about half their height, their leaves narrow and in loose
   drooping layers, so the culms show from above between them.
 - Its stems are a warm olive green, one family with its leaves and the meadow, a little darker than
@@ -356,10 +363,11 @@ returns:
   leaves stay a plain green and whose depth stays dark. The inner leaves of a crown and the crowns
   deep in a grove are darker. Up close, about a quarter of the leaves have a browned, dried tip and
   a few are old and yellow; a leaf's underside is a duller, bluer green than its upper face.
-- Each plant's leaves take their own colour along one band, from a dull grey green through a clear
-  saturated green to a pale yellow green, hue and lightness together. Few plants sit toward the
-  dull end and most between the middle and the pale end, so a grove's crowns read as many greens
-  around the same mean, not one block of colour.
+- Each plant's leaves take their own colour along one band, from a clear saturated green to a pale
+  yellow green, hue and lightness together, the plants spread evenly along it, so a grove's crowns
+  read as many greens around the same mean, not one block of colour. No plant is darker than that
+  green: a dull grey green end, darker than charcoal under the crown's own shade, made a culm read
+  near black in full sun.
 - Under a sun more than a few degrees up, a crown's shaded leaves still take a share of the sun
   through the leaves above, so its dark side reads green rather than as dark and as blue as the
   sky. At a sun on the horizon, under a closed sky and by night they take none.
@@ -374,12 +382,48 @@ returns:
   those toward its inside.
 - Its floor is the meadow's ground and grass, the grass thinning over a few metres about the culm
   line to about a third of the meadow's under the culms, at its full height, along a ragged edge.
-  Nothing else grows under the groves; from the island view it would not be seen.
+  Under the culms nothing else grows; ferns stand in the shade at a grove's edge.
+
+## The other plants
+
+The island holds its plants in layers round its woods, with open meadow between them; the plants
+never fill the island. The tallest layer is the bamboo's groves and a few stands of pines, a middle
+layer stands at the woods' open edges and in small islands on the meadow, and a low layer grows in
+the woods' shade. Most of the low and middle plants are there to be looked at: broad leaves and
+bright flowers against the bamboo's and the pines' fine dark greens.
+
+- Broadleaf trees stand alone on the open meadow, far apart and clear of the groves, each a
+  landmark the eye finds from the island view, never part of a wood. They are parked while their
+  look is reworked: the island grows none.
+- Pines stand in stands of three to six, about one stand per 2,600 m² of land, each stand on the
+  open land farthest from the woods already there, so the woods spread over the island with
+  meadow between them. None stands at the game's start. A stand's middle pine is its tallest and
+  the others smaller the farther out, with a young pine or two at its edge: a stand is never a row
+  of equal cones.
+- Bananas stand in small groups of two to five clumps on the open side of a grove's edge, where
+  the meadow meets the culms: a mid-height layer between the grass and the bamboo. Heliconias
+  stand in small groups just in front of a grove's edge.
+- Every wood has a skirt: shrubs in a band 1 to 3 m out beyond the bamboo's canopy or a pine's
+  crown, larger near the wood and smaller beyond, with heliconias and strelitzias among them by the
+  groves. The band breaks now and then. Without it, the woods rose bare from the grass and read as
+  lone green blocks from the island view. No ferns in it: in the sun, a fern seen from above reads
+  as a dark star on the grass.
+- Now and then, well clear of the woods, a small island of the middle layer stands in the sun on
+  the open meadow: a shrub or a few with a group of strelitzias on one side, or a clump of shrubs
+  of mixed sizes. An island stands whole or not at all, so no strelitzia stands alone on the
+  grass.
+- Monsteras, elephant ears and ferns grow low in the shade just inside a grove's edge and under
+  the pines' crowns, each kind in drifts of its own. Ferns also grow in a ring under each broadleaf
+  tree's crown and now and then along the top of a cliff, smaller there, between its edge and the
+  walker's loop.
+- Palms grow only on a beach, above its swash, alone or a few together, leaning out to the sea;
+  their number follows the beach's length. None stands on a rock coast.
+- Each plant keeps clear of the others' crowns, and each has a seed of its own that names it.
 
 ## What grows and what does not
 
-- Besides the bamboo and the yunpeng, the terrain plants only the meadow, and no shrub or tree: the
-  island is a low, rolling top ringed by cliffs, with no lee where they would grow.
+- Besides the meadow, the island grows only the plants above, in layers with open meadow between
+  them: the island is a low, rolling top ringed by cliffs and beaches, never a closed forest.
 - The walker's loop, about 5 m in from the coast, stays open meadow, so nothing that grows there
   hides the walker's legs.
 - Plants that matter to play are content placed in the world, not terrain

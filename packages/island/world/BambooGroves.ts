@@ -1,18 +1,31 @@
 import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Bounds } from '../../render/data.ts';
 import { sampleRimGround } from './RimGround.ts';
+import { inlandDepth, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
 import type { RimGroundField } from './types.ts';
 
-// Where the bamboo stands: groves, lobes and lone culms over the whole island.
+// Where the bamboo stands: a few groves anywhere on the land in from the coast's walk.
 //
-// Where the bamboo stands (Bamboo.ts builds the culms): over the whole island, as a running bamboo
-// left to itself takes a hillside. Its rhizomes carry it out in groves, dense inside, their culms
-// of varied height, whose edges run out in lobes and tongues where the rhizomes advanced, a few culms
-// standing alone ahead of them on the open ground, and gaps of meadow left between the groves.
+// Where the bamboo stands (Bamboo.ts builds the culms): a few groves on the land in from the coast's
+// walk, among the island's other plants (IslandPlants.ts) and the open meadow. Each grove grows as
+// a running bamboo's does: its rhizomes carry it out dense inside, its culms of varied height, its
+// edges running out in lobes and tongues where the rhizomes advanced, a few culms standing alone
+// ahead of it on the open ground.
 //
-// - The groves are a field of the point (`groveAt`): a low noise, its domain warped so their edges
-//   lobe, thresholded so they hold `cover` of the land, dense to sparse within a couple of metres
-//   (`edge`). The threshold is found once over a fixed stretch of the world, never over the land, so
-//   a grove's place does not depend on the rest of the land.
+// - The ring is by how far inland a point lies (Terrain.ts `inlandDepth`, from the land's rasters,
+//   which the world's workers and the main thread read alike): in from the coast's walk (WalkLoop.ts,
+//   5 m in), all the way to the middle (`ring`), except about the game's start (`start`: the land
+//   nearest the world's origin, where the first islanders stand, game/sim/Sim.ts `addIslander`),
+//   which no grove covers.
+// - The groves' middles (`setGroveLand`, once per land): each cell of a world lattice (`site`) draws
+//   a point and a radius (`radius`); a point well inside the ring is a candidate, ranked by a hash
+//   of its cell, and the candidates are taken in that order, each `gap` m of meadow clear of those
+//   taken before, until the groves hold about `cover` of the land (a mean grove's disc each). So the
+//   count follows the land's area: one or two on a small island, a handful on a large one.
+// - The groves are a field of the point (`groveAt`): each grove a disc about its middle whose edge a
+//   low noise pushes out and in (`lobe` of its radius; the noise's domain warped, so the edge runs
+//   out in lobes and tongues), dense to sparse within a metre or so (`edge`). Out of the ring the
+//   field falls by `rise`, so no grove reaches the coast's walk; a grove's edge there
+//   follows the lobes and the ring's fall together, never a contour.
 // - Each cell of a world lattice (`cell`) draws once from a stream of its own whether a culm stands
 //   in it (likely in a grove, now and then on the open meadow), where, and the culm's height, girth,
 //   age, lean and the seed of its form and of its leaves' colour (BambooColours.ts leafBandAt).
@@ -29,7 +42,7 @@ import type { RimGroundField } from './types.ts';
 //   (each point kept by a hash against the share left there), along an edge frayed by a second
 //   warped noise, never a contour of the groves' field. The grove's inner floor (`litterAt`) begins
 //   on the same frayed edge, where the yunpeng do not stand (YunpengSites.ts). Functions of the
-//   world alone, as the groves are; the meadow tests them per anchor.
+//   point and the land, as the groves are; the meadow tests them per anchor.
 // - Inside a grove a culm stands nearly upright; toward its open edge it leans out down the
 //   density's slope, to the open ground and the light, and bows over at the top in an arc, and it
 //   is a little shorter (the youngest culms are at the front).
@@ -40,12 +53,23 @@ import type { RimGroundField } from './types.ts';
 
 export const GROVES = {
 	cell: 0.9, // the lattice a culm may stand in (m): one draw per cell
-	scale: 16, // the groves' noise wavelength (m)
+	scale: 16, // the groves' edge noise wavelength (m)
 	warp: 5, // how far the noise's domain is pushed (m): the groves' lobed edges
-	cover: 0.5, // the share of the land the groves hold
-	edge: 0.07, // a grove's edge, in the noise's units: dense to sparse within a couple of metres
+	cover: 0.1, // about the share of the land the groves hold
+	// the ring, by how far inland a point lies (`inlandDepth`): the groves rise in from the coast's
+	// walk between `ring`'s two depths (m); `rise` lowers the field out of the ring, past a grove's
+	// middle
+	ring: [ 6.5, 9 ] as const,
+	// the clearing about the game's start (`startOf`): the ring falls to nothing over its last half (m)
+	start: 14,
+	rise: 1,
+	// the groves' middles: a lattice of `site` m, a grove's radius drawn between `radius`'s (m), the
+	// meadow left between two groves (`gap`, m) and how far the noise moves a grove's edge (`lobe`,
+	// of its radius)
+	site: 6, radius: [ 6, 10 ] as const, gap: 6, lobe: 0.35,
+	edge: 0.07, // a grove's edge, in its radius: dense to sparse within a metre or so
 	dense: 0.85, // a cell's chance of a culm inside a grove
-	stray: 0.04, // and on the open meadow
+	stray: 0.04, // and on the open meadow ahead of a grove's edge (`culmAt`)
 	height: 13, // a grown culm's height (m), inside a grove: their mean there is 0.95 of it
 	slender: 130, // a culm's height over its diameter at the foot, at the grove's mean height
 	// the culms' sizes: the height's coefficient of variation (`cv`, a normal cut at `cut` of the
@@ -80,6 +104,57 @@ export function loadBambooLook( option: string | null ): void {
 
 // Whether the land holds its plants (`setPlants`).
 let plants = true;
+// The land's rasters the ring reads, the game's start and the groves' middles and radii
+// (`setGroveLand`).
+let land: TerrainGrids | null = null, start = { x: 0, z: 0 };
+let groves: { x: number; z: number; r: number }[] = [];
+
+/** The land the groves follow: its terrain rasters (WorldShapes.ts WorldGrids `terrain`), from
+ * which the ring and the groves' middles are found (see the header). Set before anything reads the
+ * groves: on the app's main thread once the land is known, and by each chunk's job in the world's
+ * workers from its window (Chunks.ts `buildChunk`); every copy of the rasters gives the same. */
+export function setGroveLand( terrain: TerrainGrids ): void {
+
+	if ( land === terrain ) return;
+	land = terrain;
+	const P = GROVES, n = Math.round( 2 * TERRAIN_HALF / TERRAIN_CELL ) + 1;
+	// the land's area, its box and its node nearest the origin, from the rasters' nodes
+	let area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity, nearest = Infinity;
+	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
+
+		const d = terrain.near[ j * n + i ];
+		if ( d >= 0 ) continue;
+		const x = i * TERRAIN_CELL - TERRAIN_HALF, z = j * TERRAIN_CELL - TERRAIN_HALF;
+		area += TERRAIN_CELL * TERRAIN_CELL;
+		x0 = Math.min( x0, x ); z0 = Math.min( z0, z ); x1 = Math.max( x1, x ); z1 = Math.max( z1, z );
+		if ( x * x + z * z < nearest ) {
+
+			nearest = x * x + z * z;
+			start = { x, z };
+
+		}
+
+	}
+	// the groves' middles: candidates well inside the ring, taken in their cells' hash order
+	const candidates: { x: number; z: number; r: number; rank: number }[] = [];
+	for ( let j = Math.floor( z0 / P.site ); j * P.site <= z1; j ++ ) for ( let i = Math.floor( x0 / P.site ); i * P.site <= x1; i ++ ) {
+
+		const rng = mulberry32( ( hash3i( i, j, 4733 ) * 4294967296 ) >>> 0 );
+		const x = ( i + rng() ) * P.site, z = ( j + rng() ) * P.site, r = P.radius[ 0 ] + ( P.radius[ 1 ] - P.radius[ 0 ] ) * rng();
+		if ( ringAt( x, z ) > 0.99 ) candidates.push( { x, z, r, rank: hash3i( i, j, 4751 ) } );
+
+	}
+	candidates.sort( ( a, b ) => a.rank - b.rank );
+	const mean = ( P.radius[ 0 ] + P.radius[ 1 ] ) / 2, count = Math.max( 1, Math.round( P.cover * area / ( Math.PI * mean * mean ) ) );
+	groves = [];
+	for ( const c of candidates ) {
+
+		if ( groves.length >= count ) break;
+		if ( groves.every( ( g ) => Math.hypot( g.x - c.x, g.z - c.z ) >= g.r + c.r + P.gap ) ) groves.push( { x: c.x, z: c.z, r: c.r } );
+
+	}
+
+}
 
 /** Whether the land holds its plants: `plants=off` (a debug option, for the tools that measure the
  * land's own light: tools/island/meadow-light.mjs) leaves it without its groves (no culm, no
@@ -123,19 +198,55 @@ function groveNoise( x: number, z: number ): number {
 
 }
 
-// The noise's level below which a share of the world lies: its values over a fixed 512 m square
-// of the world (64 x 64 points), sorted once.
-let levels: Float64Array | null = null;
-function levelFor( share: number ): number {
+/** The groves on the land set (`setGroveLand`): each one's middle and radius (m), before its
+ * edge's noise. */
+export function grovesOf(): readonly { x: number; z: number; r: number }[] {
 
-	if ( ! levels ) {
+	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
+	return groves;
 
-		const n = 64, v = new Float64Array( n * n );
-		for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) v[ j * n + i ] = groveNoise( ( i + 0.5 ) * 8 - 256, ( j + 0.5 ) * 8 - 256 );
-		levels = v.sort();
+}
+
+/** The game's start on the land set (`setGroveLand`): its node nearest the world's origin, where
+ * the first islanders stand; the tall plants keep clear of it (GROVES `start`). */
+export function startOf(): { x: number; z: number } {
+
+	if ( ! land ) throw new Error( 'BambooGroves: the start is read before the land is set (setGroveLand)' );
+	return start;
+
+}
+
+// The ring's share at ( x, z ): 1 in it, 0 on the coast's walk and about the game's start.
+function ringAt( x: number, z: number ): number {
+
+	if ( ! land ) throw new Error( 'BambooGroves: the groves are read before their land is set (setGroveLand)' );
+	const depth = inlandDepth( land, x, z ), S = GROVES.start;
+	return smoothstep( GROVES.ring[ 0 ], GROVES.ring[ 1 ], depth ) * smoothstep( S / 2, S, Math.hypot( x - start.x, z - start.z ) );
+
+}
+
+// How far inside the nearest grove ( x, z ) lies, in its radius (positive in a grove, 1 at its
+// middle less its edge's push), lowered out of the ring; far below zero far from every grove. The
+// radius of the grove it is read in goes to `nearestGrove` (0 far from every grove).
+const nearestGrove = { r: 0 };
+function groveLevel( x: number, z: number ): number {
+
+	const P = GROVES;
+	let level = - 2;
+	nearestGrove.r = 0;
+	for ( const g of groves ) {
+
+		const d = Math.hypot( x - g.x, z - g.z );
+		if ( d < g.r * ( 1 + P.lobe ) + 3 && 1 - d / g.r > level ) {
+
+			level = 1 - d / g.r;
+			nearestGrove.r = g.r;
+
+		}
 
 	}
-	return levels[ Math.min( levels.length - 1, Math.max( 0, Math.floor( share * levels.length ) ) ) ];
+	if ( level <= - 1 ) return level;
+	return level + P.lobe * groveNoise( x, z ) - P.rise * ( 1 - ringAt( x, z ) );
 
 }
 
@@ -143,8 +254,18 @@ function levelFor( share: number ): number {
 export function groveAt( x: number, z: number ): number {
 
 	if ( ! plants ) return 0;
-	const t = levelFor( 1 - GROVES.cover );
-	return smoothstep( t - GROVES.edge, t + GROVES.edge, groveNoise( x, z ) );
+	return smoothstep( - GROVES.edge, GROVES.edge, groveLevel( x, z ) );
+
+}
+
+/** How far ( x, z ) lies out from the groves' edge, where their density is a half (m, negative in
+ * a grove): the level over its fall along the nearest grove's radius, so a metre out reads about a
+ * metre; Infinity far from every grove (more than about 3 m beyond the farthest lobe). */
+export function outsideGroves( x: number, z: number ): number {
+
+	if ( ! plants ) return Infinity;
+	const level = groveLevel( x, z );
+	return nearestGrove.r > 0 ? - level * nearestGrove.r : Infinity;
 
 }
 
@@ -172,13 +293,12 @@ function frayNoise( x: number, z: number ): number {
 }
 
 /** The grove's inner floor at ( x, z ), 0 (outside) to 1 (well inside): the groves' noise about its
- * threshold, frayed by a noise of its own. A function of the world alone, as
- * `groveAt` is. */
+ * threshold, frayed by a noise of its own. A function of the point and the land, as `groveAt`
+ * is. */
 export function litterAt( x: number, z: number ): number {
 
 	if ( ! plants ) return 0;
-	const L = GROVES.litter, t = levelFor( 1 - GROVES.cover );
-	const v = groveNoise( x, z ) - t;
+	const L = GROVES.litter, v = groveLevel( x, z );
 	if ( v < L.gate[ 0 ] - L.fray ) return 0;
 	return smoothstep( L.gate[ 0 ], L.gate[ 1 ], v + L.fray * frayNoise( x, z ) );
 
@@ -190,8 +310,7 @@ export function litterAt( x: number, z: number ): number {
 export function grassOnLitter( x: number, z: number ): boolean {
 
 	if ( ! plants ) return true;
-	const L = GROVES.litter, t = levelFor( 1 - GROVES.cover );
-	const v = groveNoise( x, z ) - t;
+	const L = GROVES.litter, v = groveLevel( x, z );
 	if ( v < L.thin[ 0 ] - L.fray ) return true;
 	const bare = ( 1 - L.inside ) * smoothstep( L.thin[ 0 ], L.thin[ 1 ], v + L.fray * frayNoise( x, z ) );
 	return hash3i( Math.round( x * 64 ), Math.round( z * 64 ), 7177 ) >= bare;
@@ -232,8 +351,9 @@ export function culmAt( i: number, j: number, stands: ( x: number, z: number ) =
 	const rng = mulberry32( ( hash3i( i, j, 4517 ) * 4294967296 ) >>> 0 );
 	// the foot within the cell's middle, so two culms stand at least a third of a cell apart
 	const x = ( i + 0.167 + 0.667 * rng() ) * cell, z = ( j + 0.167 + 0.667 * rng() ) * cell;
-	const d = groveAt( x, z );
-	if ( rng() >= P.stray + ( P.dense - P.stray ) * d ) return null;
+	const level = groveLevel( x, z ), d = smoothstep( - P.edge, P.edge, level );
+	// (the strays ahead of a grove, out to about half its radius past its edge)
+	if ( rng() >= P.stray * smoothstep( - 0.6, - P.edge, level ) + ( P.dense - P.stray ) * d ) return null;
 	if ( ! stands( x, z ) ) return null;
 	// out from the grove: down its density's slope, turned a little (anywhere where it is flat)
 	const e = 0.5;

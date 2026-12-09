@@ -9,6 +9,8 @@ import type { RimGroundField } from './types.ts';
 //
 // Where the yunpeng stands (Yunpeng.ts builds its clumps): single clumps in the meadow, sparse, an
 // accent and never a stand (tall and glowing, a drift of them would hide the islanders by night).
+// Parked: no cell draws a candidate (`chance` 0), so the island holds none; the kind, its lights and
+// its rules stay, to stand again by `chance` alone (docs/design/island.md, The yunpeng).
 //
 // - A world lattice of `cell` m draws at most one candidate per cell, from the cell's own stream
 //   (`candidateAt`): where in the cell, whether one is there at all (`chance`), and its clump's
@@ -32,7 +34,7 @@ import type { RimGroundField } from './types.ts';
 
 export const MEADOW_CLUMPS = {
 	cell: 13, // the lattice a clump may stand in (m): one candidate per cell
-	chance: 1, // a cell's chance of a candidate
+	chance: 0, // a cell's chance of a candidate (0: parked, see the header)
 	apart: 13, // the least distance between two clumps (m)
 	inset: 2, // a clump's least distance in from the coast (m, the shore field's)
 	rim: 1, // and from the cliff's top edge (m, the rim ground's, within its reach)

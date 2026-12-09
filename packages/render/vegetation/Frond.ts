@@ -1,6 +1,6 @@
 /*!
  * Adapted from tidewater by Daniel Greenheck (https://github.com/dgreenheck/tidewater),
- * src/world/vegetation/PlantGeometry.js (addFrond, addTube).
+ * src/world/vegetation/PlantGeometry.js (addFrond, addTube, petiolePoints, addBlade).
  * SPDX-FileCopyrightText: Copyright (c) 2026 DRG Software Solutions LLC
  * SPDX-License-Identifier: MIT
  */
@@ -9,7 +9,9 @@ import * as THREE from 'three/webgpu';
 import type { CanopyBuilder } from './CanopyMesh.ts';
 import { smooth } from './TreeMesh.ts';
 
-// A pinnate frond's mesh, a curved rachis with a strip of leaflets off each side, and a stalk's.
+// The meshes of a pinnate frond, a stalk and a whole blade on its petiole.
+//
+// A pinnate frond is a curved rachis with a strip of leaflets off each side.
 //
 // What a pinnate leaf is built from (a fern's fronds, packages/island/world/Fern.ts; a banana's,
 // Banana.ts; a palm's to come), after tidewater's fronds (its code, adapted):
@@ -33,6 +35,19 @@ import { smooth } from './TreeMesh.ts';
 //   polyline's tangent and the up axis. Its record: uv ( -1 + 0.5 f, the share round it ), so a
 //   material tells it from a wing by u < 0; `veg` ( 1, s0 + ( s1 - s0 ) f, 0, phase ); `mat`
 //   ( part, age, W, seed ).
+// - The petiole (`petiolePoints`, tidewater's): `segs` steps of length / segs from the origin in the
+//   leaf's horizontal direction, each at the elevation going from el0 to el1 by the step's middle's
+//   share squared, so it rises and arches over.
+// - The blade (`addBlade`, tidewater's, for a whole leaf: a monstera's, an elephant ear's, a
+//   heliconia's): a midrib of `segsY` steps of L / segsY from `yBack` L behind the attach point,
+//   pitched `pitch` there and bending down by `bend` f^1.4 in front of it (f the share past the
+//   attach), rolled by `roll` toward the tip; across it a grid of 2 `segsX` cells reaching out to
+//   the outline's envelope `env( y )` W either side (at least 0.02 W), its margin lifted by `cup`
+//   x^2 and waved by `wave`. Normals from the grid, turned to the midrib's side. The outline itself
+//   is cut by the kind's material inside the envelope. Its record: uv ( y along the blade from 0 at
+//   the back to 1 at the tip, x across the envelope from -1 to 1 ), so a stalk's u < 0 tells it
+//   apart; `veg` ( 1, s0 + ( 1 - s0 ) y, the flutter weight `flutter` |x| smooth( 0, 0.6, y ), phase
+//   ); `mat` ( part, age, W, seed ).
 // - Determinism: no stream of its own; the kind draws the options.
 
 const _up = new THREE.Vector3( 0, 1, 0 );
@@ -164,6 +179,129 @@ export function addFrond( b: CanopyBuilder, o: FrondOptions ): void {
 			}
 
 		}
+
+	}
+
+}
+
+/** A petiole's points from `origin` (see the header): segs + 1 of them. Angles in radians, lengths
+ * in metres. */
+export function petiolePoints( origin: THREE.Vector3, dirH: THREE.Vector3, length: number, el0: number, el1: number, segs = 6 ): THREE.Vector3[] {
+
+	const pts = [ origin.clone() ];
+	const p = origin.clone();
+	for ( let k = 0; k < segs; k ++ ) {
+
+		const f = ( k + 0.5 ) / segs;
+		const el = el0 + ( el1 - el0 ) * f * f;
+		_v0.copy( dirH ).multiplyScalar( Math.cos( el ) ).addScaledVector( _up, Math.sin( el ) );
+		p.addScaledVector( _v0, length / segs );
+		pts.push( p.clone() );
+
+	}
+	return pts;
+
+}
+
+/** A whole blade: see the header. Angles in radians, lengths in metres. */
+export interface BladeOptions {
+	attach: THREE.Vector3;
+	dirH: THREE.Vector3;
+	pitch: number;
+	bend: number;
+	L: number;
+	W: number;
+	yBack?: number;
+	env: ( y: number ) => number;
+	cup?: number;
+	roll?: number;
+	wave?: number;
+	segsY?: number;
+	segsX?: number;
+	part: number;
+	age?: number;
+	seed?: number;
+	phase?: number;
+	s0?: number;
+	flutter?: number;
+}
+
+/** A whole blade into `b` (see the header). */
+export function addBlade( b: CanopyBuilder, o: BladeOptions ): void {
+
+	const {
+		attach, dirH, pitch, bend, L, W, yBack = 0, env, cup = 0, roll = 0, wave = 0,
+		segsY = 8, segsX = 2, part, age = 0, seed = 0, phase = 0, s0 = 0.5, flutter = 0.6,
+	} = o;
+	// the side axis, level
+	const S = new THREE.Vector3( - dirH.z, 0, dirH.x ).normalize();
+	const rollQ = new THREE.Quaternion();
+	const T = new THREE.Vector3(), N = new THREE.Vector3(), Sr = new THREE.Vector3();
+	// the midrib: straight behind the attach point, bending down in front of it
+	const mid: { p: THREE.Vector3; S: THREE.Vector3; N: THREE.Vector3; y: number }[] = [];
+	const back = attach.clone().addScaledVector( _v0.copy( dirH ).multiplyScalar( Math.cos( pitch ) ).addScaledVector( _up, Math.sin( pitch ) ), - yBack * L );
+	const p = back.clone();
+	for ( let k = 0; k <= segsY; k ++ ) {
+
+		const y = k / segsY;
+		const f = Math.max( 0, ( y - yBack ) / ( 1 - yBack ) );
+		const el = pitch - bend * Math.pow( f, 1.4 );
+		T.copy( dirH ).multiplyScalar( Math.cos( el ) ).addScaledVector( _up, Math.sin( el ) ).normalize();
+		rollQ.setFromAxisAngle( T, roll * ( 0.4 + 0.6 * f ) );
+		Sr.copy( S ).applyQuaternion( rollQ );
+		N.crossVectors( Sr, T ).normalize();
+		mid.push( { p: p.clone(), S: Sr.clone(), N: N.clone(), y } );
+		if ( k < segsY ) p.addScaledVector( T, L / segsY );
+
+	}
+
+	type Cell = { q: THREE.Vector3; x: number; y: number; n: THREE.Vector3 };
+	const grid: Cell[][] = [];
+	for ( let k = 0; k <= segsY; k ++ ) {
+
+		const m = mid[ k ];
+		const e = Math.max( env( m.y ), 0.02 );
+		const row: Cell[] = [];
+		for ( let j = - segsX; j <= segsX; j ++ ) {
+
+			const x = j / segsX;
+			const xa = Math.abs( x );
+			const wv = wave * Math.sin( m.y * 23 + seed * 40 + ( x > 0 ? 1.7 : 0 ) ) * xa;
+			const q = m.p.clone().addScaledVector( m.S, x * e * W ).addScaledVector( m.N, ( cup * xa * xa + wv ) * e * W );
+			row.push( { q, x: x * e, y: m.y, n: m.N } );
+
+		}
+		grid.push( row );
+
+	}
+
+	const nx = 2 * segsX;
+	const idx: number[][] = [];
+	for ( let k = 0; k <= segsY; k ++ ) {
+
+		const r: number[] = [];
+		for ( let j = 0; j <= nx; j ++ ) {
+
+			const g = grid[ k ][ j ];
+			const ka = Math.max( 0, k - 1 ), kb = Math.min( segsY, k + 1 );
+			const ja = Math.max( 0, j - 1 ), jb = Math.min( nx, j + 1 );
+			_v1.subVectors( grid[ kb ][ j ].q, grid[ ka ][ j ].q );
+			_v2.subVectors( grid[ k ][ jb ].q, grid[ k ][ ja ].q );
+			_v3.crossVectors( _v2, _v1 );
+			if ( _v3.lengthSq() < 1e-12 ) _v3.copy( g.n );
+			_v3.normalize();
+			if ( _v3.dot( g.n ) < 0 ) _v3.negate();
+			const fl = flutter * Math.abs( g.x ) * smooth( 0.0, 0.6, g.y );
+			r.push( b.vertex( g.q, _v3, g.y, g.x, [ 1, s0 + ( 1 - s0 ) * g.y, fl, phase ], [ part, age, W, seed ] ) );
+
+		}
+		idx.push( r );
+
+	}
+
+	for ( let k = 0; k < segsY; k ++ ) {
+
+		for ( let j = 0; j < nx; j ++ ) b.quad( idx[ k ][ j ], idx[ k ][ j + 1 ], idx[ k + 1 ][ j + 1 ], idx[ k + 1 ][ j ] );
 
 	}
 

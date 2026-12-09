@@ -42,18 +42,19 @@ export const LEAF_BACK = [ 0.84, 0.9, 1 ] as const;
  * crowns stay a little cooler than the meadow in every light, and blue about a quarter of it,
  * which keeps their hue on a cool green under the sun. */
 const LEAF_CROWNS = [ 0.081, 0.137, 0.034 ] as const;
-const DARK_SHARE = 0.12, DARK = [ 0.025, 0.033, 0.018 ] as const, LIGHT = [ 0.103, 0.148, 0.035 ] as const;
+const LIGHT = [ 0.103, 0.148, 0.035 ] as const;
 
-/** The band each plant's leaves take their colour from (linear albedo): a dull grey green at its
- * dark end (a linear luminance of 0.03), a clear saturated green in its middle and a pale yellow
- * green at its light end (0.13), hue and lightness moving together along it. A plant's place on
- * the band (`leafBandAt`) falls in the dark half for `darkShare` of the plants, evenly within
- * each half, so most plants are between the middle and the light end. The middle is what makes
- * the plants' mean the crowns' (`LEAF_CROWNS`): its luminance comes out about 0.117. */
+/** The band each plant's leaves take their colour from (linear albedo): a clear saturated green at
+ * its dark end and a pale yellow green at its light end (a linear luminance of 0.13), hue and
+ * lightness moving together along it, the plants spread evenly over it (`leafBandAt`). The dark end
+ * is what makes the plants' mean the crowns' (`LEAF_CROWNS`), the light end mirrored about that
+ * mean: its luminance comes out about 0.105. No darker: a dull grey green of 0.03 (below charcoal's 0.04, where
+ * a leaf's is about 0.05 to 0.1), under the crown's own shade of its inner leaves (Bamboo.ts), stood
+ * near black in full sun. */
 export const LEAF_BAND = {
-	dark: DARK, light: LIGHT, darkShare: DARK_SHARE,
-	// the mean over the plants is darkShare ( dark + middle ) / 2 + ( 1 - darkShare ) ( middle + light ) / 2
-	middle: LEAF_CROWNS.map( ( m, c ) => ( m - DARK_SHARE / 2 * DARK[ c ] - ( 1 - DARK_SHARE ) / 2 * LIGHT[ c ] ) / 0.5 ) as [ number, number, number ],
+	light: LIGHT,
+	// the mean over the plants is ( dark + light ) / 2
+	dark: LEAF_CROWNS.map( ( m, c ) => 2 * m - LIGHT[ c ] ) as [ number, number, number ],
 } as const;
 
 /** A plant's place on the leaf band (0 the dark end, 1 the light end) from its seed
@@ -64,19 +65,18 @@ export function leafBandAt( seed: number ): number {
 
 }
 
-/** The place on the leaf band at `u`, a uniform draw (0..1): the dark half for `darkShare` of it. */
+/** The place on the leaf band at `u`, a uniform draw (0..1). */
 export function leafBandOf( u: number ): number {
 
-	const s = LEAF_BAND.darkShare;
-	return u < s ? 0.5 * u / s : 0.5 + 0.5 * ( u - s ) / ( 1 - s );
+	return u;
 
 }
 
 /** The leaf band's colour at `t` (linear). */
 export function leafBandColour( t: number ): [ number, number, number ] {
 
-	const { dark, middle, light } = LEAF_BAND;
-	return [ 0, 1, 2 ].map( ( c ) => t < 0.5 ? dark[ c ] + ( middle[ c ] - dark[ c ] ) * 2 * t : middle[ c ] + ( light[ c ] - middle[ c ] ) * ( 2 * t - 1 ) ) as [ number, number, number ];
+	const { dark, light } = LEAF_BAND;
+	return [ 0, 1, 2 ].map( ( c ) => dark[ c ] + ( light[ c ] - dark[ c ] ) * t ) as [ number, number, number ];
 
 }
 
@@ -91,13 +91,14 @@ export const LEAF_ATLAS_MEAN = [ 0, 1, 2 ].map( ( c ) => {
 
 } ) as [ number, number, number ];
 
-/** Each plant's factor over the atlas at the band's three keys (linear), the plant's colour over
- * the atlas's mean, which the leaves' material lays over the atlas (BambooMaterials.ts BAMBOO_TINT). */
-export const LEAF_BAND_FACTORS = [ LEAF_BAND.dark, LEAF_BAND.middle, LEAF_BAND.light ].map( ( key ) => key.map( ( v, c ) => v / LEAF_ATLAS_MEAN[ c ] ) as [ number, number, number ] );
+/** Each plant's factor over the atlas at the band's two ends and its middle (linear), the plant's
+ * colour over the atlas's mean, which the leaves' material lays over the atlas (BambooMaterials.ts
+ * BAMBOO_TINT). */
+export const LEAF_BAND_FACTORS = [ 0, 0.5, 1 ].map( ( t ) => leafBandColour( t ).map( ( v, c ) => v / LEAF_ATLAS_MEAN[ c ] ) as [ number, number, number ] );
 
 /** The crowns' mean albedo (linear, the ambient probes', AmbientProbes.ts): the atlas's mean times
  * each plant's factor, averaged over the plants' places on the band, is `LEAF_CROWNS` by the band's
- * middle (LEAF_BAND), whatever the atlas's mean; taken as the constant, so the probes' input does
+ * dark end (LEAF_BAND), whatever the atlas's mean; taken as the constant, so the probes' input does
  * not move by a rounding when the atlas changes. */
 export const LEAF_MEAN = LEAF_CROWNS;
 

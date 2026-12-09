@@ -4,6 +4,8 @@ import { hash3i } from '../util/noise.ts';
 import { stippleThreshold } from './Coverage.ts';
 import { LEVEL_SWITCH, THIN, levelFade, thinShareNode, viewSwitchScale } from './Lod.ts';
 import { VegetationCull, type CullBatchInput, type CullPayload } from './VegetationCull.ts';
+import { cullDrawsOf, type DrawTest } from '../three/DrawingPipeline.ts';
+import { debugFlags } from '../debug/DebugFlags.ts';
 
 // Plants drawn as instances of a few prototypes, at two levels of detail, culled on the GPU.
 //
@@ -22,7 +24,10 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   with the stem's axis at the share of its height it hangs from (the `plantPart` attribute: that
 //   share, and 1 on the stem's tube), so a branch and its leaves ride their node rigidly while the
 //   tube follows the axis ring by ring. The axis leans and bows over by `stemAxis`'s curve, so a
-//   few prototypes give plants that each stand their own way.
+//   few prototypes give plants that each stand their own way. The rings move without turning, so
+//   the tube's normals take that shear (`plantNormal`): the side a stem leans away from faces up,
+//   lit from above as a leaning stem is; with the upright normals a culm bowed over the meadow
+//   faced the sun with its side and read dark. A limb and its leaves keep their built normals.
 // - The draws: one per prototype, level and part (the bamboo's culms and its leaves are two
 //   vegetation kinds, two roots here), each a mesh over its prototype's geometry (its own geometry
 //   object sharing the prototype's buffers) drawn indirectly from the cull (VegetationCull.ts): one
@@ -72,6 +77,18 @@ import { VegetationCull, type CullBatchInput, type CullPayload } from './Vegetat
 //   `onBeforeRender` and carries the field (`followPlantDraw`).
 // - The draws' boxes (the sun's caster box reads them through `Box3.setFromObject`) hold the
 //   plants.
+// - The kinds a render draws are culled in one compute pass a view (`cullListed`): the draws' tests
+//   below note each kind the render lists, and its first plant draw dispatches every listed kind's
+//   cull at once: a pass a kind took about 4 % more of a moving frame's GPU time over the island
+//   seen from the sea. Each kind's kernels write its own buffers alone, so the order and grouping
+//   leave the results unchanged.
+// - A draw is not listed for a perspective camera its band can hold none of its plants for
+//   (`holds`, three/DrawingPipeline.ts): their feet's box lies wholly nearer than the band's start
+//   for the narrowest stem or wholly beyond its end for the widest, a test the GPU's fold (the same
+//   distance from the camera to a foot) never contradicts, so the image is unchanged; most of a
+//   kind's levels hold nothing in a given view, and each would still cost three its listing and an
+//   empty indirect draw in every pass that draws the plants: left out, the island's views drew
+//   less than half as many plant draws and spent about a fifth less script time a frame.
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -159,6 +176,9 @@ export interface PlantVertex {
 	place( point: V3 ): V3;
 	/** a prototype direction turned with the plant */
 	turn( direction: V3 ): V3;
+	/** a prototype vertex's normal for the plant: on the stem's tube, sheared with the axis's lean
+	 * and bow at the vertex's share of the height (`plantNormal`), then turned */
+	normal( normal: V3 ): V3;
 	/** the plant's foot, in the vertex stage and as a varying */
 	foot: V3; footVarying: V3;
 	/** its wind's load (Deform.ts mainBend's lambda_0) */
@@ -193,7 +213,7 @@ export interface PlacedVertex {
 export function placeVertex( v: PlantVertex ): PlacedVertex {
 
 	const sway = attribute<'vec4'>( 'leafSway', 'vec4' );
-	const normal = v.turn( normalGeometry );
+	const normal = v.normal( normalGeometry );
 	return {
 		position: v.place( positionGeometry ),
 		normal,
@@ -242,6 +262,26 @@ const plantPlace = /*@__PURE__*/ Fn( ( [ p, s, tube, place, form, bend ]: [ V3, 
 	{ name: 'place', type: 'vec4' }, { name: 'form', type: 'vec4' }, { name: 'bend', type: 'vec4' },
 ] } );
 
+// A prototype's normal n at share s of the stem (on the tube when `tube` is 1), in the prototype's
+// frame (+x the way the plant leans), for the plant's form and bend: the tube's rings move with the
+// axis without turning (`plantPlace`), a shear ( x + o( y ), y + u( y ), z ), so its normal takes
+// the shear's inverse transpose, ( b n.x, n.y - a n.x, b n.z ) for the axis's slope ( a, b ) =
+// d( out, up ) / d( s h ) (`stemAxis`): the side the plant leans away from faces up as it leans.
+// Off the tube a limb rides its node unturned, its normal as built.
+const plantNormal = /*@__PURE__*/ Fn( ( [ n, s, tube, form, bend ]: [ V3, F, F, V4, V4 ] ) => {
+
+	const h = form.w;
+	const s2 = s.mul( s );
+	const a = sin( bend.x ).add( bend.y.mul( 2.5 ).mul( s ).mul( sqrt( s ) ).div( h ) );
+	const b = cos( bend.x ).sub( bend.y.mul( 1.4 ).mul( s2 ).mul( s ).div( h ) );
+	const sheared = vec3( n.x.mul( b ), n.y.sub( n.x.mul( a ) ), n.z.mul( b ) ).normalize();
+	return mix( n, sheared, tube );
+
+} ).setLayout( { name: 'plantNormal', type: 'vec3', inputs: [
+	{ name: 'n', type: 'vec3' }, { name: 's', type: 'float' }, { name: 'tube', type: 'float' },
+	{ name: 'form', type: 'vec4' }, { name: 'bend', type: 'vec4' },
+] } );
+
 type PlantRecord = { plant: PlantInstance; draw: PlantDraw };
 
 /** A plant's rank for thinning (0..1): a hash of its foot (cm), so the plants kept are a fair subset
@@ -256,6 +296,32 @@ const CULL_VIEWS = 2;
 export function cullView( camera: THREE.Camera ): number {
 
 	return ( camera.userData.cullView as number | undefined ) ?? 0;
+
+}
+
+// The kinds a render lists for each cull view (`holds`), culled together in one compute pass at the
+// render's first plant draw (`cullListed`).
+const listed = Array.from( { length: CULL_VIEWS }, () => new Set<PlantInstances>() );
+
+/** Culls the kinds listed for view `view` with `kind` (each unless its view is unchanged) for
+ * `camera`, in one compute pass (see the header); `debugFlags.plantCullPass = false`: `kind` alone,
+ * a pass a kind. */
+function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, view: number, kind: PlantInstances ): void {
+
+	const kinds = listed[ view ];
+	if ( debugFlags.plantCullPass === false ) kinds.clear();
+	kinds.add( kind );
+	const kernels: THREE.ComputeNode[] = [];
+	const far = viewSwitchScale( camera );
+	for ( const k of kinds ) {
+
+		k.cull.far( view ).value = far;
+		const pending = k.cull.pending( renderer, camera, view );
+		if ( pending !== null ) kernels.push( ...pending );
+
+	}
+	kinds.clear();
+	if ( kernels.length > 0 ) renderer.compute( kernels );
 
 }
 
@@ -348,6 +414,7 @@ export class PlantInstances {
 			mesh.castShadow = true;
 			mesh.receiveShadow = true;
 			mesh.userData.plantDraw = k;
+			cullDrawsOf( geometry, this.holds( draw, options.plants ) );
 			// the rain's bake and the sun's map draw the near level, whole (see the header), but a kind
 			// that casts into neither
 			if ( draw.band[ 0 ] !== 0 || options.casts === false ) {
@@ -361,8 +428,7 @@ export class PlantInstances {
 				if ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) {
 
 					const view = cullView( camera );
-					this.cull.far( view ).value = viewSwitchScale( camera );
-					this.cull.update( renderer as unknown as THREE.Renderer, camera, view );
+					cullListed( renderer as unknown as THREE.Renderer, camera, view, this );
 					geometry.setIndirect( this.cull.indirectOf( view ), range.indirectOffsets[ 0 ] );
 
 				} else geometry.setIndirect( this.whole, k * 20 );
@@ -415,6 +481,12 @@ export class PlantInstances {
 			size = vec3( widen.mul( shrink ), shrink, widen.mul( shrink ) ).toVar( 'plantThin' );
 
 		} else if ( this.share ) size = vec3( step( bend.w, this.share ) );
+		const turn = ( d: V3 ): V3 => {
+
+			const c = cos( place.w ), n = sin( place.w );
+			return vec3( d.x.mul( c ).sub( d.z.mul( n ) ), d.y, d.x.mul( n ).add( d.z.mul( c ) ) );
+
+		};
 		this.nodes = {
 			place: ( point ) => {
 
@@ -422,12 +494,8 @@ export class PlantInstances {
 				return size ? foot.add( placed.sub( foot ).mul( size ) ) : placed;
 
 			},
-			turn: ( d ) => {
-
-				const c = cos( place.w ), n = sin( place.w );
-				return vec3( d.x.mul( c ).sub( d.z.mul( n ) ), d.y, d.x.mul( n ).add( d.z.mul( c ) ) );
-
-			},
+			turn,
+			normal: ( n ) => turn( plantNormal( n, part.x, part.y, form, bend ) ),
 			foot, footVarying: varying( foot, 'vPlantFoot' ),
 			load: bend.z,
 			look, lookVarying: varying( look, 'vPlantLook' ),
@@ -489,6 +557,39 @@ export class PlantInstances {
 			records: plants.filter( ( p ) => p.prototype === draw.prototype ).map( ( plant ) => ( { plant, draw } ) ),
 			geometry: draw.geometry, blades: 1, floor: 1, caps: [ 1 ], bladeIndices: draw.geometry.index!.count,
 		} ) );
+
+	}
+
+	// whether `draw`'s band can hold any of its plants for a camera (see the header): the bounds of
+	// its plants' feet and stem widths against the band's distances, with a slack over the float
+	// rounding of the GPU's test
+	private holds( draw: PlantDraw, plants: PlantInstance[] ): DrawTest {
+
+		const feet = new THREE.Box3(), eye = new THREE.Vector3();
+		let narrowest = Infinity, widest = 0;
+		for ( const p of plants ) if ( p.prototype === draw.prototype ) {
+
+			feet.expandByPoint( eye.set( p.x, p.y, p.z ) );
+			narrowest = Math.min( narrowest, p.width );
+			widest = Math.max( widest, p.width );
+
+		}
+		if ( feet.isEmpty() ) return () => false;
+		const [ from, to ] = draw.band, slack = 1e-3;
+		return ( camera ) => {
+
+			if ( ! ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) return true;
+			eye.setFromMatrixPosition( camera.matrixWorld );
+			const far = viewSwitchScale( camera );
+			const x = Math.max( Math.abs( eye.x - feet.min.x ), Math.abs( eye.x - feet.max.x ) );
+			const y = Math.max( Math.abs( eye.y - feet.min.y ), Math.abs( eye.y - feet.max.y ) );
+			const z = Math.max( Math.abs( eye.z - feet.min.z ), Math.abs( eye.z - feet.max.z ) );
+			const holds = Math.hypot( x, y, z ) >= from * narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * widest * far * ( 1 + slack );
+			// (the render will draw the kind: its cull joins the view's one pass, `cullListed`)
+			if ( holds ) listed[ cullView( camera ) ].add( this );
+			return holds;
+
+		};
 
 	}
 

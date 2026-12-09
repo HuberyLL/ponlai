@@ -31,7 +31,7 @@ import { FloorLife } from './life/FloorLife.ts';
 import { SeaHabitat } from './life/SeaHabitat.ts';
 import { ReefMap } from './life/ReefMap.ts';
 import { bakeGroundTextures } from './materials/GroundTextures.ts';
-import { setSoilLevels, setSoilShore } from './materials/Soil.ts';
+import { setSoilGroves, setSoilLevels, setSoilShore } from './materials/Soil.ts';
 import type { LandOptions } from './world/WorldStart.ts';
 import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
@@ -48,14 +48,18 @@ import { beachShare, BEACH_FACE } from './world/Terrain.ts';
 import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
+import { plantIsland, type IslandPlants } from './world/IslandPlants.ts';
 import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
 import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { Fern, fernKind } from './world/Fern.ts';
 import { Banana, bananaKind } from './world/Banana.ts';
+import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
+import { Shrub, shrubKinds } from './world/Shrub.ts';
+import { Pine, PINE_BARK, pineAtlas, pineKinds } from './world/Pine.ts';
 import { Palm, palmKinds } from './world/Palm.ts';
 import { PALM_BARK } from './world/PalmMaterials.ts';
-import { loadBambooLook, setPlants } from './world/BambooGroves.ts';
+import { loadBambooLook, setGroveLand, setPlants } from './world/BambooGroves.ts';
 import { singleLeaf, leafAtlas as bambooAtlas } from './world/BambooMaterials.ts';
 import { loadVillager, type Villagers } from './characters/Villagers.ts';
 import { Trample } from './world/Trample.ts';
@@ -116,6 +120,8 @@ export interface IslandParts {
 	bamboo: Bamboo;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
+	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
+	plants: IslandPlants;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -295,6 +301,9 @@ export function createLand( render: RenderParts, island: IslandParts, { landOpti
 	setSoilLevels( island.textures.soil, surfaceHeights( data ) );
 	// and the coast's ground: the beaches' sand, the banks' earth
 	setSoilShore( island.textures.soil, data.shore, data.grids.terrain );
+	// the bamboo's groves, which follow the land, and the ground's floor under them
+	setGroveLand( data.grids.terrain );
+	setSoilGroves( island.textures.soil );
 
 }
 
@@ -434,7 +443,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// of vegetation below reads it.
 	const vegetation = new Vegetation( ( sites, name ) => defaultPlant( shared, sites, name ) );
 	vegetation.add( grassKind( grass ) );
-	// the yunpeng's clumps in the meadow, instances of a few prototypes at two levels (Yunpeng.ts),
+	// the yunpeng's clumps in the meadow (parked: none stand, YunpengSites.ts), instances of a few prototypes at two levels (Yunpeng.ts),
 	// their glow scaled by the exposure's night lift (look/ExposureLook.ts), which the sky carries
 	const yunpeng = buildYunpeng( data, shared, render.sky.exposure.nightMeterLift );
 	island.yunpeng = yunpeng;
@@ -447,7 +456,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// scene time (life/SeaLife.ts)
 	render.localLights.add( seaLifeLights( island.seaLife, () => render.simTime ) );
 	render.localLights.add( { name: 'light test', cost: 'none', testMode: 'stateless', sources: () => testLights } );
-	// the bamboo over the whole island, instances of a few prototypes at two levels (Bamboo.ts,
+	// the bamboo's groves on the land, instances of a few prototypes at two levels (Bamboo.ts,
 	// vegetation/PlantInstances.ts), its leaves drawn once here (BambooMaterials.ts)
 	// (on a page with the plant bed, `plantBed`: the kinds' testbed on the land's most open stretch,
 	// world/PlantBed.ts, the bamboo cleared from it and its own planted there)
@@ -464,22 +473,28 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.birds?.standOver( bamboo.sites().culms );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
 	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
-	// the bed's broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
+	// the island's other plants beside the groves (world/IslandPlants.ts), and the bed's after each
+	// kind's: the broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
 	// (BroadleafMaterials.ts)
-	if ( bed ) {
-
-		const trees = new Broadleaf( bed.trees, { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) } );
-		for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
-		// and its ferns (Fern.ts), cut in the shader (FernMaterials.ts)
-		vegetation.add( fernKind( new Fern( bed.ferns, shared ) ) );
-		// and its bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
-		vegetation.add( bananaKind( new Banana( bed.bananas, shared ) ) );
-		// and its palms (Palm.ts), their fronds cut in the shader, their bark baked once
-		// (PalmMaterials.ts)
-		const palms = new Palm( bed.palms, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
-		for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
-
-	}
+	const plants = plantIsland( data );
+	island.plants = plants;
+	const surfaces = { shared, atlas: broadleafAtlas(), bark: bakeBarkMaps( renderer, BROADLEAF_BARK ) };
+	const trees = new Broadleaf( [ ...plants.trees, ...bed?.trees ?? [] ], surfaces );
+	for ( const kind of broadleafKinds( trees ) ) vegetation.add( kind );
+	// the pines (Pine.ts), their needles drawn and their bark baked once here
+	const pines = new Pine( [ ...plants.pines, ...bed?.pines ?? [] ], { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
+	for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
+	// the understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs (Herbs.ts),
+	// cut in the shader (HerbMaterials.ts)
+	for ( const kind of shrubKinds( new Shrub( [ ...plants.understory.shrub, ...bed?.understory.shrub ?? [] ], surfaces ) ) ) vegetation.add( kind );
+	for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, [ ...plants.understory[ species ], ...bed?.understory[ species ] ?? [] ], shared ) ) );
+	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
+	vegetation.add( fernKind( new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared ) ) );
+	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
+	vegetation.add( bananaKind( new Banana( [ ...plants.bananas, ...bed?.bananas ?? [] ], shared ) ) );
+	// the palms (Palm.ts), their fronds cut in the shader, their bark baked once (PalmMaterials.ts)
+	const palms = new Palm( [ ...plants.palms, ...bed?.palms ?? [] ], { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
+	for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
 	// the sea floor's seagrass and Sargassum, drawn as plants (life/FloorLife.ts)
 	for ( const kind of island.floorLife.plantKinds ) vegetation.add( kind );
 	// every kind is registered: the render pipeline places them in the scene and its prepasses,

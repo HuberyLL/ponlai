@@ -57,6 +57,11 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 					centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius,
 					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, palm: island.plantBed.palms.length },
 				},
+				// how many of each kind of plant the island holds beside the bamboo (world/IslandPlants.ts)
+				islandPlants: {
+					broadleaf: island.plants.trees.length, pine: island.plants.pines.length, fern: island.plants.ferns.length, banana: island.plants.bananas.length, palm: island.plants.palms.length,
+					...Object.fromEntries( Object.entries( island.plants.understory ).map( ( [ kind, sites ] ) => [ kind, sites.length ] ) ),
+				},
 				// where the yunpeng's clumps stand on the current land ( x, z, size per clump) and their lights
 				yunpengSites: () => ( { clumps: yunpeng.sites().flatMap( ( c ) => [ c.x, c.z, c.size ] ), lights: yunpeng.lights().map( ( l ) => ( { position: l.position.toArray(), intensity: l.intensity.toArray(), range: l.range } ) ) } ),
 				// the ambient light's irradiance on open level ground, from the probes (debug/AmbientProbe.ts)

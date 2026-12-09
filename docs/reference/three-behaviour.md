@@ -299,6 +299,10 @@ graph's warm-up. Register a draw that appears only some of the time as a latent 
 map's draws with `compileLatentInto`). The warm-up's priming renders only what keeps no state, and
 it never leaves a persistent resource written (`fgPrime=0` turns priming off).
 
+**r187.** `compileAsync` lists its draws through the renderer's drawing pipeline, so a draw that
+the pipeline's own test leaves out for the compile's camera would not be compiled. The compiles
+list every draw (`three/DrawingPipeline.ts` `compilingEveryDraw`).
+
 Some renders that three.js makes on its own cannot be compiled before their first frame, such as
 the sun's shadow map, which is built with the first receiver. These compile by rendering once with
 asynchronous pipelines (`compileByRendering`, `lighting/SunShadow.ts`).
@@ -333,6 +337,11 @@ size changes, which happens at every step of the high tier's dynamic resolution.
 something fixed, or keep it a render pass. Dispatch a kernel with `workgroupBarrier()` by size, not
 by a thread count
 (`ocean/OceanFFT.ts`).
+
+**r187.** Each `renderer.compute()` call records a compute pass on a command encoder of its own,
+and an array of kernels shares one pass. Kernels that several objects dispatch before one view
+draws go in one call (`vegetation/PlantInstances.ts` `cullListed`): a pass for each plant kind
+took about 4 % more of a moving frame's GPU time over the island seen from the sea.
 
 Check: none; judgement.
 

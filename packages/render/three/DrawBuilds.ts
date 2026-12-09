@@ -1,5 +1,6 @@
 import type { Camera, Material, MRTNode, Mesh, Node, NodeMaterial, Object3D, QuadMesh, RenderPipeline, RenderTarget, Scene, Texture, WebGPURenderer } from 'three/webgpu';
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js';
+import { compilingEveryDraw } from './DrawingPipeline.ts';
 import { missing } from './Internals.ts';
 
 // The three.js steps for building a draw, which the frame graph's ahead-of-time compiles take.
@@ -143,8 +144,9 @@ export function buildDrawsNow( renderer: WebGPURenderer, object: Object3D, camer
 	let collected: Promise<void>;
 	try {
 
-		// collects synchronously (its own queue stays empty: `build` did the work)
-		collected = renderer.compileAsync( object, camera, scene ) as Promise<void>;
+		// collects synchronously (its own queue stays empty: `build` did the work), every draw whatever
+		// its test for the camera (DrawingPipeline.ts)
+		collected = compilingEveryDraw( renderer, () => renderer.compileAsync( object, camera, scene ) as Promise<void> );
 
 	} finally {
 

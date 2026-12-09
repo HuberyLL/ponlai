@@ -9,15 +9,15 @@ import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 import type { PlantBed } from './PlantBed.ts';
 
-// Penglai's bamboo: the culms built where the groves place them, over the whole island.
+// Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
 // Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi
 // ji, book 10, on Penglai), the one plant that text gives the island itself, the wind in its leaves
 // ringing like bells and chimes. The text gives the bamboo its name, not its look. Its kin here is a
 // green running bamboo of the genus Phyllostachys: culms that come up a fresh green and age to a
 // yellower, duller olive, mottled brown low down, a pale ring at each node and a bloom of wax under
-// it, the narrow leaves in fans at the twigs' ends. It grows over the whole island in groves and
-// single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
+// it, the narrow leaves in fans at the twigs' ends. It grows in a few groves round the island's open
+// middle and single culms (BambooGroves.ts: where each culm stands, its height, girth, age, lean and bow); this
 // module builds the culms there, the material colours them (BambooMaterials.ts).
 //
 // A culm's form, after groves of Phyllostachys:
@@ -33,8 +33,11 @@ import type { PlantBed } from './PlantBed.ts';
 //   from it steeply and turned every way about the line they hang along (BambooMaterials.ts's
 //   atlas), so a culm's leaves hang in loose drooping layers with the sky and the culms showing
 //   between them, not a ball of foliage, and some of them face the eye from the side as from above
-//   (cards laid flat show only their edges from the side); their normals bent out from the culm and
-//   up, the inner ones darker (the cards' vertex colours).
+//   (cards laid flat show only their edges from the side); their normals bent out from the crown's
+//   middle and up (`LEAF_NORMAL`), the inner ones darker (the cards' vertex colours). The crown's
+//   middle, not the culm's axis: the branches all turn toward the way the culm leans, so from the
+//   axis every leaf faced that way, and a culm leaning away from the sun had all its leaves turned
+//   from it (`Crown`).
 // - A culm's lower part sees the sky only through its grove's canopy (by its grove's density and
 //   the point's share of its height, as BambooGroves.ts `groveSky`), so a grove is dark inside; the
 //   material takes it only without the ambient volume, which sees the canopy itself
@@ -76,6 +79,7 @@ export const BAMBOO = {
 	branches: 0.55, // branches from this share of a culm's height up
 	branch: 0.12, // the longest branch (of the height)
 	card: 0.5, // a leaf card's side (m)
+	crownReach: 0.8, // a leaf is in the open (its shade's radial share 1) from this share of the crown's farthest corner out (`spray`; the leaves' mean shade 0.66)
 	flutter: 0.035, // a card's flutter at its tip in a gust's core (m: Deform.ts leafFlutter, A_l; the weight from its twig to its tip squared)
 	sprayStiffness: 0.3, // a spray's stiffness on its branch (Deform.ts sprayBend)
 	branchStiffness: 0.3, // a branch's stiffness k_b at its foot radius `branchRadius` (m), growing with it (Deform.ts branchBend)
@@ -146,7 +150,21 @@ interface Level { sides: number | null; branches: boolean; cards: number }
 const NEAR: Level = { sides: null, branches: true, cards: 1 };
 const FAR: Level = { sides: BAMBOO.far.sides, branches: BAMBOO.far.branches, cards: BAMBOO.far.cards };
 
-interface Build { culms: MeshBuilder; leaves: MeshBuilder; rng: Rng; level: Level }
+/** The leaves' crown, which their normals and shade are taken from (`spray`): the middle of its
+ * cards' corners across ( x, z ) and their farthest from it (by BAMBOO.crownReach), of every card
+ * the near level builds; or, while it is measured, null, the cards only recording their corners
+ * in `corners`. */
+interface Crown { x: number; z: number; reach: number }
+
+/** A leaf card's normal, the sum of three directions normalised: out from its crown's middle
+ * across ( x, z ) by `out`, its card's own normal by `card` and up by `up` ( at the culm's foot,
+ * and more by the share of its height ). A card stands for a spray of leaves turned every way,
+ * whose light varies little across the crown; the crown's own shade is the sun's map's. So the
+ * normals lean up more than out: under the fair noon's sun (52 degrees) about one leaf in forty
+ * takes the key at N.L under 0.2, whichever way its culm leans. */
+const LEAF_NORMAL = { out: 0.35, card: 0.35, up: [ 0.3, 0.35 ] as const };
+
+interface Build { culms: MeshBuilder; leaves: MeshBuilder; rng: Rng; level: Level; crown: Crown | null; corners?: THREE.Vector3[] }
 
 const upright = ( height: number, radius: number ): Culm => ( { height, radius, eta: ( y ) => Math.min( 1, Math.max( 0, y / height ) ) } );
 
@@ -323,19 +341,24 @@ function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size
 	const tile = Math.floor( rng() * 4 ), tu = ( tile % 2 ) * 0.5, tv = Math.floor( tile / 2 ) * 0.5;
 	const inset = 2 / 512;
 	const flutterPhase = rng();
-	const reach = BAMBOO.branch * c.height;
 	const first = b.leaves.count;
 	// the spray's own swing, from its foot along the card
 	const limbs = sprayValues( branch, from, from.clone().addScaledVector( Y, size ), 1 - BAMBOO.sprayStiffness );
 	for ( const [ cx, cy, u, v ] of [ [ - 0.5, 0, 0, 0 ], [ 0.5, 0, 1, 0 ], [ 0.5, 1, 1, 1 ], [ - 0.5, 1, 0, 1 ] ] ) {
 
 		const p = from.clone().addScaledVector( X, cx * size ).addScaledVector( Y, ( cy - 0.04 ) * size );
-		// out from the culm's axis and up
-		const away = new THREE.Vector3( p.x, 0, p.z );
-		const radial = Math.min( 1, away.length() / reach );
+		if ( ! b.crown ) {
+
+			b.corners?.push( p );
+			continue;
+
+		}
+		// out from the crown's middle, toward the card's own normal and up (`LEAF_NORMAL`)
+		const away = new THREE.Vector3( p.x - b.crown.x, 0, p.z - b.crown.z );
+		const radial = Math.min( 1, away.length() / b.crown.reach );
 		away.normalize();
 		const height = c.eta( p.y );
-		const nn = away.clone().multiplyScalar( 0.5 ).addScaledVector( N, 0.35 ).addScaledVector( UP, 0.15 + 0.35 * height ).normalize();
+		const nn = away.clone().multiplyScalar( LEAF_NORMAL.out ).addScaledVector( N, LEAF_NORMAL.card ).addScaledVector( UP, LEAF_NORMAL.up[ 0 ] + LEAF_NORMAL.up[ 1 ] * height ).normalize();
 		const exposure = Math.min( 1, 0.5 * radial + 0.45 * height + 0.15 * rng() );
 		const k = 0.32 + 0.68 * exposure * exposure;
 		b.leaves.vertex( p, {
@@ -348,7 +371,7 @@ function spray( b: Build, c: Culm, from: THREE.Vector3, out: THREE.Vector3, size
 		} );
 
 	}
-	b.leaves.indices.push( first, first + 1, first + 2, first, first + 2, first + 3 );
+	if ( b.crown ) b.leaves.indices.push( first, first + 1, first + 2, first, first + 2, first + 3 );
 
 }
 
@@ -371,10 +394,22 @@ function prototypeCulm( k: number ): Culm {
 
 }
 
+/** Prototype `k`'s crown (`Crown`): its near level's cards measured, from the same seed, so both
+ * levels take their leaves' light from one crown. */
+function crownOf( k: number ): Crown {
+
+	const corners: THREE.Vector3[] = [];
+	culm( { culms: culmLayout(), leaves: leavesLayout(), rng: mulberry32( 0xba3b00 + k ), level: NEAR, crown: null, corners }, prototypeCulm( k ) );
+	const x = corners.reduce( ( sum, p ) => sum + p.x, 0 ) / corners.length;
+	const z = corners.reduce( ( sum, p ) => sum + p.z, 0 ) / corners.length;
+	return { x, z, reach: BAMBOO.crownReach * Math.max( ...corners.map( ( p ) => Math.hypot( p.x - x, p.z - z ) ) ) };
+
+}
+
 /** A prototype's two meshes at a level, from its fixed seed. */
 function prototypeMesh( k: number, level: Level ): { culms: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
 
-	const b: Build = { culms: culmLayout(), leaves: leavesLayout(), rng: mulberry32( 0xba3b00 + k ), level };
+	const b: Build = { culms: culmLayout(), leaves: leavesLayout(), rng: mulberry32( 0xba3b00 + k ), level, crown: crownOf( k ) };
 	culm( b, prototypeCulm( k ) );
 	const name = `culm ${ k } ${ level === NEAR ? 'near' : 'far' }`;
 	return { culms: b.culms.geometry( `bamboo ${ name }` ), leaves: b.leaves.geometry( `bamboo leaves ${ name }` ) };

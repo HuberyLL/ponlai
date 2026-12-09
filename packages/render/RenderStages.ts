@@ -64,6 +64,7 @@ import { hazeKeyAt, type HazeKey } from './weather/HazeKeys.ts';
 import { OUTPUT_PIXEL_RATIO_CAP, outputPixelRatio } from './post/RenderScale.ts';
 import { SubmitBatch, type SubmitDevice } from './post/SubmitBatch.ts';
 import { installBindingPatches, primeSharedNodes } from './three/ThreePatches.ts';
+import { installDrawTests } from './three/DrawingPipeline.ts';
 import { checkRenderer } from './three/Internals.ts';
 import { isWebGPU, gpuDevice } from './three/Backend.ts';
 import { shared } from './shared.ts';
@@ -339,6 +340,9 @@ export function setUpRenderer( render: RenderParts ) {
 	// a new render object's texture bindings start at their node's current texture, so a texture
 	// replaced and disposed is not uploaded again (three/ThreePatches.ts)
 	installBindingPatches( renderer );
+	// a draw whose own culling would draw nothing for a camera is not listed for it
+	// (three/DrawingPipeline.ts: the plants' levels)
+	installDrawTests( renderer );
 	// three submits every pass on its own; the frame reaches the GPU in a few submits instead
 	// (SubmitBatch.ts: a submit per pass kept Chrome's GPU process from presenting the page on time)
 	render.submitBatch = new SubmitBatch( gpuDevice<SubmitDevice>( renderer ), { debug: DEBUG } );

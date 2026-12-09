@@ -65,9 +65,11 @@ import { drawIsland, drawShape, fill, mid, stream, swellTurn, type Shape } from 
 import { LAND, LAND_N, turn, type LandLattice } from './LandLattice.ts';
 import { foreRun, planReef, REEF_LIMIT, REEF_TERRACE, reefPlan } from './Reef.ts';
 
-/** The terrain's reach from the world's centre (m) and its rasters' cell (m). */
+/** The terrain's reach from the world's centre (m). */
 export const TERRAIN_HALF = LAND.half + 128;
-const CELL = 2, N = 2 * TERRAIN_HALF / CELL + 1;
+/** The rasters' node spacing (m): node ( i, j ) lies at ( i, j ) * TERRAIN_CELL - TERRAIN_HALF. */
+export const TERRAIN_CELL = 2;
+const CELL = TERRAIN_CELL, N = 2 * TERRAIN_HALF / CELL + 1;
 
 // The coast's profile (m). The rock's parabola: its run on a sea cliff, on a bank and behind the
 // beach, and how far inland it starts behind a whole beach (less when the beach runs all the way
@@ -363,6 +365,14 @@ export function copyTerrain( g: TerrainGrids ): TerrainGrids {
 export function beachShare( g: TerrainGrids, x: number, z: number ): number {
 
 	return clamp01( read( g.beach, x, z ) );
+
+}
+
+/** How far inland ( x, z ) lies (m; negative at sea), from the rasters alone: the land's distance
+ * blurred a little (`near`), so it rounds off where two stretches of coast are equally near. */
+export function inlandDepth( g: TerrainGrids, x: number, z: number ): number {
+
+	return - read( g.near, x, z );
 
 }
 
