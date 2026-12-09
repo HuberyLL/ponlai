@@ -23,9 +23,10 @@
 //   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
 //   names (the render's baseline and floor, the environment's source, the rain's shading, the
 //   cadences), all runtime ones (`changedSettings`); the tiers share every load setting.
-// - A preset names the graphics page's options. The display page's (the resolution, the dynamic
-//   resolution, the frame-rate cap) belong to the player's screen: choosing a preset leaves them as
-//   they are, and changing one leaves the preset's name.
+// - A preset names the options marked `preset`: every option of the graphics page. The display
+//   page's (the resolution, the dynamic resolution, the frame-rate cap) belong to the player's
+//   screen and are not: choosing a preset leaves them as they are, and changing one leaves the
+//   preset's name.
 // - No option changes the weather, the clock or the lighting state (Quality.ts): a choice changes
 //   the cost, never the mood.
 // - tools/render/verify-graphics-options.mjs checks the table: every path exists in the profile,
@@ -53,6 +54,10 @@ export interface GraphicsOption {
 	/** the profile's fields the option sets, by path (all runtime settings: Quality.ts RUNTIME_SETTINGS) */
 	readonly fields: readonly string[];
 	readonly choices: readonly GraphicsChoice[];
+	/** whether a preset names the option's choice: a preset sets it to its tier's, and a choice of it
+	 * that is no preset's makes the record custom; an option outside the presets (the display's)
+	 * keeps its choice under any preset and never changes the preset's name */
+	readonly preset: boolean;
 }
 
 /** The profile's value at a path (`water.mirrorScale`), or undefined where the path names none. */
@@ -82,9 +87,9 @@ function choices( field: string, list: ReadonlyArray<readonly [ string, unknown 
 
 }
 
-function option( id: string, group: GraphicsGroup, fields: readonly string[], list: GraphicsChoice[] ): GraphicsOption {
+function option( id: string, group: GraphicsGroup, fields: readonly string[], list: GraphicsChoice[], { preset }: { preset: boolean } ): GraphicsOption {
 
-	return { id, group, fields, choices: list };
+	return { id, group, fields, choices: list, preset };
 
 }
 
@@ -95,33 +100,33 @@ export const GRAPHICS_OPTIONS: readonly GraphicsOption[] = [
 	// the output's height in device pixels, its width the view's aspect (a PC game's list of
 	// resolutions; the menu offers those below the display's own, RESOLUTION_ROWS); native: the
 	// display's own
-	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ) ),
-	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ) ),
+	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
+	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ), { preset: false } ),
 	// the pacer's rate: 0 renders on every refresh
-	option( 'frameRate', 'display', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ '90', 90 ], [ '120', 120 ], [ 'max', 0 ] ] ) ),
+	option( 'frameRate', 'display', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ '90', 90 ], [ '120', 120 ], [ 'max', 0 ] ] ), { preset: false } ),
 	// (no anti-aliasing option: the game runs its TAA, the tier's `aa`)
 	// the share of the resolution that is rendered and upscaled (FSR's and DLSS's ratios); auto:
 	// the tier's own pixel count (high's is 1440p's at 4K output)
-	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ) ),
-	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ) ),
-	option( 'filtering', 'image', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ) ),
-	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ) ),
+	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ), { preset: true } ),
+	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: true } ),
+	option( 'filtering', 'image', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ), { preset: true } ),
+	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ), { preset: true } ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
-	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], on( 'meadowShadows' ) ),
+	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], on( 'meadowShadows' ), { preset: true } ),
 	// those shadows over the whole scene: at a culm's foot, in a rock's seams
-	option( 'contactShadows', 'shadows', [ 'contactShadows' ], on( 'contactShadows' ) ),
-	option( 'ao', 'shadows', [ 'ao' ], on( 'ao' ) ),
-	option( 'clouds', 'world', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ) ),
-	option( 'haze', 'world', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ) ),
+	option( 'contactShadows', 'shadows', [ 'contactShadows' ], on( 'contactShadows' ), { preset: true } ),
+	option( 'ao', 'shadows', [ 'ao' ], on( 'ao' ), { preset: true } ),
+	option( 'clouds', 'world', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( [ 'cloudView', 'cloudDome', 'cloudMarch' ] ), { preset: true } ),
+	option( 'haze', 'world', [ 'post.hazeGrid' ], levels( [ 'post.hazeGrid' ] ), { preset: true } ),
 	// (the sea's mirror's size over the render's, per axis)
-	option( 'reflections', 'world', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ) ),
-	option( 'vegetation', 'world', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ) ),
+	option( 'reflections', 'world', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ), { preset: true } ),
+	option( 'vegetation', 'world', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ), { preset: true } ),
 	// the reef's colonies laid out (a share of them, thinned evenly)
-	option( 'seaFloor', 'world', [ 'seaFloor' ], levels( [ 'seaFloor' ] ) ),
-	option( 'fallingLeaves', 'world', [ 'fallingLeaves' ], on( 'fallingLeaves' ) ),
-	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ) ),
-	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ) ),
-	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ) ),
+	option( 'seaFloor', 'world', [ 'seaFloor' ], levels( [ 'seaFloor' ] ), { preset: true } ),
+	option( 'fallingLeaves', 'world', [ 'fallingLeaves' ], on( 'fallingLeaves' ), { preset: true } ),
+	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: true } ),
+	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: true } ),
+	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: true } ),
 ];
 
 export type GraphicsPreset = QualityTier | 'custom';
@@ -171,7 +176,7 @@ export function presetRecord( tier: QualityTier ): GraphicsRecord {
 }
 
 // the options a preset's name stands for
-const inPreset = ( o: GraphicsOption ): boolean => o.group !== 'display';
+const inPreset = ( o: GraphicsOption ): boolean => o.preset;
 
 /** The record with another preset: its tier's choices, the display's as they were. */
 export function withPreset( record: GraphicsRecord, tier: QualityTier ): GraphicsRecord {

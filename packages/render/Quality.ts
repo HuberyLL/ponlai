@@ -64,14 +64,9 @@ import type { PostOptions } from './post/PostOptions.ts';
 import type { AAMode } from './post/Antialiasing.ts';
 import { settings } from './Settings.ts';
 
-export const QUALITY_TIERS = [ 'low', 'medium', 'high' ] as const;
-export type QualityTier = typeof QUALITY_TIERS[ number ];
-export const DEFAULT_QUALITY: QualityTier = 'high';
-/** Tiers out of the default choice, the GUI and the menu; still loaded by name (none today). */
-export const PARKED_QUALITY: ReadonlyArray<QualityTier> = [];
-export const isParkedQuality = ( tier: string ): boolean => ( PARKED_QUALITY as readonly string[] ).includes( tier );
-/** The active tiers: all three, the settings menu's presets. */
-export const ACTIVE_QUALITY: ReadonlyArray<QualityTier> = QUALITY_TIERS.filter( ( tier ) => ! isParkedQuality( tier ) );
+import { DEFAULT_QUALITY, isQualityTier, type QualityTier } from './QualityTiers.ts';
+export { ACTIVE_QUALITY, DEFAULT_QUALITY, PARKED_QUALITY, QUALITY_TIERS, isParkedQuality, isQualityTier } from './QualityTiers.ts';
+export type { QualityTier } from './QualityTiers.ts';
 
 /** How the scene's render scale (its pixel ratio relative to CSS pixels) is chosen. */
 export type RenderScaleRule =
@@ -347,12 +342,6 @@ export const QUALITY: Readonly<Record<QualityTier, Readonly<QualityProfile>>> = 
 		fallingLeaves: true,
 	},
 };
-
-export function isQualityTier( value: unknown ): value is QualityTier {
-
-	return typeof value === 'string' && ( QUALITY_TIERS as readonly string[] ).includes( value );
-
-}
 
 /** The tier this page builds: the one its entry chose (PageSettings.ts), else the `quality` option's
  * (a tool's installed settings), else high. */

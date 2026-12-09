@@ -28,6 +28,7 @@ import { join } from 'node:path';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { GRAPHICS_OPTIONS } from '../../packages/render/GraphicsOptions.ts';
+import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 
 const camera = readFileSync( join( ROOT, 'packages/island/camera/IslandCameraControls.ts' ), 'utf8' );
 const cameraKeys = camera.match( /export const CAMERA_KEYS[^=]*= (\{[^}]*\});/ )?.[ 1 ];
@@ -44,7 +45,7 @@ const { PLAYER_SETTINGS, KEY_ROWS, PlayerSettings, bindable, scale } = await imp
 
 const PAGES = [ 'display', 'graphics', 'controls', 'keys', 'game' ];
 // the menu's own rows and the sections that hold no data
-const OWN = { display: [ 'full', 'window' ], preset: [ 'low', 'medium', 'high', 'custom' ], detect: [ 'run' ], lang: [] };
+const OWN = { display: [ 'full', 'window' ], preset: [ ...QUALITY_TIERS, 'custom' ], detect: [ 'run' ], lang: [] };
 const at = ( tree, path ) => path.split( '.' ).reduce( ( node, name ) => node?.[ name ], tree );
 const catalogues = join( ROOT, 'packages/game/ui/i18n' );
 for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.json' ) ) ) {
