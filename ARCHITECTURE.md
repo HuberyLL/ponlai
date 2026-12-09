@@ -103,8 +103,10 @@ through its entry points, so what it offers is a list that can be read and revie
   them (the island's frame stages, the game's update and draw). The assembly's own work is the
   timer, the render scale and the frame pacer. One weather state drives the sky, the single wind
   that every plant and wave reads, the sea state and the haze; the day cycle sets the sun. The frame
-  graph first runs the passes that bake what the scene reads of the sea near the camera and the
-  coast, in this order: the shore's surface field, the wave maps, the swimmers' shadows. It then
+  graph's first pass draws the render pipeline's shadow map of what moves (the islanders, the birds
+  and the crabs on the island's page), which every shadow receiver reads. Then it runs the passes
+  that bake what the scene reads of the sea near the camera and the coast, in this order: the
+  shore's surface field, the wave maps, the swimmers' shadows. It then
   renders the scene's passes, then resolves, upscales, tone-maps and grades the result for the
   display. In the game, a frame advances the session by the day clock's seconds: the needs fall, and
   the walks and actions under way continue (rule 1). What happened is emitted once, as events, which

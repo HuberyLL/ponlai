@@ -112,15 +112,18 @@ declaring its size class, when it runs and every texture it reads. `declare` run
 built, so it cannot read a frame's data; the pass reads its state when it runs. `leavesPass` in
 `packages/island/world/FallingLeaves.ts` is a compute pass written this way.
 
-- The app passes its extra passes to the render pipeline in a list, given to the stage that builds
-  the frame's passes. The list is fixed there:
+- The app passes its extra passes to the render pipeline in a list, returned from its content's
+  `passes` slot (`startScene`, `packages/render/assemble/StartScene.ts`), which the assembly gives
+  to the stage that builds the frame's passes. The list is fixed there:
 
   ```ts
-  createSeaAndPipeline( render, { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } );
+  passes: () => ( { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } ),
   ```
 
-- The passes run in the list's order, after the displacement field's pass and before the shore's
-  surface field's, the wave maps' and the swimmers' shadows' passes, ahead of the scene's passes.
+- The passes run in the list's order, after the shadow map of what moves (the frame graph's first
+  pass), the haze's, the sky's constants and the displacement field's passes, and before the
+  shore's surface field's, the wave maps' and the swimmers' shadows' passes, ahead of the scene's
+  passes.
 - A draw that shows only at times (a mesh that appears later) has its pipeline precompiled as a
   latent draw of its scene pass: `render.latents.latent( 'opaque', [ mesh ], kernels )`. The pass's
   name is a literal that the latent's signature types, so a name that is not a scene pass does not

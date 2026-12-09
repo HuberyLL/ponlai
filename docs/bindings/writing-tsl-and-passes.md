@@ -41,7 +41,7 @@ sections for what the change touches:
 | Splitting or merging draws | Split draws |
 
 For a new pass, plant kind or kind of local light, read `docs/reference/extension-points.md` (the
-three declarations each must make). For a new material, read
+two declarations each must make). For a new material, read
 [building-cinematic-stylised-realism](building-cinematic-stylised-realism.md#materials). Shaders
 are TSL only, never WGSL or GLSL strings (lint rule `ponlai/tsl-only`). Code that differs by
 anti-aliasing mode reads `post/Antialiasing.ts`'s exports, never the quality tier.
@@ -59,13 +59,14 @@ anti-aliasing mode reads `post/Antialiasing.ts`'s exports, never the quality tie
 - A history-dependent effect (a temporal resolve, adaptation, accumulation, a bake kept between
   frames) follows [verifying-rendering-changes](verifying-rendering-changes.md), History (clearing
   it on a scene jump, `settled`'s pending list, the test mode's switch). A pass declares its
-  test-mode behaviour with its `testMode` (`docs/reference/extension-points.md`, The three
+  test-mode behaviour with its `testMode` (`docs/reference/extension-points.md`, The two
   declarations).
 - New per-frame GPU work is a pass on the frame graph (`packages/render/post/Pipeline.ts`,
   `packages/render/post/ExtraPass.ts`). A draw that appears only some of the time is registered as
   a latent draw of its scene pass. The lint rules `ponlai/pass-on-graph` and
-  `ponlai/history-on-graph` refuse `rtt()`, `convertToTexture()` and a history copied outside the
-  graph.
+  `ponlai/history-on-graph` refuse `rtt()`, `convertToTexture()`, a draw into a render target
+  outside the graph and a history copied outside it (`docs/reference/three-behaviour.md`, Frame
+  work on the graph).
 - Code adapted from another project opens with a `/*! ... */` notice carrying its SPDX tags
   (`AGENTS.md`, Rules for every change).
 
