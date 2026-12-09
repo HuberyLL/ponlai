@@ -11,11 +11,11 @@ import type { BirdAir } from './BirdAir.ts';
 // over the still sea, on the beach's face above the setup and most waves' run-up, render's Surf.ts
 // `runup`: the bamboo grows to the berm's top, so a perch above the berm is rare, and gulls loaf on
 // the face, where the biggest waves wet their feet), level (its ground within LEVEL metres over a
-// stride round it), open to the sky (no bamboo culm within CANOPY metres, about a crown's reach:
+// stride round it), open to the sky (no crown within CANOPY metres of it, a bamboo culm's by its foot:
 // BirdAir.ts `open`) and has a way off: out to sea (BirdAir.ts `seaward`), what stands over the
 // ground (the crowns' lattice a flight keeps clear of, BirdAir.ts `top`) stays under a climb of
 // CLIMB from FROM to OUT metres out, along it and FAN either side, so a bird leaving it within that
-// fan never meets a grove. A perch no
+// fan never meets a crown. A perch no
 // INLAND metres in from the coast finds is none. A perch under SAND metres over the sea is on the
 // beach (`sand`), where a loafing gull keeps a wider berth from people; higher ones are rock
 // (`rock`), the top of a cliff or a bank; the pelicans rest only on what lies under REST metres.
@@ -34,7 +34,7 @@ const FROM = 4, OUT = 14, CLIMB = 0.45;
 /** How far either side of a perch's way off a take-off may turn (rad), all of it clear. */
 export const FAN = 0.6;
 const SALT_PERCH = 0x9e7c;
-/** How far a perch keeps from every culm (m): about a bamboo crown's reach. */
+/** How far a perch keeps from every crown (m): from a bamboo culm's foot, about its crown's reach. */
 export const CANOPY = 3;
 
 /** A perch: where a bird stands on it (its feet, m), its kind, which birds take it, a turn of its

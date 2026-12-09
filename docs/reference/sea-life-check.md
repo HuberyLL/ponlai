@@ -80,12 +80,13 @@ going without rest longer than AWAKE_MOST.
 ## The birds' runs
 
 The birds' runs (`--birds`): the seabirds on each world without anything drawn (packages/island/
-life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, in a steady breeze, BIRD_WIND), run as
+life/birds/Birds.ts `BirdsMotion`, over the bamboo's culms, the pines and the palms as the page
+plants them (Birds.ts `plantStands`), in a steady breeze, BIRD_WIND), run as
 the schools are, for `--span` seconds but at least BIRD_SPAN: twice at 60 frames a second, once at
 uneven frames and a scene jump against a fresh load, each the same bit for bit. Every flight of the
 roster (BIRD_FLIGHTS) has birds on every world, the pelicans' line its loop, and the land gives
 perches (BirdPerches.ts). In the first run, sampled every second, a bird in flight under CLEAR
-metres over what stands under it (the ground, the sea or the bamboo's crowns: BirdAir.ts `top`) or
+metres over what stands under it (the ground, the sea or the plants' crowns: BirdAir.ts `top`) or
 farther than STRAY metres off the coast fails, and a tern or a line's pelican over land (a forager
 circles over the water but may cut across a point of land moving on to its next circle); a standing
 bird fails off its ground by more than FOOT or under a crown, a floating one off the water or over
@@ -94,7 +95,13 @@ the page does); a feeding one fails off its sand by more than FOOT, the flock fa
 water (its sand under the still sea) in more than SOAKED of its samples, and one in flight fails
 under LOW metres over the ground or the sea; a world whose coast has no beach long enough for a
 flock has none. Every step of that run, every behaviour of BIRD_DOINGS must show at least once (a
-sanderling's only with a beach). Then a walker stands SCARE metres from a perched bird, which must
+sanderling's only with a beach). Every frame of that run, each bird's drawn sample (Birds.ts
+`drawn`) must move without a hitch, what reads on screen as a stutter: within one mode, and not
+under the water, a frame's step is at most HITCH times the last frame's and HITCH_SLACK metres more
+and the other way round (a bird that stops dead for a step and jumps on fails), and its yaw, pitch,
+roll and head change their rate by at most TURN rad a frame (a turn that starts at its fastest
+fails); the failure lists each bird's state and what jumped, with its first case. Then a walker
+stands SCARE metres from a perched bird, which must
 be off its perch within a second, and SCARE_FLOCK metres from a feeding sanderling, whose flock must
 be up within a second and down, feeding, within FLOCK_BACK seconds. The table gives each world's
 state hash, the comparisons, the cost a scene second, its perches, the scares' outcomes, the

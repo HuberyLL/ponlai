@@ -63,6 +63,15 @@ function form( k: number ) {
 }
 type Form = ReturnType<typeof form>;
 
+/** A pine's top over its foot and its crown's reach from its trunk (m: its longest branch), as
+ * `Pine` draws it: what a bird flies over (life/birds/BirdAir.ts). */
+export function pineCrown( site: BroadleafSite ): { height: number; reach: number } {
+
+	const f = form( site.prototype );
+	return { height: f.height * site.scale, reach: f.length * site.scale };
+
+}
+
 /** A level's tubes: the trunk's sides, a branch's, and the share of the cards it keeps. */
 interface Level { trunk: number; branch: number; cards: number }
 const NEAR: Level = { trunk: 10, branch: 4, cards: 1 };

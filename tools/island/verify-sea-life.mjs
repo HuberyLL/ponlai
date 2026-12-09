@@ -11,8 +11,8 @@
 // does every school hold together; does every course keep its bends and its clearance".
 //
 // With `--birds` it also answers "does every flight of the seabirds fly on every world, the same
-// however the frames fall, clear of the land, the sea and the bamboo, and do their birds perch,
-// plunge, float and flee as they should" (below).
+// however the frames fall, clear of the land, the sea and the plants' crowns, drawn without a
+// stutter, and do their birds perch, plunge, float and flee as they should" (below).
 //
 // With `--ecology` it answers "how dense is the sea's life, and what does the game's view of it
 // show": a census over a day, below.
@@ -39,7 +39,7 @@
 // courses that bend too tight or run out of water. The ecology's census (`--ecology`) runs the sea's
 // life over a day and reads its density, spread, views and minds against the design's standards.
 // The birds' runs (`--birds`) run the seabirds as the schools are run and sample their clearance,
-// perches, beaches and scares. What each holds, constant by constant:
+// perches, beaches, scares and drawn motion. What each holds, constant by constant:
 // docs/reference/sea-life-check.md.
 //
 // Each world (a size and a seed) is built as the page builds it, on one pool of worker threads for
@@ -125,12 +125,17 @@ if ( ! isMainThread ) {
 		const { SeaLifeMotion, nightShare } = await server.ssrLoadModule( '/packages/island/life/SeaMotion.ts' );
 		const { sunElevationAt } = await server.ssrLoadModule( '/packages/render/sky/DayCycle.ts' );
 		const { ISLAND_TOP } = await server.ssrLoadModule( '/packages/island/world/WorldShapes.ts' );
-		const { BirdsMotion } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { BirdsMotion, plantStands } = await server.ssrLoadModule( '/packages/island/life/birds/Birds.ts' );
+		const { plantIsland } = await server.ssrLoadModule( '/packages/island/world/IslandPlants.ts' );
+		const { setGroveLand } = await server.ssrLoadModule( '/packages/island/world/BambooGroves.ts' );
 		const { CANOPY: canopy } = await server.ssrLoadModule( '/packages/island/life/birds/BirdPerches.ts' );
+		const { SAMPLE: sample, MODE: mode } = await server.ssrLoadModule( '/packages/island/life/birds/Flight.ts' );
 		const { plantSites } = await server.ssrLoadModule( '/packages/island/world/Bamboo.ts' );
 		await server.close();
 		CANOPY = canopy;
-		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
+		SAMPLE = sample;
+		UNDER = mode.UNDER;
+		return { SeaHabitat, seaLifeCensus, SeaLifeMotion, BirdsMotion, plantSites, plantIsland, plantStands, setGroveLand, eco: { elevation: sunElevationAt, nightShare, pivotY: ISLAND_TOP, reefPatches, coastStations, perceive: PERCEIVE } };
 
 	};
 	const run = async ( job ) => {
@@ -161,11 +166,15 @@ if ( ! isMainThread ) {
 			const t3 = performance.now();
 			const motion = job.schools ? schoolRuns( habitat, life.SeaLifeMotion, job.span ) : null;
 			const eco = job.ecology ? ecologyRun( habitat, life.SeaLifeMotion, { ...life.eco, day: job.day, days: job.days } ) : null;
-			const culms = job.birds ? life.plantSites( world ).culms : null;
+			// (what stands over the land as the page gives it: the bamboo, the pines, the palms)
+			// (the groves follow the land, which the page sets before it plants: IslandStages.ts)
+			if ( job.birds ) life.setGroveLand( world.grids.terrain );
+			const plants = job.birds ? life.plantIsland( world ) : null;
+			const stands = job.birds ? life.plantStands( life.plantSites( world ).culms, plants.pines, plants.palms ) : null;
 			const flight = job.birds ? birdRuns( () => {
 
 				const b = new life.BirdsMotion( surfaceHeights( world ), habitat, ( x, z ) => beachShare( world.grids.terrain, x, z ) );
-				b.standOver( culms );
+				b.standOver( stands );
 				b.air.wind.x = BIRD_WIND.x; b.air.wind.z = BIRD_WIND.z;
 				return b;
 
@@ -908,6 +917,13 @@ const SOAKED = 0.05, LOW = 0.2;
 // how far off a feeding sanderling the scare test's walker stands (m): its flock must be up within a
 // second and every bird down again, feeding, within FLOCK_BACK seconds
 const SCARE_FLOCK = 4, FLOCK_BACK = 40;
+// The drawn motion, every frame of the first run (a hitch: what reads on screen as a stutter). Within
+// one mode (Flight.ts `MODE`; none under the water, where a bird is not drawn), a frame's step may
+// be at most HITCH times the last frame's and HITCH_SLACK metres more, and the other way round: a
+// bird that stops dead for a step and jumps on, or stops dead, fails. Its angles (its yaw, pitch,
+// roll and head) may change their rate by at most TURN rad a frame, about twice a sanderling's
+// jabbing bill's (Sanderlings.ts JAB): a turn that starts at its fastest fails.
+const HITCH = 4, HITCH_SLACK = 0.01, TURN = 0.4;
 const SPECIES_NAMES = [ 'gull', 'tern', 'pelican', 'frigate', 'sanderling' ];
 
 // a footing fault of a flight's record: counted, the first one kept to show
@@ -918,15 +934,17 @@ const foot = ( r, what ) => {
 };
 // how high over the sea a pelican's plunge leaves it floating, settling from there (Pelicans.ts)
 const FLOAT_SETTLE = 0.3;
-// how far a perch keeps from every culm (BirdPerches.ts `CANOPY`, loaded in each worker)
-let CANOPY = 0;
+// how far a perch keeps from every crown (BirdPerches.ts `CANOPY`), a drawn sample's fields
+// (Flight.ts `SAMPLE`) and the mode under the water (Flight.ts `MODE`), loaded in each worker
+let CANOPY = 0, SAMPLE = null, UNDER = - 1;
 
 // Every bird's samples as bytes, for a bitwise comparison.
 const birdBytes = ( b ) => Buffer.concat( b.state.flatMap( ( a ) => a.samples.map( ( s ) => Buffer.from( s.buffer, s.byteOffset, s.byteLength ) ) ) );
 
 // The birds' runs over `span` seconds from FROM (`make` makes them on the world): twice at 60
 // frames a second, once at uneven frames and a scene jump against a fresh load, the first sampled
-// every second, each bird's clearance and distance off the coast recorded by its flight.
+// every second, each bird's clearance and distance off the coast recorded by its flight, and its
+// drawn motion every frame for hitches.
 function birdRuns( make, span ) {
 
 	span = Math.max( span, BIRD_SPAN );
@@ -942,12 +960,45 @@ function birdRuns( make, span ) {
 			t = Math.min( to, t + frames( k ++ ) );
 			b.advance( t );
 			if ( sample ) for ( const a of b.state ) seen.add( `${ SPECIES_NAMES[ a.kind ] }:${ a.state }` );
+			// (not the last frame, cut short to end the run at its span)
+			if ( sample && t < to ) drawnMotion( b, t );
 			if ( sample && t >= next ) { sample( b ); next += 1; }
 
 		}
 		return b;
 
 	};
+	// each bird's last two drawn samples, and the hitches found
+	const drawnLast = new Map(), hitches = { count: 0, first: '', by: {} };
+	const hitch = ( key, what ) => {
+
+		if ( hitches.count ++ === 0 ) hitches.first = what;
+		const k = hitches.by[ key ] ??= { n: 0, first: what };
+		k.n ++;
+
+	};
+	const FIELDS = { [ SAMPLE.YAW ]: 'yaw', [ SAMPLE.PITCH ]: 'pitch', [ SAMPLE.ROLL ]: 'roll', [ SAMPLE.HEAD_YAW ]: 'head yaw', [ SAMPLE.HEAD_PITCH ]: 'head pitch' };
+	const drawnMotion = ( b, t ) => b.state.forEach( ( a, i ) => {
+
+		const now = Float64Array.from( b.drawn( a ) ), h = drawnLast.get( i ) ?? [];
+		h.push( now );
+		if ( h.length > 3 ) h.shift();
+		drawnLast.set( i, h );
+		if ( h.length < 3 ) return;
+		const [ p0, p1, p2 ] = h, M = SAMPLE.MODE;
+		if ( p0[ M ] !== p1[ M ] || p1[ M ] !== p2[ M ] || p2[ M ] === UNDER ) return;
+		const kind = `${ SPECIES_NAMES[ a.kind ] }:${ a.state }`, at = `${ kind } at ${ t.toFixed( 2 ) } s`;
+		const step = ( p, q ) => Math.hypot( q[ SAMPLE.X ] - p[ SAMPLE.X ], q[ SAMPLE.Y ] - p[ SAMPLE.Y ], q[ SAMPLE.Z ] - p[ SAMPLE.Z ] );
+		const s1 = step( p0, p1 ), s2 = step( p1, p2 );
+		if ( s2 > HITCH * s1 + HITCH_SLACK || s1 > HITCH * s2 + HITCH_SLACK ) hitch( `${ kind } step`, `${ at }: a step of ${ ( s1 * 1000 ).toFixed( 0 ) } mm, then ${ ( s2 * 1000 ).toFixed( 0 ) } mm` );
+		for ( const k of [ SAMPLE.YAW, SAMPLE.PITCH, SAMPLE.ROLL, SAMPLE.HEAD_YAW, SAMPLE.HEAD_PITCH ] ) {
+
+			const d = Math.abs( p2[ k ] - 2 * p1[ k ] + p0[ k ] );
+			if ( d > TURN ) hitch( `${ kind } ${ FIELDS[ k ] }`, `${ at }: its ${ FIELDS[ k ] } changed its rate by ${ d.toFixed( 2 ) } rad in a frame` );
+
+		}
+
+	} );
 	const flights = new Map();
 	const sample = ( b ) => b.state.forEach( ( a, i ) => {
 
@@ -1057,6 +1108,7 @@ function birdRuns( make, span ) {
 		missing: BIRD_DOINGS.filter( ( d ) => ! seen.has( d ) && ( d !== 'pelican:perched' || a.perches.some( ( p ) => p.pelican ) ) && ( d !== 'sanderling:feed' || a.beaches.length ) ),
 		span,
 		flights: [ ...flights ].map( ( [ name, r ] ) => ( { name, ...r, birds: r.birds.size } ) ),
+		hitches,
 		repeat: bytes.equals( birdBytes( again ) ),
 		frameRate: bytes.equals( birdBytes( odd ) ),
 		jump: birdBytes( jumped ).equals( birdBytes( fresh ) ),
@@ -1291,6 +1343,8 @@ async function main() {
 		for ( const doing of m.missing ) birdFaults.push( `${ at }: no bird was seen ${ doing } in ${ m.span } s` );
 		for ( const name of BIRD_FLIGHTS ) if ( ! m.flights.some( ( f ) => f.name === name ) && ( name !== 'sanderling' || m.beaches.length ) ) birdFaults.push( `${ at }: no bird flies as ${ name }` );
 		for ( const f of m.flights ) for ( const line of flightFailures( f ) ) birdFaults.push( `${ at } ${ f.name }: ${ line }` );
+		if ( m.hitches.count ) birdFaults.push( `${ at }: ${ m.hitches.count } hitches in the drawn motion, by bird, state and what jumped:` );
+		for ( const [ key, k ] of Object.entries( m.hitches.by ) ) birdFaults.push( `     ${ key }: ${ k.n } (the first: ${ k.first })` );
 
 	}
 	const seconds = ( ( performance.now() - start ) / 1000 ).toFixed( 1 );
@@ -1346,7 +1400,7 @@ async function main() {
 			}
 			for ( const f of birdFaults ) console.log( `FAIL ${ f }` );
 			if ( birdFaults.length ) console.log( '     the birds\' simulation: packages/island/life/birds/Birds.ts and its flights (Gulls.ts, Terns.ts, Pelicans.ts, Frigates.ts); their air: BirdAir.ts' );
-			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the bamboo; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
+			else console.log( 'ok   every flight flew on every world, the same each way, clear of the land, the sea and the plants\' crowns, drawn without a stutter; every world had perches, every behaviour, a perched bird that flushed and, with a beach, a sanderlings\' flock that flushed and landed' );
 
 		}
 		if ( o.ecology ) {
