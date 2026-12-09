@@ -410,6 +410,14 @@ export class BirdsMotion {
 
 	}
 
+	/** The sample bird `a` is drawn from at the time of the last `advance` (Flight.ts `SAMPLE`):
+	 * shared, overwritten by the next call. */
+	drawn( a: Bird ): Float64Array {
+
+		return this.sampleAt( a, this.between );
+
+	}
+
 	/** The bird's sample `u` steps past its last but one (2 - KEPT .. 1): its samples blended; of
 	 * two samples in different modes, the nearer. */
 	protected sampleAt( a: Bird, u: number ): Float64Array {

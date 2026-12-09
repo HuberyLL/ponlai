@@ -95,7 +95,13 @@ the page does); a feeding one fails off its sand by more than FOOT, the flock fa
 water (its sand under the still sea) in more than SOAKED of its samples, and one in flight fails
 under LOW metres over the ground or the sea; a world whose coast has no beach long enough for a
 flock has none. Every step of that run, every behaviour of BIRD_DOINGS must show at least once (a
-sanderling's only with a beach). Then a walker stands SCARE metres from a perched bird, which must
+sanderling's only with a beach). Every frame of that run, each bird's drawn sample (Birds.ts
+`drawn`) must move without a hitch, what reads on screen as a stutter: within one mode, and not
+under the water, a frame's step is at most HITCH times the last frame's and HITCH_SLACK metres more
+and the other way round (a bird that stops dead for a step and jumps on fails), and its yaw, pitch,
+roll and head change their rate by at most TURN rad a frame (a turn that starts at its fastest
+fails); the failure lists each bird's state and what jumped, with its first case. Then a walker
+stands SCARE metres from a perched bird, which must
 be off its perch within a second, and SCARE_FLOCK metres from a feeding sanderling, whose flock must
 be up within a second and down, feeding, within FLOCK_BACK seconds. The table gives each world's
 state hash, the comparisons, the cost a scene second, its perches, the scares' outcomes, the
