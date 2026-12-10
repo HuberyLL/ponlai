@@ -77,6 +77,8 @@ export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	// (a share of the interface's own scale, %)
 	slider( 'game', 'interface', 'uiScale', [ 80, 120 ], 5, 100 ),
 	choice( 'game', 'interface', 'clock', [ '24', '12' ], '24' ),
+	// (the interface's state colours for red-green or blue-yellow colour vision: ui/Palette.ts)
+	choice( 'game', 'accessibility', 'colourVision', [ 'off', 'protan', 'deutan', 'tritan' ], 'off' ),
 ];
 
 /** A speed's factor over the standard: 50 is 1, 75 twice, 25 half. */

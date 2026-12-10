@@ -43,7 +43,7 @@
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
 // verify-game, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
 // flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
-// verify-player-settings and verify-opening (tools/game/), the render pipeline's verify-framegraph,
+// verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's verify-framegraph,
 // verify-day-cycle, verify-graphics-options, verify-weather-state, verify-wind,
 // verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
 // (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
@@ -163,6 +163,7 @@ const cheap = [
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],
 	[ 'verify-player-settings', node( 'game/verify-player-settings.mjs' ) ],
+	[ 'verify-palette', node( 'game/verify-palette.mjs' ) ],
 	[ 'verify-opening', node( 'game/verify-opening.mjs' ) ],
 	[ 'verify-framegraph', node( 'render/verify-framegraph.mjs' ) ],
 	[ 'verify-day-cycle', node( 'render/verify-day-cycle.mjs' ) ],

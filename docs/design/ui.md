@@ -10,6 +10,7 @@ game behind it: [Game design](game-design.md).
 - [Principles](#principles)
   - [Screen and world](#screen-and-world)
   - [Palette](#palette)
+  - [Colour vision](#colour-vision)
   - [Type](#type)
   - [Button states](#button-states)
   - [Keyboard and screen readers](#keyboard-and-screen-readers)
@@ -117,6 +118,26 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 朱 zhu | alerts and shortages |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
+
+### Colour vision
+
+The settings' 色盲模式 replaces the state colours that a colour-blind player would confuse, in play
+and in the menus alike. Without it, 朱 and 琥珀 are close even to normal vision, and a red-green or
+blue-yellow dichromat cannot tell them apart: a need's bar running low and a critical need would not
+show.
+
+| Mode | Replaces |
+| --- | --- |
+| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for alerts and shortages, 天水碧 with 碧色 for hydration |
+| 蓝色盲 (blue-yellow) | 琥珀 with 缃色 for satiety |
+
+- Each pair of state colours stays clearly apart under the simulated vision and under normal vision,
+  so a player who shares the screen still reads them (`tools/game/verify-palette.mjs` holds the
+  measure).
+- The other colours stay: the whites, 黛, 苍 and 金 are told apart by lightness and place, and the
+  loading screen's map is not a state.
+- Avoid a full-screen filter in place of it: the game's colour coding is in the interface, which a
+  filter on the scene does not reach.
 
 ### Type
 
@@ -362,7 +383,8 @@ what it is.
     screen's edge.
   - 键位: each action's two keys.
   - 游戏: the autosave, the pause when the window loses the focus, the language, the interface's
-    scale, the clock's format.
+    scale, the clock's format, then under 辅助功能 the colour-blind mode
+    ([Colour vision](#colour-vision)).
 - The pages list what is data: the graphics options (`app/Graphics.ts`, every layer's) and the
   player's settings (`packages/game/settings/PlayerSettings.ts`). A new one is a row there and its
   words in the catalogue.

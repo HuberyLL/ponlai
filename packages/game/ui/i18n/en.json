@@ -251,7 +251,8 @@
 				"camera": "Camera",
 				"game": "Game",
 				"play": "Gameplay",
-				"interface": "Interface"
+				"interface": "Interface",
+				"accessibility": "Accessibility"
 			},
 			"hint": {
 				"move": "Select",
@@ -439,6 +440,12 @@
 				"name": "Time Format",
 				"24": "24-Hour",
 				"12": "12-Hour"
+			},
+			"colourVision": {
+				"name": "Colorblind Mode",
+				"protan": "Protanopia",
+				"deutan": "Deuteranopia",
+				"tritan": "Tritanopia"
 			}
 		},
 		"key": {
