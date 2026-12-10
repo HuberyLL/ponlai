@@ -79,6 +79,7 @@ Contents:
 | Whether a render pipeline change altered what the small test scenes show (a plain surface, the sky through a day, a plant kind, the open sea), before the island loads | `tools/render/scenes.mjs` |
 | The frame time of named scenes, per pass; A/B comparisons; what each kind of content costs; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
 | Which frames stutter while a player plays (camera, weather, preset, a building), and why | `tools/render/profile-frame.mjs --play` |
+| An Xcode Instruments trace of a scene, its GPU work named by our passes | `tools/render/profile-frame.mjs --instruments` |
 | Time two builds of a paused page against each other in one browser page | `tools/render/benchmark-lighting.mjs` |
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
@@ -113,9 +114,9 @@ To find why a frame was late or a hitch happened, use the existing profilers, no
 Chrome trace (the DevTools Performance panel, or a trace file opened in Perfetto) shows what the
 main thread, the GPU process and the compositor did in each frame. Xcode Instruments' Metal System
 Trace, Game Performance and Animation Hitches templates show when frames reached the display and
-what the GPU ran (`xcrun xctrace record --template 'Metal System Trace' --attach <Chrome GPU process
-pid> --time-limit 10s --output <file>.trace`). Extend our tools only for what these profilers do not
-give: automation, A/B statistics and our own pass names.
+what the GPU ran: `tools/render/profile-frame.mjs --instruments metal` records one of a scene with
+the GPU's encoders named by our passes ([Frame profiler](profile-frame.md#instruments)). Extend our
+tools only for what these profilers do not give: automation, A/B statistics and our own pass names.
 
 ## Island: the island's tools (`tools/island/`)
 

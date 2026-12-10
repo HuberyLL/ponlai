@@ -18,7 +18,7 @@ import { dynamicRange, OUTPUT_PIXEL_RATIO_CAP } from '../../../packages/render/p
 const argv = process.argv.slice( 2 );
 export const flags = new Set( argv.filter( ( a ) => a.startsWith( '--' ) ) );
 const VALUE_FLAGS = new Set( [ 'report', 'scenes', 'scene', 'w', 'h', 'scale', 'quality', 'warmup', 'seconds', 'orbit', 'eval', 'eval-a', 'eval-b', 'repeat', 'out', 'label', 'q', 'compare', 'idle-wait', 'idle-threshold', 'timestamps', 'hooks',
-	'mode', 'toggle', 'world-cache', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'kinds' ] );
+	'mode', 'toggle', 'world-cache', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'kinds', 'instruments' ] );
 export const opt = ( name, fallback ) => {
 
 	const i = argv.indexOf( '--' + name );
@@ -77,6 +77,11 @@ if ( WINDOW && ! ( DISPLAY && /^\d+x\d+$/.test( WINDOW ) ) ) throw new Error( '-
 // and, on the game's page (`--q game`), a building placed (play.mjs; docs/reference/profile-frame.md,
 // Play run)
 export const PLAY = flags.has( '--play' );
+// --instruments metal|hitches: an Xcode Instruments trace of each scene's window (Metal System Trace or
+// Animation Hitches), its GPU work named by our passes (instruments.mjs; docs/reference/profile-frame.md,
+// Instruments)
+export const INSTRUMENTS = opt( 'instruments', '' );
+if ( INSTRUMENTS && ! [ 'metal', 'hitches' ].includes( INSTRUMENTS ) ) throw new Error( '--instruments metal | hitches' );
 export const MOTION = opt( 'motion', DISPLAY || PLAY ? 'user' : 'orbit' );
 if ( ! [ 'user', 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--motion user | orbit | none' );
 export const MODE = opt( 'mode', 'page' );
@@ -185,6 +190,7 @@ if ( TOGGLE && MODE === 'reload' ) throw new Error( '--toggle needs --mode page'
 // the camera is dragged through page mode's windows and an A/B's slices; a reload or a toggle has
 // no window to drag it through
 if ( MOTION === 'user' && ( MODE === 'reload' || TOGGLE || CONTENT ) ) throw new Error( '--motion user and --play drive the page mode\'s window: no --mode reload, --toggle or --content' );
+if ( INSTRUMENTS && ( COMPARE || TOGGLE || CONTENT || ACCEPT || SCALES.length || MODE === 'reload' || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--instruments records one page\'s windows in page mode with timestamps on: no --compare, --toggle, --content, --accept, --scales, --mode reload or --timestamps' );
 if ( PLAY && ( COMPARE || ACCEPT || SCALES.length ) ) throw new Error( '--play measures one page: no --compare, --accept or --scales' );
 // a scene whose weather changes during its window would measure each kind in another sky
 if ( CONTENT && sceneNames.some( ( name ) => SCENES[ name ].change ) ) throw new Error( '--content measures scenes in a fixed weather: leave out the scenes that change it (--list)' );
@@ -231,3 +237,5 @@ export const CHROME_ARGS = DISPLAY ? WINDOW ? [
 	'--enable-webgpu-developer-features', '--disable-dawn-features=timestamp_quantization',
 	'--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
 ];
+// the passes' labels on Metal's encoders, for an Instruments trace (instruments.mjs)
+if ( INSTRUMENTS ) CHROME_ARGS.push( '--enable-dawn-features=use_user_defined_labels_in_backend' );

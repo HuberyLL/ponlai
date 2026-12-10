@@ -81,6 +81,7 @@ import { canvasContext, gpuDevice, pendingTimestamps, resolveTimestamps, takeTim
 // chains' passes); what runs outside the graph (the sky, the shadow maps, the ocean) is labelled
 // by hand.
 // The app (app/main.ts, app/scenes/ScenePage.ts) exposes `api` as `window.__PONLAI_PROFILE__`, read by tools/render/profile-frame.mjs.
+// `?profile=labels` also gives each pass its label as its GPU label, for Xcode Instruments' traces.
 // `?profile=frames` keeps the frame and tick timing but skips the GPU timestamps. Measure frame
 // rates that way: with timestamp queries on, Chrome ran the same frames up to a quarter faster
 // (light scenes most; a scene that keeps the GPU saturated hardly at all), so the per-pass split
@@ -178,11 +179,13 @@ const readbackBytes = ( queries: number ) => Math.max( 4096, 2 ** Math.ceil( Mat
 const ENCODE_BLOCK_MS = 0.25;
 
 /** The profiler, built on the renderer's inspector base (`THREE.InspectorBase`). */
-export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: { timestamps?: boolean } = {} ) {
+export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: { timestamps?: boolean; labels?: boolean } = {} ) {
 
 	class FrameProfiler extends Base {
 
 		readonly timestamps: boolean;
+		/** Whether each pass's GPU label is set to its label (`?profile=labels`, for Instruments). */
+		readonly labels: boolean;
 		/** The app's render scale, recorded with each frame as it starts. */
 		renderScale = NaN;
 		/** Called with each frame as it finishes (the app's dynamic resolution reads its GPU time). */
@@ -230,10 +233,11 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 		// first one waits for the GPU process to compile every pipeline it uses)
 		readonly startup: { firstFrame?: Record<string, number>; frames: { at: number; interval: number; js: number; wait: number; pipelines: number; pipelineMs: number; done?: number }[] } = { frames: [] };
 
-		constructor( { timestamps = true }: { timestamps?: boolean } = {} ) {
+		constructor( { timestamps = true, labels = false }: { timestamps?: boolean; labels?: boolean } = {} ) {
 
 			super();
 			this.timestamps = timestamps;
+			this.labels = labels;
 
 		}
 
@@ -492,6 +496,24 @@ export function createFrameProfiler( Base: typeof THREE.InspectorBase, options: 
 					};
 
 				}
+
+			}
+			// `?profile=labels`: each render and compute pass is given its pass's label as its GPU
+			// label (three sets none on a render pass), which Chrome hands to Metal when Dawn's
+			// `use_user_defined_labels_in_backend` is on, so Xcode Instruments names the encoders by
+			// these passes (tools/render/profile-frame.mjs `--instruments`)
+			const encoder = ( globalThis as unknown as Record<string, { prototype: Record<string, Callable> } | undefined> ).GPUCommandEncoder?.prototype;
+			if ( this.labels && encoder ) for ( const method of [ 'beginRenderPass', 'beginComputePass' ] ) {
+
+				const original = encoder[ method ];
+				const self = this;
+				encoder[ method ] = function ( this: unknown, ...args: unknown[] ) {
+
+					const descriptor = args[ 0 ] as { label?: string } | undefined;
+					if ( descriptor && self.context ) descriptor.label = self.context.group;
+					return original.apply( this, args );
+
+				};
 
 			}
 

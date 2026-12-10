@@ -231,6 +231,23 @@ which takes the screen). A cap that does not divide the display's refresh, such 
 headless, alternates frames of one and two refreshes, so its stutters are judged only on a display
 it divides.
 
+### Instruments
+
+`--instruments metal` records an Xcode Instruments Metal System Trace of each scene's window, by
+`xcrun xctrace` attached to the run's Chrome GPU process (`tools/render/profile-frame/instruments.mjs`);
+`--instruments hitches` records the Animation Hitches template instead, for Instruments alone. The
+page loads with `?profile=labels`, and Chrome runs with Dawn's
+`use_user_defined_labels_in_backend`, so each Metal encoder in the trace carries the name of our
+pass. For a Metal System Trace, summary.md then lists the GPU's time per frame by pass and by
+channel (vertex, fragment, compute), read from the trace's own tables; the few submissions that
+hold two encoders are listed as several passes. The time listed as not matched ran in encoders
+with no label, while every pass of ours has one: the GPU process's other work. The trace file
+stays in the run's folder for Instruments to open (shader stages, memory traffic, occupancy).
+
+A trace is large and slow to write: a 5 s window at native 4K, uncapped, wrote 3.4 GB and took over
+two minutes after the window. Keep the window to a few seconds under vsync, for example
+`--scenes island-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
+
 ### Acceptance
 
 `--accept` implies `--vsync` and judges per scene whether a frame interval holds: `--target` (16.7
