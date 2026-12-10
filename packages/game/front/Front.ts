@@ -5,7 +5,7 @@ import { inspectSave, readSlot, type SlotState } from '../save.ts';
 import type { PlayerSettings } from '../settings/PlayerSettings.ts';
 import { el, flag, text, words, type Words } from '../ui/dom.ts';
 import { locale, onLanguage, t } from '../ui/i18n/i18n.ts';
-import { PALETTE } from '../ui/Palette.ts';
+import { paint, palette, type Palette } from '../ui/Palette.ts';
 import { CreatePage } from './CreatePage.ts';
 import { textButton as button } from './Question.ts';
 import { SettingsPage } from './SettingsPage.ts';
@@ -37,7 +37,8 @@ import { SettingsPage } from './SettingsPage.ts';
 // game's, or before a world the app's own), and the language through the app's `LanguageControl`
 // (app/LanguageSettings.ts): the front end never reaches into the render pipeline or the browser's
 // storage beyond the save slot's state (save.ts). It shows the performance readout (性能显示) in the bottom left corner over every screen,
-// and opens the pause menu when the window loses the focus in play, where the player chose so.
+// and opens the pause menu when the window loses the focus in play, where the player chose so. Its
+// colours are those of the player's colour-vision mode (ui/Palette.ts `palette`), as the game's are.
 // Its keys: one listener ahead of the game's (capture, on the window) while a screen is up, which
 // takes every key but the browser's shortcuts; in play only Esc, after the game's own listener has
 // let it pass.
@@ -150,6 +151,7 @@ export class Front {
 	// the simulation's pause when the pause menu opened
 	private heldPause = false;
 	private nextStats = 0;
+	private painted: Palette | null = null;
 
 	constructor( context: FrontContext ) {
 
@@ -165,7 +167,7 @@ export class Front {
 			this.nextStats = 0;
 
 		} );
-		for ( const [ name, colour ] of Object.entries( PALETTE ) ) root.style.setProperty( `--${ name }`, colour );
+		this.recolour();
 		const stats = this.stats = el( 'div', 'pl-stats pl-num', document.body );
 		stats.hidden = true;
 		this.statLines = Array.from( { length: 4 }, () => el( 'div', '', stats ) );
@@ -240,6 +242,7 @@ export class Front {
 		// eslint-disable-next-line ponlai/scene-clock -- the readout's refresh: when it is written, not what is drawn
 		const now = performance.now();
 		this.rescale();
+		this.recolour();
 		this.settings.update();
 		const shown = this.context.player.choice( 'stats' );
 		if ( this.stats.hidden !== ( shown === 'off' ) ) this.stats.hidden = shown === 'off';
@@ -408,6 +411,16 @@ export class Front {
 
 		this.show( this.from );
 		this.openers[ this.from ]?.focus( { preventScroll: true } );
+
+	}
+
+	/** The colours of the player's colour-vision mode, painted where it changed. */
+	private recolour(): void {
+
+		const colours = palette( this.context.player.choice( 'colourVision' ) );
+		if ( colours === this.painted ) return;
+		this.painted = colours;
+		paint( this.root, colours );
 
 	}
 

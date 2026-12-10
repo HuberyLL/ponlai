@@ -5,7 +5,7 @@
 // (packages/game/settings/PlayerSettings.ts). Their words are in the catalogues by id, so no type
 // catches a missing one. It checks that every page, section, setting, choice and action has its
 // words in every catalogue; that the standard values are valid and the standard keys bindable and
-// each one action's; that a setting takes only its own values; that a key belongs to one action;
+// each one action's; that the colour-blind mode's choices are the palette's modes; that a setting takes only its own values; that a key belongs to one action;
 // and that a stored record is read value by value, the invalid ones left at the standard. Run it
 // after a change to the settings' data or their words; it is part of `npm run check`.
 //
@@ -29,6 +29,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { GRAPHICS } from '../../app/Graphics.ts';
 import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
+import { COLOUR_VISION } from '../../packages/game/ui/Palette.ts';
 
 const camera = readFileSync( join( ROOT, 'packages/island/camera/IslandCameraControls.ts' ), 'utf8' );
 const cameraKeys = camera.match( /export const CAMERA_KEYS[^=]*= (\{[^}]*\});/ )?.[ 1 ];
@@ -103,6 +104,7 @@ for ( const s of PLAYER_SETTINGS ) {
 	}
 
 }
+assert.deepEqual( PLAYER_SETTINGS.find( ( s ) => s.id === 'colourVision' )?.choices, COLOUR_VISION, 'the colour-blind mode offers each colour-vision palette' );
 assert.deepEqual( [ 25, 50, 75 ].map( scale ), [ 0.5, 1, 2 ] );
 for ( const page of [ 'display', 'controls', 'game' ] ) settings.reset( page );
 assert.deepEqual( settings.save(), new PlayerSettings().save(), 'resetting every page gives the standard values' );

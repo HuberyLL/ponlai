@@ -250,7 +250,8 @@
 				"camera": "镜头",
 				"game": "游戏",
 				"play": "游玩",
-				"interface": "界面"
+				"interface": "界面",
+				"accessibility": "辅助功能"
 			},
 			"hint": {
 				"move": "选择",
@@ -438,6 +439,12 @@
 				"name": "时间格式",
 				"24": "24 小时制",
 				"12": "12 小时制"
+			},
+			"colourVision": {
+				"name": "色盲模式",
+				"protan": "红色盲",
+				"deutan": "绿色盲",
+				"tritan": "蓝色盲"
 			}
 		},
 		"key": {

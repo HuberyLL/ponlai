@@ -1,5 +1,5 @@
 import { lookup } from '../i18n/i18n.ts';
-import { PALETTE } from '../Palette.ts';
+import type { PaletteColour } from '../Palette.ts';
 
 // How the interface shows the body's needs: each need's icon and colour by its id.
 //
@@ -12,16 +12,16 @@ import { PALETTE } from '../Palette.ts';
 export interface NeedLook {
 	/** its icon (IconArt.ts); null: not drawn yet */
 	icon: string | null;
-	/** its bar's colour (Palette.ts) */
-	colour: string;
+	/** its bar's colour, by name (Palette.ts: a colour-vision mode may replace it) */
+	colour: PaletteColour;
 }
 
 const LOOKS: Readonly<Record<string, NeedLook>> = {
-	satiety: { icon: 'satiety', colour: PALETTE.hupo },
-	hydration: { icon: 'drop', colour: PALETTE.tianshuibi },
+	satiety: { icon: 'satiety', colour: 'hupo' },
+	hydration: { icon: 'drop', colour: 'tianshuibi' },
 };
 
-const DEFAULT: NeedLook = { icon: null, colour: PALETTE.gao };
+const DEFAULT: NeedLook = { icon: null, colour: 'gao' };
 
 export const needLook = ( need: string ): NeedLook => ( Object.hasOwn( LOOKS, need ) ? LOOKS[ need ] : DEFAULT );
 export const needName = ( need: string ): string => lookup( `need.${ need }`, need );

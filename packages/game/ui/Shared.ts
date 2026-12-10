@@ -1,6 +1,7 @@
 import type { Game } from '../Game.ts';
 import { shortfall } from '../sim/stock.ts';
 import type { EntityId, Items } from '../sim/types.ts';
+import { PALETTE, type Palette } from './Palette.ts';
 import { BUILDINGS } from './data/buildings.ts';
 import type { BuildingRow } from './data/buildings.ts';
 import { RESOURCES, resourceStock, withItems } from './data/resources.ts';
@@ -9,8 +10,9 @@ import type { ResourceRow } from './data/resources.ts';
 // What the interface's parts share: the game, the selection, the chosen building, the stock.
 //
 // What the interface's parts share: the game, the islander selected, the building chosen in the
-// build bar, the lists in use and the island's stock by resource. GameUi owns it and refreshes the
-// stock once a frame; the parts read it and change the selection through it.
+// build bar, the lists in use, the island's stock by resource and the palette of the player's
+// colour-vision mode. GameUi owns it and refreshes the stock and the palette once a frame; the parts
+// read it and change the selection through it.
 
 export class UiShared {
 
@@ -27,6 +29,9 @@ export class UiShared {
 	lists = 0;
 	/** the island's stock by resource id (data/resources.ts resourceStock) */
 	stock: Items = {};
+	/** the colours as the player's colour-vision mode has them (Palette.ts `palette`): a new
+	 * object when the mode changes, so the parts that paint in code compare it with the one they used */
+	palette: Palette = PALETTE;
 	/** the interface's scale: screen pixels per pixel of the design (GameUi `--k`) */
 	k = 1;
 	/** real time now (ms), for the interface's own motion */

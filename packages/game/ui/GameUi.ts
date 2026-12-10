@@ -12,7 +12,7 @@ import { el, flag } from './dom.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
-import { PALETTE } from './Palette.ts';
+import { paint, palette, type Palette } from './Palette.ts';
 import { People } from './People.ts';
 import { Record } from './Record.ts';
 import { UiShared } from './Shared.ts';
@@ -89,13 +89,14 @@ export class GameUi {
 	private readonly record: Record;
 	private readonly placement: BlueprintPlacement;
 	private fontsLoaded = false;
+	private painted: Palette | null = null;
 
 	constructor( game: Game, context: UiContext ) {
 
 		const shared = this.shared = new UiShared( game );
 		const root = this.root = el( 'div', 'pl-ui', document.body );
 		root.lang = locale;
-		for ( const [ name, colour ] of Object.entries( PALETTE ) ) root.style.setProperty( `--${ name }`, colour );
+		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
 		// (the islanders' marks first: their clicks on the scene are heard before the placement's,
@@ -179,6 +180,7 @@ export class GameUi {
 	update(): void {
 
 		this.rescale();
+		this.recolour();
 		// eslint-disable-next-line ponlai/scene-clock -- the interface's animations (the words melting, the speak bar) run in the player's time, as the wheel's repeat limit does: they go on while the scene is paused
 		this.shared.refresh( performance.now() );
 		this.placement.update();
@@ -198,6 +200,16 @@ export class GameUi {
 		shared.roster = many ? rosterTimes( 3 ) : [ ...BUILDINGS ];
 		shared.resources = withItems( many ? [ ...RESOURCES, ...MORE_RESOURCES ] : RESOURCES );
 		shared.lists ++;
+
+	}
+
+	/** The colours of the player's colour-vision mode, painted where it changed. */
+	private recolour(): void {
+
+		const colours = palette( this.shared.game.settings.choice( 'colourVision' ) );
+		if ( colours === this.painted ) return;
+		this.painted = this.shared.palette = colours;
+		paint( this.root, colours );
 
 	}
 

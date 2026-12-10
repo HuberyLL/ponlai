@@ -7,7 +7,7 @@ import type { EntityId, Needs, Villager } from '../sim/types.ts';
 import { cubic, levelStroke, ringStroke, stroke } from './Brush.ts';
 import type { Stroke } from './Brush.ts';
 import { iconSvg, setIcon } from './Icons.ts';
-import { PALETTE, mix } from './Palette.ts';
+import { PALETTE, mix, type Palette, type PaletteColour } from './Palette.ts';
 import { needLook, needName } from './data/needs.ts';
 import { doingWords, itemName } from './data/words.ts';
 import { attr, css, el, flag, svgEl, text, under, words } from './dom.ts';
@@ -26,7 +26,8 @@ import { Space } from './Space.ts';
 //   doing (缟, faint), each need registered (sim/registry.ts) as a thin bar with its number, in the
 //   order registered (its icon and colour from data/needs.ts, satiety's 琥珀 and hydration's 天水碧,
 //   a need without a look of its own the default; each blending to 朱 from LOW_NEED down to
-//   CRITICAL_NEED, where the icon and number turn 朱 too), and the bag as slots (a kind and its
+//   CRITICAL_NEED, where the icon and number turn 朱 too; these colours as the player's colour-vision
+//   mode has them, UiShared `palette`), and the bag as slots (a kind and its
 //   count, then a faint ring for each free place; a click marks one with a 金 stroke, which does
 //   nothing more yet).
 // - An unselected islander with a critical need: its icon in 朱 over the head, no ring, no backing;
@@ -637,7 +638,9 @@ class Tag {
 	private readonly root: HTMLElement;
 	private readonly name: HTMLElement;
 	private readonly doing: HTMLElement;
-	private readonly needs: { key: string; colour: string; icon: SVGSVGElement; fill: InkPath; num: HTMLElement; shown: number }[] = [];
+	private readonly needs: { key: string; colour: PaletteColour; icon: SVGSVGElement; fill: InkPath; num: HTMLElement; shown: number }[] = [];
+	// the palette the bars were painted with (UiShared `palette`)
+	private painted: Palette | null = null;
 	private readonly bag: HTMLElement;
 	private readonly slots: { box: HTMLButtonElement; icon: SVGSVGElement; count: HTMLElement; label: string }[] = [];
 	private chosenSlot = - 1;
@@ -666,7 +669,7 @@ class Tag {
 			// (a gauge: its ends say the value and the whole, so it does not dry out; each need's
 			// strokes their own seeds, so the bars differ as hand-drawn ones do)
 			new InkPath( bar, { colour: PALETTE.gao, opacity: 0.2 }, 64 + 2 * i, 0 ).set( track );
-			const fill = new InkPath( bar, { colour }, 65 + 2 * i, 0 );
+			const fill = new InkPath( bar, { colour: shared.palette[ colour ] }, 65 + 2 * i, 0 );
 			this.needs.push( { key, colour, icon: svg, fill, num: el( 'span', 'pl-num pl-mist', row ), shown: - 1 } );
 
 		}
@@ -710,7 +713,13 @@ class Tag {
 			this.chosenSlot = - 1;
 
 		}
-		const shared = this.shared, sim = shared.game.sim;
+		const shared = this.shared, sim = shared.game.sim, colours = shared.palette;
+		if ( this.painted !== colours ) {
+
+			this.painted = colours;
+			for ( const n of this.needs ) n.shown = - 1;
+
+		}
 		const doing = doingWords( sim, v, shared.buildingName );
 		text( this.name, v.name );
 		attr( this.root, 'aria-label', v.name );
@@ -720,14 +729,14 @@ class Tag {
 			// (critical as the alerts and the record read it: the need itself, not the number shown)
 			const value = Math.round( v.needs[ n.key ] ), critical = v.needs[ n.key ] <= CRITICAL_NEED;
 			text( n.num, String( value ) );
-			css( n.num, 'color', critical ? PALETTE.zhu : '' );
-			css( n.icon, 'color', critical ? PALETTE.zhu : '' );
+			css( n.num, 'color', critical ? colours.zhu : '' );
+			css( n.icon, 'color', critical ? colours.zhu : '' );
 			if ( n.shown !== value ) {
 
 				n.shown = value;
 				// the bar's own colour, blending to 朱 as the need runs low
 				const t = ( LOW_NEED - value ) / ( LOW_NEED - CRITICAL_NEED );
-				n.fill.setPaint( { colour: mix( n.colour, PALETTE.zhu, t ) } );
+				n.fill.setPaint( { colour: mix( colours[ n.colour ], colours.zhu, t ) } );
 				n.fill.set( value > 0 ? levelStroke( 1, 1 + 128 * value / 100, 4, 4.4, 0.4, { entry: 0.05, exit: Math.min( 0.6, 12 / Math.max( value, 1 ) ), start: 0.5, end: 0.2, swell: 0 } ) : null );
 
 			}

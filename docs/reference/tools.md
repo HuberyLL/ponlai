@@ -157,6 +157,7 @@ give: automation, A/B statistics and our own pass names.
 | The game's simulation, save, session and rules' structure | `tools/game/verify-game.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
+| Whether each colour-vision mode keeps the interface's state colours apart | `tools/game/verify-palette.mjs` |
 | Where the page opens on a visit and a reload; a reload after a new world is a fresh visit | `tools/game/verify-opening.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
 
