@@ -13,7 +13,7 @@
 // render/index.ts.
 export { ACTIVE_QUALITY, DEFAULT_QUALITY, QUALITY, QUALITY_TIERS, isQualityTier, loadTier, profileOf } from './Quality.ts';
 export type { QualityTier, QualityTable } from './Quality.ts';
-export { GRAPHICS_VERSION, RENDER_GRAPHICS, choices, createGraphics, levels, on, option, profileAt } from './GraphicsOptions.ts';
+export { GRAPHICS_VERSION, RENDER_GRAPHICS, createGraphics, levels, option, profileAt } from './GraphicsOptions.ts';
 export type { GraphicsOption, GraphicsRecord, QualityLayer } from './GraphicsOptions.ts';
 export { installSettings, mergeSettings, numberSetting, parseSettings, RENDER_SETTINGS, settingProblems, settingsFor } from './Settings.ts';
 export type { SettingName, SettingsQuery, SettingsTable } from './Settings.ts';

@@ -26,7 +26,7 @@
 //   --setup <js>            page code (`s` the handle, `dt` the step) run before frame 0
 //   --dt <s>                the clock's step; default 1 / 60
 //   --gt-jitters <n>        with --aa gt: renders averaged per frame; default 32, 64 for one frame
-//   --quality <tier>        default high
+//   --quality <tier>        default the reference tier, ultra
 //   --size <W>x<H>[@<dpr>]  default 1728x1117@2
 //   --out <dir>             default artifacts/clips/<name> (the configuration's `output.clips`)
 //   --timeout <ms>          the page's waits; default 240000
@@ -135,7 +135,7 @@ const name = positional[ 0 ];
 const aa = options.aa ?? 'taa';
 // the temporal modes' ground truth: its jitters per frame (a clip of one frame is a rest GT)
 const gtRest = aa === 'gt';
-const quality = options.quality ?? 'high';
+const quality = options.quality ?? PROJECT.quality;
 // an ad-hoc base view (a query and an eval of the caller's, such as a footage shot's camera) is
 // registered into VIEWS; its own query options win over the clip's common ones (adhoc.mjs)
 let viewName = options.view ?? clip.view;

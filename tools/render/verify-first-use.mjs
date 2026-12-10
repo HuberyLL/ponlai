@@ -6,14 +6,14 @@
 // when one is built. The frame time itself is measured by tools/render/profile-frame.mjs.
 //
 // Usage:
-//   node tools/render/verify-first-use.mjs --url <base> [--quality high] [--aa taa,fsr3,off]
+//   node tools/render/verify-first-use.mjs --url <base> [--quality ultra] [--aa taa,fsr3,off]
 //       [--q "extra&query"] [--steps rest,events,wind,idle,gui,camera,scale,resize,presets,pause]
 //       [--frames 20] [--out file.json] [--compare ref.json] [--strict] [--fresh]
-//   node tools/render/verify-first-use.mjs --url http://127.0.0.1:5191/ --aa taa,off --quality high,medium,low
+//   node tools/render/verify-first-use.mjs --url http://127.0.0.1:5191/ --aa taa,off --quality ultra,high,medium,low
 //
 // Options:
 //   --url base     the server to load (required): the dev server or a production preview
-//   --quality t    a tier or a list of tiers (default high, the reference; medium and low by name)
+//   --quality t    a tier or a list of tiers (default ultra, the reference; the others by name)
 //   --aa m         an anti-aliasing mode or a list (default: the page's own mode)
 //   --q query      extra URL options for every page
 //   --steps list   the steps to run, in order (default rest,events,wind,idle,gui,camera,scale,resize,presets,pause);
@@ -84,6 +84,7 @@ import { launchCapture } from '../kit/capture-browser.mjs';
 import { installScript } from './pipeline-trace.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
+import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const args = process.argv.slice( 2 );
 const opt = ( name, fallback = null ) => {
@@ -99,7 +100,7 @@ if ( ! base ) {
 	process.exit( 2 );
 
 }
-const QUALITIES = opt( 'quality', 'high' ).split( ',' ).filter( Boolean );
+const QUALITIES = opt( 'quality', DEFAULT_QUALITY ).split( ',' ).filter( Boolean );
 const MODES = ( opt( 'aa' ) ?? '' ).split( ',' ).filter( Boolean );
 const EXTRA = opt( 'q', '' );
 const FRAMES = Math.max( 4, Number( opt( 'frames', 20 ) ) );

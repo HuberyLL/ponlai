@@ -472,11 +472,12 @@ export interface WaterInputs {
 }
 
 // The water's quality settings. They are compiled into the shader (a uniform-gated branch keeps its
-// registers), so they are fixed for the material's life. High is the reference image; the lower
+// registers), so they are fixed for the material's life. Ultra is the reference image; the lower
 // tiers trade a little of it for time:
 //   mirrorScale: the sea's mirror's images' linear size against the render's (SeaMirror.ts; read
-//     by the pipeline, not here): half on every tier, as the lobe of the waves' unresolved slopes
-//     blurs the reflection past a pixel of the render anywhere but on a calm sea;
+//     by the pipeline, not here; a runtime setting): half on high, as the lobe of the waves'
+//     unresolved slopes blurs the reflection past a pixel of the render anywhere but on a calm sea,
+//     three quarters on ultra for that calm sea, less on the lower tiers;
 //   stormFoam: 'merged' reads the storm foam's mat and lace from one pattern fetch instead of
 //     three: the mat keeps only its first layer, and the lace takes the mat's coordinates, so it
 //     is no longer drawn out along the wind. The streaks keep their own fetch (they need

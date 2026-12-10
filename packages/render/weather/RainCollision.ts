@@ -13,7 +13,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, ivec2, max, positionWorld, select, texture, textureLoad, uniform, vec4 } from 'three/tsl';
 import type { Bounds } from '../RenderTypes.ts';
-import { atHighFiltering } from '../materials/TextureFiltering.ts';
+import { atBaseFiltering } from '../materials/TextureFiltering.ts';
 import { followPlantDraw } from '../vegetation/PlantInstances.ts';
 import { shared } from '../shared.ts';
 
@@ -162,8 +162,8 @@ export class RainCollision {
 		// the ground dry (see above), the weather's wetness back for the frame's own draws
 		const wetness = shared.wetness.value;
 		shared.wetness.value = 0;
-		// the leaves' alpha test at the high tier's filtering whatever the setting: the map is drawn once
-		atHighFiltering( renderer, () => renderer.render( scene, this.camera ) );
+		// the leaves' alpha test at the base filtering (8x) whatever the setting: the map is drawn once
+		atBaseFiltering( renderer, () => renderer.render( scene, this.camera ) );
 		shared.wetness.value = wetness;
 		renderer.autoClear = autoClear;
 		renderer.setRenderTarget( target );

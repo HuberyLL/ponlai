@@ -9,10 +9,10 @@
 // order is part of the image: a stage reads what the ones before it wrote in the same frame, so
 // content goes in the slot its statements belong to. The frame writes no uniform and no cadence of
 // the render pipeline's here; it reads `render.paused` (the scene's pause) and the rest.
-// - The render scale: high's is dynamic (post/DynamicResolution.ts) on a page that asks for it
-//   (`dynamicScale`): it starts at its baseline (the nominal: 2K's pixel count, native at 2K output
-//   and 1440p at 4K output), moves between the display's ratio and a floor (about 1080p's pixel
-//   count) by the GPU's frame time, and renders at the baseline while the scene is paused, so paused
+// - The render scale: every tier's is dynamic (post/DynamicResolution.ts) on a page that asks for it
+//   (`dynamicScale`): it starts at its baseline (the nominal: the output over the tier's upscale per
+//   axis, 1440p on high at 4K output), moves between the baseline and a floor (three quarters of it
+//   per axis) by the GPU's frame time, and renders at the baseline while the scene is paused, so paused
 //   frames and captures render at the scale its trade-offs are judged at (pinned, `dpr` or full
 //   resolution, at that ratio). Without it the render is at the tier's nominal scale.
 // - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto`
@@ -114,7 +114,7 @@ export interface SceneFrameSetup {
 }
 
 export interface SceneFrameOptions {
-	/** whether high's render scale follows the GPU's frame time (else the tier's nominal) */
+	/** whether the render scale follows the GPU's frame time (else the tier's nominal) */
 	dynamicScale: boolean;
 	/** the switches the frame's stages read (FrameStages.ts `FrameHost`) */
 	weatherEffects: { rain: boolean; wetness: boolean };
@@ -130,7 +130,7 @@ export interface SceneFrameOptions {
 }
 
 /** The parts of the dynamic rule that change on a running page (`setResolution`). */
-export type ResolutionChoice = Pick<Extract<RenderScaleRule, { dynamic: unknown }>[ 'dynamic' ], 'rows' | 'upscale' | 'pinned' | 'baseline' | 'floor'>;
+export type ResolutionChoice = Pick<Extract<RenderScaleRule, { dynamic: unknown }>[ 'dynamic' ], 'rows' | 'upscale' | 'pinned'>;
 
 /** The canvas's size and the render scale: made before the frame, as an app's GUI may resize. */
 export interface SceneSizing {
@@ -149,9 +149,8 @@ export interface SceneSizing {
 	/** whether the render holds its baseline: pinned by the settings menu's dynamic resolution off */
 	readonly pinned: boolean;
 	/** The settings menu's resolution (a height in device pixels, 0 the display's own), upscaling
-	 * (the resolution over the render, per axis; 0 the tier's own baseline) and dynamic resolution
-	 * (`pinned`: off), and the tier's baseline and floor (pixel counts; a preset's), on a running
-	 * page: the tier's dynamic rule takes them and the canvas is sized again. `tier` names the preset
+	 * (the resolution over the render, per axis; a preset's ratio) and dynamic resolution (`pinned`:
+	 * off), on a running page: the tier's dynamic rule takes them and the canvas is sized again. `tier` names the preset
 	 * whose scales the dynamic scale remembers from then on (the last one named by default). A tier
 	 * without the dynamic rule keeps its fixed scale. */
 	setResolution( choice: ResolutionChoice, tier?: string ): void;
@@ -211,8 +210,6 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		dynamic.rows = choice.rows;
 		dynamic.upscale = choice.upscale;
 		dynamic.pinned = choice.pinned;
-		dynamic.baseline = choice.baseline;
-		dynamic.floor = choice.floor;
 		resize();
 
 	}
@@ -224,9 +221,9 @@ export function createSceneSizing( render: RenderParts, host: SceneHost, frame: 
 		sizing.nominalScale = renderPixelRatio( w, h, quality.render, resolution.full, DPR_CAP );
 		// the ground truth renders at the canvas's ratio, every pixel of it
 		if ( AA_MODE === 'gt' ) sizing.nominalScale = outputPixelRatio( sizing.nominalScale );
-		// the dynamic range for this view: from the display's ratio (a pinned one's) down to the floor,
-		// its baseline among them
-		if ( f?.dynamicResolution && f.dynamicRule ) f.dynamicResolution.setRange( dynamicRange( w, h, resolution.full ? sizing.nominalScale : host.pixelRatio(), f.dynamicRule, DPR_CAP ) );
+		// the dynamic range for this view: from its baseline (the display's ratio, or a pinned one's,
+		// over the upscale) down to the floor
+		if ( f?.dynamicResolution && f.dynamicRule ) f.dynamicResolution.setRange( dynamicRange( h, resolution.full ? sizing.nominalScale : host.pixelRatio(), f.dynamicRule, DPR_CAP ) );
 		renderer.setPixelRatio( outputPixelRatio( sizing.nominalScale ) );
 		f?.dynamicResolution?.setCanvasRatio( renderer.getPixelRatio() );
 		renderer.setSize( w, h );
@@ -308,7 +305,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 	// Under TAA and FSR 3 the floor rises so the canvas is at most TEMPORAL_MAX_UPSCALE times the render per axis
 	// (DynamicResolution.ts).
 	const start = host.size();
-	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.width, start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taa' || AA_MODE === 'fsr3' ? TEMPORAL_MAX_UPSCALE : Infinity, store: host.store } ) : null;
+	const dynamicResolution = dynamicRule ? new DynamicResolution( { ...dynamicRange( start.height, host.pixelRatio(), dynamicRule, DPR_CAP ), step: dynamicRule.dynamic.step, maxUpscale: AA_MODE === 'taa' || AA_MODE === 'fsr3' ? TEMPORAL_MAX_UPSCALE : Infinity, store: host.store } ) : null;
 	const frameRateParam = params.get( 'frameRate' );
 	// (the queue whose completed work bounds a paused page's frames in flight)
 	const gpuQueue = gpuDevice<{ queue: { onSubmittedWorkDone(): Promise<void> } }>( renderer ).queue;

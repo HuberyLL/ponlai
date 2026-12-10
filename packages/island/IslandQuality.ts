@@ -7,11 +7,11 @@
 // their tier's row through `islandQuality`, with the installed `tier.*` options over it, as they
 // load or are built. The settings all change on a running page: each runtime part's function is
 // registered by the stage that builds the part (IslandStages.ts), and the parts apply in the order
-// `ISLAND_RUNTIME_PARTS` lists them. Every tier holds the same values today but the reef's share.
+// `ISLAND_RUNTIME_PARTS` lists them.
 //
 // This module imports the render pipeline's setup entry point and the island's settings only, so it
 // loads in plain node with the island's headless entry point (land.ts).
-import { choices, levels, loadTier, on, option, profileOf, type QualityLayer, type QualityTable } from '../render/setup.ts';
+import { levels, loadTier, option, profileOf, type QualityLayer, type QualityTable } from '../render/setup.ts';
 import { settings } from './IslandSettings.ts';
 
 /** The island's settings that change the frame's cost. */
@@ -31,9 +31,10 @@ export interface IslandQualityProfile {
 }
 
 export const ISLAND_QUALITY: QualityTable<IslandQualityProfile> = {
+	ultra: { grassDensity: 1, seaFloor: 1, fallingLeaves: true },
 	high: { grassDensity: 1, seaFloor: 1, fallingLeaves: true },
-	medium: { grassDensity: 1, seaFloor: 0.6, fallingLeaves: true },
-	low: { grassDensity: 1, seaFloor: 0.35, fallingLeaves: true },
+	medium: { grassDensity: 0.8, seaFloor: 0.6, fallingLeaves: true },
+	low: { grassDensity: 0.6, seaFloor: 0.35, fallingLeaves: false },
 };
 
 /** The island's runtime parts, in the order they apply. */
@@ -50,10 +51,10 @@ export const ISLAND_GRAPHICS: QualityLayer<IslandQualityProfile, typeof ISLAND_R
 	parts: ISLAND_RUNTIME_PARTS,
 	read: {},
 	options: [
-		option( 'vegetation', 'world', [ 'grassDensity' ], choices( 'grassDensity', [ [ 'low', 0.6 ], [ 'medium', 0.8 ], [ 'high', 1 ] ] ), { preset: true } ),
+		option( 'vegetation', 'world', [ 'grassDensity' ], levels( ISLAND_QUALITY, [ 'grassDensity' ] ), { preset: true } ),
 		// the reef's colonies laid out (a share of them, thinned evenly)
 		option( 'seaFloor', 'world', [ 'seaFloor' ], levels( ISLAND_QUALITY, [ 'seaFloor' ] ), { preset: true } ),
-		option( 'fallingLeaves', 'world', [ 'fallingLeaves' ], on( 'fallingLeaves' ), { preset: true } ),
+		option( 'fallingLeaves', 'world', [ 'fallingLeaves' ], levels( ISLAND_QUALITY, [ 'fallingLeaves' ] ), { preset: true } ),
 	],
 };
 

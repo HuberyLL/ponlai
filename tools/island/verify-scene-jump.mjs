@@ -12,7 +12,7 @@
 //   node tools/island/verify-scene-jump.mjs <baseUrl> <outDir> [--fresh | --legacy] [--retune]
 //       [--views parity|taa|all|normal|special|a,b,c] [--view "name:query[::js]"]...
 //       [--order list|reverse] [--from <view or query>]... [--between <view or query>]...
-//       [--suffix .repeat] [--quality high] [--aa mode] [--q "extra&query"] [--size 1728x1117@2]
+//       [--suffix .repeat] [--quality ultra] [--aa mode] [--q "extra&query"] [--size 1728x1117@2]
 //       [--frames n] [--stable-* ...] [--profile dir] [--timeout 240000]
 //
 // Options:
@@ -26,7 +26,7 @@
 //   --from v|query       a scene visited before the list without capturing it, repeatable
 //   --between v|query    a scene visited before each view, repeatable
 //   --suffix s           appended to every file name (none; `.repeat` for the second set)
-//   --quality q          the tier (high)
+//   --quality q          the tier (the reference, ultra)
 //   --aa mode            the anti-aliasing mode (the tier's)
 //   --q query            extra query options (none)
 //   --size WxH@dpr       the viewport (1728x1117@2)
@@ -111,6 +111,7 @@ import { viewTable } from '../kit/parity/tables.mjs';
 import { selectViews, viewQuery } from '../kit/parity/adhoc.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
+import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 // the views table capture-set's selection registers ad-hoc views into (adhoc.mjs)
 const { VIEWS, viewEval } = viewTable;
@@ -150,7 +151,7 @@ if ( options.order === 'reverse' ) views.reverse();
 const size = ( options.size ?? '1728x1117@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const [ , W, H, scale = '1' ] = size.map( ( s, i ) => i ? Number( s ) : s );
-let common = `debug&paused&t=12&quality=${ options.quality ?? 'high' }`;
+let common = `debug&paused&t=12&quality=${ options.quality ?? DEFAULT_QUALITY }`;
 if ( options.aa ) common += `&aa=${ options.aa }`;
 if ( options.q ) common += `&${ options.q }`;
 const suffix = options.suffix ?? '';

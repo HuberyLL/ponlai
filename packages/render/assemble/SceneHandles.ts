@@ -261,7 +261,7 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 
 				// (against the last applied, so a call back to the loaded values applies them again)
 				const next = q.render.dynamic, now = sizing.dynamic;
-				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned || next.baseline !== now.baseline || next.floor !== now.floor ) frame.sizing.setResolution( next );
+				if ( next.rows !== now.rows || next.upscale !== now.upscale || next.pinned !== now.pinned ) frame.sizing.setResolution( next );
 				sizing.dynamic = next;
 
 			}

@@ -21,7 +21,7 @@ import { preExposed, preExposure, sceneUnits } from './PreExposure.ts';
 import { onSceneCut } from './SceneEvents.ts';
 import { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
 import { GroundTruth } from './GroundTruth.ts';
-import { QUALITY, type TemporalSettings } from '../Quality.ts';
+import { DEFAULT_QUALITY, QUALITY, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph } from './graph/FrameGraph.ts';
 import { shared } from '../shared.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -236,7 +236,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		// Under the temporal modes what follows the composite reads the resolve's image instead: FSR's
 		// output (Fsr3Upscaler.ts: the game's TAA, or as AMD ships it) or the ground truth's
 		// (GroundTruth.ts), their passes declared after the composite pass on hdr.
-		const settingsOf = temporal ?? QUALITY.high.taa;
+		const settingsOf = temporal ?? { ...QUALITY[ DEFAULT_QUALITY ].taa };
 		if ( FSR3 ) ( p as { fsr3: Fsr3Upscaler | null } ).fsr3 = new Fsr3Upscaler( renderer, g as unknown as FrameGraph<unknown>, {
 			hdr, surfaceDepth, velocity: velocity!, veilReactive, sceneColor, opaqueColor, surfaceDepthPrev: p.resources.surfaceDepthPrev,
 		}, { settings: settingsOf, specialised: FSR3_SPECIALISED, exposure: exposureRead, debugView: DEV && settings.has( 'fsrDebug' ) } );

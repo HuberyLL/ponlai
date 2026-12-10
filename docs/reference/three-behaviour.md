@@ -335,7 +335,7 @@ Check: `tools/render/verify-first-use.mjs`; the byte comparison of the parity ca
 ### Compute kernels
 
 A compute kernel dispatched by a render target's size is rebuilt with new pipelines whenever the
-size changes, which happens at every step of the high tier's dynamic resolution. Size it from
+size changes, which happens at every step of the dynamic resolution. Size it from
 something fixed, or keep it a render pass. Dispatch a kernel with `workgroupBarrier()` by size, not
 by a thread count
 (`ocean/OceanFFT.ts`).

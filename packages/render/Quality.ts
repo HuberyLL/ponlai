@@ -1,33 +1,34 @@
 // The quality tiers: every setting the frame's cost depends on, per tier, in one table.
 //
-// The tiers are the settings menu's presets (低, 中, 高; GraphicsOptions.ts maps the menu's single
-// options onto these fields). `?quality` picks the tier at load; without it the app loads the
-// player's stored choice, else a first visit's GPU timing's (app/QualityDetect.ts), else high.
-// The tiers differ only in runtime settings, so the settings menu changes the tier on a running
-// page (app/GraphicsControl.ts); the load's tier stays what was built (its load-time settings,
-// which every tier shares). The debug GUI's tier control and a first visit's measurement still
-// reload.
+// The tiers are the settings menu's presets (低, 中, 高, 极高; GraphicsOptions.ts maps the menu's
+// options onto these fields: each option a preset sets has one choice per tier). `?quality` picks
+// the tier at load; without it the app loads the player's stored choice, else a first visit's GPU
+// timing's (app/QualityDetect.ts), else the reference, ultra. The tiers differ only in runtime
+// settings, so the settings menu changes the tier on a running page (app/GraphicsControl.ts); the
+// load's tier stays what was built (its load-time settings, which every tier shares). The debug
+// GUI's tier control and a first visit's measurement still reload.
 //
-// High is the reference image and the top preset: every trade-off of image quality against
-// time is judged on it, at its performance target: 4K output (1920x1080 at a device pixel ratio of 2) at 60 fps with
-// temporal anti-aliasing (`aa`), with a GPU budget of about 14 ms a frame in the normal scenes (island views, the
-// meadow close up), leaving about 15 % of the 16.7 ms frame for pacing and the OS. 1440p's pixel
-// count, upscaled by the temporal resolve (scale 4/3), is the guaranteed level: a load starts there and a paused
-// page renders there; the dynamic render scale (`render`, post/DynamicResolution.ts) climbs toward
-// native 4K with headroom and drops to about 1080p's pixel count when busy. Native 4K takes about
-// half as much GPU time again as the baseline, about 45 fps in the normal scenes, so 60 fps there
-// is the scale's reach and not the performance target. A 2K display (2560x1440 at 1x) renders the same pixels
-// natively and drops to about 1080p's. The anti-aliasing is
+// Ultra is the reference image and the top preset: native resolution and every setting at its most
+// (the lens's tastes, which no preset sets, at their defaults). Every trade-off of image quality
+// against time is judged on it, at the performance target: native 4K output (1920x1080 at a device
+// pixel ratio of 2) at 60 fps with temporal anti-aliasing (`aa`), with the GPU's frame under about
+// 15 ms in the normal scenes (island views, the meadow close up) so that the frames keep their
+// pace. The target is a goal to measure against, not a gate: ultra misses it today, and the gap is
+// measured per pass (docs/reference/profile-frame.md). Each tier renders the output's resolution
+// over its upscale per axis (`render`; ultra natively, high at the upscalers' quality ratio, 1440p
+// at 4K output) and the dynamic render scale (post/DynamicResolution.ts) goes below that when busy;
+// a load starts there and a paused page renders there. The anti-aliasing is
 // temporal (`aa=taa`: FSR 3.1 specialised to this renderer, post/fsr3/), as most large games' is: it
 // holds still what moves by less than a pixel and upscales as it resolves; it costs some sharpness in
 // motion, and where surfaces without motion vectors glint (the sea) some ghosting. The test mode is
 // measured without anti-aliasing (`aa=off`, no history), which draws the same content
 // (post/Antialiasing.ts).
 //
-// Medium and low (their rows say how they were chosen) hold the same paused-page rules as high: the
-// test mode's frames are bit-identical between runs and equal a fresh load's; the default checks
-// name high alone, and a preset's own checks name it (`--quality`, `--tiers`). Every tier runs the
-// dynamic render scale, so the menu's resolution and dynamic resolution apply on any of them.
+// High, medium and low (their rows say how they were chosen) hold the same paused-page rules as
+// ultra: the test mode's frames are bit-identical between runs and equal a fresh load's; the default
+// checks name ultra alone, and a preset's own checks name it (`--quality`, `--tiers`). Every tier
+// runs the dynamic render scale, so the menu's resolution and dynamic resolution apply on any of
+// them.
 //
 // Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
 // any mode over it). Without a temporal resolve geometric edges alias by a pixel's
@@ -47,7 +48,7 @@
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
 // chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
 // modes' settings, fsr3/Fsr3Upscaler.ts), `movingShadowMap` (lighting/MovingShadows.ts) and
-// `render` (RenderScale.ts; its `dynamic` rule's baseline, floor, rows, upscale and pin are runtime
+// `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
 // ones); every tier holds the same values of them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
@@ -55,7 +56,8 @@
 // (`setRainShading`), the sun's shadow map's size, which screen-space shades run (the ambient
 // occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
 // haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
-// (FramePacer). Every default in the modules themselves is high's.
+// (FramePacer). A module's own defaults are its construction's start (most of them high's): every
+// page applies its tier's values before it draws.
 // `?tier.<setting>=<value>` overrides one setting for an A/B.
 //
 // The table is the render pipeline's part of the quality. A layer above declares its own part
@@ -79,19 +81,17 @@ export type { QualityTier } from './QualityTiers.ts';
 export type RenderScaleRule =
 	// a fixed budget of rendered pixels (the scale follows the window's size)
 	| { budget: number }
-	// dynamic resolution: from `max` (capped by the display's own ratio) down to the ratio that renders
-	// `floor` pixels in `step`s, steered by the GPU's frame time (post/DynamicResolution.ts). A load,
-	// a paused page and a pinned one render at the ratio that renders `baseline` pixels, capped by
-	// the maximum. Pixel counts rather than shares of the display's ratio, so a frame costs about
-	// the same on any display; the floor is at most `floorShare` of the maximum per axis, which keeps
-	// a small display's floor below its maximum (post/RenderScale.ts `dynamicRange`).
-	// `rows`, when not 0, caps the render at that height in device pixels (the width follows the
-	// view's aspect; the settings menu's resolution); `upscale`, when not 0, renders that resolution
-	// divided by it per axis and makes it the baseline instead of `baseline`'s pixels (the menu's
-	// upscaling); `pinned` holds the render
-	// at the baseline, the dynamic scale off (the menu's dynamic resolution). Both may change on a
-	// running page (assemble/SceneFrame.ts `setResolution`).
-	| { dynamic: { max: number; baseline: number; floor: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
+	// dynamic resolution: the output's resolution over `upscale` per axis is the baseline and the
+	// most it renders (1 native, 1.5 the upscalers' quality ratio, 2 their performance one); a load, a
+	// paused page and a pinned one render there, and the scale, steered by the GPU's frame time
+	// (post/DynamicResolution.ts), goes from there down to `floorShare` of it per axis in `step`s.
+	// The output is the display's own ratio up to `max` and the canvas's cap, or, when `rows` is not 0,
+	// that height in device pixels (the width follows the view's aspect; the settings menu's
+	// resolution). Shares of the output rather than pixel counts, as the upscalers' ratios are: a
+	// preset renders the same share of any display. `pinned` holds the render at the baseline, the
+	// dynamic scale off (the menu's dynamic resolution). The resolution, the upscale and the pin may
+	// change on a running page (assemble/SceneFrame.ts `setResolution`).
+	| { dynamic: { max: number; floorShare: number; step: number; rows: number; upscale: number; pinned: boolean } };
 
 /** The temporal modes' settings (`aa=taa`, `fsr3` and `gt`; post/fsr3/Fsr3Upscaler.ts,
  * post/GroundTruth.ts). */
@@ -103,12 +103,15 @@ export interface TemporalSettings {
 	// starts (TemporalRest.ts)
 	restSettle: number;
 	// the rest's jitter sequence: frames from FSR's reset at the rest's start, repeating FSR's phase
-	// sequence. The shortest multiple of the paused page's phase count (18: 4K output rendered at
-	// 1440p) after which a rest of twice its length differs from it by more than one level in under
-	// 0.1 % of the pixels on three close views: 126 (7 phases; 108 left 0.16 % on the meadow, 126
-	// 0.075 %). FSR blends each frame into a running history rather than averaging the sequence, so
-	// its rest needs far more frames than a box filter's (measured at 4K output; a 1600x900 page has
-	// phase 18 too).
+	// sequence. Per tier (a runtime setting, since the phase count follows the render's ratio to the
+	// output): the shortest multiple of the paused page's phase count after which a rest of twice its
+	// length differs from it by more than one level in under 0.1 % of the pixels on three close views
+	// (meadow-24, low-36, flowers-close). High, 18 phases (4K output rendered at 1440p): 126 (7
+	// phases; 108 left 0.16 % on the meadow, 126 0.075 %). Ultra, 8 phases (native): 128 (96 left
+	// 0.73 % on low-36, 112 0.17 %, 128 0.031 %; the odd multiples of 8, 56, 104 and 120, left 2.5 to
+	// 9.5 % there). FSR blends each frame into a running history rather than averaging the sequence,
+	// so its rest needs far more frames than a box filter's (measured at 4K output; a 1600x900 page
+	// has high's 18 phases too).
 	restSequence: number;
 	// FSR's RCAS sharpness (0 the least, RCAS at two stops of attenuation, 1 the most). 0, not AMD's
 	// sample's 0.8: against the ground truth's rest on twelve crops of three views (4K output), 0.8
@@ -134,12 +137,13 @@ export interface QualityProfile {
 	// resolve
 	// read by: post/Antialiasing.ts as it loads (`AA_MODE`, and from it `TEMPORAL`)
 	aa: AAMode;
-	// read by: RenderStages.ts createSeaAndPipeline, which hands it to the Pipeline
-	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts)
+	// read by: RenderStages.ts createSeaAndPipeline, which hands a copy to the Pipeline
+	// (fsr3/Fsr3Upscaler.ts, GroundTruth.ts, TemporalRest.ts); the rest's length, `restSequence`, is a
+	// runtime setting (the `temporalRest` part: the resolver's live settings)
 	taa: TemporalSettings;
 	// read by: RenderStages.ts setUpRenderer (whether the GPU is timed), the app's frame sizing
 	// (post/RenderScale.ts `renderPixelRatio`, post/DynamicResolution.ts) and the tier's detection;
-	// the dynamic rule's baseline, floor, rows, upscale and pin are runtime settings
+	// the dynamic rule's rows, upscale and pin are runtime settings
 	// (assemble/SceneFrame.ts `setResolution`)
 	render: RenderScaleRule;
 	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
@@ -248,6 +252,7 @@ export const RUNTIME_PARTS = {
 	hazeGrid: [ 'post.hazeGrid' ],
 	screenShade: [ 'meadowShadows', 'contactShadows', 'ao' ],
 	textureFiltering: [ 'textureFiltering' ],
+	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
 
 /** The render pipeline's runtime settings no part applies, and who reads them: the frame each frame
@@ -256,7 +261,6 @@ export const RUNTIME_PARTS = {
 export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>> = {
 	skyUpdateInterval: 'frame',
 	'render.dynamic.rows': 'sizing', 'render.dynamic.upscale': 'sizing', 'render.dynamic.pinned': 'sizing',
-	'render.dynamic.baseline': 'sizing', 'render.dynamic.floor': 'sizing',
 	frameRate: 'pacer',
 };
 
@@ -265,12 +269,43 @@ const TAA: TemporalSettings = {
 };
 
 export const QUALITY: QualityTable<QualityProfile> = {
+	// Ultra: native resolution and every setting at its most, the image at its best (the temporal
+	// resolve only anti-aliases); high's row with the larger maps, finer clouds and haze and the
+	// sharper sky. Native 4K takes about 1.55 times high's GPU time; of that, each larger value costs
+	// 0.1 to 1.4 ms over high's (the clouds most, then the sun's shadow map and the mirror), measured
+	// on ultra with high's value toggled in.
+	ultra: {
+		aa: 'taa',
+		// the rest's length at native resolution (TemporalSettings `restSequence`)
+		taa: { ...TAA, restSequence: 128 },
+		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1, pinned: false } },
+		water: { mirrorScale: 0.75, stormFoam: 'full', fftAnisotropy: 4 },
+		post: { hazeGrid: { width: 192, height: 108, depth: 64 } },
+		ao: true,
+		meadowShadows: true,
+		contactShadows: true,
+		sunShadowMap: 4096,
+		movingShadowMap: 2048,
+		textureFiltering: 16,
+		rainShading: { veilShells: 3, rippleLayers: 2 },
+		environmentSource: 1024,
+		frameRate: 60,
+		sharpening: 1,
+		cloudView: { display: 0.6 },
+		cloudDome: { width: 2048, height: 512, strideX: 4, strideY: 8 },
+		cloudMarch: { viewSteps: 320, panoramaSteps: 160, lightTaps: 6, rainSteps: 20 },
+		cloudShadowRows: 1 / 4,
+		skyUpdateInterval: 0.5,
+		environmentEvery: 1,
+		refractedSun: { interval: 0.05, angleGate: 0.02 },
+		rainDrops: 49152,
+		effects: { bloom: true, flare: true, vignette: true },
+	},
 	high: {
 		aa: 'taa',
 		taa: { ...TAA },
-		// 1440p's pixels at the baseline (the standard upscales them, a 2K display is native) and 1080p's
-		// at the floor; a display of 1080p or fewer pixels drops at most a quarter per axis
-		render: { dynamic: { max: 2, baseline: 2560 * 1440, floor: 1920 * 1080, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
+		// the upscalers' quality ratio: 1440p at 4K output
+		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.5, pinned: false } },
 		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
 		ao: true,
@@ -293,26 +328,28 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		rainDrops: 49152,
 		effects: { bloom: true, flare: true, vignette: true },
 	},
-	// Medium and low: each a coherent set chosen from a sweep of every setting against high at 4K
-	// output (profile-frame compares; docs/reference/profile-frame.md, Presets): about half of high's
-	// 1440p frame does not follow the pixel count, so their savings come from the fixed passes first
-	// (the meadow's screen-space shadows with their prepass, the ambient occlusion, the clouds' view and
-	// march) and then from a lower baseline of the dynamic render scale. Both keep high's look
-	// settings; a setting that saved under 0.3 ms takes a
-	// cheaper value only where it costs nothing to see (the haze's grid, the sky's cadence).
+	// Medium and low: each a step down every preset option takes (GraphicsOptions.ts `levels`),
+	// chosen from a sweep of each setting against high at 4K output (profile-frame toggles;
+	// docs/reference/profile-frame.md, Presets). The switches (the ambient occlusion, the meadow's
+	// shadows, the contact shadows) are off on low alone; the multi-level settings take a cheaper
+	// value per step where it costs nothing to see in the mood (the weather, clock and lighting are
+	// the same and the image's light and shade keep their relations). With the upscalers' ratios
+	// (1.7 and 2) and those switches, medium takes about 0.87 of high's GPU time and low about 0.72:
+	// about half of high's frame does not follow the pixel count, and the settings that are left save
+	// 0.1 to 0.5 ms each.
 	medium: {
 		aa: 'taa',
 		taa: { ...TAA },
-		// 1080p's pixels at the baseline, 900p's at the floor
-		render: { dynamic: { max: 2, baseline: 1920 * 1080, floor: 1600 * 900, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
-		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
+		// the upscalers' balanced ratio: about 1270p at 4K output
+		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.7, pinned: false } },
+		water: { mirrorScale: 0.35, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
-		ao: false,
+		ao: true,
 		meadowShadows: true,
 		contactShadows: true,
-		sunShadowMap: 2048,
+		sunShadowMap: 1536,
 		movingShadowMap: 2048,
-		textureFiltering: 8,
+		textureFiltering: 4,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -330,19 +367,19 @@ export const QUALITY: QualityTable<QualityProfile> = {
 	low: {
 		aa: 'taa',
 		taa: { ...TAA },
-		// 900p's pixels at the baseline, 720p's at the floor
-		render: { dynamic: { max: 2, baseline: 1600 * 900, floor: 1280 * 720, floorShare: 0.75, step: 0.05, rows: 0, upscale: 0, pinned: false } },
+		// the upscalers' performance ratio: 1080p at 4K output
+		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 2, pinned: false } },
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)
-		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.25, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 96, height: 54, depth: 64 } },
 		ao: false,
 		// the blades take the coarse shadow of their heights alone (its prepass and march cost 0.6 to
 		// 1.2 ms over the ambient occlusion's)
 		meadowShadows: false,
-		contactShadows: true,
-		sunShadowMap: 2048,
+		contactShadows: false,
+		sunShadowMap: 1024,
 		movingShadowMap: 2048,
-		textureFiltering: 8,
+		textureFiltering: 2,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its

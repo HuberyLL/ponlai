@@ -50,7 +50,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //
 // The clusters (their constants and the CPU sort in LocalLightClusters.ts, which node checks:
 // tools/render/verify-local-lights.mjs). The main camera's view is cut into GRID.x x GRID.y screen tiles
-// (TILE px at the 2K baseline, 2560 x 1440) times GRID.z depth slices; the grid is fixed whatever the render's
+// (TILE px on a fixed 2560 x 1440 design size) times GRID.z depth slices; the grid is fixed whatever the render's
 // size, so the dynamic resolution never rebuilds the kernel or changes its dispatch. A fragment
 // finds its cluster from its world position, through the main camera's view and unjittered
 // projection (uniforms set before the scene passes, outside the temporal modes' jittered span),

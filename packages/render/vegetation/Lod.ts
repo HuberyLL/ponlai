@@ -50,15 +50,16 @@ export const screenShareNode = Fn( ( [ distance, reference ]: [ F, F ] ) => {
 // pixels wide on screen, so it follows the screen as the share above does, not a distance in
 // metres; over `band` of that distance on, both levels draw, the near one dropping out and the far
 // one coming in by the same fade (`levelFade`), cut by the stipple (Coverage.ts `stippleThreshold`).
-// The render height is high's baseline (1440 pixels: Quality.ts), not the frame's: the dynamic
-// resolution's steps would otherwise move every switch, and a paused frame renders at the baseline.
-export const LEVEL_SWITCH = { pixels: 3, band: 0.15, renderHeight: 1440 } as const;
+// The pixels are counted on a fixed design height of 1440 rows (the switch was tuned on 4K output
+// rendered at 1440p), not the frame's: the dynamic resolution's steps and the tiers' render scales
+// would otherwise move every switch, so a tier changes what a plant costs, never where it switches.
+export const LEVEL_SWITCH = { pixels: 3, band: 0.15, designHeight: 1440 } as const;
 
 /** Metres of distance per metre of stem width at which a stem is LEVEL_SWITCH.pixels wide, for a
  * camera whose projection's y scale ( 1 / tan( fov / 2 ) ) is `projectionY`. */
 export function switchScale( projectionY: number ): number {
 
-	return LEVEL_SWITCH.renderHeight * projectionY / ( 2 * LEVEL_SWITCH.pixels );
+	return LEVEL_SWITCH.designHeight * projectionY / ( 2 * LEVEL_SWITCH.pixels );
 
 }
 

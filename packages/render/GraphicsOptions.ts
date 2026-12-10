@@ -2,13 +2,14 @@
 //
 // The options a game's graphics menu offers (the presets are the quality tiers, QualityTiers.ts):
 // each option has a few choices, and each choice sets fields of the tier's profile by their paths,
-// the same paths `?tier.<path>` overrides. A choice of a levelled option (`levels`: high, medium,
-// low) takes its fields from that tier's row of its layer's table, so a preset is always one choice
-// of every option and the values have one home, the table. The menu shows what a game's does, the
-// sea's reflections and the haze among them even where a level saves little; what nobody could see
-// change (the sky's cadence, the refracted sun's) stays per tier only. A few options reach past high
-// (`ultra`); no preset does, since high is the reference image. What is not the profile's (the
-// controls, the interface, the brightness) is the game's (packages/game/settings/PlayerSettings.ts).
+// the same paths `?tier.<path>` overrides. As a game's menu does, every option a preset sets has
+// one choice per tier, named by it (`levels`: low, medium, high, ultra), whose fields are that
+// tier's row of its layer's table: a preset is the same level of every such option, and the values
+// have one home, the table. An option that was a switch has four levels too, low's off. The menu
+// shows what a game's does, the sea's reflections and the haze among them even where a level saves
+// little; what nobody could see change (the sky's cadence, the refracted sun's) stays per tier
+// only. What is not the profile's (the controls, the interface, the brightness) is the game's
+// (packages/game/settings/PlayerSettings.ts).
 //
 // Each layer declares its part of the quality as a `QualityLayer`, beside its own code, as it
 // declares its URL options (Settings.ts): its table, its runtime parts and reads (Quality.ts
@@ -30,12 +31,13 @@
 // - Every option and every preset changes on a running page, through the frame's setters (the
 //   resolution, the pacer) and the runtime parts each layer registers (QualityParts.ts), and
 //   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
-//   names (the render's baseline and floor, the environment's source, the rain's shading, the
-//   cadences), all runtime ones (`changedSettings`); the tiers share every load setting.
-// - A preset names the options marked `preset`: every option of the graphics page. The display
-//   page's (the resolution, the dynamic resolution, the frame-rate cap) belong to the player's
-//   screen and are not: choosing a preset leaves them as they are, and changing one leaves the
-//   preset's name.
+//   names (the environment's source, the rain's shading, the cadences), all runtime ones
+//   (`changedSettings`); the tiers share every load setting.
+// - A preset names the options marked `preset`. The rest are the player's own and are not: the
+//   display page's (the resolution, the dynamic resolution, the frame-rate cap), which belong to the
+//   player's screen, and the tastes (the sharpening, the lens's effects). Choosing a preset leaves
+//   them as they are, and changing one leaves the preset's name. A choice of a preset option that is
+//   no tier's (the ultra performance upscale) makes the record custom.
 // - No option changes the weather, the clock or the lighting state (Quality.ts): a choice changes
 //   the cost, never the mood.
 // - tools/render/verify-graphics-options.mjs checks the merged model: every path exists in the
@@ -103,7 +105,7 @@ export function profileAt( profile: object, path: string ): unknown {
 
 }
 
-/** A levelled option's choices: low, medium and high, each its tier's row of `table` at the fields. */
+/** A levelled option's choices: one per tier, named by it, each its tier's row of `table` at the fields. */
 export function levels<P extends object>( table: QualityTable<P>, fields: readonly string[] ): GraphicsChoice[] {
 
 	return QUALITY_TIERS.map( ( tier ) => ( { id: tier, values: Object.fromEntries( fields.map( ( f ) => [ f, profileAt( table[ tier ], f ) ] ) ) } ) );
@@ -136,24 +138,26 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// the pacer's rate: 0 renders on every refresh
 	option( 'frameRate', 'display', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ '90', 90 ], [ '120', 120 ], [ 'max', 0 ] ] ), { preset: false } ),
 	// (no anti-aliasing option: the game runs its TAA, the tier's `aa`)
-	// the share of the resolution that is rendered and upscaled (FSR's and DLSS's ratios); auto:
-	// the tier's own pixel count (high's is 1440p's at 4K output)
-	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'auto', 0 ], [ 'off', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultra', 3 ] ] ), { preset: true } ),
-	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: true } ),
-	option( 'filtering', 'image', [ 'textureFiltering' ], choices( 'textureFiltering', [ [ '2x', 2 ], [ '4x', 4 ], [ '8x', 8 ], [ '16x', 16 ] ] ), { preset: true } ),
-	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], choices( 'sunShadowMap', [ [ 'low', 1024 ], [ 'medium', 1536 ], [ 'high', 2048 ], [ 'ultra', 4096 ] ] ), { preset: true } ),
+	// the resolution over the render per axis, the upscalers' ratios (FSR's and DLSS's): the presets
+	// take native to performance; ultra performance is the player's own
+	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'native', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultraPerformance', 3 ] ] ), { preset: true } ),
+	// a taste, as a game's sharpening slider is: no preset sets it
+	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
+	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
+	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
-	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], on( 'meadowShadows' ), { preset: true } ),
+	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),
 	// those shadows over the whole scene: at a culm's foot, in a rock's seams
-	option( 'contactShadows', 'shadows', [ 'contactShadows' ], on( 'contactShadows' ), { preset: true } ),
-	option( 'ao', 'shadows', [ 'ao' ], on( 'ao' ), { preset: true } ),
+	option( 'contactShadows', 'shadows', [ 'contactShadows' ], levels( QUALITY, [ 'contactShadows' ] ), { preset: true } ),
+	option( 'ao', 'shadows', [ 'ao' ], levels( QUALITY, [ 'ao' ] ), { preset: true } ),
 	option( 'clouds', 'world', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( QUALITY, [ 'cloudView', 'cloudDome', 'cloudMarch' ] ), { preset: true } ),
 	option( 'haze', 'world', [ 'post.hazeGrid' ], levels( QUALITY, [ 'post.hazeGrid' ] ), { preset: true } ),
 	// (the sea's mirror's size over the render's, per axis)
-	option( 'reflections', 'world', [ 'water.mirrorScale' ], choices( 'water.mirrorScale', [ [ 'low', 0.25 ], [ 'medium', 0.35 ], [ 'high', 0.5 ], [ 'ultra', 0.75 ] ] ), { preset: true } ),
-	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: true } ),
-	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: true } ),
-	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: true } ),
+	option( 'reflections', 'world', [ 'water.mirrorScale' ], levels( QUALITY, [ 'water.mirrorScale' ] ), { preset: true } ),
+	// the lens's effects are a taste: no preset sets them
+	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: false } ),
+	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: false } ),
+	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: false } ),
 ];
 
 /** The render pipeline's part of the quality: its table, runtime parts and reads, and options. */
@@ -172,7 +176,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 6;
+export const GRAPHICS_VERSION = 7;
 
 /** A setting's value as a `tier.<path>` override takes it (Quality.ts `profileOf`). */
 export function overrideValue( value: unknown ): string {

@@ -374,15 +374,20 @@ what it is.
   takes a row as ↑/↓ do.
 - 分辨率 lists sizes in pixels: the standard heights below the screen's own, each with the screen's
   aspect (1920 × 1080), and the screen's own size, the default. A size below it is scaled to it.
-- There is no anti-aliasing option: the game runs its TAA. 超分 is an option of its own: 自动 (the
-  preset's own pixel count, the default), 关, 质量 (1.5 times per axis), 平衡 (1.7), 性能 (2),
-  超级性能 (3). 锐化 scales the output's sharpening.
-- A preset sets every option of 画质 and none of 显示, which is the display's and not the machine's
-  strength. 自定义 shows while the options differ from every preset and cannot be chosen.
+- There is no anti-aliasing option: the game runs its TAA. 超分 is an option of its own, the share
+  of the resolution rendered: 原生, 质量 (1.5 times per axis), 平衡 (1.7), 性能 (2), 超级性能 (3).
+  锐化 scales the output's sharpening.
+- The presets are 低, 中, 高 and 极高, as a game's are: each option a preset sets has those four
+  levels, and a preset is the same level of every one of them (超分: 性能, 平衡, 质量, 原生). An
+  option that is a switch elsewhere has four levels too, the lowest 关; 各向异性过滤 names its
+  levels by their ratio (2× to 16×).
+- A preset sets the options of 画质 but 锐化 and the lens's effects (泛光, 镜头光晕, 暗角), which are
+  tastes, and none of 显示, which is the display's and not the machine's strength. 自定义 shows while
+  the options differ from every preset (超级性能 is no preset's) and cannot be chosen.
 - 自动检测 measures the machine again as a first visit does; it asks first, as it resets the display
   and the graphics and reloads.
 - A setting that another one leaves nothing to do reads as off, dimmed, and takes no choice: 接触阴影
-  and 环境光遮蔽 without 草地阴影, 镜头光晕 without 泛光, the edge's speed without the
+  and 环境光遮蔽 without 草地阴影 (its 关), 镜头光晕 without 泛光, the edge's speed without the
   edge.
 - A setting applies at once, as a game's does, a preset and the language included; nothing waits
   for a reload, so the foot has no 应用.

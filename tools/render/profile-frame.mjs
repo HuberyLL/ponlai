@@ -23,8 +23,8 @@
 //   url                    the page (default http://127.0.0.1:5191/, `npm run preview`)
 //   --scenes a,b, --scene a  the scenes (default: all but the parked and by-name ones; --list)
 //   --w, --h, --scale      viewport in CSS pixels and its pixel ratio (default 1920, 1080, 2)
-//   --quality name         the tier (default high)
-//   --unpinned             leave high's dynamic render scale unpinned (default: pinned at its baseline)
+//   --quality name         the tier (default the reference tier, ultra)
+//   --unpinned             leave the tier's dynamic render scale unpinned (default: pinned at its baseline)
 //   --timestamps mode      on | off | both | auto (default on; off with --display; auto with --accept)
 //   --warmup s             warm-up per scene (default 1.5; 3 in reload mode)
 //   --seconds s            measured window per scene (default 7; 20 with --display)
@@ -64,12 +64,12 @@
 //   --report path          render summary.md again from a run's files: no browser, no lock
 //   --list                 print the scenes and exit
 //
-// By default the high tier is pinned at its performance target: 4K output at 1440p's pixel count,
-// the render scale at its dynamic rule's baseline for the viewport (`dpr` added to the query). `--accept`, `--display`,
-// `--scales` and a `dpr` in the url or `--q` are never pinned. `--compare` and `--accept` load
-// their pages with `drsStore=off` and `frameFallback=0`, so both sides start alike and hold one
-// rate. A/B decisions rest on GPU time; frame rates for final numbers come from a run with
-// `--timestamps off` or `both`, since timestamp queries change Chrome's pacing.
+// By default the tier's render scale is pinned at its baseline for the viewport (`dpr` added to the
+// query; ultra's native 4K at the default viewport, high's 1440p's pixel count). `--accept`,
+// `--display`, `--scales` and a `dpr` in the url or `--q` are never pinned. `--compare` and
+// `--accept` load their pages with `drsStore=off` and `frameFallback=0`, so both sides start alike
+// and hold one rate. A/B decisions rest on GPU time; frame rates for final numbers come from a run
+// with `--timestamps off` or `both`, since timestamp queries change Chrome's pacing.
 //
 // Output:
 //   stdout: the path of summary.md. stderr: the `[profile]` log of the run.
@@ -107,6 +107,7 @@ import path from 'node:path';
 import { withGpuLock, leaseGpuLock, waitForIdleGpu, gpuClients, sampleGpuUtilisation } from '../kit/gpu-lock.mjs';
 import { announceHeadedRun, requireDisplayAllowed } from '../kit/display-gate.mjs';
 import { QUALITY as QUALITY_TABLE } from '../../packages/render/Quality.ts';
+import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 import { dynamicRange, OUTPUT_PIXEL_RATIO_CAP } from '../../packages/render/post/RenderScale.ts';
 import { startLoadTimeline, markSlices, windowLoad } from '../kit/load-timeline.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
@@ -177,7 +178,7 @@ const MODE = opt( 'mode', 'page' );
 if ( ! [ 'page', 'reload' ].includes( MODE ) ) throw new Error( '--mode page | reload' );
 const TOGGLE = opt( 'toggle', '' );
 const W = Number( opt( 'w', 1920 ) ), H = Number( opt( 'h', 1080 ) ), SCALE = Number( opt( 'scale', 2 ) );
-const QUALITY = opt( 'quality', 'high' );
+const QUALITY = opt( 'quality', DEFAULT_QUALITY );
 // warm-up after a load (reload mode) or a scene switch (page modes, which also wait for compiles)
 const WARMUP = Number( opt( 'warmup', MODE === 'reload' ? 3 : 1.5 ) ), SECONDS = Number( opt( 'seconds', DISPLAY ? 20 : 7 ) ), ORBIT = Number( opt( 'orbit', 3 ) );
 // compare in page mode: alternating slices of each page, measured for SLICE seconds after SETTLE
@@ -199,7 +200,7 @@ const BLOCK = Math.max( 4, Number( opt( 'block', 60 ) ) ), BLOCKS = Math.max( 2,
 // the order of slices and toggle blocks: balanced against a drift over the run (0 = A, 1 = B)
 const ORDER = [ 0, 1, 1, 0, 1, 0, 0, 1 ];
 const WORLD_CACHE = opt( 'world-cache', 'on' ) !== 'off';
-// --scale-settle s: after a scene's warm-up, wait until a dynamic render scale (high's) has not
+// --scale-settle s: after a scene's warm-up, wait until the dynamic render scale has not
 // moved for s seconds (at most 60 s), so the scene is measured at its settle point; 2 by default
 // for --display --compare (docs/reference/profile-frame.md, Scale settle), else 0 (off)
 const SCALE_SETTLE = Number( opt( 'scale-settle', DISPLAY && argv.includes( '--compare' ) ? 2 : 0 ) );
@@ -226,7 +227,7 @@ if ( STRICT && ! ACCEPT ) throw new Error( '--strict goes with --accept' );
 // the frame interval to hold (ms), the slack allowed on its median and p95 (vblank timestamps
 // jitter by a few tenths), and the longest frame allowed
 const TARGET = Number( opt( 'target', 16.7 ) ), TARGET_SLACK = 0.5, ACCEPT_MAX = 25;
-// (display mode: off, as a player's page runs; high's dynamic resolution keeps its own queries).
+// (display mode: off, as a player's page runs; the dynamic resolution keeps its own queries).
 // auto (--accept's default): every scene without timestamps, then the scenes that did not pass
 // again with them, for the GPU busy time that explains a failure (docs/reference/profile-frame.md,
 // Acceptance)
@@ -277,16 +278,14 @@ if ( DISPLAY ) requireDisplayAllowed( 'profile-frame --display' );
 if ( ( ACCEPT || SCALES.length ) && ( COMPARE || TOGGLE ) ) throw new Error( '--accept and --scales are for profile runs, not --compare or --toggle' );
 // the page reads the first of a repeated option, so a dpr in the url or --q would win over --scales
 if ( SCALES.length && [ new URL( URL_A ).search.slice( 1 ), EXTRA_Q ].some( ( q ) => new URLSearchParams( q ).has( 'dpr' ) ) ) throw new Error( '--scales sets the dpr option itself: remove dpr from the url and --q' );
-// Pinning a tier at its baseline: a profile or --compare of a tier with the dynamic rule is timed at
-// its baseline (packages/render/Quality.ts; high's is its performance target, 1440p's pixel count:
-// 4/3 at the default 1920x1080@2, 1 at 2560x1440@1). Its render scale is pinned by the
-// page's `dpr`, so every run measures the level that trade-offs are judged at.
-// `--unpinned` leaves the dynamic resolution steering (where it settles); --accept (the frame rate
-// a player sees), --display, --scales and a dpr in the url or --q are never pinned.
+// Pinning a tier at its baseline (packages/render/Quality.ts: the output over the tier's upscale
+// per axis; high's 4/3 at the default 1920x1080@2, 2/3 at 2560x1440@1, ultra's native) by the
+// page's `dpr`, so every run measures the level that trade-offs are judged at; `--unpinned` leaves
+// the dynamic resolution steering, and the runs the header names are never pinned.
 const UNPINNED = flags.has( '--unpinned' );
 const BASELINE_DPR = 'dynamic' in QUALITY_TABLE[ QUALITY ].render && ! UNPINNED && ! ACCEPT && ! DISPLAY && ! SCALES.length &&
 	! [ new URL( URL_A ).search.slice( 1 ), COMPARE ? new URL( COMPARE[ 1 ] ).search.slice( 1 ) : '', EXTRA_Q ].some( ( q ) => new URLSearchParams( q ).has( 'dpr' ) )
-	? String( dynamicRange( W, H, SCALE, QUALITY_TABLE[ QUALITY ].render, OUTPUT_PIXEL_RATIO_CAP ).baseline ) : '';
+	? String( dynamicRange( H, SCALE, QUALITY_TABLE[ QUALITY ].render, OUTPUT_PIXEL_RATIO_CAP ).baseline ) : '';
 const OUT = opt( 'out', path.join( 'artifacts/perf', LABEL ) );
 // The page's remembered dynamic scale (`drsStore`): an A/B (--compare) or an acceptance run turns it
 // off (`drsStore=off`), so neither side starts from a scale the other, or an earlier run, settled at;
@@ -428,7 +427,7 @@ function summarise( frames ) {
 		// GPU busy time per frame (the passes' charges) and the GPU's own frame-to-frame interval
 		gpu: stats( timed.map( ( f ) => f.gpu ) ),
 		// the part of it in passes that follow the render's pixel count (the dynamic resolution's
-		// split, high only: `PassScaling`)
+		// split: `PassScaling`)
 		...( timed.some( ( f ) => Number.isFinite( f.pixel ) ) ? { gpuPixel: stats( timed.map( ( f ) => f.pixel ).filter( Number.isFinite ) ) } : {} ),
 		gpuInterval: stats( gpuIntervals ),
 		// the GPU's share of the frame: near 1 the frame is GPU-bound

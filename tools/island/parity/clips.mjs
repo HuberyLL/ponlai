@@ -148,11 +148,11 @@ export function clipNames( group = 'all' ) {
 
 }
 
-// The anti-aliasing gates' entries per quality tier (tools/kit/parity/baseline.mjs): on high
-// every view at rest (the parked weathers' too, run only when named), the views of the default
-// group also as whole frames (for the overall fidelity gate), and the gates' clips; on medium and
-// low six views at rest. Medium and low are named by `--tiers` (the default runs high, the reference).
-// The views every lower tier keeps at rest: the meadow near and far, the flowers, the island, the
+// The anti-aliasing gates' entries per quality tier (tools/kit/parity/baseline.mjs): on ultra, the
+// reference, every view at rest (the parked weathers' too, run only when named), the views of the
+// default group also as whole frames (for the overall fidelity gate), and the gates' clips; on
+// high, medium and low six views at rest. The lower tiers are named by `--tiers` (the default runs
+// ultra). The views every lower tier keeps at rest: the meadow near and far, the flowers, the island, the
 // sea's glints and horizon, the night sky.
 const TIER_VIEWS = [ 'meadow-close', 'meadow-24', 'flowers-close', 'island-fair-noon', 'horizon-fair-noon', 'night-moon' ];
 // the gates' clips: [ clip, view or null for the clip's own ]
@@ -167,7 +167,8 @@ const GATE_CLIPS = [
 	[ 'night-still', null ],
 ];
 export const BASELINE_PLAN = {
-	high: { rest: Object.keys( VIEWS ), full: Object.keys( VIEWS ).filter( ( v ) => ( VIEWS[ v ].group ?? 'parity' ) === 'parity' ), clips: GATE_CLIPS },
+	ultra: { rest: Object.keys( VIEWS ), full: Object.keys( VIEWS ).filter( ( v ) => ( VIEWS[ v ].group ?? 'parity' ) === 'parity' ), clips: GATE_CLIPS },
+	high: { rest: TIER_VIEWS, full: [], clips: [] },
 	medium: { rest: TIER_VIEWS, full: [], clips: [] },
 	low: { rest: TIER_VIEWS, full: [], clips: [] },
 };

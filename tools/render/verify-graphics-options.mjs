@@ -6,11 +6,15 @@
 // runtime part, and merging two that do throws; every runtime setting belongs to one part or one
 // read of one layer; every option's field is a setting of the merged profile and every choice sets
 // exactly the option's fields; every tier's row is one choice of every option, so a preset reads
-// as a set of choices; every option sets only runtime settings; the tiers' rows differ in runtime
+// as a set of choices, and of an option a preset sets each tier takes a choice of its own (the
+// one the tier names, where the choices are the levels); every option sets only runtime settings; the tiers' rows differ in runtime
 // settings only, so a preset applies on a running page; a named preset resolves to its tier with no
 // overrides, and a changed option to overrides that, applied through the merged profile, give the
 // profile its choices name; a preset keeps the options outside the presets (`preset: false`, the
-// display's), and changing one of them leaves the preset's name; a stored record of another
+// display's and the tastes), and changing one of them leaves the preset's name, while a preset
+// option's choice that is no tier's (the ultra performance upscale) makes it custom; a tier's
+// render scale is the output over its upscale per axis (high at 4K output renders the 1440p it
+// did as a pixel budget, at 2K output 960p); a stored record of another
 // version, with an unknown option or choice, or with an option missing, is refused whole; a URL
 // override given after the stored ones wins (app/GraphicsSettings.ts `withStoredOverrides`); a
 // layer's profile skips another layer's overrides and refuses a wrong path under its own field,
@@ -45,6 +49,7 @@ import { GRAPHICS_VERSION, RENDER_GRAPHICS, createGraphics, profileAt } from '..
 import { qualityProfile } from '../../packages/render/Quality.ts';
 import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 import { QualityParts } from '../../packages/render/QualityParts.ts';
+import { OUTPUT_PIXEL_RATIO_CAP, dynamicRange } from '../../packages/render/post/RenderScale.ts';
 import { GRAPHICS } from '../../app/Graphics.ts';
 import { withStoredOverrides } from '../../app/GraphicsSettings.ts';
 
@@ -113,6 +118,15 @@ for ( const o of options ) {
 		assert.ok( o.fields.every( ( f ) => same( GRAPHICS.choiceValues( o.id, id )[ f ], profileAt( table[ tier ], f ) ) ), `${ tier }'s row is no choice of ${ o.id }` );
 
 	}
+	// a preset option has a choice of its own per tier (a preset is the same level of each), the one
+	// named by the tier where the option's choices are the levels
+	if ( o.preset ) {
+
+		const picked = QUALITY_TIERS.map( ( tier ) => GRAPHICS.tierChoice( o, tier ) );
+		assert.equal( new Set( picked ).size, QUALITY_TIERS.length, `${ o.id }: the tiers take the choices ${ picked.join( ', ' ) }, not one each` );
+		for ( const tier of QUALITY_TIERS ) if ( o.choices.some( ( c ) => c.id === tier ) ) assert.equal( GRAPHICS.tierChoice( o, tier ), tier, `${ o.id }: ${ tier }'s row is not its choice ${ tier }` );
+
+	}
 	for ( const f of o.fields ) assert.ok( runtimeSettings.some( ( r ) => f === r || f.startsWith( `${ r }.` ) ), `${ o.id }: ${ f } is a load setting (no layer's runtime parts or reads list it); every option changes on a running page` );
 
 }
@@ -146,7 +160,13 @@ for ( const tier of QUALITY_TIERS ) {
 			assert.equal( changed.preset, tier, `${ o.id } is outside the presets, yet it changed the preset's name` );
 			for ( const other of QUALITY_TIERS ) assert.equal( GRAPHICS.withPreset( changed, other ).options[ o.id ], c.id, `the ${ other } preset changed ${ o.id }, an option outside the presets` );
 
-		} else assert.ok( same( GRAPHICS.withPreset( changed, tier ), r ), `the ${ tier } preset does not restore ${ o.id }` );
+		} else {
+
+			assert.ok( same( GRAPHICS.withPreset( changed, tier ), r ), `the ${ tier } preset does not restore ${ o.id }` );
+			// a choice that is no tier's (the ultra performance upscale) makes the record custom
+			if ( ! QUALITY_TIERS.some( ( t ) => GRAPHICS.tierChoice( o, t ) === c.id ) ) assert.equal( changed.preset, 'custom', `${ o.id }=${ c.id } is no tier's choice, yet the record is named ${ changed.preset }` );
+
+		}
 
 	}
 
@@ -155,7 +175,7 @@ for ( const tier of QUALITY_TIERS ) {
 const good = GRAPHICS.presetRecord( 'high' );
 assert.ok( GRAPHICS.readGraphicsRecord( good ) );
 assert.equal( GRAPHICS.readGraphicsRecord( { ...good, v: GRAPHICS_VERSION + 1 } ), null );
-assert.equal( GRAPHICS.readGraphicsRecord( { ...good, preset: 'ultra' } ), null );
+assert.equal( GRAPHICS.readGraphicsRecord( { ...good, preset: 'epic' } ), null );
 assert.equal( GRAPHICS.readGraphicsRecord( { ...good, preset: 'medium' } ), null, 'a named preset must be its base' );
 assert.equal( GRAPHICS.readGraphicsRecord( { ...good, options: { ...good.options, shadows: 'on' } } ), null );
 assert.equal( GRAPHICS.readGraphicsRecord( { ...good, options: { ...good.options, ao: 'maybe' } } ), null );
@@ -165,7 +185,7 @@ assert.equal( GRAPHICS.readGraphicsRecord( { ...good, options: missing } ), null
 assert.equal( GRAPHICS.readGraphicsRecord( null ), null );
 assert.equal( GRAPHICS.readGraphicsRecord( 'high' ), null );
 // a URL override given after the stored ones wins
-const custom = GRAPHICS.withChoice( good, 'ao', 'off' );
+const custom = GRAPHICS.withChoice( good, 'ao', 'low' );
 const search = withStoredOverrides( '?tier.ao=true&weather=fair', custom );
 const entries = [ ...new URLSearchParams( search ) ].filter( ( [ k ] ) => k.startsWith( 'tier.' ) );
 assert.equal( GRAPHICS.profile( 'high', entries ).ao, true );
@@ -193,9 +213,9 @@ assert.ok( refused( () => GRAPHICS.profile( 'high', [ [ 'tier.nope', '1' ] ] ) )
 assert.ok( same( GRAPHICS.unknownOverrides( [ [ 'tier.nope', '1' ], [ 'tier.grassDensity', '1' ], [ 'tier.water.mirrorScale', '1' ] ] ), [ 'tier.nope' ] ) );
 assert.ok( same( createGraphics( [ RENDER_GRAPHICS ] ).unknownOverrides( [ [ 'tier.grassDensity', '1' ] ] ), [ 'tier.grassDensity' ] ) );
 
-// the tiers' names are listed in QualityTiers.ts alone: no other code writes the three side by side
+// the tiers' names are listed in QualityTiers.ts alone: no other code writes two of them in a row
 // (this file's own pattern spells them otherwise)
-const TIER_LIST = /['"`]low['"`]\s*,\s*['"`]medium['"`]\s*,\s*['"`]high['"`]/;
+const TIER_LIST = /['"`](low['"`]\s*,\s*['"`]medium|medium['"`]\s*,\s*['"`]high|high['"`]\s*,\s*['"`]ultra)['"`]/;
 const code = execFileSync( 'git', [ 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'packages', 'app', 'tools' ], { cwd: ROOT, encoding: 'utf8' } ).split( '\0' ).filter( ( f ) => /\.(ts|mts|mjs|js)$/.test( f ) );
 for ( const f of code ) {
 
@@ -204,6 +224,28 @@ for ( const f of code ) {
 	assert.equal( line, - 1, `${ f }:${ line + 1 } lists the quality tiers' names: take them from packages/render/QualityTiers.ts (QUALITY_TIERS)` );
 
 }
+// The render scale: a tier's baseline is the output over its upscale per axis, and the most it
+// renders; the floor is `floorShare` of it. High at the standard's 4K output (1920x1080 CSS at 2x)
+// renders 1440p, the same double the pixel budget of 1440p gave before the ratios.
+{
+
+	const range = ( tier, w, h, ratio ) => dynamicRange( h, ratio, table[ tier ].render, OUTPUT_PIXEL_RATIO_CAP );
+	const high4k = range( 'high', 1920, 1080, 2 );
+	assert.equal( high4k.baseline, Math.sqrt( 2560 * 1440 / ( 1920 * 1080 ) ), 'high at 4K output no longer renders at the scale it did' );
+	assert.equal( Math.floor( 1920 * high4k.baseline ), 2560 );
+	assert.equal( Math.floor( 1080 * high4k.baseline ), 1440 );
+	assert.equal( high4k.max, high4k.baseline, 'the baseline is the most a tier renders' );
+	assert.equal( high4k.floor, 0.75 * high4k.baseline );
+	assert.equal( range( 'ultra', 1920, 1080, 2 ).baseline, 2, 'ultra renders natively' );
+	const high2k = range( 'high', 2560, 1440, 1 );
+	assert.equal( Math.round( 1440 * high2k.baseline ), 960, 'high at 2K output renders 960p' );
+	const high900 = range( 'high', 1600, 900, 2 );
+	assert.ok( Math.abs( 1600 * high900.baseline - 2133.33 ) < 0.01 && Math.round( 900 * high900.baseline ) === 1200, 'high at 1600x900 CSS at 2x renders 2133x1200' );
+	// the menu's resolution caps the output; the upscale takes its share of it
+	assert.equal( dynamicRange( 1080, 2, { dynamic: { ...table.high.render.dynamic, rows: 1080 } }, OUTPUT_PIXEL_RATIO_CAP ).baseline, 1 / 1.5 );
+
+}
+
 // The runtime parts' registry, on the merged model's layers with stand-in parts.
 {
 

@@ -117,6 +117,7 @@ import { ISLAND_LOOK } from '../../packages/island/look/IslandLook.ts';
 
 import * as WeatherModule from '../../packages/render/sky/Weather.ts';
 import { ROOT } from '../kit/root.mjs';
+import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const REPO = ROOT;
 // the island's exposure and day windows, which the day cycle takes (its sun and moon do not read
@@ -334,7 +335,7 @@ function runColour( args ) {
 function probePose( url, size, extra ) {
 
 	const [ , w, h, s = '1' ] = size.match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
-	const q = [ 'debug&paused&t=12&quality=high&weather=fair&hour=12', extra ].filter( Boolean ).join( '&' );
+	const q = [ `debug&paused&t=12&quality=${ DEFAULT_QUALITY }&weather=fair&hour=12`, extra ].filter( Boolean ).join( '&' );
 	return new Promise( ( resolve ) => {
 
 		const child = spawn( process.execPath, [ 'tools/kit/gpu-lock.mjs', 'run', '--shared', '--', process.execPath, 'tools/kit/probe.mjs', url, '--q', q,

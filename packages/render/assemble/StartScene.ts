@@ -50,7 +50,7 @@ export interface StartOptions {
 	defaults: { hour: number; dayLength: number; weather?: WeatherName; parkedWeather?: boolean };
 	/** the address the assets are served from (FetchAsset.ts; the build's base by default) */
 	assetBase?: string;
-	/** whether high's render scale follows the GPU's frame time (SceneFrame.ts; true by default) */
+	/** whether the render scale follows the GPU's frame time (SceneFrame.ts; true by default) */
 	dynamicScale?: boolean;
 	/** the globals' names on debug pages (SceneHandles.ts `DEFAULT_GLOBALS`) */
 	globals?: Partial<SceneGlobals>;

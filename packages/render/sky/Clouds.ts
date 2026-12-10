@@ -1348,7 +1348,7 @@ export class Clouds {
 		} else {
 
 			// A share (at most 1) of the render high draws at its nominal ratio. The size follows the
-			// display alone, not the render: the high tier's dynamic resolution moves the render's scale, and a
+			// display alone, not the render: the dynamic resolution moves the render's scale, and a
 			// view that followed it would be rebuilt, with its kernels, at every step.
 			const nominal = Math.min( this.display.ratio, 1.5 ) * scale.display;
 			w = this.display.width * nominal;

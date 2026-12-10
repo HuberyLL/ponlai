@@ -23,7 +23,7 @@ import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoO
 import { Settled, type SettleFrame } from './Settled.ts';
 import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
 import type { GroundTruth } from './GroundTruth.ts';
-import { QUALITY, type QualityProfile, type TemporalSettings } from '../Quality.ts';
+import { DEFAULT_QUALITY, QUALITY, type QualityProfile, type TemporalSettings } from '../Quality.ts';
 import { FrameGraph, type ResourceHandle, type SizeClass } from './graph/FrameGraph.ts';
 import type { Sky } from '../sky/Sky.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
@@ -517,7 +517,7 @@ export class Pipeline {
 		// contrast pivots there, GradeLut.ts)
 		fillGradeLut( this.grade, look.toneCurve.mid, this.luts[ 0 ].value as THREE.Data3DTexture );
 		this.options = { ...DEFAULT_POST_OPTIONS, ...options };
-		this.settled.settle = ( temporal ?? QUALITY.high.taa ).restSettle;
+		this.settled.settle = ( temporal ?? QUALITY[ DEFAULT_QUALITY ].taa ).restSettle;
 		const O = this.options;
 		this.air = new VolumetricHaze( sunShadow, sky.atmosphere, O.hazeGrid, sky.sunBeamIlluminance, sky.moonBeamIlluminance );
 		// the clouds' march ends where this haze closes (sky/CloudKernels.ts `makeMarch`): it reads the medium

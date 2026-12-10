@@ -7,7 +7,7 @@
 //
 //   node tools/kit/parity/capture-set.mjs <url> <outDir> --quick --views a,b [--crops x,y] [--full]
 //       [--view "name:query[::js]"]... [--views-file f.json] [--sweep "key=a,b,c"]...
-//       [--variant "[label::]js"]... [--quality high] [--aa mode] [--q "extra&query"]
+//       [--variant "[label::]js"]... [--quality ultra] [--aa mode] [--q "extra&query"]
 //       [--size 1728x1117@2] [--store <root>/<sha>] [--ref-url R] [--timeout 240000] [--runs file.csv]
 //       [--task name]
 //
@@ -179,7 +179,7 @@ export async function main( argv ) {
 	const size = ( o.size ?? '1728x1117@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 	if ( ! size ) throw new Error( `bad --size ${ o.size }` );
 	const W = Number( size[ 1 ] ), H = Number( size[ 2 ] ), DSF = Number( size[ 3 ] ?? 1 );
-	const quality = o.quality ?? 'high';
+	const quality = o.quality ?? PROJECT.quality;
 	const timeout = Number( o.timeout ?? 240000 );
 	let base = positional[ 0 ];
 	if ( ! base.endsWith( '/' ) && ! base.includes( '?' ) ) base += '/';

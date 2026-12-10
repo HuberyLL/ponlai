@@ -5,23 +5,24 @@
 // to WebGPU's range. The setting changes on a running page (`setTextureFiltering`, from the
 // `textureFiltering` part, RenderStages.ts `createLight`): every surface texture takes its new ratio
 // and its sampler is made again at its next draw (three/Samplers.ts), the texture itself kept, so a page switched on the
-// run draws what a fresh load with the setting draws. A bake drawn once reads them at the high tier's
-// filtering whatever the setting (`atHighFiltering`; the rain's collision map, whose leaves' alpha
+// run draws what a fresh load with the setting draws. A bake drawn once reads them at the base
+// filtering (8x, high's) whatever the setting (`atBaseFiltering`; the rain's collision map, whose leaves' alpha
 // test the haze's cover reads), so it needs no redraw. The sea's maps are not among them: their
 // filter is part of the sea's slopes (ocean/UnresolvedSlopes.ts).
 import type * as THREE from 'three/webgpu';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import { refreshSampler } from '../three/Samplers.ts';
 
-const HIGH = 8, MOST = 16;
-let ratio = qualityProfile( loadTier() ).textureFiltering / HIGH;
-// the surface textures and each one's ratio at high (weakly held: a texture let go leaves the list)
+// the ratio the surfaces' own ratios are given at (high's setting), and the most any takes
+const BASE = 8, MOST = 16;
+let ratio = qualityProfile( loadTier() ).textureFiltering / BASE;
+// the surface textures and each one's ratio at the base filtering (weakly held: a texture let go leaves the list)
 const bases = new WeakMap<THREE.Texture, number>();
 const surfaces = new Set<WeakRef<THREE.Texture>>();
 
 const anisotropy = ( base: number ) => Math.min( Math.max( base * ratio, 1 ), MOST );
 
-/** Gives a surface texture whose ratio at high is `base` the setting's anisotropy, now and whenever
+/** Gives a surface texture whose ratio at the base filtering is `base` the setting's anisotropy, now and whenever
  * the setting changes. */
 export function filterSurface( texture: THREE.Texture, base: number ): void {
 
@@ -31,13 +32,13 @@ export function filterSurface( texture: THREE.Texture, base: number ): void {
 
 }
 
-/** Runs `draw` (a one-time bake) with every surface texture at the high tier's filtering, then gives
+/** Runs `draw` (a one-time bake) with every surface texture at the base filtering (8x), then gives
  * them back the setting's: a bake drawn once reads the surfaces the same whatever the setting, so a
  * page whose setting changes later holds what a fresh load with that setting holds. */
-export function atHighFiltering<T>( renderer: THREE.WebGPURenderer, draw: () => T ): T {
+export function atBaseFiltering<T>( renderer: THREE.WebGPURenderer, draw: () => T ): T {
 
-	const setting = ratio * HIGH;
-	setTextureFiltering( renderer, HIGH );
+	const setting = ratio * BASE;
+	setTextureFiltering( renderer, BASE );
 	const result = draw();
 	setTextureFiltering( renderer, setting );
 	return result;
@@ -48,7 +49,7 @@ export function atHighFiltering<T>( renderer: THREE.WebGPURenderer, draw: () => 
  * filtering changed. */
 export function setTextureFiltering( renderer: THREE.WebGPURenderer, setting: number ): boolean {
 
-	ratio = setting / HIGH;
+	ratio = setting / BASE;
 	let changed = false;
 	for ( const ref of surfaces ) {
 

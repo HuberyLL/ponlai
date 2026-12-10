@@ -5,31 +5,35 @@ import type { PageSettingsQuery } from './AppSettings.ts';
 //
 // The quality tier chosen at startup, as games do (Unreal's scalability auto-detect): on a first
 // visit without `?quality` and without the player's own graphics settings (GraphicsSettings.ts,
-// which win once the player has chosen in the menu), the page loads as high and times the GPU over the first frames behind the
-// loading screen, then picks the highest tier a cost model predicts fits the display's paced frame
-// interval with headroom. The choice is remembered (localStorage), with the GPU adapter it was made
-// on; it is measured again only on request (the GUI's re-detect, `?autoQuality=detect`) or when the
-// adapter changes. A choice below high reloads the page into that tier (the tiers differ in their
-// materials and frame graph). The GUI's Performance folder shows how the tier was chosen and the
-// numbers behind it.
+// which win once the player has chosen in the menu), the page loads as the measured tier
+// (MEASURED_ON, high: not the reference tier, ultra, which a weak GPU should never load first) and
+// times the GPU over the first frames behind the loading screen, then picks the highest tier, ultra
+// included, that a cost model predicts fits the display's paced frame interval with headroom. The
+// choice is remembered (localStorage), with the GPU adapter it was made on; it is measured again
+// only on request (the menu's detection, the GUI's re-detect, `?autoQuality=detect`) or when the
+// adapter changes. A choice other than the measured tier reloads the page into it. The GUI's
+// Performance folder shows how the tier was chosen and the numbers behind it.
 //
 // It never switches tier while the scene is paused, under `?quality`, or in an automated browser
-// (captures, profiles and probes keep the default unless they ask: `autoQuality=detect`), so their
-// frames are unchanged. `autoQuality=off` keeps the default; `autoQualitySlow=<factor>` scales the
-// measured time (a debug stand-in for a slower GPU; a choice made under it is not reused without it).
+// (captures, profiles and probes keep the default, the reference tier, unless they ask:
+// `autoQuality=detect`), so their frames are unchanged. `autoQuality=off` keeps the default;
+// `autoQualitySlow=<factor>` scales the measured time (a debug stand-in for a slower GPU; a choice
+// made under it is not reused without it).
 //
-// The measurement: the scene as it loads, at high's nominal render scale with the dynamic scale held
-// there, for MEASURE_FRAMES frames after WARMUP seconds (first bakes and first draws). The GPU's busy
-// time per frame comes from timestamp queries (`GpuFrameTimer`, the dynamic scale's timer). Without
-// them each measured frame starts on an idle queue (the loop skips frames while one is in flight)
-// and is timed from the start of its tick to the queue's `onSubmittedWorkDone`: the GPU's time plus
-// the tick's JS, so the choice errs on the safe side. Two other fallbacks were tried and dropped: the
-// intervals between the rendered frames are whole refreshes (33.3 ms for a 23 ms frame at 60 Hz,
-// which chose low), and submission-to-done over a queue that is never drained reads the queue's
-// depth (98 ms for 23 ms frames).
+// The measurement: the scene as it loads, at the measured tier's nominal render scale with the
+// dynamic scale held there, for MEASURE_FRAMES frames after WARMUP seconds (first bakes and first
+// draws). The GPU's busy time per frame comes from timestamp queries (`GpuFrameTimer`, the dynamic
+// scale's timer). Without them each measured frame starts on an idle queue (the loop skips frames
+// while one is in flight) and is timed from the start of its tick to the queue's
+// `onSubmittedWorkDone`: the GPU's time plus the tick's JS, so the choice errs on the safe side. Two
+// other fallbacks were tried and dropped: the intervals between the rendered frames are whole
+// refreshes (33.3 ms for a 23 ms frame at 60 Hz, which chose low), and submission-to-done over a
+// queue that is never drained reads the queue's depth (98 ms for 23 ms frames).
 
+/** The tier a first visit loads and times the GPU on. */
+export const MEASURED_ON: QualityTier = 'high';
 // bumped when the model or the tiers change, so remembered choices are made again
-const VERSION = 3;
+const VERSION = 4;
 const STORAGE_KEY = 'ponlai.quality.auto';
 // seconds before frames count, the frames taken, and the most seconds it may take before it gives up
 const WARMUP = 0.5, MEASURE_FRAMES = 30, TIMEOUT = 5;
@@ -39,21 +43,19 @@ const TIMER_WAIT = 1.5;
 // spread above their median (the dynamic scale steers its 90th percentile to the interval less
 // 2.4 ms; the 90th percentile ran about 0.4 ms above the median in a steady view).
 const HEADROOM = 2.8;
-// High is judged at medium's render scale: its dynamic scale settles wherever the GPU allows, but
-// one that has to go below medium's pixel count in an ordinary view draws a softer image than
-// medium's for its sharper shading, and has no room left for a heavier view.
-//
 // Each tier's GPU time as A + B * scale^2 (scale: render pixels per CSS pixel per axis), relative to
-// high's at 1.5 = 1, at 1920x1080 CSS. Fitted on the island at noon (production build, timestamps on,
-// on one GPU): high at render scales 1, 4/3, 1.6 and 2 gave 7.31 + 4.14 s^2 ms; medium, 10.91 ms at
-// its baseline (scale 1), and low, 9.27 ms at its own (5/6), share high's pixel term and keep the rest
-// as their fixed part (6.77 and 6.40 ms: what they turn off is mostly fixed work). A measurement on
-// high gives the GPU's speed; the other tiers follow in these proportions (a GPU of another make may
-// share its time out differently, so the budget keeps headroom).
+// high's at its baseline (4/3, 1440p at 4K output) = 1, at 1920x1080 CSS. Fitted on the island at
+// noon (production build, timestamps on, on one GPU) from each tier at render scales 1, 4/3, 1.6 and
+// 2 (residuals under 0.15 ms): ultra 12.20 + 3.34 s^2 ms, high 10.95 + 3.08 s^2, medium 10.54 + 2.97
+// s^2, low 9.82 + 2.52 s^2. Each tier is predicted at its own baseline, the most it renders (its
+// dynamic scale only goes below it). A measurement on the measured tier gives the GPU's speed; the
+// other tiers follow in these proportions (a GPU of another make may share its time out
+// differently, so the budget keeps headroom).
 const COST: Record<QualityTier, { fixed: number; pixel: number }> = {
-	high: { fixed: 0.44, pixel: 0.56 / 2.25 },
-	medium: { fixed: 0.41, pixel: 0.56 / 2.25 },
-	low: { fixed: 0.385, pixel: 0.56 / 2.25 },
+	ultra: { fixed: 0.743, pixel: 0.203 },
+	high: { fixed: 0.666, pixel: 0.188 },
+	medium: { fixed: 0.641, pixel: 0.181 },
+	low: { fixed: 0.598, pixel: 0.153 },
 };
 // the view the fit was made at (CSS pixels): the per-pixel part follows the view's area
 const FIT_AREA = 1920 * 1080;
@@ -143,8 +145,9 @@ export async function adapterName(): Promise<string> {
 
 /** The tier this load builds, and whether it measures the GPU (`source === 'detect'`): `?quality`,
  * else the player's graphics settings (`stored`, GraphicsSettings.ts), else a measurement remembered
- * for this adapter, else high, measured on a first visit (not in an automated browser, on a paused
- * page or under `autoQuality=off`; `autoQuality=detect` measures again). */
+ * for this adapter, else the measured tier on a first visit (MEASURED_ON; not in an automated
+ * browser, on a paused page or under `autoQuality=off`, which keep the default; `autoQuality=detect`
+ * measures again). */
 export function chooseQuality( params: PageSettingsQuery, stored: QualityTier | null = null, adapter = '', automated = false ): QualityChoice {
 
 	const slow = Math.max( Number( params.get( 'autoQualitySlow' ) ?? 1 ) || 1, 0.01 );
@@ -162,7 +165,7 @@ export function chooseQuality( params: PageSettingsQuery, stored: QualityTier | 
 	// a paused scene never switches tier: it keeps the default until a running load measures
 	if ( params.has( 'paused' ) ) return { ...base, tier: DEFAULT_QUALITY, source: 'default', why: 'paused: not measured' };
 	const why = ! record ? 'first visit: measuring' : record.adapter !== adapter ? 'GPU changed: measuring' : 'measuring';
-	return { ...base, tier: DEFAULT_QUALITY, source: 'detect', why };
+	return { ...base, tier: MEASURED_ON, source: 'detect', why };
 
 }
 
@@ -205,7 +208,8 @@ export interface DetectView {
 /** Times the GPU over the first frames and picks the tier. With timestamp queries (`timed`), feed it
  * `gpu()` samples; without them it times frames itself on an idle queue (`idle` resolves once the
  * queue's work is done). Run each frame through `frame()`; `onDone` is called once with the record, or
- * null when it gave up (paused, hidden, too few frames): the page then keeps high for this load. */
+ * null when it gave up (paused, hidden, too few frames): the page then keeps the measured tier for
+ * this load. */
 export class QualityDetector {
 
 	pending = true;
@@ -303,12 +307,13 @@ export class QualityDetector {
 
 		const measured = median( this.samples ) * this.choice.slow;
 		const area = v.width * v.height;
-		// the GPU's speed against the fit: the measured frame over the model's high at this scale
+		// the GPU's speed against the fit: the measured frame over the model's measured tier at this scale
 		const model = ( tier: QualityTier, scale: number ) => COST[ tier ].fixed + COST[ tier ].pixel * scale * scale * area / FIT_AREA;
-		const speed = measured / model( 'high', v.scale );
+		const speed = measured / model( MEASURED_ON, v.scale );
 		const predicted = {} as Record<QualityTier, number>;
+		// each tier at its own baseline, the most it renders (its dynamic scale only goes below it)
 		const scaleOf = ( tier: QualityTier ) => renderPixelRatio( v.width, v.height, QUALITY[ tier ].render, false, v.cap );
-		for ( const tier of QUALITY_TIERS ) predicted[ tier ] = + ( speed * model( tier, scaleOf( tier === 'high' ? 'medium' : tier ) ) ).toFixed( 2 );
+		for ( const tier of QUALITY_TIERS ) predicted[ tier ] = + ( speed * model( tier, scaleOf( tier ) ) ).toFixed( 2 );
 		const budget = v.interval - HEADROOM;
 		const tier = [ ...QUALITY_TIERS ].reverse().find( ( t ) => predicted[ t ] <= budget ) ?? QUALITY_TIERS[ 0 ];
 		const record: AutoQualityRecord = {
