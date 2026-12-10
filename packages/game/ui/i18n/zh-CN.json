@@ -331,6 +331,9 @@
 				"high": "8×",
 				"ultra": "16×"
 			},
+			"materials": {
+				"name": "材质质量"
+			},
 			"shadowMap": {
 				"name": "阴影质量"
 			},

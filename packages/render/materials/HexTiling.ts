@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, texture, float, vec2, vec3, vec4, floor, fract, step, sin, cos, pow, max, mix, smoothstep, clamp, sqrt, select } from 'three/tsl';
 import { hash22 } from './ProceduralTextures.ts';
+import { MATERIAL_FULL, materialQuality } from './MaterialQuality.ts';
 
 // Hex-tiling: a texture read without a regular repeat, its grain sharp inside each tile.
 //
@@ -81,13 +82,19 @@ export const HEX_EXPONENT = 7, HEX_CONTRAST = 0.6;
 // so a tile fades out smoothly at the cut rather than popping; the seams between tiles only
 // sharpen a little.
 const SKIP_FROM = 0.03, SKIP_TO = 0.06;
+// Below the full material quality (MaterialQuality.ts) a tile is read from a quarter of the
+// strongest one's weight on: most points then take one read, and the seams between the tiles
+// narrow. At the full quality the factor is exactly 1.
+const LEAN_FROM = 0.25, LEAN_TO = 0.5;
 
 // The three tiles' base weights, those negligible set to zero.
 export function hexBaseWeights( w: V3 ): V3 {
 
 	const b = pow( w, vec3( HEX_EXPONENT ) ).toVar();
 	const top = max( b.x, max( b.y, b.z ) );
-	return b.mul( smoothstep( SKIP_FROM, SKIP_TO, b.div( top ) ) ).toVar();
+	const full = step( MATERIAL_FULL - 0.5, materialQuality );
+	const lean = max( smoothstep( LEAN_FROM, LEAN_TO, b.div( top ) ), vec3( full ) );
+	return b.mul( smoothstep( SKIP_FROM, SKIP_TO, b.div( top ) ) ).mul( lean ).toVar();
 
 }
 

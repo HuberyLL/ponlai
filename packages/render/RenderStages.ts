@@ -91,6 +91,7 @@ import { installOpaquePrepass } from './post/OpaquePrepass.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
 import { GTAO, applyScreenAO, setGtaoSteps } from './post/GTAO.ts';
 import { setDetailDistance } from './vegetation/Lod.ts';
+import { setMaterialQuality } from './materials/MaterialQuality.ts';
 import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
 import { setTextureFiltering } from './materials/TextureFiltering.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
@@ -493,6 +494,8 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	qualityLayer.add( 'textureFiltering', ( q ) => { if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow(); } );
 	// the plants' detail distance (vegetation/Lod.ts): their switches and thinning from the next draw on
 	qualityLayer.add( 'detail', ( q ) => setDetailDistance( q.detailDistance ) );
+	// the materials' quality (materials/MaterialQuality.ts): a uniform their branches read
+	qualityLayer.add( 'materials', ( q ) => setMaterialQuality( q.materialQuality ) );
 	render.applyQuality( quality );
 	scene.add( sky.dome, sky.lightning.group );
 	render.lighting = { skyFill: 1 };

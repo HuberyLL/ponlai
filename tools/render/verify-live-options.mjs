@@ -30,9 +30,9 @@
 // a change to an option, to what an option's setting reaches, or to a one-time bake.
 //
 // Each option is captured in a view where it shows (VIEWS below: the close bamboo view for the
-// surfaces, the sun's filter, the screen-space shades and the falling leaves, the meadow for its
-// density and the detail distance, the sea from its surface for the reef, the water and the mirror,
-// a fair noon otherwise).
+// surfaces and their materials, the sun's filter, the screen-space shades and the falling leaves,
+// the meadow for its density and the detail distance, the sea from its surface for the reef, the
+// water and the mirror, a fair noon otherwise).
 //
 // Usage:
 //   node tools/render/verify-live-options.mjs <baseUrl> <outDir> [--options a,b] [--size WxH@dpr]
@@ -85,7 +85,7 @@ if ( ! baseUrl || ! outDir || args.length !== 2 ) {
 const NOON = { q: 'weather=fair&preset=noon', eval: '' };
 const CLOSE = { q: 'weather=fair&preset=noon', eval: 'const b = isl(); const d = { x: Math.cos( 0.7 ), z: Math.sin( 0.7 ) }; const p = [ b.cx + d.x * b.rx * 0.45, b.top + 1.6, b.cz + d.z * b.rz * 0.45 ]; free( p, [ p[ 0 ] + d.x * 10, p[ 1 ] - 2.2, p[ 2 ] + d.z * 10 ], 55 );' };
 const VIEWS = {
-	filtering: CLOSE, shadowMap: CLOSE, meadowShadows: CLOSE, contactShadows: CLOSE, shadowFilter: CLOSE, ao: CLOSE, particles: CLOSE,
+	filtering: CLOSE, materials: CLOSE, shadowMap: CLOSE, meadowShadows: CLOSE, contactShadows: CLOSE, shadowFilter: CLOSE, ao: CLOSE, particles: CLOSE,
 	vegetation: { q: 'like=meadow-24', eval: '' }, detail: { q: 'like=meadow-24', eval: '' },
 	seaFloor: { q: 'like=water-skim-cliffs', eval: '' }, water: { q: 'like=water-skim-cliffs', eval: '' },
 	reflections: { q: 'like=island-from-sea', eval: '' },

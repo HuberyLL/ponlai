@@ -332,6 +332,9 @@
 				"high": "8×",
 				"ultra": "16×"
 			},
+			"materials": {
+				"name": "Material Quality"
+			},
 			"shadowMap": {
 				"name": "Shadow Quality"
 			},

@@ -4,6 +4,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 import { loadTier, qualityProfile } from '../Quality.ts';
 import { tuneUniform } from '../debug/Tune.ts';
 import { onScreen } from './ScreenView.ts';
+import { MATERIAL_FULL, materialQuality } from '../materials/MaterialQuality.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -257,14 +258,16 @@ function meadowGroundNear( z: F ): F {
 
 /** The blades' shadow on the ground at the view-space point `p` (1 lit): the same march from the
  * ground's own point, as the ground under the blades is not the depth's nearest, on its own terms
- * (GROUND); beyond GROUND_FADE none, or over the whole scene (`SS_SHADOW`) the pixel's shadow. */
+ * (GROUND); beyond GROUND_FADE none, or over the whole scene (`SS_SHADOW`) the pixel's shadow.
+ * Below the full material quality (materials/MaterialQuality.ts) the ground takes that everywhere,
+ * without its march. */
 export function meadowGroundShadow( p: V3 ): F {
 
 	const far = SS_SHADOW ? screenShadowAt() : float( 1 );
 	const shade = far.toVar();
 	// (not in a mirror's draw: the march runs through the scene camera's projection, ScreenView.ts;
 	// nor while the shadows are off)
-	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ).and( onScreen.greaterThan( 0.5 ) ).and( screenShadowView.meadow.greaterThan( 0.5 ) ), () => {
+	If( p.z.greaterThan( - GROUND_FADE[ 1 ] ).and( onScreen.greaterThan( 0.5 ) ).and( screenShadowView.meadow.greaterThan( 0.5 ) ).and( materialQuality.greaterThanEqual( MATERIAL_FULL ) ), () => {
 
 		const lit = SS_SHADOW
 			? march( meadowShadows, p, p.z, meadowGroundView.size, meadowGroundView.proj, meadowGroundView.key, 'y', 'z', GROUND )

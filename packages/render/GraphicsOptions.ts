@@ -148,6 +148,9 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// a taste, as a game's sharpening slider is: no preset sets it
 	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
 	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
+	// which of the materials' costly parts are drawn (the stone's and soil's tiles, the ground's
+	// marched shade)
+	option( 'materials', 'image', [ 'materialQuality' ], levels( QUALITY, [ 'materialQuality' ] ), { preset: true } ),
 	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),

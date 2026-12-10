@@ -193,6 +193,10 @@ export interface QualityProfile {
 	// meadow's) at this share of the design's distances (vegetation/Lod.ts)
 	// runtime: the `detail` part (vegetation/Lod.ts `setDetailDistance`)
 	detailDistance: number;
+	// the materials' quality: which of their costly parts the surfaces draw, 0 to 3 (from 2, all of
+	// them; materials/MaterialQuality.ts)
+	// runtime: the `materials` part (materials/MaterialQuality.ts `setMaterialQuality`: a uniform)
+	materialQuality: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
 	// runtime: the `textureFiltering` part (materials/TextureFiltering.ts `setTextureFiltering`: the
@@ -275,6 +279,7 @@ export const RUNTIME_PARTS = {
 	hazeShadow: [ 'hazeShadowSamples' ],
 	screenShade: [ 'meadowShadows', 'contactShadows', 'ao', 'aoSteps' ],
 	textureFiltering: [ 'textureFiltering' ],
+	materials: [ 'materialQuality' ],
 	detail: [ 'detailDistance' ],
 	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
@@ -314,6 +319,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 16,
 		movingShadowMap: 4096,
 		textureFiltering: 16,
+		materialQuality: 3,
 		detailDistance: 1.5,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 1024,
@@ -346,6 +352,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 8,
 		movingShadowMap: 2048,
 		textureFiltering: 8,
+		materialQuality: 2,
 		detailDistance: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
@@ -387,6 +394,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 8,
 		movingShadowMap: 1024,
 		textureFiltering: 4,
+		materialQuality: 1,
 		detailDistance: 0.75,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
@@ -422,6 +430,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		shadowFilter: 4,
 		movingShadowMap: 0,
 		textureFiltering: 2,
+		materialQuality: 0,
 		detailDistance: 0.5,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
