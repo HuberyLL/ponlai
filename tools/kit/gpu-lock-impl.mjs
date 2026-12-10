@@ -31,11 +31,12 @@
 import './help.mjs';
 import { appPolicy } from './qos.mjs'; // first: every tool that takes the lock runs with the application policy
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync, statSync } from 'node:fs';
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PROJECT from '../project.mjs';
+import { gpuClients, sampleGpuUtilisation } from './gpu-usage.mjs';
 
 // The lock's design.
 //
@@ -244,7 +245,7 @@ function tempRoot() {
 }
 
 /** This implementation's version: the entry (gpu-lock.mjs) loads the highest on the machine. */
-export const LOCK_VERSION = 5;
+export const LOCK_VERSION = 6;
 
 // the environment variables' prefix (`machine.envPrefix`), as every copy of the project names them
 const ENV = PROJECT.machine.envPrefix;
@@ -1219,125 +1220,10 @@ export async function yieldAncestorSlot( label = path.basename( process.argv[ 1 
 
 }
 
-// ------------------------------------------------------------------ GPU utilisation (macOS)
+// ------------------------------------------------------------------ GPU usage (macOS)
 
-/** The GPU's "Device Utilization %" from the IOAccelerator's statistics, or null where unknown. */
-export function gpuUtilisation() {
-
-	if ( process.platform !== 'darwin' ) return Promise.resolve( null );
-	return new Promise( ( resolve ) => {
-
-		execFile( 'ioreg', [ '-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator' ], { timeout: 5000 }, ( error, stdout ) => {
-
-			const values = [ ...( stdout ?? '' ).matchAll( /"Device Utilization %"=(\d+)/g ) ].map( ( m ) => Number( m[ 1 ] ) );
-			resolve( error || values.length === 0 ? null : Math.max( ...values ) );
-
-		} );
-
-	} );
-
-}
-
-// GPU time per process: the Apple GPU driver keeps each client's accumulated GPU time (ns) in the
-// I/O registry, so two snapshots name whatever else is rendering. ioreg lists a client's
-// properties alphabetically, its "AppUsage" before its "IOUserClientCreator", so the time is
-// attributed per client node (from one "+-o" line to the next): read line by line it went to the
-// client listed before, and named the wrong process (another app's idle client) for a busy one.
-function gpuTimes() {
-
-	return new Promise( ( resolve ) => {
-
-		execFile( 'ioreg', [ '-r', '-c', 'AGXDeviceUserClient', '-l', '-w', '0' ], { timeout: 5000, maxBuffer: 1 << 26 }, ( error, stdout ) => {
-
-			if ( error ) return resolve( null );
-			const times = new Map();
-			let creator = null, ns = 0;
-			const flush = () => {
-
-				if ( creator ) times.set( creator, ( times.get( creator ) ?? 0 ) + ns );
-				creator = null;
-				ns = 0;
-
-			};
-			for ( const line of stdout.split( '\n' ) ) {
-
-				if ( line.includes( '+-o ' ) ) { flush(); continue; }
-				const c = line.match( /"IOUserClientCreator" = "pid (\d+), ([^"]*)"/ );
-				if ( c ) { creator = `${ c[ 2 ] } (pid ${ c[ 1 ] })`; continue; }
-				if ( line.includes( '"AppUsage"' ) ) ns += [ ...line.matchAll( /"accumulatedGPUTime"=(\d+)/g ) ].reduce( ( a, m ) => a + Number( m[ 1 ] ), 0 );
-
-			}
-			flush();
-			resolve( times );
-
-		} );
-
-	} );
-
-}
-
-/** The processes that used the GPU over `seconds`, busiest first: [ { name, percent } ] (macOS
- * with an Apple GPU; null elsewhere), the `limit` busiest (profile-frame's load timeline takes
- * them all). */
-export async function gpuClients( seconds = 2, limit = 6 ) {
-
-	if ( process.platform !== 'darwin' ) return null;
-	const a = await gpuTimes();
-	const t0 = process.hrtime.bigint();
-	await new Promise( ( resolve ) => setTimeout( resolve, seconds * 1000 ) );
-	const b = await gpuTimes();
-	const elapsed = Number( process.hrtime.bigint() - t0 );
-	if ( ! a || ! b ) return null;
-	return [ ...b ].map( ( [ name, ns ] ) => ( { name, percent: + ( ( ns - ( a.get( name ) ?? 0 ) ) / elapsed * 100 ).toFixed( 1 ) } ) )
-		.filter( ( c ) => c.percent >= 0.5 ).sort( ( x, y ) => y.percent - x.percent ).slice( 0, limit );
-
-}
-
-/** Samples the utilisation for `seconds` (every 0.25 s): { mean, max, samples }. */
-export async function sampleGpuUtilisation( seconds = 3 ) {
-
-	const samples = [];
-	const end = Date.now() + seconds * 1000;
-	while ( Date.now() < end ) {
-
-		const value = await gpuUtilisation();
-		if ( value === null ) return null;
-		samples.push( value );
-		await new Promise( ( resolve ) => setTimeout( resolve, 250 ) );
-
-	}
-	const mean = samples.reduce( ( a, b ) => a + b, 0 ) / samples.length;
-	return { mean: + mean.toFixed( 1 ), max: Math.max( ...samples ), samples: samples.length };
-
-}
-
-/** Checks that nothing else is rendering before a measurement (call it while holding the lock,
- * so none of our own runs are). Above `threshold` % it warns and waits up to `wait` seconds for
- * the GPU to settle. Returns { idle, contended, waitedMs, samples: [...] }. */
-export async function waitForIdleGpu( { threshold = 15, seconds = 3, wait = 60, log = console.error } = {} ) {
-
-	const started = Date.now();
-	const history = [];
-	for ( ;; ) {
-
-		const sample = await sampleGpuUtilisation( seconds );
-		if ( sample === null ) return { idle: null, contended: false, waitedMs: 0, samples: history, note: 'utilisation unavailable' };
-		history.push( sample );
-		if ( sample.mean <= threshold ) return { idle: sample, contended: false, waitedMs: Date.now() - started, samples: history };
-		const waited = Date.now() - started;
-		const clients = await gpuClients( 1 );
-		const who = clients?.length ? `: ${ clients.map( ( c ) => `${ c.name } ${ c.percent } %` ).join( ', ' ) }` : '';
-		if ( waited > wait * 1000 ) {
-
-			log( `[gpu-lock] the GPU is still ${ sample.mean } % busy after ${ Math.round( waited / 1000 ) } s${ who }: contended` );
-			return { idle: sample, contended: true, waitedMs: waited, samples: history, clients };
-
-		}
-		if ( history.length === 1 ) log( `[gpu-lock] the GPU is ${ sample.mean } % busy (max ${ sample.max } %) with no locked run${ who }; waiting up to ${ wait } s` );
-
-	}
-
-}
+// in gpu-usage.mjs; re-exported so the entry (gpu-lock.mjs) finds them in either copy of the lock
+export { gpuUtilisation, gpuClients, otherGpuShare, sampleGpuUtilisation, waitForIdleGpu } from './gpu-usage.mjs';
 
 // ------------------------------------------------------------------ estimated wait
 

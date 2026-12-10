@@ -4,7 +4,7 @@
 
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { leaseGpuLock, waitForIdleGpu, gpuClients } from '../../kit/gpu-lock.mjs';
+import { leaseGpuLock, waitForIdleGpu } from '../../kit/gpu-lock.mjs';
 import { markSlices } from '../../kit/load-timeline.mjs';
 import { CONTENDED_OK, DISPLAY, IDLE_THRESHOLD, IDLE_WAIT, WINDOW } from './options.mjs';
 import { state } from './state.mjs';
@@ -16,7 +16,7 @@ import { fmt } from './report.mjs';
 
 export const sleep = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
 // an idle check's figure, as the log and summary give it (see idleCheck)
-export const idleText = ( idle ) => idle?.by === 'clients' ? `other GPU clients ${ idle.idle?.mean ?? '?' } % (this run's Chrome and WindowServer left out)` : `GPU idle ${ idle?.idle?.mean ?? '?' } %`;
+export const idleText = ( idle ) => idle?.by === 'clients' ? `other GPU clients ${ idle.idle?.mean ?? '?' } % (this run's Chrome and WindowServer left out)` : `GPU utilisation ${ idle?.idle?.mean ?? '?' } %`;
 
 // The run's own idle check (state.startIdle) stands for the first load's check.
 export function loadIdle( log ) {
@@ -27,23 +27,21 @@ export function loadIdle( log ) {
 
 }
 
-// The idle checks (the opening one, a load's, a scene's hold taken again) in full-screen display
-// mode judge the GPU's clients, not its utilisation. Measured during a full-screen run:
-// before the kiosk window opened, WindowServer took 16-20 % of the GPU's time, another app's
-// helper 8-16 % and another Chrome 5-11 %; with the window up, the profiled Chrome took 80-90 %,
-// WindowServer 2-10 %, and the others fell below 0.5 %, coming back as soon as the run ended. Full
-// screen removes the load the utilisation counted, so judged by it the opening check refused runs
-// (exit 3) or forced --contended for nothing. So with the kiosk window up (the check runs after the
-// browser opens, on its blank page or with the pages stopped), the check sums the GPU time of the
-// clients other than this run's Chrome (the browser's pid and its descendants, the GPU process
-// among them) and WindowServer, whose remaining share presents this run's window, as a player's
-// display does: part of what --display measures, not contention. With `--window WxH` the other
-// windows stay on screen and their load is real: the utilisation check stays, as headless.
+// The idle checks (the opening one, a load's, a scene's hold taken again) judge the share of the
+// GPU's time that other clients take, leaving out this run's Chrome (the browser's pid and its
+// descendants, the GPU process among them, once it is open) and WindowServer, as the load
+// timeline does (tools/kit/gpu-usage.mjs `waitForIdleGpu` has the measurements against the GPU's
+// utilisation).
+// In full-screen display mode the check runs with the kiosk window up (on its blank page or with
+// the pages stopped): before the window opened, WindowServer took 16-20 % of the GPU's time,
+// another app's helper 8-16 % and another Chrome 5-11 %; with the window up the profiled Chrome took
+// 80-90 %, WindowServer 2-10 %, and the others fell below 0.5 %, coming back once the run ended.
+// With `--window WxH` the other windows stay on screen and their load counts.
 export const FULL_SCREEN = DISPLAY && ! WINDOW;
 export function idleCheck( { seconds = 2, wait, log = console.error } ) {
 
-	if ( FULL_SCREEN && state.runChromePid ) return waitForIdleClients( { seconds, wait, log } );
-	return waitForIdleGpu( { threshold: IDLE_THRESHOLD, seconds, wait, log } );
+	const own = () => state.runChromePid ? processTree( state.runChromePid ) : new Set();
+	return waitForIdleGpu( { threshold: IDLE_THRESHOLD, seconds, wait, log, own } );
 
 }
 // the pids of a process and its descendants
@@ -61,39 +59,6 @@ function processTree( root ) {
 	const tree = new Set( [ root ] );
 	for ( const pid of tree ) for ( const child of children.get( pid ) ?? [] ) tree.add( child );
 	return tree;
-
-}
-// As waitForIdleGpu (gpu-lock.mjs), but by the GPU time of the clients other than the run's Chrome
-// and WindowServer (gpuClients: each process's share of the GPU's time over `seconds`): their sum
-// stands for the utilisation, against the same --idle-threshold. Same result, plus `by: 'clients'`
-// and the clients left out (`excluded`).
-async function waitForIdleClients( { seconds, wait, log } ) {
-
-	const started = Date.now();
-	const history = [];
-	for ( ;; ) {
-
-		const all = await gpuClients( seconds );
-		if ( all === null ) return waitForIdleGpu( { threshold: IDLE_THRESHOLD, seconds, wait, log } );
-		const own = processTree( state.runChromePid );
-		const pidOf = ( c ) => Number( c.name.match( /\(pid (\d+)\)$/ )?.[ 1 ] );
-		const mine = ( c ) => own.has( pidOf( c ) ) || /^WindowServer\b/.test( c.name );
-		const clients = all.filter( ( c ) => ! mine( c ) ), excluded = all.filter( mine );
-		const sum = r2( clients.reduce( ( a, c ) => a + c.percent, 0 ) );
-		const sample = { mean: sum, max: sum, samples: 1 };
-		history.push( sample );
-		const result = { idle: sample, contended: false, waitedMs: Date.now() - started, samples: history, clients, excluded, by: 'clients' };
-		if ( sum <= IDLE_THRESHOLD ) return result;
-		const who = `: ${ clients.map( ( c ) => `${ c.name } ${ c.percent } %` ).join( ', ' ) }`;
-		if ( result.waitedMs > wait * 1000 ) {
-
-			log( `[profile] the GPU's other clients still take ${ sum } % after ${ Math.round( result.waitedMs / 1000 ) } s${ who }: contended` );
-			return { ...result, contended: true };
-
-		}
-		if ( history.length === 1 ) log( `[profile] the GPU's other clients take ${ sum } %${ who } (this run's Chrome and WindowServer left out); waiting up to ${ wait } s` );
-
-	}
 
 }
 

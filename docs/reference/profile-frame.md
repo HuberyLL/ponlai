@@ -486,22 +486,28 @@ while the request waits.
 
 ### Idle checks
 
-Before it measures, the run checks that nothing else keeps the GPU busy: the GPU's utilisation must
-fall below `--idle-threshold` (15 %). If another client still keeps it busy after `--idle-wait`
-seconds (20; 60 in reload mode), the run names the client, measures nothing, releases the lock and
-exits with 3: a contended run's frame rates and verdicts prove nothing. Stop the client and run
+Before it measures, the run checks that nothing else keeps the GPU busy: the share of the GPU's
+time taken by clients other than the run's Chrome and the window server (WindowServer) must fall
+below `--idle-threshold` (15 %), as the [load timeline](#load-timeline) judges the run. If
+another client still keeps it busy after `--idle-wait` seconds (20; 60 in reload mode), the run
+names the client, measures nothing, releases the lock and exits with 3: a contended run's frame
+rates and verdicts prove nothing. Stop the client and run
 again, or pass `--contended` to measure anyway, with the results marked as contended. The opening
 check also counts as the first load's check. A later page load that finds the GPU busy still marks
 its results as contended. When the run takes the lock again between scenes, it checks the GPU too.
 If the GPU is still busy after `--idle-wait`, the run stops with the finished scenes written and
 exits with 3, unless `--contended` is given (then that scene is marked as contended).
 
+The check does not read the GPU's utilisation, which is the time the GPU was busy rather than the
+work it did. A light app keeps the GPU at its lowest clock, where little work fills much time:
+with a card game open, the utilisation read 11–46 % while the game drew a few percent of the GPU's
+capacity, and once a run loaded the GPU, the clients outside the run took 0.7 % of its time. A
+client that really competes keeps its share under load.
+
 In full-screen `--display`, the checks run with the run's window up (the opening check on its
-blank page). They sum the GPU time of the clients other than the run's Chrome and the window
-server (WindowServer). Full screen hides the other windows and they stop drawing, so the
-utilisation measured before the window opened counted a load the run never meets. With `--window`,
-the check stays the utilisation check, since the other windows stay on screen and their load is
-real.
+blank page). Full screen hides the other windows and they stop drawing, so a check before the
+window opened would count a load the run never meets. With `--window`, the other windows stay on
+screen and their load counts.
 
 ### Load timeline
 
