@@ -87,8 +87,8 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buff
   `PARKED_WEATHER`) need no support but keep compiling and loading by name.
 - The performance target is ultra at native 4K, every setting at its most, at 60 fps with TAA
   (`Quality.ts`; `docs/reference/profile-frame.md`): measured and reported, not a merge gate.
-  A lower tier or a graphics option's lower level (`app/Graphics.ts`) may draw with a cheaper
-  method, not only fewer samples. Ultra is the reference and every tool's default. Load-time
+  A lower tier (`app/Graphics.ts`) may draw with a cheaper method, from shared code: content never
+  has a version per tier (`Quality.ts`). Ultra is the reference and every tool's default. Load-time
   settings are read once at load: changing them reloads the page.
 - A URL option is declared in the settings table of the lowest layer that reads it, and read only
   through `Settings.ts`'s reader (rule 14; partly: `verify-settings`, `verify-layers`). The render

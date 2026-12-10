@@ -33,7 +33,14 @@
 // Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
 // any mode over it). Without a temporal resolve geometric edges alias by a pixel's
 // step and the meadow's widened blades are kept whole or dropped by their hash (Grass.ts), so no
-// tier runs `off`. A lower tier may draw with a cheaper method, not only fewer samples.
+// tier runs `off`.
+//
+// A lower tier may draw with a cheaper method, not only fewer samples. The method lives in the
+// shared code that draws every piece of content of its kind (the materials' tiling, the plants'
+// instancing and levels, a pass, the meadow, the sea's floor), as an engine's scalability settings
+// do, so new content follows every tier with no version of its own: a plant kind or a pass names
+// only the setting that governs its cost (docs/reference/extension-points.md). A method that would
+// need each piece of content made again per tier is not a tier's method.
 //
 // Two kinds of setting:
 // - load-time: compiled into materials or the frame graph (shader loops, pass structure, map
