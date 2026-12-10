@@ -30,20 +30,27 @@ function stutterLines( scenes ) {
 
 	const lines = [ '### Stutters', '',
 		'A stutter is a run of frames shown at least one display refresh later than the pace of the 2 s around them (the median number of refreshes a frame lasts). ' +
-		'Missed: the refreshes those frames missed. Cause: of each event\'s longest frame, as for the hitches.', '',
+		'Missed: the refreshes those frames missed. Cause: of each event\'s longest frame, as for the hitches. ' +
+		'On the display, the rows marked shown judge the frames the compositor presented: `rendered late` is a rendered stutter reaching the screen, `shown late` a frame rendered on pace and presented late.', '',
 		'| scene | refresh | stutters | per minute | late frames | refreshes missed | causes |', '|---|---|---|---|---|---|---|' ];
 	for ( const [ scene, r ] of Object.entries( scenes ) ) {
 
-		const st = r.stutters;
-		if ( st ) lines.push( `| ${ scene }${ r.contended ? ' (contended)' : '' } | ${ fmt( st.refresh ) } ms | ${ st.count } | ${ fmt( st.perMinute ) } | ${ st.lateFrames } | ${ st.missed } | ${ Object.entries( st.causes ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || '–' } |` );
+		for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
+
+			if ( st ) lines.push( `| ${ scene }${ label }${ r.contended ? ' (contended)' : '' } | ${ fmt( st.refresh ) } ms | ${ st.count } | ${ fmt( st.perMinute ) } | ${ st.lateFrames } | ${ st.missed } | ${ Object.entries( st.causes ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || '–' } |` );
+
+		}
 
 	}
 	lines.push( '' );
 	for ( const [ scene, r ] of Object.entries( scenes ) ) {
 
-		const st = r.stutters;
-		if ( ! st?.list.length ) continue;
-		lines.push( `${ scene }${ st.list.length < st.count ? ` (the first ${ st.list.length })` : '' }: ` + st.list.map( ( e ) => `${ e.t } s ${ e.worst } ms (${ e.missed } missed at pace ${ e.pace }, ${ e.cause }${ e.near ? `; near ${ e.near.join( ', ' ) }` : '' })` ).join( '; ' ), '' );
+		for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
+
+			if ( ! st?.list.length ) continue;
+			lines.push( `${ scene }${ label }${ st.list.length < st.count ? ` (the ${ st.list.length } that missed the most)` : '' }: ` + st.list.map( ( e ) => `${ e.t } s ${ e.worst } ms (${ e.missed } missed at pace ${ e.pace }, ${ e.cause }${ e.near ? `; near ${ e.near.join( ', ' ) }` : '' })` ).join( '; ' ), '' );
+
+		}
 
 	}
 	if ( Object.values( scenes ).some( ( r ) => r.play ) ) {
@@ -130,7 +137,7 @@ export function markdownProfile( meta, runs ) {
 			lines.push( '' );
 
 		}
-		if ( Object.values( run.scenes ).some( ( r ) => r.stutters ) ) lines.push( ...stutterLines( run.scenes ) );
+		if ( Object.values( run.scenes ).some( ( r ) => r.stutters || r.display?.stutters ) ) lines.push( ...stutterLines( run.scenes ) );
 		if ( Object.values( run.scenes ).some( ( r ) => r.instruments ) ) lines.push( ...instrumentsLines( run.scenes ) );
 		const s = run.loads[ 0 ]?.startup;
 		if ( s ) lines.push( `Startup (${ k === 0 ? 'first load, cold shader cache' : 'first load of this run' }): ${ startupLine( s ) }`, '' );

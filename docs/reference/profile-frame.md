@@ -194,7 +194,8 @@ stutters, while one frame of three refreshes at that pace is one. Late frames at
 apart are one stutter. Each stutter reports the
 refreshes it missed and the cause of its longest frame, found as for the hitches (a pass that rose
 on the GPU's timeline, a pipeline compile, the tick's JavaScript). Summary.md's Stutters section
-lists them per scene, with their rate per minute.
+lists them per scene, with their rate per minute; past 60 in a scene, the 60 that missed the most. On
+the display, the frames the compositor presented are judged too ([Display mode](#display-mode)).
 
 The older hitch rule, a frame over 25 ms and over 1.5 times the median, misses a refresh missed at a
 pace of 2 (a 50 ms frame among 33 ms ones, which it catches only when jitter makes it 50.1 ms)
@@ -414,6 +415,10 @@ Besides the usual figures, each scene reports, counted in display refreshes, the
 the frames the scene rendered and between the frames the compositor presented (from a trace of
 Chrome's frame pipeline). It also reports the share of intervals that change cadence (judder at a
 steady pace), and how much the camera's turning speed changes from frame to frame while it turns.
+The presented frames are judged for [stutters](#stutters) as the rendered ones are, in the rows
+marked shown, since a rendered frame's interval falls on vblanks however late the GPU finishes it.
+A presented stutter is `rendered late` when a rendered frame missed its pace just before it (the
+rendered row gives that frame's cause), else `shown late`: rendered on pace and presented late.
 
 A window covers the screen while the run lasts. Keep the runs short (at most 3 scenes), and close
 other pages and animated windows. The window server itself took 15-30 % of the GPU's time during
