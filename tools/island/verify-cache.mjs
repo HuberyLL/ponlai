@@ -7,7 +7,10 @@
 // its import graph from the script itself. The walk reads the specifiers in the source text (static
 // and dynamic imports and re-exports, `new URL( '...', import.meta.url )` for workers, Vite's
 // `ssrLoadModule( '/packages/...' )`), resolves the relative and root ones to files in the repository and
-// follows them, so a comment changed anywhere in the generator invalidates the record. A type-only
+// follows them. A script's or module's contents are hashed as TypeScript's transpiler emits them, its
+// comments removed (`runtimeText`): what runs is the emitted code, so a change to a comment or a type
+// alone keeps the record, while any change to the code a run executes invalidates it. A `/*!`
+// notice stays in the emit. Every other file (package-lock.json, JSON data) is hashed as it is. A type-only
 // import or re-export (`import type`, `export type ... from`) is not followed: TypeScript erases it
 // whatever its settings, so it loads nothing (one with a type among values, `import { type A, b }`,
 // is followed, as it loads its module). Packages
@@ -27,6 +30,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { ROOT as TOP } from '../kit/root.mjs';
 
 // the repository's root, with its trailing separator (a file under it starts with it)
@@ -44,6 +48,19 @@ const TYPE_ONLY = /\b(?:import|export)\s+type\s+[^;'"]*?\bfrom\s*['"][^'"\n]+['"
 const EXTENSIONS = [ '', '.ts', '.mts', '.mjs', '.js', '/index.ts', '/index.js' ];
 
 const sha256 = ( data ) => createHash( 'sha256' ).update( data ).digest( 'hex' );
+
+const SCRIPT = /\.(?:ts|mts|js|mjs)$/;
+const EMIT = { removeComments: true, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext };
+
+// A file's contents as the key sees them: a script's emitted code without its comments (the
+// transpiler's own output, so it parses rather than guesses where a comment starts: a `//` in a string
+// or a regular expression stays), any other file's bytes.
+function runtimeText( file ) {
+
+	const bytes = readFileSync( join( ROOT, file ) );
+	return SCRIPT.test( file ) ? ts.transpileModule( bytes.toString( 'utf8' ), { fileName: file, compilerOptions: EMIT } ).outputText : bytes;
+
+}
 
 function resolveFile( from, specifier ) {
 
@@ -150,7 +167,7 @@ export function verifyCache( scriptUrl ) {
 	const args = process.argv.slice( 2 ).filter( ( a ) => a !== '--force' );
 	const files = sourceGraph( script );
 	const lines = [ `node ${ process.version }`, `script ${ name }`, `args ${ JSON.stringify( args ) }` ];
-	for ( const file of files ) lines.push( `${ file } ${ sha256( readFileSync( join( ROOT, file ) ) ) }` );
+	for ( const file of files ) lines.push( `${ file } ${ sha256( runtimeText( file ) ) }` );
 	const key = sha256( lines.join( '\n' ) );
 	const path = join( storeDir(), `${ key }.json` );
 
