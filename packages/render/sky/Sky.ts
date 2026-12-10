@@ -29,7 +29,7 @@ import type { SkyTables } from '../look/SkyLook.ts';
 import type { DayCycleSnapshot } from './DayCycle.ts';
 import type { WeatherState } from './Weather.ts';
 import { bakeColour, dirToEquirect, discCloudTransmittance, domeColour, equirectToDir, lendLand } from './SkyDome.ts';
-import { abortSlices, bake, finishSlices, runSlices, startSlices, type Slice } from './SkyBake.ts';
+import { abortSlices, bake, finishSlices, runSlices, SLICE_PASSES, startSlices, type Slice } from './SkyBake.ts';
 import { trackSky } from './SkyTrack.ts';
 import { markSkyRetune } from './SkyRetune.ts';
 
@@ -162,11 +162,6 @@ export interface SkyEndpoint {
 	// the power of two its panorama is stored at (the bake's `panoramaStops`)
 	stops: number;
 }
-
-// Render passes of a periodic bake per frame after its first (the panoramas): the conversion to
-// the source cube and each level's filter, a cube (six passes, one a face) each. A frame takes
-// whole steps up to this many passes: one cube a frame.
-const SLICE_PASSES = 6;
 
 function makeEndpoint(): SkyEndpoint {
 
@@ -784,6 +779,9 @@ export class Sky {
 
 		if ( ! ( Number.isInteger( Math.log2( width ) ) && width >= 64 ) ) throw new RangeError( 'The environment source width must be a power of two of at least 64' );
 		if ( width === this.reflectionSource.width ) return;
+		// A periodic bake under way drew into the source at its old size and would go on in bands of
+		// that size: it ends unpublished, and the retune below bakes the sky again.
+		if ( this.slices.length > 0 ) abortSlices( this );
 		this.reflectionSource.setSize( width, width / 2 );
 		if ( this.initialized ) markSkyRetune();
 

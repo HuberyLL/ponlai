@@ -203,16 +203,17 @@ ultra reported 769 hitches uncapped, where the same window under vsync counted 2
 Without vsync no stutters are counted, since the intervals then measure the queue, not the display.
 
 To see the judgement catch a known fault and pass without it, measure the same view with the sky's
-periodic bake and with the bake stopped:
+periodic bakes drawn whole in one frame, the old path (`packages/render/sky/SkyBake.ts`), and as
+they run, spread over frames:
 
 ```bash
-node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user
 node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user \
-  --eval "s.applyQuality( { skyUpdateInterval: 1e6 } )"
+  --eval "s.flags.skyWholeBake = true"
+node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user
 ```
 
-At ultra, the first run counted 77 stutters in the minute, 61 of them caused by the sky bake; the
-second counted none, with no frame over two refreshes.
+At ultra, the first run counted 117 stutters in the minute, 108 of them caused by the sky bake; the
+second counted 3, none of them the sky's.
 
 ### Play run
 
