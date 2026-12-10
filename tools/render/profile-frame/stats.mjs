@@ -133,6 +133,9 @@ export function summarise( frames ) {
 		outsideWait: stats( of( 'outsideWait' ) ),
 		gap: stats( of( 'gap' ) ),
 		calls: Math.round( mean( frames.map( ( f ) => f.calls ) ) ), triangles: Math.round( mean( frames.map( ( f ) => f.triangles ) ) ),
+		// the counts of a typical frame: work that runs on some frames only (bakes, a shadow map's steps)
+		// moves the means above by where it falls, not by what the frame draws
+		counts: { calls: quantile( frames.map( ( f ) => f.calls ), 0.5 ), triangles: quantile( frames.map( ( f ) => f.triangles ), 0.5 ) },
 		passes: Math.round( mean( frames.map( ( f ) => f.passes ) ) ),
 		timedFrames: timed.length,
 		missingPasses: frames.reduce( ( a, f ) => a + f.missing, 0 ),

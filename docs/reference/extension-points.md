@@ -14,6 +14,7 @@ Contents:
 - [Extra passes](#extra-passes)
 - [Scene events](#scene-events)
 - [Histories](#histories)
+- [Content the profiler measures](#content-the-profiler-measures)
 - [What checks a registration](#what-checks-a-registration)
 
 A layer above the render pipeline imports everything it uses from the render pipeline through the
@@ -157,6 +158,14 @@ The render pipeline's table of how each history is cleared is `render.history`
   runs in the order registered.
 - `node tools/island/verify-scene-jump.mjs` checks that a page after a scene jump draws what a fresh
   load draws (its header).
+
+## Content the profiler measures
+
+A plant kind joins the scene's content list (`packages/render/ContentList.ts`) when it is placed.
+Other content that a layer adds to the scene, such as a new kind of creature or prop, is added by
+that layer with `render.content.add( name, objects )`, so that the profiler's `--content` measures
+what it costs ([Frame profiler](profile-frame.md#content)). A run warns about named top-level scene
+objects that no kind covers.
 
 ## What checks a registration
 

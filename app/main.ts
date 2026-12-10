@@ -116,6 +116,14 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 			// loaded only here, so the art-review page does not carry the game's code
 			const { Game } = await import( '../packages/game/index.ts' );
+			// the game's islanders and buildings for the profiler's content list
+			// (packages/render/ContentList.ts): its view groups them, and a loaded game makes its view
+			// again, so they are found when read
+			const gameGroup = ( name: string ) => () => [ render.scene.getObjectByName( 'game' )?.getObjectByName( name ) ].filter( ( o ) => o !== undefined );
+			render.content.add( 'islanders', gameGroup( 'islanders' ) );
+			render.content.add( 'buildings', gameGroup( 'buildings' ) );
+			// the ring under the pointer while a building is placed (PlacementPreview.ts), at the scene's top
+			render.content.add( 'placement ring', () => [ render.scene.getObjectByName( 'chestPreview' ) ].filter( ( o ) => o !== undefined ) );
 			page.game = await Game.start( {
 				params, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
@@ -143,6 +151,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 
 			island.characters = new Villagers( await island.buildIslander( island.islanderBuild.proportions ), island.walk, surfaceHeights( island.data ) );
 			render.scene.add( island.characters.group );
+			// the islanders for the profiler's content list (packages/render/ContentList.ts)
+			render.content.add( 'islanders', [ island.characters.group ] );
 
 		}
 		render.mark( 'villagers' );

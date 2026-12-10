@@ -3,8 +3,10 @@
 // It answers what a frame costs and where the time goes: the frame interval (median, p95, p99), the
 // GPU time per pass (timestamp queries, labelled by `packages/render/debug/FrameProfiler.ts` through
 // `?profile`), the tick's JavaScript time, hitches with their cause, and the startup. It also
-// measures an A/B between two builds (`--compare`) or two states of one page (`--toggle`), judges
-// whether a chosen frame rate holds (`--accept`), and measures pacing on the real display (`--display`). A
+// measures an A/B between two builds (`--compare`) or two states of one page (`--toggle`), what
+// removing each kind of the scene's content saves per pass, with its counts (`--content`), judges
+// whether a chosen frame rate holds (`--accept`), and measures pacing on the real display
+// (`--display`). A
 // performance change is measured with it on a production build, before and after. The scenes, the
 // modes, how a run holds the GPU lock and how to read the results: docs/reference/profile-frame.md.
 // The steps for a change: skills/measuring-performance-changes/SKILL.md.
@@ -16,6 +18,7 @@
 //   node tools/render/profile-frame.mjs [url] [options]
 //   node tools/render/profile-frame.mjs --compare urlA urlB [--eval-a js] [--eval-b js] [options]
 //   node tools/render/profile-frame.mjs [url] --toggle "js using s and on" [options]
+//   node tools/render/profile-frame.mjs [url] --content [--kinds grass,terrain] [options]
 //   node tools/render/profile-frame.mjs [url] --accept [--strict]
 //   node tools/render/profile-frame.mjs --display [--window WxH] [--compare urlA urlB]
 //   node tools/render/profile-frame.mjs --report <dir> | <dir>/profile.json | <dir>/scenes.jsonl
@@ -43,6 +46,8 @@
 //   --min-slices n         adaptive stop from n slices (default 4 with --display, else --slices: off)
 //   --stop-margin, --stop-width  adaptive stop thresholds (0.1, 0.02 with --display; else 0.2, 0.05)
 //   --toggle js            A/B inside one page; --block, --blocks, --lag (default 60, 8, 30)
+//   --content              the toggle's A/B once per kind of the page's content list, hidden in B
+//   --kinds a,b            with --content, those kinds only (default every kind)
 //   --eval js              run in the page per scene; --eval-a, --eval-b on one page of a compare
 //   --q query              extra URL options for every page
 //   --scales a,b,c         repeat the run at each render scale
@@ -105,7 +110,7 @@ import path from 'node:path';
 import { withGpuLock } from '../kit/gpu-lock.mjs';
 import { announceHeadedRun } from '../kit/display-gate.mjs';
 import { startLoadTimeline } from '../kit/load-timeline.mjs';
-import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
+import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, CONTENT, KINDS, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
 import { state } from './profile-frame/state.mjs';
 import { acceptance, r2 } from './profile-frame/stats.mjs';
 import { guarded, hung, newRun, progress, progressAt, spoiled } from './profile-frame/guard.mjs';
@@ -115,6 +120,7 @@ import { pct } from './profile-frame/display.mjs';
 import { pageNames, plan, runPage, runPair, runToggle, runVariant, scaleText } from './profile-frame/runs.mjs';
 import { compareMarkdown, compareReport, hungMarkdown, markdownProfile, mergeModes, sliceMarkdown, sliceReport, unfinishedReport } from './profile-frame/report.mjs';
 import { chromeVersion, close, open, preload } from './profile-frame/browser.mjs';
+import { contentMarkdown, contentReports, contentToggles } from './profile-frame/content.mjs';
 
 async function main() {
 
@@ -202,7 +208,7 @@ async function main() {
 			// the browser opens now (its blank page draws nothing: the idle check stands for the first
 			// load's, as before)
 			if ( ! FULL_SCREEN ) await openRun();
-			console.error( `[profile] ${ idleText( gpuIdle ) } (max ${ gpuIdle.idle?.max ?? '?' } %)${ gpuIdle.contended ? ', CONTENDED' : '' }; Chrome: ${ executablePath ?? 'Playwright Chromium' }; mode ${ TOGGLE ? 'toggle' : MODE }${ VSYNC ? ', vsync' : ', uncapped' }${ ACCEPT ? `, accept at ${ TARGET } ms` : '' }` );
+			console.error( `[profile] ${ idleText( gpuIdle ) } (max ${ gpuIdle.idle?.max ?? '?' } %)${ gpuIdle.contended ? ', CONTENDED' : '' }; Chrome: ${ executablePath ?? 'Playwright Chromium' }; mode ${ CONTENT ? 'content' : TOGGLE ? 'toggle' : MODE }${ VSYNC ? ', vsync' : ', uncapped' }${ ACCEPT ? `, accept at ${ TARGET } ms` : '' }` );
 			// a run that stops making progress outside a scene (a scene's hang is `guarded`'s) fails
 			// rather than holding the lock
 			progress();
@@ -218,18 +224,32 @@ async function main() {
 			const meta = {
 				label: LABEL, url: URL_A, viewport: { width: W, height: H, scale: SCALE }, quality: QUALITY, warmup: WARMUP, seconds: SECONDS, orbit: ORBIT,
 				chrome: version, args: CHROME_ARGS, gpuIdle, started: new Date().toISOString(), fresh: FRESH, eval: opt( 'eval', '' ), extraQuery: EXTRA_Q,
-				mode: TOGGLE ? 'toggle' : MODE, worldCache: WORLD_CACHE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, preload: preloaded,
+				mode: CONTENT ? 'content' : TOGGLE ? 'toggle' : MODE, worldCache: WORLD_CACHE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, preload: preloaded,
 			};
 			const evals = [ opt( 'eval-a', opt( 'eval', '' ) ), opt( 'eval-b', opt( 'eval', '' ) ) ];
 			const tsModes = TIMESTAMP_MODE === 'both' ? [ true, false ] : [ TIMESTAMP_MODE !== 'off' ];
-			if ( TOGGLE ) meta.compare = { A: `${ URL_A } with on = false`, B: `${ URL_A } with on = true`, toggle: TOGGLE, block: BLOCK, blocks: BLOCKS, lag: LAG };
+			if ( CONTENT ) meta.compare = { A: 'each kind shown', B: 'each kind hidden', kinds: KINDS, block: BLOCK, blocks: BLOCKS, lag: LAG };
+			else if ( TOGGLE ) meta.compare = { A: `${ URL_A } with on = false`, B: `${ URL_A } with on = true`, toggle: TOGGLE, block: BLOCK, blocks: BLOCKS, lag: LAG };
 			else if ( COMPARE && MODE === 'page' ) meta.compare = { A: COMPARE[ 0 ], B: COMPARE[ 1 ], evalA: evals[ 0 ], evalB: evals[ 1 ], slices: SLICES, minSlices: MIN_SLICES, stopMargin: STOP_MARGIN, stopWidth: STOP_WIDTH, slice: SLICE, settle: SETTLE, front: true };
 			else if ( COMPARE ) meta.compare = { A: COMPARE[ 0 ], B: COMPARE[ 1 ], evalA: evals[ 0 ], evalB: evals[ 1 ] };
 			if ( SCALES.length ) meta.scales = SCALES;
 			if ( ACCEPT ) meta.accept = { target: TARGET, limit: r2( TARGET + TARGET_SLACK ), maxFrame: ACCEPT_MAX };
 			// the meta known at the start, for --report on a run that does not finish
 			await writeFile( path.join( OUT, 'meta.json' ), JSON.stringify( meta, null, 1 ) );
-			if ( TOGGLE || ( COMPARE && MODE === 'page' ) ) {
+			if ( CONTENT ) {
+
+				// each kind of the content list hidden in turn, in one page load (content.mjs)
+				const pairs = {}, info = {};
+				await guarded( sceneNames, ( scene ) => Object.keys( pairs ).length > 0 && Object.values( pairs ).every( ( p ) => p[ 0 ].scenes[ scene ] ),
+					( left ) => runToggle( page, URL_A, opt( 'eval', '' ), contentToggles( KINDS, info, log ), log, left, true, pairs ) );
+				for ( const [ name, pair ] of Object.entries( pairs ) ) await annotateLoads( pair, name );
+				const content = { ...info, reports: contentReports( pairs ) };
+				meta.timestamps = true;
+				const s = Object.values( pairs )[ 0 ]?.[ 0 ].loads[ 0 ]?.startup;
+				meta.render = s?.diagnostics ? `${ s.diagnostics.render.join( 'x' ) } -> ${ s.diagnostics.canvas.join( 'x' ) }${ s.diagnostics.upscaled ? ' (FSR)' : '' }` : null;
+				result = { meta, json: () => ( { meta, content, runs: pairs, errors } ), markdown: () => contentMarkdown( meta, content ) };
+
+			} else if ( TOGGLE || ( COMPARE && MODE === 'page' ) ) {
 
 				// A/B in page mode: GPU time first (timestamps on), the frame rate without them
 				const reports = [];
@@ -238,7 +258,7 @@ async function main() {
 
 					if ( tsModes.length > 1 ) log( timestamps ? 'with timestamps (GPU time per pass)' : 'without timestamps (frame intervals)' );
 					const pair = [ newRun(), newRun() ];
-					await guarded( sceneNames, ( scene ) => Boolean( pair[ 0 ].scenes[ scene ] ), ( left ) => TOGGLE ? runToggle( page, URL_A, opt( 'eval', '' ), TOGGLE, log, left, timestamps, pair ) :
+					await guarded( sceneNames, ( scene ) => Boolean( pair[ 0 ].scenes[ scene ] ), ( left ) => TOGGLE ? runToggle( page, URL_A, opt( 'eval', '' ), [ { name: 'toggle', js: TOGGLE } ], log, left, timestamps, { toggle: pair } ) :
 						runPair( context, COMPARE, evals, log, left, timestamps, pair ), tsModes.length > 1 ? `timestamps ${ timestamps ? 'on' : 'off' }` : '' );
 					const [ A, B ] = pair;
 					await annotateLoads( pair, tsModes.length > 1 ? `timestamps ${ timestamps ? 'on' : 'off' }` : '' );
@@ -446,7 +466,7 @@ if ( flags.has( '--report' ) ) {
 
 		const data = JSON.parse( await readFile( file.endsWith( '.json' ) ? file : path.join( dir, 'profile.json' ), 'utf8' ) );
 		const out = path.join( dir, 'summary.md' );
-		await writeFile( out, ( data.reports ? sliceMarkdown( data.meta, data.reports ) : data.report ? compareMarkdown( data.meta, data.report ) : markdownProfile( data.meta, data.runs ) ) + loadMarkdown( data.meta ) + hungMarkdown( data.meta ) );
+		await writeFile( out, ( data.content ? contentMarkdown( data.meta, data.content ) : data.reports ? sliceMarkdown( data.meta, data.reports ) : data.report ? compareMarkdown( data.meta, data.report ) : markdownProfile( data.meta, data.runs ) ) + loadMarkdown( data.meta ) + hungMarkdown( data.meta ) );
 		console.log( out );
 
 	}

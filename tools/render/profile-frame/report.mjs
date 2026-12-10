@@ -10,6 +10,7 @@ import { newRun, pagesText } from './guard.mjs';
 import { loadMarkdown, markLoads } from './machine.mjs';
 import { fpsText, lateShare, pct } from './display.mjs';
 import { scaleText } from './runs.mjs';
+import { contentMarkdown, contentReports } from './content.mjs';
 
 // ------------------------------------------------------------------ reports
 
@@ -382,7 +383,7 @@ export async function unfinishedReport( dir ) {
 		label: path.basename( path.resolve( dir ) ), url: '?', viewport: { width: '?', height: '?', scale: '?' }, quality: '?', warmup: '?', seconds: '?', orbit: '?',
 		mode: mode === 'toggle' ? 'toggle' : mode === 'compare' ? 'page' : mode === 'reload compare' ? 'reload' : mode,
 		timestampMode: new Set( lines.map( ( l ) => l.timestamps ) ).size > 1 ? 'both' : lines[ 0 ]?.timestamps === false ? 'off' : 'on',
-		...( mode === 'compare' || mode === 'toggle' || mode === 'reload compare' ? { compare: { A: '?', B: '?', slices: '?', minSlices: '?', slice: '?', settle: '?', toggle: '?', block: '?', blocks: '?', lag: '?' } } : {} ),
+		...( mode === 'compare' || mode === 'toggle' || mode === 'content' || mode === 'reload compare' ? { compare: { A: '?', B: '?', slices: '?', minSlices: '?', slice: '?', settle: '?', toggle: '?', block: '?', blocks: '?', lag: '?' } } : {} ),
 		...( new Set( lines.map( ( l ) => l.scale ?? null ) ).size > 1 || lines[ 0 ]?.scale != null ? { scales: [ ...new Set( lines.map( ( l ) => l.scale ) ) ] } : {} ),
 	};
 	// the load outside the run, as a finished run marks it after each run of scenes
@@ -405,7 +406,20 @@ export async function unfinishedReport( dir ) {
 	};
 	const runOf = ( list ) => ( { scenes: Object.fromEntries( list.map( ( l ) => [ l.scene, l.result ] ) ), loads: [] } );
 	let body;
-	if ( mode === 'compare' || mode === 'toggle' ) {
+	if ( mode === 'content' ) {
+
+		// each kind's pair, as a finished run reports them (content.mjs)
+		const pairs = {};
+		for ( const [ kind, list ] of group( lines, ( l ) => l.kind ) ) {
+
+			pairs[ kind ] = [ 'A', 'B' ].map( ( v ) => runOf( list.filter( ( l ) => l.variant === v ) ) );
+			for ( const scene of new Set( list.map( ( l ) => l.scene ) ) ) for ( const v of [ 0, 1 ] ) if ( ! pairs[ kind ][ v ].scenes[ scene ] ) missing.push( `${ kind } in ${ scene }: no ${ 'AB'[ v ] }` );
+
+		}
+		for ( const [ kind, pair ] of Object.entries( pairs ) ) mark( pair, kind );
+		body = contentMarkdown( meta, { reports: contentReports( pairs ) } );
+
+	} else if ( mode === 'compare' || mode === 'toggle' ) {
 
 		// one report per timestamps pass, in the order the run took them
 		const passes = group( lines, ( l ) => l.timestamps );

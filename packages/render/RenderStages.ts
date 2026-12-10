@@ -56,6 +56,7 @@ import { installDrawTests } from './three/DrawingPipeline.ts';
 import { checkRenderer } from './three/Internals.ts';
 import { isWebGPU, gpuDevice } from './three/Backend.ts';
 import { shared } from './shared.ts';
+import { ContentList } from './ContentList.ts';
 import { installOpenShadow, setSunShadowFilter } from './lighting/SolarShadow.ts';
 import { createLocalLights, type LocalLights, type LocalLightsTables } from './lighting/LocalLights.ts';
 import { SunShadow } from './lighting/SunShadow.ts';
@@ -186,6 +187,8 @@ export interface RenderParts extends RenderHost {
 	sky: Sky;
 	dayCycle: DayCycle;
 	weather: Weather;
+	/** the scene's content by kind, for the profiler (ContentList.ts) */
+	content: ContentList;
 	seaFogView: { on: boolean };
 	dayFogView: { on: boolean };
 	manualSun: boolean;
@@ -386,6 +389,7 @@ export function createScenes( render: RenderParts, { viewport, dpr }: { viewport
 	render.scene = new THREE.Scene();
 	render.waterScene = new THREE.Scene();
 	render.rainScene = new THREE.Scene();
+	render.content = new ContentList();
 
 	// The far plane reaches past the horizon so the sea's skirt meets the sky (the resolved sky
 	// depth, -1e5, and the passes' sky threshold, -9e4, stay beyond it).
@@ -1014,6 +1018,7 @@ export function placeVegetation( render: RenderParts, vegetation: Vegetation, { 
 	// (a registry without kinds, a scene with no plants, has no roots to add)
 	const roots = vegetation.roots();
 	if ( roots.length ) scene.add( ...roots );
+	for ( const kind of vegetation.kinds ) render.content.add( kind.name, [ kind.root ], { cost: kind.cost } );
 	installWindMotionFlag( scene );
 	installVegetationPrepass( scene, vegetation.roots( ( kind ) => kind.prepass ) );
 	// the opaque scene's depth for the ambient occlusion (post/GTAO.ts, built on every tier)
@@ -1081,6 +1086,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	waveMaps.attachWaves( { fft, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves, detail: seaDetail } );
 	applySkyFill();
 	waterScene.add( render.water.mesh );
+	render.content.add( 'water', [ render.water.mesh ] );
 	// (the spray draws where the rain does, by the anti-aliasing mode)
 	const sprayScene = TEMPORAL ? rainScene : waterScene;
 	sprayScene.add( stormSea.spray.mesh );
