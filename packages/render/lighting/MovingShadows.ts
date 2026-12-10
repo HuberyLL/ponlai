@@ -46,9 +46,9 @@ const NDC_TO_TEXTURE = new THREE.Matrix4().set(
 
 // A 5 x 5 texel tent from nine bilinear comparisons: per axis three taps whose bilinear weights
 // and offsets add up to the tent's five texel weights at any sub-texel position s (Castaño).
-function tentVisibility( depth: THREE.DepthTexture, coordinate: V3, size: number ): F {
+function tentVisibility( depth: THREE.DepthTexture, coordinate: V3, size: F ): F {
 
-	const texel = 1 / size;
+	const texel = float( 1 ).div( size );
 	const at = coordinate.xy.mul( size );
 	const base = floor( at.add( 0.5 ) );
 	const s = at.add( 0.5 ).sub( base );
@@ -81,7 +81,7 @@ const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THR
 const _o = new THREE.Vector3(), _ray = new THREE.Vector3(), _p = new THREE.Vector3();
 const _unbias = new THREE.Matrix4();
 
-/** The map's texels a side and the heights it spans (m): the ground's lowest and highest, and the
+/** The map's texels a side (0: no map, its shadows off) and the heights it spans (m): the ground's lowest and highest, and the
  * highest a caster goes. */
 export interface MovingShadowsOptions {
 	size: number;
@@ -97,7 +97,11 @@ export class MovingShadows {
 	readonly camera = new THREE.OrthographicCamera();
 	readonly target: THREE.RenderTarget;
 	private readonly depth: THREE.DepthTexture;
-	private readonly size: number;
+	// the map's texels a side, 0 while it is off (`setSize`), and as its filter reads them
+	private size: number;
+	private readonly sizeNode = uniform( 1 );
+	// whether the map, off, still has to be cleared to the far plane (`update`)
+	private clearDue = false;
 	// sun shadow coordinates -> this map's coordinates (read by the debug handles' tools)
 	readonly toLocal = uniform( new THREE.Matrix4() );
 	private readonly material = new THREE.MeshBasicNodeMaterial();
@@ -119,12 +123,11 @@ export class MovingShadows {
 
 	constructor( { size, low, high, top }: MovingShadowsOptions ) {
 
-		this.size = size;
 		this.low = low;
 		this.high = high;
 		this.top = top;
 		this.casters.name = 'moving shadow casters';
-		this.depth = new THREE.DepthTexture( size, size, THREE.FloatType );
+		this.depth = new THREE.DepthTexture( 1, 1, THREE.FloatType );
 		this.depth.compareFunction = THREE.LessEqualCompare;
 		this.depth.minFilter = this.depth.magFilter = THREE.LinearFilter;
 		// The colour is never written. One channel keeps this map's render context its own: three
@@ -132,7 +135,7 @@ export class MovingShadows {
 		// whatever their depth format, and a compile that builds after its awaits (three's
 		// compileAsync, Compile.ts's fallback) builds with the context it collected in, so with the
 		// sun's map drawn in between it built a pipeline for that map's depth format.
-		this.target = new THREE.RenderTarget( size, size, { depthTexture: this.depth, depthBuffer: true, format: THREE.RedFormat } );
+		this.target = new THREE.RenderTarget( 1, 1, { depthTexture: this.depth, depthBuffer: true, format: THREE.RedFormat } );
 		this.target.texture.name = 'movingShadowColor';
 		this.camera.layers.set( MovingShadows.LAYER );
 		this.material.colorWrite = false;
@@ -144,6 +147,26 @@ export class MovingShadows {
 		this.material.blending = THREE.NoBlending;
 		this.material.side = THREE.DoubleSide;
 		this.material.name = 'movingShadowDepth';
+		// (none yet: `setSize` sizes the target, or clears it for a load without the map)
+		this.size = - 1;
+		this.setSize( size );
+
+	}
+
+	/** The map's texels a side, on a running page too (the tier's `movingShadowMap`): its target takes
+	 * the new size and its filter reads it from a uniform, so no shader is built again. 0 turns the
+	 * map off: its pass clears it to the far plane once and draws nothing more, so every receiver
+	 * reads it lit and takes the sun's map alone (the filter's taps still run); its target keeps the
+	 * last size, and its filter reads a size of 1 and the identity, as a load without the map does
+	 * (its weights round alike). */
+	setSize( size: number ): void {
+
+		if ( size === this.size ) return;
+		this.size = size;
+		this.clearDue = size === 0;
+		this.sizeNode.value = Math.max( size, 1 );
+		if ( size > 0 ) this.target.setSize( size, size );
+		else this.toLocal.value.identity();
 
 	}
 
@@ -153,13 +176,15 @@ export class MovingShadows {
 		const shadow = sun.shadow as unknown as { filterNode: Filter };
 		const sunFilter = shadow.filterNode;
 		const depth = this.depth, toLocal = this.toLocal;
-		const size = this.size;
+		const size = this.sizeNode;
 		shadow.filterNode = Fn( ( input: FilterInput ) => {
 
 			// TSL hands a Fn its arguments behind a proxy; pass the sun's filter a plain object
 			const own = { depthTexture: input.depthTexture, shadowCoord: input.shadowCoord };
 			const local = toLocal.mul( vec4( input.shadowCoord, 1 ) ).xyz;
-			// (a receiver past the map's far end, under `low`, compares at it)
+			// (a receiver past the map's far end, under `low`, compares at it; with the map off, it holds
+			// the far plane and every receiver is lit: a branch or a select round the taps changed the
+			// sun's filter's result by a level in places)
 			return sunFilter( own ).mul( tentVisibility( depth, vec3( local.xy, min( local.z, 1 ) ), size ) );
 
 		} ) as unknown as Filter;
@@ -206,6 +231,18 @@ export class MovingShadows {
 	 * graph's pass, `movingShadowsPass`). */
 	update( renderer: THREE.WebGPURenderer, scene: THREE.Scene, sun: THREE.DirectionalLight, view: THREE.Camera ): void {
 
+		if ( this.size === 0 ) {
+
+			if ( ! this.clearDue ) return;
+			// off: the far plane everywhere (the renderer's depth clear, 1), every receiver lit
+			const target = renderer.getRenderTarget();
+			renderer.setRenderTarget( this.target );
+			renderer.clear( false, true, false );
+			renderer.setRenderTarget( target );
+			this.clearDue = false;
+			return;
+
+		}
 		const cam = this.camera, sunCam = sun.shadow.camera;
 		cam.coordinateSystem = sunCam.coordinateSystem = renderer.coordinateSystem;
 		sunCam.updateProjectionMatrix();

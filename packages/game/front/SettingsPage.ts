@@ -245,7 +245,7 @@ export class SettingsPage {
 			[ t( 'front.settings.ask.run' ), () => graphics.detect( this.context.into() ) ],
 			[ t( 'front.settings.ask.cancel' ), () => {} ],
 		] ) } ) );
-		for ( const group of [ 'image', 'shadows', 'world', 'effects' ] as const ) {
+		for ( const group of [ 'image', 'shadows', 'lighting', 'world', 'effects' ] as const ) {
 
 			this.heading( 'graphics', group );
 			for ( const option of graphics.options ) if ( option.group === group ) this.addOption( 'graphics', option );

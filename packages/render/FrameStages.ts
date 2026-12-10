@@ -30,7 +30,7 @@ import { opaquePrepassScene } from './post/OpaquePrepass.ts';
 import { PeriodicWork } from './post/DynamicResolution.ts';
 import type { TemporalFrame } from './post/TemporalRest.ts';
 import type { SettleFrame } from './post/Settled.ts';
-import type { HazeFrame } from './weather/VolumetricHaze.ts';
+import type { HazeFrame } from './weather/HazeInputs.ts';
 import type { RenderParts } from './RenderStages.ts';
 
 /** What the app gives the frame's stages (`createFrameStages`). Each is read in the frame, at the

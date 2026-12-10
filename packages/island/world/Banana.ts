@@ -229,6 +229,6 @@ export class Banana {
 /** The banana's vegetation kind. No tier changes its cost and it keeps no history. */
 export function bananaKind( bananas: Banana ): VegetationKind {
 
-	return { name: 'banana', root: bananas.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' };
+	return { name: 'banana', root: bananas.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' };
 
 }

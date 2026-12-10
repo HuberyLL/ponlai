@@ -11,7 +11,7 @@
 //
 // This module imports the render pipeline's setup entry point and the island's settings only, so it
 // loads in plain node with the island's headless entry point (land.ts).
-import { levels, loadTier, option, profileOf, type QualityLayer, type QualityTable } from '../render/setup.ts';
+import { QUALITY, QUALITY_TIERS, levels, loadTier, option, profileOf, type QualityLayer, type QualityTable } from '../render/setup.ts';
 import { settings } from './IslandSettings.ts';
 
 /** The island's settings that change the frame's cost. */
@@ -25,22 +25,34 @@ export interface IslandQualityProfile {
 	// evenly and keeps the same colonies on every load
 	// applied by: life/FloorLife.ts `setDensity` (the sites found at load kept or left again)
 	seaFloor: number;
+	// the share of the understory's plants kept (the shrubs, the herbs and the ferns), each kept or
+	// left by a fixed rank, so a lower share thins them evenly and keeps the same plants on every
+	// load; the trees are never thinned
+	// applied by: world/Understory.ts `setUnderstoryDensity` (their culls run again)
+	understoryDensity: number;
 	// whether leaves fall from the bamboo
 	// applied by: world/FallingLeaves.ts `enabled`
 	fallingLeaves: boolean;
 }
 
 export const ISLAND_QUALITY: QualityTable<IslandQualityProfile> = {
-	ultra: { grassDensity: 1, seaFloor: 1, fallingLeaves: true },
-	high: { grassDensity: 1, seaFloor: 1, fallingLeaves: true },
-	medium: { grassDensity: 0.8, seaFloor: 0.6, fallingLeaves: true },
-	low: { grassDensity: 0.6, seaFloor: 0.35, fallingLeaves: false },
+	ultra: { grassDensity: 1, understoryDensity: 1, seaFloor: 1, fallingLeaves: true },
+	high: { grassDensity: 1, understoryDensity: 1, seaFloor: 1, fallingLeaves: true },
+	medium: { grassDensity: 0.8, understoryDensity: 0.75, seaFloor: 0.6, fallingLeaves: true },
+	low: { grassDensity: 0.6, understoryDensity: 0.5, seaFloor: 0.35, fallingLeaves: false },
 };
+
+// the effects' quality: the render pipeline's rain (its drops and its veil's and ripples' shading)
+// and the island's falling leaves, one option over both layers' rows
+const VEGETATION = [ 'grassDensity', 'understoryDensity' ];
+const PARTICLES = [ 'rainDrops', 'rainShading', 'fallingLeaves' ];
+const BOTH_LAYERS = Object.fromEntries( QUALITY_TIERS.map( ( tier ) => [ tier, { ...QUALITY[ tier ], ...ISLAND_QUALITY[ tier ] } ] ) ) as QualityTable<object>;
 
 /** The island's runtime parts, in the order they apply. */
 export const ISLAND_RUNTIME_PARTS = {
 	reef: [ 'seaFloor' ],
 	meadow: [ 'grassDensity' ],
+	understory: [ 'understoryDensity' ],
 	fallingLeaves: [ 'fallingLeaves' ],
 } as const;
 
@@ -51,10 +63,11 @@ export const ISLAND_GRAPHICS: QualityLayer<IslandQualityProfile, typeof ISLAND_R
 	parts: ISLAND_RUNTIME_PARTS,
 	read: {},
 	options: [
-		option( 'vegetation', 'world', [ 'grassDensity' ], levels( ISLAND_QUALITY, [ 'grassDensity' ] ), { preset: true } ),
+		// the meadow's blades and the understory's plants (the trees never thin)
+		option( 'vegetation', 'world', VEGETATION, levels( ISLAND_QUALITY, VEGETATION ), { preset: true } ),
 		// the reef's colonies laid out (a share of them, thinned evenly)
 		option( 'seaFloor', 'world', [ 'seaFloor' ], levels( ISLAND_QUALITY, [ 'seaFloor' ] ), { preset: true } ),
-		option( 'fallingLeaves', 'world', [ 'fallingLeaves' ], levels( ISLAND_QUALITY, [ 'fallingLeaves' ] ), { preset: true } ),
+		option( 'particles', 'world', PARTICLES, levels( BOTH_LAYERS, PARTICLES ), { preset: true } ),
 	],
 };
 

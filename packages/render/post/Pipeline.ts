@@ -8,7 +8,8 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, texture, textureLoad, uniform, screenCoordinate, ivec2, int, vec4, float, exp2,
 } from 'three/tsl';
-import { VolumetricHaze, type HazeFrame } from '../weather/VolumetricHaze.ts';
+import { VolumetricHaze } from '../weather/VolumetricHaze.ts';
+import type { HazeFrame } from '../weather/HazeInputs.ts';
 import { LightShafts } from './LightShafts.ts';
 import { FSR } from './FSR.ts';
 import type { PhysicalBloom } from './PhysicalBloom.ts';

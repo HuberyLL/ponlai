@@ -470,7 +470,9 @@ export class PlantInstances {
 		this.fade = varying( vec2( v, level.z ), 'vPlantFade' );
 		// a thinning kind's plant, past the reference: shrunk as its rank nears the share kept,
 		// widened by its distance's share (Lod.ts THIN); whole where drawn directly, but for a share
-		// kept (`share`), whose plants past it the cameras that draw every plant whole leave out
+		// kept (`share`), whose plants past it the cameras that draw every plant whole leave out:
+		// every vertex placed as the prototype's foot (its point and its share of the stem times 0), so
+		// a kept plant's vertices (times 1) are the ones without a share, to the bit
 		let size: V3 | null = null;
 		if ( this.thin ) {
 
@@ -480,7 +482,8 @@ export class PlantInstances {
 			const widen = float( 1 ).div( sqrt( thinned ) );
 			size = vec3( widen.mul( shrink ), shrink, widen.mul( shrink ) ).toVar( 'plantThin' );
 
-		} else if ( this.share ) size = vec3( step( bend.w, this.share ) );
+		}
+		const share = this.thin ? null : this.share;
 		const turn = ( d: V3 ): V3 => {
 
 			const c = cos( place.w ), n = sin( place.w );
@@ -490,6 +493,12 @@ export class PlantInstances {
 		this.nodes = {
 			place: ( point ) => {
 
+				if ( share ) {
+
+					const kept = step( bend.w, share );
+					return plantPlace( point.mul( kept ), part.x.mul( kept ), part.y.mul( kept ), place, form, bend );
+
+				}
 				const placed = plantPlace( point, part.x, part.y, place, form, bend );
 				return size ? foot.add( placed.sub( foot ).mul( size ) ) : placed;
 

@@ -29,7 +29,7 @@ type B = THREE.Node<'bool'>;
 // centre instead (a gather compared by hand) resolved them but cost several milliseconds a frame.
 // textureSampleCompare runs only in uniform control flow: the disk is sampled unconditionally and
 // a receiver outside the map or not `active` takes 1 by a select afterwards; only a uniform
-// condition (the stepped sun's weight) may branch around it.
+// condition (the stepped sun's weight, the tier's disk) may branch around it.
 // three picks one sampler type per depth texture per material, so every sampled read of these maps
 // is a comparison: the volume lookups gather with a comparison (`solarVolumeVisibility`); raw
 // depths are read with textureLoad, which takes no sampler.
@@ -124,6 +124,24 @@ function poissonDisk( count: number, seed: number ): [ number, number ][] {
 }
 
 const POISSON_DISK = poissonDisk( POISSON_POINTS, 0x50ad15c );
+
+// The sun's disk at the tier's filter (its `shadowFilter`: `setSunShadowFilter`): POISSON_POINTS
+// points, or a disk of FEWER or MORE of the same radius, so the penumbra keeps its width and only
+// its grain changes. A uniform chooses among the three, a branch on it around each disk's samples
+// (uniform control flow), so a change builds no shader; the sun's surfaces sample the disk chosen
+// and the probes' standard receiver too.
+const SUN_DISK_POINTS = { fewer: 4, more: 16 } as const;
+const FEWER_DISK = poissonDisk( SUN_DISK_POINTS.fewer, 0x50ad4 );
+const MORE_DISK = poissonDisk( SUN_DISK_POINTS.more, 0x50ad16 );
+const sunDiskPoints = uniform( POISSON_POINTS );
+
+/** The points of the sun's disk: 4, 8 (POISSON_POINTS) or 16 (the tier's `shadowFilter`). */
+export function setSunShadowFilter( points: number ): void {
+
+	if ( points !== SUN_DISK_POINTS.fewer && points !== POISSON_POINTS && points !== SUN_DISK_POINTS.more ) throw new RangeError( `SolarShadow: a sun's disk of ${ points } points, not ${ SUN_DISK_POINTS.fewer }, ${ POISSON_POINTS } or ${ SUN_DISK_POINTS.more }` );
+	sunDiskPoints.value = points;
+
+}
 
 // The soft filter's disks (`soft`, the maps under the water): the penumbra's disk of SOFT_POINTS
 // points, and the blocker search's of SEARCH_POINTS, both turned per pixel as the sun's is. The
@@ -360,19 +378,40 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		.and( sc.z.greaterThanEqual( 0 ) ).and( sc.z.lessThanEqual( 1 ) );
 	if ( active ) inside = inside.and( active );
 	// sampled in uniform control flow whatever the receiver (textureSampleCompare), then selected
-	let sum: F = float( 0 );
-	for ( const [ px, py ] of disk ) {
+	const mean = ( points: readonly ( readonly [ number, number ] )[] ): F => {
 
-		// the point turned and scaled to the map: ( px, py ) rotated by the pixel's angle
-		const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
-		const q = sc.xy.add( offset ).toVar();
-		const within = q.x.greaterThanEqual( 0 ).and( q.y.greaterThanEqual( 0 ) )
-			.and( q.x.lessThanEqual( 1 ) ).and( q.y.lessThanEqual( 1 ) );
-		const sample = compareSample( q, sc.z.add( dot( plane, offset ) ) );
-		sum = sum.add( select( within, sample, float( 1 ) ) );
+		let sum: F = float( 0 );
+		for ( const [ px, py ] of points ) {
 
-	}
-	return select( inside, sum.div( disk.length ), float( 1 ) ).toVar();
+			// the point turned and scaled to the map: ( px, py ) rotated by the pixel's angle
+			const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
+			const q = sc.xy.add( offset ).toVar();
+			const within = q.x.greaterThanEqual( 0 ).and( q.y.greaterThanEqual( 0 ) )
+				.and( q.x.lessThanEqual( 1 ) ).and( q.y.lessThanEqual( 1 ) );
+			const sample = compareSample( q, sc.z.add( dot( plane, offset ) ) );
+			sum = sum.add( select( within, sample, float( 1 ) ) );
+
+		}
+		return sum.div( points.length );
+
+	};
+	if ( disk !== POISSON_DISK ) return select( inside, mean( disk ), float( 1 ) ).toVar();
+	// the sun's disk at the tier's points (`setSunShadowFilter`), branched on the uniform
+	const visibility = float( 1 ).toVar();
+	If( sunDiskPoints.greaterThan( POISSON_POINTS ), () => {
+
+		visibility.assign( mean( MORE_DISK ) );
+
+	} ).ElseIf( sunDiskPoints.lessThan( POISSON_POINTS ), () => {
+
+		visibility.assign( mean( FEWER_DISK ) );
+
+	} ).Else( () => {
+
+		visibility.assign( mean( POISSON_DISK ) );
+
+	} );
+	return select( inside, visibility, float( 1 ) ).toVar();
 
 }
 

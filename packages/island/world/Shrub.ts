@@ -11,6 +11,7 @@ import { mulberry32 } from '../../render/data.ts';
 import { BROADLEAF, thinCards } from './Broadleaf.ts';
 import { SHRUB_LOOK, broadleafMaterials, shrubCardColour } from './BroadleafMaterials.ts';
 import type { BroadleafSite } from './PlantBed.ts';
+import { understoryShare } from './Understory.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
 //
@@ -194,7 +195,7 @@ export class Shrub {
 			look: [ 0, 0, 1, site.tint ],
 		} ) );
 		this.plants = new PlantInstances( {
-			name: 'Shrub', parts: [ 'shrub wood', 'shrub leaves' ], draws, plants,
+			name: 'Shrub', parts: [ 'shrub wood', 'shrub leaves' ], draws, plants, share: understoryShare,
 			material: broadleafMaterials( surfaces, SHRUB_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
@@ -210,8 +211,8 @@ export class Shrub {
 export function shrubKinds( shrubs: Shrub ): VegetationKind[] {
 
 	return [
-		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
-		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' },
+		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' },
 	];
 
 }

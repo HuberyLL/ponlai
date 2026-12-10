@@ -91,7 +91,7 @@ export type { FrondOptions } from './vegetation/Frond.ts';
 export type { DisplacementField } from './vegetation/Displacement.ts';
 export { transmission, useSpecular, useVegetationMotion, vegetationMaterial } from './vegetation/Material.ts';
 export { PLANT_PART, PlantInstances, levelDraws, placeVertex, plantPoint } from './vegetation/PlantInstances.ts';
-export { LEVEL_SWITCH } from './vegetation/Lod.ts';
+export { LEVEL_SWITCH, detailDistance } from './vegetation/Lod.ts';
 export type { PlantDraw, PlantInstance, PlantVertex } from './vegetation/PlantInstances.ts';
 export { Vegetation } from './vegetation/Registry.ts';
 export type { PlantSite, VegetationKind } from './vegetation/Registry.ts';

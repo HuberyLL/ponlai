@@ -452,8 +452,8 @@ export function palmCrown( site: PalmSite ): { x: number; z: number; height: num
 export function palmKinds( palms: Palm ): VegetationKind[] {
 
 	return [
-		{ name: 'palm', root: palms.trunks, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
-		{ name: 'palm crowns', root: palms.crowns, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'palm', root: palms.trunks, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
+		{ name: 'palm crowns', root: palms.crowns, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
 	];
 
 }

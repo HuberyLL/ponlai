@@ -88,6 +88,9 @@ export class SwimmerShadows {
 	// 1 while the map holds this frame's casters, 0 when the view sees no water or no caster is
 	// drawn (nothing is read)
 	readonly active = uniform( 0 );
+	/** Whether the map is drawn (the tier's `swimmerShadows`, on a running page too): off, nothing
+	 * is fitted or drawn and the receivers read `active` 0, so what swims casts no shadow. */
+	enabled = true;
 	private readonly scene = new THREE.Scene();
 	private readonly casters: THREE.Mesh[] = [];
 	private readonly material: THREE.NodeMaterial[] = [];
@@ -140,6 +143,12 @@ export class SwimmerShadows {
 
 		// the light's frame (LightMapFit.ts), and where the view's rays cross the water from the
 		// surface to REACH, across the light
+		if ( ! this.enabled ) {
+
+			this.active.value = 0;
+			return;
+
+		}
 		const L = refractedSunDirection( sunDir, _sun );
 		const fitter = this.fitter;
 		fitter.begin( L );
