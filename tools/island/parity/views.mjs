@@ -283,7 +283,7 @@ const ISLANDER = 'while ( ! islanderCentre() ) await new Promise( ( r ) => setTi
 // elevation (packages/render/sky/DayCycle.ts `morningHour`, `eveningHour`), written into the query to
 // four decimals.
 export const VIEWS = {
-	// the profiler's scenes (tools/render/profile-frame.mjs SCENES), paused; the island views use the
+	// the profiler's scenes (tools/render/profile-frame/options.mjs SCENES), paused; the island views use the
 	// island orbit camera at its default pose, the horizon and sky views the page's own views
 	'island-fair-noon': { q: 'weather=fair&preset=noon', crops: [ 'meadow-band-70m', 'flowers', 'rim-lip', 'cliff-edge-sea', 'islander-head' ] },
 	// orbit to the island's far side from the sun: the view looks into the low sun (profiler's faceSun)
