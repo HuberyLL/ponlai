@@ -85,11 +85,11 @@ writing-tools-and-checks (checks), writing-tsl-and-passes (TSL, passes, GPU buff
 - Changes hold in the kept weathers (clear, fair) on every preset, judged on ultra at native 4K
   (1920x1080 CSS px, DPR 2); default checks name ultra. Parked weathers (`sky/Weather.ts`
   `PARKED_WEATHER`) need no support but keep compiling and loading by name.
-- The performance target is ultra at native 4K, every setting at its most, at 60 fps with TAA
-  (`Quality.ts`; `docs/reference/profile-frame.md`): measured and reported, not a merge gate.
-  A lower tier (`app/Graphics.ts`) may draw with a cheaper method, from shared code: content never
-  has a version per tier (`Quality.ts`). Ultra is the reference and every tool's default. Load-time
-  settings are read once at load: changing them reloads the page.
+- No frame-rate target: one machine is a yardstick, each tier's frame time and stutters are
+  reported (`docs/reference/profile-frame.md`), frame time gates no merge, and a stutter (a missed
+  refresh) is a defect. A lower tier (`app/Graphics.ts`) may draw with a cheaper method, from
+  shared code: content never has a version per tier (`Quality.ts`). Ultra is the reference and
+  every tool's default. Load-time settings are read at load: changing one reloads the page.
 - A URL option is declared in the settings table of the lowest layer that reads it, and read only
   through `Settings.ts`'s reader (rule 14; partly: `verify-settings`, `verify-layers`). The render
   pipeline, the island and the game's rules never touch browser globals; the app layer passes in
@@ -166,7 +166,7 @@ files and names a comment cites exist; nothing binary or over 1 MiB in git; REUS
 | A storage buffer that grows | `render/verify-storage-realloc` | It grows by a new attribute (Storage buffers) |
 | A graphics option, what its setting reaches, a one-time bake | `render/verify-live-options` | An option changed on a running page draws a fresh load's frame |
 | The sun's shadow | `render/verify-solar-shadows` | One penumbra width at any caster distance; receivers clear at a low sun |
-| What a frame costs | `render/profile-frame` | The performance target, above |
+| A frame's cost or stutters | `render/profile-frame` | Per tier, above |
 
 ## Adding a rule
 

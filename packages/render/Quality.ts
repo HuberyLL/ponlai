@@ -10,11 +10,10 @@
 //
 // Ultra is the reference image and the top preset: native resolution and every setting at its most
 // (the lens's tastes, which no preset sets, at their defaults). Every trade-off of image quality
-// against time is judged on it, at the performance target: native 4K output (1920x1080 at a device
-// pixel ratio of 2) at 60 fps with temporal anti-aliasing (`aa`), with the GPU's frame under about
-// 15 ms in the normal scenes (island views, the meadow close up) so that the frames keep their
-// pace. The target is a goal to measure against, not a gate: ultra misses it today, and the gap is
-// measured per pass (docs/reference/profile-frame.md). Each tier renders the output's resolution
+// against time is judged on it, at native 4K output (1920x1080 at a device pixel ratio of 2) with
+// temporal anti-aliasing (`aa`). There is no frame-rate target: each tier's frame time, per pass,
+// and its stutters are measured on one machine as a yardstick and reported
+// (docs/reference/profile-frame.md), and steady pacing counts for more than a higher rate. Each tier renders the output's resolution
 // over its upscale per axis (`render`; ultra natively, high at the upscalers' quality ratio, 1440p
 // at 4K output) and the dynamic render scale (post/DynamicResolution.ts) goes below that when busy;
 // a load starts there and a paused page renders there. The anti-aliasing is
