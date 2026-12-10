@@ -17,7 +17,10 @@ export function quantile( values, q ) {
 export const mean = ( values ) => values.length ? values.reduce( ( a, b ) => a + b, 0 ) / values.length : NaN;
 export const r2 = ( x ) => Number.isFinite( x ) ? Math.round( x * 100 ) / 100 : null;
 
-export function summarise( frames ) {
+// `refresh`: the display's refresh period (ms) when the frames were paced by vsync, so stutters can
+// be counted (see stutters below); null when uncapped. `marks`: what the run did during the window
+// ({ at: page ms, name }), each stutter in the 1.5 s after one named beside it.
+export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 
 	const intervals = frames.map( ( f ) => f.interval );
 	const of = ( key ) => frames.map( ( f ) => f[ key ] ).filter( Number.isFinite );
@@ -78,20 +81,32 @@ export function summarise( frames ) {
 	const outsideMedian = quantile( of( 'outsideJs' ), 0.5 );
 	const CALLS = { submit: 'queue.submit', write: 'queue writes', texture: 'getCurrentTexture', encode: 'an encoding call' };
 	const waitMedians = Object.fromEntries( Object.keys( CALLS ).map( ( k ) => [ k, quantile( frames.map( ( f ) => f.waits?.[ k ] ).filter( Number.isFinite ), 0.5 ) || 0 ] ) );
+	const causeOf = ( f, i ) => {
+
+		const before = frames[ i - 1 ];
+		const outside = before ? before.outsideJs : 0;
+		const queued = gpuHitches.filter( ( h ) => h.at <= f.t && h.at > f.t - 2500 ).sort( ( a, b ) => b.gpuInterval - a.gpuInterval )[ 0 ];
+		const blocked = Object.keys( CALLS ).map( ( k ) => [ k, ( f.waits?.[ k ] ?? 0 ) - waitMedians[ k ] ] ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] )[ 0 ];
+		return f.pipelines > 0 && f.js > jsMedian + 4 ? 'pipeline compile' : f.js > jsMedian + 4 ? 'js tick' :
+			outside > outsideMedian + 4 ? 'js after the tick (bakes)' : queued ? `${ queued.cause } (via the queue)` :
+				blocked[ 1 ] > 4 ? `blocked in ${ CALLS[ blocked[ 0 ] ] }` : 'pacing';
+
+	};
 	const hitches = [];
 	frames.forEach( ( f, i ) => {
 
 		if ( f.interval <= HITCH ) return;
 		const before = frames[ i - 1 ];
-		const outside = before ? before.outsideJs : 0;
-		const queued = gpuHitches.filter( ( h ) => h.at <= f.t && h.at > f.t - 2500 ).sort( ( a, b ) => b.gpuInterval - a.gpuInterval )[ 0 ];
-		const blocked = Object.keys( CALLS ).map( ( k ) => [ k, ( f.waits?.[ k ] ?? 0 ) - waitMedians[ k ] ] ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] )[ 0 ];
-		const cause = f.pipelines > 0 && f.js > jsMedian + 4 ? 'pipeline compile' : f.js > jsMedian + 4 ? 'js tick' :
-			outside > outsideMedian + 4 ? 'js after the tick (bakes)' : queued ? `${ queued.cause } (via the queue)` :
-				blocked[ 1 ] > 4 ? `blocked in ${ CALLS[ blocked[ 0 ] ] }` : 'pacing';
-		hitches.push( { t: r2( ( f.t - frames[ 0 ].t ) / 1000 ), interval: r2( f.interval ), cause, js: r2( f.js ), wait: r2( f.submitWait ), outsideJs: r2( outside ), gap: r2( f.gap ), pipelines: f.pipelines, pipelineMs: r2( f.pipelineMs ) } );
+		hitches.push( { t: r2( ( f.t - frames[ 0 ].t ) / 1000 ), interval: r2( f.interval ), cause: causeOf( f, i ), js: r2( f.js ), wait: r2( f.submitWait ), outsideJs: r2( before ? before.outsideJs : 0 ), gap: r2( f.gap ), pipelines: f.pipelines, pipelineMs: r2( f.pipelineMs ) } );
 
 	} );
+	// Stutters: frames shown later than the pace around them, in display refreshes. Under vsync a
+	// frame lasts a whole number of refreshes; the pace is the median of that number over the 2 s
+	// around the frame (1 at a steady 60 Hz, 2 at 30, the pacer's divisor under a frame cap), so a
+	// scene slow throughout is not a stutter, and one refresh missed is, whatever the pace. The
+	// hitch rule above (an interval over 1.5 times the median) misses a refresh missed at a pace of
+	// 2 (33.3 -> 50 ms) and anything under 25 ms. Late frames at most two frames apart are one stutter.
+	const stutters = refresh ? stutterEvents( frames, refresh, causeOf, marks ) : null;
 	const tally = ( list ) => {
 
 		const causes = {};
@@ -144,8 +159,57 @@ export function summarise( frames ) {
 		...( Object.keys( detail ).length ? { detail: Object.fromEntries( Object.entries( detail ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ) ) } : {} ),
 		hitchThreshold: r2( HITCH ),
 		hitches: { count: hitches.length, causes: tally( hitches ), list: hitches.slice( 0, 30 ) },
+		...( stutters ? { stutters } : {} ),
 		gpuHitchThreshold: r2( GPU_HITCH ),
 		gpuHitches: { count: gpuHitches.length, causes: tally( gpuHitches ), list: gpuHitches.slice( 0, 30 ).map( ( { at, ...h } ) => h ) },
+	};
+
+}
+
+// The stutters of frames paced at `refresh` ms (see summarise): the late frames merged into events
+// (late frames up to 2 frames apart), each with its time (s from the first frame), its frames, the
+// refreshes it missed, its longest interval, the cause of that frame (`causeOf`) and the marks in
+// the 1.5 s before it (what an action costs can reach the display that much later: a pipeline
+// compiled in the GPU process, a queue of frames, work resumed after a read-back).
+const STUTTER_WINDOW = 1000, MARK_AFTER = 1500;
+export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
+
+	const n = frames.map( ( f ) => Math.max( 1, Math.round( f.interval / refresh ) ) );
+	const events = [];
+	let lo = 0, hi = 0, last = - Infinity;
+	frames.forEach( ( f, i ) => {
+
+		while ( frames[ lo ].t < f.t - STUTTER_WINDOW ) lo ++;
+		while ( hi + 1 < frames.length && frames[ hi + 1 ].t <= f.t + STUTTER_WINDOW ) hi ++;
+		const pace = quantile( n.slice( lo, hi + 1 ), 0.5 );
+		const missed = n[ i ] - Math.round( pace );
+		if ( missed < 1 ) return;
+		const e = i - last <= 2 ? events[ events.length - 1 ] : null;
+		last = i;
+		if ( e ) {
+
+			e.frames ++;
+			e.missed += missed;
+			if ( f.interval > e.worst ) Object.assign( e, { worst: r2( f.interval ), cause: causeOf( f, i ) } );
+			return;
+
+		}
+		events.push( { t: r2( ( f.t - frames[ 0 ].t ) / 1000 ), at: f.t, frames: 1, missed, pace: Math.round( pace ), worst: r2( f.interval ), cause: causeOf( f, i ) } );
+
+	} );
+	for ( const e of events ) {
+
+		const near = marks.filter( ( m ) => e.at >= m.at && e.at - m.at <= MARK_AFTER ).map( ( m ) => m.name );
+		if ( near.length ) e.near = near;
+
+	}
+	const seconds = frames.length > 1 ? ( frames[ frames.length - 1 ].t - frames[ 0 ].t ) / 1000 : NaN;
+	const causes = {};
+	for ( const e of events ) causes[ e.cause ] = ( causes[ e.cause ] ?? 0 ) + 1;
+	return {
+		refresh: r2( refresh ), count: events.length, missed: events.reduce( ( a, e ) => a + e.missed, 0 ),
+		lateFrames: events.reduce( ( a, e ) => a + e.frames, 0 ), perMinute: r2( events.length / seconds * 60 ), causes,
+		list: events.slice( 0, 60 ).map( ( { at, ...e } ) => e ),
 	};
 
 }

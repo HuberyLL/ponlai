@@ -2,11 +2,12 @@
 //
 // It answers what a frame costs and where the time goes: the frame interval (median, p95, p99), the
 // GPU time per pass (timestamp queries, labelled by `packages/render/debug/FrameProfiler.ts` through
-// `?profile`), the tick's JavaScript time, hitches with their cause, and the startup. It also
+// `?profile`), the tick's JavaScript time, hitches with their cause, under vsync the stutters (frames
+// that missed a display refresh their pace made) with their cause, and the startup. It also
 // measures an A/B between two builds (`--compare`) or two states of one page (`--toggle`), what
 // removing each kind of the scene's content saves per pass, with its counts (`--content`), judges
-// whether a chosen frame rate holds (`--accept`), and measures pacing on the real display
-// (`--display`). A
+// whether a chosen frame rate holds (`--accept`), counts the stutters of a window played as a player
+// plays it (`--play`), and measures pacing on the real display (`--display`). A
 // performance change is measured with it on a production build, before and after. The scenes, the
 // modes, how a run holds the GPU lock and how to read the results: docs/reference/profile-frame.md.
 // The steps for a change: skills/measuring-performance-changes/SKILL.md.
@@ -20,6 +21,7 @@
 //   node tools/render/profile-frame.mjs [url] --toggle "js using s and on" [options]
 //   node tools/render/profile-frame.mjs [url] --content [--kinds grass,terrain] [options]
 //   node tools/render/profile-frame.mjs [url] --accept [--strict]
+//   node tools/render/profile-frame.mjs [url] --play --scenes island-fair-noon [--q game] [--unpinned]
 //   node tools/render/profile-frame.mjs --display [--window WxH] [--compare urlA urlB]
 //   node tools/render/profile-frame.mjs --report <dir> | <dir>/profile.json | <dir>/scenes.jsonl
 //   node tools/render/profile-frame.mjs --list
@@ -33,12 +35,14 @@
 //   --unpinned             leave the tier's dynamic render scale unpinned (default: pinned at its baseline)
 //   --timestamps mode      on | off | both | auto (default on; off with --display; auto with --accept)
 //   --warmup s             warm-up per scene (default 1.5; 3 in reload mode)
-//   --seconds s            measured window per scene (default 7; 20 with --display)
+//   --seconds s            measured window per scene (default 7; 20 with --display; 180 with --play)
 //   --orbit deg/s          the camera's orbit speed (default 3)
-//   --motion kind          user | orbit | none (default user with --display, else orbit)
+//   --motion kind          user | orbit | none (default user with --display or --play, else orbit)
 //   --mode page|reload     scenes switched in one page, or a page load per scene group (default page)
 //   --fresh                in reload mode, a fresh page load per scene
-//   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept and --display)
+//   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept, --display, --play)
+//   --play                 each window played: camera dragged, weather, wind and preset changed, a
+//                          building placed on the game's page (`--q game`); stutters by cause
 //   --accept               whether a frame interval holds, per scene; --target ms (default 16.7)
 //   --strict               with --accept, exit 1 on a FAIL
 //   --compare urlA urlB    A/B in alternating slices of two pages
@@ -110,7 +114,7 @@ import path from 'node:path';
 import { withGpuLock } from '../kit/gpu-lock.mjs';
 import { announceHeadedRun } from '../kit/display-gate.mjs';
 import { startLoadTimeline } from '../kit/load-timeline.mjs';
-import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, CONTENT, KINDS, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
+import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, PLAY, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, CONTENT, KINDS, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
 import { state } from './profile-frame/state.mjs';
 import { acceptance, r2 } from './profile-frame/stats.mjs';
 import { guarded, hung, newRun, progress, progressAt, spoiled } from './profile-frame/guard.mjs';
@@ -224,7 +228,7 @@ async function main() {
 			const meta = {
 				label: LABEL, url: URL_A, viewport: { width: W, height: H, scale: SCALE }, quality: QUALITY, warmup: WARMUP, seconds: SECONDS, orbit: ORBIT,
 				chrome: version, args: CHROME_ARGS, gpuIdle, started: new Date().toISOString(), fresh: FRESH, eval: opt( 'eval', '' ), extraQuery: EXTRA_Q,
-				mode: CONTENT ? 'content' : TOGGLE ? 'toggle' : MODE, worldCache: WORLD_CACHE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, preload: preloaded,
+				mode: CONTENT ? 'content' : TOGGLE ? 'toggle' : MODE, worldCache: WORLD_CACHE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, play: PLAY, preload: preloaded,
 			};
 			const evals = [ opt( 'eval-a', opt( 'eval', '' ) ), opt( 'eval-b', opt( 'eval', '' ) ) ];
 			const tsModes = TIMESTAMP_MODE === 'both' ? [ true, false ] : [ TIMESTAMP_MODE !== 'off' ];

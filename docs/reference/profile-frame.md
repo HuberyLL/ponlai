@@ -184,6 +184,53 @@ rate is uncapped, a GPU-bound scene's p95 is mostly pacing noise: a sky view tha
 vsync showed a p95 of twice that uncapped. With vsync, the queue stays shallow and the intervals
 fall on vblanks.
 
+### Stutters
+
+A stutter is a frame shown later than the frames around it. Under vsync each frame lasts a whole
+number of display refreshes. A profile run under vsync (`--vsync`, `--play`, `--accept`,
+`--display`; not an A/B) counts, per frame, the refreshes it lasted against the pace of the 2 s
+around it (the median count), so a scene that holds 30 fps throughout has a pace of 2 and no
+stutters, while one frame of three refreshes at that pace is one. Late frames at most two frames
+apart are one stutter. Each stutter reports the
+refreshes it missed and the cause of its longest frame, found as for the hitches (a pass that rose
+on the GPU's timeline, a pipeline compile, the tick's JavaScript). Summary.md's Stutters section
+lists them per scene, with their rate per minute.
+
+The older hitch rule, a frame over 25 ms and over 1.5 times the median, misses a refresh missed at a
+pace of 2 (a 50 ms frame among 33 ms ones, which it catches only when jitter makes it 50.1 ms)
+and every hitch under 25 ms. Uncapped, it reports pacing noise: a 60 s window of the island at
+ultra reported 769 hitches uncapped, where the same window under vsync counted 21 stutters.
+Without vsync no stutters are counted, since the intervals then measure the queue, not the display.
+
+To see the judgement catch a known fault and pass without it, measure the same view with the sky's
+periodic bake and with the bake stopped:
+
+```bash
+node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user
+node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user \
+  --eval "s.applyQuality( { skyUpdateInterval: 1e6 } )"
+```
+
+At ultra, the first run counted 77 stutters in the minute, 61 of them caused by the sky bake; the
+second counted none, with no frame over two refreshes.
+
+### Play run
+
+`--play` measures what a player sees while playing. Each scene's window is 180 s by default, under
+vsync, with the camera dragged, turned and zoomed as a player does (`--motion user`, which also runs
+headless). At fixed shares of the window, the run turns the wind up, sends a front to the clear sky,
+places a building (on the game's page only, `--q game`), applies another tier's runtime settings and
+then the loaded tier's again (`applyQuality`, as the settings menu does), sends a front back to fair
+and calms the wind (`tools/render/profile-frame/play.mjs`). A stutter in the 1.5 s after one of
+these actions is named with it. The sky's periodic bakes run on wall time, so a long window covers
+many of them.
+
+Run it in three ways: with the render scale pinned (the default), with the dynamic resolution
+steering (`--unpinned`), and with a frame cap on a 120 Hz display (`--display --q frameRate=40`,
+which takes the screen). A cap that does not divide the display's refresh, such as 40 fps at 60 Hz
+headless, alternates frames of one and two refreshes, so its stutters are judged only on a display
+it divides.
+
 ### Acceptance
 
 `--accept` implies `--vsync` and judges per scene whether a frame interval holds: `--target` (16.7
