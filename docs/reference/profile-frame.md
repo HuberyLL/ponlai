@@ -157,6 +157,25 @@ for the state its tick ran in. GPU figures drop the first 2 frames after a chang
 intervals drop the first `--lag` frames (30). Headless Chrome queues about two dozen frames, so a
 change reaches the animation frame's interval that many frames later.
 
+### Content
+
+`--content` measures what removing each kind of content saves, per pass, in one page load. It is a
+[Toggle](#toggle) per kind: A shows the kind, B hides it, in the same block pattern, and the table
+gives A minus B. The kinds are the scene's content list (`packages/render/ContentList.ts`,
+`window.__PONLAI__.content`): every plant kind of the vegetation registry with its cost setting,
+and each other layer's content (terrain, rocks, the seabed, sea life, birds, crabs, the water,
+islanders). The game page adds its islanders, buildings and placement ring, so `--q game` measures
+those too.
+`--kinds grass,terrain` measures a few kinds only.
+
+Hiding a kind is not the same as its cost. A hidden kind changes what the rest draws: the meadow
+view drew about 3 ms more with the grass hidden, nearly all of it in the opaque pass. So the table
+gives what removing a kind saves, per pass, and lists the passes that cost more without it. A
+negative saving is real: removing that kind makes the frame slower. Draw calls and triangles per
+frame are a typical frame's (the median), from the renderer's counters, and carry no timing noise.
+The run warns about named top-level scene objects that no kind covers, so a new layer's content is
+not missed.
+
 ### Vsync
 
 `--vsync` keeps Chrome's vsync and frame-rate limit (60 Hz headless), so the frame interval is what

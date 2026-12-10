@@ -77,7 +77,7 @@ Contents:
 | Question | Tool |
 | --- | --- |
 | Whether a render pipeline change altered what the small test scenes show (a plain surface, the sky through a day, a plant kind, the open sea), before the island loads | `tools/render/scenes.mjs` |
-| The frame time of named scenes, per pass; A/B comparisons; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
+| The frame time of named scenes, per pass; A/B comparisons; what each kind of content costs; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
 | Time two builds of a paused page against each other in one browser page | `tools/render/benchmark-lighting.mjs` |
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |

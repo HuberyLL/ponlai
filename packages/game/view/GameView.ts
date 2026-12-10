@@ -110,6 +110,10 @@ export class GameView {
 
 	private readonly options: GameViewOptions;
 	private readonly group = new THREE.Group();
+	// the islanders and the props, each in a group of its own under `group`, named for the
+	// profiler's content list (app/main.ts)
+	private readonly islanders = new THREE.Group();
+	private readonly props = new THREE.Group();
 	private readonly villagers: VillagerView[] = [];
 	private readonly byId = new Map<EntityId, VillagerView>();
 	private readonly buildings = new Map<string, BuildingDraw>();
@@ -121,6 +125,9 @@ export class GameView {
 
 		this.options = options;
 		this.group.name = 'game';
+		this.islanders.name = 'islanders';
+		this.props.name = 'buildings';
+		this.group.add( this.islanders, this.props );
 		options.scene.add( this.group );
 
 	}
@@ -186,7 +193,7 @@ export class GameView {
 				view = new VillagerView( v.id, v.look, body.sex );
 				this.villagers.push( view );
 				this.byId.set( v.id, view );
-				this.group.add( view.root );
+				this.islanders.add( view.root );
 				const spare = spares.get( spareKey( v.look, body.sex ) )?.pop();
 				if ( spare ) view.attach( spare );
 
@@ -229,7 +236,7 @@ export class GameView {
 	// A prop into the scene, and its box into the sun's casters.
 	private add( mesh: THREE.Mesh ): void {
 
-		this.group.add( mesh );
+		this.props.add( mesh );
 		this.options.holdOpaque( new THREE.Box3().setFromObject( mesh ) );
 
 	}

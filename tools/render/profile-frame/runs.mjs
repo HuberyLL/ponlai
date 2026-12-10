@@ -518,8 +518,12 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 }
 
-// toggle: one page, the expression flipped every BLOCK frames
-export async function runToggle( page, base, evalJs, toggleJs, log, names = sceneNames, timestamps = TIMESTAMP_MODE !== 'off', runs = [ newRun(), newRun() ] ) {
+// toggle: one page, an expression flipped every BLOCK frames. `toggles` lists the expressions, each
+// `{ name, js }` (--toggle's one, named 'toggle'), or is a function of the loaded page that gives
+// them (--content: one per kind of the page's content list); each scene runs them one after
+// another, each warmed in both states and measured in its own blocks. `runs` holds each toggle's
+// pair of results ([ A, B ], by name), made as the toggles are known.
+export async function runToggle( page, base, evalJs, toggles, log, names = sceneNames, timestamps = TIMESTAMP_MODE !== 'off', runs = {} ) {
 
 	beginScene( names[ 0 ] );
 	step( 'the halt before the scene' );
@@ -529,15 +533,21 @@ export async function runToggle( page, base, evalJs, toggleJs, log, names = scen
 	const gpuIdle = await loadIdle( log );
 	const loaded = await load( page, base, SCENES[ names[ 0 ] ].q, timestamps );
 	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( loaded.startup.diagnostics.worldCache ) })` );
-	for ( const run of runs ) run.loads.push( { scenes: names, loadMs: loaded.loadMs, url: loaded.url, gpuIdle, startup: loaded.startup, hooks: loaded.hooks } );
+	const list = typeof toggles === 'function' ? await toggles( page ) : toggles;
+	for ( const t of list ) {
+
+		runs[ t.name ] ??= [ newRun(), newRun() ];
+		for ( const run of runs[ t.name ] ) run.loads.push( { scenes: names, loadMs: loaded.loadMs, url: loaded.url, gpuIdle, startup: loaded.startup, hooks: loaded.hooks } );
+
+	}
 	if ( SCALE_LOG ) await scaleChanges( page );
 	const frames = new Frames( page );
-	const apply = ( on ) => page.evaluate( ( { js, on } ) => {
+	const apply = ( js, on ) => page.evaluate( ( { js, on } ) => {
 
 		( 0, eval )( `( ( s, on ) => { ${ js } } )` )( window.__PONLAI__, on );
 		return performance.now();
 
-	}, { js: toggleJs, on } );
+	}, { js, on } );
 	const scenes = [];
 	let sceneIdle = gpuIdle;
 	for ( let k = 0; k < REPEAT && ! state.stopRun; k ++ ) for ( const scene of names ) {
@@ -552,78 +562,88 @@ export async function runToggle( page, base, evalJs, toggleJs, log, names = scen
 		}
 		const def = SCENES[ scene ];
 		const { switchMs } = await prepare( page, scene, evalJs, true );
-		// both states warmed (B, then A, which the blocks start with)
-		const warmed = [];
-		for ( const on of [ true, false ] ) warmed.push( ( await warm( frames, [ await apply( on ) ], on ? WARMUP : 1 ) )[ 0 ] );
-		if ( def.change ) await page.evaluate( ( c ) => window.__PONLAI__.setWeather( c.weather, c.seconds ), def.change );
-		const marks = await page.evaluate( ( { js, block, blocks, order } ) => new Promise( ( resolve ) => {
+		for ( const t of list ) {
 
-			const s = window.__PONLAI__;
-			const set = ( 0, eval )( `( ( s, on ) => { ${ js } } )` );
-			const marks = [];
-			let n = 0, k = 0;
-			const mark = () => {
+			step( list.length > 1 ? `the toggle '${ t.name }'` : 'the toggle' );
+			// both states warmed (B, then A, which the blocks start with)
+			const warmed = [];
+			for ( const on of [ true, false ] ) warmed.push( ( await warm( frames, [ await apply( t.js, on ) ], on ? WARMUP : 1 ) )[ 0 ] );
+			if ( def.change ) await page.evaluate( ( c ) => window.__PONLAI__.setWeather( c.weather, c.seconds ), def.change );
+			const marks = await page.evaluate( ( { js, block, blocks, order } ) => new Promise( ( resolve ) => {
 
-				const on = order[ k % order.length ] === 1;
-				set( s, on );
-				marks.push( { t: performance.now(), on, k } );
+				const s = window.__PONLAI__;
+				const set = ( 0, eval )( `( ( s, on ) => { ${ js } } )` );
+				const marks = [];
+				let n = 0, k = 0;
+				const mark = () => {
 
-			};
-			mark();
-			const step = () => {
+					const on = order[ k % order.length ] === 1;
+					set( s, on );
+					marks.push( { t: performance.now(), on, k } );
 
-				n ++;
-				if ( n % block === 0 ) {
+				};
+				mark();
+				const step = () => {
 
-					k ++;
-					if ( k >= blocks ) {
+					n ++;
+					if ( n % block === 0 ) {
 
-						marks.push( { t: performance.now(), end: true } );
-						set( s, false );
-						resolve( marks );
-						return;
+						k ++;
+						if ( k >= blocks ) {
+
+							marks.push( { t: performance.now(), end: true } );
+							set( s, false );
+							resolve( marks );
+							return;
+
+						}
+						mark();
 
 					}
-					mark();
+					requestAnimationFrame( step );
 
-				}
+				};
 				requestAnimationFrame( step );
 
-			};
-			requestAnimationFrame( step );
+			} ), { js: t.js, block: BLOCK, blocks: BLOCKS, order: ORDER } );
+			if ( k === 0 ) log( `${ scene.padEnd( 20 ) } ${ list.length > 1 ? `${ t.name }: ` : '' }switched in ${ Math.round( switchMs ) } ms; warmed B ${ warmed[ 0 ].seconds } s (${ warmed[ 0 ].pipelines } pipelines), A ${ warmed[ 1 ].seconds } s (${ warmed[ 1 ].pipelines }); ${ BLOCKS } blocks of ${ BLOCK } frames in ${ ( ( marks[ marks.length - 1 ].t - marks[ 0 ].t ) / 1000 ).toFixed( 1 ) } s` );
+			await checkState( page, scene );
+			scenes.push( { scene, toggle: t.name, marks, switch: { ms: r2( switchMs ), warmB: warmed[ 0 ], warmA: warmed[ 1 ] } } );
+			progress();
 
-		} ), { js: toggleJs, block: BLOCK, blocks: BLOCKS, order: ORDER } );
-		if ( k === 0 ) log( `${ scene.padEnd( 20 ) } switched in ${ Math.round( switchMs ) } ms; warmed B ${ warmed[ 0 ].seconds } s (${ warmed[ 0 ].pipelines } pipelines), A ${ warmed[ 1 ].seconds } s (${ warmed[ 1 ].pipelines }); ${ BLOCKS } blocks of ${ BLOCK } frames in ${ ( ( marks[ marks.length - 1 ].t - marks[ 0 ].t ) / 1000 ).toFixed( 1 ) } s` );
-		await checkState( page, scene );
-		scenes.push( { scene, marks, switch: { ms: r2( switchMs ), warmB: warmed[ 0 ], warmA: warmed[ 1 ] } } );
+		}
 		if ( k < REPEAT - 1 ) continue;
 		// the scene's last repetition is done: sort each block's frames (GPU figures drop the first 2
 		// after a change, intervals the first LAG) once their GPU times are in
-		const mine = scenes.filter( ( x ) => x.scene === scene );
-		await frames.settle( marks[ marks.length - 1 ].t );
+		await frames.settle( scenes[ scenes.length - 1 ].marks.at( -1 ).t );
 		const origin = await frames.origin();
-		const pooled = [ [], [] ], slices = [ [], [] ];
-		for ( const { marks } of mine ) {
-
-			for ( let i = 0; i + 1 < marks.length; i ++ ) {
-
-				const v = marks[ i ].on ? 1 : 0;
-				const changed = i === 0 ? false : marks[ i - 1 ].on !== marks[ i ].on;
-				const list = frames.in( marks[ i ].t, marks[ i + 1 ].t );
-				const gpuFrames = changed ? list.slice( 2 ) : list;
-				const intervalFrames = changed ? list.slice( LAG ) : list;
-				slices[ v ].push( { ...sliceStats( gpuFrames, intervalFrames ), at: [ origin + marks[ i ].t, origin + marks[ i + 1 ].t ] } );
-				pooled[ v ].push( ...gpuFrames );
-
-			}
-
-		}
 		const scaleLog = SCALE_LOG ? await scaleChanges( page ) : undefined;
 		if ( SCALE_LOG ) log( `${ scene.padEnd( 20 ) } scale changes: ${ scaleLogText( scaleLog ) }` );
-		for ( const v of [ 0, 1 ] ) {
+		for ( const t of list ) {
 
-			runs[ v ].scenes[ scene ] = { ...summarise( pooled[ v ] ), switch: mine[ 0 ].switch, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, slices: slices[ v ], ...( SCALE_LOG ? { scaleLog } : {} ) };
-			await sceneDone( { mode: 'toggle', variant: 'AB'[ v ], timestamps, scene, result: runs[ v ].scenes[ scene ] } );
+			const mine = scenes.filter( ( x ) => x.scene === scene && x.toggle === t.name );
+			const pooled = [ [], [] ], slices = [ [], [] ];
+			for ( const { marks } of mine ) {
+
+				for ( let i = 0; i + 1 < marks.length; i ++ ) {
+
+					const v = marks[ i ].on ? 1 : 0;
+					const changed = i === 0 ? false : marks[ i - 1 ].on !== marks[ i ].on;
+					const list = frames.in( marks[ i ].t, marks[ i + 1 ].t );
+					const gpuFrames = changed ? list.slice( 2 ) : list;
+					const intervalFrames = changed ? list.slice( LAG ) : list;
+					slices[ v ].push( { ...sliceStats( gpuFrames, intervalFrames ), at: [ origin + marks[ i ].t, origin + marks[ i + 1 ].t ] } );
+					pooled[ v ].push( ...gpuFrames );
+
+				}
+
+			}
+			for ( const v of [ 0, 1 ] ) {
+
+				runs[ t.name ][ v ].scenes[ scene ] = { ...summarise( pooled[ v ] ), switch: mine[ 0 ].switch, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, slices: slices[ v ], ...( SCALE_LOG ? { scaleLog } : {} ) };
+				await sceneDone( { ...( typeof toggles === 'function' ? { mode: 'content', kind: t.name } : { mode: 'toggle' } ), variant: 'AB'[ v ], timestamps, scene, result: runs[ t.name ][ v ].scenes[ scene ] } );
+
+			}
 
 		}
 
