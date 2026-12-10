@@ -19,6 +19,9 @@ means. Read them there; never start the tool to see its options. Every wait goes
   weathers are clear and fair; the scenes of the parked weathers run only when you name them.
 - To see the profiler's scenes, run `node tools/render/profile-frame.mjs --list`. It prints them and
   renders nothing. The default set of scenes is the standard set; `--scenes` names others.
+- Count stutters (frames that miss a display refresh their pace made) with `--play`, which plays
+  each window as a player does, under vsync, and names each stutter's cause. Find what each kind of
+  content costs with `--content`.
 - Judge whether a given frame rate holds with `--accept --target <ms>` (under vsync), never from
   uncapped frame intervals. Judge it at the tier's own settings, with its dynamic render scale
   measured where it settles (`--scale-settle 5`).

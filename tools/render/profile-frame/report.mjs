@@ -24,10 +24,41 @@ export function topGroups( r, n = 5 ) {
 
 }
 
+// The stutters' section (stats.mjs stutterEvents): per scene, then each scene's events with what the
+// play run did near them.
+function stutterLines( scenes ) {
+
+	const lines = [ '### Stutters', '',
+		'A stutter is a run of frames shown at least one display refresh later than the pace of the 2 s around them (the median number of refreshes a frame lasts). ' +
+		'Missed: the refreshes those frames missed. Cause: of each event\'s longest frame, as for the hitches.', '',
+		'| scene | refresh | stutters | per minute | late frames | refreshes missed | causes |', '|---|---|---|---|---|---|---|' ];
+	for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+		const st = r.stutters;
+		if ( st ) lines.push( `| ${ scene }${ r.contended ? ' (contended)' : '' } | ${ fmt( st.refresh ) } ms | ${ st.count } | ${ fmt( st.perMinute ) } | ${ st.lateFrames } | ${ st.missed } | ${ Object.entries( st.causes ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || '–' } |` );
+
+	}
+	lines.push( '' );
+	for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+		const st = r.stutters;
+		if ( ! st?.list.length ) continue;
+		lines.push( `${ scene }${ st.list.length < st.count ? ` (the first ${ st.list.length })` : '' }: ` + st.list.map( ( e ) => `${ e.t } s ${ e.worst } ms (${ e.missed } missed at pace ${ e.pace }, ${ e.cause }${ e.near ? `; near ${ e.near.join( ', ' ) }` : '' })` ).join( '; ' ), '' );
+
+	}
+	if ( Object.values( scenes ).some( ( r ) => r.play ) ) {
+
+		for ( const [ scene, r ] of Object.entries( scenes ) ) if ( r.play ) lines.push( `${ scene } played: ${ r.play.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ m.t } s` ).join( ', ' ) }`, '' );
+
+	}
+	return lines;
+
+}
+
 export function markdownProfile( meta, runs ) {
 
 	const lines = [ `# Frame profile: ${ meta.label }`, '', `${ meta.url } at ${ meta.viewport.width }x${ meta.viewport.height } CSS, DPR ${ meta.viewport.scale }, quality ${ meta.quality }; ` +
-		`render ${ meta.render ?? '?' }; warm-up ${ meta.warmup } s, ${ meta.seconds } s measured per scene, ${ meta.motion === 'user' ? 'the camera dragged like a player\'s' : meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }${ meta.display ? ', headed on the real display at its own refresh' : '' }; ` +
+		`render ${ meta.render ?? '?' }; warm-up ${ meta.warmup } s, ${ meta.seconds } s measured per scene, ${ meta.motion === 'user' ? 'the camera dragged like a player\'s' : meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }${ meta.play ? ', played (wind, weather and preset changed; play.mjs)' : '' }${ meta.display ? ', headed on the real display at its own refresh' : '' }; ` +
 		`${ idleLine( meta.gpuIdle ) }; GPU timestamps ${ meta.timestamps === 'both' ? 'both (frame intervals without them, passes with them)' : meta.timestamps === 'auto' ? 'auto (frame intervals without them; passes with them for the scenes that did not pass, – for the others)' : meta.timestamps ? 'on' : 'off' }.`, '',
 		`Frame interval in ms (rAF to rAF, ${ meta.display ? 'at the display\'s refresh' : meta.vsync ? 'under vsync at 60 Hz' : 'uncapped' }). ` +
 		'GPU busy: the time the frame\'s passes add to the GPU\'s timeline (median); ' +
@@ -71,6 +102,7 @@ export function markdownProfile( meta, runs ) {
 			lines.push( '' );
 
 		}
+		if ( Object.values( run.scenes ).some( ( r ) => r.stutters ) ) lines.push( ...stutterLines( run.scenes ) );
 		const s = run.loads[ 0 ]?.startup;
 		if ( s ) lines.push( `Startup (${ k === 0 ? 'first load, cold shader cache' : 'first load of this run' }): ${ startupLine( s ) }`, '' );
 		const warm = run.loads.slice( 1 ).map( ( l ) => l.startup ).filter( Boolean );

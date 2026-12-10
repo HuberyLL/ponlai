@@ -72,9 +72,13 @@ export const DISPLAY = flags.has( '--display' );
 // player's: the other windows stay on screen, and whatever they draw shares the GPU
 export const WINDOW = opt( 'window', '' );
 if ( WINDOW && ! ( DISPLAY && /^\d+x\d+$/.test( WINDOW ) ) ) throw new Error( '--window WxH goes with --display' );
-export const MOTION = opt( 'motion', DISPLAY ? 'user' : 'orbit' );
+// --play: each scene's window played as a player plays it, for its stutters: minutes long, the camera
+// dragged (`--motion user`), under vsync, with the weather, the wind and the graphics preset changed
+// and, on the game's page (`--q game`), a building placed (play.mjs; docs/reference/profile-frame.md,
+// Play run)
+export const PLAY = flags.has( '--play' );
+export const MOTION = opt( 'motion', DISPLAY || PLAY ? 'user' : 'orbit' );
 if ( ! [ 'user', 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--motion user | orbit | none' );
-if ( MOTION === 'user' && ! DISPLAY ) throw new Error( '--motion user drives a headed page: give --display' );
 export const MODE = opt( 'mode', 'page' );
 if ( ! [ 'page', 'reload' ].includes( MODE ) ) throw new Error( '--mode page | reload' );
 export const TOGGLE = opt( 'toggle', '' );
@@ -86,7 +90,7 @@ if ( KINDS.length && ! CONTENT ) throw new Error( '--kinds goes with --content' 
 export const W = Number( opt( 'w', 1920 ) ), H = Number( opt( 'h', 1080 ) ), SCALE = Number( opt( 'scale', 2 ) );
 export const QUALITY = opt( 'quality', DEFAULT_QUALITY );
 // warm-up after a load (reload mode) or a scene switch (page modes, which also wait for compiles)
-export const WARMUP = Number( opt( 'warmup', MODE === 'reload' ? 3 : 1.5 ) ), SECONDS = Number( opt( 'seconds', DISPLAY ? 20 : 7 ) ), ORBIT = Number( opt( 'orbit', 3 ) );
+export const WARMUP = Number( opt( 'warmup', MODE === 'reload' ? 3 : 1.5 ) ), SECONDS = Number( opt( 'seconds', PLAY ? 180 : DISPLAY ? 20 : 7 ) ), ORBIT = Number( opt( 'orbit', 3 ) );
 // compare in page mode: alternating slices of each page, measured for SLICE seconds after SETTLE
 export const SLICES = Math.max( 2, Number( opt( 'slices', 8 ) ) ), SLICE = Number( opt( 'slice', 1.5 ) ), SETTLE = Number( opt( 'settle', 1 ) );
 // Adaptive slices: --slices is the most a scene takes; from --min-slices on, at the end of each
@@ -115,6 +119,8 @@ export const PROFILE_DIR = opt( 'profile-dir', path.join( os.tmpdir(), 'ponlai-p
 export const PRELOAD_WAIT = Number( opt( 'preload-wait', 60 ) );
 export const REPEAT = Math.max( 1, Number( opt( 'repeat', 1 ) ) );
 export const EXTRA_Q = opt( 'q', '' );
+// whether the page is the game's (`game` in --q: tools/kit/page-query.mjs), else the art-review scene
+export const GAME_PAGE = new URLSearchParams( EXTRA_Q ).has( 'game' );
 // GPU timestamps: on (the default: frame intervals and the GPU time per pass), off (frame intervals
 // only), or both (each scene twice: its frame intervals from a run without timestamps, its passes
 // from one with them). With timestamp queries on, Chrome ran the same frames up to a quarter faster
@@ -125,7 +131,7 @@ export const EXTRA_Q = opt( 'q', '' );
 // run without timestamps, the GPU busy time from a run with them (by default, `auto`, only of the
 // scenes that did not pass)
 export const ACCEPT = flags.has( '--accept' );
-export const VSYNC = flags.has( '--vsync' ) || ACCEPT || DISPLAY;
+export const VSYNC = flags.has( '--vsync' ) || ACCEPT || DISPLAY || PLAY;
 // --strict: exit with 1 when an uncontended scene fails the acceptance (the verdicts are written
 // either way; without it the exit code stays 0, as for any profile run)
 export const STRICT = flags.has( '--strict' );
@@ -176,6 +182,10 @@ const stamp = new Date().toISOString().replace( /[:.]/g, '-' ).slice( 0, 19 );
 export const LABEL = opt( 'label', COMPARE ? `compare-${ stamp }` : TOGGLE ? `toggle-${ stamp }` : CONTENT ? `content-${ stamp }` : `profile-${ stamp }` );
 if ( COMPARE && TOGGLE ) throw new Error( '--toggle A/Bs inside one page: give one url, not --compare' );
 if ( TOGGLE && MODE === 'reload' ) throw new Error( '--toggle needs --mode page' );
+// the camera is dragged through page mode's windows and an A/B's slices; a reload or a toggle has
+// no window to drag it through
+if ( MOTION === 'user' && ( MODE === 'reload' || TOGGLE || CONTENT ) ) throw new Error( '--motion user and --play drive the page mode\'s window: no --mode reload, --toggle or --content' );
+if ( PLAY && ( COMPARE || ACCEPT || SCALES.length ) ) throw new Error( '--play measures one page: no --compare, --accept or --scales' );
 // a scene whose weather changes during its window would measure each kind in another sky
 if ( CONTENT && sceneNames.some( ( name ) => SCENES[ name ].change ) ) throw new Error( '--content measures scenes in a fixed weather: leave out the scenes that change it (--list)' );
 if ( CONTENT && ( COMPARE || TOGGLE || MODE === 'reload' || DISPLAY || ACCEPT || SCALES.length || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--content is a toggle of its own with GPU timestamps, in page mode: no --compare, --toggle, --mode reload, --display, --accept, --scales or --timestamps' );
