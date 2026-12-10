@@ -165,7 +165,7 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	// GPU time per pass, tick time and startup marks for tools/render/profile-frame.mjs (?profile, or
 	// ?profile=frames without the GPU timestamps). The profiler loads only then; without it the
 	// renderer, its pipelines and the image are unchanged.
-	const profiler = params.has( 'profile' ) ? ( await import( '../debug/FrameProfiler.ts' ) ).createFrameProfiler( THREE.InspectorBase, { timestamps: params.get( 'profile' ) !== 'frames' } ) : null;
+	const profiler = params.has( 'profile' ) ? ( await import( '../debug/FrameProfiler.ts' ) ).createFrameProfiler( THREE.InspectorBase, { timestamps: params.get( 'profile' ) !== 'frames', labels: params.get( 'profile' ) === 'labels' } ) : null;
 	if ( profiler ) host.publish( globals.profile, profiler.api );
 	// scene handles and frame diagnostics on the page, for the capture tool and the console: dev
 	// server, ?debug or ?profile only

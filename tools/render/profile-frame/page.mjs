@@ -3,7 +3,7 @@
 
 import { sampleGpuUtilisation } from '../../kit/gpu-lock.mjs';
 import { reviewUrl } from '../../kit/page-query.mjs';
-import { BASELINE_DPR, DETAIL, DRS_STORE, EXTRA_Q, FRAME_FALLBACK, HOOKS, MOTION, ORBIT, QUALITY, RAW, SCALE_SETTLE, SCENES, SECONDS, VSYNC, WARMUP, WORLD_CACHE } from './options.mjs';
+import { BASELINE_DPR, DETAIL, INSTRUMENTS, DRS_STORE, EXTRA_Q, FRAME_FALLBACK, HOOKS, MOTION, ORBIT, QUALITY, RAW, SCALE_SETTLE, SCENES, SECONDS, VSYNC, WARMUP, WORLD_CACHE } from './options.mjs';
 import { state } from './state.mjs';
 import { r2 } from './stats.mjs';
 import { Abandoned, SceneFailed, baselines, browserGone, pageState } from './guard.mjs';
@@ -68,7 +68,7 @@ export function pageUrl( base, q, timestamps ) {
 	// the url's own options first (the page reads the first of a repeated option), then the
 	// scene's; `debug` too, so a build without the profiler still exposes its handles
 	// uncapped, the frame pacer would read the work's own intervals as a display's refresh
-	url.search = [ url.search.slice( 1 ), HOOKS ? timestamps ? 'profile' : 'profile=frames' : '', 'debug', MOTION === 'user' ? 'cameraInput' : '', WORLD_CACHE ? 'worldCache' : 'worldCache=off', `quality=${ QUALITY }`, q, EXTRA_Q, DRS_STORE, FRAME_FALLBACK, state.renderScale ? `dpr=${ state.renderScale }` : BASELINE_DPR ? `dpr=${ BASELINE_DPR }` : '', VSYNC ? '' : 'frameRate=0' ].filter( Boolean ).join( '&' );
+	url.search = [ url.search.slice( 1 ), HOOKS ? timestamps ? INSTRUMENTS ? 'profile=labels' : 'profile' : 'profile=frames' : '', 'debug', MOTION === 'user' ? 'cameraInput' : '', WORLD_CACHE ? 'worldCache' : 'worldCache=off', `quality=${ QUALITY }`, q, EXTRA_Q, DRS_STORE, FRAME_FALLBACK, state.renderScale ? `dpr=${ state.renderScale }` : BASELINE_DPR ? `dpr=${ BASELINE_DPR }` : '', VSYNC ? '' : 'frameRate=0' ].filter( Boolean ).join( '&' );
 	return url.href;
 
 }

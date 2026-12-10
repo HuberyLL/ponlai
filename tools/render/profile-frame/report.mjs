@@ -55,6 +55,34 @@ function stutterLines( scenes ) {
 
 }
 
+// The Instruments section (instruments.mjs): per scene, its trace and the GPU's time by pass and
+// channel, as the trace measured it.
+function instrumentsLines( scenes ) {
+
+	const lines = [ '### Instruments', '',
+		'Each scene\'s trace, recorded by xctrace during its window, and the GPU\'s time per frame by pass as the trace measured it (ms; the encoders named by our passes, ' +
+		'`?profile=labels`). On a tile-based GPU a pass\'s vertex and fragment work overlap, so they do not add up to its time. Not matched: GPU work of other processes, or of submissions the trace did not name.', '' ];
+	for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+		const t = r.instruments;
+		if ( ! t ) continue;
+		if ( t.error ) {
+
+			lines.push( `${ scene }: no trace (${ t.error })`, '' );
+			continue;
+
+		}
+		const p = t.passes;
+		lines.push( `${ scene }: ${ path.basename( t.file ) }${ p?.error ? `, not read: ${ p.error }` : `, ${ p.seconds } s, ${ p.frames } frames, not matched ${ fmt( p.unmatched ) } ms per frame` }`, '' );
+		if ( ! p?.passes ) continue;
+		lines.push( '| pass | vertex | fragment | compute | encoders per frame |', '|---|---|---|---|---|',
+			...p.passes.slice( 0, 25 ).map( ( x ) => `| ${ x.pass } | ${ fmt( x.vertex ) } | ${ fmt( x.fragment ) } | ${ fmt( x.compute ) } | ${ fmt( x.encoders ) } |` ), '' );
+
+	}
+	return lines;
+
+}
+
 export function markdownProfile( meta, runs ) {
 
 	const lines = [ `# Frame profile: ${ meta.label }`, '', `${ meta.url } at ${ meta.viewport.width }x${ meta.viewport.height } CSS, DPR ${ meta.viewport.scale }, quality ${ meta.quality }; ` +
@@ -103,6 +131,7 @@ export function markdownProfile( meta, runs ) {
 
 		}
 		if ( Object.values( run.scenes ).some( ( r ) => r.stutters ) ) lines.push( ...stutterLines( run.scenes ) );
+		if ( Object.values( run.scenes ).some( ( r ) => r.instruments ) ) lines.push( ...instrumentsLines( run.scenes ) );
 		const s = run.loads[ 0 ]?.startup;
 		if ( s ) lines.push( `Startup (${ k === 0 ? 'first load, cold shader cache' : 'first load of this run' }): ${ startupLine( s ) }`, '' );
 		const warm = run.loads.slice( 1 ).map( ( l ) => l.startup ).filter( Boolean );

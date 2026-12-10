@@ -22,6 +22,7 @@
 //   node tools/render/profile-frame.mjs [url] --content [--kinds grass,terrain] [options]
 //   node tools/render/profile-frame.mjs [url] --accept [--strict]
 //   node tools/render/profile-frame.mjs [url] --play --scenes island-fair-noon [--q game] [--unpinned]
+//   node tools/render/profile-frame.mjs [url] --instruments metal --scenes island-fair-noon --seconds 5
 //   node tools/render/profile-frame.mjs --display [--window WxH] [--compare urlA urlB]
 //   node tools/render/profile-frame.mjs --report <dir> | <dir>/profile.json | <dir>/scenes.jsonl
 //   node tools/render/profile-frame.mjs --list
@@ -43,6 +44,8 @@
 //   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept, --display, --play)
 //   --play                 each window played: camera dragged, weather, wind and preset changed, a
 //                          building placed on the game's page (`--q game`); stutters by cause
+//   --instruments t        metal | hitches: an Xcode Instruments trace of each window (Metal System
+//                          Trace or Animation Hitches), the GPU's encoders named by our passes
 //   --accept               whether a frame interval holds, per scene; --target ms (default 16.7)
 //   --strict               with --accept, exit 1 on a FAIL
 //   --compare urlA urlB    A/B in alternating slices of two pages

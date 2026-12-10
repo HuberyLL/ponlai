@@ -711,7 +711,9 @@ the island's or the game's.
   GPU timestamps and exposes `window.__PONLAI_PROFILE__`. Without it, the app builds the same
   pipelines and renders the same image. Its JavaScript times leave out the time blocked in
   `queue.submit`, the queue writes and `getCurrentTexture` (Chrome's backpressure once the GPU
-  falls behind), which are reported separately.
+  falls behind), which are reported separately. `?profile=labels` also gives each render and
+  compute pass its label as its GPU label, so that an Xcode Instruments trace names the GPU's
+  encoders by our passes (`tools/render/profile-frame.mjs --instruments`).
 
 ## Game
 
@@ -839,7 +841,7 @@ the two equal).
 | `flags` | a comma list | none | render | sets debug flags as the page loads (`name:value,...`) (debug pages only) |
 | `tune` | text | none | render | tunable parameters' values before anything builds (base64 JSON) (debug pages only) |
 | `testMode` | `0` | on with `paused` | render | `0`: a paused page outside the test mode |
-| `profile` | named bare, `frames` | off | render | loads the frame profiler (`frames`: without GPU timestamps) |
+| `profile` | named bare, `frames`, `labels` | off | render | loads the frame profiler (`frames`: without GPU timestamps; `labels`: each pass given its label as its GPU label, for Instruments) |
 | `vegPrepass` | `0`, `coverage` | on | render | the vegetation's depth prepass: off, or with coverage kept |
 | `ambientProbes` | `off`, `sky`, `bounce`, `irradiance` | off | render | shows the ambient light's probes (debug pages only) |
 | `windView` | named bare, `arrows`, `plants` | off | render | makes the vegetation's wind visible (debug pages only) |

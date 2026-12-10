@@ -109,7 +109,7 @@ export const RENDER_SETTINGS = {
 	flags: { type: 'list', default: 'none', debug: true, about: 'sets debug flags as the page loads (`name:value,...`)' },
 	tune: { type: 'text', default: 'none', debug: true, about: 'tunable parameters\' values before anything builds (base64 JSON)' },
 	testMode: { type: 'choice', default: 'on with `paused`', values: [ '0' ], about: '`0`: a paused page outside the test mode' },
-	profile: { type: 'choice', default: 'off', values: [ '', 'frames' ], about: 'loads the frame profiler (`frames`: without GPU timestamps)' },
+	profile: { type: 'choice', default: 'off', values: [ '', 'frames', 'labels' ], about: 'loads the frame profiler (`frames`: without GPU timestamps; `labels`: each pass given its label as its GPU label, for Instruments)' },
 	vegPrepass: { type: 'choice', default: 'on', values: [ '0', 'coverage' ], about: 'the vegetation\'s depth prepass: off, or with coverage kept' },
 	ambientProbes: { type: 'choice', default: 'off', values: [ 'off', 'sky', 'bounce', 'irradiance' ], debug: true, about: 'shows the ambient light\'s probes' },
 	windView: { type: 'choice', default: 'off', values: [ '', 'arrows', 'plants' ], debug: true, about: 'makes the vegetation\'s wind visible' },
