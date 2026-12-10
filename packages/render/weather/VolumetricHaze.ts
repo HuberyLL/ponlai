@@ -30,6 +30,7 @@ import { FOG_NOISE, fogDrift } from './FogNoise.ts';
 import { DROPLET, dropletPhase } from './FogDroplets.ts';
 import { halton } from '../post/Jitter.ts';
 import { selectVec3 } from '../materials/Select.ts';
+import type { HazeCover, HazeFrame } from './HazeInputs.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -441,8 +442,8 @@ const SEEN_AIR = { near: 200, far: 2000 } as const;
 // composite, the dome, `probe`) divide out the same P. It keeps no history: the rest above is the
 // shadow's, whose visibility no P scales.
 
-// the shadow's sub-samples per froxel and recompute
-const SUB_SAMPLES = 4;
+// the shadow's sub-samples per froxel and recompute, at most (`setShadowSamples`)
+const MOST_SUB_SAMPLES = 8;
 // a key light that turns more than this in one frame is a cut: the shadow's history is dropped
 const CUT = THREE.MathUtils.degToRad( 1 );
 // a camera that moves more than this in one frame (metres, or radians of turn) is a cut
@@ -529,32 +530,6 @@ const expShare3 = ( x: V3 ): V3 => vec3( expShare( x.x ), expShare( x.y ), expSh
 // on different points of neighbouring froxels.
 const gradientNoise = Fn( ( [ p ]: [ V2 ] ) => fract( fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ).mul( 52.9829189 ) ) )
 	.setLayout( { name: 'hazeGradientNoise', type: 'float', inputs: [ { name: 'p', type: 'vec2' } ] } );
-
-/** What hides the haze from the open sky, for its ambient visibility (Pipeline.ts gives the rain's
- * collision map, RainCollision.ts, and the ambient probes' sky visibility): the island's highest surface seen from straight above, and
- * the ambient probes' sky visibility. */
-export interface HazeCover {
-	/** the height (m) of the highest surface under world ( x, z ), the sea's off the island; an
-	 * inline node (no layout: the shadow kernel is not the only compute kernel that reads it) */
-	topAt( xz: V2 ): F;
-	/** the sea's height (m), the top off the island */
-	readonly seaLevel: F;
-	/** counts the top's bakes, so the shadow's rest starts over once it is drawn */
-	readonly version: number;
-	/** the probes' sky visibility at a world point, 1 off the island; left out, 1. Called when the
-	 * shadow kernels build. */
-	skyVisibility?: ( p: V3 ) => F;
-	/** set when `skyVisibility` reads what exists only later (the ambient volume, installed with the
-	 * world, after the graph's warm-up has started): the warm-up then leaves the shadow kernels,
-	 * and the owner compiles them once it is ready (`shadowKernels`, Pipeline.ts
-	 * `compileHazeShadow`), before the first frame */
-	late?: boolean;
-}
-
-/** What the app tells the haze each frame (main.ts): the rest's signature (what changes the
- * frame without changing the camera or the clock: a forced strike, the sun maps' redraws) and
- * whether the scene may rest (no sky bake in flight, no transition running). */
-export interface HazeFrame { time: number; signature: readonly number[]; stable: boolean }
 
 /** The atmospheric haze and the sea's fog: a froxel volume lit by the atmosphere and shadowed by the sun's
  * maps and the clouds, composited over the scene and the sky (see the header). */
@@ -681,6 +656,7 @@ export class VolumetricHaze {
 	// running blend (1: no history)
 	private readonly sequence = uniform( new THREE.Vector3( 0.5, 0.5, 0.5 ) );
 	private readonly restIndex = uniform( - 1 );
+	private readonly subSamples = uniform( 4, 'int' );
 	private readonly blend = uniform( 1 );
 	// the clouds' shafts (cloudShaft): the unsharp mask's gain, the floor, the lift's cut toward the
 	// key light
@@ -873,13 +849,13 @@ export class VolumetricHaze {
 				// Effectiveness of Quasirandom Sequences", 2018), averaged: a recomputed froxel takes its
 				// cell's mean, so its history converges to that rather than to whichever point it took
 				const visible = vec2( 0 ).toVar();
-				Loop( SUB_SAMPLES, ( { i } ) => {
+				Loop( this.subSamples, ( { i } ) => {
 
 					const q = fract( o.add( vec3( 0.8191725, 0.6710436, 0.5497005 ).mul( float( i ) ) ) );
 					visible.addAssign( this.visibilityAt( cell, q, size, sky ) );
 
 				} );
-				visible.divAssign( SUB_SAMPLES );
+				visible.divAssign( float( this.subSamples ) );
 				const out = visible.toVar();
 				If( this.restIndex.greaterThanEqual( 0 ), () => {
 
@@ -1547,6 +1523,17 @@ export class VolumetricHaze {
 
 	}
 
+	/** Sets the shadow's sub-samples per froxel (the quality's `hazeShadowSamples`, on a running page
+	 * too): the kernel's loop count, in the rest's key; a new count starts the history over. */
+	setShadowSamples( count: number ): void {
+
+		if ( ! Number.isInteger( count ) || count < 1 || count > MOST_SUB_SAMPLES ) throw new RangeError( `VolumetricHaze.setShadowSamples: ${ count }, not 1-${ MOST_SUB_SAMPLES }` );
+		if ( count === this.subSamples.value ) return;
+		this.subSamples.value = count;
+		this.invalidate();
+
+	}
+
 	/** Records the settings the environment's bake reads (BAKE_SETTINGS), as it bakes (RenderStages.ts
 	 * `bakeEnvironment`). */
 	noteBake(): void {
@@ -1674,7 +1661,7 @@ export class VolumetricHaze {
 			this.dropletShare.value, ...this.dropletLobes.value.toArray(), ...this.dropletOctaves.value.toArray(), ...this.fogNoise.value.toArray(), ...this.fogCover.value.toArray(), ...this.fogShape.value.toArray(),
 			LIGHT_DEBUG.sun.value, LIGHT_DEBUG.noShadow.value,
 			S.ambientFloor, S.ambientSoftness, this.cover?.version ?? 0,
-			S.near, S.far, S.growth, S.restFrames, S.jitter ? 1 : 0 );
+			S.near, S.far, S.growth, S.restFrames, S.jitter ? 1 : 0, this.subSamples.value );
 		this.rest.sequence = S.restFrames;
 		this.rest.observe( key, frame.stable );
 		camera.matrixWorld.decompose( this.position, this.quaternion, this.scale );

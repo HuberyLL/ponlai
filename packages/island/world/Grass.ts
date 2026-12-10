@@ -6,7 +6,7 @@ import {
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
+import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, detailDistance, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
 import { islandQuality } from '../IslandQuality.ts';
 import { HEIGHT_MAP, LIP, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
@@ -285,7 +285,8 @@ const PARTING = {
  * (tools/island/meadow-light.mjs `lean`). (The camera's position among what shapes a blade: Wohllaib
  * 05:09.) */
 const NEAR = { reach: 1, push: 0.6 };
-/** The far blades' thinning: past `reference` m along the ground the meadow keeps the share
+/** The far blades' thinning: past `reference` m along the ground (times the detail distance,
+ * vegetation/Lod.ts `detailDistance`: 1 on high) the meadow keeps the share
  * p = clamp( reference / d, least, 1 ) of its blades, and each kept blade widens by the inverse of
  * the share of the blades' width the kept ones hold, so the blades' count times their width, their
  * cover, holds and the meadow keeps its colour far off (after tidewater's GrassField tier fade, MIT:
@@ -400,7 +401,8 @@ class MeadowBlades {
 
 	}
 
-	/** Generate the blades for `camera` unless the last generation was for the same view. */
+	/** Generate the blades for `camera` unless the last generation was for the same view and detail
+	 * distance. */
 	update( renderer: THREE.Renderer, camera: THREE.Camera ): void {
 
 		if ( ! ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) return;
@@ -419,6 +421,8 @@ class MeadowBlades {
 		};
 		for ( let i = 0; i < 16; i ++ ) check( i, e[ i ] );
 		[ 0, 5, 8, 9, 10, 14 ].forEach( ( j, i ) => check( 16 + i, p[ j ] ) );
+		// (the detail distance moves the thinning: Lod.ts `setDetailDistance`, on a running page too)
+		check( 22, detailDistance.value );
 		if ( same ) {
 
 			this.stats.skipped ++;
@@ -611,7 +615,7 @@ class MeadowBlades {
 				const place = select( bx.equal( bz ), float( bx ), float( bx ).mul( - 1 ).add( 3 ) );
 				const turn = floor( stream( cellSeed( ix.shiftRight( uint( 1 ) ), iz.shiftRight( uint( 1 ) ), 31 ) )( 0 ).mul( 4 ) );
 				const rank = place.add( turn ).mod( 4 ).add( random( 25 ) ).div( 4 );
-				const kept = clamp( float( THIN_BLADES.reference ).div( max( distance, 1e-3 ) ), THIN_BLADES.least, 1 ).toVar();
+				const kept = clamp( float( THIN_BLADES.reference ).mul( detailDistance ).div( max( distance, 1e-3 ) ), THIN_BLADES.least, 1 ).toVar();
 				const a = kept.mul( 1 + THIN_BLADES.fade ), f = kept.mul( THIN_BLADES.fade );
 				const held = select( a.lessThanEqual( 1 ), a.sub( f.mul( 0.5 ) ),
 					select( a.sub( f ).greaterThanEqual( 1 ), float( 1 ), a.sub( f ).add( f.mul( f ).sub( a.sub( 1 ).mul( a.sub( 1 ) ) ).div( f.mul( 2 ) ) ) ) );

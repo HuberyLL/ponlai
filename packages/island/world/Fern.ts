@@ -10,6 +10,7 @@ import { PLANT_PART, PlantInstances, type PlantDraw, type PlantInstance, type Ve
 import { mulberry32 } from '../../render/data.ts';
 import { fernMaterial } from './FernMaterials.ts';
 import type { FernSite } from './PlantBed.ts';
+import { understoryShare } from './Understory.ts';
 
 // The fern, built from tidewater's fern (its code, adapted).
 //
@@ -148,7 +149,7 @@ export class Fern {
 		} ) );
 		// one material for every draw
 		let material: THREE.Material | null = null;
-		this.plants = new PlantInstances( { name: 'Fern', parts: [ 'fern' ], draws, plants, thin: true, material: ( _draw, instances ) => material ??= fernMaterial( shared, instances ) } );
+		this.plants = new PlantInstances( { name: 'Fern', parts: [ 'fern' ], draws, plants, thin: true, share: understoryShare, material: ( _draw, instances ) => material ??= fernMaterial( shared, instances ) } );
 		[ this.root ] = this.plants.roots;
 		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.root.children ) mesh.renderOrder = - 1;
@@ -160,6 +161,6 @@ export class Fern {
 /** The fern's vegetation kind. No tier changes its cost and it keeps no history. */
 export function fernKind( ferns: Fern ): VegetationKind {
 
-	return { name: 'fern', root: ferns.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' };
+	return { name: 'fern', root: ferns.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' };
 
 }

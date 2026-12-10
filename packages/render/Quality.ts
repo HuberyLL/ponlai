@@ -47,13 +47,12 @@
 // output targets; its `mirrorScale` is a runtime one), `post` (`PostOptions` for `new Pipeline`; its
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
 // chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
-// modes' settings, fsr3/Fsr3Upscaler.ts), `movingShadowMap` (lighting/MovingShadows.ts) and
-// `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
+// modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
 // ones); every tier holds the same values of them (tools/render/verify-graphics-options.mjs). Runtime ones: the cloud view
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
 // interval, the refracted sun's interval and `angleGate`, the rain's drop count and shading
-// (`setRainShading`), the sun's shadow map's size, which screen-space shades run (the ambient
+// (`setRainShading`), the sun's shadow map's size and its filter's disk, the size of the map of what moves, which screen-space shades run (the ambient
 // occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
 // haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
 // (FramePacer). A module's own defaults are its construction's start (most of them high's): every
@@ -155,11 +154,18 @@ export interface QualityProfile {
 	// grid's width and height are a runtime setting (the `hazeGrid` part: weather/VolumetricHaze.ts
 	// `setGrid`)
 	post: Pick<PostOptions, 'hazeGrid'>;
+	// the haze's shadow sub-samples per froxel (1 to 8): the shafts the casters cut out of the air,
+	// smoother with more
+	// runtime: the `hazeShadow` part (weather/VolumetricHaze.ts `setShadowSamples`: a uniform loop count)
+	hazeShadowSamples: number;
 	// the screen-space ambient occlusion and the opaque depth prepass it reads (post/GTAO.ts; runs
 	// only with the meadow's screen-space shadows; `flags.gtao` overrides it; the screen-space shadows
 	// over the whole scene run that prepass too, post/MeadowShadows.ts)
 	// runtime: the `screenShade` part (post/MeadowShadows.ts `setScreenShade`)
 	ao: boolean;
+	// its most depth steps on each side of a slice (1 to 6), over the same reach
+	// runtime: the `screenShade` part (post/GTAO.ts `setGtaoSteps`: a uniform)
+	aoSteps: number;
 	// the meadow's screen-space shadows over the vegetation's depth (post/MeadowShadows.ts): without
 	// them the blades take the coarse shadow of their heights alone, and the ambient occlusion, which
 	// reads the same depth, is off too; `flags.meadowShadows` overrides it
@@ -174,10 +180,23 @@ export interface QualityProfile {
 	// runtime: the `sunShadowMap` part (lighting/SunShadow.ts `setMapSize`, the map drawn again from
 	// scratch)
 	sunShadowMap: number;
+	// the points of the sun's soft shadow's disk (4, 8 or 16): the penumbra keeps its width, its grain
+	// is finer with more
+	// runtime: the `shadowFilter` part (lighting/SolarShadow.ts `setSunShadowFilter`: a uniform)
+	shadowFilter: number;
 	// the side of the shadow map of what moves in texels (lighting/MovingShadows.ts), drawn every
-	// frame over the view; its filter's shader takes the size as a constant
-	// read by: RenderStages.ts createMovingShadows
+	// frame over the view, or 0 for none (the birds, the crabs and the islanders cast no shadow)
+	// runtime: the `movingShadows` part (lighting/MovingShadows.ts `setSize`: its filter reads the
+	// size from a uniform)
 	movingShadowMap: number;
+	// the detail distance: the plants' level switches and the thinning's start (the plants' and the
+	// meadow's) at this share of the design's distances (vegetation/Lod.ts)
+	// runtime: the `detail` part (vegetation/Lod.ts `setDetailDistance`)
+	detailDistance: number;
+	// the materials' quality: which of their costly parts the surfaces draw, 0 to 3 (from 2, all of
+	// them; materials/MaterialQuality.ts)
+	// runtime: the `materials` part (materials/MaterialQuality.ts `setMaterialQuality`: a uniform)
+	materialQuality: number;
 	// the anisotropic filtering of the surfaces' textures (ground, stone, bark, leaves), as the
 	// highest ratio a surface takes; each texture's own ratio is scaled to it (high's is 8)
 	// runtime: the `textureFiltering` part (materials/TextureFiltering.ts `setTextureFiltering`: the
@@ -220,6 +239,10 @@ export interface QualityProfile {
 	// that redraws it
 	// read by: the app's frame (the interval); applied to: lighting/RefractedSun.ts `angleGate`
 	refractedSun: { interval: number; angleGate: number };
+	// whether what swims casts its shadow on what lies under the water (lighting/SwimmerShadows.ts:
+	// its map drawn every frame)
+	// applied to: lighting/SwimmerShadows.ts `enabled`
+	swimmerShadows: boolean;
 	// applied to: weather/Rain.ts `setQuality` (the drops drawn)
 	rainDrops: number;
 	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
@@ -247,11 +270,17 @@ export const RUNTIME_PARTS = {
 	effects: [ 'effects' ],
 	// the angle gate; the frame reads the interval
 	refractedSun: [ 'refractedSun' ],
+	swimmerShadows: [ 'swimmerShadows' ],
 	sunShadowMap: [ 'sunShadowMap' ],
+	shadowFilter: [ 'shadowFilter' ],
+	movingShadows: [ 'movingShadowMap' ],
 	seaMirror: [ 'water.mirrorScale' ],
 	hazeGrid: [ 'post.hazeGrid' ],
-	screenShade: [ 'meadowShadows', 'contactShadows', 'ao' ],
+	hazeShadow: [ 'hazeShadowSamples' ],
+	screenShade: [ 'meadowShadows', 'contactShadows', 'ao', 'aoSteps' ],
 	textureFiltering: [ 'textureFiltering' ],
+	materials: [ 'materialQuality' ],
+	detail: [ 'detailDistance' ],
 	temporalRest: [ 'taa.restSequence' ],
 } as const satisfies RuntimeParts;
 
@@ -281,12 +310,17 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1, pinned: false } },
 		water: { mirrorScale: 0.75, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 192, height: 108, depth: 64 } },
+		hazeShadowSamples: 8,
 		ao: true,
+		aoSteps: 6,
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 4096,
-		movingShadowMap: 2048,
+		shadowFilter: 16,
+		movingShadowMap: 4096,
 		textureFiltering: 16,
+		materialQuality: 3,
+		detailDistance: 1.5,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 1024,
 		frameRate: 60,
@@ -298,6 +332,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		skyUpdateInterval: 0.5,
 		environmentEvery: 1,
 		refractedSun: { interval: 0.05, angleGate: 0.02 },
+		swimmerShadows: true,
 		rainDrops: 49152,
 		effects: { bloom: true, flare: true, vignette: true },
 	},
@@ -308,12 +343,17 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.5, pinned: false } },
 		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
+		hazeShadowSamples: 4,
 		ao: true,
+		aoSteps: 4,
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 2048,
+		shadowFilter: 8,
 		movingShadowMap: 2048,
 		textureFiltering: 8,
+		materialQuality: 2,
+		detailDistance: 1,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
@@ -325,6 +365,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		skyUpdateInterval: 0.5,
 		environmentEvery: 1,
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
+		swimmerShadows: true,
 		rainDrops: 49152,
 		effects: { bloom: true, flare: true, vignette: true },
 	},
@@ -344,12 +385,17 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.7, pinned: false } },
 		water: { mirrorScale: 0.35, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
+		hazeShadowSamples: 2,
 		ao: true,
+		aoSteps: 2,
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 1536,
-		movingShadowMap: 2048,
+		shadowFilter: 8,
+		movingShadowMap: 1024,
 		textureFiltering: 4,
+		materialQuality: 1,
+		detailDistance: 0.75,
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
@@ -361,6 +407,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		skyUpdateInterval: 1.2,
 		environmentEvery: 2,
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
+		swimmerShadows: true,
 		rainDrops: 32768,
 		effects: { bloom: true, flare: true, vignette: true },
 	},
@@ -372,14 +419,19 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)
 		water: { mirrorScale: 0.25, stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 96, height: 54, depth: 64 } },
+		hazeShadowSamples: 1,
 		ao: false,
+		aoSteps: 2,
 		// the blades take the coarse shadow of their heights alone (its prepass and march cost 0.6 to
 		// 1.2 ms over the ambient occlusion's)
 		meadowShadows: false,
 		contactShadows: false,
 		sunShadowMap: 1024,
-		movingShadowMap: 2048,
+		shadowFilter: 4,
+		movingShadowMap: 0,
 		textureFiltering: 2,
+		materialQuality: 0,
+		detailDistance: 0.5,
 		rainShading: { veilShells: 2, rippleLayers: 1 },
 		environmentSource: 256,
 		// light enough to render on most refreshes of a fast display: held to 60 Hz there, its
@@ -394,6 +446,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		skyUpdateInterval: 2,
 		environmentEvery: 2,
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
+		swimmerShadows: false,
 		rainDrops: 16384,
 		effects: { bloom: true, flare: true, vignette: true },
 	},

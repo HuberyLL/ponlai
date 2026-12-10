@@ -56,7 +56,7 @@ import { installDrawTests } from './three/DrawingPipeline.ts';
 import { checkRenderer } from './three/Internals.ts';
 import { isWebGPU, gpuDevice } from './three/Backend.ts';
 import { shared } from './shared.ts';
-import { installOpenShadow } from './lighting/SolarShadow.ts';
+import { installOpenShadow, setSunShadowFilter } from './lighting/SolarShadow.ts';
 import { createLocalLights, type LocalLights, type LocalLightsTables } from './lighting/LocalLights.ts';
 import { SunShadow } from './lighting/SunShadow.ts';
 import { MovingShadows } from './lighting/MovingShadows.ts';
@@ -89,7 +89,9 @@ import { createAmbientGrade, type AmbientGrade } from './lighting/AmbientGrade.t
 import { installVegetationPrepass } from './vegetation/VegetationPrepass.ts';
 import { installOpaquePrepass } from './post/OpaquePrepass.ts';
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
-import { GTAO, applyScreenAO } from './post/GTAO.ts';
+import { GTAO, applyScreenAO, setGtaoSteps } from './post/GTAO.ts';
+import { setDetailDistance } from './vegetation/Lod.ts';
+import { setMaterialQuality } from './materials/MaterialQuality.ts';
 import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
 import { setTextureFiltering } from './materials/TextureFiltering.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
@@ -485,11 +487,15 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	qualityLayer.add( 'sharpening', ( q ) => setSharpening( q.sharpening ) );
 	// which built screen-space shades run (post/MeadowShadows.ts): their passes skipped, their
 	// receivers taking what a page built without them takes, from the next draw on
-	qualityLayer.add( 'screenShade', ( q ) => { setScreenShade( q.meadowShadows, q.contactShadows, q.ao ); applyScreenAO(); } );
+	qualityLayer.add( 'screenShade', ( q ) => { setScreenShade( q.meadowShadows, q.contactShadows, q.ao ); setGtaoSteps( q.aoSteps ); applyScreenAO(); } );
 	// the surfaces' anisotropic filtering (materials/TextureFiltering.ts): their samplers made again,
 	// and the sun's map drawn again from scratch, as it holds the leaves' shapes their alpha tests cut
 	// through those samplers
 	qualityLayer.add( 'textureFiltering', ( q ) => { if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow(); } );
+	// the plants' detail distance (vegetation/Lod.ts): their switches and thinning from the next draw on
+	qualityLayer.add( 'detail', ( q ) => setDetailDistance( q.detailDistance ) );
+	// the materials' quality (materials/MaterialQuality.ts): a uniform their branches read
+	qualityLayer.add( 'materials', ( q ) => setMaterialQuality( q.materialQuality ) );
 	render.applyQuality( quality );
 	scene.add( sky.dome, sky.lightning.group );
 	render.lighting = { skyFill: 1 };
@@ -522,6 +528,12 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	sunShadow.install();
 	// the map's size: three's shadow pass draws at the new size, from scratch
 	qualityLayer.add( 'sunShadowMap', ( q ) => { if ( sunShadow.setMapSize( q.sunShadowMap ) ) redrawSunShadow(); } );
+	// the sun's disk's points: a uniform its filter branches on (the load's set here, as the map's
+	// size is by its construction)
+	setSunShadowFilter( quality.shadowFilter );
+	qualityLayer.add( 'shadowFilter', ( q ) => setSunShadowFilter( q.shadowFilter ) );
+	// the map of what moves, on a page that builds one (`createMovingShadows`): its size, 0 off
+	qualityLayer.add( 'movingShadows', ( q ) => render.movingShadows?.setSize( q.movingShadowMap ) );
 	// Cloud shadowing shares the density field in the visible/reflected sky. Bake its long solar
 	// path once at low resolution, then sample the same transmission on every receiver, including
 	// those beyond the island's shadow map (the sea floor seen through the water).
@@ -846,6 +858,8 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	// the haze's froxel grid (weather/VolumetricHaze.ts `setGrid`): its volumes resized, its kernels
 	// built again and its shadow's history dropped
 	qualityLayer.add( 'hazeGrid', ( q ) => pipeline.air.setGrid( q.post.hazeGrid ) );
+	pipeline.air.setShadowSamples( quality.hazeShadowSamples );
+	qualityLayer.add( 'hazeShadow', ( q ) => pipeline.air.setShadowSamples( q.hazeShadowSamples ) );
 	// the sun's light in the sea's mirror, sharing the scene's shadow map (ocean/SeaMirror.ts)
 	pipeline.seaMirror.key = render.sun;
 	// the pipeline's scene passes by their typed names, for what registers a draw for later
@@ -965,6 +979,9 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	refractedSun.angleGate = THREE.MathUtils.degToRad( render.runtimeQuality.refractedSun.angleGate );
 	// (its redraw interval is the frame's: FrameStages.ts `createFrameStages`)
 	qualityLayer.add( 'refractedSun', ( q ) => { refractedSun.angleGate = THREE.MathUtils.degToRad( q.refractedSun.angleGate ); } );
+	// whether what swims casts its shadow (lighting/SwimmerShadows.ts): off, its map is not drawn
+	shared.swimmerShadows.enabled = render.runtimeQuality.swimmerShadows;
+	qualityLayer.add( 'swimmerShadows', ( q ) => { shared.swimmerShadows.enabled = q.swimmerShadows; } );
 	// the stones', floor's and island parts' triangles under the water come with the chunks (World.ts)
 	refractedSun.setCasters( world.group, world.subsets );
 	for ( const { geometry, position, name, bounds } of world.placed ?? [] ) refractedSun.addPlaced( geometry, position, name, bounds );

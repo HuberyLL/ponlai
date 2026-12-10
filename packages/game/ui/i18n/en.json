@@ -245,6 +245,7 @@
 				"overall": "Overall",
 				"image": "Image",
 				"shadows": "Shadows",
+				"lighting": "Lighting",
 				"world": "World",
 				"effects": "Effects",
 				"camera": "Camera",
@@ -331,6 +332,9 @@
 				"high": "8×",
 				"ultra": "16×"
 			},
+			"materials": {
+				"name": "Material Quality"
+			},
 			"shadowMap": {
 				"name": "Shadow Quality"
 			},
@@ -359,15 +363,33 @@
 			"haze": {
 				"name": "Volumetric Fog"
 			},
+			"shadowFilter": {
+				"name": "Shadow Filtering"
+			},
+			"movingShadows": {
+				"name": "Moving Object Shadows",
+				"low": "Off"
+			},
+			"globalIllumination": {
+				"name": "Global Illumination"
+			},
+			"volumetricLight": {
+				"name": "Volumetric Lighting"
+			},
+			"detail": {
+				"name": "Detail Distance"
+			},
+			"water": {
+				"name": "Water Quality"
+			},
+			"particles": {
+				"name": "Particle Effects"
+			},
 			"reflections": {
 				"name": "Water Reflections"
 			},
 			"vegetation": {
 				"name": "Vegetation Density"
-			},
-			"fallingLeaves": {
-				"name": "Falling Leaves",
-				"low": "Off"
 			},
 			"bloom": {
 				"name": "Bloom"

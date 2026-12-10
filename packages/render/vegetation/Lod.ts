@@ -1,4 +1,4 @@
-import { Fn, clamp, float, max, min } from 'three/tsl';
+import { Fn, clamp, float, max, min, uniform } from 'three/tsl';
 import type * as THREE from 'three/webgpu';
 
 type F = THREE.Node<'float'>;
@@ -63,12 +63,29 @@ export function switchScale( projectionY: number ): number {
 
 }
 
-/** `switchScale` for `camera`: its `userData.switchScale` where it sets one (the sea's mirror
- * camera, ocean/SeaMirror.ts: its images' pixels per radian, so its plants switch where their stems
- * are LEVEL_SWITCH.pixels of its own pixels wide), else its projection's. */
+// The detail distance (the tier's `detailDistance`, `setDetailDistance`): every switch's and every
+// thinning's start, the plants' and the meadow's (world/Grass.ts), times this, so the far levels and
+// the thinning begin nearer or farther in every view. 1 is the design's: the switch where a stem is
+// LEVEL_SWITCH.pixels wide on the design height; ultra's 1.5 puts it there on a native 4K render's
+// 2160 rows. Read by the CPU's tests and the cull through `viewSwitchScale`, and by the shaders
+// through `detailDistance`, a uniform.
+let detail = 1;
+export const detailDistance = uniform( 1 );
+
+/** Sets the detail distance (a share of the design's, above 0), on a running page too. */
+export function setDetailDistance( share: number ): void {
+
+	if ( ! ( share > 0 ) ) throw new RangeError( `Lod: a detail distance of ${ share }` );
+	detail = detailDistance.value = share;
+
+}
+
+/** `switchScale` for `camera` at the detail distance: its `userData.switchScale` where it sets one
+ * (the sea's mirror camera, ocean/SeaMirror.ts: its images' pixels per radian, so its plants switch
+ * where their stems are LEVEL_SWITCH.pixels of its own pixels wide), else its projection's. */
 export function viewSwitchScale( camera: THREE.Camera ): number {
 
-	return ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] );
+	return ( ( camera.userData.switchScale as number | undefined ) ?? switchScale( camera.projectionMatrix.elements[ 5 ] ) ) * detail;
 
 }
 

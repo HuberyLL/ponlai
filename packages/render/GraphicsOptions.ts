@@ -7,9 +7,9 @@
 // tier's row of its layer's table: a preset is the same level of every such option, and the values
 // have one home, the table. An option that was a switch has four levels too, low's off. The menu
 // shows what a game's does, the sea's reflections and the haze among them even where a level saves
-// little; what nobody could see change (the sky's cadence, the refracted sun's) stays per tier
-// only. What is not the profile's (the controls, the interface, the brightness) is the game's
-// (packages/game/settings/PlayerSettings.ts).
+// little, and an option may set several fields that make one thing (the clouds' view, dome, march
+// and shadow; the sky's light and its cadences). What is not the profile's (the controls, the
+// interface, the brightness) is the game's (packages/game/settings/PlayerSettings.ts).
 //
 // Each layer declares its part of the quality as a `QualityLayer`, beside its own code, as it
 // declares its URL options (Settings.ts): its table, its runtime parts and reads (Quality.ts
@@ -31,8 +31,8 @@
 // - Every option and every preset changes on a running page, through the frame's setters (the
 //   resolution, the pacer) and the runtime parts each layer registers (QualityParts.ts), and
 //   draws what a fresh load with the choice draws. A preset also sets the tier's settings no option
-//   names (the environment's source, the rain's shading, the cadences), all runtime ones
-//   (`changedSettings`); the tiers share every load setting.
+//   names (the temporal rest's sequence), all runtime ones (`changedSettings`); the tiers share
+//   every load setting.
 // - A preset names the options marked `preset`. The rest are the player's own and are not: the
 //   display page's (the resolution, the dynamic resolution, the frame-rate cap), which belong to the
 //   player's screen, and the tastes (the sharpening, the lens's effects). Choosing a preset leaves
@@ -51,7 +51,7 @@ import { QUALITY_TIERS, isQualityTier, type QualityTier } from './QualityTiers.t
 import { settings } from './Settings.ts';
 
 /** Where the menu shows an option: the display page, or a section of the graphics page. */
-export type GraphicsGroup = 'display' | 'image' | 'shadows' | 'world' | 'effects';
+export type GraphicsGroup = 'display' | 'image' | 'shadows' | 'lighting' | 'world' | 'effects';
 
 /** The resolution option's heights in device pixels (720p to 4K); a height at or above the display's
  * own renders natively, so the menu offers only those below it besides native. */
@@ -128,6 +128,10 @@ export function option( id: string, group: GraphicsGroup, fields: readonly strin
 
 }
 
+const CLOUDS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows' ];
+const WATER = [ 'refractedSun', 'swimmerShadows' ];
+const GI = [ 'environmentSource', 'skyUpdateInterval', 'environmentEvery' ];
+
 /** The render pipeline's options, in the menu's order; an option's choices from the least to the most. */
 const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// the output's height in device pixels, its width the view's aspect (a PC game's list of
@@ -144,14 +148,33 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// a taste, as a game's sharpening slider is: no preset sets it
 	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
 	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
+	// which of the materials' costly parts are drawn (the stone's and soil's tiles, the ground's
+	// marched shade)
+	option( 'materials', 'image', [ 'materialQuality' ], levels( QUALITY, [ 'materialQuality' ] ), { preset: true } ),
 	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),
 	// those shadows over the whole scene: at a culm's foot, in a rock's seams
 	option( 'contactShadows', 'shadows', [ 'contactShadows' ], levels( QUALITY, [ 'contactShadows' ] ), { preset: true } ),
-	option( 'ao', 'shadows', [ 'ao' ], levels( QUALITY, [ 'ao' ] ), { preset: true } ),
-	option( 'clouds', 'world', [ 'cloudView', 'cloudDome', 'cloudMarch' ], levels( QUALITY, [ 'cloudView', 'cloudDome', 'cloudMarch' ] ), { preset: true } ),
-	option( 'haze', 'world', [ 'post.hazeGrid' ], levels( QUALITY, [ 'post.hazeGrid' ] ), { preset: true } ),
+	// the sun's soft shadow's samples: its penumbra's grain, not its width
+	option( 'shadowFilter', 'shadows', [ 'shadowFilter' ], levels( QUALITY, [ 'shadowFilter' ] ), { preset: true } ),
+	// the shadows of what moves (the birds, the crabs, the islanders): their map's size, low's none
+	option( 'movingShadows', 'shadows', [ 'movingShadowMap' ], levels( QUALITY, [ 'movingShadowMap' ] ), { preset: true } ),
+	// off, then its steps
+	option( 'ao', 'lighting', [ 'ao', 'aoSteps' ], levels( QUALITY, [ 'ao', 'aoSteps' ] ), { preset: true } ),
+	// the sky's light as the scene takes it: the environment's source, how often the sky is baked
+	// again and the environment filtered from it (a bake's cost comes in one frame every interval)
+	option( 'globalIllumination', 'lighting', GI, levels( QUALITY, GI ), { preset: true } ),
+	// (with the share of the clouds' shadow map refreshed a frame)
+	option( 'clouds', 'lighting', CLOUDS, levels( QUALITY, CLOUDS ), { preset: true } ),
+	option( 'haze', 'lighting', [ 'post.hazeGrid' ], levels( QUALITY, [ 'post.hazeGrid' ] ), { preset: true } ),
+	// the sun's shafts through the haze: its shadow's samples per cell of its grid
+	option( 'volumetricLight', 'lighting', [ 'hazeShadowSamples' ], levels( QUALITY, [ 'hazeShadowSamples' ] ), { preset: true } ),
+	// the distance at which the plants take their far level and thin out, the meadow's thinning too
+	option( 'detail', 'world', [ 'detailDistance' ], levels( QUALITY, [ 'detailDistance' ] ), { preset: true } ),
+	// the water's own work: how often the sun's map under the water is drawn again as the sun turns,
+	// and whether what swims casts its shadow on the floor (low's none)
+	option( 'water', 'world', WATER, levels( QUALITY, WATER ), { preset: true } ),
 	// (the sea's mirror's size over the render's, per axis)
 	option( 'reflections', 'world', [ 'water.mirrorScale' ], levels( QUALITY, [ 'water.mirrorScale' ] ), { preset: true } ),
 	// the lens's effects are a taste: no preset sets them

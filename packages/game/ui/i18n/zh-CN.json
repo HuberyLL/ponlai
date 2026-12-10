@@ -244,6 +244,7 @@
 				"overall": "总体",
 				"image": "图像",
 				"shadows": "阴影",
+				"lighting": "光照",
 				"world": "场景",
 				"effects": "效果",
 				"camera": "镜头",
@@ -330,6 +331,9 @@
 				"high": "8×",
 				"ultra": "16×"
 			},
+			"materials": {
+				"name": "材质质量"
+			},
 			"shadowMap": {
 				"name": "阴影质量"
 			},
@@ -358,15 +362,33 @@
 			"haze": {
 				"name": "体积雾"
 			},
+			"shadowFilter": {
+				"name": "阴影过滤"
+			},
+			"movingShadows": {
+				"name": "动态物体阴影",
+				"low": "关"
+			},
+			"globalIllumination": {
+				"name": "全局光照质量"
+			},
+			"volumetricLight": {
+				"name": "体积光"
+			},
+			"detail": {
+				"name": "细节距离"
+			},
+			"water": {
+				"name": "水面质量"
+			},
+			"particles": {
+				"name": "粒子效果"
+			},
 			"reflections": {
 				"name": "水面反射"
 			},
 			"vegetation": {
 				"name": "植被密度"
-			},
-			"fallingLeaves": {
-				"name": "落叶",
-				"low": "关"
 			},
 			"bloom": {
 				"name": "泛光"

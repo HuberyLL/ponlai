@@ -11,6 +11,7 @@ import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInsta
 import { mulberry32 } from '../../render/data.ts';
 import { herbMaterial } from './HerbMaterials.ts';
 import type { BroadleafSite } from './PlantBed.ts';
+import { understoryShare } from './Understory.ts';
 
 // The broad-leaved herbs: the monstera, the elephant ear, the heliconia and the bird of paradise.
 //
@@ -419,7 +420,7 @@ export class Herb {
 		} ) );
 		// one material for every draw (all of them fade across the switch)
 		let material: THREE.Material | null = null;
-		this.plants = new PlantInstances( { name: species, parts: [ species ], draws, plants, material: ( _draw, instances ) => material ??= herbMaterial( shared, instances, species ) } );
+		this.plants = new PlantInstances( { name: species, parts: [ species ], draws, plants, share: understoryShare, material: ( _draw, instances ) => material ??= herbMaterial( shared, instances, species ) } );
 		[ this.root ] = this.plants.roots;
 		// before the terrain, as all the vegetation (the turf it covers then fails the depth test)
 		for ( const mesh of this.root.children ) mesh.renderOrder = - 1;
@@ -431,6 +432,6 @@ export class Herb {
 /** A herb species' vegetation kind. No tier changes its cost and it keeps no history. */
 export function herbKind( herb: Herb ): VegetationKind {
 
-	return { name: herb.species, root: herb.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' };
+	return { name: herb.species, root: herb.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' };
 
 }

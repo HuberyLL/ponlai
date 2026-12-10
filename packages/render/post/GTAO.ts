@@ -161,8 +161,10 @@ export const GTAO = MEADOW_SHADOWS && debugFlags.gtao !== false;
  * screen-space shadows, whose passes it shares. */
 export const gtaoOn = (): boolean => GTAO && meadowShadowsOn() && aoSetting();
 
-/** The slices per pixel and the depth steps on each side of each. */
-const SLICES = 2, STEPS = 4;
+/** The slices per pixel, and the most depth steps on each side of each that a tier takes (its own:
+ * the uniform `steps`, which the material's unrolled loop stops at). The slices are fixed: a slice
+ * count read from a uniform changed the occlusion by a level in places at the same count. */
+const SLICES = 2, MOST_STEPS = 6;
 /** View z beyond which nothing is occluded (the sky, -1e5 in the depth's resolve). */
 const FAR = 1e4;
 /** The half float's range, which the occlusion's view z is clamped to. */
@@ -185,7 +187,19 @@ export const gtaoUniforms = {
 	recede: tuneUniform( 'post.gtao.recede', 0.1, { min: 0, max: 0.5 } ),
 	base: tuneUniform( 'post.gtao.base', 0.09, { min: 0, max: 0.4 } ),
 	edge: uniform( 50 ), maxTexels: uniform( 128 ), fullDistance: uniform( 22 ),
+	// the most depth steps on each side of a slice (the tier's `aoSteps`: `setGtaoSteps`); a slice's
+	// steps fall with the kernel's share of its full reach
+	steps: uniform( 4 ),
 };
+
+/** The tier's most steps a side (the `screenShade` part, RenderStages.ts), 1 to MOST_STEPS: a
+ * uniform, so a change builds no shader. More steps sample the same reach more finely. */
+export function setGtaoSteps( steps: number ): void {
+
+	if ( ! Number.isInteger( steps ) || steps < 1 || steps > MOST_STEPS ) throw new RangeError( `GTAO: ${ steps } steps a side, not 1-${ MOST_STEPS }` );
+	gtaoUniforms.steps.value = steps;
+
+}
 
 /** A surface's ambient occlusion `ao` (its own times the screen's) held at the floor or above
  * (shared.ts `aoFloor`: the least a surface keeps, the look's), a constant in the shader. */
@@ -385,7 +399,7 @@ function depthReader( zMap: THREE.TextureNode ) {
 /** The slices over the half-resolution view z `depth`: ( occlusion, view z ). */
 export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 
-	const { cutoff, recede, base, maxTexels, fullDistance } = gtaoUniforms;
+	const { cutoff, recede, base, maxTexels, fullDistance, steps: mostSteps } = gtaoUniforms;
 	const { zAt, viewAt, normalAt } = depthReader( texture( depth ) );
 	const m = new THREE.NodeMaterial();
 	m.fragmentNode = Fn( () => {
@@ -404,7 +418,7 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 			// to the view), falling as 1 / z beyond; the reach on screen (half-resolution texels) and
 			// the steps a side follow it continuously, and under a texel the point is left open
 			const share = min( fullDistance.mul( clamp( dot( N, V ), 0, 1 ) ).div( z.negate() ), 1 ).toVar();
-			const steps = clamp( round( share.mul( STEPS ) ), 1, STEPS ).toVar();
+			const steps = clamp( round( share.mul( mostSteps ) ), 1, mostSteps ).toVar();
 			const texels = maxTexels.mul( share ).toVar();
 			const fade = clamp( texels.sub( 1 ), 0, 1 ).toVar();
 			// the fixed pattern: the slices' rotation and the steps' offset
@@ -430,7 +444,7 @@ export function gtaoMaterial( depth: THREE.Texture ): THREE.NodeMaterial {
 				const horizon = [ low[ 0 ].toVar(), low[ 1 ].toVar() ];
 				const half = steps.mul( 0.5 ).toVar();
 				const sink = recede.div( steps ).toVar();
-				for ( let i = 0; i < STEPS; i ++ ) If( float( i ).lessThan( steps ), () => {
+				for ( let i = 0; i < MOST_STEPS; i ++ ) If( float( i ).lessThan( steps ), () => {
 
 					// evenly spaced along the reach, near to far
 					const t = float( i ).add( offset ).div( steps );

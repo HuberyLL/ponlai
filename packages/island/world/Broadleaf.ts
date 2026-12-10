@@ -389,8 +389,8 @@ export class Broadleaf {
 export function broadleafKinds( trees: Broadleaf ): VegetationKind[] {
 
 	return [
-		{ name: 'broadleaf', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
-		{ name: 'broadleaf leaves', root: trees.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'broadleaf', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
+		{ name: 'broadleaf leaves', root: trees.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
 	];
 
 }

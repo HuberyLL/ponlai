@@ -675,6 +675,14 @@ export class VegetationCull<R> {
 
 	}
 
+	/** Culls every view again at its next update, the view unchanged or not: what the cull keeps has
+	 * changed (a kind's share kept, PlantInstances.ts `share`). */
+	invalidate(): void {
+
+		for ( const view of this.views ) view.lastKey.fill( NaN );
+
+	}
+
 	/** Cull view `v` for `camera` unless its last dispatch was for the same view and the same draws.
 	 * The caller has set every batch's `indexCount`, the LOD's `on` and the view's `far`. */
 	update( renderer: THREE.Renderer, camera: THREE.Camera, v = 0 ): void {

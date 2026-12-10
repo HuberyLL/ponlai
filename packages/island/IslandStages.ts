@@ -62,6 +62,7 @@ import { Fern, fernKind } from './world/Fern.ts';
 import { Banana, bananaKind } from './world/Banana.ts';
 import { Herb, HERB_SPECIES, herbKind } from './world/Herbs.ts';
 import { Shrub, shrubKinds } from './world/Shrub.ts';
+import { atFullUnderstory, setUnderstoryDensity } from './world/Understory.ts';
 import { Pine, PINE_BARK, pineAtlas, pineKinds } from './world/Pine.ts';
 import { Palm, palmKinds } from './world/Palm.ts';
 import { PALM_BARK } from './world/PalmMaterials.ts';
@@ -517,10 +518,23 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
 	// the understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs (Herbs.ts),
 	// cut in the shader (HerbMaterials.ts)
-	for ( const kind of shrubKinds( new Shrub( [ ...plants.understory.shrub, ...bed?.understory.shrub ?? [] ], surfaces ) ) ) vegetation.add( kind );
-	for ( const species of HERB_SPECIES ) vegetation.add( herbKind( new Herb( species, [ ...plants.understory[ species ], ...bed?.understory[ species ] ?? [] ], shared ) ) );
+	const shrubs = new Shrub( [ ...plants.understory.shrub, ...bed?.understory.shrub ?? [] ], surfaces );
+	for ( const kind of shrubKinds( shrubs ) ) vegetation.add( kind );
+	const herbs = HERB_SPECIES.map( ( species ) => new Herb( species, [ ...plants.understory[ species ], ...bed?.understory[ species ] ?? [] ], shared ) );
+	for ( const herb of herbs ) vegetation.add( herbKind( herb ) );
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
-	vegetation.add( fernKind( new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared ) ) );
+	const ferns = new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared );
+	vegetation.add( fernKind( ferns ) );
+	// the understory's density (world/Understory.ts): a share of the shrubs, herbs and ferns kept, the
+	// sun's map drawn again without the ones left out
+	const understory = [ shrubs.plants, ...herbs.map( ( h ) => h.plants ), ferns.plants ];
+	setUnderstoryDensity( understory, island.quality.loaded.understoryDensity );
+	island.quality.add( 'understory', ( q ) => {
+
+		// (the haze's shadow history holds the map's reads: dropped with it, as a load starts it)
+		if ( setUnderstoryDensity( understory, q.understoryDensity ) ) { render.invalidateSunShadow(); render.pipeline.air.invalidate(); }
+
+	} );
 	// the bananas (Banana.ts), cut in the shader too (BananaMaterials.ts)
 	vegetation.add( bananaKind( new Banana( [ ...plants.bananas, ...bed?.bananas ?? [] ], shared ) ) );
 	// the palms (Palm.ts), their fronds cut in the shader, their bark baked once (PalmMaterials.ts)
@@ -572,7 +586,8 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	frameLand();
 	// Drops stop on the first surface they meet: rock, turf, leaves (the meadow's blades are generated
 	// as they draw, Grass.ts, and stay out of the bake).
-	bakeRainCollision( render, vegetation, { ground: [ world.group ], area: island.landBox } );
+	// (every plant of the understory in it, whatever its density: Understory.ts)
+	atFullUnderstory( () => bakeRainCollision( render, vegetation, { ground: [ world.group ], area: island.landBox } ) );
 	mark( 'meshes' );
 	setStatus( 'Waking the villagers…' );
 	// The islanders are the Hanming people (packages/island/characters/looks.ts HANMING: a woven bamboo hat, a
