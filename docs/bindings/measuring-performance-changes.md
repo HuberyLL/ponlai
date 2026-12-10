@@ -11,16 +11,17 @@ rendering. `docs/reference/profile-frame.md` describes its scenes and modes and 
 means. Read them there; never start the tool to see its options. Every wait goes through
 `tools/kit/job.mjs` (`AGENTS.md`).
 
-## Performance target
+## What decides it
 
-- Every change is judged at the ultra quality tier at native 4K output. The numbers and the budget
-  are in `packages/render/Quality.ts`'s header and in `AGENTS.md`, Rules for every change. The kept
+- Every change is judged at the ultra quality tier at native 4K output. There is no frame-rate
+  target (`packages/render/Quality.ts`'s header; `AGENTS.md`, Rules for every change): one machine
+  is the yardstick, and a change reports its frame time per pass and its stutters. The kept
   weathers are clear and fair; the scenes of the parked weathers run only when you name them.
 - To see the profiler's scenes, run `node tools/render/profile-frame.mjs --list`. It prints them and
   renders nothing. The default set of scenes is the standard set; `--scenes` names others.
-- Judge whether 60 fps holds with `--accept` (under vsync), never from uncapped frame intervals.
-  Judge it at the tier's own settings, with its dynamic render scale measured where it settles
-  (`--scale-settle 5`).
+- Judge whether a given frame rate holds with `--accept --target <ms>` (under vsync), never from
+  uncapped frame intervals. Judge it at the tier's own settings, with its dynamic render scale
+  measured where it settles (`--scale-settle 5`).
 
 ## Build and lock
 

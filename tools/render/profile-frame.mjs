@@ -4,7 +4,7 @@
 // GPU time per pass (timestamp queries, labelled by `packages/render/debug/FrameProfiler.ts` through
 // `?profile`), the tick's JavaScript time, hitches with their cause, and the startup. It also
 // measures an A/B between two builds (`--compare`) or two states of one page (`--toggle`), judges
-// the 60 fps criterion (`--accept`), and measures pacing on the real display (`--display`). A
+// whether a chosen frame rate holds (`--accept`), and measures pacing on the real display (`--display`). A
 // performance change is measured with it on a production build, before and after. The scenes, the
 // modes, how a run holds the GPU lock and how to read the results: docs/reference/profile-frame.md.
 // The steps for a change: skills/measuring-performance-changes/SKILL.md.
@@ -33,7 +33,7 @@
 //   --mode page|reload     scenes switched in one page, or a page load per scene group (default page)
 //   --fresh                in reload mode, a fresh page load per scene
 //   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept and --display)
-//   --accept               the 60 fps verdict per scene; --target ms (default 16.7)
+//   --accept               whether a frame interval holds, per scene; --target ms (default 16.7)
 //   --strict               with --accept, exit 1 on a FAIL
 //   --compare urlA urlB    A/B in alternating slices of two pages
 //   --slices n, --slice s, --settle s  slices per scene, seconds each, settle at a switch (8, 1.5, 1)
@@ -215,7 +215,7 @@ const EXTRA_Q = opt( 'q', '' );
 // on the GPU measured (light scenes most, a GPU-bound heavy scene hardly at all), so the frame rate a
 // player sees is the one without them; their per-pass split stays the reference for where the time
 // goes, and A/B deltas in one mode cancel the bias.
-// --accept: the 60 fps criterion per scene (docs/reference/profile-frame.md, Acceptance), under vsync; frame intervals come from the
+// --accept: whether the frame interval --target holds, per scene (docs/reference/profile-frame.md, Acceptance), under vsync; frame intervals come from the
 // run without timestamps, the GPU busy time from a run with them (by default, `auto`, only of the
 // scenes that did not pass)
 const ACCEPT = flags.has( '--accept' );
@@ -487,7 +487,7 @@ function t95( df ) {
 // B / A, to three places (null when A is zero)
 const ratio = ( a, b ) => Number.isFinite( a ) && Number.isFinite( b ) && a !== 0 ? Math.round( b / a * 1000 ) / 1000 : null;
 
-// The 60 fps criterion for one scene's results (frame intervals from the run without timestamps
+// Whether --target holds for one scene's results (frame intervals from the run without timestamps
 // when there was one): median and p95 within TARGET_SLACK of TARGET, no frame over ACCEPT_MAX.
 // (`target`: a run's own, when --report rebuilds an unfinished run's verdicts)
 function acceptance( r, target = TARGET ) {
@@ -2512,9 +2512,9 @@ function markdownProfile( meta, runs ) {
 	if ( meta.accept ) {
 
 		const a = meta.accept;
-		lines.push( '## Acceptance (60 fps)', '', `Pass: frame interval median and p95 at most ${ a.limit } ms (${ a.target } plus vblank jitter) and no frame over ${ a.maxFrame } ms in the ${ meta.seconds } s measured, ` +
+		lines.push( `## Acceptance (${ a.target } ms)`, '', `Pass: frame interval median and p95 at most ${ a.limit } ms (${ a.target } plus vblank jitter) and no frame over ${ a.maxFrame } ms in the ${ meta.seconds } s measured, ` +
 			`from the run ${ meta.timestampMode === 'on' && meta.hooks !== false ? 'with' : 'without' } GPU timestamps under vsync; p99, the maximum and the GPU busy time (median / p95, from the run with timestamps${ meta.timestamps === 'auto' ? ', which only the scenes that did not pass ran: – for a scene that passed' : '' }) are reported. ` +
-			'Headless 60 Hz shows whether the GPU holds 60 fps, not how a faster display paces the frames: check that with --display. ' +
+			'Headless 60 Hz shows whether the GPU holds that rate, not how a faster display paces the frames: check that with --display. ' +
 			'A contended scene (something else kept the GPU busy) that fails is INCONCLUSIVE, not FAIL, unless its GPU busy median is over the target: run it again on an idle GPU.', '',
 			`| ${ meta.scales ? 'render scale | ' : '' }scene | verdict | median | p95 | p99 | max | frames over ${ a.maxFrame } ms | GPU busy | frames' scale (with timestamps) | why |`, `|${ meta.scales ? '---|' : '' }---|---|---|---|---|---|---|---|---|---|` );
 		for ( const run of runs ) for ( const [ scene, r ] of Object.entries( run.scenes ) ) {

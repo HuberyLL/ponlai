@@ -12,7 +12,7 @@ measuring a change, see the skill
 Contents:
 
 - [Scenes](#scenes)
-- [The performance target](#the-performance-target)
+- [Builds and the render scale](#builds-and-the-render-scale)
 - [The presets' frame times](#the-presets-frame-times)
 - [Timestamps](#timestamps)
 - [Modes](#modes)
@@ -55,16 +55,16 @@ view without a deck. `meadow-close` places the camera on the camera controls' gr
 (`controls.ground`). `weather-change` measures a weather front sweeping in, with its pipeline
 compiles and bakes. Scenes with a weather change run last.
 
-## The performance target
+## Builds and the render scale
 
 Measure a production build (`npm run build && npm run preview`, port 5191, the default URL). The
 development server works for quick checks. The default viewport is a generic 4K display: 1920 by
 1080 CSS pixels at a pixel ratio of 2.
 
-The performance target (`packages/render/Quality.ts`) is the ultra tier, the reference and the
-default of `--quality`: native 4K output, every setting at its most, at 60 fps with the temporal
-resolve. It is a goal that runs are measured and reported against, not a gate for a merge; the
-time each pass takes says where the gap is. A profile, `--compare` or `--toggle` run of a tier pins
+There is no frame-rate target (`packages/render/Quality.ts`). One machine is the yardstick: runs
+measure and report each tier's frame time per pass and its stutters, and gate no merge. The
+default of `--quality` is the ultra tier, the reference: native 4K output and every setting at its
+most, with the temporal resolve. A profile, `--compare` or `--toggle` run of a tier pins
 the render scale at its baseline for the viewport (the output over the tier's upscale per axis), by
 adding a `dpr` to the query: `dpr=2` for ultra at the default viewport, `dpr=1.3333333333333333`
 for high (1440p's pixel count at 4K output), and for high at `--w 2560 --h 1440 --scale 1`, a 2K
@@ -167,10 +167,11 @@ fall on vblanks.
 
 ### Acceptance
 
-`--accept` implies `--vsync` and judges the 60 fps criterion per scene. In the run without
-timestamps, the median and the p95 must be within half a millisecond of `--target` (16.7), with
-no frame over 25 ms in the measured window (7 s by default). The p99, the maximum and the GPU busy
-time from a run with timestamps are reported beside the verdict.
+`--accept` implies `--vsync` and judges per scene whether a frame interval holds: `--target` (16.7
+ms by default, a 60 Hz display's refresh). It is a check of a chosen rate, not a project target. In
+the run without timestamps, the median and the p95 must be within half a millisecond of
+`--target`, with no frame over 25 ms in the measured window (7 s by default). The p99, the maximum
+and the GPU busy time from a run with timestamps are reported beside the verdict.
 
 Other work on the GPU costs frames. A scene is contended when it was measured while something else
 kept the GPU busy: either `--contended` was given, or a later page load found the GPU busy. A

@@ -37,23 +37,23 @@ passes, and only then measures the change.
 
 ## The project's facts: the binding
 
-Steps marked "(binding: X)" need facts about the project: its frame-time target and scenes, how to
-build and serve two commits, how to get exclusive use of the GPU, its profiler and switches, and
-where results are written. When you reach the step, read section X of
+Steps marked "(binding: X)" need facts about the project: its frame-time target (if it has one)
+and scenes, how to build and serve two commits, how to get exclusive use of the GPU, its profiler
+and switches, and where results are written. When you reach the step, read section X of
 `docs/bindings/measuring-performance-changes.md`. If the project's `AGENTS.md` or `CLAUDE.md` names
 another file for this skill, that file takes precedence.
 
 If the project has no binding, find each fact in the project: its profiling tool, a performance
 budget in its docs, the build and preview scripts, and its debug switches. Ask the user for what
-you cannot find, above all the frame-time target and whether anything else may use the GPU. When
-the work ends, offer to write what you found as the binding, one section per step.
+you cannot find, above all whether it has a frame-time target and whether anything else may use
+the GPU. When the work ends, offer to write what you found as the binding, one section per step.
 
 ## Workflow
 
 Copy this checklist and keep it up to date:
 
 ```text
-- [ ] 1. State the question and the performance target
+- [ ] 1. State the question and what decides it
 - [ ] 2. Fix the conditions
 - [ ] 3. Measure the noise
 - [ ] 4. Attribute the frame time
@@ -63,11 +63,12 @@ Copy this checklist and keep it up to date:
 - [ ] 8. Report
 ```
 
-### 1. State the question and the performance target (binding: Performance target)
+### 1. State the question and what decides it (binding: What decides it)
 
 1. Write the question in one line: which change, on which scenes, against which commit.
 2. Write what decides it. For an A/B, that is the GPU time per pass and in total. For a final
-   frame rate, it is the frame interval a player sees. For a budget, it is the project's acceptance
+   frame rate, it is the frame interval a player sees. For smoothness, it is the stutters: frames
+   that miss their display refresh. For a budget, where the project sets one, it is its acceptance
    criterion (for example, 60 fps held under vsync). Use the scenes where the change costs or saves
    the most, and the project's standard scenes.
 3. For a regression of unknown origin, bisect the history with one short, fixed measurement to
