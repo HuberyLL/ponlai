@@ -38,8 +38,7 @@
 //   player's screen, and the tastes (the sharpening, the lens's effects). Choosing a preset leaves
 //   them as they are, and changing one leaves the preset's name. A choice of a preset option that is
 //   no tier's (the ultra performance upscale) makes the record custom.
-// - No option changes the weather, the clock or the lighting state (Quality.ts): a choice changes
-//   the cost, never the mood.
+// - An option's lower level may draw with a cheaper method, not only fewer samples (Quality.ts).
 // - tools/render/verify-graphics-options.mjs checks the merged model: every path exists in the
 //   profile, every tier row is one choice of every option, every option sets runtime settings only,
 //   and no two layers declare one name.

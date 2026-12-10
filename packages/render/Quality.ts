@@ -33,8 +33,7 @@
 // Each tier picks its anti-aliasing (the `aa` setting, post/Antialiasing.ts; `?aa` or the GUI choose
 // any mode over it). Without a temporal resolve geometric edges alias by a pixel's
 // step and the meadow's widened blades are kept whole or dropped by their hash (Grass.ts), so no
-// tier runs `off`. No setting alters the weather,
-// clock or lighting state: a tier changes the cost, never the mood.
+// tier runs `off`. A lower tier may draw with a cheaper method, not only fewer samples.
 //
 // Two kinds of setting:
 // - load-time: compiled into materials or the frame graph (shader loops, pass structure, map
@@ -390,8 +389,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 	// chosen from a sweep of each setting against high at 4K output (profile-frame toggles;
 	// docs/reference/profile-frame.md, Presets). The switches (the ambient occlusion, the meadow's
 	// shadows, the contact shadows) are off on low alone; the multi-level settings take a cheaper
-	// value per step where it costs nothing to see in the mood (the weather, clock and lighting are
-	// the same and the image's light and shade keep their relations). With the upscalers' ratios
+	// value per step. With the upscalers' ratios
 	// (1.7 and 2) and those switches, medium takes about 0.87 of high's GPU time and low about 0.72:
 	// about half of high's frame does not follow the pixel count, and the settings that are left save
 	// 0.1 to 0.5 ms each.
