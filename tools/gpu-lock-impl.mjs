@@ -6,4 +6,4 @@
 // entry, tools/kit/gpu-lock.mjs, never this file.
 export * from './kit/gpu-lock-impl.mjs';
 
-export const LOCK_VERSION = 5;
+export const LOCK_VERSION = 6;

@@ -46,7 +46,7 @@ const KNOWN = {
 	'packages/render/weather/VolumetricHaze.ts': 1795,
 	'tools/game/verify-game.mjs': 1639,
 	'tools/island/verify-sea-life.mjs': 1805,
-	'tools/kit/gpu-lock-impl.mjs': 2000,
+	'tools/kit/gpu-lock-impl.mjs': 1886,
 };
 
 for ( const a of process.argv.slice( 2 ) ) {

@@ -27,7 +27,7 @@
 //   eta --pid p         the estimate of p's queued request instead of a new one
 //   prio set --for d    the entry lapses after d (90s, 30m, 2h, 1d; default never)
 //   prio set --note t   a note kept with the entry
-//   gpu --seconds n     how long utilisation is sampled (default 3)
+//   gpu --seconds n     how long the GPU is sampled (default 3)
 //   log --since d       only the last d (90s, 30m, 2h, 1d; default the whole log)
 //   log --by k          groups by `class` (the level, the default) or `label`
 //   log --top n         the longest waits listed (default 5)
@@ -44,7 +44,8 @@
 // has not asked yet); `prio clear` removes one; `prio bump` raises or lowers one request, by pid
 // or `#ticket`, and refuses an exclusive holder and an older copy's request. The table ranks other
 // runs: a run never adds an entry for itself. `gpu` shows the GPU's utilisation and the
-// processes using it (macOS). `log` summarises the lock's history.
+// processes using it (macOS); the idle checks judge by the processes (waitForIdleGpu). `log`
+// summarises the lock's history.
 //
 // A request that waits prints a timestamped line on stderr every 30 s: its level and source, its
 // place in the queue, the next in turn, who holds the GPU and why it waits, and its estimated start
@@ -206,7 +207,7 @@ export const IMPL = { file, version: impl.LOCK_VERSION ?? 0, why };
 export const {
 	LOCK_VERSION, LOCK_DIR, TABLE, SLOTS, LEVELS, parseLevel, defaultLevel, readTable, levelOf, levelRank,
 	lockOwner, queueOrder, startableShared, lockState, releaseGpuLock, acquireGpuLock, withGpuLock,
-	leaseGpuLock, yieldAncestorSlot, gpuUtilisation, gpuClients, sampleGpuUtilisation, waitForIdleGpu,
+	leaseGpuLock, yieldAncestorSlot, gpuUtilisation, gpuClients, otherGpuShare, sampleGpuUtilisation, waitForIdleGpu,
 	labelKind, lockDurations, estimateWaits, etaText, readLockLog, summariseLockLog,
 } = impl;
 

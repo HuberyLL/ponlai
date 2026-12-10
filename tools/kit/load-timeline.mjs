@@ -7,7 +7,7 @@
 //
 // Sources: one `top -l 0 -s 1 -stats pid,ppid,command,cpu` child streams for the whole run (a top
 // per sample would cost a process launch a second, and top's first sample of a launch has no CPU
-// figures), and gpuClients( 1 ) (gpu-lock-impl.mjs) runs in a loop, each call covering the next
+// figures), and gpuClients( 1 ) (gpu-usage.mjs) runs in a loop, each call covering the next
 // second. Each GPU sample writes one line, with the latest CPU sample beside it:
 //   { t, cpu: { group: % }, gpu: { group: % } }
 // t is the middle of the GPU sample's second in ms since the epoch: the clock of a page's frame

@@ -64,7 +64,7 @@
 //   --frame-fallback       keep the frame pacer's fallback on in compares and --accept (default off)
 //   --display              headed, on the real display, full screen; --window WxH for a window
 //   --contended            measure even when another client keeps the GPU busy
-//   --idle-threshold %     the GPU's idle utilisation (default 15)
+//   --idle-threshold %     the other clients' share of the GPU's time that is idle (default 15)
 //   --idle-wait s          how long to wait for an idle GPU (default 20; 60 in reload mode)
 //   --load-timeline off    no machine-load timeline (default on)
 //   --preload-wait s       the longest wait for a shared slot to preload in (default 60)

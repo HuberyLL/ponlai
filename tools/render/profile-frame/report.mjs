@@ -234,8 +234,8 @@ function startupLine( s ) {
 
 }
 
-// The opening idle check, for a summary's header: the GPU's utilisation, or in full-screen display
-// mode its other clients' share (see idleCheck), and what kept it busy when contended
+// The opening idle check, for a summary's header: the GPU's other clients' share (see idleCheck;
+// runs from before it read the GPU's utilisation), and what kept it busy when contended
 function idleLine( gpuIdle ) {
 
 	const what = gpuIdle?.by === 'clients' ? 'The GPU\'s other clients before the run (this run\'s Chrome and WindowServer left out)' : 'GPU utilisation before the run';
