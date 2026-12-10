@@ -246,9 +246,11 @@ export interface QualityProfile {
 	// applied to: weather/Rain.ts `setQuality` (the drops drawn)
 	rainDrops: number;
 	// the lens's effects: the bloom, the sun's and the moon's flare (which shows only through the
-	// bloom) and the vignette
+	// bloom) and the vignette; the depth of field and the motion blur (0 off, 1 on, 2 high), the film
+	// grain (0 off to 3 high) and the chromatic aberration (post/LensEffects.ts `LENS`), off on every
+	// tier (the player's tastes)
 	// applied to: post/Pipeline.ts `setEffects`
-	effects: { bloom: boolean; flare: boolean; vignette: boolean };
+	effects: LensSettings;
 
 }
 
@@ -293,6 +295,21 @@ export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>
 	frameRate: 'pacer',
 };
 
+/** The lens's effects (QualityProfile `effects`): the bloom, the flare and the vignette, on or off;
+ * the depth of field and the motion blur (0 off, 1 on, 2 high), the film grain (0 off, 1 low, 2
+ * medium, 3 high) and the chromatic aberration, whose values per level are post/LensEffects.ts
+ * `LENS`. */
+export interface LensSettings {
+	bloom: boolean; flare: boolean; vignette: boolean;
+	depthOfField: 0 | 1 | 2; motionBlur: 0 | 1 | 2; filmGrain: 0 | 1 | 2 | 3; chromaticAberration: boolean;
+}
+
+// every tier's: the player's tastes, which no preset sets (the bloom, the flare and the vignette on,
+// the rest off: docs/design/art-direction.md, Post-processing)
+const LENS_DEFAULTS: Readonly<LensSettings> = {
+	bloom: true, flare: true, vignette: true, depthOfField: 0, motionBlur: 0, filmGrain: 0, chromaticAberration: false,
+};
+
 const TAA: TemporalSettings = {
 	glintReactive: { from: 2, to: 8, max: 1 }, restSettle: 8, restSequence: 126, sharpness: 0, autoReactive: false, gtJitters: 64,
 };
@@ -334,7 +351,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.05, angleGate: 0.02 },
 		swimmerShadows: true,
 		rainDrops: 49152,
-		effects: { bloom: true, flare: true, vignette: true },
+		effects: { ...LENS_DEFAULTS },
 	},
 	high: {
 		aa: 'taa',
@@ -367,7 +384,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		swimmerShadows: true,
 		rainDrops: 49152,
-		effects: { bloom: true, flare: true, vignette: true },
+		effects: { ...LENS_DEFAULTS },
 	},
 	// Medium and low: each a step down every preset option takes (GraphicsOptions.ts `levels`),
 	// chosen from a sweep of each setting against high at 4K output (profile-frame toggles;
@@ -409,7 +426,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.12, angleGate: 0.05 },
 		swimmerShadows: true,
 		rainDrops: 32768,
-		effects: { bloom: true, flare: true, vignette: true },
+		effects: { ...LENS_DEFAULTS },
 	},
 	low: {
 		aa: 'taa',
@@ -448,7 +465,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		refractedSun: { interval: 0.2, angleGate: 0.1 },
 		swimmerShadows: false,
 		rainDrops: 16384,
-		effects: { bloom: true, flare: true, vignette: true },
+		effects: { ...LENS_DEFAULTS },
 	},
 };
 

@@ -140,7 +140,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |
-| `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom and the display chain. |
+| `packages/render/post/` | The frame's passes: the scene's passes, anti-aliasing, upscaling, exposure, bloom, the lens's optional effects and the display chain. |
 | `packages/render/post/graph/` | The frame graph, which declares every pass and its targets and precompiles their pipelines. |
 | `packages/render/post/fsr3/` | The FSR 3 upscaler, and its specialisation for this renderer: the game's TAA. |
 | `packages/render/look/` | The look's table types, their readers and the neutral set. |

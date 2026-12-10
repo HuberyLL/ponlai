@@ -401,6 +401,18 @@
 			"vignette": {
 				"name": "Vignette"
 			},
+			"depthOfField": {
+				"name": "Depth of Field"
+			},
+			"motionBlur": {
+				"name": "Motion Blur"
+			},
+			"filmGrain": {
+				"name": "Film Grain"
+			},
+			"chromaticAberration": {
+				"name": "Chromatic Aberration"
+			},
 			"moveSpeed": {
 				"name": "Pan Speed"
 			},
