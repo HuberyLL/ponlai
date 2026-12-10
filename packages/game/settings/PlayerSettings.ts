@@ -64,6 +64,12 @@ const toggle = ( page: SettingPage, section: string, id: string, standard: 'off'
 /** The settings, in the menu's order. */
 export const PLAYER_SETTINGS: readonly PlayerSetting[] = [
 	slider( 'display', 'picture', 'brightness', [ 0, 100 ], 1, 50 ),
+	// an HDR display's (render/post/HdrOutput.ts): HDR itself (a load setting: the page reloads), the
+	// peak the highlights rise to in tenths of SDR white and the paper white in % of it; the menu
+	// shows them on a display that reports a high dynamic range
+	toggle( 'display', 'picture', 'hdr', 'off' ),
+	slider( 'display', 'picture', 'hdrPeak', [ 10, 160 ], 1, 40 ),
+	slider( 'display', 'picture', 'paperWhite', [ 50, 200 ], 1, 100 ),
 	choice( 'display', 'picture', 'stats', [ 'off', 'fps', 'full' ], 'off' ),
 	// (the move's by the keys and the screen's edge, the turn's by the drag and the keys)
 	speed( 'camera', 'moveSpeed' ),

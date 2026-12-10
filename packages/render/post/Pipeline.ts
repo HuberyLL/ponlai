@@ -35,6 +35,8 @@ import type { Rain } from '../weather/Rain.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { whiteBalance } from './ToneSpace.ts';
 import { checkToneCurve, solveToneCurve, type ToneCurve } from './ToneCurve.ts';
+import { HDR, gradedPeak, kneeOf } from './HdrOutput.ts';
+import { canvasExtended } from '../three/Backend.ts';
 import { fillGradeLut, gradeOf, lutNodes, mergeGrade, type GradeChanges, type GradeParams } from './GradeLut.ts';
 import { LocalTone } from './LocalTone.ts';
 import { keyed } from './DayKeys.ts';
@@ -475,7 +477,18 @@ export class Pipeline {
 		ditherOn: uniform( 1 ),
 		// the player's brightness: the exponent on the canvas's display values (1 the image as graded)
 		gamma: uniform( 1 ),
+		// an HDR load's (HdrOutput.ts): the SDR tone curve's value and slope at an exposed input of 1
+		// and the peak in the grade's units; the paper white, a multiple of SDR white
+		hdrKnee: uniform( new THREE.Vector3( 0.666, 1, gradedPeak( 4 ) ) ), paperWhite: uniform( 1 ),
+		// the brightness calibration's screen (`setCalibration`): 0 the image, 1 the dark mark, 2 the
+		// mark at the HDR peak `calibrationLevel` (a multiple of SDR white)
+		calibration: uniform( 0 ), calibrationLevel: uniform( 4 ),
 	};
+	// the HDR peak the player set, a multiple of SDR white (`setHdr`)
+	private hdrPeak = 4;
+	/** Whether this load draws to an HDR canvas the display shows past SDR white: `hdr=on` and the
+	 * browser kept the extended tone mapping (HdrOutput.ts). */
+	readonly hdr: boolean;
 
 
 	// the lens's effects the player's options leave on (Quality.ts `effects`)
@@ -506,10 +519,36 @@ export class Pipeline {
 
 	}
 
+	/** The player's HDR display: the peak the highlights rise to and the paper white (SDR white's
+	 * level), both multiples of the system's SDR white (HdrOutput.ts; nothing on an SDR load). */
+	setHdr( peak: number, paperWhite: number ): void {
+
+		this.hdrPeak = peak;
+		// (a canvas the browser shows only to 1 takes the shoulder into SDR white; the paper white is
+		// at most the peak, which the highlights never pass)
+		const top = this.hdr ? Math.max( peak, 1 ) : 1, paper = Math.min( this.hdr ? paperWhite : 1, top );
+		this.u.paperWhite.value = paper;
+		this.u.hdrKnee.value.z = gradedPeak( top / paper );
+
+	}
+
+	/** The brightness calibration's screen in place of the image: `dark` the mark just above black,
+	 * which the brightness bends; `peak` (HDR) the mark at `level` times SDR white over a background
+	 * past the display's peak; null the image. */
+	setCalibration( mode: 'dark' | 'peak' | null, level = this.hdrPeak ): void {
+
+		this.u.calibration.value = mode === 'dark' ? 1 : mode === 'peak' && this.hdr ? 2 : 0;
+		this.u.calibrationLevel.value = level;
+
+	}
+
 	/** `look`: the display's tables (look/DisplayLook.ts `createDisplayTables`); `temporal`: the
 	 * tier's resolve settings (Quality.ts `taa`); `extraPasses`: ExtraPass.ts; `movingShadows`: the
 	 * shadow map of what moves, drawn by its pass where a page has one (lighting/MovingShadows.ts). */
 	constructor( renderer: THREE.WebGPURenderer, readonly sky: Sky, readonly look: DisplayTables, sunShadow: SunShadow, rain?: Rain, options: Partial<PostOptions> = postOptionsFromURL(), temporal?: TemporalSettings, readonly extraPasses: readonly ExtraPass[] = [], mirrorScale = MIRROR_SCALE, readonly movingShadows: MovingShadows | null = null ) {
+
+		this.hdr = HDR && canvasExtended( renderer );
+		this.setHdr( this.hdrPeak, 1 );
 
 		// (the bloom's and the vignette's strengths tunable on debug pages, debug/Tune.ts:
 		// `post.bloom.strength`, `post.vignette.strength`)
@@ -1020,6 +1059,9 @@ export class Pipeline {
 
 				u.toneNum.value.set( k[ 0 ], k[ 1 ], k[ 2 ] );
 				u.toneDen.value.set( k[ 3 ], k[ 4 ], k[ 5 ] );
+				const knee = kneeOf( k );
+				u.hdrKnee.value.x = knee.y1;
+				u.hdrKnee.value.y = knee.slope;
 
 			}
 

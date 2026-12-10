@@ -823,6 +823,7 @@ the two equal).
 | `seaFog` | named (its value unread) | off | render | the deep sea fog |
 | `quality` | `low`, `medium`, `high`, `ultra` | ultra | render | the quality tier, the settings menu's preset |
 | `aa` | `taa`, `fsr3`, `off`, `gt` | the tier's (taa); off in the test mode | render | the anti-aliasing mode (`gt` on debug pages only) |
+| `hdr` | `on`, `off` | off; the player's display setting on an HDR display | render | `on`: an HDR canvas, the highlights past SDR white (post/HdrOutput.ts) |
 | `fsrDebug` | named (its value unread) | off | render | FSR 3's debug view over its output, under `aa=taa` and `aa=fsr3` (debug pages only) |
 | `post` | a comma list of `legacy`, `inline-composite`, `three-fsr`, `store-scene` | none | render | the frame graph without the first performance round's changes |
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |

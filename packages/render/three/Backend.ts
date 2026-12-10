@@ -75,6 +75,16 @@ export function canvasContext<Context = unknown>( renderer: unknown ): Context {
 
 }
 
+/** Whether the canvas shows values over 1: its tone mapping configured `extended` and kept by the
+ * browser (one that does not know the mode drops it, and shows values over 1 as 1). Reading the
+ * context configures the canvas, so call it once the renderer is initialised. */
+export function canvasExtended( renderer: unknown ): boolean {
+
+	type Context = { getConfiguration?(): { toneMapping?: { mode?: string } } | null } | null;
+	return canvasContext<Context>( renderer )?.getConfiguration?.()?.toneMapping?.mode === 'extended';
+
+}
+
 /** The GPUTexture three made for `texture` (undefined while three has made none). */
 export function gpuTexture<Texture = object>( renderer: unknown, texture: object ): Texture | undefined {
 

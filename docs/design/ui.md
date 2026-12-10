@@ -376,8 +376,8 @@ what it is.
   应用 (only with a change waiting) and 返回. A list longer than the window scrolls, with a stroke
   at its right and its ends fading.
 - The pages, in their order:
-  - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, the
-    brightness, the performance readout.
+  - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, then under
+    画面 the brightness, its calibration, HDR, HDR's peak and paper white, the performance readout.
   - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 光照, 场景 and 效果.
   - 操控: the camera's pan, rotation and zoom speeds, the turn's inversion and the pan at the
     screen's edge.
@@ -424,6 +424,13 @@ what it is.
 - 语言: 自动, then each language by its own name (中文, English). 自动 takes the first of the
   browser's languages, which follow the system's, that the game has; with none, English. A change
   rewrites every word on the screen at once, the menu's included, the page and the row in hand kept.
+- HDR's rows show on a display that reports a high dynamic range. HDR takes a reload, so a change
+  asks first (重新载入 or 稍后, which keeps it for the next load); the peak, in % of SDR white, and
+  the paper white act at once, and on an SDR load read as off.
+- 亮度校准 hides the menu and shows the pattern alone, the line saying what to do, one slider and
+  下一步 or 完成 and 返回 at the foot: first a mark just above black, the brightness set until it is
+  barely seen; on an HDR load then a mark at the peak set on a bright square, the peak raised until
+  the mark is lost in it. 返回 puts back what it found.
 - 界面缩放 scales the interface in play only, so the menu that sets it stays still under the hand.
 - Keys: Q/E turn the pages, ↑/↓ between rows and on to the foot, ←/→ change the row's value, Enter
   takes, Esc goes back. Closing the menu gives the focus back to the choice that opened it.

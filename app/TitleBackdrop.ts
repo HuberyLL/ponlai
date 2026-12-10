@@ -9,7 +9,7 @@
 //
 // A backdrop gives the title the graphics menu's control (game/front/Front.ts `GraphicsControl`:
 // the player's choices stored, the live ones applied to what it draws where it draws with the render
-// pipeline, the rest waiting for the next load), takes the player's brightness, and calls `onFrame`
+// pipeline, the rest waiting for the next load), takes the player's picture settings, and calls `onFrame`
 // once per frame it shows (the front end's own per-frame work). It calls `ready` once, before it
 // first shows, so the loading screen lifts onto the title.
 import type { GraphicsControl, PlayerSettings } from '../packages/game/index.ts';
@@ -19,8 +19,8 @@ import { startSeaBackdrop } from './SeaBackdrop.ts';
 export interface TitleBackdrop {
 	/** the graphics menu's control while the title shows */
 	readonly graphics: GraphicsControl;
-	/** applies the player's brightness to the backdrop's image */
-	brightness( settings: PlayerSettings ): void;
+	/** applies the player's picture settings (the brightness, HDR's) to the backdrop's image */
+	picture( settings: PlayerSettings ): void;
 	/** called once per frame the backdrop shows */
 	onFrame: () => void;
 }

@@ -94,6 +94,7 @@ import { setDetailDistance } from './vegetation/Lod.ts';
 import { setMaterialQuality } from './materials/MaterialQuality.ts';
 import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
 import { setTextureFiltering } from './materials/TextureFiltering.ts';
+import { HDR } from './post/HdrOutput.ts';
 import type { Vegetation } from './vegetation/Registry.ts';
 
 /** A scene as the query names it: what a load and a scene jump both establish (`sceneOptions`). */
@@ -312,8 +313,10 @@ export function createRenderer( render: RenderParts, host: RenderHost ) {
 	// (`gpuTimer=off` leaves them out: it then steers by the frame intervals, as where they are missing).
 	const gpuTiming = ( profiler?.timestamps ?? false ) || ( 'dynamic' in quality.render && params.get( 'gpuTimer' ) !== 'off' );
 	render.gpuTiming = gpuTiming;
+	// (an HDR load's canvas is half float, which three configures with the extended tone mapping:
+	// post/HdrOutput.ts)
 	// eslint-disable-next-line ponlai/timestamp-owner -- the renderer is created here: the option only turns the queries on, and DynamicResolution.ts reads them
-	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', trackTimestamp: gpuTiming } );
+	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', trackTimestamp: gpuTiming, ...( HDR ? { outputType: THREE.HalfFloatType } : {} ) } );
 	render.renderer = renderer;
 	if ( profiler ) renderer.inspector = profiler;
 	return renderer.init();

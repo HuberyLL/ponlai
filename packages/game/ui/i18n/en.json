@@ -267,7 +267,16 @@
 				"detect": "Detect the best settings for this computer?\nDisplay and graphics settings are reset and the game reloads.",
 				"cancel": "Cancel",
 				"restore": "Reset",
-				"run": "Detect"
+				"run": "Detect",
+				"hdr": "Switching HDR reloads the game",
+				"reload": "Reload",
+				"later": "Later"
+			},
+			"calibrate": {
+				"dark": "Adjust the brightness until the mark is barely visible",
+				"peak": "Raise the peak brightness until the mark just disappears",
+				"next": "Next",
+				"done": "Done"
 			}
 		},
 		"choice": {
@@ -301,6 +310,21 @@
 			},
 			"brightness": {
 				"name": "Brightness"
+			},
+			"hdr": {
+				"name": "HDR"
+			},
+			"hdrPeak": {
+				"name": "HDR Peak Brightness",
+				"value": "{{value}}0%"
+			},
+			"paperWhite": {
+				"name": "HDR Paper White",
+				"value": "{{value}}%"
+			},
+			"calibrate": {
+				"name": "Brightness Calibration",
+				"run": "Calibrate"
 			},
 			"stats": {
 				"name": "Performance Stats",

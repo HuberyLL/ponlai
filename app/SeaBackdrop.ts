@@ -26,7 +26,7 @@ import type { PlayerSettings } from '../packages/game/index.ts';
 import { GRAPHICS_STORE, PAGE_LOOK, QUALITY_CHOICE, STORED_GRAPHICS } from './PageSettings.ts';
 import { currentGraphics } from './GraphicsSettings.ts';
 import { createGraphicsControl } from './GraphicsControl.ts';
-import { applyBrightness } from './PlayerControl.ts';
+import { STANDARD_PICTURE, applyPicture } from './PlayerControl.ts';
 import { LOADING } from './LoadingScreen.ts';
 import type { TitleBackdrop } from './TitleBackdrop.ts';
 
@@ -68,7 +68,7 @@ export async function startSeaBackdrop( ready: ( backdrop: TitleBackdrop ) => Pr
 	const world = new THREE.Group();
 	world.name = 'title sea';
 	let backdrop: TitleBackdrop | null = null;
-	let gamma = 1;
+	let picture = STANDARD_PICTURE;
 	// the sea's mean level (m), and the drift's own clock (s), stepped by the scene clock's step
 	let sea = 0;
 	let drift = 0;
@@ -143,7 +143,7 @@ export async function startSeaBackdrop( ready: ( backdrop: TitleBackdrop ) => Pr
 				const graphics = createGraphicsControl( render, frame, null, currentGraphics( STORED_GRAPHICS, QUALITY_CHOICE.tier ), GRAPHICS_STORE );
 				backdrop = {
 					graphics,
-					brightness: ( settings: PlayerSettings ) => { gamma = applyBrightness( render, settings, gamma ); },
+					picture: ( settings: PlayerSettings ) => { picture = applyPicture( render, settings, picture ); },
 					onFrame: () => undefined,
 				};
 

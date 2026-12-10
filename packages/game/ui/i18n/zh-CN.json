@@ -266,7 +266,16 @@
 				"detect": "重新检测适合这台电脑的画质\n显示与画质设置会重置，游戏将重新载入",
 				"cancel": "取消",
 				"restore": "恢复",
-				"run": "检测"
+				"run": "检测",
+				"hdr": "切换 HDR 需要重新载入游戏",
+				"reload": "重新载入",
+				"later": "稍后"
+			},
+			"calibrate": {
+				"dark": "调整亮度，直到图标刚好能看见",
+				"peak": "调高峰值亮度，直到图标刚好消失",
+				"next": "下一步",
+				"done": "完成"
 			}
 		},
 		"choice": {
@@ -300,6 +309,21 @@
 			},
 			"brightness": {
 				"name": "亮度"
+			},
+			"hdr": {
+				"name": "HDR"
+			},
+			"hdrPeak": {
+				"name": "HDR 峰值亮度",
+				"value": "{{value}}0%"
+			},
+			"paperWhite": {
+				"name": "HDR 画面白",
+				"value": "{{value}}%"
+			},
+			"calibrate": {
+				"name": "亮度校准",
+				"run": "开始校准"
 			},
 			"stats": {
 				"name": "性能显示",
