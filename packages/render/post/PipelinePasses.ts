@@ -269,6 +269,8 @@ export function declarePasses( p: Pipeline ): void {
 		return { label: hdr ? 'sharp (composite + blooms)' : 'composite (air, fog, veil)', quad: sharpQuad };
 
 	} );
+	// the depth of field and the motion blur (LensEffects.ts), while they are on, on the sharp image
+	const readLens = p.lens.passes( p, ( b ) => b.read( sharp ), surfaceDepth, velocity );
 	// the local tone mapping's grid (LocalTone.ts), then the grade
 	const toneGrid = p.localTone ? p.localTone.passes( g, ( b ) => {
 
@@ -280,6 +282,7 @@ export function declarePasses( p: Pipeline ): void {
 	g.addPass( 'display', 'quad', ( b ) => {
 
 		b.read( sharp );
+		readLens( b );
 		if ( toneGrid ) b.read( toneGrid );
 		readExposure( b );
 		display = b.write( display );

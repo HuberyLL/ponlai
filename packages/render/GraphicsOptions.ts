@@ -181,6 +181,12 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: false } ),
 	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: false } ),
 	option( 'vignette', 'effects', [ 'effects.vignette' ], on( 'effects.vignette' ), { preset: false } ),
+	// the lens's optional effects (post/LensEffects.ts), off by default: a taste too
+	option( 'depthOfField', 'effects', [ 'effects.depthOfField' ], choices( 'effects.depthOfField', [ [ 'off', 0 ], [ 'on', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
+	// (under the temporal anti-aliasing only: it reads the velocity)
+	option( 'motionBlur', 'effects', [ 'effects.motionBlur' ], choices( 'effects.motionBlur', [ [ 'off', 0 ], [ 'low', 1 ], [ 'high', 2 ] ] ), { preset: false } ),
+	option( 'filmGrain', 'effects', [ 'effects.filmGrain' ], choices( 'effects.filmGrain', [ [ 'off', 0 ], [ 'low', 1 ], [ 'medium', 2 ], [ 'high', 3 ] ] ), { preset: false } ),
+	option( 'chromaticAberration', 'effects', [ 'effects.chromaticAberration' ], on( 'effects.chromaticAberration' ), { preset: false } ),
 ];
 
 /** The render pipeline's part of the quality: its table, runtime parts and reads, and options. */
@@ -199,7 +205,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 7;
+export const GRAPHICS_VERSION = 8;
 
 /** A setting's value as a `tier.<path>` override takes it (Quality.ts `profileOf`). */
 export function overrideValue( value: unknown ): string {

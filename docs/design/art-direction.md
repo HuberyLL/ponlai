@@ -183,7 +183,10 @@ Post-processing develops the frame in stages, in this order:
 - **Bloom** applies only to what is truly bright: the sun's glints on the sea, the sun, a moonlit
   path on the water. It models the lens's scatter, which does not change with the sky, so under a
   clouded sky almost nothing glows. Bloom never veils the whole frame.
-- **A vignette** darkens only the corners, with no visible edge. There is no film grain.
+- **A vignette** darkens only the corners, with no visible edge.
+- **The image itself has no film grain, chromatic aberration, depth of field or motion blur.** A
+  player may turn each on in the settings, as a taste; they are off by default, and the look is
+  judged without them. The depth of field blurs by depth alone, as a real lens does.
 - **Two colour grading lookup tables** are generated from a grade's parameters, and a look can
   blend between them by time of day or place. The first table holds the day's grade. It applies no
   contrast or saturation change to the whole frame and moves each hue lightly on its own. The warm
@@ -198,7 +201,7 @@ grading lookup tables are techniques that Patry presented (SIGGRAPH 2021). The t
 the shadow contrast, the vignette, the bloom and the blend of two tables are this project's own.
 
 There are no lens effects that a photograph of a real place would not have: no tilt-shift miniature
-blur, and no lens flares forced into the frame.
+blur, and no lens flares forced into the frame. The optional effects above follow the same rule.
 
 ## How the look is judged
 

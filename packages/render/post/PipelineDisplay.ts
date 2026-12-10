@@ -45,7 +45,8 @@ type V4 = THREE.Node<'vec4'>;
 // The display chain's materials (`buildDisplay`), which the pipeline's constructor builds in its
 // place among its steps: the composite of the haze, the shafts and the rods' colour over the scene,
 // the temporal resolve (FSR 3 or the ground truth), the metering, the bloom, the sharp image, the
-// local tone mapping, the grade and the display pass, the output and the upscale. Its
+// local tone mapping, the grade and the display pass (with the lens's chromatic aberration and film
+// grain, LensEffects.ts, whose passes it builds too), the output and the upscale. Its
 // numbers chosen for the look are the display's tables the pipeline was made with
 // (look/DisplayLook.ts `createDisplayTables`, Pipeline.ts `look`); the pipeline sets its uniforms
 // each frame (Pipeline.ts `updateDisplay`). The cool share's edges and overcast's highlights are
@@ -335,16 +336,22 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// canvas pixel, in whichever pass draws the canvas (`on` 0 leaves it out: a display pass
 	// whose image is upscaled after)
 	const noise = blueNoiseTexture();
+	// the lens's depth of field and motion blur (their passes between the sharp image and the
+	// grade), grain and chromatic aberration (LensEffects.ts), at the sharp image's size
+	const lens = p.lens;
+	lens.build( p, { of: TEMPORAL ? 'canvas' : 'render' }, noise );
 	const finish = ( s: V3, on: F ) => {
 
 		If( on.greaterThan( 0.5 ), () => {
 
-			// (the player's brightness, before the dither; at 1 the values stay as they are)
+			// (the player's brightness, before the grain and the dither; at 1 the values stay as they are)
 			If( u.gamma.notEqual( 1 ), () => {
 
 				s.assign( pow( max( s, vec3( 0 ) ), vec3( u.gamma ) ) );
 
 			} );
+			// the film grain, at the output's pixels (LensEffects.ts; 0 leaves it out)
+			lens.grain( s, screenCoordinate.xy );
 			const p = ivec2( floor( screenCoordinate.xy ) ).toVar();
 			const n = ( textureLoad( noise, ivec2( p.x.bitAnd( BLUE_NOISE - 1 ), p.y.bitAnd( BLUE_NOISE - 1 ) ) ) as unknown as V4 ).r;
 			s.addAssign( n.sub( 0.5 ).div( 255 ) );
@@ -360,7 +367,9 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// canvas's size (the resolve's image is).
 	const displayMat = new THREE.NodeMaterial();
 	displayMat.name = 'Post.Display';
-	displayMat.fragmentNode = Fn( () => finish( grade( tSharp.rgb, uv() ), u.ditherOn ) )();
+	// (the last image the frame drew before the grade: the sharp image, or the depth of field's or
+	// the motion blur's while they run, LensEffects.ts `shown`; with the chromatic aberration)
+	displayMat.fragmentNode = Fn( () => finish( grade( lens.aberrated( lens.shown(), uv() ), uv() ), u.ditherOn ) )();
 	p.displayQuad = new THREE.QuadMesh( displayMat );
 	p.displayQuad.name = 'Post.Display';
 

@@ -403,8 +403,9 @@ what it is.
   levels, and a preset is the same level of every one of them (超分: 性能, 平衡, 质量, 原生). An
   option that is a switch elsewhere has four levels too, the lowest 关; 各向异性过滤 names its
   levels by their ratio (2× to 16×).
-- A preset sets the options of 画质 but 锐化 and the lens's effects (泛光, 镜头光晕, 暗角), which are
-  tastes, and none of 显示, which is the display's and not the machine's strength. 自定义 shows while
+- A preset sets the options of 画质 but 锐化 and the lens's effects (泛光, 镜头光晕, 暗角, 景深, 动态模糊,
+  胶片颗粒, 色差), which are tastes, and none of 显示, which is the display's and not the machine's
+  strength. 景深, 动态模糊, 胶片颗粒 and 色差 are off by default. 自定义 shows while
   the options differ from every preset (超级性能 is no preset's) and cannot be chosen.
 - 自动检测 measures the machine again as a first visit does; it asks first, as it resets the display
   and the graphics and reloads.

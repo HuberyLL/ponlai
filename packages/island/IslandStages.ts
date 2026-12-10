@@ -193,6 +193,9 @@ export function createIslandCamera( render: RenderParts, island: IslandParts ) {
 	// holds the view at its framing
 	const controls = new IslandCameraControls( camera, renderer.domElement );
 	island.controls = controls;
+	// (the depth of field focuses on what the orbit looks at, on the screen centre in free flight:
+	// post/LensEffects.ts)
+	render.focusTarget = () => controls.enabled ? controls.target : undefined;
 	controls.handInput = params.get( 'cameraInput' ) !== 'off';
 	controls.minDistance = 22;
 	controls.maxPolarAngle = THREE.MathUtils.degToRad( 82 );

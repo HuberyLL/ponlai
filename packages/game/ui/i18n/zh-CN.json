@@ -400,6 +400,18 @@
 			"vignette": {
 				"name": "暗角"
 			},
+			"depthOfField": {
+				"name": "景深"
+			},
+			"motionBlur": {
+				"name": "动态模糊"
+			},
+			"filmGrain": {
+				"name": "胶片颗粒"
+			},
+			"chromaticAberration": {
+				"name": "色差"
+			},
 			"moveSpeed": {
 				"name": "移动速度"
 			},

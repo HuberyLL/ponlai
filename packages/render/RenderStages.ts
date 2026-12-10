@@ -213,6 +213,10 @@ export interface RenderParts extends RenderHost {
 	sunShadow: SunShadow;
 	/** the shadow map of what moves, where the page builds one (`createMovingShadows`) */
 	movingShadows?: MovingShadows;
+	/** the point the camera looks at, which the depth of field focuses on (post/LensEffects.ts), from
+	 * the layer that owns the camera's controls (the island's: its orbit's target, none in free
+	 * flight); without one the screen centre's depth */
+	focusTarget?: () => THREE.Vector3 | undefined;
 	localLights: LocalLights;
 	/** the ambient grade's controller, made from the look's tables (`createLight`) */
 	ambientGrade: AmbientGrade;

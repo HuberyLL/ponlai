@@ -51,6 +51,7 @@ import { DEFAULT_POST_OPTIONS, postOptionsFromURL, type PostOptions } from './Po
 import type { DisplayTables } from '../look/DisplayLook.ts';
 import { declarePasses } from './PipelinePasses.ts';
 import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
+import { LensEffects } from './LensEffects.ts';
 
 // The frame's pipeline: the frame graph of its targets and passes, from scene to canvas.
 //
@@ -111,12 +112,16 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //   adding each level back at its weight), the flare (the sun's, or the moon's while it is the
 //   key) joining its first level (LightShafts.ts flare)
 //   sharp (hdr + the bloom at its strength)
+//   depth of field, motion blur (LensEffects.ts, while the player's options turn them on; the motion
+//   blur under the temporal modes only): the sharp image blurred into lensFocus, then the last of
+//   the two into lensMotion; the display pass reads the last one drawn
 //   local tone: the sharp image's log luminance (localTone.luma), its bilateral grid and the grid
 //   blurred across (localTone.grid, gridX, gridXY: LocalTone.ts), at fixed sizes
-//   display: the exposure, the local tone mapping, tidewater's grade (the night's grade, the
-//   tone, the vignette), the white balance and the tone curve in their
+//   display: the chromatic aberration (LensEffects.ts), the exposure, the local tone mapping,
+//   tidewater's grade (the night's grade, the tone, the vignette), the white balance and the tone curve in their
 //   curve space (ToneSpace.ts), the grade's two tables (GradeLut.ts, indexed by the square root of linear light),
-//   overcast's highlights toward grey (`highlightGrey`), the BT.709 OETF, dither ── displayRT
+//   overcast's highlights toward grey (`highlightGrey`), the BT.709 OETF, the film grain
+//   (LensEffects.ts), dither ── displayRT
 //   ── copied to the screen
 // Under the temporal modes (Antialiasing.ts: aa=taa, the game's TAA, which is FSR 3 specialised for
 // this renderer; aa=fsr3, FSR 3 as AMD ships it; aa=gt, the ground truth) the scene half is
@@ -140,6 +145,7 @@ import { buildDisplay, NIGHT, TONE_SPACE } from './PipelineDisplay.ts';
 //     jitter sequence, kept for the next frame in gtPrevious
 //   bloom ── from the resolve's image, its levels at their render-relative sizes
 //   sharp (the resolve's image + the bloom) ── at the canvas's size
+//   depth of field, motion blur ── at the canvas's size
 //   display ── at the canvas's size, the full grade with vignette, tone curve, BT.709 OETF and dither
 //     (half float), copied to the canvas by the output pass
 // The rain veil's per-pixel reactive weight (veilReactive, R16F at the render's size) is a resource
@@ -284,6 +290,9 @@ export interface PipelineFrame {
 	// the haze's rest inputs (VolumetricHaze.ts: the app's signature and stability); left out, the
 	// haze never rests
 	haze?: HazeFrame;
+	// the point the camera looks at, which the depth of field focuses on (LensEffects.ts); left out,
+	// the screen centre's depth
+	focusTarget?: THREE.Vector3;
 }
 
 type F = THREE.Node<'float'>;
@@ -470,15 +479,21 @@ export class Pipeline {
 
 
 	// the lens's effects the player's options leave on (Quality.ts `effects`)
-	private effects: QualityProfile[ 'effects' ] = { bloom: true, flare: true, vignette: true };
+	private effects: QualityProfile[ 'effects' ] = { ...QUALITY[ DEFAULT_QUALITY ].effects };
+	/** The depth of field, the motion blur, the film grain and the chromatic aberration
+	 * (LensEffects.ts). */
+	readonly lens = new LensEffects();
 
 	/** Turns the lens's effects on or off on a running page: the bloom's passes are skipped and its
-	 * strength is 0, the flare joins the bloom with a weight of 0, the vignette's strength is 0. */
+	 * strength is 0, the flare joins the bloom with a weight of 0, the vignette's strength is 0; the
+	 * depth of field's and the motion blur's passes are skipped, the grain's and the aberration's
+	 * strengths are 0 (LensEffects.ts). */
 	setEffects( effects: QualityProfile[ 'effects' ] ): void {
 
 		this.effects = { ...effects };
 		this.bloom.on = effects.bloom;
 		this.shafts.flareOn = effects.flare;
+		this.lens.set( effects );
 
 	}
 
@@ -859,6 +874,7 @@ export class Pipeline {
 		this.air.update( camera, projection, this.width, this.height, this.outputWidth, this.outputHeight, haze );
 		this.shafts.update( camera as THREE.PerspectiveCamera, this.air.seaLevelExtinction, this.air.transmittance( camera.position.y, this.shafts.flareDirection ), projection );
 		this.updateDisplay( frame );
+		this.lens.beginFrame( frame, camera as THREE.PerspectiveCamera, this.outputHeight );
 		this.graph.execute( frame );
 		// The exposure this frame ended with, read back for the next pre-exposure (PreExposure.ts),
 		// and in debug builds whether it has reached its target, for the settled signal. (The copy is
