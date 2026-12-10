@@ -64,6 +64,15 @@ export interface GraphicsControl {
 	setFullscreen( on: boolean ): void;
 	/** what the performance readout shows */
 	stats(): FrameReadout;
+	/** HDR: whether the display and the browser can show it (the menu offers HDR only there) and
+	 * whether this load shows it */
+	readonly hdr: { readonly display: boolean; readonly on: boolean };
+	/** saves the game and reloads into play (`into`) or to the title with HDR as the player chose it
+	 * (`hdr`), a load setting */
+	reload( into: 'play' | 'title', hdr: boolean ): void;
+	/** the brightness calibration's pattern in place of the image (render/post/Pipeline.ts
+	 * `setCalibration`): the dark mark, the HDR peak's mark at `level` times SDR white, or the image */
+	calibrate( mode: 'dark' | 'peak' | null, level?: number ): void;
 }
 
 /** The frames shown in the last seconds: their rate and mean time, the rate of the slowest one in a

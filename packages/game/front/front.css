@@ -166,6 +166,16 @@
 .pl-confirm-words { font-size: 27px; line-height: 1.7; letter-spacing: 0.08em; text-align: center; white-space: pre-line; text-shadow: var( --mist ); }
 .pl-confirm-row { display: flex; gap: 72px; font-size: 24px; }
 
+/* the brightness calibration: the render pipeline's pattern over the whole screen, the menu hidden,
+   the line, the slider and the answers at its foot */
+.pl-settings.calibrating { background: none; }
+.pl-settings.calibrating .pl-settings-main { visibility: hidden; }
+.pl-calibrate { position: absolute; inset: 0; display: none; pointer-events: auto; }
+.pl-calibrate.shown { display: block; }
+.pl-calibrate-box { position: absolute; left: 50%; bottom: 88px; width: 900px; transform: translateX( -50% ); display: flex; flex-direction: column; align-items: center; gap: 30px; }
+.pl-calibrate-words { font-size: 25px; line-height: 1.6; letter-spacing: 0.08em; text-align: center; text-shadow: var( --mist ); }
+.pl-calibrate-row { width: 660px; }
+
 /* the performance readout: bottom left in play, bottom right on the screens, whose hints are at the left */
 .pl-stats { position: fixed; left: calc( 18px * var( --k, 1 ) ); bottom: calc( 14px * var( --k, 1 ) ); z-index: 9; color: var( --gao ); font: calc( 16px * var( --k, 1 ) )/1.35 'Ponlai Brush', 'LXGW WenKai GB', serif; text-shadow: 0 1px 2px rgba( 15, 30, 33, 0.95 ), 0 0 6px rgba( 15, 30, 33, 0.6 ); pointer-events: none; }
 .pl-stats.right { left: auto; right: calc( 18px * var( --k, 1 ) ); text-align: right; }

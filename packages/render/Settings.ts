@@ -92,6 +92,7 @@ export const RENDER_SETTINGS = {
 	// quality, anti-aliasing and the frame
 	quality: { type: 'choice', default: DEFAULT_QUALITY, values: QUALITY_TIERS, about: 'the quality tier, the settings menu\'s preset' },
 	aa: { type: 'choice', default: 'the tier\'s (taa); off in the test mode', values: AA, about: 'the anti-aliasing mode (`gt` on debug pages only)' },
+	hdr: { type: 'choice', default: 'off; the player\'s display setting on an HDR display', values: [ 'on', 'off' ], about: '`on`: an HDR canvas, the highlights past SDR white (post/HdrOutput.ts)' },
 	fsrDebug: { type: 'switch', default: 'off', debug: true, about: 'FSR 3\'s debug view over its output, under `aa=taa` and `aa=fsr3`' },
 	post: { type: 'list', default: 'none', values: [ 'legacy', 'inline-composite', 'three-fsr', 'store-scene' ], about: 'the frame graph without the first performance round\'s changes' },
 	gpuTimer: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the dynamic resolution without its timestamp queries' },

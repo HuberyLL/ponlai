@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, texture, textureLoad, uv, screenCoordinate, ivec2, vec2, vec3, vec4, float, mix,
 	smoothstep, clamp, max, min, length, sin, log2, exp2, floor, luminance, sqrt,
-	pow, outputStruct, atan, cos, abs, select, mod, step, uniform,
+	pow, outputStruct, atan, cos, abs, select, mod, step, uniform, screenSize,
 } from 'three/tsl';
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { FSR } from './FSR.ts';
@@ -28,6 +28,7 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 import { toneMatrices } from './ToneSpace.ts';
 import { BLUE_NOISE, blueNoiseTexture } from './BlueNoise.ts';
 import { sampleLut } from './GradeLut.ts';
+import { HDR, hdrShoulder, srgbDecode, srgbEncode } from './HdrOutput.ts';
 import { LocalTone } from './LocalTone.ts';
 import { tuneUniformOf } from '../debug/Tune.ts';
 import { settings } from '../Settings.ts';
@@ -83,6 +84,43 @@ const toneCurve = Fn( ( [ c, input, output, num, den ]: [ V3, THREE.Node<'mat3'>
 	return clamp( output.mul( clamp( n.div( d ), 0, 1 ) ) as unknown as V3, 0, 1 );
 
 } ).setLayout( { name: 'toneCurve', type: 'vec3', inputs: [ { name: 'c', type: 'vec3' }, { name: 'input', type: 'mat3' }, { name: 'output', type: 'mat3' }, { name: 'num', type: 'vec3' }, { name: 'den', type: 'vec3' } ] } );
+// The tone curve of an HDR load (HdrOutput.ts): the same below an exposed input of 1, over it the
+// shoulder into the peak (`knee`: the curve's value and slope at 1, and the peak), at most the peak.
+const toneCurveHdr = Fn( ( [ c, input, output, num, den, knee ]: [ V3, THREE.Node<'mat3'>, THREE.Node<'mat3'>, V3, V3, V3 ] ) => {
+
+	const x = max( input.mul( c ) as unknown as V3, vec3( 0 ) ).toVar();
+	const n = x.mul( num.x ).add( num.y ).mul( x ).add( num.z ).mul( x );
+	const d = x.mul( den.x ).add( den.y ).mul( x ).add( den.z ).mul( x ).add( 1 );
+	const y = hdrShoulder( x, clamp( n.div( d ), 0, 1 ), knee );
+	return clamp( output.mul( y ) as unknown as V3, vec3( 0 ), vec3( knee.z ) );
+
+} ).setLayout( { name: 'toneCurveHdr', type: 'vec3', inputs: [ { name: 'c', type: 'vec3' }, { name: 'input', type: 'mat3' }, { name: 'output', type: 'mat3' }, { name: 'num', type: 'vec3' }, { name: 'den', type: 'vec3' }, { name: 'knee', type: 'vec3' } ] } );
+// The brightness calibration's icon (Pipeline.ts `setCalibration`): a sun's mark at the screen's
+// centre, a disc in a ring, 8 % of the height across, at the pixel `at` of a target `size` (1 in
+// the mark, 0 outside, a pixel's edge)
+const calibrationMark = ( at: V2, size: V2 ): F => {
+
+	const r = length( at.sub( size.mul( 0.5 ) ) ).div( size.y.mul( 0.04 ) ).toVar();
+	const px = float( 1 ).div( size.y.mul( 0.04 ) );
+	const disc = float( 1 ).sub( smoothstep( float( 0.4 ).sub( px ), float( 0.4 ).add( px ), r ) );
+	const ring = smoothstep( float( 0.75 ).sub( px ), float( 0.75 ).add( px ), r ).mul( float( 1 ).sub( smoothstep( float( 1 ).sub( px ), float( 1 ).add( px ), r ) ) );
+	return max( disc, ring );
+
+};
+// the SDR calibration's mark, a display code over black (before the player's brightness bends it):
+// 4 % of white, a step above black that a display set right just shows
+const CALIBRATION_DARK = 0.04;
+// the HDR calibration's patch, what the display shows (a multiple of SDR white): over any display's
+// peak, so it clips there and the mark at the peak setting vanishes into it. It is a square around
+// the mark, 30 % of the height across, on black: a display dims a large bright area of its own accord
+// (its power limit), which would move the peak the player reads.
+const CALIBRATION_BRIGHT = 64;
+const calibrationPatch = ( at: V2, size: V2 ): F => {
+
+	const d = abs( at.sub( size.mul( 0.5 ) ) );
+	return step( max( d.x, d.y ), size.y.mul( 0.15 ) );
+
+};
 // The BT.709 OETF (ITU-R BT.709): 4.5 l under 0.018, 1.099 l^0.45 - 0.099 over it. Its code shown
 // as sRGB is darker in the shadows than the linear value it encodes: the output's contrast.
 const bt709 = Fn( ( [ l ]: [ V3 ] ) => {
@@ -318,17 +356,22 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 		c.assign( pow( max( c, vec3( 0 ) ).div( 0.18 ), vec3( float( 1 ).sub( u.tone.mul( 0.2 ) ) ) ).mul( 0.18 ) );
 		// (the vignette round in the frame's own uv, the same into an image of any size)
 		c.mulAssign( vignetteFactor( look.vignette, uv(), u.vignette ) );
-		const t = ( toneCurve( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen ) as V3 ).toVar();
+		const t = ( HDR ? toneCurveHdr( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen, u.hdrKnee ) : toneCurve( c, u.toneIn, u.toneOut, u.toneNum, u.toneDen ) ) as V3;
+		// (an HDR load's colour over 1 graded at its largest channel's 1, then scaled back:
+		// HdrOutput.ts)
+		const over = HDR ? max( max( max( t.r, t.g ), t.b ), float( 1 ) ).toVar() : null;
+		const tv = ( over ? t.div( over ) : t ).toVar();
 		// the grade's tables, indexed by the square root of the curve's linear output (GradeLut.ts)
-		const q = sqrt( max( t, vec3( 0 ) ) ).toVar();
+		const q = sqrt( max( tv, vec3( 0 ) ) ).toVar();
 		const looked = mix( sampleLut( p.luts[ 0 ], q ), sampleLut( p.luts[ 1 ], q ), u.lut ).toVar();
 		// the output transfer: the tables' linear output (the square of what they hold) encoded by
 		// the BT.709 OETF, a code the canvas shows as sRGB
-		const graded = looked.mul( looked ).toVar();
+		const graded = ( over ? looked.mul( looked ).mul( over ) : looked.mul( looked ) ).toVar();
 		// overcast's highlights toward grey (`highlightGrey`): a weight of 0 adds nothing
 		const y = luminance( graded );
 		graded.addAssign( vec3( y ).sub( graded ).mul( HIGHLIGHT_GREY.amount.mul( smoothstep( HIGHLIGHT_GREY.from, HIGHLIGHT_GREY.to, y ) ).mul( u.highlightShare ) ) );
-		return bt709( clamp( graded, 0, 1 ) as V3 ) as V3;
+		// (an HDR load's codes go on over 1)
+		return bt709( ( HDR ? max( graded, vec3( 0 ) ) : clamp( graded, 0, 1 ) ) as V3 ) as V3;
 
 	};
 	// the blue-noise dither (BlueNoise.ts), after the output transfer: ( n - 0.5 ) / 255 on each
@@ -344,17 +387,51 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 
 		If( on.greaterThan( 0.5 ), () => {
 
-			// (the player's brightness, before the grain and the dither; at 1 the values stay as they are)
-			If( u.gamma.notEqual( 1 ), () => {
+			// the brightness calibration's screen in place of the image (`setCalibration`): the dark
+			// mark over black, which the player's brightness then bends
+			If( u.calibration.equal( 1 ), () => {
 
-				s.assign( pow( max( s, vec3( 0 ) ), vec3( u.gamma ) ) );
+				s.assign( vec3( calibrationMark( screenCoordinate.xy, screenSize ).mul( CALIBRATION_DARK ) ) );
 
 			} );
-			// the film grain, at the output's pixels (LensEffects.ts; 0 leaves it out)
-			lens.grain( s, screenCoordinate.xy );
-			const p = ivec2( floor( screenCoordinate.xy ) ).toVar();
-			const n = ( textureLoad( noise, ivec2( p.x.bitAnd( BLUE_NOISE - 1 ), p.y.bitAnd( BLUE_NOISE - 1 ) ) ) as unknown as V4 ).r;
-			s.addAssign( n.sub( 0.5 ).div( 255 ) );
+			if ( HDR ) {
+
+				// (the player's brightness bends the codes under 1 alone: HdrOutput.ts)
+				If( u.gamma.notEqual( 1 ), () => {
+
+					s.assign( pow( min( max( s, vec3( 0 ) ), vec3( 1 ) ), vec3( u.gamma ) ).add( max( s.sub( 1 ), vec3( 0 ) ) ) );
+
+				} );
+				// the paper white: what the display shows, scaled
+				If( u.paperWhite.notEqual( 1 ), () => {
+
+					s.assign( srgbEncode( srgbDecode( max( s, vec3( 0 ) ) ).mul( u.paperWhite ) ) );
+
+				} );
+				// the peak's calibration: the mark at the peak set over a background past any display's
+				If( u.calibration.equal( 2 ), () => {
+
+					const at = screenCoordinate.xy;
+					s.assign( srgbEncode( vec3( mix( float( CALIBRATION_BRIGHT ), u.calibrationLevel, calibrationMark( at, screenSize ) ).mul( calibrationPatch( at, screenSize ) ) ) ) );
+
+				} );
+				lens.grain( s, screenCoordinate.xy );
+
+			} else {
+
+				// (the player's brightness, before the grain and the dither; at 1 the values stay as they are)
+				If( u.gamma.notEqual( 1 ), () => {
+
+					s.assign( pow( max( s, vec3( 0 ) ), vec3( u.gamma ) ) );
+
+				} );
+				// the film grain, at the output's pixels (LensEffects.ts; 0 leaves it out)
+				lens.grain( s, screenCoordinate.xy );
+				const p = ivec2( floor( screenCoordinate.xy ) ).toVar();
+				const n = ( textureLoad( noise, ivec2( p.x.bitAnd( BLUE_NOISE - 1 ), p.y.bitAnd( BLUE_NOISE - 1 ) ) ) as unknown as V4 ).r;
+				s.addAssign( n.sub( 0.5 ).div( 255 ) );
+
+			}
 
 		} );
 		return vec4( s, 1 );
@@ -386,7 +463,7 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	if ( easu ) {
 
 		const fsr = p.fsr = new FSR( tDisplay, g.texture( easu ), hasGpuFeature( renderer, 'float32-filterable' ), g );
-		p.upscaledOutput = new THREE.RenderPipeline( renderer, Fn( () => finish( fsr.rcas( p.sharpness ).toVar(), float( 1 ) ) )() );
+		p.upscaledOutput = new THREE.RenderPipeline( renderer, Fn( () => finish( fsr.rcas( p.sharpness, HDR ).toVar(), float( 1 ) ) )() );
 		p.upscaledOutput.outputColorTransform = false;
 
 	} else if ( ! TEMPORAL ) {

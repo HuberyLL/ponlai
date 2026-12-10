@@ -11,7 +11,7 @@
 //   asked for (`seed`, `size`, `new`) for that load alone (Opening.ts), as from the world's page
 //   (FrontStart.ts).
 // - 设置: the same settings as on the world's page. The player's other settings are kept in the same
-//   record (PlayerControl.ts) and their brightness applies to the backdrop; a graphics option or
+//   record (PlayerControl.ts) and their picture settings apply to the backdrop; a graphics option or
 //   preset applies to the backdrop at once (GraphicsControl.ts); the language, as everywhere, at
 //   once.
 // The game's code loads beside the backdrop's start, so the title is ready when the backdrop is.
@@ -29,7 +29,7 @@ await startTitleBackdrop( async ( backdrop ) => {
 
 	const { Front, PlayerSettings } = await gameCode;
 	const player = new PlayerSettings();
-	keepPlayerSettings( player, GRAPHICS_STORE ? pageStore : null, () => backdrop.brightness( player ) );
+	keepPlayerSettings( player, GRAPHICS_STORE ? pageStore : null, () => backdrop.picture( player ) );
 	const front = new Front( {
 		game: null,
 		player,

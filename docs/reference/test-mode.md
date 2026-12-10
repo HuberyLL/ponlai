@@ -34,6 +34,7 @@ not settle on its own on a still scene reads the switch, and the switch freezes 
 | The sea life (`packages/island/life/SeaLife.ts`, `FloorLife.ts`) | Each creature's pose, each plant's sway and the swimmers' shadows on the floor are functions of the scene clock and of a layout that the land determines, with no history: a paused page never moves them, a scene jump draws what a fresh load draws. They need no switch. |
 | The falling leaves (`packages/island/world/FallingLeaves.ts`) | Off under the switch: they are not created, so `settled` never waits for them. |
 | The lens's optional effects (`packages/render/post/LensEffects.ts`) | The depth of field, the film grain and the chromatic aberration hold no state and stay as chosen: the grain's seed steps with the scene clock, so a paused page holds it. The motion blur reads the velocity, which `aa=off` has none of, so it is never drawn. |
+| The HDR output (`packages/render/post/HdrOutput.ts`) | Off: the canvas is SDR unless the address names `hdr=on`, since a tool's page reads none of the player's settings. |
 
 A new history-dependent effect follows `docs/bindings/verifying-rendering-changes.md`, History.
 

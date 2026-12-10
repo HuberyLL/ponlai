@@ -24,6 +24,7 @@ export type { ClassRule } from './debug/Classes.ts';
 export { debugFlags, setDebugFlag } from './debug/DebugFlags.ts';
 export { FrameStats } from './debug/FrameStats.ts';
 export { TEST_MODE } from './debug/TestMode.ts';
+export { HDR } from './post/HdrOutput.ts';
 export { tune, tuneApi, tuneApply, tuneObject, tuneUniform } from './debug/Tune.ts';
 export { GAIN, WIND_VIEW } from './debug/WindView.ts';
 export { CANOPY_SHADE } from './lighting/AmbientSample.ts';

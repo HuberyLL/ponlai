@@ -16,7 +16,9 @@
 // (Opening.ts `reloadInto`: where the menu was opened, or the title alone on a page without a
 // world). The display mode is the
 // Fullscreen API's; in full screen Esc stays the game's where the browser can hold it (the Keyboard
-// Lock API), and held down it leaves.
+// Lock API), and held down it leaves. HDR is a load setting of the player's display settings
+// (PlayerControl.ts, PageSettings.ts): a change of it reloads as the detection does. The brightness
+// calibration's pattern is the render pipeline's (post/Pipeline.ts `setCalibration`).
 //
 // Under a page that does not keep the player's settings (an automated browser, `graphicsStore=off`)
 // the choices still apply on the page but are not stored.
@@ -26,8 +28,9 @@ import type { RenderParts, SceneFrame } from '../packages/render/index.ts';
 import type { Game, GraphicsControl } from '../packages/game/index.ts';
 import { STORAGE_KEY, saveGraphics } from './GraphicsSettings.ts';
 import { forgetQuality } from './QualityDetect.ts';
-import { pageStore } from './PageSettings.ts';
 import { reloadInto } from './Opening.ts';
+import { HDR_DISPLAY, pageStore } from './PageSettings.ts';
+import { HDR, renderEvent } from '../packages/render/index.ts';
 
 function setPath( target: Record<string, unknown>, path: string, value: unknown ): void {
 
@@ -84,6 +87,22 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 			// one that names the language would keep the menu's language unread (LanguageSettings.ts);
 			// without a game the page is the title alone, and comes back to it
 			reloadInto( game ? into : 'sea', { quality: null, lang: null } );
+
+		},
+		// (an HDR load whose browser dropped the extended tone mapping offers none: post/Pipeline.ts `hdr`)
+		hdr: { display: HDR_DISPLAY && ( ! HDR || render.pipeline.hdr ), on: render.pipeline.hdr },
+		// (the address's own `hdr` dropped, so that the next load reads the stored choice; a page that
+		// stores nothing names the choice there instead)
+		reload( into, hdr ) {
+
+			if ( game?.keeps ) game.autosave();
+			reloadInto( game ? into : 'sea', { hdr: stores ? null : hdr ? 'on' : 'off' } );
+
+		},
+		calibrate( mode, level ) {
+
+			render.pipeline.setCalibration( mode, level );
+			renderEvent( 'apply quality' );
 
 		},
 		output: () => ( { width: frame.sizing.canvasSize.x, height: frame.sizing.canvasSize.y } ),

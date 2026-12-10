@@ -202,8 +202,9 @@ export class FSR {
 	}
 
 	/** RCAS on `output` at the canvas pixel being drawn. `sharpness` in stops: 0 the strongest, 2
-	 * none (three's fsr1() leaves its noise attenuation off, and so does this). */
-	rcas( sharpness: F ): V3 {
+	 * none (three's fsr1() leaves its noise attenuation off, and so does this); `hdr`, an HDR load's
+	 * (`rcas`). */
+	rcas( sharpness: F, hdr = false ): V3 {
 
 		const easu = this.output;
 		return Fn( () => {
@@ -211,7 +212,7 @@ export class FSR {
 			// (the cross clamped at the frame's edge, as EASU's taps are)
 			const p = screenCoordinate.xy.floor().toConst();
 			const last = this.outputSize.sub( 1 ).toConst();
-			return rcas( ( dx, dy ) => textureLoad( easu, ivec2( clamp( p.add( vec2( dx, dy ) ), vec2( 0 ), last ) ) ) as unknown as V4, sharpness );
+			return rcas( ( dx, dy ) => textureLoad( easu, ivec2( clamp( p.add( vec2( dx, dy ) ), vec2( 0 ), last ) ) ) as unknown as V4, sharpness, hdr );
 
 		} )() as V3;
 
@@ -239,8 +240,13 @@ export function setSharpening( scale: number ): void {
 /** RCAS (contrast-adaptive sharpening) at the pixel being drawn, from `tap( dx, dy )`: the input
  * (display values, rgb) at that offset in pixels, clamped at the frame's edge by the caller. The
  * upscale's canvas pass runs it on EASU's image, the temporal modes' canvas pass on the resolved
- * one. `sharpness` in stops: 0 the strongest, 2 none. Call it inside a `Fn`. */
-export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F ): V3 {
+ * one. `sharpness` in stops: 0 the strongest, 2 none. Call it inside a `Fn`.
+ *
+ * RCAS limits the lobe so that nothing passes 0 or 1. An HDR load's values pass 1 (`hdr`, built only
+ * there: post/HdrOutput.ts), so its upper limit is the larger of 1 and the cross's largest value,
+ * as if the cross were scaled to 1: a highlight past SDR white is sharpened as SDR sharpens white,
+ * which is to say not, and never rings. */
+export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F, hdr = false ): V3 {
 
 	const e = tap( 0, 0 );
 	const b = tap( 0, - 1 );
@@ -253,7 +259,9 @@ export function rcas( tap: ( dx: number, dy: number ) => V4, sharpness: F ): V3 
 	const mx4 = max( max( b.rgb, d.rgb ), max( f.rgb, h.rgb ) ).toConst();
 	const RCAS_LIMIT = float( 0.25 - 1.0 / 16.0 ).toConst();
 	const hitMin = min( mn4, e.rgb ).div( mx4.mul( 4.0 ) ).toConst();
-	const hitMax = vec3( 1.0 ).sub( max( mx4, e.rgb ) ).div( mn4.mul( 4.0 ).sub( 4.0 ) ).toConst();
+	const top = hdr ? max( max( max( mx4.r, mx4.g ), max( mx4.b, max( e.r, max( e.g, e.b ) ) ) ), 1 ).toConst() : null;
+	// (under HDR, a flat cross at its top would divide 0 by 0: the divisor kept below 0)
+	const hitMax = top ? vec3( top ).sub( max( mx4, e.rgb ) ).div( min( mn4.sub( top ).mul( 4.0 ), vec3( - 1e-4 ) ) ).toConst() : vec3( 1.0 ).sub( max( mx4, e.rgb ) ).div( mn4.mul( 4.0 ).sub( 4.0 ) ).toConst();
 	const lobeRGB = max( hitMin.negate(), hitMax ).toConst();
 	const lobe = max( RCAS_LIMIT.negate(), min( max( lobeRGB.r, max( lobeRGB.g, lobeRGB.b ) ), float( 0.0 ) ) ).mul( con ).toConst();
 	// the cross and the centre, blended

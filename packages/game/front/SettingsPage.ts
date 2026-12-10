@@ -8,6 +8,7 @@ import { PALETTE } from '../ui/Palette.ts';
 import { ActionRow, KeysRow, SliderRow, StepperRow, scrollStroke, type Choice, type Row } from './SettingsRows.ts';
 import type { GraphicsControl, LanguageControl } from './Front.ts';
 import { Question, textButton } from './Question.ts';
+import { Calibration } from './Calibration.ts';
 
 // The settings menu: five pages of rows over the live scene, the foot's actions and its questions.
 //
@@ -33,6 +34,9 @@ import { Question, textButton } from './Question.ts';
 // - 自定义 is shown, never chosen: it stands past the presets while the options differ from each.
 // - A question is asked over a mist with the page behind it inert (Question.ts); Esc takes its last
 //   answer.
+// - HDR's rows show on a display that reports a high dynamic range, or on a load drawn in HDR. HDR is a load setting: a change
+//   asks to reload (稍后 keeps it for the next load); the peak and the paper white take no choice on
+//   an SDR load. 亮度校准 opens the calibration over the screen, the menu hidden (Calibration.ts).
 //
 // Keys: ↑/↓ between rows and on to the foot, ←/→ the row's control, Enter takes, Q/E turn the
 // pages, Esc goes back (first out of a cell that listens or a question).
@@ -66,6 +70,7 @@ export class SettingsPage {
 	private readonly hints: HTMLElement;
 	private readonly foot: HTMLElement;
 	private readonly question: Question;
+	private readonly calibration: Calibration;
 	private readonly placeScroll: () => void;
 	private page: Page = 'display';
 	// the pages whose rows have been drawn
@@ -113,6 +118,13 @@ export class SettingsPage {
 		this.button( () => t( 'front.settings.reset' ), foot, () => this.askReset() );
 		this.button( () => t( 'front.settings.back' ), foot, () => this.leave() );
 		this.question = new Question( screen, main );
+		this.calibration = new Calibration( screen, context.graphics, context.player, () => {
+
+			flag( this.screen, 'calibrating', false );
+			this.rows.display.find( ( r ) => r.id === 'calibrate' )?.element.focus( { preventScroll: true } );
+			this.refresh();
+
+		} );
 		// the hints follow the row in hand
 		main.addEventListener( 'focusin', () => this.showHints() );
 		// a change of language: the rows' values (on every page drawn so far) and the hints are written
@@ -131,6 +143,8 @@ export class SettingsPage {
 		this.isShown = on;
 		flag( this.screen, 'shown', on );
 		if ( ! on ) this.ask( null );
+		// (the calibration's pattern never outlives the menu)
+		if ( ! on ) this.calibration.close();
 
 	}
 
@@ -158,6 +172,7 @@ export class SettingsPage {
 
 		// (a held Enter takes once)
 		if ( e.repeat && ( e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' ) ) return true;
+		if ( this.calibration.open ) return this.calibration.key( e );
 		if ( this.question.open ) return this.question.key( e );
 		const rows = this.rows[ this.page ], focused = document.activeElement;
 		const row = rows.find( ( r ) => r.element === focused );
@@ -296,10 +311,18 @@ export class SettingsPage {
 
 	private addPlayerSetting( page: Page, s: PlayerSetting ): void {
 
-		const { player } = this.context;
-		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => player.set( s.id, c ) );
+		const { player, graphics } = this.context;
+		const hdr = s.id === 'hdr' || s.id === 'hdrPeak' || s.id === 'paperWhite';
+		if ( hdr && ! graphics.hdr.display && ! graphics.hdr.on ) return;
+		if ( s.kind === 'choice' ) return this.addStepper( page, s.id, () => s.choices.map( ( c ) => ( { id: c, words: choiceOf( s.id, c ) } ) ), () => player.choice( s.id ), ( c ) => {
+
+			player.set( s.id, c );
+			if ( s.id === 'hdr' ) this.askHdrReload();
+
+		} );
 		this.rows[ page ].push( new SliderRow( this.bodies.get( page )!, {
 			id: s.id, label: () => nameOf( s.id ), min: s.min, max: s.max, step: s.step, standard: s.standard,
+			inactive: hdr ? () => ! graphics.hdr.on : undefined,
 			current: () => player.number( s.id ),
 			words: ( value ) => lookup( `front.option.${ s.id }.value`, String( value ), { value } ),
 			choose: ( value ) => {
@@ -309,6 +332,24 @@ export class SettingsPage {
 
 			},
 		} ) );
+		if ( s.id === 'brightness' ) this.rows[ page ].push( new ActionRow( this.bodies.get( page )!, { id: 'calibrate', label: () => nameOf( 'calibrate' ), words: () => choiceOf( 'calibrate', 'run' ), act: () => {
+
+			flag( this.screen, 'calibrating', true );
+			this.calibration.start();
+
+		} } ) );
+
+	}
+
+	// HDR chosen otherwise than this load draws: the reload asked for (稍后: the next load)
+	private askHdrReload(): void {
+
+		const { graphics, player } = this.context;
+		if ( player.on( 'hdr' ) === graphics.hdr.on ) return;
+		this.ask( t( 'front.settings.ask.hdr' ), [
+			[ t( 'front.settings.ask.reload' ), () => graphics.reload( this.context.into(), player.on( 'hdr' ) ) ],
+			[ t( 'front.settings.ask.later' ), () => {} ],
+		] );
 
 	}
 
@@ -454,6 +495,7 @@ export class SettingsPage {
 				else if ( page !== 'graphics' ) player.reset( page );
 				if ( page === 'game' ) this.setLanguage( language.choices[ 0 ] );
 				this.refresh();
+				if ( page === 'display' ) this.askHdrReload();
 
 			} ],
 			[ t( 'front.settings.ask.cancel' ), () => {} ],
