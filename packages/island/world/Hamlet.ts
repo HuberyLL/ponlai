@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, mx_noise_float, positionGeometry, vertexColor } from 'three/tsl';
 import { GroundBounceLightingModel, writeMeter, type LocalLightKind } from '../../render/index.ts';
-import type { BuiltPiece, Vec3 } from './BuiltSolids.ts';
+import type { BuiltLamp, BuiltPiece, Vec3 } from './BuiltSolids.ts';
 import type { HamletPlan } from './HamletPlan.ts';
 
 // The test hamlet's mesh and its fire's stand-in light.
@@ -11,7 +11,8 @@ import type { HamletPlan } from './HamletPlan.ts';
 // island's own light, as the game's stand-in props are drawn (game/view/Props.ts), its walls reading
 // the ambient probes on their own side (render/lighting/AmbientSample.ts `sided`). It casts into
 // the sun's map and stands in the world's group like the stones. The fire's place holds a warm
-// local light by night until a fire stands there (`hamletFireLight`).
+// local light by night until a fire stands there (`hamletFireLight`), whose bounce the ambient
+// probes bake (`hamletLamp`).
 
 // a box's corners in its own frame (signs), and its faces as quads of them, counter-clockwise from
 // outside
@@ -96,15 +97,22 @@ export function hamletMesh( plan: HamletPlan ): THREE.Mesh {
 // 2 m off reads lit without clipping
 const FIRE = { height: 0.6, intensity: [ 0.02, 0.01, 0.0037 ] as Vec3, range: 14 };
 
-/** The fire's place as a local light, until a fire stands there; `nightLift` the exposure's night
- * lift in stops (look/ExposureLook.ts). */
-export function hamletFireLight( plan: HamletPlan, nightLift: number ): LocalLightKind {
+/** The fire's place as a lamp that stands still, for the ambient probes' bake of its bounce
+ * (BuiltProbes.ts); `nightLift` the exposure's night lift in stops (look/ExposureLook.ts). */
+export function hamletLamp( plan: HamletPlan, nightLift: number ): BuiltLamp {
 
-	const source = {
-		position: new THREE.Vector3( plan.fire[ 0 ], plan.fire[ 1 ] + FIRE.height, plan.fire[ 2 ] ),
-		intensity: new THREE.Vector3( ...FIRE.intensity ).multiplyScalar( 2 ** - nightLift ),
+	return {
+		position: [ plan.fire[ 0 ], plan.fire[ 1 ] + FIRE.height, plan.fire[ 2 ] ],
+		intensity: FIRE.intensity.map( ( c ) => c * 2 ** - nightLift ) as Vec3,
 		range: FIRE.range,
 	};
+
+}
+
+/** The same lamp as a local light, until a fire stands there. */
+export function hamletFireLight( lamp: BuiltLamp ): LocalLightKind {
+
+	const source = { position: new THREE.Vector3( ...lamp.position ), intensity: new THREE.Vector3( ...lamp.intensity ), range: lamp.range };
 	return { name: 'hamlet fire', cost: 'none', testMode: 'stateless', sources: () => [ source ] };
 
 }

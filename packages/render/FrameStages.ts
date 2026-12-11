@@ -204,6 +204,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 			// (lighting/LocalLights.ts: its pass sorts the sources in view)
 			render.localLights.update( duskForce( 'localLights', lights ) );
+			// (and the bounce of the lamps' light the ambient probes baked: lighting/AmbientVolume.ts)
+			render.ambient.lampScale.value = render.localLights.scale;
 			// what the crowns' leaves pass on of the key (vegetation/LeafLight.ts)
 			updateLeafLight( sky.elevation, duskForce( 'nightAmbient', nightAmbient ), shared.clouded.value );
 

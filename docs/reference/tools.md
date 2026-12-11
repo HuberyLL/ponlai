@@ -144,6 +144,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
 | The chunks' derived products against their builders | `tools/island/verify-chunk-derived.mjs` |
+| Whether the ambient probes baked again round what people build are the lattice a load would merge, and come back when it goes | `tools/island/verify-built-probes.mjs` |
 | Whether `plants=off` leaves the land without its plants | `tools/island/verify-plants-off.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |

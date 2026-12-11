@@ -124,7 +124,8 @@
 // yunpeng's range (lighting/LocalLights.ts `testSources`), for their cost tests only.
 // `builtProbes = false` (at load) leaves the ambient probes as the world's load baked them, without
 // what people built (the island's world/BuiltProbes.ts), to compare the light round buildings with
-// and without them.
+// and without them; `lampBounce = false` (at load) bakes them without the lamps' light (the
+// hamlet fire's), to compare it.
 // `hazeKernels = false` skips the volumetric haze's two kernels (weather/VolumetricHaze.ts), read
 // every frame, so --toggle "s.flags.hazeKernels = on" times them (the composite then reads the
 // volumes as they last were).

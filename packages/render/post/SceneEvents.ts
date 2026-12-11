@@ -83,6 +83,10 @@ const RENDER_EVENTS = {
 	'retune': false,
 	// the app's keyboard toggles (Space: pause, H: the GUI)
 	'key toggle': false,
+	// the ambient light's probes changed in place (lighting/AmbientVolume.ts `probesChanged`: baked
+	// again round what people built): what every surface and the haze read of them changes, the
+	// view and the clock do not
+	'ambient probes': false,
 	// `__PONLAI__.taa.restart()`
 	'restart': true,
 } as const;

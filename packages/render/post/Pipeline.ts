@@ -28,7 +28,7 @@ import { DEFAULT_QUALITY, QUALITY, type QualityProfile, type TemporalSettings } 
 import { FrameGraph, type ResourceHandle, type SizeClass } from './graph/FrameGraph.ts';
 import type { Sky } from '../sky/Sky.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
-import { ambientSkyVisibility, ambientVersion } from '../lighting/AmbientSample.ts';
+import { ambientSkyVisibility } from '../lighting/AmbientSample.ts';
 import { liftedKeyHeight } from '../lighting/KeyLift.ts';
 import { duskForce } from '../sky/DayCycle.ts';
 import type { Rain } from '../weather/Rain.ts';
@@ -581,13 +581,12 @@ export class Pipeline {
 		// the island's cover hides the haze from the open sky: the rain's collision map (its top,
 		// drawn once at load, in every weather), times the ambient probes' sky
 		// visibility, which exists only once the ambient stage installs the volume with the world, so the
-		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up; its
-		// version rises with either's (both only rise), so the haze's rest starts again when the
-		// probes are baked again round what people built
+		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up (the
+		// probes baked again round what people built raise a scene event: AmbientVolume.ts)
 		if ( rain ) {
 
 			const collision = rain.collision;
-			this.air.setCover( { topAt: collision.topAt, seaLevel: collision.waterLevel, get version() { return collision.version + ambientVersion(); }, skyVisibility: ambientSkyVisibility, late: true } );
+			this.air.setCover( { topAt: collision.topAt, seaLevel: collision.waterLevel, get version() { return collision.version; }, skyVisibility: ambientSkyVisibility, late: true } );
 
 		}
 		// the sky fogs itself (the composite leaves its pixels), its own ray with the dome's thin haze,

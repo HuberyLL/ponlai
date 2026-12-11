@@ -104,8 +104,8 @@ import { scatterTop } from './Anchors.ts';
 import { groveSky, setGroveLand, setPlants } from './BambooGroves.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
 import { boundedSceneField, contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
-import { bakeProbes, PROBE_NEAR } from './AmbientProbes.ts';
-import type { BuiltPiece } from './BuiltSolids.ts';
+import { bakeProbes, COLUMNS, LAMP_FLOATS, LEVELS, PROBE_NEAR } from './AmbientProbes.ts';
+import type { BuiltLamp, BuiltPiece } from './BuiltSolids.ts';
 import { VEGETATION_STRIDE, type MeshData, type RimLipData, type Rock, type SDF } from './types.ts';
 
 // ------------------------------------------------------------------ the grid
@@ -513,31 +513,35 @@ export function chunkBlock( window: LandField, ci: number, cj: number, span: num
 
 }
 
-/** Everything chunk ( ci, cj ) owns, from its window of the land field (`landWindow`) and the land
- * (read only round the chunk, for the floor tile's cover test). */
 // The chunk's ambient probes from its setup, where land lies near (none elsewhere), with what people
 // built round it.
-function probesOf( window: LandField, ctx: ReturnType<typeof setup>, built: readonly BuiltPiece[] = [] ): Float32Array {
+function probesOf( window: LandField, ctx: ReturnType<typeof setup>, built: readonly BuiltPiece[] = [], lamps: readonly BuiltLamp[] = [], lampOut?: Float32Array ): Float32Array {
 
 	const { box, fp, sdf, rockBounds } = ctx;
 	return landIn( window, grow( box, PROBE_NEAR ) )
-		? bakeProbes( { fp, sdf, floor: ctx.renderedFloor, stones: rockBounds, built }, box )
+		? bakeProbes( { fp, sdf, floor: ctx.renderedFloor, stones: rockBounds, built, lamps }, box, lampOut )
 		: new Float32Array( 0 );
 
 }
 
 /** The chunk's ambient probes alone, baked again with what people built round it (`built`: every
- * piece within PROBE_WINDOW of its square, in a fixed order), as `buildChunk` bakes them with the
- * same options: a chunk without pieces bakes the probes `buildChunk` holds, bit for bit. */
-export function bakeChunkProbes( window: LandField, ci: number, cj: number, options: ChunkOptions, built: readonly BuiltPiece[] ): Float32Array {
+ * piece within PROBE_WINDOW of its square; `lamps`: every lamp whose range reaches it, both in a
+ * fixed order), as `buildChunk` bakes them with the same options: a chunk without pieces or lamps
+ * bakes the probes `buildChunk` holds, bit for bit. `lamps` is its probes' lamp light
+ * (AmbientProbes.ts `bakeProbes`), empty without lamps or probes. */
+export function bakeChunkProbes( window: LandField, ci: number, cj: number, options: ChunkOptions, built: readonly BuiltPiece[], lamps: readonly BuiltLamp[] = [] ): { ambient: Float32Array; lamps: Float32Array } {
 
 	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
 	setPlants( plants );
 	setGroveLand( window.grids.terrain );
-	return probesOf( window, setup( window, ci, cj, 1, contactOcclusion, canopyShadow ), built );
+	const lampOut = lamps.length > 0 ? new Float32Array( COLUMNS * COLUMNS * LEVELS * LAMP_FLOATS ) : undefined;
+	const ambient = probesOf( window, setup( window, ci, cj, 1, contactOcclusion, canopyShadow ), built, lamps, lampOut );
+	return { ambient, lamps: lampOut && ambient.length > 0 ? lampOut : new Float32Array( 0 ) };
 
 }
 
+/** Everything chunk ( ci, cj ) owns, from its window of the land field (`landWindow`) and the land
+ * (read only round the chunk, for the floor tile's cover test). */
 export function buildChunk( window: LandField, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
 
 	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;

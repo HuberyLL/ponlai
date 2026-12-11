@@ -8,7 +8,7 @@
 export type { Bounds, ShoreField } from './RenderTypes.ts';
 export { LEVEL_MARGIN } from './lighting/CasterFormat.ts';
 export type { CasterColumns, SubmergedSubset } from './lighting/CasterFormat.ts';
-export { META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './lighting/ProbeFormat.ts';
+export { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './lighting/ProbeFormat.ts';
 export type { AmbientLattice } from './lighting/ProbeFormat.ts';
 export { bodyReflectance } from './ocean/SeaOptics.ts';
 export { fbm2, hash3i, mulberry32, noise3, smax, smoothstep } from './util/noise.ts';

@@ -57,7 +57,7 @@ import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
 import { plantIsland, type IslandPlants } from './world/IslandPlants.ts';
 import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
 import { layHamlet, type HamletPlan } from './world/HamletPlan.ts';
-import { hamletFireLight, hamletMesh } from './world/Hamlet.ts';
+import { hamletFireLight, hamletLamp, hamletMesh } from './world/Hamlet.ts';
 import { BuiltProbes } from './world/BuiltProbes.ts';
 import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
@@ -534,17 +534,24 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	if ( bed && params.has( 'hamlet' ) ) throw new Error( 'the plant bed and the test hamlet stand on one stretch: take one of them' );
 	const hamlet = params.has( 'hamlet' ) ? layHamlet( pickBed( data, island.landInfo.centroid ), surfaceHeights( data ) ) : null;
 	island.hamlet = hamlet;
-	// the ambient probes round what people built (world/BuiltProbes.ts): the hamlet's houses, the
-	// game's buildings; no worker until something is built
-	island.builtProbes = new BuiltProbes( island.worldCache, render.ambient.lattice, () => render.ambient.probesChanged() );
+	// the ambient probes round what people built (world/BuiltProbes.ts): the hamlet's houses and its
+	// fire's stand-in light, the game's buildings; no worker until something is built
+	island.builtProbes = new BuiltProbes( island.worldCache, render.ambient.lattice, ( lamps ) => {
+
+		render.ambient.setLamps( lamps );
+		render.ambient.probesChanged();
+
+	} );
 	if ( hamlet ) {
 
-		// (`flags=builtProbes:false`: the probes as the load baked them, to compare)
-		if ( debugFlags.builtProbes !== false ) island.builtProbes.set( hamlet.pieces );
 		const mesh = hamletMesh( hamlet );
 		island.world.group.add( mesh );
 		render.content.add( 'hamlet', [ mesh ] );
-		render.localLights.add( hamletFireLight( hamlet, render.sky.exposure.nightMeterLift ) );
+		const lamp = hamletLamp( hamlet, render.sky.exposure.nightMeterLift );
+		render.localLights.add( hamletFireLight( lamp ) );
+		// (`flags=builtProbes:false`: the probes as the load baked them, to compare;
+		// `flags=lampBounce:false`: without the light's bounce)
+		if ( debugFlags.builtProbes !== false ) island.builtProbes.set( hamlet.pieces, debugFlags.lampBounce === false ? [] : [ lamp ] );
 
 	}
 	const r2 = hamlet ? hamlet.clear ** 2 : 0;

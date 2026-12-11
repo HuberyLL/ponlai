@@ -381,7 +381,7 @@ export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: Ambi
 }
 
 // The coefficients at P from the eight probes round it, each weighted by its trilinear share times
-// its side of the surface: smoothstep( -0.1, 0.4, h ) + 0.001, h the probe's signed distance from the
+// its side of the surface: smoothstep( - 0.1, 0.4, h ) + 0.001, h the probe's signed distance from the
 // surface's plane (along its normal n), and the sum over the weights' total (see the header). A
 // probe behind the plane, beyond a wall, is taken out. This is the backface weight of Majercik et
 // al., "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields" (JCGT 2019) on the
@@ -406,7 +406,7 @@ function sidedProbes( P: V3, surface: V3, normal: V3, slabs: number, volume: Amb
 		const index = base.add( offset );
 		const share = mix( f.oneMinus(), f, offset );
 		const h = dot( origin.add( index.mul( spacing ) ).sub( surface ), normal );
-		const w = share.x.mul( share.y ).mul( share.z ).mul( smoothstep( -0.1, 0.4, h ).add( 0.001 ) ).toVar();
+		const w = share.x.mul( share.y ).mul( share.z ).mul( smoothstep( - 0.1, 0.4, h ).add( 0.001 ) ).toVar();
 		const u = index.x.add( 0.5 ).div( dims.x.add( 1 ) ), v = index.y.add( 0.5 ).div( dims.y.mul( IRRADIANCE_SLABS ) ), z = index.z.add( 0.5 ).div( dims.z );
 		out.forEach( ( o, s ) => o.addAssign( ( volume.irradiance.sample( vec3( u, v.add( s / IRRADIANCE_SLABS ), z ) ).level( float( 0 ) ) as unknown as V4 ).mul( w ) ) );
 		total.addAssign( w );
@@ -427,14 +427,6 @@ export function ambientSkyVisibility( P: V3 ): F {
 	const fetch = ( u: F ): F => ( volume.irradiance.sample( vec3( u, at.y.add( 6 / IRRADIANCE_SLABS ), at.z ) ).level( float( 0 ) ) as unknown as V4 ).w;
 	const sea = volume.dims.x.add( 0.5 ).div( volume.dims.x.add( 1 ) );
 	return max( mix( fetch( at.x ), fetch( sea ), at.w ), 0.01 ).toVar();
-
-}
-
-/** The installed volume's `version` (AmbientVolume.ts; 0 before one is installed), for a history
- * that reads it through `ambientSkyVisibility` or `ambientField` to key on. */
-export function ambientVersion(): number {
-
-	return installed?.version ?? 0;
 
 }
 

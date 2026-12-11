@@ -108,7 +108,8 @@ Contents:
   `hamlet-door` and `hamlet-alley` frame it; debug pages expose its centre, bearing and fire as
   `window.__PONLAI__.hamlet`. The ambient light's probes round its houses are baked again after
   the load (`packages/island/world/BuiltProbes.ts`); `flags=builtProbes:false` leaves them as the
-  load baked them, without the houses, to compare. Without it, nothing changes.
+  load baked them, without the houses, to compare; the warm light's bounce is baked with them, and
+  `flags=lampBounce:false` leaves it out. Without it, nothing changes.
 - `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
   `banana`, `palm`), or all four when named bare, over the island's groves in place of their
   bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the

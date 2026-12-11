@@ -81,6 +81,14 @@
 //   in-scatter is kept apart as well (the probe's data): lit by the sky alone, it does not know
 //   which crowns the sun lights, so the relight weighs its share of the key's bounce by the probe's
 //   view of the sky toward the key.
+// - The lamps (BuiltSolids.ts `BuiltLamp`: the fires among what people built; none at the load): at
+//   a ray's hit, its surface's irradiance from each lamp as a local light gives it (the inverse
+//   square, the range's window and the softening, lighting/LocalLights.ts), unless a solid stands
+//   between them (`clear`, the voxels at STEP along the segment), times the albedo over pi, is the
+//   ray's lamp light; projected apart from the rest (LAMP_FLOATS per probe), only for the probes
+//   within a lamp's range, and kept beside the lattice as records the relight adds
+//   (`nameLampRecords`; ProbeFormat.ts LAMP_INDEX). One bounce: the lamps' own direct light is
+//   the local lights' pass.
 // - Albedos: averages of our own materials' linear albedos (below). The meadow's grass is no
 //   occluder, but it colours the ground under it.
 // - The bounce's sun and the sky's colour are the relight's; under the water the light is
@@ -90,11 +98,11 @@
 import { CULM, LEAF_MEAN, MOTTLE } from './BambooColours.ts';
 import { GROVES, culmAt, groveAt, plantsOn } from './BambooGroves.ts';
 import { landHeight, solidSide, ISLAND_BOTTOM, ISLAND_PEAK, type Footprint, type HeightFn } from './WorldShapes.ts';
-import { type Bounds, smoothstep, bodyReflectance, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
+import { type Bounds, smoothstep, bodyReflectance, LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis, type AmbientLattice } from '../../render/data.ts';
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
 import type { SolidBounds } from './SkyOcclusion.ts';
 import type { SDF } from './types.ts';
-import { insidePiece, pieceBounds, type BuiltPiece } from './BuiltSolids.ts';
+import { insidePiece, pieceBounds, type BuiltLamp, type BuiltPiece } from './BuiltSolids.ts';
 
 // ------------------------------------------------------------------ the lattice
 
@@ -170,6 +178,10 @@ const CEILING = Math.max( VOX_HIGH, ISLAND_PEAK + 0.95 * GROVES.height );
 const MEDIUM_CELL = 1, CROWN_STEPS = 10;
 // the relocation's search: 0.25 m steps within half a cell
 const RELOCATE_STEP = 0.25, RELOCATE_REACH = SPACING / 2;
+// a lamp's softening (m^2), the local lights' SOFT (lighting/LocalLights.ts)
+const LAMP_SOFT = 1;
+/** Floats of a probe's lamp light: the radiance's nine coefficients, r g b per coefficient in turn. */
+export const LAMP_FLOATS = 27;
 // the sea's mean level (m)
 const SEA = 0;
 
@@ -221,6 +233,8 @@ export interface AmbientScene {
 	stones: readonly SolidBounds[];
 	// what people built round the chunk (BuiltSolids.ts): every piece within the window's reach
 	built?: readonly BuiltPiece[];
+	// the lamps among it whose light reaches the chunk's probes (BuiltSolids.ts; `lampReaches`)
+	lamps?: readonly BuiltLamp[];
 }
 
 // voxel kinds
@@ -248,6 +262,10 @@ class Tracer {
 	scatterR = 0;
 	scatterG = 0;
 	scatterB = 0;
+	// and the lamps' light it brings, bounced once (with `bounce`, where there are lamps)
+	lampR = 0;
+	lampG = 0;
+	lampB = 0;
 
 	private readonly scene: AmbientScene;
 	// voxels: origin (in voxels), size
@@ -277,6 +295,9 @@ class Tracer {
 	private readonly hitIndex: Int32Array;
 	private hits = new Float32Array( 3 * 4096 );
 	private hitCount = 0;
+	// the lamps, and a hit voxel's radiance under them (with `hits`, where there are lamps)
+	private readonly lamps: readonly BuiltLamp[];
+	private hitLamps = new Float32Array( 0 );
 	// the medium: per 1 m cell the ground, the culms' top, the crown's foot, the culms' and the
 	// leaves' extinction (per m)
 	private readonly mi0: number;
@@ -312,6 +333,8 @@ class Tracer {
 		this.columnStones = new Array( columns ).fill( null );
 		this.stoneTop = scene.stones.reduce( ( m, s ) => Math.max( m, s.max[ 1 ] ), - Infinity );
 		this.columnBuilt = new Array( columns ).fill( null );
+		this.lamps = scene.lamps ?? [];
+		if ( this.lamps.length > 0 ) this.hitLamps = new Float32Array( this.hits.length );
 
 		// the medium over the land
 		const mpad = REACH + HIT_REACH + 2;
@@ -493,6 +516,7 @@ class Tracer {
 	trace( ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number, bounce: boolean ): void {
 
 		this.vis = 0; this.sea = 0; this.r = 0; this.g = 0; this.b = 0; this.scatterR = 0; this.scatterG = 0; this.scatterB = 0;
+		this.lampR = 0; this.lampG = 0; this.lampB = 0;
 		const level = Math.sqrt( dx * dx + dz * dz );
 		let end = level > 1e-9 ? reach / level : Infinity;
 		if ( oy >= SEA && dy < 0 ) end = Math.min( end, ( oy - SEA ) / - dy );
@@ -553,6 +577,7 @@ class Tracer {
 		if ( hit >= 0 ) {
 
 			this.r += T * this.hits[ h ]; this.g += T * this.hits[ h + 1 ]; this.b += T * this.hits[ h + 2 ];
+			if ( this.lamps.length > 0 ) { this.lampR = T * this.hitLamps[ h ]; this.lampG = T * this.hitLamps[ h + 1 ]; this.lampB = T * this.hitLamps[ h + 2 ]; }
 
 		} else if ( floorBelow ) {
 
@@ -647,16 +672,75 @@ class Tracer {
 			const grown = new Float32Array( this.hits.length * 2 );
 			grown.set( this.hits );
 			this.hits = grown;
+			if ( this.lamps.length > 0 ) {
+
+				const lamps = new Float32Array( grown.length );
+				lamps.set( this.hitLamps );
+				this.hitLamps = lamps;
+
+			}
 
 		}
 		for ( let c = 0; c < 3; c ++ ) this.hits[ n * 3 + c ] = albedo[ c ] * visibility;
+		if ( this.lamps.length > 0 ) {
+
+			// the lamps' light on it, as a local light lights a surface (lighting/LocalLights.ts: the
+			// inverse square, its window and its softening; no shadow there, here the march to the
+			// lamp), reflected: albedo over pi
+			const e = this.lampLight( sx, sy, sz, nX, nY, nZ );
+			for ( let c = 0; c < 3; c ++ ) this.hitLamps[ n * 3 + c ] = albedo[ c ] * e[ c ] / Math.PI;
+
+		}
 		this.hitIndex[ v ] = n;
 		return n;
 
 	}
 
+	// The lamps' irradiance at ( x, y, z ) on a surface of unit normal n, each lamp's through the
+	// solids between them (`clear`), in `lampE`.
+	private readonly lampE = [ 0, 0, 0 ];
+	private lampLight( x: number, y: number, z: number, nX: number, nY: number, nZ: number ): number[] {
+
+		const e = this.lampE;
+		e[ 0 ] = e[ 1 ] = e[ 2 ] = 0;
+		for ( const lamp of this.lamps ) {
+
+			const [ lx, ly, lz ] = lamp.position, dx = lx - x, dy = ly - y, dz = lz - z;
+			const d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt( d2 );
+			if ( d >= lamp.range || d < 1e-6 ) continue;
+			const cos = ( dx * nX + dy * nY + dz * nZ ) / d;
+			if ( cos <= 0 ) continue;
+			const q = d / lamp.range, window = Math.max( 1 - q * q * q * q, 0 );
+			const w = cos * window * window / ( d2 + LAMP_SOFT );
+			if ( w <= 0 || ! this.clear( x, y, z, lx, ly, lz ) ) continue;
+			for ( let c = 0; c < 3; c ++ ) e[ c ] += lamp.intensity[ c ] * w;
+
+		}
+		return e;
+
+	}
+
+	// Whether the segment from ( ax, ay, az ) to ( bx, by, bz ) meets no solid: the voxels at
+	// STEP along it, the one it starts in left out (as a ray's), and the floor below the voxels.
+	private clear( ax: number, ay: number, az: number, bx: number, by: number, bz: number ): boolean {
+
+		const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.sqrt( dx * dx + dy * dy + dz * dz );
+		const start = this.voxelOf( ax, ay, az ), end = this.voxelOf( bx, by, bz );
+		for ( let t = STEP * 0.5; t < d; t += STEP ) {
+
+			const f = t / d, x = ax + dx * f, y = ay + dy * f, z = az + dz * f;
+			if ( y >= this.voxHigh ) continue;
+			const v = this.voxelOf( x, y, z );
+			if ( v < 0 ) { if ( y < VOX_LOW ) return false; continue; }
+			if ( v !== start && v !== end && this.voxel( v ) !== EMPTY ) return false;
+
+		}
+		return true;
+
+	}
+
 	/** Bakes the probe at ( x, y, z ) into out[ o .. o + PROBE_STRIDE ). */
-	probe( x: number, y: number, z: number, out: Float32Array, o: number ): void {
+	probe( x: number, y: number, z: number, out: Float32Array, o: number, lamps?: Float32Array, lo = 0 ): void {
 
 		// caught in a solid: the nearest free point within half a cell, else invalid
 		let px = x, py = y, pz = z;
@@ -668,7 +752,9 @@ class Tracer {
 
 		}
 		const reach = py < SEA ? REACH_UNDER : REACH;
-		project( ( k ) => this.trace( px, py, pz, DIRS[ k * 3 ], DIRS[ k * 3 + 1 ], DIRS[ k * 3 + 2 ], reach, true ), this, out, o );
+		// the lamps' light only for a probe within a lamp's range (see the header)
+		const lit = lamps && this.lamps.some( ( l ) => Math.hypot( l.position[ 0 ] - px, l.position[ 1 ] - py, l.position[ 2 ] - pz ) < l.range ) ? lamps : undefined;
+		project( ( k ) => this.trace( px, py, pz, DIRS[ k * 3 ], DIRS[ k * 3 + 1 ], DIRS[ k * 3 + 2 ], reach, true ), this, out, o, lit, lo );
 		const m = o + META_VEC4 * 4;
 		out[ m ] = px - x; out[ m + 1 ] = py - y; out[ m + 2 ] = pz - z; out[ m + 3 ] = 1;
 
@@ -677,24 +763,25 @@ class Tracer {
 }
 
 // a ray's results, as `Tracer` sets them
-interface RayResult { vis: number; sea: number; r: number; g: number; b: number; scatterR: number; scatterG: number; scatterB: number }
+interface RayResult { vis: number; sea: number; r: number; g: number; b: number; scatterR: number; scatterG: number; scatterB: number; lampR: number; lampG: number; lampB: number }
 
 // The rays' results projected on the harmonics, in their fixed order (`ray( k )` sets `result`),
 // into the probe's coefficients, its in-scatter's and its sea visibility's at
-// out[ o .. o + SEA_VEC4 * 4 + 9 ).
-function project( ray: ( k: number ) => void, result: RayResult, out: Float32Array, o: number ): void {
+// out[ o .. o + SEA_VEC4 * 4 + 9 ), and with `lamps` its lamp light's at lamps[ lo .. lo + 27 ).
+function project( ray: ( k: number ) => void, result: RayResult, out: Float32Array, o: number, lamps?: Float32Array, lo = 0 ): void {
 
-	const sum = new Float64Array( 72 );
+	const sum = new Float64Array( 99 );
 	for ( let k = 0; k < RAYS; k ++ ) {
 
 		ray( k );
-		const { vis, sea, r, g, b, scatterR, scatterG, scatterB } = result;
+		const { vis, sea, r, g, b, scatterR, scatterG, scatterB, lampR, lampG, lampB } = result;
 		for ( let i = 0; i < 9; i ++ ) {
 
 			const y = BASIS[ k * 9 + i ];
 			sum[ i * 4 ] += vis * y; sum[ i * 4 + 1 ] += r * y; sum[ i * 4 + 2 ] += g * y; sum[ i * 4 + 3 ] += b * y;
 			sum[ 36 + i * 3 ] += scatterR * y; sum[ 37 + i * 3 ] += scatterG * y; sum[ 38 + i * 3 ] += scatterB * y;
 			sum[ 63 + i ] += sea * y;
+			sum[ 72 + i * 3 ] += lampR * y; sum[ 73 + i * 3 ] += lampG * y; sum[ 74 + i * 3 ] += lampB * y;
 
 		}
 
@@ -703,25 +790,38 @@ function project( ray: ( k: number ) => void, result: RayResult, out: Float32Arr
 	for ( let i = 0; i < 36; i ++ ) out[ o + i ] = sum[ i ] * w;
 	for ( let i = 0; i < 27; i ++ ) out[ o + SCATTER_VEC4 * 4 + i ] = sum[ 36 + i ] * w;
 	for ( let i = 0; i < 9; i ++ ) out[ o + SEA_VEC4 * 4 + i ] = sum[ 63 + i ] * w;
+	if ( lamps ) for ( let i = 0; i < LAMP_FLOATS; i ++ ) lamps[ lo + i ] = sum[ 72 + i ] * w;
 
 }
 
 // ------------------------------------------------------------------ the bakes
 
 /** The probes of the chunk whose square is `box` (COLUMNS x COLUMNS columns of LEVELS levels, in
- * rows: K, then the level, then I), PROBE_STRIDE floats each. */
-export function bakeProbes( scene: AmbientScene, box: Bounds ): Float32Array {
+ * rows: K, then the level, then I), PROBE_STRIDE floats each; with lamps in the scene, `lamps` gets
+ * each probe's lamp light, LAMP_FLOATS floats each in the same order (zeros beyond the lamps). */
+export function bakeProbes( scene: AmbientScene, box: Bounds, lamps?: Float32Array ): Float32Array {
 
 	const tracer = new Tracer( scene, box ), out = new Float32Array( COLUMNS * COLUMNS * LEVELS * PROBE_STRIDE );
 	const I0 = Math.round( box.x0 / SPACING ), K0 = Math.round( box.z0 / SPACING );
-	let o = 0;
+	const lit = scene.lamps && scene.lamps.length > 0 ? lamps : undefined;
+	let o = 0, n = 0;
 	for ( let k = 0; k < COLUMNS; k ++ ) for ( let j = 0; j < LEVELS; j ++ ) for ( let i = 0; i < COLUMNS; i ++ ) {
 
-		tracer.probe( ( I0 + i + 0.5 ) * SPACING, Y0 + j * SPACING, ( K0 + k + 0.5 ) * SPACING, out, o );
+		tracer.probe( ( I0 + i + 0.5 ) * SPACING, Y0 + j * SPACING, ( K0 + k + 0.5 ) * SPACING, out, o, lit, n * LAMP_FLOATS );
 		o += PROBE_STRIDE;
+		n ++;
 
 	}
 	return out;
+
+}
+
+/** Whether a lamp's light reaches a probe of the chunk whose square is ( x0, z0 ) .. ( x1, z1 ):
+ * its range round the square (the lamp's light is baked only for the probes within its range). */
+export function lampReaches( lamp: BuiltLamp, x0: number, z0: number, x1: number, z1: number ): boolean {
+
+	const [ x, , z ] = lamp.position, r = lamp.range;
+	return x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r;
 
 }
 
@@ -730,7 +830,7 @@ export function bakeProbes( scene: AmbientScene, box: Bounds ): Float32Array {
  * through the surface above and the water's body below. */
 export function openSeaProbe( level: number ): Float32Array {
 
-	const y = Y0 + level * SPACING, out = new Float32Array( PROBE_STRIDE ), result = { vis: 0, sea: 0, r: 0, g: 0, b: 0, scatterR: 0, scatterG: 0, scatterB: 0 };
+	const y = Y0 + level * SPACING, out = new Float32Array( PROBE_STRIDE ), result = { vis: 0, sea: 0, r: 0, g: 0, b: 0, scatterR: 0, scatterG: 0, scatterB: 0, lampR: 0, lampG: 0, lampB: 0 };
 	project( ( k ) => {
 
 		const dy = DIRS[ k * 3 + 1 ];
@@ -787,9 +887,9 @@ export function mergeProbes( chunks: readonly { ci: number; cj: number; ambient:
 }
 
 /** Writes a chunk's probes, baked again (Chunks.ts `bakeChunkProbes`), into the merged lattice in
- * place of its own, and fills the lattice's invalid probes afresh: the lattice is then the one
- * `mergeProbes` makes of the chunks with these probes, bit for bit. A chunk outside the lattice's
- * box, or without probes, changes nothing. */
+ * place of its own; once `refillProbes` has filled the invalid probes afresh, the lattice is the
+ * one `mergeProbes` makes of the chunks with these probes, bit for bit. A chunk outside the
+ * lattice's box, or without probes, changes nothing. */
 export function writeChunkProbes( lattice: AmbientLattice, ci: number, cj: number, ambient: Float32Array ): void {
 
 	const side = COLUMNS * SPACING, { nx, ny, nz, probes } = lattice;
@@ -801,6 +901,78 @@ export function writeChunkProbes( lattice: AmbientLattice, ci: number, cj: numbe
 		probes.set( ambient.subarray( ( k * ny + j ) * row, ( k * ny + j + 1 ) * row ), ( ( ( cz * COLUMNS + k ) * ny + j ) * nx + cx * COLUMNS ) * PROBE_STRIDE );
 
 	}
+
+}
+
+/** The lamps' records of the chunks baked with lamps (`bakeProbes`' `lamps`), after
+ * `refillProbes`: every probe of theirs that a lamp lights takes the next record, in the chunks'
+ * order ( cj, then ci ) and each chunk's probes' (K, then the level, then I), and names it in the
+ * lattice (LAMP_INDEX: n + 1); the records, LAMP_VEC4S vec4 each (the 27 floats, then a spare 0),
+ * are returned for the render pipeline (lighting/AmbientVolume.ts `setLamps`). Every other probe of
+ * those chunks names none. A valid probe's light is its bake's; an invalid one's is filled as
+ * `fillInvalid` fills its other coefficients, from its six neighbours' (a valid one outside these
+ * chunks counts as none, an invalid one there not at all: no lamp reaches them), so a surface
+ * whose cell holds a probe deep in a solid still reads the lamps' light round it. */
+export function nameLampRecords( lattice: AmbientLattice, chunks: readonly { ci: number; cj: number; lamps: Float32Array }[] ): Float32Array {
+
+	const side = COLUMNS * SPACING, { nx, ny, nz, probes } = lattice, record = LAMP_VEC4S * 4;
+	const ci0 = Math.round( ( lattice.x0 - SPACING / 2 ) / side ), cj0 = Math.round( ( lattice.z0 - SPACING / 2 ) / side );
+	const ordered = chunks.slice().sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
+	const valid = ( p: number ) => probes[ p * PROBE_STRIDE + PROBE_STRIDE - 1 ] > 0;
+	// every probe of these chunks: its light (a view of its bake's, or filled), and for an invalid
+	// one the pass that filled it (0: not yet)
+	const light = new Map<number, Float32Array>(), filled = new Map<number, number>();
+	for ( const { ci, cj, lamps } of ordered ) {
+
+		const cx = ci - ci0, cz = cj - cj0;
+		let n = 0;
+		for ( let k = 0; k < COLUMNS; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < COLUMNS; i ++, n ++ ) {
+
+			const p = ( ( cz * COLUMNS + k ) * ny + j ) * nx + cx * COLUMNS + i;
+			if ( valid( p ) ) light.set( p, lamps.subarray( n * LAMP_FLOATS, ( n + 1 ) * LAMP_FLOATS ) );
+			else filled.set( p, 0 );
+
+		}
+
+	}
+	const invalid = [ ...filled.keys() ].sort( ( a, b ) => a - b ), sum = new Float64Array( LAMP_FLOATS );
+	for ( let t = 1; t <= FILL_PASSES; t ++ ) for ( const p of invalid ) {
+
+		if ( filled.get( p ) !== 0 ) continue;
+		const i = p % nx, j = Math.floor( p / nx ) % ny, k = Math.floor( p / ( nx * ny ) );
+		const neighbours = [ i > 0 && p - 1, i < nx - 1 && p + 1, j > 0 && p - nx, j < ny - 1 && p + nx, k > 0 && p - nx * ny, k < nz - 1 && p + nx * ny ];
+		sum.fill( 0 );
+		let n = 0;
+		for ( const q of neighbours ) {
+
+			if ( q === false ) continue;
+			const pass = filled.get( q );
+			if ( pass === undefined ? ! valid( q ) : pass === 0 || pass >= t ) continue;
+			const own = light.get( q );
+			if ( own ) for ( let c = 0; c < LAMP_FLOATS; c ++ ) sum[ c ] += own[ c ];
+			n ++;
+
+		}
+		if ( n === 0 ) continue;
+		light.set( p, Float32Array.from( sum, ( c ) => c / n ) );
+		filled.set( p, t );
+
+	}
+	const out: number[] = [];
+	for ( const { ci, cj } of ordered ) {
+
+		const cx = ci - ci0, cz = cj - cj0;
+		for ( let k = 0; k < COLUMNS; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < COLUMNS; i ++ ) {
+
+			const p = ( ( cz * COLUMNS + k ) * ny + j ) * nx + cx * COLUMNS + i, own = light.get( p );
+			const lit = own !== undefined && own.some( ( c ) => c !== 0 );
+			probes[ p * PROBE_STRIDE + LAMP_INDEX ] = lit ? out.length / record + 1 : 0;
+			if ( lit ) out.push( ...own, 0 );
+
+		}
+
+	}
+	return new Float32Array( out );
 
 }
 
@@ -821,7 +993,7 @@ export const FILL_PASSES = 3;
 // The invalid probes' fill: FILL_PASSES passes of a dilation, in
 // which an invalid probe not yet filled takes the mean of its six neighbours that are valid or were
 // filled in an earlier pass (summed in a fixed order, in doubles), so a pass never reads its own
-// writes and the result is a function of the lattice alone. Valid probes are left as they are; a
+// writes and the result is a function of the lattice alone; its lamps' record (LAMP_INDEX) is none. Valid probes are left as they are; a
 // filled one keeps `valid` 0 and no offset, so the debug view still shows where the bake found a
 // solid, and one deeper than the passes reach stays zero.
 function fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number ): void {
@@ -853,6 +1025,8 @@ function fillInvalid( probes: Float32Array, nx: number, ny: number, nz: number )
 				}
 				if ( n === 0 ) continue;
 				for ( let c = 0; c < COEFFICIENTS; c ++ ) probes[ p * PROBE_STRIDE + c ] = sum[ c ] / n;
+				// (a record's name is no coefficient: a filled probe has no lamps' record)
+				probes[ p * PROBE_STRIDE + LAMP_INDEX ] = 0;
 				pass[ p ] = t;
 
 			}
