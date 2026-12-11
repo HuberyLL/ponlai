@@ -56,6 +56,15 @@ function stutterLines( scenes ) {
 	if ( Object.values( scenes ).some( ( r ) => r.play ) ) {
 
 		for ( const [ scene, r ] of Object.entries( scenes ) ) if ( r.play ) lines.push( `${ scene } played: ${ r.play.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ m.t } s` ).join( ', ' ) }`, '' );
+		for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+			for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
+
+				if ( st?.phases ) lines.push( `${ scene }${ label } by stretch (from the action that began it: stutters, per minute): ${ st.phases.map( ( p ) => `${ p.from } at ${ p.t } s for ${ p.seconds } s: ${ p.count }, ${ fmt( p.perMinute ) }` ).join( '; ' ) }`, '' );
+
+			}
+
+		}
 
 	}
 	return lines;

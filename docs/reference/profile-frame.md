@@ -224,8 +224,10 @@ headless). At fixed shares of the window, the run turns the wind up, sends a fro
 places a building (on the game's page only, `--q game`), applies another tier's runtime settings and
 then the loaded tier's again (`applyQuality`, as the settings menu does), sends a front back to fair
 and calms the wind (`tools/render/profile-frame/play.mjs`). A stutter in the 1.5 s after one of
-these actions is named with it. The sky's periodic bakes run on wall time, so a long window covers
-many of them.
+these actions is named with it. The summary also counts the stutters of each stretch between two
+actions, named by the action that began it, so the stretch at the other tier's settings reads apart
+from the loaded tier's. The sky's periodic bakes run on wall time, so a long window covers many of
+them.
 
 Run it in three ways: with the render scale pinned (the default), with the dynamic resolution
 steering (`--unpinned`), and with a frame cap on a 120 Hz display (`--display --q frameRate=40`,
