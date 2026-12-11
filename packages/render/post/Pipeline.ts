@@ -581,7 +581,8 @@ export class Pipeline {
 		// the island's cover hides the haze from the open sky: the rain's collision map (its top,
 		// drawn once at load, in every weather), times the ambient probes' sky
 		// visibility, which exists only once the ambient stage installs the volume with the world, so the
-		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up
+		// shadow kernels that read it compile then (`compileHazeShadow`), not in the warm-up (the
+		// probes baked again round what people built raise a scene event: AmbientVolume.ts)
 		if ( rain ) {
 
 			const collision = rain.collision;

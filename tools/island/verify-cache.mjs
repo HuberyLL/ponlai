@@ -1,5 +1,5 @@
 // A record of passed runs for the CPU world verifiers (verify-world-chunks, verify-world-stats,
-// verify-chunk-derived, verify-sea-life), so a merge that does not touch the world's generator does
+// verify-chunk-derived, verify-built-probes, verify-sea-life), so a merge that does not touch the world's generator does
 // not spend a quarter of an hour proving it again.
 //
 // A run's key is a hash of everything its verdict depends on: the node version, the verifier's

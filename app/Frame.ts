@@ -99,6 +99,8 @@ export function islandFrame( render: RenderParts, island: IslandParts, page: Pag
 					page.front?.update();
 
 				},
+				// the ambient probes round what people built, while they bake (world/BuiltProbes.ts)
+				pending: ( reasons ) => { if ( island.builtProbes.pending ) reasons.push( 'built probes' ); },
 				localLights: () => stages.night(),
 				afterNight: ( nightAmbient ) => stages.tintSward( nightAmbient ),
 				// (the birds keep from the islanders as they were last shown)

@@ -55,7 +55,10 @@ import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
 import { plantIsland, type IslandPlants } from './world/IslandPlants.ts';
-import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
+import { bedSite, pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
+import { layHamlet, type HamletPlan } from './world/HamletPlan.ts';
+import { hamletFireLight, hamletLamp, hamletMesh } from './world/Hamlet.ts';
+import { BuiltProbes } from './world/BuiltProbes.ts';
 import { Broadleaf, broadleafKinds } from './world/Broadleaf.ts';
 import { BROADLEAF_BARK, broadleafAtlas } from './world/BroadleafMaterials.ts';
 import { Fern, fernKind } from './world/Fern.ts';
@@ -130,6 +133,10 @@ export interface IslandParts {
 	bamboo: Bamboo;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
+	/** the test hamlet, on a page with `hamlet` (world/HamletPlan.ts) */
+	hamlet: HamletPlan | null;
+	/** the ambient probes round what people built, baked again after the load (world/BuiltProbes.ts) */
+	builtProbes: BuiltProbes;
 	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
 	plants: IslandPlants;
 	heldOpaque: THREE.Box3[];
@@ -522,7 +529,34 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const stand = standKind === null ? null : { culms: islandCulms( data ), kinds: STAND_KINDS.filter( ( k ) => standKind === '' || k === standKind ) };
 	const bed = params.has( 'plantBed' ) || stand ? pickBed( data, island.landInfo.centroid, stand ) : null;
 	island.plantBed = bed;
-	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, bed );
+	// (`hamlet`: the test hamlet's houses on the bed's stretch, world/HamletPlan.ts, the bamboo
+	// cleared round them, and its fire's stand-in light)
+	if ( bed && params.has( 'hamlet' ) ) throw new Error( 'the plant bed and the test hamlet stand on one stretch: take one of them' );
+	const hamlet = params.has( 'hamlet' ) ? layHamlet( bedSite( data, island.landInfo.centroid ), surfaceHeights( data ) ) : null;
+	island.hamlet = hamlet;
+	// the ambient probes round what people built (world/BuiltProbes.ts): the hamlet's houses and its
+	// fire's stand-in light, the game's buildings; no worker until something is built
+	island.builtProbes = new BuiltProbes( island.worldCache, render.ambient.lattice, ( change ) => {
+
+		render.ambient.setLamps( change.lampRecords );
+		render.ambient.probesChanged( change.ranges, change.before );
+
+	} );
+	if ( hamlet ) {
+
+		const mesh = hamletMesh( hamlet );
+		island.world.group.add( mesh );
+		render.content.add( 'hamlet', [ mesh ] );
+		const lamp = hamletLamp( hamlet, render.sky.exposure.nightMeterLift );
+		render.localLights.add( hamletFireLight( lamp ) );
+		// (`flags=builtProbes:false`: the probes as the load baked them, to compare;
+		// `flags=lampBounce:false`: without the light's bounce)
+		if ( debugFlags.builtProbes !== false ) island.builtProbes.set( hamlet.pieces, debugFlags.lampBounce === false ? [] : [ lamp ] );
+
+	}
+	const r2 = hamlet ? hamlet.clear ** 2 : 0;
+	const clearing = bed ?? ( hamlet && { culms: [], holds: ( x: number, z: number ) => ( x - hamlet.centre.x ) ** 2 + ( z - hamlet.centre.z ) ** 2 <= r2 } );
+	const bamboo = buildBamboo( data, { shared, atlas: bambooAtlas() }, clearing );
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)

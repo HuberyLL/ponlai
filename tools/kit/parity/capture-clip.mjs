@@ -195,7 +195,8 @@ if ( options.q ) query += `&${ options.q }`;
 query = viewQuery( viewName, query );
 if ( clip.q ) query += `&${ clip.q }`;
 let base = options.url;
-if ( ! base.endsWith( '/' ) && ! base.includes( '?' ) ) base += '/';
+// a server's root gets its slash; a page of it (scenes.html) is loaded as named
+if ( ! base.endsWith( '/' ) && ! base.includes( '?' ) && ! /\.html$/.test( base ) ) base += '/';
 const stable = stableOptions( ( k ) => options[ k ] === true ? '' : options[ k ] );
 const url = `${ base }?${ query }`;
 

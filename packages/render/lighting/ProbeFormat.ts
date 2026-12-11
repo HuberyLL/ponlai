@@ -10,10 +10,16 @@
 
 /** Floats per probe: nine vec4 of ( sky, bounced rgb ) coefficients, seven of the groves'
  * in-scatter (rgb per coefficient in turn, then a spare 0), three of the sea's visibility (nine
- * coefficients, then three spare 0), then ( offset xyz, valid ). */
+ * coefficients, then the lamps' record and two spare 0), then ( offset xyz, valid ). */
 export const PROBE_STRIDE = 80;
 /** The vec4 a probe's in-scatter starts at, its sea visibility's, and its ( offset xyz, valid ). */
 export const SCATTER_VEC4 = 9, SEA_VEC4 = 16, META_VEC4 = 19;
+/** The float of a probe that names its lamps' record: n + 1 for the record n, 0 for none (every
+ * probe the world's load bakes). A record is what the static lamps round the probe light as one
+ * bounce, the radiance's coefficients at their full light (the island's world/AmbientProbes.ts
+ * bakes it; AmbientVolume.ts `setLamps` uploads the records; AmbientRelight.ts adds them, times
+ * the volume's `lampScale`): LAMP_VEC4S vec4, r g b per coefficient in turn, then a spare 0. */
+export const LAMP_INDEX = SEA_VEC4 * 4 + 9, LAMP_VEC4S = 7;
 
 // The ambient light's probes merged into one lattice (world/AmbientProbes.ts `mergeProbes`): the box
 // of the chunks that baked probes, nx x ny x nz probes of PROBE_STRIDE floats in rows ( z, then y,

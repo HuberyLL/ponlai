@@ -414,6 +414,14 @@ export class LocalLights {
 		} ) );
 
 	}
+	/** What the sources' intensity is multiplied by now: their share of their light times the gain,
+	 * 0 while the lights are off (the GUI, `flags=localLights:false`). The ambient light's baked
+	 * bounce of the lamps takes it too (AmbientVolume.ts `lampScale`). */
+	get scale(): number {
+
+		return this.enabled && ! off() ? this.strength * this.gain : 0;
+
+	}
 	/** The pass runs this frame: lit, on and with sources. */
 	get active(): boolean {
 

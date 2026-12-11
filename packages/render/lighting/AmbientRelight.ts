@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, clamp, cos, exp2, float, instanceIndex, int, ivec2, ivec3, log2, luminance as luma, max, mix, round, select, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, uvec3, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, clamp, cos, exp2, float, instanceIndex, int, ivec2, ivec3, log2, luminance as luma, max, mix, round, select, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, uvec3, vec3, vec4 } from 'three/tsl';
 import type { AmbientTables } from '../look/AmbientLook.ts';
 import { ambient, overcastLandWeight } from './AmbientGrade.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -11,7 +11,7 @@ import { IRRADIANCE_SLABS, type AmbientVolume } from './AmbientVolume.ts';
 import { COSINE_LOBE, bounceLobe, coefficients, linearMaximum, shBasisAt, shConvolve, shDeringWindow, shProduct, shTowardDelta, shWindow, toMat3, type M3 } from './Harmonics.ts';
 import type { Shared } from '../shared.ts';
 import { deckRamp, deckSkyGain, deckSkyGap, withMoon } from '../sky/Weather.ts';
-import { META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './ProbeFormat.ts';
+import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './ProbeFormat.ts';
 
 // The ambient light's relight: the probes' baked visibility lit by the sky and the key.
 //
@@ -116,7 +116,12 @@ import { META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './Prob
 //   maximum more and one turned across it less: with `sunBounce` at 4.5 under the clear sky the open
 //   level ground in shade reads 1.8 to 2.1
 //   times its degree 1 light at 50 to 62 degrees and 1.2 at 20, and a face turned level there 1.2
-//   times one turned up at 50 to 62 degrees, 0.9 at 20. Their sum is convolved with the cosine lobe
+//   times one turned up at 50 to 62 degrees, 0.9 at 20. A probe that names a lamps' record
+//   (ProbeFormat.ts LAMP_INDEX: what the static lamps round it light as one bounce, radiance
+//   coefficients baked at the lamps' light) adds it, times the volume's `lampScale`, unboosted.
+//   While the volume fades from the probes before a change (AmbientVolume.ts `fade`), the probe's
+//   data and its lamps' light are mixed from theirs before, in a branch on the uniform. Their
+//   sum is convolved with the cosine lobe
 //   (Ramamoorthi and Hanrahan 2001) and deringed (p. 46) by the window that leaves its luminance
 //   nowhere below DERING_MARGIN.grid (0.006) of its mean, applied to the three channels. The bounced
 //   visibility is baked under a uniform white sky, so the key's bounce does not know where the
@@ -190,6 +195,9 @@ const SEGMENT = 64, GROUP = 16;
 const SKY_VEC4S = 10;
 const VEC4S = PROBE_STRIDE / 4;
 const LUMINANCE = [ 0.2126, 0.7152, 0.0722 ];
+// the lane of a vec4 that a packed float n falls in
+const LANES = [ 'x', 'y', 'z', 'w' ] as const;
+const lane = ( n: number ) => LANES[ n & 3 ];
 /** The deringing's margins: the window leaves a function nowhere below this share of its mean
  * (Harmonics.ts `shDeringWindow`), the probes' by their luminance, the sky's per channel (see the
  * header).
@@ -855,14 +863,30 @@ export class AmbientRelight {
 			const probe = select( inBox, id, seaProbe ).toVar();
 			const base = probe.mul( uint( VEC4S ) ).toVar();
 			const P = Array.from( { length: VEC4S }, ( _, n ) => v.probes.element( base.add( uint( n ) ) ).toVar() as unknown as V4 );
+			// the fade from the probes before their last change (AmbientVolume.ts `fade`): their data
+			// mixed, all but where the probe was baked and the name of its lamps' record (the lamps'
+			// light fades below)
+			const lampVec4 = LAMP_INDEX >> 2, lampLane = lane( LAMP_INDEX );
+			If( v.fade.lessThan( 1 ), () => {
+
+				P.forEach( ( p, n ) => {
+
+					if ( n === META_VEC4 ) return;
+					const before = v.previous.element( base.add( uint( n ) ) );
+					if ( n !== lampVec4 ) { p.assign( mix( before, p, v.fade ) ); return; }
+					for ( const c of [ 'x', 'y', 'z', 'w' ] as const ) if ( c !== lampLane ) ( p[ c ] as F ).assign( mix( before[ c ], p[ c ], v.fade ) );
+
+				} );
+
+			} );
 			const coefficient = ( c: 'x' | 'y' | 'z' | 'w' ) => toMat3( P.slice( 0, 9 ).map( ( p ) => p[ c ] as F ) ).toVar() as unknown as M3;
 			const visibility = coefficient( 'x' );
 			const bounced = [ coefficient( 'y' ), coefficient( 'z' ), coefficient( 'w' ) ];
 			// the groves' in-scatter among it: r g b per coefficient in turn from SCATTER_VEC4
-			const packed = ( f: number ) => P[ SCATTER_VEC4 + Math.floor( f / 4 ) ][ ( [ 'x', 'y', 'z', 'w' ] as const )[ f % 4 ] ] as F;
+			const packed = ( f: number ) => P[ SCATTER_VEC4 + Math.floor( f / 4 ) ][ lane( f ) ] as F;
 			const scatter = [ 0, 1, 2 ].map( ( c ) => toMat3( Array.from( { length: 9 }, ( _, i ) => packed( i * 3 + c ) ) ).toVar() as unknown as M3 );
 			// the sea's visibility
-			const seaVisibility = toMat3( Array.from( { length: 9 }, ( _, i ) => P[ SEA_VEC4 + ( i >> 2 ) ][ ( [ 'x', 'y', 'z', 'w' ] as const )[ i & 3 ] ] as F ) ).toVar() as unknown as M3;
+			const seaVisibility = toMat3( Array.from( { length: 9 }, ( _, i ) => P[ SEA_VEC4 + ( i >> 2 ) ][ lane( i ) ] as F ) ).toVar() as unknown as M3;
 			// the cloud shadow where the probe was baked (the open sea's at the box's centre): the land's
 			// for the key's bounce and the key on the sea, the clouds' own for the sea's gaps
 			const lattice = vec3( float( i ), float( j ), float( k ) ).mul( v.spacing ).add( v.origin ).add( P[ META_VEC4 ].xyz ).toVar();
@@ -883,7 +907,7 @@ export class AmbientRelight {
 			const seaLight = this.seaRadiance( Array.from( { length: 9 }, ( _, n ) => S[ n ].xyz as V3 ), this.seaScale.sub( this.seaGapScale.mul( seaCloudShadow ) ).toVar(), shade );
 			// the share of its in-scatter the key's bounce keeps: the probe's sky toward the key, over open
 			// level ground's, through SCATTER_GATE
-			const seen = coefficients( visibility ).reduce( ( sum: F, c, n ) => sum.add( c.mul( this.toward[ n >> 2 ][ ( [ 'x', 'y', 'z', 'w' ] as const )[ n & 3 ] ] ) ), float( 0 ) );
+			const seen = coefficients( visibility ).reduce( ( sum: F, c, n ) => sum.add( c.mul( this.toward[ n >> 2 ][ lane( n ) ] ) ), float( 0 ) );
 			const gate = float( 1 ).sub( smoothstep( SCATTER_GATE[ 0 ], SCATTER_GATE[ 1 ], seen ) ).toVar();
 			const direct: M3[] = [], indirect: M3[] = [];
 			( [ 'x', 'y', 'z' ] as const ).forEach( ( c, n ) => {
@@ -903,7 +927,24 @@ export class AmbientRelight {
 
 			};
 			const D = boost( direct ), I = boost( indirect );
-			const E = [ 0, 1, 2 ].map( ( n ) => shConvolve( add( D[ n ], I[ n ] ) ).toVar() as unknown as M3 );
+			// the lamps' bounce, the probe's record (none: the first record, weighted 0) times their scale
+			const named = P[ LAMP_INDEX >> 2 ][ lane( LAMP_INDEX ) ] as F;
+			const record = uint( max( named.sub( 1 ), 0 ) ).mul( uint( LAMP_VEC4S ) ).toVar();
+			const R = Array.from( { length: LAMP_VEC4S }, ( _, n ) => v.lamps.element( record.add( uint( n ) ) ).toVar() as unknown as V4 );
+			const lampWeight = select( named.greaterThan( 0.5 ), v.lampScale, float( 0 ) ).toVar();
+			// (in the fade: the record the probe named before, in the records before, mixed in)
+			If( v.fade.lessThan( 1 ), () => {
+
+				const was = v.previous.element( base.add( uint( lampVec4 ) ) )[ lampLane ] as F;
+				const wasRecord = uint( max( was.sub( 1 ), 0 ) ).mul( uint( LAMP_VEC4S ) ).toVar();
+				const wasWeight = select( was.greaterThan( 0.5 ), v.lampScale, float( 0 ) ).toVar();
+				R.forEach( ( r, n ) => r.assign( mix( v.previousLamps.element( wasRecord.add( uint( n ) ) ).mul( wasWeight ), r.mul( lampWeight ), v.fade ) ) );
+				lampWeight.assign( 1 );
+
+			} );
+			const lampPacked = ( f: number ) => R[ Math.floor( f / 4 ) ][ lane( f ) ] as F;
+			const L = [ 0, 1, 2 ].map( ( c ) => mul( toMat3( Array.from( { length: 9 }, ( _, i ) => lampPacked( i * 3 + c ) ) ), lampWeight ) );
+			const E = [ 0, 1, 2 ].map( ( n ) => shConvolve( add( add( D[ n ], I[ n ] ), L[ n ] ) ).toVar() as unknown as M3 );
 			const lambda = shDeringWindow( luminance( E[ 0 ], E[ 1 ], E[ 2 ] ), DERING_MARGIN.grid ).toVar();
 			const [ r, g, bl ] = E.map( ( m ) => coefficients( shWindow( m, lambda ).toVar() as unknown as M3 ) );
 			const texels = [

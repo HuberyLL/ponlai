@@ -57,6 +57,9 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 					centre: island.plantBed.centre, toward: island.plantBed.toward, across: island.plantBed.across, radius: island.plantBed.radius,
 					plants: { broadleaf: island.plantBed.trees.length, fern: island.plantBed.ferns.length, banana: island.plantBed.bananas.length, palm: island.plantBed.palms.length },
 				},
+				// the test hamlet's centre, bearing and fire (`hamlet`, world/HamletPlan.ts), for the views that frame
+				// it; null without it
+				hamlet: island.hamlet && { centre: island.hamlet.centre, toward: island.hamlet.toward, across: island.hamlet.across, fire: island.hamlet.fire },
 				// how many of each kind of plant the island holds beside the bamboo (world/IslandPlants.ts)
 				islandPlants: {
 					broadleaf: island.plants.trees.length, pine: island.plants.pines.length, fern: island.plants.ferns.length, banana: island.plants.bananas.length, palm: island.plants.palms.length,

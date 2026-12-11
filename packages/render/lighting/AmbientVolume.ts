@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, float, instanceIndex, int, ivec3, normalGeometry, positionGeometry, select, storage, storageTexture, texture3D, textureLoad, uint, uniform, varyingProperty, vec3 } from 'three/tsl';
-import { META_VEC4, PROBE_STRIDE, type AmbientLattice } from './ProbeFormat.ts';
+import { LAMP_VEC4S, META_VEC4, PROBE_STRIDE, type AmbientLattice } from './ProbeFormat.ts';
 import { shEvaluate, toMat3 } from './Harmonics.ts';
+import { onSceneCut, renderEvent } from '../post/SceneEvents.ts';
 
 // The ambient light's probes on the GPU: the lattice's buffer and the irradiance 3D texture.
 //
@@ -17,7 +18,8 @@ import { shEvaluate, toMat3 } from './Harmonics.ts';
 //   visibility counts only the rays that leave upward. The vec4 9 to 15 hold the groves' in-scatter
 //   among the bounced light, r g b per coefficient in turn (ProbeFormat.ts SCATTER_VEC4).
 //   The vec4 16 to 18 (SEA_VEC4) hold the sea's visibility, the nine coefficients of the rays that
-//   leave downward and reach the sea's surface unblocked, and three spare. The vec4 19 (META_VEC4)
+//   leave downward and reach the sea's surface unblocked, then the name of the probe's lamps'
+//   record (ProbeFormat.ts LAMP_INDEX: 0 for none) and two spare. The vec4 19 (META_VEC4)
 //   holds
 //   ( the probe's offset from its lattice point, valid ): a probe moved out of a solid was baked at
 //   the offset point; an invalid one (valid 0, no offset) lay deeper in a solid, and holds the mean
@@ -27,7 +29,22 @@ import { shEvaluate, toMat3 } from './Harmonics.ts';
 //   probe per level (the index nx ny nz + j), for every point outside the box. Inside the box a
 //   square without land near holds copies of it too.
 // - The data is the merge's, a function of the land's chunks, so every load of a land holds the
-//   same buffer bit for bit (`hash`).
+//   same buffer bit for bit (`hash`). A layer above may bake some chunks again and write them into
+//   the lattice in place (the island's world/BuiltProbes.ts, round what people built);
+//   `probesChanged` then writes the ranges that changed again, and nothing else.
+// - The fade: the relight does not jump to the changed probes, it mixes from the probes before the
+//   change to them over FADE seconds of the scene clock (`fade`, eased), lamps' light included, as
+//   a probe volume's temporal hysteresis does, so a building that appears does not switch the light
+//   round it a moment later. The probes before (`previous`, `previousLamps`) are a second buffer of
+//   the lattice's size, made at the first change (a page where nothing is built has none), kept
+//   equal to the lattice everywhere but where the last change was; the lamps' records alternate
+//   between two buffers. A paused clock, and so the test mode, ends the fade at once, as a cut does
+//   (`onSceneCut`): a paused frame and a jump's draw what a fresh load does. While it runs, `fading`
+//   is true (the page's settled signal waits for it).
+// - The lamps' records (`lamps`, `setLamps`): what the static lamps round some probes light as one
+//   bounce (ProbeFormat.ts LAMP_INDEX), LAMP_VEC4S vec4 each, a second read-only buffer the relight
+//   adds from. It starts as one record of zeros (none is named); a larger set takes a new buffer of
+//   the next power of two records, set as the node's value (no new pipeline).
 // - The debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground
 //   folder): a small sphere at every probe of the box, at the point it was baked at, coloured at
 //   its normal by: `sky` the sky visibility convolved with the cosine lobe, over pi (white where a
@@ -48,6 +65,8 @@ export const IRRADIANCE_SLABS = 7;
 // target, where a fair noon's exposure puts about 0.04 at the top of the tone curve, so a side that
 // sees the whole sky shows just under white; the bounce's values are a tenth of the sky's
 const RADIUS = 0.18, SKY_GAIN = 0.03, BOUNCE_GAIN = 0.24;
+// the fade's length (s of the scene clock)
+const FADE = 1;
 const VEC4S = PROBE_STRIDE / 4;
 
 export class AmbientVolume {
@@ -60,6 +79,17 @@ export class AmbientVolume {
 	readonly spacing = uniform( 0 );
 	/** the probes: VEC4S vec4 each (see the header) */
 	readonly probes;
+	/** the lamps' records: LAMP_VEC4S vec4 each (see the header) */
+	readonly lamps;
+	/** the probes before the last change and their lamps' records, which the relight fades from (see
+	 * the header) */
+	readonly previous;
+	readonly previousLamps;
+	/** the fade's weight on the probes now (1: no fade; eased), for the relight */
+	readonly fade = uniform( 1 );
+	/** what the relight multiplies the lamps' records by, as the local lights multiply their sources'
+	 * intensity (LocalLights.ts `scale`: the night's strength times the gain; the frame sets it) */
+	readonly lampScale = uniform( 0 );
 	/** the relight's output, for its kernel to write (AmbientRelight.ts) */
 	readonly irradianceStore;
 	/** the relight's output, for materials to sample (filtered) or load (AmbientRelight.ts) */
@@ -68,6 +98,16 @@ export class AmbientVolume {
 	 * readers multiply what they read by it */
 	storageGain: () => THREE.Node<'float'> = () => float( 1 );
 	readonly lattice: AmbientLattice;
+	private readonly attribute: THREE.StorageBufferAttribute;
+	private lampAttribute = lampBuffer( 1 );
+	// the lamps' records' other buffer, which held the records before the last ones
+	private spareLamps = lampBuffer( 1 );
+	// the probes before the last change (a placeholder of one probe until the first), and the ranges
+	// where it differs from the lattice
+	private previousAttribute: THREE.StorageBufferAttribute | null = null;
+	private stale: [ number, number ][] = [];
+	// the fade's progress (0 .. 1)
+	private faded = 1;
 	private readonly mode = uniform( 0 );
 	private readonly gain = uniform( SKY_GAIN );
 	private view: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicNodeMaterial> | null = null;
@@ -76,11 +116,103 @@ export class AmbientVolume {
 
 		this.lattice = lattice;
 		const attribute = probeBuffer( lattice );
+		this.attribute = attribute;
 		this.probes = storage( attribute, 'vec4', attribute.count ).toReadOnly();
+		this.lamps = storage( this.lampAttribute, 'vec4', this.lampAttribute.count ).toReadOnly();
+		this.previousLamps = storage( this.spareLamps, 'vec4', this.spareLamps.count ).toReadOnly();
+		const placeholder = new THREE.StorageBufferAttribute( new Float32Array( PROBE_STRIDE ), 4 );
+		placeholder.name = 'ambientProbesBefore';
+		this.previous = storage( placeholder, 'vec4', placeholder.count ).toReadOnly();
+		onSceneCut( () => this.endFade() );
 		const output = outputTexture( lattice );
 		this.irradianceStore = storageTexture( output );
 		this.irradiance = texture3D( output );
 		this.setUniforms( lattice );
+
+	}
+
+	/** The lattice's probes changed in place (some of its chunks baked again, the island's
+	 * world/BuiltProbes.ts): `ranges` [ start, count ) of its floats, `before` their values before,
+	 * in the same order. Those ranges are written again before the next relight reads them, the fade
+	 * starts from the values before (see the header), and the scene event says so, which starts the
+	 * rests that read them over (the haze's, the temporal resolve's: post/TemporalRest.ts). */
+	probesChanged( ranges: readonly [ number, number ][], before: Float32Array ): void {
+
+		const probes = this.lattice.probes, fresh = this.previousAttribute === null;
+		let attribute = this.previousAttribute;
+		if ( attribute === null ) {
+
+			// (made whole at its first change, so uploaded whole: no ranges)
+			attribute = this.previousAttribute = new THREE.StorageBufferAttribute( probes.slice(), 4 );
+			attribute.name = 'ambientProbesBefore';
+			this.previous.value = attribute;
+
+		} else for ( const [ start, count ] of this.stale ) {
+
+			( attribute.array as Float32Array ).set( probes.subarray( start, start + count ), start );
+			attribute.addUpdateRange( start, count );
+
+		}
+		let o = 0;
+		for ( const [ start, count ] of ranges ) {
+
+			( attribute.array as Float32Array ).set( before.subarray( o, o + count ), start );
+			if ( ! fresh ) attribute.addUpdateRange( start, count );
+			this.attribute.addUpdateRange( start, count );
+			o += count;
+
+		}
+		attribute.needsUpdate = true;
+		this.attribute.needsUpdate = true;
+		this.stale = ranges.map( ( [ start, count ] ) => [ start, count ] );
+		this.faded = 0;
+		this.fade.value = 0;
+		renderEvent( 'ambient probes' );
+
+	}
+
+	/** Whether the relight still fades from the probes before their last change (see the header). */
+	get fading(): boolean {
+
+		return this.faded < 1;
+
+	}
+
+	/** Once a frame, before the relight: the fade's step over the scene clock's step `dt` (s; 0 while
+	 * paused, which ends it). */
+	advance( dt: number ): void {
+
+		if ( this.faded >= 1 ) return;
+		if ( dt <= 0 ) { this.endFade(); return; }
+		this.faded = Math.min( this.faded + dt / FADE, 1 );
+		const f = this.faded;
+		this.fade.value = f * f * ( 3 - 2 * f );
+
+	}
+
+	private endFade(): void {
+
+		this.faded = 1;
+		this.fade.value = 1;
+
+	}
+
+	/** The lamps' records the lattice names (the island's world/AmbientProbes.ts `nameLampRecords`),
+	 * LAMP_VEC4S vec4 each: written before the next relight reads them (see the header). */
+	setLamps( records: Float32Array ): void {
+
+		// (the records before stay in their buffer for the fade, the new ones take the other)
+		const floats = LAMP_VEC4S * 4, count = Math.max( records.length / floats, 1 );
+		let attribute = this.spareLamps;
+		if ( count * floats > attribute.array.length ) attribute = lampBuffer( 2 ** Math.ceil( Math.log2( count ) ) );
+		this.spareLamps = this.lampAttribute;
+		this.previousLamps.value = this.lampAttribute;
+		this.lampAttribute = attribute;
+		this.lamps.value = attribute;
+		const array = attribute.array as Float32Array;
+		array.fill( 0 );
+		array.set( records );
+		attribute.needsUpdate = true;
 
 	}
 
@@ -180,6 +312,15 @@ function probeBuffer( lattice: AmbientLattice ): THREE.StorageBufferAttribute {
 
 	const attribute = new THREE.StorageBufferAttribute( lattice.probes, 4 );
 	attribute.name = 'ambientProbes';
+	return attribute;
+
+}
+
+// a buffer of `records` lamps' records
+function lampBuffer( records: number ): THREE.StorageBufferAttribute {
+
+	const attribute = new THREE.StorageBufferAttribute( new Float32Array( records * LAMP_VEC4S * 4 ), 4 );
+	attribute.name = 'ambientLamps';
 	return attribute;
 
 }
