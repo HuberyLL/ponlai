@@ -97,8 +97,8 @@ renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun sh
 cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
 the sea's mirror (medium draws no plants in it, low reflects the sky alone), the meadow's
 screen-space shadows with their prepass, the ambient occlusion and the plants' swaying shadows (all
-three off on low) and the clouds. Measure a preset again with `profile-frame.mjs --quality medium` (or another tier)
-after a change to its row.
+three off on low) and the clouds. Measure a preset again with `profile-frame.mjs --quality medium`
+(or another tier) after a change to its row.
 
 ## Timestamps
 
