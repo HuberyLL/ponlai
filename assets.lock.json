@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.11.16",
+	"release": "assets-2026.12.11",
 	"archive": {
-		"name": "ponlai-assets-2026.11.16.tar.gz",
-		"size": 13010926,
-		"sha256": "3edfa8c6f32cd0527d4c3e4810e0e7c7f3e47b06b688faa5b1007a344e72eb6c"
+		"name": "ponlai-assets-2026.12.11.tar.gz",
+		"size": 17163256,
+		"sha256": "40902d712a13db540ada505edfc50db40ea1723c3bd81a79425a45c421d84589"
 	},
 	"files": {
 		"characters/hanming/Hanming.bin": {
@@ -34,6 +34,10 @@
 		"clouds/baseShape64.bin": {
 			"size": 908287,
 			"sha256": "1e11118d70768aaeb0050ff3dd19d0c9f4321e5dc02eda8c6805e838f89c35c4"
+		},
+		"effects/campfire.bin": {
+			"size": 4151802,
+			"sha256": "fb5686c70fc6d70fdb0f2ee216edc71ada51cb77c968df73c1e5aee61247882f"
 		},
 		"fonts/PonlaiBrush.woff2": {
 			"size": 13096,

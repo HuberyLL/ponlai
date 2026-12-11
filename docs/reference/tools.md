@@ -106,6 +106,7 @@ Contents:
 | Whether replacing a storage buffer with a larger one builds no new pipeline | `tools/render/verify-storage-realloc.mjs` |
 | Whether each graphics option changed on a running page draws what a fresh load with the choice draws | `tools/render/verify-live-options.mjs` |
 | Bake the rainbow's colours by angle | `tools/render/bake-rainbow-table.mjs` |
+| Bake the campfire's flame and smoke from threejs-fire-pro's simulation, and its own renders to compare | `tools/render/bake-campfire.mjs` (`record`, `pack`, `--shots`) |
 | A material's linear albedo from a measured reflectance spectrum | `tools/render/spectrum-rgb.py` (`uv run`) |
 
 To read how much light reaches a surface, its colour and how much of it comes from the sun, apart

@@ -1,16 +1,18 @@
 # Extension points
 
-The render pipeline's extension points: where a plant kind, a kind of local light, an extra pass of
-the frame, a scene event or a history is registered, and what each registration takes. The render
-pipeline names none of these: each is a definition registered from the layer that owns it (the
-island, or a test scene). Why it works this way: [Architecture rules](architecture-rules.md), rule
-18. Before writing a shader or a pass: [three.js and WebGPU behaviour](three-behaviour.md).
+The render pipeline's extension points: where a plant kind, a kind of local light, a campfire, an
+extra pass of the frame, a scene event or a history is registered, and what each registration
+takes. The render pipeline names none of these: each is a definition registered from the layer that
+owns it (the island, or a test scene). Why it works this way:
+[Architecture rules](architecture-rules.md), rule 18. Before writing a shader or a pass:
+[three.js and WebGPU behaviour](three-behaviour.md).
 
 Contents:
 
 - [The two declarations](#the-two-declarations)
 - [Plant kinds](#plant-kinds)
 - [Kinds of local light](#kinds-of-local-light)
+- [Campfires](#campfires)
 - [Extra passes](#extra-passes)
 - [Scene events](#scene-events)
 - [Histories](#histories)
@@ -104,7 +106,28 @@ render.localLights.add( {
   that a paused frame and a scene jump read what a fresh load reads. The moon jellies
   (`seaLifeLights` in `packages/island/life/SeaLife.ts`) are such a kind.
 - Every kind's light is scaled by the table's single strength, which the app sets each frame through
-  the render pipeline's frame stages (`lightNight`).
+  the render pipeline's frame stages (`lightNight`), and by the look's art gain, unless the kind sets
+  `always`: its sources then shine at their own intensity at every hour, by day too, and the pass
+  runs by day while they exist. The campfires' light is such a kind.
+
+## Campfires
+
+`render.campfires` (`packages/render/fire/Campfires.ts`) draws fires baked from a fluid simulation
+and lights the scene with them. A layer places a fire with `add( foot )`, the point on the ground
+under the fire's middle, and takes every fire away with `clear()`. Each fire is a box of about
+2.4 x 4.8 x 2.4 m over its foot, and its light reaches 12 m.
+
+```ts
+render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
+```
+
+- The asset (`public/effects/campfire.bin`) loads at the first `add`; until it has, nothing draws
+  and the page is not settled.
+- At most `MAX_FIRES` (64) fires. Each starts at its own phase of the loop, by the order added.
+- The fire's flame and smoke play from the scene clock, so it declares `testMode: 'stateless'`; its
+  cost is the march's samples (`campfireSteps` in `packages/render/Quality.ts`), and grows with the
+  screen area the fires cover.
+- The test scene `campfire` (`app/scenes/campfire.ts`) shows one by night and by day.
 
 ## Extra passes
 

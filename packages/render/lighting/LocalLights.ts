@@ -82,8 +82,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // which clusters lose sources would vary. Storage buffers, not textures:
 // the terrain's fragment stage already binds all of WebGPU's 16 sampled textures; the light table
 // and the clusters add two storage buffers to every lit material's fragment stage. With no source
-// in view (by day, the strength 0) the pass does not run and the count uniform is 0, so the lit
-// materials skip the lookup: a day frame costs what it did before the lights.
+// in view (by day, the strength 0, unless a kind lit at every hour has some) the pass does not run
+// and the count uniform is 0, so the lit materials skip the lookup: a day frame without a fire costs
+// what it did before the lights.
 //
 // Receivers: every lit material through its lighting model root (lighting/GroundBounce.ts
 // GroundBounceLightingModel: the terrain and the cliffs above and under the water, the stones, every
@@ -107,7 +108,11 @@ import { onSceneDispose } from '../SceneDispose.ts';
 // registered and never by name. A kind gives its sources (`sources()`), read when it is registered;
 // a kind whose sources move (`moves`) is read again every frame the lights are on, before the table
 // is compared, so by day nothing is read; its sources are a function of the scene clock, so a paused
-// frame and a jump read what a fresh load reads. A kind declares the two
+// frame and a jump read what a fresh load reads. A kind lit at every hour (`always`: the campfires,
+// fire/Campfires.ts) shines at its sources' own intensity, without the night's strength or the art
+// gain (both scale the others: `scale`), by day too, when its sources alone fill the table; the
+// table marks its sources (the colour's fourth word), so the other kinds' light is computed as it
+// was. A kind declares the two
 // things every registered definition does (Extensions.ts), or `add` refuses it. A source without an
 // intensity or a range of its own is the default, a white point light (DEFAULT_SOURCE). The
 // registry is an object of the render pipeline's; the buffers, the uniforms and the kernel above
@@ -127,7 +132,7 @@ type V3 = THREE.Node<'vec3'>;
 type F = THREE.Node<'float'>;
 type U = THREE.Node<'uint'>;
 
-// the buffers: the sources ( x, y, z, range ), ( r, g, b, 0 ) per source; the order (each slice's
+// the buffers: the sources ( x, y, z, range ), ( r, g, b, under the water + 2 lit at every hour ) per source; the order (each slice's
 // range, then the sources in view sorted); the clusters (every cluster's header, then the shared
 // list); the shared list's next free word, which the kernel's threads take their runs from
 let capacity = CAPACITY;
@@ -313,8 +318,11 @@ export function shadeLocalLights( builder: THREE.NodeBuilder, shade: LocalShade,
 					const window = max( x.mul( x ).oneMinus(), 0 );
 					const inv = inverseSqrt( max( d2, 1e-6 ) ).toVar();
 					const L = cameraViewMatrix.mul( vec4( d.mul( inv ), 0 ) ).xyz.toVar();
-					const reach = path( d2.mul( inv ), colour.w );
-					const s = shade( L, colour.xyz.mul( u.scale ).mul( window.mul( window ).div( d2.add( SOFT ) ) ).mul( reach ) );
+					// colour.w: 1 under the water, plus 2 for a kind lit at every hour at its own intensity
+					// (`LocalLightKind.always`), which takes neither the strength nor the gain
+					const always = colour.w.greaterThan( 1.5 );
+					const reach = path( d2.mul( inv ), select( always, colour.w.sub( 2 ), colour.w ) );
+					const s = shade( L, colour.xyz.mul( select( always, float( 1 ), u.scale ) ).mul( window.mul( window ).div( d2.add( SOFT ) ) ).mul( reach ) );
 					total.addAssign( s.reflected );
 					// their illuminance joins the key's in the metering illuminance (lighting/MeterLight.ts)
 					meterKey.addAssign( weight ? s.meter.mul( weight ) : s.meter );
@@ -341,6 +349,8 @@ export interface LocalSource {
 	/** under the water: its light reaches only what lies under the water too, and is taken along
 	 * its path through it (the lighting model's `LocalPath`) */
 	water?: boolean;
+	/** lit at every hour at its intensity, without the strength or the gain (its kind's `always`) */
+	always?: boolean;
 }
 
 /** A source as a kind gives it: without an intensity or a range it takes the default's. */
@@ -359,9 +369,14 @@ export interface LocalLightKind extends Declarations {
 	/** its sources move: read every frame the lights are on, before the table is written (a
 	 * function of the scene clock, so a paused frame and a jump read what a fresh load reads) */
 	moves?: boolean;
+	/** its light is its own at every hour (a fire): its sources shine at their intensity by day and by
+	 * night, without the night's strength or the art gain, so the pass runs by day while it has any */
+	always?: boolean;
 }
 
 const off = () => debugFlags.localLights === false || debugFlags.localLights === 0;
+// a source's fourth colour word: 1 under the water, plus 2 lit at every hour
+const code = ( s: LocalSource ) => ( s.water ? 1 : 0 ) + ( s.always ? 2 : 0 );
 const _p = new THREE.Vector3();
 // the sources' view-space positions and ranges, each frame
 let view = new Float64Array( CAPACITY * 4 );
@@ -403,15 +418,19 @@ export class LocalLights {
 	}
 	// a kind's sources move (`LocalLightKind.moves`): every kind's are read again each lit frame
 	private moving = false;
+	// some source is lit at every hour (`LocalLightKind.always`)
+	private always = false;
 	// every kind's sources, in the kinds' order
 	private read(): void {
 
-		this.sources = this.kinds.flatMap( ( kind ) => kind.sources().map( ( s ) => s.intensity && s.range !== undefined ? s as LocalSource : {
+		this.sources = this.kinds.flatMap( ( kind ) => kind.sources().map( ( s ) => ( {
 			position: s.position,
 			intensity: s.intensity ?? new THREE.Vector3( DEFAULT_SOURCE.intensity, DEFAULT_SOURCE.intensity, DEFAULT_SOURCE.intensity ),
 			range: s.range ?? DEFAULT_SOURCE.range,
 			water: s.water,
-		} ) );
+			always: kind.always === true,
+		} ) ) );
+		this.always = this.sources.some( ( s ) => s.always );
 
 	}
 	/** What the sources' intensity is multiplied by now: their share of their light times the gain,
@@ -422,10 +441,10 @@ export class LocalLights {
 		return this.enabled && ! off() ? this.strength * this.gain : 0;
 
 	}
-	/** The pass runs this frame: lit, on and with sources. */
+	/** The pass runs this frame: on, and with sources lit (by day only those lit at every hour). */
 	get active(): boolean {
 
-		return this.strength > 0 && this.enabled && ! off() && this.sources.length > 0;
+		return this.enabled && ! off() && ( this.strength > 0 ? this.sources.length > 0 : this.always );
 
 	}
 	/** Once a frame, before it renders: the sources' share of their light (0 by day). While it is on,
@@ -436,21 +455,25 @@ export class LocalLights {
 		this.strength = strength;
 		u.scale.value = strength * this.gain;
 		u.count.value = 0;
-		if ( ! this.active ) return;
+		// (by day only a kind lit at every hour is read)
+		if ( ! this.enabled || off() || ( strength <= 0 && ! this.kinds.some( ( kind ) => kind.always ) ) ) return;
 		if ( this.moving ) this.read();
+		if ( ! this.active ) return;
 		this.writeTable();
 
 	}
 	/** The source table into its buffer, if it differs from what the buffer holds. */
 	writeTable(): void {
 
-		const sources = this.sources.length > MAX_SOURCES ? this.sources.slice( 0, MAX_SOURCES ) : this.sources;
+		// by day only the sources lit at every hour
+		const lit = this.strength > 0 ? this.sources : this.sources.filter( ( s ) => s.always );
+		const sources = lit.length > MAX_SOURCES ? lit.slice( 0, MAX_SOURCES ) : lit;
 		let same = written[ 0 ] === sources.length;
 		for ( let i = 0; same && i < sources.length; i ++ ) {
 
 			const s = sources[ i ], k = 1 + i * WRITTEN;
 			same = written[ k ] === s.position.x && written[ k + 1 ] === s.position.y && written[ k + 2 ] === s.position.z && written[ k + 3 ] === s.range
-				&& written[ k + 4 ] === s.intensity.x && written[ k + 5 ] === s.intensity.y && written[ k + 6 ] === s.intensity.z && written[ k + 7 ] === ( s.water ? 1 : 0 );
+				&& written[ k + 4 ] === s.intensity.x && written[ k + 5 ] === s.intensity.y && written[ k + 6 ] === s.intensity.z && written[ k + 7 ] === code( s );
 
 		}
 		if ( same ) return;
@@ -468,9 +491,9 @@ export class LocalLights {
 		written = [ sources.length ];
 		sources.forEach( ( s, i ) => {
 
-			const water = s.water ? 1 : 0;
-			data.set( [ s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, water ], i * 8 );
-			written.push( s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, water );
+			const w = code( s );
+			data.set( [ s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, w ], i * 8 );
+			written.push( s.position.x, s.position.y, s.position.z, s.range, s.intensity.x, s.intensity.y, s.intensity.z, w );
 
 		} );
 		table.clearUpdateRanges();

@@ -33,6 +33,10 @@ the notice.
   heliconia and bird of paradise (`packages/render/vegetation/Frond.ts`,
   `packages/island/world/Fern.ts`, `FernMaterials.ts`, `Banana.ts`, `BananaMaterials.ts`,
   `Palm.ts`, `PalmMaterials.ts`, `PlantNodes.ts`, `Herbs.ts`, `HerbMaterials.ts`).
+- [threejs-fire-pro](https://github.com/dgreenheck/threejs-fire-pro), by Daniel Greenheck: © 2026
+  Daniel Greenheck. The campfire's blackbody colour and flame emission
+  (`packages/render/fire/FireFormat.ts`, `Campfires.ts`); its campfire preset's simulation is
+  baked into the campfire's asset (below).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.
@@ -97,6 +101,10 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
+- Campfire, © 2026 Daniel Greenheck, MIT: the flame and smoke of
+  [threejs-fire-pro](https://github.com/dgreenheck/threejs-fire-pro)'s campfire preset (commit
+  `c284f0b`), simulated by its own code and baked by `tools/render/bake-campfire.mjs`.
+  `public/effects/campfire.bin`.
 
 ## Fonts
 
