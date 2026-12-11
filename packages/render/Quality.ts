@@ -331,7 +331,7 @@ const TAA: TemporalSettings = {
 export const QUALITY: QualityTable<QualityProfile> = {
 	// Ultra: native resolution and every setting at its most, the image at its best (the temporal
 	// resolve only anti-aliases); high's row with the larger maps, finer clouds and haze and the
-	// sharper sky. Native 4K takes about 1.55 times high's GPU time; of that, each larger value costs
+	// sharper sky. Native 4K takes about 1.67 times high's GPU time; of that, each larger value costs
 	// 0.1 to 1.4 ms over high's (the clouds most, then the sun's shadow map and the mirror), measured
 	// on ultra with high's value toggled in.
 	ultra: {
@@ -407,8 +407,8 @@ export const QUALITY: QualityTable<QualityProfile> = {
 	// docs/reference/profile-frame.md, Presets). The switches (the ambient occlusion, the meadow's
 	// shadows, the contact shadows, the plants' swaying shadows) are off on low alone; the multi-level settings take a cheaper
 	// value per step. With the upscalers' ratios
-	// (1.7 and 2) and those switches, medium takes about 0.87 of high's GPU time and low about 0.72:
-	// about half of high's frame does not follow the pixel count, and the settings that are left save
+	// (1.7 and 2) and those switches, medium takes about 0.83 of high's GPU time and low about 0.57:
+	// about two thirds of high's frame does not follow the pixel count, and the settings that are left save
 	// 0.1 to 0.5 ms each.
 	medium: {
 		aa: 'taa',
