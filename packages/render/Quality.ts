@@ -49,7 +49,7 @@
 //   or read by the frame (`RUNTIME_READ`); debug code can override them
 //   (`s.applyQuality( { ... } )`) to time one at a time.
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
-// output targets; its `mirrorScale` is a runtime one), `post` (`PostOptions` for `new Pipeline`; its
+// output targets; its `mirrorScale` and `mirrorContent` are runtime ones), `post` (`PostOptions` for `new Pipeline`; its
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
 // chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
 // modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
@@ -151,8 +151,9 @@ export interface QualityProfile {
 	// (assemble/SceneFrame.ts `setResolution`)
 	render: RenderScaleRule;
 	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
-	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, is a
-	// runtime setting (the `seaMirror` part: ocean/SeaMirror.ts `setScale`)
+	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, and
+	// `mirrorContent`, what it draws, are runtime settings (the `seaMirror` part: ocean/SeaMirror.ts
+	// `setScale`, `setContent`)
 	water: WaterQuality;
 	// the frame graph's structural options (the haze's froxel grid); the rest keep their defaults
 	// read by: RenderStages.ts createSeaAndPipeline (`postOptionsFromURL`, post/Pipeline.ts); the
@@ -289,7 +290,7 @@ export const RUNTIME_PARTS = {
 	shadowWind: [ 'shadowWind' ],
 	shadowFilter: [ 'shadowFilter' ],
 	movingShadows: [ 'movingShadowMap' ],
-	seaMirror: [ 'water.mirrorScale' ],
+	seaMirror: [ 'water.mirrorScale', 'water.mirrorContent' ],
 	hazeGrid: [ 'post.hazeGrid' ],
 	hazeShadow: [ 'hazeShadowSamples' ],
 	screenShade: [ 'meadowShadows', 'contactShadows', 'ao', 'aoSteps' ],
@@ -338,7 +339,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		// the rest's length at native resolution (TemporalSettings `restSequence`)
 		taa: { ...TAA, restSequence: 128 },
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1, pinned: false } },
-		water: { mirrorScale: 0.75, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.75, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 192, height: 108, depth: 64 } },
 		hazeShadowSamples: 8,
 		ao: true,
@@ -372,7 +373,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		taa: { ...TAA },
 		// the upscalers' quality ratio: 1440p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.5, pinned: false } },
-		water: { mirrorScale: 0.5, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.5, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
 		hazeShadowSamples: 4,
 		ao: true,
@@ -414,7 +415,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		taa: { ...TAA },
 		// the upscalers' balanced ratio: about 1270p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.7, pinned: false } },
-		water: { mirrorScale: 0.35, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.35, mirrorContent: 'land', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
 		hazeShadowSamples: 2,
 		ao: true,
@@ -449,7 +450,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		// the upscalers' performance ratio: 1080p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 2, pinned: false } },
 		// (the merged storm foam turned the crests' streaks into scattered lace: kept as on high)
-		water: { mirrorScale: 0.25, stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.25, mirrorContent: 'sky', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 96, height: 54, depth: 64 } },
 		hazeShadowSamples: 1,
 		ao: false,

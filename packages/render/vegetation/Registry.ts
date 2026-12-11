@@ -46,7 +46,8 @@ export interface VegetationKind extends Declarations {
 	/** baked into the rain's collision map */
 	rainBake: boolean;
 	/** drawn in the sea's mirror (ocean/SeaMirror.ts): false for what its reflection never shows
-	 * (the grass, under the shore's rocks and too fine at the mirror's resolution) */
+	 * (the grass, under the shore's rocks and too fine at the mirror's resolution); the tiers whose
+	 * mirror draws no plants (`water.mirrorContent`, Quality.ts) leave every kind out */
 	mirrored: boolean;
 }
 

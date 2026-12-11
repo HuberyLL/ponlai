@@ -60,6 +60,19 @@ import { tune } from '../debug/Tune.ts';
 // world points, never at its own pixel (`read`). A scene camera under the sea draws no mirror
 // (`due`): the water then reads the panorama alone.
 //
+// What it draws by tier (`setContent`, the water quality's `mirrorContent`, Quality.ts, applied on a
+// running page too): `all`, the whole scene above the sea; `land`, all but the plants (the kinds
+// `install` is given: the land, the stones and what moves stay); `sky`, no mirror, the water
+// reflecting the sky's panorama alone, as `flags.seaMirror = false` does. Under `land` the plants'
+// copies stay made and only hide. So that a running page switched to a tier that draws more builds
+// no pipeline then, the first frame that may draw the mirror draws it whole whatever the content
+// (`primed`), the water reading the panorama alone in that frame unless the content is `all`: the
+// copies' pipelines are built there, in a fresh `all` load's order, as its first frame builds them.
+// The order matters: compiled ahead in another order (as latent draws of the pass), the plants'
+// mirror materials came out a few levels apart in the water once switched up (three r187 emits
+// shaders from shared node state; docs/reference/three-behaviour.md). What appears later on a page
+// that does not draw it (a game's prop) builds when first drawn, as on any tier.
+//
 // What it draws (`install`): every mesh of the scene that draws opaque into the scene's colour and
 // depth, on the view's layer, whose box reaches above the plane, except under the roots left out
 // (the sky's dome, the lightning, the grass: Registry.ts `mirrored`; `leaveOut`: what never rises
@@ -248,6 +261,10 @@ function mirrorMaterial( source: THREE.NodeMaterial ): THREE.NodeMaterial {
 
 type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh };
 
+/** What the sea's mirror draws (see the header): the whole scene above the sea, all but the plants,
+ * or nothing (the water reflects the sky's panorama alone). */
+export type MirrorContent = 'all' | 'land' | 'sky';
+
 export class SeaMirror {
 
 	/** The mirror camera (`update`). */
@@ -273,9 +290,15 @@ export class SeaMirror {
 		viewProjection: uniform( new THREE.Matrix4() ),
 		world: uniform( new THREE.Matrix4() ), position: uniform( new THREE.Vector3() ), on: uniform( 0 ),
 	};
-	// what the copies follow: the scene, the roots left out, the copies and the clones
+	/** What the mirror draws (`setContent`). */
+	content: MirrorContent = 'all';
+	// what the copies follow: the scene, the roots left out, the plants' roots, the copies and the clones
 	private source: THREE.Scene | null = null;
 	private readonly leftOut = new Set<THREE.Object3D>();
+	private readonly plants = new Set<THREE.Object3D>();
+	// whether a frame has drawn the mirror whole (see the header), and whether this frame does so
+	private primed = false;
+	private priming = false;
 	private readonly copies = new Map<THREE.Mesh, Copy>();
 	private readonly clones = new Map<THREE.Material, THREE.NodeMaterial>();
 	private readonly retired: { copy: THREE.Mesh; at: number }[] = [];
@@ -283,7 +306,7 @@ export class SeaMirror {
 	// the frame `due` last decided for, and its answer
 	private decided: unknown = null;
 	private drawn = false;
-	private readonly seen = new Set<THREE.Mesh>();
+	private readonly seen = new Map<THREE.Mesh, boolean>();
 
 	constructor( graph: FrameGraph<unknown>, sky: Sky, haze: SkyHaze, scale = MIRROR_SCALE ) {
 
@@ -378,6 +401,14 @@ export class SeaMirror {
 
 	}
 
+	/** Sets what the mirror draws (the quality's `water.mirrorContent`, applied on a running page): the
+	 * next frame draws what a load with it draws. */
+	setContent( content: MirrorContent ): void {
+
+		this.content = content;
+
+	}
+
 	setScale( scale: number ): void {
 
 		this.scale = scale;
@@ -397,11 +428,13 @@ export class SeaMirror {
 
 	}
 
-	/** Mirrors the meshes of `scene` (`drawsOpaque`), now and as they change, except under `leaveOut`. */
-	install( scene: THREE.Scene, leaveOut: THREE.Object3D[] ): void {
+	/** Mirrors the meshes of `scene` (`drawsOpaque`), now and as they change, except under `leaveOut`;
+	 * those under `plants` only while the content is `all`. */
+	install( scene: THREE.Scene, leaveOut: THREE.Object3D[], plants: THREE.Object3D[] = [] ): void {
 
 		this.source = scene;
 		for ( const o of leaveOut ) this.leftOut.add( o );
+		for ( const o of plants ) this.plants.add( o );
 		this.scene.environment = scene.environment;
 		this.scene.onBeforeRender = () => this.follow();
 		// (the copies made now, for the pipelines' warm-up)
@@ -417,16 +450,22 @@ export class SeaMirror {
 
 	}
 
-	/** Whether the frame draws the mirror: water, a scene camera above the sea and the switch on
-	 * (`flags=seaMirror:false` turns it off). Decided once per frame (`frame`, any object the frame
-	 * keeps), which sets what the water reads and places the mirror camera (`update`). */
+	/** Whether the frame draws the mirror: water, a scene camera above the sea, a content other than
+	 * `sky` and the switch on (`flags=seaMirror:false` turns it off), or the first frame that may
+	 * draw it (see the header). Decided once per frame (`frame`, any object the frame keeps), which
+	 * sets what the water reads and places the mirror camera (`update`). */
 	due( frame: unknown, camera: THREE.Camera, water: boolean ): boolean {
 
 		if ( frame === this.decided ) return this.drawn;
 		this.decided = frame;
 		camera.updateMatrixWorld();
-		this.drawn = water && this.source !== null && debugFlags.seaMirror !== false && camera.matrixWorld.elements[ 13 ] > shared.waterLevel.value + NEAR_MARGIN;
-		this.uniforms.on.value = this.drawn ? 1 : 0;
+		const may = water && this.source !== null && debugFlags.seaMirror !== false && camera.matrixWorld.elements[ 13 ] > shared.waterLevel.value + NEAR_MARGIN;
+		const shown = may && this.content !== 'sky';
+		this.priming = may && ! this.primed && this.content !== 'all';
+		this.primed ||= may;
+		this.drawn = shown || this.priming;
+		// (the water reads the mirror only where it holds the content: not in a priming frame)
+		this.uniforms.on.value = shown && ! this.priming ? 1 : 0;
 		// (the frame's `when` runs before any pass, outside the jittered span: the camera unjittered)
 		if ( this.drawn ) this.update( camera as THREE.PerspectiveCamera );
 		return this.drawn;
@@ -540,17 +579,20 @@ export class SeaMirror {
 		// skeleton once per frame, at its first draw, which is the mirror's)
 		source.updateMatrixWorld();
 		const level = shared.waterLevel.value;
+		// the meshes above the sea, each with whether the content hides it (a plant's, under `land`)
 		const seen = this.seen;
 		seen.clear();
-		const visit = ( o: THREE.Object3D ) => {
+		const plants = this.content === 'all' || this.priming ? null : this.plants;
+		const visit = ( o: THREE.Object3D, hidden: boolean ) => {
 
 			if ( this.leftOut.has( o ) ) return;
-			if ( drawsOpaque( o ) && this.above( o, level ) ) seen.add( o );
-			for ( const child of o.children ) visit( child );
+			const hides = hidden || plants?.has( o ) === true;
+			if ( drawsOpaque( o ) && this.above( o, level ) ) seen.set( o, hides );
+			for ( const child of o.children ) visit( child, hides );
 
 		};
-		visit( source );
-		for ( const mesh of seen ) if ( ! this.copies.has( mesh ) ) this.make( mesh );
+		visit( source, false );
+		for ( const mesh of seen.keys() ) if ( ! this.copies.has( mesh ) ) this.make( mesh );
 		for ( const [ mesh, entry ] of this.copies ) if ( ! seen.has( mesh ) ) {
 
 			this.scene.remove( entry.copy );
@@ -560,12 +602,13 @@ export class SeaMirror {
 		}
 		for ( const { mesh, copy } of this.copies.values() ) {
 
+			const hidden = seen.get( mesh ) === true;
 			copy.matrixWorld.copy( mesh.matrixWorld );
 			copy.geometry = mesh.geometry;
 			copy.renderOrder = mesh.renderOrder;
 			copy.frustumCulled = mesh.frustumCulled;
 			copy.receiveShadow = mesh.receiveShadow;
-			let shown = true;
+			let shown = ! hidden;
 			for ( let o: THREE.Object3D | null = mesh; o && shown; o = o.parent ) shown = o.visible;
 			copy.visible = shown;
 			if ( ( mesh as THREE.InstancedMesh ).isInstancedMesh ) {
