@@ -36,7 +36,7 @@ import { tuneUniform } from '../debug/Tune.ts';
 import { motionNode, motionState, motionUniforms, outputStruct, reactiveUniforms } from '../post/Motion.ts';
 import { sceneUnits } from '../post/PreExposure.ts';
 import { TEMPORAL } from '../post/Antialiasing.ts';
-import { MIRROR_SCALE, type MirrorRead } from './SeaMirror.ts';
+import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.ts';
 
 // The sea surface: an FFT-displaced grid with its normal, reflection, refraction and foam.
 // Its shading takes tidewater's WaterMaterial (4811ba4, its above-water branch: the normal, the
@@ -478,6 +478,12 @@ export interface WaterInputs {
 //     by the pipeline, not here; a runtime setting): half on high, as the lobe of the waves'
 //     unresolved slopes blurs the reflection past a pixel of the render anywhere but on a calm sea,
 //     three quarters on ultra for that calm sea, less on the lower tiers;
+//   mirrorContent: what the sea's mirror draws (SeaMirror.ts `setContent`; read by the pipeline, not
+//     here; a runtime setting): the whole scene above the sea on ultra and high; all but the plants
+//     on medium, whose reflections the island camera barely shows (seen from the sea, the palms'
+//     reflections go and the cliffs' and the shore's stay) for 0.5 ms at 4K output, 1.6 ms looking
+//     over the horizon; none on low, the sky's panorama alone (the shore's and the trees'
+//     reflections go, the water bluer and brighter in low views) for 0.9 to 1.2 ms;
 //   stormFoam: 'merged' reads the storm foam's mat and lace from one pattern fetch instead of
 //     three: the mat keeps only its first layer, and the lace takes the mat's coordinates, so it
 //     is no longer drawn out along the wind. The streaks keep their own fetch (they need
@@ -491,12 +497,13 @@ export interface WaterInputs {
 //     the build until the table's columns follow it.
 export interface WaterQuality {
 	mirrorScale: number;
+	mirrorContent: MirrorContent;
 	stormFoam: 'full' | 'merged';
 	fftAnisotropy: typeof MAX_ANISOTROPY;
 }
 
 // High's values; the tiers' values are in Quality.ts.
-export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { mirrorScale: MIRROR_SCALE, stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
+export const DEFAULT_WATER_QUALITY: Readonly<WaterQuality> = { mirrorScale: MIRROR_SCALE, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: MAX_ANISOTROPY };
 
 export class Water {
 

@@ -47,7 +47,7 @@ The type is `VegetationKind` in `packages/render/vegetation/Registry.ts`. Its fi
 | `shadowFilter` | Its shadow filter; it must match the vegetation tag on its materials. |
 | `sunCaster` | Whether it casts into the sun's map. |
 | `rainBake` | Whether it is baked into the rain's collision map. |
-| `mirrored` | Whether the sea's mirror draws it (`packages/render/ocean/SeaMirror.ts`): false for what its reflection never shows. |
+| `mirrored` | Whether the sea's mirror draws it (`packages/render/ocean/SeaMirror.ts`): false for what its reflection never shows. The tiers below high leave every plant kind out of it (`water.mirrorContent`). |
 | `cost`, `testMode` | [The two declarations](#the-two-declarations). |
 
 The test scene `app/scenes/plants.ts` registers a kind without art of its own:

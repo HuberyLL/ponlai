@@ -129,6 +129,7 @@ export function option( id: string, group: GraphicsGroup, fields: readonly strin
 
 const CLOUDS = [ 'cloudView', 'cloudDome', 'cloudMarch', 'cloudShadowRows' ];
 const WATER = [ 'refractedSun', 'swimmerShadows' ];
+const MIRROR = [ 'water.mirrorScale', 'water.mirrorContent' ];
 const GI = [ 'environmentSource', 'skyUpdateInterval', 'environmentEvery' ];
 
 /** The render pipeline's options, in the menu's order; an option's choices from the least to the most. */
@@ -174,8 +175,8 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// the water's own work: how often the sun's map under the water is drawn again as the sun turns,
 	// and whether what swims casts its shadow on the floor (low's none)
 	option( 'water', 'world', WATER, levels( QUALITY, WATER ), { preset: true } ),
-	// (the sea's mirror's size over the render's, per axis)
-	option( 'reflections', 'world', [ 'water.mirrorScale' ], levels( QUALITY, [ 'water.mirrorScale' ] ), { preset: true } ),
+	// (what the sea's mirror draws, and its size over the render's, per axis; low's none, the sky alone)
+	option( 'reflections', 'world', MIRROR, levels( QUALITY, MIRROR ), { preset: true } ),
 	// the lens's effects are a taste: no preset sets them
 	option( 'bloom', 'effects', [ 'effects.bloom' ], on( 'effects.bloom' ), { preset: false } ),
 	option( 'flare', 'effects', [ 'effects.flare' ], on( 'effects.flare' ), { preset: false } ),
