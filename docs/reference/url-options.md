@@ -100,6 +100,15 @@ Contents:
   behind it, and clears the island's own bamboo from that stretch. The parity views `bed-near`,
   `bed-mid`, `bed-far` and `bed-island` frame it (`tools/island/parity/views.mjs`); debug pages
   expose its centre and bearing as `window.__PONLAI__.plantBed`. Without it, nothing changes.
+- `hamlet` loads the test hamlet, a fixture for the light round buildings
+  (`packages/island/world/HamletPlan.ts`): on the plant bed's stretch, three houses round a yard
+  (walls of pale plaster, red ochre and dark timber, eaves over every wall, an open door, two
+  narrow alleys), the bamboo cleared round them, and a warm light by night at the fire's place in
+  the yard. It cannot load with `plantBed`. The parity views `hamlet-mgmt`, `hamlet-near`,
+  `hamlet-door` and `hamlet-alley` frame it; debug pages expose its centre, bearing and fire as
+  `window.__PONLAI__.hamlet`. The ambient light's probes round its houses are baked again after
+  the load (`packages/island/world/BuiltProbes.ts`); `flags=builtProbes:false` leaves them as the
+  load baked them, without the houses, to compare. Without it, nothing changes.
 - `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
   `banana`, `palm`), or all four when named bare, over the island's groves in place of their
   bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the
@@ -859,6 +868,7 @@ the two equal).
 | `birds` | `off` | on | island | `off`: the island without its seabirds |
 | `crabs` | `off` | on | island | `off`: the island without its crabs and lobsters |
 | `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
+| `hamlet` | named (its value unread) | off | island | the test hamlet: three houses round a yard on the plant bed's stretch of the land, for the light round buildings |
 | `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |

@@ -122,6 +122,9 @@
 // --toggle "s.flags.localLights = on" times them by night.
 // `lightTest = N` (at load) adds N white test sources over the meadow to the local lights, with the
 // yunpeng's range (lighting/LocalLights.ts `testSources`), for their cost tests only.
+// `builtProbes = false` (at load) leaves the ambient probes as the world's load baked them, without
+// what people built (the island's world/BuiltProbes.ts), to compare the light round buildings with
+// and without them.
 // `hazeKernels = false` skips the volumetric haze's two kernels (weather/VolumetricHaze.ts), read
 // every frame, so --toggle "s.flags.hazeKernels = on" times them (the composite then reads the
 // volumes as they last were).

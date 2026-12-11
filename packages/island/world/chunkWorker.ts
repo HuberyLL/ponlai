@@ -16,6 +16,9 @@
 // - `chunk`: the chunk from the cache when it holds it, else built (when the worker has the field,
 //   once the island's simplifier is ready: IslandSimplify.ts) and stored; without the field the worker answers `need` and the main thread sends the job again once
 //   it has the field. The cache (WorldCache.ts) is read and written here, off the main thread.
+// - `probes`: a chunk's ambient probes alone, baked again with what people built round it (Chunks.ts
+//   `bakeChunkProbes`; BuiltProbes.ts sends them after the load), never cached; without the field
+//   the worker answers `need`.
 // - `keep`: after a load, the keys of every record of its land (the land's first): the cache keeps
 //   them and the land loaded before, and deletes the rest (WorldCache.ts `keep`).
 // - `close`: closes the worker once every write has reached the cache.
@@ -26,7 +29,8 @@
 // view of a module-level or cached array (a table, a lattice kept for the next job, the field), only
 // what the job built or read from the cache for it.
 
-import { buildChunk, landField, landWindow, type ChunkData, type LandField } from './Chunks.ts';
+import { bakeChunkProbes, buildChunk, landField, landWindow, type ChunkData, type ChunkOptions, type LandField } from './Chunks.ts';
+import type { BuiltPiece } from './BuiltSolids.ts';
 import { simplifierReady } from './IslandSimplify.ts';
 import { LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells } from './SeabedTile.ts';
@@ -78,6 +82,7 @@ export type ChunkJob =
 	| { kind: 'field'; land: Uint8Array; grids: WorldGrids; copies: number }
 	| { kind: 'use'; land: Uint8Array; field: LandField }
 	| { kind: 'chunk'; ci: number; cj: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean; plants: boolean }
+	| { kind: 'probes'; ci: number; cj: number; options: ChunkOptions; built: BuiltPiece[] }
 	| { kind: 'keep'; keys: string[] }
 	| { kind: 'close' };
 
@@ -89,6 +94,7 @@ export type ChunkReply =
 	| { kind: 'land'; data: LandData; cache: CacheResult }
 	| { kind: 'field'; copies: LandField[] }
 	| { kind: 'chunk'; data: ChunkData; cache: CacheResult; ms: number }
+	| { kind: 'probes'; ci: number; cj: number; ambient: Float32Array }
 	| { kind: 'need'; ci: number; cj: number };
 
 let store: Promise<ChunkStore | null> | null = null;
@@ -177,6 +183,14 @@ async function run( job: ChunkJob ): Promise<void> {
 			if ( cache ) track( cache.write( job.key!, data ) );
 			// eslint-disable-next-line ponlai/scene-clock -- a chunk's build time, a readout
 			post( { kind: 'chunk', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off', ms: performance.now() - t } );
+			break;
+
+		}
+
+		case 'probes': {
+
+			if ( ! land || ! field ) { post( { kind: 'need', ci: job.ci, cj: job.cj } ); break; }
+			post( { kind: 'probes', ci: job.ci, cj: job.cj, ambient: bakeChunkProbes( landWindow( field, job.ci, job.cj ), job.ci, job.cj, job.options, job.built ) } );
 			break;
 
 		}

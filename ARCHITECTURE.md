@@ -47,7 +47,10 @@ package's entry points (rule 11).
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
-  in chunks, once, at load. Beside the world, the island
+  in chunks, once, at load. What people build later is a solid the ambient light's probes see: the
+  chunks round it bake their probes again on workers and replace them in the merged lattice
+  (`packages/island/world/BuiltProbes.ts`), a function of the land and what stands. Beside the
+  world, the island
   holds its materials, its camera, the islanders, the creatures and its values for the look's
   tables. Its stages fill the render pipeline's interfaces: they register its plant kinds, its local
   lights, its scene events and its histories, and they pass the land's data to the render pipeline.

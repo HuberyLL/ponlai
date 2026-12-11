@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, cameraPosition, clamp, dot, faceDirection, float, luminance, max, min, mix, normalWorld, normalWorldGeometry, normalize,
+	Fn, If, cameraPosition, clamp, dot, faceDirection, float, floor, luminance, max, min, mix, normalWorld, normalWorldGeometry, normalize,
 	positionWorld, reflect, smoothstep, vec3, vec4,
 } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -39,9 +39,14 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   Illumination for Production", JCGT 2021). A blade of the meadow reads straight above its point instead (its normals turn every
 //   way across a tuft, and a sample offset along them would scatter over the cell). The probes' own
 //   placement (moved out of solids, the invalid ones filled from their neighbours:
-//   world/AmbientProbes.ts) does the rest. No per-probe visibility weights (eight fetches by hand
-//   instead of the filter's one): they would answer a leak these offsets leave, and none is named
-//   yet.
+//   world/AmbientProbes.ts) does the rest. A wall thinner than a cell (what people build: the
+//   island's world/HamletPlan.ts) has probes on both sides within one cell, so a room read the
+//   yard's light through its walls and a house's outside the room's dark. Such a receiver takes
+//   `sided`: the eight probes fetched by hand instead of the filter's one, each weighted by its
+//   side of the surface's plane (`sidedProbes`), which takes the far side's probes out. A floor
+//   within a cell of a room's wall still reads the probes beyond it, which stand above the floor's
+//   plane; a depth test per probe (DDGI's) would answer that. The other receivers keep the
+//   filter's one fetch: their leaks are the offsets' to answer.
 // - The texture: the volume's one `irradiance` node; every fetch here is a sample of it. The
 //   fetches name an explicit level (the texture has none other), so they may sit in branches. The lattice helpers are layout functions taking the volume's uniforms as arguments:
 //   r187 emits a layout function that reads uniforms with the first material's binding names in
@@ -222,6 +227,9 @@ export interface AmbientReceiver {
 	thin?: boolean;
 	/** its gain tier (`AMBIENT_TIERS`; default 'normal') */
 	tier?: AmbientTier;
+	/** weighs the eight probes round its point by the side of the surface they stand on (see the
+	 * header): what people build, whose walls are thinner than a cell */
+	sided?: boolean;
 }
 
 /** The ambient gain tiers a receiver picks from (see the header). */
@@ -326,7 +334,7 @@ function evaluate( c: V4[], n: V3 ): V3 {
 /** The volume's coefficients at world point P (see the header), of degree `bands`, for a receiver
  * of translucency `t` (see the header). Called while a material's fragment stage builds (its seam's
  * branches), with the volume installed. */
-export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: AmbientTier = 'normal' ): AmbientField {
+export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: AmbientTier = 'normal', sided?: { surface: V3; normal: V3 } ): AmbientField {
 
 	const volume = installed!;
 	const slabs = bands === 2 ? IRRADIANCE_SLABS : 3;
@@ -337,7 +345,12 @@ export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: Ambi
 	If( at.w.lessThan( 1 ), () => {
 
 		const share = at.w.oneMinus();
-		c.forEach( ( v, s ) => v.assign( fetch( at.x, s ).mul( share ) ) );
+		if ( sided ) {
+
+			const own = sidedProbes( P, sided.surface, sided.normal, slabs, volume );
+			c.forEach( ( v, s ) => v.assign( own[ s ].mul( share ) ) );
+
+		} else c.forEach( ( v, s ) => v.assign( fetch( at.x, s ).mul( share ) ) );
 
 	} );
 	If( at.w.greaterThan( 0 ), () => {
@@ -367,6 +380,43 @@ export function ambientField( P: V3, bands: 1 | 2, t: F | number = 0, tier: Ambi
 
 }
 
+// The coefficients at P from the eight probes round it, each weighted by its trilinear share times
+// its side of the surface: smoothstep( -0.1, 0.4, h ) + 0.001, h the probe's signed distance from the
+// surface's plane (along its normal n), and the sum over the weights' total (see the header). A
+// probe behind the plane, beyond a wall, is taken out. This is the backface weight of Majercik et
+// al., "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields" (JCGT 2019) on the
+// plane's distance instead of the direction to the probe: their smooth form, ( ( d . n + 1 ) / 2 )^2
+// + 0.2, left a probe behind the wall about a seventh of the weight, and without their depth test a
+// room's back wall read the yard's sky through it at several times its own light; a weight sharp in
+// the direction drew each probe close in front of a wall as a round spot where the wall passes
+// under it, while the plane's distance is the same along a flat wall. The floor only keeps the
+// total above zero. A probe beyond a wall that stands in front of the plane (a floor's, across the
+// room's wall) still counts.
+function sidedProbes( P: V3, surface: V3, normal: V3, slabs: number, volume: AmbientVolume ): V4[] {
+
+	const { origin, dims, spacing } = volume;
+	const g = clamp( P.sub( origin ).div( spacing ), vec3( 0 ), dims.sub( 1 ) ).toVar();
+	const base = min( floor( g ), max( dims.sub( 2 ), vec3( 0 ) ) ).toVar();
+	const f = g.sub( base ).toVar();
+	const out = Array.from( { length: slabs }, () => vec4( 0 ).toVar() );
+	const total = float( 0 ).toVar();
+	for ( let corner = 0; corner < 8; corner ++ ) {
+
+		const offset = vec3( corner & 1, ( corner >> 1 ) & 1, ( corner >> 2 ) & 1 );
+		const index = base.add( offset );
+		const share = mix( f.oneMinus(), f, offset );
+		const h = dot( origin.add( index.mul( spacing ) ).sub( surface ), normal );
+		const w = share.x.mul( share.y ).mul( share.z ).mul( smoothstep( -0.1, 0.4, h ).add( 0.001 ) ).toVar();
+		const u = index.x.add( 0.5 ).div( dims.x.add( 1 ) ), v = index.y.add( 0.5 ).div( dims.y.mul( IRRADIANCE_SLABS ) ), z = index.z.add( 0.5 ).div( dims.z );
+		out.forEach( ( o, s ) => o.addAssign( ( volume.irradiance.sample( vec3( u, v.add( s / IRRADIANCE_SLABS ), z ) ).level( float( 0 ) ) as unknown as V4 ).mul( w ) ) );
+		total.addAssign( w );
+
+	}
+	const inverse = float( 1 ).div( max( total, 1e-6 ) ).toVar();
+	return out.map( ( o ) => o.mul( inverse ) as V4 );
+
+}
+
 /** The sky view factor v_sky at world point P (the volume's last slab's w: AmbientRelight.ts), at
  * least 0.01 (see the header). Called while a shader builds, with the volume installed: the
  * volumetric haze's ambient visibility reads it (weather/VolumetricHaze.ts HazeCover). */
@@ -377,6 +427,14 @@ export function ambientSkyVisibility( P: V3 ): F {
 	const fetch = ( u: F ): F => ( volume.irradiance.sample( vec3( u, at.y.add( 6 / IRRADIANCE_SLABS ), at.z ) ).level( float( 0 ) ) as unknown as V4 ).w;
 	const sea = volume.dims.x.add( 0.5 ).div( volume.dims.x.add( 1 ) );
 	return max( mix( fetch( at.x ), fetch( sea ), at.w ), 0.01 ).toVar();
+
+}
+
+/** The installed volume's `version` (AmbientVolume.ts; 0 before one is installed), for a history
+ * that reads it through `ambientSkyVisibility` or `ambientField` to key on. */
+export function ambientVersion(): number {
+
+	return installed?.version ?? 0;
 
 }
 
@@ -425,7 +483,7 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 		const h = receiver.thin ? sky.toVar() : undefined;
 		If( w.greaterThan( 0 ), () => {
 
-			const field = ambientField( point, receiver.bands, t, receiver.tier );
+			const field = ambientField( point, receiver.bands, t, receiver.tier, receiver.sided ? { surface: P, normal: N } : undefined );
 			e.assign( mix( sky, field.at( N ), w ) );
 			f.assign( translucent( t ) ? mix( sky, field.front( N ), w ) : e );
 			if ( h ) h.assign( mix( sky, thinAt( field ), w ) );
@@ -437,7 +495,7 @@ export function ambientEnvironment( env: V3, receiver: AmbientReceiver ): { irra
 
 	} else {
 
-		const field = ambientField( point, receiver.bands, t, receiver.tier );
+		const field = ambientField( point, receiver.bands, t, receiver.tier, receiver.sided ? { surface: P, normal: N } : undefined );
 		E = field.at( N ).toVar();
 		front = translucent( t ) ? field.front( N ) : E;
 		thin = receiver.thin ? thinAt( field ).toVar() : undefined;

@@ -29,7 +29,9 @@
 // more) and `taa` (6 close views for the temporal anti-aliasing work: thin and moving detail); `all`
 // is both (16 views), and `normal` is `all`, kept as a name. `bed` holds the plant bed's 4 views
 // (the page with `plantBed`, packages/island/world/PlantBed.ts: near, mid, far and the whole island),
-// in no other group. `special` holds the parked weathers' 10
+// in no other group; `hamlet` the test hamlet's 4 (the page with `hamlet`,
+// packages/island/world/HamletPlan.ts: the management distance, near, the hall's door, an alley),
+// likewise. `special` holds the parked weathers' 10
 // views (`special: true`: the cloudy and overcast skies, the rain, the storm, the fog and the weather
 // front into rain; packages/render/sky/Weather.ts PARKED_WEATHER): no other group lists them, so
 // every default set (`parity`, `all`, verify-scene-jump's, baseline.mjs's plan without --views or
@@ -387,7 +389,35 @@ export const VIEWS = {
 	'bed-mid': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 70 ), crops: [] },
 	'bed-far': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( 210 ), crops: [] },
 	'bed-island': { group: 'bed', q: 'weather=fair&preset=noon&plantBed', eval: bedView( null ), crops: [] },
+
+	// the test hamlet (`hamlet`, packages/island/world/HamletPlan.ts): from the coast's side along
+	// its bearing at the island camera's field of view, 60 m off at 45 degrees down (the game's
+	// management distance) and 22 m off at 35 degrees; from the yard at eye height into the hall's
+	// open door, 7 m off; from the yard into the west alley under the eaves
+	'hamlet-mgmt': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletView( 60, 45 ), crops: [] },
+	'hamlet-near': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletView( 22, 35 ), crops: [] },
+	'hamlet-door': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletAt( [ 0.6, 3.5, 1.6 ], [ 0, - 6, 1.2 ], 55 ), crops: [] },
+	'hamlet-alley': { group: 'hamlet', q: 'weather=fair&preset=noon&hamlet', eval: hamletAt( [ - 3.2, 3.5, 1.7 ], [ - 4.65, - 6, 1.4 ], 55 ), crops: [] },
 };
+
+// A hamlet view's eval: `distance` m off its centre toward the coast, `down` degrees down.
+function hamletView( distance, down ) {
+
+	return `const H = s.hamlet; if ( ! H ) throw new Error( 'a hamlet view needs the hamlet option' );
+		const e = ${ down } * Math.PI / 180, l = [ H.centre.x, H.centre.y + 2, H.centre.z ], d = ${ distance };
+		free( [ l[ 0 ] + H.toward.x * d * Math.cos( e ), l[ 1 ] + d * Math.sin( e ), l[ 2 ] + H.toward.z * d * Math.cos( e ) ], l, 27 );`;
+
+}
+
+// A hamlet view's eval from `eye` to `look`, each ( u across, v toward the coast, height over the
+// centre's ground ), at `fov` degrees.
+function hamletAt( eye, look, fov ) {
+
+	return `const H = s.hamlet; if ( ! H ) throw new Error( 'a hamlet view needs the hamlet option' );
+		const p = ( [ u, v, h ] ) => [ H.centre.x + H.across.x * u + H.toward.x * v, H.centre.y + h, H.centre.z + H.across.z * u + H.toward.z * v ];
+		free( p( ${ JSON.stringify( eye ) } ), p( ${ JSON.stringify( look ) } ), ${ fov } );`;
+
+}
 
 // A bed view's eval: `distance` m off the bed's centre, or the whole island (null), as above.
 function bedView( distance ) {
@@ -399,17 +429,18 @@ function bedView( distance ) {
 
 }
 
-export const VIEW_GROUPS = [ 'parity', 'taa', 'bed', 'all', 'normal', 'special' ];
+export const VIEW_GROUPS = [ 'parity', 'taa', 'bed', 'hamlet', 'all', 'normal', 'special' ];
 
 export function viewNames( group = 'parity' ) {
 
 	if ( ! VIEW_GROUPS.includes( group ) ) throw new Error( `unknown view group ${ group } (${ VIEW_GROUPS.join( ', ' ) })` );
-	// the parked weathers' views only by name or in `special`; the bed's only by name or in `bed`
+	// the parked weathers' views only by name or in `special`; the bed's and the hamlet's only by name
+	// or in their own group
 	return Object.keys( VIEWS ).filter( ( v ) => {
 
 		if ( group === 'special' ) return VIEWS[ v ].special === true;
 		const own = VIEWS[ v ].group ?? 'parity';
-		return VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' ? own !== 'bed' : own === group );
+		return VIEWS[ v ].special !== true && ( group === 'all' || group === 'normal' ? own !== 'bed' && own !== 'hamlet' : own === group );
 
 	} );
 

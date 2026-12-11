@@ -18,7 +18,8 @@ export interface HazeCover {
 	topAt( xz: V2 ): F;
 	/** the sea's height (m), the top off the island */
 	readonly seaLevel: F;
-	/** counts the top's bakes, so the shadow's rest starts over once it is drawn */
+	/** counts the top's bakes and the probes' changes (lighting/AmbientVolume.ts `version`), so the
+	 * shadow's rest starts over once either is new */
 	readonly version: number;
 	/** the probes' sky visibility at a world point, 1 off the island; left out, 1. Called when the
 	 * shadow kernels build. */

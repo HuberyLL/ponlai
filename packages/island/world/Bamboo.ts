@@ -9,6 +9,10 @@ import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 import type { PlantBed } from './PlantBed.ts';
 
+/** A disc cleared of the island's culms and the culms planted in it: the plant bed's (PlantBed.ts), or
+ * the test hamlet's (HamletPlan.ts, none planted). */
+export type Clearing = Pick<PlantBed, 'holds' | 'culms'>;
+
 // Penglai's bamboo: the culms built where the groves place them, in a few groves on the land.
 //
 // Penglai's bamboo (浮筠之簳): "green leaves, purple stems, seeds as big as pearls" (Wang Jia, Shiyi
@@ -451,7 +455,7 @@ const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj 
  * the rim ground's distance from the cliff's edge); with a plant bed (PlantBed.ts), none inside
  * the disc it clears, and its own culms after them. The birds' headless runs read them too, with no
  * bed (tools/island/verify-sea-life.mjs `--birds`). */
-export function plantSites( data: WorldData, bed: PlantBed | null = null ): Sites {
+export function plantSites( data: WorldData, bed: Clearing | null = null ): Sites {
 
 	const culms = islandCulms( data );
 	const sites: Sites = { culms: bed ? culms.filter( ( c ) => ! bed.holds( c.x, c.z ) ) : culms };
@@ -511,7 +515,7 @@ export class Bamboo {
 }
 
 /** The bamboo over `data`'s land (`Bamboo`), with the plant bed's where there is one. */
-export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: PlantBed | null = null ): Bamboo {
+export function buildBamboo( data: WorldData, surfaces: { shared: Shared; atlas: LeafAtlas }, bed: Clearing | null = null ): Bamboo {
 
 	return new Bamboo( plantSites( data, bed ), surfaces );
 

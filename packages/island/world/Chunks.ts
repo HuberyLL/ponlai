@@ -105,6 +105,7 @@ import { groveSky, setGroveLand, setPlants } from './BambooGroves.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
 import { boundedSceneField, contactVisibilitySampler, type SolidBounds } from './SkyOcclusion.ts';
 import { bakeProbes, PROBE_NEAR } from './AmbientProbes.ts';
+import type { BuiltPiece } from './BuiltSolids.ts';
 import { VEGETATION_STRIDE, type MeshData, type RimLipData, type Rock, type SDF } from './types.ts';
 
 // ------------------------------------------------------------------ the grid
@@ -514,6 +515,29 @@ export function chunkBlock( window: LandField, ci: number, cj: number, span: num
 
 /** Everything chunk ( ci, cj ) owns, from its window of the land field (`landWindow`) and the land
  * (read only round the chunk, for the floor tile's cover test). */
+// The chunk's ambient probes from its setup, where land lies near (none elsewhere), with what people
+// built round it.
+function probesOf( window: LandField, ctx: ReturnType<typeof setup>, built: readonly BuiltPiece[] = [] ): Float32Array {
+
+	const { box, fp, sdf, rockBounds } = ctx;
+	return landIn( window, grow( box, PROBE_NEAR ) )
+		? bakeProbes( { fp, sdf, floor: ctx.renderedFloor, stones: rockBounds, built }, box )
+		: new Float32Array( 0 );
+
+}
+
+/** The chunk's ambient probes alone, baked again with what people built round it (`built`: every
+ * piece within PROBE_WINDOW of its square, in a fixed order), as `buildChunk` bakes them with the
+ * same options: a chunk without pieces bakes the probes `buildChunk` holds, bit for bit. */
+export function bakeChunkProbes( window: LandField, ci: number, cj: number, options: ChunkOptions, built: readonly BuiltPiece[] ): Float32Array {
+
+	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
+	setPlants( plants );
+	setGroveLand( window.grids.terrain );
+	return probesOf( window, setup( window, ci, cj, 1, contactOcclusion, canopyShadow ), built );
+
+}
+
 export function buildChunk( window: LandField, ci: number, cj: number, options: ChunkOptions = {} ): ChunkData {
 
 	const { contactOcclusion = true, canopyShadow = false, plants = true } = options;
@@ -594,9 +618,7 @@ export function buildChunk( window: LandField, ci: number, cj: number, options: 
 	mark( 'walk' );
 
 	// --- the ambient light's probes, where land lies near
-	const ambient = landIn( window, grow( box, PROBE_NEAR ) )
-		? bakeProbes( { fp, sdf, floor: ctx.renderedFloor, stones: rockBounds }, box )
-		: new Float32Array( 0 );
+	const ambient = probesOf( window, ctx );
 	mark( 'ambient' );
 
 	// --- what the app derives from the meshes (ChunkDerived.ts): the caster columns and the ground

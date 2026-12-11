@@ -27,7 +27,9 @@ import { shEvaluate, toMat3 } from './Harmonics.ts';
 //   probe per level (the index nx ny nz + j), for every point outside the box. Inside the box a
 //   square without land near holds copies of it too.
 // - The data is the merge's, a function of the land's chunks, so every load of a land holds the
-//   same buffer bit for bit (`hash`).
+//   same buffer bit for bit (`hash`). A layer above may bake some chunks again and write them into
+//   the lattice in place (the island's world/BuiltProbes.ts, round what people built); `probesChanged`
+//   then writes the whole buffer again.
 // - The debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground
 //   folder): a small sphere at every probe of the box, at the point it was baked at, coloured at
 //   its normal by: `sky` the sky visibility convolved with the cosine lobe, over pi (white where a
@@ -68,6 +70,7 @@ export class AmbientVolume {
 	 * readers multiply what they read by it */
 	storageGain: () => THREE.Node<'float'> = () => float( 1 );
 	readonly lattice: AmbientLattice;
+	private readonly attribute: THREE.StorageBufferAttribute;
 	private readonly mode = uniform( 0 );
 	private readonly gain = uniform( SKY_GAIN );
 	private view: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicNodeMaterial> | null = null;
@@ -76,11 +79,26 @@ export class AmbientVolume {
 
 		this.lattice = lattice;
 		const attribute = probeBuffer( lattice );
+		this.attribute = attribute;
 		this.probes = storage( attribute, 'vec4', attribute.count ).toReadOnly();
 		const output = outputTexture( lattice );
 		this.irradianceStore = storageTexture( output );
 		this.irradiance = texture3D( output );
 		this.setUniforms( lattice );
+
+	}
+
+	/** How many times the probes changed in place (`probesChanged`): a history that reads them keys
+	 * on it, as the haze's cover does (weather/VolumetricHaze.ts HazeCover `version`). */
+	version = 0;
+
+	/** The lattice's probes changed in place (some of its chunks baked again, the island's
+	 * world/BuiltProbes.ts): the buffer is written again before the next relight reads it, and
+	 * `version` rises. */
+	probesChanged(): void {
+
+		this.attribute.needsUpdate = true;
+		this.version ++;
 
 	}
 

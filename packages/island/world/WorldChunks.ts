@@ -36,7 +36,7 @@ import { WORLD_GENERATOR_HASH } from 'virtual:world-generator';
 import { mergeChunks, type LandData } from './ChunkMerge.ts';
 import { landCentroid } from './WorldShapes.ts';
 import { LandLattice } from './LandLattice.ts';
-import type { ChunkData } from './Chunks.ts';
+import type { ChunkData, ChunkOptions } from './Chunks.ts';
 import { cacheBrowser } from './WorldCache.ts';
 import type { ChunkJob, ChunkReply, CacheResult } from './chunkWorker.ts';
 import type { WorldData, WorldOptions } from './types.ts';
@@ -52,6 +52,11 @@ export interface LoadedWorld {
 	// the land and its chunks before the merge, in rows ( cj, then ci ), as the land lists them
 	land: LandData;
 	tiles: ChunkData[];
+	// the options the chunks were built with, which a chunk's probes baked again take
+	// (BuiltProbes.ts)
+	options: Required<ChunkOptions>;
+	// how many workers the load ran, which a bake after it may run as well (BuiltProbes.ts)
+	threads: number;
 	// 'hit': the land and every chunk from the cache; 'partial': some of them; 'miss': none (all
 	// generated and stored); 'error': generated, the cache is unavailable; 'off': without the cache
 	cache: 'hit' | 'partial' | 'miss' | 'error' | 'off';
@@ -75,6 +80,14 @@ export interface LoadOptions {
 	chunk?: ( chunk: ChunkData ) => void;
 	// workers (default: min( 6, max( 1, hardwareConcurrency - 2 ) ))
 	threads?: number;
+}
+
+/** A new chunk worker (chunkWorker.ts): the world's own, and the one that bakes the probes round
+ * what people build again (BuiltProbes.ts). */
+export function startChunkWorker(): Worker {
+
+	return new Worker( new URL( './chunkWorker.ts', import.meta.url ), { type: 'module' } );
+
 }
 
 interface Slot { worker: Worker; job: ChunkJob[ 'kind' ] | null }
@@ -163,7 +176,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 			const ms = performance.now() - t0;
 			data.timings = { ...marks, build: Math.round( buildMs ), built, hits: read, merge: data.timings.merge, total: Math.round( ms ) };
 			resolve( {
-				data, land: land!, tiles: ordered,
+				data, land: land!, tiles: ordered, options: { contactOcclusion, canopyShadow, plants }, threads,
 				cache: generator === null ? 'off' : landCache === 'error' ? 'error' : read === records ? 'hit' : read === 0 ? 'miss' : 'partial',
 				hits: read, chunks: ordered.length, ms,
 			} );
@@ -232,7 +245,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 		for ( let i = 0; i < threads; i ++ ) {
 
-			const slot: Slot = { worker: new Worker( new URL( './chunkWorker.ts', import.meta.url ), { type: 'module' } ), job: null };
+			const slot: Slot = { worker: startChunkWorker(), job: null };
 			// a throw here (the land's bytes, the caller's pivot or progress) would end in the event
 			// loop and leave the load pending for ever: it rejects the load instead
 			slot.worker.onmessage = ( e: MessageEvent<ChunkReply> ) => {

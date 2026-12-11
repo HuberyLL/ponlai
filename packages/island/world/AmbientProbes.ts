@@ -94,6 +94,7 @@ import { type Bounds, smoothstep, bodyReflectance, META_VEC4, PROBE_STRIDE, SCAT
 import { FLOOR_ALBEDO, SEABED_TILE } from './SeabedTile.ts';
 import type { SolidBounds } from './SkyOcclusion.ts';
 import type { SDF } from './types.ts';
+import { insidePiece, pieceBounds, type BuiltPiece } from './BuiltSolids.ts';
 
 // ------------------------------------------------------------------ the lattice
 
@@ -151,6 +152,15 @@ const SECONDARY = 16;
 const REACH = 20, HIT_REACH = 10, REACH_UNDER = 6, HIT_REACH_UNDER = 3;
 // the march's step and the solids' voxel (m)
 const STEP = 0.375, VOXEL = 0.5;
+// what people built is voxelised conservatively: a voxel whose centre lies within half a voxel of a
+// piece holds it, so a wall thinner than a voxel still stops the rays (and the bake sees it about a
+// voxel thick)
+const BUILT_GROW = VOXEL / 2;
+/** How far round a chunk's square its bake reads what people built (m): its voxels' pad, the reach of
+ * a probe's ray and the pieces' growth. Not the reach of its hits' rays as well: a piece beyond a
+ * probe's rays changes only how much light falls on what they hit near it, a small share of the
+ * probe's light, and the window would take half as many chunks again on each side. */
+export const PROBE_WINDOW = REACH + 2 * VOXEL + BUILT_GROW;
 // the voxels' vertical range (m): below the deepest floor the rays reach, above the plateau's peak
 const VOX_LOW = - 12, VOX_HIGH = ISLAND_PEAK + 1;
 // above this nothing stops or scatters a ray (m): the voxels' top, or the tallest grove's crowns on
@@ -209,10 +219,12 @@ export interface AmbientScene {
 	floor: HeightFn;
 	// the stones round the chunk, with their bounds
 	stones: readonly SolidBounds[];
+	// what people built round the chunk (BuiltSolids.ts): every piece within the window's reach
+	built?: readonly BuiltPiece[];
 }
 
 // voxel kinds
-const UNKNOWN = 0, EMPTY = 1, ISLAND = 2, STONE = 3, FLOOR = 4;
+const UNKNOWN = 0, EMPTY = 1, ISLAND = 2, STONE = 3, FLOOR = 4, BUILT = 5;
 
 // The rock's albedo at height y: wet and dark under the water, its gain above (TerrainMaterial.ts).
 function rock( y: number, out: number[] ): void {
@@ -252,6 +264,15 @@ class Tracer {
 	private readonly floorAt: Float32Array;
 	private readonly columnStones: ( Int32Array | null )[];
 	private readonly stoneTop: number;
+	// what people built: the pieces, their bounds grown by half a voxel, and per column the pieces
+	// over it (null: not yet)
+	private readonly built: readonly BuiltPiece[];
+	private readonly builtBounds: { min: number[]; max: number[] }[];
+	private readonly builtTop: number;
+	private readonly columnBuilt: ( Int32Array | null )[];
+	// the voxels' top and the ceiling over them (VOX_HIGH and CEILING, raised over what people built)
+	private readonly voxHigh: number;
+	private readonly ceiling: number;
 	// a hit voxel's bounced radiance: its index into `hits` (-1: not yet)
 	private readonly hitIndex: Int32Array;
 	private hits = new Float32Array( 3 * 4096 );
@@ -274,7 +295,14 @@ class Tracer {
 		const pad = REACH + HIT_REACH + 2 * VOXEL;
 		this.vi0 = Math.floor( ( box.x0 - pad ) / VOXEL ); this.vk0 = Math.floor( ( box.z0 - pad ) / VOXEL );
 		this.nx = Math.ceil( ( box.x1 + pad ) / VOXEL ) - this.vi0; this.nz = Math.ceil( ( box.z1 + pad ) / VOXEL ) - this.vk0;
-		this.vj0 = Math.floor( VOX_LOW / VOXEL ); this.ny = Math.ceil( VOX_HIGH / VOXEL ) - this.vj0;
+		// (what people built may stand above the voxels' top and the ceiling: both rise over it, so a
+		// chunk without it marches as before)
+		this.built = scene.built ?? [];
+		this.builtBounds = this.built.map( ( p ) => pieceBounds( p, BUILT_GROW ) );
+		this.builtTop = this.builtBounds.reduce( ( m, b ) => Math.max( m, b.max[ 1 ] ), - Infinity );
+		this.voxHigh = Math.max( VOX_HIGH, Math.ceil( this.builtTop / VOXEL ) * VOXEL );
+		this.ceiling = Math.max( CEILING, this.voxHigh );
+		this.vj0 = Math.floor( VOX_LOW / VOXEL ); this.ny = Math.ceil( this.voxHigh / VOXEL ) - this.vj0;
 		const columns = this.nx * this.nz;
 		this.kind = new Uint8Array( columns * this.ny );
 		this.hitIndex = new Int32Array( columns * this.ny ).fill( - 1 );
@@ -283,6 +311,7 @@ class Tracer {
 		this.floorAt = new Float32Array( columns );
 		this.columnStones = new Array( columns ).fill( null );
 		this.stoneTop = scene.stones.reduce( ( m, s ) => Math.max( m, s.max[ 1 ] ), - Infinity );
+		this.columnBuilt = new Array( columns ).fill( null );
 
 		// the medium over the land
 		const mpad = REACH + HIT_REACH + 2;
@@ -368,7 +397,16 @@ class Tracer {
 			if ( s.field( x, y, z ) < 0 ) return STONE;
 
 		}
+		if ( y < this.builtTop ) for ( const p of this.built ) if ( insidePiece( p, x, y, z ) ) return BUILT;
 		return y < floor( x, z ) ? FLOOR : EMPTY;
+
+	}
+
+	// The piece a voxel of what people built holds at ( x, y, z ), grown as the voxels are.
+	private pieceAt( x: number, y: number, z: number ): BuiltPiece | null {
+
+		for ( const p of this.built ) if ( insidePiece( p, x, y, z, BUILT_GROW ) ) return p;
+		return null;
 
 	}
 
@@ -409,6 +447,24 @@ class Tracer {
 			}
 
 		}
+		if ( kind === EMPTY && y < this.builtTop ) {
+
+			let list = this.columnBuilt[ column ];
+			if ( list === null ) {
+
+				const own: number[] = [];
+				this.builtBounds.forEach( ( b, n ) => { if ( x >= b.min[ 0 ] && x <= b.max[ 0 ] && z >= b.min[ 2 ] && z <= b.max[ 2 ] ) own.push( n ); } );
+				list = this.columnBuilt[ column ] = Int32Array.from( own );
+
+			}
+			for ( let n = 0; n < list.length; n ++ ) {
+
+				const b = this.builtBounds[ list[ n ] ];
+				if ( y >= b.min[ 1 ] && y <= b.max[ 1 ] && insidePiece( this.built[ list[ n ] ], x, y, z, BUILT_GROW ) ) { kind = BUILT; break; }
+
+			}
+
+		}
 		if ( kind === EMPTY && y < this.floorAt[ column ] ) kind = FLOOR;
 		this.kind[ v ] = kind;
 		return kind;
@@ -441,7 +497,7 @@ class Tracer {
 		let end = level > 1e-9 ? reach / level : Infinity;
 		if ( oy >= SEA && dy < 0 ) end = Math.min( end, ( oy - SEA ) / - dy );
 		let t = 0;
-		const ceiling = CEILING;
+		const ceiling = this.ceiling;
 		if ( oy > ceiling ) {
 
 			if ( dy >= 0 ) { this.vis = 1; return; }
@@ -455,7 +511,7 @@ class Tracer {
 
 			const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
 			if ( y > ceiling ) break;
-			if ( y < VOX_HIGH ) {
+			if ( y < this.voxHigh ) {
 
 				const v = this.voxelOf( x, y, z );
 				if ( v < 0 ) { if ( y < VOX_LOW ) { floorBelow = true; break; } } else if ( v !== start && this.voxel( v ) !== EMPTY ) { hit = v; break; }
@@ -578,6 +634,11 @@ class Tracer {
 		} else if ( kind === FLOOR ) {
 
 			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = SAND[ c ];
+
+		} else if ( kind === BUILT ) {
+
+			const piece = this.pieceAt( x, y, z )!;
+			for ( let c = 0; c < 3; c ++ ) albedo[ c ] = piece.albedo[ c ];
 
 		} else rock( y, albedo );
 		const n = this.hitCount ++;
@@ -722,6 +783,34 @@ export function mergeProbes( chunks: readonly { ci: number; cj: number; ambient:
 		x0: wide > 0 ? ci0 * side + SPACING / 2 : 0, y0: Y0, z0: deep > 0 ? cj0 * side + SPACING / 2 : 0,
 		spacing: SPACING, nx, ny, nz, probes,
 	};
+
+}
+
+/** Writes a chunk's probes, baked again (Chunks.ts `bakeChunkProbes`), into the merged lattice in
+ * place of its own, and fills the lattice's invalid probes afresh: the lattice is then the one
+ * `mergeProbes` makes of the chunks with these probes, bit for bit. A chunk outside the lattice's
+ * box, or without probes, changes nothing. */
+export function writeChunkProbes( lattice: AmbientLattice, ci: number, cj: number, ambient: Float32Array ): void {
+
+	const side = COLUMNS * SPACING, { nx, ny, nz, probes } = lattice;
+	const cx = ci - Math.round( ( lattice.x0 - SPACING / 2 ) / side ), cz = cj - Math.round( ( lattice.z0 - SPACING / 2 ) / side );
+	if ( ambient.length === 0 || cx < 0 || cz < 0 || ( cx + 1 ) * COLUMNS > nx || ( cz + 1 ) * COLUMNS > nz ) return;
+	const row = COLUMNS * PROBE_STRIDE;
+	for ( let k = 0; k < COLUMNS; k ++ ) for ( let j = 0; j < ny; j ++ ) {
+
+		probes.set( ambient.subarray( ( k * ny + j ) * row, ( k * ny + j + 1 ) * row ), ( ( ( cz * COLUMNS + k ) * ny + j ) * nx + cx * COLUMNS ) * PROBE_STRIDE );
+
+	}
+
+}
+
+/** Fills the merged lattice's invalid probes afresh, after `writeChunkProbes`: every invalid probe
+ * cleared, then filled as the merge fills them. */
+export function refillProbes( lattice: AmbientLattice ): void {
+
+	const { nx, ny, nz, probes } = lattice;
+	for ( let p = 0; p < nx * ny * nz; p ++ ) if ( ! ( probes[ p * PROBE_STRIDE + PROBE_STRIDE - 1 ] > 0 ) ) probes.fill( 0, p * PROBE_STRIDE, p * PROBE_STRIDE + PROBE_STRIDE - 4 );
+	fillInvalid( probes, nx, ny, nz );
 
 }
 
