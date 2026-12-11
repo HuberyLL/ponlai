@@ -117,7 +117,7 @@ export function transmission( t: F | number ): ( L: V3, V: V3, N: V3 ) => F {
  * rest pose (`rest`, with `castMask` keeping parts out of the sun's map), the previous frame's sway
  * for the temporal modes' motion vectors, the `flags.mv.wind` follower (WindMotion.ts) and the
  * wind view's colour (`sway`, read once the displacement has been built). The shadow is cast in
- * the swayed pose unless `flags.shadowWind = false` (useRestPoseShadows). Returns the rest pose in world space. */
+ * the swayed pose unless the tier's `shadowWind` is off (useRestPoseShadows). Returns the rest pose in world space. */
 export function useVegetationMotion( material: THREE.NodeMaterial, wind: WindUniforms, motion: VegetationMotion ): V3 {
 
 	const swayed = setWindDisplacement( material, motion.displacement, wind );

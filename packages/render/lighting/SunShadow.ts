@@ -90,8 +90,9 @@ type FilterInput = { shadowCoord: V3 };
 //
 // The plants cast in their swayed pose (VegetationShadow.ts), so the map is redrawn every frame, as
 // a cut is, with no previous map to cross-fade: the sub-texel casters boil again, the price of
-// shadows that move with the wind. `flags.shadowWind = false` (read every frame) casts the rest
-// pose and brings back the stepped redraws above. Those redraws leave `draws` alone, as the map changes only with the
+// shadows that move with the wind. Without the swaying shadows (`swaying` false: the tier's
+// `shadowWind`, Quality.ts, set on a running page too; `flags.shadowWind`, when set, overrides it,
+// both read every frame) the plants cast their rest pose and the stepped redraws above come back. Those redraws leave `draws` alone, as the map changes only with the
 // clock then: a paused page holds the wind, so every redraw draws the same map and it still settles.
 // What follows the light's steps rather than every map (the ground bounce's bake, GroundBounce.ts)
 // keys on `steps` instead: every counted redraw, and under the swaying redraws each turn of `step`
@@ -201,6 +202,10 @@ export class SunShadow {
 	private cut = true;
 	// Whether the casters' passes into the map have their pipelines (see the header).
 	private casterPipelines: 'none' | 'compiling' | 'ready' = 'none';
+	/** Whether the plants cast their swayed pose, the map redrawn every frame (the tier's
+	 * `shadowWind`, applied on a running page too), or their rest pose with the stepped redraws (see
+	 * the header). `flags.shadowWind`, when set, overrides it. */
+	swaying = true;
 	/** Maps drawn since the page loaded (the settled signal's signature, post/Settled.ts; the dynamic
 	 * resolution leaves frames with periodic work out of its quantiles). */
 	draws = 0;
@@ -322,8 +327,8 @@ export class SunShadow {
 	/** A soft visibility over a disc of a level surface, in the vertex stage (the sea's,
 	 * solarDiscVisibility): `coordinate` is the disc's centre in the current map, `across` and `along`
 	 * its radii there. It reads the current map alone: the swaying redraw leaves no previous map, so
-	 * `weight` is 1 on every frame and that layer would be gathers for nothing. Under
-	 * `flags.shadowWind = false`, a debug flag, the sea's shadow steps with the redraws. */
+	 * `weight` is 1 on every frame and that layer would be gathers for nothing. Without the swaying
+	 * shadows (`swaying`) the sea's shadow steps with the redraws. */
 	discVisibility( coordinate: V3, across: V3, along: V3 ): F {
 
 		return solarDiscVisibility( this.depth, coordinate, across, along, this.ready, CURRENT );
@@ -496,7 +501,8 @@ export class SunShadow {
 		}
 		const turned = this.drawn.lengthSq() > 0 ? this.drawn.angleTo( keyDir ) : Infinity;
 		const resized = this.maps.width !== shadow.mapSize.width || this.maps.height !== shadow.mapSize.height;
-		const swaying = debugFlags.shadowWind !== false;
+		const flag = debugFlags.shadowWind;
+		const swaying = typeof flag === 'boolean' ? flag : this.swaying;
 		if ( swaying !== ( shadowWindOn.value > 0.5 ) ) {
 
 			shadowWindOn.value = swaying ? 1 : 0;

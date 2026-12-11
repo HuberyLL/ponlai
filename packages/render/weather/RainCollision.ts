@@ -226,7 +226,7 @@ export class RainCollision {
 		const node = source as THREE.MeshStandardNodeMaterial;
 		material = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide } );
 		// the rest pose a vegetation material casts with (VegetationShadow.ts `castRest`, whatever
-		// `flags.shadowWind` says), never the shadow's push
+		// the sun's map casts), never the shadow's push
 		const rest = node.userData.shadowPush ? null : node.userData.castRest ?? node.castShadowPositionNode;
 		material.positionNode = rest ?? node.positionNode ?? null;
 		if ( node.alphaMap ) {

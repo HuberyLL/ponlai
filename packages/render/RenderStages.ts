@@ -539,6 +539,9 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	sunShadow.install();
 	// the map's size: three's shadow pass draws at the new size, from scratch
 	qualityLayer.add( 'sunShadowMap', ( q ) => { if ( sunShadow.setMapSize( q.sunShadowMap ) ) redrawSunShadow(); } );
+	// the plants' pose in it: the map reads it every frame and redraws from scratch on a change
+	sunShadow.swaying = quality.shadowWind;
+	qualityLayer.add( 'shadowWind', ( q ) => { sunShadow.swaying = q.shadowWind; } );
 	// the sun's disk's points: a uniform its filter branches on (the load's set here, as the map's
 	// size is by its construction)
 	setSunShadowFilter( quality.shadowFilter );
