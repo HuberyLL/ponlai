@@ -204,7 +204,8 @@ export function clipScales( clip ) {
 // Page code: the camera paths, as described in the header.
 const PATHS = `
 const V = ( x, y, z ) => new s.camera.position.constructor( x, y, z );
-const orbitMode = s.controls.enabled;
+// (the test scenes' page has no orbit controls: its camera is posed by hand)
+const orbitMode = !! s.controls?.enabled;
 s.camera.updateMatrixWorld();
 const p0 = s.camera.position.clone();
 const forward = V( 0, 0, - 1 ).applyQuaternion( s.camera.quaternion );
