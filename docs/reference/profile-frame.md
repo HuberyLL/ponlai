@@ -252,6 +252,20 @@ A trace is large and slow to write: a 5 s window at native 4K, uncapped, wrote 3
 two minutes after the window. Keep the window to a few seconds under vsync, for example
 `--scenes island-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
 
+Instruments shows only the GPU's time. In Blit Command encoders, which Dawn records for copies and
+queue writes, the trace listed about 100 encoders and 1 to 2.4 ms per frame, but most last about
+2 microseconds and run beside the passes: the time they held the GPU alone was 0.3 to 0.45 ms per
+frame. Read a pass's share of the GPU's timeline, not the sum of its intervals.
+
+### CPU profile
+
+`--cpu-profile` samples the page's main thread over each scene's window with V8's profiler (through
+the DevTools protocol, every 200 microseconds) and writes `<scene>.cpuprofile` to the run's folder,
+for DevTools' Performance panel or speedscope (`tools/render/profile-frame/cpuprofile.mjs`).
+summary.md lists the functions with the most self time (in the function itself) and the most
+total time (with it on the stack), in ms per frame of the window. Sampling slows the page's
+JavaScript a little: take frame times and stutters from a run without it.
+
 ### Acceptance
 
 `--accept` implies `--vsync` and judges per scene whether a frame interval holds: `--target` (16.7
