@@ -55,7 +55,7 @@ import { LAND, LandLattice } from './world/LandLattice.ts';
 import { walkPoints } from './world/WalkPath.ts';
 import { buildBamboo, bambooKinds, islandCulms } from './world/Bamboo.ts';
 import { plantIsland, type IslandPlants } from './world/IslandPlants.ts';
-import { pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
+import { bedSite, pickBed, STAND_KINDS, type PlantBed } from './world/PlantBed.ts';
 import { layHamlet, type HamletPlan } from './world/HamletPlan.ts';
 import { hamletFireLight, hamletLamp, hamletMesh } from './world/Hamlet.ts';
 import { BuiltProbes } from './world/BuiltProbes.ts';
@@ -532,7 +532,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// (`hamlet`: the test hamlet's houses on the bed's stretch, world/HamletPlan.ts, the bamboo
 	// cleared round them, and its fire's stand-in light)
 	if ( bed && params.has( 'hamlet' ) ) throw new Error( 'the plant bed and the test hamlet stand on one stretch: take one of them' );
-	const hamlet = params.has( 'hamlet' ) ? layHamlet( pickBed( data, island.landInfo.centroid ), surfaceHeights( data ) ) : null;
+	const hamlet = params.has( 'hamlet' ) ? layHamlet( bedSite( data, island.landInfo.centroid ), surfaceHeights( data ) ) : null;
 	island.hamlet = hamlet;
 	// the ambient probes round what people built (world/BuiltProbes.ts): the hamlet's houses and its
 	// fire's stand-in light, the game's buildings; no worker until something is built

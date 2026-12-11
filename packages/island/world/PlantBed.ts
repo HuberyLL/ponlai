@@ -179,6 +179,17 @@ const discPoints = ( x: number, z: number, r: number ) => {
 /** The bed on `data`'s land, its bearing from the land's `centroid` (see the header). */
 export function pickBed( data: WorldData, centroid: { x: number; z: number }, stand: { culms: readonly CulmSite[]; kinds: readonly StandKind[] } | null = null ): PlantBed {
 
+	const top = surfaceHeights( data ), { centre } = bedSite( data, centroid );
+	const bed = layBed( centre.x, centre.z, centroid, top );
+	return stand ? standOver( bed, stand.culms, stand.kinds, top ) : bed;
+
+}
+
+/** The bed's stretch alone, as `pickBed` finds it, without its plants: its centre and its frame
+ * (`toward` the coast from the land's centroid, `across` it). The test hamlet stands there
+ * (HamletPlan.ts). */
+export function bedSite( data: WorldData, centroid: { x: number; z: number } ): { centre: { x: number; z: number } } & Pick<PlantBed, 'toward' | 'across'> {
+
 	const top = surfaceHeights( data );
 	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
 	let best: { x: number; z: number; grove: number; fall: number } | null = null;
@@ -206,8 +217,16 @@ export function pickBed( data: WorldData, centroid: { x: number; z: number }, st
 
 	}
 	if ( ! best ) throw new Error( `PlantBed: no stretch of the land holds a disc of ${ BED.radius } m` );
-	const bed = layBed( best.x, best.z, centroid, top );
-	return stand ? standOver( bed, stand.culms, stand.kinds, top ) : bed;
+	return { centre: { x: best.x, z: best.z }, ...bedFrame( best.x, best.z, centroid ) };
+
+}
+
+// The bed's frame at ( x, z ): toward the coast from the land's centroid, and across it.
+function bedFrame( x: number, z: number, centroid: { x: number; z: number } ): { toward: { x: number; z: number }; across: { x: number; z: number } } {
+
+	const dx = x - centroid.x, dz = z - centroid.z, l = Math.hypot( dx, dz );
+	const toward = l > 1e-3 ? { x: dx / l, z: dz / l } : { x: 1, z: 0 };
+	return { toward, across: { x: - toward.z, z: toward.x } };
 
 }
 
@@ -266,9 +285,7 @@ function standOver( bed: PlantBed, culms: readonly CulmSite[], kinds: readonly S
 // the bed's rows and slots about its centre
 function layBed( x: number, z: number, centroid: { x: number; z: number }, top: ( x: number, z: number ) => number ): PlantBed {
 
-	const dx = x - centroid.x, dz = z - centroid.z, l = Math.hypot( dx, dz );
-	const toward = l > 1e-3 ? { x: dx / l, z: dz / l } : { x: 1, z: 0 };
-	const across = { x: - toward.z, z: toward.x };
+	const { toward, across } = bedFrame( x, z, centroid );
 	// the kind's slot in a row on the coast's side (+1) or behind (-1): the slots side by side along
 	// the row, each as wide as its kind's, the row centred on the bed's centre
 	const total = BED.kinds.reduce( ( sum, k ) => sum + k.width, 0 );
