@@ -17,7 +17,7 @@
 //   --aa m         an anti-aliasing mode or a list (default: the page's own mode)
 //   --q query      extra URL options for every page
 //   --steps list   the steps to run, in order (default rest,events,wind,idle,gui,camera,scale,resize,presets,pause);
-//                  also weather, bolt, preset:<name> and weather:<name>
+//                  also weather, bolt, preset:<name>, weather:<name> and quality:<tier>
 //   --frames n     the frames each step's counting window waits beyond its fixed 31 (default 20, at least 4)
 //   --out file     writes the results as JSON
 //   --compare f    judges every step against another run's JSON (the reference build, same options)
@@ -39,7 +39,10 @@
 // and `bolt` (a forced bolt in a storm) reach the parked weathers (packages/render/sky/Weather.ts
 // PARKED_WEATHER) and run only when `--steps` names them. `preset:<name>` and `weather:<name>` jump to
 // one preset or weather, so a load with `--q preset=midnight` and `--steps preset:sunrise` checks the
-// switch from night to day. The steps' waits are part of what is measured and stay fixed: the 60
+// switch from night to day. `quality:<tier>` applies that tier's row of the graphics table on the
+// running page (`__PONLAI__.applyQuality`, as the settings menu's preset does: every layer's runtime
+// settings), so a load with `--quality low` and `--steps quality:ultra` counts what a switch up builds.
+// The steps' waits are part of what is measured and stay fixed: the 60
 // frames, every step's seconds of running, the sky's bakes and the counting window.
 //
 // Pipelines are counted from WebGPU's device by the shared tracer (tools/render/pipeline-trace.mjs,
@@ -85,6 +88,7 @@ import { installScript } from './pipeline-trace.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
+import { GRAPHICS } from '../../app/Graphics.ts';
 
 const args = process.argv.slice( 2 );
 const opt = ( name, fallback = null ) => {
@@ -434,6 +438,17 @@ async function apply( page, step, notes ) {
 
 			}
 			break;
+		case 'quality': {
+
+			// a tier's whole row applied on the running page, as the menu's preset applies it
+			const row = GRAPHICS.table[ arg ];
+			if ( ! row ) throw new Error( `quality:${ arg }: no such tier` );
+			await page.evaluate( ( q ) => window.__PONLAI__.applyQuality( q ), row );
+			await settled( page );
+			await run( page, 1.5 );
+			break;
+
+		}
 		case 'preset':
 			await page.evaluate( ( preset ) => window.__PONLAI__.setPreset( preset ), arg );
 			await settled( page );
