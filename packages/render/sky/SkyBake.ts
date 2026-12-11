@@ -18,9 +18,10 @@ import type { Sky, SkyEndpoint } from './Sky.ts';
 // backticks with no file is this file's or Sky.ts's.
 //
 // Only the reflection panorama, environment and irradiance cross-fade between bakes. A periodic
-// bake on a running clock spreads over frames: its panoramas and irradiance in the frame that asks
-// for it, then the environment's PMREM conversion and its levels' filters one cube (six
-// render passes) a frame, published (with the same products as a whole bake) a few frames later. Explicit bakes
+// bake on a running clock spreads over frames, starting in the frame that asks for it: its cloud
+// layer, its panoramas in bands of at most BAND_PIXELS pixels, its irradiance, then the
+// environment's PMREM conversion and its levels' filters, one band or one cube (six render passes)
+// a frame, published (with the same products as a whole bake) some frames later. Explicit bakes
 // (presets, seeks, weather jumps, the first bake) and any bake while the scene clock is paused run
 // whole, so paused frames stay exact. A paused page keeps its last explicit bake's products, and
 // every explicit bake (the load's, a scene jump's, a seek's, a retune's) starts from the state
@@ -46,11 +47,23 @@ interface Bake {
 	environment: number | null;
 }
 
-// A step of a periodic bake spread over frames; `cost` counts its render passes.
+// A step of a periodic bake spread over frames; `cost` counts its render passes, a band of a
+// panorama (BAND_PIXELS) as a cube's six.
 export interface Slice {
 	cost: number;
 	run: () => void;
 }
+
+// Render passes of a periodic bake per frame: a frame takes whole steps up to this many passes, one
+// cube (six passes, one a face) or one band of a panorama.
+export const SLICE_PASSES = 6;
+
+// The most pixels of a panorama a periodic bake draws in one frame. Drawn whole in its first frame,
+// ultra's panoramas (the seen one 512 x 256, the environment's source 1024 x 512) took about 14 ms
+// of GPU time on a frame of about 28: a refresh missed at 30 fps every bake. A band of this size
+// took 1.2 ms of the seen panorama and 2.3 of the source (whose shader lends the land's light),
+// about what a cube of the environment's filter takes (1.1 to 1.9 ms).
+const BAND_PIXELS = 512 * 128;
 
 // A periodic bake whose frames stop coming (a stopped loop, a hidden page) completes after this
 // long, so it never holds the sky busy.
@@ -154,8 +167,23 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 }
 
 // The cloud layer, the panoramas (seen, the environment's source, irradiance probe) and the
-// irradiance integral.
+// irradiance integral, whole.
 export function renderPanoramas( sky: Sky, bake: Bake ): void {
+
+	for ( const step of panoramaSteps( sky, bake, Infinity ) ) step.run();
+
+}
+
+// The draws of renderPanoramas as steps, in its order: the cloud layer and the deck's irradiance;
+// each panorama, the two large ones (seen, the environment's source) in bands of at most `pixels`
+// pixels each; the irradiance probe's panorama with its integrals; the environment source's
+// harmonics. A bake that keeps the environment shown draws no source: only the environment's
+// filter and the harmonics read it. Each step sets the uniforms its draws read and restores the
+// renderer's target, so the steps of a periodic bake can run in separate frames. A band draws
+// over the rows before it (no clear) through the target's scissor; the frames between two bands
+// move the sky by a few thousandths of a degree (on a running page, a banded bake's panoramas
+// differed from a whole bake's as much as two whole bakes half a second apart did).
+function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 
 	const { state } = bake;
 	// The bake's powers of two, the layer's and the panoramas' at this moment (trackClouds, see
@@ -167,9 +195,24 @@ export function renderPanoramas( sky: Sky, bake: Bake ): void {
 	state.stops = stops;
 	if ( ! sky.initialized ) sky.endpoints[ 1 ].stops = stops;
 	sky.sourceStops = stops;
-	for ( const atlas of sky.initialized ? bake.environment !== null ? [ bake.environment ] : [] : [ 0, 1 ] ) sky.environmentStops[ atlas ] = stops;
-	const r = sky.renderer, prev = r.getRenderTarget();
-	try {
+	const atlases = sky.initialized ? bake.environment !== null ? [ bake.environment ] : [] : [ 0, 1 ];
+	for ( const atlas of atlases ) sky.environmentStops[ atlas ] = stops;
+	const r = sky.renderer;
+	const step = ( cost: number, work: () => void ): Slice => ( { cost, run: () => {
+
+		const previous = r.getRenderTarget();
+		try {
+
+			work();
+
+		} finally {
+
+			r.setRenderTarget( previous );
+
+		}
+
+	} } );
+	const steps = [ step( 2, () => {
 
 		r.setRenderTarget( state.clouds );
 		sky.upperQuad.render( r );
@@ -183,25 +226,70 @@ export function renderPanoramas( sky: Sky, bake: Bake ): void {
 
 		}
 		sky.bakeDeckIrradiance.value = state.deckIrradianceMap.texture;
-		// Both samplers must have distinct textures at the first material compilation:
-		// Three deduplicates texture uniforms by UUID, even for separate TextureNodes.
-		const panoramas = sky.initialized ? [ state.equirect, sky.reflectionSource, sky.small ] :
-			[ state.equirect, sky.endpoints[ 1 ].equirect, sky.reflectionSource, sky.small ];
-		for ( const rt of panoramas ) {
 
-			sky.irradiancePass.value = rt === sky.small ? 1 : 0;
-			sky.bakeStore.value = rt === sky.small ? 1 : 2 ** stops * storePress.store.value;
-			// Only the environment's source takes the island's light after sunset (`look.landSky`).
-			const lends = rt === sky.reflectionSource;
-			sky.bakeLandTint.value.copy( lends ? sky.landTint.value : NEUTRAL_TINT );
-			sky.bakeLandGain.value = lends ? sky.landGain.value : 1;
-			sky.bakeHaze.value = lends || rt === sky.small ? 1 : 0;
-			sky.bakeGlow.value = lends || rt === sky.small ? 0 : 1;
-			sky.bakeKeyFloor.value = lends || rt === sky.small ? 0 : 1;
-			r.setRenderTarget( rt );
-			( lends ? sky.landQuad : sky.quad ).render( r );
+	} ) ];
+	// The uniforms of the panorama `rt`'s draw.
+	const panoramaUniforms = ( rt: THREE.RenderTarget ) => {
+
+		sky.irradiancePass.value = rt === sky.small ? 1 : 0;
+		sky.bakeStore.value = rt === sky.small ? 1 : 2 ** stops * storePress.store.value;
+		// Only the environment's source takes the island's light after sunset (`look.landSky`).
+		const lends = rt === sky.reflectionSource;
+		sky.bakeLandTint.value.copy( lends ? sky.landTint.value : NEUTRAL_TINT );
+		sky.bakeLandGain.value = lends ? sky.landGain.value : 1;
+		sky.bakeHaze.value = lends || rt === sky.small ? 1 : 0;
+		sky.bakeGlow.value = lends || rt === sky.small ? 0 : 1;
+		sky.bakeKeyFloor.value = lends || rt === sky.small ? 0 : 1;
+		return lends ? sky.landQuad : sky.quad;
+
+	};
+	// Both samplers must have distinct textures at the first material compilation:
+	// Three deduplicates texture uniforms by UUID, even for separate TextureNodes.
+	const large = sky.initialized ? [ state.equirect, ...atlases.length > 0 ? [ sky.reflectionSource ] : [] ] :
+		[ state.equirect, sky.endpoints[ 1 ].equirect, sky.reflectionSource ];
+	for ( const rt of large ) {
+
+		const rows = Math.max( 1, Math.floor( pixels / rt.width ) );
+		if ( rt.height <= rows ) {
+
+			steps.push( step( SLICE_PASSES, () => {
+
+				const quad = panoramaUniforms( rt );
+				r.setRenderTarget( rt );
+				quad.render( r );
+
+			} ) );
+			continue;
 
 		}
+		for ( let y = 0; y < rt.height; y += rows ) steps.push( step( SLICE_PASSES, () => {
+
+			const quad = panoramaUniforms( rt );
+			const autoClear = r.autoClear;
+			rt.scissor.set( 0, y, rt.width, Math.min( rows, rt.height - y ) );
+			rt.scissorTest = true;
+			r.autoClear = false;
+			try {
+
+				r.setRenderTarget( rt );
+				quad.render( r );
+
+			} finally {
+
+				r.autoClear = autoClear;
+				rt.scissor.set( 0, 0, rt.width, rt.height );
+				rt.scissorTest = false;
+
+			}
+
+		} ) );
+
+	}
+	steps.push( step( 3, () => {
+
+		const quad = panoramaUniforms( sky.small );
+		r.setRenderTarget( sky.small );
+		quad.render( r );
 		for ( const irradiance of sky.initialized ? [ state.irradianceMap ] : [ state.irradianceMap, sky.endpoints[ 1 ].irradianceMap ] ) {
 
 			r.setRenderTarget( irradiance );
@@ -216,12 +304,9 @@ export function renderPanoramas( sky: Sky, bake: Bake ): void {
 
 		}
 
-	} finally {
-
-		r.setRenderTarget( prev );
-
-	}
-	sky.onEnvironmentSource?.( sky.reflectionSource.texture, sky.initialized ? bake.environment !== null ? [ bake.environment ] : [] : [ 0, 1 ], 2 ** - stops * storePress.read.value );
+	} ) );
+	steps.push( { cost: 1, run: () => sky.onEnvironmentSource?.( sky.reflectionSource.texture, atlases, 2 ** - stops * storePress.read.value ) } );
+	return steps;
 
 }
 
@@ -263,22 +348,26 @@ export function environmentSlices( sky: Sky, index: number ): Slice[] {
 
 }
 
-// Start a periodic bake over frames: the panoramas now, the rest from advance().
+// Start a periodic bake over frames: this frame's share now, the rest from advance().
 export function startSlices( sky: Sky, transitionSeconds: number ): void {
 
-	// eslint-disable-next-line ponlai/scene-clock -- the bake's time, a readout
-	const started = performance.now();
 	const weather = sky.weatherState ? { ...sky.weatherState } : null;
 	const bake = beginBake( sky, ++ sky.bakeVersion, false, transitionSeconds, weather );
-	renderPanoramas( sky, bake );
-	sky.readIrradiance( bake.state, bake.version );
-	sky.slices = bake.environment === null ? [] : environmentSlices( sky, bake.environment );
+	const panoramas = panoramaSteps( sky, bake, BAND_PIXELS );
+	// the probe's irradiance is read back once its step has drawn it (the step before the harmonics)
+	const probe = panoramas[ panoramas.length - 2 ];
+	panoramas[ panoramas.length - 2 ] = { cost: probe.cost, run: () => {
+
+		probe.run();
+		sky.readIrradiance( bake.state, bake.version );
+
+	} };
+	sky.slices = [ ...panoramas, ...bake.environment === null ? [] : environmentSlices( sky, bake.environment ) ];
 	sky.slices.push( { cost: 0, run: () => publishBake( sky, bake ) } );
-	// eslint-disable-next-line ponlai/scene-clock -- the bake's time, a readout
-	sky.sliceMs = performance.now() - started;
+	sky.sliceMs = 0;
 	// A paused scene does it whole, so a paused frame never depends on how many frames ran.
 	if ( sky.clockStill ) finishSlices( sky );
-	else armSliceTimer( sky );
+	else runSlices( sky, SLICE_PASSES );
 
 }
 

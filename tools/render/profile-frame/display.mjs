@@ -2,7 +2,7 @@
 // camera drags, and the cadence and late frames read from them (docs/reference/profile-frame.md,
 // Display mode).
 
-import { quantile, r2 } from './stats.mjs';
+import { quantile, r2, stutterEvents } from './stats.mjs';
 import { sleep } from './machine.mjs';
 
 // ------------------------------------------------------------------ display mode
@@ -216,6 +216,10 @@ function cadence( intervals, refresh ) {
 
 }
 
+// How long after its animation frame a rendered frame may reach the display (the compositor's
+// frames in flight): a presented stutter this soon after a late rendered frame is that frame's.
+const PRESENT_LAG = 100;
+
 export function displayStats( events, { mark: name, sync, samples, pacing }, t0, t1 ) {
 
 	// the refresh period: the pacer's measure, else the median of the shortest vblank intervals
@@ -289,6 +293,16 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const presentedOk = Number.isFinite( offset ) && shown.length > 1;
 	const judged = presentedOk ? shown.slice( 1 ).map( ( t, i ) => [ t - shown[ i ], paceAt( t ) ] ).filter( ( [ x ] ) => x > 1 ) : rendered.slice( 1 ).map( ( k, i ) => [ k[ 0 ] - rendered[ i ][ 0 ], rendered[ i ][ 5 ] ?? 1 ] );
 	const late = judged.length ? judged.filter( ( [ x, pace ] ) => Math.max( 1, Math.round( x / refresh ) ) > pace ).length / judged.length : NaN;
+	// Stutters as the display showed them: the presented frames judged as the rendered ones are
+	// (stats.mjs stutterEvents). Rendered frames fall on vblanks however late the GPU finishes them,
+	// so a frame rendered on pace and presented a refresh late is seen only here: with a 40 fps cap at
+	// 120 Hz, ultra's frames (about 33 ms of GPU time each) were rendered every 4 refreshes while a
+	// fifth of them were shown after 3 and others after 5. A presented stutter is `rendered late`
+	// when a rendered frame missed its pace in the PRESENT_LAG before it (the run's stutters give
+	// that frame's cause), else `shown late`.
+	const renderedLate = rendered.slice( 1 ).filter( ( k, i ) => Math.round( ( k[ 0 ] - rendered[ i ][ 0 ] ) / refresh ) > ( rendered[ i ][ 5 ] ?? 1 ) ).map( ( k ) => k[ 0 ] );
+	const stutters = presentedOk ? stutterEvents( shown.slice( 1 ).map( ( t, i ) => ( { t, interval: t - shown[ i ] } ) ).filter( ( f ) => f.interval > 1 ), refresh,
+		( f ) => renderedLate.some( ( t ) => t <= f.t && t > f.t - PRESENT_LAG ) ? 'rendered late' : 'shown late' ) : null;
 	// the effective rate: rendered frames per second over the window, and the share at the fallback
 	const span = rendered.length > 1 ? ( rendered[ rendered.length - 1 ][ 0 ] - rendered[ 0 ][ 0 ] ) / 1000 : NaN;
 	const rate = span > 0 ? ( rendered.length - 1 ) / span : NaN;
@@ -297,6 +311,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 		refresh: r2( refresh ), pacing, late: r3( late ), rate: r2( rate ), fallback: r3( fallback ),
 		rendered: cadence( renderedIntervals, refresh ),
 		presented: presentedOk ? cadence( presentedIntervals, refresh ) : null,
+		...( stutters ? { stutters } : {} ),
 		camera: { frames: changes.length, median: r3( quantile( changes, 0.5 ) ), p90: r3( quantile( changes, 0.9 ) ), p99: r3( quantile( changes, 0.99 ) ), over25: r3( changes.filter( ( x ) => x > 0.25 ).length / Math.max( changes.length, 1 ) ) },
 	};
 
@@ -357,4 +372,4 @@ export const fpsText = ( d ) => Number.isFinite( d?.rate ) ? `${ d.rate } fps${ 
 export const pct = ( x ) => Number.isFinite( x ) ? `${ Math.round( x * 1000 ) / 10 } %` : '–';
 const refreshText = ( c ) => c ? Object.entries( c.refreshes ).map( ( [ k, v ] ) => `${ k }: ${ pct( v ) }` ).join( ', ' ) : '–';
 export const displayLog = ( scene, d ) => `${ scene.padEnd( 20 ) } display ${ d.refresh } ms refresh${ d.pacing ? `, paced to ${ d.pacing.divisor } (target ${ d.pacing.target }${ d.pacing.mode ? `, ${ d.pacing.mode }, ${ d.pacing.falls } falls, ${ d.pacing.returns } returns` : '' })` : '' }: ${ fpsText( d ) }; rendered ${ refreshText( d.rendered ) } (cadence changes ${ pct( d.rendered.cadenceChanges ) }); ` +
-	`presented ${ refreshText( d.presented ) } (cadence changes ${ pct( d.presented?.cadenceChanges ) }, max ${ d.presented?.max ?? '–' } ms); camera speed change per frame median ${ pct( d.camera.median ) }, p90 ${ pct( d.camera.p90 ) }, over 25 % ${ pct( d.camera.over25 ) }`;
+	`presented ${ refreshText( d.presented ) } (cadence changes ${ pct( d.presented?.cadenceChanges ) }, max ${ d.presented?.max ?? '–' } ms${ d.stutters ? `, ${ d.stutters.count } stutters shown` : '' }); camera speed change per frame median ${ pct( d.camera.median ) }, p90 ${ pct( d.camera.p90 ) }, over 25 % ${ pct( d.camera.over25 ) }`;

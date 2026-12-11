@@ -171,7 +171,7 @@ export function summarise( frames, { refresh = null, marks = [] } = {} ) {
 // refreshes it missed, its longest interval, the cause of that frame (`causeOf`) and the marks in
 // the 1.5 s before it (what an action costs can reach the display that much later: a pipeline
 // compiled in the GPU process, a queue of frames, work resumed after a read-back).
-const STUTTER_WINDOW = 1000, MARK_AFTER = 1500;
+const STUTTER_WINDOW = 1000, MARK_AFTER = 1500, LIST_MAX = 60;
 export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 
 	const n = frames.map( ( f ) => Math.max( 1, Math.round( f.interval / refresh ) ) );
@@ -209,7 +209,9 @@ export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 	return {
 		refresh: r2( refresh ), count: events.length, missed: events.reduce( ( a, e ) => a + e.missed, 0 ),
 		lateFrames: events.reduce( ( a, e ) => a + e.frames, 0 ), perMinute: r2( events.length / seconds * 60 ), causes,
-		list: events.slice( 0, 60 ).map( ( { at, ...e } ) => e ),
+		// every event up to LIST_MAX; past that the LIST_MAX that missed the most, in time order (the
+		// long freezes of a play run's actions among a minute's single refreshes)
+		list: ( events.length <= LIST_MAX ? events : [ ...events ].sort( ( a, b ) => b.missed - a.missed || a.at - b.at ).slice( 0, LIST_MAX ).sort( ( a, b ) => a.at - b.at ) ).map( ( { at, ...e } ) => e ),
 	};
 
 }
