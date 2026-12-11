@@ -141,7 +141,7 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		if ( marks.length ) log( `${ scene.padEnd( 20 ) } played: ${ marks.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ ( ( m.at - t0 ) / 1000 ).toFixed( 1 ) } s` ).join( ', ' ) }` );
 		if ( regained ) log( `${ scene.padEnd( 20 ) } a drag lost its pointer to an event the run did not send (the system cursor's?) ${ regained } time(s); pressed again` );
 		const t1 = await frames.now();
-		const cpuProfile = cpu ? await cpu.stop( path.join( OUT, `${ scene }${ shotSuffix }.cpuprofile` ), frames.in( t0, t1 ).length ) : null;
+		const cpuProfile = cpu ? await cpu.stop() : null;
 		const sampled = sampler ? await sampler.stop() : null;
 		const displayed = trace ? displayStats( await trace.end(), sampled, t0, t1 ) : undefined;
 		await checkState( page, scene );
@@ -160,7 +160,7 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		const origin = await frames.origin();
 		const r = { ...summarise( list, { refresh: displayed?.refresh ?? ( VSYNC ? HEADLESS_REFRESH : null ), marks } ), profiler: { ...info, utilisation }, switch: sw, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, window: { at: [ origin + t0, origin + t1 ] } };
 		if ( displayed ) r.display = displayed;
-		if ( cpuProfile ) r.cpuProfile = cpuProfile;
+		if ( cpuProfile ) r.cpuProfile = cpuProfile.write( path.join( OUT, `${ scene }${ shotSuffix }.cpuprofile` ), r.frames );
 		if ( marks.length ) r.play = marks.map( ( m ) => ( { ...m, t: r2( ( m.at - t0 ) / 1000 ) } ) );
 		if ( recording ) {
 

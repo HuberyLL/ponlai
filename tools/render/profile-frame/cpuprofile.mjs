@@ -11,7 +11,8 @@ import path from 'node:path';
 // the sampling interval (µs) and how many functions each table keeps
 const INTERVAL = 200, TOP = 25;
 
-/** Starts sampling `page`'s main thread; `stop( file )` writes the profile and returns its summary. */
+/** Starts sampling `page`'s main thread; `stop()` ends it and returns `write( file, frames )`, which
+ * writes the profile and returns its summary per frame of the window. */
 export async function startCpuProfile( page ) {
 
 	const cdp = await page.context().newCDPSession( page );
@@ -20,12 +21,20 @@ export async function startCpuProfile( page ) {
 	await cdp.send( 'Profiler.start' );
 	return {
 
-		async stop( file, frames ) {
+		async stop() {
 
 			const { profile } = await cdp.send( 'Profiler.stop' );
 			await cdp.detach();
-			fs.writeFileSync( file, JSON.stringify( profile ) );
-			return { file: path.basename( file ), ...summariseProfile( profile, frames ) };
+			return {
+
+				write( file, frames ) {
+
+					fs.writeFileSync( file, JSON.stringify( profile ) );
+					return { file: path.basename( file ), ...summariseProfile( profile, frames ) };
+
+				},
+
+			};
 
 		},
 
