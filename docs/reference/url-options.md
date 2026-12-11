@@ -540,7 +540,8 @@ the island's or the game's.
     their shadow map.
   - `groundCast:false`, `groundShadow:false`, `grassShadow:false`, `grassClumps:false`.
   - `shadowWind:false` makes the plants cast their shadows in their rest pose, and the sun's shadow
-    map goes back to its stepped redraws. It is live, so `--toggle "s.flags.shadowWind = on"` times
+    map goes back to its stepped redraws; `shadowWind:true` casts the swayed pose. Either overrides
+    the tier's `shadowWind` (low's is off). It is live, so `--toggle "s.flags.shadowWind = on"` times
     the swaying shadows.
   - The meadow's construction, read at load: `grassDensity:<k>` (scales the blades per m^2 over the
     meadow's 125), `grassWidth:<k>`, and `grassLod:false` (no thinning of the far blades, which is

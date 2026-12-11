@@ -11,8 +11,8 @@ type V3 = THREE.Node<'vec3'>;
 //
 // The plants cast their shadows in their swayed pose, so the shadows move with them, and receive
 // them in the same pose: a leaf cast in one pose and looked up in another would put its own shadow
-// beside itself (acne and flicker as it sways). `flags.shadowWind = false` casts and receives in the
-// rest pose instead (see below), which keeps thin leaves from moving across shadow texels.
+// beside itself (acne and flicker as it sways). Without the swaying shadows (SunShadow.ts `swaying`:
+// the tier's `shadowWind`, or `flags.shadowWind`) they cast and receive in the rest pose instead (see below), which keeps thin leaves from moving across shadow texels.
 // Returns the rest pose in world space for any other light term that must stay as still.
 // castMask (per vertex, 0 or 1) keeps parts out of the shadow map: stems and stalks are a few
 // millimetres across, well under a texel, so the map could only show them as dashes that come
@@ -34,9 +34,11 @@ type V3 = THREE.Node<'vec3'>;
 // cost and the MV-UNIT check's "source off".
 //
 // The pose is a switch: each caster's shadow position, and the position each receiver looks its
-// shadow up at, take the swayed pose while `shadowWindOn` is 1, which SunShadow.ts sets every frame from `flags.shadowWind` (on unless false,
+// shadow up at, take the swayed pose while `shadowWindOn` is 1, which SunShadow.ts sets every frame
+// from its `swaying` (the tier's `shadowWind`, overridden by `flags.shadowWind` when set,
 // debug/DebugFlags.ts) and which also makes it redraw the map every frame. Both poses share one
-// pipeline, so --toggle can time the swayed shadows within a page. The rest pose stays in
+// pipeline, so a tier's switch on a running page builds nothing and --toggle can time the swayed
+// shadows within a page. The rest pose stays in
 // `userData.castRest` for the passes that must keep it whatever the flag (the rain's collision map,
 // RainCollision.ts).
 export const shadowWindOn = uniform( 1 );

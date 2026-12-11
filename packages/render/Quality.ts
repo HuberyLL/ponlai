@@ -57,7 +57,7 @@
 // (`Sky.setCloudView`), the clouds' `setDome`, `setMarch` and `setShadowRefresh`,
 // `Sky.setEnvironmentCadence`, the environment's source (`Sky.setEnvironmentSource`), the sky bake
 // interval, the refracted sun's interval and `angleGate`, the rain's drop count and shading
-// (`setRainShading`), the sun's shadow map's size and its filter's disk, the size of the map of what moves, which screen-space shades run (the ambient
+// (`setRainShading`), the sun's shadow map's size, its filter's disk and the plants' pose in it, the size of the map of what moves, which screen-space shades run (the ambient
 // occlusion, the meadow's shadows and the contact shadows), the surfaces' anisotropic filtering, the
 // haze's grid's width and height, the lens effects (`Pipeline.setEffects`), the frame rate
 // (FramePacer). A module's own defaults are its construction's start (most of them high's): every
@@ -185,6 +185,13 @@ export interface QualityProfile {
 	// runtime: the `sunShadowMap` part (lighting/SunShadow.ts `setMapSize`, the map drawn again from
 	// scratch)
 	sunShadowMap: number;
+	// whether the plants cast their shadows in their swayed pose, the sun's map redrawn every frame,
+	// or in their rest pose, the map redrawn only as the sun turns (lighting/SunShadow.ts): the
+	// shadows then stand still while the plants sway. Off saves the map's redraw (0.6 to 0.8 ms on
+	// every tier at 4K output); off on low alone
+	// runtime: the `shadowWind` part (lighting/SunShadow.ts `swaying`, read every frame; one pipeline
+	// draws both poses)
+	shadowWind: boolean;
 	// the points of the sun's soft shadow's disk (4, 8 or 16): the penumbra keeps its width, its grain
 	// is finer with more
 	// runtime: the `shadowFilter` part (lighting/SolarShadow.ts `setSunShadowFilter`: a uniform)
@@ -279,6 +286,7 @@ export const RUNTIME_PARTS = {
 	refractedSun: [ 'refractedSun' ],
 	swimmerShadows: [ 'swimmerShadows' ],
 	sunShadowMap: [ 'sunShadowMap' ],
+	shadowWind: [ 'shadowWind' ],
 	shadowFilter: [ 'shadowFilter' ],
 	movingShadows: [ 'movingShadowMap' ],
 	seaMirror: [ 'water.mirrorScale' ],
@@ -338,6 +346,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 4096,
+		shadowWind: true,
 		shadowFilter: 16,
 		movingShadowMap: 4096,
 		textureFiltering: 16,
@@ -371,6 +380,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 2048,
+		shadowWind: true,
 		shadowFilter: 8,
 		movingShadowMap: 2048,
 		textureFiltering: 8,
@@ -394,7 +404,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 	// Medium and low: each a step down every preset option takes (GraphicsOptions.ts `levels`),
 	// chosen from a sweep of each setting against high at 4K output (profile-frame toggles;
 	// docs/reference/profile-frame.md, Presets). The switches (the ambient occlusion, the meadow's
-	// shadows, the contact shadows) are off on low alone; the multi-level settings take a cheaper
+	// shadows, the contact shadows, the plants' swaying shadows) are off on low alone; the multi-level settings take a cheaper
 	// value per step. With the upscalers' ratios
 	// (1.7 and 2) and those switches, medium takes about 0.87 of high's GPU time and low about 0.72:
 	// about half of high's frame does not follow the pixel count, and the settings that are left save
@@ -412,6 +422,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: true,
 		contactShadows: true,
 		sunShadowMap: 1536,
+		shadowWind: true,
 		shadowFilter: 8,
 		movingShadowMap: 1024,
 		textureFiltering: 4,
@@ -448,6 +459,8 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		meadowShadows: false,
 		contactShadows: false,
 		sunShadowMap: 1024,
+		// the shadows stand still while the plants sway (the map redrawn as the sun turns)
+		shadowWind: false,
 		shadowFilter: 4,
 		movingShadowMap: 0,
 		textureFiltering: 2,

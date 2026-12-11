@@ -32,10 +32,10 @@
 // `fsrSkipLumaInstability`) skips that FSR pass, read every frame: at load its outputs keep their
 // cleared 0s (an ablation's clip), and --toggle "s.flags.fsrSkipLumaInstability = on" times it.
 //
-// `shadowWind = false` casts the plants' shadows in their rest pose (vegetation/VegetationShadow.ts) and
-// brings back the sun's map's stepped redraws (lighting/SunShadow.ts); on unless false, the swayed
-// shadows redrawn every frame. Read every frame; its cost: node tools/render/profile-frame.mjs <url>
-// --toggle "s.flags.shadowWind = on".
+// `shadowWind` overrides the tier's `shadowWind` (Quality.ts) when set: false casts the plants'
+// shadows in their rest pose (vegetation/VegetationShadow.ts) and brings back the sun's map's stepped
+// redraws (lighting/SunShadow.ts), true the swayed shadows redrawn every frame. Read every frame; its
+// cost: node tools/render/profile-frame.mjs <url> --toggle "s.flags.shadowWind = on".
 //
 // `drawCull = false` lists every draw that a test of its own would leave out of a view (the plants'
 // empty levels, three/DrawingPipeline.ts), read every render; on unless false. `plantCullPass = false`
