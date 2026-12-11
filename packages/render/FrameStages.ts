@@ -150,6 +150,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 		if ( pipeline.exposurePending ) pending.push( 'exposure' );
 		if ( preExposure.pending ) pending.push( PRE_EXPOSURE_PENDING );
 		if ( ! ambientRelight.ready ) pending.push( 'ambient relight' );
+		if ( render.ambient.fading ) pending.push( 'ambient fade' );
 		return { signature: [ strikeSignature(), sunShadow.draws, refractedSun.draws ], stable: restStable(), pending, shown: host.shown() };
 
 	}
@@ -219,6 +220,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			pipeline.shafts.setSun( sky.sunDir, sky.sunColor );
 			pipeline.shafts.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
 			wind.update( render.paused ? 0 : dt, weather.state.windSpeed, weather.state.windDirection, weather.state.gustiness );
+			// the ambient probes' fade after they changed (lighting/AmbientVolume.ts)
+			render.ambient.advance( render.paused ? 0 : dt );
 			// Lightning follows the scene clock, so a paused frame holds its strike; it lights the clouds'
 			// march below, so it goes first.
 			// (the scene's render size: the canvas is larger while the frame is upscaled)

@@ -49,12 +49,12 @@ package's entry points (rule 11).
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
   in chunks, once, at load. What people build later is a solid the ambient light's probes see: the
   chunks round it bake their probes again on workers and replace them in the merged lattice
-  (`packages/island/world/BuiltProbes.ts`), a function of the land and what stands; the lamps
-  among it bake their light's bounce with them, which the relight adds. Beside the world, the
-  island holds its materials, its camera, the islanders, the creatures and its values for the
-  look's tables. Its stages fill the render pipeline's interfaces: they register its plant kinds,
-  its local lights, its scene events and its histories, and they pass the land's data to the render
-  pipeline.
+  (`packages/island/world/BuiltProbes.ts`), a function of the land and what stands, the light
+  fading to them over a second; the lamps among it bake their light's bounce with them, which the
+  relight adds. Beside the world, the island holds its materials, its camera, the islanders, the
+  creatures and its values for the look's tables. Its stages fill the render pipeline's
+  interfaces: they register its plant kinds, its local lights, its scene events and its histories,
+  and they pass the land's data to the render pipeline.
 - **The game** (`packages/game/`) is the game at `/`, in three parts:
   - The rules (`sim/`): the simulation in plain TypeScript, with no three.js or DOM. One tick is one
     game second, the state is the save, and one seeded random generator makes every random choice.

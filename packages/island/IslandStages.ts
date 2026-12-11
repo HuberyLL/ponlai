@@ -536,10 +536,10 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.hamlet = hamlet;
 	// the ambient probes round what people built (world/BuiltProbes.ts): the hamlet's houses and its
 	// fire's stand-in light, the game's buildings; no worker until something is built
-	island.builtProbes = new BuiltProbes( island.worldCache, render.ambient.lattice, ( lamps ) => {
+	island.builtProbes = new BuiltProbes( island.worldCache, render.ambient.lattice, ( change ) => {
 
-		render.ambient.setLamps( lamps );
-		render.ambient.probesChanged();
+		render.ambient.setLamps( change.lampRecords );
+		render.ambient.probesChanged( change.ranges, change.before );
 
 	} );
 	if ( hamlet ) {

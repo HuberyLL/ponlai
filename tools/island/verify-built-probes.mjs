@@ -21,7 +21,13 @@
 //   load      a chunk's probes baked alone with nothing built (`bakeChunkProbes`) equal its build's
 //             (`buildChunk`), bit for bit
 //   rebake    the touched chunks baked with the pieces and the lamp, written into the load's lattice
-//             and refilled (`writeChunkProbes`, `refillProbes`), equal the lattice merged from them
+//             and refilled round them alone (`writeChunkProbes`, `refillProbes` with their box),
+//             equal the lattice merged from them
+//   refill    a chunk's probes changed and refilled round it alone (`refillProbes` with its box)
+//             equal the whole lattice refilled, and what changed lies in the columns it reports
+//             and reaches out of the chunk
+//   ranges    every float the rebake changed lies in the columns that refill reports (`columnRanges`
+//             of them: what the render pipeline uploads again)
 //   removal   the load's probes written back and refilled give the load's lattice, bit for bit
 //   lamps     the lamps' records (`nameLampRecords`) are the same whatever order the chunks are
 //             given in; every valid lit probe's record is its bake's light; some probes the fill
@@ -48,7 +54,7 @@ import { landBounds, landHeight } from '../../packages/island/world/WorldShapes.
 import { layHamlet } from '../../packages/island/world/HamletPlan.ts';
 import { pieceBounds } from '../../packages/island/world/BuiltSolids.ts';
 import {
-	COLUMNS, LAMP_FLOATS, LEVELS, PROBE_WINDOW, SPACING, lampReaches, mergeProbes, nameLampRecords, refillProbes, writeChunkProbes,
+	COLUMNS, LAMP_FLOATS, LEVELS, PROBE_WINDOW, SPACING, chunkColumns, columnRanges, lampReaches, mergeProbes, nameLampRecords, refillProbes, writeChunkProbes,
 } from '../../packages/island/world/AmbientProbes.ts';
 import { LAMP_INDEX, LAMP_VEC4S, PROBE_STRIDE } from '../../packages/render/data.ts';
 import { verifyCache } from './verify-cache.mjs';
@@ -127,9 +133,57 @@ const rebaked = touched.map( ( [ ci, cj ] ) => ( { ci, cj, ...bakeChunkProbes( l
 const key = ( ci, cj ) => `${ ci },${ cj }`, byKey = new Map( rebaked.map( ( r ) => [ key( r.ci, r.cj ), r ] ) );
 const lattice = mergeProbes( loaded ), base = lattice.probes.slice();
 
-// rebake
+// Whether every float that differs between two lattices' probes lies in the ranges.
+const within = ( a, b, ranges ) => {
+
+	const inside = new Uint8Array( a.length );
+	for ( const [ start, count ] of ranges ) inside.fill( 1, start, start + count );
+	for ( let f = 0; f < a.length; f ++ ) if ( ! inside[ f ] && ! Object.is( a[ f ], b[ f ] ) ) return false;
+	return true;
+
+};
+
+// refill: a chunk's valid probes changed (doubled), refilled round it alone and over the whole
+// lattice; the chunk with the most valid probes on its border beside an invalid one outside it, so
+// the fill reaches out of it
+{
+
+	const { nx, ny, nz } = lattice, valid = ( i, j, k ) => lattice.probes[ ( ( ( k * ny + j ) * nx + i ) + 1 ) * PROBE_STRIDE - 1 ] > 0;
+	const edges = ( c ) => {
+
+		const b = chunkColumns( lattice, [ c ] );
+		let n = 0;
+		for ( let k = b.k0; k < b.k1; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = b.i0; i < b.i1; i ++ ) {
+
+			if ( ! valid( i, j, k ) ) continue;
+			for ( const [ a, c2 ] of [ [ i - 1, k ], [ i + 1, k ], [ i, k - 1 ], [ i, k + 1 ] ] ) {
+
+				const out = a < b.i0 || a >= b.i1 || c2 < b.k0 || c2 >= b.k1;
+				if ( out && a >= 0 && a < nx && c2 >= 0 && c2 < nz && ! valid( a, j, c2 ) ) n ++;
+
+			}
+
+		}
+		return n;
+
+	};
+	const chunk = loaded.reduce( ( best, c ) => edges( c ) > edges( best ) ? c : best, loaded[ 0 ] );
+	const doubled = chunk.ambient.map( ( v, f ) => f % PROBE_STRIDE < PROBE_STRIDE - 4 ? v * 2 : v );
+	const local = { ...lattice, probes: base.slice() }, whole = { ...lattice, probes: base.slice() };
+	writeChunkProbes( local, chunk.ci, chunk.cj, doubled );
+	writeChunkProbes( whole, chunk.ci, chunk.cj, doubled );
+	const columns = refillProbes( local, chunkColumns( local, [ chunk ] ) );
+	refillProbes( whole );
+	check( same( local.probes, whole.probes ), `refill: the chunk ${ chunk.ci }, ${ chunk.cj } (${ edges( chunk ) } valid probes on its border beside invalid ones) changed and refilled round it alone equals the whole lattice refilled` );
+	check( within( whole.probes, base, columnRanges( whole, columns ) ) && ! within( whole.probes, base, columnRanges( whole, chunkColumns( whole, [ chunk ] ) ) ), 'refill: what it changed lies in the columns it reports, and reaches out of the chunk' );
+
+}
+
+// rebake (refilled round the chunks written alone, as BuiltProbes.ts does)
+const box = chunkColumns( lattice, rebaked );
 for ( const r of rebaked ) writeChunkProbes( lattice, r.ci, r.cj, r.ambient );
-refillProbes( lattice );
+const refilled = refillProbes( lattice, box );
+check( within( lattice.probes, base, columnRanges( lattice, refilled ) ), 'ranges: every float the rebake changed lies in the columns the refill reports' );
 const expected = mergeProbes( loaded.map( ( c ) => byKey.has( key( c.ci, c.cj ) ) ? { ci: c.ci, cj: c.cj, ambient: byKey.get( key( c.ci, c.cj ) ).ambient } : c ) );
 check( same( lattice.probes, expected.probes ), 'rebake: the lattice written and refilled equals the one merged from the chunks baked with the pieces' );
 check( ! same( lattice.probes, base ), 'rebake: the pieces change the lattice' );
@@ -176,7 +230,7 @@ check( same( records, again ) && names.every( ( n, p ) => lattice.probes[ p * PR
 
 // removal
 for ( const c of loaded ) if ( byKey.has( key( c.ci, c.cj ) ) ) writeChunkProbes( lattice, c.ci, c.cj, c.ambient );
-refillProbes( lattice );
+refillProbes( lattice, box );
 const named = Array.from( { length: lattice.probes.length / PROBE_STRIDE }, ( _, p ) => lattice.probes[ p * PROBE_STRIDE + LAMP_INDEX ] ).filter( ( n ) => n !== 0 ).length;
 check( named === 0 && same( lattice.probes, base ), 'removal: the load\'s probes written back and refilled give the load\'s lattice, bit for bit' );
 

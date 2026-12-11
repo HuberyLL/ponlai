@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, clamp, cos, exp2, float, instanceIndex, int, ivec2, ivec3, log2, luminance as luma, max, mix, round, select, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, uvec3, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, clamp, cos, exp2, float, instanceIndex, int, ivec2, ivec3, log2, luminance as luma, max, mix, round, select, sin, smoothstep, storage, texture, textureLoad, textureStore, uint, uniform, uvec3, vec3, vec4 } from 'three/tsl';
 import type { AmbientTables } from '../look/AmbientLook.ts';
 import { ambient, overcastLandWeight } from './AmbientGrade.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
@@ -118,7 +118,9 @@ import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 //   times its degree 1 light at 50 to 62 degrees and 1.2 at 20, and a face turned level there 1.2
 //   times one turned up at 50 to 62 degrees, 0.9 at 20. A probe that names a lamps' record
 //   (ProbeFormat.ts LAMP_INDEX: what the static lamps round it light as one bounce, radiance
-//   coefficients baked at the lamps' light) adds it, times the volume's `lampScale`, unboosted. Their
+//   coefficients baked at the lamps' light) adds it, times the volume's `lampScale`, unboosted.
+//   While the volume fades from the probes before a change (AmbientVolume.ts `fade`), the probe's
+//   data and its lamps' light are mixed from theirs before, in a branch on the uniform. Their
 //   sum is convolved with the cosine lobe
 //   (Ramamoorthi and Hanrahan 2001) and deringed (p. 46) by the window that leaves its luminance
 //   nowhere below DERING_MARGIN.grid (0.006) of its mean, applied to the three channels. The bounced
@@ -861,6 +863,22 @@ export class AmbientRelight {
 			const probe = select( inBox, id, seaProbe ).toVar();
 			const base = probe.mul( uint( VEC4S ) ).toVar();
 			const P = Array.from( { length: VEC4S }, ( _, n ) => v.probes.element( base.add( uint( n ) ) ).toVar() as unknown as V4 );
+			// the fade from the probes before their last change (AmbientVolume.ts `fade`): their data
+			// mixed, all but where the probe was baked and the name of its lamps' record (the lamps'
+			// light fades below)
+			const lampVec4 = LAMP_INDEX >> 2, lampLane = lane( LAMP_INDEX );
+			If( v.fade.lessThan( 1 ), () => {
+
+				P.forEach( ( p, n ) => {
+
+					if ( n === META_VEC4 ) return;
+					const before = v.previous.element( base.add( uint( n ) ) );
+					if ( n !== lampVec4 ) { p.assign( mix( before, p, v.fade ) ); return; }
+					for ( const c of [ 'x', 'y', 'z', 'w' ] as const ) if ( c !== lampLane ) ( p[ c ] as F ).assign( mix( before[ c ], p[ c ], v.fade ) );
+
+				} );
+
+			} );
 			const coefficient = ( c: 'x' | 'y' | 'z' | 'w' ) => toMat3( P.slice( 0, 9 ).map( ( p ) => p[ c ] as F ) ).toVar() as unknown as M3;
 			const visibility = coefficient( 'x' );
 			const bounced = [ coefficient( 'y' ), coefficient( 'z' ), coefficient( 'w' ) ];
@@ -914,6 +932,16 @@ export class AmbientRelight {
 			const record = uint( max( named.sub( 1 ), 0 ) ).mul( uint( LAMP_VEC4S ) ).toVar();
 			const R = Array.from( { length: LAMP_VEC4S }, ( _, n ) => v.lamps.element( record.add( uint( n ) ) ).toVar() as unknown as V4 );
 			const lampWeight = select( named.greaterThan( 0.5 ), v.lampScale, float( 0 ) ).toVar();
+			// (in the fade: the record the probe named before, in the records before, mixed in)
+			If( v.fade.lessThan( 1 ), () => {
+
+				const was = v.previous.element( base.add( uint( lampVec4 ) ) )[ lampLane ] as F;
+				const wasRecord = uint( max( was.sub( 1 ), 0 ) ).mul( uint( LAMP_VEC4S ) ).toVar();
+				const wasWeight = select( was.greaterThan( 0.5 ), v.lampScale, float( 0 ) ).toVar();
+				R.forEach( ( r, n ) => r.assign( mix( v.previousLamps.element( wasRecord.add( uint( n ) ) ).mul( wasWeight ), r.mul( lampWeight ), v.fade ) ) );
+				lampWeight.assign( 1 );
+
+			} );
 			const lampPacked = ( f: number ) => R[ Math.floor( f / 4 ) ][ lane( f ) ] as F;
 			const L = [ 0, 1, 2 ].map( ( c ) => mul( toMat3( Array.from( { length: 9 }, ( _, i ) => lampPacked( i * 3 + c ) ) ), lampWeight ) );
 			const E = [ 0, 1, 2 ].map( ( n ) => shConvolve( add( add( D[ n ], I[ n ] ), L[ n ] ) ).toVar() as unknown as M3 );
