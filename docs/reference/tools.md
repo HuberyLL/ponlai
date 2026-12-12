@@ -51,7 +51,7 @@ Contents:
 | Question | Tool |
 | --- | --- |
 | Serve this worktree's app, or another commit's, without a port clash | `tools/kit/serve.mjs` |
-| Capture one screenshot of the app, with its diagnostics | `tools/kit/capture.mjs` |
+| Capture one screenshot of the app, with its diagnostics (`--headed`: on the real display, for what follows its refresh) | `tools/kit/capture.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |
