@@ -46,16 +46,16 @@ const HEADROOM = 2.8;
 // Each tier's GPU time as A + B * scale^2 (scale: render pixels per CSS pixel per axis), relative to
 // high's at its baseline (4/3, 1440p at 4K output) = 1, at 1920x1080 CSS. Fitted on the island at
 // noon (production build, timestamps on, on one GPU) from each tier at render scales 1, 4/3, 1.6 and
-// 2 (residuals under 0.15 ms): ultra 13.49 + 3.57 s^2 ms, high 11.13 + 3.07 s^2, medium 9.71 + 2.94
-// s^2, low 7.19 + 2.38 s^2. Each tier is predicted at its own baseline, the most it renders (its
+// 2 (residuals under 0.5 ms): ultra 13.66 + 3.36 s^2 ms, high 10.42 + 3.20 s^2, medium 9.60 + 2.88
+// s^2, low 7.17 + 2.10 s^2. Each tier is predicted at its own baseline, the most it renders (its
 // dynamic scale only goes below it). A measurement on the measured tier gives the GPU's speed; the
 // other tiers follow in these proportions (a GPU of another make may share its time out
 // differently, so the budget keeps headroom).
 const COST: Record<QualityTier, { fixed: number; pixel: number }> = {
-	ultra: { fixed: 0.812, pixel: 0.215 },
-	high: { fixed: 0.671, pixel: 0.185 },
-	medium: { fixed: 0.585, pixel: 0.177 },
-	low: { fixed: 0.433, pixel: 0.143 },
+	ultra: { fixed: 0.848, pixel: 0.208 },
+	high: { fixed: 0.647, pixel: 0.199 },
+	medium: { fixed: 0.595, pixel: 0.179 },
+	low: { fixed: 0.445, pixel: 0.130 },
 };
 // the view the fit was made at (CSS pixels): the per-pixel part follows the view's area
 const FIT_AREA = 1920 * 1080;
