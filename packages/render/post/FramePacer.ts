@@ -49,12 +49,18 @@
 // by frame intervals and has no cost model), on a tier without the dynamic scale (medium), or under
 // `aa=gt`; a page already fallen stays at the fallback while it does not steer.
 // A fixed rate (`setRate( fps )`, `?frameRate=<fps>`) never steps. It is a cap: the fastest
-// whole-divisor rate not above fps (1 % of tolerance), every refresh when fps is at or above the
-// refresh, picked again when the refresh's estimate changes (a fixed 72 on a window moved to a
-// 120 Hz display holds 60). For a settings menu: `choices()` lists the rates the display holds
-// evenly (read it when the menu opens: until about 30 animation frames have measured the refresh it
-// lists a 60 Hz display's [60, 30]), `mode` and `rate` the choice ('auto', or the fixed fps), `fps`
-// the rate held now, `setRate()` sets it at any time between frames. The pacer counts its own
+// whole-divisor rate not above fps (CAP_TOLERANCE over it allowed), every refresh when fps is at or
+// above the refresh, picked again when the refresh's estimate changes (a fixed 72 on a window moved
+// to a 120 Hz display holds 60). The tolerance is more than twice BOUNDARY: with 1 %, a rate set
+// right on a divisor's (40 at 120 Hz) took the slower divisor whenever the estimate read the
+// refresh a fraction of a percent fast, as a fresh estimate takes a boundary within BOUNDARY as
+// reached, and 40 ran at 30. A fixed divisor (`setDivisor( n )`, the settings menu's choice) holds
+// every n-th refresh on any display, never below MIN_CHOICE_FPS (on a slower display the largest
+// divisor at or above it). For a settings menu: `choices()` lists the divisors the display holds
+// at MIN_CHOICE_FPS or above with their rates (read it when the menu opens: until about 30
+// animation frames have measured the refresh it lists a 60 Hz display's), `mode` and `rate` the
+// choice ('auto', or the fixed rate), `fps` the rate held now, `setRate()` and `setDivisor()` set it
+// at any time between frames. The pacer counts its own
 // changes (`generation`: a new rate, a new divisor from the refresh, a reset), so the dynamic scale
 // drops what it measured at the old pace; `falls` and `returns` count only the scale's decisions.
 //
@@ -89,6 +95,8 @@ export const MIN_FALLBACK_FPS = 40;
 const MIN_CHOICE_FPS = 30;
 // how far (share of the period) the refresh's estimate must pass a divisor's boundary to change it
 const BOUNDARY = 0.01;
+// how far over a fixed rate (share) a divisor's rate may lie and still be taken (see the header)
+const CAP_TOLERANCE = 0.03;
 // the frames a paused page may keep queued on the GPU (see the header, "A paused page's queue")
 export const PAUSED_QUEUE = 2;
 
@@ -135,8 +143,9 @@ export class FramePacer {
 	private last = - Infinity;
 	private callback: FrameRequestCallback | null = null;
 	private pending = 0;
-	// the rate a fixed mode holds (fps; 0: every refresh)
+	// the rate a fixed mode holds (fps; 0: every refresh), or the divisor it holds (0: none)
 	private fixed = 0;
+	private fixedDivisor = 0;
 	private current: FrameRateMode;
 	// whether the refresh period has been measured yet
 	private measured = false;
@@ -204,11 +213,12 @@ export class FramePacer {
 
 	}
 
-	/** The rate chosen (fps): the tier's in 'auto', the chosen one if fixed; 0 renders on every
-	 * refresh, unpaced. */
+	/** The rate chosen (fps): the tier's in 'auto', the chosen one if fixed (a fixed divisor's at the
+	 * measured refresh); 0 renders on every refresh, unpaced. */
 	get rate(): number {
 
-		return this.current === 'auto' ? this.target : this.fixed;
+		if ( this.current === 'auto' ) return this.target;
+		return this.fixedDivisor > 0 ? 1000 / ( this.base * this.period ) : this.fixed;
 
 	}
 
@@ -227,14 +237,14 @@ export class FramePacer {
 
 	}
 
-	/** The rates (fps) the display can hold evenly: the refresh over each whole divisor, from the
-	 * refresh down to MIN_CHOICE_FPS (a settings menu's list; the refresh rounded to a whole Hz; a 60 Hz
-	 * display's until the refresh is measured). */
-	choices(): number[] {
+	/** The divisors the display can hold evenly with their rates (fps): every whole divisor whose rate
+	 * is MIN_CHOICE_FPS or above, from 1 (every refresh) up (a settings menu's list; the refresh rounded
+	 * to a whole Hz; a 60 Hz display's until the refresh is measured). */
+	choices(): Array<{ divisor: number; fps: number }> {
 
 		const hz = Math.round( 1000 / this.period );
-		const list: number[] = [];
-		for ( let d = 1; hz / d >= MIN_CHOICE_FPS - 1e-6; d ++ ) list.push( Math.round( hz / d * 100 ) / 100 );
+		const list: Array<{ divisor: number; fps: number }> = [];
+		for ( let d = 1; hz / d >= MIN_CHOICE_FPS - 0.5; d ++ ) list.push( { divisor: d, fps: Math.round( hz / d * 100 ) / 100 } );
 		return list;
 
 	}
@@ -243,14 +253,31 @@ export class FramePacer {
 	 * on every refresh) or returns to 'auto'. Leaves the fallback (not a return: a new pace). */
 	setRate( rate: number | 'auto' ): void {
 
-		this.fallen = false;
-		if ( rate === 'auto' && this.target > 0 ) this.current = 'auto';
+		this.fixedDivisor = 0;
+		if ( rate === 'auto' && this.target > 0 ) this.hold( 'auto' );
 		else {
 
-			this.current = 'fixed';
 			this.fixed = rate === 'auto' ? 0 : Number.isFinite( rate ) && rate > 0 ? rate : 0;
+			this.hold( 'fixed' );
 
 		}
+
+	}
+
+	/** Holds every `divisor`-th refresh (fixed; at MIN_CHOICE_FPS or above, see the header). Leaves the
+	 * fallback (not a return: a new pace). */
+	setDivisor( divisor: number ): void {
+
+		if ( ! ( Number.isInteger( divisor ) && divisor > 0 ) ) throw new RangeError( `a frame divisor is a whole number from 1: ${ divisor }` );
+		this.fixedDivisor = divisor;
+		this.hold( 'fixed' );
+
+	}
+
+	private hold( mode: FrameRateMode ): void {
+
+		this.fallen = false;
+		this.current = mode;
 		this.setPeriod( this.period, true );
 		this.generation ++;
 
@@ -339,13 +366,15 @@ export class FramePacer {
 	}
 
 	// The divisor at a period: in 'auto' the nearest to the target, never more than a quarter above
-	// it; fixed, the fewest refreshes whose rate is not above the chosen one (0: every refresh).
+	// it; a fixed divisor, itself, or the largest whose rate is MIN_CHOICE_FPS or above; a fixed rate,
+	// the fewest refreshes whose rate is not above the chosen one (0: every refresh).
 	private divisorAt( period: number ): number {
 
-		const rate = this.rate;
+		if ( this.current === 'fixed' && this.fixedDivisor > 0 ) return Math.max( 1, Math.min( this.fixedDivisor, Math.floor( 1000 / ( ( MIN_CHOICE_FPS - 0.5 ) * period ) ) ) );
+		const rate = this.current === 'auto' ? this.target : this.fixed;
 		if ( ! ( rate > 0 ) ) return 1;
 		if ( this.current === 'auto' ) return Math.max( 1, Math.floor( 1000 / rate / period + 0.25 ) );
-		return Math.max( 1, Math.ceil( 1000 / ( rate * 1.01 ) / period - 1e-9 ) );
+		return Math.max( 1, Math.ceil( 1000 / ( rate * ( 1 + CAP_TOLERANCE ) ) / period - 1e-9 ) );
 
 	}
 

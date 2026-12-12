@@ -18,8 +18,10 @@
 // - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto`
 //   is that default; `frameRate=<fps>` holds a fixed rate (0 renders on every refresh: the
 //   profiler's uncapped runs, where the animation frames' intervals measure the work, not a display);
-//   `frameFallback=0` keeps 'auto' from falling back (A/B runs). A settings menu sets the rate
-//   through the pacer (`choices()`, `setRate()`, `mode`, `fps`).
+//   `frameFallback=0` keeps 'auto' from falling back (A/B runs). The player's choice, a share of
+//   the refresh (the tier's `frameDivisor`, 0 for auto), holds every n-th refresh where the URL sets no
+//   rate. A settings menu sets the rate through the pacer (`choices()`, `setDivisor()`, `setRate()`,
+//   `mode`, `fps`).
 // - A hidden page draws nothing: browsers stop a hidden tab's animation frames, but an app's
 //   embedded browser can keep running them (a page left in a hidden pane rendered at 60 fps and took
 //   half the GPU from the page on screen). The loop stops while the page is hidden and starts again
@@ -313,6 +315,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		rate: frameRateParam === null || frameRateParam === 'auto' ? 'auto' : Number( frameRateParam ),
 		allowFallback: params.get( 'frameFallback' ) !== '0',
 	} );
+	if ( frameRateParam === null && quality.frameDivisor > 0 ) pacer.setDivisor( quality.frameDivisor );
 	// the render scale each frame was drawn at and its periodic work (by three's frame id), for the
 	// GPU times read back later
 	const frameScales = new Map<number, { scale: number; heavy: number }>();

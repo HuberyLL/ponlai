@@ -376,8 +376,10 @@ what it is.
   应用 (only with a change waiting) and 返回. A list longer than the window scrolls, with a stroke
   at its right and its ends fading.
 - The pages, in their order:
-  - 显示: the display mode, the resolution, the dynamic resolution, the frame-rate cap, then under
-    画面 the brightness, its calibration, HDR, HDR's peak and paper white, the performance readout.
+  - 显示: the display mode, the resolution, the dynamic resolution, the frame rate (auto, or the
+    display's refresh and its halves, thirds and quarters at 30 fps or above, named by their
+    rates), then under 画面 the brightness, its calibration, HDR, HDR's peak and paper white, the
+    performance readout.
   - 画质: the preset and the detection, then the graphics options by 图像, 阴影, 光照, 场景 and 效果.
   - 操控: the camera's pan, rotation and zoom speeds, the turn's inversion and the pan at the
     screen's edge.

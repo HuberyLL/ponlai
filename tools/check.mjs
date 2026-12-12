@@ -45,7 +45,7 @@
 // verify-game, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
 // flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
 // verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's verify-framegraph,
-// verify-day-cycle, verify-graphics-options, verify-weather-state, verify-wind,
+// verify-day-cycle, verify-graphics-options, verify-frame-pacer, verify-weather-state, verify-wind,
 // verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
 // (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
 // Markdown file is staged. Then the fish schools', the birds' and the crabs' simulations on the
@@ -169,6 +169,7 @@ const cheap = [
 	[ 'verify-framegraph', node( 'render/verify-framegraph.mjs' ) ],
 	[ 'verify-day-cycle', node( 'render/verify-day-cycle.mjs' ) ],
 	[ 'verify-graphics-options', node( 'render/verify-graphics-options.mjs' ) ],
+	[ 'verify-frame-pacer', node( 'render/verify-frame-pacer.mjs' ) ],
 	[ 'verify-weather-state', node( 'render/verify-weather-state.mjs' ) ],
 	[ 'verify-wind', node( 'render/verify-wind.mjs' ) ],
 	[ 'verify-local-lights', node( 'render/verify-local-lights.mjs' ) ],

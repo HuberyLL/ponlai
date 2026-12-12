@@ -59,6 +59,9 @@ export interface GraphicsControl {
 	detect( into: 'play' | 'title' ): void;
 	/** the output's size in device pixels (the canvas's), which the resolution's choices are offered below */
 	output(): { width: number; height: number };
+	/** the shares of the display's refresh the frame rate's choices are offered at, each with its rate
+	 * (render/post/FramePacer.ts `choices()`: 30 fps or above) */
+	frameRates(): ReadonlyArray<{ divisor: number; fps: number }>;
 	/** the display mode (the Fullscreen API) */
 	fullscreen(): boolean;
 	setFullscreen( on: boolean ): void;

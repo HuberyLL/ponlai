@@ -272,8 +272,8 @@ export class SettingsPage {
 	private addOption( page: Page, option: GraphicsOption ): void {
 
 		const { graphics } = this.context, { id } = option;
-		const sizes = id === 'resolution';
-		const choices = sizes ? () => this.sizes() : () => option.choices.map( ( c ) => ( { id: c.id, words: choiceOf( id, c.id ) } ) );
+		const sizes = id === 'resolution', rates = id === 'frameRate';
+		const choices = sizes ? () => this.sizes() : rates ? () => this.rates() : () => option.choices.map( ( c ) => ( { id: c.id, words: choiceOf( id, c.id ) } ) );
 		const record = () => graphics.record.options;
 		// an option's off: the choice that sets each of its fields false (a switch's `off`, a levelled
 		// switch's low)
@@ -287,7 +287,8 @@ export class SettingsPage {
 			flare: () => isOff( 'bloom' ),
 		};
 		const off = inactive[ id ], shownOff = offOf( option );
-		this.addStepper( page, id, choices, sizes ? () => this.shownHeight() : () => off?.() && shownOff !== undefined ? shownOff : record()[ id ], ( c ) => graphics.set( id, c ), { inactive: off } );
+		const current = sizes ? () => this.shownHeight() : rates ? () => this.shownRate() : () => off?.() && shownOff !== undefined ? shownOff : record()[ id ];
+		this.addStepper( page, id, choices, current, ( c ) => graphics.set( id, c ), { inactive: off } );
 
 	}
 
@@ -391,6 +392,29 @@ export class SettingsPage {
 			} ) );
 
 		}
+
+	}
+
+	// ------------------------------------------------------------------ the frame rate's choices
+
+	// auto, then each share of the display's refresh it holds at 30 fps or above, named by its rate
+	// (120, 60, 40, 30 at 120 Hz; 144, 72, 48, 36 at 144 Hz)
+	private rates(): Choice[] {
+
+		const option = this.context.graphics.options.find( ( o ) => o.id === 'frameRate' )!;
+		const offered = new Map( this.context.graphics.frameRates().map( ( r ) => [ String( r.divisor ), r.fps ] ) );
+		return option.choices.filter( ( c ) => c.id === 'auto' || offered.has( c.id ) ).map( ( c ) => ( {
+			id: c.id, words: c.id === 'auto' ? choiceOf( 'frameRate', 'auto' ) : t( 'front.option.frameRate.rate', { fps: Math.round( offered.get( c.id )! * 10 ) / 10 } ),
+		} ) );
+
+	}
+
+	// the frame rate's choice as it shows: a stored share this display does not offer (every fourth
+	// refresh, 15 fps at 60 Hz) runs at the slowest it offers (FramePacer `setDivisor`)
+	private shownRate(): string {
+
+		const stored = this.context.graphics.record.options.frameRate, offered = this.rates();
+		return offered.some( ( c ) => c.id === stored ) ? stored : offered[ offered.length - 1 ].id;
 
 	}
 

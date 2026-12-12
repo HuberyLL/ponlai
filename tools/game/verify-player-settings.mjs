@@ -65,8 +65,9 @@ for ( const file of readdirSync( catalogues ).filter( ( f ) => f.endsWith( '.jso
 	for ( const o of GRAPHICS.options ) {
 
 		has( `front.option.${ o.id }.name` );
-		// (a resolution is named by its size)
+		// (a resolution is named by its size, a frame rate's share of the refresh by its rate)
 		if ( o.id === 'resolution' ) has( 'front.option.resolution.size' );
+		else if ( o.id === 'frameRate' ) { has( 'front.option.frameRate.rate' ); choice( o.id, 'auto' ); }
 		else for ( const c of o.choices ) choice( o.id, c.id );
 
 	}

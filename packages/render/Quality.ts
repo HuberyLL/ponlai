@@ -227,6 +227,11 @@ export interface QualityProfile {
 	// every second refresh at 120 Hz), or 0 to render on every refresh
 	// read by: the app's frame loop (post/FramePacer.ts)
 	frameRate: number;
+	// the player's frame rate as a share of the display's refresh (post/FramePacer.ts `setDivisor`):
+	// 0 holds the tier's `frameRate` with its fallback, n renders on every n-th refresh (a tier's row
+	// is 0: a preset never sets it)
+	// read by: the app's frame loop (post/FramePacer.ts)
+	frameDivisor: number;
 	// the output's sharpening over each mode's own (RCAS's weight times this; 0 none, 1 the look's):
 	// the temporal modes' and the upscale's (native `aa=off` has none to scale)
 	// applied to: post/FSR.ts `setSharpening`
@@ -302,11 +307,11 @@ export const RUNTIME_PARTS = {
 
 /** The render pipeline's runtime settings no part applies, and who reads them: the frame each frame
  * (`frame`: the sky's bake interval), the frame's sizing (`sizing`: assemble/SceneFrame.ts
- * `setResolution`) and the pacer (`pacer`: its `setRate`). */
+ * `setResolution`) and the pacer (`pacer`: its `setRate` and `setDivisor`). */
 export const RUNTIME_READ: Readonly<Record<string, 'frame' | 'sizing' | 'pacer'>> = {
 	skyUpdateInterval: 'frame',
 	'render.dynamic.rows': 'sizing', 'render.dynamic.upscale': 'sizing', 'render.dynamic.pinned': 'sizing',
-	frameRate: 'pacer',
+	frameRate: 'pacer', frameDivisor: 'pacer',
 };
 
 /** The lens's effects (QualityProfile `effects`): the bloom, the flare and the vignette, on or off;
@@ -356,6 +361,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 1024,
 		frameRate: 60,
+		frameDivisor: 0,
 		sharpening: 1,
 		cloudView: { display: 0.6 },
 		cloudDome: { width: 2048, height: 512, strideX: 4, strideY: 8 },
@@ -390,6 +396,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 512,
 		frameRate: 60,
+		frameDivisor: 0,
 		sharpening: 1,
 		cloudView: { display: 0.45 },
 		cloudDome: { width: 1024, height: 256, strideX: 4, strideY: 8 },
@@ -432,6 +439,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		rainShading: { veilShells: 3, rippleLayers: 2 },
 		environmentSource: 256,
 		frameRate: 60,
+		frameDivisor: 0,
 		sharpening: 1,
 		cloudView: { display: 0.36 },
 		cloudDome: { width: 1024, height: 256, strideX: 8, strideY: 8 },
@@ -473,6 +481,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		// frames finished right at the compositor's deadline and were shown one or three refreshes
 		// apart in turn (a quarter of them), where unpaced they keep the refresh's own steps
 		frameRate: 0,
+		frameDivisor: 0,
 		sharpening: 1,
 		cloudView: { display: 0.3 },
 		cloudDome: { width: 768, height: 192, strideX: 8, strideY: 8 },

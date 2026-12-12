@@ -6,7 +6,7 @@
 // the two records build (Graphics.ts, the merged model's `graphicsProfile` and `changedSettings`),
 // over every layer's profile as this load built it, through the render pipeline's own setters (the
 // render's pixel counts, the upscaling and the dynamic resolution through the frame's sizing,
-// `setResolution`; the frame-rate cap through the pacer, `setRate`; the rest through the parts each
+// `setResolution`; the frame rate through the pacer, `setDivisor` or `setRate`; the rest through the parts each
 // layer registered, `applyQuality`, with the profile's other runtime settings as they stand; a
 // layer the page does not build, the island's under the title, is skipped there). A
 // preset of another tier than this load's applies the same way, its tier's own settings with it:
@@ -55,9 +55,16 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		for ( const path of changed ) setPath( runtime as unknown as Record<string, unknown>, path, profileAt( after, path ) );
 		const sizing = changed.filter( ( path ) => path.startsWith( 'render.dynamic.' ) );
 		if ( sizing.length && 'dynamic' in runtime.render ) frame.sizing.setResolution( runtime.render.dynamic, record.base );
-		// the rate this load built is the pacer's own (its fallback on a fast display stays), any other a fixed cap
-		if ( changed.includes( 'frameRate' ) ) frame.pacer.setRate( runtime.frameRate === render.quality.frameRate ? 'auto' : runtime.frameRate );
-		if ( changed.some( ( path ) => ! sizing.includes( path ) && path !== 'frameRate' ) ) render.applyQuality( runtime );
+		// the player's share of the refresh, else the tier's rate: the one this load built is the pacer's
+		// own (its fallback on a fast display stays), another tier's a fixed cap
+		const pacing = [ 'frameRate', 'frameDivisor' ];
+		if ( changed.some( ( path ) => pacing.includes( path ) ) ) {
+
+			if ( runtime.frameDivisor > 0 ) frame.pacer.setDivisor( runtime.frameDivisor );
+			else frame.pacer.setRate( runtime.frameRate === render.quality.frameRate ? 'auto' : runtime.frameRate );
+
+		}
+		if ( changed.some( ( path ) => ! sizing.includes( path ) && ! pacing.includes( path ) ) ) render.applyQuality( runtime );
 
 	};
 
@@ -89,6 +96,7 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 			reloadInto( game ? into : 'sea', { quality: null, lang: null } );
 
 		},
+		frameRates: () => frame.pacer.choices(),
 		// (an HDR load whose browser dropped the extended tone mapping offers none: post/Pipeline.ts `hdr`)
 		hdr: { display: HDR_DISPLAY && ( ! HDR || render.pipeline.hdr ), on: render.pipeline.hdr },
 		// (the address's own `hdr` dropped, so that the next load reads the stored choice; a page that
