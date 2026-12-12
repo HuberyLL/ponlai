@@ -14,6 +14,7 @@ import { CASCADE_OMEGA, FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
 import { waveDamping, type WaveDampingInputs } from './WaveDamping.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { SCATTERING } from './SeaOptics.ts';
+import { WAVE_EXTENTS, WAVE_RES } from './WaveReach.ts';
 import { shared } from '../shared.ts';
 import { compileInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
@@ -30,7 +31,8 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // their texels so they do not crawl) instead of every fragment that can be under the water reading
 // the FFT and the shore waves. Beyond the far map: a level sea. The long waves are the three
 // coarsest cascades' height and the two coarsest's slope, damped as the sea's surface is
-// (WaveDamping.ts), and the rock's reflected wave; none over dry land. The mean level is the two
+// (WaveDamping.ts), and the rock's reflected wave; none over dry land, so dry ground farther from
+// the water than a texel's diagonal reads none (WaveReach.ts). The mean level is the two
 // longest cascades' height, read coarser. They are read at level 0 within half a texel of their
 // edges, so neither the repeat wrap nor the mip chain reaches them.
 //
@@ -96,13 +98,13 @@ const ETA = 1 / 1.333;
 
 // the shared target's size, and its mip levels: the caustics' lookup blurs through three below the
 // base (the wave maps and the ground bounce read level 0 only)
-const RES = 512;
+const RES = WAVE_RES;
 const MIPS = 4;
 
 // the target's layers: a layer per wave map ( height - sea level, slope x, slope z, mean level - sea
 // level ), the caustics ( fine shallow, fine deep, broad shallow, broad deep ), the slopes the caustics
 // are drawn by there ( the fine layer's, the broad layer's ), then the ground bounce's map
-const WAVE_EXTENTS = [ 128, 1024 ];
+// (WAVE_EXTENTS: WaveReach.ts)
 const CAUSTICS_LAYER = WAVE_EXTENTS.length;
 const SLOPES_LAYER = CAUSTICS_LAYER + 1;
 const BOUNCE_LAYER = SLOPES_LAYER + 1;

@@ -99,7 +99,7 @@ import { compactMesh, simplifyIslandMesh } from './IslandSimplify.ts';
 import { makeRockSDF, placeStones } from './Stones.ts';
 import { floorAt, seabedFloor, FLOOR_BOTTOM, FLOOR_STEP } from './Bathymetry.ts';
 import { buildFloorTile, floorCells, landGround, SEABED_TILE, TILE_REACH, TILE_SIDE } from './SeabedTile.ts';
-import { casterColumns, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid } from './ChunkDerived.ts';
+import { casterColumns, dryIndex, groundGrid, submergedIndex, SEA_LEVEL, type GroundGrid, type WaterSplit } from './ChunkDerived.ts';
 import { scatterTop } from './Anchors.ts';
 import { groveSky, setGroveLand, setPlants } from './BambooGroves.ts';
 import { buildRimLip, ownTexels, rimGroundTile, RimLattice, RIM_PAD } from './RimGround.ts';
@@ -289,11 +289,15 @@ export interface ChunkData {
 	casters: [ number, number, number, number, number, number ];
 	// What the app derives from the meshes above, so it never walks their vertices (ChunkDerived.ts):
 	// the island's caster columns for the sun's map, the triangles of the island, the stones and the floor tile
-	// (of `floor.sea`) the refracted sun's map draws at `level` (null: all, or no mesh), and the
-	// island's ground grid for the camera. Empty grids where there is no island.
+	// (of `floor.sea`) the refracted sun's map draws at `level` (null: all, or no mesh), the
+	// island's ground grid for the camera and its triangles no water reaches. Empty grids where
+	// there is no island.
 	casterColumns: CasterColumns;
 	refracted: { level: number; island: Uint32Array | null; stones: Uint32Array | null; floor: Uint32Array | null };
 	ground: GroundGrid;
+	// the island's triangles split by whether the water can reach them, cut at SEA_LEVEL (null
+	// without island)
+	split: WaterSplit | null;
 	// of every buffer above, for the unchanged-chunk test
 	hash: string;
 	// ms per stage
@@ -641,6 +645,7 @@ export function buildChunk( window: LandField, ci: number, cj: number, options: 
 		island: islandMesh, stones, floor, anchors, lip, rimGround, shore, walk, surface, ambient,
 		casters: casterBox( islandMesh, stones.mesh ),
 		casterColumns: casterColumns( islandPositions ), refracted, ground: groundGrid( islandPositions ),
+		split: islandMesh && dryIndex( islandMesh.positions, islandMesh.indices, shore, box, SHORE_CELL ),
 		hash: '', timings,
 	};
 	mark( 'derived' );

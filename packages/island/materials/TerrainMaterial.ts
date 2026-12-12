@@ -228,12 +228,18 @@ interface Ctx {
 	 * takes it, y as the turf does (MeadowLayer.ts `meadowGroundRuns`). */
 	meadowRun?: THREE.Node<'vec2'> | null;
 	reefMap?: ReefMapNodes;
+	dry?: boolean;
 }
 // hex: hex-tiled stone and height-blended layers (the default; the URL option `terrainHex=0`
 // builds the plain tiling with smooth masks, as before)
 // a world field (WorldFields.ts): its texture or base node
 type FieldTexture = THREE.Texture | THREE.TextureNode;
-interface TerrainOptions { topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; reefMap?: ReefMapNodes }
+interface TerrainOptions {
+	topY?: number; vegetation?: boolean; rimGround?: FieldTexture; rimGroundXform?: THREE.Vector4; hex?: boolean; reefMap?: ReefMapNodes;
+	// for ground the water never reaches (world/World.ts): the underwater light leaves its water
+	// out (lighting/Underwater.ts `dry`), and the refracted sun's map neither shades it nor takes it
+	dry?: boolean;
+}
 
 function cliffSurface( { tex, shared, topY: level, vegetation, rimGround, rimGroundXform, hex, meadowRun }: Ctx ) {
 
@@ -1008,10 +1014,10 @@ class TurfLightingModel extends UnderwaterLightingModel {
 
 type TerrainVariant = ( hex: boolean, from?: THREE.NodeMaterial ) => THREE.MeshStandardNodeMaterial;
 
-export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, reefMap }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
+export function makeTerrainMaterial( kind: 'cliff' | 'seabed', tex: GroundTextures, shared: Shared, waveMaps: WaveMaps, shore: FieldTexture, { topY = 3.1, vegetation = true, rimGround, rimGroundXform, hex, reefMap, dry = false }: TerrainOptions = {} ): THREE.MeshStandardNodeMaterial {
 
 	const topYU = uniform( topY );
-	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, reefMap };
+	const ctx: Omit<Ctx, 'hex'> = { tex, shared, topY: topYU, vegetation, shore, rimGround, rimGroundXform: rimGroundXform ? uniform( rimGroundXform ) : undefined, reefMap, dry };
 	if ( kind === 'seabed' ) return buildTerrainMaterial( kind, { ...ctx, hex: false }, waveMaps );
 	// For an A/B inside one page, each cliff material can hand over its other variant (built on
 	// first use, sharing the uniforms) with the nodes RefractedSun installed on it:
@@ -1098,7 +1104,7 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	};
 
 	// (the sea floor's canopy is its seagrass, over it under the water)
-	const light = underwaterLight( shared, waveMaps, { aboveSun: vec3( surf.get( 'canopy' ) ), underSun: kind === 'seabed' ? surf.get( 'canopy' ) : undefined, specular: STONE_UNDER_WATER } );
+	const light = underwaterLight( shared, waveMaps, { aboveSun: vec3( surf.get( 'canopy' ) ), underSun: kind === 'seabed' ? surf.get( 'canopy' ) : undefined, specular: STONE_UNDER_WATER, dry: ctx.dry } );
 	// the ambient volume (lighting/AmbientSample.ts): degree 2 on the plateau, the cliffs and the
 	// stones, under the water too (lighting/Underwater.ts). At degree 1
 	// the volume's directionality boost turns the light the lit meadow bounces up against level
@@ -1109,7 +1115,10 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	const ambient = kind === 'seabed' ? null : { bands: 2 as const, kind: ctx.vegetation ? 'terrain' : 'stones' };
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => ( ambient?.kind === 'terrain' ? new TurfLightingModel( light, { ambient }, shared.swardTint, surf.get( 'sward' ) ) : new UnderwaterLightingModel( light, { ambient } ) );
 	writeMeter( mat );
-	mat.userData.refractedSolarReceiver = true;
+	mat.userData.refractedSolarReceiver = ! ctx.dry;
+	// The refracted sun's receivers above the water pass the sun's map a spread of 0, which filters
+	// with the wide disk at the fixed radius (SolarShadow.ts); the dry ground keeps that filter.
+	if ( ctx.dry ) mat.userData.sunSpread = float( 0 );
 	mat.userData.refractedSolarFloor = kind === 'seabed';
 	mat.userData.topY = topYU;
 	// whether the terrain carries the meadow's detail; not `userData.vegetation`, which tags the plants' materials (markVegetation)

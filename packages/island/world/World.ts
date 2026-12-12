@@ -18,6 +18,13 @@ import type { WorldFields } from './WorldFields.ts';
 //   the island as meshed, which holds the drawn mesh: the chunk's job simplifies it, its border
 //   locked, IslandSimplify.ts): the main thread walks none of the island's vertices. The meshes
 //   keep the chunks' order ( cj, ci ).
+// - A chunk's ground the water never reaches (ChunkDerived.ts `dryIndex`: above the sea level and
+//   farther from it than the wave maps put a wave) is drawn by a second mesh, a child of the
+//   chunk's with its attributes, box and caster columns, whose material leaves the light under the
+//   water out (TerrainMaterial.ts `dry`). The GPU keeps registers for a shader's costliest path
+//   even where no pixel takes it: the water's made the ground's shader spill on every pixel. The
+//   dry mesh draws neither into the refracted sun's map nor takes it, as none of its triangles
+//   reaches below the level its subsets are cut at.
 // - The stones and the sea floor stay one mesh each (ChunkMerge.ts), as every small kind does.
 // - What the chunks' jobs derived from the meshes comes back with them, keyed for its consumers:
 //   the island parts' caster columns (SunShadow.setCasters), the triangle subsets of the island
@@ -53,10 +60,11 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	const group = new THREE.Group();
 	group.name = 'world';
 	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform } );
+	const dryMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, dry: true } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
 	const island = new THREE.Group();
 	island.name = 'island';
-	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat ) );
+	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat, dryMat ) );
 	group.add( island );
 
 	// The sea floor's stones lie well under the surface, so they cannot shade anything lit
@@ -81,14 +89,29 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 }
 
 /** A land chunk's mesh (World.ts's rules above: world space, its box from its ground grid), with
- * what its job derived from it in `userData.part`. */
-function islandMesh( part: IslandChunk, material: THREE.Material ): THREE.Mesh {
+ * what its job derived from it in `userData.part`, its dry ground a child mesh. */
+function islandMesh( part: IslandChunk, material: THREE.Material, dryMaterial: THREE.Material ): THREE.Mesh {
 
-	const mesh = new THREE.Mesh( islandGeometry( part ), material );
+	const geometry = islandGeometry( part ), { wet, dry } = part.split;
+	const mesh = new THREE.Mesh( geometry, material );
 	mesh.name = `island ${ part.ci },${ part.cj }`;
 	mesh.castShadow = true;
 	mesh.receiveShadow = true;
 	mesh.userData.part = part;
+	if ( dry.length === 0 ) return mesh;
+	// (a chunk wholly dry is one mesh with the dry material)
+	if ( wet.length === 0 ) { mesh.material = dryMaterial; return mesh; }
+	geometry.setIndex( new THREE.BufferAttribute( wet, 1 ) );
+	const dryGeometry = new THREE.BufferGeometry();
+	for ( const [ name, attribute ] of Object.entries( geometry.attributes ) ) dryGeometry.setAttribute( name, attribute );
+	dryGeometry.setIndex( new THREE.BufferAttribute( dry, 1 ) );
+	dryGeometry.boundingBox = geometry.boundingBox;
+	dryGeometry.boundingSphere = geometry.boundingSphere;
+	const dryMesh = new THREE.Mesh( dryGeometry, dryMaterial );
+	dryMesh.name = `${ mesh.name } dry`;
+	dryMesh.castShadow = true;
+	dryMesh.receiveShadow = true;
+	mesh.add( dryMesh );
 	return mesh;
 
 }
@@ -128,6 +151,7 @@ function derive( world: WorldMeshes, data: WorldData ): void {
 		const part = mesh.userData.part as IslandChunk;
 		world.columns.set( mesh, part.columns );
 		world.subsets.set( mesh, part.refracted );
+		for ( const dry of mesh.children ) world.columns.set( dry, part.columns );
 		triangles += part.mesh.indices.length / 3;
 
 	}

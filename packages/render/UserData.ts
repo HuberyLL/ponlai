@@ -89,7 +89,7 @@ export const USER_DATA = {
 		means: 'a node that replaces the sun\'s map for the material',
 	},
 	sunSpread: {
-		on: 'material', sets: 'RefractedSun.ts bindTerrain', reads: 'SunShadow.ts',
+		on: 'material', sets: 'RefractedSun.ts bindTerrain; the island\'s TerrainMaterial.ts (its dry ground, a spread of 0)', reads: 'SunShadow.ts',
 		means: 'a node of the radius (m) the key light\'s map widens the material\'s penumbra by: the water\'s forward scattering along the light\'s path under the water',
 	},
 	screenShadow: {

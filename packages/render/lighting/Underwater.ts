@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, If, float, vec3, vec4, positionWorld, normalViewGeometry, cameraViewMatrix,
-	normalize, exp, dot, select, smoothstep, mix, max,
+	normalize, exp, dot, select, smoothstep, mix, max, bool,
 } from 'three/tsl';
 import type { Shared } from '../shared.ts';
 import type { WaveMaps } from '../ocean/WaveMaps.ts';
@@ -134,15 +134,24 @@ export interface UnderwaterOptions {
 	// at many heights; read on one plane the pattern lies over the canopy as over the floor, filtered
 	// over the pixel's footprint by the lookup.
 	causticsHeight?: F;
+	// A surface the water never reaches: above the sea level and farther from the water than the
+	// wave maps put a wave (ocean/WaveReach.ts). Its light is the air's alone, as the full model
+	// gives it there, with no read of the wave maps: the GPU keeps registers for a shader's
+	// costliest path even where no pixel takes it, and the path under the water made the ground's
+	// shader spill.
+	dry?: boolean;
 }
 
 /** The underwater light at `positionWorld` (see the header). */
-export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, underSun, specular = 1, swimmerShadows = true, causticsHeight }: UnderwaterOptions = {} ): UnderwaterLight {
+export function underwaterLight( shared: Shared, waveMaps: WaveMaps, { aboveSun, underSun, specular = 1, swimmerShadows = true, causticsHeight, dry = false }: UnderwaterOptions = {} ): UnderwaterLight {
 
 	// the water above this point: the long waves' surface for the key, the mean level for the
 	// ambient (the wave maps; a level sea above the water's reach)
 	const p = positionWorld;
 	const sigT = shared.sigA.add( shared.bb ); // kappa = a + bb
+	// (dry: what the model below gives where the wave maps hold no wave, bit for bit; the refracted
+	// direction stays, the model reading it only under the water)
+	if ( dry ) return { under: bool( false ), depth: shared.waterLevel.sub( p.y ), sun: aboveSun ?? vec3( float( 1 ) ), sunView: normalize( cameraViewMatrix.mul( vec4( refractedSunDirectionNode( shared.sunDir ), 0 ) ).xyz ), ambient: vec3( 1 ), kappa: sigT, diffuse: vec3( 1 ), specular: float( 1 ) };
 	const waves = waveMaps.wavesAt( p ).toVar();
 	const dSun = shared.waterLevel.add( waves.x ).sub( p.y ).toVar();
 	const dW = shared.waterLevel.add( waves.w ).sub( p.y ).toVar();

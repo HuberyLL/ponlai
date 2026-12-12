@@ -121,7 +121,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 	// --- meshes
 	const islands: IslandChunk[] = chunks.flatMap( ( c ) => c.island && c.island.indices.length > 0 ? [ {
 		ci: c.ci, cj: c.cj, mesh: c.island, columns: c.casterColumns, ground: c.ground,
-		refracted: { level: c.refracted.level, index: c.refracted.island },
+		refracted: { level: c.refracted.level, index: c.refracted.island }, split: c.split!,
 	} ] : [] );
 	const rocks: Rock[] = chunks.flatMap( ( c ) => c.stones.rocks );
 	const stones = mergeMeshes( chunks.map( ( c ) => c.stones.mesh ) );
