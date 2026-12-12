@@ -224,8 +224,10 @@ headless). At fixed shares of the window, the run turns the wind up, sends a fro
 places a building (on the game's page only, `--q game`), applies another tier's runtime settings and
 then the loaded tier's again (`applyQuality`, as the settings menu does), sends a front back to fair
 and calms the wind (`tools/render/profile-frame/play.mjs`). A stutter in the 1.5 s after one of
-these actions is named with it. The sky's periodic bakes run on wall time, so a long window covers
-many of them.
+these actions is named with it. The summary also counts the stutters of each stretch between two
+actions, named by the action that began it, so the stretch at the other tier's settings reads apart
+from the loaded tier's. The sky's periodic bakes run on wall time, so a long window covers many of
+them.
 
 Run it in three ways: with the render scale pinned (the default), with the dynamic resolution
 steering (`--unpinned`), and with a frame cap on a 120 Hz display (`--display --q frameRate=40`,
@@ -249,6 +251,20 @@ stays in the run's folder for Instruments to open (shader stages, memory traffic
 A trace is large and slow to write: a 5 s window at native 4K, uncapped, wrote 3.4 GB and took over
 two minutes after the window. Keep the window to a few seconds under vsync, for example
 `--scenes island-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
+
+Instruments shows only the GPU's time. In Blit Command encoders, which Dawn records for copies and
+queue writes, the trace listed about 100 encoders and 1 to 2.4 ms per frame, but most last about
+2 microseconds and run beside the passes: the time they held the GPU alone was 0.3 to 0.45 ms per
+frame. Read a pass's share of the GPU's timeline, not the sum of its intervals.
+
+### CPU profile
+
+`--cpu-profile` samples the page's main thread over each scene's window with V8's profiler (through
+the DevTools protocol, every 200 microseconds) and writes `<scene>.cpuprofile` to the run's folder,
+for DevTools' Performance panel or speedscope (`tools/render/profile-frame/cpuprofile.mjs`).
+summary.md lists the functions with the most self time (in the function itself) and the most
+total time (with it on the stack), in ms per frame of the window. Sampling slows the page's
+JavaScript a little: take frame times and stutters from a run without it.
 
 ### Acceptance
 

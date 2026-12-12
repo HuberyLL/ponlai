@@ -46,6 +46,8 @@
 //                          building placed on the game's page (`--q game`); stutters by cause
 //   --instruments t        metal | hitches: an Xcode Instruments trace of each window (Metal System
 //                          Trace or Animation Hitches), the GPU's encoders named by our passes
+//   --cpu-profile          sample the page's main thread over each window: a .cpuprofile and the
+//                          functions with the most self and total time per frame
 //   --accept               whether a frame interval holds, per scene; --target ms (default 16.7)
 //   --strict               with --accept, exit 1 on a FAIL
 //   --compare urlA urlB    A/B in alternating slices of two pages

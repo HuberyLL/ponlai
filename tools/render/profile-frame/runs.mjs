@@ -3,7 +3,7 @@
 
 import path from 'node:path';
 import { sampleGpuUtilisation } from '../../kit/gpu-lock.mjs';
-import { BLOCK, BLOCKS, DISPLAY, GAME_PAGE, INSTRUMENTS, PLAY, QUALITY, FRESH, LAG, MIN_SLICES, MOTION, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
+import { BLOCK, BLOCKS, CPU_PROFILE, DISPLAY, GAME_PAGE, INSTRUMENTS, PLAY, QUALITY, FRESH, LAG, MIN_SLICES, MOTION, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
 import { state } from './state.mjs';
 import { r2, sliceStats, summarise, welch } from './stats.mjs';
 import { beginScene, checkState, newRun, progress, sceneDone, step } from './guard.mjs';
@@ -13,6 +13,7 @@ import { displayLog, displayStats, driveUser, lateShare, poolDisplay, r3, startS
 import { topGroups } from './report.mjs';
 import { play } from './play.mjs';
 import { recordTrace, tracePasses } from './instruments.mjs';
+import { startCpuProfile } from './cpuprofile.mjs';
 
 // headless Chrome's refresh under vsync (ms)
 const HEADLESS_REFRESH = 1000 / 60;
@@ -134,11 +135,13 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 
 		}, { change: def.change ?? null } );
 		const recording = INSTRUMENTS ? recordTrace( INSTRUMENTS, OUT, scene, SECONDS, shotSuffix ) : null;
+		const cpu = CPU_PROFILE ? await startCpuProfile( page ) : null;
 		const [ utilisation, regained, marks ] = await Promise.all( [ sampleGpuUtilisation( Math.max( SECONDS - 0.5, 0.5 ) ), MOTION === 'user' ? driveUser( page, SECONDS ) : sleep( SECONDS * 1000 ),
 			PLAY ? play( page, SECONDS, { quality: QUALITY, game: GAME_PAGE } ) : [] ] );
 		if ( marks.length ) log( `${ scene.padEnd( 20 ) } played: ${ marks.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ ( ( m.at - t0 ) / 1000 ).toFixed( 1 ) } s` ).join( ', ' ) }` );
 		if ( regained ) log( `${ scene.padEnd( 20 ) } a drag lost its pointer to an event the run did not send (the system cursor's?) ${ regained } time(s); pressed again` );
 		const t1 = await frames.now();
+		const cpuProfile = cpu ? await cpu.stop() : null;
 		const sampled = sampler ? await sampler.stop() : null;
 		const displayed = trace ? displayStats( await trace.end(), sampled, t0, t1 ) : undefined;
 		await checkState( page, scene );
@@ -157,6 +160,7 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		const origin = await frames.origin();
 		const r = { ...summarise( list, { refresh: displayed?.refresh ?? ( VSYNC ? HEADLESS_REFRESH : null ), marks } ), profiler: { ...info, utilisation }, switch: sw, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, window: { at: [ origin + t0, origin + t1 ] } };
 		if ( displayed ) r.display = displayed;
+		if ( cpuProfile ) r.cpuProfile = cpuProfile.write( path.join( OUT, `${ scene }${ shotSuffix }.cpuprofile` ), r.frames );
 		if ( marks.length ) r.play = marks.map( ( m ) => ( { ...m, t: r2( ( m.at - t0 ) / 1000 ) } ) );
 		if ( recording ) {
 

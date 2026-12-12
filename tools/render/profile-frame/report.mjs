@@ -56,6 +56,34 @@ function stutterLines( scenes ) {
 	if ( Object.values( scenes ).some( ( r ) => r.play ) ) {
 
 		for ( const [ scene, r ] of Object.entries( scenes ) ) if ( r.play ) lines.push( `${ scene } played: ${ r.play.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ m.t } s` ).join( ', ' ) }`, '' );
+		for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+			for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
+
+				if ( st?.phases ) lines.push( `${ scene }${ label } by stretch (from the action that began it: stutters, per minute): ${ st.phases.map( ( p ) => `${ p.from } at ${ p.t } s for ${ p.seconds } s: ${ p.count }, ${ fmt( p.perMinute ) }` ).join( '; ' ) }`, '' );
+
+			}
+
+		}
+
+	}
+	return lines;
+
+}
+
+// The CPU profile's section (cpuprofile.mjs): per scene, its file and the functions with the most
+// self and total time per frame.
+function cpuProfileLines( scenes ) {
+
+	const lines = [ '### CPU profile', '',
+		'The page\'s main thread sampled over each window (V8\'s profiler; open the .cpuprofile in DevTools or speedscope). ms per frame of the window: busy, the samples in JavaScript, the engine and the browser\'s work on the thread; self, in the function itself; total, with it on the stack. Sampling slows the page a little: read frame times from a run without it.', '' ];
+	for ( const [ scene, r ] of Object.entries( scenes ) ) {
+
+		const c = r.cpuProfile;
+		if ( ! c ) continue;
+		lines.push( `${ scene }: ${ c.file }, ${ c.frames } frames, busy ${ fmt( c.busy ) } ms, idle ${ fmt( c.idle ) } ms per frame`, '',
+			'| self | ms | total | ms |', '|---|---|---|---|',
+			...c.self.map( ( x, i ) => `| ${ x.name } | ${ fmt( x.ms ) } | ${ c.total[ i ]?.name ?? '' } | ${ fmt( c.total[ i ]?.ms ) } |` ), '' );
 
 	}
 	return lines;
@@ -139,6 +167,7 @@ export function markdownProfile( meta, runs ) {
 		}
 		if ( Object.values( run.scenes ).some( ( r ) => r.stutters || r.display?.stutters ) ) lines.push( ...stutterLines( run.scenes ) );
 		if ( Object.values( run.scenes ).some( ( r ) => r.instruments ) ) lines.push( ...instrumentsLines( run.scenes ) );
+		if ( Object.values( run.scenes ).some( ( r ) => r.cpuProfile ) ) lines.push( ...cpuProfileLines( run.scenes ) );
 		const s = run.loads[ 0 ]?.startup;
 		if ( s ) lines.push( `Startup (${ k === 0 ? 'first load, cold shader cache' : 'first load of this run' }): ${ startupLine( s ) }`, '' );
 		const warm = run.loads.slice( 1 ).map( ( l ) => l.startup ).filter( Boolean );
