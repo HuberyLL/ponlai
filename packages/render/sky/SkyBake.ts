@@ -508,7 +508,7 @@ export function publishBake( sky: Sky, bake: Bake ): void {
 		// bits.) Each level is drawn as the prefilter draws one: a box around a cube camera.
 		const level = uniform( 0 );
 		const a = sky.environmentA.sample( positionWorldDirection ).level( level ), b = sky.environmentB.sample( positionWorldDirection ).level( level );
-		blendMat.fragmentNode = vec4( mix( a.rgb.mul( sky.environmentGainA ), b.rgb, sky.blend ), mix( a.a, b.a, sky.blend ) );
+		blendMat.fragmentNode = vec4( mix( a.rgb.mul( sky.environmentGainA ), b.rgb, sky.environmentBlendValue ), mix( a.a, b.a, sky.environmentBlendValue ) );
 		sky.environmentBlend = { mesh: new THREE.Mesh( new THREE.BoxGeometry( 5, 5, 5 ), blendMat ), camera: new THREE.CubeCamera( 1, 10, sky.envMap ), level };
 		sky.environment = pmremTexture( sky.envMap.texture );
 
@@ -524,7 +524,7 @@ export function publishBake( sky: Sky, bake: Bake ): void {
 	sky.blend.value = ! sky.initialized || sky.transitionDuration > 0 ? 0 : 1;
 	sky.equirect = state.equirect;
 	sky.initialized = true;
-	sky.publish( sky.blend.value );
+	sky.publish( sky.blend.value, true );
 	if ( sky.transitionDuration === 0 ) sky.front = sky.destination;
 	sky.onEnvironmentStore?.();
 
