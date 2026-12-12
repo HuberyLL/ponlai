@@ -46,6 +46,8 @@
 //                      as one instanced draw (packages/island/life/FloorLife.ts, FloorMaterial.ts)
 //   wave-maps          the caustics' splats at their four focal planes, each drawn as its grid's two
 //                      halves of triangles (packages/render/ocean/WaveMaps.ts)
+//   ocean-fft          the ocean FFT's kernels of a frame, its fields' mip chains included, and its spectrum
+//                      (packages/render/ocean/OceanFFT.ts)
 //   post               the exposure's meter, the bloom's levels and the local tone's grid and slicing
 //                      (packages/render/post/Metering.ts, Exposure.ts, PhysicalBloom.ts, LocalTone.ts)
 //   clouds             the panorama's march, shadow and view kernels on the page's atmosphere, with a

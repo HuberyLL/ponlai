@@ -341,11 +341,29 @@ by a thread count
 (`ocean/OceanFFT.ts`).
 
 **r187.** Each `renderer.compute()` call records a compute pass on a command encoder of its own,
-and an array of kernels shares one pass. Kernels that several objects dispatch before one view
+and an array of kernels shares one pass; pass the same array every frame, as three keeps a compute
+group's state by the array. Kernels that several objects dispatch before one view
 draws go in one call (`vegetation/PlantInstances.ts` `cullListed`): a pass for each plant kind
-took about 4 % more of a moving frame's GPU time over the island seen from the sea.
+took about 4 % more of a moving frame's GPU time over the island seen from the sea. Many small
+render passes cost more in the gaps between them than in their work: the ocean FFT's fields as
+render targets took a fragment pass per cascade and field and three's mip chain a render pass per
+level and layer (about 75 passes); as kernels in one compute pass, the same work took 2 % to 9 % less
+of the GPU's frame interval, most on the lowest tier (`ocean/OceanFFT.ts`).
 
 Check: none; judgement.
+
+### Storage textures' mip levels
+
+**r187.** Every texture node of one texture shares one binding: a node's uniform hash is its
+texture's uuid. A kernel that loads one mip level of a storage texture and stores into another then
+binds one view for both, and every store lands in the first node's level, without an error. Give
+each level and access a binding of its own (`util/OwnBinding.ts`). A storage node binds the one
+level it names (`setMipLevel`), and three makes no mip chain for a storage texture whose
+`mipmapsAutoUpdate` is false: a kernel makes it (`ocean/OceanFFT.ts`). Such a chain is the exact
+mean of each 2 x 2 texels; three's render-pass chain, a bilinear sample, rounds a half-float level
+differently in its last bit.
+
+Check: `tools/render/wgsl-build.mjs` lists each kernel's bindings (`ocean-fft`, `fsr3`).
 
 ## Buffers
 

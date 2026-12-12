@@ -16,6 +16,7 @@ import {
 	type Fsr3ShaderOptions, type Fsr3FramePlan, type Fsr3UpscalerGenerateReactiveConstants,
 } from './Host.ts';
 import * as R from './Resources.ts';
+import { ownBinding } from '../../util/OwnBinding.ts';
 
 // FSR 3's bindings: the constant buffers and resource callbacks by their upstream names.
 //
@@ -295,30 +296,9 @@ export class Fsr3Bindings {
 			node = storageTexture( this.texture( this.uavAliases.get( id ) ?? id ) as THREE.StorageTexture ) as N;
 			if ( mip !== 0 ) node.setMipLevel( mip );
 			if ( readWrite ) node.toReadWrite();
-			// three r187 shares one binding between texture nodes of the same texture (their uniform
-			// hash is the texture's uuid): every mip level's store then went through the first level's
-			// view (SPD's levels 1..5 landed in level 0's corner), and a kernel that samples a texture
-			// and stores into it would bind it once. Each UAV of a level and access is a binding of
-			// its own. (A store goes through a clone of the node, `textureStore`: clones keep the hash.)
-			const hash = `:fsr3-uav:${ mip }:${ readWrite ? 'rw' : 'w' }`;
-			const own = ( n: N ): void => {
-
-				n.getUniformHash = function ( this: { value: THREE.Texture } ) {
-
-					return this.value.uuid + hash;
-
-				};
-				const clone = n.clone;
-				n.clone = function ( this: N ) {
-
-					const c = clone.call( this );
-					own( c );
-					return c;
-
-				};
-
-			};
-			own( node );
+			// Each UAV of a level and access is a binding of its own (OwnBinding.ts): with one shared
+			// binding, SPD's levels 1..5 landed in level 0's corner.
+			ownBinding( node, `fsr3-uav:${ mip }:${ readWrite ? 'rw' : 'w' }` );
 			this.uavNodes.set( key, node );
 
 		}
