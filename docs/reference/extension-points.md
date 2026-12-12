@@ -48,6 +48,7 @@ The type is `VegetationKind` in `packages/render/vegetation/Registry.ts`. Its fi
 | `sunCaster` | Whether it casts into the sun's map. |
 | `rainBake` | Whether it is baked into the rain's collision map. |
 | `mirrored` | Whether the sea's mirror draws it (`packages/render/ocean/SeaMirror.ts`): false for what its reflection never shows. The tiers below high leave every plant kind out of it (`water.mirrorContent`). |
+| `mirrorPrepass` | Optional: whether the mirror draws it behind a depth prepass of its own, for crowns whose leaf cards lie deep over each other in the reflection (the bamboo's leaves, the pines' needles). Each of its draws then costs the main thread a second draw. |
 | `cost`, `testMode` | [The two declarations](#the-two-declarations). |
 
 The test scene `app/scenes/plants.ts` registers a kind without art of its own:

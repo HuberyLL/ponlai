@@ -89,13 +89,14 @@ export function invariantPosition( material: THREE.NodeMaterial ): void {
 // leaves' coverage band or the blades' dither, vegetation/Coverage.ts), nothing else; under the
 // temporal modes, a constant velocity of its own: `colorWrite = false` masks every attachment, so
 // the prepass writes no motion, and the copy need not compute the motion the scene's MRT would ask
-// of it (nor carry the varying).
-function depthMaterial( source: THREE.MeshStandardNodeMaterial ): THREE.MeshBasicNodeMaterial {
+// of it (nor carry the varying). The sea's mirror (ocean/SeaMirror.ts `mirrorMaterial`) takes one
+// for its clones, `mirror` set: their alpha test, without the dither, and no motion of its own.
+export function depthMaterial( source: THREE.MeshStandardNodeMaterial, mirror = false ): THREE.MeshBasicNodeMaterial {
 
 	const m = new THREE.MeshBasicNodeMaterial( { side: source.side } );
 	m.positionNode = source.positionNode;
 	m.opacityNode = source.opacityNode;
-	m.alphaTestNode = source.alphaTestNode;
+	m.alphaTestNode = mirror ? null : source.alphaTestNode;
 	m.alphaTest = source.alphaTest;
 	m.alphaMap = source.alphaMap;
 	if ( source.map ) {
@@ -106,7 +107,7 @@ function depthMaterial( source: THREE.MeshStandardNodeMaterial ): THREE.MeshBasi
 	} else m.colorNode = vec4( 1 );
 	m.colorWrite = false;
 	// (with the copies in a pass of their own, one colour target and no MRT)
-	if ( TEMPORAL && ! MEADOW_SHADOWS ) m.mrtNode = velocityOutput( vec4( ...VELOCITY_CLEAR ) );
+	if ( TEMPORAL && ! MEADOW_SHADOWS && ! mirror ) m.mrtNode = velocityOutput( vec4( ...VELOCITY_CLEAR ) );
 	m.name = ( source.name || 'vegetation' ) + '-depth';
 	invariantPosition( m );
 	return m;

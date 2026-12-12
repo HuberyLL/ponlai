@@ -408,7 +408,7 @@ export function pineKinds( trees: Pine ): VegetationKind[] {
 
 	return [
 		{ name: 'pine', root: trees.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
-		{ name: 'pine needles', root: trees.needles, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'detailDistance', testMode: 'stateless' },
+		{ name: 'pine needles', root: trees.needles, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, mirrorPrepass: true, cost: 'detailDistance', testMode: 'stateless' },
 	];
 
 }

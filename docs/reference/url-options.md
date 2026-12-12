@@ -598,6 +598,9 @@ the island's or the game's.
   - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
     the sky's panorama alone, as under `sky`. So `--toggle "s.flags.seaMirror = on"` times its
     passes.
+  - `flags=mirrorPrepass:false` draws its plants without their depth prepass, each alpha-tested
+    and shaded where it is not yet hidden, at load or at run time, so
+    `--toggle "s.flags.mirrorPrepass = on"` times the prepass.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is built on every tier, with
   the opaque scene's depth prepass (`packages/render/post/OpaquePrepass.ts`); the tier's `ao`
   setting chooses whether it runs, on a running page too (off in the low tier only).
