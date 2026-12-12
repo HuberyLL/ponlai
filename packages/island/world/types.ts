@@ -1,6 +1,6 @@
 // Data shared between the world's workers (chunkWorker.ts) and the main thread.
 
-import type { GroundGrid, WaterSplit } from './ChunkDerived.ts';
+import type { GroundGrid } from './ChunkDerived.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { WorldGrids } from './WorldShapes.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
@@ -51,15 +51,15 @@ export interface RimLipData { points: Float32Array; info: Float32Array; pieces: 
 
 // A land chunk's part of the island's surface (Chunks.ts: its owned quads, in world space) and what
 // its job derived from it for the app (ChunkDerived.ts): the sun's caster columns, the camera's
-// ground grid, the triangles the refracted sun's map draws and those no water reaches.
+// ground grid, the triangles the refracted sun's map draws and whether no water reaches it.
 export interface IslandChunk {
 	ci: number; cj: number;
 	mesh: MeshData;
 	columns: CasterColumns;
 	ground: GroundGrid;
 	refracted: SubmergedSubset;
-	// its triangles split by whether the water can reach them (ChunkDerived.ts `dryIndex`)
-	split: WaterSplit;
+	// whether the water can reach none of its triangles (ChunkDerived.ts `wholeDry`)
+	dry: boolean;
 }
 
 // One land version's world, merged from its chunks (ChunkMerge.ts).
