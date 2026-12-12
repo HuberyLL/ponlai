@@ -4,6 +4,7 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 import type { PassBuilder, ResourceHandle, SizeClass } from '../post/graph/GraphCompiler.ts';
 import { preExposed, sceneUnits } from '../post/PreExposure.ts';
 import { followPlantDraw } from '../vegetation/PlantInstances.ts';
+import { depthMaterial, invariantPosition } from '../vegetation/VegetationPrepass.ts';
 import type { CullTest } from '../vegetation/VegetationCull.ts';
 import { switchScale } from '../vegetation/Lod.ts';
 import { mirrorHazeReach, mirrorSkyColour } from '../sky/SkyDome.ts';
@@ -83,8 +84,18 @@ import { tune } from '../debug/Tune.ts';
 // a view of its own (`userData.cullView`) at a coarser level of detail (`userData.switchScale`: its
 // stems switch where they are PLANT_SWITCH times LEVEL_SWITCH.pixels of the mirror's own pixels wide),
 // and leaves out the plants the land hides (`userData.cullTest`, `setLand`: below). A vegetation
-// material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror that
-// tests its alpha and writes its depth itself, without the dither. An islander's skinned mesh is copied bound to its skeleton. The copies are
+// material (the depth prepass's equal test: VegetationPrepass.ts) takes a clone in the mirror,
+// without the dither. A kind whose crowns' cards lie deep over each other in the reflection
+// (Registry.ts `mirrorPrepass`: the bamboo's leaves, the pines' needles) draws behind a depth
+// prepass of the mirror's own (`prepassOn`), as the scene draws its vegetation: on the horizon's
+// view the two kinds' clones cost the mirror more than every other plant kind's together, the others'
+// cards hardly overlap there, and each depth copy costs the main thread a draw. A depth-only copy of each
+// such vegetation copy draws first (`-mirror-depth`, two steps earlier,
+// VegetationPrepass.ts `depthMaterial`) and tests its alpha, and the clone, without an alpha test
+// in its shader, tests depth for equality, so the leaves hidden behind the front ones are rejected
+// before they are shaded. The image is that of the clone testing its alpha and writing its depth
+// itself, the leaves' overdraw shaded once (`flags.mirrorPrepass = false` draws it that way, on a
+// running page too). An islander's skinned mesh is copied bound to its skeleton. The copies are
 // made as their meshes appear, follow their transforms, geometry and visibility, and are disposed a
 // few renders after their meshes leave, as the opaque prepass's are (post/OpaquePrepass.ts).
 //
@@ -255,11 +266,32 @@ function mirrorMaterial( source: THREE.NodeMaterial ): THREE.NodeMaterial {
 	m.depthWrite = true;
 	m.depthFunc = THREE.LessEqualDepth;
 	m.name = ( source.name || 'vegetation' ) + '-mirror';
+	// Behind the mirror's own prepass (see the header) the clone draws without its alpha test,
+	// testing depth for equality: the shader leaves the test out (`setupDiffuseColor`), and the
+	// shader with it and the one without need keys of their own (three's key leaves out userData).
+	// Both programs place every vertex alike (`invariantPosition`).
+	invariantPosition( m );
+	const setup = m.setupDiffuseColor;
+	( m as unknown as { setupDiffuseColor: ( b: THREE.NodeBuilder ) => void } ).setupDiffuseColor = function ( this: THREE.NodeMaterial, builder: THREE.NodeBuilder ) {
+
+		const test = this.alphaTest;
+		if ( this.userData.mirrorOpaque ) this.alphaTest = 0;
+		setup.call( this, builder );
+		this.alphaTest = test;
+
+	};
+	const key = m.customProgramCacheKey;
+	m.customProgramCacheKey = function ( this: THREE.NodeMaterial ) {
+
+		return key.call( this ) + ( this.userData.mirrorOpaque ? '|mirrorOpaque' : '' );
+
+	};
 	return m;
 
 }
 
-type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh };
+// (a vegetation copy's depth copy, drawn first: see the header)
+type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; depth: THREE.Mesh | null };
 
 /** What the sea's mirror draws (see the header): the whole scene above the sea, all but the plants,
  * or nothing (the water reflects the sky's panorama alone). */
@@ -296,11 +328,18 @@ export class SeaMirror {
 	private source: THREE.Scene | null = null;
 	private readonly leftOut = new Set<THREE.Object3D>();
 	private readonly plants = new Set<THREE.Object3D>();
+	// the roots whose vegetation draws behind the mirror's prepass (Registry.ts `mirrorPrepass`)
+	private readonly prepassed = new Set<THREE.Object3D>();
 	// whether a frame has drawn the mirror whole (see the header), and whether this frame does so
 	private primed = false;
 	private priming = false;
 	private readonly copies = new Map<THREE.Mesh, Copy>();
 	private readonly clones = new Map<THREE.Material, THREE.NodeMaterial>();
+	// the clones drawn behind the prepass, and their depth copies
+	private readonly prepassClones = new Map<THREE.Material, THREE.NodeMaterial>();
+	private readonly depthClones = new Map<THREE.Material, THREE.NodeMaterial>();
+	// whether the clones draw behind the depth copies, as last applied (null: apply again)
+	private prepassOn: boolean | null = null;
 	private readonly retired: { copy: THREE.Mesh; at: number }[] = [];
 	private renders = 0;
 	// the frame `due` last decided for, and its answer
@@ -430,11 +469,12 @@ export class SeaMirror {
 
 	/** Mirrors the meshes of `scene` (`drawsOpaque`), now and as they change, except under `leaveOut`;
 	 * those under `plants` only while the content is `all`. */
-	install( scene: THREE.Scene, leaveOut: THREE.Object3D[], plants: THREE.Object3D[] = [] ): void {
+	install( scene: THREE.Scene, leaveOut: THREE.Object3D[], plants: THREE.Object3D[] = [], prepassed: THREE.Object3D[] = [] ): void {
 
 		this.source = scene;
 		for ( const o of leaveOut ) this.leftOut.add( o );
 		for ( const o of plants ) this.plants.add( o );
+		for ( const o of prepassed ) this.prepassed.add( o );
 		this.scene.environment = scene.environment;
 		this.scene.onBeforeRender = () => this.follow();
 		// (the copies made now, for the pipelines' warm-up)
@@ -593,14 +633,35 @@ export class SeaMirror {
 		};
 		visit( source, false );
 		for ( const mesh of seen.keys() ) if ( ! this.copies.has( mesh ) ) this.make( mesh );
+		// the vegetation's prepass (`flags.mirrorPrepass`, on unless false, switched on a running page)
+		const prepass = debugFlags.mirrorPrepass !== false;
+		if ( prepass !== this.prepassOn ) {
+
+			this.prepassOn = prepass;
+			for ( const m of this.prepassClones.values() ) {
+
+				m.depthWrite = ! prepass;
+				m.depthFunc = prepass ? THREE.EqualDepth : THREE.LessEqualDepth;
+				m.userData.mirrorOpaque = prepass;
+				m.needsUpdate = true;
+
+			}
+
+		}
 		for ( const [ mesh, entry ] of this.copies ) if ( ! seen.has( mesh ) ) {
 
 			this.scene.remove( entry.copy );
+			if ( entry.depth ) {
+
+				this.scene.remove( entry.depth );
+				this.retired.push( { copy: entry.depth, at: this.renders + RETIRE_AFTER } );
+
+			}
 			this.copies.delete( mesh );
 			this.retired.push( { copy: entry.copy, at: this.renders + RETIRE_AFTER } );
 
 		}
-		for ( const { mesh, copy } of this.copies.values() ) {
+		for ( const { mesh, copy, depth } of this.copies.values() ) {
 
 			const hidden = seen.get( mesh ) === true;
 			copy.matrixWorld.copy( mesh.matrixWorld );
@@ -611,14 +672,27 @@ export class SeaMirror {
 			let shown = ! hidden;
 			for ( let o: THREE.Object3D | null = mesh; o && shown; o = o.parent ) shown = o.visible;
 			copy.visible = shown;
+			if ( depth ) {
+
+				depth.matrixWorld.copy( mesh.matrixWorld );
+				depth.geometry = mesh.geometry;
+				depth.renderOrder = mesh.renderOrder - 2;
+				depth.frustumCulled = mesh.frustumCulled;
+				depth.visible = shown && prepass;
+
+			}
 			if ( ( mesh as THREE.InstancedMesh ).isInstancedMesh ) {
 
-				const from = mesh as THREE.InstancedMesh, to = copy as THREE.InstancedMesh;
-				to.instanceMatrix = from.instanceMatrix;
-				to.instanceColor = from.instanceColor;
-				to.count = from.count;
-				to.boundingSphere = from.boundingSphere;
-				to.boundingBox = from.boundingBox;
+				const from = mesh as THREE.InstancedMesh;
+				for ( const to of depth ? [ copy, depth ] as THREE.InstancedMesh[] : [ copy as THREE.InstancedMesh ] ) {
+
+					to.instanceMatrix = from.instanceMatrix;
+					to.instanceColor = from.instanceColor;
+					to.count = from.count;
+					to.boundingSphere = from.boundingSphere;
+					to.boundingBox = from.boundingBox;
+
+				}
 
 			}
 			if ( ( mesh as THREE.SkinnedMesh ).isSkinnedMesh ) {
@@ -671,10 +745,26 @@ export class SeaMirror {
 	private make( mesh: THREE.Mesh ): void {
 
 		let material = mesh.material as THREE.NodeMaterial;
+		let depthCopy: THREE.NodeMaterial | null = null;
 		if ( material.userData.vegetation === true ) {
 
-			let clone = this.clones.get( material );
-			if ( ! clone ) this.clones.set( material, clone = mirrorMaterial( material ) );
+			let prepassed = false;
+			for ( let o: THREE.Object3D | null = mesh; o && ! prepassed; o = o.parent ) prepassed = this.prepassed.has( o );
+			const clones = prepassed ? this.prepassClones : this.clones;
+			let clone = clones.get( material );
+			if ( ! clone ) {
+
+				clones.set( material, clone = mirrorMaterial( material ) );
+				if ( prepassed ) {
+
+					this.depthClones.set( material, depthMaterial( clone as THREE.MeshStandardNodeMaterial, true ) );
+					// (the new clone takes the prepass's state)
+					this.prepassOn = null;
+
+				}
+
+			}
+			if ( prepassed ) depthCopy = this.depthClones.get( material )!;
 			material = clone;
 
 		}
@@ -705,15 +795,40 @@ export class SeaMirror {
 			followPlantDraw( copy, mesh );
 
 		};
-		this.copies.set( mesh, { mesh, copy } );
+		// a vegetation copy's depth copy (see the header): the same draw, its plant draw's cull
+		// made for the same camera, so its instances are the shaded copy's
+		let depth: THREE.Mesh | null = null;
+		if ( depthCopy ) {
+
+			const skinned = ( mesh as THREE.SkinnedMesh ).isSkinnedMesh;
+			if ( skinned ) throw new Error( `SeaMirror: a skinned vegetation mesh (${ mesh.name }) has no depth copy` );
+			const d = ( mesh as THREE.InstancedMesh ).isInstancedMesh ? new THREE.InstancedMesh( mesh.geometry, depthCopy, ( mesh as THREE.InstancedMesh ).instanceMatrix.count ) : new THREE.Mesh( mesh.geometry, depthCopy );
+			d.name = mesh.name + '-mirror-depth';
+			d.userData.prepassCopy = true;
+			d.matrixAutoUpdate = false;
+			d.matrixWorldAutoUpdate = false;
+			d.castShadow = false;
+			d.receiveShadow = false;
+			if ( mesh.userData.plantDraw !== undefined ) d.onBeforeRender = ( renderer, scene, camera, geometry, m, group ) => {
+
+				mesh.onBeforeRender( renderer, scene, camera, geometry, m, group );
+				followPlantDraw( d, mesh );
+
+			};
+			depth = d;
+			this.scene.add( d );
+
+		}
+		this.copies.set( mesh, { mesh, copy, depth } );
 		this.scene.add( copy );
 
 	}
 
-	/** The quads' materials and the vegetation's clones, for the pipelines' warm-up. */
+	/** The quads' materials and the vegetation's clones and their depth copies, for the pipelines'
+	 * warm-up. */
 	get materials(): THREE.Material[] {
 
-		return [ this.hazeQuad.material as THREE.Material, this.skyQuad.material as THREE.Material, ...this.clones.values() ];
+		return [ this.hazeQuad.material as THREE.Material, this.skyQuad.material as THREE.Material, ...this.clones.values(), ...this.prepassClones.values(), ...this.depthClones.values() ];
 
 	}
 

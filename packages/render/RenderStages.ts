@@ -1036,7 +1036,7 @@ export function placeVegetation( render: RenderParts, vegetation: Vegetation, { 
 	if ( GTAO || SS_SHADOW ) installOpaquePrepass( [ ...ground, ...vegetation.roots( ( kind ) => ! kind.prepass ) ] );
 	// the sea's mirror: the scene's meshes above the sea, but the sky's (the mirror draws its own)
 	// and the kinds left out of it; the plants only on the tiers that draw them (ocean/SeaMirror.ts)
-	render.pipeline.seaMirror.install( scene, [ render.sky.dome, render.sky.lightning.group, ...vegetation.roots( ( kind ) => ! kind.mirrored ) ], vegetation.roots( ( kind ) => kind.mirrored ) );
+	render.pipeline.seaMirror.install( scene, [ render.sky.dome, render.sky.lightning.group, ...vegetation.roots( ( kind ) => ! kind.mirrored ) ], vegetation.roots( ( kind ) => kind.mirrored ), vegetation.roots( ( kind ) => kind.mirrored && kind.mirrorPrepass === true ) );
 	// the plants under the water take the refracted sun's shadows as the floor does: only the
 	// materials that receive them change (lighting/RefractedSun.ts `bindTerrain`; the sea floor's
 	// plants, life/FloorLife.ts); their shadows are their own casters (`addPlaced`)
