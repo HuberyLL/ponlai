@@ -49,7 +49,7 @@
 //   or read by the frame (`RUNTIME_READ`); debug code can override them
 //   (`s.applyQuality( { ... } )`) to time one at a time.
 // Load-time settings reach their modules as `water` (Water.ts; its `fftAnisotropy` goes to OceanFFT's
-// output targets; its `mirrorScale` and `mirrorContent` are runtime ones), `post` (`PostOptions` for `new Pipeline`; its
+// fields; its `mirrorScale` and `mirrorContent` are runtime ones), `post` (`PostOptions` for `new Pipeline`; its
 // `hazeGrid` is a runtime one), `aa` (the anti-aliasing mode, post/Antialiasing.ts, which also
 // chooses the tier, since the vegetation's modules read the mode as they load), `taa` (the temporal
 // modes' settings, fsr3/Fsr3Upscaler.ts) and `render` (RenderScale.ts; its `dynamic` rule's rows, upscale and pin are runtime
@@ -150,7 +150,7 @@ export interface QualityProfile {
 	// the dynamic rule's rows, upscale and pin are runtime settings
 	// (assemble/SceneFrame.ts `setResolution`)
 	render: RenderScaleRule;
-	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's targets) and
+	// read by: RenderStages.ts createSeaAndPipeline (`fftAnisotropy`, the ocean FFT's fields) and
 	// createWater (ocean/Water.ts: the storm foam); `mirrorScale`, the sea's mirror's images, and
 	// `mirrorContent`, what it draws, are runtime settings (the `seaMirror` part: ocean/SeaMirror.ts
 	// `setScale`, `setContent`)

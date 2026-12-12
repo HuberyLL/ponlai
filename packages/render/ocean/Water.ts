@@ -488,7 +488,7 @@ export interface WaterInputs {
 //     three: the mat keeps only its first layer, and the lace takes the mat's coordinates, so it
 //     is no longer drawn out along the wind. The streaks keep their own fetch (they need
 //     coordinates stretched along the wind), so 'merged' saves two of the five fetches;
-//   fftAnisotropy: the FFT output targets' anisotropic filtering (read by OceanFFT, not here; its
+//   fftAnisotropy: the FFT's fields' anisotropic filtering (read by OceanFFT, not here; its
 //     six fetches per pixel). It costs only at grazing angles: the island's views, which look
 //     down, take no time for it. 4 on high: against 8 it changed under 2 % of the horizon view's
 //     pixels, unseen side by side, for about a twelfth of that view's water pass; 2 dulled the
