@@ -359,9 +359,10 @@ texture's uuid. A kernel that loads one mip level of a storage texture and store
 binds one view for both, and every store lands in the first node's level, without an error. Give
 each level and access a binding of its own (`util/OwnBinding.ts`). A storage node binds the one
 level it names (`setMipLevel`), and three makes no mip chain for a storage texture whose
-`mipmapsAutoUpdate` is false: a kernel makes it (`ocean/OceanFFT.ts`). Such a chain is the exact
-mean of each 2 x 2 texels; three's render-pass chain, a bilinear sample, rounds a half-float level
-differently in its last bit.
+`mipmapsAutoUpdate` is false: kernels make it (`util/MipKernels.ts`). A render target's texture
+marked `isStorageTexture` takes storage binding too, so a drawn layer's chain can be kernels as
+well (`ocean/WaveMaps.ts`). Such a chain is the exact mean of each 2 x 2 texels; three's
+render-pass chain, a bilinear sample, rounds a half-float level differently in its last bit.
 
 Check: `tools/render/wgsl-build.mjs` lists each kernel's bindings (`ocean-fft`, `fsr3`).
 

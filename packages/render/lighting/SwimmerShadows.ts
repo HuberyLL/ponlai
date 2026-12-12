@@ -21,9 +21,10 @@ type V3 = THREE.Node<'vec3'>;
 // What it holds: per texel, the share of it that a body covers (red) and that share times the
 // covering body's height over the water level (green), the highest body where two overlap. It is
 // drawn at MAP texels with 4 samples, resolved, then averaged 2 by 2 into its layer of the wave
-// maps' array target (WaveMaps.ts `swimmerLayer`, LAYER texels), whose mip chain is made again after
-// it: the materials lit under the water read the wave maps already, and the land's material binds
-// all of the 16 sampled textures WebGPU guarantees a stage, so the map takes no texture of its own.
+// maps' array target (WaveMaps.ts `swimmerLayer`, LAYER texels), and that layer's mip chain made
+// after it (`makeMips`): the materials lit under the water read the wave maps already, and the
+// land's material binds all of the 16 sampled textures WebGPU guarantees a stage, so the map takes
+// no texture of its own.
 // The map covers the water the camera sees, from the surface down to REACH (`fit`, each frame;
 // the half it shares with the map of what moves is LightMapFit.ts): the
 // camera's view rays followed at most FAR past where they enter the water, bounded across the
@@ -203,7 +204,6 @@ export class SwimmerShadows {
 			return;
 
 		}
-		const tex = waves.target.texture;
 		if ( waves.target.width !== LAYER ) throw new Error( `SwimmerShadows: the wave maps are ${ waves.target.width } texels wide, the layer ${ LAYER }` );
 		const state = THREE.RendererUtils.resetRendererState( renderer, {} as THREE.RendererUtils.RendererState );
 		try {
@@ -213,15 +213,14 @@ export class SwimmerShadows {
 			renderer.setRenderTarget( this.target );
 			renderer.render( this.scene, this.camera );
 			renderer.setRenderTarget( waves.target, waves.swimmerLayer );
-			tex.generateMipmaps = true;
 			this.reduce.render( renderer );
 
 		} finally {
 
-			tex.generateMipmaps = false;
 			THREE.RendererUtils.restoreRendererState( renderer, state );
 
 		}
+		waves.makeMips( waves.swimmerLayer );
 
 	}
 

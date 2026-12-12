@@ -11,7 +11,7 @@ import {
 } from 'three/tsl';
 import { mulberry32 } from '../util/noise.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
-import { ownBinding } from '../util/OwnBinding.ts';
+import { mipKernels } from '../util/MipKernels.ts';
 import { COX_MUNK, seaState, significantHeight, slopeVariance, waveSystemTerms, type SwellParams, type WaveSpectrumSettings } from './OceanSpectrum.ts';
 import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type CascadeBand } from './UnresolvedSlopes.ts';
 
@@ -50,8 +50,7 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type Casca
 // displacement's rate, which differs only for waves far longer than those that carry the sea's
 // energy): the temporal modes' motion vectors move the water's vertices back along it (Water.ts).
 // The fields are storage textures, and their mip chains are kernels too, one per level for both
-// fields and every cascade, in the same compute pass: each texel is the mean of its four below it, the
-// sample three's own mip chain takes. As render targets, the fields took a fragment pass per cascade
+// fields and every cascade, in the same compute pass (util/MipKernels.ts). As render targets, the fields took a fragment pass per cascade
 // and field and three's mip chain a render pass per level and layer, about 75 passes a frame whose
 // gaps between them cost more GPU time than their work.
 // Sample a cascade at its undisplaced world xz / size, in its layer (`texture( t, uv ).depth( c )`).
@@ -503,13 +502,6 @@ export class OceanFFT {
 			return field;
 
 		} );
-		// A store or load of one level of a field, a binding of its own (OwnBinding.ts).
-		const level = ( field: THREE.StorageArrayTexture, l: number, read = false ) => {
-
-			const node = ownBinding( storageTexture( field ), `fft-${ l }-${ read ? 'r' : 'w' }` ).setMipLevel( l );
-			return read ? node.toReadOnly() : node;
-
-		};
 		this.outputKernels.push( Fn( () => {
 
 			const idx = instanceIndex;
@@ -517,34 +509,12 @@ export class OceanFFT {
 			const at = uvec2( p.mod( N ), p.div( N ) );
 			const a = fin.A.element( idx ).toVar(), b = fin.B.element( idx ).toVar(); // ( Dx, Dz, Dy, dDx/dz ), ( dDy/dx, dDy/dz, dDx/dx, dDz/dz )
 			const J = float( 1 ).add( b.z ).mul( float( 1 ).add( b.w ) ).sub( a.w.mul( a.w ) );
-			level( fields[ 0 ], 0 ).depth( c ).store( at, vec4( a.x, a.z, a.y, J ) );
-			level( fields[ 1 ], 0 ).depth( c ).store( at, b );
-			level( fields[ 2 ], 0 ).depth( c ).store( at, vec4( fin.C.element( idx ).xyz, 0 ) );
+			storageTexture( fields[ 0 ] ).depth( c ).store( at, vec4( a.x, a.z, a.y, J ) );
+			storageTexture( fields[ 1 ] ).depth( c ).store( at, b );
+			storageTexture( fields[ 2 ] ).depth( c ).store( at, vec4( fin.C.element( idx ).xyz, 0 ) );
 
 		} )().compute( count, [ 64 ] ) );
-		for ( let l = 1; l <= LOG2N; l ++ ) {
-
-			// Each texel of level l is the mean of its 2 x 2 texels of level l - 1, as the bilinear
-			// sample at their shared corner that three's render-pass mip chain takes.
-			const M = N >> l, MM = M * M;
-			this.outputKernels.push( Fn( () => {
-
-				const idx = instanceIndex;
-				const c = idx.div( MM ), p = idx.mod( MM );
-				const at = uvec2( p.mod( M ), p.div( M ) );
-				const from = at.mul( 2 );
-				for ( const field of fields.slice( 0, 2 ) ) {
-
-					const src = level( field, l - 1, true );
-					const texel = ( dx: number, dy: number ) => src.load( from.add( uvec2( dx, dy ) ) ).depth( c );
-					const mean = texel( 0, 0 ).add( texel( 1, 0 ) ).add( texel( 0, 1 ) ).add( texel( 1, 1 ) ).mul( 0.25 );
-					level( field, l ).depth( c ).store( at, mean );
-
-				}
-
-			} )().compute( MM * C, [ 64 ] ) );
-
-		}
+		this.outputKernels.push( ...mipKernels( fields.slice( 0, 2 ), N, LOG2N + 1, 0, C ) );
 		[ this.displacement, this.derivatives, this.velocity ] = fields;
 		this.fields = fields;
 		this.passes = { shared: [ ...this.sharedKernels, ...this.outputKernels ], perStage: [ ...this.kernels, ...this.outputKernels ] };
