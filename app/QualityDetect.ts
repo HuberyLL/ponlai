@@ -33,7 +33,7 @@ import type { PageSettingsQuery } from './AppSettings.ts';
 /** The tier a first visit loads and times the GPU on. */
 export const MEASURED_ON: QualityTier = 'high';
 // bumped when the model or the tiers change, so remembered choices are made again
-const VERSION = 4;
+const VERSION = 5;
 const STORAGE_KEY = 'ponlai.quality.auto';
 // seconds before frames count, the frames taken, and the most seconds it may take before it gives up
 const WARMUP = 0.5, MEASURE_FRAMES = 30, TIMEOUT = 5;
@@ -46,16 +46,16 @@ const HEADROOM = 2.8;
 // Each tier's GPU time as A + B * scale^2 (scale: render pixels per CSS pixel per axis), relative to
 // high's at its baseline (4/3, 1440p at 4K output) = 1, at 1920x1080 CSS. Fitted on the island at
 // noon (production build, timestamps on, on one GPU) from each tier at render scales 1, 4/3, 1.6 and
-// 2 (residuals under 0.15 ms): ultra 12.20 + 3.34 s^2 ms, high 10.95 + 3.08 s^2, medium 10.54 + 2.97
-// s^2, low 9.82 + 2.52 s^2. Each tier is predicted at its own baseline, the most it renders (its
+// 2 (residuals under 0.15 ms): ultra 13.49 + 3.57 s^2 ms, high 11.13 + 3.07 s^2, medium 9.71 + 2.94
+// s^2, low 7.19 + 2.38 s^2. Each tier is predicted at its own baseline, the most it renders (its
 // dynamic scale only goes below it). A measurement on the measured tier gives the GPU's speed; the
 // other tiers follow in these proportions (a GPU of another make may share its time out
 // differently, so the budget keeps headroom).
 const COST: Record<QualityTier, { fixed: number; pixel: number }> = {
-	ultra: { fixed: 0.743, pixel: 0.203 },
-	high: { fixed: 0.666, pixel: 0.188 },
-	medium: { fixed: 0.641, pixel: 0.181 },
-	low: { fixed: 0.598, pixel: 0.153 },
+	ultra: { fixed: 0.812, pixel: 0.215 },
+	high: { fixed: 0.671, pixel: 0.185 },
+	medium: { fixed: 0.585, pixel: 0.177 },
+	low: { fixed: 0.433, pixel: 0.143 },
 };
 // the view the fit was made at (CSS pixels): the per-pixel part follows the view's area
 const FIT_AREA = 1920 * 1080;

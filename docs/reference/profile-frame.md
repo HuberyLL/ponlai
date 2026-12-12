@@ -83,21 +83,22 @@ relative to high's on the same view:
 
 | View | Ultra | Medium | Low |
 | --- | --- | --- | --- |
-| island-fair-noon | 1.55 | 0.89 | 0.74 |
-| island-clear-golden | 1.58 | 0.89 | 0.73 |
-| horizon-fair-noon | 1.49 | 0.83 | 0.66 |
-| sky-fair | 1.57 | 0.87 | 0.74 |
-| island-night-clear | 1.56 | 0.89 | 0.73 |
-| meadow-close | 1.58 | 0.87 | 0.69 |
+| island-fair-noon | 1.67 | 0.83 | 0.57 |
+| island-clear-golden | 1.70 | 0.84 | 0.57 |
+| horizon-fair-noon | 1.53 | 0.76 | 0.53 |
+| sky-fair | 1.63 | 0.86 | 0.60 |
+| island-night-clear | 1.68 | 0.83 | 0.56 |
+| meadow-close | 1.65 | 0.82 | 0.57 |
 
 Two thirds of high's frame at its baseline does not follow the pixel count (a sweep of each tier's
 render scale fits high at about 11 ms plus 3.1 ms times the scale squared on the island at noon;
 `app/QualityDetect.ts`), so a lower upscale ratio saves less than its pixel count suggests. Ultra
 renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun shadow map and mirror
 cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
-the meadow's screen-space shadows with their prepass, the ambient occlusion (both off on low) and
-the clouds. Measure a preset again with `profile-frame.mjs --quality medium` (or another tier)
-after a change to its row.
+the sea's mirror (medium draws no plants in it, low reflects the sky alone), the meadow's
+screen-space shadows with their prepass, the ambient occlusion and the plants' swaying shadows (all
+three off on low) and the clouds. Measure a preset again with `profile-frame.mjs --quality medium`
+(or another tier) after a change to its row.
 
 ## Timestamps
 
