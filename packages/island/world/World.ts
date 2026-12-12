@@ -18,6 +18,14 @@ import type { WorldFields } from './WorldFields.ts';
 //   the island as meshed, which holds the drawn mesh: the chunk's job simplifies it, its border
 //   locked, IslandSimplify.ts): the main thread walks none of the island's vertices. The meshes
 //   keep the chunks' order ( cj, ci ).
+// - A chunk whose ground the water never reaches (ChunkDerived.ts `wholeDry`: above the sea level
+//   and farther from it than the wave maps put a wave) takes a material that leaves the light under
+//   the water out (TerrainMaterial.ts `dry`). The GPU keeps registers for a shader's costliest path
+//   even where no pixel takes it: the water's made the ground's shader spill on every pixel. A
+//   chunk with any wet ground keeps the full material: splitting it into a dry and a wet draw cost
+//   the main thread more per frame (each draw again in every shadow cascade and the mirror) than
+//   the GPU saved. A dry chunk neither draws into the refracted sun's map nor takes it, as none of
+//   its triangles reaches below the level its subsets are cut at.
 // - The stones and the sea floor stay one mesh each (ChunkMerge.ts), as every small kind does.
 // - What the chunks' jobs derived from the meshes comes back with them, keyed for its consumers:
 //   the island parts' caster columns (SunShadow.setCasters), the triangle subsets of the island
@@ -53,10 +61,11 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 	const group = new THREE.Group();
 	group.name = 'world';
 	const cliffMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform } );
+	const dryMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { topY: ISLAND_TOP, rimGround: fields.rim, rimGroundXform: fields.rimXform, dry: true } );
 	const rockMat = makeTerrainMaterial( 'cliff', tex, shared, waveMaps, fields.shore, { vegetation: false } );
 	const island = new THREE.Group();
 	island.name = 'island';
-	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat ) );
+	for ( const part of data.islands ) island.add( islandMesh( part, cliffMat, dryMat ) );
 	group.add( island );
 
 	// The sea floor's stones lie well under the surface, so they cannot shade anything lit
@@ -81,10 +90,10 @@ export function buildWorldMeshes( data: WorldData, tex: GroundTextures, shared: 
 }
 
 /** A land chunk's mesh (World.ts's rules above: world space, its box from its ground grid), with
- * what its job derived from it in `userData.part`. */
-function islandMesh( part: IslandChunk, material: THREE.Material ): THREE.Mesh {
+ * what its job derived from it in `userData.part`, the dry material when no water reaches it. */
+function islandMesh( part: IslandChunk, material: THREE.Material, dryMaterial: THREE.Material ): THREE.Mesh {
 
-	const mesh = new THREE.Mesh( islandGeometry( part ), material );
+	const mesh = new THREE.Mesh( islandGeometry( part ), part.dry ? dryMaterial : material );
 	mesh.name = `island ${ part.ci },${ part.cj }`;
 	mesh.castShadow = true;
 	mesh.receiveShadow = true;
