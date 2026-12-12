@@ -155,12 +155,15 @@ export class SettingsPage {
 
 	}
 
-	/** Per frame: the window may have changed, or the display mode (the browser's own key, Esc). */
+	/** Per frame: the window may have changed, the display mode (the browser's own key, Esc), or the
+	 * display's refresh (measured over the first frames, or another display's once the window moves:
+	 * the frame rate's choices follow it). */
 	update(): void {
 
 		if ( ! this.isShown ) return;
 		const { width, height } = this.context.graphics.output(), full = this.context.graphics.fullscreen();
-		const output = `${ width } ${ height } ${ full }`;
+		const rates = this.context.graphics.frameRates().map( ( r ) => r.fps ).join( ',' );
+		const output = `${ width } ${ height } ${ full } ${ rates }`;
 		if ( output === this.output ) return;
 		this.output = output;
 		this.refresh();
