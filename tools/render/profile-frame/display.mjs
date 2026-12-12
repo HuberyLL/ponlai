@@ -18,11 +18,14 @@ import { sleep } from './machine.mjs';
 // of its own in it. The mark maps the page's clock to the trace's and names the slice's renderer
 // (its pid), so the trace is split by the slices' windows (t0, t1) afterwards. A trace started and
 // ended in every slice nearly doubled the time a slice took beyond its settle and window.
-export async function startTrace( page ) {
+export async function startTrace( page, { stages = false } = {} ) {
 
 	const cdp = await page.context().newCDPSession( page );
 	const events = [];
-	cdp.on( 'Tracing.dataCollected', ( e ) => { for ( const x of e.value ) if ( x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' ) ) events.push( x ); } );
+	// (--gpu-done: the stages each PipelineReporter frame is split into too, nested events of its id)
+	const keep = stages ? ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' ) || ( ( x.ph === 'b' || x.ph === 'e' ) && x.id2?.local !== undefined && /(^|,)(cc|benchmark)(,|$)/.test( x.cat ) )
+		: ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' );
+	cdp.on( 'Tracing.dataCollected', ( e ) => { for ( const x of e.value ) if ( keep( x ) ) events.push( x ); } );
 	const done = new Promise( ( resolve ) => cdp.once( 'Tracing.tracingComplete', resolve ) );
 	await cdp.send( 'Tracing.start', { traceConfig: { includedCategories: [ 'cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame', 'blink.user_timing' ] } } );
 	return {
@@ -44,15 +47,16 @@ let displaySlice = 0;
 
 // One slice's sampler on `page` (inside a running trace); its stop returns what displayStats needs
 // besides the trace
-export async function startSamples( page ) {
+export async function startSamples( page, { gpuDone = false } = {} ) {
 
 	const mark = `ponlai-display-sync-${ displaySlice ++ }`;
-	const sync = await page.evaluate( ( mark ) => {
+	const sync = await page.evaluate( ( { mark, gpuDone } ) => {
 
 		const s = window.__PONLAI__;
 		const dir = s.camera.getWorldDirection( s.camera.position.clone() );
 		const samples = window.__displaySamples = [];
-		let on = true;
+		const done = gpuDone ? s.gpuDone : null;
+		let on = true, frame = s.renderer.info.frame;
 		window.__displayStop = () => { on = false; return samples; };
 		// registered after the page's loop, so it runs after the tick in each frame
 		const step = ( time ) => {
@@ -60,7 +64,12 @@ export async function startSamples( page ) {
 			if ( ! on ) return;
 			s.camera.getWorldDirection( dir );
 			// the pacer's refreshes per frame now and at its held rate (the fallback renders at one more)
-			samples.push( [ time, s.renderer.info.render.calls, Math.atan2( dir.x, dir.z ), s.camera.position.x, s.camera.position.z, s.pacer?.divisor ?? 1, s.pacer?.base ?? s.pacer?.divisor ?? 1 ] );
+			const sample = [ time, s.renderer.info.render.calls, Math.atan2( dir.x, dir.z ), s.camera.position.x, s.camera.position.z, s.pacer?.divisor ?? 1, s.pacer?.base ?? s.pacer?.divisor ?? 1 ];
+			samples.push( sample );
+			// --gpu-done: when the frame the tick rendered finished on the GPU (the page's `gpuDone`
+			// handle), in the page's clock
+			if ( done && s.renderer.info.frame !== frame ) done().then( () => { sample[ 7 ] = performance.now(); } );
+			frame = s.renderer.info.frame;
 			requestAnimationFrame( step );
 
 		};
@@ -69,7 +78,7 @@ export async function startSamples( page ) {
 		performance.mark( mark );
 		return performance.now();
 
-	}, mark );
+	}, { mark, gpuDone } );
 	return {
 		async stop() {
 
@@ -253,21 +262,45 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const mark = events.find( ( e ) => e.name === name );
 	const offset = mark ? mark.ts / 1000 - sync : NaN;
 	const begins = new Map(), frames = [];
-	for ( const e of events ) {
+	// (--gpu-done: each reporter's stages, name -> ms: the stage events nested in it, by its id while
+	// it is open; Chrome reuses an id for a later frame, so in time order)
+	const stageBegins = new Map(), open = new Map();
+	for ( const e of events.slice().sort( ( a, b ) => a.ts - b.ts ) ) {
 
-		if ( e.name !== 'PipelineReporter' ) continue;
 		const key = `${ e.pid }:${ e.id2?.local ?? e.id }`;
-		if ( e.ph === 'b' ) begins.set( key, e );
-		else if ( e.ph === 'e' && begins.has( key ) ) {
+		if ( e.name !== 'PipelineReporter' ) {
+
+			if ( e.name.startsWith( 'ponlai-display-sync' ) || ! open.has( key ) ) continue;
+			const k = `${ key }:${ e.name }`;
+			if ( e.ph === 'b' ) stageBegins.set( k, e.ts );
+			else if ( e.ph === 'e' && stageBegins.has( k ) ) {
+
+				open.get( key ).stages[ e.name ] = ( e.ts - stageBegins.get( k ) ) / 1000;
+				stageBegins.delete( k );
+
+			}
+			continue;
+
+		}
+		if ( e.ph === 'b' ) {
+
+			begins.set( key, e );
+			open.set( key, { stages: {} } );
+
+		} else if ( e.ph === 'e' && begins.has( key ) ) {
 
 			const b = begins.get( key );
 			begins.delete( key );
-			frames.push( { pid: e.pid, end: e.ts / 1000 - offset, fr: b.args?.frame_reporter ?? {} } );
+			frames.push( { pid: e.pid, end: e.ts / 1000 - offset, fr: b.args?.frame_reporter ?? {}, stages: open.get( key ).stages } );
+			open.delete( key );
 
 		}
 
 	}
 	const pid = mark?.pid;
+	// a shown time's stages (the first reporter presented then)
+	const stagesAt = new Map();
+	for ( const f of frames ) if ( f.pid === pid && Object.keys( f.stages ).length ) { const t = Math.round( f.end * 10 ) / 10; if ( ! stagesAt.has( t ) ) stagesAt.set( t, f.stages ); }
 	const shown = [ ...new Set( frames.filter( ( f ) => f.pid === pid && f.fr.has_main_animation && /PRESENTED/.test( f.fr.state ?? '' ) && f.end >= t0 && f.end < t1 )
 		.map( ( f ) => Math.round( f.end * 10 ) / 10 ) ) ].sort( ( a, b ) => a - b );
 	const presentedIntervals = shown.slice( 1 ).map( ( t, i ) => t - shown[ i ] ).filter( ( x ) => x > 1 );
@@ -307,7 +340,37 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const span = rendered.length > 1 ? ( rendered[ rendered.length - 1 ][ 0 ] - rendered[ 0 ][ 0 ] ) / 1000 : NaN;
 	const rate = span > 0 ? ( rendered.length - 1 ) / span : NaN;
 	const fallback = rendered.length ? rendered.filter( ( k ) => ( k[ 5 ] ?? 1 ) > ( k[ 6 ] ?? 1 ) ).length / rendered.length : NaN;
+	// --gpu-done: each rendered frame matched to the first presentation at or after its GPU
+	// completion (in order, one each), and the frames grouped by the refreshes from their animation
+	// frame to their presentation, with each group's time from the animation frame to the GPU's
+	// completion and from that to the presentation (ms: 10th, 50th and 90th percentiles)
+	let gpuDone = null;
+	if ( presentedOk && rendered.some( ( k ) => k[ 7 ] !== undefined ) ) {
+
+		const groups = new Map();
+		let j = 0, unmatched = 0;
+		for ( const k of rendered ) {
+
+			if ( k[ 7 ] === undefined ) continue;
+			while ( j < shown.length && shown[ j ] < k[ 7 ] - 0.5 ) j ++;
+			if ( j >= shown.length ) { unmatched ++; continue; }
+			const lag = Math.round( ( shown[ j ] - k[ 0 ] ) / refresh );
+			if ( ! groups.has( lag ) ) groups.set( lag, { gpu: [], wait: [], stages: {} } );
+			const g = groups.get( lag );
+			g.gpu.push( k[ 7 ] - k[ 0 ] );
+			g.wait.push( shown[ j ] - k[ 7 ] );
+			const st = stagesAt.get( shown[ j ] );
+			if ( st ) ( g.distinct ??= new Set() ).add( st );
+			for ( const [ name, ms ] of Object.entries( st ?? {} ) ) ( g.stages[ name ] ??= [] ).push( ms );
+			j ++;
+
+		}
+		const q3 = ( a ) => [ 0.1, 0.5, 0.9 ].map( ( q ) => r2( quantile( a, q ) ) );
+		gpuDone = { unmatched, byRefreshes: Object.fromEntries( [ ...groups ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( [ lag, g ] ) => [ lag, { frames: g.gpu.length, staged: g.distinct?.size ?? 0, gpu: q3( g.gpu ), wait: q3( g.wait ), stages: Object.fromEntries( Object.entries( g.stages ).map( ( [ n, a ] ) => [ n, q3( a ) ] ) ) } ] ) ) };
+
+	}
 	return {
+		...( gpuDone ? { gpuDone } : {} ),
 		refresh: r2( refresh ), pacing, late: r3( late ), rate: r2( rate ), fallback: r3( fallback ),
 		rendered: cadence( renderedIntervals, refresh ),
 		presented: presentedOk ? cadence( presentedIntervals, refresh ) : null,

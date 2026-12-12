@@ -3,7 +3,7 @@
 
 import path from 'node:path';
 import { sampleGpuUtilisation } from '../../kit/gpu-lock.mjs';
-import { BLOCK, BLOCKS, CPU_PROFILE, DISPLAY, GAME_PAGE, INSTRUMENTS, PLAY, QUALITY, FRESH, LAG, MIN_SLICES, MOTION, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
+import { BLOCK, BLOCKS, CPU_PROFILE, DISPLAY, GAME_PAGE, GPU_DONE, INSTRUMENTS, PLAY, QUALITY, FRESH, LAG, MIN_SLICES, MOTION, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
 import { state } from './state.mjs';
 import { r2, sliceStats, summarise, welch } from './stats.mjs';
 import { beginScene, checkState, newRun, progress, sceneDone, step } from './guard.mjs';
@@ -126,8 +126,8 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		const { switchMs, t } = await prepare( page, scene, evalJs, true );
 		const compile = ( await warm( frames, [ t ], WARMUP ) )[ 0 ];
 		if ( SCALE_SETTLE > 0 ) compile.scaleSettle = await settleScale( page );
-		const trace = DISPLAY ? await startTrace( page ) : null;
-		const sampler = DISPLAY ? await startSamples( page ) : null;
+		const trace = DISPLAY ? await startTrace( page, { stages: GPU_DONE } ) : null;
+		const sampler = DISPLAY ? await startSamples( page, { gpuDone: GPU_DONE } ) : null;
 		const t0 = await page.evaluate( ( { change } ) => {
 
 			if ( change ) window.__PONLAI__.setWeather( change.weather, change.seconds );
@@ -457,8 +457,8 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 			}
 			if ( switched ) await run( v, scene, i );
 			// on the display: the slice's sampler in the scene's trace
-			if ( DISPLAY && ! trace ) trace = await startTrace( pages[ v ] );
-			const sampler = DISPLAY ? await startSamples( pages[ v ] ) : null;
+			if ( DISPLAY && ! trace ) trace = await startTrace( pages[ v ], { stages: GPU_DONE } );
+			const sampler = DISPLAY ? await startSamples( pages[ v ], { gpuDone: GPU_DONE } ) : null;
 			// the measured slice starts once this page has run alone a little (its queue fills)
 			if ( switched ) await sleep( SETTLE * 1000 );
 			const t0 = await frames[ v ].now();

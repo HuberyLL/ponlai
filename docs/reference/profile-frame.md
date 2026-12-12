@@ -437,6 +437,18 @@ marked shown, since a rendered frame's interval falls on vblanks however late th
 A presented stutter is `rendered late` when a rendered frame missed its pace just before it (the
 rendered row gives that frame's cause), else `shown late`: rendered on pace and presented late.
 
+`--gpu-done` finds where a frame shown late lost its time. The page reads when each rendered frame
+finished on the GPU (its `gpuDone` debug handle after the tick; a build without the handle reports
+no `gpuDone`), and the run matches each
+rendered frame to the first presentation after that. The display figures then gain `gpuDone`: the
+frames grouped by the refreshes from their animation frame to their presentation, each group with
+its time from the animation frame to the GPU's completion and from that to the presentation (10th,
+50th and 90th percentiles, ms), and the same figures for each stage Chrome's trace splits a
+presented frame into (main frame, commit, compositor frame, draw, swap, presentation). A late group
+whose GPU time is longer finished late on the GPU; one whose wait or a stage is longer was held
+after the GPU had finished. The page reads the GPU's completion on its main thread, so a frame that
+finishes while the next frame's tick runs reads as finished when that tick ends.
+
 A window covers the screen while the run lasts. Keep the runs short (at most 3 scenes), and close
 other pages and animated windows. The window server itself took 15-30 % of the GPU's time during
 these runs. Full screen hides the other windows, and they stop drawing. In a window they stay on

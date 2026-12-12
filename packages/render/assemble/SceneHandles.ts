@@ -13,6 +13,7 @@ import type { QualityProfile } from '../Quality.ts';
 import type { Shared } from '../shared.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tuneApi } from '../debug/Tune.ts';
+import { gpuDevice } from '../three/Backend.ts';
 import type { PipelineCount } from '../debug/PipelineCounter.ts';
 import { liftedKeyDirection } from '../lighting/KeyLift.ts';
 import { AA_MODE, AA_SOURCE } from '../post/Antialiasing.ts';
@@ -249,6 +250,9 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// the haze's key as the last frame set it (weather/HazeKeys.ts `hazeKeyAt`, `prepareHaze`): the
 		// medium's amount and shape, the light's weights, the deck's shares; read, never written
 		hazeKey,
+		// resolves once the GPU has finished the work submitted so far (the queue's onSubmittedWorkDone,
+		// which submits what the batching holds first: post/SubmitBatch.ts), in the page's main thread
+		gpuDone: () => gpuDevice<{ queue: { onSubmittedWorkDone(): Promise<void> } }>( renderer ).queue.onSubmittedWorkDone(),
 		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ),
 		// the runtime settings of any layer over each layer's loaded profile, as the settings menu
 		// applies them (app/GraphicsControl.ts): the frame's sizing takes the render's resolution,

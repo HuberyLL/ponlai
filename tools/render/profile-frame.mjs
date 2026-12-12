@@ -65,6 +65,8 @@
 //   --drs-store            load compares and --accept with the remembered scale on (default off)
 //   --frame-fallback       keep the frame pacer's fallback on in compares and --accept (default off)
 //   --display              headed, on the real display, full screen; --window WxH for a window
+//   --gpu-done             with --display: the shown frames by refreshes taken, with each group's
+//                          time to the GPU's completion and from it to the presentation
 //   --contended            measure even when another client keeps the GPU busy
 //   --idle-threshold %     the other clients' share of the GPU's time that is idle (default 15)
 //   --idle-wait s          how long to wait for an idle GPU (default 20; 60 in reload mode)
