@@ -1,4 +1,4 @@
-import { STEP, STRIDE, type FishState, type SchoolWater } from './Schools.ts';
+import { BEND_LAG, STEP, STRIDE, type FishState, type SchoolWater } from './Schools.ts';
 import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 
 // A few large swimmers that keep together along a route, as a stepped simulation.
@@ -49,7 +49,9 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // its route (a refuge by night), and how much more readily it changes its speed (`urge`: a strike's
 // burst), all given per member per step (`PackRhythm`). A member turns only as it swims (its turn's
 // rate is its speed over a radius), so a forager stopped keeps its heading and turns again as it
-// sets off.
+// sets off. Its body bends to its turn rate through two stages of Schools.ts BEND_LAG, over its
+// speed but never over less than its cruise, as a school fish's does: the bend follows its turns,
+// not each step's change of its pursuit (tools/island/verify-sea-life.mjs counts the shivers).
 //
 // The route it follows can change (`follow`: a way to a place, a loop about it, a strike's line,
 // its home route again; SeaMotion.ts, How they decide): each member then takes its place along the
@@ -144,11 +146,15 @@ export class Pack {
 	/** The water its route was made in (or the way it follows, `follow`). */
 	lanes: PackLanes;
 	// the state at the last step and the one before it, STRIDE numbers a member: x, y, z, vx, vy, vz,
-	// the stroke's phase (unwrapped), the turn's curvature (1/m, > 0 turning left seen from above)
-	// and its place along the route (m, unwrapped: the arc length it has come to)
+	// the stroke's phase (unwrapped), the curvature its body bends to (1/m, > 0 turning left seen
+	// from above) and its place along the route (m, unwrapped: the arc length it has come to)
 	private cur: Float64Array;
 	private prev: Float64Array;
 	private next: Float64Array;
+	// each member's turn rate at the last step (rad/s), which its next turn builds on, and that rate
+	// through the first of the bend's two stages of Schools.ts BEND_LAG
+	private readonly turning: Float64Array;
+	private readonly bending: Float64Array;
 	private readonly q: PathPoint = { x: 0, z: 0, y: 0, hx: 0, hz: 1, curve: 0 };
 	private readonly spot = { x: 0, y: 0, z: 0 };
 	/** The step the state is at. */
@@ -165,6 +171,8 @@ export class Pack {
 		this.cur = new Float64Array( this.n * STRIDE );
 		this.prev = new Float64Array( this.n * STRIDE );
 		this.next = new Float64Array( this.n * STRIDE );
+		this.turning = new Float64Array( this.n );
+		this.bending = new Float64Array( this.n );
 
 	}
 
@@ -183,6 +191,8 @@ export class Pack {
 
 		}
 		this.prev.set( this.cur );
+		this.turning.fill( 0 );
+		this.bending.fill( 0 );
 		this.stepNumber = k;
 
 	}
@@ -332,7 +342,7 @@ export class Pack {
 			// (the arc to the point, or round to one behind: a member slows to turn tighter where that is
 			// tighter than its body turns at its speed, so it never circles a point inside its turn)
 			const needed = behind ? 2 / tl : 2 * Math.abs( sinA ) / tl;
-			const had = cur[ o + 7 ] * Math.max( v, 1e-3 ), ease = most / ONSET * dt;
+			const had = this.turning[ i ], ease = most / ONSET * dt;
 			const rate = had + Math.max( - ease, Math.min( ease, want - had ) );
 			// the speed: its cruise times its rhythm's share, a follower hurried or held to its place,
 			// and no faster than the bends ahead allow (each reached braking from here)
@@ -364,8 +374,8 @@ export class Pack {
 			const nvx = nx * v, nvz = nz * v;
 			nxt[ o + 3 ] = nvx; nxt[ o + 4 ] = ny; nxt[ o + 5 ] = nvz;
 			nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, v / Math.max( cruise, 1e-3 ) ) ) * dt;
-			nxt[ o + 7 ] = v > 1e-3 ? rate / v : 0;
 			nxt[ o + 8 ] = u;
+			let turned = v > 1e-3 ? rate : 0, swum = v;
 			// the new place, kept in the water: over the floor's gap's half, under the ceiling; a step
 			// that would take it farther into the coast, where the water is too shallow or out of its
 			// kind's water (but toward a place it is drawn to: a refuge may lie past that water's edge)
@@ -422,9 +432,17 @@ export class Pack {
 				const got = Math.min( v, Math.max( STILL * cruise, ml / dt ) );
 				nxt[ o + 3 ] = bx * got; nxt[ o + 5 ] = bz * got;
 				nxt[ o + 6 ] = cur[ o + 6 ] + TAU * M.freq * Math.max( 0.5, Math.min( 2.5, got / Math.max( cruise, 1e-3 ) ) ) * dt;
-				nxt[ o + 7 ] = rate1 / Math.max( got, 1e-3 );
+				turned = rate1; swum = got;
 
 			}
+			// the curvature its body bends to: its turn rate through two stages of BEND_LAG, over its
+			// speed but never over less than its cruise, as a school fish's (Schools.ts): the rate
+			// over the speed bent it as each step changed its pursuit, the slowest the most
+			this.turning[ i ] = turned;
+			const lag = 1 - Math.exp( - dt / BEND_LAG );
+			this.bending[ i ] += ( turned - this.bending[ i ] ) * lag;
+			const bent = Math.max( - 2, Math.min( 2, this.bending[ i ] / Math.max( swum, cruise, 1e-3 ) ) );
+			nxt[ o + 7 ] = cur[ o + 7 ] + ( bent - cur[ o + 7 ] ) * lag;
 			const floor = water.floor( x1, z1 ) + 0.5 * water.clear;
 			nxt[ o ] = x1; nxt[ o + 2 ] = z1;
 			nxt[ o + 1 ] = Math.min( water.ceiling, Math.max( floor, y + ny * dt ) );
