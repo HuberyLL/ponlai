@@ -11,6 +11,8 @@ import { storePress } from '../post/PreExposure.ts';
 import type { WeatherState } from './Weather.ts';
 import { luma } from '../look/SkyLook.ts';
 import type { Sky, SkyEndpoint } from './Sky.ts';
+import type { FaceDraw } from './Prefilter.ts';
+import { HAZE_PROBE, HAZE_SEEN, HAZE_SOURCE } from './SkyDome.ts';
 
 // The sky's bakes: reflection panorama, environment and irradiance, spread over frames.
 //
@@ -18,12 +20,18 @@ import type { Sky, SkyEndpoint } from './Sky.ts';
 // backticks with no file is this file's or Sky.ts's.
 //
 // Only the reflection panorama, environment and irradiance cross-fade between bakes. A periodic
-// bake on a running clock spreads over frames, starting in the frame that asks for it: its cloud
-// layer, its panoramas in bands of at most BAND_PIXELS pixels, its irradiance, then the
-// environment's PMREM conversion and its levels' filters, one band or one cube (six render passes)
-// a frame, published (with the same products as a whole bake) some frames later. Explicit bakes
-// (presets, seeks, weather jumps, the first bake) and any bake while the scene clock is paused run
-// whole, so paused frames stay exact. A paused page keeps its last explicit bake's products, and
+// bake on a running clock spreads over its fade's length (the bake interval), as engines time-slice
+// a probe's refresh, so every frame takes about the same share of the sky's work: a frame runs the
+// steps whose share of the bake's cost (`Slice.cost`) the time since the bake began (the
+// cross-fade's clock, the wall clock's step) has reached. Its steps: the cloud layer, the haze's
+// tables (SkyDome.ts `HAZE_TABLE`), the panoramas, the source's harmonics, then the environment's
+// PMREM conversion and its levels' filters one face (one render pass) a step. The panoramas read
+// the haze from the tables: marched toward each pixel, a panorama's draw took about 1.4 ms on high
+// whatever its size, so no step of it was small. The bake writes the endpoint and the environment
+// atlas the fade under way leaves free (Sky.ts ENVIRONMENT_ATLASES), so it runs while the bake
+// before it fades in, and it shows (with the same products as a whole bake) once that fade has
+// ended, about one interval after it began. Explicit bakes (presets, seeks, weather jumps, the
+// first bake) and any bake while the scene clock is paused run whole, so paused frames stay exact. A paused page keeps its last explicit bake's products, and
 // every explicit bake (the load's, a scene jump's, a seek's, a retune's) starts from the state
 // before a fresh load's first bake, the clouds set to the scene clock (`reset`), so each makes the ones
 // a fresh load of its scene makes. A bake waits for the warm-up's
@@ -31,7 +39,7 @@ import type { Sky, SkyEndpoint } from './Sky.ts';
 // compile is still creating, so a bake drawn meanwhile left its products empty (the irradiance
 // probe at 0: no sky light, and the exposure about five stops off at noon), and a paused page,
 // which bakes no more, kept them. The environment's prefilter is our own (Prefilter.ts), so a
-// spread bake runs its steps one cube at a time.
+// spread bake runs its steps one face at a time.
 
 // what a panorama that lends the land no light takes for its tint (`bakeLandTint`)
 const NEUTRAL_TINT = new THREE.Vector4( 1, 1, 1, 0 );
@@ -47,23 +55,18 @@ interface Bake {
 	environment: number | null;
 }
 
-// A step of a periodic bake spread over frames; `cost` counts its render passes, a band of a
-// panorama (BAND_PIXELS) as a cube's six.
+// A step of a periodic bake spread over frames; `cost`, its GPU time in tenths of a millisecond on
+// high at about the measured rate (the steps' sum paces the bake: `runSlices`).
 export interface Slice {
 	cost: number;
 	run: () => void;
 }
 
-// Render passes of a periodic bake per frame: a frame takes whole steps up to this many passes, one
-// cube (six passes, one a face) or one band of a panorama.
-export const SLICE_PASSES = 6;
-
-// The most pixels of a panorama a periodic bake draws in one frame. Drawn whole in its first frame,
-// ultra's panoramas (the seen one 512 x 256, the environment's source 1024 x 512) took about 14 ms
-// of GPU time on a frame of about 28: a refresh missed at 30 fps every bake. A band of this size
-// took 1.2 ms of the seen panorama and 2.3 of the source (whose shader lends the land's light),
-// about what a cube of the environment's filter takes (1.1 to 1.9 ms).
-const BAND_PIXELS = 512 * 128;
+// The steps' costs (`Slice.cost`, tenths of a millisecond on high): a table of the haze (about 0.4
+// ms), a panorama read from it and the probe's with its integrals (about 0.02 ms), the cloud layer,
+// the source's harmonics, a face of the PMREM's conversion and of its filter (a face of a cube took
+// 0.01 to 0.6 ms, the sharp levels the most), and the publication (it draws the displayed PMREM).
+const COST = { hazeTable: 4, panorama: 1, probe: 1, clouds: 1, harmonics: 1, convertFace: 1, face: 3, publish: 3 };
 
 // A periodic bake whose frames stop coming (a stopped loop, a hidden page) completes after this
 // long, so it never holds the sky busy.
@@ -114,7 +117,8 @@ export async function bake( sky: Sky, transitionSeconds: number ): Promise<void>
 	if ( bake.environment !== null ) filterEnvironment( sky, bake.environment );
 	if ( ! sky.initialized ) {
 
-		// The first bake fills both atlases from the same source.
+		// The first bake fills the first two atlases from the same source (the third waits for a
+		// periodic bake).
 		sky.front = bake.next;
 		filterEnvironment( sky, 1 );
 
@@ -131,7 +135,8 @@ export async function bake( sky: Sky, transitionSeconds: number ): Promise<void>
 export function beginBake( sky: Sky, version: number, readback: boolean, transitionSeconds: number, weather: WeatherState | null ): Bake {
 
 	const illuminance = sky.sunIlluminance * SCENE_RADIANCE_SCALE;
-	const next = sky.initialized ? 1 - sky.front : 0;
+	// the endpoint no fade shows (`ENVIRONMENT_ATLASES`)
+	const next = sky.initialized ? free( sky.endpoints.length, [ sky.front, sky.destination ] ) : 0;
 	const state = sky.endpoints[ next ];
 	state.version = version;
 	// the weather's sky light; its day sky (`daySky`, from track) is on the sun's light alone: the
@@ -153,12 +158,12 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 	sky.seaSun.value = sea.sun;
 	sky.seaKnee.value = sea.knee;
 	// The environment refreshes on explicit bakes and on every environmentEvery-th periodic one,
-	// into the atlas not shown.
+	// into an atlas the displayed environment neither shows nor fades from or to.
 	let environment: number | null = 0;
 	if ( sky.initialized ) {
 
 		const refresh = readback || ++ sky.bakesSinceEnvironment >= sky.environmentEvery;
-		environment = refresh ? 1 - sky.environmentFront : null;
+		environment = refresh ? free( sky.environments.length, [ sky.environmentFront, ...sky.environmentPair ] ) : null;
 
 	}
 	if ( environment !== null ) sky.bakesSinceEnvironment = 0;
@@ -166,24 +171,29 @@ export function beginBake( sky: Sky, version: number, readback: boolean, transit
 
 }
 
+// The first of `count` slots not in `taken`.
+function free( count: number, taken: readonly number[] ): number {
+
+	for ( let i = 0; i < count; i ++ ) if ( ! taken.includes( i ) ) return i;
+	throw new Error( 'Sky: no endpoint free for a bake' );
+
+}
+
 // The cloud layer, the panoramas (seen, the environment's source, irradiance probe) and the
 // irradiance integral, whole.
 export function renderPanoramas( sky: Sky, bake: Bake ): void {
 
-	for ( const step of panoramaSteps( sky, bake, Infinity ) ) step.run();
+	for ( const step of panoramaSteps( sky, bake ) ) step.run();
 
 }
 
 // The draws of renderPanoramas as steps, in its order: the cloud layer and the deck's irradiance;
-// each panorama, the two large ones (seen, the environment's source) in bands of at most `pixels`
-// pixels each; the irradiance probe's panorama with its integrals; the environment source's
-// harmonics. A bake that keeps the environment shown draws no source: only the environment's
-// filter and the harmonics read it. Each step sets the uniforms its draws read and restores the
-// renderer's target, so the steps of a periodic bake can run in separate frames. A band draws
-// over the rows before it (no clear) through the target's scissor; the frames between two bands
-// move the sky by a few thousandths of a degree (on a running page, a banded bake's panoramas
-// differed from a whole bake's as much as two whole bakes half a second apart did).
-function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
+// the haze's tables; each panorama, the two large ones (seen, the environment's source); the
+// irradiance probe's panorama with its integrals; the environment source's harmonics. A bake that
+// keeps the environment shown draws no source: only the environment's filter and the harmonics
+// read it. Each step sets the uniforms its draws read and restores the renderer's target, so the
+// steps of a periodic bake can run in separate frames.
+function panoramaSteps( sky: Sky, bake: Bake ): Slice[] {
 
 	const { state } = bake;
 	// The bake's powers of two, the layer's and the panoramas' at this moment (trackClouds, see
@@ -212,7 +222,7 @@ function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 		}
 
 	} } );
-	const steps = [ step( 2, () => {
+	const steps = [ step( COST.clouds, () => {
 
 		r.setRenderTarget( state.clouds );
 		sky.upperQuad.render( r );
@@ -228,6 +238,22 @@ function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 		sky.bakeDeckIrradiance.value = state.deckIrradianceMap.texture;
 
 	} ) ];
+	// The haze's tables the panoramas read (Sky.ts `hazeTables`), from this bake's deck light: the
+	// seen panorama's and the probe's always, the environment's source's when it is drawn.
+	const tables = [ HAZE_SEEN, ...atlases.length > 0 ? [ HAZE_SOURCE ] : [], HAZE_PROBE ];
+	for ( const k of tables ) {
+
+		const quad = k === HAZE_SOURCE ? sky.landHazeTableQuad : sky.hazeTableQuad;
+		if ( quad ) steps.push( step( COST.hazeTable, () => {
+
+			sky.bakeKeyFloor.value = k === HAZE_SEEN ? 1 : 0;
+			sky.hazeTableStore.value = 2 ** stops * storePress.store.value;
+			r.setRenderTarget( sky.hazeTables[ k ] );
+			quad.render( r );
+
+		} ) );
+
+	}
 	// The uniforms of the panorama `rt`'s draw.
 	const panoramaUniforms = ( rt: THREE.RenderTarget ) => {
 
@@ -239,7 +265,10 @@ function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 		sky.bakeLandGain.value = lends ? sky.landGain.value : 1;
 		sky.bakeHaze.value = lends || rt === sky.small ? 1 : 0;
 		sky.bakeGlow.value = lends || rt === sky.small ? 0 : 1;
-		sky.bakeKeyFloor.value = lends || rt === sky.small ? 0 : 1;
+		const table = sky.hazeTables[ lends ? HAZE_SOURCE : rt === sky.small ? HAZE_PROBE : HAZE_SEEN ];
+		sky.bakeHazeTable.value = table.textures[ 0 ];
+		sky.bakeHazeTransmittance.value = table.textures[ 1 ];
+		sky.hazeTableRead.value = 2 ** - stops * storePress.read.value;
 		return lends ? sky.landQuad : sky.quad;
 
 	};
@@ -247,45 +276,14 @@ function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 	// Three deduplicates texture uniforms by UUID, even for separate TextureNodes.
 	const large = sky.initialized ? [ state.equirect, ...atlases.length > 0 ? [ sky.reflectionSource ] : [] ] :
 		[ state.equirect, sky.endpoints[ 1 ].equirect, sky.reflectionSource ];
-	for ( const rt of large ) {
+	for ( const rt of large ) steps.push( step( COST.panorama, () => {
 
-		const rows = Math.max( 1, Math.floor( pixels / rt.width ) );
-		if ( rt.height <= rows ) {
+		const quad = panoramaUniforms( rt );
+		r.setRenderTarget( rt );
+		quad.render( r );
 
-			steps.push( step( SLICE_PASSES, () => {
-
-				const quad = panoramaUniforms( rt );
-				r.setRenderTarget( rt );
-				quad.render( r );
-
-			} ) );
-			continue;
-
-		}
-		for ( let y = 0; y < rt.height; y += rows ) steps.push( step( SLICE_PASSES, () => {
-
-			const quad = panoramaUniforms( rt );
-			const autoClear = r.autoClear;
-			rt.scissor.set( 0, y, rt.width, Math.min( rows, rt.height - y ) );
-			rt.scissorTest = true;
-			r.autoClear = false;
-			try {
-
-				r.setRenderTarget( rt );
-				quad.render( r );
-
-			} finally {
-
-				r.autoClear = autoClear;
-				rt.scissor.set( 0, 0, rt.width, rt.height );
-				rt.scissorTest = false;
-
-			}
-
-		} ) );
-
-	}
-	steps.push( step( 3, () => {
+	} ) );
+	steps.push( step( COST.probe, () => {
 
 		const quad = panoramaUniforms( sky.small );
 		r.setRenderTarget( sky.small );
@@ -305,7 +303,7 @@ function panoramaSteps( sky: Sky, bake: Bake, pixels: number ): Slice[] {
 		}
 
 	} ) );
-	steps.push( { cost: 1, run: () => sky.onEnvironmentSource?.( sky.reflectionSource.texture, atlases, 2 ** - stops * storePress.read.value ) } );
+	steps.push( { cost: COST.harmonics, run: () => sky.onEnvironmentSource?.( sky.reflectionSource.texture, atlases, 2 ** - stops * storePress.read.value ) } );
 	return steps;
 
 }
@@ -317,18 +315,17 @@ export function filterEnvironment( sky: Sky, index: number ): void {
 
 }
 
-// The same as filterEnvironment, as steps of one cube each (six render passes): the source drawn
-// into the prefilter's source cube, then each level of the PMREM filtered from it (Prefilter.ts).
-// Each step restores the renderer's target as a whole bake leaves it. The levels read the
-// prefilter's source cube, which no other bake touches meanwhile: a bake finishes the one under way
-// before it starts (Sky.ts `update`).
+// The same as filterEnvironment, as steps of one face each: the source drawn into the prefilter's
+// source cube, then each level of the PMREM filtered from it (Prefilter.ts), the atlas allocated
+// if no bake has filled it yet. Each step restores the renderer's target as a whole bake leaves it.
+// The levels read the prefilter's source cube, which no other bake touches meanwhile: a bake
+// finishes the one under way before it starts (Sky.ts `update`).
 export function environmentSlices( sky: Sky, index: number ): Slice[] {
 
-	const target = sky.environments[ index ];
-	if ( ! target ) return [ { cost: 42, run: () => filterEnvironment( sky, index ) } ];
 	const pmrem = sky.prefilter;
 	const r = sky.renderer, source = sky.reflectionSource.texture;
-	const step = ( work: () => void ) => () => {
+	const target = sky.environments[ index ] ??= pmrem.allocate( source );
+	const step = ( cost: number, work: () => void ): Slice => ( { cost, run: () => {
 
 		const previous = r.getRenderTarget(), face = r.getActiveCubeFace(), level = r.getActiveMipmapLevel();
 		try {
@@ -341,19 +338,53 @@ export function environmentSlices( sky: Sky, index: number ): Slice[] {
 
 		}
 
-	};
-	const slices: Slice[] = [ { cost: 6, run: step( () => pmrem.convert( source ) ) } ];
-	for ( let i = 0; i < pmrem.levels( target ); i ++ ) slices.push( { cost: 6, run: step( () => pmrem.filter( target, i ) ) } );
+	} } );
+	const slices: Slice[] = [];
+	for ( let face = 0; face < 6; face ++ ) slices.push( step( COST.convertFace, () => drawFace( r, pmrem.convertFace( source, face ) ) ) );
+	for ( let i = 0; i < pmrem.levels( target ); i ++ ) {
+
+		for ( let face = 0; face < 6; face ++ ) slices.push( step( COST.face, () => drawFace( r, pmrem.filterFace( target, i, face ) ) ) );
+
+	}
 	return slices;
 
 }
 
-// Start a periodic bake over frames: this frame's share now, the rest from advance().
+// One face of a prefilter's draw, as three's CubeCamera.update draws it: the target's mip chain
+// (the source cube's) is made with the last face, once every face holds its part.
+function drawFace( r: THREE.WebGPURenderer, { target, lod, face, box, camera }: FaceDraw ): void {
+
+	if ( camera.parent === null ) camera.updateMatrixWorld();
+	if ( camera.coordinateSystem !== r.coordinateSystem ) {
+
+		camera.coordinateSystem = r.coordinateSystem;
+		camera.updateCoordinateSystem();
+
+	}
+	const map = target.texture, auto = map.mipmapsAutoUpdate;
+	if ( face < 5 ) map.mipmapsAutoUpdate = false;
+	try {
+
+		r.setRenderTarget( target, face, lod );
+		if ( r.reversedDepthBuffer && r.autoClear === false ) r.clearDepth();
+		r.render( box, camera.children[ face ] as THREE.Camera );
+
+	} finally {
+
+		map.mipmapsAutoUpdate = auto;
+
+	}
+	if ( face === 5 ) map.needsPMREMUpdate = true;
+
+}
+
+// Start a periodic bake over frames, its steps spread over `transitionSeconds` of the cross-fade's time from
+// advance() (`runSlices`).
 export function startSlices( sky: Sky, transitionSeconds: number ): void {
 
 	const weather = sky.weatherState ? { ...sky.weatherState } : null;
 	const bake = beginBake( sky, ++ sky.bakeVersion, false, transitionSeconds, weather );
-	const panoramas = panoramaSteps( sky, bake, BAND_PIXELS );
+	const panoramas = panoramaSteps( sky, bake );
 	// the probe's irradiance is read back once its step has drawn it (the step before the harmonics)
 	const probe = panoramas[ panoramas.length - 2 ];
 	panoramas[ panoramas.length - 2 ] = { cost: probe.cost, run: () => {
@@ -363,28 +394,37 @@ export function startSlices( sky: Sky, transitionSeconds: number ): void {
 
 	} };
 	sky.slices = [ ...panoramas, ...bake.environment === null ? [] : environmentSlices( sky, bake.environment ) ];
-	sky.slices.push( { cost: 0, run: () => publishBake( sky, bake ) } );
+	// shown once the fade before it has ended (`runSlices`)
+	sky.slices.push( { cost: COST.publish, run: () => publishBake( sky, bake ) } );
+	sky.sliceCost = sky.slices.reduce( ( sum, slice ) => sum + slice.cost, 0 );
+	sky.sliceSpent = 0;
+	sky.sliceSpread = transitionSeconds;
+	sky.sliceElapsed = 0;
 	sky.sliceMs = 0;
 	// A paused scene does it whole, so a paused frame never depends on how many frames ran.
 	if ( sky.clockStill ) finishSlices( sky );
-	else runSlices( sky, SLICE_PASSES );
+	else runSlices( sky );
 
 }
 
-// Run whole steps of the bake under way, up to `passes` render passes (at least one step); its
-// publication ends it. An error ends the bake and rejects its promise, as a whole bake's would,
-// so the sky is free for the next one.
-export function runSlices( sky: Sky, passes: number ): void {
+// Run the steps of the bake under way that its share of the cross-fade's time since it began has reached
+// (at least its first in the frame that starts it), or all of them (`finish`): a step runs while the
+// cost run so far is below the bake's cost times that share. Its publication, the last step, waits
+// for the fade under way to end, unless the bake is finished at once, which ends the fade first.
+// The publication ends the bake. An error ends the bake and rejects its promise, as a whole bake's
+// would, so the sky is free for the next one.
+export function runSlices( sky: Sky, finish = false ): void {
 
 	// eslint-disable-next-line ponlai/scene-clock -- the bake's time, a readout
 	const started = performance.now();
-	let spent = 0;
+	const due = finish ? Infinity : sky.sliceCost * Math.min( sky.sliceElapsed / sky.sliceSpread, 1 );
 	try {
 
-		while ( sky.slices.length > 0 && ( spent === 0 || spent + sky.slices[ 0 ].cost <= passes ) ) {
+		while ( sky.slices.length > 0 && ( sky.sliceSpent === 0 || sky.sliceSpent < due ) ) {
 
+			if ( sky.slices.length === 1 && sky.transitioning && ! finish ) break;
 			const slice = sky.slices.shift()!;
-			spent += slice.cost;
+			sky.sliceSpent += slice.cost;
 			slice.run();
 
 		}
@@ -431,7 +471,7 @@ export function abortSlices( sky: Sky, error?: unknown ): void {
 
 export function finishSlices( sky: Sky ): void {
 
-	runSlices( sky, Infinity );
+	runSlices( sky, true );
 
 }
 
@@ -450,6 +490,8 @@ export function armSliceTimer( sky: Sky ): void {
 // Show a finished bake: an explicit one at once, a periodic one by cross-fading to it.
 export function publishBake( sky: Sky, bake: Bake ): void {
 
+	// (a bake that shows while the fade before it runs, explicit or finished at once, ends it first)
+	sky.endTransition();
 	const { state, transitionSeconds } = bake;
 	const r = sky.renderer;
 	const previous = sky.endpoints[ sky.front ];
@@ -474,7 +516,7 @@ export function publishBake( sky: Sky, bake: Bake ): void {
 	sky.deckIrradianceA.value = previous.deckIrradianceMap.texture;
 	sky.deckIrradianceB.value = displayedNext.deckIrradianceMap.texture;
 	// The environment cross-fades from the atlas shown to the one this bake filtered (the
-	// first bake filled both); a bake that kept it fades it to itself.
+	// first bake filled the first two); a bake that kept it fades it to itself.
 	const shown = sky.environments[ sky.environmentFront ]!;
 	const nextEnvironment = ! sky.initialized ? sky.environments[ 1 ]! : bake.environment !== null ? sky.environments[ bake.environment ]! : shown;
 	sky.environmentPair = [ sky.environmentFront, ! sky.initialized ? 1 : bake.environment ?? sky.environmentFront ];

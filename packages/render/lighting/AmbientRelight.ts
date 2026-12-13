@@ -11,6 +11,7 @@ import { IRRADIANCE_SLABS, type AmbientVolume } from './AmbientVolume.ts';
 import { COSINE_LOBE, bounceLobe, coefficients, linearMaximum, shBasisAt, shConvolve, shDeringWindow, shProduct, shTowardDelta, shWindow, toMat3, type M3 } from './Harmonics.ts';
 import type { Shared } from '../shared.ts';
 import { deckRamp, deckSkyGain, deckSkyGap, withMoon } from '../sky/Weather.ts';
+import { ENVIRONMENT_ATLASES } from '../sky/Sky.ts';
 import { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4, shBasis } from './ProbeFormat.ts';
 
 // The ambient light's relight: the probes' baked visibility lit by the sky and the key.
@@ -433,7 +434,7 @@ export class AmbientSky {
 
 	/** per slot: nine coefficients ( r, g, b, 0 ), then ( 0, 0, 0, the log2 of the geometric mean
 	 * luminance above the horizon ) */
-	readonly slots = new THREE.StorageBufferAttribute( new Float32Array( 2 * SKY_VEC4S * 4 ), 4 );
+	readonly slots = new THREE.StorageBufferAttribute( new Float32Array( ENVIRONMENT_ATLASES * SKY_VEC4S * 4 ), 4 );
 	/** whether a source has been projected (the relight waits for it) */
 	projected = false;
 	private readonly renderer: THREE.WebGPURenderer;
@@ -485,7 +486,7 @@ export class AmbientSky {
 		const segments = W / SEGMENT, firsts = segments * H, seconds = firsts / GROUP;
 		const first = storage( new THREE.StorageBufferAttribute( new Float32Array( firsts * SKY_VEC4S * 4 ), 4 ), 'vec4', firsts * SKY_VEC4S );
 		const second = storage( new THREE.StorageBufferAttribute( new Float32Array( seconds * SKY_VEC4S * 4 ), 4 ), 'vec4', seconds * SKY_VEC4S );
-		const slots = storage( this.slots, 'vec4', 2 * SKY_VEC4S );
+		const slots = storage( this.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S );
 		const map = texture( source );
 
 		// a row's SEGMENT texels above the horizon: the radiance times the solid angle times the
@@ -676,7 +677,7 @@ export class AmbientRelight {
 	 * its readers multiply by it. */
 	storageGain( inverse = false ): F {
 
-		const slots = storage( this.sky.slots, 'vec4', 2 * SKY_VEC4S ).toReadOnly();
+		const slots = storage( this.sky.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S ).toReadOnly();
 		const a = this.slotA.mul( uint( SKY_VEC4S ) ).add( uint( 9 ) ), b = this.slotB.mul( uint( SKY_VEC4S ) ).add( uint( 9 ) );
 		const exponent = round( mix( slots.element( a ).w, slots.element( b ).w, this.blend ) );
 		return exp2( inverse ? exponent.negate() : exponent ).toVar();
@@ -777,7 +778,7 @@ export class AmbientRelight {
 	 * it (AmbientSample.ts `ambientEnvironment`). */
 	environmentSlabs(): V4[] {
 
-		const slots = storage( this.sky.slots, 'vec4', 2 * SKY_VEC4S ).toReadOnly();
+		const slots = storage( this.sky.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S ).toReadOnly();
 		const a = this.slotA.mul( uint( SKY_VEC4S ) ).toVar(), b = this.slotB.mul( uint( SKY_VEC4S ) ).toVar();
 		const scale = this.skyScale.toVar();
 		const sky = Array.from( { length: 9 }, ( _, n ) => mix( slots.element( a.add( uint( n ) ) ), slots.element( b.add( uint( n ) ) ), this.blend ).xyz.toVar() as unknown as V3 );
@@ -847,7 +848,7 @@ export class AmbientRelight {
 	private buildRelight( cloud: ( position: V3 ) => F, seaCloud: ( position: V3 ) => F ): THREE.ComputeNode {
 
 		const v = this.volume, shared = this.shared;
-		const slots = storage( this.sky.slots, 'vec4', 2 * SKY_VEC4S ).toReadOnly();
+		const slots = storage( this.sky.slots, 'vec4', ENVIRONMENT_ATLASES * SKY_VEC4S ).toReadOnly();
 		return Fn( () => {
 
 			const nx = uint( v.dims.x ), ny = uint( v.dims.y ), nz = uint( v.dims.z );

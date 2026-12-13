@@ -28,8 +28,8 @@ import type { KeyLiftShading } from '../look/AmbientLook.ts';
 import type { SkyTables } from '../look/SkyLook.ts';
 import type { DayCycleSnapshot } from './DayCycle.ts';
 import type { WeatherState } from './Weather.ts';
-import { bakeColour, dirToEquirect, discCloudTransmittance, domeColour, equirectToDir, lendLand } from './SkyDome.ts';
-import { abortSlices, bake, finishSlices, runSlices, SLICE_PASSES, startSlices, type Slice } from './SkyBake.ts';
+import { bakeColour, dirToEquirect, discCloudTransmittance, domeColour, equirectToDir, HAZE_COLUMNS, HAZE_GROUPS, HAZE_TABLE, HAZE_TABLES, hazeTableColour, lendLand } from './SkyDome.ts';
+import { abortSlices, bake, finishSlices, runSlices, startSlices, type Slice } from './SkyBake.ts';
 import { trackSky } from './SkyTrack.ts';
 import { markSkyRetune } from './SkyRetune.ts';
 
@@ -52,6 +52,10 @@ const METER_FLOOR = 2 ** - 40;
 // a fade of four steps shows no step; the ambient light's relight takes the same stepped weight
 // (`environmentWeights`), so the probes still match the PMREM shown.
 const ENVIRONMENT_STEP = 0.125;
+// The bakes' endpoints and the environment's atlases: the two a cross-fade shows and the one a
+// periodic bake writes meanwhile, so the next bake runs over the whole of a fade (SkyBake.ts) and
+// every frame takes the same share of it.
+export const ENVIRONMENT_ATLASES = 3;
 // What the bakes store, the cloud layer (`upperMat`, read by `layerAt`), the seen panoramas and the
 // environment's source (and so the environment's PMREM atlases, filtered from it): the radiance
 // times a power of two that each bake takes from the light on the clouds and the weather's skies at
@@ -149,9 +153,10 @@ type DisplayedWeather = Pick<WeatherState, 'haze' | 'rain' | 'fog' | 'windSpeed'
 // `lowSunOf`, `moonAboveAir`, CLOUD_TURN, SHADOW_DISC, SHADOW_AIR_NARROW): SkyTrack.ts.
 
 // Baked products. Directions, colours, the grade and the clouds themselves are evaluated every
-// frame; only these slower reflection, environment and irradiance products cross-fade. The
-// environment's two atlases are kept apart (Sky.environments), so a tier may refresh it on only
-// every few bakes; the displayed one fades between them in a few steps (ENVIRONMENT_STEP).
+// frame; only these slower reflection, environment and irradiance products cross-fade, between two
+// of three endpoints while a bake writes the third (ENVIRONMENT_ATLASES). The environment's atlases
+// are kept apart (Sky.environments), so a tier may refresh it on only every few bakes; the
+// displayed one fades between two of them in a few steps (ENVIRONMENT_STEP).
 export interface SkyEndpoint {
 	equirect: THREE.RenderTarget;
 	clouds: THREE.RenderTarget;
@@ -315,9 +320,10 @@ export class Sky {
 	readonly bakeDeckIrradianceNode: V3;
 	busy = false;
 	/** Called after each bake renders the environment's source panorama (the island-lit
-	 * radiance without the sun's disk), with the atlases it will be filtered into: both on a first
-	 * bake, the one not shown on a bake that refreshes the environment, none otherwise. An atlas
-	 * written is at weight 0 in the cross-fade until the bake publishes. For the ambient light's
+	 * radiance without the sun's disk), with the atlases it will be filtered into: the first two on a first
+	 * bake, the one the displayed environment neither shows nor fades from or to on a bake that
+	 * refreshes the environment, none otherwise. An atlas written is in no cross-fade until the bake
+	 * publishes. For the ambient light's
 	 * relight (lighting/AmbientRelight.ts), which keeps its own copy of each atlas's sky. `read`
 	 * takes the source's texels to scene units (its store's power of two and the debug press
 	 * divided out). */
@@ -334,17 +340,23 @@ export class Sky {
 	layerStops = 18;
 	panoramaStops = 18;
 
-	endpoints = [ makeEndpoint(), makeEndpoint() ];
-	// The environment's PMREM atlases: the one shown (environmentFront) and the next one.
-	environments: [ THREE.CubeRenderTarget | null, THREE.CubeRenderTarget | null ] = [ null, null ];
+	endpoints = Array.from( { length: ENVIRONMENT_ATLASES }, makeEndpoint );
+	// The environment's PMREM atlases: the one shown (environmentFront), the one it fades from or
+	// to, and the one a bake writes (allocated by the first bake that takes it).
+	environments: ( THREE.CubeRenderTarget | null )[] = Array.from( { length: ENVIRONMENT_ATLASES }, () => null );
 	environmentFront = 0;
 	// The atlases the displayed environment cross-fades from and to (by `blend`), as published.
 	environmentPair: [ number, number ] = [ 0, 0 ];
 	// The environment refreshes on every environmentEvery-th periodic bake (setEnvironmentCadence).
 	environmentEvery = 1;
 	bakesSinceEnvironment = 0;
-	// A periodic bake spread over frames: its remaining steps, and the promise to settle.
+	// A periodic bake spread over frames: its remaining steps, and the promise to settle; its steps'
+	// cost in all and so far, the scene seconds it is spread over and those run (SkyBake.ts `runSlices`).
 	slices: Slice[] = [];
+	sliceCost = 0;
+	sliceSpent = 0;
+	sliceSpread = 0;
+	sliceElapsed = 0;
 	sliceDone: { resolve: () => void; reject: ( error: unknown ) => void } | null = null;
 	sliceTimer: ReturnType<typeof setTimeout> | null = null;
 	sliceMs = 0;
@@ -446,10 +458,10 @@ export class Sky {
 	// textures (publishBake)
 	panoramaReadA = uniform( 1 );
 	panoramaReadB = uniform( 1 );
-	// The powers of two of the environment's two atlases, as filtered from the source, and the
-	// displayed environment's gain on its first atlas, which takes it to the second's store
-	// (publishBake: the displayed environment is stored at the second's power, `environmentRead`).
-	environmentStops: [ number, number ] = [ 0, 0 ];
+	// The powers of two of the environment's atlases, as filtered from the source, and the
+	// displayed environment's gain on the atlas it fades from, which takes it to the other's store
+	// (publishBake: the displayed environment is stored at the other's power, `environmentRead`).
+	environmentStops: number[] = Array.from( { length: ENVIRONMENT_ATLASES }, () => 0 );
 	environmentGainA = uniform( 1 );
 	environmentReadValue = 1;
 	// The light the sky lends the land for this frame's sun (`look.landSky`: the tint and its amount,
@@ -473,6 +485,28 @@ export class Sky {
 	// deck (VolumetricHaze.ts `keyFloor`) as the dome's air does, so the sea reflects it; the
 	// lighting's sources do not
 	readonly bakeKeyFloor = uniform( 0 );
+	// The bake's tables of the haze (SkyDome.ts `HAZE_TABLE`), one a panorama's haze (HAZE_TABLES):
+	// the seen panorama's (the fog layer's haze, the key's floor), the environment's source's (no fog
+	// layer) and the probe's (the fog layer's haze, no floor). Each bake draws them before its
+	// panoramas, which read the one their own haze takes (`bakeHazeTable`); the haze's light is
+	// stored at `hazeTableStore` and read back at `hazeTableRead`, the panoramas' power of two.
+	readonly hazeTables = Array.from( { length: HAZE_TABLES }, () => {
+
+		const target = new THREE.RenderTarget( HAZE_COLUMNS * HAZE_GROUPS, HAZE_TABLE.height, {
+			type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, count: 2,
+		} );
+		target.textures[ 0 ].name = 'skyHazeTable';
+		target.textures[ 1 ].name = 'skyHazeTransmittance';
+		return target;
+
+	} );
+	// the tables' draws (`fogEnvironment`): through the fog layer's haze, and the land's without it
+	hazeTableQuad: THREE.QuadMesh | null = null;
+	landHazeTableQuad: THREE.QuadMesh | null = null;
+	readonly bakeHazeTable = texture( this.hazeTables[ 0 ].textures[ 0 ] );
+	readonly bakeHazeTransmittance = texture( this.hazeTables[ 0 ].textures[ 1 ] );
+	readonly hazeTableStore = uniform( 1 );
+	readonly hazeTableRead = uniform( 1 );
 	// how far the deck takes its day's form (Weather.ts `overcastDeckLight` at the sun's height:
 	// exactly 1 from the horizon up, exactly 0 from -6 degrees down, smooth between), so the drawn
 	// deck's level, its gradation and its glow's form, and the glow the lighting's sources take
@@ -702,13 +736,23 @@ export class Sky {
 	 * Called once, with `fogDome`. */
 	fogEnvironment( haze: SkyHaze, landHaze: SkyHaze ): void {
 
-		for ( const [ quad, h ] of [ [ this.quad, haze ], [ this.landQuad, landHaze ] ] as const ) {
+		for ( const quad of [ this.quad, this.landQuad ] ) {
 
 			const material = quad.material as THREE.NodeMaterial;
-			material.fragmentNode = bakeColour( this, h );
+			material.fragmentNode = bakeColour( this, true );
 			material.needsUpdate = true;
 
 		}
+		const table = ( h: SkyHaze ) => {
+
+			const material = new THREE.NodeMaterial();
+			material.name = 'Sky.hazeTable';
+			material.fragmentNode = hazeTableColour( this, h );
+			return new THREE.QuadMesh( material );
+
+		};
+		this.hazeTableQuad = table( haze );
+		this.landHazeTableQuad = table( landHaze );
 
 	}
 
@@ -783,7 +827,7 @@ export class Sky {
 	/** The environment's PMREM source: an equirect `width` x `width / 2` (ultra's 1024, high's 512,
 	 * the other tiers' 256). The atlases filtered from it keep their size (a 256 px face: Prefilter.ts
 	 * MIN_SIZE), so a running page takes a new width: the sky is marked for the bake a load makes
-	 * (`markSkyRetune`), which fills the source and both atlases again, as a fresh load with the
+	 * (`markSkyRetune`), which fills the source and the atlases again, as a fresh load with the
 	 * width does. */
 	setEnvironmentSource( width: number ): void {
 
@@ -845,6 +889,7 @@ export class Sky {
 			[ this.deckIrradianceQuad, e.deckIrradianceMap ], [ this.deckIrradianceBlendQuad, this.deckIrradianceDisplay ],
 			[ this.landQuad, this.reflectionSource ],
 		];
+		if ( this.hazeTableQuad && this.landHazeTableQuad ) pairs.push( [ this.hazeTableQuad, this.hazeTables[ 0 ] ], [ this.landHazeTableQuad, this.hazeTables[ 1 ] ] );
 		const compiling = pairs.map( ( [ quad, target ] ) => compileInto( r, quad, quad.camera, target ) );
 		if ( this.environmentBlend && this.envMap ) compiling.push( compileInto( r, this.environmentBlend.mesh, this.environmentBlend.camera.children[ 0 ] as THREE.Camera, this.envMap ) );
 		compiling.push( this.prefilter.compile( this.reflectionSource.texture ) );
@@ -852,8 +897,8 @@ export class Sky {
 
 	}
 
-	/** Back to the state before the first bake, so the next `update` bakes as a fresh load's first bake does: both
-	 * endpoints and both environment atlases from one bake, shown without a blend (no trace of the
+	/** Back to the state before the first bake, so the next `update` bakes as a fresh load's first bake does: the
+	 * first two endpoints and environment atlases from one bake, shown without a blend (no trace of the
 	 * bakes before), and the clouds with no view yet and the viewer at its start (Clouds.restart),
 	 * set to the scene clock `time` and the wind's heading `windDirection` as the frames set them
 	 * (`followClock`). Every explicit bake starts from it (RenderStages.ts `bakeEnvironment`): a paused page
@@ -915,16 +960,13 @@ export class Sky {
 
 		}
 		if ( this.pendingUpdate ) return this.pendingUpdate;
-		if ( this.transitioning ) {
-
-			if ( transitionSeconds > 0 ) return Promise.resolve();
-			this.advance( this.transitionDuration );
-
-		}
+		// An explicit bake shows at once: the fade under way ends first. A periodic one writes the
+		// endpoint and the atlas the fade leaves free and waits for its end to show (SkyBake.ts).
+		if ( this.transitioning && transitionSeconds === 0 ) this.endTransition();
 		this.busy = true;
-		// A periodic bake on a running clock spreads over frames: its panoramas now, inside this
-		// frame, then the environment's filter chain a few passes a frame (see advance()). Its
-		// products are those of a whole bake; they arrive a few frames later.
+		// A periodic bake on a running clock spreads over frames: its first step now, inside this
+		// frame, the rest evenly over its fade's length (see advance()). Its products are those of a
+		// whole bake; they arrive about one fade later.
 		if ( transitionSeconds > 0 && this.initialized && this.clouds.ready && this.night.ready && debugFlags.skyWholeBake !== true ) {
 
 			const pending = new Promise<void>( ( resolve, reject ) => { this.sliceDone = { resolve, reject }; } );
@@ -996,15 +1038,32 @@ export class Sky {
 	advance( dt: number ): void {
 
 		if ( ! Number.isFinite( dt ) || dt < 0 ) throw new RangeError( 'Sky dt must be finite and nonnegative' );
+		this.fade( dt );
 		if ( this.slices.length > 0 ) {
 
-			// A periodic bake under way takes this frame's share; once published, its cross-fade
-			// starts on the next frame. A paused scene completes it at once.
+			// A periodic bake under way takes this frame's share, and shows once the fade before it
+			// has ended; its own fade starts on the next frame. A paused scene completes it at once.
 			if ( this.clockStill ) finishSlices( this );
-			else runSlices( this, SLICE_PASSES );
-			return;
+			else {
+
+				this.sliceElapsed += dt;
+				runSlices( this );
+
+			}
 
 		}
+
+	}
+
+	/** Ends the fade under way, showing its destination. */
+	endTransition(): void {
+
+		this.fade( Infinity );
+
+	}
+
+	private fade( dt: number ): void {
+
 		if ( ! this.transitioning ) return;
 		this.transitionElapsed = Math.min( this.transitionElapsed + dt, this.transitionDuration );
 		// Linear: back-to-back bakes then change at a constant rate, never easing to a halt.
@@ -1220,6 +1279,9 @@ export class Sky {
 		( this.dome.material as THREE.Material ).dispose();
 		( this.quad.material as THREE.Material ).dispose();
 		( this.landQuad.material as THREE.Material ).dispose();
+		( this.hazeTableQuad?.material as THREE.Material | undefined )?.dispose();
+		( this.landHazeTableQuad?.material as THREE.Material | undefined )?.dispose();
+		for ( const table of this.hazeTables ) table.dispose();
 		( this.upperQuad.material as THREE.Material ).dispose();
 		this.reflectionSource.dispose();
 		this.small.dispose();

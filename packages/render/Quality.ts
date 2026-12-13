@@ -249,7 +249,8 @@ export interface QualityProfile {
 	// the share of the cloud shadow map's rows refreshed per frame
 	// applied to: sky/Clouds.ts `setShadowRefresh`
 	cloudShadowRows: number;
-	// seconds of wall time between periodic sky bakes, and the environment's PMREM on every nth one
+	// seconds of wall time between periodic sky bakes (each spread over one interval and faded in
+	// over the next: sky/SkyBake.ts), and the environment's PMREM on every nth one
 	// read by: the app's frame (the bakes' cadence); applied to: `Sky.setEnvironmentCadence`
 	skyUpdateInterval: number;
 	environmentEvery: number;
@@ -367,7 +368,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		cloudDome: { width: 2048, height: 512, strideX: 4, strideY: 8 },
 		cloudMarch: { viewSteps: 320, panoramaSteps: 160, lightTaps: 6, rainSteps: 20 },
 		cloudShadowRows: 1 / 4,
-		skyUpdateInterval: 0.5,
+		skyUpdateInterval: 0.7,
 		environmentEvery: 1,
 		refractedSun: { interval: 0.05, angleGate: 0.02 },
 		swimmerShadows: true,
@@ -402,7 +403,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		cloudDome: { width: 1024, height: 256, strideX: 4, strideY: 8 },
 		cloudMarch: { viewSteps: 256, panoramaSteps: 128, lightTaps: 6, rainSteps: 16 },
 		cloudShadowRows: 1 / 8,
-		skyUpdateInterval: 0.5,
+		skyUpdateInterval: 0.7,
 		environmentEvery: 1,
 		refractedSun: { interval: 0.08, angleGate: 0.03 },
 		swimmerShadows: true,
