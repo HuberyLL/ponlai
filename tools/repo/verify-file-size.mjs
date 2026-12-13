@@ -44,7 +44,6 @@ const CODE = /\.(ts|mts|js|mjs)$/;
 // remove the entry, with the change that shortens the file; never raise one or add an entry.
 const KNOWN = {
 	'packages/render/weather/VolumetricHaze.ts': 1795,
-	'tools/game/verify-game.mjs': 1639,
 	'tools/island/verify-sea-life.mjs': 1805,
 	'tools/kit/gpu-lock-impl.mjs': 1886,
 };

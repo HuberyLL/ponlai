@@ -42,7 +42,7 @@
 // `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
-// verify-game, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
+// verify-game and verify-save, the world's names (tools/island/verify-world-seed.mjs), the sea creatures' fins and
 // flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
 // verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's verify-framegraph,
 // verify-day-cycle, verify-graphics-options, verify-frame-pacer, verify-weather-state, verify-wind,
@@ -159,6 +159,7 @@ const cheap = [
 	[ 'verify-skill-links', node( 'repo/verify-skill-links.mjs' ) ],
 	[ 'verify-translations', node( 'repo/verify-translations.mjs' ) ],
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
+	[ 'verify-save', node( 'game/verify-save.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
