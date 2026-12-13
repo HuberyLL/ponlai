@@ -305,7 +305,8 @@ the dynamic resolution's cost model at fixed scales.
 
 ### Scale settle
 
-Every tier's dynamic render scale changes according to the GPU's frame time.
+Every tier's dynamic render scale changes according to when each frame's GPU work completes
+(`post/DynamicResolution.ts`, Completion).
 `--scale-settle s` waits after each scene's warm-up until the scale has held for s seconds (at most
 60), so the scene is measured where the scale settles. In `--compare`, each page settles after its
 own warm-up. Every report gives the scale the measured frames were drawn at (its median, range and

@@ -37,6 +37,10 @@
 // redraws (lighting/SunShadow.ts), true the swayed shadows redrawn every frame. Read every frame; its
 // cost: node tools/render/profile-frame.mjs <url> --toggle "s.flags.shadowWind = on".
 //
+// `scaleByCompletion = false` steers the dynamic scale by the GPU's busy time alone, not by when each
+// frame's work completed (post/DynamicResolution.ts, Completion; read every frame by
+// assemble/SceneFrame.ts).
+//
 // `drawCull = false` lists every draw that a test of its own would leave out of a view (the plants'
 // empty levels, three/DrawingPipeline.ts), read every render; on unless false. `plantCullPass = false`
 // culls each plant kind in a compute pass of its own instead of every kind a render draws in one

@@ -3,11 +3,12 @@ import type { FrameGraph } from './graph/FrameGraph.ts';
 import type { DynamicRange } from './RenderScale.ts';
 import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTimestamps, timestampCapacity, timestampPools, tracksTimestamps, type TimestampPool } from '../three/Backend.ts';
 
-// Dynamic resolution: the render scale that keeps the GPU's frame time inside the paced frame.
+// Dynamic resolution: the render scale that lets each frame's GPU work complete inside the paced frame.
 //
 // Dynamic resolution (every tier): the scene's render scale moves between the tier's maximum and a
-// floor so that the GPU's frame time stays inside the paced frame (a 60 Hz frame, `FramePacer.ts`),
-// changing as seldom as it can: every change softens or sharpens the whole image at once.
+// floor so that each frame's GPU work completes inside the paced frame (a 60 Hz frame,
+// `FramePacer.ts`), before the next frame starts, changing as seldom as it can: every change softens
+// or sharpens the whole image at once.
 //
 // Its interface to the frame graph is one number per frame: `scale`, the render's pixel ratio,
 // read after `update()` and applied to the next frame (main.ts sizes the frame graph's targets
@@ -41,6 +42,18 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // - Every sample keeps the scale it was drawn at, so frames at any scale predict the cost at any
 //   other: fixed + render-sized x g(s') / g(s), g(s) = k + (1 - k) s^2. Decisions read a quantile
 //   of those predictions.
+// - Completion: where the page times it (`sample`'s `done`: the scene's frame loop does), a frame's
+//   time is when its GPU work completed, counted from the frame's start (its vblank): the GPU's busy
+//   time plus the rest, the script before the GPU starts, gaps and a wait for the frame before, all
+//   counted as fixed work. Steered by the busy time alone, a frame's work ran into the next frame's:
+//   on a 120 Hz display paced to every third refresh, the script took about half the interval and the
+//   GPU most of it, and about a quarter of the frames were shown a refresh late (the window server
+//   composites the page on the same GPU after the swap, and waited behind the next frame's work).
+//   With the GPU's budget lowered by a third of the interval, under 2 % were; steering the
+//   completion sets that budget from the frame's own script, at any frame rate and tier. The
+//   completion is read when its promise resolves on the main thread, so one that falls in the next
+//   frame's script reads late, on the safe side. A frame whose GPU times arrive before its
+//   completion was read is left out (`unpaired`).
 // - It steers a high quantile (the 90th percentile) by what the display shows. With frames paced
 //   to every second refresh, the share of frames presented a refresh late stayed at its floor
 //   (1-2 %) until that quantile passed about seven eighths of the paced interval, then rose steeply
@@ -173,8 +186,8 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // a hold or bar does not run out while the page draws nothing and each page's controller sees its
 // slices as one continuous run.
 
-// The quantile of the frames' GPU times it steers (QUANTILE), and the time (ms) left in the paced
-// interval for the main thread's share of the frame and the compositor: past the interval less
+// The quantile of the frames' times it steers (QUANTILE), and the time (ms) left in the paced
+// interval after a frame's completion (or, without it, the GPU's busy time): past the interval less
 // DOWN_HEADROOM it steps down, and it steps to scales predicted to land under the interval less
 // TARGET_HEADROOM (14.9 and 14.3 ms at 60 fps, 23.2 and 22.6 ms at 40 fps).
 const QUANTILE = 0.9, DOWN_HEADROOM = 1.8, TARGET_HEADROOM = 2.4;
@@ -274,6 +287,10 @@ export interface FrameSampleOptions {
 	pixel?: number;
 	/** periodic work in the frame (`PeriodicWork` bits) */
 	heavy?: number;
+	/** when the frame's GPU work completed, in ms from the frame's start (its vblank), as the main
+	 * thread saw it (see the header, Completion); NaN: not yet read, the frame is left out;
+	 * undefined: the page does not time it, and the GPU's busy time steers alone */
+	done?: number;
 	/** when it arrived (s of its `clock`) */
 	now?: number;
 }
@@ -339,6 +356,8 @@ export class DynamicResolution {
 	settling = true;
 	/** The last frames' GPU busy times (ms), whatever their scale (shown in the GUI). */
 	readonly observed: number[] = [];
+	/** Frames left out because their GPU times arrived before their completion was read. */
+	unpaired = 0;
 	/** The render-sized passes' share of their time at scale 1 that does not follow the pixel count. */
 	nonScaling = NON_SCALING;
 	/** Until when (s) a step down that did not save time holds it at the quality floor. */
@@ -551,7 +570,7 @@ export class DynamicResolution {
 
 	/** One frame's GPU busy time (ms), rendered at `scale` (NaN: a frame that does not steer it, while
 	 * paused or pinned). */
-	sample( ms: number, scale: number, { pixel = NaN, heavy = 0, now = this.clock() }: FrameSampleOptions = {} ): void {
+	sample( ms: number, scale: number, { pixel = NaN, heavy = 0, done, now = this.clock() }: FrameSampleOptions = {} ): void {
 
 		if ( ! Number.isFinite( ms ) || ms <= 0 ) return;
 		this.source = 'gpu';
@@ -575,7 +594,16 @@ export class DynamicResolution {
 
 		}
 		const p = Number.isFinite( pixel ) ? Math.min( pixel, ms ) : ms;
-		this.samples.push( { t: now, scale, total: ms, fixed: ms - p, pixel: p, heavy } );
+		if ( done !== undefined && ! Number.isFinite( done ) ) {
+
+			this.unpaired ++;
+			return;
+
+		}
+		// the frame's time to its completion: the GPU's busy time and the rest, which does not follow
+		// the scale (the script before the GPU starts, gaps, a wait for the frame before)
+		const lead = done === undefined ? 0 : Math.max( done - ms, 0 );
+		this.samples.push( { t: now, scale, total: ms + lead, fixed: ms - p + lead, pixel: p, heavy } );
 		while ( this.samples.length && now - this.samples[ 0 ].t > KEEP ) this.samples.shift();
 
 	}
