@@ -113,27 +113,32 @@ export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 		opaquePrepassScene.add( copy );
 
 	};
-	const seen = new Set<THREE.Mesh>();
+	// the render each copied mesh was last met in: a stamp rather than a set emptied and filled each
+	// render, which takes a new table and grows it again, garbage that outlived young collections and
+	// brought on the old generation's
+	const met = new Map<THREE.Mesh, number>();
 	// copies of meshes that left, disposed a few renders later: three keeps a render object, and
 	// its uniform buffers, per object until the object's dispose, and a command buffer still held
 	// may draw the copy
 	let renders = 0;
 	const retired: { copy: THREE.Mesh; at: number }[] = [];
+	const visit = ( object: THREE.Object3D ) => {
+
+		if ( ! eligible( object ) ) return;
+		if ( ! copies.has( object ) ) make( object );
+		met.set( object, renders );
+
+	};
 	const walk = () => {
 
 		renders ++;
 		while ( retired.length > 0 && retired[ 0 ].at <= renders ) retired.shift()!.copy.dispose();
-		seen.clear();
-		for ( const root of roots ) root.traverse( ( object ) => {
-
-			if ( eligible( object ) ) seen.add( object );
-
-		} );
-		for ( const mesh of seen ) if ( ! copies.has( mesh ) ) make( mesh );
-		for ( const [ mesh, copy ] of copies ) if ( ! seen.has( mesh ) ) {
+		for ( const root of roots ) root.traverse( visit );
+		for ( const [ mesh, copy ] of copies ) if ( met.get( mesh ) !== renders ) {
 
 			opaquePrepassScene.remove( copy );
 			copies.delete( mesh );
+			met.delete( mesh );
 			retired.push( { copy, at: renders + 3 } );
 
 		}

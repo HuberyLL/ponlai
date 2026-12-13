@@ -300,8 +300,17 @@ export function cullView( camera: THREE.Camera ): number {
 }
 
 // The kinds a render lists for each cull view (`holds`), culled together in one compute pass at the
-// render's first plant draw (`cullListed`).
-const listed = Array.from( { length: CULL_VIEWS }, () => new Set<PlantInstances>() );
+// render's first plant draw (`cullListed`). Lists with a count, not sets nor arrays emptied: an
+// emptied set takes a new table and an emptied array drops its storage, and filling them again each
+// pass made garbage that outlived young collections and brought on the old generation's.
+type Listed = { kinds: PlantInstances[]; count: number };
+const listed: Listed[] = Array.from( { length: CULL_VIEWS }, () => ( { kinds: [], count: 0 } ) );
+function list( to: Listed, kind: PlantInstances ): void {
+
+	for ( let i = 0; i < to.count; i ++ ) if ( to.kinds[ i ] === kind ) return;
+	to.kinds[ to.count ++ ] = kind;
+
+}
 
 /** Culls the kinds listed for view `view` with `kind` (each unless its view is unchanged) for
  * `camera`, in one compute pass (see the header); `debugFlags.plantCullPass = false`: `kind` alone,
@@ -309,18 +318,19 @@ const listed = Array.from( { length: CULL_VIEWS }, () => new Set<PlantInstances>
 function cullListed( renderer: THREE.Renderer, camera: THREE.Camera, view: number, kind: PlantInstances ): void {
 
 	const kinds = listed[ view ];
-	if ( debugFlags.plantCullPass === false ) kinds.clear();
-	kinds.add( kind );
+	if ( debugFlags.plantCullPass === false ) kinds.count = 0;
+	list( kinds, kind );
 	const kernels: THREE.ComputeNode[] = [];
 	const far = viewSwitchScale( camera );
-	for ( const k of kinds ) {
+	for ( let i = 0; i < kinds.count; i ++ ) {
 
+		const k = kinds.kinds[ i ];
 		k.cull.far( view ).value = far;
 		const pending = k.cull.pending( renderer, camera, view );
 		if ( pending !== null ) kernels.push( ...pending );
 
 	}
-	kinds.clear();
+	kinds.count = 0;
 	if ( kernels.length > 0 ) renderer.compute( kernels );
 
 }
@@ -595,7 +605,7 @@ export class PlantInstances {
 			const z = Math.max( Math.abs( eye.z - feet.min.z ), Math.abs( eye.z - feet.max.z ) );
 			const holds = Math.hypot( x, y, z ) >= from * narrowest * far * ( 1 - slack ) && feet.distanceToPoint( eye ) < to * widest * far * ( 1 + slack );
 			// (the render will draw the kind: its cull joins the view's one pass, `cullListed`)
-			if ( holds ) listed[ cullView( camera ) ].add( this );
+			if ( holds ) list( listed[ cullView( camera ) ], this );
 			return holds;
 
 		};

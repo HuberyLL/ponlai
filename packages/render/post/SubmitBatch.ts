@@ -115,13 +115,23 @@ const COPIES = { label: 'submitBatch.copies' };
 
 let active: SubmitBatch | null = null;
 
-// arrays for the encoders' lists, reused once their command buffer is held
-const pool: Host[][] = [];
+// An encoder's list: the buffers in `items` up to `count`. Lists are reused once their command buffer
+// is held, emptied by their count: an array emptied by its length drops its storage, and growing it
+// again for the hundreds of buffers a frame's encoders use made garbage that outlived young
+// collections and brought on the old generation's.
+type Refs = { items: Host[]; count: number };
+const pool: Refs[] = [];
 
-function refsOf( host: Host ): Host[] {
+function addRef( refs: Refs, buffer: Host ): void {
 
-	let refs = host[ REFS ] as Host[] | undefined;
-	if ( ! refs ) host[ REFS ] = refs = pool.pop() ?? [];
+	refs.items[ refs.count ++ ] = buffer;
+
+}
+
+function refsOf( host: Host ): Refs {
+
+	let refs = host[ REFS ] as Refs | undefined;
+	if ( ! refs ) host[ REFS ] = refs = pool.pop() ?? { items: [], count: 0 };
 	return refs;
 
 }
@@ -177,16 +187,16 @@ const native = {
 	// a buffer given directly, as `{ buffer }` (a copy's location) or bound in a bind group
 	const add = ( host: Host, x: unknown ) => {
 
-		if ( isBuffer( x ) ) refsOf( host ).push( x );
+		if ( isBuffer( x ) ) addRef( refsOf( host ), x );
 		else if ( x !== null && typeof x === 'object' ) {
 
 			const group = ( x as Host )[ GROUP ] as Host[] | undefined;
 			if ( group ) {
 
 				const refs = refsOf( host );
-				for ( let i = 0; i < group.length; i ++ ) refs.push( group[ i ] );
+				for ( let i = 0; i < group.length; i ++ ) addRef( refs, group[ i ] );
 
-			} else if ( isBuffer( ( x as { buffer?: unknown } ).buffer ) ) refsOf( host ).push( ( x as { buffer: Host } ).buffer );
+			} else if ( isBuffer( ( x as { buffer?: unknown } ).buffer ) ) addRef( refsOf( host ), ( x as { buffer: Host } ).buffer );
 
 		}
 
@@ -232,8 +242,8 @@ const native = {
 		const list = Array.from( bundles as Iterable<Host> );
 		for ( const b of list ) {
 
-			const refs = b[ REFS ] as Host[] | undefined;
-			if ( refs ) for ( let i = 0; i < refs.length; i ++ ) refsOf( this as Host ).push( refs[ i ] );
+			const refs = b[ REFS ] as Refs | undefined;
+			if ( refs ) for ( let i = 0; i < refs.count; i ++ ) addRef( refsOf( this as Host ), refs.items[ i ] );
 
 		}
 		return original.call( this, list );
@@ -250,10 +260,10 @@ const native = {
 		patch( host, 'finish', ( original ) => function ( this: unknown ) {
 
 			const result = original.apply( this, arguments as unknown as unknown[] ) as Host;
-			const refs = ( this as Host )[ REFS ] as Host[] | undefined;
+			const refs = ( this as Host )[ REFS ] as Refs | undefined;
 			if ( refs ) {
 
-				result[ REFS ] = host === bundle ? refs.slice() : refs;
+				result[ REFS ] = host === bundle ? { items: refs.items.slice( 0, refs.count ), count: refs.count } : refs;
 				( this as Host )[ REFS ] = undefined;
 
 			}
@@ -373,11 +383,11 @@ export class SubmitBatch {
 			// read once: any iterable may be given
 			for ( const cb of buffers as Iterable<Host> ) {
 
-				const refs = cb[ REFS ] as Host[] | undefined;
+				const refs = cb[ REFS ] as Refs | undefined;
 				if ( refs ) {
 
-					for ( let i = 0; i < refs.length; i ++ ) refs[ i ][ USED ] = self.serial;
-					refs.length = 0;
+					for ( let i = 0; i < refs.count; i ++ ) refs.items[ i ][ USED ] = self.serial;
+					refs.count = 0;
 					pool.push( refs );
 					cb[ REFS ] = undefined;
 

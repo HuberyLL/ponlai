@@ -1376,6 +1376,33 @@ type GPUDevice = {
 };
 
 // The frame (three's `info.frame`) a timestamp uid belongs to (`<prefix>:<id>:f<frame>`).
+type ReadBack = { buffer: GPUBuffer; busy: boolean; uids: string[]; bases: number[]; pixels: boolean[]; count: number };
+type FramePasses = { at: number[]; count: number };
+
+// Sorts a frame's (start, end, follows) triples by their start: an insertion sort, as the passes
+// arrive nearly in order (stable, as the sort it replaced).
+function sortByStart( passes: FramePasses ): void {
+
+	const at = passes.at;
+	for ( let i = 1; i < passes.count; i ++ ) {
+
+		const s = at[ i * 3 ], e = at[ i * 3 + 1 ], f = at[ i * 3 + 2 ];
+		let j = i - 1;
+		for ( ; j >= 0 && at[ j * 3 ] > s; j -- ) {
+
+			at[ j * 3 + 3 ] = at[ j * 3 ];
+			at[ j * 3 + 4 ] = at[ j * 3 + 1 ];
+			at[ j * 3 + 5 ] = at[ j * 3 + 2 ];
+
+		}
+		at[ j * 3 + 3 ] = s;
+		at[ j * 3 + 4 ] = e;
+		at[ j * 3 + 5 ] = f;
+
+	}
+
+}
+
 function frameOf( uid: string ): number {
 
 	return Number( uid.slice( uid.lastIndexOf( ':f' ) + 2 ) );
@@ -1397,9 +1424,14 @@ export class GpuFrameTimer {
 	onFrame: ( ( frame: number, ms: number, pixel: number ) => void ) | null = null;
 	private readonly renderer: THREE.WebGPURenderer;
 	private readonly passes: PassScaling;
-	private readonly buffers: { buffer: GPUBuffer; busy: boolean }[] = [];
-	private readonly frames = new Map<number, [ number, number, boolean ][]>();
-	private origin: bigint | null = null;
+	// Each read-back buffer with the passes it reads (their uids, first queries and whether they follow
+	// the pixel count, up to `count`), and each frame's passes as (start, end, follows 1 or 0) triples
+	// up to `count`, from a pool. Kept for reuse, never made per frame: lists that lived from a frame's
+	// read-back to its report outlived young collections and brought on the old generation's.
+	private readonly buffers: ReadBack[] = [];
+	private readonly frames = new Map<number, FramePasses>();
+	private readonly spare: FramePasses[] = [];
+	private origin: number | null = null;
 	private lastEnd = - Infinity;
 	private newest = - 1;
 	// the newest frame reported, and frames some of whose passes went unread
@@ -1435,12 +1467,11 @@ export class GpuFrameTimer {
 
 		if ( pendingTimestamps( pool ) === 0 ) return;
 		const taken = takeTimestamps( pool ), count = taken.count, capacity = timestampCapacity( pool );
-		const offsets = [ ...taken.offsets ].map( ( [ uid, base ] ) => [ uid, base, this.passes.take( uid ) ] as const );
 		const device = gpuDevice<GPUDevice>( this.renderer );
 		let slot = drop ? undefined : this.buffers.find( ( b ) => ! b.busy && b.buffer.size >= capacity * 8 );
 		if ( ! slot && ! drop && this.buffers.length < RING ) {
 
-			slot = { buffer: device.createBuffer( { label: 'frameTimer.timestamps', size: capacity * 8, usage: READBACK_USAGE } ), busy: false };
+			slot = { buffer: device.createBuffer( { label: 'frameTimer.timestamps', size: capacity * 8, usage: READBACK_USAGE } ), busy: false, uids: [], bases: [], pixels: [], count: 0 };
 			this.buffers.push( slot );
 
 		}
@@ -1448,11 +1479,24 @@ export class GpuFrameTimer {
 
 			// every read-back buffer is in flight: these frames go unmeasured, with any of their passes
 			// read in another batch
-			for ( const [ uid ] of offsets ) this.lost.add( frameOf( uid ) );
+			for ( const uid of taken.offsets.keys() ) {
+
+				this.passes.take( uid );
+				this.lost.add( frameOf( uid ) );
+
+			}
 			return;
 
 		}
 		const target = slot;
+		target.count = 0;
+		for ( const [ uid, base ] of taken.offsets ) {
+
+			target.uids[ target.count ] = uid;
+			target.bases[ target.count ] = base;
+			target.pixels[ target.count ++ ] = this.passes.take( uid );
+
+		}
 		target.busy = true;
 		const bytes = count * 8;
 		const encoder = device.createCommandEncoder( { label: 'frameTimer.resolve' } );
@@ -1460,23 +1504,37 @@ export class GpuFrameTimer {
 		device.queue.submit( [ encoder.finish() ] );
 		target.buffer.mapAsync( MAP_READ, 0, bytes ).then( () => {
 
-			const times = new BigUint64Array( target.buffer.getMappedRange( 0, bytes ).slice( 0 ) );
-			target.buffer.unmap();
-			target.busy = false;
-			for ( const [ uid, base, pixel ] of offsets ) {
+			// nanoseconds as two 32-bit halves, read as numbers (exact below 2^53 ns, a hundred days),
+			// straight from the mapped range: no copy, no BigInt per pass
+			const words = new Uint32Array( target.buffer.getMappedRange( 0, bytes ) );
+			for ( let i = 0; i < target.count; i ++ ) {
 
-				const start = times[ base ], end = times[ base + 1 ];
-				if ( start === 0n || end < start ) continue;
-				const frame = frameOf( uid );
+				const base = target.bases[ i ];
+				const start = words[ base * 2 + 1 ] * 4294967296 + words[ base * 2 ];
+				const end = words[ base * 2 + 3 ] * 4294967296 + words[ base * 2 + 2 ];
+				if ( start === 0 || end < start ) continue;
+				const frame = frameOf( target.uids[ i ] );
 				// (a pass of a frame already reported arrived late: that frame is gone)
 				if ( ! Number.isFinite( frame ) || frame <= this.reported ) continue;
 				if ( this.origin === null ) this.origin = start;
-				const list = this.frames.get( frame ) ?? [];
-				list.push( [ Number( start - this.origin ) / 1e6, Number( end - this.origin ) / 1e6, pixel ] );
-				this.frames.set( frame, list );
+				let list = this.frames.get( frame );
+				if ( ! list ) {
+
+					list = this.spare.pop() ?? { at: [], count: 0 };
+					list.count = 0;
+					this.frames.set( frame, list );
+
+				}
+				const k = list.count * 3;
+				list.at[ k ] = ( start - this.origin ) / 1e6;
+				list.at[ k + 1 ] = ( end - this.origin ) / 1e6;
+				list.at[ k + 2 ] = target.pixels[ i ] ? 1 : 0;
+				list.count ++;
 				this.newest = Math.max( this.newest, frame );
 
 			}
+			target.buffer.unmap();
+			target.busy = false;
 			this.settle();
 
 		}, () => { target.busy = false; } );
@@ -1490,15 +1548,19 @@ export class GpuFrameTimer {
 		const ready = [ ...this.frames.keys() ].filter( ( f ) => f < this.newest - 1 ).sort( ( a, b ) => a - b );
 		for ( const frame of ready ) {
 
-			const passes = this.frames.get( frame )!.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+			const passes = this.frames.get( frame )!;
+			sortByStart( passes );
 			this.frames.delete( frame );
+			this.spare.push( passes );
 			this.reported = Math.max( this.reported, frame );
 			let cursor = this.lastEnd, busy = 0, pixel = 0;
-			for ( const [ start, end, follows ] of passes ) {
+			const at = passes.at;
+			for ( let k = 0; k < passes.count * 3; k += 3 ) {
 
+				const start = at[ k ], end = at[ k + 1 ];
 				const ms = Math.max( end - Math.max( start, cursor ), 0 );
 				busy += ms;
-				if ( follows ) pixel += ms;
+				if ( at[ k + 2 ] === 1 ) pixel += ms;
 				cursor = Math.max( cursor, end );
 
 			}

@@ -290,8 +290,11 @@ function mirrorMaterial( source: THREE.NodeMaterial ): THREE.NodeMaterial {
 
 }
 
-// (a vegetation copy's depth copy, drawn first: see the header)
-type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; depth: THREE.Mesh | null };
+// `depth`: a vegetation copy's depth copy, drawn first (see the header). `met`: the render the
+// mesh was last met above the sea in, `hidden`: whether the content hides it then (a stamp on the
+// copy rather than a map emptied and filled each render, which takes a new table and grows it
+// again, garbage that outlived young collections and brought on the old generation's)
+type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; depth: THREE.Mesh | null; met: number; hidden: boolean };
 
 /** What the sea's mirror draws (see the header): the whole scene above the sea, all but the plants,
  * or nothing (the water reflects the sky's panorama alone). */
@@ -345,7 +348,6 @@ export class SeaMirror {
 	// the frame `due` last decided for, and its answer
 	private decided: unknown = null;
 	private drawn = false;
-	private readonly seen = new Map<THREE.Mesh, boolean>();
 
 	constructor( graph: FrameGraph<unknown>, sky: Sky, haze: SkyHaze, scale = MIRROR_SCALE ) {
 
@@ -620,19 +622,23 @@ export class SeaMirror {
 		source.updateMatrixWorld();
 		const level = shared.waterLevel.value;
 		// the meshes above the sea, each with whether the content hides it (a plant's, under `land`)
-		const seen = this.seen;
-		seen.clear();
 		const plants = this.content === 'all' || this.priming ? null : this.plants;
+		const renders = this.renders;
 		const visit = ( o: THREE.Object3D, hidden: boolean ) => {
 
 			if ( this.leftOut.has( o ) ) return;
 			const hides = hidden || plants?.has( o ) === true;
-			if ( drawsOpaque( o ) && this.above( o, level ) ) seen.set( o, hides );
+			if ( drawsOpaque( o ) && this.above( o, level ) ) {
+
+				const entry = this.copies.get( o ) ?? this.make( o );
+				entry.met = renders;
+				entry.hidden = hides;
+
+			}
 			for ( const child of o.children ) visit( child, hides );
 
 		};
 		visit( source, false );
-		for ( const mesh of seen.keys() ) if ( ! this.copies.has( mesh ) ) this.make( mesh );
 		// the vegetation's prepass (`flags.mirrorPrepass`, on unless false, switched on a running page)
 		const prepass = debugFlags.mirrorPrepass !== false;
 		if ( prepass !== this.prepassOn ) {
@@ -648,22 +654,21 @@ export class SeaMirror {
 			}
 
 		}
-		for ( const [ mesh, entry ] of this.copies ) if ( ! seen.has( mesh ) ) {
+		for ( const [ mesh, entry ] of this.copies ) if ( entry.met !== renders ) {
 
 			this.scene.remove( entry.copy );
 			if ( entry.depth ) {
 
 				this.scene.remove( entry.depth );
-				this.retired.push( { copy: entry.depth, at: this.renders + RETIRE_AFTER } );
+				this.retired.push( { copy: entry.depth, at: renders + RETIRE_AFTER } );
 
 			}
 			this.copies.delete( mesh );
-			this.retired.push( { copy: entry.copy, at: this.renders + RETIRE_AFTER } );
+			this.retired.push( { copy: entry.copy, at: renders + RETIRE_AFTER } );
 
 		}
-		for ( const { mesh, copy, depth } of this.copies.values() ) {
+		for ( const { mesh, copy, depth, hidden } of this.copies.values() ) {
 
-			const hidden = seen.get( mesh ) === true;
 			copy.matrixWorld.copy( mesh.matrixWorld );
 			copy.geometry = mesh.geometry;
 			copy.renderOrder = mesh.renderOrder;
@@ -742,7 +747,7 @@ export class SeaMirror {
 	}
 
 	// a mesh's copy in the mirror's scene
-	private make( mesh: THREE.Mesh ): void {
+	private make( mesh: THREE.Mesh ): Copy {
 
 		let material = mesh.material as THREE.NodeMaterial;
 		let depthCopy: THREE.NodeMaterial | null = null;
@@ -819,8 +824,10 @@ export class SeaMirror {
 			this.scene.add( d );
 
 		}
-		this.copies.set( mesh, { mesh, copy, depth } );
+		const entry: Copy = { mesh, copy, depth, met: this.renders, hidden: false };
+		this.copies.set( mesh, entry );
 		this.scene.add( copy );
+		return entry;
 
 	}
 
