@@ -98,7 +98,6 @@ export const RENDER_SETTINGS = {
 	gpuTimer: { type: 'choice', default: 'on', values: [ 'off' ], about: '`off`: the dynamic resolution without its timestamp queries' },
 	drsStore: { type: 'choice', default: 'on, off in an automated browser', values: [ 'on', 'off' ], about: 'whether the dynamic resolution starts from the scale it last held' },
 	frameRate: { type: 'number', default: 'auto', range: [ 0, Infinity ], words: [ 'auto' ], about: 'the frame rate the loop holds (0: every refresh)' },
-	frameFallback: { type: 'choice', default: 'on', values: [ '0' ], about: '`0`: `auto` keeps the tier\'s rate' },
 	submits: { type: 'choice', default: 'batched', values: [ 'each' ], about: '`each`: three\'s own submit per pass' },
 	submitBatch: { type: 'list', default: 'SubmitBatch.ts\'s', about: 'the submit batching\'s policy: `hold,wait,idle`' },
 	fgOps: { type: 'choice', default: 'derived', values: [ 'derived', 'legacy', 'store', 'off' ], about: 'the frame graph\'s attachment ops' },

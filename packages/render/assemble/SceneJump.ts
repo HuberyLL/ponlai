@@ -16,7 +16,7 @@
 //   app's own options then (`jump`: its camera, say).
 // - What the scenes before left behind is cleared, in the order the histories were registered
 //   (post/SceneHistory.ts): the render pipeline's, the app's own (`histories`), the render
-//   pipeline's light, the frame pacer's. The sky bakes as a fresh load's first bake (Sky.reset: both
+//   pipeline's light. The sky bakes as a fresh load's first bake (Sky.reset: both
 //   endpoints and atlases, the clouds as before the first frame), the lightning forgets its
 //   strikes, the storm sea its foam window, the refracted sun its map (back to its size and redrawn
 //   at once after the bake, as the load's `prepare` draws it), the fog its bank; the sun's map
@@ -39,7 +39,6 @@ import { renderEvent } from '../post/SceneEvents.ts';
 import type { DayPreset } from '../sky/DayCycle.ts';
 import { type WeatherName } from '../sky/Weather.ts';
 import { weatherWind } from '../weather/Wind.ts';
-import type { FramePacer } from '../post/FramePacer.ts';
 
 /** The query options that make a scene on any page: a jump may change them. */
 export const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock' ];
@@ -63,18 +62,15 @@ export interface SceneJump {
 }
 
 /** The scene jump of a running scene. */
-export function createSceneJump( render: RenderParts, defaults: SceneDefaults, pacer: FramePacer, content: SceneJumpContent ): SceneJump {
+export function createSceneJump( render: RenderParts, defaults: SceneDefaults, content: SceneJumpContent ): SceneJump {
 
 	const { dayCycle, weather, wind, bakeExplicitly, refreshEnvironment, history } = render;
 	const options = content.sceneOptions ?? SCENE_OPTIONS;
 	// What a jump clears of the scenes before, registered layer by layer in the order it is cleared
-	// (post/SceneHistory.ts): the render pipeline's, the page's, the render pipeline's light, the
-	// pacer's.
+	// (post/SceneHistory.ts): the render pipeline's, the page's, the render pipeline's light.
 	registerSceneHistories( render );
 	content.histories?.();
 	registerLightHistories( render );
-	// a fresh load starts at the held frame rate, not at a fallback the last scene fell to
-	history.onJump( 'frame pacer', () => pacer.reset() );
 	const changeScene = async ( scene: SceneRequest ): Promise<void> => {
 
 		const query = typeof scene === 'string' ? parseSettings( scene ) : 'getAll' in scene && typeof scene.getAll === 'function' ? parseSettings( scene.toString() ) : null;

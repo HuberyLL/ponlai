@@ -326,7 +326,7 @@ and after, the rule, and for the GPU-time rules the predicted and measured 90th 
 `--compare`, it also gives per slice how long the page was stopped, how far its controller's clock
 moved meanwhile, and which of its timers ran out (holds, a failed step's bar, the contention hold).
 
-### The remembered scale and the frame rate's fallback
+### The remembered scale and the frame rate
 
 A tier starts from the dynamic scale it last held (`drsStore`; off in an automated browser
 anyway). `--compare` and `--accept` load their pages with `drsStore=off`. So neither side of an
@@ -334,14 +334,10 @@ A/B (two anti-aliasing modes, two builds) starts from a scale that the other sid
 settled at. `--drs-store` loads them with `drsStore=on` instead, to measure a returning visitor's
 load.
 
-On a faster display, the frame pacer may step down from the tier's frame rate to the next divisor
-of the refresh rate (72 to 48 fps on 144 Hz) when the dynamic scale's floor cannot hold the rate
-(`packages/render/post/FramePacer.ts`). `--compare` and `--accept` load their pages with
-`frameFallback=0`, so both sides hold one rate and stay comparable. `--frame-fallback` keeps the
-fallback on. The app reads the option once at load, so it holds on a page kept open from scene to
-scene. On the display, each scene reports its effective rate (rendered frames per second) and its
-share of frames at the fallback rate. Late frames are judged against the pace each frame was
-rendered at.
+On a faster display, the frame pacer holds the tier's frame rate and never changes it on its own
+(`packages/render/post/FramePacer.ts`), so both sides of an A/B hold one rate. On the display,
+each scene reports its effective rate (rendered frames per second). Late frames are judged against
+the pace each frame was rendered at.
 
 ## A/B comparisons
 
@@ -484,7 +480,7 @@ first leaves the front.
 The summary adds the share of late frames per slice as a delta with its interval. A late frame is
 a presented interval longer than the pace the frame was rendered at (the frame pacer's divisor at
 the time). The summary also gives each page's frames over 25 ms, its effective rate (rendered
-frames per second) and its share of frames at the pacer's fallback rate. One trace spans a scene's
+frames per second). One trace spans a scene's
 slices of both pages, since Chrome traces one session at a time. It is split by a performance mark
 per slice, and ended early at each adaptive stop check. A trace per slice nearly doubled the time a
 slice took beyond its settle time and measured window. The run log gives each scene's time spent

@@ -223,19 +223,14 @@ page are in `packages/render/debug/DebugFlags.ts`.
   capture does not start where the last run ended. In an automated browser, `on` tests a returning
   visitor's load; `off` neither restores nor saves anywhere.
 - `frameRate=auto|<fps>` sets the frame rate the loop holds on a faster display.
-  - `auto`, the default, holds the tier's rate. When the dynamic scale's floor cannot hold that
-    rate, it falls back to the next whole divisor of the refresh rate, for example 72 -> 48 fps on
-    144 Hz (`packages/render/post/FramePacer.ts`).
-  - A number is a cap: the fastest whole-divisor rate not above it, without the fallback.
-    `frameRate=0` renders on every refresh, as the profiler's uncapped runs do.
-  - `frameFallback=0` keeps `auto` at the tier's rate. profile-frame adds it on `--compare` and
-    `--accept`; `--frame-fallback` keeps the fallback on.
-  - A scene jump (`establishScene`) returns from the fallback to the held rate, as a fresh load
-    starts at the held rate.
+  - `auto`, the default, holds the tier's rate and never changes it on its own, even when the
+    dynamic scale's floor cannot hold that rate (`packages/render/post/FramePacer.ts`).
+  - A number is a cap: the fastest whole-divisor rate not above it. `frameRate=0` renders on every
+    refresh, as the profiler's uncapped runs do.
   - On a debug page, `__PONLAI__.pacer.choices()` lists the display's whole-divisor rates,
     `setRate( fps | 'auto' )` sets one, `mode` and `rate` read the choice, and `fps` reads the rate
     held now. The game's settings menu sets the cap through the pacer (`app/GraphicsControl.ts`).
-  - The diagnostics' `pacing` block shows `mode`, `fallback`, `falls` and `returns`. For the test
+  - The diagnostics' `pacing` block shows `mode`, `rate` and `divisor`. For the test
     mode's paused pages, it also shows `queueLimit` (the frames they may keep queued on the GPU),
     `queued` (how many are queued now) and `held` (how many due frames waited for the queue).
 - `submits=each` uses three.js's own submit per pass, without the submit batching. At runtime, the
@@ -849,7 +844,6 @@ the two equal).
 | `gpuTimer` | `off` | on | render | `off`: the dynamic resolution without its timestamp queries |
 | `drsStore` | `on`, `off` | on, off in an automated browser | render | whether the dynamic resolution starts from the scale it last held |
 | `frameRate` | a number from 0, or `auto` | auto | render | the frame rate the loop holds (0: every refresh) |
-| `frameFallback` | `0` | on | render | `0`: `auto` keeps the tier's rate |
 | `submits` | `each` | batched | render | `each`: three's own submit per pass |
 | `submitBatch` | a comma list | SubmitBatch.ts's | render | the submit batching's policy: `hold,wait,idle` |
 | `fgOps` | `derived`, `legacy`, `store`, `off` | derived | render | the frame graph's attachment ops |

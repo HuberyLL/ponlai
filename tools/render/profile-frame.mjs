@@ -63,7 +63,6 @@
 //   --scale-settle s       wait for a dynamic scale to hold (default 2 with --display --compare, else 0)
 //   --scale-log            log each dynamic-scale change
 //   --drs-store            load compares and --accept with the remembered scale on (default off)
-//   --frame-fallback       keep the frame pacer's fallback on in compares and --accept (default off)
 //   --display              headed, on the real display, full screen; --window WxH for a window
 //   --gpu-done             with --display: the shown frames by refreshes taken, with each group's
 //                          time to the GPU's completion and from it to the presentation
@@ -86,8 +85,7 @@
 // By default the tier's render scale is pinned at its baseline for the viewport (`dpr` added to the
 // query; ultra's native 4K at the default viewport, high's 1440p's pixel count). `--accept`,
 // `--display`, `--scales` and a `dpr` in the url or `--q` are never pinned. `--compare` and
-// `--accept` load their pages with `drsStore=off` and `frameFallback=0`, so both sides start alike
-// and hold one rate. A/B decisions rest on GPU time; frame rates for final numbers come from a run
+// `--accept` load their pages with `drsStore=off`, so both sides start alike. A/B decisions rest on GPU time; frame rates for final numbers come from a run
 // with `--timestamps off` or `both`, since timestamp queries change Chrome's pacing.
 //
 // Output:
@@ -275,7 +273,7 @@ async function main() {
 					await annotateLoads( pair, tsModes.length > 1 ? `timestamps ${ timestamps ? 'on' : 'off' }` : '' );
 					runs ??= { A: [ A ], B: [ B ] };
 					reports.push( { timestamps, report: sliceReport( A, B ), strayFrames: [ A.strayFrames, B.strayFrames ] } );
-					if ( ! TOGGLE ) for ( const [ scene, r ] of Object.entries( reports[ reports.length - 1 ].report ) ) log( `${ scene.padEnd( 20 ) } scale A ${ scaleText( r.scale[ 0 ] ) }, B ${ scaleText( r.scale[ 1 ] ) }${ r.late ? `; late frames ${ pct( r.late.a ) } -> ${ pct( r.late.b ) }, ${ r.fps?.a ?? '–' } -> ${ r.fps?.b ?? '–' } fps (fallback ${ pct( r.fallback?.a ) } -> ${ pct( r.fallback?.b ) })` : '' }` );
+					if ( ! TOGGLE ) for ( const [ scene, r ] of Object.entries( reports[ reports.length - 1 ].report ) ) log( `${ scene.padEnd( 20 ) } scale A ${ scaleText( r.scale[ 0 ] ) }, B ${ scaleText( r.scale[ 1 ] ) }${ r.late ? `; late frames ${ pct( r.late.a ) } -> ${ pct( r.late.b ) }, ${ r.fps?.a ?? '–' } -> ${ r.fps?.b ?? '–' } fps` : '' }` );
 					if ( A.strayFrames || B.strayFrames ) log( `WARNING: a stopped page drew ${ A.strayFrames } / ${ B.strayFrames } frames` );
 
 				}

@@ -56,7 +56,7 @@ export function createGraphicsControl( render: RenderParts, frame: SceneFrame, g
 		const sizing = changed.filter( ( path ) => path.startsWith( 'render.dynamic.' ) );
 		if ( sizing.length && 'dynamic' in runtime.render ) frame.sizing.setResolution( runtime.render.dynamic, record.base );
 		// the player's share of the refresh, else the tier's rate: the one this load built is the pacer's
-		// own (its fallback on a fast display stays), another tier's a fixed cap
+		// own ('auto'), another tier's a fixed cap
 		const pacing = [ 'frameRate', 'frameDivisor' ];
 		if ( changed.some( ( path ) => pacing.includes( path ) ) ) {
 

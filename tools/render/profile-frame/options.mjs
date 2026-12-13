@@ -225,10 +225,6 @@ export const OUT = opt( 'out', path.join( 'artifacts/perf', LABEL ) );
 // off (`drsStore=off`), so neither side starts from a scale the other, or an earlier run, settled at;
 // `--drs-store` keeps it (`drsStore=on`: restored and saved even in this automated browser).
 export const DRS_STORE = flags.has( '--drs-store' ) ? 'drsStore=on' : COMPARE || ACCEPT ? 'drsStore=off' : '';
-// The frame pacer's automatic fallback: off in an A/B or an acceptance run unless --frame-fallback.
-// The page reads it once at load, so it holds on a page kept open from scene to scene (a scene
-// switch's establishScene only returns the pacer to its held rate).
-export const FRAME_FALLBACK = ( COMPARE || ACCEPT ) && ! flags.has( '--frame-fallback' ) ? 'frameFallback=0' : '';
 
 const SYSTEM_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const executablePath = process.env.CHROME_PATH || ( existsSync( SYSTEM_CHROME ) ? SYSTEM_CHROME : undefined );

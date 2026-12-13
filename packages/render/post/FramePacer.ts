@@ -31,24 +31,12 @@
 // steps by chance. A hidden page renders nothing (main.ts stops the loop).
 //
 // The rate (`mode`): 'auto' (the default wherever the tier has a target) holds the tier's divisor
-// (`base`) and may fall back to the next one, `base + 1`, when the frames cannot make the faster
-// rate: on a 144 Hz display 72 fps falls back to 48, on 120 Hz 60 to 40, on 165 Hz 55 to 41.25. A
-// 4K canvas on a 144 Hz display missed 72 fps at the dynamic scale's floor once the camera moved
-// (30-70 % of the frames shown a refresh late, the main source of late frames): 48 fps shown at an
-// even three refreshes each reads steadier than 72 with a third of its frames held for three. The
-// fallback is a whole divisor, so the frames stay evenly paced (fixed-refresh consoles do the same:
-// a 40 fps mode on 120 Hz displays); browsers offer no variable refresh to fall back on instead.
-// There is no fallback below MIN_FALLBACK_FPS (40): under it the camera's motion reads as steps,
-// so a 60 Hz display stays at 60 (its next divisor is 30) and the scale's floor takes the load.
-// The pacer does not decide when to fall: the dynamic scale does (DynamicResolution.ts, which
-// knows its floor, its frame times and its cost model), through `fallback()`, with hysteresis
-// (it falls when frames still miss at its floor and returns only once the faster interval is
-// predicted to fit with room, for some seconds, waiting longer each time a return failed). No fall
-// happens, and `mode` still reads 'auto', where the scale does not steer: paused, pinned (`?dpr`,
-// the GUI's full resolution), stepped (`loop.step`), without GPU timestamps (the scale then steers
-// by frame intervals and has no cost model), on a tier without the dynamic scale (medium), or under
-// `aa=gt`; a page already fallen stays at the fallback while it does not steer.
-// A fixed rate (`setRate( fps )`, `?frameRate=<fps>`) never steps. It is a cap: the fastest
+// and never steps on its own: the rate a player sees is the rate they or their tier chose, and a
+// change of pace (60 -> 40 fps on a 120 Hz display) would be a visible change they did not ask
+// for. A machine that cannot hold the tier's rate at the dynamic scale's floor shows late frames;
+// its player picks a lower tier or a slower rate in the settings menu. The divisor changes only
+// with the refresh's estimate (a window moved to another display).
+// A fixed rate (`setRate( fps )`, `?frameRate=<fps>`) is a cap: the fastest
 // whole-divisor rate not above fps (CAP_TOLERANCE over it allowed), every refresh when fps is at or
 // above the refresh, picked again when the refresh's estimate changes (a fixed 72 on a window moved
 // to a 120 Hz display holds 60). The tolerance is more than twice BOUNDARY: with 1 %, a rate set
@@ -60,9 +48,9 @@
 // at MIN_CHOICE_FPS or above with their rates (read it when the menu opens: until about 30
 // animation frames have measured the refresh it lists a 60 Hz display's), `mode` and `rate` the
 // choice ('auto', or the fixed rate), `fps` the rate held now, `setRate()` and `setDivisor()` set it
-// at any time between frames. The pacer counts its own
-// changes (`generation`: a new rate, a new divisor from the refresh, a reset), so the dynamic scale
-// drops what it measured at the old pace; `falls` and `returns` count only the scale's decisions.
+// at any time between frames. The pacer counts its changes (`generation`: a new rate, a new divisor
+// from the refresh), so the remembered render scale is keyed by the rate it was measured at
+// (assemble/SceneFrame.ts).
 //
 // A paused page's queue. A paused page in the test mode (debug/TestMode.ts) keeps at most
 // PAUSED_QUEUE (2) rendered frames outstanding on the GPU: main.ts hands each such frame's
@@ -90,8 +78,7 @@
 const WINDOW = 240, QUANTILE = 0.05;
 // intervals outside this range (ms) are not refresh periods (a hidden page, a stall)
 const MIN_PERIOD = 2, MAX_PERIOD = 50;
-// the lowest rate the automatic fallback goes to (fps), and the lowest a player may pick (choices())
-export const MIN_FALLBACK_FPS = 40;
+// the lowest rate a player may pick (fps, choices())
 const MIN_CHOICE_FPS = 30;
 // how far (share of the period) the refresh's estimate must pass a divisor's boundary to change it
 const BOUNDARY = 0.01;
@@ -100,7 +87,7 @@ const CAP_TOLERANCE = 0.03;
 // the frames a paused page may keep queued on the GPU (see the header, "A paused page's queue")
 export const PAUSED_QUEUE = 2;
 
-/** 'auto': the tier's rate with the automatic fallback; 'fixed': a rate held as it is. */
+/** 'auto': the tier's rate; 'fixed': a rate held as it is. */
 export type FrameRateMode = 'auto' | 'fixed';
 
 /** The display's next frame (its time): the code's other wait on the page's frames, beside the
@@ -113,19 +100,11 @@ export class FramePacer {
 	readonly target: number;
 	/** The display's refresh period (ms), as measured. */
 	period = 1000 / 60;
-	/** Refreshes per rendered frame, as rendered now (the base, or the fallback's one more). */
+	/** Refreshes per rendered frame (the tier's rate in 'auto', the chosen one if fixed). */
 	divisor = 1;
-	/** Refreshes per rendered frame at the held rate (the tier's in 'auto', the chosen one if fixed). */
-	base = 1;
-	/** Bumped by every change of pace the dynamic scale did not ask for: `setRate`, a new divisor from
-	 * the refresh's estimate, `reset`. */
+	/** Bumped by every change of pace: `setRate`, `setDivisor`, a new divisor from the refresh's
+	 * estimate. */
 	generation = 0;
-	/** Whether 'auto' may fall back at all (`?frameFallback=0` turns it off: A/B runs stay comparable). */
-	readonly allowFallback: boolean;
-	/** Whether it runs at the fallback now, and how often it fell back and returned. */
-	fallen = false;
-	falls = 0;
-	returns = 0;
 	/** Animation frames the pacer let through and skipped (for diagnostics). */
 	rendered = 0;
 	skipped = 0;
@@ -151,10 +130,9 @@ export class FramePacer {
 	private measured = false;
 
 	/** `target`: the tier's rate; `rate`: 'auto' or a fixed rate (fps, 0 every refresh) to start at. */
-	constructor( target: number, { rate = 'auto', allowFallback = true }: { rate?: number | 'auto'; allowFallback?: boolean } = {} ) {
+	constructor( target: number, { rate = 'auto' }: { rate?: number | 'auto' } = {} ) {
 
 		this.target = Number.isFinite( target ) && target > 0 ? target : 0;
-		this.allowFallback = allowFallback;
 		// without a target, 'auto' has nothing to hold: every refresh renders, fixed
 		this.current = this.target > 0 ? 'auto' : 'fixed';
 		if ( rate !== 'auto' ) this.setRate( rate );
@@ -190,14 +168,14 @@ export class FramePacer {
 
 	}
 
-	/** The interval (ms) between rendered frames at the rate it runs at now. */
+	/** The interval (ms) between rendered frames. */
 	get interval(): number {
 
 		return this.divisor * this.period;
 
 	}
 
-	/** 'auto' (the tier's rate, falling back when frames miss) or 'fixed' (set through `setRate`). */
+	/** 'auto' (the tier's rate) or 'fixed' (set through `setRate` or `setDivisor`). */
 	get mode(): FrameRateMode {
 
 		return this.current;
@@ -218,22 +196,7 @@ export class FramePacer {
 	get rate(): number {
 
 		if ( this.current === 'auto' ) return this.target;
-		return this.fixedDivisor > 0 ? 1000 / ( this.base * this.period ) : this.fixed;
-
-	}
-
-	/** The interval (ms) at the held rate, the faster one while it runs at the fallback. */
-	get baseInterval(): number {
-
-		return this.base * this.period;
-
-	}
-
-	/** Whether it may step to the fallback now: 'auto', allowed, and the next divisor's rate at
-	 * MIN_FALLBACK_FPS or above. */
-	get canFall(): boolean {
-
-		return this.current === 'auto' && this.allowFallback && this.target > 0 && 1000 / ( ( this.base + 1 ) * this.period ) >= MIN_FALLBACK_FPS - 0.5;
+		return this.fixedDivisor > 0 ? 1000 / ( this.divisor * this.period ) : this.fixed;
 
 	}
 
@@ -250,7 +213,7 @@ export class FramePacer {
 	}
 
 	/** Holds `fps` (fixed: a cap, the fastest whole-divisor rate of the refresh not above it; 0 renders
-	 * on every refresh) or returns to 'auto'. Leaves the fallback (not a return: a new pace). */
+	 * on every refresh) or returns to 'auto'. */
 	setRate( rate: number | 'auto' ): void {
 
 		this.fixedDivisor = 0;
@@ -264,8 +227,7 @@ export class FramePacer {
 
 	}
 
-	/** Holds every `divisor`-th refresh (fixed; at MIN_CHOICE_FPS or above, see the header). Leaves the
-	 * fallback (not a return: a new pace). */
+	/** Holds every `divisor`-th refresh (fixed; at MIN_CHOICE_FPS or above, see the header). */
 	setDivisor( divisor: number ): void {
 
 		if ( ! ( Number.isInteger( divisor ) && divisor > 0 ) ) throw new RangeError( `a frame divisor is a whole number from 1: ${ divisor }` );
@@ -276,33 +238,9 @@ export class FramePacer {
 
 	private hold( mode: FrameRateMode ): void {
 
-		this.fallen = false;
 		this.current = mode;
 		this.setPeriod( this.period, true );
 		this.generation ++;
-
-	}
-
-	/** Back at the held rate, as a fresh load starts (a scene jump); the counts stay. */
-	reset(): void {
-
-		if ( ! this.fallen ) return;
-		this.fallen = false;
-		this.divisor = this.base;
-		this.generation ++;
-
-	}
-
-	/** Steps to the fallback rate (true) or back to the held one (false), in 'auto' only (the dynamic
-	 * scale decides: DynamicResolution.ts). Returns whether the rate changed. */
-	fallback( on: boolean ): boolean {
-
-		if ( on === this.fallen || ( on && ! this.canFall ) ) return false;
-		this.fallen = on;
-		if ( on ) this.falls ++;
-		else this.returns ++;
-		this.divisor = this.base + ( on ? 1 : 0 );
-		return true;
 
 	}
 
@@ -380,27 +318,23 @@ export class FramePacer {
 
 	// A new period estimate: the divisor moves only once the estimate is BOUNDARY past a boundary;
 	// `fresh` (the first estimate, a new rate) takes a boundary within BOUNDARY as reached (the
-	// slower side). A divisor changed here leaves the fallback: a new pace, not a return.
+	// slower side).
 	private setPeriod( period: number, fresh = false ): void {
 
 		this.period = period;
 		const slower = this.divisorAt( period / ( 1 + BOUNDARY ) );
-		let base = this.base;
-		if ( fresh ) base = slower;
+		let divisor = this.divisor;
+		if ( fresh ) divisor = slower;
 		else {
 
 			const faster = this.divisorAt( period * ( 1 + BOUNDARY ) );
-			if ( faster > base ) base = faster;
-			else if ( slower < base ) base = slower;
+			if ( faster > divisor ) divisor = faster;
+			else if ( slower < divisor ) divisor = slower;
 
 		}
-		const changed = base !== this.base;
-		this.base = base;
-		// a refresh measured anew may also leave no fallback above MIN_FALLBACK_FPS
-		const left = this.fallen && ( changed || ! this.canFall );
-		if ( left ) this.fallen = false;
-		this.divisor = this.base + ( this.fallen ? 1 : 0 );
-		if ( changed || left ) this.generation ++;
+		if ( divisor === this.divisor ) return;
+		this.divisor = divisor;
+		this.generation ++;
 
 	}
 
