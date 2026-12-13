@@ -114,7 +114,7 @@ const ABOUT = 0.75 * Math.PI;
 // 20 a second) does not. The rate's curvature bent the body as it was, and a fish nearly still
 // divided its small corrections by its small speed: its body whipped from one bend to the other
 // several times a second though its heading barely moved
-const BEND_LAG = 0.15;
+export const BEND_LAG = 0.15;
 // an angle wrapped to -pi .. pi
 const angle = ( a: number ) => a - TAU * Math.round( a / TAU );
 

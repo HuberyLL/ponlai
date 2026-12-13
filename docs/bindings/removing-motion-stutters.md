@@ -56,7 +56,9 @@ The fixes made here, by the skill's list:
 - A step no coarser than the frame: the birds and the crabs went from 20 to 60 steps a second, well
   under 1 % of a frame's budget (a ghost crab's dash from rest had been drawn as a standstill, then
   10 mm a frame). The schools stay at 20 and filter what reaches the drawn bend instead
-  (`Schools.ts` BEND_LAG, two stages over the yaw rate, divided by at least the cruise).
+  (`Schools.ts` BEND_LAG, two stages over the yaw rate, divided by at least the cruise); the large
+  swimmers bend through the same filter and keep their turn rate for their steering apart
+  (`Pack.ts`).
 - No division by a small speed: a stepped member's drawn pitch is its climb over at least a fifth
   of its group's speed (`SeaMotion.ts` `drawnPitch`); a turtle resting or rising for a breath had
   flipped its pitch to its most and back.

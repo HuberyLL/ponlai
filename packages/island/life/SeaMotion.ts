@@ -333,9 +333,17 @@ export class SeaLifeMotion {
 			this.runs.push( S );
 
 		}
+		// Each run's steps fall at its own offset in the step, at the middle of its share of all the
+		// runs' members, so every stretch of the step (a frame's, at any rate) takes as much of the
+		// simulation's work as any other: offsets evenly spaced by run gave one frame in three at 60
+		// fps about 1 to 1.5 ms more script time than the others, where the large schools' steps
+		// fell together; spaced by members, 0.3 to 0.5 ms.
+		const total = this.runs.reduce( ( n, S ) => n + S.g.members.length, 0 );
+		let before = 0;
 		this.runs.forEach( ( S, j ) => {
 
-			S.offset = j / this.runs.length;
+			S.offset = ( before + S.g.members.length / 2 ) / total;
+			before += S.g.members.length;
 			S.index = j;
 			this.runOf.set( S.g, S );
 
