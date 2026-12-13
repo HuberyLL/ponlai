@@ -22,12 +22,15 @@ export async function startTrace( page, { stages = false } = {} ) {
 
 	const cdp = await page.context().newCDPSession( page );
 	const events = [];
-	// (--gpu-done: the stages each PipelineReporter frame is split into too, nested events of its id)
-	const keep = stages ? ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' ) || ( ( x.ph === 'b' || x.ph === 'e' ) && x.id2?.local !== undefined && /(^|,)(cc|benchmark)(,|$)/.test( x.cat ) )
+	// (--gpu-done: the stages each PipelineReporter frame is split into too, nested events of its id,
+	// and the renderers' garbage collections of a millisecond or more, V8's and Blink's)
+	const keep = stages ? ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' ) || ( ( x.ph === 'b' || x.ph === 'e' ) && x.id2?.local !== undefined && /(^|,)(cc|benchmark)(,|$)/.test( x.cat ) ) || isCollection( x )
 		: ( x ) => x.name === 'PipelineReporter' || x.name.startsWith( 'ponlai-display-sync' );
 	cdp.on( 'Tracing.dataCollected', ( e ) => { for ( const x of e.value ) if ( keep( x ) ) events.push( x ); } );
 	const done = new Promise( ( resolve ) => cdp.once( 'Tracing.tracingComplete', resolve ) );
-	await cdp.send( 'Tracing.start', { traceConfig: { includedCategories: [ 'cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame', 'blink.user_timing' ] } } );
+	// (V8's own category carries its collections; `devtools.timeline`, which has them too, filled the
+	// trace's buffer within a minute and lost presented frames)
+	await cdp.send( 'Tracing.start', { traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: [ 'cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame', 'blink.user_timing', ...stages ? [ 'v8' ] : [] ] } } );
 	return {
 		// the trace's events, once it has ended
 		async end() {
@@ -42,6 +45,10 @@ export async function startTrace( page, { stages = false } = {} ) {
 	};
 
 }
+
+// A garbage collection in the trace: V8's major and minor collections and Blink's (complete events of
+// a millisecond or more).
+const isCollection = ( x ) => x.ph === 'X' && x.dur >= 1000 && /^(MajorGC|MinorGC|V8\.GC_|BlinkGC\.AtomicPhase)/.test( x.name );
 
 let displaySlice = 0;
 
@@ -298,6 +305,15 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 
 	}
 	const pid = mark?.pid;
+	// (--gpu-done: the slice's renderer's garbage collections, as [ start, end, name ] in the page's clock)
+	const collections = events.filter( ( e ) => e.pid === pid && isCollection( e ) ).map( ( e ) => [ e.ts / 1000 - offset, ( e.ts + e.dur ) / 1000 - offset, e.name ] );
+	// a collection under a presented frame's interval names it (`, after MajorGC`)
+	const collected = ( f ) => {
+
+		const c = collections.find( ( [ a, b ] ) => b > f.t - f.interval - PRESENT_LAG && a < f.t );
+		return c ? `, after ${ c[ 2 ] }` : '';
+
+	};
 	// a shown time's stages (the first reporter presented then)
 	const stagesAt = new Map();
 	for ( const f of frames ) if ( f.pid === pid && Object.keys( f.stages ).length ) { const t = Math.round( f.end * 10 ) / 10; if ( ! stagesAt.has( t ) ) stagesAt.set( t, f.stages ); }
@@ -335,7 +351,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	// that frame's cause), else `shown late`.
 	const renderedLate = rendered.slice( 1 ).filter( ( k, i ) => Math.round( ( k[ 0 ] - rendered[ i ][ 0 ] ) / refresh ) > ( rendered[ i ][ 5 ] ?? 1 ) ).map( ( k ) => k[ 0 ] );
 	const stutters = presentedOk ? stutterEvents( shown.slice( 1 ).map( ( t, i ) => ( { t, interval: t - shown[ i ] } ) ).filter( ( f ) => f.interval > 1 ), refresh,
-		( f ) => renderedLate.some( ( t ) => t <= f.t && t > f.t - PRESENT_LAG ) ? 'rendered late' : 'shown late' ) : null;
+		( f ) => ( renderedLate.some( ( t ) => t <= f.t && t > f.t - PRESENT_LAG ) ? 'rendered late' : 'shown late' ) + collected( f ) ) : null;
 	// the effective rate: rendered frames per second over the window, and the share at the fallback
 	const span = rendered.length > 1 ? ( rendered[ rendered.length - 1 ][ 0 ] - rendered[ 0 ][ 0 ] ) / 1000 : NaN;
 	const rate = span > 0 ? ( rendered.length - 1 ) / span : NaN;
@@ -370,7 +386,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 
 	}
 	return {
-		...( gpuDone ? { gpuDone } : {} ),
+		...( gpuDone ? { gpuDone, collections: collections.filter( ( [ a, b ] ) => b >= t0 && a < t1 ).map( ( [ a, b, n ] ) => ( { t: r2( ( a - t0 ) / 1000 ), ms: r2( b - a ), name: n } ) ) } : {} ),
 		refresh: r2( refresh ), pacing, late: r3( late ), rate: r2( rate ), fallback: r3( fallback ),
 		rendered: cadence( renderedIntervals, refresh ),
 		presented: presentedOk ? cadence( presentedIntervals, refresh ) : null,

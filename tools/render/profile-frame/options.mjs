@@ -76,7 +76,8 @@ if ( WINDOW && ! ( DISPLAY && /^\d+x\d+$/.test( WINDOW ) ) ) throw new Error( '-
 // onSubmittedWorkDone after its tick), and the presented frames sorted by the refreshes each took
 // from its animation frame, with each group's time to the GPU's completion and from it to the
 // presentation and Chrome's stages of the presented frame: whether a frame shown late finished late
-// on the GPU or waited after it
+// on the GPU or waited after it; a presented stutter whose interval holds one of the page's garbage
+// collections is named with it (`shown late, after MajorGC`)
 export const GPU_DONE = flags.has( '--gpu-done' );
 if ( GPU_DONE && ! DISPLAY ) throw new Error( '--gpu-done goes with --display' );
 // --play: each scene's window played as a player plays it, for its stutters: minutes long, the camera
