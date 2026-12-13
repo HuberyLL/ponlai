@@ -12,7 +12,7 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // entries, each at its tick, and the skies of each day). The world itself is not saved: the app
 // generates it again from its name before the game loads (app/WorldBoot.ts), which makes the same
 // world while the generator's version is the same. Kept apart from Game.ts and plain TypeScript, so
-// node's checks read saves (tools/game/verify-game.mjs).
+// node's checks read saves (tools/game/verify-save.mjs).
 //
 // What is not saved: what the app holds rather than the game (the weather, the camera, which page
 // of the record is open), an agent's thought in flight (the islander is asked again once it has

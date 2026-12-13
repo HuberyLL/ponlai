@@ -22,7 +22,7 @@ import type { EntityId } from './sim/types.ts';
 // its entries and the skies of each day, and `restore` takes them back into a record just reset; a
 // loaded game's simulation has emitted nothing yet, so the record notes nothing twice. A record
 // restored and hearing the same events keeps the entries the original keeps
-// (tools/game/verify-game.mjs). Entries are kept in the order they happened (the debug panel's
+// (tools/game/verify-save.mjs). Entries are kept in the order they happened (the debug panel's
 // placeholders aside: readers sort by tick). `version` counts the changes, so a reader redraws only
 // when it moved.
 
