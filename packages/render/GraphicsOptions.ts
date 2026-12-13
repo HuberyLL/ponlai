@@ -139,8 +139,10 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// display's own
 	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
 	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ), { preset: false } ),
-	// the pacer's rate: 0 renders on every refresh
-	option( 'frameRate', 'display', [ 'frameRate' ], choices( 'frameRate', [ [ '30', 30 ], [ '60', 60 ], [ '90', 90 ], [ '120', 120 ], [ 'max', 0 ] ] ), { preset: false } ),
+	// the pacer's rate: auto, the tier's (`frameRate`, with its fallback), or every n-th refresh of the
+	// player's display, so each choice is a rate the display holds evenly (a menu offers those at 30 fps
+	// or above, FramePacer `choices()`, and names each by its rate: 120, 60, 40 and 30 at 120 Hz)
+	option( 'frameRate', 'display', [ 'frameDivisor' ], choices( 'frameDivisor', [ [ 'auto', 0 ], [ '1', 1 ], [ '2', 2 ], [ '3', 3 ], [ '4', 4 ] ] ), { preset: false } ),
 	// (no anti-aliasing option: the game runs its TAA, the tier's `aa`)
 	// the resolution over the render per axis, the upscalers' ratios (FSR's and DLSS's): the presets
 	// take native to performance; ultra performance is the player's own
@@ -205,7 +207,7 @@ export interface GraphicsRecord {
 }
 
 /** bumped when the options or their choices change, so a stored record of another shape is dropped */
-export const GRAPHICS_VERSION = 8;
+export const GRAPHICS_VERSION = 9;
 
 /** A setting's value as a `tier.<path>` override takes it (Quality.ts `profileOf`). */
 export function overrideValue( value: unknown ): string {

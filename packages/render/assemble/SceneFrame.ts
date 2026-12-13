@@ -18,8 +18,10 @@
 // - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto`
 //   is that default; `frameRate=<fps>` holds a fixed rate (0 renders on every refresh: the
 //   profiler's uncapped runs, where the animation frames' intervals measure the work, not a display);
-//   `frameFallback=0` keeps 'auto' from falling back (A/B runs). A settings menu sets the rate
-//   through the pacer (`choices()`, `setRate()`, `mode`, `fps`).
+//   `frameFallback=0` keeps 'auto' from falling back (A/B runs). The player's choice, a share of
+//   the refresh (the tier's `frameDivisor`, 0 for auto), holds every n-th refresh where the URL sets no
+//   rate. A settings menu sets the rate through the pacer (`choices()`, `setDivisor()`, `setRate()`,
+//   `mode`, `fps`).
 // - A hidden page draws nothing: browsers stop a hidden tab's animation frames, but an app's
 //   embedded browser can keep running them (a page left in a hidden pane rendered at 60 fps and took
 //   half the GPU from the page on screen). The loop stops while the page is hidden and starts again
@@ -58,13 +60,15 @@ import type { RenderParts } from '../RenderStages.ts';
 import { createFrameStages, type FrameStages } from '../FrameStages.ts';
 import { shared } from '../shared.ts';
 import { settings as params } from '../Settings.ts';
-import { DynamicResolution, GpuFrameTimer, PassScaling, TEMPORAL_MAX_UPSCALE, renderScaleKey } from '../post/DynamicResolution.ts';
+import { DynamicResolution, PassScaling, TEMPORAL_MAX_UPSCALE, renderScaleKey } from '../post/DynamicResolution.ts';
+import { GpuFrameTimer } from '../post/GpuFrameTimer.ts';
 import { FramePacer, PAUSED_QUEUE } from '../post/FramePacer.ts';
 import type { RenderScaleRule } from '../Quality.ts';
 import { dynamicRange, outputPixelRatio, renderPixelRatio } from '../post/RenderScale.ts';
 import { AA_MODE, TEMPORAL } from '../post/Antialiasing.ts';
 import { renderEvent } from '../post/SceneEvents.ts';
 import { TEST_MODE } from '../debug/TestMode.ts';
+import { debugFlags } from '../debug/DebugFlags.ts';
 import { gpuDevice } from '../three/Backend.ts';
 import { frameBookkeeping, threeAnimation } from '../three/FrameLoop.ts';
 import type { SceneHost } from './SceneHost.ts';
@@ -313,9 +317,12 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		rate: frameRateParam === null || frameRateParam === 'auto' ? 'auto' : Number( frameRateParam ),
 		allowFallback: params.get( 'frameFallback' ) !== '0',
 	} );
-	// the render scale each frame was drawn at and its periodic work (by three's frame id), for the
-	// GPU times read back later
-	const frameScales = new Map<number, { scale: number; heavy: number }>();
+	if ( frameRateParam === null && quality.frameDivisor > 0 ) pacer.setDivisor( quality.frameDivisor );
+	// the render scale each frame was drawn at, its periodic work and when its GPU work completed (ms
+	// from the frame's start; NaN until then), by three's frame id, for the GPU times read back later
+	const frameScales = new Map<number, { scale: number; heavy: number; done: number | undefined }>();
+	// the steered frame whose completion is still to be timed once its work is submitted
+	let toTime: { done: number | undefined } | null = null;
 	let gpuTimer: GpuFrameTimer | null = null;
 	let gpuSample: ( ( frame: number, ms: number ) => void ) | null = null;
 	// which passes follow the render's pixel count: the GPU time's split into a fixed part and one
@@ -328,7 +335,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 			gpuSample?.( frame, ms );
 			const drawn = frameScales.get( frame );
-			if ( drawn !== undefined ) dynamicResolution.sample( ms, drawn.scale, { pixel, heavy: drawn.heavy } );
+			if ( drawn !== undefined ) dynamicResolution.sample( ms, drawn.scale, { pixel, heavy: drawn.heavy, done: drawn.done } );
 
 		};
 		// the frame profiler owns the timestamp queries while it times passes
@@ -507,6 +514,7 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		frames.draw( rawDt, dt );
 		steerRenderScale( rawDt );
 		frames.submit();
+		timeCompletion( time );
 		// a paused page in the test mode keeps at most PAUSED_QUEUE frames queued on the GPU
 		// (FramePacer.ts, "A paused page's queue")
 		const bounded = render.paused && TEST_MODE;
@@ -526,7 +534,9 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		// the GPU's budget follows the paced frame interval (a 60 Hz frame unpaced)
 		dynamicResolution.setFrameInterval( pacer.rate > 0 ? pacer.interval : 1000 / 60 );
 		const steering = sizing.steppedScale === null && ! render.paused && ! resolution.full && ! sizing.pinned && sizing.renderScale === dynamicResolution.scale;
-		frameScales.set( renderer.info.frame, { scale: steering ? sizing.renderScale : NaN, heavy: frames.periodicWork() } );
+		const drawn = { scale: steering ? sizing.renderScale : NaN, heavy: frames.periodicWork(), done: NaN };
+		frameScales.set( renderer.info.frame, drawn );
+		toTime = steering ? drawn : null;
 		if ( frameScales.size > 240 ) frameScales.delete( frameScales.keys().next().value! );
 		gpuTimer?.resolve();
 		if ( steering ) {
@@ -540,6 +550,27 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 		steeredLast = steering;
 		sizing.applyRenderScale();
 		if ( frameCount % 30 === 0 ) sizing.describeRenderScale();
+
+	}
+
+	// When the steered frame's GPU work completed, in ms from the frame's start (its vblank, `time`):
+	// the dynamic scale steers that, not the GPU's busy time alone (DynamicResolution.ts, Completion).
+	// The promise resolves on the main thread, so a frame completed while the next one's script runs
+	// reads late, never early.
+	function timeCompletion( time: number ): void {
+
+		const drawn = toTime;
+		toTime = null;
+		if ( drawn === null ) return;
+		// (`flags.scaleByCompletion = false`: the GPU's busy time steers alone)
+		if ( debugFlags.scaleByCompletion === false ) {
+
+			drawn.done = undefined;
+			return;
+
+		}
+		// eslint-disable-next-line ponlai/scene-clock -- the frame's completion steers the render scale by real frame times, not a scene state
+		void gpuQueue.onSubmittedWorkDone().then( () => { drawn.done = performance.now() - time; } );
 
 	}
 

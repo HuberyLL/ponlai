@@ -27,7 +27,9 @@
 //   three's REVISION is the list's, and package.json pins both to exact versions (no ^ or ~).
 // - Shape. Every entry holds in the installed three: a `method` (a method, getter or setter) is
 //   declared in its class, and, where the class is exported (from three/webgpu, or the entry's
-//   `module`), is on its prototype at run time; a `member` is assigned in its class
+//   `module`), is on its prototype at run time (`exported: false` on an entry whose class three
+//   does not export while it exports another of that name, as the renderer's UniformsGroup and
+//   the WebGL one); a `member` is assigned in its class
 //   (`this.<name> =`, a constructor's or a method's); a `declaration` is a top-level function,
 //   class or variable of its file; a `text` entry's `text` occurs in its file (a field three sets
 //   on a data record, a key of a lighting context). An entry we replace, wrap, mirror or rely on
@@ -267,7 +269,7 @@ for ( const entry of list.entries ) {
 			else if ( entry.fingerprint !== now ) failures.push( `shape: ${ label }: its source changed (fingerprint ${ entry.fingerprint }, now ${ now }): read it again against our ${ entry.use === 'replace' ? 'patch' : entry.use === 'wrap' ? 'wrapper' : 'copy' }, then update the fingerprint` );
 
 		}
-		if ( entry.kind === 'method' ) {
+		if ( entry.kind === 'method' && entry.exported !== false ) {
 
 			// on the prototype at run time, where the class is exported
 			const specifier = entry.module ?? 'three/webgpu';

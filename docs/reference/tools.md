@@ -51,7 +51,7 @@ Contents:
 | Question | Tool |
 | --- | --- |
 | Serve this worktree's app, or another commit's, without a port clash | `tools/kit/serve.mjs` |
-| Capture one screenshot of the app, with its diagnostics | `tools/kit/capture.mjs` |
+| Capture one screenshot of the app, with its diagnostics (`--headed`: on the real display, for what follows its refresh) | `tools/kit/capture.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |
@@ -89,6 +89,7 @@ Contents:
 | Whether each system reads its own look tables and changes no other system's | `tools/render/verify-look-params.mjs` |
 | The day cycle's clock, sun, moon, stars and exposure, on the CPU | `tools/render/verify-day-cycle.mjs` |
 | The graphics menu's options against the layers' quality tables, the merge, the runtime parts' registry, the stored settings and their precedence, on the CPU | `tools/render/verify-graphics-options.mjs` |
+| The frame pacer's divisors on simulated 60 to 165 Hz displays (auto, the menu's choices, fixed divisors and rates), on the CPU | `tools/render/verify-frame-pacer.mjs` |
 | The weather's state, transitions, wind and auto chain, on the CPU | `tools/render/verify-weather-state.mjs` |
 | The wind's state and clocks and the plants' and sea's readings of it, on the CPU | `tools/render/verify-wind.mjs` |
 | The local lights' clusters against a replica of the kernel, on the CPU | `tools/render/verify-local-lights.mjs` |

@@ -11,7 +11,7 @@
 //   node tools/kit/capture.mjs [name] [--url base] [--q query] [--w 1600 --h 900 --scale 1]
 //       [--eval js|@file]... [--eval-ready js|@file]... [--wait-for js] [--frames n --every k]
 //       [--timeout 60000] [--stable-* ...] [--ready-frames n] [--wait ms] [--settle ms]
-//       [--samples n] [--exclusive] [--verbose]
+//       [--samples n] [--exclusive] [--headed] [--verbose]
 //   node tools/kit/capture.mjs --worker --url base [the options above] [--page-per-view] [--ready-reads] [--lease 20]
 //   node tools/kit/capture.mjs overview --q "paused&t=12&dpr=1" --eval-ready "D.exposure"
 //
@@ -38,6 +38,9 @@
 //   --wait, --settle ms   fixed delays before and after the floor's frames (0, 0)
 //   --samples n           diagnostics read n times, a second apart (1)
 //   --exclusive           takes the GPU lock alone even for a paused page
+//   --headed              a window on the real display with vsync on, for what depends on the
+//                         display (the frame-rate menu's rates follow its refresh); it takes over
+//                         the screen, so only while tools/kit/display-gate.mjs allows it
 //   --verbose             records every console line, not only errors and warnings
 //   --worker              capture-set's worker (below); --page-per-view, --ready-reads, --lease s
 //
@@ -102,12 +105,13 @@
 // capture-set names and adds `page`: the visit's index, `load` or `jump`, the view before, the world
 // time, the lock wait (`lockKept` when kept), the time to the screenshot and the page's memory.
 //
-// GPU lock and browser: a headless browser in a persistent profile slot. A paused capture takes the
-// GPU lock shared (its pixels do not depend on what else renders); a running one, or --exclusive,
-// takes it alone, since its frame times are reported too (docs/reference/gpu-lock.md). A load takes
-// its slot only once the page has its world: until then an init script holds the page's GPU device
-// back, and the tool waits without a slot for `window.__PONLAI_WORLD__.ready`, then takes the slot
-// and opens the gate (a page without the marker takes it when it asks for its device).
+// GPU lock and browser: a headless browser in a persistent profile slot (with --headed, a
+// window). A paused capture takes the GPU lock shared (its pixels do not depend on what else
+// renders); a running one, or --exclusive, takes it alone, since its frame times are reported too
+// (docs/reference/gpu-lock.md). A load takes its slot only once the page has its world: until then
+// an init script holds the page's GPU device back, and the tool waits without a slot for
+// `window.__PONLAI_WORLD__.ready`, then takes the slot and opens the gate (a page without the marker
+// takes it when it asks for its device).
 //
 // Cost: a page load (seconds warm; a cold one generates the island and compiles every shader); a
 // paused capture takes about 5-7 s alone.
@@ -116,7 +120,7 @@
 // (the screenshot is still written), or a wait timed out; 2 --worker without capture-set's IPC channel.
 import './help.mjs';
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from './gpu-lock.mjs';
-import { launchCapture, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
+import { LAUNCH_ARGS, launchCapture, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
 import { evalSource, runInPage } from './page-eval.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import PROJECT from '../project.mjs';
@@ -161,6 +165,7 @@ const worldTimeout = timeout * 5;
 const frameCount = Math.max( 1, Number( opt( 'frames', 1 ) ) );
 const frameEvery = Math.max( 1, Number( opt( 'every', 1 ) ) );
 const verbose = args.includes( '--verbose' );
+const HEADED = args.includes( '--headed' );
 const paused = ( query ) => new URLSearchParams( query ).has( 'paused' );
 // the fixed frame count instead of stability: --ready-frames n, or a running scene (it never stands still)
 const readyFramesFor = ( query ) => args.includes( '--ready-frames' ) ? Number( opt( 'ready-frames' ) ) : paused( query ) ? null : READY_FRAMES;
@@ -181,7 +186,7 @@ function within( promise, ms, what ) {
 /** Opens the capture page and listens to it: `begin()` starts a view's error record. */
 async function openPage( viewport ) {
 
-	const capture = await launchCapture( { ...viewport, url: baseUrl } );
+	const capture = await launchCapture( { ...viewport, url: baseUrl, ...( HEADED ? { headless: false, args: LAUNCH_ARGS.filter( ( a ) => a !== '--disable-gpu-vsync' && a !== '--disable-frame-rate-limit' ) } : {} ) } );
 	const page = capture.page;
 	let current = { errors: [], failures: [] };
 	page.on( 'console', ( m ) => { if ( verbose || m.type() === 'error' || m.type() === 'warning' ) current.errors.push( m.type() + ': ' + m.text() ); } );

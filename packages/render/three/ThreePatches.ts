@@ -14,6 +14,17 @@ import { missing } from './Internals.ts';
 // texture binding at its node's current texture, which is where the first update would move it.
 // There is no public path: the build's bindings are three's internal state.
 //
+// The same hook patches the uniform groups' range bookkeeping (`patchUniformRanges`). r187 records
+// which of a group's uniforms changed this frame in a Set (`UniformsGroup._addedIndices`) that it
+// empties after every upload and fills again on the next frame's changes. Emptying a Set gives it a
+// new hash table, and filling it grows the table again, for every group that changed: about 95 KB a
+// frame on high that lived a frame, outlived a minor garbage collection often enough to be promoted,
+// and filled the old generation, whose major collections, about every 4 seconds, each put a frame on
+// the display a refresh or more late. The patch marks a uniform as recorded with the group's update
+// cycle (a number per uniform, in an array kept with the group) and moves the cycle on where three
+// empties the Set: the same ranges in the same order, with no allocation once a group's array is
+// sized.
+//
 // And one build ahead of the frame (`primeSharedNodes`). r187 makes some nodes every lit material
 // shares inside the first build that needs them, and that build's code differs from every later
 // one's, though they draw the same: the light's colour times its shadow and the shadow node's own
@@ -43,7 +54,7 @@ import { missing } from './Internals.ts';
 
 type Callable = ( this: unknown, ...args: unknown[] ) => unknown;
 type Host = Record<string, unknown>;
-type BindGroup = { bindings: { isSampledTexture?: boolean; textureNode?: { value: unknown } | null; texture: unknown }[] };
+type BindGroup = { bindings: { isSampledTexture?: boolean; isUniformsGroup?: boolean; textureNode?: { value: unknown } | null; texture: unknown }[] };
 
 const patched = new WeakSet<object>();
 
@@ -73,9 +84,69 @@ export function installBindingPatches( renderer: unknown, revision: string = REV
 
 			// (the setter resets the binding's version when the texture changes)
 			if ( binding.isSampledTexture && binding.textureNode ) binding.texture = binding.textureNode.value;
+			if ( binding.isUniformsGroup ) patchUniformRanges( binding );
 
 		}
 		return create.call( this, groups );
+
+	};
+
+}
+
+type Range = { start: number; count: number };
+type UniformsGroup = {
+	updateRanges: Range[];
+	_updateRangeCache: Map<number, Range>;
+	// the patch's own: the group's update cycle, the cycle each uniform (by index) was recorded in,
+	// and the group they belong to (three's `clone` copies a group's own fields to the clone)
+	ponlaiCycle?: number;
+	ponlaiRecorded?: Int32Array;
+	ponlaiOwner?: object;
+};
+
+// Replaces the uniform groups' `addUniformUpdateRange` and `clearUpdateRanges` (on the class three
+// does not export, found from a group) with a version that allocates nothing per frame (see the header).
+function patchUniformRanges( group: object ): void {
+
+	let proto: Host | null = Object.getPrototypeOf( group );
+	while ( proto && ! Object.prototype.hasOwnProperty.call( proto, 'addUniformUpdateRange' ) ) proto = Object.getPrototypeOf( proto );
+	if ( ! proto || patched.has( proto ) ) return;
+	if ( typeof proto.clearUpdateRanges !== 'function' ) throw missing( 'UniformsGroup.clearUpdateRanges', 'patchUniformRanges' );
+	patched.add( proto );
+	const buffer = Object.getPrototypeOf( proto ) as Host;
+	if ( typeof buffer?.clearUpdateRanges !== 'function' ) throw missing( 'Buffer.clearUpdateRanges', 'patchUniformRanges' );
+	const clearBuffer = buffer.clearUpdateRanges as Callable;
+	proto.addUniformUpdateRange = function ( this: UniformsGroup, uniform: { index: number; offset: number; itemSize: number } ) {
+
+		const index = uniform.index;
+		const cycle = this.ponlaiCycle ??= 1;
+		let recorded = this.ponlaiOwner === this ? this.ponlaiRecorded : undefined;
+		if ( recorded === undefined || index >= recorded.length ) {
+
+			const grown = new Int32Array( Math.max( 16, index + 1, ( recorded?.length ?? 0 ) * 2 ) );
+			if ( recorded ) grown.set( recorded );
+			recorded = this.ponlaiRecorded = grown;
+			this.ponlaiOwner = this;
+
+		}
+		if ( recorded[ index ] === cycle ) return;
+		recorded[ index ] = cycle;
+		let range = this._updateRangeCache.get( index );
+		if ( range === undefined ) {
+
+			range = { start: 0, count: 0 };
+			this._updateRangeCache.set( index, range );
+
+		}
+		range.start = uniform.offset;
+		range.count = uniform.itemSize;
+		this.updateRanges.push( range );
+
+	};
+	proto.clearUpdateRanges = function ( this: UniformsGroup ) {
+
+		this.ponlaiCycle = ( this.ponlaiCycle ?? 1 ) + 1;
+		clearBuffer.call( this );
 
 	};
 

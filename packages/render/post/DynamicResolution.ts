@@ -1,13 +1,14 @@
 import type * as THREE from 'three/webgpu';
 import type { FrameGraph } from './graph/FrameGraph.ts';
 import type { DynamicRange } from './RenderScale.ts';
-import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTimestamps, timestampCapacity, timestampPools, tracksTimestamps, type TimestampPool } from '../three/Backend.ts';
+import { gpuAdapterInfo } from '../three/Backend.ts';
 
-// Dynamic resolution: the render scale that keeps the GPU's frame time inside the paced frame.
+// Dynamic resolution: the render scale that lets each frame's GPU work complete inside the paced frame.
 //
 // Dynamic resolution (every tier): the scene's render scale moves between the tier's maximum and a
-// floor so that the GPU's frame time stays inside the paced frame (a 60 Hz frame, `FramePacer.ts`),
-// changing as seldom as it can: every change softens or sharpens the whole image at once.
+// floor so that each frame's GPU work completes inside the paced frame (a 60 Hz frame,
+// `FramePacer.ts`), before the next frame starts, changing as seldom as it can: every change softens
+// or sharpens the whole image at once.
 //
 // Its interface to the frame graph is one number per frame: `scale`, the render's pixel ratio,
 // read after `update()` and applied to the next frame (main.ts sizes the frame graph's targets
@@ -17,7 +18,7 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // or the TAA resolve's, count as fixed whatever upscaler it is; by the target's size outside it)
 // and tags for periodic work. Nothing else about the frame graph is assumed.
 //
-// - The GPU time comes from timestamp queries (`GpuFrameTimer`, or the frame profiler's own when it
+// - The GPU time comes from timestamp queries (`GpuFrameTimer` in GpuFrameTimer.ts, or the frame profiler's own when it
 //   runs), as the time the GPU was busy with each frame: the union of its passes' intervals since
 //   the last frame's work ended (in the order they start, each charged from the latest end so far,
 //   or its own start, if later, to its end). A tile-based GPU stamps a pass's start when its vertex
@@ -41,6 +42,18 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // - Every sample keeps the scale it was drawn at, so frames at any scale predict the cost at any
 //   other: fixed + render-sized x g(s') / g(s), g(s) = k + (1 - k) s^2. Decisions read a quantile
 //   of those predictions.
+// - Completion: where the page times it (`sample`'s `done`: the scene's frame loop does), a frame's
+//   time is when its GPU work completed, counted from the frame's start (its vblank): the GPU's busy
+//   time plus the rest, the script before the GPU starts, gaps and a wait for the frame before, all
+//   counted as fixed work. Steered by the busy time alone, a frame's work ran into the next frame's:
+//   on a 120 Hz display paced to every third refresh, the script took about half the interval and the
+//   GPU most of it, and about a quarter of the frames were shown a refresh late (the window server
+//   composites the page on the same GPU after the swap, and waited behind the next frame's work).
+//   With the GPU's budget lowered by a third of the interval, under 2 % were; steering the
+//   completion sets that budget from the frame's own script, at any frame rate and tier. The
+//   completion is read when its promise resolves on the main thread, so one that falls in the next
+//   frame's script reads late, on the safe side. A frame whose GPU times arrive before its
+//   completion was read is left out (`unpaired`).
 // - It steers a high quantile (the 90th percentile) by what the display shows. With frames paced
 //   to every second refresh, the share of frames presented a refresh late stayed at its floor
 //   (1-2 %) until that quantile passed about seven eighths of the paced interval, then rose steeply
@@ -173,8 +186,8 @@ import { gpuAdapterInfo, gpuDevice, pendingTimestamps, resolveTimestamps, takeTi
 // a hold or bar does not run out while the page draws nothing and each page's controller sees its
 // slices as one continuous run.
 
-// The quantile of the frames' GPU times it steers (QUANTILE), and the time (ms) left in the paced
-// interval for the main thread's share of the frame and the compositor: past the interval less
+// The quantile of the frames' times it steers (QUANTILE), and the time (ms) left in the paced
+// interval after a frame's completion (or, without it, the GPU's busy time): past the interval less
 // DOWN_HEADROOM it steps down, and it steps to scales predicted to land under the interval less
 // TARGET_HEADROOM (14.9 and 14.3 ms at 60 fps, 23.2 and 22.6 ms at 40 fps).
 const QUANTILE = 0.9, DOWN_HEADROOM = 1.8, TARGET_HEADROOM = 2.4;
@@ -274,6 +287,10 @@ export interface FrameSampleOptions {
 	pixel?: number;
 	/** periodic work in the frame (`PeriodicWork` bits) */
 	heavy?: number;
+	/** when the frame's GPU work completed, in ms from the frame's start (its vblank), as the main
+	 * thread saw it (see the header, Completion); NaN: not yet read, the frame is left out;
+	 * undefined: the page does not time it, and the GPU's busy time steers alone */
+	done?: number;
 	/** when it arrived (s of its `clock`) */
 	now?: number;
 }
@@ -339,6 +356,8 @@ export class DynamicResolution {
 	settling = true;
 	/** The last frames' GPU busy times (ms), whatever their scale (shown in the GUI). */
 	readonly observed: number[] = [];
+	/** Frames left out because their GPU times arrived before their completion was read. */
+	unpaired = 0;
 	/** The render-sized passes' share of their time at scale 1 that does not follow the pixel count. */
 	nonScaling = NON_SCALING;
 	/** Until when (s) a step down that did not save time holds it at the quality floor. */
@@ -551,7 +570,7 @@ export class DynamicResolution {
 
 	/** One frame's GPU busy time (ms), rendered at `scale` (NaN: a frame that does not steer it, while
 	 * paused or pinned). */
-	sample( ms: number, scale: number, { pixel = NaN, heavy = 0, now = this.clock() }: FrameSampleOptions = {} ): void {
+	sample( ms: number, scale: number, { pixel = NaN, heavy = 0, done, now = this.clock() }: FrameSampleOptions = {} ): void {
 
 		if ( ! Number.isFinite( ms ) || ms <= 0 ) return;
 		this.source = 'gpu';
@@ -575,7 +594,16 @@ export class DynamicResolution {
 
 		}
 		const p = Number.isFinite( pixel ) ? Math.min( pixel, ms ) : ms;
-		this.samples.push( { t: now, scale, total: ms, fixed: ms - p, pixel: p, heavy } );
+		if ( done !== undefined && ! Number.isFinite( done ) ) {
+
+			this.unpaired ++;
+			return;
+
+		}
+		// the frame's time to its completion: the GPU's busy time and the rest, which does not follow
+		// the scale (the script before the GPU starts, gaps, a wait for the frame before)
+		const lead = done === undefined ? 0 : Math.max( done - ms, 0 );
+		this.samples.push( { t: now, scale, total: ms + lead, fixed: ms - p + lead, pixel: p, heavy } );
 		while ( this.samples.length && now - this.samples[ 0 ].t > KEEP ) this.samples.shift();
 
 	}
@@ -1332,154 +1360,6 @@ export class PassScaling {
 
 		}
 		return false;
-
-	}
-
-}
-
-// ------------------------------------------------------------------ GPU frame time
-
-// The few WebGPU types used here (the project builds without @webgpu/types).
-type GPUBuffer = { size: number; mapAsync( mode: number, offset: number, size: number ): Promise<void>; getMappedRange( offset: number, size: number ): ArrayBuffer; unmap(): void };
-type GPUDevice = {
-	createBuffer( descriptor: { label: string; size: number; usage: number } ): GPUBuffer;
-	createCommandEncoder( descriptor: { label: string } ): { finish(): object };
-	queue: { submit( buffers: object[] ): void };
-};
-
-// The frame (three's `info.frame`) a timestamp uid belongs to (`<prefix>:<id>:f<frame>`).
-function frameOf( uid: string ): number {
-
-	return Number( uid.slice( uid.lastIndexOf( ':f' ) + 2 ) );
-
-}
-
-// GPUBufferUsage.MAP_READ | COPY_DST, GPUMapMode.READ
-const READBACK_USAGE = 0x0001 | 0x0008, MAP_READ = 0x0001;
-const RING = 8;
-
-/** The GPU's busy time per frame from three's timestamp queries (`trackTimestamp`), read back
- * through a small ring of buffers (three's pool maps a single one and drops the frames it
- * resolves while that one is mapped), and the part of it in passes that follow the render's pixel
- * count (`PassScaling`). Call `resolve()` once per frame, after its passes. */
-export class GpuFrameTimer {
-
-	/** Called with each frame's id (three's `info.frame`), its GPU busy time in ms and the part of it
-	 * in passes that follow the pixel count. */
-	onFrame: ( ( frame: number, ms: number, pixel: number ) => void ) | null = null;
-	private readonly renderer: THREE.WebGPURenderer;
-	private readonly passes: PassScaling;
-	private readonly buffers: { buffer: GPUBuffer; busy: boolean }[] = [];
-	private readonly frames = new Map<number, [ number, number, boolean ][]>();
-	private origin: bigint | null = null;
-	private lastEnd = - Infinity;
-	private newest = - 1;
-	// the newest frame reported, and frames some of whose passes went unread
-	private reported = - 1;
-	private readonly lost = new Set<number>();
-
-	private constructor( renderer: THREE.WebGPURenderer, passes: PassScaling ) {
-
-		this.renderer = renderer;
-		this.passes = passes;
-
-	}
-
-	/** A timer, or null where the device has no timestamp queries (or the renderer does not track them). */
-	static create( renderer: THREE.WebGPURenderer, passes: PassScaling ): GpuFrameTimer | null {
-
-		return tracksTimestamps( renderer ) ? new GpuFrameTimer( renderer, passes ) : null;
-
-	}
-
-	resolve(): void {
-
-		// three resolves a pool on its own only when it overflows: route that through here too
-		const pools = timestampPools( this.renderer, 'frameTimer', ( pool ) => this.resolvePool( pool ) ).filter( ( pool ) => pendingTimestamps( pool ) > 0 );
-		// The render and compute pools are read together or not at all: a frame read from one of them
-		// alone (its compute passes, the cloud view among them, left out) would pass for a light one.
-		const free = this.buffers.filter( ( b ) => ! b.busy ).length + RING - this.buffers.length;
-		for ( const pool of pools ) this.resolvePool( pool, free < pools.length );
-
-	}
-
-	private resolvePool( pool: TimestampPool, drop = false ): void {
-
-		if ( pendingTimestamps( pool ) === 0 ) return;
-		const taken = takeTimestamps( pool ), count = taken.count, capacity = timestampCapacity( pool );
-		const offsets = [ ...taken.offsets ].map( ( [ uid, base ] ) => [ uid, base, this.passes.take( uid ) ] as const );
-		const device = gpuDevice<GPUDevice>( this.renderer );
-		let slot = drop ? undefined : this.buffers.find( ( b ) => ! b.busy && b.buffer.size >= capacity * 8 );
-		if ( ! slot && ! drop && this.buffers.length < RING ) {
-
-			slot = { buffer: device.createBuffer( { label: 'frameTimer.timestamps', size: capacity * 8, usage: READBACK_USAGE } ), busy: false };
-			this.buffers.push( slot );
-
-		}
-		if ( ! slot ) {
-
-			// every read-back buffer is in flight: these frames go unmeasured, with any of their passes
-			// read in another batch
-			for ( const [ uid ] of offsets ) this.lost.add( frameOf( uid ) );
-			return;
-
-		}
-		const target = slot;
-		target.busy = true;
-		const bytes = count * 8;
-		const encoder = device.createCommandEncoder( { label: 'frameTimer.resolve' } );
-		resolveTimestamps( encoder, pool, count, target.buffer );
-		device.queue.submit( [ encoder.finish() ] );
-		target.buffer.mapAsync( MAP_READ, 0, bytes ).then( () => {
-
-			const times = new BigUint64Array( target.buffer.getMappedRange( 0, bytes ).slice( 0 ) );
-			target.buffer.unmap();
-			target.busy = false;
-			for ( const [ uid, base, pixel ] of offsets ) {
-
-				const start = times[ base ], end = times[ base + 1 ];
-				if ( start === 0n || end < start ) continue;
-				const frame = frameOf( uid );
-				// (a pass of a frame already reported arrived late: that frame is gone)
-				if ( ! Number.isFinite( frame ) || frame <= this.reported ) continue;
-				if ( this.origin === null ) this.origin = start;
-				const list = this.frames.get( frame ) ?? [];
-				list.push( [ Number( start - this.origin ) / 1e6, Number( end - this.origin ) / 1e6, pixel ] );
-				this.frames.set( frame, list );
-				this.newest = Math.max( this.newest, frame );
-
-			}
-			this.settle();
-
-		}, () => { target.busy = false; } );
-
-	}
-
-	// A frame is complete once passes of two later frames arrived (work issued after a tick, such as
-	// a sky bake resuming after a read-back, carries the frame id of the tick before it).
-	private settle(): void {
-
-		const ready = [ ...this.frames.keys() ].filter( ( f ) => f < this.newest - 1 ).sort( ( a, b ) => a - b );
-		for ( const frame of ready ) {
-
-			const passes = this.frames.get( frame )!.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
-			this.frames.delete( frame );
-			this.reported = Math.max( this.reported, frame );
-			let cursor = this.lastEnd, busy = 0, pixel = 0;
-			for ( const [ start, end, follows ] of passes ) {
-
-				const ms = Math.max( end - Math.max( start, cursor ), 0 );
-				busy += ms;
-				if ( follows ) pixel += ms;
-				cursor = Math.max( cursor, end );
-
-			}
-			this.lastEnd = cursor;
-			if ( ! this.lost.delete( frame ) ) this.onFrame?.( frame, busy, pixel );
-
-		}
-		// frames lost whole never come up here
-		for ( const frame of this.lost ) if ( frame < this.newest - 64 ) this.lost.delete( frame );
 
 	}
 

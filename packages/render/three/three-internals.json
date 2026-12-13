@@ -2,7 +2,7 @@
 	"three": "0.187.0",
 	"types": "0.187.0",
 	"revision": "187",
-	"limits": { "1": 53, "2": 21, "3": 36, "fingerprinted": 18 },
+	"limits": { "1": 57, "2": 21, "3": 36, "fingerprinted": 20 },
 	"entries": [
 		{ "id": "Renderer.backend", "category": 2, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "backend", "kind": "member", "use": "read", "users": [ "three/Backend.ts (each function)", "three/Internals.ts checkRenderer", "three/ThreePatches.ts", "three/Samplers.ts refreshSampler" ] },
 		{ "id": "Renderer.lighting", "category": 1, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "lighting", "kind": "member", "use": "read", "users": [ "three/ThreePatches.ts primeSharedNodes" ] },
@@ -115,6 +115,10 @@
 		{ "id": "InspectorBase.beginRender", "category": 3, "file": "src/renderers/common/InspectorBase.js", "owner": "InspectorBase", "name": "beginRender", "kind": "method", "use": "hook", "users": [ "debug/FrameProfiler.ts" ] },
 		{ "id": "InspectorBase.finishRender", "category": 3, "file": "src/renderers/common/InspectorBase.js", "owner": "InspectorBase", "name": "finishRender", "kind": "method", "use": "hook", "users": [ "debug/FrameProfiler.ts" ] },
 		{ "id": "InspectorBase.beginCompute", "category": 3, "file": "src/renderers/common/InspectorBase.js", "owner": "InspectorBase", "name": "beginCompute", "kind": "method", "use": "hook", "users": [ "debug/FrameProfiler.ts" ] },
-		{ "id": "InspectorBase.finishCompute", "category": 3, "file": "src/renderers/common/InspectorBase.js", "owner": "InspectorBase", "name": "finishCompute", "kind": "method", "use": "hook", "users": [ "debug/FrameProfiler.ts" ] }
+		{ "id": "InspectorBase.finishCompute", "category": 3, "file": "src/renderers/common/InspectorBase.js", "owner": "InspectorBase", "name": "finishCompute", "kind": "method", "use": "hook", "users": [ "debug/FrameProfiler.ts" ] },
+		{ "id": "UniformsGroup.addUniformUpdateRange", "category": 1, "file": "src/renderers/common/UniformsGroup.js", "owner": "UniformsGroup", "name": "addUniformUpdateRange", "kind": "method", "exported": false, "use": "replace", "users": [ "three/ThreePatches.ts patchUniformRanges (no Set per frame)" ], "fingerprint": "a4206e12c04f337b" },
+		{ "id": "UniformsGroup.clearUpdateRanges", "category": 1, "file": "src/renderers/common/UniformsGroup.js", "owner": "UniformsGroup", "name": "clearUpdateRanges", "kind": "method", "exported": false, "use": "replace", "users": [ "three/ThreePatches.ts patchUniformRanges (moves the group's cycle on)" ], "fingerprint": "e203f83c2470c788" },
+		{ "id": "UniformsGroup._updateRangeCache", "category": 1, "file": "src/renderers/common/UniformsGroup.js", "owner": "UniformsGroup", "name": "_updateRangeCache", "kind": "member", "use": "read", "users": [ "three/ThreePatches.ts patchUniformRanges" ] },
+		{ "id": "Buffer.clearUpdateRanges", "category": 1, "file": "src/renderers/common/Buffer.js", "owner": "Buffer", "name": "clearUpdateRanges", "kind": "method", "use": "call", "users": [ "three/ThreePatches.ts patchUniformRanges" ] }
 	]
 }

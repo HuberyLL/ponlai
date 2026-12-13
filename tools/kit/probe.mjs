@@ -7,7 +7,7 @@
 //
 // Usage:
 //   node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]...
-//       [--eval js|@file] [--until js|@file] [--frames n] [--sleep ms] ...
+//       [--eval js|@file] [--until js|@file] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ...
 //       [--w 1600 --h 900 --scale 1] [--timeout 60000] [--exclusive] [--fresh] [--load] [--console [prefix]]
 //   node tools/kit/probe.mjs --q "debug" --eval "D.timings" --eval "P.camera.position"
 //
@@ -21,6 +21,12 @@
 //   --until js      a step: waits until the expression is truthy, up to --timeout
 //   --frames n      a step: waits for n rendered frames
 //   --sleep ms      a step: waits that long
+//   --alloc ms      a step: samples the page's JavaScript allocations for that long (V8's sampling heap
+//                   profiler, garbage included) and records the bytes per rendered frame, in all and
+//                   by function, the 25 largest (`{ alloc, frames, bytesPerFrame, top }`): what fills
+//                   the heap a garbage collection then empties
+//   --alloc-old ms  a step: as --alloc, leaving out what minor collections free: what outlives
+//                   them and fills the old generation, whose growth sets off a major collection
 //   --init js       runs before any of the page's scripts on every load (Playwright's addInitScript)
 //   --w, --h        the viewport in CSS pixels (1600 by 900); --scale its device pixel ratio (1)
 //   --timeout ms    each wait's limit, the navigation's included (60000)
@@ -68,7 +74,7 @@
 //
 // Output (stdout, JSON): the url, the browser, the profile slot, the lock and its wait, and per
 // query its `mode` (load or jump), `readyMs` (until up), `ms` (the whole query), `steps` (`{ eval,
-// value }`, `{ eval, error }`, `{ until, ms, frames }`, `{ frames }`, `{ sleep }`), the console's
+// value }`, `{ eval, error }`, `{ until, ms, frames }`, `{ frames }`, `{ sleep }`, `{ alloc, ... }`), the console's
 // errors and warnings and the failed requests; `--console` adds the lines it records as `console`.
 //
 // GPU lock and browser: takes the GPU lock (docs/reference/gpu-lock.md) from before the load to the
@@ -105,7 +111,7 @@ import { reviewUrl } from './page-query.mjs';
 // page code below (passed in: a closure run in the page sees nothing of node's scope)
 const PAGE = PROJECT.page;
 
-const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--frames n] [--sleep ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] (see the file header)';
+const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] (see the file header)';
 const argv = process.argv.slice( 2 );
 const options = { w: '1600', h: '900', scale: '1', timeout: '60000' };
 const queries = [], inits = [], steps = [];
@@ -123,7 +129,8 @@ for ( let i = 0; i < argv.length; i ++ ) {
 	else if ( k === 'query' ) queries.push( v );
 	else if ( k === 'init' ) inits.push( source( v ) );
 	else if ( k === 'eval' || k === 'until' ) steps.push( { [ k ]: v, js: source( v ) } );
-	else if ( k === 'frames' || k === 'sleep' ) steps.push( { [ k ]: Number( v ) } );
+	else if ( k === 'frames' || k === 'sleep' || k === 'alloc' ) steps.push( { [ k ]: Number( v ) } );
+	else if ( k === 'alloc-old' ) steps.push( { alloc: Number( v ), old: true } );
 	else if ( [ 'w', 'h', 'scale', 'timeout' ].includes( k ) ) options[ k ] = v;
 	else { console.error( `unknown option --${ k }\n${ usage }` ); process.exit( 2 ); }
 
@@ -258,6 +265,10 @@ try {
 					await page.waitForFunction( ( { f, n } ) => ( window[ n.handle ]?.renderer.info.frame ?? window[ n.diagnostics ]?.frame ?? 0 ) >= f, { f: from + step.frames, n: PAGE }, { timeout, polling: 'raf' } );
 					record.steps.push( { frames: step.frames } );
 
+				} else if ( step.alloc !== undefined ) {
+
+					record.steps.push( await sampleAllocations( page, step.alloc, step.old ) );
+
 				} else {
 
 					await page.waitForTimeout( step.sleep );
@@ -294,3 +305,35 @@ try {
 out.ms = Date.now() - started;
 console.log( JSON.stringify( out, null, 2 ) );
 if ( failed ) process.exitCode = 1;
+
+// The page's JavaScript allocations over `ms`, garbage included (V8's sampling heap profiler: a sample
+// every 16 KiB allocated on average, each weighted by that interval), per rendered frame: in all and by
+// function (name, file and line), the 25 largest. `old`: without what minor collections freed.
+async function sampleAllocations( page, ms, old = false ) {
+
+	const cdp = await page.context().newCDPSession( page );
+	await cdp.send( 'HeapProfiler.enable' );
+	const from = await renderedFrame( page );
+	await cdp.send( 'HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: ! old } );
+	await page.waitForTimeout( ms );
+	const { profile } = await cdp.send( 'HeapProfiler.stopSampling' );
+	const frames = Math.max( await renderedFrame( page ) - from, 1 );
+	await cdp.detach();
+	const byFunction = new Map();
+	let total = 0;
+	// (a built-in, which has no file, is named with the function that called it)
+	const walk = ( node, caller ) => {
+
+		const f = node.callFrame;
+		const own = `${ f.functionName || '(anonymous)' } ${ f.url.split( '/' ).pop().split( '?' )[ 0 ] }:${ f.lineNumber + 1 }`;
+		const key = f.url ? own : `${ f.functionName || '(native)' } from ${ caller }`;
+		byFunction.set( key, ( byFunction.get( key ) ?? 0 ) + node.selfSize );
+		total += node.selfSize;
+		for ( const child of node.children ) walk( child, f.url ? own : caller );
+
+	};
+	walk( profile.head, '(root)' );
+	const top = [ ...byFunction ].filter( ( [ , b ] ) => b > 0 ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, 25 ).map( ( [ fn, b ] ) => ( { fn, bytesPerFrame: Math.round( b / frames ) } ) );
+	return { alloc: ms, ...old ? { old } : {}, frames, bytesPerFrame: Math.round( total / frames ), top };
+
+}

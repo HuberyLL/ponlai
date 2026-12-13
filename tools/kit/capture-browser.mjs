@@ -301,10 +301,11 @@ function installRelease() {
 
 /** Launches the capture browser in a free profile slot (the slots `url`'s page used last first, else
  * the lowest; see the header), with one page of the given viewport and device scale factor, and
- * `args` as its switches (LAUNCH_ARGS; verify-first-use passes its own, vsync on). Returns { context, page, version, slot, profile, close }:
+ * `args` as its switches (LAUNCH_ARGS; verify-first-use passes its own, vsync on), headless unless
+ * `headless` is false (capture.mjs --headed: a window on the real display). Returns { context, page, version, slot, profile, close }:
  * `version` as Playwright's browser.version() reports it (the parity tools compare it between
  * sets), `close()` closes the browser and frees the slot. */
-export async function launchCapture( { viewport, deviceScaleFactor = 1, args = LAUNCH_ARGS, url = null } ) {
+export async function launchCapture( { viewport, deviceScaleFactor = 1, args = LAUNCH_ARGS, url = null, headless = true } ) {
 
 	const dir = path.join( profileRoot(), browserBuild() );
 	mkdirSync( dir, { recursive: true } );
@@ -318,7 +319,7 @@ export async function launchCapture( { viewport, deviceScaleFactor = 1, args = L
 		// Playwright's full Chromium (`npx playwright install chromium`; the headless shell may lack
 		// WebGPU), or another build through CHROME_PATH; no vsync, so frame times measure the GPU
 		context = await chromium.launchPersistentContext( profile, {
-			headless: true,
+			headless,
 			...( process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' } ),
 			args, viewport, deviceScaleFactor,
 		} );
