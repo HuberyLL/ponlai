@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { compileInto } from '../post/graph/Compile.ts';
 import { Fn, If, Loop, abs, cos, cross, cubeTexture, dot, equirectUV, float, int, inverseSqrt, log2, max, normalize, positionWorldDirection, select, sin, sqrt, texture, uint, uniform, vec2, vec3, vec4 } from 'three/tsl';
 
-// The environment's GGX prefilter, drawn one cube at a time.
+// The environment's GGX prefilter, drawn one cube or one face at a time.
 //
 // An equirect is drawn into a source cube, then each level of a PMREM is filtered from that cube.
 //
@@ -20,8 +20,10 @@ import { Fn, If, Loop, abs, cos, cross, cubeTexture, dot, equirectUV, float, int
 // take it as it is. The filters are three's own (Heitz 2018, "Sampling the GGX Distribution of
 // Visible Normals", JCGT 7(4), for the sharp levels; a weighted sum over every texel of a 16 px
 // source level for the three roughest), copied here with the order of their draws, so a PMREM
-// comes out as three's generator makes it. Owning them lets a bake run as steps, one cube (six
-// render passes) at a time (sky/SkyBake.ts `environmentSlices`), with no private member of three.
+// comes out as three's generator makes it. Owning them lets a bake run as steps, one face (one
+// render pass) at a time (sky/SkyBake.ts `environmentSlices`, which draws the face as three's
+// CubeCamera draws it, the source cube's mip chain made with its last face, as there), with no
+// private member of three.
 //
 // The levels read the source cube alone, so they do not depend on each other; the source cube is
 // this prefilter's own between the steps, so a bake spread over frames finishes before another
@@ -55,6 +57,9 @@ type F = THREE.Node<'float'>;
 type I = THREE.Node<'int'>;
 type U = THREE.Node<'uint'>;
 type CubeNode = ReturnType<typeof cubeTexture>;
+// a draw of the box into a level of a cube, and one face of it (drawn by its caller)
+interface Draw { target: THREE.CubeRenderTarget; lod: number; material: THREE.NodeMaterial }
+export interface FaceDraw { target: THREE.CubeRenderTarget; lod: number; face: number; box: THREE.Mesh; camera: THREE.CubeCamera }
 
 // A sharp level: GGX with visible-normal sampling, the view along the normal. Each sample reads the
 // source level whose texels match its solid angle (filtered importance sampling), so a small, very
@@ -231,8 +236,14 @@ export class EnvironmentPrefilter {
 	 * filtered from. */
 	convert( source: THREE.Texture ): void {
 
-		this.equirectMap.value = source;
-		this.draw( this.sourceCube( source ), 0, this.equirect );
+		this.draw( this.prepareConvert( source ) );
+
+	}
+
+	/** Face `face` of `convert`, for the caller to draw (its mip chain is made with face 5). */
+	convertFace( source: THREE.Texture, face: number ): FaceDraw {
+
+		return this.face( this.prepareConvert( source ), face );
 
 	}
 
@@ -246,6 +257,26 @@ export class EnvironmentPrefilter {
 	/** Level `level` of `target` filtered from the source cube (six render passes). */
 	filter( target: THREE.CubeRenderTarget, level: number ): void {
 
+		this.draw( this.prepareFilter( target, level ) );
+
+	}
+
+	/** Face `face` of `filter`, for the caller to draw. */
+	filterFace( target: THREE.CubeRenderTarget, level: number, face: number ): FaceDraw {
+
+		return this.face( this.prepareFilter( target, level ), face );
+
+	}
+
+	private prepareConvert( source: THREE.Texture ): Draw {
+
+		this.equirectMap.value = source;
+		return { target: this.sourceCube( source ), lod: 0, material: this.equirect };
+
+	}
+
+	private prepareFilter( target: THREE.CubeRenderTarget, level: number ): Draw {
+
 		const source = this.source!.texture, maxLod = this.levels( target ) - 1;
 		const roughness = ( THREE.PMREMGenerator as unknown as LodToRoughness ).lodToRoughness( level, maxLod );
 		if ( level > maxLod - INTEGRATION_LEVELS ) {
@@ -253,7 +284,7 @@ export class EnvironmentPrefilter {
 			this.integrationMap.value = source;
 			this.integrationLod.value = Math.log2( this.size / INTEGRATION_SIZE );
 			this.integrationRoughness.value = roughness;
-			this.draw( target, level, this.integration );
+			return { target, lod: level, material: this.integration };
 
 		} else {
 
@@ -263,7 +294,7 @@ export class EnvironmentPrefilter {
 			this.ggxMap.value = source;
 			this.ggxRoughness.value = roughness;
 			this.ggxLodBias.value = roughness > 0 ? Math.log2( this.size ) + 0.5 * Math.log2( 6 / ( GGX_SAMPLES * Math.pow( roughness, 4 ) ) ) + 0.5 : 0;
-			this.draw( target, level, this.ggx );
+			return { target, lod: level, material: this.ggx };
 
 		}
 
@@ -309,13 +340,21 @@ export class EnvironmentPrefilter {
 
 	}
 
-	// the box drawn with `material` into the six faces of `target`'s level `lod`
-	private draw( target: THREE.CubeRenderTarget, lod: number, material: THREE.NodeMaterial ): void {
+	// the box drawn into the six faces of the draw's target at its level
+	private draw( { target, lod, material }: Draw ): void {
 
 		this.box.material = material;
 		this.camera.renderTarget = target as unknown as THREE.CubeCamera[ 'renderTarget' ];
 		this.camera.activeMipmapLevel = lod;
 		this.camera.update( this.renderer, this.box );
+
+	}
+
+	// the box and the face's camera for one face of the draw
+	private face( { target, lod, material }: Draw, face: number ): FaceDraw {
+
+		this.box.material = material;
+		return { target, lod, face, box: this.box, camera: this.camera };
 
 	}
 

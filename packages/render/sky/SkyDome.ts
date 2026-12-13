@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, uv, positionWorld, cameraPosition, normalize, smoothstep, dot, vec2, vec3, vec4, float, sqrt,
 	max, min, atan, asin, acos, clamp, cos, sin, mix, abs, select, Loop, cross, fwidth, length, step,
+	floor, fract, screenCoordinate, mat4, outputStruct,
 } from 'three/tsl';
 import { SUN_LIMB_U1, SUN_LIMB_U2 } from '../lighting/Radiometry.ts';
 import { SUN_DISC_RADIUS, SUN_DISC_SOLID_ANGLE, SUN_DISC_RADIANCE } from '../lighting/SunDisc.ts';
@@ -130,10 +131,73 @@ export function seaNode( sky: Sky ): V3 {
 
 }
 
+/** The bake's tables of the haze (Sky.ts `hazeTables`), one a panorama's haze: toward HAZE_TABLE.width
+ * x height directions of the upper hemisphere (the azimuth round the columns, the elevation's sine
+ * as the square of the row's coordinate, so the rows crowd toward the horizon, where the haze
+ * changes fastest), the haze over the clear sky and over the clouds in HAZE_GROUPS groups of
+ * columns side by side, each texel one march: its light and the transmittance's r in the first
+ * texture, the transmittance's g and b in the second. A panorama's pixel reads the haze toward it
+ * from the table (`hazeTableAt`) instead of marching it twice: the march takes the haze's grid's
+ * slices with the clouds' shadow at each, and changes slowly with the direction. Each group has a
+ * column more at each end, the other end's azimuth, so a read wraps round. */
+export const HAZE_TABLE = { width: 128, height: 32 } as const;
+export const HAZE_GROUPS = 2;
+export const HAZE_COLUMNS = HAZE_TABLE.width + 2;
+// The tables (Sky.ts `hazeTables`): the seen panorama's, the environment's source's and the probe's.
+export const HAZE_TABLES = 3;
+export const HAZE_SEEN = 0, HAZE_SOURCE = 1, HAZE_PROBE = 2;
+// A reach past the haze's own end (m): the march over the clear sky goes the whole way.
+const OPEN_REACH = 1e9;
+
+/** A texel of the haze's table (`HAZE_TABLE`) through `haze`, its light stored at `hazeTableStore`:
+ * the outputs of the table's two textures. */
+export function hazeTableColour( sky: Sky, haze: SkyHaze ): THREE.Node {
+
+	// (the two outputs as a matrix's columns, given to the output struct outside the Fn:
+	// docs/reference/three-behaviour.md, Multiple render targets)
+	const texel = Fn( () => {
+
+		const W = HAZE_TABLE.width, H = HAZE_TABLE.height;
+		const p = floor( screenCoordinate.xy ).toVar();
+		const group = floor( p.x.div( HAZE_COLUMNS ) ).toVar();
+		const u = p.x.sub( group.mul( HAZE_COLUMNS ) ).sub( 0.5 ).div( W ), v = p.y.add( 0.5 ).div( H );
+		const y = v.mul( v ).toVar(), round = sqrt( max( float( 1 ).sub( y.mul( y ) ), 0 ) );
+		const azimuth = u.mul( 2 * Math.PI );
+		const d = vec3( cos( azimuth ).mul( round ), y, sin( azimuth ).mul( round ) ).toVar();
+		// (out to the clouds' reach in the second group, the haze's own end in the first,
+		// `mirrorHazeReach`)
+		const h = haze( d, group.greaterThan( 0.5 ).select( mirrorHazeReach( sky, d ), float( OPEN_REACH ) ) );
+		const light = h.light.mul( sky.hazeTableStore ).toVar(), t = h.transmittance.toVar();
+		return mat4( vec4( light, t.x ), vec4( t.y, t.z, 0, 0 ), vec4( 0 ), vec4( 0 ) );
+
+	} )();
+	const columns = texel as unknown as { element( i: number ): V4 };
+	return outputStruct( columns.element( 0 ), columns.element( 1 ) );
+
+}
+
+// The haze toward `d` (a unit direction at or above the horizon) from the bake's table
+// (`bakeHazeTable`), over the clear sky (`open`) and over the clouds.
+function hazeTableAt( sky: Sky, d: V3 ): { open: { light: V3; transmittance: V3 }; clouds: { light: V3; transmittance: V3 } } {
+
+	const H = HAZE_TABLE.height;
+	const u = fract( atan( d.z, d.x ).mul( 0.5 / Math.PI ).add( 1 ) );
+	const across = u.mul( HAZE_TABLE.width ).add( 1 ).div( HAZE_COLUMNS ).toVar();
+	const v = sqrt( max( d.y, 0 ) ).clamp( 0.5 / H, 1 - 0.5 / H ).toVar();
+	const at = ( table: THREE.TextureNode, k: number ) => table.sample( vec2( across.add( k ).div( HAZE_GROUPS ), v ) ).level( float( 0 ) ) as unknown as V4;
+	const a = at( sky.bakeHazeTable, 0 ).toVar(), b = at( sky.bakeHazeTransmittance, 0 ).toVar();
+	const c = at( sky.bakeHazeTable, 1 ).toVar(), e = at( sky.bakeHazeTransmittance, 1 ).toVar();
+	return {
+		open: { light: a.xyz.mul( sky.hazeTableRead ), transmittance: vec3( a.w, b.x, b.y ) },
+		clouds: { light: c.xyz.mul( sky.hazeTableRead ), transmittance: vec3( c.w, e.x, e.y ) },
+	};
+
+}
+
 /** The environment's source toward each texel of the panorama: the sky over the island, its
- * clouds and their reflection in the distant sea, seen through `haze` when given (see
- * `fogEnvironment`). */
-export function bakeColour( sky: Sky, haze?: SkyHaze ): V4 {
+ * clouds and their reflection in the distant sea, seen through the haze of the bake's table when
+ * `hazed` (`hazeTableAt`; see `fogEnvironment`). */
+export function bakeColour( sky: Sky, hazed = false ): V4 {
 
 	return Fn( () => {
 
@@ -154,16 +218,14 @@ export function bakeColour( sky: Sky, haze?: SkyHaze ): V4 {
 		const lit = cloud.rgb.add( sunGlow.add( glow ) ).toVar();
 		const air = clear.mul( cloud.a ).add( lit ).toVar();
 		let fogged: V3 = air;
-		if ( haze ) {
+		if ( hazed ) {
 
 			// the clear sky through the haze along the whole way, the clouds through it out to the
 			// shell's middle height (from the sea: the distance to that sphere, as the dome takes it),
 			// under the low deck's share to a little above its base instead, where a deck's light comes
-			// from (the dome takes the march's own depth there, which the panorama does not keep)
-			const open = haze( up );
-			const middle = mix( sky.clouds.shellBottom.add( sky.clouds.shellThickness.mul( 0.5 ) ), sky.clouds.shellBottom.add( DECK_LIGHT_HEIGHT ), sky.clouds.lowShare ).toVar();
-			const inside = middle.mul( middle.add( EARTH_RADIUS * 2 ) ), b = up.y.mul( EARTH_RADIUS );
-			const cloudHaze = haze( up, inside.div( sqrt( b.mul( b ).add( inside ) ).add( b ) ) );
+			// from (the dome takes the march's own depth there, which the panorama does not keep):
+			// `mirrorHazeReach`
+			const { open, clouds: cloudHaze } = hazeTableAt( sky, up );
 			const seen = open.light.add( open.transmittance.mul( clear ) ).mul( cloud.a )
 				.add( cloudHaze.light.mul( float( 1 ).sub( cloud.a ) ) ).add( cloudHaze.transmittance.mul( lit ) );
 			// (the seen panorama only above the horizon, where the water reads it: what the sea

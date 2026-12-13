@@ -259,7 +259,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			const skyInterval = render.runtimeQuality.skyUpdateInterval;
 			const ws = weather.state;
 			const weatherSignature = `${ render.cloudOverride ?? ws.coverage },${ ws.density },${ ws.directVisibility },${ ws.ambientGain },${ ws.daySky },${ ws.daySkyExponent },${ ws.haze }`;
-			if ( ! sky.busy && ! sky.transitioning && render.skyElapsed >= skyInterval &&
+			if ( ! sky.busy && render.skyElapsed >= skyInterval &&
 				( render.simTime !== render.lastSkyTime || weatherSignature !== render.lastWeatherSignature || ( ! render.manualSun && dayCycle.hour !== render.lastSkyHour ) ) ) {
 
 				render.skyElapsed = 0;
