@@ -9,7 +9,8 @@
 // choices (every divisor at 30 fps or above, by its rate); a fixed divisor held as chosen, and on a
 // display too slow for it the largest one at 30 fps or above; and a fixed rate set right on a
 // divisor's rate (40 at 120 Hz, 72 at 144 Hz) held at that divisor however the estimate wanders,
-// not the next slower one (a 1 % cap tolerance against the estimate's 1 % boundary ran 40 at 30).
+// not the next slower one (a 1 % cap tolerance against the estimate's 1 % boundary ran 40 at 30);
+// and 'auto' holding its divisor with late frames (it never steps to a slower rate on its own).
 // Run it after a change to the pacer; it is part of `npm run check`.
 //
 // Usage:
@@ -107,4 +108,24 @@ for ( const [ hz, rate, divisor ] of [ [ 120, 40, 3 ], [ 120, 60, 2 ], [ 120, 30
 
 }
 
-console.log( `The frame pacer's divisors on simulated 60, 120, 144 and 165 Hz displays: auto, the menu's choices, fixed divisors and rates passed (${ assertions() } assertions).` );
+// 'auto' never changes its divisor on its own: frames shown late (every third rendered frame a
+// refresh behind, as on a machine that cannot hold the tier's rate) keep 60 at 120 Hz, not 40
+{
+
+	const pacer = new FramePacer( 60 );
+	run( pacer, 120 );
+	const generation = pacer.generation, period = 1000 / 120;
+	let time = clocks.get( pacer ), late = 0;
+	for ( let i = 0; i < 6000; i ++ ) {
+
+		time += period;
+		// a late frame's callback arrives a refresh later than its vblank
+		if ( pacer.frame( time + ( random() * 2 - 1 ) * 0.4 ) && ++ late % 3 === 0 ) time += period;
+
+	}
+	assert.equal( pacer.divisor, 2, 'auto at 120 Hz with late frames holds every 2 refreshes' );
+	assert.equal( pacer.generation, generation, 'auto with late frames changes no pace' );
+
+}
+
+console.log( `The frame pacer's divisors on simulated 60, 120, 144 and 165 Hz displays: auto (late frames included), the menu's choices, fixed divisors and rates passed (${ assertions() } assertions).` );

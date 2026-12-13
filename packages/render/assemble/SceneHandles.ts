@@ -150,7 +150,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			dpr: + ( pipeline.width / host.size().width ).toFixed( 4 ), // the render's pixel ratio
 			renderScale: sizing.renderScale,
 			dynamicResolution: dynamicResolution ? { scale: dynamicResolution.scale, source: dynamicResolution.source, changes: dynamicResolution.changes.length } : null,
-			pacing: { target: pacer.target, rate: pacer.rate, mode: pacer.mode, refreshMs: + pacer.period.toFixed( 3 ), divisor: pacer.divisor, base: pacer.base, fallback: pacer.fallen, falls: pacer.falls, returns: pacer.returns, rendered: pacer.rendered, skipped: pacer.skipped, held: pacer.held, queued: pacer.queued, queueLimit: pacer.queueLimit },
+			pacing: { target: pacer.target, rate: pacer.rate, mode: pacer.mode, refreshMs: + pacer.period.toFixed( 3 ), divisor: pacer.divisor, rendered: pacer.rendered, skipped: pacer.skipped, held: pacer.held, queued: pacer.queued, queueLimit: pacer.queueLimit },
 			submits: { ...submitBatch.stats, why: { ...submitBatch.stats.why } },
 			canvasDpr: renderer.getPixelRatio(),
 			backend: 'webgpu',

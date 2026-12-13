@@ -302,7 +302,7 @@ export function sliceReport( A, B ) {
 			gpu: metric( ( s ) => s.gpu ), gpuInterval: metric( ( s ) => s.gpuInterval ),
 			median: metric( ( s ) => s.interval ), p95: metric( ( s ) => s.p95 ), js: metric( ( s ) => s.js ),
 			// on the display: the share of late frames (intervals longer than the pace) per slice
-			...( a.some( ( s ) => s.display ) ? { late: metric( ( s ) => lateShare( s.display ) ), fps: metric( ( s ) => s.display?.rate ), fallback: metric( ( s ) => s.display?.fallback ) } : {} ),
+			...( a.some( ( s ) => s.display ) ? { late: metric( ( s ) => lateShare( s.display ) ), fps: metric( ( s ) => s.display?.rate ) } : {} ),
 			// each page's render scale over its slices (a dynamic scale settles where its GPU time puts it)
 			scale: [ A.scenes[ scene ].renderScale ?? null, B.scenes[ scene ].renderScale ?? null ],
 			over25: [ A.scenes[ scene ].over25Count, B.scenes[ scene ].over25Count ],
@@ -338,18 +338,18 @@ export function sliceMarkdown( meta, reports ) {
 		// each page's render scale over the scene's slices: median (range, changes)
 		const scales = ( r ) => r.scale ? `${ scaleText( r.scale[ 0 ] ) } / ${ scaleText( r.scale[ 1 ] ) }` : '–';
 		if ( timestamps ) lines.push( '| scene | scale A / B | GPU busy | GPU frame interval | frame interval median | p95 | JS tick | largest pass deltas |', '|---|---|---|---|---|---|---|---|' );
-		else lines.push( `| scene | scale A / B | frame interval median | p95 | JS tick |${ late ? ' late frames (share over the pace) | frames over 25 ms A / B | effective fps | share at the fallback |' : '' }`, `|---|---|---|---|---|${ late ? '---|---|---|---|' : '' }` );
+		else lines.push( `| scene | scale A / B | frame interval median | p95 | JS tick |${ late ? ' late frames (share over the pace) | frames over 25 ms A / B | effective fps |' : '' }`, `|---|---|---|---|---|${ late ? '---|---|---|' : '' }` );
 		for ( const [ scene, r ] of Object.entries( report ) ) {
 
 			const passes = Object.entries( r.groups ).slice( 0, 3 ).map( ( [ g, m ] ) => `${ g } ${ m.delta > 0 ? '+' : '' }${ fmt( m.delta ) }${ m.significant ? '*' : '' }` ).join( ', ' );
 			if ( timestamps ) lines.push( `| ${ sceneCell( scene, r ) } | ${ scales( r ) } | ${ cell( r.gpu ) } | ${ cell( r.gpuInterval ) } | ${ cell( r.median ) } | ${ cell( r.p95 ) } | ${ cell( r.js ) } | ${ passes } |` );
-			else lines.push( `| ${ sceneCell( scene, r ) } | ${ scales( r ) } | ${ cell( r.median ) } | ${ cell( r.p95 ) } | ${ cell( r.js ) } |${ late ? ` ${ r.late ? cell( r.late ) : '–' } | ${ r.over25?.join( ' / ' ) ?? '–' } | ${ r.fps ? cell( r.fps ) : '–' } | ${ r.fallback ? cell( r.fallback ) : '–' } |` : '' }` );
+			else lines.push( `| ${ sceneCell( scene, r ) } | ${ scales( r ) } | ${ cell( r.median ) } | ${ cell( r.p95 ) } | ${ cell( r.js ) } |${ late ? ` ${ r.late ? cell( r.late ) : '–' } | ${ r.over25?.join( ' / ' ) ?? '–' } | ${ r.fps ? cell( r.fps ) : '–' } |` : '' }` );
 
 		}
 		lines.push( '' );
 		const stops = Object.entries( report ).filter( ( [ , r ] ) => r.stop );
 		if ( stops.length && c.minSlices < c.slices ) lines.push( `Slices per scene: ${ stops.map( ( [ scene, r ] ) => `${ scene } ${ r.stop.slices }${ r.stop.reason === 'max' ? ' (all)' : ` (${ r.stop.metric } ${ r.stop.delta > 0 ? '+' : '' }${ fmt( r.stop.delta ) } ± ${ fmt( r.stop.ci ) }: ${ r.stop.reason === 'clear' ? 'cleared zero' : 'narrow' })` }` ).join( '; ' ) }.`, '' );
-		if ( late ) lines.push( 'Late frames: the share of the intervals between the frames the compositor presented (else those the scene rendered) longer than the pace each frame was rendered at (the frame pacer\'s refreshes per frame then, one without it), per slice. Effective fps: rendered frames per second; the fallback\'s share: rendered frames at the pacer\'s slower rate.', '' );
+		if ( late ) lines.push( 'Late frames: the share of the intervals between the frames the compositor presented (else those the scene rendered) longer than the pace each frame was rendered at (the frame pacer\'s refreshes per frame then, one without it), per slice. Effective fps: rendered frames per second.', '' );
 		const compiles = Object.entries( report ).map( ( [ scene, r ] ) => {
 
 			const w = ( x ) => x ? `${ x.pipelines ?? x.warmB?.pipelines ?? 0 } pipelines${ x.pipelineMs ? ` (${ fmt( x.pipelineMs ) } ms JS)` : '' }` : '?';

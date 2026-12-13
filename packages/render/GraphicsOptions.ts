@@ -139,7 +139,7 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	// display's own
 	option( 'resolution', 'display', [ 'render.dynamic.rows' ], choices( 'render.dynamic.rows', [ ...RESOLUTION_ROWS.map( ( r ) => [ String( r ), r ] as const ), [ 'native', 0 ] ] ), { preset: false } ),
 	option( 'dynamic', 'display', [ 'render.dynamic.pinned' ], choices( 'render.dynamic.pinned', [ [ 'off', true ], [ 'on', false ] ] ), { preset: false } ),
-	// the pacer's rate: auto, the tier's (`frameRate`, with its fallback), or every n-th refresh of the
+	// the pacer's rate: auto, the tier's (`frameRate`), or every n-th refresh of the
 	// player's display, so each choice is a rate the display holds evenly (a menu offers those at 30 fps
 	// or above, FramePacer `choices()`, and names each by its rate: 120, 60, 40 and 30 at 120 Hz)
 	option( 'frameRate', 'display', [ 'frameDivisor' ], choices( 'frameDivisor', [ [ 'auto', 0 ], [ '1', 1 ], [ '2', 2 ], [ '3', 3 ], [ '4', 4 ] ] ), { preset: false } ),

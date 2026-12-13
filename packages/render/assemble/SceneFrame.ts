@@ -17,8 +17,8 @@
 //   resolution, at that ratio). Without it the render is at the tier's nominal scale.
 // - The pacer (post/FramePacer.ts) holds the tier's frame rate on a faster display. `frameRate=auto`
 //   is that default; `frameRate=<fps>` holds a fixed rate (0 renders on every refresh: the
-//   profiler's uncapped runs, where the animation frames' intervals measure the work, not a display);
-//   `frameFallback=0` keeps 'auto' from falling back (A/B runs). The player's choice, a share of
+//   profiler's uncapped runs, where the animation frames' intervals measure the work, not a display).
+//   'auto' holds the tier's rate and never steps on its own. The player's choice, a share of
 //   the refresh (the tier's `frameDivisor`, 0 for auto), holds every n-th refresh where the URL sets no
 //   rate. A settings menu sets the rate through the pacer (`choices()`, `setDivisor()`, `setRate()`,
 //   `mode`, `fps`).
@@ -315,7 +315,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 	const gpuQueue = gpuDevice<{ queue: { onSubmittedWorkDone(): Promise<void> } }>( renderer ).queue;
 	const pacer = new FramePacer( quality.frameRate, {
 		rate: frameRateParam === null || frameRateParam === 'auto' ? 'auto' : Number( frameRateParam ),
-		allowFallback: params.get( 'frameFallback' ) !== '0',
 	} );
 	if ( frameRateParam === null && quality.frameDivisor > 0 ) pacer.setDivisor( quality.frameDivisor );
 	// the render scale each frame was drawn at, its periodic work and when its GPU work completed (ms
@@ -351,8 +350,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 		}
 		if ( DEBUG ) dynamicResolution.onWarning = ( message ) => console.warn( message );
-		// the dynamic scale decides when the pacer falls back to its slower rate and returns
-		dynamicResolution.pacer = pacer;
 
 	}
 
@@ -543,7 +540,6 @@ export function createSceneFrame( render: RenderParts, host: SceneHost, sizing: 
 
 			// an interval since a frame that did not steer (or a loop start) spans the break
 			if ( steeredLast ) dynamicResolution.sampleInterval( rawDt * 1000 );
-			else dynamicResolution.resume();
 			dynamicResolution.update();
 
 		}

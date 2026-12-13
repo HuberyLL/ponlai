@@ -70,12 +70,12 @@ export async function startSamples( page, { gpuDone = false } = {} ) {
 
 			if ( ! on ) return;
 			s.camera.getWorldDirection( dir );
-			// the pacer's refreshes per frame now and at its held rate (the fallback renders at one more)
-			const sample = [ time, s.renderer.info.render.calls, Math.atan2( dir.x, dir.z ), s.camera.position.x, s.camera.position.z, s.pacer?.divisor ?? 1, s.pacer?.base ?? s.pacer?.divisor ?? 1 ];
+			// the pacer's refreshes per frame now
+			const sample = [ time, s.renderer.info.render.calls, Math.atan2( dir.x, dir.z ), s.camera.position.x, s.camera.position.z, s.pacer?.divisor ?? 1 ];
 			samples.push( sample );
 			// --gpu-done: when the frame the tick rendered finished on the GPU (the page's `gpuDone`
 			// handle), in the page's clock
-			if ( done && s.renderer.info.frame !== frame ) done().then( () => { sample[ 7 ] = performance.now(); } );
+			if ( done && s.renderer.info.frame !== frame ) done().then( () => { sample[ 6 ] = performance.now(); } );
 			frame = s.renderer.info.frame;
 			requestAnimationFrame( step );
 
@@ -320,8 +320,8 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const shown = [ ...new Set( frames.filter( ( f ) => f.pid === pid && f.fr.has_main_animation && /PRESENTED/.test( f.fr.state ?? '' ) && f.end >= t0 && f.end < t1 )
 		.map( ( f ) => Math.round( f.end * 10 ) / 10 ) ) ].sort( ( a, b ) => a - b );
 	const presentedIntervals = shown.slice( 1 ).map( ( t, i ) => t - shown[ i ] ).filter( ( x ) => x > 1 );
-	// Late frames against each frame's own pace (the pacer's divisor when it was rendered: the fallback
-	// paces at one refresh more): the presented intervals, else the rendered ones, by refreshes. The
+	// Late frames against each frame's own pace (the pacer's divisor when it was rendered: a fixed rate
+	// follows the refresh's estimate): the presented intervals, else the rendered ones, by refreshes. The
 	// pace of a presented frame is the divisor read before the last animation frame at or before it
 	// (each sample reads the divisor after its own tick, which may have changed it for the frames
 	// after).
@@ -352,29 +352,28 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const renderedLate = rendered.slice( 1 ).filter( ( k, i ) => Math.round( ( k[ 0 ] - rendered[ i ][ 0 ] ) / refresh ) > ( rendered[ i ][ 5 ] ?? 1 ) ).map( ( k ) => k[ 0 ] );
 	const stutters = presentedOk ? stutterEvents( shown.slice( 1 ).map( ( t, i ) => ( { t, interval: t - shown[ i ] } ) ).filter( ( f ) => f.interval > 1 ), refresh,
 		( f ) => ( renderedLate.some( ( t ) => t <= f.t && t > f.t - PRESENT_LAG ) ? 'rendered late' : 'shown late' ) + collected( f ) ) : null;
-	// the effective rate: rendered frames per second over the window, and the share at the fallback
+	// the effective rate: rendered frames per second over the window
 	const span = rendered.length > 1 ? ( rendered[ rendered.length - 1 ][ 0 ] - rendered[ 0 ][ 0 ] ) / 1000 : NaN;
 	const rate = span > 0 ? ( rendered.length - 1 ) / span : NaN;
-	const fallback = rendered.length ? rendered.filter( ( k ) => ( k[ 5 ] ?? 1 ) > ( k[ 6 ] ?? 1 ) ).length / rendered.length : NaN;
 	// --gpu-done: each rendered frame matched to the first presentation at or after its GPU
 	// completion (in order, one each), and the frames grouped by the refreshes from their animation
 	// frame to their presentation, with each group's time from the animation frame to the GPU's
 	// completion and from that to the presentation (ms: 10th, 50th and 90th percentiles)
 	let gpuDone = null;
-	if ( presentedOk && rendered.some( ( k ) => k[ 7 ] !== undefined ) ) {
+	if ( presentedOk && rendered.some( ( k ) => k[ 6 ] !== undefined ) ) {
 
 		const groups = new Map();
 		let j = 0, unmatched = 0;
 		for ( const k of rendered ) {
 
-			if ( k[ 7 ] === undefined ) continue;
-			while ( j < shown.length && shown[ j ] < k[ 7 ] - 0.5 ) j ++;
+			if ( k[ 6 ] === undefined ) continue;
+			while ( j < shown.length && shown[ j ] < k[ 6 ] - 0.5 ) j ++;
 			if ( j >= shown.length ) { unmatched ++; continue; }
 			const lag = Math.round( ( shown[ j ] - k[ 0 ] ) / refresh );
 			if ( ! groups.has( lag ) ) groups.set( lag, { gpu: [], wait: [], stages: {} } );
 			const g = groups.get( lag );
-			g.gpu.push( k[ 7 ] - k[ 0 ] );
-			g.wait.push( shown[ j ] - k[ 7 ] );
+			g.gpu.push( k[ 6 ] - k[ 0 ] );
+			g.wait.push( shown[ j ] - k[ 6 ] );
 			const st = stagesAt.get( shown[ j ] );
 			if ( st ) ( g.distinct ??= new Set() ).add( st );
 			for ( const [ name, ms ] of Object.entries( st ?? {} ) ) ( g.stages[ name ] ??= [] ).push( ms );
@@ -387,7 +386,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	}
 	return {
 		...( gpuDone ? { gpuDone, collections: collections.filter( ( [ a, b ] ) => b >= t0 && a < t1 ).map( ( [ a, b, n ] ) => ( { t: r2( ( a - t0 ) / 1000 ), ms: r2( b - a ), name: n } ) ) } : {} ),
-		refresh: r2( refresh ), pacing, late: r3( late ), rate: r2( rate ), fallback: r3( fallback ),
+		refresh: r2( refresh ), pacing, late: r3( late ), rate: r2( rate ),
 		rendered: cadence( renderedIntervals, refresh ),
 		presented: presentedOk ? cadence( presentedIntervals, refresh ) : null,
 		...( stutters ? { stutters } : {} ),
@@ -415,7 +414,7 @@ export function poolDisplay( list ) {
 	const cams = list.map( ( d ) => d.camera ).filter( ( c ) => c.frames > 0 );
 	const camN = cams.reduce( ( a, c ) => a + c.frames, 0 ) || 1;
 	const cam = ( k ) => r3( cams.reduce( ( a, c ) => a + ( c[ k ] ?? 0 ) * c.frames, 0 ) / camN );
-	// late frames and the fallback's share weighted by each slice's frames, the rate by its frames too
+	// late frames and the rate weighted by each slice's frames
 	const weigh = ( key ) => {
 
 		const parts = list.filter( ( d ) => Number.isFinite( d[ key ] ) );
@@ -425,7 +424,7 @@ export function poolDisplay( list ) {
 	};
 	return {
 		refresh: r2( quantile( list.map( ( d ) => d.refresh ), 0.5 ) ), pacing: list[ list.length - 1 ].pacing, slices: list.length,
-		late: r3( weigh( 'late' ) ), rate: r2( weigh( 'rate' ) ), fallback: r3( weigh( 'fallback' ) ),
+		late: r3( weigh( 'late' ) ), rate: r2( weigh( 'rate' ) ),
 		rendered: pool( 'rendered' ), presented: pool( 'presented' ),
 		camera: { frames: cams.reduce( ( a, c ) => a + c.frames, 0 ), median: cam( 'median' ), p90: cam( 'p90' ), over25: cam( 'over25' ) },
 	};
@@ -437,7 +436,7 @@ export function poolDisplay( list ) {
 // refresh (2 for 60 fps on a 120 Hz display), one refresh without a pacer.
 export const lateShare = ( d ) => {
 
-	// judged per frame against its own pace (a build with the fallback's diagnostics)
+	// judged per frame against its own pace (a build whose pacer reports its divisor per frame)
 	if ( Number.isFinite( d?.late ) ) return d.late;
 	const c = d?.presented ?? d?.rendered;
 	if ( ! c ) return NaN;
@@ -446,9 +445,9 @@ export const lateShare = ( d ) => {
 
 };
 
-// the effective rate (rendered frames per second), with the share at the pacer's fallback
-export const fpsText = ( d ) => Number.isFinite( d?.rate ) ? `${ d.rate } fps${ d.fallback > 0 ? ` (${ pct( d.fallback ) } at the fallback)` : '' }` : '–';
+// the effective rate (rendered frames per second)
+export const fpsText = ( d ) => Number.isFinite( d?.rate ) ? `${ d.rate } fps` : '–';
 export const pct = ( x ) => Number.isFinite( x ) ? `${ Math.round( x * 1000 ) / 10 } %` : '–';
 const refreshText = ( c ) => c ? Object.entries( c.refreshes ).map( ( [ k, v ] ) => `${ k }: ${ pct( v ) }` ).join( ', ' ) : '–';
-export const displayLog = ( scene, d ) => `${ scene.padEnd( 20 ) } display ${ d.refresh } ms refresh${ d.pacing ? `, paced to ${ d.pacing.divisor } (target ${ d.pacing.target }${ d.pacing.mode ? `, ${ d.pacing.mode }, ${ d.pacing.falls } falls, ${ d.pacing.returns } returns` : '' })` : '' }: ${ fpsText( d ) }; rendered ${ refreshText( d.rendered ) } (cadence changes ${ pct( d.rendered.cadenceChanges ) }); ` +
+export const displayLog = ( scene, d ) => `${ scene.padEnd( 20 ) } display ${ d.refresh } ms refresh${ d.pacing ? `, paced to ${ d.pacing.divisor } (target ${ d.pacing.target }${ d.pacing.mode ? `, ${ d.pacing.mode }` : '' })` : '' }: ${ fpsText( d ) }; rendered ${ refreshText( d.rendered ) } (cadence changes ${ pct( d.rendered.cadenceChanges ) }); ` +
 	`presented ${ refreshText( d.presented ) } (cadence changes ${ pct( d.presented?.cadenceChanges ) }, max ${ d.presented?.max ?? '–' } ms${ d.stutters ? `, ${ d.stutters.count } stutters shown` : '' }); camera speed change per frame median ${ pct( d.camera.median ) }, p90 ${ pct( d.camera.p90 ) }, over 25 % ${ pct( d.camera.over25 ) }`;

@@ -228,7 +228,7 @@ export interface QualityProfile {
 	// read by: the app's frame loop (post/FramePacer.ts)
 	frameRate: number;
 	// the player's frame rate as a share of the display's refresh (post/FramePacer.ts `setDivisor`):
-	// 0 holds the tier's `frameRate` with its fallback, n renders on every n-th refresh (a tier's row
+	// 0 holds the tier's `frameRate`, n renders on every n-th refresh (a tier's row
 	// is 0: a preset never sets it)
 	// read by: the app's frame loop (post/FramePacer.ts)
 	frameDivisor: number;

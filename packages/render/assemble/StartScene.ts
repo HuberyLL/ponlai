@@ -285,7 +285,7 @@ export async function startScene( host: SceneHost, options: StartOptions, conten
 	};
 	reveal();
 
-	const jump = createSceneJump( render, defaults, running.pacer, content.jump?.( scene ) ?? {} );
+	const jump = createSceneJump( render, defaults, content.jump?.( scene ) ?? {} );
 	exposeSceneHandles( render, shared, host, globals, running, jump, pipelineCount, handles );
 
 	return Object.assign( Object.create( null ) as object, {
