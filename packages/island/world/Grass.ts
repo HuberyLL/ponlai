@@ -124,7 +124,7 @@ const GROUPS_PER_TILE = ( TILE_CELLS / BLOCK ) ** 2;
 /** Blades an instance of the draws and the vertices of one blade (a strip, or two leaves of a
  * folded blade: `bladeGeometry`), near and in the far draw (LOW). */
 const BLADES = 64, VERTS = 15, INDICES = ( VERTS - 2 ) * 3;
-/** The far draw: blades from `from` m off along the ground (at generation) take `verts` vertices,
+/** The far draw: blades from `from` m off in space (at generation) take `verts` vertices,
  * three rows and the tip, half the near draw's; a near blade's rows move to the far draw's over
  * `start` to `start` + `width` m, a random `spread` m earlier per blade, so the far blades take
  * over with no change of shape (`bladeVertex`; the near shorter leaf's tip row opens over the
@@ -285,7 +285,7 @@ const PARTING = {
  * (tools/island/meadow-light.mjs `lean`). (The camera's position among what shapes a blade: Wohllaib
  * 05:09.) */
 const NEAR = { reach: 1, push: 0.6 };
-/** The far blades' thinning: past `reference` m along the ground (times the detail distance,
+/** The far blades' thinning: past `reference` m in space (times the detail distance,
  * vegetation/Lod.ts `detailDistance`: 1 on high) the meadow keeps the share
  * p = clamp( reference / d, least, 1 ) of its blades, and each kept blade widens by the inverse of
  * the share of the blades' width the kept ones hold, so the blades' count times their width, their
@@ -300,7 +300,9 @@ const NEAR = { reach: 1, push: 0.6 };
  * the blades kept at a quarter are one per block and those at a half a diagonal pair, so the kept
  * blades are as evenly spread as the cells. A blade goes out by narrowing over the last `fade` of
  * share (its rank from p to ( 1 + fade ) p), never by popping. Nearer than `reference` the blades
- * are untouched. The thinning took 58 % of the meadow's GPU time off at the island view's start
+ * are untouched. d is the distance in space, which sets the width on screen: taken along the
+ * ground, it left the blades under the island camera, high above the meadow, as dense as at
+ * 18 m. The thinning took 58 % of the meadow's GPU time off at the island view's start
  * (70 m) and 78 % at its farthest (194 m), and left the open meadow's colour within 0.3 % in luma;
  * off with `flags=grassLod:false` (at load). */
 const THIN_BLADES = { reference: 18, least: 1 / 16, fade: 0.25, on: debugFlags.grassLod !== false };
@@ -670,9 +672,13 @@ class MeadowBlades {
 			const p = vec3( x, at.height, z ).toVar();
 			let inside = g.lessThan( groups );
 			for ( const plane of planes ) inside = inside.and( dot( plane.xyz, p ).add( plane.w ).greaterThan( - FRUSTUM_PAD ) );
-			const distance = length( p.xz.sub( eye.xz ) ).toVar();
+			// the distance along the ground (the meadow's reach) and in space (the thinning and the far
+			// draw: what a blade spans on screen goes with the latter, which the island camera's height
+			// keeps well above the former under it)
+			const ground = length( p.xz.sub( eye.xz ) ).toVar();
+			const distance = length( p.sub( eye ) ).toVar();
 			// the reach's fade: the share of its blade the cell keeps
-			const keep = clamp( float( REACH ).sub( distance ).div( REACH_FADE ).sub( r[ 3 ].mul( 0.5 ) ), 0, 1 ).toVar();
+			const keep = clamp( float( REACH ).sub( ground ).div( REACH_FADE ).sub( r[ 3 ].mul( 0.5 ) ), 0, 1 ).toVar();
 			// the thinning (THIN_BLADES): the cell's rank, the share p kept at its distance, the blade's
 			// share of its width (narrowing out over r in ( a - f, a ), a = ( 1 + fade ) p, f = fade p)
 			// and the share of the cells' width the kept blades hold, the integral of that over r in
@@ -1030,7 +1036,7 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 		// (the near draw's first leaf is the longer, the far draw's second)
 		const lowSegments = select( first, float( lowShape.segments - lowShape.root ), select( second, float( lowShape.root ), float( lowShape.segments ) ) );
 		const lowU = floor( u.mul( lowSegments ).add( 0.5 ) ).div( lowSegments );
-		const away = length( A.xz.sub( cameraPosition.xz ) );
+		const away = length( A.xyz.sub( cameraPosition ) );
 		const morph = clamp( away.add( D.w.mul( LOW.spread ) ).sub( LOW.start ).div( LOW.width ), 0, 1 );
 		u = mix( u, lowU, morph );
 		tipOpen = select( second, morph, float( 0 ) );
