@@ -54,7 +54,7 @@ export default [
 	// wrappers
 	{
 		files: CODE,
-		ignores: [ 'packages/render/post/DynamicResolution.ts', 'packages/render/debug/FrameProfiler.ts', 'packages/render/three/**' ],
+		ignores: [ 'packages/render/post/GpuFrameTimer.ts', 'packages/render/debug/FrameProfiler.ts', 'packages/render/three/**' ],
 		rules: { 'ponlai/timestamp-owner': 'error' },
 	},
 	// everything but the diagnostics and the profiling, which measure the wall clock on purpose:

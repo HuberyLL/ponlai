@@ -25,7 +25,7 @@
 // - `ponlai/no-dynamic-draw`: `DynamicDrawUsage`. All code.
 // - `ponlai/timestamp-owner`: `trackTimestamp` and three's timestamp pools (`timestampPools`,
 //   `takeTimestamps`, `resolveTimestamps`, `resolveTimestampsAsync`). All code but
-//   packages/render/post/DynamicResolution.ts, packages/render/debug/FrameProfiler.ts and
+//   packages/render/post/GpuFrameTimer.ts, packages/render/debug/FrameProfiler.ts and
 //   packages/render/three/.
 // - `ponlai/scene-clock`: the wall clock: `performance.now()`, `Date.now()`, `new Date()`, `Date()`.
 //   All code but the debug folders (packages/render/debug/, packages/island/debug/),
@@ -287,7 +287,7 @@ const timestampOwner = selectorRule(
 		'CallExpression[callee.type="Identifier"][callee.name=/^(timestampPools|takeTimestamps|resolveTimestamps)$/]',
 		'CallExpression > MemberExpression.callee[computed=false][property.name="resolveTimestampsAsync"]',
 	],
-	'three\'s timestamp queries (`trackTimestamp`) have one owner at a time: three resolves them into one buffer and drops what it resolves while that is mapped, so a second reader takes readings from the first. They are read only by packages/render/post/DynamicResolution.ts (`GpuFrameTimer`) and, while it times passes, the frame profiler (packages/render/debug/FrameProfiler.ts), which then feeds the first; three\'s internal members are used only through packages/render/three/Backend.ts. Take GPU times from DynamicResolution or the profiler instead. Read the header of DynamicResolution.ts.',
+	'three\'s timestamp queries (`trackTimestamp`) have one owner at a time: three resolves them into one buffer and drops what it resolves while that is mapped, so a second reader takes readings from the first. They are read only by packages/render/post/GpuFrameTimer.ts (`GpuFrameTimer`, for DynamicResolution.ts) and, while it times passes, the frame profiler (packages/render/debug/FrameProfiler.ts), which then feeds the first; three\'s internal members are used only through packages/render/three/Backend.ts. Take GPU times from DynamicResolution or the profiler instead. Read the header of DynamicResolution.ts.',
 );
 
 // ---- scene-clock
