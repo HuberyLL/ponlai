@@ -30,10 +30,30 @@ export function builtShadowMap( node: ShadowRenderer ): RenderTarget | null {
 
 }
 
-/** Redraws the map of `node` as three's shadow pass does. */
-export function redrawShadow( node: ShadowRenderer, renderer: Renderer, scene: Scene, camera: Camera ): void {
+/** Redraws the map of `node` as three's shadow pass does, but into layer `layer` of `target` (an
+ * array of maps of three's map's format) in place of three's own map, which is left as it was:
+ * three's pass draws into the target it holds as its map, through `setRenderTarget`, which picks an
+ * array's layer by its `activeCubeFace`. */
+export function redrawShadowInto( node: ShadowRenderer, renderer: Renderer, scene: Scene, camera: Camera, target: RenderTarget, layer: number ): void {
 
-	node.updateShadow( { renderer, scene, camera } );
+	const own = node.shadowMap;
+	const set = renderer.setRenderTarget;
+	node.shadowMap = target;
+	renderer.setRenderTarget = function ( this: Renderer, t: RenderTarget | null, face = 0, mip = 0 ) {
+
+		return set.call( this, t, t === target ? layer : face, mip );
+
+	};
+	try {
+
+		node.updateShadow( { renderer, scene, camera } );
+
+	} finally {
+
+		node.shadowMap = own;
+		renderer.setRenderTarget = set;
+
+	}
 
 }
 
