@@ -185,7 +185,6 @@ const OFF_GRAPH_DRAWS = new Set( [
 	'packages/render/lighting/SolarShadow.ts',
 	'packages/render/lighting/SwimmerShadows.ts',
 	'packages/render/materials/ProceduralTextures.ts',
-	'packages/render/ocean/OceanFFT.ts',
 	'packages/render/ocean/ShoreWaves.ts',
 	'packages/render/ocean/WaveMaps.ts',
 	'packages/render/sky/Atmosphere.ts',

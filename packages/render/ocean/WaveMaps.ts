@@ -14,7 +14,9 @@ import { CASCADE_OMEGA, FFT_SIZE, type OceanFFT } from './OceanFFT.ts';
 import { waveDamping, type WaveDampingInputs } from './WaveDamping.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { SCATTERING } from './SeaOptics.ts';
+import { WAVE_EXTENTS, WAVE_RES } from './WaveReach.ts';
 import { shared } from '../shared.ts';
+import { mipKernels } from '../util/MipKernels.ts';
 import { compileInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 
@@ -30,7 +32,8 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // their texels so they do not crawl) instead of every fragment that can be under the water reading
 // the FFT and the shore waves. Beyond the far map: a level sea. The long waves are the three
 // coarsest cascades' height and the two coarsest's slope, damped as the sea's surface is
-// (WaveDamping.ts), and the rock's reflected wave; none over dry land. The mean level is the two
+// (WaveDamping.ts), and the rock's reflected wave; none over dry land, so dry ground farther from
+// the water than a texel's diagonal reads none (WaveReach.ts). The mean level is the two
 // longest cascades' height, read coarser. They are read at level 0 within half a texel of their
 // edges, so neither the repeat wrap nor the mip chain reaches them.
 //
@@ -82,11 +85,11 @@ import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 // The target's layers: the two wave maps, the caustics, their slopes, the ground bounce's map (drawn by
 // lighting/GroundBounce.ts outside the graph, at level 0 only), then the swimmers' shadows (drawn by
 // their pass, lighting/SwimmerShadows.ts), so the materials lit under the water, at WebGPU's 16
-// sampled textures, take one texture for all of them. It keeps a short mip chain (MIPS levels),
-// made only after the caustics are drawn and after the swimmers' shadows are (the target's
-// `generateMipmaps` is off but for those draws): three makes it for every layer, but only those two
-// read it (the full chain of nine levels below the base a layer cost up to about a quarter of a
-// millisecond of GPU time a frame at 4K).
+// sampled textures, take one texture for all of them. It keeps a short mip chain (MIPS levels; the
+// full chain of nine levels below the base a layer cost up to about a quarter of a millisecond of GPU
+// time a frame at 4K), made by kernels for the two layers that read it, after the caustics are drawn
+// and after the swimmers' shadows are (`makeMips`): three's own chain made it for every layer, a
+// render pass for each level of each, twice a frame.
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -96,13 +99,13 @@ const ETA = 1 / 1.333;
 
 // the shared target's size, and its mip levels: the caustics' lookup blurs through three below the
 // base (the wave maps and the ground bounce read level 0 only)
-const RES = 512;
+const RES = WAVE_RES;
 const MIPS = 4;
 
 // the target's layers: a layer per wave map ( height - sea level, slope x, slope z, mean level - sea
 // level ), the caustics ( fine shallow, fine deep, broad shallow, broad deep ), the slopes the caustics
 // are drawn by there ( the fine layer's, the broad layer's ), then the ground bounce's map
-const WAVE_EXTENTS = [ 128, 1024 ];
+// (WAVE_EXTENTS: WaveReach.ts)
 const CAUSTICS_LAYER = WAVE_EXTENTS.length;
 const SLOPES_LAYER = CAUSTICS_LAYER + 1;
 const BOUNCE_LAYER = SLOPES_LAYER + 1;
@@ -304,6 +307,8 @@ export class WaveMaps {
 	// direction ), and what this frame's would be: the same inputs draw the same layer
 	private readonly drawnFrom = [ NaN, NaN, NaN, NaN, NaN ];
 	private readonly drawFrom = [ 0, 0, 0, 0, 0 ];
+	// the mip chains' kernels, by layer
+	private readonly mips: Map<number, THREE.ComputeNode[]>;
 
 	constructor( renderer: THREE.WebGPURenderer, fft: CausticCascades ) {
 
@@ -318,6 +323,9 @@ export class WaveMaps {
 		// (r187 Textures.getMipLevels; nothing is uploaded from them): a short chain, three
 		// downsamples per layer instead of nine
 		this.target.texture.mipmaps = Array.from( { length: MIPS }, () => ( { data: new Uint8Array( 0 ), width: 0, height: 0 } ) );
+		// the chain's kernels store into it (MipKernels.ts), and three makes none of its own
+		Object.assign( this.target.texture, { isStorageTexture: true, mipmapsAutoUpdate: false } );
+		this.mips = new Map( [ CAUSTICS_LAYER, SWIMMER_LAYER ].map( ( layer ) => [ layer, mipKernels( [ this.target.texture ], RES, MIPS, layer ) ] ) );
 		const fine = fft.cascades - 1;
 		this.fine = new CausticLayer( fft, fine, this.target, this.splats, { grid: 256, depths: [ 1.2, 4.0 ], channel: 0, slopeLevel: 1, margin: 0.35 } );
 		this.broad = new CausticLayer( fft, fine - 1, this.target, this.splats, { grid: 128, depths: [ 3.0, 9.0 ], channel: 2, slopeLevel: 0.5, margin: 0.35 } );
@@ -471,7 +479,6 @@ export class WaveMaps {
 	render(): void {
 
 		const r = this.renderer;
-		const tex = this.target.texture;
 		const draws: ( () => void )[] = [];
 		for ( const { quad, layer } of this.bakes ) draws.push( () => {
 
@@ -497,16 +504,20 @@ export class WaveMaps {
 		} );
 		if ( draws.length === 0 ) return;
 		const prev = r.getRenderTarget();
-		// the mip chain only after the last draw of a frame that drew the caustics
-		draws.forEach( ( draw, i ) => {
-
-			tex.generateMipmaps = caustics && i === draws.length - 1;
-			draw();
-
-		} );
-		tex.generateMipmaps = false;
+		for ( const draw of draws ) draw();
 		r.setRenderTarget( prev );
+		if ( caustics ) this.makeMips( CAUSTICS_LAYER );
 		if ( this.bakes.length > 0 ) this.wavesReady.value = 1;
+
+	}
+
+	/** Makes the mip chain of one of the layers that have one: the caustics' or the swimmers'
+	 * shadows' (`swimmerLayer`), after its draw. */
+	makeMips( layer: number ): void {
+
+		const kernels = this.mips.get( layer );
+		if ( ! kernels ) throw new Error( `WaveMaps: layer ${ layer } has no mip chain` );
+		this.renderer.compute( kernels );
 
 	}
 

@@ -46,6 +46,12 @@ export type SkyHaze = ( d: V3, distance?: THREE.Node<'float'> ) => { light: V3; 
 // luminance whose log the mean takes (scene units: far below a moonless night's sky).
 const METER_SKY = 1;
 const METER_FLOOR = 2 ** - 40;
+// The displayed PMREM's cross-fade moves in steps of about this long (s): each step draws its six
+// faces at every level, about fifty render passes (0.28 ms a frame on high at 4K, 0.64 on ultra,
+// drawn on every frame of a fade). Bakes half a second apart differ by a fraction of a percent, so
+// a fade of four steps shows no step; the ambient light's relight takes the same stepped weight
+// (`environmentWeights`), so the probes still match the PMREM shown.
+const ENVIRONMENT_STEP = 0.125;
 // What the bakes store, the cloud layer (`upperMat`, read by `layerAt`), the seen panoramas and the
 // environment's source (and so the environment's PMREM atlases, filtered from it): the radiance
 // times a power of two that each bake takes from the light on the clouds and the weather's skies at
@@ -145,7 +151,7 @@ type DisplayedWeather = Pick<WeatherState, 'haze' | 'rain' | 'fog' | 'windSpeed'
 // Baked products. Directions, colours, the grade and the clouds themselves are evaluated every
 // frame; only these slower reflection, environment and irradiance products cross-fade. The
 // environment's two atlases are kept apart (Sky.environments), so a tier may refresh it on only
-// every few bakes.
+// every few bakes; the displayed one fades between them in a few steps (ENVIRONMENT_STEP).
 export interface SkyEndpoint {
 	equirect: THREE.RenderTarget;
 	clouds: THREE.RenderTarget;
@@ -356,6 +362,10 @@ export class Sky {
 	transitionDuration = 0;
 	transitionElapsed = 0;
 	blend = uniform( 0 );
+	// The displayed PMREM's own weight (`ENVIRONMENT_STEP`): the cross-fade's, held at whole steps.
+	environmentBlendValue = uniform( 0 );
+	// the weight it was last drawn at (NaN: draw it at the next publish)
+	private environmentShown = NaN;
 	panoramaA: THREE.TextureNode;
 	panoramaB: THREE.TextureNode;
 	environmentA: THREE.TextureNode | null = null;
@@ -1004,11 +1014,13 @@ export class Sky {
 
 	}
 
-	publish( amount: number ): void {
+	/** Shows the cross-fade at `amount`; `fresh`: the endpoints were published anew, so the displayed
+	 * PMREM is drawn whatever its step. */
+	publish( amount: number, fresh = false ): void {
 
 		const a = this.endpoints[ this.front ], b = this.endpoints[ this.destination ];
 		this.skyIrradiance.copy( a.irradiance ).lerp( b.irradiance, amount );
-		this.renderDisplayMaps();
+		this.renderDisplayMaps( amount, fresh );
 
 	}
 
@@ -1028,18 +1040,30 @@ export class Sky {
 
 	}
 
-	private renderDisplayMaps(): void {
+	// The displayed PMREM is drawn (six faces at each level: about fifty render passes) only when its
+	// weight reaches the next whole step (`ENVIRONMENT_STEP`), or when the endpoints are new; a fade
+	// between two copies of one atlas (a bake that kept it) draws it once, at its end weight.
+	private renderDisplayMaps( amount: number, fresh: boolean ): void {
 
 		if ( ! this.environmentBlend || ! this.envMap ) return;
 		const r = this.renderer, previous = r.getRenderTarget();
 		try {
 
-			const { mesh, camera, level } = this.environmentBlend;
-			for ( let lod = 0; lod < this.envMap.texture.mipmaps.length; lod ++ ) {
+			const [ from, to ] = this.environmentPair;
+			const steps = Math.max( 1, Math.round( this.transitionDuration / ENVIRONMENT_STEP ) );
+			const weight = from === to ? 1 : this.transitionDuration > 0 ? Math.floor( amount * steps ) / steps : amount;
+			if ( fresh || weight !== this.environmentShown ) {
 
-				level.value = lod;
-				camera.activeMipmapLevel = lod;
-				camera.update( r, mesh );
+				this.environmentShown = weight;
+				this.environmentBlendValue.value = weight;
+				const { mesh, camera, level } = this.environmentBlend;
+				for ( let lod = 0; lod < this.envMap.texture.mipmaps.length; lod ++ ) {
+
+					level.value = lod;
+					camera.activeMipmapLevel = lod;
+					camera.update( r, mesh );
+
+				}
 
 			}
 			r.setRenderTarget( this.irradianceDisplay );
@@ -1135,10 +1159,11 @@ export class Sky {
 
 	}
 
-	/** The displayed environment's cross-fade: from atlas `a` to atlas `b` by `blend`. */
+	/** The displayed environment's cross-fade: from atlas `a` to atlas `b` by `blend` (the displayed
+	 * PMREM's stepped weight). */
 	environmentWeights(): { a: number; b: number; blend: number } {
 
-		return { a: this.environmentPair[ 0 ], b: this.environmentPair[ 1 ], blend: this.blend.value };
+		return { a: this.environmentPair[ 0 ], b: this.environmentPair[ 1 ], blend: this.environmentBlendValue.value };
 
 	}
 

@@ -206,9 +206,26 @@ export function stutterEvents( frames, refresh, causeOf, marks = [] ) {
 	const seconds = frames.length > 1 ? ( frames[ frames.length - 1 ].t - frames[ 0 ].t ) / 1000 : NaN;
 	const causes = {};
 	for ( const e of events ) causes[ e.cause ] = ( causes[ e.cause ] ?? 0 ) + 1;
+	// a play run's window split at its marks: each stretch named by the action that began it, so a
+	// stretch at another preset or weather reads apart from the rest (the list keeps only LIST_MAX)
+	const phases = [];
+	if ( marks.length && frames.length > 1 ) {
+
+		const end = frames[ frames.length - 1 ].t;
+		const bounds = [ { name: 'start', at: frames[ 0 ].t }, ...marks.filter( ( m ) => m.at > frames[ 0 ].t && m.at < end ).sort( ( a, b ) => a.at - b.at ) ];
+		bounds.forEach( ( b, i ) => {
+
+			const to = bounds[ i + 1 ]?.at ?? end;
+			const inside = events.filter( ( e ) => e.at >= b.at && e.at < to );
+			phases.push( { from: b.name, t: r2( ( b.at - frames[ 0 ].t ) / 1000 ), seconds: r2( ( to - b.at ) / 1000 ), count: inside.length, missed: inside.reduce( ( a, e ) => a + e.missed, 0 ), perMinute: r2( inside.length / ( to - b.at ) * 60000 ) } );
+
+		} );
+
+	}
 	return {
 		refresh: r2( refresh ), count: events.length, missed: events.reduce( ( a, e ) => a + e.missed, 0 ),
 		lateFrames: events.reduce( ( a, e ) => a + e.frames, 0 ), perMinute: r2( events.length / seconds * 60 ), causes,
+		...( phases.length ? { phases } : {} ),
 		// every event up to LIST_MAX; past that the LIST_MAX that missed the most, in time order (the
 		// long freezes of a play run's actions among a minute's single refreshes)
 		list: ( events.length <= LIST_MAX ? events : [ ...events ].sort( ( a, b ) => b.missed - a.missed || a.at - b.at ).slice( 0, LIST_MAX ).sort( ( a, b ) => a.at - b.at ) ).map( ( { at, ...e } ) => e ),

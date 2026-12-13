@@ -2,9 +2,9 @@
 //
 // What the app derives from a chunk's meshes, made in the chunk's job (Chunks.ts `buildChunk`) so
 // the main thread never walks their vertices: the sun's caster
-// columns (SunShadow.ts), the triangles the refracted sun's map draws (RefractedSun.ts) and the
-// camera's ground grid (IslandGround.ts). Plain functions of the positions, without three, for the
-// workers and node.
+// columns (SunShadow.ts), the triangles the refracted sun's map draws (RefractedSun.ts), the
+// camera's ground grid (IslandGround.ts) and whether the water reaches none of the island's
+// triangles (World.ts, its dry ground). Plain functions of the positions, without three, for the workers and node.
 //
 // - Every grid lies on the world's lattice ( cell ( i, j ) is [ i c, i c + c ) x [ j c, j c + c ) ),
 //   over the cells the points fall in, so two chunks fill the cells on their border alike and the
@@ -24,10 +24,12 @@
 //   COLUMN_CELL past a cell's edge more: within one of its cells (tools/island/verify-chunk-derived.mjs).
 // - The refracted map's subsets are cut at SEA_LEVEL, the only level the sea takes today; at another
 //   level RefractedSun cuts its own, as it does for meshes without them.
+// - The dry ground is judged at SEA_LEVEL too, against the shore tile (Chunks.ts), with a margin for
+//   the fields the wave maps and the tile read the water from (`wholeDry`).
 // - The caster columns' and the subsets' format is the render pipeline's
 //   (lighting/CasterFormat.ts).
 
-import { LEVEL_MARGIN, type CasterColumns } from '../../render/data.ts';
+import { LEVEL_MARGIN, WAVE_SPREAD, type Bounds, type CasterColumns } from '../../render/data.ts';
 
 /** The chunks' caster column cell (m), their CasterColumns' `cell`: finer than SunShadow's (a 16 m
  * box's longer side over 64). */
@@ -97,6 +99,42 @@ export function groundGrid( positions: Float32Array ): GroundGrid {
 
 	}
 	return { x0: i0 * cell, z0: j0 * cell, cell, nx, nz, heights, bounds };
+
+}
+
+// How far inland (m) of the sea-level section a point must lie for no wave to reach it: the wave
+// maps' spread (WaveReach.ts) and DRY_MARGIN for the fields the two read the water from, the wave
+// maps from the floor's height field (0.25 m cells, a texel's four within a cell's diagonal) and
+// the chunks from the shore tile (0.125 m texels, read at the nearest).
+const DRY_MARGIN = 0.75;
+const DRY_REACH = WAVE_SPREAD + DRY_MARGIN;
+
+/** Whether no water can reach any triangle of a mesh: no corner below SEA_LEVEL + LEVEL_MARGIN
+ * and every point at least DRY_REACH inland, by the shore tile `shore`, the sea-level section's
+ * signed distance, negative inland, over `box` in `cell` texels. A point of a triangle lies within
+ * its longest edge of a corner, and the distance changes by at most as much as the point moves, so
+ * the farthest corner's distance plus that edge bounds the triangle's. Without a tile, false. */
+export function wholeDry( positions: Float32Array, indices: Uint32Array, shore: Float32Array, box: Bounds, cell: number ): boolean {
+
+	const n = Math.round( ( box.x1 - box.x0 ) / cell );
+	if ( shore.length !== n * n || indices.length === 0 ) return false;
+	const texel = ( v: number, origin: number ) => Math.min( n - 1, Math.max( 0, Math.floor( ( v - origin ) / cell ) ) );
+	const count = positions.length / 3, inland = new Float32Array( count ), low = SEA_LEVEL + LEVEL_MARGIN;
+	for ( let v = 0; v < count; v ++ ) {
+
+		const x = positions[ v * 3 ], y = positions[ v * 3 + 1 ], z = positions[ v * 3 + 2 ];
+		if ( y < low ) return false;
+		inland[ v ] = - shore[ texel( z, box.z0 ) * n + texel( x, box.x0 ) ];
+
+	}
+	const edge = ( a: number, b: number ) => Math.hypot( positions[ a * 3 ] - positions[ b * 3 ], positions[ a * 3 + 1 ] - positions[ b * 3 + 1 ], positions[ a * 3 + 2 ] - positions[ b * 3 + 2 ] );
+	for ( let t = 0; t < indices.length; t += 3 ) {
+
+		const a = indices[ t ], b = indices[ t + 1 ], c = indices[ t + 2 ];
+		if ( Math.min( inland[ a ], inland[ b ], inland[ c ] ) - Math.max( edge( a, b ), edge( b, c ), edge( c, a ) ) < DRY_REACH ) return false;
+
+	}
+	return true;
 
 }
 

@@ -83,21 +83,22 @@ relative to high's on the same view:
 
 | View | Ultra | Medium | Low |
 | --- | --- | --- | --- |
-| island-fair-noon | 1.55 | 0.89 | 0.74 |
-| island-clear-golden | 1.58 | 0.89 | 0.73 |
-| horizon-fair-noon | 1.49 | 0.83 | 0.66 |
-| sky-fair | 1.57 | 0.87 | 0.74 |
-| island-night-clear | 1.56 | 0.89 | 0.73 |
-| meadow-close | 1.58 | 0.87 | 0.69 |
+| island-fair-noon | 1.67 | 0.83 | 0.57 |
+| island-clear-golden | 1.70 | 0.84 | 0.57 |
+| horizon-fair-noon | 1.53 | 0.76 | 0.53 |
+| sky-fair | 1.63 | 0.86 | 0.60 |
+| island-night-clear | 1.68 | 0.83 | 0.56 |
+| meadow-close | 1.65 | 0.82 | 0.57 |
 
 Two thirds of high's frame at its baseline does not follow the pixel count (a sweep of each tier's
 render scale fits high at about 11 ms plus 3.1 ms times the scale squared on the island at noon;
 `app/QualityDetect.ts`), so a lower upscale ratio saves less than its pixel count suggests. Ultra
 renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun shadow map and mirror
 cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
-the meadow's screen-space shadows with their prepass, the ambient occlusion (both off on low) and
-the clouds. Measure a preset again with `profile-frame.mjs --quality medium` (or another tier)
-after a change to its row.
+the sea's mirror (medium draws no plants in it, low reflects the sky alone), the meadow's
+screen-space shadows with their prepass, the ambient occlusion and the plants' swaying shadows (all
+three off on low) and the clouds. Measure a preset again with `profile-frame.mjs --quality medium`
+(or another tier) after a change to its row.
 
 ## Timestamps
 
@@ -224,8 +225,10 @@ headless). At fixed shares of the window, the run turns the wind up, sends a fro
 places a building (on the game's page only, `--q game`), applies another tier's runtime settings and
 then the loaded tier's again (`applyQuality`, as the settings menu does), sends a front back to fair
 and calms the wind (`tools/render/profile-frame/play.mjs`). A stutter in the 1.5 s after one of
-these actions is named with it. The sky's periodic bakes run on wall time, so a long window covers
-many of them.
+these actions is named with it. The summary also counts the stutters of each stretch between two
+actions, named by the action that began it, so the stretch at the other tier's settings reads apart
+from the loaded tier's. The sky's periodic bakes run on wall time, so a long window covers many of
+them.
 
 Run it in three ways: with the render scale pinned (the default), with the dynamic resolution
 steering (`--unpinned`), and with a frame cap on a 120 Hz display (`--display --q frameRate=40`,
@@ -249,6 +252,20 @@ stays in the run's folder for Instruments to open (shader stages, memory traffic
 A trace is large and slow to write: a 5 s window at native 4K, uncapped, wrote 3.4 GB and took over
 two minutes after the window. Keep the window to a few seconds under vsync, for example
 `--scenes island-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
+
+Instruments shows only the GPU's time. In Blit Command encoders, which Dawn records for copies and
+queue writes, the trace listed about 100 encoders and 1 to 2.4 ms per frame, but most last about
+2 microseconds and run beside the passes: the time they held the GPU alone was 0.3 to 0.45 ms per
+frame. Read a pass's share of the GPU's timeline, not the sum of its intervals.
+
+### CPU profile
+
+`--cpu-profile` samples the page's main thread over each scene's window with V8's profiler (through
+the DevTools protocol, every 200 microseconds) and writes `<scene>.cpuprofile` to the run's folder,
+for DevTools' Performance panel or speedscope (`tools/render/profile-frame/cpuprofile.mjs`).
+summary.md lists the functions with the most self time (in the function itself) and the most
+total time (with it on the stack), in ms per frame of the window. Sampling slows the page's
+JavaScript a little: take frame times and stutters from a run without it.
 
 ### Acceptance
 

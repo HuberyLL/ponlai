@@ -48,6 +48,10 @@ export const USER_DATA = {
 		on: 'material', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts',
 		means: 'the material draws over its depth prepass without its cut-out test (part of its cache key)',
 	},
+	mirrorOpaque: {
+		on: 'material', sets: 'SeaMirror.ts', reads: 'SeaMirror.ts',
+		means: 'a vegetation clone in the sea\'s mirror draws over the mirror\'s depth prepass without its cut-out test (part of its cache key)',
+	},
 	prepassOn: {
 		on: 'material', sets: 'VegetationPrepass.ts', reads: 'VegetationPrepass.ts',
 		means: 'whether the depth prepass is on for the material, as last applied',
@@ -89,7 +93,7 @@ export const USER_DATA = {
 		means: 'a node that replaces the sun\'s map for the material',
 	},
 	sunSpread: {
-		on: 'material', sets: 'RefractedSun.ts bindTerrain', reads: 'SunShadow.ts',
+		on: 'material', sets: 'RefractedSun.ts bindTerrain; the island\'s TerrainMaterial.ts (its dry ground, a spread of 0)', reads: 'SunShadow.ts',
 		means: 'a node of the radius (m) the key light\'s map widens the material\'s penumbra by: the water\'s forward scattering along the light\'s path under the water',
 	},
 	screenShadow: {

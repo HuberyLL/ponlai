@@ -7,10 +7,11 @@
 import * as THREE from 'three/webgpu';
 import {
 	Fn, uniform, uniformArray, storage, instanceIndex, float, vec2, vec4, uint, sqrt, tanh, min, max, cos, sin, abs, exp, pow, atan, length, select, mix, smoothstep,
-	screenCoordinate, ivec2, workgroupArray, workgroupBarrier, workgroupId, localId,
+	uvec2, storageTexture, workgroupArray, workgroupBarrier, workgroupId, localId,
 } from 'three/tsl';
 import { mulberry32 } from '../util/noise.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
+import { mipKernels } from '../util/MipKernels.ts';
 import { COX_MUNK, seaState, significantHeight, slopeVariance, waveSystemTerms, type SwellParams, type WaveSpectrumSettings } from './OceanSpectrum.ts';
 import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type CascadeBand } from './UnresolvedSlopes.ts';
 
@@ -24,9 +25,9 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type Casca
 // fetch (OceanSpectrum.ts). A kernel sums the spectrum into each cascade's amplitudes whenever the sea
 // state changes (tidewater's init kernel; the random phases are drawn once, in JS); every frame one
 // kernel evolves all cascades in time, then a Stockham radix-2 inverse FFT runs as one row and one
-// column dispatch over all cascades at once, and a small fragment pass per cascade and field writes
-// its layer of the array textures the water samples (one texture per field, a layer per cascade:
-// the water's fragment stage binds two textures for the FFT, not one per cascade and field).
+// column dispatch over all cascades at once, and one more kernel writes every cascade's layer of the
+// array textures the water samples (one texture per field, a layer per cascade: the water's fragment
+// stage binds two textures for the FFT, not one per cascade and field).
 //
 // Each FFT dispatch runs one workgroup per row (or column) through its 8 stages in workgroup
 // memory, with the index maths, twiddles and butterfly order of one dispatch per stage, so the
@@ -48,9 +49,10 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type Casca
 // (Vy is dDy/dt exactly; horizontally the orbital speed is 1 / tanh( k depth ) times the
 // displacement's rate, which differs only for waves far longer than those that carry the sea's
 // energy): the temporal modes' motion vectors move the water's vertices back along it (Water.ts).
-// The mip chain of a layer is made once its layer is written: three
-// rebuilds every layer's chain at the end of each render into an array target, so only the last
-// cascade's pass of a field asks for them.
+// The fields are storage textures, and their mip chains are kernels too, one per level for both
+// fields and every cascade, in the same compute pass (util/MipKernels.ts). As render targets, the fields took a fragment pass per cascade
+// and field and three's mip chain a render pass per level and layer, about 75 passes a frame whose
+// gaps between them cost more GPU time than their work.
 // Sample a cascade at its undisplaced world xz / size, in its layer (`texture( t, uv ).depth( c )`).
 //
 // The finest cascade holds the short wind ripples, from about a metre down to 5.5 cm, and with them
@@ -89,8 +91,7 @@ import { MAX_ANISOTROPY, SLOPE_ENTRIES, fillSlopeEntries, slopeTable, type Casca
 // damp the waves in the water's vertex stage instead (Water.ts).
 // A kernel that uses `workgroupBarrier()` is dispatched by size (`computeKernel( [ n ] )` with
 // `dispatchSize` set), not by a thread count, which makes three insert an early-return bounds
-// check ahead of the barriers. A multiple-render-target pass writing the four fields measured
-// slower than four single-target passes (sky-bake frames blocked in JS), so they stay separate.
+// check ahead of the barriers.
 
 const FFT_N = 256;
 export const FFT_SIZE = FFT_N;
@@ -261,8 +262,10 @@ export class OceanFFT {
 	private spectrumDirty = true;
 	private kernels: THREE.ComputeNode[] = [];
 	private sharedKernels: THREE.ComputeNode[] = [];
-	private outputs: { rt: THREE.RenderTarget; layer: number; mipmapped: boolean; quad: THREE.QuadMesh }[] = [];
-	private allocated = false;
+	private outputKernels: THREE.ComputeNode[] = [];
+	private fields: THREE.StorageArrayTexture[];
+	// the kernels of a frame, one array each so that three keeps one compute group for each
+	private passes: { shared: THREE.ComputeNode[]; perStage: THREE.ComputeNode[] };
 
 	// Defaults: tidewater's `local` and `swell` wave systems (its Breezy sea state; main.ts passes the
 	// weather's wind and its sea state).
@@ -483,37 +486,38 @@ export class OceanFFT {
 
 		}
 
-		// 3. Observe the final IFFT and write each cascade's layer of the three fields.
+		// 3. Observe the final IFFT and write each cascade's layer of the three fields, then the mip
+		// chains of the two that have them, level by level.
 		const fin = { A: storage( buf[ src ].attrA, 'vec4', count ).toReadOnly(), B: storage( buf[ src ].attrB, 'vec4', count ).toReadOnly(), C: storage( buf[ src ].attrC, 'vec4', count ).toReadOnly() };
 		const kinds = [ 'oceanDisplacement', 'oceanDerivatives', 'oceanVelocity' ];
 		const fields = kinds.map( ( name, which ) => {
 
 			const mipmapped = which < 2;
-			const rt = new THREE.RenderTarget( N, N, {
-				depth: C, type: THREE.HalfFloatType, generateMipmaps: mipmapped,
+			const field = new THREE.StorageArrayTexture( N, N, C );
+			Object.assign( field, {
+				name, type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: mipmapped,
 				minFilter: mipmapped ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter,
-				wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, anisotropy,
+				wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy,
 			} );
-			rt.texture.name = name;
-			return rt;
+			return field;
 
 		} );
-		for ( const which of [ 0, 1, 2 ] ) {
+		this.outputKernels.push( Fn( () => {
 
-			for ( let c = 0; c < C; c ++ ) {
+			const idx = instanceIndex;
+			const c = idx.div( NN ), p = idx.mod( NN );
+			const at = uvec2( p.mod( N ), p.div( N ) );
+			const a = fin.A.element( idx ).toVar(), b = fin.B.element( idx ).toVar(); // ( Dx, Dz, Dy, dDx/dz ), ( dDy/dx, dDy/dz, dDx/dx, dDz/dz )
+			const J = float( 1 ).add( b.z ).mul( float( 1 ).add( b.w ) ).sub( a.w.mul( a.w ) );
+			storageTexture( fields[ 0 ] ).depth( c ).store( at, vec4( a.x, a.z, a.y, J ) );
+			storageTexture( fields[ 1 ] ).depth( c ).store( at, b );
+			storageTexture( fields[ 2 ] ).depth( c ).store( at, vec4( fin.C.element( idx ).xyz, 0 ) );
 
-				const mat = new THREE.NodeMaterial();
-				const px = ivec2( screenCoordinate.xy );
-				const idx = uint( px.y.mul( N ).add( px.x ).add( c * NN ) );
-				const a = fin.A.element( idx ), b = fin.B.element( idx ); // ( Dx, Dz, Dy, dDx/dz ), ( dDy/dx, dDy/dz, dDx/dx, dDz/dz )
-				const J = float( 1 ).add( b.z ).mul( float( 1 ).add( b.w ) ).sub( a.w.mul( a.w ) );
-				mat.fragmentNode = which === 0 ? vec4( a.x, a.z, a.y, J ) : which === 1 ? b : vec4( fin.C.element( idx ).xyz, 0 );
-				this.outputs.push( { rt: fields[ which ], layer: c, mipmapped: which < 2, quad: new THREE.QuadMesh( mat ) } );
-
-			}
-
-		}
-		[ this.displacement, this.derivatives, this.velocity ] = fields.map( ( rt ) => rt.texture );
+		} )().compute( count, [ 64 ] ) );
+		this.outputKernels.push( ...mipKernels( fields.slice( 0, 2 ), N, LOG2N + 1, 0, C ) );
+		[ this.displacement, this.derivatives, this.velocity ] = fields;
+		this.fields = fields;
+		this.passes = { shared: [ ...this.sharedKernels, ...this.outputKernels ], perStage: [ ...this.kernels, ...this.outputKernels ] };
 
 		this.foamBias.value = seaState( windSpeed ).foamBias;
 		this.rebuildSpectrum();
@@ -648,34 +652,15 @@ export class OceanFFT {
 			this.spectrumDirty = false;
 
 		}
-		r.compute( debugFlags.fftShared === false ? this.kernels : this.sharedKernels );
-		const prev = r.getRenderTarget();
-		for ( const o of this.outputs ) {
-
-			// One mip chain per field, after its last layer (see the note at the top). The first frame
-			// asks at every layer: a target's texture takes its mip levels from the flag at its first
-			// render.
-			o.rt.texture.generateMipmaps = o.mipmapped && ( o.layer === this.cascades - 1 || ! this.allocated );
-			r.setRenderTarget( o.rt, o.layer );
-			o.quad.render( r );
-
-		}
-		this.allocated = true;
-
-		r.setRenderTarget( prev );
+		// One compute pass a frame: the evolution, the transform, the fields and their mip chains.
+		r.compute( debugFlags.fftShared === false ? this.passes.perStage : this.passes.shared );
 
 	}
 
 	dispose(): void {
 
-		for ( const output of this.outputs ) {
-
-			output.rt.dispose();
-			( output.quad.material as THREE.NodeMaterial ).dispose();
-
-		}
-		for ( const kernel of new Set( [ this.spectrumKernel, ...this.kernels, ...this.sharedKernels ] ) ) kernel.dispose();
-		// QuadMesh geometry is shared by other renderer passes.
+		for ( const field of this.fields ) field.dispose();
+		for ( const kernel of new Set( [ this.spectrumKernel, ...this.kernels, ...this.sharedKernels, ...this.outputKernels ] ) ) kernel.dispose();
 
 	}
 
