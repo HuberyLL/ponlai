@@ -419,7 +419,7 @@ class MeadowBlades {
 	update( renderer: THREE.Renderer, camera: THREE.Camera ): void {
 
 		if ( ! ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ) return;
-		const projection = ( TEMPORAL ? unjitteredPadded( renderer, camera ) : null ) ?? camera.projectionMatrix;
+		const projection = ( TEMPORAL ? unjitteredPadded( camera ) : null ) ?? camera.projectionMatrix;
 		const e = camera.matrixWorld.elements, p = projection.elements, key = this.key;
 		let same = true;
 		const check = ( i: number, v: number ) => {
