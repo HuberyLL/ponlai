@@ -24,10 +24,6 @@
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
 //   stores) and a cost's shortfall, actions that replace each other, a perception without
 //   positions, and the stand-in agent building the chest and keeping the islander fed for days.
-// - The islanders' lives (their bodies, abilities, states and health: tools/game/verify-islanders.mjs):
-//   the starting three, ages that run a year a game day, lifespans drawn by
-//   Gompertz's law, a death noted in the record, the walking speed by athletics and a slower pace at
-//   the ends of life, ids never reused.
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
 //   player's commands checked at the entrance, the sky noted over the ticks since the last look, and
@@ -662,91 +658,6 @@ function buildChest( sim, far ) {
 
 }
 
-// ------------------------------------------------------------------ the islanders' lives
-
-{
-
-	// the starting three: a man, a woman and one of either, grown, named by sex
-	for ( let seed = 1; seed <= 20; seed ++ ) {
-
-		const sim = newGame( input, { seed } );
-		const [ a, b, c ] = sim.state.villagers;
-		assert.deepEqual( [ a.sex, b.sex ], [ 'male', 'female' ], 'a man and a woman' );
-		assert.ok( c.sex === 'male' || c.sex === 'female' );
-		for ( const v of sim.state.villagers ) {
-
-			assert.ok( sim.age( v ) >= 20 && sim.age( v ) <= 35, `${ v.name } is grown (${ sim.age( v ).toFixed( 1 ) })` );
-			assert.ok( v.lifespan > sim.age( v ), 'and lives on' );
-
-		}
-		assert.equal( new Set( sim.state.villagers.map( ( v ) => v.name ) ).size, 3, 'three names' );
-
-	}
-	const sim = newGame( input, { seed: 9 } );
-	const v = sim.state.villagers[ 0 ], age0 = sim.age( v );
-	sim.step( SECONDS_PER_GAME_DAY );
-	assert.ok( Math.abs( sim.age( v ) - age0 - 1 ) < 1e-9, 'a game day is a year' );
-	assert.deepEqual( newGame( input, { bodies: [ { sex: 'female', age: 6 }, { sex: 'male', age: 80 } ] } ).state.villagers.map( ( u ) => [ u.sex, Math.round( ageOf( u, 0 ) ) ] ), [ [ 'female', 6 ], [ 'male', 80 ] ], 'a new game with the bodies asked for' );
-
-	// lifespans: Gompertz's law, a man's drawn at 20 averaging about 82, a woman's about 88, none
-	// before the age drawn at
-	const draws = { male: [], female: [] }, rng = { rng: 12345 };
-	for ( const sex of [ 'male', 'female' ] ) for ( let k = 0; k < 20000; k ++ ) draws[ sex ].push( drawLifespan( rng, sex, 20 ) );
-	const mean = ( xs ) => xs.reduce( ( s, x ) => s + x, 0 ) / xs.length;
-	const [ man, woman ] = [ mean( draws.male ), mean( draws.female ) ];
-	assert.ok( man > 81 && man < 83 && woman > 87 && woman < 89, `mean lifespans at 20: ${ man.toFixed( 1 ) }, ${ woman.toFixed( 1 ) }` );
-	assert.ok( Math.min( ...draws.male, ...draws.female ) >= 20, 'none dies before the age it was drawn at' );
-	for ( let k = 0; k < 1000; k ++ ) assert.ok( drawLifespan( rng, 'male', 95 ) >= 95 );
-
-	// the walking speed: an ordinary adult's times athletics against its peak, scaled by age (the old
-	// and the young walk slower)
-	const pace = ( age, athletics = PEAK ) => {
-
-		const g = newGame( input, { seed: 4, bodies: [ { sex: 'male', age } ] } );
-		const u = g.state.villagers[ 0 ], from = { ...u.pos };
-		u.attributes.athletics = athletics;
-		g.walkTo( u.id, farthestOpen( g.grid, u.pos ) );
-		g.step( 10 );
-		return Math.hypot( u.pos.x - from.x, u.pos.z - from.z ) / 10;
-
-	};
-	assert.ok( Math.abs( pace( 30 ) - WALK_SPEED ) < 1e-9, 'an ordinary adult at their peak walks at the walking speed' );
-	assert.ok( Math.abs( pace( 30, 70 ) - WALK_SPEED * 70 / PEAK ) < 1e-9 && Math.abs( pace( 30, 30 ) - WALK_SPEED * 30 / PEAK ) < 1e-9, 'athletics scales it' );
-	assert.ok( pace( 85 ) < 0.8 * WALK_SPEED && pace( 4 ) < 0.8 * WALK_SPEED, 'the old and a small child slower' );
-
-	// a death: the islander leaves the roll for the list of the dead at its lifespan, the record
-	// notes it at the tick it died at and names it, and a newcomer takes a new id
-	const session = new Session( input, null ), record = session.record;
-	session.install( sim );
-	const dying = sim.state.villagers[ 1 ];
-	dying.lifespan = sim.age( dying ) + 0.5;
-	for ( let t = 0; t < 2; t ++ ) {
-
-		sim.step( 12 * HOUR );
-		session.look( null );
-
-	}
-	assert.equal( sim.villager( dying.id ), undefined, 'the dead leave the roll' );
-	assert.equal( sim.population(), 2 );
-	const dead = sim.state.systems.life.dead[ 0 ];
-	assert.equal( dead.id, dying.id );
-	assert.ok( Math.abs( ( dead.died - dead.born ) / SECONDS_PER_YEAR - dying.lifespan ) < 2 / SECONDS_PER_YEAR, 'at its lifespan' );
-	assert.equal( sim.nameOf( dying.id ), dying.name, 'still named' );
-	const noted = record.entries.filter( ( e ) => e.kind === 'died' );
-	assert.equal( noted.length, 1, 'the record notes the death once' );
-	assert.equal( noted[ 0 ].who, dying.id );
-	assert.equal( noted[ 0 ].text, String( Math.floor( dying.lifespan ) ) );
-	assert.equal( noted[ 0 ].tick, dead.died, 'at the tick it died' );
-	const id = sim.addIslander();
-	assert.ok( id !== dying.id && ! sim.state.villagers.slice( 0, - 1 ).some( ( u ) => u.id === id ), 'a newcomer takes an id never used' );
-	const loaded = loadGame( sim.save(), input );
-	sim.step( 2 * HOUR );
-	loaded.step( 2 * HOUR );
-	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
-	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
-
-}
-
 // ------------------------------------------------------------------ the session
 
 // the game around the simulation (Session.ts), as the page and the play tool host it: installing a
@@ -1092,34 +1003,6 @@ function buildChest( sim, far ) {
 		assert.ok( a.needs.satiety > 60, `and the hungry one ate (satiety ${ a.needs.satiety.toFixed( 1 ) })` );
 		assert.equal( play().sim.save(), sim.save(), 'deterministic' );
 		console.log( `stand-in: ${ events.join( ', ' ) } by ${ ( sim.state.systems.clock.tick / 60 ).toFixed( 0 ) } min; ${ b.name } gave, ${ a.name } ate` );
-
-	}
-
-	// the stand-in kept from something (the player's `refuses`) does the next thing instead: kept
-	// from eating, it still sleeps and does not fish for more; kept from sleeping, it still eats
-	{
-
-		const thoughts = ( refused, set ) => {
-
-			const sim = newGame( input, { seed: 3, bodies: adults.slice( 0, 1 ) } );
-			const [ a ] = sim.state.villagers;
-			set( a );
-			const agent = new StandInAgent( ( who, call ) => ( call.tool === 'do' ? call.args.action : call.tool ) === refused );
-			return agent.think( perceive( sim, a ), a.id ).map( ( c ) => c.tool === 'do' ? c.args.action : c.tool );
-
-		};
-		const hungry = ( a ) => {
-
-			a.needs.satiety = 10;
-			a.bag = { fish: 1 };
-
-		};
-		assert.deepEqual( thoughts( null, hungry ), [ 'use' ], 'hungry with a fish: it eats' );
-		assert.deepEqual( thoughts( 'use', hungry ), [ 'wait' ], 'kept from eating: it does not fish for more' );
-		assert.deepEqual( thoughts( 'use', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'sleep' ], 'kept from eating, tired: it sleeps' );
-		assert.deepEqual( thoughts( 'sleep', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'use' ], 'kept from sleeping: it eats' );
-		assert.deepEqual( thoughts( 'sleep', ( a ) => ( a.needs.energy = 10 ) ), [ 'go' ], 'kept from sleeping, tired and fed: it works' );
-		console.log( 'stand-in kept from something: from eating it waits or sleeps, from sleeping it eats or works' );
 
 	}
 
