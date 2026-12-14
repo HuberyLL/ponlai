@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu';
 import {
 	Fn, If, Loop, abs, acos, atan, cameraPosition, cameraViewMatrix, clamp, cos, cross, diffuseColor, dot, faceDirection,
 	float, floor, instanceIndex, int, ivec2, length, localId, max, min, mix, normalize,
-	select, sin, smoothstep, sqrt, step, storage, textureLoad, uint, uniform, varying, vec2, vec3, vec4,
+	select, sin, smoothstep, sqrt, step, storage, textureLoad, uint, uniform, varying, vec2, vec3, vec4, packHalf2x16, unpackHalf2x16, Return, uvec4,
 	positionWorld, specularColor, specularColorBlended, specularF90, vertexIndex, workgroupArray, workgroupBarrier, workgroupId,
 } from 'three/tsl';
 import { LAWN_GAIN, MEADOW_EXTENT, MEADOW_SIZE, groundGains } from '../materials/Meadow.ts';
-import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, detailDistance, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
+import { GUST_MEAN, plantGust, gustJitter, wave, windStrength, type WindState, type WindUniforms, RESPONSE, displacementAt, CANOPY_SHADE, transmission, vegetationMaterial, unjitteredPadded, TEMPORAL, debugFlags, MEADOW_SHADOWS, meadowShadowAt, meadowShadowFloor, receiveScreenAO, detailDistance, type VegetationKind, type Shared, selectVec3, tune, tuneApply, tuneUniform, liftKeyWorld } from '../../render/index.ts';
 import { islandQuality } from '../IslandQuality.ts';
 import { HEIGHT_MAP, LIP, SWARD_DEPTH, type GrassPlan } from './GrassGround.ts';
 import { GROVES } from './BambooGroves.ts';
@@ -350,6 +350,11 @@ class MeadowBlades {
 	readonly c = new THREE.StorageBufferAttribute( new Float32Array( CAPACITY * 4 ), 4 );
 	readonly d = new THREE.StorageBufferAttribute( new Float32Array( CAPACITY * 4 ), 4 );
 	readonly count = new THREE.StorageBufferAttribute( new Uint32Array( 4 ), 1 );
+	/** Each blade's pose in the frame's wind (`pose`), as half floats in pairs: its gust now and a
+	 * frame back, the field's push at its upper and lower reads now, the upper a frame back; and the
+	 * lower a frame back. */
+	readonly pose = new THREE.StorageBufferAttribute( new Uint32Array( CAPACITY * 4 ), 4 );
+	readonly poseBack = new THREE.StorageBufferAttribute( new Uint32Array( CAPACITY ), 1 );
 	/** The two draws' arguments: the near draw's at byte 0, the far draw's at byte 20. */
 	readonly indirect = new THREE.IndirectStorageBufferAttribute( new Uint32Array( 10 ), 1 );
 	// per workgroup: its near blades in the low 16 bits and its far ones in the high 16
@@ -364,6 +369,10 @@ class MeadowBlades {
 	private readonly groups = uniform( 0, 'uint' );
 	private readonly dispatch = [ 1, 1, 1 ];
 	private kernels: THREE.ComputeNode[] | null = null;
+	private posing: THREE.ComputeNode | null = null;
+	// the frame the blades were last posed for (three's `info.frame`)
+	private posed = - 1;
+	private readonly wind: WindUniforms;
 	private readonly key = new Float64Array( 24 ).fill( NaN );
 	// the grid at the density setting, constants of the kernels (`setDensity` builds them again)
 	private setting = islandQuality().grassDensity;
@@ -375,8 +384,9 @@ class MeadowBlades {
 	readonly lip = lipMap;
 	readonly stats = { dispatches: 0, skipped: 0, tiles: 0 };
 
-	constructor( map: THREE.DataTexture, lip: THREE.DataTexture, box: THREE.Box3 ) {
+	constructor( map: THREE.DataTexture, lip: THREE.DataTexture, box: THREE.Box3, wind: WindUniforms ) {
 
+		this.wind = wind;
 		this.ground.value = map;
 		this.lip.value = lip;
 		this.box.copy( box );
@@ -397,6 +407,9 @@ class MeadowBlades {
 		return {
 			a: read( this.a, 'vec4', CAPACITY ), b: read( this.b, 'vec4', CAPACITY ), c: read( this.c, 'vec4', CAPACITY ), d: read( this.d, 'vec4', CAPACITY ),
 			count: read( this.count, 'uint', 4 ),
+			pose: read( this.pose as THREE.StorageBufferAttribute, 'uvec4' as 'vec4', CAPACITY ) as unknown as { element( i: U ): THREE.Node<'uvec4'> },
+			poseBack: read( this.poseBack, 'uint', CAPACITY ),
+			wind: this.wind,
 		};
 
 	}
@@ -426,6 +439,7 @@ class MeadowBlades {
 		if ( same ) {
 
 			this.stats.skipped ++;
+			this.posePerFrame( renderer );
 			return;
 
 		}
@@ -449,6 +463,62 @@ class MeadowBlades {
 		this.dispatch[ 1 ] = Math.max( 1, n );
 		this.kernels ??= this.buildKernels();
 		renderer.compute( this.kernels );
+		this.posed = - 1;
+		this.posePerFrame( renderer );
+
+	}
+
+	// Poses the blades once a frame (`pose`), after any generation for the frame's view.
+	private posePerFrame( renderer: THREE.Renderer ): void {
+
+		const frame = ( renderer as unknown as { info: { frame: number } } ).info.frame;
+		if ( frame === this.posed ) return;
+		this.posed = frame;
+		renderer.compute( this.poseKernel );
+
+	}
+
+	// The pose: per blade, what its vertices share of the wind and the displacement field, in the
+	// frame's wind and a frame back (`bladeWind`), so its fifteen or seven vertices, drawn in the
+	// vegetation's depth and the opaque scene, each read them in place of reading the gust noise and
+	// the field's B-spline taps (four reads at a frame, eight a frame back) themselves.
+	get poseKernel(): THREE.ComputeNode {
+
+		return this.posing ??= this.buildPose();
+
+	}
+
+	private buildPose(): THREE.ComputeNode {
+
+		const read = <T extends 'vec4' | 'uint'>( attribute: THREE.StorageBufferAttribute, type: T, count: number ) => {
+
+			const node = storage( attribute, type, count );
+			( node as unknown as { toReadOnly(): void } ).toReadOnly();
+			return node as unknown as { element( i: U ): THREE.Node<T> };
+
+		};
+		const a = read( this.a, 'vec4', CAPACITY ), c = read( this.c, 'vec4', CAPACITY ), total = read( this.count, 'uint', 4 );
+		const pose = storage( this.pose, 'uvec4', CAPACITY ) as unknown as { element( i: U ): { assign( v: THREE.Node ): void } };
+		const back = storage( this.poseBack, 'uint', CAPACITY ) as unknown as { element( i: U ): { assign( v: THREE.Node ): void } };
+		const wind = this.wind;
+		const kernel = Fn( () => {
+
+			const i = instanceIndex;
+			If( i.greaterThanEqual( total.element( uint( 0 ) ).add( total.element( uint( 1 ) ) ) ), () => {
+
+				Return();
+
+			} );
+			const A = a.element( i ), C = c.element( i );
+			const now = bladeWind( wind, A.xyz, A.w, C.xy, false );
+			const then = bladeWind( wind.previous, A.xyz, A.w, C.xy, true );
+			const half = ( v: V2 ) => packHalf2x16( v ) as unknown as U;
+			pose.element( i ).assign( uvec4( half( vec2( now.gust, then.gust ) ), half( now.high ), half( now.low ), half( then.high ) ) );
+			back.element( i ).assign( half( then.low ) );
+
+		} )().compute( CAPACITY, [ GROUP ] );
+		kernel.setName( 'grass.pose' );
+		return kernel;
 
 	}
 
@@ -840,6 +910,21 @@ const _eye = new THREE.Vector3(), _tile = new THREE.Box3(), _level = new THREE.V
 
 // --- the blade in the vertex stage
 
+/** What a blade's vertices share of the wind state `wind` (the frame's, or a frame back with
+ * `previous`): its gust at its root moved by its own offset, so a gust's edge frays (Wind.ts
+ * `gustJitter`), and the displacement field's push along its facing before the field turns it, at
+ * its upper and lower reads (PARTING). The root `root`, its length `length` and its facing's static
+ * sum `sum` (`scatter`). Read per blade by the pose (`MeadowBlades` `buildPose`). */
+function bladeWind( wind: WindState, root: V3, length: F, sum: V2, previous: boolean ): { gust: F; high: V2; low: V2 } {
+
+	const gust = plantGust( wind, root.xz.add( gustJitter( wind, root.xz ) ) );
+	const unparted = bladeFacing( wind, sum );
+	const high = displacementAt( root.xz.add( unparted.mul( length.mul( PARTING.high ) ) ), previous );
+	const low = displacementAt( root.xz.add( unparted.mul( length.mul( PARTING.low ) ) ), previous );
+	return { gust, high, low };
+
+}
+
 interface BladeVertex { position: V3; normal: V3; along: F; ao: F; column: F; winding: F; lean?: V2 }
 
 /** A blade's facing (world x, z, unit) under the wind state `wind`: its facing's static sum `sum`
@@ -955,14 +1040,22 @@ function bladeVertex( reads: ReturnType<MeadowBlades[ 'reads' ]>, wind: WindStat
 	const side = select( k.bitAnd( uint( 1 ) ).equal( uint( 1 ) ), float( 1 ), float( - 1 ) );
 	const split = select( longer, float( FOLD.split ), select( shorter, float( - FOLD.split ), float( 0 ) ) );
 	const bend = select( folded, float( FOLD.bend ), float( 1 ) );
-	// the gust at the root moved by the blade's own offset, so a gust's edge frays (Wind.ts
-	// `gustJitter`)
+	// the blade's gust and the field's push (`bladeWind`): its pose's, in the frame's wind and a
+	// frame back; in another wind, its own
 	const root = A.xyz;
-	const gust = plantGust( wind, root.xz.add( gustJitter( wind, root.xz ) ) ).toVar();
-	// the displacement field's parting, read along the facing before the field turns it (PARTING)
 	const unparted = bladeFacing( wind, C.xy ).toVar();
-	const high = displacementAt( root.xz.add( unparted.mul( L.mul( PARTING.high ) ) ), previous ).toVar();
-	const low = displacementAt( root.xz.add( unparted.mul( L.mul( PARTING.low ) ) ), previous ).toVar();
+	let shared: { gust: F; high: V2; low: V2 };
+	if ( wind === reads.wind || wind === reads.wind.previous ) {
+
+		const P = reads.pose.element( at );
+		const half = ( u: U ) => unpackHalf2x16( u ) as unknown as V2;
+		const gusts = half( P.x );
+		shared = wind === reads.wind
+			? { gust: gusts.x, high: half( P.y ), low: half( P.z ) }
+			: { gust: gusts.y, high: half( P.w ), low: half( reads.poseBack.element( at ) ) };
+
+	} else shared = bladeWind( wind, root, L, C.xy, previous );
+	const gust = shared.gust.toVar(), high = shared.high.toVar(), low = shared.low.toVar();
 	// the leaf's frame: its facing, turned by the push across it (a folded leaf's turned to its side
 	// of the blade's, level; the shared root's row the blade's own), up and the width's axis, level
 	// across the facing
@@ -1291,7 +1384,7 @@ export function buildGrass( plan: GrassPlan, shared: Shared ): THREE.Group {
 	const crowns = tuftCrowns( [ plan.crowns ] );
 	setSwardField( swardMap( plan.sward, SWARD_FALLBACK, crowns ) );
 	setCanopyTop( canopyTopMap( crowns ) );
-	const blades = new MeadowBlades( groundTexture( plan.ground ), groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' ), plan.box );
+	const blades = new MeadowBlades( groundTexture( plan.ground ), groundTexture( plan.lip, MEADOW_SIZE, 'grassLip' ), plan.box, shared.wind );
 	// the near draw and the far one (LOW), each from its own arguments in the one indirect buffer;
 	// the first to draw for a camera generates the blades (`update` does nothing again for it)
 	const draw = ( low: boolean ) => {
