@@ -31,8 +31,8 @@ import type { Outcrop } from './Outcrops.ts';
 //   laid, then the blocks from the smallest to the largest. Stone k of n in that order stands while
 //   more than the units of the stones after it are left (`over`), so at `left` units the first
 //   `stonesGone( outcrop, left )` stones have gone and the rest stand: a piece goes with each unit
-//   taken, a block when the last of its units is (at `full` - 1 left the first piece has gone; at
-//   0 the largest block, the last to go). The island draws an outcrop at an amount by that order
+//   taken, a block when the last of its units is (at 0 left the largest block, the last to go,
+//   has gone). The island draws an outcrop at an amount by that order
 //   (ResourceView.ts) and the rules block and count by it. A block blocks the ground it covers while
 //   it stands (`r` half its width, `over` as above); a piece blocks nothing, people step over it.
 // The roster's order: the clumps in their cells' row order, then the pines, the palms and the

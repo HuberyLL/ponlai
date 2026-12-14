@@ -77,7 +77,7 @@ The registry:
   ([verifying-rendering-changes](../bindings/verifying-rendering-changes.md#kinds)).
 - The plant bed shows a kind on the island, in its light, wind and camera: the island page with
   `plantBed` plants one plant and a patch of each kind in `BED.kinds` (the understory's in
-  `BED.understory.kinds`, rows further out; `packages/island/world/PlantBed.ts`) on an open
+  `BED.understory.kinds`, rows further out; `packages/island/world/PlantSites.ts`) on an open
   stretch of the land, and the parity views `bed-near`, `bed-mid`, `bed-far` and `bed-island`
   frame it. A new kind takes a slot there.
 

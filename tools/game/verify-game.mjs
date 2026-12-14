@@ -160,6 +160,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run }
 	assert.ok( input.resources.length > 0, 'the fixture\'s land holds resources' );
 	assert.ok( input.resources.every( ( r ) => sim.resources.get( r.id ) === r && sim.resources.left( r.id ) === r.full ), 'the roster by id, each whole' );
 	assert.deepEqual( sim.resources.list, input.resources, 'in the land\'s order' );
+	assert.equal( new Set( input.resources.map( ( r ) => r.id ) ).size, input.resources.length, 'no id twice' );
 	assert.equal( sim.resources.left( 'pine:-1,-1' ), 0, 'nothing left of what the land does not hold' );
 	// every block stands while nothing is taken, and blocks the cell under its foot and the cells
 	// whose centres its disc holds (a stone block's; a trunk's disc is a point)
@@ -171,7 +172,7 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run }
 		for ( let dj = - reach; dj <= reach; dj ++ ) for ( let di = - reach; di <= reach; di ++ ) {
 
 			const c = k + dj * grid.cols + di;
-			if ( Math.hypot( grid.centreX( c ) - b.x, grid.centreZ( c ) - b.z ) <= b.r ) blocked.add( c );
+			if ( Math.sqrt( ( grid.centreX( c ) - b.x ) ** 2 + ( grid.centreZ( c ) - b.z ) ** 2 ) <= b.r ) blocked.add( c );
 
 		}
 

@@ -29,12 +29,16 @@
 //            its middle, `full` the sum of its stones' units, `size` its largest block's width, a
 //            block per block of it (half its width) whose `over` is the units of the stones after
 //            it in the order they go (Resources.ts)
-//   reach    every outcrop can be walked to on the game's grid (the game's sim/grid.ts: an open
-//            cell of the island's main walkable region within a metre of its largest block)
+//   reach    every outcrop can be walked to on the game's grid with every block of the roster
+//            standing on it (the game's sim/grid.ts: an open cell of the island's main walkable
+//            region within a metre of its largest block)
+//   apart    no two outcrops stand nearer than their gap (Outcrops.ts OUTCROPS `gap`)
+//   cells    a pine's, a palm's or a shrub's id names its foot's cell of the game's ground grid
 // and, with `plants=off`, that the land's job places nothing. Before the worlds it plants a fault
 // for each assertion in a copy of a roster (an id twice, a field moved by a hair, a block off the
 // land, a clump's count off by one, a plant left out, an outcrop's units off by one, its blocks out
-// of order, an outcrop left out, one moved into the sea) and sees it fail, so a check that cannot
+// of order, an outcrop left out, one moved into the sea, one walled in, two side by side, a tree
+// named by another cell) and sees it fail, so a check that cannot
 // fail is seen.
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
@@ -212,6 +216,34 @@ function reach( roster, grid ) {
 
 }
 
+// the outcrops stand apart (Outcrops.ts OUTCROPS `gap`)
+function apart( roster ) {
+
+	const wrong = [], stones = roster.filter( ( q ) => q.kind === 'stone' );
+	stones.forEach( ( a, n ) => stones.slice( n + 1 ).forEach( ( b ) => {
+
+		const d = Math.hypot( a.x - b.x, a.z - b.z );
+		if ( d < OUTCROPS.gap ) wrong.push( `${ a.id } and ${ b.id } stand ${ d.toFixed( 1 ) } m apart, under ${ OUTCROPS.gap }` );
+
+	} ) );
+	return wrong;
+
+}
+
+// a tree's or a shrub's id names its foot's cell of the game's ground grid
+function cells( roster, grid ) {
+
+	const wrong = [];
+	for ( const r of roster.filter( ( q ) => q.kind !== 'bamboo' && q.kind !== 'stone' ) ) {
+
+		const c = grid.cellAt( r );
+		if ( r.id !== `${ r.kind }:${ c.i },${ c.j }` ) wrong.push( `${ r.id } stands in the ground grid's cell ${ c.i },${ c.j }` );
+
+	}
+	return wrong;
+
+}
+
 const passes = ( wrong, what ) => assert.deepEqual( wrong, [], `${ what }:\n  ${ wrong.slice( 0, 8 ).join( '\n  ' ) }` );
 const fails = ( wrong, fault ) => assert.ok( wrong.length > 0, `a planted fault passed the check: ${ fault }` );
 
@@ -226,7 +258,9 @@ for ( const [ s, size ] of worlds ) {
 	const again = placeOnLand( own.land, own.grids );
 	const roster = own.placed.resources;
 	assert.ok( roster.length > 0, `${ seed } ${ size }: the land holds no resource` );
+	// the game's ground with every block of the roster standing on it, as a new game has it
 	const land = own.land, grid = new Grid( { land, grids: own.grids } );
+	grid.obstructAll( roster.flatMap( ( r ) => r.blocks ?? [] ) );
 
 	// the planted faults, once, on the first world's roster
 	if ( ! planted ) {
@@ -285,6 +319,16 @@ for ( const [ s, size ] of worlds ) {
 		c = copy();
 		c[ outcrop ].x = - 250;
 		fails( reach( c, grid ), 'an outcrop in the sea' );
+		const walled = new Grid( { land, grids: own.grids } );
+		walled.obstructAll( [ ...roster.flatMap( ( r ) => r.blocks ?? [] ), { x: roster[ outcrop ].x, z: roster[ outcrop ].z, r: roster[ outcrop ].size / 2 + 4 } ] );
+		fails( reach( roster, walled ), 'an outcrop walled in' );
+		c = copy();
+		c[ outcrop ].x = c.findLast( ( r ) => r.kind === 'stone' && r !== c[ outcrop ] ).x;
+		c[ outcrop ].z = c.findLast( ( r ) => r.kind === 'stone' && r !== c[ outcrop ] ).z + 1;
+		fails( apart( c ), 'two outcrops side by side' );
+		c = copy();
+		c[ tree ].id = `${ c[ tree ].kind }:0,0`;
+		fails( cells( c, grid ), 'a tree named by another cell' );
 		c = copy();
 		c[ outcrop ].id = `stone:${ Math.floor( c[ outcrop ].x / OUTCROPS.lattice ) + 1 },0`;
 		fails( ids( c ), 'an outcrop\'s id of another cell' );
@@ -298,6 +342,8 @@ for ( const [ s, size ] of worlds ) {
 	passes( clumps( roster ), `${ seed } ${ size }: clumps` );
 	passes( plants( roster, own.placed ), `${ seed } ${ size }: plants` );
 	passes( stones( roster, own.placed ), `${ seed } ${ size }: stones` );
+	passes( apart( roster ), `${ seed } ${ size }: apart` );
+	passes( cells( roster, grid ), `${ seed } ${ size }: cells` );
 	passes( reach( roster, grid ), `${ seed } ${ size }: reach` );
 	const kinds = Object.entries( roster.reduce( ( n, r ) => ( { ...n, [ r.kind ]: ( n[ r.kind ] ?? 0 ) + 1 } ), {} ) ).map( ( [ k, n ] ) => `${ k } ${ n }` ).join( ', ' );
 	console.log( `ok   ${ seed } ${ size }: ${ roster.length } resources (${ kinds }) in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
