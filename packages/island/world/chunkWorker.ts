@@ -7,7 +7,8 @@
 //
 // - `land`: the island of a seed and a size (Playability.ts `generateIsland`), the world's grids
 //   (the terrain's rasters, the far floor's grid) and what stands on the land by the page's plant
-//   options (LandPlacement.ts: the culms and the island's plants), with what the main thread needs
+//   options (LandPlacement.ts: the culms, the island's plants and the stone outcrops, and the
+//   outcrops' meshes: OutcropMesh.ts), with what the main thread needs
 //   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
 //   fields over the fields' bounds, the walking loop). Cached under its own key, which holds those
 //   options.
@@ -37,6 +38,7 @@ import { simplifierReady } from './IslandSimplify.ts';
 import { LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells } from './SeabedTile.ts';
 import { farHeight, openSeaBeds } from './Bathymetry.ts';
+import { meshOutcrops } from './OutcropMesh.ts';
 import { worldLand } from './WorldLand.ts';
 import type { PlantOptions } from './LandPlacement.ts';
 import { copyTerrain } from './Terrain.ts';
@@ -50,7 +52,7 @@ import { walkLoop } from './WalkLoop.ts';
  * `options` (WorldLand.ts), and what the main thread needs of them before the chunks. */
 export function buildLand( seed: number, size: WorldSize, options: PlantOptions = {} ): LandData {
 
-	const { land, grids, candidate, placed } = worldLand( seed, size, options );
+	const { land, grids, candidate, placed, footprint } = worldLand( seed, size, options );
 	const open = farHeight( grids.far );
 	const near = floorCells( land, grids.far );
 	const chunks = new Int32Array( near.flat() );
@@ -73,6 +75,8 @@ export function buildLand( seed: number, size: WorldSize, options: PlantOptions 
 	return {
 		seed, size, candidate, land: land.toBytes(), grids, chunks, far: buildFarFloor( near, grids.far ),
 		bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ), placed,
+		// (a land without its plants has no outcrops and no footprint)
+		outcrops: meshOutcrops( placed.outcrops, footprint! ),
 	};
 
 }

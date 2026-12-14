@@ -46,6 +46,7 @@ import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
 import { mergeProbes } from './AmbientProbes.ts';
 import type { IslandChunk, MeshData, Rock, WorldData } from './types.ts';
 import type { LandPlacement } from './LandPlacement.ts';
+import type { OutcropMeshes } from './OutcropMesh.ts';
 
 // The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
 export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
@@ -75,6 +76,8 @@ export interface LandData {
 	walk: Float64Array;
 	// what stands on the land, placed from it alone (LandPlacement.ts)
 	placed: LandPlacement;
+	// the outcrops' stones as meshes, each with its range of indices (OutcropMesh.ts)
+	outcrops: OutcropMeshes;
 }
 
 /** How far round the chunks' box (m) the world fields reach: the open sea's floor round the reef's
@@ -186,6 +189,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 		shore, surface, grids: land.grids, seabedField, seabedBeds,
 		walk: land.walk,
 		placed: land.placed,
+		outcrops: land.outcrops,
 		ambient,
 		timings: {},
 	};

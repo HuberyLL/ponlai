@@ -4,6 +4,7 @@ import type { GroundGrid } from './ChunkDerived.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { WorldGrids } from './WorldShapes.ts';
 import type { LandPlacement } from './LandPlacement.ts';
+import type { OutcropMeshes } from './OutcropMesh.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
 
 // a signed distance function (m), optionally with per-point values baked onto the mesh: one
@@ -74,6 +75,8 @@ export interface WorldData {
 	// The stones (their meshes concatenated in that order) and their placements.
 	stones: MeshData;
 	rocks: Rock[];
+	// The stone outcrops' stones as one mesh, each stone's range of indices in it (OutcropMesh.ts).
+	outcrops: OutcropMeshes;
 	// The sea floor as one mesh: its near tiles, then the far floor (SeabedTile.ts). ao: contact
 	// visibility of the island and stones; bed: seagrass cover and pale-sand share; ground: the hard
 	// ground's share and its kind, and the reef there (all seabedBeds).

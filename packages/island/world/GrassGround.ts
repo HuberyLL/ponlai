@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import { MEADOW_EXTENT, MEADOW_SIZE, supportsMeadow } from '../materials/Meadow.ts';
 import { VEGETATION_STRIDE as STRIDE, type RimGroundField } from './types.ts';
 import { RIM_INNER_LIMIT, RIM_MAX_DROP, rimTurfCover, sampleRimGround } from './RimGround.ts';
-import { noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
+import { hash3i, noise3, smoothstep as smoothstepNumber } from '../../render/data.ts';
 import { grassOnLitter } from './BambooGroves.ts';
+import type { GrassClearing } from './Outcrops.ts';
 import type { HeightFn } from './WorldShapes.ts';
 
 // The meadow's ground map and lip's map, baked on the CPU from the turf anchors.
@@ -11,14 +12,16 @@ import type { HeightFn } from './WorldShapes.ts';
 // What the meadow's blades (Grass.ts) are planted from: over the meadow's square (MEADOW_EXTENT,
 // MEADOW_SIZE texels) the turf anchors splatted bilinearly, those on the cliff's face under the lip
 // left out. The ground map holds the share of the anchors that hold turf (inland `supportsMeadow`,
-// on the rim the rim's turf TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, and thinning into
-// the bamboo groves: BambooGroves.ts `grassOnLitter`), their mean height, their mean sky visibility
-// and the grass-height map (HEIGHT_MAP) with the land's edge's share (GROUND_A). On the lip, where
-// the turf falls away over the bevel, a texel's roots are a line in the rim distance instead, and
-// the lip's map beside it holds that line's slope, the rim distance at each texel and how far out
-// the turf reaches (LIP), so each blade there takes its own roots' height and grows no further out
-// than the turf. The sward's samples, the crowns and the edge roots come from the same anchors.
-// Everything here is a function of the anchors and the rim field alone.
+// on the rim the rim's turf TerrainMaterial.ts draws, RimGround.ts `rimTurfCover`, thinning into
+// the bamboo groves, BambooGroves.ts `grassOnLitter`, and worn bare round the stone outcrops,
+// Outcrops.ts `outcropClearing`), their mean height, their mean sky visibility and the
+// grass-height map (HEIGHT_MAP, shorter round the outcrops) with the land's edge's share
+// (GROUND_A). On the lip, where the turf falls away over the bevel, a texel's roots are a line in
+// the rim distance instead, and the lip's map beside it holds that line's slope, the rim distance
+// at each texel and how far out the turf reaches (LIP), so each blade there takes its own roots'
+// height and grows no further out than the turf. The sward's samples, the crowns and the edge roots
+// come from the same anchors. Everything here is a function of the anchors, the rim field and the
+// outcrops' places alone.
 
 /** The roots sit this far below the anchors' mean height. */
 export const SINK = 0.02;
@@ -82,8 +85,10 @@ export interface GrassPlan {
  * `top` (the height map, ChunkMerge.ts `surfaceHeights`). The ground map's
  * texels: the mean height of the anchors that hold turf, their share (0 where they are too few),
  * their mean sky visibility (1 where none) and the grass-height map with the land's edge's share
- * (GROUND_A). `bank` is the share of the ground that is a bank's (ChunkMerge.ts `bankShares`). */
-export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn, bank: HeightFn ): GrassPlan {
+ * (GROUND_A). `bank` is the share of the ground that is a bank's (ChunkMerge.ts `bankShares`),
+ * `clearing` the ground worn round the stone outcrops (Outcrops.ts `outcropClearing`; none when not
+ * given). */
+export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightFn, bank: HeightFn, clearing: GrassClearing | null = null ): GrassPlan {
 
 	const size = MEADOW_SIZE, n = veg.length / STRIDE;
 	const all = new Float32Array( size * size ), land = new Float32Array( size * size ), held = new Float32Array( size * size ), height = new Float32Array( size * size ), sky = new Float32Array( size * size );
@@ -108,13 +113,13 @@ export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightF
 		const x = veg[ k ], y = veg[ k + 1 ], z = veg[ k + 2 ];
 		// the land holds turf (inland the meadow's level ground, on the rim the rim's turf, down the
 		// lip's bevel where it wraps it: RimGround.ts `rimTurfCover`, as TerrainMaterial.ts draws it),
-		// and grass grows there, thinner under the groves
+		// and grass grows there, thinner under the groves and worn round the outcrops
 		const g = sampleRimGround( rim, x, z );
 		// (a bank's turf runs down its slope to the water, TerrainMaterial.ts COAST_GROUND, steeper
 		// than the level meadow's gate lets grass grow: its grass grows on it down to BANK_MIN_UP)
 		const onLand = bank( x, z ) > 0.5 ? veg[ k + 4 ] >= BANK_MIN_UP
 			: rimTurfCover( g, y, veg[ k + 4 ], supportsMeadow( y, top( x, z ), veg[ k + 4 ] ) ? 1 : 0 ) >= 0.5;
-		const holds = onLand && grassOnLitter( x, z );
+		const holds = onLand && grassOnLitter( x, z ) && ( ! clearing || hash3i( Math.round( x * 64 ), Math.round( z * 64 ), 7187 ) < clearing.keep( x, z ) );
 		// an anchor on the cliff's face under the lip (deeper under the roof than any turf) is no
 		// part of the land's top the map describes: counted, it held the lip's texels under half
 		const face = g.distance > - RIM_INNER_LIMIT && y < g.roofY - RIM_MAX_DROP;
@@ -223,7 +228,7 @@ export function plantGrass( veg: Float32Array, rim: RimGroundField, top: HeightF
 
 		if ( edge[ t ] === 0 ) continue;
 		const x = ( ( t % size + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT, z = ( ( Math.floor( t / size ) + 0.5 ) / size - 0.5 ) * MEADOW_EXTENT;
-		ground[ t * 4 + 3 ] = Math.min( heightMapAt( x, z ), GROUND_A.most ) + Math.round( ( 1 - smoothstepNumber( 0, HEIGHT_MAP.edge, edge[ t ] ) ) * GROUND_A.steps );
+		ground[ t * 4 + 3 ] = Math.min( heightMapAt( x, z ) * ( clearing ? clearing.height( x, z ) : 1 ), GROUND_A.most ) + Math.round( ( 1 - smoothstepNumber( 0, HEIGHT_MAP.edge, edge[ t ] ) ) * GROUND_A.steps );
 
 	}
 	return { ground, lip, sward, crowns, roots, box };
