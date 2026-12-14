@@ -158,7 +158,8 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 			case FFX_FSR3UPSCALER_PASS_PREPARE_REACTIVITY: return kernel( 'PrepareReactivity', [ 8, 8 ], src, () => {
 
 				skipWorkgroupsOutside( srcGroups() );
-				PrepareReactivity( b, ivec2( globalId.xy ) );
+				const around = specialised.reactivityNeighbourhood?.( b );
+				PrepareReactivity( b, ivec2( globalId.xy ), around );
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_LUMA_INSTABILITY: return kernel( 'LumaInstability', [ 8, 8 ], src, () => {

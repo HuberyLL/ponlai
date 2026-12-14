@@ -24,7 +24,28 @@ import type { Fsr3Bindings } from './Bindings.ts';
 //
 // Differences from upstream: none in the maths. The disocclusion loop's early exit
 // (`&& bPotentialDisocclusion`) wraps each unrolled step in that condition; the thin-feature
-// test's bit masks are build-time constants and its pattern a uint variable.
+// test's bit masks are build-time constants and its pattern a uint variable. The 3 x 3
+// neighbourhoods of the reactive mask and the exposed luma are read through a `Neighbourhood`,
+// by default the clamped loads upstream makes (a specialised build reads them from workgroup
+// memory: Specialised.ts).
+
+/** The two 3 x 3 neighbourhoods the pass reads, at an offset from the pixel: the reactive mask and
+ * the exposed current luma, each at the offset clamped to the render size (`ClampLoad`). */
+export interface Neighbourhood {
+	reactive( dx: number, dy: number ): N;
+	luma( dx: number, dy: number ): N;
+}
+
+/** Upstream's neighbourhood: a clamped load per tap. */
+export function loadedNeighbourhood( b: Fsr3Bindings, iPxPos: N ): Neighbourhood {
+
+	const at = ( dx: number, dy: number ) => ClampLoad( iPxPos, ivec2( dx, dy ), ivec2( b.RenderSize() ) );
+	return {
+		reactive: ( dx, dy ) => b.LoadReactiveMask( at( dx, dy ) ),
+		luma: ( dx, dy ) => b.LoadCurrentLuma( at( dx, dy ) ).mul( b.Exposure() ),
+	};
+
+}
 
 export function ComputeDisocclusions( b: Fsr3Bindings, fUv: N, fMotionVectorIn: N, fCurrentDepthViewSpace: N ): N {
 
@@ -109,7 +130,7 @@ export function ComputeMotionDivergence( b: Fsr3Bindings, fUv: N, fMotionVector:
 
 }
 
-export function DilateReactiveMasks( b: Fsr3Bindings, iPxPos: N ): N {
+export function DilateReactiveMasks( around: Neighbourhood ): N {
 
 	const fDilatedReactiveMasks = float( 0.0 ).toVar( 'fDilatedReactiveMasks' );
 
@@ -117,8 +138,7 @@ export function DilateReactiveMasks( b: Fsr3Bindings, iPxPos: N ): N {
 
 		for ( let x = - 1; x <= 1; x ++ ) {
 
-			const sampleCoord = ClampLoad( iPxPos, ivec2( x, y ), ivec2( b.RenderSize() ) );
-			fDilatedReactiveMasks.assign( max( fDilatedReactiveMasks, b.LoadReactiveMask( sampleCoord ) ) );
+			fDilatedReactiveMasks.assign( max( fDilatedReactiveMasks, around.reactive( x, y ) ) );
 
 		}
 
@@ -135,7 +155,7 @@ export function DilateTransparencyAndCompositionMasks( b: Fsr3Bindings, fUv: N )
 
 }
 
-export function ComputeThinFeatureConfidence( b: Fsr3Bindings, iPxPos: N ): N {
+export function ComputeThinFeatureConfidence( around: Neighbourhood ): N {
 
 	/*
 	 1 2 3
@@ -167,8 +187,7 @@ export function ComputeThinFeatureConfidence( b: Fsr3Bindings, iPxPos: N ): N {
 
 	for ( let iSampleIndex = 0; iSampleIndex < iSampleCount; ++ iSampleIndex ) {
 
-		const iPxSamplePos = ClampLoad( iPxPos, ivec2( iSampleOffsets[ iSampleIndex ][ 0 ], iSampleOffsets[ iSampleIndex ][ 1 ] ), ivec2( b.RenderSize() ) );
-		fSamples[ iSampleIndex ] = b.LoadCurrentLuma( iPxSamplePos ).mul( b.Exposure() ).toVar();
+		fSamples[ iSampleIndex ] = around.luma( iSampleOffsets[ iSampleIndex ][ 0 ], iSampleOffsets[ iSampleIndex ][ 1 ] ).toVar();
 
 		fLumaMin.assign( min( fLumaMin, fSamples[ iSampleIndex ] ) );
 		fLumaMax.assign( max( fLumaMax, fSamples[ iSampleIndex ] ) );
@@ -278,7 +297,7 @@ export function ComputeShadingChange( b: Fsr3Bindings, fUv: N ): N {
 
 }
 
-export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N ): void {
+export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N, around: Neighbourhood = loadedNeighbourhood( b, iPxPos ) ): void {
 
 	const fUv = vec2( iPxPos ).add( 0.5 ).div( vec2( b.RenderSize() ) ).toVar( 'fUv' );
 	const fMotionVector = b.LoadDilatedMotionVector( iPxPos ).toVar( 'fMotionVector' );
@@ -290,7 +309,7 @@ export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N ): void {
 	// ( and fDepthInMeters, unused )
 
 	const fDisocclusion = ComputeDisocclusions( b, fUv, fMotionVector, GetViewSpaceDepth( b, fDilatedDepth ).toVar() ).toVar( 'fDisocclusionOut' );
-	const fShadingChange = max( DilateReactiveMasks( b, iPxPos ), ComputeShadingChange( b, fUv ) ).toVar( 'fShadingChange' );
+	const fShadingChange = max( DilateReactiveMasks( around ), ComputeShadingChange( b, fUv ) ).toVar( 'fShadingChange' );
 
 	const fMotionDivergence = ComputeMotionDivergence( b, fUv, fMotionVector, fDilatedDepth ).toVar( 'fMotionDivergence' );
 	const fDilatedTransparencyAndComposition = DilateTransparencyAndCompositionMasks( b, fUv );
@@ -303,7 +322,7 @@ export function PrepareReactivity( b: Fsr3Bindings, iPxPos: N ): void {
 
 	b.StoreDilatedReactiveMasks( iPxPos, fOutput );
 
-	const fLockStrength = ComputeThinFeatureConfidence( b, iPxPos ).toVar( 'fLockStrength' );
+	const fLockStrength = ComputeThinFeatureConfidence( around ).toVar( 'fLockStrength' );
 	If( fLockStrength.greaterThan( 1.0 / 100.0 ), () => {
 
 		b.StoreNewLocks( ComputeHrPosFromLrPos( b, ivec2( iPxPos ) ), fLockStrength );
