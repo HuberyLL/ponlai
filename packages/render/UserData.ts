@@ -100,6 +100,10 @@ export const USER_DATA = {
 		on: 'material', sets: 'MeadowShadows.ts receiveScreenShadow', reads: 'SunShadow.ts',
 		means: 'the material takes the key light\'s screen-space shadow',
 	},
+	screenShadowUnread: {
+		on: 'material', sets: 'MeadowShadows.ts readsNoScreenShadow', reads: 'OpaquePrepass.ts',
+		means: 'no receiver reads the screen-space shadow at the material\'s pixels, so the march skips them',
+	},
 	screenThickness: {
 		on: 'material', sets: 'MeadowShadows.ts screenThickness', reads: 'OpaquePrepass.ts',
 		means: 'the thickness (m) the screen-space shadows give the material\'s depth copy',

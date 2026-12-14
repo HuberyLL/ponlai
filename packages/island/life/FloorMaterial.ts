@@ -4,7 +4,7 @@ import {
 	cross, fwidth, positionGeometry, normalGeometry, normalLocal, positionPrevious, cameraPosition, distance, step, length,
 	normalize, sign, dFdx, dFdy, positionView, normalView, positionWorld, varying,
 } from 'three/tsl';
-import { type PlantVertex, type Shared, type WaveMaps, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
+import { type PlantVertex, type Shared, type WaveMaps, readsNoScreenShadow, receiveScreenAO, underwaterLight, UnderwaterLightingModel, TEMPORAL, writeMeter } from '../../render/index.ts';
 import { CLAM, FLOOR_PART, TABLE_RIM } from './FloorGeometry.ts';
 import type { FloorPalette } from './FloorSpecies.ts';
 
@@ -458,6 +458,8 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 	( mat as unknown as { setupLightingModel: () => THREE.LightingModel } ).setupLightingModel = () => new UnderwaterLightingModel( light, { terminator: false, keyShade: baked ? baked.y : undefined, translucency: o.translucency } );
 	mat.userData.refractedSolarReceiver = true;
 	receiveScreenAO( mat );
+	// (the floor's life, lit by the refracted sun, takes no screen-space shadow: the march skips it)
+	readsNoScreenShadow( mat );
 	writeMeter( mat );
 	return mat;
 
