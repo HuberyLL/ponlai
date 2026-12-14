@@ -1,4 +1,4 @@
-import { paceAt, type Sex } from '../../island/land.ts';
+import type { Sex } from '../../island/land.ts';
 import { exp, log } from './maths.ts';
 import { random } from './rng.ts';
 import type { RngState } from './rng.ts';
@@ -17,7 +17,7 @@ import type { Villager } from './types.ts';
 // An islander who comes grown draws on the condition that it lived to its age.
 //
 // The body's own curves (its height, its walking pace) are packages/island/characters/Ages.ts's, which the
-// figures read too.
+// figures read too; the walking pace by age is athletics' ageing (attributes.ts).
 
 /** the mode of the ages at death (years) and the yearly growth of the hazard, by sex */
 const GOMPERTZ: Readonly<Record<Sex, { mode: number; growth: number }>> = {
@@ -29,13 +29,6 @@ const GOMPERTZ: Readonly<Record<Sex, { mode: number; growth: number }>> = {
 export function ageOf( v: Pick<Villager, 'born'>, tick: number ): number {
 
 	return ( tick - v.born ) / SECONDS_PER_YEAR;
-
-}
-
-/** The walking pace at its age against an adult's. */
-export function paceOf( v: Pick<Villager, 'born'>, tick: number ): number {
-
-	return paceAt( ageOf( v, tick ) );
 
 }
 

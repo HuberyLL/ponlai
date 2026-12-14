@@ -49,7 +49,8 @@
 	},
 	"need": {
 		"satiety": "Satiety",
-		"hydration": "Hydration"
+		"hydration": "Hydration",
+		"energy": "Energy"
 	},
 	"place": {
 		"shore": "the shore"
@@ -158,8 +159,6 @@
 		"deed": {
 			"landed": "{{who}} came ashore",
 			"landed_own": "Came ashore",
-			"died": "{{who}} died of old age at {{age}}",
-			"died_own": "Died of old age at {{age}}",
 			"built": "{{building}} built",
 			"need": "{{who}}: {{need}}",
 			"need_own": "{{need}}",
@@ -169,9 +168,26 @@
 			"other": "{{who}}: {{what}}",
 			"other_own": "{{what}}"
 		},
+		"death": {
+			"old-age": "{{who}} died of old age at {{age}}",
+			"old-age_own": "Died of old age at {{age}}",
+			"starvation": "{{who}} starved to death at {{age}}",
+			"starvation_own": "Starved to death at {{age}}",
+			"dehydration": "{{who}} died of thirst at {{age}}",
+			"dehydration_own": "Died of thirst at {{age}}",
+			"exhaustion": "{{who}} died of exhaustion at {{age}}",
+			"exhaustion_own": "Died of exhaustion at {{age}}",
+			"cold": "{{who}} froze to death at {{age}}",
+			"cold_own": "Froze to death at {{age}}",
+			"heat": "{{who}} died of heatstroke at {{age}}",
+			"heat_own": "Died of heatstroke at {{age}}",
+			"other": "{{who}} died at {{age}}",
+			"other_own": "Died at {{age}}"
+		},
 		"need": {
 			"satiety": "hungry",
 			"hydration": "thirsty",
+			"energy": "exhausted",
 			"other": "in need"
 		}
 	},

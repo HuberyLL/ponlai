@@ -1,18 +1,22 @@
 import { isNeed, needs } from './registry.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
+import { costFactor } from './warmth.ts';
 import type { Needs } from './types.ts';
 
 // An islander's needs: each registered need falls every tick and is raised by what answers it.
 //
 // An islander's needs, 0..NEED_MAX each: the needs registered (registry.ts; today's in content/),
 // in the order registered, each starting where its definition says and falling every tick by its
-// rate a day, raised by what answers it (an item's use: registry.ts ItemDef, `raiseNeed`). They
-// clamp at 0 with no consequence yet. This module names no need: it is the rule every need follows.
+// rate a day (faster where keeping warm or cool costs it: warmth.ts), raised by what answers it (an
+// item's use: registry.ts ItemDef, `raiseNeed`). They clamp at 0. What a need low or at 0 does to an
+// islander is a state's (states.ts: slower, then harmed). This module names no need: it is the rule
+// every need follows.
 //
-// A body's needs are made at its landing (`startNeeds`). A game loaded from a save written before a
-// need was registered gives each body that need where its definition starts it (`fillNeeds`), after
-// the needs it has, so adding a need changes no save's shape; a need in a save that is no longer
-// registered stays in the body as it was, and nothing reads it (../save.ts).
+// A body's needs are made at its landing (`startNeeds`), as a key of the body (body.ts). A game
+// loaded from a save written before a need was registered gives each body that need where its
+// definition starts it (`fillNeeds`), after the needs it has, so adding a need changes no save's
+// shape; a need in a save that is no longer registered stays in the body as it was, and nothing
+// reads it (../save.ts).
 //
 // A need that falls to CRITICAL_NEED is an event (events.ts `need`), at the tick it crossed the
 // line from above, which the record notes; it is noted again only once the need has risen above the
@@ -36,9 +40,10 @@ export function startNeeds(): Needs {
 
 /** A loaded islander's needs made whole: each registered need the body lacks is given where its
  * definition starts it, after the needs it has, which keep their levels (as a save holds them). */
-export function fillNeeds( n: Needs ): void {
+export function fillNeeds( n: Needs ): Needs {
 
 	for ( const need of needs() ) if ( ! Object.hasOwn( n, need.id ) ) n[ need.id ] = need.start;
+	return n;
 
 }
 
@@ -49,14 +54,15 @@ export function fellCritical( was: number, now: number ): boolean {
 
 }
 
-/** One game second of the needs falling; the needs that fell to the critical line, or null. */
-export function fallNeeds( n: Needs ): string[] | null {
+/** One game second of the needs falling in air of a temperature (°C: keeping warm or cool costs,
+ * warmth.ts `costFactor`); the needs that fell to the critical line, or null. */
+export function fallNeeds( n: Needs, air: number ): string[] | null {
 
 	let fell: string[] | null = null;
 	for ( const need of needs() ) {
 
 		const was = n[ need.id ];
-		n[ need.id ] = Math.max( 0, was - need.perDay / SECONDS_PER_GAME_DAY );
+		n[ need.id ] = Math.max( 0, was - need.perDay * costFactor( air, need ) / SECONDS_PER_GAME_DAY );
 		if ( fellCritical( was, n[ need.id ] ) ) ( fell ??= [] ).push( need.id );
 
 	}

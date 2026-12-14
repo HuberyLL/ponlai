@@ -41,8 +41,10 @@ import type { ActionCall, ActionResult, EntityId, Items, Outcome } from './types
 export type SimEvent =
 	/** an islander came to the island (Sim.addIslander: a new game's at its start) */
 	| { kind: 'landed'; tick: number; who: EntityId }
-	/** an islander died, at an age in whole years */
-	| { kind: 'died'; tick: number; who: EntityId; age: number }
+	/** an islander died, at an age in whole years, of a cause (types.ts Departed) */
+	| { kind: 'died'; tick: number; who: EntityId; age: number; cause: string }
+	/** an islander's state started (`on`) or ended (states.ts) */
+	| { kind: 'state'; tick: number; who: EntityId; state: string; on: boolean }
 	/** words said: an islander's `say` (heard within earshot, people.ts), or the player's to some
 	 * islanders or to everyone (Session.speak) */
 	| { kind: 'said'; tick: number; who: EntityId | 'player'; words: string; to?: EntityId[] | 'all' }

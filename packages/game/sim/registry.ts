@@ -1,12 +1,13 @@
+import type { Effects } from './abilities.ts';
 import type { Place, PlaceOption } from './places.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionResult, Villager } from './types.ts';
 
-// The game's content as registered definitions: needs, items, places, options and buildings.
+// The game's content as registered definitions: needs, items, places, options, buildings and states.
 //
 // The game's content as registered definitions (ARCHITECTURE.md, "Content is registered
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
-// building. Each is one definition, registered once (`register`: the game's own in content/), and
+// building, a state of the body and what it does (states.ts), a key of the body (body.ts). Each is one definition, registered once (`register`: the game's own in content/), and
 // the core reads them here by id or in order, never by name: the needs fall in Sim's tick by their
 // definitions, `use` runs an item's use, `do` an option of the place stood at, perception shows a
 // building's site and store. Adding a resource is adding definitions, never a change to the core.
@@ -14,30 +15,33 @@ import type { ActionResult, Villager } from './types.ts';
 // Rules: ids are unique within their category, and the order of registration is the order the
 // core reads them in (the needs' order in the body and its perception, the options' at a place,
 // the place kinds' preference after the core's own: places.ts). Ids are words, never integer-like
-// ('7'), which a JavaScript object would order first. A need may not be called `bag` or `doing`,
-// which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
-// place: `shore` (a kind registered here), `person` (the people system's: people.ts), a kind of
-// building (offered once it is built) or `building` (every building, at every stage:
-// buildings.ts). So a kind of building is never named after another kind of place (`shore`,
-// `person`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
+// ('7'), which a JavaScript object would order first. A need may not be called `health`, `feels`,
+// `states`, `bag` or `doing`, which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
+// place: `shore` and `ground` (kinds registered here: content/shore.ts, content/sleep.ts), `person`
+// (the people system's: people.ts), a kind of building (offered once it is built) or `building`
+// (every building, at every stage: buildings.ts). So a kind of building is never named after
+// another kind of place (`shore`, `ground`, `person`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
 // and its options take ids the options at `building` do not (where both are offered, the work's
 // wins).
 // Its `make` builds the option for one place of that kind from what the place is (nothing for the
 // shore, the islander for a person, the building's state for a building), so its rules close over
 // what they act on.
 //
-// Content is registered before any simulation is made (a body's needs are made at its landing, so
-// a need registered later is missing from the bodies already there; a game loaded from a save gives
-// each body the registered needs it lacks: needs.ts `fillNeeds`). Registering takes all of a
+// Content is registered before any simulation is made (a body's needs and the keys content declares
+// on it are made at its landing, so one registered later is missing from the bodies already there;
+// a game loaded from a save gives each body what it lacks: body.ts `fillBody`). Registering takes all of a
 // call's definitions or none, and returns its undoing, so a check can add content of its own and
 // take it away again (tools/game/verify-game.mjs); the game's content stays for the app's life.
 
 /** A need of the body: 0..NEED_MAX (needs.ts), starting at `start` and falling `perDay` a game
- * day. */
+ * day; `coldCost` and `heatCost`, the share faster it falls for each degree of air below or above the
+ * comfort band (keeping warm or cool: warmth.ts). */
 export interface NeedDef {
 	id: string;
 	start: number;
 	perDay: number;
+	coldCost?: number;
+	heatCost?: number;
 }
 
 /** A use of an item: acts on the body using it; the item is spent when it succeeds. */
@@ -76,6 +80,24 @@ export interface BuildingDef {
 	capacity?: number;
 }
 
+/** A key of an islander's body beyond its core fields (body.ts): how a new body gets it, and how
+ * a body loaded from a save gets it whole from what the save held (undefined: nothing). */
+export interface BodyKeyDef {
+	id: string;
+	make( sim: Sim, body: Villager ): unknown;
+	fill( saved: unknown, sim: Sim, body: Villager ): unknown;
+}
+
+/** A state an islander can be in (states.ts): when it holds, from the body alone; what it does to
+ * the abilities while it holds; and, while its own further condition holds too, the health it takes
+ * a game day and the cause of death that harm is recorded as (health.ts). */
+export interface StateDef {
+	id: string;
+	holds( body: Readonly<Villager> ): boolean;
+	effects?: Effects;
+	harm?: { while( body: Readonly<Villager> ): boolean; perDay: number; cause: string };
+}
+
 /** Definitions to register together (a resource's need, item and options, say). */
 export interface Content {
 	needs?: readonly NeedDef[];
@@ -84,16 +106,23 @@ export interface Content {
 	// (a subject of any kind: each option names its own, `optionsAt` hands it over)
 	options?: readonly OptionDef<never>[];
 	buildings?: readonly BuildingDef[];
+	body?: readonly BodyKeyDef[];
+	states?: readonly StateDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
-const BODY_KEYS = [ 'bag', 'doing' ];
+const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'doing' ];
+// the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
+// declares on the body may not take
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health', 'temperature' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
 const PLACES: PlaceKindDef[] = [];
 const OPTIONS: OptionDef<never>[] = [];
 const BUILDINGS: BuildingDef[] = [];
+const BODY: BodyKeyDef[] = [];
+const STATES: StateDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -135,11 +164,16 @@ export function register( content: Content ): () => void {
 	check( PLACES, content.places, 'The place kind' );
 	check( OPTIONS, content.options, 'The option', ( a, b ) => a.id === b.id && a.at === b.at );
 	check( BUILDINGS, content.buildings, 'The building' );
+	for ( const key of content.body ?? [] ) if ( CORE_FIELDS.includes( key.id ) ) throw new Error( `A key of the body cannot be called ${ key.id }` );
+	check( BODY, content.body, 'The body\'s key' );
+	check( STATES, content.states, 'The state' );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
 	add( PLACES, content.places );
 	add( OPTIONS, content.options );
 	add( BUILDINGS, content.buildings );
+	add( BODY, content.body );
+	add( STATES, content.states );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -147,6 +181,8 @@ export function register( content: Content ): () => void {
 		drop( PLACES, content.places );
 		drop( OPTIONS, content.options );
 		drop( BUILDINGS, content.buildings );
+		drop( BODY, content.body );
+		drop( STATES, content.states );
 
 	};
 
@@ -206,5 +242,20 @@ export function buildingKind( id: unknown ): BuildingDef | undefined {
 export function buildingKinds(): readonly BuildingDef[] {
 
 	return BUILDINGS;
+
+}
+
+/** The keys content declares on the body, in the order registered (body.ts reads them after the
+ * core's own). */
+export function bodyKeyDefs(): readonly BodyKeyDef[] {
+
+	return BODY;
+
+}
+
+/** The states, in the order registered. */
+export function states(): readonly StateDef[] {
+
+	return STATES;
 
 }

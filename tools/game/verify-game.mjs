@@ -24,8 +24,6 @@
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
 //   stores) and a cost's shortfall, actions that replace each other, a perception without
 //   positions, and the stand-in agent building the chest and keeping the islander fed for days.
-// - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
-//   Gompertz's law, a death noted in the record, a slower pace at the ends of life, ids never reused.
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
 //   player's commands checked at the entrance, the sky noted over the ticks since the last look, and
@@ -63,7 +61,7 @@ import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { BAG_CAPACITY, bagOf, bring, count, room, transfer } from '../../packages/game/sim/items.ts';
-import { raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
+import { CRITICAL_NEED, raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
 import { resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
@@ -74,6 +72,7 @@ import { CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { FOLLOW_GAP } from '../../packages/game/sim/content/person.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
+import { PEAK } from '../../packages/game/sim/attributes.ts';
 import { clockText, minuteOf, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ACTIONS } from '../../packages/game/sim/actions.ts';
 import { Chronicle } from '../../packages/game/Chronicle.ts';
@@ -360,12 +359,14 @@ function buildChest( sim, far ) {
 	const sim = newGame( input );
 	const v = sim.state.villagers[ 0 ];
 	const before = { ...v.needs };
+	// in the comfort band, where keeping warm costs nothing (its cost: tools/game/verify-islanders.mjs)
+	sim.airOverride = 25;
 	sim.step( HOUR );
 	assert.equal( HYDRATION_PER_DAY, 0, 'thirst is off' );
 	assert.equal( v.needs.hydration, before.hydration, 'hydration holds' );
 	assert.ok( Math.abs( before.satiety - v.needs.satiety - SATIETY_PER_DAY / 24 ) < 1e-9, 'satiety falls by its hourly rate' );
 	sim.step( 2 * 24 * HOUR );
-	assert.deepEqual( v.needs, { satiety: 0, hydration: startNeeds().hydration }, 'satiety clamps at 0' );
+	assert.deepEqual( [ v.needs.satiety, v.needs.hydration ], [ 0, startNeeds().hydration ], 'satiety clamps at 0' );
 	v.bag = { fish: 2 };
 	assert.equal( run( sim, { tool: 'use', args: { item: 'fish' } } ).ok, true );
 	assert.equal( v.needs.satiety, FISH_SATIETY, 'a fish raises satiety' );
@@ -393,7 +394,7 @@ function buildChest( sim, far ) {
 			catches.push( run( sim, { tool: 'do', args: { action: 'fish' } } ).value );
 
 		}
-		assert.equal( sim.state.systems.clock.tick - tick, 12 * FISH_SECONDS, 'each try takes its while' );
+		assert.equal( sim.state.systems.clock.tick - tick, 12 * Math.ceil( FISH_SECONDS / sim.ability( v, 'dexterity' ) ), 'each try takes its while: FISH_SECONDS of an ordinary adult\'s fine work' );
 		return catches;
 
 	};
@@ -464,15 +465,15 @@ function buildChest( sim, far ) {
 	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', item: 'fish' } } ), { ok: false, reason: 'nothing here offers put' }, 'nothing goes in before it is built' );
 
 	// work for a while, then a new action interrupts: the work done stays
-	const part = 1000;
+	const part = 1000, strength = sim.ability( v, 'strength' );
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	sim.step( part );
-	assert.equal( site.worked, part, 'a second of work a tick' );
+	assert.ok( Math.abs( site.worked - part * strength ) < 1e-6, 'a second of the builder\'s strength-work a tick' );
 	assert.equal( stageOf( site ), 'building' );
 	assert.equal( act( sim, v.id, [ { tool: 'wait', args: { seconds: 60 } } ] )[ 0 ].ok, true );
 	sim.step( 60 );
-	assert.equal( site.worked, part, 'the work done stays when the building stops' );
-	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: Math.floor( part / CHEST_WORK * 100 ) }, 'how far along, in percent' );
+	assert.ok( Math.abs( site.worked - part * strength ) < 1e-6, 'the work done stays when the building stops' );
+	assert.deepEqual( perceive( sim, v ).seen.find( ( s ) => s.place === 'chest1' ).shows, { construction: Math.floor( site.worked / CHEST_WORK * 100 ) }, 'how far along, in percent' );
 
 	// a save mid-build plays on as the original
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
@@ -489,7 +490,8 @@ function buildChest( sim, far ) {
 
 	}
 	assert.equal( loaded.save(), sim.save(), 'a game saved mid-build finishes it the same' );
-	assert.equal( part + 30 + sim.state.systems.clock.tick - tick, CHEST_WORK, 'building takes the kind\'s work in all' );
+	assert.equal( Math.ceil( ( CHEST_WORK - site.worked ) ), 0, 'built' );
+	assert.ok( Math.abs( ( part + 30 + sim.state.systems.clock.tick - tick ) - CHEST_WORK / strength ) <= 1, 'building takes the kind\'s work in all, at the builder\'s strength-work' );
 	assert.equal( stageOf( site ), 'built' );
 	assert.equal( progressOf( site ), 1 );
 	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'put' ], 'the finished chest offers its own options' );
@@ -530,7 +532,7 @@ function buildChest( sim, far ) {
 	}
 	const site = sim.state.buildings[ 1 ];
 	assert.equal( site.worked, CHEST_WORK, 'no work beyond the kind\'s' );
-	assert.ok( Math.abs( ( sim.state.systems.clock.tick - tick ) - CHEST_WORK / 2 ) <= 1, `two build it in half the time (${ sim.state.systems.clock.tick - tick } s)` );
+	assert.ok( Math.abs( ( sim.state.systems.clock.tick - tick ) - CHEST_WORK / ( sim.ability( v, 'strength' ) + sim.ability( other, 'strength' ) ) ) <= 2, `two build it at their abilities together (${ sim.state.systems.clock.tick - tick } s)` );
 	assert.deepEqual( [ v.last.result, other.last.result ].map( ( r ) => r.value ).sort(), [ 'built chest2', 'chest2 is built' ], 'both end, one finishing it, the other finding it done' );
 
 	// a save keeps the ids and the count: the next chest is chest3
@@ -637,8 +639,9 @@ function buildChest( sim, far ) {
 
 	};
 	const bare = play( 2, 0 ), stocked = play( 2, 2 );
-	assert.ok( bare.low > 45, `needs kept up without a chest (lowest ${ bare.low.toFixed( 1 ) })` );
-	assert.ok( stocked.low > 45, `needs kept up with a chest (lowest ${ stocked.low.toFixed( 1 ) })` );
+	// (a night's sleep, seven hours without eating, takes a fed islander well below where it eats)
+	assert.ok( bare.low > CRITICAL_NEED, `needs kept above the critical line without a chest (lowest ${ bare.low.toFixed( 1 ) })` );
+	assert.ok( stocked.low > CRITICAL_NEED, `needs kept above the critical line with a chest (lowest ${ stocked.low.toFixed( 1 ) })` );
 	assert.ok( stocked.built > 0 && stocked.built < 24 * HOUR, `it builds both placed chests on the first day (by ${ ( stocked.built / HOUR ).toFixed( 1 ) } h)` );
 	const items = stocked.sim.state.buildings[ 0 ].items;
 	assert.ok( ( items.fish ?? 0 ) > 0, 'and it stocks the chest a little' );
@@ -652,88 +655,6 @@ function buildChest( sim, far ) {
 	assert.deepEqual( shortfall( { fish: stock.fish }, stock ), {}, 'a cost the stock meets lacks nothing' );
 	assert.deepEqual( shortfall( { fish: stock.fish + 2, wood: 3 }, stock ), { fish: 2, wood: 3 }, 'a shortfall names each kind and how many more' );
 	console.log( `stand-in: ${ days } days, needs never below ${ Math.min( bare.low, stocked.low ).toFixed( 1 ) }; two chests built by ${ ( stocked.built / HOUR ).toFixed( 1 ) } h, holds ${ JSON.stringify( items ) }; the stock and its shortfall` );
-
-}
-
-// ------------------------------------------------------------------ the islanders' lives
-
-{
-
-	// the starting three: a man, a woman and one of either, grown, named by sex
-	for ( let seed = 1; seed <= 20; seed ++ ) {
-
-		const sim = newGame( input, { seed } );
-		const [ a, b, c ] = sim.state.villagers;
-		assert.deepEqual( [ a.sex, b.sex ], [ 'male', 'female' ], 'a man and a woman' );
-		assert.ok( c.sex === 'male' || c.sex === 'female' );
-		for ( const v of sim.state.villagers ) {
-
-			assert.ok( sim.age( v ) >= 20 && sim.age( v ) <= 35, `${ v.name } is grown (${ sim.age( v ).toFixed( 1 ) })` );
-			assert.ok( v.lifespan > sim.age( v ), 'and lives on' );
-
-		}
-		assert.equal( new Set( sim.state.villagers.map( ( v ) => v.name ) ).size, 3, 'three names' );
-
-	}
-	const sim = newGame( input, { seed: 9 } );
-	const v = sim.state.villagers[ 0 ], age0 = sim.age( v );
-	sim.step( SECONDS_PER_GAME_DAY );
-	assert.ok( Math.abs( sim.age( v ) - age0 - 1 ) < 1e-9, 'a game day is a year' );
-	assert.deepEqual( newGame( input, { bodies: [ { sex: 'female', age: 6 }, { sex: 'male', age: 80 } ] } ).state.villagers.map( ( u ) => [ u.sex, Math.round( ageOf( u, 0 ) ) ] ), [ [ 'female', 6 ], [ 'male', 80 ] ], 'a new game with the bodies asked for' );
-
-	// lifespans: Gompertz's law, a man's drawn at 20 averaging about 82, a woman's about 88, none
-	// before the age drawn at
-	const draws = { male: [], female: [] }, rng = { rng: 12345 };
-	for ( const sex of [ 'male', 'female' ] ) for ( let k = 0; k < 20000; k ++ ) draws[ sex ].push( drawLifespan( rng, sex, 20 ) );
-	const mean = ( xs ) => xs.reduce( ( s, x ) => s + x, 0 ) / xs.length;
-	const [ man, woman ] = [ mean( draws.male ), mean( draws.female ) ];
-	assert.ok( man > 81 && man < 83 && woman > 87 && woman < 89, `mean lifespans at 20: ${ man.toFixed( 1 ) }, ${ woman.toFixed( 1 ) }` );
-	assert.ok( Math.min( ...draws.male, ...draws.female ) >= 20, 'none dies before the age it was drawn at' );
-	for ( let k = 0; k < 1000; k ++ ) assert.ok( drawLifespan( rng, 'male', 95 ) >= 95 );
-
-	// the old and the young walk slower
-	const pace = ( age ) => {
-
-		const g = newGame( input, { seed: 4, bodies: [ { sex: 'male', age } ] } );
-		const u = g.state.villagers[ 0 ], from = { ...u.pos };
-		g.walkTo( u.id, farthestOpen( g.grid, u.pos ) );
-		g.step( 10 );
-		return Math.hypot( u.pos.x - from.x, u.pos.z - from.z ) / 10;
-
-	};
-	assert.ok( Math.abs( pace( 30 ) - WALK_SPEED ) < 1e-9, 'an adult walks at the walking speed' );
-	assert.ok( pace( 85 ) < 0.8 * WALK_SPEED && pace( 4 ) < 0.8 * WALK_SPEED, 'the old and a small child slower' );
-
-	// a death: the islander leaves the roll for the list of the dead at its lifespan, the record
-	// notes it at the tick it died at and names it, and a newcomer takes a new id
-	const session = new Session( input, null ), record = session.record;
-	session.install( sim );
-	const dying = sim.state.villagers[ 1 ];
-	dying.lifespan = sim.age( dying ) + 0.5;
-	for ( let t = 0; t < 2; t ++ ) {
-
-		sim.step( 12 * HOUR );
-		session.look( null );
-
-	}
-	assert.equal( sim.villager( dying.id ), undefined, 'the dead leave the roll' );
-	assert.equal( sim.population(), 2 );
-	const dead = sim.state.systems.life.dead[ 0 ];
-	assert.equal( dead.id, dying.id );
-	assert.ok( Math.abs( ( dead.died - dead.born ) / SECONDS_PER_YEAR - dying.lifespan ) < 2 / SECONDS_PER_YEAR, 'at its lifespan' );
-	assert.equal( sim.nameOf( dying.id ), dying.name, 'still named' );
-	const noted = record.entries.filter( ( e ) => e.kind === 'died' );
-	assert.equal( noted.length, 1, 'the record notes the death once' );
-	assert.equal( noted[ 0 ].who, dying.id );
-	assert.equal( noted[ 0 ].text, String( Math.floor( dying.lifespan ) ) );
-	assert.equal( noted[ 0 ].tick, dead.died, 'at the tick it died' );
-	const id = sim.addIslander();
-	assert.ok( id !== dying.id && ! sim.state.villagers.slice( 0, - 1 ).some( ( u ) => u.id === id ), 'a newcomer takes an id never used' );
-	const loaded = loadGame( sim.save(), input );
-	sim.step( 2 * HOUR );
-	loaded.step( 2 * HOUR );
-	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
-	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
 
 }
 
@@ -1319,7 +1240,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		// the need: every islander has it from the start, it falls by its rate, and the perception
 		// shows it after the game's own, in the order registered
 		assert.ok( sim.state.villagers.every( ( u ) => u.needs.warmth === 60 ), 'a registered need starts where its definition says' );
-		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'warmth', 'bag', 'doing' ] );
+		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'health', 'feels', 'states', 'bag', 'doing' ] );
 		sim.step( HOUR );
 		assert.ok( Math.abs( 60 - v.needs.warmth - WARMTH_PER_DAY / 24 ) < 1e-9, 'and falls by its rate' );
 
@@ -1396,7 +1317,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		undo();
 
 	}
-	assert.deepEqual( Object.keys( newGame( input ).state.villagers[ 0 ].needs ), [ 'satiety', 'hydration' ], 'taken away, a new game has the game\'s own needs alone' );
+	assert.deepEqual( Object.keys( newGame( input ).state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'energy' ], 'taken away, a new game has the game\'s own needs alone' );
 	assert.equal( act( newGame( input ), 'v1', [ { tool: 'go', args: { place: 'hearth' } } ] )[ 0 ].ok, false, 'and no hearth' );
 
 	// the core names no content: the ids registered in sim/content/ (each definition's `id`, and an

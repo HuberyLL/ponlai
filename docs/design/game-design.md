@@ -12,13 +12,14 @@ Contents:
 - [Why it should be fun](#why-it-should-be-fun)
 - [The player](#the-player)
 - [The islanders](#the-islanders)
+- [The body](#the-body): attributes and abilities, needs, states, health and death, warmth, sleep
 - [Pressure](#pressure)
 - [Layout matters](#layout-matters)
 - [The long arc](#the-long-arc)
 - [The island](#the-island)
 - [Time and thinking](#time-and-thinking)
 - [Actions and perception](#actions-and-perception): actions, people, building, items, rules and
-  beliefs, needs, perception
+  beliefs, perception
 - [Not now](#not-now)
 - [Open questions](#open-questions)
 
@@ -57,13 +58,73 @@ weather, a few people on a small island grow into many, who are ever harder to l
 - They act through five primitive actions of the body ([Actions](#actions)).
 - They live a life, and a game day is a year of it. A body is a man's or a woman's at its age, from
   a child of two to the stooped old (`packages/island/characters/Ages.ts`), and it changes smoothly
-  as it ages, walking slower as a child and when old.
-- Each islander dies of old age at a lifespan drawn once, when they arrive, the way lifespans are
-  distributed in a present-day population with accidents left out: the life the body was born with
-  (`packages/game/sim/life.ts`). The island's record notes the death.
+  as it ages. What it can do changes with it ([The body](#the-body)).
+- Each islander dies when their health runs out, of what took the last of it, or of old age at a
+  lifespan drawn once, when they arrive, the way lifespans are distributed in a present-day
+  population with accidents left out: the life the body was born with
+  (`packages/game/sim/life.ts`). The island's record notes the death and its cause.
 - A game starts with three grown islanders: a man, a woman and one of either, 20 to 35 years old.
 - They live among each other: they hear what is said near them, hand each other things and follow
   one another ([People](#people)).
+
+## The body
+
+Each islander's body is a handful of numbers, and the rules read nothing else: what a person is like
+is in their character and memory, what they can do is in these. The numbers are first values, each
+written once in the header of the module named, to be tuned together.
+
+### Attributes and abilities
+
+- Four attributes: strength (heavy work), dexterity (fine work), constitution (how fast health is
+  lost and comes back) and athletics (walking). Each is the body's peak, drawn once when it arrives
+  around its sex's mean, the sexes overlapping widely, and scaled by age, so a child and an old
+  person are weaker and slower than they were at their peak (`packages/game/sim/attributes.ts`).
+- An ability is what the islander can do now, as a share of an ordinary adult at their peak: its
+  attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
+  ability; each kind of work names the attribute it leans on (fishing dexterity, building
+  strength), so a deft fisher catches sooner and a strong builder builds faster
+  (`packages/game/sim/abilities.ts`).
+
+### Needs
+
+- Satiety, hydration and energy, 0 to 100, fall with time and rise when the islander eats, drinks
+  or sleeps. Satiety and hydration are how the pressures of food and fresh water reach each
+  islander ([Pressure](#pressure)); energy is the day's own rhythm.
+- Thirst is off until the island has a water source of its own: hydration holds where it starts,
+  because nothing on the island gives water yet. The interface still shows it.
+- Keeping warm costs satiety and keeping cool costs hydration: in a cold air the stomach empties
+  faster, in a hot one thirst grows faster ([Warmth](#warmth)).
+
+### States
+
+A state is a condition the islander is in, read from the body's numbers: hungry, thirsty and tired
+when a need is low; cold and hot from the body temperature; ill when health is low. Every effect of
+a need or of the body temperature goes through a state, along one chain: a number past a line, a
+state that slows walking and work, then, further on, lost health, then death. Perception shows the
+states held (`packages/game/sim/states.ts`, the states in `packages/game/sim/content/`).
+
+### Health and death
+
+- Health, 0 to 100, is lost only to a state that harms (an empty stomach, no water, no sleep at
+  all, a body too cold or too hot) and comes back slowly with nothing harming it. Constitution
+  scales both: a hardy body loses it more slowly and regains it sooner.
+- At 0 the islander dies, of the harm that took the last of it: starvation, dehydration,
+  exhaustion, cold or heat. Old age is a cause of its own (`packages/game/sim/health.ts`).
+
+### Warmth
+
+- The air has a temperature where each islander stands: today the island's, the same everywhere,
+  coldest at sunrise and warmest after noon, each day a little different. Fire, shade, shelter,
+  clothes and the weather will change it or what a body bears.
+- Within the range a body bears, its temperature stays normal or goes back to it. Outside it, the
+  temperature drifts toward the cold or the heat, faster the further out the air is. Cold and heat
+  are the same rule mirrored (`packages/game/sim/warmth.ts`).
+
+### Sleep
+
+Energy falls while awake. An islander sleeps on the ground wherever they stand, until rested or
+until they do something else. Nothing makes them sleep: staying up costs slower work, then health
+(`packages/game/sim/content/sleep.ts`).
 
 ## Pressure
 
@@ -192,14 +253,6 @@ chance of a catch, walking speed, a need's level. What an islander knows and bel
 number: distances, routes, how far or hard something is. Perception shows the numbers that decide
 outcomes, such as a site's progress and the body's needs, and never the positions.
 
-### Needs
-
-- Satiety and hydration, 0 to 100, fall with time and rise when the islander eats or drinks. They
-  are how the pressures of food and fresh water reach each islander ([Pressure](#pressure)).
-- Thirst is off until the island has a water source of its own: hydration holds where it starts,
-  because nothing on the island gives water yet. The interface still shows it.
-- A need that falls to zero has no consequence yet.
-
 ### Perception
 
 An islander perceives what a person would, not the world's state:
@@ -210,7 +263,9 @@ An islander perceives what a person would, not the world's state:
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **noticed**: what others did to them since their last thought: the words heard, what was handed
   to them.
-- **the body**: satiety, hydration and the bag's contents, as numbers.
+- **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
+  comfortable, warm, overheated), the states they are in, the bag's contents and what they are
+  doing.
 - **the time**: the day and the time of day.
 
 ## Not now

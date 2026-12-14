@@ -6,9 +6,9 @@ import type { EntityId } from './sim/types.ts';
 
 // The island's record (沧海录): what happened, day by day, kept from the simulation's events.
 //
-// The island's record (沧海录, docs/design/ui.md): what happened, day by day. Islanders landing and dying,
-// the player's words and the islanders', what one islander handed another, buildings set out and
-// finished, a need turning critical, and how long each sky held on each day. The interface reads it
+// The island's record (沧海录, docs/design/ui.md): what happened, day by day. Islanders landing and dying
+// (and of what), the player's words and the islanders', what one islander handed another, buildings
+// set out and finished, a need turning critical, and how long each sky held on each day. The interface reads it
 // (packages/game/ui/Record.ts) and turns each entry into words and a mark by its kind's row
 // (packages/game/ui/data/record.ts), so a new kind of entry is a new row there.
 //
@@ -44,6 +44,8 @@ export interface RecordEntry {
 	count?: number;
 	/** the building an entry is about (its id) */
 	subject?: string;
+	/** what one died of (sim/types.ts Departed) */
+	cause?: string;
 }
 
 /** The kinds of the simulation's events the record notes (`note`), each as an entry of the same
@@ -120,7 +122,7 @@ export class Chronicle {
 		switch ( e.kind ) {
 
 			case 'landed': this.add( { kind: 'landed', tick, who: e.who } ); break;
-			case 'died': this.add( { kind: 'died', tick, who: e.who, text: String( e.age ) } ); break;
+			case 'died': this.add( { kind: 'died', tick, who: e.who, text: String( e.age ), cause: e.cause } ); break;
 			case 'said': this.add( e.to ? { kind: 'said', tick, who: e.who, to: e.to, text: e.words } : { kind: 'said', tick, who: e.who, text: e.words } ); break;
 			case 'gave': this.add( { kind: 'gave', tick, who: e.who, to: [ e.to ], text: e.item, count: e.count } ); break;
 			case 'placed': this.add( { kind: 'placed', tick, who: 'player', text: e.of, subject: e.building } ); break;

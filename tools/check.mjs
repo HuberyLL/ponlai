@@ -42,13 +42,14 @@
 // `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
-// verify-game and verify-save, the world's names (tools/island/verify-world-seed.mjs), the land's
-// roster of resources (tools/island/verify-resources.mjs: recorded like the world's verifiers), the sea creatures' fins and
-// flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
-// verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's verify-framegraph,
-// verify-day-cycle, verify-graphics-options, verify-frame-pacer, verify-weather-state, verify-wind,
-// verify-local-lights, verify-extensions, verify-look-params and verify-slope-variance
-// (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
+// verify-game, verify-save, verify-islanders and verify-invariants, the world's names
+// (tools/island/verify-world-seed.mjs), the land's roster of resources
+// (tools/island/verify-resources.mjs: recorded like the world's verifiers), the sea creatures' fins
+// and flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
+// verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's
+// verify-framegraph, verify-day-cycle, verify-graphics-options, verify-frame-pacer,
+// verify-weather-state, verify-wind, verify-local-lights, verify-extensions, verify-look-params and
+// verify-slope-variance (tools/render/), tools/repo/verify-lint.mjs, and the docs' lint (`npm run lint:docs`) when a
 // Markdown file is staged. Then the fish schools', the birds' and the crabs' simulations on the
 // medium world of seed 1 (`verify-sea-life --schools --birds --crabs`: recorded like the world's
 // verifiers, so it builds the world only after a change to what it loads, then about a minute). Under `--full` the builds
@@ -161,6 +162,8 @@ const cheap = [
 	[ 'verify-translations', node( 'repo/verify-translations.mjs' ) ],
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
 	[ 'verify-save', node( 'game/verify-save.mjs' ) ],
+	[ 'verify-islanders', node( 'game/verify-islanders.mjs' ) ],
+	[ 'verify-invariants', node( 'game/verify-invariants.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-resources', node( 'island/verify-resources.mjs', ...( force ? [ '--force' ] : [] ) ) ],
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],

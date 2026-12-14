@@ -1,0 +1,589 @@
+// Checks an islander's body: its attributes and abilities, its states and its health, asserted.
+//
+// It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
+// what the rules of the body promise (packages/game/sim: attributes.ts, abilities.ts, states.ts,
+// health.ts and the states content registers). Run it after a change to them; it is part of `npm
+// run check`. The rest of the rules are tools/game/verify-game.mjs; to read what happens to the
+// islanders over days of play instead, use tools/game/play-game.mjs.
+//
+// Usage:
+//   node tools/game/verify-islanders.mjs
+//
+// Options: none.
+//
+// What it asserts, in order:
+// - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
+//   Gompertz's law, the walking speed by athletics and a slower pace at the ends of life, a death
+//   noted in the record, ids never reused.
+// - The attributes: drawn from the game's seed and the islander's id round each sex's mean, whole and
+//   0..100, the sexes overlapping; scaled by age in whole years, the abilities worked out again on a
+//   birthday.
+// - The states and health: hunger and thirst as states (events as they start and end) that slow
+//   walking and work, then harm health at their rates, scaled by constitution, which scales recovery
+//   too and nothing else; recovery up to the top; ill below its line; death at 0 health of the
+//   harm that took the last of it (the larger of two at once), kept with the dead, in the event and
+//   in the record; old age its own cause; a loaded game finding the states without starting any.
+// - Energy and sleep: energy falling awake, tired below its line, harm at 0 and death by
+//   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
+//   at its rate; the stand-in agent sleeping about once a day (not always at night: its waking and
+//   sleeping make a day shorter than the clock's) and never tired; kept from eating or sleeping (the
+//   player's `refuses`), it does the next thing instead.
+// - The air and the body temperature: the island's air from the seed and the time, continuous (each
+//   second compared with the next, the seams at midnight and at the coldest and warmest hours
+//   crossed), coldest at sunrise and warmest after noon, within the bearable range on every day of
+//   sixty; the body temperature held within the range, drifting outside it by how far, the cold and
+//   the heat mirrored, back toward normal within it and held there; cold and hot as states that
+//   slow, then harm and kill by their own causes, constitution changing how long, not the range;
+//   keeping warm costing satiety and keeping cool a need with a heat cost (hydration's fall is 0
+//   today).
+//
+// Output: on stdout a line per part with what it measured, then `verify-islanders: all checks
+// passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
+//
+// GPU lock and browser: neither. Cost: seconds, CPU only (Node 22.18+ strips the imported
+// TypeScript).
+//
+// Exit codes: 0 every assertion holds; 1 an assertion failed or an error. Arguments are ignored.
+import '../kit/help.mjs';
+import { assert, assertions } from '../kit/assert-count.mjs';
+import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
+import { ATTRIBUTES, MEANS, PEAK, ageing, attributeNow, drawAttributes } from '../../packages/game/sim/attributes.ts';
+import { abilitiesOf } from '../../packages/game/sim/abilities.ts';
+import { HEALTH_MAX, OLD_AGE, RECOVERY_PER_DAY, harmFactor, recoveryFactor } from '../../packages/game/sim/health.ts';
+import { HUNGRY_WALK, HUNGRY_WORK, STARVING_HARM } from '../../packages/game/sim/content/food.ts';
+import { PARCHED_HARM } from '../../packages/game/sim/content/water.ts';
+import { ILL_ABILITY, ILL_BELOW } from '../../packages/game/sim/content/condition.ts';
+import { ENERGY_PER_DAY, EXHAUSTED_HARM, SLEEP_PER_DAY, TIRED_WALK, TIRED_WORK } from '../../packages/game/sim/content/sleep.ts';
+import { act, perceive } from '../../packages/game/sim/agent.ts';
+import { StandInAgent } from '../../packages/game/sim/standin.ts';
+import { CRITICAL_NEED, NEED_MAX } from '../../packages/game/sim/needs.ts';
+import { register } from '../../packages/game/sim/registry.ts';
+import { AIR_MEAN, AIR_SWING, BEARABLE, COLDEST_HOUR, WARMEST_HOUR, BODY_LIMITS, COMFORT_HIGH, COMFORT_LOW, DAY_SPREAD, DRIFT_PER_HOUR, NORMAL_BODY, RECOVERY_PER_HOUR, islandAir } from '../../packages/game/sim/warmth.ts';
+import { COLD_BELOW, COLD_FINE, COLD_WORK, EXPOSURE_HARM, FREEZING_BELOW, HEATSTROKE_ABOVE, HOT_ABOVE, HOT_WALK, HOT_WORK } from '../../packages/game/sim/content/condition.ts';
+import { SATIETY_COLD, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
+import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
+import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
+import { Session } from '../../packages/game/Session.ts';
+import { HOUR, farthestOpen, input } from './game-fixture.mjs';
+
+// the islanders' lives: the starting three, a year a game day, lifespans by Gompertz's law, the
+// walking speed by athletics and age, a death noted, ids never reused
+{
+
+	// the starting three: a man, a woman and one of either, grown, named by sex
+	for ( let seed = 1; seed <= 20; seed ++ ) {
+
+		const sim = newGame( input, { seed } );
+		const [ a, b, c ] = sim.state.villagers;
+		assert.deepEqual( [ a.sex, b.sex ], [ 'male', 'female' ], 'a man and a woman' );
+		assert.ok( c.sex === 'male' || c.sex === 'female' );
+		for ( const v of sim.state.villagers ) {
+
+			assert.ok( sim.age( v ) >= 20 && sim.age( v ) <= 35, `${ v.name } is grown (${ sim.age( v ).toFixed( 1 ) })` );
+			assert.ok( v.lifespan > sim.age( v ), 'and lives on' );
+
+		}
+		assert.equal( new Set( sim.state.villagers.map( ( v ) => v.name ) ).size, 3, 'three names' );
+
+	}
+	const sim = newGame( input, { seed: 9 } );
+	const v = sim.state.villagers[ 0 ], age0 = sim.age( v );
+	sim.step( SECONDS_PER_GAME_DAY );
+	assert.ok( Math.abs( sim.age( v ) - age0 - 1 ) < 1e-9, 'a game day is a year' );
+	assert.deepEqual( newGame( input, { bodies: [ { sex: 'female', age: 6 }, { sex: 'male', age: 80 } ] } ).state.villagers.map( ( u ) => [ u.sex, Math.round( ageOf( u, 0 ) ) ] ), [ [ 'female', 6 ], [ 'male', 80 ] ], 'a new game with the bodies asked for' );
+
+	// lifespans: Gompertz's law, a man's drawn at 20 averaging about 82, a woman's about 88, none
+	// before the age drawn at
+	const draws = { male: [], female: [] }, rng = { rng: 12345 };
+	for ( const sex of [ 'male', 'female' ] ) for ( let k = 0; k < 20000; k ++ ) draws[ sex ].push( drawLifespan( rng, sex, 20 ) );
+	const mean = ( xs ) => xs.reduce( ( s, x ) => s + x, 0 ) / xs.length;
+	const [ man, woman ] = [ mean( draws.male ), mean( draws.female ) ];
+	assert.ok( man > 81 && man < 83 && woman > 87 && woman < 89, `mean lifespans at 20: ${ man.toFixed( 1 ) }, ${ woman.toFixed( 1 ) }` );
+	assert.ok( Math.min( ...draws.male, ...draws.female ) >= 20, 'none dies before the age it was drawn at' );
+	for ( let k = 0; k < 1000; k ++ ) assert.ok( drawLifespan( rng, 'male', 95 ) >= 95 );
+
+	// the walking speed: an ordinary adult's times athletics against its peak, scaled by age (the old
+	// and the young walk slower)
+	const pace = ( age, athletics = PEAK ) => {
+
+		const g = newGame( input, { seed: 4, bodies: [ { sex: 'male', age } ] } );
+		const u = g.state.villagers[ 0 ], from = { ...u.pos };
+		u.attributes.athletics = athletics;
+		g.walkTo( u.id, farthestOpen( g.grid, u.pos ) );
+		g.step( 10 );
+		return Math.hypot( u.pos.x - from.x, u.pos.z - from.z ) / 10;
+
+	};
+	assert.ok( Math.abs( pace( 30 ) - WALK_SPEED ) < 1e-9, 'an ordinary adult at their peak walks at the walking speed' );
+	assert.ok( Math.abs( pace( 30, 70 ) - WALK_SPEED * 70 / PEAK ) < 1e-9 && Math.abs( pace( 30, 30 ) - WALK_SPEED * 30 / PEAK ) < 1e-9, 'athletics scales it' );
+	assert.ok( pace( 85 ) < 0.8 * WALK_SPEED && pace( 4 ) < 0.8 * WALK_SPEED, 'the old and a small child slower' );
+
+	// a death: the islander leaves the roll for the list of the dead at its lifespan, the record
+	// notes it at the tick it died at and names it, and a newcomer takes a new id
+	const session = new Session( input, null ), record = session.record;
+	session.install( sim );
+	const dying = sim.state.villagers[ 1 ];
+	dying.lifespan = sim.age( dying ) + 0.5;
+	for ( let t = 0; t < 2; t ++ ) {
+
+		sim.step( 12 * HOUR );
+		session.look( null );
+
+	}
+	assert.equal( sim.villager( dying.id ), undefined, 'the dead leave the roll' );
+	assert.equal( sim.population(), 2 );
+	const dead = sim.state.systems.life.dead[ 0 ];
+	assert.equal( dead.id, dying.id );
+	assert.ok( Math.abs( ( dead.died - dead.born ) / SECONDS_PER_YEAR - dying.lifespan ) < 2 / SECONDS_PER_YEAR, 'at its lifespan' );
+	assert.equal( sim.nameOf( dying.id ), dying.name, 'still named' );
+	const noted = record.entries.filter( ( e ) => e.kind === 'died' );
+	assert.equal( noted.length, 1, 'the record notes the death once' );
+	assert.equal( noted[ 0 ].who, dying.id );
+	assert.equal( noted[ 0 ].text, String( Math.floor( dying.lifespan ) ) );
+	assert.equal( noted[ 0 ].tick, dead.died, 'at the tick it died' );
+	const id = sim.addIslander();
+	assert.ok( id !== dying.id && ! sim.state.villagers.slice( 0, - 1 ).some( ( u ) => u.id === id ), 'a newcomer takes an id never used' );
+	const loaded = loadGame( sim.save(), input );
+	sim.step( 2 * HOUR );
+	loaded.step( 2 * HOUR );
+	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
+	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
+
+}
+
+// attributes: drawn once from the game's seed and the islander's id round its sex's mean, whole,
+// 0..100, the sexes overlapping; what one is now is its peak scaled by its age in whole years, and
+// the abilities move on birthdays only
+{
+
+	assert.deepEqual( drawAttributes( 3, 'v2', 'female' ), drawAttributes( 3, 'v2', 'female' ), 'a function of the seed and the id' );
+	assert.notDeepEqual( drawAttributes( 3, 'v2', 'female' ), drawAttributes( 3, 'v3', 'female' ), 'each its own' );
+	const stats = {};
+	for ( const sex of [ 'male', 'female' ] ) {
+
+		const all = Array.from( { length: 4000 }, ( _, i ) => drawAttributes( 9, `v${ i }`, sex ) );
+		for ( const a of ATTRIBUTES ) {
+
+			const xs = all.map( ( d ) => d[ a ] ), mean = xs.reduce( ( x, y ) => x + y, 0 ) / xs.length;
+			const sd = Math.sqrt( xs.reduce( ( x, y ) => x + ( y - mean ) ** 2, 0 ) / xs.length );
+			assert.ok( xs.every( ( x ) => Number.isInteger( x ) && x >= 0 && x <= 100 ), 'whole, 0..100' );
+			assert.ok( Math.abs( mean - MEANS[ sex ][ a ] ) < 0.6 && Math.abs( sd - 10 ) < 0.6, `${ sex } ${ a }: mean ${ mean.toFixed( 1 ) }, spread ${ sd.toFixed( 1 ) }` );
+			stats[ `${ sex } ${ a }` ] = { mean, min: Math.min( ...xs ), max: Math.max( ...xs ) };
+
+		}
+
+	}
+	assert.ok( stats[ 'male strength' ].mean > stats[ 'female strength' ].mean && stats[ 'female dexterity' ].mean > stats[ 'male dexterity' ].mean, 'men stronger, women defter, on average' );
+	assert.ok( stats[ 'male strength' ].min < stats[ 'female strength' ].max, 'their ranges overlap' );
+	const sim = newGame( input, { seed: 8, bodies: [ { sex: 'male', age: 69.5 } ] } );
+	const v = sim.state.villagers[ 0 ];
+	assert.deepEqual( v.attributes, drawAttributes( 8, v.id, 'male' ), 'a body\'s peaks are its draw' );
+	assert.equal( attributeNow( v, 'strength', 0 ), v.attributes.strength * ageing( 'strength', 69 ), 'now: the peak scaled by the age in whole years' );
+	const before = sim.ability( v, 'strength' );
+	sim.step( 0.5 * SECONDS_PER_YEAR - 1 );
+	assert.equal( sim.ability( v, 'strength' ), before, 'unchanged within a year of age' );
+	sim.step( 1 );
+	assert.equal( sim.ability( v, 'strength' ), attributeNow( v, 'strength', sim.state.systems.clock.tick ) / PEAK, 'worked out again on the birthday' );
+	assert.ok( sim.ability( v, 'strength' ) < before, 'weaker at 70' );
+	console.log( `attributes: drawn by sex round their means, spread 10 (men's strength ${ stats[ 'male strength' ].mean.toFixed( 1 ) }, women's ${ stats[ 'female strength' ].mean.toFixed( 1 ) }), scaled by age at birthdays` );
+
+}
+
+// the states and health: a need past its line is a state (an event as it starts and ends) that
+// slows walking and work; at 0 it harms health at its rate, scaled by constitution; nothing harming,
+// health comes back; low health is ill; health at 0 is death, of the harm that took the last of it
+{
+
+	// a game run on with everyone kept rested (sleep's own checks are below), an hour at a time
+	const rested = ( sim, ticks ) => {
+
+		for ( let left = ticks; left > 0; left -= HOUR ) {
+
+			for ( const u of sim.state.villagers ) u.needs.energy = NEED_MAX;
+			sim.step( Math.min( HOUR, left ) );
+
+		}
+
+	};
+	// one islander of a given constitution, standing, with no agent
+	const one = ( constitution, seed = 21 ) => {
+
+		const sim = newGame( input, { seed, bodies: [ { sex: 'male', age: 30 } ] } );
+		const v = sim.state.villagers[ 0 ];
+		v.attributes.constitution = constitution;
+		return { sim, v, events: () => sim.take() };
+
+	};
+	const { sim, v, events } = one( PEAK );
+	const walk = sim.ability( v, 'walk' ), fine = sim.ability( v, 'dexterity' );
+	sim.take();
+	v.needs.satiety = 21;
+	rested( sim, HOUR );
+	const started = events().filter( ( e ) => e.kind === 'state' );
+	assert.deepEqual( started.map( ( e ) => [ e.state, e.on ] ), [ [ 'hungry', true ] ], 'hungry starts, an event' );
+	assert.deepEqual( sim.statesOf( v ).map( ( st ) => st.id ), [ 'hungry' ] );
+	assert.ok( Math.abs( sim.ability( v, 'walk' ) - walk * HUNGRY_WALK ) < 1e-12 && Math.abs( sim.ability( v, 'dexterity' ) - fine * HUNGRY_WORK ) < 1e-12, 'hunger slows walking and work' );
+	assert.equal( v.health, HEALTH_MAX, 'and harms nothing above an empty stomach' );
+	v.needs.satiety = 0;
+	rested( sim, 6 * HOUR );
+	assert.ok( Math.abs( v.health - ( HEALTH_MAX - STARVING_HARM / 4 ) ) < 1e-6, `an empty stomach takes ${ STARVING_HARM } of health a day (${ v.health.toFixed( 3 ) } after 6 h)` );
+	v.needs.satiety = 100;
+	rested( sim, 1 );
+	assert.deepEqual( events().filter( ( e ) => e.kind === 'state' ).map( ( e ) => [ e.state, e.on ] ), [ [ 'hungry', false ] ], 'fed, hunger ends, an event' );
+	assert.equal( sim.ability( v, 'walk' ), walk, 'and walking is as before' );
+	const low = v.health;
+	rested( sim, 6 * HOUR - 1 );
+	assert.ok( Math.abs( v.health - ( low + RECOVERY_PER_DAY * ( 6 * HOUR - 1 ) / SECONDS_PER_GAME_DAY ) ) < 1e-6, 'nothing harming, health comes back at its rate' );
+	rested( sim, 24 * HOUR );
+	assert.equal( v.health, HEALTH_MAX, 'up to the top, no further' );
+
+	// constitution scales harm and recovery, and nothing else
+	const rate = ( c ) => {
+
+		const o = one( c );
+		o.v.needs.satiety = 0;
+		rested( o.sim, 6 * HOUR );
+		const harmed = HEALTH_MAX - o.v.health;
+		o.v.needs.satiety = 100;
+		rested( o.sim, 1 );
+		const from = o.v.health;
+		rested( o.sim, 6 * HOUR );
+		return { harmed: harmed * 4, healed: ( o.v.health - from ) * 4, satiety: o.v.needs.satiety };
+
+	};
+	const frail = rate( 30 ), hardy = rate( 70 );
+	assert.ok( Math.abs( frail.harmed - STARVING_HARM * harmFactor( 30 ) ) < 1e-3 && Math.abs( hardy.harmed - STARVING_HARM * harmFactor( 70 ) ) < 1e-3, `harm a day: ${ frail.harmed.toFixed( 2 ) } at constitution 30, ${ hardy.harmed.toFixed( 2 ) } at 70` );
+	assert.ok( Math.abs( frail.healed - RECOVERY_PER_DAY * recoveryFactor( 30 ) ) < 1e-3 && Math.abs( hardy.healed - RECOVERY_PER_DAY * recoveryFactor( 70 ) ) < 1e-3, 'recovery a day, the other way round' );
+	assert.equal( frail.satiety, hardy.satiety, 'the needs fall alike whatever the constitution' );
+
+	// ill below its line: every ability scaled
+	v.needs.satiety = 100;
+	rested( sim, 1 );
+	v.health = ILL_BELOW - 1;
+	const before = abilitiesOf( v, sim.state.systems.clock.tick, [] );
+	rested( sim, 1 );
+	assert.deepEqual( sim.statesOf( v ).map( ( st ) => st.id ), [ 'ill' ], 'low health is ill' );
+	assert.ok( Math.abs( sim.ability( v, 'strength' ) - before.strength * ILL_ABILITY ) < 1e-12, 'which slows everything' );
+
+	// death: of the harm that took the last of it, kept on the list of the dead, an event and a
+	// record entry with the cause; thirst's chain as hunger's
+	const death = ( set, keep = () => {} ) => {
+
+		const o = one( PEAK );
+		const session = new Session( input, null );
+		session.install( o.sim );
+		set( o.v );
+		let ticks = 0;
+		while ( o.sim.population() > 0 && ticks < 20 * 24 * HOUR ) {
+
+			keep( o.v );
+			o.v.needs.energy = NEED_MAX;
+			o.sim.step( 60 );
+			ticks += 60;
+			session.look( null );
+
+		}
+		const dead = o.sim.state.systems.life.dead[ 0 ];
+		const entry = session.record.entries.find( ( e ) => e.kind === 'died' );
+		return { days: ticks / 86400, cause: dead?.cause, entry };
+
+	};
+	const starved = death( ( u ) => {
+
+		u.needs.satiety = 0;
+		u.lifespan = 1000;
+
+	} );
+	assert.equal( starved.cause, 'starvation', 'an empty stomach kills by starvation' );
+	assert.ok( Math.abs( starved.days - HEALTH_MAX / STARVING_HARM ) < 0.01, `in ${ starved.days.toFixed( 2 ) } days` );
+	assert.equal( starved.entry.cause, 'starvation', 'the record notes the cause' );
+	const parched = death( ( u ) => {
+
+		u.needs.hydration = 0;
+		u.lifespan = 1000;
+
+	}, ( u ) => {
+
+		u.needs.satiety = 100;
+
+	} );
+	assert.equal( parched.cause, 'dehydration', 'no water kills by dehydration' );
+	assert.ok( Math.abs( parched.days - HEALTH_MAX / PARCHED_HARM ) < 0.01, `in ${ parched.days.toFixed( 2 ) } days` );
+	const both = death( ( u ) => {
+
+		u.needs.satiety = 0;
+		u.needs.hydration = 0;
+		u.lifespan = 1000;
+
+	}, ( u ) => {
+
+		u.needs.satiety = 0;
+
+	} );
+	assert.equal( both.cause, 'dehydration', 'two harms at once: the larger is the cause' );
+	assert.ok( Math.abs( both.days - HEALTH_MAX / ( STARVING_HARM + PARCHED_HARM ) ) < 0.01, 'and they add' );
+	const old = death( ( u ) => {
+
+		u.lifespan = 30.5;
+
+	} );
+	assert.equal( old.cause, OLD_AGE, 'old age, its own cause' );
+
+	// a loaded game finds the states afresh and starts none of them
+	const o = one( PEAK );
+	o.v.needs.satiety = 5;
+	rested( o.sim, 1 );
+	const loaded = loadGame( o.sim.save(), input );
+	assert.deepEqual( loaded.statesOf( loaded.state.villagers[ 0 ] ).map( ( st ) => st.id ), [ 'hungry' ], 'a loaded game finds the states' );
+	rested( loaded, HOUR );
+	rested( o.sim, HOUR );
+	assert.equal( loaded.take().filter( ( e ) => e.kind === 'state' ).length, 0, 'and starts none' );
+	assert.equal( loaded.save(), o.sim.save(), 'it plays on as the original' );
+	assert.equal( loaded.ability( loaded.state.villagers[ 0 ], 'walk' ), o.sim.ability( o.v, 'walk' ), 'its abilities worked out alike' );
+	console.log( `health: hunger and thirst as states that slow, then harm (${ STARVING_HARM } and ${ PARCHED_HARM } a day, by constitution ${ frail.harmed.toFixed( 1 ) } to ${ hardy.harmed.toFixed( 1 ) } for hunger); recovery; ill below ${ ILL_BELOW }; deaths by starvation in ${ starved.days.toFixed( 1 ) } days, dehydration in ${ parched.days.toFixed( 1 ) }, both at once of the larger, old age` );
+
+}
+
+// energy and sleep: energy falls awake; tired below its line slows walking and work; at 0 it harms
+// health like an empty stomach, and kills by exhaustion; nothing makes one sleep; sleeping on the
+// ground, wherever one stands, gives it back until rested; the stand-in sleeps about once a day
+{
+
+	const sim = newGame( input, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } );
+	const v = sim.state.villagers[ 0 ];
+	v.attributes.constitution = PEAK;
+	v.lifespan = 1000;
+	const walk = sim.ability( v, 'walk' ), heavy = sim.ability( v, 'strength' );
+	sim.step( HOUR );
+	assert.ok( Math.abs( NEED_MAX - v.needs.energy - ENERGY_PER_DAY / 24 ) < 1e-9, 'energy falls awake at its rate' );
+	v.needs.energy = CRITICAL_NEED + 0.5;
+	sim.take();
+	sim.step( HOUR );
+	assert.deepEqual( sim.take().filter( ( e ) => e.kind === 'state' ).map( ( e ) => [ e.state, e.on ] ), [ [ 'tired', true ] ], 'tired starts below the line' );
+	assert.ok( Math.abs( sim.ability( v, 'walk' ) - walk * TIRED_WALK ) < 1e-12 && Math.abs( sim.ability( v, 'strength' ) - heavy * TIRED_WORK ) < 1e-12, 'and slows walking and work' );
+	v.needs.energy = 0;
+	v.needs.satiety = NEED_MAX;
+	const health = v.health;
+	sim.step( 6 * HOUR );
+	assert.equal( v.needs.energy, 0, 'awake, nothing makes one sleep' );
+	assert.ok( Math.abs( health - v.health - EXHAUSTED_HARM / 4 ) < 1e-6, 'no energy left harms health at its rate' );
+
+	// asleep where it stands: energy back at its rate until rested, then awake
+	const at = { ...v.pos };
+	assert.deepEqual( act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] ), [ { ok: true, value: 'under way' } ], 'sleep anywhere: the ground is where one stands' );
+	assert.deepEqual( v.action.call.args, { action: 'sleep', place: 'ground' } );
+	sim.step( HOUR );
+	// (within a tick's fall: the first tick's fall clamps at 0)
+	assert.ok( Math.abs( v.needs.energy - SLEEP_PER_DAY / 24 ) < 0.01, `asleep, energy comes back ${ SLEEP_PER_DAY / 24 } an hour` );
+	let slept = HOUR;
+	while ( v.action ) {
+
+		sim.step( 60 );
+		slept += 60;
+
+	}
+	assert.deepEqual( v.last.result, { ok: true, value: 'woke rested' }, 'awake once rested' );
+	assert.equal( v.needs.energy, NEED_MAX );
+	assert.ok( Math.abs( slept - NEED_MAX / SLEEP_PER_DAY * 86400 ) <= 60, `${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full` );
+	assert.deepEqual( v.pos, at, 'where it lay down' );
+
+	// exhaustion kills like hunger, by its own cause
+	const tired = newGame( input, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = tired.state.villagers[ 0 ];
+	u.attributes.constitution = PEAK;
+	u.lifespan = 1000;
+	u.needs.energy = 0;
+	let days = 0;
+	while ( tired.population() > 0 ) {
+
+		u.needs.satiety = NEED_MAX;
+		tired.step( 60 );
+		days += 60 / 86400;
+
+	}
+	assert.equal( tired.state.systems.life.dead[ 0 ].cause, 'exhaustion', 'no sleep at all kills by exhaustion' );
+	assert.ok( Math.abs( days - HEALTH_MAX / EXHAUSTED_HARM ) < 0.01, `in ${ days.toFixed( 2 ) } days` );
+
+	// the stand-in sleeps about once a day and never gets tired (when it sleeps drifts: its cycle of
+	// waking and sleeping is shorter than a day)
+	const game = newGame( input, { seed: 2 } );
+	game.agent = new StandInAgent();
+	let lowest = NEED_MAX, nights = 0;
+	for ( let t = 0; t < 4 * 24 * HOUR; t ++ ) {
+
+		game.step( 1 );
+		for ( const w of game.state.villagers ) lowest = Math.min( lowest, w.needs.energy );
+		for ( const e of game.take() ) if ( e.kind === 'began' && e.call.args?.action === 'sleep' ) nights ++;
+
+	}
+	assert.ok( nights >= 3 * game.population() && lowest > CRITICAL_NEED, `the stand-in sleeps (${ nights } sleeps in 4 days for ${ game.population() }), energy never below ${ lowest.toFixed( 1 ) }` );
+	console.log( `energy: falls ${ ENERGY_PER_DAY / 24 } an hour awake; tired, then harmed and dead of exhaustion in ${ days.toFixed( 1 ) } days without sleep; asleep on the ground ${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full; the stand-in sleeps about once a day, energy at least ${ lowest.toFixed( 0 ) }` );
+
+}
+
+// the stand-in kept from something (the player's `refuses`) does the next thing instead: kept
+// from eating, it still sleeps and does not fish for more; kept from sleeping, it still eats
+{
+
+	const thoughts = ( refused, set ) => {
+
+		const sim = newGame( input, { seed: 3, bodies: [ { sex: 'male', age: 30 } ] } );
+		const [ a ] = sim.state.villagers;
+		set( a );
+		const agent = new StandInAgent( ( who, call ) => ( call.tool === 'do' ? call.args.action : call.tool ) === refused );
+		return agent.think( perceive( sim, a ), a.id ).map( ( c ) => c.tool === 'do' ? c.args.action : c.tool );
+
+	};
+	const hungry = ( a ) => {
+
+		a.needs.satiety = 10;
+		a.bag = { fish: 1 };
+
+	};
+	assert.deepEqual( thoughts( null, hungry ), [ 'use' ], 'hungry with a fish: it eats' );
+	assert.deepEqual( thoughts( 'use', hungry ), [ 'wait' ], 'kept from eating: it does not fish for more' );
+	assert.deepEqual( thoughts( 'use', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'sleep' ], 'kept from eating, tired: it sleeps' );
+	assert.deepEqual( thoughts( 'sleep', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'use' ], 'kept from sleeping: it eats' );
+	assert.deepEqual( thoughts( 'sleep', ( a ) => ( a.needs.energy = 10 ) ), [ 'go' ], 'kept from sleeping, tired and fed: it works' );
+	console.log( 'stand-in kept from something: from eating it waits or sleeps, from sleeping it eats or works' );
+
+}
+
+// the air and the body temperature: the island's air from the seed and the time, continuous, coldest
+// at sunrise and warmest after noon, within the bearable range on every day; the body temperature
+// unmoved within the range, drifting outside it by how far, the cold and the heat mirrored, back
+// toward normal within it; cold and hot as states that slow, then harm and kill; keeping warm and
+// keeping cool each cost a need
+{
+
+	// the island's air over sixty days of seed 4: each minute, the second before it and the second
+	// after, so every seam between its stretches (midnight, the coldest hour, the warmest: each a
+	// whole minute) is crossed; and its extremes
+	let low = Infinity, high = - Infinity, jump = 0, seam = 0, coldest = 0, warmest = 0;
+	const means = new Set(), seams = new Set( [ 0, COLDEST_HOUR * HOUR, WARMEST_HOUR * HOUR ] );
+	for ( let t = 60; t < 60 * 86400; t += 60 ) {
+
+		// the second before a seam is the last of one stretch, the second at it the first of the next
+		const a = islandAir( 4, t ), before = islandAir( 4, t - 1 ), after = islandAir( 4, t + 1 );
+		jump = Math.max( jump, Math.abs( a - before ), Math.abs( after - a ) );
+		if ( seams.has( t % 86400 ) ) seam = Math.max( seam, Math.abs( a - before ) );
+		if ( a < low ) [ low, coldest ] = [ a, t % 86400 ];
+		if ( a > high ) [ high, warmest ] = [ a, t % 86400 ];
+		if ( t % 86400 === 0 ) means.add( islandAir( 4, t + 10 * HOUR ).toFixed( 3 ) );
+
+	}
+	assert.ok( seam < 0.001, `continuous across midnight, the coldest hour and the warmest (at most ${ seam.toExponential( 1 ) } °C a second at a seam)` );
+	assert.ok( jump < 0.001, `continuous, across days too (at most ${ jump.toExponential( 1 ) } °C a second)` );
+	assert.ok( low >= AIR_MEAN - DAY_SPREAD - AIR_SWING / 2 - 1e-9 && high <= AIR_MEAN + DAY_SPREAD + AIR_SWING / 2 + 1e-9, `within the island's range (${ low.toFixed( 1 ) } to ${ high.toFixed( 1 ) } °C)` );
+	assert.ok( low > BEARABLE.low && high < BEARABLE.high, 'which the bearable range holds: no body temperature moves in today\'s air' );
+	assert.ok( coldest === 6 * HOUR && warmest === 14 * HOUR, 'coldest at sunrise, warmest at two' );
+	assert.ok( means.size > 50, 'each day its own' );
+	assert.equal( islandAir( 4, 12345 ), islandAir( 4, 12345 ), 'a function of the seed and the time' );
+
+	// one islander in a fixed air, kept fed and rested
+	const body = ( air, constitution = PEAK ) => {
+
+		const sim = newGame( input, { seed: 41, bodies: [ { sex: 'male', age: 30 } ] } );
+		const v = sim.state.villagers[ 0 ];
+		v.attributes.constitution = constitution;
+		v.lifespan = 1000;
+		sim.airOverride = air;
+		const run = ( ticks ) => {
+
+			for ( let left = ticks; left > 0; left -= 60 ) {
+
+				v.needs.satiety = NEED_MAX;
+				v.needs.energy = NEED_MAX;
+				sim.step( Math.min( 60, left ) );
+
+			}
+
+		};
+		return { sim, v, run };
+
+	};
+	const within = body( BEARABLE.low + 1 );
+	within.run( 6 * HOUR );
+	assert.equal( within.v.temperature, NORMAL_BODY, 'within the bearable range the body temperature holds' );
+	const drift = ( air ) => {
+
+		const o = body( air );
+		o.run( HOUR );
+		return o.v.temperature - NORMAL_BODY;
+
+	};
+	assert.ok( Math.abs( drift( BEARABLE.low - 5 ) + 5 * DRIFT_PER_HOUR ) < 1e-9, 'five degrees below it, the body cools at five times the drift an hour' );
+	assert.ok( Math.abs( drift( BEARABLE.high + 5 ) - 5 * DRIFT_PER_HOUR ) < 1e-9, 'five above, it warms as fast: the cold and the heat mirrored' );
+	const back = body( 20 );
+	back.v.temperature = 33;
+	back.run( 2 * HOUR );
+	assert.ok( Math.abs( back.v.temperature - ( 33 + 2 * RECOVERY_PER_HOUR ) ) < 1e-9, 'back within the range, it returns toward normal at its rate' );
+	back.run( 6 * HOUR );
+	assert.equal( back.v.temperature, NORMAL_BODY, 'and stops there' );
+
+	// the states, both ends, and their deaths
+	const exposure = ( air, constitution = PEAK ) => {
+
+		const o = body( air, constitution );
+		const walk = o.sim.ability( o.v, 'walk' ), fine = o.sim.ability( o.v, 'dexterity' ), heavy = o.sim.ability( o.v, 'strength' );
+		const seen = {};
+		let hours = 0;
+		while ( o.sim.population() > 0 ) {
+
+			o.run( 60 );
+			hours += 60 / HOUR;
+			for ( const st of o.sim.statesOf( o.v ) ) {
+
+				if ( seen[ st.id ] ) continue;
+				seen[ st.id ] = { at: hours, temperature: o.v.temperature, walk: o.sim.ability( o.v, 'walk' ) / walk, fine: o.sim.ability( o.v, 'dexterity' ) / fine, heavy: o.sim.ability( o.v, 'strength' ) / heavy };
+
+			}
+			if ( seen.harm === undefined && o.v.health < HEALTH_MAX ) seen.harm = { at: hours, temperature: o.v.temperature };
+
+		}
+		return { seen, hours, cause: o.sim.state.systems.life.dead[ 0 ].cause };
+
+	};
+	const cold = exposure( 0 ), hot = exposure( BEARABLE.high + ( BEARABLE.low - 0 ) );
+	assert.ok( cold.seen.cold.temperature < COLD_BELOW && cold.seen.cold.temperature > COLD_BELOW - 0.02, 'cold starts below its line' );
+	assert.ok( Math.abs( cold.seen.cold.heavy - COLD_WORK ) < 1e-9 && Math.abs( cold.seen.cold.fine - COLD_FINE ) < 1e-9 && cold.seen.cold.walk === 1, 'and slows work, fine work the most' );
+	assert.ok( cold.seen.harm.temperature < FREEZING_BELOW + 0.02, 'harm starts below the freezing line' );
+	assert.equal( cold.cause, 'cold', 'the cold kills by the cold' );
+	assert.ok( hot.seen.hot.temperature > HOT_ABOVE && hot.seen.hot.temperature < HOT_ABOVE + 0.02, 'hot starts above its line' );
+	assert.ok( Math.abs( hot.seen.hot.heavy - HOT_WORK ) < 1e-9 && Math.abs( hot.seen.hot.walk - HOT_WALK ) < 1e-9, 'and slows work and walking' );
+	assert.ok( hot.seen.harm.temperature > HEATSTROKE_ABOVE - 0.02, 'harm starts above the heatstroke line' );
+	assert.equal( hot.cause, 'heat', 'the heat kills by the heat' );
+	const expected = ( NORMAL_BODY - FREEZING_BELOW ) / ( DRIFT_PER_HOUR * BEARABLE.low ) + 24 * HEALTH_MAX / EXPOSURE_HARM;
+	assert.ok( Math.abs( cold.hours - expected ) < 0.1, `ten degrees below the range, dead of cold in ${ cold.hours.toFixed( 1 ) } h` );
+	const frail = exposure( 0, 30 ), hardy = exposure( 0, 70 );
+	assert.equal( frail.seen.cold.at, hardy.seen.cold.at, 'constitution changes neither the bearable range nor the drift' );
+	assert.ok( frail.hours < cold.hours && cold.hours < hardy.hours, `but how long the harm takes (${ frail.hours.toFixed( 0 ) }, ${ cold.hours.toFixed( 0 ) } and ${ hardy.hours.toFixed( 0 ) } h at constitution 30, 50 and 70)` );
+
+	// keeping warm costs satiety; keeping cool costs hydration, whose fall is 0 today, so a need of
+	// the check's own with a fall shows the heat's side
+	const fall = ( air, need ) => {
+
+		const o = body( air );
+		o.v.needs[ need ] = 90;
+		o.sim.step( HOUR );
+		return 90 - o.v.needs[ need ];
+
+	};
+	assert.ok( Math.abs( fall( 25, 'satiety' ) - SATIETY_PER_DAY / 24 ) < 1e-9, 'in the comfort band, satiety falls at its rate' );
+	assert.ok( Math.abs( fall( COMFORT_LOW - 10, 'satiety' ) - SATIETY_PER_DAY / 24 * ( 1 + 10 * SATIETY_COLD ) ) < 1e-9, 'ten degrees below it, faster by its cold cost' );
+	assert.ok( Math.abs( fall( COMFORT_HIGH + 5, 'satiety' ) - SATIETY_PER_DAY / 24 ) < 1e-9, 'heat costs it nothing' );
+	assert.equal( fall( COMFORT_HIGH + 10, 'hydration' ), 0, 'hydration does not fall yet, heat or not' );
+	const undo = register( { needs: [ { id: 'sweat', start: 80, perDay: 96, heatCost: 0.05 } ] } );
+	try {
+
+		assert.ok( Math.abs( fall( COMFORT_HIGH + 10, 'sweat' ) - 4 * 1.5 ) < 1e-9 && Math.abs( fall( 25, 'sweat' ) - 4 ) < 1e-9, 'a need with a heat cost falls faster above the band, as satiety below it' );
+
+	} finally {
+
+		undo();
+
+	}
+	console.log( `warmth: the island's air ${ low.toFixed( 1 ) } to ${ high.toFixed( 1 ) } °C over sixty days, continuous, within the bearable ${ BEARABLE.low } to ${ BEARABLE.high }; the body temperature held within it, drifting outside it the same both ways; cold and hot slow, then kill (at 0 °C in ${ cold.hours.toFixed( 0 ) } h, at ${ BEARABLE.high + BEARABLE.low } °C in ${ hot.hours.toFixed( 0 ) } h; constitution 30 to 70: ${ frail.hours.toFixed( 0 ) } to ${ hardy.hours.toFixed( 0 ) } h); keeping warm and cool each cost a need` );
+
+}
+
+console.log( `verify-islanders: all checks passed (${ assertions() } assertions)` );

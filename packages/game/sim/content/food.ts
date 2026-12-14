@@ -1,13 +1,20 @@
+import { allWork } from '../abilities.ts';
 import { bagOf, bring, room } from '../items.ts';
-import { raiseNeed } from '../needs.ts';
+import { CRITICAL_NEED, raiseNeed } from '../needs.ts';
 import { register } from '../registry.ts';
 
 // Food: hunger (the need `satiety`), the fish that answers it, and fishing at the shore (shore.ts).
 //
-// - satiety: falls SATIETY_PER_DAY a game day from its start of 80 (fed, not full).
+// - satiety: falls SATIETY_PER_DAY a game day from its start of 80 (fed, not full), SATIETY_COLD
+//   faster for each degree of air below the comfort band (keeping warm: warmth.ts).
+// - hungry, a state (states.ts): at or below the critical line (needs.ts CRITICAL_NEED) the
+//   islander works at HUNGRY_WORK and walks at HUNGRY_WALK; at 0 it loses STARVING_HARM of health a
+//   day (health.ts), recorded as starvation if that kills it.
 // - fish: `eat` raises satiety by FISH_SATIETY.
-// - `fish` at the shore takes FISH_SECONDS and brings a fish by chance (the seeded generator, at
-//   its end); a full bag refuses it, and one filled meanwhile ends it failed.
+// - `fish` at the shore takes FISH_SECONDS of an ordinary adult's fine work (fishing leans on
+//   dexterity: its time is FISH_SECONDS over the islander's ability, abilities.ts, as it begins)
+//   and brings a fish by chance (the seeded generator, at its end); a full bag refuses it, and one
+//   filled meanwhile ends it failed.
 //
 // The rates come from the game's day, so a day of play has a person's rhythm: someone eats about
 // every 12 hours. Satiety falls 72 a day (3 an hour) and a fish gives 36: one every 12 game hours,
@@ -21,9 +28,18 @@ export const SATIETY_PER_DAY = 72;
 export const FISH_SATIETY = 36;
 export const FISH_SECONDS = 20 * 60;
 export const FISH_CHANCE = 0.5;
+/** what hunger leaves of work and of walking (first values) */
+export const HUNGRY_WORK = 0.8, HUNGRY_WALK = 0.9;
+/** how much faster satiety falls for each degree of air below the comfort band: keeping warm
+ * (warmth.ts; first value) */
+export const SATIETY_COLD = 0.03;
+/** health lost a game day on an empty stomach (first value) */
+export const STARVING_HARM = 20;
 
 register( {
-	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY } ],
+	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY, coldCost: SATIETY_COLD } ],
+	states: [ { id: 'hungry', holds: ( v ) => v.needs.satiety <= CRITICAL_NEED, effects: { walk: HUNGRY_WALK, ...allWork( HUNGRY_WORK ) },
+		harm: { while: ( v ) => v.needs.satiety <= 0, perDay: STARVING_HARM, cause: 'starvation' } } ],
 	items: [ { id: 'fish', uses: { eat: ( body ) => {
 
 		raiseNeed( body.needs, 'satiety', FISH_SATIETY );
@@ -32,7 +48,7 @@ register( {
 	} } } ],
 	options: [ { id: 'fish', at: 'shore', make: () => ( {
 		open: () => true,
-		start: ( _sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: FISH_SECONDS },
+		start: ( sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: Math.ceil( FISH_SECONDS / sim.ability( body, 'dexterity' ) ) },
 		finish: ( sim, body ) => {
 
 			if ( sim.random() >= FISH_CHANCE ) return { ok: true, value: 'caught nothing' };

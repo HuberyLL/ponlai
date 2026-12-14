@@ -63,9 +63,10 @@ package's entry points (rule 11).
   and they pass the land's data to the render pipeline.
 - **The game** (`packages/game/`) is the game at `/`, in three parts:
   - The rules (`sim/`): the simulation in plain TypeScript, with no three.js or DOM. One tick is one
-    game second, the state is saved whole, and one seeded random generator makes every random choice.
-    The rules own the current state and decide what happened (the events). The core is generic: the
-    content is registered definitions (rule 7).
+    game second, the state is saved whole, and every random choice comes from the game's seed: its
+    seeded generator, or a draw of the seed and a key (an islander's id, a day) that leaves the
+    generator's draws as they were. The rules own the current state and decide what happened (the
+    events). The core is generic: the content is registered definitions (rule 7).
   - The session (`Session.ts`): the rules run as a game, without a browser page. The session owns
     the order in which listeners hear what happened, and what is saved. Everything it does is a
     function of the calls made to it.
@@ -167,7 +168,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/island/look/` | The island's values for the look's tables. |
 | `packages/island/debug/` | The wind's arrows and probe, and the chunks' borders. |
 | `packages/game/` | The game's session, record, save, browser host and placement. |
-| `packages/game/sim/` | The headless rules: the islanders, their actions, needs and places, and the events. |
+| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, and the events. |
 | `packages/game/sim/content/` | The game's content as registered definitions. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |

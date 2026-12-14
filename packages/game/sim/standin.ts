@@ -16,6 +16,8 @@ import { BAG_CAPACITY } from './items.ts';
 //   (needs.ts): nothing on the island gives water yet.
 // - having walked over to someone (its last action a `go` to a person in sight, arrived) with a
 //   fish in the bag: give them one.
+// - tired (energy below SLEEPY), or at night (NIGHT to MORNING) with energy below RESTED: sleep
+//   where it stands, until rested; before it fetches food it has none of at hand.
 // - having heard HUNGRY_WORDS from someone in sight, fed and carrying a fish: give them one at
 //   once if they are beside it, else go to them.
 // - then a construction site in sight (a place that shows its construction, buildings.ts): build
@@ -27,8 +29,14 @@ import { BAG_CAPACITY } from './items.ts';
 //
 // The fish is the only item there is, so a bag with no fish in it is never full. It never follows
 // anyone (the language model will).
+//
+// What the player keeps an islander from (`refuses`, tools/game/play-game.mjs `--forbid`) it never
+// chooses: a rule whose call is refused does not apply, and the next one does, as a person kept from
+// eating still sleeps and works. Hungry with a fish it may not eat, it does not fish for more.
 
 const HUNGRY = 60;
+// when it goes to sleep: energy below SLEEPY at any hour, below RESTED from NIGHT to MORNING
+const SLEEPY = 30, RESTED = 70, NIGHT = 22, MORNING = 6;
 // what it says: content, like the islanders' names (Sim.ts NAMES), in the language the islanders
 // speak, not the interface's words
 export const HUNGRY_WORDS = '我饿了';
@@ -56,32 +64,52 @@ const at = ( p: Perception, id: string ) => p.atHand.some( ( h ) => h.place === 
 
 export class StandInAgent implements Agent {
 
-	think( p: Perception ): ToolCall[] {
+	/** `refuses`: whether the player keeps an islander from a call now (none, by default). */
+	private readonly refuses: ( who: string, call: ToolCall ) => boolean;
 
-		const calls = this.decide( p );
+	constructor( refuses: ( who: string, call: ToolCall ) => boolean = () => false ) {
+
+		this.refuses = refuses;
+
+	}
+
+	think( p: Perception, who = '' ): ToolCall[] {
+
+		const ok = ( call: ToolCall | null ) => call !== null && ! this.refuses( who, call );
+		const calls = this.decide( p, ok );
 		return p.noticed.some( ( n ) => 'gave' in n ) ? [ say( THANKS_WORDS ), ...calls ] : calls;
 
 	}
 
-	private decide( p: Perception ): ToolCall[] {
+	private decide( p: Perception, ok: ( call: ToolCall | null ) => boolean ): ToolCall[] {
 
-		const call = this.respond( p );
+		const call = this.respond( p, ok );
 		if ( call ) return [ call ];
+		const night = p.time.hour >= NIGHT || p.time.hour < MORNING;
+		const sleep = doAt( 'sleep' );
+		if ( ( number( p.body.energy ) < SLEEPY || ( night && number( p.body.energy ) < RESTED ) ) && ok( sleep ) ) return [ sleep ];
 		// hungry, with nothing to eat at hand: off to fish, saying so
-		if ( number( p.body.satiety ) < HUNGRY ) return at( p, 'shore' ) ? [ doAt( 'fish' ) ] : [ say( HUNGRY_WORDS ), go( 'shore' ) ];
-		return [ this.work( p ) ];
+		if ( number( p.body.satiety ) < HUNGRY && ( p.body.bag.fish ?? 0 ) === 0 ) {
+
+			if ( at( p, 'shore' ) && ok( doAt( 'fish' ) ) ) return [ doAt( 'fish' ) ];
+			if ( ! at( p, 'shore' ) && ok( go( 'shore' ) ) ) return [ say( HUNGRY_WORDS ), go( 'shore' ) ];
+
+		}
+		const work = this.work( p );
+		return [ ok( work ) ? work : wait( IDLE_SECONDS ) ];
 
 	}
 
 	/** Eating what is at hand, and giving to those who need it; null: nothing of the kind to do. */
-	private respond( p: Perception ): ToolCall | null {
+	private respond( p: Perception, ok: ( call: ToolCall | null ) => boolean ): ToolCall | null {
 
 		const fish = p.body.bag.fish ?? 0;
 		if ( number( p.body.satiety ) < HUNGRY ) {
 
-			if ( fish > 0 ) return use( 'fish' );
+			if ( fish > 0 ) return ok( use( 'fish' ) ) ? use( 'fish' ) : null;
 			const chest = p.seen.find( ( s ) => s.kind === 'chest' && at( p, s.place ) && number( ( s.shows?.items as Record<string, unknown> | undefined )?.fish ) > 0 );
-			return chest ? { tool: 'do', args: { action: 'take', place: chest.place, item: 'fish', count: 1 } } : null;
+			const take: ToolCall | null = chest ? { tool: 'do', args: { action: 'take', place: chest.place, item: 'fish', count: 1 } } : null;
+			return ok( take ) ? take : null;
 
 		}
 		if ( fish === 0 ) return null;
@@ -89,10 +117,11 @@ export class StandInAgent implements Agent {
 		// walked over to someone: hand them the fish
 		const last = p.last;
 		const to = ( last?.call.args as Record<string, unknown> | undefined )?.place;
-		if ( last?.call.tool === 'go' && last.result.ok && person( to ) && at( p, String( to ) ) ) return giveFish( String( to ) );
+		if ( last?.call.tool === 'go' && last.result.ok && person( to ) && at( p, String( to ) ) && ok( giveFish( String( to ) ) ) ) return giveFish( String( to ) );
 		// someone in sight said they are hungry
 		const asker = p.noticed.find( ( n ) => 'said' in n && n.said === HUNGRY_WORDS && person( n.who ) );
-		if ( asker ) return at( p, asker.who ) ? giveFish( asker.who ) : go( asker.who );
+		const help = asker ? at( p, asker.who ) ? giveFish( asker.who ) : go( asker.who ) : null;
+		if ( ok( help ) ) return help;
 		return null;
 
 	}
