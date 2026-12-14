@@ -2,7 +2,8 @@
 //
 // Plain data shared by the island simulation, its view, the debug panel and the tests. Nothing here
 // imports three.js or touches the DOM: the simulation runs headless in node as well as in the
-// page. Everything in SimState is JSON, so a save is the state itself.
+// page. Everything in SimState is JSON: its systems are saved as they are, and each islander and
+// building as a thing (SimSave, Sim.ts `save`), so whatever the state holds is saved.
 //
 // Node runs the simulation's TypeScript by stripping the types, so files under packages/game/sim
 // import types with `import type` and use only erasable syntax (no enums, namespaces or
@@ -14,10 +15,6 @@ export interface Vec2 { x: number; z: number }
 
 /** A cell of the simulation's ground grid: column i along +x, row j along +z. */
 export interface Cell { i: number; j: number }
-
-/** The save's shape this build writes (../save.ts): a change to what is saved bumps it. Kept with the
- * simulation, which stamps its state with it, so the headless simulation needs no part of the save. */
-export const SAVE_VERSION = 24;
 
 export type EntityId = string;
 /** one tick is one game second */
@@ -73,7 +70,8 @@ export interface Departed {
 	died: number;
 }
 
-/** need id to its level, the needs registered in their order (registry.ts, needs.ts) */
+/** need id to its level, the needs registered in their order (registry.ts, needs.ts; a body loaded
+ * from a save written before a need was registered has it after the others: needs.ts fillNeeds) */
 export type Needs = Record<string, number>;
 
 /** item kind to count; a kind is present only while its count is above zero */
@@ -114,23 +112,53 @@ export interface BuildingState {
 	items: Items;
 }
 
+/** The state the simulation's systems keep for themselves, each under its own name: the game's
+ * clock, its seeded generator, the list of the dead and the buildings' count. A save keeps the object
+ * as it is, keys it does not know included. */
+export interface SimSystems {
+	clock: {
+		/** game seconds since the game began */
+		tick: number;
+		/** hour of day at tick 0 */
+		startHour: number;
+	};
+	rng: {
+		/** the game's seed (not the world's) */
+		seed: number;
+		/** the seeded generator's state (rng.ts) */
+		state: number;
+	};
+	life: {
+		/** the islanders who died, in the order they died */
+		dead: Departed[];
+	};
+	buildings: {
+		/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
+		placed: Record<string, number>;
+	};
+}
+
 export interface SimState {
-	/** the save's version it was written with (SAVE_VERSION) */
-	version: number;
-	seed: number;
-	/** game seconds since the game began */
-	tick: number;
-	/** hour of day at tick 0 */
-	startHour: number;
-	/** the seeded generator's state */
-	rng: number;
+	/** each system's own state (SimSystems) */
+	systems: SimSystems;
 	villagers: Villager[];
-	/** the islanders who died, in the order they died */
-	dead: Departed[];
 	/** what the player placed, in the order placed */
 	buildings: BuildingState[];
-	/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
-	placed: Record<string, number>;
+}
+
+/** One thing as a save holds it: its id, its kind (`person` for an islander, a building's kind)
+ * and the rest of what it is (its state, under the same keys as in SimState). */
+export interface SavedThing {
+	id: EntityId;
+	kind: string;
+	state: Record<string, unknown>;
+}
+
+/** The simulation's part of a save (Sim.ts `save`, `loadGame`): its systems as they are, and its
+ * islanders, then its buildings, as things in their order. */
+export interface SimSave {
+	systems: SimSystems;
+	things: SavedThing[];
 }
 
 /**

@@ -90,7 +90,7 @@ for ( let i = 0; i < 64; i ++ ) {
 
 // ------------------------------------------------------------------ names
 assert.deepEqual( worldName( { seed: 'Ponlai', size: 'large' } ), { seed: 'Ponlai', size: 'large' } );
-assert.deepEqual( worldName( { seed: '1', size: 'small', generator: 1 } ), { seed: '1', size: 'small' }, 'a name is taken out of a save\'s world' );
+assert.deepEqual( worldName( { seed: '1', size: 'small', land: 1 } ), { seed: '1', size: 'small' }, 'a name is taken out of a save\'s world' );
 for ( const bad of [ null, 7, 'Ponlai', {}, { seed: 1, size: 'medium' }, { seed: '', size: 'medium' }, { seed: ' 1', size: 'medium' }, { seed: '１', size: 'medium' }, { seed: long, size: 'medium' }, { seed: '1', size: 'huge' }, { seed: '1' } ] ) {
 
 	assert.equal( worldName( bad ), null, `not a name: ${ JSON.stringify( bad )?.slice( 0, 40 ) }` );

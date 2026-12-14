@@ -180,7 +180,7 @@ export class GameDebug {
 	// them, placeholder names for the rest.
 	private placeholderDays(): void {
 
-		const game = this.game, ids = game.sim.state.villagers.map( ( v ) => v.id ), startHour = game.sim.state.startHour;
+		const game = this.game, ids = game.sim.state.villagers.map( ( v ) => v.id ), startHour = game.sim.state.systems.clock.startHour;
 		const who = ( n: number | 'player' | 'island' ) => typeof n === 'number' ? ids[ n ] ?? `~${ PLACEHOLDER_NAMES[ n ] }` : n;
 		for ( const { day, minute, ...e } of PLACEHOLDER_DAYS ) {
 

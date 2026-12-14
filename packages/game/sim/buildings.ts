@@ -14,9 +14,9 @@ import type { BuildingState, SimState, Vec2 } from './types.ts';
 // no kind. Placing is generic (`placeBuilding`, refused by `blueprintRefusal`): a building needs
 // open main ground with a clear ring round its footprint (CLEAR_RING, so it can never cut the main
 // ground in two) and no body standing on it; any number of a kind may stand. Each building's id is
-// its kind's name and a count of that kind ever placed (SimState.placed): chest1, chest2. An id is
-// never reused, so it stays the same across saves and the agent names the place by it (`go`,
-// `do`).
+// its kind's name and a count of that kind ever placed (SimState.systems.buildings.placed): chest1,
+// chest2. An id is never reused, so it stays the same across saves and the agent names the place
+// by it (`go`, `do`).
 //
 // The player plans, the islanders build (docs/design/game-design.md, "Building"). A placed building is a
 // blueprint: a construction site, the place with its id, which blocks its footprint from the
@@ -38,8 +38,8 @@ const REACH = 0.9;
 /** a building's stage, from its progress */
 export type Stage = 'planned' | 'building' | 'built';
 
-// a placed building's kind: placed only of a kind there is (a save of another version is never
-// loaded: ../save.ts)
+// a placed building's kind: placed only of a kind there is (a save holding a kind this build does
+// not know is never loaded: Sim.ts `knowsThing`)
 function kindOf( b: BuildingState ): BuildingDef {
 
 	return buildingKind( b.kind ) as BuildingDef;
@@ -65,11 +65,11 @@ export function blueprintRefusal( sim: Sim, kind: string, p: Vec2 ): string | nu
 
 }
 
-/** A new building's state at a point, its id the next of its kind (counted in state.placed). */
+/** A new building's state at a point, its id the next of its kind (counted in state.systems.buildings.placed). */
 export function newBuilding( state: SimState, kind: string, x: number, z: number ): BuildingState {
 
-	const n = ( state.placed[ kind ] ?? 0 ) + 1;
-	state.placed[ kind ] = n;
+	const n = ( state.systems.buildings.placed[ kind ] ?? 0 ) + 1;
+	state.systems.buildings.placed[ kind ] = n;
 	return { id: `${ kind }${ n }`, kind, x, z, worked: 0, items: {} };
 
 }
@@ -83,7 +83,7 @@ export function placeBuilding( sim: Sim, kind: string, p: Vec2 ): string | null 
 	const building = newBuilding( sim.state, kind, p.x, p.z );
 	sim.state.buildings.push( building );
 	sim.grid.obstruct( p.x, p.z, kindOf( building ).radius );
-	sim.emit( { kind: 'placed', tick: sim.state.tick, building: building.id, of: kind } );
+	sim.emit( { kind: 'placed', tick: sim.state.systems.clock.tick, building: building.id, of: kind } );
 	return null;
 
 }
@@ -123,7 +123,7 @@ export function work( sim: Sim, b: BuildingState ): boolean {
 
 	b.worked ++;
 	if ( b.worked < kindOf( b ).work ) return false;
-	sim.emit( { kind: 'built', tick: sim.state.tick, building: b.id, of: b.kind } );
+	sim.emit( { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
 	return true;
 
 }

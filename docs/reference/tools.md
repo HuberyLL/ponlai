@@ -159,7 +159,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | --- | --- |
 | What the islanders do over days of play, how the needs and the stock develop, how an agent plays | `tools/game/play-game.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
-| The game's save: a round trip of the simulation, the save file, a session read back | `tools/game/verify-save.mjs` |
+| The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the sample saves | `tools/game/verify-save.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
 | Whether each colour-vision mode keeps the interface's state colours apart | `tools/game/verify-palette.mjs` |

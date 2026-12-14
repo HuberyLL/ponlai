@@ -89,7 +89,7 @@ export function personPlace( sim: Sim, v: Villager ): Place {
 		reaches: ( k ) => k >= 0 && planar( grid.centreX( k ) - p.x, grid.centreZ( k ) - p.z ) <= PERSON_REACH,
 		near: () => cellsWithin( grid, p, PERSON_REACH ),
 		distance: ( q ) => distance( q, p ),
-		shows: () => ( { name: v.name, age: Math.floor( ageOf( v, sim.state.tick ) ), doing: doingOf( v ) } ),
+		shows: () => ( { name: v.name, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ), doing: doingOf( v ) } ),
 		moves: PERSON_REACH,
 		options: optionsAt( 'person', v ),
 	};

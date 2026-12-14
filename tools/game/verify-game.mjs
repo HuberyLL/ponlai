@@ -78,7 +78,7 @@ import { cellsWithin, shoreMask } from '../../packages/game/sim/ground.ts';
 import { exp, log, planar } from '../../packages/game/sim/maths.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { HOUR, farthestOpen, importCatalogues, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run } from './game-fixture.mjs';
 
 // ------------------------------------------------------------------ clock and ticks
 
@@ -87,7 +87,7 @@ import { HOUR, farthestOpen, importCatalogues, input, placeFirst, run } from './
 	const sim = newGame( input, { startHour: 8 } );
 	assert.equal( sim.hour(), 8, 'a new game starts at its hour' );
 	sim.step( HOUR );
-	assert.equal( sim.state.tick, HOUR, 'one tick per game second' );
+	assert.equal( sim.state.systems.clock.tick, HOUR, 'one tick per game second' );
 	assert.equal( sim.hour(), 9 );
 	// a game day lasts the day clock's length: a 1440 s day runs 60 game seconds a real one
 	assert.equal( sim.advance( 1, 1440 ), 60, 'the day length sets the ticks per real second' );
@@ -109,7 +109,7 @@ import { HOUR, farthestOpen, importCatalogues, input, placeFirst, run } from './
 	early.step( 60 );
 	assert.deepEqual( perceive( early, early.state.villagers[ 0 ] ).time, { day: 1, hour: 8, minute: 1 }, 'a minute after 8:00 is perceived as 8:01' );
 	book.reset( 8 );
-	book.add( { kind: 'said', tick: early.state.tick, who: 'player', to: 'all', text: 'now' } );
+	book.add( { kind: 'said', tick: early.state.systems.clock.tick, who: 'player', to: 'all', text: 'now' } );
 	assert.deepEqual( book.timeOf( book.entries[ 0 ].tick ), { day: 1, hour: 8, minute: 1 }, 'and the record tells its tick the same' );
 	// one function tells a tick as a time and reads one back
 	for ( const startHour of [ 8, 7.5, 0 ] ) for ( let tick = 0; tick < 2 * SECONDS_PER_GAME_DAY; tick += 60 ) {
@@ -186,13 +186,13 @@ import { HOUR, farthestOpen, importCatalogues, input, placeFirst, run } from './
 		return new Promise( ( resolve ) => setTimeout( () => resolve( [ { tool: 'go', args: { place: 'shore' } }, { tool: 'fly' } ] ), 5 ) );
 
 	} };
-	const tick = sim.state.tick, start = { ...v.pos };
+	const tick = sim.state.systems.clock.tick, start = { ...v.pos };
 	const thought = sim.think( v.id );
 	assert.ok( thought && sim.thinking( v.id ), 'a thought is in flight' );
 	assert.equal( perceived.body.hydration, 80, 'the agent perceives the islander' );
 	assert.equal( sim.think( v.id ), null, 'one thought at a time' );
 	sim.step( 120 );
-	assert.equal( sim.state.tick, tick + 120, 'the world runs on while the agent thinks' );
+	assert.equal( sim.state.systems.clock.tick, tick + 120, 'the world runs on while the agent thinks' );
 	assert.ok( Math.hypot( v.pos.x - start.x, v.pos.z - start.z ) > 1, 'and the body keeps walking' );
 	const results = await thought;
 	assert.equal( sim.thinking( v.id ), false, 'the thought has landed' );
@@ -285,14 +285,14 @@ function buildChest( sim, far ) {
 		const sim = newGame( input, { seed } );
 		const v = sim.state.villagers[ 0 ];
 		assert.equal( run( sim, { tool: 'go', args: { place: 'shore' } } ).ok, true );
-		const tick = sim.state.tick, catches = [];
+		const tick = sim.state.systems.clock.tick, catches = [];
 		for ( let n = 0; n < 12; n ++ ) {
 
 			v.bag = {};
 			catches.push( run( sim, { tool: 'do', args: { action: 'fish' } } ).value );
 
 		}
-		assert.equal( sim.state.tick - tick, 12 * FISH_SECONDS, 'each try takes its while' );
+		assert.equal( sim.state.systems.clock.tick - tick, 12 * FISH_SECONDS, 'each try takes its while' );
 		return catches;
 
 	};
@@ -379,7 +379,7 @@ function buildChest( sim, far ) {
 	const loaded = loadGame( sim.save(), input );
 	assert.equal( loaded.save(), sim.save() );
 	assert.deepEqual( loaded.grid.open, sim.grid.open, 'a loaded game blocks the site\'s ground' );
-	const tick = sim.state.tick;
+	const tick = sim.state.systems.clock.tick;
 	for ( const game of [ sim, loaded ] ) {
 
 		const body = game.state.villagers[ 0 ];
@@ -388,7 +388,7 @@ function buildChest( sim, far ) {
 
 	}
 	assert.equal( loaded.save(), sim.save(), 'a game saved mid-build finishes it the same' );
-	assert.equal( part + 30 + sim.state.tick - tick, CHEST_WORK, 'building takes the kind\'s work in all' );
+	assert.equal( part + 30 + sim.state.systems.clock.tick - tick, CHEST_WORK, 'building takes the kind\'s work in all' );
 	assert.equal( stageOf( site ), 'built' );
 	assert.equal( progressOf( site ), 1 );
 	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'put' ], 'the finished chest offers its own options' );
@@ -420,16 +420,16 @@ function buildChest( sim, far ) {
 	other.prev = { ...v.pos };
 	assert.equal( act( sim, v.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
 	assert.equal( act( sim, other.id, [ { tool: 'do', args: { action: 'build' } } ] )[ 0 ].ok, true );
-	const tick = sim.state.tick;
+	const tick = sim.state.systems.clock.tick;
 	while ( v.action || other.action ) {
 
 		sim.step( 1 );
-		assert.ok( sim.state.tick - tick <= CHEST_WORK, 'neither builder runs on past the work' );
+		assert.ok( sim.state.systems.clock.tick - tick <= CHEST_WORK, 'neither builder runs on past the work' );
 
 	}
 	const site = sim.state.buildings[ 1 ];
 	assert.equal( site.worked, CHEST_WORK, 'no work beyond the kind\'s' );
-	assert.ok( Math.abs( ( sim.state.tick - tick ) - CHEST_WORK / 2 ) <= 1, `two build it in half the time (${ sim.state.tick - tick } s)` );
+	assert.ok( Math.abs( ( sim.state.systems.clock.tick - tick ) - CHEST_WORK / 2 ) <= 1, `two build it in half the time (${ sim.state.systems.clock.tick - tick } s)` );
 	assert.deepEqual( [ v.last.result, other.last.result ].map( ( r ) => r.value ).sort(), [ 'built chest2', 'chest2 is built' ], 'both end, one finishing it, the other finding it done' );
 
 	// a save keeps the ids and the count: the next chest is chest3
@@ -437,7 +437,7 @@ function buildChest( sim, far ) {
 	assert.deepEqual( loaded.state.buildings.map( ( b ) => b.id ), [ 'chest1', 'chest2' ], 'ids stable across a save' );
 	assert.equal( placeFirst( loaded ).id, 'chest3' );
 	assert.equal( new Set( loaded.state.buildings.map( ( b ) => b.id ) ).size, 3, 'ids unique' );
-	console.log( `many: ${ loaded.state.buildings.map( ( b ) => b.id ).join( ', ' ) }; two builders finished a chest in ${ sim.state.tick - tick } s, both ended` );
+	console.log( `many: ${ loaded.state.buildings.map( ( b ) => b.id ).join( ', ' ) }; two builders finished a chest in ${ sim.state.systems.clock.tick - tick } s, both ended` );
 
 }
 
@@ -527,7 +527,7 @@ function buildChest( sim, far ) {
 		for ( let t = 0; t < days * 24 * HOUR; t ++ ) {
 
 			sim.step( 1 );
-			if ( built < 0 && store && sim.state.buildings.every( ( b ) => stageOf( b ) === 'built' ) ) built = sim.state.tick;
+			if ( built < 0 && store && sim.state.buildings.every( ( b ) => stageOf( b ) === 'built' ) ) built = sim.state.systems.clock.tick;
 			// from the first evening on: it starts at 80 with nothing in the bag
 			if ( t > 12 * HOUR ) low = Math.min( low, v.needs.satiety, v.needs.hydration );
 
@@ -617,7 +617,7 @@ function buildChest( sim, far ) {
 	}
 	assert.equal( sim.villager( dying.id ), undefined, 'the dead leave the roll' );
 	assert.equal( sim.population(), 2 );
-	const dead = sim.state.dead[ 0 ];
+	const dead = sim.state.systems.life.dead[ 0 ];
 	assert.equal( dead.id, dying.id );
 	assert.ok( Math.abs( ( dead.died - dead.born ) / SECONDS_PER_YEAR - dying.lifespan ) < 2 / SECONDS_PER_YEAR, 'at its lifespan' );
 	assert.equal( sim.nameOf( dying.id ), dying.name, 'still named' );
@@ -765,7 +765,7 @@ function buildChest( sim, far ) {
 		assert.ok( dist( a.pos, c.pos ) > EARSHOT && dist( a.pos, b.pos ) < EARSHOT );
 		sim.step( 10 );
 		assert.equal( does( sim, a, 'say', { words: 'hello' } ).ok, true );
-		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.tick, said: 'hello' } ], 'heard within earshot' );
+		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.systems.clock.tick, said: 'hello' } ], 'heard within earshot' );
 		assert.deepEqual( a.noticed, [], 'not by the speaker' );
 		assert.deepEqual( c.noticed, [], 'not by one out of earshot' );
 		const minutes = Math.floor( sim.hour() * 60 );
@@ -844,8 +844,8 @@ function buildChest( sim, far ) {
 		heard.length = 0;
 		assert.deepEqual( give( { item: 'fish', count: 2 } ), { ok: true, value: `gave 2 fish to ${ b.id }` }, 'unnamed: the person at hand' );
 		assert.deepEqual( [ a.bag, b.bag ], [ { fish: 1 }, { fish: 2 } ], 'the items move' );
-		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.tick, gave: { fish: 2 } } ], 'the receiver notices the gift' );
-		const tick = sim.state.tick;
+		assert.deepEqual( b.noticed, [ { who: a.id, tick: sim.state.systems.clock.tick, gave: { fish: 2 } } ], 'the receiver notices the gift' );
+		const tick = sim.state.systems.clock.tick;
 		assert.deepEqual( heard, [
 			{ kind: 'gave', tick, who: a.id, to: b.id, item: 'fish', count: 2 },
 			{ kind: 'outcome', tick, who: a.id, call: { tool: 'do', args: { action: 'give', place: b.id, item: 'fish', count: 2 } }, outcome: 'done', result: { ok: true, value: `gave 2 fish to ${ b.id }` }, moved: { [ a.id ]: { fish: - 2 }, [ b.id ]: { fish: 2 } } },
@@ -857,7 +857,7 @@ function buildChest( sim, far ) {
 		const gifts = record.entries.filter( ( e ) => e.kind === 'gave' );
 		assert.equal( gifts.length, 1, 'one record entry' );
 		assert.deepEqual( [ gifts[ 0 ].who, gifts[ 0 ].to, gifts[ 0 ].text, gifts[ 0 ].count, gifts[ 0 ].tick ], [ a.id, [ b.id ], 'fish', 2, tick ] );
-		const again = new Session( input, null ), back = again.read( session.save( 'fair' ) );
+		const again = new Session( input, null ), back = again.read( session.save( 'fair', VERSION ) );
 		again.install( back.sim, back.record );
 		again.look( 'fair' );
 		assert.equal( again.record.entries.filter( ( e ) => e.kind === 'gave' ).length, 1, 'a load notes nothing old' );
@@ -980,7 +980,7 @@ function buildChest( sim, far ) {
 		assert.deepEqual( events, [ `${ a.id } says ${ HUNGRY_WORDS }`, `${ b.id } goes to ${ a.id }`, `${ a.id } given 1 fish`, `${ a.id } says ${ THANKS_WORDS }` ], 'asked, walked over, given, thanked' );
 		assert.ok( a.needs.satiety > 60, `and the hungry one ate (satiety ${ a.needs.satiety.toFixed( 1 ) })` );
 		assert.equal( play().sim.save(), sim.save(), 'deterministic' );
-		console.log( `stand-in: ${ events.join( ', ' ) } by ${ ( sim.state.tick / 60 ).toFixed( 0 ) } min; ${ b.name } gave, ${ a.name } ate` );
+		console.log( `stand-in: ${ events.join( ', ' ) } by ${ ( sim.state.systems.clock.tick / 60 ).toFixed( 0 ) } min; ${ b.name } gave, ${ a.name } ate` );
 
 	}
 
@@ -1121,7 +1121,7 @@ function buildChest( sim, far ) {
 		session.install( sim );
 		session.advance( 30, SECONDS_PER_GAME_DAY );
 		session.act( a.id, [ { tool: 'say', args: { words: 'one' } }, { tool: 'say', args: { words: 'two' } } ] );
-		const tick = sim.state.tick;
+		const tick = sim.state.systems.clock.tick;
 		session.advance( 600, SECONDS_PER_GAME_DAY );
 		session.look( 'fair' );
 		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick ] ], 'both lines kept, at the tick they were said, not when the record looked' );
@@ -1277,7 +1277,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( rows.filter( ( r ) => r.item === 'fish' ).length, 1, 'an item with a row keeps it alone' );
 
 		// the save: the simulation and its record read back and play on the same
-		const json = session.save( null );
+		const json = session.save( null, VERSION );
 		const other = new Session( input, null );
 		const saved = other.read( json );
 		other.install( saved.sim, saved.record );

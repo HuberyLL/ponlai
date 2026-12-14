@@ -6,8 +6,8 @@ import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleW
 import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
-import { newGame } from './sim/Sim.ts';
-import { SAVE_KEY, UNREAD_KEY, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
+import { knowsThing, newGame } from './sim/Sim.ts';
+import { SAVE_KEY, backupKey, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -54,12 +54,12 @@ import type { EntityId, Items } from './sim/types.ts';
 // arrives; one thought per islander may be in flight. What starts a thought is not decided: until
 // it is, the simulation asks whenever an islander has nothing under way (sim/Sim.ts), and the
 // console may ask with `think`. Walking is the body's motor, reached by the `go` action (walkTo is
-// the debug panel's). The save is the simulation's state and the record as JSON with a version
+// the debug panel's). The save is the simulation's state and the record as JSON under a format
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
 // start and saves the player's game every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
-// when the page is hidden or left; a save it cannot read is copied aside before the first save
-// over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
+// when the page is hidden or left; a save it cannot read, or one carried from an older format, is
+// copied aside before the first save over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
 // the title before the player plays (a new game on the world the page loaded) is never saved. A
 // world the address names (`seed`, `size`) other than the saved game's never saves over it, unless
 // `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
@@ -77,6 +77,8 @@ import type { EntityId, Items } from './sim/types.ts';
 
 export interface GameContext {
 	params: GameSettingsQuery;
+	/** the game's version (package.json), written into its saves */
+	version: string;
 	/** the world the page loaded, by name (its seed's text and its size) */
 	world: WorldName;
 	scene: THREE.Scene;
@@ -182,6 +184,9 @@ export class Game {
 	private nextSave = 0;
 	private lastSaved = '';
 	private saveFailed = false;
+	// the slot's text when loading it failed: the slot then holds a save this build cannot read,
+	// kept aside before a save over it as any other
+	private unloadable: string | null = null;
 	// the sexes and ages a new game's islanders start at instead of the simulation's three (the
 	// `bodies` URL option, Ages.ts parseBodies)
 	private readonly bodies: Body[];
@@ -191,7 +196,7 @@ export class Game {
 		this.context = context;
 		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height, world: context.world } );
 		this.keeps = keepsSave( context.params );
-		const slot = inspectSave( readSlot() );
+		const slot = this.slotOf( readSlot() );
 		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );
 		this.startHour = context.dayCycle.hour;
 		this.bodies = parseBodies( context.params.get( 'bodies' ) );
@@ -231,7 +236,15 @@ export class Game {
 	/** What the save slot holds now (save.ts inspectSave): the title and the create page say so. */
 	slot(): SlotState {
 
-		return inspectSave( readSlot() );
+		return this.slotOf( readSlot() );
+
+	}
+
+	// what a slot's text holds to this game: its kinds of thing known, and a save it failed to load
+	// unreadable
+	private slotOf( json: string | null ): SlotState {
+
+		return json !== null && json === this.unloadable ? { kind: 'unreadable', why: 'broken' } : inspectSave( json, { knows: knowsThing } );
 
 	}
 
@@ -248,6 +261,7 @@ export class Game {
 		} catch ( error ) {
 
 			console.error( 'Could not load the saved game', error );
+			this.unloadable = json;
 			return null;
 
 		}
@@ -347,21 +361,28 @@ export class Game {
 	save(): string {
 
 		// what happened since the frame's look goes in too (the panel's click comes between frames)
-		const json = this.session.save( this.weatherNow().shown );
+		return this.write( this.session.save( this.weatherNow().shown, this.context.version ) );
+
+	}
+
+	// the slot written with a save's JSON; says whether it was
+	private write( json: string ): string {
+
 		try {
 
-			// a save this build cannot read is kept aside, never lost unseen
-			const old = readSlot();
-			if ( old !== null && inspectSave( old ).kind === 'unreadable' ) {
+			// a save this build cannot read, or one carried from an older format, is kept aside as it
+			// was read, never lost unseen (save.ts backupKey)
+			const old = readSlot(), aside = backupKey( this.slotOf( old ) );
+			if ( old !== null && aside !== null ) {
 
-				localStorage.setItem( UNREAD_KEY, old );
-				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }` );
+				localStorage.setItem( aside, old );
+				console.warn( `The saved game was kept as ${ aside } before this save over it` );
 
 			}
 			localStorage.setItem( SAVE_KEY, json );
 			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
 			this.savedAt = Date.now();
-			this.lastSaved = this.contents();
+			this.lastSaved = json;
 			this.saveFailed = false;
 			return 'Saved';
 
@@ -382,15 +403,9 @@ export class Game {
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
 		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
 		if ( ! this.resumed || ! this.mayWrite ) return;
-		this.session.look( this.weatherNow().shown );
-		if ( this.contents() !== this.lastSaved ) this.save();
-
-	}
-
-	// what a save holds, without the time it was written: equal when nothing changed since
-	private contents(): string {
-
-		return JSON.stringify( { sim: this.sim.state, record: this.record.save() } );
+		// the same game saves to the same text (save.ts)
+		const json = this.session.save( this.weatherNow().shown, this.context.version );
+		if ( json !== this.lastSaved ) this.write( json );
 
 	}
 

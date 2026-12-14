@@ -42,7 +42,7 @@ register( { options: [
 			if ( carried < what.n ) return { ok: false, reason: `the bag holds ${ carried } ${ what.item }` };
 			if ( room( theirs ) < what.n ) return { ok: false, reason: `${ person.id }'s bag has no room for that` };
 			transfer( sim, bag, theirs, what.item, what.n );
-			sim.emit( { kind: 'gave', tick: sim.state.tick, who: body.id, to: person.id, item: what.item, count: what.n } );
+			sim.emit( { kind: 'gave', tick: sim.state.systems.clock.tick, who: body.id, to: person.id, item: what.item, count: what.n } );
 			return { ok: true, value: `gave ${ what.n } ${ what.item } to ${ person.id }` };
 
 		},
