@@ -43,7 +43,8 @@ export interface Villager {
 	facing: Vec2;
 	/** waypoints still ahead while walking; null while standing */
 	path: Vec2[] | null;
-	/** 0..NEED_MAX each, by need (needs.ts) */
+	/** 0..NEED_MAX each, by need (needs.ts): the first of the body's declared keys, held after the
+	 * core fields (body.ts) */
 	needs: Needs;
 	/** what the islander carries (items.ts) */
 	bag: Items;
@@ -71,7 +72,7 @@ export interface Departed {
 }
 
 /** need id to its level, the needs registered in their order (registry.ts, needs.ts; a body loaded
- * from a save written before a need was registered has it after the others: needs.ts fillNeeds) */
+ * from a save written before a need was registered has it after the others: needs.ts `fillNeeds`) */
 export type Needs = Record<string, number>;
 
 /** item kind to count; a kind is present only while its count is above zero */

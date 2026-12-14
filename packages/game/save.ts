@@ -51,10 +51,11 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // once.
 //
 // A key a save lacks is filled as the game loads only where the loader fills it, and then adding
-// one needs no new format: today a need registered since the save was written (sim/needs.ts
-// `fillNeeds`, asserted by tools/game/verify-save.mjs). Any other new key (on an islander, a
-// building or a system) is a change of the save's shape, unless it comes with its own filling in
-// sim/Sim.ts `loadGame` and an assertion beside the needs'. Defaults are filled at the level of a key
+// one needs no new format: a key of an islander's body declared with how it is filled (sim/body.ts,
+// a need registered since the save was written among them; tools/game/verify-save.mjs asserts each
+// declaration's filling). Any other new key (on a building or a system) is a change of the save's
+// shape, unless it comes with its own filling in sim/Sim.ts `loadGame` and an assertion beside the
+// body's. Defaults are filled at the level of a key
 // only: a change inside a key already saved (its value's shape, its meaning) is a change of shape,
 // and so is removing a kind of building a save may hold (from the first public version with a step
 // of the chain that says where its buildings go: migrations.ts).

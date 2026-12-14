@@ -9,8 +9,9 @@ import type { Needs } from './types.ts';
 // rate a day, raised by what answers it (an item's use: registry.ts ItemDef, `raiseNeed`). They
 // clamp at 0 with no consequence yet. This module names no need: it is the rule every need follows.
 //
-// A body's needs are made at its landing (`startNeeds`). A game loaded from a save written before a
-// need was registered gives each body that need where its definition starts it (`fillNeeds`), after
+// A body's needs are made at its landing (`startNeeds`), as a key of the body (body.ts). A game
+// loaded from a save written before a need was registered gives each body that need where its
+// definition starts it (`fillNeeds`), after
 // the needs it has, so adding a need changes no save's shape; a need in a save that is no longer
 // registered stays in the body as it was, and nothing reads it (../save.ts).
 //
@@ -36,9 +37,10 @@ export function startNeeds(): Needs {
 
 /** A loaded islander's needs made whole: each registered need the body lacks is given where its
  * definition starts it, after the needs it has, which keep their levels (as a save holds them). */
-export function fillNeeds( n: Needs ): void {
+export function fillNeeds( n: Needs ): Needs {
 
 	for ( const need of needs() ) if ( ! Object.hasOwn( n, need.id ) ) n[ need.id ] = need.start;
+	return n;
 
 }
 

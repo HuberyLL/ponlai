@@ -37,6 +37,9 @@
 //   at its start after the needs it has, which keep their levels, and it falls with them; a need
 //   missing from one body is filled alike; taken away, the need stays in the bodies of a save and
 //   saves back unchanged, nothing reading it.
+// - Every key declared on an islander's body (packages/game/sim/body.ts, the core's and one the check
+//   registers): a body whose save lacks it loads with what a new body gets, the others keeping
+//   theirs, and a save that holds them loads them as they were.
 // - The upgrade chain (packages/game/migrations.ts), with a chain of the check's own over a save
 //   made two formats older by hand (the clock under another name, a thing of a kind since removed):
 //   each step runs once, in order, carrying it to the save it was made from with the record's
@@ -67,6 +70,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { knowsThing, newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { register } from '../../packages/game/sim/registry.ts';
+import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -373,6 +377,41 @@ function unkept( value, path = '' ) {
 	without.step( HOUR );
 	assert.deepEqual( without.state.villagers.map( ( v ) => v.needs.warmth ), warmth, 'and nothing reads it' );
 	console.log( 'defaults: a need registered since the save given at its start to every loaded body, after the needs it had; one missing filled alike; taken away, kept as it was' );
+
+}
+
+// every key declared on the body (sim/body.ts), the core's and one of content's: a body whose save
+// lacks it loads with what `make` gives that body, the others keeping theirs; a save that holds it
+// loads it as it was
+{
+
+	const undo = register( { body: [ { id: 'mark', make: ( _sim, v ) => `${ v.id }:${ v.sex }`, fill: ( saved, _sim, v ) => saved ?? `${ v.id }:${ v.sex }` } ] } );
+	try {
+
+		const sim = newGame( input, { seed: 11 } );
+		sim.step( 3 * HOUR );
+		const json = sim.save();
+		const keys = bodyKeys().map( ( k ) => k.id );
+		assert.ok( keys.includes( 'needs' ) && keys.at( - 1 ) === 'mark', 'the core\'s keys, then content\'s' );
+		assert.deepEqual( Object.keys( sim.state.villagers[ 0 ] ).slice( - keys.length ), keys, 'a body holds them in their order after its core fields' );
+		assert.equal( loadGame( json, input ).save(), json, 'a save that holds them loads them as they were' );
+		for ( const key of bodyKeys() ) {
+
+			const lacking = JSON.parse( json );
+			delete lacking.things[ 1 ].state[ key.id ];
+			const loaded = loadGame( JSON.stringify( lacking ), input );
+			const v = loaded.state.villagers[ 1 ];
+			assert.deepEqual( v[ key.id ], key.make( loaded, v ), `a body whose save lacks ${ key.id } gets what a new body would` );
+			assert.deepEqual( loaded.state.villagers[ 0 ], sim.state.villagers[ 0 ], 'the others keep theirs' );
+
+		}
+		console.log( `body: ${ keys.length } keys declared on the body (${ keys.join( ', ' ) }), each filled as a new body gets it where a save lacks it, kept where it holds it` );
+
+	} finally {
+
+		undo();
+
+	}
 
 }
 

@@ -26,9 +26,9 @@ import type { ActionResult, Villager } from './types.ts';
 // shore, the islander for a person, the building's state for a building), so its rules close over
 // what they act on.
 //
-// Content is registered before any simulation is made (a body's needs are made at its landing, so
-// a need registered later is missing from the bodies already there; a game loaded from a save gives
-// each body the registered needs it lacks: needs.ts `fillNeeds`). Registering takes all of a
+// Content is registered before any simulation is made (a body's needs and the keys content declares
+// on it are made at its landing, so one registered later is missing from the bodies already there;
+// a game loaded from a save gives each body what it lacks: body.ts `fillBody`). Registering takes all of a
 // call's definitions or none, and returns its undoing, so a check can add content of its own and
 // take it away again (tools/game/verify-game.mjs); the game's content stays for the app's life.
 
@@ -76,6 +76,14 @@ export interface BuildingDef {
 	capacity?: number;
 }
 
+/** A key of an islander's body beyond its core fields (body.ts): how a new body gets it, and how
+ * a body loaded from a save gets it whole from what the save held (undefined: nothing). */
+export interface BodyKeyDef {
+	id: string;
+	make( sim: Sim, body: Villager ): unknown;
+	fill( saved: unknown, sim: Sim, body: Villager ): unknown;
+}
+
 /** Definitions to register together (a resource's need, item and options, say). */
 export interface Content {
 	needs?: readonly NeedDef[];
@@ -84,16 +92,21 @@ export interface Content {
 	// (a subject of any kind: each option names its own, `optionsAt` hands it over)
 	options?: readonly OptionDef<never>[];
 	buildings?: readonly BuildingDef[];
+	body?: readonly BodyKeyDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
 const BODY_KEYS = [ 'bag', 'doing' ];
+// the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
+// declares on the body may not take
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
 const PLACES: PlaceKindDef[] = [];
 const OPTIONS: OptionDef<never>[] = [];
 const BUILDINGS: BuildingDef[] = [];
+const BODY: BodyKeyDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -135,11 +148,14 @@ export function register( content: Content ): () => void {
 	check( PLACES, content.places, 'The place kind' );
 	check( OPTIONS, content.options, 'The option', ( a, b ) => a.id === b.id && a.at === b.at );
 	check( BUILDINGS, content.buildings, 'The building' );
+	for ( const key of content.body ?? [] ) if ( CORE_FIELDS.includes( key.id ) ) throw new Error( `A key of the body cannot be called ${ key.id }` );
+	check( BODY, content.body, 'The body\'s key' );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
 	add( PLACES, content.places );
 	add( OPTIONS, content.options );
 	add( BUILDINGS, content.buildings );
+	add( BODY, content.body );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -147,6 +163,7 @@ export function register( content: Content ): () => void {
 		drop( PLACES, content.places );
 		drop( OPTIONS, content.options );
 		drop( BUILDINGS, content.buildings );
+		drop( BODY, content.body );
 
 	};
 
@@ -206,5 +223,13 @@ export function buildingKind( id: unknown ): BuildingDef | undefined {
 export function buildingKinds(): readonly BuildingDef[] {
 
 	return BUILDINGS;
+
+}
+
+/** The keys content declares on the body, in the order registered (body.ts reads them after the
+ * core's own). */
+export function bodyKeyDefs(): readonly BodyKeyDef[] {
+
+	return BODY;
 
 }

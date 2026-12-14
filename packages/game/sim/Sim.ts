@@ -4,7 +4,8 @@ import type { Agent, ToolResult } from './agent.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
-import { fallNeeds, fillNeeds, setNeed, startNeeds } from './needs.ts';
+import { fallNeeds, setNeed } from './needs.ts';
+import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
@@ -121,11 +122,14 @@ export class Sim {
 		const count = n + state.systems.life.dead.length;
 		const pool = NAMES[ sex ], name = pool.find( ( x ) => ! state.villagers.some( ( v ) => v.name === x ) ) ?? pool[ count % pool.length ];
 		const id = `v${ count + 1 }`;
-		state.villagers.push( {
+		// the core fields, then the body's declared keys (body.ts), the needs first
+		const v = {
 			id, name, look: count, sex, born: state.systems.clock.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan: drawLifespan( state.systems.rng, sex, age ),
 			pos: { ...p }, prev: { ...p }, facing: direction( - p.x, - p.z ) ?? { x: 0, z: 1 }, path: null,
-			needs: startNeeds(), bag: {}, action: null, last: null, noticed: [],
-		} );
+			bag: {}, action: null, last: null, noticed: [],
+		} as unknown as Villager;
+		makeBody( this, v );
+		state.villagers.push( v );
 		this.emit( { kind: 'landed', tick: state.systems.clock.tick, who: id } );
 		return id;
 
@@ -422,7 +426,7 @@ export function knowsThing( kind: string ): boolean {
  * holds (../save.ts checks its shape first). The objects given become the game's own state, which
  * it changes as it runs: a caller parses the text for it and keeps no other hold on them. Throws
  * for a thing of a kind this build does not know (neither `person` nor a building registered). Each
- * body gets the registered needs it lacks (needs.ts `fillNeeds`). */
+ * body gets the keys of the body it lacks, the registered needs among them (body.ts `fillBody`). */
 export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 
 	const { systems, things } = typeof saved === 'string' ? JSON.parse( saved ) as SimSave : saved;
@@ -435,8 +439,10 @@ export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 		else buildings.push( { id, kind, ...state } as unknown as BuildingState );
 
 	}
-	// what a save written before a need was registered lacks, at its start (needs.ts)
-	for ( const v of villagers ) fillNeeds( v.needs );
-	return new Sim( { systems, villagers, buildings }, input );
+	// what a save written before a key of the body was declared lacks, or holds only in part (a need
+	// registered since): filled as the key says (body.ts)
+	const sim = new Sim( { systems, villagers, buildings }, input );
+	for ( const v of villagers ) fillBody( sim, v );
+	return sim;
 
 }
