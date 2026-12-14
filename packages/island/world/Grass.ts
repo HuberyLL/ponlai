@@ -180,9 +180,13 @@ const BEND = { arch: 0.3, offset: 0, middle: 0.5 };
 const FOLD = { split: 0.6, bend: 0.6 };
 /** The blades' facing in the vertex stage, before the displacement field turns it (PARTING): their
  * static sum (`scatter`, FACING) plus `wind` times the wind's heading, normalised. A strong wind
- * shows in the blades' sway and its gusts (SWING), not in their facing. `wind`, 1.05, is set in
- * our scenes; tunable at load (`grass.pose.wind`). */
-const POSE = { wind: tune( 'grass.pose.wind', 1.05, { min: 0, max: 4, load: true } )() };
+ * shows in the blades' sway and its gusts (SWING), not in their facing. The island camera looks
+ * down into the sward from every heading, and a blade leaning toward the eye is foreshortened, so
+ * the shared lean moves the blades' cover from one side of the turn to the other without changing
+ * its mean: over eight headings at the island view's start, 46 to 67 % of the meadow at 1.05,
+ * 55 to 63 % at `wind` 0.35 (59.5 % on average at both; 58 to 60 % with none). 0.35 keeps a
+ * combed lean the eye reads from every side; tunable at load (`grass.pose.wind`). */
+const POSE = { wind: tune( 'grass.pose.wind', 0.35, { min: 0, max: 4, load: true } )() };
 /** The facing's static sum (`scatter`, not normalised; the vertex stage adds the wind's heading:
  * POSE): two uniform randoms in [ -1, 1 ], plus `out` xi_clump times the unit way out from the
  * clump's centre (0 at the centre), `clump` c times the clump's own way (each part a uniform in
