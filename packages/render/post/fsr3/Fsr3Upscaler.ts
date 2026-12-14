@@ -16,7 +16,7 @@ import * as H from './Host.ts';
 import * as R from './Resources.ts';
 import { fsr3MipBiasScale } from './MipBias.ts';
 import { preExposure } from '../PreExposure.ts';
-import { skyPassThrough, prepareInputsWithoutScatter, withoutShadingChange, PreviousSurface, type Fsr3Specialisation } from './Specialised.ts';
+import { skyPassThrough, prepareInputsWithoutScatter, tiledReactivity, withoutShadingChange, PreviousSurface, type Fsr3Specialisation } from './Specialised.ts';
 import type { N } from './Core.ts';
 import { FsrRcasF } from './Fsr1Rcas.ts';
 
@@ -298,6 +298,7 @@ export class Fsr3Upscaler {
 		const on = ( name: string ) => spec && debugFlags[ `fsrSpec${ name }` ] !== false;
 		const specialisation: Fsr3Specialisation = {};
 		if ( on( 'Sky' ) ) specialisation.accumulate = skyPassThrough( ( uv ) => texture( g.texture( inputs.hdr ), uv ).level( float( 0 ) ) );
+		if ( on( 'Tile' ) ) specialisation.reactivityNeighbourhood = tiledReactivity;
 		this.postSharpening = on( 'Rcas' );
 		this.shadingChange = ! on( 'Shading' );
 		const Bindings = this.shadingChange ? Fsr3Bindings : withoutShadingChange( Fsr3Bindings );

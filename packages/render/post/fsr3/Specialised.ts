@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { If, uniform, vec2, vec4, ivec2, clamp, float, max, min, select } from './Tsl.ts';
+import { If, uniform, vec2, vec4, ivec2, int, clamp, float, max, min, select, workgroupArray, workgroupBarrier, workgroupId, localId } from './Tsl.ts';
 import type { N } from './Core.ts';
 import { Fsr3Bindings, type Fsr3BindingsDescription } from './Bindings.ts';
 import type { Fsr3ShaderOptions } from './Host.ts';
 import { FindDepthExtents, DilateMotionVector, GetCurrentFrameLuma } from './PrepareInputs.ts';
-import { FSR3UPSCALER_FP16_MAX, GetViewSpaceDepthInMeters } from './Common.ts';
+import { FSR3UPSCALER_FP16_MAX, GetViewSpaceDepthInMeters, ClampLoad } from './Common.ts';
+import type { Neighbourhood } from './PrepareReactivity.ts';
 
 // The game's TAA: FSR 3 specialised for this renderer.
 //
@@ -46,6 +47,13 @@ import { FSR3UPSCALER_FP16_MAX, GetViewSpaceDepthInMeters } from './Common.ts';
 //   swaying bamboo and its moving shadows on the meadow: flicker unchanged, the mean difference
 //   from the ground truth 1-2 % larger (about 0.15-0.2 of a level), and 2-3 % less GPU time a
 //   frame on high at 4K output. (The luma pyramid stays: the accumulation reads its farthest depth.)
+// - Shared neighbourhoods (`fsrSpecTile`): the reactivity pass reads two 3 x 3 neighbourhoods per
+//   render pixel, the reactive mask (its dilation) and the exposed luma (the thin-feature test), a
+//   clamped load per tap, and the 8 x 8 pixels of a workgroup share most of them. The workgroup
+//   loads its 10 x 10 tile of each once into workgroup memory (`tiledReactivity`), at the same
+//   clamped positions, and every pixel takes its taps from there: the same values, so the pass's
+//   outputs are bit for bit the same, with 100 loads of each per workgroup instead of 576. The two
+//   taps were most of the pass's time (each turned off alone took a third of it on ultra).
 
 /** What a specialised build replaces, given to `createPassKernels`. */
 export interface Fsr3Specialisation {
@@ -53,6 +61,45 @@ export interface Fsr3Specialisation {
 	accumulate?: ( b: Fsr3Bindings, iPxHrPos: N, accumulate: () => void ) => void;
 	/** The prepare-inputs pass's body, in place of the stock one. */
 	prepareInputs?: ( b: Fsr3Bindings, o: Fsr3ShaderOptions, iPxPos: N ) => void;
+	/** The neighbourhoods the reactivity pass reads (`tiledReactivity`), in place of its loads. */
+	reactivityNeighbourhood?: ( b: Fsr3Bindings ) => Neighbourhood;
+}
+
+// the tile a workgroup of 8 x 8 pixels loads: its pixels and a pixel around them
+const TILE = 10;
+
+/** The reactivity pass's neighbourhoods from workgroup memory (see the header). Called once at the
+ * kernel's top, in uniform control flow (it holds a barrier), for the pixel at the workgroup's
+ * local id. */
+export function tiledReactivity( b: Fsr3Bindings ): Neighbourhood {
+
+	const reactive = workgroupArray( 'float', TILE * TILE );
+	const luma = workgroupArray( 'float', TILE * TILE );
+	const lane = int( localId.y ).mul( 8 ).add( int( localId.x ) ).toVar();
+	// (the tile's first pixel: the workgroup's first, less one each way)
+	const origin = ivec2( workgroupId.xy ).mul( 8 ).sub( 1 ).toVar();
+	const size = ivec2( b.RenderSize() );
+	for ( const from of [ 0, 64 ] ) {
+
+		const i = lane.add( from ).toVar();
+		If( i.lessThan( TILE * TILE ), () => {
+
+			const y = i.div( TILE );
+			const p = ClampLoad( origin, ivec2( i.sub( y.mul( TILE ) ), y ), size ).toVar();
+			reactive.element( i ).assign( b.LoadReactiveMask( p ) );
+			luma.element( i ).assign( b.LoadCurrentLuma( p ).mul( b.Exposure() ) );
+
+		} );
+
+	}
+	workgroupBarrier();
+	// a tap's place in the tile: the pixel's own, one in from the tile's corner, plus the offset
+	const at = ( dx: number, dy: number ) => int( localId.y ).add( 1 + dy ).mul( TILE ).add( int( localId.x ).add( 1 + dx ) );
+	return {
+		reactive: ( dx, dy ) => reactive.element( at( dx, dy ) ),
+		luma: ( dx, dy ) => luma.element( at( dx, dy ) ),
+	};
+
 }
 
 /** The sky's pass-through around the accumulation (see the header). `sampleColor` samples the
