@@ -319,7 +319,7 @@ export function floorCasterPosition( o: FloorShape ): V3 {
 }
 
 /** The material of a kind drawn from instances (FloorLife.ts). */
-export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; instance?: FloorInstance } ): THREE.MeshStandardNodeMaterial {
+export function makeFloorMaterial( o: { name: string; palette: FloorPalette; paint: FloorPainter; thin?: number; doubleSided?: boolean; translucency?: number; canopy?: { height: number; leaf: number }; lod?: { extent: number; pixels: number; farthest?: number }; baked?: boolean; warp?: number; tall?: number; lift?: number; sway?: FloorSway; shared: Shared; waveMaps: WaveMaps; swell: FloorSwell; instance?: FloorInstance } ): THREE.MeshStandardNodeMaterial {
 
 	const mat = new THREE.MeshStandardNodeMaterial();
 	mat.name = o.name;
@@ -386,10 +386,13 @@ export function makeFloorMaterial( o: { name: string; palette: FloorPalette; pai
 
 			// a kind with two levels (FloorLife.ts): each mesh draws the instances of its own level,
 			// the near one while the colony spans more than its kind's pixels on screen (LOD_PIXELS
-			// unless the kind sets its own)
+			// unless the kind sets its own); a kind with a third the farthest while it spans fewer than
+			// its `farthest` pixels
 			const size = I.scale.mul( o.lod.extent ).div( distance( cameraPosition, I.foot ).mul( S.pixelAngle ) );
 			const far = step( size, o.lod.pixels );
-			keep.mulAssign( select( attribute( 'aLod', 'float' ).greaterThan( 0.5 ), far, float( 1 ).sub( far ) ) );
+			const level = attribute( 'aLod', 'float' );
+			if ( o.lod.farthest === undefined ) keep.mulAssign( select( level.greaterThan( 0.5 ), far, float( 1 ).sub( far ) ) );
+			else keep.mulAssign( step( abs( level.sub( far.add( step( size, o.lod.farthest ) ) ) ), 0.5 ) );
 
 		}
 		const now = vec3( 0 ).toVar(), before = vec3( 0 ).toVar();
