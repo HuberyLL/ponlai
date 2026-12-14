@@ -1,18 +1,37 @@
 import type { RecordSave } from './Chronicle.ts';
-import { SAVE_VERSION, type SimState } from './sim/types.ts';
+import type { SavedThing, SimSave, SimSystems } from './sim/types.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 
-// The game's save: one slot in localStorage holding the world's name, the simulation's state and the record.
+// The game's save: one slot in localStorage holding the game as JSON under a format number.
 //
-// The game's save: one slot in this browser's storage (localStorage) holding the game as JSON with
-// a version number: the world it is played on (its name, the seed's text and the size, and the
-// version of the generator that made it: island/world/WorldSeed.ts), the simulation's state
-// (sim/Sim.ts, where every change of the world is kept) and the record (沧海录, Chronicle.ts: its
-// entries, each at its tick, and the skies of each day). The world itself is not saved: the app
-// generates it again from its name before the game loads (app/WorldBoot.ts), which makes the same
-// world while the generator's version is the same. Kept apart from Game.ts and plain TypeScript, so
-// node's checks read saves (tools/game/verify-save.mjs).
+// The game's save: one slot in this browser's storage (localStorage) holding the game as JSON,
+// these keys in this order (SaveFile):
+// - `format`: the number of the file's shape (SAVE_FORMAT), the one thing a reader decides by.
+// - `game`: the version of the game that wrote it (package.json), for people; no code reads it.
+// - `world`: the world it is played on: its name (the seed's text and the size) and `land`, the
+//   version of the generator that made its land (island/world/WorldSeed.ts).
+// - `mods`: the mods the game was played with; always empty, as the game loads none.
+// - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
+//   the seeded generator, the list of the dead, the buildings' count.
+// - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
+//   buildings (kind: the building's kind), in their order (sim/Sim.ts `save`).
+// - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
+//   each day).
+// The world itself is not saved: the app generates it again from its name before the game loads
+// (app/WorldBoot.ts), which makes the same world while the generator's version is the same. Kept
+// apart from Game.ts and plain TypeScript, so node's checks read saves (tools/game/verify-save.mjs).
+//
+// The text is a function of the game alone: the same game saves to the same bytes. So the file
+// holds no time it was written (the app keeps that beside it: Game.ts `savedAt`), and the keys are
+// never sorted: their order is part of the state (the order of a bag's items is the order they are
+// perceived in), and JSON keeps it both ways.
+//
+// What this build does not know stays as it was read: a key of `systems` no system here claims, a
+// key of a thing's state no rule reads. Nothing reads it, and the next save writes it back. The top
+// level is closed: a key there that this format does not have makes the save unreadable. So is a
+// thing of a kind this build does not know (sim/Sim.ts `loadGame` throws, and Game.ts holds such a
+// save unreadable) and a save played with mods.
 //
 // What is not saved: what the app holds rather than the game (the weather, the camera, which page
 // of the record is open), an agent's thought in flight (the islander is asked again once it has
@@ -27,42 +46,75 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // resumes the save whatever that says, and `new` starts a new game, which replaces the save at
 // once.
 //
-// Rules: a change to what is saved bumps SAVE_VERSION (sim/types.ts); a change to the generator
-// that makes another world raises WORLD_GENERATOR.version. While the game is in development a save
-// of another version of either is not carried over: `inspectSave` says why it cannot be read, the
-// title says so to the player, and the app copies it to UNREAD_KEY before it saves over the slot,
-// so it is never lost unseen.
+// Rules: a change to the shape of what is saved raises SAVE_FORMAT; a change to the generator that
+// makes another world raises WORLD_GENERATOR.version. While the game is in development a save of
+// another format or of another generator is not carried over: `inspectSave` says why it cannot be
+// read, the title says so to the player, and the app copies it to UNREAD_KEY before it saves over
+// the slot, so it is never lost unseen. A save is checked here once, as outside input, and parsed
+// anew for each use: `inspectSave` gives the title what the slot holds, and the session loading a
+// game parses the text itself (Session.ts `read`), so the game it runs shares no object with
+// anything else.
 
 /** the one save slot (localStorage) */
 export const SAVE_KEY = 'ponlai.game';
 /** where a save this build cannot read is kept when the app saves over the slot */
 export const UNREAD_KEY = 'ponlai.game.unread';
 
-/** the save's shape this build writes (kept with the simulation, sim/types.ts) */
-export { SAVE_VERSION };
+/** the number of the save's shape this build writes and reads */
+export const SAVE_FORMAT = 26;
 
-/** The world a save is played on: its name and the version of the generator that made it. */
+/** The world a save is played on: its name and the version of the generator that made its land. */
 export interface SavedWorld extends WorldName {
-	generator: number;
+	land: number;
 }
 
-export interface SaveFile {
-	version: number;
-	/** when it was written (ms since the epoch) */
-	savedAt: number;
+export interface SaveFile extends SimSave {
+	format: number;
+	/** the version of the game that wrote it (package.json) */
+	game: string;
 	world: SavedWorld;
-	sim: SimState;
+	/** the mods it was played with: none */
+	mods: unknown[];
 	record: RecordSave;
 }
 
+// the file's keys, in the order written
+const KEYS = [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ];
+
 /** What the slot holds: nothing, a save this build reads, or one it cannot read and why (another
- * version of the save's shape or of the generator, or not a save at all). */
+ * format or generator, or not a save this build can read at all). */
 export type SlotState =
 	| { kind: 'empty' }
 	| { kind: 'readable'; save: SaveFile }
 	| { kind: 'unreadable'; why: 'version' | 'generator' | 'broken' };
 
 const isObject = ( value: unknown ): value is Record<string, unknown> => value !== null && typeof value === 'object' && ! Array.isArray( value );
+const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObject( value ) && keys.every( ( k ) => typeof value[ k ] === 'number' );
+
+// whether the systems hold the core's own, of their shape
+function coreSystems( systems: unknown ): systems is SimSystems {
+
+	if ( ! isObject( systems ) ) return false;
+	const { clock, rng, life, buildings } = systems;
+	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) && isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed );
+
+}
+
+// whether the things are things: an id each, never twice, a kind and a state that holds neither
+// (the game puts the id and the kind back beside the state: sim/Sim.ts loadGame)
+function areThings( things: unknown ): things is SavedThing[] {
+
+	if ( ! Array.isArray( things ) ) return false;
+	const ids = new Set<unknown>();
+	for ( const t of things ) {
+
+		if ( ! isObject( t ) || typeof t.id !== 'string' || typeof t.kind !== 'string' || ! isObject( t.state ) || 'id' in t.state || 'kind' in t.state || ids.has( t.id ) ) return false;
+		ids.add( t.id );
+
+	}
+	return true;
+
+}
 
 /** What a slot's JSON holds (see SlotState). */
 export function inspectSave( json: string | null ): SlotState {
@@ -79,11 +131,15 @@ export function inspectSave( json: string | null ): SlotState {
 
 	}
 	if ( ! isObject( save ) ) return { kind: 'unreadable', why: 'broken' };
-	// (a save of another version may be of any shape past its number)
-	if ( typeof save.version === 'number' && save.version !== SAVE_VERSION ) return { kind: 'unreadable', why: 'version' };
-	const { sim, record, world } = save;
-	if ( save.version !== SAVE_VERSION || ! isObject( sim ) || sim.version !== SAVE_VERSION || ! isObject( record ) || ! Array.isArray( record.entries ) || ! isObject( world ) || worldName( world ) === null || typeof world.generator !== 'number' ) return { kind: 'unreadable', why: 'broken' };
-	if ( world.generator !== WORLD_GENERATOR.version ) return { kind: 'unreadable', why: 'generator' };
+	// (a save of another format may be of any shape past its number; one from before the formats
+	// has a `version` instead)
+	const { format } = save;
+	if ( typeof format === 'number' ? format !== SAVE_FORMAT : typeof save.version === 'number' ) return { kind: 'unreadable', why: 'version' };
+	const { game, world, mods, systems, things, record } = save;
+	if ( format !== SAVE_FORMAT || Object.keys( save ).some( ( k ) => ! KEYS.includes( k ) ) || typeof game !== 'string' ||
+		! isObject( world ) || worldName( world ) === null || typeof world.land !== 'number' || ! Array.isArray( mods ) || mods.length > 0 ||
+		! coreSystems( systems ) || ! areThings( things ) || ! isObject( record ) || ! Array.isArray( record.entries ) ) return { kind: 'unreadable', why: 'broken' };
+	if ( world.land !== WORLD_GENERATOR.version ) return { kind: 'unreadable', why: 'generator' };
 	return { kind: 'readable', save: save as unknown as SaveFile };
 
 }
@@ -96,11 +152,11 @@ export function readSave( json: string | null ): SaveFile | null {
 
 }
 
-/** A game on a world as a save's JSON, written now. */
-export function writeSave( world: WorldName, sim: SimState, record: RecordSave ): string {
+/** A game as a save's JSON: the world it is played on, the simulation's part (Sim.saved), the
+ * record, and the version of the game writing it (the host's: package.json). */
+export function writeSave( world: WorldName, { systems, things }: SimSave, record: RecordSave, game: string ): string {
 
-	// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
-	const save: SaveFile = { version: SAVE_VERSION, savedAt: Date.now(), world: { seed: world.seed, size: world.size, generator: WORLD_GENERATOR.version }, sim, record };
+	const save: SaveFile = { format: SAVE_FORMAT, game, world: { seed: world.seed, size: world.size, land: WORLD_GENERATOR.version }, mods: [], systems, things, record };
 	return JSON.stringify( save );
 
 }

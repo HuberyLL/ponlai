@@ -761,9 +761,9 @@ the island's or the game's.
   every minute (or at the interval the settings menu sets) and when the page is hidden or left. It
   is on by default, and off in an automated browser, so that a capture or a check neither resumes a
   game left in its browser profile nor leaves one. `load` resumes the save whatever `autosave` says
-  (`packages/game/save.ts`). A save of another version of the save's shape or of the world's
-  generator is not read: the title says so, and the page keeps it under `ponlai.game.unread` when it
-  first saves over it.
+  (`packages/game/save.ts`). A save of another format (the save's shape) or of another version of
+  the world's generator, or one this build cannot load, is not read: the title says so, and the page
+  keeps it under `ponlai.game.unread` when it first saves over it.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings

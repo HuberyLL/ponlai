@@ -120,9 +120,6 @@ type Screen = 'title' | 'create' | 'play' | 'pause' | 'settings';
 // the interface's frame, which the window scales (GameUi's)
 const BOARD_W = 1600, BOARD_H = 900;
 
-// what the save slot holds now: the title and the create page say so
-const slot = (): SlotState => inspectSave( readSlot() );
-
 // a menu's button, which lets go of the focus a click gave it
 function textButton( label: Words, parent: Element, onClick: () => void ): HTMLButtonElement {
 
@@ -197,7 +194,7 @@ export class Front {
 		this.unread.setAttribute( 'role', 'status' );
 
 		this.create = new CreatePage( root, {
-			slot,
+			slot: () => this.slot(),
 			create: ( world ) => void this.createWorld( world ),
 			close: () => {
 
@@ -331,9 +328,17 @@ export class Front {
 	// the page can resume), and the line under the choices where the slot holds a save it cannot read
 	private titleNote( playable: boolean ): void {
 
-		const held = slot();
+		const held = this.slot();
 		this.resume.hidden = ! playable || ( ! this.context.game && held.kind !== 'readable' );
 		text( this.unread, held.kind !== 'unreadable' ? '' : t( held.why === 'broken' ? 'front.title.unreadBroken' : 'front.title.unreadVersion' ) );
+
+	}
+
+	// what the save slot holds now: the title and the create page say so (the game's, which knows a
+	// save it failed to load, over a world: Game.slot)
+	private slot(): SlotState {
+
+		return this.context.game?.slot() ?? inspectSave( readSlot() );
 
 	}
 

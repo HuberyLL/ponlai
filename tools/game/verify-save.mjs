@@ -13,17 +13,25 @@
 //
 // What it asserts, in order:
 // - Saving and loading the simulation: a loaded game saves back the same bytes, rebuilds the same
-//   ground, goes on as the original mid-walk and draws the same numbers next; a state of another
-//   version is refused.
+//   ground, goes on as the original mid-walk and draws the same numbers next; a thing of a kind
+//   this build does not know is refused.
 // - A save taken mid-action (fishing, walking): loaded back, it plays on for two days as the
 //   original.
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   record restored from a save that keeps the entries the original keeps, a game resumed at its
-//   start included; the world the save names (seed, size, generator version), read back as written
-//   and read only by a session on that world; and what the slot holds (`inspectSave`): empty,
-//   readable, or unreadable and why (another version of the save, another generator, broken).
+//   start included; the world the save names (seed, size, the version of the generator that made its
+//   land), read back as written and read only by a session on that world; and what the slot holds
+//   (`inspectSave`): empty, readable, or unreadable and why (another format, from before the formats
+//   included; another generator; broken: not JSON, a key of the top level this format does not
+//   have, mods, a core system missing or of another shape, things that are not things, ids twice).
+// - The file's shape: its keys in their order, the systems as the simulation keeps them, the
+//   islanders then the buildings as things; the same game saves to the same bytes, and nothing in
+//   the state or the record is a value JSON does not keep (-0, NaN, an infinity, undefined). What
+//   this build does not know stays: a system of another build's, a key on an islander's and a
+//   building's state read and saved again in place, the text the same on the next round; a thing
+//   of an unknown kind is not loaded.
 // - A session read back from a save (packages/game/Session.ts): the simulation and the record as
-//   written, both playing on as the original; no save and another version's save read as none.
+//   written, both playing on as the original; no save and another format's save read as none.
 //
 // Output: on stdout a line per part with what it measured, then `verify-save: all checks passed`
 // with the count of assertions. A failed assertion prints node's assertion error on stderr.
@@ -38,10 +46,10 @@ import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
-import { SAVE_VERSION, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { SAVE_FORMAT, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
-import { HOUR, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
 
 for ( const a of process.argv.slice( 2 ) ) {
 
@@ -67,7 +75,8 @@ for ( const a of process.argv.slice( 2 ) ) {
 	loaded.step( 600 );
 	assert.equal( loaded.save(), sim.save(), 'a loaded game goes on as the original, mid-walk' );
 	assert.equal( loaded.random(), sim.random(), 'and draws the same numbers next' );
-	assert.throws( () => loadGame( JSON.stringify( { ...JSON.parse( json ), version: 0 } ), input ), /version/ );
+	const parsed = JSON.parse( json );
+	assert.throws( () => loadGame( { ...parsed, things: [ ...parsed.things, { id: 'kiln1', kind: 'kiln', state: {} } ] }, input ), /kind/, 'a thing of an unknown kind is refused' );
 	console.log( `save: ${ json.length } bytes, loaded back the same and played on` );
 
 }
@@ -130,10 +139,11 @@ for ( const a of process.argv.slice( 2 ) ) {
 	for ( const kind of [ 'landed', 'placed', 'built', 'said', 'need' ] ) assert.ok( kinds.has( kind ), `the record holds a ${ kind } entry` );
 	assert.ok( record.entries.some( ( e ) => e.kind === 'need' && e.who === hungry && e.text === 'satiety' ), 'and the need it noted' );
 
-	const json = session.save( 'cloudy' );
+	const json = session.save( 'cloudy', VERSION );
 	const save = readSave( json );
-	assert.equal( save.version, SAVE_VERSION );
-	assert.equal( JSON.stringify( save.sim ), sim.save(), 'the save holds the simulation\'s state' );
+	assert.equal( save.format, SAVE_FORMAT );
+	assert.equal( save.game, VERSION );
+	assert.equal( JSON.stringify( { systems: save.systems, things: save.things } ), sim.save(), 'the save holds the simulation\'s state' );
 	assert.equal( JSON.stringify( save.record ), JSON.stringify( record.save() ), 'and the record' );
 	const again = new Session( input, new StandInAgent() );
 	const file = again.read( json );
@@ -165,14 +175,14 @@ for ( const a of process.argv.slice( 2 ) ) {
 		const fresh = newGame( input, { seed: 5 } );
 		let book = new Session( input, null );
 		book.install( fresh );
-		let saved = book.save( 'fair' );
+		let saved = book.save( 'fair', VERSION );
 		for ( let load = 0; load < 3; load ++ ) {
 
 			book = new Session( input, null );
 			const back = book.read( saved );
 			book.install( back.sim, back.record );
 			book.look( 'fair' );
-			saved = book.save( 'fair' );
+			saved = book.save( 'fair', VERSION );
 
 		}
 		assert.equal( book.record.entries.filter( ( e ) => e.kind === 'landed' ).length, fresh.population(), 'a game resumed at its start keeps one landing per islander' );
@@ -181,26 +191,32 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 	// the save names its world (the seed's text, the size, the generator's version) and a session reads
 	// only a save of its own world: the page generates the save's world before it loads it (WorldBoot.ts)
-	assert.deepEqual( save.world, { ...input.world, generator: WORLD_GENERATOR.version }, 'the save names its world' );
+	assert.deepEqual( save.world, { ...input.world, land: WORLD_GENERATOR.version }, 'the save names its world' );
 	const named = ( world ) => new Session( { ...input, world }, null );
 	assert.notEqual( named( { seed: '001', size: 'medium' } ).read( json ), null, 'another text of the same seed (001 is 1) reads it' );
 	assert.equal( named( { seed: '2', size: 'medium' } ).read( json ), null, 'another seed\'s session does not' );
 	assert.equal( named( { seed: '1', size: 'small' } ).read( json ), null, 'nor another size\'s' );
 	assert.equal( named( { seed: 'one', size: 'medium' } ).read( json ), null, 'nor a text seed\'s' );
-	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, save.sim, save.record );
-	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', generator: WORLD_GENERATOR.version }, 'a text seed round-trips as written' );
+	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, save, save.record, VERSION );
+	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', land: WORLD_GENERATOR.version }, 'a text seed round-trips as written' );
 
 	// what the slot holds, and why a save cannot be read: never an error
 	const slot = ( value ) => inspectSave( typeof value === 'string' || value === null ? value : JSON.stringify( value ) );
 	assert.deepEqual( slot( null ), { kind: 'empty' } );
 	assert.deepEqual( slot( '' ), { kind: 'empty' } );
 	assert.equal( slot( json ).kind, 'readable' );
-	const older = { ...save, version: SAVE_VERSION - 1, sim: { ...save.sim, version: SAVE_VERSION - 1 } };
+	const systems = ( change ) => ( { ...save, systems: { ...save.systems, ...change } } );
+	const thing = ( change ) => ( { ...save, things: [ { ...save.things[ 0 ], ...change }, ...save.things.slice( 1 ) ] } );
 	const why = {
-		version: [ older, { ...save, version: SAVE_VERSION + 1 }, { version: 3, villagers: [] } ],
-		generator: [ { ...save, world: { ...save.world, generator: WORLD_GENERATOR.version + 1 } }, { ...save, world: { ...save.world, generator: 0 } } ],
-		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, sim: null }, { ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } },
-			{ ...save, world: { ...save.world, seed: '' } }, { ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, generator: '1' } } ],
+		version: [ { ...save, format: SAVE_FORMAT - 1 }, { ...save, format: SAVE_FORMAT + 1 }, { version: 24, savedAt: 0, sim: {} }, { version: 3, villagers: [] } ],
+		generator: [ { ...save, world: { ...save.world, land: WORLD_GENERATOR.version + 1 } }, { ...save, world: { ...save.world, land: 0 } } ],
+		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, format: undefined }, { ...save, format: String( SAVE_FORMAT ) },
+			{ ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } }, { ...save, world: { ...save.world, seed: '' } },
+			{ ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, land: '1' } },
+			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-fish' ] },
+			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
+			{ ...save, things: {} }, thing( { id: 7 } ), thing( { kind: undefined } ), thing( { state: null } ), thing( { state: { ...save.things[ 0 ].state, id: 'v9' } } ),
+			thing( { state: { ...save.things[ 0 ].state, kind: 'person' } } ), thing( { id: save.things[ 1 ].id } ), { ...save, record: { skies: {} } } ],
 	};
 	for ( const [ reason, saves ] of Object.entries( why ) ) for ( const bad of saves ) {
 
@@ -209,7 +225,81 @@ for ( const a of process.argv.slice( 2 ) ) {
 		assert.equal( readSave( typeof bad === 'string' ? bad : JSON.stringify( bad ) ), null, `refused: ${ label }` );
 
 	}
-	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; its world named and read only by that world's session; unreadable saves told apart (other versions of the save and of the generator, broken)` );
+	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; its world named and read only by that world's session; unreadable saves told apart (other formats, other generators, broken)` );
+
+}
+
+// ------------------------------------------------------------------ the file's shape
+
+// a value JSON does not keep (it writes -0 as 0, NaN and the infinities as null, and drops
+// undefined) anywhere in a value, by its path; none may be in what a save holds
+function unkept( value, path = '' ) {
+
+	if ( value === undefined || ( typeof value === 'number' && ( ! Number.isFinite( value ) || Object.is( value, - 0 ) ) ) ) return [ path ];
+	if ( value === null || typeof value !== 'object' ) return [];
+	return Object.entries( value ).flatMap( ( [ k, v ] ) => unkept( v, `${ path }/${ k }` ) );
+
+}
+
+// the file: its keys in order, the systems and things as the simulation keeps them, the same bytes
+// for the same game, nothing JSON does not keep; and what this build does not know stays
+{
+
+	const sim = newGame( input, { seed: 9 } );
+	const session = new Session( input, new StandInAgent() );
+	session.install( sim );
+	placeFirst( sim );
+	for ( let k = 0; k < 3 * 24; k ++ ) {
+
+		session.advance( 1, 24 );
+		assert.deepEqual( unkept( sim.state ), [], 'the state holds only values JSON keeps' );
+
+	}
+	assert.deepEqual( unkept( session.record.save() ), [], 'and the record' );
+	const json = session.save( 'fair', VERSION );
+	assert.equal( session.save( 'fair', VERSION ), json, 'the same game saves to the same bytes' );
+	const file = JSON.parse( json );
+	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
+	assert.deepEqual( file.mods, [] );
+	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'life', 'buildings' ] );
+	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ) ], 'the islanders, then the buildings, as things' );
+	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
+	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ];
+	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b;
+	assert.equal( JSON.stringify( file.things[ 0 ].state ), JSON.stringify( vState ), 'an islander\'s state is all of it but its id, in its order' );
+	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
+
+	// another build's: a system, and a key on an islander and on a building, among the keys
+	const foreign = JSON.parse( json );
+	foreign.systems = { clock: foreign.systems.clock, tides: { high: 3, low: [ 1, 2 ] }, ...foreign.systems };
+	const person = foreign.things[ 0 ], chest = foreign.things.at( - 1 );
+	person.state = { name: person.state.name, mood: { calm: 0.5 }, ...person.state };
+	chest.state = { ...chest.state, painted: 'red' };
+	const text = JSON.stringify( foreign );
+	const reader = new Session( input, new StandInAgent() );
+	const back = reader.read( text );
+	assert.notEqual( back, null, 'a save with keys this build does not know reads' );
+	reader.install( back.sim, back.record );
+	const resaved = reader.save( 'fair', VERSION );
+	assert.equal( resaved, text, 'and saves back the same: every key kept, in its place' );
+	reader.advance( 1, 24 );
+	session.advance( 1, 24 );
+	const after = JSON.parse( reader.save( 'fair', VERSION ) ), mine = JSON.parse( session.save( 'fair', VERSION ) );
+	assert.deepEqual( after.systems.tides, foreign.systems.tides, 'played on, the unknown system stays' );
+	assert.deepEqual( [ after.things[ 0 ].state.mood, after.things.at( - 1 ).state.painted ], [ { calm: 0.5 }, 'red' ], 'and the unknown keys on the things' );
+	delete after.systems.tides;
+	delete after.things[ 0 ].state.mood;
+	delete after.things.at( - 1 ).state.painted;
+	assert.equal( JSON.stringify( after.systems ), JSON.stringify( mine.systems ), 'which no rule read' );
+	assert.equal( JSON.stringify( after.things ), JSON.stringify( mine.things ), 'nor changed the game' );
+
+	// a thing of a kind this build does not know: the session cannot load it
+	const unknown = JSON.parse( json );
+	unknown.things.push( { id: 'kiln1', kind: 'kiln', state: { x: 0, z: 0 } } );
+	assert.equal( inspectSave( JSON.stringify( unknown ) ).kind, 'readable', 'a thing of an unknown kind is a thing to inspectSave' );
+	assert.throws( () => reader.read( JSON.stringify( unknown ) ), /kind/, 'but the session does not load it' );
+	console.log( `file: ${ json.length } bytes, its keys in order, the same bytes for the same game, nothing JSON does not keep over three days; another build's system and keys kept in place, a thing of an unknown kind not loaded` );
 
 }
 
@@ -240,7 +330,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 	// a save reads back into another session: the simulation and the record as written, and both
 	// play on the same
-	const json = session.save( 'fair' );
+	const json = session.save( 'fair', VERSION );
 	const other = new Session( input, null );
 	const saved = other.read( json );
 	other.install( saved.sim, saved.record );
@@ -253,8 +343,8 @@ for ( const a of process.argv.slice( 2 ) ) {
 	assert.equal( other.sim.save(), sim.save(), 'and plays on as the original' );
 	assert.equal( JSON.stringify( other.record.save() ), JSON.stringify( record.save() ), 'its record too' );
 	assert.equal( other.read( null ), null, 'no save' );
-	assert.equal( other.read( JSON.stringify( { ...JSON.parse( json ), version: SAVE_VERSION + 1 } ) ), null, 'another version\'s save' );
-	console.log( `session: ${ json.length } bytes with ${ record.entries.length } record entries, read back into another session and played on the same; no save and another version's refused` );
+	assert.equal( other.read( JSON.stringify( { ...JSON.parse( json ), format: SAVE_FORMAT + 1 } ) ), null, 'another format\'s save' );
+	console.log( `session: ${ json.length } bytes with ${ record.entries.length } record entries, read back into another session and played on the same; no save and another format's refused` );
 
 }
 

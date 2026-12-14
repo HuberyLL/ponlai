@@ -54,9 +54,9 @@ import { sameWorld, type WorldName } from '../island/land.ts';
 // record that name, and it reads back only a save of the same world, so a game is never loaded on
 // another island than the one it was played on.
 //
-// Rules: nothing here reads the browser, and only the save reads the wall clock (the time it was
-// written, save.ts); the rest is a function of the host's calls, so a headless run with an agent
-// that answers at once is reproducible byte for byte.
+// Rules: nothing here reads the browser or the wall clock: all of it is a function of the host's
+// calls, so a headless run with an agent that answers at once is reproducible byte for byte, its
+// saves included.
 
 // the player's commands' arguments (sim/schema.ts)
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
@@ -243,23 +243,25 @@ export class Session {
 
 	}
 
-	/** The game as a save's JSON (save.ts): the simulation's state and the record, once the record
-	 * has heard what happened since the last call and noted the sky shown (a save comes between
-	 * frames). */
-	save( sky: WeatherName | null ): string {
+	/** The game as a save's JSON (save.ts), written by the game's version `game` (the host's:
+	 * package.json): the simulation's state and the record, once the record has heard what happened
+	 * since the last call and noted the sky shown (a save comes between frames). */
+	save( sky: WeatherName | null, game: string ): string {
 
 		this.look( sky );
-		return writeSave( this.input.world, this.sim.state, this.record.save() );
+		return writeSave( this.input.world, this.sim.saved(), this.record.save(), game );
 
 	}
 
 	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
 	 * is not one this build reads (save.ts inspectSave) or it was played on another world; throws
-	 * when its simulation cannot be loaded. */
+	 * when its simulation cannot be loaded (a thing of a kind this build does not know: sim/Sim.ts
+	 * loadGame). The text is parsed here, so the game shares no object with any other reading of
+	 * it. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
 		const save = readSave( json );
-		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save.sim, this.input ), record: save.record } : null;
+		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save, this.input ), record: save.record } : null;
 
 	}
 

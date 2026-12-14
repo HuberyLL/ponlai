@@ -78,7 +78,7 @@ import { cellsWithin, shoreMask } from '../../packages/game/sim/ground.ts';
 import { exp, log, planar } from '../../packages/game/sim/maths.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { HOUR, farthestOpen, importCatalogues, input, placeFirst, run } from './game-fixture.mjs';
+import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run } from './game-fixture.mjs';
 
 // ------------------------------------------------------------------ clock and ticks
 
@@ -857,7 +857,7 @@ function buildChest( sim, far ) {
 		const gifts = record.entries.filter( ( e ) => e.kind === 'gave' );
 		assert.equal( gifts.length, 1, 'one record entry' );
 		assert.deepEqual( [ gifts[ 0 ].who, gifts[ 0 ].to, gifts[ 0 ].text, gifts[ 0 ].count, gifts[ 0 ].tick ], [ a.id, [ b.id ], 'fish', 2, tick ] );
-		const again = new Session( input, null ), back = again.read( session.save( 'fair' ) );
+		const again = new Session( input, null ), back = again.read( session.save( 'fair', VERSION ) );
 		again.install( back.sim, back.record );
 		again.look( 'fair' );
 		assert.equal( again.record.entries.filter( ( e ) => e.kind === 'gave' ).length, 1, 'a load notes nothing old' );
@@ -1277,7 +1277,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( rows.filter( ( r ) => r.item === 'fish' ).length, 1, 'an item with a row keeps it alone' );
 
 		// the save: the simulation and its record read back and play on the same
-		const json = session.save( null );
+		const json = session.save( null, VERSION );
 		const other = new Session( input, null );
 		const saved = other.read( json );
 		other.install( saved.sim, saved.record );

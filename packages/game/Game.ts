@@ -54,7 +54,7 @@ import type { EntityId, Items } from './sim/types.ts';
 // arrives; one thought per islander may be in flight. What starts a thought is not decided: until
 // it is, the simulation asks whenever an islander has nothing under way (sim/Sim.ts), and the
 // console may ask with `think`. Walking is the body's motor, reached by the `go` action (walkTo is
-// the debug panel's). The save is the simulation's state and the record as JSON with a version
+// the debug panel's). The save is the simulation's state and the record as JSON under a format
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
 // start and saves the player's game every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
@@ -77,6 +77,8 @@ import type { EntityId, Items } from './sim/types.ts';
 
 export interface GameContext {
 	params: GameSettingsQuery;
+	/** the game's version (package.json), written into its saves */
+	version: string;
 	/** the world the page loaded, by name (its seed's text and its size) */
 	world: WorldName;
 	scene: THREE.Scene;
@@ -182,6 +184,9 @@ export class Game {
 	private nextSave = 0;
 	private lastSaved = '';
 	private saveFailed = false;
+	// the slot's text when loading it failed (a thing of a kind this build does not know): the slot
+	// then holds a save this build cannot read, kept aside before a save over it as any other
+	private unloadable: string | null = null;
 	// the sexes and ages a new game's islanders start at instead of the simulation's three (the
 	// `bodies` URL option, Ages.ts parseBodies)
 	private readonly bodies: Body[];
@@ -231,7 +236,8 @@ export class Game {
 	/** What the save slot holds now (save.ts inspectSave): the title and the create page say so. */
 	slot(): SlotState {
 
-		return inspectSave( readSlot() );
+		const json = readSlot();
+		return json !== null && json === this.unloadable ? { kind: 'unreadable', why: 'broken' } : inspectSave( json );
 
 	}
 
@@ -248,6 +254,7 @@ export class Game {
 		} catch ( error ) {
 
 			console.error( 'Could not load the saved game', error );
+			this.unloadable = json;
 			return null;
 
 		}
@@ -347,12 +354,18 @@ export class Game {
 	save(): string {
 
 		// what happened since the frame's look goes in too (the panel's click comes between frames)
-		const json = this.session.save( this.weatherNow().shown );
+		return this.write( this.session.save( this.weatherNow().shown, this.context.version ) );
+
+	}
+
+	// the slot written with a save's JSON; says whether it was
+	private write( json: string ): string {
+
 		try {
 
 			// a save this build cannot read is kept aside, never lost unseen
 			const old = readSlot();
-			if ( old !== null && inspectSave( old ).kind === 'unreadable' ) {
+			if ( old !== null && this.slot().kind === 'unreadable' ) {
 
 				localStorage.setItem( UNREAD_KEY, old );
 				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }` );
@@ -361,7 +374,7 @@ export class Game {
 			localStorage.setItem( SAVE_KEY, json );
 			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
 			this.savedAt = Date.now();
-			this.lastSaved = this.contents();
+			this.lastSaved = json;
 			this.saveFailed = false;
 			return 'Saved';
 
@@ -382,15 +395,9 @@ export class Game {
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
 		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
 		if ( ! this.resumed || ! this.mayWrite ) return;
-		this.session.look( this.weatherNow().shown );
-		if ( this.contents() !== this.lastSaved ) this.save();
-
-	}
-
-	// what a save holds, without the time it was written: equal when nothing changed since
-	private contents(): string {
-
-		return JSON.stringify( { sim: this.sim.state, record: this.record.save() } );
+		// the same game saves to the same text (save.ts)
+		const json = this.session.save( this.weatherNow().shown, this.context.version );
+		if ( json !== this.lastSaved ) this.write( json );
 
 	}
 

@@ -12,8 +12,9 @@ import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
 import { random } from './rng.ts';
 import { ageOf, drawLifespan, paceOf } from './life.ts';
-import { SAVE_VERSION, SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
-import type { EntityId, IslandInput, SimState, Vec2, Villager } from './types.ts';
+import { buildingKind } from './registry.ts';
+import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
+import type { BuildingState, EntityId, IslandInput, SimSave, SimState, Vec2, Villager } from './types.ts';
 import type { Body, Sex } from '../../island/land.ts';
 // the game's content: it registers its definitions, which the simulation reads (registry.ts)
 import './content/index.ts';
@@ -21,7 +22,9 @@ import './content/index.ts';
 // The island simulation: a fixed step of one game second, with every change kept in SimState.
 //
 // The island simulation: a fixed step of one game second, with every change kept in SimState, so
-// a save is the state itself. One seeded generator (SimState.systems.rng) is its only source of chance.
+// a save holds the state whole (`save`: its systems as they are, each islander and building as a
+// thing, by a generic split that copies no field by name). One seeded generator
+// (SimState.systems.rng) is its only source of chance.
 // The islanders are bodies on the ground grid with needs that fall (needs.ts), a bag (items.ts) and
 // an action under way (actions.ts), and are places to one another (people.ts: they hear each other,
 // and act on each other by the options registered at a person); the places they act at
@@ -46,7 +49,6 @@ import './content/index.ts';
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
 // (SimState.systems.life.dead), and ids are never reused.
 
-export { SAVE_VERSION };
 // the islanders' names by sex, the first that no living islander holds: Chinese, the language the
 // interface is written in (docs/design/ui.md); a name is content kept in the save, not a word of the
 // interface's catalogue (ui/i18n/)
@@ -60,6 +62,8 @@ const GROWN = [ 20, 35 ] as const;
 // the golden angle's cosine and sine (π ( 3 − √5 ) rad), as literals: each new islander starts a
 // golden turn on from the last, turned with exact operations (maths.ts)
 const GOLDEN_COS = - 0.7373688780783197, GOLDEN_SIN = 0.6754902942615238;
+// an islander's kind as a thing in a save, the kind of place it is to the others (people.ts)
+const PERSON = 'person';
 
 export class Sim {
 
@@ -358,9 +362,28 @@ export class Sim {
 
 	}
 
+	/** The simulation's part of a save (SimSave): the systems as they are, then each islander (kind
+	 * `person`) and each building as a thing, its id (and kind) apart from the rest of it. Nothing is
+	 * copied by name, so whatever the state holds is saved, keys this build does not know included;
+	 * the keys keep their order, which is part of the state (a bag's order is the order its items are
+	 * perceived in). It shares the state's objects: write it out at once (`save`, ../save.ts). */
+	saved(): SimSave {
+
+		const { systems, villagers, buildings } = this.state;
+		return {
+			systems,
+			things: [
+				...villagers.map( ( { id, ...state } ) => ( { id, kind: PERSON, state } ) ),
+				...buildings.map( ( { id, kind, ...state } ) => ( { id, kind, state } ) ),
+			],
+		};
+
+	}
+
+	/** The simulation's part of a save as JSON (`saved`). */
 	save(): string {
 
-		return JSON.stringify( this.state );
+		return JSON.stringify( this.saved() );
 
 	}
 
@@ -372,7 +395,6 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		version: SAVE_VERSION,
 		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, life: { dead: [] }, buildings: { placed: {} } },
 		villagers: [], buildings: [],
 	}, input );
@@ -382,12 +404,22 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 }
 
-/** A saved game, from its state or that state's JSON (Sim.save); throws when it is from another
- * version (a whole save is read by ../save.ts readSave). */
-export function loadGame( saved: string | SimState, input: IslandInput ): Sim {
+/** A saved game, from the simulation's part of a save or its JSON (Sim.save), which a whole save
+ * holds (../save.ts checks its shape first). The objects given become the game's own state, which
+ * it changes as it runs: a caller parses the text for it and keeps no other hold on them. Throws
+ * for a thing of a kind this build does not know (neither `person` nor a building registered). */
+export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 
-	const state = typeof saved === 'string' ? JSON.parse( saved ) as SimState : saved;
-	if ( state.version !== SAVE_VERSION ) throw new Error( 'This save is from another version of the game' );
-	return new Sim( state, input );
+	const { systems, things } = typeof saved === 'string' ? JSON.parse( saved ) as SimSave : saved;
+	const villagers: Villager[] = [], buildings: BuildingState[] = [];
+	for ( const { id, kind, state } of things ) {
+
+		// (../save.ts refuses a thing whose state holds an `id` or a `kind` of its own)
+		if ( kind === PERSON ) villagers.push( { id, ...state } as unknown as Villager );
+		else if ( buildingKind( kind ) ) buildings.push( { id, kind, ...state } as unknown as BuildingState );
+		else throw new Error( `This save holds a thing of a kind this game does not know: ${ kind }` );
+
+	}
+	return new Sim( { systems, villagers, buildings }, input );
 
 }
