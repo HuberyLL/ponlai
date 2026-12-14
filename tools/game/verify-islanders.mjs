@@ -22,13 +22,16 @@
 //   in the record; old age its own cause; a loaded game finding the states without starting any.
 // - Energy and sleep: energy falling awake, tired below its line, harm at 0 and death by
 //   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
-//   at its rate; the stand-in agent sleeping every night and never tired.
-// - The air and the body temperature: the island's air from the seed and the time, continuous,
-//   coldest at sunrise and warmest after noon, within the bearable range on every day of sixty; the
-//   body temperature held within the range, drifting outside it by how far, the cold and the heat
-//   mirrored, back toward normal within it and held there; cold and hot as states that slow, then
-//   harm and kill by their own causes, constitution changing how long, not the range; keeping warm
-//   costing satiety and keeping cool a need with a heat cost (hydration's fall is 0 today).
+//   at its rate; the stand-in agent sleeping about once a day (not always at night: its waking and
+//   sleeping make a day shorter than the clock's) and never tired.
+// - The air and the body temperature: the island's air from the seed and the time, continuous (each
+//   second compared with the next, the seams at midnight and at the coldest and warmest hours
+//   crossed), coldest at sunrise and warmest after noon, within the bearable range on every day of
+//   sixty; the body temperature held within the range, drifting outside it by how far, the cold and
+//   the heat mirrored, back toward normal within it and held there; cold and hot as states that
+//   slow, then harm and kill by their own causes, constitution changing how long, not the range;
+//   keeping warm costing satiety and keeping cool a need with a heat cost (hydration's fall is 0
+//   today).
 //
 // Output: on stdout a line per part with what it measured, then `verify-islanders: all checks
 // passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
@@ -51,7 +54,7 @@ import { act } from '../../packages/game/sim/agent.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { CRITICAL_NEED, NEED_MAX } from '../../packages/game/sim/needs.ts';
 import { register } from '../../packages/game/sim/registry.ts';
-import { AIR_MEAN, AIR_SWING, BEARABLE, BODY_LIMITS, COMFORT_HIGH, COMFORT_LOW, DAY_SPREAD, DRIFT_PER_HOUR, NORMAL_BODY, RECOVERY_PER_HOUR, islandAir } from '../../packages/game/sim/warmth.ts';
+import { AIR_MEAN, AIR_SWING, BEARABLE, COLDEST_HOUR, WARMEST_HOUR, BODY_LIMITS, COMFORT_HIGH, COMFORT_LOW, DAY_SPREAD, DRIFT_PER_HOUR, NORMAL_BODY, RECOVERY_PER_HOUR, islandAir } from '../../packages/game/sim/warmth.ts';
 import { COLD_BELOW, COLD_FINE, COLD_WORK, EXPOSURE_HARM, FREEZING_BELOW, HEATSTROKE_ABOVE, HOT_ABOVE, HOT_WALK, HOT_WORK } from '../../packages/game/sim/content/condition.ts';
 import { SATIETY_COLD, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR } from '../../packages/game/sim/types.ts';
@@ -253,7 +256,7 @@ import { HOUR, input } from './game-fixture.mjs';
 
 // energy and sleep: energy falls awake; tired below its line slows walking and work; at 0 it harms
 // health like an empty stomach, and kills by exhaustion; nothing makes one sleep; sleeping on the
-// ground, wherever one stands, gives it back until rested; the stand-in sleeps each night
+// ground, wherever one stands, gives it back until rested; the stand-in sleeps about once a day
 {
 
 	const sim = newGame( input, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } );
@@ -310,7 +313,8 @@ import { HOUR, input } from './game-fixture.mjs';
 	assert.equal( tired.state.systems.life.dead[ 0 ].cause, 'exhaustion', 'no sleep at all kills by exhaustion' );
 	assert.ok( Math.abs( days - HEALTH_MAX / EXHAUSTED_HARM ) < 0.01, `in ${ days.toFixed( 2 ) } days` );
 
-	// the stand-in sleeps every night and never gets tired
+	// the stand-in sleeps about once a day and never gets tired (when it sleeps drifts: its cycle of
+	// waking and sleeping is shorter than a day)
 	const game = newGame( input, { seed: 2 } );
 	game.agent = new StandInAgent();
 	let lowest = NEED_MAX, nights = 0;
@@ -322,7 +326,7 @@ import { HOUR, input } from './game-fixture.mjs';
 
 	}
 	assert.ok( nights >= 3 * game.population() && lowest > CRITICAL_NEED, `the stand-in sleeps (${ nights } sleeps in 4 days for ${ game.population() }), energy never below ${ lowest.toFixed( 1 ) }` );
-	console.log( `energy: falls ${ ENERGY_PER_DAY / 24 } an hour awake; tired, then harmed and dead of exhaustion in ${ days.toFixed( 1 ) } days without sleep; asleep on the ground ${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full; the stand-in sleeps nightly, energy at least ${ lowest.toFixed( 0 ) }` );
+	console.log( `energy: falls ${ ENERGY_PER_DAY / 24 } an hour awake; tired, then harmed and dead of exhaustion in ${ days.toFixed( 1 ) } days without sleep; asleep on the ground ${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full; the stand-in sleeps about once a day, energy at least ${ lowest.toFixed( 0 ) }` );
 
 }
 
@@ -333,18 +337,23 @@ import { HOUR, input } from './game-fixture.mjs';
 // keeping cool each cost a need
 {
 
-	// the island's air over sixty days of seed 4: by the second, and its extremes
-	let low = Infinity, high = - Infinity, jump = 0, coldest = 0, warmest = 0;
-	const means = new Set();
-	for ( let t = 0; t < 60 * 86400; t += 60 ) {
+	// the island's air over sixty days of seed 4: each minute, the second before it and the second
+	// after, so every seam between its stretches (midnight, the coldest hour, the warmest: each a
+	// whole minute) is crossed; and its extremes
+	let low = Infinity, high = - Infinity, jump = 0, seam = 0, coldest = 0, warmest = 0;
+	const means = new Set(), seams = new Set( [ 0, COLDEST_HOUR * HOUR, WARMEST_HOUR * HOUR ] );
+	for ( let t = 60; t < 60 * 86400; t += 60 ) {
 
-		const a = islandAir( 4, t ), b = islandAir( 4, t + 1 );
-		jump = Math.max( jump, Math.abs( b - a ) );
+		// the second before a seam is the last of one stretch, the second at it the first of the next
+		const a = islandAir( 4, t ), before = islandAir( 4, t - 1 ), after = islandAir( 4, t + 1 );
+		jump = Math.max( jump, Math.abs( a - before ), Math.abs( after - a ) );
+		if ( seams.has( t % 86400 ) ) seam = Math.max( seam, Math.abs( a - before ) );
 		if ( a < low ) [ low, coldest ] = [ a, t % 86400 ];
 		if ( a > high ) [ high, warmest ] = [ a, t % 86400 ];
 		if ( t % 86400 === 0 ) means.add( islandAir( 4, t + 10 * HOUR ).toFixed( 3 ) );
 
 	}
+	assert.ok( seam < 0.001, `continuous across midnight, the coldest hour and the warmest (at most ${ seam.toExponential( 1 ) } °C a second at a seam)` );
 	assert.ok( jump < 0.001, `continuous, across days too (at most ${ jump.toExponential( 1 ) } °C a second)` );
 	assert.ok( low >= AIR_MEAN - DAY_SPREAD - AIR_SWING / 2 - 1e-9 && high <= AIR_MEAN + DAY_SPREAD + AIR_SWING / 2 + 1e-9, `within the island's range (${ low.toFixed( 1 ) } to ${ high.toFixed( 1 ) } °C)` );
 	assert.ok( low > BEARABLE.low && high < BEARABLE.high, 'which the bearable range holds: no body temperature moves in today\'s air' );
