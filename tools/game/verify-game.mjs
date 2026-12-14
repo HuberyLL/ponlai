@@ -15,6 +15,10 @@
 // - The core: the clock and its ticks (a minute's first second that minute), the ground grid and a
 //   path over it, a body that walks to a point and stops there, a agent whose late answer is
 //   applied while the world ran on.
+// - The land's resources (sim/resources.ts): the roster by id, each whole; every standing block's
+//   cell blocked and no other cell closed; a loaded game blocking the same ground; no islander
+//   ever standing in a blocked cell over a run (one sent across the island, all with the stand-in)
+//   that plays the same twice. Its line also prints what blocking them costs a new game.
 // - The first prototype's rules: needs that fall and rise (thirst off: hydration holds), fishing by
 //   the seeded generator and the bag's capacity, the chest placed as a blueprint and built, several
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
@@ -54,13 +58,14 @@ import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
-import { findPath, goalAt, lineClear } from '../../packages/game/sim/path.ts';
+import { findPath, goalAt, lineClear, placeGoal } from '../../packages/game/sim/path.ts';
 import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { BAG_CAPACITY, bagOf, bring, count, room, transfer } from '../../packages/game/sim/items.ts';
 import { raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
+import { resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
 import { optionsAt, register } from '../../packages/game/sim/registry.ts';
 import { FISH_SATIETY, FISH_SECONDS, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
@@ -145,6 +150,86 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run }
 
 }
 
+// ------------------------------------------------------------------ the land's resources
+
+// the roster kept by id, every standing block's cell blocked at a new game and at a load alike, no
+// islander ever standing in one, and a run that plays the same twice
+{
+
+	const sim = newGame( input, { seed: 3 } ), grid = sim.grid;
+	assert.ok( input.resources.length > 0, 'the fixture\'s land holds resources' );
+	assert.ok( input.resources.every( ( r ) => sim.resources.get( r.id ) === r && sim.resources.left( r.id ) === r.full ), 'the roster by id, each whole' );
+	assert.deepEqual( sim.resources.list, input.resources, 'in the land\'s order' );
+	assert.equal( sim.resources.left( 'pine:-1,-1' ), 0, 'nothing left of what the land does not hold' );
+	// every block stands while nothing is taken, and blocks the cell under its foot
+	const blocked = new Set( resourceGround( sim ).map( ( b ) => grid.indexAt( b.x, b.z ) ) );
+	const blocks = input.resources.reduce( ( n, r ) => n + ( r.blocks?.length ?? 0 ), 0 );
+	assert.equal( resourceGround( sim ).length, blocks, 'every block stands' );
+	assert.ok( [ ...blocked ].every( ( k ) => ! grid.walkable( { i: k % grid.cols, j: Math.floor( k / grid.cols ) } ) ), 'no standing block\'s cell is walkable' );
+	// against bare land: the blocks close only their own cells (those on the walkable top)
+	const t0 = performance.now(), bare = newGame( { ...input, resources: [] }, { seed: 3 } ), bareMs = performance.now() - t0;
+	const t1 = performance.now(); newGame( input, { seed: 3 } ); const fullMs = performance.now() - t1;
+	let closed = 0, onTop = 0;
+	for ( let k = 0; k < grid.open.length; k ++ ) if ( bare.grid.open[ k ] !== grid.open[ k ] ) closed ++;
+	for ( const k of blocked ) if ( grid.top[ k ] ) onTop ++;
+	assert.equal( closed, onTop, 'the blocks close their own cells on the top and no other' );
+	const mainOf = ( g ) => g.region.reduce( ( n, r ) => n + ( r === g.main ? 1 : 0 ), 0 );
+	const bareMain = mainOf( bare.grid ), withMain = mainOf( grid );
+	const t2 = performance.now(); grid.obstructAll( resourceGround( sim ) ); const blockMs = performance.now() - t2;
+	// a loaded game, a building placed, blocks the same ground
+	placeFirst( sim );
+	const loaded = loadGame( sim.save(), input );
+	assert.deepEqual( loaded.grid.open, sim.grid.open, 'a loaded game blocks the same ground as the new one' );
+	assert.deepEqual( loaded.grid.region, sim.grid.region, 'and labels the same regions' );
+	// a run: the three with the stand-in, and the first sent across the island again and again,
+	// never standing in a blocked cell; twice, the same
+	const play = () => {
+
+		const game = newGame( input, { seed: 3 } ), g = game.grid;
+		game.agent = new StandInAgent();
+		let checked = 0, inside = 0;
+		const look = () => {
+
+			for ( const v of game.state.villagers ) {
+
+				checked ++;
+				if ( blocked.has( g.indexAt( v.pos.x, v.pos.z ) ) ) inside ++;
+
+			}
+
+		};
+		look();
+		const v = game.state.villagers[ 0 ];
+		for ( let leg = 0; leg < 6; leg ++ ) {
+
+			const cells = [];
+			for ( let k = 0; k < g.open.length; k ++ ) if ( g.region[ k ] === g.main ) cells.push( k );
+			const to = g.centreOf( cells[ Math.floor( game.random() * cells.length ) ] );
+			assert.equal( game.walkTo( v.id, to ), null, 'the walker sets off' );
+			for ( let t = 0; v.path && t < 2 * HOUR; t ++ ) {
+
+				game.step( 1 );
+				look();
+
+			}
+
+		}
+		for ( let t = 0; t < 24 * HOUR; t ++ ) {
+
+			game.step( 1 );
+			look();
+
+		}
+		return { game, checked, inside };
+
+	};
+	const a = play(), b = play();
+	assert.equal( a.inside, 0, `no islander ever stands in a blocked cell (${ a.inside } of ${ a.checked } positions)` );
+	assert.equal( a.game.save(), b.game.save(), 'the run is deterministic' );
+	console.log( `resources: ${ input.resources.length } on the land, ${ blocks } blocks over ${ blocked.size } cells (${ onTop } on the walkable top); the main ground ${ bareMain } cells bare, ${ withMain } with them; a new game ${ bareMs.toFixed( 0 ) } ms bare, ${ fullMs.toFixed( 0 ) } ms with them, the roster blocked in ${ blockMs.toFixed( 1 ) } ms; a loaded game the same ground; ${ a.checked } positions over a run, none blocked, twice the same` );
+
+}
+
 // ------------------------------------------------------------------ a body walks to a point and stops
 
 {
@@ -226,17 +311,19 @@ function walkFrom( sim, v, p, far ) {
 }
 
 /** an order for `placeFirst`: nearest the islander `v` among the ground within half of SIGHT of the
- * shore, so a chest placed there is in sight while the islander fishes */
+ * shore and of where its walk to the shore ends, so a chest placed there is in sight while the
+ * islander fishes */
 function byShore( sim, v ) {
 
 	const shore = placesFor( sim, v ).find( ( place ) => place.id === 'shore' );
-	// (the nearest such ground lies within the shore's distance of v: the shore's distance is read
-	// only inside a little more, as it searches every shore cell)
-	const reach = shore.distance( v.pos ) + SIGHT;
+	// round where v's walk to the shore ends (the nearest shore by the walk, round what stands in
+	// the way, need not be the nearest as the crow flies); the shore's distance is read only there,
+	// as it searches every shore cell
+	const end = findPath( sim.grid, v.pos, placeGoal( sim.grid, shore ) ).at( - 1 ) ?? v.pos;
 	return ( x, z ) => {
 
 		const d = Math.hypot( x - v.pos.x, z - v.pos.z );
-		return d > reach || shore.distance( { x, z } ) > SIGHT / 2 ? Infinity : d;
+		return Math.hypot( x - end.x, z - end.z ) > SIGHT / 2 || shore.distance( { x, z } ) > SIGHT / 2 ? Infinity : d;
 
 	};
 

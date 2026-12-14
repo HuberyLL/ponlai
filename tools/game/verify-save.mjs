@@ -513,8 +513,8 @@ function islandOf( world ) {
 	const key = `${ world.size } ${ world.seed }`;
 	if ( ! islands.has( key ) ) {
 
-		const { land, grids } = worldLand( seedOf( world.seed ), world.size );
-		islands.set( key, { land, grids, world: { seed: world.seed, size: world.size } } );
+		const { land, grids, placed } = worldLand( seedOf( world.seed ), world.size );
+		islands.set( key, { land, grids, resources: placed.resources, world: { seed: world.seed, size: world.size } } );
 
 	}
 	return islands.get( key );

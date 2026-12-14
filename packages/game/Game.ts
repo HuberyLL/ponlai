@@ -3,7 +3,7 @@ import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
+import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { knowsThing, newGame } from './sim/Sim.ts';
@@ -85,10 +85,12 @@ export interface GameContext {
 	camera: THREE.PerspectiveCamera;
 	/** the canvas, for the debug panel's send-to-click */
 	canvas: HTMLCanvasElement;
-	/** the land and its grids, the walkable ground from the world's chunks (sim/grid.ts
-	 * topFromTiles) and the land's height (the world's height map) */
+	/** the land and its grids, the land's resources (its record's `placed.resources`), the walkable
+	 * ground from the world's chunks (sim/grid.ts topFromTiles) and the land's height (the world's
+	 * height map) */
 	land: LandLattice;
 	grids: WorldGrids;
+	resources: readonly Resource[];
 	top?: Uint8Array;
 	height?: HeightFn;
 	dayCycle: DayCycle;
@@ -194,7 +196,7 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height, world: context.world } );
+		this.session = new Session( { land: context.land, grids: context.grids, resources: context.resources, top: context.top, height: context.height, world: context.world } );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
 		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );

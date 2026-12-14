@@ -10,8 +10,9 @@ import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 // world's own functions on the land and its grids, so a loaded game rebuilds the same grid. The app
 // gives the walkable ground from the world's chunks (their walk tiles, `topFromTiles`, the same
 // cells) and the land's height from the world's height map; without them (the node checks) both
-// are found from the land and its grids. The game's own obstacles (the buildings) are added on top
-// by `obstruct`, from the simulation's state.
+// are found from the land and its grids. What stands on the ground is added on top by `obstruct`
+// (one disc) and `obstructAll` (many, labelled once): the standing resources' blocks and the
+// buildings (places.ts `obstructPlaces`), from the land's roster and the simulation's state.
 
 const CELL = 0.5;
 const SIDE = Math.round( 2 * LAND.half / CELL );
@@ -91,7 +92,7 @@ export class Grid implements GridApi {
 	readonly z0: number;
 	/** 1 on the island top, clear of the rim, whatever grows there (shared: never written) */
 	readonly top: Uint8Array;
-	/** 1 where walkable: on the island top, clear of the rim, no building */
+	/** 1 where walkable: on the island top, clear of the rim, nothing standing there */
 	readonly open: Uint8Array;
 	/** connected walkable regions: a label per open cell, -1 elsewhere */
 	readonly region: Int32Array;
@@ -253,6 +254,14 @@ export class Grid implements GridApi {
 	obstruct( x: number, z: number, r: number ): void {
 
 		this.block( x, z, r );
+		this.main = this.label();
+
+	}
+
+	/** Block the cells of every disc (`obstruct`'s each), then label the regions once. */
+	obstructAll( discs: Iterable<{ x: number; z: number; r: number }> ): void {
+
+		for ( const d of discs ) this.block( d.x, d.z, d.r );
 		this.main = this.label();
 
 	}

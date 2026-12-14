@@ -127,7 +127,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			// the ring under the pointer while a building is placed (PlacementPreview.ts), at the scene's top
 			render.content.add( 'placement ring', () => [ render.scene.getObjectByName( 'chestPreview' ) ].filter( ( o ) => o !== undefined ) );
 			page.game = await Game.start( {
-				params, version, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
+				params, version, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, resources: island.data.placed.resources, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
