@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { PLANT_PART, PlantInstances, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues, type FrondOptions } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { fernMaterial } from './FernMaterials.ts';
-import type { FernSite } from './PlantBed.ts';
+import type { FernSite } from './PlantSites.ts';
 import { understoryShare } from './Understory.ts';
 
 // The fern, built from tidewater's fern (its code, adapted).
@@ -39,8 +39,8 @@ import { understoryShare } from './Understory.ts';
 // `thin`, Lod.ts THIN), as a fern is small and set close; the pinnae turn solid in the distance in
 // the cut (FernMaterials.ts).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
-// shadow filter and prepass, from the plant bed's sites (PlantBed.ts). Not yet: ferns over the
-// island.
+// shadow filter and prepass, at the island's ferns (IslandPlants.ts) and the plant bed's
+// (PlantBed.ts).
 
 /** The fern: its prototypes' seeds (tidewater's fern is the first), a pinna's width at scale 1 (m:
  * a frond of about a metre holds 26 pinnae a side), the wind's starting values. */

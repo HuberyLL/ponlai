@@ -24,7 +24,8 @@
 // (another tab) reads as a miss and is built again; one deleted since (eviction) reads undefined, a
 // miss too. Writes keep the default durability: 'relaxed' measured no faster here.
 //
-// Eviction: every land a page loads adds its land and chunk records (some 35 chunks, tens of MB),
+// Eviction: every land a page loads adds its land and chunk records (a medium world's about 200
+// records, about 80 MB),
 // and new games on other seeds would pile them up to gigabytes. After a load the main thread
 // sends one `keep` job with the keys of the land it loaded (WorldChunks.ts), and the store keeps
 // the records of the two most recently loaded lands only: the `meta` store's `recent` lists their

@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, CanopyBuilder, addBranch, addLimb, branchValues, clumpCards, emitCards, lobeTable, lobeVariant, smooth, sprayValues, type Card, type Lobe, type LeafAtlas, type BarkMaps } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { BROADLEAF_PARTS, broadleafMaterials, cardColour } from './BroadleafMaterials.ts';
-import type { BroadleafSite } from './PlantBed.ts';
+import type { BroadleafSite } from './PlantSites.ts';
 
 // The broadleaf tree, built from tidewater's broadleaf tree (its code, adapted).
 //

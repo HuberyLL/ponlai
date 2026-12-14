@@ -10,7 +10,7 @@ import { type Shared, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, ty
 import { mulberry32 } from '../../render/data.ts';
 import { BROADLEAF, thinCards } from './Broadleaf.ts';
 import { SHRUB_LOOK, broadleafMaterials, shrubCardColour } from './BroadleafMaterials.ts';
-import type { BroadleafSite } from './PlantBed.ts';
+import type { BroadleafSite } from './PlantSites.ts';
 import { understoryShare } from './Understory.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
@@ -39,7 +39,7 @@ import { understoryShare } from './Understory.ts';
 // The surfaces are the broadleaf tree's (BroadleafMaterials.ts: its atlas and bark) in the shrub's
 // palette (`SHRUB_LOOK`). Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds,
 // the stems (an ordinary shadow, no prepass) and the leaves (the vegetation's shadow filter and
-// prepass), from the plant bed's sites (PlantBed.ts). Not yet: shrubs over the island.
+// prepass), at the island's shrubs (IslandPlants.ts) and the plant bed's (PlantBed.ts).
 
 /** SHRUB_LOBES' crown, tidewater's shrub: its lobes [ x, y, z, radius ] (m), its centre and radii,
  * its height, its seed. */

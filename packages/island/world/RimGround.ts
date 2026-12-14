@@ -1,5 +1,5 @@
 import { Field2D } from './Field2D.ts';
-import { landHeights, solidSide, turfAt, type Footprint, type HeightFn } from './WorldShapes.ts';
+import { landHeights, solidSide, turfAt, turfOnSolid, type Footprint, type HeightFn } from './WorldShapes.ts';
 import { type Bounds, type ShoreField, noise3, smoothstep } from '../../render/data.ts';
 import type { RimGroundField, RimLipData, SDF } from './types.ts';
 
@@ -195,6 +195,117 @@ export function sampleRimGround( field: RimGroundField, x: number, z: number ): 
 
 	};
 	return { distance: sample( 0 ), roofY: sample( 1 ), retreat: sample( 2 ), depth: sample( 3 ) };
+
+}
+
+// ------------------------------------------------------------------ the land's own distance
+
+// A texel's clamped distance reads the solid within RIM_REACH of it and half a texel: a texel of
+// the other side REACH_TEXELS away or farther gives a distance past RIM_REACH, which is clamped,
+// so it reads only the texels within REACH_TEXELS each way (and those within REACH_TEXELS
+// exactly). The mask is found in blocks of MASK_BLOCK texels a side.
+const REACH_TEXELS = 16;
+const REACH_SQUARED = REACH_TEXELS * REACH_TEXELS;
+const MASK_BLOCK = 16;
+
+/** The rim ground's distance (`rimGroundTile`'s first channel, as `sampleRimGround` reads it) from
+ * the footprint alone: the same lattice with the coast's band counted as outside, its texels' solid
+ * WorldShapes.ts `turfOnSolid`. Farther from the coast than that band (SOLID_BAND, 3.6 m) and
+ * RIM_REACH, the edge of the turf's top is the footprint's alone, so the distance there is the rim
+ * ground's bit for bit; nearer, the band reads as the edge. The land's own placement reads it
+ * (LandPlacement.ts): its plants all stand farther in, and the land's job knows no chunk.
+ *
+ * Found where it is read: a texel's distance the first time it is read, from the texels within
+ * REACH_TEXELS of it (the transform's exact squared distance, as Field2D.ts `signedDistance`
+ * gives it, to the nearest texel of the other side, so the same Float32 value), and the solid in
+ * blocks of MASK_BLOCK texels the first time a texel near them is; a block wholly on one side is
+ * kept as that side. So a placement that reads a few thousand points of the land's top finds the
+ * solid only round them, never the whole lattice. */
+export function landRimDistance( fp: Footprint ): ( x: number, z: number ) => number {
+
+	const key = ( i: number, j: number ) => ( i + 32768 ) * 65536 + j + 32768;
+	// each block's texels (1 in the solid), or its side where it is one throughout
+	const blocks = new Map<number, Uint8Array | number>();
+	const block = ( bi: number, bj: number ) => {
+
+		const k = key( bi, bj );
+		let b = blocks.get( k );
+		if ( b === undefined ) {
+
+			const cells = new Uint8Array( MASK_BLOCK * MASK_BLOCK );
+			let inside = 0;
+			for ( let j = 0; j < MASK_BLOCK; j ++ ) for ( let i = 0; i < MASK_BLOCK; i ++ ) {
+
+				const I = bi * MASK_BLOCK + i, J = bj * MASK_BLOCK + j;
+				if ( turfOnSolid( fp, ( I + 0.5 ) * RIM_CELL, ( J + 0.5 ) * RIM_CELL ) ) { cells[ j * MASK_BLOCK + i ] = 1; inside ++; }
+
+			}
+			b = inside === 0 ? 0 : inside === cells.length ? 1 : cells;
+			blocks.set( k, b );
+
+		}
+		return b;
+
+	};
+	const solid = ( I: number, J: number ) => {
+
+		const bi = Math.floor( I / MASK_BLOCK ), bj = Math.floor( J / MASK_BLOCK ), b = block( bi, bj );
+		return typeof b === 'number' ? b : b[ ( J - bj * MASK_BLOCK ) * MASK_BLOCK + I - bi * MASK_BLOCK ];
+
+	};
+	const texels = new Map<number, number>();
+	const texel = ( I: number, J: number ) => {
+
+		const k = key( I, J );
+		const known = texels.get( k );
+		if ( known !== undefined ) return known;
+		const own = solid( I, J );
+		// the least squared distance (texels) to a texel of the other side within the reach
+		let least = Infinity;
+		const bi0 = Math.floor( ( I - REACH_TEXELS ) / MASK_BLOCK ), bi1 = Math.floor( ( I + REACH_TEXELS ) / MASK_BLOCK );
+		const bj0 = Math.floor( ( J - REACH_TEXELS ) / MASK_BLOCK ), bj1 = Math.floor( ( J + REACH_TEXELS ) / MASK_BLOCK );
+		for ( let bj = bj0; bj <= bj1; bj ++ ) for ( let bi = bi0; bi <= bi1; bi ++ ) {
+
+			const b = block( bi, bj ), i0 = bi * MASK_BLOCK, j0 = bj * MASK_BLOCK;
+			if ( typeof b === 'number' ) {
+
+				// a block of one side: its texel nearest ( I, J )
+				if ( b === own ) continue;
+				const di = Math.min( Math.max( I, i0 ), i0 + MASK_BLOCK - 1 ) - I, dj = Math.min( Math.max( J, j0 ), j0 + MASK_BLOCK - 1 ) - J;
+				least = Math.min( least, di * di + dj * dj );
+				continue;
+
+			}
+			for ( let j = Math.max( 0, J - REACH_TEXELS - j0 ); j < Math.min( MASK_BLOCK, J + REACH_TEXELS + 1 - j0 ); j ++ ) {
+
+				const dj = j0 + j - J;
+				for ( let i = Math.max( 0, I - REACH_TEXELS - i0 ); i < Math.min( MASK_BLOCK, I + REACH_TEXELS + 1 - i0 ); i ++ ) {
+
+					if ( b[ j * MASK_BLOCK + i ] === own ) continue;
+					const di = i0 + i - I;
+					least = Math.min( least, di * di + dj * dj );
+
+				}
+
+			}
+
+		}
+		// as Field2D.ts `signedDistance` and `rimGroundTile` store it: Float32, then clamped
+		const d = least >= REACH_SQUARED ? ( own ? - RIM_REACH : RIM_REACH )
+			: Math.max( - RIM_REACH, Math.min( RIM_REACH, Math.fround( own ? - ( Math.sqrt( least ) - 0.5 ) * RIM_CELL : ( Math.sqrt( least ) - 0.5 ) * RIM_CELL ) ) );
+		texels.set( k, d );
+		return d;
+
+	};
+	// bilinear over the texels' centres, as `sampleRimGround`
+	return ( x, z ) => {
+
+		const fx = x / RIM_CELL - 0.5, fz = z / RIM_CELL - 0.5;
+		const wi = Math.floor( fx ), wj = Math.floor( fz ), u = fx - wi, v = fz - wj;
+		const a = texel( wi, wj ), b = texel( wi + 1, wj ), c = texel( wi, wj + 1 ), d = texel( wi + 1, wj + 1 );
+		return ( a + ( b - a ) * u ) * ( 1 - v ) + ( c + ( d - c ) * u ) * v;
+
+	};
 
 }
 

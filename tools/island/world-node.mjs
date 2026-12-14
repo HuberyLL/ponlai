@@ -16,11 +16,12 @@ await simplifierReady;
 // and every chunk built here one after another, then merged as the page merges them. The result
 // is the page's WorldData bit for bit (each chunk is a function of its window, the merge of the
 // chunks' order), with the stages' times summed over the chunks. `plants: false` builds it as
-// `plants=off` does (BambooGroves.ts `setPlants`).
+// `plants=off` does (BambooGroves.ts `setPlants`): the land's placement (LandPlacement.ts) and every
+// chunk without the plants.
 export function generateWorld( { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, plants = true } = {} ) {
 
 	const t0 = performance.now();
-	const land = buildLand( worldSeed, worldSize );
+	const land = buildLand( worldSeed, worldSize, { plants } );
 	const lattice = LandLattice.fromBytes( land.land );
 	const field = landField( lattice, land.grids );
 	const chunks = [], timings = {};

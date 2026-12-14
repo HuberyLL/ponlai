@@ -14,8 +14,8 @@
 //
 // Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else
 // the saved game's, else the default), handed in by its name (WorldSeed.ts); `namedWorld` reads
-// the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`) are the
-// island's settings (IslandSettings.ts).
+// the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`, `bamboo`)
+// are the island's settings (IslandSettings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
 // world, and who hears the chunks' progress and draws their map (the loading screen: WorldMap.ts
@@ -84,7 +84,7 @@ export function startWorld( start: { webgpu: boolean; world: WorldName; progress
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
 	const { map } = start;
-	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn }, {
+	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn, bamboo: params.get( 'bamboo' ) }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
 		land: map ? ( land ) => map.frame( mapFrame( land ) ) : undefined,

@@ -1,7 +1,5 @@
 import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Bounds } from '../../render/data.ts';
-import { sampleRimGround } from './RimGround.ts';
 import { inlandDepth, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
-import type { RimGroundField } from './types.ts';
 
 // Where the bamboo stands: a few groves anywhere on the land in from the coast's walk.
 //
@@ -46,9 +44,10 @@ import type { RimGroundField } from './types.ts';
 // - Inside a grove a culm stands nearly upright; toward its open edge it leans out down the
 //   density's slope, to the open ground and the light, and bows over at the top in an arc, and it
 //   is a little shorter (the youngest culms are at the front).
-// A culm belongs to the box its foot lies in (`plantCulms`: Bamboo.ts plants a land chunk at a
-// time), and each cell draws the same wherever a box starts, so the chunks' sites together are the
-// whole land's.
+// A culm belongs to the box its foot lies in (`plantCulms`: the land's placement plants a land chunk
+// at a time, LandPlacement.ts), and each cell draws the same wherever a box starts, so the chunks'
+// sites together are the whole land's. The land's job plants them with the page's options: the
+// switch and the look are module state here, set for its placement alone (`withPlanting`).
 // Plain numbers and no three.js, so the world's workers and node can plant it.
 
 export const GROVES = {
@@ -91,14 +90,19 @@ export const GROVES = {
 		thin: [ - 0.12, 0.14 ], inside: 0.35 },
 };
 
+// the groves' own look, which `loadBambooLook` keeps where its option names none
+const LOOK = { cover: GROVES.cover, height: GROVES.height };
+
 /** Another look for the app to load (`bamboo=cover,height`, for comparing): the groves' share of
- * the land and a grown culm's height (m), each left out keeping the default. A load-time setting: set once,
- * before the meadow and the bamboo are planted (both read the groves). */
+ * the land and a grown culm's height (m), each left out (or the option null) the default. A
+ * load-time setting: set before the meadow and the bamboo are planted (both read the groves): on
+ * the app's main thread once at load, and in the land's job (`withPlanting`), which the page names
+ * it to (WorldChunks.ts). */
 export function loadBambooLook( option: string | null ): void {
 
 	const [ cover, height ] = ( option ?? '' ).split( ',' ).map( Number );
-	if ( Number.isFinite( cover ) && cover > 0 && cover <= 1 ) GROVES.cover = cover;
-	if ( Number.isFinite( height ) && height > 1 ) GROVES.height = height;
+	GROVES.cover = Number.isFinite( cover ) && cover > 0 && cover <= 1 ? cover : LOOK.cover;
+	GROVES.height = Number.isFinite( height ) && height > 1 ? height : LOOK.height;
 
 }
 
@@ -108,6 +112,8 @@ let plants = true;
 // (`setGroveLand`).
 let land: TerrainGrids | null = null, start = { x: 0, z: 0 };
 let groves: { x: number; z: number; r: number }[] = [];
+// the groves' share of the land the middles were found for (another look finds them again)
+let landCover = 0;
 
 /** The land the groves follow: its terrain rasters (WorldShapes.ts WorldGrids `terrain`), from
  * which the ring and the groves' middles are found (see the header). Set before anything reads the
@@ -115,8 +121,9 @@ let groves: { x: number; z: number; r: number }[] = [];
  * workers from its window (Chunks.ts `buildChunk`); every copy of the rasters gives the same. */
 export function setGroveLand( terrain: TerrainGrids ): void {
 
-	if ( land === terrain ) return;
+	if ( land === terrain && landCover === GROVES.cover ) return;
 	land = terrain;
+	landCover = GROVES.cover;
 	const P = GROVES, n = Math.round( 2 * TERRAIN_HALF / TERRAIN_CELL ) + 1;
 	// the land's area, its box and its node nearest the origin, from the rasters' nodes
 	let area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity, nearest = Infinity;
@@ -173,6 +180,31 @@ export function setPlants( on: boolean ): void {
 export function plantsOn(): boolean {
 
 	return plants;
+
+}
+
+/** Runs `place` on the land of `terrain` with its plants switched by `options.plants` (`setPlants`)
+ * and the groves' look `options.bamboo` (`loadBambooLook`), and returns what it gives: the land's
+ * job in the world's workers plants with the page's options this way (LandPlacement.ts). The switch
+ * and the look are put back as they were afterwards, so the chunks' jobs a worker runs after it see
+ * their own (they plant by the default look: the look does not reach them). */
+export function withPlanting<T>( terrain: TerrainGrids, options: { plants: boolean; bamboo: string | null }, place: () => T ): T {
+
+	const was = { plants, cover: GROVES.cover, height: GROVES.height };
+	setPlants( options.plants );
+	loadBambooLook( options.bamboo );
+	setGroveLand( terrain );
+	try {
+
+		return place();
+
+	} finally {
+
+		plants = was.plants;
+		GROVES.cover = was.cover;
+		GROVES.height = was.height;
+
+	}
 
 }
 
@@ -318,13 +350,13 @@ export function grassOnLitter( x: number, z: number ): boolean {
 
 }
 
-/** The culms over the land's top (`rim`: the rim ground, RimGround.ts, its distance from the
- * cliff's edge negative inland) whose feet lie in `box` (half-open, as the chunks tile the plane),
- * on the ground `groundAt` gives, in the lattice's row order. */
-export function plantCulms( rim: RimGroundField, groundAt: ( x: number, z: number ) => number, box: Bounds ): CulmSite[] {
+/** The culms over the land's top (`rim`: the distance from the edge of the turf's top, negative
+ * inland: RimGround.ts `landRimDistance`) whose feet lie in `box` (half-open, as the chunks tile
+ * the plane), on the ground `groundAt` gives, in the lattice's row order. */
+export function plantCulms( rim: ( x: number, z: number ) => number, groundAt: ( x: number, z: number ) => number, box: Bounds ): CulmSite[] {
 
 	const P = GROVES, cell = P.cell;
-	const stands = ( x: number, z: number ) => inBox( box, x, z ) && ! ( sampleRimGround( rim, x, z ).distance > - P.inset );
+	const stands = ( x: number, z: number ) => inBox( box, x, z ) && ! ( rim( x, z ) > - P.inset );
 	const sites: CulmSite[] = [];
 	for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) {
 

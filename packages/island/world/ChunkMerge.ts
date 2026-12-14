@@ -45,6 +45,7 @@ import type { Bounds, ShoreField } from '../../render/data.ts';
 import { submergedIndex, SEA_LEVEL } from './ChunkDerived.ts';
 import { mergeProbes } from './AmbientProbes.ts';
 import type { IslandChunk, MeshData, Rock, WorldData } from './types.ts';
+import type { LandPlacement } from './LandPlacement.ts';
 
 // The world fields' cells (m): the shore's distance, the floor's height and the floor's beds.
 export const SHORE_CELL = 0.125, FLOOR_CELL = 0.25, BED_CELL = 0.5, SURFACE_CELL = 0.25;
@@ -72,6 +73,8 @@ export interface LandData {
 	beds: Float32Array;
 	// the islander's walking loop on this land (WalkLoop.ts): x, z per waypoint, as computed (doubles)
 	walk: Float64Array;
+	// what stands on the land, placed from it alone (LandPlacement.ts)
+	placed: LandPlacement;
 }
 
 /** How far round the chunks' box (m) the world fields reach: the open sea's floor round the reef's
@@ -182,6 +185,7 @@ export function mergeChunks( land: LandData, unordered: readonly ChunkData[] ): 
 		rimLip,
 		shore, surface, grids: land.grids, seabedField, seabedBeds,
 		walk: land.walk,
+		placed: land.placed,
 		ambient,
 		timings: {},
 	};

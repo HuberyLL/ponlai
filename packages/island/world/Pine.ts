@@ -4,7 +4,7 @@ import { type Shared, CROWN_DRAG, LeafPainter, PLANT_PART, PlantInstances, level
 import { mulberry32 } from '../../render/data.ts';
 import { crownLoad, thinCards } from './Broadleaf.ts';
 import { ATLAS, type CanopyLook, type Palette, broadleafMaterials, canopyTint, cardColour, toSrgb } from './BroadleafMaterials.ts';
-import type { BroadleafSite } from './PlantBed.ts';
+import type { BroadleafSite } from './PlantSites.ts';
 import { linearRgb } from './PlantNodes.ts';
 
 // The pine: the island's timber tree, a straight trunk under a narrow cone of a crown.
@@ -24,7 +24,8 @@ import { linearRgb } from './PlantNodes.ts';
 // The wind, as the broadleaf's (Broadleaf.ts): the whole tree by its load (`crownLoad`), each
 // branch about its start, each tuft on the branch; the yields are starting values (PINE.wind).
 // Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds, the wood and the needles,
-// from the plant bed's sites (PlantBed.ts), at two levels (PINE.far).
+// at the island's pines (IslandPlants.ts) and the plant bed's (PlantBed.ts), at two levels
+// (PINE.far).
 
 /** The tree: its height, the trunk, the whorls and branches, the crown's cone, its prototypes'
  * seeds and forms, the far level, the shoots and the wind. */

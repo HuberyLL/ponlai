@@ -20,7 +20,7 @@ import type { SeaHabitat } from '../SeaHabitat.ts';
 import { SEA_LEVEL } from '../../world/ChunkDerived.ts';
 import { pineCrown } from '../../world/Pine.ts';
 import { palmCrown } from '../../world/Palm.ts';
-import type { BroadleafSite, PalmSite } from '../../world/PlantBed.ts';
+import type { BroadleafSite, PalmSite } from '../../world/PlantSites.ts';
 
 // The seabirds of the island's coast, tidewater's (4811ba4) in their real colours.
 //
