@@ -1095,6 +1095,34 @@ function buildChest( sim, far ) {
 
 	}
 
+	// the stand-in kept from something (the player's `refuses`) does the next thing instead: kept
+	// from eating, it still sleeps and does not fish for more; kept from sleeping, it still eats
+	{
+
+		const thoughts = ( refused, set ) => {
+
+			const sim = newGame( input, { seed: 3, bodies: adults.slice( 0, 1 ) } );
+			const [ a ] = sim.state.villagers;
+			set( a );
+			const agent = new StandInAgent( ( who, call ) => ( call.tool === 'do' ? call.args.action : call.tool ) === refused );
+			return agent.think( perceive( sim, a ), a.id ).map( ( c ) => c.tool === 'do' ? c.args.action : c.tool );
+
+		};
+		const hungry = ( a ) => {
+
+			a.needs.satiety = 10;
+			a.bag = { fish: 1 };
+
+		};
+		assert.deepEqual( thoughts( null, hungry ), [ 'use' ], 'hungry with a fish: it eats' );
+		assert.deepEqual( thoughts( 'use', hungry ), [ 'wait' ], 'kept from eating: it does not fish for more' );
+		assert.deepEqual( thoughts( 'use', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'sleep' ], 'kept from eating, tired: it sleeps' );
+		assert.deepEqual( thoughts( 'sleep', ( a ) => ( hungry( a ), a.needs.energy = 10 ) ), [ 'use' ], 'kept from sleeping: it eats' );
+		assert.deepEqual( thoughts( 'sleep', ( a ) => ( a.needs.energy = 10 ) ), [ 'go' ], 'kept from sleeping, tired and fed: it works' );
+		console.log( 'stand-in kept from something: from eating it waits or sleeps, from sleeping it eats or works' );
+
+	}
+
 	// an action's condition holds every tick, checked in one place (actions.ts `holds`): going to
 	// someone who dies, fishing by one moved off the shore, an islander who dies mid-action;
 	// each ends interrupted with the reason, told once
@@ -1329,7 +1357,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		// the need: every islander has it from the start, it falls by its rate, and the perception
 		// shows it after the game's own, in the order registered
 		assert.ok( sim.state.villagers.every( ( u ) => u.needs.warmth === 60 ), 'a registered need starts where its definition says' );
-		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'bag', 'doing' ] );
+		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'health', 'feels', 'states', 'bag', 'doing' ] );
 		sim.step( HOUR );
 		assert.ok( Math.abs( 60 - v.needs.warmth - WARMTH_PER_DAY / 24 ) < 1e-9, 'and falls by its rate' );
 

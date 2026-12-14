@@ -103,6 +103,8 @@ export class Sim {
 	private readonly states = new Map<EntityId, StateDef[]>();
 	/** what took the last of an islander's health this tick, until it dies at the tick's end */
 	private readonly fatal = new Map<EntityId, string>();
+	/** how fast each islander's health changed at the last tick (a game day), not saved */
+	private readonly healing = new Map<EntityId, number>();
 
 	constructor( state: SimState, input: IslandInput ) {
 
@@ -161,6 +163,14 @@ export class Sim {
 		let all = this.abilities.get( v.id );
 		if ( ! all ) this.abilities.set( v.id, all = abilitiesOf( v, this.state.systems.clock.tick, this.statesOf( v ).map( ( s ) => s.effects ?? {} ) ) );
 		return all[ ability ];
+
+	}
+
+	/** How fast an islander's health changed at the last tick, a game day: below 0 while harmed, above
+	 * 0 while it recovers, 0 at the top (health.ts). */
+	healthChange( v: Readonly<Villager> ): number {
+
+		return this.healing.get( v.id ) ?? 0;
 
 	}
 
@@ -245,8 +255,9 @@ export class Sim {
 			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			stepTemperature( v, air, bearableRange( this, v ) );
 			this.feel( v );
-			const cause = stepHealth( v, this.statesOf( v ), state.systems.clock.tick );
-			if ( cause ) this.fatal.set( v.id, cause );
+			const health = stepHealth( v, this.statesOf( v ), state.systems.clock.tick );
+			this.healing.set( v.id, health.perDay );
+			if ( health.cause ) this.fatal.set( v.id, health.cause );
 			holdAction( this, v );
 			this.walk( v );
 			advanceAction( this, v );
@@ -283,6 +294,7 @@ export class Sim {
 			if ( ! cause ) return true;
 			this.abilities.delete( v.id );
 			this.states.delete( v.id );
+			this.healing.delete( v.id );
 			interruptAction( this, v, 'died' );
 			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: tick, cause } );
 			this.emit( { kind: 'died', tick, who: v.id, age: Math.floor( ( tick - v.born ) / SECONDS_PER_YEAR ), cause } );

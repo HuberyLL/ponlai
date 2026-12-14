@@ -39,9 +39,9 @@ export function recoveryFactor( constitution: number ): number {
 
 }
 
-/** One game second of a body's health, in the states it is in: the cause of death when that took
- * the last of it, else null. */
-export function stepHealth( v: Villager, active: readonly StateDef[], tick: number ): string | null {
+/** One game second of a body's health, in the states it is in: how fast it changed (health a game
+ * day: below 0 harmed, above 0 recovering), and the cause of death when that took the last of it. */
+export function stepHealth( v: Villager, active: readonly StateDef[], tick: number ): { perDay: number; cause: string | null } {
 
 	let harm = 0, worst = 0, cause: string | null = null;
 	for ( const s of active ) {
@@ -59,11 +59,13 @@ export function stepHealth( v: Villager, active: readonly StateDef[], tick: numb
 	const constitution = attributeNow( v, 'constitution', tick );
 	if ( harm === 0 ) {
 
-		v.health = Math.min( HEALTH_MAX, v.health + RECOVERY_PER_DAY * recoveryFactor( constitution ) / SECONDS_PER_GAME_DAY );
-		return null;
+		const perDay = v.health < HEALTH_MAX ? RECOVERY_PER_DAY * recoveryFactor( constitution ) : 0;
+		v.health = Math.min( HEALTH_MAX, v.health + perDay / SECONDS_PER_GAME_DAY );
+		return { perDay, cause: null };
 
 	}
-	v.health = Math.max( 0, v.health - harm * harmFactor( constitution ) / SECONDS_PER_GAME_DAY );
-	return v.health === 0 ? cause : null;
+	const perDay = - harm * harmFactor( constitution );
+	v.health = Math.max( 0, v.health + perDay / SECONDS_PER_GAME_DAY );
+	return { perDay, cause: v.health === 0 ? cause : null };
 
 }

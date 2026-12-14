@@ -25,8 +25,10 @@ import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager
 // by its id and kind, and what shows on them, as numbers, with no positions or distances (never
 // the islander itself); the places stood at and their open `do` options; what others did to it
 // since its last thought (the words it heard, what was handed to it: Villager.noticed, each by
-// who, their name and the time); the body's needs and bag as numbers and the action under way;
-// and how the last action ended. Memory, hearing the leader and what starts a thought are designed
+// who, their name and the time); the body as one feels it: its needs and its health as whole
+// numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
+// number), the states it is in by id (states.ts), its bag and the action
+// under way; and how the last action ended. Memory, hearing the leader and what starts a thought are designed
 // with the language model; until then the simulation asks for a thought whenever an islander has
 // nothing under way (Sim.ts), and forgets what it noticed once that thought's answer is acted on.
 
@@ -62,14 +64,36 @@ export interface Perception {
 	/** what others did to it since its last thought, oldest first */
 	noticed: NoticedEvent[];
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
-	 * bag and the action under way (null: none); no need is called `bag` or `doing` */
+	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag and the action
+	 * under way (null: none); no need takes one of those names */
 	body: {
 		[ need: string ]: unknown;
+		health: number;
+		feels: Feeling;
+		states: string[];
 		bag: Items;
 		doing: ActionCall | null;
 	};
 	/** how the last action ended; null before the first */
 	last: ActionOutcome | null;
+}
+
+/** How warm a body feels: its body temperature told as a word, by the lines of FEELS. */
+export type Feeling = 'freezing' | 'chilly' | 'comfortable' | 'warm' | 'overheated';
+
+/** body temperature (°C) below which a body feels freezing and chilly, and above which it feels
+ * warm and overheated: the cold and hot states' lines (content/condition.ts), and a degree from
+ * normal either way (warmth.ts NORMAL_BODY) */
+const FEELS = { freezing: 35, chilly: 36, warm: 38, overheated: 39 } as const;
+
+function feeling( temperature: number ): Feeling {
+
+	if ( temperature < FEELS.freezing ) return 'freezing';
+	if ( temperature > FEELS.overheated ) return 'overheated';
+	if ( temperature < FEELS.chilly ) return 'chilly';
+	if ( temperature > FEELS.warm ) return 'warm';
+	return 'comfortable';
+
 }
 
 /** What decides for the islanders (Sim.agent): tool calls now, or later through a Promise. It is
@@ -106,7 +130,7 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		seen,
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,
-		body: { ...perceivedNeeds( body ), bag: body.bag, doing: body.action?.call ?? null },
+		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, doing: body.action?.call ?? null },
 		last: body.last,
 	} );
 

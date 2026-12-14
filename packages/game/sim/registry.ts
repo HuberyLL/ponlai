@@ -15,8 +15,8 @@ import type { ActionResult, Villager } from './types.ts';
 // Rules: ids are unique within their category, and the order of registration is the order the
 // core reads them in (the needs' order in the body and its perception, the options' at a place,
 // the place kinds' preference after the core's own: places.ts). Ids are words, never integer-like
-// ('7'), which a JavaScript object would order first. A need may not be called `bag` or `doing`,
-// which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
+// ('7'), which a JavaScript object would order first. A need may not be called `health`, `feels`,
+// `states`, `bag` or `doing`, which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
 // place: `shore` and `ground` (kinds registered here: content/shore.ts, content/sleep.ts), `person`
 // (the people system's: people.ts), a kind of building (offered once it is built) or `building`
 // (every building, at every stage: buildings.ts). So a kind of building is never named after
@@ -111,7 +111,7 @@ export interface Content {
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
-const BODY_KEYS = [ 'bag', 'doing' ];
+const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
 const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health', 'temperature' ];

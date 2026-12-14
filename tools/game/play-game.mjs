@@ -8,6 +8,7 @@
 //
 // Usage:
 //   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
+//       [--body spec]... [--air C] [--forbid who:action[@when]]...
 //       [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90]
 //       [--thoughts] [--out dir]
 //
@@ -16,8 +17,21 @@
 //   --seed S        the game's seed (default 1; SimState.systems.rng.seed: the islanders, their
 //                   lifespans, the catches)
 //   --hour H        the whole hour the game starts at (default 8, the page's)
-//   --population N  N islanders more than the starting three (default 0; Sim.addIslander: drawn sex
+//   --population N  N islanders more than the starting ones (default 0; Sim.addIslander: drawn sex
 //                   and age)
+//   --body SPEC     an islander to start with in place of the game's three (repeatable, in order:
+//                   v1, v2, ...): its sex and age, `M30` or `F25.5`, then what to set on its body
+//                   before the first tick, `:key=value,...`, each key a number already on the body
+//                   by its path (`attributes.constitution=30`, `needs.satiety=0`, `temperature=33`,
+//                   `health=60`, `lifespan=100`): `--body "M70:lifespan=200,attributes.athletics=40"`
+//   --air C         the air's temperature fixed at C °C all game, in place of the island's
+//                   (Sim.airOverride)
+//   --forbid W:A[@d2 08:00] islander W (an id, or `all`) may not act A until the time given (for
+//                   the whole game without one): A is a tool (`use`, `go`, `wait`) or an option of
+//                   `do` (`sleep`, `fish`, `build`). The stand-in is told and chooses something
+//                   else (sim/standin.ts); another agent's call of it is answered with a wait of
+//                   FORBIDDEN_WAIT instead. The transcript notes the first time (repeatable). This
+//                   is the player keeping someone from something, for a story
 //   --place K[@x,z] a blueprint of kind K placed at the start (repeatable), at world metres x, z;
 //                   without a point at the first open ground that takes it, outward from the
 //                   island's middle (as verify-game's chests)
@@ -63,14 +77,20 @@
 // the run with exit 1, its outputs written.
 //
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
-// record page, packages/game/ui/data/record.ts, the building one is about by its id; the islanders'
-// actions with their outcomes (an interrupted one as `interrupted: <reason>`), consecutive alike
-// ones merged, what they said, the agent's thoughts when it is asynchronous, needs every six game
-// hours, and a table per day), timeline.json (each game hour, every islander's position, needs, bag
-// and action), summary.json (per islander the share of time by activity, each need's lowest, mean
-// and highest, each item's flows by the call that moved it, thoughts; the dead, the buildings and
-// when they were placed and built, the island's stock, the record's entries by kind),
-// record.json (the record as a save holds it) and, with --thoughts, thoughts.jsonl (a line per
+// record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
+// its cause; the islanders' actions with their outcomes (an interrupted one as `interrupted:
+// <reason>`), consecutive alike ones merged, what they said, each state starting and ending, the
+// agent's thoughts when it is asynchronous, the body every six game hours (needs, health, body
+// temperature, states, walking speed) with the air's temperature, and a table per day),
+// timeline.json (each game hour, the air's temperature and every islander's position, body keys,
+// states, abilities, bag and action), curves.json (every CURVE_MINUTES game minutes, the air's
+// temperature and each islander's numbers, by their body key's path:
+// `needs.satiety`, `health`, `temperature`; and each state it was in, from and to: for
+// tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
+// start, the share of time by activity, each need's lowest, mean and highest, each item's flows by
+// the call that moved it, thoughts; the dead with their causes, the buildings and when they were
+// placed and built, the island's stock, the record's entries by kind), record.json (the record as
+// a save holds it) and, with --thoughts, thoughts.jsonl (a line per
 // thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
 // islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
 //
@@ -83,9 +103,9 @@
 // Exit codes: 0 the run played through; 1 it failed (an agent that kept failing, an error); 2 a bad
 // option.
 //
-// Generic: no need, item, option, building or kind of record entry is named here. The needs are
-// the body's own keys, the activities the calls under way, an item's flows what each call's
-// outcome moved between bags, the buildings and the stock the state's, the record's lines its
+// Generic: no need, item, option, building, state, attribute or kind of record entry is named here.
+// The needs and the body's numbers are its declared keys (sim/body.ts), the states their ids, the
+// activities the calls under way, an item's flows what each call's outcome moved between bags, the buildings and the stock the state's, the record's lines its
 // kinds' rows (a kind without one, the record's default row), and an event of a kind that neither
 // the record notes nor this tool has a line for a line of its own (`[event]`, its kind and what it
 // holds): a new rule shows in the outputs without a change to the tool.
@@ -104,6 +124,9 @@ import { stockOf } from '../../packages/game/sim/stock.ts';
 import { clockText, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
+import { bodyKeys } from '../../packages/game/sim/body.ts';
+import { airAt } from '../../packages/game/sim/warmth.ts';
+import { ABILITIES } from '../../packages/game/sim/abilities.ts';
 import { importCatalogues, input } from './game-fixture.mjs';
 import { ROOT } from '../kit/root.mjs';
 
@@ -116,9 +139,13 @@ const { BUILDINGS } = await import( '../../packages/game/ui/data/buildings.ts' )
 const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 
 const HOUR = 3600;
+// the game minutes between two points of curves.json
+const CURVE_MINUTES = 10;
+// what a forbidden call is answered with (game seconds of waiting)
+const FORBIDDEN_WAIT = 10 * 60;
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
-const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
+const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
 
 function fail( message ) {
 
@@ -131,7 +158,7 @@ function fail( message ) {
 
 function parseOptions( argv ) {
 
-	const o = { days: 5, seed: 1, hour: 8, population: 0, place: [], script: null, agent: 'standin', latency: 90, thoughts: false, out: null };
+	const o = { days: 5, seed: 1, hour: 8, population: 0, body: [], air: null, forbid: [], place: [], script: null, agent: 'standin', latency: 90, thoughts: false, out: null };
 	const number = ( name, text, ok ) => {
 
 		const x = Number( text );
@@ -149,6 +176,32 @@ function parseOptions( argv ) {
 			case '--seed': o.seed = number( arg, value(), whole ); break;
 			case '--hour': o.hour = number( arg, value(), ( x ) => whole( x ) && x < 24 ); break;
 			case '--population': o.population = number( arg, value(), whole ); break;
+			case '--air': o.air = number( arg, value(), () => true ); break;
+			case '--body': {
+
+				const text = value() ?? '';
+				const m = /^([MF])(\d+(?:\.\d+)?)(?::(.+))?$/i.exec( text );
+				if ( ! m ) fail( `bad value for --body: ${ text } (M30 or F25, then :key=value,...)` );
+				const set = ( m[ 3 ] ?? '' ).split( ',' ).filter( Boolean ).map( ( pair ) => {
+
+					const [ key, x ] = pair.split( '=' );
+					if ( ! /^[a-z][\w.]*$/i.test( key ?? '' ) ) fail( `bad key in --body ${ text }: ${ key }` );
+					return { key, value: number( `--body ${ key }`, x, () => true ) };
+
+				} );
+				o.body.push( { text, sex: m[ 1 ].toUpperCase() === 'F' ? 'female' : 'male', age: Number( m[ 2 ] ), set } );
+				break;
+
+			}
+			case '--forbid': {
+
+				const text = value() ?? '';
+				const m = /^([\w]+):([a-z]+)(?:@(.+))?$/.exec( text );
+				if ( ! m ) fail( `bad value for --forbid: ${ text } (who:action or who:action@d2 08:00)` );
+				o.forbid.push( { text, who: m[ 1 ], action: m[ 2 ], until: m[ 3 ] ?? null } );
+				break;
+
+			}
 			case '--latency': o.latency = number( arg, value(), whole ); break;
 			case '--thoughts': o.thoughts = true; break;
 			case '--place': {
@@ -220,8 +273,38 @@ const realStart = performance.now();
 // the page's session (Game.ts) without the page (installed below, once what hears its events is
 // ready)
 const session = new Session( input );
-const sim = newGame( session.island, { seed: options.seed, startHour: options.hour } );
+const sim = newGame( session.island, { seed: options.seed, startHour: options.hour, bodies: options.body.map( ( b ) => ( { sex: b.sex, age: b.age } ) ) } );
 for ( let n = 0; n < options.population; n ++ ) sim.addIslander();
+sim.airOverride = options.air;
+// what --body sets, each a number already on the body by its path
+options.body.forEach( ( b, i ) => {
+
+	const v = sim.state.villagers[ i ];
+	for ( const { key, value } of b.set ) {
+
+		const path = key.split( '.' ), last = path.pop();
+		const holder = path.reduce( ( at, k ) => ( at && typeof at === 'object' ? at[ k ] : undefined ), v );
+		if ( ! holder || typeof holder !== 'object' || typeof holder[ last ] !== 'number' ) fail( `--body ${ b.text }: ${ key } is not a number on the body` );
+		holder[ last ] = value;
+
+	}
+
+} );
+// --forbid, each with the tick it ends at (null: never)
+const forbids = options.forbid.map( ( f ) => {
+
+	if ( f.who !== 'all' && ! sim.villager( f.who ) ) fail( `--forbid ${ f.text }: there is no islander ${ f.who }` );
+	let until = null;
+	if ( f.until !== null ) {
+
+		const m = /^d(\d+) (\d{1,2}):(\d{2})$/.exec( f.until );
+		if ( ! m ) fail( `--forbid ${ f.text }: the time is "d<day> HH:MM"` );
+		until = tickAt( Number( m[ 1 ] ), Number( m[ 2 ] ) * 60 + Number( m[ 3 ] ), options.hour );
+
+	}
+	return { ...f, untilTick: until };
+
+} );
 const record = session.record;
 
 // the time of a tick as the perception and the record tell it (clock.ts)
@@ -364,7 +447,7 @@ function onEvent( e ) {
 		case 'landed': {
 
 			const v = sim.villager( e.who );
-			people.set( e.who, { id: e.who, name: v.name, sex: v.sex, age: Math.floor( ageOf( v, e.tick ) ) } );
+			people.set( e.who, { id: e.who, name: v.name, sex: v.sex, age: Math.floor( ageOf( v, e.tick ) ), attributes: { ...v.attributes }, walk: null } );
 			break;
 
 		}
@@ -374,6 +457,7 @@ function onEvent( e ) {
 		case 'began': open( e.who, e.call, e.tick, false ); break;
 		case 'outcome': ended( e ); break;
 		case 'died': flush( e.who ); break;
+		case 'state': push( e.tick, `${ clockOf( e.tick ) } ${ label( e.who ) } [state] ${ e.on ? 'became' : 'no longer' } ${ e.state }` ); break;
 		default: {
 
 			// a kind with no line here, which the record does not note either: as it is
@@ -429,7 +513,7 @@ const context = {
 
 async function loadAgent( spec ) {
 
-	if ( spec === 'standin' ) return new StandInAgent();
+	if ( spec === 'standin' ) return new StandInAgent( ( who, call ) => forbidding( who, call ) !== null );
 	let module;
 	try {
 
@@ -462,7 +546,34 @@ const inner = await loadAgent( options.agent );
 // every thought with what it perceived and answered (--thoughts)
 const pending = [], thoughts = [];
 let asked = 0, answered = 0, failed = 0, failures = 0;
-// the agent in the islanders' slot: the inner agent's answers, an asynchronous one held to its tick
+/** The --forbid rule that keeps this islander from a call now, or null; the first time a rule keeps
+ * an islander from something, the transcript notes it. */
+const noted = new Set();
+function forbidding( who, call ) {
+
+	const tick = sim.state.systems.clock.tick;
+	const name = call?.tool === 'do' ? String( call.args?.action ) : String( call?.tool );
+	const rule = forbids.find( ( f ) => ( f.who === 'all' || f.who === who ) && f.action === name && ( f.untilTick === null || tick < f.untilTick ) ) ?? null;
+	if ( rule && ! noted.has( `${ who } ${ rule.text }` ) ) {
+
+		noted.add( `${ who } ${ rule.text }` );
+		push( tick, `${ clockOf( tick ) } ${ label( who ) }: ${ describe( call ) } forbidden (--forbid ${ rule.text }${ rule.untilTick === null ? '' : `, until ${ rule.until }` })` );
+
+	}
+	return rule;
+
+}
+
+/** Another agent's calls, less what --forbid keeps the islander from: each answered with a wait
+ * instead (the stand-in is told what is forbidden and chooses something else). */
+function allowed( who, calls ) {
+
+	return calls.map( ( call ) => forbidding( who, call ) ? { tool: 'wait', args: { seconds: FORBIDDEN_WAIT } } : call );
+
+}
+
+// the agent in the islanders' slot: the inner agent's answers, an asynchronous one held to its tick,
+// less what --forbid keeps them from
 const agent = {
 	hears: inner.hears ?? false,
 	think( perception, who ) {
@@ -473,7 +584,7 @@ const agent = {
 		if ( ! ( answer instanceof Promise ) ) {
 
 			if ( options.thoughts ) thoughts.push( { who, asked: when( sim.state.systems.clock.tick ), perception, calls: answer } );
-			return answer;
+			return Array.isArray( answer ) ? allowed( who, answer ) : answer;
 
 		}
 		const entry = { who, asked: sim.state.systems.clock.tick, due: sim.state.systems.clock.tick + options.latency, answer, perception };
@@ -509,7 +620,7 @@ async function answerDue() {
 			failures = 0;
 			push( entry.asked, `${ span } ${ label( entry.who ) } thought → ${ calls.length ? calls.map( describe ).join( '; ' ) : 'nothing' }` );
 			if ( options.thoughts ) thoughts.push( { who: entry.who, asked: when( entry.asked ), answered: when( tick ), perception: entry.perception, calls } );
-			entry.resolve( calls );
+			entry.resolve( allowed( entry.who, calls ) );
 
 		} catch ( error ) {
 
@@ -557,22 +668,69 @@ const timeline = [];
 const end = Math.round( options.days * SECONDS_PER_GAME_DAY );
 let line = 0, recorded = 0, ok = true;
 
-/** Every hour: each islander's state (timeline.json); every six, their needs in the transcript. */
+/** A body's numbers by their key's path (`needs.satiety`, `health`, `attributes.strength`), from
+ * its declared keys (sim/body.ts): what a story's curves and the timeline show. */
+function numbersOf( v ) {
+
+	const out = {};
+	const walk = ( at, value ) => {
+
+		if ( typeof value === 'number' ) out[ at ] = value;
+		else if ( value && typeof value === 'object' && ! Array.isArray( value ) ) for ( const [ k, x ] of Object.entries( value ) ) walk( `${ at }.${ k }`, x );
+
+	};
+	for ( const { id } of bodyKeys() ) walk( id, v[ id ] );
+	return out;
+
+}
+
+const statesText = ( v ) => sim.statesOf( v ).map( ( s ) => s.id ).join( ', ' );
+const roundAll = ( o, digits ) => Object.fromEntries( Object.entries( o ).map( ( [ k, x ] ) => [ k, round( x, digits ) ] ) );
+
+/** Every hour: the air and each islander's body (timeline.json); every six, the body in the
+ * transcript. */
 function sample() {
 
 	const tick = sim.state.systems.clock.tick;
 	timeline.push( { tick, day: dayAt( tick ), time: clockOf( tick ), islanders: sim.state.villagers.map( ( v ) => ( {
-		id: v.id, x: round( v.pos.x, 2 ), z: round( v.pos.z, 2 ), needs: Object.fromEntries( Object.entries( v.needs ).map( ( [ k, x ] ) => [ k, round( x, 1 ) ] ) ),
+		id: v.id, x: round( v.pos.x, 2 ), z: round( v.pos.z, 2 ), air: round( airAt( sim, v.pos ), 2 ), body: roundAll( numbersOf( v ), 2 ),
+		states: sim.statesOf( v ).map( ( s ) => s.id ), abilities: Object.fromEntries( ABILITIES.map( ( a ) => [ a, round( sim.ability( v, a ), 3 ) ] ) ),
 		bag: { ...v.bag }, doing: v.action ? describe( v.action.call ) : v.path ? 'walk' : sim.thinking( v.id ) ? 'thinking' : null,
 	} ) ) } );
 	if ( ( options.hour * HOUR + tick ) % ( 6 * HOUR ) !== 0 ) return;
-	const needs = sim.state.villagers.map( ( v ) => {
+	const bodies = sim.state.villagers.map( ( v ) => {
 
-		const bag = Object.entries( v.bag ).map( ( [ item, n ] ) => `${ item } ${ n }` ).join( ', ' );
-		return `${ label( v.id ) } ${ Object.entries( v.needs ).map( ( [ k, x ] ) => `${ k } ${ Math.round( x ) }` ).join( ', ' ) }${ bag ? ` (${ bag })` : '' }`;
+		const bag = Object.entries( v.bag ).map( ( [ item, n ] ) => `${ item } ${ n }` ).join( ', ' ), states = statesText( v );
+		const needs = Object.entries( v.needs ).map( ( [ k, x ] ) => `${ k } ${ Math.round( x ) }` ).join( ', ' );
+		return `${ label( v.id ) } ${ needs }, health ${ Math.round( v.health ) }, ${ v.temperature.toFixed( 1 ) } °C, walks ${ ( sim.ability( v, 'walk' ) * 100 ).toFixed( 0 ) } %${ states ? ` [${ states }]` : '' }${ bag ? ` (${ bag })` : '' }`;
 
 	} );
-	push( tick, `${ clockOf( tick ) } [needs] ${ needs.join( ' · ' ) }` );
+	const air = sim.state.villagers.length ? ` air ${ airAt( sim, sim.state.villagers[ 0 ].pos ).toFixed( 1 ) } °C ·` : '';
+	push( tick, `${ clockOf( tick ) } [body]${ air } ${ bodies.join( ' · ' ) }` );
+
+}
+
+// curves.json: every CURVE_MINUTES, the air and each islander's numbers; their states as spans
+const curves = { minutes: CURVE_MINUTES, t: [], air: [], islanders: {} };
+function curvePoint() {
+
+	const tick = sim.state.systems.clock.tick;
+	curves.t.push( round( tick / HOUR, 3 ) );
+	const n = curves.t.length - 1;
+	curves.air.push( round( airAt( sim, sim.state.villagers[ 0 ]?.pos ?? { x: 0, z: 0 } ), 2 ) );
+	for ( const v of sim.state.villagers ) {
+
+		const c = curves.islanders[ v.id ] ??= { name: label( v.id ), from: n, series: {}, states: [] };
+		for ( const [ k, x ] of Object.entries( numbersOf( v ) ) ) ( c.series[ k ] ??= Array( n - c.from ).fill( null ) ).push( round( x, 2 ) );
+		for ( const s of sim.statesOf( v ) ) {
+
+			const last = c.states.findLast( ( r ) => r.state === s.id );
+			if ( last && last.to === n - 1 ) last.to = n;
+			else c.states.push( { state: s.id, from: n, to: n } );
+
+		}
+
+	}
 
 }
 
@@ -610,6 +768,7 @@ function readRecord() {
 
 readRecord();
 sample();
+curvePoint();
 let lastDay = dayAt( 0 );
 for ( ;; ) {
 
@@ -631,6 +790,9 @@ for ( ;; ) {
 	const tick = sim.state.systems.clock.tick;
 	for ( const v of sim.state.villagers ) {
 
+		// the walking speed each starts with, once the first tick has found its states
+		const p = people.get( v.id );
+		if ( p && p.walk === null ) p.walk = { metresPerGameSecond: round( sim.walkSpeed( v ), 5 ), ability: round( sim.ability( v, 'walk' ), 3 ) };
 		const kind = activity( v );
 		for ( const s of statsOf( v.id, dayAt( tick ) ) ) {
 
@@ -650,6 +812,7 @@ for ( ;; ) {
 	}
 	readRecord();
 	if ( tick % HOUR === 0 ) sample();
+	if ( tick % ( CURVE_MINUTES * 60 ) === 0 ) curvePoint();
 	if ( dayAt( tick ) !== lastDay ) {
 
 		console.log( `day ${ lastDay } played` );
@@ -696,7 +859,8 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 	const s = totals.get( p.id ) ?? blank(), v = sim.villager( p.id ), dead = sim.state.systems.life.dead.find( ( d ) => d.id === p.id );
 	return {
 		id: p.id, name: p.name, sex: p.sex, ageAtStart: p.age, alive: Boolean( v ),
-		died: dead ? when( dead.died ) : null,
+		died: dead ? when( dead.died ) : null, cause: dead?.cause ?? null,
+		attributes: p.attributes, walkAtStart: p.walk,
 		time: share( s ),
 		needs: needsOf( s ),
 		items: s.items,
@@ -712,7 +876,7 @@ const summary = {
 	completed: ok,
 	population: sim.population(),
 	islanders,
-	deaths: sim.state.systems.life.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ) } ) ),
+	deaths: sim.state.systems.life.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ), cause: d.cause } ) ),
 	buildings,
 	stock: stockOf( sim.state ),
 	thoughts: { asked, answered, failed, inFlight: pending.length },
@@ -721,20 +885,22 @@ const summary = {
 writeFileSync( path.join( out, 'summary.json' ), JSON.stringify( summary, null, '\t' ) + '\n' );
 writeFileSync( path.join( out, 'timeline.json' ), JSON.stringify( { start: { seed: options.seed, hour: options.hour }, hours: timeline } ) + '\n' );
 writeFileSync( path.join( out, 'record.json' ), JSON.stringify( record.save(), null, '\t' ) + '\n' );
+writeFileSync( path.join( out, 'curves.json' ), JSON.stringify( { options: context.options, ...curves } ) + '\n' );
 if ( options.thoughts ) writeFileSync( path.join( out, 'thoughts.jsonl' ), thoughts.map( ( t ) => JSON.stringify( t ) + '\n' ).join( '' ) );
 
 // the transcript, day by day
 const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`,
-	options.population ? `--population ${ options.population }` : '', ...options.place.map( ( p ) => `--place ${ p.text }` ),
+	options.population ? `--population ${ options.population }` : '', ...options.body.map( ( b ) => `--body "${ b.text }"` ),
+	options.air === null ? '' : `--air ${ options.air }`, ...options.forbid.map( ( f ) => `--forbid "${ f.text }"` ), ...options.place.map( ( p ) => `--place ${ p.text }` ),
 	options.script ? `--script ${ options.script }` : '', `--agent ${ options.agent }`, `--latency ${ options.latency }` ].filter( Boolean ).join( ' ' );
 const md = [
 	`# Play: ${ options.days } game day${ options.days === 1 ? '' : 's' }, seed ${ options.seed }, ${ options.agent === 'standin' ? 'the stand-in agent' : `agent ${ options.agent }` }`,
 	'',
 	`\`${ command }\``,
 	'',
-	`Islanders: ${ [ ...people.values() ].map( ( p ) => `${ label( p.id ) } (${ p.id }, ${ p.sex === 'male' ? 'man' : 'woman' }, ${ p.age })` ).join( ', ' ) }.`,
+	`Islanders: ${ [ ...people.values() ].map( ( p ) => `${ label( p.id ) } (${ p.id }, ${ p.sex === 'male' ? 'man' : 'woman' }, ${ p.age }; ${ Object.entries( p.attributes ).map( ( [ k, x ] ) => `${ k } ${ x }` ).join( ', ' ) }; walks ${ p.walk ? `${ Math.round( p.walk.ability * 100 ) } %` : '?' })` ).join( ', ' ) }.`,
 	'',
-	'Lines: `[record]` the record\'s entries (沧海录); `[needs]` every six game hours, each need and the bag; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
+	'Lines: `[record]` the record\'s entries (沧海录); `[body]` every six game hours, the air\'s temperature and each islander\'s needs, health, body temperature, walking ability, states and bag; `[state]` a state starting or ending; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
 ];
 lines.sort( ( a, b ) => a.tick - b.tick || a.seq - b.seq );
 const lastShown = Math.max( dayAt( Math.max( sim.state.systems.clock.tick - 1, 0 ) ), lines.length ? dayAt( lines.at( - 1 ).tick ) : 0 );
@@ -761,8 +927,8 @@ console.log( `play-game: ${ summary.end }, ${ sim.population() } islanders, ${ (
 for ( const p of islanders ) {
 
 	const s = totals.get( p.id ) ?? blank();
-	console.log( `  ${ label( p.id ) } ${ p.id }${ p.alive ? '' : ` (died ${ p.died })` }: ${ shareText( s ) }; ${ needsText( s, true ) }; ${ flowsText( s ) }` );
+	console.log( `  ${ label( p.id ) } ${ p.id }${ p.alive ? '' : ` (died ${ p.died }, ${ p.cause })` }: ${ shareText( s ) }; ${ needsText( s, true ) }; ${ flowsText( s ) }` );
 
 }
-console.log( `  deaths: ${ summary.deaths.length ? summary.deaths.map( ( d ) => `${ d.name } ${ d.at }` ).join( ', ' ) : 'none' }; stock ${ JSON.stringify( summary.stock ) }; buildings: ${ buildings.length ? buildings.map( ( b ) => `${ b.id } ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } %` }` ).join( ', ' ) : 'none' }${ asked && pending.length + answered + failed ? `; thoughts answered ${ answered }, failed ${ failed }` : '' }` );
+console.log( `  deaths: ${ summary.deaths.length ? summary.deaths.map( ( d ) => `${ d.name } ${ d.at } (${ d.cause })` ).join( ', ' ) : 'none' }; stock ${ JSON.stringify( summary.stock ) }; buildings: ${ buildings.length ? buildings.map( ( b ) => `${ b.id } ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } %` }` ).join( ', ' ) : 'none' }${ asked && pending.length + answered + failed ? `; thoughts answered ${ answered }, failed ${ failed }` : '' }` );
 process.exit( ok ? 0 : 1 );
