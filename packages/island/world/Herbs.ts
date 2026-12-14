@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addBlade, addTube, branchValues, petiolePoints, sprayValues } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { herbMaterial } from './HerbMaterials.ts';
-import type { BroadleafSite } from './PlantBed.ts';
+import type { BroadleafSite } from './PlantSites.ts';
 import { understoryShare } from './Understory.ts';
 
 // The broad-leaved herbs: the monstera, the elephant ear, the heliconia and the bird of paradise.
@@ -46,8 +46,8 @@ import { understoryShare } from './Understory.ts';
 // Each prototype has a far level (`FAR`: every tube three-sided, every blade three rows long and one
 // cell across each half), switched by a leaf's width (vegetation/Lod.ts LEVEL_SWITCH).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind a species with the
-// vegetation's shadow filter and prepass, its petioles and blades in one draw, from the plant bed's
-// sites (PlantBed.ts). Not yet: herbs over the island.
+// vegetation's shadow filter and prepass, its petioles and blades in one draw, at the island's herbs
+// (IslandPlants.ts) and the plant bed's (PlantBed.ts).
 
 export type HerbSpecies = 'monstera' | 'elephantEar' | 'heliconia' | 'strelitzia';
 export const HERB_SPECIES: readonly HerbSpecies[] = [ 'monstera', 'elephantEar', 'heliconia', 'strelitzia' ];

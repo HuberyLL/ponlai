@@ -1,5 +1,5 @@
 // The island for the CPU-only game checks (verify-game.mjs, verify-save.mjs): the page's default land (seed 1, the
-// medium size: WorldLand.ts `worldLand`) and its grids; the game's version its saves record
+// medium size: WorldLand.ts `worldLand`), its grids and its resources' roster; the game's version its saves record
 // (`VERSION`, package.json's, as the page's); the steps both checks play a game with
 // (`farthestOpen`, `run`, `placeFirst`); and the interface's catalogues as node can import them
 // (`importCatalogues`), for the tools that write in the interface's words (play-game.mjs,
@@ -10,9 +10,9 @@ import { assert } from '../kit/assert-count.mjs';
 import { act } from '../../packages/game/sim/agent.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 
-/** The page's default island (seed 1, medium). */
-const { land, grids } = worldLand( 1, 'medium' );
-export const input = { land, grids, world: { seed: '1', size: 'medium' } };
+/** The page's default island (seed 1, medium), with the resources the land's job places on it. */
+const { land, grids, placed } = worldLand( 1, 'medium' );
+export const input = { land, grids, resources: placed.resources, world: { seed: '1', size: 'medium' } };
 
 /** The game's version, which a save records (Session.save): package.json's, as the page passes. */
 export const VERSION = JSON.parse( readFileSync( new URL( '../../package.json', import.meta.url ), 'utf8' ) ).version;

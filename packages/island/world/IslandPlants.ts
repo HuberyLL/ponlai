@@ -1,12 +1,12 @@
-import { fbm2, hash3i, mulberry32, smoothstep } from '../../render/data.ts';
+import { fbm2, hash3i, mulberry32, smoothstep, type Bounds } from '../../render/data.ts';
 import { GROVES, groveAt, grovesOf, outsideGroves, plantsOn, startOf } from './BambooGroves.ts';
 import { sampleField, surfaceHeights } from './ChunkMerge.ts';
-import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantBed.ts';
+import { BED, type BananaSite, type BroadleafSite, type FernSite, type PalmSite, type UnderstoryKind } from './PlantSites.ts';
 import { sampleRimGround } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
-import { beachShare, inlandDepth } from './Terrain.ts';
+import { beachShare, inlandDepth, type TerrainGrids } from './Terrain.ts';
 import type { WorldData } from './types.ts';
-import { coastGround, LAND_REACH } from './WorldShapes.ts';
+import { coastGround, LAND_REACH, type HeightFn } from './WorldShapes.ts';
 
 // The island's plants beside the bamboo, in layers round its woods.
 //
@@ -60,6 +60,16 @@ import { coastGround, LAND_REACH } from './WorldShapes.ts';
 // crown. Each kind's places are drawn from a hash of their world lattice cell and the land's fields
 // alone, the same on every load of one world and for any land; a plant's `tint` is its seed, which
 // names it. A land without its plants (`plants=off`, BambooGroves.ts `setPlants`) holds none of them.
+//
+// Two passes, one placement: the land's own (`plantLand`) places every kind but the shade's last
+// lattice from the land and its grids alone (the land's height for the gates, the footprint's
+// distance for the beach's sand, the edge of the turf's top from the footprint: RimGround.ts
+// `landRimDistance`), in the world's workers with the land (LandPlacement.ts), so it is cached
+// with the land's record and the headless game holds the same plants (the resources among them:
+// Resources.ts). The page's (`plantIsland`) seats those on its height map and places the shade's
+// lattice after them, from the rim ground: the shade in a grove's edge and the ferns on a cliff's
+// top, which need the cliff's real edge, interleaved in one lattice and kept clear of the plants
+// placed before them as one pass keeps them. So every list and its order is that of one pass.
 // Plain numbers and no three.js.
 
 export const PLANTS = {
@@ -123,97 +133,48 @@ export interface IslandPlants {
 
 type Kind = keyof typeof PLANTS.room;
 
-/** The plants on `data`'s land (see the header); none on a land without its plants
- * (BambooGroves.ts `setPlants`). */
-export function plantIsland( data: WorldData ): IslandPlants {
+/** What the island's plants are placed on: the land's terrain rasters (`terrain`), the box of its
+ * chunks the lattices run over (`box`), the distance from the edge of the turf's top (`rim`, m,
+ * negative inland: the rim ground's), the land's height (`height`: the gates read it, and the feet
+ * stand on it) and the share of the ground that is a beach's sand (`sand`). */
+export interface PlantGround {
+	terrain: TerrainGrids;
+	box: Bounds;
+	rim: ( x: number, z: number ) => number;
+	height: HeightFn;
+	sand: ( x: number, z: number ) => number;
+}
 
-	if ( ! plantsOn() ) {
+const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
+const stream = ( i: number, j: number, salt: number ) => mulberry32( ( hash3i( i, j, salt ) * 4294967296 ) >>> 0 );
+const ring = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( k ) => [ Math.cos( k * Math.PI / 4 ), Math.sin( k * Math.PI / 4 ) ] );
+const understoryKind = ( kind: UnderstoryKind ) => BED.understory.kinds.find( ( u ) => u.kind === kind )!;
+// a plant's foot: an understory's sunk by its kind's sink at its scale, a fern's by the ferns'
+const underY = ( top: HeightFn, kind: UnderstoryKind, x: number, z: number, scale: number ) => top( x, z ) - understoryKind( kind ).sink * scale;
+const fernY = ( top: HeightFn, x: number, z: number ) => top( x, z ) - BED.ferns.sink;
 
-		const understory = Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, [] ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>;
-		return { trees: [], pines: [], understory, ferns: [], bananas: [], palms: [] };
+const noPlants = (): IslandPlants => ( {
+	trees: [], pines: [], understory: Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, [] ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>,
+	ferns: [], bananas: [], palms: [],
+} );
 
-	}
+/** The island's plants on the land of `ground` (see the header) but the shade's lattice
+ * (`plantIsland`): the trees, the pines, the palms, the bananas, the middle layer and the shade
+ * under the trees' crowns. None on a land without its plants (BambooGroves.ts `setPlants`). The
+ * world's workers place them from the land alone (LandPlacement.ts); every plant they place stands
+ * farther than the coast's band from the coast, where that ground's rim distance is the rim
+ * ground's. */
+export function plantLand( ground: PlantGround ): IslandPlants {
 
-	const g = data.grids.terrain, top = surfaceHeights( data );
-	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
-	const box = chunks.reduce( ( b, { ci, cj } ) => ( {
-		x0: Math.min( b.x0, ci * SEABED_TILE ), z0: Math.min( b.z0, cj * SEABED_TILE ),
-		x1: Math.max( b.x1, ( ci + 1 ) * SEABED_TILE ), z1: Math.max( b.z1, ( cj + 1 ) * SEABED_TILE ),
-	} ), { x0: Infinity, z0: Infinity, x1: - Infinity, z1: - Infinity } );
-	const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
-	const stream = ( i: number, j: number, salt: number ) => mulberry32( ( hash3i( i, j, salt ) * 4294967296 ) >>> 0 );
-	const coast = { sand: 0, bank: 0 };
-	const sandAt = ( x: number, z: number ) => {
-
-		const d = sampleField( data.shore, x, z );
-		if ( Math.abs( d ) >= LAND_REACH ) return 0;
-		coastGround( g, d, x, z, coast );
-		return coast.sand;
-
-	};
-	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
-	// rim ground's distance reads)
-	const onTop = ( x: number, z: number, inset: number ) => sampleRimGround( data.rimGround, x, z ).distance < - inset;
-	// the way out of the groves at ( x, z ) (unit, or null where they are flat)
-	const outOfGroves = ( x: number, z: number ) => {
-
-		const e = 0.5, gx = groveAt( x + e, z ) - groveAt( x - e, z ), gz = groveAt( x, z + e ) - groveAt( x, z - e ), l = Math.hypot( gx, gz );
-		return l > 1e-4 ? { x: - gx / l, z: - gz / l } : null;
-
-	};
-
-	// the plants kept so far, by the cell of a lattice of the widest room
-	const most = Math.max( ...Object.values( PLANTS.room ) );
-	const cells = new Map<number, { x: number; z: number; room: number }[]>();
-	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + j + 4096;
-	// while a group is placed, the steps that take back each plant kept (`group`)
-	let undo: ( () => void )[] | null = null;
-	const keep = ( x: number, z: number, kind: Kind ) => {
-
-		const room = PLANTS.room[ kind ], ci = Math.floor( x / most ), cj = Math.floor( z / most );
-		for ( let j = cj - 1; j <= cj + 1; j ++ ) for ( let i = ci - 1; i <= ci + 1; i ++ ) {
-
-			for ( const p of cells.get( key( i, j ) ) ?? [] ) if ( Math.hypot( p.x - x, p.z - z ) < ( p.room + room ) / 2 ) return false;
-
-		}
-		const k = key( ci, cj );
-		if ( ! cells.has( k ) ) cells.set( k, [] );
-		const cell = cells.get( k )!;
-		cell.push( { x, z, room } );
-		undo?.push( () => cell.pop() );
-		return true;
-
-	};
-	// a plant added to `list`, taken back with the group it is placed in
-	const add = <T>( list: T[], site: T ) => {
-
-		list.push( site );
-		undo?.push( () => list.pop() );
-
-	};
-	// places a group whole: `place` returns whether enough of it stood, else every plant it kept is
-	// taken back
-	const group = ( place: () => boolean ) => {
-
-		undo = [];
-		const whole = place(), steps = undo;
-		undo = null;
-		if ( ! whole ) for ( let k = steps.length - 1; k >= 0; k -- ) steps[ k ]();
-		return whole;
-
-	};
-	// every cell of a world lattice of `cell` m over the land's chunks, in row order
-	const lattice = ( cell: number, visit: ( i: number, j: number ) => void ) => {
-
-		for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) for ( let i = Math.floor( box.x0 / cell ); i * cell < box.x1; i ++ ) visit( i, j );
-
-	};
+	const plants = noPlants();
+	if ( ! plantsOn() ) return plants;
+	const { onTop, keep, group, lattice, under, shade, fern } = planter( ground, plants );
+	const g = ground.terrain, top = ground.height;
 
 	// --- the broadleaf trees: lone, on the open meadow, far apart
-	const T = PLANTS.trees, trees: BroadleafSite[] = [];
+	const T = PLANTS.trees, trees = plants.trees;
 	const candidates: { x: number; z: number; rank: number }[] = [];
 	let land = 0;
-	const ring = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( k ) => [ Math.cos( k * Math.PI / 4 ), Math.sin( k * Math.PI / 4 ) ] );
 	lattice( T.lattice, ( i, j ) => {
 
 		const x = ( i + 0.5 ) * T.lattice, z = ( j + 0.5 ) * T.lattice, depth = inlandDepth( g, x, z );
@@ -236,7 +197,7 @@ export function plantIsland( data: WorldData ): IslandPlants {
 	}
 
 	// --- the pines: a few stands on the open land, clear of the groves and of the game's start
-	const Pn = PLANTS.pines, pines: BroadleafSite[] = [], start = startOf();
+	const Pn = PLANTS.pines, pines = plants.pines, start = startOf();
 	const clearOfGroves = ( x: number, z: number, r: number ) => groveAt( x, z ) === 0 && ring.every( ( [ cx, cz ] ) => groveAt( x + cx * r, z + cz * r ) === 0 );
 	const pineAt = ( x: number, z: number, inland: number, clear: number ) => inlandDepth( g, x, z ) >= inland && onTop( x, z, 1 ) && clearOfGroves( x, z, clear ) && Math.hypot( x - start.x, z - start.z ) >= GROVES.start;
 	const stands: { x: number; z: number; rank: number }[] = [];
@@ -304,8 +265,8 @@ export function plantIsland( data: WorldData ): IslandPlants {
 	}
 
 	// --- the palms: on a beach's sand, alone or a few together, leaning out to the sea
-	const P = PLANTS.palms, palms: PalmSite[] = [];
-	const onBeach = ( x: number, z: number ) => beachShare( g, x, z ) >= P.beach && sandAt( x, z ) >= P.sand && top( x, z ) >= P.above;
+	const P = PLANTS.palms, palms = plants.palms;
+	const onBeach = ( x: number, z: number ) => beachShare( g, x, z ) >= P.beach && ground.sand( x, z ) >= P.sand && top( x, z ) >= P.above;
 	const groups: { at: { x: number; z: number }; rng: () => number; rank: number }[] = [];
 	lattice( P.cell, ( i, j ) => {
 
@@ -338,7 +299,7 @@ export function plantIsland( data: WorldData ): IslandPlants {
 	}
 
 	// --- the bananas: small groups on the open side of a grove's edge
-	const B = PLANTS.bananas, bananas: BananaSite[] = [];
+	const B = PLANTS.bananas, bananas = plants.bananas;
 	const open = ( x: number, z: number ) => inlandDepth( g, x, z ) >= GROVES.ring[ 0 ] && onTop( x, z, 1 ) && groveAt( x, z ) < B.open;
 	lattice( B.cell, ( i, j ) => {
 
@@ -368,27 +329,7 @@ export function plantIsland( data: WorldData ): IslandPlants {
 
 	// --- the middle layer: the heliconias along a grove's open edge, the woods' skirt and the
 	// meadow's islands
-	const understory = Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, [] ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>;
-	// a plant of the understory at ( x, z ), its scale at `size` of its kind's range (drawn if not
-	// given); whether it stood
-	const under = ( kind: UnderstoryKind, x: number, z: number, rng: () => number, size?: number ) => {
-
-		const k = BED.understory.kinds.find( ( u ) => u.kind === kind )!;
-		const yaw = rng() * Math.PI * 2, scale = range( k.scale, size ?? rng() ), prototype = Math.floor( rng() * k.prototypes ), tint = rng();
-		if ( ! onTop( x, z, 0.8 ) || ! keep( x, z, kind ) ) return false;
-		add( understory[ kind ], { x, y: top( x, z ) - k.sink * scale, z, yaw, scale, prototype, tint } );
-		return true;
-
-	};
-	const F = PLANTS.ferns, ferns: FernSite[] = [];
-	const fern = ( x: number, z: number, rng: () => number, scale: readonly [ number, number ] ) => {
-
-		const yaw = rng() * Math.PI * 2, s = range( scale, rng() ), prototype = Math.floor( rng() * BED.ferns.prototypes ), tint = rng();
-		if ( ! keep( x, z, 'fern' ) ) return false;
-		add( ferns, { x, y: top( x, z ) - BED.ferns.sink, z, yaw, scale: s, prototype, tint } );
-		return true;
-
-	};
+	const F = PLANTS.ferns;
 	const E = PLANTS.edges.heliconia;
 	lattice( E.cell, ( i, j ) => {
 
@@ -481,18 +422,8 @@ export function plantIsland( data: WorldData ): IslandPlants {
 
 	} );
 
-	// --- the shade's plants: in a grove's edge's shade and under the pines' crowns, in drifts by kind;
-	// ferns under the trees' crowns, now and then on a cliff's top
-	// a shade plant at ( x, z ): a monstera or an elephant ear in its kind's drift, a fern between
-	const D = PLANTS.drift;
-	const shade = ( x: number, z: number, rng: () => number ) => {
-
-		const f = 1 / D.scale, m = fbm2( x * f + 11.3, z * f - 7.9, 2 ), e = fbm2( x * f - 23.1, z * f + 5.4, 2 );
-		if ( m > D.over && m >= e ) under( 'monstera', x, z, rng );
-		else if ( e > D.over ) under( 'elephantEar', x, z, rng );
-		else fern( x, z, rng, BED.ferns.scale );
-
-	};
+	// --- the shade's plants under the pines' and the trees' crowns, in drifts by kind (the
+	// groves' edges' shade and the cliffs' tops come after: `plantIsland`)
 	for ( const [ k, pine ] of pines.entries() ) {
 
 		const rng = stream( k, 2, 8807 ), n = Math.round( range( F.pine.count, rng() ) );
@@ -517,6 +448,40 @@ export function plantIsland( data: WorldData ): IslandPlants {
 		}
 
 	}
+	return plants;
+
+}
+
+/** The island's plants on `data`'s land (see the header): those of its land's own placement
+ * (`plantLand`, in the land's record: WorldData `placed`) on the page's height map, then the shade's
+ * lattice, which reads the rim ground's distance at a cliff's top: the shade in a grove's edge and
+ * the ferns along a cliff's top, among the others and kept clear of them as one placement keeps
+ * them, and clear of the outcrops' stones (Outcrops.ts). None on a land without its plants (BambooGroves.ts `setPlants`). */
+export function plantIsland( data: WorldData ): IslandPlants {
+
+	if ( ! plantsOn() ) return noPlants();
+	const top = surfaceHeights( data ), plants = seatPlants( data.placed.plants, top );
+	const g = data.grids.terrain, coast = { sand: 0, bank: 0 };
+	const chunks = [ ...data.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci );
+	const box = chunks.reduce( ( b, { ci, cj } ) => ( {
+		x0: Math.min( b.x0, ci * SEABED_TILE ), z0: Math.min( b.z0, cj * SEABED_TILE ),
+		x1: Math.max( b.x1, ( ci + 1 ) * SEABED_TILE ), z1: Math.max( b.z1, ( cj + 1 ) * SEABED_TILE ),
+	} ), { x0: Infinity, z0: Infinity, x1: - Infinity, z1: - Infinity } );
+	const { onTop, lattice, shade, fern } = planter( {
+		terrain: g, box, rim: ( x, z ) => sampleRimGround( data.rimGround, x, z ).distance, height: top,
+		sand: ( x, z ) => {
+
+			const d = sampleField( data.shore, x, z );
+			if ( Math.abs( d ) >= LAND_REACH ) return 0;
+			coastGround( g, d, x, z, coast );
+			return coast.sand;
+
+		},
+	}, plants, data.placed.outcrops.flatMap( ( o ) => o.stones ) );
+
+	// --- the shade's plants in a grove's edge's shade, in drifts by kind; ferns now and then on a
+	// cliff's top
+	const F = PLANTS.ferns;
 	lattice( F.cell, ( i, j ) => {
 
 		const rng = stream( i, j, 9901 );
@@ -534,7 +499,131 @@ export function plantIsland( data: WorldData ): IslandPlants {
 		if ( draw < C.chance && onTop( x, z, C.inset ) && inlandDepth( g, x, z ) < C.inland && beachShare( g, x, z ) < 0.3 ) fern( x, z, rng, C.scale );
 
 	} );
+	return plants;
 
-	return { trees, pines, understory, ferns, bananas, palms };
+}
+
+/** `plants` with their feet on `top` (the understory and the ferns sunk as they are planted): the
+ * land's placement seats them on the land's height, the page on its height map. */
+export function seatPlants( plants: IslandPlants, top: HeightFn ): IslandPlants {
+
+	const at = <T extends BroadleafSite>( sites: T[] ) => sites.map( ( p ) => ( { ...p, y: top( p.x, p.z ) } ) );
+	const understory = Object.fromEntries( BED.understory.kinds.map( ( k ) => [ k.kind, plants.understory[ k.kind ].map( ( p ) => ( { ...p, y: underY( top, k.kind, p.x, p.z, p.scale ) } ) ) ] ) ) as unknown as Record<UnderstoryKind, BroadleafSite[]>;
+	return {
+		trees: at( plants.trees ), pines: at( plants.pines ), understory,
+		ferns: plants.ferns.map( ( p ) => ( { ...p, y: fernY( top, p.x, p.z ) } ) ),
+		bananas: at( plants.bananas ), palms: at( plants.palms ),
+	};
+
+}
+
+// the way out of the groves at ( x, z ) (unit, or null where they are flat)
+function outOfGroves( x: number, z: number ): { x: number; z: number } | null {
+
+	const e = 0.5, gx = groveAt( x + e, z ) - groveAt( x - e, z ), gz = groveAt( x, z + e ) - groveAt( x, z - e ), l = Math.hypot( gx, gz );
+	return l > 1e-4 ? { x: - gx / l, z: - gz / l } : null;
+
+}
+
+// The steps one placement shares, adding to `plants`, each plant kept clear of those already in
+// them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms:
+// Outcrops.ts).
+function planter( ground: PlantGround, plants: IslandPlants, stones: readonly { x: number; z: number; room: number }[] = [] ) {
+
+	const top = ground.height, box = ground.box;
+	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
+	// rim ground's distance reads)
+	const onTop = ( x: number, z: number, inset: number ) => ground.rim( x, z ) < - inset;
+
+	// the plants kept so far, by the cell of a lattice of the widest room
+	const most = Math.max( ...Object.values( PLANTS.room ) );
+	const cells = new Map<number, { x: number; z: number; room: number }[]>();
+	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + j + 4096;
+	// while a group is placed, the steps that take back each plant kept (`group`)
+	let undo: ( () => void )[] | null = null;
+	const hold = ( x: number, z: number, kind: Kind, room = PLANTS.room[ kind ] ) => {
+
+		const ci = Math.floor( x / most ), cj = Math.floor( z / most ), k = key( ci, cj );
+		if ( ! cells.has( k ) ) cells.set( k, [] );
+		const cell = cells.get( k )!;
+		cell.push( { x, z, room } );
+		undo?.push( () => cell.pop() );
+
+	};
+	const keep = ( x: number, z: number, kind: Kind ) => {
+
+		const room = PLANTS.room[ kind ], ci = Math.floor( x / most ), cj = Math.floor( z / most );
+		for ( let j = cj - 1; j <= cj + 1; j ++ ) for ( let i = ci - 1; i <= ci + 1; i ++ ) {
+
+			for ( const p of cells.get( key( i, j ) ) ?? [] ) if ( Math.hypot( p.x - x, p.z - z ) < ( p.room + room ) / 2 ) return false;
+
+		}
+		hold( x, z, kind );
+		return true;
+
+	};
+	// the plants already in `plants` hold their rooms (they were kept clear of each other)
+	for ( const p of plants.trees ) hold( p.x, p.z, 'broadleaf' );
+	for ( const p of plants.pines ) hold( p.x, p.z, 'pine' );
+	for ( const p of plants.palms ) hold( p.x, p.z, 'palm' );
+	for ( const p of plants.bananas ) hold( p.x, p.z, 'banana' );
+	for ( const k of BED.understory.kinds ) for ( const p of plants.understory[ k.kind ] ) hold( p.x, p.z, k.kind );
+	for ( const p of plants.ferns ) hold( p.x, p.z, 'fern' );
+	// (a stone's room is under the widest plant's, the lattice's cell)
+	for ( const s of stones ) hold( s.x, s.z, 'fern', s.room );
+	// a plant added to `list`, taken back with the group it is placed in
+	const add = <T>( list: T[], site: T ) => {
+
+		list.push( site );
+		undo?.push( () => list.pop() );
+
+	};
+	// places a group whole: `place` returns whether enough of it stood, else every plant it kept is
+	// taken back
+	const group = ( place: () => boolean ) => {
+
+		undo = [];
+		const whole = place(), steps = undo;
+		undo = null;
+		if ( ! whole ) for ( let k = steps.length - 1; k >= 0; k -- ) steps[ k ]();
+		return whole;
+
+	};
+	// every cell of a world lattice of `cell` m over the land's chunks, in row order
+	const lattice = ( cell: number, visit: ( i: number, j: number ) => void ) => {
+
+		for ( let j = Math.floor( box.z0 / cell ); j * cell < box.z1; j ++ ) for ( let i = Math.floor( box.x0 / cell ); i * cell < box.x1; i ++ ) visit( i, j );
+
+	};
+	// a plant of the understory at ( x, z ), its scale at `size` of its kind's range (drawn if not
+	// given); whether it stood
+	const under = ( kind: UnderstoryKind, x: number, z: number, rng: () => number, size?: number ) => {
+
+		const k = understoryKind( kind );
+		const yaw = rng() * Math.PI * 2, scale = range( k.scale, size ?? rng() ), prototype = Math.floor( rng() * k.prototypes ), tint = rng();
+		if ( ! onTop( x, z, 0.8 ) || ! keep( x, z, kind ) ) return false;
+		add( plants.understory[ kind ], { x, y: underY( top, kind, x, z, scale ), z, yaw, scale, prototype, tint } );
+		return true;
+
+	};
+	const fern = ( x: number, z: number, rng: () => number, scale: readonly [ number, number ] ) => {
+
+		const yaw = rng() * Math.PI * 2, s = range( scale, rng() ), prototype = Math.floor( rng() * BED.ferns.prototypes ), tint = rng();
+		if ( ! keep( x, z, 'fern' ) ) return false;
+		add( plants.ferns, { x, y: fernY( top, x, z ), z, yaw, scale: s, prototype, tint } );
+		return true;
+
+	};
+	// a shade plant at ( x, z ): a monstera or an elephant ear in its kind's drift, a fern between
+	const D = PLANTS.drift;
+	const shade = ( x: number, z: number, rng: () => number ) => {
+
+		const f = 1 / D.scale, m = fbm2( x * f + 11.3, z * f - 7.9, 2 ), e = fbm2( x * f - 23.1, z * f + 5.4, 2 );
+		if ( m > D.over && m >= e ) under( 'monstera', x, z, rng );
+		else if ( e > D.over ) under( 'elephantEar', x, z, rng );
+		else fern( x, z, rng, BED.ferns.scale );
+
+	};
+	return { onTop, keep, group, lattice, under, fern, shade };
 
 }

@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { type Shared, AIR_DENSITY, REFERENCE_SPEED, logLaw, CROWN_DRAG, PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, BRANCH_ATTRIBUTES, MeshBuilder, UP, branchValues, leafLayout, smooth, sprayValues, streamAt, type LeafAtlas } from '../../render/index.ts';
 import { BAMBOO_PARTS, bambooMaterials } from './BambooMaterials.ts';
-import { GROVES, plantCulms, type CulmSite } from './BambooGroves.ts';
+import { GROVES, type CulmSite } from './BambooGroves.ts';
 import { leafBandAt } from './BambooColours.ts';
 import { mulberry32, type Rng } from '../../render/data.ts';
-import { SEABED_TILE } from './SeabedTile.ts';
 import { surfaceHeights } from './ChunkMerge.ts';
 import type { WorldData } from './types.ts';
 import type { PlantBed } from './PlantBed.ts';
@@ -74,9 +73,11 @@ export type Clearing = Pick<PlantBed, 'holds' | 'culms'>;
 // Two vegetation kinds: the culms and branches (an ordinary shadow, no depth prepass) and the
 // leaves (the vegetation's shadow filter and depth prepass, drawn before the terrain), each a group
 // of the prototypes' draws, from one GPU cull. The instances are a function of the sites, and the
-// sites of the rim ground (BambooGroves.ts), planted per land chunk in the chunks' order ( cj, ci ),
-// once, at load; on a page with the plant bed (PlantBed.ts), less those inside the disc it clears and with its
-// own culms after them. Not yet: the game's planting and cutting.
+// sites those the land's placement planted (LandPlacement.ts, from the land alone: BambooGroves.ts),
+// per land chunk in the chunks' order ( cj, ci ), each on the world's height map; on a page with
+// the plant bed (PlantBed.ts), less those inside the disc it clears and with its own culms after
+// them. A culm's resource (a clump: Resources.ts) is found from its foot. Not yet: the game's
+// planting and cutting.
 
 export const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
@@ -456,15 +457,9 @@ function instances( sites: Sites ): PlantInstance[] {
 
 export type Sites = { culms: CulmSite[] };
 
-// the chunks' order ( cj, ci ), as the island's meshes are ordered (ChunkMerge.ts)
-const order = ( a: { ci: number; cj: number }, b: { ci: number; cj: number } ) => a.cj - b.cj || a.ci - b.ci;
-// the chunk's square (Chunks.ts chunkBox)
-const chunkBox = ( ci: number, cj: number ) => ( { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ci * SEABED_TILE + SEABED_TILE, z1: cj * SEABED_TILE + SEABED_TILE } );
-
-/** The sites over `data`'s land: every land chunk planted in the chunks' order (BambooGroves.ts,
- * the rim ground's distance from the cliff's edge); with a plant bed (PlantBed.ts), none inside
- * the disc it clears, and its own culms after them. The birds' headless runs read them too, with no
- * bed (tools/island/verify-sea-life.mjs `--birds`). */
+/** The sites over `data`'s land (`islandCulms`); with a plant bed (PlantBed.ts), none inside the
+ * disc it clears, and its own culms after them. The birds' headless runs read them too, with no bed
+ * (tools/island/verify-sea-life.mjs `--birds`). */
 export function plantSites( data: WorldData, bed: Clearing | null = null ): Sites {
 
 	const culms = islandCulms( data );
@@ -474,12 +469,12 @@ export function plantSites( data: WorldData, bed: Clearing | null = null ): Site
 
 }
 
-/** The culms over `data`'s land, every land chunk planted in the chunks' order (BambooGroves.ts). */
+/** The culms over `data`'s land, as the land's placement planted them (LandPlacement.ts: every land
+ * chunk in the chunks' order), each foot on the world's height map. */
 export function islandCulms( data: WorldData ): CulmSite[] {
 
-	const culms: CulmSite[] = [], top = surfaceHeights( data );
-	for ( const { ci, cj } of [ ...data.islands ].sort( order ) ) culms.push( ...plantCulms( data.rimGround, top, chunkBox( ci, cj ) ) );
-	return culms;
+	const top = surfaceHeights( data );
+	return data.placed.culms.map( ( c ) => ( { ...c, y: top( c.x, c.z ) } ) );
 
 }
 

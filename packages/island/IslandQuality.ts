@@ -25,9 +25,9 @@ export interface IslandQualityProfile {
 	// evenly and keeps the same colonies on every load
 	// applied by: life/FloorLife.ts `setDensity` (the sites found at load kept or left again)
 	seaFloor: number;
-	// the share of the understory's plants kept (the shrubs, the herbs and the ferns), each kept or
-	// left by a fixed rank, so a lower share thins them evenly and keeps the same plants on every
-	// load; the trees are never thinned
+	// the share of the understory's herbs and ferns kept, each kept or left by a fixed rank, so a
+	// lower share thins them evenly and keeps the same plants on every load; the trees and the
+	// shrubs (resources the game's rules count) are never thinned
 	// applied by: world/Understory.ts `setUnderstoryDensity` (their culls run again)
 	understoryDensity: number;
 	// whether leaves fall from the bamboo
@@ -63,7 +63,7 @@ export const ISLAND_GRAPHICS: QualityLayer<IslandQualityProfile, typeof ISLAND_R
 	parts: ISLAND_RUNTIME_PARTS,
 	read: {},
 	options: [
-		// the meadow's blades and the understory's plants (the trees never thin)
+		// the meadow's blades and the understory's herbs and ferns (the trees and the shrubs never thin)
 		option( 'vegetation', 'world', VEGETATION, levels( ISLAND_QUALITY, VEGETATION ), { preset: true } ),
 		// the reef's colonies laid out (a share of them, thinned evenly)
 		option( 'seaFloor', 'world', [ 'seaFloor' ], levels( ISLAND_QUALITY, [ 'seaFloor' ] ), { preset: true } ),

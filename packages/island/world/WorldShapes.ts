@@ -452,6 +452,16 @@ export function solidSide( fp: Footprint, x: number, z: number ): number {
 
 }
 
+/** Whether turf grows at ( x, z ) on the island's solid where the footprint alone knows it
+ * (`turfAt`, more than SOLID_BAND in from the coast, where `solidSide` is -1): the rim ground's
+ * turf (RimGround.ts `RimLattice`) with the coast's band counted as outside, which the land's own
+ * placement reads (RimGround.ts `landRimDistance`). */
+export function turfOnSolid( fp: Footprint, x: number, z: number ): boolean {
+
+	return fp.dist( x, z ) < - SOLID_BAND && turfAt( fp, x, z );
+
+}
+
 // The mesh cells that should keep the cliff's edges sharp (dual contouring): the wall down to
 // below the reach of clear water, where the coast is a cliff. The meadow, the deep toe, the top
 // SHOULDER_DEPTH of the wall and every other kind of coast keep the plain surface-nets vertex, which

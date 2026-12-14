@@ -9,7 +9,7 @@ import * as THREE from 'three/webgpu';
 import { PLANT_PART, PlantInstances, levelDraws, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, addTube, branchValues, frondRachis, sprayValues } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { bananaMaterial } from './BananaMaterials.ts';
-import type { BananaSite } from './PlantBed.ts';
+import type { BananaSite } from './PlantSites.ts';
 
 // The banana, built from tidewater's banana plant (its code, adapted).
 //
@@ -43,7 +43,7 @@ import type { BananaSite } from './PlantBed.ts';
 // size).
 // Drawn as instances (vegetation/PlantInstances.ts), one vegetation kind with the vegetation's
 // shadow filter and prepass, the pseudostems and the leaves in one draw (as tidewater draws them),
-// from the plant bed's sites (PlantBed.ts). Not yet: bananas over the island.
+// at the island's banana clumps (IslandPlants.ts) and the plant bed's (PlantBed.ts).
 
 /** The banana: its prototypes' seeds (tidewater's two), a leaf's width for its level switch (m, at
  * scale 1), the wind's starting values. */

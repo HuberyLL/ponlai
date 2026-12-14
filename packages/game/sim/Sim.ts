@@ -10,6 +10,7 @@ import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
 import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
+import { Resources } from './resources.ts';
 import { random } from './rng.ts';
 import { ageOf, drawLifespan, paceOf } from './life.ts';
 import { buildingKind } from './registry.ts';
@@ -28,7 +29,8 @@ import './content/index.ts';
 // The islanders are bodies on the ground grid with needs that fall (needs.ts), a bag (items.ts) and
 // an action under way (actions.ts), and are places to one another (people.ts: they hear each other,
 // and act on each other by the options registered at a person); the places they act at
-// (places.ts) keep their own state here too (the buildings). The core here names no piece of
+// (places.ts) keep their own state here too (the buildings). The land's resources (resources.ts)
+// are the island's, given with it; those that stand block the ground, as the buildings do. The core here names no piece of
 // content: the needs, items, kinds of place and of building are read from registry.ts. An agent
 // may think for them (agent.ts) beside the world, never holding up a tick. The weather is the
 // app's own: nothing in the simulation depends on it.
@@ -69,6 +71,8 @@ export class Sim {
 
 	readonly state: SimState;
 	readonly grid: Grid;
+	/** the land's resources by id and how much of each is left (resources.ts) */
+	readonly resources: Resources;
 	/** the game runs at the day clock's own rate, or not at all */
 	paused = false;
 	/** fraction of the next tick already elapsed (0..1), for interpolating positions */
@@ -85,6 +89,7 @@ export class Sim {
 
 		this.state = state;
 		this.grid = new Grid( input );
+		this.resources = new Resources( input.resources );
 		obstructPlaces( this );
 
 	}

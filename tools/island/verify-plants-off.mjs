@@ -15,11 +15,13 @@
 //   --force        runs even when these inputs passed before
 //
 // The world is built as the page builds it with `plants=off` (tools/island/world-node.mjs
-// `generateWorld`, every chunk with `plants: false`; the contact shade off, which no planter reads).
-// Then, on the main thread, each planter of the land runs over it twice, the switch on and off:
-//   culms    the bamboo's culms over every land chunk (BambooGroves.ts `plantCulms`, as Bamboo.ts
-//            `islandCulms` plants them)
-//   plants   the island's other plants, kind by kind (IslandPlants.ts `plantIsland`)
+// `generateWorld`: the land's record and every chunk with `plants: false`; the contact shade off,
+// which no planter reads), and its land's record must hold no plant. Then each planter of the land
+// runs over it twice, the switch on and off:
+//   culms    the bamboo's culms over every land chunk (LandPlacement.ts `placeOnLand`, the land's
+//            job's placement, which Bamboo.ts `islandCulms` draws)
+//   plants   the island's other plants, kind by kind: the land's placement's and the page's shade
+//            lattice after it (IslandPlants.ts `plantIsland`, the switch set on the main thread)
 // Off, each plants nothing. On, the culms and the pines are not empty (a land of every size holds
 // at least one stand of pines and a grove), so the run shows the planters plant on this land and
 // the empty lists come from the switch. The grass and the sea floor's plants are not the land's
@@ -41,10 +43,10 @@ import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { generateWorld } from './world-node.mjs';
 import { verifyCache } from './verify-cache.mjs';
-import { plantCulms, setGroveLand, setPlants } from '../../packages/island/world/BambooGroves.ts';
-import { surfaceHeights } from '../../packages/island/world/ChunkMerge.ts';
+import { setGroveLand, setPlants } from '../../packages/island/world/BambooGroves.ts';
 import { plantIsland } from '../../packages/island/world/IslandPlants.ts';
-import { SEABED_TILE } from '../../packages/island/world/SeabedTile.ts';
+import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
+import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 
 const argument = ( name, fallback ) => {
 
@@ -64,33 +66,30 @@ const cache = verifyCache( import.meta.url );
 cache.check();
 
 const world = generateWorld( { worldSeed: seed, worldSize: size, contactOcclusion: false, plants: false } );
-setGroveLand( world.grids.terrain );
-const top = surfaceHeights( world );
-// every planter of the land, by name, each a list of what it plants
-const planters = () => {
+const land = LandLattice.fromBytes( world.land );
+// every planter of the land, by name, each a list of what it plants, with the switch `plants`
+const planters = ( plants, placed = placeOnLand( land, world.grids, { plants } ) ) => {
 
-	const culms = [];
-	for ( const { ci, cj } of [ ...world.islands ].sort( ( a, b ) => a.cj - b.cj || a.ci - b.ci ) ) {
-
-		culms.push( ...plantCulms( world.rimGround, top, { x0: ci * SEABED_TILE, z0: cj * SEABED_TILE, x1: ( ci + 1 ) * SEABED_TILE, z1: ( cj + 1 ) * SEABED_TILE } ) );
-
-	}
-	const p = plantIsland( world );
+	setPlants( plants );
+	setGroveLand( world.grids.terrain );
+	const p = plantIsland( { ...world, placed } );
 	return {
-		culms, trees: p.trees, pines: p.pines, ferns: p.ferns, bananas: p.bananas, palms: p.palms,
+		culms: placed.culms, trees: p.trees, pines: p.pines, ferns: p.ferns, bananas: p.bananas, palms: p.palms,
 		...p.understory,
 	};
 
 };
 
-setPlants( true );
-const on = planters();
+// (the record's own lists: the page's shade lattice reads the page's switch)
+const record = { culms: world.placed.culms, ...world.placed.plants, ...world.placed.plants.understory };
+delete record.understory;
+for ( const [ kind, sites ] of Object.entries( record ) ) assert.equal( sites.length, 0, `plants=off: the land's record still holds ${ sites.length } of ${ kind } (its placement does not read the land job's \`plants\`)` );
+const on = planters( true );
 console.log( `${ size } seed ${ seed }, plants on: ${ Object.entries( on ).map( ( [ k, v ] ) => `${ k } ${ v.length }` ).join( ', ' ) }` );
 assert.ok( on.culms.length > 0, 'the land holds no culm with its plants: the run cannot show the switch' );
 assert.ok( on.pines.length > 0, 'the land holds no pine with its plants: the run cannot show the switch' );
 
-setPlants( false );
-const off = planters();
+const off = planters( false );
 for ( const [ kind, sites ] of Object.entries( off ) ) assert.equal( sites.length, 0, `plants=off: the land still holds ${ sites.length } of ${ kind } (its planter does not read BambooGroves.ts \`plantsOn\`)` );
 
 console.log( `ok   plants=off leaves the land without its plants (${ Object.keys( off ).length } planters, ${ assertions() } assertions)` );

@@ -1,6 +1,7 @@
-import { buildingById, buildings, obstructBuildings } from './buildings.ts';
+import { buildingById, buildingGround, buildings } from './buildings.ts';
 import { people, personById } from './people.ts';
 import { placeKinds } from './registry.ts';
+import { resourceGround } from './resources.ts';
 import type { PlaceKindDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionResult, Vec2, Villager } from './types.ts';
@@ -125,9 +126,10 @@ export function placesAt( sim: Sim, body: Villager, places = placesFor( sim, bod
 
 }
 
-/** Block the ground the game's own things stand on (a loaded game's, or a new one's). */
+/** Block the ground what stands on the island stands on (a loaded game's, or a new one's): the
+ * land's standing resources (resources.ts) and the buildings, in one batch labelled once. */
 export function obstructPlaces( sim: Sim ): void {
 
-	obstructBuildings( sim );
+	sim.grid.obstructAll( [ ...resourceGround( sim ), ...buildingGround( sim ) ] );
 
 }

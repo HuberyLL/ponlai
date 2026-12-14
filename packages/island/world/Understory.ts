@@ -1,15 +1,17 @@
 import { uniform } from 'three/tsl';
 import type { PlantInstances } from '../../render/index.ts';
 
-// The understory's density: the share of the shrubs, the herbs and the ferns kept.
+// The understory's density: the share of the herbs and the ferns kept.
 //
-// The share is the tier's `understoryDensity` (IslandQuality.ts). Each of those kinds keeps the
-// plants whose fixed rank lies under the share (vegetation/PlantInstances.ts `share`), in its cull
-// and in the cameras that draw every plant whole (the sun's map), so a share draws what a fresh load
-// with it draws without laying the plants out again, and a plant left out casts no shadow either.
+// The share is the tier's `understoryDensity` (IslandQuality.ts). Each herb's kind and the ferns
+// keep the plants whose fixed rank lies under the share (vegetation/PlantInstances.ts `share`), in
+// their culls and in the cameras that draw every plant whole (the sun's map), so a share draws what
+// a fresh load with it draws without laying the plants out again, and a plant left out casts no
+// shadow either.
 // The rain's collision map, drawn once, holds every plant whatever the share (`atFullUnderstory`).
-// The trees are never thinned: they make the island's layers. The grass's density is the meadow's
-// own (Grass.ts `setMeadowDensity`).
+// The trees are never thinned: they make the island's layers. Nor are the shrubs: they are
+// resources the game's rules count and that block the ground (Resources.ts), so every one is drawn
+// on every tier (Shrub.ts). The grass's density is the meadow's own (Grass.ts `setMeadowDensity`).
 
 /** The share of the understory's plants kept, which the kinds read (1: all). */
 export const understoryShare = uniform( 1 );
@@ -27,7 +29,7 @@ export function setUnderstoryDensity( kinds: readonly PlantInstances[], share: n
 }
 
 /** Runs `draw` (a one-time bake: the rain's collision map, which the haze's cover reads) with
- * every plant of the understory kept, so the bake holds the same plants whatever the setting and a
+ * every herb and fern kept, so the bake holds the same plants whatever the setting and a
  * page switched on the run holds what a fresh load holds. */
 export function atFullUnderstory<T>( draw: () => T ): T {
 

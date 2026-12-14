@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { AIR_DENSITY, CROWN_DRAG, PLANT_PART, PlantInstances, REFERENCE_SPEED, levelDraws, logLaw, type BarkMaps, type PlantDraw, type PlantInstance, type VegetationKind, type Shared, BRANCH_ATTRIBUTES, CanopyBuilder, addFrond, branchValues, frondRachis, smooth, sprayValues } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { PALM_PARTS, palmMaterials } from './PalmMaterials.ts';
-import type { PalmSite } from './PlantBed.ts';
+import type { PalmSite } from './PlantSites.ts';
 
 // The coconut palm, built from tidewater's coconut palm (its code, adapted).
 //
@@ -52,8 +52,8 @@ import type { PalmSite } from './PlantBed.ts';
 // frond's phase by their share across the wing (tidewater's flutter weight). The yields and the
 // flutter are starting values, to be set on the plant bed.
 // Drawn as instances (vegetation/PlantInstances.ts), two vegetation kinds: the trunks (an ordinary
-// shadow) and the crowns (the vegetation's shadow filter and prepass), from the plant bed's sites
-// (PlantBed.ts). Not yet: palms over the island.
+// shadow) and the crowns (the vegetation's shadow filter and prepass), at the island's palms on its
+// beaches (IslandPlants.ts) and the plant bed's (PlantBed.ts).
 
 /** The palm: its prototypes' seeds (tidewater's 11 and one more), the record's trunk height (m),
  * the trunk's diameter for its load (m, at scale 1: tidewater's radius halfway up), the wind's

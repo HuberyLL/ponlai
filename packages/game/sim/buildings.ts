@@ -181,9 +181,9 @@ export function buildingById( sim: Sim, id: string ): Place | null {
 
 }
 
-/** Block the ground the buildings stand on. */
-export function obstructBuildings( sim: Sim ): void {
+/** The ground the buildings stand on: a disc per building (places.ts `obstructPlaces` blocks it). */
+export function buildingGround( sim: Sim ): { x: number; z: number; r: number }[] {
 
-	for ( const b of sim.state.buildings ) sim.grid.obstruct( b.x, b.z, kindOf( b ).radius );
+	return sim.state.buildings.map( ( b ) => ( { x: b.x, z: b.z, r: kindOf( b ).radius } ) );
 
 }

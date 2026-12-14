@@ -1,0 +1,336 @@
+import { hash3i, mulberry32, noise3, type Bounds } from '../../render/data.ts';
+import { groveAt, outsideGroves, startOf } from './BambooGroves.ts';
+import { JOINTS } from './Cliff.ts';
+import { PLANTS, type IslandPlants } from './IslandPlants.ts';
+import type { LandLattice } from './LandLattice.ts';
+import { BED } from './PlantSites.ts';
+import { beachShare, inlandDepth, type TerrainGrids } from './Terrain.ts';
+import { makeRockSDF } from './Stones.ts';
+import type { Rock } from './types.ts';
+import { landArea, walkableAt, type Footprint, type HeightFn } from './WorldShapes.ts';
+
+// The island's rock showing through the meadow: where its outcrops stand and the stones each holds.
+//
+// The outcrops: in a few places the island's rock comes out through the meadow, far apart, inland
+// and on the open meadow (docs/design/island.md, The rim and The other plants: no stone on a beach
+// or its bank, no band of stone along the rim, never stones sprinkled evenly). An outcrop is one to
+// three jointed blocks with a few pieces broken off them lying round, each stone a piece of the
+// island's rock (Stones.ts `makeRockSDF`: it breaks along the cliff's joints and beds). They are the
+// game's stone: finite, each stone gone when it is gathered (Resources.ts), so each is a solid of
+// its own, never part of the island's mesh.
+//
+// The placement (`placeOutcrops`), in the land's own placement after every plant of it
+// (LandPlacement.ts), from the land, its grids, the footprint and fixed-seed lattices alone:
+// - How many: one per `per` m2 of the land, `least` to `most`.
+// - The candidates: one per cell of a world lattice of `lattice` m (its point jittered by the
+//   cell's hash), on the turf's top at least `inland` m in from the coast and `inset` m in from the
+//   top's edge (the rim ground's distance), where people walk, off a beach and its bank (where the
+//   coast is a beach, `inland` + `bank` m in), at least `groves` m out of every grove, `pines` m
+//   clear of every pine's crown, `start` m from the game's start (BambooGroves.ts `startOf`) and
+//   clear of every plant by its room and its own first block's (its width and `clear` of it).
+// - The first outcrop is the candidate nearest the game's start, so the first stone is a short walk
+//   away; each next one the candidate farthest from those taken, never nearer than `gap` m (fewer
+//   outcrops where the meadow is narrow: a ring island's).
+// - Its stones, from the candidate's own stream (its rank's, salted by the land's area: lands that
+//   share a cell share no stones): `blocks` blocks, the first at the candidate, the others leaning
+//   against it (their centres `lean` of the two half widths apart, at the first of `tries` turns
+//   round it where they fit),
+//   all turned to the rock's joints (Cliff.ts JOINTS) give or take `turn`, each `blockSize` m across
+//   (the others `smaller` of that); then `pieces` pieces, `pieceSize` m across, round it `spread` m
+//   out, each turned any way. A block or a piece is kept where it lies on the turf's top (`inset`
+//   in, a piece's `pieceInset`), outside the groves, clear of every plant's room and of the stones
+//   kept before it; else it is dropped. Stones move no plant.
+// - A stone (`OutcropStone`): its centre, its size (its longest width, m: a block's or a piece's;
+//   Stones.ts's stone is about twice its `s` across, `WIDTH`), its units (a piece 1, a block by its
+//   volume, max( 2, round( `units` size^3 ) )) and its rock (Stones.ts `Rock`, seated on the land's
+//   height: on the lowest ground under its body, a block sunk `sink`, a piece bedded `bed`).
+// - An outcrop's stones are kept in the order they go as it is gathered (Resources.ts): the pieces
+//   first, in the order they were laid, then the blocks from the smallest to the largest.
+// Plain numbers and no three.js: the headless game places the same (WorldLand.ts).
+
+export const OUTCROPS = {
+	per: 1400, least: 2, most: 9, lattice: 4, inland: 8, bank: 4, inset: 1.2, groves: 4, pines: 3, start: 10, gap: 16,
+	blocks: [ 1, 3 ] as const, blockSize: [ 1.5, 2.6 ] as const, smaller: [ 0.55, 0.8 ] as const, lean: [ 0.75, 0.95 ] as const, turn: 0.35, tries: 4,
+	pieces: [ 5, 9 ] as const, pieceSize: [ 0.25, 0.5 ] as const, spread: [ 1.2, 3.4 ] as const, pieceInset: 0.5,
+	// a block's height over its size (Stones.ts's thickness), and a piece's
+	thickness: { block: [ 0.6, 0.9 ] as const, piece: [ 0.4, 0.75 ] as const },
+	// how far a stone's middle stands over its foot's ground, in its heights: a block's body lies
+	// from -0.72 to about +0.9 of its height about its middle (Stones.ts), so a block shows a little
+	// over half of itself and a piece lies on the ground, bedded a little
+	sink: [ 0.15, 0.35 ] as const, bed: [ 0.55, 0.65 ] as const,
+	units: 2.5,
+	// the room a stone keeps clear of the plants and of the other stones (in its widths), and of the
+	// plants' rooms (IslandPlants.ts PLANTS `room`) as one plant keeps it of another
+	clear: 0.5,
+};
+
+/** Stones.ts's stone is about twice its size `s` across at its longest (1.5 to 2.6 times). */
+export const WIDTH = 2;
+
+/** A stone of an outcrop (see the header). */
+export interface OutcropStone {
+	x: number; z: number;
+	/** its longest width (m) */
+	size: number;
+	/** the room it keeps clear of the plants (m), as a plant's (IslandPlants.ts PLANTS `room`) */
+	room: number;
+	/** its units: a piece 1, a block by its volume */
+	units: number;
+	/** whether it is a block (else a piece) */
+	block: boolean;
+	/** its solid (Stones.ts `makeRockSDF`), seated on the land */
+	rock: Rock;
+}
+
+/** An outcrop: its candidate cell ( i, j ) of the lattice, its middle and its stones in the order
+ * they go (see the header). */
+export interface Outcrop { i: number; j: number; x: number; z: number; stones: OutcropStone[] }
+
+/** What the outcrops are placed on: the land, its footprint and terrain rasters, the distance from
+ * the edge of the turf's top (m, negative inland), the land's height, the box the lattice runs over
+ * and the plants placed before them. */
+export interface OutcropGround {
+	land: LandLattice;
+	fp: Footprint;
+	terrain: TerrainGrids;
+	rim: ( x: number, z: number ) => number;
+	height: HeightFn;
+	box: Bounds;
+	plants: IslandPlants;
+}
+
+const range = ( r: readonly [ number, number ], t: number ) => r[ 0 ] + ( r[ 1 ] - r[ 0 ] ) * t;
+// a stone's room: its width and the clearance round it
+const roomOf = ( size: number ) => size * ( 1 + OUTCROPS.clear );
+const RING = Array.from( { length: 8 }, ( _, k ) => [ Math.cos( k * Math.PI / 4 ), Math.sin( k * Math.PI / 4 ) ] );
+
+/** The outcrops on `ground` (see the header), in the order they were taken. */
+export function placeOutcrops( ground: OutcropGround ): Outcrop[] {
+
+	const O = OUTCROPS, g = ground.terrain, start = startOf(), cell = O.lattice, b = ground.box;
+	// every plant with its room (IslandPlants.ts PLANTS `room`)
+	const P = ground.plants, rooms: { x: number; z: number; room: number }[] = [];
+	const hold = ( sites: readonly { x: number; z: number }[], room: number ) => { for ( const p of sites ) rooms.push( { x: p.x, z: p.z, room } ); };
+	hold( P.trees, PLANTS.room.broadleaf );
+	hold( P.pines, PLANTS.room.pine );
+	hold( P.palms, PLANTS.room.palm );
+	hold( P.bananas, PLANTS.room.banana );
+	for ( const k of BED.understory.kinds ) hold( P.understory[ k.kind ], PLANTS.room[ k.kind ] );
+	hold( P.ferns, PLANTS.room.fern );
+	// clear of every plant by both rooms, as one plant keeps clear of another
+	const clearOfPlants = ( x: number, z: number, room: number ) => rooms.every( ( p ) => Math.hypot( p.x - x, p.z - z ) >= ( p.room + room ) / 2 );
+	const pineEdge = ( x: number, z: number ) => P.pines.reduce( ( m, p ) => Math.min( m, Math.hypot( p.x - x, p.z - z ) - PLANTS.pines.crown * p.scale ), Infinity );
+	const onTop = ( x: number, z: number, inset: number ) => ground.rim( x, z ) < - inset;
+
+	// (the outcrops' streams salted by the land's area, so lands that share a lattice cell near the
+	// start do not share its stones)
+	const area = landArea( ground.land ), salt = Math.round( area ) % 65536;
+	const candidates: Candidate[] = [];
+	for ( let j = Math.floor( b.z0 / cell ); j * cell < b.z1; j ++ ) for ( let i = Math.floor( b.x0 / cell ); i * cell < b.x1; i ++ ) {
+
+		const rng = mulberry32( ( hash3i( i, j, 9203 ) * 4294967296 ) >>> 0 ), x = ( i + rng() ) * cell, z = ( j + rng() ) * cell;
+		const depth = inlandDepth( g, x, z );
+		if ( depth < O.inland || beachShare( g, x, z ) >= 0.3 && depth < O.inland + O.bank || ! onTop( x, z, O.inset ) || ! walkableAt( ground.fp, x, z ) ) continue;
+		if ( outsideGroves( x, z ) < O.groves || pineEdge( x, z ) < O.pines || Math.hypot( x - start.x, z - start.z ) < O.start ) continue;
+		const rank = hash3i( i, j, 9209 + salt );
+		if ( ! clearOfPlants( x, z, roomOf( firstBlock( rank ) ) ) ) continue;
+		candidates.push( { i, j, x, z, rank, salt } );
+
+	}
+	// (in their ranks' order: among equals the first so ranked wins)
+	candidates.sort( ( p, q ) => p.rank - q.rank );
+
+	const count = Math.min( O.most, Math.max( O.least, Math.round( area / O.per ) ) );
+	const outcrops: Outcrop[] = [];
+	while ( outcrops.length < count ) {
+
+		// the first nearest the start; the others farthest from those taken, at least `gap` from them
+		let best: typeof candidates[ number ] | null = null, most = outcrops.length === 0 ? - Infinity : O.gap;
+		for ( const c of candidates ) {
+
+			const r = outcrops.length === 0 ? - Math.hypot( c.x - start.x, c.z - start.z ) : Math.min( ...outcrops.map( ( o ) => Math.hypot( c.x - o.x, c.z - o.z ) ) );
+			if ( r > most ) {
+
+				most = r;
+				best = c;
+
+			}
+
+		}
+		if ( ! best ) break;
+		outcrops.push( outcropAt( best, ground, ( x, z, size, inset ) => onTop( x, z, inset ) && groveAt( x, z ) === 0 && clearOfPlants( x, z, roomOf( size ) ) ) );
+
+	}
+	return outcrops;
+
+}
+
+// A candidate for an outcrop: its cell, its point, its rank (its stream's seed) and the salt.
+interface Candidate { i: number; j: number; x: number; z: number; rank: number; salt: number }
+
+// The stream of the outcrop of `rank`, and the size of its first block (its third draw).
+const streamOf = ( rank: number ) => mulberry32( ( rank * 4294967296 ) >>> 0 );
+function firstBlock( rank: number ): number {
+
+	const rng = streamOf( rank );
+	rng();
+	rng();
+	return range( OUTCROPS.blockSize, rng() );
+
+}
+
+// The stones of the outcrop at candidate `c` (see the header), each kept where `fits` lets it.
+function outcropAt( c: Candidate, ground: OutcropGround, fits: ( x: number, z: number, size: number, inset: number ) => boolean ): Outcrop {
+
+	const O = OUTCROPS, rng = streamOf( c.rank ), kept: OutcropStone[] = [];
+	// clear of the stones kept before it (by both halves of their widths), but the first block for
+	// one that leans on it
+	const apart = ( x: number, z: number, size: number, from = 0 ) => kept.every( ( s, k ) => k < from || Math.hypot( s.x - x, s.z - z ) >= ( s.size + size ) / 2 );
+	const blocks = Math.round( range( O.blocks, rng() ) ), pieces = Math.round( range( O.pieces, rng() ) );
+	const first = range( O.blockSize, rng() ), joints = JOINTS.azimuth + ( rng() - 0.5 ) * O.turn;
+	const stoneSeed = ( k: number ) => Math.floor( hash3i( c.i, c.j, 9300 + k + c.salt * 64 ) * 1e9 );
+	for ( let k = 0; k < blocks; k ++ ) {
+
+		const size = k === 0 ? first : first * range( O.smaller, rng() ), turn = rng() * Math.PI * 2, lean = range( O.lean, rng() );
+		const thickness = range( O.thickness.block, rng() ), rot = joints + ( rng() - 0.5 ) * 0.2, lift = range( O.sink, rng() );
+		// (a block leaning on the first may touch it, never another: tried at `tries` turns round it)
+		const r = k === 0 ? 0 : ( first + size ) / 2 * lean;
+		let x = c.x, z = c.z, found = k === 0;
+		for ( let t = 0; ! found && t < O.tries; t ++ ) {
+
+			const a = turn + t / O.tries * Math.PI * 2;
+			x = c.x + Math.cos( a ) * r;
+			z = c.z + Math.sin( a ) * r;
+			found = fits( x, z, size, O.inset ) && apart( x, z, size, 1 );
+
+		}
+		if ( ! found ) continue;
+		kept.push( { x, z, size, room: roomOf( size ), units: Math.max( 2, Math.round( O.units * size ** 3 ) ), block: true, rock: seat( ground.height, stoneSeed( k ), x, z, size, thickness, rot, lift ) } );
+
+	}
+	for ( let k = 0; k < pieces; k ++ ) {
+
+		const a = ( k + rng() ) / pieces * Math.PI * 2, r = range( O.spread, rng() ), x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
+		const size = range( O.pieceSize, rng() ), thickness = range( O.thickness.piece, rng() ), rot = rng() * Math.PI * 2, lift = range( O.bed, rng() );
+		if ( ! fits( x, z, size, O.pieceInset ) || ! apart( x, z, size * ( 1 + O.clear ) ) ) continue;
+		kept.push( { x, z, size, room: roomOf( size ), units: 1, block: false, rock: seat( ground.height, stoneSeed( 16 + k ), x, z, size, thickness, rot, lift ) } );
+
+	}
+	// the order they go: the pieces as laid, then the blocks from the smallest
+	const order = [ ...kept.filter( ( s ) => ! s.block ), ...kept.filter( ( s ) => s.block ).map( ( s, k ) => ( { s, k } ) ).sort( ( p, q ) => p.s.size - q.s.size || p.k - q.k ).map( ( { s } ) => s ) ];
+	return { i: c.i, j: c.j, x: c.x, z: c.z, stones: order };
+
+}
+
+// A stone of `size` m across at ( x, z ) on `height`, its middle `lift` of its height over the
+// lowest ground under its body.
+function seat( height: HeightFn, seed: number, x: number, z: number, size: number, thickness: number, rot: number, lift: number ): Rock {
+
+	const s = size / WIDTH, sy = s * thickness;
+	let floor = height( x, z );
+	for ( const reach of [ 0.45, 0.8 ] ) for ( const [ ux, uz ] of RING ) floor = Math.min( floor, height( x + ux * size * 0.5 * reach, z + uz * size * 0.5 * reach ) );
+	return { x, z, s, sy, y: floor + sy * lift, floor, rot, seed };
+
+}
+
+/** How many of `outcrop`'s stones have gone at `left` of its units (its stones go in order, each
+ * when the amount falls to the units of those after it: Resources.ts). */
+export function stonesGone( outcrop: Outcrop, left: number ): number {
+
+	let after = outcrop.stones.reduce( ( n, s ) => n + s.units, 0 ), gone = 0;
+	for ( const s of outcrop.stones ) {
+
+		after -= s.units;
+		if ( left > after ) break;
+		gone ++;
+
+	}
+	return gone;
+
+}
+
+// ------------------------------------------------------------------ the clearing round them
+
+/** The meadow round an outcrop's stones (GrassGround.ts `plantGrass`): bare ground within `bare` m
+ * of a stone's foot (its outline just over its lowest ground, measured out from its middle), then
+ * over `worn` m (from a small piece's to a block's of 1 m and over) the grass thinning back in,
+ * `keep` of it at the bare ground's edge, and shorter, `short` of its height there; the distance
+ * broken by a low noise of `fray` m, so the edge never reads as a drawn line. */
+export const CLEARING = { bare: 0.08, worn: [ 0.3, 0.7 ] as const, keep: 0.55, short: 0.45, fray: 0.1 };
+// the rays a stone's foot's outline is measured along
+const OUTLINE = 24;
+
+/** How the meadow grows round the stones (see CLEARING): the share of the grass kept at a point
+ * and its height's factor, both 1 away from every stone. */
+export interface GrassClearing {
+	keep( x: number, z: number ): number;
+	height( x: number, z: number ): number;
+}
+
+/** The clearing round `outcrops`' stones (CLEARING): a function of where they stand, whatever of
+ * them is left, so the ground a gathered stone leaves is the same worn ground. */
+export function outcropClearing( outcrops: readonly Outcrop[] ): GrassClearing {
+
+	const C = CLEARING, cell = 4, rays = OUTLINE;
+	// each stone's foot as an outline (its radius along `rays` rays, just over its lowest ground),
+	// binned by a lattice of `cell` m over the ground it clears
+	const bins = new Map<number, { x: number; z: number; radius: Float64Array; worn: number }[]>();
+	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + j + 4096;
+	for ( const o of outcrops ) for ( const st of o.stones ) {
+
+		const r = st.rock, sdf = makeRockSDF( r ), y = r.floor + 0.05, radius = new Float64Array( rays );
+		for ( let k = 0; k < rays; k ++ ) {
+
+			const ux = Math.cos( k / rays * Math.PI * 2 ), uz = Math.sin( k / rays * Math.PI * 2 );
+			let lo = 0, hi = st.size;
+			for ( let n = 0; n < 16; n ++ ) {
+
+				const m = ( lo + hi ) / 2;
+				if ( sdf( r.x + ux * m, y, r.z + uz * m ) < 0 ) lo = m; else hi = m;
+
+			}
+			radius[ k ] = lo;
+
+		}
+		const worn = range( C.worn, Math.min( 1, Math.max( 0, ( st.size - OUTCROPS.pieceSize[ 0 ] ) / ( 1 - OUTCROPS.pieceSize[ 0 ] ) ) ) );
+		const reach = st.size + C.bare + worn + C.fray;
+		for ( let j = Math.floor( ( st.z - reach ) / cell ); j <= Math.floor( ( st.z + reach ) / cell ); j ++ ) for ( let i = Math.floor( ( st.x - reach ) / cell ); i <= Math.floor( ( st.x + reach ) / cell ); i ++ ) {
+
+			const k = key( i, j );
+			if ( ! bins.has( k ) ) bins.set( k, [] );
+			bins.get( k )!.push( { x: st.x, z: st.z, radius, worn } );
+
+		}
+
+	}
+	// the distance (m) from ( x, z ) out past a stone's outline, along the ray from its middle
+	const past = ( s: { x: number; z: number; radius: Float64Array }, x: number, z: number ) => {
+
+		const dx = x - s.x, dz = z - s.z, f = ( Math.atan2( dz, dx ) / ( Math.PI * 2 ) + 1 ) % 1 * rays;
+		const k = Math.floor( f ), t = f - k, r = s.radius[ k % rays ] * ( 1 - t ) + s.radius[ ( k + 1 ) % rays ] * t;
+		return Math.hypot( dx, dz ) - r;
+
+	};
+	// the nearest stone's share of the worn band at ( x, z ) (0 on the bare ground, 1 beyond)
+	const band = ( x: number, z: number ) => {
+
+		const near = bins.get( key( Math.floor( x / cell ), Math.floor( z / cell ) ) );
+		if ( ! near ) return 1;
+		let t = 1;
+		const fray = noise3( x * 1.7 + 3.1, 0.5, z * 1.7 - 8.3 ) * C.fray / 0.27;
+		for ( const s of near ) t = Math.min( t, Math.max( 0, ( past( s, x, z ) + fray - C.bare ) / s.worn ) );
+		return t;
+
+	};
+	const ease = ( t: number ) => t >= 1 ? 1 : t * t * ( 3 - 2 * t );
+	return {
+		keep: ( x, z ) => {
+
+			const t = band( x, z );
+			return t <= 0 ? 0 : C.keep + ( 1 - C.keep ) * ease( t );
+
+		},
+		height: ( x, z ) => C.short + ( 1 - C.short ) * ease( band( x, z ) ),
+	};
+
+}

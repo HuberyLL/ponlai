@@ -2,9 +2,9 @@
 
 What the island's land and plants look like and why, and what to avoid: its shape, its coast, the
 checks a world passes, the sea floor round it, the cliffs, the meadow, the bamboo, the island's
-other plants, the yunpeng and the wind. What every subject shares (lighting, exposure,
-post-processing) is in [Art direction](art-direction.md); the measured values are in [Look
-values](../reference/look-values.md).
+other plants, the stone outcrops, the yunpeng and the wind. What every subject shares (lighting,
+exposure, post-processing) is in [Art direction](art-direction.md); the measured values are in
+[Look values](../reference/look-values.md).
 The island by night: [Night](night.md).
 
 Contents:
@@ -20,6 +20,7 @@ Contents:
 - [The yunpeng (parked)](#the-yunpeng-parked)
 - [The bamboo](#the-bamboo)
 - [The other plants](#the-other-plants)
+- [The stone outcrops](#the-stone-outcrops)
 - [What grows and what does not](#what-grows-and-what-does-not)
 - [The wind](#the-wind)
 
@@ -419,6 +420,33 @@ bright flowers against the bamboo's and the pines' fine dark greens.
 - Palms grow only on a beach, above its swash, alone or a few together, leaning out to the sea;
   their number follows the beach's length. None stands on a rock coast.
 - Each plant keeps clear of the others' crowns, and each has a seed of its own that names it.
+
+## The stone outcrops
+
+In a few places the island's rock comes out through the meadow: an outcrop of one to three jointed
+blocks, the largest one and a half to two and a half metres across, with a scatter of pieces
+broken off them lying round on the grass. The outcrops are the island's stone for the game: each
+block and piece can be taken, and a taken stone is gone from the ground.
+
+- There are few outcrops, about one per 1,400 m² of land, never fewer than two and never more than
+  nine, far apart from each other. The first is a short walk from the game's start, so the first
+  stone is near at hand; each next one stands where the meadow is farthest from those already
+  there.
+- An outcrop stands on the open meadow, well inland: none on a beach or its bank, none along the
+  rim and the walker's loop, none in a grove or under a pine's crown, none on a plant. The rock
+  that shows at the coast is the cliffs'; an outcrop is the same rock showing through the turf
+  inland. Avoid stones sprinkled evenly over the meadow, and avoid a band of stone along the rim.
+- A block is a piece of the cliff's rock and reads as one: the cliff's stone, its grain and grey,
+  broken along the same joints and beds, its top level or gently tilted, sunk deep into the turf
+  so a little over half of it shows. An outcrop's blocks are turned alike, to the rock's joints,
+  and lean against the largest, so they read as one body of rock broken apart, not as boulders
+  dropped on the grass. The pieces lie flat, bedded in the turf, turned any way.
+- The ground round each stone is worn: bare soil right at its foot, then the grass thin and short
+  for a metre or so, longer and thicker farther out, so the stones sit in the meadow and do not
+  float on it. The wear belongs to the place: it stays when a stone is taken.
+- No dark ring of shade is painted on the ground round a stone; its contact shade comes from the
+  light (the sun's shadow and the screen's ambient occlusion), so a taken stone leaves no shade
+  behind.
 
 ## What grows and what does not
 

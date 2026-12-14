@@ -5,10 +5,13 @@
 // itself. Any worker can run any job; a job's result depends only on what it names (the chunk, the
 // options) and the land the main thread gave this worker, never on the jobs before it.
 //
-// - `land`: the island of a seed and a size (Playability.ts `generateIsland`) and the world's grids
-//   (the terrain's rasters, the far floor's grid), with what the main thread needs before any chunk
-//   arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's fields over the
-//   fields' bounds, the walking loop). Cached under its own key.
+// - `land`: the island of a seed and a size (Playability.ts `generateIsland`), the world's grids
+//   (the terrain's rasters, the far floor's grid) and what stands on the land by the page's plant
+//   options (LandPlacement.ts: the culms, the island's plants and the stone outcrops, and the
+//   outcrops' meshes: OutcropMesh.ts), with what the main thread needs
+//   before any chunk arrives (ChunkMerge.ts `LandData`: the chunks, the far floor, the floor's
+//   fields over the fields' bounds, the walking loop). Cached under its own key, which holds those
+//   options.
 // - `field`: the land field (Chunks.ts `landField`, with the world's grids: a few tenths of a
 //   second), once, and only when the land or a chunk was not in the cache.
 //   The worker keeps it, and its reply carries a copy for every other worker, which the main thread hands
@@ -35,7 +38,9 @@ import { simplifierReady } from './IslandSimplify.ts';
 import { LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells } from './SeabedTile.ts';
 import { farHeight, openSeaBeds } from './Bathymetry.ts';
+import { meshOutcrops } from './OutcropMesh.ts';
 import { worldLand } from './WorldLand.ts';
+import type { PlantOptions } from './LandPlacement.ts';
 import { copyTerrain } from './Terrain.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { WorldGrids } from './WorldShapes.ts';
@@ -43,11 +48,11 @@ import { fieldBounds, BED_CELL, FLOOR_CELL, type LandData } from './ChunkMerge.t
 import { openChunkStore, type ChunkStore } from './WorldCache.ts';
 import { walkLoop } from './WalkLoop.ts';
 
-/** The island of `seed` and `size`, the world's grids (WorldLand.ts), and what the main thread
- * needs of them before the chunks. */
-export function buildLand( seed: number, size: WorldSize ): LandData {
+/** The island of `seed` and `size`, the world's grids and what stands on it with the plant
+ * `options` (WorldLand.ts), and what the main thread needs of them before the chunks. */
+export function buildLand( seed: number, size: WorldSize, options: PlantOptions = {} ): LandData {
 
-	const { land, grids, candidate } = worldLand( seed, size );
+	const { land, grids, candidate, placed, footprint } = worldLand( seed, size, options );
 	const open = farHeight( grids.far );
 	const near = floorCells( land, grids.far );
 	const chunks = new Int32Array( near.flat() );
@@ -69,7 +74,9 @@ export function buildLand( seed: number, size: WorldSize ): LandData {
 	}
 	return {
 		seed, size, candidate, land: land.toBytes(), grids, chunks, far: buildFarFloor( near, grids.far ),
-		bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ),
+		bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ), placed,
+		// (a land without its plants has no outcrops and no footprint)
+		outcrops: meshOutcrops( placed.outcrops, footprint! ),
 	};
 
 }
@@ -78,7 +85,7 @@ export function buildLand( seed: number, size: WorldSize ): LandData {
 
 export type ChunkJob =
 	| { kind: 'init'; generator: string | null }
-	| { kind: 'land'; seed: number; size: WorldSize; key: string | null }
+	| { kind: 'land'; seed: number; size: WorldSize; key: string | null; plants: boolean; bamboo: string | null }
 	| { kind: 'field'; land: Uint8Array; grids: WorldGrids; copies: number }
 	| { kind: 'use'; land: Uint8Array; field: LandField }
 	| { kind: 'chunk'; ci: number; cj: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean; plants: boolean }
@@ -137,7 +144,7 @@ async function run( job: ChunkJob ): Promise<void> {
 			const cache = job.key !== null ? await store : null;
 			const hit = cache ? await cache.read<LandData>( job.key! ) : undefined;
 			if ( hit ) { post( { kind: 'land', data: hit, cache: 'hit' } ); break; }
-			const data = buildLand( job.seed, job.size );
+			const data = buildLand( job.seed, job.size, { plants: job.plants, bamboo: job.bamboo } );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			post( { kind: 'land', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off' } );
 			break;

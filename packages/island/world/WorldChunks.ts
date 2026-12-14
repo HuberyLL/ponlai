@@ -26,7 +26,8 @@
 //   (tools/island/world-node.mjs).
 // - Cache keys: a format version, the generator's hash (tools/repo/vite-world-generator.mjs: every
 //   source the worker imports), the options (the seed and the size among them), the browser and the
-//   chunk.
+//   chunk. The land's key holds the groves' look too (`bamboo`), which only the land's job reads
+//   (its placement, LandPlacement.ts); `plants` reaches the land's job and every chunk's.
 //   `worldCache=off` (WorldStart.ts) builds every chunk and stores none.
 // - Eviction: once every chunk has arrived, one worker gets a `keep` job with this load's keys (the
 //   land's first), and the cache keeps only the records of this land and the one loaded before it
@@ -43,7 +44,7 @@ import type { WorldData, WorldOptions } from './types.ts';
 import { CANOPY_SHADE } from '../../render/index.ts';
 
 // bumped whenever what a record holds changes without the generator's sources changing
-const CACHE_FORMAT = 7;
+const CACHE_FORMAT = 8;
 // the chunk's side (m): Chunks.ts S
 const CHUNK = 16;
 
@@ -98,10 +99,12 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 	// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 	const t0 = performance.now();
-	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true } = options;
+	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true, bamboo = null } = options;
 	const generator = cache ? WORLD_GENERATOR_HASH : null;
 	const key = ( ...parts: unknown[] ) => generator === null ? null
 		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, worldSize, contactOcclusion, canopyShadow, plants }, cacheBrowser(), ...parts ] );
+	// (the land's placement reads the groves' look too)
+	const landKey = key( 'land', { bamboo } );
 	const threads = wanted ?? Math.min( 6, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
 
 	return new Promise( ( resolve, reject ) => {
@@ -160,7 +163,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 			// sent before `close`, which waits for it
 			if ( generator !== null ) {
 
-				const keys = [ key( 'land' )!, ...[ ...chunks.values() ].map( ( c ) => key( c.ci, c.cj )! ) ];
+				const keys = [ landKey!, ...[ ...chunks.values() ].map( ( c ) => key( c.ci, c.cj )! ) ];
 				pool[ 0 ].worker.postMessage( { kind: 'keep', keys } satisfies ChunkJob );
 
 			}
@@ -269,7 +272,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 			pool.push( slot );
 
 		}
-		send( pool[ 0 ], { kind: 'land', seed: worldSeed, size: worldSize, key: key( 'land' ) } );
+		send( pool[ 0 ], { kind: 'land', seed: worldSeed, size: worldSize, key: landKey, plants, bamboo } );
 
 	} );
 

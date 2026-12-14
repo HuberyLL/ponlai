@@ -3,6 +3,8 @@
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { WorldSize } from './IslandShape.ts';
 import type { WorldGrids } from './WorldShapes.ts';
+import type { LandPlacement } from './LandPlacement.ts';
+import type { OutcropMeshes } from './OutcropMesh.ts';
 import type { CasterColumns, SubmergedSubset, AmbientLattice, ShoreField } from '../../render/data.ts';
 
 // a signed distance function (m), optionally with per-point values baked onto the mesh: one
@@ -73,6 +75,8 @@ export interface WorldData {
 	// The stones (their meshes concatenated in that order) and their placements.
 	stones: MeshData;
 	rocks: Rock[];
+	// The stone outcrops' stones as one mesh, each stone's range of indices in it (OutcropMesh.ts).
+	outcrops: OutcropMeshes;
 	// The sea floor as one mesh: its near tiles, then the far floor (SeabedTile.ts). ao: contact
 	// visibility of the island and stones; bed: seagrass cover and pale-sand share; ground: the hard
 	// ground's share and its kind, and the reef there (all seabedBeds).
@@ -99,6 +103,9 @@ export interface WorldData {
 	seabedBeds: SeabedBedField;
 	// The islander's walking loop (WalkLoop.ts): x, z per waypoint.
 	walk: Float64Array;
+	// What stands on the land, placed from it alone (LandPlacement.ts): the culms and the island's
+	// plants but the shade's last lattice, their feet on the land's height (the land's record's).
+	placed: LandPlacement;
 	ambient: AmbientLattice;
 	timings: Record<string, number>;
 }
@@ -114,4 +121,7 @@ export interface WorldOptions {
 	canopyShadow?: boolean;
 	// whether the land holds its plants (BambooGroves.ts `setPlants`); on by default
 	plants?: boolean;
+	// the groves' look (`bamboo=cover,height`, BambooGroves.ts `loadBambooLook`), which the land's
+	// placement reads (LandPlacement.ts); null, the default
+	bamboo?: string | null;
 }

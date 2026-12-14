@@ -61,7 +61,8 @@ Contents:
   default pivot `target`.
 - `bamboo=cover,height` loads a different bamboo setup (packages/island/world/BambooGroves.ts): the
   share of the land its groves cover (0 to 1) and a grown culm's height (m). If either value is
-  left out, it keeps its default. It is a load-time option for comparing looks. The culms, and the
+  left out, it keeps its default. It is a load-time option for comparing looks. The culms (placed
+  in the land's job, whose cached record it keys: packages/island/world/LandPlacement.ts), and the
   meadow's thinning under the groves, follow it. The canopy's shadowing baked into the world's
   chunks (their sky visibility) and the ambient light's probes
   (packages/island/world/AmbientProbes.ts) keep the default groves.

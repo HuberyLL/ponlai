@@ -9,7 +9,7 @@
 // import types with `import type` and use only erasable syntax (no enums, namespaces or
 // constructor parameter properties).
 
-import type { HeightFn, LandLattice, Sex, WorldGrids } from '../../island/land.ts';
+import type { HeightFn, LandLattice, Resource, Sex, WorldGrids } from '../../island/land.ts';
 
 export interface Vec2 { x: number; z: number }
 
@@ -163,10 +163,15 @@ export interface SimSave {
 
 /**
  * What the island looks like to the simulation, from the world generator's own exports (never
- * re-sampled here): the land, whose outline WorldShapes' footprint gives.
+ * re-sampled here): the land, whose outline WorldShapes' footprint gives, and what stands on it
+ * that the rules may take.
  */
 export interface IslandInput {
 	land: LandLattice;
+	/** the land's resources (the island's world/Resources.ts roster: the land's record's
+	 * `placed.resources` on the page, `worldLand( ... ).placed.resources` in node), which the rules
+	 * keep by id (resources.ts) and whose standing blocks the ground (places.ts) */
+	resources: readonly Resource[];
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
 	grids: WorldGrids;
 	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it
@@ -187,7 +192,7 @@ export interface GridApi {
 	readonly z0: number;
 	cellAt( p: Vec2 ): Cell;
 	centre( c: Cell ): Vec2;
-	/** on the island top, clear of the rim, nothing growing there */
+	/** on the island top, clear of the rim, no building and no standing resource's block there */
 	walkable( c: Cell ): boolean;
 	/** ground height (m) at a world position */
 	height( x: number, z: number ): number;
