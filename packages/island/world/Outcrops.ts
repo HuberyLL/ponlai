@@ -50,7 +50,7 @@ import { landArea, walkableAt, type Footprint, type HeightFn } from './WorldShap
 
 export const OUTCROPS = {
 	per: 1400, least: 2, most: 9, lattice: 4, inland: 8, bank: 4, inset: 1.2, groves: 4, pines: 3, start: 10, gap: 16,
-	blocks: [ 1, 3 ] as const, blockSize: [ 0.9, 1.7 ] as const, smaller: [ 0.55, 0.8 ] as const, lean: [ 0.75, 0.95 ] as const, turn: 0.35, tries: 4,
+	blocks: [ 1, 3 ] as const, blockSize: [ 1.5, 2.6 ] as const, smaller: [ 0.55, 0.8 ] as const, lean: [ 0.75, 0.95 ] as const, turn: 0.35, tries: 4,
 	pieces: [ 5, 9 ] as const, pieceSize: [ 0.25, 0.5 ] as const, spread: [ 1.2, 3.4 ] as const, pieceInset: 0.5,
 	// a block's height over its size (Stones.ts's thickness), and a piece's
 	thickness: { block: [ 0.6, 0.9 ] as const, piece: [ 0.4, 0.75 ] as const },

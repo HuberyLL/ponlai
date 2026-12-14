@@ -424,9 +424,9 @@ bright flowers against the bamboo's and the pines' fine dark greens.
 ## The stone outcrops
 
 In a few places the island's rock comes out through the meadow: an outcrop of one to three jointed
-blocks, each about a metre or more across, with a scatter of pieces broken off them lying round on
-the grass. The outcrops are the island's stone for the game: each block and piece can be taken,
-and a taken stone is gone from the ground.
+blocks, the largest one and a half to two and a half metres across, with a scatter of pieces
+broken off them lying round on the grass. The outcrops are the island's stone for the game: each
+block and piece can be taken, and a taken stone is gone from the ground.
 
 - There are few outcrops, about one per 1,400 m² of land, never fewer than two and never more than
   nine, far apart from each other. The first is a short walk from the game's start, so the first
