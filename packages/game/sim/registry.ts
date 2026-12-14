@@ -1,12 +1,13 @@
+import type { Effects } from './abilities.ts';
 import type { Place, PlaceOption } from './places.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionResult, Villager } from './types.ts';
 
-// The game's content as registered definitions: needs, items, places, options and buildings.
+// The game's content as registered definitions: needs, items, places, options, buildings and states.
 //
 // The game's content as registered definitions (ARCHITECTURE.md, "Content is registered
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
-// building. Each is one definition, registered once (`register`: the game's own in content/), and
+// building, a state of the body and what it does (states.ts), a key of the body (body.ts). Each is one definition, registered once (`register`: the game's own in content/), and
 // the core reads them here by id or in order, never by name: the needs fall in Sim's tick by their
 // definitions, `use` runs an item's use, `do` an option of the place stood at, perception shows a
 // building's site and store. Adding a resource is adding definitions, never a change to the core.
@@ -84,6 +85,16 @@ export interface BodyKeyDef {
 	fill( saved: unknown, sim: Sim, body: Villager ): unknown;
 }
 
+/** A state an islander can be in (states.ts): when it holds, from the body alone; what it does to
+ * the abilities while it holds; and, while its own further condition holds too, the health it takes
+ * a game day and the cause of death that harm is recorded as (health.ts). */
+export interface StateDef {
+	id: string;
+	holds( body: Readonly<Villager> ): boolean;
+	effects?: Effects;
+	harm?: { while( body: Readonly<Villager> ): boolean; perDay: number; cause: string };
+}
+
 /** Definitions to register together (a resource's need, item and options, say). */
 export interface Content {
 	needs?: readonly NeedDef[];
@@ -93,13 +104,14 @@ export interface Content {
 	options?: readonly OptionDef<never>[];
 	buildings?: readonly BuildingDef[];
 	body?: readonly BodyKeyDef[];
+	states?: readonly StateDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
 const BODY_KEYS = [ 'bag', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
@@ -107,6 +119,7 @@ const PLACES: PlaceKindDef[] = [];
 const OPTIONS: OptionDef<never>[] = [];
 const BUILDINGS: BuildingDef[] = [];
 const BODY: BodyKeyDef[] = [];
+const STATES: StateDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -150,12 +163,14 @@ export function register( content: Content ): () => void {
 	check( BUILDINGS, content.buildings, 'The building' );
 	for ( const key of content.body ?? [] ) if ( CORE_FIELDS.includes( key.id ) ) throw new Error( `A key of the body cannot be called ${ key.id }` );
 	check( BODY, content.body, 'The body\'s key' );
+	check( STATES, content.states, 'The state' );
 	add( NEEDS, content.needs );
 	add( ITEMS, content.items );
 	add( PLACES, content.places );
 	add( OPTIONS, content.options );
 	add( BUILDINGS, content.buildings );
 	add( BODY, content.body );
+	add( STATES, content.states );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -164,6 +179,7 @@ export function register( content: Content ): () => void {
 		drop( OPTIONS, content.options );
 		drop( BUILDINGS, content.buildings );
 		drop( BODY, content.body );
+		drop( STATES, content.states );
 
 	};
 
@@ -231,5 +247,12 @@ export function buildingKinds(): readonly BuildingDef[] {
 export function bodyKeyDefs(): readonly BodyKeyDef[] {
 
 	return BODY;
+
+}
+
+/** The states, in the order registered. */
+export function states(): readonly StateDef[] {
+
+	return STATES;
 
 }

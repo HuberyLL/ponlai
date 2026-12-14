@@ -49,6 +49,8 @@ export interface Villager {
 	needs: Needs;
 	/** the attributes' peaks, 0..100, drawn as it appeared (attributes.ts) */
 	attributes: Attributes;
+	/** 0..HEALTH_MAX (health.ts) */
+	health: number;
 	/** what the islander carries (items.ts) */
 	bag: Items;
 	/** the action under way (actions.ts); null: nothing */
@@ -72,6 +74,9 @@ export interface Departed {
 	born: number;
 	/** the tick it died at */
 	died: number;
+	/** what it died of: the harm that took the last of its health (registry.ts StateDef), or old age
+	 * (health.ts OLD_AGE) */
+	cause: string;
 }
 
 /** need id to its level, the needs registered in their order (registry.ts, needs.ts; a body loaded

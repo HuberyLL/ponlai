@@ -157,8 +157,6 @@
 		"deed": {
 			"landed": "{{who}}　登岛",
 			"landed_own": "登岛",
-			"died": "{{who}}　寿终，享年 {{age}} 岁",
-			"died_own": "寿终，享年 {{age}} 岁",
 			"built": "{{building}}建成",
 			"need": "{{who}}　{{need}}",
 			"need_own": "{{need}}",
@@ -167,6 +165,22 @@
 			"gave_own": "给{{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}　{{what}}",
 			"other_own": "{{what}}"
+		},
+		"death": {
+			"old-age": "{{who}}　寿终，享年 {{age}} 岁",
+			"old-age_own": "寿终，享年 {{age}} 岁",
+			"starvation": "{{who}}　饿死，享年 {{age}} 岁",
+			"starvation_own": "饿死，享年 {{age}} 岁",
+			"dehydration": "{{who}}　渴死，享年 {{age}} 岁",
+			"dehydration_own": "渴死，享年 {{age}} 岁",
+			"exhaustion": "{{who}}　累死，享年 {{age}} 岁",
+			"exhaustion_own": "累死，享年 {{age}} 岁",
+			"cold": "{{who}}　冻死，享年 {{age}} 岁",
+			"cold_own": "冻死，享年 {{age}} 岁",
+			"heat": "{{who}}　中暑而死，享年 {{age}} 岁",
+			"heat_own": "中暑而死，享年 {{age}} 岁",
+			"other": "{{who}}　故去，享年 {{age}} 岁",
+			"other_own": "故去，享年 {{age}} 岁"
 		},
 		"need": {
 			"satiety": "饥饿",

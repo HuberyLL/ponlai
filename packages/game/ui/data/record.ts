@@ -13,7 +13,8 @@ import { itemName } from './words.ts';
 // logs. `rank` orders the marks: over a day the most notable stands, with how many more (+N); a
 // kind without a mark only logs. What an entry names reads by its own words where the catalogue
 // has them, else the default: a need by `record.need`, else 告急, its mark by its look
-// (data/needs.ts); an item by its name (`item`), else its id.
+// (data/needs.ts); a death by its cause's sentence (`record.death`), else 故去; an item by its name
+// (`item`), else its id.
 //
 // Words are the player's (精白) or an islander's (缟) and read as a speaker and their line; every
 // other entry is a deed, one line. `deed` writes it from the entry, the namer of islanders and
@@ -43,8 +44,14 @@ const own = ( yes: boolean ) => ( yes ? { context: 'own' } : {} );
 
 export const RECORD_KINDS: Readonly<Record<string, RecordKind>> = {
 	landed: { id: 'landed', rank: 0, mark: { icon: () => 'boat' }, deed: ( e, n, mine ) => t( 'record.deed.landed', { who: n.person( e.who ), ...own( mine ) } ) },
-	// (no mark of its own yet: it logs)
-	died: { id: 'died', rank: 9, deed: ( e, n, mine ) => t( 'record.deed.died', { who: n.person( e.who ), age: e.text ?? '', ...own( mine ) } ) },
+	// (no mark of its own yet: it logs) a sentence per cause of death, by its id (sim/types.ts
+	// Departed), else the default one; an entry without a cause is old age's
+	died: { id: 'died', rank: 9, deed: ( e, n, mine ) => {
+
+		const values = { who: n.person( e.who ), age: e.text ?? '', ...own( mine ) };
+		return lookup( `record.death.${ e.cause ?? 'old-age' }`, t( 'record.death.other', values ), values );
+
+	} },
 	built: { id: 'built', rank: 1, mark: { icon: () => 'build' }, deed: ( e, n ) => t( 'record.deed.built', { building: n.building( e.text ?? '' ) } ) },
 	need: { id: 'need', rank: 2, mark: { icon: ( e ) => needLook( e.text ?? '' ).icon, alarm: true },
 		deed: ( e, n, mine ) => t( 'record.deed.need', { who: n.person( e.who ), need: needWords( e.text ?? '' ), ...own( mine ) } ) },

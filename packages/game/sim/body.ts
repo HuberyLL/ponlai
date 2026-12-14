@@ -1,4 +1,5 @@
 import { drawAttributes, fillAttributes } from './attributes.ts';
+import { HEALTH_MAX } from './health.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
 import { bodyKeyDefs } from './registry.ts';
 import type { BodyKeyDef } from './registry.ts';
@@ -27,6 +28,8 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'needs', make: () => startNeeds(), fill: ( saved ) => fillNeeds( ( saved === undefined ? {} : saved ) as Villager[ 'needs' ] ) },
 	// the attributes' peaks, from the game's seed and the body's id (attributes.ts)
 	{ id: 'attributes', make: ( sim, v ) => drawAttributes( sim.state.systems.rng.seed, v.id, v.sex ), fill: ( saved, sim, v ) => fillAttributes( saved, sim.state.systems.rng.seed, v ) },
+	// the health, at the top (health.ts)
+	{ id: 'health', make: () => HEALTH_MAX, fill: ( saved ) => saved ?? HEALTH_MAX },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */

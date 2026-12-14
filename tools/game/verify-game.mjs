@@ -24,12 +24,10 @@
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
 //   stores) and a cost's shortfall, actions that replace each other, a perception without
 //   positions, and the stand-in agent building the chest and keeping the islander fed for days.
-// - The islanders' lives: the starting three, ages that run a year a game day, lifespans drawn by
+// - The islanders' lives (their bodies, abilities, states and health: tools/game/verify-islanders.mjs):
+//   the starting three, ages that run a year a game day, lifespans drawn by
 //   Gompertz's law, a death noted in the record, the walking speed by athletics and a slower pace at
 //   the ends of life, ids never reused.
-// - The attributes: drawn from the game's seed and the islander's id round each sex's mean, whole and
-//   0..100, the sexes overlapping; scaled by age in whole years, the abilities worked out again on a
-//   birthday.
 // - The session the page and the play tool run the game in (packages/game/Session.ts): a new game's
 //   islanders landing as it is installed, a blueprint placed noted as the player's at its tick, the
 //   player's commands checked at the entrance, the sky noted over the ticks since the last look, and
@@ -78,7 +76,7 @@ import { CHEST_WORK } from '../../packages/game/sim/content/chest.ts';
 import { FOLLOW_GAP } from '../../packages/game/sim/content/person.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { ageOf, drawLifespan } from '../../packages/game/sim/life.ts';
-import { ATTRIBUTES, MEANS, PEAK, ageing, attributeNow, drawAttributes } from '../../packages/game/sim/attributes.ts';
+import { PEAK } from '../../packages/game/sim/attributes.ts';
 import { clockText, minuteOf, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ACTIONS } from '../../packages/game/sim/actions.ts';
 import { Chronicle } from '../../packages/game/Chronicle.ts';
@@ -743,44 +741,6 @@ function buildChest( sim, far ) {
 	loaded.step( 2 * HOUR );
 	assert.equal( loaded.save(), sim.save(), 'a game with its dead loads back and plays on the same' );
 	console.log( `lives: the starting three grown, a year a game day; mean lifespans at 20 of ${ man.toFixed( 1 ) } (men) and ${ woman.toFixed( 1 ) } (women); a slower pace young and old; a death noted and named` );
-
-}
-
-// attributes: drawn once from the game's seed and the islander's id round its sex's mean, whole,
-// 0..100, the sexes overlapping; what one is now is its peak scaled by its age in whole years, and
-// the abilities move on birthdays only
-{
-
-	assert.deepEqual( drawAttributes( 3, 'v2', 'female' ), drawAttributes( 3, 'v2', 'female' ), 'a function of the seed and the id' );
-	assert.notDeepEqual( drawAttributes( 3, 'v2', 'female' ), drawAttributes( 3, 'v3', 'female' ), 'each its own' );
-	const stats = {};
-	for ( const sex of [ 'male', 'female' ] ) {
-
-		const all = Array.from( { length: 4000 }, ( _, i ) => drawAttributes( 9, `v${ i }`, sex ) );
-		for ( const a of ATTRIBUTES ) {
-
-			const xs = all.map( ( d ) => d[ a ] ), mean = xs.reduce( ( x, y ) => x + y, 0 ) / xs.length;
-			const sd = Math.sqrt( xs.reduce( ( x, y ) => x + ( y - mean ) ** 2, 0 ) / xs.length );
-			assert.ok( xs.every( ( x ) => Number.isInteger( x ) && x >= 0 && x <= 100 ), 'whole, 0..100' );
-			assert.ok( Math.abs( mean - MEANS[ sex ][ a ] ) < 0.6 && Math.abs( sd - 10 ) < 0.6, `${ sex } ${ a }: mean ${ mean.toFixed( 1 ) }, spread ${ sd.toFixed( 1 ) }` );
-			stats[ `${ sex } ${ a }` ] = { mean, min: Math.min( ...xs ), max: Math.max( ...xs ) };
-
-		}
-
-	}
-	assert.ok( stats[ 'male strength' ].mean > stats[ 'female strength' ].mean && stats[ 'female dexterity' ].mean > stats[ 'male dexterity' ].mean, 'men stronger, women defter, on average' );
-	assert.ok( stats[ 'male strength' ].min < stats[ 'female strength' ].max, 'their ranges overlap' );
-	const sim = newGame( input, { seed: 8, bodies: [ { sex: 'male', age: 69.5 } ] } );
-	const v = sim.state.villagers[ 0 ];
-	assert.deepEqual( v.attributes, drawAttributes( 8, v.id, 'male' ), 'a body\'s peaks are its draw' );
-	assert.equal( attributeNow( v, 'strength', 0 ), v.attributes.strength * ageing( 'strength', 69 ), 'now: the peak scaled by the age in whole years' );
-	const before = sim.ability( v, 'strength' );
-	sim.step( 0.5 * SECONDS_PER_YEAR - 1 );
-	assert.equal( sim.ability( v, 'strength' ), before, 'unchanged within a year of age' );
-	sim.step( 1 );
-	assert.equal( sim.ability( v, 'strength' ), attributeNow( v, 'strength', sim.state.systems.clock.tick ) / PEAK, 'worked out again on the birthday' );
-	assert.ok( sim.ability( v, 'strength' ) < before, 'weaker at 70' );
-	console.log( `attributes: drawn by sex round their means, spread 10 (men's strength ${ stats[ 'male strength' ].mean.toFixed( 1 ) }, women's ${ stats[ 'female strength' ].mean.toFixed( 1 ) }), scaled by age at birthdays` );
 
 }
 

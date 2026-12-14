@@ -1,10 +1,14 @@
+import { allWork } from '../abilities.ts';
 import { bagOf, bring, room } from '../items.ts';
-import { raiseNeed } from '../needs.ts';
+import { CRITICAL_NEED, raiseNeed } from '../needs.ts';
 import { register } from '../registry.ts';
 
 // Food: hunger (the need `satiety`), the fish that answers it, and fishing at the shore (shore.ts).
 //
 // - satiety: falls SATIETY_PER_DAY a game day from its start of 80 (fed, not full).
+// - hungry, a state (states.ts): at or below the critical line (needs.ts CRITICAL_NEED) the
+//   islander works at HUNGRY_WORK and walks at HUNGRY_WALK; at 0 it loses STARVING_HARM of health a
+//   day (health.ts), recorded as starvation if that kills it.
 // - fish: `eat` raises satiety by FISH_SATIETY.
 // - `fish` at the shore takes FISH_SECONDS of an ordinary adult's fine work (fishing leans on
 //   dexterity: its time is FISH_SECONDS over the islander's ability, abilities.ts, as it begins)
@@ -23,9 +27,15 @@ export const SATIETY_PER_DAY = 72;
 export const FISH_SATIETY = 36;
 export const FISH_SECONDS = 20 * 60;
 export const FISH_CHANCE = 0.5;
+/** what hunger leaves of work and of walking (first values) */
+export const HUNGRY_WORK = 0.8, HUNGRY_WALK = 0.9;
+/** health lost a game day on an empty stomach (first value) */
+export const STARVING_HARM = 20;
 
 register( {
 	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY } ],
+	states: [ { id: 'hungry', holds: ( v ) => v.needs.satiety <= CRITICAL_NEED, effects: { walk: HUNGRY_WALK, ...allWork( HUNGRY_WORK ) },
+		harm: { while: ( v ) => v.needs.satiety <= 0, perDay: STARVING_HARM, cause: 'starvation' } } ],
 	items: [ { id: 'fish', uses: { eat: ( body ) => {
 
 		raiseNeed( body.needs, 'satiety', FISH_SATIETY );

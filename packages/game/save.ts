@@ -15,7 +15,7 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 //   version of the generator that made its land (island/world/WorldSeed.ts).
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
 // - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
-//   the seeded generator, the list of the dead, the buildings' count.
+//   the seeded generator, the list of the dead (each with what they died of), the buildings' count.
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), in their order (sim/Sim.ts `save`).
 // - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
@@ -82,7 +82,7 @@ export const UNREAD_KEY = 'ponlai.game.unread';
 export const OLDER_KEY = 'ponlai.game.format';
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 26;
+export const SAVE_FORMAT = 27;
 
 /** The world a save is played on: its name and the version of the generator that made its land. */
 export interface SavedWorld extends WorldName {

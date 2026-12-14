@@ -11,3 +11,4 @@ import './water.ts';
 import './build.ts';
 import './chest.ts';
 import './person.ts';
+import './condition.ts';
