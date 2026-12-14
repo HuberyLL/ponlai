@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, fwidth, mix, mx_noise_float, positionGeometry, smoothstep, vec3 } from 'three/tsl';
+import { attribute, float, fract, fwidth, mix, mx_noise_float, positionGeometry, smoothstep, vec3 } from 'three/tsl';
 import { GroundBounceLightingModel, CANOPY_SHADE, receiveScreenAO, receiveScreenShadow, screenThickness, type Shared, CROWN_DRAG, branchBend, mainBend, useSpecular, useVegetationMotion, placeVertex, type PlantDraw, type PlantInstances, IDENTITY_COLOUR, LeafPainter, leafMaterial as treeLeaves, plantTint, type LeafAtlas, type PlantTint, rootHash, writeMeter, tuneUniform } from '../../render/index.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { CULM, LEAF_ATLAS_MEAN, LEAF_BACK, LEAF_BAND_FACTORS, LEAF_COLOURS, LEAF_DRY, LEAF_MEAN, LEAF_SHARE, LEAF_UNDER, MOTTLE, NODE_RING, leafBandColour, leafBandOf, srgbToLinear } from './BambooColours.ts';
@@ -81,13 +81,16 @@ export function culmMaterial( shared: Shared, plants: PlantInstances ): THREE.Me
 
 	const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.5, metalness: 0 } );
 	const v = plants.vertex(), place = placeVertex( v );
-	const phase = attribute<'float'>( 'culm', 'float' );
+	// (the far level's segments run over several internodes: the phase is its fraction, its change
+	// across a pixel the whole's)
+	const internodes = attribute<'float'>( 'culm', 'float' );
+	const phase = fract( internodes );
 	const age = v.lookVarying.x, grove = v.lookVarying.y;
 	const eta = attribute<'vec4'>( 'leafSway', 'vec4' ).w;
 	// the node's ring: the phase's change across a pixel, taken first (a derivative, in uniform
 	// control flow)
 	// (floored: on the branches the phase is constant, and smoothstep's edges must differ)
-	const across = fwidth( phase ).max( 1e-4 ).toVar();
+	const across = fwidth( internodes ).max( 1e-4 ).toVar();
 	// the culm's age turns it as a whole, a slow noise (a wavelength of metres along it) only
 	// softening where the turn has reached: on the prototype's rest position (so it holds still on a
 	// swaying culm) moved by the culm's foot (so no two culms of a prototype share it). A noise of an
