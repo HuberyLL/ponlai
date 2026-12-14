@@ -9,7 +9,7 @@
 //
 // Usage:
 //   node tools/island/top-view.mjs [--size small,medium,large] [--seeds 1..12] [--raw] [--around]
-//       [--cols 6] [--px 400] [--out dir] [--profiles n] [--frame f] [--land]
+//       [--cols 6] [--px 400] [--out dir] [--profiles n] [--frame f] [--land] [--resources]
 //   node tools/island/top-view.mjs --stats [--size ...] [--seeds 1..100] [--raw] [--around]
 //
 // Options:
@@ -17,8 +17,7 @@
 //   --seeds list   the seeds: a range a..b, a list a,b,c or both (1..12; with --stats 1..100)
 //   --raw          takes each seed's own first candidate, whichever checks it fails
 //   --around       draws a beach all the way round every island: the kept candidate's terrain drawn
-//                  again (Terrain.ts `drawTerrain( seed, shape, true )`); the checks stay the
-//                  generator's own
+//                  again (Terrain.ts `drawTerrain( seed, shape, true )`), the checks the generator's
 //   --cols n       tiles per row in the tiled sheets (6)
 //   --px n         each tile's side in pixels (400)
 //   --out dir      the output folder (artifacts/top-view/<UTC stamp>)
@@ -27,6 +26,8 @@
 //                  out to the deep
 //   --land         frames each tile on its island's land with 12 m round it (the shore and the
 //                  shallows), each tile at its own scale; the profiles show the coast's band alone
+//   --resources    also places the land's plants and outcrops (WorldLand.ts `worldLand`, as the
+//                  world does) and draws them on the surfaces (below); not with --raw or --around
 //   --stats        draws nothing: measures every island and reports per size
 //
 // The frames. Every size has one frame (small 180 m, medium 210 m, large 240 m across, centred on
@@ -42,7 +43,10 @@
 //   land at 0.25 m and every 0.5 m from it (thin, dark) and under the sea at 1, 2, 5, 10, 20, 30
 //   and 40 m of depth (white; 5, 10 and 20 m stronger), the waterline as a dark line. A legend
 //   along the foot: the surfaces' swatches, numbered in `SURFACES`' order, then the reef's, and a
-//   scale bar of 50 m (--land 20 m).
+//   scale bar of 50 m (--land 20 m). --resources adds the roster (Resources.ts): culms dark green
+//   dots, pines dark, palms teal, shrubs green, each stone a grey disc of its width (a block rimmed
+//   white), the start (BambooGroves.ts `startOf`) a red cross; and per island a line (stdout,
+//   index.json `outcrops`): outcrops, blocks, pieces, units, the nearest's distance from the start.
 // - relief.png, the ground's shape alone: a grey hillshade of the height (light from the upper
 //   left, vertical exaggeration 3 on land and under the sea), the sea tinted blue, the waterline
 //   dark, no contours; it shows creases.
@@ -54,16 +58,13 @@
 //   dark where the meadow is full (0.4), and straw yellow under that, where lone tufts stand.
 //
 // The profiles (--profiles, <size>-<seed>-profiles.png). Each ray from the world's centre finds its
-// last coast crossing; the profile runs from that coast point along the coast's normal, following
-// the land's distance's gradient out to sea and back inland (so it crosses the floor's bands
-// square, as a survey line would, and does not slant across a headland's or a bay's), and is drawn
-// as the terrain's height against the length along that path, coloured by the coast's shares at
-// its coast point (as coast.png), at true scale (no vertical exaggeration). The upper panel runs
-// from 30 m inland to 170 m out (grid every 10 m across, 5 m up and down), the lower one the
-// nearshore from 15 m inland to 90 m out (grid every 5 m and 1 m); with --land one panel from 15 m
-// inland to 25 m out, -4 to 3 m. The dashed white curve is a fine sand's equilibrium beach profile
-// (Dean's, depth 0.1 x^(2/3)) for comparison; the blue line is the sea's level. The axes' numbers
-// are metres.
+// last coast crossing; the profile runs from there along the coast's normal, following the land
+// distance's gradient out to sea and inland (square to the floor's bands, as a survey line), drawn
+// as the height against the length along it, coloured by the coast's shares there (as coast.png),
+// at true scale. The upper panel runs from 30 m inland to 170 m out (grid 10 m across, 5 m up), the
+// lower the nearshore from 15 m inland to 90 m out (grid 5 m and 1 m); with --land one panel from
+// 15 m inland to 25 m out, -4 to 3 m. The dashed white curve is a fine sand's equilibrium beach
+// profile (Dean's, depth 0.1 x^(2/3)); the blue line is the sea's level. The axes are in metres.
 //
 // Measures, four lines per island on stdout and in index.json:
 // - the island: the recipe, the candidate kept and how many were drawn, whether it passed, and the
@@ -110,13 +111,12 @@
 // together count the islands of each kind.
 //
 // Output: in the output folder, the sheets (tiles.png, relief.png, coast.png), one PNG per island
-// (<size>-<seed>.png, and its profiles with --profiles), index.json and stats.json; with --stats,
-// index.json and stats.json alone.
+// (<size>-<seed>.png, and its profiles with --profiles), index.json and stats.json (--stats: the
+// two JSON files alone).
 //
 // Cost: CPU only, no lock, no browser; about a second per island (the large size and a seed that
-// draws several candidates the slowest), more with a wide --frame or a large --px. --stats over 100
-// seeds of the three sizes takes some minutes.
-//
+// draws several candidates the slowest), more with a wide --frame, a large --px or --resources (a
+// few seconds an island). --stats over 100 seeds of the three sizes takes some minutes.
 // Exit codes: 0 done; 2 bad usage.
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the generator runs here, CPU-heavy
@@ -131,12 +131,14 @@ import { buildTerrain, drawTerrain, surfaceOf, SURFACES, TERRAIN_HALF, terrainAt
 import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
+import { worldLand } from '../../packages/island/world/WorldLand.ts';
+import { setGroveLand, startOf } from '../../packages/island/world/BambooGroves.ts';
 
 const FRAME = { small: 90, medium: 105, large: 120 };
 
 function parseArgs( argv ) {
 
-	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, around: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1, land: false };
+	const o = { sizes: Object.keys( WORLD_SIZES ), seeds: null, raw: false, around: false, cols: 6, px: 400, out: null, stats: false, profiles: 0, frame: 1, land: false, resources: false };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -151,12 +153,14 @@ function parseArgs( argv ) {
 		else if ( a === '--profiles' ) o.profiles = Number( v() );
 		else if ( a === '--frame' ) o.frame = Number( v() );
 		else if ( a === '--land' ) o.land = true;
+		else if ( a === '--resources' ) o.resources = true;
 		else usage( `unknown option ${ a }` );
 
 	}
 	for ( const s of o.sizes ) if ( ! isWorldSize( s ) ) usage( `unknown size ${ s } (small, medium, large)` );
 	if ( ! ( o.cols >= 1 ) || ! ( o.px >= 64 ) ) usage( '--cols must be at least 1 and --px at least 64' );
 	if ( ! ( o.frame >= 0.5 && o.frame <= 3 ) ) usage( '--frame must be between 0.5 and 3' );
+	if ( o.resources && ( o.raw || o.around ) ) usage( '--resources places on the world\'s own island: not with --raw or --around' );
 	o.seeds ??= seedList( o.stats ? '1..100' : '1..12' );
 	return o;
 
@@ -925,12 +929,15 @@ function run() {
 	for ( const size of opts.sizes ) for ( const seed of opts.seeds ) {
 
 		const t = island( seed, size ), r = terrainMeasures( t );
+		// (--resources: the world's placement on this island, and the start it keeps clear of)
+		const placed = opts.resources ? placeResources( seed, size ) : null;
 		// the first candidate's failures (one more run of it when it was not kept)
 		const firstFailed = failedChecks( t.candidate === 0 ? t.checks : candidate( candidateSeed( seed, 0 ), size ).checks );
 		if ( ! opts.stats ) {
 
 			const f = terrainFields( t, frameOf( t ), opts.px );
 			const tile = drawSurfaces( t, f );
+			if ( placed ) drawResources( tile, f, placed );
 			sheets.tiles.push( tile ); sheets.relief.push( drawRelief( t, f ) ); sheets.coast.push( drawCoast( t, f, r.centre ) );
 			writeFileSync( path.join( out, `${ size }-${ seed }.png` ), encodePng( tile ) );
 			if ( opts.profiles > 0 ) {
@@ -948,6 +955,13 @@ function run() {
 			area: t.shape.area, R: t.grids.R, around: t.draw.around, bare: rule.length === 0, bay: rule.bay, beachDirection: [ rule.dx, rule.dz ], fraction: t.draw.fraction, ...r, sea, reef,
 		};
 		entry.kind = kindOf( entry );
+		if ( placed ) {
+
+			entry.outcrops = placed.measures;
+			const o = placed.measures;
+			console.log( `${ size } ${ seed } outcrops: ${ o.outcrops }, ${ o.blocks } blocks, ${ o.pieces } pieces, ${ o.units } units, the nearest ${ o.nearest.toFixed( 1 ) } m from the start` );
+
+		}
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries } (drawn ${ t.draws } times), ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
@@ -1006,6 +1020,53 @@ function run() {
 	console.log( `all sizes: ${ index.length } islands, by kind ${ Object.entries( all ).map( ( [ name, v ] ) => `${ name } ${ v } (${ ( 100 * v / Math.max( 1, index.length ) ).toFixed( 0 ) }%)` ).join( ', ' ) }` );
 	writeFileSync( path.join( out, 'stats.json' ), JSON.stringify( report, null, '\t' ) );
 	console.log( `wrote ${ path.relative( ROOT, out ) }/ (${ opts.stats ? '' : 'tiles.png, relief.png, coast.png, ' }${ index.length } islands, index.json, stats.json)` );
+
+}
+
+// The world's placement on the island of `seed` and `size` (WorldLand.ts `worldLand`), the game's
+// start on it and the outcrops' measures (--resources).
+function placeResources( seed, size ) {
+
+	const w = worldLand( seed, size );
+	setGroveLand( w.grids.terrain );
+	const start = startOf(), outcrops = w.placed.outcrops, stones = outcrops.flatMap( ( o ) => o.stones );
+	return {
+		roster: w.placed.resources, outcrops, start,
+		measures: {
+			outcrops: outcrops.length, blocks: stones.filter( ( q ) => q.block ).length, pieces: stones.filter( ( q ) => ! q.block ).length,
+			units: stones.reduce( ( n, q ) => n + q.units, 0 ), nearest: Math.min( ...outcrops.map( ( o ) => Math.hypot( o.x - start.x, o.z - start.z ) ) ),
+		},
+	};
+
+}
+
+// The roster over a surfaces tile (see the header: --resources).
+function drawResources( tile, f, placed ) {
+
+	const { px, m, x0, z0 } = f, data = tile.data;
+	const put = ( x, y, c ) => { if ( x >= 0 && y >= 0 && x < px && y < px ) data.set( c, ( y * px + x ) * 3 ); };
+	// a disc of radius `r` (m, at least a pixel) at ( x, z ), its rim `rim` when given
+	const disc = ( x, z, r, c, rim = null ) => {
+
+		const cx = ( x - x0 ) / m - 0.5, cy = ( z - z0 ) / m - 0.5, R = Math.max( 0.75, r / m );
+		for ( let y = Math.floor( cy - R ); y <= Math.ceil( cy + R ); y ++ ) for ( let i = Math.floor( cx - R ); i <= Math.ceil( cx + R ); i ++ ) {
+
+			const d = Math.hypot( i - cx, y - cy );
+			if ( d <= R ) put( i, y, rim && d > R - 1 ? rim : c );
+
+		}
+
+	};
+	const COLOUR = { pine: [ 20, 60, 30 ], palm: [ 30, 150, 140 ], shrub: [ 70, 170, 60 ] };
+	for ( const r of placed.roster ) {
+
+		if ( r.kind === 'bamboo' ) for ( const b of r.blocks ) disc( b.x, b.z, 0, [ 10, 70, 20 ] );
+		else if ( COLOUR[ r.kind ] ) disc( r.x, r.z, r.kind === 'shrub' ? 0.6 : 1.2, COLOUR[ r.kind ] );
+
+	}
+	for ( const o of placed.outcrops ) for ( const q of o.stones ) disc( q.x, q.z, q.size / 2, [ 150, 150, 145 ], q.block ? [ 255, 255, 255 ] : null );
+	const sx = Math.round( ( placed.start.x - x0 ) / m - 0.5 ), sy = Math.round( ( placed.start.z - z0 ) / m - 0.5 );
+	for ( let k = - 4; k <= 4; k ++ ) { put( sx + k, sy, [ 220, 0, 0 ] ); put( sx, sy + k, [ 220, 0, 0 ] ); }
 
 }
 

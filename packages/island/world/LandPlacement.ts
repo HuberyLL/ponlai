@@ -2,12 +2,13 @@ import type { Bounds } from '../../render/data.ts';
 import { plantCulms, withPlanting, type CulmSite } from './BambooGroves.ts';
 import { plantLand, type IslandPlants } from './IslandPlants.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
+import { placeOutcrops, type Outcrop } from './Outcrops.ts';
 import { rosterOf, type Resource } from './Resources.ts';
 import { landRimDistance } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
-import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, LAND_REACH, type WorldGrids } from './WorldShapes.ts';
+import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, LAND_REACH, type Footprint, type WorldGrids } from './WorldShapes.ts';
 
-// What stands on a land, placed from the land and its grids alone: the culms, the island's plants and the roster of resources.
+// What stands on a land, placed from the land and its grids alone: the culms, the plants, the outcrops and the roster.
 //
 // The land's placement: the bamboo's culms (BambooGroves.ts `plantCulms`) and the island's other
 // plants but the shade's last lattice (IslandPlants.ts `plantLand`), from the land, its grids and
@@ -24,10 +25,12 @@ import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, 
 //   ISLAND_REACH and a land cell of the land's box), the culms over each of those chunks in the
 //   chunks' order ( cj, ci ), each in the lattice's row order, as the page's chunks hold them: a
 //   chunk without the island's top holds no plant, so its cells add none.
+// - After every plant, the stone outcrops (Outcrops.ts `placeOutcrops`), which keep clear of the
+//   plants and move none of them.
 // - The feet stand on the land's height here; the page seats them on its own height map
 //   (Bamboo.ts `islandCulms`, IslandPlants.ts `plantIsland`).
-// - Its options (`PlantOptions`) are the page's: `plants=off` (none) and the groves' look
-//   (`bamboo=`), set for the placement alone (BambooGroves.ts `withPlanting`).
+// - Its options (`PlantOptions`) are the page's: `plants=off` (no plant and no outcrop) and the
+//   groves' look (`bamboo=`), set for the placement alone (BambooGroves.ts `withPlanting`).
 // - The roster (`resources`) is what of it the game's rules may take, listed from these lists
 //   (Resources.ts `rosterOf`, whose header maps the draw lists to it), so the page and the headless
 //   game read the same one from the land's record.
@@ -38,23 +41,25 @@ import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, 
 export interface PlantOptions { plants?: boolean; bamboo?: string | null }
 
 /** What stands on a land from the land alone: the culms (in the chunks' order, then the lattice's
- * rows) and the island's plants but the shade's last lattice, each foot on the land's height, and
- * the roster of the resources among them. */
+ * rows), the island's plants but the shade's last lattice, each foot on the land's height, the stone
+ * outcrops and the roster of the resources among them. */
 export interface LandPlacement {
 	culms: CulmSite[];
 	plants: IslandPlants;
+	outcrops: Outcrop[];
 	resources: Resource[];
 }
 
-/** What stands on `land` with its `grids` (see the header). */
-export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = true, bamboo = null }: PlantOptions = {} ): LandPlacement {
+/** What stands on `land` with its `grids` (see the header), on its footprint `footprint` (built
+ * here when not given; WorldShapes.ts `buildFootprint`). */
+export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = true, bamboo = null }: PlantOptions = {}, footprint?: Footprint ): LandPlacement {
 
 	// (a land without its plants places none: no footprint to build)
-	const fp = plants ? buildFootprint( land, grids ) : null;
+	const fp = plants ? footprint ?? buildFootprint( land, grids ) : null;
 	return withPlanting( grids.terrain, { plants, bamboo }, () => {
 
 		const culms: CulmSite[] = [];
-		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0 } ), resources: [] };
+		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0 } ), outcrops: [], resources: [] };
 		const rim = landRimDistance( fp ), height = ( x: number, z: number ) => landHeight( fp, x, z );
 		// the chunks that may hold the island, in the chunks' order
 		const reach = ISLAND_REACH + LAND.cell, b = fp.bounds, T = SEABED_TILE;
@@ -78,7 +83,8 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 
 			},
 		} );
-		return { culms, plants: placed, resources: rosterOf( culms, placed ) };
+		const outcrops = placeOutcrops( { land, fp, terrain: g, rim, height, box, plants: placed } );
+		return { culms, plants: placed, outcrops, resources: rosterOf( culms, placed, outcrops ) };
 
 	} );
 

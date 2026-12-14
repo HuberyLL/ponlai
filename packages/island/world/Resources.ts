@@ -1,13 +1,14 @@
 import { GROVES, type CulmSite } from './BambooGroves.ts';
 import type { IslandPlants } from './IslandPlants.ts';
 import { LAND } from './LandLattice.ts';
+import type { Outcrop } from './Outcrops.ts';
 
 // The roster of what the land holds that the game's rules may take: one entry per resource.
 //
 // What the land holds that people may take, as plain data the game's rules read (the roster): the
 // same shape for every kind, so the rules count and block them alike. Only the plants that are
-// resources are listed (the land's placement's, LandPlacement.ts); the sea's kinds and the stones
-// are kinds the shape leaves open.
+// resources are listed (the land's placement's, LandPlacement.ts), and the stone outcrops
+// (Outcrops.ts); the sea's kinds are kinds the shape leaves open.
 // - A resource (`Resource`): its kind, where it stands (a foot, a clump's middle), how much of it
 //   there is untouched (`full`), how large one of it is (`size`) and the ground it blocks
 //   (`blocks`), each block standing while more than its `over` of the resource is left.
@@ -23,8 +24,19 @@ import { LAND } from './LandLattice.ts';
 //   at -LAND.half: game/sim/grid.ts), `full` 1, `size` its scale, one block at its foot (`r` 0,
 //   `over` 0). Every plant keeps a room clear of the others (IslandPlants.ts PLANTS `room`), wider
 //   than a cell, so a cell holds at most one of a kind.
+// - The stones: one resource per outcrop (Outcrops.ts), id `stone:I,J` (its cell of the outcrops'
+//   lattice, OUTCROPS `lattice`), `x`, `z` its middle, `full` the units of its stones (a piece 1, a
+//   block by its volume), `size` its largest block's width (m). Its stones go in a fixed order as
+//   the amount falls, the outcrop's own (Outcrops.ts): the pieces first, in the order they were
+//   laid, then the blocks from the smallest to the largest. Stone k of n in that order stands while
+//   more than the units of the stones after it are left (`over`), so at `left` units the first
+//   `stonesGone( outcrop, left )` stones have gone and the rest stand: a piece goes with each unit
+//   taken, a block when the last of its units is (at `full` - 1 left the first piece has gone; at
+//   0 the largest block, the last to go). The island draws an outcrop at an amount by that order
+//   (ResourceView.ts) and the rules block and count by it. A block blocks the ground it covers while
+//   it stands (`r` half its width, `over` as above); a piece blocks nothing, people step over it.
 // The roster's order: the clumps in their cells' row order, then the pines, the palms and the
-// shrubs in the placement's order.
+// shrubs in the placement's order, then the outcrops in the order they were placed.
 //
 // How the island's draw lists map to it: each draw list's sites are the placement's (the culms
 // Bamboo.ts draws, the pines Pine.ts draws, the palms Palm.ts draws, the shrubs Shrub.ts draws,
@@ -39,13 +51,13 @@ import { LAND } from './LandLattice.ts';
 export interface Resource {
 	/** its kind and its cell (see the header): 'pine:212,87' */
 	id: string;
-	/** 'bamboo' | 'pine' | 'palm' | 'shrub' (stones and the sea's kinds are left open) */
+	/** 'bamboo' | 'pine' | 'palm' | 'shrub' | 'stone' (the sea's kinds are left open) */
 	kind: string;
-	/** where it stands (m): a foot, a clump's middle */
+	/** where it stands (m): a foot, a clump's middle, an outcrop's middle */
 	x: number; z: number;
-	/** how much of it there is untouched: culms in a clump; 1 for a tree or a shrub */
+	/** how much of it there is untouched: culms in a clump; 1 for a tree or a shrub; an outcrop's units */
 	full: number;
-	/** how large one of it is: a tree's scale, a culm's mean height (m) */
+	/** how large one of it is: a tree's scale, a culm's mean height (m), an outcrop's largest block's width (m) */
 	size: number;
 	/** the ground it blocks: each stands while more than `over` of it is left */
 	blocks?: ResourceBlock[];
@@ -79,8 +91,15 @@ export function resourceId( kind: string, x: number, z: number ): string {
 
 }
 
-/** The roster of a land's `culms` and `plants` (see the header). */
-export function rosterOf( culms: readonly CulmSite[], plants: IslandPlants ): Resource[] {
+/** The id of an outcrop's resource. */
+export function outcropId( outcrop: Outcrop ): string {
+
+	return `stone:${ outcrop.i },${ outcrop.j }`;
+
+}
+
+/** The roster of a land's `culms`, `plants` and `outcrops` (see the header). */
+export function rosterOf( culms: readonly CulmSite[], plants: IslandPlants, outcrops: readonly Outcrop[] ): Resource[] {
 
 	// the clumps, each with its culms and their cells
 	const clumps = new Map<string, { I: number; J: number; culms: { c: CulmSite; i: number; j: number }[] }>();
@@ -113,6 +132,19 @@ export function rosterOf( culms: readonly CulmSite[], plants: IslandPlants ): Re
 	one( 'pine', plants.pines );
 	one( 'palm', plants.palms );
 	one( 'shrub', plants.understory.shrub );
+	for ( const o of outcrops ) {
+
+		const full = o.stones.reduce( ( n, st ) => n + st.units, 0 ), blocks: ResourceBlock[] = [];
+		let after = full;
+		for ( const st of o.stones ) {
+
+			after -= st.units;
+			if ( st.block ) blocks.push( { x: st.x, z: st.z, r: st.size / 2, over: after } );
+
+		}
+		roster.push( { id: outcropId( o ), kind: 'stone', x: o.x, z: o.z, full, size: Math.max( ...o.stones.filter( ( st ) => st.block ).map( ( st ) => st.size ) ), blocks } );
+
+	}
 	return roster;
 
 }

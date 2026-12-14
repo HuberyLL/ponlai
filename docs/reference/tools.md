@@ -147,9 +147,9 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | The chunks' derived products against their builders | `tools/island/verify-chunk-derived.mjs` |
 | Whether the ambient probes baked again round what people build are the lattice a load would merge, and come back when it goes | `tools/island/verify-built-probes.mjs` |
 | Whether `plants=off` leaves the land without its plants | `tools/island/verify-plants-off.mjs` |
-| Whether the land's roster of resources is sound: unique ids, the same on every run and path, on the land, each clump whole, the placed plants | `tools/island/verify-resources.mjs` |
+| Whether the land's roster of resources is sound: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable | `tools/island/verify-resources.mjs` |
 | Whether the chunked world keeps the statistics the island's look was tuned on | `tools/island/verify-world-stats.mjs` |
-| What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes | `tools/island/top-view.mjs` |
+| What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
 | Whether zooms, pinches and drags keep the ground under the cursor | `tools/island/verify-zoom-anchor.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |

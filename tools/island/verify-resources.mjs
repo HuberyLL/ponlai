@@ -1,10 +1,10 @@
-// Checks the land's roster of resources: unique ids, the same on every run and path, on the land, each clump whole, the placed plants.
+// Checks the land's roster of resources: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable.
 //
 // It answers "is the roster the game's rules read (packages/island/world/Resources.ts) a sound
 // function of the land": the rules find a resource by its id, block the ground under it and count it
 // down, and the page and the headless game must hold the same one. Run it after a change to the
 // land's placement or the roster (packages/island/world/LandPlacement.ts, Resources.ts,
-// IslandPlants.ts, BambooGroves.ts); `npm run check` runs it.
+// IslandPlants.ts, BambooGroves.ts, Outcrops.ts); `npm run check` runs it.
 //
 // Usage:
 //   node tools/island/verify-resources.mjs [--worlds 1:small,2:small] [--force]
@@ -18,17 +18,24 @@
 // its record cloned as the page's cache stores it), `worldLand` (WorldLand.ts, the headless game's
 // path) and the placement again on that land (LandPlacement.ts `placeOnLand`), and asserts:
 //   ids      every id is unique, and is its kind and its cell (Resources.ts `resourceId`,
-//            `culmClump`)
+//            `culmClump`; an outcrop's its cell of the outcrops' lattice, Outcrops.ts OUTCROPS)
 //   same     the three rosters are equal, field for field and in order (two runs, two paths)
 //   land     every resource's place and every block lies on the land (its lattice's cells)
 //   clumps   a clump's `full` is its count of blocks, its blocks' `over` run 0, 1, ... in order,
 //            and each block is a culm of that clump
 //   plants   the roster's plants are the placement's: every culm a block of its clump, every
 //            pine, palm and shrub (the understory's `shrub`) one resource at its foot, nothing else
+//   stones   the roster's stones are the placement's outcrops, one each and in their order: its id,
+//            its middle, `full` the sum of its stones' units, `size` its largest block's width, a
+//            block per block of it (half its width) whose `over` is the units of the stones after
+//            it in the order they go (Resources.ts)
+//   reach    every outcrop can be walked to on the game's grid (the game's sim/grid.ts: an open
+//            cell of the island's main walkable region within a metre of its largest block)
 // and, with `plants=off`, that the land's job places nothing. Before the worlds it plants a fault
 // for each assertion in a copy of a roster (an id twice, a field moved by a hair, a block off the
-// land, a clump's count off by one, a plant left out) and sees it fail, so a check that cannot fail
-// is seen.
+// land, a clump's count off by one, a plant left out, an outcrop's units off by one, its blocks out
+// of order, an outcrop left out, one moved into the sea) and sees it fail, so a check that cannot
+// fail is seen.
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
 // same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
@@ -50,7 +57,9 @@ import { verifyCache } from './verify-cache.mjs';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
-import { culmClump, resourceId } from '../../packages/island/world/Resources.ts';
+import { culmClump, outcropId, resourceId } from '../../packages/island/world/Resources.ts';
+import { OUTCROPS } from '../../packages/island/world/Outcrops.ts';
+import { Grid } from '../../packages/game/sim/grid.ts';
 
 const argument = ( name, fallback ) => {
 
@@ -73,6 +82,8 @@ cache.check();
 // Each returns what is wrong (an empty list when nothing is), so a planted fault can be seen to fail.
 
 const TREES = { pine: 'pines', palm: 'palms' };
+// the game's grid's cell (m: the game's sim/grid.ts)
+const GRID_CELL = 0.5;
 
 function ids( roster ) {
 
@@ -81,7 +92,8 @@ function ids( roster ) {
 
 		if ( seen.has( r.id ) ) wrong.push( `the id ${ r.id } is held twice` );
 		seen.add( r.id );
-		const own = r.kind === 'bamboo' ? culmClump( r.blocks[ 0 ].x, r.blocks[ 0 ].z ) : resourceId( r.kind, r.x, r.z );
+		const own = r.kind === 'bamboo' ? culmClump( r.blocks[ 0 ].x, r.blocks[ 0 ].z )
+			: r.kind === 'stone' ? `stone:${ Math.floor( r.x / OUTCROPS.lattice ) },${ Math.floor( r.z / OUTCROPS.lattice ) }` : resourceId( r.kind, r.x, r.z );
 		if ( r.id !== own ) wrong.push( `${ r.id } is not its kind and its cell (${ own })` );
 
 	}
@@ -144,7 +156,7 @@ function plants( roster, placed ) {
 	for ( const r of roster ) {
 
 		if ( r.kind === 'bamboo' ) r.blocks.forEach( ( b ) => list( key( 'bamboo', b ) ) );
-		else list( key( r.kind, r ) );
+		else if ( r.kind !== 'stone' ) list( key( r.kind, r ) );
 
 	}
 	const sites = [ ...placed.culms.map( ( p ) => key( 'bamboo', p ) ), ...Object.entries( TREES ).flatMap( ( [ kind, l ] ) => placed.plants[ l ].map( ( p ) => key( kind, p ) ) ), ...placed.plants.understory.shrub.map( ( p ) => key( 'shrub', p ) ) ];
@@ -155,6 +167,47 @@ function plants( roster, placed ) {
 
 	}
 	for ( const [ s, n ] of listed ) if ( n > 0 ) wrong.push( `the roster's ${ s } is no plant the placement placed` );
+	return wrong;
+
+}
+
+function stones( roster, placed ) {
+
+	const wrong = [], listed = roster.filter( ( r ) => r.kind === 'stone' );
+	if ( listed.length !== placed.outcrops.length ) wrong.push( `the roster lists ${ listed.length } outcrops and the placement placed ${ placed.outcrops.length }` );
+	placed.outcrops.forEach( ( o, n ) => {
+
+		const r = listed[ n ];
+		if ( ! r ) return;
+		const full = o.stones.reduce( ( u, st ) => u + st.units, 0 ), blocks = o.stones.filter( ( st ) => st.block );
+		if ( r.id !== outcropId( o ) || r.x !== o.x || r.z !== o.z ) wrong.push( `${ r.id } is not the outcrop ${ outcropId( o ) } placed at ( ${ o.x }, ${ o.z } )` );
+		if ( r.full !== full ) wrong.push( `${ r.id } holds ${ r.full } units and its stones ${ full }` );
+		if ( r.size !== Math.max( ...blocks.map( ( st ) => st.size ) ) ) wrong.push( `${ r.id }'s size ${ r.size } is not its largest block's` );
+		if ( r.blocks.length !== blocks.length ) wrong.push( `${ r.id } blocks ${ r.blocks.length } discs for ${ blocks.length } blocks` );
+		let after = full, b = 0;
+		for ( const st of o.stones ) {
+
+			after -= st.units;
+			if ( ! st.block ) continue;
+			const d = r.blocks[ b ++ ];
+			if ( d && ( d.x !== st.x || d.z !== st.z || d.r !== st.size / 2 || d.over !== after ) ) wrong.push( `${ r.id }'s block ${ b - 1 } is not its stone's (over ${ d.over }, the units after it ${ after })` );
+
+		}
+
+	} );
+	return wrong;
+
+}
+
+function reach( roster, grid ) {
+
+	const wrong = [];
+	for ( const r of roster.filter( ( q ) => q.kind === 'stone' ) ) {
+
+		const steps = Math.ceil( ( r.size / 2 + 1 ) / GRID_CELL );
+		if ( grid.nearestOpen( grid.indexAt( r.x, r.z ), steps, grid.main ) < 0 ) wrong.push( `${ r.id } at ( ${ r.x.toFixed( 1 ) }, ${ r.z.toFixed( 1 ) } ) cannot be walked to` );
+
+	}
 	return wrong;
 
 }
@@ -173,15 +226,16 @@ for ( const [ s, size ] of worlds ) {
 	const again = placeOnLand( own.land, own.grids );
 	const roster = own.placed.resources;
 	assert.ok( roster.length > 0, `${ seed } ${ size }: the land holds no resource` );
-	const land = own.land;
+	const land = own.land, grid = new Grid( { land, grids: own.grids } );
 
 	// the planted faults, once, on the first world's roster
 	if ( ! planted ) {
 
 		planted = true;
-		assert.ok( roster.some( ( r ) => r.kind === 'bamboo' && r.blocks.length > 1 ) && roster.some( ( r ) => r.kind !== 'bamboo' ), `${ seed } ${ size }: the land holds no clump of two culms or no tree: the planted faults need both` );
+		assert.ok( roster.some( ( r ) => r.kind === 'bamboo' && r.blocks.length > 1 ) && roster.some( ( r ) => r.kind !== 'bamboo' && r.kind !== 'stone' ) && roster.some( ( r ) => r.kind === 'stone' && r.blocks.length > 1 ), `${ seed } ${ size }: the land holds no clump of two culms, no tree or no outcrop of two blocks: the planted faults need all three` );
 		const copy = () => structuredClone( roster );
-		const clump = roster.findIndex( ( r ) => r.kind === 'bamboo' && r.blocks.length > 1 ), tree = roster.findIndex( ( r ) => r.kind !== 'bamboo' );
+		const clump = roster.findIndex( ( r ) => r.kind === 'bamboo' && r.blocks.length > 1 ), tree = roster.findIndex( ( r ) => r.kind !== 'bamboo' && r.kind !== 'stone' );
+		const outcrop = roster.findIndex( ( r ) => r.kind === 'stone' && r.blocks.length > 1 );
 		let c = copy();
 		c.push( c[ tree ] );
 		fails( ids( c ), 'an id twice' );
@@ -219,6 +273,21 @@ for ( const [ s, size ] of worlds ) {
 		c = copy();
 		c.push( { ...c[ tree ], id: 'shrub:0,0', kind: c[ tree ].kind === 'shrub' ? 'pine' : 'shrub' } );
 		fails( plants( c, own.placed ), 'a shrub the placement never placed' );
+		c = copy();
+		c[ outcrop ].full --;
+		fails( stones( c, own.placed ), 'an outcrop\'s units off by one' );
+		c = copy();
+		c[ outcrop ].blocks.reverse();
+		fails( stones( c, own.placed ), 'an outcrop\'s blocks out of order' );
+		c = copy();
+		c.splice( outcrop, 1 );
+		fails( stones( c, own.placed ), 'an outcrop left out' );
+		c = copy();
+		c[ outcrop ].x = - 250;
+		fails( reach( c, grid ), 'an outcrop in the sea' );
+		c = copy();
+		c[ outcrop ].id = `stone:${ Math.floor( c[ outcrop ].x / OUTCROPS.lattice ) + 1 },0`;
+		fails( ids( c ), 'an outcrop\'s id of another cell' );
 
 	}
 
@@ -228,6 +297,8 @@ for ( const [ s, size ] of worlds ) {
 	passes( onLand( roster, land ), `${ seed } ${ size }: land` );
 	passes( clumps( roster ), `${ seed } ${ size }: clumps` );
 	passes( plants( roster, own.placed ), `${ seed } ${ size }: plants` );
+	passes( stones( roster, own.placed ), `${ seed } ${ size }: stones` );
+	passes( reach( roster, grid ), `${ seed } ${ size }: reach` );
 	const kinds = Object.entries( roster.reduce( ( n, r ) => ( { ...n, [ r.kind ]: ( n[ r.kind ] ?? 0 ) + 1 } ), {} ) ).map( ( [ k, n ] ) => `${ k } ${ n }` ).join( ', ' );
 	console.log( `ok   ${ seed } ${ size }: ${ roster.length } resources (${ kinds }) in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 
@@ -237,5 +308,5 @@ for ( const [ s, size ] of worlds ) {
 const [ s, size ] = worlds[ 0 ];
 assert.equal( buildLand( Number( s ), size, { plants: false } ).placed.resources.length, 0, 'plants=off: the land\'s job still lists resources' );
 
-console.log( `ok   the roster is unique, the same on every run and path, on the land, whole and the placement's (${ worlds.length } worlds, ${ assertions() } assertions)` );
+console.log( `ok   the roster is unique, the same on every run and path, on the land, whole, the placement's and every outcrop reachable (${ worlds.length } worlds, ${ assertions() } assertions)` );
 cache.record();

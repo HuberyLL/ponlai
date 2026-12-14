@@ -456,7 +456,7 @@ export function plantLand( ground: PlantGround ): IslandPlants {
  * (`plantLand`, in the land's record: WorldData `placed`) on the page's height map, then the shade's
  * lattice, which reads the rim ground's distance at a cliff's top: the shade in a grove's edge and
  * the ferns along a cliff's top, among the others and kept clear of them as one placement keeps
- * them. None on a land without its plants (BambooGroves.ts `setPlants`). */
+ * them, and clear of the outcrops' stones (Outcrops.ts). None on a land without its plants (BambooGroves.ts `setPlants`). */
 export function plantIsland( data: WorldData ): IslandPlants {
 
 	if ( ! plantsOn() ) return noPlants();
@@ -477,7 +477,7 @@ export function plantIsland( data: WorldData ): IslandPlants {
 			return coast.sand;
 
 		},
-	}, plants );
+	}, plants, data.placed.outcrops.flatMap( ( o ) => o.stones ) );
 
 	// --- the shade's plants in a grove's edge's shade, in drifts by kind; ferns now and then on a
 	// cliff's top
@@ -526,8 +526,9 @@ function outOfGroves( x: number, z: number ): { x: number; z: number } | null {
 }
 
 // The steps one placement shares, adding to `plants`, each plant kept clear of those already in
-// them (their rooms, by kind: `keep`).
-function planter( ground: PlantGround, plants: IslandPlants ) {
+// them (their rooms, by kind: `keep`) and of `stones` (the outcrops' stones, by their rooms:
+// Outcrops.ts).
+function planter( ground: PlantGround, plants: IslandPlants, stones: readonly { x: number; z: number; room: number }[] = [] ) {
 
 	const top = ground.height, box = ground.box;
 	// the land's top, off the cliff's edge (an inset under RimGround.ts RIM_REACH, the farthest in the
@@ -540,12 +541,12 @@ function planter( ground: PlantGround, plants: IslandPlants ) {
 	const key = ( i: number, j: number ) => ( i + 4096 ) * 8192 + j + 4096;
 	// while a group is placed, the steps that take back each plant kept (`group`)
 	let undo: ( () => void )[] | null = null;
-	const hold = ( x: number, z: number, kind: Kind ) => {
+	const hold = ( x: number, z: number, kind: Kind, room = PLANTS.room[ kind ] ) => {
 
 		const ci = Math.floor( x / most ), cj = Math.floor( z / most ), k = key( ci, cj );
 		if ( ! cells.has( k ) ) cells.set( k, [] );
 		const cell = cells.get( k )!;
-		cell.push( { x, z, room: PLANTS.room[ kind ] } );
+		cell.push( { x, z, room } );
 		undo?.push( () => cell.pop() );
 
 	};
@@ -568,6 +569,8 @@ function planter( ground: PlantGround, plants: IslandPlants ) {
 	for ( const p of plants.bananas ) hold( p.x, p.z, 'banana' );
 	for ( const k of BED.understory.kinds ) for ( const p of plants.understory[ k.kind ] ) hold( p.x, p.z, k.kind );
 	for ( const p of plants.ferns ) hold( p.x, p.z, 'fern' );
+	// (a stone's room is under the widest plant's, the lattice's cell)
+	for ( const s of stones ) hold( s.x, s.z, 'fern', s.room );
 	// a plant added to `list`, taken back with the group it is placed in
 	const add = <T>( list: T[], site: T ) => {
 
