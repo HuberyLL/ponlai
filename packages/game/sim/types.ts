@@ -10,6 +10,7 @@
 // constructor parameter properties).
 
 import type { HeightFn, LandLattice, Resource, Sex, WorldGrids } from '../../island/land.ts';
+import type { Attributes } from './attributes.ts';
 
 export interface Vec2 { x: number; z: number }
 
@@ -21,8 +22,8 @@ export type EntityId = string;
 export const SECONDS_PER_GAME_DAY = 86400;
 /** a year of an islander's life is a game day (docs/design/game-design.md, The islanders) */
 export const SECONDS_PER_YEAR = SECONDS_PER_GAME_DAY;
-/** an adult's walking speed, metres per game second: 1.8 m/s on screen at the game's 24-minute
- * day at 1x (a child and the old walk slower: life.ts `paceOf`) */
+/** an ordinary adult's walking speed at their peak, metres per game second: 1.8 m/s on screen at
+ * the game's 24-minute day at 1x (each islander's is this times its walking ability: abilities.ts) */
 export const WALK_SPEED = 0.9 * 2880 / 86400;
 
 /** An islander's body. */
@@ -46,6 +47,8 @@ export interface Villager {
 	/** 0..NEED_MAX each, by need (needs.ts): the first of the body's declared keys, held after the
 	 * core fields (body.ts) */
 	needs: Needs;
+	/** the attributes' peaks, 0..100, drawn as it appeared (attributes.ts) */
+	attributes: Attributes;
 	/** what the islander carries (items.ts) */
 	bag: Items;
 	/** the action under way (actions.ts); null: nothing */
@@ -107,7 +110,8 @@ export interface BuildingState {
 	kind: string;
 	x: number;
 	z: number;
-	/** game seconds of work done on it: built once this reaches its kind's work */
+	/** the work done on it, in game seconds of an ordinary adult's work: built once this reaches its
+	 * kind's work */
 	worked: number;
 	/** what its store holds (empty for a kind without one: registry.ts BuildingDef `capacity`) */
 	items: Items;

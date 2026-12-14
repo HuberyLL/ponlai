@@ -23,7 +23,7 @@ import type { BuildingState, SimState, Vec2 } from './types.ts';
 // moment it is placed (the islander works beside it, within REACH). Every building, at every
 // stage, offers the options registered at `building` (the work on it: content/build.ts); once
 // built it offers its kind's own options too, before those, and shows what its kind shows. The
-// work is this system's (`work`, a game second of it, BuildingState.worked), and its end is an
+// work is this system's (`work`, a game second of it at the builder's ability, BuildingState.worked), and its end is an
 // event (events.ts `built`). Its stage is a function of its progress alone (stageOf): planned (no
 // work yet), being built, built; perception shows how far along it is in whole percent
 // (siteShows), a number like every state that decides outcomes. No materials yet (nothing on the
@@ -110,18 +110,12 @@ export function isBuilt( b: BuildingState ): boolean {
 
 }
 
-/** The game seconds of work still left on it. */
-export function workLeft( b: BuildingState ): number {
+/** A game second of work on an unbuilt building, by one who does `amount` of an ordinary adult's
+ * (abilities.ts), never past its kind's work: whether that finished it (its end an event, events.ts
+ * `built`). */
+export function work( sim: Sim, b: BuildingState, amount: number ): boolean {
 
-	return kindOf( b ).work - b.worked;
-
-}
-
-/** A game second of work on an unbuilt building: whether that finished it (its end an event,
- * events.ts `built`). */
-export function work( sim: Sim, b: BuildingState ): boolean {
-
-	b.worked ++;
+	b.worked = Math.min( kindOf( b ).work, b.worked + amount );
 	if ( b.worked < kindOf( b ).work ) return false;
 	sim.emit( { kind: 'built', tick: sim.state.systems.clock.tick, building: b.id, of: b.kind } );
 	return true;

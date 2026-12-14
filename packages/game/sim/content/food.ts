@@ -6,8 +6,10 @@ import { register } from '../registry.ts';
 //
 // - satiety: falls SATIETY_PER_DAY a game day from its start of 80 (fed, not full).
 // - fish: `eat` raises satiety by FISH_SATIETY.
-// - `fish` at the shore takes FISH_SECONDS and brings a fish by chance (the seeded generator, at
-//   its end); a full bag refuses it, and one filled meanwhile ends it failed.
+// - `fish` at the shore takes FISH_SECONDS of an ordinary adult's fine work (fishing leans on
+//   dexterity: its time is FISH_SECONDS over the islander's ability, abilities.ts, as it begins)
+//   and brings a fish by chance (the seeded generator, at its end); a full bag refuses it, and one
+//   filled meanwhile ends it failed.
 //
 // The rates come from the game's day, so a day of play has a person's rhythm: someone eats about
 // every 12 hours. Satiety falls 72 a day (3 an hour) and a fish gives 36: one every 12 game hours,
@@ -32,7 +34,7 @@ register( {
 	} } } ],
 	options: [ { id: 'fish', at: 'shore', make: () => ( {
 		open: () => true,
-		start: ( _sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: FISH_SECONDS },
+		start: ( sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: Math.ceil( FISH_SECONDS / sim.ability( body, 'dexterity' ) ) },
 		finish: ( sim, body ) => {
 
 			if ( sim.random() >= FISH_CHANCE ) return { ok: true, value: 'caught nothing' };

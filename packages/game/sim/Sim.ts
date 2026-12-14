@@ -13,7 +13,9 @@ import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
 import { Resources } from './resources.ts';
 import { random } from './rng.ts';
-import { ageOf, drawLifespan, paceOf } from './life.ts';
+import { ageOf, drawLifespan } from './life.ts';
+import { abilitiesOf } from './abilities.ts';
+import type { Abilities, Ability } from './abilities.ts';
 import { buildingKind } from './registry.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
 import type { BuildingState, EntityId, IslandInput, SimSave, SimState, Vec2, Villager } from './types.ts';
@@ -40,7 +42,7 @@ import './content/index.ts';
 // it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
-// Each tick: the needs fall, each body walks a step (at its age's pace) and its action advances
+// Each tick: the needs fall, each body walks a step (at its walking speed: abilities.ts) and its action advances
 // (once its condition held: actions.ts), those who reached their lifespan die (life.ts: what they
 // were doing ends interrupted), then the temporary trigger asks the agent for a thought for every
 // islander with nothing under way (no action, no walk) and no thought in flight. An agent that
@@ -85,6 +87,8 @@ export class Sim {
 	private readonly thoughts = new Map<EntityId, Promise<ToolResult[]>>();
 	/** what happened since the session last took it, in order */
 	private events: SimEvent[] = [];
+	/** each islander's abilities, worked out again on what changes them (abilities.ts), not saved */
+	private readonly abilities = new Map<EntityId, Abilities>();
 
 	constructor( state: SimState, input: IslandInput ) {
 
@@ -132,6 +136,24 @@ export class Sim {
 		state.villagers.push( v );
 		this.emit( { kind: 'landed', tick: state.systems.clock.tick, who: id } );
 		return id;
+
+	}
+
+	/** What an islander can do now (abilities.ts), as a share of an ordinary adult at their peak:
+	 * worked out once and kept until something changes it (a birthday). */
+	ability( v: Readonly<Villager>, ability: Ability ): number {
+
+		let all = this.abilities.get( v.id );
+		if ( ! all ) this.abilities.set( v.id, all = abilitiesOf( v, this.state.systems.clock.tick, [] ) );
+		return all[ ability ];
+
+	}
+
+	/** An islander's walking speed now (metres per game second): the walking speed of an ordinary
+	 * adult at their peak times its walking ability. */
+	walkSpeed( v: Readonly<Villager> ): number {
+
+		return WALK_SPEED * this.ability( v, 'walk' );
 
 	}
 
@@ -194,6 +216,8 @@ export class Sim {
 
 			v.prev.x = v.pos.x;
 			v.prev.z = v.pos.z;
+			// a birthday: the attributes' ageing moves on a year (attributes.ts)
+			if ( ( state.systems.clock.tick - v.born ) % SECONDS_PER_YEAR === 0 ) this.abilities.delete( v.id );
 			const fell = fallNeeds( v.needs );
 			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			holdAction( this, v );
@@ -214,6 +238,7 @@ export class Sim {
 		state.villagers = state.villagers.filter( ( v ) => {
 
 			if ( ageOf( v, state.systems.clock.tick ) < v.lifespan ) return true;
+			this.abilities.delete( v.id );
 			interruptAction( this, v, 'died' );
 			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: state.systems.clock.tick } );
 			this.emit( { kind: 'died', tick: state.systems.clock.tick, who: v.id, age: Math.floor( ( state.systems.clock.tick - v.born ) / SECONDS_PER_YEAR ) } );
@@ -303,7 +328,7 @@ export class Sim {
 
 		const path = v.path;
 		if ( ! path ) return;
-		let left = WALK_SPEED * paceOf( v, this.state.systems.clock.tick );
+		let left = this.walkSpeed( v );
 		while ( left > 0 && path.length > 0 ) {
 
 			const wp = path[ 0 ];

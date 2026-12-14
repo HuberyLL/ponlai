@@ -1,3 +1,4 @@
+import { drawAttributes, fillAttributes } from './attributes.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
 import { bodyKeyDefs } from './registry.ts';
 import type { BodyKeyDef } from './registry.ts';
@@ -24,6 +25,8 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	// the needs: each registered need at its start; a need registered since the save was written
 	// is added at its start after those the body has (needs.ts)
 	{ id: 'needs', make: () => startNeeds(), fill: ( saved ) => fillNeeds( ( saved === undefined ? {} : saved ) as Villager[ 'needs' ] ) },
+	// the attributes' peaks, from the game's seed and the body's id (attributes.ts)
+	{ id: 'attributes', make: ( sim, v ) => drawAttributes( sim.state.systems.rng.seed, v.id, v.sex ), fill: ( saved, sim, v ) => fillAttributes( saved, sim.state.systems.rng.seed, v ) },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */
