@@ -2,7 +2,7 @@
 // the exposure's meter (packages/render/post/Metering.ts, the target and the adaptation of
 // packages/render/post/Exposure.ts; its sky test reads the surface depth and the clear sky's
 // shares through a stand-in view and the atmosphere), the bloom's levels (packages/render/post/PhysicalBloom.ts) and the local tone's grid
-// with its slicing (packages/render/post/LocalTone.ts `apply`, drawn as a full-screen pass that reads it). The
+// (its luma, the grid's kernel, the blurs) with its slicing (packages/render/post/LocalTone.ts `apply`, drawn as a full-screen pass that reads it). The
 // graph is a stand-in that hands each resource a texture in Pipeline.ts's format and each size
 // class a uniform; the exposure is the page's builder (Pipeline.ts `exposureRead`). The display
 // pass itself (the grade, the curve) is built by the page's Pipeline only; its vignette is built
@@ -106,7 +106,9 @@ export default function ( { renderer } ) {
 		[ 'meter', metering.meterQuad.material ],
 		...bloomShaders( q ),
 		[ 'bloom-read', bloomRead ],
-		...localTone.quads.map( ( m ) => [ m.name, m.material ] ),
+		[ localTone.quads[ 0 ].name, localTone.quads[ 0 ].material ],
+		[ 'local-tone-grid', localTone.gridKernel ],
+		...localTone.quads.slice( 1 ).map( ( m ) => [ m.name, m.material ] ),
 		[ 'local-tone-apply', slice ],
 		[ 'vignette', vignette ],
 	];

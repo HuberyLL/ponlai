@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, texture, textureLoad, vec2, vec4, float, int, ivec2, floor, exp, exp2, log2, max, min, clamp, select, sqrt, screenCoordinate, luminance, mix, uniform } from 'three/tsl';
+import { Fn, If, Loop, texture, textureLoad, vec2, vec4, float, int, ivec2, floor, exp, exp2, log2, max, min, clamp, select, sqrt, screenCoordinate, luminance, mix, uniform, storage, uint, abs, localId, workgroupId, workgroupArray, workgroupBarrier, packHalf2x16, unpackHalf2x16 } from 'three/tsl';
 import type { FrameGraph, GraphResources, ResourceHandle } from './graph/FrameGraph.ts';
 import type { PassBuilder } from './graph/GraphCompiler.ts';
 import { keyed, type DayKeys } from './DayKeys.ts';
@@ -9,6 +9,8 @@ type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
+type I = THREE.Node<'int'>;
+type U = THREE.Node<'uint'>;
 
 // Local tone mapping: a gain on the frame's large-scale brightness that leaves detail alone.
 //
@@ -42,7 +44,13 @@ type V4 = THREE.Node<'vec4'>;
 //   cell), a bilinear tap a sample, a 2x2 block of them in a texel (PACK);
 // - `grid`: the grid, GRID cells over the frame by GRID.depth slices of log luminance (RANGE, the
 //   ends clamped), in an atlas of the slices stacked in rows, with one slice more, the cells' plain
-//   means (no luminance axis), for the wide blur, and one row more for the frame's mean. Each
+//   means (no luminance axis), for the wide blur, and one row more for the frame's mean (the blur
+//   writes it). A compute kernel, a workgroup a cell (`gridKernel`): its 2x2 tiles' samples are
+//   loaded once into the workgroup's memory with their spatial weights and slice coordinates, and
+//   each of its threads sums one slice over them, skipping the samples whose luminance tent leaves
+//   it nothing (two slices and more away), in the order a cell's gather took them. The sums go to
+//   a storage buffer, half floats in pairs, which `gridX` reads; a quad a texel gathered the same
+//   64 texels again for each of the 65 slices. Each
 //   sample splats with trilinear weights: across the frame into the 2x2 cells whose centres lie
 //   within a cell of it, each by its tent in x times its tent in y (so a sample moving across a cell
 //   border hands its weight over smoothly, not at once), and along the luminance axis into the two
@@ -129,7 +137,9 @@ export class LocalTone {
 	readonly uniforms = { hinge: uniform( 0 ), high: uniform( 0 ), low: uniform( 0 ), width: uniform( 0.5 ) };
 	private readonly keyedValues: LocalToneKey = { hinge: 0, high: 0, low: 0, width: 0.5 };
 	private luma: ResourceHandle;
-	private grid: ResourceHandle;
+	// the grid's sums (`gridKernel`): an atlas texel a u32, its two half floats, rows up to the mean's
+	private readonly gridBuffer = new THREE.StorageBufferAttribute( new Uint32Array( ATLAS.width * MEAN_ROW ), 1 );
+	readonly gridKernel: THREE.ComputeNode;
 	private gridX: ResourceHandle;
 	private gridXY: ResourceHandle;
 	private readonly quads: THREE.QuadMesh[];
@@ -143,17 +153,18 @@ export class LocalTone {
 		const target = ( name: string, width: number, height: number, format: THREE.PixelFormat ) =>
 			graph.color( name, { size: { of: 'fixed', width, height }, format, type: THREE.HalfFloatType } );
 		this.luma = target( 'localTone.luma', LUMA.width / PACK, LUMA.height / PACK, THREE.RGBAFormat );
-		this.grid = target( 'localTone.grid', ATLAS.width, ATLAS.height, THREE.RGFormat );
 		this.gridX = target( 'localTone.gridX', ATLAS.width, ATLAS.height, THREE.RGFormat );
 		this.gridXY = target( 'localTone.gridXY', ATLAS.width, ATLAS.height, THREE.RGFormat );
 		this.gridTexture = graph.texture( this.gridXY );
 		this.tGrid = texture( this.gridTexture );
+		this.gridKernel = gridKernel( graph.texture( this.luma ), this.gridBuffer );
+		const sums = storage( this.gridBuffer, 'uint', ATLAS.width * MEAN_ROW ).toReadOnly() as unknown as { element( i: I ): U };
+		const gridX = graph.texture( this.gridX );
 		this.quads = [
 			quad( 'LocalTone.Luma', lumaPass( source, exposure ) ),
-			quad( 'LocalTone.Grid', gridPass( graph.texture( this.luma ) ) ),
-			quad( 'LocalTone.GridX', blurPass( graph.texture( this.grid ), 0, float( BLUR.grid ) ) ),
+			quad( 'LocalTone.GridX', blurPass( ( at ) => unpackHalf2x16( sums.element( at.y.mul( int( ATLAS.width ) ).add( at.x ) ) ) as unknown as V2, 0, float( BLUR.grid ) ) ),
 			// (a cell's width over its height, in pixels: ( W / GRID.width ) / ( H / GRID.height ))
-			quad( 'LocalTone.GridY', blurPass( graph.texture( this.gridX ), 1, size.x.div( size.y ).mul( BLUR.grid * GRID.height / GRID.width ) ) ),
+			quad( 'LocalTone.GridY', blurPass( ( at ) => ( textureLoad( gridX, at ) as unknown as V4 ).xy, 1, size.x.div( size.y ).mul( BLUR.grid * GRID.height / GRID.width ) ) ),
 		];
 
 	}
@@ -162,7 +173,8 @@ export class LocalTone {
 	 * the grid's version the grade reads. */
 	passes<Frame>( graph: FrameGraph<Frame>, reads: ( b: PassBuilder ) => void ): ResourceHandle {
 
-		const [ lumaQuad, gridQuad, xQuad, yQuad ] = this.quads;
+		const [ lumaQuad, xQuad, yQuad ] = this.quads;
+		const kernel = this.gridKernel;
 		graph.addPass( 'localToneLuma', 'quad', ( b ) => {
 
 			reads( b );
@@ -170,16 +182,19 @@ export class LocalTone {
 			return { label: 'local tone luma', quad: lumaQuad };
 
 		} );
-		graph.addPass( 'localToneGrid', 'quad', ( b ) => {
+		// (its sums go to a buffer the next pass reads, outside the graph's resources: it runs in its
+		// declared place, before the blur)
+		graph.addPass( 'localToneGrid', 'compute', ( b ) => {
 
 			b.read( this.luma );
-			this.grid = b.write( this.grid );
-			return { label: 'local tone grid', quad: gridQuad };
+			return {
+				label: 'local tone grid', size: { of: 'fixed', width: ATLAS.width, height: ATLAS.height }, neverCull: true, compute: [ kernel ],
+				run: ( _f, g ) => g.renderer.compute( kernel, [ GRID.width, GRID.height, 1 ] ),
+			};
 
 		} );
 		graph.addPass( 'localToneGridX', 'quad', ( b ) => {
 
-			b.read( this.grid );
 			this.gridX = b.write( this.gridX );
 			return { label: 'local tone blur', quad: xQuad };
 
@@ -314,24 +329,30 @@ function lumaPass( source: THREE.TextureNode, exposure: F ): V4 {
 
 }
 
-// a cell of the atlas from the samples of the 2x2 tiles about its centre (see the header)
-function gridPass( luma: THREE.Texture ): V4 {
+// a cell of the atlas from the samples of the 2x2 tiles about its centre (see the header): a
+// workgroup a cell, a thread a slice (the last the wide slice's)
+function gridKernel( luma: THREE.Texture, buffer: THREE.StorageBufferAttribute ): THREE.ComputeNode {
 
-	// the texels a cell reads across and down (two tiles), and the luma target's size in texels
+	// the texels a cell reads across and down (two tiles), the samples, and the luma target's size
+	// in texels
 	const SPAN = 2 * TILE / PACK;
+	const SAMPLES = SPAN * SPAN * PACK * PACK;
 	const TEXELS = [ LUMA.width / PACK, LUMA.height / PACK ];
+	const sums = storage( buffer, 'uint', ATLAS.width * MEAN_ROW ) as unknown as { element( i: U ): { assign( v: THREE.Node ): void } };
 	return Fn( () => {
 
-		const p = ivec2( screenCoordinate.xy ).toVar();
-		const z = p.y.div( int( GRID.height ) ).toVar();
-		// (the first texel: the cell's own tile's, less half a tile)
-		const first = ivec2( p.x, p.y.sub( z.mul( int( GRID.height ) ) ) ).mul( int( TILE / PACK ) ).sub( int( TILE / PACK / 2 ) ).toVar();
-		const wide = z.equal( int( GRID.depth ) ).toVar();
-		const sum = vec2( 0 ).toVar();
+		// each sample's value, its slice coordinate (its distance in slices from the first) and its
+		// weight across the cells, in the order the cell's gather took them: texel by texel, row by
+		// row, each texel's four samples x, y, z, w
+		const samples = workgroupArray( 'vec4', SAMPLES ) as unknown as { element( i: THREE.Node ): V4 & { assign( v: THREE.Node ): void } };
+		const lane = int( localId.x ).toVar();
+		const cell = ivec2( workgroupId.xy ).toVar();
 		const tent = ( d: F ): F => max( float( 1 ).sub( d.abs() ), 0 );
-		Loop( { start: int( 0 ), end: int( SPAN ), type: 'int' }, { start: int( 0 ), end: int( SPAN ), type: 'int' }, ( { i, j } ) => {
+		If( lane.lessThan( int( SPAN * SPAN ) ), () => {
 
-			const t = first.add( ivec2( j, i ) ).toVar();
+			const i = lane.div( int( SPAN ) ), j = lane.sub( i.mul( int( SPAN ) ) );
+			// (the first texel: the cell's own tile's, less half a tile)
+			const t = cell.mul( int( TILE / PACK ) ).sub( int( TILE / PACK / 2 ) ).add( ivec2( j, i ) ).toVar();
 			const inside = t.x.greaterThanEqual( int( 0 ) ).and( t.y.greaterThanEqual( int( 0 ) ) )
 				.and( t.x.lessThan( int( TEXELS[ 0 ] ) ) ).and( t.y.lessThan( int( TEXELS[ 1 ] ) ) );
 			const on = select( inside, float( 1 ), float( 0 ) ).toVar();
@@ -340,30 +361,47 @@ function gridPass( luma: THREE.Texture ): V4 {
 			// (the block's offset from the cell's centre, in samples: PACK j + 0.5 - TILE, and alike down)
 			const jx = float( j ).mul( PACK ).add( 0.5 - TILE ).toVar();
 			const iy = float( i ).mul( PACK ).add( 0.5 - TILE ).toVar();
-			for ( const [ c, ox, oy ] of [ [ 'x', 0, 0 ], [ 'y', 1, 0 ], [ 'z', 0, 1 ], [ 'w', 1, 1 ] ] as const ) {
+			( [ [ 'x', 0, 0 ], [ 'y', 1, 0 ], [ 'z', 0, 1 ], [ 'w', 1, 1 ] ] as const ).forEach( ( [ c, ox, oy ], k ) => {
 
 				const v = four[ c ];
-				const across = tent( jx.add( ox ).div( TILE ) ).mul( tent( iy.add( oy ).div( TILE ) ) ).mul( on ).toVar();
-				// (the sample's distance from this slice, in slices)
-				const d = clamp( v, RANGE.low, RANGE.high ).sub( RANGE.low ).div( SLICE ).sub( float( z ) ).toVar();
-				const along = tent( d.add( 1 ) ).add( tent( d ).mul( 2 ) ).add( tent( d.sub( 1 ) ) ).mul( 0.25 );
-				const w = select( wide, across, across.mul( along ) );
-				sum.addAssign( vec2( v.mul( w ), w ) );
+				const across = tent( jx.add( ox ).div( TILE ) ).mul( tent( iy.add( oy ).div( TILE ) ) ).mul( on );
+				const slice = clamp( v, RANGE.low, RANGE.high ).sub( RANGE.low ).div( SLICE );
+				samples.element( lane.mul( PACK * PACK ).add( k ) ).assign( vec4( v, slice, across, 0 ) );
 
-			}
+			} );
+
+		} );
+		workgroupBarrier();
+		const z = lane.toVar();
+		const wide = z.equal( int( GRID.depth ) ).toVar();
+		const sum = vec2( 0 ).toVar();
+		Loop( { start: int( 0 ), end: int( SAMPLES ), type: 'int' }, ( { i } ) => {
+
+			const s = samples.element( i ).toVar();
+			// (the sample's distance from this slice, in slices: its tent along the axis leaves nothing
+			// two slices and more away, where the gather added zeros)
+			const d = s.y.sub( float( z ) ).toVar();
+			If( wide.or( abs( d ).lessThan( 2 ) ), () => {
+
+				const along = tent( d.add( 1 ) ).add( tent( d ).mul( 2 ) ).add( tent( d.sub( 1 ) ) ).mul( 0.25 );
+				const w = select( wide, s.z, s.z.mul( along ) );
+				sum.addAssign( vec2( s.x.mul( w ), w ) );
+
+			} );
 
 		} );
 		// (a sample's weights over the cells and the slices sum to one, three quarters at the range's
 		// ends; a full cell's spatial weights sum to TILE^2)
-		return vec4( sum.div( TILE * TILE ), 0, 1 );
+		const row = z.mul( int( GRID.height ) ).add( cell.y );
+		sums.element( uint( row.mul( int( ATLAS.width ) ).add( cell.x ) ) ).assign( packHalf2x16( sum.div( TILE * TILE ) ) );
 
-	} )() as unknown as V4;
+	} )().computeKernel( [ GRID.depth + 1, 1, 1 ] ).setName( 'LocalTone.Grid' ) as THREE.ComputeNode;
 
 }
 
 // the Gaussian across the cells along one axis (0: x, 1: y), within each slice: the taps unrolled,
 // the wide slice's weights constant, the grid's of sigma `sigma` (cells) and normalised by their sum
-function blurPass( source: THREE.Texture, axis: 0 | 1, sigma: F ): V4 {
+function blurPass( read: ( at: THREE.Node<'ivec2'> ) => V2, axis: 0 | 1, sigma: F ): V4 {
 
 	const wide = Array.from( { length: 2 * BLUR.radius + 1 }, ( _, i ) => Math.exp( - 0.5 * ( ( i - BLUR.radius ) / BLUR.wide ) ** 2 ) );
 	const wideSum = wide.reduce( ( a, b ) => a + b );
@@ -390,7 +428,7 @@ function blurPass( source: THREE.Texture, axis: 0 | 1, sigma: F ): V4 {
 			const at = axis === 0 ? ivec2( c, row ) : ivec2( p.x, c.add( z.mul( int( GRID.height ) ) ) );
 			const w = select( isWide, float( wide[ k ] / wideSum ), exp( falloff.mul( i * i ) ) ).toVar();
 			total.addAssign( w );
-			sum.addAssign( ( textureLoad( source, at ) as unknown as V4 ).xy.mul( select( inside, w, float( 0 ) ) ) );
+			sum.addAssign( read( at ).mul( select( inside, w, float( 0 ) ) ) );
 
 		}
 		const out = sum.div( total ).toVar();
@@ -403,7 +441,7 @@ function blurPass( source: THREE.Texture, axis: 0 | 1, sigma: F ): V4 {
 			Loop( { start: int( 0 ), end: int( count ), type: 'int' }, ( { i } ) => {
 
 				const at = axis === 0 ? ivec2( p.x, i.add( int( GRID.depth * GRID.height ) ) ) : ivec2( i, int( MEAN_ROW ) );
-				mean.addAssign( ( textureLoad( source, at ) as unknown as V4 ).xy );
+				mean.addAssign( read( at ) );
 
 			} );
 			out.assign( mean.div( count ) );
