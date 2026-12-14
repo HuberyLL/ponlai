@@ -11,7 +11,6 @@ import { mulberry32 } from '../../render/data.ts';
 import { BROADLEAF, thinCards } from './Broadleaf.ts';
 import { SHRUB_LOOK, broadleafMaterials, shrubCardColour } from './BroadleafMaterials.ts';
 import type { BroadleafSite } from './PlantSites.ts';
-import { understoryShare } from './Understory.ts';
 
 // The shrub, built from tidewater's shrub (its code, adapted).
 //
@@ -39,7 +38,10 @@ import { understoryShare } from './Understory.ts';
 // The surfaces are the broadleaf tree's (BroadleafMaterials.ts: its atlas and bark) in the shrub's
 // palette (`SHRUB_LOOK`). Drawn as instances (vegetation/PlantInstances.ts): two vegetation kinds,
 // the stems (an ordinary shadow, no prepass) and the leaves (the vegetation's shadow filter and
-// prepass), at the island's shrubs (IslandPlants.ts) and the plant bed's (PlantBed.ts).
+// prepass), at the island's shrubs (IslandPlants.ts) and the plant bed's (PlantBed.ts). Every
+// shrub is drawn on every tier, out of the understory's density (Understory.ts): the shrubs are
+// resources the game's rules count and that block the ground (Resources.ts), so none may be left
+// out of the picture.
 
 /** SHRUB_LOBES' crown, tidewater's shrub: its lobes [ x, y, z, radius ] (m), its centre and radii,
  * its height, its seed. */
@@ -195,7 +197,7 @@ export class Shrub {
 			look: [ 0, 0, 1, site.tint ],
 		} ) );
 		this.plants = new PlantInstances( {
-			name: 'Shrub', parts: [ 'shrub wood', 'shrub leaves' ], draws, plants, share: understoryShare,
+			name: 'Shrub', parts: [ 'shrub wood', 'shrub leaves' ], draws, plants,
 			material: broadleafMaterials( surfaces, SHRUB_LOOK ),
 		} );
 		[ this.wood, this.leaves ] = this.plants.roots;
@@ -207,12 +209,12 @@ export class Shrub {
 }
 
 /** The shrub's two vegetation kinds: the stems (an ordinary shadow) and the leaves. No tier
- * changes their cost and they keep no history. */
+ * changes their cost (every shrub is drawn: see the header) and they keep no history. */
 export function shrubKinds( shrubs: Shrub ): VegetationKind[] {
 
 	return [
-		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' },
-		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' },
+		{ name: 'shrub', root: shrubs.wood, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
+		{ name: 'shrub leaves', root: shrubs.leaves, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' },
 	];
 
 }

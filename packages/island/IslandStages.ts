@@ -582,9 +582,9 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
 	const ferns = new Fern( [ ...plants.ferns, ...bed?.ferns ?? [] ], shared );
 	vegetation.add( fernKind( ferns ) );
-	// the understory's density (world/Understory.ts): a share of the shrubs, herbs and ferns kept, the
-	// sun's map drawn again without the ones left out
-	const understory = [ shrubs.plants, ...herbs.map( ( h ) => h.plants ), ferns.plants ];
+	// the understory's density (world/Understory.ts): a share of the herbs and ferns kept, the sun's
+	// map drawn again without the ones left out (every shrub is drawn: a resource, Shrub.ts)
+	const understory = [ ...herbs.map( ( h ) => h.plants ), ferns.plants ];
 	setUnderstoryDensity( understory, island.quality.loaded.understoryDensity );
 	island.quality.add( 'understory', ( q ) => {
 
