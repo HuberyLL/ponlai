@@ -161,8 +161,21 @@ import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run }
 	assert.ok( input.resources.every( ( r ) => sim.resources.get( r.id ) === r && sim.resources.left( r.id ) === r.full ), 'the roster by id, each whole' );
 	assert.deepEqual( sim.resources.list, input.resources, 'in the land\'s order' );
 	assert.equal( sim.resources.left( 'pine:-1,-1' ), 0, 'nothing left of what the land does not hold' );
-	// every block stands while nothing is taken, and blocks the cell under its foot
-	const blocked = new Set( resourceGround( sim ).map( ( b ) => grid.indexAt( b.x, b.z ) ) );
+	// every block stands while nothing is taken, and blocks the cell under its foot and the cells
+	// whose centres its disc holds (a stone block's; a trunk's disc is a point)
+	const blocked = new Set();
+	for ( const b of resourceGround( sim ) ) {
+
+		const k = grid.indexAt( b.x, b.z ), reach = Math.ceil( b.r / 0.5 ) + 1;
+		blocked.add( k );
+		for ( let dj = - reach; dj <= reach; dj ++ ) for ( let di = - reach; di <= reach; di ++ ) {
+
+			const c = k + dj * grid.cols + di;
+			if ( Math.hypot( grid.centreX( c ) - b.x, grid.centreZ( c ) - b.z ) <= b.r ) blocked.add( c );
+
+		}
+
+	}
 	const blocks = input.resources.reduce( ( n, r ) => n + ( r.blocks?.length ?? 0 ), 0 );
 	assert.equal( resourceGround( sim ).length, blocks, 'every block stands' );
 	assert.ok( [ ...blocked ].every( ( k ) => ! grid.walkable( { i: k % grid.cols, j: Math.floor( k / grid.cols ) } ) ), 'no standing block\'s cell is walkable' );
