@@ -8,7 +8,7 @@ import { shadowWindOn } from '../vegetation/VegetationShadow.ts';
 import { leafThrough } from '../vegetation/LeafLight.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tuneUniform } from '../debug/Tune.ts';
-import { builtShadowMap, redrawShadow, shadowPassMaterial, shadowRenderer, type ShadowRenderer } from '../three/ShadowPass.ts';
+import { builtShadowMap, redrawShadowInto, shadowPassMaterial, shadowRenderer, type ShadowRenderer } from '../three/ShadowPass.ts';
 
 type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
@@ -86,7 +86,11 @@ type FilterInput = { shadowCoord: V3 };
 // then the receivers stay lit (`ready`) and `pending` holds the settled signal. The compile is the
 // redraw itself, its node builds made in its order, as three would make them: precompiled in
 // another order, the receivers' and casters' shaders came out with other temporaries and moved a
-// few pixels by one level (three r187 emits from shared node state).
+// few pixels by one level (three r187 emits from shared node state). Every redraw, that first one
+// included, goes straight into the current step's layer of the two-layer array the receivers read
+// (three/ShadowPass.ts `redrawShadowInto`), never into three's map and across: the copy cost as much
+// as a small pass every frame the plants sway, and three keys a draw's pipelines on its target, so
+// a compile into three's map built none of the array's.
 //
 // The plants cast in their swayed pose (VegetationShadow.ts), so the map is redrawn every frame, as
 // a cut is, with no previous map to cross-fade: the sub-texel casters boil again, the price of
@@ -220,7 +224,6 @@ export class SunShadow {
 	private readonly lightPosition = new THREE.Vector3();
 	private readonly lightBounds = new THREE.Box3();
 	private readonly currentLayer = new THREE.Box3( new THREE.Vector3( 0, 0, CURRENT ), new THREE.Vector3( 1, 1, CURRENT + 1 ) );
-	private readonly toCurrentLayer = new THREE.Vector3( 0, 0, CURRENT );
 	private readonly toPreviousLayer = new THREE.Vector3( 0, 0, PREVIOUS );
 	// Per map (previous, current), the nearest caster's depth in each GRID x GRID light-space cell,
 	// four cells per vec4. Built only once a receiver asks for it (nearestCasterDepth); until then
@@ -518,7 +521,7 @@ export class SunShadow {
 				this.stepFrom.copy( keyDir );
 
 			}
-			this.draw( renderer, scene, camera, node, map, keyDir, cut );
+			this.draw( renderer, scene, camera, node, keyDir, cut );
 			this.hasPrevious = false;
 			this.cut = false;
 			if ( this.gridWanted ) {
@@ -534,7 +537,7 @@ export class SunShadow {
 			// eslint-disable-next-line ponlai/history-on-graph -- the sun's map array is three's shadow, drawn outside the frame graph (three/ShadowPass.ts): the current step becomes the previous one the cross-fade reads
 			renderer.copyTextureToTexture( this.maps.depthTexture!, this.maps.depthTexture!, this.currentLayer, this.toPreviousLayer );
 			shadowCoordinateMatrix( shadow, this.previousCoordinate );
-			this.draw( renderer, scene, camera, node, map, keyDir );
+			this.draw( renderer, scene, camera, node, keyDir );
 			this.hasPrevious = true;
 			if ( this.gridWanted ) {
 
@@ -565,7 +568,7 @@ export class SunShadow {
 
 	// `counted: false` for the swaying casters' redraws, which change the map only as the clock does
 	// (the settled signal and the frame pacer read `draws`)
-	private draw( renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, node: ShadowRenderer, map: THREE.RenderTarget, keyDir: THREE.Vector3, counted = true ): void {
+	private draw( renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, node: ShadowRenderer, keyDir: THREE.Vector3, counted = true ): void {
 
 		const shadow = this.sun.shadow, shadowCamera = shadow.camera;
 		if ( counted ) {
@@ -576,33 +579,37 @@ export class SunShadow {
 
 		}
 		this.drawn.copy( keyDir );
-		// Draw now rather than inside the next scene render, so the copy below lands before any
-		// receiver reads the array. This is what ShadowNode.updateBefore would do with the flag.
+		// Draw now rather than inside the next scene render, so the map is in the array before any
+		// receiver reads it. This is what ShadowNode.updateBefore would do with the flag.
 		this.render( renderer, scene, camera, node, keyDir );
-		if ( this.maps.width !== map.width || this.maps.height !== map.height ) {
-
-			// a new map size (the menu's shadow map, applied live): setSize disposes the array but sizes
-			// only colour layers, and three sizes a target without them from its depth texture; three
-			// would make it again only at a draw into it, after the copy below
-			this.maps.setSize( map.width, map.height, 2 );
-			const image = this.maps.depthTexture!.image as { width: number; height: number };
-			image.width = map.width;
-			image.height = map.height;
-			renderer.initRenderTarget( this.maps );
-
-		}
-		// eslint-disable-next-line ponlai/history-on-graph -- the sun's map array is three's shadow, drawn outside the frame graph (three/ShadowPass.ts): the map just drawn goes into the current step's layer
-		renderer.copyTextureToTexture( map.depthTexture!, this.maps.depthTexture!, null, this.toCurrentLayer );
-		this.currentLayer.max.set( map.width, map.height, CURRENT + 1 );
-		this.mapSize.value.set( map.width, map.height );
+		const { width, height } = this.maps;
+		this.currentLayer.max.set( width, height, CURRENT + 1 );
+		this.mapSize.value.set( width, height );
 		this.span.value.set( shadowCamera.right - shadowCamera.left, shadowCamera.top - shadowCamera.bottom );
 		shadowCoordinateMatrix( shadow, this.coordinate.value );
 		this.ready.value = 1;
 
 	}
 
-	// three's map, fitted to the casters for `keyDir` and drawn along it (the light stands there
-	// for the draw: see the header)
+	// The array at the light's map size: three's own map, never drawn, keeps its first size.
+	private sizeArray( renderer: THREE.WebGPURenderer ): void {
+
+		const { width, height } = this.sun.shadow.mapSize;
+		if ( this.maps.width === width && this.maps.height === height ) return;
+		// a new map size (the menu's shadow map, applied live): setSize disposes the array but sizes
+		// only colour layers, and three sizes a target without them from its depth texture
+		this.maps.setSize( width, height, 2 );
+		const image = this.maps.depthTexture!.image as { width: number; height: number };
+		image.width = width;
+		image.height = height;
+		renderer.initRenderTarget( this.maps );
+
+	}
+
+	// The map, fitted to the casters for `keyDir` and drawn along it (the light stands there for
+	// the draw: see the header), straight into the current step's layer of the array the receivers
+	// read, never into three's map and across; the first draw, which compiles the casters'
+	// pipelines, too, as three keys a draw's objects on its target and layer.
 	private render( renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, node: ShadowRenderer, keyDir: THREE.Vector3 ): void {
 
 		// (a light already along it stays as it is, so an unlifted key's map is the light's own bit for bit)
@@ -615,7 +622,8 @@ export class SunShadow {
 		const sides = new Map( [ ...this.frontCasters ].map( ( material ) => [ material, material.shadowSide ] ) );
 		for ( const material of this.frontCasters ) material.shadowSide = THREE.FrontSide;
 		this.frontPush.value.copy( keyDir ).normalize().multiplyScalar( - FRONT_PUSH );
-		redrawShadow( node, renderer, scene, camera );
+		this.sizeArray( renderer );
+		redrawShadowInto( node, renderer, scene, camera, this.maps, CURRENT );
 		for ( const [ material, side ] of sides ) material.shadowSide = side;
 		sun.shadow.needsUpdate = false;
 		if ( moved ) {
