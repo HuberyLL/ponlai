@@ -21,7 +21,7 @@ import './content/index.ts';
 // The island simulation: a fixed step of one game second, with every change kept in SimState.
 //
 // The island simulation: a fixed step of one game second, with every change kept in SimState, so
-// a save is the state itself. One seeded generator (SimState.rng) is its only source of chance.
+// a save is the state itself. One seeded generator (SimState.systems.rng) is its only source of chance.
 // The islanders are bodies on the ground grid with needs that fall (needs.ts), a bag (items.ts) and
 // an action under way (actions.ts), and are places to one another (people.ts: they hear each other,
 // and act on each other by the options registered at a person); the places they act at
@@ -44,7 +44,7 @@ import './content/index.ts';
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
-// (SimState.dead), and ids are never reused.
+// (SimState.systems.life.dead), and ids are never reused.
 
 export { SAVE_VERSION };
 // the islanders' names by sex, the first that no living islander holds: Chinese, the language the
@@ -109,15 +109,15 @@ export class Sim {
 		const k = middle < 0 ? - 1 : grid.nearestOpen( grid.indexAt( grid.centreX( middle ) + rx * 1.5, grid.centreZ( middle ) + rz * 1.5 ), 40, grid.main );
 		if ( k < 0 ) throw new Error( 'No open ground near the island\'s centre' );
 		const p = grid.centreOf( k );
-		const count = n + state.dead.length;
+		const count = n + state.systems.life.dead.length;
 		const pool = NAMES[ sex ], name = pool.find( ( x ) => ! state.villagers.some( ( v ) => v.name === x ) ) ?? pool[ count % pool.length ];
 		const id = `v${ count + 1 }`;
 		state.villagers.push( {
-			id, name, look: count, sex, born: state.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan: drawLifespan( state, sex, age ),
+			id, name, look: count, sex, born: state.systems.clock.tick - Math.round( age * SECONDS_PER_YEAR ), lifespan: drawLifespan( state.systems.rng, sex, age ),
 			pos: { ...p }, prev: { ...p }, facing: direction( - p.x, - p.z ) ?? { x: 0, z: 1 }, path: null,
 			needs: startNeeds(), bag: {}, action: null, last: null, noticed: [],
 		} );
-		this.emit( { kind: 'landed', tick: state.tick, who: id } );
+		this.emit( { kind: 'landed', tick: state.systems.clock.tick, who: id } );
 		return id;
 
 	}
@@ -125,7 +125,7 @@ export class Sim {
 	/** An islander's age (years) now, between ticks too (`alpha`), as the figures show it. */
 	age( v: Readonly<Villager> ): number {
 
-		return ageOf( v, this.state.tick + this.alpha );
+		return ageOf( v, this.state.systems.clock.tick + this.alpha );
 
 	}
 
@@ -134,21 +134,21 @@ export class Sim {
 	/** hour of day, 0..24 */
 	hour(): number {
 
-		return hourOf( this.state );
+		return hourOf( this.state.systems.clock );
 
 	}
 
 	/** whole days since the game began */
 	day(): number {
 
-		return dayOf( this.state );
+		return dayOf( this.state.systems.clock );
 
 	}
 
 	/** uniform in [ 0, 1 ), from the seeded generator the save carries */
 	random(): number {
 
-		return random( this.state );
+		return random( this.state.systems.rng );
 
 	}
 
@@ -176,19 +176,19 @@ export class Sim {
 	private tick(): void {
 
 		const state = this.state;
-		state.tick ++;
+		state.systems.clock.tick ++;
 		for ( const v of state.villagers ) {
 
 			v.prev.x = v.pos.x;
 			v.prev.z = v.pos.z;
 			const fell = fallNeeds( v.needs );
-			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.tick, who: v.id, need } );
+			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			holdAction( this, v );
 			this.walk( v );
 			advanceAction( this, v );
 
 		}
-		if ( state.villagers.some( ( v ) => ageOf( v, state.tick ) >= v.lifespan ) ) this.die();
+		if ( state.villagers.some( ( v ) => ageOf( v, state.systems.clock.tick ) >= v.lifespan ) ) this.die();
 		if ( ! this.agent ) return;
 		for ( const v of state.villagers ) if ( ! v.action && ! v.path && ! this.thoughts.has( v.id ) ) this.think( v.id );
 
@@ -200,10 +200,10 @@ export class Sim {
 		const state = this.state;
 		state.villagers = state.villagers.filter( ( v ) => {
 
-			if ( ageOf( v, state.tick ) < v.lifespan ) return true;
+			if ( ageOf( v, state.systems.clock.tick ) < v.lifespan ) return true;
 			interruptAction( this, v, 'died' );
-			state.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: state.tick } );
-			this.emit( { kind: 'died', tick: state.tick, who: v.id, age: Math.floor( ( state.tick - v.born ) / SECONDS_PER_YEAR ) } );
+			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: state.systems.clock.tick } );
+			this.emit( { kind: 'died', tick: state.systems.clock.tick, who: v.id, age: Math.floor( ( state.systems.clock.tick - v.born ) / SECONDS_PER_YEAR ) } );
 			return false;
 
 		} );
@@ -241,7 +241,7 @@ export class Sim {
 	/** An islander's name by id, the dead's included. */
 	nameOf( id: EntityId ): string | undefined {
 
-		return ( this.villager( id ) ?? this.state.dead.find( ( d ) => d.id === id ) )?.name;
+		return ( this.villager( id ) ?? this.state.systems.life.dead.find( ( d ) => d.id === id ) )?.name;
 
 	}
 
@@ -267,7 +267,7 @@ export class Sim {
 	setNeed( id: EntityId, need: string, value: number ): void {
 
 		const v = this.villager( id );
-		if ( v && setNeed( v.needs, need, value ) ) this.emit( { kind: 'need', tick: this.state.tick, who: id, need } );
+		if ( v && setNeed( v.needs, need, value ) ) this.emit( { kind: 'need', tick: this.state.systems.clock.tick, who: id, need } );
 
 	}
 
@@ -290,7 +290,7 @@ export class Sim {
 
 		const path = v.path;
 		if ( ! path ) return;
-		let left = WALK_SPEED * paceOf( v, this.state.tick );
+		let left = WALK_SPEED * paceOf( v, this.state.systems.clock.tick );
 		while ( left > 0 && path.length > 0 ) {
 
 			const wp = path[ 0 ];
@@ -371,7 +371,11 @@ export class Sim {
 export function newGame( input: IslandInput, options: { seed?: number; startHour?: number; bodies?: readonly Body[] } = {} ): Sim {
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
-	const sim = new Sim( { version: SAVE_VERSION, seed, tick: 0, startHour: options.startHour ?? 8, rng: seed, villagers: [], dead: [], buildings: [], placed: {} }, input );
+	const sim = new Sim( {
+		version: SAVE_VERSION,
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, life: { dead: [] }, buildings: { placed: {} } },
+		villagers: [], buildings: [],
+	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
 	for ( const body of bodies ) sim.addIslander( body );
 	return sim;

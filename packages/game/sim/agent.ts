@@ -94,7 +94,7 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		seen.push( shows ? { place: place.id, kind: place.kind, shows } : { place: place.id, kind: place.kind } );
 
 	}
-	const startHour = sim.state.startHour;
+	const startHour = sim.state.systems.clock.startHour;
 	const noticed = body.noticed.map( ( n ): NoticedEvent => {
 
 		const by = { who: n.who, name: sim.nameOf( n.who ) ?? n.who, time: timeOf( n.tick, startHour ) };
@@ -102,7 +102,7 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 
 	} );
 	return structuredClone( {
-		time: timeOf( sim.state.tick, startHour ),
+		time: timeOf( sim.state.systems.clock.tick, startHour ),
 		seen,
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,

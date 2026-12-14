@@ -201,7 +201,7 @@ export class GameView {
 			view.stamp = stamp;
 			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
 			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, pace, swap ) ) swap = false;
-			view.record( state.tick + sim.alpha, this.options.ticksPerSecond() );
+			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
 		// the figures this view did not take over from the last one

@@ -128,7 +128,7 @@ export class Session {
 
 		sim.agent = this.agent;
 		this.sim = sim;
-		this.record.reset( sim.state.startHour );
+		this.record.reset( sim.state.systems.clock.startHour );
 		if ( record ) this.record.restore( record );
 		this.heard.clear();
 		this.ticks = 0;
@@ -185,7 +185,7 @@ export class Session {
 		if ( ! checked.ok ) return checked.reason;
 		const sim = this.sim, text = checked.args.words, audience = checked.args.to;
 		if ( audience !== 'all' ) for ( const id of audience ) if ( ! sim.villager( id ) ) return `${ id } is not on the island`;
-		sim.emit( { kind: 'said', tick: sim.state.tick, who: 'player', words: text, to: audience } );
+		sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: 'player', words: text, to: audience } );
 		this.dispatch();
 		if ( ! this.agent?.hears ) return null;
 		const listeners = audience === 'all' ? sim.state.villagers.map( ( v ) => v.id ) : audience;

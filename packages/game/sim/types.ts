@@ -17,7 +17,7 @@ export interface Cell { i: number; j: number }
 
 /** The save's shape this build writes (../save.ts): a change to what is saved bumps it. Kept with the
  * simulation, which stamps its state with it, so the headless simulation needs no part of the save. */
-export const SAVE_VERSION = 24;
+export const SAVE_VERSION = 25;
 
 export type EntityId = string;
 /** one tick is one game second */
@@ -114,23 +114,40 @@ export interface BuildingState {
 	items: Items;
 }
 
+/** The state the simulation's systems keep for themselves, each under its own name: the game's
+ * clock, its seeded generator, the list of the dead and the buildings' count. A save keeps the object
+ * as it is, keys it does not know included. */
+export interface SimSystems {
+	clock: {
+		/** game seconds since the game began */
+		tick: number;
+		/** hour of day at tick 0 */
+		startHour: number;
+	};
+	rng: {
+		/** the game's seed (not the world's) */
+		seed: number;
+		/** the seeded generator's state (rng.ts) */
+		state: number;
+	};
+	life: {
+		/** the islanders who died, in the order they died */
+		dead: Departed[];
+	};
+	buildings: {
+		/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
+		placed: Record<string, number>;
+	};
+}
+
 export interface SimState {
 	/** the save's version it was written with (SAVE_VERSION) */
 	version: number;
-	seed: number;
-	/** game seconds since the game began */
-	tick: number;
-	/** hour of day at tick 0 */
-	startHour: number;
-	/** the seeded generator's state */
-	rng: number;
+	/** each system's own state (SimSystems) */
+	systems: SimSystems;
 	villagers: Villager[];
-	/** the islanders who died, in the order they died */
-	dead: Departed[];
 	/** what the player placed, in the order placed */
 	buildings: BuildingState[];
-	/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
-	placed: Record<string, number>;
 }
 
 /**

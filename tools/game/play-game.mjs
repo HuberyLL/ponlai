@@ -13,8 +13,8 @@
 //
 // Options:
 //   --days N        game days to play (default 5; a fraction plays part of one)
-//   --seed S        the game's seed (default 1; SimState.seed: the islanders, their lifespans,
-//                   the catches)
+//   --seed S        the game's seed (default 1; SimState.systems.rng.seed: the islanders, their
+//                   lifespans, the catches)
 //   --hour H        the whole hour the game starts at (default 8, the page's)
 //   --population N  N islanders more than the starting three (default 0; Sim.addIslander: drawn sex
 //                   and age)
@@ -420,10 +420,10 @@ const context = {
 	islander: ( id ) => {
 
 		const v = sim.villager( id );
-		return v ? { id, name: v.name, sex: v.sex, age: Math.floor( ageOf( v, sim.state.tick ) ) } : null;
+		return v ? { id, name: v.name, sex: v.sex, age: Math.floor( ageOf( v, sim.state.systems.clock.tick ) ) } : null;
 
 	},
-	note: ( id, text ) => push( sim.state.tick, `${ clockOf( sim.state.tick ) } ${ label( id ) } (agent): ${ text }` ),
+	note: ( id, text ) => push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } ${ label( id ) } (agent): ${ text }` ),
 	options: { ...options, out: undefined },
 };
 
@@ -468,15 +468,15 @@ const agent = {
 	think( perception, who ) {
 
 		asked ++;
-		bump( who, 'thoughts', sim.state.tick );
+		bump( who, 'thoughts', sim.state.systems.clock.tick );
 		const answer = inner.think( perception, who );
 		if ( ! ( answer instanceof Promise ) ) {
 
-			if ( options.thoughts ) thoughts.push( { who, asked: when( sim.state.tick ), perception, calls: answer } );
+			if ( options.thoughts ) thoughts.push( { who, asked: when( sim.state.systems.clock.tick ), perception, calls: answer } );
 			return answer;
 
 		}
-		const entry = { who, asked: sim.state.tick, due: sim.state.tick + options.latency, answer, perception };
+		const entry = { who, asked: sim.state.systems.clock.tick, due: sim.state.systems.clock.tick + options.latency, answer, perception };
 		// settled meanwhile (in real time) without counting as unhandled
 		answer.catch( () => {} );
 		const gate = new Promise( ( resolve, reject ) => {
@@ -498,9 +498,9 @@ session.setAgent( agent );
 /** The thoughts due by now: wait for each answer, then let it act on the body at this tick. */
 async function answerDue() {
 
-	while ( pending.length > 0 && pending[ 0 ].due <= sim.state.tick && failures < MAX_FAILURES ) {
+	while ( pending.length > 0 && pending[ 0 ].due <= sim.state.systems.clock.tick && failures < MAX_FAILURES ) {
 
-		const entry = pending.shift(), tick = sim.state.tick, span = `${ clockOf( entry.asked ) }–${ clockOf( tick ) }`;
+		const entry = pending.shift(), tick = sim.state.systems.clock.tick, span = `${ clockOf( entry.asked ) }–${ clockOf( tick ) }`;
 		try {
 
 			const calls = await entry.answer;
@@ -560,7 +560,7 @@ let line = 0, recorded = 0, ok = true;
 /** Every hour: each islander's state (timeline.json); every six, their needs in the transcript. */
 function sample() {
 
-	const tick = sim.state.tick;
+	const tick = sim.state.systems.clock.tick;
 	timeline.push( { tick, day: dayAt( tick ), time: clockOf( tick ), islanders: sim.state.villagers.map( ( v ) => ( {
 		id: v.id, x: round( v.pos.x, 2 ), z: round( v.pos.z, 2 ), needs: Object.fromEntries( Object.entries( v.needs ).map( ( [ k, x ] ) => [ k, round( x, 1 ) ] ) ),
 		bag: { ...v.bag }, doing: v.action ? describe( v.action.call ) : v.path ? 'walk' : sim.thinking( v.id ) ? 'thinking' : null,
@@ -614,21 +614,21 @@ let lastDay = dayAt( 0 );
 for ( ;; ) {
 
 	// between frames: the leader's lines due, the answers due
-	while ( line < script.length && script[ line ].tick <= sim.state.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
+	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
 	readRecord();
 	if ( pending.length ) await answerDue();
 	if ( failures >= MAX_FAILURES ) {
 
 		ok = false;
-		console.error( `play-game: the agent failed ${ failures } times in a row at ${ when( sim.state.tick ) }: the run stops` );
+		console.error( `play-game: the agent failed ${ failures } times in a row at ${ when( sim.state.systems.clock.tick ) }: the run stops` );
 		break;
 
 	}
-	if ( sim.state.tick >= end ) break;
+	if ( sim.state.systems.clock.tick >= end ) break;
 	// a frame of one tick (a real second at a day of as many): the tick, the look
 	session.advance( 1, SECONDS_PER_GAME_DAY );
 	session.look( null );
-	const tick = sim.state.tick;
+	const tick = sim.state.systems.clock.tick;
 	for ( const v of sim.state.villagers ) {
 
 		const kind = activity( v );
@@ -661,7 +661,7 @@ for ( ;; ) {
 // what is under way at the end runs to the end
 for ( const [ id, s ] of [ ...spells ] ) {
 
-	if ( s.open ) s.end = sim.state.tick;
+	if ( s.open ) s.end = sim.state.systems.clock.tick;
 	flush( id );
 
 }
@@ -693,7 +693,7 @@ const kinds = {};
 for ( const e of record.entries ) kinds[ e.kind ] = ( kinds[ e.kind ] ?? 0 ) + 1;
 const islanders = [ ...people.values() ].map( ( p ) => {
 
-	const s = totals.get( p.id ) ?? blank(), v = sim.villager( p.id ), dead = sim.state.dead.find( ( d ) => d.id === p.id );
+	const s = totals.get( p.id ) ?? blank(), v = sim.villager( p.id ), dead = sim.state.systems.life.dead.find( ( d ) => d.id === p.id );
 	return {
 		id: p.id, name: p.name, sex: p.sex, ageAtStart: p.age, alive: Boolean( v ),
 		died: dead ? when( dead.died ) : null,
@@ -708,11 +708,11 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items } } ) );
 const summary = {
 	options: context.options,
-	end: when( sim.state.tick ),
+	end: when( sim.state.systems.clock.tick ),
 	completed: ok,
 	population: sim.population(),
 	islanders,
-	deaths: sim.state.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ) } ) ),
+	deaths: sim.state.systems.life.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ) } ) ),
 	buildings,
 	stock: stockOf( sim.state ),
 	thoughts: { asked, answered, failed, inFlight: pending.length },
@@ -737,7 +737,7 @@ const md = [
 	'Lines: `[record]` the record\'s entries (沧海录); `[needs]` every six game hours, each need and the bag; the other lines are the islanders\' actions from start to end, consecutive alike ones merged (×n) with their outcomes, their words (`says`) and, for an asynchronous agent, its thoughts from asked to answered.',
 ];
 lines.sort( ( a, b ) => a.tick - b.tick || a.seq - b.seq );
-const lastShown = Math.max( dayAt( Math.max( sim.state.tick - 1, 0 ) ), lines.length ? dayAt( lines.at( - 1 ).tick ) : 0 );
+const lastShown = Math.max( dayAt( Math.max( sim.state.systems.clock.tick - 1, 0 ) ), lines.length ? dayAt( lines.at( - 1 ).tick ) : 0 );
 const dayRow = ( id, s ) => `| ${ label( id ) } | ${ needsText( s ) } | ${ flowsText( s ) } | ${ shareText( s ) } |`;
 let at = 0;
 for ( let day = dayAt( 0 ); day <= lastShown; day ++ ) {
@@ -750,7 +750,7 @@ for ( let day = dayAt( 0 ); day <= lastShown; day ++ ) {
 	for ( const id of people.keys() ) if ( today.has( id ) ) md.push( dayRow( id, today.get( id ) ) );
 
 }
-md.push( '', '## At the end', '', `${ when( sim.state.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }.` );
+md.push( '', '## At the end', '', `${ when( sim.state.systems.clock.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }.` );
 for ( const b of buildings ) md.push( `- ${ b.id }: placed ${ b.placed ?? 'before the record' }, ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } % built` }, holds ${ JSON.stringify( b.items ) }` );
 writeFileSync( path.join( out, 'transcript.md' ), md.join( '\n' ) + '\n' );
 

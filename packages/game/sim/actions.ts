@@ -78,7 +78,7 @@ function end( sim: Sim, body: Villager, call: ActionCall, outcome: Outcome, resu
 	body.action = null;
 	body.path = null;
 	if ( outcome !== 'replaced' ) body.last = { call, outcome, result };
-	sim.emit( moved ? { kind: 'outcome', tick: sim.state.tick, who: body.id, call, outcome, result, moved } : { kind: 'outcome', tick: sim.state.tick, who: body.id, call, outcome, result } );
+	sim.emit( moved ? { kind: 'outcome', tick: sim.state.systems.clock.tick, who: body.id, call, outcome, result, moved } : { kind: 'outcome', tick: sim.state.systems.clock.tick, who: body.id, call, outcome, result } );
 	return result;
 
 }
@@ -90,7 +90,7 @@ export function refuse( sim: Sim, body: Villager | null, who: EntityId, call: Ac
 
 	const result: ActionResult = { ok: false, reason };
 	if ( body && ! mind ) body.last = { call, outcome: 'refused', result };
-	sim.emit( { kind: 'outcome', tick: sim.state.tick, who, call, outcome: 'refused', result } );
+	sim.emit( { kind: 'outcome', tick: sim.state.systems.clock.tick, who, call, outcome: 'refused', result } );
 	return result;
 
 }
@@ -164,7 +164,7 @@ const say: Tool<typeof SAY> = {
 	start: ( sim, body, args ) => {
 
 		// heard by those within earshot: the people system hears the event (people.ts `notice`)
-		sim.emit( { kind: 'said', tick: sim.state.tick, who: body.id, words: args.words } );
+		sim.emit( { kind: 'said', tick: sim.state.systems.clock.tick, who: body.id, words: args.words } );
 		return { ok: true, value: 'said it' };
 
 	},
@@ -173,7 +173,7 @@ const say: Tool<typeof SAY> = {
 const wait: Tool<typeof WAIT> = {
 	args: WAIT,
 	start: ( _sim, _body, args ) => ( { ok: true, seconds: Math.ceil( args.seconds ) } ),
-	step: ( sim, _body, _args, action ) => action.until !== null && sim.state.tick >= action.until ? { ok: true, value: 'waited' } : null,
+	step: ( sim, _body, _args, action ) => action.until !== null && sim.state.systems.clock.tick >= action.until ? { ok: true, value: 'waited' } : null,
 };
 
 const use: Tool<typeof USE> = {
@@ -239,7 +239,7 @@ const doAction: Tool<typeof DO> = {
 		const option = ( placeById( sim, body, args.place ) as Place ).options[ args.action ];
 		const done = option.during?.( sim, body, args as DoArgs );
 		if ( done ) return done;
-		if ( action.until === null || sim.state.tick < action.until ) return null;
+		if ( action.until === null || sim.state.systems.clock.tick < action.until ) return null;
 		return option.finish ? option.finish( sim, body, args as DoArgs ) : { ok: true };
 
 	},
@@ -269,8 +269,8 @@ export function run( sim: Sim, body: Villager, name: string, tool: Tool, given: 
 	stopAction( sim, body );
 	if ( ! ( 'seconds' in begun ) ) return end( sim, body, call, 'done', begun, moved );
 	body.path = 'path' in begun ? begun.path : null;
-	body.action = { call, until: begun.seconds === null ? null : sim.state.tick + begun.seconds };
-	sim.emit( { kind: 'began', tick: sim.state.tick, who: body.id, call } );
+	body.action = { call, until: begun.seconds === null ? null : sim.state.systems.clock.tick + begun.seconds };
+	sim.emit( { kind: 'began', tick: sim.state.systems.clock.tick, who: body.id, call } );
 	return UNDER_WAY;
 
 }
@@ -295,7 +295,7 @@ export function advanceAction( sim: Sim, body: Villager ): void {
 	if ( ! action ) return;
 	const call = action.call, tool = toolOf( call.tool ), args = call.args as ArgsOf<Schema>;
 	// what a finish brings or spends (a catch) is the outcome's (items.ts)
-	const finishing = action.until !== null && sim.state.tick >= action.until;
+	const finishing = action.until !== null && sim.state.systems.clock.tick >= action.until;
 	if ( finishing ) watchMoves( sim );
 	const result = tool.step?.( sim, body, args, action ) ?? null;
 	const moved = finishing ? takeMoves( sim ) : undefined;
