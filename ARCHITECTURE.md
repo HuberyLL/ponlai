@@ -22,9 +22,15 @@ islanders' world as headless rules. The page at `/` is the game: the app hosts i
 the island, behind its front end (the loading screen, the title, the menus); a tool hosts the same
 game in Node.js.
 
-The two halves meet in three places only:
+The two halves meet in four places only:
 
 - the land: the game's ground is the world generator's land;
+- the land's resources: the world generator lists what the land holds that people may take (the
+  resource plants and the stone outcrops), each with an id and an amount
+  (`packages/island/world/Resources.ts`). The game's rules read that list and block the ground
+  under what stands. The island draws each resource at the amount it is given
+  (`packages/island/world/ResourceView.ts`, `show`); no rule takes from a resource yet, so every
+  resource is drawn whole;
 - the clock: the sky follows the game's time of day;
 - the game's view: the islanders and their buildings are drawn into the scene.
 
@@ -95,7 +101,8 @@ through its entry points, so what it offers is a list that can be read and revie
   URL's seed and size, else the saved game's, else the default; a new world from the create page
   reloads the page naming it), and the world's generation starts at once, on a pool of workers:
   one worker generates the land of that seed and size (the island's shape, its beach and
-  its terrain, checked for play), then the pool builds the chunks from it.
+  its terrain, checked for play) and places on it, from the land alone, the plants, the stone
+  outcrops and the list of the resources among them; then the pool builds the chunks from it.
   The main thread reads the land's heights from the merged chunks. The app then passes its content
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the
@@ -152,7 +159,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
-| `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), the world generated from the land in chunks, and its kinds. |
+| `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
 | `packages/island/materials/` | The island's terrain, sea floor and meadow materials. |
 | `packages/island/camera/` | The island camera and the free camera. |
 | `packages/island/characters/` | The islanders' figures, appearance and ages. |

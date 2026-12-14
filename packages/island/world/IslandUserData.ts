@@ -36,10 +36,6 @@ export const ISLAND_USER_DATA = {
 		on: 'object', sets: 'world/Grass.ts', reads: 'world/Grass.ts edgeRoots',
 		means: 'the meadow group\'s current plan of roots',
 	},
-	resources: {
-		on: 'object', sets: 'world/ResourceView.ts', reads: 'the console (debug-handles-and-keys.md)',
-		means: 'the outcrops\' mesh: draws the island\'s resources at the amounts left (`show`)',
-	},
 	edgeRoots: {
 		on: 'object', sets: 'world/Grass.ts', reads: 'tools/island/parity/views.mjs',
 		means: 'the meadow\'s roots at its edges, for the views that look at them',

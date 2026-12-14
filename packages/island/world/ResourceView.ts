@@ -94,9 +94,6 @@ export function outcropView( outcrops: readonly Outcrop[], meshes: OutcropMeshes
 
 		},
 	};
-	// (the debug handle: world/IslandUserData.ts; the function alone, which a clone's copy of the
-	// userData drops)
-	mesh.userData.resources = { show: view.show };
 	return view;
 
 }

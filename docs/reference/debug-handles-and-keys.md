@@ -43,10 +43,9 @@ what moves), the island page's in `app/Diagnostics.ts`.
   at a size other than their size class's.
 - `__THREE_GAME_DIAGNOSTICS__.settled` is true once the paused page will draw the same frame from
   then on, and `settle` says why it is not true yet: [Test mode](test-mode.md), Settled.
-- `__PONLAI__.scene.getObjectByName( 'outcrops' ).userData.resources.show( left )` draws the
-  island's stone outcrops at the units `left` of each, by resource id (`{ 'stone:3,-2': 4 }`; an
-  id not listed is full), as the game's rules leave them. The contract is in
-  `packages/island/world/ResourceView.ts`.
+- `__PONLAI__.resources.show( left )` draws the island's resources at the units `left` of each,
+  by resource id (`{ 'stone:3,-2': 4 }`; an id not listed is full), as the game's rules leave
+  them. The contract is in `packages/island/world/ResourceView.ts`.
 
 Most counters in the diagnostics are rebuilt every 30 frames. Read live counters, such as
 `__PONLAI__.pipelines.total`, from `__PONLAI__`.
