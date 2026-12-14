@@ -255,14 +255,19 @@ function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1 ): C
 }
 
 const _frustum = new THREE.Frustum(), _projScreen = new THREE.Matrix4(), _viewInverse = new THREE.Matrix4(), _camera = new THREE.Vector3();
-const _padded = new THREE.Matrix4(), _size = new THREE.Vector2();
+const _padded = new THREE.Matrix4();
 
 // Under the temporal modes the view camera draws the kind with its projection jittered by up to
 // half a render pixel (Jitter.ts), a different one every frame. Keyed and culled by it, the cull
 // would dispatch every frame of a still view. It takes the unjittered projection instead, widened
-// by one render pixel on each side: the jittered frustum lies inside it whatever the offset. Any
-// other camera keeps its own projection. Null when `camera` is not the jittered view camera.
-export function unjitteredPadded( renderer: THREE.Renderer, camera: THREE.Camera ): THREE.Matrix4 | null {
+// by one render pixel on each side: the jittered frustum lies inside it whatever the offset. The
+// pixel is the render's (Jitter.ts `size`), in whatever target the pass draws: the offset is in
+// NDC, so a pass at another size (the screen-space occlusion's half-size opaque draw) takes the
+// same frustum, and the cull of a still view is not dispatched again for each such pass (padded
+// by its own target, the half-size pass's key differed from the full-size passes' around it, and
+// a still view's plants were culled three times a frame). Any other camera keeps its own
+// projection. Null when `camera` is not the jittered view camera.
+export function unjitteredPadded( camera: THREE.Camera ): THREE.Matrix4 | null {
 
 	const q = jitter.uniforms.unjitteredProjection.value.elements, p = camera.projectionMatrix.elements;
 	const d = jitter.uniforms.ndc.value;
@@ -270,11 +275,9 @@ export function unjitteredPadded( renderer: THREE.Renderer, camera: THREE.Camera
 	// a perspective camera only elements 8 and 9 move, by the offset in NDC.
 	for ( let i = 0; i < 16; i ++ ) if ( i !== 8 && i !== 9 && p[ i ] !== q[ i ] ) return null;
 	if ( Math.abs( p[ 8 ] - q[ 8 ] ) > Math.abs( d.x ) + 1e-9 || Math.abs( p[ 9 ] - q[ 9 ] ) > Math.abs( d.y ) + 1e-9 ) return null;
-	const target = renderer.getRenderTarget();
-	if ( target ) _size.set( target.width, target.height );
-	else renderer.getDrawingBufferSize( _size );
 	// Scaling the clip x (y) row by w / ( w + 2 ) moves the frustum's sides out by a pixel (2 / w in NDC).
-	const sx = _size.x / ( _size.x + 2 ), sy = _size.y / ( _size.y + 2 );
+	const { x: w, y: h } = jitter.size;
+	const sx = w / ( w + 2 ), sy = h / ( h + 2 );
 	const e = _padded.copy( jitter.uniforms.unjitteredProjection.value ).elements;
 	for ( const i of [ 0, 4, 8, 12 ] ) e[ i ] *= sx;
 	for ( const i of [ 1, 5, 9, 13 ] ) e[ i ] *= sy;
@@ -707,7 +710,7 @@ export class VegetationCull<R> {
 		const view = this.views[ v ];
 		if ( ! view.kernels ) view.kernels = this.buildKernels( v, ( camera.userData.cullTest as CullTest | undefined ) ?? null );
 		const key = view.lastKey;
-		const projection = ( TEMPORAL ? unjitteredPadded( renderer, camera ) : null ) ?? camera.projectionMatrix;
+		const projection = ( TEMPORAL ? unjitteredPadded( camera ) : null ) ?? camera.projectionMatrix;
 		const e = camera.matrixWorld.elements, p = projection.elements;
 		let same = true;
 		const check = ( i: number, v: number ) => {

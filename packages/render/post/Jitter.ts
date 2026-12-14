@@ -102,6 +102,9 @@ export class Jitter {
 	 * rest sequence's length (its offsets are centred on its mean). */
 	restIndex: number | null = null;
 	restLength = 64;
+	/** The render's size the frame's offset was made for (`prepare`): one pixel of it bounds the
+	 * offset in NDC in every pass, whatever its own target's size. */
+	readonly size = new THREE.Vector2( 1, 1 );
 	readonly uniforms = {
 		// the vegetation's per-frame dither index (a threshold of the pixel's 4x4 Bayer value plus 5
 		// times it, mod 16; `coverageDither` in vegetation/Coverage.ts): the rendered frame mod 16 in the
@@ -146,7 +149,8 @@ export class Jitter {
 		const u = this.uniforms;
 		u.ditherIndex.value = dither % 16;
 		u.px.value.copy( this.px );
-		u.ndc.value.set( 2 * this.px.x / Math.max( width, 1 ), - 2 * this.px.y / Math.max( height, 1 ) );
+		this.size.set( Math.max( width, 1 ), Math.max( height, 1 ) );
+		u.ndc.value.set( 2 * this.px.x / this.size.x, - 2 * this.px.y / this.size.y );
 		this.projection.copy( camera.projectionMatrix );
 		this.projectionInverse.copy( camera.projectionMatrixInverse );
 		u.unjitteredProjection.value.copy( this.projection );
