@@ -30,6 +30,10 @@
 //   this build does not know stays: a system of another build's, a key on an islander's and a
 //   building's state read and saved again in place, the text the same on the next round; a thing
 //   of an unknown kind is not loaded.
+// - A need registered after a save was written (the check registers its own): a loaded body gets it
+//   at its start after the needs it has, which keep their levels, and it falls with them; a need
+//   missing from one body is filled alike; taken away, the need stays in the bodies of a save and
+//   saves back unchanged, nothing reading it.
 // - A session read back from a save (packages/game/Session.ts): the simulation and the record as
 //   written, both playing on as the original; no save and another format's save read as none.
 //
@@ -44,6 +48,7 @@ import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { newGame, loadGame } from '../../packages/game/sim/Sim.ts';
 import { act } from '../../packages/game/sim/agent.ts';
+import { register } from '../../packages/game/sim/registry.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { SAVE_FORMAT, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
@@ -300,6 +305,48 @@ function unkept( value, path = '' ) {
 	assert.equal( inspectSave( JSON.stringify( unknown ) ).kind, 'readable', 'a thing of an unknown kind is a thing to inspectSave' );
 	assert.throws( () => reader.read( JSON.stringify( unknown ) ), /kind/, 'but the session does not load it' );
 	console.log( `file: ${ json.length } bytes, its keys in order, the same bytes for the same game, nothing JSON does not keep over three days; another build's system and keys kept in place, a thing of an unknown kind not loaded` );
+
+}
+
+// ------------------------------------------------------------------ defaults
+
+// a need registered since a save was written: the bodies it loads into get it at its start, after
+// the needs they have; one taken away again stays in the save as it was
+{
+
+	const sim = newGame( input, { seed: 6 } );
+	sim.step( 2 * HOUR );
+	const json = sim.save();
+	const levels = sim.state.villagers.map( ( v ) => ( { ...v.needs } ) );
+	const missing = JSON.parse( json );
+	delete missing.things[ 1 ].state.needs.satiety;
+	const undo = register( { needs: [ { id: 'warmth', start: 70, perDay: 24 } ] } );
+	let withWarmth;
+	try {
+
+		const loaded = loadGame( json, input );
+		loaded.state.villagers.forEach( ( v, i ) => assert.deepEqual( v.needs, { ...levels[ i ], warmth: 70 }, 'a body gets the new need at its start, after the needs it had at theirs' ) );
+		const fresh = newGame( input, { seed: 6 } );
+		assert.deepEqual( Object.keys( fresh.state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'warmth' ], 'as a new body has it' );
+		loaded.step( HOUR );
+		for ( const v of loaded.state.villagers ) assert.ok( Math.abs( v.needs.warmth - 69 ) < 1e-9, 'and it falls with the others' );
+		assert.equal( loadGame( loaded.save(), input ).save(), loaded.save(), 'saved, it loads back the same' );
+		const filled = loadGame( JSON.stringify( missing ), input ).state.villagers[ 1 ];
+		assert.deepEqual( Object.keys( filled.needs ), [ 'hydration', 'satiety', 'warmth' ], 'the needs one body lacks are filled after those it has, in their order' );
+		assert.equal( filled.needs.satiety, fresh.state.villagers[ 0 ].needs.satiety, 'at its start' );
+		withWarmth = loaded.save();
+
+	} finally {
+
+		undo();
+
+	}
+	const without = loadGame( withWarmth, input );
+	assert.equal( without.save(), withWarmth, 'taken away, the need stays in the save' );
+	const warmth = without.state.villagers.map( ( v ) => v.needs.warmth );
+	without.step( HOUR );
+	assert.deepEqual( without.state.villagers.map( ( v ) => v.needs.warmth ), warmth, 'and nothing reads it' );
+	console.log( 'defaults: a need registered since the save given at its start to every loaded body, after the needs it had; one missing filled alike; taken away, kept as it was' );
 
 }
 

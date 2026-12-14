@@ -46,6 +46,11 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // resumes the save whatever that says, and `new` starts a new game, which replaces the save at
 // once.
 //
+// A key a save lacks gets its default as the game loads, so adding one needs no new format: today a
+// need registered since the save was written (sim/needs.ts `fillNeeds`). Defaults are filled at the
+// level of a key only. A change inside a key that is already saved (its value's shape, its meaning)
+// is a change of the save's shape.
+//
 // Rules: a change to the shape of what is saved raises SAVE_FORMAT; a change to the generator that
 // makes another world raises WORLD_GENERATOR.version. While the game is in development a save of
 // another format or of another generator is not carried over: `inspectSave` says why it cannot be

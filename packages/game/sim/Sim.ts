@@ -4,7 +4,7 @@ import type { Agent, ToolResult } from './agent.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
-import { fallNeeds, setNeed, startNeeds } from './needs.ts';
+import { fallNeeds, fillNeeds, setNeed, startNeeds } from './needs.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
@@ -407,7 +407,8 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 /** A saved game, from the simulation's part of a save or its JSON (Sim.save), which a whole save
  * holds (../save.ts checks its shape first). The objects given become the game's own state, which
  * it changes as it runs: a caller parses the text for it and keeps no other hold on them. Throws
- * for a thing of a kind this build does not know (neither `person` nor a building registered). */
+ * for a thing of a kind this build does not know (neither `person` nor a building registered). Each
+ * body gets the registered needs it lacks (needs.ts `fillNeeds`). */
 export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 
 	const { systems, things } = typeof saved === 'string' ? JSON.parse( saved ) as SimSave : saved;
@@ -420,6 +421,8 @@ export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 		else throw new Error( `This save holds a thing of a kind this game does not know: ${ kind }` );
 
 	}
+	// what a save written before a need was registered lacks, at its start (needs.ts)
+	for ( const v of villagers ) fillNeeds( v.needs );
 	return new Sim( { systems, villagers, buildings }, input );
 
 }

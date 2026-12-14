@@ -37,9 +37,10 @@ header.
    - A building the player places also needs its row in the build bar
      ([ui/data/buildings.ts](../../ui/data/buildings.ts)). Its place in the bar and
      its cost are design decisions, so a kind without a row has no default and cannot be chosen.
-3. **The save.** A change to the shape of what is saved raises `SAVE_FORMAT`
-   ([save.ts](../../save.ts), whose header says what a save holds). A new need is in every body,
-   and a new kind of building is in the buildings' state.
+3. **The save.** New content needs no new save format: a game loaded from an older save gives each
+   body a new need at its start ([needs.ts](../needs.ts) `fillNeeds`), and a new kind of building
+   is saved as its buildings are. A change to the shape of something already saved raises
+   `SAVE_FORMAT`: [save.ts](../../save.ts)'s header says when.
 4. **The checks.**
    - `node tools/game/verify-game.mjs`: the rules, with the new content's asserts beside today's;
      its own content check, with the core naming none; and the exact maths of the rules and the
