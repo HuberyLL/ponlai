@@ -7,14 +7,16 @@ import type { Needs } from './types.ts';
 //
 // An islander's needs, 0..NEED_MAX each: the needs registered (registry.ts; today's in content/),
 // in the order registered, each starting where its definition says and falling every tick by its
-// rate a day (faster where keeping warm or cool costs it: warmth.ts), raised by what answers it (an item's use: registry.ts ItemDef, `raiseNeed`). They
-// clamp at 0 with no consequence yet. This module names no need: it is the rule every need follows.
+// rate a day (faster where keeping warm or cool costs it: warmth.ts), raised by what answers it (an
+// item's use: registry.ts ItemDef, `raiseNeed`). They clamp at 0. What a need low or at 0 does to an
+// islander is a state's (states.ts: slower, then harmed). This module names no need: it is the rule
+// every need follows.
 //
 // A body's needs are made at its landing (`startNeeds`), as a key of the body (body.ts). A game
 // loaded from a save written before a need was registered gives each body that need where its
-// definition starts it (`fillNeeds`), after
-// the needs it has, so adding a need changes no save's shape; a need in a save that is no longer
-// registered stays in the body as it was, and nothing reads it (../save.ts).
+// definition starts it (`fillNeeds`), after the needs it has, so adding a need changes no save's
+// shape; a need in a save that is no longer registered stays in the body as it was, and nothing
+// reads it (../save.ts).
 //
 // A need that falls to CRITICAL_NEED is an event (events.ts `need`), at the tick it crossed the
 // line from above, which the record notes; it is noted again only once the need has risen above the

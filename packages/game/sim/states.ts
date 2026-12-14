@@ -15,7 +15,9 @@ import type { Villager } from './types.ts';
 //
 // States are not stored: they are a function of the body. The simulation keeps the list each
 // islander is in only to tell when one starts or ends (Sim.ts), which is an event (events.ts
-// `state`) and works the abilities out again; a loaded game finds them afresh, starting none.
+// `state`) and works the abilities out again. It finds them again at the end of every tick and
+// whenever something changes a body between ticks, so between ticks the list is the body's; a
+// loaded game finds them afresh, starting none. tools/game/verify-invariants.mjs checks this.
 
 /** The states a body is in now, in the order registered. */
 export function statesOf( v: Readonly<Villager> ): StateDef[] {
