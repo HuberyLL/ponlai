@@ -6,6 +6,7 @@ import {
 } from 'three/tsl';
 import { TEMPORAL } from '../post/Antialiasing.ts';
 import { jitter } from '../post/Jitter.ts';
+import { installComparisonsAtLevel } from '../three/ThreePatches.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -27,9 +28,14 @@ type B = THREE.Node<'bool'>;
 // (SunShadow `offsetCoordinate`): a blocker closer to its receiver than that offset clears is not
 // resolved by the map, and the screen-space shadow draws such contacts. Comparing at each texel's
 // centre instead (a gather compared by hand) resolved them but cost several milliseconds a frame.
-// textureSampleCompare runs only in uniform control flow: the disk is sampled unconditionally and
-// a receiver outside the map or not `active` takes 1 by a select afterwards; only a uniform
-// condition (the stepped sun's weight, the tier's disk) may branch around it.
+// The sun's narrow disk is sampled unconditionally and a receiver outside the map or not `active`
+// takes 1 by a select afterwards; only a uniform condition (the stepped sun's weight, the tier's
+// disk) branches around it. The widened disks under the water (`soft`, `spread`) branch round their
+// search and their disk instead, so a receiver outside the map reads none of it: much of the sea
+// floor in a far view lies outside one map or the other, and their samples were most of its cost.
+// Branching needs the comparisons in any control flow, which three's textureSampleCompare is not
+// (it takes its level from derivatives); the maps have one level and one filter, so they are
+// written at level 0 (three/ThreePatches.ts `installComparisonsAtLevel`), the same value.
 // three picks one sampler type per depth texture per material, so every sampled read of these maps
 // is a comparison: the volume lookups gather with a comparison (`solarVolumeVisibility`); raw
 // depths are read with textureLoad, which takes no sampler.
@@ -63,6 +69,10 @@ type B = THREE.Node<'bool'>;
 // in it lies above the water, so the light's whole path below the surface lies between blocker and
 // receiver, and the caller passes the radius that path gives (`spread`, texels), filtered by the
 // same disk within the same bounds.
+
+// the maps' comparisons at level 0, so the widened disks may branch (the header)
+installComparisonsAtLevel();
+
 const POISSON_POINTS = 8, POISSON_RADIUS = 0.75;
 
 function poissonDisk( count: number, seed: number ): [ number, number ][] {
@@ -351,11 +361,17 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 
 	};
 	// the disk's radius in texels: the sun's fixed one, or under the water the penumbra the blocker's
-	// distance gives (`soft`), or the water's path gives (`spread`)
-	const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth )
-		: spread ? clamp( spread, POISSON_RADIUS, SOFT_MOST ).toVar() : null;
+	// distance gives (`soft`), or the water's path gives (`spread`); its turn, made where the disk is
+	// read (inside the widened disks' branch)
 	const disk = soft || spread ? SOFT_DISK : POISSON_DISK;
-	const turn = vec2( cos( angle ), sin( angle ) ).mul( radius ?? POISSON_RADIUS ).div( size ).toVar();
+	const makeTurn = (): V2 => {
+
+		const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth )
+			: spread ? clamp( spread, POISSON_RADIUS, SOFT_MOST ).toVar() : null;
+		return vec2( cos( angle ), sin( angle ) ).mul( radius ?? POISSON_RADIUS ).div( size ).toVar();
+
+	};
+	let turn: V2 = vec2( 0 );
 	const compareSample = ( q: V2, compareDepth: F ): F => {
 
 		// one hardware comparison: the four texels of the footprint at one comparison depth
@@ -395,9 +411,21 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		return sum.div( points.length );
 
 	};
-	if ( disk !== POISSON_DISK ) return select( inside, mean( disk ), float( 1 ) ).toVar();
-	// the sun's disk at the tier's points (`setSunShadowFilter`), branched on the uniform
 	const visibility = float( 1 ).toVar();
+	if ( disk !== POISSON_DISK ) {
+
+		// the widened disks: a receiver outside the map or not `active` reads nothing
+		If( inside, () => {
+
+			turn = makeTurn();
+			visibility.assign( mean( disk ) );
+
+		} );
+		return visibility;
+
+	}
+	// the sun's disk at the tier's points (`setSunShadowFilter`), branched on the uniform
+	turn = makeTurn();
 	If( sunDiskPoints.greaterThan( POISSON_POINTS ), () => {
 
 		visibility.assign( mean( MORE_DISK ) );
