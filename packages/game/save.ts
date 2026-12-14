@@ -9,7 +9,8 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // The game's save: one slot in this browser's storage (localStorage) holding the game as JSON,
 // these keys in this order (SaveFile):
 // - `format`: the number of the file's shape (SAVE_FORMAT), the one thing a reader decides by.
-// - `game`: the version of the game that wrote it (package.json), for people; no code reads it.
+// - `game`: the version of the game that wrote it (package.json), for people; the game does not
+//   read it (a sample save is named by it: tools/game/saves/).
 // - `world`: the world it is played on: its name (the seed's text and the size) and `land`, the
 //   version of the generator that made its land (island/world/WorldSeed.ts).
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
@@ -24,15 +25,17 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // apart from Game.ts and plain TypeScript, so node's checks read saves (tools/game/verify-save.mjs).
 //
 // The text is a function of the game alone: the same game saves to the same bytes. So the file
-// holds no time it was written (the app keeps that beside it: Game.ts `savedAt`), and the keys are
+// holds no time it was written (the app keeps that in memory: Game.ts `savedAt`), and the keys are
 // never sorted: their order is part of the state (the order of a bag's items is the order they are
 // perceived in), and JSON keeps it both ways.
 //
 // What this build does not know stays as it was read: a key of `systems` no system here claims, a
-// key of a thing's state no rule reads. Nothing reads it, and the next save writes it back. The top
-// level is closed: a key there that this format does not have makes the save unreadable. So is a
-// thing of a kind this build does not know (sim/Sim.ts `loadGame` throws, and Game.ts holds such a
-// save unreadable) and a save played with mods.
+// key of a thing's state no rule reads. Nothing reads it, and the next save writes it back. The
+// rest is closed, and a key there that this format does not have makes the save unreadable: the
+// top level, a thing's own keys (id, kind, state), the world and the record. So does a save played
+// with mods, and one holding a thing of a kind this build does not know: the game's `inspectSave`
+// is given the kinds it knows (sim/Sim.ts `knowsThing`), which the headless entry point, loading no
+// content, cannot be (its callers only read the save's world).
 //
 // What is not saved: what the app holds rather than the game (the weather, the camera, which page
 // of the record is open), an agent's thought in flight (the islander is asked again once it has
@@ -47,10 +50,14 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // resumes the save whatever that says, and `new` starts a new game, which replaces the save at
 // once.
 //
-// A key a save lacks gets its default as the game loads, so adding one needs no new format: today a
-// need registered since the save was written (sim/needs.ts `fillNeeds`). Defaults are filled at the
-// level of a key only. A change inside a key that is already saved (its value's shape, its meaning)
-// is a change of the save's shape.
+// A key a save lacks is filled as the game loads only where the loader fills it, and then adding
+// one needs no new format: today a need registered since the save was written (sim/needs.ts
+// `fillNeeds`, asserted by tools/game/verify-save.mjs). Any other new key (on an islander, a
+// building or a system) is a change of the save's shape, unless it comes with its own filling in
+// sim/Sim.ts `loadGame` and an assertion beside the needs'. Defaults are filled at the level of a key
+// only: a change inside a key already saved (its value's shape, its meaning) is a change of shape,
+// and so is removing a kind of building a save may hold (from the first public version with a step
+// of the chain that says where its buildings go: migrations.ts).
 //
 // A save of an older format is carried to the current one through the upgrade chain
 // (migrations.ts) before its shape is checked; `inspectSave` says which format it came from. The
@@ -59,19 +66,18 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 //
 // Rules: a change to the shape of what is saved raises SAVE_FORMAT (migrations.ts says when it
 // comes with a step of the chain); a change to the generator that makes another world raises
-// WORLD_GENERATOR.version. A save of a format the chain does not reach, or of another generator, is
-// not read: `inspectSave` says why, and the title says so to the player. A save is checked here
-// once, as outside input, and parsed
-// anew for each use: `inspectSave` gives the title what the slot holds, and the session loading a
-// game parses the text itself (Session.ts `read`), so the game it runs shares no object with
-// anything else.
+// WORLD_GENERATOR.version. A save of a format the chain does not reach, of another generator or of
+// another build's kinds is not read: `inspectSave` says why, and the title says so to the player.
+// A save is checked here once, as outside input, and parsed anew for each use: `inspectSave` gives
+// the title what the slot holds, and the session loading a game parses the text itself
+// (Session.ts `read`), so the game it runs shares no object with anything else.
 
 /** the one save slot (localStorage) */
 export const SAVE_KEY = 'ponlai.game';
 /** where a save this build cannot read is kept when the app saves over the slot */
 export const UNREAD_KEY = 'ponlai.game.unread';
 /** where a save carried from an older format is kept, as it was, when the app first saves over it
- * (this, then the format it came from: ponlai.game.format26) */
+ * (this, then the format it came from: ponlai.game.format25) */
 export const OLDER_KEY = 'ponlai.game.format';
 
 /** the number of the save's shape this build writes and reads */
@@ -92,8 +98,9 @@ export interface SaveFile extends SimSave {
 	record: RecordSave;
 }
 
-// the file's keys, in the order written
+// the file's keys, in the order written, and those of its closed parts
 const KEYS = [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ];
+const THING_KEYS = [ 'id', 'kind', 'state' ], WORLD_KEYS = [ 'seed', 'size', 'land' ], RECORD_KEYS = [ 'entries', 'skies' ];
 
 /** What the slot holds: nothing, a save this build reads (carried from the format `from` when that
  * is older than SAVE_FORMAT), or one it cannot read and why (a format the upgrade chain does not
@@ -115,15 +122,18 @@ function coreSystems( systems: unknown ): systems is SimSystems {
 
 }
 
+// whether an object holds these keys and no others
+const closed = ( value: Record<string, unknown>, keys: readonly string[] ): boolean => Object.keys( value ).every( ( k ) => keys.includes( k ) );
+
 // whether the things are things: an id each, never twice, a kind and a state that holds neither
-// (the game puts the id and the kind back beside the state: sim/Sim.ts loadGame)
+// (the game puts the id and the kind back beside the state: sim/Sim.ts loadGame), and nothing else
 function areThings( things: unknown ): things is SavedThing[] {
 
 	if ( ! Array.isArray( things ) ) return false;
 	const ids = new Set<unknown>();
 	for ( const t of things ) {
 
-		if ( ! isObject( t ) || typeof t.id !== 'string' || typeof t.kind !== 'string' || ! isObject( t.state ) || 'id' in t.state || 'kind' in t.state || ids.has( t.id ) ) return false;
+		if ( ! isObject( t ) || ! closed( t, THING_KEYS ) || typeof t.id !== 'string' || typeof t.kind !== 'string' || ! isObject( t.state ) || 'id' in t.state || 'kind' in t.state || ids.has( t.id ) ) return false;
 		ids.add( t.id );
 
 	}
@@ -131,9 +141,17 @@ function areThings( things: unknown ): things is SavedThing[] {
 
 }
 
+/** How a save is read: `knows`, the kinds of thing the game can load (the game's: sim/Sim.ts
+ * `knowsThing`; without it any kind passes, for a caller that reads only the world), and `chain`,
+ * the upgrade chain (migrations.ts; a check passes one of its own). */
+export interface ReadOptions {
+	knows?: ( kind: string ) => boolean;
+	chain?: Migrations;
+}
+
 /** What a slot's JSON holds (see SlotState), a save of an older format carried through the upgrade
- * chain (migrations.ts; a check passes a chain of its own). */
-export function inspectSave( json: string | null, chain: Migrations = MIGRATIONS ): SlotState {
+ * chain (ReadOptions). A thing of a kind the game does not know makes it another build's save. */
+export function inspectSave( json: string | null, { knows, chain = MIGRATIONS }: ReadOptions = {} ): SlotState {
 
 	if ( json === null || json === '' ) return { kind: 'empty' };
 	let save: unknown;
@@ -156,10 +174,11 @@ export function inspectSave( json: string | null, chain: Migrations = MIGRATIONS
 	const carried = migrate( save, from, SAVE_FORMAT, chain );
 	if ( ! carried ) return { kind: 'unreadable', why: 'version' };
 	const { format, game, world, mods, systems, things, record } = carried;
-	if ( format !== SAVE_FORMAT || Object.keys( carried ).some( ( k ) => ! KEYS.includes( k ) ) || typeof game !== 'string' ||
-		! isObject( world ) || worldName( world ) === null || typeof world.land !== 'number' || ! Array.isArray( mods ) || mods.length > 0 ||
-		! coreSystems( systems ) || ! areThings( things ) || ! isObject( record ) || ! Array.isArray( record.entries ) ) return { kind: 'unreadable', why: 'broken' };
+	if ( format !== SAVE_FORMAT || ! closed( carried, KEYS ) || typeof game !== 'string' ||
+		! isObject( world ) || ! closed( world, WORLD_KEYS ) || worldName( world ) === null || typeof world.land !== 'number' || ! Array.isArray( mods ) || mods.length > 0 ||
+		! coreSystems( systems ) || ! areThings( things ) || ! isObject( record ) || ! closed( record, RECORD_KEYS ) || ! Array.isArray( record.entries ) || ! isObject( record.skies ) ) return { kind: 'unreadable', why: 'broken' };
 	if ( world.land !== WORLD_GENERATOR.version ) return { kind: 'unreadable', why: 'generator' };
+	if ( knows && things.some( ( t ) => ! knows( t.kind ) ) ) return { kind: 'unreadable', why: 'version' };
 	return { kind: 'readable', save: carried as unknown as SaveFile, from };
 
 }
@@ -175,9 +194,9 @@ export function backupKey( slot: SlotState ): string | null {
 }
 
 /** The save in `json`; null when there is none or this build cannot read it (`inspectSave`). */
-export function readSave( json: string | null ): SaveFile | null {
+export function readSave( json: string | null, options: ReadOptions = {} ): SaveFile | null {
 
-	const slot = inspectSave( json );
+	const slot = inspectSave( json, options );
 	return slot.kind === 'readable' ? slot.save : null;
 
 }

@@ -6,7 +6,7 @@ import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleW
 import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
-import { newGame } from './sim/Sim.ts';
+import { knowsThing, newGame } from './sim/Sim.ts';
 import { SAVE_KEY, backupKey, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
@@ -184,8 +184,8 @@ export class Game {
 	private nextSave = 0;
 	private lastSaved = '';
 	private saveFailed = false;
-	// the slot's text when loading it failed (a thing of a kind this build does not know): the slot
-	// then holds a save this build cannot read, kept aside before a save over it as any other
+	// the slot's text when loading it failed: the slot then holds a save this build cannot read,
+	// kept aside before a save over it as any other
 	private unloadable: string | null = null;
 	// the sexes and ages a new game's islanders start at instead of the simulation's three (the
 	// `bodies` URL option, Ages.ts parseBodies)
@@ -196,7 +196,7 @@ export class Game {
 		this.context = context;
 		this.session = new Session( { land: context.land, grids: context.grids, top: context.top, height: context.height, world: context.world } );
 		this.keeps = keepsSave( context.params );
-		const slot = inspectSave( readSlot() );
+		const slot = this.slotOf( readSlot() );
 		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );
 		this.startHour = context.dayCycle.hour;
 		this.bodies = parseBodies( context.params.get( 'bodies' ) );
@@ -236,8 +236,15 @@ export class Game {
 	/** What the save slot holds now (save.ts inspectSave): the title and the create page say so. */
 	slot(): SlotState {
 
-		const json = readSlot();
-		return json !== null && json === this.unloadable ? { kind: 'unreadable', why: 'broken' } : inspectSave( json );
+		return this.slotOf( readSlot() );
+
+	}
+
+	// what a slot's text holds to this game: its kinds of thing known, and a save it failed to load
+	// unreadable
+	private slotOf( json: string | null ): SlotState {
+
+		return json !== null && json === this.unloadable ? { kind: 'unreadable', why: 'broken' } : inspectSave( json, { knows: knowsThing } );
 
 	}
 
@@ -365,7 +372,7 @@ export class Game {
 
 			// a save this build cannot read, or one carried from an older format, is kept aside as it
 			// was read, never lost unseen (save.ts backupKey)
-			const old = readSlot(), aside = backupKey( this.slot() );
+			const old = readSlot(), aside = backupKey( this.slotOf( old ) );
 			if ( old !== null && aside !== null ) {
 
 				localStorage.setItem( aside, old );

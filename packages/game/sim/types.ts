@@ -70,7 +70,8 @@ export interface Departed {
 	died: number;
 }
 
-/** need id to its level, the needs registered in their order (registry.ts, needs.ts) */
+/** need id to its level, the needs registered in their order (registry.ts, needs.ts; a body loaded
+ * from a save written before a need was registered has it after the others: needs.ts fillNeeds) */
 export type Needs = Record<string, number>;
 
 /** item kind to count; a kind is present only while its count is above zero */

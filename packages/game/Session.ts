@@ -2,7 +2,7 @@ import type { WeatherName } from '../render/index.ts';
 import { Chronicle } from './Chronicle.ts';
 import type { RecordSave } from './Chronicle.ts';
 import { readSave, writeSave } from './save.ts';
-import { loadGame } from './sim/Sim.ts';
+import { knowsThing, loadGame } from './sim/Sim.ts';
 import type { Sim } from './sim/Sim.ts';
 import { act } from './sim/agent.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
@@ -254,13 +254,12 @@ export class Session {
 	}
 
 	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
-	 * is not one this build reads (save.ts inspectSave) or it was played on another world; throws
-	 * when its simulation cannot be loaded (a thing of a kind this build does not know: sim/Sim.ts
-	 * loadGame). The text is parsed here, so the game shares no object with any other reading of
-	 * it. */
+	 * is not one this build reads (save.ts inspectSave, given the kinds of thing it knows) or it was
+	 * played on another world; throws when its simulation cannot be loaded. The text is parsed here,
+	 * so the game shares no object with any other reading of it. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
-		const save = readSave( json );
+		const save = readSave( json, { knows: knowsThing } );
 		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save, this.input ), record: save.record } : null;
 
 	}

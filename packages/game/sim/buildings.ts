@@ -38,8 +38,8 @@ const REACH = 0.9;
 /** a building's stage, from its progress */
 export type Stage = 'planned' | 'building' | 'built';
 
-// a placed building's kind: placed only of a kind there is (a save of another version is never
-// loaded: ../save.ts)
+// a placed building's kind: placed only of a kind there is (a save holding a kind this build does
+// not know is never loaded: Sim.ts `knowsThing`)
 function kindOf( b: BuildingState ): BuildingDef {
 
 	return buildingKind( b.kind ) as BuildingDef;

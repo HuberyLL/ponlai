@@ -303,8 +303,8 @@ export function advanceAction( sim: Sim, body: Villager ): void {
 
 }
 
-// The tool of an action under way: every one began through ACTIONS (a save of another version is
-// never loaded: ../save.ts).
+// The tool of an action under way: every one began through ACTIONS (a change to the actions is a
+// change of the save's shape, and a save of another format is never loaded as it is: ../save.ts).
 function toolOf( name: string ): Tool {
 
 	const tool = ACTIONS.get( name );

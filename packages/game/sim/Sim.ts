@@ -404,6 +404,15 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 }
 
+/** Whether this build can load a thing of a kind: an islander (`person`) or a building of a kind
+ * registered. ../save.ts `inspectSave` is given it, so a save of another build's kinds reads as
+ * such before anything tries to load it. */
+export function knowsThing( kind: string ): boolean {
+
+	return kind === PERSON || buildingKind( kind ) !== undefined;
+
+}
+
 /** A saved game, from the simulation's part of a save or its JSON (Sim.save), which a whole save
  * holds (../save.ts checks its shape first). The objects given become the game's own state, which
  * it changes as it runs: a caller parses the text for it and keeps no other hold on them. Throws
@@ -416,9 +425,9 @@ export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 	for ( const { id, kind, state } of things ) {
 
 		// (../save.ts refuses a thing whose state holds an `id` or a `kind` of its own)
+		if ( ! knowsThing( kind ) ) throw new Error( `This save holds a thing of a kind this game does not know: ${ kind }` );
 		if ( kind === PERSON ) villagers.push( { id, ...state } as unknown as Villager );
-		else if ( buildingKind( kind ) ) buildings.push( { id, kind, ...state } as unknown as BuildingState );
-		else throw new Error( `This save holds a thing of a kind this game does not know: ${ kind }` );
+		else buildings.push( { id, kind, ...state } as unknown as BuildingState );
 
 	}
 	// what a save written before a need was registered lacks, at its start (needs.ts)

@@ -239,8 +239,11 @@ export class Front {
 			if ( this.screen === 'play' && context.player.on( 'pauseOnBlur' ) ) this.show( 'pause' );
 
 		} );
-		// (the first screen: `screen` starts as the title, which it shows; play only on a world)
-		if ( context.opening === 'play' && game ) this.play();
+		// (the first screen: `screen` starts as the title, which it shows; play only on a world). A
+		// page sent into play to resume a save it then could not load (the title before a world
+		// offers 继续 for a save of the right format and world, not knowing the game's kinds of thing:
+		// ../save.ts) opens on the title instead, which says why
+		if ( context.opening === 'play' && game && ( game.resumed || game.slot().kind !== 'unreadable' ) ) this.play();
 		else this.show( 'title' );
 
 	}
