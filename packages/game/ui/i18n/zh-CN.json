@@ -49,7 +49,8 @@
 	},
 	"need": {
 		"satiety": "饱食",
-		"hydration": "水分"
+		"hydration": "水分",
+		"energy": "精力"
 	},
 	"place": {
 		"shore": "海边"
@@ -185,6 +186,7 @@
 		"need": {
 			"satiety": "饥饿",
 			"hydration": "口渴",
+			"energy": "困倦",
 			"other": "告急"
 		}
 	},

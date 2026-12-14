@@ -8,6 +8,7 @@
 import './shore.ts';
 import './food.ts';
 import './water.ts';
+import './sleep.ts';
 import './build.ts';
 import './chest.ts';
 import './person.ts';

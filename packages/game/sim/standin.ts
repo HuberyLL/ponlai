@@ -16,6 +16,8 @@ import { BAG_CAPACITY } from './items.ts';
 //   (needs.ts): nothing on the island gives water yet.
 // - having walked over to someone (its last action a `go` to a person in sight, arrived) with a
 //   fish in the bag: give them one.
+// - tired (energy below SLEEPY), or at night (NIGHT to MORNING) with energy below RESTED: sleep
+//   where it stands, until rested; before it fetches food it has none of at hand.
 // - having heard HUNGRY_WORDS from someone in sight, fed and carrying a fish: give them one at
 //   once if they are beside it, else go to them.
 // - then a construction site in sight (a place that shows its construction, buildings.ts): build
@@ -29,6 +31,8 @@ import { BAG_CAPACITY } from './items.ts';
 // anyone (the language model will).
 
 const HUNGRY = 60;
+// when it goes to sleep: energy below SLEEPY at any hour, below RESTED from NIGHT to MORNING
+const SLEEPY = 30, RESTED = 70, NIGHT = 22, MORNING = 6;
 // what it says: content, like the islanders' names (Sim.ts NAMES), in the language the islanders
 // speak, not the interface's words
 export const HUNGRY_WORDS = '我饿了';
@@ -67,6 +71,8 @@ export class StandInAgent implements Agent {
 
 		const call = this.respond( p );
 		if ( call ) return [ call ];
+		const night = p.time.hour >= NIGHT || p.time.hour < MORNING;
+		if ( number( p.body.energy ) < SLEEPY || ( night && number( p.body.energy ) < RESTED ) ) return [ doAt( 'sleep' ) ];
 		// hungry, with nothing to eat at hand: off to fish, saying so
 		if ( number( p.body.satiety ) < HUNGRY ) return at( p, 'shore' ) ? [ doAt( 'fish' ) ] : [ say( HUNGRY_WORDS ), go( 'shore' ) ];
 		return [ this.work( p ) ];

@@ -65,7 +65,7 @@ import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
 import { BAG_CAPACITY, bagOf, bring, count, room, transfer } from '../../packages/game/sim/items.ts';
-import { raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
+import { CRITICAL_NEED, raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
 import { resourceGround } from '../../packages/game/sim/resources.ts';
 import { progressOf, stageOf, storeOf } from '../../packages/game/sim/buildings.ts';
@@ -368,7 +368,7 @@ function buildChest( sim, far ) {
 	assert.equal( v.needs.hydration, before.hydration, 'hydration holds' );
 	assert.ok( Math.abs( before.satiety - v.needs.satiety - SATIETY_PER_DAY / 24 ) < 1e-9, 'satiety falls by its hourly rate' );
 	sim.step( 2 * 24 * HOUR );
-	assert.deepEqual( v.needs, { satiety: 0, hydration: startNeeds().hydration }, 'satiety clamps at 0' );
+	assert.deepEqual( [ v.needs.satiety, v.needs.hydration ], [ 0, startNeeds().hydration ], 'satiety clamps at 0' );
 	v.bag = { fish: 2 };
 	assert.equal( run( sim, { tool: 'use', args: { item: 'fish' } } ).ok, true );
 	assert.equal( v.needs.satiety, FISH_SATIETY, 'a fish raises satiety' );
@@ -641,8 +641,9 @@ function buildChest( sim, far ) {
 
 	};
 	const bare = play( 2, 0 ), stocked = play( 2, 2 );
-	assert.ok( bare.low > 45, `needs kept up without a chest (lowest ${ bare.low.toFixed( 1 ) })` );
-	assert.ok( stocked.low > 45, `needs kept up with a chest (lowest ${ stocked.low.toFixed( 1 ) })` );
+	// (a night's sleep, seven hours without eating, takes a fed islander well below where it eats)
+	assert.ok( bare.low > CRITICAL_NEED, `needs kept above the critical line without a chest (lowest ${ bare.low.toFixed( 1 ) })` );
+	assert.ok( stocked.low > CRITICAL_NEED, `needs kept above the critical line with a chest (lowest ${ stocked.low.toFixed( 1 ) })` );
 	assert.ok( stocked.built > 0 && stocked.built < 24 * HOUR, `it builds both placed chests on the first day (by ${ ( stocked.built / HOUR ).toFixed( 1 ) } h)` );
 	const items = stocked.sim.state.buildings[ 0 ].items;
 	assert.ok( ( items.fish ?? 0 ) > 0, 'and it stocks the chest a little' );
@@ -1326,7 +1327,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		// the need: every islander has it from the start, it falls by its rate, and the perception
 		// shows it after the game's own, in the order registered
 		assert.ok( sim.state.villagers.every( ( u ) => u.needs.warmth === 60 ), 'a registered need starts where its definition says' );
-		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'warmth', 'bag', 'doing' ] );
+		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'bag', 'doing' ] );
 		sim.step( HOUR );
 		assert.ok( Math.abs( 60 - v.needs.warmth - WARMTH_PER_DAY / 24 ) < 1e-9, 'and falls by its rate' );
 
@@ -1403,7 +1404,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		undo();
 
 	}
-	assert.deepEqual( Object.keys( newGame( input ).state.villagers[ 0 ].needs ), [ 'satiety', 'hydration' ], 'taken away, a new game has the game\'s own needs alone' );
+	assert.deepEqual( Object.keys( newGame( input ).state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'energy' ], 'taken away, a new game has the game\'s own needs alone' );
 	assert.equal( act( newGame( input ), 'v1', [ { tool: 'go', args: { place: 'hearth' } } ] )[ 0 ].ok, false, 'and no hearth' );
 
 	// the core names no content: the ids registered in sim/content/ (each definition's `id`, and an

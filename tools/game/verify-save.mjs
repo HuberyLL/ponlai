@@ -357,12 +357,12 @@ function unkept( value, path = '' ) {
 		const loaded = loadGame( json, input );
 		loaded.state.villagers.forEach( ( v, i ) => assert.deepEqual( v.needs, { ...levels[ i ], warmth: 70 }, 'a body gets the new need at its start, after the needs it had at theirs' ) );
 		const fresh = newGame( input, { seed: 6 } );
-		assert.deepEqual( Object.keys( fresh.state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'warmth' ], 'as a new body has it' );
+		assert.deepEqual( Object.keys( fresh.state.villagers[ 0 ].needs ), [ 'satiety', 'hydration', 'energy', 'warmth' ], 'as a new body has it' );
 		loaded.step( HOUR );
 		for ( const v of loaded.state.villagers ) assert.ok( Math.abs( v.needs.warmth - 69 ) < 1e-9, 'and it falls with the others' );
 		assert.equal( loadGame( loaded.save(), input ).save(), loaded.save(), 'saved, it loads back the same' );
 		const filled = loadGame( JSON.stringify( missing ), input ).state.villagers[ 1 ];
-		assert.deepEqual( Object.keys( filled.needs ), [ 'hydration', 'satiety', 'warmth' ], 'the needs one body lacks are filled after those it has, in their order' );
+		assert.deepEqual( Object.keys( filled.needs ), [ 'hydration', 'energy', 'satiety', 'warmth' ], 'the needs one body lacks are filled after those it has, in their order' );
 		assert.equal( filled.needs.satiety, fresh.state.villagers[ 0 ].needs.satiety, 'at its start' );
 		withWarmth = loaded.save();
 

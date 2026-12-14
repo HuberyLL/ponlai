@@ -20,6 +20,9 @@
 //   too and nothing else; recovery up to the top; ill below its line; death at 0 health of the
 //   harm that took the last of it (the larger of two at once), kept with the dead, in the event and
 //   in the record; old age its own cause; a loaded game finding the states without starting any.
+// - Energy and sleep: energy falling awake, tired below its line, harm at 0 and death by
+//   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
+//   at its rate; the stand-in agent sleeping every night and never tired.
 //
 // Output: on stdout a line per part with what it measured, then `verify-islanders: all checks
 // passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
@@ -37,6 +40,10 @@ import { HEALTH_MAX, OLD_AGE, RECOVERY_PER_DAY, harmFactor, recoveryFactor } fro
 import { HUNGRY_WALK, HUNGRY_WORK, STARVING_HARM } from '../../packages/game/sim/content/food.ts';
 import { PARCHED_HARM } from '../../packages/game/sim/content/water.ts';
 import { ILL_ABILITY, ILL_BELOW } from '../../packages/game/sim/content/condition.ts';
+import { ENERGY_PER_DAY, EXHAUSTED_HARM, SLEEP_PER_DAY, TIRED_WALK, TIRED_WORK } from '../../packages/game/sim/content/sleep.ts';
+import { act } from '../../packages/game/sim/agent.ts';
+import { StandInAgent } from '../../packages/game/sim/standin.ts';
+import { CRITICAL_NEED, NEED_MAX } from '../../packages/game/sim/needs.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR } from '../../packages/game/sim/types.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { HOUR, input } from './game-fixture.mjs';
@@ -84,6 +91,17 @@ import { HOUR, input } from './game-fixture.mjs';
 // health comes back; low health is ill; health at 0 is death, of the harm that took the last of it
 {
 
+	// a game run on with everyone kept rested (sleep's own checks are below), an hour at a time
+	const rested = ( sim, ticks ) => {
+
+		for ( let left = ticks; left > 0; left -= HOUR ) {
+
+			for ( const u of sim.state.villagers ) u.needs.energy = NEED_MAX;
+			sim.step( Math.min( HOUR, left ) );
+
+		}
+
+	};
 	// one islander of a given constitution, standing, with no agent
 	const one = ( constitution, seed = 21 ) => {
 
@@ -97,23 +115,23 @@ import { HOUR, input } from './game-fixture.mjs';
 	const walk = sim.ability( v, 'walk' ), fine = sim.ability( v, 'dexterity' );
 	sim.take();
 	v.needs.satiety = 21;
-	sim.step( HOUR );
+	rested( sim, HOUR );
 	const started = events().filter( ( e ) => e.kind === 'state' );
 	assert.deepEqual( started.map( ( e ) => [ e.state, e.on ] ), [ [ 'hungry', true ] ], 'hungry starts, an event' );
 	assert.deepEqual( sim.statesOf( v ).map( ( st ) => st.id ), [ 'hungry' ] );
 	assert.ok( Math.abs( sim.ability( v, 'walk' ) - walk * HUNGRY_WALK ) < 1e-12 && Math.abs( sim.ability( v, 'dexterity' ) - fine * HUNGRY_WORK ) < 1e-12, 'hunger slows walking and work' );
 	assert.equal( v.health, HEALTH_MAX, 'and harms nothing above an empty stomach' );
 	v.needs.satiety = 0;
-	sim.step( 6 * HOUR );
+	rested( sim, 6 * HOUR );
 	assert.ok( Math.abs( v.health - ( HEALTH_MAX - STARVING_HARM / 4 ) ) < 1e-6, `an empty stomach takes ${ STARVING_HARM } of health a day (${ v.health.toFixed( 3 ) } after 6 h)` );
 	v.needs.satiety = 100;
-	sim.step( 1 );
+	rested( sim, 1 );
 	assert.deepEqual( events().filter( ( e ) => e.kind === 'state' ).map( ( e ) => [ e.state, e.on ] ), [ [ 'hungry', false ] ], 'fed, hunger ends, an event' );
 	assert.equal( sim.ability( v, 'walk' ), walk, 'and walking is as before' );
 	const low = v.health;
-	sim.step( 6 * HOUR - 1 );
+	rested( sim, 6 * HOUR - 1 );
 	assert.ok( Math.abs( v.health - ( low + RECOVERY_PER_DAY * ( 6 * HOUR - 1 ) / SECONDS_PER_GAME_DAY ) ) < 1e-6, 'nothing harming, health comes back at its rate' );
-	sim.step( 24 * HOUR );
+	rested( sim, 24 * HOUR );
 	assert.equal( v.health, HEALTH_MAX, 'up to the top, no further' );
 
 	// constitution scales harm and recovery, and nothing else
@@ -121,12 +139,12 @@ import { HOUR, input } from './game-fixture.mjs';
 
 		const o = one( c );
 		o.v.needs.satiety = 0;
-		o.sim.step( 6 * HOUR );
+		rested( o.sim, 6 * HOUR );
 		const harmed = HEALTH_MAX - o.v.health;
 		o.v.needs.satiety = 100;
-		o.sim.step( 1 );
+		rested( o.sim, 1 );
 		const from = o.v.health;
-		o.sim.step( 6 * HOUR );
+		rested( o.sim, 6 * HOUR );
 		return { harmed: harmed * 4, healed: ( o.v.health - from ) * 4, satiety: o.v.needs.satiety };
 
 	};
@@ -137,10 +155,10 @@ import { HOUR, input } from './game-fixture.mjs';
 
 	// ill below its line: every ability scaled
 	v.needs.satiety = 100;
-	sim.step( 1 );
+	rested( sim, 1 );
 	v.health = ILL_BELOW - 1;
 	const before = abilitiesOf( v, sim.state.systems.clock.tick, [] );
-	sim.step( 1 );
+	rested( sim, 1 );
 	assert.deepEqual( sim.statesOf( v ).map( ( st ) => st.id ), [ 'ill' ], 'low health is ill' );
 	assert.ok( Math.abs( sim.ability( v, 'strength' ) - before.strength * ILL_ABILITY ) < 1e-12, 'which slows everything' );
 
@@ -156,6 +174,7 @@ import { HOUR, input } from './game-fixture.mjs';
 		while ( o.sim.population() > 0 && ticks < 20 * 24 * HOUR ) {
 
 			keep( o.v );
+			o.v.needs.energy = NEED_MAX;
 			o.sim.step( 60 );
 			ticks += 60;
 			session.look( null );
@@ -210,15 +229,90 @@ import { HOUR, input } from './game-fixture.mjs';
 	// a loaded game finds the states afresh and starts none of them
 	const o = one( PEAK );
 	o.v.needs.satiety = 5;
-	o.sim.step( 1 );
+	rested( o.sim, 1 );
 	const loaded = loadGame( o.sim.save(), input );
 	assert.deepEqual( loaded.statesOf( loaded.state.villagers[ 0 ] ).map( ( st ) => st.id ), [ 'hungry' ], 'a loaded game finds the states' );
-	loaded.step( HOUR );
-	o.sim.step( HOUR );
+	rested( loaded, HOUR );
+	rested( o.sim, HOUR );
 	assert.equal( loaded.take().filter( ( e ) => e.kind === 'state' ).length, 0, 'and starts none' );
 	assert.equal( loaded.save(), o.sim.save(), 'it plays on as the original' );
 	assert.equal( loaded.ability( loaded.state.villagers[ 0 ], 'walk' ), o.sim.ability( o.v, 'walk' ), 'its abilities worked out alike' );
 	console.log( `health: hunger and thirst as states that slow, then harm (${ STARVING_HARM } and ${ PARCHED_HARM } a day, by constitution ${ frail.harmed.toFixed( 1 ) } to ${ hardy.harmed.toFixed( 1 ) } for hunger); recovery; ill below ${ ILL_BELOW }; deaths by starvation in ${ starved.days.toFixed( 1 ) } days, dehydration in ${ parched.days.toFixed( 1 ) }, both at once of the larger, old age` );
+
+}
+
+// energy and sleep: energy falls awake; tired below its line slows walking and work; at 0 it harms
+// health like an empty stomach, and kills by exhaustion; nothing makes one sleep; sleeping on the
+// ground, wherever one stands, gives it back until rested; the stand-in sleeps each night
+{
+
+	const sim = newGame( input, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } );
+	const v = sim.state.villagers[ 0 ];
+	v.attributes.constitution = PEAK;
+	v.lifespan = 1000;
+	const walk = sim.ability( v, 'walk' ), heavy = sim.ability( v, 'strength' );
+	sim.step( HOUR );
+	assert.ok( Math.abs( NEED_MAX - v.needs.energy - ENERGY_PER_DAY / 24 ) < 1e-9, 'energy falls awake at its rate' );
+	v.needs.energy = CRITICAL_NEED + 0.5;
+	sim.take();
+	sim.step( HOUR );
+	assert.deepEqual( sim.take().filter( ( e ) => e.kind === 'state' ).map( ( e ) => [ e.state, e.on ] ), [ [ 'tired', true ] ], 'tired starts below the line' );
+	assert.ok( Math.abs( sim.ability( v, 'walk' ) - walk * TIRED_WALK ) < 1e-12 && Math.abs( sim.ability( v, 'strength' ) - heavy * TIRED_WORK ) < 1e-12, 'and slows walking and work' );
+	v.needs.energy = 0;
+	v.needs.satiety = NEED_MAX;
+	const health = v.health;
+	sim.step( 6 * HOUR );
+	assert.equal( v.needs.energy, 0, 'awake, nothing makes one sleep' );
+	assert.ok( Math.abs( health - v.health - EXHAUSTED_HARM / 4 ) < 1e-6, 'no energy left harms health at its rate' );
+
+	// asleep where it stands: energy back at its rate until rested, then awake
+	const at = { ...v.pos };
+	assert.deepEqual( act( sim, v.id, [ { tool: 'do', args: { action: 'sleep' } } ] ), [ { ok: true, value: 'under way' } ], 'sleep anywhere: the ground is where one stands' );
+	assert.deepEqual( v.action.call.args, { action: 'sleep', place: 'ground' } );
+	sim.step( HOUR );
+	// (within a tick's fall: the first tick's fall clamps at 0)
+	assert.ok( Math.abs( v.needs.energy - SLEEP_PER_DAY / 24 ) < 0.01, `asleep, energy comes back ${ SLEEP_PER_DAY / 24 } an hour` );
+	let slept = HOUR;
+	while ( v.action ) {
+
+		sim.step( 60 );
+		slept += 60;
+
+	}
+	assert.deepEqual( v.last.result, { ok: true, value: 'woke rested' }, 'awake once rested' );
+	assert.equal( v.needs.energy, NEED_MAX );
+	assert.ok( Math.abs( slept - NEED_MAX / SLEEP_PER_DAY * 86400 ) <= 60, `${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full` );
+	assert.deepEqual( v.pos, at, 'where it lay down' );
+
+	// exhaustion kills like hunger, by its own cause
+	const tired = newGame( input, { seed: 31, bodies: [ { sex: 'female', age: 30 } ] } ), u = tired.state.villagers[ 0 ];
+	u.attributes.constitution = PEAK;
+	u.lifespan = 1000;
+	u.needs.energy = 0;
+	let days = 0;
+	while ( tired.population() > 0 ) {
+
+		u.needs.satiety = NEED_MAX;
+		tired.step( 60 );
+		days += 60 / 86400;
+
+	}
+	assert.equal( tired.state.systems.life.dead[ 0 ].cause, 'exhaustion', 'no sleep at all kills by exhaustion' );
+	assert.ok( Math.abs( days - HEALTH_MAX / EXHAUSTED_HARM ) < 0.01, `in ${ days.toFixed( 2 ) } days` );
+
+	// the stand-in sleeps every night and never gets tired
+	const game = newGame( input, { seed: 2 } );
+	game.agent = new StandInAgent();
+	let lowest = NEED_MAX, nights = 0;
+	for ( let t = 0; t < 4 * 24 * HOUR; t ++ ) {
+
+		game.step( 1 );
+		for ( const w of game.state.villagers ) lowest = Math.min( lowest, w.needs.energy );
+		for ( const e of game.take() ) if ( e.kind === 'began' && e.call.args?.action === 'sleep' ) nights ++;
+
+	}
+	assert.ok( nights >= 3 * game.population() && lowest > CRITICAL_NEED, `the stand-in sleeps (${ nights } sleeps in 4 days for ${ game.population() }), energy never below ${ lowest.toFixed( 1 ) }` );
+	console.log( `energy: falls ${ ENERGY_PER_DAY / 24 } an hour awake; tired, then harmed and dead of exhaustion in ${ days.toFixed( 1 ) } days without sleep; asleep on the ground ${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full; the stand-in sleeps nightly, energy at least ${ lowest.toFixed( 0 ) }` );
 
 }
 

@@ -17,10 +17,10 @@ import type { ActionResult, Villager } from './types.ts';
 // the place kinds' preference after the core's own: places.ts). Ids are words, never integer-like
 // ('7'), which a JavaScript object would order first. A need may not be called `bag` or `doing`,
 // which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
-// place: `shore` (a kind registered here), `person` (the people system's: people.ts), a kind of
-// building (offered once it is built) or `building` (every building, at every stage:
-// buildings.ts). So a kind of building is never named after another kind of place (`shore`,
-// `person`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
+// place: `shore` and `ground` (kinds registered here: content/shore.ts, content/sleep.ts), `person`
+// (the people system's: people.ts), a kind of building (offered once it is built) or `building`
+// (every building, at every stage: buildings.ts). So a kind of building is never named after
+// another kind of place (`shore`, `ground`, `person`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
 // and its options take ids the options at `building` do not (where both are offered, the work's
 // wins).
 // Its `make` builds the option for one place of that kind from what the place is (nothing for the

@@ -49,7 +49,8 @@
 	},
 	"need": {
 		"satiety": "Satiety",
-		"hydration": "Hydration"
+		"hydration": "Hydration",
+		"energy": "Energy"
 	},
 	"place": {
 		"shore": "the shore"
@@ -186,6 +187,7 @@
 		"need": {
 			"satiety": "hungry",
 			"hydration": "thirsty",
+			"energy": "exhausted",
 			"other": "in need"
 		}
 	},
