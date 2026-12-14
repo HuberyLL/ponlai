@@ -23,6 +23,12 @@
 // - Energy and sleep: energy falling awake, tired below its line, harm at 0 and death by
 //   exhaustion with nothing making one sleep; sleeping on the ground where one stands until rested,
 //   at its rate; the stand-in agent sleeping every night and never tired.
+// - The air and the body temperature: the island's air from the seed and the time, continuous,
+//   coldest at sunrise and warmest after noon, within the bearable range on every day of sixty; the
+//   body temperature held within the range, drifting outside it by how far, the cold and the heat
+//   mirrored, back toward normal within it and held there; cold and hot as states that slow, then
+//   harm and kill by their own causes, constitution changing how long, not the range; keeping warm
+//   costing satiety and keeping cool a need with a heat cost (hydration's fall is 0 today).
 //
 // Output: on stdout a line per part with what it measured, then `verify-islanders: all checks
 // passed` with the count of assertions. A failed assertion prints node's assertion error on stderr.
@@ -44,6 +50,10 @@ import { ENERGY_PER_DAY, EXHAUSTED_HARM, SLEEP_PER_DAY, TIRED_WALK, TIRED_WORK }
 import { act } from '../../packages/game/sim/agent.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { CRITICAL_NEED, NEED_MAX } from '../../packages/game/sim/needs.ts';
+import { register } from '../../packages/game/sim/registry.ts';
+import { AIR_MEAN, AIR_SWING, BEARABLE, BODY_LIMITS, COMFORT_HIGH, COMFORT_LOW, DAY_SPREAD, DRIFT_PER_HOUR, NORMAL_BODY, RECOVERY_PER_HOUR, islandAir } from '../../packages/game/sim/warmth.ts';
+import { COLD_BELOW, COLD_FINE, COLD_WORK, EXPOSURE_HARM, FREEZING_BELOW, HEATSTROKE_ABOVE, HOT_ABOVE, HOT_WALK, HOT_WORK } from '../../packages/game/sim/content/condition.ts';
+import { SATIETY_COLD, SATIETY_PER_DAY } from '../../packages/game/sim/content/food.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR } from '../../packages/game/sim/types.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { HOUR, input } from './game-fixture.mjs';
@@ -313,6 +323,139 @@ import { HOUR, input } from './game-fixture.mjs';
 	}
 	assert.ok( nights >= 3 * game.population() && lowest > CRITICAL_NEED, `the stand-in sleeps (${ nights } sleeps in 4 days for ${ game.population() }), energy never below ${ lowest.toFixed( 1 ) }` );
 	console.log( `energy: falls ${ ENERGY_PER_DAY / 24 } an hour awake; tired, then harmed and dead of exhaustion in ${ days.toFixed( 1 ) } days without sleep; asleep on the ground ${ ( slept / HOUR ).toFixed( 1 ) } h from empty to full; the stand-in sleeps nightly, energy at least ${ lowest.toFixed( 0 ) }` );
+
+}
+
+// the air and the body temperature: the island's air from the seed and the time, continuous, coldest
+// at sunrise and warmest after noon, within the bearable range on every day; the body temperature
+// unmoved within the range, drifting outside it by how far, the cold and the heat mirrored, back
+// toward normal within it; cold and hot as states that slow, then harm and kill; keeping warm and
+// keeping cool each cost a need
+{
+
+	// the island's air over sixty days of seed 4: by the second, and its extremes
+	let low = Infinity, high = - Infinity, jump = 0, coldest = 0, warmest = 0;
+	const means = new Set();
+	for ( let t = 0; t < 60 * 86400; t += 60 ) {
+
+		const a = islandAir( 4, t ), b = islandAir( 4, t + 1 );
+		jump = Math.max( jump, Math.abs( b - a ) );
+		if ( a < low ) [ low, coldest ] = [ a, t % 86400 ];
+		if ( a > high ) [ high, warmest ] = [ a, t % 86400 ];
+		if ( t % 86400 === 0 ) means.add( islandAir( 4, t + 10 * HOUR ).toFixed( 3 ) );
+
+	}
+	assert.ok( jump < 0.001, `continuous, across days too (at most ${ jump.toExponential( 1 ) } °C a second)` );
+	assert.ok( low >= AIR_MEAN - DAY_SPREAD - AIR_SWING / 2 - 1e-9 && high <= AIR_MEAN + DAY_SPREAD + AIR_SWING / 2 + 1e-9, `within the island's range (${ low.toFixed( 1 ) } to ${ high.toFixed( 1 ) } °C)` );
+	assert.ok( low > BEARABLE.low && high < BEARABLE.high, 'which the bearable range holds: no body temperature moves in today\'s air' );
+	assert.ok( coldest === 6 * HOUR && warmest === 14 * HOUR, 'coldest at sunrise, warmest at two' );
+	assert.ok( means.size > 50, 'each day its own' );
+	assert.equal( islandAir( 4, 12345 ), islandAir( 4, 12345 ), 'a function of the seed and the time' );
+
+	// one islander in a fixed air, kept fed and rested
+	const body = ( air, constitution = PEAK ) => {
+
+		const sim = newGame( input, { seed: 41, bodies: [ { sex: 'male', age: 30 } ] } );
+		const v = sim.state.villagers[ 0 ];
+		v.attributes.constitution = constitution;
+		v.lifespan = 1000;
+		sim.airOverride = air;
+		const run = ( ticks ) => {
+
+			for ( let left = ticks; left > 0; left -= 60 ) {
+
+				v.needs.satiety = NEED_MAX;
+				v.needs.energy = NEED_MAX;
+				sim.step( Math.min( 60, left ) );
+
+			}
+
+		};
+		return { sim, v, run };
+
+	};
+	const within = body( BEARABLE.low + 1 );
+	within.run( 6 * HOUR );
+	assert.equal( within.v.temperature, NORMAL_BODY, 'within the bearable range the body temperature holds' );
+	const drift = ( air ) => {
+
+		const o = body( air );
+		o.run( HOUR );
+		return o.v.temperature - NORMAL_BODY;
+
+	};
+	assert.ok( Math.abs( drift( BEARABLE.low - 5 ) + 5 * DRIFT_PER_HOUR ) < 1e-9, 'five degrees below it, the body cools at five times the drift an hour' );
+	assert.ok( Math.abs( drift( BEARABLE.high + 5 ) - 5 * DRIFT_PER_HOUR ) < 1e-9, 'five above, it warms as fast: the cold and the heat mirrored' );
+	const back = body( 20 );
+	back.v.temperature = 33;
+	back.run( 2 * HOUR );
+	assert.ok( Math.abs( back.v.temperature - ( 33 + 2 * RECOVERY_PER_HOUR ) ) < 1e-9, 'back within the range, it returns toward normal at its rate' );
+	back.run( 6 * HOUR );
+	assert.equal( back.v.temperature, NORMAL_BODY, 'and stops there' );
+
+	// the states, both ends, and their deaths
+	const exposure = ( air, constitution = PEAK ) => {
+
+		const o = body( air, constitution );
+		const walk = o.sim.ability( o.v, 'walk' ), fine = o.sim.ability( o.v, 'dexterity' ), heavy = o.sim.ability( o.v, 'strength' );
+		const seen = {};
+		let hours = 0;
+		while ( o.sim.population() > 0 ) {
+
+			o.run( 60 );
+			hours += 60 / HOUR;
+			for ( const st of o.sim.statesOf( o.v ) ) {
+
+				if ( seen[ st.id ] ) continue;
+				seen[ st.id ] = { at: hours, temperature: o.v.temperature, walk: o.sim.ability( o.v, 'walk' ) / walk, fine: o.sim.ability( o.v, 'dexterity' ) / fine, heavy: o.sim.ability( o.v, 'strength' ) / heavy };
+
+			}
+			if ( seen.harm === undefined && o.v.health < HEALTH_MAX ) seen.harm = { at: hours, temperature: o.v.temperature };
+
+		}
+		return { seen, hours, cause: o.sim.state.systems.life.dead[ 0 ].cause };
+
+	};
+	const cold = exposure( 0 ), hot = exposure( BEARABLE.high + ( BEARABLE.low - 0 ) );
+	assert.ok( cold.seen.cold.temperature < COLD_BELOW && cold.seen.cold.temperature > COLD_BELOW - 0.02, 'cold starts below its line' );
+	assert.ok( Math.abs( cold.seen.cold.heavy - COLD_WORK ) < 1e-9 && Math.abs( cold.seen.cold.fine - COLD_FINE ) < 1e-9 && cold.seen.cold.walk === 1, 'and slows work, fine work the most' );
+	assert.ok( cold.seen.harm.temperature < FREEZING_BELOW + 0.02, 'harm starts below the freezing line' );
+	assert.equal( cold.cause, 'cold', 'the cold kills by the cold' );
+	assert.ok( hot.seen.hot.temperature > HOT_ABOVE && hot.seen.hot.temperature < HOT_ABOVE + 0.02, 'hot starts above its line' );
+	assert.ok( Math.abs( hot.seen.hot.heavy - HOT_WORK ) < 1e-9 && Math.abs( hot.seen.hot.walk - HOT_WALK ) < 1e-9, 'and slows work and walking' );
+	assert.ok( hot.seen.harm.temperature > HEATSTROKE_ABOVE - 0.02, 'harm starts above the heatstroke line' );
+	assert.equal( hot.cause, 'heat', 'the heat kills by the heat' );
+	const expected = ( NORMAL_BODY - FREEZING_BELOW ) / ( DRIFT_PER_HOUR * BEARABLE.low ) + 24 * HEALTH_MAX / EXPOSURE_HARM;
+	assert.ok( Math.abs( cold.hours - expected ) < 0.1, `ten degrees below the range, dead of cold in ${ cold.hours.toFixed( 1 ) } h` );
+	const frail = exposure( 0, 30 ), hardy = exposure( 0, 70 );
+	assert.equal( frail.seen.cold.at, hardy.seen.cold.at, 'constitution changes neither the bearable range nor the drift' );
+	assert.ok( frail.hours < cold.hours && cold.hours < hardy.hours, `but how long the harm takes (${ frail.hours.toFixed( 0 ) }, ${ cold.hours.toFixed( 0 ) } and ${ hardy.hours.toFixed( 0 ) } h at constitution 30, 50 and 70)` );
+
+	// keeping warm costs satiety; keeping cool costs hydration, whose fall is 0 today, so a need of
+	// the check's own with a fall shows the heat's side
+	const fall = ( air, need ) => {
+
+		const o = body( air );
+		o.v.needs[ need ] = 90;
+		o.sim.step( HOUR );
+		return 90 - o.v.needs[ need ];
+
+	};
+	assert.ok( Math.abs( fall( 25, 'satiety' ) - SATIETY_PER_DAY / 24 ) < 1e-9, 'in the comfort band, satiety falls at its rate' );
+	assert.ok( Math.abs( fall( COMFORT_LOW - 10, 'satiety' ) - SATIETY_PER_DAY / 24 * ( 1 + 10 * SATIETY_COLD ) ) < 1e-9, 'ten degrees below it, faster by its cold cost' );
+	assert.ok( Math.abs( fall( COMFORT_HIGH + 5, 'satiety' ) - SATIETY_PER_DAY / 24 ) < 1e-9, 'heat costs it nothing' );
+	assert.equal( fall( COMFORT_HIGH + 10, 'hydration' ), 0, 'hydration does not fall yet, heat or not' );
+	const undo = register( { needs: [ { id: 'sweat', start: 80, perDay: 96, heatCost: 0.05 } ] } );
+	try {
+
+		assert.ok( Math.abs( fall( COMFORT_HIGH + 10, 'sweat' ) - 4 * 1.5 ) < 1e-9 && Math.abs( fall( 25, 'sweat' ) - 4 ) < 1e-9, 'a need with a heat cost falls faster above the band, as satiety below it' );
+
+	} finally {
+
+		undo();
+
+	}
+	console.log( `warmth: the island's air ${ low.toFixed( 1 ) } to ${ high.toFixed( 1 ) } °C over sixty days, continuous, within the bearable ${ BEARABLE.low } to ${ BEARABLE.high }; the body temperature held within it, drifting outside it the same both ways; cold and hot slow, then kill (at 0 °C in ${ cold.hours.toFixed( 0 ) } h, at ${ BEARABLE.high + BEARABLE.low } °C in ${ hot.hours.toFixed( 0 ) } h; constitution 30 to 70: ${ frail.hours.toFixed( 0 ) } to ${ hardy.hours.toFixed( 0 ) } h); keeping warm and cool each cost a need` );
 
 }
 

@@ -1,5 +1,6 @@
 import { drawAttributes, fillAttributes } from './attributes.ts';
 import { HEALTH_MAX } from './health.ts';
+import { NORMAL_BODY } from './warmth.ts';
 import { fillNeeds, startNeeds } from './needs.ts';
 import { bodyKeyDefs } from './registry.ts';
 import type { BodyKeyDef } from './registry.ts';
@@ -30,6 +31,8 @@ const CORE_KEYS: readonly BodyKeyDef[] = [
 	{ id: 'attributes', make: ( sim, v ) => drawAttributes( sim.state.systems.rng.seed, v.id, v.sex ), fill: ( saved, sim, v ) => fillAttributes( saved, sim.state.systems.rng.seed, v ) },
 	// the health, at the top (health.ts)
 	{ id: 'health', make: () => HEALTH_MAX, fill: ( saved ) => saved ?? HEALTH_MAX },
+	// the body temperature, normal (warmth.ts)
+	{ id: 'temperature', make: () => NORMAL_BODY, fill: ( saved ) => saved ?? NORMAL_BODY },
 ];
 
 /** Every key a body holds beyond its core fields: the core's, then content's, in their order. */

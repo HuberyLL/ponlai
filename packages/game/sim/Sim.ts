@@ -17,6 +17,7 @@ import { ageOf, drawLifespan } from './life.ts';
 import { abilitiesOf } from './abilities.ts';
 import { OLD_AGE, stepHealth } from './health.ts';
 import { sameStates, statesOf } from './states.ts';
+import { airAt, bearableRange, stepTemperature } from './warmth.ts';
 import type { StateDef } from './registry.ts';
 import type { Abilities, Ability } from './abilities.ts';
 import { buildingKind } from './registry.ts';
@@ -45,7 +46,8 @@ import './content/index.ts';
 // it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
-// Each tick: the needs fall, the states each body is in are found again (states.ts: one starting or
+// Each tick: the needs fall and the body temperature moves in the air where each body stands
+// (warmth.ts), the states each body is in are found again (states.ts: one starting or
 // ending is an event, and works the abilities out again), its health is harmed or recovers by them
 // (health.ts), each body walks a step (at its walking speed: abilities.ts) and its action advances
 // (once its condition held: actions.ts), those whose health ran out and those who reached their
@@ -87,6 +89,9 @@ export class Sim {
 	alpha = 0;
 	/** what thinks for the islanders; null: nothing, they stand idle */
 	agent: Agent | null = null;
+	/** a fixed air temperature (°C) in place of the island's, for the play tool's stories
+	 * (warmth.ts `airAt`); not saved */
+	airOverride: number | null = null;
 	private carry = 0;
 	/** the islanders with a thought in flight */
 	private readonly thoughts = new Map<EntityId, Promise<ToolResult[]>>();
@@ -235,8 +240,10 @@ export class Sim {
 			v.prev.z = v.pos.z;
 			// a birthday: the attributes' ageing moves on a year (attributes.ts)
 			if ( ( state.systems.clock.tick - v.born ) % SECONDS_PER_YEAR === 0 ) this.abilities.delete( v.id );
-			const fell = fallNeeds( v.needs );
+			const air = airAt( this, v.pos );
+			const fell = fallNeeds( v.needs, air );
 			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
+			stepTemperature( v, air, bearableRange( this, v ) );
 			this.feel( v );
 			const cause = stepHealth( v, this.statesOf( v ), state.systems.clock.tick );
 			if ( cause ) this.fatal.set( v.id, cause );

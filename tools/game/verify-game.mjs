@@ -363,6 +363,8 @@ function buildChest( sim, far ) {
 	const sim = newGame( input );
 	const v = sim.state.villagers[ 0 ];
 	const before = { ...v.needs };
+	// in the comfort band, where keeping warm costs nothing (its cost: tools/game/verify-islanders.mjs)
+	sim.airOverride = 25;
 	sim.step( HOUR );
 	assert.equal( HYDRATION_PER_DAY, 0, 'thirst is off' );
 	assert.equal( v.needs.hydration, before.hydration, 'hydration holds' );

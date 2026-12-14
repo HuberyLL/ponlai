@@ -51,6 +51,8 @@ export interface Villager {
 	attributes: Attributes;
 	/** 0..HEALTH_MAX (health.ts) */
 	health: number;
+	/** the body temperature, °C (warmth.ts) */
+	temperature: number;
 	/** what the islander carries (items.ts) */
 	bag: Items;
 	/** the action under way (actions.ts); null: nothing */

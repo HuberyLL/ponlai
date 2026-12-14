@@ -1,12 +1,13 @@
 import { isNeed, needs } from './registry.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';
+import { costFactor } from './warmth.ts';
 import type { Needs } from './types.ts';
 
 // An islander's needs: each registered need falls every tick and is raised by what answers it.
 //
 // An islander's needs, 0..NEED_MAX each: the needs registered (registry.ts; today's in content/),
 // in the order registered, each starting where its definition says and falling every tick by its
-// rate a day, raised by what answers it (an item's use: registry.ts ItemDef, `raiseNeed`). They
+// rate a day (faster where keeping warm or cool costs it: warmth.ts), raised by what answers it (an item's use: registry.ts ItemDef, `raiseNeed`). They
 // clamp at 0 with no consequence yet. This module names no need: it is the rule every need follows.
 //
 // A body's needs are made at its landing (`startNeeds`), as a key of the body (body.ts). A game
@@ -51,14 +52,15 @@ export function fellCritical( was: number, now: number ): boolean {
 
 }
 
-/** One game second of the needs falling; the needs that fell to the critical line, or null. */
-export function fallNeeds( n: Needs ): string[] | null {
+/** One game second of the needs falling in air of a temperature (°C: keeping warm or cool costs,
+ * warmth.ts `costFactor`); the needs that fell to the critical line, or null. */
+export function fallNeeds( n: Needs, air: number ): string[] | null {
 
 	let fell: string[] | null = null;
 	for ( const need of needs() ) {
 
 		const was = n[ need.id ];
-		n[ need.id ] = Math.max( 0, was - need.perDay / SECONDS_PER_GAME_DAY );
+		n[ need.id ] = Math.max( 0, was - need.perDay * costFactor( air, need ) / SECONDS_PER_GAME_DAY );
 		if ( fellCritical( was, n[ need.id ] ) ) ( fell ??= [] ).push( need.id );
 
 	}

@@ -34,11 +34,14 @@ import type { ActionResult, Villager } from './types.ts';
 // take it away again (tools/game/verify-game.mjs); the game's content stays for the app's life.
 
 /** A need of the body: 0..NEED_MAX (needs.ts), starting at `start` and falling `perDay` a game
- * day. */
+ * day; `coldCost` and `heatCost`, the share faster it falls for each degree of air below or above the
+ * comfort band (keeping warm or cool: warmth.ts). */
 export interface NeedDef {
 	id: string;
 	start: number;
 	perDay: number;
+	coldCost?: number;
+	heatCost?: number;
 }
 
 /** A use of an item: acts on the body using it; the item is spent when it succeeds. */
@@ -111,7 +114,7 @@ export interface Content {
 const BODY_KEYS = [ 'bag', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
-const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health' ];
+const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health', 'temperature' ];
 
 const NEEDS: NeedDef[] = [];
 const ITEMS: ItemDef[] = [];
