@@ -47,15 +47,17 @@ import './content/index.ts';
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
 // Each tick: the needs fall and the body temperature moves in the air where each body stands
-// (warmth.ts), the states each body is in are found again (states.ts: one starting or
-// ending is an event, and works the abilities out again), its health is harmed or recovers by them
-// (health.ts), each body walks a step (at its walking speed: abilities.ts) and its action advances
-// (once its condition held: actions.ts), those whose health ran out and those who reached their
-// lifespan die (life.ts; what they were doing ends interrupted, their cause of death recorded), then the temporary trigger asks the agent for a thought for every
-// islander with nothing under way (no action, no walk) and no thought in flight. An agent that
-// answers at once (the stand-in) acts within the tick, so a game with it is deterministic for a
-// seed; a slow one acts when it answers, through the same entrance (agent.ts `act`), which refuses
-// the answer of an islander who died meanwhile.
+// (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
+// a step (at its walking speed: abilities.ts) and its action advances (once its condition held:
+// actions.ts). Those whose health ran out and those who reached their lifespan die (life.ts; what
+// they were doing ends interrupted, their cause of death recorded), then the temporary trigger asks
+// the agent for a thought for every islander with nothing under way (no action, no walk) and no
+// thought in flight. An agent that answers at once (the stand-in) acts within the tick, so a game
+// with it is deterministic for a seed; a slow one acts when it answers, through the same entrance
+// (agent.ts `act`), which refuses the answer of an islander who died meanwhile. Last, the states
+// each body is in are found again (states.ts: one starting or ending is an event and works the
+// abilities out again), as they are after an answer or the debug panel changes a body between
+// ticks: between ticks an islander's states are always its body's.
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
@@ -254,8 +256,9 @@ export class Sim {
 			const fell = fallNeeds( v.needs, air );
 			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			stepTemperature( v, air, bearableRange( this, v ) );
-			this.feel( v );
-			const health = stepHealth( v, this.statesOf( v ), state.systems.clock.tick );
+			// the harms of the states the body is in now; walking and acting by the abilities as of
+			// the last tick's end
+			const health = stepHealth( v, statesOf( v ), state.systems.clock.tick );
 			this.healing.set( v.id, health.perDay );
 			if ( health.cause ) this.fatal.set( v.id, health.cause );
 			holdAction( this, v );
@@ -264,8 +267,10 @@ export class Sim {
 
 		}
 		if ( this.fatal.size > 0 || state.villagers.some( ( v ) => ageOf( v, state.systems.clock.tick ) >= v.lifespan ) ) this.die();
-		if ( ! this.agent ) return;
-		for ( const v of state.villagers ) if ( ! v.action && ! v.path && ! this.thoughts.has( v.id ) ) this.think( v.id );
+		if ( this.agent ) for ( const v of state.villagers ) if ( ! v.action && ! v.path && ! this.thoughts.has( v.id ) ) this.think( v.id );
+		// the states found at the tick's end, after what the agent did, so between ticks they are
+		// the bodies' own
+		for ( const v of state.villagers ) this.feel( v );
 
 	}
 
@@ -358,11 +363,13 @@ export class Sim {
 	}
 
 	/** Set an islander's need (the debug panel's), within 0..NEED_MAX (needs.ts); a fall to the
-	 * critical line is an event, as when it falls by itself. */
+	 * critical line is an event, as when it falls by itself, and the states follow at once. */
 	setNeed( id: EntityId, need: string, value: number ): void {
 
 		const v = this.villager( id );
-		if ( v && setNeed( v.needs, need, value ) ) this.emit( { kind: 'need', tick: this.state.systems.clock.tick, who: id, need } );
+		if ( ! v ) return;
+		if ( setNeed( v.needs, need, value ) ) this.emit( { kind: 'need', tick: this.state.systems.clock.tick, who: id, need } );
+		this.feel( v );
 
 	}
 
@@ -442,7 +449,10 @@ export class Sim {
 
 			const body = this.villager( id );
 			if ( body ) body.noticed = body.noticed.filter( ( n ) => ! taken.has( n ) );
-			return act( this, id, calls );
+			const results = act( this, id, calls );
+			// an answer between ticks may change the body (eating): its states follow
+			if ( body && this.villager( id ) ) this.feel( body );
+			return results;
 
 		};
 		const answer = this.agent.think( perception, v.id );
