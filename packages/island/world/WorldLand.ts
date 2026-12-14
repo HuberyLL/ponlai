@@ -13,17 +13,17 @@ import { placeOnLand, type LandPlacement, type PlantOptions } from './LandPlacem
 // terrain's rasters (Terrain.ts: the land lattice's own distance, beyond the lattice growing with
 // the distance from its edge, its blurs and the coast's shares) and the far floor's grid, the
 // terrain's ground on the far floor's lattice from that distance; and what stands on the land,
-// placed from the land and its grids alone (LandPlacement.ts: the culms and the island's plants,
-// by the page's plant options). The chunks' worker builds the world's land from it (chunkWorker.ts
-// `buildLand`), and the headless game its ground (the game's sim/grid.ts), so both stand on the
-// same heights and hold the same plants.
+// placed from the land and its grids alone (LandPlacement.ts: the culms, the island's plants and
+// the roster of the resources among them, by the page's plant options). The chunks' worker builds
+// the world's land from it (chunkWorker.ts `buildLand`), and the headless game its ground (the
+// game's sim/grid.ts), so both stand on the same heights and hold the same plants and resources.
 
 export interface WorldLand {
 	land: LandLattice;
 	grids: WorldGrids;
 	// which of the seed's candidates the check kept (Playability.ts)
 	candidate: number;
-	// what stands on it (LandPlacement.ts)
+	// what stands on it and its roster of resources (LandPlacement.ts, Resources.ts)
 	placed: LandPlacement;
 }
 

@@ -2,11 +2,12 @@ import type { Bounds } from '../../render/data.ts';
 import { plantCulms, withPlanting, type CulmSite } from './BambooGroves.ts';
 import { plantLand, type IslandPlants } from './IslandPlants.ts';
 import { LAND, type LandLattice } from './LandLattice.ts';
+import { rosterOf, type Resource } from './Resources.ts';
 import { landRimDistance } from './RimGround.ts';
 import { SEABED_TILE } from './SeabedTile.ts';
 import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, LAND_REACH, type WorldGrids } from './WorldShapes.ts';
 
-// What stands on a land, placed from the land and its grids alone: the culms and the island's plants.
+// What stands on a land, placed from the land and its grids alone: the culms, the island's plants and the roster of resources.
 //
 // The land's placement: the bamboo's culms (BambooGroves.ts `plantCulms`) and the island's other
 // plants but the shade's last lattice (IslandPlants.ts `plantLand`), from the land, its grids and
@@ -27,6 +28,9 @@ import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, 
 //   (Bamboo.ts `islandCulms`, IslandPlants.ts `plantIsland`).
 // - Its options (`PlantOptions`) are the page's: `plants=off` (none) and the groves' look
 //   (`bamboo=`), set for the placement alone (BambooGroves.ts `withPlanting`).
+// - The roster (`resources`) is what of it the game's rules may take, listed from these lists
+//   (Resources.ts `rosterOf`, whose header maps the draw lists to it), so the page and the headless
+//   game read the same one from the land's record.
 // Plain numbers and no three.js.
 
 /** The options that change the placement: whether the land holds its plants (`plants=off`) and the
@@ -34,10 +38,12 @@ import { buildFootprint, coastGround, groundDistance, landHeight, ISLAND_REACH, 
 export interface PlantOptions { plants?: boolean; bamboo?: string | null }
 
 /** What stands on a land from the land alone: the culms (in the chunks' order, then the lattice's
- * rows) and the island's plants but the shade's last lattice, each foot on the land's height. */
+ * rows) and the island's plants but the shade's last lattice, each foot on the land's height, and
+ * the roster of the resources among them. */
 export interface LandPlacement {
 	culms: CulmSite[];
 	plants: IslandPlants;
+	resources: Resource[];
 }
 
 /** What stands on `land` with its `grids` (see the header). */
@@ -48,7 +54,7 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 	return withPlanting( grids.terrain, { plants, bamboo }, () => {
 
 		const culms: CulmSite[] = [];
-		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0 } ) };
+		if ( ! fp ) return { culms, plants: plantLand( { terrain: grids.terrain, box: { x0: 0, z0: 0, x1: 0, z1: 0 }, rim: () => 0, height: () => 0, sand: () => 0 } ), resources: [] };
 		const rim = landRimDistance( fp ), height = ( x: number, z: number ) => landHeight( fp, x, z );
 		// the chunks that may hold the island, in the chunks' order
 		const reach = ISLAND_REACH + LAND.cell, b = fp.bounds, T = SEABED_TILE;
@@ -72,7 +78,7 @@ export function placeOnLand( land: LandLattice, grids: WorldGrids, { plants = tr
 
 			},
 		} );
-		return { culms, plants: placed };
+		return { culms, plants: placed, resources: rosterOf( culms, placed ) };
 
 	} );
 
