@@ -353,13 +353,13 @@ export function floorKinds(): FloorKind[] {
 		},
 		{
 			name: 'table coral', regrow: true, casts: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
-			farthest: { geometry: () => G.tableCoralGeometry( 'farthest' ), pixels: 24 },
+			farthest: { geometry: () => G.tableCoralGeometry( 'farthest' ), pixels: 48 },
 			scale: [ 0.6, 2.5 ], radius: 0.5,
 			warp: 0.18, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: TIER_MOST, rise: TIER_RISE },
 		},
 		{
 			name: 'branching coral', regrow: true, palette: FS.BRANCHING_CORAL, paint: thicketPaint( FS.BRANCHING_CORAL.rough ), geometry: G.branchingCoralGeometry, lod: true, lodPixels: 320,
-			farthest: { geometry: () => G.branchingCoralGeometry( 'farthest' ), pixels: 40 },
+			farthest: { geometry: () => G.branchingCoralGeometry( 'farthest' ), pixels: 80 },
 			scale: [ 0.45, 1.5 ], radius: 1,
 			warp: 0.2, tall: 0.2,
 		},
