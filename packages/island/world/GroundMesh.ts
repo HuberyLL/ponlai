@@ -12,6 +12,13 @@
 // wall's rock, lowered there (WorldShapes.ts `groundUnderWall`), so the two meet where the rock
 // enters the ground, as rock meshes set into terrain do; the ground's triangles wholly inside the
 // rock are left out.
+// The ground's normals are its heights' central differences, as the tiles take them, but at a
+// vertex out of the rock beside a height inside it, which takes the one-sided difference toward its
+// open side: the ground lowered under the wall is hidden, and its rise back to the meadow (3.4 to
+// 4.4 m in from the coast) would tip the normal of the meadow's vertex at its crest to about 0.55
+// up, which the material reads as a slope too steep for turf, drawing bare stone in a row along
+// every cliff. The cut points keep the tiles' normals, so the ground and the tiles still meet
+// without a seam.
 
 import { meanCurvature } from './SurfaceNets.ts';
 import { compactMesh } from './IslandSimplify.ts';
@@ -68,10 +75,29 @@ export function groundMesh( sdf: SDF, { own, height, land, aoSdf, contactVisibil
 
 	}
 	cuts.forEach( ( c, j ) => { cutPoint( lattice, c, positions, ( n + j ) * 3 ); cutNormal( normals, c, n + j ); } );
-	// the owned cells' triangles but those wholly inside the cliff's rock (the ground lowered under
-	// its wall)
+	// which heights lie inside the cliff's rock (the ground lowered under its wall), apron included,
+	// at the lattice's own float32 positions
+	const hidden = new Uint8Array( mx * ( nz + 2 ) );
+	for ( let k = 0; k < nz + 2; k ++ ) for ( let i = 0; i < mx; i ++ ) {
+
+		const c = k * mx + i;
+		hidden[ c ] = sdf.rock!( Math.fround( ( i0 + i - 1 ) * step ), Math.fround( h[ c ] ), Math.fround( ( k0 + k - 1 ) * step ) ) < - STAND ? 1 : 0;
+
+	}
+	// A vertex out of the rock beside a height inside it takes its slope from its open side alone
+	// (the header). The cut points keep the plain differences above, as the tiles give them.
+	for ( let k = 0; k < nz; k ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const c = ( k + 1 ) * mx + i + 1;
+		if ( hidden[ c ] || ! ( hidden[ c - 1 ] || hidden[ c + 1 ] || hidden[ c - mx ] || hidden[ c + mx ] ) ) continue;
+		const open = ( a: number, b: number ) => hidden[ a ] && ! hidden[ b ] ? 2 * h[ c ] - h[ b ] : h[ a ];
+		normalOf( normals, ( k * nx + i ) * 3, open( c - 1, c + 1 ), open( c + 1, c - 1 ), open( c - mx, c + mx ), open( c + mx, c - mx ) );
+
+	}
+	// the owned cells' triangles but those wholly inside the cliff's rock
 	const buried = new Uint8Array( total );
-	for ( let v = 0; v < total; v ++ ) {
+	for ( let k = 0; k < nz; k ++ ) for ( let i = 0; i < nx; i ++ ) buried[ k * nx + i ] = hidden[ ( k + 1 ) * mx + i + 1 ];
+	for ( let v = n; v < total; v ++ ) {
 
 		const x = positions[ v * 3 ], y = positions[ v * 3 + 1 ], z = positions[ v * 3 + 2 ];
 		buried[ v ] = sdf.rock!( x, y, z ) < - STAND ? 1 : 0;
