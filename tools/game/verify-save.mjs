@@ -1,8 +1,9 @@
-// Checks the game's save: a round trip of the simulation, the save file and a session read back, asserted.
+// Checks the game's save: its round trips, its shape, its defaults, its upgrade chain and the sample saves.
 //
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs, saves it
 // and asserts what the save promises. Run it after a change to what is saved or how
-// (packages/game/save.ts, Session.ts, Chronicle.ts, sim/Sim.ts's state); it is part of
+// (packages/game/save.ts, migrations.ts, Session.ts, Chronicle.ts, sim/Sim.ts's state) and after
+// a sample save is added to tools/game/saves/ (its README says when); it is part of
 // `npm run check`. The rules themselves are tools/game/verify-game.mjs, which also saves in the
 // middle of what it plays (a game with its dead, a follow, content of its own).
 //
@@ -34,6 +35,19 @@
 //   at its start after the needs it has, which keep their levels, and it falls with them; a need
 //   missing from one body is filled alike; taken away, the need stays in the bodies of a save and
 //   saves back unchanged, nothing reading it.
+// - The upgrade chain (packages/game/migrations.ts), with a chain of the check's own over a save
+//   made two formats older by hand (the clock under another name, a thing of a kind since removed):
+//   each step runs once, in order, carrying it to the save it was made from with the record's
+//   entry the step adds; a save of the current format runs none; a chain that lacks a step, a step
+//   that throws and a format past the current one read as another format's, and a format that is
+//   not a whole number as broken; the game's own chain, empty, reads the older save as another
+//   format's. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   older format and one this build cannot read; never one of the current format.
+// - The sample saves (`checkSample`, on each file in tools/game/saves/, and on saves made here):
+//   readable through the game's chain, named after the version that wrote it, loaded on its own
+//   world and saved back the same, then played on three days twice alike with nothing JSON does
+//   not keep. Faults planted in the saves made here fail it: an older format the chain lacks a step
+//   for, a name of another version, an id twice, a need that is not a number.
 // - A session read back from a save (packages/game/Session.ts): the simulation and the record as
 //   written, both playing on as the original; no save and another format's save read as none.
 //
@@ -51,7 +65,11 @@ import { act } from '../../packages/game/sim/agent.ts';
 import { register } from '../../packages/game/sim/registry.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
-import { SAVE_FORMAT, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { OLDER_KEY, SAVE_FORMAT, UNREAD_KEY, backupKey, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { MIGRATIONS } from '../../packages/game/migrations.ts';
+import { worldLand } from '../../packages/island/world/WorldLand.ts';
+import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { HOUR, VERSION, farthestOpen, input, placeFirst, run } from './game-fixture.mjs';
@@ -392,6 +410,189 @@ function unkept( value, path = '' ) {
 	assert.equal( other.read( null ), null, 'no save' );
 	assert.equal( other.read( JSON.stringify( { ...JSON.parse( json ), format: SAVE_FORMAT + 1 } ) ), null, 'another format\'s save' );
 	console.log( `session: ${ json.length } bytes with ${ record.entries.length } record entries, read back into another session and played on the same; no save and another format's refused` );
+
+}
+
+// ------------------------------------------------------------------ the upgrade chain
+
+// a save made two formats older by hand, carried back by a chain of the check's own: a rename and
+// a removal, which says so in the record
+const rename = ( object, from, to ) => Object.fromEntries( Object.entries( object ).map( ( [ k, v ] ) => [ k === from ? to : k, v ] ) );
+const chained = ( () => {
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 8 } ) );
+	placeFirst( session.sim );
+	session.advance( 1, 24 );
+	const now = session.save( 'fair', VERSION );
+	const old = JSON.parse( now );
+	old.format = SAVE_FORMAT - 2;
+	old.systems = rename( old.systems, 'clock', 'time' );
+	old.things.push( { id: 'kiln1', kind: 'kiln', state: { x: 1, z: 2 } } );
+	const ran = [];
+	const chain = {
+		[ SAVE_FORMAT - 2 ]: ( save ) => {
+
+			ran.push( save.format );
+			save.systems = rename( save.systems, 'time', 'clock' );
+			return save;
+
+		},
+		[ SAVE_FORMAT - 1 ]: ( save ) => {
+
+			ran.push( save.format );
+			save.things = save.things.filter( ( t ) => t.kind !== 'kiln' );
+			save.record.entries.push( { kind: 'removed', tick: save.systems.clock.tick, who: 'island', text: 'kiln' } );
+			return save;
+
+		},
+	};
+	return { now, old: JSON.stringify( old ), chain, ran };
+
+} )();
+
+{
+
+	const { now, old, chain, ran } = chained;
+	const carried = inspectSave( old, chain );
+	assert.equal( carried.kind, 'readable', 'an older save is carried through the chain' );
+	assert.equal( carried.from, SAVE_FORMAT - 2, 'from the format it was written in' );
+	assert.deepEqual( ran, [ SAVE_FORMAT - 2, SAVE_FORMAT - 1 ], 'each step once, in order, given its own format' );
+	const entry = carried.save.record.entries.pop();
+	assert.deepEqual( entry, { kind: 'removed', tick: JSON.parse( now ).systems.clock.tick, who: 'island', text: 'kiln' }, 'the removal said in the record' );
+	assert.equal( JSON.stringify( carried.save ), now, 'to the save it was made from, its keys in their places' );
+	assert.equal( JSON.stringify( inspectSave( old, chain ).save ), JSON.stringify( inspectSave( old, chain ).save ), 'the same text carried twice alike' );
+	ran.length = 0;
+	const current = inspectSave( now, chain );
+	assert.deepEqual( [ current.kind, current.from, ran ], [ 'readable', SAVE_FORMAT, [] ], 'a save of the current format runs no step' );
+	assert.deepEqual( inspectSave( old ), { kind: 'unreadable', why: 'version' }, 'the game\'s own chain, empty, does not read it' );
+	assert.deepEqual( inspectSave( old, { [ SAVE_FORMAT - 2 ]: chain[ SAVE_FORMAT - 2 ] } ), { kind: 'unreadable', why: 'version' }, 'nor a chain that lacks a step' );
+	const report = console.error;
+	console.error = () => undefined;
+	try {
+
+		assert.deepEqual( inspectSave( old, { ...chain, [ SAVE_FORMAT - 1 ]: () => {
+
+			throw new Error( 'planted' );
+
+		} } ), { kind: 'unreadable', why: 'version' }, 'a step that throws: another format\'s, not an error' );
+
+	} finally {
+
+		console.error = report;
+
+	}
+	assert.deepEqual( inspectSave( old, { ...chain, [ SAVE_FORMAT - 1 ]: () => null } ), { kind: 'unreadable', why: 'version' }, 'a step that returns no save' );
+	const file = JSON.parse( now );
+	for ( const format of [ SAVE_FORMAT + 0.5, 0, - 1 ] ) assert.deepEqual( inspectSave( JSON.stringify( { ...file, format } ), chain ), { kind: 'unreadable', why: 'broken' }, `format ${ format }` );
+	assert.deepEqual( inspectSave( JSON.stringify( { ...file, format: SAVE_FORMAT + 1 } ), chain ), { kind: 'unreadable', why: 'version' }, 'a later format' );
+
+	// what a save over the slot keeps aside first
+	assert.equal( backupKey( carried ), `${ OLDER_KEY }${ SAVE_FORMAT - 2 }`, 'a save carried from an older format, under that format' );
+	assert.equal( backupKey( inspectSave( 'not json' ) ), UNREAD_KEY, 'one this build cannot read' );
+	assert.equal( backupKey( current ), null, 'not one of the current format' );
+	assert.equal( backupKey( inspectSave( null ) ), null, 'nor an empty slot' );
+	console.log( `chain: a save two formats back carried step by step to the save it was made from, the removal recorded; missing, throwing and empty steps and later formats refused; older and unreadable saves kept aside before a save over them` );
+
+}
+
+// ------------------------------------------------------------------ the sample saves
+
+// the island of each world a sample names, made once
+const islands = new Map( [ [ `${ input.world.size } ${ input.world.seed }`, input ] ] );
+function islandOf( world ) {
+
+	const key = `${ world.size } ${ world.seed }`;
+	if ( ! islands.has( key ) ) {
+
+		const { land, grids } = worldLand( seedOf( world.seed ), world.size );
+		islands.set( key, { land, grids, world: { seed: world.seed, size: world.size } } );
+
+	}
+	return islands.get( key );
+
+}
+
+/** Whether a sample save holds what every public version's save must: null when it does, else why
+ * not. It reads through `chain` (the game's), is named after the version that wrote it
+ * (v<game>.json), loads on its own world (made in node from its land: the walkable ground the page
+ * takes from its chunks is the same cells, sim/grid.ts) and saves back the same, then plays on three
+ * days with the stand-in twice alike, holding nothing JSON does not keep. */
+function checkSample( text, name, chain = MIGRATIONS ) {
+
+	const slot = inspectSave( text, chain );
+	if ( slot.kind !== 'readable' ) return `it cannot be read (${ slot.kind === 'unreadable' ? slot.why : 'empty' })`;
+	const { world, game } = slot.save;
+	if ( name !== `v${ game }.json` ) return `it is named ${ name }, and was written by ${ game }`;
+	const island = islandOf( world );
+	const load = ( json ) => {
+
+		const session = new Session( island, new StandInAgent() );
+		const saved = session.read( json );
+		if ( ! saved ) return null;
+		session.install( saved.sim, saved.record );
+		return session;
+
+	};
+	let a;
+	try {
+
+		const first = load( JSON.stringify( slot.save ) );
+		if ( ! first ) return 'it is not read on its own world';
+		a = first.save( null, game );
+		if ( load( a ).save( null, game ) !== a ) return 'it does not save back the same';
+
+	} catch ( error ) {
+
+		return `it cannot be loaded: ${ error.message }`;
+
+	}
+	const played = [];
+	for ( let run = 0; run < 2; run ++ ) {
+
+		const session = load( a );
+		for ( let hour = 0; hour < 3 * 24; hour ++ ) session.advance( 1, 24 );
+		const lost = [ ...unkept( session.sim.state ), ...unkept( session.record.save() ) ];
+		if ( lost.length > 0 ) return `played on, it holds values JSON does not keep (${ lost.slice( 0, 3 ).join( ', ' ) })`;
+		played.push( session.save( null, game ) );
+
+	}
+	return played[ 0 ] === played[ 1 ] ? null : 'it plays on differently twice';
+
+}
+
+{
+
+	// a sample made here, and faults planted in it
+	const { now, old, chain } = chained;
+	const name = `v${ VERSION }.json`;
+	assert.equal( checkSample( now, name ), null, 'a save of today passes as a sample' );
+	assert.equal( checkSample( old, name, chain ), null, 'and one carried from an older format by its chain' );
+	const planted = {
+		'an older format the chain lacks a step for': checkSample( old, name ),
+		'a name of another version': checkSample( now, 'v0.0.1.json' ),
+		'an id twice': ( () => {
+
+			const twice = JSON.parse( now );
+			twice.things.at( - 1 ).id = twice.things[ 0 ].id;
+			return checkSample( JSON.stringify( twice ), name );
+
+		} )(),
+		'a need that is not a number': ( () => {
+
+			const odd = JSON.parse( now );
+			odd.things[ 0 ].state.needs.satiety = 'eighty';
+			return checkSample( JSON.stringify( odd ), name );
+
+		} )(),
+	};
+	for ( const [ fault, why ] of Object.entries( planted ) ) assert.equal( typeof why, 'string', `a sample with ${ fault } fails` );
+
+	// the samples of the public versions: each holds, and stays as it was written
+	const folder = new URL( './saves/', import.meta.url );
+	const samples = readdirSync( folder ).filter( ( f ) => f.endsWith( '.json' ) ).sort();
+	for ( const file of samples ) assert.equal( checkSample( readFileSync( new URL( file, folder ), 'utf8' ), file ), null, `the sample ${ file }` );
+	console.log( `samples: ${ samples.length } in tools/game/saves/; a save made here passes, as does one carried by its chain; planted faults fail it (${ Object.values( planted ).join( '; ' ) })` );
 
 }
 

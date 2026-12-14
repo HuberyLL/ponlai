@@ -7,7 +7,7 @@ import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, typ
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { newGame } from './sim/Sim.ts';
-import { SAVE_KEY, UNREAD_KEY, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
+import { SAVE_KEY, backupKey, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -58,8 +58,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // number, in one slot (Session.save, save.ts, which says what is saved and how a save carries over
 // to the next build). Where the app keeps it (`keepsSave`: not in an automated browser) the game resumes it at
 // start and saves the player's game every few minutes (the player's setting; a crash loses at most that much play) while the page shows (only when something changed), and
-// when the page is hidden or left; a save it cannot read is copied aside before the first save
-// over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
+// when the page is hidden or left; a save it cannot read, or one carried from an older format, is
+// copied aside before the first save over it. The player's game is one resumed or begun by the player (`resumed`): the game behind
 // the title before the player plays (a new game on the world the page loaded) is never saved. A
 // world the address names (`seed`, `size`) other than the saved game's never saves over it, unless
 // `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
@@ -363,12 +363,13 @@ export class Game {
 
 		try {
 
-			// a save this build cannot read is kept aside, never lost unseen
-			const old = readSlot();
-			if ( old !== null && this.slot().kind === 'unreadable' ) {
+			// a save this build cannot read, or one carried from an older format, is kept aside as it
+			// was read, never lost unseen (save.ts backupKey)
+			const old = readSlot(), aside = backupKey( this.slot() );
+			if ( old !== null && aside !== null ) {
 
-				localStorage.setItem( UNREAD_KEY, old );
-				console.warn( `The saved game could not be read by this build: kept as ${ UNREAD_KEY }` );
+				localStorage.setItem( aside, old );
+				console.warn( `The saved game was kept as ${ aside } before this save over it` );
 
 			}
 			localStorage.setItem( SAVE_KEY, json );
