@@ -215,7 +215,7 @@ perception, the bag rules and the interface.
 
 Each system of the game's rules changes only its own part of the state:
 
-- the items system changes what a bag or a store holds (`transfer`, `bring`, `spend`);
+- the items system changes what a bag, a store or a pile holds (`transfer`, `bring`, `spend`);
 - the needs rule changes the needs (an item's use raises one through `raiseNeed`);
 - the buildings system changes the sites and the work on them;
 - the people system changes what an islander heard and was given.

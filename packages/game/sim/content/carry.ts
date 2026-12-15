@@ -1,0 +1,48 @@
+import { bagOf, count, fits, itemCount, transfer } from '../items.ts';
+import { clearPile, dropAt, pileStore } from '../piles.ts';
+import { register } from '../registry.ts';
+import type { PileState } from '../types.ts';
+
+// Putting down and picking up: `put` at the ground, wherever one stands, and `take` at a pile.
+//
+// Putting things down and picking them up again, as a chest's `put` and `take` (chest.ts) on the
+// ground (piles.ts):
+//
+// - `put` ( { item, count = 1 } ) at the ground (content/sleep.ts: every islander stands at it),
+//   instant: what the islander carries falls at its feet, and what that cell cannot take on the
+//   nearest cells that can, so it always succeeds for what the bag holds.
+// - `take` ( { item, count = 1 } ) at a pile, instant: refused whole when the pile holds fewer, or
+//   when the islander cannot carry them all (items.ts, the load limit). A pile taken empty is gone.
+
+register( { options: [
+	{ id: 'put', at: 'ground', make: () => ( {
+		open: () => true,
+		start: ( sim, body, args ) => {
+
+			const what = itemCount( args );
+			if ( typeof what === 'string' ) return { ok: false, reason: what };
+			const bag = bagOf( sim, body );
+			const carried = count( bag.items, what.item );
+			if ( carried < what.n ) return { ok: false, reason: `the bag holds ${ carried } ${ what.item }` };
+			dropAt( sim, bag, body.pos, what.item, what.n );
+			return { ok: true, value: `put ${ what.n } ${ what.item } down` };
+
+		},
+	} ) },
+	{ id: 'take', at: 'pile', make: ( pile: PileState ) => ( {
+		open: () => true,
+		start: ( sim, body, args ) => {
+
+			const what = itemCount( args );
+			if ( typeof what === 'string' ) return { ok: false, reason: what };
+			const bag = bagOf( sim, body ), store = pileStore( pile );
+			const lying = count( store.items, what.item );
+			if ( lying < what.n ) return { ok: false, reason: `${ pile.id } holds ${ lying } ${ what.item }` };
+			if ( ! fits( bag, what.item, what.n ) ) return { ok: false, reason: 'too heavy to carry' };
+			transfer( sim, store, bag, what.item, what.n );
+			clearPile( sim, pile );
+			return { ok: true, value: `took ${ what.n } ${ what.item } from ${ pile.id }` };
+
+		},
+	} ) },
+] } );

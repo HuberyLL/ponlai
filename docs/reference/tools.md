@@ -162,7 +162,8 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How an islander's needs, body temperature, health and states run over a game, as a chart; several runs on one | `tools/game/plot-curves.mjs` |
 | The game's simulation, session and rules' structure | `tools/game/verify-game.mjs` |
 | An islander's body: attributes, abilities, states, health and causes of death | `tools/game/verify-islanders.mjs` |
-| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
+| The items' weights: the load limit by strength and states, the walk a load slows, the bag's and the chest's capacity in kilograms, putting down, the piles on the ground, what the dead carried | `tools/game/verify-items.mjs` |
+| What holds at every tick of any game: ranges, states and abilities as the body's, the dead and their causes, health lost only to harm, the items adding up and the piles' shape, a save's round trip, the same seed's replay | `tools/game/verify-invariants.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the sample saves | `tools/game/verify-save.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |

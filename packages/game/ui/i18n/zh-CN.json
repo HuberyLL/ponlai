@@ -73,7 +73,7 @@
 	"tag": {
 		"bag": "行囊",
 		"slot": "{{name}} {{count}}",
-		"empty": "空"
+		"load": "{{load}} / {{limit}} 公斤"
 	},
 	"speak": {
 		"title": "说话"

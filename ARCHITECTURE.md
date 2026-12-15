@@ -168,7 +168,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/island/look/` | The island's values for the look's tables. |
 | `packages/island/debug/` | The wind's arrows and probe, and the chunks' borders. |
 | `packages/game/` | The game's session, record, save, browser host and placement. |
-| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, and the events. |
+| `packages/game/sim/` | The headless rules: the islanders and their bodies (attributes, needs, states, health, warmth), their actions and places, the items they carry, store and put down, and the events. |
 | `packages/game/sim/content/` | The game's content as registered definitions. |
 | `packages/game/view/` | The game drawn into the scene. |
 | `packages/game/ui/` | The player's interface, with its text in `i18n/`. |

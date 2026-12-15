@@ -81,9 +81,12 @@ written once in the header of the module named, to be tuned together.
   person are weaker and slower than they were at their peak (`packages/game/sim/attributes.ts`).
 - An ability is what the islander can do now, as a share of an ordinary adult at their peak: its
   attribute as it is now, times the effect of each state it is in. Walking speed is the athletics
-  ability; each kind of work names the attribute it leans on (fishing dexterity, building
-  strength), so a deft fisher catches sooner and a strong builder builds faster
-  (`packages/game/sim/abilities.ts`).
+  ability, slowed by the load carried ([Items](#items)); each kind of work names the attribute it
+  leans on (fishing dexterity, building strength), so a deft fisher catches sooner and a strong
+  builder builds faster (`packages/game/sim/abilities.ts`).
+- What an islander can carry, the load limit, comes from strength: 30 kg for an ordinary adult at
+  their peak, times their strength ability, so hunger, tiredness, cold, heat and illness lower it
+  as they lower work, and a child carries little.
 
 ### Needs
 
@@ -202,7 +205,8 @@ by the thing, so new content adds places and items with their own options, never
   the body's job, not the mind's. A person moves, so the body keeps following them until it is
   beside them.
 - `do` runs one of the actions the islander's current place offers: fish at the shore, put in or
-  take out at the chest, build at a construction site. Fishing is an option of a place, not a verb
+  take out at the chest, put down on the ground wherever one stands, take from a pile on the
+  ground, build at a construction site. Fishing is an option of a place, not a verb
   of the islander, so a new kind of place, or a new option at one, is a definition and needs no
   new rule. Where several places are at hand, `do` may name the one it means.
 - `use` uses an item the islander carries (eat a fish), and spends it. A new item is a definition
@@ -219,7 +223,7 @@ is a place that moves, and offers its options to whoever stands beside them.
   notices it: who said what, and when. Words are the only way to ask, agree or refuse; nothing else
   needs the other's consent.
 - **Giving**: `do( give )` beside someone hands them items from the bag. A giver gives only what
-  they carry, and a full bag cannot take more, so then the gift is refused and stays with the giver.
+  they carry, and one who cannot carry it all refuses the whole gift, which stays with the giver.
   The one given to notices who gave them what.
 - **Following**: `do( follow )` beside someone keeps a step or two behind them wherever they walk,
   until a new action replaces it or the one followed is gone.
@@ -242,30 +246,47 @@ is a place that moves, and offers its options to whoever stands beside them.
 
 ### Items
 
-- Each islander carries a small bag: a few items, and items of a kind stack. What is picked or
-  caught goes into the bag; a full bag refuses it.
+Items are things in the world, where they lie, never a count for the whole island: the interface
+shows no row of the island's resources.
+
+- Weight is the one measure: each kind of item weighs what its real size does (a fish 1 kg), and
+  a bag, a chest and a cell of the ground each hold at most a weight in kilograms, all kinds
+  together. A chest holds 100 kg.
+- Each islander carries a bag up to their load limit ([Attributes and
+  abilities](#attributes-and-abilities)); items of a kind stack. What is caught, taken or given
+  goes into the bag only if all of it can be carried; otherwise it is refused whole. When the load
+  limit falls below the load (a tired islander), nothing falls out.
+- The load slows walking: in a straight line from nothing carried to six tenths of the speed at
+  the load limit, and no slower past it.
 - A chest is a place that holds more; the islander puts in and takes out there.
+- Items can lie on the ground: a pile holds one kind on a half-metre cell, at most 50 kg. What is
+  put down falls at the feet, and what that cell cannot take on the nearest cells that can, never
+  under a trunk, a stone or a building, so nothing put down is lost. A pile blocks no one, and a
+  blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
+  holds from afar; taken empty, it is gone.
+- When an islander dies, what they carried falls where they stood.
 
 ### Rules and beliefs
 
-What decides an outcome is a rule with a number: capacities, counts, how long an action takes, the
-chance of a catch, walking speed, a need's level. What an islander knows and believes is not a
-number: distances, routes, how far or hard something is. Perception shows the numbers that decide
-outcomes, such as a site's progress and the body's needs, and never the positions.
+What decides an outcome is a rule with a number: weights and capacities, counts, how long an
+action takes, the chance of a catch, walking speed, a need's level. What an islander knows and
+believes is not a number: distances, routes, how far or hard something is. Perception shows the
+numbers that decide outcomes, such as a site's progress and the body's needs, and never the
+positions.
 
 ### Perception
 
 An islander perceives what a person would, not the world's state:
 
 - **seen**: the places, people and things in sight, and what shows on them: a site's progress, a
-  chest's contents while at it, a person's name, age and what they are doing. Never a person's
-  needs or bag, and no positions or distances.
+  chest's contents while at it, a pile's contents, a person's name, age and what they are doing.
+  Never a person's needs or bag, and no positions or distances.
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **noticed**: what others did to them since their last thought: the words heard, what was handed
   to them.
 - **the body**: the needs and health as numbers, how warm they feel as a word (freezing, chilly,
-  comfortable, warm, overheated), the states they are in, the bag's contents and what they are
-  doing.
+  comfortable, warm, overheated), the states they are in, the bag's contents, what it weighs and
+  what they can carry (kilograms to a tenth), and what they are doing.
 - **the time**: the day and the time of day.
 
 ## Not now

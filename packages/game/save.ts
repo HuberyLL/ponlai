@@ -15,9 +15,11 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 //   version of the generator that made its land (island/world/WorldSeed.ts).
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
 // - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
-//   the seeded generator, the list of the dead (each with what they died of), the buildings' count.
+//   the seeded generator, the list of the dead (each with what they died of), the buildings' count
+//   and the piles'.
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
-//   buildings (kind: the building's kind), in their order (sim/Sim.ts `save`).
+//   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
+//   order (sim/Sim.ts `save`).
 // - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
 //   each day).
 // The world itself is not saved: the app generates it again from its name before the game loads
@@ -82,7 +84,7 @@ export const UNREAD_KEY = 'ponlai.game.unread';
 export const OLDER_KEY = 'ponlai.game.format';
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 27;
+export const SAVE_FORMAT = 28;
 
 /** The world a save is played on: its name and the version of the generator that made its land. */
 export interface SavedWorld extends WorldName {
@@ -118,8 +120,8 @@ const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObj
 function coreSystems( systems: unknown ): systems is SimSystems {
 
 	if ( ! isObject( systems ) ) return false;
-	const { clock, rng, life, buildings } = systems;
-	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) && isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed );
+	const { clock, rng, life, buildings, piles } = systems;
+	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) && isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] );
 
 }
 

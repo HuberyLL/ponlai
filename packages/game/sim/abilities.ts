@@ -9,8 +9,15 @@ import type { Villager } from './types.ts';
 // leans on it (fishing on dexterity, building on strength: each kind of work names its attribute
 // where it is registered, content/). An ability is the attribute as it is now (its peak scaled by
 // age: attributes.ts) times the effect of each state the islander is in, multiplied.
-// More abilities join as a new key here (a load limit from strength, and the slowing of a heavy
-// load, come with the items' weights).
+// More abilities join as a new key here.
+//
+// The load: what an islander can carry (Sim.loadLimit) is LOAD_AT_PEAK kilograms times their
+// strength ability, so whatever slows their work (hunger, tiredness, cold, heat, illness) lowers it
+// too, and their age with their strength. What they carry slows their walking (`loadedWalk`, on
+// top of the walking ability): a factor falling in a straight line from 1 with nothing carried to
+// LOADED_WALK at the load limit, and no lower when they carry more (a load limit fallen below
+// what they carry drops nothing: items.ts). The load is read off the bag whenever a step is
+// walked (Sim.walkSpeed), so it is never kept.
 //
 // Abilities are not stored: the simulation works them out again on what changes them (a state
 // starting or ending, a birthday) and keeps them in memory meanwhile (Sim.ts `ability`), so a loaded
@@ -25,6 +32,11 @@ export type Effects = Readonly<Partial<Record<Ability, number>>>;
 export const ABILITIES: readonly Ability[] = [ 'walk', ...ATTRIBUTES ];
 /** the least an ability can be */
 export const ABILITY_MIN = 0.05;
+/** what an ordinary adult at their peak can carry (kg; first value) */
+export const LOAD_AT_PEAK = 30;
+/** what walking is at the load limit and above, as a share of walking with nothing carried (first
+ * value) */
+export const LOADED_WALK = 0.6;
 
 /** A body's abilities at a tick, in the states whose effects are given. */
 export function abilitiesOf( v: Pick<Villager, 'born' | 'attributes'>, tick: number, effects: readonly Effects[] ): Abilities {
@@ -45,5 +57,12 @@ export function abilitiesOf( v: Pick<Villager, 'born' | 'attributes'>, tick: num
 export function allWork( factor: number ): Effects {
 
 	return Object.fromEntries( ATTRIBUTES.map( ( a ) => [ a, factor ] ) );
+
+}
+
+/** What a load does to walking: 1 with nothing carried, LOADED_WALK at the load limit and above. */
+export function loadedWalk( load: number, limit: number ): number {
+
+	return 1 - ( 1 - LOADED_WALK ) * Math.min( 1, load / limit );
 
 }

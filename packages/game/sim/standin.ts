@@ -1,5 +1,5 @@
 import type { Agent, Perception, ToolCall } from './agent.ts';
-import { BAG_CAPACITY } from './items.ts';
+import { weightOfKind } from './items.ts';
 
 // A stand-in agent of plain rules that thinks for the islanders until the language model joins.
 //
@@ -27,8 +27,9 @@ import { BAG_CAPACITY } from './items.ts';
 //   kind), catch a second and carry it there until it holds STOCK (it sees what it holds only
 //   while standing at it, and remembers nothing); else wait a while.
 //
-// The fish is the only item there is, so a bag with no fish in it is never full. It never follows
-// anyone (the language model will).
+// It fishes only while it can carry another fish (its load and load limit, as it perceives them),
+// and never puts anything down or picks it up off the ground. It never follows anyone (the
+// language model will).
 //
 // What the player keeps an islander from (`refuses`, tools/game/play-game.mjs `--forbid`) it never
 // chooses: a rule whose call is refused does not apply, and the next one does, as a person kept from
@@ -131,9 +132,7 @@ export class StandInAgent implements Agent {
 
 		const bag = p.body.bag;
 		const carried = ( item: string ) => bag[ item ] ?? 0;
-		let inBag = 0;
-		for ( const item in bag ) inBag += bag[ item ];
-		const full = inBag >= BAG_CAPACITY;
+		const full = p.body.load + weightOfKind( 'fish' ) > p.body.loadLimit;
 		// a place under construction shows how far along it is; the chest counts once built
 		const site = p.seen.find( ( s ) => s.shows?.construction !== undefined );
 		const chest = p.seen.find( ( s ) => s.kind === 'chest' && s.shows?.construction === undefined );

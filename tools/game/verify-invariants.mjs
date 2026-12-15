@@ -2,10 +2,12 @@
 //
 // The stories (tools/game/play-game.mjs) show what happens to someone set up one way; this tries
 // the ways no one set up. It starts games from a seed with random islanders (sex, age, attributes,
-// needs, body temperature, health and lifespan drawn from the whole of their ranges), some in a
-// fixed air from far below to far above what a body bears, lets the stand-in agent play them, and
-// after every tick checks the rules that hold whatever happens. Run it after a change to the
-// islanders' rules (packages/game/sim); it is part of `npm run check` at its default size.
+// needs, body temperature, health, lifespan and the fish they carry drawn from the whole of their
+// ranges, past the load limit too), some in a fixed air from far below to far above what a body
+// bears and some with a chest placed, lets the stand-in agent play them while now and then one of
+// them is told to put something down or to take from a pile at hand (MISCHIEF), and after every
+// tick checks the rules that hold whatever happens. Run it after a change to the islanders' or the
+// items' rules (packages/game/sim); it is part of `npm run check` at its default size.
 //
 // Usage:
 //   node tools/game/verify-invariants.mjs [--games 4] [--days 1] [--seed 1]
@@ -27,6 +29,10 @@
 //   the cause of a harm a registered state declares.
 // - harm: health fell only if some state's harm held for the body as the tick harmed it (its needs
 //   fallen and its temperature moved in the air: needs.ts, warmth.ts), and rose only if none held.
+// - items: of each kind, what the bags, the stores and the piles on the ground hold together
+//   changed only by what the tick's catches brought and its eating spent (the outcomes' `moved` of
+//   `do fish` and `use`: items.ts); every pile holds one kind, at most PILE_CAPACITY, on an open
+//   cell of its own (piles.ts).
 // And every ROUND_TRIP and at the end, round trip: the game saved, loaded and saved again is the
 // same bytes. At
 // each game's end, same seed: the game played again from its seed ends in the same save, with the
@@ -35,11 +41,12 @@
 // Planted faults: before the games, each check is shown to fail. A short game is played and, after
 // a tick, one fault is made by hand (a need above its top, a body changed with its states left as
 // they were, an attribute changed with its abilities left, health 0 left alive, a death without a
-// cause, health lost with nothing harming, a value a load replaces, a replay that drifts); each
+// cause, health lost with nothing harming, a fish lost from a bag, a value a load replaces, a
+// replay that drifts); each
 // must be reported by its own check, or the tool fails.
 //
-// Output: on stdout a line for the planted faults, a line per game (its seed, islanders, deaths by
-// cause, ticks checked), then `verify-invariants: all checks passed` with the count of assertions.
+// Output: on stdout a line for the planted faults, a line per game (its seed, islanders, a chest,
+// the piles made, deaths by cause, ticks checked), then `verify-invariants: all checks passed` with the count of assertions.
 // A broken rule prints the check's name, the game's seed, the tick and the islander on stderr.
 //
 // GPU lock and browser: neither. Cost: a few seconds at the default size, CPU only (Node 22.18+
@@ -58,12 +65,18 @@ import { NEED_MAX, fallNeeds } from '../../packages/game/sim/needs.ts';
 import { BODY_LIMITS, airAt, bearableRange, stepTemperature } from '../../packages/game/sim/warmth.ts';
 import { states } from '../../packages/game/sim/registry.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
+import { act } from '../../packages/game/sim/agent.ts';
+import { placesAt } from '../../packages/game/sim/places.ts';
+import { PILE_CAPACITY } from '../../packages/game/sim/piles.ts';
+import { weightOf } from '../../packages/game/sim/items.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
-import { HOUR, input } from './game-fixture.mjs';
+import { HOUR, input, placeFirst } from './game-fixture.mjs';
 
 // how often a game is saved, loaded and saved again (game seconds): a load builds the island's grid,
 // which is most of the tool's time
 const ROUND_TRIP = 8 * HOUR;
+// the chance a tick that one islander is told to put something down or take from a pile at hand
+const MISCHIEF = 1 / 600;
 const USAGE = 'usage: node tools/game/verify-invariants.mjs [--games 4] [--days 1] [--seed 1] (see the header)';
 
 const options = { games: 4, days: 1, seed: 1 };
@@ -111,10 +124,12 @@ function setupOf( seed ) {
 			needs: r(), temperature: between( BODY_LIMITS.low + 4, BODY_LIMITS.high - 2 ), health: between( 5, HEALTH_MAX ),
 			// some reach their lifespan within the game
 			lifespan: r() < 0.3 ? age + between( 0.2, 3 ) : null,
+			// up to past an ordinary adult's load limit
+			fish: Math.floor( r() * 40 ),
 		};
 
 	} );
-	return { seed, bodies, air: r() < 0.5 ? null : between( - 10, 50 ), startHour: Math.floor( r() * 24 ) };
+	return { seed, bodies, air: r() < 0.5 ? null : between( - 10, 50 ), startHour: Math.floor( r() * 24 ), chest: r() < 0.5 };
 
 }
 
@@ -130,12 +145,67 @@ function start( setup ) {
 		v.temperature = b.temperature;
 		v.health = b.health;
 		if ( b.lifespan !== null ) v.lifespan = b.lifespan;
+		if ( b.fish ) v.bag = { fish: b.fish };
 
 	} );
+	if ( setup.chest ) placeFirst( sim );
 	sim.airOverride = setup.air;
 	sim.knowStates();
 	sim.agent = new StandInAgent();
 	return sim;
+
+}
+
+/** What the island holds of each kind: in the bags, the stores and the piles together. */
+function holdings( sim ) {
+
+	const all = {};
+	const add = ( items ) => {
+
+		for ( const kind in items ) all[ kind ] = ( all[ kind ] ?? 0 ) + items[ kind ];
+
+	};
+	for ( const v of sim.state.villagers ) add( v.bag );
+	for ( const b of sim.state.buildings ) add( b.items );
+	for ( const p of sim.state.piles ) add( p.items );
+	return all;
+
+}
+
+/** What a tick's catches brought and its eating spent, by kind: the outcomes' `moved` of `do fish`
+ * and `use` (the only rules that bring or spend items). */
+function madeAndSpent( events ) {
+
+	const delta = {};
+	for ( const e of events ) {
+
+		if ( e.kind !== 'outcome' || ! e.moved ) continue;
+		if ( ! ( e.call.tool === 'use' || ( e.call.tool === 'do' && e.call.args.action === 'fish' ) ) ) continue;
+		for ( const who in e.moved ) for ( const kind in e.moved[ who ] ) delta[ kind ] = ( delta[ kind ] ?? 0 ) + e.moved[ who ][ kind ];
+
+	}
+	return delta;
+
+}
+
+/** Now and then, one islander told to put some of what it carries down, or to take from a pile at
+ * hand (through the entrance, as the player's or an agent's call would be). */
+function mischief( sim, r ) {
+
+	if ( r() >= MISCHIEF || sim.state.villagers.length === 0 ) return;
+	const v = sim.state.villagers[ Math.floor( r() * sim.state.villagers.length ) ];
+	const kinds = Object.keys( v.bag ), pile = placesAt( sim, v ).find( ( p ) => p.kind === 'pile' );
+	if ( kinds.length && ( ! pile || r() < 0.5 ) ) {
+
+		const kind = kinds[ Math.floor( r() * kinds.length ) ];
+		act( sim, v.id, [ { tool: 'do', args: { action: 'put', place: 'ground', item: kind, count: 1 + Math.floor( r() * v.bag[ kind ] ) } } ] );
+
+	} else if ( pile ) {
+
+		const state = sim.state.piles.find( ( p ) => p.id === pile.id ), kind = Object.keys( state.items )[ 0 ];
+		act( sim, v.id, [ { tool: 'do', args: { action: 'take', place: pile.id, item: kind, count: 1 + Math.floor( r() * state.items[ kind ] ) } } ] );
+
+	}
 
 }
 
@@ -160,11 +230,27 @@ function before( sim ) {
 
 }
 
-/** The broken rules after a tick, by check: [ { check, who, text } ]. */
-function inspect( sim, was, deadBefore ) {
+/** The broken rules after a tick, by check: [ { check, who, text } ]: `held` is what the island held
+ * before it (`holdings`), `events` what it emitted. */
+function inspect( sim, was, deadBefore, held, events ) {
 
 	const found = [], tick = sim.state.systems.clock.tick;
 	const broken = ( check, who, text ) => found.push( { check, who, text } );
+	const now = holdings( sim ), delta = madeAndSpent( events );
+	for ( const kind of new Set( [ ...Object.keys( now ), ...Object.keys( held ), ...Object.keys( delta ) ] ) ) {
+
+		const expected = ( held[ kind ] ?? 0 ) + ( delta[ kind ] ?? 0 );
+		if ( ( now[ kind ] ?? 0 ) !== expected ) broken( 'items', null, `${ kind }: ${ now[ kind ] ?? 0 } held, ${ expected } expected (${ held[ kind ] ?? 0 } before, ${ delta[ kind ] ?? 0 } caught and eaten)` );
+
+	}
+	const cells = new Set();
+	for ( const p of sim.state.piles ) {
+
+		const k = sim.grid.indexAt( p.x, p.z );
+		if ( Object.keys( p.items ).length !== 1 || weightOf( p.items ) > PILE_CAPACITY || sim.grid.open[ k ] !== 1 || cells.has( k ) ) broken( 'items', null, `${ p.id } ${ JSON.stringify( p.items ) } on cell ${ k }` );
+		cells.add( k );
+
+	}
 	for ( const v of sim.state.villagers ) {
 
 		for ( const [ need, x ] of Object.entries( v.needs ) ) if ( ! ( x >= 0 && x <= NEED_MAX ) ) broken( 'range', v.id, `${ need } ${ x }` );
@@ -214,14 +300,16 @@ function roundTrip( sim ) {
 function play( setup, days, fault = null, check = true ) {
 
 	const sim = start( setup ), end = Math.round( days * SECONDS_PER_GAME_DAY );
-	const events = [];
+	const events = [], r = stream( setup.seed ^ 0x5bd1e995 );
 	sim.take();
 	for ( let t = 1; t <= end; t ++ ) {
 
-		const was = check ? before( sim ) : null, deadBefore = sim.state.systems.life.dead.length;
+		const was = check ? before( sim ) : null, deadBefore = sim.state.systems.life.dead.length, held = holdings( sim );
 		sim.step( 1 );
+		mischief( sim, r );
 		const faulted = fault ? fault( sim, t ) : false;
-		for ( const e of sim.take() ) events.push( JSON.stringify( e ) );
+		const took = sim.take();
+		for ( const e of took ) events.push( JSON.stringify( e ) );
 		// with no one left the game stops, checked or not
 		if ( ! check ) {
 
@@ -229,7 +317,7 @@ function play( setup, days, fault = null, check = true ) {
 			continue;
 
 		}
-		const found = inspect( sim, was, deadBefore );
+		const found = inspect( sim, was, deadBefore, held, took );
 		if ( t % ROUND_TRIP === 0 || t === end || faulted ) found.push( ...roundTrip( sim ) );
 		if ( found.length ) return { sim, tick: t, found, events };
 		if ( sim.state.villagers.length === 0 ) return { sim, tick: t, found: check ? roundTrip( sim ) : [], events };
@@ -252,7 +340,7 @@ function sameSeed( setup, days, first, drift = null ) {
 {
 
 	// a short game of two grown islanders in an ordinary air, a fault made at the tick named
-	const setup = { seed: 11, startHour: 8, air: null, bodies: [ 30, 40 ].map( ( age ) => ( { sex: 'male', age, attributes: { strength: 50, dexterity: 50, constitution: 50, athletics: 50 }, needs: 0.9, temperature: 37, health: HEALTH_MAX, lifespan: null } ) ) };
+	const setup = { seed: 11, startHour: 8, air: null, chest: false, bodies: [ 30, 40 ].map( ( age ) => ( { sex: 'male', age, attributes: { strength: 50, dexterity: 50, constitution: 50, athletics: 50 }, needs: 0.9, temperature: 37, health: HEALTH_MAX, lifespan: null, fish: 3 } ) ) };
 	const at = ( tick, make ) => ( sim, t ) => {
 
 		if ( t !== tick ) return false;
@@ -276,6 +364,8 @@ function sameSeed( setup, days, first, drift = null ) {
 		} ),
 		dead: at( 5, ( sim, v ) => sim.state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: sim.state.systems.clock.tick } ) ),
 		harm: at( 5, ( sim, v ) => v.health -= 1 ),
+		// as if a fish were lost on the way to the ground
+		items: at( 5, ( sim, v ) => v.bag.fish -= 1 ),
 		'round trip': at( 5, ( sim, v ) => v.attributes = { strength: 'strong' } ),
 	};
 	const caught = [];
@@ -311,7 +401,7 @@ for ( let g = 0; g < options.games; g ++ ) {
 	const causes = {};
 	for ( const d of run.sim.state.systems.life.dead ) causes[ d.cause ] = ( causes[ d.cause ] ?? 0 ) + 1;
 	const air = setup.air === null ? 'the island\'s air' : `air ${ setup.air.toFixed( 1 ) } °C`;
-	console.log( `game ${ setup.seed }: ${ setup.bodies.length } islanders aged ${ setup.bodies.map( ( b ) => Math.floor( b.age ) ).join( ', ' ) }, ${ air }; ${ run.tick } ticks; deaths ${ Object.entries( causes ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || 'none' }` );
+	console.log( `game ${ setup.seed }: ${ setup.bodies.length } islanders aged ${ setup.bodies.map( ( b ) => Math.floor( b.age ) ).join( ', ' ) }, ${ air }${ setup.chest ? ', a chest' : '' }; ${ run.tick } ticks; ${ run.sim.state.systems.piles.made } piles made; deaths ${ Object.entries( causes ).map( ( [ c, n ] ) => `${ c } ${ n }` ).join( ', ' ) || 'none' }` );
 
 }
 console.log( `verify-invariants: all checks passed (${ assertions() } assertions, ${ checked } ticks of ${ options.games } games)` );

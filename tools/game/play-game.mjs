@@ -8,9 +8,9 @@
 //
 // Usage:
 //   node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0]
-//       [--body spec]... [--air C] [--forbid who:action[@when]]...
-//       [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90]
-//       [--thoughts] [--out dir]
+//       [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]...
+//       [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]...
+//       [--agent standin|none|<module>] [--latency 90] [--thoughts] [--out dir]
 //
 // Options:
 //   --days N        game days to play (default 5; a fraction plays part of one)
@@ -19,11 +19,13 @@
 //   --hour H        the whole hour the game starts at (default 8, the page's)
 //   --population N  N islanders more than the starting ones (default 0; Sim.addIslander: drawn sex
 //                   and age)
+//   --item ID:KG    an item ID of KG kilograms, with no use, for this run alone (repeatable)
 //   --body SPEC     an islander to start with in place of the game's three (repeatable, in order:
 //                   v1, v2, ...): its sex and age, `M30` or `F25.5`, then what to set on its body
 //                   before the first tick, `:key=value,...`, each key a number already on the body
 //                   by its path (`attributes.constitution=30`, `needs.satiety=0`, `temperature=33`,
-//                   `health=60`, `lifespan=100`): `--body "M70:lifespan=200,attributes.athletics=40"`
+//                   `health=60`, `lifespan=100`) or `bag.ITEM`, how many of a registered item it
+//                   carries: `--body "M70:lifespan=200,attributes.athletics=40,bag.fish=2"
 //   --air C         the air's temperature fixed at C °C all game, in place of the island's
 //                   (Sim.airOverride)
 //   --forbid W:A[@d2 08:00] islander W (an id, or `all`) may not act A until the time given (for
@@ -37,9 +39,14 @@
 //                   island's middle (as verify-game's chests)
 //   --script F      the leader's lines, JSON: [ { "at": "d1 08:30", "to": "all" | [ "v1" ],
 //                   "words": "..." } ], said as the speak bar says them (Session.speak)
-//   --agent A       `standin` (sim/standin.ts, the default), or a module's path: its `createAgent`
-//                   or default export is called with the context below and returns an Agent (or a
-//                   Promise of one)
+//   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
+//                   ] } ], tool calls run as the debug panel's are (Session.act), or { "at", "place":
+//                   kind, "x", "z" }, a blueprint placed as --place's: a story's moves
+//   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
+//                   (Session.save, read, install), then played on (repeatable)
+//   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
+//                   --act tells them), or a module's path: its `createAgent` or default export is
+//                   called with the context below and returns an Agent (or a Promise of one)
 //   --latency G     the game seconds an asynchronous thought takes (default 90: three real seconds
 //                   at the day clock's default 2880 s a game day, where a real second is 30 game
 //                   seconds)
@@ -79,17 +86,19 @@
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
 // record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
 // its cause; the islanders' actions with their outcomes (an interrupted one as `interrupted:
-// <reason>`), consecutive alike ones merged, what they said, each state starting and ending, the
+// <reason>`; a lone one that took time, in game seconds), consecutive alike ones merged, what they said, each state starting and ending, the
 // agent's thoughts when it is asynchronous, the body every six game hours (needs, health, body
 // temperature, states, walking speed) with the air's temperature, and a table per day),
 // timeline.json (each game hour, the air's temperature and every islander's position, body keys,
 // states, abilities, bag and action), curves.json (every CURVE_MINUTES game minutes, the air's
 // temperature and each islander's numbers, by their body key's path:
-// `needs.satiety`, `health`, `temperature`; and each state it was in, from and to: for
+// `needs.satiety`, `health`, `temperature`, then `load` and `loadLimit` (kg) and `walk` (the walking
+// speed as a share of an ordinary adult's, the load's slowing included); and each state it was in,
+// from and to: for
 // tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
 // start, the share of time by activity, each need's lowest, mean and highest, each item's flows by
 // the call that moved it, thoughts; the dead with their causes, the buildings and when they were
-// placed and built, the island's stock, the record's entries by kind), record.json (the record as
+// placed and built, the island's stock, what lies on the ground, the record's entries by kind), record.json (the record as
 // a save holds it) and, with --thoughts, thoughts.jsonl (a line per
 // thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
 // islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
@@ -117,17 +126,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { newGame } from '../../packages/game/sim/Sim.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { progressOf } from '../../packages/game/sim/buildings.ts';
-import { buildingKind, buildingKinds } from '../../packages/game/sim/registry.ts';
+import { buildingKind, buildingKinds, itemKind, register } from '../../packages/game/sim/registry.ts';
+import { weightOf } from '../../packages/game/sim/items.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { RECORDED } from '../../packages/game/Chronicle.ts';
 import { stockOf } from '../../packages/game/sim/stock.ts';
 import { clockText, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
-import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
+import { SECONDS_PER_GAME_DAY, WALK_SPEED } from '../../packages/game/sim/types.ts';
 import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { airAt } from '../../packages/game/sim/warmth.ts';
 import { ABILITIES } from '../../packages/game/sim/abilities.ts';
-import { importCatalogues, input } from './game-fixture.mjs';
+import { VERSION, importCatalogues, input } from './game-fixture.mjs';
 import { ROOT } from '../kit/root.mjs';
 
 // The record's lines in the interface's words (packages/game/ui/data/record.ts, its catalogue
@@ -145,7 +155,7 @@ const CURVE_MINUTES = 10;
 const FORBIDDEN_WAIT = 10 * 60;
 // rejected answers in a row that end the run
 const MAX_FAILURES = 10;
-const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--agent standin|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
+const USAGE = 'usage: node tools/game/play-game.mjs [--days 5] [--seed 1] [--hour 8] [--population 0] [--item id:kg]... [--body spec]... [--air C] [--forbid who:action[@when]]... [--place kind[@x,z]]... [--script file.json] [--act file.json] [--reload when]... [--agent standin|none|<module>] [--latency 90] [--thoughts] [--out dir] (see the header)';
 
 function fail( message ) {
 
@@ -158,7 +168,7 @@ function fail( message ) {
 
 function parseOptions( argv ) {
 
-	const o = { days: 5, seed: 1, hour: 8, population: 0, body: [], air: null, forbid: [], place: [], script: null, agent: 'standin', latency: 90, thoughts: false, out: null };
+	const o = { days: 5, seed: 1, hour: 8, population: 0, item: [], body: [], air: null, forbid: [], place: [], script: null, act: null, reload: [], agent: 'standin', latency: 90, thoughts: false, out: null };
 	const number = ( name, text, ok ) => {
 
 		const x = Number( text );
@@ -215,6 +225,24 @@ function parseOptions( argv ) {
 
 			}
 			case '--script': o.script = value() ?? fail( '--script needs a file' ); break;
+			case '--act': o.act = value() ?? fail( '--act needs a file' ); break;
+			case '--reload': {
+
+				const text = value() ?? '';
+				if ( ! /^d\d+ \d{1,2}:\d{2}$/.test( text ) ) fail( `bad value for --reload: ${ text } (d2 08:00)` );
+				o.reload.push( text );
+				break;
+
+			}
+			case '--item': {
+
+				const text = value() ?? '';
+				const m = /^([a-z]+):(.+)$/.exec( text );
+				if ( ! m ) fail( `bad value for --item: ${ text } (id:kg)` );
+				o.item.push( { id: m[ 1 ], weight: number( '--item kg', m[ 2 ], ( x ) => x > 0 ) } );
+				break;
+
+			}
 			case '--agent': o.agent = value() ?? fail( '--agent needs standin or a module' ); break;
 			case '--out': o.out = value() ?? fail( '--out needs a folder' ); break;
 			// `--help` is answered by the kit's help module before this runs; `-h` prints the same manual
@@ -264,8 +292,52 @@ function readScript( file, startHour ) {
 
 }
 
+/** The tick of a time "d<day> HH:MM", or null when it is not one. */
+function tickOf( text, startHour ) {
+
+	const m = /^d(\d+) (\d{1,2}):(\d{2})$/.exec( String( text ) );
+	if ( ! m || Number( m[ 2 ] ) > 23 || Number( m[ 3 ] ) > 59 ) return null;
+	return tickAt( Number( m[ 1 ] ), Number( m[ 2 ] ) * 60 + Number( m[ 3 ] ), startHour );
+
+}
+
+/** The player's commands (--act), by the tick each is given at. */
+function readActs( file, startHour ) {
+
+	let entries;
+	try {
+
+		entries = JSON.parse( readFileSync( file, 'utf8' ) );
+
+	} catch ( error ) {
+
+		fail( `cannot read the commands ${ file }: ${ error.message }` );
+
+	}
+	if ( ! Array.isArray( entries ) ) fail( 'the commands are a JSON array of { at, who, calls }' );
+	return entries.map( ( e, n ) => {
+
+		const tick = tickOf( e?.at, startHour );
+		if ( tick === null || tick < 0 ) fail( `command ${ n + 1 }: "at" is "d<day> HH:MM", from the game's start` );
+		if ( typeof e.place === 'string' ) return { tick, n, place: e.place, x: e.x, z: e.z };
+		if ( typeof e.who !== 'string' || ! Array.isArray( e.calls ) ) fail( `command ${ n + 1 }: "who" is an id and "calls" a list of tool calls, or "place" a kind` );
+		return { tick, n, who: e.who, calls: e.calls };
+
+	} ).sort( ( a, b ) => a.tick - b.tick || a.n - b.n );
+
+}
+
 const options = parseOptions( process.argv.slice( 2 ) );
 const script = options.script ? readScript( options.script, options.hour ) : [];
+const acts = options.act ? readActs( options.act, options.hour ) : [];
+const reloads = options.reload.map( ( text ) => tickOf( text, options.hour ) ?? fail( `bad value for --reload: ${ text }` ) ).sort( ( a, b ) => a - b );
+// the run's own items (--item), registered before the game is made
+for ( const item of options.item ) {
+
+	if ( itemKind( item.id ) ) fail( `--item ${ item.id }: there is an item called ${ item.id } already` );
+	register( { items: [ { id: item.id, weight: item.weight, uses: {} } ] } );
+
+}
 const realStart = performance.now();
 
 // ------------------------------------------------------------------ the game
@@ -273,7 +345,7 @@ const realStart = performance.now();
 // the page's session (Game.ts) without the page (installed below, once what hears its events is
 // ready)
 const session = new Session( input );
-const sim = newGame( session.island, { seed: options.seed, startHour: options.hour, bodies: options.body.map( ( b ) => ( { sex: b.sex, age: b.age } ) ) } );
+let sim = newGame( session.island, { seed: options.seed, startHour: options.hour, bodies: options.body.map( ( b ) => ( { sex: b.sex, age: b.age } ) ) } );
 for ( let n = 0; n < options.population; n ++ ) sim.addIslander();
 sim.airOverride = options.air;
 // what --body sets, each a number already on the body by its path
@@ -282,6 +354,14 @@ options.body.forEach( ( b, i ) => {
 	const v = sim.state.villagers[ i ];
 	for ( const { key, value } of b.set ) {
 
+		if ( key.startsWith( 'bag.' ) ) {
+
+			const item = key.slice( 4 );
+			if ( ! itemKind( item ) || ! Number.isInteger( value ) || value < 0 ) fail( `--body ${ b.text }: ${ key } is not a count of an item there is` );
+			if ( value > 0 ) v.bag[ item ] = value;
+			continue;
+
+		}
 		const path = key.split( '.' ), last = path.pop();
 		const holder = path.reduce( ( at, k ) => ( at && typeof at === 'object' ? at[ k ] : undefined ), v );
 		if ( ! holder || typeof holder !== 'object' || typeof holder[ last ] !== 'number' ) fail( `--body ${ b.text }: ${ key } is not a number on the body` );
@@ -351,7 +431,9 @@ function flush( id ) {
 	const span = clockOf( s.end ) !== clockOf( s.start ) ? `${ clockOf( s.start ) }–${ clockOf( s.end ) }` : clockOf( s.start );
 	const outcomes = [ ...s.outcomes ].map( ( [ text, n ] ) => s.count > 1 && n > 1 ? `${ text } ×${ n }` : text ).join( ', ' );
 	const tail = s.open ? `${ outcomes ? `${ outcomes }, ` : '' }under way at the end` : outcomes;
-	push( s.start, `${ span } ${ label( id ) }: ${ s.text }${ s.count > 1 ? ` ×${ s.count }` : '' }${ s.refused ? ' refused: ' : ' → ' }${ tail }` );
+	// a single action that took time, with how long in game seconds (a story's measure)
+	const took = s.count === 1 && s.end > s.start ? ` (${ s.end - s.start } s)` : '';
+	push( s.start, `${ span }${ took } ${ label( id ) }: ${ s.text }${ s.count > 1 ? ` ×${ s.count }` : '' }${ s.refused ? ' refused: ' : ' → ' }${ tail }` );
 
 }
 
@@ -513,6 +595,7 @@ const context = {
 
 async function loadAgent( spec ) {
 
+	if ( spec === 'none' ) return null;
 	if ( spec === 'standin' ) return new StandInAgent( ( who, call ) => forbidding( who, call ) !== null );
 	let module;
 	try {
@@ -573,8 +656,8 @@ function allowed( who, calls ) {
 }
 
 // the agent in the islanders' slot: the inner agent's answers, an asynchronous one held to its tick,
-// less what --forbid keeps them from
-const agent = {
+// less what --forbid keeps them from (none with `--agent none`)
+const agent = inner && {
 	hears: inner.hears ?? false,
 	think( perception, who ) {
 
@@ -666,7 +749,7 @@ function placeAnywhere( kind ) {
 
 const timeline = [];
 const end = Math.round( options.days * SECONDS_PER_GAME_DAY );
-let line = 0, recorded = 0, ok = true;
+let line = 0, acted = 0, recorded = 0, ok = true;
 
 /** A body's numbers by their key's path (`needs.satiety`, `health`, `attributes.strength`), from
  * its declared keys (sim/body.ts): what a story's curves and the timeline show. */
@@ -680,6 +763,9 @@ function numbersOf( v ) {
 
 	};
 	for ( const { id } of bodyKeys() ) walk( id, v[ id ] );
+	out.load = weightOf( v.bag );
+	out.loadLimit = sim.loadLimit( v );
+	out.walk = sim.walkSpeed( v ) / WALK_SPEED;
 	return out;
 
 }
@@ -702,7 +788,8 @@ function sample() {
 
 		const bag = Object.entries( v.bag ).map( ( [ item, n ] ) => `${ item } ${ n }` ).join( ', ' ), states = statesText( v );
 		const needs = Object.entries( v.needs ).map( ( [ k, x ] ) => `${ k } ${ Math.round( x ) }` ).join( ', ' );
-		return `${ label( v.id ) } ${ needs }, health ${ Math.round( v.health ) }, ${ v.temperature.toFixed( 1 ) } °C, walks ${ ( sim.ability( v, 'walk' ) * 100 ).toFixed( 0 ) } %${ states ? ` [${ states }]` : '' }${ bag ? ` (${ bag })` : '' }`;
+		const load = weightOf( v.bag ) > 0 ? `, carries ${ round( weightOf( v.bag ), 1 ) } of ${ round( sim.loadLimit( v ), 1 ) } kg` : '';
+		return `${ label( v.id ) } ${ needs }, health ${ Math.round( v.health ) }, ${ v.temperature.toFixed( 1 ) } °C, walks ${ ( sim.walkSpeed( v ) / WALK_SPEED * 100 ).toFixed( 0 ) } %${ load }${ states ? ` [${ states }]` : '' }${ bag ? ` (${ bag })` : '' }`;
 
 	} );
 	const air = sim.state.villagers.length ? ` air ${ airAt( sim, sim.state.villagers[ 0 ].pos ).toFixed( 1 ) } °C ·` : '';
@@ -772,8 +859,34 @@ curvePoint();
 let lastDay = dayAt( 0 );
 for ( ;; ) {
 
-	// between frames: the leader's lines due, the answers due
+	// between frames: a reload due, the leader's lines and the player's commands due, the answers due
+	while ( reloads.length && reloads[ 0 ] <= sim.state.systems.clock.tick ) {
+
+		reloads.shift();
+		const back = session.read( session.save( null, VERSION ) );
+		if ( ! back ) fail( `the game saved at ${ when( sim.state.systems.clock.tick ) } could not be read back` );
+		session.install( back.sim, back.record );
+		// what the save does not hold: the air fixed for a story
+		back.sim.airOverride = sim.airOverride;
+		sim = back.sim;
+		push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [reload] the game saved and read back` );
+
+	}
 	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
+	while ( acted < acts.length && acts[ acted ].tick <= sim.state.systems.clock.tick ) {
+
+		const { who, calls, place, x, z } = acts[ acted ++ ];
+		if ( place !== undefined ) {
+
+			const refused = session.place( place, x, z );
+			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] place ${ place } at ${ x }, ${ z }: ${ refused ?? 'placed' }` );
+			continue;
+
+		}
+		push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] ${ label( who ) }: ${ calls.map( describe ).join( ', ' ) }` );
+		session.act( who, calls );
+
+	}
 	readRecord();
 	if ( pending.length ) await answerDue();
 	if ( failures >= MAX_FAILURES ) {
@@ -879,6 +992,7 @@ const summary = {
 	deaths: sim.state.systems.life.dead.map( ( d ) => ( { id: d.id, name: d.name, at: when( d.died ), age: Math.floor( ( d.died - d.born ) / SECONDS_PER_GAME_DAY ), cause: d.cause } ) ),
 	buildings,
 	stock: stockOf( sim.state ),
+	ground: sim.state.piles.map( ( p ) => ( { id: p.id, x: round( p.x, 2 ), z: round( p.z, 2 ), items: { ...p.items } } ) ),
 	thoughts: { asked, answered, failed, inFlight: pending.length },
 	record: kinds,
 };
@@ -892,7 +1006,8 @@ if ( options.thoughts ) writeFileSync( path.join( out, 'thoughts.jsonl' ), thoug
 const command = [ 'node tools/game/play-game.mjs', `--days ${ options.days }`, `--seed ${ options.seed }`, `--hour ${ options.hour }`,
 	options.population ? `--population ${ options.population }` : '', ...options.body.map( ( b ) => `--body "${ b.text }"` ),
 	options.air === null ? '' : `--air ${ options.air }`, ...options.forbid.map( ( f ) => `--forbid "${ f.text }"` ), ...options.place.map( ( p ) => `--place ${ p.text }` ),
-	options.script ? `--script ${ options.script }` : '', `--agent ${ options.agent }`, `--latency ${ options.latency }` ].filter( Boolean ).join( ' ' );
+	...options.item.map( ( i ) => `--item ${ i.id }:${ i.weight }` ),
+	options.script ? `--script ${ options.script }` : '', options.act ? `--act ${ options.act }` : '', ...options.reload.map( ( r ) => `--reload "${ r }"` ), `--agent ${ options.agent }`, `--latency ${ options.latency }` ].filter( Boolean ).join( ' ' );
 const md = [
 	`# Play: ${ options.days } game day${ options.days === 1 ? '' : 's' }, seed ${ options.seed }, ${ options.agent === 'standin' ? 'the stand-in agent' : `agent ${ options.agent }` }`,
 	'',
@@ -916,7 +1031,7 @@ for ( let day = dayAt( 0 ); day <= lastShown; day ++ ) {
 	for ( const id of people.keys() ) if ( today.has( id ) ) md.push( dayRow( id, today.get( id ) ) );
 
 }
-md.push( '', '## At the end', '', `${ when( sim.state.systems.clock.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }.` );
+md.push( '', '## At the end', '', `${ when( sim.state.systems.clock.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }. On the ground: ${ summary.ground.length ? summary.ground.map( ( p ) => `${ p.id } ${ JSON.stringify( p.items ) }` ).join( ', ' ) : 'nothing' }.` );
 for ( const b of buildings ) md.push( `- ${ b.id }: placed ${ b.placed ?? 'before the record' }, ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } % built` }, holds ${ JSON.stringify( b.items ) }` );
 writeFileSync( path.join( out, 'transcript.md' ), md.join( '\n' ) + '\n' );
 

@@ -1,5 +1,5 @@
 import { allWork } from '../abilities.ts';
-import { bagOf, bring, room } from '../items.ts';
+import { bagOf, bring, fits } from '../items.ts';
 import { CRITICAL_NEED, raiseNeed } from '../needs.ts';
 import { register } from '../registry.ts';
 
@@ -10,11 +10,12 @@ import { register } from '../registry.ts';
 // - hungry, a state (states.ts): at or below the critical line (needs.ts CRITICAL_NEED) the
 //   islander works at HUNGRY_WORK and walks at HUNGRY_WALK; at 0 it loses STARVING_HARM of health a
 //   day (health.ts), recorded as starvation if that kills it.
-// - fish: `eat` raises satiety by FISH_SATIETY.
+// - fish: weighs FISH_WEIGHT (a reef fish caught from the shore); `eat` raises satiety by
+//   FISH_SATIETY.
 // - `fish` at the shore takes FISH_SECONDS of an ordinary adult's fine work (fishing leans on
 //   dexterity: its time is FISH_SECONDS over the islander's ability, abilities.ts, as it begins)
-//   and brings a fish by chance (the seeded generator, at its end); a full bag refuses it, and one
-//   filled meanwhile ends it failed.
+//   and brings a fish by chance (the seeded generator, at its end); a bag a fish would carry past
+//   the load limit (items.ts) refuses it, and one that came to it meanwhile ends it failed.
 //
 // The rates come from the game's day, so a day of play has a person's rhythm: someone eats about
 // every 12 hours. Satiety falls 72 a day (3 an hour) and a fish gives 36: one every 12 game hours,
@@ -24,6 +25,8 @@ import { register } from '../registry.ts';
 // islander and leaves a little to store.
 
 export const SATIETY_PER_DAY = 72;
+/** a fish's weight (kg) */
+export const FISH_WEIGHT = 1;
 /** satiety a fish gives: about one every 12 game hours */
 export const FISH_SATIETY = 36;
 export const FISH_SECONDS = 20 * 60;
@@ -40,7 +43,7 @@ register( {
 	needs: [ { id: 'satiety', start: 80, perDay: SATIETY_PER_DAY, coldCost: SATIETY_COLD } ],
 	states: [ { id: 'hungry', holds: ( v ) => v.needs.satiety <= CRITICAL_NEED, effects: { walk: HUNGRY_WALK, ...allWork( HUNGRY_WORK ) },
 		harm: { while: ( v ) => v.needs.satiety <= 0, perDay: STARVING_HARM, cause: 'starvation' } } ],
-	items: [ { id: 'fish', uses: { eat: ( body ) => {
+	items: [ { id: 'fish', weight: FISH_WEIGHT, uses: { eat: ( body ) => {
 
 		raiseNeed( body.needs, 'satiety', FISH_SATIETY );
 		return { ok: true, value: 'ate a fish' };
@@ -48,12 +51,12 @@ register( {
 	} } } ],
 	options: [ { id: 'fish', at: 'shore', make: () => ( {
 		open: () => true,
-		start: ( sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: Math.ceil( FISH_SECONDS / sim.ability( body, 'dexterity' ) ) },
+		start: ( sim, body ) => fits( bagOf( sim, body ), 'fish', 1 ) ? { ok: true, seconds: Math.ceil( FISH_SECONDS / sim.ability( body, 'dexterity' ) ) } : { ok: false, reason: 'cannot carry another fish' },
 		finish: ( sim, body ) => {
 
 			if ( sim.random() >= FISH_CHANCE ) return { ok: true, value: 'caught nothing' };
-			const bag = bagOf( body );
-			if ( room( bag ) < 1 ) return { ok: false, reason: 'the bag is full' };
+			const bag = bagOf( sim, body );
+			if ( ! fits( bag, 'fish', 1 ) ) return { ok: false, reason: 'cannot carry another fish' };
 			bring( sim, bag, 'fish' );
 			return { ok: true, value: 'caught a fish' };
 

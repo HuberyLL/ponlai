@@ -2,8 +2,8 @@
 //
 // Plain data shared by the island simulation, its view, the debug panel and the tests. Nothing here
 // imports three.js or touches the DOM: the simulation runs headless in node as well as in the
-// page. Everything in SimState is JSON: its systems are saved as they are, and each islander and
-// building as a thing (SimSave, Sim.ts `save`), so whatever the state holds is saved.
+// page. Everything in SimState is JSON: its systems are saved as they are, and each islander,
+// building and pile as a thing (SimSave, Sim.ts `save`), so whatever the state holds is saved.
 //
 // Node runs the simulation's TypeScript by stripping the types, so files under packages/game/sim
 // import types with `import type` and use only erasable syntax (no enums, namespaces or
@@ -124,8 +124,17 @@ export interface BuildingState {
 	items: Items;
 }
 
+/** Items lying on one cell of the ground (piles.ts): where (the cell's centre), and what, of one kind. */
+export interface PileState {
+	/** its place's id: pile and the count of piles ever made (pile1), never reused */
+	id: string;
+	x: number;
+	z: number;
+	items: Items;
+}
+
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
- * clock, its seeded generator, the list of the dead and the buildings' count. A save keeps the object
+ * clock, its seeded generator, the list of the dead, the buildings' count and the piles'. A save keeps the object
  * as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
@@ -148,6 +157,10 @@ export interface SimSystems {
 		/** how many of each building kind were ever placed: the count in their ids (buildings.ts) */
 		placed: Record<string, number>;
 	};
+	piles: {
+		/** how many piles were ever made: the count in their ids (piles.ts) */
+		made: number;
+	};
 }
 
 export interface SimState {
@@ -156,10 +169,12 @@ export interface SimState {
 	villagers: Villager[];
 	/** what the player placed, in the order placed */
 	buildings: BuildingState[];
+	/** what lies on the ground, in the order the piles were made */
+	piles: PileState[];
 }
 
-/** One thing as a save holds it: its id, its kind (`person` for an islander, a building's kind)
- * and the rest of what it is (its state, under the same keys as in SimState). */
+/** One thing as a save holds it: its id, its kind (`person` for an islander, a building's kind,
+ * `pile` for a pile) and the rest of what it is (its state, under the same keys as in SimState). */
 export interface SavedThing {
 	id: EntityId;
 	kind: string;
@@ -167,7 +182,7 @@ export interface SavedThing {
 }
 
 /** The simulation's part of a save (Sim.ts `save`, `loadGame`): its systems as they are, and its
- * islanders, then its buildings, as things in their order. */
+ * islanders, then its buildings, then its piles, as things in their order. */
 export interface SimSave {
 	systems: SimSystems;
 	things: SavedThing[];

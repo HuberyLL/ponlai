@@ -53,7 +53,7 @@
    the scene as a multiply would and keep its hue: a lighter or tinted mist greys the sky and the sea.
    The veil is what hides the pools' shape on an even sky. (The stops: the smoothstep's values at each
    tenth of the way out.) */
-.pl-ui::before, .pl-ui::after, .pl-top::before, .pl-stock::before, .pl-build::before, .pl-speak::before, .pl-mallet::before {
+.pl-ui::before, .pl-ui::after, .pl-top::before, .pl-build::before, .pl-speak::before, .pl-mallet::before {
 	--fade: rgb( 0, 5, 12 ), rgba( 0, 5, 12, 0.972 ) 10%, rgba( 0, 5, 12, 0.896 ) 20%, rgba( 0, 5, 12, 0.784 ) 30%, rgba( 0, 5, 12, 0.648 ) 40%, rgba( 0, 5, 12, 0.5 ) 50%, rgba( 0, 5, 12, 0.352 ) 60%, rgba( 0, 5, 12, 0.216 ) 70%, rgba( 0, 5, 12, 0.104 ) 80%, rgba( 0, 5, 12, 0.028 ) 90%, rgba( 0, 5, 12, 0 );
 	content: '';
 	position: absolute;
@@ -63,14 +63,13 @@
 }
 .pl-ui::before { left: 0; right: 0; top: 0; height: 150px; background: linear-gradient( 180deg, var( --fade ) ); opacity: 0.26; }
 .pl-ui::after { left: 0; right: 0; bottom: 0; height: 140px; background: linear-gradient( 0deg, var( --fade ) ); opacity: 0.2; }
-.pl-top::before, .pl-stock::before, .pl-build::before, .pl-speak::before, .pl-mallet::before {
+.pl-top::before, .pl-build::before, .pl-speak::before, .pl-mallet::before {
 	width: calc( 2 * var( --rx ) );
 	height: calc( 2 * var( --ry ) );
 	translate: -50% -50%;
 	background: radial-gradient( closest-side, var( --fade ) );
 }
 .pl-top::before { --rx: 760px; --ry: 170px; left: 150px; top: -46px; opacity: 0.42; }
-.pl-stock::before { --rx: 700px; --ry: 170px; left: calc( 100% - 62px ); top: -46px; opacity: 0.28; }
 .pl-build::before { --rx: 760px; --ry: 240px; left: calc( 100% - 250px ); top: calc( 100% + 10px ); opacity: 0.44; }
 .pl-speak::before { --rx: 480px; --ry: 150px; left: 50%; top: calc( 100% + 44px ); opacity: 0.5; }
 .pl-mallet::before { --rx: 260px; --ry: 180px; left: calc( 100% + 34px ); top: calc( 100% + 30px ); opacity: 0.28; }
@@ -156,18 +155,7 @@
 .pl-forecast .mark { position: absolute; left: 0; top: 2px; width: 18px; height: 18px; opacity: 0; }
 .pl-forecast .tick { position: absolute; left: 0; top: 20px; width: 4px; height: 12px; opacity: 0; }
 
-.pl-stock { position: absolute; right: 108px; top: 26px; height: 48px; display: flex; align-items: center; gap: 26px; }
-.pl-stock-group { display: flex; align-items: center; gap: 18px; pointer-events: auto; }
-.pl-res { display: flex; align-items: center; gap: 7px; }
-.pl-res .pl-num { font-size: 18px; transition: color 0.2s ease; }
-.pl-res.short .pl-num { color: var( --zhu ); }
-.pl-res.extra { display: none; }
-.pl-stock-group:hover .pl-res.extra, .pl-stock-group:focus-within .pl-res.extra { display: flex; }
-.pl-stock-group:hover .pl-more, .pl-stock-group:focus-within .pl-more { display: none; }
-.pl-more { font-size: 15px; color: var( --cang ); letter-spacing: 0.06em; }
-.pl-more.short { color: var( --zhu ); }
 .pl-record-btn { position: absolute; right: 34px; top: 26px; width: 48px; height: 48px; }
-.pl-stock-divider { position: absolute; right: 90px; top: 30px; }
 
 /* ------------------------------------------------------------------ the islanders */
 
@@ -208,7 +196,6 @@
 .pl-tag .bag { display: flex; align-items: center; gap: 10px; }
 .pl-slot { position: relative; width: 26px; height: 26px; }
 .pl-slot .count { position: absolute; right: -6px; bottom: -4px; font-size: 10px; }
-.pl-slot.empty { opacity: 0.3; }
 .pl-slot > .pl-under { width: 24px; bottom: -6px; }
 
 /* ------------------------------------------------------------------ the speak bar */

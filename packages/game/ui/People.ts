@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { CLICK_SLOP } from '../../island/index.ts';
-import { BAG_CAPACITY, total } from '../sim/items.ts';
+import { weightOf } from '../sim/items.ts';
 import { CRITICAL_NEED, LOW_NEED } from '../sim/needs.ts';
 import { needs as needKinds } from '../sim/registry.ts';
 import type { EntityId, Needs, Villager } from '../sim/types.ts';
@@ -27,9 +27,9 @@ import { Space } from './Space.ts';
 //   order registered (its icon and colour from data/needs.ts, satiety's 琥珀 and hydration's 天水碧,
 //   a need without a look of its own the default; each blending to 朱 from LOW_NEED down to
 //   CRITICAL_NEED, where the icon and number turn 朱 too; these colours as the player's colour-vision
-//   mode has them, UiShared `palette`), and the bag as slots (a kind and its
-//   count, then a faint ring for each free place; a click marks one with a 金 stroke, which does
-//   nothing more yet).
+//   mode has them, UiShared `palette`), and the bag as slots (a kind and its count, one slot for
+//   each kind carried; a click marks one with a 金 stroke, which does nothing more yet), then what
+//   the bag weighs against what they can carry, in whole kilograms (3 / 30 公斤).
 // - An unselected islander with a critical need: its icon in 朱 over the head, no ring, no backing;
 //   several side by side in the needs' order (satiety on the left).
 // - Thinking (a thought in flight, Sim.thinking, after hearing the player): the characters heard
@@ -643,6 +643,8 @@ class Tag {
 	private painted: Palette | null = null;
 	private readonly bag: HTMLElement;
 	private readonly slots: { box: HTMLButtonElement; icon: SVGSVGElement; count: HTMLElement; label: string }[] = [];
+	// what the bag weighs and what they can carry, after the slots
+	private readonly load: HTMLElement;
 	private chosenSlot = - 1;
 	private who: EntityId | null = null;
 	// the tag's size, measured again only when what it shows changed
@@ -681,22 +683,27 @@ class Tag {
 			for ( const s of this.slots ) s.label = '';
 
 		} );
-		for ( let i = 0; i < BAG_CAPACITY; i ++ ) {
+		this.load = el( 'span', 'load pl-num pl-mist', this.bag );
 
-			const box = el( 'button', 'pl-btn pl-slot', this.bag );
-			box.type = 'button';
-			const icon = box.appendChild( iconSvg( 'slot', 26, 'pl-sh' ) );
-			const count = el( 'span', 'count pl-num pl-mist', box );
-			under( box );
-			box.addEventListener( 'click', ( e ) => {
+	}
 
-				this.chosenSlot = this.chosenSlot === i ? - 1 : i;
-				if ( e.detail > 0 ) box.blur();
+	/** One more slot in the bag, before the weight. */
+	private addSlot(): void {
 
-			} );
-			this.slots.push( { box, icon, count, label: '' } );
+		const i = this.slots.length;
+		const box = el( 'button', 'pl-btn pl-slot', this.bag );
+		this.bag.insertBefore( box, this.load );
+		box.type = 'button';
+		const icon = box.appendChild( iconSvg( 'slot', 26, 'pl-sh' ) );
+		const count = el( 'span', 'count pl-num pl-mist', box );
+		under( box );
+		box.addEventListener( 'click', ( e ) => {
 
-		}
+			this.chosenSlot = this.chosenSlot === i ? - 1 : i;
+			if ( e.detail > 0 ) box.blur();
+
+		} );
+		this.slots.push( { box, icon, count, label: '' } );
 
 	}
 
@@ -742,30 +749,31 @@ class Tag {
 			}
 
 		}
-		// the bag: a slot per kind with its count, then a faint ring for each free place
+		// the bag: a slot per kind carried, with its count, then the weight against the load limit
 		const kinds = Object.keys( v.bag ).sort();
-		const free = BAG_CAPACITY - total( v.bag );
+		while ( this.slots.length < kinds.length ) this.addSlot();
 		for ( let i = 0; i < this.slots.length; i ++ ) {
 
 			const s = this.slots[ i ], kind = kinds[ i ];
-			const shown = kind !== undefined || i < kinds.length + free;
-			css( s.box, 'display', shown ? '' : 'none' );
-			setIcon( s.icon, kind ?? 'slot' );
-			text( s.count, kind && v.bag[ kind ] > 1 ? String( v.bag[ kind ] ) : kind ? '1' : '' );
-			flag( s.box, 'empty', ! kind );
+			css( s.box, 'display', kind ? '' : 'none' );
+			if ( ! kind ) continue;
+			setIcon( s.icon, kind );
+			text( s.count, String( v.bag[ kind ] ) );
 			flag( s.box, 'on', i === this.chosenSlot );
 			// (its label only when its kind or count changed: a word costs a lookup)
-			const label = `${ kind }|${ kind ? v.bag[ kind ] : 0 }`;
+			const label = `${ kind }|${ v.bag[ kind ] }`;
 			if ( s.label !== label ) {
 
 				s.label = label;
-				attr( s.box, 'aria-label', kind ? t( 'tag.slot', { name: itemName( kind ), count: v.bag[ kind ] } ) : t( 'tag.empty' ) );
+				attr( s.box, 'aria-label', t( 'tag.slot', { name: itemName( kind ), count: v.bag[ kind ] } ) );
 
 			}
 
 		}
+		const load = t( 'tag.load', { load: Math.round( weightOf( v.bag ) ), limit: Math.round( sim.loadLimit( v ) ) } );
+		text( this.load, load );
 		// beside the islander, kept inside the interface
-		let key = `${ v.name }|${ doing }|${ kinds.length + free }`;
+		let key = `${ v.name }|${ doing }|${ kinds.length }|${ load }`;
 		for ( const n of this.needs ) key += `|${ n.shown }`;
 		if ( key !== this.size.key ) this.size = { key, w: this.root.offsetWidth, h: this.root.offsetHeight };
 		const tw = this.size.w, th = this.size.h;

@@ -1,4 +1,4 @@
-import { bagOf, count, itemCount, room, transfer } from '../items.ts';
+import { bagOf, count, fits, itemCount, transfer } from '../items.ts';
 import { planar } from '../maths.ts';
 import { findPath, lineClear, placeGoal } from '../path.ts';
 import { PERSON_REACH, personPlace } from '../people.ts';
@@ -10,8 +10,8 @@ import type { Vec2, Villager } from '../types.ts';
 // What one islander can do with another, at a person (people.ts: a place that moves, beside whom
 // one stands within PERSON_REACH):
 //
-// - `give` ( { item, count = 1 } ), instant: the giver gives only what it carries, and a bag
-//   without room for all of it refuses the whole gift (nothing moves). The hand-over is an event
+// - `give` ( { item, count = 1 } ), instant: the giver gives only what it carries, and one who
+//   cannot carry all of it (items.ts, the load limit) refuses the whole gift (nothing moves). The hand-over is an event
 //   (events.ts `gave`), which the one given to notices (people.ts) and the record keeps.
 // - `follow`, timed without end: it runs until a new action replaces it, or ends interrupted once
 //   the one followed is gone (dead: their place is gone, actions.ts `holds`); it holds wherever
@@ -37,10 +37,10 @@ register( { options: [
 
 			const what = itemCount( args );
 			if ( typeof what === 'string' ) return { ok: false, reason: what };
-			const bag = bagOf( body ), theirs = bagOf( person );
+			const bag = bagOf( sim, body ), theirs = bagOf( sim, person );
 			const carried = count( bag.items, what.item );
 			if ( carried < what.n ) return { ok: false, reason: `the bag holds ${ carried } ${ what.item }` };
-			if ( room( theirs ) < what.n ) return { ok: false, reason: `${ person.id }'s bag has no room for that` };
+			if ( ! fits( theirs, what.item, what.n ) ) return { ok: false, reason: `${ person.id } cannot carry that much more` };
 			transfer( sim, bag, theirs, what.item, what.n );
 			sim.emit( { kind: 'gave', tick: sim.state.systems.clock.tick, who: body.id, to: person.id, item: what.item, count: what.n } );
 			return { ok: true, value: `gave ${ what.n } ${ what.item } to ${ person.id }` };

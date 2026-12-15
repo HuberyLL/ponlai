@@ -22,7 +22,8 @@ header.
      goes through a state;
    - a key of the body (`BodyKeyDef`: how a new body gets it and how a body loaded from a save
      without it gets it, [body.ts](../body.ts));
-   - an item with its uses (`ItemDef`);
+   - an item with its weight in kilograms, by its real size, and its uses (`ItemDef`), registered
+     with what gives it (the fish with fishing, [food.ts](food.ts));
    - a kind of place (`PlaceKindDef`, derived from the ground and the land: [Rules across the
      layers](../../../../docs/reference/architecture-rules.md#rule-5-generic-generation), rule 5;
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));
@@ -31,7 +32,8 @@ header.
    - a kind of building (`BuildingDef`: its footprint, its work, its store).
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
-   and free space first, and refuses with a reason of its own. It changes needs through `raiseNeed`.
+   first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and
+   refuses with a reason of its own. It changes needs through `raiseNeed`.
    Work goes as fast as the islander's ability for it (`sim.ability( body, attribute )`, the
    attribute the work leans on: [abilities.ts](../abilities.ts)), and walking at `sim.walkSpeed`.
    Anything others show or keep is an event of [events.ts](../../sim/events.ts).
@@ -41,7 +43,8 @@ header.
    - Words: keys by its id in [zh-CN.json](../../ui/i18n/zh-CN.json) (`item`, `unit`,
      `need`, `place`, `doing.do`, `record.need`).
    - A need's icon and colour: [ui/data/needs.ts](../../ui/data/needs.ts).
-   - An item's row in the top row: [ui/data/resources.ts](../../ui/data/resources.ts).
+   - An item's row among the resources the build bar's costs name:
+     [ui/data/resources.ts](../../ui/data/resources.ts).
    - A building's model: [view/GameView.ts](../../view/GameView.ts). Its box grows the sun's
      shadow casters (`holdOpaque`); the sea mirrors it without registration.
    - A building the player places also needs its row in the build bar

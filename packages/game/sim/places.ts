@@ -1,16 +1,18 @@
 import { buildingById, buildingGround, buildings } from './buildings.ts';
 import { people, personById } from './people.ts';
+import { pileById, piles } from './piles.ts';
 import { placeKinds } from './registry.ts';
 import { resourceGround } from './resources.ts';
 import type { PlaceKindDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { ActionResult, Vec2, Villager } from './types.ts';
 
-// The places an islander can go to and act at: buildings, people and registered kinds.
+// The places an islander can go to and act at: buildings, people, piles and registered kinds.
 //
 // The places an islander can go to and act at, of a few kinds: the buildings (buildings.ts, each a
 // place by its id: chest1), the people (people.ts: every living islander, a place that moves, by
-// its id: v2), then the kinds content registers (registry.ts PlaceKindDef: the shore, content/).
+// its id: v2), the piles on the ground (piles.ts, each by its id: pile1), then the kinds content
+// registers (registry.ts PlaceKindDef: the shore, content/).
 // What a place offers is its options (registry.ts OptionDef, registered at its kind), which
 // `do( action )` (actions.ts) runs at a place the islander stands at; the simulation holds no
 // branch per place or option, so a new kind of place, or a new option at one, is a definition.
@@ -68,10 +70,11 @@ export interface Place {
 	options: Record<string, PlaceOption>;
 }
 
-// the core's kinds, first in the order of preference: the buildings, then the people
+// the core's kinds, first in the order of preference: the buildings, the people, then the piles
 const CORE_KINDS: readonly Pick<PlaceKindDef, 'all' | 'byId'>[] = [
 	{ all: buildings, byId: buildingById },
 	{ all: people, byId: personById },
+	{ all: piles, byId: pileById },
 ];
 
 /** Every kind of place: the core's, then the registered ones in their order. */

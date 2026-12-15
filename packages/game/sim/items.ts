@@ -1,46 +1,67 @@
 import { itemKind } from './registry.ts';
+import type { ItemDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
 import type { EntityId, Items, Villager } from './types.ts';
 
-// The items system: what holds items (bags, stores) and every change to what they hold.
+// The items system: what holds items (bags, stores, piles), by weight, and every change to what they hold.
 //
-// The items system: what holds items (an islander's bag, a building's store) and every change to
-// what they hold. The kinds of item and their uses are content (registry.ts ItemDef; today's in
-// content/), which `use( item )` (actions.ts) runs, so a new item is a definition, never a new
-// action. Using is instant and spends the item.
+// The items system: what holds items (an islander's bag, a building's store, a pile on the ground:
+// piles.ts) and every change to what they hold. The kinds of item, their weights and their uses are
+// content (registry.ts ItemDef, registered with what gives the item: today's in content/), which
+// `use( item )` (actions.ts) runs, so a new item is a definition, never a new action. Using is
+// instant and spends the item.
 //
-// Rules: a bag holds a few items in all (BAG_CAPACITY), a store what its kind says
-// (buildings.ts `storeOf`); items of a kind stack. A collection is an item-to-count record that
+// Rules: one measure, weight (docs/design/game-design.md, "Items and carrying"). Each kind of item
+// weighs its `weight` in kilograms a piece, and every holder holds at most its capacity in
+// kilograms, all kinds together: a bag what its islander can carry (`bagOf`: the load limit,
+// abilities.ts), a store what its kind says (buildings.ts `storeOf`), a pile what a cell of ground
+// takes (piles.ts). Nothing is taken in part: a move that would carry a holder past its capacity is
+// refused whole (`fits`). A bag may still hold more than its capacity when the capacity falls (a
+// tired islander's load limit): nothing falls out, and its islander walks at the slowest
+// (abilities.ts `loadedWalk`). Items of a kind stack. A collection is an item-to-count record that
 // holds a kind only while its count is above zero, so its JSON says exactly what is there. What a
 // holder holds changes only here, by `transfer`, `bring` and `spend`, whose callers check first
-// that the items are there and that there is room, and say why not in their own words. So this
+// that the items are there and that they fit, and say why not in their own words. So this
 // system can tell what moved between bags: while a step is watched (`watchMoves`, an instant
 // action or a timed one's finish: actions.ts) each change to a bag is kept, and `takeMoves` hands
 // the step's outcome what moved, by islander in the roll's order, never by comparing the bags.
 // Watched steps never nest: a rule acts only for the islander whose step it is, never through
 // another's action (a nested watch would start the ledger afresh).
 
-/** items a bag holds in all */
-export const BAG_CAPACITY = 4;
-
-/** What holds items: a bag (whose it is: `owner`) or a building's store, with the room it has in
- * all. */
+/** What holds items: a bag (whose it is: `owner`), a building's store or a pile, with the weight
+ * it holds in all (kg). */
 export interface Holder {
 	readonly items: Items;
 	readonly capacity: number;
 	readonly owner?: EntityId;
 }
 
-/** An islander's bag as a holder. */
-export function bagOf( v: Villager ): Holder {
+/** An islander's bag as a holder: what they can carry now (Sim.loadLimit). */
+export function bagOf( sim: Sim, v: Villager ): Holder {
 
-	return { items: v.bag, capacity: BAG_CAPACITY, owner: v.id };
+	return { items: v.bag, capacity: sim.loadLimit( v ), owner: v.id };
 
 }
 
 export function isItem( kind: unknown ): kind is string {
 
 	return itemKind( kind ) !== undefined;
+
+}
+
+/** A piece of a kind's weight (kg); the kind is registered (what a holder holds is). */
+export function weightOfKind( kind: string ): number {
+
+	return ( itemKind( kind ) as ItemDef ).weight;
+
+}
+
+/** What a collection weighs (kg), all kinds together. */
+export function weightOf( items: Items ): number {
+
+	let kg = 0;
+	for ( const kind in items ) kg += items[ kind ] * weightOfKind( kind );
+	return kg;
 
 }
 
@@ -59,10 +80,17 @@ export function count( items: Items, kind: string ): number {
 
 }
 
-/** The places a holder has left. */
+/** The weight a holder has room for (kg; below 0 when it holds more than it can now). */
 export function room( h: Holder ): number {
 
-	return h.capacity - total( h.items );
+	return h.capacity - weightOf( h.items );
+
+}
+
+/** Whether n more of a kind fit in a holder. */
+export function fits( h: Holder, kind: string, n: number ): boolean {
+
+	return n * weightOfKind( kind ) <= room( h );
 
 }
 
@@ -76,8 +104,8 @@ export function itemCount( args: { item?: string; count?: number } ): { item: st
 
 }
 
-/** n of a kind from one holder to another (the caller checked the one holds them, the other has
- * room). */
+/** n of a kind from one holder to another (the caller checked the one holds them, they fit in the
+ * other). */
 export function transfer( sim: Sim, from: Holder, to: Holder, kind: string, n: number ): void {
 
 	change( sim, from, kind, - n );
@@ -85,7 +113,7 @@ export function transfer( sim: Sim, from: Holder, to: Holder, kind: string, n: n
 
 }
 
-/** n of a kind into a holder from the world (a catch; the caller checked there is room). */
+/** n of a kind into a holder from the world (a catch; the caller checked they fit). */
 export function bring( sim: Sim, to: Holder, kind: string, n = 1 ): void {
 
 	change( sim, to, kind, n );

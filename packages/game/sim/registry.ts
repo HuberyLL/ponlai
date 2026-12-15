@@ -16,11 +16,11 @@ import type { ActionResult, Villager } from './types.ts';
 // core reads them in (the needs' order in the body and its perception, the options' at a place,
 // the place kinds' preference after the core's own: places.ts). Ids are words, never integer-like
 // ('7'), which a JavaScript object would order first. A need may not be called `health`, `feels`,
-// `states`, `bag` or `doing`, which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
+// `states`, `bag`, `load`, `loadLimit` or `doing`, which the perceived body holds beside the needs (agent.ts). An option is registered at a kind of
 // place: `shore` and `ground` (kinds registered here: content/shore.ts, content/sleep.ts), `person`
-// (the people system's: people.ts), a kind of building (offered once it is built) or `building`
+// (the people system's: people.ts), `pile` (the piles system's: piles.ts), a kind of building (offered once it is built) or `building`
 // (every building, at every stage: buildings.ts). So a kind of building is never named after
-// another kind of place (`shore`, `ground`, `person`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
+// another kind of place (`shore`, `ground`, `person`, `pile`, `building`) or so that its buildings' ids meet the islanders' (a kind `v`: v1, v2),
 // and its options take ids the options at `building` do not (where both are offered, the work's
 // wins).
 // Its `make` builds the option for one place of that kind from what the place is (nothing for the
@@ -49,6 +49,8 @@ export type ItemUse = ( body: Villager ) => ActionResult;
 
 export interface ItemDef {
 	id: string;
+	/** what a piece weighs (kg), by its real size (items.ts) */
+	weight: number;
 	/** use name to what it does; `use( item )` runs the first unless one is named */
 	uses: Readonly<Record<string, ItemUse>>;
 }
@@ -76,7 +78,7 @@ export interface BuildingDef {
 	radius: number;
 	/** the work it takes, game seconds of one islander's building */
 	work: number;
-	/** items its store holds in all, once built; none without */
+	/** the weight its store holds in all (kg), once built; none without */
 	capacity?: number;
 }
 
@@ -111,7 +113,7 @@ export interface Content {
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
-const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'doing' ];
+const BODY_KEYS = [ 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ];
 // the body's core fields and the core's own keys (types.ts Villager, body.ts), which a key content
 // declares on the body may not take
 const CORE_FIELDS = [ 'id', 'name', 'look', 'sex', 'born', 'lifespan', 'pos', 'prev', 'facing', 'path', 'bag', 'action', 'last', 'noticed', 'needs', 'attributes', 'health', 'temperature' ];
@@ -160,6 +162,7 @@ export function register( content: Content ): () => void {
 
 	for ( const need of content.needs ?? [] ) if ( BODY_KEYS.includes( need.id ) ) throw new Error( `A need cannot be called ${ need.id }` );
 	check( NEEDS, content.needs, 'The need' );
+	for ( const item of content.items ?? [] ) if ( ! ( item.weight > 0 ) ) throw new Error( `The item ${ item.id } weighs nothing` );
 	check( ITEMS, content.items, 'The item' );
 	check( PLACES, content.places, 'The place kind' );
 	check( OPTIONS, content.options, 'The option', ( a, b ) => a.id === b.id && a.at === b.at );

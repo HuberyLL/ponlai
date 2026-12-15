@@ -42,7 +42,7 @@
 // `--help`), verify-three-internals and verify-kit (tools/repo/),
 // tools/verify-no-binaries.mjs (every file in the index), verify-licences (REUSE and the notices'
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
-// verify-game, verify-save, verify-islanders and verify-invariants, the world's names
+// verify-game, verify-save, verify-islanders, verify-items and verify-invariants, the world's names
 // (tools/island/verify-world-seed.mjs), the land's roster of resources
 // (tools/island/verify-resources.mjs: recorded like the world's verifiers), the sea creatures' fins
 // and flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
@@ -163,6 +163,7 @@ const cheap = [
 	[ 'verify-game', node( 'game/verify-game.mjs' ) ],
 	[ 'verify-save', node( 'game/verify-save.mjs' ) ],
 	[ 'verify-islanders', node( 'game/verify-islanders.mjs' ) ],
+	[ 'verify-items', node( 'game/verify-items.mjs' ) ],
 	[ 'verify-invariants', node( 'game/verify-invariants.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-resources', node( 'island/verify-resources.mjs', ...( force ? [ '--force' ] : [] ) ) ],
