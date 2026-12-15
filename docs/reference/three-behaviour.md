@@ -73,6 +73,13 @@ Implicitly filtered texture samples and derivatives need uniform control flow. T
 `textureLoad`. Keep filters that take `dFdx` / `dFdy` out of `select()` and `If` branches
 (`lighting/SolarShadow.ts`).
 
+**r187.** A comparison sample in the fragment stage is written as `textureSampleCompare`, which
+takes its level from derivatives, so it too needs uniform control flow. For a depth texture with
+one level and the same minifying and magnifying filter, `three/ThreePatches.ts`
+`installComparisonsAtLevel` writes it at level 0 instead, which gives the same value in any control
+flow: the shadow maps' comparisons may sample inside a branch (the widened disks under the water,
+`lighting/SolarShadow.ts`).
+
 **r187.** A `.toVar()` that only a sample's `.grad()` reads is declared where it is first read,
 not where it was made. The texture node keeps its two gradients as a plain array, so the build's
 analysis never records them as readers. The stack then skips a variable whose only reader is the

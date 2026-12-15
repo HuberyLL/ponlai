@@ -2,7 +2,7 @@
 	"three": "0.187.0",
 	"types": "0.187.0",
 	"revision": "187",
-	"limits": { "1": 57, "2": 21, "3": 36, "fingerprinted": 21 },
+	"limits": { "1": 58, "2": 21, "3": 36, "fingerprinted": 22 },
 	"entries": [
 		{ "id": "Renderer.backend", "category": 2, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "backend", "kind": "member", "use": "read", "users": [ "three/Backend.ts (each function)", "three/Internals.ts checkRenderer", "three/ThreePatches.ts", "three/Samplers.ts refreshSampler" ] },
 		{ "id": "Renderer.lighting", "category": 1, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "lighting", "kind": "member", "use": "read", "users": [ "three/ThreePatches.ts primeSharedNodes" ] },
@@ -96,6 +96,7 @@
 		{ "id": "NodeBuilder.object", "category": 3, "file": "src/nodes/core/NodeBuilder.js", "owner": "NodeBuilder", "name": "object", "kind": "member", "use": "hook", "users": [ "post/Motion.ts" ] },
 		{ "id": "NodeBuilder.context", "category": 3, "file": "src/nodes/core/NodeBuilder.js", "owner": "NodeBuilder", "name": "context", "kind": "member", "use": "hook", "users": [ "the lighting models", "three/ThreePatches.ts primeSharedNodes" ] },
 		{ "id": "NodeBuilder.needsPreviousData", "category": 3, "file": "src/nodes/core/NodeBuilder.js", "owner": "NodeBuilder", "name": "needsPreviousData", "kind": "method", "use": "hook", "users": [ "vegetation/VegetationShadow.ts" ] },
+		{ "id": "WGSLNodeBuilder.generateTextureCompare", "category": 1, "file": "src/renderers/webgpu/nodes/WGSLNodeBuilder.js", "owner": "WGSLNodeBuilder", "name": "generateTextureCompare", "kind": "method", "use": "wrap", "users": [ "three/ThreePatches.ts installComparisonsAtLevel" ], "fingerprint": "84de1d5b0f66c2d2" },
 		{ "id": "WGSLNodeBuilder.getBuiltins", "category": 3, "file": "src/renderers/webgpu/nodes/WGSLNodeBuilder.js", "owner": "WGSLNodeBuilder", "name": "getBuiltins", "kind": "method", "use": "wrap", "users": [ "vegetation/VegetationPrepass.ts (the clip position made invariant)" ], "fingerprint": "3d625b7cdf139780" },
 		{ "id": "ShadowNode.setupShadowFilter", "category": 3, "file": "src/nodes/lighting/ShadowNode.js", "owner": "ShadowNode", "name": "setupShadowFilter", "kind": "method", "use": "replace", "users": [ "lighting/SolarShadow.ts" ], "fingerprint": "9f5759933cf46bb5" },
 		{ "id": "LightShadow.filterNode", "category": 3, "file": "src/nodes/lighting/ShadowNode.js", "name": "filterNode", "kind": "text", "text": "shadow.filterNode", "use": "hook", "users": [ "lighting/SunShadow.ts", "lighting/SolarShadow.ts", "lighting/MovingShadows.ts" ] },

@@ -1,4 +1,4 @@
-import { REVISION, Mesh, MeshStandardNodeMaterial, PlaneGeometry } from 'three/webgpu';
+import { REVISION, Mesh, MeshStandardNodeMaterial, PlaneGeometry, WGSLNodeBuilder, LinearFilter, NearestFilter } from 'three/webgpu';
 import type { Camera, Light, Node, RenderTarget, Scene, WebGPURenderer } from 'three/webgpu';
 import { missing } from './Internals.ts';
 
@@ -51,12 +51,22 @@ import { missing } from './Internals.ts';
 // equality against it failed: the meadow, the bamboo's leaves and the yunpeng vanished for one
 // frame. The graph declares every clear and load of the depth it owns, so it marks each target
 // with depth initialised as it binds it, and three adds no clear of its own.
+//
+// And the comparison samples' form (`installComparisonsAtLevel`). r187 writes every comparison
+// sample of the fragment stage as textureSampleCompare, which takes its level from the pixel's
+// derivatives, so WGSL allows it only in uniform control flow: a filter of the shadow maps had to
+// sample its whole disk for every receiver and select 1 afterwards, even outside the map. For a
+// depth texture with one level whose minifying and magnifying filters are the same, the level
+// changes nothing: textureSampleCompareLevel, which runs in any control flow, gives the same
+// value, and the patch writes that form for such a texture.
+// Pages drew the same bytes with it; the shadow maps' filters may then branch round their samples.
 
 type Callable = ( this: unknown, ...args: unknown[] ) => unknown;
 type Host = Record<string, unknown>;
 type BindGroup = { bindings: { isSampledTexture?: boolean; isUniformsGroup?: boolean; textureNode?: { value: unknown } | null; texture: unknown }[] };
 
 const patched = new WeakSet<object>();
+let comparisonsAtLevel = false;
 
 // three's revision, which the patches were written against (r187): another throws
 function checkRevision( user: string, revision: string ): void {
@@ -196,5 +206,34 @@ export function ownDepthClears( renderer: unknown, target: RenderTarget ): void 
 	// (`get` makes the record when the target has none yet; three's first render then fills it in)
 	const textures = ( renderer as { _textures?: { get( target: RenderTarget ): { depthInitialized?: boolean } } } )._textures;
 	if ( textures ) textures.get( target ).depthInitialized = true;
+
+}
+
+type CompareTexture = { isDepthTexture?: boolean; isArrayTexture?: boolean; minFilter?: number; magFilter?: number; mipmaps?: unknown[]; generateMipmaps?: boolean };
+
+/** Writes the fragment stage's comparison samples of a depth texture with one level and one filter
+ * at level 0, so they may run in any control flow (see the header). Installed once, before any
+ * shader is built (lighting/SolarShadow.ts, at its load). Throws on a three revision other than 187
+ * or a builder without the method it wraps. */
+export function installComparisonsAtLevel( revision: string = REVISION ): void {
+
+	checkRevision( 'installComparisonsAtLevel', revision );
+	if ( comparisonsAtLevel ) return;
+	const proto = WGSLNodeBuilder.prototype as unknown as Host;
+	if ( typeof proto.generateTextureCompare !== 'function' ) throw missing( 'WGSLNodeBuilder.generateTextureCompare', 'installComparisonsAtLevel' );
+	comparisonsAtLevel = true;
+	const compare = proto.generateTextureCompare as Callable;
+	proto.generateTextureCompare = function ( this: { shaderStage: string }, texture: CompareTexture, property: string, uv: string, reference: string, layer: string | null, offset: string | null, stage: string = this.shaderStage ) {
+
+		const filter = texture.minFilter === texture.magFilter && ( texture.minFilter === LinearFilter || texture.minFilter === NearestFilter );
+		const oneLevel = texture.isDepthTexture === true && ! texture.generateMipmaps && ( texture.mipmaps?.length ?? 0 ) <= 1;
+		if ( stage !== 'fragment' || ! filter || ! oneLevel ) return compare.call( this, texture, property, uv, reference, layer, offset, stage );
+		const args = [ property, `${ property }_sampler`, uv ];
+		if ( layer && texture.isArrayTexture === true ) args.push( layer );
+		args.push( reference );
+		if ( offset ) args.push( offset );
+		return `textureSampleCompareLevel( ${ args.join( ', ' ) } )`;
+
+	};
 
 }
