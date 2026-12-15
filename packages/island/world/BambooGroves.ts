@@ -1,5 +1,5 @@
 import { fbm2, hash3i, mulberry32, noise3, smoothstep, type Bounds } from '../../render/data.ts';
-import { inlandDepth, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
+import { inlandDepth, landStart, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Terrain.ts';
 
 // Where the bamboo stands: a few groves anywhere on the land in from the coast's walk.
 //
@@ -11,9 +11,9 @@ import { inlandDepth, TERRAIN_CELL, TERRAIN_HALF, type TerrainGrids } from './Te
 //
 // - The ring is by how far inland a point lies (Terrain.ts `inlandDepth`, from the land's rasters,
 //   which the world's workers and the main thread read alike): in from the coast's walk (WalkLoop.ts,
-//   5 m in), all the way to the middle (`ring`), except about the game's start (`start`: the land
-//   nearest the world's origin, where the first islanders stand, game/sim/Sim.ts `addIslander`),
-//   which no grove covers.
+//   5 m in), all the way to the middle (`ring`), except about the game's start (`start`: the flat
+//   land nearest the world's origin, Terrain.ts `landStart`, where the first islanders stand,
+//   game/sim/grid.ts `start`), which no grove covers.
 // - The groves' middles (`setGroveLand`, once per land): each cell of a world lattice (`site`) draws
 //   a point and a radius (`radius`); a point well inside the ring is a candidate, ranked by a hash
 //   of its cell, and the candidates are taken in that order, each `gap` m of meadow clear of those
@@ -125,8 +125,9 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 	land = terrain;
 	landCover = GROVES.cover;
 	const P = GROVES, n = Math.round( 2 * TERRAIN_HALF / TERRAIN_CELL ) + 1;
-	// the land's area, its box and its node nearest the origin, from the rasters' nodes
-	let area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity, nearest = Infinity;
+	// the game's start, and the land's area and its box from the rasters' nodes
+	start = landStart( terrain );
+	let area = 0, x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity;
 	for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
 		const d = terrain.near[ j * n + i ];
@@ -134,12 +135,6 @@ export function setGroveLand( terrain: TerrainGrids ): void {
 		const x = i * TERRAIN_CELL - TERRAIN_HALF, z = j * TERRAIN_CELL - TERRAIN_HALF;
 		area += TERRAIN_CELL * TERRAIN_CELL;
 		x0 = Math.min( x0, x ); z0 = Math.min( z0, z ); x1 = Math.max( x1, x ); z1 = Math.max( z1, z );
-		if ( x * x + z * z < nearest ) {
-
-			nearest = x * x + z * z;
-			start = { x, z };
-
-		}
 
 	}
 	// the groves' middles: candidates well inside the ring, taken in their cells' hash order
@@ -240,8 +235,9 @@ export function grovesOf(): readonly { x: number; z: number; r: number }[] {
 
 }
 
-/** The game's start on the land set (`setGroveLand`): its node nearest the world's origin, where
- * the first islanders stand; the tall plants keep clear of it (GROVES `start`). */
+/** The game's start on the land set (`setGroveLand`; Terrain.ts `landStart`: its flat land nearest
+ * the world's origin), where the first islanders stand; the tall plants keep clear of it (GROVES
+ * `start`). */
 export function startOf(): { x: number; z: number } {
 
 	if ( ! land ) throw new Error( 'BambooGroves: the start is read before the land is set (setGroveLand)' );

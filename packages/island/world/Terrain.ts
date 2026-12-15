@@ -92,7 +92,13 @@ const CELL = TERRAIN_CELL, N = 2 * TERRAIN_HALF / CELL + 1;
 // Behind a beach the rock rises as an S (`scarpBend`, its slope at the foot as a share of the
 // parabola's): gentle where it comes out of the sand, steepest halfway up and level at the plateau,
 // so the bank stands behind the berm without a shoulder over it. People walk it (WorldShapes.ts
-// `walkableAt`): it rises at under 0.5.
+// `walkableAt`): it rises at under 0.5 (tools/island/verify-walkable.mjs). Its shares are the faced
+// coast's (`bankAt`): read at the point itself, the blurred shares fall going inland, so the bank's
+// start would recede and its run shorten on the way up and steepen the bank by half again. Where the
+// land is narrow (a ring island's), the start is held to the depth of the ridge in front of the
+// point (`room`, less the run), so the bank reaches the plateau before it meets the other coast's
+// and leaves no crease along the ridge between them. A beach's ends keep a short steep bank where it runs into a
+// cliff's kerb: a few metres that people walk round.
 // The beach's own profile comes in over `whole` of the beach's share: toward a beach's ends, where
 // it meets a cliff's kerb, the coast keeps the narrow profile (the first of each pair: the face,
 // a parabola, the start and the run), whose rock and sand meet the kerb's wall within its
@@ -186,6 +192,7 @@ export interface TerrainGrids {
 	dist: Float32Array; near: Float32Array; far: Float32Array;
 	beach: Float32Array; cliff: Float32Array; beachWide: Float32Array;
 	lagoon: Float32Array; // 0 .. 1 the share of the point that is a lagoon's water (sea the open sea cannot reach)
+	room: Float32Array; // the depth of the ridge in front of the point (m, at most ROOM_REACH: `roomOf`)
 }
 
 /** The terrain at a point. */
@@ -295,6 +302,39 @@ function read( a: Float32Array, x: number, z: number ): number {
 
 }
 
+// How deep the land reaches in front of each node (m): the depth of the ridge where its two coasts
+// are equally near (a ring's, between its lagoon and the sea), at most ROOM_REACH (deeper than the
+// coast's band). A window about the node is widened a node at a time (a 3 x 3 maximum of the last)
+// while its deepest point still deepens as fast as going straight inland does (ROOM_RISE of a
+// node's width a step); where it slows, the window has reached the ridge, and its depth is the room.
+// A fixed window overstates it wherever the land widens within the window's reach along the ridge.
+function roomOf( dist: Float32Array ): Float32Array {
+
+	const room = new Float32Array( N * N ).fill( ROOM_REACH ), done = new Uint8Array( N * N );
+	let last = new Float32Array( N * N ), next = new Float32Array( N * N );
+	for ( let k = 0; k < N * N; k ++ ) last[ k ] = - dist[ k ];
+	for ( let step = 0; step * CELL < ROOM_REACH; step ++ ) {
+
+		for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) {
+
+			let m = - Infinity;
+			for ( let q = Math.max( 0, j - 1 ); q <= Math.min( N - 1, j + 1 ); q ++ ) for ( let p = Math.max( 0, i - 1 ); p <= Math.min( N - 1, i + 1 ); p ++ ) m = Math.max( m, last[ q * N + p ] );
+			next[ j * N + i ] = m;
+
+		}
+		for ( let k = 0; k < N * N; k ++ ) if ( ! done[ k ] && next[ k ] - last[ k ] < ROOM_RISE * CELL ) {
+
+			done[ k ] = 1;
+			room[ k ] = Math.min( last[ k ], ROOM_REACH );
+
+		}
+		[ last, next ] = [ next, last ];
+
+	}
+	return room;
+
+}
+
 // The coast's shares spread from the waterline over the land and the sea: each is its mean over the
 // waterline's points near by (a normalised blur of the points' values, Knutsson and Westin's
 // normalised convolution), at SPREAD's three widths (nodes), the narrowest that still reaches the
@@ -344,7 +384,7 @@ export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number
 	for ( let k = 0; k < N; k ++ ) border.push( k, ( N - 1 ) * N + k, k * N, k * N + N - 1 );
 	const open = fill( N, N, border, ( q ) => d[ q ] > 0 ), lagoon = new Float32Array( N * N );
 	for ( let q = 0; q < N * N; q ++ ) lagoon[ q ] = d[ q ] > 0 && ! open[ q ] ? 1 : 0;
-	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ), lagoon: blur( lagoon, LAGOON.blur ) };
+	return { draw, rule, R, dist: d, near: blur( d, 2 ), far: blur( d, 9 ), beach, cliff, beachWide: blur( beach, 7 ), lagoon: blur( lagoon, LAGOON.blur ), room: blur( roomOf( d ), 1 ) };
 
 }
 
@@ -356,7 +396,7 @@ export function copyTerrain( g: TerrainGrids ): TerrainGrids {
 	return {
 		draw: g.draw, R: g.R, rule: { ...r, x: r.x.slice(), z: r.z.slice(), beach: r.beach.slice(), cliff: r.cliff.slice() },
 		dist: g.dist.slice(), near: g.near.slice(), far: g.far.slice(), beach: g.beach.slice(), cliff: g.cliff.slice(), beachWide: g.beachWide.slice(),
-		lagoon: g.lagoon.slice(),
+		lagoon: g.lagoon.slice(), room: g.room.slice(),
 	};
 
 }
@@ -365,6 +405,34 @@ export function copyTerrain( g: TerrainGrids ): TerrainGrids {
 export function beachShare( g: TerrainGrids, x: number, z: number ): number {
 
 	return clamp01( read( g.beach, x, z ) );
+
+}
+
+/** How far under the plateau's own level (m) the ground still counts as the plateau, its flat land
+ * (Playability.ts reads it so; the coast's band lies lower). */
+export const FLAT_ROLL = 0.02;
+
+/** The game's start: the rasters' node on the flat land (`FLAT_ROLL`) nearest the world's origin,
+ * from the rasters alone. The first islanders stand there (game/sim/grid.ts) and the tall plants
+ * keep clear of it (BambooGroves.ts `startOf`); a ring island's or a crescent's middle is its
+ * lagoon or bay, and the land nearest it its beach, so the flat land is asked for. */
+export function landStart( g: TerrainGrids ): { x: number; z: number } {
+
+	const s = terrainSample();
+	let best = { x: 0, z: 0 }, nearest = Infinity;
+	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) {
+
+		const d = g.dist[ j * N + i ];
+		if ( d >= 0 ) continue;
+		const x = - TERRAIN_HALF + i * CELL, z = - TERRAIN_HALF + j * CELL, r = x * x + z * z;
+		if ( r >= nearest ) continue;
+		terrainAt( g, d, x, z, s );
+		if ( s.height < s.plateau - FLAT_ROLL ) continue;
+		nearest = r;
+		best = { x, z };
+
+	}
+	return best;
 
 }
 
@@ -395,6 +463,10 @@ export const TERRAIN_DEEP = SHALLOWS.deep[ 1 ] + 3;
 // How far inland the coast's band reaches at most (m): the rock's start behind a beach all the way
 // round at its widest, and its run, with a metre to spare. Beyond it the ground is the plateau.
 const INLAND = 17;
+// The land's room (`roomOf`): the most it reads (m, past the coast's band), how far short of it a
+// bank reaches the plateau (m), and the deepening a step of the window, as a share of the node's
+// width, below which the window has reached the ridge.
+const ROOM_REACH = 18, ROOM_SPARE = 1, ROOM_RISE = 0.5;
 // The distances from the coast (m, by the rasters' own) over which a caller's distance gives way to
 // the rasters': a chunk knows the land's own distance only near it (WorldShapes.ts LAND_REACH).
 const NEAR_DISTANCE = [ 14, 20 ] as const;
@@ -406,6 +478,34 @@ export function terrainDistance( g: TerrainGrids, near: number, x: number, z: nu
 	if ( near <= 0 ) return near;
 	const far = read( g.dist, x, z ), w = smoothstep( NEAR_DISTANCE[ 0 ], NEAR_DISTANCE[ 1 ], far );
 	return w >= 1 ? far : w <= 0 ? near : near * ( 1 - w ) + far * w;
+
+}
+
+// The coast's shares the rock's profile reads at ( x, z ), u m inland (`bankAt`): those of the coast
+// point it faces, u m along the way out to sea (the gradient of the land's distance, blurred a
+// little), so they hold along the way up a bank and change only along the coast; at sea, its own.
+// `around` is the start's share behind a beach all the way round, which wanders along the coast.
+const bankShares = { beach: 0, cliff: 0, whole: 0, around: 1 };
+// the beach's shares over which the faced coast's shares take over from the point's own
+const BANK_FACED = [ 0.05, 0.3 ] as const;
+function bankAt( g: TerrainGrids, x: number, z: number, u: number, R: number, ox: number, oz: number ): typeof bankShares {
+
+	let fx = x, fz = z;
+	if ( u > 0 ) {
+
+		const e = CELL, gx = ( read( g.near, x + e, z ) - read( g.near, x - e, z ) ) / ( 2 * e ), gz = ( read( g.near, x, z + e ) - read( g.near, x, z - e ) ) / ( 2 * e );
+		const gl = Math.max( 1, Math.sqrt( gx * gx + gz * gz ) );
+		fx = x + u * gx / gl; fz = z + u * gz / gl;
+
+	}
+	// (off the beaches, where the bank is a rock coast's short one, the point's own shares)
+	const o = bankShares, beach = clamp01( read( g.beach, x, z ) ), cliff = clamp01( read( g.cliff, x, z ) );
+	const faced = clamp01( read( g.beach, fx, fz ) ), w = smoothstep( BANK_FACED[ 0 ], BANK_FACED[ 1 ], Math.max( beach, faced ) );
+	o.beach = lerp( beach, faced, w ); o.cliff = lerp( cliff, clamp01( read( g.cliff, fx, fz ) ), w );
+	fx = lerp( x, fx, w ); fz = lerp( z, fz, w );
+	o.whole = smoothstep( COAST.whole[ 0 ], COAST.whole[ 1 ], o.beach );
+	o.around = g.draw.around ? lerp( 0.6, 1.3, slow( fx, fz, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : 1;
+	return o;
 
 }
 
@@ -505,14 +605,22 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	// tangent; a parabola off rock, an S behind a beach (b t + ( 1 - b ) ( 3 t t - 2 t t t ), level
 	// at the top, `b` its slope at the foot), the two blended by the whole beach's share
 	// (a beach all the way round varies in width, or it would be a ring of one width)
+	// (the rock's profile reads the coast's shares at the coast it faces, `bankAt`: read where it
+	// stands, the shares fall inland as more of the coast round a beach comes near, so the start
+	// receded and the run shortened along the way up, and the bank rose up to half as steep again
+	// as its profile)
+	const bank = bankAt( g, x, z, u, R, ox, oz );
 	const from = g.draw.around ? C.aroundStart : C.beachStart;
-	const start = ( g.draw.around ? lerp( 0.6, 1.3, slow( x, z, 0.9 * R, ox - 2.2, oz + 5.5 ) ) : 1 ) * lerp( from[ 0 ], from[ 1 ], whole ) * beach;
-	const run = lerp( lerp( C.bankRun, C.cliffRun, cliff ), lerp( C.scarpRun[ 0 ], C.scarpRun[ 1 ], whole ), beach );
+	// (where the land is too narrow for the bank to rise before it meets the other side's, as across
+	// a ring round a lagoon, the start comes in so the bank reaches the plateau ROOM_SPARE m short of
+	// the land's deepest: started at its own, it met the plateau of the other side's rock as a step)
+	const run = lerp( lerp( C.bankRun, C.cliffRun, bank.cliff ), lerp( C.scarpRun[ 0 ], C.scarpRun[ 1 ], bank.whole ), bank.beach );
+	const start = Math.min( bank.around * lerp( from[ 0 ], from[ 1 ], bank.whole ) * bank.beach, Math.max( 0, read( g.room, x, z ) - run - ROOM_SPARE ) );
 	const t = ( u - start ) / run, b = C.scarpBend;
 	// (below its start the S's gentle tangent would lie above the beach's sand under the sea, so
 	// it bends down by `scarpDive` t t there and stays buried)
-	const foot0 = lerp( 2, b, whole ), dive = C.scarpDive * whole;
-	const land = t >= 1 ? P : t >= 0 ? P * lerp( 1 - ( 1 - t ) * ( 1 - t ), b * t + ( 1 - b ) * t * t * ( 3 - 2 * t ), whole ) : P * ( foot0 - dive * t ) * t;
+	const foot0 = lerp( 2, b, bank.whole ), dive = C.scarpDive * bank.whole;
+	const land = t >= 1 ? P : t >= 0 ? P * lerp( 1 - ( 1 - t ) * ( 1 - t ), b * t + ( 1 - b ) * t * t * ( 3 - 2 * t ), bank.whole ) : P * ( foot0 - dive * t ) * t;
 
 	// ---- the rock under the sea: under the sand
 	// (off a sea cliff the wall is the rock's face down to the floor, Cliff.ts: the land's rock does
@@ -524,9 +632,11 @@ export function terrainAt( g: TerrainGrids, d: number, x: number, z: number, out
 	const rock = smax( lerp( smax( land, buried, 0.3 ), buried, d > 0 ? wallShare( cliff ) : 0 ), reefRock, 0.3 );
 
 	// ---- the ground: the higher layer. Where a beach ends, neither layer is at the sea's level
-	// at the waterline; what they leave there is taken off, so the land's edge is the waterline
+	// at the waterline; what they leave there is taken off, so the land's edge is the waterline.
+	// It is taken off only below the plateau (`t` under 1): where the rock reaches the plateau
+	// within the fade, as by a cliff toward a beach's end, it stood a lip up to 0.1 m over it.
 	const t0 = - start / run, land0 = start > 0 ? P * ( foot0 - dive * t0 ) * t0 : 0;
-	const height = smax( rock, sand, 0.25 ) - smax( land0, - sink0 - plunge, 0.25 ) * ( 1 - smoothstep( 0, 2.5, Math.abs( d ) ) );
+	const height = smax( rock, sand, 0.25 ) - smax( land0, - sink0 - plunge, 0.25 ) * ( 1 - smoothstep( 0, 2.5, Math.abs( d ) ) ) * clamp01( 1 - t );
 
 	out.height = height; out.rock = rock; out.sand = sand;
 	out.sandTop = smoothstep( - 0.06, 0.06, sand - rock );

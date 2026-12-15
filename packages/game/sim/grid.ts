@@ -1,4 +1,4 @@
-import { buildFootprint, landHeight, walkableAt, LAND, type Footprint, type HeightFn } from '../../island/land.ts';
+import { buildFootprint, landHeight, landStart, walkableAt, LAND, type Footprint, type HeightFn } from '../../island/land.ts';
 import { planar } from './maths.ts';
 import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 
@@ -6,7 +6,8 @@ import type { Cell, GridApi, IslandInput, Vec2 } from './types.ts';
 //
 // The ground grid: 0.5 m cells over the land lattice's whole extent, anchored to the world. A cell
 // is walkable where the island's ground is (WorldShapes.ts `walkableAt`: above the swash, not too
-// steep, clear of a cliff's rim; beaches included). Everything here is derived: the island from the
+// steep, clear of a cliff's rim; beaches included), and the game starts at the island's
+// flat land nearest the world's origin (`start`). Everything here is derived: the island from the
 // world's own functions on the land and its grids, so a loaded game rebuilds the same grid. The app
 // gives the walkable ground from the world's chunks (their walk tiles, `topFromTiles`, the same
 // cells) and the land's height from the world's height map; without them (the node checks) both
@@ -100,6 +101,9 @@ export class Grid implements GridApi {
 	private readonly heightAt: HeightFn;
 	/** the largest region: the island's open ground, where the islanders live */
 	main: number;
+	/** the game's start: the island's flat land nearest the world's origin (the island's
+	 * Terrain.ts `landStart`), where the first islanders stand */
+	readonly start: Vec2;
 
 	// scratch for searches (path.ts), stamped by generation so nothing needs clearing
 	readonly g: Float64Array;
@@ -119,6 +123,7 @@ export class Grid implements GridApi {
 		const n = this.cols * this.rows;
 		this.top = topOf( input );
 		this.heightAt = heightOf( input );
+		this.start = landStart( input.grids.terrain );
 		this.open = this.top.slice();
 		this.region = new Int32Array( n );
 		this.g = new Float64Array( n );

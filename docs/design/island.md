@@ -87,7 +87,8 @@ Contents:
   own sand. The turf starts where the rock rises out of the sand; the berm is bare. Avoid a line of
   dried weed along the berm: across a berm metres wide it reads as dark specks, as dirt on the sand.
 - Behind a beach the plateau rolls down to the sand as a grass bank: the grass grows on the slope,
-  with no bare stretch along it.
+  with no bare stretch along it. The islanders walk up and down it anywhere along the beach: only
+  where it runs into a cliff at a beach's ends is a few metres of it too steep to climb.
 - The cliff's stone shows only on the cliffs: no stone band or ring runs round a beach or along
   its bank. The island's ground runs into the sea floor without a seam or a crack, sand into sand and
   rock into rock.
@@ -100,7 +101,8 @@ Contents:
 Every world's flat land is its size's by construction: its largest stretch of flat land is
 measured and the land drawn again, larger or smaller, until the two agree within 1%. Then it is
 checked before it is played on: the ground under a house's footprint is level, the land is one
-piece, no part of it is too narrow to use, and it fits the world. The coast needs no check: the
+piece, no part of it is too narrow to use, it fits the world, and the ground the islanders walk is
+one piece, so the beach and the island's top are one walk. The coast needs no check: the
 game asks for no beach, and where an island has one it is a single stretch by construction. A
 world that fails gives way to another drawn from the same seed, up to a limit, so the same seed and
 size always make the same world. The checks' values: `packages/island/world/Playability.ts`.

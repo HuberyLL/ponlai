@@ -44,7 +44,8 @@
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
 // verify-game, verify-save, verify-islanders, verify-items and verify-invariants, the world's names
 // (tools/island/verify-world-seed.mjs), the land's roster of resources
-// (tools/island/verify-resources.mjs: recorded like the world's verifiers), the sea creatures' fins
+// (tools/island/verify-resources.mjs: recorded like the world's verifiers), the ground people walk
+// (tools/island/verify-walkable.mjs, recorded too), the sea creatures' fins
 // and flippers (tools/island/verify-appendages.mjs), the game's verify-i18n, verify-ink,
 // verify-player-settings, verify-palette and verify-opening (tools/game/), the render pipeline's
 // verify-framegraph, verify-day-cycle, verify-graphics-options, verify-frame-pacer,
@@ -167,6 +168,7 @@ const cheap = [
 	[ 'verify-invariants', node( 'game/verify-invariants.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-resources', node( 'island/verify-resources.mjs', ...( force ? [ '--force' ] : [] ) ) ],
+	[ 'verify-walkable', node( 'island/verify-walkable.mjs', ...( force ? [ '--force' ] : [] ) ) ],
 	[ 'verify-appendages', node( 'island/verify-appendages.mjs' ) ],
 	[ 'verify-i18n', node( 'game/verify-i18n.mjs' ) ],
 	[ 'verify-ink', node( 'game/verify-ink.mjs' ) ],

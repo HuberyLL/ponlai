@@ -184,7 +184,7 @@ const landTop = ( t: TerrainSample ) => t.height + cliffShare( t ) * ( t.plateau
 
 /** The height map at ( x, z ): the land's top or the sea floor, from the footprint's distance and
  * the world's grids. */
-export function landHeight( fp: Footprint, x: number, z: number ): number {
+export function landHeight( fp: Ground, x: number, z: number ): number {
 
 	const d = fp.dist( x, z );
 	terrainAt( fp.terrain, terrainDistance( fp.terrain, d, x, z ), x, z, scratch );
@@ -247,18 +247,32 @@ export function floorGround( fp: Footprint, x: number, z: number ): number {
 
 }
 
-/** Whether people can walk at ( x, z ): on the land above WALK_LEVEL, its slope under WALK_SLOPE,
- * and WALK_MARGIN inside the coast where it is a cliff (so feet never hang over the rim). */
-export function walkableAt( fp: Footprint, x: number, z: number ): boolean {
+/** What `walkableAt` and `landHeight` read of a footprint: the land's distance and the terrain. */
+export type Ground = Pick<Footprint, 'dist' | 'terrain'>;
+
+/** Whether people can walk at ( x, z ): on the land above WALK_LEVEL, WALK_MARGIN inside the coast
+ * where it is a cliff (so feet never hang over the rim), and under WALK_SLOPE. Pathfinding's
+ * navigation meshes judge ground the same way, by the steepest slope an agent walks (Recast's
+ * walkableSlopeAngle). The banks behind the beaches are made under it (Terrain.ts); the cliffs and
+ * the steep ground where a beach's bank runs into one stay out. */
+export function walkableAt( fp: Ground, x: number, z: number ): boolean {
+
+	return walkRefusal( fp, x, z ) === null;
+
+}
+
+/** Why people cannot walk at ( x, z ) (`walkableAt`): 'sea' off the land, 'rim' within a cliff's
+ * margin, 'swash' under WALK_LEVEL, 'steep' at WALK_SLOPE or over; null where they can. */
+export function walkRefusal( fp: Ground, x: number, z: number ): 'sea' | 'rim' | 'swash' | 'steep' | null {
 
 	const d = fp.dist( x, z );
-	if ( d >= 0 ) return false;
+	if ( d >= 0 ) return 'sea';
 	terrainAt( fp.terrain, d, x, z, scratch );
-	if ( cliffShare( scratch ) > 0 && d > - WALK_MARGIN ) return false;
-	if ( landTop( scratch ) < WALK_LEVEL ) return false;
+	if ( cliffShare( scratch ) > 0 && d > - WALK_MARGIN ) return 'rim';
+	if ( landTop( scratch ) < WALK_LEVEL ) return 'swash';
 	const e = 0.25;
 	const gx = landHeight( fp, x + e, z ) - landHeight( fp, x - e, z ), gz = landHeight( fp, x, z + e ) - landHeight( fp, x, z - e );
-	return gx * gx + gz * gz < 4 * e * e * WALK_SLOPE * WALK_SLOPE;
+	return gx * gx + gz * gz < 4 * e * e * WALK_SLOPE * WALK_SLOPE ? null : 'steep';
 
 }
 // the lowest ground people walk on (m above the sea: clear of the swash), the steepest slope (rise
