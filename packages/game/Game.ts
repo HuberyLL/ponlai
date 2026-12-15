@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import type GUI from 'lil-gui';
-import { type DayCycle, declareSceneEvents, type Weather, type WeatherName } from '../render/index.ts';
+import { type DayCycle, declareSceneEvents, type Weather } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
 import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
@@ -13,6 +13,8 @@ import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { GameView, propSamples } from './view/GameView.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
+import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './sim/weather.ts';
+import { airAt, airForecast, dayAir } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
 import { stockOf } from './sim/stock.ts';
@@ -30,17 +32,21 @@ import type { EntityId, Items } from './sim/types.ts';
 // scene, Placement.ts) and the record (沧海录), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
 // the methods below, reached from the console as window.__PONLAI__.game, drive the rest. The
 // simulation's clock sets the time of day; the app's sky follows it, so pausing the game stops the
-// sky with it. The weather is the app's own, as on the art-review page, running on the day
-// clock, and its auto chain read ahead is the game's forecast (`forecast`, in game hours). Waves,
-// wind and rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
+// sky with it. The weather is the rules' (sim/weather.ts): each frame the app's weather shows the
+// front under way at the simulation's time between its ticks (Weather `follow`), so a load, a pause
+// or a jump shows what the rules hold, and the forecast (`forecast`, in game hours) and the air
+// (`air`, `airForecast`, `dayAir`) read the rules. While the page holds a weather of its own (the
+// `weather`, `wind` or `windDir` URL option, the debug panel's weather folder: the app's weather
+// neither on auto nor led), the sky shows that and the rules run on beneath it. Waves, wind and
+// rain keep real time. The player speaks to the islanders through `speak` (Session.speak:
 // the words go into the record and, for an agent that hears, wait per listener for its next
 // thought); the stand-in does not hear. What happened reaches the interface as the simulation's
 // events, which the session hands to whoever listens (`listen`, Session.listen; sim/events.ts),
 // never by watching the state for changes.
 //
-// A frame: `update` advances the session (its ticks: Session.advance) and returns the day clock's seconds the app steps the sky and the weather
-// by; `render` draws the islanders, and the record notes the sky the weather then shows
-// (Session.look).
+// A frame: `update` advances the session (its ticks: Session.advance), shows its weather and
+// returns the day clock's seconds the app steps the sky by; `render` draws the islanders, and the
+// record notes the sky the weather then shows (Session.look).
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
 // new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
@@ -94,7 +100,7 @@ export interface GameContext {
 	top?: Uint8Array;
 	height?: HeightFn;
 	dayCycle: DayCycle;
-	/** the app's weather: the sky the game shows, and its auto chain read ahead (the forecast) */
+	/** the app's weather: the sky the game shows, which shows the rules' weather (Weather `follow`) */
 	weather: Weather;
 	/** a skinned islander figure for a look index, with a body where the look takes one (Villagers.ts
 	 * loadVillager), its pipelines compiled (GameView "First draws") */
@@ -293,18 +299,32 @@ export class Game {
 		const before = c.dayCycle.hour;
 		c.dayCycle.setHour( sim.hour() );
 		c.invalidateSunShadow();
-		// at start the app has just lit the sky for this hour
-		if ( c.dayCycle.hour !== before ) await c.refreshEnvironment();
+		const sky = c.weather.snapshot();
+		this.showWeather();
+		// at start the app has just lit the sky for this hour and weather
+		if ( c.dayCycle.hour !== before || JSON.stringify( c.weather.snapshot() ) !== JSON.stringify( sky ) ) await c.refreshEnvironment();
 
 	}
 
-	/** Advance the session by a frame (Session.advance: the simulation); returns
-	 * the day clock's seconds to advance the sky and the app's weather by. */
+	/** Advance the session by a frame (Session.advance: the simulation) and show its weather;
+	 * returns the day clock's seconds to advance the sky by. */
 	update( rawDt: number ): number {
 
 		const secondsPerDay = this.context.dayCycle.dayLength;
 		this.gameDt = this.session.advance( Math.min( Math.max( rawDt, 0 ), MAX_FRAME ), secondsPerDay );
+		this.showWeather();
 		return this.gameDt * secondsPerDay / SECONDS_PER_GAME_DAY;
+
+	}
+
+	// the app's weather shows the rules' at the simulation's time between its ticks, unless the page
+	// holds one of its own (the header)
+	private showWeather(): void {
+
+		const w = this.context.weather;
+		if ( ! w.auto && ! w.followed ) return;
+		const now = this.weatherNow();
+		w.follow( now.from, now.fromWind, now.to, now.toWind, now.progress );
 
 	}
 
@@ -337,7 +357,7 @@ export class Game {
 			this.context.compileDraws( [ ...propSamples(), ...this.ui!.samples() ] ).catch( ( error: unknown ) => console.error( 'Could not compile the game\'s props', error ) );
 
 		}
-		this.session.look( this.weatherNow().shown );
+		this.session.look();
 		this.ui?.update();
 		this.debug?.update();
 		// eslint-disable-next-line ponlai/scene-clock -- the autosave's interval: when a save is written, not what it holds
@@ -363,7 +383,7 @@ export class Game {
 	save(): string {
 
 		// what happened since the frame's look goes in too (the panel's click comes between frames)
-		return this.write( this.session.save( this.weatherNow().shown, this.context.version ) );
+		return this.write( this.session.save( this.context.version ) );
 
 	}
 
@@ -406,7 +426,7 @@ export class Game {
 		this.nextSave = performance.now() + this.settings.number( 'autosave' ) * 60000;
 		if ( ! this.resumed || ! this.mayWrite ) return;
 		// the same game saves to the same text (save.ts)
-		const json = this.session.save( this.weatherNow().shown, this.context.version );
+		const json = this.session.save( this.context.version );
 		if ( json !== this.lastSaved ) this.write( json );
 
 	}
@@ -473,23 +493,45 @@ export class Game {
 
 	}
 
-	/** The weather now: the sky the front under way left and the one it moves to, how far along it
-	 * is (0..1; 1 with no front), and the sky shown (the nearer of the two). */
-	weatherNow(): { from: WeatherName; to: WeatherName; progress: number; shown: WeatherName } {
+	/** The rules' weather now, between ticks too (sim/weather.ts): the sky and wind the front under
+	 * way left and those it moves to, how far along it is (0..1; 1 at rest), and the sky shown (the
+	 * nearer of the two). */
+	weatherNow(): WeatherNow {
 
-		const w = this.context.weather, from = w.origin, to = w.target, progress = w.progress;
-		return { from, to, progress, shown: progress < 0.5 ? from : to };
+		const { weather, clock } = this.sim.state.systems;
+		return weatherAt( weather, clock.tick + this.sim.alpha );
 
 	}
 
-	/** The weather's turns over the next `hours` game hours, read ahead from its auto chain
-	 * (Weather.forecast): each front's start and length in game hours from now (the front under way
-	 * first, its start negative), and the skies it moves between. */
-	forecast( hours: number ): { at: number; duration: number; from: WeatherName; to: WeatherName }[] {
+	/** The weather's turns over the next `hours` game hours, the rules' weather read ahead
+	 * (sim/weather.ts `forecastTurns`): each front's start and length in game hours from now (the
+	 * front under way first, its start negative), the skies it moves between and the wind it brings. */
+	forecast( hours: number ): ForecastTurn[] {
 
-		// the weather runs on the day clock: a game hour is a 24th of the day's length
-		const perHour = this.context.dayCycle.dayLength / 24;
-		return this.context.weather.forecast( hours * perHour ).map( ( turn ) => ( { at: turn.at / perHour, duration: turn.duration / perHour, from: turn.from, to: turn.to } ) );
+		const { weather, clock } = this.sim.state.systems;
+		return forecastTurns( weather, clock.tick, hours );
+
+	}
+
+	/** The air's temperature now (°C; sim/warmth.ts `airAt`: the island's, the same everywhere). */
+	air(): number {
+
+		return airAt( this.sim, { x: 0, z: 0 } );
+
+	}
+
+	/** The air over the next `hours` game hours, every `every` hours (sim/warmth.ts `airForecast`). */
+	airForecast( hours: number, every = 1 ): { at: number; air: number }[] {
+
+		return airForecast( this.sim, hours, every );
+
+	}
+
+	/** A day's coldest and warmest air and their hours, today's or one the forecast reaches
+	 * (sim/warmth.ts `dayAir`; days counted from 0). */
+	dayAir( day: number ): ReturnType<typeof dayAir> {
+
+		return dayAir( this.sim, day );
 
 	}
 

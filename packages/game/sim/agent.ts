@@ -86,9 +86,8 @@ export interface Perception {
 export type Feeling = 'freezing' | 'chilly' | 'comfortable' | 'warm' | 'overheated';
 
 /** body temperature (°C) below which a body feels freezing and chilly, and above which it feels
- * warm and overheated: the cold and hot states' lines (content/condition.ts), and a degree from
- * normal either way (warmth.ts NORMAL_BODY) */
-const FEELS = { freezing: 35, chilly: 36, warm: 38, overheated: 39 } as const;
+ * warm and overheated: the cold, chilled, heated and hot states' lines (content/condition.ts) */
+const FEELS = { freezing: 35, chilly: 36.7, warm: 37.3, overheated: 39 } as const;
 
 function feeling( temperature: number ): Feeling {
 

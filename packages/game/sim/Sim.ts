@@ -20,6 +20,7 @@ import { LOAD_AT_PEAK, abilitiesOf, loadedWalk } from './abilities.ts';
 import { OLD_AGE, stepHealth } from './health.ts';
 import { sameStates, statesOf } from './states.ts';
 import { airAt, bearableRange, stepTemperature } from './warmth.ts';
+import { startWeather, stepWeather } from './weather.ts';
 import type { StateDef } from './registry.ts';
 import type { Abilities, Ability } from './abilities.ts';
 import { buildingKind } from './registry.ts';
@@ -42,15 +43,16 @@ import './content/index.ts';
 // ground: piles.ts). The land's resources (resources.ts)
 // are the island's, given with it; those that stand block the ground, as the buildings do. The core here names no piece of
 // content: the needs, items, kinds of place and of building are read from registry.ts. An agent
-// may think for them (agent.ts) beside the world, never holding up a tick. The weather is the
-// app's own: nothing in the simulation depends on it.
+// may think for them (agent.ts) beside the world, never holding up a tick. The weather is a
+// system of its own (weather.ts: the sky and the wind, from a chain seeded by the game's seed); the
+// air follows it (warmth.ts), and the app shows it.
 //
 // What happens is emitted as events (events.ts), at the tick it happens, by the rule that makes
 // it: here a landing, a death, a need falling critical and a blueprint placed;
 // the actions' own in actions.ts and the places'. The session takes them (`take`) and hands them on.
 //
-// Each tick: the needs fall and the body temperature moves in the air where each body stands
-// (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
+// Each tick: the weather turns if its turn has come (weather.ts), the needs fall and the body
+// temperature moves in the air where each body stands (warmth.ts), its health is harmed by the states its body is in or recovers (health.ts), it walks
 // a step (at its walking speed: abilities.ts) and its action advances (once its condition held:
 // actions.ts). Those whose health ran out and those who reached their lifespan die (life.ts; what
 // they were doing ends interrupted, their cause of death recorded), then the temporary trigger asks
@@ -260,6 +262,7 @@ export class Sim {
 
 		const state = this.state;
 		state.systems.clock.tick ++;
+		stepWeather( state.systems.weather, state.systems.clock );
 		for ( const v of state.villagers ) {
 
 			v.prev.x = v.pos.x;
@@ -521,7 +524,7 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 } },
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, weather: startWeather( seed, 0 ), life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 } },
 		villagers: [], buildings: [], piles: [],
 	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];

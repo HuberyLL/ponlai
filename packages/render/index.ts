@@ -73,7 +73,7 @@ export { DAY_PRESETS, duskForce, nightGlowShare, sunElevationAt } from './sky/Da
 export type { DayCycle, DayPreset } from './sky/DayCycle.ts';
 export { markSkyRetune } from './sky/SkyRetune.ts';
 export { WEATHER_PRESETS, WIND_LEVELS, isParkedWeather } from './sky/Weather.ts';
-export type { Weather, WeatherName, WindLevel } from './sky/Weather.ts';
+export type { Weather } from './sky/Weather.ts';
 export { puddleField, puddleRipples } from './weather/Puddles.ts';
 export { AIR_DENSITY, GUST_MEAN, GUST_TRAVEL, PLANT_RATE_BANDS, REFERENCE_SPEED, WIND_STATE_VEC4S, Wind, createWindUniforms, gustAt, gustJitter, logLaw, packWindState, plantGust, plantSpeedOf, plantWind, rootHash, setWindDisplacement, wave, windBefore, windDisplacement, windField, windStateOf, windStrength } from './weather/Wind.ts';
 export type { WindResponse, WindState, WindUniforms } from './weather/Wind.ts';

@@ -45,8 +45,10 @@
 //   each step runs once, in order, carrying it to the save it was made from with the record's
 //   entry the step adds; a save of the current format runs none; a chain that lacks a step, a step
 //   that throws and a format past the current one read as another format's, and a format that is
-//   not a whole number as broken; the game's own chain, empty, reads the older save as another
-//   format's. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   not a whole number as broken; the game's own chain, which lacks that step, reads the older save
+//   as another format's. The game's own step from 28 (`weatherStep`): a save from before the weather
+//   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
+//   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
 // - The sample saves (`checkSample`, on each file in tools/game/saves/, and on saves made here):
 //   readable through the game's chain with the game's kinds of thing, named after the version that
@@ -76,6 +78,8 @@ import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { OLDER_KEY, SAVE_FORMAT, UNREAD_KEY, backupKey, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
 import { MIGRATIONS } from '../../packages/game/migrations.ts';
+import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
+import { DWELL, seededStreams } from '../../packages/render/sky/WeatherChain.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
@@ -152,7 +156,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 		for ( let t = 0; t < seconds; t += 60 ) {
 
 			assert.equal( session.advance( 1, 1440 ), 60 );
-			session.look( session.sim.day() % 2 ? 'cloudy' : 'fair' );
+			session.look();
 
 		}
 
@@ -170,7 +174,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 	for ( const kind of [ 'landed', 'placed', 'built', 'said', 'need' ] ) assert.ok( kinds.has( kind ), `the record holds a ${ kind } entry` );
 	assert.ok( record.entries.some( ( e ) => e.kind === 'need' && e.who === hungry && e.text === 'satiety' ), 'and the need it noted' );
 
-	const json = session.save( 'cloudy', VERSION );
+	const json = session.save( VERSION );
 	const save = readSave( json );
 	assert.equal( save.format, SAVE_FORMAT );
 	assert.equal( save.game, VERSION );
@@ -179,7 +183,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 	const again = new Session( input, new StandInAgent() );
 	const file = again.read( json );
 	again.install( file.sim, file.record );
-	again.look( 'cloudy' );
+	again.look();
 	assert.equal( JSON.stringify( again.record.save() ), JSON.stringify( record.save() ), 'the first look at the loaded game notes nothing again' );
 	assert.deepEqual( [ ...again.record.landed ], [ ...record.landed ], 'the landings come back' );
 	// a need that falls past its line on both: noted on both, once
@@ -189,7 +193,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 		s.sim.setNeed( hungry, 'satiety', 30 );
 		s.sim.setNeed( hungry, 'satiety', 10 );
 		s.sim.setNeed( hungry, 'satiety', 5 );
-		s.look( 'cloudy' );
+		s.look();
 
 	}
 	assert.equal( needs(), before + 1, 'noted on the crossing, not again below it' );
@@ -206,14 +210,14 @@ for ( const a of process.argv.slice( 2 ) ) {
 		const fresh = newGame( input, { seed: 5 } );
 		let book = new Session( input, null );
 		book.install( fresh );
-		let saved = book.save( 'fair', VERSION );
+		let saved = book.save( VERSION );
 		for ( let load = 0; load < 3; load ++ ) {
 
 			book = new Session( input, null );
 			const back = book.read( saved );
 			book.install( back.sim, back.record );
-			book.look( 'fair' );
-			saved = book.save( 'fair', VERSION );
+			book.look();
+			saved = book.save( VERSION );
 
 		}
 		assert.equal( book.record.entries.filter( ( e ) => e.kind === 'landed' ).length, fresh.population(), 'a game resumed at its start keeps one landing per islander' );
@@ -239,13 +243,13 @@ for ( const a of process.argv.slice( 2 ) ) {
 	const systems = ( change ) => ( { ...save, systems: { ...save.systems, ...change } } );
 	const thing = ( change ) => ( { ...save, things: [ { ...save.things[ 0 ], ...change }, ...save.things.slice( 1 ) ] } );
 	const why = {
-		version: [ { ...save, format: SAVE_FORMAT - 1 }, { ...save, format: SAVE_FORMAT + 1 }, { version: 24, savedAt: 0, sim: {} }, { version: 3, villagers: [] } ],
+		version: [ { ...save, format: SAVE_FORMAT - 2 }, { ...save, format: SAVE_FORMAT + 1 }, { version: 24, savedAt: 0, sim: {} }, { version: 3, villagers: [] } ],
 		generator: [ { ...save, world: { ...save.world, land: WORLD_GENERATOR.version + 1 } }, { ...save, world: { ...save.world, land: 0 } } ],
 		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, format: undefined }, { ...save, format: String( SAVE_FORMAT ) },
 			{ ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } }, { ...save, world: { ...save.world, seed: '' } },
 			{ ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, land: '1' } },
 			{ ...save, game: undefined }, { ...save, savedAt: 0 }, { ...save, mods: null }, { ...save, mods: [ 'more-fish' ] },
-			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
+			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { weather: undefined } ), systems( { weather: { ...save.systems.weather, fronts: [] } } ), systems( { weather: { ...save.systems.weather, streams: { sky: 1 } } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
 			{ ...save, things: {} }, thing( { id: 7 } ), thing( { kind: undefined } ), thing( { state: null } ), thing( { state: { ...save.things[ 0 ].state, id: 'v9' } } ),
 			thing( { state: { ...save.things[ 0 ].state, kind: 'person' } } ), thing( { id: save.things[ 1 ].id } ), thing( { owner: 'v2' } ),
 			{ ...save, world: { ...save.world, era: 2 } }, { ...save, record: { skies: {} } }, { ...save, record: { entries: [] } }, { ...save, record: { ...save.record, page: 1 } } ],
@@ -293,13 +297,13 @@ function unkept( value, path = '' ) {
 	dropper.bag.fish = ( dropper.bag.fish ?? 0 ) + 2;
 	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
 	assert.equal( sim.state.piles.length, 1, 'in a pile' );
-	const json = session.save( 'fair', VERSION );
-	assert.equal( session.save( 'fair', VERSION ), json, 'the same game saves to the same bytes' );
+	const json = session.save( VERSION );
+	assert.equal( session.save( VERSION ), json, 'the same game saves to the same bytes' );
 	const file = JSON.parse( json );
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'life', 'buildings', 'piles' ] );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'weather', 'life', 'buildings', 'piles' ] );
 	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
 	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles[ 0 ];
@@ -321,11 +325,11 @@ function unkept( value, path = '' ) {
 	const back = reader.read( text );
 	assert.notEqual( back, null, 'a save with keys this build does not know reads' );
 	reader.install( back.sim, back.record );
-	const resaved = reader.save( 'fair', VERSION );
+	const resaved = reader.save( VERSION );
 	assert.equal( resaved, text, 'and saves back the same: every key kept, in its place' );
 	reader.advance( 1, 24 );
 	session.advance( 1, 24 );
-	const after = JSON.parse( reader.save( 'fair', VERSION ) ), mine = JSON.parse( session.save( 'fair', VERSION ) );
+	const after = JSON.parse( reader.save( VERSION ) ), mine = JSON.parse( session.save( VERSION ) );
 	assert.deepEqual( after.systems.tides, foreign.systems.tides, 'played on, the unknown system stays' );
 	assert.deepEqual( [ after.things[ 0 ].state.mood, after.things[ chestAt ].state.painted ], [ { calm: 0.5 }, 'red' ], 'and the unknown keys on the things' );
 	delete after.systems.tides;
@@ -439,27 +443,27 @@ function unkept( value, path = '' ) {
 	session.install( sim );
 	const record = session.record;
 	placeFirst( sim );
-	session.look( null );
+	session.look();
 	frames( session, HOUR );
-	session.look( 'fair' );
+	session.look();
 	frames( session, HOUR / 2 );
-	session.look( null );
+	session.look();
 	frames( session, HOUR / 2 );
-	session.look( 'cloudy' );
+	session.look();
 	session.speak( 'words', 'all' );
 
 	// a save reads back into another session: the simulation and the record as written, and both
 	// play on the same
-	const json = session.save( 'fair', VERSION );
+	const json = session.save( VERSION );
 	const other = new Session( input, null );
 	const saved = other.read( json );
 	other.install( saved.sim, saved.record );
 	assert.equal( other.sim.save(), sim.save(), 'the simulation reads back' );
 	assert.equal( JSON.stringify( other.record.save() ), JSON.stringify( record.save() ), 'the record reads back, and its first look notes nothing again' );
 	frames( session, HOUR );
-	session.look( 'fair' );
+	session.look();
 	frames( other, HOUR );
-	other.look( 'fair' );
+	other.look();
 	assert.equal( other.sim.save(), sim.save(), 'and plays on as the original' );
 	assert.equal( JSON.stringify( other.record.save() ), JSON.stringify( record.save() ), 'its record too' );
 	assert.equal( other.read( null ), null, 'no save' );
@@ -479,7 +483,7 @@ const chained = ( () => {
 	session.install( newGame( input, { seed: 8 } ) );
 	placeFirst( session.sim );
 	session.advance( 1, 24 );
-	const now = session.save( 'fair', VERSION );
+	const now = session.save( VERSION );
 	const old = JSON.parse( now );
 	old.format = SAVE_FORMAT - 2;
 	old.systems = rename( old.systems, 'clock', 'time' );
@@ -520,7 +524,7 @@ const chained = ( () => {
 	ran.length = 0;
 	const current = inspectSave( now, { chain } );
 	assert.deepEqual( [ current.kind, current.from, ran ], [ 'readable', SAVE_FORMAT, [] ], 'a save of the current format runs no step' );
-	assert.deepEqual( inspectSave( old ), { kind: 'unreadable', why: 'version' }, 'the game\'s own chain, empty, does not read it' );
+	assert.deepEqual( inspectSave( old ), { kind: 'unreadable', why: 'version' }, 'the game\'s own chain, which lacks its step, does not read it' );
 	assert.deepEqual( inspectSave( old, { chain: { [ SAVE_FORMAT - 2 ]: chain[ SAVE_FORMAT - 2 ] } } ), { kind: 'unreadable', why: 'version' }, 'nor a chain that lacks a step' );
 	const report = console.error;
 	console.error = () => undefined;
@@ -548,6 +552,33 @@ const chained = ( () => {
 	assert.equal( backupKey( current ), null, 'not one of the current format' );
 	assert.equal( backupKey( inspectSave( null ) ), null, 'nor an empty slot' );
 	console.log( `chain: a save two formats back carried step by step to the save it was made from, the removal recorded; missing, throwing and empty steps and later formats refused; the keys an older and an unreadable save are kept under before a save over them` );
+
+}
+
+// ------------------------------------------------------------------ the game's own steps
+
+// 28 to 29: the weather saved. A save of 28 is this build's without `systems.weather`.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	session.install( newGame( input, { seed: 13 } ) );
+	session.advance( 5 * HOUR / 60, 24 * 60 );
+	const old = JSON.parse( session.save( VERSION ) );
+	const tick = old.systems.clock.tick;
+	delete old.systems.weather;
+	old.format = 28;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.equal( carried.kind, 'readable', 'a save of 28 is carried to the current format' );
+	assert.equal( carried.from, 28 );
+	const weather = carried.save.systems.weather;
+	assert.deepEqual( weather.fronts, [ { start: tick, end: tick, from: START_SKY, to: START_SKY, fromWind: START_WIND, toWind: START_WIND } ], 'resting on the sky and wind a new game starts with, at its tick' );
+	assert.deepEqual( weather.streams, seededStreams( 13 ), 'its streams the game\'s seed\'s' );
+	assert.equal( weather.next, tick + ( DWELL.min + DWELL.span / 2 ) * TICKS_PER_UNIT, 'its next turn after the chain\'s mean hold' );
+	const back = new Session( input, new StandInAgent() ), read = back.read( JSON.stringify( old ) );
+	back.install( read.sim, read.record );
+	back.advance( 2 * 24 * 60, 24 * 60 );
+	assert.ok( back.sim.state.systems.weather.fronts.length > 1, 'and the weather turns as the game plays on' );
+	console.log( `steps: a save of 28 carried to ${ SAVE_FORMAT }, its weather a new game's from its tick, played on two days` );
 
 }
 
@@ -599,10 +630,10 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 	};
 	try {
 
-		const read = JSON.stringify( slot.save ), a = load( read ).save( null, game );
+		const read = JSON.stringify( slot.save ), a = load( read ).save( game );
 		const gone = lost( JSON.parse( read ), JSON.parse( a ) );
 		if ( gone.length > 0 ) return `loaded, it loses what it held (${ gone.slice( 0, 3 ).join( ', ' ) })`;
-		if ( load( a ).save( null, game ) !== a ) return 'it does not save back the same';
+		if ( load( a ).save( game ) !== a ) return 'it does not save back the same';
 		const played = [];
 		for ( let run = 0; run < 2; run ++ ) {
 
@@ -610,7 +641,7 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 			for ( let hour = 0; hour < 3 * 24; hour ++ ) session.advance( 1, 24 );
 			const bad = [ ...unkept( session.sim.state ), ...unkept( session.record.save() ) ];
 			if ( bad.length > 0 ) return `played on, it holds values JSON does not keep (${ bad.slice( 0, 3 ).join( ', ' ) })`;
-			played.push( session.save( null, game ) );
+			played.push( session.save( game ) );
 
 		}
 		return played[ 0 ] === played[ 1 ] ? null : 'it plays on differently twice';

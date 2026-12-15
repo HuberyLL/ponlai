@@ -11,6 +11,7 @@
 
 import type { HeightFn, LandLattice, Resource, Sex, WorldGrids } from '../../island/land.ts';
 import type { Attributes } from './attributes.ts';
+import type { WeatherState } from './weather.ts';
 
 export interface Vec2 { x: number; z: number }
 
@@ -134,7 +135,7 @@ export interface PileState {
 }
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
- * clock, its seeded generator, the list of the dead, the buildings' count and the piles'. A save keeps the object
+ * clock, its seeded generator, the weather, the list of the dead, the buildings' count and the piles'. A save keeps the object
  * as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
@@ -149,6 +150,8 @@ export interface SimSystems {
 		/** the seeded generator's state (rng.ts) */
 		state: number;
 	};
+	/** the sky and the wind (weather.ts) */
+	weather: WeatherState;
 	life: {
 		/** the islanders who died, in the order they died */
 		dead: Departed[];

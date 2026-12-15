@@ -20,21 +20,14 @@
 // - A sky loads with the gentle wind from the prevailing heading; a wet one with its own
 //   (`PRESET_WIND`: rain fresh, a storm's squall strong, fog light). `setWeather` keeps the wind's
 //   target unless the sky named brings its own; `setWind` changes the wind alone.
-// - Auto weather: each change of sky also moves the wind one level at most (`NEXT_WIND`, its
-//   stronger levels' weights scaled by the coming sky's `WINDIER`: fair raises the wind less often,
-//   a clear sky as often as the base chain, a cold surge's clear day)
-//   and turns it to a new heading: the prevailing 40 degrees plus an offset, nine times in ten a
-//   triangular one within +-40 degrees (most often near 0), one time in ten from the opposite
-//   quadrant (180 +- 45). Over hundreds of hours the wind is gentle 70 % of the time, fresh 13 %,
-//   light 14 % and strong 3 % (tools/render/verify-weather-state.mjs measures it). The wind's draws take
-//   a random stream of their own, so the sky's sequence is the one it was before the wind had
-//   levels.
 //
-// The auto chain's sky takes its draws from one seeded stream (dwell, pick, the front's length, in
-// that order each turn), so its future is known: `forecast` reads it ahead without moving it (the
-// game's forecast, packages/game/ui/Forecast.ts). The chain counts its dwell down by the frames' steps
-// from the frame after a front ends, so a turn comes up to a step either side of the time read
-// ahead (tools/render/verify-weather-state.mjs); the forecast is read again as the weather moves on.
+// Auto weather (`auto`) runs the chain of skies and winds (WeatherChain.ts, which the game's rules
+// run too) on this weather's own streams, from fixed seeds, counting a sky's hold down by the frames' steps from the frame after a front ends, so a
+// turn comes up to a step either side of the time read ahead (tools/render/verify-weather-state.mjs);
+// `forecast` reads the chain ahead from a copy of the streams without moving it. A host that runs
+// the weather itself (the game's rules, packages/game/sim/weather.ts) leads it instead (`follow`):
+// each frame it gives the front under way and how far along it is, and the weather shows that,
+// moving nothing on its own but the ground's moisture.
 //
 // The weather the app runs is a fine day's: clear and fair. Cloud comes and goes between the two
 // and no further.
@@ -58,10 +51,11 @@
 // MIX_SKIES: rain, storm and fog counting as overcast), blended by a front as the fields are, for the lighting's
 // per-weather parameters (lighting/AmbientGrade.ts).
 
-export type WeatherName = 'clear' | 'fair' | 'cloudy' | 'overcast' | 'rain' | 'storm' | 'fog';
+import { drawHold, drawTurn, PREVAILING_HEADING, RENDER_STREAMS } from './WeatherChain.ts';
+import type { ChainStreams, SkyWind, WeatherName, WindLevel } from './WeatherChain.ts';
 
-export const PARKED_WEATHER: ReadonlyArray<WeatherName> = [ 'cloudy', 'overcast', 'rain', 'storm', 'fog' ];
-export const isParkedWeather = ( name: string ): boolean => ( PARKED_WEATHER as readonly string[] ).includes( name );
+export { PARKED_WEATHER, PREVAILING_HEADING, isParkedWeather } from './WeatherChain.ts';
+export type { WeatherName, WindLevel } from './WeatherChain.ts';
 /** The skies whose shares `Weather.skyMix` holds, in its order: the lighting's per-sky parameters are
  * keyed by these four, and every other sky is a blend of them (`skyShares`). */
 export const MIX_SKIES: ReadonlyArray<WeatherName> = [ 'clear', 'fair', 'cloudy', 'overcast' ];
@@ -302,16 +296,12 @@ type WindFields = 'windSpeed' | 'windDirection' | 'gustiness';
 /** A sky preset: everything but the wind. */
 type SkyPreset = Omit<Preset, WindFields>;
 
-export type WindLevel = 'light' | 'gentle' | 'fresh' | 'strong';
 export const WIND_LEVELS: Readonly<Record<WindLevel, Readonly<Pick<WeatherState, 'windSpeed' | 'gustiness'>>>> = {
 	light: { windSpeed: 1.5, gustiness: 1.5 },
 	gentle: { windSpeed: 3.8, gustiness: 1.4 },
 	fresh: { windSpeed: 7, gustiness: 1.35 },
 	strong: { windSpeed: 11, gustiness: 1.3 },
 };
-/** The prevailing wind's heading (degrees, WeatherState `windDirection`'s convention): the
- * weather's wind turns about it, the landscape and the sea's swell keep it. */
-export const PREVAILING_HEADING = 40;
 /** A wind to set: its level, its heading, or both (what is left out stays). */
 export interface WindChoice { level?: WindLevel; heading?: number }
 // The wet skies' own winds; any other sky has none and takes the wind it is given.
@@ -358,31 +348,6 @@ export const WEATHER_PRESETS: Readonly<Record<WeatherName, Readonly<SkyPreset>>>
 	fog: { coverage: 0.75, density: 0.85, directVisibility: 0.6, castShadow: 1, shadowDensity: 1, glintSpread: 0, ambientGain: 0.92, daySky: 1, daySkyExponent: 0, moonSky: 1, moonSkyExponent: 0, seenNight: 0, haze: 0.0046, rain: 0, fog: 1, storm: 0, streaks: 0.4 },
 };
 
-// Auto weather: from each state, the next one and its weight. The chain moves between the kept
-// presets only (PARKED_WEATHER never appears): a clear sky gathers fair's cloud and clears again.
-// The parked states keep a way back, for a page that loaded one in a debug build.
-const NEXT: Readonly<Record<WeatherName, ReadonlyArray<readonly [ WeatherName, number ]>>> = {
-	clear: [ [ 'fair', 1 ] ],
-	fair: [ [ 'clear', 1 ] ],
-	cloudy: [ [ 'fair', 1 ] ],
-	overcast: [ [ 'fair', 1 ] ],
-	rain: [ [ 'fair', 1 ] ],
-	storm: [ [ 'fair', 1 ] ],
-	fog: [ [ 'clear', 0.4 ], [ 'fair', 0.6 ] ],
-};
-
-// Auto weather's wind: from each level, the next one and its weight, before the coming sky's bias
-// (`WINDIER` scales the weights of the levels above the current one). The wind moves one level at
-// most per change of sky.
-const NEXT_WIND: Readonly<Record<WindLevel, ReadonlyArray<readonly [ WindLevel, number ]>>> = {
-	light: [ [ 'light', 0.2 ], [ 'gentle', 0.8 ] ],
-	gentle: [ [ 'light', 0.15 ], [ 'gentle', 0.71 ], [ 'fresh', 0.14 ] ],
-	fresh: [ [ 'gentle', 0.6 ], [ 'fresh', 0.2 ], [ 'strong', 0.2 ] ],
-	strong: [ [ 'fresh', 0.7 ], [ 'strong', 0.3 ] ],
-};
-const WIND_ORDER: ReadonlyArray<WindLevel> = [ 'light', 'gentle', 'fresh', 'strong' ];
-const WINDIER: Readonly<Record<WeatherName, number>> = { clear: 1, fair: 0.7, cloudy: 1.3, overcast: 1.6, rain: 1.6, storm: 2, fog: 0.3 };
-
 /** A weather change under way: values at the start and end, and the linear progress reached,
  * the same over the whole sky. */
 export interface WeatherFront {
@@ -400,35 +365,7 @@ export interface WeatherTurn {
 	to: WeatherName;
 }
 
-// mulberry32: one draw from a seed, and the seed after it
-function mulberry32( seed: number ): { seed: number; value: number } {
-
-	const s = ( seed + 0x6D2B79F5 ) | 0;
-	let t = Math.imul( s ^ ( s >>> 15 ), s | 1 );
-	t ^= t + Math.imul( t ^ ( t >>> 7 ), t | 61 );
-	return { seed: s, value: ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296 };
-
-}
-
-// The auto chain's next sky from the current one, for a draw in [ 0, 1 ).
-function nextSky( name: WeatherName, pick: number ): WeatherName {
-
-	const options = NEXT[ name ];
-	for ( const [ next, weight ] of options ) {
-
-		if ( pick < weight ) return next;
-		pick -= weight;
-
-	}
-	return options[ options.length - 1 ][ 0 ];
-
-}
-
 const fields = [ ...Object.keys( WEATHER_PRESETS.clear ), 'windSpeed', 'windDirection', 'gustiness' ] as ( keyof Preset )[];
-// The auto-weather chain's seeds (mulberry32), at construction and at `establish`: the sky's, and
-// the wind's own stream.
-const SEED = 0x5eed;
-const WIND_SEED = 0x3b1d;
 const smooth = ( t: number ) => t * t * ( 3 - 2 * t );
 const smoothIntegral = ( t: number ) => t * t * t * ( 1 - 0.5 * t );
 // Signed change of heading along the shorter arc, so 350° to 10° turns 20°, not 340°.
@@ -488,8 +425,9 @@ export class Weather {
 	// Auto weather: a seeded chain, so a given start and time always give the same sky and wind.
 	auto = false;
 	private dwell = 0;
-	private seed = SEED;
-	private windSeed = WIND_SEED;
+	private streams: ChainStreams = { ...RENDER_STREAMS };
+	// led by a host (`follow`): the front under way moves only as the host says
+	private led = false;
 
 	/** `wind` overrides the wind the sky loads with (the gentle wind from the prevailing heading,
 	 * or a parked sky's own). */
@@ -534,8 +472,8 @@ export class Weather {
 		this.elapsed = 0;
 		this.duration = 0;
 		this.dwell = 0;
-		this.seed = SEED;
-		this.windSeed = WIND_SEED;
+		this.streams = { ...RENDER_STREAMS };
+		this.led = false;
 
 	}
 
@@ -546,6 +484,8 @@ export class Weather {
 	/** The wind the weather is at or moving to: its level and heading (0 - 360 degrees). */
 	get windTarget(): { level: WindLevel; heading: number } { return { level: this.windLevel, heading: this.windHeading }; }
 	get progress(): number { return this.duration > 0 ? this.elapsed / this.duration : 1; }
+	/** Whether a host leads the weather (`follow`), until a sky or a wind is set or established. */
+	get followed(): boolean { return this.led; }
 	get front(): WeatherFront { return { from: this.from, to: this.destination, progress: this.progress }; }
 
 	snapshot(): WeatherState { return { ...this.current }; }
@@ -610,29 +550,13 @@ export class Weather {
 		this.elapsed = 0;
 		this.duration = duration;
 		this.dwell = 0;
+		this.led = false;
 		if ( duration === 0 ) {
 
 			for ( const key of fields ) this.current[ key ] = preset[ key ];
 			this.mix = [ ...this.mixTo ];
 
 		}
-
-	}
-
-	private random(): number {
-
-		const draw = mulberry32( this.seed );
-		this.seed = draw.seed;
-		return draw.value;
-
-	}
-
-	// The wind's own stream (mulberry32), so its draws leave the sky's sequence as it was.
-	private windRandom(): number {
-
-		const draw = mulberry32( this.windSeed );
-		this.windSeed = draw.seed;
-		return draw.value;
 
 	}
 
@@ -653,28 +577,18 @@ export class Weather {
 
 		}
 		if ( ! this.auto ) return turns;
-		let seed = this.seed, dwell = this.dwell, name = this.targetName;
+		const streams = { ...this.streams };
+		let dwell = this.dwell, name = this.targetName, level = this.windLevel;
 		while ( t < seconds ) {
 
-			let draw;
-			if ( dwell <= 0 ) {
-
-				draw = mulberry32( seed );
-				seed = draw.seed;
-				dwell = 90 + draw.value * 150;
-
-			}
+			if ( dwell <= 0 ) dwell = drawHold( streams );
 			t += dwell;
 			if ( t >= seconds ) break;
-			draw = mulberry32( seed );
-			seed = draw.seed;
-			const next = nextSky( name, draw.value );
-			draw = mulberry32( seed );
-			seed = draw.seed;
-			const duration = 30 + draw.value * 30;
-			turns.push( { at: t, duration, from: name, to: next } );
-			name = next;
-			t += duration;
+			const turn = drawTurn( streams, name, level );
+			turns.push( { at: t, duration: turn.duration, from: name, to: turn.to } );
+			name = turn.to;
+			level = turn.wind.level;
+			t += turn.duration;
 			dwell = 0;
 
 		}
@@ -682,42 +596,49 @@ export class Weather {
 
 	}
 
-	// The wind's next level, one step at most, its stronger options weighted by the coming sky.
-	private nextWindLevel( sky: WeatherName ): WindLevel {
-
-		const rank = WIND_ORDER.indexOf( this.windLevel );
-		const options = NEXT_WIND[ this.windLevel ].map( ( [ level, weight ] ) =>
-			[ level, WIND_ORDER.indexOf( level ) > rank ? weight * WINDIER[ sky ] : weight ] as const );
-		let pick = this.windRandom() * options.reduce( ( sum, [ , weight ] ) => sum + weight, 0 );
-		for ( const [ level, weight ] of options ) {
-
-			if ( pick < weight ) return level;
-			pick -= weight;
-
-		}
-		return options[ options.length - 1 ][ 0 ];
-
-	}
-
-	// The wind's next heading: the prevailing one plus an offset, nine times in ten triangular
-	// within +-40 degrees, one in ten from the opposite quadrant (180 +- 45).
-	private nextWindHeading(): number {
-
-		const offset = this.windRandom() < 0.1 ? 180 + ( this.windRandom() * 2 - 1 ) * 45 : ( this.windRandom() + this.windRandom() - 1 ) * 40;
-		return wrapHeading( PREVAILING_HEADING + offset );
-
-	}
-
-	// Rest for 90 to 240 seconds, then move to a neighbouring sky and a new wind over 30 to 60 seconds.
+	// Rest for the chain's hold, then move to the chain's next sky and wind over its front.
 	private advanceAuto( dt: number ): void {
 
 		if ( this.duration > this.elapsed ) return;
-		if ( this.dwell <= 0 ) this.dwell = 90 + this.random() * 150;
+		if ( this.dwell <= 0 ) this.dwell = drawHold( this.streams );
 		this.dwell -= dt;
 		if ( this.dwell > 0 ) return;
-		const next = nextSky( this.targetName, this.random() );
-		const duration = 30 + this.random() * 30;
-		this.moveTo( next, this.nextWindLevel( next ), this.nextWindHeading(), duration );
+		const turn = drawTurn( this.streams, this.targetName, this.windLevel );
+		this.moveTo( turn.to, turn.wind.level, turn.wind.heading, turn.duration );
+
+	}
+
+	/** Shows a front a host runs (the game's rules): from the sky `from` with the wind `fromWind` to
+	 * `to` with `toWind`, `progress` along it (0 to 1; 1 at rest on `to`), eased as a front of its
+	 * own is. Auto weather stops; the front moves only by the next call, and `update` moves nothing
+	 * but the ground's moisture. Both ends are the skies at rest, as every front of the chain starts
+	 * from one. */
+	follow( from: WeatherName, fromWind: SkyWind, to: WeatherName, toWind: SkyWind, progress: number ): void {
+
+		presetFor( from );
+		presetFor( to );
+		this.auto = false;
+		this.led = true;
+		this.from = endpoint( from, fromWind.level, wrapHeading( fromWind.heading ) );
+		this.destination = endpoint( to, toWind.level, wrapHeading( toWind.heading ) );
+		this.originName = from;
+		this.targetName = to;
+		this.windLevel = toWind.level;
+		this.windHeading = this.destination.windDirection;
+		this.mixFrom = skyShares( from );
+		this.mixTo = skyShares( to );
+		this.dwell = 0;
+		const b = Math.min( Math.max( progress, 0 ), 1 );
+		this.duration = 1;
+		this.elapsed = b;
+		const blend = smooth( b );
+		for ( const key of fields ) {
+
+			const delta = key === 'windDirection' ? headingDelta( this.from[ key ], this.destination[ key ] ) : this.destination[ key ] - this.from[ key ];
+			this.current[ key ] = b === 1 ? this.destination[ key ] : this.from[ key ] + delta * blend;
+
+		}
+		for ( let i = 0; i < this.mix.length; i ++ ) this.mix[ i ] = b === 1 ? this.mixTo[ i ] : this.mixFrom[ i ] + ( this.mixTo[ i ] - this.mixFrom[ i ] ) * blend;
 
 	}
 
@@ -727,7 +648,7 @@ export class Weather {
 		if ( dt === 0 ) return;
 		if ( this.auto ) this.advanceAuto( dt );
 		const previous = this.elapsed;
-		const transitioning = this.duration > previous;
+		const transitioning = ! this.led && this.duration > previous;
 		let rainIntegral = this.current.rain * dt;
 		if ( transitioning ) {
 

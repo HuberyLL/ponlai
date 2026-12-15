@@ -101,10 +101,11 @@ written once in the header of the module named, to be tuned together.
 ### States
 
 A state is a condition the islander is in, read from the body's numbers: hungry, thirsty and tired
-when a need is low; cold and hot from the body temperature; ill when health is low. Every effect of
-a need or of the body temperature goes through a state, along one chain: a number past a line, a
-state that slows walking and work, then, further on, lost health, then death. Perception shows the
-states held (`packages/game/sim/states.ts`, the states in `packages/game/sim/content/`).
+when a need is low; chilled, cold, heated and hot from the body temperature; ill when health is
+low. Every effect of a need or of the body temperature goes through a state, along one chain: a
+number past a line, a state that slows walking and work, then, further on, lost health, then
+death. Perception shows the states held (`packages/game/sim/states.ts`, the states in
+`packages/game/sim/content/`).
 
 ### Health and death
 
@@ -117,11 +118,23 @@ states held (`packages/game/sim/states.ts`, the states in `packages/game/sim/con
 ### Warmth
 
 - The air has a temperature where each islander stands: today the island's, the same everywhere,
-  coldest at sunrise and warmest after noon, each day a little different. Fire, shade, shelter,
-  clothes and the weather will change it or what a body bears.
+  coldest at sunrise and warmest after noon, each day a little different. The sky narrows the
+  day's swing: under fair cloud the dawn is a little warmer and the afternoon a little cooler than
+  under a clear sky. Fire, shade, shelter, clothes and wetter weather will change it or what a body
+  bears.
 - Within the range a body bears, its temperature stays normal or goes back to it. Outside it, the
-  temperature drifts toward the cold or the heat, faster the further out the air is. Cold and heat
-  are the same rule mirrored (`packages/game/sim/warmth.ts`).
+  temperature settles at a balance off normal, further the further out the air is, and stays
+  there: a little outside the range is discomfort (chilled or heated, slightly slower work), never
+  a slow death; only air far outside it brings a body to the lines where cold or heat harms. Cold
+  and heat are the same rule mirrored (`packages/game/sim/warmth.ts`).
+
+### Weather
+
+- The weather is a rule of the game: the sky and the wind change on a seeded chain, each game its
+  own, and the save keeps it, so a loaded game goes on with the weather it had and its forecast
+  holds (`packages/game/sim/weather.ts`). The island shows what the rules say.
+- Today's skies are clear and fair, a sky holding for 1.5 to 4 game hours and changing over half an
+  hour to an hour.
 
 ### Sleep
 

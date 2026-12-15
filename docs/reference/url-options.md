@@ -771,7 +771,10 @@ the island's or the game's.
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings
   (`graphicsStore`) shows `zh-CN`.
-- The app's own `weather` option and the automatic weather work in the game as they do without it.
+- The game runs its own weather (`packages/game/sim/weather.ts`) and the sky shows it. The app's
+  `weather`, `wind` and `windDir` options, and the GUI's weather folder, hold the sky shown
+  instead, for captures; the game's weather, its forecast and its air run on beneath. Turning the
+  GUI's auto weather back on shows the game's weather again.
 - The player's interface, its parts and its keys: [Game UI](../design/ui.md)
   (`packages/game/ui/GameUi.ts`).
   - Choosing the chest in the build bar arms its placement in the scene: a ring on the turf
@@ -803,7 +806,9 @@ the island's or the game's.
     `autosave()` (the page's save, skipped when nothing changed), `.keeps` and `.savedAt`.
   - `speak( words, ids | 'all' )`: the player's words, into the record and to an agent that hears;
     it returns the reason it cannot, or null. `say( id, words )`, `setNeed( id, need, value )`,
-    `forecast( hours )` (the weather's changes, in game hours), `.record` (the record's entries)
+    `forecast( hours )` (the weather's changes, in game hours), `weatherNow()`, `air()` (the air
+    now, °C), `airForecast( hours, every )`, `dayAir( day )` (a day's coldest and warmest, today's
+    or tomorrow's), `.record` (the record's entries)
     and `.ui` (`setMany( true )`).
 
 ## Every option
