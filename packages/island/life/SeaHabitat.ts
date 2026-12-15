@@ -124,6 +124,9 @@ export class SeaHabitat {
 	private readonly reefTops: Float32Array;
 	private readonly reefPools: Float32Array;
 	private readonly reefRims: Float32Array;
+	// the stones, and those that hold life, by where they stand (`offStones`, `offReef`)
+	private readonly rockGrid: RockGrid;
+	private readonly reefGrid: RockGrid;
 
 	constructor( data: WorldData, size: WorldSize ) {
 
@@ -134,6 +137,8 @@ export class SeaHabitat {
 		this.farAt = farHeight( data.grids.far );
 		this.rocks = data.rocks;
 		this.reefs = data.rocks.filter( ( r ) => r.s >= REEF_SIZE && r.floor <= REEF_FOOT );
+		this.rockGrid = new RockGrid( this.rocks );
+		this.reefGrid = new RockGrid( this.reefs );
 		const f = data.shore;
 		this.bounds = { x0: f.x0, z0: f.z0, x1: f.x0 + f.nx * f.cell, z1: f.z0 + f.nz * f.cell };
 		// the land's distance near the coast as the floor reads it (the shore's field, LAND_REACH past
@@ -217,7 +222,7 @@ export class SeaHabitat {
 		this.feet = this.candidates( FOOT_CELL, 0xf007, ( x, z ) => {
 
 			const out = - this.reefInside( x, z );
-			return out >= FOOT_OUT[ 0 ] && out <= FOOT_OUT[ 1 ] && off( this.rocks, x, z, FOOT_STONES );
+			return out >= FOOT_OUT[ 0 ] && out <= FOOT_OUT[ 1 ] && this.rockGrid.off( x, z, FOOT_STONES );
 
 		} ).map( ( c ) => ( { x: c.x, z: c.z } ) );
 		const m = measure( this, f );
@@ -363,7 +368,7 @@ export class SeaHabitat {
 	 * the rest. */
 	offStones( x: number, z: number, gap: number, above = - Infinity ): boolean {
 
-		return off( this.rocks, x, z, gap, above );
+		return this.rockGrid.off( x, z, gap, above );
 
 	}
 
@@ -371,7 +376,7 @@ export class SeaHabitat {
 	 * that holds life. */
 	offReef( x: number, z: number, gap: number ): boolean {
 
-		return this.reefInside( x, z ) <= - gap && off( this.reefs, x, z, gap );
+		return this.reefInside( x, z ) <= - gap && this.reefGrid.off( x, z, gap );
 
 	}
 
@@ -494,19 +499,69 @@ export class SeaHabitat {
 
 }
 
-// whether ( x, z ) lies at least `gap` metres outside the footprint of each of `rocks` whose top
-// stands over `above`
-function off( rocks: readonly Rock[], x: number, z: number, gap: number, above = - Infinity ): boolean {
+// The stones bucketed by their centres on a square lattice, so that a test of a point reads only the
+// stones near it. The sea's life asks it at every node of its swimmers' rooms and of the floor's
+// layouts: a test that read every stone of the island took more than a second of each load. A stone
+// farther than twice its size from a point is skipped by the test itself, so the stones of cells
+// beyond twice the largest size (and a margin) give the same answer as the whole list.
+const ROCK_CELL = 4, ROCK_MARGIN = 0.5;
+class RockGrid {
 
-	for ( const r of rocks ) {
+	private readonly rocks: readonly Rock[];
+	private readonly x0: number;
+	private readonly z0: number;
+	private readonly nx: number;
+	private readonly nz: number;
+	// the largest stone's twice its size (m), the farthest a stone reaches in the test
+	private readonly reach: number;
+	// per cell its first entry in `order` (cells row by row; one past the last at the end)
+	private readonly starts: Int32Array;
+	private readonly order: Int32Array;
 
-		if ( r.y + r.sy <= above ) continue;
-		const dx = x - r.x, dz = z - r.z, d = Math.hypot( dx, dz );
-		if ( d > r.s * 2 + gap ) continue;
-		if ( d < 1e-6 || d < rockExtent( r, dx / d, dz / d ) + gap ) return false;
+	constructor( rocks: readonly Rock[] ) {
+
+		this.rocks = rocks;
+		let x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity, reach = 0;
+		for ( const r of rocks ) {
+
+			x0 = Math.min( x0, r.x ); z0 = Math.min( z0, r.z ); x1 = Math.max( x1, r.x ); z1 = Math.max( z1, r.z );
+			reach = Math.max( reach, r.s * 2 );
+
+		}
+		const some = rocks.length > 0;
+		this.x0 = some ? x0 : 0; this.z0 = some ? z0 : 0; this.reach = reach;
+		this.nx = some ? Math.floor( ( x1 - x0 ) / ROCK_CELL ) + 1 : 0;
+		this.nz = some ? Math.floor( ( z1 - z0 ) / ROCK_CELL ) + 1 : 0;
+		const cellOf = ( r: Rock ) => Math.floor( ( r.z - this.z0 ) / ROCK_CELL ) * this.nx + Math.floor( ( r.x - this.x0 ) / ROCK_CELL );
+		this.starts = new Int32Array( this.nx * this.nz + 1 );
+		for ( const r of rocks ) this.starts[ cellOf( r ) + 1 ] ++;
+		for ( let c = 0; c < this.nx * this.nz; c ++ ) this.starts[ c + 1 ] += this.starts[ c ];
+		this.order = new Int32Array( rocks.length );
+		const fill = this.starts.slice( 0, - 1 );
+		rocks.forEach( ( r, k ) => { this.order[ fill[ cellOf( r ) ] ++ ] = k; } );
 
 	}
-	return true;
+
+	/** Whether ( x, z ) lies at least `gap` metres outside the footprint of each stone whose top
+	 * stands over `above`. */
+	off( x: number, z: number, gap: number, above = - Infinity ): boolean {
+
+		const R = this.reach + gap + ROCK_MARGIN;
+		const i0 = Math.max( 0, Math.floor( ( x - R - this.x0 ) / ROCK_CELL ) ), i1 = Math.min( this.nx - 1, Math.floor( ( x + R - this.x0 ) / ROCK_CELL ) );
+		const j0 = Math.max( 0, Math.floor( ( z - R - this.z0 ) / ROCK_CELL ) ), j1 = Math.min( this.nz - 1, Math.floor( ( z + R - this.z0 ) / ROCK_CELL ) );
+		// (a row's cells i0 .. i1 are one run of `order`)
+		for ( let j = j0; j <= j1; j ++ ) for ( let k = this.starts[ j * this.nx + i0 ], end = this.starts[ j * this.nx + i1 + 1 ]; k < end; k ++ ) {
+
+			const r = this.rocks[ this.order[ k ] ];
+			if ( r.y + r.sy <= above ) continue;
+			const dx = x - r.x, dz = z - r.z, d = Math.hypot( dx, dz );
+			if ( d > r.s * 2 + gap ) continue;
+			if ( d < 1e-6 || d < rockExtent( r, dx / d, dz / d ) + gap ) return false;
+
+		}
+		return true;
+
+	}
 
 }
 
