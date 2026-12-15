@@ -4,7 +4,7 @@ import {
 	cameraPosition, specularColor, specularColorBlended, specularF90,
 	normalize, abs, pow, sqrt, max, min, dot, sign, mix, smoothstep, clamp, fract, floor, sin, exp, log2, select, dFdx, dFdy, length, varying,
 } from 'three/tsl';
-import { type Shared, GTAO, floorOcclusion, receiveScreenAO, screenAOAt, screenAOEnabled, type WaveMaps, underwaterLight, UnderwaterLightingModel, type UnderwaterLight, type UnderwaterModelOptions, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight, puddleField, puddleRipples, DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness, hexReadScan, heightBlend, type HexScan, debugFlags, FSR3, fsr3MipBiasScale, MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, screenShadowAt, writeMeter, liftKeyWorld } from '../../render/index.ts';
+import { type Shared, GTAO, floorOcclusion, receiveScreenAO, screenAOAt, screenAOEnabled, type WaveMaps, underwaterLight, UnderwaterLightingModel, type UnderwaterLight, type UnderwaterModelOptions, TURF_CANOPY_DEPTH, meadowCanopyLight, meadowGroundLight, puddleField, puddleRipples, DRY_F0, FILM_ROUGHNESS, WATER_F0, runnels, wetAlbedo, wetPorosity, wetRoughness, hexReadScan, heightBlend, type HexScan, debugFlags, FSR3, fsr3MipBiasScale, MEADOW_SHADOWS, SS_SHADOW, meadowGroundShadow, readsNoScreenShadow, screenShadowAt, writeMeter, liftKeyWorld } from '../../render/index.ts';
 import { settings } from '../IslandSettings.ts';
 import { SCAN_LAYER, type GroundTextures } from './GroundTextures.ts';
 import { MEADOW_EXTENT, MEADOW_MIN_UP, MEADOW_MAX_DROP, groundGains } from './Meadow.ts';
@@ -1074,6 +1074,8 @@ function buildTerrainMaterial( kind: 'cliff' | 'seabed', ctx: Ctx, waveMaps: Wav
 	// the screen-space ambient occlusion (post/GTAO.ts): the sea floor takes it through its lighting
 	// model, the island's ground in its own occlusion (`cliffSurface`, against the turf's roots)
 	if ( kind === 'seabed' ) receiveScreenAO( mat );
+	// (the sea floor, lit by the refracted sun, takes no screen-space shadow: the march skips it)
+	if ( kind === 'seabed' ) readsNoScreenShadow( mat );
 	// the island's ground lies in the meadow's layer's shade on its lifted key, the sun's map's
 	// direction (MeadowLayer.ts `meadowLayerLight`, KeyLift.ts `liftKeyWorld`):
 	// the turf under the blades and the ground beside the meadow where the light comes over it (over

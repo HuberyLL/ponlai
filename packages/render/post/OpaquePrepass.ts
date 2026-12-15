@@ -20,7 +20,10 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   one, so the copies build a few pipelines in all. With screen-space shadows over the whole scene the
 //   target holds a second channel, the depth a surface runs behind its front where a material marks
 //   it thinner than the march assumes (`userData.screenThickness`, post/MeadowShadows.ts
-//   `screenThickness`: the bamboo's culms, the crabs), 0 elsewhere; a thickness is part of the copy's key.
+//   `screenThickness`: the bamboo's culms, the crabs), 0 elsewhere, and -( 1 + t ) for a surface no
+//   receiver of the shadow reads (`userData.screenShadowUnread`, MeadowShadows.ts
+//   `readsNoScreenShadow`: the sea floor), whose pixels the march skips; a thickness is part of the
+//   copy's key.
 //   Drawn into the scene's depth at full resolution instead (so that the opaque scene could test
 //   equal against it) it cost about as much as the occlusion's own passes; at half resolution, single-sampled, a fraction of that. The shaded
 //   meshes keep their programs and draws as they are without the occlusion.
@@ -72,7 +75,9 @@ export function installOpaquePrepass( roots: THREE.Object3D[] ): number {
 	const depthMaterial = ( source: THREE.NodeMaterial ) => {
 
 		const position = source.positionNode ?? null;
-		const thickness = ( source.userData.screenThickness as number | undefined ) ?? 0;
+		const own = ( source.userData.screenThickness as number | undefined ) ?? 0;
+		// (a surface no receiver reads writes -( 1 + t ): MeadowShadows.ts `readsNoScreenShadow`)
+		const thickness = source.userData.screenShadowUnread === true ? - ( 1 + own ) : own;
 		if ( ! ids.has( position ) ) ids.set( position, ids.size );
 		const key = `${ ids.get( position ) } ${ source.side } ${ thickness }`;
 		let m = depthMaterials.get( key );

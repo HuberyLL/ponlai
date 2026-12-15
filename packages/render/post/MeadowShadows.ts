@@ -70,7 +70,10 @@ type M4 = THREE.UniformNode<'mat4', THREE.Matrix4>;
 // fading into the pixel's shadow beyond it, and the pixel's shadow everywhere else). Not the
 // islanders and the game's props, which are not in the depth (skinned, or outside the prepass's
 // roots: their pixels would take the shadow of what lies behind them), nor the sea floor, lit by the
-// refracted sun. The opaque copies' half resolution puts the surface beside an edge into some of its
+// refracted sun. The march skips the pixels of a surface no receiver reads (`readsNoScreenShadow`:
+// the sea floor and its corals, over most of the frame in a far island view): its copy writes its
+// thickness as -( 1 + t ), the resolve carries the mark as a negative thickness, and the march
+// writes them lit, their view z and thickness kept for the other pixels' marches. The opaque copies' half resolution puts the surface beside an edge into some of its
 // pixels; the receivers take the shadow of the neighbour nearest their own depth there
 // (`screenShadowAt`), while the shadow's own outline keeps the copies' two-pixel steps. The
 // receivers read it in the opaque pass alone (`screenShadowView.on`): other passes' draws of the
@@ -171,6 +174,15 @@ export const screenShadowView = { on: uniform( 0 ), opaque: uniform( 0 ), meadow
 export function receiveScreenShadow( material: THREE.Material ): void {
 
 	if ( SS_SHADOW ) material.userData.screenShadow = true;
+
+}
+
+/** Marks a material in the opaque copies whose surface reads none of the screen-space shadow (the sea
+ * floor's, lit by the refracted sun): its copy says so (post/OpaquePrepass.ts) and the march skips
+ * its pixels, which stay in the depth the other pixels march over. */
+export function readsNoScreenShadow( material: THREE.Material ): void {
+
+	if ( SS_SHADOW ) material.userData.screenShadowUnread = true;
 
 }
 
@@ -309,7 +321,11 @@ export function meadowDepthMaterial( depth: THREE.Texture, size: V2, projInv: M4
 			If( screenShadowView.opaque.greaterThan( 0 ).and( copy.x.greaterThan( 0 ) ).and( copy.x.negate().greaterThan( z ) ), () => {
 
 				z.assign( copy.x.negate() );
-				thick.assign( select( copy.y.greaterThan( 0 ), copy.y, float( THICK ) ) );
+				// (a surface no receiver reads writes -( 1 + t ): its thickness kept, negated as the mark)
+				const unread = copy.y.lessThan( 0 );
+				const t = select( unread, copy.y.negate().sub( 1 ), copy.y );
+				const own = select( t.greaterThan( 0 ), t, float( THICK ) );
+				thick.assign( select( unread, own.negate(), own ) );
 
 			} );
 
@@ -343,7 +359,8 @@ function march( zMap: THREE.TextureNode, p: V3, z: F, size: V2, proj: THREE.Node
 		const inside = pixel.x.greaterThanEqual( 0 ).and( pixel.y.greaterThanEqual( 0 ) ).and( pixel.x.lessThan( size.x ) ).and( pixel.y.lessThan( size.y ) );
 		const sample = ( textureLoad( zMap, ivec2( max( min( pixel, size.sub( 1 ) ), vec2( 0 ) ) ) ) as unknown as THREE.Node<'vec4'> ).toVar();
 		const front = sample[ channel ].sub( at.z );
-		const wall = thickness ? ( terms === MARCH ? sample[ thickness ] : min( sample[ thickness ], thick ) ) : float( thick );
+		// (the resolved thickness is negative where its surface reads no shadow: `readsNoScreenShadow`)
+		const wall = thickness ? ( terms === MARCH ? abs( sample[ thickness ] ) : min( sample[ thickness ], thick ) ) : float( thick );
 		const blocked = select( inside.and( front.greaterThan( 0 ) ).and( front.lessThan( wall ) ), front, float( 0 ) ).mul( scale );
 		occlusion.addAssign( clamp( blocked.mul( blocked ), 0, 1 ).div( steps ) );
 
@@ -364,7 +381,8 @@ export function meadowShadowMaterial( depth: THREE.Texture, size: V2, proj: M4, 
 		const resolved = ( textureLoad( zMap, ivec2( coord ) ) as unknown as THREE.Node<'vec4'> ).toVar();
 		const z = resolved.x;
 		const shade = float( 1 ).toVar();
-		If( z.greaterThan( - 1e4 ), () => {
+		// (a surface no receiver reads, `readsNoScreenShadow`, stays lit without its march)
+		If( z.greaterThan( - 1e4 ).and( resolved.y.greaterThanEqual( 0 ) ), () => {
 
 			// the point the pixel sees, from its ray through the far plane
 			const q = coord.div( size );
@@ -373,7 +391,7 @@ export function meadowShadowMaterial( depth: THREE.Texture, size: V2, proj: M4, 
 			shade.assign( SS_SHADOW ? march( zMap, p, z, size, proj, key, 'x', 'y' ) : march( zMap, p, z, size, proj, key ) );
 
 		} );
-		return SS_SHADOW ? vec4( shade, max( z, - 6e4 ), resolved.y, 1 ) : vec4( shade, 0, 0, 1 );
+		return SS_SHADOW ? vec4( shade, max( z, - 6e4 ), abs( resolved.y ), 1 ) : vec4( shade, 0, 0, 1 );
 
 	} )();
 	m.name = 'meadowShadows';
