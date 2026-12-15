@@ -288,24 +288,32 @@ function unkept( value, path = '' ) {
 
 	}
 	assert.deepEqual( unkept( session.record.save() ), [], 'and the record' );
+	// something lying on the ground: two fish put down
+	const dropper = sim.state.villagers[ 0 ];
+	dropper.bag.fish = ( dropper.bag.fish ?? 0 ) + 2;
+	assert.equal( act( sim, dropper.id, [ { tool: 'do', args: { action: 'put', item: 'fish', count: 2 } } ] )[ 0 ].ok, true, 'two fish put down' );
+	assert.equal( sim.state.piles.length, 1, 'in a pile' );
 	const json = session.save( 'fair', VERSION );
 	assert.equal( session.save( 'fair', VERSION ), json, 'the same game saves to the same bytes' );
 	const file = JSON.parse( json );
 	assert.deepEqual( Object.keys( file ), [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ], 'the file\'s keys in their order' );
 	assert.deepEqual( file.mods, [] );
 	assert.equal( JSON.stringify( file.systems ), JSON.stringify( sim.state.systems ), 'the systems as the simulation keeps them' );
-	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'life', 'buildings' ] );
-	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ) ], 'the islanders, then the buildings, as things' );
+	assert.deepEqual( Object.keys( file.systems ), [ 'clock', 'rng', 'life', 'buildings', 'piles' ] );
+	assert.deepEqual( file.things.map( ( t ) => [ t.id, t.kind ] ), [ ...sim.state.villagers.map( ( v ) => [ v.id, 'person' ] ), ...sim.state.buildings.map( ( b ) => [ b.id, b.kind ] ), ...sim.state.piles.map( ( p ) => [ p.id, 'pile' ] ) ], 'the islanders, then the buildings, then the piles, as things' );
 	for ( const t of file.things ) assert.deepEqual( Object.keys( t ), [ 'id', 'kind', 'state' ] );
-	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ];
-	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b;
+	const v = sim.state.villagers[ 0 ], b = sim.state.buildings[ 0 ], pile = sim.state.piles[ 0 ];
+	const { id: _v, ...vState } = v, { id: _b, kind: _k, ...bState } = b, { id: _p, ...pState } = pile;
+	// the chest is the last building, before the pile
+	const chestAt = file.things.length - 2;
 	assert.equal( JSON.stringify( file.things[ 0 ].state ), JSON.stringify( vState ), 'an islander\'s state is all of it but its id, in its order' );
-	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
+	assert.equal( JSON.stringify( file.things[ chestAt ].state ), JSON.stringify( bState ), 'a building\'s, all but its id and kind' );
+	assert.equal( JSON.stringify( file.things.at( - 1 ).state ), JSON.stringify( pState ), 'a pile\'s, all but its id' );
 
 	// another build's: a system, and a key on an islander and on a building, among the keys
 	const foreign = JSON.parse( json );
 	foreign.systems = { clock: foreign.systems.clock, tides: { high: 3, low: [ 1, 2 ] }, ...foreign.systems };
-	const person = foreign.things[ 0 ], chest = foreign.things.at( - 1 );
+	const person = foreign.things[ 0 ], chest = foreign.things[ chestAt ];
 	person.state = { name: person.state.name, mood: { calm: 0.5 }, ...person.state };
 	chest.state = { ...chest.state, painted: 'red' };
 	const text = JSON.stringify( foreign );
@@ -319,10 +327,10 @@ function unkept( value, path = '' ) {
 	session.advance( 1, 24 );
 	const after = JSON.parse( reader.save( 'fair', VERSION ) ), mine = JSON.parse( session.save( 'fair', VERSION ) );
 	assert.deepEqual( after.systems.tides, foreign.systems.tides, 'played on, the unknown system stays' );
-	assert.deepEqual( [ after.things[ 0 ].state.mood, after.things.at( - 1 ).state.painted ], [ { calm: 0.5 }, 'red' ], 'and the unknown keys on the things' );
+	assert.deepEqual( [ after.things[ 0 ].state.mood, after.things[ chestAt ].state.painted ], [ { calm: 0.5 }, 'red' ], 'and the unknown keys on the things' );
 	delete after.systems.tides;
 	delete after.things[ 0 ].state.mood;
-	delete after.things.at( - 1 ).state.painted;
+	delete after.things[ chestAt ].state.painted;
 	assert.equal( JSON.stringify( after.systems ), JSON.stringify( mine.systems ), 'which no rule read' );
 	assert.equal( JSON.stringify( after.things ), JSON.stringify( mine.things ), 'nor changed the game' );
 

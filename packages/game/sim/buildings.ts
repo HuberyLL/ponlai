@@ -1,6 +1,7 @@
 import { CLEAR_RING, cellsWithin, clearAround } from './ground.ts';
 import type { Holder } from './items.ts';
 import type { Place } from './places.ts';
+import { pileAt } from './piles.ts';
 import { buildingKind, optionsAt } from './registry.ts';
 import type { BuildingDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
@@ -13,7 +14,7 @@ import type { BuildingState, SimState, Vec2 } from './types.ts';
 // a footprint, the work it takes, the room of its store; today's in content/). This module names
 // no kind. Placing is generic (`placeBuilding`, refused by `blueprintRefusal`): a building needs
 // open main ground with a clear ring round its footprint (CLEAR_RING, so it can never cut the main
-// ground in two) and no body standing on it; any number of a kind may stand. Each building's id is
+// ground in two), no body standing on it and nothing lying on it (piles.ts); any number of a kind may stand. Each building's id is
 // its kind's name and a count of that kind ever placed (SimState.systems.buildings.placed): chest1,
 // chest2. An id is never reused, so it stays the same across saves and the agent names the place
 // by it (`go`, `do`).
@@ -29,7 +30,7 @@ import type { BuildingState, SimState, Vec2 } from './types.ts';
 // (siteShows), a number like every state that decides outcomes. No materials yet (nothing on the
 // island gives wood or stone): building costs time only. Cancelling a site is not designed yet.
 //
-// A built building with a store (its kind's `capacity`) is a holder of items (`storeOf`, items.ts),
+// A built building with a store (its kind's `capacity`, in kilograms) is a holder of items (`storeOf`, items.ts),
 // whose contents show only to someone standing at it; a kind without one shows nothing.
 
 /** standing within this distance (m) of a building's footprint is standing at it */
@@ -61,6 +62,7 @@ export function blueprintRefusal( sim: Sim, kind: string, p: Vec2 ): string | nu
 	if ( ! clearAround( sim.grid, p, def.radius + CLEAR_RING ) ) return 'Not enough open ground there';
 	const covered = cellsWithin( sim.grid, p, def.radius );
 	if ( sim.state.villagers.some( ( v ) => covered.includes( sim.grid.indexAt( v.pos.x, v.pos.z ) ) ) ) return 'Someone stands there';
+	if ( covered.some( ( k ) => pileAt( sim, k ) ) ) return 'Something lies there';
 	return null;
 
 }

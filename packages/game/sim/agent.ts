@@ -1,6 +1,7 @@
 import { ACTIONS, refuse, run } from './actions.ts';
 import { timeOf } from './clock.ts';
 import type { GameTime } from './clock.ts';
+import { weightOf } from './items.ts';
 import { placesAt, placesFor } from './places.ts';
 import { needs } from './registry.ts';
 import { checkArgs } from './schema.ts';
@@ -27,8 +28,8 @@ import type { ActionCall, ActionOutcome, ActionResult, EntityId, Items, Villager
 // since its last thought (the words it heard, what was handed to it: Villager.noticed, each by
 // who, their name and the time); the body as one feels it: its needs and its health as whole
 // numbers, how warm it feels (FEELS: a word for where its body temperature stands, never the
-// number), the states it is in by id (states.ts), its bag and the action
-// under way; and how the last action ended. Memory, hearing the leader and what starts a thought are designed
+// number), the states it is in by id (states.ts), its bag, what the bag weighs and what it can
+// carry (kilograms to a tenth: items.ts) and the action under way; and how the last action ended. Memory, hearing the leader and what starts a thought are designed
 // with the language model; until then the simulation asks for a thought whenever an islander has
 // nothing under way (Sim.ts), and forgets what it noticed once that thought's answer is acted on.
 
@@ -41,7 +42,7 @@ export type ToolResult = ActionResult;
 export type ToolCall = ActionCall;
 
 /** A place in sight, by its id and kind, and what shows on it (a site's progress; inside a chest,
- * while at it; a person's name, age and what they are doing). */
+ * while at it; a pile's items; a person's name, age and what they are doing). */
 export interface SeenPlace {
 	place: string;
 	kind: string;
@@ -64,14 +65,17 @@ export interface Perception {
 	/** what others did to it since its last thought, oldest first */
 	noticed: NoticedEvent[];
 	/** the needs by id, 0..100 in whole numbers, in the order registered (registry.ts), then the
-	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag and the action
-	 * under way (null: none); no need takes one of those names */
+	 * health (0..100, whole), how warm it feels, the states it is in by id, the bag, what it weighs
+	 * and what it can carry (kg, to a tenth), and the action under way (null: none); no need takes
+	 * one of those names */
 	body: {
 		[ need: string ]: unknown;
 		health: number;
 		feels: Feeling;
 		states: string[];
 		bag: Items;
+		load: number;
+		loadLimit: number;
 		doing: ActionCall | null;
 	};
 	/** how the last action ended; null before the first */
@@ -130,11 +134,14 @@ export function perceive( sim: Sim, body: Villager ): Perception {
 		seen,
 		atHand: here.map( ( p ) => ( { place: p.id, options: Object.keys( p.options ).filter( ( o ) => p.options[ o ].open( sim ) ) } ) ),
 		noticed,
-		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, doing: body.action?.call ?? null },
+		body: { ...perceivedNeeds( body ), health: Math.round( body.health ), feels: feeling( body.temperature ), states: sim.statesOf( body ).map( ( s ) => s.id ), bag: body.bag, load: tenth( weightOf( body.bag ) ), loadLimit: tenth( sim.loadLimit( body ) ), doing: body.action?.call ?? null },
 		last: body.last,
 	} );
 
 }
+
+// a weight as a person would tell it: to a tenth of a kilogram
+const tenth = ( kg: number ) => Math.round( kg * 10 ) / 10;
 
 // the body's needs as numbers a person would feel them by: whole, by id
 function perceivedNeeds( body: Villager ): Record<string, number> {

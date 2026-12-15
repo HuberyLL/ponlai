@@ -6,16 +6,15 @@ import { InkPath } from './InkPath.ts';
 import { PALETTE } from './Palette.ts';
 import { Forecast } from './Forecast.ts';
 import { onLanguage, t } from './i18n/i18n.ts';
-import { ResourceRow } from './ResourceRow.ts';
 import type { UiShared } from './Shared.ts';
 
-// The top row: the day and time, pause and play, the weather, the resources and the record.
+// The top row: the day and time, pause and play, the weather and the record.
 //
 // The top row (docs/design/ui.md, Top row): at the left the day in calligraphy and the time in the brush
 // numerals (08:00, the game's clock, or the 12-hour one by the settings; telling time in 时辰 is not decided), pause and play (the
-// game runs at one speed; the current one 缟, the other 苍) and the weather with its forecast (Forecast.ts); at the
-// right the island's resources (ResourceRow.ts) and the record's scroll (沧海录), split by brush
-// strokes. They act through Game.setPaused, the scroll opens the record (Record.ts).
+// game runs at one speed; the current one 缟, the other 苍) and the weather with its forecast (Forecast.ts),
+// split by brush strokes; at the right the record's scroll (沧海录). There is no row of the
+// island's resources: items are where they lie, never summed into a count (docs/design/ui.md). They act through Game.setPaused, the scroll opens the record (Record.ts).
 
 const CLOCK: readonly { paused: boolean; label: () => string; icon: string }[] = [
 	{ paused: true, label: () => t( 'top.pause' ), icon: 'pause' },
@@ -44,7 +43,6 @@ export class TopRow {
 	private readonly half: HTMLElement;
 	private readonly clockButtons: HTMLButtonElement[] = [];
 	private readonly forecast: Forecast;
-	private readonly stock: ResourceRow;
 	private dayShown = 0;
 
 	constructor( parent: Element, shared: UiShared, openRecord: () => void ) {
@@ -73,8 +71,6 @@ export class TopRow {
 		}
 		divider( 'pl-divider pl-sh', top, 12 );
 		this.forecast = new Forecast( top );
-		this.stock = new ResourceRow( root, shared );
-		divider( 'pl-divider pl-stock-divider pl-sh', root, 13 );
 		iconButton( () => t( 'record.title' ), 'record', 30, root, openRecord, 'pl-record-btn' );
 		onLanguage( () => {
 
@@ -105,7 +101,6 @@ export class TopRow {
 
 		}
 		this.forecast.update( game, hour );
-		this.stock.update();
 
 	}
 

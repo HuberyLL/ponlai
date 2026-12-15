@@ -3,7 +3,8 @@
 // It plays the simulation headless in node on the island of tools/game/game-fixture.mjs and asserts
 // what each rule promises. Run it after any change under packages/game/ that is not the view; it is
 // part of `npm run check`. The save's own checks (a round trip, the save file, a session read back)
-// are tools/game/verify-save.mjs. To read what happens over days of play instead, use
+// are tools/game/verify-save.mjs, the items' weights and the piles on the ground
+// tools/game/verify-items.mjs. To read what happens over days of play instead, use
 // tools/game/play-game.mjs.
 //
 // Usage:
@@ -20,7 +21,7 @@
 //   ever standing in a blocked cell over a run (one sent across the island, all with the stand-in)
 //   that plays the same twice. Its line also prints what blocking them costs a new game.
 // - The first prototype's rules: needs that fall and rise (thirst off: hydration holds), fishing by
-//   the seeded generator and the bag's capacity, the chest placed as a blueprint and built, several
+//   the seeded generator and the load limit, the chest placed as a blueprint and built, several
 //   of a kind with ids of their own, two islanders building one site, the island's stock (its
 //   stores) and a cost's shortfall, actions that replace each other, a perception without
 //   positions, and the stand-in agent building the chest and keeping the islander fed for days.
@@ -60,7 +61,7 @@ import { findPath, goalAt, lineClear, placeGoal } from '../../packages/game/sim/
 import { act, perceive, SIGHT } from '../../packages/game/sim/agent.ts';
 import { HUNGRY_WORDS, StandInAgent, THANKS_WORDS } from '../../packages/game/sim/standin.ts';
 import { EARSHOT, NOTICED_KEPT, PERSON_REACH } from '../../packages/game/sim/people.ts';
-import { BAG_CAPACITY, bagOf, bring, count, room, transfer } from '../../packages/game/sim/items.ts';
+import { bagOf, bring, count, fits, transfer } from '../../packages/game/sim/items.ts';
 import { CRITICAL_NEED, raiseNeed, startNeeds } from '../../packages/game/sim/needs.ts';
 import { placesAt, placesFor } from '../../packages/game/sim/places.ts';
 import { resourceGround } from '../../packages/game/sim/resources.ts';
@@ -402,15 +403,16 @@ function buildChest( sim, far ) {
 	assert.deepEqual( fishing( 5 ), a, 'one seed, the same catches' );
 	assert.ok( a.includes( 'caught a fish' ) && a.includes( 'caught nothing' ), 'a fish by chance' );
 	assert.notDeepEqual( fishing( 6 ), a, 'another seed, other catches' );
-	// the bag: fish stack up to its capacity, and a full bag refuses more
+	// the bag: fish stack up to the load limit, and a bag that cannot carry another refuses more
 	const sim = newGame( input );
 	const v = sim.state.villagers[ 0 ];
 	run( sim, { tool: 'go', args: { place: 'shore' } } );
-	v.bag = { fish: BAG_CAPACITY - 1 };
-	for ( let n = 0; n < 50 && v.bag.fish < BAG_CAPACITY; n ++ ) run( sim, { tool: 'do', args: { action: 'fish' } } );
-	assert.deepEqual( v.bag, { fish: BAG_CAPACITY }, 'items of a kind stack' );
-	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'fish' } } ), { ok: false, reason: 'the bag is full' }, 'a full bag refuses more' );
-	console.log( `fishing: ${ a.filter( ( c ) => c === 'caught a fish' ).length } of 12 tries caught a fish; a full bag refused` );
+	const most = Math.floor( sim.loadLimit( v ) );
+	v.bag = { fish: most - 1 };
+	for ( let n = 0; n < 50 && v.bag.fish < most; n ++ ) run( sim, { tool: 'do', args: { action: 'fish' } } );
+	assert.deepEqual( v.bag, { fish: most }, 'items of a kind stack' );
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'fish' } } ), { ok: false, reason: 'cannot carry another fish' }, 'a bag at the load limit refuses more' );
+	console.log( `fishing: ${ a.filter( ( c ) => c === 'caught a fish' ).length } of 12 tries caught a fish; a bag at the load limit (${ most } fish) refused` );
 
 }
 
@@ -462,7 +464,7 @@ function buildChest( sim, far ) {
 	assert.equal( run( sim, { tool: 'go', args: { place: 'chest1' } } ).ok, true );
 	assert.deepEqual( perceive( sim, v ).atHand.find( ( h ) => h.place === 'chest1' ).options, [ 'build' ], 'an unbuilt site offers only build' );
 	v.bag = { fish: 1 };
-	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', item: 'fish' } } ), { ok: false, reason: 'nothing here offers put' }, 'nothing goes in before it is built' );
+	assert.deepEqual( run( sim, { tool: 'do', args: { action: 'put', place: 'chest1', item: 'fish' } } ), { ok: false, reason: 'chest1 does not offer put' }, 'nothing goes in before it is built' );
 
 	// work for a while, then a new action interrupts: the work done stays
 	const part = 1000, strength = sim.ability( v, 'strength' );
@@ -593,8 +595,10 @@ function buildChest( sim, far ) {
 
 	};
 	walk( p, 'perception' );
-	const numbers = JSON.stringify( p ).match( /-?\d+(\.\d+)?/g ).map( Number );
+	const { load, loadLimit, ...felt } = p.body;
+	const numbers = JSON.stringify( { ...p, body: felt } ).match( /-?\d+(\.\d+)?/g ).map( Number );
 	assert.ok( numbers.every( ( n ) => Number.isInteger( n ) ), 'every number in it is a count, a need or the time' );
+	assert.ok( [ load, loadLimit ].every( ( kg ) => Number.isInteger( Math.round( kg * 10 ) ) && Math.abs( kg * 10 - Math.round( kg * 10 ) ) < 1e-9 ), 'but the weights, in tenths of a kilogram' );
 	assert.deepEqual( Object.keys( p ).sort(), [ 'atHand', 'body', 'last', 'noticed', 'seen', 'time' ] );
 	const inSight = placesFor( sim, v ).filter( ( place ) => place.distance( v.pos ) <= SIGHT ).map( ( place ) => `${ place.id } ${ place.kind }` ).sort();
 	assert.ok( [ 'chest1 chest', 'v2 person', 'v3 person' ].every( ( s ) => inSight.includes( s ) ), 'the chest and the others stand in sight' );
@@ -859,9 +863,10 @@ function buildChest( sim, far ) {
 		session.listen( ( e ) => heard.push( e ) );
 		const give = ( args ) => session.act( a.id, [ { tool: 'do', args: { action: 'give', ...args } } ] )[ 0 ];
 		a.bag = { fish: 3 };
-		b.bag = { fish: BAG_CAPACITY - 1 };
-		assert.deepEqual( give( { place: b.id, item: 'fish', count: 2 } ), { ok: false, reason: `${ b.id }'s bag has no room for that` } );
-		assert.deepEqual( [ a.bag, b.bag, heard.map( ( e ) => [ e.kind, e.outcome ] ) ], [ { fish: 3 }, { fish: BAG_CAPACITY - 1 }, [ [ 'outcome', 'refused' ] ] ], 'nothing moves, refused' );
+		const nearly = Math.floor( sim.loadLimit( b ) ) - 1;
+		b.bag = { fish: nearly };
+		assert.deepEqual( give( { place: b.id, item: 'fish', count: 2 } ), { ok: false, reason: `${ b.id } cannot carry that much more` } );
+		assert.deepEqual( [ a.bag, b.bag, heard.map( ( e ) => [ e.kind, e.outcome ] ) ], [ { fish: 3 }, { fish: nearly }, [ [ 'outcome', 'refused' ] ] ], 'nothing moves, refused' );
 		b.bag = {};
 		heard.length = 0;
 		assert.deepEqual( give( { item: 'fish', count: 2 } ), { ok: true, value: `gave 2 fish to ${ b.id }` }, 'unnamed: the person at hand' );
@@ -1194,22 +1199,22 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 	};
 	const undo = register( {
 		needs: [ { id: 'warmth', start: 60, perDay: WARMTH_PER_DAY } ],
-		items: [ { id: 'ember', uses: { warm: ( body ) => {
+		items: [ { id: 'ember', weight: 0.5, uses: { warm: ( body ) => {
 
 			raiseNeed( body.needs, 'warmth', EMBER_WARMTH );
 			return { ok: true, value: 'warmed by an ember' };
 
 		} } } ],
 		places: [ { id: 'hearth', all: ( sim ) => [ hearth( sim ) ], byId: ( sim, id ) => id === 'hearth' ? hearth( sim ) : null } ],
-		buildings: [ { id: 'rack', radius: 0.5, work: 600, capacity: 6 } ],
+		buildings: [ { id: 'rack', radius: 0.5, work: 600, capacity: 3 } ],
 		options: [
 			{ id: 'kindle', at: 'hearth', make: () => ( {
 				open: () => true,
-				start: ( _sim, body ) => room( bagOf( body ) ) < 1 ? { ok: false, reason: 'the bag is full' } : { ok: true, seconds: KINDLE_SECONDS },
+				start: ( sim, body ) => fits( bagOf( sim, body ), 'ember', 1 ) ? { ok: true, seconds: KINDLE_SECONDS } : { ok: false, reason: 'cannot carry another ember' },
 				finish: ( sim, body ) => {
 
-					const bag = bagOf( body );
-					if ( room( bag ) < 1 ) return { ok: false, reason: 'the bag is full' };
+					const bag = bagOf( sim, body );
+					if ( ! fits( bag, 'ember', 1 ) ) return { ok: false, reason: 'cannot carry another ember' };
 					bring( sim, bag, 'ember' );
 					return { ok: true, value: 'kindled an ember' };
 
@@ -1219,9 +1224,9 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 				open: () => true,
 				start: ( sim, body ) => {
 
-					const bag = bagOf( body ), store = storeOf( rack );
+					const bag = bagOf( sim, body ), store = storeOf( rack );
 					if ( count( bag.items, 'ember' ) < 1 ) return { ok: false, reason: 'no ember to hang' };
-					if ( room( store ) < 1 ) return { ok: false, reason: 'the rack is full' };
+					if ( ! fits( store, 'ember', 1 ) ) return { ok: false, reason: 'the rack is full' };
 					transfer( sim, bag, store, 'ember', 1 );
 					return { ok: true, value: `hung an ember on ${ rack.id }` };
 
@@ -1240,7 +1245,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		// the need: every islander has it from the start, it falls by its rate, and the perception
 		// shows it after the game's own, in the order registered
 		assert.ok( sim.state.villagers.every( ( u ) => u.needs.warmth === 60 ), 'a registered need starts where its definition says' );
-		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'health', 'feels', 'states', 'bag', 'doing' ] );
+		assert.deepEqual( Object.keys( perceive( sim, v ).body ), [ 'satiety', 'hydration', 'energy', 'warmth', 'health', 'feels', 'states', 'bag', 'load', 'loadLimit', 'doing' ] );
 		sim.step( HOUR );
 		assert.ok( Math.abs( 60 - v.needs.warmth - WARMTH_PER_DAY / 24 ) < 1e-9, 'and falls by its rate' );
 

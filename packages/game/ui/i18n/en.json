@@ -73,7 +73,7 @@
 	"tag": {
 		"bag": "Bag",
 		"slot": "{{name}} {{count}}",
-		"empty": "Empty"
+		"load": "{{load}} / {{limit}} kg"
 	},
 	"speak": {
 		"title": "Speak"

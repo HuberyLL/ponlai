@@ -11,10 +11,12 @@ import { placeBuilding } from './buildings.ts';
 import { direction, planar } from './maths.ts';
 import { notice } from './people.ts';
 import { obstructPlaces } from './places.ts';
+import { dropAll } from './piles.ts';
+import { bagOf, weightOf } from './items.ts';
 import { Resources } from './resources.ts';
 import { random } from './rng.ts';
 import { ageOf, drawLifespan } from './life.ts';
-import { abilitiesOf } from './abilities.ts';
+import { LOAD_AT_PEAK, abilitiesOf, loadedWalk } from './abilities.ts';
 import { OLD_AGE, stepHealth } from './health.ts';
 import { sameStates, statesOf } from './states.ts';
 import { airAt, bearableRange, stepTemperature } from './warmth.ts';
@@ -22,7 +24,7 @@ import type { StateDef } from './registry.ts';
 import type { Abilities, Ability } from './abilities.ts';
 import { buildingKind } from './registry.ts';
 import { SECONDS_PER_GAME_DAY, SECONDS_PER_YEAR, WALK_SPEED } from './types.ts';
-import type { BuildingState, EntityId, IslandInput, SimSave, SimState, Vec2, Villager } from './types.ts';
+import type { BuildingState, EntityId, IslandInput, PileState, SimSave, SimState, Vec2, Villager } from './types.ts';
 import type { Body, Sex } from '../../island/land.ts';
 // the game's content: it registers its definitions, which the simulation reads (registry.ts)
 import './content/index.ts';
@@ -30,13 +32,14 @@ import './content/index.ts';
 // The island simulation: a fixed step of one game second, with every change kept in SimState.
 //
 // The island simulation: a fixed step of one game second, with every change kept in SimState, so
-// a save holds the state whole (`save`: its systems as they are, each islander and building as a
-// thing, by a generic split that copies no field by name). One seeded generator
+// a save holds the state whole (`save`: its systems as they are, each islander, building and pile
+// as a thing, by a generic split that copies no field by name). One seeded generator
 // (SimState.systems.rng) is its only source of chance.
 // The islanders are bodies on the ground grid with needs that fall (needs.ts), a bag (items.ts) and
 // an action under way (actions.ts), and are places to one another (people.ts: they hear each other,
 // and act on each other by the options registered at a person); the places they act at
-// (places.ts) keep their own state here too (the buildings). The land's resources (resources.ts)
+// (places.ts) keep their own state here too (the buildings, and the piles of what lies on the
+// ground: piles.ts). The land's resources (resources.ts)
 // are the island's, given with it; those that stand block the ground, as the buildings do. The core here names no piece of
 // content: the needs, items, kinds of place and of building are read from registry.ts. An agent
 // may think for them (agent.ts) beside the world, never holding up a tick. The weather is the
@@ -61,7 +64,8 @@ import './content/index.ts';
 //
 // A new game starts with three grown islanders: a man, a woman and one of either, each 20 to 35
 // years old, from the seed. An islander who dies leaves the roll for the list of the dead
-// (SimState.systems.life.dead), and ids are never reused.
+// (SimState.systems.life.dead), and ids are never reused; what it carried falls on the ground where
+// it stood (piles.ts).
 
 // the islanders' names by sex, the first that no living islander holds: Chinese, the language the
 // interface is written in (docs/design/ui.md); a name is content kept in the save, not a word of the
@@ -78,6 +82,8 @@ const GROWN = [ 20, 35 ] as const;
 const GOLDEN_COS = - 0.7373688780783197, GOLDEN_SIN = 0.6754902942615238;
 // an islander's kind as a thing in a save, the kind of place it is to the others (people.ts)
 const PERSON = 'person';
+// a pile's kind as a thing in a save, the kind of place it is (piles.ts)
+const PILE = 'pile';
 
 export class Sim {
 
@@ -183,11 +189,19 @@ export class Sim {
 
 	}
 
+	/** What an islander can carry now (kg): LOAD_AT_PEAK times its strength ability (abilities.ts). */
+	loadLimit( v: Readonly<Villager> ): number {
+
+		return LOAD_AT_PEAK * this.ability( v, 'strength' );
+
+	}
+
 	/** An islander's walking speed now (metres per game second): the walking speed of an ordinary
-	 * adult at their peak times its walking ability. */
+	 * adult at their peak times its walking ability, slowed by what it carries (abilities.ts
+	 * `loadedWalk`). */
 	walkSpeed( v: Readonly<Villager> ): number {
 
-		return WALK_SPEED * this.ability( v, 'walk' );
+		return WALK_SPEED * this.ability( v, 'walk' ) * loadedWalk( weightOf( v.bag ), this.loadLimit( v ) );
 
 	}
 
@@ -297,10 +311,12 @@ export class Sim {
 
 			const cause = this.fatal.get( v.id ) ?? ( ageOf( v, tick ) >= v.lifespan ? OLD_AGE : null );
 			if ( ! cause ) return true;
+			interruptAction( this, v, 'died' );
+			// what it carried falls where it stood (piles.ts)
+			dropAll( this, bagOf( this, v ), v.pos );
 			this.abilities.delete( v.id );
 			this.states.delete( v.id );
 			this.healing.delete( v.id );
-			interruptAction( this, v, 'died' );
 			state.systems.life.dead.push( { id: v.id, name: v.name, sex: v.sex, born: v.born, died: tick, cause } );
 			this.emit( { kind: 'died', tick, who: v.id, age: Math.floor( ( tick - v.born ) / SECONDS_PER_YEAR ), cause } );
 			return false;
@@ -478,12 +494,13 @@ export class Sim {
 	 * perceived in). It shares the state's objects: write it out at once (`save`, ../save.ts). */
 	saved(): SimSave {
 
-		const { systems, villagers, buildings } = this.state;
+		const { systems, villagers, buildings, piles } = this.state;
 		return {
 			systems,
 			things: [
 				...villagers.map( ( { id, ...state } ) => ( { id, kind: PERSON, state } ) ),
 				...buildings.map( ( { id, kind, ...state } ) => ( { id, kind, state } ) ),
+				...piles.map( ( { id, ...state } ) => ( { id, kind: PILE, state } ) ),
 			],
 		};
 
@@ -504,8 +521,8 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 	const seed = ( options.seed ?? 1 ) >>> 0;
 	const sim = new Sim( {
-		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, life: { dead: [] }, buildings: { placed: {} } },
-		villagers: [], buildings: [],
+		systems: { clock: { tick: 0, startHour: options.startHour ?? 8 }, rng: { seed, state: seed }, life: { dead: [] }, buildings: { placed: {} }, piles: { made: 0 } },
+		villagers: [], buildings: [], piles: [],
 	}, input );
 	const bodies: readonly Partial<Body>[] = options.bodies?.length ? options.bodies : [ { sex: 'male' }, { sex: 'female' }, {} ];
 	for ( const body of bodies ) sim.addIslander( body );
@@ -513,12 +530,12 @@ export function newGame( input: IslandInput, options: { seed?: number; startHour
 
 }
 
-/** Whether this build can load a thing of a kind: an islander (`person`) or a building of a kind
- * registered. ../save.ts `inspectSave` is given it, so a save of another build's kinds reads as
+/** Whether this build can load a thing of a kind: an islander (`person`), a pile (`pile`) or a
+ * building of a kind registered. ../save.ts `inspectSave` is given it, so a save of another build's kinds reads as
  * such before anything tries to load it. */
 export function knowsThing( kind: string ): boolean {
 
-	return kind === PERSON || buildingKind( kind ) !== undefined;
+	return kind === PERSON || kind === PILE || buildingKind( kind ) !== undefined;
 
 }
 
@@ -530,18 +547,19 @@ export function knowsThing( kind: string ): boolean {
 export function loadGame( saved: string | SimSave, input: IslandInput ): Sim {
 
 	const { systems, things } = typeof saved === 'string' ? JSON.parse( saved ) as SimSave : saved;
-	const villagers: Villager[] = [], buildings: BuildingState[] = [];
+	const villagers: Villager[] = [], buildings: BuildingState[] = [], piles: PileState[] = [];
 	for ( const { id, kind, state } of things ) {
 
 		// (../save.ts refuses a thing whose state holds an `id` or a `kind` of its own)
 		if ( ! knowsThing( kind ) ) throw new Error( `This save holds a thing of a kind this game does not know: ${ kind }` );
 		if ( kind === PERSON ) villagers.push( { id, ...state } as unknown as Villager );
+		else if ( kind === PILE ) piles.push( { id, ...state } as unknown as PileState );
 		else buildings.push( { id, kind, ...state } as unknown as BuildingState );
 
 	}
 	// what a save written before a key of the body was declared lacks, or holds only in part (a need
 	// registered since): filled as the key says (body.ts)
-	const sim = new Sim( { systems, villagers, buildings }, input );
+	const sim = new Sim( { systems, villagers, buildings, piles }, input );
 	for ( const v of villagers ) fillBody( sim, v );
 	sim.knowStates();
 	return sim;

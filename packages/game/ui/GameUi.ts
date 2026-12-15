@@ -6,7 +6,6 @@ import type { Game } from '../Game.ts';
 import { BlueprintPlacement } from '../Placement.ts';
 import { BuildBar } from './BuildBar.ts';
 import { BUILDINGS, rosterTimes } from './data/buildings.ts';
-import { MORE_RESOURCES, RESOURCES, withItems } from './data/resources.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
 import { setInkUnit } from './InkPath.ts';
@@ -25,8 +24,8 @@ import { TopRow } from './TopRow.ts';
 // is a mirage over the sea: no frames, a mist shadow under white brush line art, in one language:
 // Chinese, the language the game is written in, or another by `?lang=` or the settings menu, which
 // changes it on the running page (i18n/i18n.ts: every word is a catalogue's). Its parts:
-//   TopRow.ts      the day and time, pause and play, the weather and its forecast (Forecast.ts), the
-//                  island's resources (ResourceRow.ts) and the record's scroll
+//   TopRow.ts      the day and time, pause and play, the weather and its forecast (Forecast.ts) and
+//                  the record's scroll
 //   People.ts      the islanders' marks: the selected one's ring and tag, alerts, thinking, speech
 //   SpeakBar.ts    talking to the islanders, and the words flying to them
 // What the player reads stays on the screen; what belongs to the islanders' world (the ring, the
@@ -192,13 +191,12 @@ export class GameUi {
 
 	}
 
-	/** The debug panel's lists: the data's rows, or "many" (the roster three times over and more
-	 * resource kinds than the row shows whole), to see the bar scroll and the row merge. */
+	/** The debug panel's lists: the data's rows, or "many" (the roster three times over), to see
+	 * the bar scroll. */
 	setMany( many: boolean ): void {
 
 		const shared = this.shared;
 		shared.roster = many ? rosterTimes( 3 ) : [ ...BUILDINGS ];
-		shared.resources = withItems( many ? [ ...RESOURCES, ...MORE_RESOURCES ] : RESOURCES );
 		shared.lists ++;
 
 	}

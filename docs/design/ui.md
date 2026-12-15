@@ -16,7 +16,6 @@ game behind it: [Game design](game-design.md).
   - [Keyboard and screen readers](#keyboard-and-screen-readers)
 - [Components](#components)
   - [Top row](#top-row)
-  - [Resources](#resources)
   - [Islanders: selection and alerts](#islanders-selection-and-alerts)
   - [Speaking](#speaking)
   - [Build bar](#build-bar)
@@ -34,10 +33,10 @@ game behind it: [Game design](game-design.md).
 
 - **Build the framework, not the content.** The game's buildings, resources and record entries are
   not settled, so every list the interface shows is data (a table of rows): the build bar's roster,
-  the resources, the weather kinds, the record's kinds of entry, the icons. Later work only adds
-  rows; adding a building, a resource, a weather kind or a record entry never touches the
-  components. Each list ships with a few placeholder rows that show every state the component
-  draws (buildable, not yet buildable, short of a material, no icon yet).
+  the resources its costs name, the weather kinds, the record's kinds of entry, the icons. Later
+  work only adds rows; adding a building, a resource, a weather kind or a record entry never
+  touches the components. Each list ships with a few placeholder rows that show every state the
+  component draws (buildable, not yet buildable, short of a material, no icon yet).
 - **Out of scope for now**: a sound page in the settings (the game has no sound yet); a gamepad;
   the placement of any building in the world but the chest (it belongs to the 3D scene:
   `packages/game/Placement.ts`); telling time in 时辰 (the clock reads `08:00` until that is
@@ -86,11 +85,11 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
 ### Screen and world
 
 The player watches the island from behind the screen, as its maker, and the camera is their eye.
-So what they read about the world stays on the screen: the top row, the forecast, the resources,
-the bars, the record, and beside an islander their tag and alerts. What belongs to the islanders'
-world stands in it, in the camera's perspective: the ring lies on the ground at the feet, the
-thinking ring turns round the head, the speech stands over it, and the player's words leave the
-screen and fly into the world to the listener.
+So what they read about the world stays on the screen: the top row, the forecast, the bars, the
+record, and beside an islander their tag and alerts. What belongs to the islanders' world stands in
+it, in the camera's perspective: the ring lies on the ground at the feet, the thinking ring turns
+round the head, the speech stands over it, and the player's words leave the screen and fly into
+the world to the listener.
 
 - Nothing in the scene hides the interface, what stands in the world included: the ring at the feet
   passes over the figure's legs, as the placement ring passes over the meadow, and words pass in
@@ -176,7 +175,9 @@ play), the current one is 缟 and the others 苍.
 
 Left to right: the day and time (`第一日` in calligraphy, `08:00` in the brush numerals); pause
 and play, with no speed control, since the game runs at one speed; the weather forecast; then, at
-the right, the resources and the record's scroll icon (沧海录).
+the right, the record's scroll icon (沧海录). There is no row of the island's resources: items are
+where they lie, in a bag, a chest or on the ground, and the game is fine-grained enough that a
+count for the whole island would mislead.
 
 #### Weather forecast
 
@@ -189,23 +190,13 @@ the right, the resources and the record's scroll icon (沧海录).
   which is seeded, so the future is known (`packages/render/sky/Weather.ts`). It counts in game
   hours.
 
-### Resources
-
-- The resources are always in view: one icon and one tabular number per kind, in groups
-  (materials, food, water) with space between the groups.
-- They count what the chests and stores hold, not the bags: what an islander carries is their own,
-  not the island's.
-- When the building chosen in the build bar lacks a material, that number turns 朱.
-- With more than 8 kinds, the row keeps the common ones and merges the rest by group, and a group
-  opens on hover.
-- The placeholder rows: 木 竹 石 叶 | 鱼 | 水.
-
 ### Islanders: selection and alerts
 
 - **Name tag beside the islander** (人旁浮签), opened by selecting them: a short brush leader line
   to the shoulder; the name in calligraphy; what they are doing (缟, faint); the two needs as thin
   bars with numbers (satiety 琥珀, hydration 天水碧, each blending to 朱 from 50 down to 20); the
-  bag as slots (a faint ring for an empty slot, a 金 stroke under the chosen one).
+  bag as slots, one for each kind carried with its count (a 金 stroke under the chosen one), then
+  what the bag weighs against what the islander can carry, in whole kilograms (`3 / 30 公斤`).
 - **Selection**: a 金 stroke and a ring at the feet, thick in front and thin behind.
 - **Alerts**: an unselected islander whose need is critical shows a 朱 icon over the head, with no
   ring or backing; two stand side by side, satiety on the left.
@@ -257,7 +248,7 @@ brush strokes leftward from the mallet.
 - **Keys**: 1–9 pick from what is in view. Esc clears the search, then the choice, then closes the
   bar. Enter closes it and returns to talking. The bar's keys come before the speak bar's.
 - **Chosen**: the building lifts, with one 金 stroke between icon and line, and its name, use,
-  cost and hours float above. A material it lacks shows in 朱, here and in the top row.
+  cost and hours float above. A material it lacks shows in 朱.
 
 **The roster is data**, one row per building:
 

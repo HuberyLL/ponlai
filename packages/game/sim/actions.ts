@@ -188,7 +188,7 @@ const use: Tool<typeof USE> = {
 		if ( ! Object.hasOwn( uses, how ) ) return { ok: false, reason: `a ${ args.item } is not for ${ how }` };
 		// a use that fails changes nothing, and is refused like any call that does not begin
 		const result = uses[ how ]( body );
-		if ( result.ok ) spend( sim, bagOf( body ), args.item, 1 );
+		if ( result.ok ) spend( sim, bagOf( sim, body ), args.item, 1 );
 		return result;
 
 	},
