@@ -109,7 +109,8 @@ export class GameDebug {
 			a.href = URL.createObjectURL( new Blob( [ file.text ], { type: 'application/json' } ) );
 			a.download = file.name;
 			a.click();
-			URL.revokeObjectURL( a.href );
+			// (revoked once the download has taken it: at once, some browsers download nothing)
+			setTimeout( () => URL.revokeObjectURL( a.href ), 60000 );
 			this.say( `Exported ${ file.name }` );
 
 		} }, 'export' ).name( 'export save (file)' );

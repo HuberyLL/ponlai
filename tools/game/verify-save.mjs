@@ -242,7 +242,7 @@ const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === 
 	assert.equal( named( { seed: '2', size: 'medium' } ).read( json ), null, 'another seed\'s session does not' );
 	assert.equal( named( { seed: '1', size: 'small' } ).read( json ), null, 'nor another size\'s' );
 	assert.equal( named( { seed: 'one', size: 'medium' } ).read( json ), null, 'nor a text seed\'s' );
-	const moved = { ...input.island, start: [ input.island.start[ 0 ] + 1, input.island.start[ 1 ] ] };
+	const moved = { ...input.island, start: { x: input.island.start.x + 0.5, z: input.island.start.z } };
 	assert.equal( named( input.world, moved ).read( json ), null, 'nor a session on another island of the same name' );
 	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, input.island, WORLD_GENERATOR.version, save, save.record, VERSION );
 	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', land: WORLD_GENERATOR.version, island: input.island }, 'a text seed round-trips as written' );

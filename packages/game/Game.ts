@@ -187,8 +187,11 @@ export class Game {
 	 * title's 继续, front/Front.ts); only the player's game is saved */
 	resumed = false;
 	// whether the app may write the slot: not while it holds a game of another world than the one
-	// the address named (until the player starts a new game here)
+	// the address named (until the player starts a new game here), nor once a save is imported
 	private mayWrite: boolean;
+	// the save this page imported (importSave), which nothing on the page writes over: its next
+	// load plays it
+	private imported: string | null = null;
 	/** when the game was last saved (ms since the epoch), by hand or by the app; null: not since the page loaded */
 	savedAt: number | null = null;
 	// the hour a new game starts at: the app's (the `hour` URL option)
@@ -271,8 +274,9 @@ export class Game {
 		if ( slot.kind !== 'readable' ) return `Not a saved game this build can read (${ slot.kind === 'empty' ? 'empty' : slot.why })`;
 		try {
 
+			// (the slot's save is kept, not one this page imported before: that one came from a file)
 			const old = readSlot();
-			if ( old !== null ) localStorage.setItem( REPLACED_KEY, old );
+			if ( old !== null && old !== this.imported ) localStorage.setItem( REPLACED_KEY, old );
 			localStorage.setItem( SAVE_KEY, text );
 
 		} catch ( error ) {
@@ -282,7 +286,8 @@ export class Game {
 
 		}
 		this.mayWrite = false;
-		return `Imported ${ slot.save.world.seed } (${ slot.save.world.size }): reload to play it`;
+		this.imported = text;
+		return `Imported ${ slot.save.world.seed } (${ slot.save.world.size }): open the game without a seed or size in the address to play it`;
 
 	}
 
@@ -427,6 +432,7 @@ export class Game {
 	 * windows, blocked site data) or full, and then the game goes on unsaved instead of throwing. */
 	save(): string {
 
+		if ( this.imported !== null ) return 'Not saved: an imported game waits in the slot, reload to play it';
 		// what happened since the frame's look goes in too (the panel's click comes between frames)
 		return this.write( this.session.save( this.context.version ) );
 
@@ -439,7 +445,7 @@ export class Game {
 
 			// a save this build cannot read, or one carried from an older format, is kept aside as it
 			// was read, never lost unseen (save.ts backupKey); the slot as this page last wrote it is
-			// neither, and is not read again (a save holds its island: half a megabyte to check)
+			// neither, and is not read again (a save holds its island: up to some 0.65 MB to check)
 			const old = readSlot(), aside = old === this.lastSaved ? null : backupKey( this.slotOf( old ) );
 			if ( old !== null && aside !== null ) {
 
@@ -494,7 +500,7 @@ export class Game {
 
 		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
 		this.resumed = true;
-		this.mayWrite = this.context.saves ?? true;
+		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
 

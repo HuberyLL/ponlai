@@ -28,15 +28,15 @@ import type { TerrainDraw } from './Terrain.ts';
 //
 // The record is plain JSON data in this key order, its numbers at full precision (JSON keeps a
 // double exactly), so a record read back is the one written and a game saves to the same bytes.
-// `readIsland` checks the record's shape as outside input; it does not check that the record is a
-// sound island (tools/island/verify-island-record.mjs checks the generator's records and the
-// sample saves').
+// `readIsland` checks the record as outside input: its shape, and that it has land and its start
+// on its walkable ground; that it is a sound island is tools/island/verify-island-record.mjs's, on
+// the kept records and the sample saves' islands.
 //
 // A bit grid as runs (`writeBits`): its rows in order, joined by `;`, each the lengths of its
 // alternating runs in base 36, joined by `,`, the first run a clear one (0 where the row starts set)
 // and the last run set (the clear rest of a row is not written; a clear row is empty). The land's
-// 2048 x 2048 lattice is a few kB so, and the game's walk grid a few more: the whole record of the
-// largest island is about half a megabyte, most of it the placement.
+// 2048 x 2048 lattice is a few kB so, and the game's walk grid a few more: a record takes 0.15 to
+// 0.65 million characters as measured, most of it the placement (the culms the most).
 
 /** The game's ground grid's cells along a side (game/sim/grid.ts). */
 export const WALK_SIDE = Math.round( 2 * LAND.half / GROUND_CELL );
@@ -197,7 +197,14 @@ export function readIsland( value: unknown ): IslandRecord | null {
 			[ 'x', 'z', 'full', 'size' ].every( ( k ) => finite( r[ k ] ) ) &&
 			( r.blocks === undefined || sites( r.blocks, [ 'x', 'z', 'r', 'over' ] ) ) ) &&
 		new Set( resources.map( ( r ) => ( r as Resource ).id ) ).size === resources.length;
-	return ok ? value as unknown as IslandRecord : null;
+	if ( ! ok ) return null;
+	// and an island at least: land, and the start on the walkable ground (a file of the right shape
+	// that is none would fail every load of its save)
+	const at = start as { x: number; z: number };
+	const si = Math.floor( ( at.x + LAND.half ) / GROUND_CELL ), sj = Math.floor( ( at.z + LAND.half ) / GROUND_CELL );
+	let onWalk = false;
+	readBits( walk as string, WALK_SIDE, ( i, j ) => { if ( i === si && j === sj ) onWalk = true; } );
+	return /[^;]/.test( land as string ) && onWalk ? value as unknown as IslandRecord : null;
 
 }
 

@@ -31,9 +31,10 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // (the meshes, the grass, the other plants, the sea) is today's generator's. A save without its
 // island (one from before format 30, ISLAND_FORMAT; from it on, a save without one is broken) is
 // read where its `land` is the generator's version: the app then generates its world from its
-// name, which makes the island it was played on, and the next save writes the island in. A save holding an island is read whatever its `land`; a session plays
-// it only on that island (`playsOn`). The island is half a megabyte of text at most (the largest
-// size), which localStorage holds with room. Kept apart from Game.ts and plain TypeScript, so
+// name, which makes the island it was played on, and the next save writes the island in. A save
+// holding an island is read whatever its `land`; a session plays it only on that island
+// (`playsOn`). The island takes 0.15 to 0.65 million characters as measured, which localStorage
+// holds with room. Kept apart from Game.ts and plain TypeScript, so
 // node's checks read saves (tools/game/verify-save.mjs).
 //
 // The text is a function of the game alone: the same game saves to the same bytes. So the file

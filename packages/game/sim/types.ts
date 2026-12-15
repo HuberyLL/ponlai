@@ -198,8 +198,8 @@ export interface SimSave {
  */
 export interface IslandInput {
 	land: LandLattice;
-	/** the land's resources (the island's world/Resources.ts roster: the land's record's
-	 * `placed.resources` on the page, `worldLand( ... ).placed.resources` in node), which the rules
+	/** the land's resources (the island's world/Resources.ts roster: its record's, the island's
+	 * world/IslandRecord.ts, through grid.ts `recordInput`), which the rules
 	 * keep by id (resources.ts) and whose standing blocks the ground (places.ts) */
 	resources: readonly Resource[];
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */

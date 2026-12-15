@@ -21,11 +21,15 @@
 //            the walkable ground and the start as the grid finds them) read back through JSON
 //            (`readIsland`) builds the same land, grids and placement, bit for bit, as the seed
 //            does (the placement leaving out none of the other plants), and the same walkable
-//            ground and start; the record's text is at most SIZE characters (a save in
-//            localStorage: game/save.ts)
+//            ground and start; on the first world, the land job's data (world/chunkWorker.ts
+//            `buildLand`: the identity that names its chunks included) the same from the record
+//            as from the seed, and the seed's taken for the record from the cache (`freshMatches`);
+//            the record's text is at most SIZE characters (a save in localStorage: game/save.ts)
 //   shape    `readIsland` refuses a record of another shape: a key missing or out of order, a run
-//            past a row's end, a number that is not finite, an id twice
-//   stands   each record in tools/island/records/ (made by an older generator, or today's) still
+//            past a row's end, a number that is not finite, an id twice; and one with no land or
+//            its start off its walkable ground
+//   stands   each record in tools/island/records/ (made by an older generator, or today's) and the
+//            island of each sample save in tools/game/saves/ (its README) still
 //            stands on the island built from it today (WorldShapes.ts `walkRefusal` on its land):
 //            no walkable cell of it at sea or in the swash, and at most SOFT of them where the rule
 //            now refuses them as steep or at a cliff's rim; the start on its walkable ground and on
@@ -35,7 +39,7 @@
 //            the island would be lit and grassed for culms it does not draw). It prints how many other plants the record's
 //            resources leave out and how far its stones settle (WorldLand.ts `recordedLand`).
 // It plants a fault for each assertion and sees it fail, so a check that cannot fail is seen: for
-// `trip` on the first world (the draw a hair off, a resource moved), for `stands` on the first
+// `trip` on the first world (the draw a hair off, a resource moved, the land job's data of that), for `stands` on the first
 // record (a cell at sea made walkable, the start and a resource at sea, a culm moved), and for
 // `shape` each refusal.
 //
@@ -65,6 +69,7 @@ import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { hashBuffers } from './world-node.mjs';
 import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
+import { buildLand, freshMatches } from '../../packages/island/world/chunkWorker.ts';
 import { WALK_SIDE, readIsland, recordWalk, writeBits } from '../../packages/island/world/IslandRecord.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
 import { walkRefusal } from '../../packages/island/world/WorldShapes.ts';
@@ -126,8 +131,18 @@ if ( worlds.some( ( w ) => w === null ) ) {
 	process.exit( 2 );
 
 }
-const files = readdirSync( RECORDS ).filter( ( f ) => f.endsWith( '.json' ) ).sort();
-const cache = verifyCache( import.meta.url, files.map( ( f ) => fileURLToPath( new URL( f, RECORDS ) ) ) );
+// the kept records, then the sample saves of the public versions (tools/game/saves/), whose islands
+// are kept as theirs: each as `{ name, url }`, read as `{ land, island }`
+const SAVES = new URL( '../game/saves/', import.meta.url );
+const json = ( folder ) => readdirSync( folder ).filter( ( f ) => f.endsWith( '.json' ) ).sort().map( ( f ) => ( { name: f, url: new URL( f, folder ) } ) );
+const files = [ ...json( RECORDS ), ...json( SAVES ) ];
+const keptOf = ( file ) => {
+
+	const text = JSON.parse( readFileSync( file.url, 'utf8' ) );
+	return text.format === undefined ? text : { land: text.world?.land, island: text.world?.island };
+
+};
+const cache = verifyCache( import.meta.url, files.map( ( f ) => fileURLToPath( f.url ) ) );
 cache.check();
 
 // the most characters a record's text may take, and the share of its walkable cells the rule may
@@ -142,7 +157,7 @@ const fails = ( wrong, what ) => assert.ok( wrong.length > 0, `a planted fault p
 const at = ( x, z ) => `( ${ x.toFixed( 2 ) }, ${ z.toFixed( 2 ) } )`;
 
 // the record read back through JSON builds the island of its seed, bit for bit
-function trip( own, record ) {
+function trip( own, record, worker = null ) {
 
 	const wrong = [], text = JSON.stringify( record ), back = readIsland( JSON.parse( text ) );
 	if ( ! back ) return [ 'readIsland refuses the record it made' ];
@@ -156,6 +171,15 @@ function trip( own, record ) {
 	const grid = new Grid( { land: built.land, grids: built.grids, resources: [] } ), walk = recordWalk( back );
 	if ( hashBuffers( grid.top ) !== hashBuffers( walk ) ) wrong.push( 'the walkable ground found on the built land is not the record\'s' );
 	if ( grid.start.x !== back.start.x || grid.start.z !== back.start.z ) wrong.push( `the start found on the built land ${ at( grid.start.x, grid.start.z ) } is not the record's ${ at( back.start.x, back.start.z ) }` );
+	// the land job's: the record's land data (its identity, which names its chunks, included) the
+	// seed's, and the seed's taken for it from the cache (chunkWorker.ts `freshMatches`)
+	if ( worker ) {
+
+		const [ seed, size ] = worker, fresh = buildLand( seed, size ), saved = buildLand( seed, size, {}, back );
+		if ( hashBuffers( saved ) !== hashBuffers( fresh ) ) wrong.push( 'the land job\'s data built from the record is not the seed\'s' );
+		if ( ! freshMatches( fresh, back ) ) wrong.push( 'the seed\'s land data in the cache is not taken for the record' );
+
+	}
 	return wrong;
 
 }
@@ -225,7 +249,9 @@ const culmsToday = ( built ) => placeOnLand( built.land, built.grids, {}, built.
 	broken( ( r ) => { r.walk = 'x'; }, 'a run that is not base 36' );
 	broken( ( r ) => { r.pines[ 0 ].x = null; }, 'a number that is not one' );
 	broken( ( r ) => { r.resources[ 1 ].id = r.resources[ 0 ].id; }, 'an id twice' );
-	console.log( 'ok   shape: readIsland reads its own records and refuses a key missing or out of order, a run past its row, a number that is not one, an id twice' );
+	broken( ( r ) => { r.land = ''; }, 'no land' );
+	broken( ( r ) => { r.start = { x: - 250, z: 0 }; }, 'its start off its walkable ground' );
+	console.log( 'ok   shape: readIsland reads its own records and refuses a key missing or out of order, a run past its row, a number that is not one, an id twice, no land, a start off the walkable ground' );
 
 }
 
@@ -243,9 +269,11 @@ for ( const [ seed, size ] of worlds ) {
 		const pine = structuredClone( record );
 		pine.resources[ 0 ].x += 0.5;
 		fails( trip( own, pine ), 'a record whose roster differs' );
+		fails( trip( own, pine, [ seed, size ] ).filter( ( w ) => w.includes( 'land job' ) || w.includes( 'cache' ) ), 'the land job\'s data of a record whose roster differs' );
 
 	}
-	passes( trip( own, record ), `${ seed } ${ size }: trip` );
+	// (the land job's data on the first world alone: two more builds)
+	passes( trip( own, record, seed === worlds[ 0 ][ 0 ] && size === worlds[ 0 ][ 1 ] ? [ seed, size ] : null ), `${ seed } ${ size }: trip` );
 	console.log( `ok   ${ seed } ${ size }: the record (${ JSON.stringify( record ).length } characters) builds the seed's island bit for bit, its walkable ground and start in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 
 }
@@ -254,9 +282,12 @@ for ( const [ seed, size ] of worlds ) {
 
 assert.ok( files.length > 0, 'tools/island/records/ holds no record' );
 let planted = false;
-for ( const file of files ) {
+for ( const { name: file, url } of files ) {
 
-	const t0 = performance.now(), kept = JSON.parse( readFileSync( new URL( file, RECORDS ), 'utf8' ) );
+	const t0 = performance.now(), kept = keptOf( { url } );
+	// (a sample save from before the island was saved holds none: tools/game/verify-save.mjs
+	// plays it on the island its name makes)
+	if ( kept.island === undefined && url.href.startsWith( SAVES.href ) ) continue;
 	const record = readIsland( kept.island );
 	assert.ok( record !== null, `${ file }: readIsland refuses it (a kept record is never changed: the record's reading must keep reading it)` );
 	const built = recordedLand( record ), today = culmsToday( built );

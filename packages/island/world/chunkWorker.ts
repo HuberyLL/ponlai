@@ -135,16 +135,25 @@ function track( write: Promise<void> ): void {
 
 }
 
+/** Whether the fresh land of a name (`buildLand` from the seed) is the land a saved island's
+ * `record` builds: the same land and terrain (`identity`) and the same resources, so the placement
+ * made on the record would be this one (WorldLand.ts `recordedLand`;
+ * tools/island/verify-island-record.mjs checks the two builds equal where this holds). */
+export function freshMatches( fresh: LandData, record: IslandRecord ): boolean {
+
+	const { culms, pines, palms, shrubs, outcrops, resources } = record;
+	return fresh.identity === landIdentity( record ) && JSON.stringify( recordedPlacement( fresh.placed ) ) === JSON.stringify( { culms, pines, palms, shrubs, outcrops, resources } );
+
+}
+
 // A saved island's land from the fresh land of its name in the cache (`fresh`), where that is the
-// record's: the same land and terrain (`identity`) and the same resources, so the placement made on
-// the record would be this one (WorldLand.ts `recordedLand`); stored under the record's key too.
+// record's (`freshMatches`); stored under the record's key too.
 async function freshOf( cache: ChunkStore, job: Extract<ChunkJob, { kind: 'land' }> ): Promise<LandData | undefined> {
 
 	const record = job.island;
 	if ( ! record || job.fresh === null ) return undefined;
 	const fresh = await cache.read<LandData>( job.fresh );
-	const { culms, pines, palms, shrubs, outcrops, resources } = record;
-	if ( ! fresh || fresh.identity !== landIdentity( record ) || JSON.stringify( recordedPlacement( fresh.placed ) ) !== JSON.stringify( { culms, pines, palms, shrubs, outcrops, resources } ) ) return undefined;
+	if ( ! fresh || ! freshMatches( fresh, record ) ) return undefined;
 	track( cache.write( job.key!, fresh ) );
 	return fresh;
 

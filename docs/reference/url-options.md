@@ -785,7 +785,10 @@ the island's or the game's.
   - Space pauses only the game clock. The GUI's hour, clock pause and time preset are off, since the
     game's clock owns the time of day.
 - The GUI's Game folder (`packages/game/GameDebug.ts`) pauses and resumes, saves, loads and starts
-  a new game (`saved`: when the game was last saved, and whether autosave is on). It shows one
+  a new game (`saved`: when the game was last saved, and whether autosave is on). It exports the
+  saved game as a file and imports one into the slot, keeping the slot's save under
+  `ponlai.game.replaced`; the page then writes no more over the imported one, which the next load
+  plays. It shows one
   islander's body (position, the action under way, whether a thought is in progress) and sends it
   walking to the next click on the island.
   - Its Islanders subfolder shows the population and adds an islander.
