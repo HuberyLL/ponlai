@@ -13,7 +13,7 @@ import { displayLog, displayStats, driveUser, lateShare, poolDisplay, r3, startS
 import { topGroups } from './report.mjs';
 import { play } from './play.mjs';
 import { recordTrace, tracePasses } from './instruments.mjs';
-import { startCpuProfile } from './cpuprofile.mjs';
+import { startCpuProfile } from '../../kit/cpuprofile.mjs';
 
 // headless Chrome's refresh under vsync (ms)
 const HEADLESS_REFRESH = 1000 / 60;

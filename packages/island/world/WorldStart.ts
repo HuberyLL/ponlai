@@ -49,9 +49,9 @@ export const landFraming = ( land: LandLattice ) => {
 
 };
 
-/** The chunks' progress (' done / total'), and who shows it once the loading screen reaches the
- * island (main.ts). */
-export const worldProgress = { text: '', show: null as ( ( text: string ) => void ) | null };
+/** The chunks' progress (' done / total', and whether all so far came from the cache), and who
+ * shows it once the loading screen reaches the island (main.ts). */
+export const worldProgress = { text: '', cached: false, show: null as ( ( text: string ) => void ) | null };
 
 /** Whether the world's chunks come from and go to the cache (`worldCache=off`: never). */
 export const worldCacheOn = ! params.getAll( 'worldCache' ).some( ( v ) => v === 'off' || v === '0' );
@@ -78,9 +78,9 @@ export interface WorldMapView {
 }
 
 /** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
- * has it, `world` the world, `progress` hears the chunks as they arrive and `map` draws them.
- * Returns the land's options and the job main.ts awaits. */
-export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+ * has it, `world` the world, `progress` hears the chunks as they arrive (`cached` while all so far
+ * came from the cache) and `map` draws them. Returns the land's options and the job main.ts awaits. */
+export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number, cached: boolean ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
 	const { map } = start;
@@ -89,11 +89,12 @@ export function startWorld( start: { webgpu: boolean; world: WorldName; progress
 		pivot: ( land ) => landFraming( land ).pivot,
 		land: map ? ( land ) => map.frame( mapFrame( land ) ) : undefined,
 		chunk: map ? ( chunk ) => map.tile( mapTile( chunk ) ) : undefined,
-		progress: ( done, total ) => {
+		progress: ( done, total, cached ) => {
 
 			worldProgress.text = ` ${ done } / ${ total }`;
+			worldProgress.cached = cached;
 			worldProgress.show?.( worldProgress.text );
-			start.progress?.( done, total );
+			start.progress?.( done, total, cached );
 
 		},
 	} ) : new Promise( () => undefined );

@@ -9,6 +9,7 @@
 //   node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]...
 //       [--eval js|@file] [--until js|@file] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ...
 //       [--w 1600 --h 900 --scale 1] [--timeout 60000] [--exclusive] [--fresh] [--load] [--console [prefix]]
+//       [--cpu-profile file]
 //   node tools/kit/probe.mjs --q "debug" --eval "D.timings" --eval "P.camera.position"
 //
 // Options:
@@ -34,6 +35,12 @@
 //   --fresh         a new empty browser profile in the temp folder, deleted afterwards: a cold load
 //   --load          loads every query in a page of its own instead of jumping to it
 //   --console [p]   records every console line, or those starting with p
+//   --cpu-profile f samples the page's main thread (V8's profiler, every 200 µs) from before the
+//                   first query's load to the end of its steps, writes the profile to f (.cpuprofile:
+//                   DevTools' Performance panel or speedscope) and adds `cpu` to that query: busy and
+//                   idle ms and the functions with the most self and total ms, the 40 largest. What a
+//                   load spends its main thread on (a stage of the start, the first frame); the
+//                   sampling slows the page a little, so read times from a run without it
 //
 // Steps. The steps run in the order given, for every query. `js` is an expression (`D.timings`), a
 // function (`async () => { ... }`, called) or statements with a `return`; `await` works in all
@@ -106,16 +113,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import PROJECT from '../project.mjs';
 import { reviewUrl } from './page-query.mjs';
+import { startCpuProfile } from './cpuprofile.mjs';
 
 // the app's globals and its loading screen, as the project's configuration names them, for the
 // page code below (passed in: a closure run in the page sees nothing of node's scope)
 const PAGE = PROJECT.page;
 
-const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] (see the file header)';
+const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] [--cpu-profile file] (see the file header)';
 const argv = process.argv.slice( 2 );
 const options = { w: '1600', h: '900', scale: '1', timeout: '60000' };
 const queries = [], inits = [], steps = [];
-let url = PROJECT.url, consoleFilter = null;
+let url = PROJECT.url, consoleFilter = null, cpuFile = null;
 for ( let i = 0; i < argv.length; i ++ ) {
 
 	const a = argv[ i ];
@@ -125,6 +133,7 @@ for ( let i = 0; i < argv.length; i ++ ) {
 	if ( k === 'console' ) { consoleFilter = argv[ i + 1 ] && ! argv[ i + 1 ].startsWith( '--' ) ? argv[ ++ i ] : ''; continue; }
 	const v = argv[ ++ i ];
 	if ( v === undefined ) { console.error( `--${ k } needs a value\n${ usage }` ); process.exit( 2 ); }
+	if ( k === 'cpu-profile' ) { cpuFile = path.resolve( v ); continue; }
 	if ( k === 'q' ) queries.unshift( v );
 	else if ( k === 'query' ) queries.push( v );
 	else if ( k === 'init' ) inits.push( source( v ) );
@@ -230,6 +239,8 @@ try {
 		record = { query, mode: null, readyMs: 0, ms: 0, steps: [], errors: [], failures: [], ...( consoleFilter !== null ? { console: [] } : {} ) };
 		out.queries.push( record );
 		const t0 = Date.now();
+		// (started on the blank page, before the navigation: the load's first script is sampled too)
+		const cpu = index === 0 && cpuFile ? await startCpuProfile( page ) : null;
 		try {
 
 			// (a page whose last query failed is not trusted: a fresh load)
@@ -285,6 +296,7 @@ try {
 
 		}
 		record.ms = Date.now() - t0;
+		if ( cpu ) record.cpu = ( await cpu.stop() ).write( cpuFile, 1, { top: 40 } );
 		if ( record.errors.some( ( e ) => e.startsWith( 'pageerror:' ) || e.startsWith( 'probe:' ) ) ) {
 
 			failed = true;

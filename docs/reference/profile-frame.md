@@ -262,7 +262,7 @@ frame. Read a pass's share of the GPU's timeline, not the sum of its intervals.
 
 `--cpu-profile` samples the page's main thread over each scene's window with V8's profiler (through
 the DevTools protocol, every 200 microseconds) and writes `<scene>.cpuprofile` to the run's folder,
-for DevTools' Performance panel or speedscope (`tools/render/profile-frame/cpuprofile.mjs`).
+for DevTools' Performance panel or speedscope (`tools/kit/cpuprofile.mjs`).
 summary.md lists the functions with the most self time (in the function itself) and the most
 total time (with it on the stack), in ms per frame of the window. Sampling slows the page's
 JavaScript a little: take frame times and stutters from a run without it.
