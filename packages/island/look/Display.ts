@@ -75,7 +75,12 @@ export const DISPLAY: DisplayLook = {
 	// toward blue once the white is applied (`coolShare`: blue over red as a share of the colour's
 	// spread, 0 none to 0.6 all), and the warm band and the meadow keep their own colour under the same
 	// white: the sky's top stays at h 248 to 257, the band at h 327 to 353, the meadow at h 214 to 226
-	// from -7 to -4.5 degrees.
+	// from -7 to -4.5 degrees. The night fades its cool colours alone too (`cool` 1): the moonlit
+	// land and sea lie toward blue under the night's white and fade as before, while a fire's flame
+	// and the ground it lights keep their orange. With every colour faded (`cool` 0) a campfire's
+	// flame showed a pale pink white and the meadow round it grey; with the cool colours alone, the
+	// island's night view without a fire changes in a few red flowers only (0.1 % of its pixels, 13
+	// over 32 levels).
 	// Tunable on debug pages (debug/Tune.ts): `post.desaturate.<amount|cool>@golden`, `@dawn`, `@day`,
 	// `@cloudy`, `@night`; the cool share's edges `post.desaturate.coolFrom`, `post.desaturate.coolTo`.
 	// amount: the fade (0 keeps the colour, 1 grey, below 0 saturates); cool: the share of the fade
@@ -84,7 +89,7 @@ export const DISPLAY: DisplayLook = {
 		day: DESATURATION_DAY,
 		rising: [ { at: - 1, name: 'dawn', values: { amount: 0.6, cool: 1 } }, { at: 1.5, values: DESATURATION_DAY[ 0 ].values }, ...DESATURATION_DAY ],
 		cloudy: { amount: 0.08, cool: 0 },
-		night: { amount: 0.481, cool: 0 },
+		night: { amount: 0.481, cool: 1 },
 	},
 	// The edges of the desaturation's cool share (`coolShare`, post/PipelineDisplay.ts): its blue less its
 	// red as a share of its spread, from `from` (none of it cool) to `to` (all of it).
