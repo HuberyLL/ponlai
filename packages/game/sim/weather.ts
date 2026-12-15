@@ -1,5 +1,5 @@
-import { RESTING_WIND, drawHold, drawTurn, seededStreams } from '../../render/data.ts';
-import type { ChainStreams, WeatherName, SkyWind } from '../../render/data.ts';
+import { RESTING_WIND, drawHold, drawTurn, seededStreams } from '../../render/weather.ts';
+import type { ChainStreams, WeatherName, SkyWind } from '../../render/weather.ts';
 import { dayOf } from './clock.ts';
 import type { ClockState } from './clock.ts';
 import { SECONDS_PER_GAME_DAY } from './types.ts';

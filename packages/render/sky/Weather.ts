@@ -27,7 +27,8 @@
 // `forecast` reads the chain ahead from a copy of the streams without moving it. A host that runs
 // the weather itself (the game's rules, packages/game/sim/weather.ts) leads it instead (`follow`):
 // each frame it gives the front under way and how far along it is, and the weather shows that,
-// moving nothing on its own but the ground's moisture.
+// moving nothing on its own but the ground's moisture: what the chain itself would draw at that
+// progress (verify-weather-state.mjs; on the game's page, tools/game/verify-game-sky.mjs).
 //
 // The weather the app runs is a fine day's: clear and fair. Cloud comes and goes between the two
 // and no further.

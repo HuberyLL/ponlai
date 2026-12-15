@@ -46,7 +46,8 @@ import type { EntityId, Items } from './sim/types.ts';
 //
 // A frame: `update` advances the session (its ticks: Session.advance), shows its weather and
 // returns the day clock's seconds the app steps the sky by; `render` draws the islanders, and the
-// record notes the sky the weather then shows (Session.look).
+// record notes the sky the weather then shows (Session.look). The sky shown is checked on a running
+// page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
 // new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see

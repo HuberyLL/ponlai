@@ -1,5 +1,5 @@
 import { DAY_PRESETS } from '../../../render/index.ts';
-import type { WeatherName } from '../../../render/data.ts';
+import type { WeatherName } from '../../../render/weather.ts';
 import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
 

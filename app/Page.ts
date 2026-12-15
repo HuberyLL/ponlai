@@ -7,7 +7,7 @@
 // assembly's (render/index.ts `startScene`).
 import type GUI from 'lil-gui';
 import type { FrameStats, PipelineSettings, SceneFrame, Shared } from '../packages/render/index.ts';
-import type { WeatherName, WindLevel } from '../packages/render/data.ts';
+import type { WeatherName, WindLevel } from '../packages/render/weather.ts';
 import type { QualityTier } from '../packages/render/setup.ts';
 import type { QualityDetector } from './QualityDetect.ts';
 import type { Front, Game } from '../packages/game/index.ts';

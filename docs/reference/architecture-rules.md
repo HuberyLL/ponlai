@@ -310,10 +310,13 @@ that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has two more. Its setup entry point
+The render pipeline has three more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
-look's types and neutral set, which the app picks from. Its browser entry point
+look's types and neutral set, which the app picks from. Its weather entry point
+([render/weather.ts](../../packages/render/weather.ts)) holds the weather's chain, which the game's
+rules run: headless too, but apart from render/data.ts, which the chunk worker loads, so a change
+to the chain leaves the world generator's pin alone. Its browser entry point
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The game
 has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
 screen, which the app shows before the game loads. Each entry point exports only the names another

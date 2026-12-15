@@ -2,7 +2,7 @@
 //
 // The render pipeline's headless entry point: its plain code, free of three.js, which the island's
 // chunk worker and node load (the noise, the sea's optical numbers, the formats of the data the
-// world's chunks hand the render pipeline) and the weather's chain, which the game's rules run. Every file it loads imports relative paths only
+// world's chunks hand the render pipeline). Every file it loads imports relative paths only
 // (tools/repo/verify-layers.mjs), and it loads in plain node (tools/repo/verify-entry-points.mjs).
 // A name is in one entry point only: these are not in render/index.ts.
 export type { Bounds, ShoreField } from './RenderTypes.ts';
@@ -12,8 +12,6 @@ export { LAMP_INDEX, LAMP_VEC4S, META_VEC4, PROBE_STRIDE, SCATTER_VEC4, SEA_VEC4
 export type { AmbientLattice } from './lighting/ProbeFormat.ts';
 export { bodyReflectance } from './ocean/SeaOptics.ts';
 export { WAVE_SPREAD } from './ocean/WaveReach.ts';
-export { RESTING_WIND, drawHold, drawTurn, seededStreams } from './sky/WeatherChain.ts';
-export type { ChainStreams, SkyWind, WeatherName, WindLevel } from './sky/WeatherChain.ts';
 export { fbm2, hash3i, mulberry32, noise3, smax, smoothstep } from './util/noise.ts';
 export { runSteps } from './util/RunSteps.ts';
 export type { Rng } from './util/noise.ts';

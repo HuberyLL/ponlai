@@ -1,4 +1,4 @@
-import type { WeatherName } from '../../render/data.ts';
+import type { WeatherName } from '../../render/weather.ts';
 import { exp } from './maths.ts';
 import { random } from './rng.ts';
 import type { Sim } from './Sim.ts';

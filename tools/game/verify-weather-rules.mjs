@@ -16,7 +16,8 @@
 //   (render/sky/Weather.ts, stepped at frame-sized steps), a chain unit a game minute, each turn
 //   within the steps the render chain counts its holds by.
 // - The forecast comes true: the fronts read ahead at a game's start for FORECAST_HOURS are the
-//   fronts the game then takes, and reading ahead moves nothing.
+//   fronts the game then takes, and reading ahead moves nothing. Each front sets out from the sky
+//   and the wind the one before it left.
 // - Saved and loaded at several moments (mid-front among them), a game's forecast and air read the
 //   same before the save and after the load, and it plays on to the same weather as the game never
 //   saved.
@@ -118,9 +119,18 @@ const copy = ( value ) => JSON.parse( JSON.stringify( value ) );
 
 	}
 	assert.deepEqual( taken.filter( ( f ) => f.start < until ), read.filter( ( f ) => f.start < until ), 'the fronts read ahead are the fronts taken' );
+	// each front sets out from the sky and the wind the one before it left: no jump at its start
+	for ( let i = 1; i < read.length; i ++ ) {
+
+		assert.equal( read[ i ].from, read[ i - 1 ].to, `front ${ i } sets out from the sky before it` );
+		assert.deepEqual( read[ i ].fromWind, read[ i - 1 ].toWind, `front ${ i } sets out from the wind before it` );
+		const before = weatherIn( read, read[ i ].start - 0.5 ), at = weatherIn( read, read[ i ].start );
+		assert.deepEqual( [ at.from, at.fromWind ], [ before.to, before.toWind ], `the weather at front ${ i }'s start is the weather just before it` );
+
+	}
 	const turns = forecastTurns( startWeather( 3, 0 ), 0, 25 );
 	assert.ok( turns.every( ( turn, i ) => turn.at >= 0 && ( i === 0 || turn.at > turns[ i - 1 ].at ) ), 'the forecast\'s turns in order, from now' );
-	console.log( `forecast: ${ read.length - 1 } turns read ahead over ${ FORECAST_HOURS } h, each taken as read` );
+	console.log( `forecast: ${ read.length - 1 } turns read ahead over ${ FORECAST_HOURS } h, each taken as read, each from the sky and wind before it` );
 
 }
 

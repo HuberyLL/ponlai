@@ -1,4 +1,4 @@
-import type { WeatherName } from '../../render/data.ts';
+import type { WeatherName } from '../../render/weather.ts';
 import type { RecordEntry } from '../Chronicle.ts';
 import type { EntityId } from '../sim/types.ts';
 import { cubic, lensFrame, stroke, uprightStroke } from './Brush.ts';
