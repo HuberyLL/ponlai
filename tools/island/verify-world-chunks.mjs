@@ -31,6 +31,8 @@
 //   S6  every stone owned once, and the contact shade's copies are their owners' stones
 //   S7  no island vertex or anchor near a chunk that carries no rim ground tile
 //   I1  no buried wall inland
+//   W1  the chunks' walk tiles are the ground the game's grid finds in node (game/sim/grid.ts:
+//       `topFromTiles` on the page, WorldShapes.ts `walkableAt` over the whole land), cell for cell
 //   columns  (--long) the inland column range meshes byte-identical to whole columns
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
@@ -56,6 +58,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
+import { Grid, topFromTiles } from '../../packages/game/sim/grid.ts';
 import {
 	buildChunk, chunkBlock, chunkBox, chunkIsland, chunkKeys, contactStones, landField, landWindow,
 	parseChunkKey, windowFootprint, R, S,
@@ -273,7 +276,7 @@ async function main() {
 
 		const { land, grids } = labelledLand( seed ), field = landField( land, grids ), keys = chunkKeys( land, grids ), bytes = land.toBytes();
 		const job = ( ci, cj, keep ) => () => ( { window: landWindow( field, ci, cj ), land: bytes, ci, cj, seed, keep } );
-		runs.push( { seed, keys, field, job, chunks: Promise.all( keys.map( ( key ) => {
+		runs.push( { seed, keys, field, job, land, grids, chunks: Promise.all( keys.map( ( key ) => {
 
 			const [ ci, cj ] = parseChunkKey( key );
 			return pool.run( job( ci, cj, true ) ).then( ( reply ) => ( { key, ci, cj, ...reply } ) );
@@ -299,8 +302,8 @@ async function main() {
 			.then( ( hashes ) => ( { seed: run.seed, threads: p.size, hashes } ) ) );
 		run.job = null;
 		console.log( `---- land ${ run.seed }: ${ run.keys.length } chunks (${ ( ( performance.now() - start ) / 1000 ).toFixed( 0 ) } s)` );
-		const ctx = { label: `land ${ run.seed }`, field: run.field, chunks: run.chunks };
-		for ( const check of [ closed, seams, floorSeams, lipSeams, blockShare, stoneOwners, rimTiles, inland, ...( long ? [ columns ] : [] ) ] ) if ( ! await check( ctx, pool ) ) failed ++;
+		const ctx = { label: `land ${ run.seed }`, field: run.field, chunks: run.chunks, land: run.land, grids: run.grids };
+		for ( const check of [ closed, seams, floorSeams, lipSeams, blockShare, stoneOwners, rimTiles, inland, walkTiles, ...( long ? [ columns ] : [] ) ] ) if ( ! await check( ctx, pool ) ) failed ++;
 		run.field = null;
 		// the meshes and rasters are not needed past the checks
 		for ( const c of run.chunks ) for ( const k of [ 'island', 'stones', 'floor', 'lip', 'rimGround', 'shore', 'walk', 'anchors', 'contact' ] ) delete c[ k ];
@@ -952,6 +955,27 @@ async function blockShare( ctx, pool ) {
 	console.log( `${ ok ? 'ok  ' : 'FAIL' } S5 ${ ctx.label }: block ( ${ best.ci }, ${ best.cj } ) - ( ${ best.ci + 1 }, ${ best.cj + 1 } ) in one pass (${ ms( blockMs ) }) against its chunks: ` +
 		`${ counts.texels } texels (rim ground, shore, walk), ${ counts.anchors } anchors: ` +
 		`${ ok ? 'all equal, bit for bit' : `differ in ${ differ.join( ', ' ) }` }` );
+	return ok;
+
+}
+
+// W1: the walk tiles the page's game reads its ground from (`topFromTiles`) against the ground the
+// game's grid finds in node over the whole land's footprint (the headless game's), cell for cell: a
+// chunk's footprint over its window must judge every cell as the whole land's does, the slope's
+// samples a quarter metre round the cell included.
+function walkTiles( ctx ) {
+
+	const page = topFromTiles( ctx.chunks.map( ( c ) => ( { ci: c.ci, cj: c.cj, walk: c.walk } ) ) );
+	const node = new Grid( { land: ctx.land, grids: ctx.grids, resources: [] } ).top;
+	let differ = 0, first = - 1, walkable = 0;
+	for ( let k = 0; k < node.length; k ++ ) {
+
+		walkable += node[ k ];
+		if ( page[ k ] !== node[ k ] ) { differ ++; if ( first < 0 ) first = k; }
+
+	}
+	const ok = differ === 0 && walkable > 0;
+	console.log( `${ ok ? 'ok  ' : 'FAIL' } W1 ${ ctx.label }: ${ walkable } walkable cells in node, the chunks' walk tiles ${ ok ? 'the same, cell for cell' : `differ in ${ differ } (the first #${ first })` }` );
 	return ok;
 
 }

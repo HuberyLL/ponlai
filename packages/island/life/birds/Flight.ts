@@ -177,6 +177,29 @@ export class Flyer {
 
 	}
 
+	/** Where steering toward ( tx, tz ) with `turnGain` carries it in each of the next `out.length / 2`
+	 * steps of `step` seconds, into `out` ( x, z by turn): the turn `steer` makes, its bank rolled in
+	 * at its roll rate, at its speed and climb now, with the wind's drift and without its wander. A
+	 * bird turning onto a new target flies a curve between its way now and the way to the target,
+	 * which neither straight way crosses. */
+	ahead( tx: number, tz: number, turnGain: number, step: number, wind: Breeze, out: Float64Array ): void {
+
+		const c = this.cfg, V = Math.max( this.speed, 1 ), maxRate = GRAV * Math.tan( c.maxBank ) / V, h = Math.cos( this.gamma ) * this.speed;
+		let x = this.x, z = this.z, yaw = this.yaw, bank = this.bank;
+		for ( let k = 0; k < out.length; k += 2 ) {
+
+			const rate = clamp( angleDiff( Math.atan2( tx - x, tz - z ), yaw ) * 1.2 * turnGain, - maxRate, maxRate );
+			bank += clamp( Math.atan( rate * V / GRAV ) - bank, - c.roll * step, c.roll * step );
+			yaw += GRAV * Math.tan( bank ) / V * step;
+			x += ( Math.sin( yaw ) * h + wind.x * this.windK ) * step;
+			z += ( Math.cos( yaw ) * h + wind.z * this.windK ) * step;
+			out[ k ] = x;
+			out[ k + 1 ] = z;
+
+		}
+
+	}
+
 	/** Steers toward ( tx, ty, tz ) at airspeed `speed` for `dt` seconds; `power`: 0 glide only, 1
 	 * flap as needed, 2 flap hard (a take-off); `turnGain`, how eagerly it turns to the target. */
 	steer( dt: number, tx: number, ty: number, tz: number, speed: number, power = 1, turnGain = 1, wind: Breeze | null = null ): void {

@@ -220,6 +220,7 @@ function failedChecks( c ) {
 	if ( c.pieces !== 1 ) failed.push( 'pieces' );
 	if ( c.narrow > CHECKS.narrow ) failed.push( 'narrow' );
 	if ( ! ( c.radius <= LAND_RADIUS ) ) failed.push( 'fits' );
+	if ( c.walks !== 1 ) failed.push( 'walks' );
 	return failed;
 
 }
@@ -965,7 +966,7 @@ function run() {
 		index.push( entry );
 		const k = r.crease;
 		console.log( `${ size } ${ seed }: ${ entry.recipe }, candidate ${ t.candidate } of ${ t.tries } (drawn ${ t.draws } times), ${ c.pass ? 'pass' : 'FAIL' } (${ c.passed } checks passed); `
-			+ `checks: flat land ${ c.flat.toFixed( 0 ) } m2, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m; generated in ${ entry.ms } ms` );
+			+ `checks: flat land ${ c.flat.toFixed( 0 ) } m2, level ${ c.level.toFixed( 3 ) } m, pieces ${ c.pieces }, narrow ${ c.narrow.toFixed( 3 ) }, radius ${ c.radius.toFixed( 1 ) } m, walks ${ c.walks }; generated in ${ entry.ms } ms` );
 		console.log( `${ size } ${ seed } terrain: ${ entry.kind } island, area ${ entry.area.toFixed( 0 ) } m2, R ${ entry.R.toFixed( 1 ) } m, around ${ entry.around }, bare ${ entry.bare }, bay ${ entry.bay.toFixed( 2 ) }, beach toward (${ rule.dx.toFixed( 2 ) }, ${ rule.dz.toFixed( 2 ) }), fraction ${ entry.fraction.toFixed( 2 ) }; `
 			+ `flat ${ r.flatShare.toFixed( 3 ) }, coast beach ${ r.coast.beach.toFixed( 2 ) } cliff ${ r.coast.cliff.toFixed( 2 ) }, beach stretches ${ r.beachRuns }${ r.beachRuns > 1 ? ' (MORE THAN ONE)' : '' } of ${ r.beachStretches.join( '+' ) || 0 } m in ${ r.coastLength } m (${ r.lines } line${ r.lines > 1 ? 's' : '' }), `
 			+ `band 50th/90th ${ fx( r.band.p50 ) }/${ fx( r.band.p90 ) } m (${ r.band.never } never), waterline ${ r.waterline.toFixed( 3 ) } m (median height ${ r.waterlineMedian.toFixed( 3 ) } m over ${ r.waterlinePoints } points), `
@@ -982,7 +983,7 @@ function run() {
 
 		const list = index.filter( ( e ) => e.size === size ), n = list.length, passed = list.filter( ( e ) => e.checks.pass );
 		const flats = list.map( ( e ) => e.flatShare ), worst = ( zone, key ) => Math.max( ...list.map( ( e ) => e.crease[ zone ][ key ] ) );
-		const firstFailures = { level: 0, pieces: 0, narrow: 0, fits: 0 };
+		const firstFailures = { level: 0, pieces: 0, narrow: 0, fits: 0, walks: 0 };
 		const flatLand = list.map( ( e ) => e.checks.flat );
 		for ( const e of list ) for ( const name of e.firstFailed ) firstFailures[ name ] ++;
 		// how many islands each recipe drew and how many of them passed (with --raw, each seed's own

@@ -196,9 +196,11 @@ const GRAZE_EASE = 3;
 // (its target's radius, times the day's) and the least radius it circles at about its night's place
 // (m); ours, for a slow, loose swim
 const REST_PACE = 0.45, REST_LOOSE = 1.3, MILL_LEAST = 2;
-// a school at its way's end: as near as it gets once no nearer by GAIN metres for STALL seconds; a
-// pack's way given up after PACK_STALL seconds without GAIN along it (some times a turn round takes)
+// a school at its way's end: there within `arrival` of the end, or as near as it gets once no nearer
+// by GAIN metres for STALL seconds; a pack's way given up after PACK_STALL seconds without GAIN
+// along it (some times a turn round takes)
 const GAIN = 0.5, STALL = 5, PACK_STALL = 30;
+const arrival = ( g: Group ) => g.radius * 2 + 3;
 // the tightest bend (m) a way is drawn again with before its corners are left straight
 const WAY_TIGHTEST = 0.5;
 // the places a roaming group draws before it gives up for this thought
@@ -641,8 +643,10 @@ export class SeaLifeMotion {
 		if ( night ) {
 
 			if ( S.mode !== 'route' && ! S.roaming && S.purpose === 'rest' ) return;
+			// (a way only where its end is not reached already: a school sent the few metres to a refuge
+			// it counts as reached turned about and crept there, slower than its target, on its way)
 			const c = this.centre( S, this.c0 );
-			const way = Math.hypot( night.x - c.x, night.z - c.z ) > 3 ? this.wayTo( S, night.x, night.z ) : null;
+			const way = Math.hypot( night.x - c.x, night.z - c.z ) > arrival( S.g ) ? this.wayTo( S, night.x, night.z ) : null;
 			if ( way ) this.setWay( S, way, 'stay', 1 ); else this.settle( S );
 			return;
 
@@ -1139,7 +1143,7 @@ export class SeaLifeMotion {
 				path.at( path.length, q );
 				const d = Math.hypot( c.x - q.x, c.z - q.z );
 				if ( d < S.nearest - GAIN ) { S.nearest = d; S.nearer = S.sim.stepNumber; }
-				if ( d < g.radius * 2 + 3 || ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= STALL ) {
+				if ( d < arrival( g ) || ( S.sim.stepNumber - S.nearer ) * SIM_STEP >= STALL ) {
 
 					if ( S.after === 'stay' ) { S.mode = 'stay'; if ( S.roaming ) this.reached( S, t ); } else this.setRoute( S );
 					if ( ( S.mode as string ) === 'route' ) path = g.path;

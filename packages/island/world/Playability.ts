@@ -15,7 +15,12 @@
 // - one land: the land is one piece;
 // - no narrows: at most `narrow` of the land lies outside the land opened by a disc of `neck` m
 //   radius (necks and spits too narrow to use);
-// - it fits: every land cell within LAND_RADIUS of the world's centre.
+// - it fits: every land cell within LAND_RADIUS of the world's centre;
+// - one walk: the ground people walk on (WorldShapes.ts `walkableAt`) is one piece, but for pieces
+//   under `scrap` m^2 (a few cells of sand at the swash's edge or between a cliff's rim and a beach,
+//   which navigation meshes drop as Recast's minimum region area does, about 6 m^2 by its demo's
+//   default): the beach, its bank and the island's top are one walk, so nothing on the land is out
+//   of the islanders' reach.
 // The coast needs no check: an island has at most one beach, a single stretch by construction, and
 // rock round the rest (Beach.ts).
 // A candidate that fails gives way to the next, drawn from a hash of the seed and its number, up
@@ -28,10 +33,11 @@ import { Field2D } from './Field2D.ts';
 import { hash3i } from '../../render/data.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { fill, LAND_RADIUS, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
-import { buildTerrain, drawTerrain, landDistance, terrainAt, terrainSample, terrainShape, type TerrainGrids } from './Terrain.ts';
+import { walkableAt } from './WorldShapes.ts';
+import { buildTerrain, drawTerrain, FLAT_ROLL, landDistance, terrainAt, terrainSample, terrainShape, type TerrainGrids } from './Terrain.ts';
 
 // `rolled` is how far under the plateau's own level (m) the ground counts as the coast's band.
-export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, rolled: 0.02 };
+export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, rolled: FLAT_ROLL, scrap: 4 };
 // The flat land's fit (see the header): k's first value (m, about the mean over many islands; a
 // beach all round about doubles it), how near the size's the flat land is kept (a share) and the
 // most draws.
@@ -40,6 +46,9 @@ const FIT = { k: 13, within: 0.01, draws: 4 } as const;
 export const TRIES = 16;
 // the house's footprint the level check reads (m), the grid's cell (m)
 const HOUSE = 8, GRID = 0.5;
+// How far inland the walk is judged cell by cell (m): past the coast's band and its rasters' blur
+// (Terrain.ts INLAND, 17 m) the ground is the plateau, whose swell rises at a few hundredths.
+const WALK_INLAND = 20;
 
 /** What the checks measured on a candidate. */
 export interface Playability {
@@ -48,7 +57,8 @@ export interface Playability {
 	pieces: number; // the land's pieces
 	narrow: number; // the land's share outside the opening
 	radius: number; // the farthest land cell from the centre (m)
-	passed: number; // how many of the four checks passed
+	walks: number; // the pieces of walkable ground of `scrap` m^2 or more
+	passed: number; // how many of the five checks passed
 	pass: boolean;
 }
 
@@ -84,8 +94,9 @@ export function candidate( seed: number, size: WorldSize ): Omit<Island, 'seed' 
 		const r = ( k + Math.sqrt( k * k + 4 * target ) ) / 2, area = r * r;
 		const shape = terrainShape( seed, area ), dist = landDistance( shape.land );
 		const terrain = buildTerrain( shape, drawTerrain( seed, shape ), dist );
+		// (the walk is judged on the draw played alone, the costliest check: the fit reads the flat land)
 		const checks = measure( shape, terrain );
-		if ( Math.abs( checks.flat - target ) <= FIT.within * target || draw === FIT.draws ) return { land: shape.land, shape, dist, terrain, checks, draws: draw };
+		if ( Math.abs( checks.flat - target ) <= FIT.within * target || draw === FIT.draws ) return { land: shape.land, shape, dist, terrain, checks: judge( { ...checks, walks: walksOf( shape, terrain ) } ), draws: draw };
 		k = ( area - checks.flat ) / r;
 
 	}
@@ -111,8 +122,8 @@ export function generateIsland( seed: number, size: WorldSize ): Island {
 
 // ------------------------------------------------------------------ the checks
 
-/** The checks' measures of an island and its terrain. */
-export function measure( shape: Shape, terrain: TerrainGrids ): Playability {
+/** The checks' measures of an island and its terrain but the walk's (`walksOf`). */
+export function measure( shape: Shape, terrain: TerrainGrids ): Omit<Playability, 'walks' | 'passed' | 'pass'> {
 
 	const C = CHECKS, land = shape.land;
 	const box = land.bounds(), pad = 6;
@@ -175,14 +186,54 @@ export function measure( shape: Shape, terrain: TerrainGrids ): Playability {
 	for ( let k = 0; k < n; k ++ ) if ( d[ k ] < 0 && fromCore[ k ] <= C.neck ) opened ++;
 	const narrow = 1 - opened / Math.max( 1, landCells );
 
+	return { flat, level, pieces, narrow, radius: shape.radius };
+
+}
+
+/** The pieces of ground people walk on (WorldShapes.ts `walkableAt`) of `scrap` m^2 or more, on the
+ * checks' grid, judged on the lattice's own distance and the terrain. */
+export function walksOf( shape: Shape, terrain: TerrainGrids ): number {
+
+	const land = shape.land, box = land.bounds(), pad = 6;
+	const x0 = Math.floor( ( box.xMin - pad ) / GRID ) * GRID, z0 = Math.floor( ( box.zMin - pad ) / GRID ) * GRID;
+	const nx = Math.ceil( ( box.xMax + pad - x0 ) / GRID ), nz = Math.ceil( ( box.zMax + pad - z0 ) / GRID );
+	const w = land.cells();
+	const dist = land.signedDistance( { i0: Math.max( 0, w.i0 - 40 ), j0: Math.max( 0, w.j0 - 40 ), i1: w.i1 + 40, j1: w.j1 + 40 } );
+	const ground = { dist: ( x: number, z: number ) => dist.sample( x, z ), terrain };
+	const n = nx * nz, walk = new Uint8Array( n );
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const x = x0 + ( i + 0.5 ) * GRID, z = z0 + ( j + 0.5 ) * GRID, d = dist.sample( x, z );
+		if ( d < - WALK_INLAND || d < 0 && walkableAt( ground, x, z ) ) walk[ j * nx + i ] = 1;
+
+	}
+	const seen = new Uint8Array( n );
+	let walks = 0;
+	for ( let k = 0; k < n; k ++ ) if ( walk[ k ] && ! seen[ k ] ) {
+
+		const part = fill( nx, nz, [ k ], ( q ) => walk[ q ] === 1 );
+		let count = 0;
+		for ( let q = 0; q < n; q ++ ) if ( part[ q ] ) { count ++; seen[ q ] = 1; }
+		if ( count * GRID * GRID >= CHECKS.scrap ) walks ++;
+
+	}
+	return walks;
+
+}
+
+/** Which checks the measures pass. */
+export function judge( m: Omit<Playability, 'passed' | 'pass'> ): Playability {
+
+	const C = CHECKS;
 	const results = [
-		level <= C.level,
-		pieces === 1,
-		narrow <= C.narrow,
-		shape.radius <= LAND_RADIUS,
+		m.level <= C.level,
+		m.pieces === 1,
+		m.narrow <= C.narrow,
+		m.radius <= LAND_RADIUS,
+		m.walks === 1,
 	];
 	const passed = results.filter( Boolean ).length;
-	return { flat, level, pieces, narrow, radius: shape.radius, passed, pass: passed === results.length };
+	return { ...m, passed, pass: passed === results.length };
 
 }
 

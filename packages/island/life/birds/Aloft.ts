@@ -136,27 +136,48 @@ export function waveShare( air: BirdAir, x: number, y: number, z: number ): numb
 const WAVE_HEIGHT = 2.2, WAVE_SHORE = 2;
 // how far ahead a flight looks for what stands in its way (s: a gull climbs some seven metres in
 // it) and how often along it (s: a few metres at a bird's speed, finer than a crown, which whole
-// seconds stepped past), and the steepest climb of a pull-up (m/s)
-const LOOK = 3, LOOK_STEP = 0.25, PULL_UP = 8;
+// seconds stepped past), the steepest climb of a pull-up (m/s) and how quickly it is reached (1/s)
+const LOOK = 3, LOOK_STEP = 0.25, PULL_UP = 8, PULL_RATE = 6;
+// the turn ahead's points ( x, z by step: Flight.ts `ahead`)
+const _turn = new Float64Array( 2 * Math.round( LOOK / LOOK_STEP ) );
+
+// The most a pull-up from a climb of `vy` (m/s) climbs in `s` seconds (m): its climb raised toward
+// PULL_UP at PULL_RATE, as `flyTo` raises it.
+const pullUp = ( vy: number, s: number ) => PULL_UP * s - ( PULL_UP - vy ) * ( 1 - Math.exp( - PULL_RATE * s ) ) / PULL_RATE;
 
 /** Flies `a` toward ( x, y, z ) for `dt` seconds, never lower than the clearance over what stands
- * below it and up to LOOK seconds ahead of it, along its way and toward ( x, z ) (the ground, the
- * sea, the plants' crowns). */
+ * below it and up to LOOK seconds ahead of it, along its way, toward ( x, z ) and along the turn it
+ * makes onto that (the ground, the sea, the plants' crowns). A turn whose way rises past the pull-up's
+ * climb (a new target taken low beside a tree) is put off: the bird holds its line, climbing, until
+ * the turn clears. */
 export function flyTo( a: Bird, air: BirdAir, dt: number, x: number, y: number, z: number, speed: number, power: number, turn = 1 ): void {
 
 	const f = a.f;
-	let top = air.top( f.x, f.z );
-	// ahead along its way and along the way to its target, which it is turning onto
+	// what stands ahead along its way, and along the way to its target and the curve it turns along
+	// onto that, which a turn onto a new target flies and neither straight way crosses (the highest,
+	// and whether a pull-up clears it in time)
 	const h = Math.hypot( f.vx, f.vz ), d = Math.hypot( x - f.x, z - f.z ) || 1, ux = ( x - f.x ) / d * h, uz = ( z - f.z ) / d * h;
-	for ( let s = LOOK_STEP; s <= LOOK; s += LOOK_STEP ) top = Math.max( top, air.top( f.x + f.vx * s, f.z + f.vz * s ), air.top( f.x + ux * s, f.z + uz * s ) );
+	f.ahead( x, z, turn, LOOK_STEP, air.wind, _turn );
+	let top = air.top( f.x, f.z ), wayClear = true, turnClear = true;
+	for ( let k = 0; k < _turn.length; k += 2 ) {
+
+		const s = ( k / 2 + 1 ) * LOOK_STEP, reach = f.y + pullUp( f.vy, s );
+		const way = air.top( f.x + f.vx * s, f.z + f.vz * s ), onto = Math.max( air.top( f.x + ux * s, f.z + uz * s ), air.top( _turn[ k ], _turn[ k + 1 ] ) );
+		top = Math.max( top, way, onto );
+		wayClear &&= way < reach;
+		turnClear &&= onto < reach;
+
+	}
+	// (holding its line: no turn, its wander's too)
+	const held = wayClear && ! turnClear;
 	const least = top + ( top > SEA_LEVEL + 0.5 ? 4 : 2 );
 	// below its floor (what rose ahead faster than its climb): a pull-up, flapping hard, its climb
 	// raised smoothly; its height itself is never moved, which drew a jump of up to a metre a frame
 	const short = least - 1.5 - f.y;
-	f.steer( dt, x, Math.max( y, least ), z, speed, short > 0 ? 2 : power, turn, air.wind );
+	f.steer( dt, x, Math.max( y, least ), z, speed, short > 0 ? 2 : power, held ? 0 : turn, air.wind );
 	if ( short > 0 ) {
 
-		const vy = f.vy + ( Math.min( short * 2.5, PULL_UP ) - f.vy ) * approach( 6, dt );
+		const vy = f.vy + ( Math.min( short * 2.5, PULL_UP ) - f.vy ) * approach( PULL_RATE, dt );
 		if ( vy > f.vy ) {
 
 			f.y += ( vy - f.vy ) * dt;
