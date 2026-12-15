@@ -14,8 +14,9 @@
 // `WORLD_GENERATOR.sources`. A change to any of them fails here, so that whoever changed the
 // generator decides whether it still makes the same world of every name: if it does (a comment, a
 // refactor that the world chunk checks show byte-identical), record the new hash; if not, raise
-// `WORLD_GENERATOR.version` too, which a save records, so that saves of the old worlds are told
-// apart rather than loaded on another island. The failure prints the hash to record. WorldSeed.ts
+// `WORLD_GENERATOR.version` too, which a save records, so that a save that holds only its world's
+// name (from before saves kept their island) is told apart rather than loaded on another island,
+// and run tools/island/verify-island-record.mjs, which holds the saved islands to the change. The failure prints the hash to record. WorldSeed.ts
 // itself must not be among the sources (the pin would hash itself), nor the weather's chain
 // (packages/render/sky/WeatherChain.ts: the game's rules take it from its own entry point, so a
 // change to the weather leaves every saved world and cached chunk alone).
@@ -111,7 +112,7 @@ assert.ok( Number.isInteger( WORLD_GENERATOR.version ) && WORLD_GENERATOR.versio
 assert.equal( WORLD_GENERATOR.sources, digest, [
 	'the world generator\'s sources changed (the files the chunk worker imports).',
 	'If every world keeps its shape (the world chunk checks show it byte-identical), record the new hash;',
-	'if a world of some name changes, raise WORLD_GENERATOR.version too, so saves of the old worlds are refused, not misread.',
+	'if a world of some name changes, raise WORLD_GENERATOR.version too, so a save without its island is refused, not misread; then run tools/island/verify-island-record.mjs.',
 	`In packages/island/world/WorldSeed.ts: sources: '${ digest }'`,
 ].join( '\n' ) );
 

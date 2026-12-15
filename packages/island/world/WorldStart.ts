@@ -13,8 +13,9 @@
 // pivot as soon as the land is made, which may be before main.ts runs.
 //
 // Which world it generates is the app's choice (app/WorldBoot.ts: the one the address names, else
-// the saved game's, else the default), handed in by its name (WorldSeed.ts); `namedWorld` reads
-// the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`, `bamboo`)
+// the saved game's, else the default), handed in by its name (WorldSeed.ts), and for a saved game
+// with the record of its island (IslandRecord.ts), which the world is built from instead of the
+// name (WorldLand.ts `recordedLand`); `namedWorld` reads the name the address gives (`seed`, `size`). Its other options (`worldCache`, `plants`, `bamboo`)
 // are the island's settings (IslandSettings.ts).
 //
 // It touches nothing of the app: the entry says whether the browser has WebGPU (`webgpu`), which
@@ -27,6 +28,7 @@ import type { LandLattice } from './LandLattice.ts';
 import { landArea, landCentroid } from './WorldShapes.ts';
 import { isWorldSize, type WorldSize } from './IslandShape.ts';
 import { DEFAULT_WORLD, seedOf, seedText, type WorldName } from './WorldSeed.ts';
+import type { IslandRecord } from './IslandRecord.ts';
 import { mapFrame, mapTile, type MapFrame, type MapTile } from './WorldMap.ts';
 import { settings } from '../IslandSettings.ts';
 
@@ -80,11 +82,11 @@ export interface WorldMapView {
 /** Starts the world's generation, once, as the app's modules load: `webgpu` is whether the browser
  * has it, `world` the world, `progress` hears the chunks as they arrive (`cached` while all so far
  * came from the cache) and `map` draws them. Returns the land's options and the job main.ts awaits. */
-export function startWorld( start: { webgpu: boolean; world: WorldName; progress?: ( done: number, total: number, cached: boolean ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
+export function startWorld( start: { webgpu: boolean; world: WorldName; island?: IslandRecord | null; progress?: ( done: number, total: number, cached: boolean ) => void; map?: WorldMapView } ): { landOptions: LandOptions; worldJob: Promise<LoadedWorld> } {
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
 	const { map } = start;
-	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, plants: plantsOn, bamboo: params.get( 'bamboo' ) }, {
+	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, island: start.island ?? null, plants: plantsOn, bamboo: params.get( 'bamboo' ) }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
 		land: map ? ( land ) => map.frame( mapFrame( land ) ) : undefined,

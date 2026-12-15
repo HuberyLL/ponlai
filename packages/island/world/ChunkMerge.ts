@@ -59,6 +59,11 @@ export interface LandData {
 	size: WorldSize;
 	// which of the seed's candidates was played (Playability.ts)
 	candidate: number;
+	// what the terrain is built from with the land (WorldLand.ts `area`, `tail`)
+	area: number;
+	tail: [ number, number ] | null;
+	// the land's name in the cache (IslandRecord.ts `landIdentity`), which the chunks' keys hold
+	identity: string;
 	// LandLattice.toBytes
 	land: Uint8Array;
 	// the terrain's rasters and the far floor's grid, which the chunks read

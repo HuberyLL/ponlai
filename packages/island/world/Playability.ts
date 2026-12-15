@@ -34,7 +34,7 @@ import { hash3i } from '../../render/data.ts';
 import type { LandLattice } from './LandLattice.ts';
 import { fill, LAND_RADIUS, WORLD_SIZES, type Shape, type WorldSize } from './IslandShape.ts';
 import { walkableAt } from './WorldShapes.ts';
-import { buildTerrain, drawTerrain, FLAT_ROLL, landDistance, terrainAt, terrainSample, terrainShape, type TerrainGrids } from './Terrain.ts';
+import { buildTerrain, drawTerrain, FLAT_ROLL, landDistance, terrainAt, terrainSample, terrainShape, terrainShapeOf, type TerrainGrids } from './Terrain.ts';
 
 // `rolled` is how far under the plateau's own level (m) the ground counts as the coast's band.
 export const CHECKS = { level: 0.1, neck: 6, narrow: 0.05, rolled: FLAT_ROLL, scrap: 4 };
@@ -93,7 +93,7 @@ export function candidate( seed: number, size: WorldSize ): Omit<Island, 'seed' 
 		// the land's area whose flat land is the target for this k: the root of r r - k r = target
 		const r = ( k + Math.sqrt( k * k + 4 * target ) ) / 2, area = r * r;
 		const shape = terrainShape( seed, area ), dist = landDistance( shape.land );
-		const terrain = buildTerrain( shape, drawTerrain( seed, shape ), dist );
+		const terrain = buildTerrain( terrainShapeOf( shape ), drawTerrain( seed, shape ), dist );
 		// (the walk is judged on the draw played alone, the costliest check: the fit reads the flat land)
 		const checks = measure( shape, terrain );
 		if ( Math.abs( checks.flat - target ) <= FIT.within * target || draw === FIT.draws ) return { land: shape.land, shape, dist, terrain, checks: judge( { ...checks, walks: walksOf( shape, terrain ) } ), draws: draw };

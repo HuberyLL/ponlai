@@ -78,6 +78,10 @@ export interface OutcropStone {
 	units: number;
 	/** whether it is a block (else a piece) */
 	block: boolean;
+	/** its height over its width (Stones.ts `sy` over `s`), and how far its middle stands over the
+	 * lowest ground under it (in its heights): what seats it on a ground (`seatStone`) */
+	thickness: number;
+	lift: number;
 	/** its solid (Stones.ts `makeRockSDF`), seated on the land */
 	rock: Rock;
 }
@@ -205,7 +209,7 @@ function outcropAt( c: Candidate, ground: OutcropGround, fits: ( x: number, z: n
 
 		}
 		if ( ! found ) continue;
-		kept.push( { x, z, size, room: roomOf( size ), units: Math.max( 2, Math.round( O.units * size ** 3 ) ), block: true, rock: seat( ground.height, stoneSeed( k ), x, z, size, thickness, rot, lift ) } );
+		kept.push( { x, z, size, room: roomOf( size ), units: Math.max( 2, Math.round( O.units * size ** 3 ) ), block: true, thickness, lift, rock: seat( ground.height, stoneSeed( k ), x, z, size, thickness, rot, lift ) } );
 
 	}
 	for ( let k = 0; k < pieces; k ++ ) {
@@ -213,7 +217,7 @@ function outcropAt( c: Candidate, ground: OutcropGround, fits: ( x: number, z: n
 		const a = ( k + rng() ) / pieces * Math.PI * 2, r = range( O.spread, rng() ), x = c.x + Math.cos( a ) * r, z = c.z + Math.sin( a ) * r;
 		const size = range( O.pieceSize, rng() ), thickness = range( O.thickness.piece, rng() ), rot = rng() * Math.PI * 2, lift = range( O.bed, rng() );
 		if ( ! fits( x, z, size, O.pieceInset ) || ! apart( x, z, size * ( 1 + O.clear ) ) ) continue;
-		kept.push( { x, z, size, room: roomOf( size ), units: 1, block: false, rock: seat( ground.height, stoneSeed( 16 + k ), x, z, size, thickness, rot, lift ) } );
+		kept.push( { x, z, size, room: roomOf( size ), units: 1, block: false, thickness, lift, rock: seat( ground.height, stoneSeed( 16 + k ), x, z, size, thickness, rot, lift ) } );
 
 	}
 	// the order they go: the pieces as laid, then the blocks from the smallest
@@ -230,6 +234,14 @@ function seat( height: HeightFn, seed: number, x: number, z: number, size: numbe
 	let floor = height( x, z );
 	for ( const reach of [ 0.45, 0.8 ] ) for ( const [ ux, uz ] of RING ) floor = Math.min( floor, height( x + ux * size * 0.5 * reach, z + uz * size * 0.5 * reach ) );
 	return { x, z, s, sy, y: floor + sy * lift, floor, rot, seed };
+
+}
+
+/** A stone's solid seated again on `height` (a saved island's land: WorldLand.ts `recordedLand`): its
+ * own, where the ground is the one it was placed on. */
+export function seatStone( height: HeightFn, stone: OutcropStone ): Rock {
+
+	return seat( height, stone.rock.seed, stone.x, stone.z, stone.size, stone.thickness, stone.rock.rot, stone.lift );
 
 }
 

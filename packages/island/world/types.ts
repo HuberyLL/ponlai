@@ -2,6 +2,7 @@
 
 import type { GroundGrid } from './ChunkDerived.ts';
 import type { WorldSize } from './IslandShape.ts';
+import type { IslandRecord } from './IslandRecord.ts';
 import type { WorldGrids } from './WorldShapes.ts';
 import type { LandPlacement } from './LandPlacement.ts';
 import type { OutcropMeshes } from './OutcropMesh.ts';
@@ -114,6 +115,8 @@ export interface WorldOptions {
 	// the island: the world's seed and size (Playability.ts generateIsland)
 	worldSeed?: number;
 	worldSize?: WorldSize;
+	// a saved island, built from its record instead of the seed (WorldLand.ts `recordedLand`)
+	island?: IslandRecord | null;
 	// Disable only the cross-object contact bake for CPU comparison; geometry stays identical.
 	contactOcclusion?: boolean;
 	// the bamboo's canopy in the sky visibility the chunks bake (Chunks.ts ChunkOptions); by default
