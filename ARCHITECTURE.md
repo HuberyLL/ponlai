@@ -106,7 +106,10 @@ through its entry points, so what it offers is a list that can be read and revie
   reloads the page naming it), and the world's generation starts at once, on a pool of workers:
   one worker generates the land of that seed and size (the island's shape, its beach and
   its terrain, checked for play) and places on it, from the land alone, the plants, the stone
-  outcrops and the list of the resources among them; then the pool builds the chunks from it.
+  outcrops and the list of the resources among them; then the pool builds the chunks from it. A
+  saved game's island is built from the record its save keeps (its land, the terrain's draw,
+  its walkable ground, start, resources and the larger plants), not from the seed, so a later
+  generator never changes it (`packages/island/world/IslandRecord.ts`).
   The main thread reads the land's heights from the merged chunks. The app then passes its content
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the

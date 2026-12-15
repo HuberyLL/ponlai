@@ -47,6 +47,10 @@ export const MIGRATIONS: Migrations = {
 		return save;
 
 	},
+	// 29 to 30: the save keeps its island (`world.island`, island/world/IslandRecord.ts). A step
+	// cannot make it (it reads no world): a save from before it holds none, and is read where its
+	// `land` is the generator's version, its island then filled as the game loads (save.ts).
+	29: ( save ) => save,
 };
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is

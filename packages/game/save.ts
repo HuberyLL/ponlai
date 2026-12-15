@@ -1,8 +1,8 @@
 import type { RecordSave } from './Chronicle.ts';
-import type { SavedThing, SimSave, SimSystems } from './sim/types.ts';
+import { SECONDS_PER_GAME_DAY, type SavedThing, type SimSave, type SimSystems } from './sim/types.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { MIGRATIONS, migrate, type Migrations } from './migrations.ts';
-import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
+import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, type WorldName } from '../island/land.ts';
 
 // The game's save: one slot in localStorage holding the game as JSON under a format number.
 //
@@ -11,8 +11,10 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // - `format`: the number of the file's shape (SAVE_FORMAT), the one thing a reader decides by.
 // - `game`: the version of the game that wrote it (package.json), for people; the game does not
 //   read it (a sample save is named by it: tools/game/saves/).
-// - `world`: the world it is played on: its name (the seed's text and the size) and `land`, the
-//   version of the generator that made its land (island/world/WorldSeed.ts).
+// - `world`: the world it is played on: its name (the seed's text and the size), `land`, the
+//   version of the generator that made its land (island/world/WorldSeed.ts), and `island`, the
+//   record of the island itself (island/world/IslandRecord.ts: the land, what its terrain is built
+//   from, the walkable ground, the start, the resources' placement and roster).
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
 // - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
 //   the seeded generator, the weather (its fronts, its next turn and its chain's streams:
@@ -23,9 +25,16 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 //   order (sim/Sim.ts `save`).
 // - `record`: the record (沧海录, Chronicle.ts: its entries, each at its tick, and the skies of
 //   each day).
-// The world itself is not saved: the app generates it again from its name before the game loads
-// (app/WorldBoot.ts), which makes the same world while the generator's version is the same. Kept
-// apart from Game.ts and plain TypeScript, so node's checks read saves (tools/game/verify-save.mjs).
+// The island is saved, so a change to the generator never changes a saved game's island: the app
+// builds the world of a save from its record (app/WorldBoot.ts, island/world/WorldLand.ts
+// `recordedLand`) and the rules stand on the record (sim/grid.ts `recordInput`); what is only drawn
+// (the meshes, the grass, the other plants, the sea) is today's generator's. A save without its
+// island (one from before format 30, ISLAND_FORMAT; from it on, a save without one is broken) is
+// read where its `land` is the generator's version: the app then generates its world from its
+// name, which makes the island it was played on, and the next save writes the island in. A save holding an island is read whatever its `land`; a session plays
+// it only on that island (`playsOn`). The island is half a megabyte of text at most (the largest
+// size), which localStorage holds with room. Kept apart from Game.ts and plain TypeScript, so
+// node's checks read saves (tools/game/verify-save.mjs).
 //
 // The text is a function of the game alone: the same game saves to the same bytes. So the file
 // holds no time it was written (the app keeps that in memory: Game.ts `savedAt`), and the keys are
@@ -45,6 +54,12 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // nothing under way, and still holds what it noticed, which only an answer acted on takes) and the
 // player's words no thought has taken yet. Events (sim/events.ts) are not saved: the session hands
 // them on before it saves.
+//
+// A save moves to another browser as a file (Game.ts `exportSave`, `importSave`): the slot's text
+// as it is, named by `exportName`. The island travels in it, so the rules read the same island
+// there; what is drawn is built again (a browser's sine may differ in its last bit, never where the
+// rules read). A file read in is checked as any slot (`inspectSave`, at most IMPORT_LIMIT long)
+// before it replaces the slot, whose save is kept aside first (REPLACED_KEY).
 //
 // The app keeps the slot itself (`keepsSave`): it resumes the saved game as it loads, and saves the
 // player's game every few minutes while it runs and when the page is hidden or left (Game.ts). It
@@ -83,13 +98,21 @@ export const UNREAD_KEY = 'ponlai.game.unread';
 /** where a save carried from an older format is kept, as it was, when the app first saves over it
  * (this, then the format it came from: ponlai.game.format25) */
 export const OLDER_KEY = 'ponlai.game.format';
+/** where the slot's save is kept when a save read from a file replaces it (Game.ts `importSave`) */
+export const REPLACED_KEY = 'ponlai.game.replaced';
+/** the longest file read as a save (characters): ten times the largest island's save */
+export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 29;
+export const SAVE_FORMAT = 30;
+/** the first format that keeps its island (`world.island`): a save of an older one is read without */
+export const ISLAND_FORMAT = 30;
 
-/** The world a save is played on: its name and the version of the generator that made its land. */
+/** The world a save is played on: its name, the version of the generator that made its land and
+ * the record of its island (absent in a save from before format 30, filled as the game loads). */
 export interface SavedWorld extends WorldName {
 	land: number;
+	island?: IslandRecord;
 }
 
 export interface SaveFile extends SimSave {
@@ -104,7 +127,7 @@ export interface SaveFile extends SimSave {
 
 // the file's keys, in the order written, and those of its closed parts
 const KEYS = [ 'format', 'game', 'world', 'mods', 'systems', 'things', 'record' ];
-const THING_KEYS = [ 'id', 'kind', 'state' ], WORLD_KEYS = [ 'seed', 'size', 'land' ], RECORD_KEYS = [ 'entries', 'skies' ];
+const THING_KEYS = [ 'id', 'kind', 'state' ], WORLD_KEYS = [ 'seed', 'size', 'land', 'island' ], RECORD_KEYS = [ 'entries', 'skies' ];
 
 /** What the slot holds: nothing, a save this build reads (carried from the format `from` when that
  * is older than SAVE_FORMAT), or one it cannot read and why (a format the upgrade chain does not
@@ -183,7 +206,11 @@ export function inspectSave( json: string | null, { knows, chain = MIGRATIONS }:
 	if ( format !== SAVE_FORMAT || ! closed( carried, KEYS ) || typeof game !== 'string' ||
 		! isObject( world ) || ! closed( world, WORLD_KEYS ) || worldName( world ) === null || typeof world.land !== 'number' || ! Array.isArray( mods ) || mods.length > 0 ||
 		! coreSystems( systems ) || ! areThings( things ) || ! isObject( record ) || ! closed( record, RECORD_KEYS ) || ! Array.isArray( record.entries ) || ! isObject( record.skies ) ) return { kind: 'unreadable', why: 'broken' };
-	if ( world.land !== WORLD_GENERATOR.version ) return { kind: 'unreadable', why: 'generator' };
+	// (a saved island is read whatever generator made it; a save from before the island was saved
+	// holds none, and its island is the one the generator makes of the world's name, which is the one
+	// played on only where the generator is the same)
+	if ( world.island !== undefined ? readIsland( world.island ) === null : from >= ISLAND_FORMAT ) return { kind: 'unreadable', why: 'broken' };
+	if ( world.island === undefined && world.land !== WORLD_GENERATOR.version ) return { kind: 'unreadable', why: 'generator' };
 	if ( knows && things.some( ( t ) => ! knows( t.kind ) ) ) return { kind: 'unreadable', why: 'version' };
 	return { kind: 'readable', save: carried as unknown as SaveFile, from };
 
@@ -207,12 +234,32 @@ export function readSave( json: string | null, options: ReadOptions = {} ): Save
 
 }
 
-/** A game as a save's JSON: the world it is played on, the simulation's part (Sim.saved), the
- * record, and the version of the game writing it (the host's: package.json). */
-export function writeSave( world: WorldName, { systems, things }: SimSave, record: RecordSave, game: string ): string {
+/** A game as a save's JSON: the world it is played on and its island's record, the simulation's
+ * part (Sim.saved), the record (沧海录), and the version of the game writing it (the host's:
+ * package.json). `land` is the version of the generator that made the island: the save's, for a
+ * game loaded from one (`islandVersion`), else this build's. */
+export function writeSave( world: WorldName, island: IslandRecord, land: number, { systems, things }: SimSave, record: RecordSave, game: string ): string {
 
-	const save: SaveFile = { format: SAVE_FORMAT, game, world: { seed: world.seed, size: world.size, land: WORLD_GENERATOR.version }, mods: [], systems, things, record };
+	const save: SaveFile = { format: SAVE_FORMAT, game, world: { seed: world.seed, size: world.size, land, island }, mods: [], systems, things, record };
 	return JSON.stringify( save );
+
+}
+
+/** The name of a save's file (Game.ts `exportSave`): the world's name and the game's day, in
+ * characters a file name keeps on every system. */
+export function exportName( save: SaveFile ): string {
+
+	const seed = save.world.seed.replace( /[^0-9A-Za-z_-]+/g, '-' ).slice( 0, 24 ) || 'world';
+	return `ponlai-${ seed }-${ save.world.size }-day${ Math.floor( save.systems.clock.tick / SECONDS_PER_GAME_DAY ) + 1 }.json`;
+
+}
+
+/** Whether a save is played on the world `world` and its island `island`: the same name, and the
+ * same island (a save without its island is the generator's of its name: `inspectSave` reads it
+ * only where that is today's). */
+export function playsOn( save: SaveFile, world: WorldName, island: IslandRecord ): boolean {
+
+	return sameWorld( save.world, world ) && ( save.world.island === undefined || JSON.stringify( save.world.island ) === JSON.stringify( island ) );
 
 }
 

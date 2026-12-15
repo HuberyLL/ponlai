@@ -174,9 +174,10 @@ walk the long way every day.
   size (small, medium or large: 3,000, 5,000 or 8,000 m² of flat land), and its land never
   changes in play. The player names a world on the create page: its size, and a seed, a number or
   any text, left empty for a random one; the pause menu shows the seed so it can be shared. The
-  save records the world's name and the generator's version, not the world: loading generates the
-  world again first, and a save of another generator's version is refused with a reason rather
-  than loaded on another island. There is one save slot, and a new world replaces it after asking.
+  save keeps the world's name and a record of its island (its land, walkable ground, start and
+  resources), and loading builds the island from that record, so a later version of the generator
+  never changes a saved game's island, and a save moved to another browser as a file plays on the
+  same island. There is one save slot, and a new world replaces it after asking.
   The URL options `seed` and `size` name a world the same way. What the island looks like, its
   coast and the checks every world passes: [The island](island.md).
 - **Why**: the game is planning and management. A fixed island lets the player plan the whole

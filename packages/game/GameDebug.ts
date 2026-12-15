@@ -3,6 +3,7 @@ import type GUI from 'lil-gui';
 import type { Controller } from 'lil-gui';
 import { CLICK_SLOP } from '../island/index.ts';
 import type { Game } from './Game.ts';
+import { IMPORT_LIMIT } from './save.ts';
 import { groundPoint, pointerRay } from './pick.ts';
 import { describeCall } from './sim/actions.ts';
 import { tickAt } from './sim/clock.ts';
@@ -17,7 +18,8 @@ import { LOCALES, locale, setLocale } from './ui/i18n/i18n.ts';
 //
 // The game's developer controls: a Game folder in the scene's lil-gui panel (H), not a player
 // interface. It pauses and resumes, saves, loads and starts a new game (the save's slot:
-// save.ts; `saved` says when the game was last saved and whether the app saves it itself), shows
+// save.ts; `saved` says when the game was last saved and whether the app saves it itself), writes
+// the save to a file and reads one in (Game.ts `exportSave`, `importSave`), shows
 // one islander's body as the simulation holds it (where it is, the action under way, whether a
 // thought is in flight for it) and sends that body walking to the next click on the island. Its
 // Islanders folder bumps the population by an islander (how islanders arrive is not designed yet)
@@ -99,6 +101,34 @@ export class GameDebug {
 
 		} }, 'save' );
 		folder.add( { load: () => void game.load().then( ( text ) => this.say( text ) ) }, 'load' );
+		folder.add( { export: () => {
+
+			const file = game.exportSave();
+			if ( 'why' in file ) { this.say( file.why ); return; }
+			const a = document.createElement( 'a' );
+			a.href = URL.createObjectURL( new Blob( [ file.text ], { type: 'application/json' } ) );
+			a.download = file.name;
+			a.click();
+			URL.revokeObjectURL( a.href );
+			this.say( `Exported ${ file.name }` );
+
+		} }, 'export' ).name( 'export save (file)' );
+		folder.add( { import: () => {
+
+			const input = document.createElement( 'input' );
+			input.type = 'file';
+			input.accept = '.json,application/json';
+			input.onchange = () => {
+
+				const file = input.files?.[ 0 ];
+				if ( ! file ) return;
+				if ( file.size > 4 * IMPORT_LIMIT ) { this.say( 'Not a saved game: the file is too large' ); return; }
+				void file.text().then( ( text ) => this.say( game.importSave( text ) ) );
+
+			};
+			input.click();
+
+		} }, 'import' ).name( 'import save (file)' );
 		folder.add( { start: () => void game.startOver().then( ( text ) => this.say( text ) ) }, 'start' ).name( 'new game' );
 		this.readouts.push( folder.add( f, 'saved' ).disable() );
 		this.readouts.push( folder.add( f, 'status' ).disable() );

@@ -754,8 +754,9 @@ the island's or the game's.
 - `hour` sets the start hour (default 8).
 - `dayLength` sets the real seconds per game day at 1x (default 1440: 24 minutes).
 - `paused` starts the game paused; the scene runs again once the game does.
-- `load` resumes the game saved in this browser, on the world the save names (the page generates
-  that world unless `seed` or `size` names another, which a save is never loaded on).
+- `load` resumes the game saved in this browser, on the island the save holds (the page builds it
+  from the save's record of it, unless `seed` or `size` names another world, which a save is never
+  loaded on).
 - `new` starts a new game on the page's world, which replaces the save at once where the page keeps
   it (`autosave`).
 - `autosave=on|off` sets whether the page keeps the save itself, resuming it as it loads and saving
@@ -765,7 +766,8 @@ the island's or the game's.
   (`packages/game/save.ts`). A save of an older format is carried to the current one by the
   upgrade chain (`packages/game/migrations.ts`), and kept as it was under `ponlai.game.format<n>`
   when the page first saves over it. A save of a format the chain does not reach (the save's
-  shape), of another version of the world's generator, or one this build cannot load is not read:
+  shape), one from before the save held its island (format 29) made by another version of the
+  world's generator, or one this build cannot load is not read:
   the title says so, and the page keeps it under `ponlai.game.unread` when it first saves over it.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else

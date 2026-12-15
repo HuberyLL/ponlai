@@ -21,10 +21,14 @@
 // - The save file (packages/game/save.ts): the simulation and its record read back as written, a
 //   record restored from a save that keeps the entries the original keeps, a game resumed at its
 //   start included; the world the save names (seed, size, the version of the generator that made its
-//   land), read back as written and read only by a session on that world; and what the slot holds
-//   (`inspectSave`): empty, readable, or unreadable and why (another format, from before the formats
-//   included; another generator; broken: not JSON, a key of the top level this format does not
-//   have, mods, a core system missing or of another shape, things that are not things, ids twice).
+//   land) and its island's record, read back as written and read only by a session on that world
+//   and island, which keeps a saved island's generator version; the file's name; a save from before
+//   the island was saved (format 29) read where its generator is this build's, a saved island
+//   whatever generator made it; and what the slot holds (`inspectSave`): empty, readable, or
+//   unreadable and why (another format, from before the formats included; another generator, for
+//   a save without its island; broken: not JSON, a key of the top level this format does not have,
+//   mods, a core system missing or of another shape, things that are not things, ids twice, an
+//   island missing from format 30 or not an island).
 // - The file's shape: its keys in their order, the systems as the simulation keeps them, the
 //   islanders then the buildings as things; the same game saves to the same bytes, and nothing in
 //   the state or the record is a value JSON does not keep (-0, NaN, an infinity, undefined). What
@@ -45,14 +49,15 @@
 //   each step runs once, in order, carrying it to the save it was made from with the record's
 //   entry the step adds; a save of the current format runs none; a chain that lacks a step, a step
 //   that throws and a format past the current one read as another format's, and a format that is
-//   not a whole number as broken; the game's own chain, which lacks that step, reads the older save
-//   as another format's. The game's own step from 28 (`weatherStep`): a save from before the weather
+//   not a whole number as broken; the game's own chain, whose steps are not the check's, does not
+//   read the older save. The game's own step from 28 (`weatherStep`): a save from before the weather
 //   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
 //   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
 // - The sample saves (`checkSample`, on each file in tools/game/saves/, and on saves made here):
 //   readable through the game's chain with the game's kinds of thing, named after the version that
-//   wrote it, loaded on its own world losing nothing it held and saved back the same, then played on
+//   wrote it, loaded on its own island (built from the record it holds, else the one its world's
+//   name makes) losing nothing it held and saved back the same, then played on
 //   three days twice alike with nothing JSON does not keep. Faults planted in the saves made here
 //   fail it, each for its reason: an older format the chain lacks a step for, a name of another
 //   version, an id twice, a kind this build lacks, needs that are not a table, a need that is not a
@@ -76,11 +81,12 @@ import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
-import { OLDER_KEY, SAVE_FORMAT, UNREAD_KEY, backupKey, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { ISLAND_FORMAT, OLDER_KEY, SAVE_FORMAT, UNREAD_KEY, backupKey, exportName, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
 import { MIGRATIONS } from '../../packages/game/migrations.ts';
 import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
 import { DWELL, seededStreams } from '../../packages/render/sky/WeatherChain.ts';
-import { worldLand } from '../../packages/island/world/WorldLand.ts';
+import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
+import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
@@ -143,6 +149,9 @@ for ( const a of process.argv.slice( 2 ) ) {
 }
 
 // ------------------------------------------------------------------ the save file
+
+// what the slot holds of a value (a text as it is, anything else as its JSON)
+const slotOf = ( value ) => inspectSave( typeof value === 'string' || value === null ? value : JSON.stringify( value ) );
 
 // the save file: the simulation and its record (Chronicle) read back as written; a record restored
 // and hearing the same events keeps the entries the original keeps, a loaded game noting nothing
@@ -224,27 +233,45 @@ for ( const a of process.argv.slice( 2 ) ) {
 
 	}
 
-	// the save names its world (the seed's text, the size, the generator's version) and a session reads
-	// only a save of its own world: the page generates the save's world before it loads it (WorldBoot.ts)
-	assert.deepEqual( save.world, { ...input.world, land: WORLD_GENERATOR.version }, 'the save names its world' );
-	const named = ( world ) => new Session( { ...input, world }, null );
+	// the save names its world (the seed's text, the size, the generator's version) and holds its
+	// island's record; a session reads only a save of its own world and island: the page builds the
+	// save's island from its record before it loads it (WorldBoot.ts)
+	assert.deepEqual( save.world, { ...input.world, land: WORLD_GENERATOR.version, island: input.island }, 'the save names its world and holds its island' );
+	const named = ( world, island = input.island ) => new Session( { ...input, world, island }, null );
 	assert.notEqual( named( { seed: '001', size: 'medium' } ).read( json ), null, 'another text of the same seed (001 is 1) reads it' );
 	assert.equal( named( { seed: '2', size: 'medium' } ).read( json ), null, 'another seed\'s session does not' );
 	assert.equal( named( { seed: '1', size: 'small' } ).read( json ), null, 'nor another size\'s' );
 	assert.equal( named( { seed: 'one', size: 'medium' } ).read( json ), null, 'nor a text seed\'s' );
-	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, save, save.record, VERSION );
-	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', land: WORLD_GENERATOR.version }, 'a text seed round-trips as written' );
+	const moved = { ...input.island, start: [ input.island.start[ 0 ] + 1, input.island.start[ 1 ] ] };
+	assert.equal( named( input.world, moved ).read( json ), null, 'nor a session on another island of the same name' );
+	const text = writeSave( { seed: 'Ponlai island', size: 'large' }, input.island, WORLD_GENERATOR.version, save, save.record, VERSION );
+	assert.deepEqual( readSave( text ).world, { seed: 'Ponlai island', size: 'large', land: WORLD_GENERATOR.version, island: input.island }, 'a text seed round-trips as written' );
+	// a session on a saved island keeps the version of the generator that made it, whatever this
+	// build's: its saves name the island's maker
+	const older = new Session( { ...input, version: WORLD_GENERATOR.version - 3 }, null );
+	older.install( older.read( json ).sim );
+	assert.equal( readSave( older.save( VERSION ) ).world.land, WORLD_GENERATOR.version - 3, 'a saved island\'s generator kept' );
+	assert.equal( exportName( save ), `ponlai-1-medium-day${ Math.floor( save.systems.clock.tick / SECONDS_PER_GAME_DAY ) + 1 }.json`, 'its file named by the world and the day' );
+
+	// a save from before the island was saved (format 29, carried by the identity step): readable
+	// where its generator is this build's, and read by a session on the island it makes
+	const { island: _island, ...bare } = save.world;
+	const unsaved = { ...save, format: ISLAND_FORMAT - 1, world: bare };
+	assert.equal( slotOf( unsaved ).kind, 'readable', 'a save from before the island, of this generator, is read' );
+	assert.notEqual( named( input.world ).read( JSON.stringify( unsaved ) ), null, 'and played on the island its name makes' );
+	// a saved island is read whatever generator made it: the generator no longer makes the island
+	assert.equal( slotOf( { ...save, world: { ...save.world, land: WORLD_GENERATOR.version + 1 } } ).kind, 'readable', 'a saved island of another generator is read' );
 
 	// what the slot holds, and why a save cannot be read: never an error
-	const slot = ( value ) => inspectSave( typeof value === 'string' || value === null ? value : JSON.stringify( value ) );
+	const slot = slotOf;
 	assert.deepEqual( slot( null ), { kind: 'empty' } );
 	assert.deepEqual( slot( '' ), { kind: 'empty' } );
 	assert.equal( slot( json ).kind, 'readable' );
 	const systems = ( change ) => ( { ...save, systems: { ...save.systems, ...change } } );
 	const thing = ( change ) => ( { ...save, things: [ { ...save.things[ 0 ], ...change }, ...save.things.slice( 1 ) ] } );
 	const why = {
-		version: [ { ...save, format: SAVE_FORMAT - 2 }, { ...save, format: SAVE_FORMAT + 1 }, { version: 24, savedAt: 0, sim: {} }, { version: 3, villagers: [] } ],
-		generator: [ { ...save, world: { ...save.world, land: WORLD_GENERATOR.version + 1 } }, { ...save, world: { ...save.world, land: 0 } } ],
+		version: [ { ...save, format: 27 }, { ...save, format: SAVE_FORMAT + 1 }, { version: 24, savedAt: 0, sim: {} }, { version: 3, villagers: [] } ],
+		generator: [ { ...unsaved, world: { ...bare, land: WORLD_GENERATOR.version + 1 } }, { ...unsaved, world: { ...bare, land: 0 } } ],
 		broken: [ 'not json', '{', '[]', '7', 'null', {}, { ...save, format: undefined }, { ...save, format: String( SAVE_FORMAT ) },
 			{ ...save, world: undefined }, { ...save, world: { ...save.world, seed: ' 1' } }, { ...save, world: { ...save.world, seed: '' } },
 			{ ...save, world: { ...save.world, size: 'huge' } }, { ...save, world: { ...save.world, land: '1' } },
@@ -252,7 +279,10 @@ for ( const a of process.argv.slice( 2 ) ) {
 			{ ...save, systems: null }, systems( { clock: undefined } ), systems( { rng: { seed: 1 } } ), systems( { weather: undefined } ), systems( { weather: { ...save.systems.weather, fronts: [] } } ), systems( { weather: { ...save.systems.weather, streams: { sky: 1 } } } ), systems( { life: { dead: null } } ), systems( { buildings: {} } ),
 			{ ...save, things: {} }, thing( { id: 7 } ), thing( { kind: undefined } ), thing( { state: null } ), thing( { state: { ...save.things[ 0 ].state, id: 'v9' } } ),
 			thing( { state: { ...save.things[ 0 ].state, kind: 'person' } } ), thing( { id: save.things[ 1 ].id } ), thing( { owner: 'v2' } ),
-			{ ...save, world: { ...save.world, era: 2 } }, { ...save, record: { skies: {} } }, { ...save, record: { entries: [] } }, { ...save, record: { ...save.record, page: 1 } } ],
+			{ ...save, world: { ...save.world, era: 2 } }, { ...save, world: bare }, { ...save, world: { ...save.world, island: {} } },
+			{ ...save, world: { ...save.world, island: { ...save.world.island, walk: 'not runs' } } }, { ...save, world: { ...save.world, island: { ...save.world.island, start: [ 0 ] } } },
+			{ ...save, world: { ...save.world, island: { ...save.world.island, resources: [ ...save.world.island.resources, save.world.island.resources[ 0 ] ] } } },
+			{ ...save, record: { skies: {} } }, { ...save, record: { entries: [] } }, { ...save, record: { ...save.record, page: 1 } } ],
 	};
 	for ( const [ reason, saves ] of Object.entries( why ) ) for ( const bad of saves ) {
 
@@ -261,7 +291,7 @@ for ( const a of process.argv.slice( 2 ) ) {
 		assert.equal( readSave( typeof bad === 'string' ? bad : JSON.stringify( bad ) ), null, `refused: ${ label }` );
 
 	}
-	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; its world named and read only by that world's session; unreadable saves told apart (other formats, other generators, broken)` );
+	console.log( `save file: ${ json.length } bytes with ${ record.entries.length } record entries, read back and played on two days the same, record included; its world and island named and read only by a session on that island; unreadable saves told apart (other formats, other generators without an island, broken)` );
 
 }
 
@@ -524,7 +554,7 @@ const chained = ( () => {
 	ran.length = 0;
 	const current = inspectSave( now, { chain } );
 	assert.deepEqual( [ current.kind, current.from, ran ], [ 'readable', SAVE_FORMAT, [] ], 'a save of the current format runs no step' );
-	assert.deepEqual( inspectSave( old ), { kind: 'unreadable', why: 'version' }, 'the game\'s own chain, which lacks its step, does not read it' );
+	assert.deepEqual( inspectSave( old ), { kind: 'unreadable', why: 'broken' }, 'the game\'s own chain, whose steps are not the check\'s, does not read it' );
 	assert.deepEqual( inspectSave( old, { chain: { [ SAVE_FORMAT - 2 ]: chain[ SAVE_FORMAT - 2 ] } } ), { kind: 'unreadable', why: 'version' }, 'nor a chain that lacks a step' );
 	const report = console.error;
 	console.error = () => undefined;
@@ -584,18 +614,19 @@ const chained = ( () => {
 
 // ------------------------------------------------------------------ the sample saves
 
-// the island of each world a sample names, made once
-const islands = new Map( [ [ `${ input.world.size } ${ input.world.seed }`, input ] ] );
+// the island a sample is played on, as the page builds it (app/WorldBoot.ts): from the island the
+// save holds, else (a save from before format 30) the one the generator makes of the world's name
 function islandOf( world ) {
 
-	const key = `${ world.size } ${ world.seed }`;
-	if ( ! islands.has( key ) ) {
+	const name = { seed: world.seed, size: world.size };
+	if ( world.island ) {
 
-		const { land, grids, placed } = worldLand( seedOf( world.seed ), world.size );
-		islands.set( key, { land, grids, resources: placed.resources, world: { seed: world.seed, size: world.size } } );
+		const { land, grids } = recordedLand( world.island );
+		return { ...recordInput( world.island, land, grids ), world: name, island: world.island, version: world.land };
 
 	}
-	return islands.get( key );
+	const made = worldLand( seedOf( world.seed ), world.size ), island = islandRecordOf( made );
+	return { ...recordInput( island, made.land, made.grids ), world: name, island };
 
 }
 
@@ -630,7 +661,10 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 	};
 	try {
 
-		const read = JSON.stringify( slot.save ), a = load( read ).save( game );
+		// (a save carried from before format 30 holds no island, which a save of 30 must: it takes the
+		// island it is played on, as the game's next save writes it)
+		const carried = world.island ? slot.save : { ...slot.save, world: { ...world, island: island.island } };
+		const read = JSON.stringify( carried ), a = load( read ).save( game );
 		const gone = lost( JSON.parse( read ), JSON.parse( a ) );
 		if ( gone.length > 0 ) return `loaded, it loses what it held (${ gone.slice( 0, 3 ).join( ', ' ) })`;
 		if ( load( a ).save( game ) !== a ) return 'it does not save back the same';
@@ -661,6 +695,8 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 	const name = `v${ VERSION }.json`;
 	assert.equal( checkSample( now, name ), null, 'a save of today passes as a sample' );
 	assert.equal( checkSample( old, name, chain ), null, 'and one carried from an older format by its chain' );
+	const { island: _island, ...bare } = JSON.parse( now ).world;
+	assert.equal( checkSample( JSON.stringify( { ...JSON.parse( now ), format: ISLAND_FORMAT - 1, world: bare } ), name ), null, 'and one from before the island was saved, on the island its name makes' );
 	const planted = ( change ) => {
 
 		const save = JSON.parse( now );
@@ -669,7 +705,7 @@ function checkSample( text, name, chain = MIGRATIONS ) {
 
 	};
 	const faults = [
-		[ 'an older format the chain lacks a step for', checkSample( old, name ), /cannot be read \(version\)/ ],
+		[ 'an older format the chain lacks a step for', planted( ( save ) => save.format = 27 ), /cannot be read \(version\)/ ],
 		[ 'a name of another version', checkSample( now, 'v0.0.1.json' ), /named v0\.0\.1\.json/ ],
 		[ 'an id twice', planted( ( save ) => save.things.at( - 1 ).id = save.things[ 0 ].id ), /cannot be read \(broken\)/ ],
 		[ 'a thing of a kind this build lacks', planted( ( save ) => save.things.push( { id: 'kiln1', kind: 'kiln', state: {} } ) ), /cannot be read \(version\)/ ],

@@ -210,6 +210,9 @@ export interface IslandInput {
 	/** the land's height (m; the app's: the world's height map); without it the grid finds it from
 	 * the land and its grids */
 	height?: HeightFn;
+	/** the game's start (a save's record of its island: IslandRecord.ts `start`); without it the grid
+	 * finds it from the land's grids (Terrain.ts `landStart`) */
+	start?: Vec2;
 }
 
 export interface GridApi {
