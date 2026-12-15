@@ -32,10 +32,11 @@ import type { PathPoint, Room, SwimPath } from './SwimPath.ts';
 // on would weaken its steering back into its lane. A step that would leave the water (too shallow
 // for the kind from its kind's water, farther into the coast, or out of its kind's water but toward
 // a refuge) slides along the edge instead (collide and slide: the step less its part into its kind's
-// water's edge, else its part along one axis), and is held only where none is open. Its body then
-// turns toward where the slide let it go (held: away from the edge, or downhill out of the shallows)
-// at most its turn rate, and its speed is what the slide let through, so it turns along the edge and
-// never strokes on the spot against it.
+// water's edge, the edge's normal where it is or else where the step meets the edge, else its part
+// along one axis), and is held only where none is open. Its body then turns toward where the slide
+// let it go (held: away from the edge, or downhill out of the shallows) at most its turn rate, and
+// its speed is what the slide let through, so it turns along the edge and never strokes on the spot
+// against it.
 //
 // Its height has one rule: the height it wants, the route's (its own clearance over the floor, as
 // the route keeps) kept as high over the floor under it and a length ahead, then its rhythm's (a
@@ -134,6 +135,21 @@ function blocked( water: SchoolWater, inWater: boolean, coastHere: number, x: nu
 	if ( ! room ) return false;
 	const r = room.at( x, z );
 	return r < 0.5 * room.cell && r < roomHere - SLIDE_SLACK;
+
+}
+
+// The step from ( x, z ) to ( x1, z1 ) less its part into the water's edge, the edge's normal the
+// room's gradient at ( px, pz ), and a tenth of that part turned back out (a step along the normal
+// alone can still lose a little room between the nodes), into `out` with the gradient; the step
+// unchanged where it does not run into the edge.
+const _slide = { x: 0, z: 0, gx: 0, gz: 0 };
+function slideOff( room: Room, px: number, pz: number, x: number, z: number, x1: number, z1: number, out: typeof _slide ): void {
+
+	const h = 0.02 * room.cell;
+	const gx = room.at( px + h, pz ) - room.at( px - h, pz ), gz = room.at( px, pz + h ) - room.at( px, pz - h );
+	const gl = Math.sqrt( gx * gx + gz * gz ), into = gl > 0 ? ( ( x1 - x ) * gx + ( z1 - z ) * gz ) / gl : 0;
+	out.x = x1; out.z = z1; out.gx = gx; out.gz = gz;
+	if ( into < 0 ) { out.x = x1 - 1.1 * into * gx / gl; out.z = z1 - 1.1 * into * gz / gl; }
 
 }
 
@@ -380,7 +396,8 @@ export class Pack {
 			// that would take it farther into the coast, where the water is too shallow or out of its
 			// kind's water (but toward a place it is drawn to: a refuge may lie past that water's edge)
 			// slides along the edge (collide and slide: the step less its part into its kind's water's
-			// edge, across the room's gradient; else its part along one axis, the larger first), else is
+			// edge, across the room's gradient where it is or else where the step meets the edge; else its
+			// part along one axis, the larger first), else is
 			// held (a member only held, pressing on toward a point past the edge, stayed there for good).
 			// A pack turning back where its water is narrower than its turning circle swam out of that
 			// water before its kind's edge held it, and one held by an edge across both axes stayed.
@@ -389,16 +406,16 @@ export class Pack {
 			if ( blocked( water, inWater, coastHere, x1, z1, edge, roomHere ) ) {
 
 				const alongX = Math.abs( nvx ) >= Math.abs( nvz );
-				let sx = x1, sz = z1, gx = 0, gz = 0;
+				let sx = x1, sz = z1, ex = x1, ez = z1, gx = 0, gz = 0;
 				if ( edge ) {
 
-					// (the gradient where it is, and a tenth of the part into the edge turned back out: the
-					// room is bilinear between the nodes, so a step along the gradient's normal alone can
-					// still lose a little room)
-					const h = 0.02 * edge.cell;
-					gx = edge.at( x + h, z ) - edge.at( x - h, z ); gz = edge.at( x, z + h ) - edge.at( x, z - h );
-					const gl = Math.sqrt( gx * gx + gz * gz ), into = gl > 0 ? ( nvx * gx + nvz * gz ) * dt / gl : 0;
-					if ( into < 0 ) { sx = x1 - 1.1 * into * gx / gl; sz = z1 - 1.1 * into * gz / gl; }
+					// (the edge's normal where it is, else where the step meets the edge: the room is
+					// bilinear between the nodes, so its gradient turns where the step crosses a node's line,
+					// and a step along the normal where it is may run into the room's fall past that line)
+					slideOff( edge, x, z, x, z, x1, z1, _slide );
+					sx = _slide.x; sz = _slide.z; gx = _slide.gx; gz = _slide.gz;
+					slideOff( edge, x1, z1, x, z, x1, z1, _slide );
+					ex = _slide.x; ez = _slide.z;
 
 				} else {
 
@@ -408,6 +425,7 @@ export class Pack {
 
 				}
 				if ( ( sx !== x1 || sz !== z1 ) && ! blocked( water, inWater, coastHere, sx, sz, edge, roomHere ) ) { x1 = sx; z1 = sz; }
+				else if ( ( ex !== x1 || ez !== z1 ) && ! blocked( water, inWater, coastHere, ex, ez, edge, roomHere ) ) { x1 = ex; z1 = ez; }
 				else if ( alongX && ! blocked( water, inWater, coastHere, x1, z, edge, roomHere ) ) z1 = z;
 				else if ( ! blocked( water, inWater, coastHere, x, z1, edge, roomHere ) ) x1 = x;
 				else if ( ! alongX && ! blocked( water, inWater, coastHere, x1, z, edge, roomHere ) ) z1 = z;
