@@ -73,8 +73,9 @@ export interface LoadOptions {
 	// the point the camera turns round on this land (by default its centroid): the chunks nearest
 	// it come first
 	pivot?: ( land: LandLattice ) => { x: number; z: number };
-	// called as chunks arrive
-	progress?: ( done: number, total: number ) => void;
+	// called once the land is made (none done yet) and as chunks arrive; `cached` while the land
+	// and every chunk so far came from the cache (the loading screen says 载入, not 生成)
+	progress?: ( done: number, total: number, cached: boolean ) => void;
 	// called with the land once it is made, and with each chunk as it arrives, before `progress`
 	// (the loading screen's map: WorldMap.ts)
 	land?: ( land: LandData ) => void;
@@ -117,6 +118,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 		const chunks = new Map<string, Pending>(), queue: Pending[] = [], needs: Pending[] = [];
 		const done = new Map<string, ChunkData>();
 		let hits = 0, built = 0, buildMs = 0;
+		const cached = () => generator !== null && landCache === 'hit' && built === 0;
 		const marks: Record<string, number> = {};
 		// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 		const mark = ( name: string ) => { marks[ name ] = Math.round( performance.now() - t0 ); };
@@ -208,6 +210,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 					}
 					queue.sort( ( a, b ) => a.distance - b.distance );
 					onLand?.( land );
+					progress?.( 0, chunks.size, cached() );
 					break;
 
 				}
@@ -237,7 +240,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 					if ( reply.cache === 'hit' ) hits ++;
 					else { built ++; buildMs += reply.data.timings.total ?? 0; }
 					onChunk?.( reply.data );
-					progress?.( done.size, chunks.size );
+					progress?.( done.size, chunks.size, cached() );
 					if ( done.size === chunks.size ) { finish(); return; }
 					break;
 

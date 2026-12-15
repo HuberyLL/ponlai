@@ -26,8 +26,10 @@ import { PALETTE, channels } from '../ui/Palette.ts';
 //   each chunk's tile in the colours of its ground, nearest the camera's pivot first; a cached world
 //   draws whole at once); beneath it the world's seed and size, one brush stroke that fills with the
 //   load, and one line: the step under way in plain words, with its count where it has one
-//   (生成地形 128 / 331, 编译着色器 42 / 97), and the exact percentage. The same face covers the
-//   reload a setting asks for, where the world comes from the cache.
+//   (生成地形 128 / 331, 编译着色器 42 / 97), and the exact percentage. A world read from the cache
+//   says 载入地形 instead, and before the land answers (whether it is cached is not known yet) the
+//   line says 准备. The same face covers the reload a setting asks for, where the world comes from
+//   the cache.
 //
 // The progress is real: the bar moves only when a piece of the load's work completes, and never
 // between: a chunk arrives, the render pipeline passes a stage (`progress`, its `LOAD_STAGES`), the
@@ -73,7 +75,7 @@ type Heard =
 	| { kind: 'world'; name: WorldName }
 	| { kind: 'frame'; frame: MapFrame }
 	| { kind: 'tile'; tile: MapTile }
-	| { kind: 'chunks'; done: number; total: number }
+	| { kind: 'chunks'; done: number; total: number; cached: boolean }
 	| { kind: 'stage'; stage: LoadStage; part?: LoadPart }
 	| { kind: 'shown' };
 
@@ -86,8 +88,8 @@ export interface LoadingScreen {
 	frame( frame: MapFrame ): void;
 	/** a chunk arrived: its tile of the map */
 	tile( tile: MapTile ): void;
-	/** the world's chunks: `done` of `total` have arrived */
-	chunks( done: number, total: number ): void;
+	/** the world's chunks: `done` of `total` have arrived, `cached` while all so far came from the cache */
+	chunks( done: number, total: number, cached: boolean ): void;
 	/** the load passed `stage`, or with `part` is that far through it */
 	progress( stage: LoadStage, part?: LoadPart ): void;
 	/** shows the world's face over the page at once, before a reload into the world named */
@@ -144,7 +146,7 @@ export function showLoading( element: HTMLElement, { world, record = false }: { 
 		world: ( name ) => hear( { kind: 'world', name } ),
 		frame: ( frame ) => hear( { kind: 'frame', frame } ),
 		tile: ( tile ) => hear( { kind: 'tile', tile } ),
-		chunks: ( done, total ) => hear( { kind: 'chunks', done, total } ),
+		chunks: ( done, total, cached ) => hear( { kind: 'chunks', done, total, cached } ),
 		progress: ( stage, part ) => hear( { kind: 'stage', stage, part } ),
 		cover( name ) {
 
@@ -167,7 +169,7 @@ export function showLoading( element: HTMLElement, { world, record = false }: { 
 		},
 		timeline: () => log?.map( ( e ) => ( {
 			kind: e.kind, at: Math.round( e.at ), share: + e.share.toFixed( 4 ),
-			what: e.kind === 'stage' ? e.stage + ( e.part ? ` ${ e.part.done }/${ e.part.total }` : '' ) : e.kind === 'chunks' ? `${ e.done }/${ e.total }` : e.kind === 'world' ? `${ e.name.seed } ${ e.name.size }` : undefined,
+			what: e.kind === 'stage' ? e.stage + ( e.part ? ` ${ e.part.done }/${ e.part.total }` : '' ) : e.kind === 'chunks' ? `${ e.done }/${ e.total }${ e.cached ? ' cached' : '' }` : e.kind === 'world' ? `${ e.name.seed } ${ e.name.size }` : undefined,
 		} ) ) ?? null,
 		replay( share ) {
 
@@ -178,7 +180,7 @@ export function showLoading( element: HTMLElement, { world, record = false }: { 
 				world: ( e: { name: WorldName } ) => screen.world( e.name ),
 				frame: ( e: { frame: MapFrame } ) => screen.frame( e.frame ),
 				tile: ( e: { tile: MapTile } ) => screen.tile( e.tile ),
-				chunks: ( e: { done: number; total: number } ) => screen.chunks( e.done, e.total ),
+				chunks: ( e: { done: number; total: number; cached: boolean } ) => screen.chunks( e.done, e.total, e.cached ),
 				stage: ( e: { stage: LoadStage; part?: LoadPart } ) => screen.progress( e.stage, e.part ),
 				shown: () => undefined,
 			};
@@ -212,7 +214,7 @@ class WorldFace {
 	private named = false;
 	private sizeName: WorldName[ 'size' ] | null = null;
 	private readonly passed = new Set<LoadStage>();
-	private chunks = { done: 0, total: 0 };
+	private chunks = { done: 0, total: 0, cached: false };
 	private compiles: LoadPart | null = null;
 	private shownPercent = - 1;
 	private shownStep = '';
@@ -279,7 +281,7 @@ class WorldFace {
 				this.drawTile( event.tile );
 				break;
 			case 'chunks':
-				this.chunks = { done: event.done, total: event.total };
+				this.chunks = { done: event.done, total: event.total, cached: event.cached };
 				break;
 			case 'stage':
 				if ( event.part && event.stage === 'warm-up' ) this.compiles = event.part;
@@ -318,8 +320,9 @@ class WorldFace {
 		if ( this.failed ) return t( 'front.load.failed' );
 		if ( this.shown || this.passed.has( 'loop' ) ) return t( 'front.load.enter' );
 		if ( this.passed.has( 'haze' ) ) return this.compiles ? t( 'front.load.shadersCount', { done: this.compiles.done, total: this.compiles.total } ) : t( 'front.load.shaders' );
-		const { done, total } = this.chunks;
-		if ( this.named && ( total === 0 || done < total ) ) return total > 0 ? t( 'front.load.terrainCount', { done, total } ) : t( 'front.load.terrain' );
+		const { done, total, cached } = this.chunks;
+		// (until the land answers, whether the world is read or generated is not known)
+		if ( this.named && ( total === 0 || done < total ) ) return total === 0 ? t( 'front.load.prepare' ) : t( cached ? 'front.load.terrainRead' : 'front.load.terrainCount', { done, total } );
 		if ( ! this.passed.has( 'renderer' ) ) return this.named ? t( 'front.load.renderer' ) : t( 'front.load.prepare' );
 		return t( 'front.load.island' );
 

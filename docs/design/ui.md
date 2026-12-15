@@ -306,9 +306,9 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
   the title's own mark, smaller (its calligraphy and gradient with the hairline 黛 shadow, no
   glow), upright beside the box's top left; beneath the box the world's seed and size
   (种子 tide-moon 中), one brush stroke that fills with the load, and one line in 苍: the step under
-  way in plain words, with its count where it has one, and the exact percentage. The steps:
-  生成地形 128 / 331 (the world's chunks), 启动渲染, 构建岛屿, 编译着色器 42 / 97 (the warm-up's
-  compiles), 进入世界.
+  way in plain words, with its count where it has one, and the exact percentage. The steps: 准备
+  (until the land is known), 生成地形 128 / 331 (the world's chunks; 载入地形 when they come from
+  the cache), 启动渲染, 构建岛屿, 编译着色器 42 / 97 (the warm-up's compiles), 进入世界.
 - The map fills in as the world is generated: the land's outline first, faint, then each chunk's
   tile as it arrives, nearest the island view's pivot first, in the colours of its ground (the sea
   天水碧 in the shallows fading into the screen's dark with depth, sand 象牙, meadow 竹青, rock

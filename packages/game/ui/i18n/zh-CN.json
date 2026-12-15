@@ -195,8 +195,8 @@
 		"load": {
 			"label": "载入中，{{percent}}%",
 			"prepare": "准备",
-			"terrain": "生成地形",
 			"terrainCount": "生成地形　{{done}} / {{total}}",
+			"terrainRead": "载入地形　{{done}} / {{total}}",
 			"renderer": "启动渲染",
 			"island": "构建岛屿",
 			"shaders": "编译着色器",

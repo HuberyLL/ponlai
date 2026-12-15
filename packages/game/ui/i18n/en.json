@@ -196,8 +196,8 @@
 		"load": {
 			"label": "Loading, {{percent}}%",
 			"prepare": "Preparing",
-			"terrain": "Generating terrain",
 			"terrainCount": "Generating terrain  {{done}} / {{total}}",
+			"terrainRead": "Loading terrain  {{done}} / {{total}}",
 			"renderer": "Starting the renderer",
 			"island": "Building the island",
 			"shaders": "Compiling shaders",

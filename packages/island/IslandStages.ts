@@ -287,7 +287,7 @@ export function awaitWorld( render: RenderParts, island: IslandParts, { worldJob
 
 	// ------------------------------------------------------------------ world
 
-	worldProgress.show = ( text ) => setStatus( `Generating the island…${ text }` );
+	worldProgress.show = ( text ) => setStatus( `${ worldProgress.cached ? 'Loading' : 'Generating' } the island…${ text }` );
 	worldProgress.show( worldProgress.text );
 	// eslint-disable-next-line ponlai/scene-clock -- the world's load time, logged
 	staged( island ).t0 = performance.now();
