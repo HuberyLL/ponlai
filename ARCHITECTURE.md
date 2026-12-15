@@ -22,7 +22,7 @@ islanders' world as headless rules. The page at `/` is the game: the app hosts i
 the island, behind its front end (the loading screen, the title, the menus); a tool hosts the same
 game in Node.js.
 
-The two halves meet in four places only:
+The two halves meet in five places only:
 
 - the land: the game's ground is the world generator's land;
 - the land's resources: the world generator lists what the land holds that people may take (the
@@ -32,6 +32,9 @@ The two halves meet in four places only:
   (`packages/island/world/ResourceView.ts`, `show`); no rule takes from a resource yet, so every
   resource is drawn whole;
 - the clock: the sky follows the game's time of day;
+- the weather: the game's rules run the sky and the wind (`packages/game/sim/weather.ts`, on the
+  weather chain the render pipeline's own pages run, `packages/render/sky/WeatherChain.ts`), and
+  the sky shows them;
 - the game's view: the islanders and their buildings are drawn into the scene.
 
 ### The layers

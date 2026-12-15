@@ -186,9 +186,9 @@ count for the whole island would mislead.
 - Beside it, one brush stroke spans the next 24 game hours: 9 px an hour, thick by day and thin by
   night, with a tick at midnight, flowing left as time passes. A small icon stands at each turn of
   the weather (the middle of its front). Of two turns closer than 20 px, the worse one stays.
-- The forecast is the weather's own future, not a guess: it is the auto-weather chain read ahead,
-  which is seeded, so the future is known (`packages/render/sky/Weather.ts`). It counts in game
-  hours.
+- The forecast is the weather's own future, not a guess: it is the game's weather read ahead,
+  which is seeded, so the future is known and stays the same across a save and its load
+  (`packages/game/sim/weather.ts`). It counts in game hours.
 
 ### Islanders: selection and alerts
 

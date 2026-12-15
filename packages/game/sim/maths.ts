@@ -11,7 +11,7 @@ import type { Vec2 } from './types.ts';
 // (tools/game/verify-game.mjs checks its source): directions are unit vectors, distances go through
 // `planar`, and the few functions it needs are series in exact operations here, deterministic to
 // the bit and within a few ulp of the true value (tools/game/verify-game.mjs measures it). The same holds for
-// what the rules call outside it (characters/Ages.ts, checked with it), except the island the grid
+// what the rules call outside it (characters/Ages.ts and the weather's chain, render/sky/WeatherChain.ts, checked with it), except the island the grid
 // takes from the world's generator (grid.ts, world/WorldShapes.ts), which is not held to this.
 
 // ln 2 split in two (Cody and Waite): the high part's trailing bits are zero, so k * LN2_HI is

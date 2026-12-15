@@ -64,8 +64,8 @@
 // action's start and outcome (done, failed, interrupted, refused, replaced) and what it moved
 // between bags, each at the tick it happened; it never watches the state for changes. So what the
 // page's game does around the simulation (feeding the record, hearing) is the session's,
-// never copied here. The record notes no skies: the weather is the page's own and nothing in the
-// simulation depends on it.
+// never copied here. The weather is the rules' (packages/game/sim/weather.ts): the record notes its
+// skies as the page's does, and the air follows it.
 //
 // With an agent that answers at once (the stand-in) the run is the simulation's own deterministic
 // game: the same options write the same files byte for byte (nothing in them depends on the wall
@@ -863,7 +863,7 @@ for ( ;; ) {
 	while ( reloads.length && reloads[ 0 ] <= sim.state.systems.clock.tick ) {
 
 		reloads.shift();
-		const back = session.read( session.save( null, VERSION ) );
+		const back = session.read( session.save( VERSION ) );
 		if ( ! back ) fail( `the game saved at ${ when( sim.state.systems.clock.tick ) } could not be read back` );
 		session.install( back.sim, back.record );
 		// what the save does not hold: the air fixed for a story
@@ -899,7 +899,7 @@ for ( ;; ) {
 	if ( sim.state.systems.clock.tick >= end ) break;
 	// a frame of one tick (a real second at a day of as many): the tick, the look
 	session.advance( 1, SECONDS_PER_GAME_DAY );
-	session.look( null );
+	session.look();
 	const tick = sim.state.systems.clock.tick;
 	for ( const v of sim.state.villagers ) {
 

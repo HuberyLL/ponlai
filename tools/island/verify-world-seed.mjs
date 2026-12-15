@@ -16,7 +16,9 @@
 // refactor that the world chunk checks show byte-identical), record the new hash; if not, raise
 // `WORLD_GENERATOR.version` too, which a save records, so that saves of the old worlds are told
 // apart rather than loaded on another island. The failure prints the hash to record. WorldSeed.ts
-// itself must not be among the sources (the pin would hash itself).
+// itself must not be among the sources (the pin would hash itself), nor the weather's chain
+// (packages/render/sky/WeatherChain.ts: the game's rules take it from its own entry point, so a
+// change to the weather leaves every saved world and cached chunk alone).
 //
 // Usage:
 //   node tools/island/verify-world-seed.mjs
@@ -103,6 +105,7 @@ assert.deepEqual( DEFAULT_WORLD, { seed: ISLAND_SETTINGS.seed.default, size: ISL
 // ------------------------------------------------------------------ the generator's version
 const files = worldGeneratorSources( ROOT );
 assert.ok( ! files.includes( path.join( ROOT, 'packages/island/world/WorldSeed.ts' ) ), 'the chunk worker must not import WorldSeed.ts: the pin would hash itself' );
+assert.ok( ! files.includes( path.join( ROOT, 'packages/render/sky/WeatherChain.ts' ) ), 'the chunk worker must not import the weather\'s chain (render/sky/WeatherChain.ts): the game\'s rules take it from render/weather.ts, so a change to it leaves the worlds alone' );
 const digest = worldGeneratorDigest( ROOT, files );
 assert.ok( Number.isInteger( WORLD_GENERATOR.version ) && WORLD_GENERATOR.version >= 1 );
 assert.equal( WORLD_GENERATOR.sources, digest, [

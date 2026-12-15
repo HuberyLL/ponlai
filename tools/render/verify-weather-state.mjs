@@ -2,7 +2,8 @@
 //
 // It loads packages/render/sky/Weather.ts and checks a transition, its interruption and pause, the
 // presets, the heading's wrap, the wind levels and headings with any sky, the seeded auto chain
-// and its wind, the forecast read ahead, moisture, the parked weathers kept out of the chain,
+// and its wind, the forecast read ahead, a weather led by a host (`follow`) drawing what the chain
+// draws at each step, moisture, the parked weathers kept out of the chain,
 // lingering showers, the deck's light gone by night, the moon's gains at its height, and the ranges
 // and validation. Run it after a change to the weather's state or its presets; it is part of
 // `npm run check`. The weather on the page is checked by tools/render/verify-weather.mjs.
@@ -254,6 +255,34 @@ for ( const invalid of [ 'hail', '__proto__', '', null ] ) {
 	front.update( 10 );
 	assert.deepEqual( front.forecast( 3600 ), [ { at: - 10, duration: 40, from: 'clear', to: 'cloudy' } ], 'without auto weather only the front under way is forecast' );
 }
+// A weather led by a host (`follow`, the game's rules) draws what the weather running its own
+// chain draws: at each step of the auto chain, a second weather given the front under way (the sky
+// and wind it left, the sky and wind it goes to) and its progress holds the same state, wind and
+// sky mix, the ground's moisture apart (integrated by `update`, which a led weather is not given
+// here).
+{
+	const self = new Weather( 'fair' ), led = new Weather( 'fair' ), step = 0.25;
+	self.auto = true;
+	let from = self.target, fromWind = self.windTarget, sky = self.target, fronts = 0, within = 0;
+	for ( let t = 0; t < 4 * 3600; t += step ) {
+		const resting = { sky: self.target, wind: self.windTarget };
+		self.update( step );
+		if ( self.target !== sky ) {
+			// a turn: the front sets out from the sky and the wind at rest before it
+			from = resting.sky;
+			fromWind = resting.wind;
+			sky = self.target;
+			fronts ++;
+		}
+		if ( self.progress > 0 && self.progress < 1 ) within ++;
+		led.follow( from, fromWind, self.target, self.windTarget, self.progress );
+		for ( const key of keys ) if ( key !== 'wetness' ) assert.ok( Math.abs( led.state[ key ] - self.state[ key ] ) <= 1e-9, `led at ${ t } s: ${ key } ${ led.state[ key ] }, the chain's ${ self.state[ key ] }` );
+		for ( let i = 0; i < self.skyMix.length; i ++ ) assert.ok( Math.abs( led.skyMix[ i ] - self.skyMix[ i ] ) <= 1e-9, `led at ${ t } s: the sky mix's ${ i }` );
+		assert.deepEqual( led.windTarget, self.windTarget );
+	}
+	assert.ok( fronts > 30 && within > 1000, `the chain turned ${ fronts } times, ${ within } steps within a front` );
+	assert.ok( led.followed && ! led.auto, 'a led weather is not auto' );
+}
 // Showers linger after the rain overhead stops, so a clearing sky can still hold a rainbow.
 {
 	const clearing = new Weather( 'rain' );
@@ -301,4 +330,4 @@ for ( let i = 0; i < 1000; i ++ ) {
 }
 assert.ok( QUALITY.low.cloudMarch.viewSteps < QUALITY.high.cloudMarch.viewSteps );
 assert.ok( QUALITY.low.rainDrops < QUALITY.high.rainDrops );
-console.log( `weather state: transition, interruption, pause, presets, heading wrap, wind levels and headings with any sky, auto chain and its wind, the forecast read ahead, moisture, parked weathers out of the chain, lingering showers, the deck light gone by night, the moon gains at its height, ranges and validation passed (${ assertions() } assertions)` );
+console.log( `weather state: transition, interruption, pause, presets, heading wrap, wind levels and headings with any sky, auto chain and its wind, the forecast read ahead, a led weather drawing as the chain, moisture, parked weathers out of the chain, lingering showers, the deck light gone by night, the moon gains at its height, ranges and validation passed (${ assertions() } assertions)` );

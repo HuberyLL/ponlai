@@ -77,6 +77,7 @@ import { PEAK } from '../../packages/game/sim/attributes.ts';
 import { clockText, minuteOf, tickAt, timeOf } from '../../packages/game/sim/clock.ts';
 import { ACTIONS } from '../../packages/game/sim/actions.ts';
 import { Chronicle } from '../../packages/game/Chronicle.ts';
+import { weatherIn } from '../../packages/game/sim/weather.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { shortfall, stockOf } from '../../packages/game/sim/stock.ts';
 import { cellsWithin, shoreMask } from '../../packages/game/sim/ground.ts';
@@ -682,7 +683,7 @@ function buildChest( sim, far ) {
 	const record = session.record;
 	assert.deepEqual( record.entries.map( ( e ) => [ e.kind, e.who, e.tick, clockText( record.timeOf( e.tick ) ) ] ), sim.state.villagers.map( ( v ) => [ 'landed', v.id, 0, '08:00' ] ), 'a new game\'s islanders land at its start' );
 	const chest = placeFirst( sim );
-	session.look( null );
+	session.look();
 	assert.deepEqual( record.entries.at( - 1 ), { kind: 'placed', tick: 0, who: 'player', text: 'chest', subject: chest.id }, 'a blueprint placed is the player\'s, at its tick' );
 	// the player's placing, checked at the entrance before any rule: a point that is not one, a
 	// kind not named, an argument of its own
@@ -696,12 +697,24 @@ function buildChest( sim, far ) {
 	// a frame of a real second at a day of as many real seconds runs a tick
 	assert.equal( session.advance( 1, SECONDS_PER_GAME_DAY ), 1 );
 	frames( session, HOUR - 1 );
-	session.look( 'fair' );
+	session.look();
 	frames( session, HOUR / 2 );
-	session.look( null );
+	session.look();
 	frames( session, HOUR / 2 );
-	session.look( 'cloudy' );
-	assert.deepEqual( record.save().skies, { 1: { fair: 1, cloudy: 0.5 } }, 'the record notes the sky shown over the ticks since its last look, none headless' );
+	session.look();
+	// the sky shown tick by tick, from the rules' weather (sim/weather.ts); the record splits at a
+	// front's middle, which may fall half a second into a tick counted whole here
+	const shown = {};
+	for ( let t = 0; t < 2 * HOUR; t ++ ) {
+
+		const sky = weatherIn( sim.state.systems.weather.fronts, t + 0.5 ).shown;
+		shown[ sky ] = ( shown[ sky ] ?? 0 ) + 1;
+
+	}
+	const noted = record.save().skies;
+	assert.deepEqual( Object.keys( noted ), [ '1' ] );
+	assert.deepEqual( Object.keys( noted[ 1 ] ).sort(), Object.keys( shown ).sort(), 'the record notes the skies the rules\' weather showed' );
+	for ( const sky of Object.keys( shown ) ) assert.ok( Math.abs( noted[ 1 ][ sky ] * 3600 - shown[ sky ] ) <= 0.5 * sim.state.systems.weather.fronts.length, `for as long as each showed: ${ sky } ${ noted[ 1 ][ sky ] * 3600 } s, ${ shown[ sky ] } s` );
 
 	// the leader's words go into the record; an agent that hears keeps them for each listener's next
 	// thought and is asked for one now
@@ -879,14 +892,14 @@ function buildChest( sim, far ) {
 		], 'told once: the gift, and the outcome with what it moved between the bags' );
 		assert.deepEqual( give( { place: b.id, item: 'fish', count: 2 } ), { ok: false, reason: 'the bag holds 1 fish' }, 'a giver gives only what it carries' );
 		assert.deepEqual( [ a.bag, b.bag ], [ { fish: 1 }, { fish: 2 } ] );
-		session.look( 'fair' );
-		session.look( 'fair' );
+		session.look();
+		session.look();
 		const gifts = record.entries.filter( ( e ) => e.kind === 'gave' );
 		assert.equal( gifts.length, 1, 'one record entry' );
 		assert.deepEqual( [ gifts[ 0 ].who, gifts[ 0 ].to, gifts[ 0 ].text, gifts[ 0 ].count, gifts[ 0 ].tick ], [ a.id, [ b.id ], 'fish', 2, tick ] );
-		const again = new Session( input, null ), back = again.read( session.save( 'fair', VERSION ) );
+		const again = new Session( input, null ), back = again.read( session.save( VERSION ) );
 		again.install( back.sim, back.record );
-		again.look( 'fair' );
+		again.look();
 		assert.equal( again.record.entries.filter( ( e ) => e.kind === 'gave' ).length, 1, 'a load notes nothing old' );
 		console.log( 'give: items moved and noticed, refused whole for a full bag or a short one, told and recorded once' );
 
@@ -1150,7 +1163,7 @@ function buildChest( sim, far ) {
 		session.act( a.id, [ { tool: 'say', args: { words: 'one' } }, { tool: 'say', args: { words: 'two' } } ] );
 		const tick = sim.state.systems.clock.tick;
 		session.advance( 600, SECONDS_PER_GAME_DAY );
-		session.look( 'fair' );
+		session.look();
 		assert.deepEqual( session.record.entries.filter( ( e ) => e.kind === 'said' ).map( ( e ) => [ e.who, e.text, e.tick ] ), [ [ a.id, 'one', tick ], [ a.id, 'two', tick ] ], 'both lines kept, at the tick they were said, not when the record looked' );
 		console.log( 'events: two lines in one frame, both recorded at their tick' );
 
@@ -1260,7 +1273,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		for ( let k = 0; v.action && k < KINDLE_SECONDS + 1; k ++ ) sim.step( 1 );
 		assert.deepEqual( v.last.result, { ok: true, value: 'kindled an ember' } );
 		assert.deepEqual( run( sim, { tool: 'do', args: { action: 'kindle', place: 'hearth' } } ), { ok: true, value: 'kindled an ember' } );
-		session.look( null );
+		session.look();
 		const kindled = told.filter( ( e ) => e.kind === 'outcome' && e.call.tool === 'do' );
 		assert.deepEqual( kindled.map( ( e ) => e.moved ), [ { [ v.id ]: { ember: 1 } }, { [ v.id ]: { ember: 1 } } ], 'each outcome says what it moved' );
 		p = perceive( sim, v );
@@ -1287,7 +1300,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		// building's
 		sim.setNeed( v.id, 'warmth', 21 );
 		sim.step( HOUR );
-		session.look( null );
+		session.look();
 		const need = record.entries.find( ( e ) => e.kind === 'need' );
 		assert.deepEqual( need, { kind: 'need', tick: need.tick, who: v.id, text: 'warmth' }, 'the record notes the need' );
 		assert.ok( record.entries.some( ( e ) => e.kind === 'placed' && e.text === 'rack' ) && record.entries.some( ( e ) => e.kind === 'built' && e.subject === rack.id ) );
@@ -1304,7 +1317,7 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 		assert.equal( rows.filter( ( r ) => r.item === 'fish' ).length, 1, 'an item with a row keeps it alone' );
 
 		// the save: the simulation and its record read back and play on the same
-		const json = session.save( null, VERSION );
+		const json = session.save( VERSION );
 		const other = new Session( input, null );
 		const saved = other.read( json );
 		other.install( saved.sim, saved.record );
@@ -1391,11 +1404,11 @@ const { t } = await import( '../../packages/game/ui/i18n/i18n.ts' );
 {
 
 	// exact operations only (sim/maths.ts), in the rules, their content (sim/content/) and in what
-	// they call (Ages.ts): any use of
+	// they call (Ages.ts, the weather's chain WeatherChain.ts): any use of
 	// Math but a listed exact function, and any ** (TypeScript strips the comments and types first,
 	// so a // inside a string or a type cannot hide or fake one)
 	const ts_ = ( dir ) => readdirSync( `${ ROOT }/${ dir }` ).filter( ( f ) => f.endsWith( '.ts' ) ).map( ( f ) => `${ dir }${ f }` );
-	const files = ts_( 'packages/game/sim/' ).concat( ts_( 'packages/game/sim/content/' ), 'packages/island/characters/Ages.ts' );
+	const files = ts_( 'packages/game/sim/' ).concat( ts_( 'packages/game/sim/content/' ), 'packages/island/characters/Ages.ts', 'packages/render/sky/WeatherChain.ts' );
 	const exact = /\bMath\b(?!\.(?:sqrt|floor|ceil|round|trunc|abs|min|max|sign|fround|imul|clz32|PI|SQRT2|SQRT1_2)\b)/;
 	for ( const file of files ) {
 

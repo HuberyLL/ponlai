@@ -1,4 +1,3 @@
-import type { WeatherName } from '../render/index.ts';
 import { Chronicle } from './Chronicle.ts';
 import type { RecordSave } from './Chronicle.ts';
 import { readSave, writeSave } from './save.ts';
@@ -9,6 +8,9 @@ import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
 import { checkArgs } from './sim/schema.ts';
 import { StandInAgent } from './sim/standin.ts';
+import { dayOf } from './sim/clock.ts';
+import { weatherIn } from './sim/weather.ts';
+import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import type { EntityId, IslandInput } from './sim/types.ts';
 import { sameWorld, type WorldName } from '../island/land.ts';
 
@@ -31,11 +33,11 @@ import { sameWorld, type WorldName } from '../island/land.ts';
 // of a host's own calls on the simulation (the debug panel's: an islander added, a walk, a need
 // set). Events carry their own tick, so when they are handed on changes nothing they say.
 //
-// A frame: `advance` runs the simulation's ticks (Sim.advance); the host shows the frame (in the app the day clock and
-// the weather step by the seconds `advance` returns), and then `look` notes the sky shown over its
-// ticks in the record. The look is a call of its own because the sky it notes is the one shown
-// after the weather's step. What the host does between frames comes in through the session's
-// calls: the leader's words (`speak`), a blueprint placed (`place`).
+// A frame: `advance` runs the simulation's ticks (Sim.advance); the host shows the frame (in the
+// app the day clock steps by the seconds `advance` returns and the sky shows the rules' weather),
+// and then `look` notes in the record the sky the weather shows (sim/weather.ts `shown`) over the
+// frame's ticks. What the host does between frames comes in through the session's calls: the
+// leader's words (`speak`), a blueprint placed (`place`).
 //
 // The player's commands are outside input, checked once at the entrance as an agent's calls are
 // (sim/schema.ts; sim/agent.ts `act`): `speak` and `place` refuse what does not match, with the
@@ -149,13 +151,35 @@ export class Session {
 	}
 
 	/** Once a frame, after the host has shown the frame's ticks: what happened since is handed on,
-	 * and the record notes the sky shown over the ticks since the last look (null: none is shown,
-	 * as headless, and none is noted). */
-	look( sky: WeatherName | null ): void {
+	 * and the record notes the sky the weather shows now (sim/weather.ts) over the ticks since the
+	 * last look. */
+	look(): void {
 
 		this.dispatch();
-		if ( sky !== null && this.ticks > 0 ) this.record.addSky( this.sim.day() + 1, sky, this.ticks / 3600 );
+		this.noteSkies( this.sim.state.systems.clock.tick - this.ticks, this.sim.state.systems.clock.tick );
 		this.ticks = 0;
+
+	}
+
+	// the record notes the skies shown from tick `start` to `end`, split at the days' starts and where
+	// a front's shown sky changes (its middle); before the first front the weather holds, its sky
+	// is the one that front left
+	private noteSkies( start: number, end: number ): void {
+
+		const { weather, clock } = this.sim.state.systems, fronts = weather.fronts;
+		const midnight = - Math.round( clock.startHour * 3600 );
+		const cuts = [ start, end ];
+		for ( let d = Math.ceil( ( start - midnight ) / SECONDS_PER_GAME_DAY ) * SECONDS_PER_GAME_DAY + midnight; d < end; d += SECONDS_PER_GAME_DAY ) cuts.push( d );
+		for ( const f of fronts ) cuts.push( ( f.start + f.end ) / 2 );
+		const at = [ ...new Set( cuts.filter( ( t ) => t >= start && t <= end ) ) ].sort( ( a, b ) => a - b );
+		for ( let i = 1; i < at.length; i ++ ) {
+
+			const a = at[ i - 1 ], b = at[ i ];
+			if ( b <= a ) continue;
+			const sky = weatherIn( fronts, ( a + b ) / 2 ).shown;
+			this.record.addSky( dayOf( { tick: Math.floor( a ), startHour: clock.startHour } ) + 1, sky, ( b - a ) / 3600 );
+
+		}
 
 	}
 
@@ -246,9 +270,9 @@ export class Session {
 	/** The game as a save's JSON (save.ts), written by the game's version `game` (the host's:
 	 * package.json): the simulation's state and the record, once the record has heard what happened
 	 * since the last call and noted the sky shown (a save comes between frames). */
-	save( sky: WeatherName | null, game: string ): string {
+	save( game: string ): string {
 
-		this.look( sky );
+		this.look();
 		return writeSave( this.input.world, this.sim.saved(), this.record.save(), game );
 
 	}

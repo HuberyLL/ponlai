@@ -2,7 +2,7 @@ import type { Game } from '../Game.ts';
 import { upright } from './Brush.ts';
 import type { Stroke } from './Brush.ts';
 import { iconSvg, setIcon } from './Icons.ts';
-import type { WeatherName } from '../../render/index.ts';
+import type { WeatherName } from '../../render/weather.ts';
 import { nightness, weatherIcon, weatherKind } from './data/weather.ts';
 import type { WeatherKind } from './data/weather.ts';
 import { attr, css, el, svgEl } from './dom.ts';
@@ -24,9 +24,9 @@ import { onLanguage, t } from './i18n/i18n.ts';
 //   (InkPath.ts), its dry tail toward the far hours, and drawn again as it moves a quarter pixel. A
 //   small icon stands at each turn of the weather (the middle of its front), in the kind turned to
 //   (its night face by night); of two turns closer than 20 px the first keeps its place and the
-//   worse kind stays. The turns are the engine's auto chain read ahead (Game.forecast), read again
-//   each game minute. With auto weather off the sky holds, and the stroke has no marks but a front
-//   still under way.
+//   worse kind stays. The turns are the rules' weather read ahead (Game.forecast, sim/weather.ts),
+//   read again each game minute, so they are the turns the weather then takes, before a save and
+//   after its load.
 //
 // Rules: it writes only what changed (the stroke as it moves a quarter pixel, a mark when it moves a
 // tenth of a pixel); its label for screen readers says the weather now and its turns.

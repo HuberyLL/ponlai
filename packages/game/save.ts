@@ -15,7 +15,8 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 //   version of the generator that made its land (island/world/WorldSeed.ts).
 // - `mods`: the mods the game was played with; always empty, as the game loads none.
 // - `systems`: each system's own state, by the system's name (sim/types.ts SimSystems): the clock,
-//   the seeded generator, the list of the dead (each with what they died of), the buildings' count
+//   the seeded generator, the weather (its fronts, its next turn and its chain's streams:
+//   sim/weather.ts), the list of the dead (each with what they died of), the buildings' count
 //   and the piles'.
 // - `things`: each thing there is, `{ id, kind, state }`: the islanders (kind `person`), then the
 //   buildings (kind: the building's kind), then the piles on the ground (kind `pile`), in their
@@ -39,8 +40,8 @@ import { WORLD_GENERATOR, worldName, type WorldName } from '../island/land.ts';
 // is given the kinds it knows (sim/Sim.ts `knowsThing`), which the headless entry point, loading no
 // content, cannot be (its callers only read the save's world).
 //
-// What is not saved: what the app holds rather than the game (the weather, the camera, which page
-// of the record is open), an agent's thought in flight (the islander is asked again once it has
+// What is not saved: what the app holds rather than the game (the camera, which page of the record
+// is open), an agent's thought in flight (the islander is asked again once it has
 // nothing under way, and still holds what it noticed, which only an answer acted on takes) and the
 // player's words no thought has taken yet. Events (sim/events.ts) are not saved: the session hands
 // them on before it saves.
@@ -84,7 +85,7 @@ export const UNREAD_KEY = 'ponlai.game.unread';
 export const OLDER_KEY = 'ponlai.game.format';
 
 /** the number of the save's shape this build writes and reads */
-export const SAVE_FORMAT = 28;
+export const SAVE_FORMAT = 29;
 
 /** The world a save is played on: its name and the version of the generator that made its land. */
 export interface SavedWorld extends WorldName {
@@ -120,8 +121,10 @@ const areNumbers = ( value: unknown, keys: readonly string[] ): boolean => isObj
 function coreSystems( systems: unknown ): systems is SimSystems {
 
 	if ( ! isObject( systems ) ) return false;
-	const { clock, rng, life, buildings, piles } = systems;
-	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) && isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] );
+	const { clock, rng, weather, life, buildings, piles } = systems;
+	return areNumbers( clock, [ 'tick', 'startHour' ] ) && areNumbers( rng, [ 'seed', 'state' ] ) &&
+		isObject( weather ) && Array.isArray( weather.fronts ) && weather.fronts.length > 0 && typeof weather.next === 'number' && areNumbers( weather.streams, [ 'sky', 'wind' ] ) &&
+		isObject( life ) && Array.isArray( life.dead ) && isObject( buildings ) && isObject( buildings.placed ) && areNumbers( piles, [ 'made' ] );
 
 }
 

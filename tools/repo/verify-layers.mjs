@@ -25,9 +25,10 @@
 // node (render/data.ts, island/land.ts, game/sim/index.ts). The render pipeline has a third, its
 // setup entry point (render/setup.ts): what the app needs before the render pipeline's other
 // modules load (the settings, the look, the quality tiers and the render scale they set). It loads
-// in node too. The render pipeline's fourth is its browser entry point (render/browser.ts): the
-// host a running scene takes from a browser page, which only the app layer imports. The game has a
-// third too, its front-end entry point (game/front.ts: the loading screen the app shows before the
+// in node too. Its fourth is its weather entry point (render/weather.ts: the weather's chain the
+// game's rules run), headless too, apart from render/data.ts so the chunk worker does not load it.
+// Its fifth is its browser entry point (render/browser.ts): the host a running scene takes from a
+// browser page, which only the app layer imports. The game has a third too, its front-end entry point (game/front.ts: the loading screen the app shows before the
 // game loads), a browser-side entry point checked as a main one. The modules
 // the app loads on demand are lazy entry points (`lazy`): the main entry points leave them out, so
 // they keep chunks of their own.
@@ -56,7 +57,7 @@
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - Each headless entry point, the setup entry point and every file they load (static imports and
+// - Each headless entry point, the setup and weather entry points and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed

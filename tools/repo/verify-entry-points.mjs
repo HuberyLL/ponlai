@@ -14,8 +14,9 @@
 //
 // What it checks, each a failure when broken:
 // - Each headless entry point (packages/render/data.ts, packages/island/land.ts,
-//   packages/game/sim/index.ts) and the setup entry point (packages/render/setup.ts, which the
-//   headless game loads for its settings) loads in plain node, with its types stripped and nothing
+//   packages/game/sim/index.ts), the setup entry point (packages/render/setup.ts, which the
+//   headless game loads for its settings) and the weather entry point (packages/render/weather.ts,
+//   the weather's chain the game's rules run) loads in plain node, with its types stripped and nothing
 //   installed first, without throwing, and every value name it re-exports is defined once it has
 //   loaded. The main entry points do not load in node, and need not: some of their modules read
 //   `import.meta.env`, which the bundler provides.

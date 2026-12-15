@@ -15,8 +15,8 @@
 // a step too: the step decides where what was there goes, and may say so in the record (its
 // entries are in the same save).
 //
-// Rules: until the game's first public version a change of the save's shape raises SAVE_FORMAT
-// with no step, and older saves are not read. From that version on, every raise comes with its
+// Rules: until the game's first public version a change of the save's shape may raise SAVE_FORMAT
+// with no step, and older saves are then not read. From that version on, every raise comes with its
 // step, and a sample save of each public version (tools/game/saves/) proves the chain reaches
 // today's format: tools/game/verify-save.mjs fails on a sample the chain cannot carry.
 
@@ -26,8 +26,28 @@ export type Migration = ( save: Record<string, unknown> ) => Record<string, unkn
 /** format n to its step to n + 1 */
 export type Migrations = Readonly<Record<number, Migration>>;
 
-/** The game's chain: empty, as no public version has saves to carry over yet. */
-export const MIGRATIONS: Migrations = {};
+/** The game's chain. */
+export const MIGRATIONS: Migrations = {
+	// 28 to 29: the weather became the rules' (sim/weather.ts), saved under `systems.weather`. A game
+	// from before it takes the weather a new game starts with, from its tick: a fair sky at rest
+	// with a gentle wind from the prevailing heading (40), its next turn after the chain's mean hold
+	// (165 game minutes), its streams seeded from the game's seed as WeatherChain.ts
+	// `seededStreams` seeded them when this step was written.
+	28: ( save ) => {
+
+		const systems = save.systems as { clock?: { tick?: unknown }; rng?: { seed?: unknown }; weather?: unknown } | undefined;
+		const tick = systems?.clock?.tick, seed = systems?.rng?.seed;
+		if ( typeof tick !== 'number' || typeof seed !== 'number' ) return save;
+		const wind = () => ( { level: 'gentle', heading: 40 } );
+		systems!.weather = {
+			fronts: [ { start: tick, end: tick, from: 'fair', to: 'fair', fromWind: wind(), toWind: wind() } ],
+			next: tick + 165 * 60,
+			streams: { sky: ( Math.imul( seed ^ 0x5eed, 0x9E3779B1 ) ^ 0x2545F491 ) | 0, wind: ( Math.imul( seed ^ 0x3b1d, 0x85EBCA6B ) ^ 0x68E31DA4 ) | 0 },
+		};
+		return save;
+
+	},
+};
 
 /** A parsed save of format `from` brought to format `to` through `chain`; null when a step is
  * missing, throws or returns no object (the error is reported on the console). */
