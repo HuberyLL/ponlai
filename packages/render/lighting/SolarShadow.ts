@@ -170,6 +170,16 @@ const SOFT_POINTS = 16, SEARCH_POINTS = 8, SOFT_MOST = 8;
 const WIDE_TURN = 5.588238;
 const SOFT_DISK = poissonDisk( SOFT_POINTS, 0x50f7d15 );
 const SEARCH_DISK = poissonDisk( SEARCH_POINTS, 0x5ea2c4 );
+// Far away a widened disk covers few screen pixels: one pixel's footprint on the map spans several
+// texels, so the disk's points are finer than the screen and the resolve's jitter and turning disk
+// already average them over frames. A disk whose radius on screen is under FAR_DISK_PIXELS pixels
+// takes FAR_POINTS points, and a search whose reach is, FAR_SEARCH_POINTS loads: the far sea floor
+// in the game's widest view, where these disks were most of the floor's cost. The penumbra keeps its
+// width; its grain rises where the far disk is chosen. Only a disk the water widened takes it: a dry
+// receiver of the air's map (`spread` 0, the sun's least radius) keeps its disk at any distance.
+const FAR_DISK_PIXELS = 2, FAR_POINTS = 4, FAR_SEARCH_POINTS = 4;
+const FAR_SOFT_DISK = poissonDisk( FAR_POINTS, 0x50f7d4 );
+const FAR_SEARCH_DISK = poissonDisk( FAR_SEARCH_POINTS, 0x5ea24 );
 
 /** A penumbra that widens with the blocker's distance (PCSS: Fernando, "Percentage-Closer Soft
  * Shadows", SIGGRAPH 2005 sketch): `spread` the penumbra's width per metre between the blocker and
@@ -347,9 +357,12 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	// (comparing along it would shadow the pixel outright); a huge but finite one, where the
 	// derivatives straddle a jump such as the refracted entry point at the waterline, passes,
 	// already clamped by receiverGradient.
-	const gradient = receiverGradient( dFdx( sc ), dFdy( sc ) ).toVar();
+	const dx = dFdx( sc ).toVar(), dy = dFdy( sc ).toVar();
+	const gradient = receiverGradient( dx, dy ).toVar();
 	const plane = select( max( abs( gradient.x ), abs( gradient.y ) ).greaterThan( 1e-7 ), gradient, vec2( 0 ) ).toVar();
 	const size = max( mapSize, vec2( 1 ) ).toVar();
+	// a widened disk's texels per screen pixel: the receiver's footprint on the map (FAR_DISK_PIXELS)
+	const footprint = soft || spread ? max( dx.xy.mul( size ).length(), dy.xy.mul( size ).length() ).toVar() : float( 0 );
 	// the disk's turn: a hash of the screen pixel, fixed per pixel; a widened disk's (`soft`,
 	// `spread`) moves on under the temporal modes (WIDE_TURN)
 	const pixel = TEMPORAL && ( soft || spread ) ? screenCoordinate.xy.add( float( jitter.uniforms.ditherIndex ).mul( WIDE_TURN ) ) : screenCoordinate.xy;
@@ -364,13 +377,7 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	// distance gives (`soft`), or the water's path gives (`spread`); its turn, made where the disk is
 	// read (inside the widened disks' branch)
 	const disk = soft || spread ? SOFT_DISK : POISSON_DISK;
-	const makeTurn = (): V2 => {
-
-		const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth )
-			: spread ? clamp( spread, POISSON_RADIUS, SOFT_MOST ).toVar() : null;
-		return vec2( cos( angle ), sin( angle ) ).mul( radius ?? POISSON_RADIUS ).div( size ).toVar();
-
-	};
+	const turnOf = ( radius: F ): V2 => vec2( cos( angle ), sin( angle ) ).mul( radius ).div( size ).toVar();
 	let turn: V2 = vec2( 0 );
 	const compareSample = ( q: V2, compareDepth: F ): F => {
 
@@ -415,17 +422,30 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 	if ( disk !== POISSON_DISK ) {
 
 		// the widened disks: a receiver outside the map or not `active` reads nothing
+		// its radius in texels: the penumbra the blocker's distance gives (`soft`) or the water's path
+		// (`spread`); a disk under FAR_DISK_PIXELS on screen takes the far disk
 		If( inside, () => {
 
-			turn = makeTurn();
-			visibility.assign( mean( disk ) );
+			const radius = soft ? softRadius( sc, plane, size, angle, soft, loadDepth, footprint )
+				: clamp( spread!, POISSON_RADIUS, SOFT_MOST ).toVar();
+			turn = turnOf( radius );
+			const far = radius.lessThan( footprint.mul( FAR_DISK_PIXELS ) );
+			If( soft ? far : far.and( spread!.greaterThan( POISSON_RADIUS ) ), () => {
+
+				visibility.assign( mean( FAR_SOFT_DISK ) );
+
+			} ).Else( () => {
+
+				visibility.assign( mean( disk ) );
+
+			} );
 
 		} );
 		return visibility;
 
 	}
 	// the sun's disk at the tier's points (`setSunShadowFilter`), branched on the uniform
-	turn = makeTurn();
+	turn = turnOf( float( POISSON_RADIUS ) );
 	If( sunDiskPoints.greaterThan( POISSON_POINTS ), () => {
 
 		visibility.assign( mean( MORE_DISK ) );
@@ -450,21 +470,28 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 // texels, at least the sun's disk's and at most the search's reach. Read with textureLoad, which binds no
 // sampler beside the comparisons' (the header). A receiver with no blocker in reach takes the least
 // radius: its disk then finds nothing either.
-function softRadius( sc: V3, plane: V2, size: V2, angle: F, soft: SoftShadow, loadDepth: ( pixel: THREE.Node<'ivec2'> ) => F ): F {
+function softRadius( sc: V3, plane: V2, size: V2, angle: F, soft: SoftShadow, loadDepth: ( pixel: THREE.Node<'ivec2'> ) => F, footprint: F ): F {
 
 	const reach = clamp( float( soft.search ).div( soft.texel ), 1, SOFT_MOST ).toVar();
 	const turn = vec2( cos( angle ), sin( angle ) ).mul( reach ).div( size ).toVar();
-	let total: F = float( 0 ), count: F = float( 0 );
-	for ( const [ px, py ] of SEARCH_DISK ) {
+	const total = float( 0 ).toVar(), count = float( 0 ).toVar();
+	const search = ( points: readonly ( readonly [ number, number ] )[] ) => {
 
-		const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
-		const pixel = ivec2( clamp( sc.xy.add( offset ).mul( size ), vec2( 0 ), size.sub( 1 ) ) );
-		const d = loadDepth( pixel ).toVar();
-		const blocked = step( d, sc.z.add( dot( plane, offset ) ).sub( 1e-6 ) );
-		total = total.add( d.mul( blocked ) );
-		count = count.add( blocked );
+		for ( const [ px, py ] of points ) {
 
-	}
+			const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
+			const pixel = ivec2( clamp( sc.xy.add( offset ).mul( size ), vec2( 0 ), size.sub( 1 ) ) );
+			const d = loadDepth( pixel ).toVar();
+			const blocked = step( d, sc.z.add( dot( plane, offset ) ).sub( 1e-6 ) );
+			total.addAssign( d.mul( blocked ) );
+			count.addAssign( blocked );
+
+		}
+
+	};
+	// a reach under FAR_DISK_PIXELS on screen searches with the far disk's loads
+	If( reach.lessThan( footprint.mul( FAR_DISK_PIXELS ) ), () => search( FAR_SEARCH_DISK ) )
+		.Else( () => search( SEARCH_DISK ) );
 	const blocker = total.div( max( count, 1 ) );
 	const gap = select( count.greaterThan( 0 ), max( sc.z.sub( blocker ), 0 ).mul( soft.depthRange ), float( 0 ) );
 	return clamp( gap.mul( soft.spread ).mul( 0.5 ).div( soft.texel ), POISSON_RADIUS, reach ).toVar();
