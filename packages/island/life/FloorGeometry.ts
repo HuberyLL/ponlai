@@ -24,7 +24,10 @@ import { FloorMesh, ribbon, tube, smoothNormals, ShadeMedium, bakeShade, type Sh
 // Every kind has two levels. The far level is the one the island's views draw: they look down on
 // the floor from tens of metres, where a pixel covers one to a few centimetres of it, so it is the
 // far level that is made to read from above, and the near level adds what a closer view resolves
-// (FloorLife.ts `lodPixels`).
+// (FloorLife.ts `lodPixels`). The two corals have a third, coarser level (`'farthest'`) for a
+// colony a few tens of pixels wide (the island's farthest views): their far level's triangles
+// covered a pixel or two there, and so many triangles that small cost the GPU far more to shade
+// than the pixels they cover (FloorLife.ts `farthest`).
 //
 // The reference sizes (the instance's scale multiplies them):
 //   - tape seagrass (Enhalus acoroides): a clump some 0.5 m across of six shoots, each of three to
@@ -439,15 +442,16 @@ const TABLE = {
 } as const;
 /** Where a table's paler growing rim starts, as a share of the way out from its centre. */
 export const TABLE_RIM = TABLE.rim;
-// the plate's sectors round its rim, near and far (the near level's a multiple of the far's, so a
-// notch on a far vertex is on a near one), and the rings of its top and of its underside
-const TABLE_SECTORS = [ 44, 22 ] as const;
-const TABLE_TOP = [ [ 0.3, 0.6, 0.85, TABLE.rim, 1 ], [ 0.6, TABLE.rim, 1 ] ] as const;
-const TABLE_UNDER = [ [ 0.5, 1 ], [ 1 ] ] as const;
+// the plate's sectors round its rim, near, far and farthest (each level's a multiple of the next's),
+// and the rings of its top and of its underside
+const TABLE_SECTORS = [ 44, 22, 11 ] as const;
+const TABLE_TOP = [ [ 0.3, 0.6, 0.85, TABLE.rim, 1 ], [ 0.6, TABLE.rim, 1 ], [ TABLE.rim, 1 ] ] as const;
+const TABLE_UNDER = [ [ 0.5, 1 ], [ 1 ], [ 1 ] ] as const;
 const TABLE_OUTLINE = ( () => {
 
 	const rng = mulberry32( 0x7ab1 ), ripple = ripples( 0x7ab3, 2, 7, TABLE.ripple );
-	// (each notch's centre on a vertex of both levels' rims, so both cut it whole)
+	// (each notch's centre on a vertex of the near and far levels' rims, so both cut it whole; the
+	// farthest level's rim may pass by one, a pixel or two wide where that level is drawn)
 	const step = TAU / TABLE_SECTORS[ 1 ], notches: { at: number; depth: number }[] = [];
 	for ( let k = 0; k < TABLE.notches; k ++ ) notches.push( { at: Math.round( ( k + rng() * 0.6 ) / TABLE.notches * TAU / step ) * step, depth: TABLE.notch * ( 0.4 + 0.6 * rng() ) } );
 	return { ripple, notches };
@@ -481,11 +485,12 @@ export const TABLE_FORM = ( () => {
 } )();
 
 /** A table Acropora: a thin solid plate of 0.5 m radius on a short stalk (TABLE). aData.w is the way
- * out from the plate's centre to its rim, .z 1 on its top and 0 on its underside. */
-export function tableCoralGeometry( far = false ): THREE.BufferGeometry {
+ * out from the plate's centre to its rim, .z 1 on its top and 0 on its underside. `far`: the far
+ * level, or `'farthest'` the coarsest (the header). */
+export function tableCoralGeometry( far: boolean | 'farthest' = false ): THREE.BufferGeometry {
 
-	const T = TABLE, M = new FloorMesh(), level = far ? 1 : 0, sectors = TABLE_SECTORS[ level ];
-	tube( M, [ new THREE.Vector3( 0, T.foot, 0 ), new THREE.Vector3( 0.01, T.height * 0.5, 0 ), new THREE.Vector3( 0, T.height, 0 ) ], ( t ) => T.stalk[ 0 ] + ( T.stalk[ 1 ] - T.stalk[ 0 ] ) * t * t, far ? 3 : 8, ( t ) => [ 0, FLOOR_PART.STALK, 0.5, t ] );
+	const T = TABLE, M = new FloorMesh(), level = far === 'farthest' ? 2 : far ? 1 : 0, sectors = TABLE_SECTORS[ level ];
+	tube( M, [ new THREE.Vector3( 0, T.foot, 0 ), new THREE.Vector3( 0.01, T.height * 0.5, 0 ), new THREE.Vector3( 0, T.height, 0 ) ], ( t ) => T.stalk[ 0 ] + ( T.stalk[ 1 ] - T.stalk[ 0 ] ) * t * t, level > 0 ? 3 : 8, ( t ) => [ 0, FLOOR_PART.STALK, 0.5, t ] );
 	// a point of the plate at `f` of the way out at angle `a`, on its top or its underside
 	const surf = ( f: number, a: number, side: number ) => {
 
@@ -516,7 +521,8 @@ export function tableCoralGeometry( far = false ): THREE.BufferGeometry {
 //     fork, and out past the outline at the edge, so the outline is ragged and two pieces that
 //     overlap lock into one mat. Near: `count` of them `thick` metres across at the foot, each bent
 //     up along its length; far: fewer, thicker (the far level keeps about the projected area of the
-//     near one's), each a three-sided spike.
+//     near one's), each a three-sided spike; farthest: half the far level's, twice as thick (the
+//     same area), on a coarser canopy.
 // The pieces overlap by about half of their width (FloorLife.ts THICKETS), each turned its own
 // way and with its own outline and height (FloorMaterial.ts `warp`, `tall`), so a stand shows no
 // grid.
@@ -527,11 +533,11 @@ const THICKET = {
 	ripple: 0.15, canopy: 0.7, lumps: 0.5, lumpSize: 0.4,
 	// the bristles, near and far: their count and their radius at the foot (m); their length (m) and
 	// their tip's radius (a share of the foot's)
-	count: [ 300, 130 ], thick: [ 0.016, 0.03 ], length: [ 0.12, 0.26 ], tip: 0.3,
+	count: [ 300, 130, 65 ], thick: [ 0.016, 0.03, 0.06 ], length: [ 0.12, 0.26 ], tip: 0.3,
 } as const;
-// the canopy's sectors round and its rings (shares of the way out), near and far
-const THICKET_SECTORS = [ 48, 24 ] as const;
-const THICKET_RINGS = [ [ 0.2, 0.4, 0.6, 0.78, 0.92, 1 ], [ 0.35, 0.65, 0.88, 1 ] ] as const;
+// the canopy's sectors round and its rings (shares of the way out), near, far and farthest
+const THICKET_SECTORS = [ 48, 24, 12 ] as const;
+const THICKET_RINGS = [ [ 0.2, 0.4, 0.6, 0.78, 0.92, 1 ], [ 0.35, 0.65, 0.88, 1 ], [ 0.5, 1 ] ] as const;
 const thicketOutline = ripples( 0xb4a7, 3, 11, THICKET.ripple );
 // the thicket's height at ( x, z ) (m): level across the top, rounded down at the edge, in hummocks
 function thicketHeight( x: number, z: number ): number {
@@ -545,9 +551,9 @@ function thicketHeight( x: number, z: number ): number {
  * (THICKET).
  * aData.w is, on the canopy, its height as a share of the thicket's, and on a bristle the way from
  * its foot to its tip. */
-export function branchingCoralGeometry( far = false ): THREE.BufferGeometry {
+export function branchingCoralGeometry( far: boolean | 'farthest' = false ): THREE.BufferGeometry {
 
-	const T = THICKET, M = new FloorMesh(), level = far ? 1 : 0, sectors = THICKET_SECTORS[ level ];
+	const T = THICKET, M = new FloorMesh(), level = far === 'farthest' ? 2 : far ? 1 : 0, sectors = THICKET_SECTORS[ level ];
 	const at = ( f: number, a: number ) => {
 
 		const ro = T.radius * thicketOutline( a ) * f, x = Math.cos( a ) * ro, z = Math.sin( a ) * ro;
@@ -558,7 +564,7 @@ export function branchingCoralGeometry( far = false ): THREE.BufferGeometry {
 	disc( M, THICKET_RINGS[ level ], sectors, true, at, shade );
 	band( M, sectors, ( a ) => at( 1, a ), ( a ) => at( 1.03, a ).setY( - T.skirt ), () => [ 0, FLOOR_PART.CANOPY, 0.5, 0 ] );
 	// the bristles
-	const rng = mulberry32( far ? 0xb4a9 : 0xb4a8 ), count = T.count[ level ], thick = T.thick[ level ], up = new THREE.Vector3( 0, 1, 0 );
+	const rng = mulberry32( level === 2 ? 0xb4aa : far ? 0xb4a9 : 0xb4a8 ), count = T.count[ level ], thick = T.thick[ level ], up = new THREE.Vector3( 0, 1, 0 );
 	for ( let k = 0; k < count; k ++ ) {
 
 		const a = k * 2.39996 + ( rng() - 0.5 ) * 0.6, rho = Math.sqrt( ( k + 0.5 ) / count ) * 0.97;
@@ -570,7 +576,7 @@ export function branchingCoralGeometry( far = false ): THREE.BufferGeometry {
 		const length = ( T.length[ 0 ] + ( T.length[ 1 ] - T.length[ 0 ] ) * rng() ) * ( 0.7 + 0.5 * rho );
 		const seed = rng(), tip = foot.clone().addScaledVector( dir, length );
 		const data = ( t: number ): [ number, number, number, number ] => [ 0, FLOOR_PART.BRANCH, seed, t ];
-		if ( far ) spike( M, foot, tip, thick, data );
+		if ( level > 0 ) spike( M, foot, tip, thick, data );
 		else {
 
 			// bent up along its length, as a staghorn's branch turns to the light

@@ -98,6 +98,9 @@ export interface FloorKind {
 	// the model's two levels (`geometry( true )` the far one), the near one drawn while the colony
 	// spans more than `lodPixels` on screen (FloorMaterial.ts LOD_PIXELS if not set)
 	geometry: ( far?: boolean ) => THREE.BufferGeometry; lod?: boolean; lodPixels?: number;
+	// a third, coarser level (FloorGeometry.ts, the corals), drawn while the colony spans fewer than
+	// its `pixels` on screen
+	farthest?: { geometry: () => THREE.BufferGeometry; pixels: number };
 	// a ribbon's full width at scale 1 (m), for the far widening; double-sided ribbons
 	thin?: number; doubleSided?: boolean;
 	// how much of the light a thin leaf lets through (FloorMaterial.ts; a coral lets none)
@@ -242,6 +245,8 @@ const GRASS = [ 0.02, 0.2 ] as const;
 const depthShare = ( d: Range, depth: number ) => smoothstep( d[ 0 ] - 0.5, d[ 0 ] + 0.5, depth ) * ( 1 - smoothstep( d[ 1 ] - 1, d[ 1 ] + 1, depth ) );
 // the square (m) the colonies are kept in for drawing only those in view
 const CELL = 16;
+// a cell's levels in a frame, for a kind with a third (`FloorLife.update`)
+const BOTH = 0, FAR_ONLY = 1, FARTHEST_ONLY = 2;
 // the salt of the hash that keeps a colony at a density under 1
 const THIN_SALT = 0x5eaf;
 // the most a coral kept at a density under 1 grows (`write`)
@@ -310,7 +315,7 @@ const seedOf = ( i: number, j: number, salt: number ) => Math.floor( hash3i( i, 
  * floor makes it (also tools/render/wgsl-build's floor-life entry). */
 export function floorMaterial( K: FloorKind, near: THREE.BufferGeometry, extent: number, shared: Shared, waveMaps: WaveMaps, swell: FloorSwell ): THREE.MeshStandardNodeMaterial {
 
-	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, sway: K.sway, shared, waveMaps, swell } );
+	return makeFloorMaterial( { name: K.name, palette: K.palette, paint: K.paint, thin: K.thin, doubleSided: K.doubleSided, translucency: K.translucency, canopy: K.canopy, lod: K.lod ? { extent, pixels: K.lodPixels ?? LOD_PIXELS, farthest: K.farthest?.pixels } : undefined, baked: near.hasAttribute( 'aLight' ), warp: K.warp, tall: K.tall, lift: K.tiers?.stalk, sway: K.sway, shared, waveMaps, swell } );
 
 }
 
@@ -348,11 +353,13 @@ export function floorKinds(): FloorKind[] {
 		},
 		{
 			name: 'table coral', regrow: true, casts: true, palette: FS.TABLE_CORAL, paint: tablePaint( FS.TABLE_CORAL.rough ), geometry: G.tableCoralGeometry, lod: true, lodPixels: 90,
+			farthest: { geometry: () => G.tableCoralGeometry( 'farthest' ), pixels: 48 },
 			scale: [ 0.6, 2.5 ], radius: 0.5,
 			warp: 0.18, tiers: { ...G.TABLE_FORM, reachAt: G.tableReach, most: TIER_MOST, rise: TIER_RISE },
 		},
 		{
 			name: 'branching coral', regrow: true, palette: FS.BRANCHING_CORAL, paint: thicketPaint( FS.BRANCHING_CORAL.rough ), geometry: G.branchingCoralGeometry, lod: true, lodPixels: 320,
+			farthest: { geometry: () => G.branchingCoralGeometry( 'farthest' ), pixels: 80 },
 			scale: [ 0.45, 1.5 ], radius: 1,
 			warp: 0.2, tall: 0.2,
 		},
@@ -475,6 +482,13 @@ export class FloorLife {
 	// enough to want it, copied each frame, and which they were, `nearList`), and its model's
 	// bounding radius at scale 1 (m)
 	private readonly nearMeshes: ( THREE.Mesh | null )[] = [];
+	// a kind with a third level (`farthest`): its mesh and its own instances, and each cell's least
+	// and greatest scale (`cellScales`, two floats a cell) and level in the last frame (`cellLevels`:
+	// FAR_ONLY, FARTHEST_ONLY or both)
+	private readonly farthestMeshes: ( THREE.Mesh | null )[] = [];
+	private readonly farthestAttrs: ( Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute> | null )[] = [];
+	private readonly cellScales: Float32Array[] = [];
+	private readonly cellLevels: Uint8Array[] = [];
 	private readonly nearAttrs: ( Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute> | null )[] = [];
 	private readonly nearList: { index: Int32Array; count: number }[] = [];
 	// each kind's reach round its place at scale 1 (m): its model's bounding sphere's, with its outline
@@ -522,6 +536,8 @@ export class FloorLife {
 				this.nearAttrs.push( null );
 				this.nearList.push( { index: new Int32Array( 0 ), count: 0 } );
 				this.nearMeshes.push( null );
+				this.farthestMeshes.push( null );
+				this.farthestAttrs.push( null );
 				const own = floorPlants( K, near, extent, laid.sites[ i ], { shared, waveMaps, swell: this.swell, density } );
 				this.plants.push( own.plants );
 				this.plantKinds.push( own.kind );
@@ -537,7 +553,7 @@ export class FloorLife {
 			const nearAttrs = K.lod ? { iPlace: attr(), iTurn: attr(), iVary: attr() } : null;
 			this.nearAttrs.push( nearAttrs );
 			this.nearList.push( { index: new Int32Array( K.lod ? room : 0 ), count: 0 } );
-			// a mesh over `base`, its level (0 near, 1 far) in `aLod` for a kind with two levels, over
+			// a mesh over `base`, its level (0 near, 1 far, 2 farthest) in `aLod` for a kind with levels, over
 			// its instances
 			const meshOf = ( base: THREE.BufferGeometry, level: number, instances = attrs ) => {
 
@@ -559,6 +575,9 @@ export class FloorLife {
 
 			};
 			this.nearMeshes.push( nearAttrs ? meshOf( near, 0, nearAttrs ) : null );
+			const farthestAttrs = K.farthest ? { iPlace: attr(), iTurn: attr(), iVary: attr() } : null;
+			this.farthestAttrs.push( farthestAttrs );
+			this.farthestMeshes.push( farthestAttrs ? meshOf( K.farthest!.geometry(), 2, farthestAttrs ) : null );
 			return meshOf( K.lod ? K.geometry( true ) : near, 1 );
 
 		} );
@@ -692,6 +711,15 @@ export class FloorLife {
 			const mesh = this.meshes[ i ], to = this.attrs[ i ];
 			if ( ! mesh || ! to ) return;
 			const from = this.store[ i ], cells = this.cells[ i ], seen = this.seen[ i ];
+			// a kind with a third level sorts its cells by the sizes their colonies may span on screen
+			// (with a margin for a camera that moves after the update): a cell whose colonies are all
+			// above the farthest level's pixels goes to the far mesh alone, one whose colonies are all
+			// below to the farthest mesh alone, one between to both, and the material picks each
+			// colony's level exactly (the farthest views see nearly every cell at the farthest level,
+			// and a far level drawn over them spent its vertices on the colonies it collapsed)
+			const farthest = this.farthestMeshes[ i ], farthestTo = this.farthestAttrs[ i ];
+			const levels = this.cellLevels[ i ], scales = this.cellScales[ i ];
+			const span = farthest ? this.lodExtents[ i ] / ( this.kinds[ i ].farthest!.pixels * pixelAngle ) : 0;
 			let count = 0, same = true;
 			for ( let c = 0; c < cells.length; c ++ ) {
 
@@ -699,28 +727,42 @@ export class FloorLife {
 				if ( ! this.frustum.intersectsSphere( sphere ) ) continue;
 				if ( count >= seen.count || seen.list[ count ] !== c ) same = false;
 				seen.list[ count ++ ] = c;
+				if ( ! farthest ) continue;
+				// (a colony spans fewer than the pixels while its distance is above span times its scale)
+				const d = sphere.center.distanceTo( eye ), near = Math.max( d - sphere.radius, 0 ), far = d + sphere.radius;
+				const level = near > span * scales[ c * 2 + 1 ] * 1.25 ? FARTHEST_ONLY : far * 1.25 < span * scales[ c * 2 ] ? FAR_ONLY : BOTH;
+				if ( levels[ c ] !== level ) same = false;
+				levels[ c ] = level;
 
 			}
 			if ( count !== seen.count ) same = false;
 			seen.count = count;
 			if ( ! same ) {
 
-				let n = 0;
-				for ( let k = 0; k < count; k ++ ) {
+				// the cells' colonies copied, in their order, into a mesh's instances
+				const copy = ( into: THREE.Mesh, to: Record<'iPlace' | 'iTurn' | 'iVary', THREE.InstancedBufferAttribute>, skip: number ) => {
 
-					const C = cells[ seen.list[ k ] ];
-					for ( const key of [ 'iPlace', 'iTurn', 'iVary' ] as const ) ( to[ key ].array as Float32Array ).set( from[ key ].subarray( C.start * 4, ( C.start + C.count ) * 4 ), n * 4 );
-					n += C.count;
+					let n = 0;
+					for ( let k = 0; k < count; k ++ ) {
 
-				}
-				for ( const a of Object.values( to ) ) {
+						if ( farthest && levels[ seen.list[ k ] ] === skip ) continue;
+						const C = cells[ seen.list[ k ] ];
+						for ( const key of [ 'iPlace', 'iTurn', 'iVary' ] as const ) ( to[ key ].array as Float32Array ).set( from[ key ].subarray( C.start * 4, ( C.start + C.count ) * 4 ), n * 4 );
+						n += C.count;
 
-					a.clearUpdateRanges();
-					a.addUpdateRange( 0, n * 4 );
-					a.needsUpdate = true;
+					}
+					for ( const a of Object.values( to ) ) {
 
-				}
-				( mesh.geometry as THREE.InstancedBufferGeometry ).instanceCount = n;
+						a.clearUpdateRanges();
+						a.addUpdateRange( 0, n * 4 );
+						a.needsUpdate = true;
+
+					}
+					( into.geometry as THREE.InstancedBufferGeometry ).instanceCount = n;
+
+				};
+				copy( mesh, to, FARTHEST_ONLY );
+				if ( farthest && farthestTo ) copy( farthest, farthestTo, FAR_ONLY );
 
 			}
 			// a kind's near level draws only the colonies near enough to want it, copied in their
@@ -790,6 +832,26 @@ export class FloorLife {
 			this.store[ i ] = laid.store[ i ];
 			this.cells[ i ] = laid.cells[ i ];
 			this.seen[ i ] = { list: new Int32Array( laid.cells[ i ].length ), count: - 1 };
+			if ( K.farthest ) {
+
+				const scales = new Float32Array( laid.cells[ i ].length * 2 ), place = laid.store[ i ].iPlace;
+				laid.cells[ i ].forEach( ( C, c ) => {
+
+					let lo = Infinity, hi = 0;
+					for ( let k = C.start; k < C.start + C.count; k ++ ) {
+
+						lo = Math.min( lo, place[ k * 4 + 3 ] );
+						hi = Math.max( hi, place[ k * 4 + 3 ] );
+
+					}
+					scales[ c * 2 ] = lo;
+					scales[ c * 2 + 1 ] = hi;
+
+				} );
+				this.cellScales[ i ] = scales;
+				this.cellLevels[ i ] = new Uint8Array( laid.cells[ i ].length );
+
+			}
 			this.shown[ K.name ] = laid.counts[ i ];
 			// (the near level's copies are taken again)
 			this.nearList[ i ].count = - 1;
