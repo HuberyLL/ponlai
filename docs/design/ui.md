@@ -308,14 +308,17 @@ layer's, merged in `app/Graphics.ts`: `packages/render/GraphicsOptions.ts`,
   (种子 tide-moon 中), one brush stroke that fills with the load, and one line in 苍: the step under
   way in plain words, with its count where it has one, and the exact percentage. The steps: 准备
   (until the land is known), 生成地形 128 / 331 (the world's chunks; 载入地形 when they come from
-  the cache), 启动渲染, 构建岛屿, 编译着色器 42 / 97 (the warm-up's compiles), 进入世界.
+  the cache), 启动渲染, 布置天光, 铺展地面, 构建岛屿, 种植草木, 铺开海面, 编译着色器 42 / 97 (the
+  warm-up's compiles), 进入世界.
 - The map fills in as the world is generated: the land's outline first, faint, then each chunk's
   tile as it arrives, nearest the island view's pivot first, in the colours of its ground (the sea
   天水碧 in the shallows fading into the screen's dark with depth, sand 象牙, meadow 竹青, rock
   苍), lit by its relief. A world from the cache draws whole at once.
 - The progress is real: the stroke moves only when a piece of the load completes (a chunk, a stage,
-  a compile), each piece at its measured share of a new world's load, and never between. Avoid a
-  timer or a spinner: a slow step reads as slow.
+  a compile), each piece at its measured share of the load, and never between and never back. A
+  new world and a world from the cache have shares of their own, since reading the chunks takes a
+  second where generating them takes most of the wait. Avoid a timer or a spinner: a slow step
+  reads as slow.
 - The same screen covers a new world, 继续 from the title alone, and the reload a setting asks for;
   the title's choice puts the world's face over the page at once, before the reload.
 
