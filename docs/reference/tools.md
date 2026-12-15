@@ -53,6 +53,7 @@ Contents:
 | Serve this worktree's app, or another commit's, without a port clash | `tools/kit/serve.mjs` |
 | Capture one screenshot of the app, with its diagnostics (`--headed`: on the real display, for what follows its refresh) | `tools/kit/capture.mjs` |
 | Read a value from the running page (a diagnostic, a uniform, a timing, the pipelines an action builds) | `tools/kit/probe.mjs` |
+| What a page's load spends its main thread on, function by function (a stage of the start, the first frame) | `tools/kit/probe.mjs --cpu-profile` |
 | Diff, crop, lay out, average or measure captures, or check two captures for flicker; how much structure a cloud deck shows (`stats --deck`) | `tools/kit/img.py` |
 | Measure two overview captures region by region | `tools/kit/compare-captures.py` |
 | Capture a set of paused views and check it against a commit's references | `tools/kit/parity/capture-set.mjs` |

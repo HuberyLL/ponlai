@@ -91,7 +91,7 @@ export const PLAY = flags.has( '--play' );
 export const INSTRUMENTS = opt( 'instruments', '' );
 if ( INSTRUMENTS && ! [ 'metal', 'hitches' ].includes( INSTRUMENTS ) ) throw new Error( '--instruments metal | hitches' );
 // --cpu-profile: the page's main thread sampled over each scene's window, written as a .cpuprofile
-// and summed per function (cpuprofile.mjs; docs/reference/profile-frame.md, CPU profile)
+// and summed per function (tools/kit/cpuprofile.mjs; docs/reference/profile-frame.md, CPU profile)
 export const CPU_PROFILE = flags.has( '--cpu-profile' );
 export const MOTION = opt( 'motion', DISPLAY || PLAY ? 'user' : 'orbit' );
 if ( ! [ 'user', 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--motion user | orbit | none' );

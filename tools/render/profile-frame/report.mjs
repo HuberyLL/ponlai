@@ -71,7 +71,7 @@ function stutterLines( scenes ) {
 
 }
 
-// The CPU profile's section (cpuprofile.mjs): per scene, its file and the functions with the most
+// The CPU profile's section (tools/kit/cpuprofile.mjs): per scene, its file and the functions with the most
 // self and total time per frame.
 function cpuProfileLines( scenes ) {
 
