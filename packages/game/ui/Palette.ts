@@ -5,9 +5,10 @@
 // `paint`), and code that blends them (a need's bar running low) reads them here.
 //
 // The colour-vision modes (the settings' 色盲模式, docs/design/ui.md, Colour vision) replace the
-// state colours that a dichromat would confuse: 朱 (alerts, a bar running low) against the need bars'
-// 琥珀 and 天水碧. Red-green vision (protan, deutan) takes 雪青 for alerts and 碧色 for hydration;
-// blue-yellow vision (tritan) takes 缃色 for satiety. Each pair of state colours stays at least
+// state colours that a dichromat would confuse: 朱 (alerts, a bar running low) and the need bars'
+// 杏黄, 霁青 and 丁香, which are equally light. Red-green vision (protan, deutan) takes 雪青 for alerts,
+// 琥珀 for satiety, 碧色 for hydration and 蕈紫 for energy; blue-yellow vision (tritan) takes 缃色 for
+// satiety and 雪青 for energy. Each pair of state colours stays at least
 // MIN_STATE_DIFFERENCE apart (CIEDE2000) under the simulation of that vision and under normal
 // vision (tools/game/verify-palette.mjs). The other colours (the whites, 黛, 苍, 金) are told apart
 // by lightness and stay.
@@ -25,12 +26,16 @@ export const PALETTE = {
 	cang: '#8A9D9E',
 	/** 金: selection only */
 	jin: '#EACD76',
-	/** 琥珀: the satiety bar */
-	hupo: '#CA6924',
-	/** 天水碧: the hydration bar */
-	tianshuibi: '#5AA4AE',
+	/** 杏黄: the satiety bar */
+	xinghuang: '#FFA631',
+	/** 霁青: the hydration bar */
+	jiqing: '#63BBD0',
+	/** 丁香: the energy bar */
+	dingxiang: '#CCA4E3',
 	/** 朱: alerts, shortages */
 	zhu: '#ED5736',
+	/** 天水碧: the map's shallows */
+	tianshuibi: '#5AA4AE',
 	/** 象牙: the map's sand */
 	xiangya: '#EEDEB0',
 	/** 竹青: the map's meadow */
@@ -44,18 +49,19 @@ export type Palette = Readonly<Record<PaletteColour, string>>;
 export const COLOUR_VISION = [ 'off', 'protan', 'deutan', 'tritan' ] as const;
 export type ColourVision = typeof COLOUR_VISION[ number ];
 
-// (red-green: 雪青 #B0A4E3 for alerts, 碧色 #1BD1A5 for hydration; blue-yellow: 缃色 #F0C239 for satiety)
-const RED_GREEN = { zhu: '#B0A4E3', tianshuibi: '#1BD1A5' };
+// (red-green: 雪青 #B0A4E3 for alerts, 琥珀 #CA6924 for satiety, 碧色 #1BD1A5 for hydration, 蕈紫 #815C94 for energy; blue-yellow: 缃色 #F0C239 for satiety, 雪青 for energy)
+const RED_GREEN = { zhu: '#B0A4E3', xinghuang: '#CA6924', jiqing: '#1BD1A5', dingxiang: '#815C94' };
 const VISION: Readonly<Record<ColourVision, Palette>> = {
 	off: PALETTE,
 	protan: { ...PALETTE, ...RED_GREEN },
 	deutan: { ...PALETTE, ...RED_GREEN },
-	tritan: { ...PALETTE, hupo: '#F0C239' },
+	tritan: { ...PALETTE, xinghuang: '#F0C239', dingxiang: '#B0A4E3' },
 };
 
 /** The state colours that must be told apart: alerts against the need bars and the text, and the bars from each other. */
 export const STATE_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )[] = [
-	[ 'zhu', 'hupo' ], [ 'zhu', 'tianshuibi' ], [ 'zhu', 'gao' ], [ 'zhu', 'jin' ], [ 'hupo', 'tianshuibi' ],
+	[ 'zhu', 'xinghuang' ], [ 'zhu', 'jiqing' ], [ 'zhu', 'dingxiang' ], [ 'zhu', 'gao' ], [ 'zhu', 'jin' ],
+	[ 'xinghuang', 'jiqing' ], [ 'xinghuang', 'dingxiang' ], [ 'jiqing', 'dingxiang' ],
 ];
 /** The least CIEDE2000 difference between a pair of state colours in a colour-vision mode. */
 export const MIN_STATE_DIFFERENCE = 20;

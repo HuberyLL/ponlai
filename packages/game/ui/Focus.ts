@@ -387,8 +387,10 @@ export class Focus {
 		style.rim = leafy ? 0.16 : 0.22;
 		style.glow = leafy ? 0.2 : 0.34;
 		style.shade = leafy ? 0 : 0.26;
-		style.behind = s.kind === 'person' ? 0.24 : leafy ? 0.035 : 0.14;
-		style.bias = s.kind === 'person' ? 0.35 : 0.5;
+		// (an outcrop is bedded in the ground: what lies under it is no part of what is pointed at)
+		const bedded = s.resource?.kind === 'stone';
+		style.behind = bedded ? 0 : s.kind === 'person' ? 0.24 : leafy ? 0.035 : 0.14;
+		style.bias = bedded ? 0.1 : s.kind === 'person' ? 0.35 : 0.5;
 		highlight.style( k, ease( slot.strength ) * ( FAINT + ( 1 - FAINT ) * ease( slot.chosen ) ), style );
 
 	}

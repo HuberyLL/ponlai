@@ -3,8 +3,9 @@ import { css, el, svgEl } from './dom.ts';
 // The soft dimming under words that stand over the scene, which follows how bright the scene is.
 //
 // The soft dimming under words that stand over the scene (docs/design/ui.md, Veils): the scene behind
-// them, put through a tone curve that holds its highlights down and leaves its
-// darks as they are. White sand comes down to a middle grey the words read on; a dark grove hardly
+// them, its brightness put through a tone curve that holds the highlights down and leaves the
+// darks as they are. The colour is scaled by the same share, never curved channel by channel, which
+// turns sunlit sand green and moonlit sand brown. White sand comes down to a middle grey the words read on; a dark grove hardly
 // changes, so no black patch shows in it. Over a card
 // and an explanation it is blurred a little as well; at the screen's edges it is not (a blurred strip
 // of meadow reads as fog). Its strength falls off to nothing over EDGE on every side
@@ -14,6 +15,8 @@ import { css, el, svgEl } from './dom.ts';
 // (backdrop-filter sees only what is inside such an ancestor), so whatever holds a veil fades the
 // veil and its words each alone, never their parent. `tones` is called once, on the interface's root,
 // before a veil shows: ui.css names its curves.
+
+const LUMA = '0.2126 0.7152 0.0722';
 
 // each curve's display value out for a value in of 0, 0.1, .. 1
 const TONES: Readonly<Record<string, readonly number[]>> = {
@@ -28,9 +31,14 @@ export function tones( root: Element ): void {
 	const svg = svgEl( 'svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' }, root );
 	for ( const [ id, curve ] of Object.entries( TONES ) ) {
 
+		// what share of its light each brightness keeps: the curve over its own input, laid over the colour
+		const share = curve.map( ( out, i ) => out / ( i / 10 ) );
+		share[ 0 ] = 2 * share[ 1 ] - share[ 2 ];
 		const filter = svgEl( 'filter', { id, x: '0', y: '0', width: '1', height: '1', 'color-interpolation-filters': 'sRGB' }, svg );
-		const transfer = svgEl( 'feComponentTransfer', {}, filter );
-		for ( const c of [ 'R', 'G', 'B' ] as const ) svgEl( `feFunc${ c }`, { type: 'table', tableValues: curve.join( ' ' ) }, transfer );
+		svgEl( 'feColorMatrix', { type: 'matrix', values: `${ `${ LUMA } 0 0 `.repeat( 3 ) }0 0 0 0 1`, result: 'light' }, filter );
+		const transfer = svgEl( 'feComponentTransfer', { in: 'light', result: 'share' }, filter );
+		for ( const c of [ 'R', 'G', 'B' ] as const ) svgEl( `feFunc${ c }`, { type: 'table', tableValues: share.map( ( v ) => v.toFixed( 3 ) ).join( ' ' ) }, transfer );
+		svgEl( 'feBlend', { in: 'SourceGraphic', in2: 'share', mode: 'multiply' }, filter );
 
 	}
 

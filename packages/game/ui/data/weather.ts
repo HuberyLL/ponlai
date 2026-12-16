@@ -5,18 +5,17 @@ import type { Catalogue } from '../i18n/i18n.ts';
 
 // The kinds of weather the player is shown, and how the live icon draws each.
 //
-// The kinds of weather the player is shown (docs/design/ui.md, Weather forecast): 晴 (clear and fair: a third of
-// the sky in small cloud is still a fine day), 多云 (the parked cloudy) and 阴 (the parked overcast), with night faces for 晴 (the moon) and
-// 多云 (the moon behind cloud). The parked kinds (雨, 风暴, 雾) join as rows when their weathers
+// The kinds of weather the player is shown (docs/design/ui.md, Weather forecast): 晴 (clear), 少云 (fair: a
+// third of the sky in small cloud), 多云 (the parked cloudy) and 阴 (the parked overcast), with night faces for 晴 (the moon),
+// 少云 and 多云 (the moon by a cloud, and behind it). The parked kinds (雨, 风暴, 雾) join as rows when their weathers
 // return (packages/render/sky/Weather.ts PARKED_WEATHER); until then a wet sky loaded in a debug build shows
 // as the nearest kind, 阴.
 //
 // Each kind says how the live icon draws it (Forecast.ts blends the kinds of a front by these
 // numbers, so a new kind needs no new code there): `light` whether the sun (or moon) shows, `cover`
 // how far its cloud has taken the sky (the light shrinks toward the upper left behind it), `cloud`
-// where its cloud sits (the cloud's offset in the icon's units; null: none) and `back` whether a
-// second cloud stands behind. `rank` orders kinds from fine to bad: of two turns of the forecast
-// too close to show both, the worse one stays. A kind's name is the catalogue's (i18n/zh-CN.json
+// where its cloud sits and its size (the cloud's offset in the icon's units; null: none) and `back` whether a
+// second cloud stands behind. A kind's name is the catalogue's (i18n/zh-CN.json
 // `weather.kind`, by id), following the interface's language.
 
 type KindId = keyof Catalogue[ 'weather' ][ 'kind' ];
@@ -26,11 +25,10 @@ export interface WeatherKind {
 	name: string;
 	/** the engine's skies this kind shows */
 	engine: readonly WeatherName[];
-	rank: number;
 	/** its icon by day, and by night when it has a night face (Icons.ts) */
 	icon: string;
 	night?: string;
-	live: { light: number; cover: number; cloud: readonly [ number, number ] | null; back: number };
+	live: { light: number; cover: number; cloud: readonly [ x: number, y: number, size: number ] | null; back: number };
 }
 
 const kind = ( k: Omit<WeatherKind, 'name'> ): WeatherKind => {
@@ -41,9 +39,10 @@ const kind = ( k: Omit<WeatherKind, 'name'> ): WeatherKind => {
 };
 
 export const WEATHER_KINDS: readonly WeatherKind[] = [
-	kind( { id: 'clear', engine: [ 'clear', 'fair' ], rank: 0, icon: 'sun', night: 'moon', live: { light: 1, cover: 0, cloud: null, back: 0 } } ),
-	kind( { id: 'cloudy', engine: [ 'cloudy' ], rank: 1, icon: 'cloud', night: 'cloudNight', live: { light: 1, cover: 1, cloud: [ 2, 7 ], back: 0 } } ),
-	kind( { id: 'overcast', engine: [ 'overcast' ], rank: 2, icon: 'overcast', live: { light: 0, cover: 1, cloud: [ - 1, 7 ], back: 1 } } ),
+	kind( { id: 'clear', engine: [ 'clear' ], icon: 'sun', night: 'moon', live: { light: 1, cover: 0, cloud: null, back: 0 } } ),
+	kind( { id: 'fair', engine: [ 'fair' ], icon: 'fair', night: 'fairNight', live: { light: 1, cover: 0.45, cloud: [ 10.5, 15, 0.66 ], back: 0 } } ),
+	kind( { id: 'cloudy', engine: [ 'cloudy' ], icon: 'cloud', night: 'cloudNight', live: { light: 1, cover: 1, cloud: [ 2, 7, 1 ], back: 0 } } ),
+	kind( { id: 'overcast', engine: [ 'overcast' ], icon: 'overcast', live: { light: 0, cover: 1, cloud: [ - 1, 7, 1 ], back: 1 } } ),
 ];
 
 /** The kind a sky of the engine shows as (a wet sky: the nearest kind, 阴). */

@@ -6,16 +6,16 @@ import { Veil } from './Veil.ts';
 
 // The explanation of what is under the pointer: one flat box for the whole interface.
 //
-// The explanation of what is under the pointer (docs/design/ui.md, Explanations): a name and at most
-// three sentences, flat on the screen beside the thing explained, whatever part of the interface it is
-// in. A term with a fine stroke under it has an explanation of its own, which opens over the first
+// The explanation of what is under the pointer (docs/design/ui.md, Explanations): a name with its
+// exact value, and one or two short sentences, flat on the screen beside the thing explained,
+// whatever part of the interface it is in. A term with a fine stroke under it has an explanation of its own, which opens over the first
 // when the pointer rests on it, so depth is reached by pointing and nothing is listed.
 //
 // `on` gives an element its explanation. It opens after DELAY, at once when another was open just
 // before (moving along a row of bars reads them one after another), and stays GRACE after the
 // pointer leaves, so the pointer can cross to the box and its terms.
 
-const DELAY = 140, GRACE = 220, WIDTH = 292, GAP = 38, EDGE = 46;
+const DELAY = 140, GRACE = 220, WIDTH = 270, GAP = 38, EDGE = 46;
 
 interface Box { root: HTMLElement; veil: Veil; body: HTMLElement; from: Element; left: number; top: number; width: number; height: number; gone: boolean }
 
@@ -94,9 +94,11 @@ export class Explain {
 		const root = el( 'div', 'pl-explain', this.root );
 		const veil = new Veil( root, 'deep', EDGE );
 		const body = el( 'div', 'body', root );
-		el( 'div', 'name pl-title', body, what.name );
+		const title = el( 'div', 'title', body );
+		el( 'span', 'name pl-title', title, what.name );
+		if ( what.value ) el( 'span', 'value pl-num', title, what.value );
 		for ( const line of what.lines ) this.write( el( 'p', '', body ), line, depth );
-		css( body, 'width', `${ depth === 0 ? WIDTH : WIDTH - 40 }px` );
+		css( body, 'max-width', `${ WIDTH }px` );
 		const { k } = this.shared, r = from.getBoundingClientRect(), part = ( this.parts.get( from ) ?? from ).getBoundingClientRect(), w = innerWidth / k, h = innerHeight / k;
 		const width = body.offsetWidth, height = body.offsetHeight;
 		const a = { left: part.left / k, right: part.right / k, top: r.top / k, bottom: r.bottom / k };

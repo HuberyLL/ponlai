@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import { at, buildingMaterial, hashAt, LOG, PropBuilder } from '../view/Props.ts';
 import type { Villager } from '../sim/types.ts';
 import { stage, type Reading } from './Body.ts';
-import { CARD_STYLES, type Cards } from './Card.ts';
 import { staged } from './CardContent.ts';
 import { el, flag } from './dom.ts';
 import type { Events } from './Events.ts';
@@ -13,8 +12,8 @@ import type { UiShared } from './Shared.ts';
 
 // The interface prototype's panel: puts the island in a situation so its interface can be tried.
 //
-// The interface prototype's panel (`prototype` in the address), at the bottom left: the card's style,
-// a situation (someone hungry, cold and ill; several standing together; in the bamboo; on the white
+// The interface prototype's panel (`prototype` in the address), at the bottom left: a
+// situation (someone hungry, cold and ill; several standing together; in the bamboo; on the white
 // sand; a tree, a stone, a pile and a chest side by side), the hour, the camera's distance and an
 // event. What it stages of a body is laid over the readings (Body.ts `stage`), never written to the
 // simulation; it does move islanders, place a chest and set the clock, so the prototype's address
@@ -22,7 +21,7 @@ import type { UiShared } from './Shared.ts';
 
 const t = ( key: string ) => lookup( key, key );
 
-interface Parts { cards: Cards; focus: Focus; flight: Flight; events: Events; scene: THREE.Scene }
+interface Parts { focus: Focus; flight: Flight; events: Events; scene: THREE.Scene }
 
 const WOOD_AT = { x: 0, z: 0 };
 const HOURS = { morning: 10, noon: 12.6, dusk: 17.75, night: 22.5 };
@@ -70,11 +69,6 @@ export class Lab {
 			} );
 
 		};
-		choices( 'lab.card', CARD_STYLES, ( k ) => t( `lab.style.${ k }` ), ( k ) => {
-
-			parts.cards.style = k;
-
-		}, parts.cards.style );
 		choices( 'lab.scene', [ 'calm', 'ill', 'crowd', 'grove', 'sand', 'things' ], ( k ) => t( `lab.scenes.${ k }` ), ( k ) => this.situation( k ), 'calm' );
 		choices( 'lab.time', [ 'morning', 'noon', 'dusk', 'night' ], ( k ) => t( `lab.times.${ k }` ), ( k ) => this.hour( HOURS[ k ] ), 'morning' );
 		choices( 'lab.camera', [ 'near', 'middle', 'far' ], ( k ) => t( `lab.cameras.${ k }` ), ( k ) => this.distance( k ), 'middle' );

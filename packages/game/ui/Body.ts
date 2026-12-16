@@ -2,8 +2,7 @@ import { LOW_NEED, CRITICAL_NEED } from '../sim/needs.ts';
 import { needs as needDefs } from '../sim/registry.ts';
 import type { EntityId, Items, Villager } from '../sim/types.ts';
 import { needLook } from './data/needs.ts';
-import { mix, type Palette } from './Palette.ts';
-import type { UiShared } from './Shared.ts';
+import { mix, type Palette, type PaletteColour } from './Palette.ts';
 
 // What the interface reads of an islander's body: its gauges, and what is wrong with it now.
 //
@@ -56,8 +55,10 @@ export function troubles( r: Reading ): Trouble[] {
 
 }
 
-/** A need's bar: its own colour, blending to the alerts' as it runs low. */
-export const needColour = ( shared: UiShared, need: string, value: number ): string =>
-	mix( shared.palette[ needLook( need ).colour ], shared.palette.zhu, ( LOW_NEED - value ) / ( LOW_NEED - CRITICAL_NEED ) );
+// how far above its red line a bar begins to turn
+const TURNING = LOW_NEED - CRITICAL_NEED;
+/** A bar's colour: its own, turning to the alerts' over the last stretch above its red line. */
+const turning = ( palette: Palette, own: PaletteColour, value: number, line: number ): string => mix( palette[ own ], palette.zhu, ( line + TURNING - value ) / TURNING );
 
-export const healthColour = ( palette: Palette, value: number ): string => value < LOW_HEALTH ? palette.zhu : palette.gao;
+export const needColour = ( palette: Palette, need: string, value: number ): string => turning( palette, needLook( need ).colour, value, CRITICAL_NEED );
+export const healthColour = ( palette: Palette, value: number ): string => turning( palette, 'gao', value, LOW_HEALTH );

@@ -133,7 +133,7 @@ export class GameUi {
 		root.lang = locale;
 		tones( root );
 		const edges = el( 'div', 'pl-edges', root );
-		for ( const part of [ 'top', 'record', 'speak', 'mallet' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
+		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
 		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
@@ -144,7 +144,7 @@ export class GameUi {
 		this.flight = new Flight( context.camera, context.canvas );
 		this.explain = new Explain( root, shared );
 		this.hint = new Hint( root, shared, this.focus, this.people.space );
-		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, shared, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
+		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
 		this.events = new Events( hud, shared, this.focus, this.flight );
@@ -165,7 +165,7 @@ export class GameUi {
 		} );
 		// (the explanations over all of it)
 		root.appendChild( this.explain.root );
-		this.lab = options.has( 'prototype' ) ? new Lab( root, shared, { cards: this.cards, focus: this.focus, flight: this.flight, events: this.events, scene: context.scene } ) : null;
+		this.lab = options.has( 'prototype' ) ? new Lab( root, shared, { focus: this.focus, flight: this.flight, events: this.events, scene: context.scene } ) : null;
 		this.focus.able = () => this.placement.armed === null && ! this.record.open && ! this.away;
 		// a change of language: the lists the parts drew from the rows' words are drawn again
 		onLanguage( () => {

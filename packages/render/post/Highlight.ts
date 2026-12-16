@@ -25,9 +25,10 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 // - Light: two draws on the canvas. The first multiplies the image up (`gain`), which keeps the
 //   object's texture and shading; the second lays the pale colour over it (`lift`, `rim`, `glow`),
 //   which shows in deep shadow, where a product of nothing is nothing. What is hidden behind
-//   something shows as a faint flat shape of the same colour (`behind`). On sand in the sun nothing
-//   can grow brighter than the ground, so the image also dims a little round the object (`shade`),
-//   in a ring outside the glow; on dark ground that hardly shows.
+//   something shows as a faint flat shape of the same colour (`behind`); with `behind` 0 the object
+//   ends where it is hidden, as an outcrop does at the ground it is bedded in. On sand in the sun
+//   nothing can grow brighter than the ground, so the image also dims a little round the object
+//   (`shade`), in a ring outside the glow; on dark ground that hardly shows.
 //
 // Rules: the copies are the pass's own scene, never the world's, so nothing else draws them.
 
@@ -48,7 +49,7 @@ export interface HighlightStyle {
 	glow: number;
 	/** how much the image dims round the object */
 	shade: number;
-	/** the colour of the object's shape where something hides it */
+	/** the colour of the object's shape where something hides it; 0: it ends there, rim and glow with it */
 	behind: number;
 	/** metres of grace before a surface in front hides the object */
 	bias: number;
@@ -87,6 +88,8 @@ class Highlight {
 	private graph: FrameGraph<unknown> | null = null;
 	private readonly channel = uniform( 0 ).onObjectUpdate( ( { object } ) => slotOf( object ) );
 	private readonly bias = uniform( 0 ).onObjectUpdate( ( { object } ) => this.slots[ slotOf( object ) ].bias );
+	// whether what hides it counts as covered (1) or the object ends there (0)
+	private readonly whole = uniform( 1 ).onObjectUpdate( ( { object } ) => this.slots[ slotOf( object ) ].shape.value.y > 0 ? 1 : 0 );
 
 	constructor() {
 
@@ -217,12 +220,12 @@ class Highlight {
 		m.blendDst = m.blendDstAlpha = THREE.OneFactor;
 		m.fog = false;
 		m.toneMapped = false;
-		const { channel, bias } = this, surface = this.surface!;
+		const { channel, bias, whole } = this, surface = this.surface!;
 		m.outputNode = Fn( () => {
 
 			// in front of every surface there, fading over half the grace
 			const seen = smoothstep( bias.mul( - 1 ), bias.mul( - 0.5 ), positionView.z.sub( surface ) );
-			const a = vec2( 1, seen );
+			const a = vec2( max( seen, whole ), seen );
 			return vec4( a.mul( float( 1 ).sub( channel ) ), a.mul( channel ) );
 
 		} )();

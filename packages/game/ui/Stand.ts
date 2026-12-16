@@ -4,7 +4,7 @@ import { css } from './dom.ts';
 // A small stage of the interface standing in the world: flat pieces placed in one 3D frame.
 //
 // A small stage of the interface standing in the world (docs/design/ui.md, Screen and world): the
-// information card's pieces (words, bars, icons) each stand at a place and a turn of one frame
+// information card's pieces (words, bars, icons) lie on one upright sheet
 // anchored to a point of the island. The frame is upright, faces a heading of the world and is seen
 // from above as the camera sees the land, so it turns as the camera goes round it. Its units are the
 // interface's pixels at the size it is read at, and its perspective is its own, stronger than the
@@ -62,16 +62,14 @@ export class Stand {
 
 	}
 
-	/** Lay an element in the frame: its top left corner at `at`, its x running along the frame's
-	 * horizontal turned by `turn` about the upright (its right side away from the viewer for a
-	 * positive one), its y down. */
-	lay( e: HTMLElement | SVGElement, at: Local, turn = 0 ): void {
+	/** Lay an element in the frame, upright and across it: its top left corner at `at`. */
+	lay( e: HTMLElement | SVGElement, at: Local ): void {
 
 		const c = 1 / DRAWN;
 		_f.set(
-			Math.cos( turn ) * c, 0, 0, at.x,
+			c, 0, 0, at.x,
 			0, c, 0, at.y,
-			- Math.sin( turn ) * c, 0, 0, at.z,
+			0, 0, 0, at.z,
 			0, 0, 0, 1 );
 		const m = _m.multiplyMatrices( this.matrix, _f ).elements;
 		m[ 2 ] = m[ 6 ] = m[ 14 ] = 0;

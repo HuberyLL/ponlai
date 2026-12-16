@@ -17,9 +17,9 @@ export interface NeedLook {
 }
 
 const LOOKS: Readonly<Record<string, NeedLook>> = {
-	satiety: { icon: 'satiety', colour: 'hupo' },
-	hydration: { icon: 'drop', colour: 'tianshuibi' },
-	energy: { icon: 'energy', colour: 'yuebai' },
+	satiety: { icon: 'satiety', colour: 'xinghuang' },
+	hydration: { icon: 'drop', colour: 'jiqing' },
+	energy: { icon: 'energy', colour: 'dingxiang' },
 };
 
 const DEFAULT: NeedLook = { icon: null, colour: 'gao' };

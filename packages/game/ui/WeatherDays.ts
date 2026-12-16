@@ -3,24 +3,24 @@ import { attr, css, el, flag, svgEl, text } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { iconSvg, setIcon } from './Icons.ts';
 import { nightness, weatherIcon, weatherKind } from './data/weather.ts';
-import { explainAir } from './data/explain.ts';
+import { airWords } from './data/explain.ts';
 import { PALETTE } from './Palette.ts';
 import { onLanguage, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
 import { Veil } from './Veil.ts';
 
-// Two days' weather, opened from the weather in the top row: the air as one brushed curve.
+// Two days' weather, opened from the weather at the top centre: the air as one brushed curve.
 //
-// Two days' weather (docs/design/ui.md, Weather forecast), opened by the pointer on the weather in
-// the top row: today and tomorrow, midnight to midnight, as one brushed curve of the air's
-// temperature, thick by day and thin by night as the row's stroke is. The hours gone by are faint, a
-// drop stands at now; each day's lowest and highest are written where they fall, and the weather
-// stands over the hours it turns at. Under it one line says what such air means for people.
+// Two days' weather (docs/design/ui.md, Weather forecast), opened by the pointer on the weather at
+// the top centre: today and tomorrow, midnight to midnight, as one brushed curve of the air's
+// temperature, thick by day and thin by night. The hours gone by are faint, a drop stands at now;
+// each day's lowest and highest are written where they fall, and the weather of every sixth hour to
+// come stands in a row beneath. Under it one line says what such air means for people.
 //
 // The numbers are the rules' (Game.dayCurve, dayAir, forecast), so they are what then happens.
 // It draws when it opens and each game quarter hour while open.
 
-const DAY = 268, W = DAY * 2, TOP = 46, TALL = 74, H = 150, MARKS = 8;
+const DAY = 268, W = DAY * 2, TOP = 46, TALL = 74, SKY = 150, H = 178, EVERY = 6, MARKS = 48 / EVERY;
 const DELAY = 120, GRACE = 160;
 
 export class WeatherDays {
@@ -50,7 +50,7 @@ export class WeatherDays {
 		this.now = svgEl( 'g', { fill: PALETTE.jingbai }, svg );
 		svgEl( 'circle', { r: 4.4 }, this.now );
 		this.notes = el( 'div', 'notes', body );
-		for ( let i = 0; i < MARKS; i ++ ) this.marks.push( body.appendChild( iconSvg( 'sun', 20, 'turn pl-sh' ) ) );
+		for ( let i = 0; i < MARKS; i ++ ) this.marks.push( body.appendChild( iconSvg( 'sun', 22, 'turn pl-sh' ) ) );
 		const under = svgEl( 'svg', { class: 'under', width: W, height: 6, viewBox: `0 0 ${ W } 6`, 'aria-hidden': 'true' }, body );
 		svgEl( 'path', { d: level( 2, W * 0.6, 3, 1.2, 0.6, { entry: 0.1, exit: 0.6 } ), fill: PALETTE.gao, opacity: 0.3 }, under );
 		this.line = el( 'p', '', body );
@@ -130,32 +130,32 @@ export class WeatherDays {
 		const note = ( className: string, x: number, at: number, words: string ) => {
 
 			const e = el( 'span', className, this.notes, words );
-			e.style.left = `${ Math.min( Math.max( x, 14 ), W - 14 ).toFixed( 1 ) }px`;
+			e.style.left = `${ x.toFixed( 1 ) }px`;
 			e.style.top = `${ at.toFixed( 1 ) }px`;
 
 		};
+		const inside = ( x: number ) => Math.min( Math.max( x, 14 ), W - 14 );
 		days.forEach( ( d, i ) => {
 
-			note( 'day pl-title', i * DAY + ( i ? 34 : 24 ), 6, t( i ? 'air.tomorrow' : 'air.today' ) );
+			note( 'day pl-title', i * DAY + ( i ? 14 : 0 ), 6, t( i ? 'air.tomorrow' : 'air.today' ) );
 			if ( ! d.air ) return;
-			note( 'air pl-num', ( i + d.air.lowAt / 24 ) * DAY, y( d.air.low ) + 8, t( 'air.now', { air: Math.round( d.air.low ) } ) );
-			note( 'air pl-num', ( i + d.air.highAt / 24 ) * DAY, y( d.air.high ) - 27, t( 'air.now', { air: Math.round( d.air.high ) } ) );
+			note( 'air pl-num', inside( ( i + d.air.lowAt / 24 ) * DAY ), y( d.air.low ) + 8, t( 'air.now', { air: Math.round( d.air.low ) } ) );
+			note( 'air pl-num', inside( ( i + d.air.highAt / 24 ) * DAY ), y( d.air.high ) - 27, t( 'air.now', { air: Math.round( d.air.high ) } ) );
 
 		} );
-		// the sky now, and where it turns
-		const turns = game.forecast( 48 ).map( ( f ) => ( { x: ( into + f.at + f.duration / 2 ) / 48 * W, at: hour + f.at + f.duration / 2, from: weatherKind( f.from ), kind: weatherKind( f.to ) } ) ).filter( ( f ) => f.from !== f.kind && f.x > gone * W + 26 && f.x < W - 8 );
-		const shown = [ { x: gone * W, at: hour, kind: weatherKind( game.weatherNow().shown ) }, ...turns ];
+		// the sky at every sixth hour, in a row under the curve
+		const turns = game.forecast( 48 );
 		this.marks.forEach( ( mark, i ) => {
 
-			const turn = shown[ i ];
-			css( mark, 'opacity', turn ? '1' : '0' );
-			if ( ! turn ) return;
-			setIcon( mark, weatherIcon( turn.kind, turn.at ) );
-			const s = all.reduce( ( a, b ) => Math.abs( b.x - turn.x ) < Math.abs( a.x - turn.x ) ? b : a );
-			css( mark, 'transform', `translate(${ ( turn.x - 10 ).toFixed( 1 ) }px,${ ( y( s.air ) + 12 ).toFixed( 1 ) }px)` );
+			const at = today * 24 + 3 + i * EVERY;
+			let kind = weatherKind( turns[ 0 ]?.from ?? game.weatherNow().shown );
+			for ( const turn of turns ) if ( hour + turn.at + turn.duration / 2 <= at ) kind = weatherKind( turn.to );
+			setIcon( mark, weatherIcon( kind, at % 24 ) );
+			css( mark, 'opacity', at < hour ? '0' : '1' );
+			css( mark, 'transform', `translate(${ ( ( at - today * 24 ) / 48 * W - 11 ).toFixed( 1 ) }px,${ SKY }px)` );
 
 		} );
-		text( this.line, explainAir( game.air() ).lines[ 1 ] );
+		text( this.line, airWords( game.air() ) );
 		this.veil.set( 4, 22, W - 4, this.body.offsetHeight - 6, 1 );
 
 	}
