@@ -68,6 +68,14 @@ export const USER_DATA = {
 		on: 'object', sets: 'vegetation/PlantInstances.ts', reads: 'vegetation/PlantInstances.ts, OpaquePrepass.ts, RainCollision.ts',
 		means: 'which draw of an instanced plant kind the mesh is (the index of its range in the cull\'s list)',
 	},
+	plantOnly: {
+		on: 'object', sets: 'post/Highlight.ts', reads: 'vegetation/PlantInstances.ts',
+		means: 'the one slot of the kind\'s pool the mesh draws, whatever the camera and the cull',
+	},
+	highlightSlot: {
+		on: 'object', sets: 'post/Highlight.ts', reads: 'post/Highlight.ts',
+		means: 'which of the highlight\'s slots the copy draws into',
+	},
 	rainBake: {
 		on: 'object', sets: 'vegetation/PlantInstances.ts, the sea floor\'s life', reads: 'RainCollision.ts',
 		means: 'false on a mesh that leaves its shape in the rain\'s collision bake to another (a plant\'s far level), or that its material places (the sea floor\'s life, under the sea)',

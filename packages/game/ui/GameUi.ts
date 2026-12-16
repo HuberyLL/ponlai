@@ -1,13 +1,22 @@
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import 'lxgw-wenkai-gb-web/lxgwwenkaigb-regular/result.css';
 import '@fontsource/ma-shan-zheng/400.css';
 import './ui.css';
+import type { Copies } from '../../island/index.ts';
+import type { Resource } from '../../island/land.ts';
 import type { Game } from '../Game.ts';
 import { BlueprintPlacement } from '../Placement.ts';
 import { BuildBar } from './BuildBar.ts';
+import { Cards, type Foot } from './Card.ts';
+import { cardContent } from './CardContent.ts';
 import { BUILDINGS, rosterTimes } from './data/buildings.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
+import { Events } from './Events.ts';
+import { Explain } from './Explain.ts';
+import { Flight } from './Flight.ts';
+import { Focus, type Subject } from './Focus.ts';
+import { Hint } from './Hint.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
@@ -17,6 +26,7 @@ import { Record } from './Record.ts';
 import { UiShared } from './Shared.ts';
 import { SpeakBar } from './SpeakBar.ts';
 import { TopRow } from './TopRow.ts';
+import { tones } from './Veil.ts';
 
 // 蜃光, the player's interface in the game: a mirage over the sea, assembled from its parts.
 //
@@ -26,9 +36,15 @@ import { TopRow } from './TopRow.ts';
 // changes it on the running page (i18n/i18n.ts: every word is a catalogue's). Its parts:
 //   TopRow.ts      the day and time, pause and play, the weather and its forecast (Forecast.ts) and
 //                  the record's scroll
-//   People.ts      the islanders' marks: the selected one's ring and tag, alerts, thinking, speech
+//   Focus.ts       what the pointer is on and what is selected, and the light on it; Hint.ts, its
+//                  name beside the pointer
+//   Card.ts        the information card that stands beside what is selected (CardContent.ts: what
+//                  it says; Body.ts: an islander's readings)
+//   Explain.ts     the explanation of whatever the pointer rests on, in every part
+//   Events.ts      what happened, down the right edge, a click taking the camera there (Flight.ts)
+//   People.ts      the islanders' marks: alerts, thinking, speech
 //   SpeakBar.ts    talking to the islanders, and the words flying to them
-// What the player reads stays on the screen; what belongs to the islanders' world (the ring, the
+// What the player reads stays on the screen; what belongs to the islanders' world (the card, the
 // words over a head, the words in flight) stands in it, laid into the scene through the camera
 // (Space.ts; docs/design/ui.md, Screen and world).
 //   BuildBar.ts    the build bar, which hands a building the simulation knows to the placement in
@@ -65,7 +81,12 @@ export interface UiContext {
 	scene: THREE.Scene;
 	/** a change of the scene for the temporal anti-aliasing (the game's scene events, Game.ts) */
 	sceneEvent( reason: 'game input' ): void;
+	/** what the highlight draws of a resource of the island, and the box it stands in (Game.ts GameContext) */
+	resourceCopies( resource: Resource ): Copies | null;
+	resourceBox( resource: Resource ): THREE.Box3;
 }
+
+const _box = new THREE.Box3(), _size = new THREE.Vector3();
 
 // the frame the parts are laid out on, which the window scales
 const BOARD_W = 1600, BOARD_H = 900;
@@ -87,6 +108,17 @@ export class GameUi {
 	private readonly build: BuildBar;
 	private readonly record: Record;
 	private readonly placement: BlueprintPlacement;
+	/** what the player points at and has selected, and its highlight */
+	readonly focus: Focus;
+	/** the camera's flight to what an event is about */
+	readonly flight: Flight;
+	readonly cards: Cards;
+	private readonly explain: Explain;
+	private readonly hint: Hint;
+	private readonly events: Events;
+	// the subjects the cards show, the one closing too
+	private readonly subjects = new Map<string, Subject>();
+	private readonly feet = new Map<string, Foot>();
 	private fontsLoaded = false;
 	private painted: Palette | null = null;
 
@@ -95,14 +127,23 @@ export class GameUi {
 		const shared = this.shared = new UiShared( game );
 		const root = this.root = el( 'div', 'pl-ui', document.body );
 		root.lang = locale;
+		tones( root );
+		const edges = el( 'div', 'pl-edges', root );
+		for ( const part of [ 'top', 'sky', 'record', 'speak', 'mallet' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
 		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
 		// (the islanders' marks first: their clicks on the scene are heard before the placement's,
 		// so a click that places a building never also selects)
-		this.people = new People( root, shared, context.camera, context.canvas );
+		this.people = new People( root, shared, context.camera );
+		this.focus = new Focus( shared, context );
+		this.flight = new Flight( context.camera, context.canvas );
+		this.explain = new Explain( root, shared );
+		this.hint = new Hint( root, shared, this.focus, this.people.space );
+		this.cards = new Cards( el( 'div', 'pl-cards', root ), context.canvas, this.people.space, this.explain, ( id ) => this.record.setOpen( true, id ) );
 		const hud = el( 'div', 'pl-hud', root );
 		this.top = new TopRow( hud, shared, () => this.record.setOpen( true ) );
+		this.events = new Events( hud, shared, this.focus, this.flight );
 		const flights = el( 'div', 'pl-flights', root );
 		this.speak = new SpeakBar( root, flights, shared, this.people );
 		this.placement = new BlueprintPlacement( game, context );
@@ -112,8 +153,15 @@ export class GameUi {
 
 		}, () => this.speak.focus() );
 		this.placement.onPlaced = () => this.build.placed();
-		this.record = new Record( root, shared, ( open ) => flag( root, 'recording', open ) );
-		this.people.selectable = () => this.placement.armed === null && ! this.record.open;
+		this.record = new Record( root, shared, this.explain, ( open ) => {
+
+			this.explain.close();
+			flag( root, 'recording', open );
+
+		} );
+		// (the explanations over all of it)
+		root.appendChild( this.explain.root );
+		this.focus.able = () => this.placement.armed === null && ! this.record.open && ! this.away;
 		// a change of language: the lists the parts drew from the rows' words are drawn again
 		onLanguage( () => {
 
@@ -138,7 +186,7 @@ export class GameUi {
 		flag( this.root, 'away', on );
 		// (nothing in it takes the focus or a click while the screens are up)
 		this.root.inert = on;
-		if ( on ) this.people.select( null );
+		if ( on ) this.focus.select( null );
 
 	}
 
@@ -167,6 +215,8 @@ export class GameUi {
 	/** A new simulation was installed (start, load). */
 	reset(): void {
 
+		this.focus.reset();
+		this.events.reset();
 		this.people.reset();
 		this.speak.reset();
 		this.build.reset();
@@ -183,13 +233,57 @@ export class GameUi {
 		// eslint-disable-next-line ponlai/scene-clock -- the interface's animations (the words melting, the speak bar) run in the player's time, as the wheel's repeat limit does: they go on while the scene is paused
 		this.shared.refresh( performance.now() );
 		this.placement.update();
+		this.flight.update( this.shared.now );
+		this.focus.update();
 		this.people.update();
+		this.read();
+		this.events.update();
 		this.top.update();
 		this.build.update();
 		this.speak.update();
 		this.record.update();
 
 	}
+
+	// The card of what is selected, and the words beside what is pointed at.
+	private read(): void {
+
+		const shared = this.shared, w = innerWidth / shared.k, h = innerHeight / shared.k, { selected } = this.focus;
+		const content = selected && ! this.record.open ? cardContent( shared, selected ) : null;
+		if ( selected && content ) this.subjects.set( content.key, selected );
+		this.cards.update( shared.now, w, h, content, this.foot );
+		for ( const key of this.subjects.keys() ) if ( ! this.cards.shows( key ) ) {
+
+			this.subjects.delete( key );
+			this.feet.delete( key );
+
+		}
+		this.hint.update( w, h );
+
+	}
+
+	// where a card stands: at an islander's feet, at the foot of a tree, before a thing
+	private readonly foot = ( key: string ): Foot | null => {
+
+		const s = this.subjects.get( key );
+		if ( ! s ) return null;
+		let foot = this.feet.get( key );
+		if ( ! foot ) this.feet.set( key, foot = { at: new THREE.Vector3(), beside: 0.5 } );
+		if ( s.kind === 'person' ) {
+
+			foot.clear = this.people.reach( s.id );
+			return this.shared.game.anchor( s.id, foot.at ) ? foot : null;
+
+		}
+		const box = this.focus.box( s, _box );
+		if ( ! box ) return null;
+		const r = s.resource, size = box.getSize( _size );
+		if ( r ) foot.at.set( r.x, this.shared.game.sim.grid.height( r.x, r.z ), r.z );
+		else foot.at.set( ( box.min.x + box.max.x ) / 2, box.min.y, ( box.min.z + box.max.z ) / 2 );
+		foot.beside = Math.min( Math.max( size.x, size.z ) / 2 * ( r && r.kind !== 'stone' ? 0.8 : 1 ), 3 );
+		return foot;
+
+	};
 
 	/** The debug panel's lists: the data's rows, or "many" (the roster three times over), to see
 	 * the bar scroll. */
@@ -284,9 +378,9 @@ export class GameUi {
 			this.resetView();
 			take();
 
-		} else if ( e.key === 'Escape' && this.shared.selected !== null ) {
+		} else if ( e.key === 'Escape' && this.focus.selected !== null ) {
 
-			this.people.select( null );
+			this.focus.select( null );
 			take();
 
 		}

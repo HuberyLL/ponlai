@@ -1,0 +1,135 @@
+import { isBuilt, progressOf, workLeft } from '../../sim/buildings.ts';
+import { attributeNow, PEAK, type Attribute } from '../../sim/attributes.ts';
+import { CHILLED_BELOW, COLD_BELOW, FREEZING_BELOW, HEATED_ABOVE, HEATSTROKE_ABOVE, HOT_ABOVE, ILL_BELOW } from '../../sim/content/condition.ts';
+import { HEALTH_MAX } from '../../sim/health.ts';
+import { weightOf, type Holder } from '../../sim/items.ts';
+import { CRITICAL_NEED } from '../../sim/needs.ts';
+import { needs as needDefs } from '../../sim/registry.ts';
+import { statesOf } from '../../sim/states.ts';
+import type { BuildingState, Villager } from '../../sim/types.ts';
+import { costFactor } from '../../sim/warmth.ts';
+import { lookup, t } from '../i18n/i18n.ts';
+import type { UiShared } from '../Shared.ts';
+import { itemName } from './words.ts';
+
+// What the interface explains of a reading: how it stands now and, when it is wrong, what puts it right.
+//
+// What the interface explains of a reading under the pointer (docs/design/ui.md, Explanations): a
+// name, then one or two short sentences: how it stands now (how long it will last, never a rate)
+// and, only when something is wrong, what puts it right. A bar's explanation has its exact value
+// beside the name; what shows its number already does not repeat it. The words are the catalogue's
+// (i18n `explain`); a term written there as [words](key) has an explanation of its own
+// (`explain.term`), which Explain.ts opens from it.
+//
+// Rules: what it says is the rules' own, read from them (the lines from their constants, what harms
+// from the states that do), and it says nothing of what the rules do not do yet.
+
+export interface Explanation { name: string; value?: string; lines: string[] }
+
+const say = ( key: string, values?: globalThis.Record<string, unknown> ) => lookup( `explain.${ key }`, '', values );
+const lines = ( ...all: string[] ) => all.filter( Boolean );
+
+/** A length of time in words: about 5 hours, about 2 days. */
+export function span( hours: number ): string {
+
+	if ( hours < 1.5 ) return t( 'card.span.hour' );
+	if ( hours < 20 ) return t( 'card.span.hours', { count: Math.round( hours ) } );
+	if ( hours < 36 ) return t( 'card.span.day' );
+	return t( 'card.span.days', { count: Math.round( hours / 24 ) } );
+
+}
+
+/** A need: how long until it is felt, or until it harms, at the rate the air costs now. */
+export function explainNeed( shared: UiShared, v: Villager, need: string ): Explanation {
+
+	const value = v.needs[ need ], def = needDefs().find( ( n ) => n.id === need )!, perHour = def.perDay * costFactor( shared.game.air(), def ) / 24;
+	const state = value <= 0 ? 'out' : value <= CRITICAL_NEED ? 'low' : perHour > 0 ? 'fine' : 'full';
+	const time = perHour > 0 ? span( ( state === 'fine' ? value - CRITICAL_NEED : value ) / perHour ) : '';
+	return {
+		name: lookup( `need.${ need }`, need ), value: String( Math.round( value ) ),
+		lines: lines( say( `need.${ need }.${ state }`, { time } ), state === 'low' || state === 'out' ? say( `need.${ need }.do` ) : '' ),
+	};
+
+}
+
+/** Health: what harms it now, or that it recovers. */
+export function explainHealth( v: Villager ): Explanation {
+
+	const harms = statesOf( v ).filter( ( s ) => s.harm?.while( v ) ).map( ( s ) => say( `cause.${ s.harm!.cause }` ) );
+	const now = harms.length > 0 ? say( 'health.harmed', { causes: harms.join( t( 'list.and' ) ) } ) : say( v.health >= HEALTH_MAX ? 'health.fine' : 'health.mending' );
+	return { name: say( 'health.name' ), value: String( Math.round( v.health ) ), lines: lines( now, harms.length > 0 ? say( 'health.end' ) : '' ) };
+
+}
+
+export function explainIll(): Explanation {
+
+	return { name: say( 'ill.name' ), lines: lines( say( 'ill.now' ), say( 'ill.do', { health: ILL_BELOW } ) ) };
+
+}
+
+export function explainTemperature( v: Villager ): Explanation {
+
+	const { temperature: at } = v, value = t( 'person.temperature', { value: at.toFixed( 1 ) } );
+	const side = at < COLD_BELOW ? 'cold' : at > HOT_ABOVE ? 'hot' : null;
+	if ( side ) return { name: say( `${ side }.name` ), value, lines: lines( say( `${ side }.${ at < FREEZING_BELOW || at > HEATSTROKE_ABOVE ? 'harm' : 'now' }` ), say( `${ side }.do` ) ) };
+	return { name: say( 'temperature.name' ), value, lines: lines( say( `temperature.${ at < CHILLED_BELOW ? 'cool' : at > HEATED_ABOVE ? 'warm' : 'fine' }` ) ) };
+
+}
+
+export function explainCarried( shared: UiShared, v: Villager, item: string ): Explanation {
+
+	const share = weightOf( v.bag ) / Math.max( shared.game.sim.loadLimit( v ), 1 );
+	return { name: itemName( item ), lines: lines( say( `bag.${ share > 0.85 ? 'full' : share > 0.45 ? 'half' : 'light' }` ) ) };
+
+}
+
+export function explainAttribute( v: Villager, attribute: Attribute, tick: number, age: number ): Explanation {
+
+	const now = attributeNow( v, attribute, tick ), aged = now < v.attributes[ attribute ];
+	return {
+		name: say( `attribute.${ attribute }.name` ),
+		lines: lines( say( `attribute.${ attribute }.what` ), aged ? say( age < 30 ? 'attribute.growing' : 'attribute.fading' ) : now > PEAK + 8 ? say( 'attribute.high' ) : now < PEAK - 8 ? say( 'attribute.low' ) : '' ),
+	};
+
+}
+
+export function explainAge(): Explanation {
+
+	return { name: say( 'age.name' ), lines: lines( say( 'age.what' ) ) };
+
+}
+
+/** Items that lie on the ground (their weight in all) or in a store. */
+export function explainStored( item: string, where: 'pile' | 'store', weight = 0 ): Explanation {
+
+	return { name: itemName( item ), lines: lines( say( `stored.${ where }`, { weight } ) ) };
+
+}
+
+/** A store's room left. */
+export function explainRoom( store: Holder ): Explanation {
+
+	const left = Math.max( Math.floor( store.capacity - weightOf( store.items ) ), 0 );
+	return { name: say( 'room.name' ), lines: lines( say( left > 0 ? 'room.left' : 'room.full', { weight: left } ) ) };
+
+}
+
+/** A building under way: how much work is left. */
+export function explainProgress( b: BuildingState ): Explanation {
+
+	return { name: say( 'progress.name' ), value: `${ Math.floor( progressOf( b ) * 100 ) }%`, lines: lines( isBuilt( b ) ? '' : say( 'progress.left', { time: span( workLeft( b ) / 3600 ) } ) ) };
+
+}
+
+/** What a resource of the island's reading is, by the catalogue's key. */
+export function explainThing( thing: 'size' | 'culms' | 'left' ): Explanation {
+
+	return { name: say( `${ thing }.name` ), lines: lines( say( `${ thing }.what` ) ) };
+
+}
+
+export function explainTerm( term: string ): Explanation {
+
+	return { name: say( `term.${ term }.name` ), lines: lines( say( `term.${ term }.text`, { freezing: FREEZING_BELOW, heatstroke: HEATSTROKE_ABOVE } ) ) };
+
+}

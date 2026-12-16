@@ -24,10 +24,10 @@
 // island's part: app/Scene.ts), and `loop` and `step` hold, resume and step the frame loop.
 // the app's settings, which its entry (Boot.ts) installed before this module's imports load
 import { QUALITY_CHOICE, PAGE_LOOK } from './PageSettings.ts';
-import { startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
+import { highlight, startScene, type ExtraPass, type RenderParts } from '../packages/render/index.ts';
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
-import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash } from '../packages/island/index.ts';
+import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash, resourceBox, resourceCopies } from '../packages/island/index.ts';
 import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 // the game's version, which its saves record
 import { version } from '../package.json';
@@ -136,18 +136,23 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
+				// what the highlight draws of a tree or a stone (world/ResourceHighlight.ts)
+				resourceCopies: ( resource ) => resourceCopies( island, resource ),
+				resourceBox: ( resource ) => resourceBox( island, resource ),
 				// the game's props, for the scene's pass and the sun's map (see compileDraws)
 				compileDraws: island.compileDraws,
 				// every islander in the scene islander's proportions (the `islander` URL option). A figure
 				// is handed over once its pipelines are built, off the frame (GameView "First draws"): it
 				// arrives after the game's first frame, and each load brings its own material, so the frame
-				// that first drew it built its skinned pipelines (the scene's pass, then the shadow map of what moves).
+				// that first drew it built its skinned pipelines (the scene's pass, then the shadow map of what
+				// moves), and the first to point at it the highlight's.
 				loadLook: async ( look, body ) => {
 
 					const dress = island.GAME_LOOKS[ look % island.GAME_LOOKS.length ];
 					const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ island.islanderBuild.proportions ], dress.ages ? body : undefined );
 					await render.latents.latent( 'opaque', [ figure.group ] );
 					await render.movingShadows!.compile( render.renderer, render.scene, figure.group );
+					await highlight.compile( highlight.copies( figure.group ) );
 					return figure;
 
 				},

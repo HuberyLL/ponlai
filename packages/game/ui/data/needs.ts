@@ -3,11 +3,11 @@ import type { PaletteColour } from '../Palette.ts';
 
 // How the interface shows the body's needs: each need's icon and colour by its id.
 //
-// How the interface shows the body's needs (docs/design/ui.md, Islanders): each need's icon and colour,
-// by the simulation's need id (sim/registry.ts NeedDef), for the tag's bars, the alerts over the
-// head and the record's mark. A need without a look of its own here shows with the default, the
-// 未绘 glyph (Icons.ts) in 缟, until art gives it one; its name is the catalogue's (i18n/zh-CN.json
-// `need`, by id), else its id.
+// How the interface shows the body's needs (docs/design/ui.md, The information card): each
+// need's icon and colour, by the simulation's need id (sim/registry.ts NeedDef), for the card's
+// bars, the alerts over the head and the record's mark. A need without a look of its own here
+// shows with the default, the 未绘 glyph (Icons.ts) in 缟, until art gives it one; its name is the
+// catalogue's (i18n/zh-CN.json `need`, by id), else its id.
 
 export interface NeedLook {
 	/** its icon (IconArt.ts); null: not drawn yet */
@@ -17,8 +17,9 @@ export interface NeedLook {
 }
 
 const LOOKS: Readonly<Record<string, NeedLook>> = {
-	satiety: { icon: 'satiety', colour: 'hupo' },
-	hydration: { icon: 'drop', colour: 'tianshuibi' },
+	satiety: { icon: 'satiety', colour: 'xinghuang' },
+	hydration: { icon: 'drop', colour: 'jiqing' },
+	energy: { icon: 'energy', colour: 'dingxiang' },
 };
 
 const DEFAULT: NeedLook = { icon: null, colour: 'gao' };

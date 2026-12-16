@@ -29,6 +29,9 @@ export interface IslandResources {
 /** The outcrops' mesh and its `show`. */
 export interface OutcropView extends IslandResources {
 	mesh: THREE.Mesh;
+	/** The stones an outcrop still has, as a geometry of their own over the mesh's vertices, and
+	 * their box; null for another id. */
+	part( id: string ): { geometry: THREE.BufferGeometry; box: THREE.Box3 } | null;
 }
 
 /** The outcrops' mesh of `meshes` for `outcrops` (in the order they were meshed), drawn with
@@ -64,6 +67,28 @@ export function outcropView( outcrops: readonly Outcrop[], meshes: OutcropMeshes
 	let shown = outcrops.map( () => 0 );
 	const view: OutcropView = {
 		mesh,
+		part( id ) {
+
+			const n = ids.get( id );
+			if ( n === undefined ) return null;
+			const index: number[] = [], box = new THREE.Box3(), at = new THREE.Vector3();
+			for ( let s = shown[ n ]; s < outcrops[ n ].stones.length; s ++ ) {
+
+				const k = first[ n ] + s;
+				for ( let i = ranges[ k * 2 ], end = i + ranges[ k * 2 + 1 ]; i < end; i ++ ) {
+
+					index.push( all[ i ] );
+					box.expandByPoint( at.fromArray( m.positions, all[ i ] * 3 ) );
+
+				}
+
+			}
+			const geometry = new THREE.BufferGeometry();
+			for ( const [ name, attribute ] of Object.entries( geo.attributes ) ) geometry.setAttribute( name, attribute );
+			geometry.setIndex( new THREE.BufferAttribute( new Uint32Array( index ), 1 ) );
+			return { geometry, box };
+
+		},
 		show( left ) {
 
 			const gone = outcrops.map( () => 0 );

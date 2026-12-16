@@ -16,17 +16,12 @@
 	"weather": {
 		"kind": {
 			"clear": "Clear",
+			"fair": "Partly cloudy",
 			"cloudy": "Cloudy",
 			"overcast": "Overcast"
 		},
-		"label": "Weather: {{now}} now, {{turns}}",
-		"turn": "{{kind}} at {{hour}}:00",
-		"steady": "no change all day"
-	},
-	"stock": {
-		"label": "In store: {{list}}",
-		"count": "{{name}} {{count}}",
-		"more": "Also {{list}}"
+		"label": "Weather: {{now}}, {{air}}° now; {{hours}}",
+		"at": "{{kind}}, {{air}}° at {{hour}}:00"
 	},
 	"resource": {
 		"wood": "Wood",
@@ -42,7 +37,7 @@
 		"salt": "Salt"
 	},
 	"item": {
-		"fish": "Fish"
+		"fish": "fish"
 	},
 	"unit": {
 		"fish": ""
@@ -57,23 +52,19 @@
 	},
 	"doing": {
 		"go": "Going to {{place}}",
-		"goTo": "Going over to {{place}}",
+		"goTo": "Going to {{place}}",
 		"wait": "Resting",
 		"walk": "Walking",
 		"think": "Thinking",
-		"idle": "Resting",
+		"idle": "Idle",
 		"do": {
 			"fish": "Fishing",
 			"build": "Building the {{place}}",
-			"put": "Putting things in the {{place}}",
-			"take": "Taking things from the {{place}}",
+			"put": "Storing items in the {{place}}",
+			"take": "Taking items from the {{place}}",
+			"sleep": "Sleeping",
 			"follow": "Following {{place}}"
 		}
-	},
-	"tag": {
-		"bag": "Bag",
-		"slot": "{{name}} {{count}}",
-		"load": "{{load}} / {{limit}} kg"
 	},
 	"speak": {
 		"title": "Speak"
@@ -162,7 +153,7 @@
 			"built": "{{building}} built",
 			"need": "{{who}}: {{need}}",
 			"need_own": "{{need}}",
-			"placed": "{{building}} sited",
+			"placed": "Started building the {{building}}",
 			"gave": "{{who}} gave {{to}} {{count}} {{unit}}{{item}}",
 			"gave_own": "Gave {{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}: {{what}}",
@@ -543,5 +534,181 @@
 			"gpu": "GPU  {{ms}} ms",
 			"size": "{{width}} × {{height}}"
 		}
+	},
+	"resource_kind": {
+		"bamboo": "Bamboo clump",
+		"pine": "Pine",
+		"palm": "Palm",
+		"shrub": "Shrub",
+		"stone": "Outcrop"
+	},
+	"card": {
+		"open": "View {{name}} in the Chronicle",
+		"coming": "{{name}} is on the way",
+		"building": "{{name}} is building it",
+		"stage": {
+			"planned": "Waiting to be built",
+			"building": "Under construction"
+		},
+		"span": {
+			"hour": "about an hour",
+			"hours": "about {{count}} hours",
+			"day": "about a day",
+			"days": "about {{count}} days"
+		}
+	},
+	"explain": {
+		"need": {
+			"satiety": {
+				"full": "Well fed.",
+				"fine": "Hungry in {{time}}.",
+				"low": "Hungry: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Starving: health is dropping.",
+				"do": "Eating restores it."
+			},
+			"hydration": {
+				"full": "Well hydrated.",
+				"fine": "Thirsty in {{time}}.",
+				"low": "Thirsty: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Severely dehydrated: health is dropping.",
+				"do": "Drinking restores it."
+			},
+			"energy": {
+				"full": "Well rested.",
+				"fine": "Tired in {{time}}.",
+				"low": "Tired: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Exhausted: health is dropping.",
+				"do": "Sleeping restores it."
+			}
+		},
+		"health": {
+			"name": "Health",
+			"fine": "In good health.",
+			"mending": "Recovering.",
+			"harmed": "Dropping. Cause: {{causes}}.",
+			"end": "Dies at 0."
+		},
+		"cause": {
+			"starvation": "starvation",
+			"dehydration": "dehydration",
+			"exhaustion": "exhaustion",
+			"cold": "frostbite",
+			"heat": "heatstroke"
+		},
+		"cold": {
+			"name": "Too cold",
+			"now": "Works more slowly. Any colder causes [frostbite](freezing).",
+			"harm": "[Frostbite](freezing). Works more slowly.",
+			"do": "Recovers when the air warms up."
+		},
+		"hot": {
+			"name": "Too hot",
+			"now": "Moves and works more slowly. Any hotter causes [heatstroke](heatstroke).",
+			"harm": "[Heatstroke](heatstroke). Moves and works more slowly.",
+			"do": "Recovers when the air cools down."
+		},
+		"ill": {
+			"name": "Sick",
+			"now": "Moves and works much more slowly.",
+			"do": "Recovers once health is back to {{health}}."
+		},
+		"bag": {
+			"light": "Carried items.",
+			"half": "Heavy load: [moves more slowly](loaded).",
+			"full": "Close to the load limit: [moves more slowly](loaded)."
+		},
+		"size": {
+			"name": "Size",
+			"what": "Compared with the largest of its kind on the island."
+		},
+		"culms": {
+			"name": "Bamboo",
+			"what": "Number of stalks in this clump."
+		},
+		"left": {
+			"name": "Stone",
+			"what": "Amount of stone left."
+		},
+		"stored": {
+			"pile": "Total weight: {{weight}} kg. Any islander can pick it up.",
+			"store": "Any islander can take this."
+		},
+		"room": {
+			"name": "Capacity",
+			"left": "Room for {{weight}} kg more.",
+			"full": "Full."
+		},
+		"progress": {
+			"name": "Progress",
+			"left": "Work left: {{time}} for one adult."
+		},
+		"attribute": {
+			"strength": {
+				"name": "Strength",
+				"what": "Raises carrying capacity and building speed."
+			},
+			"dexterity": {
+				"name": "Dexterity",
+				"what": "Raises fishing speed."
+			},
+			"constitution": {
+				"name": "Constitution",
+				"what": "Slows health loss and speeds up recovery."
+			},
+			"athletics": {
+				"name": "Athletics",
+				"what": "Raises movement speed."
+			},
+			"high": "Above average.",
+			"low": "Below average.",
+			"growing": "Still growing; will keep improving.",
+			"fading": "Declining with age."
+		},
+		"age": {
+			"name": "Age",
+			"what": "Ages one year per day."
+		},
+		"temperature": {
+			"name": "Temperature",
+			"fine": "Normal body temperature.",
+			"cool": "Slightly cold: works a little slower and gets hungry faster.",
+			"warm": "Slightly hot: works a little slower and gets thirsty faster."
+		},
+		"term": {
+			"freezing": {
+				"name": "Frostbite",
+				"text": "Health drops steadily while body temperature is below {{freezing}}°."
+			},
+			"heatstroke": {
+				"name": "Heatstroke",
+				"text": "Health drops steadily while body temperature is above {{heatstroke}}°."
+			},
+			"loaded": {
+				"name": "Load",
+				"text": "A heavier load lowers movement speed. Strength raises carrying capacity."
+			}
+		}
+	},
+	"air": {
+		"now": "{{air}}°"
+	},
+	"event": {
+		"need": {
+			"satiety": "{{who}}: hungry",
+			"hydration": "{{who}}: thirsty",
+			"energy": "{{who}}: tired"
+		},
+		"cold": "{{who}}: too cold",
+		"hot": "{{who}}: too hot",
+		"ill": "{{who}}: sick",
+		"dying": "{{who}} is near death",
+		"died": "{{who}} has died",
+		"built": "{{building}} finished",
+		"many": "{{who}} and others ({{count}})"
+	},
+	"person": {
+		"age": "{{age}}",
+		"health": "Health",
+		"temperature": "{{value}}°"
 	}
 }

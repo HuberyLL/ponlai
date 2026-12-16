@@ -1,37 +1,19 @@
 import * as THREE from 'three/webgpu';
-import { CLICK_SLOP } from '../../island/index.ts';
-import { weightOf } from '../sim/items.ts';
-import { CRITICAL_NEED, LOW_NEED } from '../sim/needs.ts';
-import { needs as needKinds } from '../sim/registry.ts';
-import type { EntityId, Needs, Villager } from '../sim/types.ts';
-import { cubic, levelStroke, ringStroke, stroke } from './Brush.ts';
-import type { Stroke } from './Brush.ts';
-import { iconSvg, setIcon } from './Icons.ts';
-import { PALETTE, mix, type Palette, type PaletteColour } from './Palette.ts';
-import { needLook, needName } from './data/needs.ts';
-import { doingWords, itemName } from './data/words.ts';
-import { attr, css, el, flag, svgEl, text, under, words } from './dom.ts';
-import { InkPath } from './InkPath.ts';
-import { onLanguage, t } from './i18n/i18n.ts';
+import type { EntityId, Villager } from '../sim/types.ts';
+import { troubleIcon, troubles, type Trouble } from './Body.ts';
+import { css, el, flag, text } from './dom.ts';
+import { iconSvg } from './Icons.ts';
 import type { UiShared } from './Shared.ts';
 import { Space } from './Space.ts';
 
-// The islanders' marks: selection ring and tag, alerts, thinking and speech.
+// The islanders' marks: what is wrong with them over their heads, thinking and speech.
 //
-// The islanders' marks (docs/design/ui.md, Islanders: selection and alerts; Speaking; Screen and world):
+// The islanders' marks (docs/design/ui.md, Alerts; Speaking; Screen and world):
 //
-// - Selected (a click on an islander, again or on open ground to let go): a ring at the feet, thick
-//   in front and thin behind, with one 金 stroke beneath its front, and the tag beside them (人旁
-//   浮签), joined to the shoulder by a short brush leader: the name in calligraphy, what they are
-//   doing (缟, faint), each need registered (sim/registry.ts) as a thin bar with its number, in the
-//   order registered (its icon and colour from data/needs.ts, satiety's 琥珀 and hydration's 天水碧,
-//   a need without a look of its own the default; each blending to 朱 from LOW_NEED down to
-//   CRITICAL_NEED, where the icon and number turn 朱 too; these colours as the player's colour-vision
-//   mode has them, UiShared `palette`), and the bag as slots (a kind and its count, one slot for
-//   each kind carried; a click marks one with a 金 stroke, which does nothing more yet), then what
-//   the bag weighs against what they can carry, in whole kilograms (3 / 30 公斤).
-// - An unselected islander with a critical need: its icon in 朱 over the head, no ring, no backing;
-//   several side by side in the needs' order (satiety on the left).
+// - What is urgent about an islander, always, selected or not: an icon in 朱 over the head for each
+//   thing that is red on their card (Body.ts `troubles`: a critical need, cold, hot, ill or near
+//   death), several side by side in one fixed order, tighter from afar and never fewer. Where the
+//   rows of islanders standing together would lie over each other, the farther ones rise. An icon comes and goes with its width, so the others slide and none jumps.
 // - Thinking (a thought in flight, Sim.thinking, after hearing the player): the characters heard
 //   circle the head, at most six at a time, the whole line taking turns as each passes behind the
 //   head; words heard meanwhile wait for the next thought. Only an agent that hears keeps the
@@ -43,31 +25,18 @@ import { Space } from './Space.ts';
 //   showing melts first (MELT), and the new one comes out as it goes; a line said before the new one
 //   came out takes its place.
 //
-// What belongs to the islander's world stands in it: the ring lies on the ground at the feet (its
-// points on the land, seen through the camera each frame, the near side the heavier); the
-// thinking ring turns round the head in 3D, each character facing out from it and turned half
-// toward the viewer, so the characters at the sides show foreshortened and those behind the head
-// edge on; the speech stands over the head facing the viewer (both DOM laid into the scene through
-// the camera: Space.ts). What the player reads about an islander stays on the screen, beside
-// them: the tag and its leader, the alerts. Everything is placed each frame from the islanders as
+// The words stand in the world: the thinking ring turns round the head in 3D, each character facing
+// out from it and turned half toward the viewer, so the characters at the sides show foreshortened
+// and those behind the head edge on; the speech stands over the head facing the viewer (both DOM laid
+// into the scene through the camera: Space.ts). Everything is placed each frame from the islanders as
 // drawn (Game.anchor: their feet), at sizes from their size on screen, so near and far islanders
 // keep readable words; over the head from the bottom up, always in the same places: the thinking
-// ring, the alerts, the words. The ring, its 金 stroke and the leader are inked strokes of one SVG
-// layer over the screen (InkPath.ts), drawn again as they change: laid into the scene as an image
-// in perspective instead, the browser resampled the ring's thin back into dashes. The ring is an
-// ensō that starts at its front left and goes round the back, so its dry tail falls on its heavy
-// near side.
+// ring, the alerts, the words. Who is selected, and what their card says: Focus.ts and Card.ts.
 //
-// Rules: it reads the simulation and the drawn figures, and changes nothing but the selection. It
-// is DOM over the canvas: a paused frame's
-// pixels never change for it. Its own motion (words, the thinking ring) runs on real time, as a
-// mind's does; nothing of it shows on a page loaded paused with nobody selected.
+// Rules: it reads the simulation and the drawn figures, and changes nothing. It is DOM over the
+// canvas: a paused frame's pixels never change for it. Its own motion (words, the thinking ring) runs
+// on real time, as a mind's does; of it only the alerts show on a page loaded paused.
 
-const RING_RADIUS = 0.42, RING_POINTS = 40, RING_LIFT = 0.03;
-// the tag's place from the head's top (interface px): its lower left corner, the leader's ends
-const TAG = { x: 62, y: - 46 }, LEADER = { x0: 9, y0: 10, x1: 56, y1: - 40 };
-// the leader from the head's top, placed there each frame
-const LEADER_STROKE = stroke( cubic( { x: LEADER.x0, y: LEADER.y0 }, { x: LEADER.x0 + 12, y: LEADER.y0 - 18 }, { x: LEADER.x1 - 18, y: LEADER.y1 + 14 }, { x: LEADER.x1, y: LEADER.y1 }, 16 ), 2.6, { entry: 0.3, exit: 0.5, start: 0.5, end: 0.15 } );
 const THINK_SLOTS = 6, THINK_ROUND = 4800;
 // the thinking ring is seen from this far above its plane (its height over its width on screen),
 // whatever the camera's pitch: tilted toward a camera looking down, so it never reads as a halo
@@ -76,6 +45,8 @@ const THINK_FLAT = 0.18, THINK_FACE = 0.45;
 const POP_EVERY = 70, POP = 280, HOLD = 2500, HOLD_PER_CHAR = 300, MELT = 700, MELT_EVERY = 40;
 // the speech's lines: characters to a line, a character's advance and a line's height (em)
 const TALK_LINE = 14, TALK_ADVANCE = 1.04, TALK_LEADING = 1.45;
+// the alerts: an icon's size and the room for it at the size an islander is played at, and from afar
+const ALERT = { near: 22, far: 17, gap: 3, tight: - 1 };
 // a character in the world: its element's own size (px; its font size, so it rasterises sharp at
 // the sizes it is seen at), and the mouth under the head's top (m) the speech comes out of
 export const GLYPH = 64;
@@ -93,7 +64,10 @@ interface Mark {
 	/** on screen, at the head: the alerts */
 	root: HTMLElement;
 	alerts: HTMLElement;
-	alertIcons: SVGSVGElement[];
+	alertIcons: Map<Trouble, HTMLElement>;
+	/** how many of them show, and how far the row is lifted off one nearer (interface px) */
+	wrong: number;
+	lift: number;
 	/** in the world (Space.ts): the thinking ring's characters and the speech's */
 	think: HTMLElement;
 	thinkChars: HTMLSpanElement[];
@@ -138,30 +112,13 @@ export class People {
 	// once, and two lines said within a frame show as the newer
 	private readonly lines = new Map<EntityId, { words: string; n: number }>();
 	private heardLines = 0;
-	private readonly svg: SVGSVGElement;
-	private readonly ringInk: InkPath;
-	private readonly goldInk: InkPath;
-	private readonly leaderInk: InkPath;
-	private readonly tag: Tag;
 	private frame = 0;
-	private down: { x: number; y: number } | null = null;
-	/** whether a click on the scene may select (not while a building is being placed) */
-	selectable = (): boolean => true;
-
-	constructor( parent: Element, shared: UiShared, camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement ) {
+	constructor( parent: Element, shared: UiShared, camera: THREE.PerspectiveCamera ) {
 
 		this.shared = shared;
 		this.space = new Space( camera );
 		this.root = el( 'div', 'pl-people', parent );
-		this.svg = svgEl( 'svg', { class: 'marks pl-sh', width: 1, height: 1, 'aria-hidden': 'true' }, this.root );
-		this.ringInk = new InkPath( this.svg, { colour: PALETTE.gao, evenOdd: true }, 61 );
-		this.goldInk = new InkPath( this.svg, { colour: PALETTE.jin }, 62 );
-		this.leaderInk = new InkPath( this.svg, { colour: PALETTE.gao }, 63 );
-		// the words in the world, over the ring
 		this.world = el( 'div', 'pl-space', this.root );
-		this.tag = new Tag( this.root, shared );
-		canvas.addEventListener( 'pointerdown', this.onDown );
-		canvas.addEventListener( 'pointerup', this.onUp );
 		shared.game.listen( ( e ) => {
 
 			if ( e.kind === 'said' && e.who !== 'player' ) this.lines.set( e.who, { words: e.words, n: ++ this.heardLines } );
@@ -170,20 +127,12 @@ export class People {
 
 	}
 
-	/** A new simulation (start, load): every mark starts over, nobody selected. */
+	/** A new simulation (start, load): every mark starts over. */
 	reset(): void {
 
 		for ( const m of this.marks.values() ) this.drop( m );
 		this.marks.clear();
 		this.lines.clear();
-		this.select( null );
-
-	}
-
-	/** Select an islander (null: nobody). */
-	select( id: EntityId | null ): void {
-
-		this.shared.selected = id;
 
 	}
 
@@ -192,6 +141,14 @@ export class People {
 
 		const m = this.marks.get( id );
 		return m && m.shown ? { x: m.x, y: m.y, size: m.size, depth: m.depth } : null;
+
+	}
+
+	/** How far the icons over an islander's head reach to either side of it (interface px). */
+	reach( id: EntityId ): number {
+
+		const m = this.marks.get( id );
+		return m && m.wrong > 0 ? m.wrong * ( ALERT.near + ALERT.gap ) / 2 : 0;
 
 	}
 
@@ -217,48 +174,30 @@ export class People {
 		// the interface's size in its own pixels (the window's, over its scale)
 		const w = innerWidth / shared.k, h = innerHeight / shared.k;
 		this.space.update( w, h );
-		attr( this.svg, 'width', String( w ) );
-		attr( this.svg, 'height', String( h ) );
-		attr( this.svg, 'viewBox', `0 0 ${ w } ${ h }` );
-		let ring: ReturnType<People[ 'ring' ]> = null, leaderAt: { x: number; y: number } | null = null;
 		for ( const v of sim.state.villagers ) {
 
 			let m = this.marks.get( v.id );
 			if ( ! m ) this.marks.set( v.id, m = this.mark( v ) );
 			m.seen = frame;
 			this.place( m, w, h );
-			const selected = shared.selected === v.id;
 			flag( m.root, 'hidden', ! m.shown );
 			flag( m.think, 'hidden', ! m.shown );
 			flag( m.talkBox, 'hidden', ! m.shown );
 			if ( m.shown ) css( m.root, 'transform', `translate(${ m.x.toFixed( 1 ) }px,${ m.y.toFixed( 1 ) }px)` );
-			this.alerts( m, v.needs, selected );
+			this.alerts( m, v );
 			// (an agent that does not hear, put in its slot, keeps nothing heard for the next that does)
 			if ( ! hears && m.heard.length > 0 ) m.heard = [];
 			this.thinking( m, sim.thinking( v.id ) );
 			this.talking( m, v );
-			if ( selected && m.shown ) {
-
-				ring = this.ring( v.id );
-				leaderAt = { x: m.x, y: m.y };
-
-			}
-
 		}
 		for ( const [ id, m ] of this.marks ) {
 
 			if ( m.seen === frame ) continue;
 			this.drop( m );
 			this.marks.delete( id );
-			if ( shared.selected === id ) this.select( null );
 
 		}
-		this.ringInk.set( ring?.ring ?? null, ring?.at );
-		this.goldInk.set( ring?.gold ?? null, ring?.at );
-		this.leaderInk.set( leaderAt && LEADER_STROKE, leaderAt ?? undefined );
-		const selected = shared.selected !== null ? this.marks.get( shared.selected ) : undefined;
-		const v = selected && sim.villager( selected.id );
-		this.tag.update( v && selected.shown ? v : null, selected ? selected.x + TAG.x : 0, selected ? selected.y + TAG.y : 0, w, h );
+		this.part();
 
 	}
 
@@ -266,13 +205,11 @@ export class People {
 
 		const root = el( 'div', 'pl-person', this.root );
 		const alerts = el( 'div', 'pl-alerts pl-sh', root );
-		const alertIcons = needKinds().map( ( need ) => iconSvg( needLook( need.id ).icon, 20 ) );
-		for ( const icon of alertIcons ) alerts.appendChild( icon );
 		const think = el( 'div', 'pl-think', this.world );
 		const thinkChars: HTMLSpanElement[] = [];
 		for ( let i = 0; i < THINK_SLOTS; i ++ ) thinkChars.push( el( 'span', 'pl-glyph', think ) );
 		const talkBox = el( 'div', 'pl-talk', this.world );
-		return { id: v.id, root, alerts, alertIcons, think, thinkChars, talkBox, talk: null, leaving: null, said: this.lines.get( v.id )?.n ?? 0, heard: [], thought: null,
+		return { id: v.id, root, alerts, alertIcons: new Map(), wrong: 0, lift: 0, think, thinkChars, talkBox, talk: null, leaving: null, said: this.lines.get( v.id )?.n ?? 0, heard: [], thought: null,
 			shown: false, x: 0, y: 0, size: 0, head: new THREE.Vector3(), depth: 0, across: 1, upright: 1, seen: 0 };
 
 	}
@@ -307,59 +244,6 @@ export class People {
 
 	}
 
-	// The ring at the feet (thick in front, thin behind) and its 金 stroke, as strokes about the
-	// ring's middle on screen (`at`).
-	private ring( id: EntityId ): { at: { x: number; y: number }; ring: Stroke; gold: Stroke } | null {
-
-		const sim = this.shared.game.sim;
-		if ( ! this.shared.game.anchor( id, _p ) ) return null;
-		const cx = _p.x, cz = _p.z, pts: { x: number; y: number }[] = [];
-		for ( let i = 0; i < RING_POINTS; i ++ ) {
-
-			const a = i / RING_POINTS * Math.PI * 2, x = cx + Math.cos( a ) * RING_RADIUS, z = cz + Math.sin( a ) * RING_RADIUS;
-			if ( ! this.space.project( _q.set( x, sim.grid.height( x, z ) + RING_LIFT, z ), _c ) ) return null;
-			pts.push( { x: _c.x, y: _c.y } );
-
-		}
-		// the ring in its own coordinates about its middle, to a quarter unit: while it only moves (an
-		// islander walking under a still camera) its ink is moved, not drawn again (InkPath.ts)
-		let top = Infinity, bottom = - Infinity, left = Infinity, right = - Infinity;
-		for ( const p of pts ) {
-
-			top = Math.min( top, p.y );
-			bottom = Math.max( bottom, p.y );
-			left = Math.min( left, p.x );
-			right = Math.max( right, p.x );
-
-		}
-		const at = { x: ( left + right ) / 2, y: ( top + bottom ) / 2 }, quarter = ( v: number ) => Math.round( v * 4 ) / 4;
-		const own = pts.map( ( p ) => ( { x: quarter( p.x - at.x ), y: quarter( p.y - at.y ) } ) );
-		const back = Math.min( ...own.map( ( p ) => p.y ) ), near = Math.max( ...own.map( ( p ) => p.y ) );
-		const wide = Math.max( ...own.map( ( p ) => p.x ) ) - Math.min( ...own.map( ( p ) => p.x ) );
-		// the nearer side (lower on screen) carries the weight
-		const front = ( p: { y: number } ) => ( p.y - back ) / Math.max( near - back, 1e-3 );
-		const scale = Math.min( Math.max( wide / 56, 0.5 ), 1.6 );
-		const widths = own.map( ( p ) => ( 0.7 + 2.6 * front( p ) ** 1.5 ) * scale );
-		const span = wide * 0.32;
-		// as a stroke: from the point at the front left (as seen), round the back first
-		const start = Math.PI * 0.87;
-		let from = 0, nearest = Infinity;
-		own.forEach( ( p, i ) => {
-
-			const off = Math.abs( ( ( Math.atan2( p.y, p.x ) - start ) % ( 2 * Math.PI ) + 3 * Math.PI ) % ( 2 * Math.PI ) - Math.PI );
-			if ( off < nearest ) {
-
-				nearest = off;
-				from = i;
-
-			}
-
-		} );
-		const step = own[ ( from + 1 ) % own.length ].y < own[ from ].y ? 1 : - 1;
-		return { at, ring: ringStroke( own, widths, from, step ), gold: levelStroke( - span, span, near + 4 * scale, 2.2 * scale, - 1.5 * scale, { entry: 0.2, exit: 0.45 } ) };
-
-	}
-
 	// A character in the world: its middle at `centre`, its x and y (down) along `ax` and `ay`
 	// (unit vectors), `size` metres to an em.
 	private glyph( e: HTMLElement, centre: THREE.Vector3, ax: THREE.Vector3, ay: THREE.Vector3, size: number ): void {
@@ -368,20 +252,61 @@ export class People {
 
 	}
 
-	private alerts( m: Mark, needs: Needs, selected: boolean ): void {
+	// What is wrong with an islander, over their head: an icon each, in the fixed order.
+	private alerts( m: Mark, v: Villager ): void {
 
-		const kinds = needKinds();
-		let any = false;
-		for ( let i = 0; i < kinds.length; i ++ ) {
+		const now = troubles( v );
+		for ( const trouble of now ) {
 
-			const critical = needs[ kinds[ i ].id ] <= CRITICAL_NEED;
-			css( m.alertIcons[ i ], 'display', critical ? '' : 'none' );
-			any ||= critical;
+			if ( m.alertIcons.has( trouble ) ) continue;
+			const e = el( 'span', 'alert' );
+			e.appendChild( iconSvg( troubleIcon( trouble ), 24, 'pl-sh' ) );
+			e.dataset.trouble = trouble;
+			m.alertIcons.set( trouble, e );
+			// in its place among those there
+			const after = now.slice( now.indexOf( trouble ) + 1 ).map( ( x ) => m.alertIcons.get( x ) ).find( ( x ) => x?.parentElement === m.alerts );
+			m.alerts.insertBefore( e, after ?? null );
+			void e.offsetWidth;
 
 		}
-		css( m.alerts, 'opacity', ! selected && any ? '1' : '0' );
-		// over the thinking ring's room
-		css( m.alerts, 'bottom', `${ ( this.ringRoom( m ) + 4 ).toFixed( 1 ) }px` );
+		for ( const [ trouble, e ] of m.alertIcons ) flag( e, 'on', now.includes( trouble ) );
+		m.wrong = now.length;
+		// by the figure's size on screen: tighter from afar
+		const near = Math.min( Math.max( ( m.size - 30 ) / 40, 0 ), 1 );
+		css( m.alerts, '--icon', `${ ( ALERT.far + ( ALERT.near - ALERT.far ) * near ).toFixed( 1 ) }px` );
+		css( m.alerts, '--gap', `${ ( ALERT.tight + ( ALERT.gap - ALERT.tight ) * near ).toFixed( 1 ) }px` );
+		// over the thinking ring's room while a thought is in flight, else close over the head
+		css( m.alerts, 'bottom', `${ ( m.lift + ( m.thought ? this.ringRoom( m ) : 0 ) + 7 ).toFixed( 1 ) }px` );
+		flag( m.alerts, 'any', now.length > 0 );
+
+	}
+
+	// Rows of alerts that would lie over each other: from the nearest islander back, each rises over
+	// those in its way.
+	private part(): void {
+
+		const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+		const rows = [ ...this.marks.values() ].filter( ( m ) => m.shown && m.wrong > 0 ).sort( ( a, b ) => b.y - a.y );
+		for ( const m of rows ) {
+
+			const near = Math.min( Math.max( ( m.size - 30 ) / 40, 0 ), 1 ), icon = ALERT.far + ( ALERT.near - ALERT.far ) * near;
+			const half = m.wrong * ( icon + ALERT.tight + ( ALERT.gap - ALERT.tight ) * near ) / 2 + 2;
+			let y1 = m.y - 7;
+			for ( let again = true; again; ) {
+
+				again = false;
+				for ( const p of placed ) if ( m.x - half < p.x1 && m.x + half > p.x0 && y1 > p.y0 && y1 - icon < p.y1 ) {
+
+					y1 = p.y0 - 1;
+					again = true;
+
+				}
+
+			}
+			placed.push( { x0: m.x - half, x1: m.x + half, y0: y1 - icon, y1 } );
+			m.lift += ( m.y - 7 - y1 - m.lift ) * 0.18;
+
+		}
 
 	}
 
@@ -524,7 +449,7 @@ export class People {
 		// facing the viewer over the thinking ring's room (and the alerts', when they show), in lines
 		// of TALK_LINE centred and stacked upward from the last
 		const space = this.space, size = this.wordSize( m ) / m.across, n = talk.chars.length, lines = Math.ceil( n / TALK_LINE );
-		const bottom = this.ringRoom( m ) + ( m.alerts.style.opacity === '1' ? 30 : 6 );
+		const bottom = this.ringRoom( m ) + ( m.wrong > 0 ? 30 + m.lift : 6 );
 		_c.copy( m.head ).addScaledVector( UP, bottom / m.upright );
 		// where each character comes from: the mouth
 		_q.copy( m.head ).addScaledVector( UP, - MOUTH );
@@ -571,39 +496,6 @@ export class People {
 
 	}
 
-	// A click on the scene (not a drag of the camera): the islander under it, or nobody.
-	private readonly onDown = ( e: PointerEvent ): void => {
-
-		this.down = e.button === 0 && ! e.altKey && ! e.ctrlKey ? { x: e.clientX, y: e.clientY } : null;
-
-	};
-
-	private readonly onUp = ( e: PointerEvent ): void => {
-
-		const down = this.down;
-		this.down = null;
-		if ( ! down || e.button !== 0 || Math.hypot( e.clientX - down.x, e.clientY - down.y ) >= CLICK_SLOP || ! this.selectable() ) return;
-		const k = this.shared.k, x = e.clientX / k, y = e.clientY / k;
-		let best: Mark | null = null, bestD = Infinity;
-		for ( const m of this.marks.values() ) {
-
-			if ( ! m.shown ) continue;
-			// within the figure: from the head's top to the feet, a third of its height either side
-			const half = Math.max( m.size / 3, 10 );
-			const dy = y < m.y ? m.y - y : y > m.y + m.size ? y - m.y - m.size : 0;
-			const d = Math.hypot( Math.max( Math.abs( x - m.x ) - half, 0 ), dy );
-			if ( d < 12 && d < bestD ) {
-
-				bestD = d;
-				best = m;
-
-			}
-
-		}
-		this.select( best && best.id !== this.shared.selected ? best.id : null );
-
-	};
-
 }
 
 // the back half of the ring's round, hidden behind the head around three quarters of it
@@ -628,158 +520,5 @@ function backOut( t: number ): number {
 function clear( talk: Talk ): void {
 
 	talk.chars.forEach( ( s ) => s.remove() );
-
-}
-
-/** The tag beside the selected islander. */
-class Tag {
-
-	private readonly shared: UiShared;
-	private readonly root: HTMLElement;
-	private readonly name: HTMLElement;
-	private readonly doing: HTMLElement;
-	private readonly needs: { key: string; colour: PaletteColour; icon: SVGSVGElement; fill: InkPath; num: HTMLElement; shown: number }[] = [];
-	// the palette the bars were painted with (UiShared `palette`)
-	private painted: Palette | null = null;
-	private readonly bag: HTMLElement;
-	private readonly slots: { box: HTMLButtonElement; icon: SVGSVGElement; count: HTMLElement; label: string }[] = [];
-	// what the bag weighs and what they can carry, after the slots
-	private readonly load: HTMLElement;
-	private chosenSlot = - 1;
-	private who: EntityId | null = null;
-	// the tag's size, measured again only when what it shows changed
-	private size = { key: '', w: 0, h: 0 };
-
-	constructor( parent: Element, shared: UiShared ) {
-
-		this.shared = shared;
-		const root = this.root = el( 'section', 'pl-tag', parent );
-		root.style.opacity = '0';
-		const head = el( 'div', 'head', root );
-		this.name = el( 'div', 'name pl-title pl-xb', head );
-		this.doing = el( 'div', 'doing pl-mist', head );
-		const track = levelStroke( 1, 129, 4, 2.6, 0.4, { entry: 0.06, exit: 0.2, start: 0.4, end: 0.3, swell: 0 } );
-		for ( const [ i, need ] of needKinds().entries() ) {
-
-			const key = need.id, { icon, colour } = needLook( key );
-			const row = el( 'div', 'need', root );
-			const svg = row.appendChild( iconSvg( icon, 18, 'pl-sh' ) );
-			svg.setAttribute( 'role', 'img' );
-			words( svg, () => needName( key ), 'aria-label' );
-			svg.removeAttribute( 'aria-hidden' );
-			const bar = svgEl( 'svg', { class: 'pl-sh', width: 130, height: 8, viewBox: '0 0 130 8', 'aria-hidden': 'true' }, row );
-			// (a gauge: its ends say the value and the whole, so it does not dry out; each need's
-			// strokes their own seeds, so the bars differ as hand-drawn ones do)
-			new InkPath( bar, { colour: PALETTE.gao, opacity: 0.2 }, 64 + 2 * i, 0 ).set( track );
-			const fill = new InkPath( bar, { colour: shared.palette[ colour ] }, 65 + 2 * i, 0 );
-			this.needs.push( { key, colour, icon: svg, fill, num: el( 'span', 'pl-num pl-mist', row ), shown: - 1 } );
-
-		}
-		this.bag = el( 'div', 'bag', root );
-		words( this.bag, () => t( 'tag.bag' ), 'aria-label' );
-		// (a slot's label is written when its kind or count changed: a change of language writes it again)
-		onLanguage( () => {
-
-			for ( const s of this.slots ) s.label = '';
-
-		} );
-		this.load = el( 'span', 'load pl-num pl-mist', this.bag );
-
-	}
-
-	/** One more slot in the bag, before the weight. */
-	private addSlot(): void {
-
-		const i = this.slots.length;
-		const box = el( 'button', 'pl-btn pl-slot', this.bag );
-		this.bag.insertBefore( box, this.load );
-		box.type = 'button';
-		const icon = box.appendChild( iconSvg( 'slot', 26, 'pl-sh' ) );
-		const count = el( 'span', 'count pl-num pl-mist', box );
-		under( box );
-		box.addEventListener( 'click', ( e ) => {
-
-			this.chosenSlot = this.chosenSlot === i ? - 1 : i;
-			if ( e.detail > 0 ) box.blur();
-
-		} );
-		this.slots.push( { box, icon, count, label: '' } );
-
-	}
-
-	/** Show an islander's tag with its lower left corner at ( x, y ) (null: hide it), kept inside the
-	 * interface (w x h). */
-	update( v: Villager | null, x: number, y: number, w: number, h: number ): void {
-
-		css( this.root, 'opacity', v ? '1' : '0' );
-		css( this.root, 'pointer-events', v ? 'auto' : 'none' );
-		if ( ! v ) return;
-		if ( this.who !== v.id ) {
-
-			this.who = v.id;
-			this.chosenSlot = - 1;
-
-		}
-		const shared = this.shared, sim = shared.game.sim, colours = shared.palette;
-		if ( this.painted !== colours ) {
-
-			this.painted = colours;
-			for ( const n of this.needs ) n.shown = - 1;
-
-		}
-		const doing = doingWords( sim, v, shared.buildingName );
-		text( this.name, v.name );
-		attr( this.root, 'aria-label', v.name );
-		text( this.doing, doing );
-		for ( const n of this.needs ) {
-
-			// (critical as the alerts and the record read it: the need itself, not the number shown)
-			const value = Math.round( v.needs[ n.key ] ), critical = v.needs[ n.key ] <= CRITICAL_NEED;
-			text( n.num, String( value ) );
-			css( n.num, 'color', critical ? colours.zhu : '' );
-			css( n.icon, 'color', critical ? colours.zhu : '' );
-			if ( n.shown !== value ) {
-
-				n.shown = value;
-				// the bar's own colour, blending to 朱 as the need runs low
-				const t = ( LOW_NEED - value ) / ( LOW_NEED - CRITICAL_NEED );
-				n.fill.setPaint( { colour: mix( colours[ n.colour ], colours.zhu, t ) } );
-				n.fill.set( value > 0 ? levelStroke( 1, 1 + 128 * value / 100, 4, 4.4, 0.4, { entry: 0.05, exit: Math.min( 0.6, 12 / Math.max( value, 1 ) ), start: 0.5, end: 0.2, swell: 0 } ) : null );
-
-			}
-
-		}
-		// the bag: a slot per kind carried, with its count, then the weight against the load limit
-		const kinds = Object.keys( v.bag ).sort();
-		while ( this.slots.length < kinds.length ) this.addSlot();
-		for ( let i = 0; i < this.slots.length; i ++ ) {
-
-			const s = this.slots[ i ], kind = kinds[ i ];
-			css( s.box, 'display', kind ? '' : 'none' );
-			if ( ! kind ) continue;
-			setIcon( s.icon, kind );
-			text( s.count, String( v.bag[ kind ] ) );
-			flag( s.box, 'on', i === this.chosenSlot );
-			// (its label only when its kind or count changed: a word costs a lookup)
-			const label = `${ kind }|${ v.bag[ kind ] }`;
-			if ( s.label !== label ) {
-
-				s.label = label;
-				attr( s.box, 'aria-label', t( 'tag.slot', { name: itemName( kind ), count: v.bag[ kind ] } ) );
-
-			}
-
-		}
-		const load = t( 'tag.load', { load: Math.round( weightOf( v.bag ) ), limit: Math.round( sim.loadLimit( v ) ) } );
-		text( this.load, load );
-		// beside the islander, kept inside the interface
-		let key = `${ v.name }|${ doing }|${ kinds.length }|${ load }`;
-		for ( const n of this.needs ) key += `|${ n.shown }`;
-		if ( key !== this.size.key ) this.size = { key, w: this.root.offsetWidth, h: this.root.offsetHeight };
-		const tw = this.size.w, th = this.size.h;
-		const left = Math.min( Math.max( x, 8 ), w - tw - 8 ), top = Math.min( Math.max( y - th, 90 ), h - th - 110 );
-		css( this.root, 'transform', `translate(${ left.toFixed( 1 ) }px,${ top.toFixed( 1 ) }px)` );
-
-	}
 
 }

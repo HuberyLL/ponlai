@@ -42,7 +42,7 @@ import type { WorldSize } from './world/IslandShape.ts';
 import { buildWorldMeshes } from './world/World.ts';
 import { makeTerrainMaterial } from './materials/TerrainMaterial.ts';
 import { outcropClearing } from './world/Outcrops.ts';
-import { outcropView, type IslandResources } from './world/ResourceView.ts';
+import { outcropView, type OutcropView } from './world/ResourceView.ts';
 import type { WorldData } from './world/types.ts';
 import { WorldFields } from './world/WorldFields.ts';
 import { worldProgress, landFraming, plantsOn } from './world/WorldStart.ts';
@@ -134,6 +134,9 @@ export interface IslandParts {
 	/** the sea floor's meadows and reef (life/FloorLife.ts) */
 	floorLife: FloorLife;
 	bamboo: Bamboo;
+	pines: Pine;
+	palms: Palm;
+	shrubs: Shrub;
 	/** the plant bed, on a page with `plantBed` (world/PlantBed.ts) */
 	plantBed: PlantBed | null;
 	/** the test hamlet, on a page with `hamlet` (world/HamletPlan.ts) */
@@ -143,7 +146,7 @@ export interface IslandParts {
 	/** the island's plants beside the bamboo (world/IslandPlants.ts) */
 	plants: IslandPlants;
 	/** the island's resources drawn at the amounts the game's rules leave (world/ResourceView.ts) */
-	resources: IslandResources;
+	resources: OutcropView;
 	heldOpaque: THREE.Box3[];
 	SCENE_LOOK: Look;
 	GAME_LOOKS: readonly Look[];
@@ -595,10 +598,12 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const pineSites = [ ...plants.pines, ...bed?.pines ?? [] ];
 	const pines = new Pine( pineSites, { shared, atlas: pineAtlas(), bark: bakeBarkMaps( renderer, PINE_BARK ) } );
 	for ( const kind of pineKinds( pines ) ) vegetation.add( kind );
+	island.pines = pines;
 	// the understory: the shrubs (Shrub.ts) on the trees' leaves and bark, and the herbs (Herbs.ts),
 	// cut in the shader (HerbMaterials.ts)
 	const shrubs = new Shrub( [ ...plants.understory.shrub, ...bed?.understory.shrub ?? [] ], surfaces );
 	for ( const kind of shrubKinds( shrubs ) ) vegetation.add( kind );
+	island.shrubs = shrubs;
 	const herbs = HERB_SPECIES.map( ( species ) => new Herb( species, [ ...plants.understory[ species ], ...bed?.understory[ species ] ?? [] ], shared ) );
 	for ( const herb of herbs ) vegetation.add( herbKind( herb ) );
 	// the ferns (Fern.ts), cut in the shader (FernMaterials.ts)
@@ -620,6 +625,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	const palmSites = [ ...plants.palms, ...bed?.palms ?? [] ];
 	const palms = new Palm( palmSites, { shared, bark: bakeBarkMaps( renderer, PALM_BARK ) } );
 	for ( const kind of palmKinds( palms ) ) vegetation.add( kind );
+	island.palms = palms;
 	// the birds keep clear of the crowns that stand over the land: the bamboo's, the pines' and the
 	// palms' (the broadleaf trees are parked, and the lower kinds stand under a flight's clearance)
 	island.birds?.standOver( plantStands( bamboo.sites().culms, pineSites, palmSites ) );

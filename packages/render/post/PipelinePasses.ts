@@ -10,6 +10,7 @@ import { TEMPORAL } from './Antialiasing.ts';
 import { overlayMRT, sceneMRT } from './Motion.ts';
 import { SS_SHADOW, contactShadowsOn, meadowShadowsOn, screenShadowView } from './MeadowShadows.ts';
 import { gtaoOn, gtaoView } from './GTAO.ts';
+import { highlight } from './Highlight.ts';
 import { FrameGraph, type ResourceHandle } from './graph/FrameGraph.ts';
 import { displacementField } from '../vegetation/Displacement.ts';
 import { declareExtraPasses } from './ExtraPass.ts';
@@ -327,6 +328,8 @@ export function declarePasses( p: Pipeline ): void {
 		} );
 
 	}
+	// the highlight round what the player points at, over the finished image (Highlight.ts)
+	highlight.declare( g, canvas, surfaceDepth );
 
 }
 

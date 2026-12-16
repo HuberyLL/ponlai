@@ -277,7 +277,7 @@ shows no row of the island's resources.
   put down falls at the feet, and what that cell cannot take on the nearest cells that can, never
   under a trunk, a stone or a building, so nothing put down is lost. A pile blocks no one, and a
   blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
-  holds from afar; taken empty, it is gone.
+  holds from afar; taken empty, it is gone. It shows as a basket of what lies there.
 - When an islander dies, what they carried falls where they stood.
 
 ### Rules and beliefs

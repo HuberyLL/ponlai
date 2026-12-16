@@ -346,6 +346,8 @@ export class PlantInstances {
 	readonly meshes: THREE.Mesh[] = [];
 	readonly cull: VegetationCull<PlantRecord>;
 	private readonly draws: PlantDraw[];
+	/** the plants, in the order given */
+	readonly plants: readonly PlantInstance[];
 	private nodes: PlantVertex | null = null;
 	// whether the kind thins, and from what share of the switch's start (see the header)
 	private readonly thin: boolean;
@@ -362,6 +364,7 @@ export class PlantInstances {
 	constructor( options: { name: string; parts: string[]; draws: PlantDraw[]; plants: PlantInstance[]; material: ( draw: PlantDraw, plants: PlantInstances ) => THREE.Material; thin?: boolean | { reference: number }; share?: THREE.UniformNode<'float', number>; casts?: boolean } ) {
 
 		this.draws = options.draws;
+		this.plants = options.plants;
 		const thin = this.thin = options.thin !== undefined && options.thin !== false;
 		const thinFrom = this.thinFrom = typeof options.thin === 'object' ? options.thin.reference : 1;
 		const share = this.share = options.share ?? null;
@@ -464,8 +467,8 @@ export class PlantInstances {
 		if ( this.nodes ) return this.nodes;
 		const cull = this.cull;
 		// the drawn object's draw: its first slot in the pool and whether it draws directly
-		const start = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => object ? cull.ranges[ object.userData.plantDraw as number ]?.start ?? 0 : undefined );
-		const direct = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera ? 0 : 1 ) : undefined );
+		const start = uniform( 0, 'uint' ).onObjectUpdate( ( { object } ) => object ? object.userData.plantOnly as number | undefined ?? cull.ranges[ object.userData.plantDraw as number ]?.start ?? 0 : undefined );
+		const direct = uniform( 0 ).onObjectUpdate( ( { camera, object } ) => camera ? ( ( camera as THREE.PerspectiveCamera ).isPerspectiveCamera && object?.userData.plantOnly === undefined ? 0 : 1 ) : undefined );
 		const scale = uniform( 0 ).onObjectUpdate( ( { camera } ) => camera ? viewSwitchScale( camera ) : undefined );
 		// the camera's view's first slot in the culled list (the sea's mirror culls a view of its own)
 		const base = uniform( 0, 'uint' ).onObjectUpdate( ( { camera } ) => camera ? cull.viewBase( cullView( camera ) ) : undefined );
@@ -523,6 +526,38 @@ export class PlantInstances {
 		return this.nodes;
 
 	}
+
+	/** What draws the plants at these places of the kind's list alone, as they stand in the wind:
+	 * for each, its near level's draws with their geometry (whole, one instance), material, draw
+	 * and slot, which a mesh takes as its `plantDraw` and `plantOnly` (post/Highlight.ts). */
+	single( which: readonly number[] ): { geometry: THREE.BufferGeometry; material: THREE.Material; draw: number; slot: number }[] {
+
+		return which.flatMap( ( i ) => {
+
+			const plant = this.plants[ i ];
+			let place = 0;
+			for ( let j = 0; j < i; j ++ ) if ( this.plants[ j ].prototype === plant.prototype ) place ++;
+			return this.draws.flatMap( ( d, draw ) => {
+
+				if ( d.prototype !== plant.prototype || d.level !== 0 || d.band[ 0 ] !== 0 ) return [];
+				let geometry = this.singles.get( draw );
+				if ( ! geometry ) {
+
+					this.singles.set( draw, geometry = new THREE.BufferGeometry() );
+					geometry.name = `${ d.geometry.name } alone`;
+					geometry.setIndex( d.geometry.index );
+					for ( const [ name, attribute ] of Object.entries( d.geometry.attributes ) ) geometry.setAttribute( name, attribute );
+
+				}
+				return [ { geometry, material: this.meshes[ draw ].material as THREE.Material, draw, slot: this.cull.ranges[ draw ].start + place } ];
+
+			} );
+
+		} );
+
+	}
+
+	private readonly singles = new Map<number, THREE.BufferGeometry>();
 
 	/** The plants of `level` at rest, for a map of the kind's own (see the header): a geometry that
 	 * draws every one of them from arguments of its own, the world position of its vertex at rest

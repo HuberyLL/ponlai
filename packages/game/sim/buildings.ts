@@ -97,6 +97,13 @@ export function progressOf( b: BuildingState ): number {
 
 }
 
+/** The work left on a building, in game seconds of an ordinary adult's. */
+export function workLeft( b: BuildingState ): number {
+
+	return Math.max( 0, kindOf( b ).work - b.worked );
+
+}
+
 /** A building's stage, from its progress. */
 export function stageOf( b: BuildingState ): Stage {
 

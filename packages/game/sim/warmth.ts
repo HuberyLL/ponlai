@@ -161,6 +161,18 @@ export function dayAir( sim: Sim, day: number ): { low: number; lowAt: number; h
 
 }
 
+/** A game day's air (°C) at every `every` game hours of it, midnight to midnight, by the weather it
+ * has had and the forecast's; null for a day `dayAir` does not read. */
+export function dayCurve( sim: Sim, day: number, every: number ): { hour: number; air: number }[] | null {
+
+	const { clock, weather } = sim.state.systems, start = day * SECONDS_PER_GAME_DAY - Math.round( clock.startHour * 3600 );
+	if ( day < sim.day() || start + SECONDS_PER_GAME_DAY > clock.tick + FORECAST_HOURS * 3600 ) return null;
+	const fronts = frontsUntil( weather, start + SECONDS_PER_GAME_DAY ), samples: { hour: number; air: number }[] = [];
+	for ( let hour = 0; hour <= 24 + 1e-9; hour += every ) samples.push( { hour, air: airIn( sim, fronts, start + Math.round( hour * 3600 ) ) } );
+	return samples;
+
+}
+
 /** The air temperatures an islander bears with its body temperature unmoved. */
 export function bearableRange( _sim: Sim, _v: Readonly<Villager> ): Range {
 

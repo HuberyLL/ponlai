@@ -36,7 +36,12 @@ export async function startFront( render: RenderParts, island: IslandParts, page
 	const game = page.game!;
 	const { Front, scale } = await import( '../packages/game/index.ts' );
 	applyPlayerSettings( render, island, game, scale, GRAPHICS_STORE ? pageStore : null );
-	if ( game.ui ) game.ui.resetView = () => page.setCameraView( 'island' );
+	if ( game.ui ) {
+
+		game.ui.resetView = () => page.setCameraView( 'island' );
+		game.ui.flight.controls = island.controls;
+
+	}
 	const graphics = createGraphicsControl( render, page.frame, game, currentGraphics( STORED_GRAPHICS, QUALITY_CHOICE.tier ), GRAPHICS_STORE );
 	// a new game the address asked for: the address forgets it, so a refresh resumes that game, and
 	// the world it named once the save holds it (the front end's own was forgotten as the page opened)

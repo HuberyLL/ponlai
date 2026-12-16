@@ -1,11 +1,12 @@
 import type { Sim } from '../../sim/Sim.ts';
 import type { Villager } from '../../sim/types.ts';
 import { lookup, t } from '../i18n/i18n.ts';
+import type { UiShared } from '../Shared.ts';
 
 // What the interface says in words for the simulation's states, places, items and refusals.
 //
-// What the interface says in words for the simulation's states: what an islander is doing (the name
-// tag's second line), the names of places (an islander, as a place, by their name) and items, and
+// What the interface says in words for the simulation's states: what an islander is doing (the
+// card's line), the names of places (an islander, as a place, by their name) and items, and
 // the reasons a placement is refused. The simulation speaks English to the agent (its tools,
 // reasons and ids); the player reads the catalogue's words for them (i18n/zh-CN.json `doing`,
 // `place`, `item`, `build.refusal`), and anything without a row there shows as the simulation
@@ -34,7 +35,7 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 	const args = ( typeof call?.args === 'object' && call.args !== null ? call.args : {} ) as Record<string, unknown>;
 	if ( call?.tool === 'go' ) {
 
-		// to a person: 去小禾那儿
+		// to a person: 前往小禾处
 		const place = placeName( sim, args.place, building );
 		return t( sim.nameOf( String( args.place ) ) !== undefined ? 'doing.goTo' : 'doing.go', { place } );
 
@@ -45,5 +46,22 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 	if ( v.path ) return t( 'doing.walk' );
 	if ( sim.thinking( v.id ) ) return t( 'doing.think' );
 	return t( 'doing.idle' );
+
+}
+
+/** Who is building at a place, else who is on their way to it, in a few words; empty when nobody is. */
+export function comingWords( shared: UiShared, place: string ): string {
+
+	const building: string[] = [], coming: string[] = [];
+	for ( const v of shared.game.sim.state.villagers ) {
+
+		const call = v.action?.call, args = call?.args as { place?: unknown; action?: unknown } | undefined;
+		if ( args?.place !== place ) continue;
+		if ( call!.tool === 'go' ) coming.push( v.name );
+		else if ( args.action === 'build' ) building.push( v.name );
+
+	}
+	const names = ( list: string[] ) => list.join( t( 'list.and' ) );
+	return building.length > 0 ? t( 'card.building', { name: names( building ) } ) : coming.length > 0 ? t( 'card.coming', { name: names( coming ) } ) : '';
 
 }
