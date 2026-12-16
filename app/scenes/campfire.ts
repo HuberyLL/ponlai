@@ -1,4 +1,4 @@
-// The campfire: a fire of logs in a ring of stones on level ground, its flame, smoke and light.
+// The campfire: logs in a ring of stones on level ground, its flame, smoke, sparks and light.
 //
 // The campfire: the render pipeline's campfires (packages/render/fire/Campfires.ts) as a scene
 // places one. On level dark ground stand a ring of stones and two crossed logs, a fire over them
@@ -26,7 +26,7 @@ const readings: SceneReading[] = [
 
 export const campfire: TestScene = {
 	name: 'campfire',
-	about: 'a campfire in a ring of stones: its flame, its smoke and its light on the ground and a post, by night and by day',
+	about: 'a campfire in a ring of stones: its flame, its smoke, its sparks and its light on the ground and a post, by night and by day',
 	ground: { kind: 'land', height: GROUND, albedo: [ SOIL, SOIL, SOIL ] },
 	build( render ) {
 

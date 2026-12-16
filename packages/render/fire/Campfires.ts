@@ -7,9 +7,10 @@
 
 import * as THREE from 'three/webgpu';
 import {
-	Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraViewMatrix, dot, exp, float, floor, fract, instancedBufferAttribute, int,
-	ivec2, max, min, mix, mod, normalize, output, positionWorld, screenCoordinate, select, texture, texture3D, textureLoad,
-	textureSize, uniform, varying, vec2, vec3, vec4,
+	Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraViewMatrix, cos, cross, dot, exp, float, floor, fract, hash,
+	instancedBufferAttribute, int, ivec2, length, max, min, mix, mod, normalize, output, positionGeometry, positionWorld,
+	screenCoordinate, select, sin, smoothstep, sqrt, texture, texture3D, textureLoad, textureSize, uniform, uv, varying, vec2,
+	vec3, vec4,
 } from 'three/tsl';
 import type { Declarations } from '../Extensions.ts';
 import { fetchAsset } from '../FetchAsset.ts';
@@ -75,6 +76,17 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   jump) to the power DAY_SHARE, so by day it still shows as a lit flame: a real wood fire's
 //   flame is a few stops darker than a white card in the sun, not seventeen. (A share of the
 //   exposure an emissive surface follows, as HDRP's exposure weight on emission sets it.)
+// - Its sparks: SPARKS slots a fire, each a spark after spark, a function of the scene clock alone
+//   (each slot's own period and phase; each spark's start, speed, size and heat drawn from the slot
+//   and the spark's count by a hash), so they too are 'stateless'. An ember leaves low in the flame
+//   carried by the plume, fast in the flame and slowing over a drag time to the buoyant column's
+//   rise above it, turned about the column by its eddies (wider as it climbs), twinkling as it
+//   tumbles, and cools from orange to dull red over its life of about a second, glowing as a
+//   blackbody (the flame's table) at the flame's brightness. The air is still for them as for the
+//   flame: a spark leaning with the scene's wind over an upright flame reads as wrong. It is drawn as the streak it travels in the eye's exposure, at least
+//   a pixel wide; drawn wider or longer than it is, its light is spread over the larger streak
+//   (lifted a little where it is far under a pixel, as the rain's drops are: RainDrops.ts). One
+//   instanced draw for every fire's sparks, depth-tested against the scene, added over the fires.
 // - Several fires are one instanced draw (at most MAX_FIRES), each instance a box, sorted far to
 //   near each frame so overlapping fires blend in order. Placing fires is the app's: `add( foot )`,
 //   the point on the ground under the fire's middle. The asset loads at the first `add`; until it
@@ -98,6 +110,18 @@ const DISPLAY = 1 / 100;
  * (`campfire.dayShare`: 0.6, 0.7 and 0.8 tried; from the game camera 0.7 left the flame faint, 0.8
  * shows it orange and yellow against the sunlit ground). */
 const DAY_SHARE = 0.8;
+/** Sparks a fire: slots, each a spark after spark (about half of them alight at a time). */
+const SPARKS = 24;
+/** The eye's exposure (s): a spark is seen as the streak it travels meanwhile (the rain's). */
+const EXPOSURE = 0.032;
+/** Under a pixel, the power a spark's spread light is lifted by (1: spread as it is): each drawn
+ * spark stands for the glints the eye catches. */
+const SPARK_LIFT = 0.5;
+/** A spark's brightness over a blackbody surface's at the flame's brightness: the eye catches a
+ * spark's glint brighter than its streak's mean. Set on the campfire scene's night views
+ * (`campfire.sparkStops` over 1: 3 and 6 stops tried, 4.5 kept): at 3 the sparks hardly showed from
+ * the game camera, at 6 they burnt white near. */
+const SPARK_GAIN = 2 ** 4.5;
 /** The share of the light left behind under which the march stops. */
 const OPAQUE = 0.005;
 /** The near field's softening of the fire's light on its own smoke (m^2). */
@@ -112,6 +136,7 @@ const COARSE = 0.15;
 /** What the campfires declare (Extensions.ts): their cost's setting and their test-mode behaviour. */
 export const CAMPFIRE_DECLARATIONS: Declarations = { cost: 'campfireSteps', testMode: 'stateless' };
 
+type F = THREE.Node<'float'>;
 type V3 = THREE.Node<'vec3'>;
 
 // a Data3DTexture of two bytes a voxel, linearly filtered: an atlas's format (a placeholder until
@@ -217,6 +242,10 @@ export class Campfires {
 	bake: Bake | null = null;
 	private readonly fires: Fire[] = [];
 	private readonly mesh: THREE.InstancedMesh;
+	// the sparks: one quad an instance, SPARKS a fire; per instance the fire's foot and the slot
+	private readonly sparks: THREE.Mesh;
+	private readonly sparkSlots = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * SPARKS * 4 ), 4 );
+	private readonly sparkMaterial: THREE.MeshBasicNodeMaterial;
 	// per fire: its foot and the moment's first frame; the box to march (m, from the foot) and the
 	// moment's weight of the second frame; the box's top corner and the second frame
 	private readonly instance = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
@@ -252,6 +281,11 @@ export class Campfires {
 		anisotropy: uniform( 0 ),
 		// the bake's radiance to the scene's
 		gain: uniform( 0 ),
+		// the sparks' clock (s, the scene clock wrapped) and a pixel's angle (rad)
+		time: uniform( 0 ),
+		pixelAngle: uniform( 0.001 ),
+		// the sparks' brightness over the flame's (debug pages: `campfire.sparkStops`)
+		sparkGain: uniform( 1 ),
 		// the flame's: `gain` times the share of the exposure's fall it makes up for
 		flameGain: uniform( 0 ),
 	};
@@ -284,6 +318,12 @@ export class Campfires {
 			this.applyGain();
 
 		} );
+		// (`campfire.sparkStops` the sparks alone)
+		tuneApply( 'campfire.sparkStops', 0, { min: - 24, max: 24 }, ( stops ) => {
+
+			this.u.sparkGain.value = 2 ** stops;
+
+		} );
 		// (and `campfire.lightStops` its light alone)
 		tuneApply( 'campfire.lightStops', 0, { min: - 24, max: 24 }, ( stops ) => {
 
@@ -309,6 +349,21 @@ export class Campfires {
 		this.mesh.renderOrder = - 10;
 		this.group.name = 'campfires';
 		this.group.add( this.mesh );
+		this.sparkMaterial = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, transparent: true, depthTest: true, depthWrite: false } );
+		this.sparkMaterial.name = 'campfireSparks';
+		this.sparkMaterial.forceSinglePass = true;
+		// added: the premultiplied blend with no opacity
+		this.sparkMaterial.blending = THREE.CustomBlending;
+		this.sparkMaterial.blendSrc = this.sparkMaterial.blendSrcAlpha = THREE.OneFactor;
+		this.sparkMaterial.blendDst = this.sparkMaterial.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+		this.sparks = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ), this.sparkMaterial );
+		this.sparks.name = 'campfireSparks';
+		this.sparks.count = 0;
+		this.sparks.visible = false;
+		this.sparks.frustumCulled = false;
+		// over the fires, before the rain's drops
+		this.sparks.renderOrder = - 9;
+		this.group.add( this.sparks );
 		this.build();
 		this.lights = {
 			name: 'campfire', cost: 'none', testMode: 'stateless', moves: true, always: true,
@@ -348,6 +403,10 @@ export class Campfires {
 		if ( this.fires.length >= MAX_FIRES ) throw new RangeError( `campfires: at most ${ MAX_FIRES }` );
 		// the golden ratio's multiples: phases far apart for neighbours, the same for every load
 		this.fires.push( { foot: foot.clone(), phase: ( this.fires.length * 0.6180339887 ) % 1 } );
+		const index = this.fires.length - 1, slots = this.sparkSlots.array as Float32Array;
+		for ( let k = 0; k < SPARKS; k ++ ) slots.set( [ foot.x, foot.y, foot.z, index * SPARKS + k ], ( index * SPARKS + k ) * 4 );
+		this.sparkSlots.clearUpdateRanges();
+		this.sparkSlots.needsUpdate = true;
 		this.loading ??= this.load();
 		return this.fires.length - 1;
 
@@ -359,6 +418,8 @@ export class Campfires {
 		this.fires.length = 0;
 		this.mesh.count = 0;
 		this.mesh.visible = false;
+		this.sparks.count = 0;
+		this.sparks.visible = false;
 
 	}
 
@@ -405,10 +466,17 @@ export class Campfires {
 
 		const bake = this.bake;
 		const shown = bake !== null && this.fires.length > 0;
-		this.mesh.visible = shown;
+		this.mesh.visible = this.sparks.visible = shown;
 		if ( ! shown ) return;
 		const h = bake.header, frames = h.frames;
 		this.clock = ( ( time * h.fps ) % frames + frames ) % frames;
+		// (the sparks' clock wrapped every hour, so its float keeps its precision: the sparks alight
+		// then start over, once an hour)
+		this.u.time.value = ( ( time % 3600 ) + 3600 ) % 3600;
+		this.sparks.count = this.fires.length * SPARKS;
+		const fov = ( camera as THREE.PerspectiveCamera ).fov;
+		const height = ( this.u.surface.value.image as { height?: number } | undefined )?.height ?? 0;
+		if ( fov && height > 0 ) this.u.pixelAngle.value = 2 * Math.tan( fov * Math.PI / 360 ) / height;
 		const eye = camera.position;
 		this.order.length = 0;
 		for ( let i = 0; i < this.fires.length; i ++ ) this.order.push( i );
@@ -642,6 +710,72 @@ export class Campfires {
 		// the overlay keeps the velocity under the fire; its reactive weight is the fire's opacity
 		this.material.mrtNode = velocityOutput( overlayVelocity( clamp( output.a.mul( 2 ), 0, 1 ) ) );
 		this.material.needsUpdate = true;
+		this.buildSparks();
+
+	}
+
+	// the sparks' nodes: each instance's spark at the moment, its streak and its glow
+	private buildSparks(): void {
+
+		const u = this.u;
+		const slot = instancedBufferAttribute( this.sparkSlots ) as THREE.Node<'vec4'>;
+		const index = slot.w.toUint();
+		// the slot's period (s) and phase, and which spark of it burns now and its age (s)
+		const random = ( k: number, n: THREE.Node<'uint'> ) => hash( index.mul( 32 ).add( k ).add( n.mul( 49157 ) ) ) as unknown as F;
+		const fixed = ( k: number ) => hash( index.mul( 32 ).add( k ) ) as unknown as F;
+		const period = fixed( 0 ).mul( 1.6 ).add( 1.6 );
+		const cycle = u.time.add( fixed( 1 ).mul( period ) ).div( period );
+		const n = floor( cycle ).toUint();
+		const age = fract( cycle ).mul( period );
+		// this spark: its life (s) and its start low in the flame (m from the foot)
+		const life = random( 2, n ).mul( 1.2 ).add( 0.8 );
+		const t = age.div( life );
+		const alight = t.lessThan( 1 );
+		const turn = random( 3, n ).mul( 2 * Math.PI ), r = sqrt( random( 4, n ) ).mul( 0.25 );
+		const start = vec3( cos( turn ).mul( r ), random( 5, n ).mul( 0.4 ).add( 0.2 ), sin( turn ).mul( r ) );
+		// the plume carries it up: fast in the flame, slowing over the drag time to the buoyant
+		// column's rise above it
+		const rise = random( 6, n ).mul( 2 ).add( 2 ), drag = random( 7, n ).mul( 0.5 ).add( 0.4 );
+		const column = random( 8, n ).mul( 0.5 ).add( 0.5 );
+		const push = exp( age.div( drag ).negate() );
+		const height = rise.mul( drag ).mul( push.oneMinus() ).add( column.mul( age ) );
+		const climb = rise.mul( push ).add( column );
+		// the plume's eddies turn it about the column, wider as it climbs, either way round
+		const spin = random( 9, n ).mul( 3 ).add( 2 ).mul( select( random( 10, n ).lessThan( 0.5 ), float( - 1 ), float( 1 ) ) );
+		const a = random( 11, n ).mul( 2 * Math.PI ).add( age.mul( spin ) );
+		const grow = random( 14, n ).mul( 0.1 ).add( 0.06 );
+		const radius = grow.mul( age );
+		const swirl = vec3( cos( a ), 0, sin( a ) ).mul( radius );
+		const swirlRate = vec3( cos( a ), 0, sin( a ) ).mul( grow ).add( vec3( sin( a ).negate(), 0, cos( a ) ).mul( radius.mul( spin ) ) );
+		const at = slot.xyz.add( start ).add( vec3( 0, height, 0 ) ).add( swirl );
+		const velocity = vec3( 0, climb, 0 ).add( swirlRate );
+		// the streak: back along the velocity from the spark, across toward the eye, at least a pixel wide
+		const speed = max( length( velocity ), 1e-4 );
+		const axis = velocity.div( speed );
+		const toEye = cameraPosition.sub( at );
+		const side = normalize( cross( axis, toEye ).add( vec3( 1e-6, 0, 0 ) ) );
+		const size = random( 12, n ).mul( 0.003 ).add( 0.002 );
+		const width = max( size, length( toEye ).mul( u.pixelAngle ).mul( 1.3 ) );
+		const streak = max( speed.mul( EXPOSURE ), size ).add( width );
+		const shown = select( alight, float( 1 ), float( 0 ) );
+		this.sparkMaterial.positionNode = at.add( axis.mul( positionGeometry.y.sub( 0.5 ).mul( streak ) ).add( side.mul( positionGeometry.x.mul( width ) ) ).mul( shown ) );
+		// its heat (the table's share: 800 K and up) cooling over its life, and its light spread over
+		// the streak, faded in and out at its ends
+		// (on the flame's own scale of heat, fire-pro's: an ember starts as hot as the flame's orange
+		// edge and ends a dull red)
+		const share = varying( random( 13, n ).mul( 0.12 ).add( 0.38 ).mul( t.mul( - 0.45 ).add( 1 ) ), 'vSparkShare' );
+		const spread = size.mul( size ).div( width.mul( streak ) ).pow( SPARK_LIFT );
+		const tumble = sin( age.mul( random( 15, n ).mul( 20 ).add( 15 ) ).add( random( 16, n ).mul( 6.3 ) ) );
+		const twinkle = tumble.mul( tumble ).mul( 0.6 ).add( 0.4 );
+		const energy = varying( spread.mul( twinkle ).mul( smoothstep( 0, 0.05, t ) ).mul( smoothstep( 0.7, 1, t ).oneMinus() ), 'vSparkEnergy' );
+		const q = uv();
+		const across = abs( q.x.sub( 0.5 ) ).mul( 2 );
+		const profile = float( 1 ).sub( across.mul( across ) ).mul( smoothstep( 0, 0.25, q.y ) ).mul( smoothstep( 0, 0.25, float( 1 ).sub( q.y ) ) );
+		const thermal = u.table.sample( vec2( share.mul( BLACKBODY_SIZE - 1 ).add( 0.5 ).div( BLACKBODY_SIZE ), 0.5 ) ).level( float( 0 ) ).rgb;
+		this.sparkMaterial.colorNode = vec4( thermal.mul( u.optics.y ).mul( u.flameGain ).mul( u.sparkGain ).mul( SPARK_GAIN ).mul( energy ).mul( profile ), 0 );
+		// (the overlay keeps the velocity under it; a spark covers too little to weigh in the resolve)
+		this.sparkMaterial.mrtNode = velocityOutput( overlayVelocity( 0 ) );
+		this.sparkMaterial.needsUpdate = true;
 
 	}
 

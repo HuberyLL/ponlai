@@ -122,13 +122,14 @@ render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
 ```
 
 - The asset (`public/effects/campfire.bin`) loads at the first `add`; until it has, nothing draws
-  and the page is not settled. The fire burns in still air: the scene's wind does not lean it.
+  and the page is not settled. The fire burns in still air: the scene's wind does not lean it or
+  its sparks.
 - By night the flame and its light follow the lamps' rule; by day the light all but vanishes and
   the flame still shows, brightened for part of the exposure's fall from the night's.
 - At most `MAX_FIRES` (64) fires. Each starts at its own phase of the loop, by the order added.
-- The fire's flame and smoke play from the scene clock, so it declares `testMode: 'stateless'`; its
-  cost is the march's samples (`campfireSteps` in `packages/render/Quality.ts`), and grows with the
-  screen area the fires cover.
+- The fire's flame, smoke and sparks play from the scene clock, so it declares
+  `testMode: 'stateless'`; its cost is the march's samples (`campfireSteps` in
+  `packages/render/Quality.ts`), and grows with the screen area the fires cover.
 - The test scene `campfire` (`app/scenes/campfire.ts`) shows one by night and by day.
 
 ## Extra passes
