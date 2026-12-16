@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { bakeProceduralTextures, type DetailTextures } from '../../render/index.ts';
 import { createSoilTexture } from './Soil.ts';
+import { groundBase } from './GroundBake.ts';
+import { useMeadowTexels } from './Meadow.ts';
 
 // The island's ground textures: shared detail maps, the island's scans and its soil map.
 //
@@ -18,10 +20,12 @@ export interface GroundTextures extends DetailTextures {
 	soil: THREE.DataArrayTexture; // layers: the root bed (Soil.ts), the bamboo groves' density
 }
 
-/** Bakes the detail maps, loads the island's scans, then makes the soil map. */
+/** Bakes the detail maps, loads the island's scans, then makes the soil map, from the texels the
+ * ground's bake worker made (GroundBake.ts), whose meadow texels it hands on (Meadow.ts). */
 export async function bakeGroundTextures( renderer: THREE.WebGPURenderer ): Promise<GroundTextures> {
 
-	const detail = await bakeProceduralTextures( renderer, SCAN_FILES );
-	return { ...detail, soil: createSoilTexture() };
+	const [ detail, base ] = await Promise.all( [ bakeProceduralTextures( renderer, SCAN_FILES ), groundBase() ] );
+	useMeadowTexels( base.meadow );
+	return { ...detail, soil: createSoilTexture( base.soil ) };
 
 }

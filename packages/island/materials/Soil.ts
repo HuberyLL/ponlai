@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { float, texture, uniform } from 'three/tsl';
-import { sampleMeadow } from './Meadow.ts';
 import { coastGround, ISLAND_TOP, LAND_REACH, type HeightFn } from '../world/WorldShapes.ts';
-import { LAND } from '../world/LandLattice.ts';
-import { noise3, smoothstep } from '../../render/data.ts';
+import { pack, SOIL_EXTENT, SOIL_SIZE, soilTexels } from './GroundFields.ts';
+export { SOIL_EXTENT } from './GroundFields.ts';
 import { groveAt } from '../world/BambooGroves.ts';
 import type { TerrainGrids } from '../world/Terrain.ts';
 import { sampleField } from '../world/ChunkMerge.ts';
@@ -25,8 +24,6 @@ import type { ShoreField } from '../../render/data.ts';
 // the terrain's fragment stage within WebGPU's 16 sampled textures. The meadow's blades read the
 // groves' density too, at their roots (world/Grass.ts `aoCanopy`, `grass.ao.canopy`), through a
 // base node the map is set on when it is made (`soilGroveAt`).
-export const SOIL_EXTENT = 2 * LAND.half;
-const SOIL_SIZE = SOIL_EXTENT * 4;
 const GROVE_CELL = 0.5;
 // the land's heights the map holds (m about ISLAND_TOP): the shallows' solid to the highest top
 const SOIL_LEVEL_RANGE = 4.5;
@@ -167,52 +164,9 @@ export const SOIL_PALETTE = {
 	root: [ 0.12, 0.075, 0.039 ],
 } as const;
 
-interface SoilSample { thickness: number; exposure: number; variation: number }
-
-function sampleWithGrowth( x: number, z: number, growth: number ): SoilSample {
-
-	const broad = noise3( x * 0.27 + 3.8, 8.7, z * 0.27 - 2.1 ) * 0.5 + 0.5;
-	const pocket = noise3( x * 0.61 - 6.2, 3.4, z * 0.61 + 7.1 ) * 0.5 + 0.5;
-	const depth = noise3( x * 0.19 - 2.6, 5.8, z * 0.19 + 9.3 ) * 0.5 + 0.5;
-	// Broad patches expose only part of the rim. Short growth increases their strength
-	// after the patch gate, so a short meadow patch is not automatically bare soil.
-	const exposure = smoothstep( 0.51, 0.68, broad * 0.72 + pocket * 0.28 ) * ( 0.3 + ( 1 - growth ) * 0.7 );
-	const thickness = smoothstep( 0.23, 0.72, depth * 0.7 + growth * 0.3 );
-	// The quarter-metre grid supports colour drifts; grain comes from the existing
-	// terrain detail maps so this field does not bake sub-texel freckles into the lip.
-	const variation = noise3( x * 1.05 + 8.6, 1.7, z * 1.05 - 5.3 ) * 0.5 + 0.5;
-	return { thickness, exposure, variation };
-
-}
-
-function sampleSoil( x: number, z: number ): SoilSample {
-
-	return sampleWithGrowth( x, z, sampleMeadow( x, z ).growth );
-
-}
-
-const pack = ( value: number ) => Math.round( Math.min( 1, Math.max( 0, value ) ) * 255 );
-
-export function createSoilTexture(): THREE.DataArrayTexture {
-
-	const data = new Uint8Array( SOIL_SIZE * SOIL_SIZE * 4 * 2 );
-	for ( let row = 0; row < SOIL_SIZE; row ++ ) {
-
-		const z = ( ( row + 0.5 ) / SOIL_SIZE - 0.5 ) * SOIL_EXTENT;
-		for ( let column = 0; column < SOIL_SIZE; column ++ ) {
-
-			const x = ( ( column + 0.5 ) / SOIL_SIZE - 0.5 ) * SOIL_EXTENT;
-			const soil = sampleSoil( x, z );
-			const k = ( row * SOIL_SIZE + column ) * 4;
-			// R is unused; the land's height starts level at ISLAND_TOP (`setSoilLevels`)
-			data[ SOIL_SIZE * SOIL_SIZE * 4 + k + 1 ] = 128;
-			data[ k + 1 ] = pack( soil.thickness );
-			data[ k + 2 ] = pack( soil.exposure );
-			data[ k + 3 ] = pack( soil.variation );
-
-		}
-
-	}
+/** The soil map, its texels `data` (GroundFields.ts `soilTexels`: the ground's bake worker makes them,
+ * GroundBake.ts), the land's to be written in once it has loaded. */
+export function createSoilTexture( data = soilTexels() ): THREE.DataArrayTexture {
 
 	const texture = new THREE.DataArrayTexture( data, SOIL_SIZE, SOIL_SIZE, 2 );
 	texture.colorSpace = THREE.NoColorSpace;

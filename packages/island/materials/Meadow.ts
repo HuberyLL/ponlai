@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { noise3, smoothstep } from '../../render/data.ts';
-import { LAND } from '../world/LandLattice.ts';
+import { meadowToneTexels, sampleMeadow, type MeadowSample } from './GroundFields.ts';
 import { cellStream } from '../world/Anchors.ts';
 export { MEADOW_MIN_UP, MEADOW_MAX_DROP, supportsMeadow } from '../world/MeadowSurface.ts';
+export { MEADOW_EXTENT, MEADOW_SIZE, sampleMeadow } from './GroundFields.ts';
 
 // The meadow's ground: the lawn's one colour, its gains and the soil and habitat fields.
 //
@@ -27,14 +28,10 @@ export { MEADOW_MIN_UP, MEADOW_MAX_DROP, supportsMeadow } from '../world/MeadowS
 // turf's tone, G the sward's cover, B the height of its crowns over the ground and A the sward's
 // depth over it, the last three baked from the meadow's anchors (world/SwardField.ts, which holds
 // the map; Grass.ts gives each anchor that holds turf the sward's depth).
-export const MEADOW_EXTENT = 2 * LAND.half;
-export const MEADOW_SIZE = MEADOW_EXTENT * 4;
 
 /** The lawn's tuft height scale (m) on ordinary soil, the middle of its three levels: the mean
  * length of its blades, which arc over under their weight (Grass.ts). */
 export const SWARD_HEIGHT = 0.45;
-
-interface MeadowSample { growth: number; tone: number }
 
 // Linear albedo of the lawn as a whole, a deep green (red about 0.57 of green): the blades' mean (Grass.ts BLADE_COLOUR)
 // over LAWN_GAIN. The tone's parameter (`groundGains.lawnGain`) lightens or darkens the blades (Grass.ts)
@@ -67,16 +64,6 @@ export function setGroundGain( name: keyof typeof groundGains, gain: number ): v
 }
 /** How far the turf's value varies about the lawn's colour (a broad noise's -1 to 1 times it). */
 export const LAWN_TONE = 0.04;
-
-export function sampleMeadow( x: number, z: number ): MeadowSample {
-
-	const broad = noise3( x * 0.24 + 2.7, 0.5, z * 0.24 - 1.3 ) * 0.5 + 0.5;
-	const clump = noise3( x * 0.65 - 3.1, 2.5, z * 0.65 + 4.8 ) * 0.5 + 0.5;
-	const growth = smoothstep( 0.3, 0.7, broad * 0.72 + clump * 0.28 );
-	const tone = noise3( x * 0.1 + 11.3, 7.7, z * 0.1 - 4.6 );
-	return { growth, tone };
-
-}
 
 // The meadow's habitat: two broad fields of fixed seeds that say where its plants grow, the way a
 // real island top's turf and wildflowers follow the ground; the plants to come will be placed by
@@ -306,25 +293,18 @@ let texels: Uint8Array | null = null;
 
 /** The meadow map's texels, MEADOW_SIZE square: R the turf's tone (its colour is the lawn's times
  * 1 + LAWN_TONE ( 2 R - 1 ), `colorFromSample`), G, B and A left at 0 for the sward's cover, crowns and depth
- * (world/SwardField.ts). Baked once: a function of position alone. (The turf's colour, one hue
- * whose value alone varies, took three channels the sward's cover now needs one of.) */
+ * (world/SwardField.ts). Baked once: a function of position alone (GroundFields.ts
+ * `meadowToneTexels`), by the ground's bake worker (`useMeadowTexels`) or here. (The turf's colour,
+ * one hue whose value alone varies, took three channels the sward's cover now needs one of.) */
 export function meadowTexels(): Uint8Array {
 
-	if ( texels ) return texels;
-	const data = texels = new Uint8Array( MEADOW_SIZE * MEADOW_SIZE * 4 );
-	for ( let row = 0; row < MEADOW_SIZE; row ++ ) {
+	return texels ??= meadowToneTexels();
 
-		const z = ( ( row + 0.5 ) / MEADOW_SIZE - 0.5 ) * MEADOW_EXTENT;
-		for ( let column = 0; column < MEADOW_SIZE; column ++ ) {
+}
 
-			// Bake texel centres so xz / MEADOW_EXTENT + 0.5 agrees with CPU instance colours.
-			const x = ( ( column + 0.5 ) / MEADOW_SIZE - 0.5 ) * MEADOW_EXTENT;
-			const k = ( row * MEADOW_SIZE + column ) * 4;
-			data[ k ] = Math.round( ( sampleMeadow( x, z ).tone * 0.5 + 0.5 ) * 255 );
+/** Takes the meadow map's texels the ground's bake worker made (GroundBake.ts). */
+export function useMeadowTexels( data: Uint8Array ): void {
 
-		}
-
-	}
-	return data;
+	texels = data;
 
 }

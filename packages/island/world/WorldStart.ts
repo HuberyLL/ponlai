@@ -31,6 +31,7 @@ import { DEFAULT_WORLD, seedOf, seedText, type WorldName } from './WorldSeed.ts'
 import type { IslandRecord } from './IslandRecord.ts';
 import { mapFrame, mapTile, type MapFrame, type MapTile } from './WorldMap.ts';
 import { settings } from '../IslandSettings.ts';
+import { groundBase } from '../materials/GroundBake.ts';
 
 const params = settings;
 
@@ -86,6 +87,9 @@ export function startWorld( start: { webgpu: boolean; world: WorldName; island?:
 
 	const landOptions: LandOptions = { worldSeed: seedOf( start.world.seed ), worldSize: start.world.size };
 	const { map } = start;
+	// the ground's position-only maps, baked off the main thread while the chunks come
+	// (materials/GroundBake.ts)
+	if ( start.webgpu ) void groundBase();
 	const worldJob: Promise<LoadedWorld> = start.webgpu ? loadWorld( { ...landOptions, island: start.island ?? null, plants: plantsOn, bamboo: params.get( 'bamboo' ) }, {
 		cache: worldCacheOn,
 		pivot: ( land ) => landFraming( land ).pivot,
