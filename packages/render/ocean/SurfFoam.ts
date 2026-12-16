@@ -7,6 +7,8 @@
 import * as THREE from 'three/webgpu';
 import { If, float, vec2, vec3, vec4, texture, fract, floor, sin, abs, max, mix, pow, sqrt, clamp, length, dot, normalize, cross, sign, smoothstep, dFdx, dFdy, luminance } from 'three/tsl';
 import { filterSurface } from '../materials/TextureFiltering.ts';
+import { LACE_SIZE } from './LaceField.ts';
+import { laceTexels } from './LaceBake.ts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -21,7 +23,8 @@ type V4 = THREE.Node<'vec4'>;
 // surface (darker in its own dips), tearing into patches and then into lace (thin strands of bubbles
 // round clear holes) as it decays. Thin foam is translucent over the water's colour.
 //
-// The lace is a tileable texture generated once on the CPU (`laceTexture`, LACE_TILE m a tile):
+// The lace is a tileable texture generated once on the CPU (`laceTexture`, LACE_TILE m a tile, its
+// texels LaceField.ts's, baked off the main thread: LaceBake.ts):
 //   R the distance to the nearest strand of bubbles (warped cell edges and the contours of a noise),
 //     0 on a strand, 1 in the middle of a hole: thresholded by the foam's amount it gives a dense
 //     mat, foam with holes, lace and thin strands as the foam decays
@@ -43,8 +46,6 @@ type V4 = THREE.Node<'vec4'>;
 
 /** Metres per tile of the lace texture. */
 export const LACE_TILE = 3.5;
-/** The lace texture's texels on a side. */
-export const LACE_SIZE = 512;
 /** `bump` the relief of the white water and of thick foam (the normal's perturbation), `period`
  * the flow map's cycle (s), `maxFlow` the fastest flow the pattern follows (m/s; faster flow leaves
  * it behind, which bounds its stretch per cycle). */
@@ -56,11 +57,12 @@ const SURF_COVER = 0.04;
 
 let cachedLace: THREE.DataTexture | null = null;
 
-/** The lace texture (generated on first use, then shared): RGBA8, repeating, mipmapped. */
+/** The lace texture (made on first use from the bake's texels, LaceBake.ts, then shared): RGBA8,
+ * repeating, mipmapped. */
 export function laceTexture(): THREE.DataTexture {
 
 	if ( cachedLace ) return cachedLace;
-	const map = new THREE.DataTexture( laceData( LACE_SIZE ), LACE_SIZE, LACE_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType );
+	const map = new THREE.DataTexture( laceTexels(), LACE_SIZE, LACE_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType );
 	map.name = 'surfLace';
 	map.colorSpace = THREE.NoColorSpace;
 	map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -71,157 +73,6 @@ export function laceTexture(): THREE.DataTexture {
 	map.needsUpdate = true;
 	cachedLace = map;
 	return map;
-
-}
-
-/** The lace's texels (`laceTexture`), size x size RGBA, periodic. */
-export function laceData( size: number ): Uint8Array {
-
-	const data = new Uint8Array( size * size * 4 );
-	const hash = ( x: number, y: number, s: number ) => {
-
-		let h = ( x * 374761393 + y * 668265263 + s * 2246822519 ) | 0;
-		h = Math.imul( h ^ ( h >>> 13 ), 1274126177 );
-		h ^= h >>> 16;
-		return ( h >>> 0 ) / 4294967296;
-
-	};
-
-	const vnoise = ( x: number, y: number, n: number, s: number ) => {
-
-		const i = Math.floor( x ), j = Math.floor( y );
-		const fx = x - i, fy = y - j;
-		const ux = fx * fx * ( 3 - 2 * fx ), uy = fy * fy * ( 3 - 2 * fy );
-		const w = ( a: number ) => ( ( a % n ) + n ) % n;
-		const a = hash( w( i ), w( j ), s ), b = hash( w( i + 1 ), w( j ), s );
-		const c = hash( w( i ), w( j + 1 ), s ), d = hash( w( i + 1 ), w( j + 1 ), s );
-		return ( a * ( 1 - ux ) + b * ux ) * ( 1 - uy ) + ( c * ( 1 - ux ) + d * ux ) * uy;
-
-	};
-
-	const fbm = ( x: number, y: number, n: number, s: number, oct = 3 ) => {
-
-		let v = 0, a = 0.5, t = 0;
-		for ( let o = 0; o < oct; o ++ ) {
-
-			v += vnoise( x * ( 1 << o ), y * ( 1 << o ), n * ( 1 << o ), s + o * 17 ) * a;
-			t += a;
-			a *= 0.5;
-
-		}
-
-		return v / t;
-
-	};
-
-	// Voronoi F1, F2 and the nearest cell's id on an n x n periodic jittered grid (in cells)
-	const voronoi = ( x: number, y: number, n: number, s: number ): [ number, number, number ] => {
-
-		const i = Math.floor( x ), j = Math.floor( y );
-		let f1 = 9, f2 = 9, id = 0;
-		for ( let dj = - 1; dj <= 1; dj ++ ) for ( let di = - 1; di <= 1; di ++ ) {
-
-			const ci = i + di, cj = j + dj;
-			const wi = ( ( ci % n ) + n ) % n, wj = ( ( cj % n ) + n ) % n;
-			const px = ci + 0.15 + 0.7 * hash( wi, wj, s ), py = cj + 0.15 + 0.7 * hash( wi, wj, s + 1 );
-			const d = Math.hypot( px - x, py - y );
-			if ( d < f1 ) {
-
-				f2 = f1; f1 = d; id = hash( wi, wj, s + 2 );
-
-			} else if ( d < f2 ) f2 = d;
-
-		}
-
-		return [ f1, f2, id ];
-
-	};
-
-	const sstep = ( a: number, b: number, x: number ) => {
-
-		const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) );
-		return t * t * ( 3 - 2 * t );
-
-	};
-
-	// pass 1: the warped coordinates and the contours' noise at every texel
-	const N = size * size;
-	const UU = new Float32Array( N ), VV = new Float32Array( N ), NC = new Float32Array( N );
-	for ( let py = 0; py < size; py ++ ) for ( let px = 0; px < size; px ++ ) {
-
-		const u = ( px + 0.5 ) / size, v = ( py + 0.5 ) / size;
-		// a two-level domain warp: organic, curving strands
-		const w1x = ( fbm( u * 3, v * 3, 3, 3 ) - 0.5 ) * 0.16, w1y = ( fbm( u * 3 + 5.2, v * 3 + 1.3, 3, 7 ) - 0.5 ) * 0.16;
-		const w2x = ( fbm( ( u + w1x ) * 9, ( v + w1y ) * 9, 9, 13 ) - 0.5 ) * 0.07, w2y = ( fbm( ( u + w1x ) * 9 + 2.7, ( v + w1y ) * 9, 9, 17 ) - 0.5 ) * 0.07;
-		const k = py * size + px;
-		UU[ k ] = u + w1x + w2x;
-		VV[ k ] = v + w1y + w2y;
-		NC[ k ] = fbm( UU[ k ] * 6, VV[ k ] * 6, 6, 91, 3 );
-
-	}
-
-	// pass 2: the distance to the nearest strand
-	const N1 = 16, half = 0.5 / N1;
-	const D = new Float32Array( N );
-	for ( let py = 0; py < size; py ++ ) for ( let px = 0; px < size; px ++ ) {
-
-		const u = ( px + 0.5 ) / size, v = ( py + 0.5 ) / size;
-		const k = py * size + px;
-		const uu = UU[ k ], vv = VV[ k ];
-		// strands 1: the edges of a warped cell network (the distance to an edge ~ ( F2 - F1 ) / 2, in cells)
-		const [ a1, b1, id1 ] = voronoi( uu * N1, vv * N1, N1, 11 );
-		const dCells = ( b1 - a1 ) * 0.5 / N1;
-		// strands 2: contour loops of the warped noise; the distance ~ |n - c| / |grad n| (texture units)
-		const n1 = NC[ k ];
-		const xl = ( px + size - 1 ) % size, xr = ( px + 1 ) % size, yd = ( py + size - 1 ) % size, yu = ( py + 1 ) % size;
-		const gx = ( NC[ py * size + xr ] - NC[ py * size + xl ] ) * size * 0.5;
-		const gy = ( NC[ yu * size + px ] - NC[ yd * size + px ] ) * size * 0.5;
-		const g = Math.max( Math.hypot( gx, gy ), 0.5 );
-		const dLoops = Math.min( Math.abs( n1 - 0.5 ), Math.abs( n1 - 0.36 ), Math.abs( n1 - 0.64 ) ) / g;
-		// over half a cell: 0 on a strand, ~1 in the middle of a hole; ragged hole edges (a fine
-		// noise) and places where the strands break up (gaps)
-		const hi = fbm( u * 24, v * 24, 24, 5, 2 );
-		const gap = sstep( 0.52, 0.36, fbm( u * 10 + 3.1, v * 10, 10, 31 ) );
-		const d = Math.min( dCells * 1.35 + 0.004, dLoops ) / half * ( 0.75 + 0.5 * hi ) + gap * 0.22;
-		const mott = fbm( u * 3, v * 3, 3, 71, 4 );
-		// bubbles: small dots, clustered near the strands
-		const N3 = 120;
-		const [ a3, , id3 ] = voronoi( u * N3, v * N3, N3, 61 );
-		const rad = 0.1 + 0.22 * id3;
-		const dot = sstep( rad, rad * 0.35, a3 ) * ( id3 > 0.45 ? 1 : 0 );
-		const bub = dot * ( 0.25 + 0.75 * sstep( 0.5, 0.1, d ) );
-		D[ k ] = Math.min( 1, d );
-		data[ k * 4 + 1 ] = Math.round( Math.min( 1, bub ) * 255 );
-		data[ k * 4 + 2 ] = Math.round( mott * 255 );
-		data[ k * 4 + 3 ] = Math.round( id1 * 255 );
-
-	}
-
-	// pass 3: rounded holes: the blurred distance inside the holes, the exact one near the strands
-	const D0 = new Float32Array( D );
-	const T = new Float32Array( N );
-	for ( let it = 0; it < 2; it ++ ) {
-
-		for ( let py = 0; py < size; py ++ ) for ( let px = 0; px < size; px ++ ) {
-
-			let s = 0;
-			for ( let o = - 2; o <= 2; o ++ ) s += D[ py * size + ( ( px + o + size ) % size ) ];
-			T[ py * size + px ] = s / 5;
-
-		}
-
-		for ( let py = 0; py < size; py ++ ) for ( let px = 0; px < size; px ++ ) {
-
-			let s = 0;
-			for ( let o = - 2; o <= 2; o ++ ) s += T[ ( ( py + o + size ) % size ) * size + px ];
-			D[ py * size + px ] = s / 5;
-
-		}
-
-	}
-
-	for ( let k = 0; k < N; k ++ ) data[ k * 4 ] = Math.round( ( D0[ k ] + ( D[ k ] - D0[ k ] ) * sstep( 0.12, 0.45, D0[ k ] ) ) * 255 );
-	return data;
 
 }
 

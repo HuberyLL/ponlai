@@ -21,6 +21,7 @@ import { MAX_ANISOTROPY, SLOPE_COLUMNS, slopeReader } from './UnresolvedSlopes.t
 import { REFLECTION_LOBE, normalCdf, reflectionLobe, smithG1 } from './SlopeLobe.ts';
 import { SHORE_FRESH, type ShoreWaves } from './ShoreWaves.ts';
 import { flowLace, laceTexture, surfFoamLight, surfFoamShading } from './SurfFoam.ts';
+import { startLaceBake } from './LaceBake.ts';
 import type { StormSea } from './StormSea.ts';
 import type { SeaDetail } from './SeaDetail.ts';
 import { waveDamping } from './WaveDamping.ts';
@@ -534,6 +535,8 @@ export class Water {
 
 	constructor( inputs: WaterInputs ) {
 
+		// the foam's lace, baked off the main thread before the material first builds (LaceBake.ts)
+		startLaceBake();
 		const { size = 700, res = 320, quality } = inputs;
 
 		// grid in world xz, warped dense under the island and sparse toward the horizon
