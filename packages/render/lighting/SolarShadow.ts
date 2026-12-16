@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-	Fn, If, uniform, texture, textureLoad, reference, float, int, vec2, vec3, vec4, ivec2, uv,
+	Fn, If, Loop, array, uniform, texture, textureLoad, reference, float, int, vec2, vec3, vec4, ivec2, uv,
 	min, max, abs, clamp, cos, sin, dot, select, dFdx, dFdy, floor, fract, mix, smoothstep, step, positionWorld,
 	interleavedGradientNoise, vogelDiskSample, screenCoordinate,
 } from 'three/tsl';
@@ -401,20 +401,25 @@ function solarShadowLayer( depth: THREE.Texture | THREE.TextureNode, { coordinat
 		.and( sc.z.greaterThanEqual( 0 ) ).and( sc.z.lessThanEqual( 1 ) );
 	if ( active ) inside = inside.and( active );
 	// sampled in uniform control flow whatever the receiver (textureSampleCompare), then selected
+	// a `Loop()` over the disk's points, not a JavaScript loop: unrolled, the points were half of
+	// every lit material's fragment shader, rebuilt by each material (three-behaviour.md, Long loops)
 	const mean = ( points: readonly ( readonly [ number, number ] )[] ): F => {
 
-		let sum: F = float( 0 );
-		for ( const [ px, py ] of points ) {
+		const table = array( points.map( ( [ px, py ] ) => vec2( px, py ) ) );
+		const sum = float( 0 ).toVar();
+		Loop( points.length, ( { i } ) => {
 
 			// the point turned and scaled to the map: ( px, py ) rotated by the pixel's angle
+			const point = table.element( i ).toVar();
+			const px = point.x, py = point.y;
 			const offset = vec2( turn.x.mul( px ).sub( turn.y.mul( py ) ), turn.y.mul( px ).add( turn.x.mul( py ) ) ).toVar();
 			const q = sc.xy.add( offset ).toVar();
 			const within = q.x.greaterThanEqual( 0 ).and( q.y.greaterThanEqual( 0 ) )
 				.and( q.x.lessThanEqual( 1 ) ).and( q.y.lessThanEqual( 1 ) );
 			const sample = compareSample( q, sc.z.add( dot( plane, offset ) ) );
-			sum = sum.add( select( within, sample, float( 1 ) ) );
+			sum.addAssign( select( within, sample, float( 1 ) ) );
 
-		}
+		} );
 		return sum.div( points.length );
 
 	};

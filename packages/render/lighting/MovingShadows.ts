@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, vec2, vec3, vec4, float, floor, min } from 'three/tsl';
+import { Fn, Loop, array, uniform, vec2, vec3, vec4, float, floor, min } from 'three/tsl';
 import { solarVolumeVisibility } from './SolarShadow.ts';
 import { compileLatentInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
 import { LightMapFit } from './LightMapFit.ts';
 
 type F = THREE.Node<'float'>;
+type Elements = { element( i: THREE.Node ): THREE.Node<'vec2'> };
 type V3 = THREE.Node<'vec3'>;
 type FilterInput = { depthTexture: THREE.DepthTexture; shadowCoord: V3 };
 type Filter = ( input: FilterInput ) => F;
@@ -54,15 +55,19 @@ function tentVisibility( depth: THREE.DepthTexture, coordinate: V3, size: F ): F
 	const s = at.add( 0.5 ).sub( base );
 	const corner = base.sub( 0.5 ).mul( texel );
 	// per axis: weights ( 4 - 3s, 7, 1 + 3s ), offsets in texels
-	const weights = [ float( 4 ).sub( s.mul( 3 ) ), vec2( 7 ), float( 1 ).add( s.mul( 3 ) ) ];
-	const offsets = [ float( 3 ).sub( s.mul( 2 ) ).div( weights[ 0 ] ).sub( 2 ), float( 3 ).add( s ).div( 7 ), s.div( weights[ 2 ] ).add( 2 ) ];
-	let sum: F = float( 0 );
-	for ( let j = 0; j < 3; j ++ ) for ( let i = 0; i < 3; i ++ ) {
+	const w0 = float( 4 ).sub( s.mul( 3 ) ).toVar(), w2 = float( 1 ).add( s.mul( 3 ) ).toVar();
+	// (an array variable's `element`: three's types give it to the array node alone)
+	const weights = array( [ w0, vec2( 7 ), w2 ] ).toVar() as unknown as Elements;
+	const offsets = array( [ float( 3 ).sub( s.mul( 2 ) ).div( w0 ).sub( 2 ), float( 3 ).add( s ).div( 7 ), s.div( w2 ).add( 2 ) ] ).toVar() as unknown as Elements;
+	// a `Loop()`, not a JavaScript loop: unrolled, the nine taps were built into every lit material
+	// (three-behaviour.md, Long loops); rows (j) outer, as the sum ran before
+	const sum = float( 0 ).toVar();
+	Loop( { start: 0, end: 3 }, { start: 0, end: 3 }, ( { i: j, j: i } ) => {
 
-		const q = corner.add( vec2( offsets[ i ].x, offsets[ j ].y ).mul( texel ) );
-		sum = sum.add( weights[ i ].x.mul( weights[ j ].y ).mul( solarVolumeVisibility( depth, vec3( q, coordinate.z ), vec2( size ) ) ) );
+		const q = corner.add( vec2( offsets.element( i ).x, offsets.element( j ).y ).mul( texel ) );
+		sum.addAssign( weights.element( i ).x.mul( weights.element( j ).y ).mul( solarVolumeVisibility( depth, vec3( q, coordinate.z ), vec2( size ) ) ) );
 
-	}
+	} );
 	return sum.div( 144 );
 
 }

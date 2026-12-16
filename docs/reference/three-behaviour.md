@@ -105,6 +105,13 @@ more than a few steps that holds texture loads as a `Loop()`, so the shader hold
 names and the same pixels drawn. As a `Loop()`, it runs faster than the unrolled form did under
 r186.
 
+An unrolled loop in a helper every lit material calls is built again by each material, and lengthens
+both the main thread's build and the driver's compile. The sun's shadow disk
+(`lighting/SolarShadow.ts`) and the moving shadows' tent (`lighting/MovingShadows.ts`) were most of
+every lit material's fragment shader until they became `Loop()`s. A loop's points are an `array()`
+read with `.element( i )`. The rewrite is not byte-identical: the driver compiles the same
+arithmetic in another order, and a paused frame changes in a few pixels, by one level.
+
 Check: none; judgement.
 
 ### Shader functions
