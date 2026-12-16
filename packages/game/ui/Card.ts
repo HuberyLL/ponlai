@@ -21,7 +21,8 @@ import { Veil } from './Veil.ts';
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
 // From the top: the name, with what is wrong now beside it in red; what they are doing; the gauges,
-// health first and thicker; what they carry.
+// health first and thicker, the body's temperature last, between a snowflake and a flame; what they
+// carry.
 //
 // Pointing at a piece explains it (Explain.ts); while the pointer is on the card, the card stays
 // where it is, and catches up when the pointer leaves. The name opens the record's page.
@@ -36,6 +37,8 @@ const SWAY = 28 * deg;
 /** the share of the camera's height over the land it is seen from: all of it would press the words flat */
 const SEEN_FROM_ABOVE = 0.6;
 const TRACK: BrushShape = { entry: 0.03, exit: 0.4, start: 0.4, end: 0.1, swell: 0 };
+// the bar between two ends, and its stroke out of the middle
+const BETWEEN: BrushShape = { entry: 0.4, exit: 0.4, start: 0.1, end: 0.1, swell: 0 }, LEAN: BrushShape = { entry: 0.3, exit: 0.1, start: 0.2, end: 0.8, swell: 0 };
 // its measures (units of its frame): the icons, where what they say starts, a bar's length, a row
 const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
 
@@ -44,7 +47,7 @@ const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
 export interface Foot { at: THREE.Vector3; beside: number; clear?: number }
 
 interface Part { e: HTMLElement; u: number; v: number; w: number; h: number; order: number }
-interface Bar { track: SVGPathElement; fill: SVGPathElement; v: number; order: number; value: number; length: number }
+interface Bar { track: SVGPathElement; fill: SVGPathElement; mark: SVGPathElement | null; v: number; order: number; value: number; length: number }
 
 const _p = new THREE.Vector3();
 const smooth = ( t: number ) => { const c = Math.min( Math.max( t, 0 ), 1 ); return c * c * ( 3 - 2 * c ); };
@@ -240,6 +243,7 @@ export class CardView {
 
 			b.track.remove();
 			b.fill.remove();
+			b.mark?.remove();
 
 		}
 		this.parts = new Map();
@@ -303,9 +307,11 @@ export class CardView {
 		for ( const g of c.gauges ) {
 
 			const track = svgEl( 'path', { fill: 'currentColor' }, this.svg ), fill = svgEl( 'path', {}, this.svg );
-			this.bars.set( g.id, { track, fill, v: 0, order: 0, value: before.get( g.id )?.value ?? g.value, length } );
-			const row = add( `gauges.${ g.id }`, el( 'div', 'gauge', this.root ), TEXT + length, ROW );
+			const mark = g.far ? svgEl( 'path', { fill: 'currentColor' }, this.svg ) : null;
+			this.bars.set( g.id, { track, fill, mark, v: 0, order: 0, value: before.get( g.id )?.value ?? g.value, length: g.far ? length - ICON - 9 : length } );
+			const row = add( `gauges.${ g.id }`, el( 'div', g.far ? 'gauge both' : 'gauge', this.root ), TEXT + length, ROW );
 			row.appendChild( iconSvg( g.icon, ICON * DRAWN, 'pl-sh' ) );
+			if ( g.far ) row.appendChild( iconSvg( g.far, ICON * DRAWN, 'pl-sh far' ) );
 			explained( row, 'gauges', g.id );
 
 		}
@@ -343,7 +349,16 @@ export class CardView {
 			const bar = this.bars.get( g.id )!;
 			bar.value += ( g.value - bar.value ) * ( 1 - Math.exp( - dt / 200 ) );
 			attr( bar.fill, 'fill', g.colour );
-			attr( this.parts.get( `gauges.${ g.id }` )!.e, 'aria-label', g.label );
+			const row = this.parts.get( `gauges.${ g.id }` )!.e;
+			attr( row, 'aria-label', g.label );
+			// (past half way, its red line, the end it leans to lights up)
+			if ( g.far ) [ - g.value, g.value ].forEach( ( v, i ) => {
+
+				const icon = row.children[ i ] as SVGSVGElement;
+				flag( icon, 'on', v > 0.5 );
+				css( icon, 'color', v > 0.5 ? g.colour : '' );
+
+			} );
 
 		}
 		for ( const k of c.states ) attr( this.parts.get( `states.${ k.id }` )!.e, 'aria-label', k.label );
@@ -451,14 +466,14 @@ export class CardView {
 		css( this.svg, 'opacity', '1' );
 		attr( this.svg, 'width', String( Math.ceil( w ) ) );
 		attr( this.svg, 'height', String( Math.ceil( h ) ) );
-		const curve = ( length: number, v: number, width: number, shape: BrushShape ) => {
+		const curve = ( length: number, v: number, width: number, shape: BrushShape, start = 0 ) => {
 
 			// (closer together toward the ends, where the width changes)
 			const n = 34, points: Point[] = [], widths: number[] = [];
 			for ( let i = 0; i <= n; i ++ ) {
 
 				const q = 0.5 - 0.5 * Math.cos( i / n * Math.PI );
-				local.x = from + TEXT + length * q;
+				local.x = from + TEXT + start + length * q;
 				local.y = v - 0.5 * Math.sin( q * Math.PI );
 				this.stand.point( local, seen );
 				points.push( { x: seen.x, y: seen.y } );
@@ -474,8 +489,23 @@ export class CardView {
 			attr( bar.track, 'd', curve( bar.length, bar.v, width * 0.6, TRACK ) );
 			attr( bar.track, 'opacity', ( 0.3 * o ).toFixed( 3 ) );
 			const level = bar.value * smooth( ( this.open - bar.order * 0.6 ) / 0.6 );
-			attr( bar.fill, 'd', level > 0.004 ? curve( bar.length * level, bar.v, width, { entry: Math.min( 0.4, 0.035 / level ), exit: Math.min( 0.7, 0.3 / level ), start: 0.16, end: 0.14, swell: 0.04 } ) : '' );
 			attr( bar.fill, 'opacity', o.toFixed( 3 ) );
+			if ( bar.mark ) {
+
+				// from its middle toward the end it leans to, a drop where it stands
+				const half = bar.length / 2, reach = half * level;
+				attr( bar.track, 'd', curve( bar.length, bar.v, width * 0.6, BETWEEN ) );
+				attr( bar.fill, 'd', Math.abs( reach ) > 1 ? curve( reach, bar.v, width, LEAN, half ) : '' );
+				local.x = from + TEXT + half + reach;
+				local.y = bar.v;
+				this.stand.point( local, seen );
+				const r = 3.1 * seen.scale * this.scale, n = ( x: number ) => x.toFixed( 2 );
+				attr( bar.mark, 'd', `M${ n( seen.x - r ) } ${ n( seen.y ) }a${ n( r ) } ${ n( r ) } 0 1 0 ${ n( 2 * r ) } 0a${ n( r ) } ${ n( r ) } 0 1 0 ${ n( - 2 * r ) } 0Z` );
+				attr( bar.mark, 'opacity', o.toFixed( 3 ) );
+				continue;
+
+			}
+			attr( bar.fill, 'd', level > 0.004 ? curve( bar.length * level, bar.v, width, { entry: Math.min( 0.4, 0.035 / level ), exit: Math.min( 0.7, 0.3 / level ), start: 0.16, end: 0.14, swell: 0.04 } ) : '' );
 
 		}
 		this.bounds = b;

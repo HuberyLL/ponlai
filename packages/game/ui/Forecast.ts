@@ -9,15 +9,13 @@ import { attr, css, el, svgEl, text } from './dom.ts';
 import { InkPath } from './InkPath.ts';
 import { onLanguage, t as words } from './i18n/i18n.ts';
 import { PALETTE } from './Palette.ts';
-import type { UiShared } from './Shared.ts';
-import { WeatherDays } from './WeatherDays.ts';
 
 // The weather at the top of the screen: now, large, and the hours ahead as a forecast shows them.
 //
 // The weather at the top centre (docs/design/ui.md, Weather forecast): the weather now as one live
 // icon in parts with the air's temperature, then the hours ahead, every third hour of the day as a
-// column of its own: the hour, the weather then and the air then. The pointer on it opens two
-// days' weather (WeatherDays.ts).
+// column of its own: the hour, the weather then and the air then. It says all it has to: it opens
+// nothing.
 //
 // - The live icon is the sun (or moon), a cloud and a cloud behind, each part's weight, place and
 //   size blended from the kinds of the front under way (data/weather.ts `live`): a cloud slides in and
@@ -74,11 +72,10 @@ export class Forecast {
 	private readonly cloudDrift: SVGGElement;
 	private readonly cut: SVGGElement;
 	private readonly air: HTMLElement;
-	private readonly days: WeatherDays;
 	private readonly cells: Cell[] = [];
 	private readAt = NaN;
 
-	constructor( parent: Element, shared: UiShared ) {
+	constructor( parent: Element ) {
 
 		const root = this.root = el( 'div', 'pl-sky', parent );
 		root.setAttribute( 'role', 'img' );
@@ -116,7 +113,6 @@ export class Forecast {
 			this.cells.push( { root: cell, hour: el( 'span', 'hour pl-num', cell ), icon: cell.appendChild( iconSvg( 'sun', 24, 'pl-sh' ) ), air: el( 'span', 'then pl-num', cell ) } );
 
 		}
-		this.days = new WeatherDays( parent, root, shared );
 		// (the hours are written as they are read: a change of language reads them again)
 		onLanguage( () => {
 
@@ -139,7 +135,6 @@ export class Forecast {
 
 		}
 		text( this.air, degrees( game.air() ) );
-		this.days.update( t );
 
 	}
 

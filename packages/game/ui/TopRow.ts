@@ -69,7 +69,7 @@ export class TopRow {
 			this.clockButtons.push( b );
 
 		}
-		this.forecast = new Forecast( root, shared );
+		this.forecast = new Forecast( root );
 		iconButton( () => t( 'record.title' ), 'record', 30, root, openRecord, 'pl-record-btn' );
 		onLanguage( () => {
 

@@ -695,12 +695,9 @@
 		},
 		"temperature": {
 			"name": "Temperature",
-			"what": "About 37° is normal."
-		},
-		"air": {
-			"mild": "Neither hot nor cold, good for work.",
-			"cool": "A little cool: people get hungry sooner.",
-			"warm": "A little warm: people get thirsty sooner."
+			"fine": "Neither cold nor hot.",
+			"cool": "A little cool: slower at work, and hungry sooner.",
+			"warm": "A little warm: slower at work, and thirsty sooner."
 		},
 		"amount": "{{count}}",
 		"about": "about {{count}}",
@@ -720,11 +717,7 @@
 		}
 	},
 	"air": {
-		"now": "{{air}}°",
-		"today": "Today",
-		"tomorrow": "Tomorrow",
-		"low": "low {{air}}°",
-		"high": "high {{air}}°"
+		"now": "{{air}}°"
 	},
 	"event": {
 		"need": {
@@ -747,11 +740,8 @@
 	},
 	"person": {
 		"age": "{{age}}",
-		"of": "{{value}}",
 		"health": "Health",
-		"temperature": "{{value}}°",
-		"body": "Body",
-		"attributes": "Abilities"
+		"temperature": "{{value}}°"
 	},
 	"lab": {
 		"title": "Prototype",

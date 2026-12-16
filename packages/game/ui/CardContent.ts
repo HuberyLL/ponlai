@@ -1,8 +1,8 @@
 import { weightOf } from '../sim/items.ts';
 import { needs as needDefs } from '../sim/registry.ts';
 import type { Items } from '../sim/types.ts';
-import { healthColour, needColour, reading, troubles } from './Body.ts';
-import { explainCarried, explainHealth, explainItems, explainNeed, explainState, explainThing, type Explanation } from './data/explain.ts';
+import { healthColour, lean, needColour, reading, temperatureColour, troubles } from './Body.ts';
+import { explainCarried, explainHealth, explainItems, explainNeed, explainState, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
 import { needLook, needName } from './data/needs.ts';
 import { doingWords, itemName } from './data/words.ts';
 import type { Subject } from './Focus.ts';
@@ -12,12 +12,14 @@ import type { UiShared } from './Shared.ts';
 // What the information card says of what is selected: one shape for a person and for a thing.
 //
 // What the information card says of what is selected (docs/design/ui.md, The information card): a
-// name with what is wrong now beside it, a line, gauges (an icon and a bar each), and what it holds
-// (icons with counts). A person and a thing take the same shape, so Card.ts draws one card. Bars carry
+// name with what is wrong now and has no bar beside it, a line, gauges (an icon and a bar each; the
+// body's temperature, a bar between cold and hot), and what it holds (icons with counts). A person and a thing take the same shape, so Card.ts draws one card. Bars carry
 // no numbers and icons no words: each has its explanation instead (data/explain.ts), which gives the
 // exact value.
 
-export interface Gauge { id: string; icon: string | null; label: string; value: number; colour: string; thick?: boolean; explain(): Explanation }
+/** A bar: `value` fills it (0..1) or, with an icon at its `far` end too, leans from its middle toward
+ * one end or the other (-1..1). */
+export interface Gauge { id: string; icon: string | null; far?: string; label: string; value: number; colour: string; thick?: boolean; explain(): Explanation }
 export interface Token { id: string; icon: string | null; label: string; count: string; explain(): Explanation }
 export interface CardContent {
 	key: string;
@@ -64,10 +66,11 @@ function person( shared: UiShared, id: string ): CardContent | null {
 	const r = reading( v ), wrong = troubles( r ), { palette } = shared;
 	return {
 		key: `person:${ id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), page: id, lead: 'bag',
-		states: [ 'cold', 'hot', 'sick' ].filter( ( x ) => wrong.includes( x ) ).map( ( x ) => ( { id: x, icon: x, label: lookup( `explain.${ x }.name`, x ), count: '', explain: () => explainState( v, x ) } ) ),
+		states: [ 'sick' ].filter( ( x ) => wrong.includes( x ) ).map( ( x ) => ( { id: x, icon: x, label: lookup( `explain.${ x }.name`, x ), count: '', explain: () => explainState( v, x ) } ) ),
 		gauges: [
 			{ id: 'health', icon: 'health', label: t( 'person.health' ), value: r.health / 100, colour: healthColour( palette, r.health ), thick: true, explain: () => explainHealth( v ) },
 			...needDefs().map( ( { id: need } ) => ( { id: need, icon: needLook( need ).icon, label: needName( need ), value: r.needs[ need ] / 100, colour: needColour( palette, need, r.needs[ need ] ), explain: () => explainNeed( v, need ) } ) ),
+			{ id: 'temperature', icon: 'cold', far: 'hot', label: lookup( 'explain.temperature.name', '' ), value: lean( r.temperature ), colour: temperatureColour( palette, r.temperature ), explain: () => explainTemperature( v ) },
 		],
 		held: Object.keys( r.bag ).sort().map( ( item ) => token( item, r.bag[ item ], () => explainCarried( shared, v, item, r.bag[ item ] ) ) ),
 	};

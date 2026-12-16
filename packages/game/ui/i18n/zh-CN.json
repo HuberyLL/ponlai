@@ -694,12 +694,9 @@
 		},
 		"temperature": {
 			"name": "体温",
-			"what": "平常是 37° 上下。"
-		},
-		"air": {
-			"mild": "不冷不热，正好干活。",
-			"cool": "有点凉，人饿得快些。",
-			"warm": "有点热，人渴得快些。"
+			"fine": "没觉得冷，也没觉得热。",
+			"cool": "有点凉，干活慢些，也饿得快。",
+			"warm": "有点热，干活慢些，也渴得快。"
 		},
 		"amount": "{{count}} {{unit}}",
 		"about": "约 {{count}} {{unit}}",
@@ -719,11 +716,7 @@
 		}
 	},
 	"air": {
-		"now": "{{air}}°",
-		"today": "今日",
-		"tomorrow": "明日",
-		"low": "最低 {{air}}°",
-		"high": "最高 {{air}}°"
+		"now": "{{air}}°"
 	},
 	"event": {
 		"need": {
@@ -746,11 +739,8 @@
 	},
 	"person": {
 		"age": "{{age}} 岁",
-		"of": "{{value}}",
 		"health": "健康",
-		"temperature": "{{value}}°",
-		"body": "身子",
-		"attributes": "本事"
+		"temperature": "{{value}}°"
 	},
 	"lab": {
 		"title": "小样",

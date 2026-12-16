@@ -1,5 +1,6 @@
 import { weightOf } from '../../sim/items.ts';
 import { attributeNow, PEAK, type Attribute } from '../../sim/attributes.ts';
+import { CHILLED_BELOW, HEATED_ABOVE } from '../../sim/content/condition.ts';
 import { needs as needDefs } from '../../sim/registry.ts';
 import type { Villager } from '../../sim/types.ts';
 import { lookup, t } from '../i18n/i18n.ts';
@@ -98,12 +99,9 @@ export function explainTemperature( v: Villager ): Explanation {
 	const { temperature } = reading( v );
 	if ( temperature < COLD_BODY ) return explainState( v, 'cold' );
 	if ( temperature > HOT_BODY ) return explainState( v, 'hot' );
-	return { name: say( 'temperature.name' ), value: t( 'person.temperature', { value: temperature.toFixed( 1 ) } ), lines: lines( say( 'temperature.what' ) ) };
+	return { name: say( 'temperature.name' ), value: t( 'person.temperature', { value: temperature.toFixed( 1 ) } ), lines: lines( say( `temperature.${ temperature < CHILLED_BELOW ? 'cool' : temperature > HEATED_ABOVE ? 'warm' : 'fine' }` ) ) };
 
 }
-
-/** What the air means for people, in one sentence. */
-export const airWords = ( air: number ): string => say( `air.${ air < 22 ? 'cool' : air > 28 ? 'warm' : 'mild' }` );
 
 /** Items that lie in a thing, stand on it or come of it: `about` a count that is an estimate. */
 export function explainItems( item: string, count: number, line: 'yield.what' | 'left.what' | 'pile.what' | 'chest.item', values: Record<string, unknown> = {}, about = false ): Explanation {

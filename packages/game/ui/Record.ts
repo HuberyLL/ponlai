@@ -25,7 +25,7 @@ import type { UiShared } from './Shared.ts';
 // - Left: 蓬莱 (the whole island) pinned on top, then every islander who has landed, scrolling past
 //   about seven names (no scrollbar; a fade at an edge only where more names lie beyond).
 // - A page: 蓬莱's logs everything; an islander's is their life from landing on, beside
-//   their name, age and the exact numbers of their body (PersonBody.ts). Each row: the game
+//   their name, age and attributes (PersonBody.ts). Each row: the game
 //   time, then words (the speaker, and the line: the player's 精白, an islander's 缟) or a deed.
 // - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
 //   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
