@@ -46,6 +46,9 @@ what moves), the island page's in `app/Diagnostics.ts`.
 - `__PONLAI__.resources.show( left )` draws the island's resources at the units `left` of each,
   by resource id (`{ 'stone:3,-2': 4 }`; an id not listed is full), as the game's rules leave
   them. The contract is in `packages/island/world/ResourceView.ts`.
+- `__PONLAI__.placement()` returns what the drawn world stands on its land as its land job placed
+  it (the culms, pines, palms, shrubs, outcrops and resources; a saved island's from its record)
+  and `identity`, the land's name in the world cache.
 
 Most counters in the diagnostics are rebuilt every 30 frames. Read live counters, such as
 `__PONLAI__.pipelines.total`, from `__PONLAI__`.

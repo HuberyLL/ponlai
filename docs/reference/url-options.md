@@ -767,8 +767,10 @@ the island's or the game's.
   upgrade chain (`packages/game/migrations.ts`), and kept as it was under `ponlai.game.format<n>`
   when the page first saves over it. A save of a format the chain does not reach (the save's
   shape), one from before the save held its island (format 29) made by another version of the
-  world's generator, or one this build cannot load is not read:
-  the title says so, and the page keeps it under `ponlai.game.unread` when it first saves over it.
+  world's generator, or one this build cannot load is not read: the title says so, and the page
+  keeps it under `ponlai.game.unread` when it first saves over it. The slot keeps one such copy
+  (these, or `ponlai.game.replaced`), the latest, and lets it go rather than fail to write the
+  save.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings

@@ -7,7 +7,7 @@ import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLatt
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { knowsThing, newGame } from './sim/Sim.ts';
-import { IMPORT_LIMIT, REPLACED_KEY, SAVE_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, type SlotState } from './save.ts';
+import { IMPORT_LIMIT, REPLACED_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, slotStorage, writeSlot, type SaveFailure, type SlotState } from './save.ts';
 import { recordInput } from './sim/grid.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
@@ -194,13 +194,14 @@ export class Game {
 	private imported: string | null = null;
 	/** when the game was last saved (ms since the epoch), by hand or by the app; null: not since the page loaded */
 	savedAt: number | null = null;
+	// why the last save was not written (null: it was, or none was tried)
+	private failed: SaveFailure | null = null;
 	// the hour a new game starts at: the app's (the `hour` URL option)
 	private readonly startHour: number;
 	// the next autosave (performance.now ms), the game as last saved (to skip a save of no change),
 	// and whether the last one failed (said once, not every minute)
 	private nextSave = 0;
 	private lastSaved = '';
-	private saveFailed = false;
 	// the slot's text when loading it failed: the slot then holds a save this build cannot read,
 	// kept aside before a save over it as any other
 	private unloadable: string | null = null;
@@ -272,19 +273,11 @@ export class Game {
 		if ( text.length > IMPORT_LIMIT ) return 'Not a saved game: the file is too large';
 		const slot = this.slotOf( text );
 		if ( slot.kind !== 'readable' ) return `Not a saved game this build can read (${ slot.kind === 'empty' ? 'empty' : slot.why })`;
-		try {
-
-			// (the slot's save is kept, not one this page imported before: that one came from a file)
-			const old = readSlot();
-			if ( old !== null && old !== this.imported ) localStorage.setItem( REPLACED_KEY, old );
-			localStorage.setItem( SAVE_KEY, text );
-
-		} catch ( error ) {
-
-			console.error( 'Could not import the saved game', error );
-			return 'Could not import: this browser does not allow storage here, or it is full';
-
-		}
+		// (the slot's save is kept, not one this page imported before: that one came from a file;
+		// nothing is written unless it is)
+		const old = readSlot();
+		const done = writeSlot( slotStorage(), text, old !== null && old !== this.imported ? { key: REPLACED_KEY, text: old } : null, { asideFirst: true } );
+		if ( ! done.saved ) return done.why === 'full' ? 'Could not import: the browser\'s storage is full' : 'Could not import: this browser does not allow storage here';
 		this.mayWrite = false;
 		this.imported = text;
 		return `Imported ${ slot.save.world.seed } (${ slot.save.world.size }): open the game without a seed or size in the address to play it`;
@@ -441,32 +434,34 @@ export class Game {
 	// the slot written with a save's JSON; says whether it was
 	private write( json: string ): string {
 
-		try {
+		// a save this build cannot read, or one carried from an older format, is kept aside as it was
+		// read, never lost unseen (save.ts backupKey, the slot's one backup, let go before the save
+		// is: `writeSlot`); the slot as this page last wrote it is neither, and is not read again (a
+		// save holds its island: up to some 0.9 million characters to check)
+		const old = readSlot(), key = old === null || old === this.lastSaved ? null : backupKey( this.slotOf( old ) );
+		const done = writeSlot( slotStorage(), json, key === null ? null : { key, text: old! } );
+		if ( ! done.saved ) {
 
-			// a save this build cannot read, or one carried from an older format, is kept aside as it
-			// was read, never lost unseen (save.ts backupKey); the slot as this page last wrote it is
-			// neither, and is not read again (a save holds its island: up to some 0.65 MB to check)
-			const old = readSlot(), aside = old === this.lastSaved ? null : backupKey( this.slotOf( old ) );
-			if ( old !== null && aside !== null ) {
-
-				localStorage.setItem( aside, old );
-				console.warn( `The saved game was kept as ${ aside } before this save over it` );
-
-			}
-			localStorage.setItem( SAVE_KEY, json );
-			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
-			this.savedAt = Date.now();
-			this.lastSaved = json;
-			this.saveFailed = false;
-			return 'Saved';
-
-		} catch ( error ) {
-
-			if ( ! this.saveFailed ) console.error( 'Could not save the game', error );
-			this.saveFailed = true;
-			return 'Could not save: this browser does not allow storage here, or it is full';
+			if ( this.failed === null ) console.error( `Could not save the game (${ done.why })` );
+			this.failed = done.why;
+			return done.why === 'full' ? 'Could not save: the browser\'s storage is full' : 'Could not save: this browser does not allow storage here';
 
 		}
+		if ( key !== null ) console.warn( done.kept === null ? `The saved game was not kept as ${ key }: no room beside this save` : `The saved game was kept as ${ key } before this save over it` );
+		// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
+		this.savedAt = Date.now();
+		this.lastSaved = json;
+		this.failed = null;
+		return 'Saved';
+
+	}
+
+	/** How the game's saving stands, for the interface to say: when it was last saved (ms since the
+	 * epoch; null: not since the page loaded) and why the last save, the app's own or by hand, was
+	 * not written (null: it was, or none was tried): the storage full, or refused. */
+	get saveState(): { savedAt: number | null; failed: SaveFailure | null } {
+
+		return { savedAt: this.savedAt, failed: this.failed };
 
 	}
 

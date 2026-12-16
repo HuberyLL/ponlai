@@ -25,4 +25,6 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   `WORLD_GENERATOR.version` when it changes the world of some name (`verify-world-seed`, which
   `npm run check` runs and which prints the hash). A change must leave every kept record standing
   on the island built from it (`verify-island-record`, run by `npm run check`; its folder's README
-  says what to do when it fails).
+  says what to do when it fails). After a change to how the page hands a saved record to the
+  world and the game (`app/WorldBoot.ts`, `app/main.ts`, `packages/game/Game.ts`), run
+  `tools/game/verify-saved-island.mjs` by hand.

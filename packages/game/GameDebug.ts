@@ -196,8 +196,9 @@ export class GameDebug {
 		this.nextRefresh = now + REFRESH_MS;
 		const f = this.fields, sim = this.game.sim;
 		f.paused = sim.paused;
-		const at = this.game.savedAt === null ? 'not since the page loaded' : new Date( this.game.savedAt ).toLocaleTimeString();
-		f.saved = `${ at }${ this.game.keeps ? ', autosave on' : ', autosave off' }`;
+		const { savedAt, failed } = this.game.saveState;
+		const at = savedAt === null ? 'not since the page loaded' : new Date( savedAt ).toLocaleTimeString();
+		f.saved = `${ at }${ this.game.keeps ? ', autosave on' : ', autosave off' }${ failed ? `, the last save failed (${ failed })` : '' }`;
 		f.population = `${ sim.population() } islanders`;
 		const v = sim.state.villagers.find( ( o ) => o.id === f.islander );
 		f.position = v ? `${ v.pos.x.toFixed( 1 ) }, ${ v.pos.z.toFixed( 1 ) }` : '';

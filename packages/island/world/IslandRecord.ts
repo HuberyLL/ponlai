@@ -36,7 +36,7 @@ import type { TerrainDraw } from './Terrain.ts';
 // alternating runs in base 36, joined by `,`, the first run a clear one (0 where the row starts set)
 // and the last run set (the clear rest of a row is not written; a clear row is empty). The land's
 // 2048 x 2048 lattice is a few kB so, and the game's walk grid a few more: a record takes 0.15 to
-// 0.65 million characters as measured, most of it the placement (the culms the most).
+// 0.9 million characters as measured, most of it the placement (the culms the most).
 
 /** The game's ground grid's cells along a side (game/sim/grid.ts). */
 export const WALK_SIDE = Math.round( 2 * LAND.half / GROUND_CELL );

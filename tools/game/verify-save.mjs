@@ -54,6 +54,12 @@
 //   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
 //   and plays on. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
+// - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
+//   the others removed; a backup that does not fit let go and the save written; a save that fits
+//   only without the backups written so; one that does not fit at all, or a storage that refuses
+//   the page, leaves the slot as it was and says why (full, refused); a save read from a file
+//   (`asideFirst`) not written unless the slot's save is kept, and that kept where the file does
+//   not fit.
 // - The sample saves (`checkSample`, on each file in tools/game/saves/, and on saves made here):
 //   readable through the game's chain with the game's kinds of thing, named after the version that
 //   wrote it, loaded on its own island (built from the record it holds, else the one its world's
@@ -81,7 +87,7 @@ import { bodyKeys } from '../../packages/game/sim/body.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ISLAND_FORMAT, OLDER_KEY, SAVE_FORMAT, UNREAD_KEY, backupKey, exportName, inspectSave, readSave, writeSave } from '../../packages/game/save.ts';
+import { ISLAND_FORMAT, OLDER_KEY, REPLACED_KEY, SAVE_FORMAT, SAVE_KEY, UNREAD_KEY, backupKey, exportName, inspectSave, readSave, writeSave, writeSlot } from '../../packages/game/save.ts';
 import { MIGRATIONS } from '../../packages/game/migrations.ts';
 import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
 import { DWELL, seededStreams } from '../../packages/render/sky/WeatherChain.ts';
@@ -582,6 +588,74 @@ const chained = ( () => {
 	assert.equal( backupKey( current ), null, 'not one of the current format' );
 	assert.equal( backupKey( inspectSave( null ) ), null, 'nor an empty slot' );
 	console.log( `chain: a save two formats back carried step by step to the save it was made from, the removal recorded; missing, throwing and empty steps and later formats refused; the keys an older and an unreadable save are kept under before a save over them` );
+
+}
+
+// ------------------------------------------------------------------ the slot's writes
+
+// a storage of the check's: localStorage's calls, at most `limit` characters in keys and values,
+// past which a write throws as a browser's full storage does (`refuse`: every write throws as a
+// page refused storage)
+class Storage {
+
+	constructor( limit, entries = {}, refuse = false ) {
+
+		this.limit = limit;
+		this.refuse = refuse;
+		this.items = new Map( Object.entries( entries ) );
+
+	}
+	get length() { return this.items.size; }
+	key( n ) { return [ ...this.items.keys() ][ n ] ?? null; }
+	getItem( key ) { return this.items.get( key ) ?? null; }
+	removeItem( key ) { this.items.delete( key ); }
+	setItem( key, value ) {
+
+		if ( this.refuse ) throw Object.assign( new Error( 'refused' ), { name: 'SecurityError' } );
+		let used = key.length + value.length;
+		for ( const [ k, v ] of this.items ) if ( k !== key ) used += k.length + v.length;
+		if ( used > this.limit ) throw Object.assign( new Error( 'full' ), { name: 'QuotaExceededError' } );
+		this.items.set( key, value );
+
+	}
+	get state() { return Object.fromEntries( this.items ); }
+
+}
+
+{
+
+	const old = 'o'.repeat( 1000 ), save = 's'.repeat( 1000 ), key = `${ OLDER_KEY }29`;
+	const room = ( ...texts ) => texts.reduce( ( n, t ) => n + t.length, 0 );
+	// backups pile no more: one kept, the latest
+	let store = new Storage( 1e9, { [ SAVE_KEY ]: old, [ `${ OLDER_KEY }27` ]: 'a', [ UNREAD_KEY ]: 'b', [ REPLACED_KEY ]: 'c', other: 'd' } );
+	assert.deepEqual( writeSlot( store, save, { key, text: old } ), { saved: true, kept: key } );
+	assert.deepEqual( store.state, { [ SAVE_KEY ]: save, other: 'd', [ key ]: old }, 'the latest backup kept, the others removed, nothing else touched' );
+	// a backup that does not fit is let go: the save comes first
+	store = new Storage( room( SAVE_KEY, save, key, old ) - 1, { [ SAVE_KEY ]: old } );
+	assert.deepEqual( writeSlot( store, save, { key, text: old } ), { saved: true, kept: null }, 'a backup that does not fit let go' );
+	assert.deepEqual( store.state, { [ SAVE_KEY ]: save }, 'and the save written' );
+	// a save that fits only without the backups there are
+	store = new Storage( room( SAVE_KEY, save, UNREAD_KEY ), { [ SAVE_KEY ]: old, [ UNREAD_KEY ]: old } );
+	assert.deepEqual( writeSlot( store, save ), { saved: true, kept: null }, 'a save that fits only without the backups' );
+	assert.deepEqual( store.state, { [ SAVE_KEY ]: save }, 'written so' );
+	// one that does not fit at all, and a storage that refuses the page: the slot as it was
+	store = new Storage( room( SAVE_KEY, save ) - 1, { [ SAVE_KEY ]: 'x' } );
+	assert.deepEqual( writeSlot( store, save, { key, text: 'x' } ), { saved: false, why: 'full' }, 'a save that does not fit says so' );
+	assert.equal( store.getItem( SAVE_KEY ), 'x', 'and leaves the slot as it was' );
+	store = new Storage( 1e9, { [ SAVE_KEY ]: old }, true );
+	assert.deepEqual( writeSlot( store, save ), { saved: false, why: 'refused' }, 'a storage that refuses the page' );
+	assert.equal( store.getItem( SAVE_KEY ), old );
+	assert.deepEqual( writeSlot( null, save ), { saved: false, why: 'refused' }, 'and no storage' );
+	// a save read from a file: written only with the slot's kept, which stays where the file does not fit
+	store = new Storage( room( SAVE_KEY, old, REPLACED_KEY, old ) + 10, { [ SAVE_KEY ]: old } );
+	assert.deepEqual( writeSlot( store, save + 'f'.repeat( 100 ), { key: REPLACED_KEY, text: old }, { asideFirst: true } ), { saved: false, why: 'full' }, 'a file that does not fit beside the slot\'s save' );
+	assert.deepEqual( store.state, { [ SAVE_KEY ]: old, [ REPLACED_KEY ]: old }, 'leaves the slot\'s save, and its copy' );
+	store = new Storage( room( SAVE_KEY, old ) + 10, { [ SAVE_KEY ]: old } );
+	assert.deepEqual( writeSlot( store, save, { key: REPLACED_KEY, text: old }, { asideFirst: true } ), { saved: false, why: 'full' }, 'nor one whose copy of the slot\'s save does not fit' );
+	assert.deepEqual( store.state, { [ SAVE_KEY ]: old }, 'the slot as it was' );
+	store = new Storage( 1e9, { [ SAVE_KEY ]: old } );
+	assert.deepEqual( writeSlot( store, save, { key: REPLACED_KEY, text: old }, { asideFirst: true } ), { saved: true, kept: REPLACED_KEY } );
+	console.log( 'slot: one backup kept, the latest; the save before its backup where the room is short, and without the other backups if need be; a save that does not fit, or a refused storage, leaves the slot and says why; a file read in only beside the slot\'s save kept' );
 
 }
 

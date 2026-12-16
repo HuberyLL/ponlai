@@ -28,6 +28,13 @@
 //   shape    `readIsland` refuses a record of another shape: a key missing or out of order, a run
 //            past a row's end, a number that is not finite, an id twice; and one with no land or
 //            its start off its walkable ground
+//   unlike   on the first world, a record that today's generator would not make (world-node.mjs
+//            `unlikeRecord`: pines and their resources moved, the start moved, walkable cells
+//            cleared): the island built from it stands its plants and resources, a game on it
+//            (game/sim/grid.ts `recordInput`) walks its ground, starts at its start and holds its
+//            resources, the land job's data (`buildLand`) stands its placement, and the cache does
+//            not take the seed's land data for it (`freshMatches`). The page's hand-over of a
+//            saved record to the world and the game is tools/game/verify-saved-island.mjs's
 //   stands   each record in tools/island/records/ (made by an older generator, or today's) and the
 //            island of each sample save in tools/game/saves/ (its README) still
 //            stands on the island built from it today (WorldShapes.ts `walkRefusal` on its land):
@@ -40,12 +47,17 @@
 //            resources leave out and how far its stones settle (WorldLand.ts `recordedLand`).
 // It plants a fault for each assertion and sees it fail, so a check that cannot fail is seen: for
 // `trip` on the first world (the draw a hair off, a resource moved, the land job's data of that), for `stands` on the first
-// record (a cell at sea made walkable, the start and a resource at sea, a culm moved), and for
-// `shape` each refusal.
+// record (a cell at sea made walkable, the start and a resource at sea, a culm moved), for
+// `unlike` each part made as today's generator would (the island built from today's record, a game
+// on the generator's ground, start or walkable cells, the land job without the record, the cache's
+// test on the seed's own record), and for `shape` each refusal.
 //
 // When `stands` fails after a change to the generator: the change moves what an older save's rules
-// stand on away from the island drawn. Make the change keep the older islands (build their part as
-// before where the record's `land` version calls for it), or keep it from what the rules read.
+// stand on away from the island drawn. Before the game's first public release, a change that raises
+// WORLD_GENERATOR.version may replace the failing records with its own (`--add`); from that release
+// on a record is never replaced: make the change keep the older islands (build their part as before
+// where the record's `land` version calls for it), or keep it from what the rules read
+// (tools/island/records/README.md).
 //
 // A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
 // same arguments, node version and source files (the records included) prints `skipped, these
@@ -67,16 +79,17 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { verifyCache } from './verify-cache.mjs';
-import { hashBuffers } from './world-node.mjs';
+import { hashBuffers, unlikeRecord } from './world-node.mjs';
 import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
 import { buildLand, freshMatches } from '../../packages/island/world/chunkWorker.ts';
-import { WALK_SIDE, readIsland, recordWalk, writeBits } from '../../packages/island/world/IslandRecord.ts';
+import { WALK_SIDE, readIsland, recordWalk, recordedPlacement, writeBits } from '../../packages/island/world/IslandRecord.ts';
 import { placeOnLand } from '../../packages/island/world/LandPlacement.ts';
 import { walkRefusal } from '../../packages/island/world/WorldShapes.ts';
 import { GROUND_CELL } from '../../packages/island/world/Resources.ts';
 import { LAND } from '../../packages/island/world/LandLattice.ts';
 import { WORLD_GENERATOR } from '../../packages/island/world/WorldSeed.ts';
-import { Grid, islandRecordOf } from '../../packages/game/sim/grid.ts';
+import { Grid, islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
+import { newGame } from '../../packages/game/sim/Sim.ts';
 
 const RECORDS = new URL( './records/', import.meta.url );
 const usage = 'usage: node tools/island/verify-island-record.mjs [--worlds seed:size,...] [--force] | --add seed:size';
@@ -275,6 +288,52 @@ for ( const [ seed, size ] of worlds ) {
 	// (the land job's data on the first world alone: two more builds)
 	passes( trip( own, record, seed === worlds[ 0 ][ 0 ] && size === worlds[ 0 ][ 1 ] ? [ seed, size ] : null ), `${ seed } ${ size }: trip` );
 	console.log( `ok   ${ seed } ${ size }: the record (${ JSON.stringify( record ).length } characters) builds the seed's island bit for bit, its walkable ground and start in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
+
+}
+
+// ------------------------------------------------------------------ a record unlike today's
+
+// What reads a record builds and plays the record, not what today's generator makes of its land:
+// `built` the island built from it (WorldLand.ts `recordedLand`), `sim` a game on it as the page
+// starts one (game/sim/grid.ts `recordInput`), `job` the land job's data for it
+// (chunkWorker.ts `buildLand`) and `fresh` the seed's land data, which the cache must not take for
+// it (`freshMatches`).
+function follows( record, { built, sim, job, fresh } ) {
+
+	const wrong = [], own = ( placed ) => JSON.stringify( recordedPlacement( placed ) );
+	const { culms, pines, palms, shrubs, outcrops, resources } = record, kept = JSON.stringify( { culms, pines, palms, shrubs, outcrops, resources } );
+	if ( built && own( built.placed ) !== kept ) wrong.push( 'the island built from the record stands other plants or resources than the record\'s' );
+	if ( sim ) {
+
+		if ( hashBuffers( sim.grid.top ) !== hashBuffers( recordWalk( record ) ) ) wrong.push( 'the game walks other ground than the record\'s' );
+		if ( sim.grid.start.x !== record.start.x || sim.grid.start.z !== record.start.z ) wrong.push( `the game starts at ${ at( sim.grid.start.x, sim.grid.start.z ) }, not the record's ${ at( record.start.x, record.start.z ) }` );
+		if ( JSON.stringify( sim.resources.list ) !== JSON.stringify( resources ) ) wrong.push( 'the game\'s resources are not the record\'s' );
+
+	}
+	if ( job && own( job.placed ) !== kept ) wrong.push( 'the land job\'s data stands other plants or resources than the record\'s' );
+	if ( fresh && freshMatches( fresh, record ) ) wrong.push( 'the cache would take the seed\'s land data for the record' );
+	return wrong;
+
+}
+
+{
+
+	const t0 = performance.now(), [ seed, size ] = worlds[ 0 ], { own, record } = made( seed, size );
+	const { record: other, moved, start, cleared } = unlikeRecord( record );
+	assert.ok( moved.every( ( id ) => id !== null ) && cleared > 0 && ( start.x !== record.start.x || start.z !== record.start.z ), 'the unlike record moves pines and their resources, the start and clears walkable cells' );
+	const back = readIsland( JSON.parse( JSON.stringify( other ) ) );
+	assert.ok( back !== null, 'readIsland reads the unlike record' );
+	const built = recordedLand( back ), game = ( input ) => newGame( input, { seed: 1 } );
+	const parts = { built, sim: game( recordInput( back, built.land, built.grids ) ), job: buildLand( seed, size, {}, back ), fresh: buildLand( seed, size ) };
+	passes( follows( back, parts ), `${ seed } ${ size }: a record unlike today's` );
+	// each part as it would be were it today's generator's instead
+	fails( follows( back, { built: recordedLand( record ) } ), 'the island built from today\'s record' );
+	fails( follows( back, { sim: game( { land: own.land, grids: own.grids, resources: own.placed.resources } ) } ), 'a game on the land as the generator makes it' );
+	fails( follows( back, { sim: game( { ...recordInput( back, built.land, built.grids ), start: undefined } ) } ), 'a game starting where the generator would' );
+	fails( follows( back, { sim: game( { ...recordInput( back, built.land, built.grids ), top: undefined } ) } ), 'a game walking the ground the generator finds' );
+	fails( follows( back, { job: parts.fresh } ), 'the land job dropping the record' );
+	fails( follows( record, { fresh: parts.fresh } ), 'the cache taking the seed\'s land for a record that is the seed\'s' );
+	console.log( `ok   ${ seed } ${ size }: a record unlike today's (${ moved.length } pines moved, the start moved, ${ cleared } walkable cells cleared) is what the island is built of, the game walks, starts on and gathers, and the land job builds; the cache does not take the seed's land for it (${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s)` );
 
 }
 

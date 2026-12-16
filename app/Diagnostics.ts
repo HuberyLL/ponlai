@@ -35,6 +35,14 @@ export function islandHandles( render: RenderParts, island: IslandParts, page: P
 				setLawnGain: ( gain: number ) => { setGroundGain( 'lawnGain', gain ); groundBounce.invalidate(); renderEvent( 'retune' ); },
 				setRockGain: ( gain: number ) => { setGroundGain( 'rockGain', gain ); renderEvent( 'retune' ); },
 				grass, fallingLeaves: island.fallingLeaves, seaLife: island.seaLife, birds: island.birds, crabs: island.crabs, floorLife: island.floorLife, characters: island.characters, resources: island.resources, game: page.game, soilUniforms, weatherEffects: page.weatherEffects,
+				// what the drawn world stands on its land, as its land job placed it (a saved island's from
+				// its record: tools/game/verify-saved-island.mjs), and the land's name in the cache
+				placement: () => {
+
+					const { placed, identity } = island.worldCache.land;
+					return { identity, culms: placed.culms, pines: placed.plants.pines, palms: placed.plants.palms, shrubs: placed.plants.understory.shrub, outcrops: placed.outcrops, resources: placed.resources };
+
+				},
 				// the meadow map (world/SwardField.ts: RGBA bytes, G the sward's cover) and the extent it spans
 				// round the origin, for tools that pick a view over the meadow
 				meadowMap: async () => {

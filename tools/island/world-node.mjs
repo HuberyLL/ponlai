@@ -1,13 +1,17 @@
 // Helpers for running the world generators in plain node (CPU only, with TypeScript stripping):
-// the page's world built serially, hashes of generated buffers and the weld that tells whether
-// meshes close up (tools/island/verify-world-chunks.mjs).
+// the page's world built serially, hashes of generated buffers, the weld that tells whether
+// meshes close up (tools/island/verify-world-chunks.mjs), and a saved island's record made unlike
+// what today's generator makes (`unlikeRecord`: tools/island/verify-island-record.mjs,
+// tools/game/verify-saved-island.mjs).
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { buildLand } from '../../packages/island/world/chunkWorker.ts';
 import { mergeChunks } from '../../packages/island/world/ChunkMerge.ts';
 import { buildChunk, landField, landWindow } from '../../packages/island/world/Chunks.ts';
-import { LandLattice } from '../../packages/island/world/LandLattice.ts';
+import { LAND, LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
+import { WALK_SIDE, recordWalk, writeBits } from '../../packages/island/world/IslandRecord.ts';
+import { GROUND_CELL } from '../../packages/island/world/Resources.ts';
 
 // the island's simplifier (wasm) is ready before any chunk is built, in every thread
 await simplifierReady;
@@ -148,5 +152,55 @@ export function meshClosure( meshes, { open = () => false } = {} ) {
 
 	}
 	return { welded: ids.size, triangles, degenerate, boundary, firstBoundary, open: openEdges, nonManifold, flipped };
+
+}
+
+// A record of the same land as `record` that today's generator would not make: an older
+// generator's, as a save keeps it. The first `pines` pines and their resources stand 0.6 m east,
+// the start is the walkable cell nearest 10 m east of it, and the walkable cells of a 2.5 m square
+// nearest 10 m west of it are cleared. What reads the record must build and play these, not what
+// the generator makes of the land. Returns the record and what was changed.
+export function unlikeRecord( record, { pines = 4 } = {} ) {
+
+	const other = structuredClone( record ), walk = recordWalk( other );
+	const cell = ( k ) => ( { x: - LAND.half + ( k % WALK_SIDE + 0.5 ) * GROUND_CELL, z: - LAND.half + ( Math.floor( k / WALK_SIDE ) + 0.5 ) * GROUND_CELL } );
+	const nearest = ( x, z ) => {
+
+		let best = - 1, d = Infinity;
+		for ( let k = 0; k < walk.length; k ++ ) {
+
+			if ( ! walk[ k ] ) continue;
+			const c = cell( k ), e = Math.hypot( c.x - x, c.z - z );
+			if ( e < d ) { d = e; best = k; }
+
+		}
+		return best;
+
+	};
+	const moved = other.pines.slice( 0, pines ).map( ( site ) => {
+
+		const resource = other.resources.find( ( r ) => r.kind === 'pine' && r.x === site.x && r.z === site.z );
+		site.x += 0.6;
+		if ( resource ) {
+
+			resource.x += 0.6;
+			for ( const b of resource.blocks ?? [] ) b.x += 0.6;
+
+		}
+		return resource?.id ?? null;
+
+	} );
+	const { x, z } = other.start;
+	const start = cell( nearest( x + 10, z ) ), hole = cell( nearest( x - 10, z ) );
+	let cleared = 0;
+	for ( let k = 0; k < walk.length; k ++ ) {
+
+		const c = cell( k );
+		if ( walk[ k ] && Math.abs( c.x - hole.x ) < 1.25 && Math.abs( c.z - hole.z ) < 1.25 ) { walk[ k ] = 0; cleared ++; }
+
+	}
+	other.start = start;
+	other.walk = writeBits( WALK_SIDE, ( i, j ) => walk[ j * WALK_SIDE + i ] === 1 );
+	return { record: other, moved, start, cleared };
 
 }

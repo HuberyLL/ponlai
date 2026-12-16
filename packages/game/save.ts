@@ -33,7 +33,7 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // read where its `land` is the generator's version: the app then generates its world from its
 // name, which makes the island it was played on, and the next save writes the island in. A save
 // holding an island is read whatever its `land`; a session plays it only on that island
-// (`playsOn`). The island takes 0.15 to 0.65 million characters as measured, which localStorage
+// (`playsOn`). The island takes 0.15 to 0.9 million characters as measured, which localStorage
 // holds with room. Kept apart from Game.ts and plain TypeScript, so
 // node's checks read saves (tools/game/verify-save.mjs).
 //
@@ -82,7 +82,11 @@ import { WORLD_GENERATOR, readIsland, sameWorld, worldName, type IslandRecord, t
 // A save of an older format is carried to the current one through the upgrade chain
 // (migrations.ts) before its shape is checked; `inspectSave` says which format it came from. The
 // first save over it copies the text as it was read aside first (`backupKey`), as it does a save
-// this build cannot read, so neither is ever lost unseen.
+// this build cannot read, so neither is ever lost unseen. The slot keeps one such copy, the latest:
+// a save holds its island, so a copy weighs as much as the save, and copies piling up would fill
+// the storage (`writeSlot`). The save comes first: a copy that does not fit is let go (and the older
+// copies with it) rather than the save not written, and a failed write says why (full, or storage
+// refused), which the game keeps for the interface (Game.ts `saveState`).
 //
 // Rules: a change to the shape of what is saved raises SAVE_FORMAT (migrations.ts says when it
 // comes with a step of the chain); a change to the generator that makes another world raises
@@ -101,7 +105,13 @@ export const UNREAD_KEY = 'ponlai.game.unread';
 export const OLDER_KEY = 'ponlai.game.format';
 /** where the slot's save is kept when a save read from a file replaces it (Game.ts `importSave`) */
 export const REPLACED_KEY = 'ponlai.game.replaced';
-/** the longest file read as a save (characters): ten times the largest island's save */
+/** the keys a slot's save is kept under before a save over it; the slot keeps one (`writeSlot`) */
+export function isBackupKey( key: string ): boolean {
+
+	return key === UNREAD_KEY || key === REPLACED_KEY || key.startsWith( OLDER_KEY );
+
+}
+/** the longest file read as a save (characters): about five times the largest island's save */
 export const IMPORT_LIMIT = 5_000_000;
 
 /** the number of the save's shape this build writes and reads */
@@ -227,6 +237,95 @@ export function backupKey( slot: SlotState ): string | null {
 
 }
 
+/** The storage the slot is kept in: localStorage's calls the slot makes (a stand-in in node). */
+export interface SlotStorage {
+	readonly length: number;
+	key( index: number ): string | null;
+	getItem( key: string ): string | null;
+	setItem( key: string, value: string ): void;
+	removeItem( key: string ): void;
+}
+
+/** Why a save was not written: the storage is full, or it refuses this page (a private window,
+ * blocked site data). */
+export type SaveFailure = 'full' | 'refused';
+
+/** How a write of the slot went: written, and the copy kept aside (null: none, or it did not fit),
+ * or not, and why. */
+export type SlotWrite = { saved: true; kept: string | null } | { saved: false; why: SaveFailure };
+
+// why a storage call threw: full (each browser names it its own way), else refused
+const failure = ( error: unknown ): SaveFailure => {
+
+	const { name, code } = ( error ?? {} ) as { name?: string; code?: number };
+	return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014 ? 'full' : 'refused';
+
+};
+
+// the backups in `storage` but `except`, removed
+function dropBackups( storage: SlotStorage, except: string | null = null ): void {
+
+	const keys: string[] = [];
+	for ( let k = 0; k < storage.length; k ++ ) {
+
+		const key = storage.key( k );
+		if ( key !== null && key !== except && isBackupKey( key ) ) keys.push( key );
+
+	}
+	for ( const key of keys ) storage.removeItem( key );
+
+}
+
+/** Writes the save `json` into the slot of `storage`, the slot's old text kept first under
+ * `aside.key` (`backupKey`) as the one backup: the others are removed. The save comes first: a
+ * backup that does not fit is let go, and where the save then does not fit either, every backup
+ * goes and it is written again; a save that still does not fit leaves the slot as it was. With
+ * `asideFirst` (a save read from a file over the slot's) nothing is written unless the backup is. */
+export function writeSlot( storage: SlotStorage | null, json: string, aside: { key: string; text: string } | null = null, { asideFirst = false } = {} ): SlotWrite {
+
+	if ( storage === null ) return { saved: false, why: 'refused' };
+	let kept: string | null = null;
+	try {
+
+		if ( aside ) {
+
+			dropBackups( storage, aside.key );
+			try {
+
+				storage.setItem( aside.key, aside.text );
+				kept = aside.key;
+
+			} catch ( error ) {
+
+				storage.removeItem( aside.key );
+				if ( asideFirst ) return { saved: false, why: failure( error ) };
+
+			}
+
+		}
+		try {
+
+			storage.setItem( SAVE_KEY, json );
+
+		} catch ( error ) {
+
+			// (a save read from a file keeps the slot's beside it, or is not written)
+			if ( failure( error ) !== 'full' || asideFirst ) throw error;
+			dropBackups( storage );
+			kept = null;
+			storage.setItem( SAVE_KEY, json );
+
+		}
+		return { saved: true, kept };
+
+	} catch ( error ) {
+
+		return { saved: false, why: failure( error ) };
+
+	}
+
+}
+
 /** The save in `json`; null when there is none or this build cannot read it (`inspectSave`). */
 export function readSave( json: string | null, options: ReadOptions = {} ): SaveFile | null {
 
@@ -261,6 +360,22 @@ export function exportName( save: SaveFile ): string {
 export function playsOn( save: SaveFile, world: WorldName, island: IslandRecord ): boolean {
 
 	return sameWorld( save.world, world ) && ( save.world.island === undefined || JSON.stringify( save.world.island ) === JSON.stringify( island ) );
+
+}
+
+/** The browser's storage the slot is kept in; null when the page may not use it (blocked site
+ * data: reading `localStorage` throws then). */
+export function slotStorage(): SlotStorage | null {
+
+	try {
+
+		return localStorage;
+
+	} catch {
+
+		return null;
+
+	}
 
 }
 

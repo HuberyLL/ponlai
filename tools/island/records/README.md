@@ -27,7 +27,12 @@ and commit them with the change that raised the version.
 
 ## When a record fails
 
-A record is never changed or replaced once committed: an older save in a player's browser holds
-the same island. When `verify-island-record` fails on one, the change leaves that island's rules
-standing apart from what is drawn: build that part as before for the islands of that record's
-version, or keep the change from what the rules read.
+A failure means the change leaves that island's rules standing apart from what is drawn (or, for
+the culms, the chunks' light and grass apart from the culms drawn).
+
+- Before the game's first public release no player's browser holds a save to keep: a change that
+  raises `WORLD_GENERATOR.version` may replace the records that fail with the new version's,
+  written as in Add a record, in the same commit.
+- From the first public release on, a record is never changed or replaced once committed: an
+  older save in a player's browser holds the same island. Build that part as before for the
+  islands of that record's version, or keep the change from what the rules read.
