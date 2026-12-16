@@ -27,7 +27,7 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 //   which shows in deep shadow, where a product of nothing is nothing. What is hidden behind
 //   something shows as a faint flat shape of the same colour (`behind`). On sand in the sun nothing
 //   can grow brighter than the ground, so the image also dims a little round the object (`shade`),
-//   further out than the glow; on dark ground that hardly shows.
+//   in a ring outside the glow; on dark ground that hardly shows.
 //
 // Rules: the copies are the pass's own scene, never the world's, so nothing else draws them.
 
@@ -364,7 +364,9 @@ class Highlight {
 				const gain = own.y.add( rim.mul( 0.6 ) ).mul( s.light.x ).mul( s.strength );
 				const round = min( near.y.mul( float( 1 ).sub( own.x ) ).mul( 2 ), 1 ).toVar();
 				const over = own.y.mul( s.light.y ).add( rim.mul( s.light.z ) ).add( round.mul( s.light.w ) ).add( max( own.x.sub( own.y ), 0 ).mul( s.shape.y ) ).mul( s.strength );
-				const shade = round.sqrt().mul( s.shape.z ).mul( s.strength );
+				// (nothing at the silhouette, where it would cancel the glow on ground of a middling
+				// brightness; whole where the blur has fallen to a third)
+				const shade = round.sqrt().mul( float( 1 ).sub( round ) ).mul( 2.6 ).mul( s.shape.z ).mul( s.strength );
 				return { gain, over: min( over, 1 ), shade };
 
 			} );

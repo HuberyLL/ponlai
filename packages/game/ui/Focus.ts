@@ -381,12 +381,12 @@ export class Focus {
 		const dpr = devicePixelRatio, depth = Math.max( slot.box.getCenter( _v ).distanceTo( camera.position ), 1 );
 		const perMetre = camera.projectionMatrix.elements[ 5 ] * innerHeight * dpr / 2 / depth;
 		const leafy = s.kind === 'resource' && s.resource!.kind !== 'stone';
-		style.sigma = leafy ? Math.min( Math.max( perMetre * 0.16, 3 * dpr ), 10 * dpr ) : Math.min( Math.max( perMetre * 0.05, 2 * dpr ), 5 * dpr );
-		style.gain = leafy ? 1.15 : s.kind === 'person' ? 0.32 : 0.5;
-		style.lift = leafy ? 0.022 : 0.1;
-		style.rim = leafy ? 0.16 : 0.5;
-		style.glow = leafy ? 0.2 : 0.42;
-		style.shade = leafy ? 0 : 0.4;
+		style.sigma = leafy ? Math.min( Math.max( perMetre * 0.16, 3 * dpr ), 10 * dpr ) : Math.min( Math.max( perMetre * 0.1, 4 * dpr ), 10 * dpr );
+		style.gain = leafy ? 1.15 : s.kind === 'person' ? 0.42 : 0.5;
+		style.lift = leafy ? 0.022 : s.kind === 'person' ? 0.14 : 0.12;
+		style.rim = leafy ? 0.16 : 0.22;
+		style.glow = leafy ? 0.2 : 0.34;
+		style.shade = leafy ? 0 : 0.26;
 		style.behind = s.kind === 'person' ? 0.24 : leafy ? 0.035 : 0.14;
 		style.bias = s.kind === 'person' ? 0.35 : 0.5;
 		highlight.style( k, ease( slot.strength ) * ( FAINT + ( 1 - FAINT ) * ease( slot.chosen ) ), style );
