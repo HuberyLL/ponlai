@@ -2,8 +2,8 @@ import type * as THREE from 'three/webgpu';
 import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
-import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
+import { FIGURE_HEIGHT, type Copies, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
+import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { knowsThing, newGame } from './sim/Sim.ts';
@@ -15,7 +15,7 @@ import type { SimEvent } from './sim/events.ts';
 import { GameView, propSamples } from './view/GameView.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './sim/weather.ts';
-import { airAt, airForecast, dayAir } from './sim/warmth.ts';
+import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
 import { stockOf } from './sim/stock.ts';
@@ -113,6 +113,10 @@ export interface GameContext {
 	loadLook( look: number, body: Body ): Promise<Figure>;
 	/** the colours of a look index, for a stand-in figure (GameView) */
 	lookColours( look: number ): LookColours;
+	/** the copies the highlight draws of a resource of the island, and the box it stands in
+	 * (the island's world/ResourceHighlight.ts) */
+	resourceCopies( resource: Resource ): Copies | null;
+	resourceBox( resource: Resource ): THREE.Box3;
 	invalidateSunShadow(): void;
 	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
@@ -336,7 +340,7 @@ export class Game {
 		gameEvent( 'game begin' );
 		this.debug?.reset();
 		if ( this.ui ) this.ui.reset();
-		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent } );
+		else this.ui = new GameUi( this, { canvas: c.canvas, camera: c.camera, scene: c.scene, sceneEvent: gameEvent, resourceCopies: c.resourceCopies, resourceBox: c.resourceBox } );
 		// the simulation owns the time of day; the day clock only follows it
 		c.dayCycle.paused = false;
 		const before = c.dayCycle.hour;
@@ -581,6 +585,13 @@ export class Game {
 		return dayAir( this.sim, day );
 
 	}
+	/** A day's air at every `every` game hours of it (sim/warmth.ts `dayCurve`). */
+	dayCurve( day: number, every = 0.5 ): ReturnType<typeof dayCurve> {
+
+		return dayCurve( this.sim, day, every );
+
+	}
+
 
 	/** What the island holds: its stores' items by kind (sim/stock.ts). */
 	stock(): Items {
@@ -663,6 +674,14 @@ export class Game {
 	ready(): boolean {
 
 		return ( this.view?.ready ?? false ) && ( this.ui?.ready ?? false );
+
+	}
+
+	/** An islander's or a building's root as drawn (GameView), which the highlight copies; null
+	 * while nothing is drawn for it. */
+	drawn( id: EntityId ): THREE.Object3D | null {
+
+		return this.view?.drawn( id ) ?? null;
 
 	}
 

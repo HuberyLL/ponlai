@@ -150,6 +150,17 @@ export class GameView {
 
 	}
 
+	/** An islander's or a building's object as drawn, for the highlight to copy; null while nothing
+	 * is drawn for it. */
+	drawn( id: string ): THREE.Object3D | null {
+
+		const view = this.byId.get( id );
+		if ( view ) return view.drawn ? view.root : null;
+		const draw = this.buildings.get( id );
+		return draw?.model?.mesh ?? draw?.site?.mesh ?? null;
+
+	}
+
 	/** The islanders drawn, which part the meadow (world/Trample.ts). */
 	walkers(): VillagerView[] {
 

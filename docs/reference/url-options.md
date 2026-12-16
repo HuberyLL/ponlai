@@ -771,6 +771,9 @@ the island's or the game's.
   keeps it under `ponlai.game.unread` when it first saves over it. The slot keeps one such copy
   (these, or `ponlai.game.replaced`), the latest, and lets it go rather than fail to write the
   save.
+- `prototype` shows the interface prototype's panel (`packages/game/ui/Lab.ts`), which puts the island
+  in a situation to try the interface in. Use it with `autosave=off`: it moves islanders and sets the
+  clock.
 - `lang` sets the interface's language: `zh-CN` or `en` (`packages/game/ui/i18n/`). Without it, a
   player's page shows the language chosen in the settings menu, or under 自动 the browser's, else
   English (`app/LanguageSettings.ts`); a page that does not read the player's settings
@@ -891,6 +894,7 @@ the two equal).
 | `load` | named (its value unread) | off | game | resumes the saved game |
 | `new` | named (its value unread) | off | game | starts a new game |
 | `autosave` | `on`, `off` | on, off in an automated browser | game | whether the app keeps the save itself |
+| `prototype` | named (its value unread) | off | game | the interface prototype's panel: situations to try it in |
 | `lang` | text | the player's choice, else zh-CN | game | the interface's language (`zh-CN`, `en`) |
 | `polar` | a number | 45 | app | the island view's tilt from straight down (degrees), fixed while the hand moves it |
 | `az` | a number | 180 | app | the island view's heading (degrees) |

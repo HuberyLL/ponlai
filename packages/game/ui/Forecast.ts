@@ -5,14 +5,17 @@ import { iconSvg, setIcon } from './Icons.ts';
 import type { WeatherName } from '../../render/weather.ts';
 import { nightness, weatherIcon, weatherKind } from './data/weather.ts';
 import type { WeatherKind } from './data/weather.ts';
-import { attr, css, el, svgEl } from './dom.ts';
+import { attr, css, el, svgEl, text } from './dom.ts';
 import { InkPath } from './InkPath.ts';
-import { onLanguage, t } from './i18n/i18n.ts';
+import { onLanguage, t, t as words } from './i18n/i18n.ts';
+import type { UiShared } from './Shared.ts';
+import { WeatherDays } from './WeatherDays.ts';
 
 // The weather in the top row: a live icon for now and a brush stroke for the next 24 hours.
 //
 // The weather in the top row (docs/design/ui.md, Weather forecast): the weather now as one live
-// icon in parts, and the next 24 game hours as one brush stroke beside it.
+// icon in parts, the air's temperature, and the next 24 game hours as one brush stroke beside it.
+// The pointer on it opens two days' weather (WeatherDays.ts).
 //
 // - The live icon is the sun (or moon), a cloud and a cloud behind, each part's weight and place
 //   blended from the kinds of the front under way (data/weather.ts `live`): a cloud slides in and
@@ -31,7 +34,7 @@ import { onLanguage, t } from './i18n/i18n.ts';
 // Rules: it writes only what changed (the stroke as it moves a quarter pixel, a mark when it moves a
 // tenth of a pixel); its label for screen readers says the weather now and its turns.
 
-const PX_PER_HOUR = 9, WIDTH = 216, LEFT = 40, MARKS = 8, TICKS = 2, MARK_GAP = 20;
+const PX_PER_HOUR = 9, WIDTH = 216, LEFT = 88, MARKS = 8, TICKS = 2, MARK_GAP = 20;
 const smooth = ( a: number, b: number, x: number ) => {
 
 	const k = Math.min( Math.max( ( x - a ) / ( b - a ), 0 ), 1 );
@@ -69,12 +72,14 @@ export class Forecast {
 	private readonly cloudDrift: SVGGElement;
 	private readonly cut: SVGGElement;
 	private readonly stroke: InkPath;
+	private readonly air: HTMLElement;
+	private readonly days: WeatherDays;
 	private readonly marks: SVGSVGElement[] = [];
 	private readonly ticks: SVGSVGElement[] = [];
 	private turns: Turn[] = [];
 	private readAt = NaN;
 
-	constructor( parent: Element ) {
+	constructor( parent: Element, shared: UiShared ) {
 
 		const root = this.root = el( 'div', 'pl-forecast pl-sh', parent );
 		root.setAttribute( 'role', 'img' );
@@ -100,6 +105,7 @@ export class Forecast {
 		svgEl( 'path', { d: CLOUD_LINE, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, this.cloudDrift );
 		svgEl( 'path', { d: CLOUD_BASE, fill: 'currentColor' }, this.cloudDrift );
 
+		this.air = el( 'span', 'air pl-num', root );
 		const stroke = svgEl( 'svg', { class: 'stroke', width: WIDTH, height: 34, viewBox: `0 0 ${ WIDTH } 34`, 'aria-hidden': 'true' }, root );
 		this.stroke = new InkPath( stroke, { colour: 'currentColor', gradient: { x1: 0, x2: WIDTH, stops: [ [ 0, 0.95 ], [ 1, 0.3 ] ] } }, 21 );
 		for ( let i = 0; i < MARKS; i ++ ) this.marks.push( root.appendChild( iconSvg( 'sun', 18, 'mark' ) ) );
@@ -110,6 +116,7 @@ export class Forecast {
 			this.ticks.push( tick );
 
 		}
+		this.days = new WeatherDays( parent, root, shared );
 		// (the label is written as the turns are read: a change of language reads them again)
 		onLanguage( () => {
 
@@ -132,6 +139,8 @@ export class Forecast {
 			attr( this.root, 'aria-label', this.label( weatherKind( now.shown ) ) );
 
 		}
+		text( this.air, words( 'air.now', { air: Math.round( game.air() ) } ) );
+		this.days.update( t );
 		// (at a quarter pixel's steps: the stroke moves a fifth of a pixel a second at 1x)
 		this.stroke.set( strokePath( Math.round( t * PX_PER_HOUR * 4 ) / ( PX_PER_HOUR * 4 ) ) );
 		const fade = ( x: number ) => smooth( 0, 16, x ) * ( 1 - smooth( WIDTH - 18, WIDTH, x ) );

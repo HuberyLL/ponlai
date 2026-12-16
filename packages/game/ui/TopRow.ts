@@ -70,7 +70,7 @@ export class TopRow {
 
 		}
 		divider( 'pl-divider pl-sh', top, 12 );
-		this.forecast = new Forecast( top );
+		this.forecast = new Forecast( top, shared );
 		iconButton( () => t( 'record.title' ), 'record', 30, root, openRecord, 'pl-record-btn' );
 		onLanguage( () => {
 

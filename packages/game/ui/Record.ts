@@ -12,7 +12,9 @@ import type { WeatherKind } from './data/weather.ts';
 import { clockWords } from './clock.ts';
 import { attr, css, el, flag, iconButton, svgEl, text, words, type Words } from './dom.ts';
 import { InkPath } from './InkPath.ts';
+import type { Explain } from './Explain.ts';
 import { onLanguage, t } from './i18n/i18n.ts';
+import { PersonBody } from './PersonBody.ts';
 import type { UiShared } from './Shared.ts';
 
 // 沧海录, the record: the island's and each islander's log, day by day, over a paused world.
@@ -22,8 +24,8 @@ import type { UiShared } from './Shared.ts';
 // closing if it ran before); the rest of the interface hides. Esc or × closes it; ←/→ step the days.
 // - Left: 蓬莱 (the whole island) pinned on top, then every islander who has landed, scrolling past
 //   about seven names (no scrollbar; a fade at an edge only where more names lie beyond).
-// - A page: 蓬莱's logs everything; an islander's is their life from landing on, under a large
-//   brush figure (the list's person drawn big; no portraits) and their name. Each row: the game
+// - A page: 蓬莱's logs everything; an islander's is their life from landing on, beside
+//   their name, age and the exact numbers of their body (PersonBody.ts). Each row: the game
 //   time, then words (the speaker, and the line: the player's 精白, an islander's 缟) or a deed.
 // - The river of days: one ink drop a day, seven in view, the rest reached by the wheel, the brush
 //   arrows (shown only where more lie) or ←/→; days slide in and out; the chosen day is ringed; an
@@ -67,7 +69,7 @@ export class Record {
 	private readonly island: HTMLButtonElement;
 	private readonly list: HTMLElement;
 	private readonly person: HTMLElement;
-	private readonly personName: HTMLElement;
+	private readonly body: PersonBody;
 	private readonly log: HTMLElement;
 	private readonly dayTitle: HTMLElement;
 	private readonly rows: HTMLElement;
@@ -85,7 +87,7 @@ export class Record {
 	private wheelAt = 0;
 	private returnFocus: HTMLElement | null = null;
 
-	constructor( parent: Element, shared: UiShared, onOpen: ( open: boolean ) => void ) {
+	constructor( parent: Element, shared: UiShared, explain: Explain, onOpen: ( open: boolean ) => void ) {
 
 		this.shared = shared;
 		this.onOpen = onOpen;
@@ -109,8 +111,7 @@ export class Record {
 		new InkPath( rule, { colour: PALETTE.gao, opacity: 0.3 }, 31 ).set( uprightStroke( 4, 1, 499, 3, 0.8, { entry: 0.08, exit: 0.3 } ) );
 
 		this.person = el( 'div', 'person', page );
-		this.person.appendChild( iconSvg( 'figure', 150, 'pl-sh' ) ).setAttribute( 'height', '180' );
-		this.personName = el( 'div', 'name pl-title pl-xb', this.person );
+		this.body = new PersonBody( this.person, shared, explain );
 		this.log = el( 'section', 'log', page );
 		const head = el( 'div', 'day', this.log );
 		this.dayTitle = el( 'span', 'pl-title pl-xb', head );
@@ -159,7 +160,7 @@ export class Record {
 	}
 
 	/** Open or close the record: the world stops while it is open. */
-	setOpen( open: boolean ): void {
+	setOpen( open: boolean, who: EntityId | 'all' = 'all' ): void {
 
 		if ( this.open === open ) return;
 		this.open = open;
@@ -173,7 +174,7 @@ export class Record {
 			// pressed keeps no focus, so Space stays the game's pause
 			const before = document.activeElement;
 			this.returnFocus = before instanceof HTMLElement && before !== document.body && before.matches( ':focus-visible' ) ? before : null;
-			this.show( 'all', this.today(), this.today() );
+			this.show( who, this.today(), this.today() );
 			this.root.focus( { preventScroll: true } );
 
 			this.onOpen( open );
@@ -346,9 +347,9 @@ export class Record {
 
 		const own = this.who !== 'all';
 		css( this.person, 'display', own ? '' : 'none' );
-		text( this.personName, own ? this.naming.person( this.who ) : '' );
-		css( this.log, 'left', own ? '640px' : '380px' );
-		css( this.log, 'width', own ? '760px' : '780px' );
+		if ( own ) this.body.show( this.who, this.naming.person( this.who ) );
+		css( this.log, 'left', own ? '720px' : '380px' );
+		css( this.log, 'width', own ? '700px' : '780px' );
 		text( this.dayTitle, dayName( this.day ) );
 		const box = el( 'div', '' );
 		const record = this.shared.game.record;

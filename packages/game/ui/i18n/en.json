@@ -42,10 +42,22 @@
 		"salt": "Salt"
 	},
 	"item": {
-		"fish": "Fish"
+		"fish": "fish",
+		"wood": "logs",
+		"bamboo": "bamboo",
+		"stone": "stone",
+		"leaf": "leaves",
+		"fruit": "fruit",
+		"rope": "rope"
 	},
 	"unit": {
-		"fish": ""
+		"fish": "",
+		"wood": "",
+		"bamboo": "",
+		"stone": "",
+		"leaf": "",
+		"fruit": "",
+		"rope": ""
 	},
 	"need": {
 		"satiety": "Satiety",
@@ -543,5 +555,288 @@
 			"gpu": "GPU  {{ms}} ms",
 			"size": "{{width}} × {{height}}"
 		}
+	},
+	"resource_kind": {
+		"bamboo": "Bamboo clump",
+		"pine": "Pine",
+		"palm": "Palm",
+		"shrub": "Shrub",
+		"stone": "Outcrop"
+	},
+	"card": {
+		"label": "{{name}}, {{line}}",
+		"open": "{{name}} in the record",
+		"pile": "A pile of {{item}}",
+		"count": "{{count}} {{item}}",
+		"coming": {
+			"cut": "{{name}} is coming to cut it",
+			"dig": "{{name}} is coming to quarry it",
+			"take": "{{name}} is coming for it"
+		},
+		"span": {
+			"soon": "less than an hour",
+			"hours": "about {{count}} hours",
+			"day": "about a day",
+			"days": "about {{count}} days"
+		}
+	},
+	"explain": {
+		"need": {
+			"satiety": {
+				"name": "Food",
+				"what": "How long the last meals will hold.",
+				"fine": "{{name}} has {{time}} before hunger sets in.",
+				"low": "{{name}} is [hungry](hungry), and {{time}} from [starving](starving).",
+				"out": "{{name}} has nothing left to run on and is [starving](starving).",
+				"do": "Anyone carrying fish eats on their own; otherwise send someone to fish, or keep some in a chest."
+			},
+			"hydration": {
+				"name": "Water",
+				"what": "How much water the body holds.",
+				"fine": "{{name}} has {{time}} before thirst sets in.",
+				"low": "{{name}} is [thirsty](thirsty), and {{time}} from [dehydration](dehydrated).",
+				"out": "{{name}} is [dehydrated](dehydrated) and cannot wait.",
+				"do": "People drink more in the heat, so keep water close to where they work."
+			},
+			"energy": {
+				"name": "Energy",
+				"what": "How awake someone is; sleep brings it back.",
+				"fine": "{{name}} has {{time}} before getting tired.",
+				"low": "{{name}} is [tired](tired), slow to walk and to work.",
+				"out": "{{name}} is worn out, and it starts to do harm.",
+				"do": "Keep heavy work out of the night; a bed makes for better sleep."
+			}
+		},
+		"health": {
+			"name": "Health",
+			"what": "What the body has in reserve; when it runs out, they die.",
+			"fine": "{{name}} is unhurt and well.",
+			"mending": "{{name}} is slowly mending.",
+			"harmed": "{{name}} is getting worse: {{causes}}.",
+			"do": "Deal with the red icons over their head one by one; fed, watered and rested, health returns by itself."
+		},
+		"cause": {
+			"satiety": "[hunger](starving)",
+			"hydration": "[thirst](dehydrated)",
+			"energy": "[exhaustion](tired)",
+			"cold": "[cold](freezing)",
+			"hot": "[heat](heatstroke)",
+			"sick": "illness"
+		},
+		"cold": {
+			"name": "Cold",
+			"what": "Their body is colder than it should be, {{temperature}}° now.",
+			"now": "Any colder and it turns to [frostbite](freezing); {{name}} cannot stay out long.",
+			"do": "Bring them indoors or to a hearth; hard work warms a little too."
+		},
+		"hot": {
+			"name": "Hot",
+			"what": "Their body is hotter than it should be, {{temperature}}° now.",
+			"now": "Any hotter and it turns to [heatstroke](heatstroke), and water goes faster.",
+			"do": "Let them rest in the shade, and move heavy work to morning and evening."
+		},
+		"sick": {
+			"name": "Ill",
+			"what": "{{name}} is ill, weak and slow at everything.",
+			"now": "A hardy body shakes it off in days; hunger and cold make it drag on.",
+			"do": "Let them lie down, bring food and water to them, and keep people apart."
+		},
+		"bag": {
+			"name": "{{item}}",
+			"what": "{{name}} is carrying {{count}}.",
+			"load": {
+				"light": "The bag is still light.",
+				"half": "The bag is getting heavy and [slows them](loaded) a little.",
+				"full": "The bag is full: it [slows them](loaded) and nothing more fits."
+			},
+			"do": "Have them put things in a chest to free their hands."
+		},
+		"grown": {
+			"name": "Growth",
+			"bamboo": "This clump has {{count}} grown culms.",
+			"tree": "This tree is {{share}} grown.",
+			"do": "The larger it is, the more it gives and the longer it takes.",
+			"share": {
+				"young": "less than half",
+				"half": "over half",
+				"full": "fully"
+			}
+		},
+		"yield": {
+			"name": "{{item}}",
+			"what": "Cut down, it gives about {{count}} {{item}}.",
+			"do": "It takes someone strong to cut it; what falls lies on the ground until it is carried off."
+		},
+		"left": {
+			"name": "Stone",
+			"what": "There are {{count}} stones left to quarry here.",
+			"do": "Once it is empty it is gone: stone does not grow back."
+		},
+		"pile": {
+			"name": "A pile of {{item}}",
+			"what": "{{count}} {{item}} on the ground, {{weight}} kg in all.",
+			"now": "Nothing on the ground gets lost, but food spoils sooner there.",
+			"do": "Have someone carry it to a chest on their way."
+		},
+		"chest": {
+			"name": "Chest",
+			"what": "Anyone may put things in, and anyone may take them.",
+			"room": "There is room for {{weight}} kg more.",
+			"tight": "It is nearly full, with room for {{weight}} kg.",
+			"do": "Keep it beside the work, so people walk less."
+		},
+		"attribute": {
+			"strength": {
+				"name": "Strength",
+				"what": "How much they can carry, and how fast they cut and haul."
+			},
+			"dexterity": {
+				"name": "Dexterity",
+				"what": "How quick and neat their hands are, at fishing or weaving."
+			},
+			"constitution": {
+				"name": "Constitution",
+				"what": "How well they bear hunger, cold and illness, and how fast they mend."
+			},
+			"athletics": {
+				"name": "Athletics",
+				"what": "How fast they walk and run."
+			},
+			"now": {
+				"high": "{{name}} is better than most.",
+				"even": "{{name}} is much like most people.",
+				"low": "{{name}} falls short of most."
+			},
+			"age": {
+				"growing": "Still growing, and will be better with [age](age).",
+				"prime": "This is their [prime](age).",
+				"fading": "[Age](age) has taken some of it."
+			}
+		},
+		"age": {
+			"name": "Age",
+			"what": "A day on the island is a year of a life.",
+			"young": "{{name}} is young and not yet strong; keep the heavy work for others.",
+			"grown": "{{name}} is in their prime and can do any work.",
+			"old": "{{name}} is getting old: give lighter work, and nobody can say how long they have."
+		},
+		"temperature": {
+			"name": "Body temperature",
+			"what": "37° is normal; below 35° they are [freezing](freezing), above 39° they are [overheating](heatstroke).",
+			"now": "{{name}} is at {{temperature}}° now."
+		},
+		"air": {
+			"name": "Air",
+			"what": "It is {{air}}° on the island, coolest at dawn and warmest after noon.",
+			"mild": "Comfortable weather to be out in.",
+			"cool": "A little cool: people out in it eat more.",
+			"warm": "A little warm: people working drink more.",
+			"do": "Put heavy work where it is neither hot nor cold."
+		},
+		"term": {
+			"hungry": {
+				"name": "Hungry",
+				"text": "When food runs low, walking and work slow down. The icon stays red overhead until they eat."
+			},
+			"starving": {
+				"name": "Starving",
+				"text": "On an empty stomach, health falls day by day. It stops with a meal and mends slowly after."
+			},
+			"thirsty": {
+				"name": "Thirsty",
+				"text": "When water runs low, everything takes more effort. A drink puts it right at once."
+			},
+			"dehydrated": {
+				"name": "Dehydrated",
+				"text": "With no water left, health falls faster than from hunger. Water first, everything else after."
+			},
+			"tired": {
+				"name": "Tired",
+				"text": "When energy runs low, walking and work slow down. Sleep puts it right."
+			},
+			"freezing": {
+				"name": "Freezing",
+				"text": "Too long in the cold, and health falls and the body slows. A fire, a roof or clothes bring them round."
+			},
+			"heatstroke": {
+				"name": "Heatstroke",
+				"text": "Too long in the heat, and health falls. Rest in the shade and drink."
+			},
+			"loaded": {
+				"name": "Slowed",
+				"text": "The heavier the bag, the slower the walk, slowest when it is full. Strong people carry more."
+			},
+			"age": {
+				"name": "Age",
+				"text": "People are strongest from their twenties to forty. The young are still growing, and the old slowly weaken."
+			}
+		}
+	},
+	"air": {
+		"now": "{{air}}°",
+		"today": "Today",
+		"tomorrow": "Tomorrow",
+		"low": "low {{air}}°",
+		"high": "high {{air}}°"
+	},
+	"event": {
+		"need": {
+			"satiety": "{{who}}: hungry",
+			"hydration": "{{who}}: thirsty",
+			"energy": "{{who}}: worn out"
+		},
+		"cold": "{{who}}: freezing",
+		"hot": "{{who}}: overheating",
+		"health": "{{who}} will not last long",
+		"sick": "{{who}}: ill",
+		"born": "{{who}} was born",
+		"died": "{{who}} has died",
+		"built": "{{building}} finished",
+		"landed": "{{who}} came to the island",
+		"storm": "A storm is coming, due tomorrow evening",
+		"many": "{{who}} and others ({{count}})",
+		"label": "What happened",
+		"go": "Go and see"
+	},
+	"person": {
+		"age": "{{age}}",
+		"of": "{{value}}",
+		"health": "Health",
+		"temperature": "{{value}}°",
+		"body": "Body",
+		"attributes": "Abilities"
+	},
+	"lab": {
+		"title": "Prototype",
+		"card": "Card",
+		"style": {
+			"screen": "Screen",
+			"fold": "Folding",
+			"ring": "Round"
+		},
+		"scene": "Scene",
+		"scenes": {
+			"calm": "Ordinary",
+			"ill": "Hungry, cold and ill",
+			"crowd": "A crowd",
+			"grove": "In the bamboo",
+			"sand": "On white sand",
+			"things": "Tree, stone, pile, chest"
+		},
+		"time": "Hour",
+		"times": {
+			"noon": "Noon",
+			"dusk": "Dusk",
+			"night": "Night",
+			"morning": "Morning"
+		},
+		"camera": "Camera",
+		"cameras": {
+			"near": "Nearest",
+			"middle": "Ordinary",
+			"far": "Farthest"
+		},
+		"event": "An event",
+		"hide": "Hide"
 	}
 }

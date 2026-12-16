@@ -42,10 +42,22 @@
 		"salt": "盐"
 	},
 	"item": {
-		"fish": "鱼"
+		"fish": "鱼",
+		"wood": "木头",
+		"bamboo": "竹子",
+		"stone": "石头",
+		"leaf": "叶子",
+		"fruit": "果子",
+		"rope": "绳子"
 	},
 	"unit": {
-		"fish": "条"
+		"fish": "条",
+		"wood": "根",
+		"bamboo": "根",
+		"stone": "块",
+		"leaf": "把",
+		"fruit": "个",
+		"rope": "捆"
 	},
 	"need": {
 		"satiety": "饱食",
@@ -542,5 +554,288 @@
 			"gpu": "GPU  {{ms}} ms",
 			"size": "{{width}} × {{height}}"
 		}
+	},
+	"resource_kind": {
+		"bamboo": "竹丛",
+		"pine": "松树",
+		"palm": "棕榈",
+		"shrub": "灌木",
+		"stone": "石堆"
+	},
+	"card": {
+		"label": "{{name}}，{{line}}",
+		"open": "在沧海录里看{{name}}",
+		"pile": "一堆{{item}}",
+		"count": "{{count}} {{unit}}{{item}}",
+		"coming": {
+			"cut": "{{name}}要来砍",
+			"dig": "{{name}}要来采",
+			"take": "{{name}}要来拿"
+		},
+		"span": {
+			"soon": "不到一个小时",
+			"hours": "大约 {{count}} 个小时",
+			"day": "大约一天",
+			"days": "大约 {{count}} 天"
+		}
+	},
+	"explain": {
+		"need": {
+			"satiety": {
+				"name": "饱食",
+				"what": "吃下去的东西还能顶多久。",
+				"fine": "{{name}}还能撑{{time}}才会饿。",
+				"low": "{{name}}已经[饿了](hungry)，再过{{time}}就会[饿伤身子](starving)。",
+				"out": "{{name}}肚子里一点东西都没有了，正在[饿伤身子](starving)。",
+				"do": "身上有鱼就会自己吃；没有的话，叫人去海边钓，或者往箱子里存一些。"
+			},
+			"hydration": {
+				"name": "水分",
+				"what": "身上还有多少水。",
+				"fine": "{{name}}还能撑{{time}}才会渴。",
+				"low": "{{name}}已经[渴了](thirsty)，再过{{time}}就会[脱水](dehydrated)。",
+				"out": "{{name}}已经[脱水](dehydrated)，拖不得了。",
+				"do": "天越热喝得越勤，让取水的地方离干活的地方近一些。"
+			},
+			"energy": {
+				"name": "精力",
+				"what": "人有多精神，睡一觉就回来。",
+				"fine": "{{name}}还能撑{{time}}才会困。",
+				"low": "{{name}}已经[困了](tired)，走路干活都慢。",
+				"out": "{{name}}累垮了，再不睡会伤身子。",
+				"do": "夜里别派重活，有张床睡得更踏实。"
+			}
+		},
+		"health": {
+			"name": "健康",
+			"what": "身子的底子，耗尽了人就没了。",
+			"fine": "{{name}}身上没有伤病。",
+			"mending": "{{name}}正在慢慢养回来。",
+			"harmed": "{{name}}的身子正在垮下去：{{causes}}。",
+			"do": "先把头顶的红图标一个个解决掉，吃饱喝足睡好，健康自己会回来。"
+		},
+		"cause": {
+			"satiety": "[饿](starving)",
+			"hydration": "[渴](dehydrated)",
+			"energy": "[累](tired)",
+			"cold": "[冷](freezing)",
+			"hot": "[热](heatstroke)",
+			"sick": "病"
+		},
+		"cold": {
+			"name": "受冻",
+			"what": "身子比平常冷，现在 {{temperature}}°。",
+			"now": "再冷下去就会[冻伤](freezing)，{{name}}在外头撑不了太久。",
+			"do": "让人回屋里或者火塘边，干重活也能暖和一点。"
+		},
+		"hot": {
+			"name": "受热",
+			"what": "身子比平常热，现在 {{temperature}}°。",
+			"now": "再热下去就会[中暑](heatstroke)，水也喝得更快。",
+			"do": "让人到树荫里歇着，把重活挪到早晚。"
+		},
+		"sick": {
+			"name": "生病",
+			"what": "{{name}}病了，浑身没力气，干什么都慢。",
+			"now": "底子好的人几天就能扛过去，又饿又冷的时候会越拖越重。",
+			"do": "让病人躺着，吃的喝的送到手边，别让人挤在一起。"
+		},
+		"bag": {
+			"name": "{{item}}",
+			"what": "{{name}}随身带着 {{count}} {{unit}}。",
+			"load": {
+				"light": "行囊还很轻。",
+				"half": "行囊已经不轻了，[走得慢](loaded)一些。",
+				"full": "行囊满了，[走得慢](loaded)，也捡不了别的。"
+			},
+			"do": "让人把东西放进箱子，手就空出来了。"
+		},
+		"grown": {
+			"name": "长势",
+			"bamboo": "这一丛里有 {{count}} 根长成的竹子。",
+			"tree": "这棵树已经长到了{{share}}。",
+			"do": "越大的砍下来东西越多，也越费工夫。",
+			"share": {
+				"young": "小半",
+				"half": "一半多",
+				"full": "头"
+			}
+		},
+		"yield": {
+			"name": "{{item}}",
+			"what": "砍下来大约能得 {{count}} {{unit}}{{item}}。",
+			"do": "要人带着力气来砍，砍下来的东西会落在地上，得再派人搬。"
+		},
+		"left": {
+			"name": "石料",
+			"what": "这里还能采 {{count}} 块石头。",
+			"do": "采空了就没有了，石头不会再长出来。"
+		},
+		"pile": {
+			"name": "一堆{{item}}",
+			"what": "地上有 {{count}} {{unit}}{{item}}，一共 {{weight}} 公斤。",
+			"now": "放在地上不会丢，但吃的会坏得更快。",
+			"do": "让人顺路搬进箱子。"
+		},
+		"chest": {
+			"name": "箱子",
+			"what": "谁都可以往里放，谁都可以拿。",
+			"room": "还装得下 {{weight}} 公斤。",
+			"tight": "快装满了，只剩 {{weight}} 公斤的地方。",
+			"do": "放在干活的地方旁边，大家少走路。"
+		},
+		"attribute": {
+			"strength": {
+				"name": "力量",
+				"what": "能扛多重，砍树搬石头有多快。"
+			},
+			"dexterity": {
+				"name": "灵巧",
+				"what": "手上的细活有多快多好，比如钓鱼、编东西。"
+			},
+			"constitution": {
+				"name": "体质",
+				"what": "扛不扛得住饿、冷和病，受了伤好得快不快。"
+			},
+			"athletics": {
+				"name": "运动",
+				"what": "走路和跑起来有多快。"
+			},
+			"now": {
+				"high": "{{name}}比大多数人强。",
+				"even": "{{name}}和大多数人差不多。",
+				"low": "{{name}}不如大多数人。"
+			},
+			"age": {
+				"growing": "还在长，[年纪](age)到了会更好。",
+				"prime": "正是[最好的年纪](age)。",
+				"fading": "[上了年纪](age)，比年轻时差了一些。"
+			}
+		},
+		"age": {
+			"name": "年纪",
+			"what": "岛上一天就是人的一年。",
+			"young": "{{name}}还小，力气没长全，重活先别派。",
+			"grown": "{{name}}正当年，什么活都能干。",
+			"old": "{{name}}上了年纪，活要轻一些，也说不准还能陪大家多久。"
+		},
+		"temperature": {
+			"name": "体温",
+			"what": "平常人是 37°，低过 35° 就[冻着了](freezing)，高过 39° 就[热着了](heatstroke)。",
+			"now": "{{name}}现在 {{temperature}}°。"
+		},
+		"air": {
+			"name": "气温",
+			"what": "岛上现在 {{air}}°，清早最凉，过了晌午最热。",
+			"mild": "这样的天，人在外头很舒服。",
+			"cool": "有些凉，待在外头吃得更多。",
+			"warm": "有些热，干活的人喝水更多。",
+			"do": "重活尽量排在不冷不热的时候。"
+		},
+		"term": {
+			"hungry": {
+				"name": "饿了",
+				"text": "饱食见底的时候，走路和干活都会慢下来。图标会在头顶一直红着，直到吃上东西。"
+			},
+			"starving": {
+				"name": "饿伤身子",
+				"text": "肚子空了以后，健康会一天天往下掉。吃上东西就停，之后慢慢养回来。"
+			},
+			"thirsty": {
+				"name": "渴了",
+				"text": "水分见底的时候，干什么都没力气。喝上水马上就好。"
+			},
+			"dehydrated": {
+				"name": "脱水",
+				"text": "身上一点水都没有了，健康掉得比挨饿还快。先喝水，别的都往后放。"
+			},
+			"tired": {
+				"name": "困了",
+				"text": "精力见底的时候，走路和干活都会慢下来。睡一觉就好。"
+			},
+			"freezing": {
+				"name": "冻伤",
+				"text": "身子冷得太久，健康会往下掉，人也会越来越慢。烤火、进屋、穿上衣裳都能缓过来。"
+			},
+			"heatstroke": {
+				"name": "中暑",
+				"text": "身子热得太久，健康会往下掉。到阴凉的地方歇着，多喝水。"
+			},
+			"loaded": {
+				"name": "走得慢",
+				"text": "背得越重走得越慢，背满的时候最慢。力量大的人背得更多。"
+			},
+			"age": {
+				"name": "年纪",
+				"text": "二十来岁到四十岁是一个人最有力气的时候。小的时候还在长，老了会慢慢弱下去。"
+			}
+		}
+	},
+	"air": {
+		"now": "{{air}}°",
+		"today": "今日",
+		"tomorrow": "明日",
+		"low": "最低 {{air}}°",
+		"high": "最高 {{air}}°"
+	},
+	"event": {
+		"need": {
+			"satiety": "{{who}}饿了",
+			"hydration": "{{who}}渴了",
+			"energy": "{{who}}累垮了"
+		},
+		"cold": "{{who}}冻着了",
+		"hot": "{{who}}热着了",
+		"health": "{{who}}快撑不住了",
+		"sick": "{{who}}病了",
+		"born": "{{who}}出生了",
+		"died": "{{who}}去世了",
+		"built": "{{building}}建好了",
+		"landed": "{{who}}来到岛上",
+		"storm": "大风要来了，明天傍晚到",
+		"many": "{{who}}等 {{count}} 人",
+		"label": "岛上的事",
+		"go": "去看看"
+	},
+	"person": {
+		"age": "{{age}} 岁",
+		"of": "{{value}}",
+		"health": "健康",
+		"temperature": "{{value}}°",
+		"body": "身子",
+		"attributes": "本事"
+	},
+	"lab": {
+		"title": "小样",
+		"card": "信息牌",
+		"style": {
+			"screen": "立屏",
+			"fold": "折屏",
+			"ring": "环屏"
+		},
+		"scene": "情形",
+		"scenes": {
+			"calm": "平常",
+			"ill": "又饿又冷又病",
+			"crowd": "几个人挤在一起",
+			"grove": "牌子在竹林里",
+			"sand": "白沙滩上",
+			"things": "树、石头、一堆木头、箱子"
+		},
+		"time": "时辰",
+		"times": {
+			"noon": "正午",
+			"dusk": "黄昏",
+			"night": "夜里",
+			"morning": "上午"
+		},
+		"camera": "镜头",
+		"cameras": {
+			"near": "最近",
+			"middle": "平常",
+			"far": "最远"
+		},
+		"event": "来一件事",
+		"hide": "收起"
 	}
 }
