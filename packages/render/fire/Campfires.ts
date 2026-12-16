@@ -92,10 +92,12 @@ const DISPLAY = 1 / 100;
 const OPAQUE = 0.005;
 /** The near field's softening of the fire's light on its own smoke (m^2). */
 const SOFT = 0.25;
-/** The march's step (m): in the flame's box, under its voxel (5 cm), so the jittered samples
- * resolve it; past it, through the smoke alone, its voxel's (10 cm). */
-const FINE = 0.04;
-const COARSE = 0.1;
+/** The march's step (m): in the flame's box, its voxel (5 cm), the jitter spreading the samples
+ * between; past it, through the smoke alone, one and a half of its voxels. Against steps of 4 and
+ * 10 cm the overlay pass took about a quarter less, and the near view changed by under a tenth of
+ * a level on average. */
+const FINE = 0.05;
+const COARSE = 0.15;
 
 /** What the campfires declare (Extensions.ts): their cost's setting and their test-mode behaviour. */
 export const CAMPFIRE_DECLARATIONS: Declarations = { cost: 'campfireSteps', testMode: 'stateless' };
