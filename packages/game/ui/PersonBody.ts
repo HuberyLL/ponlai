@@ -32,7 +32,7 @@ export class PersonBody {
 		const title = el( 'div', 'title', head );
 		this.name = el( 'div', 'name pl-title pl-xb', title );
 		this.age = el( 'div', 'age', title );
-		explain.on( this.age, () => this.say( ( v ) => explainAge( Math.floor( shared.game.sim.age( v ) ) ) ) );
+		explain.on( this.age, () => this.say( explainAge ) );
 		this.able = el( 'div', 'able', parent );
 		for ( const id of ATTRIBUTES ) {
 

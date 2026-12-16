@@ -23,11 +23,6 @@
 		"label": "天气：当前{{now}}，{{air}}°；{{hours}}",
 		"at": "{{hour}}时{{kind}}，{{air}}°"
 	},
-	"stock": {
-		"label": "现有：{{list}}",
-		"count": "{{name}}{{count}}",
-		"more": "另有{{list}}"
-	},
 	"resource": {
 		"wood": "木",
 		"bamboo": "竹",
@@ -42,22 +37,10 @@
 		"salt": "盐"
 	},
 	"item": {
-		"fish": "鱼",
-		"wood": "木头",
-		"bamboo": "竹子",
-		"stone": "石头",
-		"leaf": "叶子",
-		"fruit": "果子",
-		"rope": "绳子"
+		"fish": "鱼"
 	},
 	"unit": {
-		"fish": "条",
-		"wood": "根",
-		"bamboo": "根",
-		"stone": "块",
-		"leaf": "把",
-		"fruit": "个",
-		"rope": "捆"
+		"fish": "条"
 	},
 	"need": {
 		"satiety": "饱食",
@@ -79,13 +62,9 @@
 			"build": "正在建造{{place}}",
 			"put": "正在向{{place}}存放物品",
 			"take": "正在从{{place}}取出物品",
+			"sleep": "睡眠中",
 			"follow": "正在跟随{{place}}"
 		}
-	},
-	"tag": {
-		"bag": "背包",
-		"slot": "{{name}} {{count}}",
-		"load": "{{load}} / {{limit}} 公斤"
 	},
 	"speak": {
 		"title": "说话"
@@ -563,40 +542,38 @@
 		"stone": "石堆"
 	},
 	"card": {
-		"label": "{{name}}，{{line}}",
 		"open": "在沧海录中查看{{name}}",
-		"pile": "{{item}}",
-		"coming": {
-			"cut": "{{name}}正前来砍伐",
-			"dig": "{{name}}正前来开采",
-			"take": "{{name}}正前来拾取"
+		"coming": "{{name}}正在前来",
+		"building": "{{name}}正在建造",
+		"stage": {
+			"planned": "等待建造",
+			"building": "建造中"
 		},
 		"span": {
-			"soon": "不到 1 小时",
+			"hour": "约 1 小时",
 			"hours": "约 {{count}} 小时",
 			"day": "约 1 天",
-			"days": "约 {{count}} 天",
-			"long": "很长时间"
+			"days": "约 {{count}} 天"
 		}
 	},
 	"explain": {
 		"need": {
 			"satiety": {
-				"name": "饱食",
+				"full": "饱食充足。",
 				"fine": "{{time}}后会感到饥饿。",
 				"low": "饥饿，移动和工作速度降低。{{time}}后健康开始下降。",
 				"out": "极度饥饿，健康持续下降。",
 				"do": "进食可以恢复。"
 			},
 			"hydration": {
-				"name": "水分",
+				"full": "水分充足。",
 				"fine": "{{time}}后会感到口渴。",
 				"low": "口渴，移动和工作速度降低。{{time}}后健康开始下降。",
 				"out": "严重脱水，健康持续下降。",
 				"do": "饮水可以恢复。"
 			},
 			"energy": {
-				"name": "精力",
+				"full": "精力充足。",
 				"fine": "{{time}}后会感到疲惫。",
 				"low": "疲惫，移动和工作速度降低。{{time}}后健康开始下降。",
 				"out": "精疲力竭，健康持续下降。",
@@ -606,75 +583,76 @@
 		"health": {
 			"name": "健康",
 			"fine": "健康状况良好。",
-			"mending": "健康正在恢复。",
-			"weak": "健康状况很差。",
-			"harmed": "健康状况很差，需要解决：{{causes}}。",
-			"do": "健康降至 0 时死亡。"
+			"mending": "正在恢复。",
+			"harmed": "持续下降，原因：{{causes}}。",
+			"end": "降至 0 时死亡。"
 		},
 		"cause": {
-			"satiety": "饥饿",
-			"hydration": "口渴",
-			"energy": "疲惫",
-			"cold": "体温过低",
-			"hot": "体温过高",
-			"sick": "生病"
+			"starvation": "饥饿",
+			"dehydration": "脱水",
+			"exhaustion": "疲惫",
+			"cold": "冻伤",
+			"heat": "中暑"
 		},
 		"cold": {
 			"name": "体温过低",
 			"now": "工作速度降低。继续下降会导致[冻伤](freezing)。",
-			"do": "靠近火源或进入室内可以恢复。"
+			"harm": "[冻伤](freezing)，工作速度降低。",
+			"do": "气温回升后恢复。"
 		},
 		"hot": {
 			"name": "体温过高",
 			"now": "移动和工作速度降低。继续升高会导致[中暑](heatstroke)。",
-			"do": "在阴凉处休息并饮水可以恢复。"
+			"harm": "[中暑](heatstroke)，移动和工作速度降低。",
+			"do": "气温回落后恢复。"
 		},
-		"sick": {
+		"ill": {
 			"name": "生病",
 			"now": "移动和工作速度大幅降低。",
-			"do": "休息数天可以康复。"
+			"do": "健康恢复到 {{health}} 后痊愈。"
 		},
 		"bag": {
 			"light": "随身携带的物品。",
 			"half": "负重较高，[移动速度降低](loaded)。",
-			"full": "负重已满，[移动速度降低](loaded)，无法携带更多物品。"
+			"full": "负重接近上限，[移动速度降低](loaded)。"
 		},
-		"grown": {
-			"name": "生长",
-			"bamboo": "已长成，可以砍伐。",
-			"young": "尚未长成，砍伐收获较少。",
-			"half": "即将长成。",
-			"full": "已长成。"
+		"size": {
+			"name": "大小",
+			"what": "与岛上最大的同类相比。"
 		},
-		"yield": {
-			"what": "砍伐后预计获得的数量。"
+		"culms": {
+			"name": "竹子",
+			"what": "这一丛的竹子数量。"
 		},
 		"left": {
 			"name": "石料",
-			"what": "剩余可开采量，采完后不会再生。"
+			"what": "剩余的石料。"
 		},
-		"pile": {
-			"what": "总重 {{weight}} 公斤。"
+		"stored": {
+			"pile": "总重 {{weight}} 公斤，所有岛民都可以拾取。",
+			"store": "所有岛民都可以取用。"
 		},
-		"chest": {
+		"room": {
 			"name": "容量",
-			"what": "所有岛民都可以存取。",
-			"room": "还可存放 {{weight}} 公斤。",
-			"tight": "即将装满，还可存放 {{weight}} 公斤。",
-			"item": "所有岛民都可以取用。"
+			"left": "还可存放 {{weight}} 公斤。",
+			"full": "已满。"
+		},
+		"progress": {
+			"name": "建造进度",
+			"left": "剩余工作量：一名成年人{{time}}。"
 		},
 		"attribute": {
 			"strength": {
 				"name": "力量",
-				"what": "提高负重上限，以及砍树和采石的速度。"
+				"what": "提高负重上限和建造速度。"
 			},
 			"dexterity": {
 				"name": "灵巧",
-				"what": "提高钓鱼和制作的速度。"
+				"what": "提高钓鱼速度。"
 			},
 			"constitution": {
 				"name": "体质",
-				"what": "提高对饥饿和寒冷的耐受力，加快伤病恢复。"
+				"what": "减缓健康下降，加快健康恢复。"
 			},
 			"athletics": {
 				"name": "运动",
@@ -687,9 +665,7 @@
 		},
 		"age": {
 			"name": "年龄",
-			"what": "每过一天增长一岁。",
-			"young": "未成年，无法从事重体力工作。",
-			"old": "年老，工作能力下降。"
+			"what": "每过一天增长一岁。"
 		},
 		"temperature": {
 			"name": "体温",
@@ -700,11 +676,11 @@
 		"term": {
 			"freezing": {
 				"name": "冻伤",
-				"text": "健康持续下降，体温回升后停止。"
+				"text": "体温低于 {{freezing}}° 时，健康持续下降。"
 			},
 			"heatstroke": {
 				"name": "中暑",
-				"text": "健康持续下降，体温回落后停止。"
+				"text": "体温高于 {{heatstroke}}° 时，健康持续下降。"
 			},
 			"loaded": {
 				"name": "负重",
@@ -719,52 +695,19 @@
 		"need": {
 			"satiety": "{{who}}饥饿",
 			"hydration": "{{who}}口渴",
-			"energy": "{{who}}精疲力竭"
+			"energy": "{{who}}疲惫"
 		},
 		"cold": "{{who}}体温过低",
 		"hot": "{{who}}体温过高",
-		"health": "{{who}}生命垂危",
-		"sick": "{{who}}生病",
-		"born": "{{who}}出生了",
+		"ill": "{{who}}生病",
+		"dying": "{{who}}生命垂危",
 		"died": "{{who}}去世了",
 		"built": "{{building}}已建成",
-		"landed": "{{who}}登岛",
-		"storm": "风暴将于明天傍晚到来",
-		"many": "{{who}}等 {{count}} 人",
-		"label": "事件",
-		"go": "前往查看"
+		"many": "{{who}}等 {{count}} 人"
 	},
 	"person": {
 		"age": "{{age}} 岁",
 		"health": "健康",
 		"temperature": "{{value}}°"
-	},
-	"lab": {
-		"title": "小样",
-		"scene": "场景",
-		"scenes": {
-			"calm": "正常",
-			"ill": "饥饿、寒冷、生病",
-			"crowd": "多人聚集",
-			"grove": "竹林中",
-			"sand": "白沙滩",
-			"things": "资源与物品"
-		},
-		"time": "时间",
-		"times": {
-			"noon": "正午",
-			"dusk": "黄昏",
-			"night": "夜晚",
-			"morning": "上午"
-		},
-		"camera": "镜头",
-		"cameras": {
-			"near": "最近",
-			"middle": "默认",
-			"far": "最远"
-		},
-		"event": "事件",
-		"next": "触发下一个",
-		"hide": "收起"
 	}
 }

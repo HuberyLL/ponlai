@@ -9,14 +9,20 @@ game behind it: [Game design](game-design.md).
 - [Scope now](#scope-now)
 - [Principles](#principles)
   - [Screen and world](#screen-and-world)
+  - [Veils](#veils)
   - [Palette](#palette)
   - [Colour vision](#colour-vision)
   - [Type](#type)
+  - [Words](#words)
   - [Button states](#button-states)
   - [Keyboard and screen readers](#keyboard-and-screen-readers)
 - [Components](#components)
   - [Top row](#top-row)
-  - [Islanders: selection and alerts](#islanders-selection-and-alerts)
+  - [Pointing and selecting](#pointing-and-selecting)
+  - [The information card](#the-information-card)
+  - [Explanations](#explanations)
+  - [Alerts](#alerts)
+  - [Events](#events)
   - [Speaking](#speaking)
   - [Build bar](#build-bar)
   - [沧海录, the record](#沧海录-the-record)
@@ -45,14 +51,15 @@ game behind it: [Game design](game-design.md).
 - **No save menu.** The player has no save or load control and no sign that the game was saved.
   The app saves the game itself and resumes it when the page loads (`packages/game/save.ts` says
   when); the title's 继续 is that resume.
-- **Not built yet**: a choice in an islander's bag does nothing beyond marking the slot, and the
-  stand-in agent (`packages/game/sim/standin.ts`) never starts a thought from what it hears (an
-  agent that hears does: [Speaking](#speaking)).
+- **Not built yet**: what cutting a tree or taking stone gives (no rule takes from them yet, so
+  their cards do not say), and a thought of the stand-in agent
+  (`packages/game/sim/standin.ts`) from what it hears (an agent that hears does:
+  [Speaking](#speaking)).
 - **Weather**: only the kept weathers are shown, because the auto-weather chain picks only them
-  (`packages/render/sky/Weather.ts`): 晴 (clear and fair), with a night face (the moon). 多云 and 阴
-  (the parked cloudy and overcast) keep their rows, 多云 with its night face (the moon behind
-  cloud), so a parked sky loaded by name still has a kind to show as. The other parked kinds (雨,
-  风暴, 雾) join as rows when their weathers return.
+  (`packages/render/sky/Weather.ts`): 晴 (clear) and 少云 (fair), each with a night face (the moon).
+  多云 and 阴 (the parked cloudy and overcast) keep their rows, 多云 with its night face (the moon
+  behind cloud), so a parked sky loaded by name still has a kind to show as. The other parked kinds
+  (雨, 风暴, 雾) join as rows when their weathers return.
 - **Resources**: bamboo (竹) is a material.
 
 ## Principles
@@ -63,10 +70,7 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
   translation of every word. An English version is made separately; avoid mixing it with the
   Chinese once released.
 - **No frames.** No borders, boxes or panels. A soft mist shadow (黛 at low alpha, blurred) holds
-  the text up off the scene. Behind it a faint veil along the top and bottom edges and a wide soft
-  pool under each cluster dim the scene: no visible edge or shape, the scene's hue kept (a near
-  black, thin, never a grey or a tint), and a pool comes and goes with its cluster. Avoid a veil
-  dense enough to grey the sky and the sea where nothing stands on it.
+  the text up off the scene. Behind it a veil dims the scene ([Veils](#veils)).
 - **Every line is a brush stroke**: a sharp entry, a full middle, a tapering exit and a slight
   curve. Icons, dividers, bars, rings and leader lines all follow it. Within one figure, keep the
   weight contrast (a solid axis against a faint paper edge). Strokes are drawn in code, their width
@@ -74,28 +78,45 @@ The interface is a mirage over the sea: hidden in mist until needed, then it sur
 - **Icons are the buttons**: white line art with no label on the button (`aria-label` names it for
   screen readers). On hover the icon turns 精白, with a faint stroke rising beneath it.
 - **No ornaments**: no corner pieces, dots, glints or extra connecting lines.
-- **Status is a thin brush bar** with its exact number after it. The bar's fill blends from its own
-  colour to 朱 as it runs low. Avoid dials and cards.
-- **Numbers are exact**: `08:00`, a need of `74`, progress in percent. The islanders perceive
-  numbers too, so the player reads what they read.
-- **Calligraphy only for big moments**: the day (第一日), name tags and the record's title.
+- **Go deeper, not wider**: each layer says one thing more, and nothing lists everything at once.
+  At rest, only what is urgent shows over a head; the pointer lights a thing up and names it; a
+  click opens its card; the pointer on the card explains a piece; the name opens the record.
+- **Status is a thin brush bar** with a white icon before it and no number: its exact value is in
+  its explanation. The bar's fill blends from its own colour to 朱 as it runs low, the same 朱 for
+  all.
+- **An icon is for what can turn urgent** or must be told at a glance. What only informs (the
+  attributes) is a word and a number.
+- **Numbers are exact** where they show: `08:00`, a need of `74`, progress in percent. The islanders
+  perceive numbers too, so the player reads what they read.
+- **Calligraphy only for big moments**: the day (第一日), names and the record's title.
   Everything else is in the running text.
 - **Only the player's voice is 精白**; every other white is 缟.
 
 ### Screen and world
 
 The player watches the island from behind the screen, as its maker, and the camera is their eye.
-So what they read about the world stays on the screen: the top row, the forecast, the bars, the
-record, and beside an islander their tag and alerts. What belongs to the islanders' world stands in
-it, in the camera's perspective: the ring lies on the ground at the feet, the thinking ring turns
-round the head, the speech stands over it, and the player's words leave the screen and fly into
-the world to the listener.
+So what is about the whole island, or the player's to work, stays on the screen: the top row, the
+weather, the events, the speak bar, the build bar, the record and the explanations. What belongs to
+one islander or one thing stands in the world, in the camera's perspective: its highlight, its
+card, the icons over a head, the thinking ring, the speech, and the player's words, which leave
+the screen and fly into the world to the listener.
 
-- Nothing in the scene hides the interface, what stands in the world included: the ring at the feet
-  passes over the figure's legs, as the placement ring passes over the meadow, and words pass in
-  front of trees.
-- What stands in the world is sized from the islander's size on screen, so a far islander's words
-  stay readable.
+- Nothing in the scene hides the interface, what stands in the world included: words and cards pass
+  in front of trees. An islander behind a tree shows through it as a faint shape while highlighted.
+- What stands in the world is sized from its place on screen within limits, so a far islander's
+  words and card stay readable.
+
+### Veils
+
+A veil holds what is behind words down so they read, and no shape of it is seen
+(`packages/game/ui/Veil.ts`).
+
+- It puts the scene's brightness through a tone curve: highlights come down (white sand to a middle
+  grey), darks stay as they are. The colour is scaled by the same share, never curved channel by
+  channel, which turns sunlit sand green and moonlit sand brown.
+- It falls to nothing over a wide smooth edge. Under a card and an explanation the scene is also
+  blurred a little; at the screen's edges it is not, since a blurred strip of meadow reads as fog.
+- Avoid a fixed dark pool: on bright ground it reads as a smudge, in a grove as a black patch.
 
 ### Palette
 
@@ -110,10 +131,13 @@ The colours are Chinese traditional colours. Their values are written once, in
 | 黛 dai | the mist shadow under text |
 | 苍 cang | labels and inactive choices |
 | 金 jin | selection only |
-| 琥珀 hupo | the satiety bar |
-| 天水碧 tianshuibi | the hydration bar; the shallows on the loading screen's map |
+| 杏黄 xinghuang | the satiety bar |
+| 霁青 jiqing | the hydration bar |
+| 丁香 dingxiang | the energy bar |
+| 晴蓝 qinglan, 丹 dan | the cold and the hot end of the temperature's scale |
+| 天水碧 tianshuibi | the shallows on the loading screen's map |
 | 象牙 xiangya | sand on the loading screen's map |
-| 竹青 zhuqing | meadow on the loading screen's map |
+| 竹青 zhuqing | a tree's bar; meadow on the loading screen's map |
 | 朱 zhu | alerts and shortages |
 
 Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow; small text is flat 缟.
@@ -121,14 +145,13 @@ Large words take a gradient (精白 to 缟 to 月白) with a hairline 黛 shadow
 ### Colour vision
 
 The settings' 色盲模式 replaces the state colours that a colour-blind player would confuse, in play
-and in the menus alike. Without it, 朱 and 琥珀 are close even to normal vision, and a red-green or
-blue-yellow dichromat cannot tell them apart: a need's bar running low and a critical need would not
-show.
+and in the menus alike. The need bars are equally light, so a dichromat could not tell some of them
+from each other, nor a bar from one that has run low.
 
 | Mode | Replaces |
 | --- | --- |
-| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for alerts and shortages, 天水碧 with 碧色 for hydration |
-| 蓝色盲 (blue-yellow) | 琥珀 with 缃色 for satiety |
+| 红色盲, 绿色盲 (red-green) | 朱 with 雪青 for alerts and shortages, 杏黄 with 琥珀 for satiety, 霁青 with 碧色 for hydration, 丁香 with 蕈紫 for energy, 丹 with 琥珀 for the hot end |
+| 蓝色盲 (blue-yellow) | 杏黄 with 缃色 for satiety, 丁香 with 雪青 for energy |
 
 - Each pair of state colours stays clearly apart under the simulated vision and under normal vision,
   so a player who shares the screen still reads them (`tools/game/verify-palette.mjs` holds the
@@ -142,7 +165,7 @@ show.
 
 The type has three layers:
 
-- **Calligraphy**: Ma Shan Zheng (马善政, OFL) for the day, name tags and the record's title.
+- **Calligraphy**: Ma Shan Zheng (马善政, OFL) for the day, names and the record's title.
 - **Running text**: LXGW WenKai GB (霞鹜文楷 GB, OFL), loaded in slices by `unicode-range`, so a
   page loads only the slices its characters need: the islanders may say anything.
 - **Numerals and Latin**: our own brush fonts, drawn with the icons' brush (`PonlaiBrush.woff2`
@@ -183,33 +206,81 @@ play), the current one is 缟 and the others 苍.
 
 ### Top row
 
-Left to right: the day and time (`第一日` in calligraphy, `08:00` in the brush numerals); pause
-and play, with no speed control, since the game runs at one speed; the weather forecast; then, at
+At the left, the day and time (`第一日` in calligraphy, `08:00` in the brush numerals), then pause
+and play, with no speed control, since the game runs at one speed. At the centre, the weather. At
 the right, the record's scroll icon (沧海录). There is no row of the island's resources: items are
 where they lie, in a bag, a chest or on the ground, and the game is fine-grained enough that a
 count for the whole island would mislead.
 
 #### Weather forecast
 
+- It reads as a phone's hourly forecast: the weather now as a large icon with the air's temperature,
+  a divider, then five columns, every third hour of the day, each its hour, its weather and its
+  air. It opens nothing more.
 - The live "now" icon is one drawing in parts that morphs when the weather turns: a cloud slides
   in and the sun shrinks behind it through a mask; at sunset the sun sinks and the moon rises.
-- Beside it, one brush stroke spans the next 24 game hours: 9 px an hour, thick by day and thin by
-  night, with a tick at midnight, flowing left as time passes. A small icon stands at each turn of
-  the weather (the middle of its front). Of two turns closer than 20 px, the worse one stays.
+- As an hour comes, its column leaves at the left, the others move up and a new one enters.
 - The forecast is the weather's own future, not a guess: it is the game's weather read ahead,
   which is seeded, so the future is known and stays the same across a save and its load
   (`packages/game/sim/weather.ts`). It counts in game hours.
 
-### Islanders: selection and alerts
+### Pointing and selecting
 
-- **Name tag beside the islander** (人旁浮签), opened by selecting them: a short brush leader line
-  to the shoulder; the name in calligraphy; what they are doing (缟, faint); the two needs as thin
-  bars with numbers (satiety 琥珀, hydration 天水碧, each blending to 朱 from 50 down to 20); the
-  bag as slots, one for each kind carried with its count (a 金 stroke under the chosen one), then
-  what the bag weighs against what the islander can carry, in whole kilograms (`3 / 30 公斤`).
-- **Selection**: a 金 stroke and a ring at the feet, thick in front and thin behind.
-- **Alerts**: an unselected islander whose need is critical shows a 朱 icon over the head, with no
-  ring or backing; two stand side by side, satiety on the left.
+- The pointer lights up an islander, a building, items on the ground, a tree, a bamboo clump or an
+  outcrop: faintly at once (a tree or a stone after a short rest, so a pointer crossing the grove
+  lights nothing on its way). After about 0.3 s its name and one line stand beside it. The meadow's
+  plants and the ground answer nothing.
+- A click selects it: its light grows to the full one and its card opens. A click elsewhere or Esc
+  lets go.
+- **The highlight is light on the thing itself** (`packages/render/post/Highlight.ts`): its own
+  pixels grow brighter and keep their texture, more so toward the silhouette, with a faint wide
+  glow. Avoid an outline: a thin pale line reads as a sticker's edge, and on leaves as noise.
+
+### The information card
+
+The card is one flat upright sheet that stands on the island beside what it speaks of
+(`packages/game/ui/Card.ts`).
+
+- It opens facing the viewer and keeps its heading in the world as the camera goes round, so its
+  depth is the place's own; past a limit it turns along, to be read. Avoid any turn or fold for
+  show. It follows an islander, and stays still while the pointer is on it.
+- Everything lies on two lines: the icons on one, what each says on the other. From the top: the
+  name, with the illness icon beside it; what they are doing; health, thicker; satiety, hydration
+  and energy; the body's temperature; what they carry, each kind with its count.
+- **The temperature** has two ends, not a full and an empty: a thermometer, then a bar coloured from
+  cold (晴蓝) through 缟 to hot (丹), with a short stroke where the islander stands. Normal is the
+  middle.
+- **A thing's card** has the same shape, smaller: items with their count; a chest's room taken and
+  what it holds; a building's progress; a tree's size among its kind; a clump's culms; the stone
+  left. Its line says who is building it or on the way to it.
+- Its name opens the islander's page in the record.
+
+### Explanations
+
+The pointer on a piece of the card, or of the record's page, explains it beside it
+(`packages/game/ui/Explain.ts`): its name (a bar's with its exact value), then how it stands now in
+one sentence and, only when something is wrong, what puts it right. A word with a fine stroke under
+it has an explanation of its own. It says what lasts or is left, never a rate or a formula, and
+nothing the rules do not do yet.
+
+### Alerts
+
+What is urgent about an islander stands over the head as 朱 icons, selected or not: a critical need,
+too cold, too hot, ill, or near death. They keep one fixed order and stand closer together from
+afar, never fewer. The rows of islanders standing together rise clear of each other. What is red
+decides from the rules' own lines (`packages/game/ui/Body.ts`), so the card, the head and the events
+agree.
+
+### Events
+
+What the player should know runs down the right edge under the record's icon, the newest at the
+bottom (`packages/game/ui/Events.ts`).
+
+- A new one says its sentence for a few seconds, then folds to its icon; the pointer opens it again.
+  The same thing happening to several islanders is one icon with a count.
+- A click takes the camera there and selects whom it is about; the next click goes to the next.
+- What is wrong with someone goes when it is cured. A death and a finished building stay until the
+  player has looked; the record keeps them.
 
 ### Speaking
 
@@ -246,7 +317,7 @@ The mallet at the bottom right opens the build bar and closes it again. While th
 the speak bar fades aside, and an unsent line stays in its field. The bar is two tiers drawn as
 brush strokes leftward from the mallet.
 
-- **Groups** (tier 1): a fixed handful, 近用 (recently placed) nearest the mallet, a magnifier at
+- **Groups** (tier 1): a fixed handful, 最近使用 (recently placed) nearest the mallet, a magnifier at
   the far left.
 - **Buildings** (tier 2): the chosen group's buildings, in small groups separated by space, with a
   tiny 苍 name under the stroke; the group's name in calligraphy at the head. About 8 are in view
@@ -265,11 +336,11 @@ brush strokes leftward from the mallet.
 | Field | Example |
 | --- | --- |
 | name | 草棚 |
-| group · small group | 居所 · 住 |
+| group · small group | 住所 · 住 |
 | icon | brush line art; the 未绘 ("not drawn") glyph until drawn |
 | cost | 木 6, 叶 8 |
 | hours | 3 (person-hours: one person 3 h, two about 1.5 h) |
-| use | 遮风挡雨，可睡 2 人 |
+| use | 遮风挡雨，可供 2 人睡眠 |
 | search words | 屋, 睡 |
 | buildable | not yet buildable: faint and unclickable |
 
@@ -285,10 +356,11 @@ of the interface hides. Esc or × closes it, and ←/→ step the days.
 - **Left**: 蓬莱 (the whole island) pinned on top, then every islander who has landed. The list
   scrolls past about 7 names, with no scrollbar; a fade shows at an edge only where more names lie
   beyond.
-- **A page**: 蓬莱's page logs everything. An islander's page is their life from landing on, with
-  a large brush silhouette (the list's person icon drawn big; no portraits) and their name. Landing
-  (登岛) is a log entry. Each log row has the game time, who, and the words (the player's 精白, an
-  islander's 缟) or a deed.
+- **A page**: 蓬莱's page logs everything. An islander's page is their life from landing on, with a
+  large brush silhouette (the list's person icon drawn big; no portraits), their name, age and four
+  attributes, which explain themselves under the pointer. What changes by the hour (health, the
+  needs, the temperature) is the card's alone. Landing (登岛) is a log entry. Each log row has the
+  game time, who, and the words (the player's 精白, an islander's 缟) or a deed.
 - **River of days**: one ink drop per day, always seven in view, the rest reached by the wheel,
   brush arrows (shown only where more lie) or ←/→. Days slide in and out, and the chosen day is
   ringed. A person's river starts at their landing. Above a drop stands the day's notable
@@ -446,18 +518,18 @@ what it is.
 
 ## Motion
 
-Each component's motion is given with it above (Top row, Speaking, Build bar, the record).
+Each component's motion is given with it above (Top row, the card, Speaking, Build bar, the record).
 Besides those:
 
-- The forecast's turn icons travel with its stroke as it flows left.
+- The card rises a little as it opens, its pieces in turn from the top; words fade, and nothing
+  jumps.
 - The build bar's two strokes unfold leftward from the mallet; a change of group replaces the top
   tier.
 
 ## Ink
 
 The long strokes are inked as a brush leaves them: the record's strokes, the build bar's, the
-speak bar's, the need bars, the forecast's stroke, the ring at the feet with its 金 stroke and the
-leader, and the top row's dividers.
+speak bar's and the top row's dividers.
 
 - A stroke keeps its outline exactly as drawn, and the ink only leaves it. Its tail runs dry from
   halfway (飞白: streaks of bare paper along the stroke, the tip parting into threads), three
@@ -469,17 +541,16 @@ leader, and the top row's dividers.
   an icon's strokes stay as drawn, and icons and ticks are not inked. A thin stroke dries half as
   much, since its streaks would be crumbs. The gaps, the edge and the tone show only on a stroke
   wide enough on screen to hold them.
-- A need's bar is a gauge and does not dry: its ends say the value and the whole.
-- The ring at the feet is an ensō. It starts at its front left and goes round the back, so its dry
-  tail falls on its heavy near side.
+- A bar on the card is a gauge and is not inked: its ends say the value and the whole.
 
 ## Rules for the code
 
 - The interface reads the simulation and acts only through `Game`'s methods, and asks the
   simulation for a game rule (a refusal, a cost check) instead of repeating it
   ([Architecture rules](../reference/architecture-rules.md), rules 3 and 6).
-- It never touches the canvas's pixels, so paused frames stay bit-identical, and it writes the DOM
-  only where it changed. What stands in the world is DOM too, laid into the scene through the camera
+- It writes the DOM only where it changed, and changes the canvas only by the highlight, whose
+  passes run only while something is pointed at or selected, so paused frames stay bit-identical.
+  What stands in the world is DOM too, laid into the scene through the camera
   (`packages/game/ui/Space.ts`). What is drawn in the 3D scene itself (the placement ring) raises a
   scene event when it changes on a paused page (`packages/game/Placement.ts`).
 - Every word the player reads is a key of the catalogue, never a string in code

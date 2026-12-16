@@ -1,3 +1,4 @@
+import type { Resource } from '../../island/land.ts';
 import type { Game } from '../Game.ts';
 import { shortfall } from '../sim/stock.ts';
 import type { EntityId, Items } from '../sim/types.ts';
@@ -17,7 +18,7 @@ import type { ResourceRow } from './data/resources.ts';
 export class UiShared {
 
 	readonly game: Game;
-	/** the islander selected (their tag shows, the speak bar speaks to them), or null */
+	/** the islander selected (the speak bar speaks to them), or null */
 	selected: EntityId | null = null;
 	/** the building the build bar shows (chosen, or under the pointer) while it is open: the top
 	 * row's counts it lacks turn 朱 */
@@ -57,6 +58,24 @@ export class UiShared {
 	short( row: BuildingRow ): Items {
 
 		return shortfall( row.cost, this.stock );
+
+	}
+
+	// the largest of each kind of resource on the island, found once for a land
+	private sizes: { of: readonly Resource[]; most: Map<string, number> } | null = null;
+
+	/** The size of the largest resource of a kind on the island (Resource `size`). */
+	largest( kind: string ): number {
+
+		const { list } = this.game.sim.resources;
+		if ( this.sizes?.of !== list ) {
+
+			const most = new Map<string, number>();
+			for ( const r of list ) most.set( r.kind, Math.max( most.get( r.kind ) ?? 0, r.size ) );
+			this.sizes = { of: list, most };
+
+		}
+		return this.sizes.most.get( kind ) ?? 1;
 
 	}
 

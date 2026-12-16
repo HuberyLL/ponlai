@@ -1,10 +1,14 @@
+import { progressOf, stageOf, storeOf } from '../sim/buildings.ts';
 import { weightOf } from '../sim/items.ts';
+import { pileKind } from '../sim/piles.ts';
 import { needs as needDefs } from '../sim/registry.ts';
-import type { Items } from '../sim/types.ts';
-import { healthColour, lean, needColour, reading, temperatureScale, troubles } from './Body.ts';
-import { explainCarried, explainHealth, explainItems, explainNeed, explainState, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
+import { HEALTH_MAX } from '../sim/health.ts';
+import { NEED_MAX } from '../sim/needs.ts';
+import type { BuildingState, Items, PileState, Villager } from '../sim/types.ts';
+import { healthColour, isIll, lean, needColour, temperatureScale } from './Body.ts';
+import { explainCarried, explainHealth, explainIll, explainNeed, explainProgress, explainRoom, explainStored, explainTemperature, explainThing, type Explanation } from './data/explain.ts';
 import { needLook, needName } from './data/needs.ts';
-import { doingWords, itemName } from './data/words.ts';
+import { comingWords, doingWords, itemName } from './data/words.ts';
 import type { Subject } from './Focus.ts';
 import { lookup, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
@@ -13,9 +17,13 @@ import type { UiShared } from './Shared.ts';
 //
 // What the information card says of what is selected (docs/design/ui.md, The information card): a
 // name with what is wrong now and has no bar beside it, a line, gauges (an icon and a bar each; the
-// body's temperature, a mark on a scale from cold to hot), and what it holds (icons with counts). A person and a thing take the same shape, so Card.ts draws one card. Bars carry
+// body's temperature, a mark on a scale from cold to hot), and what it holds (icons with counts). A
+// person and a thing take the same shape, so Card.ts draws one card. Bars carry
 // no numbers and icons no words: each has its explanation instead (data/explain.ts), which gives a
 // bar's exact value.
+//
+// Everything is the simulation's, read each frame: a thing the rules do not do yet (what cutting a
+// tree gives) is not said.
 
 /** A bar: `value` fills it with its colour (0..1) or, where it has a `scale` of colours, marks a place
  * on it, from its middle toward one end or the other (-1..1). */
@@ -35,19 +43,25 @@ export interface CardContent {
 	page: string | null;
 }
 
-/** A pile's items, and who is coming for a thing: the prototype's, until the rules have them. */
-export const staged = { piles: new Map<string, Items>(), coming: new Map<string, { who: string; to: 'cut' | 'dig' | 'take' }>() };
-// what a piece weighs (kg) where the rules register no such item yet
-const WEIGHTS: Readonly<Record<string, number>> = { wood: 6, bamboo: 3, stone: 8, leaf: 0.5, fruit: 0.3, rope: 1, fish: 1 };
-export const pileWeight = ( items: Items ): number => Object.entries( items ).reduce( ( kg, [ kind, n ] ) => kg + n * ( WEIGHTS[ kind ] ?? 1 ), 0 );
-
 export function cardContent( shared: UiShared, s: Subject ): CardContent | null {
 
-	if ( s.kind === 'person' ) return person( shared, s.id );
-	const content = s.kind === 'resource' ? resource( shared, s ) : s.kind === 'pile' ? pile( s ) : building( shared, s );
-	const coming = staged.coming.get( s.key );
-	if ( content && coming ) content.line = t( `card.coming.${ coming.to }`, { name: shared.personName( coming.who ) } );
-	return content;
+	const { sim } = shared.game, { state } = sim;
+	const find = <T extends { id: string }>( list: readonly T[] ) => list.find( ( x ) => x.id === s.id );
+	if ( s.kind === 'person' ) {
+
+		const v = sim.villager( s.id );
+		return v ? person( shared, v ) : null;
+
+	}
+	if ( s.kind === 'resource' ) return resource( shared, s );
+	if ( s.kind === 'pile' ) {
+
+		const p = find( state.piles );
+		return p ? pile( shared, s.key, p ) : null;
+
+	}
+	const b = find( state.buildings );
+	return b ? building( shared, s.key, b ) : null;
 
 }
 
@@ -59,74 +73,60 @@ export function brief( shared: UiShared, s: Subject ): { name: string; line: str
 
 }
 
-function person( shared: UiShared, id: string ): CardContent | null {
+function person( shared: UiShared, v: Villager ): CardContent {
 
-	const sim = shared.game.sim, v = sim.villager( id );
-	if ( ! v ) return null;
-	const r = reading( v ), wrong = troubles( r ), { palette } = shared;
+	const { sim } = shared.game, { palette } = shared;
 	return {
-		key: `person:${ id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), page: id, lead: 'bag',
-		states: [ 'sick' ].filter( ( x ) => wrong.includes( x ) ).map( ( x ) => ( { id: x, icon: x, label: lookup( `explain.${ x }.name`, x ), count: '', explain: () => explainState( v, x ) } ) ),
+		key: `person:${ v.id }`, name: v.name, line: doingWords( sim, v, shared.buildingName ), page: v.id, lead: 'bag',
+		states: isIll( v ) ? [ { id: 'ill', icon: 'ill', label: lookup( 'explain.ill.name', '' ), count: '', explain: explainIll } ] : [],
 		gauges: [
-			{ id: 'health', icon: 'health', label: t( 'person.health' ), value: r.health / 100, colour: healthColour( palette, r.health ), thick: true, explain: () => explainHealth( v ) },
-			...needDefs().map( ( { id: need } ) => ( { id: need, icon: needLook( need ).icon, label: needName( need ), value: r.needs[ need ] / 100, colour: needColour( palette, need, r.needs[ need ] ), explain: () => explainNeed( v, need ) } ) ),
-			{ id: 'temperature', icon: 'temperature', label: lookup( 'explain.temperature.name', '' ), value: lean( r.temperature ), colour: palette.gao, scale: temperatureScale( palette ), explain: () => explainTemperature( v ) },
+			{ id: 'health', icon: 'health', label: t( 'person.health' ), value: v.health / HEALTH_MAX, colour: healthColour( palette, v.health ), thick: true, explain: () => explainHealth( v ) },
+			...needDefs().map( ( { id } ) => ( { id, icon: needLook( id ).icon, label: needName( id ), value: v.needs[ id ] / NEED_MAX, colour: needColour( palette, id, v.needs[ id ] ), explain: () => explainNeed( shared, v, id ) } ) ),
+			{ id: 'temperature', icon: 'temperature', label: lookup( 'explain.temperature.name', '' ), value: lean( v.temperature ), colour: palette.gao, scale: temperatureScale( palette ), explain: () => explainTemperature( v ) },
 		],
-		held: Object.keys( r.bag ).sort().map( ( item ) => token( item, r.bag[ item ], () => explainCarried( shared, v, item ) ) ),
+		held: tokens( v.bag, ( item ) => explainCarried( shared, v, item ) ),
 	};
 
 }
 
-const token = ( item: string, count: number, explain: () => Explanation ): Token => ( { id: item, icon: item, label: itemName( item ), count: String( count ), explain } );
+const tokens = ( items: Items, explain: ( item: string ) => Explanation ): Token[] => Object.keys( items ).sort().map( ( item ) => ( { id: item, icon: item, label: itemName( item ), count: String( items[ item ] ), explain: () => explain( item ) } ) );
 
-// what cutting a plant gives, until the rules say
-const YIELD: Readonly<Record<string, { item: string; each: number; full: number }>> = {
-	pine: { item: 'wood', each: 5, full: 1.15 }, palm: { item: 'wood', each: 3, full: 1.1 }, shrub: { item: 'leaf', each: 4, full: 1.2 }, bamboo: { item: 'bamboo', each: 1, full: 9 },
-};
-
+// A tree or a shrub by how large it is among its kind on the island, a clump by its culms, an
+// outcrop by how much of it is left.
 function resource( shared: UiShared, s: Subject ): CardContent | null {
 
-	const r = s.resource;
+	const r = s.resource, { resources } = shared.game.sim;
 	if ( ! r ) return null;
-	const left = shared.game.sim.resources.left( r.id );
-	const base = { key: s.key, name: lookup( `resource_kind.${ r.kind }`, r.kind ), line: '', page: null, lead: null, states: [] };
-	if ( r.kind === 'stone' ) return {
-		...base, held: [],
-		gauges: [ { id: 'left', icon: 'stone', label: itemName( 'stone' ), value: left / Math.max( r.full, 1 ), colour: shared.palette.gao, explain: () => explainItems( 'stone', 'left.what' ) } ],
+	const left = resources.left( r.id ), { gao, zhuqing } = shared.palette;
+	const base = { key: s.key, name: lookup( `resource_kind.${ r.kind }`, r.kind ), line: '', page: null, lead: null, states: [], gauges: [], held: [] };
+	if ( r.kind === 'stone' ) return { ...base, gauges: [ { id: 'left', icon: 'stone', label: lookup( 'explain.left.name', '' ), value: left / r.full, colour: gao, explain: () => explainThing( 'left' ) } ] };
+	if ( r.kind === 'bamboo' ) return { ...base, held: [ { id: 'culms', icon: 'bamboo', label: lookup( 'explain.culms.name', '' ), count: String( left ), explain: () => explainThing( 'culms' ) } ] };
+	return { ...base, gauges: [ { id: 'size', icon: 'sprout', label: lookup( 'explain.size.name', '' ), value: r.size / shared.largest( r.kind ), colour: zhuqing, explain: () => explainThing( 'size' ) } ] };
+
+}
+
+function pile( shared: UiShared, key: string, p: PileState ): CardContent {
+
+	const kg = Math.round( weightOf( p.items ) );
+	return { key, name: itemName( pileKind( p ) ), line: comingWords( shared, p.id ), page: null, lead: null, states: [], gauges: [], held: tokens( p.items, ( item ) => explainStored( item, 'pile', kg ) ) };
+
+}
+
+// A building under way by its progress, one that stores by the room taken in it.
+function building( shared: UiShared, key: string, b: BuildingState ): CardContent {
+
+	const stage = stageOf( b ), { gao } = shared.palette, name = shared.buildingName( b.kind );
+	const base = { key, name, line: comingWords( shared, b.id ), page: null, lead: null, states: [], gauges: [], held: [] };
+	if ( stage !== 'built' ) return {
+		...base, line: base.line || t( `card.stage.${ stage }` ),
+		gauges: [ { id: 'progress', icon: 'build', label: lookup( 'explain.progress.name', '' ), value: progressOf( b ), colour: gao, explain: () => explainProgress( b ) } ],
 	};
-	const gives = YIELD[ r.kind ] ?? YIELD.shrub, grown = Math.min( r.size / gives.full, 1 ), count = Math.max( Math.round( gives.each * ( r.kind === 'bamboo' ? left : r.size ) ), 1 );
+	const store = storeOf( b );
+	if ( store.capacity === 0 ) return base;
 	return {
 		...base,
-		gauges: [ { id: 'grown', icon: 'born', label: lookup( 'explain.grown.name', '' ), value: grown, colour: shared.palette.zhuqing, explain: () => explainThing( 'grown', [ r.kind === 'bamboo' ? 'bamboo' : grown < 0.5 ? 'young' : grown < 0.9 ? 'half' : 'full' ] ) } ],
-		held: [ token( gives.item, count, () => explainItems( gives.item, 'yield.what' ) ) ],
-	};
-
-}
-
-function pile( s: Subject ): CardContent | null {
-
-	const items = staged.piles.get( s.id );
-	if ( ! items ) return null;
-	const [ item, count ] = Object.entries( items )[ 0 ], weight = Math.round( pileWeight( items ) );
-	return {
-		key: s.key, name: t( 'card.pile', { item: itemName( item ) } ), line: '', page: null, lead: null, states: [], gauges: [],
-		held: [ token( item, count, () => explainItems( item, 'pile.what', { weight } ) ) ],
-	};
-
-}
-
-function building( shared: UiShared, s: Subject ): CardContent | null {
-
-	const b = shared.game.sim.state.buildings.find( ( x ) => x.id === s.id );
-	if ( ! b ) return null;
-	const items = { ...b.items, ...staged.piles.get( s.id ) }, limit = 100, held = Math.max( pileWeight( items ), weightOf( b.items ) );
-	return {
-		key: s.key, name: shared.buildingName( b.kind ), line: '', page: null, lead: null, states: [],
-		gauges: [ {
-			id: 'room', icon: 'b_chest', label: shared.buildingName( b.kind ), value: Math.min( held / limit, 1 ), colour: shared.palette.gao,
-			explain: () => explainThing( 'chest', [ 'what', held > limit * 0.8 ? 'tight' : 'room' ], { weight: Math.max( Math.round( limit - held ), 0 ) } ),
-		} ],
-		held: Object.keys( items ).sort().map( ( item ) => token( item, items[ item ], () => explainItems( item, 'chest.item' ) ) ),
+		gauges: [ { id: 'room', icon: `b_${ b.kind }`, label: lookup( 'explain.room.name', '' ), value: Math.min( weightOf( store.items ) / store.capacity, 1 ), colour: gao, explain: () => explainRoom( store ) } ],
+		held: tokens( b.items, ( item ) => explainStored( item, 'store' ) ),
 	};
 
 }

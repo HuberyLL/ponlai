@@ -28,7 +28,7 @@ import type { EntityId, Items } from './sim/types.ts';
 // places they act at; its record, Chronicle.ts; the agent in its slot, the stand-in of plain rules by
 // default, sim/standin.ts; the leader's words; the save's contents), and the app hosts it here: GameView draws the islanders and the chest into the scene.
 // The player's interface is 蜃光 (ui/GameUi.ts, docs/design/ui.md): the top row (day and time, pause and play,
-// the weather and its forecast, the island's stock, the record), the islanders' tags and marks, the
+// the weather and its forecast, the island's stock, the record), the cards, the islanders' marks, the
 // speak bar, the build bar (which hands a building the simulation knows to the placement in the
 // scene, Placement.ts) and the record (沧海录), whose history the session keeps. The debug panel's Game folder (GameDebug.ts) and
 // the methods below, reached from the console as window.__PONLAI__.game, drive the rest. The
@@ -401,7 +401,9 @@ export class Game {
 		if ( ! this.compiling && ++ this.framesDrawn > 1 ) {
 
 			this.compiling = true;
-			this.context.compileDraws( [ ...propSamples(), ...this.ui!.samples() ] ).catch( ( error: unknown ) => console.error( 'Could not compile the game\'s props', error ) );
+			const props = propSamples();
+			this.context.compileDraws( [ ...props, ...this.ui!.samples() ] ).then( () => this.ui!.focus.compile( props ) )
+				.catch( ( error: unknown ) => console.error( 'Could not compile the game\'s props', error ) );
 
 		}
 		this.session.look();

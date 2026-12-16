@@ -41,9 +41,6 @@ interface Context {
 	resourceBox( resource: Resource ): THREE.Box3;
 }
 
-/** A pile as drawn: its object, for the pointer and the highlight. */
-export type PileDraw = { id: string; object: THREE.Object3D };
-
 interface Slot { subject: Subject | null; meshes: THREE.Object3D[]; stamp: string; strength: number; chosen: number; box: THREE.Box3 }
 
 /** how long the pointer rests before a tree or a stone answers (ms) */
@@ -63,8 +60,6 @@ export class Focus {
 	selected: Subject | null = null;
 	/** whether the pointer may point and select (not while placing a building or reading the record) */
 	able = (): boolean => true;
-	/** the piles as drawn */
-	piles: () => readonly PileDraw[] = () => [];
 	/** called when the selection changes */
 	onSelect: ( s: Subject | null ) => void = () => {};
 	private readonly shared: UiShared;
@@ -113,6 +108,19 @@ export class Focus {
 
 	}
 
+	/** Builds the highlight's pipelines of the props and of one resource of each kind off the frame,
+	 * so the first thing pointed at does not stall it (an islander's are built as their figure
+	 * loads: app/main.ts `loadLook`). */
+	async compile( props: readonly THREE.Object3D[] ): Promise<void> {
+
+		const kinds = new Map( this.game.sim.resources.list.map( ( r ) => [ r.kind, r ] ) );
+		await highlight.compile( [
+			...props.flatMap( ( p ) => highlight.copies( p ) ),
+			...[ ...kinds.values() ].flatMap( ( r ) => this.context.resourceCopies( r )?.meshes ?? [] ),
+		] );
+
+	}
+
 	/** Where the pointer is over the scene (client px), or null. */
 	get pointerAt(): { x: number; y: number } | null {
 
@@ -158,7 +166,7 @@ export class Focus {
 			return out;
 
 		}
-		const object = this.object( s );
+		const object = this.game.drawn( s.id );
 		return object ? out.setFromObject( object ) : null;
 
 	}
@@ -173,13 +181,6 @@ export class Focus {
 	private get game(): Game {
 
 		return this.shared.game;
-
-	}
-
-	private object( s: Subject ): THREE.Object3D | null {
-
-		if ( s.kind === 'pile' ) return this.piles().find( ( p ) => p.id === s.id )?.object ?? null;
-		return this.game.drawn( s.id );
 
 	}
 
@@ -225,7 +226,7 @@ export class Focus {
 			if ( box ) take( s, ray.intersectBox( box.expandByScalar( 0.12 ), _v )?.distanceTo( ray.origin ) ?? null );
 
 		}
-		for ( const p of this.piles() ) {
+		for ( const p of this.game.sim.state.piles ) {
 
 			const s = this.subject( 'pile', p.id ), box = this.box( s, _box );
 			if ( box ) take( s, ray.intersectBox( box.expandByScalar( 0.12 ), _v )?.distanceTo( ray.origin ) ?? null );
@@ -344,7 +345,7 @@ export class Focus {
 	private stamp( s: Subject ): string {
 
 		let stamp = '';
-		this.object( s )?.traverse( ( o ) => {
+		this.game.drawn( s.id )?.traverse( ( o ) => {
 
 			if ( ( o as THREE.Mesh ).isMesh && o.visible ) stamp += `${ o.id }:${ ( o as THREE.Mesh ).geometry.id } `;
 
@@ -364,7 +365,7 @@ export class Focus {
 
 		} else {
 
-			const object = this.object( s );
+			const object = this.game.drawn( s.id );
 			slot.stamp = this.stamp( s );
 			slot.meshes = object ? highlight.copies( object ) : [];
 

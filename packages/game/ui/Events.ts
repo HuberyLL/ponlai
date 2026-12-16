@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { reading, troubleIcon, troubles } from './Body.ts';
+import { troubleIcon, troubles } from './Body.ts';
 import { css, el, flag, text } from './dom.ts';
 import type { Flight } from './Flight.ts';
 import type { Focus } from './Focus.ts';
@@ -16,8 +16,8 @@ import type { UiShared } from './Shared.ts';
 // selects whom it is about; clicked again, the next of them.
 //
 // What is wrong with someone (Body.ts `troubles`, the icons over their heads) stands while it is so
-// and goes when it is cured. A birth, a death, a building finished and bad weather stay until the
-// player has looked.
+// and goes when it is cured. A death and a building finished (the simulation's events,
+// sim/events.ts) stay until the player has looked.
 
 const SAY = 6000, LEAVE = 320;
 
@@ -81,8 +81,8 @@ export class Events {
 
 	}
 
-	/** Something that stays until it is looked at. */
-	tell( kind: string, icon: string, who: string[], { alarm = false, at, building }: { alarm?: boolean; at?: THREE.Vector3; building?: string } = {} ): void {
+	// something that stays until it is looked at
+	private tell( kind: string, icon: string, who: string[], { alarm = false, at, building }: { alarm?: boolean; at?: THREE.Vector3; building?: string } = {} ): void {
 
 		let entry = this.entries.find( ( e ) => e.kind === kind && e.stays && e.gone === 0 );
 		if ( ! entry ) this.entries.push( entry = this.entry( kind, icon, alarm, true ) );
@@ -103,7 +103,7 @@ export class Events {
 		const now = this.shared.now, { sim } = this.shared.game;
 		// what is wrong with whom
 		const wrong = new Map<string, string[]>();
-		for ( const v of sim.state.villagers ) for ( const x of troubles( reading( v ) ) ) wrong.set( x, [ ...wrong.get( x ) ?? [], v.id ] );
+		for ( const v of sim.state.villagers ) for ( const x of troubles( v ) ) wrong.set( x, [ ...wrong.get( x ) ?? [], v.id ] );
 		for ( const [ kind, who ] of wrong ) {
 
 			let entry = this.entries.find( ( e ) => e.kind === kind && e.gone === 0 );

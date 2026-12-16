@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { EntityId, Villager } from '../sim/types.ts';
-import { reading, troubleIcon, troubles, type Trouble } from './Body.ts';
+import { troubleIcon, troubles, type Trouble } from './Body.ts';
 import { css, el, flag, text } from './dom.ts';
 import { iconSvg } from './Icons.ts';
 import type { UiShared } from './Shared.ts';
@@ -8,11 +8,11 @@ import { Space } from './Space.ts';
 
 // The islanders' marks: what is wrong with them over their heads, thinking and speech.
 //
-// The islanders' marks (docs/design/ui.md, Islanders: selection and alerts; Speaking; Screen and world):
+// The islanders' marks (docs/design/ui.md, Alerts; Speaking; Screen and world):
 //
 // - What is urgent about an islander, always, selected or not: an icon in 朱 over the head for each
-//   thing that is red on their card (Body.ts `troubles`: a critical need, cold, hot, ill, health in
-//   danger), several side by side in one fixed order, tighter from afar and never fewer. Where the
+//   thing that is red on their card (Body.ts `troubles`: a critical need, cold, hot, ill or near
+//   death), several side by side in one fixed order, tighter from afar and never fewer. Where the
 //   rows of islanders standing together would lie over each other, the farther ones rise. An icon comes and goes with its width, so the others slide and none jumps.
 // - Thinking (a thought in flight, Sim.thinking, after hearing the player): the characters heard
 //   circle the head, at most six at a time, the whole line taking turns as each passes behind the
@@ -255,7 +255,7 @@ export class People {
 	// What is wrong with an islander, over their head: an icon each, in the fixed order.
 	private alerts( m: Mark, v: Villager ): void {
 
-		const now = troubles( reading( v ) );
+		const now = troubles( v );
 		for ( const trouble of now ) {
 
 			if ( m.alertIcons.has( trouble ) ) continue;

@@ -219,7 +219,7 @@
 	clip-path: inset( 2px );
 }
 .pl-veil.light { -webkit-backdrop-filter: blur( 3px ) url( #pl-tone ); backdrop-filter: blur( 3px ) url( #pl-tone ); }
-.pl-veil.deep { -webkit-backdrop-filter: blur( 7px ) url( #pl-tone-deep ); backdrop-filter: blur( 7px ) url( #pl-tone-deep ); }
+.pl-veil.deep { -webkit-backdrop-filter: blur( 7px ) url( #pl-tone-deep ) saturate( 0.6 ); backdrop-filter: blur( 7px ) url( #pl-tone-deep ) saturate( 0.6 ); }
 
 /* the card (Card.ts): every piece is placed by its own matrix and drawn at twice its size (Stand.ts) */
 .pl-cards, .pl-hint { position: absolute; inset: 0; }
@@ -319,18 +319,6 @@
 .pl-event .count { position: absolute; right: 0; bottom: -7px; font-size: 13px; color: var( --gao ); text-shadow: var( --mist ); }
 .pl-event .words { white-space: nowrap; font-size: 16px; letter-spacing: 0.04em; text-shadow: var( --mist ); opacity: 0; translate: 10px 0; pointer-events: none; transition: opacity 0.25s ease, translate 0.3s var( --ease ); }
 .pl-event.said .words, .pl-event:hover .words, .pl-event:focus-visible .words { opacity: 1; translate: 0 0; }
-
-/* the interface prototype's panel (Lab.ts) */
-.pl-lab { position: absolute; left: 40px; bottom: 30px; display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
-.pl-lab::before { content: ''; position: absolute; z-index: -1; inset: -60px -90px -60px -90px; background: radial-gradient( closest-side, rgba( 0, 5, 12, 0.5 ), rgba( 0, 5, 12, 0.32 ) 50%, rgba( 0, 5, 12, 0.08 ) 80%, rgba( 0, 5, 12, 0 ) ); opacity: 0; transition: opacity 0.3s ease; }
-.pl-lab.open::before { opacity: 1; }
-.pl-lab button { margin: 0; padding: 0 2px; border: 0; background: none; outline: none; font: inherit; font-size: 14px; color: var( --cang ); cursor: pointer; text-shadow: var( --mist ); }
-.pl-lab button:hover, .pl-lab button:focus-visible { color: var( --jingbai ); }
-.pl-lab button.on { color: var( --jin ); }
-.pl-lab .fold { align-self: flex-start; font-size: 16px; color: var( --gao ); }
-.pl-lab .choices { display: none; gap: 12px; align-items: baseline; }
-.pl-lab.open .choices { display: flex; }
-.pl-lab .label { width: 4.6em; font-size: 14px; text-shadow: var( --mist ); }
 
 /* ------------------------------------------------------------------ the speak bar */
 

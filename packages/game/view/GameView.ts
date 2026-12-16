@@ -8,12 +8,14 @@ import { buildingKinds } from '../sim/registry.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
 import { ChestView } from './ChestView.ts';
+import { PileView } from './PileView.ts';
 import { SiteView } from './SiteView.ts';
 import { VillagerView, disposeFigure } from './VillagerView.ts';
 
 // The game drawn into the island scene: its islanders, construction sites and buildings.
 //
-// The game drawn into the island scene: its islanders and its buildings, each a construction site
+// The game drawn into the island scene: its islanders, the items lying on the ground (PileView) and
+// its buildings, each a construction site
 // (SiteView, the same stages for every kind) until it is built and then its kind's own model
 // (MODELS: ChestView), or, for a kind art has not drawn yet, its site finished (`modelOf`). Each
 // frame it diffs the simulation's islanders and buildings by id (create, update, remove) and keeps
@@ -84,6 +86,8 @@ export function propSamples(): THREE.Object3D[] {
 		samples.push( new SiteView( sample( work / 2 ), 0 ).mesh );
 
 	}
+	// and items lying on the ground, one of them
+	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { fish: 1 } }, 0 ).mesh );
 	return samples;
 
 }
@@ -117,6 +121,7 @@ export class GameView {
 	private readonly villagers: VillagerView[] = [];
 	private readonly byId = new Map<EntityId, VillagerView>();
 	private readonly buildings = new Map<string, BuildingDraw>();
+	private readonly piles = new Map<string, PileView>();
 	private stamp = 0;
 	private lastAlpha = NaN;
 	private disposed = false;
@@ -133,7 +138,7 @@ export class GameView {
 	}
 
 	/** Where an islander stands as drawn this frame (its feet, world metres), into `out`; false
-	 * while nothing is drawn for it. The interface hangs its tag and marks there (ui/People.ts). */
+	 * while nothing is drawn for it. The interface hangs its marks there (ui/People.ts). */
 	anchor( id: EntityId, out: THREE.Vector3 ): boolean {
 
 		const view = this.byId.get( id );
@@ -150,12 +155,14 @@ export class GameView {
 
 	}
 
-	/** An islander's or a building's object as drawn, for the highlight to copy; null while nothing
+	/** An islander's, a building's or a pile's object as drawn, for the highlight to copy; null while nothing
 	 * is drawn for it. */
 	drawn( id: string ): THREE.Object3D | null {
 
 		const view = this.byId.get( id );
 		if ( view ) return view.drawn ? view.root : null;
+		const pile = this.piles.get( id );
+		if ( pile ) return pile.mesh;
 		const draw = this.buildings.get( id );
 		return draw?.model?.mesh ?? draw?.site?.mesh ?? null;
 
@@ -252,7 +259,7 @@ export class GameView {
 
 	}
 
-	/** Draw the buildings as the state holds them; true when what casts a shadow changed. */
+	/** Draw the buildings and the piles as the state holds them; true when what casts a shadow changed. */
 	private syncPlaces( stamp: number ): boolean {
 
 		const { sim } = this.options;
@@ -294,6 +301,32 @@ export class GameView {
 			if ( draw.stamp === stamp ) continue;
 			this.drop( draw );
 			this.buildings.delete( id );
+			changed = true;
+
+		}
+		for ( const p of state.piles ) {
+
+			let draw = this.piles.get( p.id );
+			if ( draw && ! draw.draws( p ) ) {
+
+				draw.dispose();
+				draw = undefined;
+
+			}
+			if ( draw ) changed = draw.update( p ) || changed;
+			else {
+
+				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ) ) );
+				this.add( draw.mesh );
+				changed = true;
+
+			}
+
+		}
+		if ( this.piles.size > state.piles.length ) for ( const [ id, draw ] of this.piles ) if ( ! state.piles.some( ( p ) => p.id === id ) ) {
+
+			draw.dispose();
+			this.piles.delete( id );
 			changed = true;
 
 		}
@@ -346,6 +379,8 @@ export class GameView {
 		this.byId.clear();
 		for ( const draw of this.buildings.values() ) this.drop( draw );
 		this.buildings.clear();
+		for ( const draw of this.piles.values() ) draw.dispose();
+		this.piles.clear();
 		this.group.removeFromParent();
 
 	}

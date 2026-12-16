@@ -6,12 +6,12 @@
 //
 // The colour-vision modes (the settings' 色盲模式, docs/design/ui.md, Colour vision) replace the
 // state colours that a dichromat would confuse: 朱 (alerts, a bar running low) and the need bars'
-// 杏黄, 霁青 and 丁香, which are equally light. Red-green vision (protan, deutan) takes 雪青 for alerts,
-// 琥珀 for satiety, 碧色 for hydration, 蕈紫 for energy and 靛青 for a body gone cold; blue-yellow
-// vision (tritan) takes 缃色 for satiety and 雪青 for energy. Each pair of state colours stays at least
-// MIN_STATE_DIFFERENCE apart (CIEDE2000) under the simulation of that vision and under normal
-// vision (tools/game/verify-palette.mjs). The other colours (the whites, 黛, 苍, 金) are told apart
-// by lightness and stay.
+// 杏黄, 霁青 and 丁香, which are equally light. Red-green vision (protan, deutan) takes 雪青 for
+// alerts, 琥珀 for satiety, 碧色 for hydration and 蕈紫 for energy, and 琥珀 again for the
+// temperature scale's hot end; blue-yellow vision (tritan) takes 缃色 for satiety and 雪青 for energy.
+// Each pair of state colours stays at least MIN_STATE_DIFFERENCE apart (CIEDE2000) under the
+// simulation of that vision and under normal vision (tools/game/verify-palette.mjs). The other
+// colours (the whites, 黛, 苍, 金) are told apart by lightness and stay.
 
 export const PALETTE = {
 	/** 缟: the main white, text and icons */
@@ -32,8 +32,9 @@ export const PALETTE = {
 	jiqing: '#63BBD0',
 	/** 丁香: the energy bar */
 	dingxiang: '#CCA4E3',
-	/** 晴蓝: a body gone cold */
+	/** 晴蓝 and 丹: a body gone cold and gone hot, the ends of the temperature's scale */
 	qinglan: '#5698C3',
+	dan: '#FF4E20',
 	/** 朱: alerts, shortages */
 	zhu: '#ED5736',
 	/** 天水碧: the map's shallows */
@@ -51,8 +52,8 @@ export type Palette = Readonly<Record<PaletteColour, string>>;
 export const COLOUR_VISION = [ 'off', 'protan', 'deutan', 'tritan' ] as const;
 export type ColourVision = typeof COLOUR_VISION[ number ];
 
-// (red-green: 雪青 #B0A4E3 for alerts, 琥珀 #CA6924 for satiety, 碧色 #1BD1A5 for hydration, 蕈紫 #815C94 for energy, 靛青 #1661AB for cold; blue-yellow: 缃色 #F0C239 for satiety, 雪青 for energy)
-const RED_GREEN = { zhu: '#B0A4E3', xinghuang: '#CA6924', jiqing: '#1BD1A5', dingxiang: '#815C94', qinglan: '#1661AB' };
+// (red-green: 雪青 #B0A4E3 for alerts, 琥珀 #CA6924 for satiety, 碧色 #1BD1A5 for hydration, 蕈紫 #815C94 for energy, 琥珀 again for the hot end; blue-yellow: 缃色 #F0C239 for satiety, 雪青 for energy)
+const RED_GREEN = { zhu: '#B0A4E3', xinghuang: '#CA6924', jiqing: '#1BD1A5', dingxiang: '#815C94', dan: '#CA6924' };
 const VISION: Readonly<Record<ColourVision, Palette>> = {
 	off: PALETTE,
 	protan: { ...PALETTE, ...RED_GREEN },
@@ -64,7 +65,7 @@ const VISION: Readonly<Record<ColourVision, Palette>> = {
 export const STATE_PAIRS: readonly ( readonly [ PaletteColour, PaletteColour ] )[] = [
 	[ 'zhu', 'xinghuang' ], [ 'zhu', 'jiqing' ], [ 'zhu', 'dingxiang' ], [ 'zhu', 'gao' ], [ 'zhu', 'jin' ],
 	[ 'xinghuang', 'jiqing' ], [ 'xinghuang', 'dingxiang' ], [ 'jiqing', 'dingxiang' ],
-	[ 'qinglan', 'zhu' ], [ 'qinglan', 'xinghuang' ], [ 'qinglan', 'gao' ],
+	[ 'qinglan', 'dan' ], [ 'qinglan', 'xinghuang' ], [ 'qinglan', 'gao' ],
 ];
 /** The least CIEDE2000 difference between a pair of state colours in a colour-vision mode. */
 export const MIN_STATE_DIFFERENCE = 20;

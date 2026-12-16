@@ -9,7 +9,6 @@ import { BlueprintPlacement } from '../Placement.ts';
 import { BuildBar } from './BuildBar.ts';
 import { Cards, type Foot } from './Card.ts';
 import { cardContent } from './CardContent.ts';
-import { settings as options } from '../GameSettings.ts';
 import { BUILDINGS, rosterTimes } from './data/buildings.ts';
 import { dayName } from './data/record.ts';
 import { el, flag } from './dom.ts';
@@ -21,7 +20,6 @@ import { Hint } from './Hint.ts';
 import { setInkUnit } from './InkPath.ts';
 import type { KeyAction } from '../settings/PlayerSettings.ts';
 import { locale, onLanguage, t } from './i18n/i18n.ts';
-import { Lab } from './Lab.ts';
 import { paint, palette, type Palette } from './Palette.ts';
 import { People } from './People.ts';
 import { Record } from './Record.ts';
@@ -118,8 +116,6 @@ export class GameUi {
 	private readonly explain: Explain;
 	private readonly hint: Hint;
 	private readonly events: Events;
-	/** the interface prototype's panel (`prototype`) */
-	readonly lab: Lab | null;
 	// the subjects the cards show, the one closing too
 	private readonly subjects = new Map<string, Subject>();
 	private readonly feet = new Map<string, Foot>();
@@ -165,7 +161,6 @@ export class GameUi {
 		} );
 		// (the explanations over all of it)
 		root.appendChild( this.explain.root );
-		this.lab = options.has( 'prototype' ) ? new Lab( root, shared, { focus: this.focus, flight: this.flight, events: this.events, scene: context.scene } ) : null;
 		this.focus.able = () => this.placement.armed === null && ! this.record.open && ! this.away;
 		// a change of language: the lists the parts drew from the rows' words are drawn again
 		onLanguage( () => {
@@ -222,7 +217,6 @@ export class GameUi {
 
 		this.focus.reset();
 		this.events.reset();
-		this.lab?.reset();
 		this.people.reset();
 		this.speak.reset();
 		this.build.reset();
@@ -240,7 +234,6 @@ export class GameUi {
 		this.shared.refresh( performance.now() );
 		this.placement.update();
 		this.flight.update( this.shared.now );
-		this.lab?.update();
 		this.focus.update();
 		this.people.update();
 		this.read();

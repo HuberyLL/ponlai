@@ -23,11 +23,6 @@
 		"label": "Weather: {{now}}, {{air}}° now; {{hours}}",
 		"at": "{{kind}}, {{air}}° at {{hour}}:00"
 	},
-	"stock": {
-		"label": "In store: {{list}}",
-		"count": "{{name}} {{count}}",
-		"more": "Also {{list}}"
-	},
 	"resource": {
 		"wood": "Wood",
 		"bamboo": "Bamboo",
@@ -42,22 +37,10 @@
 		"salt": "Salt"
 	},
 	"item": {
-		"fish": "fish",
-		"wood": "logs",
-		"bamboo": "bamboo",
-		"stone": "stone",
-		"leaf": "leaves",
-		"fruit": "fruit",
-		"rope": "rope"
+		"fish": "fish"
 	},
 	"unit": {
-		"fish": "",
-		"wood": "",
-		"bamboo": "",
-		"stone": "",
-		"leaf": "",
-		"fruit": "",
-		"rope": ""
+		"fish": ""
 	},
 	"need": {
 		"satiety": "Satiety",
@@ -79,13 +62,9 @@
 			"build": "Building the {{place}}",
 			"put": "Storing items in the {{place}}",
 			"take": "Taking items from the {{place}}",
+			"sleep": "Sleeping",
 			"follow": "Following {{place}}"
 		}
-	},
-	"tag": {
-		"bag": "Bag",
-		"slot": "{{name}} {{count}}",
-		"load": "{{load}} / {{limit}} kg"
 	},
 	"speak": {
 		"title": "Speak"
@@ -564,40 +543,38 @@
 		"stone": "Outcrop"
 	},
 	"card": {
-		"label": "{{name}}, {{line}}",
 		"open": "View {{name}} in the Chronicle",
-		"pile": "{{item}}",
-		"coming": {
-			"cut": "{{name}} is on the way to cut it",
-			"dig": "{{name}} is on the way to mine it",
-			"take": "{{name}} is on the way to collect it"
+		"coming": "{{name}} is on the way",
+		"building": "{{name}} is building it",
+		"stage": {
+			"planned": "Waiting to be built",
+			"building": "Under construction"
 		},
 		"span": {
-			"soon": "less than an hour",
+			"hour": "about an hour",
 			"hours": "about {{count}} hours",
 			"day": "about a day",
-			"days": "about {{count}} days",
-			"long": "a long time"
+			"days": "about {{count}} days"
 		}
 	},
 	"explain": {
 		"need": {
 			"satiety": {
-				"name": "Satiety",
+				"full": "Well fed.",
 				"fine": "Hungry in {{time}}.",
 				"low": "Hungry: moves and works more slowly. Health starts to drop in {{time}}.",
 				"out": "Starving: health is dropping.",
 				"do": "Eating restores it."
 			},
 			"hydration": {
-				"name": "Water",
+				"full": "Well hydrated.",
 				"fine": "Thirsty in {{time}}.",
 				"low": "Thirsty: moves and works more slowly. Health starts to drop in {{time}}.",
 				"out": "Severely dehydrated: health is dropping.",
 				"do": "Drinking restores it."
 			},
 			"energy": {
-				"name": "Energy",
+				"full": "Well rested.",
 				"fine": "Tired in {{time}}.",
 				"low": "Tired: moves and works more slowly. Health starts to drop in {{time}}.",
 				"out": "Exhausted: health is dropping.",
@@ -607,75 +584,76 @@
 		"health": {
 			"name": "Health",
 			"fine": "In good health.",
-			"mending": "Health is recovering.",
-			"weak": "In poor health.",
-			"harmed": "In poor health. Needs attention: {{causes}}.",
-			"do": "Dies when health reaches 0."
+			"mending": "Recovering.",
+			"harmed": "Dropping. Cause: {{causes}}.",
+			"end": "Dies at 0."
 		},
 		"cause": {
-			"satiety": "hunger",
-			"hydration": "thirst",
-			"energy": "exhaustion",
-			"cold": "low body temperature",
-			"hot": "high body temperature",
-			"sick": "illness"
+			"starvation": "starvation",
+			"dehydration": "dehydration",
+			"exhaustion": "exhaustion",
+			"cold": "frostbite",
+			"heat": "heatstroke"
 		},
 		"cold": {
 			"name": "Too cold",
 			"now": "Works more slowly. Any colder causes [frostbite](freezing).",
-			"do": "A fire or shelter restores warmth."
+			"harm": "[Frostbite](freezing). Works more slowly.",
+			"do": "Recovers when the air warms up."
 		},
 		"hot": {
 			"name": "Too hot",
 			"now": "Moves and works more slowly. Any hotter causes [heatstroke](heatstroke).",
-			"do": "Resting in shade and drinking cools them down."
+			"harm": "[Heatstroke](heatstroke). Moves and works more slowly.",
+			"do": "Recovers when the air cools down."
 		},
-		"sick": {
+		"ill": {
 			"name": "Sick",
 			"now": "Moves and works much more slowly.",
-			"do": "Recovers after a few days of rest."
+			"do": "Recovers once health is back to {{health}}."
 		},
 		"bag": {
 			"light": "Carried items.",
 			"half": "Heavy load: [moves more slowly](loaded).",
-			"full": "Fully loaded: [moves more slowly](loaded) and cannot carry more."
+			"full": "Close to the load limit: [moves more slowly](loaded)."
 		},
-		"grown": {
-			"name": "Growth",
-			"bamboo": "Fully grown, ready to cut.",
-			"young": "Not fully grown; cutting it now yields less.",
-			"half": "Nearly fully grown.",
-			"full": "Fully grown."
+		"size": {
+			"name": "Size",
+			"what": "Compared with the largest of its kind on the island."
 		},
-		"yield": {
-			"what": "Expected yield when cut."
+		"culms": {
+			"name": "Bamboo",
+			"what": "Number of stalks in this clump."
 		},
 		"left": {
 			"name": "Stone",
-			"what": "Amount left to mine. Does not regrow."
+			"what": "Amount of stone left."
 		},
-		"pile": {
-			"what": "Total weight: {{weight}} kg."
+		"stored": {
+			"pile": "Total weight: {{weight}} kg. Any islander can pick it up.",
+			"store": "Any islander can take this."
 		},
-		"chest": {
+		"room": {
 			"name": "Capacity",
-			"what": "Any islander can store or take items.",
-			"room": "Room for {{weight}} kg more.",
-			"tight": "Nearly full, room for {{weight}} kg.",
-			"item": "Any islander can take this."
+			"left": "Room for {{weight}} kg more.",
+			"full": "Full."
+		},
+		"progress": {
+			"name": "Progress",
+			"left": "Work left: {{time}} for one adult."
 		},
 		"attribute": {
 			"strength": {
 				"name": "Strength",
-				"what": "Raises carrying capacity and the speed of cutting and mining."
+				"what": "Raises carrying capacity and building speed."
 			},
 			"dexterity": {
 				"name": "Dexterity",
-				"what": "Raises fishing and crafting speed."
+				"what": "Raises fishing speed."
 			},
 			"constitution": {
 				"name": "Constitution",
-				"what": "Raises tolerance to hunger and cold, and recovery speed."
+				"what": "Slows health loss and speeds up recovery."
 			},
 			"athletics": {
 				"name": "Athletics",
@@ -688,9 +666,7 @@
 		},
 		"age": {
 			"name": "Age",
-			"what": "Ages one year per day.",
-			"young": "Too young for heavy work.",
-			"old": "Elderly; less able to work."
+			"what": "Ages one year per day."
 		},
 		"temperature": {
 			"name": "Temperature",
@@ -701,11 +677,11 @@
 		"term": {
 			"freezing": {
 				"name": "Frostbite",
-				"text": "Health drops steadily until they warm up."
+				"text": "Health drops steadily while body temperature is below {{freezing}}°."
 			},
 			"heatstroke": {
 				"name": "Heatstroke",
-				"text": "Health drops steadily until they cool down."
+				"text": "Health drops steadily while body temperature is above {{heatstroke}}°."
 			},
 			"loaded": {
 				"name": "Load",
@@ -720,52 +696,19 @@
 		"need": {
 			"satiety": "{{who}}: hungry",
 			"hydration": "{{who}}: thirsty",
-			"energy": "{{who}}: exhausted"
+			"energy": "{{who}}: tired"
 		},
 		"cold": "{{who}}: too cold",
 		"hot": "{{who}}: too hot",
-		"health": "{{who}} is near death",
-		"sick": "{{who}}: sick",
-		"born": "{{who}} was born",
+		"ill": "{{who}}: sick",
+		"dying": "{{who}} is near death",
 		"died": "{{who}} has died",
 		"built": "{{building}} finished",
-		"landed": "{{who}} came ashore",
-		"storm": "A storm arrives tomorrow evening",
-		"many": "{{who}} and others ({{count}})",
-		"label": "Events",
-		"go": "Go to"
+		"many": "{{who}} and others ({{count}})"
 	},
 	"person": {
 		"age": "{{age}}",
 		"health": "Health",
 		"temperature": "{{value}}°"
-	},
-	"lab": {
-		"title": "Prototype",
-		"scene": "Scene",
-		"scenes": {
-			"calm": "Normal",
-			"ill": "Hungry, cold and ill",
-			"crowd": "A crowd",
-			"grove": "In the bamboo",
-			"sand": "On white sand",
-			"things": "Tree, stone, pile, chest"
-		},
-		"time": "Hour",
-		"times": {
-			"noon": "Noon",
-			"dusk": "Dusk",
-			"night": "Night",
-			"morning": "Morning"
-		},
-		"camera": "Camera",
-		"cameras": {
-			"near": "Nearest",
-			"middle": "Default",
-			"far": "Farthest"
-		},
-		"event": "Event",
-		"next": "Trigger next",
-		"hide": "Hide"
 	}
 }
