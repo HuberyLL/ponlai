@@ -28,10 +28,10 @@ import { startScene, type ExtraPass, type RenderParts } from '../packages/render
 import { browserHost } from '../packages/render/browser.ts';
 import { settings as params } from './AppSettings.ts';
 import { FallingLeaves, leavesPass, setSoilStrength, islandBounceGround, Villagers, loadVillager, PROPORTIONS, createIslandCamera, createTrample, createIslandShadows, type IslandParts, bakeIslandGround, awaitWorld, createLand, createWorld, createWorldViews, createVegetation, holdOpaque, surfaceHeights, surfCoast, createBirdSplash } from '../packages/island/index.ts';
-import { topFromTiles } from '../packages/game/sim/index.ts';
+import { islandRecordOf, topFromTiles } from '../packages/game/sim/index.ts';
 // the game's version, which its saves record
 import { version } from '../package.json';
-import { worldJob, landOptions, world } from './WorldBoot.ts';
+import { worldJob, landOptions, world, savedIsland } from './WorldBoot.ts';
 import { ISLAND_PEAK } from '../packages/island/land.ts';
 import type { PageParts } from './Page.ts';
 import { createCameraViews } from './CameraViews.ts';
@@ -70,6 +70,11 @@ page.titleTurn = false;
 // The bamboo leaves the wind takes off the island (world/FallingLeaves.ts), made once the world
 // exists (the test mode leaves them out): their step is a pass the pipeline declares from this list.
 island.fallingLeaves = null as FallingLeaves | null;
+
+// The record of the island the game stands on and its saves keep (game/sim/grid.ts): a saved
+// game's own, which the world was built from (WorldBoot.ts), else made from the world as generated,
+// its walkable ground the chunks' walk tiles.
+const islandOf = ( loaded: IslandParts[ 'worldCache' ] ) => savedIsland?.record ?? islandRecordOf( { ...loaded.land, land: island.land }, topFromTiles( loaded.tiles ) );
 
 const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: LOADING.element, onProgress: LOADING.progress } );
 // The scene the query names (render/RenderStages.ts `sceneOptions`), the load's and a scene jump's alike,
@@ -127,7 +132,7 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 			// the ring under the pointer while a building is placed (PlacementPreview.ts), at the scene's top
 			render.content.add( 'placement ring', () => [ render.scene.getObjectByName( 'chestPreview' ) ].filter( ( o ) => o !== undefined ) );
 			page.game = await Game.start( {
-				params, version, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, land: island.land, grids: island.worldCache.land.grids, resources: island.data.placed.resources, top: topFromTiles( island.worldCache.tiles ), height: surfaceHeights( island.data ),
+				params, version, world, scene: render.scene, camera: render.camera, canvas: render.renderer.domElement, island: islandOf( island.worldCache ), islandVersion: savedIsland?.version, saves: island.worldCache.options.plants || savedIsland !== null, land: island.land, grids: island.worldCache.land.grids, height: surfaceHeights( island.data ),
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),

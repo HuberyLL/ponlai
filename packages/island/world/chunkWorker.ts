@@ -5,7 +5,8 @@
 // itself. Any worker can run any job; a job's result depends only on what it names (the chunk, the
 // options) and the land the main thread gave this worker, never on the jobs before it.
 //
-// - `land`: the island of a seed and a size (Playability.ts `generateIsland`), the world's grids
+// - `land`: the island of a seed and a size (Playability.ts `generateIsland`), or the one a save's
+//   record holds (IslandRecord.ts; WorldLand.ts `recordedLand`), the world's grids
 //   (the terrain's rasters, the far floor's grid) and what stands on the land by the page's plant
 //   options (LandPlacement.ts: the culms, the island's plants and the stone outcrops, and the
 //   outcrops' meshes: OutcropMesh.ts), with what the main thread needs
@@ -35,11 +36,12 @@
 import { bakeChunkProbes, buildChunk, landField, landWindow, type ChunkData, type ChunkOptions, type LandField } from './Chunks.ts';
 import type { BuiltLamp, BuiltPiece } from './BuiltSolids.ts';
 import { simplifierReady } from './IslandSimplify.ts';
-import { LandLattice } from './LandLattice.ts';
+import { LAND_N, LandLattice } from './LandLattice.ts';
 import { buildFarFloor, floorCells } from './SeabedTile.ts';
 import { farHeight, openSeaBeds } from './Bathymetry.ts';
 import { meshOutcrops } from './OutcropMesh.ts';
-import { worldLand } from './WorldLand.ts';
+import { recordedLand, worldLand } from './WorldLand.ts';
+import { landIdentity, recordedPlacement, writeBits, type IslandRecord } from './IslandRecord.ts';
 import type { PlantOptions } from './LandPlacement.ts';
 import { copyTerrain } from './Terrain.ts';
 import type { WorldSize } from './IslandShape.ts';
@@ -48,11 +50,13 @@ import { fieldBounds, BED_CELL, FLOOR_CELL, type LandData } from './ChunkMerge.t
 import { openChunkStore, type ChunkStore } from './WorldCache.ts';
 import { walkLoop } from './WalkLoop.ts';
 
-/** The island of `seed` and `size`, the world's grids and what stands on it with the plant
- * `options` (WorldLand.ts), and what the main thread needs of them before the chunks. */
-export function buildLand( seed: number, size: WorldSize, options: PlantOptions = {} ): LandData {
+/** The island of `seed` and `size`, or the one a save's `record` holds, the world's grids and what
+ * stands on it with the plant `options` (WorldLand.ts), and what the main thread needs of them
+ * before the chunks. */
+export function buildLand( seed: number, size: WorldSize, options: PlantOptions = {}, record: IslandRecord | null = null ): LandData {
 
-	const { land, grids, candidate, placed, footprint } = worldLand( seed, size, options );
+	const { land, grids, candidate, area, tail, placed, footprint } = record ? recordedLand( record, options ) : worldLand( seed, size, options );
+	const identity = landIdentity( { land: record ? record.land : writeBits( LAND_N, ( i, j ) => land.has( i, j ) ), area, tail, draw: grids.terrain.draw } );
 	const open = farHeight( grids.far );
 	const near = floorCells( land, grids.far );
 	const chunks = new Int32Array( near.flat() );
@@ -73,7 +77,7 @@ export function buildLand( seed: number, size: WorldSize, options: PlantOptions 
 
 	}
 	return {
-		seed, size, candidate, land: land.toBytes(), grids, chunks, far: buildFarFloor( near, grids.far ),
+		seed, size, candidate, area, tail, identity, land: land.toBytes(), grids, chunks, far: buildFarFloor( near, grids.far ),
 		bounds, floor, beds, walk: new Float64Array( walkLoop( land ).flat() ), placed,
 		// (a land without its plants has no outcrops and no footprint)
 		outcrops: meshOutcrops( placed.outcrops, footprint! ),
@@ -85,7 +89,7 @@ export function buildLand( seed: number, size: WorldSize, options: PlantOptions 
 
 export type ChunkJob =
 	| { kind: 'init'; generator: string | null }
-	| { kind: 'land'; seed: number; size: WorldSize; key: string | null; plants: boolean; bamboo: string | null }
+	| { kind: 'land'; seed: number; size: WorldSize; island: IslandRecord | null; key: string | null; fresh: string | null; plants: boolean; bamboo: string | null }
 	| { kind: 'field'; land: Uint8Array; grids: WorldGrids; copies: number }
 	| { kind: 'use'; land: Uint8Array; field: LandField }
 	| { kind: 'chunk'; ci: number; cj: number; key: string | null; contactOcclusion: boolean; canopyShadow: boolean; plants: boolean }
@@ -131,6 +135,30 @@ function track( write: Promise<void> ): void {
 
 }
 
+/** Whether the fresh land of a name (`buildLand` from the seed) is the land a saved island's
+ * `record` builds: the same land and terrain (`identity`) and the same resources, so the placement
+ * made on the record would be this one (WorldLand.ts `recordedLand`;
+ * tools/island/verify-island-record.mjs checks the two builds equal where this holds). */
+export function freshMatches( fresh: LandData, record: IslandRecord ): boolean {
+
+	const { culms, pines, palms, shrubs, outcrops, resources } = record;
+	return fresh.identity === landIdentity( record ) && JSON.stringify( recordedPlacement( fresh.placed ) ) === JSON.stringify( { culms, pines, palms, shrubs, outcrops, resources } );
+
+}
+
+// A saved island's land from the fresh land of its name in the cache (`fresh`), where that is the
+// record's (`freshMatches`); stored under the record's key too.
+async function freshOf( cache: ChunkStore, job: Extract<ChunkJob, { kind: 'land' }> ): Promise<LandData | undefined> {
+
+	const record = job.island;
+	if ( ! record || job.fresh === null ) return undefined;
+	const fresh = await cache.read<LandData>( job.fresh );
+	if ( ! fresh || ! freshMatches( fresh, record ) ) return undefined;
+	track( cache.write( job.key!, fresh ) );
+	return fresh;
+
+}
+
 async function run( job: ChunkJob ): Promise<void> {
 
 	switch ( job.kind ) {
@@ -142,9 +170,9 @@ async function run( job: ChunkJob ): Promise<void> {
 		case 'land': {
 
 			const cache = job.key !== null ? await store : null;
-			const hit = cache ? await cache.read<LandData>( job.key! ) : undefined;
+			const hit = cache ? await cache.read<LandData>( job.key! ) ?? await freshOf( cache, job ) : undefined;
 			if ( hit ) { post( { kind: 'land', data: hit, cache: 'hit' } ); break; }
-			const data = buildLand( job.seed, job.size, { plants: job.plants, bamboo: job.bamboo } );
+			const data = buildLand( job.seed, job.size, { plants: job.plants, bamboo: job.bamboo }, job.island );
 			if ( cache ) track( cache.write( job.key!, data ) );
 			post( { kind: 'land', data, cache: cache ? 'miss' : job.key !== null ? 'error' : 'off' } );
 			break;

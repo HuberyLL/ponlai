@@ -13,9 +13,11 @@
 //   is itself (`007` is 7); any other text is its FNV-1a hash over the UTF-16 code units. An empty
 //   text is not a seed: the create page draws a random one (`randomSeed`, nine digits, which shows
 //   as itself) and the URL option takes its default.
-// - The generator's version (`WORLD_GENERATOR.version`) is what a save records so that it is only
-//   ever loaded on the world it was played on: a change to the generator that makes another world
-//   of some name raises it. `WORLD_GENERATOR.sources` pins the generator's sources (the files the
+// - The generator's version (`WORLD_GENERATOR.version`) is what a save records of the generator
+//   that made its island: a change to the generator that makes another world of some name raises
+//   it. A save keeps its island (IslandRecord.ts) and is built from it, whatever the version; the
+//   version decides only whether a save from before the island was kept, which holds its world's
+//   name alone, is read (game/save.ts). `WORLD_GENERATOR.sources` pins the generator's sources (the files the
 //   chunk worker imports, hashed as tools/repo/vite-world-generator.mjs hashes them), so a change to
 //   them fails tools/island/verify-world-seed.mjs until the version is raised or the change is
 //   recorded as one that makes the same worlds.
@@ -26,7 +28,7 @@ import { isWorldSize, type WorldSize } from './IslandShape.ts';
 
 /** The generator's version, which a save records, and the hash of its sources this version was
  * recorded at (see the header). */
-export const WORLD_GENERATOR = { version: 26, sources: 'eca9badd39b77cb99a835a735b746e4c' } as const;
+export const WORLD_GENERATOR = { version: 26, sources: '04401a8d145f1d517e18d7cb01e4931d' } as const;
 
 /** The longest seed text (UTF-16 code units). */
 export const SEED_LENGTH = 64;

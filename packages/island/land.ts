@@ -1,7 +1,8 @@
 // The island's headless entry point: the land, a world's name, islanders' ages and the look's numbers.
 //
 // The island's headless entry point: the land's shapes, a world's name (its seed and size) and the
-// generator's version, the roster of the land's resources (world/Resources.ts), the world's map's
+// generator's version, the roster of the land's resources (world/Resources.ts), the record a save
+// keeps of its island (world/IslandRecord.ts), the world's map's
 // kinds (the loading screen's), the islanders' ages, the island's numbers for the render
 // pipeline's look (island/look/), its URL options (IslandSettings.ts) and its part of the quality
 // (IslandQuality.ts). All of these load without three.js: the headless game plays on them in node,
@@ -18,6 +19,8 @@ export { ISLAND_SETTINGS } from './IslandSettings.ts';
 export { LAND } from './world/LandLattice.ts';
 export type { LandLattice } from './world/LandLattice.ts';
 export type { Resource } from './world/Resources.ts';
+export { islandRecord, readIsland, recordWalk } from './world/IslandRecord.ts';
+export type { IslandRecord } from './world/IslandRecord.ts';
 export { ISLAND_PEAK, buildFootprint, landHeight, walkableAt } from './world/WorldShapes.ts';
 export { landStart } from './world/Terrain.ts';
 export type { Footprint, HeightFn, WorldGrids } from './world/WorldShapes.ts';

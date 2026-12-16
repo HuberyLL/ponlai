@@ -18,6 +18,9 @@
 // The walk is textual on purpose: it needs no loader hooks, and it sees the modules a run loads on
 // paths it did not take this time (a specifier it cannot resolve, as in a comment, is left out).
 //
+// A verifier that reads data files no import names (a folder of fixtures it lists) passes their
+// absolute paths (`data`), which the key holds as it holds the sources, each file's bytes.
+//
 // `check()` prints one line and exits 0 when a pass with the same key is recorded; `record()` is
 // called once the verifier has passed, so a failure, an exception or an interrupted run records
 // nothing. Records live in the main checkout's artifacts/verify-cache/ (git-ignored), found through
@@ -160,12 +163,12 @@ export function passRecord( parts ) {
 
 }
 
-export function verifyCache( scriptUrl ) {
+export function verifyCache( scriptUrl, data = [] ) {
 
 	const script = fileURLToPath( scriptUrl );
 	const name = relative( ROOT, script );
 	const args = process.argv.slice( 2 ).filter( ( a ) => a !== '--force' );
-	const files = sourceGraph( script );
+	const files = [ ...sourceGraph( script ), ...data.map( ( file ) => relative( ROOT, file ) ) ];
 	const lines = [ `node ${ process.version }`, `script ${ name }`, `args ${ JSON.stringify( args ) }` ];
 	for ( const file of files ) lines.push( `${ file } ${ sha256( runtimeText( file ) ) }` );
 	const key = sha256( lines.join( '\n' ) );

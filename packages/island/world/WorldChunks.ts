@@ -25,9 +25,16 @@
 //   whatever order the workers finish in, and the same as the node tools' serial path
 //   (tools/island/world-node.mjs).
 // - Cache keys: a format version, the generator's hash (tools/repo/vite-world-generator.mjs: every
-//   source the worker imports), the options (the seed and the size among them), the browser and the
-//   chunk. The land's key holds the groves' look too (`bamboo`), which only the land's job reads
-//   (its placement, LandPlacement.ts); `plants` reaches the land's job and every chunk's.
+//   source the worker imports), what the record is made from, and the browser. The land's: the
+//   seed, the size, `plants` and the groves' look (`bamboo`), which only the land's job reads (its
+//   placement, LandPlacement.ts), and for a saved island the hash of its record (IslandRecord.ts),
+//   which it is built from instead: where that misses, the land's job takes the fresh land of the
+//   save's name if the cache holds it and it holds the record's land and resources (as a new game
+//   and its first 继续 do), so a saved island costs no second land while the generator is the same.
+//   A chunk's: its land's name (IslandRecord.ts `landIdentity`: the
+//   lattice and what its terrain is built from, which the land's job returns), its options and the
+//   chunk; a chunk reads nothing else of the land, so a saved island shares its chunks with the
+//   fresh one of its seed while the generator is the same.
 //   `worldCache=off` (WorldStart.ts) builds every chunk and stores none.
 // - Eviction: once every chunk has arrived, one worker gets a `keep` job with this load's keys (the
 //   land's first), and the cache keeps only the records of this land and the one loaded before it
@@ -39,12 +46,13 @@ import { landCentroid } from './WorldShapes.ts';
 import { LandLattice } from './LandLattice.ts';
 import type { ChunkData, ChunkOptions } from './Chunks.ts';
 import { cacheBrowser } from './WorldCache.ts';
+import { textHash } from './IslandRecord.ts';
 import type { ChunkJob, ChunkReply, CacheResult } from './chunkWorker.ts';
 import type { WorldData, WorldOptions } from './types.ts';
 import { CANOPY_SHADE } from '../../render/index.ts';
 
 // bumped whenever what a record holds changes without the generator's sources changing
-const CACHE_FORMAT = 8;
+const CACHE_FORMAT = 9;
 // the chunk's side (m): Chunks.ts S
 const CHUNK = 16;
 
@@ -100,19 +108,25 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 
 	// eslint-disable-next-line ponlai/scene-clock -- the load's timings, a readout
 	const t0 = performance.now();
-	const { worldSeed = 1, worldSize = 'medium', contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true, bamboo = null } = options;
+	const { worldSeed = 1, worldSize = 'medium', island = null, contactOcclusion = true, canopyShadow = CANOPY_SHADE, plants = true, bamboo = null } = options;
 	const generator = cache ? WORLD_GENERATOR_HASH : null;
-	const key = ( ...parts: unknown[] ) => generator === null ? null
-		: JSON.stringify( [ CACHE_FORMAT, generator, { worldSeed, worldSize, contactOcclusion, canopyShadow, plants }, cacheBrowser(), ...parts ] );
-	// (the land's placement reads the groves' look too)
-	const landKey = key( 'land', { bamboo } );
+	const named = ( ...parts: unknown[] ) => generator === null ? null : JSON.stringify( [ CACHE_FORMAT, generator, ...parts, cacheBrowser() ] );
+	// (the land's placement reads the groves' look too; a saved island is named by its record)
+	const landKey = named( 'land', { worldSeed, worldSize, plants, bamboo, island: island && textHash( JSON.stringify( island ) ) } );
+	// the fresh land of its name, which a saved island's job takes where it holds the record's land
+	// and resources (the generator unchanged since the save: chunkWorker.ts)
+	const freshKey = island ? named( 'land', { worldSeed, worldSize, plants, bamboo, island: null } ) : null;
+	// a chunk's, by its land's name (the land's job gives it), which a saved island and the fresh
+	// one it was saved from share
+	const key = ( ci: number, cj: number ) => named( 'chunk', { land: land!.identity, contactOcclusion, canopyShadow, plants }, ci, cj );
 	const threads = wanted ?? Math.min( 6, Math.max( 1, ( navigator.hardwareConcurrency || 4 ) - 2 ) );
+	let land: LandData | null = null;
 
 	return new Promise( ( resolve, reject ) => {
 
 		const pool: Slot[] = [];
 		let settled = false;
-		let land: LandData | null = null, landCache: CacheResult = 'off', field = false, fieldAsked = false;
+		let landCache: CacheResult = 'off', field = false, fieldAsked = false;
 		// every chunk by its key; those not yet asked for, nearest first; those that missed the cache
 		// before the field came
 		const chunks = new Map<string, Pending>(), queue: Pending[] = [], needs: Pending[] = [];
@@ -275,7 +289,7 @@ export function loadWorld( options: WorldOptions = {}, { cache = true, pivot, pr
 			pool.push( slot );
 
 		}
-		send( pool[ 0 ], { kind: 'land', seed: worldSeed, size: worldSize, key: landKey, plants, bamboo } );
+		send( pool[ 0 ], { kind: 'land', seed: worldSeed, size: worldSize, island, key: landKey, fresh: freshKey, plants, bamboo } );
 
 	} );
 

@@ -20,6 +20,11 @@ folder alone; the root `AGENTS.md` holds the rules every change follows.
   swimmers still gets its groups on worlds of every size; run it after a change to the sea floor
   or to the sea's life (`packages/island/life/`).
 - A world is named by its seed's text and size (`packages/island/world/WorldSeed.ts`), and a save
-  records the generator's version. A change to the generator's sources records their new hash in
-  `WORLD_GENERATOR.sources`, and raises `WORLD_GENERATOR.version` when it changes the world of
-  some name (`verify-world-seed`, which `npm run check` runs and which prints the hash).
+  keeps a record of its island (`packages/island/world/IslandRecord.ts`), built from it on load. A
+  change to the generator's sources records their new hash in `WORLD_GENERATOR.sources`, and raises
+  `WORLD_GENERATOR.version` when it changes the world of some name (`verify-world-seed`, which
+  `npm run check` runs and which prints the hash). A change must leave every kept record standing
+  on the island built from it (`verify-island-record`, run by `npm run check`; its folder's README
+  says what to do when it fails). After a change to how the page hands a saved record to the
+  world and the game (`app/WorldBoot.ts`, `app/main.ts`, `packages/game/Game.ts`), run
+  `tools/game/verify-saved-island.mjs` by hand.

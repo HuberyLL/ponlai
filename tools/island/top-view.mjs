@@ -127,7 +127,7 @@ import { encodePng } from '../kit/png.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { LAND_RADIUS, WORLD_SIZES, isWorldSize } from '../../packages/island/world/IslandShape.ts';
 import { candidate, candidateSeed, generateIsland, CHECKS } from '../../packages/island/world/Playability.ts';
-import { buildTerrain, drawTerrain, surfaceOf, SURFACES, TERRAIN_HALF, terrainAt, terrainSample } from '../../packages/island/world/Terrain.ts';
+import { buildTerrain, drawTerrain, surfaceOf, SURFACES, TERRAIN_HALF, terrainAt, terrainSample, terrainShapeOf } from '../../packages/island/world/Terrain.ts';
 import { reefAt, reefSample } from '../../packages/island/world/Reef.ts';
 import { buildFarGrid } from '../../packages/island/world/Bathymetry.ts';
 import { floorCells } from '../../packages/island/world/SeabedTile.ts';
@@ -200,7 +200,7 @@ function island( seed, size ) {
 	const t0 = performance.now();
 	const made = opts.raw ? { seed, size, candidate: 0, tries: 1, ...candidate( candidateSeed( seed, 0 ), size ) } : generateIsland( seed, size );
 	const ms = performance.now() - t0;
-	const grids = opts.around ? buildTerrain( made.shape, drawTerrain( candidateSeed( seed, made.candidate ), made.shape, true ), made.dist ) : made.terrain;
+	const grids = opts.around ? buildTerrain( terrainShapeOf( made.shape ), drawTerrain( candidateSeed( seed, made.candidate ), made.shape, true ), made.dist ) : made.terrain;
 	const dist = made.dist, s = terrainSample(), r = reefSample();
 	const sample = ( x, z ) => terrainAt( grids, dist( x, z ), x, z, s );
 	// (the reef there, from the terrain's sample there: it overwrites the shared sample)

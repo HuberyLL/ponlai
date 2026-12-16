@@ -198,8 +198,8 @@ export interface SimSave {
  */
 export interface IslandInput {
 	land: LandLattice;
-	/** the land's resources (the island's world/Resources.ts roster: the land's record's
-	 * `placed.resources` on the page, `worldLand( ... ).placed.resources` in node), which the rules
+	/** the land's resources (the island's world/Resources.ts roster: its record's, the island's
+	 * world/IslandRecord.ts, through grid.ts `recordInput`), which the rules
 	 * keep by id (resources.ts) and whose standing blocks the ground (places.ts) */
 	resources: readonly Resource[];
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
@@ -210,6 +210,9 @@ export interface IslandInput {
 	/** the land's height (m; the app's: the world's height map); without it the grid finds it from
 	 * the land and its grids */
 	height?: HeightFn;
+	/** the game's start (a save's record of its island: IslandRecord.ts `start`); without it the grid
+	 * finds it from the land's grids (Terrain.ts `landStart`) */
+	start?: Vec2;
 }
 
 export interface GridApi {

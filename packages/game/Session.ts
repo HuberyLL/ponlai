@@ -1,6 +1,6 @@
 import { Chronicle } from './Chronicle.ts';
 import type { RecordSave } from './Chronicle.ts';
-import { readSave, writeSave } from './save.ts';
+import { playsOn, readSave, writeSave } from './save.ts';
 import { knowsThing, loadGame } from './sim/Sim.ts';
 import type { Sim } from './sim/Sim.ts';
 import { act } from './sim/agent.ts';
@@ -12,7 +12,7 @@ import { dayOf } from './sim/clock.ts';
 import { weatherIn } from './sim/weather.ts';
 import { SECONDS_PER_GAME_DAY } from './sim/types.ts';
 import type { EntityId, IslandInput } from './sim/types.ts';
-import { sameWorld, type WorldName } from '../island/land.ts';
+import { WORLD_GENERATOR, type IslandRecord, type WorldName } from '../island/land.ts';
 
 // The game around its simulation, without the browser: the record, agent, commands and save.
 //
@@ -52,9 +52,11 @@ import { sameWorld, type WorldName } from '../island/land.ts';
 // (Agent.hears) each listener keeps them until a thought takes them (`takeHeard`, `hasHeard`), and
 // is asked for one at once (Sim.think: not while one is in flight; the words then wait for the next).
 //
-// A session stands on one world, named by its seed and size (`SessionIsland.world`): its saves
-// record that name, and it reads back only a save of the same world, so a game is never loaded on
-// another island than the one it was played on.
+// A session stands on one world, named by its seed and size (`SessionIsland.world`), and on its
+// island's record (`island`: the island's world/IslandRecord.ts, which the simulation's ground and
+// roster are read from: sim/grid.ts `recordInput`): its saves keep both, and it reads back only a
+// save of the same world and island (save.ts `playsOn`), so a game is never loaded on another
+// island than the one it was played on.
 //
 // Rules: nothing here reads the browser or the wall clock: all of it is a function of the host's
 // calls, so a headless run with an agent that answers at once is reproducible byte for byte, its
@@ -64,9 +66,13 @@ import { sameWorld, type WorldName } from '../island/land.ts';
 const SPEAK = { words: { type: 'text' }, to: { type: 'audience' } } as const;
 const PLACE = { kind: { type: 'text' }, x: { type: 'number' }, z: { type: 'number' } } as const;
 
-/** The island a session stands on: what the simulation reads of it, and the world's name. */
+/** The island a session stands on: what the simulation reads of it, the world's name, the record
+ * its saves keep of the island and the version of the generator that made it (`version`: by
+ * default this build's; a saved island's, the save's `world.land`). */
 export interface SessionIsland extends IslandInput {
 	world: WorldName;
+	island: IslandRecord;
+	version?: number;
 }
 
 export class Session {
@@ -273,18 +279,18 @@ export class Session {
 	save( game: string ): string {
 
 		this.look();
-		return writeSave( this.input.world, this.sim.saved(), this.record.save(), game );
+		return writeSave( this.input.world, this.input.island, this.input.version ?? WORLD_GENERATOR.version, this.sim.saved(), this.record.save(), game );
 
 	}
 
 	/** A saved game in a save's JSON, on the island shown, to install: null when there is none, it
 	 * is not one this build reads (save.ts inspectSave, given the kinds of thing it knows) or it was
-	 * played on another world; throws when its simulation cannot be loaded. The text is parsed here,
+	 * played on another world or island; throws when its simulation cannot be loaded. The text is parsed here,
 	 * so the game shares no object with any other reading of it. */
 	read( json: string | null ): { sim: Sim; record: RecordSave } | null {
 
 		const save = readSave( json, { knows: knowsThing } );
-		return save && sameWorld( save.world, this.input.world ) ? { sim: loadGame( save, this.input ), record: save.record } : null;
+		return save && playsOn( save, this.input.world, this.input.island ) ? { sim: loadGame( save, this.input ), record: save.record } : null;
 
 	}
 

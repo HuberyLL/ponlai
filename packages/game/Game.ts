@@ -3,11 +3,12 @@ import type GUI from 'lil-gui';
 import { type DayCycle, declareSceneEvents, type Weather } from '../render/index.ts';
 import type { GameSettingsQuery } from './GameSettings.ts';
 import { FIGURE_HEIGHT, type Villager as Figure, type LookColours, type TrampleWalker } from '../island/index.ts';
-import { parseBodies, sameWorld, type Body, type HeightFn, type LandLattice, type Resource, type WorldGrids, type WorldName } from '../island/land.ts';
+import { parseBodies, type Body, type HeightFn, type IslandRecord, type LandLattice, type WorldGrids, type WorldName } from '../island/land.ts';
 import { PlayerSettings } from './settings/PlayerSettings.ts';
 import { GameUi } from './ui/GameUi.ts';
 import { knowsThing, newGame } from './sim/Sim.ts';
-import { SAVE_KEY, backupKey, inspectSave, keepsSave, readSlot, resumesSave, type SlotState } from './save.ts';
+import { IMPORT_LIMIT, REPLACED_KEY, backupKey, exportName, inspectSave, keepsSave, playsOn, readSlot, resumesSave, slotStorage, writeSlot, type SaveFailure, type SlotState } from './save.ts';
+import { recordInput } from './sim/grid.ts';
 import type { Sim } from './sim/Sim.ts';
 import type { Agent, ToolResult } from './sim/agent.ts';
 import type { SimEvent } from './sim/events.ts';
@@ -92,13 +93,17 @@ export interface GameContext {
 	camera: THREE.PerspectiveCamera;
 	/** the canvas, for the debug panel's send-to-click */
 	canvas: HTMLCanvasElement;
-	/** the land and its grids, the land's resources (its record's `placed.resources`), the walkable
-	 * ground from the world's chunks (sim/grid.ts topFromTiles) and the land's height (the world's
-	 * height map) */
+	/** the island's record (a save's, or made from the world as generated: sim/grid.ts
+	 * `islandRecordOf`), which the rules stand on and the saves keep, and the version of the
+	 * generator that made it (a save's `world.land`; this build's by default) */
+	island: IslandRecord;
+	islandVersion?: number;
+	/** whether the game may write the slot (false on a world drawn without its plants, `plants=off`,
+	 * whose record holds no resources: a save of it would keep an island without them) */
+	saves?: boolean;
+	/** the land and its grids (the island's), and the land's height (the world's height map) */
 	land: LandLattice;
 	grids: WorldGrids;
-	resources: readonly Resource[];
-	top?: Uint8Array;
 	height?: HeightFn;
 	dayCycle: DayCycle;
 	/** the app's weather: the sky the game shows, which shows the rules' weather (Weather `follow`) */
@@ -182,17 +187,21 @@ export class Game {
 	 * title's 继续, front/Front.ts); only the player's game is saved */
 	resumed = false;
 	// whether the app may write the slot: not while it holds a game of another world than the one
-	// the address named (until the player starts a new game here)
+	// the address named (until the player starts a new game here), nor once a save is imported
 	private mayWrite: boolean;
+	// the save this page imported (importSave), which nothing on the page writes over: its next
+	// load plays it
+	private imported: string | null = null;
 	/** when the game was last saved (ms since the epoch), by hand or by the app; null: not since the page loaded */
 	savedAt: number | null = null;
+	// why the last save was not written (null: it was, or none was tried)
+	private failed: SaveFailure | null = null;
 	// the hour a new game starts at: the app's (the `hour` URL option)
 	private readonly startHour: number;
 	// the next autosave (performance.now ms), the game as last saved (to skip a save of no change),
 	// and whether the last one failed (said once, not every minute)
 	private nextSave = 0;
 	private lastSaved = '';
-	private saveFailed = false;
 	// the slot's text when loading it failed: the slot then holds a save this build cannot read,
 	// kept aside before a save over it as any other
 	private unloadable: string | null = null;
@@ -203,10 +212,10 @@ export class Game {
 	private constructor( context: GameContext ) {
 
 		this.context = context;
-		this.session = new Session( { land: context.land, grids: context.grids, resources: context.resources, top: context.top, height: context.height, world: context.world } );
+		this.session = new Session( { ...recordInput( context.island, context.land, context.grids, context.height ), world: context.world, island: context.island, version: context.islandVersion } );
 		this.keeps = keepsSave( context.params );
 		const slot = this.slotOf( readSlot() );
-		this.mayWrite = context.params.has( 'new' ) || slot.kind !== 'readable' || sameWorld( slot.save.world, context.world );
+		this.mayWrite = ( context.saves ?? true ) && ( context.params.has( 'new' ) || slot.kind !== 'readable' || playsOn( slot.save, context.world, context.island ) );
 		this.startHour = context.dayCycle.hour;
 		this.bodies = parseBodies( context.params.get( 'bodies' ) );
 
@@ -239,6 +248,39 @@ export class Game {
 	get world(): WorldName {
 
 		return this.context.world;
+
+	}
+
+	/** The saved game as a file to keep or take to another browser (save.ts `exportName`): the game
+	 * played saved first where the page may write the slot, so the file holds it and its island;
+	 * null with why where the slot holds no save this build reads, or one without its island (from
+	 * before the island was saved: the next save writes it in). */
+	exportSave(): { name: string; text: string } | { why: string } {
+
+		if ( this.resumed && this.mayWrite ) this.save();
+		const text = readSlot(), slot = this.slotOf( text );
+		if ( slot.kind !== 'readable' ) return { why: slot.kind === 'empty' ? 'No saved game' : `The saved game cannot be read here (${ slot.why })` };
+		if ( ! slot.save.world.island ) return { why: 'The saved game holds no island yet: play it once, and it is saved with it' };
+		return { name: exportName( slot.save ), text: text! };
+
+	}
+
+	/** A save read from a file put in the slot, for the next load to resume (it is never this page's
+	 * game: the page saves no more over it); the slot's save is kept aside first (save.ts
+	 * REPLACED_KEY). Says what happened. */
+	importSave( text: string ): string {
+
+		if ( text.length > IMPORT_LIMIT ) return 'Not a saved game: the file is too large';
+		const slot = this.slotOf( text );
+		if ( slot.kind !== 'readable' ) return `Not a saved game this build can read (${ slot.kind === 'empty' ? 'empty' : slot.why })`;
+		// (the slot's save is kept, not one this page imported before: that one came from a file;
+		// nothing is written unless it is)
+		const old = readSlot();
+		const done = writeSlot( slotStorage(), text, old !== null && old !== this.imported ? { key: REPLACED_KEY, text: old } : null, { asideFirst: true } );
+		if ( ! done.saved ) return done.why === 'full' ? 'Could not import: the browser\'s storage is full' : 'Could not import: this browser does not allow storage here';
+		this.mayWrite = false;
+		this.imported = text;
+		return `Imported ${ slot.save.world.seed } (${ slot.save.world.size }): open the game without a seed or size in the address to play it`;
 
 	}
 
@@ -383,6 +425,7 @@ export class Game {
 	 * windows, blocked site data) or full, and then the game goes on unsaved instead of throwing. */
 	save(): string {
 
+		if ( this.imported !== null ) return 'Not saved: an imported game waits in the slot, reload to play it';
 		// what happened since the frame's look goes in too (the panel's click comes between frames)
 		return this.write( this.session.save( this.context.version ) );
 
@@ -391,31 +434,34 @@ export class Game {
 	// the slot written with a save's JSON; says whether it was
 	private write( json: string ): string {
 
-		try {
+		// a save this build cannot read, or one carried from an older format, is kept aside as it was
+		// read, never lost unseen (save.ts backupKey, the slot's one backup, let go before the save
+		// is: `writeSlot`); the slot as this page last wrote it is neither, and is not read again (a
+		// save holds its island: up to some 0.9 million characters to check)
+		const old = readSlot(), key = old === null || old === this.lastSaved ? null : backupKey( this.slotOf( old ) );
+		const done = writeSlot( slotStorage(), json, key === null ? null : { key, text: old! } );
+		if ( ! done.saved ) {
 
-			// a save this build cannot read, or one carried from an older format, is kept aside as it
-			// was read, never lost unseen (save.ts backupKey)
-			const old = readSlot(), aside = backupKey( this.slotOf( old ) );
-			if ( old !== null && aside !== null ) {
-
-				localStorage.setItem( aside, old );
-				console.warn( `The saved game was kept as ${ aside } before this save over it` );
-
-			}
-			localStorage.setItem( SAVE_KEY, json );
-			// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
-			this.savedAt = Date.now();
-			this.lastSaved = json;
-			this.saveFailed = false;
-			return 'Saved';
-
-		} catch ( error ) {
-
-			if ( ! this.saveFailed ) console.error( 'Could not save the game', error );
-			this.saveFailed = true;
-			return 'Could not save: this browser does not allow storage here, or it is full';
+			if ( this.failed === null ) console.error( `Could not save the game (${ done.why })` );
+			this.failed = done.why;
+			return done.why === 'full' ? 'Could not save: the browser\'s storage is full' : 'Could not save: this browser does not allow storage here';
 
 		}
+		if ( key !== null ) console.warn( done.kept === null ? `The saved game was not kept as ${ key }: no room beside this save` : `The saved game was kept as ${ key } before this save over it` );
+		// eslint-disable-next-line ponlai/scene-clock -- the save's time stamp, shown to the player; play does not read it
+		this.savedAt = Date.now();
+		this.lastSaved = json;
+		this.failed = null;
+		return 'Saved';
+
+	}
+
+	/** How the game's saving stands, for the interface to say: when it was last saved (ms since the
+	 * epoch; null: not since the page loaded) and why the last save, the app's own or by hand, was
+	 * not written (null: it was, or none was tried): the storage full, or refused. */
+	get saveState(): { savedAt: number | null; failed: SaveFailure | null } {
+
+		return { savedAt: this.savedAt, failed: this.failed };
 
 	}
 
@@ -449,7 +495,7 @@ export class Game {
 
 		await this.begin( newGame( this.session.island, { startHour: this.startHour, bodies: this.bodies } ) );
 		this.resumed = true;
-		this.mayWrite = true;
+		this.mayWrite = ( this.context.saves ?? true ) && this.imported === null;
 		if ( this.keeps ) this.autosave();
 		return this.keeps ? 'New game, saved over the old one' : 'New game';
 

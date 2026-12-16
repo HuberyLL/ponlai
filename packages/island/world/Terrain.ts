@@ -369,13 +369,25 @@ function spread( coast: BeachCoast, values: Float32Array[] ): Float32Array[] {
 
 }
 
+/** What of an island's shape its terrain reads: the land, its area (m^2) and the end of its sand
+ * tail (a teardrop's, at the island's scale; null without one). A save keeps these with the draw
+ * (IslandRecord.ts), so the terrain of a saved island is built again from them alone. */
+export interface TerrainShape { land: LandLattice; area: number; tail: [ number, number ] | null }
+
+/** The terrain's part of an island's shape. */
+export function terrainShapeOf( shape: Shape ): TerrainShape {
+
+	const tail = shape.draw.tail;
+	return { land: shape.land, area: shape.area, tail: tail ? [ tail.x * shape.scale, tail.z * shape.scale ] : null };
+
+}
+
 /** The world's terrain rasters, from the island's shape, the draw and the land's distance. */
-export function buildTerrain( shape: Shape, draw: TerrainDraw, dist: ( x: number, z: number ) => number ): TerrainGrids {
+export function buildTerrain( shape: TerrainShape, draw: TerrainDraw, dist: ( x: number, z: number ) => number ): TerrainGrids {
 
 	const R = Math.sqrt( shape.area / Math.PI );
 	const b = shape.land.bounds();
-	const tail = shape.draw.tail;
-	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around, draw.bare, tail && [ tail.x * shape.scale, tail.z * shape.scale ] );
+	const rule = beachCoast( dist, { x0: b.xMin - 4, z0: b.zMin - 4, x1: b.xMax + 4, z1: b.zMax + 4 }, R, draw.swell, draw.fraction, draw.around, draw.bare, shape.tail ?? undefined );
 	const d = new Float32Array( N * N );
 	for ( let j = 0; j < N; j ++ ) for ( let i = 0; i < N; i ++ ) d[ j * N + i ] = dist( - TERRAIN_HALF + i * CELL, - TERRAIN_HALF + j * CELL );
 	const [ beach, cliff ] = spread( rule, [ rule.beach, rule.cliff ] );
