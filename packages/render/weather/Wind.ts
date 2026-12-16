@@ -1,10 +1,11 @@
 import { Vector2 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Fn, clamp as clampNode, dot, floor, fract, ivec3, mix, select, sin, uint, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, clamp as clampNode, dot, floor, fract, ivec3, mix, sin, uint, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tune } from '../debug/Tune.ts';
 import { PREVAILING_HEADING, type WeatherState } from '../sky/Weather.ts';
 import type { WindLook } from '../look/Look.ts';
+import { selectFloat } from '../materials/Select.ts';
 
 // The weather's one wind, integrated on the CPU, and the wind field all vegetation moves in.
 //
@@ -298,31 +299,37 @@ function pcg( n: Node<'uint'> ): Node<'uint'> {
 
 }
 
+// One corner of the gust noise's cell: the gradient picked at lattice point `lattice + offset`
+// (wrapped) dotted with the offset from that corner to the point, `f - offset`. A layout function of
+// its own: written out in the noise, the eight corners were most of a plant's vertex shader.
+const gustCorner = Fn( ( [ lattice, f, offset ]: [ Node<'ivec3'>, Node<'vec3'>, Node<'ivec3'> ] ) => {
+
+	// the lattice point wrapped in integers, so a cell on the period's edge cannot land on the
+	// period itself through a float division's rounding
+	const period = ivec3( GUST_CELLS, GUST_CELLS, GUST_TIME_PERIOD );
+	const w = lattice.add( offset ).mod( period ).add( period ).mod( period );
+	// (WGSL's select(), not three's select(), which is an if / else that writes its operands again
+	// in each branch: three-behaviour.md, select() of large operands)
+	const h = pcg( uint( w.x ).bitXor( pcg( uint( w.y ).bitXor( pcg( uint( w.z ).add( uint( 0x2545f491 ) ) ) ) ) ) ).bitAnd( uint( 15 ) ).toVar();
+	const d = f.sub( vec3( offset ) ).toVar();
+	const a = selectFloat( h.lessThan( uint( 8 ) ), d.x, d.y ).toVar();
+	const b = selectFloat( h.lessThan( uint( 4 ) ), d.y, selectFloat( h.equal( uint( 12 ) ).or( h.equal( uint( 14 ) ) ), d.x, d.z ) ).toVar();
+	return selectFloat( h.bitAnd( uint( 1 ) ).equal( uint( 0 ) ), a, a.negate() ).add( selectFloat( h.bitAnd( uint( 2 ) ).equal( uint( 0 ) ), b, b.negate() ) );
+
+} ).setLayout( { name: 'windGustCorner', type: 'float', inputs: [ { name: 'lattice', type: 'ivec3' }, { name: 'f', type: 'vec3' }, { name: 'offset', type: 'ivec3' } ] } );
+
 // Ken Perlin's improved noise (SIGGRAPH 2002) in 3D, its lattice wrapped every GUST_CELLS cells in
 // x and y and GUST_TIME_PERIOD in z, about -1..1. Its gradients are Perlin's twelve edge vectors,
-// picked by a PCG hash of the wrapped lattice point; fixed seed, so the field is the same on every
-// load. A function of its argument alone (no uniform), so one WGSL function serves every material
-// and kernel that calls it.
+// picked by a PCG hash of the wrapped lattice point (`gustCorner`); fixed seed, so the field is the
+// same on every load. A function of its argument alone (no uniform), so one WGSL function serves
+// every material and kernel that calls it.
 const gustNoise = Fn( ( [ p ]: [ Node<'vec3'> ] ) => {
 
 	const cell = floor( p ).toVar();
 	const f = p.sub( cell ).toVar();
 	const u = f.mul( f ).mul( f ).mul( f.mul( f.mul( 6 ).sub( 15 ) ).add( 10 ) ).toVar();
-	// the lattice point wrapped in integers, so a cell on the period's edge cannot land on the
-	// period itself through a float division's rounding
-	const period = ivec3( GUST_CELLS, GUST_CELLS, GUST_TIME_PERIOD );
 	const lattice = ivec3( cell ).toVar();
-	const corner = ( x: number, y: number, z: number ) => {
-
-		const o = vec3( x, y, z );
-		const w = lattice.add( ivec3( x, y, z ) ).mod( period ).add( period ).mod( period );
-		const h = pcg( uint( w.x ).bitXor( pcg( uint( w.y ).bitXor( pcg( uint( w.z ).add( uint( 0x2545f491 ) ) ) ) ) ) ).bitAnd( uint( 15 ) );
-		const d = f.sub( o );
-		const a = select( h.lessThan( uint( 8 ) ), d.x, d.y );
-		const b = select( h.lessThan( uint( 4 ) ), d.y, select( h.equal( uint( 12 ) ).or( h.equal( uint( 14 ) ) ), d.x, d.z ) );
-		return select( h.bitAnd( uint( 1 ) ).equal( uint( 0 ) ), a, a.negate() ).add( select( h.bitAnd( uint( 2 ) ).equal( uint( 0 ) ), b, b.negate() ) );
-
-	};
+	const corner = ( x: number, y: number, z: number ) => gustCorner( lattice, f, ivec3( x, y, z ) );
 	const x00 = mix( corner( 0, 0, 0 ), corner( 1, 0, 0 ), u.x );
 	const x10 = mix( corner( 0, 1, 0 ), corner( 1, 1, 0 ), u.x );
 	const x01 = mix( corner( 0, 0, 1 ), corner( 1, 0, 1 ), u.x );

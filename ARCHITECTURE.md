@@ -116,8 +116,10 @@ through its entry points, so what it offers is a list that can be read and revie
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the
   rendered output, because the order in which materials are first built decides their shader code.
-  The game starts from what those stages built. The loading screen hears the world's chunks and
-  the assembly's stages and compiles as they complete, and draws the world's map from the chunks.
+  The water, as it is made, starts a worker that bakes its foam's lace while the assembly goes on
+  (`packages/render/ocean/LaceBake.ts`). The game starts from what those stages built. The loading
+  screen hears the world's chunks and the assembly's stages and compiles as they complete, and
+  draws the world's map from the chunks.
 - **A frame.** The assembly's tick calls the render pipeline's frame stages
   (`packages/render/FrameStages.ts`) in a fixed order, and the app's content in the slots between
   them (the island's frame stages, the game's update and draw). The assembly's own work is the
