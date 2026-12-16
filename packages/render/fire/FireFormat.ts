@@ -11,19 +11,25 @@
 // Plain code without three.js, shared by the bake (tools/render/bake-campfire.mjs, which writes the
 // asset) and the playback (fire/Campfires.ts, which reads it).
 //
-// The asset (public/effects/campfire.bin, gzipped): the bytes `PFIR`, a little-endian uint32 with the length
-// of a JSON header (`FireHeader`), the header, padding to 4 bytes, then the frames, each the box's
-// voxels x fastest, then y, then z, three bytes a voxel:
-// - the flame's glow, 0 to 1: fire-pro's glow of its flame lifetime (clamp( 5 life, 0, 1 ), full
-//   until the last fifth of a flame's life), averaged over the voxel;
-// - the flame's temperature as the heat's share h / ( h + 2 ), 0 to 1, the glow-weighted mean over
-//   the voxel: the blackbody's temperature is 800 K + this share of ( look.temperature - 800 K );
-// - the smoke's density, coded as the square root of its share of `smokeScale`, which keeps the
-//   thin wisps' precision.
+// The asset (public/effects/campfire.bin, gzipped): the bytes `PFIR`, a little-endian uint32 with
+// the length of a JSON header (`FireHeader`), the header, padding to 4 bytes, then two volumes, each its frames
+// one after the other, each frame its box's voxels x fastest, then y, then z:
+// - the flame, on the simulation's fine lattice (5 cm) in a box round where it ever glows, two
+//   bytes a voxel: its glow, 0 to 1 (fire-pro's glow of its flame lifetime, clamp( 5 life, 0, 1 ),
+//   full until the last fifth of a flame's life), and its temperature as the heat's share
+//   h / ( h + 2 ), 0 to 1: the blackbody's temperature is 800 K + this share of
+//   ( look.temperature - 800 K );
+// - the smoke, on the simulation's coarse lattice (10 cm) in a larger box, two bytes a voxel: its
+//   density, coded as the square root of its share of `smokeScale`, which keeps the thin wisps'
+//   precision, and the gas's temperature share there (the flame's averaged onto the lattice,
+//   weighted by its glow): the hot soot glows at it, which carries the flame's tips on past where
+//   its glow ends.
+// Each box is fire-pro's, in still air, and holds what the loop holds.
 // The frames loop: the last runs into the first (the bake crossfades its end into its start).
 // Beside them the header holds the look's parameters as the bake's preset set them, and each
 // frame's light: the intensity (linear rgb, the illuminance at 1 m in the volume's own radiance
-// units) and the point it is centred on (m, from the fire's foot).
+// units) and the point it is centred on (m, from the fire's foot); and each frame's bounds, the box
+// round what it holds (m, from the fire's foot).
 //
 // The flame's emission is fire-pro's (fire-emission.wgsl): a flame glowing at g absorbs g x
 // look.opacity per metre and emits the blackbody radiance of its temperature times that absorption
@@ -53,17 +59,23 @@ export interface FireLook {
 	light: number;
 }
 
-export interface FireHeader {
-	version: 1;
-	/** frames, and the frames a second they play at */
-	frames: number;
-	fps: number;
+/** A volume's lattice. */
+export interface FireLattice {
 	/** a voxel's edge (m) */
 	cell: number;
 	/** voxels per axis */
 	size: [ number, number, number ];
 	/** the box's lowest corner (m), from the fire's foot */
 	origin: [ number, number, number ];
+}
+
+export interface FireHeader {
+	version: 4;
+	/** frames, and the frames a second they play at */
+	frames: number;
+	fps: number;
+	flame: FireLattice;
+	smoke: FireLattice;
 	/** the smoke density a coded 255 stands for */
 	smokeScale: number;
 	look: FireLook;
@@ -71,21 +83,25 @@ export interface FireHeader {
 	intensity: number[];
 	/** per frame, the light's centre (m), from the fire's foot */
 	centre: number[];
+	/** per frame, the box round what it holds: its lowest and highest corners (m), from the fire's foot */
+	bounds: number[];
 }
 
 const MAGIC = 0x52494650; // 'PFIR'
 
-/** The asset's header and its voxels (frames x box x 3 bytes). */
-export function parseFire( buffer: ArrayBuffer ): { header: FireHeader; voxels: Uint8Array } {
+/** The asset's header and its volumes (frames x box x 2 bytes each). */
+export function parseFire( buffer: ArrayBuffer ): { header: FireHeader; flame: Uint8Array; smoke: Uint8Array } {
 
 	const view = new DataView( buffer );
 	if ( view.getUint32( 0, true ) !== MAGIC ) throw new Error( 'campfire asset: not a PFIR file' );
 	const length = view.getUint32( 4, true );
 	const header = JSON.parse( new TextDecoder().decode( new Uint8Array( buffer, 8, length ) ) ) as FireHeader;
 	const start = 8 + Math.ceil( length / 4 ) * 4;
-	const [ x, y, z ] = header.size;
-	const voxels = new Uint8Array( buffer, start, header.frames * x * y * z * 3 );
-	return { header, voxels };
+	if ( header.version !== 4 ) throw new Error( `campfire asset: version ${ header.version }, not 4` );
+	const count = ( l: FireLattice ) => l.size[ 0 ] * l.size[ 1 ] * l.size[ 2 ] * header.frames;
+	const flame = new Uint8Array( buffer, start, count( header.flame ) * 2 );
+	const smoke = new Uint8Array( buffer, start + flame.length, count( header.smoke ) * 2 );
+	return { header, flame, smoke };
 
 }
 

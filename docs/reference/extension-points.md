@@ -114,15 +114,15 @@ render.localLights.add( {
 
 `render.campfires` (`packages/render/fire/Campfires.ts`) draws fires baked from a fluid simulation
 and lights the scene with them. A layer places a fire with `add( foot )`, the point on the ground
-under the fire's middle, and takes every fire away with `clear()`. Each fire is a box of about
-2.4 x 4.8 x 2.4 m over its foot, and its light reaches 12 m.
+under the fire's middle, and takes every fire away with `clear()`. Each fire is a box round what its
+flame and smoke hold, at most about 2.4 x 4.8 x 2.4 m, and its light reaches 12 m.
 
 ```ts
 render.campfires.add( new THREE.Vector3( x, groundHeight, z ) );
 ```
 
 - The asset (`public/effects/campfire.bin`) loads at the first `add`; until it has, nothing draws
-  and the page is not settled.
+  and the page is not settled. The fire burns in still air: the scene's wind does not lean it.
 - At most `MAX_FIRES` (64) fires. Each starts at its own phase of the loop, by the order added.
 - The fire's flame and smoke play from the scene clock, so it declares `testMode: 'stateless'`; its
   cost is the march's samples (`campfireSteps` in `packages/render/Quality.ts`), and grows with the

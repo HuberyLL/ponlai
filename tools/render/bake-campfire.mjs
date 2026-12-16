@@ -2,12 +2,13 @@
 //
 // The campfire (packages/render/fire/Campfires.ts) plays back a fluid simulation baked once:
 // threejs-fire-pro's campfire preset (Dan Greenheck, MIT), run here in its own editor, read back as
-// dense fields and packed into public/effects/campfire.bin. fire-pro and its WGSL stay outside the
-// shipped code: this tool loads it from a clone given on the command line, in a page of its own.
+// dense fields and packed into public/effects/campfire.bin.
+// fire-pro and its WGSL stay outside the shipped code: this tool loads it from a clone given on the
+// command line, in a page of its own.
 //
 // Usage:
 //   node tools/render/bake-campfire.mjs record [--fire-pro <dir>] [--out <dir>] [--warm <steps>]
-//     [--frames <n>] [--every <steps>] [--wind] [--shots] [--port <n>]
+//     [--frames <n>] [--every <steps>] [--shots] [--port <n>]
 //   node tools/render/bake-campfire.mjs pack [--out <dir>] [--asset <file>] [options of pack below]
 //
 // Options:
@@ -17,10 +18,8 @@
 //                      artifacts/ext/threejs-fire-pro of the main checkout); read only
 //   --out <dir>        the bake's working folder (default artifacts/campfire-bake)
 //   --warm <steps>     simulation steps (1/60 s) before the first frame (default 480)
-//   --frames <n>       frames recorded (default 240)
+//   --frames <n>       frames recorded (default 150: the loop and its fade)
 //   --every <steps>    steps between frames (default 2: 30 frames a second)
-//   --wind             keep the preset's wind force (default off: the flame stands upright, and
-//                      the playback leans it by the scene's wind)
 //   --shots            also screenshots fire-pro's own rendering (night and day, near and far) into
 //                      <out>/fire-pro/, for comparison with the playback
 //   --port <n>         the port of its own Vite server (default 5631)
@@ -93,7 +92,7 @@ async function record() {
 
 	const clone = path.resolve( option( '--fire-pro', path.join( mainRoot(), 'artifacts', 'ext', 'threejs-fire-pro' ) ) );
 	if ( ! existsSync( path.join( clone, 'editor', 'runtime.ts' ) ) ) throw new Error( `no fire-pro clone at ${ clone }` );
-	const warm = Number( option( '--warm', 480 ) ), count = Number( option( '--frames', 240 ) ), every = Number( option( '--every', 2 ) );
+	const warm = Number( option( '--warm', 480 ) ), count = Number( option( '--frames', 150 ) ), every = Number( option( '--every', 2 ) );
 	mkdirSync( RAW, { recursive: true } );
 	const { createServer } = await import( 'vite' );
 	const { chromium } = await import( 'playwright' );
@@ -144,7 +143,7 @@ async function record() {
 		page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( m.text() ); } );
 		await page.goto( `${ server.resolvedUrls.local[ 0 ] }__bake-campfire/page` );
 		await page.waitForFunction( () => window.bake !== undefined, null, { timeout: 120000 } );
-		const facts = await page.evaluate( ( o ) => window.bake.start( o ), { wind: flag( '--wind' ), box: BOX } );
+		const facts = await page.evaluate( ( o ) => window.bake.start( o ), { box: BOX } );
 		console.log( `fire-pro: voxel ${ facts.voxel } m, bricks ${ facts.brickCells } cells, smoke ${ facts.smokeBrickCells }, forces ${ facts.forces.join( ', ' ) }` );
 		for ( let done = 0; done < warm; done += 60 ) {
 

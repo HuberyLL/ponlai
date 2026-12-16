@@ -17,7 +17,7 @@ import { tuneApply } from '../debug/Tune.ts';
 import type { LocalLightKind, LocalSourceSpec } from '../lighting/LocalLights.ts';
 import { overlayVelocity, velocityOutput } from '../post/Motion.ts';
 import type { SceneLatents } from '../post/ExtraPass.ts';
-import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader } from './FireFormat.ts';
+import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLattice } from './FireFormat.ts';
 
 // Campfires: a baked fluid simulation's flame and smoke played back in a loop, ray-marched in boxes over the scene.
 //
@@ -28,24 +28,27 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader } from './Fi
 // by tools/render/bake-campfire.mjs into the asset fire/FireFormat.ts describes
 // (effects/campfire.bin). The simulation itself never runs in the page.
 //
-// - The volume: each frame of the loop a box of voxels (10 cm), three bytes each: the flame's glow,
-//   its temperature and the smoke's density. The frames lie side by side in one 3D texture (an
+// - The volume: each frame of the loop two boxes of voxels, two bytes each: the flame's glow and
+//   temperature on the simulation's fine lattice (5 cm), the smoke's density and the gas's
+//   temperature on its coarse one (10 cm). Each box's frames lie side by side in a 3D texture (an
 //   atlas of tiles in x and z, each tile one frame), sampled with its filter, clamped half a voxel
 //   inside its tile so a frame never bleeds into the next.
+// - The air is still: the bake is the fire without wind, and the scene's wind does not lean it.
 // - The clock: the frame is the scene clock's (`update`'s `time`) at the bake's rate, wrapped round
 //   the loop; each fire starts at its own phase (the golden ratio's multiples of its index, so two
 //   fires side by side do not flicker together), and the march mixes the two frames on either side
 //   of the moment. So a paused frame is a function of the scene clock alone: a fresh load and a scene
 //   jump draw the same fire (testMode 'stateless'), and a fire in sight changes nothing by its
 //   history.
-// - The march: each fire's box is drawn as its back faces, without the depth test, so a fragment
-//   runs once wherever the box covers the screen, the camera inside it too. Its ray from the camera
-//   enters the box (or starts at the eye) and leaves it, or ends at the nearest surface the frame
-//   drew (the surface depth resolve's view z: the land, the sea, anything opaque), and takes
-//   `campfireSteps` samples along that span (Quality.ts, by tier), each offset by an interleaved
-//   gradient noise of the pixel (a still pattern, so a paused frame is the same frame). It integrates
-//   the emission and the in-scattered light over each step under Beer's law and stops once the
-//   light left behind falls under half a percent. The fire writes no depth; the haze over it is the
+// - The march: each fire's box, round what its two frames hold (the header's bounds), is drawn as its back faces, without the depth test, so a fragment runs once wherever
+//   the box covers the screen, the camera inside it too. Its ray from the camera enters the box (or
+//   starts at the eye) and leaves it, or ends at the nearest surface the frame drew (the surface
+//   depth resolve's view z: the land, the sea, anything opaque), and steps FINE apart inside the
+//   flame's box and COARSE past it, at most `campfireSteps` steps (Quality.ts, by tier; fewer, and
+//   every step is longer alike), the first offset by an interleaved gradient noise of the pixel (a
+//   still pattern, so a paused frame is the same frame). The flame's atlas is read only inside its
+//   box. It integrates the emission and the in-scattered light over each step under Beer's law and
+//   stops once the light left behind falls under half a percent. The fire writes no depth; the haze over it is the
 //   haze over the surface behind it.
 // - The flame (fire-pro's fire-emission.wgsl): a flame glowing at g absorbs g x opacity per metre
 //   and emits that absorption times the blackbody radiance of its temperature (Kirchhoff's law),
@@ -74,8 +77,6 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader } from './Fi
 //   has, nothing draws and the settled signal waits (`pending`).
 // - Under the temporal modes the fire keeps the velocity under it (Motion.ts overlayMRT) and raises
 //   the reactive weight by its opacity, so the resolve trusts its history less where it burns.
-//
-// Wind does not bend it: the bake is upright (bake-campfire.mjs leaves out the preset's wind).
 
 /** The most fires drawn at once (a fixed capacity keeps one shader: three-behaviour.md, Instance matrices). */
 export const MAX_FIRES = 64;
@@ -91,17 +92,22 @@ const DISPLAY = 1 / 100;
 const OPAQUE = 0.005;
 /** The near field's softening of the fire's light on its own smoke (m^2). */
 const SOFT = 0.25;
+/** The march's step (m): in the flame's box, under its voxel (5 cm), so the jittered samples
+ * resolve it; past it, through the smoke alone, its voxel's (10 cm). */
+const FINE = 0.04;
+const COARSE = 0.1;
 
 /** What the campfires declare (Extensions.ts): their cost's setting and their test-mode behaviour. */
 export const CAMPFIRE_DECLARATIONS: Declarations = { cost: 'campfireSteps', testMode: 'stateless' };
 
 type V3 = THREE.Node<'vec3'>;
 
-// a Data3DTexture of RGBA8, linearly filtered: the atlas's format (a placeholder until the asset loads)
+// a Data3DTexture of two bytes a voxel, linearly filtered: an atlas's format (a placeholder until
+// the asset loads)
 function atlasTexture( data: Uint8Array, width: number, height: number, depth: number ): THREE.Data3DTexture {
 
 	const t = new THREE.Data3DTexture( data, width, height, depth );
-	t.format = THREE.RGBAFormat;
+	t.format = THREE.RGFormat;
 	t.type = THREE.UnsignedByteType;
 	t.minFilter = t.magFilter = THREE.LinearFilter;
 	t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
@@ -128,6 +134,66 @@ function tableTexture( table: Float32Array ): THREE.DataTexture {
 
 interface Fire { foot: THREE.Vector3; phase: number }
 
+// a lattice's atlas as loaded: the frames side by side in a 3D texture, tiles in x and z, each a frame
+interface Atlas { texture: THREE.Data3DTexture; size: THREE.Vector3; atlasSize: THREE.Vector3; tiles: number; cell: number; origin: THREE.Vector3 }
+
+function atlasOf( header: FireLattice, frames: number, bytes: Uint8Array ): Atlas {
+
+	const [ sx, sy, sz ] = header.size;
+	const tiles = Math.ceil( Math.sqrt( frames ) );
+	const rows = Math.ceil( frames / tiles );
+	const width = sx * tiles, depth = sz * rows;
+	const atlas = new Uint8Array( width * sy * depth * 2 );
+	const per = sx * sy * sz;
+	for ( let f = 0; f < frames; f ++ ) {
+
+		const x0 = ( f % tiles ) * sx, z0 = Math.floor( f / tiles ) * sz;
+		for ( let z = 0; z < sz; z ++ ) for ( let y = 0; y < sy; y ++ ) {
+
+			const from = ( f * per + ( z * sy + y ) * sx ) * 2;
+			atlas.set( bytes.subarray( from, from + sx * 2 ), ( ( ( z0 + z ) * sy + y ) * width + x0 ) * 2 );
+
+		}
+
+	}
+	return {
+		texture: atlasTexture( atlas, width, sy, depth ), size: new THREE.Vector3( sx, sy, sz ),
+		atlasSize: new THREE.Vector3( width, sy, depth ), tiles, cell: header.cell, origin: new THREE.Vector3().fromArray( header.origin ),
+	};
+
+}
+
+// the bake as loaded: its header, its two atlases, its mean light (intensity) and the light's mean
+// centre (m, from the foot)
+interface Bake { header: FireHeader; flame: Atlas; smoke: Atlas; light: THREE.Vector3; centre: THREE.Vector3 }
+
+// a lattice's uniforms: its texture, voxels per frame, its size in voxels, tiles a row, a voxel's
+// edge (m) and the box's corner from the foot (m)
+function lattice() {
+
+	return {
+		atlas: texture3D( atlasTexture( new Uint8Array( 2 ), 1, 1, 1 ) ),
+		size: uniform( new THREE.Vector3( 1, 1, 1 ) ),
+		atlasSize: uniform( new THREE.Vector3( 1, 1, 1 ) ),
+		tiles: uniform( 1 ),
+		cell: uniform( 0.1 ),
+		origin: uniform( new THREE.Vector3() ),
+	};
+
+}
+type Lattice = ReturnType<typeof lattice>;
+
+function setLattice( l: Lattice, a: Atlas ): void {
+
+	l.atlas.value = a.texture;
+	l.size.value.copy( a.size );
+	l.atlasSize.value.copy( a.atlasSize );
+	l.tiles.value = a.tiles;
+	l.cell.value = a.cell;
+	l.origin.value.copy( a.origin );
+
+}
+
 /** The campfires: their draw (`group`, in the rain's scene), their light (`lights`) and their placement (`add`). */
 export class Campfires {
 
@@ -135,44 +201,41 @@ export class Campfires {
 	readonly group = new THREE.Group();
 	/** their light, registered on the local lights by the stage that makes them */
 	readonly lights: LocalLightKind;
-	/** the asset's header, once loaded */
-	header: FireHeader | null = null;
+	/** the bake, once it has loaded */
+	bake: Bake | null = null;
 	private readonly fires: Fire[] = [];
 	private readonly mesh: THREE.InstancedMesh;
+	// per fire: its foot and the moment's first frame; the box to march (m, from the foot) and the
+	// moment's weight of the second frame; the box's top corner and the second frame
 	private readonly instance = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
+	private readonly low = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
+	private readonly high = new THREE.InstancedBufferAttribute( new Float32Array( MAX_FIRES * 4 ), 4 );
 	private loading: Promise<void> | null = null;
-	// the moment in the loop, in frames (0 to the loop's length), and the intensities by frame
+	// the moment in the loop, in frames (0 to the loop's length)
 	private clock = 0;
 	private readonly order: number[] = [];
 	private readonly lift: number;
 	private stops = 0;
 	private lightStops = 0;
-	// the bake's mean light, intensity and centre
-	private readonly mean = { light: new THREE.Vector3(), centre: new THREE.Vector3() };
 	private readonly u = {
-		atlas: texture3D( atlasTexture( new Uint8Array( 4 ), 1, 1, 1 ) ),
+		flame: lattice(),
+		smoke: lattice(),
+		smokeScale: uniform( 0 ),
+		// the bake's mean light on the smoke (scene units) and its centre (m, from the foot)
+		light: uniform( new THREE.Vector3() ),
+		centre: uniform( new THREE.Vector3() ),
+		// the flame's box (m, from the foot)
+		flameLow: uniform( new THREE.Vector3() ),
+		flameHigh: uniform( new THREE.Vector3() ),
 		table: texture( tableTexture( new Float32Array( 8 ) ) ),
 		surface: texture( new THREE.Texture() ),
-		// voxels per frame; the atlas's size in voxels; tiles a row; frames
-		size: uniform( new THREE.Vector3( 1, 1, 1 ) ),
-		atlasSize: uniform( new THREE.Vector3( 1, 1, 1 ) ),
-		tiles: uniform( 1 ),
-		frames: uniform( 1 ),
-		clock: uniform( 0 ),
-		// a voxel's edge (m), the box's corner from the foot (m)
-		cell: uniform( 0.1 ),
-		origin: uniform( new THREE.Vector3() ),
 		steps: uniform( 64, 'int' ),
-		// the look: the flame's opacity, brightness and the soot's glow; the smoke's density and its scale's
+		// the look: the flame's opacity, brightness and the soot's glow; the smoke's density
 		optics: uniform( new THREE.Vector4( 1, 1, 1, 1 ) ),
-		smokeScale: uniform( 0 ),
 		albedo: uniform( new THREE.Vector3() ),
 		anisotropy: uniform( 0 ),
 		// the bake's radiance to the scene's
 		gain: uniform( 0 ),
-		// the fire's mean light on its smoke: intensity (scene units) and centre from the foot (m)
-		light: uniform( new THREE.Vector3() ),
-		centre: uniform( new THREE.Vector3() ),
 	};
 	private sky: V3 = vec3( 0 );
 	private keyDirection: V3 = vec3( 0, 1, 0 );
@@ -284,10 +347,10 @@ export class Campfires {
 
 	}
 
-	/** The asset is still loading: the settled signal waits (post/Settled.ts). */
+	/** The assets are still loading: the settled signal waits (post/Settled.ts). */
 	get pending(): boolean {
 
-		return this.loading !== null && this.header === null;
+		return this.loading !== null && this.bake === null;
 
 	}
 
@@ -299,58 +362,76 @@ export class Campfires {
 
 	}
 
-	/** Once a frame, before the local lights read their sources: the moment in the loop from the scene
-	 * clock `time` (s), and the boxes in order from the camera, far to near. */
+	/** Once a frame, before the local lights read their sources: the moment in the loop from the
+	 * scene clock `time` (s), and the boxes in order from the camera, far to near. */
 	update( time: number, camera: THREE.Camera ): void {
 
-		const h = this.header;
-		const shown = h !== null && this.fires.length > 0;
+		const bake = this.bake;
+		const shown = bake !== null && this.fires.length > 0;
 		this.mesh.visible = shown;
 		if ( ! shown ) return;
-		const frames = h.frames;
+		const h = bake.header, frames = h.frames;
 		this.clock = ( ( time * h.fps ) % frames + frames ) % frames;
-		this.u.clock.value = this.clock;
 		const eye = camera.position;
 		this.order.length = 0;
 		for ( let i = 0; i < this.fires.length; i ++ ) this.order.push( i );
 		const far = ( i: number ) => this.fires[ i ].foot.distanceToSquared( eye );
 		this.order.sort( ( a, b ) => far( b ) - far( a ) || a - b );
-		const m = new THREE.Matrix4(), extent = new THREE.Vector3( h.size[ 0 ], h.size[ 1 ], h.size[ 2 ] ).multiplyScalar( h.cell );
-		const middle = new THREE.Vector3();
-		const data = this.instance.array as Float32Array;
+		// each fire's box: what its two frames hold
+		const m = new THREE.Matrix4(), lo = new THREE.Vector3(), hi = new THREE.Vector3(), middle = new THREE.Vector3(), extent = new THREE.Vector3();
+		const data = this.instance.array as Float32Array, low = this.low.array as Float32Array, high = this.high.array as Float32Array;
+		const pad = h.flame.cell;
 		this.order.forEach( ( index, slot ) => {
 
 			const fire = this.fires[ index ];
-			middle.set( h.origin[ 0 ], h.origin[ 1 ], h.origin[ 2 ] ).addScaledVector( extent, 0.5 ).add( fire.foot );
+			const f = ( this.clock + fire.phase * frames ) % frames;
+			const a = Math.floor( f ), b = ( a + 1 ) % frames, w = f - a;
+			lo.setScalar( Infinity ); hi.setScalar( - Infinity );
+			for ( const k of [ a, b ] ) for ( let c = 0; c < 3; c ++ ) {
+
+				lo.setComponent( c, Math.min( lo.getComponent( c ), h.bounds[ k * 6 + c ] - pad ) );
+				hi.setComponent( c, Math.max( hi.getComponent( c ), h.bounds[ k * 6 + 3 + c ] + pad ) );
+
+			}
+			extent.subVectors( hi, lo );
+			middle.addVectors( lo, hi ).multiplyScalar( 0.5 ).add( fire.foot );
 			m.makeScale( extent.x, extent.y, extent.z ).setPosition( middle );
 			this.mesh.setMatrixAt( slot, m );
-			data.set( [ fire.foot.x, fire.foot.y, fire.foot.z, fire.phase * frames ], slot * 4 );
+			data.set( [ fire.foot.x, fire.foot.y, fire.foot.z, a ], slot * 4 );
+			low.set( [ lo.x, lo.y, lo.z, w ], slot * 4 );
+			high.set( [ hi.x, hi.y, hi.z, b ], slot * 4 );
 
 		} );
 		this.mesh.count = this.fires.length;
 		this.mesh.instanceMatrix.clearUpdateRanges();
 		this.mesh.instanceMatrix.addUpdateRange( 0, this.fires.length * 16 );
 		this.mesh.instanceMatrix.needsUpdate = true;
-		this.instance.clearUpdateRanges();
-		this.instance.addUpdateRange( 0, this.fires.length * 4 );
-		this.instance.needsUpdate = true;
+		for ( const attribute of [ this.instance, this.low, this.high ] ) {
+
+			attribute.clearUpdateRanges();
+			attribute.addUpdateRange( 0, this.fires.length * 4 );
+			attribute.needsUpdate = true;
+
+		}
 
 	}
 
 	// each fire's light at the moment: the bake's two frames either side of it mixed
 	private sources(): LocalSourceSpec[] {
 
-		const h = this.header;
-		if ( ! h ) return [];
-		const gain = this.u.gain.value;
+		const bake = this.bake;
+		if ( ! bake ) return [];
+		const h = bake.header;
+		const gain = this.u.gain.value * h.look.light * 2 ** this.lightStops;
+		const frames = h.frames;
 		return this.fires.map( ( fire ) => {
 
-			const f = ( this.clock + fire.phase * h.frames ) % h.frames;
-			const a = Math.floor( f ), b = ( a + 1 ) % h.frames, w = f - a;
-			const at = ( list: number[], c: number ) => ( list[ a * 3 + c ] * ( 1 - w ) + list[ b * 3 + c ] * w );
+			const f = ( this.clock + fire.phase * frames ) % frames;
+			const a = Math.floor( f ), b = ( a + 1 ) % frames, w = f - a;
+			const at = ( list: 'centre' | 'intensity', c: number ) => h[ list ][ a * 3 + c ] * ( 1 - w ) + h[ list ][ b * 3 + c ] * w;
 			return {
-				position: new THREE.Vector3( at( h.centre, 0 ), at( h.centre, 1 ), at( h.centre, 2 ) ).add( fire.foot ),
-				intensity: new THREE.Vector3( at( h.intensity, 0 ), at( h.intensity, 1 ), at( h.intensity, 2 ) ).multiplyScalar( gain * h.look.light * 2 ** this.lightStops ),
+				position: new THREE.Vector3( at( 'centre', 0 ), at( 'centre', 1 ), at( 'centre', 2 ) ).add( fire.foot ),
+				intensity: new THREE.Vector3( at( 'intensity', 0 ), at( 'intensity', 1 ), at( 'intensity', 2 ) ).multiplyScalar( gain ),
 				range: RANGE,
 			};
 
@@ -358,45 +439,14 @@ export class Campfires {
 
 	}
 
-	// the asset: the atlas, the blackbody table and the look's uniforms
+	// the bake: its atlases, and its mean light and the light's mean centre, for the light on the
+	// smoke; the blackbody table and the look's uniforms
 	private async load(): Promise<void> {
 
 		const response = await fetchAsset( 'effects/campfire.bin' );
 		if ( ! response.ok || ! response.body ) throw new Error( `campfire: HTTP ${ response.status }` );
 		const bytes = await new Response( response.body.pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer();
-		const { header, voxels } = parseFire( bytes );
-		const [ sx, sy, sz ] = header.size;
-		const tiles = Math.ceil( Math.sqrt( header.frames ) );
-		const rows = Math.ceil( header.frames / tiles );
-		const width = sx * tiles, depth = sz * rows;
-		const atlas = new Uint8Array( width * sy * depth * 4 );
-		const per = sx * sy * sz;
-		for ( let f = 0; f < header.frames; f ++ ) {
-
-			const x0 = ( f % tiles ) * sx, z0 = Math.floor( f / tiles ) * sz;
-			for ( let z = 0; z < sz; z ++ ) for ( let y = 0; y < sy; y ++ ) for ( let x = 0; x < sx; x ++ ) {
-
-				const s = ( f * per + ( z * sy + y ) * sx + x ) * 3;
-				const d = ( ( ( z0 + z ) * sy + y ) * width + x0 + x ) * 4;
-				atlas[ d ] = voxels[ s ]; atlas[ d + 1 ] = voxels[ s + 1 ]; atlas[ d + 2 ] = voxels[ s + 2 ]; atlas[ d + 3 ] = 255;
-
-			}
-
-		}
-		const u = this.u, look = header.look;
-		u.atlas.value = atlasTexture( atlas, width, sy, depth );
-		u.table.value = tableTexture( blackbodyTable( look ) );
-		u.size.value.set( sx, sy, sz );
-		u.atlasSize.value.set( width, sy, depth );
-		u.tiles.value = tiles;
-		u.frames.value = header.frames;
-		u.cell.value = header.cell;
-		u.origin.value.fromArray( header.origin );
-		u.optics.value.set( look.opacity, look.brightness, look.sootGlow, look.smokeDensity );
-		u.smokeScale.value = header.smokeScale;
-		u.albedo.value.fromArray( look.smokeAlbedo );
-		u.anisotropy.value = look.anisotropy;
-		// the mean light and its mean centre, for the light on the smoke
+		const { header, flame, smoke } = parseFire( bytes );
 		const mean = [ 0, 0, 0, 0, 0, 0 ];
 		for ( let f = 0; f < header.frames; f ++ ) for ( let c = 0; c < 3; c ++ ) {
 
@@ -404,11 +454,24 @@ export class Campfires {
 			mean[ 3 + c ] += header.centre[ f * 3 + c ] / header.frames;
 
 		}
-		this.mean.light.set( mean[ 0 ], mean[ 1 ], mean[ 2 ] );
-		this.mean.centre.set( mean[ 3 ], mean[ 4 ], mean[ 5 ] );
-		u.centre.value.copy( this.mean.centre );
+		const bake: Bake = {
+			header,
+			flame: atlasOf( header.flame, header.frames, flame ), smoke: atlasOf( header.smoke, header.frames, smoke ),
+			light: new THREE.Vector3( mean[ 0 ], mean[ 1 ], mean[ 2 ] ), centre: new THREE.Vector3( mean[ 3 ], mean[ 4 ], mean[ 5 ] ),
+		};
+		const look = header.look, u = this.u;
+		setLattice( u.flame, bake.flame );
+		setLattice( u.smoke, bake.smoke );
+		u.smokeScale.value = header.smokeScale;
+		u.centre.value.copy( bake.centre );
+		u.flameLow.value.copy( bake.flame.origin );
+		u.flameHigh.value.copy( bake.flame.size ).multiplyScalar( bake.flame.cell ).add( bake.flame.origin );
+		u.table.value = tableTexture( blackbodyTable( look ) );
+		u.optics.value.set( look.opacity, look.brightness, look.sootGlow, look.smokeDensity );
+		u.albedo.value.fromArray( look.smokeAlbedo );
+		u.anisotropy.value = look.anisotropy;
+		this.bake = bake;
 		this.applyGain();
-		this.header = header;
 
 	}
 
@@ -416,7 +479,7 @@ export class Campfires {
 	private applyGain(): void {
 
 		this.u.gain.value = DISPLAY * 2 ** ( this.stops - this.lift );
-		this.u.light.value.copy( this.mean.light ).multiplyScalar( this.u.gain.value );
+		if ( this.bake ) this.u.light.value.copy( this.bake.light ).multiplyScalar( this.u.gain.value );
 
 	}
 
@@ -425,56 +488,91 @@ export class Campfires {
 
 		const u = this.u;
 		const fire = varying( instancedBufferAttribute( this.instance ), 'vCampfire' ) as THREE.Node<'vec4'>;
+		const boxLow = varying( instancedBufferAttribute( this.low ), 'vCampfireLow' ) as THREE.Node<'vec4'>;
+		const boxHigh = varying( instancedBufferAttribute( this.high ), 'vCampfireHigh' ) as THREE.Node<'vec4'>;
 		const sky = this.sky, keyDirection = this.keyDirection, key = this.key;
 		const march = Fn( () => {
 
-			// the ray, and the span inside the box before the nearest surface
-			const ro = cameraPosition;
-			const toward = positionWorld.sub( ro );
-			const rd = normalize( toward ).toVar();
+			// the ray from the foot, and the span inside the fire's box before the nearest surface
+			const foot = fire.xyz;
+			const rd = normalize( positionWorld.sub( cameraPosition ) ).toVar();
+			const ro = cameraPosition.sub( foot ).toVar();
+			const rf = rd;
 			const away = ( c: THREE.Node<'float'> ) => select( abs( c ).lessThan( 1e-6 ), float( 1e-6 ), c );
-			const safe = vec3( away( rd.x ), away( rd.y ), away( rd.z ) );
-			const extent = u.size.mul( u.cell );
-			const lo = fire.xyz.add( u.origin );
-			const a = lo.sub( ro ).div( safe ), b = lo.add( extent ).sub( ro ).div( safe );
+			const safe = vec3( away( rf.x ), away( rf.y ), away( rf.z ) );
+			const a = boxLow.xyz.sub( ro ).div( safe ), b = boxHigh.xyz.sub( ro ).div( safe );
 			const near = min( a, b ), far = max( a, b );
 			const t0 = max( max( near.x, near.y ), max( near.z, 0 ) ).toVar();
 			const t1 = min( min( far.x, far.y ), far.z ).toVar();
 			const depth = textureLoad( u.surface, ivec2( clamp( screenCoordinate.xy, vec2( 0 ), vec2( textureSize( u.surface ) as unknown as THREE.Node<'ivec2'> ).sub( 1 ) ) ) ).r;
 			const along = cameraViewMatrix.mul( vec4( rd, 0 ) ).z;
 			t1.assign( min( t1, select( along.lessThan( - 1e-6 ), depth.div( along ), float( 1e9 ) ) ) );
-			// the moment's two frames and their tiles (voxels)
-			const moment = mod( u.clock.add( fire.w ), u.frames );
-			const first = floor( moment );
-			const w = moment.sub( first );
-			const second = mod( first.add( 1 ), u.frames );
-			const tile = ( frame: THREE.Node<'float'> ) => vec3( mod( frame, u.tiles ).mul( u.size.x ), 0, floor( frame.div( u.tiles ) ).mul( u.size.z ) );
-			const tileA = tile( first ), tileB = tile( second );
+			// the moment's two frames and the second's weight
+			const first = fire.w, second = boxHigh.w, w = boxLow.w;
+			// a lattice's sample at p (m from the foot) in a frame's tile; 0 outside its box
+			const read = ( l: Lattice, p: V3, frame: THREE.Node<'float'> ) => {
+
+				const q = p.sub( l.origin ).div( l.cell );
+				const inside = q.x.greaterThan( 0 ).and( q.y.greaterThan( 0 ) ).and( q.z.greaterThan( 0 ) )
+					.and( q.x.lessThan( l.size.x ) ).and( q.y.lessThan( l.size.y ) ).and( q.z.lessThan( l.size.z ) );
+				const c = clamp( q, vec3( 0.5 ), l.size.sub( 0.5 ) );
+				const tile = vec3( mod( frame, l.tiles ).mul( l.size.x ), 0, floor( frame.div( l.tiles ) ).mul( l.size.z ) );
+				return select( inside, l.atlas.sample( c.add( tile ).div( l.atlasSize ) ).level( float( 0 ) ).xy, vec2( 0 ) );
+
+			};
+			// the fire at p: the flame's glow (read only where `flame`), the temperature share (the
+			// flame's own where it glows, the gas's on the smoke's lattice past it) and the smoke's density
+			const sample = ( p: V3, flame: THREE.Node<'bool'> ) => {
+
+				const f = vec2( 0 ).toVar();
+				If( flame, () => {
+
+					f.assign( mix( read( u.flame, p, first ), read( u.flame, p, second ), w ) );
+
+				} );
+				const g = mix( read( u.smoke, p, first ), read( u.smoke, p, second ), w );
+				return vec3( f.x, mix( g.y, f.y, clamp( f.x.mul( 20 ), 0, 1 ) ), g.x.mul( g.x ).mul( u.smokeScale ) );
+
+			};
 			// the light on the smoke that does not change along the ray: the sky's over the sphere's
 			// share of the upper hemisphere, the key's through the phase
 			const g = u.anisotropy;
 			const cosine = dot( rd, keyDirection );
 			const phase = float( 1 ).sub( g.mul( g ) ).div( max( float( 1 ).add( g.mul( g ) ).sub( g.mul( 2 ).mul( cosine ) ), 1e-3 ).pow( 1.5 ) ).mul( 1 / ( 4 * Math.PI ) );
 			const ambient = sky.mul( 1 / ( 2 * Math.PI ) ).add( key.mul( phase ) );
-			const centre = fire.xyz.add( u.centre );
+			const centre = u.centre;
+			const own = u.light.mul( 1 / ( 4 * Math.PI ) );
 			const radiance = vec3( 0 ).toVar();
 			const transmittance = float( 1 ).toVar();
 			If( t1.greaterThan( t0 ), () => {
 
-				const n = float( u.steps );
-				const dt = t1.sub( t0 ).div( n ).toVar();
+				// the flame's box along the ray, for the steps' count
+				const fa = u.flameLow.sub( ro ).div( safe ), fb = u.flameHigh.sub( ro ).div( safe );
+				const fIn = max( max( min( fa, fb ).x, min( fa, fb ).y ), max( min( fa, fb ).z, t0 ) );
+				const fOut = min( min( max( fa, fb ).x, max( fa, fb ).y ), min( max( fa, fb ).z, t1 ) );
+				const flameSpan = max( fOut.sub( fIn ), 0 );
+				// samples FINE apart in the flame's box and COARSE past it; on a tier of fewer
+				// `campfireSteps` than that takes, every step longer alike
+				const wanted = flameSpan.div( FINE ).add( t1.sub( t0 ).sub( flameSpan ).div( COARSE ) );
+				const stretch = max( wanted.div( float( u.steps ) ), 1 );
+				const fine = stretch.mul( FINE ), coarse = stretch.mul( COARSE );
 				// interleaved gradient noise (Jimenez 2014): a still offset per pixel
 				const jitter = fract( float( 52.9829189 ).mul( fract( dot( screenCoordinate.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) );
-				Loop( { start: int( 0 ), end: u.steps, type: 'int', condition: '<' }, ( { i } ) => {
+				const t = t0.add( jitter.mul( fine ) ).toVar();
+				Loop( { start: int( 0 ), end: u.steps.add( 2 ), type: 'int', condition: '<' }, () => {
 
-					const t = t0.add( float( i ).add( jitter ).mul( dt ) );
-					const p = ro.add( rd.mul( t ) );
-					const q = clamp( p.sub( lo ).div( u.cell ), vec3( 0.5 ), u.size.sub( 0.5 ) );
-					const va = u.atlas.sample( q.add( tileA ).div( u.atlasSize ) ).level( float( 0 ) );
-					const vb = u.atlas.sample( q.add( tileB ).div( u.atlasSize ) ).level( float( 0 ) );
-					const v = mix( va, vb, w );
-					const glow = v.r, share = v.g;
-					const smoke = v.b.mul( v.b ).mul( u.smokeScale );
+					If( t.greaterThanEqual( t1 ), () => {
+
+						Break();
+
+					} );
+					const p = ro.add( rf.mul( t ) ).toVar();
+					const inFlame = p.x.greaterThan( u.flameLow.x ).and( p.y.greaterThan( u.flameLow.y ) ).and( p.z.greaterThan( u.flameLow.z ) )
+						.and( p.x.lessThan( u.flameHigh.x ) ).and( p.y.lessThan( u.flameHigh.y ) ).and( p.z.lessThan( u.flameHigh.z ) );
+					const dt = min( select( inFlame, fine, coarse ), t1.sub( t ) ).toVar();
+					t.addAssign( dt );
+					const here = sample( p, inFlame );
+					const glow = here.x, share = here.y, smoke = here.z;
 					const flame = glow.mul( u.optics.x );
 					const soot = smoke.mul( u.optics.w );
 					const sigma = flame.add( soot );
@@ -483,8 +581,7 @@ export class Campfires {
 						const thermal = u.table.sample( vec2( share.mul( BLACKBODY_SIZE - 1 ).add( 0.5 ).div( BLACKBODY_SIZE ), 0.5 ) ).level( float( 0 ) ).rgb;
 						const emitted = thermal.mul( vec3( flame ).add( vec3( 1 ).sub( u.albedo ).mul( soot ).mul( u.optics.z ) ) ).mul( u.optics.y );
 						const d = centre.sub( p );
-						const own = u.light.mul( 1 / ( 4 * Math.PI ) ).div( dot( d, d ).add( SOFT ) );
-						const scattered = u.albedo.mul( soot ).mul( ambient.add( own ) );
+						const scattered = u.albedo.mul( soot ).mul( ambient.add( own.div( dot( d, d ).add( SOFT ) ) ) );
 						const step = exp( sigma.mul( dt ).negate() );
 						radiance.addAssign( emitted.mul( u.gain ).add( scattered ).mul( transmittance ).mul( step.oneMinus().div( sigma ) ) );
 						transmittance.mulAssign( step );
