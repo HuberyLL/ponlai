@@ -59,10 +59,10 @@ branch is built again in every block that cannot see it: the shader compiles and
 the work twice or more, such as a nest of debug switches repeating eight texture taps. A
 `select()` by a vector condition (`bvec3( c )`, or a vector `lessThan`) is WGSL's `select()`,
 straight-line code with both operands built once. Choose by a vector condition
-(`materials/Select.ts`, whose helpers hold the cast three's types need), or blend by a weight of
-exactly 0 or 1. To find a case, build the shaders to WGSL
-(`tools/render/wgsl-build.mjs`) and compare the counts of samples and calls with the previous
-release.
+(`materials/Select.ts`, whose helpers hold the cast three's types need; `selectFloat` for two
+numbers, as the wind's gust noise does), or blend by a weight of exactly 0 or 1. To find a case,
+build the shaders to WGSL (`tools/render/wgsl-build.mjs`) and compare the counts of samples and
+calls with the previous release.
 
 Check: none; judgement.
 
