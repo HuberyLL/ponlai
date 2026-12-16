@@ -70,7 +70,7 @@ export class Focus {
 	private readonly shared: UiShared;
 	private readonly context: Context;
 	private readonly slots: Slot[] = [ 0, 1 ].map( () => ( { subject: null, meshes: [], stamp: '', strength: 0, chosen: 0, box: new THREE.Box3() } ) );
-	private readonly style: HighlightStyle = { colour: new THREE.Color().setStyle( PALETTE.gao, THREE.LinearSRGBColorSpace ), sigma: 4, gain: 0, lift: 0, rim: 0, glow: 0, behind: 0, bias: 0.3 };
+	private readonly style: HighlightStyle = { colour: new THREE.Color().setStyle( PALETTE.gao, THREE.LinearSRGBColorSpace ), sigma: 4, gain: 0, lift: 0, rim: 0, glow: 0, shade: 0, behind: 0, bias: 0.3 };
 	// the resources' boxes, found once: they do not move
 	private boxes: { subject: Subject; box: THREE.Box3 }[] | null = null;
 	private roster: readonly Resource[] | null = null;
@@ -382,10 +382,11 @@ export class Focus {
 		const perMetre = camera.projectionMatrix.elements[ 5 ] * innerHeight * dpr / 2 / depth;
 		const leafy = s.kind === 'resource' && s.resource!.kind !== 'stone';
 		style.sigma = leafy ? Math.min( Math.max( perMetre * 0.16, 3 * dpr ), 10 * dpr ) : Math.min( Math.max( perMetre * 0.05, 2 * dpr ), 5 * dpr );
-		style.gain = leafy ? 1.15 : 0.6;
+		style.gain = leafy ? 1.15 : s.kind === 'person' ? 0.32 : 0.5;
 		style.lift = leafy ? 0.022 : 0.1;
 		style.rim = leafy ? 0.16 : 0.5;
-		style.glow = leafy ? 0.2 : 0.5;
+		style.glow = leafy ? 0.2 : 0.42;
+		style.shade = leafy ? 0 : 0.4;
 		style.behind = s.kind === 'person' ? 0.24 : leafy ? 0.035 : 0.14;
 		style.bias = s.kind === 'person' ? 0.35 : 0.5;
 		highlight.style( k, ease( slot.strength ) * ( FAINT + ( 1 - FAINT ) * ease( slot.chosen ) ), style );

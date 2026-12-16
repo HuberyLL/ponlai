@@ -25,7 +25,9 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 // - Light: two draws on the canvas. The first multiplies the image up (`gain`), which keeps the
 //   object's texture and shading; the second lays the pale colour over it (`lift`, `rim`, `glow`),
 //   which shows in deep shadow, where a product of nothing is nothing. What is hidden behind
-//   something shows as a faint flat shape of the same colour (`behind`).
+//   something shows as a faint flat shape of the same colour (`behind`). On sand in the sun nothing
+//   can grow brighter than the ground, so the image also dims a little round the object (`shade`),
+//   further out than the glow; on dark ground that hardly shows.
 //
 // Rules: the copies are the pass's own scene, never the world's, so nothing else draws them.
 
@@ -44,6 +46,8 @@ export interface HighlightStyle {
 	rim: number;
 	/** the colour laid round the object, at its silhouette */
 	glow: number;
+	/** how much the image dims round the object */
+	shade: number;
 	/** the colour of the object's shape where something hides it */
 	behind: number;
 	/** metres of grace before a surface in front hides the object */
@@ -61,8 +65,8 @@ interface Slot {
 	colour: THREE.UniformNode<'color', THREE.Color>;
 	// gain, lift, rim, glow
 	light: THREE.UniformNode<'vec4', THREE.Vector4>;
-	// sigma, behind
-	shape: THREE.UniformNode<'vec2', THREE.Vector2>;
+	// sigma, behind, shade
+	shape: THREE.UniformNode<'vec3', THREE.Vector3>;
 	bias: number;
 }
 
@@ -74,10 +78,10 @@ class Highlight {
 	private readonly scene = new THREE.Scene();
 	private readonly slots: Slot[] = Array.from( { length: SLOTS }, () => ( {
 		group: new THREE.Group(), box: new THREE.Box3(), strength: uniform( 0 ), colour: uniform( new THREE.Color( 1, 1, 1 ) ),
-		light: uniform( new THREE.Vector4() ), shape: uniform( new THREE.Vector2( 4, 0 ) ), bias: 0.3,
+		light: uniform( new THREE.Vector4() ), shape: uniform( new THREE.Vector3( 4, 0, 0 ) ), bias: 0.3,
 	} ) );
 	private readonly materials = new WeakMap<THREE.Material, THREE.Material>();
-	// the rectangle the outlines lie in, device pixels (x0, y0, x1, y1)
+	// the rectangle the highlights lie in, device pixels (x0, y0, x1, y1)
 	private readonly bounds = uniform( new THREE.Vector4() );
 	private surface: THREE.Node<'float'> | null = null;
 	private graph: FrameGraph<unknown> | null = null;
@@ -91,7 +95,7 @@ class Highlight {
 
 	}
 
-	/** Whether anything is outlined, so the passes run. */
+	/** Whether anything is highlighted, so the passes run. */
 	get active(): boolean {
 
 		return this.slots.some( ( s ) => s.strength.value > 0.002 && s.group.children.length > 0 );
@@ -127,7 +131,7 @@ class Highlight {
 		s.strength.value = strength;
 		s.colour.value.copy( style.colour );
 		s.light.value.set( style.gain, style.lift, style.rim, style.glow );
-		s.shape.value.set( style.sigma, style.behind );
+		s.shape.value.set( style.sigma, style.behind, style.shade );
 		s.bias = style.bias;
 
 	}
@@ -228,7 +232,7 @@ class Highlight {
 
 	}
 
-	// the rectangle of the outlined boxes on the canvas, with room for the blur and the line
+	// the rectangle of the highlighted boxes on the canvas, with room for the blur
 	private frame( camera: THREE.Camera, width: number, height: number ): void {
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
@@ -341,8 +345,8 @@ class Highlight {
 
 		} );
 		const fieldMap = texture( g.texture( field ) ), maskMap = texture( g.texture( mask ) );
-		// what each slot gives at a pixel: how far it is lit (its rim included) and how much of the
-		// colour lies over it
+		// what each slot gives at a pixel: how far it is lit (its rim included), how much of the colour
+		// lies over it and how far it is dimmed
 		const light = () => {
 
 			const at = ivec2( screenCoordinate.xy ).toVar(), last = ivec2( extent.sub( 1 ) );
@@ -358,9 +362,10 @@ class Highlight {
 				const own = pick( m ).toVar(), near = pick( f ).toVar();
 				const rim = own.y.mul( float( 1 ).sub( smoothstep( 0.45, 1, near.x ) ) ).toVar();
 				const gain = own.y.add( rim.mul( 0.6 ) ).mul( s.light.x ).mul( s.strength );
-				const round = near.y.mul( float( 1 ).sub( own.x ) ).mul( 2 );
+				const round = min( near.y.mul( float( 1 ).sub( own.x ) ).mul( 2 ), 1 ).toVar();
 				const over = own.y.mul( s.light.y ).add( rim.mul( s.light.z ) ).add( round.mul( s.light.w ) ).add( max( own.x.sub( own.y ), 0 ).mul( s.shape.y ) ).mul( s.strength );
-				return { gain, over: min( over, 1 ) };
+				const shade = round.sqrt().mul( s.shape.z ).mul( s.strength );
+				return { gain, over: min( over, 1 ), shade };
 
 			} );
 
@@ -404,10 +409,11 @@ class Highlight {
 			const out = vec4( 0 ).toVar();
 			If( inside(), () => {
 
-				light().forEach( ( { over }, k ) => {
+				light().forEach( ( { over, shade }, k ) => {
 
-					const a = over.toVar();
-					out.assign( vec4( vec3( this.slots[ k ].colour as unknown as THREE.Node<'vec3'> ).mul( a ), a ).add( out.mul( float( 1 ).sub( a ) ) ) );
+					// (the shade covers the image without adding colour)
+					const a = over.toVar(), cover = min( a.add( shade ), 1 ).toVar();
+					out.assign( vec4( vec3( this.slots[ k ].colour as unknown as THREE.Node<'vec3'> ).mul( a ), cover ).add( out.mul( float( 1 ).sub( cover ) ) ) );
 
 				} );
 
