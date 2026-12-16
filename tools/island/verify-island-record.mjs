@@ -43,11 +43,15 @@
 //            the land; no resource's foot or block at sea or in the swash; and the culms today's
 //            placement makes on its land the record's own (BambooGroves.ts `culmAt`, which the
 //            chunks' ambient probes and the groves' fields derive them by, so where they differ
-//            the island would be lit and grassed for culms it does not draw). It prints how many other plants the record's
-//            resources leave out and how far its stones settle (WorldLand.ts `recordedLand`).
+//            the island would be lit and grassed for culms it does not draw): the same culms,
+//            their feet and seeds exactly, their other numbers to CULM_TOLERANCE, since the
+//            transcendental functions they are drawn through may differ in a last bit between
+//            machines. It prints how many other plants the record's resources leave out and how
+//            far its stones settle (WorldLand.ts `recordedLand`).
 // It plants a fault for each assertion and sees it fail, so a check that cannot fail is seen: for
 // `trip` on the first world (the draw a hair off, a resource moved, the land job's data of that), for `stands` on the first
-// record (a cell at sea made walkable, the start and a resource at sea, a culm moved), for
+// record (a cell at sea made walkable, the start and a resource at sea, a culm moved, a culm a
+// millionth taller), for
 // `unlike` each part made as today's generator would (the island built from today's record, a game
 // on the generator's ground, start or walkable cells, the land job without the record, the cache's
 // test on the seed's own record), and for `shape` each refusal.
@@ -197,6 +201,13 @@ function trip( own, record, worker = null ) {
 
 }
 
+// a culm's numbers drawn through the transcendental functions, and how far (relative, or absolute
+// below 1) they may differ from the record's: some thousands of a double's last bits, far below
+// anything drawn (a culm a millimetre taller is a ten-thousandth off)
+// (the largest seen by the last `stands`, printed)
+let culmOff = 0;
+const CULM_FIELDS = [ 'grove', 'height', 'radius', 'age', 'outX', 'outZ', 'lean', 'bow' ], CULM_TOLERANCE = 1e-12;
+
 // what a refusal of the walk rule means for a cell the record walks: at sea or in the swash, never
 const HARD = [ 'sea', 'swash' ];
 const centre = ( k ) => ( { x: - LAND.half + ( k % WALK_SIDE + 0.5 ) * GROUND_CELL, z: - LAND.half + ( Math.floor( k / WALK_SIDE ) + 0.5 ) * GROUND_CELL } );
@@ -229,12 +240,35 @@ function stands( record, built, today ) {
 		}
 
 	}
-	// the culms today's placement makes on this land (the chunks' and the probes' `culmAt`), but
-	// their feet's heights, which the page sets on its own ground
-	const foot = ( c ) => JSON.stringify( { ...c, y: 0 } );
-	const kept = new Set( record.culms.map( foot ) ), now = new Set( today.map( foot ) );
-	const lost = record.culms.filter( ( c ) => ! now.has( foot( c ) ) ), extra = today.filter( ( c ) => ! kept.has( foot( c ) ) );
+	// the culms today's placement makes on this land (the chunks' and the probes' `culmAt`), in the
+	// record's order: the same culms, their feet and seeds exactly (integer hashing and plain
+	// arithmetic), the rest to CULM_TOLERANCE (drawn through Math.exp, cos, sin, atan2 and `**`,
+	// whose last bit V8's builds do not promise alike on every platform: a record made on one
+	// machine and checked on another differs there), but their feet's heights, which the page sets
+	// on its own ground
+	const culm = ( c ) => `${ c.x },${ c.z },${ c.seed }`;
+	const kept = new Set( record.culms.map( culm ) ), now = new Set( today.map( culm ) );
+	const lost = record.culms.filter( ( c ) => ! now.has( culm( c ) ) ), extra = today.filter( ( c ) => ! kept.has( culm( c ) ) );
 	if ( lost.length + extra.length > 0 ) wrong.push( `the chunks derive other culms on this land: ${ lost.length } of the record's not, ${ extra.length } others (the first at ${ at( ( lost[ 0 ] ?? extra[ 0 ] ).x, ( lost[ 0 ] ?? extra[ 0 ] ).z ) })` );
+	else {
+
+		const by = new Map( today.map( ( c ) => [ culm( c ), c ] ) );
+		let worst = { off: 0, field: '', at: null };
+		for ( const c of record.culms ) {
+
+			const t = by.get( culm( c ) );
+			for ( const field of CULM_FIELDS ) {
+
+				const off = Math.abs( c[ field ] - t[ field ] ) / Math.max( 1, Math.abs( c[ field ] ) );
+				if ( ! ( off <= worst.off ) ) worst = { off, field, at: c };
+
+			}
+
+		}
+		culmOff = worst.off;
+		if ( ! ( worst.off <= CULM_TOLERANCE ) ) wrong.push( `the chunks derive the record's culms otherwise: ${ worst.field } off by ${ worst.off.toExponential( 2 ) } (relative), at ${ at( worst.at.x, worst.at.z ) }` );
+
+	}
 	return wrong;
 
 }
@@ -368,6 +402,9 @@ for ( const { name: file, url } of files ) {
 		const culm = copy();
 		culm.culms[ 0 ] = { ...culm.culms[ 0 ], x: culm.culms[ 0 ].x + 0.01 };
 		fails( stands( culm, built, today ), 'a culm the chunks do not derive' );
+		const taller = copy();
+		taller.culms[ 0 ] = { ...taller.culms[ 0 ], height: taller.culms[ 0 ].height * ( 1 + 1e-6 ) };
+		fails( stands( taller, built, today ), 'a culm the chunks derive a micrometre shorter' );
 
 	}
 	passes( stands( record, built, today ), `${ file }: stands` );
@@ -375,7 +412,7 @@ for ( const { name: file, url } of files ) {
 	const plants = ( p ) => p.trees.length + p.ferns.length + p.bananas.length + Object.entries( p.understory ).reduce( ( n, [ k, l ] ) => n + ( k === 'shrub' ? 0 : l.length ), 0 );
 	const fresh = recordedLand( { ...record, culms: [], pines: [], palms: [], shrubs: [], outcrops: [], resources: [] } );
 	const settle = Math.max( 0, ...record.outcrops.flatMap( ( o, n ) => o.stones.map( ( s, m ) => Math.abs( built.placed.outcrops[ n ].stones[ m ].rock.floor - s.rock.floor ) ) ) );
-	console.log( `ok   ${ file } (generator ${ kept.land }): stands on today's island; its resources leave out ${ plants( fresh.placed.plants ) - plants( built.placed.plants ) } other plants, its stones settle at most ${ settle.toFixed( 3 ) } m, in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
+	console.log( `ok   ${ file } (generator ${ kept.land }): stands on today's island; its resources leave out ${ plants( fresh.placed.plants ) - plants( built.placed.plants ) } other plants, its culms within ${ culmOff.toExponential( 1 ) } of the chunks', its stones settle at most ${ settle.toFixed( 3 ) } m, in ${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
 
 }
 
