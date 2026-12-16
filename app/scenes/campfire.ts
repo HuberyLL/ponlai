@@ -4,7 +4,8 @@
 // places one. On level dark ground stand a ring of stones and two crossed logs, a fire over them
 // (`render.campfires.add`), and a grey post 3 m off that its light reaches. By night the fire is the
 // key: the stones, the ground and the post are lit by its local light, the smoke by it and the
-// moon. By day the same fire stands against the sun, its light all but lost on the sunlit ground.
+// moon. By day the same fire stands against the sun, its flame still showing, its light all but lost
+// on the sunlit ground.
 // The near view stands as close as a person at the fire; the game view is the island camera's
 // distance and angle.
 import * as THREE from 'three/webgpu';

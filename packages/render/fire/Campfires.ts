@@ -67,10 +67,14 @@ import { BLACKBODY_SIZE, blackbodyTable, parseFire, type FireHeader, type FireLa
 //   sheds) times fire-pro's own gain on its scene light (`FireLook.light`, twice its lighting
 //   intensity), and range RANGE. The light on the fire's own smoke takes the bake's intensity alone.
 // - Its brightness follows the lamps' rule (the yunpeng's, island/world/Yunpeng.ts): the bake's
-//   radiance times DISPLAY and times 2 to minus the exposure's `nightMeterLift`, a constant: a clear
-//   night shows the fire as set, it shows later in the dusk, and by day, under an exposure some
-//   seventeen stops lower, it all but vanishes (its flame barely shows against the sunlit ground,
-//   its light none).
+//   radiance times DISPLAY and times 2 to minus the exposure's `nightMeterLift`, a constant, so a
+//   clear night shows the fire as set. Its light keeps that rule, and by day, under an exposure
+//   some seventeen stops lower, it all but vanishes, as a real fire's light does in the sun. The
+//   flame's own radiance takes, besides, the base exposure's fall from the night's (sky/Sky.ts
+//   `grade.exposure`, by the sun's elevation and the weather: the same at a fresh load and after a
+//   jump) to the power DAY_SHARE, so by day it still shows as a lit flame: a real wood fire's
+//   flame is a few stops darker than a white card in the sun, not seventeen. (A share of the
+//   exposure an emissive surface follows, as HDRP's exposure weight on emission sets it.)
 // - Several fires are one instanced draw (at most MAX_FIRES), each instance a box, sorted far to
 //   near each frame so overlapping fires blend in order. Placing fires is the app's: `add( foot )`,
 //   the point on the ground under the fire's middle. The asset loads at the first `add`; until it
@@ -88,6 +92,12 @@ const RANGE = 12;
  * ground a metre from the stones shows about as bright as a lit grey card. Set on the campfire
  * scene's night views (`campfire.stops`: 0, 2 and 4 stops over 1 / 400 tried; 2 kept). */
 const DISPLAY = 1 / 100;
+/** The share of the base exposure's fall from the night's that the flame's radiance makes up for:
+ * by day, some seventeen stops under the night's, the flame shows DAY_SHARE of them brighter than
+ * the lamps' rule leaves it. Set on the campfire scene's noon and late-afternoon views
+ * (`campfire.dayShare`: 0.6, 0.7 and 0.8 tried; from the game camera 0.7 left the flame faint, 0.8
+ * shows it orange and yellow against the sunlit ground). */
+const DAY_SHARE = 0.8;
 /** The share of the light left behind under which the march stops. */
 const OPAQUE = 0.005;
 /** The near field's softening of the fire's light on its own smoke (m^2). */
@@ -217,6 +227,10 @@ export class Campfires {
 	private clock = 0;
 	private readonly order: number[] = [];
 	private readonly lift: number;
+	// the base exposure by night, and the flame's share of the exposure's fall from it
+	private readonly nightExposure: number;
+	private dayShare = DAY_SHARE;
+	private exposure = 0;
 	private stops = 0;
 	private lightStops = 0;
 	private readonly u = {
@@ -238,6 +252,8 @@ export class Campfires {
 		anisotropy: uniform( 0 ),
 		// the bake's radiance to the scene's
 		gain: uniform( 0 ),
+		// the flame's: `gain` times the share of the exposure's fall it makes up for
+		flameGain: uniform( 0 ),
 	};
 	private sky: V3 = vec3( 0 );
 	private keyDirection: V3 = vec3( 0, 1, 0 );
@@ -245,15 +261,26 @@ export class Campfires {
 	private readonly material: THREE.MeshBasicNodeMaterial;
 
 	/** `steps`: the march's samples (Quality.ts `campfireSteps`); `nightMeterLift`: the exposure's
-	 * night lift (look/ExposureLook.ts), whose 2^-lift sets the fire's brightness as a lamp's. */
-	constructor( { steps, nightMeterLift }: { steps: number; nightMeterLift: number } ) {
+	 * night lift (look/ExposureLook.ts), whose 2^-lift sets the fire's brightness as a lamp's;
+	 * `nightExposure`: the base exposure by night (look/ExposureLook.ts `night`), which the flame's
+	 * day brightness is measured from. */
+	constructor( { steps, nightMeterLift, nightExposure }: { steps: number; nightMeterLift: number; nightExposure: number } ) {
 
 		this.lift = nightMeterLift;
+		this.nightExposure = nightExposure;
+		this.exposure = nightExposure;
 		this.u.steps.value = steps;
 		// (debug pages: `campfire.stops` brightens or dims the fire and its light, in stops)
 		tuneApply( 'campfire.stops', 0, { min: - 24, max: 24 }, ( stops ) => {
 
 			this.stops = stops;
+			this.applyGain();
+
+		} );
+		// (`campfire.dayShare` the flame's share of the exposure's fall by day)
+		tuneApply( 'campfire.dayShare', DAY_SHARE, { min: 0, max: 1 }, ( share ) => {
+
+			this.dayShare = share;
 			this.applyGain();
 
 		} );
@@ -365,8 +392,16 @@ export class Campfires {
 	}
 
 	/** Once a frame, before the local lights read their sources: the moment in the loop from the
-	 * scene clock `time` (s), and the boxes in order from the camera, far to near. */
-	update( time: number, camera: THREE.Camera ): void {
+	 * scene clock `time` (s), the flame's brightness from the frame's base exposure `exposure`
+	 * (sky/Sky.ts `grade.exposure`), and the boxes in order from the camera, far to near. */
+	update( time: number, camera: THREE.Camera, exposure: number ): void {
+
+		if ( exposure !== this.exposure ) {
+
+			this.exposure = exposure;
+			this.applyGain();
+
+		}
 
 		const bake = this.bake;
 		const shown = bake !== null && this.fires.length > 0;
@@ -481,6 +516,7 @@ export class Campfires {
 	private applyGain(): void {
 
 		this.u.gain.value = DISPLAY * 2 ** ( this.stops - this.lift );
+		this.u.flameGain.value = this.u.gain.value * Math.max( 1, this.nightExposure / this.exposure ) ** this.dayShare;
 		if ( this.bake ) this.u.light.value.copy( this.bake.light ).multiplyScalar( this.u.gain.value );
 
 	}
@@ -585,7 +621,7 @@ export class Campfires {
 						const d = centre.sub( p );
 						const scattered = u.albedo.mul( soot ).mul( ambient.add( own.div( dot( d, d ).add( SOFT ) ) ) );
 						const step = exp( sigma.mul( dt ).negate() );
-						radiance.addAssign( emitted.mul( u.gain ).add( scattered ).mul( transmittance ).mul( step.oneMinus().div( sigma ) ) );
+						radiance.addAssign( emitted.mul( u.flameGain ).add( scattered ).mul( transmittance ).mul( step.oneMinus().div( sigma ) ) );
 						transmittance.mulAssign( step );
 						If( transmittance.lessThan( OPAQUE ), () => {
 
