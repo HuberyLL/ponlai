@@ -109,7 +109,9 @@ through its entry points, so what it offers is a list that can be read and revie
   outcrops and the list of the resources among them; then the pool builds the chunks from it. A
   saved game's island is built from the record its save keeps (its land, the terrain's draw,
   its walkable ground, start, resources and the larger plants), not from the seed, so a later
-  generator never changes it (`packages/island/world/IslandRecord.ts`).
+  generator never changes it (`packages/island/world/IslandRecord.ts`). With the pool starts one
+  more worker, which bakes the ground's maps that are functions of position alone (the soil's and
+  the meadow's, `packages/island/materials/GroundBake.ts`) while the chunks come.
   The main thread reads the land's heights from the merged chunks. The app then passes its content
   to the render pipeline's assembly. The assembly calls the render pipeline's stages in one fixed
   order, and the island's and the app's stages in the slots between them. This order affects the
