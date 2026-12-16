@@ -20,7 +20,7 @@
 			"cloudy": "多云",
 			"overcast": "阴"
 		},
-		"label": "天气：此刻{{now}}，{{air}}°；{{hours}}",
+		"label": "天气：当前{{now}}，{{air}}°；{{hours}}",
 		"at": "{{hour}}时{{kind}}，{{air}}°"
 	},
 	"stock": {
@@ -68,22 +68,22 @@
 		"shore": "海边"
 	},
 	"doing": {
-		"go": "去{{place}}",
-		"goTo": "去{{place}}那儿",
-		"wait": "歇着",
-		"walk": "走动",
-		"think": "在想",
-		"idle": "歇着",
+		"go": "前往{{place}}",
+		"goTo": "前往{{place}}处",
+		"wait": "休息中",
+		"walk": "移动中",
+		"think": "思考中",
+		"idle": "空闲中",
 		"do": {
-			"fish": "钓鱼",
-			"build": "盖{{place}}",
-			"put": "往{{place}}里放东西",
-			"take": "从{{place}}里拿东西",
-			"follow": "跟着{{place}}"
+			"fish": "钓鱼中",
+			"build": "正在建造{{place}}",
+			"put": "正在向{{place}}存放物品",
+			"take": "正在从{{place}}取出物品",
+			"follow": "正在跟随{{place}}"
 		}
 	},
 	"tag": {
-		"bag": "行囊",
+		"bag": "背包",
 		"slot": "{{name}} {{count}}",
 		"load": "{{load}} / {{limit}} 公斤"
 	},
@@ -93,23 +93,23 @@
 	"build": {
 		"title": "建造",
 		"search": "搜索建筑",
-		"notFound": "没有找到",
-		"noneRecent": "还没有放过",
-		"back": "往前",
-		"on": "往后",
+		"notFound": "未找到建筑",
+		"noneRecent": "暂无最近使用的建筑",
+		"back": "上一页",
+		"on": "下一页",
 		"cost": "{{name}} {{count}}",
 		"hours": "工时",
-		"locked": "还不能建",
-		"place": "点岛上放下",
+		"locked": "尚未解锁",
+		"place": "点击岛屿放置",
 		"copy": "{{name}}·{{n, chinese}}",
 		"group": {
-			"live": "居所",
+			"live": "住所",
 			"food": "食物",
 			"water": "淡水",
 			"store": "储藏",
 			"work": "工坊",
 			"guard": "防灾",
-			"recent": "近用"
+			"recent": "最近使用"
 		},
 		"sub": {
 			"home": "住",
@@ -121,50 +121,50 @@
 			"watch": "望"
 		},
 		"refusal": {
-			"noGround": "这里空地不够",
-			"occupied": "有人站在这里"
+			"noGround": "空间不足",
+			"occupied": "该位置有岛民"
 		}
 	},
 	"building": {
-		"hut": { "name": "草棚", "use": "遮风挡雨，可睡 2 人", "words": "屋 睡" },
-		"cabin": { "name": "木屋", "use": "结实些，可睡 4 人", "words": "屋 睡" },
-		"stonehouse": { "name": "石屋", "use": "风暴也吹不倒，可睡 4 人", "words": "屋 睡 风暴" },
-		"hearth": { "name": "火塘", "use": "夜里取暖，烤干衣裳", "words": "火 暖" },
-		"rack": { "name": "晒鱼架", "use": "晒干的鱼放得久", "words": "鱼 晒" },
-		"net": { "name": "渔网架", "use": "补网、晾网，打鱼多些", "words": "鱼 网" },
-		"jetty": { "name": "栈桥", "use": "去深水处钓鱼", "words": "鱼 钓 海" },
-		"perch": { "name": "钓台", "use": "礁石上钓鱼的地方", "words": "鱼 钓" },
-		"pond": { "name": "鱼塘", "use": "养活鱼，随吃随取", "words": "鱼 养" },
-		"garden": { "name": "菜圃", "use": "种些菜，要浇水", "words": "种 菜" },
-		"orchard": { "name": "果林", "use": "种果树，几日后结果", "words": "果 种" },
-		"stove": { "name": "灶台", "use": "煮鱼，熟食更顶饿", "words": "煮 火" },
-		"smoke": { "name": "熏房", "use": "熏鱼，放得更久", "words": "鱼 熏" },
-		"jar": { "name": "雨水缸", "use": "下雨时接水，可存 10 份", "words": "水 雨" },
-		"shed": { "name": "集水棚", "use": "大片接雨，流进缸里", "words": "水 雨" },
-		"well": { "name": "井", "use": "挖到淡水，不靠下雨", "words": "水 挖" },
-		"chest": { "name": "箱子", "use": "放东西，可存 20 件", "words": "放 存" },
-		"granary": { "name": "仓", "use": "离地存粮，不怕潮", "words": "粮 存" },
-		"woodpile": { "name": "柴堆", "use": "堆木头，雨淋不湿", "words": "木 存" },
-		"carpentry": { "name": "木工坊", "use": "把木头做成板和梁", "words": "木 做" },
-		"mason": { "name": "石工坊", "use": "凿石块", "words": "石 做" },
-		"windbreak": { "name": "挡风墙", "use": "挡住风暴的风", "words": "风 风暴" },
-		"stonewall": { "name": "石墙", "use": "更结实的挡风墙", "words": "风 风暴 石" },
-		"fence": { "name": "竹篱", "use": "竹子编的矮墙，挡风护菜", "words": "竹 风 菜" },
-		"tower": { "name": "望楼", "use": "早些看见风暴", "words": "风暴 看" },
-		"lighthouse": { "name": "灯塔", "use": "夜里给船指路", "words": "船 夜" }
+		"hut": { "name": "草棚", "use": "遮风挡雨，可供 2 人睡眠", "words": "屋 睡" },
+		"cabin": { "name": "木屋", "use": "比草棚坚固，可供 4 人睡眠", "words": "屋 睡" },
+		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
+		"hearth": { "name": "火塘", "use": "夜间取暖，烘干衣物", "words": "火 暖" },
+		"rack": { "name": "晒鱼架", "use": "晒制鱼干，延长保存时间", "words": "鱼 晒" },
+		"net": { "name": "渔网架", "use": "修补和晾晒渔网，提高捕鱼量", "words": "鱼 网" },
+		"jetty": { "name": "栈桥", "use": "可在深水区钓鱼", "words": "鱼 钓 海" },
+		"perch": { "name": "钓台", "use": "可在礁石上钓鱼", "words": "鱼 钓" },
+		"pond": { "name": "鱼塘", "use": "养殖活鱼，随时取用", "words": "鱼 养" },
+		"garden": { "name": "菜圃", "use": "种植蔬菜，需要浇水", "words": "种 菜" },
+		"orchard": { "name": "果林", "use": "种植果树，数日后结果", "words": "果 种" },
+		"stove": { "name": "灶台", "use": "烹饪鱼类，熟食恢复更多饱食", "words": "煮 火" },
+		"smoke": { "name": "熏房", "use": "熏制鱼类，延长保存时间", "words": "鱼 熏" },
+		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
+		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
+		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
+		"chest": { "name": "箱子", "use": "存放物品，容量 20 件", "words": "放 存" },
+		"granary": { "name": "仓", "use": "存放食物，防潮", "words": "粮 存" },
+		"woodpile": { "name": "柴堆", "use": "存放木材，防雨", "words": "木 存" },
+		"carpentry": { "name": "木工坊", "use": "将木材加工成木板和横梁", "words": "木 做" },
+		"mason": { "name": "石工坊", "use": "加工石料", "words": "石 做" },
+		"windbreak": { "name": "挡风墙", "use": "抵挡风暴", "words": "风 风暴" },
+		"stonewall": { "name": "石墙", "use": "抵挡风暴，比挡风墙坚固", "words": "风 风暴 石" },
+		"fence": { "name": "竹篱", "use": "挡风，保护菜圃", "words": "竹 风 菜" },
+		"tower": { "name": "望楼", "use": "提前发现风暴", "words": "风暴 看" },
+		"lighthouse": { "name": "灯塔", "use": "夜间为船只导航", "words": "船 夜" }
 	},
 	"record": {
 		"title": "沧海录",
-		"close": "合上",
+		"close": "关闭",
 		"contents": "沧海录目录",
 		"island": "蓬莱",
 		"earlier": "更早",
 		"later": "更晚",
 		"today": "今日",
-		"empty": "这一日还没有记下什么。",
+		"empty": "当日暂无记录。",
 		"more": "{{mark}}　+{{count}}",
 		"you": "你　{{to}}",
-		"toAll": "对众人",
+		"toAll": "对所有人",
 		"toSome": "对{{names}}",
 		"landings": "{{count, chinese}}人登岛",
 		"deed": {
@@ -173,33 +173,33 @@
 			"built": "{{building}}建成",
 			"need": "{{who}}　{{need}}",
 			"need_own": "{{need}}",
-			"placed": "{{building}}定址",
+			"placed": "{{building}}开始建造",
 			"gave": "{{who}}　给{{to}} {{count}} {{unit}}{{item}}",
 			"gave_own": "给{{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}　{{what}}",
 			"other_own": "{{what}}"
 		},
 		"death": {
-			"old-age": "{{who}}　寿终，享年 {{age}} 岁",
-			"old-age_own": "寿终，享年 {{age}} 岁",
+			"old-age": "{{who}}　自然死亡，享年 {{age}} 岁",
+			"old-age_own": "自然死亡，享年 {{age}} 岁",
 			"starvation": "{{who}}　饿死，享年 {{age}} 岁",
 			"starvation_own": "饿死，享年 {{age}} 岁",
 			"dehydration": "{{who}}　渴死，享年 {{age}} 岁",
 			"dehydration_own": "渴死，享年 {{age}} 岁",
-			"exhaustion": "{{who}}　累死，享年 {{age}} 岁",
-			"exhaustion_own": "累死，享年 {{age}} 岁",
+			"exhaustion": "{{who}}　过劳死亡，享年 {{age}} 岁",
+			"exhaustion_own": "过劳死亡，享年 {{age}} 岁",
 			"cold": "{{who}}　冻死，享年 {{age}} 岁",
 			"cold_own": "冻死，享年 {{age}} 岁",
-			"heat": "{{who}}　中暑而死，享年 {{age}} 岁",
-			"heat_own": "中暑而死，享年 {{age}} 岁",
-			"other": "{{who}}　故去，享年 {{age}} 岁",
-			"other_own": "故去，享年 {{age}} 岁"
+			"heat": "{{who}}　中暑死亡，享年 {{age}} 岁",
+			"heat_own": "中暑死亡，享年 {{age}} 岁",
+			"other": "{{who}}　去世，享年 {{age}} 岁",
+			"other_own": "去世，享年 {{age}} 岁"
 		},
 		"need": {
 			"satiety": "饥饿",
 			"hydration": "口渴",
-			"energy": "困倦",
-			"other": "告急"
+			"energy": "疲惫",
+			"other": "状态危急"
 		}
 	},
 	"front": {
@@ -210,11 +210,11 @@
 			"terrainCount": "生成地形　{{done}} / {{total}}",
 			"terrainRead": "载入地形　{{done}} / {{total}}",
 			"renderer": "启动渲染",
-			"sky": "布置天光",
-			"ground": "铺展地面",
-			"island": "构建岛屿",
-			"plants": "种植草木",
-			"sea": "铺开海面",
+			"sky": "生成天空",
+			"ground": "生成地面",
+			"island": "生成岛屿",
+			"plants": "生成植被",
+			"sea": "生成海面",
 			"shaders": "编译着色器",
 			"shadersCount": "编译着色器　{{done}} / {{total}}",
 			"enter": "进入世界",
@@ -564,154 +564,151 @@
 	},
 	"card": {
 		"label": "{{name}}，{{line}}",
-		"open": "在沧海录里看{{name}}",
-		"pile": "一堆{{item}}",
-		"count": "{{count}} {{unit}}{{item}}",
+		"open": "在沧海录中查看{{name}}",
+		"pile": "{{item}}",
 		"coming": {
-			"cut": "{{name}}要来砍",
-			"dig": "{{name}}要来采",
-			"take": "{{name}}要来拿"
+			"cut": "{{name}}正前来砍伐",
+			"dig": "{{name}}正前来开采",
+			"take": "{{name}}正前来拾取"
 		},
 		"span": {
-			"soon": "不到一个小时",
-			"hours": "大约 {{count}} 个小时",
-			"day": "大约一天",
-			"days": "大约 {{count}} 天",
-			"long": "很久"
+			"soon": "不到 1 小时",
+			"hours": "约 {{count}} 小时",
+			"day": "约 1 天",
+			"days": "约 {{count}} 天",
+			"long": "很长时间"
 		}
 	},
 	"explain": {
 		"need": {
 			"satiety": {
 				"name": "饱食",
-				"fine": "肚子不饿，还能撑{{time}}。",
-				"low": "饿了，走路干活都慢。再过{{time}}开始伤身子。",
-				"out": "饿坏了，健康正在往下掉。",
-				"do": "吃点东西就好。"
+				"fine": "{{time}}后会感到饥饿。",
+				"low": "饥饿，移动和工作速度降低。{{time}}后健康开始下降。",
+				"out": "极度饥饿，健康持续下降。",
+				"do": "进食可以恢复。"
 			},
 			"hydration": {
 				"name": "水分",
-				"fine": "不渴，还能撑{{time}}。",
-				"low": "渴了，走路干活都慢。再过{{time}}开始伤身子。",
-				"out": "脱水了，健康正在往下掉。",
-				"do": "喝口水就好。"
+				"fine": "{{time}}后会感到口渴。",
+				"low": "口渴，移动和工作速度降低。{{time}}后健康开始下降。",
+				"out": "严重脱水，健康持续下降。",
+				"do": "饮水可以恢复。"
 			},
 			"energy": {
 				"name": "精力",
-				"fine": "还精神，能撑{{time}}。",
-				"low": "困了，走路干活都慢。再过{{time}}开始伤身子。",
-				"out": "累垮了，健康正在往下掉。",
-				"do": "睡一觉就好。"
+				"fine": "{{time}}后会感到疲惫。",
+				"low": "疲惫，移动和工作速度降低。{{time}}后健康开始下降。",
+				"out": "精疲力竭，健康持续下降。",
+				"do": "睡眠可以恢复。"
 			}
 		},
 		"health": {
 			"name": "健康",
-			"fine": "身子好好的。",
-			"mending": "正在慢慢恢复。",
-			"weak": "身子很虚。",
-			"harmed": "身子很虚，先解决{{causes}}。",
-			"do": "掉到零，人就没了。"
+			"fine": "健康状况良好。",
+			"mending": "健康正在恢复。",
+			"weak": "健康状况很差。",
+			"harmed": "健康状况很差，需要解决：{{causes}}。",
+			"do": "健康降至 0 时死亡。"
 		},
 		"cause": {
-			"satiety": "饿",
-			"hydration": "渴",
-			"energy": "困",
-			"cold": "冷",
-			"hot": "热",
-			"sick": "病"
+			"satiety": "饥饿",
+			"hydration": "口渴",
+			"energy": "疲惫",
+			"cold": "体温过低",
+			"hot": "体温过高",
+			"sick": "生病"
 		},
 		"cold": {
-			"name": "冻着了",
-			"now": "手脚不听使唤，再冷下去会[冻伤](freezing)。",
-			"do": "烤烤火，或者进屋。"
+			"name": "体温过低",
+			"now": "工作速度降低。继续下降会导致[冻伤](freezing)。",
+			"do": "靠近火源或进入室内可以恢复。"
 		},
 		"hot": {
-			"name": "热着了",
-			"now": "走路干活都慢，再热下去会[中暑](heatstroke)。",
-			"do": "去阴凉处歇着，喝点水。"
+			"name": "体温过高",
+			"now": "移动和工作速度降低。继续升高会导致[中暑](heatstroke)。",
+			"do": "在阴凉处休息并饮水可以恢复。"
 		},
 		"sick": {
-			"name": "病了",
-			"now": "浑身没劲，干什么都慢。",
-			"do": "躺着歇几天就好。"
+			"name": "生病",
+			"now": "移动和工作速度大幅降低。",
+			"do": "休息数天可以康复。"
 		},
 		"bag": {
-			"light": "随身带着。",
-			"half": "背得有点沉，[走得慢](loaded)。",
-			"full": "背满了，[走得慢](loaded)，也拿不下别的。"
+			"light": "随身携带的物品。",
+			"half": "负重较高，[移动速度降低](loaded)。",
+			"full": "负重已满，[移动速度降低](loaded)，无法携带更多物品。"
 		},
 		"grown": {
-			"name": "长势",
-			"bamboo": "长成了 {{count}} 根，都能砍。",
-			"young": "还小，再等等更划算。",
-			"half": "长了一大半。",
-			"full": "长成了。"
+			"name": "生长",
+			"bamboo": "已长成，可以砍伐。",
+			"young": "尚未长成，砍伐收获较少。",
+			"half": "即将长成。",
+			"full": "已长成。"
 		},
 		"yield": {
-			"what": "砍下来大约有这么多。"
+			"what": "砍伐后预计获得的数量。"
 		},
 		"left": {
 			"name": "石料",
-			"what": "采完就没了，不会再长。"
+			"what": "剩余可开采量，采完后不会再生。"
 		},
 		"pile": {
-			"what": "一共 {{weight}} 公斤。"
+			"what": "总重 {{weight}} 公斤。"
 		},
 		"chest": {
-			"name": "箱子",
-			"what": "谁都能放，谁都能拿。",
-			"room": "还能装 {{weight}} 公斤。",
-			"tight": "快满了，只能再装 {{weight}} 公斤。",
-			"item": "放在箱子里，谁都能拿。"
+			"name": "容量",
+			"what": "所有岛民都可以存取。",
+			"room": "还可存放 {{weight}} 公斤。",
+			"tight": "即将装满，还可存放 {{weight}} 公斤。",
+			"item": "所有岛民都可以取用。"
 		},
 		"attribute": {
 			"strength": {
 				"name": "力量",
-				"what": "力气越大，背得越多，砍树搬石头越快。"
+				"what": "提高负重上限，以及砍树和采石的速度。"
 			},
 			"dexterity": {
 				"name": "灵巧",
-				"what": "手越巧，钓鱼、编东西越快。"
+				"what": "提高钓鱼和制作的速度。"
 			},
 			"constitution": {
 				"name": "体质",
-				"what": "底子越好，越扛饿扛冻，伤病也好得快。"
+				"what": "提高对饥饿和寒冷的耐受力，加快伤病恢复。"
 			},
 			"athletics": {
 				"name": "运动",
-				"what": "腿脚越好，走得越快。"
+				"what": "提高移动速度。"
 			},
-			"high": "比大多数人强。",
-			"low": "比大多数人差。",
-			"growing": "还在长，以后会更好。",
-			"fading": "上了年纪，在慢慢变弱。"
+			"high": "高于平均水平。",
+			"low": "低于平均水平。",
+			"growing": "仍在成长，会继续提高。",
+			"fading": "随年龄增长逐渐下降。"
 		},
 		"age": {
-			"name": "年纪",
-			"what": "岛上过一天，人长一岁。",
-			"young": "还小，干不了重活。",
-			"old": "老了，干活要轻些。"
+			"name": "年龄",
+			"what": "每过一天增长一岁。",
+			"young": "未成年，无法从事重体力工作。",
+			"old": "年老，工作能力下降。"
 		},
 		"temperature": {
 			"name": "体温",
-			"fine": "没觉得冷，也没觉得热。",
-			"cool": "有点凉，干活慢些，也饿得快。",
-			"warm": "有点热，干活慢些，也渴得快。"
+			"fine": "体温正常。",
+			"cool": "体温偏低，工作速度略微降低，饱食消耗加快。",
+			"warm": "体温偏高，工作速度略微降低，水分消耗加快。"
 		},
-		"amount": "{{count}} {{unit}}",
-		"about": "约 {{count}} {{unit}}",
 		"term": {
 			"freezing": {
 				"name": "冻伤",
-				"text": "健康会一直往下掉，暖和过来才停。"
+				"text": "健康持续下降，体温回升后停止。"
 			},
 			"heatstroke": {
 				"name": "中暑",
-				"text": "健康会一直往下掉，凉快下来才停。"
+				"text": "健康持续下降，体温回落后停止。"
 			},
 			"loaded": {
-				"name": "走得慢",
-				"text": "背得越重走得越慢。力量大的人背得多。"
+				"name": "负重",
+				"text": "负重越高，移动速度越低。力量越高，负重上限越高。"
 			}
 		}
 	},
@@ -720,22 +717,22 @@
 	},
 	"event": {
 		"need": {
-			"satiety": "{{who}}饿了",
-			"hydration": "{{who}}渴了",
-			"energy": "{{who}}累垮了"
+			"satiety": "{{who}}饥饿",
+			"hydration": "{{who}}口渴",
+			"energy": "{{who}}精疲力竭"
 		},
-		"cold": "{{who}}冻着了",
-		"hot": "{{who}}热着了",
-		"health": "{{who}}快撑不住了",
-		"sick": "{{who}}病了",
+		"cold": "{{who}}体温过低",
+		"hot": "{{who}}体温过高",
+		"health": "{{who}}生命垂危",
+		"sick": "{{who}}生病",
 		"born": "{{who}}出生了",
 		"died": "{{who}}去世了",
-		"built": "{{building}}建好了",
-		"landed": "{{who}}来到岛上",
-		"storm": "大风要来了，明天傍晚到",
+		"built": "{{building}}已建成",
+		"landed": "{{who}}登岛",
+		"storm": "风暴将于明天傍晚到来",
 		"many": "{{who}}等 {{count}} 人",
-		"label": "岛上的事",
-		"go": "去看看"
+		"label": "事件",
+		"go": "前往查看"
 	},
 	"person": {
 		"age": "{{age}} 岁",
@@ -744,30 +741,30 @@
 	},
 	"lab": {
 		"title": "小样",
-		"scene": "情形",
+		"scene": "场景",
 		"scenes": {
-			"calm": "平常",
-			"ill": "又饿又冷又病",
-			"crowd": "几个人挤在一起",
-			"grove": "牌子在竹林里",
-			"sand": "白沙滩上",
-			"things": "树、石头、一堆木头、箱子"
+			"calm": "正常",
+			"ill": "饥饿、寒冷、生病",
+			"crowd": "多人聚集",
+			"grove": "竹林中",
+			"sand": "白沙滩",
+			"things": "资源与物品"
 		},
-		"time": "时辰",
+		"time": "时间",
 		"times": {
 			"noon": "正午",
 			"dusk": "黄昏",
-			"night": "夜里",
+			"night": "夜晚",
 			"morning": "上午"
 		},
 		"camera": "镜头",
 		"cameras": {
 			"near": "最近",
-			"middle": "平常",
+			"middle": "默认",
 			"far": "最远"
 		},
-		"event": "来一件事",
-		"next": "下一件",
+		"event": "事件",
+		"next": "触发下一个",
 		"hide": "收起"
 	}
 }

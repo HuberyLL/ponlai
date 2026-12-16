@@ -34,7 +34,7 @@ export function doingWords( sim: Sim, v: Villager, building: ( kind: string ) =>
 	const args = ( typeof call?.args === 'object' && call.args !== null ? call.args : {} ) as Record<string, unknown>;
 	if ( call?.tool === 'go' ) {
 
-		// to a person: 去小禾那儿
+		// to a person: 前往小禾处
 		const place = placeName( sim, args.place, building );
 		return t( sim.nameOf( String( args.place ) ) !== undefined ? 'doing.goTo' : 'doing.go', { place } );
 

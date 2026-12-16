@@ -69,16 +69,16 @@
 	},
 	"doing": {
 		"go": "Going to {{place}}",
-		"goTo": "Going over to {{place}}",
+		"goTo": "Going to {{place}}",
 		"wait": "Resting",
 		"walk": "Walking",
 		"think": "Thinking",
-		"idle": "Resting",
+		"idle": "Idle",
 		"do": {
 			"fish": "Fishing",
 			"build": "Building the {{place}}",
-			"put": "Putting things in the {{place}}",
-			"take": "Taking things from the {{place}}",
+			"put": "Storing items in the {{place}}",
+			"take": "Taking items from the {{place}}",
 			"follow": "Following {{place}}"
 		}
 	},
@@ -174,7 +174,7 @@
 			"built": "{{building}} built",
 			"need": "{{who}}: {{need}}",
 			"need_own": "{{need}}",
-			"placed": "{{building}} sited",
+			"placed": "Started building the {{building}}",
 			"gave": "{{who}} gave {{to}} {{count}} {{unit}}{{item}}",
 			"gave_own": "Gave {{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}: {{what}}",
@@ -565,154 +565,151 @@
 	},
 	"card": {
 		"label": "{{name}}, {{line}}",
-		"open": "{{name}} in the record",
-		"pile": "A pile of {{item}}",
-		"count": "{{count}} {{item}}",
+		"open": "View {{name}} in the Chronicle",
+		"pile": "{{item}}",
 		"coming": {
-			"cut": "{{name}} is coming to cut it",
-			"dig": "{{name}} is coming to quarry it",
-			"take": "{{name}} is coming for it"
+			"cut": "{{name}} is on the way to cut it",
+			"dig": "{{name}} is on the way to mine it",
+			"take": "{{name}} is on the way to collect it"
 		},
 		"span": {
 			"soon": "less than an hour",
 			"hours": "about {{count}} hours",
 			"day": "about a day",
 			"days": "about {{count}} days",
-			"long": "a long while"
+			"long": "a long time"
 		}
 	},
 	"explain": {
 		"need": {
 			"satiety": {
 				"name": "Satiety",
-				"fine": "Not hungry, good for {{time}}.",
-				"low": "Hungry, so slow on foot and at work. It starts to do harm in {{time}}.",
-				"out": "Starving, and losing health.",
-				"do": "A meal puts it right."
+				"fine": "Hungry in {{time}}.",
+				"low": "Hungry: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Starving: health is dropping.",
+				"do": "Eating restores it."
 			},
 			"hydration": {
 				"name": "Water",
-				"fine": "Not thirsty, good for {{time}}.",
-				"low": "Thirsty, so slow on foot and at work. It starts to do harm in {{time}}.",
-				"out": "Dehydrated, and losing health.",
-				"do": "A drink puts it right."
+				"fine": "Thirsty in {{time}}.",
+				"low": "Thirsty: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Severely dehydrated: health is dropping.",
+				"do": "Drinking restores it."
 			},
 			"energy": {
 				"name": "Energy",
-				"fine": "Wide awake, good for {{time}}.",
-				"low": "Tired, so slow on foot and at work. It starts to do harm in {{time}}.",
-				"out": "Worn out, and losing health.",
-				"do": "Sleep puts it right."
+				"fine": "Tired in {{time}}.",
+				"low": "Tired: moves and works more slowly. Health starts to drop in {{time}}.",
+				"out": "Exhausted: health is dropping.",
+				"do": "Sleeping restores it."
 			}
 		},
 		"health": {
 			"name": "Health",
-			"fine": "In good shape.",
-			"mending": "Slowly recovering.",
-			"weak": "Very weak.",
-			"harmed": "Very weak. Deal with this first: {{causes}}.",
-			"do": "At zero, they die."
+			"fine": "In good health.",
+			"mending": "Health is recovering.",
+			"weak": "In poor health.",
+			"harmed": "In poor health. Needs attention: {{causes}}.",
+			"do": "Dies when health reaches 0."
 		},
 		"cause": {
 			"satiety": "hunger",
 			"hydration": "thirst",
-			"energy": "tiredness",
-			"cold": "cold",
-			"hot": "heat",
+			"energy": "exhaustion",
+			"cold": "low body temperature",
+			"hot": "high body temperature",
 			"sick": "illness"
 		},
 		"cold": {
-			"name": "Cold",
-			"now": "Numb hands and feet. Any colder brings [frostbite](freezing).",
-			"do": "A fire or a roof helps."
+			"name": "Too cold",
+			"now": "Works more slowly. Any colder causes [frostbite](freezing).",
+			"do": "A fire or shelter restores warmth."
 		},
 		"hot": {
-			"name": "Hot",
-			"now": "Slow on foot and at work. Any hotter brings [heatstroke](heatstroke).",
-			"do": "Shade and water help."
+			"name": "Too hot",
+			"now": "Moves and works more slowly. Any hotter causes [heatstroke](heatstroke).",
+			"do": "Resting in shade and drinking cools them down."
 		},
 		"sick": {
-			"name": "Ill",
-			"now": "Weak, and slow at everything.",
-			"do": "A few days in bed will do it."
+			"name": "Sick",
+			"now": "Moves and works much more slowly.",
+			"do": "Recovers after a few days of rest."
 		},
 		"bag": {
-			"light": "Carried along.",
-			"half": "The load is heavy and [slows them](loaded).",
-			"full": "The load is full: it [slows them](loaded), and nothing more fits."
+			"light": "Carried items.",
+			"half": "Heavy load: [moves more slowly](loaded).",
+			"full": "Fully loaded: [moves more slowly](loaded) and cannot carry more."
 		},
 		"grown": {
 			"name": "Growth",
-			"bamboo": "{{count}} grown, all ready to cut.",
-			"young": "Still small, worth waiting for.",
-			"half": "More than half grown.",
+			"bamboo": "Fully grown, ready to cut.",
+			"young": "Not fully grown; cutting it now yields less.",
+			"half": "Nearly fully grown.",
 			"full": "Fully grown."
 		},
 		"yield": {
-			"what": "What cutting it down gives."
+			"what": "Expected yield when cut."
 		},
 		"left": {
 			"name": "Stone",
-			"what": "Once gone, it does not grow back."
+			"what": "Amount left to mine. Does not regrow."
 		},
 		"pile": {
-			"what": "{{weight}} kg in all."
+			"what": "Total weight: {{weight}} kg."
 		},
 		"chest": {
-			"name": "Chest",
-			"what": "Anyone may put in, anyone may take.",
+			"name": "Capacity",
+			"what": "Any islander can store or take items.",
 			"room": "Room for {{weight}} kg more.",
 			"tight": "Nearly full, room for {{weight}} kg.",
-			"item": "In the chest, for anyone to take."
+			"item": "Any islander can take this."
 		},
 		"attribute": {
 			"strength": {
 				"name": "Strength",
-				"what": "Stronger people carry more, and cut and haul faster."
+				"what": "Raises carrying capacity and the speed of cutting and mining."
 			},
 			"dexterity": {
 				"name": "Dexterity",
-				"what": "Nimble hands fish and weave faster."
+				"what": "Raises fishing and crafting speed."
 			},
 			"constitution": {
 				"name": "Constitution",
-				"what": "A sturdy body bears hunger and cold better, and mends faster."
+				"what": "Raises tolerance to hunger and cold, and recovery speed."
 			},
 			"athletics": {
 				"name": "Athletics",
-				"what": "Fit legs walk faster."
+				"what": "Raises movement speed."
 			},
-			"high": "Better than most.",
-			"low": "Below most.",
-			"growing": "Still growing, and will get better.",
-			"fading": "Slowly weakening with age."
+			"high": "Above average.",
+			"low": "Below average.",
+			"growing": "Still growing; will keep improving.",
+			"fading": "Declining with age."
 		},
 		"age": {
 			"name": "Age",
-			"what": "A day on the island is a year of life.",
+			"what": "Ages one year per day.",
 			"young": "Too young for heavy work.",
-			"old": "Old now, so keep the work light."
+			"old": "Elderly; less able to work."
 		},
 		"temperature": {
 			"name": "Temperature",
-			"fine": "Neither cold nor hot.",
-			"cool": "A little cool: slower at work, and hungry sooner.",
-			"warm": "A little warm: slower at work, and thirsty sooner."
+			"fine": "Normal body temperature.",
+			"cool": "Slightly cold: works a little slower and gets hungry faster.",
+			"warm": "Slightly hot: works a little slower and gets thirsty faster."
 		},
-		"amount": "{{count}}",
-		"about": "about {{count}}",
 		"term": {
 			"freezing": {
 				"name": "Frostbite",
-				"text": "Health keeps falling until they warm up."
+				"text": "Health drops steadily until they warm up."
 			},
 			"heatstroke": {
 				"name": "Heatstroke",
-				"text": "Health keeps falling until they cool down."
+				"text": "Health drops steadily until they cool down."
 			},
 			"loaded": {
-				"name": "Slowed",
-				"text": "The heavier the load, the slower the walk. Strong people carry more."
+				"name": "Load",
+				"text": "A heavier load lowers movement speed. Strength raises carrying capacity."
 			}
 		}
 	},
@@ -723,20 +720,20 @@
 		"need": {
 			"satiety": "{{who}}: hungry",
 			"hydration": "{{who}}: thirsty",
-			"energy": "{{who}}: worn out"
+			"energy": "{{who}}: exhausted"
 		},
-		"cold": "{{who}}: freezing",
-		"hot": "{{who}}: overheating",
-		"health": "{{who}} will not last long",
-		"sick": "{{who}}: ill",
+		"cold": "{{who}}: too cold",
+		"hot": "{{who}}: too hot",
+		"health": "{{who}} is near death",
+		"sick": "{{who}}: sick",
 		"born": "{{who}} was born",
 		"died": "{{who}} has died",
 		"built": "{{building}} finished",
-		"landed": "{{who}} came to the island",
-		"storm": "A storm is coming, due tomorrow evening",
+		"landed": "{{who}} came ashore",
+		"storm": "A storm arrives tomorrow evening",
 		"many": "{{who}} and others ({{count}})",
-		"label": "What happened",
-		"go": "Go and see"
+		"label": "Events",
+		"go": "Go to"
 	},
 	"person": {
 		"age": "{{age}}",
@@ -747,7 +744,7 @@
 		"title": "Prototype",
 		"scene": "Scene",
 		"scenes": {
-			"calm": "Ordinary",
+			"calm": "Normal",
 			"ill": "Hungry, cold and ill",
 			"crowd": "A crowd",
 			"grove": "In the bamboo",
@@ -764,11 +761,11 @@
 		"camera": "Camera",
 		"cameras": {
 			"near": "Nearest",
-			"middle": "Ordinary",
+			"middle": "Default",
 			"far": "Farthest"
 		},
-		"event": "An event",
-		"next": "Next",
+		"event": "Event",
+		"next": "Trigger next",
 		"hide": "Hide"
 	}
 }

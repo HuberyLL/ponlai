@@ -155,6 +155,16 @@ Avoid faked bold or italic: the browser never synthesises a style (`font-synthes
 Labels are 苍, with wider letter spacing. The declarations and the stacks are in
 `packages/game/ui/ui.css`.
 
+### Words
+
+- Write what the player reads as games do: modern standard language, short, neutral in tone. A state
+  is a noun or a short phrase (休息中, 体温过低), an effect names what changes (移动和工作速度降低),
+  a fix says what to do (进食可以恢复).
+- Avoid speech and dialect (歇着, 身子, 手越巧), literary words and jokes. The calligraphy and the
+  names of the world's own things (蓬莱, 沧海录) carry the style, not the sentences.
+- Use one word for one thing everywhere: 健康, 饱食, 水分, 精力, 体温, 移动速度, 工作速度, 负重.
+- Avoid a number in an explanation that the thing it explains shows already.
+
 ### Button states
 
 Normal (缟), hover (精白, with a faint stroke beneath), pressed (it sinks and dims), disabled

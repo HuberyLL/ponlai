@@ -11,9 +11,9 @@ import { itemName } from './words.ts';
 // What the interface explains of a reading: how it stands now and, when it is wrong, what puts it right.
 //
 // What the interface explains of a reading under the pointer (docs/design/ui.md, Explanations): a
-// name with its exact value beside it, then one or two short sentences in everyday words: how it
-// stands now (how long it will last, never a rate) and, only when something is wrong, what puts it
-// right. The words are the catalogue's (i18n `explain`); a term written there as [words](key) has
+// name, then one or two short sentences: how it stands now (how long it will last, never a rate)
+// and, only when something is wrong, what puts it right. A bar's explanation has its exact value
+// beside the name; what shows its number already does not repeat it. The words are the catalogue's (i18n `explain`); a term written there as [words](key) has
 // an explanation of its own (`explain.term`), which Explain.ts opens from it.
 
 export interface Explanation { name: string; value?: string; lines: string[] }
@@ -21,7 +21,6 @@ export interface Explanation { name: string; value?: string; lines: string[] }
 const CRITICAL = 20;
 const say = ( key: string, values?: Record<string, unknown> ) => lookup( `explain.${ key }`, '', values );
 const lines = ( ...all: string[] ) => all.filter( Boolean );
-const amount = ( key: 'amount' | 'about', item: string, count: number ) => say( key, { count, unit: lookup( `unit.${ item }`, '' ) } ).trim();
 
 /** A length of time in words: about 5 hours, about 2 days. */
 export function span( hours: number ): string {
@@ -71,10 +70,10 @@ export function explainTrouble( v: Villager, trouble: string ): Explanation {
 
 }
 
-export function explainCarried( shared: UiShared, v: Villager, item: string, count: number ): Explanation {
+export function explainCarried( shared: UiShared, v: Villager, item: string ): Explanation {
 
 	const share = weightOf( reading( v ).bag ) / Math.max( shared.game.sim.loadLimit( v ), 1 );
-	return { name: itemName( item ), value: amount( 'amount', item, count ), lines: lines( say( `bag.${ share > 0.85 ? 'full' : share > 0.45 ? 'half' : 'light' }` ) ) };
+	return { name: itemName( item ), lines: lines( say( `bag.${ share > 0.85 ? 'full' : share > 0.45 ? 'half' : 'light' }` ) ) };
 
 }
 
@@ -82,7 +81,7 @@ export function explainAttribute( v: Villager, attribute: Attribute, tick: numbe
 
 	const now = attributeNow( v, attribute, tick );
 	return {
-		name: say( `attribute.${ attribute }.name` ), value: String( Math.round( now ) ),
+		name: say( `attribute.${ attribute }.name` ),
 		lines: lines( say( `attribute.${ attribute }.what` ), age < 20 ? say( 'attribute.growing' ) : age > 40 ? say( 'attribute.fading' ) : now > PEAK + 8 ? say( 'attribute.high' ) : now < PEAK - 8 ? say( 'attribute.low' ) : '' ),
 	};
 
@@ -103,10 +102,10 @@ export function explainTemperature( v: Villager ): Explanation {
 
 }
 
-/** Items that lie in a thing, stand on it or come of it: `about` a count that is an estimate. */
-export function explainItems( item: string, count: number, line: 'yield.what' | 'left.what' | 'pile.what' | 'chest.item', values: Record<string, unknown> = {}, about = false ): Explanation {
+/** Items that lie in a thing, stand on it or come of it. */
+export function explainItems( item: string, line: 'yield.what' | 'left.what' | 'pile.what' | 'chest.item', values: Record<string, unknown> = {} ): Explanation {
 
-	return { name: itemName( item ), value: amount( about ? 'about' : 'amount', item, count ), lines: lines( say( line, values ) ) };
+	return { name: itemName( item ), lines: lines( say( line, values ) ) };
 
 }
 

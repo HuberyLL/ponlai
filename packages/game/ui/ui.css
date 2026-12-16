@@ -248,9 +248,6 @@
 .pl-card > button.name:hover, .pl-card > button.name:focus-visible { color: var( --jingbai ); text-shadow: 0 2px 6px rgba( 15, 30, 33, 0.75 ), 0 0 22px rgba( 214, 236, 240, 0.5 ); }
 .pl-card > .line { font-size: 30px; line-height: 40px; letter-spacing: 0.06em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); pointer-events: none; }
 .pl-card > .gauge, .pl-card > .lead { display: flex; align-items: center; }
-.pl-card > .gauge > .far { margin-left: auto; }
-.pl-card > .gauge.both > svg { opacity: 0.5; transition: color 0.3s ease, opacity 0.3s ease; }
-.pl-card > .gauge.both > svg.on { opacity: 1; }
 .pl-card > .token { display: flex; align-items: center; gap: 8px; }
 .pl-card > .token .count { font-size: 28px; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
 .pl-card svg { transition: color 0.3s ease; }

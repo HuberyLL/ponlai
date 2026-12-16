@@ -5,6 +5,7 @@ import { attr, css, el, flag, svgEl, text } from './dom.ts';
 import type { Explain } from './Explain.ts';
 import { iconSvg, setIcon } from './Icons.ts';
 import { t } from './i18n/i18n.ts';
+import { PALETTE } from './Palette.ts';
 import type { Space } from './Space.ts';
 import { DRAWN, Stand, type Local, type Seen } from './Stand.ts';
 import { Veil } from './Veil.ts';
@@ -21,8 +22,8 @@ import { Veil } from './Veil.ts';
 //
 // Everything on it shares two lines: the icons stand on one, what each says starts on the other.
 // From the top: the name, with what is wrong now beside it in red; what they are doing; the gauges,
-// health first and thicker, the body's temperature last, between a snowflake and a flame; what they
-// carry.
+// health first and thicker, the body's temperature last, a short stroke on a scale of colours from
+// cold to hot; what they carry.
 //
 // Pointing at a piece explains it (Explain.ts); while the pointer is on the card, the card stays
 // where it is, and catches up when the pointer leaves. The name opens the record's page.
@@ -37,8 +38,9 @@ const SWAY = 28 * deg;
 /** the share of the camera's height over the land it is seen from: all of it would press the words flat */
 const SEEN_FROM_ABOVE = 0.6;
 const TRACK: BrushShape = { entry: 0.03, exit: 0.4, start: 0.4, end: 0.1, swell: 0 };
-// the bar between two ends, and its stroke out of the middle
-const BETWEEN: BrushShape = { entry: 0.4, exit: 0.4, start: 0.1, end: 0.1, swell: 0 }, LEAN: BrushShape = { entry: 0.3, exit: 0.1, start: 0.2, end: 0.8, swell: 0 };
+// a bar that is a scale: as thick at both ends
+const SCALE: BrushShape = { entry: 0.06, exit: 0.06, start: 0.25, end: 0.25, swell: 0 }, MARK: BrushShape = { entry: 0.1, exit: 0.1, start: 0.7, end: 0.7, swell: 0 };
+let shades = 0;
 // its measures (units of its frame): the icons, where what they say starts, a bar's length, a row
 const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
 
@@ -47,7 +49,7 @@ const ICON = 19, TEXT = 31, BAR = { person: 148, thing: 92 }, ROW = 23;
 export interface Foot { at: THREE.Vector3; beside: number; clear?: number }
 
 interface Part { e: HTMLElement; u: number; v: number; w: number; h: number; order: number }
-interface Bar { track: SVGPathElement; fill: SVGPathElement; mark: SVGPathElement | null; v: number; order: number; value: number; length: number }
+interface Bar { track: SVGPathElement; fill: SVGPathElement; mark: SVGPathElement | null; shade: SVGLinearGradientElement | null; v: number; order: number; value: number; length: number }
 
 const _p = new THREE.Vector3();
 const smooth = ( t: number ) => { const c = Math.min( Math.max( t, 0 ), 1 ); return c * c * ( 3 - 2 * c ); };
@@ -244,6 +246,7 @@ export class CardView {
 			b.track.remove();
 			b.fill.remove();
 			b.mark?.remove();
+			b.shade?.remove();
 
 		}
 		this.parts = new Map();
@@ -307,11 +310,12 @@ export class CardView {
 		for ( const g of c.gauges ) {
 
 			const track = svgEl( 'path', { fill: 'currentColor' }, this.svg ), fill = svgEl( 'path', {}, this.svg );
-			const mark = g.far ? svgEl( 'path', { fill: 'currentColor' }, this.svg ) : null;
-			this.bars.set( g.id, { track, fill, mark, v: 0, order: 0, value: before.get( g.id )?.value ?? g.value, length: g.far ? length - ICON - 9 : length } );
-			const row = add( `gauges.${ g.id }`, el( 'div', g.far ? 'gauge both' : 'gauge', this.root ), TEXT + length, ROW );
+			// (a thin dark edge keeps the mark apart from the scale's white middle)
+			const mark = g.scale ? svgEl( 'path', { fill: 'currentColor', stroke: PALETTE.dai, 'stroke-width': 1.6, 'paint-order': 'stroke' }, this.svg ) : null, shade = g.scale ? this.shade( g.scale ) : null;
+			if ( shade ) attr( fill, 'fill', `url(#${ shade.id })` );
+			this.bars.set( g.id, { track, fill, mark, shade, v: 0, order: 0, value: before.get( g.id )?.value ?? g.value, length } );
+			const row = add( `gauges.${ g.id }`, el( 'div', 'gauge', this.root ), TEXT + length, ROW );
 			row.appendChild( iconSvg( g.icon, ICON * DRAWN, 'pl-sh' ) );
-			if ( g.far ) row.appendChild( iconSvg( g.far, ICON * DRAWN, 'pl-sh far' ) );
 			explained( row, 'gauges', g.id );
 
 		}
@@ -324,6 +328,16 @@ export class CardView {
 			explained( e, 'held', k.id );
 
 		}
+
+	}
+
+	// a blend of colours along a bar, its ends set as the bar is placed
+	private shade( colours: readonly string[] ): SVGLinearGradientElement {
+
+		const g = svgEl( 'linearGradient', { id: `pl-scale${ shades ++ }`, gradientUnits: 'userSpaceOnUse' }, this.svg );
+		// (the first in the middle of the bar is the normal's, the rest go on to the far end)
+		colours.forEach( ( _, i ) => svgEl( 'stop', { offset: i === 0 ? 0.06 : ( 0.5 + 0.44 * ( i - 1 ) / ( colours.length - 2 ) ).toFixed( 3 ) }, g ) );
+		return g;
 
 	}
 
@@ -348,17 +362,9 @@ export class CardView {
 
 			const bar = this.bars.get( g.id )!;
 			bar.value += ( g.value - bar.value ) * ( 1 - Math.exp( - dt / 200 ) );
-			attr( bar.fill, 'fill', g.colour );
-			const row = this.parts.get( `gauges.${ g.id }` )!.e;
-			attr( row, 'aria-label', g.label );
-			// (past half way, its red line, the end it leans to lights up)
-			if ( g.far ) [ - g.value, g.value ].forEach( ( v, i ) => {
-
-				const icon = row.children[ i ] as SVGSVGElement;
-				flag( icon, 'on', v > 0.5 );
-				css( icon, 'color', v > 0.5 ? g.colour : '' );
-
-			} );
+			if ( g.scale ) g.scale.forEach( ( c, i ) => attr( bar.shade!.children[ i ], 'stop-color', c ) );
+			else attr( bar.fill, 'fill', g.colour );
+			attr( this.parts.get( `gauges.${ g.id }` )!.e, 'aria-label', g.label );
 
 		}
 		for ( const k of c.states ) attr( this.parts.get( `states.${ k.id }` )!.e, 'aria-label', k.label );
@@ -492,15 +498,19 @@ export class CardView {
 			attr( bar.fill, 'opacity', o.toFixed( 3 ) );
 			if ( bar.mark ) {
 
-				// from its middle toward the end it leans to, a drop where it stands
-				const half = bar.length / 2, reach = half * level;
-				attr( bar.track, 'd', curve( bar.length, bar.v, width * 0.6, BETWEEN ) );
-				attr( bar.fill, 'd', Math.abs( reach ) > 1 ? curve( reach, bar.v, width, LEAN, half ) : '' );
-				local.x = from + TEXT + half + reach;
-				local.y = bar.v;
-				this.stand.point( local, seen );
-				const r = 3.1 * seen.scale * this.scale, n = ( x: number ) => x.toFixed( 2 );
-				attr( bar.mark, 'd', `M${ n( seen.x - r ) } ${ n( seen.y ) }a${ n( r ) } ${ n( r ) } 0 1 0 ${ n( 2 * r ) } 0a${ n( r ) } ${ n( r ) } 0 1 0 ${ n( - 2 * r ) } 0Z` );
+				// the whole scale in its colours, and a short stroke across it where it stands
+				attr( bar.track, 'd', '' );
+				attr( bar.fill, 'd', curve( bar.length, bar.v, width, SCALE ) );
+				const at = ( u: number, v: number ): Point => {
+
+					Object.assign( local, { x: from + TEXT + u, y: bar.v + v } );
+					this.stand.point( local, seen );
+					return { x: seen.x, y: seen.y };
+
+				};
+				const a = at( 0, 0 ), z = at( bar.length, 0 ), u = bar.length * ( 0.5 + 0.5 * level );
+				for ( const [ key, value ] of [ [ 'x1', a.x ], [ 'y1', a.y ], [ 'x2', z.x ], [ 'y2', z.y ] ] as const ) attr( bar.shade!, key, value.toFixed( 1 ) );
+				attr( bar.mark, 'd', along( [ at( u, - 7 ), at( u, 0 ), at( u, 7 ) ], 2.6 * seen.scale * this.scale, MARK ) );
 				attr( bar.mark, 'opacity', o.toFixed( 3 ) );
 				continue;
 

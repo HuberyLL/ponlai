@@ -73,8 +73,8 @@ export function lean( temperature: number ): number {
 
 }
 
-/** Its colour: blue on the cold side; on the hot side a warm one that turns to the alerts'. */
-export const temperatureColour = ( palette: Palette, temperature: number ): string => ( temperature < NORMAL_BODY ? palette.qinglan : mix( palette.xinghuang, palette.zhu, ( temperature - NORMAL_BODY ) / ( HOT_BODY - NORMAL_BODY ) ) );
+/** The colours of the bar the body's temperature is read on, from cold to hot. */
+export const temperatureScale = ( palette: Palette ): readonly string[] => [ palette.qinglan, palette.gao, palette.xinghuang, palette.zhu ];
 
 export const needColour = ( palette: Palette, need: string, value: number ): string => turning( palette, needLook( need ).colour, value, CRITICAL_NEED );
 export const healthColour = ( palette: Palette, value: number ): string => turning( palette, 'gao', value, LOW_HEALTH );
