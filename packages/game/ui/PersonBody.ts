@@ -6,7 +6,7 @@ import { explainAge, explainAttribute, explainHealth, explainNeed, explainTemper
 import { needLook, needName } from './data/needs.ts';
 import { el, flag, text } from './dom.ts';
 import type { Explain } from './Explain.ts';
-import { iconSvg } from './Icons.ts';
+import { iconSvg, setIcon } from './Icons.ts';
 import { lookup, t } from './i18n/i18n.ts';
 import type { UiShared } from './Shared.ts';
 
@@ -85,6 +85,7 @@ export class PersonBody {
 			text( row.label, row.id === 'health' ? t( 'person.health' ) : row.id === 'temperature' ? lookup( 'explain.temperature.name', '' ) : attribute ? lookup( `explain.attribute.${ row.id }.name`, row.id ) : needName( row.id ) );
 			text( row.value, row.id === 'temperature' ? t( 'person.temperature', { value: r.temperature.toFixed( 1 ) } )
 				: String( Math.round( row.id === 'health' ? r.health : attribute ? attributeNow( v, row.id as typeof ATTRIBUTES[ number ], sim.state.systems.clock.tick ) : r.needs[ row.id ] ) ) );
+			if ( row.id === 'temperature' ) setIcon( row.root.firstElementChild as SVGSVGElement, r.temperature < COLD_BODY ? 'cold' : 'hot' );
 			flag( row.root, 'alarm', row.id === 'health' ? r.health < LOW_HEALTH : row.id === 'temperature' ? r.temperature < COLD_BODY || r.temperature > HOT_BODY : wrong.includes( row.id ) );
 
 		}

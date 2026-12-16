@@ -42,11 +42,11 @@ export class WeatherDays {
 
 		this.shared = shared;
 		const root = this.root = el( 'div', 'pl-days', parent );
-		this.veil = new Veil( root, 'deep' );
+		this.veil = new Veil( root, 'deep', 56 );
 		const body = this.body = el( 'div', 'body', root );
 		const svg = svgEl( 'svg', { class: 'curve pl-sh', width: W, height: H, viewBox: `0 0 ${ W } ${ H }`, 'aria-hidden': 'true' }, body );
 		svgEl( 'path', { d: upright( DAY, 12, H - 8, 1.6, 0.6, { entry: 0.2, exit: 0.4 } ), fill: PALETTE.gao, opacity: 0.4 }, svg );
-		this.curve = new InkPath( svg, { colour: PALETTE.gao }, 71 );
+		this.curve = new InkPath( svg, { colour: PALETTE.gao }, 71, 0.3 );
 		this.now = svgEl( 'g', { fill: PALETTE.jingbai }, svg );
 		svgEl( 'circle', { r: 4.4 }, this.now );
 		this.notes = el( 'div', 'notes', body );
@@ -100,6 +100,27 @@ export class WeatherDays {
 			widths.push( ( 1.5 + 2.4 * ( 1 - nightness( s.hour ) ) ) * end );
 
 		}
+		// (the rules' curve has corners, where the sun rises and the sky turns; a brush rounds them)
+		const soft = ( v: readonly number[] ) => v.map( ( _, i ) => {
+
+			let sum = 0, all = 0;
+			for ( let d = - 4; d <= 4; d ++ ) {
+
+				const g = Math.exp( - d * d / 5 );
+				sum += g * v[ Math.min( Math.max( i + d, 0 ), v.length - 1 ) ];
+				all += g;
+
+			}
+			return sum / all;
+
+		} );
+		const ys = soft( points.map( ( p ) => p.y ) ), ws = soft( widths );
+		points.forEach( ( p, i ) => {
+
+			p.y = ys[ i ];
+			widths[ i ] = ws[ i ];
+
+		} );
 		const into = hour - today * 24, gone = into / 48;
 		this.curve.setPaint( { colour: PALETTE.gao, gradient: { x1: 0, x2: W, stops: [ [ 0, 0.3 ], [ Math.max( gone - 0.004, 0 ), 0.38 ], [ Math.min( gone + 0.004, 1 ), 1 ], [ 1, 0.8 ] ] } } );
 		this.curve.set( stroke( points, widths, { entry: 0, exit: 0 } ) );
@@ -135,7 +156,7 @@ export class WeatherDays {
 
 		} );
 		text( this.line, explainAir( game.air() ).lines[ 1 ] );
-		this.veil.set( 4, 4, W - 4, this.body.offsetHeight - 6, 1 );
+		this.veil.set( 4, 22, W - 4, this.body.offsetHeight - 6, 1 );
 
 	}
 

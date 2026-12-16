@@ -2,7 +2,7 @@ import { css, el, flag, svgEl } from './dom.ts';
 import { level } from './Brush.ts';
 import { explainTerm, type Explanation } from './data/explain.ts';
 import type { UiShared } from './Shared.ts';
-import { EDGE, Veil } from './Veil.ts';
+import { Veil } from './Veil.ts';
 
 // The explanation of what is under the pointer: one flat box for the whole interface.
 //
@@ -15,7 +15,7 @@ import { EDGE, Veil } from './Veil.ts';
 // before (moving along a row of bars reads them one after another), and stays GRACE after the
 // pointer leaves, so the pointer can cross to the box and its terms.
 
-const DELAY = 140, GRACE = 220, WIDTH = 292, GAP = 16;
+const DELAY = 140, GRACE = 220, WIDTH = 292, GAP = 38, EDGE = 46;
 
 interface Box { root: HTMLElement; veil: Veil; body: HTMLElement; from: Element; left: number; top: number; width: number; height: number; gone: boolean }
 
@@ -24,6 +24,7 @@ export class Explain {
 	readonly root: HTMLElement;
 	private readonly shared: UiShared;
 	private boxes: Box[] = [];
+	private readonly parts = new WeakMap<Element, Element>();
 	private timer = 0;
 	private closing = 0;
 
@@ -43,9 +44,11 @@ export class Explain {
 
 	}
 
-	/** Gives an element its explanation, taken as it opens. */
-	on( e: HTMLElement, say: () => Explanation | null ): void {
+	/** Gives an element its explanation, taken as it opens; it stands beside the element, or beside
+	 * the part it belongs to. */
+	on( e: HTMLElement, say: () => Explanation | null, part?: Element ): void {
 
+		if ( part ) this.parts.set( e, part );
 		e.addEventListener( 'pointerenter', () => this.enter( e, say, 0 ) );
 		e.addEventListener( 'pointerleave', () => this.leave() );
 		e.addEventListener( 'focus', () => e.matches( ':focus-visible' ) && this.enter( e, say, 0 ) );
@@ -89,21 +92,32 @@ export class Explain {
 	private open( from: HTMLElement, what: Explanation, depth: number ): void {
 
 		const root = el( 'div', 'pl-explain', this.root );
-		const veil = new Veil( root, 'deep' );
+		const veil = new Veil( root, 'deep', EDGE );
 		const body = el( 'div', 'body', root );
 		el( 'div', 'name pl-title', body, what.name );
 		for ( const line of what.lines ) this.write( el( 'p', '', body ), line, depth );
 		css( body, 'width', `${ depth === 0 ? WIDTH : WIDTH - 40 }px` );
-		const { k } = this.shared, r = from.getBoundingClientRect(), w = innerWidth / k, h = innerHeight / k;
+		const { k } = this.shared, r = from.getBoundingClientRect(), part = ( this.parts.get( from ) ?? from ).getBoundingClientRect(), w = innerWidth / k, h = innerHeight / k;
 		const width = body.offsetWidth, height = body.offsetHeight;
-		const a = { left: r.left / k, right: r.right / k, top: r.top / k, bottom: r.bottom / k };
-		// beside what it explains, on the side with room; a term's stands above its line
+		const a = { left: part.left / k, right: part.right / k, top: r.top / k, bottom: r.bottom / k };
+		// beside what it explains, on the side with room; a term's beside the box it is in, or over it
 		let left = a.right + GAP, top = ( a.top + a.bottom ) / 2 - 26;
-		if ( depth > 0 || from.dataset.below !== undefined ) {
+		if ( depth > 0 ) {
+
+			const under = this.boxes[ depth - 1 ];
+			left = under.left + under.width + GAP;
+			top = ( a.top + a.bottom ) / 2 - 14;
+			if ( left + width > w - 24 ) {
+
+				left = under.left;
+				top = under.top - height - GAP > 16 ? under.top - height - GAP : under.top + under.height + GAP;
+
+			}
+
+		} else if ( from.dataset.below !== undefined ) {
 
 			left = a.left - 12;
-			top = depth > 0 ? a.top - height - 14 : a.bottom + 14;
-			if ( top < 12 ) top = a.bottom + 14;
+			top = a.bottom + 14;
 
 		} else if ( left + width > w - 24 ) left = a.left - GAP - width;
 		left = Math.min( Math.max( left, 24 ), w - width - 24 );
@@ -111,8 +125,7 @@ export class Explain {
 		css( body, 'left', `${ left.toFixed( 1 ) }px` );
 		css( body, 'top', `${ top.toFixed( 1 ) }px` );
 		const box: Box = { root, veil, body, from, left, top, width, height, gone: false };
-		const pad = Math.round( EDGE * 0.35 );
-		veil.set( left - pad + 14, top - pad + 10, left + width + pad - 14, top + height + pad - 10, 1 );
+		veil.set( left - 4, top - 2, left + width + 4, top + height + 2, 1 );
 		this.boxes.push( box );
 		flag( from, 'explained', true );
 		// (a frame on, so the transition runs from its hidden state)

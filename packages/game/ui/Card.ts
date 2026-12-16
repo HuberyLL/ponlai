@@ -20,7 +20,8 @@ import { Veil } from './Veil.ts';
 // a soft dimming of the scene (Veil.ts).
 //
 // Three ways to stand are tried here, all of the same pieces (`CardStyle`):
-// - `screen`, a single sheet turned away from what it speaks of, its rows at different depths;
+// - `screen`, a single sheet hung from an upright stroke beside what it speaks of and turned away from
+//   it, its rows at different depths;
 // - `fold`, a folding screen: the name, the needs and what is carried each on a leaf of its own;
 // - `ring`, a band curved round the front of the feet.
 //
@@ -36,13 +37,16 @@ export const CARD_STYLES: readonly CardStyle[] = [ 'screen', 'fold', 'ring' ];
 const OPEN = 360, CLOSE = 170;
 const deg = Math.PI / 180;
 // the turn it rests at, and the turns it keeps its heading between (radians)
-const REST: Readonly<Record<CardStyle, number>> = { screen: 30 * deg, fold: 8 * deg, ring: 0 };
+const REST: Readonly<Record<CardStyle, number>> = { screen: 32 * deg, fold: 0, ring: 0 };
 const SWAY: Readonly<Record<CardStyle, number>> = { screen: 16 * deg, fold: 14 * deg, ring: 14 * deg };
-const FOLD = 34 * deg, RADIUS = 200;
-const TRACK: BrushShape = { entry: 0.06, exit: 0.2, start: 0.45, end: 0.3, swell: 0 };
+const FOLD = 25 * deg, RADIUS = 300;
+/** from the sheet to the stroke it hangs on */
+const POLE = 15;
+const TRACK: BrushShape = { entry: 0.03, exit: 0.4, start: 0.4, end: 0.1, swell: 0 };
 
-/** Where the card stands: the foot of what it speaks of, and the room to leave beside it (m). */
-export interface Foot { at: THREE.Vector3; beside: number }
+/** Where the card stands: the foot of what it speaks of, the room to leave beside it (m), and the
+ * least of it on screen (interface px: the icons over a head). */
+export interface Foot { at: THREE.Vector3; beside: number; clear?: number }
 
 interface Part { e: HTMLElement; u: number; v: number; lift: number; w: number; h: number; turnAt: number | null; order: number }
 interface Bar { track: SVGPathElement; fill: SVGPathElement; u0: number; u1: number; v: number; lift: number; width: number; order: number; value: number; gauge: Gauge }
@@ -83,6 +87,7 @@ export class CardView {
 	private heading = 0;
 	private readonly foot = new THREE.Vector3();
 	private readonly lag = new THREE.Vector3();
+	private beside: { beside: number; clear?: number } = { beside: 0.5 };
 	private nudge = { x: 0, y: 0 };
 	private bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
 	private pointed = false;
@@ -179,7 +184,7 @@ export class CardView {
 			this.foot.copy( foot.at ).add( this.lag );
 
 		}
-		const beside = foot?.beside ?? 0.5, ring = this.style === 'ring';
+		const ring = this.style === 'ring';
 		if ( ! space.project( this.foot, _p ) ) {
 
 			this.fade( 0 );
@@ -187,9 +192,11 @@ export class CardView {
 
 		}
 		const bx = _p.x, by = _p.y, metre = space.pixelsPerMetre( _p.z );
+		if ( foot ) this.beside = foot;
+		const beside = Math.max( this.beside.beside * metre, this.beside.clear ?? 0 );
 		const scale = Math.min( Math.max( ( metre / 31 ) ** 0.55, 0.88 ), 1.3 );
 		const azimuth = Math.atan2( space.back.x, space.back.z );
-		const span = ( this.width + 24 ) * scale + beside * metre;
+		const span = ( this.width + 24 + POLE ) * scale + beside;
 		if ( this.fresh ) {
 
 			this.heading = azimuth;
@@ -206,7 +213,7 @@ export class CardView {
 		const turned = easeOut( this.open );
 		const yaw = REST[ this.style ] * this.side - wrap( azimuth - this.heading ) + ( this.style === 'screen' ? ( 1 - turned ) * 46 * deg * this.side : 0 );
 		const pitch = Math.asin( Math.min( Math.max( space.back.y, 0 ), 1 ) ) * 0.36;
-		const x = bx + ( ring ? 0 : this.side * ( beside * metre + 20 * scale ) ), y = by + ( ring ? 0 : 8 * scale );
+		const x = bx + ( ring ? 0 : this.side * ( beside + ( this.style === 'screen' ? 14 + POLE : 18 ) * scale ) ), y = by + ( ring ? 0 : 8 * scale );
 		// kept on the screen: its last bounds, moved as far as they hang over
 		const b = this.bounds, over = { x: 0, y: 0 };
 		if ( ! this.fresh && ! held ) {
@@ -305,7 +312,7 @@ export class CardView {
 		const explained = ( e: HTMLElement, list: 'gauges' | 'tokens' | 'main', id: string ) => {
 
 			const find = () => list === 'main' ? this.content?.main : ( this.content?.[ list ] as { id: string; explain(): ReturnType<Gauge[ 'explain' ]> }[] | undefined )?.find( ( x ) => x.id === id );
-			this.explain.on( e, () => find()?.explain() ?? null );
+			this.explain.on( e, () => find()?.explain() ?? null, this.hit );
 			e.tabIndex = 0;
 			e.setAttribute( 'role', 'img' );
 
@@ -408,7 +415,7 @@ export class CardView {
 				put( main, u0, v + under - 7, lift, 0.1 );
 
 			}
-			if ( line ) put( line, centred ? u - line.w / 2 : u, v + under + 8, lift * 0.7, 0.15 );
+			if ( line ) put( line, centred ? u - line.w / 2 : u, v + under + 8, lift, 0.15 );
 			return v + under + ( line ? 8 + line.h : 4 );
 
 		};
@@ -446,14 +453,14 @@ export class CardView {
 		if ( style === 'screen' ) {
 
 			this.width = small ? Math.max( 108, name.w ) : Math.max( 172, name.w );
-			bottom = head( 0, 0, small ? 96 : 168, 30 );
+			bottom = head( 0, 0, small ? 96 : 168, 14 );
 			if ( G ) {
 
-				gauges( 0, bottom + 12, 140, 22, 0, 0.25 );
+				gauges( 0, bottom + 12, 140, 22, 7, 0.25 );
 				bottom += 12 + G * 22;
 
 			}
-			if ( c.tokens.length ) bottom = tokens( 0, bottom + 9, this.width + 20, 22, 0.5 );
+			if ( c.tokens.length ) bottom = tokens( 0, bottom + 9, this.width + 20, 0, 0.5 );
 
 		} else if ( style === 'fold' ) {
 
@@ -492,13 +499,13 @@ export class CardView {
 
 			this.width = 2 * RADIUS * 0.8;
 			bottom = head( 0, 0, small ? 92 : Math.max( 112, name.w + 16 ), 0, true );
-			if ( G ) gauges( - 190, 2, 84, 22, 0, 0.25 );
-			if ( c.tokens.length ) tokens( small ? 62 : 78, small ? 4 : 10, small ? 50 : 104, 0, 0.4 );
+			if ( G ) gauges( - 204, 2, 84, 22, 0, 0.25 );
+			if ( c.tokens.length ) tokens( small ? 62 : 88, small ? 4 : 10, small ? 50 : 104, 0, 0.4 );
 
 		}
 		// from the ground up (the band lies in front of the feet instead)
 		this.high = bottom;
-		const shift = style === 'ring' ? - 26 : - bottom;
+		const shift = style === 'ring' ? 2 : - bottom;
 		for ( const p of this.parts.values() ) p.v += shift;
 		for ( const b of this.bars.values() ) b.v += shift;
 
@@ -533,7 +540,8 @@ export class CardView {
 			const a = u / RADIUS * ( 0.5 + 0.5 * easeOut( this.open ) ), r = RADIUS + lift;
 			out.x = Math.sin( a ) * r;
 			out.y = v;
-			out.z = Math.cos( a ) * r;
+			// (its front a little before the feet)
+			out.z = Math.cos( a ) * r - RADIUS + 60;
 			return a;
 
 		}
@@ -583,13 +591,15 @@ export class CardView {
 		attr( this.svg, 'height', String( Math.ceil( h ) ) );
 		const curve = ( u0: number, u1: number, v: number, lift: number, width: number, shape: BrushShape ) => {
 
-			const n = this.style === 'screen' ? 14 : 20, points: Point[] = [], widths: number[] = [];
+			// (closer together toward the ends, where the width changes)
+			const n = 26, points: Point[] = [], widths: number[] = [];
 			for ( let i = 0; i <= n; i ++ ) {
 
-				this.at( u0 + ( u1 - u0 ) * i / n, v + 0.5 * Math.sin( i / n * Math.PI ) * - 1, lift, local );
+				const q = 0.5 - 0.5 * Math.cos( i / n * Math.PI );
+				this.at( u0 + ( u1 - u0 ) * q, v - 0.5 * Math.sin( q * Math.PI ), lift, local );
 				this.stand.point( local, seen );
 				points.push( { x: seen.x, y: seen.y } );
-				widths.push( width * seen.scale * this.scaleOf() * profile( i / n, shape ) );
+				widths.push( width * seen.scale * this.scaleOf() * profile( q, shape ) );
 
 			}
 			return along( points, widths );
@@ -601,33 +611,35 @@ export class CardView {
 			attr( g.track, 'd', curve( g.u0, g.u1, g.v, g.lift, g.width * 0.62, TRACK ) );
 			attr( g.track, 'opacity', ( 0.3 * o ).toFixed( 3 ) );
 			const level = g.value * smooth( ( this.open - g.order * 0.55 ) / 0.5 );
-			attr( g.fill, 'd', level > 0.004 ? curve( g.u0, g.u0 + ( g.u1 - g.u0 ) * level, g.v, g.lift, g.width, { entry: 0.05, exit: Math.min( 0.6, 0.12 / level ), start: 0.5, end: 0.2, swell: 0 } ) : '' );
+			attr( g.fill, 'd', level > 0.004 ? curve( g.u0, g.u0 + ( g.u1 - g.u0 ) * level, g.v, g.lift, g.width, { entry: Math.min( 0.4, 0.03 / level ), exit: Math.min( 0.7, 0.3 / level ), start: 0.4, end: 0.14, swell: 0.04 } ) : '' );
 			attr( g.fill, 'opacity', o.toFixed( 3 ) );
 
 		}
-		// a fine stroke down each fold
+		// the stroke the sheet hangs on, drawn up from the ground first; a fine one down each fold
 		let folds = '';
-		for ( const leaf of this.leaves.slice( 1 ) ) {
+		const poles = this.style === 'screen' ? [ { u: this.side > 0 ? - POLE : this.width + POLE, width: 3, over: 16 } ] : this.leaves.slice( 1 ).map( ( l ) => ( { u: l.u, width: 1.7, over: 0 } ) );
+		const grown = this.closing || this.flipping ? 1 : smooth( this.open / 0.5 );
+		for ( const pole of poles ) {
 
-			const points: Point[] = [], widths: number[] = [];
-			for ( let i = 0; i <= 10; i ++ ) {
+			const points: Point[] = [], widths: number[] = [], tall = this.high + 4 + pole.over;
+			for ( let i = 0; i <= 16; i ++ ) {
 
-				this.at( leaf.u, - this.high + ( this.high + 4 ) * i / 10, 0, local );
+				this.at( pole.u, 4 - tall * grown * ( 1 - i / 16 ), 0, local );
 				this.stand.point( local, seen );
 				points.push( { x: seen.x, y: seen.y } );
-				widths.push( 1.7 * seen.scale * this.scaleOf() * profile( i / 10, { entry: 0.2, exit: 0.5, start: 0.3 } ) );
+				widths.push( pole.width * seen.scale * this.scaleOf() * profile( i / 16, { entry: 0.12, exit: 0.55, start: 0.2, end: 0.15 } ) );
 
 			}
 			folds += along( points, widths );
 
 		}
 		attr( this.folds, 'd', folds );
-		attr( this.folds, 'opacity', ( 0.6 * shown( 0.2 ) ).toFixed( 3 ) );
+		attr( this.folds, 'opacity', ( this.style === 'screen' ? 0.9 * smooth( this.open * 3 ) : 0.6 * shown( 0.2 ) ).toFixed( 3 ) );
 		this.bounds = b;
 		css( this.hit, 'transform', `translate(${ Math.round( b.x0 - 8 ) }px,${ Math.round( b.y0 - 8 ) }px)` );
 		css( this.hit, 'width', `${ Math.round( b.x1 - b.x0 + 16 ) }px` );
 		css( this.hit, 'height', `${ Math.round( b.y1 - b.y0 + 16 ) }px` );
-		this.veil.set( b.x0 + 10, b.y0 + 8, b.x1 - 10, b.y1 - 8, smooth( this.open * 1.2 ) );
+		this.veil.set( b.x0 + 10, b.y0 + 14, b.x1 - 10, b.y1 - 8, smooth( this.open * 1.2 ) );
 
 	}
 

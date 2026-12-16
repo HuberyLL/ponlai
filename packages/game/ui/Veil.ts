@@ -1,28 +1,55 @@
-import { css, el } from './dom.ts';
+import { css, el, svgEl } from './dom.ts';
 
 // The soft dimming under words that stand over the scene, which follows how bright the scene is.
 //
 // The soft dimming under words that stand over the scene (docs/design/ui.md, Veils): the scene behind
-// them blurred a little and its brightness scaled down, so it takes much from white sand and nearly
-// nothing from a dark grove, and the same words read on both. Its strength falls off to nothing over
-// EDGE on every side (a smoothstep), wide enough that no shape is seen.
+// them, put through a tone curve that holds its highlights down and leaves its
+// darks as they are. White sand comes down to a middle grey the words read on; a dark grove hardly
+// changes, so no black patch shows in it. Over a card
+// and an explanation it is blurred a little as well; at the screen's edges it is not (a blurred strip
+// of meadow reads as fog). Its strength falls off to nothing over EDGE on every side
+// (a smoothstep), wide enough that no shape is seen.
 //
 // Rules: an ancestor with an opacity, a filter or a mask would cut it off from the scene
 // (backdrop-filter sees only what is inside such an ancestor), so whatever holds a veil fades the
-// veil and its words each alone, never their parent.
+// veil and its words each alone, never their parent. `tones` is called once, on the interface's root,
+// before a veil shows: ui.css names its curves.
+
+// each curve's display value out for a value in of 0, 0.1, .. 1
+const TONES: Readonly<Record<string, readonly number[]>> = {
+	'pl-tone': [ 0, 0.088, 0.16, 0.22, 0.268, 0.308, 0.342, 0.37, 0.394, 0.414, 0.43 ],
+	'pl-tone-deep': [ 0, 0.075, 0.13, 0.17, 0.202, 0.226, 0.246, 0.262, 0.275, 0.285, 0.292 ],
+	'pl-tone-light': [ 0, 0.092, 0.175, 0.25, 0.315, 0.368, 0.41, 0.442, 0.466, 0.484, 0.496 ],
+};
+
+/** The veils' tone curves, as filters of the page. */
+export function tones( root: Element ): void {
+
+	const svg = svgEl( 'svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' }, root );
+	for ( const [ id, curve ] of Object.entries( TONES ) ) {
+
+		const filter = svgEl( 'filter', { id, x: '0', y: '0', width: '1', height: '1', 'color-interpolation-filters': 'sRGB' }, svg );
+		const transfer = svgEl( 'feComponentTransfer', {}, filter );
+		for ( const c of [ 'R', 'G', 'B' ] as const ) svgEl( `feFunc${ c }`, { type: 'table', tableValues: curve.join( ' ' ) }, transfer );
+
+	}
+
+}
 
 /** how far the veil fades out beyond the words (interface px) */
-export const EDGE = 54;
+export const EDGE = 76;
 
 export class Veil {
 
 	readonly root: HTMLElement;
+	private readonly edge: number;
 	private shown = '';
 
-	constructor( parent: Element, className = '' ) {
+	constructor( parent: Element, className = '', edge = EDGE ) {
 
+		this.edge = edge;
 		this.root = el( 'div', `pl-veil ${ className }`.trim(), parent );
-		css( this.root, '--edge', `${ EDGE }px` );
+		css( this.root, '--edge', `${ edge }px` );
 
 	}
 
@@ -33,7 +60,7 @@ export class Veil {
 		css( this.root, 'display', on ? '' : 'none' );
 		if ( ! on ) return;
 		css( this.root, 'opacity', strength.toFixed( 3 ) );
-		const at = [ x0 - EDGE, y0 - EDGE, x1 - x0 + 2 * EDGE, y1 - y0 + 2 * EDGE ].map( ( v ) => Math.round( v * 2 ) / 2 );
+		const { edge } = this, at = [ x0 - edge, y0 - edge, x1 - x0 + 2 * edge, y1 - y0 + 2 * edge ].map( ( v ) => Math.round( v * 2 ) / 2 );
 		if ( at.join() === this.shown ) return;
 		this.shown = at.join();
 		css( this.root, 'left', `${ at[ 0 ] }px` );

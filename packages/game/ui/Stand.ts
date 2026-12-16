@@ -16,7 +16,7 @@ import { css } from './dom.ts';
 // thin stroke resampled in perspective breaks into dashes): their points are mapped by `point` and
 // the outline is drawn on the screen.
 
-const FOCAL = 600;
+const FOCAL = 520;
 /** an element's own pixels to a unit of the frame: drawn larger and laid down, so its type stays sharp */
 export const DRAWN = 2;
 const _m = new THREE.Matrix4(), _f = new THREE.Matrix4();

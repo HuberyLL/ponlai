@@ -583,7 +583,7 @@
 	"explain": {
 		"need": {
 			"satiety": {
-				"name": "Food",
+				"name": "Satiety",
 				"what": "How long the last meals will hold.",
 				"fine": "{{name}} has {{time}} before hunger sets in.",
 				"low": "{{name}} is [hungry](hungry), and {{time}} from [starving](starving).",
@@ -721,7 +721,7 @@
 			"old": "{{name}} is getting old: give lighter work, and nobody can say how long they have."
 		},
 		"temperature": {
-			"name": "Body temperature",
+			"name": "Temperature",
 			"what": "37° is normal; below 35° they are [freezing](freezing), above 39° they are [overheating](heatstroke).",
 			"now": "{{name}} is at {{temperature}}° now."
 		},
@@ -837,6 +837,7 @@
 			"far": "Farthest"
 		},
 		"event": "An event",
+		"next": "Next",
 		"hide": "Hide"
 	}
 }

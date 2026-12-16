@@ -144,6 +144,14 @@ export class People {
 
 	}
 
+	/** How far the icons over an islander's head reach to either side of it (interface px). */
+	reach( id: EntityId ): number {
+
+		const m = this.marks.get( id );
+		return m && m.wrong > 0 ? m.wrong * ( ALERT.near + ALERT.gap ) / 2 : 0;
+
+	}
+
 	/** The islanders on screen now, left to right (the listeners of words to everyone). */
 	inView(): EntityId[] {
 

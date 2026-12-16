@@ -28,6 +28,7 @@ import { Record } from './Record.ts';
 import { UiShared } from './Shared.ts';
 import { SpeakBar } from './SpeakBar.ts';
 import { TopRow } from './TopRow.ts';
+import { tones } from './Veil.ts';
 
 // 蜃光, the player's interface in the game: a mirage over the sea, assembled from its parts.
 //
@@ -130,6 +131,9 @@ export class GameUi {
 		const shared = this.shared = new UiShared( game );
 		const root = this.root = el( 'div', 'pl-ui', document.body );
 		root.lang = locale;
+		tones( root );
+		const edges = el( 'div', 'pl-edges', root );
+		for ( const part of [ 'top', 'record', 'speak', 'mallet' ] ) el( 'div', `pl-veil edge ${ part }`, edges );
 		this.recolour();
 		// (the scale first: the parts' inked strokes draw for it as they are built)
 		this.rescale();
@@ -272,7 +276,12 @@ export class GameUi {
 		if ( ! s ) return null;
 		let foot = this.feet.get( key );
 		if ( ! foot ) this.feet.set( key, foot = { at: new THREE.Vector3(), beside: 0.5 } );
-		if ( s.kind === 'person' ) return this.shared.game.anchor( s.id, foot.at ) ? foot : null;
+		if ( s.kind === 'person' ) {
+
+			foot.clear = this.people.reach( s.id );
+			return this.shared.game.anchor( s.id, foot.at ) ? foot : null;
+
+		}
 		const box = this.focus.box( s, _box );
 		if ( ! box ) return null;
 		const r = s.resource, size = box.getSize( _size );

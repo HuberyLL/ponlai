@@ -78,7 +78,7 @@ export class Lab {
 		choices( 'lab.scene', [ 'calm', 'ill', 'crowd', 'grove', 'sand', 'things' ], ( k ) => t( `lab.scenes.${ k }` ), ( k ) => this.situation( k ), 'calm' );
 		choices( 'lab.time', [ 'morning', 'noon', 'dusk', 'night' ], ( k ) => t( `lab.times.${ k }` ), ( k ) => this.hour( HOURS[ k ] ), 'morning' );
 		choices( 'lab.camera', [ 'near', 'middle', 'far' ], ( k ) => t( `lab.cameras.${ k }` ), ( k ) => this.distance( k ), 'middle' );
-		choices( 'lab.event', [ 'next' ], () => t( 'event.go' ), () => this.event(), null );
+		choices( 'lab.event', [ 'next' ], () => t( 'lab.next' ), () => this.event(), null );
 
 	}
 
