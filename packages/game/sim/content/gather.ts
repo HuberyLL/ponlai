@@ -52,7 +52,7 @@ register( {
 		{ id: 'branch', weight: BRANCH_WEIGHT, uses: {}, supplies: { fuel: BRANCH_FUEL } },
 	],
 	yields: [
-		{ id: 'gather', of: 'stone', item: 'stone', each: STONES_PER_PIECE, work: PIECE_WORK, ability: 'strength', own: true, from: 'left', most: 1, regrow: PIECE_REGROW },
-		{ id: 'gather', of: 'shrub', item: 'branch', each: 1, work: BRANCH_WORK, ability: 'dexterity', own: true, from: 'bears', most: BRANCHES_PER_SHRUB, regrow: BRANCH_REGROW },
+		{ id: 'gather', of: 'stone', motion: 'crouch', item: 'stone', each: STONES_PER_PIECE, work: PIECE_WORK, ability: 'strength', own: true, from: 'left', most: 1, regrow: PIECE_REGROW },
+		{ id: 'gather', of: 'shrub', motion: 'crouch', item: 'branch', each: 1, work: BRANCH_WORK, ability: 'dexterity', own: true, from: 'bears', most: BRANCHES_PER_SHRUB, regrow: BRANCH_REGROW },
 	],
 } );

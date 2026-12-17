@@ -87,10 +87,19 @@ export interface PlaceKindDef {
 	byId( sim: Sim, id: string ): Place | null;
 }
 
+/** How a body moves as it works, by class: a few movements stand for every job, each job naming
+ * its own. `crouch` works low on one knee (building, felling by hand at a trunk's foot, picking
+ * things up off the ground), `hands` works standing with the hands in front (picking, putting,
+ * taking, giving, feeding a fire). The rules never read it; whatever draws an islander does
+ * (view/Pose.ts). */
+export type Motion = 'crouch' | 'hands';
+
 /** An option at a kind of place (`at`), made for one place of it from what that place is. */
 export interface OptionDef<S = never> {
 	id: string;
 	at: string;
+	/** how the body moves while it runs (or as it is done, for an instant one); none: it stands */
+	motion?: Motion;
 	make( subject: S ): PlaceOption;
 	/** whether the player may mark a building for it, meaning "do it until it is no longer open"
 	 * (marks.ts); none: it cannot be marked */
@@ -150,6 +159,8 @@ export interface YieldDef {
 	most: number;
 	/** game seconds for a unit taken to come back; 0: never */
 	regrow: number;
+	/** how the body moves while it takes (OptionDef `motion`) */
+	motion?: Motion;
 	/** a way from `left` only: the sizes (shares of grown, rising, below 1) a unit that comes back
 	 * grows through, a step each `regrow`, before it is grown (a felled tree's sapling); while it
 	 * grows nothing is taken from the resource's `left` */
@@ -385,6 +396,15 @@ export function yieldsOf( kind: string ): readonly YieldDef[] {
 export function yieldOf( kind: string, id: unknown ): YieldDef | undefined {
 
 	return YIELDS.find( ( y ) => y.of === kind && y.id === id );
+
+}
+
+/** How a body moves in the option `id` at a place of kind `at` (a resource's kind takes its way
+ * of taking's, else the first option of that id registered), or undefined: it stands. */
+export function motionOf( id: unknown, at?: string ): Motion | undefined {
+
+	const way = at === undefined ? undefined : YIELDS.find( ( y ) => y.of === at && y.id === id );
+	return way ? way.motion : OPTIONS.find( ( o ) => o.id === id )?.motion;
 
 }
 

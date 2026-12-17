@@ -12,7 +12,7 @@ import type { PartSpec } from './Villagers.ts';
 /** A look's colours: its parts are painted in them, and a stand-in figure wears them when the parts are missing. */
 export interface LookColours { skin: string; hair: string; brows: string; shirt: string; trousers: string; shoes: string; soles: string }
 
-/** A rig file (its skeleton and animation clips) and the parts dressed on it; `build` their
+/** A rig file (its skeleton) and the parts dressed on it; `build` their
  * proportions unless the `islander` URL option names others; `ages`: its file holds the shape keys
  * of sex and age, so its figures take a body (FigureAge.ts), the build that of its adult man. */
 export interface Look { base: string; parts: PartSpec[]; colours: LookColours; build?: ProportionName; ages?: boolean }
@@ -22,7 +22,7 @@ export interface Look { base: string; parts: PartSpec[]; colours: LookColours; b
 // the head, white feathers stitched into a short-sleeved top worn open over the bare chest and
 // belly and into shorts to mid-thigh, bare arms and legs, straw sandals: little cloth, as on an
 // island short of everything. No hair and no worked face, the brim's shade over it. Built in
-// Blender on the kit's Farmer rig (its clips), with the Casual 2 head and the Beach outfit's bare
+// Blender on the kit's Farmer rig, with the Casual 2 head and the Beach outfit's bare
 // body (its vest painted as skin), legs and sandalled feet; the top and shorts are a shell under
 // rows of feather cards cut from a photograph, laid as a feather cloak's feathers are tied to its
 // backing. Drawn in the island's light at about 6.5 heads (Proportions.ts `real`). A woman's top

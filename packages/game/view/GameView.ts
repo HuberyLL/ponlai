@@ -4,15 +4,18 @@ import { type Body, type Sex } from '../../island/land.ts';
 import type { EntityId } from '../sim/types.ts';
 import type { Sim } from '../sim/Sim.ts';
 import { stageOf } from '../sim/buildings.ts';
-import { buildingKinds } from '../sim/registry.ts';
+import { buildingKind, buildingKinds } from '../sim/registry.ts';
+import { isRunning } from '../sim/supply.ts';
+import { isHeavy } from '../sim/work.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
-import { BedView } from './BedView.ts';
+import { BedView, sleeperAt } from './BedView.ts';
 import { CampfireView, FLAME_SCALE, type Fires } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
 import { PileView, groupPiles } from './PileView.ts';
+import { hashAt } from './Props.ts';
 import { SiteView } from './SiteView.ts';
-import { VillagerView, disposeFigure, type Rest } from './VillagerView.ts';
+import { VillagerView, disposeFigure, type Carry, type Rest } from './VillagerView.ts';
 
 // The game drawn into the island scene: its islanders, construction sites and buildings.
 //
@@ -25,9 +28,11 @@ import { VillagerView, disposeFigure, type Rest } from './VillagerView.ts';
 // (SunShadow.ts): whatever changes their shape (a site set down or grown by a piece, a building
 // finished) asks for a redraw. A prop may rise above everything the island grows, so each prop's
 // box grows the sun map's casters (GameViewOptions.holdOpaque).
-// An islander at work at a place that stands somewhere faces it, one asleep on a built bed lies on
-// it and one asleep on the ground lies where they stand (`restOf`, VillagerView): the rules turn a
-// body only as it walks and stand a sleeper beside the bed, and with no clip of their own for working or lying this is what the figure can show.
+// An islander at work at a place that stands somewhere faces it, one asleep on a built bed lies
+// down on it and one asleep anywhere else lies down where they stand, and one waiting within the
+// warmth of a lit fire sits down facing it (`restOf`, VillagerView): the rules turn a body only as
+// it walks, stand a sleeper beside the bed and have a body wait by a fire, and this is what the
+// figure shows of it. What a body carries of the heavy pieces it carries in its arms (`carryOf`).
 //
 // First draws: a mesh whose material or vertex layout nothing on screen has drawn yet builds its
 // pipelines in the frame that first shows it, synchronously: the chest's model stalled the frame
@@ -119,6 +124,27 @@ function modelOf( b: BuildingState, ground: number, fires: Fires | null ): Build
 
 }
 
+/** the fewest seats round a fire (so two sit a third of a turn apart) and the seats' distance from
+ * its middle (m): the feet of one sitting or lying with them toward the fire, outside its stones
+ * and its flame (CampfireView.ts) */
+const SEATS = 3, SEAT_RADIUS = 0.85;
+/** how far ahead of its root a lying figure's feet lie (m: the clip LieDown's end) */
+const FEET_AHEAD = 0.6;
+
+/** What an islander carries in its arms: the heavy kind its bag holds most of (none: nothing heavy). */
+function carryOf( v: Readonly<Villager> ): Carry | null {
+
+	let best: Carry | null = null;
+	for ( const kind in v.bag ) {
+
+		const n = v.bag[ kind ];
+		if ( n > 0 && isHeavy( kind ) && ( ! best || n > best.n || ( n === best.n && kind < best.kind ) ) ) best = { kind, n };
+
+	}
+	return best;
+
+}
+
 /** A building as drawn: its site until it is built, then its model. */
 interface BuildingDraw { x: number; z: number; site: SiteView | null; model: BuildingModel | null; stamp: number }
 
@@ -135,7 +161,6 @@ export class GameView {
 	private readonly buildings = new Map<string, BuildingDraw>();
 	private readonly piles = new Map<string, PileView>();
 	private stamp = 0;
-	private lastAlpha = NaN;
 	private disposed = false;
 
 	constructor( options: GameViewOptions ) {
@@ -198,9 +223,8 @@ export class GameView {
 	/**
 	 * Per frame, after the simulation advanced: sync the islanders and animate their figures (the
 	 * frame's first pass then draws their shadows: render's lighting/MovingShadows.ts).
-	 * gameDt: the whole ticks (game seconds) the simulation stepped this frame.
 	 */
-	update( realDt: number, gameDt: number ): void {
+	update( realDt: number ): void {
 
 		if ( this.disposed ) return;
 		const { sim } = this.options;
@@ -208,10 +232,7 @@ export class GameView {
 		// the game's pace against real time: 1 while it runs, 0 while paused
 		const factor = sim.paused ? 0 : 1;
 		const stamp = ++ this.stamp;
-		// Game seconds per game-paced second (the figures' clock): the ticks stepped plus the
-		// change in the tick fraction give exactly the game time this frame advanced
-		const pace = factor > 0 && realDt > 0 ? ( gameDt + sim.alpha - this.lastAlpha ) / realDt : NaN;
-		this.lastAlpha = sim.alpha;
+		const kindOf = ( place: unknown ) => typeof place === 'string' ? sim.resources.get( place )?.kind : undefined;
 
 		// one figure a frame puts on a body prepared for its age (a copy of its meshes and rig)
 		let swap = true;
@@ -231,7 +252,7 @@ export class GameView {
 			}
 			view.stamp = stamp;
 			if ( ! view.drawn && ! view.loading ) this.load( view, body.age );
-			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, pace, swap, this.restOf( v ) ) ) swap = false;
+			if ( view.update( v, body.age, grid, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
@@ -243,19 +264,65 @@ export class GameView {
 	}
 
 	// Where an islander's body rests while they do something at a place (the header): asleep on a
-	// built bed, lying on it, asleep anywhere else, lying where they are; at work at a place that stands somewhere (a resource, a building, a
-	// pile, another islander), facing it. None: as the rules turn them.
+	// built bed, lying down on it; resting within a lit fire's warmth (waiting, or asleep), sitting
+	// or lying down at a seat of their own by it, facing it; asleep anywhere else, lying down where
+	// they are; at work at a place that stands somewhere (a resource, a building, a pile, another
+	// islander), facing it. None: as the rules turn them.
 	private restOf( v: Readonly<Villager> ): Rest | null {
 
 		const call = v.action?.call;
-		if ( call?.tool !== 'do' ) return null;
-		const { sim } = this.options, args = call.args as { action?: unknown; place?: unknown };
+		const { sim } = this.options;
+		const args = ( call?.args ?? {} ) as { action?: unknown; place?: unknown };
+		const asleep = call?.tool === 'do' && args.action === 'sleep';
+		if ( call?.tool === 'wait' || asleep ) {
+
+			const b = asleep ? sim.state.buildings.find( ( x ) => x.id === args.place ) : undefined;
+			if ( b && stageOf( b ) === 'built' ) return { posture: 'lie', bed: sleeperAt( b, sim.grid.height( b.x, b.z ) ) };
+			const fire = this.fireBy( v );
+			if ( fire ) return { posture: asleep ? 'lie' : 'sit', seat: this.seatBy( fire, v, asleep ) };
+			return asleep ? { posture: 'lie' } : null;
+
+		}
+		if ( call?.tool !== 'do' || typeof args.place !== 'string' ) return null;
 		const b = sim.state.buildings.find( ( x ) => x.id === args.place );
-		if ( b && args.action === 'sleep' && stageOf( b ) === 'built' ) return { bed: b, ground: sim.grid.height( b.x, b.z ) };
-		if ( args.action === 'sleep' ) return { flat: true };
-		if ( typeof args.place !== 'string' ) return null;
 		const at = b ?? sim.resources.get( args.place ) ?? sim.state.piles.find( ( p ) => p.id === args.place ) ?? sim.villager( args.place )?.pos;
 		return at ? { face: { x: at.x, z: at.z } } : null;
+
+	}
+
+	// the lit fire whose warmth a body is in, the nearest (none: none)
+	private fireBy( v: Readonly<Pick<Villager, 'pos'>> ): BuildingState | undefined {
+
+		let best: BuildingState | undefined, near = Infinity;
+		for ( const b of this.options.sim.state.buildings ) {
+
+			const warms = buildingKind( b.kind )?.warms, d = Math.hypot( b.x - v.pos.x, b.z - v.pos.z );
+			if ( warms && d < warms.radius && d < near && isRunning( b ) ) {
+
+				best = b;
+				near = d;
+
+			}
+
+		}
+		return best;
+
+	}
+
+	// An islander's seat by a fire: those resting by it, by id, sit evenly round it (at least SEATS
+	// apart), from a bearing of the fire's own, their feet at SEAT_RADIUS from its middle, facing it
+	// (lying, the figure's root lies FEET_AHEAD behind its feet).
+	private seatBy( fire: BuildingState, v: Readonly<Villager>, lying: boolean ): { x: number; z: number; turn: number } {
+
+		const by = this.options.sim.state.villagers.filter( ( u ) => {
+
+			const call = u.action?.call, args = ( call?.args ?? {} ) as { action?: unknown; place?: unknown };
+			return ( call?.tool === 'wait' || ( call?.tool === 'do' && args.action === 'sleep' && args.place === 'ground' ) ) && this.fireBy( u ) === fire;
+
+		} ).map( ( u ) => u.id ).sort();
+		const k = Math.max( by.indexOf( v.id ), 0 ), a = hashAt( fire.x, fire.z, 7 ) * 2 * Math.PI + k * 2 * Math.PI / Math.max( by.length, SEATS );
+		const r = SEAT_RADIUS + ( lying ? FEET_AHEAD : 0 ), x = fire.x + Math.sin( a ) * r, z = fire.z + Math.cos( a ) * r;
+		return { x, z, turn: a + Math.PI };
 
 	}
 

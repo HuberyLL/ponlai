@@ -64,7 +64,7 @@ register( {
 		{ id: 'culm', weight: CULM_WEIGHT, uses: {}, supplies: { fuel: CULM_FUEL } },
 	],
 	yields: [
-		{ id: 'fell', of: 'pine', item: 'log', each: logsOf, work: ( scale ) => logsOf( scale ) * FELL_WORK_PER_LOG, ability: 'strength', own: false, from: 'left', most: 1, regrow: PINE_REGROW, sizes: PINE_SIZES },
-		{ id: 'fell', of: 'bamboo', item: 'culm', each: lengthsOf, work: CULM_WORK, ability: 'strength', own: false, from: 'left', most: 1, regrow: CULM_REGROW },
+		{ id: 'fell', of: 'pine', motion: 'crouch', item: 'log', each: logsOf, work: ( scale ) => logsOf( scale ) * FELL_WORK_PER_LOG, ability: 'strength', own: false, from: 'left', most: 1, regrow: PINE_REGROW, sizes: PINE_SIZES },
+		{ id: 'fell', of: 'bamboo', motion: 'crouch', item: 'culm', each: lengthsOf, work: CULM_WORK, ability: 'strength', own: false, from: 'left', most: 1, regrow: CULM_REGROW },
 	],
 } );

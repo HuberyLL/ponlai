@@ -459,5 +459,22 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   heads tall
   (`packages/island/characters/FigureSurfaces.ts`; `real` in
   `packages/island/characters/Proportions.ts`).
-- They are built in Blender on the character kit's rig and its clips, never modelled in code
+- They are built in Blender on the character kit's rig, never modelled in code
   (`packages/island/characters/looks.ts`).
+- They move with a few clips that every islander and every job shares: a stand, a walk, a jog, one
+  movement for each class of work (work low on one knee: building, felling by hand at a trunk's
+  foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
+  giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
+  and a way up. Each job names its class, so new work needs no new clip
+  (`packages/game/sim/registry.ts`, `Motion`). The clips are larger and clearer than life rather
+  than realistic: from the game's distance a figure reads by its silhouette. With no axe, felling
+  is the kneeling work at the trunk's foot: an empty-handed chop read as a blow of the fist.
+- Asleep they lie down, on a bed's deck or where they are; waiting in a lit fire's warmth they sit
+  down round it, each at a seat of their own, facing it. What heavy thing they carry is in their
+  arms: a log or a culm on the right shoulder, stones before the chest.
+- Their motion never cuts or stops dead. A figure gathers speed, slows into its stop and rounds its
+  corners; its clips share its pose and pass into one another; its stride covers the ground it
+  covers, at any speed; it never slides in a posture, and catches up a few strides after one; and
+  its legs stay on its feet whatever is mixed (`packages/game/view/Drawn.ts`,
+  `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`, `packages/island/characters/Legs.ts`,
+  `packages/island/characters/Arms.ts`).

@@ -69,5 +69,5 @@ register( {
 		return { ok: true, value: 'drank a coconut' };
 
 	} } } ],
-	yields: [ { id: 'gather', of: 'palm', item: 'coconut', each: 1, work: COCONUT_WORK, ability: 'athletics', own: true, from: 'bears', most: COCONUTS_PER_PALM, regrow: COCONUT_REGROW } ],
+	yields: [ { id: 'gather', of: 'palm', motion: 'hands', item: 'coconut', each: 1, work: COCONUT_WORK, ability: 'athletics', own: true, from: 'bears', most: COCONUTS_PER_PALM, regrow: COCONUT_REGROW } ],
 } );

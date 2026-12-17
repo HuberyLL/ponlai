@@ -178,6 +178,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether a marked pine or clump is felled by hand, whether a felled pine grows back through its sizes, and whether a bed is built from the wood and slept in | `tools/game/verify-felling.mjs` |
 | Whether a building that runs on a supply (the campfire on fuel, and a facility the check registers itself) is fed, burns down, goes out and lights again as its numbers say, warms the air only while lit, draws the islanders in the cold, and whether ten days of a fire kept by the player end with nobody dead and play the same after a load | `tools/game/verify-supply.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the slot's writes and backups, the sample saves | `tools/game/verify-save.mjs` |
+| Whether an islander's figure starts, stops, turns, sits, lies down and gets up smoothly, frame by frame, and catches up after a posture | `tools/game/verify-gait.mjs` |
 | Whether the page builds and plays a saved game's island from the save's record, not from today's generator | `tools/game/verify-saved-island.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |

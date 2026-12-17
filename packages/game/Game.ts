@@ -420,7 +420,7 @@ export class Game {
 	 * shown, the HUD and the debug panel. */
 	render( rawDt: number ): void {
 
-		this.view?.update( rawDt, this.gameDt );
+		this.view?.update( rawDt );
 		// Once a frame has drawn the scene, what can first show mid-game builds its pipelines, off
 		// the frame, rather than in the frame it appears in (GameView "First draws"). Not sooner:
 		// compiled during startup, the chest's main pass did not match the draw it was for (its

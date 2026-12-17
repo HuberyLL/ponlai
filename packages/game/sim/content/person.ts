@@ -31,7 +31,7 @@ const STEP_SHORT = 0.8;
 const distance = ( a: Vec2, b: Vec2 ) => planar( a.x - b.x, a.z - b.z );
 
 register( { options: [
-	{ id: 'give', at: 'person', make: ( person: Villager ) => ( {
+	{ id: 'give', at: 'person', motion: 'hands', make: ( person: Villager ) => ( {
 		open: () => true,
 		start: ( sim, body, args ) => {
 

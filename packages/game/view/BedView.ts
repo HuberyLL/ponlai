@@ -17,8 +17,8 @@ import type { RGB } from './Props.ts';
 // shares the buildings' one material (Props.ts buildingMaterial), so it builds no pipeline of its
 // own when it first shows (GameView "First draws").
 //
-// Someone asleep in it lies on its deck along it (`sleeperAt`, VillagerView), not where the rules
-// stand them beside it.
+// Someone asleep in it lies down on its deck along it (`sleeperAt`, VillagerView), not where the
+// rules stand them beside it.
 
 // linear albedo: the dark cord of the lashings (the chest's bands)
 const CORD: RGB = [ 0.045, 0.04, 0.035 ];
@@ -33,8 +33,10 @@ const SEAT = 0.015;
 // the bearers' middle and the deck's foot above the ground (m), and the deck's top
 const BEARER_Y = 2 * SILL + BEARER - SEAT, DECK_FOOT = BEARER_Y + BEARER - SEAT;
 export const DECK = DECK_FOOT + SPLIT;
-/** half a body's depth (m): lying on its back, a figure's root stands this far above what it lies on */
-export const BODY_DEPTH = 0.11;
+/** how far a figure lying on its back has its root (its feet's point as it stands) ahead of the
+ * middle of its length (m): the islanders' lying pose (the clip LieDown's end) has the feet some
+ * 0.6 m ahead of the root and the crown some 1.1 m behind it */
+export const LYING_AHEAD = 0.25;
 // half a culm, convex side up, along x (unit length and radius, centred, its flat side at y = 0)
 const HALF = new THREE.CylinderGeometry( 1, 1, 1, 6, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 );
 
@@ -69,14 +71,14 @@ function bedGeometry( bed: BuildingState ): THREE.BufferGeometry {
 
 }
 
-/** Where a sleeper of `height` lies on a bed standing on `ground`: their feet's point on the deck
- * (with the half depth of a body above it, so their back rests on it), and the turn that lays their
- * length along the bed toward its far end (VillagerView). */
-export function sleeperAt( bed: BuildingState, ground: number, height: number ): { x: number; y: number; z: number; turn: number } {
+/** Where a sleeper lies on a bed standing on `ground`: the root of their lying pose on the deck,
+ * their length's middle at the bed's, and the turn that lays it along the bed, the head toward the
+ * bed's -x end (VillagerView). */
+export function sleeperAt( bed: BuildingState, ground: number ): { x: number; y: number; z: number; turn: number } {
 
-	const yaw = bedYaw( bed ), c = Math.cos( yaw ), s = Math.sin( yaw ), feet = Math.min( height, BED.length - 0.1 ) / 2;
-	// the bed's +x end in the world, where the feet lie; the head toward its -x end
-	return { x: bed.x + c * feet, y: ground + DECK + BODY_DEPTH, z: bed.z - s * feet, turn: yaw + Math.PI / 2 };
+	const yaw = bedYaw( bed ), c = Math.cos( yaw ), s = Math.sin( yaw );
+	// the bed's +x end in the world, toward which the feet lie
+	return { x: bed.x + c * LYING_AHEAD, y: ground + DECK, z: bed.z - s * LYING_AHEAD, turn: yaw + Math.PI / 2 };
 
 }
 

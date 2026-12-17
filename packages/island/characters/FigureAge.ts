@@ -18,7 +18,7 @@ import { runSteps } from '../../render/data.ts';
 //   height's scale, the spine shortened for the old (Proportions.ts, which also moves the clips'
 //   keys);
 // - the figure is scaled so that its height before the old's loss is the curve's, its soles on
-//   the ground, and its walk's ground speed with it;
+//   the ground, and its walk's and its jog's ground speeds with it;
 // - the old stoop: a fixed bend of the back, neck and head about the body's sideways axis, the
 //   upper arms turned back against it, laid on the clips' pose after each mixer update (`bend`)
 //   and taken off before the next (`unbend`).
@@ -113,16 +113,19 @@ export function mergeShapeKeys( parts: { geometry: THREE.BufferGeometry; keys: S
 
 }
 
-/** A walk's ground speed: how fast a planted foot moves back under the hips, in the model's
- * parent's frame (whatever its place and heading), its clip sampled on a mixer of its own, in
- * steps. The model's bones are as before when it ends. */
+/** A walk's or a run's ground speed: how fast a planted foot moves back under the hips, in the
+ * model's parent's frame (whatever its place and heading), its clip sampled on a mixer of its own,
+ * in steps. A foot moves back fastest while it is planted (once the heel lifts, the ankle is slower
+ * than the ground), so the speed is the one a tenth of the cycle's samples exceed: a run's short
+ * contact holds as many, and the lowest samples would miss it, since a runner lands on the ball
+ * of the foot. The model's bones are as before when it ends. */
 export function* strideSteps( model: THREE.Object3D, clip: THREE.AnimationClip ): Generator<void, number> {
 
 	// GLTFLoader drops the dot from node names (Foot.L -> FootL)
 	const foot = model.getObjectByName( 'FootL' )!;
 	const mixer = new THREE.AnimationMixer( model );
 	const walk = mixer.clipAction( clip ).play();
-	const samples: { t: number; y: number; z: number }[] = [];
+	const z: number[] = [];
 	const p = new THREE.Vector3();
 	const frame = model.parent ? model.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
 	const n = 120;
@@ -130,23 +133,16 @@ export function* strideSteps( model: THREE.Object3D, clip: THREE.AnimationClip )
 
 		mixer.setTime( clip.duration * i / n );
 		model.updateMatrixWorld( true );
-		foot.getWorldPosition( p ).applyMatrix4( frame );
-		samples.push( { t: clip.duration * i / n, y: p.y, z: p.z } );
+		z.push( foot.getWorldPosition( p ).applyMatrix4( frame ).z );
 		if ( i % 20 === 19 ) yield;
 
 	}
 	walk.stop();
 	mixer.uncacheRoot( model );
-	const minY = Math.min( ...samples.map( ( s ) => s.y ) );
-	const v: number[] = [];
-	for ( let i = 1; i < samples.length; i ++ ) {
-
-		const a = samples[ i - 1 ], b = samples[ i ];
-		if ( a.y < minY + 0.015 && b.y < minY + 0.015 ) v.push( - ( b.z - a.z ) / ( b.t - a.t ) );
-
-	}
-	v.sort( ( x, y ) => x - y );
-	return Math.abs( v[ Math.floor( v.length / 2 ) ] ?? 1 );
+	const back: number[] = [];
+	for ( let i = 1; i <= n; i ++ ) back.push( ( z[ i - 1 ] - z[ i ] ) * n / clip.duration );
+	back.sort( ( a, b ) => a - b );
+	return Math.max( back[ Math.floor( n * 0.9 ) ], 1e-3 );
 
 }
 
@@ -157,6 +153,8 @@ export interface AgeingParts {
 	model: THREE.Object3D;
 	meshes: { mesh: THREE.SkinnedMesh; keys: ShapeKeys }[];
 	clips: THREE.AnimationClip[];
+	/** called when the bones have been put at a body's rest pose (`swap`) */
+	rested?: () => void;
 	build: Proportions;
 }
 
@@ -165,8 +163,9 @@ interface Body {
 	age: number;
 	ref: number;
 	kept: number;
-	/** the walk's ground speed at scale 1 */
+	/** the walk's and the jog's ground speeds at scale 1 */
 	stride: number;
+	jog: number;
 	meshes: { position: Float32Array; normal: Float32Array; box: THREE.Box3; sphere: THREE.Sphere }[];
 	rest: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[];
 	inverses: THREE.Matrix4[];
@@ -244,6 +243,8 @@ export class FigureAge {
 	height = 0;
 	/** the walk's ground speed (m per second of its clip) */
 	strideSpeed = 1;
+	/** the jog's */
+	jogSpeed = 1;
 	private readonly parts: AgeingParts;
 	private readonly skeleton: THREE.Skeleton;
 	// the file's rest pose, bind pose and clips
@@ -261,6 +262,7 @@ export class FigureAge {
 	private ref = 1;
 	private kept = 1;
 	private stride = 1;
+	private jog = 1;
 	// the age the body is built for (Ages.ts builtAge), and a body being prepared or ready
 	private built = NaN;
 	private preparing = NaN;
@@ -361,6 +363,7 @@ export class FigureAge {
 		model.position.y = - this.rig.sole * s;
 		this.height = h * this.kept;
 		this.strideSpeed = this.stride * s;
+		this.jogSpeed = this.jog * s;
 		this.elder = elderAt( this.age );
 
 	}
@@ -440,8 +443,9 @@ export class FigureAge {
 		model.scale.setScalar( s );
 		model.position.y = - r.sole * s;
 		const stride = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Walk' )! ) ) / s;
+		const jog = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Jog' )! ) ) / s;
 		return {
-			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, stride, meshes, rest,
+			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, stride, jog, meshes, rest,
 			inverses: skeleton.boneInverses.map( ( m ) => m.clone() ),
 			tracks: clips.map( ( c ) => c.tracks ),
 		};
@@ -464,6 +468,7 @@ export class FigureAge {
 			this.skeleton.boneInverses[ i ].copy( body.inverses[ i ] );
 
 		} );
+		this.parts.rested?.();
 		// The first body's tracks replace the file's. Every body's tracks are alike (the same
 		// tracks, keyed at the same times: Proportions.ts rerig moves values, and resamples the legs
 		// at the union of the file's keys), so a later one's keys are written into them, where the
@@ -496,6 +501,7 @@ export class FigureAge {
 		this.ref = body.ref;
 		this.kept = body.kept;
 		this.stride = body.stride;
+		this.jog = body.jog;
 		this.show();
 
 	}
