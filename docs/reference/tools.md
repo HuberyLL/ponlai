@@ -183,6 +183,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether each colour-vision mode keeps the interface's state colours apart | `tools/game/verify-palette.mjs` |
 | Where the page opens on a visit and a reload; a reload after a new world is a fresh visit | `tools/game/verify-opening.mjs` |
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
+| Whether every item has a picture drawn from its own model, whole and the same each time | `tools/game/verify-item-pictures.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 

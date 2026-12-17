@@ -61,7 +61,10 @@
 			"running": "Burning",
 			"out": "Out",
 			"left": "Holds up to {{most}}; burns for {{time}} more.",
-			"empty": "Out. Add fuel to light it again."
+			"empty": "Out. Add fuel to light it.",
+			"lasts": "Burns for {{time}} in a {{building}}.",
+			"stock": "How many lie in the chests and on the ground.",
+			"event": "{{building}} has no fuel"
 		}
 	},
 	"doing": {
@@ -116,7 +119,6 @@
 		"sub": {
 			"home": "Living",
 			"fire": "Fire",
-			"sea": "Sea",
 			"land": "Land",
 			"stove": "Kitchen",
 			"wind": "Wind",
@@ -133,15 +135,9 @@
 		"stonehouse": { "name": "Stone house", "use": "Stands through a storm; sleeps 4", "words": "house sleep storm" },
 		"bed": { "name": "Bed", "use": "Sleeps one off the ground; rests faster", "words": "sleep bed" },
 		"campfire": { "name": "Campfire", "use": "Warms and lights while it has fuel", "words": "fire warm fuel" },
-		"rack": { "name": "Fish rack", "use": "Dried fish keeps longer", "words": "fish dry" },
-		"net": { "name": "Net rack", "use": "Mend and dry nets; more fish", "words": "fish net" },
-		"jetty": { "name": "Jetty", "use": "Fish in deep water", "words": "fish sea" },
-		"perch": { "name": "Fishing rock", "use": "A place to fish from the rocks", "words": "fish" },
-		"pond": { "name": "Fish pond", "use": "Keeps fish alive until eaten", "words": "fish keep" },
 		"garden": { "name": "Vegetable plot", "use": "Grows vegetables; needs watering", "words": "grow vegetables" },
 		"orchard": { "name": "Orchard", "use": "Fruit trees; fruit in a few days", "words": "fruit grow" },
-		"stove": { "name": "Stove", "use": "Cooks fish; cooked food lasts longer", "words": "cook fire" },
-		"smoke": { "name": "Smokehouse", "use": "Smoked fish keeps longer", "words": "fish smoke" },
+		"stove": { "name": "Stove", "use": "Cooks food; cooked food restores more satiety", "words": "cook fire" },
 		"jar": { "name": "Rain jar", "use": "Catches rain; holds 10", "words": "water rain" },
 		"shed": { "name": "Rain shed", "use": "Catches a wide sweep of rain into the jars", "words": "water rain" },
 		"well": { "name": "Well", "use": "Fresh water without rain", "words": "water dig" },
@@ -600,7 +596,8 @@
 			"hour": "about an hour",
 			"hours": "about {{count}} hours",
 			"day": "about a day",
-			"days": "about {{count}} days"
+			"days": "about {{count}} days",
+			"minutes": "about {{count}} minutes"
 		}
 	},
 	"explain": {
@@ -672,8 +669,18 @@
 			"what": "Number of stalks in this clump."
 		},
 		"stored": {
-			"pile": "Total weight: {{weight}} kg. Any islander can pick it up.",
+			"pile": "Any islander can pick it up.",
 			"store": "Any islander can take this."
+		},
+		"item": {
+			"answers": "Eating it {{needs}}.",
+			"need": {
+				"satiety": "eases hunger",
+				"hydration": "quenches thirst",
+				"energy": "restores energy"
+			},
+			"weight": "Weighs {{each}} kg.",
+			"weights": "{{each}} kg each, {{all}} kg in all."
 		},
 		"room": {
 			"name": "Capacity",

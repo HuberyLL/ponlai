@@ -1,4 +1,5 @@
 import { levelStroke, upright } from './Brush.ts';
+import { itemPicture } from './ItemCell.ts';
 import { iconSvg } from './Icons.ts';
 import { BUILD_GROUPS } from './data/buildings.ts';
 import type { BuildGroup, BuildingRow } from './data/buildings.ts';
@@ -479,7 +480,9 @@ export class BuildBar {
 					const res = shared.resources.find( ( r ) => r.id === id );
 					const part = el( 'span', '', this.detailCost );
 					part.setAttribute( 'aria-label', t( 'build.cost', { name: res?.name ?? id, count: row.cost[ id ] } ) );
-					part.appendChild( iconSvg( res?.icon ?? null, 18 ) );
+					// (an item is its picture; what the rules have no item for yet, a line icon)
+					if ( res?.item !== undefined ) itemPicture( res.item, part );
+					else part.appendChild( iconSvg( res?.icon ?? null, 18 ) );
 					el( 'span', `pl-num${ Object.hasOwn( lacks, id ) ? ' pl-zhu' : '' }`, part, String( row.cost[ id ] ) );
 
 				}

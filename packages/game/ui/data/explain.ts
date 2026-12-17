@@ -2,15 +2,16 @@ import { isBuilt, progressOf, workLeft } from '../../sim/buildings.ts';
 import { attributeNow, PEAK, type Attribute } from '../../sim/attributes.ts';
 import { CHILLED_BELOW, COLD_BELOW, FREEZING_BELOW, HEATED_ABOVE, HEATSTROKE_ABOVE, HOT_ABOVE, ILL_BELOW } from '../../sim/content/condition.ts';
 import { HEALTH_MAX } from '../../sim/health.ts';
-import { weightOf, type Holder } from '../../sim/items.ts';
+import { weightOf, weightOfKind, type Holder } from '../../sim/items.ts';
 import { CRITICAL_NEED } from '../../sim/needs.ts';
-import { buildingKind, needs as needDefs } from '../../sim/registry.ts';
+import { buildingKind, buildingKinds, itemKind, needs as needDefs } from '../../sim/registry.ts';
 import { storedOf } from '../../sim/supply.ts';
 import { statesOf } from '../../sim/states.ts';
 import type { BuildingState, Villager } from '../../sim/types.ts';
 import { costFactor } from '../../sim/warmth.ts';
 import { lookup, t } from '../i18n/i18n.ts';
 import type { UiShared } from '../Shared.ts';
+import { supplyWords } from './supplies.ts';
 import { itemName } from './words.ts';
 
 // What the interface explains of a reading: how it stands now and, when it is wrong, what puts it right.
@@ -30,9 +31,10 @@ export interface Explanation { name: string; value?: string; lines: string[] }
 const say = ( key: string, values?: globalThis.Record<string, unknown> ) => lookup( `explain.${ key }`, '', values );
 const lines = ( ...all: string[] ) => all.filter( Boolean );
 
-/** A length of time in words: about 5 hours, about 2 days. */
+/** A length of time in words: about 40 minutes, about 5 hours, about 2 days. */
 export function span( hours: number ): string {
 
+	if ( hours < 0.75 ) return t( 'card.span.minutes', { count: Math.max( Math.round( hours * 6 ) * 10, 10 ) } );
 	if ( hours < 1.5 ) return t( 'card.span.hour' );
 	if ( hours < 20 ) return t( 'card.span.hours', { count: Math.round( hours ) } );
 	if ( hours < 36 ) return t( 'card.span.day' );
@@ -100,10 +102,10 @@ export function explainAge(): Explanation {
 
 }
 
-/** Items that lie on the ground (their weight in all) or in a store. */
-export function explainStored( item: string, where: 'pile' | 'store', weight = 0 ): Explanation {
+/** Items that lie on the ground or in a store. */
+export function explainStored( item: string, where: 'pile' | 'store' ): Explanation {
 
-	return { name: itemName( item ), lines: lines( say( `stored.${ where }`, { weight } ) ) };
+	return { name: itemName( item ), lines: lines( say( `stored.${ where }` ) ) };
 
 }
 
@@ -121,8 +123,8 @@ export function explainSupply( b: BuildingState ): Explanation {
 
 	const runs = buildingKind( b.kind )?.runs, stored = storedOf( b );
 	if ( ! runs ) return { name: '', lines: [] };
-	const words = ( part: string, values?: globalThis.Record<string, unknown> ) => lookup( `supply.${ runs.supply }.${ part }`, '', values );
-	return { name: words( 'name' ) || runs.supply, value: String( Math.floor( stored * 10 ) / 10 ), lines: lines( stored > 0 ? words( 'left', { most: runs.most, time: span( stored / runs.perHour ) } ) : words( 'empty' ) ) };
+	const words = ( part: string, values?: globalThis.Record<string, unknown> ) => supplyWords( runs.supply, part, values );
+	return { name: words( 'name' ), value: String( Math.floor( stored * 10 ) / 10 ), lines: lines( stored > 0 ? words( 'left', { most: runs.most, time: span( stored / runs.perHour ) } ) : words( 'empty' ) ) };
 
 }
 
@@ -157,5 +159,34 @@ export function explainGives( item: string, way: string ): Explanation {
 export function explainNeeds( item: string, coming: boolean ): Explanation {
 
 	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : say( 'needs.who' ) ) };
+
+}
+
+/** An item's own lines, after what its place says of it (docs/design/ui.md, Items): what it is good
+ * for (the needs eating it answers; how long a piece keeps a building that runs on what it gives
+ * going) and what it weighs, `n` of them. The count shows on its cell, so it is not said again. */
+export function explainItem( shared: UiShared, item: string, n: number, about: Explanation ): Explanation {
+
+	const def = itemKind( item ), uses: string[] = [];
+	const answers = Object.keys( def?.answers ?? {} ).filter( ( need ) => ( def!.answers![ need ] ?? 0 ) > 0 );
+	if ( answers.length > 0 ) uses.push( say( 'item.answers', { needs: answers.map( ( need ) => say( `item.need.${ need }` ) || need ).join( t( 'list.and' ) ) } ) );
+	for ( const supply in def?.supplies ?? {} ) {
+
+		// (the first kind of building that runs on it: how long a piece lasts there)
+		const runs = buildingKinds().find( ( b ) => b.runs?.supply === supply ), each = def!.supplies![ supply ];
+		if ( runs?.runs && each > 0 ) uses.push( lookup( `supply.${ supply }.lasts`, '', { building: shared.buildingName( runs.id ), time: span( each / runs.runs.perHour ) } ) );
+
+	}
+	const each = def ? weightOfKind( item ) : 0, kg = ( w: number ) => String( Math.round( w * 10 ) / 10 );
+	const weight = ! def ? '' : n > 1 ? say( 'item.weights', { each: kg( each ), all: kg( each * n ) } ) : say( 'item.weight', { each: kg( each ) } );
+	return { ...about, name: about.name || itemName( item ), lines: lines( ...about.lines, ...uses, weight ) };
+
+}
+
+/** A kind that gives a building's supply, as the facility's card lists it: what the island has of it
+ * for anyone to fetch (sim/stock.ts islandStock). */
+export function explainSupplier( item: string, supply: string ): Explanation {
+
+	return { name: itemName( item ), lines: lines( supplyWords( supply, 'stock' ) ) };
 
 }

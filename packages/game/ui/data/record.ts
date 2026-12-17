@@ -93,7 +93,7 @@ export const PLACEHOLDER_DAYS: readonly ( { day: number; minute: number; kind: s
 	{ day: 1, minute: 430, kind: 'said', who: 'player', to: 'all', text: '今天先把箱子建起来。' },
 	{ day: 1, minute: 431, kind: 'said', who: 0, text: '明白，我这就去。' },
 	{ day: 1, minute: 478, kind: 'built', who: 'island', text: 'chest' },
-	{ day: 2, minute: 480, kind: 'said', who: 'player', to: [ 0 ], text: '先去喝点水，然后把箱子装满鱼。' },
+	{ day: 2, minute: 480, kind: 'said', who: 'player', to: [ 0 ], text: '先去喝点水，然后把箱子装满椰子。' },
 	{ day: 2, minute: 481, kind: 'said', who: 0, text: '好，我先去海边。' },
 	{ day: 2, minute: 900, kind: 'need', who: 1, text: 'hydration' },
 	{ day: 3, minute: 600, kind: 'placed', who: 'player', text: 'chest' },
