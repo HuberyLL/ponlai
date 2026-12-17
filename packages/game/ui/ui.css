@@ -181,6 +181,12 @@
 .pl-alerts .alert { display: block; width: 0; margin: 0; height: var( --icon ); opacity: 0; transition: width 0.28s var( --ease ), margin 0.28s var( --ease ), opacity 0.28s ease; }
 .pl-alerts .alert.on { width: var( --icon ); margin: 0 calc( var( --gap ) / 2 ); opacity: 1; }
 .pl-alerts .alert > svg { display: block; width: var( --icon ); height: var( --icon ); }
+/* the player's marks over what they marked (Marks.ts): quiet, faded in and out */
+.pl-marks { position: absolute; inset: 0; pointer-events: none; }
+.pl-marks .mark { position: absolute; left: 0; top: 0; display: flex; gap: 2px; color: var( --gao ); opacity: 0; transition: opacity 0.26s ease, color 0.2s ease; translate: -50% -100%; }
+.pl-marks .mark.on { opacity: 0.9; }
+.pl-marks .mark.lit { color: var( --jingbai ); opacity: 1; }
+.pl-marks .mark > svg { display: block; width: var( --icon ); height: var( --icon ); }
 /* what stands in the world (Space.ts): each placed by its own matrix3d from the interface's top left */
 .pl-space { position: absolute; inset: 0; pointer-events: none; }
 .pl-space .hidden { display: none; }
@@ -253,6 +259,17 @@
 .pl-card svg { transition: color 0.3s ease; }
 .pl-card > .explained, .pl-card > .gauge:hover, .pl-card > .token:hover { color: var( --jingbai ); }
 .pl-card > .alarm, .pl-card > .alarm:hover { color: var( --zhu ); }
+.pl-card > .token .aside { margin-left: 6px; font-size: 24px; letter-spacing: 0.04em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); }
+/* an action: an icon and a word on the icons' line, apart from the counts above by air and a short
+   faint stroke beneath, which the pointer and the focus lengthen and light (ui.md, The information card) */
+.pl-card > .act, .pl-card > .note { position: absolute; left: 0; top: 0; margin: 0; border: 0; background: none; white-space: nowrap; transform-origin: 0 0; outline: none; }
+.pl-card > .act { display: flex; align-items: center; gap: 8px; padding: 4px 4px 10px; color: var( --gao ); font: inherit; font-size: 30px; line-height: 40px; letter-spacing: 0.08em; text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); cursor: pointer; pointer-events: auto; transition: color 0.2s ease, opacity 0.2s ease; }
+.pl-card > .act > .pl-under { position: absolute; left: 50%; bottom: 0; width: 34%; height: 10px; opacity: 0.26; transform: translate( -50%, 0 ); transition: opacity 0.2s ease, width 0.25s var( --ease ); pointer-events: none; }
+.pl-card > .act:hover, .pl-card > .act:focus-visible { color: var( --jingbai ); }
+.pl-card > .act:hover > .pl-under { opacity: 0.45; width: 64%; }
+.pl-card > .act:focus-visible > .pl-under { opacity: 0.65; width: 64%; }
+.pl-card > .act:active { opacity: 0.75; }
+.pl-card > .note { padding: 4px 0 10px; font-size: 26px; line-height: 40px; letter-spacing: 0.06em; color: var( --cang ); text-shadow: 0 2px 5px rgba( 15, 30, 33, 0.8 ); pointer-events: none; }
 
 /* the words beside the pointer (Hint.ts) */
 .pl-hint > .body { position: absolute; left: 0; top: 0; white-space: nowrap; }
@@ -422,7 +439,6 @@
 .pl-build .item > .pl-face { transition: transform 0.2s ease; }
 .pl-build .item.chosen > .pl-face { transform: translateY( -5px ); }
 .pl-build .item.chosen > .pl-under { width: 36px; bottom: -4px; }
-.pl-build .item.short:not( .chosen ) { opacity: 0.55; }
 .pl-build .item.locked { opacity: 0.28; }
 .pl-build .sub { position: absolute; top: 66px; font-size: 11px; letter-spacing: 0.4em; text-indent: 0.4em; color: var( --cang ); text-align: center; text-shadow: var( --mist ); }
 .pl-build .gap { position: absolute; top: 20px; }
@@ -550,7 +566,7 @@
 .pl-record .rday .today { font-size: 12px; letter-spacing: 0.3em; color: var( --cang ); }
 .pl-record .river .arrow { position: absolute; top: 122px; width: 40px; height: 40px; transition: opacity 0.3s ease; }
 .pl-record .river .arrow.off { opacity: 0; pointer-events: none; }
-.pl-ui.recording .pl-hud, .pl-ui.recording .pl-people, .pl-ui.recording .pl-speak, .pl-ui.recording .pl-build, .pl-ui.recording .pl-flights, .pl-ui.recording .pl-cards, .pl-ui.recording .pl-hint, .pl-ui.recording .pl-lab { visibility: hidden; }
+.pl-ui.recording .pl-hud, .pl-ui.recording .pl-people, .pl-ui.recording .pl-marks, .pl-ui.recording .pl-speak, .pl-ui.recording .pl-build, .pl-ui.recording .pl-flights, .pl-ui.recording .pl-cards, .pl-ui.recording .pl-hint, .pl-ui.recording .pl-lab { visibility: hidden; }
 
 /* the title screen and the menus over it (front/Front.ts): the interface sinks into the mist and
    surfaces again (ui.md, Motion) */

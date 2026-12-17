@@ -4,7 +4,8 @@ import { CHILLED_BELOW, COLD_BELOW, FREEZING_BELOW, HEATED_ABOVE, HEATSTROKE_ABO
 import { HEALTH_MAX } from '../../sim/health.ts';
 import { weightOf, type Holder } from '../../sim/items.ts';
 import { CRITICAL_NEED } from '../../sim/needs.ts';
-import { needs as needDefs } from '../../sim/registry.ts';
+import { buildingKind, needs as needDefs } from '../../sim/registry.ts';
+import { storedOf } from '../../sim/supply.ts';
 import { statesOf } from '../../sim/states.ts';
 import type { BuildingState, Villager } from '../../sim/types.ts';
 import { costFactor } from '../../sim/warmth.ts';
@@ -114,6 +115,17 @@ export function explainRoom( store: Holder ): Explanation {
 
 }
 
+/** What a building holds of the supply it runs on: how long it lasts, or that it is out and what
+ * puts it right (the words by supply: i18n `supply.<id>`). */
+export function explainSupply( b: BuildingState ): Explanation {
+
+	const runs = buildingKind( b.kind )?.runs, stored = storedOf( b );
+	if ( ! runs ) return { name: '', lines: [] };
+	const words = ( part: string, values?: globalThis.Record<string, unknown> ) => lookup( `supply.${ runs.supply }.${ part }`, '', values );
+	return { name: words( 'name' ) || runs.supply, value: String( Math.floor( stored * 10 ) / 10 ), lines: lines( stored > 0 ? words( 'left', { most: runs.most, time: span( stored / runs.perHour ) } ) : words( 'empty' ) ) };
+
+}
+
 /** A building under way: how much work is left. */
 export function explainProgress( b: BuildingState ): Explanation {
 
@@ -122,7 +134,7 @@ export function explainProgress( b: BuildingState ): Explanation {
 }
 
 /** What a resource of the island's reading is, by the catalogue's key. */
-export function explainThing( thing: 'size' | 'culms' | 'left' ): Explanation {
+export function explainThing( thing: 'size' | 'culms' ): Explanation {
 
 	return { name: say( `${ thing }.name` ), lines: lines( say( `${ thing }.what` ) ) };
 
@@ -131,5 +143,19 @@ export function explainThing( thing: 'size' | 'culms' | 'left' ): Explanation {
 export function explainTerm( term: string ): Explanation {
 
 	return { name: say( `term.${ term }.name` ), lines: lines( say( `term.${ term }.text`, { freezing: FREEZING_BELOW, heatstroke: HEATSTROKE_ABOVE } ) ) };
+
+}
+
+/** What a way of taking from a resource gives now (data/ways.ts `gives`). */
+export function explainGives( item: string, way: string ): Explanation {
+
+	return { name: itemName( item ), lines: lines( lookup( `way.${ way }.gives`, '' ) ) };
+
+}
+
+/** What a site still needs brought of a kind, and whether some of it is on its way. */
+export function explainNeeds( item: string, coming: boolean ): Explanation {
+
+	return { name: itemName( item ), lines: lines( say( 'needs.what' ), coming ? say( 'needs.coming' ) : say( 'needs.who' ) ) };
 
 }

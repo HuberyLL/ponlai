@@ -24,31 +24,42 @@
 		"at": "{{hour}}时{{kind}}，{{air}}°"
 	},
 	"resource": {
-		"wood": "木",
-		"bamboo": "竹",
+		"log": "木",
+		"culm": "竹",
 		"stone": "石",
 		"leaf": "叶",
-		"fish": "鱼",
+		"coconut": "椰子",
 		"water": "水",
 		"rope": "绳",
 		"clay": "陶土",
 		"shell": "贝",
 		"fruit": "果",
-		"salt": "盐"
+		"salt": "盐",
+		"branch": "树枝"
 	},
 	"item": {
-		"fish": "鱼"
-	},
-	"unit": {
-		"fish": "条"
+		"stone": "石头",
+		"branch": "树枝",
+		"log": "原木",
+		"culm": "竹竿",
+		"coconut": "椰子"
 	},
 	"need": {
 		"satiety": "饱食",
 		"hydration": "水分",
 		"energy": "精力"
 	},
-	"place": {
-		"shore": "海边"
+	"supply": {
+		"fuel": {
+			"name": "柴火",
+			"feed": "添柴",
+			"marked": "等待添柴",
+			"by": "{{name}}正在添柴",
+			"running": "燃烧中",
+			"out": "已熄灭",
+			"left": "最多 {{most}}，还能烧{{time}}。",
+			"empty": "已熄灭。添柴后重新燃起。"
+		}
 	},
 	"doing": {
 		"go": "前往{{place}}",
@@ -58,13 +69,21 @@
 		"think": "思考中",
 		"idle": "空闲中",
 		"do": {
-			"fish": "钓鱼中",
 			"build": "正在建造{{place}}",
 			"put": "正在向{{place}}存放物品",
 			"take": "正在从{{place}}取出物品",
 			"sleep": "睡眠中",
-			"follow": "正在跟随{{place}}"
-		}
+			"follow": "正在跟随{{place}}",
+			"gather": "正在采集{{item}}",
+			"fell": "正在砍伐{{place}}",
+			"feed": "正在给{{place}}添柴",
+			"sleepIn": "正在{{place}}上睡觉"
+		},
+		"bring": "正在把{{item}}运往{{place}}",
+		"drop": "正在放下{{item}}",
+		"pickUp": "正在拾取{{item}}",
+		"carry": "正在搬运{{item}}",
+		"carryTo": "正在把{{item}}搬往{{place}}"
 	},
 	"speak": {
 		"title": "说话"
@@ -80,6 +99,7 @@
 		"hours": "工时",
 		"locked": "尚未解锁",
 		"place": "点击岛屿放置",
+		"short": "材料不足，岛民会去采集",
 		"copy": "{{name}}·{{n, chinese}}",
 		"group": {
 			"live": "住所",
@@ -108,7 +128,8 @@
 		"hut": { "name": "草棚", "use": "遮风挡雨，可供 2 人睡眠", "words": "屋 睡" },
 		"cabin": { "name": "木屋", "use": "比草棚坚固，可供 4 人睡眠", "words": "屋 睡" },
 		"stonehouse": { "name": "石屋", "use": "可抵御风暴，可供 4 人睡眠", "words": "屋 睡 风暴" },
-		"hearth": { "name": "火塘", "use": "夜间取暖，烘干衣物", "words": "火 暖" },
+		"bed": { "name": "床", "use": "供一人离地而睡，体力恢复更快", "words": "睡 床" },
+		"campfire": { "name": "火堆", "use": "有柴时取暖、照明", "words": "火 暖 柴" },
 		"rack": { "name": "晒鱼架", "use": "晒制鱼干，延长保存时间", "words": "鱼 晒" },
 		"net": { "name": "渔网架", "use": "修补和晾晒渔网，提高捕鱼量", "words": "鱼 网" },
 		"jetty": { "name": "栈桥", "use": "可在深水区钓鱼", "words": "鱼 钓 海" },
@@ -121,7 +142,7 @@
 		"jar": { "name": "雨水缸", "use": "收集雨水，容量 10 份", "words": "水 雨" },
 		"shed": { "name": "集水棚", "use": "大面积收集雨水，存入雨水缸", "words": "水 雨" },
 		"well": { "name": "井", "use": "提供淡水，不受降雨影响", "words": "水 挖" },
-		"chest": { "name": "箱子", "use": "存放物品，容量 20 件", "words": "放 存" },
+		"chest": { "name": "箱子", "use": "存放物品，可装 {{kg}} 公斤", "words": "放 存" },
 		"granary": { "name": "仓", "use": "存放食物，防潮", "words": "粮 存" },
 		"woodpile": { "name": "柴堆", "use": "存放木材，防雨", "words": "木 存" },
 		"carpentry": { "name": "木工坊", "use": "将木材加工成木板和横梁", "words": "木 做" },
@@ -156,7 +177,9 @@
 			"gave": "{{who}}　给{{to}} {{count}} {{unit}}{{item}}",
 			"gave_own": "给{{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}　{{what}}",
-			"other_own": "{{what}}"
+			"other_own": "{{what}}",
+			"broke": "{{who}}　{{item}}用坏了",
+			"broke_own": "{{item}}用坏了"
 		},
 		"death": {
 			"old-age": "{{who}}　自然死亡，享年 {{age}} 岁",
@@ -537,15 +560,35 @@
 	"resource_kind": {
 		"bamboo": "竹丛",
 		"pine": "松树",
-		"palm": "棕榈",
+		"palm": "椰子树",
 		"shrub": "灌木",
 		"stone": "石堆"
+	},
+	"place_kind": {
+		"bamboo": "竹丛",
+		"pine": "松树",
+		"palm": "椰子树",
+		"shrub": "灌木",
+		"stone": "石堆",
+		"pile": "{{item}}堆"
+	},
+	"way": {
+		"gather": { "name": "采集", "marked": "等待采集", "by": "{{name}}正在采集", "gives": "现在可以采集到的数量。", "spent": "暂无可采" },
+		"fell": { "name": "砍伐", "marked": "等待砍伐", "by": "{{name}}正在砍伐", "gives": "现在可以砍下的数量。", "spent": "暂无可伐" }
 	},
 	"card": {
 		"open": "在沧海录中查看{{name}}",
 		"coming": "{{name}}正在前来",
 		"building": "{{name}}正在建造",
+		"bringing": "{{name}}正在运来材料",
+		"onWay": "{{count}} 在途",
+		"cancel": "取消",
+		"unmark": "取消{{way}}",
+		"unreachable": "无法到达",
+		"growing": "幼树，还在长大",
+		"asleep": "{{name}}睡在上面",
 		"stage": {
+			"supplies": "等待材料",
 			"planned": "等待建造",
 			"building": "建造中"
 		},
@@ -624,10 +667,6 @@
 			"name": "竹子",
 			"what": "这一丛的竹子数量。"
 		},
-		"left": {
-			"name": "石料",
-			"what": "剩余的石料。"
-		},
 		"stored": {
 			"pile": "总重 {{weight}} 公斤，所有岛民都可以拾取。",
 			"store": "所有岛民都可以取用。"
@@ -641,6 +680,11 @@
 			"name": "建造进度",
 			"left": "剩余工作量：一名成年人{{time}}。"
 		},
+		"needs": {
+			"what": "开工前还需运到工地的数量。",
+			"coming": "在途的部分已有岛民在运。",
+			"who": "岛民会去找来或采集。"
+		},
 		"attribute": {
 			"strength": {
 				"name": "力量",
@@ -648,7 +692,7 @@
 			},
 			"dexterity": {
 				"name": "灵巧",
-				"what": "提高钓鱼速度。"
+				"what": "提高采集速度。"
 			},
 			"constitution": {
 				"name": "体质",

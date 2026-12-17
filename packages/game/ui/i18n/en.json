@@ -24,31 +24,45 @@
 		"at": "{{kind}}, {{air}}° at {{hour}}:00"
 	},
 	"resource": {
-		"wood": "Wood",
-		"bamboo": "Bamboo",
+		"log": "Wood",
+		"culm": "Bamboo",
 		"stone": "Stone",
 		"leaf": "Leaves",
-		"fish": "Fish",
+		"coconut": "Coconuts",
 		"water": "Water",
 		"rope": "Rope",
 		"clay": "Clay",
 		"shell": "Shells",
 		"fruit": "Fruit",
-		"salt": "Salt"
+		"salt": "Salt",
+		"branch": "Branches"
 	},
 	"item": {
-		"fish": "fish"
-	},
-	"unit": {
-		"fish": ""
+		"stone": "stones",
+		"branch": "branches",
+		"log": "logs",
+		"log_one": "log",
+		"culm": "culms",
+		"culm_one": "culm",
+		"coconut": "coconuts",
+		"coconut_one": "coconut"
 	},
 	"need": {
 		"satiety": "Satiety",
 		"hydration": "Hydration",
 		"energy": "Energy"
 	},
-	"place": {
-		"shore": "the shore"
+	"supply": {
+		"fuel": {
+			"name": "Fuel",
+			"feed": "Add fuel",
+			"marked": "Waiting for fuel",
+			"by": "{{name}} is adding fuel",
+			"running": "Burning",
+			"out": "Out",
+			"left": "Holds up to {{most}}; burns for {{time}} more.",
+			"empty": "Out. Add fuel to light it again."
+		}
 	},
 	"doing": {
 		"go": "Going to {{place}}",
@@ -58,13 +72,21 @@
 		"think": "Thinking",
 		"idle": "Idle",
 		"do": {
-			"fish": "Fishing",
 			"build": "Building the {{place}}",
 			"put": "Storing items in the {{place}}",
 			"take": "Taking items from the {{place}}",
 			"sleep": "Sleeping",
-			"follow": "Following {{place}}"
-		}
+			"follow": "Following {{place}}",
+			"gather": "Gathering {{item}}",
+			"fell": "Felling {{place}}",
+			"feed": "Adding fuel to the {{place}}",
+			"sleepIn": "Asleep in the {{place}}"
+		},
+		"bring": "Bringing {{item}} to the {{place}}",
+		"drop": "Putting down {{item}}",
+		"pickUp": "Picking up {{item}}",
+		"carry": "Carrying {{item}}",
+		"carryTo": "Carrying {{item}} to the {{place}}"
 	},
 	"speak": {
 		"title": "Speak"
@@ -80,6 +102,7 @@
 		"hours": "h",
 		"locked": "Not buildable yet",
 		"place": "Click the island to place it",
+		"short": "Short of materials: the islanders will gather them",
 		"copy": "{{name}} {{n}}",
 		"group": {
 			"live": "Homes",
@@ -108,7 +131,8 @@
 		"hut": { "name": "Hut", "use": "Keeps off wind and rain; sleeps 2", "words": "house sleep" },
 		"cabin": { "name": "Cabin", "use": "Sturdier; sleeps 4", "words": "house sleep" },
 		"stonehouse": { "name": "Stone house", "use": "Stands through a storm; sleeps 4", "words": "house sleep storm" },
-		"hearth": { "name": "Hearth", "use": "Warmth at night, dries clothes", "words": "fire warm" },
+		"bed": { "name": "Bed", "use": "Sleeps one off the ground; rests faster", "words": "sleep bed" },
+		"campfire": { "name": "Campfire", "use": "Warms and lights while it has fuel", "words": "fire warm fuel" },
 		"rack": { "name": "Fish rack", "use": "Dried fish keeps longer", "words": "fish dry" },
 		"net": { "name": "Net rack", "use": "Mend and dry nets; more fish", "words": "fish net" },
 		"jetty": { "name": "Jetty", "use": "Fish in deep water", "words": "fish sea" },
@@ -121,7 +145,7 @@
 		"jar": { "name": "Rain jar", "use": "Catches rain; holds 10", "words": "water rain" },
 		"shed": { "name": "Rain shed", "use": "Catches a wide sweep of rain into the jars", "words": "water rain" },
 		"well": { "name": "Well", "use": "Fresh water without rain", "words": "water dig" },
-		"chest": { "name": "Chest", "use": "Holds things; up to 20", "words": "store keep" },
+		"chest": { "name": "Chest", "use": "Holds things; up to {{kg}} kg", "words": "store keep" },
 		"granary": { "name": "Granary", "use": "Keeps food off the damp ground", "words": "food store" },
 		"woodpile": { "name": "Woodpile", "use": "Keeps wood dry in the rain", "words": "wood store" },
 		"carpentry": { "name": "Carpenter's shop", "use": "Turns wood into boards and beams", "words": "wood make" },
@@ -157,7 +181,9 @@
 			"gave": "{{who}} gave {{to}} {{count}} {{unit}}{{item}}",
 			"gave_own": "Gave {{to}} {{count}} {{unit}}{{item}}",
 			"other": "{{who}}: {{what}}",
-			"other_own": "{{what}}"
+			"other_own": "{{what}}",
+			"broke": "{{who}}: the {{item}} broke",
+			"broke_own": "The {{item}} broke"
 		},
 		"death": {
 			"old-age": "{{who}} died of old age at {{age}}",
@@ -538,15 +564,35 @@
 	"resource_kind": {
 		"bamboo": "Bamboo clump",
 		"pine": "Pine",
-		"palm": "Palm",
+		"palm": "Coconut palm",
 		"shrub": "Shrub",
 		"stone": "Outcrop"
+	},
+	"place_kind": {
+		"bamboo": "a bamboo clump",
+		"pine": "a pine",
+		"palm": "a coconut palm",
+		"shrub": "a shrub",
+		"stone": "an outcrop",
+		"pile": "the {{item}}"
+	},
+	"way": {
+		"gather": { "name": "Gather", "marked": "Marked for gathering", "by": "{{name}} is gathering here", "gives": "What gathering gives now.", "spent": "Nothing to gather now" },
+		"fell": { "name": "Fell", "marked": "Marked for felling", "by": "{{name}} is felling here", "gives": "What felling gives now.", "spent": "Nothing to fell now" }
 	},
 	"card": {
 		"open": "View {{name}} in the Chronicle",
 		"coming": "{{name}} is on the way",
 		"building": "{{name}} is building it",
+		"bringing": "{{name}} is bringing materials",
+		"onWay": "{{count}} on the way",
+		"cancel": "Cancel",
+		"unmark": "Cancel: {{way}}",
+		"unreachable": "Out of reach",
+		"growing": "A young tree, still growing",
+		"asleep": "{{name}} is asleep in it",
 		"stage": {
+			"supplies": "Waiting for materials",
 			"planned": "Waiting to be built",
 			"building": "Under construction"
 		},
@@ -625,10 +671,6 @@
 			"name": "Bamboo",
 			"what": "Number of stalks in this clump."
 		},
-		"left": {
-			"name": "Stone",
-			"what": "Amount of stone left."
-		},
 		"stored": {
 			"pile": "Total weight: {{weight}} kg. Any islander can pick it up.",
 			"store": "Any islander can take this."
@@ -642,6 +684,11 @@
 			"name": "Progress",
 			"left": "Work left: {{time}} for one adult."
 		},
+		"needs": {
+			"what": "Still to be brought before work can start.",
+			"coming": "Islanders are carrying the part on the way.",
+			"who": "Islanders will find or gather it."
+		},
 		"attribute": {
 			"strength": {
 				"name": "Strength",
@@ -649,7 +696,7 @@
 			},
 			"dexterity": {
 				"name": "Dexterity",
-				"what": "Raises fishing speed."
+				"what": "Raises gathering speed."
 			},
 			"constitution": {
 				"name": "Constitution",

@@ -3,6 +3,7 @@ import { progressOf } from '../sim/buildings.ts';
 import { buildingKind } from '../sim/registry.ts';
 import type { BuildingDef } from '../sim/registry.ts';
 import type { BuildingState } from '../sim/types.ts';
+import { layHeap, lengthOf, shownOf, type HeapAt } from './Pieces.ts';
 import { BOX, LOG, PropBuilder, at, buildingMaterial, hashAt } from './Props.ts';
 import type { RGB } from './Props.ts';
 
@@ -17,18 +18,21 @@ import type { RGB } from './Props.ts';
 //   footprint's disc, a stake just outside each corner and a cord strung between them.
 // - being built: a timber frame on that square rises with the progress in tiers (sill beams, then
 //   per tier its posts, rails and a brace), with a scaffold of poles, lashed ledgers and a board to
-//   stand on beside two of its sides, and a pile of planks beside it that shrinks as the frame uses
-//   them; at the end joists close the top.
+//   stand on beside two of its sides; at the end joists close the top.
+// - at every stage, what was brought to it (its kind's materials, BuildingState `items`) lies in a
+//   heap of each kind beside it (Pieces.ts), as many pieces as were brought, so a site waiting for
+//   materials shows what has come and nothing that has not; as the frame rises the heaps shrink
+//   with the progress, the last piece of each staying until it is built.
 //
 // The pieces are laid in a fixed order and the progress shows the first ones (a piece appears
-// whole, as a person sets it): the geometry is rebuilt only when that count or the pile changes,
+// whole, as a person sets it): the geometry is rebuilt only when that count or a heap changes,
 // a few dozen times over the whole build, and each time the site asks for the sun's shadow map to
 // be redrawn (GameView). It shares the chest's material (buildingMaterial) and its vertex layout,
 // so no stage builds a pipeline of its own when it first shows (GameView "First draws"). Sizes
 // follow the radius (the frame is as tall as 1.1 radii, its timbers thicker on a larger site);
 // what varies (a stake's lean, a plank's tone) comes from a hash of where the site stands, so a
 // loaded game draws it the same. Its front faces the island's middle, as the chest's does. The
-// scaffold and the pile stand a little past the blocked disc: they are low and thin, and the
+// scaffold and the heaps lie a little past the blocked disc: they are low and thin, and the
 // islander works beside the site.
 
 // linear albedo: freshly cut timber (paler than the chest's weathered planks), bark-dark poles,
@@ -40,9 +44,9 @@ const CORD: RGB = [ 0.27, 0.215, 0.13 ];
 const LASHING: RGB = [ 0.17, 0.13, 0.08 ];
 const SOIL: RGB = [ 0.07, 0.05, 0.034 ];
 const SOIL_DARK: RGB = [ 0.045, 0.033, 0.024 ];
-
-/** the planks in the pile when building starts */
-const PILE = 8;
+// how far apart heaps of long things lie side by side (m): a stack of logs or culms is about half a
+// metre wide (Pieces.ts), and a little air between
+const LONG_HEAP = 0.6;
 
 interface Piece { colour: RGB; matrix: THREE.Matrix4; template: THREE.BufferGeometry }
 
@@ -67,7 +71,7 @@ function pole( foot: THREE.Vector3, top: THREE.Vector3, radius: number ): THREE.
 const v = ( x: number, y: number, z: number ) => new THREE.Vector3( x, y, z );
 
 /** Everything a site of a radius can show, in the order it is built, and the marks of the plan. */
-function sitePlan( site: BuildingState ): { marks: Piece[]; pieces: Piece[]; pile: Piece[] } {
+function sitePlan( site: BuildingState ): { marks: Piece[]; pieces: Piece[]; heap: HeapAt } {
 
 	const r = ( buildingKind( site.kind ) as BuildingDef ).radius;
 	const hash = ( k: number ) => hashAt( site.x, site.z, k );
@@ -174,18 +178,9 @@ function sitePlan( site: BuildingState ): { marks: Piece[]; pieces: Piece[]; pil
 
 	}
 
-	// --- the planks waiting beside the left (-x) side, on two bearers
-	const pile: Piece[] = [];
-	const px = - ( h + 0.2 + 0.5 * s + 0.15 * r ), length = 2 * h + 0.1, plankW = 0.07 + 0.05 * r, plankT = 0.02 + 0.008 * r;
-	for ( const sz of [ - 1, 1 ] ) pile.push( { template: BOX, colour: tone( POLE, 300 + sz ), matrix: at( px, 0.015, sz * length * 0.32, 2.3 * plankW + 0.04, 0.05, 0.05 ).clone() } );
-	for ( let k = 0; k < PILE; k ++ ) {
-
-		const row = Math.floor( k / 2 ), col = k % 2;
-		const x = px + ( col - 0.5 ) * ( plankW + 0.008 ) + 0.01 * ( hash( 310 + k ) - 0.5 );
-		pile.push( { template: BOX, colour: tone( k % 3 ? TIMBER_PALE : TIMBER, 320 + k ), matrix: at( x, 0.04 + plankT / 2 + row * ( plankT + 0.002 ), 0, plankW, plankT, length, 0, 0.05 * ( hash( 330 + k ) - 0.5 ), 0 ).clone() } );
-
-	}
-	return { marks, pieces, pile };
+	// --- where what is brought lies: beside the left (-x) side, its length along it
+	const heap = { x: - ( h + 0.25 + 0.5 * s + 0.15 * r ), z: 0, turn: Math.PI / 2, y: 0 };
+	return { marks, pieces, heap };
 
 }
 
@@ -195,9 +190,8 @@ export class SiteView {
 	readonly x: number;
 	readonly z: number;
 	private readonly plan: ReturnType<typeof sitePlan>;
-	// what the geometry shows now: the pieces built and the planks left (-1: nothing yet)
-	private shown = - 1;
-	private planks = - 1;
+	// what the geometry shows now: the pieces built and the heaps of what was brought
+	private key = '';
 
 	constructor( site: BuildingState, ground: number ) {
 
@@ -215,21 +209,28 @@ export class SiteView {
 
 	}
 
-	/** Show the site's progress; true when what it shows (and so its shadow) changed. */
+	/** Show the site's progress and what was brought to it; true when what it shows (and so its
+	 * shadow) changed. */
 	update( site: BuildingState ): boolean {
 
 		const progress = progressOf( site ), total = this.plan.pieces.length;
 		const shown = progress > 0 ? Math.min( total, Math.max( 1, Math.ceil( progress * total ) ) ) : 0;
-		// the pile appears with the work and is used up as the frame rises (the last plank stays)
-		const planks = progress > 0 ? Math.max( 1, Math.round( PILE * ( 1 - progress ) ) ) : 0;
-		if ( shown === this.shown && planks === this.planks ) return false;
-		this.shown = shown;
-		this.planks = planks;
+		// what was brought lies beside it, used up as the frame rises (the last piece of each stays
+		// until it is built), in the order its kind lists its materials
+		const kinds = Object.keys( site.items ).filter( ( k ) => site.items[ k ] > 0 );
+		const heaps = kinds.map( ( k ) => [ k, Math.max( 1, Math.round( shownOf( k, site.items[ k ] ) * ( 1 - progress ) ) ) ] as const );
+		const key = `${ shown }|${ heaps.join( ';' ) }`;
+		if ( key === this.key ) return false;
+		this.key = key;
 		const b = new PropBuilder();
 		for ( const p of this.plan.marks ) b.add( p.template, p.colour, p.matrix );
 		for ( let k = 0; k < shown; k ++ ) b.add( this.plan.pieces[ k ].template, this.plan.pieces[ k ].colour, this.plan.pieces[ k ].matrix );
-		// the two bearers, then the planks
-		if ( planks > 0 ) for ( let k = 0; k < 2 + planks; k ++ ) b.add( this.plan.pile[ k ].template, this.plan.pile[ k ].colour, this.plan.pile[ k ].matrix );
+		// a heap a kind, one after another along the side; long things (logs, culms) each along the
+		// whole side, one heap further out than the last
+		const { heap } = this.plan, hash = ( k: number ) => hashAt( site.x, site.z, k );
+		const short = heaps.filter( ( [ kind ] ) => lengthOf( kind ) === 0 ), long = heaps.filter( ( [ kind ] ) => lengthOf( kind ) > 0 );
+		short.forEach( ( [ kind, n ], i ) => layHeap( b, kind, n, ( k ) => hash( 500 + 50 * heaps.indexOf( short[ i ] ) + k ), { ...heap, x: heap.x - LONG_HEAP * long.length, z: ( i - ( short.length - 1 ) / 2 ) * 0.6 } ) );
+		long.forEach( ( [ kind, n ], i ) => layHeap( b, kind, n, ( k ) => hash( 500 + 50 * heaps.indexOf( long[ i ] ) + k ), { ...heap, x: heap.x - LONG_HEAP * i } ) );
 		this.mesh.geometry.dispose();
 		this.mesh.geometry = b.geometry( 'site' );
 		return true;

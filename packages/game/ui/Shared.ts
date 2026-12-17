@@ -82,6 +82,9 @@ export class UiShared {
 	/** A building's name by the simulation's kind (the roster's row that places it). */
 	readonly buildingName = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.name ?? kind;
 
+	/** What a building is for, in a few words, by the simulation's kind (its roster row's `use`). */
+	readonly buildingUse = ( kind: string ): string => this.roster.find( ( r ) => r.kind === kind )?.use ?? '';
+
 	/** An islander's name by id, the dead's included. */
 	readonly personName = ( id: string ): string => this.game.sim.nameOf( id ) ?? id;
 

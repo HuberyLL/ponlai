@@ -18,7 +18,7 @@ import { forecastTurns, weatherAt, type ForecastTurn, type WeatherNow } from './
 import { airAt, airForecast, dayAir, dayCurve } from './sim/warmth.ts';
 import type { Chronicle, RecordSave } from './Chronicle.ts';
 import { Session } from './Session.ts';
-import { stockOf } from './sim/stock.ts';
+import { islandStock } from './sim/stock.ts';
 import type { EntityId, Items } from './sim/types.ts';
 
 // The island as a game (the page at `/`): the headless session hosted in the app, with its view and UI.
@@ -48,7 +48,12 @@ import type { EntityId, Items } from './sim/types.ts';
 // A frame: `update` advances the session (its ticks: Session.advance), shows its weather and
 // returns the day clock's seconds the app steps the sky by; `render` draws the islanders, and the
 // record notes the sky the weather then shows (Session.look). The sky shown is checked on a running
-// page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it.
+// page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it. The
+// land's resources are drawn at the amounts the rules leave of them: at a simulation's install and
+// after a frame whose ticks changed an amount (the rules' Resources `version`), the island's view is
+// handed every amount not whole and the size of each tree growing back (GameContext
+// `showResources`), so a gathered stone or a felled pine is gone from the scene, one grown back
+// stands again, and a pine growing back stands at its size.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
 // new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
@@ -73,8 +78,8 @@ import type { EntityId, Items } from './sim/types.ts';
 // `new` asks for a new game there, which is saved at once. The debug panel and the console save, load and start over by hand anywhere. The ground
 // comes from the world generator's own exports: the land (its walkable grid, sim/grid.ts, spans the
 // land lattice's extent anchored to the world). What changes the drawn scene at once (a simulation
-// installed at start or load, the pause, a placed blueprint, the placement ring the
-// pointer moves) raises one of the game's scene events (`gameEvent`, declared below with
+// installed at start or load, the pause, a placed blueprint or a resource's amount, the placement
+// ring the pointer moves) raises one of the game's scene events (`gameEvent`, declared below with
 // post/SceneEvents.ts), so the temporal anti-aliasing cuts its history or converges a paused frame
 // again.
 //
@@ -117,6 +122,10 @@ export interface GameContext {
 	 * (the island's world/ResourceHighlight.ts) */
 	resourceCopies( resource: Resource ): Copies | null;
 	resourceBox( resource: Resource ): THREE.Box3;
+	/** draws the island's resources at the units left of each by id, an id not listed whole, and each
+	 * tree growing back at its size, an id not listed grown (the island's world/ResourceView.ts
+	 * IslandResources `show`) */
+	showResources?( left: Readonly<Record<string, number>>, size: Readonly<Record<string, number>> ): void;
 	invalidateSunShadow(): void;
 	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
@@ -128,7 +137,7 @@ export interface GameContext {
 // a stalled frame (a background tab, a debugger stop) resumes without running hours at once
 // The game's scene events (post/SceneEvents.ts), and whether each cuts the temporal history: a
 // simulation installed (start, load), its speed or pause, an order that changes what stands on the
-// island (a placed blueprint), and an overlay the player's input moves (the placement ring
+// island (a placed blueprint, a resource's amount), and an overlay the player's input moves (the placement ring
 // following the pointer, Placement.ts).
 const gameEvent = declareSceneEvents( {
 	'game begin': true,
@@ -172,6 +181,8 @@ export class Game {
 	 * the leader's words */
 	readonly session: Session;
 	private view: GameView | null = null;
+	// the resources' amounts last handed to the island's view: the simulation's and their version
+	private shownResources: { of: Sim[ 'resources' ]; version: number } | null = null;
 	private readonly context: GameContext;
 	private debug: { update(): void; reset(): void } | null = null;
 	/** the player's interface (null until the first simulation is installed) */
@@ -330,6 +341,7 @@ export class Game {
 
 		const c = this.context;
 		this.session.install( sim, record );
+		this.showResources();
 		this.view?.dispose();
 		this.view = new GameView( { sim, scene: c.scene, camera: c.camera, invalidateSunShadow: c.invalidateSunShadow, holdOpaque: c.holdOpaque, loadLook: c.loadLook, lookColours: c.lookColours,
 			body: ( v ) => ( { sex: v.sex, age: sim.age( v ) } ),
@@ -360,7 +372,19 @@ export class Game {
 		const secondsPerDay = this.context.dayCycle.dayLength;
 		this.gameDt = this.session.advance( Math.min( Math.max( rawDt, 0 ), MAX_FRAME ), secondsPerDay );
 		this.showWeather();
+		this.showResources();
 		return this.gameDt * secondsPerDay / SECONDS_PER_GAME_DAY;
+
+	}
+
+	// the island's resources drawn at the rules' amounts, when they changed (the header)
+	private showResources(): void {
+
+		const r = this.sim.resources, shown = this.shownResources;
+		if ( shown && shown.of === r && shown.version === r.version ) return;
+		this.shownResources = { of: r, version: r.version };
+		// (the view raises its own scene event and draws the shadows again when what stands changed)
+		this.context.showResources?.( r.leftAll(), r.sizeAll() );
 
 	}
 
@@ -546,6 +570,23 @@ export class Game {
 
 	}
 
+	/** Mark a resource of the land (by its id) to be taken by a way of taking (Session.mark): null
+	 * when marked, else why not. The mark stands over it in the interface (ui/Marks.ts), which is DOM:
+	 * the scene drawn does not change, so it is no scene event. */
+	mark( place: string, action?: string ): string | null {
+
+		return this.session.mark( place, action );
+
+	}
+
+	/** Clear a resource's mark for a way of taking (every way, when none is named: Session.unmark):
+	 * null when cleared, else why not. */
+	unmark( place: string, action?: string ): string | null {
+
+		return this.session.unmark( place, action );
+
+	}
+
 	/** The rules' weather now, between ticks too (sim/weather.ts): the sky and wind the front under
 	 * way left and those it moves to, how far along it is (0..1; 1 at rest), and the sky shown (the
 	 * nearer of the two). */
@@ -595,10 +636,10 @@ export class Game {
 	}
 
 
-	/** What the island holds: its stores' items by kind (sim/stock.ts). */
+	/** What lies on the island for anyone to fetch, by kind: its stores and its piles (sim/stock.ts islandStock). */
 	stock(): Items {
 
-		return stockOf( this.sim.state );
+		return islandStock( this.sim.state );
 
 	}
 
