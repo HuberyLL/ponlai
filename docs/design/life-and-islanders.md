@@ -442,18 +442,20 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
 
 ## The islanders
 
-- The islanders are the people of 含明, west of Penglai, who stitch birds' feathers into clothes and
-  drink the dew (拾遗记 卷十).
-- Their gear hides what the figures cannot render well, a face and hair: a woven bamboo hat (笠: the
-  pointed 斗笠 and the flat crowned 箬笠) over a head with no hair and no worked face, in the brim's
-  shadow.
-- White feathers are stitched into a short-sleeved top worn open over the bare chest and belly and
-  into shorts to mid-thigh, with bare arms and legs and straw sandals: little cloth, as on an island
-  short of everything. No sash or headcloth: a headcloth reads as a bandit's.
-- The feathers must read as feathers up close (cards cut from a photograph, laid in overlapping rows
-  as a feather cloak's are), or they are not worn. The clothes keep no finer detail.
-- From the game's default distance a figure reads by colour and silhouette: the straw disc, the
-  white top and shorts, the skin. The feathers' and the weave's texture show from the closest zoom.
+- The islanders (岛民) take after the people of 含明, west of Penglai, who stitch birds' feathers into
+  clothes and drink the dew (拾遗记 卷十); on the island they start with nothing.
+- They begin with nothing on: clothes are things the game will give them to make and wear, never
+  their starting state. The body is the character kit's own, low-polygon and faceted, its hips and
+  bare feet made in the kit's manner where its outfits covered them, and nothing worked beyond the
+  kit's flat faces.
+- They are told apart by their hair, their beards and their skin: the kit's hair cut out as parts
+  any head wears (tied at the nape, spiky, short, parted, long, swept back, a bun on the crown), a
+  grown man's goatee, full beard or moustache, and four skins, each islander one of each. The old's
+  hair, brows and beard are grey as far as they are old. From the game's default distance a figure
+  reads by its skin, its height and the old's grey; up close, by the hair. A woman is told by her
+  hair, her hips and a soft chest, so a short-haired woman reads as neither up close.
+- The feather shorts and the woven bamboo hat (笠) are kept, fitted to the bare body, for the game
+  to dress them in (`packages/island/characters/looks.ts`, `bareLook`).
 - The figures are lit as the rest of the island is, by three.js's physically based shading with
   bounce light from the ground, with no cel-shading steps and no outlines. They stand about 6.5
   heads tall

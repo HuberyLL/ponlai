@@ -729,6 +729,12 @@ the island's or the game's.
   (`packages/island/characters/Ages.ts`). The GUI's Islander folder sets both: a new sex dresses
   the walker again, and a new age prepares its body in idle time and puts it on in one frame
   (`FigureAge.ts`). In game mode, both are disabled.
+- `look` gives the scene's walker one of the game's looks by its number: a man's hair and beard, a
+  woman's hair and a skin (`packages/island/characters/looks.ts` `bareLook`). The game's islanders
+  take the looks in turn.
+- `dress` dresses the scene's walker, which wears nothing by default, for comparison: `shorts`
+  (the feather shorts), `hat` (the bamboo hat in place of the hair), `shorts-hat` (both) or
+  `feather` (the Hanming look's feather top, shorts, hat and sandals).
 - `bodies` starts a new game with islanders of these sexes and ages instead of the simulation's
   three (a man, a woman and one of either, 20 to 35 years old): `bodies=F28,M75,M6`. A resumed
   save keeps its own (add `new` to start over). They age a year per game day from there.
@@ -903,6 +909,8 @@ the two equal).
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
 | `body` | text | M30 | island | the scene's walker's sex and age |
+| `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
+| `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
 | `bodies` | a comma list | the simulation's three | game | a new game's islanders' sexes and ages |
 | `load` | named (its value unread) | off | game | resumes the saved game |
 | `new` | named (its value unread) | off | game | starts a new game |

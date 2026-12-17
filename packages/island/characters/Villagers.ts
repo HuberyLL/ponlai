@@ -10,7 +10,7 @@ import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
 import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
 import { runSteps } from '../../render/data.ts';
 import { assetUrl, MovingShadows } from '../../render/index.ts';
-import type { Body, Sex } from './Ages.ts';
+import { elderAt, type Body, type Sex } from './Ages.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
 
 // The islanders assembled from modular parts on one rig, one of them walking a loop in the meadow.
@@ -31,7 +31,7 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // and of them only the tracks that move a bone (a rotation each, a place for the body and the feet).
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
-// Their dress is the Hanming look (looks.ts). They cast into the shadow map of what moves, which
+// They wear nothing unless dressed (looks.ts `bareLook`). They cast into the shadow map of what moves, which
 // is multiplied into the sun's (render's lighting/MovingShadows.ts).
 // The walker parts the meadow (world/Trample.ts): its track there is its schedule at the
 // scene clock's earlier times (`track`), so the trail behind it is a function of the clock as well.
@@ -43,6 +43,9 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // age's shape and proportions instead of a fixed build (FigureAge.ts): its height follows the
 // age, and its clips animate through `animate`, which lays the old's stoop on them. Every part's
 // shape keys come off its geometry as it loads, so no figure draws morph targets.
+// A part marked `grown` (a beard) is worn from GROWN years on, and the hair, brows and beard of the
+// old are painted grey as far as the body is old; both are of the load: the paint is baked into
+// the vertices once, so a figure that ages keeps them until it loads again.
 
 export type GroundFn = ( x: number, z: number ) => number;
 
@@ -55,11 +58,17 @@ export interface PartSpec {
 	surface?: 'feather' | 'weave';
 	/** worn by one sex only (a figure without a body is a man) */
 	sex?: Sex;
+	/** worn only from GROWN years on (a beard; a figure without a body is grown) */
+	grown?: boolean;
 }
 
 /** the height of a figure without a body, feet to crown (m) */
 export const FIGURE_HEIGHT = 1.68;
 const FADE = 0.35;
+/** the age a man's beard is worn from (years) */
+const GROWN = 20;
+/** the old's hair */
+const GREY = new THREE.Color( '#b4aea4' );
 /** the clips the islanders play, of the motions file: each body a figure puts on makes them
  * again (FigureAge.ts) */
 export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
@@ -97,7 +106,7 @@ export function animate( figure: Villager, dt: number ): void {
 }
 
 /** Bake a part's material groups into vertex colours and shading channels. */
-function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?: PartSpec[ 'hands' ] ): THREE.BufferGeometry {
+function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?: PartSpec[ 'hands' ], grey = 0 ): THREE.BufferGeometry {
 
 	const src = mesh.geometry;
 	const g = new THREE.BufferGeometry();
@@ -123,6 +132,7 @@ function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?:
 		const mat = materials[ grp.materialIndex ?? 0 ] as THREE.MeshStandardMaterial;
 		const [ col, kind ] = paint[ mat.name ] ?? [ mat.color, KIND.cloth ];
 		c.set( col );
+		if ( kind === KIND.hair ) c.lerp( GREY, grey );
 		for ( let i = grp.start; i < grp.start + grp.count; i ++ ) {
 
 			const v = index.getX( i );
@@ -178,7 +188,10 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 	const loader = new GLTFLoader();
 	const files = new Map<string, GLTF>();
-	const worn = parts.filter( ( p ) => ! p.sex || p.sex === ( body?.sex ?? 'male' ) );
+	const worn = parts.filter( ( p ) => ( ! p.sex || p.sex === ( body?.sex ?? 'male' ) ) && ( ! p.grown || ! body || body.age >= GROWN ) );
+	// the old's hair, brows and beard are grey, as far as the body is old (as loaded: hair is
+	// painted once, so it keeps its colour until the figure loads again)
+	const grey = body ? elderAt( body.age ) : 0;
 	for ( const name of new Set( [ base, ...worn.map( ( p ) => p.from ) ] ) ) files.set( name, await loader.loadAsync( name ) );
 	const rig = files.get( base )!;
 	rig.animations = ( await loadMotions() ).map( ( c ) => c.clone() );
@@ -208,7 +221,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 			} else {
 
-				painted.push( paintPart( skinned, spec.paint, spec.hands ) );
+				painted.push( paintPart( skinned, spec.paint, spec.hands, grey ) );
 				paintedKeys.push( keys );
 
 			}
