@@ -135,7 +135,8 @@ export interface PileState {
 }
 
 /** The state the simulation's systems keep for themselves, each under its own name: the game's
- * clock, its seeded generator, the weather, the list of the dead, the buildings' count and the piles'. A save keeps the object
+ * clock, its seeded generator, the weather, the list of the dead, the buildings' count, the piles',
+ * the amounts of the land's resources and the player's marks. A save keeps the object
  * as it is, keys it does not know included. */
 export interface SimSystems {
 	clock: {
@@ -164,6 +165,32 @@ export interface SimSystems {
 		/** how many piles were ever made: the count in their ids (piles.ts) */
 		made: number;
 	};
+	resources: {
+		/** each of the land's resources that is not whole, by its id, in the order each first
+		 * changed (resources.ts) */
+		amounts: Record<string, ResourceAmount>;
+	};
+	marks: {
+		/** what the player marked to be taken, in the order marked (marks.ts) */
+		list: Mark[];
+	};
+}
+
+/** How much of a resource there is, where it is not whole (resources.ts): its own units `left`,
+ * what it bears by the way of taking it (registry.ts YieldDef, by id), and the tick each amount that
+ * grows back next grows a unit, by the way of taking whose units they are. */
+export interface ResourceAmount {
+	left: number;
+	bears: Record<string, number>;
+	next: Record<string, number>;
+}
+
+/** A resource the player marked to be taken (marks.ts): its id, the way of taking it (registry.ts
+ * YieldDef), and the tick it was marked at. */
+export interface Mark {
+	place: string;
+	action: string;
+	tick: number;
 }
 
 export interface SimState {
@@ -202,6 +229,10 @@ export interface IslandInput {
 	 * world/IslandRecord.ts, through grid.ts `recordInput`), which the rules
 	 * keep by id (resources.ts) and whose standing blocks the ground (places.ts) */
 	resources: readonly Resource[];
+	/** the units of each part of a resource, in the order they go, by its id, where they are not all
+	 * of one unit (the island's world/ResourceParts.ts `resourceParts`: an outcrop's stones); a resource
+	 * not listed is `full` parts of one unit */
+	parts?: Readonly<Record<string, readonly number[]>>;
 	/** the world's grids over the land (the island's world/WorldLand.ts `worldLand`), which its heights read */
 	grids: WorldGrids;
 	/** the ground people walk on, a byte per ground cell (grid.ts `topFromTiles`: the app takes it

@@ -29,10 +29,14 @@
 //   the cause of a harm a registered state declares.
 // - harm: health fell only if some state's harm held for the body as the tick harmed it (its needs
 //   fallen and its temperature moved in the air: needs.ts, warmth.ts), and rose only if none held.
-// - items: of each kind, what the bags, the stores and the piles on the ground hold together
-//   changed only by what the tick's catches brought and its eating spent (the outcomes' `moved` of
-//   `do fish` and `use`: items.ts); every pile holds one kind, at most PILE_CAPACITY, on an open
+// - items: of each kind, what the bags, the stores, the sites and the piles on the ground hold
+//   together changed only by what the tick's catches brought and its eating spent (the outcomes'
+//   `moved` of `do fish` and `use`: items.ts), what the land gave (`gathered`) and what a building
+//   was made of (`built`'s `used`); every pile holds one kind, at most PILE_CAPACITY, on an open
 //   cell of its own (piles.ts).
+// - taken: each resource of the land lost just the units the tick's takes named and grew back at
+//   most one unit by each way that grows (resources.ts); each take gave its way's items for each
+//   unit; no islander stands on blocked ground (regrowth waits for them).
 // And every ROUND_TRIP and at the end, round trip: the game saved, loaded and saved again is the
 // same bytes. At
 // each game's end, same seed: the game played again from its seed ends in the same save, with the
@@ -41,8 +45,8 @@
 // Planted faults: before the games, each check is shown to fail. A short game is played and, after
 // a tick, one fault is made by hand (a need above its top, a body changed with its states left as
 // they were, an attribute changed with its abilities left, health 0 left alive, a death without a
-// cause, health lost with nothing harming, a fish lost from a bag, a value a load replaces, a
-// replay that drifts); each
+// cause, health lost with nothing harming, a fish lost from a bag, a unit gone from the land, a
+// value a load replaces, a replay that drifts); each
 // must be reported by its own check, or the tool fails.
 //
 // Output: on stdout a line for the planted faults, a line per game (its seed, islanders, a chest,
@@ -63,7 +67,7 @@ import { statesOf, sameStates } from '../../packages/game/sim/states.ts';
 import { HEALTH_MAX, OLD_AGE } from '../../packages/game/sim/health.ts';
 import { NEED_MAX, fallNeeds } from '../../packages/game/sim/needs.ts';
 import { BODY_LIMITS, airAt, bearableRange, stepTemperature } from '../../packages/game/sim/warmth.ts';
-import { states } from '../../packages/game/sim/registry.ts';
+import { states, yieldsOf } from '../../packages/game/sim/registry.ts';
 import { ageOf } from '../../packages/game/sim/life.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { placesAt } from '../../packages/game/sim/places.ts';
@@ -173,18 +177,59 @@ function holdings( sim ) {
 }
 
 /** What a tick's catches brought and its eating spent, by kind: the outcomes' `moved` of `do fish`
- * and `use` (the only rules that bring or spend items). */
+ * and `use`, what the land gave (`gathered`, all of it: the bag's and the ground's) and the materials
+ * built into a building (`built`'s `used`): the only rules that bring or spend items. */
 function madeAndSpent( events ) {
 
 	const delta = {};
+	const add = ( kind, n ) => delta[ kind ] = ( delta[ kind ] ?? 0 ) + n;
 	for ( const e of events ) {
 
+		if ( e.kind === 'gathered' ) add( e.item, e.count );
+		if ( e.kind === 'built' ) for ( const kind in e.used ?? {} ) add( kind, - e.used[ kind ] );
 		if ( e.kind !== 'outcome' || ! e.moved ) continue;
 		if ( ! ( e.call.tool === 'use' || ( e.call.tool === 'do' && e.call.args.action === 'fish' ) ) ) continue;
-		for ( const who in e.moved ) for ( const kind in e.moved[ who ] ) delta[ kind ] = ( delta[ kind ] ?? 0 ) + e.moved[ who ][ kind ];
+		for ( const who in e.moved ) for ( const kind in e.moved[ who ] ) add( kind, e.moved[ who ][ kind ] );
 
 	}
 	return delta;
+
+}
+
+/** Each resource's units by id, its own and what it bears together, for those not whole and those
+ * named (a whole one: its full and every bearing way's most). */
+function unitsOf( sim, ids ) {
+
+	const out = {};
+	for ( const id of ids ) {
+
+		const r = sim.resources.get( id );
+		out[ id ] = sim.resources.left( id ) + yieldsOf( r.kind ).filter( ( y ) => y.from === 'bears' ).reduce( ( n, y ) => n + sim.resources.available( r, y ), 0 );
+
+	}
+	return out;
+
+}
+
+/** The units of resources before a tick, from the amounts then (`amounts`, a copy): a resource
+ * not among them was whole. */
+function unitsBefore( sim, amounts, ids ) {
+
+	const out = {};
+	for ( const id of ids ) {
+
+		const r = sim.resources.get( id ), a = amounts[ id ];
+		out[ id ] = ( a?.left ?? r.full ) + yieldsOf( r.kind ).filter( ( y ) => y.from === 'bears' ).reduce( ( n, y ) => n + ( a?.bears[ y.id ] ?? y.most ), 0 );
+
+	}
+	return out;
+
+}
+
+/** The resources not whole now and what the tick's events took from (`gathered`), by id. */
+function touched( sim, events ) {
+
+	return new Set( [ ...Object.keys( sim.resources.amounts ), ...events.filter( ( e ) => e.kind === 'gathered' ).map( ( e ) => e.place ) ] );
 
 }
 
@@ -231,8 +276,9 @@ function before( sim ) {
 }
 
 /** The broken rules after a tick, by check: [ { check, who, text } ]: `held` is what the island held
- * before it (`holdings`), `events` what it emitted. */
-function inspect( sim, was, deadBefore, held, events ) {
+ * before it (`holdings`), `units` the resources' units before it (`unitsBefore`, of those `touched`),
+ * `events` what it emitted. */
+function inspect( sim, was, deadBefore, held, units, events ) {
 
 	const found = [], tick = sim.state.systems.clock.tick;
 	const broken = ( check, who, text ) => found.push( { check, who, text } );
@@ -243,6 +289,24 @@ function inspect( sim, was, deadBefore, held, events ) {
 		if ( ( now[ kind ] ?? 0 ) !== expected ) broken( 'items', null, `${ kind }: ${ now[ kind ] ?? 0 } held, ${ expected } expected (${ held[ kind ] ?? 0 } before, ${ delta[ kind ] ?? 0 } caught and eaten)` );
 
 	}
+	// the land: a resource lost the units its takes said, and grew at most one back by each way that
+	// grows; a take gave its way's items for each unit
+	const gathered = events.filter( ( e ) => e.kind === 'gathered' ), after = unitsOf( sim, Object.keys( units ) );
+	for ( const id of Object.keys( units ) ) {
+
+		const r = sim.resources.get( id ), taken = gathered.filter( ( e ) => e.place === id ).reduce( ( n, e ) => n + e.units, 0 );
+		const grew = after[ id ] - ( units[ id ] - taken ), ways = yieldsOf( r.kind ).filter( ( y ) => y.regrow > 0 ).length;
+		if ( grew < 0 || grew > ways ) broken( 'taken', null, `${ id }: ${ units[ id ] } units, ${ taken } taken, ${ after[ id ] } after` );
+
+	}
+	for ( const e of gathered ) {
+
+		const y = yieldsOf( sim.resources.get( e.place ).kind ).find( ( w ) => w.id === e.action );
+		if ( e.count !== e.units * y.each || e.item !== y.item ) broken( 'taken', e.who, `${ e.units } units of ${ e.place } gave ${ e.count } ${ e.item }` );
+
+	}
+	// nothing stands under a body: every islander on an open cell (a pile is checked above)
+	for ( const v of sim.state.villagers ) if ( sim.grid.open[ sim.grid.indexAt( v.pos.x, v.pos.z ) ] !== 1 ) broken( 'taken', v.id, 'standing on blocked ground' );
 	const cells = new Set();
 	for ( const p of sim.state.piles ) {
 
@@ -305,6 +369,9 @@ function play( setup, days, fault = null, check = true ) {
 	for ( let t = 1; t <= end; t ++ ) {
 
 		const was = check ? before( sim ) : null, deadBefore = sim.state.systems.life.dead.length, held = holdings( sim );
+		// (the resources' amounts before the tick, from which their units are read after it, for those
+		// not whole and those a take names: unitsBefore)
+		const amounts = check ? structuredClone( sim.resources.amounts ) : null;
 		sim.step( 1 );
 		mischief( sim, r );
 		const faulted = fault ? fault( sim, t ) : false;
@@ -317,7 +384,7 @@ function play( setup, days, fault = null, check = true ) {
 			continue;
 
 		}
-		const found = inspect( sim, was, deadBefore, held, took );
+		const found = inspect( sim, was, deadBefore, held, unitsBefore( sim, amounts, touched( sim, took ) ), took );
 		if ( t % ROUND_TRIP === 0 || t === end || faulted ) found.push( ...roundTrip( sim ) );
 		if ( found.length ) return { sim, tick: t, found, events };
 		if ( sim.state.villagers.length === 0 ) return { sim, tick: t, found: check ? roundTrip( sim ) : [], events };
@@ -366,6 +433,13 @@ function sameSeed( setup, days, first, drift = null ) {
 		harm: at( 5, ( sim, v ) => v.health -= 1 ),
 		// as if a fish were lost on the way to the ground
 		items: at( 5, ( sim, v ) => v.bag.fish -= 1 ),
+		// a unit gone from the land with no one taking it
+		taken: at( 5, ( sim ) => {
+
+			const r = sim.resources.list.find( ( x ) => x.full > 0 );
+			sim.resources.amounts[ r.id ] = { left: r.full - 1, bears: {}, next: {} };
+
+		} ),
 		'round trip': at( 5, ( sim, v ) => v.attributes = { strength: 'strong' } ),
 	};
 	const caught = [];

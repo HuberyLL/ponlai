@@ -53,8 +53,16 @@ export type SimEvent =
 	/** the player placed a building's blueprint (buildings.ts `placeBuilding`, called by
 	 * Sim.placeBlueprint) */
 	| { kind: 'placed'; tick: number; building: string; of: string }
-	/** a building's work is done (buildings.ts `work`) */
-	| { kind: 'built'; tick: number; building: string; of: string }
+	/** a building's work is done (buildings.ts `work`); the materials brought to its site became
+	 * part of it (`used`, when its kind takes any) */
+	| { kind: 'built'; tick: number; building: string; of: string; used?: Items }
+	/** what a way of taking took from a resource of the land (resources.ts): its units, and all the
+	 * items they gave (`count`: those the bag took and those laid on the ground there) */
+	| { kind: 'gathered'; tick: number; who: EntityId; place: string; action: string; item: string; count: number; units: number }
+	/** the player marked a resource to be taken by a way of taking (marks.ts) */
+	| { kind: 'marked'; tick: number; place: string; action: string }
+	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`) */
+	| { kind: 'unmarked'; tick: number; place: string; action: string; done: boolean }
 	/** a need fell to CRITICAL_NEED (needs.ts) */
 	| { kind: 'need'; tick: number; who: EntityId; need: string }
 	/** an action with duration began (an instant one has only its outcome) */

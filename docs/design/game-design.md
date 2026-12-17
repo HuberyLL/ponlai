@@ -245,9 +245,11 @@ is a place that moves, and offers its options to whoever stands beside them.
 ### Building
 
 - The player plans, the islanders build. A building the player places is a blueprint: a
-  construction site, a place whose only option is `build`. Building takes a while and can be
-  interrupted and resumed; the work done stays. When the work is done the site is the finished
-  building with its own options (the chest's put and take).
+  construction site. A kind may need materials (the chest: 20 branches); the site takes them with
+  `put`, only what it still needs, and holds what was brought. Once it has them all, its option is
+  `build`. Building takes a while and can be interrupted and resumed; the work done stays. When the
+  work is done the materials become part of it, and the site is the finished building with its own
+  options (the chest's put and take).
 - The player may place any number of a kind. Each building is a place with an id of its own: its
   kind's name and a count (chest1, chest2), never reused, so the islanders and the saves name it
   the same for good. Perception names each place by its id and kind.
@@ -256,7 +258,8 @@ is a place that moves, and offers its options to whoever stands beside them.
 - Every kind goes through the same stages, shaped by its footprint: planned (marked out), being
   built, built. The site blocks walking from the moment it is placed. Perception shows how far
   along it is as a number.
-- No materials yet: building costs time only, until something on the island gives wood or stone.
+- A save from before materials keeps its buildings: a chest built stays built, a chest begun is
+  given its branches and is finished as the game plays on, and one only placed needs its own.
 
 ### Items
 
@@ -279,6 +282,33 @@ shows no row of the island's resources.
   blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
   holds from afar; taken empty, it is gone. It shows as a basket of what lies there.
 - When an islander dies, what they carried falls where they stood.
+- A stone weighs 10 kg and a dry branch 1 kg, so an adult at their peak carries three stones or
+  thirty branches.
+
+### Gathering
+
+The land's resources (the stone outcrops, the shrubs, the trees and bamboo) are places, each by its
+id (stone:2,-1, shrub:510,500). A kind of resource offers the ways of taking from it that are
+defined for it; a new way, such as felling a tree with an axe, is a definition and needs no new
+rule. Trees and bamboo offer none yet.
+
+- **Two amounts**: what a resource is (an outcrop's stones) and what it bears (a shrub's dry
+  branches). Taking from the first can take it apart; taking what it bears leaves it standing.
+- **By hand**: `do( gather )` at an outcrop takes a loose piece, three stones, never its blocks; at
+  a shrub it picks dry branches, at most three on a shrub. The work takes the islander's strength or
+  dexterity. What the bag cannot hold of a piece lies at the islander's feet.
+- **Growing back**: a shrub bears another branch each day, so a shrub picked bare is whole in
+  three days; an outcrop's piece weathers out again after three days, one at a time. Nothing grows
+  back under a person, a pile or a building: it waits until the ground is clear.
+- **Marks**: the player marks a resource to be taken ("take all of it"). Every islander knows the
+  marks wherever they are. A mark ends by itself when nothing is left to take. A way of taking that
+  is not the islanders' own (felling, later) is taken only where marked; marking a resource that
+  offers nothing to take yet (a tree) is refused with a reason.
+- **What the stand-in does**: until the language model thinks for them, the islanders put their
+  survival first, then the sites (the materials from piles and the chest, else from the nearest
+  resource that gives them), then the marks, then their own stock of fish. They share the work:
+  each turns first to a piece of work no one else is on. A load nothing needs goes to a built chest
+  in sight with room, else lies where it was gathered.
 
 ### Rules and beliefs
 
@@ -292,9 +322,13 @@ positions.
 
 An islander perceives what a person would, not the world's state:
 
-- **seen**: the places, people and things in sight, and what shows on them: a site's progress, a
-  chest's contents while at it, a pile's contents, a person's name, age and what they are doing.
-  Never a person's needs or bag, and no positions or distances.
+- **seen**: the places, people and things in sight, and what shows on them: a site's progress and
+  the materials it still needs, a chest's contents and its room while at it, a pile's contents, a
+  person's name, age and what they are doing. Never a person's needs or bag, and no positions or
+  distances. Of the land's resources, the nearest three of each kind with something to take (and
+  any stood at), each with what it gives now.
+- **work**: what everyone knows, wherever they are: the unfinished sites with what each needs, then
+  the marks with what each gives, and who is on the way to or at each.
 - **at hand**: the place they stand at, and so which `do` options are open.
 - **noticed**: what others did to them since their last thought: the words heard, what was handed
   to them.

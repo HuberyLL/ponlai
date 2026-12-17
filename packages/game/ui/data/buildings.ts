@@ -1,5 +1,6 @@
 import { localized, t } from '../i18n/i18n.ts';
 import type { Catalogue } from '../i18n/i18n.ts';
+import { buildingKind } from '../../sim/registry.ts';
 
 // The build bar's roster: one placeholder row per building, in groups and small groups.
 //
@@ -9,7 +10,8 @@ import type { Catalogue } from '../i18n/i18n.ts';
 // buildable, not yet buildable (faint, unclickable), short of a material against the stock (朱),
 // and without an icon (the 未绘 glyph). A row whose `kind` names one of the simulation's building kinds
 // (sim/registry.ts BuildingDef; today the chest, sim/content/chest.ts) hands over to the placement
-// in the scene when chosen; the others show what they would cost until the simulation knows them.
+// in the scene when chosen, and its cost is the kind's materials, read from the rules; the others
+// show what they would cost until the simulation knows them.
 // A kind the player can place is a row here: where it stands in the bar and what it costs are the
 // design's, so a kind without one has no default row.
 //
@@ -74,12 +76,14 @@ export const BUILD_GROUPS: readonly BuildGroup[] = [
 	group( 'recent', 'recent', true ),
 ];
 
-const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number>, hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
+// (a cost given as a function is read when asked: a kind's materials, registered by the rules'
+// content after this module loads)
+const row = ( id: BuildingId, group: GroupId, sub: SubId | '', icon: string | null, cost: Record<string, number> | ( () => Readonly<Record<string, number>> ), hours: number, extra: Partial<BuildingRow> = {} ): BuildingRow => {
 
 	const name = localized( () => t( `building.${ id }.name` ) ), subName = localized( () => sub ? t( `build.sub.${ sub }` ) : '' );
 	const use = localized( () => t( `building.${ id }.use` ) ), words = localized( () => t( `building.${ id }.words` ) );
 	return {
-		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, cost, hours,
+		id, get name() { return name(); }, group, sub, get subName() { return subName(); }, icon, get cost() { return typeof cost === 'function' ? cost() : cost; }, hours,
 		get use() { return use(); }, get words() { return words().split( ' ' ).filter( Boolean ); }, buildable: true, ...extra,
 	};
 
@@ -102,7 +106,7 @@ export const BUILDINGS: readonly BuildingRow[] = [
 	row( 'jar', 'water', '', 'b_jar', { stone: 4 }, 2 ),
 	row( 'shed', 'water', '', 'b_shed', { wood: 6, leaf: 6 }, 3 ),
 	row( 'well', 'water', '', 'b_well', { stone: 12 }, 10 ),
-	row( 'chest', 'store', '', 'b_chest', { wood: 4 }, 1, { kind: 'chest' } ),
+	row( 'chest', 'store', '', 'b_chest', () => buildingKind( 'chest' )?.materials ?? {}, 1, { kind: 'chest' } ),
 	row( 'granary', 'store', '', 'b_granary', { wood: 10, leaf: 6 }, 5 ),
 	row( 'woodpile', 'store', '', 'b_woodpile', { wood: 1 }, 1 ),
 	row( 'carpentry', 'work', '', 'b_carpentry', { wood: 8 }, 4 ),
