@@ -111,6 +111,15 @@ Contents:
   the load (`packages/island/world/BuiltProbes.ts`); `flags=builtProbes:false` leaves them as the
   load baked them, without the houses, to compare; the warm light's bounce is baked with them, and
   `flags=lampBounce:false` leaves it out. Without it, nothing changes.
+- `amounts` (debug pages) loads the island with its resources at given amounts, as the game's
+  rules would leave them: `<id>=<left>[@<size>]`, with `;` between entries, such as
+  `amounts=pine:212,87=0;bamboo:40,12=3;pine:200,90=1@0.5`. An id is a resource's in the land's
+  roster (`packages/island/world/Resources.ts`; `__PONLAI__.placement().resources` lists them),
+  `left` its units left (a tree's or a shrub's 0 or 1, a bamboo clump's culms, an outcrop's units),
+  and `size` a tree's or a shrub's size while it grows back (0 to 1). The page draws what
+  `__PONLAI__.resources.show` draws given the same amounts on a running page
+  (`packages/island/world/ResourceView.ts`), so the two compare byte for byte. Without it, every
+  resource is whole.
 - `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
   `banana`, `palm`), or all four when named bare, over the island's groves in place of their
   bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the
@@ -887,6 +896,7 @@ the two equal).
 | `crabs` | `off` | on | island | `off`: the island without its crabs and lobsters |
 | `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
 | `hamlet` | named (its value unread) | off | island | the test hamlet: three houses round a yard on the plant bed's stretch of the land, for the light round buildings |
+| `amounts` | text | every resource whole | island | the resources drawn at these amounts from the load: `<id>=<left>[@<size>]`, `;` between them (a tree's or a shrub's size while it grows back, 0 to 1) (debug pages only) |
 | `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |

@@ -76,8 +76,8 @@ export type Clearing = Pick<PlantBed, 'holds' | 'culms'>;
 // sites those the land's placement planted (LandPlacement.ts, from the land alone: BambooGroves.ts),
 // per land chunk in the chunks' order ( cj, ci ), each on the world's height map; on a page with
 // the plant bed (PlantBed.ts), less those inside the disc it clears and with its own culms after
-// them. A culm's resource (a clump: Resources.ts) is found from its foot. Not yet: the game's
-// planting and cutting.
+// them. A culm's resource (a clump: Resources.ts) is found from its foot; a cut culm is hidden in
+// place (ResourceView.ts). Not yet: the game's planting.
 
 export const BAMBOO = {
 	internode: [ 0.1, 0.24 ] as const, // internode length at the foot and up the culm (m, of a 7.2 m culm)
