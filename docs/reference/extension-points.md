@@ -118,7 +118,7 @@ under the fire's middle, which returns the fire's handle (null while `MAX_FIRES`
 `remove( handle )` puts that fire out and `clear()` takes every fire away. `preload()` loads the
 asset and puts its textures on the GPU before any fire is lit, for a page that may light one at any
 moment. `setScale( s )` draws every fire at `s` times the bake's size, its
-clock at one over the square root of `s` (the game's campfires burn at 0.6). At the bake's size each
+clock at one over the square root of `s` (the game's campfires burn at 0.5). At the bake's size each
 fire is a box round what its flame and smoke hold, at most about 2.4 x 4.8 x 2.4 m, and its light
 reaches 12 m.
 
