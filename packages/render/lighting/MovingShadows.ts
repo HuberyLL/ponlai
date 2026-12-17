@@ -19,7 +19,8 @@ type Filter = ( input: FilterInput ) => F;
 // of its own along the same sun direction, drawn every frame by its pass on the frame graph
 // (`movingShadowsPass`, the frame's first), and every shadow receiver multiplies both visibilities
 // through the sun's shadow filter (`install`): the ground, the props and the moving figures
-// themselves take the shadows of all that moves. The layer above hands over what casts (`addCaster`,
+// themselves take the shadows of all that moves. The sea's surface reads the sun's map apart from
+// that filter and multiplies this map in itself (`visibility`, ocean/Water.ts). The layer above hands over what casts (`addCaster`,
 // or its meshes on LAYER) and the heights the map spans (the constructor); a page that builds no map
 // (RenderStages.ts `createMovingShadows`) leaves the sun's filter as it is. This map is read with a
 // 5 x 5 texel tent made of nine bilinear comparisons (`tentVisibility`; Castaño's PCF weights,
@@ -180,19 +181,26 @@ export class MovingShadows {
 
 		const shadow = sun.shadow as unknown as { filterNode: Filter };
 		const sunFilter = shadow.filterNode;
-		const depth = this.depth, toLocal = this.toLocal;
-		const size = this.sizeNode;
 		shadow.filterNode = Fn( ( input: FilterInput ) => {
 
 			// TSL hands a Fn its arguments behind a proxy; pass the sun's filter a plain object
 			const own = { depthTexture: input.depthTexture, shadowCoord: input.shadowCoord };
-			const local = toLocal.mul( vec4( input.shadowCoord, 1 ) ).xyz;
-			// (a receiver past the map's far end, under `low`, compares at it; with the map off, it holds
-			// the far plane and every receiver is lit: a branch or a select round the taps changed the
-			// sun's filter's result by a level in places)
-			return sunFilter( own ).mul( tentVisibility( depth, vec3( local.xy, min( local.z, 1 ) ), size ) );
+			return sunFilter( own ).mul( this.visibility( input.shadowCoord ) );
 
 		} ) as unknown as Filter;
+
+	}
+
+	/** This map's visibility at a coordinate of the sun's map (three's shadow coordinate, bias
+	 * included): what `install` multiplies into the sun's filter, for a receiver that reads the sun's
+	 * map apart from that filter (the sea's surface, ocean/Water.ts). */
+	visibility( shadowCoord: V3 ): F {
+
+		const local = this.toLocal.mul( vec4( shadowCoord, 1 ) ).xyz;
+		// (a receiver past the map's far end, under `low`, compares at it; with the map off, it holds
+		// the far plane and every receiver is lit: a branch or a select round the taps changed the
+		// sun's filter's result by a level in places)
+		return tentVisibility( this.depth, vec3( local.xy, min( local.z, 1 ) ), this.sizeNode );
 
 	}
 

@@ -20,6 +20,8 @@ import { approach } from './Flight.ts';
 
 // a circle's height and how far its height breathes (m)
 const HEIGHT = [ 30, 55 ] as const, BREATH = 10;
+/** The highest a frigatebird's body circles (m over the sea). */
+export const FRIGATE_TOP = HEIGHT[ 1 ] + BREATH;
 const _p = { x: 0, z: 0 };
 
 /** Sets `a` circling round a home of its own. */

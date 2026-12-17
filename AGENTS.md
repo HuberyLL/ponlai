@@ -142,7 +142,7 @@ without an error. Its rules for every layer, by section (the render pipeline's o
   follows `post/SubmitBatch.ts` (Submits and encoders). Screen uv, NDC and depth conventions (Screen
   conventions). Temporal modes: velocity, MRT blends, unjittered projection, scene events (Temporal
   modes).
-- The water samples at most 15 textures and reads no history. The sea mirrors every opaque mesh
+- The water samples at most 16 textures and reads no history. The sea mirrors every opaque mesh
   above it without registration; a plant kind sets `mirrored` (The water's textures).
 
 ## What the checks hold

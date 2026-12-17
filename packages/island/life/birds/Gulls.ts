@@ -24,6 +24,8 @@ import { approachPerch, pickPerch, settle, stepApproach, stepLanding, stepStandi
 
 // how high an updraft takes a gull (m over the sea)
 const THERMAL_TOP = SEA_LEVEL + 40;
+/** The highest a gull's updraft takes it (m over the sea). */
+export const GULL_TOP = THERMAL_TOP - SEA_LEVEL;
 // the share of goals near someone, when anyone is about
 const NEAR_GOALS = 0.35;
 const _p = { x: 0, z: 0 };
