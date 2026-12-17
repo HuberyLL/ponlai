@@ -13,11 +13,11 @@
 //   node tools/game/verify-felling.mjs [--world 2:small]
 //
 // Options:
-//   --world SEED:SIZE   play the island's stories (a, a chests, b, e, f) on this world instead, and nothing
-//                       else; by default every story and the planted faults run on the page's world
-//                       (seed 1 medium). A story the island cannot play (too few pines in reach,
-//                       or too little wood for a bed) says so and passes. One world a process, a few
-//                       seconds to build it.
+//   --world SEED:SIZE   play the island's stories (a, a chests, b, e, f, g) on this world instead,
+//                       and nothing else; by default every story and the planted faults run on the
+//                       page's world (seed 1 medium). A story the island cannot play (too few pines
+//                       in reach, or too little wood for a bed) says so and passes. One world a
+//                       process, a few seconds to build it.
 //
 // The stories and what each expects, written before they were run (a story's failure names the
 // expectation it broke):
@@ -66,6 +66,9 @@
 // f. No stone on hand: every outcrop emptied, a pine marked, two days. No axe is made, the mark
 //    stays (unmarked stay keeps its trees whole: here, the pine), nobody critical, no loop; and
 //    nobody gathers a branch for an axe it cannot make (for nothing).
+// g. A site short of one of its kinds: a bed placed and only the clumps nearest it that give its
+//    culms marked, two days. Its culms are brought though nothing gives its logs, for which it
+//    still waits (brought); nobody critical, no loop.
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made by
 // hand or an agent that breaks it (an agent that never drinks, one that never makes anything, one that never sleeps in a
@@ -74,7 +77,8 @@
 // only the first mark needing an axe, one that never finds an axe in a chest, axes lost from bags
 // without breaking, a pine taken by hand while unmarked, a way that breaks its tool twice as often,
 // an axe kept after it broke, a size step skipped, a loaded game's generator nudged, a sapling
-// stood under a pile), and must be reported by its own expectation, or the tool fails.
+// stood under a pile, one that sees only the first kind a site lacks), and must be reported by its
+// own expectation, or the tool fails.
 //
 // Output: on stdout a line per story and world with what it measured, a line for the planted faults,
 // then `verify-felling: all checks passed` with the count of assertions. A broken expectation prints
@@ -349,6 +353,21 @@ function storyB( { fault } = {} ) {
 	const needs = Object.fromEntries( Object.entries( { log: BED_LOGS, culm: BED_CULMS } ).map( ( [ k, n ] ) => [ k, n - ( site.items[ k ] ?? 0 ) ] ) );
 	if ( needs.log !== BED_LOGS || needs.culm !== BED_CULMS ) list.push( { check: 'waits', text: `the site holds ${ JSON.stringify( site.items ) }` } );
 	return { list, text: `${ trees.length } pines and clumps, none taken; the bed's site waits for ${ BED_LOGS } logs and ${ BED_CULMS } culms` };
+
+}
+
+// ------------------------------------------------------------------ g: one kind of two
+
+function storyG( { agent } = {} ) {
+
+	const sim = game( agent );
+	const bed = placeFirst( sim, 'bed' ), clumps = enough( sim, 'bamboo', bed, BED_CULMS );
+	if ( ! clumps ) return { list: [], text: 'too few culms in reach: not played' };
+	for ( const r of clumps ) assert.equal( mark( sim, r.id, 'fell' ), null );
+	const list = always( play( sim, DAYS * DAY ) );
+	const items = sim.state.buildings.find( ( b ) => b.id === bed.id ).items;
+	if ( ( items.culm ?? 0 ) !== BED_CULMS || ( items.log ?? 0 ) !== 0 ) list.push( { check: 'brought', text: `the site holds ${ JSON.stringify( items ) }` } );
+	return { list, text: `the bed's site holds its ${ BED_CULMS } culms and waits for ${ BED_LOGS } logs` };
 
 }
 
@@ -774,6 +793,17 @@ class Hopeful extends StandInAgent {
 
 }
 
+/** sees only the first kind a site lacks */
+class OneKind extends StandInAgent {
+
+	think( p, who ) {
+
+		return super.think( { ...p, work: p.work.map( ( w ) => w.needs && Object.keys( w.needs ).length > 1 ? { ...w, needs: Object.fromEntries( Object.entries( w.needs ).slice( 0, 1 ) ) } : w ) }, who );
+
+	}
+
+}
+
 /** tries to make an axe whatever it lacks */
 class Eager extends StandInAgent {
 
@@ -789,7 +819,7 @@ class Eager extends StandInAgent {
 
 // ------------------------------------------------------------------ the island's stories
 
-const stories = [ [ 'a', () => storyA() ], [ 'a chests', () => storyA( { chests: 2 } ) ], [ 'b', () => storyB() ], ...SHARES.map( ( kind ) => [ `e ${ kind }`, () => storyE( kind ) ] ), [ 'f', () => storyF() ] ];
+const stories = [ [ 'a', () => storyA() ], [ 'a chests', () => storyA( { chests: 2 } ) ], [ 'b', () => storyB() ], ...SHARES.map( ( kind ) => [ `e ${ kind }`, () => storyE( kind ) ] ), [ 'f', () => storyF() ], [ 'g', () => storyG() ] ];
 for ( const [ story, tell ] of stories ) {
 
 	const result = tell();
@@ -848,6 +878,7 @@ for ( const [ story, tell ] of [ [ 'c', () => storyC() ], [ 'd', () => storyD() 
 	caught( 'e night', 'axes', storyE( 'night', { agent: new Alone() } ).list );
 	caught( 'f', 'loop', storyF( { agent: new Eager() } ).list );
 	caught( 'f', 'for nothing', storyF( { agent: new Hopeful() } ).list );
+	caught( 'g', 'brought', storyG( { agent: new OneKind() } ).list );
 	console.log( `planted faults: each reported by its own expectation (${ planted.join( '; ' ) })` );
 
 }

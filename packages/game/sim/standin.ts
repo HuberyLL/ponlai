@@ -62,8 +62,9 @@ import type { Work } from './work.ts';
 // - then the work known to everyone (Perception `work`: the sites, then the marks). It turns
 //   first to the first piece of work in its own order (the list turned by its number, v2 starting
 //   at the second) that no one else is on, else the first, so three islanders take three pieces
-//   where there are three; where that piece gives it nothing to do now (a site lacking what only a
-//   mark gives), it turns to the next in its order. A site whose lack is all on its way
+//   where there are three; where that piece gives it nothing to do now (a site all of whose lacks only
+//   a mark gives; one kind nothing gives keeps none of the others waiting), it turns to the next in
+//   its order. A site whose lack is all on its way
 //   (`coming`) is no piece of work until it arrives, and a mark others are on is none once it gives
 //   no more than they can carry between them (as much as it can carry itself, each). A mark whose
 //   way needs a tool (work `tool`) is one person's: none while another is on it. To one who does
@@ -431,12 +432,17 @@ export class StandInAgent implements Agent {
 
 			if ( job.construction !== undefined ) {
 
-				const lack = lacks( job ), item = Object.keys( lack )[ 0 ];
-				if ( item === undefined ) return at( p, job.place ) ? doAtPlace( 'build', job.place ) : go( job.place );
-				const share = Math.min( lack[ item ], Math.ceil( lack[ item ] / this.sharers( p, jobs, job, who ) ) );
-				const fetch = this.fetch( p, item, share, unreached );
-				if ( fetch ) return fetch;
-				if ( carried( item ) > 0 ) return bring( job, item );
+				const lack = lacks( job );
+				if ( Object.keys( lack ).length === 0 ) return at( p, job.place ) ? doAtPlace( 'build', job.place ) : go( job.place );
+				// each kind it lacks in turn: one nothing gives now keeps none of the others waiting
+				for ( const item in lack ) {
+
+					const share = Math.min( lack[ item ], Math.ceil( lack[ item ] / this.sharers( p, jobs, job, who ) ) );
+					const fetch = this.fetch( p, item, share, unreached );
+					if ( fetch ) return fetch;
+					if ( carried( item ) > 0 ) return bring( job, item );
+
+				}
 
 			} else {
 
