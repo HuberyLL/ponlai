@@ -8,7 +8,7 @@ import { buildingKinds } from '../sim/registry.ts';
 import type { BuildingState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
 import { ChestView } from './ChestView.ts';
-import { PileView } from './PileView.ts';
+import { PileView, groupPiles } from './PileView.ts';
 import { SiteView } from './SiteView.ts';
 import { VillagerView, disposeFigure } from './VillagerView.ts';
 
@@ -304,19 +304,21 @@ export class GameView {
 			changed = true;
 
 		}
+		const groups = groupPiles( state.piles );
 		for ( const p of state.piles ) {
 
 			let draw = this.piles.get( p.id );
+			const group = groups.get( p.id )!;
 			if ( draw && ! draw.draws( p ) ) {
 
 				draw.dispose();
 				draw = undefined;
 
 			}
-			if ( draw ) changed = draw.update( p ) || changed;
+			if ( draw ) changed = draw.update( p, group ) || changed;
 			else {
 
-				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ) ) );
+				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ), group ) );
 				this.add( draw.mesh );
 				changed = true;
 

@@ -24,5 +24,6 @@ export { swardField } from './world/SwardField.ts';
 export { namedWorld, startWorld } from './world/WorldStart.ts';
 export { resourceBox, resourceCopies, type Copies } from './world/ResourceHighlight.ts';
 export { surfaceHeights } from './world/ChunkMerge.ts';
+export { looseStone } from './world/LooseStone.ts';
 export { TRAMPLE } from './world/Trample.ts';
 export type { TrampleWalker } from './world/Trample.ts';
