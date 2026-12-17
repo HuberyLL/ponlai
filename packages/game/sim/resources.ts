@@ -1,13 +1,14 @@
 import type { Resource } from '../../island/land.ts';
 import { cellsWithin } from './ground.ts';
-import { bagOf, count, fits, bring, room, weightOfKind } from './items.ts';
+import { bagOf, count, fits, bring, room, spend, weightOfKind } from './items.ts';
 import { endSpent, isMarked } from './marks.ts';
 import { planar } from './maths.ts';
 import { dropAt } from './piles.ts';
 import type { Place, PlaceOption } from './places.ts';
 import { buildingKind, optionsAt, yieldOf, yieldsOf } from './registry.ts';
-import type { YieldDef } from './registry.ts';
+import type { BySize, YieldDef } from './registry.ts';
 import type { Sim } from './Sim.ts';
+import { isHeavy } from './work.ts';
 import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 
 // The resources system: the land's roster by id, how much of each is left, what it bears, and taking.
@@ -27,7 +28,9 @@ import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 // buildings' (places.ts `obstructPlaces`, at a new game, a load, and whenever a block falls or
 // stands again: Sim.reground, which finds every walk's way again). What it bears (`bears`, by the
 // way of taking it: dry branches on a shrub, later coconuts on a palm) is taken without harming it,
-// at most the way's `most` units on a whole one. A way of taking from `left` takes the parts that go
+// at most the way's `most` units on a whole one. What a unit gives and the work it takes may follow
+// the resource's size (registry.ts BySize: a pine's logs; `eachOf`, `workOf`). A way of taking from
+// `left` takes the parts that go
 // first (the parts' order is the island's: world/Resources.ts) while each is at most its `most`
 // units: by hand an outcrop's pieces, never its blocks (`floor`, the units below which it takes
 // none). Only what is not whole is kept (SimSystems.resources.amounts, by id, in the order each first
@@ -37,25 +40,58 @@ import type { Items, ResourceAmount, SimSystems, Vec2 } from './types.ts';
 // game seconds, one unit at a time (`next`, the tick the next one comes back, kept by the way of
 // taking whose units they are), until the amount is whole (`stepResources`, each tick). A unit whose
 // blocks would stand again on ground a body, a pile or a building is on waits, tick by tick, until
-// the ground is clear, so nothing grows under anyone or anything.
+// the ground is clear, so nothing grows under anyone or anything. A way that names `sizes` (a felled
+// tree's) brings a unit back small: at the first of its sizes, then a step up each `regrow`, grown
+// after the last (ResourceAmount `size`, saved, handed to the view with the amounts: `sizeAll`).
+// While it grows, nothing can be taken from the resource's `left` (`available`): a sapling is not
+// felled.
 //
 // Taking (`yieldOption`): every resource is a place (`resourcePlace`, of its kind, by its id), stood
 // at from the cells within REACH of its blocks (of its middle, for one without), and offers the
 // option of each way of taking from its kind, open while there is something it takes and the
 // islander may take it (a way that is not `own` only where the player marked it: marks.ts). `do(
 // way, { count } )` works for the units the count asks (by default as many as the bag takes, at
-// least one), each a way's `work` over the islander's ability, refused when the bag takes not one
-// more of the item (or the way's tool is not carried); its finish takes the units still there, puts
-// in the bag what fits of what they give, and lays the rest on the ground at the islander's feet
-// (piles.ts), so nothing taken is lost. Its condition (`holds`): the islander at the place, and
-// something there it may take; a resource emptied meanwhile ends it interrupted. What a finish took
-// is an event (events.ts `gathered`, with all it made: the bag's share and the ground's), and a mark
-// with nothing left to take ends (marks.ts `endSpent`).
+// least one), each a way's `work` over the islander's ability, refused when the way's tool is not
+// carried, or when the bag takes not one more of a light item; its finish takes the units still
+// there, puts in the bag what fits of what they give, and lays the rest on the ground at the
+// islander's feet (piles.ts), so nothing taken is lost. A heavy item (work.ts `isHeavy`: a stone, a
+// log) is all laid at its feet whatever the bag holds, so it stays where it was taken until someone
+// takes it for a site. Its condition (`holds`): the islander at the place with the
+// way's tool, and something there it may take; a resource emptied meanwhile ends it interrupted.
+// What a finish took is an event (events.ts `gathered`, with all it made: the bag's share and the
+// ground's), and a mark with nothing left to take ends (marks.ts `endSpent`). A way that `breaks`
+// its tool draws, for each unit it took, on the game's seeded generator: at the first draw below
+// it the tool is spent from the bag, and that is an event (events.ts `broke`). No tool keeps a
+// count of its wear, so a tool stays one item of a kind.
 //
 // Perception: the resources are too many to list (some 1,500 on a large world). An islander perceives
 // the NEAREST of each kind that have something it may take and that it can walk to, wherever they
 // are (the island is theirs), nearest first (`nearestResources`), never the rest; and each it stands
-// at (`resourcesAt`, by a cell index built once a game). Every resource shows what it gives now.
+// at (`resourcesAt`, by a cell index built once a game). Every resource shows what it gives now, in
+// all and by each way of taking (`ways`: what it gives, the tool it needs, and for a way that is not
+// the islanders' own whether it is marked).
+
+/** A number of a way of taking for a resource: its own, or its function of the resource's size. */
+function bySize( value: BySize, r: Resource ): number {
+
+	return typeof value === 'number' ? value : value( r.size );
+
+}
+
+/** What a unit of a way of taking gives from a resource: a whole number, at least one. */
+export function eachOf( y: YieldDef, r: Resource ): number {
+
+	return Math.max( 1, Math.round( bySize( y.each, r ) ) );
+
+}
+
+/** The work a unit of a way of taking takes from a resource (game seconds of an ordinary adult's),
+ * at least one. */
+export function workOf( y: YieldDef, r: Resource ): number {
+
+	return Math.max( 1, bySize( y.work, r ) );
+
+}
 
 /** standing within this distance (m) of a resource's blocks (its middle, for one without) is
  * standing at it: within arm's reach of a trunk, round an outcrop's blocks where its pieces lie */
@@ -106,6 +142,21 @@ export class Resources {
 
 	}
 
+	/** The size of each resource growing back, by id: a share of grown (a view's `show`; an id not
+	 * listed is grown). */
+	sizeAll(): Record<string, number> {
+
+		const out: Record<string, number> = {};
+		for ( const id of Object.keys( this.state.amounts ) ) {
+
+			const size = this.state.amounts[ id ].size;
+			if ( size !== undefined ) out[ id ] = size;
+
+		}
+		return out;
+
+	}
+
 	/** The units a way of taking from `left` leaves: of a resource's parts, those after the run that go
 	 * first while each is at most its `most` (0 when it takes them all). */
 	floor( r: Resource, y: YieldDef ): number {
@@ -129,6 +180,8 @@ export class Resources {
 
 		const a = this.state.amounts[ r.id ];
 		if ( y.from === 'bears' ) return a?.bears[ y.id ] ?? y.most;
+		// (nothing while what came back still grows)
+		if ( a?.size !== undefined ) return 0;
 		return Math.max( 0, ( a?.left ?? r.full ) - this.floor( r, y ) );
 
 	}
@@ -216,7 +269,8 @@ function inTheWay( sim: Sim, cells: Set<number> ): boolean {
 }
 
 /** A tick of growing back: each amount whose next unit's tick has come grows a unit (one of `left`
- * whose blocks would stand where something is waits), and a resource whole again is no longer kept. */
+ * whose blocks would stand where something is waits) or, while one grows, a step of size, and a
+ * resource whole and grown again is no longer kept. */
 export function stepResources( sim: Sim ): void {
 
 	const res = sim.resources, amounts = res.amounts, tick = sim.state.systems.clock.tick;
@@ -239,6 +293,13 @@ export function stepResources( sim: Sim ): void {
 				a.bears[ way ] ++;
 				if ( a.bears[ way ] >= y.most ) delete a.bears[ way ];
 
+			} else if ( a.size !== undefined ) {
+
+				// a step of size; past the last, grown
+				const size = y.sizes?.find( ( s ) => s > a.size! );
+				if ( size === undefined ) delete a.size;
+				else a.size = size;
+
 			} else {
 
 				if ( a.left < res.floor( r, y ) || a.left >= r.full ) {
@@ -250,16 +311,17 @@ export function stepResources( sim: Sim ): void {
 				const cells = standingAgain( sim, r, a.left );
 				if ( inTheWay( sim, cells ) ) continue;
 				a.left ++;
+				if ( y.sizes && y.sizes.length > 0 ) a.size = y.sizes[ 0 ];
 				if ( cells.size > 0 ) sim.reground();
 
 			}
-			const grown = y.from === 'bears' ? a.bears[ way ] === undefined : a.left >= r.full;
+			const grown = y.from === 'bears' ? a.bears[ way ] === undefined : a.left >= r.full && a.size === undefined;
 			if ( grown ) delete a.next[ way ];
 			else a.next[ way ] = tick + y.regrow;
 			res.version ++;
 
 		}
-		if ( a.left >= r.full && Object.keys( a.bears ).length === 0 && Object.keys( a.next ).length === 0 ) delete amounts[ id ];
+		if ( a.left >= r.full && a.size === undefined && Object.keys( a.bears ).length === 0 && Object.keys( a.next ).length === 0 ) delete amounts[ id ];
 
 	}
 
@@ -283,8 +345,19 @@ const fitting = ( h: { items: Items; capacity: number }, item: string ) => Math.
 // one), at most what is there
 function unitsFor( sim: Sim, r: Resource, y: YieldDef, wanted: number | undefined, fit: number ): number {
 
-	const units = wanted !== undefined ? Math.ceil( wanted / y.each ) : Math.max( 1, Math.floor( fit / y.each ) );
+	const each = eachOf( y, r );
+	const units = wanted !== undefined ? Math.ceil( wanted / each ) : Math.max( 1, Math.floor( fit / each ) );
 	return Math.min( units, sim.resources.available( r, y ) );
+
+}
+
+// whether the tool broke over the units taken: a draw of the game's generator for each, until one
+// falls below the way's `breaks` (none drawn for a way that breaks nothing)
+function breaks( sim: Sim, y: YieldDef, units: number ): boolean {
+
+	if ( ! y.breaks ) return false;
+	for ( let u = 0; u < units; u ++ ) if ( sim.random() < y.breaks ) return true;
+	return false;
 
 }
 
@@ -299,25 +372,40 @@ function yieldOption( r: Resource, y: YieldDef, reaches: ( k: number ) => boolea
 			if ( no ) return { ok: false, reason: no };
 			if ( y.tool !== undefined && count( body.bag, y.tool ) === 0 ) return { ok: false, reason: `no ${ y.tool } in the bag` };
 			const bag = bagOf( sim, body );
-			if ( ! fits( bag, y.item, 1 ) ) return { ok: false, reason: `cannot carry another ${ y.item }` };
+			if ( ! isHeavy( y.item ) && ! fits( bag, y.item, 1 ) ) return { ok: false, reason: `cannot carry another ${ y.item }` };
 			const units = unitsFor( sim, r, y, args.count, fitting( bag, y.item ) );
-			return { ok: true, seconds: Math.ceil( units * y.work / sim.ability( body, y.ability ) ) };
+			return { ok: true, seconds: Math.ceil( units * workOf( y, r ) / sim.ability( body, y.ability ) ) };
 
 		},
-		holds: ( sim, body ) => reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) ) ? refusal( sim, r, y ) : `no longer at ${ r.id }`,
+		holds: ( sim, body ) => {
+
+			if ( ! reaches( sim.grid.indexAt( body.pos.x, body.pos.z ) ) ) return `no longer at ${ r.id }`;
+			if ( y.tool !== undefined && count( body.bag, y.tool ) === 0 ) return `no ${ y.tool } in the bag`;
+			return refusal( sim, r, y );
+
+		},
 		finish: ( sim, body, args ) => {
 
 			// (what is there and what the bag takes now: others may have taken some meanwhile)
 			const bag = bagOf( sim, body ), fit = fitting( bag, y.item );
 			const units = unitsFor( sim, r, y, args.count, fit );
-			const made = units * y.each, carried = Math.min( made, args.count ?? made, fit );
+			// (a heavy item all lies where it was taken: it moves only by a take for a site)
+			const made = units * eachOf( y, r ), carried = isHeavy( y.item ) ? 0 : Math.min( made, args.count ?? made, fit );
 			take( sim, r, y, units );
 			bring( sim, bag, y.item, carried );
 			// what the bag does not take lies where it was taken
 			if ( made > carried ) dropAt( sim, { items: { [ y.item ]: made - carried }, capacity: Infinity }, body.pos, y.item, made - carried );
 			sim.emit( { kind: 'gathered', tick: sim.state.systems.clock.tick, who: body.id, place: r.id, action: y.id, item: y.item, count: made, units } );
 			endSpent( sim, r );
-			return { ok: true, value: made > carried ? `took ${ made } ${ y.item } from ${ r.id }, ${ made - carried } left lying` : `took ${ made } ${ y.item } from ${ r.id }` };
+			const broke = y.tool !== undefined && breaks( sim, y, units );
+			if ( broke ) {
+
+				spend( sim, bag, y.tool!, 1 );
+				sim.emit( { kind: 'broke', tick: sim.state.systems.clock.tick, who: body.id, item: y.tool!, place: r.id } );
+
+			}
+			const value = made > carried ? `took ${ made } ${ y.item } from ${ r.id }, ${ made - carried } left lying` : `took ${ made } ${ y.item } from ${ r.id }`;
+			return { ok: true, value: broke ? `${ value }; the ${ y.tool } broke` : value };
 
 		},
 	};
@@ -357,18 +445,24 @@ function reachOf( sim: Sim ) {
 
 }
 
-/** What a resource shows to anyone who perceives it: what each way of taking gives from it now, by
- * item (an item two ways give, added). */
+/** What a resource shows to anyone who perceives it: what its ways of taking give from it now, by
+ * item (an item two ways give, added), and by way (those that give something now: what, the tool it
+ * needs, and for a way that is not the islanders' own whether it is marked). */
 function shows( sim: Sim, r: Resource ): Record<string, unknown> {
 
-	const gives: Items = {};
+	const gives: Items = {}, ways: Record<string, { gives: Items; tool?: string; marked?: boolean }> = {};
 	for ( const y of yieldsOf( r.kind ) ) {
 
-		const n = sim.resources.available( r, y ) * y.each;
-		if ( n > 0 ) gives[ y.item ] = count( gives, y.item ) + n;
+		const n = sim.resources.available( r, y ) * eachOf( y, r );
+		if ( n <= 0 ) continue;
+		gives[ y.item ] = count( gives, y.item ) + n;
+		const way: { gives: Items; tool?: string; marked?: boolean } = { gives: { [ y.item ]: n } };
+		if ( y.tool !== undefined ) way.tool = y.tool;
+		if ( ! y.own ) way.marked = isMarked( sim, r.id, y.id );
+		ways[ y.id ] = way;
 
 	}
-	return { gives };
+	return { gives, ways };
 
 }
 

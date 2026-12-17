@@ -9,7 +9,8 @@ import type { ActionResult, Items, Villager } from './types.ts';
 // The game's content as registered definitions (ARCHITECTURE.md, "Content is registered
 // definitions"): a need, an item and its uses, a kind of place, an option at a place, a kind of
 // building, a state of the body and what it does (states.ts), a key of the body (body.ts), a way of
-// taking from a kind of the land's resources (resources.ts). Each is one definition, registered once
+// taking from a kind of the land's resources (resources.ts), a thing made by hand (`CraftDef`: the
+// option that makes it is content's own, content/craft.ts). Each is one definition, registered once
 // (`register`: the game's own in content/), and
 // the core reads them here by id or in order, never by name: the needs fall in Sim's tick by their
 // definitions, `use` runs an item's use, `do` an option of the place stood at, perception shows a
@@ -91,6 +92,11 @@ export interface BuildingDef {
 	capacity?: number;
 }
 
+/** A number of a way of taking that may follow the size of the resource it takes from (the
+ * roster's Resource `size`: a tree's scale, a culm's mean height in metres): a number, or a function
+ * of the size. */
+export type BySize = number | ( ( size: number ) => number );
+
 /** A way of taking from a kind of the land's resources (resources.ts): what a unit of it gives, the
  * work a unit takes, which of the resource's two amounts it takes from, and how fast that grows back.
  * Felling a tree is one from its `left` (a tool, marked), coconuts one from what a palm `bears`. */
@@ -99,14 +105,18 @@ export interface YieldDef {
 	id: string;
 	/** the land's kind of resource it takes from (the island's roster, Resource `kind`) */
 	of: string;
-	/** what a unit taken gives: `each` of an item */
+	/** what a unit taken gives: `each` of an item, a whole number of at least one (by the
+	 * resource's size: a pine's logs) */
 	item: string;
-	each: number;
-	/** a unit's work, game seconds of an ordinary adult's, and the attribute the work leans on */
-	work: number;
+	each: BySize;
+	/** a unit's work, game seconds of an ordinary adult's (by the resource's size), and the attribute
+	 * the work leans on */
+	work: BySize;
 	ability: Attribute;
 	/** an item the taker must carry (a tool); none: by hand */
 	tool?: string;
+	/** the chance a unit taken breaks the tool (0 to 1): the tool is spent, an event (resources.ts) */
+	breaks?: number;
 	/** whether islanders may take it on their own; else only from a resource the player marked
 	 * (marks.ts) */
 	own: boolean;
@@ -117,6 +127,20 @@ export interface YieldDef {
 	most: number;
 	/** game seconds for a unit taken to come back; 0: never */
 	regrow: number;
+	/** a way from `left` only: the sizes (shares of grown, rising, below 1) a unit that comes back
+	 * grows through, a step each `regrow`, before it is grown (a felled tree's sapling); while it
+	 * grows nothing is taken from the resource's `left` */
+	sizes?: readonly number[];
+}
+
+/** A thing made by hand, anywhere (the option that makes it: content/craft.ts): the item it makes
+ * (`id`), what it is made of (spent as it is made), and the work it takes, game seconds of an
+ * ordinary adult's, and the attribute that work leans on. */
+export interface CraftDef {
+	id: string;
+	from: Readonly<Items>;
+	work: number;
+	ability: Attribute;
 }
 
 /** A key of an islander's body beyond its core fields (body.ts): how a new body gets it, and how
@@ -148,6 +172,7 @@ export interface Content {
 	body?: readonly BodyKeyDef[];
 	states?: readonly StateDef[];
 	yields?: readonly YieldDef[];
+	crafts?: readonly CraftDef[];
 }
 
 // the ids the perceived body holds beside the needs (agent.ts `perceive`)
@@ -164,6 +189,7 @@ const BUILDINGS: BuildingDef[] = [];
 const BODY: BodyKeyDef[] = [];
 const STATES: StateDef[] = [];
 const YIELDS: YieldDef[] = [];
+const CRAFTS: CraftDef[] = [];
 
 // throws when a definition's id is taken, in the list or among the others registered with it
 function check<T extends { id: string }>( list: readonly T[], defs: readonly T[] | undefined, what: string, same: ( a: T, b: T ) => boolean = ( a, b ) => a.id === b.id ): void {
@@ -208,14 +234,25 @@ export function register( content: Content ): () => void {
 	check( BUILDINGS, content.buildings, 'The building' );
 	const isItem = ( id: string ) => ITEMS.some( ( i ) => i.id === id ) || ( content.items ?? [] ).some( ( i ) => i.id === id );
 	for ( const b of content.buildings ?? [] ) for ( const kind in b.materials ?? {} ) if ( ! isItem( kind ) || ! ( b.materials![ kind ] >= 1 && Number.isInteger( b.materials![ kind ] ) ) ) throw new Error( `The building ${ b.id } needs ${ kind }, which is no item` );
-	for ( const y of content.yields ?? [] ) if ( ! isItem( y.item ) ) throw new Error( `The way of taking ${ y.id } gives ${ y.item }, which is no item` );
+	for ( const y of content.yields ?? [] ) if ( ! isItem( y.item ) || ( y.tool !== undefined && ! isItem( y.tool ) ) ) throw new Error( `The way of taking ${ y.id } gives ${ y.item } or needs ${ y.tool }, which is no item` );
+	check( CRAFTS, content.crafts, 'The thing made by hand' );
+	for ( const c of content.crafts ?? [] ) {
+
+		if ( ! isItem( c.id ) || ! ( c.work > 0 ) || Object.keys( c.from ).length === 0 ) throw new Error( `The thing made by hand ${ c.id } is no item, or is made of nothing or with no work` );
+		for ( const kind in c.from ) if ( ! isItem( kind ) || ! ( c.from[ kind ] >= 1 && Number.isInteger( c.from[ kind ] ) ) ) throw new Error( `The thing made by hand ${ c.id } is made of ${ kind }, which is no item` );
+
+	}
 	for ( const key of content.body ?? [] ) if ( CORE_FIELDS.includes( key.id ) ) throw new Error( `A key of the body cannot be called ${ key.id }` );
 	check( BODY, content.body, 'The body\'s key' );
 	check( STATES, content.states, 'The state' );
 	check( YIELDS, content.yields, 'The way of taking', ( a, b ) => a.id === b.id && a.of === b.of );
 	for ( const y of content.yields ?? [] ) {
 
-		if ( ! ( y.each >= 1 && Number.isInteger( y.each ) && y.most >= 1 && y.work > 0 && y.regrow >= 0 ) ) throw new Error( `The way of taking ${ y.id } gives nothing or takes no work` );
+		// (a number by size is checked where it is read: resources.ts `eachOf`, `workOf`)
+		const each = typeof y.each === 'number' ? y.each : 1, work = typeof y.work === 'number' ? y.work : 1;
+		if ( ! ( each >= 1 && Number.isInteger( each ) && y.most >= 1 && work > 0 && y.regrow >= 0 ) ) throw new Error( `The way of taking ${ y.id } gives nothing or takes no work` );
+		if ( ! ( ( y.breaks ?? 0 ) >= 0 && ( y.breaks ?? 0 ) <= 1 ) || ( y.breaks !== undefined && y.tool === undefined ) ) throw new Error( `The way of taking ${ y.id } breaks no tool it needs` );
+		if ( y.sizes && ( y.from !== 'left' || y.sizes.some( ( size, i ) => ! ( size > 0 && size < 1 && ( i === 0 || size > y.sizes![ i - 1 ] ) ) ) ) ) throw new Error( `The way of taking ${ y.id } grows back through sizes that do not rise below 1` );
 		if ( [ ...OPTIONS, ...( content.options ?? [] ) ].some( ( o ) => o.id === y.id && o.at === y.of ) ) throw new Error( `The way of taking ${ y.id } is an option at ${ y.of } already` );
 
 	}
@@ -228,6 +265,7 @@ export function register( content: Content ): () => void {
 	add( BODY, content.body );
 	add( STATES, content.states );
 	add( YIELDS, content.yields );
+	add( CRAFTS, content.crafts );
 	return () => {
 
 		drop( NEEDS, content.needs );
@@ -238,6 +276,7 @@ export function register( content: Content ): () => void {
 		drop( BODY, content.body );
 		drop( STATES, content.states );
 		drop( YIELDS, content.yields );
+		drop( CRAFTS, content.crafts );
 
 	};
 
@@ -326,5 +365,19 @@ export function yieldsOf( kind: string ): readonly YieldDef[] {
 export function yieldOf( kind: string, id: unknown ): YieldDef | undefined {
 
 	return YIELDS.find( ( y ) => y.of === kind && y.id === id );
+
+}
+
+/** The things made by hand, in the order registered. */
+export function crafts(): readonly CraftDef[] {
+
+	return CRAFTS;
+
+}
+
+/** The thing made by hand that makes an item, or undefined. */
+export function craftOf( item: unknown ): CraftDef | undefined {
+
+	return CRAFTS.find( ( c ) => c.id === item );
 
 }

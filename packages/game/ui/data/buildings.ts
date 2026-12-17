@@ -9,7 +9,7 @@ import { buildingKind } from '../../sim/registry.ts';
 // the names, costs and hours are an example of scale. They cover every state the bar draws:
 // buildable, not yet buildable (faint, unclickable), short of a material against the stock (朱),
 // and without an icon (the 未绘 glyph). A row whose `kind` names one of the simulation's building kinds
-// (sim/registry.ts BuildingDef; today the chest, sim/content/chest.ts) hands over to the placement
+// (sim/registry.ts BuildingDef; today the chest and the bed, sim/content/) hands over to the placement
 // in the scene when chosen, and its cost is the kind's materials, read from the rules; the others
 // show what they would cost until the simulation knows them.
 // A kind the player can place is a row here: where it stands in the bar and what it costs are the
@@ -93,6 +93,7 @@ export const BUILDINGS: readonly BuildingRow[] = [
 	row( 'hut', 'live', 'home', 'b_hut', { wood: 6, leaf: 8 }, 3 ),
 	row( 'cabin', 'live', 'home', 'b_cabin', { wood: 14 }, 6 ),
 	row( 'stonehouse', 'live', 'home', 'b_stonehouse', { stone: 10, wood: 4 }, 8 ),
+	row( 'bed', 'live', 'home', null, () => buildingKind( 'bed' )?.materials ?? {}, 3, { kind: 'bed' } ),
 	row( 'hearth', 'live', 'fire', 'b_hearth', { stone: 6 }, 1 ),
 	row( 'rack', 'food', 'sea', 'b_rack', { wood: 5 }, 1 ),
 	row( 'net', 'food', 'sea', 'b_net', { wood: 4, leaf: 6 }, 2 ),

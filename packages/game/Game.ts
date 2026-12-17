@@ -51,8 +51,9 @@ import type { EntityId, Items } from './sim/types.ts';
 // page by tools/game/verify-game-sky.mjs: run it after a change to how the weather reaches it. The
 // land's resources are drawn at the amounts the rules leave of them: at a simulation's install and
 // after a frame whose ticks changed an amount (the rules' Resources `version`), the island's view is
-// handed every amount not whole (GameContext `showResources`), so a gathered stone is gone from the
-// scene and one grown back stands again.
+// handed every amount not whole and the size of each tree growing back (GameContext
+// `showResources`), so a gathered stone or a felled pine is gone from the scene, one grown back
+// stands again, and a pine growing back stands at its size.
 //
 // URL options: hour (start hour, default 8), paused (start paused), load (resume the saved game),
 // new (start a new game), autosave (on, off), dayLength (real seconds per game day at 1x); see
@@ -121,9 +122,10 @@ export interface GameContext {
 	 * (the island's world/ResourceHighlight.ts) */
 	resourceCopies( resource: Resource ): Copies | null;
 	resourceBox( resource: Resource ): THREE.Box3;
-	/** draws the island's resources at the units left of each by id, an id not listed whole (the
-	 * island's world/ResourceView.ts IslandResources `show`) */
-	showResources?( left: Readonly<Record<string, number>> ): void;
+	/** draws the island's resources at the units left of each by id, an id not listed whole, and each
+	 * tree growing back at its size, an id not listed grown (the island's world/ResourceView.ts
+	 * IslandResources `show`) */
+	showResources?( left: Readonly<Record<string, number>>, size: Readonly<Record<string, number>> ): void;
 	invalidateSunShadow(): void;
 	/** an opaque prop the game draws spans this box: the sun's shadow casters grow to hold it */
 	holdOpaque( box: THREE.Box3 ): void;
@@ -382,7 +384,7 @@ export class Game {
 		if ( shown && shown.of === r && shown.version === r.version ) return;
 		this.shownResources = { of: r, version: r.version };
 		// (the view raises its own scene event and draws the shadows again when what stands changed)
-		this.context.showResources?.( r.leftAll() );
+		this.context.showResources?.( r.leftAll(), r.sizeAll() );
 
 	}
 

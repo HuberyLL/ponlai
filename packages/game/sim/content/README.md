@@ -35,11 +35,19 @@ header.
      site takes before it is worked on, [build.ts](build.ts));
    - a way of taking from a kind of the land's resources (`YieldDef`, [resources.ts](../resources.ts)
      says how taking works): the item it gives per unit (`each`), the work a unit takes and the
-     ability it leans on, a tool it needs, whether the islanders take it unmarked (`own`), whether
-     it takes the resource itself (`left`, its parts of at most `most` units: an outcrop's pieces)
-     or what it bears (`bears`, at most `most`: a shrub's branches), and the game seconds a unit
-     takes to grow back (`regrow`). Felling a tree with an axe is one more of these
-     ([gather.ts](gather.ts)).
+     ability it leans on (each a number, or a function of the resource's size: a pine's logs by its
+     scale), a tool it needs and the chance a unit taken breaks it (`breaks`), whether the islanders
+     take it unmarked (`own`), whether it takes the resource itself (`left`, its parts of at most
+     `most` units: an outcrop's pieces) or what it bears (`bears`, at most `most`: a shrub's
+     branches), the game seconds a unit takes to grow back (`regrow`), and for one that comes back
+     small, the `sizes` it grows through, a step each `regrow` ([gather.ts](gather.ts),
+     [fell.ts](fell.ts));
+   - a thing made by hand (`CraftDef`: the item, what it is made of, the work and the attribute it
+     leans on). The option `craft` ([craft.ts](craft.ts)) makes every one of them where one stands,
+     and the islanders know them all (Perception `crafts`), so a new tool, a basket or a cord is
+     one more definition with no new option: the stone axe's is in [fell.ts](fell.ts). A tool a
+     way of taking needs is fetched, taken from a chest or made by the stand-in agent from the
+     definitions alone.
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and
@@ -72,7 +80,9 @@ header.
      content. A state's or a body's rule: `node tools/game/verify-islanders.mjs` beside it, and
      `node tools/game/verify-invariants.mjs`, which plays random games and checks every tick. A
      way of taking, a material or a change to the stand-in: `node tools/game/verify-gathering.mjs`,
-     the stories of gathering, marks and sites, on the page's world and with `--world 2:small`.
+     the stories of gathering, marks and sites, on the page's world and with `--world 2:small`;
+     a tool, a thing made by hand, a tree's growing back or a bed: `node
+     tools/game/verify-felling.mjs`, on the page's world and with `--world 3:small`.
    - `node tools/game/verify-i18n.mjs` and `npm run typecheck`.
    - A run of `tools/game/play-game.mjs` with the stand-in agent (`--agent standin`, the default).
      Its transcript, timeline and summary show the content played, moved between bags and recorded,

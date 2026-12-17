@@ -54,7 +54,9 @@
 //   was the rules' takes a new game's weather from its tick, its streams the game's seed's, and loads
 //   and plays on. Its step from 30: every resource whole and nothing marked; a chest begun holds the
 //   branches it is made of and is finished as the game plays on, one built and one only placed as
-//   they were. What a save over the slot keeps aside first (`backupKey`): a save carried from an
+//   they were. Its step from 31: nothing changes (no tree could be felled), and a pine growing back
+//   keeps its size through a save, a load and a day of play, while a size that is not a number
+//   reads as broken. What a save over the slot keeps aside first (`backupKey`): a save carried from an
 //   older format and one this build cannot read; never one of the current format.
 // - The slot's writes (`writeSlot`, on a storage of the check's with a size limit): one backup kept,
 //   the others removed; a backup that does not fit let go and the save written; a save that fits
@@ -716,6 +718,29 @@ class Storage {
 	const stage = ( id ) => back.sim.state.buildings.find( ( b ) => b.id === id );
 	assert.ok( stage( begun.id ).worked >= CHEST_WORK && Object.keys( stage( begun.id ).items ).length === 0, 'the one begun is finished, its branches part of it' );
 	console.log( `steps: a save of 30 carried to ${ SAVE_FORMAT }, its begun chest finished with the branches the step gave it, the one only placed short of its own` );
+
+}
+
+// 31 to 32: a felled tree grows back through sizes, kept in its amount. No tree could be felled in a
+// save of 31, so the step carries it as it is; the size a save of 32 holds comes back as it was.
+{
+
+	const session = new Session( input, new StandInAgent() );
+	const sim = newGame( input, { seed: 17 } );
+	session.install( sim );
+	const pine = sim.resources.list.find( ( r ) => r.kind === 'pine' );
+	const old = JSON.parse( session.save( VERSION ) );
+	old.format = 31;
+	const carried = inspectSave( JSON.stringify( old ) );
+	assert.deepEqual( [ carried.kind, carried.from, carried.save.systems.resources ], [ 'readable', 31, old.systems.resources ], 'a save of 31 is carried as it is' );
+	sim.state.systems.resources.amounts[ pine.id ] = { left: 1, bears: {}, next: { fell: sim.state.systems.clock.tick + SECONDS_PER_GAME_DAY }, size: 0.5 };
+	const saved = session.save( VERSION ), read = new Session( input, new StandInAgent() ).read( saved );
+	assert.deepEqual( read.sim.state.systems.resources.amounts[ pine.id ], sim.state.systems.resources.amounts[ pine.id ], 'a pine growing back keeps its size through a save' );
+	assert.deepEqual( read.sim.resources.sizeAll(), { [ pine.id ]: 0.5 }, 'and hands it to the view' );
+	const broken = JSON.parse( saved );
+	broken.systems.resources.amounts[ pine.id ].size = 'half';
+	assert.deepEqual( inspectSave( JSON.stringify( broken ) ), { kind: 'unreadable', why: 'broken' }, 'a size that is not a number reads as broken' );
+	console.log( `steps: a save of 31 carried to ${ SAVE_FORMAT } as it is; a growing pine's size kept through a save` );
 
 }
 

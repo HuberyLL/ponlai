@@ -59,6 +59,9 @@ export type SimEvent =
 	/** what a way of taking took from a resource of the land (resources.ts): its units, and all the
 	 * items they gave (`count`: those the bag took and those laid on the ground there) */
 	| { kind: 'gathered'; tick: number; who: EntityId; place: string; action: string; item: string; count: number; units: number }
+	/** a tool broke as it was used and is gone from the bag (resources.ts: a way of taking's
+	 * `breaks`), at a place */
+	| { kind: 'broke'; tick: number; who: EntityId; item: string; place: string }
 	/** the player marked a resource to be taken by a way of taking (marks.ts) */
 	| { kind: 'marked'; tick: number; place: string; action: string }
 	/** a mark was cleared: by the player, or by itself once nothing was left to take (`done`) */

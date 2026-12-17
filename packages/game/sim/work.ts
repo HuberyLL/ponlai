@@ -1,7 +1,8 @@
 import { isBuilt, progressOf, siteNeeds, storeOf } from './buildings.ts';
 import { count, room, weightOfKind } from './items.ts';
 import { pileKind } from './piles.ts';
-import { buildingKind, yieldOf } from './registry.ts';
+import { buildingKind, craftOf, yieldOf, yieldsOf } from './registry.ts';
+import { eachOf } from './resources.ts';
 import type { Sim } from './Sim.ts';
 import type { EntityId, Items } from './types.ts';
 
@@ -12,7 +13,11 @@ import type { EntityId, Items } from './types.ts';
 // (buildings.ts, in the order placed) with how far along it is, what it still needs brought and
 // what of that is on its way (`coming`: what those walking to it or working at it carry of what it
 // needs, so nobody fetches what someone already brings); then each of the player's marks (marks.ts,
-// in the order marked) with its way of taking and what it gives there now; then the piles of light
+// in the order marked) with its way of taking, what it gives there now and the tool the way needs,
+// with who carries one, is making one (an action under way that names the tool's item, which only
+// making something does) or is getting ready to (`preparing`: carrying all of what the tool is
+// made of, or part of it and on the way to a place that holds or gives the rest), so everyone can
+// tell how many more tools the marks still want; then the piles of light
 // things to carry in (`haul`), last. Each names who is already on the way to it or at it (`by`: the
 // islanders whose action under way is a `go` to it or a `do` at it, in the roll's order), so
 // islanders can share the work instead of all making for the same place.
@@ -45,9 +50,11 @@ export interface Work {
 	construction?: number;
 	needs?: Items;
 	coming?: Items;
-	/** a mark's: its way of taking, and what it gives there now */
+	/** a mark's: its way of taking, what it gives there now, and the tool the way needs with who
+	 * carries one, is making one or is getting ready to */
 	action?: string;
 	gives?: Items;
+	tool?: { item: string; by: EntityId[] };
 	/** a pile's to carry in: its kind and how many of it the stores take now */
 	haul?: Items;
 	/** who is going to it or doing something at it, by id */
@@ -92,6 +99,40 @@ function comingTo( sim: Sim, needs: Items, by: readonly EntityId[] ): Items {
 
 }
 
+/** The islanders who carry a tool, have an action under way that names it (making one) or are
+ * getting ready to make one, in the roll's order. */
+function toolBy( sim: Sim, item: string ): EntityId[] {
+
+	const from = craftOf( item )?.from ?? {};
+	return sim.state.villagers.filter( ( v ) => count( v.bag, item ) > 0 || ( v.action?.call.args as { item?: unknown } | undefined )?.item === item || preparing( sim, v.bag, v.action?.call.args, from ) ).map( ( v ) => v.id );
+
+}
+
+/** Whether an islander is getting ready to make a thing made of `from`: it carries all of it, or
+ * part of it and its action under way (a walk or a `do`) is at a place that holds or gives the
+ * rest. */
+function preparing( sim: Sim, bag: Items, args: unknown, from: Readonly<Items> ): boolean {
+
+	const kinds = Object.keys( from );
+	if ( ! kinds.some( ( kind ) => count( bag, kind ) > 0 ) ) return false;
+	const lack = kinds.filter( ( kind ) => count( bag, kind ) < from[ kind ] );
+	if ( lack.length === 0 ) return true;
+	const place = ( args as { place?: unknown } | undefined )?.place;
+	return typeof place === 'string' && lack.some( ( kind ) => holds( sim, place, kind ) );
+
+}
+
+/** Whether a place holds an item (a pile, a building's store) or gives it (a resource, by any of its
+ * ways of taking). */
+function holds( sim: Sim, place: string, item: string ): boolean {
+
+	const r = sim.resources.get( place );
+	if ( r ) return yieldsOf( r.kind ).some( ( y ) => y.item === item && sim.resources.available( r, y ) > 0 );
+	const store = sim.state.piles.find( ( p ) => p.id === place )?.items ?? sim.state.buildings.find( ( b ) => b.id === place )?.items;
+	return count( store ?? {}, item ) > 0;
+
+}
+
 /** The work known to everyone now (see the header). */
 export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 
@@ -107,11 +148,20 @@ export function workOf( sim: Sim, on = onPlaces( sim ) ): Work[] {
 		work.push( site );
 
 	}
+	const tools = new Map<string, EntityId[]>();
 	for ( const m of sim.state.systems.marks.list ) {
 
 		const r = sim.resources.get( m.place ), y = r && yieldOf( r.kind, m.action );
 		if ( ! r || ! y ) continue;
-		work.push( { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: sim.resources.available( r, y ) * y.each }, by: on.get( r.id ) ?? [] } );
+		const mark: Work = { place: r.id, kind: r.kind, action: y.id, gives: { [ y.item ]: sim.resources.available( r, y ) * eachOf( y, r ) }, by: on.get( r.id ) ?? [] };
+		if ( y.tool !== undefined ) {
+
+			let by = tools.get( y.tool );
+			if ( ! by ) tools.set( y.tool, by = toolBy( sim, y.tool ) );
+			mark.tool = { item: y.tool, by };
+
+		}
+		work.push( mark );
 
 	}
 	// the piles of light things, while the stores have room for a piece

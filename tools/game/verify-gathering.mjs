@@ -64,7 +64,7 @@
 //    night, going to bed between 20:00 and 23:00 and up between 04:30 and 07:30, and never sleeps by
 //    day (night); nobody critical, no loop.
 // The marks through the session: set and cleared with their events, refused with a reason for an
-// unknown resource, a kind nothing can be taken from yet (a tree), a way its kind lacks, a mark
+// unknown resource, a kind nothing can be taken from yet (a palm), a way its kind lacks, a mark
 // already there, one not there, and arguments that are not texts.
 //
 // Planted faults: each expectation is shown to fail. The story is played again with one fault made
@@ -365,6 +365,9 @@ class Hoarder extends StandInAgent {
 	think( p, who ) {
 
 		const chest = p.seen.find( ( s ) => s.kind === 'chest' && s.shows?.construction === undefined );
+		// (a stone taken lies at its feet: it picks one up from the pile it stands at)
+		const pile = p.atHand.find( ( h ) => p.seen.some( ( s ) => s.place === h.place && s.kind === 'pile' && s.shows?.items?.stone ) );
+		if ( chest && pile && ! p.body.bag.stone ) return [ { tool: 'do', args: { action: 'take', place: pile.place, item: 'stone', count: 1 } } ];
 		if ( chest && p.body.bag.stone ) return [ p.atHand.some( ( h ) => h.place === chest.place ) ? { tool: 'do', args: { action: 'put', place: chest.place, item: 'stone', count: p.body.bag.stone } } : { tool: 'go', args: { place: chest.place } } ];
 		return super.think( p, who );
 
@@ -912,10 +915,10 @@ if ( world ) {
 	session.install( sim );
 	const heard = [];
 	session.listen( ( e ) => heard.push( e ) );
-	const tree = sim.resources.list.find( ( r ) => r.kind === 'pine' );
+	const palm = sim.resources.list.find( ( r ) => r.kind === 'palm' );
 	const { r } = nearestOutcrop( sim );
 	assert.equal( session.mark( 'stone:99,99' ), 'There is no stone:99,99 on the island', 'an unknown resource' );
-	assert.equal( session.mark( tree.id ), `Nothing can be taken from ${ tree.id } yet`, 'a tree' );
+	assert.equal( session.mark( palm.id ), `Nothing can be taken from ${ palm.id } yet`, 'a palm' );
 	assert.equal( session.mark( r.id, 'fell' ), `${ r.id } cannot be taken by fell`, 'a way its kind lacks' );
 	assert.equal( typeof session.mark( 7 ), 'string', 'a place that is not a text' );
 	assert.equal( typeof session.mark( r.id, 3 ), 'string', 'a way that is not a text' );
@@ -927,7 +930,7 @@ if ( world ) {
 	assert.equal( session.unmark( r.id ), null );
 	assert.deepEqual( sim.state.systems.marks.list, [], 'cleared' );
 	assert.deepEqual( heard.filter( ( e ) => e.kind === 'marked' || e.kind === 'unmarked' ).map( ( e ) => `${ e.kind } ${ e.place } ${ e.action }` ), [ `marked ${ r.id } gather`, `unmarked ${ r.id } gather` ], 'an event each, heard as the call returns' );
-	console.log( 'marks: set and cleared through the session; an unknown resource, a tree, a way its kind lacks, a mark there or not there and arguments that are not texts refused with a reason' );
+	console.log( 'marks: set and cleared through the session; an unknown resource, a palm, a way its kind lacks, a mark there or not there and arguments that are not texts refused with a reason' );
 
 }
 

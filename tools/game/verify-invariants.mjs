@@ -72,6 +72,7 @@ import { ageOf } from '../../packages/game/sim/life.ts';
 import { act } from '../../packages/game/sim/agent.ts';
 import { placesAt } from '../../packages/game/sim/places.ts';
 import { PILE_CAPACITY } from '../../packages/game/sim/piles.ts';
+import { eachOf } from '../../packages/game/sim/resources.ts';
 import { weightOf } from '../../packages/game/sim/items.ts';
 import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { HOUR, input, placeFirst } from './game-fixture.mjs';
@@ -301,8 +302,8 @@ function inspect( sim, was, deadBefore, held, units, events ) {
 	}
 	for ( const e of gathered ) {
 
-		const y = yieldsOf( sim.resources.get( e.place ).kind ).find( ( w ) => w.id === e.action );
-		if ( e.count !== e.units * y.each || e.item !== y.item ) broken( 'taken', e.who, `${ e.units } units of ${ e.place } gave ${ e.count } ${ e.item }` );
+		const r = sim.resources.get( e.place ), y = yieldsOf( r.kind ).find( ( w ) => w.id === e.action );
+		if ( e.count !== e.units * eachOf( y, r ) || e.item !== y.item ) broken( 'taken', e.who, `${ e.units } units of ${ e.place } gave ${ e.count } ${ e.item }` );
 
 	}
 	// nothing stands under a body: every islander on an open cell (a pile is checked above)
