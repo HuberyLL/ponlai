@@ -5,10 +5,12 @@ import type { Villager } from './types.ts';
 // What an islander can do now: walking and working, from its attributes and the states it is in.
 //
 // What an islander can do now, each as a share of what an ordinary adult at their peak does
-// (1 = PEAK): `walk`, its walking speed (athletics), and one ability per attribute for the work that
-// leans on it (fishing on dexterity, building on strength: each kind of work names its attribute
-// where it is registered, content/). An ability is the attribute as it is now (its peak scaled by
-// age: attributes.ts) times the effect of each state the islander is in, multiplied.
+// (1 = PEAK): `walk`, its walking speed (athletics), `rest`, how much sleep gives back (1 at any
+// age), and one ability per attribute for the work that leans on it (picking branches on dexterity,
+// building on strength: each kind of work names its attribute where it is registered, content/). An
+// ability is the attribute as it is now (its peak scaled by age: attributes.ts; `rest` none) times
+// the effect of each state the islander is in, multiplied (a cold body sleeps less deeply:
+// content/condition.ts).
 // More abilities join as a new key here.
 //
 // The load: what an islander can carry (Sim.loadLimit) is LOAD_AT_PEAK kilograms times their
@@ -23,13 +25,13 @@ import type { Villager } from './types.ts';
 // starting or ending, a birthday) and keeps them in memory meanwhile (Sim.ts `ability`), so a loaded
 // game works them out afresh. ABILITY_MIN keeps an ability above zero, so no work takes forever.
 
-/** walking, or the work that leans on an attribute */
-export type Ability = 'walk' | Attribute;
+/** walking, resting, or the work that leans on an attribute */
+export type Ability = 'walk' | 'rest' | Attribute;
 export type Abilities = Record<Ability, number>;
 /** what a state does to the abilities it names (a factor each; those it does not name: 1) */
 export type Effects = Readonly<Partial<Record<Ability, number>>>;
 
-export const ABILITIES: readonly Ability[] = [ 'walk', ...ATTRIBUTES ];
+export const ABILITIES: readonly Ability[] = [ 'walk', 'rest', ...ATTRIBUTES ];
 /** the least an ability can be */
 export const ABILITY_MIN = 0.05;
 /** what an ordinary adult at their peak can carry (kg; first value) */
@@ -41,7 +43,7 @@ export const LOADED_WALK = 0.6;
 /** A body's abilities at a tick, in the states whose effects are given. */
 export function abilitiesOf( v: Pick<Villager, 'born' | 'attributes'>, tick: number, effects: readonly Effects[] ): Abilities {
 
-	const out = { walk: attributeNow( v, 'athletics', tick ) / PEAK } as Abilities;
+	const out = { walk: attributeNow( v, 'athletics', tick ) / PEAK, rest: 1 } as Abilities;
 	for ( const attribute of ATTRIBUTES ) out[ attribute ] = attributeNow( v, attribute, tick ) / PEAK;
 	for ( const ability of ABILITIES ) {
 

@@ -27,7 +27,7 @@ import type { ActionCall, ActionResult, ActionState, EntityId, Items, Outcome, V
 // Rules: a new action replaces the one under way (a refused one replaces nothing); stopping is not
 // an action. Saying is the exception: speech comes from the mind, not the body (`mind`), so it
 // neither replaces the action under way nor takes the place of its outcome in Villager.last. An
-// action with duration (walking, waiting, fishing, building, following) is Villager.action and
+// action with duration (walking, waiting, gathering, building, following) is Villager.action and
 // advances per tick (`advanceAction`); an instant one (use, put, take, give) is done at once. Every
 // call ends in one of a few outcomes (events.ts: done, failed, interrupted, refused, replaced),
 // which the next thought perceives in Villager.last and the session hears as an event; a tool's
@@ -330,7 +330,7 @@ export function findWaysAgain( sim: Sim ): void {
 
 }
 
-/** A call in a few words, for a readout: "go shore", "do fish shore", "wait 600". */
+/** A call in a few words, for a readout: "go chest1", "do gather shrub:510,500", "wait 600". */
 export function describeCall( call: ActionCall ): string {
 
 	const args = typeof call.args === 'object' && call.args !== null ? Object.values( call.args ) : [];

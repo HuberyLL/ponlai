@@ -14,8 +14,7 @@
 //
 // Options:
 //   --days N        game days to play (default 5; a fraction plays part of one)
-//   --seed S        the game's seed (default 1; SimState.systems.rng.seed: the islanders, their
-//                   lifespans, the catches)
+//   --seed S        the game's seed (default 1: the islanders, their lifespans, the weather)
 //   --hour H        the whole hour the game starts at (default 8, the page's)
 //   --population N  N islanders more than the starting ones (default 0; Sim.addIslander: drawn sex
 //                   and age)
@@ -25,12 +24,12 @@
 //                   before the first tick, `:key=value,...`, each key a number already on the body
 //                   by its path (`attributes.constitution=30`, `needs.satiety=0`, `temperature=33`,
 //                   `health=60`, `lifespan=100`) or `bag.ITEM`, how many of a registered item it
-//                   carries: `--body "M70:lifespan=200,attributes.athletics=40,bag.fish=2"
+//                   carries: `--body "M70:lifespan=200,attributes.athletics=40,bag.branch=2"
 //   --air C         the air's temperature fixed at C °C all game, in place of the island's
 //                   (Sim.airOverride)
 //   --forbid W:A[@d2 08:00] islander W (an id, or `all`) may not act A until the time given (for
 //                   the whole game without one): A is a tool (`use`, `go`, `wait`) or an option of
-//                   `do` (`sleep`, `fish`, `build`). The stand-in is told and chooses something
+//                   `do` (`sleep`, `gather`, `feed`). The stand-in is told and chooses something
 //                   else (sim/standin.ts); another agent's call of it is answered with a wait of
 //                   FORBIDDEN_WAIT instead. The transcript notes the first time (repeatable). This
 //                   is the player keeping someone from something, for a story
@@ -40,8 +39,11 @@
 //   --script F      the leader's lines, JSON: [ { "at": "d1 08:30", "to": "all" | [ "v1" ],
 //                   "words": "..." } ], said as the speak bar says them (Session.speak)
 //   --act F         the player's commands, JSON: [ { "at": "d1 08:30", "who": "v1", "calls": [ ...
-//                   ] } ], tool calls run as the debug panel's are (Session.act), or { "at", "place":
-//                   kind, "x", "z" }, a blueprint placed as --place's: a story's moves
+//                   ] } ], tool calls run as the debug panel's are (Session.act), { "at", "place":
+//                   kind, "x", "z" }, a blueprint placed as --place's, or { "at", "mark": id,
+//                   "action"? } and { "at", "unmark": id }, a resource of the land marked to be
+//                   taken or a building to be fed (`"mark": "campfire1", "action": "feed"`), or
+//                   the mark cleared (Session.mark, unmark): a story's moves
 //   --reload WHEN   at that time ("d2 08:00") the game saved and read back, as a page reload does
 //                   (Session.save, read, install), then played on (repeatable)
 //   --agent A       `standin` (sim/standin.ts, the default), `none` (the islanders do only what
@@ -56,9 +58,8 @@
 //
 // What it guarantees. The game runs as the page runs it: in the page's own session around the
 // simulation (packages/game/Session.ts, which Game.ts hosts beside the view), a frame of one tick at
-// a time (Session.advance), the
-// leader's lines between ticks (Session.speak, checked as the speak bar's), the starting islanders
-// (--population's with them) landing at the start and the blueprints placed as the player's
+// a time (Session.advance), the leader's lines between ticks (Session.speak, checked as the speak
+// bar's), the starting islanders (--population's with them) landing at the start and the blueprints placed as the player's
 // (Session.place). What happened it reads from the one stream the page's record and interface read
 // (Session.listen, packages/game/sim/events.ts): the record's entries, the islanders' words, each
 // action's start and outcome (done, failed, interrupted, refused, replaced) and what it moved
@@ -86,36 +87,34 @@
 // Output, in the --out folder: transcript.md (day by day: the record's entries in the words of the
 // record page, packages/game/ui/data/record.ts, the building one is about by its id, a death with
 // its cause; the islanders' actions with their outcomes (an interrupted one as `interrupted:
-// <reason>`; a lone one that took time, in game seconds), consecutive alike ones merged, what they said, each state starting and ending, the
-// agent's thoughts when it is asynchronous, the body every six game hours (needs, health, body
+// <reason>`; a lone one that took time, in game seconds), consecutive alike ones merged, what they
+// said, each state starting and ending, the agent's thoughts when it is asynchronous, the body every six game hours (needs, health, body
 // temperature, states, walking speed) with the air's temperature, and a table per day),
 // timeline.json (each game hour, the air's temperature and every islander's position, body keys,
 // states, abilities, bag and action), curves.json (every CURVE_MINUTES game minutes, the air's
 // temperature and each islander's numbers, by their body key's path:
 // `needs.satiety`, `health`, `temperature`, then `load` and `loadLimit` (kg) and `walk` (the walking
 // speed as a share of an ordinary adult's, the load's slowing included); and each state it was in,
-// from and to: for
-// tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
+// from and to: for tools/game/plot-curves.mjs), summary.json (per islander its attributes, its walking speed at the
 // start, the share of time by activity, each need's lowest, mean and highest, each item's flows by
-// the call that moved it, thoughts; the dead with their causes, the buildings and when they were
-// placed and built, the island's stock, what lies on the ground, the record's entries by kind), record.json (the record as
-// a save holds it) and, with --thoughts, thoughts.jsonl (a line per
+// the call that moved it, thoughts; the dead with their causes, the buildings, when they were
+// placed and built and, for a kind that runs on a supply, what they hold of it at the end
+// (sim/supply.ts), the island's stock, what lies on the ground, the record's entries by kind),
+// record.json (the record as a save holds it) and, with --thoughts, thoughts.jsonl (a line per
 // thought: who, when it was asked and answered, the perception and the calls; about 1 MB for four
 // islanders over five days). On stdout a line per day played and a short summary; errors on stderr.
 //
-// GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript). It runs
-// under the application scheduling policy (tools/kit/qos.mjs).
-//
-// Cost: five game days of the stand-in take about two seconds. A long run (many days, a
-// language-model agent) goes through tools/kit/job.mjs.
+// GPU lock and browser: neither; pure CPU (Node 22.18+ strips the imported TypeScript), under the
+// application scheduling policy (tools/kit/qos.mjs). Cost: five game days of the stand-in take
+// about two seconds. A long run (many days, a language-model agent) goes through tools/kit/job.mjs.
 //
 // Exit codes: 0 the run played through; 1 it failed (an agent that kept failing, an error); 2 a bad
 // option.
 //
 // Generic: no need, item, option, building, state, attribute or kind of record entry is named here.
 // The needs and the body's numbers are its declared keys (sim/body.ts), the states their ids, the
-// activities the calls under way, an item's flows what each call's outcome moved between bags, the buildings and the stock the state's, the record's lines its
-// kinds' rows (a kind without one, the record's default row), and an event of a kind that neither
+// activities the calls under way, an item's flows what each call's outcome moved between bags, the
+// buildings and the stock the state's, the record's lines its kinds' rows (a kind without one, the record's default row), and an event of a kind that neither
 // the record notes nor this tool has a line for a line of its own (`[event]`, its kind and what it
 // holds): a new rule shows in the outputs without a change to the tool.
 import { headerOf, manualOf } from '../kit/help.mjs';
@@ -320,7 +319,9 @@ function readActs( file, startHour ) {
 		const tick = tickOf( e?.at, startHour );
 		if ( tick === null || tick < 0 ) fail( `command ${ n + 1 }: "at" is "d<day> HH:MM", from the game's start` );
 		if ( typeof e.place === 'string' ) return { tick, n, place: e.place, x: e.x, z: e.z };
-		if ( typeof e.who !== 'string' || ! Array.isArray( e.calls ) ) fail( `command ${ n + 1 }: "who" is an id and "calls" a list of tool calls, or "place" a kind` );
+		if ( typeof e.mark === 'string' ) return { tick, n, mark: e.mark, action: e.action };
+		if ( typeof e.unmark === 'string' ) return { tick, n, unmark: e.unmark };
+		if ( typeof e.who !== 'string' || ! Array.isArray( e.calls ) ) fail( `command ${ n + 1 }: "who" is an id and "calls" a list of tool calls, "place" a kind, or "mark" or "unmark" a resource` );
 		return { tick, n, who: e.who, calls: e.calls };
 
 	} ).sort( ( a, b ) => a.tick - b.tick || a.n - b.n );
@@ -402,11 +403,11 @@ const label = ( id ) => {
 
 };
 
-/** A call in a few words, people by name: "go shore", "do give 小禾 fish 1". */
+/** A call in a few words, people by name: "go chest1", "do give 小禾 coconut 1". */
 function describe( call ) {
 
 	const args = call.args && typeof call.args === 'object' ? call.args : {};
-	// a `do` reads as its option and place first: "do put chest1 fish 1"
+	// a `do` reads as its option and place first: "do put chest1 branch 1"
 	const keys = call.tool === 'do' ? [ 'action', 'place', ...Object.keys( args ).filter( ( k ) => k !== 'action' && k !== 'place' ) ] : Object.keys( args );
 	const values = keys.map( ( k ) => args[ k ] ).filter( ( x ) => x !== undefined ).map( ( x ) => people.has( x ) ? label( x ) : typeof x === 'object' ? JSON.stringify( x ) : String( x ) );
 	return [ call.tool, ...values ].join( ' ' );
@@ -419,7 +420,7 @@ const lines = [];
 let seq = 0;
 const push = ( tick, text ) => lines.push( { tick, seq: seq ++, text } );
 
-// each islander's current run of alike actions: consecutive calls of the same words (a fishing
+// each islander's current run of alike actions: consecutive calls of the same words (a gathering
 // spell, a night of waits, a refusal repeated) make one line with their outcomes tallied
 const spells = new Map();
 
@@ -468,8 +469,8 @@ function close( id, outcome, tick ) {
 
 // Nothing below names a need, an item, an option or a building: the needs are the body's own keys,
 // the activities the calls under way, and an item's flows are what each outcome moved between bags
-// (events.ts `moved`), put down to the call that moved it (its tool, and a do's option: "do fish",
-// "use", "do give") or, for what another's call brought, `received`; so new rules show here without
+// (events.ts `moved`), put down to the call that moved it (its tool, and a do's option: "do gather",
+// "use", "do feed") or, for what another's call brought, `received`; so new rules show here without
 // a change to the tool.
 const blank = () => ( { ticks: {}, needs: {}, samples: 0, items: {}, refused: 0, thoughts: 0 } );
 const totals = new Map(), days = new Map();
@@ -875,7 +876,14 @@ for ( ;; ) {
 	while ( line < script.length && script[ line ].tick <= sim.state.systems.clock.tick ) session.speak( script[ line ].words, script[ line ++ ].to );
 	while ( acted < acts.length && acts[ acted ].tick <= sim.state.systems.clock.tick ) {
 
-		const { who, calls, place, x, z } = acts[ acted ++ ];
+		const { who, calls, place, x, z, mark, action, unmark } = acts[ acted ++ ];
+		if ( mark !== undefined || unmark !== undefined ) {
+
+			const refused = mark !== undefined ? session.mark( mark, action ) : session.unmark( unmark );
+			push( sim.state.systems.clock.tick, `${ clockOf( sim.state.systems.clock.tick ) } [player] ${ mark !== undefined ? `mark ${ mark }${ action ? ` to ${ action }` : '' }` : `unmark ${ unmark }` }: ${ refused ?? 'done' }` );
+			continue;
+
+		}
 		if ( place !== undefined ) {
 
 			const refused = session.place( place, x, z );
@@ -982,7 +990,7 @@ const islanders = [ ...people.values() ].map( ( p ) => {
 	};
 
 } );
-const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items } } ) );
+const buildings = sim.state.buildings.map( ( b ) => ( { id: b.id, kind: b.kind, x: round( b.x, 2 ), z: round( b.z, 2 ), placed: entryAt( 'placed', b.id ), built: entryAt( 'built', b.id ), progress: round( progressOf( b ), 3 ), items: { ...b.items }, ...( buildingKind( b.kind ).runs ? { stored: round( b.stored ?? 0, 2 ), supply: buildingKind( b.kind ).runs.supply } : {} ) } ) );
 const summary = {
 	options: context.options,
 	end: when( sim.state.systems.clock.tick ),
@@ -1032,7 +1040,7 @@ for ( let day = dayAt( 0 ); day <= lastShown; day ++ ) {
 
 }
 md.push( '', '## At the end', '', `${ when( sim.state.systems.clock.tick ) }: ${ sim.population() } islanders. Stock: ${ JSON.stringify( summary.stock ) }. On the ground: ${ summary.ground.length ? summary.ground.map( ( p ) => `${ p.id } ${ JSON.stringify( p.items ) }` ).join( ', ' ) : 'nothing' }.` );
-for ( const b of buildings ) md.push( `- ${ b.id }: placed ${ b.placed ?? 'before the record' }, ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } % built` }, holds ${ JSON.stringify( b.items ) }` );
+for ( const b of buildings ) md.push( `- ${ b.id }: placed ${ b.placed ?? 'before the record' }, ${ b.built ? `built ${ b.built }` : `${ Math.round( b.progress * 100 ) } % built` }, holds ${ JSON.stringify( b.items ) }${ b.supply ? ` and ${ b.stored } ${ b.supply }` : '' }` );
 writeFileSync( path.join( out, 'transcript.md' ), md.join( '\n' ) + '\n' );
 
 // ------------------------------------------------------------------ stdout

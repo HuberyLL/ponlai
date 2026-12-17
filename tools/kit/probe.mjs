@@ -7,7 +7,8 @@
 //
 // Usage:
 //   node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]...
-//       [--eval js|@file] [--until js|@file] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ...
+//       [--eval js|@file] [--until js|@file] [--click js|@file] [--press keys] [--frames n] [--sleep ms]
+//       [--alloc ms] [--alloc-old ms] ...
 //       [--w 1600 --h 900 --scale 1] [--timeout 60000] [--exclusive] [--fresh] [--load] [--console [prefix]]
 //       [--cpu-profile file]
 //   node tools/kit/probe.mjs --q "debug" --eval "D.timings" --eval "P.camera.position"
@@ -22,6 +23,12 @@
 //   --until js      a step: waits until the expression is truthy, up to --timeout
 //   --frames n      a step: waits for n rendered frames
 //   --sleep ms      a step: waits that long
+//   --click js      a step: a click of the browser's own mouse (trusted input, as a player's: the page
+//                   sees the pointer move there, press and lift), where `js` says: a point `{ x, y }`
+//                   in the viewport's CSS pixels, or a CSS selector, clicked at the middle of the
+//                   first element it matches; records `{ click, at }`
+//   --press keys    a step: a key pressed with the browser's own keyboard, in Playwright's names
+//                   (`Tab`, `Enter`, `Shift+Tab`, `Escape`); records `{ press }`
 //   --alloc ms      a step: samples the page's JavaScript allocations for that long (V8's sampling heap
 //                   profiler, garbage included) and records the bytes per rendered frame, in all and
 //                   by function, the 25 largest (`{ alloc, frames, bytesPerFrame, top }`): what fills
@@ -81,7 +88,8 @@
 //
 // Output (stdout, JSON): the url, the browser, the profile slot, the lock and its wait, and per
 // query its `mode` (load or jump), `readyMs` (until up), `ms` (the whole query), `steps` (`{ eval,
-// value }`, `{ eval, error }`, `{ until, ms, frames }`, `{ frames }`, `{ sleep }`, `{ alloc, ... }`), the console's
+// value }`, `{ eval, error }`, `{ until, ms, frames }`, `{ click, at }`, `{ press }`, `{ frames }`,
+// `{ sleep }`, `{ alloc, ... }`), the console's
 // errors and warnings and the failed requests; `--console` adds the lines it records as `console`.
 //
 // GPU lock and browser: takes the GPU lock (docs/reference/gpu-lock.md) from before the load to the
@@ -94,8 +102,8 @@
 // larger island at 4K took about 1.4 times one probe's time, with readings identical to a probe
 // alone; three probes gave little more throughput, and a reading could differ in the last digit.
 //
-// Exit codes: 0 every step ran; 1 an eval failed, an `--until` timed out or the page threw (the JSON
-// is still printed); 2 a bad option.
+// Exit codes: 0 every step ran; 1 an eval failed, an `--until` timed out, a `--click` found nowhere
+// to click or the page threw (the JSON is still printed); 2 a bad option.
 //
 // A long eval that waits on CPU work (worker generation) stops the loop (`await
 // P.loop.stop()`) and waits with `until` or `sleep`. While the loop stands, those helpers offer the
@@ -119,7 +127,7 @@ import { startCpuProfile } from './cpuprofile.mjs';
 // page code below (passed in: a closure run in the page sees nothing of node's scope)
 const PAGE = PROJECT.page;
 
-const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] [--cpu-profile file] (see the file header)';
+const usage = 'usage: node tools/kit/probe.mjs [url] [--q query] [--query q]... [--init js|@file]... [--eval js|@file] [--until js] [--click js] [--press keys] [--frames n] [--sleep ms] [--alloc ms] [--alloc-old ms] ... [--w --h --scale] [--timeout ms] [--exclusive] [--fresh] [--load] [--console [prefix]] [--cpu-profile file] (see the file header)';
 const argv = process.argv.slice( 2 );
 const options = { w: '1600', h: '900', scale: '1', timeout: '60000' };
 const queries = [], inits = [], steps = [];
@@ -137,7 +145,8 @@ for ( let i = 0; i < argv.length; i ++ ) {
 	if ( k === 'q' ) queries.unshift( v );
 	else if ( k === 'query' ) queries.push( v );
 	else if ( k === 'init' ) inits.push( source( v ) );
-	else if ( k === 'eval' || k === 'until' ) steps.push( { [ k ]: v, js: source( v ) } );
+	else if ( k === 'eval' || k === 'until' || k === 'click' ) steps.push( { [ k ]: v, js: source( v ) } );
+	else if ( k === 'press' ) steps.push( { press: v } );
 	else if ( k === 'frames' || k === 'sleep' || k === 'alloc' ) steps.push( { [ k ]: Number( v ) } );
 	else if ( k === 'alloc-old' ) steps.push( { alloc: Number( v ), old: true } );
 	else if ( [ 'w', 'h', 'scale', 'timeout' ].includes( k ) ) options[ k ] = v;
@@ -269,6 +278,32 @@ try {
 						failed = true;
 
 					}
+
+				} else if ( step.click !== undefined ) {
+
+					gaveUpMs = 0;
+					try {
+
+						const where = await runInPage( page, step.js, { timeout, slotBinding } );
+						const box = typeof where === 'string' ? await page.locator( where ).first().boundingBox( { timeout } ) : null;
+						const at = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : where;
+						if ( ! Number.isFinite( at?.x ) || ! Number.isFinite( at?.y ) ) throw new Error( `no point to click: ${ JSON.stringify( where ) }` );
+						await page.mouse.move( at.x, at.y, { steps: 4 } );
+						await page.mouse.down();
+						await page.mouse.up();
+						record.steps.push( { click: step.click, at, ...gaveUp() } );
+
+					} catch ( error ) {
+
+						record.steps.push( { click: step.click, error: error.message.split( '\n' )[ 0 ], ...gaveUp() } );
+						failed = true;
+
+					}
+
+				} else if ( step.press !== undefined ) {
+
+					await page.keyboard.press( step.press );
+					record.steps.push( { press: step.press } );
 
 				} else if ( step.frames !== undefined ) {
 
