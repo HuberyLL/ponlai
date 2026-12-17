@@ -2,10 +2,9 @@ import { makeRockSDF } from './Stones.ts';
 import { surfaceNets } from './SurfaceNets.ts';
 import type { MeshData } from './types.ts';
 
-// A loose piece of an outcrop on its own, for what is made of one elsewhere (the game's heaps of
-// gathered stone).
+// A loose piece of an outcrop on its own, for what is made of such pieces elsewhere.
 //
-// The solid an outcrop's loose piece takes (Outcrops.ts, a piece: Stones.ts `makeRockSDF`), meshed
+// The game's heaps of gathered stone are made of it. The solid an outcrop's loose piece takes (Outcrops.ts, a piece: Stones.ts `makeRockSDF`), meshed
 // as the outcrops' stones are (OutcropMesh.ts: dual contouring in every cell, so its joints and beds
 // stay sharp, the normals from the solid). It is made well above the waves, where a stone's breaks
 // are only blunted, and handed back centred on the origin. Its occlusion is left to whoever places
