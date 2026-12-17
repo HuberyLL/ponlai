@@ -31,8 +31,9 @@ header.
      layers](../../../../docs/reference/architecture-rules.md#rule-5-generic-generation), rule 5;
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));
    - an option at a kind of place (`OptionDef`, with `open`, `start`, `holds` when standing at the
-     place is not enough, `during` and `finish`, and `marked` when the player may mark a building
-     for it, [marks.ts](../marks.ts));
+     place is not enough, `during` and `finish`, `marked` when the player may mark a building for
+     it, [marks.ts](../marks.ts), and its `motion`: the class of movement the body makes while it
+     runs, one of the few every job shares, which only the view reads);
    - a kind of building (`BuildingDef`: its footprint, its work, its store, and the `materials` a
      site takes before it is worked on, [build.ts](build.ts)); a facility also says the supply it
      runs on, how much it uses an hour and the most it holds (`runs`), and what it does while it
@@ -47,8 +48,8 @@ header.
      take it unmarked (`own`), whether it takes the resource itself (`left`, its parts of at most
      `most` units: an outcrop's pieces) or what it bears (`bears`, at most `most`: a shrub's
      branches), the game seconds a unit takes to grow back (`regrow`), and for one that comes back
-     small, the `sizes` it grows through, a step each `regrow` ([gather.ts](gather.ts),
-     [fell.ts](fell.ts)).
+     small, the `sizes` it grows through, a step each `regrow`, and its `motion`, as an option's
+     ([gather.ts](gather.ts), [fell.ts](fell.ts)).
 
    It changes items only through the items system (`transfer`, `bring`, `spend`). It checks counts
    first, and that the items fit by weight (`fits`: a bag holds its islander's load limit), and

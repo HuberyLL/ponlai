@@ -151,6 +151,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 		if ( preExposure.pending ) pending.push( PRE_EXPOSURE_PENDING );
 		if ( ! ambientRelight.ready ) pending.push( 'ambient relight' );
 		if ( render.ambient.fading ) pending.push( 'ambient fade' );
+		if ( render.campfires.pending ) pending.push( 'campfire asset' );
 		return { signature: [ strikeSignature(), sunShadow.draws, refractedSun.draws ], stable: restStable(), pending, shown: host.shown() };
 
 	}
@@ -203,6 +204,9 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 		lightNight( lights, nightAmbient ) {
 
+			// the campfires' moment in their loop, which their light reads, and their flame's brightness by the
+			// base exposure (fire/Campfires.ts)
+			render.campfires.update( render.simTime, camera, sky.grade.exposure );
 			// (lighting/LocalLights.ts: its pass sorts the sources in view)
 			render.localLights.update( duskForce( 'localLights', lights ) );
 			// (and the bounce of the lamps' light the ambient probes baked: lighting/AmbientVolume.ts)
@@ -303,7 +307,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 
 			// (the temporal modes draw the storm's spray with the rain, in the overlay pass)
 			const spray = stormSea.spray.mesh.visible;
-			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray );
+			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray ) || render.campfires.visible;
 			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame(), focusTarget: render.focusTarget?.() } );
 
 		},

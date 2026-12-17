@@ -45,7 +45,7 @@
 // SPDX tags; it needs uv), verify-skill-links and verify-translations (tools/repo/), the game's
 // verify-game, verify-save, verify-islanders, verify-weather-rules, verify-items, verify-invariants,
 // verify-gathering and verify-felling (each on the page's world, and on seed 2 small in a run of its
-// own), verify-supply, the world's names
+// own), verify-supply, verify-gait, the world's names
 // (tools/island/verify-world-seed.mjs), the land's roster of resources
 // (tools/island/verify-resources.mjs: recorded like the world's verifiers), the ground people walk
 // (tools/island/verify-walkable.mjs, recorded too), the record a save keeps of its island
@@ -176,6 +176,7 @@ const cheap = [
 	[ 'verify-felling', node( 'game/verify-felling.mjs' ) ],
 	[ 'verify-felling --world 2:small', node( 'game/verify-felling.mjs', '--world', '2:small' ) ],
 	[ 'verify-supply', node( 'game/verify-supply.mjs' ) ],
+	[ 'verify-gait', node( 'game/verify-gait.mjs' ) ],
 	[ 'verify-world-seed', node( 'island/verify-world-seed.mjs' ) ],
 	[ 'verify-resources', node( 'island/verify-resources.mjs', ...( force ? [ '--force' ] : [] ) ) ],
 	[ 'verify-walkable', node( 'island/verify-walkable.mjs', ...( force ? [ '--force' ] : [] ) ) ],

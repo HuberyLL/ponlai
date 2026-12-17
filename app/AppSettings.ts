@@ -27,7 +27,7 @@ export const APP_SETTINGS = {
 	autoQualitySlow: { type: 'number', default: '1', range: [ 0.01, Infinity ], about: 'scales the GPU timing\'s measured time' },
 	// debug
 	renderLook: { type: 'choice', default: 'the app\'s own', values: [ 'neutral', 'ponlai' ], debug: true, about: 'the look the render pipeline draws with, over the app\'s own: `neutral` (the render pipeline\'s) on the island\'s page, `ponlai` (the island\'s) on the test scenes\'' },
-	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances' ], about: 'the test scene `scenes.html` shows' },
+	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire' ], about: 'the test scene `scenes.html` shows' },
 	// the page: the game, or the art-review scene
 	review: { type: 'switch', default: 'off (the game)', about: 'the art-review scene (one islander walking a loop, the GUI) instead of the game' },
 	opening: { type: 'choice', default: 'the title alone, or over the world one names', values: [ 'sea', 'title', 'play' ], about: 'where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play' },

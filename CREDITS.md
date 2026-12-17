@@ -87,12 +87,20 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   acknowledgement, which this is. `public/sky/stars.bin`.
 - *Ultimate Modular Men Pack*, Quaternius,
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming/` is built from it, and Ponlai's changes to it are MIT.
+  `public/characters/hanming/` and `public/characters/hanming-hips/` are built from it, and
+  Ponlai's changes to it are MIT.
+- *Universal Animation Library* and *Universal Animation Library 2*, Quaternius,
+  [itch.io](https://quaternius.itch.io/universal-animation-library) and
+  [itch.io](https://quaternius.itch.io/universal-animation-library-2), CC0-1.0:
+  `public/characters/motions/` holds clips of them carried over to the kit's rig, and Ponlai's
+  changes to them are MIT.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming/textures/feather-atlas.png`.
+  public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
+  `public/characters/hanming-hips/textures/`.
 - *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming/textures/wicker-*`.
+  `public/characters/hanming/textures/wicker-*` and their copies in
+  `public/characters/hanming-hips/textures/`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro

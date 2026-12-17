@@ -136,6 +136,8 @@ await startScene( host, { look: PAGE_LOOK, defaults: sceneDefaults( GAME ) }, {
 				dayCycle: render.dayCycle, weather: render.weather, invalidateSunShadow: render.invalidateSunShadow, refreshEnvironment: render.refreshEnvironment,
 				// A prop can rise above all the island grows: the sun's map fits its casters and the sea's reflection traces through its box, so both grow to hold it.
 				holdOpaque: ( box ) => holdOpaque( render, island, box ),
+				// the campfires' fire (packages/render/fire/Campfires.ts), lit by the game's hearths
+				fires: render.campfires,
 				// what the highlight draws of a tree or a stone (world/ResourceHighlight.ts)
 				resourceCopies: ( resource ) => resourceCopies( island, resource ),
 				resourceBox: ( resource ) => resourceBox( island, resource ),

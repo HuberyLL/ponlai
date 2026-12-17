@@ -4,23 +4,34 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIND } from './CharacterMaterial.ts';
 import { makeFeatherMaterial, makeLitFigureMaterial, makeWeaveMaterial } from './FigureSurfaces.ts';
 import { pointedEars } from './Ears.ts';
+import { Arms } from './Arms.ts';
+import { Legs } from './Legs.ts';
 import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
 import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
 import { runSteps } from '../../render/data.ts';
-import { MovingShadows } from '../../render/index.ts';
-import type { Body, Sex } from './Ages.ts';
+import { assetUrl, MovingShadows } from '../../render/index.ts';
+import { elderAt, type Body, type Sex } from './Ages.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
 
 // The islanders assembled from modular parts on one rig, one of them walking a loop in the meadow.
 //
 // Islanders assembled from modular low-poly parts (Ultimate Modular Characters by Quaternius,
 // CC0): every outfit shares one rig, so a head, body, legs and feet from different outfits fit
-// one skeleton and its animation clips. The parts are repainted in the island's palette as
+// one skeleton. The parts are repainted in the island's palette as
 // vertex colours and merged into one skinned mesh. One walks a loop through the meadow; the walk
 // clip's rate follows its speed so feet do not slide.
+// Their clips are a file of their own on the same rig (`MOTIONS`), shared by every look: clips of
+// Quaternius's Universal Animation Library (CC0) carried over to the kit's rig, their legs solved
+// again so that the feet tread where the source's do, a standing clip's feet brought nearer
+// together and the walk's swing made larger, a chair's sit brought down onto the ground and the
+// getting up from lying played backwards to lie down. The body's moves are scaled by the legs'
+// lengths, right for a stance but too deep for a body on the ground, so the sitting and lying
+// clips have their body lifted, key by key, until the trunk's lowest point is at the ground
+// (lying, it had sunk some 25 cm into it). A figure keeps the clips named in `CLIPS`,
+// and of them only the tracks that move a bone (a rotation each, a place for the body and the feet).
 // Its place on the loop is a function of the scene clock; its clips cross-fade on the frame delta,
 // which a paused clock holds, so a scene jump restarts them (`reset`).
-// Their dress is the Hanming look (looks.ts). They cast into the shadow map of what moves, which
+// They wear nothing unless dressed (looks.ts `bareLook`). They cast into the shadow map of what moves, which
 // is multiplied into the sun's (render's lighting/MovingShadows.ts).
 // The walker parts the meadow (world/Trample.ts): its track there is its schedule at the
 // scene clock's earlier times (`track`), so the trail behind it is a function of the clock as well.
@@ -32,6 +43,9 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // age's shape and proportions instead of a fixed build (FigureAge.ts): its height follows the
 // age, and its clips animate through `animate`, which lays the old's stoop on them. Every part's
 // shape keys come off its geometry as it loads, so no figure draws morph targets.
+// A part marked `grown` (a beard) is worn from GROWN years on, and the hair, brows and beard of the
+// old are painted grey as far as the body is old; both are of the load: the paint is baked into
+// the vertices once, so a figure that ages keeps them until it loads again.
 
 export type GroundFn = ( x: number, z: number ) => number;
 
@@ -44,14 +58,23 @@ export interface PartSpec {
 	surface?: 'feather' | 'weave';
 	/** worn by one sex only (a figure without a body is a man) */
 	sex?: Sex;
+	/** worn only from GROWN years on (a beard; a figure without a body is grown) */
+	grown?: boolean;
 }
 
 /** the height of a figure without a body, feet to crown (m) */
 export const FIGURE_HEIGHT = 1.68;
 const FADE = 0.35;
-/** the clips the islanders play: a figure with a body keeps only these, which each body it puts on
- * makes again (FigureAge.ts) */
-export const CLIPS = [ 'Idle_Neutral', 'Walk' ];
+/** the age a man's beard is worn from (years) */
+const GROWN = 20;
+/** the old's hair */
+const GREY = new THREE.Color( '#b4aea4' );
+/** the clips the islanders play, of the motions file: each body a figure puts on makes them
+ * again (FigureAge.ts) */
+export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'Kneel', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
+/** One of the islanders' clips, by name. */
+export type Clip = typeof CLIPS[ number ];
+const MOTIONS = 'characters/motions/Motions.gltf';
 
 export interface Villager {
 	group: THREE.Group;
@@ -59,23 +82,43 @@ export interface Villager {
 	actions: Record<string, THREE.AnimationAction>;
 	/** its walk's ground speed (m per second of the clip) */
 	readonly strideSpeed: number;
+	/** its jog's */
+	readonly jogSpeed: number;
 	/** feet to crown as it stands (m), hat left out: the game's interface hangs its marks over it */
 	readonly height: number;
 	/** its body's age (a figure loaded with a body), else null */
 	age: FigureAge | null;
+	/** its legs, joined to its feet once its clips are mixed (Legs.ts) */
+	legs: Legs;
+	/** its arms, brought to what it holds after that (Arms.ts) */
+	arms: Arms;
+	/** what its load baked in for its body's age (`bakedFor`): a figure is reused for a body only
+	 * where this matches */
+	readonly baked: string;
 }
 
-/** Animate a figure by `dt` seconds of its clips (and its age's stoop on them). */
+/** What a load bakes into a figure for a body's age: whether a beard is worn and how grey the hair
+ * is painted (to a twentieth). A figure loaded for one body looks right for another only where
+ * these match. */
+export function bakedFor( body?: Readonly<Body> ): string {
+
+	return body ? `${ body.age >= GROWN ? 'grown' : 'young' } ${ Math.round( elderAt( body.age ) * 20 ) }` : '';
+
+}
+
+/** Animate a figure by `dt` seconds of its clips, its legs joined to its feet in the pose they
+ * mix to (and its age's stoop on that). */
 export function animate( figure: Villager, dt: number ): void {
 
 	figure.age?.unbend();
 	figure.mixer.update( dt );
+	figure.legs.join();
 	figure.age?.bend();
 
 }
 
 /** Bake a part's material groups into vertex colours and shading channels. */
-function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?: PartSpec[ 'hands' ] ): THREE.BufferGeometry {
+function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?: PartSpec[ 'hands' ], grey = 0 ): THREE.BufferGeometry {
 
 	const src = mesh.geometry;
 	const g = new THREE.BufferGeometry();
@@ -101,6 +144,7 @@ function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?:
 		const mat = materials[ grp.materialIndex ?? 0 ] as THREE.MeshStandardMaterial;
 		const [ col, kind ] = paint[ mat.name ] ?? [ mat.color, KIND.cloth ];
 		c.set( col );
+		if ( kind === KIND.hair ) c.lerp( GREY, grey );
 		for ( let i = grp.start; i < grp.start + grp.count; i ++ ) {
 
 			const v = index.getX( i );
@@ -118,8 +162,37 @@ function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?:
 
 }
 
+let motions: Promise<THREE.AnimationClip[]> | null = null;
+
+/** The islanders' clips (`CLIPS`), loaded once for every figure, each of which animates copies. */
+function loadMotions(): Promise<THREE.AnimationClip[]> {
+
+	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.map( ( name ) => {
+
+		const clip = file.animations.find( ( c ) => c.name === name );
+		if ( ! clip ) throw new Error( `${ MOTIONS } has no clip ${ name }` );
+		// The file keys every bone's place, turn and size. Only the body and the feet are moved, and
+		// nothing is scaled: a place that holds the bone's rest all along says what the rest
+		// does, and goes, so a body's own proportions move the bone (Proportions.ts rerig).
+		clip.tracks = clip.tracks.filter( ( track ) => {
+
+			if ( track.name.endsWith( '.scale' ) ) return false;
+			if ( ! track.name.endsWith( '.position' ) ) return true;
+			const rest = file.scene.getObjectByName( track.name.slice( 0, - '.position'.length ) )!.position;
+			return track.values.some( ( v, i ) => Math.abs( v - rest.getComponent( i % 3 ) ) > 1e-5 );
+
+		} );
+		return clip;
+
+	} ) );
+	// (a load that failed is tried again by the next figure, not kept as every figure's failure)
+	motions.catch( () => { motions = null; } );
+	return motions;
+
+}
+
 /**
- * Assemble parts on the rig of the first part's file, with that file's animation clips, and
+ * Assemble parts on the rig of the first part's file, with the islanders' clips (`CLIPS`), and
  * re-proportion the figure (Proportions.ts; the kit's own proportions by default), or give it a
  * body's sex and age, its proportions those of its age against these (FigureAge.ts).
  */
@@ -127,9 +200,13 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 	const loader = new GLTFLoader();
 	const files = new Map<string, GLTF>();
-	const worn = parts.filter( ( p ) => ! p.sex || p.sex === ( body?.sex ?? 'male' ) );
+	const worn = parts.filter( ( p ) => ( ! p.sex || p.sex === ( body?.sex ?? 'male' ) ) && ( ! p.grown || ! body || body.age >= GROWN ) );
+	// the old's hair, brows and beard are grey, as far as the body is old (as loaded: hair is
+	// painted once, so it keeps its colour until the figure loads again)
+	const grey = body ? elderAt( body.age ) : 0;
 	for ( const name of new Set( [ base, ...worn.map( ( p ) => p.from ) ] ) ) files.set( name, await loader.loadAsync( name ) );
 	const rig = files.get( base )!;
+	rig.animations = ( await loadMotions() ).map( ( c ) => c.clone() );
 	const model = rig.scene;
 	let bound: THREE.SkinnedMesh | null = null;
 	// the painted geometries and their shape keys, in the order they merge
@@ -156,7 +233,7 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 
 			} else {
 
-				painted.push( paintPart( skinned, spec.paint, spec.hands ) );
+				painted.push( paintPart( skinned, spec.paint, spec.hands, grey ) );
 				paintedKeys.push( keys );
 
 			}
@@ -208,12 +285,13 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 	const group = new THREE.Group();
 	group.add( model );
 	let age: FigureAge | null = null;
+	let legs: Legs | null = null;
 	if ( body ) {
 
 		const ageing: { mesh: THREE.SkinnedMesh; keys: ShapeKeys }[] = [ { mesh, keys: mergeShapeKeys( geometries.map( ( geometry, i ) => ( { geometry, keys: keyed[ i ] } ) ), merged ) } ];
 		surfaces.forEach( ( s, i ) => ageing.push( { mesh: meshes[ i + 1 ], keys: s.keys } ) );
-		rig.animations = rig.animations.filter( ( c ) => CLIPS.includes( c.name ) );
-		age = new FigureAge( { model, meshes: ageing, clips: rig.animations, build: proportions }, body.sex );
+		// (each body it puts on has legs of its own length)
+		age = new FigureAge( { model, meshes: ageing, clips: rig.animations, build: proportions, rested: () => legs?.measure() }, body.sex );
 		age.set( body.age );
 
 	} else {
@@ -225,19 +303,25 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 		model.position.y = - box.min.y * model.scale.y;
 
 	}
+	legs = new Legs( model );
 	const mixer = new THREE.AnimationMixer( model );
 	const actions: Record<string, THREE.AnimationAction> = {};
 	for ( const clip of rig.animations ) actions[ clip.name ] = mixer.clipAction( clip );
 	const stride = age ? 0 : runSteps( strideSteps( model, actions.Walk.getClip() ) );
+	const jog = age ? 0 : runSteps( strideSteps( model, actions.Jog.getClip() ) );
 	const figure: Villager = { group, mixer, actions, get strideSpeed() {
 
 		return age ? age.strideSpeed : stride;
+
+	}, get jogSpeed() {
+
+		return age ? age.jogSpeed : jog;
 
 	}, get height() {
 
 		return age ? age.height : FIGURE_HEIGHT;
 
-	}, age };
+	}, age, legs, arms: new Arms( model ), baked: bakedFor( body ) };
 	return figure;
 
 }
@@ -264,7 +348,7 @@ export class Villagers implements TrampleWalker {
 		this.speed = speed;
 		( { path: this.path, length: this.length } = Villagers.loop( waypoints ) );
 		this.group.add( walker.group );
-		walker.actions.Idle_Neutral.play();
+		walker.actions.Idle.play();
 
 	}
 
@@ -315,7 +399,7 @@ export class Villagers implements TrampleWalker {
 		const w = this.walker;
 		w.mixer.stopAllAction();
 		w.mixer.setTime( 0 );
-		w.actions.Idle_Neutral.reset().play();
+		w.actions.Idle.reset().play();
 		this.walking = false;
 		this.heading = NaN;
 
@@ -368,8 +452,8 @@ export class Villagers implements TrampleWalker {
 		w.group.rotation.y = this.heading;
 		if ( walking !== this.walking ) {
 
-			const from = this.walking ? w.actions.Walk : w.actions.Idle_Neutral;
-			const to = walking ? w.actions.Walk : w.actions.Idle_Neutral;
+			const from = this.walking ? w.actions.Walk : w.actions.Idle;
+			const to = walking ? w.actions.Walk : w.actions.Idle;
 			to.reset().play();
 			from.crossFadeTo( to, FADE, false );
 			this.walking = walking;

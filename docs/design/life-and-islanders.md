@@ -442,22 +442,41 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
 
 ## The islanders
 
-- The islanders are the people of 含明, west of Penglai, who stitch birds' feathers into clothes and
-  drink the dew (拾遗记 卷十).
-- Their gear hides what the figures cannot render well, a face and hair: a woven bamboo hat (笠: the
-  pointed 斗笠 and the flat crowned 箬笠) over a head with no hair and no worked face, in the brim's
-  shadow.
-- White feathers are stitched into a short-sleeved top worn open over the bare chest and belly and
-  into shorts to mid-thigh, with bare arms and legs and straw sandals: little cloth, as on an island
-  short of everything. No sash or headcloth: a headcloth reads as a bandit's.
-- The feathers must read as feathers up close (cards cut from a photograph, laid in overlapping rows
-  as a feather cloak's are), or they are not worn. The clothes keep no finer detail.
-- From the game's default distance a figure reads by colour and silhouette: the straw disc, the
-  white top and shorts, the skin. The feathers' and the weave's texture show from the closest zoom.
+- The islanders (岛民) take after the people of 含明, west of Penglai, who stitch birds' feathers into
+  clothes and drink the dew (拾遗记 卷十); on the island they start with nothing.
+- They begin with nothing on: clothes are things the game will give them to make and wear, never
+  their starting state. The body is the character kit's own, low-polygon and faceted, its hips and
+  bare feet made in the kit's manner where its outfits covered them, and nothing worked beyond the
+  kit's flat faces.
+- They are told apart by their hair, their beards and their skin: the kit's hair cut out as parts
+  any head wears (tied at the nape, spiky, short, parted, long, swept back, a bun on the crown), a
+  grown man's goatee, full beard or moustache, and four skins, each islander one of each. The old's
+  hair, brows and beard are grey as far as they are old. From the game's default distance a figure
+  reads by its skin, its height and the old's grey; up close, by the hair. A woman is told by her
+  hair, her hips and a soft chest, so a short-haired woman reads as neither up close.
+- The feather shorts and the woven bamboo hat (笠) are kept, fitted to the bare body, for the game
+  to dress them in (`packages/island/characters/looks.ts`, `bareLook`).
 - The figures are lit as the rest of the island is, by three.js's physically based shading with
   bounce light from the ground, with no cel-shading steps and no outlines. They stand about 6.5
   heads tall
   (`packages/island/characters/FigureSurfaces.ts`; `real` in
   `packages/island/characters/Proportions.ts`).
-- They are built in Blender on the character kit's rig and its clips, never modelled in code
+- They are built in Blender on the character kit's rig, never modelled in code
   (`packages/island/characters/looks.ts`).
+- They move with a few clips that every islander and every job shares: a stand, a walk, a jog, one
+  movement for each class of work (work low on one knee: building, felling by hand at a trunk's
+  foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
+  giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
+  and a way up. Each job names its class, so new work needs no new clip
+  (`packages/game/sim/registry.ts`, `Motion`). The clips are larger and clearer than life rather
+  than realistic: from the game's distance a figure reads by its silhouette. With no axe, felling
+  is the kneeling work at the trunk's foot: an empty-handed chop read as a blow of the fist.
+- Asleep they lie down, on a bed's deck or where they are; waiting in a lit fire's warmth they sit
+  down round it, each at a seat of their own, facing it. What heavy thing they carry is in their
+  arms: a log or a culm on the right shoulder, stones before the chest.
+- Their motion never cuts or stops dead. A figure gathers speed, slows into its stop and rounds its
+  corners; its clips share its pose and pass into one another; its stride covers the ground it
+  covers, at any speed; it never slides in a posture, and catches up a few strides after one; and
+  its legs stay on its feet whatever is mixed (`packages/game/view/Drawn.ts`,
+  `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`, `packages/island/characters/Legs.ts`,
+  `packages/island/characters/Arms.ts`).

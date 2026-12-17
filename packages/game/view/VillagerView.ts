@@ -1,33 +1,94 @@
 import * as THREE from 'three/webgpu';
 import { animate, FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
-import type { BuildingState, EntityId, GridApi, Villager } from '../sim/types.ts';
-import { BODY_DEPTH, sleeperAt } from './BedView.ts';
+import type { EntityId, GridApi, Villager } from '../sim/types.ts';
+import { Drawn, type Rest } from './Drawn.ts';
+import { layHeap, shownOf } from './Pieces.ts';
+import { PropBuilder, buildingMaterial } from './Props.ts';
 
 // One islander on screen: the sim's body drawn by a loaded figure or a stand-in.
 //
 // One islander on screen: the sim's body drawn by a loaded figure (or a plain stand-in when the
-// figure cannot load). Position interpolates between the last two ticks, the heading turns
-// smoothly toward the sim's facing, and the body's motion picks the idle or walk clip with a
-// short crossfade. The figure's clock runs at the game's pace, so a paused game freezes the
+// figure cannot load). The figure follows the body's place between the last two ticks and its
+// facing through springs, so it gathers speed, slows into a stop and rounds a corner (Gait.ts),
+// and its pose is its clips mixed (Pose.ts): the stand, the walk and the jog by the speed it is
+// drawn at, the movement of its work (the class the option under way names: the rules'
+// `motionOf`) or of an instant action just done (its gesture), and a posture. Every clip plays all
+// along with the share the pose gives it, so no clip starts or is cut. Each islander's
+// stand starts at its own point of the clip and runs at its own rate, so a group does not breathe
+// as one. The figure's clock runs at the game's pace, so a paused game freezes the
 // islanders mid-step. A figure with a body shows the islander's
 // age each frame, and puts on the body prepared for it, one figure a frame (GameView;
 // characters/FigureAge.ts).
+// At rest at a place (GameView `restOf`) it turns toward what it works at; asleep it lies down,
+// on a bed's deck along it (BedView.ts `sleeperAt`, the figure drawn onto it as it lies down) or
+// where it stood; waiting by a lit fire it sits down facing it. Sitting and lying are postures of
+// the pose, each a clip down, a clip there and a clip up, so the figure never drops or springs up
+// at once; it stays where it sat or lay until it stands again, then walks after its body. Where it
+// is drawn and how it is posed is Drawn.ts's, which knows no three.js.
+// What it carries of the heavy things (GameView `carryOf`: a log, a culm, a stone) is in its hands:
+// a long piece on its right shoulder, held there by its right hand, stones before its chest in both
+// hands. The arms reach for it over a spring after the pose is mixed (characters/Arms.ts), so the
+// walk and its stride are the walk's own; the piece is the pile's own (Pieces.ts) and casts no
+// shadow (the shadow map of what moves would build it a pipeline the first time someone lifts
+// something).
 // It parts the meadow (world/Trample.ts) along the positions it has shown, kept by the
 // game's clock for the trail's length (`record`, `track`): a paused game holds its trail, and a new
 // view (a game started or loaded) starts without one.
-// At rest at a place (GameView `restOf`) it turns toward what it works at, asleep on a bed it lies
-// on its back on the deck along it (BedView.ts `sleeperAt`), and asleep on the ground it lies back
-// where it stood: the figure laid down whole, still
-// idling, at once as the sleep begins and up again as it ends. Lying is a turn of the figure and
-// nothing of its own, so a figure with clips for work and sleep replaces it without loss.
 
-// real seconds a change of clip takes to blend
-const FADE = 0.35;
+export type { Rest };
 
-/** Where a body rests while its islander does something at a place: a bed they lie on (on ground
- * `ground`), or a point they face. */
-export interface Rest { bed?: BuildingState; ground?: number; flat?: boolean; face?: { x: number; z: number } }
+/** What an islander carries in its arms: a kind of heavy piece and how many. */
+export interface Carry { kind: string; n: number }
+
+/** A number in [ 0, 1 ) from an islander's id, the same in every game: its own share of a
+ * choice that should differ between islanders. */
+function shareOf( id: string, salt: number ): number {
+
+	let h = 2166136261 ^ Math.imul( salt, 0x9e3779b1 );
+	for ( let i = 0; i < id.length; i ++ ) h = Math.imul( h ^ id.charCodeAt( i ), 16777619 );
+	// ids differ in their last character: mix every bit down (MurmurHash3's finalizer)
+	h = Math.imul( h ^ ( h >>> 16 ), 0x85ebca6b );
+	h = Math.imul( h ^ ( h >>> 13 ), 0xc2b2ae35 );
+	return ( ( h ^ ( h >>> 16 ) ) >>> 0 ) / 4294967296;
+
+}
+
+/** seconds its arms' hold trails its target by */
+const HOLD_LAG = 0.15;
+/** the long pieces carried on the shoulder; the rest are held before the chest */
+const SHOULDERED = new Set( [ 'log', 'culm' ] );
+/** the most stones held at once in the arms */
+const ARMFUL = 2;
+
+// one geometry a kind and count of pieces carried, centred on its middle, its length along +z
+const carried = new Map<string, THREE.BufferGeometry>();
+function carriedGeometry( { kind, n }: Carry ): THREE.BufferGeometry {
+
+	const shown = Math.min( shownOf( kind, n ), SHOULDERED.has( kind ) ? 1 : ARMFUL ), key = `${ kind } ${ shown }`;
+	let g = carried.get( key );
+	if ( ! g ) {
+
+		const b = new PropBuilder();
+		layHeap( b, kind, shown, ( k ) => ( k * 0.618034 ) % 1, { x: 0, z: 0, turn: Math.PI / 2, y: 0 } );
+		g = b.geometry( `carried ${ key }` );
+		g.computeBoundingBox();
+		g.translate( ...g.boundingBox!.getCenter( new THREE.Vector3() ).negate().toArray() );
+		carried.set( key, g );
+
+	}
+	return g;
+
+}
+
+const _p = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3();
+const spring = ( value: number, rate: number, target: number, lag: number, dt: number ): [ number, number ] => {
+
+	const w = 2 / lag, e = Math.exp( - w * dt );
+	const y = value - target, c = rate + w * y;
+	return [ target + ( y + c * dt ) * e, ( rate - w * c * dt ) * e ];
+
+};
 
 export class VillagerView implements TrampleWalker {
 
@@ -43,8 +104,17 @@ export class VillagerView implements TrampleWalker {
 	loading = false;
 	stamp = 0;
 	private standIn: THREE.Mesh | null = null;
-	private current: THREE.AnimationAction | null = null;
-	private heading = NaN;
+	private readonly follow = new Drawn();
+	// each clip's length (s)
+	private lengths: Record<string, number> = {};
+	// what it carries, drawn (null: nothing), the share its arms hold it by and that share's rate
+	private load: THREE.Mesh | null = null;
+	private loadKey = '';
+	private loadKind = '';
+	// the figure's hips bone
+	private hips: THREE.Object3D | null = null;
+	private hold = 0;
+	private holdRate = 0;
 	// the positions shown (x, z) and their times (game ticks), oldest first, and ticks per second of
 	// the trail's clock
 	private readonly shown: number[] = [];
@@ -84,70 +154,47 @@ export class VillagerView implements TrampleWalker {
 		this.figure = figure;
 		// a figure may come from an earlier view: start it from rest
 		figure.mixer.stopAllAction();
-		for ( const name in figure.actions ) figure.actions[ name ].timeScale = 1;
 		figure.mixer.setTime( 0 );
 		this.root.add( figure.group );
-		this.current = null;
-		this.play( 'Idle_Neutral', 0 );
+		this.hips = figure.group.getObjectByName( 'Body' ) ?? null;
+		// every clip plays from here on, with the share and at the time the pose gives it each
+		// frame (update); the stand runs on its own, from the islander's own point of it, a
+		// little quicker or slower than its neighbour's
+		this.follow.reset();
+		this.lengths = {};
+		for ( const [ name, action ] of Object.entries( figure.actions ) ) {
 
-	}
+			this.lengths[ name ] = action.getClip().duration;
+			action.reset().setEffectiveWeight( 0 ).play();
+			action.timeScale = 0;
 
-	private play( name: string, fade: number ): void {
-
-		const next = this.figure!.actions[ name ];
-		if ( ! next || next === this.current ) return;
-		next.reset().setEffectiveWeight( 1 ).play();
-		if ( this.current && fade > 0 ) next.crossFadeFrom( this.current, fade, false );
-		else this.current?.stop();
-		this.current = next;
+		}
+		const idle = figure.actions.Idle;
+		idle.setEffectiveWeight( 1 );
+		idle.time = shareOf( this.id, 1 ) * idle.getClip().duration;
+		idle.timeScale = 0.88 + 0.24 * shareOf( this.id, 2 );
+		this.follow.pose.phase = shareOf( this.id, 3 );
 
 	}
 
 	/**
 	 * Per frame. realDt drives smoothing that goes on while paused; gameDt (real
 	 * seconds times the factor, 1 running and 0 paused) drives everything the islander does, so a pause holds it.
-	 * pace: game seconds per game-paced second this frame (NaN when unknown); age: the islander's
-	 * (years); swap: whether this frame may put on a body prepared for the age (FigureAge.ts swap),
-	 * which it returns once it has.
+	 * age: the islander's (years); swap: whether this frame may put on a body prepared for the
+	 * age (FigureAge.ts swap), which it returns once it has; rest: where its body rests at a place
+	 * (GameView `restOf`); carry: what it carries in its arms; kindOf: the kind of place a place id
+	 * names (a resource's), for its work's movement.
 	 */
-	update( v: Readonly<Villager>, age: number, grid: GridApi, alpha: number, realDt: number, factor: number, pace: number, swap: boolean, rest: Rest | null = null ): boolean {
+	update( v: Readonly<Villager>, age: number, grid: GridApi, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
 
-		const gameDt = realDt * factor, height = this.figure ? this.figure.height : FIGURE_HEIGHT;
-		let x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;
-		let z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;
-		let y = grid.height( x, z );
-		let heading = Math.atan2( v.facing.x, v.facing.z );
-		// on a bed, lying on its deck along it; at work, toward what they work at
-		const lying = rest?.bed ? sleeperAt( rest.bed, rest.ground ?? 0, height ) : rest?.flat ? { x, y: y + BODY_DEPTH, z, turn: heading } : null;
-		if ( lying ) {
+		const gameDt = realDt * factor, f = this.figure, drawn = this.follow, pose = drawn.pose;
+		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths } : null;
+		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), kindOf );
+		this.root.position.set( drawn.x, drawn.y, drawn.z );
+		this.root.rotation.y = drawn.heading;
 
-			( { x, y, z } = lying );
-			heading = lying.turn;
-			this.heading = heading;
-
-		} else if ( rest?.face && Math.hypot( rest.face.x - x, rest.face.z - z ) > 0.05 ) heading = Math.atan2( rest.face.x - x, rest.face.z - z );
-		const body = this.figure?.group ?? this.standIn;
-		if ( body ) body.rotation.x = lying ? - Math.PI / 2 : 0;
-		if ( Number.isNaN( this.heading ) ) {
-
-			// a new view (a game just started or loaded) shows the pose at once, paused or not
-			this.heading = heading;
-
-		} else if ( gameDt > 0 ) {
-
-			const d = Math.atan2( Math.sin( heading - this.heading ), Math.cos( heading - this.heading ) );
-			this.heading += d * Math.min( 1, gameDt * 6 );
-
-		}
-		this.root.position.set( x, y, z );
-		this.root.rotation.y = this.heading;
-
-		const walking = v.path !== null;
-		const f = this.figure;
 		let swapped = false;
-		// (lying, the hips lie half a body along the bed from the feet)
-		if ( lying ) this.centre.set( x - Math.sin( heading ) * height / 2, y, z - Math.cos( heading ) * height / 2 );
-		else this.centre.copy( this.root.position ).y += height / 2;
+		this.centre.copy( this.root.position ).y += ( f ? f.height : FIGURE_HEIGHT ) / 2;
 		if ( f ) {
 
 			f.age?.set( age );
@@ -157,21 +204,85 @@ export class VillagerView implements TrampleWalker {
 				swapped = true;
 
 			}
-			// the mixer runs at the game's pace
-			this.play( walking ? 'Walk' : 'Idle_Neutral', FADE );
-			const walk = f.actions.Walk;
-			if ( walk && walking && pace > 0 ) {
+			// the clips at the shares and times the pose gives them; the mixer runs at the game's pace
+			const a = f.actions;
+			for ( const name in a ) if ( name !== 'Idle' ) a[ name ].setEffectiveWeight( 0 );
+			a.Idle.setEffectiveWeight( pose.idle );
+			a.Walk.setEffectiveWeight( pose.walk );
+			a.Walk.time = pose.phase * this.lengths.Walk;
+			a.Jog.setEffectiveWeight( pose.jog );
+			a.Jog.time = pose.phase * this.lengths.Jog;
+			if ( pose.clip ) {
 
-				// A tick is a game second, so this tick's step is the ground speed in metres per game
-				// second (constant along a path); pace turns it into the mixer's seconds so feet hold.
-				const step = Math.hypot( v.pos.x - v.prev.x, v.pos.z - v.prev.z );
-				walk.timeScale = THREE.MathUtils.clamp( step * pace / f.strideSpeed, 0.15, 3 );
+				a[ pose.clip ].setEffectiveWeight( pose.act );
+				a[ pose.clip ].time = pose.time;
+
+			}
+			if ( pose.stillClip ) {
+
+				a[ pose.stillClip ].setEffectiveWeight( pose.still );
+				a[ pose.stillClip ].time = pose.stillTime;
 
 			}
 			animate( f, gameDt );
+			this.root.updateMatrixWorld( true );
+			this.carry( f, pose.holds ? null : carry, gameDt );
+			// (the hips, wherever the pose puts them: lying, they lie along the ground behind the feet)
+			this.hips?.getWorldPosition( this.centre );
+
+		} else if ( this.standIn ) this.standIn.rotation.x = rest?.posture === 'lie' ? - Math.PI / 2 : 0;
+		return swapped;
+
+	}
+
+	// What it carries, in its arms: the piece drawn at its hold, the arms brought to it.
+	private carry( f: Figure, load: Carry | null, dt: number ): void {
+
+		const key = load ? `${ load.kind } ${ load.n }` : '';
+		if ( key !== this.loadKey ) {
+
+			// a load shows (and goes) as the rules take it up (and put it down); the arms come to it
+			// and let go over their spring
+			this.load?.removeFromParent();
+			this.load = null;
+			this.loadKey = key;
+			if ( load ) {
+
+				this.load = new THREE.Mesh( carriedGeometry( load ), buildingMaterial() );
+				this.load.name = 'carried';
+				this.load.receiveShadow = true;
+				this.root.add( this.load );
+				this.loadKind = load.kind;
+
+			}
 
 		}
-		return swapped;
+		if ( dt > 0 ) [ this.hold, this.holdRate ] = spring( this.hold, this.holdRate, load ? 1 : 0, HOLD_LAG, dt );
+		this.hold = Math.min( Math.max( this.hold, 0 ), 1 );
+		if ( this.hold <= 0 || ! this.loadKind ) return;
+		const kind = this.loadKind, scale = f.height / FIGURE_HEIGHT;
+		f.arms.shoulder( 1, this.root, _l );
+		f.arms.shoulder( - 1, this.root, _r );
+		if ( SHOULDERED.has( kind ) ) {
+
+			// on the right shoulder, along the way it faces, its front end a little up; the right
+			// hand on it before the shoulder
+			_p.copy( _r ).add( _t.set( - 0.02, 0.09, 0 ).multiplyScalar( scale ) );
+			this.load?.position.copy( _p );
+			this.load?.rotation.set( - 0.12, 0, 0 );
+			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( 0.02, 0.02, 0.2 ).multiplyScalar( scale ) ), this.hold );
+
+		} else {
+
+			// before the chest, between the hands
+			_p.addVectors( _l, _r ).multiplyScalar( 0.5 ).add( _t.set( 0, - 0.38, 0.3 ).multiplyScalar( scale ) );
+			this.load?.position.copy( _p );
+			this.load?.rotation.set( 0, 0, 0 );
+			const half = 0.13 * scale;
+			f.arms.reach( 1, this.root, _t.copy( _p ).add( _l.set( half, 0.02, - 0.02 ) ), this.hold );
+			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( - half, 0.02, - 0.02 ) ), this.hold );
+
+		}
 
 	}
 

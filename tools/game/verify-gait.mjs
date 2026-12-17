@@ -1,0 +1,408 @@
+// Checks that an islander's figure moves and changes its clips smoothly, with no browser.
+//
+// The simulation moves a body in straight pieces at one speed; the figure follows it through
+// packages/game/view/Gait.ts, its clips share its pose as packages/game/view/Pose.ts says, and
+// packages/game/view/Drawn.ts joins the two with how the body rests (a posture held where it was
+// taken, a bed's deck, a catch-up after it). This plays a game in which one islander walks to a
+// chest's site and builds it, eats a coconut, walks to a pine and fells it, walks to a lit campfire
+// and waits by it (sitting), walks off, sleeps on the ground, is sent off as it wakes, and walks to
+// a bed and sleeps on it; it steps the simulation as the page does at 60 frames a second, and reads
+// every frame what the page would draw: the figure's place, its heading, its gait and its clips'
+// shares and times. It holds that
+// - no frame's step is out of proportion to the last (HITCH, HITCH_SLACK), so the figure never
+//   leaves at full speed, stops dead or jumps, the catch-up after a posture too;
+// - the heading's rate never changes by more than TURN in a frame, so a turn starts and ends at
+//   rest: the limit is about one and a half times an about-face through the spring, and a
+//   first-order ease fails it at a right angle;
+// - the figure stays within TRAIL times the ground it covers in the spring's lag of its body while
+//   it walks (after a posture, once it has caught up: it does so at no more than CATCH_UP times its
+//   body's speed), and comes to rest on it, without passing it, within SETTLE seconds of its stop;
+// - its feet hold: where it moves, the ground its stride covers (the walk's and the jog's, by
+//   their shares) and the ground the figure covers differ by at most SLIP of its walk's speed,
+//   weighted by the moving share of the pose;
+// - the clips' shares are each within 0 and 1 and sum to 1, and none changes by more than SHARE
+//   in a frame, so no clip is cut to; a clip's time runs on while it shows (it starts over only
+//   below SEEN of the pose), and a posture's clips follow each other only where one ends in the
+//   pose the next begins with (its way down's end, its way up's start);
+// - a posture on the ground holds the figure where it took it, within HELD, until its way up has
+//   played, so the figure never slides in a sitting or lying clip;
+// - each action shows its movement: the kneeling while building, a reach for the coconut eaten,
+//   the kneeling while felling (a way of taking's own), sitting by the fire, lying on the ground and on the bed, and the jog's
+//   share at the game's speed only;
+// - a lasting work that began and ended between two frames shows nothing.
+// The same meter then reads three planted faults, each with the rest as it is: the body drawn as it
+// is (its place between two ticks, its facing eased by a first-order approach), which must fail the
+// first two rules; a pose that gives the whole of itself to one clip at a time, its walk at the
+// clip's own rate and its postures taken and left at once, which must fail the feet's rule and the
+// shares'; and a pose that lets the figure follow its body while it sits or lies, which must fail
+// the holding rule. A meter that cannot see those faults proves nothing. All are read at the game's
+// day (a walk of 1.8 m a second) and at the art-review scene's (0.9 m a second). Run it after a
+// change to Gait.ts, Pose.ts or Drawn.ts, to how VillagerView.ts draws an islander or to how the
+// simulation walks; it is part of `npm run check`.
+//
+// Usage:
+//   node tools/game/verify-gait.mjs [--trace]
+//
+// Options:
+//   --trace   print every frame of the walks (time, the body's place, the figure's place, its
+//             heading and speed, the pose's shares, its stride's phase, its movement's and its
+//             posture's clip and time) on stdout, for reading a fault
+//
+// Output: one line on stdout with the frames read, the measures' worst values and the count of
+// assertions made; a failed assertion's message and stack on stderr.
+//
+// GPU lock and browser: neither. Cost: a few seconds, CPU only.
+//
+// Exit codes: 0 every check passes; 1 a check failed (the assertion is thrown).
+import '../kit/help.mjs';
+import { assert, assertions } from '../kit/assert-count.mjs';
+import { newGame } from '../../packages/game/sim/Sim.ts';
+import { act } from '../../packages/game/sim/agent.ts';
+import { WALK_SPEED, SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
+import { bagOf } from '../../packages/game/sim/items.ts';
+import { mark } from '../../packages/game/sim/marks.ts';
+import { buildingKind } from '../../packages/game/sim/registry.ts';
+import { Gait, LAG } from '../../packages/game/view/Gait.ts';
+import { MOVEMENTS, POSTURES, Pose, UNSEEN } from '../../packages/game/view/Pose.ts';
+import { CATCH_UP, Drawn, SEATED } from '../../packages/game/view/Drawn.ts';
+import { input, placeFirst, supply } from './game-fixture.mjs';
+
+const TRACE = process.argv.includes( '--trace' );
+// the page's frame, and a day's real seconds in the game and in the art-review scene (app/Frame.ts
+// `sceneDefaults`): the day's length sets how far a body walks in a real second
+const FRAME = 1 / 60, DAYS = [ 1440, 2880 ];
+// a frame's step may be HITCH times the last one's and HITCH_SLACK metres more, and the other way round
+const HITCH = 4, HITCH_SLACK = 0.004;
+// rad a frame per frame
+const TURN = 0.12;
+// times LAG seconds of walking behind the body at most; seconds to come to rest on it, and how
+// near (m, m per second)
+const TRAIL = 1.25, SETTLE = 1.5, REST = 0.005;
+// of the walk's speed
+const SLIP = 0.01;
+// a share's change in a frame at most (a spring of the pose's lag moves its share by about a
+// tenth in its quickest frame), and the share under which a clip may start over
+const SHARE = 0.13, SEEN = 0.01;
+// metres a figure may drift from where it took a posture on the ground while the posture shows
+const HELD = 0.02;
+// a figure's strides: an adult's walk and jog, about (m a second, and the clips' lengths), and the
+// clips' lengths (s: public/characters/motions/Motions.gltf)
+const STRIDES = { walk: 1.1, jog: 5.6, walkCycle: 4 / 3, jogCycle: 14 / 15 };
+const LENGTHS = { Kneel: 5.2, Reach: 2, SitDown: 1.3, Sit: 1.6667, StandUp: 1.0333, LieDown: 1.5333, GetUp: 1.5333 };
+// a posture's clips that may follow each other: the way down's end, the way of being there, the way up's start
+const NEXT = new Set( Object.values( POSTURES ).flatMap( ( p ) => p.there ? [ `${ p.down } ${ p.there }`, `${ p.there } ${ p.up }` ] : [ `${ p.down } ${ p.up }` ] ) );
+
+const wrap = ( a ) => a - 2 * Math.PI * Math.round( a / ( 2 * Math.PI ) );
+
+/** The body drawn as it is: its place between the ticks, its facing by a first-order approach. */
+class Plain {
+
+	placed = false;
+	place( x, z, heading ) {
+
+		Object.assign( this, { x, z, heading, speed: 0, walk: 0, placed: true } );
+
+	}
+	follow( x, z, heading, dt, stride ) {
+
+		this.speed = Math.hypot( x - this.x, z - this.z ) / dt;
+		this.x = x;
+		this.z = z;
+		this.heading += wrap( heading - this.heading ) * Math.min( 1, dt * 6 );
+		this.walk = this.speed > 0 ? 1 : 0;
+
+	}
+
+}
+
+/** A pose that gives the whole of itself to one clip at a time, the walk at the clip's own rate,
+ * a posture taken and left at once. */
+class Cut extends Pose {
+
+	follow( moving, speed, strides, work, posture, lengths, dt ) {
+
+		this.posture = posture;
+		this.still = posture ? 1 : 0;
+		this.stillClip = posture ? POSTURES[ posture ].there ?? POSTURES[ posture ].down : null;
+		this.stillTime = posture && POSTURES[ posture ].there ? ( this.stillTime + dt ) % lengths[ this.stillClip ] : lengths[ this.stillClip ] ?? 0;
+		this.walk = ! posture && moving > 0.5 ? 1 : 0;
+		this.act = ! posture && ! this.walk && work ? 1 : 0;
+		this.idle = 1 - this.walk - this.act - this.still;
+		this.phase = ( this.phase + dt / strides.walkCycle ) % 1;
+		if ( ! work ) return;
+		const clip = MOVEMENTS[ work ];
+		this.played = clip === this.clip ? this.played + dt : 0;
+		this.clip = clip;
+		this.time = this.played % lengths[ clip ];
+
+	}
+
+}
+
+/** A pose whose postures never hold the figure: it follows its body while it sits or lies. */
+class Slide extends Pose {
+
+	get holds() {
+
+		return false;
+
+	}
+
+}
+
+/** Play the game with a way of drawing the islander and of posing it; returns what the meter read. */
+function play( gait, pose, DAY ) {
+
+	const sim = newGame( input, { startHour: 8 } );
+	const v = sim.state.villagers[ 0 ];
+	const drawn = new Drawn( gait, pose );
+	const measures = { strides: STRIDES, lengths: LENGTHS };
+	const height = ( x, z ) => sim.grid.height( x, z );
+	const kindOf = ( place ) => typeof place === 'string' ? sim.resources.get( place )?.kind : undefined;
+	const ticksPerSecond = SECONDS_PER_GAME_DAY / DAY;
+	const read = { catchUp: 0, frames: 0, hitches: [], turns: [], trail: 0, slip: 0, rest: 0, restSpeed: 0, passed: 0, corner: 0, shares: [], shift: 0, skips: [], jog: 0, shown: {}, held: 0, stills: [] };
+	const past = [];
+	let t = 0, before = null, rest = null, spot = null, onBed = false, catching = false, pace = 0;
+	const frame = () => {
+
+		sim.advance( FRAME, DAY );
+		const bx = v.prev.x + ( v.pos.x - v.prev.x ) * sim.alpha, bz = v.prev.z + ( v.pos.z - v.prev.z ) * sim.alpha;
+		drawn.step( v, sim.alpha, rest, FRAME, measures, ticksPerSecond, height, kindOf );
+		t += FRAME;
+		read.frames ++;
+		past.push( [ drawn.x, drawn.z, drawn.heading ] );
+		if ( past.length > 3 ) past.shift();
+		if ( past.length === 3 ) {
+
+			const [ a, b, c ] = past;
+			const s1 = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), s2 = Math.hypot( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] );
+			if ( s2 > HITCH * s1 + HITCH_SLACK || s1 > HITCH * s2 + HITCH_SLACK ) read.hitches.push( `at ${ t.toFixed( 2 ) } s: a step of ${ ( s1 * 1000 ).toFixed( 1 ) } mm, then ${ ( s2 * 1000 ).toFixed( 1 ) } mm` );
+			const d = Math.abs( wrap( c[ 2 ] - b[ 2 ] ) - wrap( b[ 2 ] - a[ 2 ] ) );
+			read.corner = Math.max( read.corner, d );
+			if ( d > TURN ) read.turns.push( `at ${ t.toFixed( 2 ) } s: the heading changed its rate by ${ d.toFixed( 3 ) } rad in a frame` );
+
+		}
+		pace = Math.max( pace, Math.hypot( v.pos.x - v.prev.x, v.pos.z - v.prev.z ) * ticksPerSecond );
+		// (a figure catching up after a posture trails by what it lost, until it is back in its trail
+		// and no quicker than its body or its walk)
+		const behind = Math.hypot( bx - drawn.x, bz - drawn.z ), trail = TRAIL * LAG * WALK_SPEED * ticksPerSecond;
+		if ( pose.holds ) catching = true;
+		else if ( catching && behind <= trail && drawn.gait.speed <= Math.max( pace, STRIDES.walk ) ) catching = false;
+		if ( v.path && ! catching ) read.trail = Math.max( read.trail, behind );
+		if ( catching && ! pose.holds ) read.catchUp = Math.max( read.catchUp, drawn.gait.speed / Math.max( pace, STRIDES.walk ) );
+		// a posture on the ground holds the figure where it took it
+		// (a posture on a bed draws the figure onto it: held there, not where it lay down)
+		if ( pose.posture ) {
+
+			onBed ||= rest?.bed !== undefined;
+			spot ??= [ drawn.x, drawn.z ];
+			if ( ! onBed ) read.held = Math.max( read.held, Math.hypot( drawn.x - spot[ 0 ], drawn.z - spot[ 1 ] ) );
+
+		} else spot = null, onBed = false;
+		const now = { idle: pose.idle, walk: pose.walk, jog: pose.jog, act: pose.act, still: pose.still, phase: pose.phase, clip: pose.clip, time: pose.time, stillClip: pose.stillClip, stillTime: pose.stillTime };
+		const shares = [ now.idle, now.walk, now.jog, now.act, now.still ];
+		if ( shares.some( ( x ) => ! ( x >= - 1e-9 && x <= 1 + 1e-9 ) ) || Math.abs( shares.reduce( ( a, b ) => a + b ) - 1 ) > 1e-9 ) read.shares.push( `at ${ t.toFixed( 2 ) } s: the shares are ${ shares.map( ( x ) => x.toFixed( 3 ) ).join( ', ' ) }` );
+		if ( before ) {
+
+			read.shift = Math.max( read.shift, ...[ 'idle', 'walk', 'jog', 'act', 'still' ].map( ( k ) => Math.abs( now[ k ] - before[ k ] ) ) );
+			// the stride's ground against the figure's
+			const moving = now.walk + now.jog, j = moving > 0 ? now.jog / moving : 0;
+			const length = STRIDES.walk * STRIDES.walkCycle * ( 1 - j ) + STRIDES.jog * STRIDES.jogCycle * j;
+			const turned = ( now.phase - before.phase + 1 ) % 1;
+			read.slip = Math.max( read.slip, Math.abs( turned * length / FRAME - drawn.gait.speed ) * moving / STRIDES.walk );
+			// a clip that shows runs on: the frame's time, or a loop's turn
+			if ( now.act > SEEN && before.act > SEEN ) {
+
+				const on = now.time - before.time, loop = on + LENGTHS[ now.clip ];
+				if ( now.clip !== before.clip || ( on < - 1e-9 && Math.abs( loop - FRAME ) > 1e-6 ) || on > FRAME + 1e-9 ) read.skips.push( `at ${ t.toFixed( 2 ) } s: ${ before.clip } at ${ before.time.toFixed( 3 ) } s, then ${ now.clip } at ${ now.time.toFixed( 3 ) } s, with ${ now.act.toFixed( 2 ) } of the pose` );
+
+			}
+			// and a posture's: on, or on into the clip that begins where it ends
+			if ( now.still > SEEN && before.still > SEEN ) {
+
+				const on = now.stillTime - before.stillTime;
+				const same = now.stillClip === before.stillClip && ( ( on >= - 1e-9 && on <= FRAME + 1e-9 ) || Math.abs( on + LENGTHS[ now.stillClip ] - FRAME ) < 1e-6 );
+				const next = now.stillClip !== before.stillClip && NEXT.has( `${ before.stillClip } ${ now.stillClip }` ) && now.stillTime <= FRAME + 1e-9
+					&& ( before.stillClip === POSTURES.sit.there || before.stillTime >= LENGTHS[ before.stillClip ] - FRAME - 1e-9 );
+				if ( ! same && ! next ) read.stills.push( `at ${ t.toFixed( 2 ) } s: ${ before.stillClip } at ${ before.stillTime.toFixed( 3 ) } s, then ${ now.stillClip } at ${ now.stillTime.toFixed( 3 ) } s, with ${ now.still.toFixed( 2 ) } of the pose` );
+
+			}
+
+		}
+		before = now;
+		// (a catch-up may jog: it walks quicker than the body)
+		if ( ! catching && now.jog > read.jog ) {
+
+			read.jog = now.jog;
+			read.jogAt = t;
+
+		}
+		if ( now.clip ) read.shown[ now.clip ] = Math.max( read.shown[ now.clip ] ?? 0, now.act );
+		if ( now.stillClip ) read.shown[ now.stillClip ] = Math.max( read.shown[ now.stillClip ] ?? 0, now.still );
+		if ( TRACE ) console.log( [ t.toFixed( 3 ), bx.toFixed( 3 ), bz.toFixed( 3 ), drawn.x.toFixed( 3 ), drawn.z.toFixed( 3 ), drawn.heading.toFixed( 3 ), drawn.gait.speed.toFixed( 3 ), ...shares.map( ( x ) => x.toFixed( 3 ) ), now.phase.toFixed( 3 ), now.clip ?? '-', now.time.toFixed( 3 ), now.stillClip ?? '-', now.stillTime.toFixed( 3 ) ].join( '\t' ) );
+		return { bx, bz };
+
+	};
+	const begin = ( call ) => {
+
+		const [ begun ] = act( sim, v.id, [ call ] );
+		assert.equal( begun.ok, true, `${ call.tool } ${ call.args.action ?? call.args.item ?? call.args.place ?? '' } begins: ${ begun.reason ?? '' }` );
+
+	};
+	const walk = ( call ) => {
+
+		begin( call );
+		rest = null;
+		let moved = 0;
+		for ( let n = 0; ( v.action || v.path ) && n < 60 * 600; n ++ ) {
+
+			const before = { x: v.pos.x, z: v.pos.z };
+			frame();
+			moved += Math.hypot( v.pos.x - before.x, v.pos.z - before.z );
+
+		}
+		assert.equal( v.path, null, `the walk to ${ call.args.place } ends` );
+		assert.ok( moved > 3, `the walk to ${ call.args.place } covers ground (${ moved.toFixed( 1 ) } m)` );
+		// the body stands: a figure still catching up after a posture comes up to it, then it stops,
+		// and never passes it
+		for ( let n = 0; catching && n < 60 * 20; n ++ ) frame();
+		assert.equal( catching, false, `the figure catches up with its body after the walk to ${ call.args.place }` );
+		const from = { x: drawn.x, z: drawn.z };
+		let body = null;
+		for ( let n = 0; n < SETTLE * 60; n ++ ) {
+
+			body = frame();
+			const along = ( body.bx - from.x ) * ( body.bx - drawn.x ) + ( body.bz - from.z ) * ( body.bz - drawn.z );
+			read.passed = Math.max( read.passed, - along );
+
+		}
+		read.rest = Math.max( read.rest, Math.hypot( body.bx - drawn.x, body.bz - drawn.z ) );
+		read.restSpeed = Math.max( read.restSpeed, drawn.gait.speed );
+
+	};
+	// an action under way for some seconds of the page (resting as `how` says), then what its clip
+	// showed at most and the shares it had each time it started over
+	const work = ( call, seconds, clip, how = null ) => {
+
+		begin( call );
+		rest = how;
+		read.shown[ clip ] = 0;
+		const starts = [];
+		for ( let n = 0; n < seconds * 60; n ++ ) {
+
+			const time = pose.time, share = pose.act, was = pose.clip;
+			frame();
+			if ( pose.clip === clip && ( was !== clip || pose.time < time ) ) starts.push( share );
+
+		}
+		return { shown: read.shown[ clip ], starts };
+
+	};
+	const built = ( kind, far ) => {
+
+		const site = placeFirst( sim, kind, far );
+		supply( sim, site.id );
+		const b = sim.state.buildings.find( ( x ) => x.id === site.id );
+		return { site, b };
+
+	};
+	const near = ( p, dx, dz ) => ( x, z ) => Math.hypot( x - p.x - dx, z - p.z - dz );
+	for ( let n = 0; n < 30; n ++ ) frame();
+	const chest = built( 'chest', near( v.pos, 10, 0 ) );
+	walk( { tool: 'go', args: { place: chest.site.id } } );
+	read.build = work( { tool: 'do', args: { action: 'build', place: chest.site.id } }, 8, 'Kneel' );
+	bagOf( sim, v ).items.coconut = 1;
+	read.eat = work( { tool: 'use', args: { item: 'coconut' } }, 4, 'Reach' );
+	read.after = pose.act;
+	const pine = sim.resources.list.filter( ( r ) => r.kind === 'pine' ).sort( ( a, b ) => Math.hypot( a.x - v.pos.x, a.z - v.pos.z ) - Math.hypot( b.x - v.pos.x, b.z - v.pos.z ) )[ 0 ];
+	assert.equal( mark( sim, pine.id, 'fell' ), null, 'the pine is marked to be felled' );
+	walk( { tool: 'go', args: { place: pine.id } } );
+	read.fell = work( { tool: 'do', args: { action: 'fell', place: pine.id } }, 4, 'Kneel', { face: { x: pine.x, z: pine.z } } );
+	// a lit fire, and a wait by it: sitting, then sent off at once
+	const fire = built( 'campfire', near( v.pos, - 6, 8 ) );
+	fire.b.worked = buildingKind( 'campfire' ).work;
+	fire.b.stored = 10;
+	walk( { tool: 'go', args: { place: fire.site.id } } );
+	// (its seat a step off where its body stands, facing the fire, as GameView seats it)
+	const seat = { x: fire.b.x + 0.85, z: fire.b.z, turn: - Math.PI / 2 };
+	read.sit = work( { tool: 'wait', args: { seconds: 10 * ticksPerSecond } }, 8, 'Sit', { posture: 'sit', seat } );
+	read.seated = Math.hypot( drawn.x - seat.x, drawn.z - seat.z );
+	walk( { tool: 'go', args: { place: chest.site.id } } );
+	// asleep on the ground, then sent off as it wakes
+	read.lie = work( { tool: 'do', args: { action: 'sleep', place: 'ground' } }, 6, 'LieDown', { posture: 'lie' } );
+	walk( { tool: 'go', args: { place: pine.id } } );
+	// asleep on a bed: lying down onto its deck (a spot a little off the body, lifted)
+	const bed = built( 'bed', near( v.pos, 0, - 10 ) );
+	bed.b.worked = buildingKind( 'bed' ).work;
+	walk( { tool: 'go', args: { place: bed.site.id } } );
+	const deck = { x: v.pos.x + 0.6, y: height( v.pos.x, v.pos.z ) + 0.3, z: v.pos.z + 0.3, turn: 1 };
+	read.bed = work( { tool: 'do', args: { action: 'sleep', place: bed.site.id } }, 6, 'LieDown', { posture: 'lie', bed: deck } );
+	read.onBed = Math.hypot( drawn.x - deck.x, drawn.z - deck.z ) + Math.abs( drawn.y - deck.y );
+	walk( { tool: 'go', args: { place: chest.site.id } } );
+	return read;
+
+}
+
+if ( TRACE ) console.log( [ 't', 'body x', 'body z', 'x', 'z', 'heading', 'speed', 'idle', 'walk', 'jog', 'act', 'still', 'phase', 'clip', 'time', 'posture clip', 'time' ].join( '\t' ) );
+const lines = [];
+for ( const DAY of DAYS ) {
+
+	const speed = WALK_SPEED * SECONDS_PER_GAME_DAY / DAY, at = `at ${ speed.toFixed( 1 ) } m a second`;
+	const gait = play( new Gait(), new Pose(), DAY );
+	assert.equal( gait.hitches.length, 0, `no step out of proportion ${ at } (${ gait.hitches.length }): ${ gait.hitches[ 0 ] }` );
+	assert.equal( gait.turns.length, 0, `no turn that starts or ends at its fastest ${ at } (${ gait.turns.length }): ${ gait.turns[ 0 ] }` );
+	assert.ok( gait.trail <= TRAIL * LAG * speed, `the figure stays within ${ ( TRAIL * LAG * speed ).toFixed( 2 ) } m of its body as it walks ${ at }: ${ gait.trail.toFixed( 3 ) } m` );
+	assert.ok( gait.trail >= 0.5 * LAG * speed, `the figure trails its body as it walks ${ at }: ${ gait.trail.toFixed( 3 ) } m` );
+	assert.ok( gait.rest <= REST && gait.restSpeed <= REST, `the figure comes to rest on its body within ${ SETTLE } s ${ at }: ${ ( gait.rest * 1000 ).toFixed( 1 ) } mm off, at ${ ( gait.restSpeed * 1000 ).toFixed( 1 ) } mm a second` );
+	assert.ok( gait.passed <= 1e-6, `the figure never passes the body it stops at ${ at }: ${ gait.passed }` );
+	assert.ok( gait.slip <= SLIP, `the feet hold within ${ SLIP } of the walk's speed ${ at }: ${ gait.slip.toFixed( 3 ) }` );
+	assert.equal( gait.shares.length, 0, `the clips' shares are within 0 and 1 and sum to 1 ${ at } (${ gait.shares.length }): ${ gait.shares[ 0 ] }` );
+	assert.ok( gait.shift <= SHARE, `no clip's share changes by more than ${ SHARE } in a frame ${ at }: ${ gait.shift.toFixed( 3 ) }` );
+	assert.equal( gait.skips.length, 0, `a clip that shows runs on ${ at } (${ gait.skips.length }): ${ gait.skips[ 0 ] }` );
+	assert.equal( gait.stills.length, 0, `a posture's clips run on, and follow each other where one ends as the next begins ${ at } (${ gait.stills.length }): ${ gait.stills[ 0 ] }` );
+	assert.ok( gait.held <= HELD, `a posture on the ground holds the figure within ${ HELD } m ${ at }: ${ gait.held.toFixed( 4 ) } m` );
+	// the jog makes up the stride only where the walk's own speed is not enough
+	if ( speed > STRIDES.walk ) assert.ok( gait.jog > 0 && gait.jog < 0.5, `the jog takes a share of the stride ${ at }: ${ gait.jog.toFixed( 2 ) }` );
+	else assert.ok( gait.jog < 1e-3, `the walk alone is the stride ${ at }: the jog takes ${ gait.jog.toFixed( 4 ) } at ${ gait.jogAt?.toFixed( 2 ) } s` );
+	// (its first start is its coming in after the walk, its second the loop's turn)
+	assert.ok( gait.build.shown > 0.99 && gait.build.starts.length === 2 && gait.build.starts[ 0 ] <= SEEN, `building shows the kneeling, which comes in unseen and turns once in eight seconds ${ at }: ${ gait.build.shown.toFixed( 3 ) } of the pose, starts at ${ gait.build.starts.map( ( x ) => x.toFixed( 3 ) ) }` );
+	assert.ok( gait.eat.shown > 0.99 && gait.eat.starts.length === 1 && gait.eat.starts[ 0 ] <= SEEN && gait.after < SEEN, `eating makes a reach, once, which comes in unseen ${ at }: ${ gait.eat.shown.toFixed( 3 ) } of the pose, starts at ${ gait.eat.starts.map( ( x ) => x.toFixed( 3 ) ) }, ${ gait.after.toFixed( 3 ) } two seconds after` );
+	assert.ok( gait.fell.shown > 0.99 && gait.fell.starts[ 0 ] <= SEEN, `felling a pine shows the kneeling (the pine's own movement), which comes in unseen ${ at }: ${ gait.fell.shown.toFixed( 3 ) } of the pose` );
+	assert.ok( gait.sit.shown > 0.99 && gait.shown.SitDown > 0.99 && gait.shown.StandUp > 0.99, `waiting by a lit fire sits down, sits and stands up again ${ at }: ${ [ gait.shown.SitDown, gait.sit.shown, gait.shown.StandUp ].map( ( x ) => x.toFixed( 3 ) ) }` );
+	assert.ok( gait.lie.shown > 0.99 && gait.bed.shown > 0.99 && gait.shown.GetUp > 0.99, `sleeping lies down and gets up again, on the ground and on a bed ${ at }: ${ [ gait.lie.shown, gait.bed.shown, gait.shown.GetUp ].map( ( x ) => x.toFixed( 3 ) ) }` );
+	assert.ok( gait.catchUp > 0.7 && gait.catchUp <= CATCH_UP + 1e-6, `after a posture the figure catches up with its body a little quicker than it walks, at most ${ CATCH_UP } times its body's speed or its walk's ${ at }: ${ gait.catchUp.toFixed( 3 ) } times` );
+	assert.ok( gait.seated <= SEATED, `a sitter walks to its seat and sits there ${ at }: ${ gait.seated.toFixed( 3 ) } m off it` );
+	assert.ok( gait.onBed <= 0.01, `a sleeper is drawn onto the bed's deck ${ at }: ${ gait.onBed.toFixed( 4 ) } m off it` );
+
+	// the meter sees the faults the gait and the pose are for
+	// (each fault alone with the rest as it is, so each reading is that fault's)
+	const plain = play( new Plain(), new Pose(), DAY );
+	assert.ok( plain.hitches.length > 0, `the body drawn as it is leaves or stops at full speed ${ at }, and the meter counts it` );
+	assert.ok( plain.turns.length > 0, `the body drawn as it is starts a turn at its fastest ${ at }, and the meter counts it` );
+	const cut = play( new Gait(), new Cut(), DAY );
+	assert.ok( cut.shift > SHARE, `a pose cut from clip to clip changes a share at once ${ at }, and the meter reads it: ${ cut.shift.toFixed( 2 ) }` );
+	assert.ok( cut.slip > SLIP, `a walk played at its own rate slides ${ at }, and the meter reads it: ${ cut.slip.toFixed( 2 ) }` );
+	const slide = play( new Gait(), new Slide(), DAY );
+	assert.ok( slide.held > HELD, `a posture that lets the figure follow its body slides it ${ at }, and the meter reads it: ${ slide.held.toFixed( 3 ) } m` );
+	lines.push( `${ at }, ${ gait.frames } frames of walks, building, eating, felling, sitting by a fire and sleeping on the ground and on a bed: the figure at most ${ ( gait.trail * 100 ).toFixed( 0 ) } cm behind its body as it walks, at rest ${ ( gait.rest * 1000 ).toFixed( 1 ) } mm off it, held within ${ ( gait.held * 1000 ).toFixed( 1 ) } mm in a posture, the heading's rate changing by at most ${ gait.corner.toFixed( 3 ) } rad a frame per frame, the feet within ${ gait.slip.toFixed( 3 ) } of the walk's speed, a clip's share changing by at most ${ gait.shift.toFixed( 3 ) } a frame, the jog at most ${ gait.jog.toFixed( 2 ) } of the pose; the body drawn as it is fails ${ plain.hitches.length } steps and ${ plain.turns.length } turns, a sliding posture ${ ( slide.held * 100 ).toFixed( 0 ) } cm, as they must` );
+
+}
+// A lasting work that began and ended between two frames shows nothing: its movement is a loop,
+// with nothing to end it. An instant action's reach is the only gesture.
+{
+
+	const pose = new Pose();
+	pose.read( { action: null, last: null } );
+	const done = { action: null, last: { call: { tool: 'do', args: { action: 'build' } }, outcome: 'done', result: { ok: true } } };
+	let shown = 0;
+	for ( let n = 0; n < 120; n ++ ) {
+
+		pose.follow( 0, 0, STRIDES, pose.read( done ), null, LENGTHS, FRAME );
+		shown = Math.max( shown, pose.act );
+
+	}
+	assert.equal( shown, 0, `a building finished between two frames shows no kneeling: ${ shown.toFixed( 3 ) } of the pose` );
+	assert.equal( UNSEEN < SEEN, true, 'a clip starts over under the share the meter calls unseen' );
+
+}
+console.log( `The islander's gait: ${ lines.join( '. And ' ) } (${ assertions() } assertions).` );

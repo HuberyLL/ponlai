@@ -5,7 +5,7 @@ import { BARK, ROCK, ROCKS, stick } from './Pieces.ts';
 import { PropBuilder, at, buildingMaterial, hashAt } from './Props.ts';
 import type { RGB } from './Props.ts';
 
-// The campfire once built: three stones round a heart of charred sticks, and a flame while it burns.
+// The campfire once built: three stones round a bed of charred sticks, and a fire while it burns.
 //
 // The campfire (sim/content/campfire.ts) once built, in the props' faceted style (Props.ts), one
 // family with the chest and the bed: what it is made of, three stones of the gathered kind set
@@ -14,23 +14,37 @@ import type { RGB } from './Props.ts';
 // blocks (its kind's radius). Its pieces vary by a hash of where it stands, so a loaded game draws
 // it the same, and they share the buildings' one material (Props.ts buildingMaterial).
 //
-// Lit or not is the rules' (sim/supply.ts `isRunning`), read each frame (`update`): while it burns, a
-// few low tongues of flame and the glowing embers under them show over the ash; out, the ash and the
-// charred ends alone. The flame is a stand-in: unlit colour, not moving, casting no shadow and
-// lighting nothing round it; its own material, which the game's sample compiles with the rest
-// (GameView "First draws": the sample stands lit).
+// Lit or not is the rules' (sim/supply.ts `isRunning`), read each frame (`update`): while it burns,
+// the render pipeline's campfire burns over it (packages/render/fire/Campfires.ts: the baked flame,
+// its smoke, sparks and light), lit at the hearth's middle (`Fires.add`) and put out the frame the
+// rules' fire stops (`Fires.remove`); out, the stones, the grey ash and the charred ends alone, with
+// no flame, smoke or light. The fire's own look is a function of the scene clock and where it
+// stands, so a loaded game and a scene jump draw it as it would have burnt.
+//
+// Its size: the bake's fire is a bonfire's; the game's burns at FLAME_SCALE of it, so its flame
+// (88 % of its glow within some 0.4 m of the middle, the most of it under half a metre high)
+// fills the ring and licks at the stones, and its sticks lie where its flame rises. The stones
+// sit at the ring's edge, inside the disc the hearth blocks.
+
+/** the game's fire's size over the bake's (Campfires `setScale`) */
+export const FLAME_SCALE = 0.6;
+
+/** Where the game's fires burn: the render pipeline's campfires (Campfires `add`, `remove`;
+ * `add` gives null while as many burn as it draws, and the hearth tries again each frame). */
+export interface Fires {
+	setScale( scale: number ): void;
+	preload(): void;
+	add( foot: THREE.Vector3 ): object | null;
+	remove( fire: object ): void;
+}
 
 // linear albedo: ash, and the charred ends of the sticks
-const ASH: RGB = [ 0.06, 0.058, 0.055 ], CHAR: RGB = [ 0.02, 0.018, 0.016 ];
-// the flame's and the embers' colours (linear, above one: they read as giving light after the
-// tone mapping)
-const FLAME = new THREE.Color( 3.2, 1.25, 0.3 ), EMBER = new THREE.Color( 1.6, 0.3, 0.05 );
-// the stones' middles from the fire's middle (m), and a stone's size: some 30 cm across, 20 high
-const RING = 0.27, STONE = { w: 0.3, h: 0.2 };
-// the sticks laid in: how many, how far out they start (m) and how thick
-const STICKS = 5, REACH = 0.5, STICK_R = 0.025;
+const ASH: RGB = [ 0.12, 0.115, 0.11 ], CHAR: RGB = [ 0.02, 0.018, 0.016 ];
+// the stones' middles from the fire's middle (m), and a stone's size: some 32 cm across, 22 high
+const RING = 0.38, STONE = { w: 0.32, h: 0.22 };
+// the sticks laid in: how many, how far out they start (m), how thick, and their charred length
+const STICKS = 6, REACH = 0.6, STICK_R = 0.028, CHARRED = 0.22;
 const DISC = new THREE.CylinderGeometry( 1, 1, 1, 9, 1 );
-const TONGUE = new THREE.ConeGeometry( 1, 1, 5, 1 ).translate( 0, 0.5, 0 );
 
 function fireGeometry( fire: BuildingState ): THREE.BufferGeometry {
 
@@ -43,7 +57,7 @@ function fireGeometry( fire: BuildingState ): THREE.BufferGeometry {
 
 	};
 	// the ash, a thin disc
-	b.add( DISC, tint( ASH, 1 ), at( 0, 0.005, 0, 0.24, 0.01, 0.24 ) );
+	b.add( DISC, tint( ASH, 1 ), at( 0, 0.005, 0, 0.32, 0.01, 0.32 ) );
 	// the three stones, a third of a turn apart
 	const turn = hash( 2 ) * 2 * Math.PI;
 	for ( let k = 0; k < 3; k ++ ) {
@@ -57,8 +71,8 @@ function fireGeometry( fire: BuildingState ): THREE.BufferGeometry {
 	for ( let k = 0; k < STICKS; k ++ ) {
 
 		const a = turn + Math.PI / 3 + k * 2 * Math.PI / STICKS + ( hash( 20 + k ) - 0.5 ) * 0.4, r = STICK_R * ( 0.8 + 0.4 * hash( 30 + k ) );
-		const c = Math.cos( a ), s = - Math.sin( a ), inner = 0.05 + 0.04 * hash( 40 + k ), char = 0.12;
-		const outer = new THREE.Vector3( c * REACH, r, s * REACH ), mid = new THREE.Vector3( c * ( inner + char ), r + 0.02, s * ( inner + char ) ), end = new THREE.Vector3( c * inner, r + 0.03, s * inner );
+		const c = Math.cos( a ), s = - Math.sin( a ), inner = 0.04 + 0.05 * hash( 40 + k ), reach = REACH * ( 0.85 + 0.3 * hash( 45 + k ) );
+		const outer = new THREE.Vector3( c * reach, r, s * reach ), mid = new THREE.Vector3( c * ( inner + CHARRED ), r + 0.03, s * ( inner + CHARRED ) ), end = new THREE.Vector3( c * inner, r + 0.05, s * inner );
 		stick( b, tint( BARK, 50 + k ), outer, mid, r );
 		stick( b, CHAR, mid, end, r * 0.8 );
 
@@ -67,65 +81,53 @@ function fireGeometry( fire: BuildingState ): THREE.BufferGeometry {
 
 }
 
-let flameMaterial: THREE.MeshBasicNodeMaterial | null = null, emberMaterial: THREE.MeshBasicNodeMaterial | null = null;
-
-// the flame while it burns: a few tongues of different heights over a bed of embers
-function flame( fire: BuildingState ): THREE.Group {
-
-	const hash = ( k: number ) => hashAt( fire.x, fire.z, 100 + k ), group = new THREE.Group();
-	flameMaterial ??= new THREE.MeshBasicNodeMaterial( { color: FLAME } );
-	emberMaterial ??= new THREE.MeshBasicNodeMaterial( { color: EMBER } );
-	const embers = new THREE.Mesh( DISC, emberMaterial );
-	embers.scale.set( 0.13, 0.02, 0.13 );
-	embers.position.y = 0.02;
-	group.add( embers );
-	for ( let k = 0; k < 3; k ++ ) {
-
-		const a = hash( k ) * 2 * Math.PI, d = k === 0 ? 0 : 0.05, h = k === 0 ? 0.42 : 0.22 + 0.12 * hash( 5 + k );
-		const tongue = new THREE.Mesh( TONGUE, flameMaterial );
-		tongue.scale.set( 0.07 - 0.015 * k, h, 0.07 - 0.015 * k );
-		tongue.position.set( Math.cos( a ) * d, 0.02, - Math.sin( a ) * d );
-		tongue.rotation.set( ( hash( 10 + k ) - 0.5 ) * 0.2, a, ( hash( 15 + k ) - 0.5 ) * 0.2 );
-		group.add( tongue );
-
-	}
-	group.name = 'flame';
-	return group;
-
-}
-
 export class CampfireView {
 
 	readonly mesh: THREE.Mesh;
 	readonly x: number;
 	readonly z: number;
-	private readonly flame: THREE.Group;
+	private readonly fires: Fires | null;
+	private readonly foot: THREE.Vector3;
+	private burning: object | null = null;
 
-	constructor( fire: BuildingState, ground: number ) {
+	/** `fires` null: a sample, never drawn, which lights nothing (GameView "First draws"). */
+	constructor( fire: BuildingState, ground: number, fires: Fires | null ) {
 
 		this.x = fire.x;
 		this.z = fire.z;
+		this.fires = fires;
+		this.foot = new THREE.Vector3( fire.x, ground, fire.z );
 		this.mesh = new THREE.Mesh( fireGeometry( fire ), buildingMaterial() );
 		this.mesh.name = 'campfire';
-		this.mesh.position.set( fire.x, ground, fire.z );
+		this.mesh.position.copy( this.foot );
 		this.mesh.castShadow = true;
 		this.mesh.receiveShadow = true;
-		this.flame = flame( fire );
-		this.mesh.add( this.flame );
 		this.update( fire );
 
 	}
 
-	/** Show the flame while the fire burns. Its shape never changes: nothing to redraw in the sun's map. */
+	/** Light the fire while the rules' burns, put it out when it stops. The hearth's shape never
+	 * changes: nothing to redraw in the sun's map. */
 	update( fire: BuildingState ): boolean {
 
-		this.flame.visible = isRunning( fire );
+		if ( ! this.fires ) return false;
+		const lit = isRunning( fire );
+		if ( lit && ! this.burning ) this.burning = this.fires.add( this.foot );
+		else if ( ! lit && this.burning ) this.out();
 		return false;
+
+	}
+
+	private out(): void {
+
+		if ( this.burning ) this.fires?.remove( this.burning );
+		this.burning = null;
 
 	}
 
 	dispose(): void {
 
+		this.out();
 		this.mesh.removeFromParent();
 		this.mesh.geometry.dispose();
 

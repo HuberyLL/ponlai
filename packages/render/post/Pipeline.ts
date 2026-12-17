@@ -72,7 +72,8 @@ import { LensEffects } from './LensEffects.ts';
 //   water ── back into sceneRT, depth-tested against the opaque depth; it reads the
 //     sea mirror's images
 //   surface resolve ── surfaceRT (view-space z of the nearest surface, the sea's included)
-//   rain ── into sceneRT (its colour and depth are then discarded: nothing reads them;
+//   rain ── the rain and the campfires (fire/Campfires.ts) into sceneRT (its colour and depth are
+//     then discarded: nothing reads them;
 //     without rain the water discards the colour and the surface resolve's read keeps the depth)
 //   haze (weather/VolumetricHaze.ts): its froxel grid's shadow kernel (skipped while a rest holds it)
 //   and its light kernel, which integrates each column into the light volume
@@ -134,7 +135,7 @@ import { LensEffects } from './LensEffects.ts';
 //   (under FSR 3) velocity copy ── opaqueVelocity, the motion under the water (Motion.ts, Clear water)
 //   water ── sceneColor and velocity (sceneMRT), depth-tested against the opaque depth
 //   surface resolve ── surfaceRT
-//   overlay ── the rain and the storm's spray (moved from the water's scene) over the scene, with
+//   overlay ── the rain, the storm's spray (moved from the water's scene) and the campfires over the scene, with
 //     Motion.ts's overlayMRT: the velocity under them kept
 // The composite writes veilReactive beside hdr (under FSR 3), and the resolve runs after the
 // composite, before the rest of the post chain:
@@ -269,9 +270,9 @@ const RENDER: SizeClass = { of: 'render' };
 const EXPOSURE_TEXEL: SizeClass = { of: 'fixed', width: 1, height: 1 };
 const CANVAS: SizeClass = { of: 'canvas' };
 
-/** What a frame draws (`Pipeline.render`'s argument). `rainScene`: the rain, while it shows (under the
- * temporal modes with the storm's spray in it). `overlay`: whether the temporal modes' overlay pass
- * draws `rainScene` this frame (rain or spray showing). */
+/** What a frame draws (`Pipeline.render`'s argument). `rainScene`: the rain and the campfires, while
+ * either shows (under the temporal modes with the storm's spray in it). `overlay`: whether the
+ * temporal modes' overlay pass draws `rainScene` this frame (rain, spray or a fire showing). */
 export interface PipelineFrame {
 	scene: THREE.Scene; waterScene: THREE.Scene; rainScene?: THREE.Scene; overlay?: boolean; camera: THREE.Camera;
 	// the vegetation's depth copies with the meadow's screen-space shadows (VegetationPrepass.ts

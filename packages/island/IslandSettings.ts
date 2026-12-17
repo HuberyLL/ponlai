@@ -31,6 +31,8 @@ export const ISLAND_SETTINGS = {
 	// islanders
 	islander: { type: 'choice', default: 'the look\'s own', values: [ 'stock', 'subtle', 'medium', 'strong', 'real' ], about: 'the islanders\' proportions' },
 	body: { type: 'text', default: 'M30', about: 'the scene\'s walker\'s sex and age' },
+	look: { type: 'text', default: '0', debug: true, about: 'the scene\'s walker\'s look, by its number among the game\'s (hair, beard, skin)' },
+	dress: { type: 'choice', default: 'none', values: [ 'feather', 'shorts', 'shorts-hat', 'hat' ], debug: true, about: 'the scene\'s walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat' },
 } as const satisfies SettingsTable;
 
 /** The island's option names, beside the render pipeline's. */

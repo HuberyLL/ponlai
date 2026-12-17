@@ -532,6 +532,8 @@ the island's or the game's.
     `__PONLAI__.scenePage.resize( { <plant>: <size> } )` sets sizes on the running page (0 hides a
     plant), and `__PONLAI__.rebuild()` builds the stand again at the sizes last set, as a load at
     those sizes builds it, so the two compare byte for byte.
+  - `campfire`: a campfire in a ring of stones on dark ground, with a post its light reaches. It
+    shows the fire's flame, smoke and light by night and against the sun.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values
   (`docs/reference/look-values.md`).
@@ -727,6 +729,12 @@ the island's or the game's.
   (`packages/island/characters/Ages.ts`). The GUI's Islander folder sets both: a new sex dresses
   the walker again, and a new age prepares its body in idle time and puts it on in one frame
   (`FigureAge.ts`). In game mode, both are disabled.
+- `look` gives the scene's walker one of the game's looks by its number: a man's hair and beard, a
+  woman's hair and a skin (`packages/island/characters/looks.ts` `bareLook`). The game's islanders
+  take the looks in turn.
+- `dress` dresses the scene's walker, which wears nothing by default, for comparison: `shorts`
+  (the feather shorts), `hat` (the bamboo hat in place of the hair), `shorts-hat` (both) or
+  `feather` (the Hanming look's feather top, shorts, hat and sandals).
 - `bodies` starts a new game with islanders of these sexes and ages instead of the simulation's
   three (a man, a woman and one of either, 20 to 35 years old): `bodies=F28,M75,M6`. A resumed
   save keeps its own (add `new` to start over). They age a year per game day from there.
@@ -901,6 +909,8 @@ the two equal).
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
 | `body` | text | M30 | island | the scene's walker's sex and age |
+| `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
+| `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
 | `bodies` | a comma list | the simulation's three | game | a new game's islanders' sexes and ages |
 | `load` | named (its value unread) | off | game | resumes the saved game |
 | `new` | named (its value unread) | off | game | starts a new game |
@@ -916,7 +926,7 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances` | none | app | the test scene `scenes.html` shows |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |

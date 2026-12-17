@@ -79,7 +79,7 @@ import { Trample } from './world/Trample.ts';
 import { PROPORTION_NAMES, type ProportionName, PROPORTIONS } from './characters/Proportions.ts';
 import { type Body, parseBodies } from './characters/Ages.ts';
 import { registerIslandClasses } from './world/IslandClasses.ts';
-import { HANMING, HANMING_LOOKS } from './characters/looks.ts';
+import { BARE_LOOKS, DRESSES, HANMING, bareLook } from './characters/looks.ts';
 import type { GroundTextures } from './materials/GroundTextures.ts';
 import type { LoadedWorld } from './world/WorldChunks.ts';
 import type { Bounds } from '../render/data.ts';
@@ -692,18 +692,19 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	atFullUnderstory( () => bakeRainCollision( render, vegetation, { ground: [ world.group ], area: island.landBox } ) );
 	mark( 'meshes' );
 	setStatus( 'Waking the villagers…' );
-	// The islanders are the Hanming people (packages/island/characters/looks.ts HANMING: a woven bamboo hat, a
-	// short-sleeved feather top worn open and feather shorts, lit as the island is). The game dresses
-	// its islanders in the look's variants.
+	// The islanders start with nothing on (packages/island/characters/looks.ts `bareLook`: the kit's
+	// body, its hair and beards, lit as the island is). The game's islanders take the looks in turn;
+	// the scene's walker the `look` URL option's, in the `dress` option's dress.
 	// Their proportions (`islander` URL option, GUI Islander folder) are the look's build of
 	// Proportions.ts by default (the Hanming's realistic `real`); the character kit's own (`stock`)
 	// and the other builds stay selectable for comparison. A Hanming islander
 	// has a sex and an age (characters/Ages.ts, FigureAge.ts), the build that of its adult man: the
 	// scene's walker the `body` URL option's (`F6`: a girl of six; a man of 30 by default, GUI
 	// Islander folder), the game's from the game (Game.ts).
-	const SCENE_LOOK = HANMING;
+	const sceneDress = params.get( 'dress' ) ?? '';
+	const SCENE_LOOK = sceneDress === 'feather' ? HANMING : bareLook( Number( params.get( 'look' ) ) || 0, DRESSES[ sceneDress ] );
 	island.SCENE_LOOK = SCENE_LOOK;
-	island.GAME_LOOKS = HANMING_LOOKS;
+	island.GAME_LOOKS = BARE_LOOKS;
 	island.islanderBuild = { proportions: ( PROPORTION_NAMES as string[] ).includes( params.get( 'islander' ) ?? '' ) ? params.get( 'islander' ) as ProportionName : SCENE_LOOK.build ?? 'medium' };
 	const sceneBody: Body = { ...parseBodies( params.get( 'body' ) )[ 0 ] ?? { sex: 'male', age: 30 } };
 	island.sceneBody = sceneBody;

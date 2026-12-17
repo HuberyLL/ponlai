@@ -37,6 +37,7 @@ import { RENDER_GRAPHICS } from './GraphicsOptions.ts';
 import { QualityParts, type LayerParts } from './QualityParts.ts';
 import { Wind, weatherWind } from './weather/Wind.ts';
 import { Rain, setRainShading } from './weather/Rain.ts';
+import { Campfires } from './fire/Campfires.ts';
 import { OceanFFT } from './ocean/OceanFFT.ts';
 import { seaState } from './ocean/OceanSpectrum.ts';
 import { ShoreWaves } from './ocean/ShoreWaves.ts';
@@ -197,6 +198,8 @@ export interface RenderParts extends RenderHost {
 	wind: Wind;
 	/** the rain, made with the frame's passes (`createSeaAndPipeline`) */
 	rain?: Rain;
+	/** the campfires, made with the rain (`createSeaAndPipeline`); the app places them (`add`) */
+	campfires: Campfires;
 	skyElapsed: number;
 	/** the wall-clock seconds since the refracted sun's map last redrew (FrameStages.ts `createFrameStages`) */
 	shadowElapsed: number;
@@ -847,6 +850,13 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	// A strike's fill lights the ground they show in full; the sky they show and reflect takes it
 	// damped (like the storm spray's), since the displayed deck brightens far less than the fill.
 	render.rain.setLightNode( shared.skyIrradianceSource, shared.sunDir, shared.sunColor, shared.skyIrradianceSource.div( shared.skyFill.max( 1 ).pow( 0.35 ) ) );
+	// The campfires draw where the rain does; their smoke takes the sky's light and the key on the land,
+	// and their light is a kind of local light lit at every hour (fire/Campfires.ts).
+	const campfires = new Campfires( { steps: render.runtimeQuality.campfireSteps, nightMeterLift: sky.exposure.nightMeterLift, nightExposure: sky.exposure.night, upload: ( texture ) => render.renderer.initTexture( texture ) } );
+	render.campfires = campfires;
+	qualityLayer.add( 'campfires', ( q ) => campfires.setSteps( q.campfireSteps ) );
+	campfires.setLight( shared.skyIrradianceSource, shared.sunDir, shared.landKey );
+	render.localLights.add( campfires.lights );
 	// `fgview=<resource>[.<output>]` (debug builds): the frame graph's debug view shows one of its
 	// resources on the canvas (packages/render/post/graph/DebugView.ts): only then it appends its pass to the graph
 	// before the pipeline compiles it.
@@ -905,6 +915,8 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 	}
 	render.rain.bindOpaqueDepth( pipeline.depthRT.texture, pipeline.surfaceRT.texture );
 	rainScene.add( render.rain.group );
+	render.campfires.bindDepth( pipeline.surfaceRT.texture );
+	rainScene.add( render.campfires.group );
 	// Under the temporal modes the rain and the storm's spray draw in the overlay pass (rainScene,
 	// Pipeline.ts), which keeps the motion vectors of the surfaces under them. Their owners register
 	// their latent draws for that pass.
@@ -931,6 +943,7 @@ export function createSeaAndPipeline( render: RenderParts, { rainCeiling, extraP
 		// the drops and splashes, and the bolts, registered with the passes they draw in before the
 		// graph's warm-up starts, which compiles them with every pass (graph/FrameGraph.ts `warm`)
 		render.rain.registerLatent( overlayLatents ),
+		render.campfires.registerLatent( overlayLatents ),
 		sky.lightning.registerLatent( pipeline.graph ),
 	];
 	const graphWarm = pipeline.graph.warm( { scene, waterScene, rainScene, camera, water: null, sun, time: render.simTime } ).then( () => pipeline.resolver?.warm() );
