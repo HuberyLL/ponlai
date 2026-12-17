@@ -422,6 +422,11 @@ bright flowers against the bamboo's and the pines' fine dark greens.
 - Palms grow only on a beach, above its swash, alone or a few together, leaning out to the sea;
   their number follows the beach's length. None stands on a rock coast.
 - Each plant keeps clear of the others' crowns, and each has a seed of its own that names it.
+- A felled pine, palm or shrub and a cut culm leave nothing behind: no stump, no fallen trunk.
+  Its shadow goes with it. What the plants first made of the ground stays as it was: the grove's
+  floor of fallen leaves, its shade in the ambient light and the meadow's thinning under it, and
+  the skirt of shrubs round a felled pine. A tree that grows back stands where it stood, at a few
+  sizes, as a smaller tree of the same form, never another tree.
 
 ## The stone outcrops
 

@@ -111,6 +111,15 @@ Contents:
   the load (`packages/island/world/BuiltProbes.ts`); `flags=builtProbes:false` leaves them as the
   load baked them, without the houses, to compare; the warm light's bounce is baked with them, and
   `flags=lampBounce:false` leaves it out. Without it, nothing changes.
+- `amounts` (debug pages) loads the island with its resources at given amounts, as the game's
+  rules would leave them: `<id>=<left>[@<size>]`, with `;` between entries, such as
+  `amounts=pine:212,87=0;bamboo:40,12=3;pine:200,90=1@0.5`. An id is a resource's in the land's
+  roster (`packages/island/world/Resources.ts`; `__PONLAI__.placement().resources` lists them),
+  `left` its units left (a tree's or a shrub's 0 or 1, a bamboo clump's culms, an outcrop's units),
+  and `size` a tree's or a shrub's size while it grows back (0 to 1). The page draws what
+  `__PONLAI__.resources.show` draws given the same amounts on a running page
+  (`packages/island/world/ResourceView.ts`), so the two compare byte for byte. Without it, every
+  resource is whole.
 - `plantStand` (debug pages) loads the plant bed and plants one of its kinds (`broadleaf`, `fern`,
   `banana`, `palm`), or all four when named bare, over the island's groves in place of their
   bamboo, each plant kept a crown's width from the plants beside it. It is a load to measure the
@@ -519,6 +528,11 @@ the island's or the game's.
     and the wind's four levels.
   - `plants`: a patch of a plant kind registered without art of its own, so drawn with the default
     plant, around a post whose shadow falls across it.
+  - `instances`: a stand of plants drawn as instances of two prototypes and culled on the GPU
+    (`packages/render/vegetation/PlantInstances.ts`), each at a size of its own.
+    `__PONLAI__.scenePage.resize( { <plant>: <size> } )` sets sizes on the running page (0 hides a
+    plant), and `__PONLAI__.rebuild()` builds the stand again at the sizes last set, as a load at
+    those sizes builds it, so the two compare byte for byte.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values
   (`docs/reference/look-values.md`).
@@ -882,6 +896,7 @@ the two equal).
 | `crabs` | `off` | on | island | `off`: the island without its crabs and lobsters |
 | `plantBed` | named (its value unread) | off | island | the plant bed: one plant and a patch of each kind on an open stretch of the land |
 | `hamlet` | named (its value unread) | off | island | the test hamlet: three houses round a yard on the plant bed's stretch of the land, for the light round buildings |
+| `amounts` | text | every resource whole | island | the resources drawn at these amounts from the load: `<id>=<left>[@<size>]`, `;` between them (a tree's or a shrub's size while it grows back, 0 to 1) (debug pages only) |
 | `plantStand` | `broadleaf`, `fern`, `banana`, `palm`, named bare | off | island | the plant bed, and one of its kinds (named bare, all four) over the island's groves in place of their bamboo: a load to measure the kinds by (debug pages only) |
 | `terrainHex` | `0` | on | island | `0`: the cliff's plain triplanar tiling |
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
@@ -902,7 +917,7 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants` | none | app | the test scene `scenes.html` shows |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances` | none | app | the test scene `scenes.html` shows |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |

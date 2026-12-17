@@ -8,7 +8,8 @@ import type { PlantInstances } from '../../render/index.ts';
 // their culls and in the cameras that draw every plant whole (the sun's map), so a share draws what
 // a fresh load with it draws without laying the plants out again, and a plant left out casts no
 // shadow either.
-// The rain's collision map, drawn once, holds every plant whatever the share (`atFullUnderstory`).
+// The rain's collision map, drawn at load and again after a resource changes (ResourceView.ts),
+// holds every plant whatever the share (`atFullUnderstory`).
 // The trees are never thinned: they make the island's layers. Nor are the shrubs: they are
 // resources the game's rules count and that block the ground (Resources.ts), so every one is drawn
 // on every tier (Shrub.ts). The grass's density is the meadow's own (Grass.ts `setMeadowDensity`).
