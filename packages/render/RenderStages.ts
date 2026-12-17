@@ -1088,7 +1088,7 @@ export function createWater( render: RenderParts, { fields, landBox }: { fields:
 	pipeline.seaMirror.setLand( fields.shore );
 	render.water = new Water( {
 		fft, sky, shared, shore: fields.shore, seabedHeight: fields.floor, shoreWaves,
-		land: landBox, sunShadow, storm: stormSea, detail: seaDetail,
+		land: landBox, sunShadow, movingShadows: render.movingShadows ?? null, storm: stormSea, detail: seaDetail,
 		sceneColor: pipeline.opaqueRT.texture, linearDepth: pipeline.depthRT.texture, mirror: pipeline.seaMirror.read(), quality: quality.water,
 	} );
 	// the light under the water follows the long waves the sea's surface shows (WaveMaps.ts)

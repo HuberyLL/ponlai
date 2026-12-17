@@ -28,7 +28,7 @@ import { IslandCameraControls } from './camera/IslandCameraControls.ts';
 import { IslandTurn, landOutline, shallowsOutline } from './camera/IslandFraming.ts';
 import { FallingLeaves } from './world/FallingLeaves.ts';
 import { SeaLife, seaLifeLights } from './life/SeaLife.ts';
-import { Birds, plantStands } from './life/birds/Birds.ts';
+import { Birds, FLIGHT_TOP, plantStands } from './life/birds/Birds.ts';
 import { Crabs } from './life/crabs/Crabs.ts';
 import { shoreLandOf } from './life/crabs/ShoreHomes.ts';
 import { FloorLife } from './life/FloorLife.ts';
@@ -253,8 +253,9 @@ export function createTrample( render: RenderParts, island: IslandParts ) {
 
 }
 
-// the highest a bird flies (m over the sea), the top of the depth of the shadow map of what moves
-const AIR = 60;
+// the top of the depth of the shadow map of what moves (m over the sea): the highest a bird's body
+// flies and a margin for its wings and its pitch (a caster over it is clipped and casts nothing)
+const AIR = FLIGHT_TOP + 5;
 
 /** The shadow map of what moves (the islanders, the birds, the crabs): the render pipeline's
  * (lighting/MovingShadows.ts), over the ground from the sea to the island's peak, its depth from

@@ -27,6 +27,7 @@ import type { SeaDetail } from './SeaDetail.ts';
 import { waveDamping } from './WaveDamping.ts';
 import type { Shared } from '../shared.ts';
 import type { SunShadow } from '../lighting/SunShadow.ts';
+import type { MovingShadows } from '../lighting/MovingShadows.ts';
 import { liftKeyWorld } from '../lighting/KeyLift.ts';
 import { refractedSunBeamScaleNode } from '../lighting/RefractedSun.ts';
 import { rainRippleGradient } from '../weather/Rain.ts';
@@ -62,7 +63,11 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 //     metres wide (`vKeyShadow`, SunShadow `discVisibility`), which each term takes by what it is
 //     (the constants at `SHADOW_SOFT_RADIUS`): the glint, the meter and a storm's foam whole
 //     (`sunLight`), the foam raised (`foamLight`), the water body in part (`bodyLight`), and the
-//     floor keeps its own sharp shadow; the moon's glint is grey (`keyChroma`), so its path on the
+//     floor keeps its own sharp shadow. The shadow map of what moves (the birds, the figures: render's
+//     lighting/MovingShadows.ts) is read sharp, at the displaced surface in the fragment stage, and
+//     multiplied into the soft read (`keyShadow`): its casters are a metre or less across, which a
+//     disc metres wide read at the grid's vertices, some two metres apart, does not resolve, and
+//     without it a bird over water deeper than its floor shows cast no shadow at all; the moon's glint is grey (`keyChroma`), so its path on the
 //     sea stays pale rather than a sheet of the moon's saturated blue, which the water body keeps.
 //     The sea's key is the land's (Sky.ts `seaKeyVisibility`): the sky's
 //     (shared.sunColor) through the clouds' own transmittance over the land's floor, the cumulus'
@@ -164,11 +169,12 @@ import { MIRROR_SCALE, type MirrorContent, type MirrorRead } from './SeaMirror.t
 //
 // Limits to keep in mind:
 // - WebGPU guarantees 16 sampled textures per stage (a texture past them fails pipeline creation),
-//   and the fragment stage samples 15, the most the water may (the vertex stage 9, 11 under the
-//   temporal modes): the scene's linear depth and opaque colour, the sea mirror's three targets
-//   (its colour, its sky and its distance), the sky's two panoramas and its one-texel irradiance,
-//   the cloud shadow, the FFT's derivatives, the sea's detail noise, the foam pattern, the rocky
-//   shore's reflected wave, and the surf's bed and lace. The FFT's fields are array textures, a
+//   and the fragment stage samples all 16 on a page with the shadow map of what moves, 15 without it
+//   (the vertex stage 9, 11 under the temporal modes): the scene's linear depth and opaque colour,
+//   the sea mirror's three targets (its colour, its sky and its distance), the sky's two panoramas
+//   and its one-texel irradiance, the cloud shadow, the FFT's derivatives, the sea's detail noise,
+//   the foam pattern, the rocky shore's reflected wave, the surf's bed and lace, and the map of
+//   what moves. A further texture has to replace one of these. The FFT's fields are array textures, a
 //   layer per cascade, and the storm foam is a storage buffer. The sun's two shadow steps, one array texture, bind in
 //   the vertex stage. The water samples neither the target it draws into nor a history or a
 //   reactive input: what the resolve needs from it goes out through its velocity.
@@ -462,6 +468,7 @@ export interface WaterInputs {
 	land: Bounds; // the land's box, for the box the gusts take the meadow's within (SeaDetail.ts `setLand`)
 	shoreWaves: ShoreWaves;
 	sunShadow: SunShadow;
+	movingShadows?: MovingShadows | null; // the shadow map of what moves, on a page that has one
 	storm: StormSea;
 	detail: SeaDetail; // gusts, slicks and windrows
 	sceneColor: THREE.Texture; // the opaque pass's resolved colour
@@ -612,7 +619,7 @@ export class Water {
 	// The sea's shading.
 	private buildMaterial(): THREE.NodeMaterial {
 
-		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, storm, detail, sceneColor, linearDepth, mirror } = this.inputs;
+		const { fft, sky, shared, shore, seabedHeight, shoreWaves, sunShadow, movingShadows, storm, detail, sceneColor, linearDepth, mirror } = this.inputs;
 		const quality = this.quality;
 		const u = this.uniforms;
 		// (REFLECTION_LOBE's spread and lift, and the panorama's texel in radians)
@@ -858,15 +865,17 @@ export class Water {
 			const L = shared.sunDir;
 
 			// ---- the key reaching the surface: through the clouds, on every path, and by the shadow's
-			// soft read from the vertex stage, whole here (the terms' shares: SHADOW_SOFT_RADIUS)
+			// soft read from the vertex stage times the sharp read of what moves (the header), whole
+			// here (the terms' shares: SHADOW_SOFT_RADIUS)
+			const keyShadow = movingShadows ? vKeyShadow.mul( movingShadows.visibility( toMap.mul( vec4( wp, 1 ) ).xyz ) ).toVar() : vKeyShadow;
 			const cloudVisibility = sky.cloudVisibility( wp ).toVar();
 			// the sea's key: the clouds' own over the land's floor (Sky.ts `seaKeyVisibility`, from the same
 			// read); the clouds' own alone is what the deck's gaps let through of the sky (`inAmb`)
 			const keyLight = shared.sunColor.mul( mix( sky.seaKeyFloor, float( 1 ), cloudVisibility ) ).toVar();
-			const sunLight = keyLight.mul( vKeyShadow ).toVar();
+			const sunLight = keyLight.mul( keyShadow ).toVar();
 			// the glint's: the key's direct beam alone, the light the cloud scatters on through being
 			// diffuse (Sky.ts `cloudDirectVisibility`)
-			const glintKey = shared.sunColor.mul( sky.cloudDirectVisibility( wp ) ).mul( vKeyShadow ).toVar();
+			const glintKey = shared.sunColor.mul( sky.cloudDirectVisibility( wp ) ).mul( keyShadow ).toVar();
 			// the surface's metering illuminance (lighting/MeterLight.ts): a share of what a white card
 			// laid level at the point would meter, the sky's upper hemisphere (its irradiance over pi)
 			// and the key by the cosine level ground takes it by (the lifted key's, KeyLift.ts); no
@@ -1100,7 +1109,7 @@ export class Water {
 			// ---- the water body: Lee et al.'s shallow-water model along the refracted view (WATER_BODY)
 			// (the body's light: its share of the shadow, SHADOW_BODY)
 			const bodyShare = mix( float( 1 ), float( SHADOW_BODY ), smoothstep( ...SHADOW_BODY_DEPTH, thickness ) );
-			const bodyLight = keyLight.mul( mix( float( 1 ), vKeyShadow, bodyShare ) ).toVar();
+			const bodyLight = keyLight.mul( mix( float( 1 ), keyShadow, bodyShare ) ).toVar();
 			// (the surf's water adds its sediment's absorption and backscattering and its bubbles'
 			// backscattering: SURF_WATER)
 			const sigA = shared.sigA.add( u.surfSediment.absorption.mul( turbidity ) );
@@ -1133,7 +1142,7 @@ export class Water {
 			const transmitted = upwelling.mul( 1 / ( IOR * IOR ) ).div( float( 1 ).sub( rrs.mul( WATER_BODY.back ) ) ).toVar();
 
 			// ---- foam: a bright diffuse scatterer (albedo 0.85) under the wrapped sun and the sky
-			const foamLight = keyLight.mul( min( vKeyShadow.mul( FOAM_SHADOW_GAIN ), 1 ) );
+			const foamLight = keyLight.mul( min( keyShadow.mul( FOAM_SHADOW_GAIN ), 1 ) );
 			// (the shore's foam lit as tidewater's surf foam: SurfFoam.ts `surfFoamLight`)
 			const foamLit = mix( foamLight.mul( max( dot( N, L ), 0 ).mul( 0.75 ).add( 0.25 ) ).div( PI ).add( shared.skyIrradianceSource.mul( 0.95 ) ).mul( 0.85 ),
 				surfFoamLight( shoreLook, N, L, V, foamLight, shared.skyIrradianceSource, wp ), shoreLook.surf ).toVar();

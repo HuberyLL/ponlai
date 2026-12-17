@@ -9,10 +9,10 @@ import { BirdAir, type Stand } from './BirdAir.ts';
 import { findPerches, type Perch } from './BirdPerches.ts';
 import { FLIGHT, Flyer, MODE, SAMPLE, birdPose, type Breeze } from './Flight.ts';
 import { waveShare, type Bird, type Coast, type Near } from './Aloft.ts';
-import { startGull, startPerchedGull, stepGull } from './Gulls.ts';
+import { GULL_TOP, startGull, startPerchedGull, stepGull } from './Gulls.ts';
 import { Lanes, startTern, stepTern } from './Terns.ts';
 import { Line, startForage, startLine, startRestingPelican, stepLine, stepPelican } from './Pelicans.ts';
-import { startFrigate, stepFrigate } from './Frigates.ts';
+import { FRIGATE_TOP, startFrigate, stepFrigate } from './Frigates.ts';
 import { findBeaches, layFlocks, startFlock, startSanderling, stepFlock, stepSanderling, type Flock } from './Sanderlings.ts';
 import { BirdSplash } from './Splash.ts';
 import type { SprayLight } from '../../../render/index.ts';
@@ -62,6 +62,10 @@ import type { BroadleafSite, PalmSite } from '../../world/PlantSites.ts';
 //
 // A debug handle lays every species out in a row, standing and gliding (`lineup`), for comparing
 // sizes and checking the draw; a scene jump takes it away (`reset`), since a fresh load has none.
+
+/** The highest a bird's body flies (m over the sea): the top of the frigatebirds' circles
+ * (Frigates.ts) or of the gulls' updrafts (Gulls.ts). */
+export const FLIGHT_TOP = Math.max( FRIGATE_TOP, GULL_TOP );
 
 /** The drawn scale over tidewater's model, per species, from the species' largest length (the
  * laughing gull 0.46 m, the royal tern 0.50 m, the brown pelican 1.37 m, the magnificent

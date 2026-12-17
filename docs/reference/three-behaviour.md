@@ -231,7 +231,8 @@ Check: the lint rule `ponlai/vegetation-tag`.
 
 ### The water's textures
 
-The water's fragment stage samples 15 of the 16 textures WebGPU guarantees and keeps one spare. It
+The water's fragment stage samples all 16 textures WebGPU guarantees, the shadow map of what moves
+the last of them; a further texture has to replace one (`ocean/Water.ts`, Limits). It
 samples neither the render target it draws into nor a history or a reactive input; what the temporal
 resolve needs from it goes out through its velocity. Its reflection comes from the sea's mirror
 (`ocean/SeaMirror.ts`), images drawn earlier in the same frame from the mirrored camera, which the
